@@ -47,8 +47,11 @@ test("Treasury close — repeated PDF failures keep UI usable and avoid excessiv
     };
   });
 
+  // Fenêtre haute : le message d'erreur, ancré en bas à droite, ne doit pas recouvrir le bouton PDF de l'historique
+  // pendant la rafale (sinon les clics suivants atteignent le message, pas le bouton).
+  await page.setViewportSize({ width: 1280, height: 1000 });
   await page.goto(`${BASE}/treasury/control`, { waitUntil: "domcontentloaded" });
-  await page.getByRole("button", { name: /Clôture de période/i }).click();
+  await page.getByRole("tab", { name: /Clôture de période/i }).click();
 
   const reportBtn = page.getByTestId(`treasury-close-report-${PERIOD}`);
   await expect(reportBtn).toBeVisible();

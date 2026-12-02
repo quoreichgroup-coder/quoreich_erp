@@ -78,6 +78,8 @@ test("finance : le motif de contre-passation est attendu, validé puis normalis�
 test("finance : le formulaire AP s'empile sur téléphone et conserve ses champs au redimensionnement", async ({ page }) => {
   await page.route("**/rest/v1/ap_general_settings?*", r => r.fulfill({ json: { default_payment_method: "bank", default_currency: "USD", po_required: "mandatory" } }));
   await page.route("**/rest/v1/ap_payment_methods?*", r => r.fulfill({ json: [{ id: "method-final", code: "bank", label: "Virement bancaire", is_active: true }] }));
+  // La liste des devises ne propose que la devise de la société et celles qui ont un cours connu.
+  await page.route("**/rest/v1/exchange_rates?*", r => r.fulfill({ json: [{ id: "fx-eur", tenant_id: null, base_currency: "XOF", currency: "EUR", rate_date: "2026-01-01", rate: 655.957, buy_rate: null, sell_rate: null, reference_kind: "parity", source: "BCEAO", created_at: "2026-01-01T00:00:00Z" }] }));
   await page.setViewportSize({ width: 320, height: 844 });
   await page.goto("/payables/settings");
   const general = page.getByRole("tabpanel", { name: "Général", exact: true });

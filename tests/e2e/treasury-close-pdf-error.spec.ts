@@ -58,7 +58,7 @@ test("Treasury close — PDF report failure shows toast and keeps history access
   });
 
   await page.goto(`${BASE}/treasury/control`, { waitUntil: "domcontentloaded" });
-  await page.getByRole("button", { name: /Clôture de période/i }).click();
+  await page.getByRole("tab", { name: /Clôture de période/i }).click();
 
   const reportBtn = page.getByTestId(`treasury-close-report-${PERIOD}`);
   await expect(reportBtn).toBeVisible();

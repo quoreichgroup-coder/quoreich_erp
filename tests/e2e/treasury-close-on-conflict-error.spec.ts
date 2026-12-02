@@ -42,7 +42,7 @@ test("Treasury close — ON CONFLICT failure shows clear toast and does not dupl
   });
 
   await page.goto(`${BASE}/treasury/control`, { waitUntil: "domcontentloaded" });
-  await page.getByRole("button", { name: /Clôture de période/i }).click();
+  await page.getByRole("tab", { name: /Clôture de période/i }).click();
 
   const historyBefore = await page.getByTestId(/^treasury-close-row-/).count();
 
