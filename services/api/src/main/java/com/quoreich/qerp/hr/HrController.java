@@ -530,8 +530,12 @@ public class HrController {
   @ExceptionHandler(DataAccessException.class)
   public ResponseEntity<Map<String, String>> database(DataAccessException error) {
     String state = null;
+    String serverMessage = null;
     for (Throwable cause = error; cause != null && state == null; cause = cause.getCause()) {
-      if (cause instanceof SQLException sql) state = sql.getSQLState();
+      if (cause instanceof SQLException sql) {
+        state = sql.getSQLState();
+        serverMessage = firstServerLine(sql.getMessage());
+      }
     }
     HttpStatus status = switch (state == null ? "" : state) {
       case "42501" -> HttpStatus.FORBIDDEN;
@@ -540,11 +544,23 @@ public class HrController {
       default -> HttpStatus.CONFLICT;
     };
     LOG.warn("Opération RH/Paie refusée par la base (SQLSTATE {})", state);
+    // A business refusal (QG028 / 22023) carries the schema's own French reason, e.g. « Contrat « X » absent du
+    // référentiel… »: return it like the other modules do, so the user knows what to correct. The log stays
+    // limited to the SQLSTATE, because the reason can quote values typed for an employee.
     String message = status == HttpStatus.FORBIDDEN
         ? "Droit RH insuffisant dans la société courante"
         : status == HttpStatus.UNPROCESSABLE_ENTITY
-            ? "Les données ne respectent pas les règles RH/Paie configurées"
+            ? (serverMessage != null ? serverMessage : "Les données ne respectent pas les règles RH/Paie configurées")
             : "Opération RH/Paie impossible dans l'état actuel";
     return ResponseEntity.status(status).body(Map.of("error", message));
+  }
+
+  /** First line of a PostgreSQL error without its severity prefix (« ERROR: ») or its context lines. */
+  static String firstServerLine(String raw) {
+    if (raw == null || raw.isBlank()) return null;
+    String first = raw.lines().findFirst().orElse("").trim();
+    int colon = first.indexOf(": ");
+    if (colon > 0 && first.substring(0, colon).matches("[A-ZÉ]+")) first = first.substring(colon + 2);
+    return first.isBlank() ? null : first;
   }
 }

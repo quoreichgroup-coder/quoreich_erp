@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  markUnknownHrReferences,
   markDuplicateHrEmployeeIdentifiers,
   normalizeHrEmployeeRow,
   summarizeHrEmployeeRows,
@@ -61,5 +62,35 @@ describe("employee CSV import", () => {
     ]);
 
     expect(summary).toMatchObject({ total: 2, validCount: 1, invalidCount: 1, canImport: true });
+  });
+});
+
+describe("référentiels RH de l'import", () => {
+  const refs = [
+    { kind: "contract_type", code: "cdi", label: "CDI", active: true },
+    { kind: "contract_type", code: "cdd", label: "Contrat à durée déterminée", active: false },
+    { kind: "department", code: "fin", label: "Finance", active: true },
+    { kind: "job_title", code: "compta", label: "Comptable", active: true },
+  ];
+  const row = (contract: string, department = "", job = "") =>
+    normalizeHrEmployeeRow({ prenom: "Awa", nom: "Diallo", contrat: contract, service: department, poste: job }, 2);
+
+  it("accepte un code ou un libellé actif, sans tenir compte de la casse ni des espaces", () => {
+    const [checked] = markUnknownHrReferences([row(" cdi ", "FINANCE", "Comptable")], refs);
+    expect(checked.errors).toEqual([]);
+  });
+
+  it("refuse une valeur absente ou inactive en nommant le champ et la valeur", () => {
+    const [checked] = markUnknownHrReferences([row("CDD", "Achats", "Caissier")], refs);
+    expect(checked.errors).toEqual([
+      "Contrat « CDD » absent du référentiel de la société (Paramètres RH → Référentiels)",
+      "Service « Achats » absent du référentiel de la société (Paramètres RH → Référentiels)",
+      "Poste « Caissier » absent du référentiel de la société (Paramètres RH → Référentiels)",
+    ]);
+  });
+
+  it("laisse vides le service et le poste facultatifs", () => {
+    const [checked] = markUnknownHrReferences([row("CDI")], refs);
+    expect(checked.errors).toEqual([]);
   });
 });

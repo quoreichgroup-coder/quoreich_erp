@@ -31,3 +31,10 @@ elles, dans une copie de travail sans `.env`, chaque page reste blanche.
 - Valeurs réglementaires (barèmes CNSS / IUTS, charges de famille, déclarations, cumuls annuels sur le bulletin) :
   décision du propriétaire et d'un expert local (fiche 32 §F). Aucune valeur légale n'a été inventée.
 - i18n : 1 page RH sur 10 traduite (phase 1B).
+
+## D7 — Import des salariés refusé sans raison (2 déc. 2026)
+
+Symptôme : « Les données ne respectent pas les règles RH/Paie configurées », sans ligne ni motif.
+Cause : la prévisualisation ne contrôlait ni les référentiels RH (contrat, service, poste) ni la devise de paie ; l'import est tout ou rien et l'API sur site masquait le motif QG028 de la base.
+Correction : la prévisualisation marque chaque ligne dont la valeur est absente du référentiel actif et bloque l'import sans devise de paie ; `HrController` renvoie la première ligne du message de la base pour un 422.
+Tests : `hr-employee-import.test.ts`, `HrEmployeeImportDialog.test.tsx`, `HrApiIT.importRefuseDonneLaRaisonDeLaBase`.

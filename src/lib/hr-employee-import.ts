@@ -102,3 +102,34 @@ export function summarizeHrEmployeeRows(rows: ParsedHrEmployeeRow[]) {
   const invalid = rows.filter((row) => row.errors.length > 0);
   return { total: rows.length, valid, invalid, validCount: valid.length, invalidCount: invalid.length, canImport: valid.length > 0 };
 }
+
+type HrReferenceRow = { kind: string; code: string; label: string; active: boolean };
+
+const REFERENCE_FIELDS = [
+  ["contract_type", "Contrat"],
+  ["department", "Service"],
+  ["job_title", "Poste"],
+] as const;
+
+/**
+ * Same rule as the database's `hr_resolve_reference`: an active reference of the company whose code equals the
+ * lower-cased trimmed value, or whose label matches it case-insensitively. Checked in the preview so a row the
+ * database would refuse is shown, with its line, before the all-or-nothing import is sent.
+ */
+export function markUnknownHrReferences(rows: ParsedHrEmployeeRow[], references: HrReferenceRow[]): ParsedHrEmployeeRow[] {
+  const active = references.filter((ref) => ref.active);
+  const known = (kind: string, value: string) => {
+    const wanted = value.trim().toLowerCase();
+    return active.some((ref) => ref.kind === kind && (ref.code === wanted || ref.label.toLowerCase() === wanted));
+  };
+  return rows.map((parsed) => {
+    const errors = [...parsed.errors];
+    for (const [field, label] of REFERENCE_FIELDS) {
+      const value = parsed.row[field]?.trim();
+      if (value && !known(field, value)) {
+        errors.push(`${label} « ${value} » absent du référentiel de la société (Paramètres RH → Référentiels)`);
+      }
+    }
+    return { ...parsed, errors };
+  });
+}

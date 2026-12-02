@@ -3,15 +3,22 @@ import { useMemo, useState } from "react";
 import Papa from "papaparse";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { useEmployees, useImportHrEmployees } from "@/hooks/use-hr-data";
-import { markDuplicateHrEmployeeIdentifiers, normalizeHrEmployeeRow } from "@/lib/hr-employee-import";
+import { useEmployees, useHrMovementReferences, useHrPayrollSettings, useImportHrEmployees } from "@/hooks/use-hr-data";
+import { markDuplicateHrEmployeeIdentifiers, markUnknownHrReferences, normalizeHrEmployeeRow } from "@/lib/hr-employee-import";
 
 export function HrEmployeeImportDialog({ open, onOpenChange, canCreate }: { open: boolean; onOpenChange: (open: boolean) => void; canCreate: boolean }) {
-  const [rows, setRows] = useState<ReturnType<typeof normalizeHrEmployeeRow>[]>([]);
+  const [parsedRows, setRows] = useState<ReturnType<typeof normalizeHrEmployeeRow>[]>([]);
   const [error, setError] = useState("");
   const [filename, setFilename] = useState("");
   const employees = useEmployees();
   const importing = useImportHrEmployees();
+  const references = useHrMovementReferences();
+  const payrollSettings = useHrPayrollSettings();
+  // The database refuses the whole import at the first unknown reference: check the file against the same lists here.
+  const rows = useMemo(() => markUnknownHrReferences(markDuplicateHrEmployeeIdentifiers(parsedRows, employees.data ?? []), references.data ?? []),
+    [parsedRows, employees.data, references.data]);
+  const missingCurrency = payrollSettings.isSuccess && !payrollSettings.data?.currency_code;
+  const checking = employees.isLoading || references.isLoading || payrollSettings.isLoading;
   const valid = useMemo(() => rows.filter((row) => row.errors.length === 0), [rows]);
   const invalid = useMemo(() => rows.filter((row) => row.errors.length > 0), [rows]);
   const reset = () => { setRows([]); setError(""); setFilename(""); };
@@ -21,7 +28,7 @@ export function HrEmployeeImportDialog({ open, onOpenChange, canCreate }: { open
       if (result.errors.length) setError(result.errors.map((item) => item.message).join(" · "));
       if (!result.meta.fields?.length) { setError("Le fichier CSV doit contenir une ligne d’en-têtes."); setRows([]); return; }
       const parsed = result.data.map((row, index) => normalizeHrEmployeeRow(row, index + 2));
-      setRows(markDuplicateHrEmployeeIdentifiers(parsed, employees.data ?? []));
+      setRows(parsed);
     } });
   };
   const download = (onlyInvalid = false) => {
@@ -39,10 +46,12 @@ export function HrEmployeeImportDialog({ open, onOpenChange, canCreate }: { open
     <div className="space-y-3 text-sm">
       <p className="text-muted-foreground">Champs acceptés : matricule (facultatif), prénom, nom, type de contrat, courriel, téléphone, poste, service et date d’embauche. Le salaire et le compte bancaire ne sont jamais importés.</p>
       <div className="flex gap-2 flex-wrap"><Button type="button" variant="outline" size="sm" onClick={() => download(false)}>Télécharger le modèle CSV</Button><Button asChild variant="outline" size="sm"><label className="relative cursor-pointer focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2">Choisir un CSV<input className="sr-only" type="file" accept=".csv,text/csv" onChange={(event) => { const file = event.target.files?.[0]; if (file) parse(file); event.currentTarget.value = ""; }} /></label></Button></div>
+      {missingCurrency && <p role="alert" className="text-destructive">Devise de paie non configurée : renseignez d’abord les règles de paie (Paramètres RH → Règles de paie).</p>}
+      {references.isError && <p role="alert" className="text-destructive">Référentiels RH illisibles : le fichier ne peut pas être vérifié.</p>}
       {error && <p role="alert" className="text-destructive">{error}</p>}{filename && <p className="text-xs text-muted-foreground">{filename} · {valid.length} lignes importables · {invalid.length} à corriger</p>}
       {invalid.length > 0 && <Button type="button" size="sm" variant="outline" onClick={() => download(true)}>Exporter les lignes en erreur</Button>}
       {rows.length > 0 && <div className="max-h-72 overflow-auto rounded border"><Table aria-label="Prévisualisation des salariés à importer" mobileColumns={[{ label: "Ligne" }, { label: "Matricule" }, { label: "Nom", kind: "primary" }, { label: "Résultat", wide: true }]} className="w-full text-xs md:min-w-[28rem]"><TableHeader><TableRow className="bg-muted text-left"><TableHead className="h-auto p-2">Ligne</TableHead><TableHead className="h-auto p-2">Matricule</TableHead><TableHead className="h-auto p-2">Nom</TableHead><TableHead className="h-auto p-2">Résultat</TableHead></TableRow></TableHeader><TableBody>{rows.map((row) => <TableRow key={row.line} className="border-t"><TableCell className="p-2">{row.line}</TableCell><TableCell className="p-2 font-mono">{row.row.matricule || "(généré)"}</TableCell><TableCell className="p-2">{row.row.first_name} {row.row.last_name}</TableCell><TableCell className="p-2">{row.errors.length ? row.errors.join(" · ") : "Prêt"}</TableCell></TableRow>)}</TableBody></Table></div>}
     </div>
-    <DialogFooter><Button variant="outline" onClick={() => onOpenChange(false)}>Fermer</Button><Button disabled={!canCreate || employees.isLoading || valid.length === 0 || importing.isPending} onClick={() => importing.mutate(valid.map((row) => row.row), { onSuccess: () => { reset(); onOpenChange(false); } })}>{importing.isPending ? "Import…" : `Importer ${valid.length} salarié(s)`}</Button></DialogFooter>
+    <DialogFooter><Button variant="outline" onClick={() => onOpenChange(false)}>Fermer</Button><Button disabled={!canCreate || checking || references.isError || missingCurrency || valid.length === 0 || importing.isPending} onClick={() => importing.mutate(valid.map((row) => row.row), { onSuccess: () => { reset(); onOpenChange(false); } })}>{importing.isPending ? "Import…" : `Importer ${valid.length} salarié(s)`}</Button></DialogFooter>
   </DialogContent></Dialog>;
 }

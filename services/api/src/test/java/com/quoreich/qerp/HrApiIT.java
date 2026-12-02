@@ -388,6 +388,20 @@ class HrApiIT {
   }
 
   @Test
+  @DisplayName("un import refusé par la base donne la raison précise, pas un message générique")
+  void importRefuseDonneLaRaisonDeLaBase() throws Exception {
+    mockMvc.perform(post("/api/v1/hr/employees/import")
+            .with(jwt().jwt(b -> b.subject(PostgresFixture.ALPHA_USER)))
+            .contentType(APPLICATION_JSON)
+            .content("""
+                {"rows":[{"first_name":"Awa","last_name":"Inconnue","contract_type":"Contrat-inexistant-E2E"}]}
+                """))
+        .andExpect(status().isUnprocessableEntity())
+        .andExpect(jsonPath("$.error").value(org.hamcrest.Matchers.containsString(
+            "« Contrat-inexistant-E2E » absent du référentiel de la société")));
+  }
+
+  @Test
   @DisplayName("l'import CSV et les actions groupées s'appuient sur les références paramétrées")
   void importeEmployesEtSoumetActionGroupeeParametree() throws Exception {
     var imported = mockMvc.perform(post("/api/v1/hr/employees/import")
