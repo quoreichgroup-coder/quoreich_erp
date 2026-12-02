@@ -11,6 +11,7 @@ import {
   useValidatePayrollRuleVersion, type PayrollContribution, type PayrollRuleVersion,
 } from "@/hooks/use-payroll-rules";
 import { hrErrorMessage } from "@/lib/hr-error-message";
+import { payrollRuleDraftIssues } from "@/lib/payroll-rule-draft";
 
 const STATUS: Record<string, [string, "default" | "outline" | "secondary"]> = {
   draft: ["Brouillon", "outline"], validated: ["Validée", "default"], archived: ["Archivée", "secondary"],
@@ -155,6 +156,7 @@ function VersionEditor({ draft, set, categories, saving, onSave, onCancel }: {
     set(key, draft[key].map((row, i) => (i === index ? { ...row, ...patch } : row)) as PayrollRuleVersion[K]);
   const removeRow = <K extends "income_tax_bands" | "tax_abatements" | "family_reductions" | "contributions">(key: K, index: number) =>
     set(key, draft[key].filter((_, i) => i !== index) as PayrollRuleVersion[K]);
+  const issues = payrollRuleDraftIssues(draft);
 
   return (
     <div className="space-y-4 rounded-md border border-primary/30 p-3">
@@ -229,8 +231,11 @@ function VersionEditor({ draft, set, categories, saving, onSave, onCancel }: {
         </div>)}
       </Block>
 
+      {issues.length > 0 && <div role="status" aria-label="À compléter avant l’enregistrement" className="rounded border border-destructive/40 p-2 text-xs">
+        <p className="font-medium">À compléter avant l’enregistrement :</p>
+        <ul className="mt-1 list-disc pl-4 text-destructive">{issues.map((issue) => <li key={issue}>{issue}</li>)}</ul></div>}
       <div className="flex gap-2 flex-wrap">
-        <Button size="sm" disabled={saving || !draft.country_code || !draft.currency_code || !draft.effective_from} onClick={onSave}>{saving ? "Enregistrement…" : "Enregistrer le brouillon"}</Button>
+        <Button size="sm" disabled={saving || issues.length > 0} onClick={onSave}>{saving ? "Enregistrement…" : "Enregistrer le brouillon"}</Button>
         <Button size="sm" variant="outline" onClick={onCancel}>Annuler</Button>
       </div>
     </div>

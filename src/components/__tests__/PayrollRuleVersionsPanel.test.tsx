@@ -67,4 +67,19 @@ describe("PayrollRuleVersionsPanel", () => {
     expect(input.id).toBeUndefined();
     expect(input.contributions[0].id).toBeUndefined();
   });
+
+  it("names a contribution the database would refuse and keeps the save disabled until it is fixed", async () => {
+    renderPanel();
+    await screen.findByText("2035-01-01");
+    fireEvent.click(screen.getAllByRole("button", { name: "Copier en nouvelle version" })[0]);
+    fireEvent.change(screen.getByLabelText("Date d’effet"), { target: { value: "2037-01-01" } });
+    fireEvent.change(screen.getByLabelText("Code cotisation 1"), { target: { value: "CNSS AT" } });
+    const status = screen.getByRole("status", { name: "À compléter avant l’enregistrement" });
+    expect(status).toHaveTextContent("Cotisation 1 : code obligatoire (lettres, chiffres, . _ -, sans espace)");
+    expect(screen.getByRole("button", { name: "Enregistrer le brouillon" })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("Code cotisation 1"), { target: { value: "CNSS-AT" } });
+    expect(screen.queryByRole("status", { name: "À compléter avant l’enregistrement" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Enregistrer le brouillon" })).toBeEnabled();
+    expect(mocks.rpc).not.toHaveBeenCalledWith("save_payroll_rule_version", expect.anything());
+  });
 });

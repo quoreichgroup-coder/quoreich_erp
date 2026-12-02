@@ -38,3 +38,10 @@ Symptôme : « Les données ne respectent pas les règles RH/Paie configurées �
 Cause : la prévisualisation ne contrôlait ni les référentiels RH (contrat, service, poste) ni la devise de paie ; l'import est tout ou rien et l'API sur site masquait le motif QG028 de la base.
 Correction : la prévisualisation marque chaque ligne dont la valeur est absente du référentiel actif et bloque l'import sans devise de paie ; `HrController` renvoie la première ligne du message de la base pour un 422.
 Tests : `hr-employee-import.test.ts`, `HrEmployeeImportDialog.test.tsx`, `HrApiIT.importRefuseDonneLaRaisonDeLaBase`.
+
+## D8 — Règles de paie : brouillon refusé sans raison (2 déc. 2026)
+
+Symptôme : « Enregistrer le brouillon » des versions datées échoue avec le même message générique ; aucune version n'est enregistrée pour la société.
+Cause : le formulaire envoyait des valeurs que les contraintes de `payroll_rule_versions` / `payroll_contributions` refusent (code de cotisation vide ou avec espace, libellé vide, taux hors 0–100, plafond à 0, arrondi à 0, code en double) ; `save_payroll_rule_version` les traduit en QG028 et l'API sur site masquait le motif (corrigé par D7).
+Correction : `payrollRuleDraftIssues` (`src/lib/payroll-rule-draft.ts`) reprend ces contrôles ; le formulaire liste chaque point à compléter et garde le bouton désactivé tant qu'il en reste.
+Tests : `payroll-rule-draft.test.ts`, `PayrollRuleVersionsPanel.test.tsx`.
