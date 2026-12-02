@@ -95,6 +95,10 @@ class StocksSecurisationIT {
   void ajustementEtTransfert() throws SQLException {
     String art = article(A, 10, 1000);
     String wh = depot(A), wh2 = depot(A), autre = depot(B);
+    // The opening stock belongs to this source depot; availability is now enforced per depot.
+    owner("INSERT INTO item_locations(tenant_id,item_id,warehouse_id,quantity_on_hand) VALUES ('" + A + "','" + art + "','" + wh + "',10);"
+        + "INSERT INTO stock_valuation_layers(tenant_id,item_id,warehouse_id,layer_date,qty_in,cost_in,qty_remaining) VALUES ('"
+        + A + "','" + art + "','" + wh + "',CURRENT_DATE,10,1000,10)");
     assertThatThrownBy(() -> asUser(MAGASINIER, "SELECT create_stock_adjustment('" + art + "', '" + wh + "', -2, 0, CURRENT_DATE, 'Casse')::text"))
         .as("le magasinier n'ajuste pas").hasMessageContaining("Droit insuffisant");
     assertThatThrownBy(() -> asUser(ADMIN, "SELECT create_stock_adjustment('" + art + "', '" + wh + "', -2, 0, CURRENT_DATE, ' ')::text"))

@@ -96,6 +96,7 @@ class ArticlesNonStockesIT {
         + "INSERT INTO items (id, tenant_id, code, name, item_type) VALUES ('" + SVC + "', '" + T + "', 'MAINT', 'Maintenance annuelle', 'service'), ('" + STK + "', '" + T + "', 'CART', 'Cartouche', 'stock'), ('" + NS + "', '" + T + "', 'NS', 'Consommable en charge', 'non_stock');"
         + "INSERT INTO purchase_orders (id, tenant_id, po_number, supplier_id, order_date, status, created_by) VALUES ('" + PO + "', '" + T + "', 'PO-140', '" + F + "', CURRENT_DATE, 'approved', '" + U + "');"
         + "INSERT INTO po_lines (po_id, item_id, description, quantity, unit_cost) VALUES ('" + PO + "', '" + SVC + "', 'Maintenance annuelle', 1, 1200000), ('" + PO + "', '" + STK + "', 'Cartouche', 10, 15000), ('" + PO + "', '" + NS + "', 'Consommable en charge', 10, 1000)");
+    PostgresFixture.completeCompanyFixture(DATABASE, T);
     PostgresFixture.applySyscohada(DATABASE, T);
     PostgresFixture.grantRoles(DATABASE, U, "admin", T);
     PostgresFixture.grantRoles(DATABASE, U2, "procurement_controller", T);

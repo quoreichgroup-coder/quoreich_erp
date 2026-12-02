@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/PageHeader";
 import { useMemo, useState } from "react";
 import { TransactionTabsBar } from "@/components/TransactionTabsBar";
 import { PageShell } from "@/components/PageShell";
@@ -39,7 +40,7 @@ export default function CrmReminders() {
     if (rows.length === 0) return <div className="text-xs text-muted-foreground py-6 text-center">Aucun rappel.</div>;
     return (
       <div className="overflow-x-auto">
-      <Table className="min-w-[640px]">
+      <Table aria-label="Données du module financier" className="min-w-[640px]">
         <TableHeader>
           <TableRow>
             <TableHead className="text-[11px]">Échéance</TableHead>
@@ -99,13 +100,14 @@ export default function CrmReminders() {
       <div className="space-y-3">
         <Breadcrumb items={[{ label: "CRM", href: "/crm" }, { label: "Transactions" }, { label: "Rappels et activités" }]} />
         <TransactionTabsBar module="/crm" />
-        <GuidanceBanner
+        <PageHeader title="Rappels d'activités" />
+      <GuidanceBanner
           title="Rappels d'activités"
           description="Suivez vos rappels d'activités CRM par état. Une activité avec une échéance dépassée est marquée en retard."
         />
 
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-          <KpiCard icon={<Clock className="w-4 h-4 text-blue-500" />} label="À faire" value={buckets.todo.length} />
+          <KpiCard icon={<Clock className="w-4 h-4 text-info" />} label="À faire" value={buckets.todo.length} />
           <KpiCard icon={<AlertTriangle className="w-4 h-4 text-destructive" />} label="En retard" value={buckets.overdue.length} />
           <KpiCard icon={<CheckCircle2 className="w-4 h-4 text-success" />} label="Terminés" value={buckets.done.length} />
         </div>
@@ -132,7 +134,7 @@ export default function CrmReminders() {
 function KpiCard({ icon, label, value }: { icon: React.ReactNode; label: string; value: number }) {
   return (
     <Card>
-      <CardContent className="p-3 flex items-center justify-between">
+      <CardContent className="p-3 flex flex-wrap items-center justify-between">
         <div>
           <div className="text-[10px] text-muted-foreground uppercase tracking-wide">{label}</div>
           <div className="text-xl font-semibold">{value}</div>

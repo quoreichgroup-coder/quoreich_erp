@@ -9,17 +9,73 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, type Mob
 import { ExportMenu } from "@/components/ExportMenu";
 import { StatusBadge } from "@/components/StatusBadge";
 import { useMyAccess } from "@/hooks/use-my-access";
+import { useBaseCurrency } from "@/hooks/use-exchange-rates";
+import { useProcurementSettings } from "@/hooks/use-procurement-data";
+import { printNotes, printSignatures } from "@/lib/purchase-print";
 import { useRfqAction, useRfqDetail, useRfqs } from "@/hooks/use-rfq";
 import { exportTable } from "@/lib/table-export";
+import { DocumentPrintButtons, documentFileName, exportDocument } from "@/components/DocumentDetail";
+import { dateFr } from "@/lib/document-pdf";
 import { awardIssues, defaultChoices, needsReason, RFQ_STATUS, type RfqChoice, type RfqOffer } from "@/lib/rfq";
 
 const fmt = (n: unknown) => Number(n ?? 0).toLocaleString("fr-FR", { maximumFractionDigits: 2 });
 const fieldClass = "h-11 min-w-0 w-full text-base sm:h-9 sm:text-sm";
 const selectClass = `${fieldClass} rounded-md border border-input bg-background px-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring`;
+// Lettre de consultation adressée à UN fournisseur : ni prix ni nom des autres fournisseurs consultés.
+function rfqLetter(rfq: any, supplierName: string, lines: any[], settings: Record<string, unknown> | null = null) {
+  const title = `Demande de prix ${rfq.rfq_number}`;
+  return {
+    title, fileName: documentFileName(`${title} ${supplierName}`),
+    header: [["Destinataire", supplierName], ["Objet", rfq.title || "—"], ["Date d'envoi", rfq.sent_at ? dateFr(String(rfq.sent_at).slice(0, 10)) : "—"],
+      ["Réponse avant le", rfq.response_due ? dateFr(rfq.response_due) : "—"]] as [string, string][],
+    columns: [{ label: "Ligne" }, { label: "Désignation" }, { label: "Quantité", align: "right" as const }, { label: "Prix unitaire HT proposé", align: "right" as const }, { label: "Délai (jours)", align: "right" as const }],
+    rows: lines.map((l) => [String(l.line_no), String(l.description ?? ""), fmt(l.quantity), "", ""]),
+    footer: [["Lignes demandées", String(lines.length)]] as [string, string][],
+    amountInWords: false, bankDetails: false, draft: rfq.status === "draft" || rfq.status === "cancelled",
+    notes: printNotes(settings, "rfq", rfq.notes,
+      "Merci de nous retourner votre offre avant la date indiquée, en précisant la devise, la durée de validité, les conditions de paiement et l'Incoterm."),
+    signatures: printSignatures(settings, "rfq"),
+  };
+}
+
+/**
+ * Tableau comparatif et attribution (pièce interne, jamais envoyée aux fournisseurs) : en-tête de la consultation,
+ * une ligne par offre avec le rang et la décision (attribuée, ou proposée tant que la demande n'est pas attribuée),
+ * pied = montant des offres retenues. Filigrane tant que l'attribution n'est pas faite.
+ */
+function rfqComparisonDocument(rfq: any, base: string, lines: any[], consulted: any[], offers: RfqOffer[], awards: any[], choices: Record<string, RfqChoice>, settings: Record<string, unknown> | null = null) {
+  const title = `Comparatif des offres ${rfq.rfq_number}`;
+  const awarded = rfq.status === "awarded";
+  const lineById = new Map(lines.map((l) => [l.id, l]));
+  const awardByLine = new Map(awards.map((a) => [a.rfq_line_id, a]));
+  const retained = (o: RfqOffer) => awarded ? awardByLine.get(o.rfq_line_id)?.supplier_id === o.supplier_id : choices[o.rfq_line_id]?.supplier_id === o.supplier_id;
+  const reason = (o: RfqOffer) => (awarded ? awardByLine.get(o.rfq_line_id)?.reason : choices[o.rfq_line_id]?.reason) || "";
+  const kept = offers.filter(retained);
+  const orders = [...new Set(awards.map((a) => a.po_number).filter(Boolean))].join(", ");
+  return {
+    title, fileName: documentFileName(title), orientation: "landscape" as const,
+    header: [["Objet", rfq.title || "—"], ["Statut", RFQ_STATUS[rfq.status] ?? rfq.status],
+      ["Réponse attendue le", rfq.response_due ? dateFr(rfq.response_due) : "—"],
+      ["Fournisseurs consultés", String(consulted.length)], ["Offres reçues", String(consulted.filter((s) => s.status === "responded").length)],
+      ...(orders ? [["Commandes créées", orders] as [string, string]] : [])] as [string, string][],
+    columns: [{ label: "Ligne" }, { label: "Désignation" }, { label: "Fournisseur" }, { label: "Prix offert", align: "right" as const },
+      { label: `Prix (${base})`, align: "right" as const }, { label: `Montant (${base})`, align: "right" as const }, { label: "Délai" },
+      { label: awarded ? "Attribution" : "Proposition" }, { label: "Motif" }],
+    rows: offers.map((o) => [String(o.line_no), String(lineById.get(o.rfq_line_id)?.description ?? ""),
+      `${o.supplier_name}${o.expired ? " (offre expirée)" : ""}`, `${fmt(o.unit_price)} ${o.currency ?? base}`, fmt(o.unit_price_base),
+      fmt(o.amount_base), o.lead_time_days != null ? `${o.lead_time_days} j` : "—", retained(o) ? (awarded ? "Attribuée" : "Proposée") : "", reason(o)]),
+    footer: [["Lignes demandées", String(lines.length)], ["Lignes pourvues", String(new Set(kept.map((o) => o.rfq_line_id)).size)],
+      ["Montant des offres retenues", `${fmt(kept.reduce((t, o) => t + Number(o.amount_base), 0))} ${base}`, true]] as [string, string, boolean?][],
+    currency: base, amountInWords: false, bankDetails: false, draft: !awarded,
+    notes: "Pièce interne : comparaison au cours du jour. Une offre autre que la moins-disante est motivée.",
+    signatures: printSignatures(settings, "rfq_comparison"),
+  };
+}
+
 const registryColumns: MobileTableColumn[] = [{ label: "N°", kind: "primary" }, { label: "Objet", wide: true }, { label: "Demande d'achat" }, { label: "Réponse attendue" }, { label: "Lignes" }, { label: "Offres / consultés" }, { label: "Statut" }];
 const lineColumns: MobileTableColumn[] = [{ label: "Ligne" }, { label: "Désignation", kind: "primary" }, { label: "Quantité" }];
 const supplierColumns: MobileTableColumn[] = [{ label: "Fournisseur", kind: "primary" }, { label: "Offre", wide: true }, { label: "Actions", kind: "actions" }];
-const offerColumns: MobileTableColumn[] = [{ label: "Ligne" }, { label: "Fournisseur", kind: "primary" }, { label: "Prix offert" }, { label: "Prix XOF" }, { label: "Montant XOF" }, { label: "Délai" }, { label: "Retenue", wide: true }];
+const offerColumns = (base: string): MobileTableColumn[] => [{ label: "Ligne" }, { label: "Fournisseur", kind: "primary" }, { label: "Prix offert" }, { label: `Prix ${base}` }, { label: `Montant ${base}` }, { label: "Délai" }, { label: "Retenue", wide: true }];
 
 function ReadFailure({ error, label, retry }: { error: unknown; label: string; retry: () => void }) {
   return <Alert variant="destructive"><AlertDescription className="space-y-2 break-words">
@@ -105,6 +161,9 @@ function CreateRfqDialog({ suppliers, requisitions, returnFocusRef, onClose }: {
 
 function RfqDetail({ rfq, suppliers, perms }: { rfq: any; suppliers: any[]; perms: string[] }) {
   const { lines, suppliers: consulted, comparison, awards } = useRfqDetail(rfq.id);
+  const base = useBaseCurrency();
+  const columns = offerColumns(base);
+  const { data: printSettings } = useProcurementSettings();
   const canRfq = perms.includes("procurement.rfq");
   const canAward = perms.includes("procurement.rfq_award");
   const send = useRfqAction("rfq_send", () => "Demande de prix envoyée : saisissez les offres reçues");
@@ -146,22 +205,28 @@ function RfqDetail({ rfq, suppliers, perms }: { rfq: any; suppliers: any[]; perm
         <TableHeader><TableRow>{supplierColumns.map(c => <TableHead key={c.label}>{c.label}</TableHead>)}</TableRow></TableHeader>
         <TableBody>{consulted.isPending ? <TableRow><TableCell colSpan={3}>Chargement des fournisseurs…</TableCell></TableRow> : !(consulted.data ?? []).length ? <TableRow><TableCell colSpan={3}>Aucun fournisseur consulté.</TableCell></TableRow> : (consulted.data ?? []).map((s: any) => <TableRow key={s.id} data-testid="rfq-supplier-row">
           <TableCell className="break-words">{s.supplier_name}</TableCell><TableCell>{s.status === "responded" ? "Offre reçue" : s.status === "declined" ? "A décliné" : "Consulté"}{s.currency ? ` · ${s.currency}` : ""}{s.valid_until ? ` · valable au ${s.valid_until}` : ""}</TableCell>
-          <TableCell className="md:text-right">{canRfq && rfq.status === "sent" && <Button size="sm" variant="outline" disabled={!offerDataReady} onClick={e => { quoteTrigger.current = e.currentTarget; setQuoting(s); }} data-testid="rfq-enter-quote">Saisir l'offre</Button>}</TableCell>
+          <TableCell className="md:text-right"><div className="flex flex-wrap gap-2 md:justify-end">
+            <Button size="sm" variant="outline" disabled={!lines.isSuccess} aria-label={`Imprimer la demande de prix pour ${s.supplier_name}`} onClick={() => void exportDocument("pdf", rfqLetter(rfq, s.supplier_name, lines.data ?? [], printSettings))} data-testid="rfq-print-letter">Imprimer</Button>
+            {canRfq && rfq.status === "sent" && <Button size="sm" variant="outline" disabled={!offerDataReady} onClick={e => { quoteTrigger.current = e.currentTarget; setQuoting(s); }} data-testid="rfq-enter-quote">Saisir l'offre</Button>}
+          </div></TableCell>
         </TableRow>)}</TableBody>
       </Table>}
-      {canRfq && editable && <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-end"><div className="min-w-0 flex-1 space-y-1.5"><Label htmlFor={`rfq-add-${rfq.id}`}>Ajouter un fournisseur à consulter</Label><select id={`rfq-add-${rfq.id}`} className={selectClass} value={adding} onChange={e => setAdding(e.target.value)}><option value="">+ Consulter un autre fournisseur</option>{suppliers.filter(s => s.status !== "inactive" && !supplierIds.includes(s.id)).map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></div>
+      {canRfq && editable && <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-end flex-wrap"><div className="min-w-0 flex-1 space-y-1.5"><Label htmlFor={`rfq-add-${rfq.id}`}>Ajouter un fournisseur à consulter</Label><select id={`rfq-add-${rfq.id}`} className={selectClass} value={adding} onChange={e => setAdding(e.target.value)}><option value="">+ Consulter un autre fournisseur</option>{suppliers.filter(s => s.status !== "inactive" && !supplierIds.includes(s.id)).map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></div>
         <Button size="sm" variant="outline" disabled={!adding || !consulted.isSuccess || setSuppliers.isPending} onClick={() => setSuppliers.mutate({ _rfq: rfq.id, _suppliers: [...supplierIds, adding] }, { onSuccess: () => setAdding("") })}>Ajouter</Button>
       </div>}
     </section>
-    <section className="space-y-3" data-testid="rfq-comparison"><h4 className="font-semibold">Comparatif des offres</h4><p className="text-muted-foreground">Prix convertis au cours du jour, XOF.</p>
-      {comparison.isError ? <ReadFailure error={comparison.error} label="Réessayer le chargement du comparatif" retry={() => void comparison.refetch()} /> : <Table aria-label="Comparatif des offres" mobileColumns={offerColumns}>
-        <TableHeader><TableRow>{offerColumns.map(c => <TableHead key={c.label}>{c.label}</TableHead>)}</TableRow></TableHeader>
+    <section className="space-y-3" data-testid="rfq-comparison"><div className="flex flex-wrap items-center justify-between gap-2"><h4 className="font-semibold">Comparatif des offres</h4>
+        <DocumentPrintButtons testId="rfq-comparison-print" disabled={!offerDataReady || !consulted.isSuccess || !awards.isSuccess}
+          build={() => rfqComparisonDocument(rfq, base, lines.data ?? [], consulted.data ?? [], offers, awards.data ?? [], effective, printSettings)} /></div>
+      <p className="text-muted-foreground">Prix convertis au cours du jour, {base}.</p>
+      {comparison.isError ? <ReadFailure error={comparison.error} label="Réessayer le chargement du comparatif" retry={() => void comparison.refetch()} /> : <Table aria-label="Comparatif des offres" mobileColumns={columns}>
+        <TableHeader><TableRow>{columns.map(c => <TableHead key={c.label}>{c.label}</TableHead>)}</TableRow></TableHeader>
         <TableBody>{comparison.isPending ? <TableRow><TableCell colSpan={7}>Chargement des offres…</TableCell></TableRow> : !offers.length ? <TableRow><TableCell colSpan={7}>Aucune offre reçue.</TableCell></TableRow> : offers.map(o => {
           const c = effective[o.rfq_line_id]; const picked = c?.supplier_id === o.supplier_id;
           return <TableRow key={o.rfq_line_id + o.supplier_id} className={o.expired ? "text-muted-foreground" : undefined} data-testid="rfq-offer-row">
             <TableCell>{o.line_no}</TableCell><TableCell className="break-words">{o.supplier_name}{Number((o as any).price_rank) === 1 && !o.expired ? " · moins-disant" : ""}{o.expired && <span className="block text-xs">Offre expirée</span>}</TableCell>
-            <TableCell className="tabular-nums md:text-right">{fmt(o.unit_price)} {o.currency ?? "XOF"}</TableCell><TableCell className="tabular-nums md:text-right">{fmt(o.unit_price_base)}</TableCell><TableCell className="tabular-nums md:text-right">{fmt(o.amount_base)}</TableCell><TableCell className="md:text-right">{o.lead_time_days != null ? `${o.lead_time_days} j` : "—"}</TableCell>
-            <TableCell>{rfq.status === "sent" && canAward ? <label className="inline-flex min-h-11 min-w-11 cursor-pointer items-center gap-2"><input type="radio" className="size-5 shrink-0 accent-primary" name={`award-${o.rfq_line_id}`} aria-label={`Retenir ${o.supplier_name} pour la ligne ${o.line_no}`} checked={picked} disabled={o.expired || !offerDataReady} onChange={() => setChoices({ ...choices, [o.rfq_line_id]: { line_id: o.rfq_line_id, supplier_id: o.supplier_id, reason: c?.reason ?? "" } })} /><span className="text-xs md:sr-only">{o.expired ? "Expirée" : picked ? "Offre retenue" : "Retenir"}</span></label> : (awards.data ?? []).some((a: any) => a.rfq_line_id === o.rfq_line_id && a.supplier_id === o.supplier_id) ? "Oui" : "—"}</TableCell>
+            <TableCell className="tabular-nums md:text-right">{fmt(o.unit_price)} {o.currency ?? base}</TableCell><TableCell className="tabular-nums md:text-right">{fmt(o.unit_price_base)}</TableCell><TableCell className="tabular-nums md:text-right">{fmt(o.amount_base)}</TableCell><TableCell className="md:text-right">{o.lead_time_days != null ? `${o.lead_time_days} j` : "—"}</TableCell>
+            <TableCell>{rfq.status === "sent" && canAward ? <label className="inline-flex min-h-11 min-w-11 cursor-pointer items-center gap-2"><input type="radio" className="size-5 shrink-0 accent-primary" name={`award-${o.rfq_line_id}`} aria-label={`Retenir ${o.supplier_name} pour la ligne ${o.line_no}`} checked={picked} disabled={o.expired || !offerDataReady} onChange={() => setChoices({ ...choices, [o.rfq_line_id]: { line_id: o.rfq_line_id, supplier_id: o.supplier_id, reason: c?.reason ?? "" } })} /><span className="text-xs md:sr-only">{o.expired ? "Expirée" : picked ? "Offre retenue" : "Retenir"}</span></label> : awards.isPending ? <span role="status">Chargement de l'attribution…</span> : awards.isError ? "Attribution indisponible" : (awards.data ?? []).some((a: any) => a.rfq_line_id === o.rfq_line_id && a.supplier_id === o.supplier_id) ? "Oui" : "—"}</TableCell>
           </TableRow>;
         })}</TableBody>
       </Table>}
@@ -186,6 +251,7 @@ function RfqDetail({ rfq, suppliers, perms }: { rfq: any; suppliers: any[]; perm
 
 function QuoteDialog({ rfq, supplier, lines, offers, ready, error, retry, returnFocusRef, onClose }: { rfq: any; supplier: any; lines: any[]; offers: RfqOffer[]; ready: boolean; error: unknown; retry: () => void; returnFocusRef: RefObject<HTMLElement | null>; onClose: () => void }) {
   const record = useRfqAction("record_rfq_quote", n => Number(n) > 0 ? `Offre de ${supplier.supplier_name} enregistrée (${n} ligne(s))` : `${supplier.supplier_name} a décliné`);
+  const base = useBaseCurrency();
   const mine = (id: string) => offers.find(o => o.rfq_line_id === id && o.supplier_id === supplier.supplier_id);
   const [prices, setPrices] = useState<Record<string, { price: string; lead: string }>>(Object.fromEntries(lines.map(l => [l.id, { price: mine(l.id) ? String(mine(l.id)!.unit_price) : "", lead: mine(l.id)?.lead_time_days != null ? String(mine(l.id)!.lead_time_days) : "" }])));
   const [currency, setCurrency] = useState(supplier.currency ?? ""); const [valid, setValid] = useState(supplier.valid_until ?? "");
@@ -205,18 +271,18 @@ function QuoteDialog({ rfq, supplier, lines, offers, ready, error, retry, return
     <DialogHeader><DialogTitle className="break-words">Offre de {supplier.supplier_name} — {rfq.rfq_number}</DialogTitle><DialogDescription>Renseignez les conditions et les prix reçus pour chaque ligne.</DialogDescription></DialogHeader>
     {error ? <ReadFailure error={error} label="Réessayer l'actualisation de l'offre" retry={retry} /> : !ready && <p role="status" className="text-sm text-muted-foreground">Actualisation des lignes et des offres…</p>}
     <fieldset disabled={!ready} className="min-w-0 space-y-4 text-sm"><div className="grid min-w-0 gap-3 sm:grid-cols-2">
-      <div className="min-w-0 space-y-1.5"><Label htmlFor="q-cur">Devise (vide = XOF)</Label><Input id="q-cur" className={`${fieldClass} uppercase`} value={currency} onChange={e => setCurrency(e.target.value)} /></div>
+      <div className="min-w-0 space-y-1.5"><Label htmlFor="q-cur">Devise (vide = {base})</Label><Input id="q-cur" className={`${fieldClass} uppercase`} value={currency} onChange={e => setCurrency(e.target.value)} /></div>
       <div className="min-w-0 space-y-1.5"><Label htmlFor="q-valid">Valable jusqu'au</Label><Input id="q-valid" type="date" className={fieldClass} value={valid} onChange={e => setValid(e.target.value)} /></div>
       <div className="min-w-0 space-y-1.5"><Label htmlFor="q-terms">Paiement (jours)</Label><Input id="q-terms" className={fieldClass} inputMode="numeric" value={terms} onChange={e => setTerms(e.target.value)} /></div>
       <div className="min-w-0 space-y-1.5"><Label htmlFor="q-inco">Incoterm</Label><Input id="q-inco" className={fieldClass} value={incoterm} onChange={e => setIncoterm(e.target.value)} /></div>
     </div>
       <p id="rfq-quote-scroll-hint" className="text-xs text-muted-foreground sm:hidden">Faites défiler le tableau horizontalement pour saisir les prix et les délais.</p>
-      <div role="region" aria-label="Prix et délais de l'offre" aria-describedby="rfq-quote-scroll-hint" tabIndex={0} className="max-w-full overflow-x-auto rounded-md border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-        <table className="w-full min-w-[36rem] text-sm"><thead className="bg-muted/30 text-muted-foreground"><tr><th className="p-3 text-left">Ligne</th><th className="p-3 text-right">Qté</th><th className="p-3 text-right">Prix unitaire</th><th className="p-3 text-right">Délai (jours)</th></tr></thead><tbody>{lines.map(l => <tr key={l.id} className="border-t">
+      <div role="region" aria-label="Prix et délais de l'offre" aria-describedby="rfq-quote-scroll-hint" tabIndex={0} className="relative max-w-full overflow-x-auto rounded-md border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        <Table scrollContainer={false} aria-label="Prix de l’offre fournisseur" className="w-full min-w-[36rem] text-sm"><thead className="bg-muted/30 text-muted-foreground"><tr><th className="p-3 text-left">Ligne</th><th className="p-3 text-right">Qté</th><th className="p-3 text-right">Prix unitaire</th><th className="p-3 text-right">Délai (jours)</th></tr></thead><tbody>{lines.map(l => <tr key={l.id} className="border-t">
           <td className="p-3">{l.line_no}. {l.description}</td><td className="p-3 text-right tabular-nums">{fmt(l.quantity)}</td>
           <td className="p-3"><Input aria-label={`Prix unitaire ligne ${l.line_no}`} className={`${fieldClass} ml-auto w-28 text-right`} inputMode="decimal" value={priceFor(l.id).price} onChange={e => setPrices({ ...prices, [l.id]: { ...priceFor(l.id), price: e.target.value } })} /></td>
           <td className="p-3"><Input aria-label={`Délai ligne ${l.line_no}`} className={`${fieldClass} ml-auto w-24 text-right`} inputMode="numeric" value={priceFor(l.id).lead} onChange={e => setPrices({ ...prices, [l.id]: { ...priceFor(l.id), lead: e.target.value } })} /></td>
-        </tr>)}</tbody></table>
+        </tr>)}</tbody></Table>
       </div><p className="text-muted-foreground">Sans aucun prix, le fournisseur est noté comme ayant décliné.</p>
     </fieldset>
     <DialogFooter><Button variant="outline" size="sm" onClick={onClose}>Annuler</Button><Button size="sm" disabled={!ready || record.isPending} data-testid="rfq-save-quote" onClick={() => record.mutate({ _rfq: rfq.id, _supplier: supplier.supplier_id, _quotes: quotes, _currency: currency.trim() || null, _valid_until: valid || null, _payment_terms: terms.trim() ? Number(terms) : null, _incoterm: incoterm.trim() || null }, { onSuccess: onClose })}>Enregistrer l'offre</Button></DialogFooter>

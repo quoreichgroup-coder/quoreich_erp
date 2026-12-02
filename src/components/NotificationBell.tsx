@@ -24,7 +24,7 @@ import { useNotificationPreferences } from "@/hooks/use-notification-preferences
 const sevTone: Record<string, string> = {
   critical: "text-rose-600",
   error: "text-rose-600",
-  warning: "text-amber-600",
+  warning: "text-warning",
   info: "text-sky-600",
 };
 
@@ -64,7 +64,7 @@ export function NotificationBell() {
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" collisionPadding={8} className="w-[min(380px,calc(100vw-1rem))] max-h-[calc(100dvh-5rem)] overflow-y-auto p-0">
-        <DropdownMenuLabel className="flex items-center justify-between px-3 py-2">
+        <DropdownMenuLabel className="flex items-center justify-between px-3 py-2 flex-wrap gap-3">
           <span>{t("notifications.title")}</span>
           <Badge variant="outline" className="text-[10px]">{count}</Badge>
         </DropdownMenuLabel>
@@ -124,7 +124,7 @@ export function NotificationBell() {
                     <div className="flex-1 min-w-0">
                       <p className="text-xs font-medium truncate">{a.title}</p>
                       <p className="text-[11px] text-muted-foreground line-clamp-2">{a.message}</p>
-                      <div className="flex items-center justify-between mt-1.5">
+                      <div className="flex items-center justify-between mt-1.5 flex-wrap gap-3">
                         <span className="text-[10px] uppercase tracking-wide text-muted-foreground">
                           {a.module}
                         </span>

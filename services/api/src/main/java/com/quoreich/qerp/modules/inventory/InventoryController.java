@@ -45,12 +45,12 @@ public class InventoryController {
       Map.entry("valuation", "SELECT * FROM public.stock_valuation_view ORDER BY stock_value DESC"),
       Map.entry("low-stock", "SELECT * FROM public.low_stock_alerts_view ORDER BY gap DESC"),
       Map.entry("slow-moving", "SELECT * FROM public.inventory_slow_moving_view ORDER BY stock_value DESC"),
-      Map.entry("variance", "SELECT * FROM public.inventory_variance_view ORDER BY count_date DESC LIMIT 50"),
+      Map.entry("variance", "SELECT * FROM public.inventory_variance_view ORDER BY count_date DESC, count_id"),
       Map.entry("valuation-by-category", "SELECT * FROM public.inventory_valuation_by_category_view"),
       Map.entry("turnover", "SELECT * FROM public.inventory_turnover_view"),
       Map.entry("aging", "SELECT * FROM public.stock_aging_view"),
       Map.entry("period-locks", "SELECT id, period, module, closed_at AS locked_at, closed_by AS locked_by FROM public.period_locks"
-          + " WHERE module = 'INVENTORY' AND status = 'closed' ORDER BY closed_at DESC LIMIT 50"));
+          + " WHERE module = 'INVENTORY' AND status = 'closed' ORDER BY closed_at DESC, id"));
 
   private final Sql sql;
 
@@ -96,7 +96,7 @@ public class InventoryController {
   @GetMapping("/warehouses")
   @Operation(operationId = "listWarehouses", summary = "Entrepôts")
   public JsonNode warehouses() {
-    return sql.list("SELECT id, code, name, is_default, status, address FROM public.warehouses ORDER BY code");
+    return sql.list("SELECT id, code, name, is_default, status, address, kind, country FROM public.warehouses ORDER BY code, id");
   }
 
   @PostMapping("/warehouses")
@@ -124,15 +124,15 @@ public class InventoryController {
         + " (SELECT to_jsonb(x) FROM (SELECT piece_number FROM public.journal_entries WHERE id = m.journal_entry_id) x) AS entry"
         + " FROM public.stock_movements m WHERE (?::date IS NULL OR m.movement_date >= ?::date) AND (?::date IS NULL OR m.movement_date <= ?::date)"
         + " AND (?::uuid IS NULL OR m.item_id = ?::uuid) AND (?::uuid IS NULL OR m.warehouse_id = ?::uuid)"
-        + " ORDER BY m.movement_date DESC, m.created_at DESC" + (all ? "" : " LIMIT 500"), from, from, to, to, i, i, w, w);
+        + " ORDER BY m.movement_date DESC, m.created_at DESC, m.id DESC" + (all ? "" : " LIMIT 500"), from, from, to, to, i, i, w, w);
   }
 
   @GetMapping("/movements/audit")
-  @Operation(operationId = "listStockMovementsAudit", summary = "Piste d'audit des mouvements (500 derniers, filtres facultatifs)")
+  @Operation(operationId = "listStockMovementsAudit", summary = "Piste d'audit complète des mouvements (filtres facultatifs)")
   public JsonNode movementsAudit(@RequestParam(required = false) String from, @RequestParam(required = false) String to, @RequestParam(required = false) UUID itemId) {
     String i = itemId == null ? null : itemId.toString();
     return sql.list("SELECT * FROM public.stock_movements_audit_view WHERE (?::date IS NULL OR movement_date >= ?::date) AND (?::date IS NULL OR movement_date <= ?::date)"
-        + " AND (?::uuid IS NULL OR item_id = ?::uuid) ORDER BY movement_date DESC LIMIT 500", from, from, to, to, i, i);
+        + " AND (?::uuid IS NULL OR item_id = ?::uuid) ORDER BY movement_date DESC, created_at DESC, id DESC", from, from, to, to, i, i);
   }
 
   // ─── Inventoriages ───
@@ -174,10 +174,11 @@ public class InventoryController {
 
   @GetMapping("/role-audit")
   @Operation(operationId = "listInventoryRoleAudit", summary = "Journal des stocks : rôles, clôtures, exports (filtre facultatif par actions)")
-  public JsonNode roleAudit(@RequestParam(required = false) String actions, @RequestParam(defaultValue = "500") int limit) {
+  public JsonNode roleAudit(@RequestParam(required = false) String actions, @RequestParam(defaultValue = "500") int limit,
+      @RequestParam(defaultValue = "false") boolean all) {
     String a = actions == null || actions.isBlank() ? null : "{" + actions + "}";
-    return sql.list("SELECT * FROM public.inventory_role_audit WHERE (?::text[] IS NULL OR action = ANY (?::text[])) ORDER BY created_at DESC LIMIT ?",
-        a, a, Math.min(Math.max(limit, 1), 1000));
+    String query = "SELECT * FROM public.inventory_role_audit WHERE (?::text[] IS NULL OR action = ANY (?::text[])) ORDER BY created_at DESC, id DESC";
+    return all ? sql.list(query, a, a) : sql.list(query + " LIMIT ?", a, a, Math.min(Math.max(limit, 1), 1000));
   }
 
   @PostMapping("/role-audit")

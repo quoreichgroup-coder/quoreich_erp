@@ -1,3 +1,5 @@
+import { isModuleActive } from "./module-catalog";
+
 /**
  * Navigation principale, rangée par processus métier comme les espaces SAP Fiori et les menus
  * Sage X3 : pilotage, ventes (order-to-cash), achats (procure-to-pay), stocks, comptabilité et
@@ -77,14 +79,14 @@ export const NAV_SECTIONS: NavSection[] = [
     id: "ventes", label: "Ventes et clients",
     modules: [
       {
-        title: "CRM", icon: "Handshake", basePath: "/crm",
+        title: "CRM", icon: "Handshake", basePath: "/crm", moduleKey: "CRM",
         // Transactions = opportunités (pipeline) ; Données de base = contacts.
         // Transactions = onglets Opportunités, Rappels et activités ; Données de base = contacts.
         items: standard("/crm", [], { transactions: "/crm/opportunities", masterData: "/crm/contacts" }),
       },
-      { title: "Commandes de vente", icon: "ShoppingBag", basePath: "/sales", moduleKey: "Sales Orders", items: standard("/sales") },
+      { title: "Commandes de vente", icon: "ShoppingBag", basePath: "/sales", moduleKey: "Sales", items: standard("/sales") },
       {
-        title: "Comptes clients", icon: "ArrowDownLeft", basePath: "/receivables", moduleKey: "Accounts Receivable",
+        title: "Comptes clients", icon: "ArrowDownLeft", basePath: "/receivables", moduleKey: "AR",
         // Transactions : onglets Factures, Encaissements, Avoirs, Acomptes et crédits ; Données de base = clients.
         items: standard("/receivables", [{ title: "Analyse d'âge", url: "/receivables/aging" }], { masterData: "/customers" }),
       },
@@ -95,10 +97,10 @@ export const NAV_SECTIONS: NavSection[] = [
     modules: [
       { title: "Approvisionnement", icon: "ShoppingCart", basePath: "/procurement", moduleKey: "Procurement", items: standard("/procurement") },
       {
-        title: "Comptes fournisseurs", icon: "ArrowUpRight", basePath: "/payables", moduleKey: "Accounts Payable",
+        title: "Comptes fournisseurs", icon: "ArrowUpRight", basePath: "/payables", moduleKey: "AP",
         items: standard("/payables", [{ title: "Planification des paiements", url: "/payables/payment-planning" }], { masterData: "/suppliers" }),
       },
-      { title: "Notes de frais", icon: "Receipt", basePath: "/expenses", moduleKey: "Expense Management", items: standard("/expenses") },
+      { title: "Notes de frais", icon: "Receipt", basePath: "/expenses", moduleKey: "Expenses", items: standard("/expenses") },
     ],
   },
   {
@@ -110,12 +112,12 @@ export const NAV_SECTIONS: NavSection[] = [
   {
     id: "finance", label: "Comptabilité et finance",
     modules: [
-      { title: "Grand livre", icon: "BookOpen", basePath: "/journal", moduleKey: "General Ledger", items: standard("/journal", [{ title: "Plans et référentiels", url: "/journal/charts" }]) },
+      { title: "Grand livre", icon: "BookOpen", basePath: "/journal", moduleKey: "GL", items: standard("/journal", [{ title: "Plans et référentiels", url: "/journal/charts" }]) },
       { title: "Trésorerie", icon: "Wallet", basePath: "/treasury", moduleKey: "Treasury", items: standard("/treasury") },
-      { title: "Immobilisations", icon: "Landmark", basePath: "/assets", moduleKey: "Fixed Assets", items: standard("/assets") },
-      { title: "Budget et prévisions", icon: "Target", basePath: "/budget", moduleKey: "Budget & Forecast", items: standard("/budget") },
+      { title: "Immobilisations", icon: "Landmark", basePath: "/assets", moduleKey: "FixedAssets", items: standard("/assets") },
+      { title: "Budget et prévisions", icon: "Target", basePath: "/budget", moduleKey: "Budget", items: standard("/budget") },
       {
-        title: "Projets", icon: "FolderKanban", basePath: "/projects", moduleKey: "Project Accounting",
+        title: "Projets", icon: "FolderKanban", basePath: "/projects", moduleKey: "ProjectAccounting",
         items: standard("/projects", [{ title: "Historique des rôles", url: "/audit/projects" }]),
       },
     ],
@@ -124,7 +126,7 @@ export const NAV_SECTIONS: NavSection[] = [
     id: "rh", label: "Ressources humaines",
     modules: [
       {
-        title: "RH et paie", icon: "UsersRound", basePath: "/hr",
+        title: "RH et paie", icon: "UsersRound", basePath: "/hr", moduleKey: "HR",
         // Transactions = onglets Saisie de paie, Cycles de paie ; Données de base = employés.
         items: standard("/hr", [{ title: "Mon espace RH", url: "/hr/me" }], { masterData: "/hr/employees" }),
       },
@@ -134,7 +136,7 @@ export const NAV_SECTIONS: NavSection[] = [
     id: "gouvernance", label: "Gouvernance",
     modules: [
       { title: "Conformité", icon: "Shield", basePath: "/compliance", moduleKey: "Compliance", items: standard("/compliance") },
-      { title: "Risques", icon: "AlertTriangle", basePath: "/risk", moduleKey: "Risk Management", items: standard("/risk") },
+      { title: "Risques", icon: "AlertTriangle", basePath: "/risk", moduleKey: "RiskManagement", items: standard("/risk") },
     ],
     links: [
       { title: "Audit et journaux", url: "/settings?tab=audit", icon: "ClipboardList" },
@@ -155,13 +157,11 @@ export const NAV_SECTIONS: NavSection[] = [
 ];
 
 /**
- * Modules visibles : tous si la société n'a configuré aucun module (nouvelle société), sinon
- * ceux qu'elle a activés ; un module sans clé reste toujours visible.
+ * Les modules métier restent masqués tant que leur activation n'est pas confirmée.
  */
 export function visibleModules(modules: NavModule[] | undefined, active: string[] | undefined): NavModule[] {
   if (!modules) return [];
-  if (!active || active.length === 0) return modules;
-  return modules.filter((m) => !m.moduleKey || active.includes(m.moduleKey));
+  return modules.filter((m) => Boolean(m.moduleKey && isModuleActive(m.moduleKey, active)));
 }
 
 /** Onglets de /settings qui ont leur propre lien dans la navigation. */

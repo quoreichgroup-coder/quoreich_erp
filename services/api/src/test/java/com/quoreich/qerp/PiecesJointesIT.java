@@ -85,6 +85,7 @@ class PiecesJointesIT {
         + "INSERT INTO ap_invoices (id, tenant_id, invoice_number, supplier_id, invoice_date, due_date, subtotal, tax_amount, total, status, approval_status, created_by) VALUES"
         + " ('" + I + "', '" + T + "', 'F-138', '" + F + "', '2031-03-01', '2031-04-01', 1000, 0, 1000, 'draft', 'draft', '" + U + "'),"
         + " ('" + I2 + "', '" + T2 + "', 'F-AUTRE', '00000000-0000-0000-0000-00000002f038', '2031-03-01', '2031-04-01', 1000, 0, 1000, 'draft', 'draft', '" + U + "')");
+    PostgresFixture.completeCompanyFixture(DATABASE, T, T2);
     PostgresFixture.applySyscohada(DATABASE, T);
     PostgresFixture.grantRoles(DATABASE, U, "admin", T);
     PostgresFixture.grantRoles(DATABASE, U2, "manager", T);

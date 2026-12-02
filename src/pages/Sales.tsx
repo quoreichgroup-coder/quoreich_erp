@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/PageHeader";
 import { useMemo } from "react";
 import { PageShell } from "@/components/PageShell";
 import { Breadcrumb } from "@/components/Breadcrumb";
@@ -47,11 +48,11 @@ export default function Sales() {
 
   const kpis = [
     { label: t("dashboard.open_quotes"), value: String(openQuotes.length), icon: FileText, color: "text-primary", change: t("dashboard.open_quotes_change", { amount: f.money(quotePipeline, currency) }) },
-    { label: t("dashboard.pending_orders"), value: String(pendingOrders.length), icon: ShoppingBag, color: "text-amber-600", change: f.money(orderPipeline, currency) },
+    { label: t("dashboard.pending_orders"), value: String(pendingOrders.length), icon: ShoppingBag, color: "text-warning", change: f.money(orderPipeline, currency) },
     { label: t("dashboard.issued_invoices"), value: fmt(totalRevenue), sub: currency, icon: TrendingUp, color: "text-success", change: t("dashboard.invoices_count", { count: issuedInvoices.length }) },
     { label: t("dashboard.delivery_rate"), value: `${f.number(fulfillmentRate)} %`, icon: Truck, color: "text-primary", change: t("dashboard.delivery_rate_change", { delivered: deliveredOrders, total: orders.length }) },
     { label: t("dashboard.average_basket"), value: fmt(avgOrderValue), sub: currency, icon: CreditCard, color: "text-success", change: t("dashboard.orders_total", { count: orders.length }) },
-    { label: t("dashboard.all_quotes"), value: String(quotes.length), icon: Clock, color: "text-amber-600", change: t("dashboard.accepted", { count: quotes.filter(q => q.status === "accepted" || q.status === "converted").length }) },
+    { label: t("dashboard.all_quotes"), value: String(quotes.length), icon: Clock, color: "text-warning", change: t("dashboard.accepted", { count: quotes.filter(q => q.status === "accepted" || q.status === "converted").length }) },
   ];
 
   // Revenue by month from AR invoices
@@ -102,7 +103,7 @@ export default function Sales() {
       <Breadcrumb items={[{ label: t("dashboard.breadcrumb_finance") }, { label: t("dashboard.breadcrumb_sales"), href: "/sales" }, { label: t("dashboard.breadcrumb_dashboard") }]} />
       <GuidanceBanner title={t("dashboard.banner_title")} description={t("dashboard.banner_text")} />
 
-      <h1 className="text-lg font-semibold text-foreground">{t("dashboard.title")}</h1>
+      <PageHeader title={t("dashboard.title")} />
 
       <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3">
         {kpis.map(k => (

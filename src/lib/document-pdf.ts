@@ -17,6 +17,7 @@
 import { toast } from "sonner";
 import { pdfSafe } from "@/lib/pdf-export";
 import { buildXlsxSheet, downloadXlsx, type XlsxCell } from "@/lib/xlsx";
+import { renderDocumentPDF } from "@/lib/document-pdf-render";
 
 export interface CompanyIdentity {
   name: string;
@@ -50,6 +51,12 @@ export interface DocumentPdf {
   /** Cadres de signature (« Établi par », « Approuvé par »…). */
   signatures?: string[];
   orientation?: "portrait" | "landscape";
+  /** Coordonnées bancaires de règlement (par défaut avec le montant en lettres) ; false pour un avoir. */
+  bankDetails?: boolean;
+  /** Pièce non émise : filigrane « Brouillon — sans valeur » sur chaque page. */
+  draft?: boolean;
+  /** Récapitulatif des taxes par taux, imprimé à gauche des totaux (CGI : taux et montant de la TVA). */
+  taxSummary?: { label: string; base: string; amount: string }[];
 }
 
 /** Libellé de la devise pour le montant en lettres. */
@@ -60,8 +67,6 @@ export function currencyWords(code?: string | null): string {
   return known[c] ?? c;
 }
 
-const BLEU: [number, number, number] = [0, 98, 219]; // charte : #0062db
-const GRIS: [number, number, number] = [110, 110, 110];
 
 /* ── Montant en lettres (francs CFA, entiers) ── */
 const UNITES = ["zéro", "un", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf", "dix", "onze", "douze",
@@ -100,157 +105,68 @@ export function montantEnLettres(montant: number): string {
   const milliers = Math.floor(n / 1000);
   if (milliers > 0) {
     // « mille » est invariable ; « deux cents mille » → « deux cent mille ».
-    parts.push(milliers === 1 ? "mille" : `${moinsDeMille(milliers).replace(/cents$/, "cent")} mille`);
+    parts.push(milliers === 1 ? "mille" : `${moinsDeMille(milliers).replace(/cents$/, "cent").replace(/vingts$/, "vingt")} mille`);
     n %= 1000;
   }
   if (n > 0) parts.push(moinsDeMille(n));
   return parts.join(" ");
 }
 
-const nombre = (s: string) => Number(s.replace(/[^\d,-]/g, "").replace(",", "."));
-const ou = (v: string | null | undefined) => (v && v.trim() ? v.trim() : "à renseigner");
+/** Devises sans subdivision en usage : le montant est arrêté à l'unité. */
+const SANS_CENTIMES = new Set(["XOF", "XAF", "GNF", "KMF", "JPY"]);
+const NOMS: Record<string, [string, string]> = {
+  XOF: ["franc CFA", "francs CFA"], XAF: ["franc CFA", "francs CFA"], EUR: ["euro", "euros"],
+  USD: ["dollar des États-Unis", "dollars des États-Unis"], GBP: ["livre sterling", "livres sterling"],
+  GNF: ["franc guinéen", "francs guinéens"], GHS: ["cedi", "cedis"], NGN: ["naira", "nairas"], MAD: ["dirham", "dirhams"],
+  CDF: ["franc congolais", "francs congolais"],
+};
+const SUBDIVISIONS: Record<string, [string, string]> = { USD: ["cent", "cents"], GBP: ["penny", "pence"] };
 
-/** Construit et télécharge le PDF ; rend false (et le signale) en cas d'échec, sans rejeter. */
+/**
+ * « Arrêté à la somme de … » dans la devise du document : unités puis, hors franc CFA, la subdivision
+ * (1 456,49 USD → « … dollars des États-Unis et quarante-neuf cents »). Un compte rond de millions
+ * prend « de » (« deux millions de francs CFA »).
+ */
+export function arreteEnLettres(montant: number, devise?: string | null): string {
+  const code = (devise || "XOF").toUpperCase();
+  const centimes = SANS_CENTIMES.has(code) ? 0 : Math.round(Math.abs(montant) * 100) % 100;
+  const entier = SANS_CENTIMES.has(code) ? Math.round(Math.abs(montant)) : Math.floor(Math.round(Math.abs(montant) * 100) / 100);
+  const [sing, plur] = NOMS[code] ?? [code, code];
+  const de = entier >= 1e6 && entier % 1e6 === 0 ? "de " : "";
+  let phrase = `${montantEnLettres(entier)} ${de}${entier > 1 ? plur : sing}`;
+  if (centimes) {
+    const [cs, cp] = SUBDIVISIONS[code] ?? ["centime", "centimes"];
+    phrase += ` et ${montantEnLettres(centimes)} ${centimes > 1 ? cp : cs}`;
+  }
+  return phrase;
+}
+
+const nombre = (s: string) => Number(s.replace(/[^\d,-]/g, "").replace(",", "."));
+
+async function buildDocumentPDF(raw: DocumentPdf) {
+  const d = safeDocument(raw);
+  const total = [...d.footer].reverse().find(([label, , strong]) => strong && /TTC|net \u00e0 payer/i.test(label));
+  const words = d.amountInWords ?? !!total;
+  const amountLine = total ?? [...d.footer].reverse().find(([, , strong]) => strong);
+  const phrase = words && amountLine && Number.isFinite(nombre(amountLine[1])) && nombre(amountLine[1]) !== 0
+    ? `Arr\u00eat\u00e9 le pr\u00e9sent document \u00e0 la somme de ${arreteEnLettres(nombre(amountLine[1]), d.currency)}.` : null;
+  return renderDocumentPDF(d, phrase, words && d.bankDetails !== false);
+}
+
+/** The preview and its download share the same generated PDF bytes. */
+export async function createDocumentPDFBlob(raw: DocumentPdf): Promise<Blob> {
+  const doc = await buildDocumentPDF(raw);
+  return doc.output("blob");
+}
+
+/** Compatible download action for existing callers. */
 export async function printDocumentPDF(raw: DocumentPdf): Promise<boolean> {
   try {
-    const d = safeDocument(raw);
-    const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([import("jspdf"), import("jspdf-autotable")]);
-    const doc = new jsPDF({ orientation: d.orientation ?? "portrait", unit: "pt", format: "a4" });
-    const W = doc.internal.pageSize.getWidth();
-    const H = doc.internal.pageSize.getHeight();
-    const M = 40;
-    const c = d.company;
-
-    // Identité de la société émettrice.
-    doc.setFont("helvetica", "bold"); doc.setFontSize(13); doc.setTextColor(...BLEU);
-    doc.text(doc.splitTextToSize(pdfSafe(c?.legal_name || c?.name || "Société"), W / 2 - M - 10)[0] as string, M, M + 4);
-    doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(40);
-    const id = [
-      c?.address, [c?.phone, c?.email].filter(Boolean).join(" · "),
-      `RCCM : ${ou(c?.rccm)}   ·   IFU / NIF : ${ou(c?.tax_id)}`,
-      `Régime d'imposition : ${ou(c?.tax_regime)}   ·   Service des impôts : ${ou(c?.tax_office)}`,
-    ].filter((x): x is string => !!x && x.trim() !== "");
-    const idLignes = id.flatMap((l) => doc.splitTextToSize(pdfSafe(l), W / 2 - M - 10) as string[]);
-    doc.text(idLignes, M, M + 18);
-
-    // Titre et sous-titre.
-    doc.setFont("helvetica", "bold"); doc.setTextColor(20);
-    const titre = d.title.toUpperCase();
-    const largeurTitre = W / 2 - M;
-    let taille = 15;
-    doc.setFontSize(taille);
-    while (taille > 10 && doc.getTextWidth(titre) > largeurTitre) doc.setFontSize(--taille);
-    const titreLignes = doc.splitTextToSize(titre, largeurTitre) as string[];
-    doc.text(titreLignes, W - M, M + 4, { align: "right" });
-    const titreH = (titreLignes.length - 1) * (taille + 2);
-    doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(...GRIS);
-    doc.text(`Édité le ${new Date().toLocaleDateString("fr-FR")}`, W - M, M + 18 + titreH, { align: "right" });
-    const sousTitre = d.subtitle ? doc.splitTextToSize(d.subtitle, W / 2 - M) as string[] : [];
-    if (sousTitre.length) doc.text(sousTitre, W - M, M + 30 + titreH, { align: "right" });
-
-    // Cadre d'en-tête : deux colonnes libellé / valeur ; les valeurs longues passent à la ligne.
-    let y = Math.max(M + 18 + idLignes.length * 10, M + 30 + titreH + sousTitre.length * 10) + 14;
-    const half = Math.ceil(d.header.length / 2);
-    const colW = (W - 2 * M) / 2;
-    const valueW = colW - 112;
-    doc.setFontSize(8.5);
-    const wrapped = d.header.map(([label, value]) => ({ label, lines: doc.splitTextToSize(value || "—", valueW) as string[] }));
-    const rowsH = Array.from({ length: Math.max(half, 1) }, (_, r) =>
-      Math.max(wrapped[r]?.lines.length ?? 1, wrapped[r + half]?.lines.length ?? 1) * 11 + 3);
-    const boxH = rowsH.reduce((a, b) => a + b, 0) + 10;
-    doc.setDrawColor(210); doc.setLineWidth(0.6);
-    doc.roundedRect(M, y, W - 2 * M, boxH, 3, 3);
-    let yy = y + 14;
-    rowsH.forEach((h, r) => {
-      [wrapped[r], wrapped[r + half]].forEach((cell, col) => {
-        if (!cell || (col === 1 && r + half >= wrapped.length)) return;
-        const x = M + 8 + col * colW;
-        doc.setFontSize(7); doc.setTextColor(...GRIS); doc.text(cell.label.toUpperCase(), x, yy);
-        doc.setFontSize(8.5); doc.setTextColor(20); doc.text(cell.lines, x + 100, yy);
-      });
-      yy += h;
-    });
-    y += boxH + 14;
-
-    // Lignes.
-    autoTable(doc, {
-      head: [d.columns.map((col) => col.label)],
-      body: d.rows.length ? d.rows : [[{ content: "Aucune ligne.", colSpan: d.columns.length, styles: { halign: "center", textColor: 120 } }]],
-      startY: y,
-      margin: { left: M, right: M, bottom: 50 },
-      styles: { fontSize: 8, cellPadding: 4, textColor: 30, lineColor: [225, 225, 225], lineWidth: 0.4, overflow: "linebreak" },
-      headStyles: { fillColor: BLEU, textColor: 255, fontStyle: "bold" },
-      alternateRowStyles: { fillColor: [246, 248, 252] },
-      rowPageBreak: "avoid",
-      showHead: "everyPage",
-      columnStyles: Object.fromEntries(d.columns.map((col, i) => [i, { halign: col.align === "right" ? "right" : "left" }])),
-    });
-    y = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 12;
-
-    // Pied : totaux à droite.
-    const totW = 240;
-    const need = d.footer.length * 14 + (d.notes ? 40 : 0) + (d.signatures?.length ? 80 : 0) + 40;
-    if (y + need > H - 50) { doc.addPage(); y = M; }
-    d.footer.forEach(([label, value, strong]) => {
-      doc.setFont("helvetica", strong ? "bold" : "normal"); doc.setFontSize(strong ? 9.5 : 8.5); doc.setTextColor(20);
-      if (strong) { doc.setDrawColor(150); doc.line(W - M - totW, y - 9, W - M, y - 9); }
-      doc.text(label, W - M - totW, y);
-      doc.text(value, W - M, y, { align: "right" });
-      y += 14;
-    });
-
-    // Montant arrêté en lettres : pièces commerciales (total TTC, net à payer), dans la devise du document.
-    const total = [...d.footer].reverse().find(([l, , st]) => st && /TTC|net à payer/i.test(l));
-    const words = d.amountInWords ?? !!total;
-    const amountLine = total ?? [...d.footer].reverse().find(([, , st]) => st);
-    if (words && amountLine && Number.isFinite(nombre(amountLine[1])) && nombre(amountLine[1]) !== 0) {
-      y += 6;
-      doc.setFont("helvetica", "italic"); doc.setFontSize(8.5); doc.setTextColor(40);
-      const phrase = `Arrêté le présent document à la somme de ${montantEnLettres(nombre(amountLine[1]))} ${currencyWords(d.currency)}.`;
-      doc.text(doc.splitTextToSize(phrase, W - 2 * M), M, y);
-      y += 14;
-    }
-    if (d.notes) {
-      doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(40);
-      const n = doc.splitTextToSize(d.notes, W - 2 * M) as string[];
-      doc.text(n, M, y + 4);
-      y += n.length * 10 + 8;
-    }
-    if (c?.bank_details && words) {
-      doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(40);
-      doc.text(doc.splitTextToSize(`Règlement : ${c.bank_details}`, W - 2 * M), M, y + 4);
-      y += 16;
-    }
-
-    // Cadres de signature.
-    if (d.signatures?.length) {
-      y += 10;
-      const n = d.signatures.length;
-      const gap = 16;
-      const bw = (W - 2 * M - gap * (n - 1)) / n;
-      d.signatures.forEach((label, i) => {
-        const x = M + i * (bw + gap);
-        doc.setDrawColor(190); doc.roundedRect(x, y, bw, 60, 3, 3);
-        doc.setFont("helvetica", "normal"); doc.setFontSize(7.5); doc.setTextColor(...GRIS);
-        doc.text(label, x + 6, y + 12);
-        doc.text("Date et signature", x + 6, y + 54);
-      });
-    }
-
-    // Bas de page.
-    const pages = doc.getNumberOfPages();
-    for (let p = 1; p <= pages; p++) {
-      doc.setPage(p);
-      doc.setDrawColor(220); doc.line(M, H - 34, W - M, H - 34);
-      doc.setFont("helvetica", "normal"); doc.setFontSize(7); doc.setTextColor(...GRIS);
-      doc.text(`${c?.legal_name || c?.name || ""} — ${d.title} — document édité par QUOREICH ERP`, M, H - 22);
-      doc.text(`Page ${p} / ${pages}`, W - M, H - 22, { align: "right" });
-    }
-
-    doc.save(d.fileName.endsWith(".pdf") ? d.fileName : `${d.fileName}.pdf`);
+    const doc = await buildDocumentPDF(raw);
+    doc.save(raw.fileName.endsWith(".pdf") ? raw.fileName : `${raw.fileName}.pdf`);
     return true;
-  } catch (e) {
-    toast.error("Impossible de générer le PDF", { description: e instanceof Error ? e.message : "Erreur inattendue — réessayez." });
+  } catch (error) {
+    toast.error("Impossible de g\u00e9n\u00e9rer le PDF", { description: error instanceof Error ? error.message : "Erreur inattendue - r\u00e9essayez." });
     return false;
   }
 }
@@ -262,6 +178,8 @@ export function dateFr(v: string): string {
 }
 
 /** Pièce dont tous les textes sont imprimables par la police du PDF. */
+const ou = (v: string | null | undefined) => (v && v.trim() ? v.trim() : "à renseigner");
+
 function safeDocument(d: DocumentPdf): DocumentPdf {
   return {
     ...d,
@@ -271,6 +189,7 @@ function safeDocument(d: DocumentPdf): DocumentPdf {
     rows: d.rows.map((r) => r.map((v) => dateFr(pdfSafe(v ?? "")))),
     footer: d.footer.map(([l, v, st]) => [pdfSafe(l), pdfSafe(v ?? ""), st]),
     signatures: d.signatures?.map(pdfSafe),
+    taxSummary: d.taxSummary?.map((t) => ({ label: pdfSafe(t.label), base: pdfSafe(t.base), amount: pdfSafe(t.amount) })),
   };
 }
 
@@ -288,7 +207,7 @@ export function documentXlsxBytes(d: DocumentPdf): Uint8Array {
   for (const line of [c?.address, [c?.phone, c?.email].filter(Boolean).join(" · "),
     `RCCM : ${ou(c?.rccm)} · IFU / NIF : ${ou(c?.tax_id)}`]) if (line) grid.push(pad([{ v: line }]));
   grid.push(pad([]));
-  grid.push(pad([{ v: d.title.toUpperCase(), style: 5 }]));
+  grid.push(pad([{ v: d.draft ? `${d.title.toUpperCase()} — BROUILLON, SANS VALEUR` : d.title.toUpperCase(), style: 5 }]));
   if (d.subtitle) grid.push(pad([{ v: d.subtitle }]));
   grid.push(pad([{ v: `Édité le ${new Date().toLocaleDateString("fr-FR")}` }]));
   grid.push(pad([]));
@@ -301,6 +220,11 @@ export function documentXlsxBytes(d: DocumentPdf): Uint8Array {
   for (const [label, value, strong] of d.footer) {
     const x = nombre(value);
     grid.push(pad([...Array(n - 2).fill({ v: "" }), { v: label, style: strong ? 3 : 0 }, Number.isFinite(x) ? { v: x, style: strong ? 4 : 2 } : { v: value }]));
+  }
+  if (d.taxSummary?.length) {
+    grid.push(pad([]));
+    grid.push(pad([{ v: "Taux de TVA", style: 1 }, { v: "Base HT", style: 1 }, { v: "Montant TVA", style: 1 }]));
+    for (const t of d.taxSummary) grid.push(pad([{ v: t.label }, num(t.base, "right"), num(t.amount, "right")]));
   }
   if (d.notes) { grid.push(pad([])); grid.push(pad([{ v: d.notes }])); }
   if (d.signatures?.length) { grid.push(pad([])); grid.push(pad(d.signatures.map((s) => ({ v: `${s} : ________________`, style: 3 as const })))); }

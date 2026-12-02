@@ -1,3 +1,6 @@
+import { useBaseCurrency } from "@/hooks/use-exchange-rates";
+import { Table } from "@/components/ui/table";
+import { PageHeader } from "@/components/PageHeader";
 import { useState } from "react";
 import { Loader2, Plus } from "lucide-react";
 import { PageShell } from "@/components/PageShell";
@@ -41,24 +44,18 @@ export default function TreasuryMasterData() {
     <PageShell>
       <Breadcrumb items={[{ label: "Comptabilité et finance" }, { label: "Trésorerie", href: "/treasury" }, { label: "Données de base" }]} />
       <GuidanceBanner title="Comptes de trésorerie" description="Banques, caisses et comptes mobile money de la société. Chaque compte a son compte comptable (classe 5) : les règlements, acomptes et virements y sont comptabilisés et y créent leur mouvement, rapprochable avec le relevé." />
-      <div className="flex items-center justify-between gap-2 flex-wrap">
-        <div>
-          <h1 className="text-lg font-semibold">Comptes de trésorerie</h1>
-          <p className="text-xs text-muted-foreground">{accounts.filter((a) => a.is_active).length} compte(s) actif(s) · le compte par défaut d'un type est proposé pour les règlements de ce mode</p>
-        </div>
-        <div className="flex gap-2">
+      <PageHeader title="Comptes de trésorerie" description={<p className="text-xs text-muted-foreground">{accounts.filter((a) => a.is_active).length} compte(s) actif(s) · le compte par défaut d'un type est proposé pour les règlements de ce mode</p>} actions={<div className="flex flex-wrap gap-2">
           <ExportButtons label="Exporter les comptes" rows={rows} filename="comptes-de-tresorerie" sheetName="Comptes de trésorerie"
             columns={[{ key: "nom", header: "Nom", width: 28 }, { key: "type", header: "Type", width: 14 }, { key: "banque", header: "Banque / opérateur", width: 22 },
               { key: "numero", header: "Numéro / IBAN", width: 30 }, { key: "devise", header: "Devise", width: 8 }, { key: "compte", header: "Compte comptable", width: 16 },
               { key: "ouverture", header: "Solde d'ouverture", width: 18 }, { key: "solde", header: "Solde", width: 18 }, { key: "defaut", header: "Par défaut", width: 11 },
               { key: "actif", header: "Actif", width: 8 }]} />
           {canManage && <Button size="sm" className="h-8 text-xs gap-1.5" onClick={() => setEdit("new")}><Plus className="w-3.5 h-3.5" /> Ajouter un compte de trésorerie</Button>}
-        </div>
-      </div>
+        </div>} />
       {error && <p className="text-xs text-destructive" role="alert">{(error as Error).message}</p>}
       {isLoading ? <div className="flex justify-center py-10"><Loader2 className="w-5 h-5 animate-spin text-muted-foreground" /></div> : (
         <div className="card-elevated overflow-x-auto">
-          <table className="w-full text-xs" data-testid="treasury-accounts">
+          <Table aria-label="Treasury Master Data" className="w-full text-xs" data-testid="treasury-accounts">
             <thead><tr className="bg-muted/30 text-muted-foreground">
               <th className="text-left p-2">Compte</th><th className="text-left">Type</th><th className="text-left">Banque / opérateur</th><th className="text-left">Compte comptable</th>
               <th className="text-right">Solde d'ouverture</th><th className="text-right">Solde</th><th className="text-left pl-3">État</th><th />
@@ -81,7 +78,7 @@ export default function TreasuryMasterData() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Table>
         </div>
       )}
       {!canManage && <p className="text-[11px] text-muted-foreground">Lecture seule : le droit « Gérer les comptes de trésorerie » est requis pour créer ou modifier un compte.</p>}
@@ -91,12 +88,13 @@ export default function TreasuryMasterData() {
 }
 
 function AccountDialog({ account, gl, onClose }: { account: TreasuryAccount | null; gl: any[]; onClose: () => void }) {
+  const base = useBaseCurrency();
   const save = useSaveTreasuryAccount();
   const [f, setF] = useState<TreasuryAccountInput>(() => account ? {
     id: account.id, name: account.name, bank_name: account.bank_name ?? "", account_number: account.account_number ?? "", currency: account.currency,
     account_type: account.account_type, gl_account_id: account.gl_account_id ?? "", opening_balance: account.opening_balance, opening_date: account.opening_date, is_active: account.is_active,
     min_balance: account.min_balance ?? null, max_balance: account.max_balance ?? null, overdraft_limit: account.overdraft_limit ?? null,
-  } : { name: "", bank_name: "", account_number: "", currency: "XOF", account_type: "bank", gl_account_id: "", opening_balance: 0, opening_date: new Date().toISOString().slice(0, 10), is_active: true, min_balance: null, max_balance: null, overdraft_limit: null });
+  } : { name: "", bank_name: "", account_number: "", currency: base, account_type: "bank", gl_account_id: "", opening_balance: 0, opening_date: new Date().toISOString().slice(0, 10), is_active: true, min_balance: null, max_balance: null, overdraft_limit: null });
   const set = <K extends keyof TreasuryAccountInput>(k: K, v: TreasuryAccountInput[K]) => setF((p) => ({ ...p, [k]: v }));
   const prefix = f.account_type === "cash" ? "57" : f.account_type === "mobile_money" ? "55" : "5";
   const choices = gl.filter((g) => g.is_active && !g.is_header && g.code.startsWith(prefix) && (f.account_type !== "bank" || /^5[237]/.test(g.code)));
@@ -109,8 +107,8 @@ function AccountDialog({ account, gl, onClose }: { account: TreasuryAccount | nu
           <DialogTitle className="text-sm">{account ? `Modifier ${account.name}` : "Nouveau compte de trésorerie"}</DialogTitle>
           <DialogDescription className="text-xs">Le compte comptable reçoit les écritures des règlements de ce compte. Une fois le compte mouvementé, compte comptable, devise et solde d'ouverture sont figés.</DialogDescription>
         </DialogHeader>
-        <div className="grid grid-cols-2 gap-3">
-          <div className="col-span-2 space-y-1.5"><Label className="text-xs" htmlFor="ta-name">Nom du compte *</Label>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="col-span-1 sm:col-span-2 space-y-1.5"><Label className="text-xs" htmlFor="ta-name">Nom du compte *</Label>
             <Input id="ta-name" className="h-8 text-xs" value={f.name} onChange={(e) => set("name", e.target.value)} placeholder="BOA compte courant, Caisse siège, Orange Money…" /></div>
           <div className="space-y-1.5"><Label className="text-xs" htmlFor="ta-type">Type *</Label>
             <select id="ta-type" className="w-full h-8 rounded-md border border-input bg-background px-2 text-xs" value={f.account_type} disabled={!!account}
@@ -132,7 +130,7 @@ function AccountDialog({ account, gl, onClose }: { account: TreasuryAccount | nu
             <Input id="ta-opening" type="number" step="0.01" className="h-8 text-xs" value={f.opening_balance} disabled={used} onChange={(e) => set("opening_balance", Number(e.target.value))} /></div>
           <div className="space-y-1.5"><Label className="text-xs" htmlFor="ta-opening-date">Au</Label>
             <Input id="ta-opening-date" type="date" className="h-8 text-xs" value={f.opening_date ?? ""} disabled={used} onChange={(e) => set("opening_date", e.target.value || null)} /></div>
-          <fieldset className="col-span-2 grid grid-cols-3 gap-3 border-t border-border pt-2">
+          <fieldset className="col-span-1 sm:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-3 border-t border-border pt-2">
             <legend className="text-[11px] text-muted-foreground">Limites suivies (vide = non suivi)</legend>
             {([["min_balance", "Solde minimal"], ["max_balance", "Solde maximal"], ["overdraft_limit", "Découvert autorisé"]] as const).map(([k, l]) => (
               <div key={k} className="space-y-1.5"><Label className="text-xs" htmlFor={`ta-${k}`}>{l}</Label>

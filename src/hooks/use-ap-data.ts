@@ -291,8 +291,9 @@ export function useUpdateAPGeneralSettings() {
     mutationFn: async (updates: any) => {
       if (isApiEnabled()) { await apiPut(`${AP}/settings/general`, updates); return; }
       const tenant_id = await fetchTenantId();
-      const { error } = await sb.from("ap_general_settings").update({ ...updates, updated_at: new Date().toISOString() }).eq("tenant_id", tenant_id);
+      const { data, error } = await sb.from("ap_general_settings").update({ ...updates, updated_at: new Date().toISOString() }).eq("tenant_id", tenant_id).select("tenant_id");
       if (error) throw error;
+      if (!data?.length) throw new Error("Modification refusée : droit « ap.settings » requis.");
     },
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["ap-general-settings"] }); toast.success("Paramètres mis à jour"); },
     onError: (e: any) => toast.error(e.message),

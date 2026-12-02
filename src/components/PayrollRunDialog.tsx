@@ -1,3 +1,4 @@
+import { Table } from "@/components/ui/table";
 import { useMemo, useRef, useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -55,7 +56,7 @@ import { useTransferHrTimeToPayroll } from "@/hooks/use-hr-time";
 
 const STATUS_META: Record<string, { label: string; cls: string }> = {
   draft:    { label: "Brouillon",                cls: "bg-muted text-muted-foreground border-muted" },
-  approved: { label: "Approuvé (à comptabiliser)", cls: "bg-blue-500/15 text-blue-700 border-blue-500/20" },
+  approved: { label: "Approuvé (à comptabiliser)", cls: "bg-primary/15 text-primary border-primary/20" },
   posted:   { label: "Comptabilisé (verrouillé)", cls: "bg-success/15 text-success border-success/20" },
   reversed: { label: "Contrepassé",              cls: "bg-destructive/10 text-destructive border-destructive/20" },
 };
@@ -137,7 +138,6 @@ export function PayrollRunDialog({
   } | null>(null);
   const componentDetailTrigger = useRef<HTMLButtonElement>(null);
 
-
   if (!run) return null;
 
   const canGenerate = canDo(perms, "create_payroll_run") && status === "draft" && !payrollRuns.isError;
@@ -169,7 +169,6 @@ export function PayrollRunDialog({
   };
 
   // Export bodies are inlined in PayrollExportPreviewDialog.onConfirm below.
-
 
   const exportTip = actionTooltip(perms, "export", "Exporter les lignes");
 
@@ -213,7 +212,7 @@ export function PayrollRunDialog({
           {(payrollRuns.isError || linesError || postingAccounts.isError) && <Alert variant="destructive" className="mt-3">
             <XCircle className="w-4 h-4" />
             <AlertTitle className="text-xs">Contrôle incomplet</AlertTitle>
-            <AlertDescription className="text-[11px] flex items-center justify-between gap-3">
+            <AlertDescription className="text-[11px] flex items-center justify-between gap-3 flex-wrap">
               <span>{payrollRuns.isError ? "Le statut du cycle n’a pas pu être actualisé; les actions de workflow sont bloquées." : linesError ? `Les lignes n’ont pas pu être vérifiées${linesErrorInfo instanceof Error ? ` : ${linesErrorInfo.message}` : "."}` : "Les comptes de paie n’ont pas pu être chargés. Approbation et comptabilisation restent bloquées."}</span>
               <Button type="button" size="sm" variant="outline" className="h-7 text-xs" onClick={() => { if (payrollRuns.isError) void payrollRuns.refetch(); if (linesError) void refetchLines(); if (postingAccounts.isError) void postingAccounts.refetch(); }}>Réessayer</Button>
             </AlertDescription>
@@ -353,7 +352,7 @@ export function PayrollRunDialog({
 
           {/* LINES */}
           <TabsContent value="lines" className="mt-3 space-y-2">
-            <div className="flex items-center justify-end gap-2">
+            <div className="flex items-center justify-end gap-2 flex-wrap">
               <Button
                 size="sm" variant="outline" className="h-7 text-[11px] gap-1"
                 disabled={!canExport || lines.length === 0 || linesError}
@@ -406,7 +405,7 @@ export function PayrollRunDialog({
               </Alert>
             ) : (
               <div className="overflow-auto max-h-[40vh] border border-border rounded-md">
-                <table className="w-full text-xs">
+                <Table aria-label="Lignes du cycle de paie" className="w-full text-xs min-w-[40rem]">
                   <thead className="bg-muted/30 sticky top-0">
                     <tr className="border-b border-border">
                       <Th>Employé</Th>
@@ -431,7 +430,7 @@ export function PayrollRunDialog({
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </Table>
               </div>
             )}
           </TabsContent>
@@ -462,7 +461,7 @@ export function PayrollRunDialog({
                 </Alert>
 
                 <div className="border border-border rounded-md overflow-hidden">
-                  <table className="w-full text-xs">
+                  <Table aria-label="Écriture comptable de paie" className="w-full text-xs min-w-[28rem]">
                     <thead className="bg-muted/30">
                       <tr className="border-b border-border">
                         <Th>Compte</Th><Th>Libellé</Th>
@@ -484,7 +483,7 @@ export function PayrollRunDialog({
                         <td className="px-3 py-2 text-right font-mono">{maskAmount(perms, je.totalCredit)}</td>
                       </tr>
                     </tbody>
-                  </table>
+                  </Table>
                 </div>
 
                 <p className="text-[11px] text-muted-foreground flex items-start gap-1.5">
@@ -507,7 +506,7 @@ export function PayrollRunDialog({
               <Alert variant="destructive">
                 <XCircle className="w-4 h-4" />
                 <AlertTitle className="text-xs">Historique indisponible</AlertTitle>
-                <AlertDescription className="text-[11px] flex items-center justify-between gap-3">
+                <AlertDescription className="text-[11px] flex items-center justify-between gap-3 flex-wrap">
                   <span>{auditQuery.error instanceof Error ? auditQuery.error.message : "L’audit du cycle n’a pas pu être chargé."}</span>
                   <Button type="button" size="sm" variant="outline" className="h-7 text-xs" onClick={() => void auditQuery.refetch()}>Réessayer</Button>
                 </AlertDescription>
@@ -515,7 +514,7 @@ export function PayrollRunDialog({
             ) : (
               <div className="flex flex-wrap items-center gap-2">
                 <Select value={auditEvent} onValueChange={(v) => { setAuditEvent(v as typeof auditEvent); setAuditPage(1); }}>
-                  <SelectTrigger className="h-7 text-[11px] w-48"><SelectValue /></SelectTrigger>
+                  <SelectTrigger aria-label="Filtrer les événements du cycle de paie" className="h-7 text-[11px] w-48 max-w-full"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">Tous les événements</SelectItem>
                     <SelectItem value="created">Création</SelectItem>
@@ -550,7 +549,7 @@ export function PayrollRunDialog({
             ) : null}
 
             {canAudit && !auditQuery.isError && auditPages > 1 && (
-              <div className="flex items-center justify-end gap-2 pt-1">
+              <div className="flex items-center justify-end gap-2 pt-1 flex-wrap">
                 <Button
                   size="sm" variant="outline" className="h-7 text-[11px] gap-1"
                   disabled={auditPage <= 1}

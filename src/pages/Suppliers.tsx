@@ -1,4 +1,6 @@
+import { PageHeader } from "@/components/PageHeader";
 import { useState } from "react";
+import { useBaseCurrency } from "@/hooks/use-exchange-rates";
 import { Attachments } from "@/components/Attachments";
 import { AccountSetSelect } from "@/components/AccountSets";
 import { WithholdingSelect } from "@/components/Withholding";
@@ -31,18 +33,18 @@ type Form = Record<string, string>;
 const FIELDS = ["name", "legal_name", "rccm", "tax_id", "tax_regime", "category", "contact_name", "email", "phone", "address", "city",
   "country", "currency", "default_incoterm", "lead_time_days", "payment_terms", "bank_name", "bank_account", "bank_swift", "notes", "status", "account_set_id", "withholding_rate_id", "withholding_exempt_until", "withholding_exempt_ref"] as const;
 const emptyForm: Form = Object.fromEntries(FIELDS.map((f) => [f, ""])) as Form;
-Object.assign(emptyForm, { currency: "XOF", payment_terms: "30", lead_time_days: "0", status: "active" });
+Object.assign(emptyForm, { currency: "", payment_terms: "30", lead_time_days: "0", status: "active" });
 
 function toForm(s: Supplier): Form {
   return Object.fromEntries(FIELDS.map((f) => [f, (s as any)[f] == null ? "" : String((s as any)[f])])) as Form;
 }
 
-function toRow(f: Form) {
+function toRow(f: Form, base: string) {
   const nul = (v: string) => (v.trim() === "" ? null : v.trim());
   return {
     name: f.name.trim(), legal_name: nul(f.legal_name), rccm: nul(f.rccm), tax_id: nul(f.tax_id), tax_regime: nul(f.tax_regime),
     category: nul(f.category), contact_name: nul(f.contact_name), email: nul(f.email), phone: nul(f.phone), address: nul(f.address),
-    city: nul(f.city), country: nul(f.country.toUpperCase()), currency: (f.currency.trim() || "XOF").toUpperCase(),
+    city: nul(f.city), country: nul(f.country.toUpperCase()), currency: (f.currency.trim() || base).toUpperCase(),
     default_incoterm: nul(f.default_incoterm), lead_time_days: Number(f.lead_time_days || 0), payment_terms: Number(f.payment_terms || 30),
     bank_name: nul(f.bank_name), bank_account: nul(f.bank_account), bank_swift: nul(f.bank_swift.toUpperCase()), notes: nul(f.notes),
     status: f.status || "active", account_set_id: nul(f.account_set_id), withholding_rate_id: nul(f.withholding_rate_id),
@@ -77,6 +79,7 @@ function ChangeLog({ supplierId }: { supplierId: string }) {
 }
 
 const Suppliers = () => {
+  const base = useBaseCurrency();
   const { data: suppliers = [], isLoading } = useSuppliers();
   const createSupplier = useCreateSupplier();
   const updateSupplier = useUpdateSupplier();
@@ -102,16 +105,16 @@ const Suppliers = () => {
   const q = search.toLowerCase();
   const filtered = suppliers.filter((s) => `${s.name} ${s.email ?? ""} ${s.tax_id ?? ""} ${s.city ?? ""}`.toLowerCase().includes(q));
   const aValider = suppliers.filter((s) => bankStatus(s) === "pending").length;
-  const error = validateSupplier(toRow(form));
+  const error = validateSupplier(toRow(form, base));
 
-  const openCreate = () => { setEditing(null); setForm(emptyForm); setDialogOpen(true); };
+  const openCreate = () => { setEditing(null); setForm({ ...emptyForm, currency: base }); setDialogOpen(true); };
   const openEdit = (s: Supplier) => { setEditing(s); setForm(toForm(s)); setDialogOpen(true); };
   const handleSave = async () => {
     if (error) return;
     // Refus déjà signalé par le toast de la mutation : la fiche reste ouverte, sans rejet non géré.
     try {
-      if (editing) await updateSupplier.mutateAsync({ id: editing.id, ...toRow(form) } as any);
-      else await createSupplier.mutateAsync(toRow(form) as any);
+      if (editing) await updateSupplier.mutateAsync({ id: editing.id, ...toRow(form, base) } as any);
+      else await createSupplier.mutateAsync(toRow(form, base) as any);
       setDialogOpen(false);
     } catch { /* déjà affiché */ }
   };
@@ -121,15 +124,9 @@ const Suppliers = () => {
     <PageShell>
       <Breadcrumb items={[{ label: "Achats et fournisseurs" }, { label: "Comptes fournisseurs", href: "/payables" }, { label: "Données de base" }]} />
       <GuidanceBanner title="Fournisseurs" description="Fiches fournisseurs : identité légale, coordonnées, devise, Incoterm, délai, jeu de comptes. Toute modification des coordonnées bancaires doit être vérifiée par une autre personne avant un virement." />
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-6 gap-4">
-        <div>
-          <h1 className="text-xl font-semibold text-foreground">Fournisseurs</h1>
-          <p className="text-xs text-muted-foreground">Fiches tiers : identification, coordonnées, conditions d'achat et coordonnées bancaires</p>
-        </div>
-        {canManage && <Button onClick={openCreate} className="gap-1.5"><Plus className="w-4 h-4" /> Ajouter un fournisseur</Button>}
-      </div>
+      <PageHeader title="Fournisseurs" description={<p className="text-xs text-muted-foreground">Fiches tiers : identification, coordonnées, conditions d'achat et coordonnées bancaires</p>} actions={canManage && <Button onClick={openCreate} className="gap-1.5"><Plus className="w-4 h-4" /> Ajouter un fournisseur</Button>} />
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-6">
         <Card className="border border-border"><CardContent className="p-4">
           <p className="text-xs text-muted-foreground">Fournisseurs</p><p className="text-2xl font-bold">{suppliers.length}</p>
         </CardContent></Card>
@@ -154,7 +151,7 @@ const Suppliers = () => {
         </CardHeader>
         <CardContent className="p-0">
           <div className="overflow-x-auto">
-            <Table>
+            <Table aria-label="Répertoire des fournisseurs">
               <TableHeader><TableRow>
                 <TableHead>Nom</TableHead><TableHead className="hidden md:table-cell">Contact</TableHead>
                 <TableHead className="hidden md:table-cell">IFU</TableHead><TableHead className="hidden lg:table-cell">Ville</TableHead>
@@ -173,12 +170,12 @@ const Suppliers = () => {
                       <TableCell className="hidden md:table-cell text-muted-foreground text-xs">{s.contact_name || s.email || s.phone || "—"}</TableCell>
                       <TableCell className="hidden md:table-cell font-mono text-xs text-muted-foreground">{s.tax_id || "—"}</TableCell>
                       <TableCell className="hidden lg:table-cell text-xs">{[s.city, s.country].filter(Boolean).join(", ") || "—"}</TableCell>
-                      <TableCell className="text-xs">{s.payment_terms ?? 30} j · {s.currency ?? "XOF"}{s.default_incoterm ? ` · ${s.default_incoterm}` : ""}{s.lead_time_days ? ` · livré en ${s.lead_time_days} j` : ""}</TableCell>
+                      <TableCell className="text-xs">{s.payment_terms ?? 30} j · {s.currency ?? base}{s.default_incoterm ? ` · ${s.default_incoterm}` : ""}{s.lead_time_days ? ` · livré en ${s.lead_time_days} j` : ""}</TableCell>
                       <TableCell>{b === "none" ? <span className="text-xs text-muted-foreground">—</span>
                         : b === "verified" ? <StatusBadge status="success" label="Validées" /> : <StatusBadge status="error" label="À valider" />}</TableCell>
                       <TableCell>{s.status === "active" ? <StatusBadge status="success" label="Actif" /> : <StatusBadge status="neutral" label="Inactif" />}</TableCell>
                       <TableCell className="text-right">
-                        <div className="flex items-center justify-end gap-1">
+                        <div className="flex flex-wrap items-center justify-end gap-1">
                           {canManage && <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={`Modifier ${s.name}`} onClick={() => openEdit(s)}><Pencil className="w-4 h-4 text-muted-foreground" /></Button>}
                           {canDelete && <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={`Supprimer ${s.name}`} onClick={() => setDeleting(s)}><Trash2 className="w-4 h-4 text-destructive" /></Button>}
                         </div>

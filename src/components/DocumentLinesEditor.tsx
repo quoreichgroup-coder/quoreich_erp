@@ -1,3 +1,4 @@
+import { Table } from "@/components/ui/table";
 import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -18,22 +19,22 @@ export function DocumentLinesEditor({ lines, onChange, priceLabel = "Prix unitai
   const set = (i: number, patch: Partial<DraftDocLine>) => onChange(lines.map((l, j) => (j === i ? { ...l, ...patch } : l)));
   const footer = documentFooter(lines);
   return (
-    <div className="max-w-full overflow-x-auto rounded-md border border-border">
-      <table className="w-full min-w-[36rem] text-sm">
+    <div className="relative max-w-full overflow-x-auto rounded-md border border-border" role="region" aria-label="Saisie des lignes du document" tabIndex={0}>
+      <Table scrollContainer={false} aria-label="Lignes du document" className="w-full min-w-[36rem] text-sm">
         <thead className="bg-muted/30 text-muted-foreground">
           <tr>
             <th className="text-left p-2">Libellé</th>
             <th className="text-right p-2 w-20">Quantité</th>
             <th className="text-right p-2 w-32">{priceLabel}</th>
             <th className="text-right p-2 w-32">Montant</th>
-            <th className="w-8" />
+            <th className="w-8"><span className="sr-only">Retirer une ligne</span></th>
           </tr>
         </thead>
         <tbody>
           {lines.map((l, i) => (
             <tr key={i} className="border-t border-border">
               <td className="p-1.5">{items && <select aria-label={`Article ligne ${i + 1}`}
-                className="w-full h-8 mb-1 rounded-md border border-input bg-background px-2 text-xs"
+                className="min-w-0 max-w-full w-full h-8 mb-1 rounded-md border border-input bg-background px-2 text-xs"
                 value={l.item_id ?? ""} onChange={(e) => {
                   const item = items.find((x) => x.id === e.target.value);
                   set(i, { item_id: item?.id ?? null, ...(item ? { description: item.name } : {}) });
@@ -71,7 +72,7 @@ export function DocumentLinesEditor({ lines, onChange, priceLabel = "Prix unitai
             <td />
           </tr>
         </tfoot>
-      </table>
+      </Table>
     </div>
   );
 }

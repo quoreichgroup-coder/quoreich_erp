@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { Languages } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -16,14 +17,14 @@ function LanguageButtons({ className, allowed, busy, onChoose }: SwitchProps) {
     <div role="group" aria-label={t("language.label")} className={cn("inline-flex items-center gap-1 rounded-md border border-border p-0.5", className)}>
       <Languages aria-hidden="true" className="ml-1 size-3.5 text-muted-foreground" />
       {allowed.map((language) => (
-        <button key={language} type="button" lang={language} aria-pressed={current === language}
+        <Button variant="ghost" key={language} type="button" lang={language} aria-pressed={current === language}
           aria-label={t(`language.${language}`)} title={t("language.switch_to", { language: t(`language.${language}`) })}
           disabled={busy} data-testid={`language-${language}`}
           onClick={() => { if (language !== current) onChoose(language); }}
           className={cn("min-h-8 min-w-9 rounded px-2 text-xs font-medium uppercase focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
             current === language ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted")}>
           {language}
-        </button>
+        </Button>
       ))}
     </div>
   );

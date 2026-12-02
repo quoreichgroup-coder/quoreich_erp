@@ -39,7 +39,10 @@ public class PayableController {
       "control_total", "currency", "exchange_rate", "fx_subtotal", "fx_tax_amount", "withholding_rate_id");
   static final Set<String> PAYMENT = Set.of("ap_invoice_id", "amount", "payment_date", "payment_method", "reference", "bank_account_id");
   static final Set<String> GENERAL = Set.of("default_currency", "default_payment_method", "po_required", "three_way_match",
-      "early_payment_discount_pct", "discount_window_days");
+      "early_payment_discount_pct", "discount_window_days",
+      // V160 — impression des pièces fournisseurs.
+      "print_payment_advice_terms", "print_credit_note_terms", "print_signatures", "invoice_signatures", "payment_advice_signatures",
+      "advance_signatures", "credit_note_signatures");
   static final Set<String> SERIES = Set.of("prefix", "format", "next_number", "reset_frequency");
   static final Set<String> METHOD = Set.of("code", "label", "is_default", "is_active");
   static final Set<String> WITHHOLDING = Set.of("category", "rate_pct", "gl_account", "is_active", "base", "min_base", "valid_from", "valid_to");

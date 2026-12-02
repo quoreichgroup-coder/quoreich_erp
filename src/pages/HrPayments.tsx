@@ -1,4 +1,7 @@
-import { useState } from "react";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Table } from "@/components/ui/table";
+import { PageHeader } from "@/components/PageHeader";
+import { useId, useState } from "react";
 import { PageShell } from "@/components/PageShell";
 import { Breadcrumb } from "@/components/Breadcrumb";
 import { GuidanceBanner } from "@/components/GuidanceBanner";
@@ -33,14 +36,18 @@ export default function HrPayments() {
         <TransactionTabsBar module="/hr" />
         <GuidanceBanner title="Paiement des salaires"
           description="Préparez un lot de virement à partir d’un cycle comptabilisé, faites-le approuver par une autre personne, téléchargez le fichier au format de votre banque, puis saisissez les retours : les paiements confirmés soldent le compte des rémunérations dues ; un rejet se repaie dans un nouveau lot." />
-        <div className="flex gap-1 border-b border-border" role="tablist" aria-label="Paiement des salaires">
+      <PageHeader title="Paiement des salaires" />
+        <Tabs value={tab} onValueChange={(value) => setTab(value as typeof tab)}>
+        <TabsList aria-label="Paiement des salaires" className="mb-3">
           {([["batches", "Lots de virement"], ["formats", "Formats de fichier bancaire"]] as const).map(([id, label]) =>
-            <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
-              className={`px-3 py-2 text-xs font-medium border-b-2 ${tab === id ? "border-primary text-primary" : "border-transparent text-muted-foreground"}`}>{label}</button>)}
-        </div>
+            <TabsTrigger key={id} value={id} className="gap-1.5">{label}</TabsTrigger>)}
+        </TabsList>
+        <TabsContent value={tab}>
         {tab === "batches" && <BatchesTab canPrepare={can("hr.payroll_payment")} canApprove={can("hr.payroll_payment_approve")} />}
         {tab === "formats" && <FormatsTab canManage={can("hr.payroll_settings")} />}
-      </div>
+        </TabsContent>
+      </Tabs>
+    </div>
     </PageShell>
   );
 }
@@ -98,10 +105,10 @@ function BatchCard({ batch: b, canPrepare, canApprove }: { batch: PaymentBatch; 
         <Button size="sm" variant="outline" className="h-7 text-xs" disabled={file.isPending} onClick={() => file.mutate(b.id)}>
           {b.file_sha256 ? "Rééditer le fichier" : "Générer et télécharger le fichier"}</Button>}
       {canPrepare && (b.status === "draft" || b.status === "approved") && <>
-        <Input aria-label={`Motif d’annulation ${b.batch_number}`} placeholder="Motif d’annulation" className="h-7 w-44 text-xs" value={reason} onChange={(e) => setReason(e.target.value)} />
+        <Input aria-label={`Motif d’annulation ${b.batch_number}`} placeholder="Motif d’annulation" className="h-7 w-44 text-xs max-w-full" value={reason} onChange={(e) => setReason(e.target.value)} />
         <Button size="sm" variant="ghost" className="h-7 text-xs" disabled={reason.trim().length < 3 || cancel.isPending} onClick={() => cancel.mutate({ id: b.id, reason })}>Annuler le lot</Button></>}
     </div>
-    <table className="w-full text-left"><thead><tr className="border-b text-muted-foreground"><th className="p-1">N°</th><th className="p-1">Salarié</th><th className="p-1">Compte</th><th className="p-1 text-right">Montant</th><th className="p-1">État</th>{canPrepare && b.status === "sent" && <th className="p-1">Retour de la banque</th>}</tr></thead>
+    <Table aria-label="Lignes du lot de virement" className="w-full text-left min-w-[40rem]"><thead><tr className="border-b text-muted-foreground"><th className="p-1">N°</th><th className="p-1">Salarié</th><th className="p-1">Compte</th><th className="p-1 text-right">Montant</th><th className="p-1">État</th>{canPrepare && b.status === "sent" && <th className="p-1">Retour de la banque</th>}</tr></thead>
       <tbody>{b.lines.map((l) => <tr key={l.id} className="border-b border-border/60">
         <td className="p-1">{l.line_number}</td><td className="p-1">{l.matricule} · {l.beneficiary_name}</td><td className="p-1 font-mono">{l.bank_account}</td>
         <td className="p-1 text-right">{money(l.amount, b.currency)}</td>
@@ -110,10 +117,10 @@ function BatchCard({ batch: b, canPrepare, canApprove }: { batch: PaymentBatch; 
           <select aria-label={`Retour ligne ${l.line_number}`} className="h-7 rounded-md border border-input bg-background px-1 text-xs" value={decisions[l.id]?.status ?? ""}
             onChange={(e) => setDecisions((d) => ({ ...d, [l.id]: { status: e.target.value as "paid" | "rejected" | "", reason: d[l.id]?.reason ?? "" } }))}>
             <option value="">—</option><option value="paid">Payé</option><option value="rejected">Rejeté</option></select>
-          {decisions[l.id]?.status === "rejected" && <Input aria-label={`Motif du rejet ligne ${l.line_number}`} placeholder="Motif du rejet" className="h-7 w-36 text-xs"
+          {decisions[l.id]?.status === "rejected" && <Input aria-label={`Motif du rejet ligne ${l.line_number}`} placeholder="Motif du rejet" className="h-7 w-36 text-xs max-w-full"
             value={decisions[l.id]?.reason ?? ""} onChange={(e) => setDecisions((d) => ({ ...d, [l.id]: { status: "rejected", reason: e.target.value } }))} />}
         </span>}</td>}
-      </tr>)}</tbody></table>
+      </tr>)}</tbody></Table>
     {canPrepare && b.status === "sent" && pending.length > 0 && <div className="flex flex-wrap items-end gap-2">
       <Field label="Date du retour bancaire" type="date" value={resultDate} onChange={setResultDate} />
       <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => setDecisions(Object.fromEntries(pending.map((l) => [l.id, { status: "paid" as const, reason: "" }])))}>Tout marquer payé</Button>
@@ -151,10 +158,10 @@ function FormatsTab({ canManage }: { canManage: boolean }) {
         <Select label="Séparateur décimal" value={form.decimal_separator} onChange={(v) => setForm({ ...form, decimal_separator: (v || ",") as BankFileProfile["decimal_separator"] })}
           options={[[",", "Virgule"], [".", "Point"]]} />
         <Field label="Décimales du montant" type="number" value={String(form.amount_decimals)} onChange={(v) => setForm({ ...form, amount_decimals: Math.min(3, Math.max(0, Number(v) || 0)) })} />
-        <label className="flex items-center gap-2 pt-5 text-xs"><input type="checkbox" checked={form.header_row} onChange={(e) => setForm({ ...form, header_row: e.target.checked })} />Ligne d’en-tête</label>
+        <label className="flex items-center gap-2 pt-5 text-xs min-h-11"><input type="checkbox" checked={form.header_row} onChange={(e) => setForm({ ...form, header_row: e.target.checked })} />Ligne d’en-tête</label>
       </div>
       <div className="space-y-2">
-        <div className="flex items-center justify-between"><h4 className="text-xs font-medium">Colonnes, dans l’ordre du fichier</h4>
+        <div className="flex items-center justify-between flex-wrap"><h4 className="text-xs font-medium">Colonnes, dans l’ordre du fichier</h4>
           <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setForm({ ...form, columns: [...form.columns, { header: "", field: "matricule" }] })}>Ajouter une colonne</Button></div>
         {form.columns.map((c, i) => <div key={i} className="grid max-w-3xl grid-cols-[1fr_1fr_1fr_auto] items-end gap-2">
           <Field label={`En-tête ${i + 1}`} value={c.header} onChange={(v) => setColumn(i, { header: v })} />
@@ -164,10 +171,10 @@ function FormatsTab({ canManage }: { canManage: boolean }) {
           <Button size="sm" variant="ghost" className="h-8 text-xs" onClick={() => setForm({ ...form, columns: form.columns.filter((_, j) => j !== i) })}>Retirer</Button>
         </div>)}
       </div>
-      <div className="flex gap-2"><Button size="sm" disabled={!form.code || !form.label.trim() || save.isPending} onClick={() => save.mutate(form, { onSuccess: () => setForm(empty) })}>{form.id ? "Enregistrer le format" : "Ajouter le format"}</Button>
+      <div className="flex gap-2 flex-wrap"><Button size="sm" disabled={!form.code || !form.label.trim() || save.isPending} onClick={() => save.mutate(form, { onSuccess: () => setForm(empty) })}>{form.id ? "Enregistrer le format" : "Ajouter le format"}</Button>
         {form.id && <Button size="sm" variant="outline" onClick={() => setForm(empty)}>Annuler</Button>}</div>
     </div>}
-    <div className="overflow-x-auto rounded-md border border-border bg-card"><table className="w-full text-left text-xs">
+    <div className="overflow-x-auto rounded-md border border-border bg-card"><Table aria-label="Formats de fichier bancaire" className="w-full text-left text-xs min-w-[28rem]">
       <thead><tr className="border-b text-muted-foreground"><th className="p-2">Format</th><th className="p-2">Banque</th><th className="p-2">Paramètres</th><th className="p-2">Colonnes</th>{canManage && <th className="p-2">Action</th>}</tr></thead>
       <tbody>{profiles.map((p) => <tr key={p.id} className="border-b border-border/60">
         <td className="p-2"><strong>{p.code}</strong><div>{p.label}</div></td><td className="p-2">{p.bank_name ?? "—"}{p.format_version ? ` · v${p.format_version}` : ""}</td>
@@ -176,16 +183,18 @@ function FormatsTab({ canManage }: { canManage: boolean }) {
         {canManage && <td className="p-2"><Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setForm({ ...p })}>Modifier</Button></td>}
       </tr>)}
         {!profiles.length && <tr><td colSpan={canManage ? 5 : 4} className="p-4 text-center text-muted-foreground">Aucun format défini.</td></tr>}</tbody>
-    </table></div>
+    </Table></div>
   </section>;
 }
 
 function Field({ label, value, onChange, type = "text" }: { label: string; value: string; onChange: (v: string) => void; type?: string }) {
-  return <div className="space-y-1"><Label className="text-xs">{label}</Label><Input aria-label={label} type={type} value={value} onChange={(e) => onChange(e.target.value)} className="h-8 text-xs" /></div>;
+  const designFieldId = useId();
+  return <div className="space-y-1"><Label htmlFor={`${designFieldId}-0`} className="text-xs">{label}</Label><Input id={`${designFieldId}-0`} aria-label={label} type={type} value={value} onChange={(e) => onChange(e.target.value)} className="h-8 text-xs" /></div>;
 }
 
 function Select({ label, value, onChange, options }: { label: string; value: string; onChange: (v: string) => void; options: [string, string][] }) {
-  return <div className="space-y-1"><Label className="text-xs">{label}</Label><select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}
+  const designFieldId1 = useId();
+  return <div className="space-y-1"><Label htmlFor={`${designFieldId1}-1`} className="text-xs">{label}</Label><select id={`${designFieldId1}-1`} aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}
     className="h-8 w-full rounded-md border border-input bg-background px-2 text-xs"><option value="">Choisir…</option>
     {options.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></div>;
 }

@@ -16,7 +16,7 @@ export async function creerClient(page: Page, nom: string) {
   await page.getByRole("button", { name: /Ajouter un client/i }).click();
   const d = page.getByRole("dialog");
   await d.getByPlaceholder("Raison sociale ou nom").fill(nom);
-  await d.getByRole("button", { name: "Create" }).click();
+  await d.getByRole("button", { name: "Créer le client" }).click();
   await expect(d).toBeHidden();
 }
 

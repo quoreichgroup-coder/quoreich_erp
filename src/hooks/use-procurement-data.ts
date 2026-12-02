@@ -1,3 +1,4 @@
+import { INVENTORY_QUERY_KEYS } from "@/lib/inventory-cache";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { moduleCan, useMyAccess } from "@/hooks/use-my-access";
 import { supabase } from "@/integrations/supabase/client";
@@ -239,7 +240,7 @@ export function useCreateGoodsReceipt() {
       qc.invalidateQueries({ queryKey: ["goods-receipts"] });
       qc.invalidateQueries({ queryKey: ["purchase-orders"] });
       qc.invalidateQueries({ queryKey: ["items"] });
-      qc.invalidateQueries({ queryKey: ["stock-movements"] });
+      for (const key of INVENTORY_QUERY_KEYS) qc.invalidateQueries({ queryKey: [key] });
       toast.success("Réception enregistrée");
     },
     onError: (e: any) => toast.error(e.message),
@@ -263,7 +264,7 @@ export function useCompleteGoodsReceipt() {
       qc.invalidateQueries({ queryKey: ["goods-receipts"] });
       qc.invalidateQueries({ queryKey: ["purchase-orders"] });
       qc.invalidateQueries({ queryKey: ["items"] });
-      qc.invalidateQueries({ queryKey: ["stock-movements"] });
+      for (const key of INVENTORY_QUERY_KEYS) qc.invalidateQueries({ queryKey: [key] });
       toast.success("Réception validée : stock mis à jour, statut de la commande recalculé");
     },
     onError: (e: any) => toast.error(e.message),

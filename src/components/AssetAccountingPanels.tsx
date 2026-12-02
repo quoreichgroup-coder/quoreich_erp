@@ -1,3 +1,4 @@
+import { Table } from "@/components/ui/table";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -26,7 +27,7 @@ export function AssetDisposalForm({ asset, onDone }: { asset: { id: string; asse
   return (
     <section aria-label="Sortie de l'immobilisation" className="border border-border rounded-md p-3 space-y-2 text-xs">
       <p className="font-medium">Sortie de l'immobilisation {asset.asset_code}</p>
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
         <div className="space-y-1"><Label className="text-xs" htmlFor="dsp-type">Type</Label>
           <select id="dsp-type" className="w-full h-8 rounded-md border border-input bg-background px-2 text-xs" value={f.type} onChange={(e) => setF({ ...f, type: e.target.value as "sale" | "scrap" })}>
             <option value="sale">Cession (vente)</option><option value="scrap">Mise au rebut</option></select></div>
@@ -37,7 +38,7 @@ export function AssetDisposalForm({ asset, onDone }: { asset: { id: string; asse
             <select id="dsp-proceeds" className="w-full h-8 rounded-md border border-input bg-background px-2 text-xs" value={f.proceeds} onChange={(e) => setF({ ...f, proceeds: e.target.value as "receivable" | "bank" })}>
               <option value="receivable">À encaisser (créance 485)</option><option value="bank">Encaissé en banque</option></select></div>
         </>}
-        <div className="col-span-2 space-y-1"><Label className="text-xs" htmlFor="dsp-notes">Observations</Label><Input id="dsp-notes" className="h-8 text-xs" value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} /></div>
+        <div className="col-span-1 sm:col-span-2 space-y-1"><Label className="text-xs" htmlFor="dsp-notes">Observations</Label><Input id="dsp-notes" className="h-8 text-xs" value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} /></div>
       </div>
       <p className="text-[11px] text-muted-foreground">Comptabilise la dotation du mois jusqu'à la date, la sortie (amortissements, valeur nette en 81, coût) et le prix en 82. Les mois précédents doivent être amortis.</p>
       <Button size="sm" className="h-8 text-xs" disabled={dispose.isPending || !f.date || (f.type === "sale" && !(price > 0))}
@@ -58,19 +59,19 @@ export function AssetCategoriesPanel() {
   const pick = (prefix: RegExp) => (gl as any[]).filter((g) => g.is_active && !g.is_header && prefix.test(g.code)).sort((a, b) => a.code.localeCompare(b.code));
   return (
     <Card className="border-border max-w-4xl">
-      <CardHeader className="p-4 pb-2 flex flex-row items-center justify-between"><CardTitle className="text-sm">Catégories et comptes</CardTitle>
+      <CardHeader className="p-4 pb-2 flex flex-wrap flex-row items-center justify-between"><CardTitle className="text-sm">Catégories et comptes</CardTitle>
         {canEdit && <Button size="sm" className="h-8 text-xs" onClick={() => setEdit({ name: "", depreciation_method: "straight_line", useful_life_years: 5, gl_asset_account_id: null, gl_depreciation_account_id: null, gl_expense_account_id: null })}>Nouvelle catégorie</Button>}</CardHeader>
       <CardContent className="p-4 pt-0 space-y-3 text-xs">
-        <table className="w-full" data-testid="asset-categories">
+        <Table aria-label="Catégories et comptes" className="w-full" data-testid="asset-categories">
           <thead><tr className="text-muted-foreground border-b border-border"><th className="text-left p-1">Catégorie</th><th className="text-left">Immobilisation</th><th className="text-left">Amortissements</th><th className="text-left">Dotation</th><th /></tr></thead>
           <tbody>{categories.map((c) => (
             <tr key={c.id} data-testid="asset-category-row" className="border-b border-border/50"><td className="p-1 font-medium">{c.name}</td>
               <td>{label(c.gl_asset_account_id)}</td><td>{label(c.gl_depreciation_account_id)}</td><td>{label(c.gl_expense_account_id)}</td>
               <td className="text-right">{canEdit && <Button size="sm" variant="ghost" className="h-6 text-[10px]" onClick={() => setEdit(c)}>Modifier</Button>}</td></tr>))}
             {categories.length === 0 && <tr><td colSpan={5} className="p-3 text-center text-muted-foreground">Aucune catégorie : créez-en une par famille d'immobilisations (matériel, mobilier, véhicules…).</td></tr>}</tbody>
-        </table>
+        </Table>
         {edit && (
-          <div className="grid grid-cols-2 gap-2 border border-border rounded-md p-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 border border-border rounded-md p-3">
             <div className="space-y-1"><Label className="text-xs" htmlFor="cat-name">Nom de la catégorie</Label><Input id="cat-name" className="h-8 text-xs" value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} /></div>
             <div className="space-y-1"><Label className="text-xs" htmlFor="cat-method">Méthode par défaut</Label>
               <select id="cat-method" className="w-full h-8 rounded-md border border-input bg-background px-2 text-xs" value={edit.depreciation_method} onChange={(e) => setEdit({ ...edit, depreciation_method: e.target.value })}>
@@ -79,7 +80,7 @@ export function AssetCategoriesPanel() {
               <div key={k} className="space-y-1"><Label className="text-xs" htmlFor={`cat-${k}`}>{l}</Label>
                 <select id={`cat-${k}`} className="w-full h-8 rounded-md border border-input bg-background px-2 text-xs" value={edit[k] ?? ""} onChange={(e) => setEdit({ ...edit, [k]: e.target.value || null })}>
                   <option value="">— choisir —</option>{pick(re).map((g) => <option key={g.id} value={g.id}>{g.code} — {g.name}</option>)}</select></div>))}
-            <div className="col-span-2 flex gap-2"><Button size="sm" className="h-8 text-xs" disabled={!edit.name.trim() || !edit.gl_asset_account_id || !edit.gl_depreciation_account_id || !edit.gl_expense_account_id || save.isPending}
+            <div className="col-span-1 sm:col-span-2 flex flex-wrap gap-2"><Button size="sm" className="h-8 text-xs" disabled={!edit.name.trim() || !edit.gl_asset_account_id || !edit.gl_depreciation_account_id || !edit.gl_expense_account_id || save.isPending}
               onClick={() => save.mutate(edit, { onSuccess: () => setEdit(null) })}>Enregistrer la catégorie</Button>
               <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => setEdit(null)}>Annuler</Button></div>
           </div>
@@ -105,7 +106,7 @@ export function AssetSettingsCard() {
         <label className="flex items-center gap-2"><Switch aria-label="Prorata du premier mois" checked={v.first_month_prorata} disabled={!canEdit} onCheckedChange={(x) => setF({ ...v, first_month_prorata: x })} />
           Premier mois au prorata des jours (sinon : mois entier)</label>
         <p className="text-muted-foreground">Coefficients du dégressif selon la durée d'utilisation (pratique UEMOA courante 1,5 / 2 / 2,5 — à valider avec l'expert-comptable).</p>
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
           {([["declining_coef_short", "Jusqu'à 4 ans"], ["declining_coef_mid", "5 à 6 ans"], ["declining_coef_long", "Plus de 6 ans"]] as const).map(([k, l]) => (
             <div key={k} className="space-y-1"><Label className="text-xs" htmlFor={`as-${k}`}>{l}</Label>
               <Input id={`as-${k}`} type="number" step="0.25" min="1" className="h-8 text-xs" value={v[k]} disabled={!canEdit} onChange={(e) => setF({ ...v, [k]: Number(e.target.value) })} /></div>))}

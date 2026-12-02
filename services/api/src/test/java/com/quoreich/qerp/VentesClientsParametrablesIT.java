@@ -112,6 +112,32 @@ class VentesClientsParametrablesIT {
         .as("soldée, non lettrée").isEqualTo("paid 0");
   }
 
+  @Test
+  @DisplayName("V158 : mentions et signatures d'impression réservées aux droits de paramétrage, 2 000 caractères au plus")
+  void mentionsImpression() throws SQLException {
+    owner("INSERT INTO sales_settings (tenant_id) VALUES ('" + A + "') ON CONFLICT (tenant_id) DO NOTHING;"
+        + "INSERT INTO ar_general_settings (tenant_id) VALUES ('" + A + "') ON CONFLICT (tenant_id) DO NOTHING;");
+    String mention = "Réserve de propriété jusqu'au paiement intégral.";
+    // Un lecteur ne modifie rien : la RLS filtre la ligne (aucune ligne touchée) ou refuse.
+    String lecteur;
+    try {
+      lecteur = asUser(COMMIS, "UPDATE sales_settings SET print_quote_terms = 'pirate' WHERE tenant_id = '" + A + "' RETURNING tenant_id::text");
+    } catch (SQLException refus) {
+      lecteur = null;
+    }
+    assertThat(lecteur).isNull();
+    assertThat(asUser(ADMIN, "UPDATE sales_settings SET print_quote_terms = '" + mention.replace("'", "''") + "', print_signatures = false"
+        + " WHERE tenant_id = '" + A + "' RETURNING print_quote_terms || ' ' || print_signatures")).isEqualTo(mention + " false");
+    assertThat(asUser(ADMIN, "UPDATE ar_general_settings SET print_invoice_terms = 'Escompte : néant.' WHERE tenant_id = '" + A
+        + "' RETURNING print_invoice_terms")).isEqualTo("Escompte : néant.");
+    assertThatThrownBy(() -> asUser(ADMIN, "UPDATE ar_general_settings SET print_credit_note_terms = repeat('x', 2001) WHERE tenant_id = '" + A
+        + "' RETURNING tenant_id::text")).hasMessageContaining("print_credit_note_terms_len");
+    // Par défaut, rien n'est imposé : aucune mention, cadres de signature présents.
+    owner("UPDATE sales_settings SET print_quote_terms = NULL, print_signatures = DEFAULT WHERE tenant_id = '" + A + "'");
+    assertThat(asUser(ADMIN, "SELECT coalesce(print_quote_terms, '∅') || ' ' || print_signatures FROM sales_settings WHERE tenant_id = '" + A + "'"))
+        .isEqualTo("∅ true");
+  }
+
   // ─── Outils ───
 
   private static String asUser(String user, String sql) throws SQLException {

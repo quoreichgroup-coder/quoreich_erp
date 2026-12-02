@@ -65,6 +65,7 @@ class LanguesEtFormatsIT {
           INSERT INTO profiles (id, tenant_id, full_name) VALUES ('%3$s', '%1$s', 'Admin'), ('%4$s', '%1$s', 'Membre'), ('%5$s', '%2$s', 'Admin 2');
           INSERT INTO customers (id, tenant_id, name) VALUES ('%6$s', '%1$s', 'Customer Ltd'), ('%7$s', '%2$s', 'Client sans plan');
           """.formatted(T1, T2, ADMIN, MEMBER, ADMIN2, CUSTOMER, CUSTOMER2));
+      PostgresFixture.completeCompanyFixture(DATABASE, T1, T2);
       PostgresFixture.grantRoles(DATABASE, ADMIN, "admin", T1, MEMBER, "viewer", T1, ADMIN2, "admin", T2);
     }
     TenantContextHolder.clear();
@@ -201,7 +202,7 @@ class LanguesEtFormatsIT {
         + "context #>> '{meta,locale}', context_sha256 = document_hash(context::text)) FROM issued_documents WHERE id = '" + edition + "'"))
         .isEqualTo("en en-GB " + en + " en en-GB t");
     String html = apiWorker(ADMIN, "SELECT claim_document_edition('" + edition + "', '" + ADMIN + "')->>'html'");
-    assertThat(html).contains("<html lang=\"en\">", "Customer Ltd", "Issued on 2031-05-02", "1250300")
+    assertThat(html).contains("<html lang=\"en\">", "Customer Ltd", "Issued on 2031-05-02", "1,250,300")
         .doesNotContain("Émise le", "Désignation");
     String pdfHash = "c".repeat(64);
     worker("SELECT complete_document_edition('" + edition + "', '" + ADMIN + "', '" + T1 + "/issued/" + edition + ".pdf', '"

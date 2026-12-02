@@ -39,7 +39,8 @@ public class ReceivableController {
   static final Set<String> DUNNING = Set.of("level", "days_overdue", "action", "fee_amount", "template", "is_active");
   static final Set<String> NOTIFICATION = Set.of("trigger_condition", "channel", "recipients", "is_active");
   static final Set<String> GENERAL = Set.of("default_payment_term_code", "default_currency", "default_credit_limit", "auto_numbering",
-      "late_payment_interest_pct", "grace_period_days", "auto_lettering", "updated_at");
+      "late_payment_interest_pct", "grace_period_days", "auto_lettering", "updated_at", "print_invoice_terms",
+      "print_credit_note_terms");
   static final Set<String> TEMPLATE = Set.of("module", "name", "data_source", "columns", "filters", "group_by", "status", "permission");
   private static final Map<String, String> SETTING_TABLES = Map.of("payment-terms", "ar_payment_terms", "dunning-rules", "ar_dunning_rules",
       "notification-rules", "ar_notification_rules");

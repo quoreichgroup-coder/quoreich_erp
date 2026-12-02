@@ -136,6 +136,18 @@ public final class PostgresFixture {
             ON CONFLICT (user_id, role_id) DO NOTHING
           $$;
           """);
+      completeCompanyFixture(databaseName, ALPHA_TENANT, BETA_TENANT);
+    }
+  }
+
+  /** Existing business fixtures represent companies already configured before their scenario. */
+  public static void completeCompanyFixture(String databaseName, String... tenants) {
+    for (String tenant : tenants) {
+      java.util.UUID.fromString(tenant);
+      execute(urlOf(databaseName), "UPDATE public.company_setup SET status='complete',step=4 WHERE tenant_id='" + tenant + "';"
+          + "INSERT INTO public.tenant_modules(tenant_id,module_name,status,activated_at)"
+          + " SELECT '" + tenant + "',c.key,'active',now() FROM jsonb_each(public.company_module_catalog()) c"
+          + " ON CONFLICT(tenant_id,module_name) DO UPDATE SET status='active',activated_at=coalesce(tenant_modules.activated_at,now())");
     }
   }
 

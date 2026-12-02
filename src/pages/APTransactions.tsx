@@ -1,6 +1,8 @@
+import { appConfirm } from "@/lib/app-dialogs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, type MobileTableColumn } from "@/components/ui/table";
 import { PageHeader } from "@/components/PageHeader";
 import { DocumentDrawer } from "@/components/DocumentDrawer";
+import { BusinessProcessGuide } from "@/components/BusinessProcessGuide";
 import { InvoiceSupplierAdvances, SupplierAdvanceDialog, SupplierAdvancesList } from "@/components/SupplierAdvances";
 import { WithholdingSelect } from "@/components/Withholding";
 import { currencyChoices, useBaseCurrency, useExchangeRates } from "@/hooks/use-exchange-rates";
@@ -21,15 +23,15 @@ import {
   Search, Download, Plus, Filter, FileText, CreditCard,
   Eye, CheckCircle, X, Clock, BookOpen, Loader2, AlertTriangle,
 } from "lucide-react";
-import {
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { SettlementDialog } from "@/components/SettlementDialog";
-import { DocumentDetail, documentFileName } from "@/components/DocumentDetail";
+import { DocumentDetail, documentFileName, exportDocument } from "@/components/DocumentDetail";
+import { dateFr } from "@/lib/document-pdf";
 import { JournalEntryPreview } from "@/components/JournalEntryPreview";
 import { APCreditNoteDialog, APCreditNotesList } from "@/components/SupplierReturns";
 import { usePurchaseOrders } from "@/hooks/use-procurement-data";
+import { printNotes, printSignatures } from "@/lib/purchase-print";
 import { useAPInvoiceLines, usePOLinesToInvoice, useSaveAPInvoiceWithLines } from "@/hooks/use-ap-invoice-lines";
 import { useTaxCodes } from "@/hooks/use-tax-codes";
 import { CommercialLinesEditor, CommercialTotals } from "@/components/CommercialLinesEditor";
@@ -45,6 +47,7 @@ import {
   useAPInvoices, useSuppliers,
   useAPInvoiceApprovals, useSubmitAPInvoice, useDecideAPInvoice, useDeleteAPInvoiceDraft,
   type APInvoice, type APInvoiceApproval,
+  useAPGeneralSettings,
 } from "@/hooks/use-ap-data";
 import { useAuth } from "@/contexts/AuthContext";
 import { useMyAccess } from "@/hooks/use-my-access";
@@ -161,10 +164,9 @@ const financeMobileColumns = {
 } satisfies Record<string, MobileTableColumn[]>;
 
 const fmt = (n: number) => n.toLocaleString("fr-FR");
-const fmtCurrency = (n: number) => `${fmt(n)} XOF`;
 
 function statusLabel(s: string) {
-  const map: Record<string, string> = { draft: "Draft", open: "Open", partially_paid: "Partial", paid: "Paid", overdue: "Overdue" };
+  const map: Record<string, string> = { draft: "Brouillon", open: "À payer", partially_paid: "Partiellement réglée", paid: "Réglée", overdue: "En retard", cancelled: "Annulée" };
   return map[s] || s;
 }
 function statusType(s: string) {
@@ -270,15 +272,15 @@ function CreateInvoiceDialog({ open, onClose, edit, returnFocusRef }: { open: bo
 
   return (
     <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent returnFocusRef={returnFocusRef} className="max-w-3xl">
+      <DialogContent returnFocusRef={returnFocusRef} className="min-w-0 max-w-3xl">
         <DialogHeader>
           <DialogTitle className="text-sm">{edit ? "Modifier la facture " + edit.invoice_number : "Nouvelle facture fournisseur"}</DialogTitle>
         </DialogHeader>
-        <div className="space-y-3">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div className="space-y-1.5">
+        <div className="max-w-full min-w-0 space-y-3">
+          <div className="max-w-full min-w-0 grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="max-w-full min-w-0 space-y-1.5">
               <Label htmlFor="ap-invoice-field-1" className="text-xs">Fournisseur *</Label>
-              <select id="ap-invoice-field-1" className="w-full h-11 sm:h-9 px-3 rounded-md border border-input bg-background text-sm" value={form.supplier_id} onChange={e => {
+              <select id="ap-invoice-field-1" className="max-w-full min-w-0 w-full h-11 sm:h-9 px-3 rounded-md border border-input bg-background text-sm" value={form.supplier_id} onChange={e => {
                 const sup = (suppliers as any[]).find((s) => s.id === e.target.value);
                 const cur = sup?.currency ?? "";
                 setForm(f => ({ ...f, supplier_id: e.target.value, po_id: "", currency: edit ? f.currency : (cur && cur !== baseCurrency ? cur : ""),
@@ -288,48 +290,48 @@ function CreateInvoiceDialog({ open, onClose, edit, returnFocusRef }: { open: bo
                 {suppliers.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
               </select>
             </div>
-            <div className="space-y-1.5">
+            <div className="max-w-full min-w-0 space-y-1.5">
               <Label className="text-xs" htmlFor="ap-po">Commande d'origine</Label>
-              <select id="ap-po" className="w-full h-11 sm:h-9 px-3 rounded-md border border-input bg-background text-sm" value={form.po_id}
+              <select id="ap-po" className="max-w-full min-w-0 w-full h-11 sm:h-9 px-3 rounded-md border border-input bg-background text-sm" value={form.po_id}
                 onChange={e => {
                   const po = supplierOrders.find((p: any) => p.id === e.target.value);
                   setForm(f => ({ ...f, po_id: e.target.value, ...(po && !edit ? { currency: po.currency ?? "", exchange_rate: "" } : {}) }));
                   setLines((ls) => ls.map((l) => ({ ...l, poLineId: null })));
                 }} disabled={!form.supplier_id}>
                 <option value="">{form.supplier_id ? (supplierOrders.length ? "— Aucune —" : "Aucune commande de ce fournisseur") : "Choisissez d'abord le fournisseur"}</option>
-                {supplierOrders.map((p) => <option key={p.id} value={p.id}>{p.po_number} · {p.order_date} · {Number(p.total).toLocaleString("fr-FR")} XOF</option>)}
+                {supplierOrders.map((p) => <option key={p.id} value={p.id}>{p.po_number} · {p.order_date} · {Number(p.total).toLocaleString("fr-FR")} {baseCurrency}</option>)}
               </select>
             </div>
           </div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="space-y-1.5">
+          <div className="max-w-full min-w-0 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="max-w-full min-w-0 space-y-1.5">
               <Label htmlFor="ap-invoice-field-2" className="text-xs">N° Facture</Label>
               <Input id="ap-invoice-field-2" className="h-11 sm:h-8 text-base sm:text-xs" value={form.invoice_number} onChange={e => setForm(f => ({ ...f, invoice_number: e.target.value }))} />
             </div>
-            <div className="space-y-1.5">
+            <div className="max-w-full min-w-0 space-y-1.5">
               <Label htmlFor="ap-invoice-field-3" className="text-xs">Date</Label>
               <Input id="ap-invoice-field-3" type="date" className="h-11 sm:h-8 text-base sm:text-xs" value={form.invoice_date} onChange={e => setForm(f => ({ ...f, invoice_date: e.target.value }))} />
             </div>
-            <div className="space-y-1.5">
+            <div className="max-w-full min-w-0 space-y-1.5">
               <Label htmlFor="ap-invoice-field-4" className="text-xs">Échéance</Label>
               <Input id="ap-invoice-field-4" type="date" className="h-11 sm:h-8 text-base sm:text-xs" value={form.due_date} onChange={e => setForm(f => ({ ...f, due_date: e.target.value }))} />
             </div>
-            <div className="space-y-1.5">
+            <div className="max-w-full min-w-0 space-y-1.5">
               <Label className="text-xs" htmlFor="ap-control">Montant TTC de la facture</Label>
               <Input id="ap-control" inputMode="decimal" className="h-11 sm:h-8 text-base sm:text-xs text-right" placeholder="contrôle" value={form.control_total} onChange={e => setForm(f => ({ ...f, control_total: e.target.value }))} />
             </div>
             <WithholdingSelect id="ap-withholding" value={form.withholding_rate_id} onChange={(v) => setForm((f) => ({ ...f, withholding_rate_id: v ?? "" }))} />
           </div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4" data-testid="ap-invoice-currency">
-            <div className="space-y-1.5">
+          <div className="max-w-full min-w-0 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4" data-testid="ap-invoice-currency">
+            <div className="max-w-full min-w-0 space-y-1.5">
               <Label className="text-xs" htmlFor="ap-currency">Devise</Label>
-              <select id="ap-currency" className="w-full h-11 sm:h-8 px-2 rounded-md border border-input bg-background text-base sm:text-xs"
+              <select id="ap-currency" className="max-w-full min-w-0 w-full h-11 sm:h-8 px-2 rounded-md border border-input bg-background text-base sm:text-xs"
                 value={form.currency || baseCurrency} onChange={(e) => setForm((f) => ({ ...f, currency: e.target.value === baseCurrency ? "" : e.target.value }))}>
                 {currencies.map((c) => <option key={c} value={c}>{c === baseCurrency ? `${c} (devise de la société)` : c}</option>)}
               </select>
             </div>
             {foreign && (
-              <div className="space-y-1.5">
+              <div className="max-w-full min-w-0 space-y-1.5">
                 <Label className="text-xs" htmlFor="ap-rate">Cours (1 {form.currency} en {baseCurrency})</Label>
                 <Input id="ap-rate" inputMode="decimal" className="h-11 sm:h-8 text-base sm:text-xs text-right" placeholder="vide = cours du jour de la facture"
                   value={form.exchange_rate} onChange={(e) => setForm((f) => ({ ...f, exchange_rate: e.target.value }))} />
@@ -341,13 +343,13 @@ function CreateInvoiceDialog({ open, onClose, edit, returnFocusRef }: { open: bo
             )}
           </div>
           {form.po_id && (
-            <div className="flex items-center justify-between gap-2 text-xs bg-muted/30 rounded p-2">
+            <div className="max-w-full min-w-0 flex flex-wrap items-center justify-between gap-2 text-xs bg-muted/30 rounded p-2">
               <span className="text-muted-foreground">Commande : {toInvoice.map((l) => `${l.description} ${fmt(l.remaining)} à facturer`).join(" · ") || "—"}</span>
               <Button type="button" size="sm" variant="outline" className="h-7 text-xs" disabled={loadingPO} onClick={reprendre}>Reprendre les lignes reçues non facturées</Button>
             </div>
           )}
-          <CommercialLinesEditor lines={lines} onChange={(ls) => setLines(ls.map((l) => ({ ...l, poLineId: (l as APDraftLine).poLineId ?? null, analytics: (l as APDraftLine).analytics })))}
-            taxCodes={taxCodes} testId="ap-invoice-lines" linePrefix="ap-invoice-line" />
+          <div className="min-w-0 max-w-full"><CommercialLinesEditor lines={lines} onChange={(ls) => setLines(ls.map((l) => ({ ...l, poLineId: (l as APDraftLine).poLineId ?? null, analytics: (l as APDraftLine).analytics })))}
+            taxCodes={taxCodes} testId="ap-invoice-lines" linePrefix="ap-invoice-line" /></div>
           <CommercialTotals lines={lines} taxCodes={taxCodes} />
           <AnalyticSelectors date={form.invoice_date} value={analytics} idPrefix="ap-invoice"
             onChange={(axis, value) => { setAnalyticsTouched(true); setAnalytics((a) => ({ ...a, [axis]: value })); }} />
@@ -368,7 +370,10 @@ function CreateInvoiceDialog({ open, onClose, edit, returnFocusRef }: { open: bo
 
 /* ──────── PAYMENT DIALOG ──────── */
 /* ──────── SIDE PANEL ──────── */
-function InvoicePanel({ inv, onClose, onCreatePayment, returnFocusRef }: { inv: APInvoice; onClose: () => void; onCreatePayment: () => void; returnFocusRef: React.RefObject<HTMLButtonElement | null> }) {
+function InvoicePanel({ inv, onClose, onCreatePayment, returnFocusRef, approvals, onEdit }: { inv: APInvoice; onClose: () => void; onCreatePayment: () => void; returnFocusRef: React.RefObject<HTMLButtonElement | null>; approvals: APInvoiceApproval[]; onEdit: (trigger: HTMLButtonElement) => void }) {
+  const base = useBaseCurrency();
+  const { data: apSettings } = useAPGeneralSettings();
+  const fmtCurrency = (n: number) => `${fmt(n)} ${base}`;
   const outstanding = inv.total - inv.amount_paid;
   const { data: panelLines = [] } = useAPInvoiceLines(inv.id);
   const { data: access } = useMyAccess();
@@ -379,9 +384,6 @@ function InvoicePanel({ inv, onClose, onCreatePayment, returnFocusRef }: { inv: 
   return (
     <DocumentDrawer title={`Facture ${inv.invoice_number}`} description={inv.supplier?.name} status={<StatusBadge status={approvalType(inv.approval_status)} label={approvalLabel(inv.approval_status)} />} onClose={onClose} returnFocusRef={returnFocusRef} footer={<>
 
-          {inv.status !== "paid" && inv.approval_status === "approved" && canPay && (
-            <Button size="sm" className="text-xs gap-1.5" onClick={onCreatePayment}><CreditCard className="w-3.5 h-3.5" /> Payer</Button>
-          )}
           {inv.approval_status === "approved" && canCredit && (
             <Button ref={creditTrigger} size="sm" variant="outline" className="text-xs" onClick={() => setCreditOpen(true)}>Créer un avoir</Button>
           )}
@@ -389,11 +391,22 @@ function InvoicePanel({ inv, onClose, onCreatePayment, returnFocusRef }: { inv: 
 
         </>}>
 
+          <BusinessProcessGuide status={`${approvalLabel(inv.approval_status)} · ${statusLabel(inv.status)}`}
+            next={inv.status === "cancelled" ? "Aucune action de progression n'est attendue pour cette facture annulée."
+              : inv.status === "paid" ? "Cette facture est réglée ; ses règlements restent consultables."
+              : inv.approval_status === "rejected" ? "Corrigez la facture avant de la soumettre à nouveau."
+                : ["draft", "pending"].includes(inv.approval_status) ? "Vérifiez la facture et sa commande d'origine, puis soumettez-la à l'approbation."
+                  : inv.approval_status === "submitted" ? "La facture attend la décision du niveau d'approbation en cours."
+                    : inv.approval_status === "approved" ? (canPay ? "Enregistrez le règlement effectué au fournisseur." : "Un utilisateur habilité peut enregistrer le règlement.")
+                      : "Cette facture reste consultable avec ses documents associés."}
+            action={["paid", "cancelled"].includes(inv.status) ? undefined : inv.approval_status === "approved"
+              ? canPay && <Button size="sm" onClick={onCreatePayment}>Enregistrer un règlement</Button>
+              : <APInvoiceActions guidance inv={inv} approvals={approvals} onEdit={onEdit} />} />
           <DocumentDetail
             title={`Facture fournisseur ${inv.invoice_number}`}
             attachments={{ docType: "ap_invoice", docId: inv.id }}
             fileName={documentFileName(`facture-fournisseur-${inv.invoice_number}`)}
-            print={{ currency: (inv as any).currency ?? "XOF", amountInWords: false, signatures: ["Vérifié par", "Bon à payer (approbateur)"] }}
+            print={{ currency: (inv as any).currency ?? base, amountInWords: false, signatures: printSignatures(apSettings, "invoice") }}
             header={[
               ["Fournisseur", (inv.supplier as any)?.legal_name || inv.supplier?.name], ["Statut", `${statusLabel(inv.status)} · ${approvalLabel(inv.approval_status)}`],
               ["Adresse", [(inv.supplier as any)?.address, (inv.supplier as any)?.city, (inv.supplier as any)?.country].filter(Boolean).join(", ") || "—"],
@@ -437,8 +450,8 @@ function APBulkBar({ sel, approvals }: { sel: Selection<APInvoice>; approvals: A
   const editables = docs.filter((d) => ["draft", "pending", "rejected"].includes(d.approval_status)).map((d) => d.id);
   const aDecider = docs.filter((d) => d.approval_status === "submitted" && pendingOf(d.id)).map((d) => d.id);
   const invalidate = ["ap-invoices", "ap-invoice-approvals", "ap-aging", "journal-entries"];
-  const go = (ids: string[], question: string, done: string, run: (id: string) => Promise<void>) => {
-    if (ids.length && window.confirm(question)) bulk.mutate({ ids, run, done, invalidate }, { onSuccess: sel.clear });
+  const go = async (ids: string[], question: string, done: string, run: (id: string) => Promise<void>) => {
+    if (ids.length && (await appConfirm(question))) bulk.mutate({ ids, run, done, invalidate }, { onSuccess: sel.clear });
   };
   const rows = docs.map((d) => ({ numero: d.invoice_number, fournisseur: d.supplier?.name ?? "", date: d.invoice_date, echeance: d.due_date,
     total: Number(d.total), reste: Number(d.total) - Number(d.amount_paid), statut: statusLabel(d.status), approbation: approvalLabel(d.approval_status) }));
@@ -468,7 +481,7 @@ function APBulkBar({ sel, approvals }: { sel: Selection<APInvoice>; approvals: A
 
 // Brouillon / rejetée → Modifier, Soumettre, Supprimer ; soumise → niveau en cours, et pour un tiers
 // habilité Approuver / Rejeter. La base applique paramètres, seuils, ordre et séparation des tâches.
-function APInvoiceActions({ inv, approvals, onEdit }: { inv: APInvoice; approvals: APInvoiceApproval[]; onEdit: (trigger: HTMLButtonElement) => void }) {
+function APInvoiceActions({ inv, approvals, onEdit, guidance = false }: { inv: APInvoice; approvals: APInvoiceApproval[]; onEdit: (trigger: HTMLButtonElement) => void; guidance?: boolean }) {
   const rejectTrigger = useRef<HTMLButtonElement | null>(null);
   const { user } = useAuth();
   const { data: access } = useMyAccess();
@@ -488,10 +501,10 @@ function APInvoiceActions({ inv, approvals, onEdit }: { inv: APInvoice; approval
     <>
       {(s === "draft" || s === "pending" || s === "rejected") && (
         <>
-          <Button size="sm" variant="ghost" className={b} onClick={event => onEdit(event.currentTarget)}>Modifier</Button>
-          <Button size="sm" variant="outline" className={b} disabled={submit.isPending} onClick={() => submit.mutate(inv.id)}>Soumettre</Button>
-          <Button size="sm" variant="ghost" className={`${b} text-destructive`} disabled={remove.isPending}
-            onClick={() => { if (window.confirm("Supprimer cette facture ?")) remove.mutate(inv.id); }}>Supprimer</Button>
+          {(!guidance || s === "rejected") && <Button size="sm" variant={guidance ? "default" : "ghost"} className={b} onClick={event => onEdit(event.currentTarget)}>{guidance ? "Corriger la facture" : "Modifier"}</Button>}
+          {(!guidance || s !== "rejected") && <Button size="sm" variant={guidance ? "default" : "outline"} className={b} disabled={submit.isPending} onClick={() => submit.mutate(inv.id)}>{guidance ? "Soumettre à l'approbation" : "Soumettre"}</Button>}
+          {!guidance && <Button size="sm" variant="ghost" className={`${b} text-destructive`} disabled={remove.isPending}
+            onClick={async () => { if ((await appConfirm("Supprimer cette facture ?"))) remove.mutate(inv.id); }}>Supprimer</Button>}
         </>
       )}
       {s === "submitted" && pending && (
@@ -501,11 +514,11 @@ function APInvoiceActions({ inv, approvals, onEdit }: { inv: APInvoice; approval
           </span>
           {peutDecider && (
             <>
-              <Button size="sm" variant="outline" className={`${b} text-success`} disabled={decide.isPending}
+              <Button size="sm" variant={guidance ? "default" : "outline"} className={guidance ? b : `${b} text-success`} disabled={decide.isPending}
                 onClick={() => decide.mutate({ approvalId: pending.id, approve: true })}>
                 <CheckCircle className="w-3 h-3 mr-1" /> Approuver
               </Button>
-              <Button ref={rejectTrigger} size="sm" variant="ghost" className={`${b} text-destructive`} onClick={() => { setMotif(""); setRejet(true); }}>Rejeter</Button>
+              {!guidance && <Button ref={rejectTrigger} size="sm" variant="ghost" className={`${b} text-destructive`} onClick={() => { setMotif(""); setRejet(true); }}>Rejeter</Button>}
             </>
           )}
         </>
@@ -535,6 +548,9 @@ function APInvoiceActions({ inv, approvals, onEdit }: { inv: APInvoice; approval
 const METHOD_LABELS: Record<string, string> = { bank_transfer: "Virement", cash: "Espèces", check: "Chèque", mobile_money: "Mobile money" };
 
 function PaymentsTab({ onOpenInvoice }: { onOpenInvoice: (invoiceId: string, trigger?: HTMLButtonElement) => void }) {
+  const base = useBaseCurrency();
+  const { data: apSettings } = useAPGeneralSettings();
+  const fmtCurrency = (n: number) => `${fmt(n)} ${base}`;
   const qc = useQueryClient();
   const { data: access } = useMyAccess();
   const canReverse = (access?.permissions ?? []).includes("ap.reverse_payment");
@@ -547,7 +563,7 @@ function PaymentsTab({ onOpenInvoice }: { onOpenInvoice: (invoiceId: string, tri
     queryFn: async () => {
       if (isApiEnabled()) return apiGet<any[]>("/api/v1/ap/payments");
       const { data, error } = await (supabase as any).from("payments")
-        .select("id, payment_date, amount, payment_method, reference, reversal_of, reversal_reason, ap_invoice_id, invoice:ap_invoices(invoice_number, supplier:suppliers(name))")
+        .select("id, payment_date, amount, cash_amount, withholding_amount, currency, fx_amount, payment_method, reference, reversal_of, reversal_reason, ap_invoice_id, invoice:ap_invoices(invoice_number, invoice_date, supplier:suppliers(name, legal_name))")
         .eq("payment_type", "ap_payment").order("payment_date", { ascending: false }).order("created_at", { ascending: false }).limit(1000);
       if (error) throw error;
       return (data ?? []) as any[];
@@ -571,6 +587,30 @@ function PaymentsTab({ onOpenInvoice }: { onOpenInvoice: (invoiceId: string, tri
   const q = search.trim().toLowerCase();
   const shown = rows.filter((r) => !q || `${r.reference ?? ""} ${r.invoice?.invoice_number ?? ""} ${r.invoice?.supplier?.name ?? ""}`.toLowerCase().includes(q));
   const total = shown.reduce((t, r) => t + Number(r.amount), 0);
+  // Avis de paiement : un règlement = les paiements du même fournisseur, même date, même mode et même référence
+  // (record_settlement écrit une ligne par facture imputée, V36).
+  const settlementKey = (r: any) => [r.invoice?.supplier?.name ?? "", r.payment_date, r.payment_method, r.reference ?? ""].join("|");
+  const paymentAdvice = (r: any) => {
+    const group = rows.filter((x) => !x.reversal_of && settlementKey(x) === settlementKey(r));
+    const supplier = r.invoice?.supplier;
+    const net = (x: any) => Number(x.cash_amount ?? Number(x.amount) - Number(x.withholding_amount ?? 0));
+    const sum = (f: (x: any) => number) => Math.round(group.reduce((t, x) => t + f(x), 0) * 100) / 100;
+    const title = `Avis de paiement ${r.reference || dateFr(r.payment_date)}`;
+    return {
+      title, fileName: documentFileName(`${title} ${supplier?.name ?? ""}`),
+      header: [["Fournisseur", supplier?.legal_name || supplier?.name || "—"], ["Date du paiement", dateFr(r.payment_date)],
+        ["Mode de règlement", METHOD_LABELS[r.payment_method] ?? r.payment_method], ["Référence", r.reference || "—"]] as [string, string][],
+      columns: [{ label: "Facture" }, { label: "Date de la facture" }, { label: `Montant réglé (${base})`, align: "right" as const },
+        { label: `Retenue à la source (${base})`, align: "right" as const }, { label: `Net payé (${base})`, align: "right" as const }],
+      rows: group.map((x) => [x.invoice?.invoice_number ?? "—", x.invoice?.invoice_date ? dateFr(x.invoice.invoice_date) : "—",
+        fmt(Number(x.amount)), fmt(Number(x.withholding_amount ?? 0)), fmt(net(x))]),
+      footer: [["Total réglé", fmtCurrency(sum((x) => Number(x.amount)))], ["Retenues à la source", fmtCurrency(sum((x) => Number(x.withholding_amount ?? 0)))],
+        ["Net décaissé", fmtCurrency(sum(net)), true]] as [string, string, boolean?][],
+      currency: base, amountInWords: false, bankDetails: false,
+      notes: printNotes(apSettings, "payment_advice", "Ce règlement solde, à hauteur des montants indiqués, les factures listées ci-dessus."),
+      signatures: printSignatures(apSettings, "payment_advice"),
+    };
+  };
   return (
     <div className="space-y-3">
       <div className="card-elevated p-3 flex items-center gap-3 flex-wrap">
@@ -608,9 +648,13 @@ function PaymentsTab({ onOpenInvoice }: { onOpenInvoice: (invoiceId: string, tri
                   <TableCell className={cn("max-md:border-b-0 px-4 py-2.5", cn("text-right tabular-nums", Number(r.amount) < 0 && "text-destructive"))}>{fmt(Number(r.amount))}</TableCell>
                   <TableCell className="max-md:border-b-0 px-4 py-2.5 text-xs text-muted-foreground">{r.reversal_of ? `Annulation${r.reversal_reason ? ` · ${r.reversal_reason}` : ""}` : reversed.has(r.id) ? "Annulé" : "Enregistré"}</TableCell>
                   <TableCell onClick={(e) => e.stopPropagation()} className="max-md:border-b-0 px-4 py-2.5">
+                    <div className="flex flex-wrap items-center gap-1">
+                    {!r.reversal_of && <Button size="sm" variant="outline" className="h-11 text-[10px] md:h-6" data-testid="ap-payment-advice"
+                      aria-label={`Imprimer l'avis de paiement ${r.reference || r.payment_date}`} onClick={() => void exportDocument("pdf", paymentAdvice(r))}>Avis</Button>}
                     {canReverse && !r.reversal_of && !reversed.has(r.id) && (
                       <Button size="sm" variant="ghost" className="h-6 text-[10px] text-destructive" onClick={event => { reversalTrigger.current = event.currentTarget; setTarget(r); setReason(""); }}>Annuler</Button>
                     )}
+                    </div>
                   </TableCell>
                 </TableRow>
               ))}
@@ -695,6 +739,8 @@ function ApprovalsTab({ invoices, approvals, onOpenInvoice, onEdit }: {
 }
 
 export default function APTransactions() {
+  const base = useBaseCurrency();
+  const fmtCurrency = (n: number) => `${fmt(n)} ${base}`;
   const editTrigger = useRef<HTMLButtonElement | null>(null);
   const openEditInvoice = (inv: APInvoice, trigger: HTMLButtonElement) => { editTrigger.current = trigger; setEditInv(inv); };
   const invoiceTrigger = useRef<HTMLButtonElement | null>(null);
@@ -757,7 +803,7 @@ export default function APTransactions() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         {[
           { label: "Reste à payer", value: fmtCurrency(totalPayable), color: "text-foreground" },
-          { label: "En attente d'approbation", value: invoices.filter(i => i.approval_status === "submitted").length.toString(), color: "text-amber-600" },
+          { label: "En attente d'approbation", value: invoices.filter(i => i.approval_status === "submitted").length.toString(), color: "text-warning" },
           { label: "Approuvées", value: invoices.filter(i => i.approval_status === "approved").length.toString(), color: "text-success" },
           { label: "Réglées", value: invoices.filter(i => i.status === "paid").length.toString(), color: "text-primary" },
         ].map(k => (
@@ -785,26 +831,26 @@ export default function APTransactions() {
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
           <input type="text" aria-label="Rechercher une facture fournisseur" placeholder="Rechercher par facture ou fournisseur..." className="w-full h-9 pl-9 pr-3 rounded-md border border-input bg-background text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring" value={search} onChange={e => setSearch(e.target.value)} />
         </div>
-        <button onClick={() => setShowFilters(!showFilters)} className={cn("btn-outline text-xs flex items-center gap-1.5 px-3 py-2 rounded-md border border-input hover:bg-muted", showFilters && "bg-muted")}>
+        <Button variant="outline" type="button" onClick={() => setShowFilters(!showFilters)} className={cn("btn-outline text-xs flex items-center gap-1.5 px-3 py-2 rounded-md border border-input hover:bg-muted", showFilters && "bg-muted")}>
           <Filter className="w-3.5 h-3.5" /> Filters
-        </button>
+        </Button>
         <span className="text-xs text-muted-foreground ml-auto tabular-nums">{filtered.length} factures · Payable: {fmtCurrency(totalPayable)}</span>
       </div>
 
       {showFilters && (
         <div className="card-elevated p-3 flex items-center gap-4 flex-wrap">
-          <div className="flex items-center gap-2">
-            <label className="text-xs text-muted-foreground">Statut</label>
+          <label className="flex items-center gap-2">
+            <span className="text-xs text-muted-foreground">Statut</span>
             <select className="h-8 px-2 rounded border border-input bg-background text-xs" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
               {statusOptions.map(s => <option key={s} value={s}>{s === "all" ? "Tous" : statusLabel(s)}</option>)}
             </select>
-          </div>
-          <div className="flex items-center gap-2">
-            <label className="text-xs text-muted-foreground">Approbation</label>
+          </label>
+          <label className="flex items-center gap-2">
+            <span className="text-xs text-muted-foreground">Approbation</span>
             <select className="h-8 px-2 rounded border border-input bg-background text-xs" value={approvalFilter} onChange={e => setApprovalFilter(e.target.value)}>
               {approvalOptions.map(s => <option key={s} value={s}>{s === "all" ? "Tous" : approvalLabel(s)}</option>)}
             </select>
-          </div>
+          </label>
         </div>
       )}
 
@@ -832,7 +878,7 @@ export default function APTransactions() {
                 <TableRow><TableCell colSpan={10} className="max-md:border-b-0 px-4 py-2.5 text-center py-8"><Loader2 className="w-5 h-5 animate-spin mx-auto text-muted-foreground" /></TableCell></TableRow>
               ) : filtered.length === 0 ? (
                 <TableRow><TableCell colSpan={10} className="max-md:border-b-0 px-4 py-2.5 text-center py-8 text-muted-foreground">
-                  {invoices.length === 0 ? "Aucune facture — créez votre première facture AP" : "Aucun résultat"}
+                  {invoices.length === 0 ? "Aucune facture — créez votre première facture fournisseur" : "Aucun résultat"}
                 </TableCell></TableRow>
               ) : (
                 filtered.map(inv => {
@@ -849,7 +895,7 @@ export default function APTransactions() {
                       <TableCell className="max-md:border-b-0 px-4 py-2.5"><StatusBadge status={statusType(inv.status)} label={statusLabel(inv.status)} /></TableCell>
                       <TableCell className="max-md:border-b-0 px-4 py-2.5"><StatusBadge status={approvalType(inv.approval_status)} label={approvalLabel(inv.approval_status)} /></TableCell>
                       <TableCell onClick={e => e.stopPropagation()} className="max-md:border-b-0 px-4 py-2.5">
-                        <div className="flex items-center gap-1">
+                        <div className="flex flex-wrap items-center gap-1">
                           <APInvoiceActions inv={inv} approvals={approvals} onEdit={trigger => openEditInvoice(inv, trigger)} />
                           {inv.approval_status === "approved" && inv.status !== "paid" && canPay && (
                             <Button size="sm" variant="outline" className="h-7 text-[10px]" onClick={event => { settlementTrigger.current = event.currentTarget; setPaymentInv(inv); setSettlementOpen(true); }}>
@@ -902,6 +948,8 @@ export default function APTransactions() {
       {selectedInv && (
         <InvoicePanel
           returnFocusRef={invoiceTrigger}
+          approvals={approvals}
+          onEdit={trigger => openEditInvoice(invoices.find(i => i.id === selectedInv.id) ?? selectedInv, trigger)}
           inv={invoices.find((i) => i.id === selectedInv.id) ?? selectedInv}
           onClose={() => setSelectedInv(null)}
           onCreatePayment={() => { settlementTrigger.current = invoiceTrigger.current; invoiceTrigger.current = null; setPaymentInv(selectedInv); setSettlementOpen(true); setSelectedInv(null); }}

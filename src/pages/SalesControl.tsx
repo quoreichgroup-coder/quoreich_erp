@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/PageHeader";
 import { PageShell } from "@/components/PageShell";
 import { Breadcrumb } from "@/components/Breadcrumb";
 import { GuidanceBanner } from "@/components/GuidanceBanner";
@@ -20,6 +21,8 @@ import {
   useSalesAudit,
   useSalesSettings,
 } from "@/hooks/use-sales-data";
+
+const salesStatusLabel: Record<string, string> = {"draft":"Brouillon","sent":"Envoyé","accepted":"Accepté","expired":"Expiré","converted":"Converti","confirmed":"Confirmée","in_production":"En préparation","partially_delivered":"Partiellement livrée","delivered":"Livrée","completed":"Terminée","cancelled":"Annulé","pending":"En attente","pending_approval":"En approbation","approved":"Approuvé","validated":"Validée","posted":"Comptabilisée","rejected":"Rejeté"};
 
 const fmt = (n: number | string | null | undefined) => Number(n || 0).toLocaleString("fr-FR");
 
@@ -49,7 +52,7 @@ export default function SalesControl() {
   const slaColor = (actual: number | null | undefined, threshold: number) => {
     if (actual == null) return "text-muted-foreground";
     if (actual <= threshold * WARN) return "text-success";
-    if (actual <= threshold) return "text-amber-600";
+    if (actual <= threshold) return "text-warning";
     return "text-destructive";
   };
 
@@ -88,7 +91,7 @@ export default function SalesControl() {
         description="Pipeline temps réel, SLA cycle Quote → SO → DN → Facture, et journal d'audit des changements de rôles."
       />
 
-      <h1 className="text-lg font-semibold text-foreground">Contrôle des ventes</h1>
+      <PageHeader title="Contrôle des ventes" />
 
       <Tabs defaultValue="pipeline">
         <TabsList className="mb-3">
@@ -110,7 +113,7 @@ export default function SalesControl() {
         <TabsContent value="pipeline">
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             {lp ? (
-              <div className="col-span-4 flex items-center justify-center py-12">
+              <div className="col-span-full flex items-center justify-center py-12">
                 <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />
               </div>
             ) : (
@@ -147,7 +150,7 @@ export default function SalesControl() {
                   {SLA_DN2INV_DAYS}j
                 </p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 <Button asChild size="sm" variant="ghost" className="h-7 text-[11px]">
                   <a href="/sales/settings">Configurer SLA…</a>
                 </Button>
@@ -172,7 +175,7 @@ export default function SalesControl() {
                   Aucune donnée SLA
                 </div>
               ) : (
-                <Table>
+                <Table aria-label="Délais du cycle des ventes">
                   <TableHeader>
                     <TableRow className="bg-muted/30 text-[11px]">
                       <TableHead>SO #</TableHead>
@@ -228,7 +231,7 @@ export default function SalesControl() {
                           </TableCell>
                           <TableCell>
                             <Badge variant="outline" className="text-[10px]">
-                              {row.status}
+                              {salesStatusLabel[row.status] ?? row.status}
                             </Badge>
                           </TableCell>
                         </TableRow>
@@ -257,7 +260,7 @@ export default function SalesControl() {
                   Aucune action enregistrée
                 </div>
               ) : (
-                <Table>
+                <Table aria-label="Piste d’audit des ventes">
                   <TableHeader>
                     <TableRow className="bg-muted/30 text-[11px]">
                       <TableHead>Date</TableHead>

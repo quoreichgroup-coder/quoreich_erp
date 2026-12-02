@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/PageHeader";
 import { useState, useMemo, useCallback } from "react";
 import Papa from "papaparse";
 import { PageShell } from "@/components/PageShell";
@@ -154,13 +155,13 @@ export default function DataImport() {
   return (
     <PageShell>
       <div className="space-y-1">
-        <h1 className="text-2xl font-semibold">Import de données</h1>
+        <PageHeader className="mb-4" title={<>Import de données</>} />
         <p className="text-sm text-muted-foreground">
           Migrez vos données depuis Excel/CSV en 3 étapes simples.
         </p>
       </div>
       {/* Stepper */}
-      <div className="flex items-center justify-center gap-4 mb-6">
+      <div className="mb-6 flex flex-wrap items-center justify-center gap-3" aria-label="Étapes d’importation">
         {[1, 2, 3].map((s) => (
           <div key={s} className="flex items-center gap-2">
             <div
@@ -189,9 +190,9 @@ export default function DataImport() {
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="grid gap-2 max-w-sm">
-              <label className="text-sm font-medium">Type de données</label>
+              <label htmlFor="import-entity" className="text-sm font-medium">Type de données</label>
               <Select value={entity} onValueChange={(v) => setEntity(v as ImportEntity)}>
-                <SelectTrigger>
+                <SelectTrigger id="import-entity">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -286,7 +287,7 @@ export default function DataImport() {
                         })
                       }
                     >
-                      <SelectTrigger className="flex-1">
+                      <SelectTrigger aria-label={`Colonne source pour ${tf}`} className="flex-1">
                         <SelectValue placeholder="— Ignorer —" />
                       </SelectTrigger>
                       <SelectContent>
@@ -306,7 +307,7 @@ export default function DataImport() {
             <div>
               <h4 className="text-sm font-semibold mb-2">Aperçu (5 premières lignes)</h4>
               <div className="border rounded-lg overflow-x-auto">
-                <Table>
+                <Table aria-label="Aperçu des données à importer">
                   <TableHeader>
                     <TableRow>
                       {targetFields.map((tf) => (
@@ -329,7 +330,7 @@ export default function DataImport() {
               </div>
             </div>
 
-            <div className="flex justify-between">
+            <div className="flex justify-between flex-wrap gap-3">
               <Button variant="outline" onClick={reset}>
                 <ArrowLeft className="w-4 h-4 mr-2" />
                 Recommencer
@@ -371,7 +372,7 @@ export default function DataImport() {
               <div>
                 <h4 className="text-sm font-semibold mb-2">Erreurs détaillées</h4>
                 <div className="border rounded-lg max-h-64 overflow-y-auto">
-                  <Table>
+                  <Table aria-label="Résultats de l’import">
                     <TableHeader>
                       <TableRow>
                         <TableHead className="w-20">Ligne</TableHead>

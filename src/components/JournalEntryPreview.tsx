@@ -1,3 +1,4 @@
+import { Table } from "@/components/ui/table";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { isApiEnabled } from "@/api/client";
@@ -38,7 +39,7 @@ function JournalEntryContent({ entryId }: { entryId: string | null | undefined }
     const lines = (data.lines ?? []) as any[];
     const debit = lines.reduce((s, l) => s + Number(l.debit), 0), credit = lines.reduce((s, l) => s + Number(l.credit), 0);
     body = (
-      <table className="w-full text-xs" data-testid="journal-entry-preview">
+      <Table aria-label="Journal Entry Preview" className="w-full text-xs" data-testid="journal-entry-preview">
         <caption className="text-left text-muted-foreground pb-1">{data.entry_number} · {data.entry_date} · {data.status}</caption>
         <thead className="text-muted-foreground"><tr><th className="text-left p-1">Compte</th><th className="text-right p-1">Débit</th><th className="text-right p-1">Crédit</th></tr></thead>
         <tbody>
@@ -53,7 +54,7 @@ function JournalEntryContent({ entryId }: { entryId: string | null | undefined }
         <tfoot className="font-medium"><tr className="border-t border-border">
           <td className="p-1">Total</td><td className="p-1 text-right tabular-nums">{fmt(debit)}</td><td className="p-1 text-right tabular-nums">{fmt(credit)}</td>
         </tr></tfoot>
-      </table>
+      </Table>
     );
   }
   return (

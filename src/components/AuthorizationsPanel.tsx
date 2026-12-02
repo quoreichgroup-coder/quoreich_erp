@@ -1,3 +1,5 @@
+import { appConfirm } from "@/lib/app-dialogs";
+import { Table } from "@/components/ui/table";
 import { useEffect, useMemo, useState } from "react";
 import { Copy, History, KeyRound, Loader2, Lock, MailPlus, Plus, ShieldCheck, Trash2, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -65,11 +67,11 @@ export function AuthorizationsPanel({ permissionsOnly = false }: { permissionsOn
 
       <div className="flex gap-1 border-b border-border" role="tablist">
         {tabs.map((t) => (
-          <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)} data-testid={`authz-tab-${t.id}`}
+          <Button variant="ghost" key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)} data-testid={`authz-tab-${t.id}`}
             className={cn("flex items-center gap-1.5 px-3 py-2 text-xs font-medium border-b-2 transition-colors",
               tab === t.id ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground")}>
             <t.icon className="w-3.5 h-3.5" />{t.label}
-          </button>
+          </Button>
         ))}
       </div>
 
@@ -110,12 +112,12 @@ function RoleGroup({ title, roles, selectedId, onSelect, empty }: {
       <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground px-1">{title}</p>
       {roles.length === 0 && empty && <p className="text-xs text-muted-foreground px-1">{empty}</p>}
       {roles.map((r) => (
-        <button key={r.id} onClick={() => onSelect(r.id)} data-testid={`role-item-${r.code ?? r.name}`}
-          className={cn("w-full text-left px-2 py-1.5 rounded-md text-xs flex items-center justify-between gap-2",
+        <Button variant="ghost" key={r.id} onClick={() => onSelect(r.id)} data-testid={`role-item-${r.code ?? r.name}`}
+          className={cn("w-full text-left px-2 py-1.5 rounded-md text-xs flex items-center justify-between gap-2 flex-wrap gap-3",
             r.id === selectedId ? "bg-primary/10 text-primary" : "hover:bg-muted text-foreground")}>
           <span className="truncate">{r.name}{r.needsReview && <span className="ml-1 text-destructive">· à revoir</span>}</span>
           <span className="text-muted-foreground tabular-nums shrink-0">{r.memberCount}</span>
-        </button>
+        </Button>
       ))}
     </div>
   );
@@ -181,7 +183,7 @@ function RoleDetail({ role, view, onDeleted }: { role: Role; view: Authorization
       )}
 
       <div className="space-y-3">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center justify-between gap-2 flex-wrap gap-3">
           <h5 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Droits ({checked.size})</h5>
           {permissionsEditable && dirty && (
             <Button size="sm" className="text-xs" data-testid="btn-save-permissions" disabled={setPerms.isPending}
@@ -270,7 +272,7 @@ function TemporaryPassword({ userId, name }: { userId: string; name: string }) {
   const [password, setPassword] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const run = async () => {
-    if (!window.confirm(`Fixer un mot de passe provisoire pour ${name} ? Ses sessions ouvertes seront fermées.`)) return;
+    if (!await appConfirm(`Fixer un mot de passe provisoire pour ${name} ? Ses sessions ouvertes seront fermées.`)) return;
     setPending(true);
     try {
       const r = await apiPost<{ password: string }>(`/api/v1/identity/members/${userId}/temporary-password`, {});
@@ -287,7 +289,7 @@ function TemporaryPassword({ userId, name }: { userId: string; name: string }) {
         <div className="text-muted-foreground">Mot de passe provisoire (affiché une seule fois) :</div>
         <div className="flex items-center gap-2 mt-1">
           <code className="font-mono text-foreground">{password}</code>
-          <button aria-label="Copier le mot de passe provisoire" onClick={() => navigator.clipboard?.writeText(password)} className="hover:text-primary"><Copy className="w-3 h-3" /></button>
+          <Button variant="ghost" aria-label="Copier le mot de passe provisoire" onClick={() => navigator.clipboard?.writeText(password)} className="hover:text-primary"><Copy className="w-3 h-3" /></Button>
         </div>
       </div>
     );
@@ -305,7 +307,7 @@ function UsersTab({ view }: { view: Authorizations }) {
   const roleById = new Map(view.roles.map((r) => [r.id, r]));
   return (
     <div className="bg-card border border-border rounded-lg overflow-x-auto" data-testid="users-tab">
-      <table className="w-full text-xs">
+      <Table aria-label="Autorisations" className="w-full text-xs">
         <thead>
           <tr className="border-b border-border text-left text-muted-foreground">
             <th className="py-2 px-4 font-medium">Utilisateur</th>
@@ -330,10 +332,10 @@ function UsersTab({ view }: { view: Authorizations }) {
                         <span key={rid} className="inline-flex items-center gap-1 rounded bg-primary/10 text-primary px-1.5 py-0.5 text-[11px]">
                           {r?.name ?? "Rôle inconnu"}
                           {view.canManage && (
-                            <button aria-label={`Retirer ${r?.name ?? "ce rôle"} à ${u.fullName}`} disabled={last || revoke.isPending}
+                            <Button variant="ghost" aria-label={`Retirer ${r?.name ?? "ce rôle"} à ${u.fullName}`} disabled={last || revoke.isPending}
                               title={last ? "Dernier administrateur de la société : il ne peut pas être retiré" : undefined}
                               onClick={() => revoke.mutate({ userId: u.id, roleId: rid })}
-                              className="hover:text-destructive disabled:opacity-40">×</button>
+                              className="hover:text-destructive disabled:opacity-40">×</Button>
                           )}
                         </span>
                       );
@@ -355,7 +357,7 @@ function UsersTab({ view }: { view: Authorizations }) {
             );
           })}
         </tbody>
-      </table>
+      </Table>
     </div>
   );
 }
@@ -367,7 +369,7 @@ function AuditTab() {
   const rows = audit.data ?? [];
   return (
     <div className="bg-card border border-border rounded-lg overflow-x-auto" data-testid="audit-tab">
-      <table className="w-full text-xs">
+      <Table aria-label="Autorisations — 2" className="w-full text-xs">
         <thead>
           <tr className="border-b border-border text-left text-muted-foreground">
             <th className="py-2 px-4 font-medium">Date</th><th className="py-2 px-4 font-medium">Par</th>
@@ -387,7 +389,7 @@ function AuditTab() {
             </tr>
           ))}
         </tbody>
-      </table>
+      </Table>
     </div>
   );
 }
@@ -465,7 +467,7 @@ function InvitationsTab({ view }: { view: Authorizations }) {
         ) : invitations.isError ? (
           <p className="p-4 text-sm text-destructive" role="alert">Invitations illisibles : {(invitations.error as Error)?.message}</p>
         ) : (
-          <table className="w-full text-xs">
+          <Table aria-label="Autorisations — 3" className="w-full text-xs">
             <thead>
               <tr className="border-b border-border text-left text-muted-foreground">
                 <th className="py-2 px-4 font-medium">Code</th><th className="py-2 px-4 font-medium">Rôle d'arrivée</th>
@@ -494,7 +496,7 @@ function InvitationsTab({ view }: { view: Authorizations }) {
                 );
               })}
             </tbody>
-          </table>
+          </Table>
         )}
       </div>
     </div>

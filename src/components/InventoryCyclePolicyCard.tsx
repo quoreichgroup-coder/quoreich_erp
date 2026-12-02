@@ -64,7 +64,7 @@ export function InventoryCyclePolicyCard({ tenantId }: { tenantId: string }) {
         <fieldset className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" disabled={save.isPending}>
           <div className="space-y-1">
             <Label htmlFor="cycle-basis">Base du classement</Label>
-            <select id="cycle-basis" value={basis} className="block h-9 w-full rounded-md border border-input bg-background px-2"
+            <select id="cycle-basis" value={basis} className="min-w-0 max-w-full block h-9 w-full rounded-md border border-input bg-background px-2"
               onChange={(event) => change("basis", event.target.value)}>
               <option value="">Choisir la base</option>
               {Object.entries(CYCLE_BASIS_LABEL).map(([key, label]) => <option value={key} key={key}>{label}</option>)}

@@ -1,3 +1,4 @@
+import { Table } from "@/components/ui/table";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -28,8 +29,8 @@ export function CommercialLinesEditor({
   const setLine = (i: number, patch: Partial<DraftLine>) => onChange(lines.map((l, k) => (k === i ? { ...l, ...patch } : l)));
   return (
     <div className="space-y-2" data-testid={testId}>
-      <div className="overflow-x-auto">
-        <table className="w-full text-xs">
+      <div className="relative max-w-full overflow-x-auto" role="region" aria-label={t("lines.regionLabel")} tabIndex={0}>
+        <Table scrollContainer={false} aria-label={t("lines.tableLabel")} className="w-full min-w-[44rem] text-xs">
           <thead>
             <tr className="border-b border-border text-left text-muted-foreground">
               <th className="py-1.5 pr-2 font-medium">{t("lines.description")}</th>
@@ -49,7 +50,7 @@ export function CommercialLinesEditor({
                 <td className="py-1 pr-2"><Input aria-label={t("lines.unit_price_n", { n: i + 1 })} inputMode="decimal" className="h-8 text-xs text-right" value={l.unitPrice} onChange={(e) => setLine(i, { unitPrice: e.target.value })} /></td>
                 <td className="py-1 pr-2"><Input aria-label={t("lines.discount_n", { n: i + 1 })} inputMode="decimal" placeholder="0" className="h-8 text-xs text-right" value={l.discountPct} onChange={(e) => setLine(i, { discountPct: e.target.value })} /></td>
                 <td className="py-1 pr-2">
-                  <select aria-label={t("lines.vat_n", { n: i + 1 })} className="w-full h-8 px-2 rounded-md border border-input bg-background text-xs" value={l.taxCodeId} onChange={(e) => setLine(i, { taxCodeId: e.target.value })}>
+                  <select aria-label={t("lines.vat_n", { n: i + 1 })} className="min-w-0 max-w-full w-full h-8 px-2 rounded-md border border-input bg-background text-xs" value={l.taxCodeId} onChange={(e) => setLine(i, { taxCodeId: e.target.value })}>
                     <option value="">{t("lines.no_vat")}</option>
                     {active.map((code) => <option key={code.id} value={code.id}>{code.code} · {f.number(code.rate)} %</option>)}
                   </select>
@@ -62,7 +63,7 @@ export function CommercialLinesEditor({
               </tr>
             ))}
           </tbody>
-        </table>
+        </Table>
       </div>
       <Button type="button" variant="outline" size="sm" className="h-7 text-xs gap-1" data-testid="btn-add-line"
         onClick={() => onChange([...lines, emptyLine(lines[lines.length - 1]?.taxCodeId ?? "")])}>
@@ -85,9 +86,9 @@ export function CommercialTotals({ lines, taxCodes, testId, currency }: { lines:
   const fmt = (n: number) => f.number(n);
   return (
     <div className="bg-muted/30 rounded p-3 text-xs" data-testid={testId}>
-      <div className="flex justify-between"><span>{t("lines.subtotal")}</span><span className="tabular-nums">{fmt(subtotal)} {code}</span></div>
-      <div className="flex justify-between"><span>{t("lines.vat")}</span><span className="tabular-nums">{fmt(tax)} {code}</span></div>
-      <div className="flex justify-between font-medium border-t border-border mt-1.5 pt-1.5"><span>{t("lines.total")}</span><span className="tabular-nums">{fmt(total)} {code}</span></div>
+      <div className="flex flex-wrap justify-between gap-2"><span>{t("lines.subtotal")}</span><span className="tabular-nums">{fmt(subtotal)} {code}</span></div>
+      <div className="flex flex-wrap justify-between gap-2"><span>{t("lines.vat")}</span><span className="tabular-nums">{fmt(tax)} {code}</span></div>
+      <div className="flex flex-wrap justify-between gap-2 font-medium border-t border-border mt-1.5 pt-1.5"><span>{t("lines.total")}</span><span className="tabular-nums">{fmt(total)} {code}</span></div>
     </div>
   );
 }

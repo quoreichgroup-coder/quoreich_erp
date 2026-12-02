@@ -4,7 +4,7 @@
 
 Le dépôt contient une application React et deux chemins de déploiement : **Supabase dans le nuage**, ou **API Java/Spring Boot et PostgreSQL sur site**. Le même front choisit son chemin par configuration. L'identité locale, le stockage de fichiers et le temps réel disposent d'implémentations sur site.
 
-Ce README décrit le code et les configurations présents au **27 novembre 2026**. La présence d'une fonctionnalité ou d'une migration dans le dépôt ne prouve pas son déploiement dans un environnement. Le [bilan des lots](docs/audit-erp/28-bilan-lots-et-ecarts.md), les recettes et les rapports spécialisés précisent les preuves et les limites. Les versions techniques des manifestes ne constituent pas un numéro de version commerciale de QERP.
+Ce README décrit le code et les configurations présents au **28 novembre 2026**. La présence d'une fonctionnalité ou d'une migration dans le dépôt ne prouve pas son déploiement dans un environnement. Le [bilan des lots](docs/audit-erp/28-bilan-lots-et-ecarts.md), les recettes et les rapports spécialisés précisent les preuves et les limites. Les versions techniques des manifestes ne constituent pas un numéro de version commerciale de QERP.
 
 ## Sommaire
 
@@ -107,7 +107,11 @@ Ouvrir **http://localhost:8081**. Le profil Java `dev` autorise cette origine pa
 
 Le Compose crée la base `qerp`, avec un rôle applicatif distinct du rôle de migration. Les identifiants de ce fichier sont réservés au développement local. La base est conservée dans un volume Docker. Le port PostgreSQL est surchargeable par `QERP_DEV_DB_PORT`, celui de l'API par `QERP_API_PORT`.
 
-Sur une installation neuve, créer un compte depuis l'écran de connexion, puis créer une société ou la rejoindre par invitation. Les référentiels et paramètres métier restent à configurer avant toute comptabilisation. La [reprise des comptes existants](docs/audit-erp/26-identite-sur-site.md) est une procédure distincte ; elle n'est pas nécessaire pour démarrer une société de développement.
+Sur une installation neuve, créer un compte depuis l'écran de connexion, puis créer une société ou la rejoindre par invitation. Chaque nouvelle société passe par un assistant en quatre étapes : création et confirmation de l’administrateur, identité légale, devise et préférences régionales, puis vérification et finalisation. Les étapes enregistrées sont reprises après rechargement. Les membres attendent que l’administrateur termine cette configuration.
+
+La finalisation ouvre l’accueil de l’entreprise avec ses modules métier inactifs. Depuis **Administration → Modules**, l’administrateur choisit un module, vérifie les dépendances proposées et confirme leur activation groupée. Les paramètres propres au module restent à compléter avant les premières opérations. L’administration et les réglages communs restent accessibles sans activer de module métier. Cette activation est un choix de configuration du client ; aucune restriction commerciale de licence n’est appliquée dans cette version.
+
+Les sociétés présentes avant la migration de configuration sont conservées comme déjà configurées. Leurs activations explicites sont préservées ; celles qui n’avaient aucune ligne de module reçoivent les activations historiques explicites. Déployer le front avec les migrations correspondant au mode choisi : Flyway et API Java sur site, ou migrations jumelles Supabase dans le nuage. La présence du wizard dans le code ne prouve pas son déploiement. La [reprise des comptes existants](docs/audit-erp/26-identite-sur-site.md) est une procédure distincte ; elle n'est pas nécessaire pour démarrer une société de développement.
 
 Pour arrêter cet environnement en conservant la base :
 
@@ -226,18 +230,18 @@ Ce tableau décrit les capacités présentes, sans attribuer de statut global «
 | Pilotage | Accueil, cockpit CFO, consolidation des sociétés accessibles, alertes, historique des analyses IA. |
 | Clients / AR | Clients, factures à lignes, encaissements, avoirs, acomptes/crédits, lettrage, balance âgée, relevés et relances. |
 | Fournisseurs / AP | Fournisseurs, factures à lignes, approbations, paiements, avoirs, avances, retours et retenues paramétrables. |
-| Comptabilité générale | Plans et référentiels comptables, jeux de comptes, journaux, écritures, lots, analytique, périodes, balance, grand livre et états. |
+| Comptabilité générale | Plans et référentiels comptables, jeux de comptes, journaux, écritures, lots, analytique, périodes, balance, grand livre et états. [Passage paramétrable au Grand livre](docs/audit-erp/35-passage-au-grand-livre.md) : V165, API et simulation partagée déployées localement ; recette métier à effectuer. |
 | Achats | Demandes, consultations et offres fournisseurs, commandes, réceptions, rapprochement à trois voies et approbations. |
 | Achats internationaux | Dossiers d'import, expéditions, transit, frais d'approche, douane et coûts de revient ; connecteur de suivi à configurer. |
 | Ventes et CRM | Contacts, opportunités, activités, devis, commandes, livraisons, retours et conversion vers les pièces suivantes. |
-| Stocks | Articles stockés, non stockés et services, entrepôts, mouvements, transferts, ajustements, réapprovisionnement et campagnes d'inventaire. |
-| Trésorerie | Comptes banque/caisse, mouvements, virements, règlements reliés, relevés, rapprochement, prévisions et clôtures. |
+| Stocks | Articles stockés, non stockés et services, dépôts, mouvements, transferts, réapprovisionnement et campagnes d'inventaire. [V166 déployée localement](docs/audit-erp/38-stocks-stabilisation.md) : quantités par dépôt, coûts et clôtures historiques corrigés. [Audit complémentaire du catalogue et des parcours](docs/audit-erp/39-stocks-catalogue-parcours-et-references.md) : **stabilisation fonctionnelle requise** pour l'import, les liens article des ventes, l'archivage, la codification, les référentiels, les prix et la consultation. Sorties comptables au CMP ; FIFO pour états et clôtures. |
+| Trésorerie | Comptes banque/caisse, mouvements, virements, règlements reliés, relevés, rapprochement, prévisions et clôtures. [Revue finale](docs/audit-erp/37-tresorerie-achevement.md) : prévisions, flux par devise et clôtures au mois corrigés ; V164 déployée localement, recette métier à effectuer. |
 | Immobilisations | Registre, catégories, acquisitions, amortissements, cessions et paramétrage comptable. |
 | Budget | Budgets, sections, engagements, réalisé, révisions, scénarios, prévisions et contrôles. |
 | Projets et frais | Suivi par section analytique, budget/réalisé/engagé, notes de frais, justificatifs, approbations, avances et remboursements. |
 | RH et paie | Salariés, contrats, mouvements datés, rubriques, règles versionnées, variables, prorata, temps/absences/congés, cycles, bulletins et paiement des salaires. |
 | Risques et conformité | Registre des risques, évaluations, actions, référentiels de contrôles, tests et constats. |
-| Administration | Sociétés, invitations, modules/licences, rôles et droits, calendrier fiscal, règles de workflow, import, modèles et langues. |
+| Administration | Assistant de création d’entreprise, invitations, activation des modules, rôles et droits, calendrier fiscal, règles de workflow, import, modèles et langues. |
 
 Les détails du cycle documentaire et des impacts comptables sont dans [l'audit des processus](docs/audit-erp/README.md). Les améliorations RH/paie V148–V154 et leurs limites figurent dans [l'audit RH/paie actualisé](docs/audit-erp/32-audit-rh-paie.md) ; ne pas confondre leur présence dans le code avec leur application à une base existante.
 
@@ -246,9 +250,9 @@ Les détails du cycle documentaire et des impacts comptables sont dans [l'audit 
 ## Authentification, sociétés et droits
 
 - En mode nuage, l'authentification utilise Supabase Auth. Sur site, l'API émet et vérifie ses propres sessions en mode `local`, avec renouvellement et révocation ; le mode `external` est une autre configuration possible.
-- Un compte sans société passe par l'onboarding : création ou rattachement par code d'invitation. `useTenantId` lit le profil de la source active, via `/api/v1/me` sur site.
+- Un compte sans société passe par l'onboarding : création ou rattachement par code d'invitation. Une société nouvelle doit terminer le wizard avant les opérations métier ; l’état enregistré est propre à cette société. `useTenantId` lit le profil de la source active, via `/api/v1/me` sur site.
 - Les permissions sont centralisées dans la matrice des autorisations ; `my_access()` et son API équivalente alimentent les gardes d'écran. Les rôles système et personnalisés sont propres à la société. L'ancienne table `user_roles` a été supprimée par V32.
-- Le front et l'API partagent `module-access.json` pour l'accès aux modules. La visibilité d'un bouton accompagne les contrôles de la base et du serveur ; elle ne les remplace pas.
+- Le front et l'API partagent `module-access.json` pour les permissions et `module-catalog.json` pour les codes canoniques et dépendances, CRM et RH compris. L’accès métier exige à la fois les permissions habituelles et un module activé. Les liens, routes, appels Java et accès Supabase directs sont contrôlés ; masquer un bouton ne remplace pas ces contrôles. Une erreur de lecture n’active aucun module et propose une reprise explicite.
 - Sur site, le rôle applicatif `qerp_api` reste non propriétaire et sans contournement RLS. Le contexte utilisateur est posé pour chaque transaction ; les migrations utilisent un rôle distinct.
 - Le cache est vidé lors de la déconnexion. Les lectures, clés de cache et exports de données métier doivent respecter le périmètre société ; une consolidation ne peut inclure que les sociétés accessibles.
 
@@ -275,6 +279,12 @@ Voir aussi les guides [trésorerie/règlements](docs/audit-erp/13-tresorerie-reg
 ## Documents, PDF et relances
 
 Deux circuits coexistent : les exports et impressions produits dans le navigateur, et les **éditions serveur archivées**. Les seconds figent les données de la pièce et la version publiée du modèle, puis conservent le PDF et son empreinte. Une réimpression reprend l'archive ; un remplacement explicite et motivé crée une nouvelle édition.
+
+Les détails de pièces proposent **Aperçu et impression**, avec le PDF réel dans une fenêtre adaptée au mobile. Le téléchargement et le lien **Ouvrir pour imprimer** utilisent les mêmes octets que cet aperçu. Les exports PDF, Excel et CSV disponibles sont regroupés dans **Exporter**. Les archives prêtes disposent d’un aperçu qui vérifie l’empreinte SHA-256 et la limite de 25 Mio ; leur consultation ne génère aucune nouvelle édition.
+
+Le moteur local respecte le format A4 et l’orientation du document. Les tableaux reprennent leurs en-têtes sur les pages suivantes ; les observations longues, les totaux et les signatures sont paginés, avec référence de la pièce et numéro de page. Les règles communes et les limites des circuits sont détaillées dans [parcours et impressions](docs/parcours-et-impressions.md).
+
+Les écrans achats, ventes, factures clients et factures fournisseurs affichent un guidage **Prochaine étape** lié au statut et aux droits existants. Il relie les pièces déjà visibles, prépare une réception depuis sa commande et distingue une facture préparée de son émission. Les calculs et validations métier restent réalisés par les services existants.
 
 Les factures clients et les bons de commande sont raccordés au circuit des modèles versionnés. Cela ne signifie pas que toutes les pièces du produit disposent déjà de ce circuit. Voir [modèles et archives](docs/audit-erp/30-documents-modeles-et-archives.md).
 
@@ -308,15 +318,16 @@ Lire d'abord la [baseline i18n actuelle](docs/i18n/QERP_I18N_ARCHITECTURE_BASELI
 
 ## Charte, design system et responsive
 
-L'identité du produit **QERP** est distincte de celle de son éditeur **QUOREICH GROUP** et de l'identité des sociétés utilisatrices. La [charte graphique](docs/charte%20graphique.pdf) fournit la palette et les polices ; la référence d'implémentation est [docs/design-system.md](docs/design-system.md), qui précise leur application, les lots déjà migrés et les adaptations restantes.
+L'identité du produit **QERP** est distincte de celle de son éditeur **QUOREICH GROUP** et de l'identité des sociétés utilisatrices. La [charte graphique](docs/charte%20graphique.pdf) fournit la palette et les polices ; la référence d'implémentation est [docs/design-system.md](docs/design-system.md), qui précise leur application dans les modules et les conventions à respecter pour les nouveaux écrans.
 
 - Bleu de marque **`#0062db`**, accent orange **`#ff8a51`** ; couleurs de statut et surfaces pilotées par les tokens sémantiques de `src/index.css`.
 - **Montserrat** pour l'interface et les données, **Playfair Display** pour les titres principaux. Les polices et licences sont livrées dans [public/fonts](public/fonts), sans dépendance à Google Fonts pour leur chargement dans l'interface.
 - Préférences **Clair / Sombre / Appareil** ; accueil **Essentiel / Entreprise**. Elles sont conservées sur l'appareil et disponibles avant la connexion ainsi que depuis le compte.
 - Le logo QERP est présenté dans un bandeau blanc plein, centré, avec uniquement l'arrondi inférieur gauche validé.
-- `PageHeader`, `Button`, `Table`, `StatusBadge`, contrôles de tri/pagination, dialogues et panneaux partagés définissent les conventions. Les listes migrées utilisent les cartes mobiles sous 768 px ; les autres listes restent à adapter.
-- Les tableaux défilent localement, les actions se replient, les formulaires commencent sur une colonne. Les dialogues contrôlés sans `DialogTrigger` doivent rendre explicitement le focus à leur initiateur.
+- `PageHeader`, `Button`, `Table`, `StatusBadge`, contrôles de tri/pagination, dialogues et panneaux partagés définissent les conventions dans l’ensemble des modules. Les registres documentaires utilisent les cartes mobiles sous 768 px ; les grilles complexes gardent un défilement local nommé, accessible au clavier lorsqu’il est nécessaire.
+- Les actions se replient et les formulaires commencent sur une colonne, avec des champs de 16 px et des cibles de 44 px sur téléphone. Les dialogues rendent le focus à leur initiateur ou à une cible stable si l’action disparaît. Les confirmations et les motifs utilisent les fenêtres QERP, avec une réponse attendue avant toute mutation.
 - Les demandes de prix reprennent ces cartes pour le registre, les lignes, les fournisseurs et le comparatif ; leurs exports utilisent le registre affiché. La création, les offres et l'annulation avec motif utilisent les formulaires et dialogues du design system.
+- Le suivi des livraisons, le catalogue fournisseurs et le réapprovisionnement reprennent les cartes et les champs tactiles ; les suppressions demandent confirmation et le rejet d'une proposition la retire immédiatement des choix de conversion.
 
 L'icône produit est fournie en [SVG](public/branding/qerp-favicon.svg), [ICO](public/favicon.ico) et [Apple Touch](public/branding/qerp-touch-icon.png). `npm run branding:icons` régénère les fichiers depuis le SVG avec [le script dédié](scripts/branding/generate-favicons.mjs) ; Chromium Playwright doit être installé. Cette commande ne nécessite pas de service distant.
 
@@ -332,6 +343,7 @@ Les scripts disponibles sont définis dans [package.json](package.json). Adapter
 | `npm run build` / `npm run build:dev` | Bundle dans `dist/`, mode production / développement. |
 | `npm run preview` | Servir le bundle construit pour vérification locale. |
 | `npm run lint` | Analyse ESLint ; une partie des textes pilotes i18n est contrôlée. |
+| `npm run design:check` | Conformité JSX au design system : composants, noms des tableaux, palette et dialogues. |
 | `npx tsc --noEmit -p tsconfig.app.json` | Vérification TypeScript de l'application. |
 | `npx tsc --noEmit -p tsconfig.node.json` | Vérification TypeScript des configurations concernées. |
 | `npm test` / `npm run test:watch` | Vitest en passage unique / surveillance. |

@@ -36,14 +36,14 @@ test("client → facture à lignes → encaissement → export, tout par l'API s
   let d = page.getByRole("dialog");
   await d.getByPlaceholder("Raison sociale ou nom").fill(client);
   await d.getByPlaceholder("email@example.com").fill("client.sursite@exemple.invalid");
-  await d.getByRole("button", { name: "Create" }).click();
+  await d.getByRole("button", { name: "Créer le client" }).click();
   await expect(d).toBeHidden();
   await page.getByPlaceholder("Rechercher un client...").fill(RUN);
   await expect(ligne(page, client)).toBeVisible();
 
   obs.etape("facture à deux lignes par l'API");
   await page.goto("/receivables/transactions");
-  await page.getByRole("button", { name: /Créer facture/ }).click();
+  await page.getByRole("button", { name: /Nouvelle facture client/ }).click();
   d = page.getByRole("dialog");
   await d.locator("select").first().selectOption({ label: client });
   await d.getByLabel("Libellé ligne 1").fill("Audit sur site");
@@ -67,11 +67,11 @@ test("client → facture à lignes → encaissement → export, tout par l'API s
   obs.etape("détail : lignes lues par l'API");
   await f.click();
   const panneau = page.getByRole("dialog", { name: `Facture ${numero}` });
-  await expect(panneau.getByRole("region", { name: "Lignes" })).toContainText("Rapport");
-  await expect(panneau.getByRole("region", { name: "Pied" })).toContainText("250 000");
+  await expect(panneau.getByRole("region", { name: "Lignes", exact: true })).toContainText("Rapport");
+  await expect(panneau.getByRole("region", { name: "Pied", exact: true })).toContainText("250 000");
 
   obs.etape("encaissement par client (API, imputation par facture)");
-  await panneau.getByRole("button", { name: /Enregistrer paiement/ }).click();
+  await panneau.getByRole("button", { name: /Enregistrer un encaissement/ }).click();
   const p = page.getByRole("dialog", { name: "Encaissement client" });
   await expect(p.getByLabel(`Montant imputé ${numero}`)).toHaveValue("250000");
   await p.getByLabel("Référence").fill(`ENC-SS-${RUN}`);
@@ -86,13 +86,13 @@ test("client → facture à lignes → encaissement → export, tout par l'API s
   obs.etape("annulation de l'encaissement par l'API");
   await ligne(page, numero).click();
   const detail = page.getByRole("dialog", { name: `Facture ${numero}` });
-  await detail.getByRole("region", { name: "Règlements" }).getByRole("button", { name: "Annuler" }).click();
+  await detail.getByRole("region", { name: "Règlements", exact: true }).getByRole("button", { name: "Annuler" }).click();
   const a = page.getByRole("dialog", { name: /Annuler l'encaissement/ });
   await a.getByLabel("Motif (obligatoire)").fill("Virement rejeté");
   await a.getByRole("button", { name: "Annuler l'encaissement" }).click();
   testInfo.annotations.push({ type: "annulation", description: await dernierToast(page) });
   await expect(a).toBeHidden();
-  await expect(detail.getByRole("region", { name: "Règlements" })).toContainText("Virement rejeté");
+  await expect(detail.getByRole("region", { name: "Règlements", exact: true })).toContainText("Virement rejeté");
   await detail.getByRole("button", { name: /^Fermer( la fenêtre)?$/ }).first().click();
   await expect(ligne(page, numero)).toContainText("Émise");
 

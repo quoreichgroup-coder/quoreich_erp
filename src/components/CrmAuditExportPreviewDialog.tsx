@@ -79,7 +79,7 @@ export default function CrmAuditExportPreviewDialog({
             </Alert>
           ) : (
             <ScrollArea className="h-72 border rounded">
-              <Table>
+              <Table aria-label="Aperçu de l’audit CRM">
                 <TableHeader>
                   <TableRow>
                     {preview.columns.map((c) => (

@@ -1,3 +1,4 @@
+import { Table } from "@/components/ui/table";
 import { useMemo, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
@@ -8,6 +9,8 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { StatusBadge } from "@/components/StatusBadge";
 import { ExportButtons } from "@/components/ExportButtons";
 import { DocumentPrintButtons } from "@/components/DocumentDetail";
+import { useBaseCurrency } from "@/hooks/use-exchange-rates";
+import { money as formatMoney } from "@/lib/ar-invoice-print";
 import { useMyAccess } from "@/hooks/use-my-access";
 import { useGLAccounts } from "@/hooks/use-gl-data";
 import { useTreasuryAccounts, useTreasuryMovements } from "@/hooks/use-treasury-accounts";
@@ -47,20 +50,20 @@ export function BankReconciliation() {
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-end gap-2">
-        <div className="space-y-1"><Label className="text-xs" htmlFor="rec-account">Compte</Label>
-          <select id="rec-account" className="h-8 rounded-md border border-input bg-background px-2 text-xs" value={current?.id ?? ""} onChange={(e) => { setAccount(e.target.value); setStatementId(null); }}>
+        <div className="space-y-1 min-w-0 w-full sm:w-auto"><Label className="text-xs" htmlFor="rec-account">Compte</Label>
+          <select id="rec-account" className="w-full min-w-0 sm:w-80 h-8 rounded-md border border-input bg-background px-2 text-xs" value={current?.id ?? ""} onChange={(e) => { setAccount(e.target.value); setStatementId(null); }}>
             {banks.map((a) => <option key={a.id} value={a.id}>{a.name} ({KIND_LABEL[a.account_type]})</option>)}
           </select></div>
-        <div className="space-y-1"><Label className="text-xs" htmlFor="rec-statement">Relevé</Label>
-          <select id="rec-statement" className="h-8 rounded-md border border-input bg-background px-2 text-xs" value={statement?.id ?? ""} onChange={(e) => setStatementId(e.target.value)} disabled={statements.length === 0}>
+        <div className="space-y-1 min-w-0 w-full sm:w-auto"><Label className="text-xs" htmlFor="rec-statement">Relevé</Label>
+          <select id="rec-statement" className="w-full min-w-0 sm:w-80 h-8 rounded-md border border-input bg-background px-2 text-xs" value={statement?.id ?? ""} onChange={(e) => setStatementId(e.target.value)} disabled={statements.length === 0}>
             {statements.length === 0 && <option value="">Aucun relevé importé</option>}
             {statements.map((s) => <option key={s.id} value={s.id}>du {d(s.period_start)} au {d(s.period_end)} — solde final {fmt(s.closing_balance)}</option>)}
           </select></div>
         <p className="text-xs text-muted-foreground pb-1.5">Solde comptable : <span className="font-medium text-foreground tabular-nums">{fmt(current.balance)} {current.currency}</span></p>
-        {can.import && <Button size="sm" className="h-8 text-xs ml-auto" onClick={() => setImporting(true)}>Importer un relevé</Button>}
+        {can.import && <Button size="sm" className="text-xs ml-auto" onClick={() => setImporting(true)}>Importer un relevé</Button>}
       </div>
       {statement && <StatementPanel accountId={current.id} statement={statement} can={can} />}
-      <ReconciliationPanel accountId={current.id} accountLabel={`${current.name ?? ""}${(current as any).account_number ? ` · ${(current as any).account_number}` : ""}`} can={can} lastStatementEnd={statements[0]?.period_end ?? null} />
+      <ReconciliationPanel accountId={current.id} accountLabel={`${current.name ?? ""}${(current as any).account_number ? ` · ${(current as any).account_number}` : ""}`} can={can} lastStatementEnd={statements[0]?.period_end ?? null} currency={(current as any).currency ?? null} />
       {importing && <ImportStatementDialog accountId={current.id} accountName={current.name} lastClosing={statements[0]?.closing_balance ?? null} lastEnd={statements[0]?.period_end ?? null}
         onClose={() => setImporting(false)} onDone={(id) => { setStatementId(id); setImporting(false); }} />}
     </div>
@@ -96,7 +99,7 @@ function StatementPanel({ accountId, statement, can }: { accountId: string; stat
       </div>
       {isLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : (
         <div className="overflow-x-auto max-h-[26rem] overflow-y-auto rounded-md border border-border">
-          <table className="w-full text-xs" data-testid="statement-lines">
+          <Table aria-label="Relevé du  au" className="w-full text-xs" data-testid="statement-lines">
             <thead className="sticky top-0 bg-card"><tr className="text-muted-foreground border-b border-border">
               <th className="text-left p-2">Date</th><th className="text-left">Libellé de la banque</th><th className="text-left">Référence</th><th className="text-right">Montant</th>
               <th className="text-left pl-3">Mouvement de l'ERP</th><th />
@@ -121,7 +124,7 @@ function StatementPanel({ accountId, statement, can }: { accountId: string; stat
                 );
               })}
             </tbody>
-          </table>
+          </Table>
         </div>
       )}
       {matching && <MatchDialog accountId={accountId} line={matching} onClose={() => setMatching(null)} />}
@@ -147,14 +150,14 @@ function MatchDialog({ accountId, line, onClose }: { accountId: string; line: St
             <p className="text-xs font-medium">Mouvements proposés (montant et date proches)</p>
             {suggestions.length === 0 && <p className="text-xs text-muted-foreground">Aucun mouvement proche : voir tous les mouvements non rapprochés, ou comptabiliser la ligne.</p>}
             {suggestions.map((s) => (
-              <button key={s.transaction_id} type="button" data-testid="match-suggestion" className="w-full text-left text-xs border border-border rounded-md p-2 hover:bg-muted/40" onClick={() => choose(s.transaction_id)}>
+              <Button variant="outline" key={s.transaction_id} type="button" data-testid="match-suggestion" className="w-full text-left text-xs border border-border rounded-md p-2 hover:bg-muted/40 h-auto justify-start whitespace-normal" onClick={() => choose(s.transaction_id)}>
                 {d(s.transaction_date)} · <span className="tabular-nums">{fmt(s.amount)}</span> · {s.description}
-              </button>))}
-            <button type="button" className="text-xs underline" onClick={() => setAll(!all)}>{all ? "Masquer" : "Voir"} tous les mouvements non rapprochés du compte ({others.length})</button>
+              </Button>))}
+            <Button variant="link" type="button" className="text-xs underline" onClick={() => setAll(!all)}>{all ? "Masquer" : "Voir"} tous les mouvements non rapprochés du compte ({others.length})</Button>
             {all && others.map((m) => (
-              <button key={m.id} type="button" className="w-full text-left text-xs border border-border rounded-md p-2 hover:bg-muted/40" onClick={() => choose(m.id)}>
+              <Button variant="outline" key={m.id} type="button" className="w-full text-left text-xs border border-border rounded-md p-2 hover:bg-muted/40 h-auto justify-start whitespace-normal" onClick={() => choose(m.id)}>
                 {d(m.transaction_date)} · <span className="tabular-nums">{fmt(m.amount)}</span> · {m.description} {m.reference ? `· ${m.reference}` : ""}
-              </button>))}
+              </Button>))}
           </div>
         )}
         <DialogFooter><Button variant="outline" size="sm" onClick={onClose}>Fermer</Button></DialogFooter>
@@ -228,16 +231,16 @@ function ImportStatementDialog({ accountId, accountName, lastClosing, lastEnd, o
           {file && <>
             <p className="text-xs text-muted-foreground" data-testid="statement-file-summary">{file.name} · {sum.count} ligne(s) lue(s){sum.count ? ` du ${d(sum.from)} au ${d(sum.to)}` : ""} · total des mouvements {fmt(sum.total)}
               {missing.length > 0 && <span className="text-destructive"> · colonne(s) à indiquer : {missing.join(", ")}</span>}
-              {" "}<button type="button" className="underline" onClick={() => setShowColumns(!showColumns)}>{showColumns ? "Masquer les colonnes" : "Modifier les colonnes"}</button></p>
+              {" "}<Button variant="link" type="button" className="underline" onClick={() => setShowColumns(!showColumns)}>{showColumns ? "Masquer les colonnes" : "Modifier les colonnes"}</Button></p>
             {errors.length > 0 && <p className="text-xs text-destructive" role="alert">{errors.slice(0, 5).join(" ; ")}{errors.length > 5 ? " ; …" : ""}</p>}
-            {showColumns && <div className="grid grid-cols-3 gap-2">
+            {showColumns && <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               {(Object.keys(STATEMENT_COLUMNS) as (keyof typeof STATEMENT_COLUMNS)[]).map((k) => (
                 <div key={k} className="space-y-1"><Label className="text-xs" htmlFor={`st-col-${k}`}>Colonne « {FIELD_LABEL[k]} »</Label>
                   <select id={`st-col-${k}`} className="w-full h-8 rounded-md border border-input bg-background px-2 text-xs" value={mapping[k] ?? ""} onChange={(e) => setMapping({ ...mapping, [k]: e.target.value || undefined })}>
                     <option value="">— aucune —</option>{file.headers.map((h) => <option key={h} value={h}>{h}</option>)}
                   </select></div>))}
             </div>}
-            <div className="grid grid-cols-4 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
               <div className="space-y-1"><Label className="text-xs" htmlFor="st-from">Du</Label><Input id="st-from" type="date" className="h-8 text-xs" value={from} onChange={(e) => setPeriod({ ...period, from: e.target.value })} /></div>
               <div className="space-y-1"><Label className="text-xs" htmlFor="st-to">Au</Label><Input id="st-to" type="date" className="h-8 text-xs" value={to} onChange={(e) => setPeriod({ ...period, to: e.target.value })} /></div>
               <div className="space-y-1"><Label className="text-xs" htmlFor="st-opening">Solde initial</Label><Input id="st-opening" inputMode="decimal" className="h-8 text-xs" value={opening} onChange={(e) => setOpening(e.target.value)} /></div>
@@ -257,7 +260,10 @@ function ImportStatementDialog({ accountId, accountName, lastClosing, lastEnd, o
   );
 }
 
-function ReconciliationPanel({ accountId, accountLabel, can, lastStatementEnd }: { accountId: string; accountLabel: string; can: Record<string, boolean>; lastStatementEnd: string | null }) {
+function ReconciliationPanel({ accountId, accountLabel, can, lastStatementEnd, currency }: { accountId: string; accountLabel: string; can: Record<string, boolean>; lastStatementEnd: string | null; currency: string | null }) {
+  const base = useBaseCurrency();
+  const accountCurrency = currency || base;
+  const money = (n: number) => `${formatMoney(Number(n), accountCurrency)} ${accountCurrency}`;
   const { data: recs = [] } = useReconciliationsFor(accountId);
   const prepare = usePrepareReconciliation();
   const validate = useValidateReconciliation();
@@ -279,7 +285,7 @@ function ReconciliationPanel({ accountId, accountLabel, can, lastStatementEnd }:
           {can.validate && <div className="col-span-full"><Button size="sm" className="h-8 text-xs" disabled={validate.isPending} onClick={() => validate.mutate(draft.id)}>Valider le rapprochement au {d(draft.period_end)}</Button></div>}
         </div>
       )}
-      <table className="w-full text-xs" data-testid="reconciliations">
+      <Table aria-label="État de rapprochement" className="w-full text-xs" data-testid="reconciliations">
         <thead><tr className="text-muted-foreground border-b border-border"><th className="text-left p-1">Au</th><th className="text-right">Relevé</th><th className="text-right">Comptable</th>
           <th className="text-right">En suspens (+ / −)</th><th className="text-left pl-3">État</th><th /></tr></thead>
         <tbody>{recs.map((r) => (
@@ -289,19 +295,21 @@ function ReconciliationPanel({ accountId, accountLabel, can, lastStatementEnd }:
             <td className="pl-3">{r.status === "validated" ? <StatusBadge status="success" label="Validé" /> : <StatusBadge status="warning" label="Brouillon" />}</td>
             <td className="pr-1 text-right"><DocumentPrintButtons testId="reconciliation-print" build={() => ({
               title: "État de rapprochement bancaire", fileName: `rapprochement-${r.period_end}`, amountInWords: false,
+              // Un état non validé porte le filigrane « brouillon » ; montants dans la devise du compte.
+              draft: r.status !== "validated", currency: accountCurrency,
               subtitle: `${accountLabel} · au ${d(r.period_end)} · ${r.status === "validated" ? "validé" : "brouillon"}`,
               header: [["Compte de trésorerie", accountLabel], ["Arrêté au", d(r.period_end)], ["État", r.status === "validated" ? "Validé" : "Brouillon"],
                 ["Lignes du relevé sans contrepartie", String((r as any).unmatched_statement_lines ?? 0)]],
-              columns: [{ label: "Rubrique" }, { label: "Montant", align: "right" }],
-              rows: [["Solde du relevé bancaire", fmt(r.bank_balance)], ["+ Encaissements comptabilisés non encore au relevé", fmt(r.outstanding_receipts)],
-                ["− Décaissements comptabilisés non encore au relevé", fmt(r.outstanding_payments)]],
-              footer: [["Solde comptable", fmt(r.book_balance), true],
-                ["Écart", fmt(Number(r.bank_balance) + Number(r.outstanding_receipts) - Number(r.outstanding_payments) - Number(r.book_balance))]],
+              columns: [{ label: "Rubrique" }, { label: `Montant (${accountCurrency})`, align: "right" }],
+              rows: [["Solde du relevé bancaire", money(r.bank_balance)], ["+ Encaissements comptabilisés non encore au relevé", money(r.outstanding_receipts)],
+                ["− Décaissements comptabilisés non encore au relevé", money(r.outstanding_payments)]],
+              footer: [["Solde comptable", money(r.book_balance), true],
+                ["Écart", money(Number(r.bank_balance) + Number(r.outstanding_receipts) - Number(r.outstanding_payments) - Number(r.book_balance))]],
               signatures: ["Établi par", "Validé par"],
             })} /></td></tr>))}
           {recs.length === 0 && <tr><td colSpan={6} className="p-3 text-center text-muted-foreground">Aucun rapprochement : importer le relevé puis calculer l'état.</td></tr>}
         </tbody>
-      </table>
+      </Table>
     </section>
   );
 }

@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/PageHeader";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { BookOpen, ClipboardList, FileText, Settings, ShieldCheck } from "lucide-react";
@@ -9,6 +10,7 @@ import { InventoryCampaignPolicyCard } from "@/components/InventoryCampaignPolic
 import { InventoryCampaignNumberingCard } from "@/components/InventoryCampaignNumberingCard";
 import { InventoryCyclePolicyCard } from "@/components/InventoryCyclePolicyCard";
 import { ModulePostingSettings } from "@/components/AccountSets";
+import { GlTransferPanel } from "@/components/GlTransferPanel";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -94,7 +96,7 @@ function InventorySettingsSections({ tenantId }: { tenantId?: string }) {
         <CardHeader><CardTitle className="text-sm">Préparation des campagnes</CardTitle></CardHeader>
         <CardContent className="space-y-3">
           <Label htmlFor="inventory-default-depot">Dépôt proposé par défaut</Label>
-          <select id="inventory-default-depot" className="block h-9 w-full rounded-md border border-input bg-background px-2"
+          <select id="inventory-default-depot" className="min-w-0 max-w-full block h-9 w-full rounded-md border border-input bg-background px-2"
             value={defaultDepot} disabled={formsDisabled || !warehouses.isSuccess} onChange={(event) => setDepot(event.target.value)}>
             <option value="">Aucun dépôt par défaut</option>
             {(warehouses.data ?? []).map((warehouse) => <option key={warehouse.id} value={warehouse.id}>
@@ -103,7 +105,7 @@ function InventorySettingsSections({ tenantId }: { tenantId?: string }) {
           </select>
           {warehouses.isError && <p role="alert">Impossible de charger les dépôts de la société.</p>}
           <Label htmlFor="inventory-default-scope">Articles proposés à l’ouverture</Label>
-          <select id="inventory-default-scope" className="block h-9 w-full rounded-md border border-input bg-background px-2"
+          <select id="inventory-default-scope" className="min-w-0 max-w-full block h-9 w-full rounded-md border border-input bg-background px-2"
             value={itemScope} disabled={formsDisabled} onChange={(event) => setScope(event.target.value as CampaignSettingsItemScope)}>
             {Object.entries(CAMPAIGN_SCOPE_LABEL).filter(([value]) => value !== "cycle")
               .map(([value, label]) => <option key={value} value={value}>{label}</option>)}
@@ -139,7 +141,7 @@ function InventorySettingsSections({ tenantId }: { tenantId?: string }) {
             <Switch id="inventory-permanent" checked={autoGl} disabled={formsDisabled} onCheckedChange={setPermanent} />
             <span className="text-sm text-muted-foreground">{autoGl ? "Écriture à chaque mouvement valorisé" : "Inventaire intermittent"}</span>
           </div>
-          <p className="text-sm text-muted-foreground">Les ajustements de campagne utilisent le coût moyen de l’article et les comptes configurés par rôle.</p>
+          <p className="text-sm text-muted-foreground">Les sorties comptables utilisent le coût moyen de l’article et les comptes configurés par rôle. La valorisation FIFO concerne les états et les clôtures de stock. Le passage au Grand livre suit le réglage ci-dessous.</p>
           {readOnly}
           <Button size="sm" disabled={formsDisabled || permanent === undefined}
             onClick={() => update.mutate({ auto_je_on_movement: autoGl }, { onSuccess: () => setPermanent(undefined) })}>
@@ -148,6 +150,7 @@ function InventorySettingsSections({ tenantId }: { tenantId?: string }) {
         </CardContent>
       </Card>
       <ModulePostingSettings modules={["STK"]} kinds={["item"]} />
+      <div className="min-w-0 lg:col-span-2"><GlTransferPanel module="INVENTORY" /></div>
     </TabsContent>
 
     <TabsContent value="droits"><InventoryRolesPanel /></TabsContent>
@@ -160,7 +163,7 @@ export default function InventorySettings() {
     <Breadcrumb items={[{ label: "Stocks" }, { label: "Gestion des stocks", href: "/inventory" }, { label: "Paramètres" }]} />
     <GuidanceBanner title="Paramètres Stock"
       description="Configurez par société les règles de traitement, les inventaires, les références de campagne, les comptes et les droits." />
-    <h1 className="text-lg font-semibold text-foreground">Paramètres Stock</h1>
+    <PageHeader title="Paramètres Stock" />
     <InventorySettingsSections key={tenantId ?? ""} tenantId={tenantId} />
   </PageShell>;
 }

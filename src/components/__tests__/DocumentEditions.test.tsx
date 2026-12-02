@@ -4,9 +4,10 @@ import type { ReactNode } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { DocumentEditions, PurchaseOrderEditions } from "@/components/DocumentEditions";
 import { DocumentTemplatesPanel } from "@/components/DocumentTemplatesPanel";
+import type { PdfPreviewRequest } from "@/components/DocumentPdfPreview";
 
 const api = vi.hoisted(() => ({
-  get: vi.fn(), post: vi.fn(), download: vi.fn(),
+  get: vi.fn(), post: vi.fn(), download: vi.fn(), file: vi.fn(),
   permissions: ["reports.templates"],
 }));
 vi.mock("@/api/client", () => ({
@@ -14,7 +15,10 @@ vi.mock("@/api/client", () => ({
   apiGet: api.get,
   apiPost: api.post,
   apiDownloadFile: api.download,
+  apiGetFileResponse: api.file,
 }));
+vi.mock("@/components/DocumentPdfPreview", () => ({ DocumentPdfPreview: ({ request }: { request: PdfPreviewRequest | null }) => request
+  ? <div role="dialog" aria-label={request.title}><span>{request.fileName}</span></div> : null }));
 vi.mock("@/hooks/use-tenant", () => ({ useTenantId: () => ({ data: "tenant-a" }) }));
 vi.mock("@/hooks/use-my-access", () => ({ useMyAccess: () => ({ data: { permissions: api.permissions } }) }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
@@ -130,6 +134,15 @@ it("lets readers download but reserves requests and retries for the invoice perm
   expect(screen.queryByRole("button", { name: "Relancer" })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Créer une édition" })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Remplacer" })).not.toBeInTheDocument();
+});
+
+it("lets a reader preview a ready archive without issuing or replacing it", async () => {
+  renderWithQuery(<DocumentEditions invoiceId="invoice-a" canIssue={false} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Aperçu du PDF archivé" }));
+  expect(screen.getByRole("dialog", { name: "FAC-1-001" })).toHaveTextContent("FAC-1-001.pdf");
+  expect(api.post).not.toHaveBeenCalled();
+  expect(api.download).not.toHaveBeenCalled();
+  expect(screen.getAllByRole("button", { name: "Aperçu du PDF archivé" })).toHaveLength(1);
 });
 
 it("requires a reason and sends the archived edition id for an explicit replacement", async () => {

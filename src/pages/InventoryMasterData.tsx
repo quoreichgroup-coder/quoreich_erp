@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useRef, useState, type RefObject } from "react";
 import { AccountSetSelect } from "@/components/AccountSets";
 import { useSearchParams } from "react-router-dom";
 import { PageShell } from "@/components/PageShell";
+import { PageHeader } from "@/components/PageHeader";
 import { Breadcrumb } from "@/components/Breadcrumb";
 import { GuidanceBanner } from "@/components/GuidanceBanner";
 import { Card, CardContent } from "@/components/ui/card";
@@ -9,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Download, FileSpreadsheet, Package, Plus, Warehouse } from "lucide-react";
 import { useTableFeatures } from "@/hooks/use-table-features";
@@ -36,7 +37,7 @@ type ItemForm = {
 const EMPTY: ItemForm = { code: "", name: "", category: "", unit: "unité", unit_cost: "", selling_price: "", reorder_level: "",
   safety_stock: "", default_warehouse_id: "", status: "active", account_set_id: "", item_type: "stock" };
 
-function ItemDialog({ item, open, onClose }: { item: any | null; open: boolean; onClose: () => void }) {
+function ItemDialog({ item, open, returnFocusRef, onClose }: { item: any | null; open: boolean; returnFocusRef: RefObject<HTMLElement | null>; onClose: () => void }) {
   const { data: warehouses = [] } = useWarehouses();
   const create = useCreateItem();
   const update = useUpdateItem();
@@ -77,14 +78,14 @@ function ItemDialog({ item, open, onClose }: { item: any | null; open: boolean; 
   );
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o) close(); }}>
-      <DialogContent className="max-w-xl">
+      <DialogContent className="max-w-xl" returnFocusRef={returnFocusRef}>
         <DialogHeader>
           <DialogTitle className="text-sm">{item ? `Article ${item.code}` : "Nouvel article"}</DialogTitle>
           <DialogDescription className="text-xs">
             Le stock et le coût moyen ne se saisissent pas : ils viennent des réceptions, livraisons, retours, ajustements et inventaires.
           </DialogDescription>
         </DialogHeader>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {field("code", "Code article")}
           {field("name", "Libellé")}
           {field("category", "Catégorie")}
@@ -93,7 +94,7 @@ function ItemDialog({ item, open, onClose }: { item: any | null; open: boolean; 
           {field("selling_price", "Prix de vente", { inputMode: "decimal", className: "h-8 text-xs text-right" })}
           <div className="space-y-1.5">
             <Label className="text-xs" htmlFor="item-type">Type d'article</Label>
-            <select id="item-type" className="w-full h-8 rounded-md border border-input bg-background px-2 text-xs" value={f.item_type} onChange={set("item_type")}>
+            <select id="item-type" className="min-w-0 max-w-full w-full h-8 rounded-md border border-input bg-background px-2 text-xs" value={f.item_type} onChange={set("item_type")}>
               <option value="stock">Stocké</option><option value="non_stock">Non stocké (acheté en charge)</option><option value="service">Service</option>
             </select>
             {f.item_type !== "stock" && <p className="text-[11px] text-muted-foreground">Pas de mouvement de stock : réceptions et livraisons suivent leur cours sans toucher au stock{f.item_type === "service" ? " ; la réception d'un service peut être partielle (avancement)" : ""}.</p>}
@@ -102,7 +103,7 @@ function ItemDialog({ item, open, onClose }: { item: any | null; open: boolean; 
           {f.item_type === "stock" && field("safety_stock", "Stock de sécurité", { inputMode: "decimal", className: "h-8 text-xs text-right" })}
           <div className="space-y-1.5">
             <Label className="text-xs" htmlFor="item-warehouse">Dépôt par défaut</Label>
-            <select id="item-warehouse" className="w-full h-8 rounded-md border border-input bg-background px-2 text-xs" value={f.default_warehouse_id} onChange={set("default_warehouse_id")}>
+            <select id="item-warehouse" className="min-w-0 max-w-full w-full h-8 rounded-md border border-input bg-background px-2 text-xs" value={f.default_warehouse_id} onChange={set("default_warehouse_id")}>
               <option value="">—</option>
               {warehouses.map((w) => <option key={w.id} value={w.id}>{w.code} — {w.name}</option>)}
             </select>
@@ -111,7 +112,7 @@ function ItemDialog({ item, open, onClose }: { item: any | null; open: boolean; 
           {item && (
             <div className="space-y-1.5">
               <Label className="text-xs" htmlFor="item-status">Statut</Label>
-              <select id="item-status" className="w-full h-8 rounded-md border border-input bg-background px-2 text-xs" value={f.status} onChange={set("status")}>
+              <select id="item-status" className="min-w-0 max-w-full w-full h-8 rounded-md border border-input bg-background px-2 text-xs" value={f.status} onChange={set("status")}>
                 <option value="active">Actif</option>
                 <option value="inactive">Inactif</option>
               </select>
@@ -128,7 +129,7 @@ function ItemDialog({ item, open, onClose }: { item: any | null; open: boolean; 
   );
 }
 
-function WarehouseDialog({ wh, open, onClose }: { wh: any | null; open: boolean; onClose: () => void }) {
+function WarehouseDialog({ wh, open, returnFocusRef, onClose }: { wh: any | null; open: boolean; returnFocusRef: RefObject<HTMLElement | null>; onClose: () => void }) {
   const create = useCreateWarehouse();
   const update = useUpdateWarehouse();
   const [code, setCode] = useState("");
@@ -149,25 +150,25 @@ function WarehouseDialog({ wh, open, onClose }: { wh: any | null; open: boolean;
   const ok = code.trim() && name.trim();
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o) close(); }}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="max-w-md" returnFocusRef={returnFocusRef}>
         <DialogHeader><DialogTitle className="text-sm">{wh ? `Dépôt ${wh.code}` : "Nouveau dépôt"}</DialogTitle></DialogHeader>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div className="space-y-1.5"><Label className="text-xs" htmlFor="wh-code">Code</Label>
             <Input id="wh-code" className="h-8 text-xs" value={code} onChange={(e) => setCode(e.target.value)} /></div>
           <div className="space-y-1.5"><Label className="text-xs" htmlFor="wh-name">Nom</Label>
             <Input id="wh-name" className="h-8 text-xs" value={name} onChange={(e) => setName(e.target.value)} /></div>
-          <div className="col-span-2 space-y-1.5"><Label className="text-xs" htmlFor="wh-address">Adresse</Label>
+          <div className="col-span-1 sm:col-span-2 space-y-1.5"><Label className="text-xs" htmlFor="wh-address">Adresse</Label>
             <Input id="wh-address" className="h-8 text-xs" value={address} onChange={(e) => setAddress(e.target.value)} /></div>
           <div className="space-y-1.5"><Label className="text-xs" htmlFor="wh-kind">Type de dépôt</Label>
-            <select id="wh-kind" className="w-full h-8 rounded-md border border-input bg-background px-2 text-xs" value={kind} onChange={(e) => setKind(e.target.value)}>
+            <select id="wh-kind" className="min-w-0 max-w-full w-full h-8 rounded-md border border-input bg-background px-2 text-xs" value={kind} onChange={(e) => setKind(e.target.value)}>
               <option value="standard">Dépôt de la société</option><option value="consolidation">Magasin de consolidation (étranger)</option><option value="transit">Transit (en route)</option>
             </select></div>
           <div className="space-y-1.5"><Label className="text-xs" htmlFor="wh-country">Pays (ISO)</Label>
             <Input id="wh-country" className="h-8 text-xs uppercase" maxLength={2} value={country} onChange={(e) => setCountry(e.target.value.toUpperCase())} /></div>
-          {kind !== "standard" && <p className="col-span-2 text-[11px] text-muted-foreground">Stock comptabilisé en 381 « marchandises en cours de route » jusqu'à son transfert dans un dépôt de la société.</p>}
+          {kind !== "standard" && <p className="col-span-1 sm:col-span-2 text-[11px] text-muted-foreground">Stock comptabilisé en 381 « marchandises en cours de route » jusqu'à son transfert dans un dépôt de la société.</p>}
           {wh && (
             <div className="space-y-1.5"><Label className="text-xs" htmlFor="wh-status">Statut</Label>
-              <select id="wh-status" className="w-full h-8 rounded-md border border-input bg-background px-2 text-xs" value={status} onChange={(e) => setStatus(e.target.value)}>
+              <select id="wh-status" className="min-w-0 max-w-full w-full h-8 rounded-md border border-input bg-background px-2 text-xs" value={status} onChange={(e) => setStatus(e.target.value)}>
                 <option value="active">Actif</option><option value="inactive">Inactif</option>
               </select></div>
           )}
@@ -198,6 +199,7 @@ export default function InventoryMasterData() {
   const tab = ["warehouses", "replenishment"].includes(searchParams.get("tab") ?? "") ? searchParams.get("tab")! : "items";
   const [itemDialog, setItemDialog] = useState<{ item: any | null } | null>(null);
   const [whDialog, setWhDialog] = useState<{ wh: any | null } | null>(null);
+  const formTrigger = useRef<HTMLElement | null>(null);
 
   const warehouseCodes = new Map(warehouses.map((warehouse) => [warehouse.id, warehouse.code]));
   const rows = items.map((i) => ({
@@ -240,11 +242,9 @@ export default function InventoryMasterData() {
       <Breadcrumb items={[{ label: "Stocks" }, { label: "Gestion des stocks", href: "/inventory" }, { label: "Données de base" }]} />
       <GuidanceBanner title="Articles et dépôts" description="Référentiel réel de la société. Le stock et le coût moyen résultent des mouvements ; ils ne se saisissent pas." />
 
-      <div className="flex items-center justify-between mb-4 gap-2 flex-wrap">
-        <h1 className="text-lg font-semibold text-foreground">Stocks — Données de base</h1>
-        <div className="flex flex-wrap gap-2">
-          {canEdit && tab === "items" && <Button size="sm" className="gap-1.5" onClick={() => setItemDialog({ item: null })}><Plus className="w-3.5 h-3.5" />Nouvel article</Button>}
-          {canEdit && tab === "warehouses" && <Button size="sm" className="gap-1.5" onClick={() => setWhDialog({ wh: null })}><Plus className="w-3.5 h-3.5" />Nouveau dépôt</Button>}
+      <PageHeader className="mb-4" title="Stocks — Données de base" actions={<>
+          {canEdit && tab === "items" && <Button size="sm" className="gap-1.5" onClick={event => { formTrigger.current = event.currentTarget; setItemDialog({ item: null }); }}><Plus className="w-3.5 h-3.5" />Nouvel article</Button>}
+          {canEdit && tab === "warehouses" && <Button size="sm" className="gap-1.5" onClick={event => { formTrigger.current = event.currentTarget; setWhDialog({ wh: null }); }}><Plus className="w-3.5 h-3.5" />Nouveau dépôt</Button>}
           {canExport && tab !== "replenishment" && <>
             <Button size="sm" variant="outline" className="gap-1.5" data-testid="btn-export-csv" disabled={exportDisabled}
               onClick={() => exporter("csv")}><Download className="w-3.5 h-3.5" />Exporter CSV</Button>
@@ -253,8 +253,7 @@ export default function InventoryMasterData() {
             <Button size="sm" variant="outline" className="gap-1.5" disabled={exportDisabled}
               onClick={() => exporter("pdf")}><FileSpreadsheet className="w-3.5 h-3.5" />Exporter PDF</Button>
           </>}
-        </div>
-      </div>
+      </>} />
 
       <Tabs value={tab} onValueChange={(v) => setSearchParams((sp) => { sp.set("tab", v); return sp; }, { replace: true })}>
         <TabsList className="mb-4">
@@ -275,7 +274,7 @@ export default function InventoryMasterData() {
             <FilterBar search={t.search} onSearch={t.setSearch} filters={t.filters} onFilter={t.setFilter} onClear={t.clearFilters}
               filterConfigs={t.filterConfigs} activeCount={t.activeFilterCount} searchPlaceholder="Code, libellé, catégorie…" />
             <div className="overflow-x-auto">
-              <Table><TableHeader><TableRow className="bg-muted/30">
+              <Table aria-label="Catalogue des articles"><TableHeader><TableRow className="bg-muted/30">
                 <SortableHead label="Code" sortKey="code" sort={t.sort} onSort={t.toggleSort} />
                 <SortableHead label="Libellé" sortKey="name" sort={t.sort} onSort={t.toggleSort} />
                 <SortableHead label="Catégorie" sortKey="category" sort={t.sort} onSort={t.toggleSort} />
@@ -291,8 +290,8 @@ export default function InventoryMasterData() {
                   <TableRow><TableCell colSpan={9} className="text-center text-xs text-muted-foreground py-8">Aucun article.</TableCell></TableRow>
                 ) : t.pagedData.map((r: any) => (
                   <TableRow key={r.id} data-testid="item-row" className={canEdit ? "text-xs cursor-pointer" : "text-xs"}
-                    onClick={() => canEdit && setItemDialog({ item: r })}>
-                    <TableCell className="font-mono">{r.code}</TableCell>
+                    onClick={event => { if (canEdit) { formTrigger.current = event.currentTarget.querySelector("button"); setItemDialog({ item: r }); } }}>
+                    <TableCell className="font-mono">{canEdit ? <Button variant="link" size="sm" className="h-auto whitespace-normal px-0 text-left" aria-label={`Modifier l'article ${r.code}`} onClick={event => { event.stopPropagation(); formTrigger.current = event.currentTarget; setItemDialog({ item: r }); }}>{r.code}</Button> : r.code}</TableCell>
                     <TableCell className="font-medium">{r.name}</TableCell>
                     <TableCell>{r.category || "—"}</TableCell>
                     <TableCell>{r.typeLabel}</TableCell>
@@ -314,17 +313,17 @@ export default function InventoryMasterData() {
 
         <TabsContent value="warehouses">
           <Card className="border-border"><CardContent className="p-0">
-            <Table><TableHeader><TableRow className="bg-muted/30">
-              <TableCell className="text-xs font-medium">Code</TableCell><TableCell className="text-xs font-medium">Nom</TableCell>
-              <TableCell className="text-xs font-medium">Adresse</TableCell><TableCell className="text-xs font-medium">Statut</TableCell>
+            <Table aria-label="Dépôts"><TableHeader><TableRow className="bg-muted/30">
+              <TableHead className="text-xs font-medium">Code</TableHead><TableHead className="text-xs font-medium">Nom</TableHead>
+              <TableHead className="text-xs font-medium">Adresse</TableHead><TableHead className="text-xs font-medium">Statut</TableHead>
             </TableRow></TableHeader>
             <TableBody>
               {warehouses.length === 0 ? (
                 <TableRow><TableCell colSpan={4} className="text-center text-xs text-muted-foreground py-8">Aucun dépôt.</TableCell></TableRow>
               ) : warehouses.map((w) => (
                 <TableRow key={w.id} data-testid="warehouse-row" className={canEdit ? "text-xs cursor-pointer" : "text-xs"}
-                  onClick={() => canEdit && setWhDialog({ wh: w })}>
-                  <TableCell className="font-mono">{w.code}</TableCell>
+                  onClick={event => { if (canEdit) { formTrigger.current = event.currentTarget.querySelector("button"); setWhDialog({ wh: w }); } }}>
+                  <TableCell className="font-mono">{canEdit ? <Button variant="link" size="sm" className="h-auto whitespace-normal px-0 text-left" aria-label={`Modifier le dépôt ${w.code}`} onClick={event => { event.stopPropagation(); formTrigger.current = event.currentTarget; setWhDialog({ wh: w }); }}>{w.code}</Button> : w.code}</TableCell>
                   <TableCell className="font-medium">{w.name}{w.is_default ? " (par défaut)" : ""}</TableCell>
                   <TableCell>{w.address || "—"}</TableCell>
                   <TableCell>{w.status === "inactive" ? <StatusBadge status="neutral" label="Inactif" /> : <StatusBadge status="success" label="Actif" />}</TableCell>
@@ -338,8 +337,8 @@ export default function InventoryMasterData() {
         </TabsContent>
       </Tabs>
 
-      <ItemDialog item={itemDialog?.item ?? null} open={!!itemDialog} onClose={() => setItemDialog(null)} />
-      <WarehouseDialog wh={whDialog?.wh ?? null} open={!!whDialog} onClose={() => setWhDialog(null)} />
+      <ItemDialog item={itemDialog?.item ?? null} open={!!itemDialog} returnFocusRef={formTrigger} onClose={() => setItemDialog(null)} />
+      <WarehouseDialog wh={whDialog?.wh ?? null} open={!!whDialog} returnFocusRef={formTrigger} onClose={() => setWhDialog(null)} />
     </PageShell>
   );
 }

@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import {
   AlertTriangle, ArrowDownLeft, ArrowUpRight, BarChart3, Bell, Blocks, BookOpen, Building2, CalendarDays,
@@ -17,7 +18,7 @@ import { useFiscalCalendar } from "@/hooks/use-fiscal-calendar";
 import { NAV_SECTIONS, isLinkActive, visibleModules, type NavLinkEntry, type NavModule } from "@/lib/navigation";
 import { FISCAL_YEAR_STATUS_LABELS } from "@/lib/fiscal-calendar";
 import { useMyAccess } from "@/hooks/use-my-access";
-import { canAccessPage } from "@/lib/module-access";
+import { canAccessActivatedPage } from "@/lib/module-access";
 import { useTranslation } from "react-i18next";
 import { navItemKey, navModuleKey, navSectionKey } from "@/i18n/nav-keys";
 
@@ -36,11 +37,11 @@ function CollapsibleModule({ module }: { module: NavModule }) {
   const { t } = useTranslation("nav");
   return (
     <div>
-      <button
+      <Button variant="ghost"
         onClick={() => setOpen(!open)}
         aria-expanded={open}
         className={cn(
-          "w-full flex items-center gap-2.5 px-4 py-2 text-xs font-medium tracking-wide",
+          "w-full flex items-center gap-2.5 px-4 py-2 text-xs font-medium tracking-wide transition-none",
           "text-sidebar-foreground hover:text-sidebar-accent-foreground hover:bg-sidebar-accent focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-sidebar-ring",
           isActive && "text-sidebar-foreground",
         )}
@@ -48,7 +49,7 @@ function CollapsibleModule({ module }: { module: NavModule }) {
         <Icon className="w-3.5 h-3.5 shrink-0" />
         <span className="flex-1 text-left">{t(navModuleKey(module.basePath), { defaultValue: module.title })}</span>
         <ChevronDown className={cn("w-3 h-3 shrink-0 transition-transform duration-200", open && "rotate-180")} />
-      </button>
+      </Button>
       {open && (
         <div className="ml-5 border-l border-sidebar-border pl-3 py-0.5">
           {module.items.map((item) => (
@@ -105,7 +106,7 @@ export function DashboardSidebar() {
   const { isMobile, setOpenMobile } = useSidebar();
   const { data: activeModules } = useActiveModules();
   const access = useMyAccess();
-  const canOpen = (url: string) => access.isSuccess && canAccessPage(url, access.data);
+  const canOpen = (url: string) => access.isSuccess && canAccessActivatedPage(url, access.data, activeModules);
   const { t } = useTranslation("nav");
 
   return (

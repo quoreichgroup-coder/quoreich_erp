@@ -1,7 +1,8 @@
 import { useEffect, useState, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { useMyAccess } from "@/hooks/use-my-access";
-import { canAccessPage } from "@/lib/module-access";
+import { canAccessActivatedPage } from "@/lib/module-access";
+import { useActiveModules } from "@/hooks/use-active-modules";
 import { useTranslation } from "react-i18next";
 import { navPathKey } from "@/i18n/nav-keys";
 import { Button } from "@/components/ui/button";
@@ -62,11 +63,12 @@ export function CommandPalette() {
   const [open, setOpen] = useState(false);
   const navigate = useNavigate();
   const access = useMyAccess();
+  const modules = useActiveModules();
   const { t } = useTranslation();
   const groupLabel: Record<string, string> = {
     Navigation: t("search.group_navigation"), Finance: t("search.group_finance"), "Général": t("search.group_general"),
   };
-  const pages = (access.isSuccess ? allPages.filter((p) => canAccessPage(p.url, access.data)) : [])
+  const pages = (access.isSuccess ? allPages.filter((p) => canAccessActivatedPage(p.url, access.data, modules.data)) : [])
     .map((p) => ({ ...p, title: t(`palette.${navPathKey(p.url)}`, { defaultValue: p.title }) }));
 
   useEffect(() => {

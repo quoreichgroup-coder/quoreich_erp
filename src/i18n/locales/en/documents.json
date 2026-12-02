@@ -17,7 +17,20 @@
     "add": "Add a line",
     "no_tax_codes": "No active VAT code: create one in Settings → VAT codes to apply VAT.",
     "subtotal": "Subtotal (net)",
-    "total": "Total incl. VAT"
+    "total": "Total incl. VAT",
+    "regionLabel": "Commercial line entry",
+    "tableLabel": "Commercial lines"
+  },
+  "pdfPreview": {
+    "title": "Preview — {{title}}",
+    "description": "View or download the document. If the preview stays blank, use “Open to print”.",
+    "frameTitle": "PDF preview: {{title}}",
+    "loading": "Loading PDF…",
+    "error": "Unable to load the PDF. Try again.",
+    "retry": "Try again",
+    "download": "Download PDF",
+    "openToPrint": "Open to print",
+    "close": "Close"
   },
   "editions": {
     "title": "Archived issues",
@@ -34,6 +47,7 @@
     "late": "Rendering time exceeded",
     "replacement_reason": "Reason for replacement · {{reason}}",
     "download": "Download the archived PDF",
+    "preview": "Preview archived PDF",
     "replace": "Replace",
     "replaced": "Replaced",
     "retry": "Retry",

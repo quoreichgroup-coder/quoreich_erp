@@ -1,3 +1,5 @@
+import { Table } from "@/components/ui/table";
+import { PageHeader } from "@/components/PageHeader";
 import { Link } from "react-router-dom";
 import { PageShell } from "@/components/PageShell";
 import { Breadcrumb } from "@/components/Breadcrumb";
@@ -22,10 +24,10 @@ export default function ProjectControl() {
     <PageShell>
       <Breadcrumb items={[{ label: "Comptabilité et finance" }, { label: "Projets", href: "/projects" }, { label: "Contrôle" }]} />
       <GuidanceBanner title="Contrôle des projets" description={`Dépassements (réalisé + engagé au-delà du budget), seuil d'alerte de ${alertPct} % (paramètre du contrôle budgétaire), échéances dépassées, projets sans budget.`} />
-      <h1 className="text-lg font-semibold">Projets — Contrôle</h1>
+      <PageHeader title={<span className="inline-flex flex-wrap items-center gap-2">Projets — Contrôle</span>} />
       {isLoading ? <div className="flex justify-center py-12"><Loader2 className="w-5 h-5 animate-spin" /></div> : (
         <div className="card-elevated overflow-x-auto">
-          <table className="w-full text-xs" data-testid="project-alerts">
+          <Table aria-label="Alertes des projets" className="w-full text-xs" data-testid="project-alerts">
             <thead><tr className="bg-muted/30 text-muted-foreground"><th className="text-left p-2">Projet</th><th className="text-left">Gravité</th><th className="text-left pr-3">Constat</th></tr></thead>
             <tbody>
               {alerts.length === 0 && <tr><td colSpan={3} className="p-6 text-center text-muted-foreground">Aucune alerte sur les projets en cours.</td></tr>}
@@ -36,7 +38,7 @@ export default function ProjectControl() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Table>
         </div>
       )}
     </PageShell>

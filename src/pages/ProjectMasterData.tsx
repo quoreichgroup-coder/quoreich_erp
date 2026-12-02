@@ -1,3 +1,5 @@
+import { Table } from "@/components/ui/table";
+import { PageHeader } from "@/components/PageHeader";
 import { useState } from "react";
 import { Attachments } from "@/components/Attachments";
 import { Link } from "react-router-dom";
@@ -34,12 +36,12 @@ export function ProjectDialog({ project, onClose }: { project: Project | null; o
           <DialogTitle className="text-sm">{project ? `Projet ${project.project_code}` : "Nouveau projet"}</DialogTitle>
           <DialogDescription className="text-xs">Le code devient la section analytique du projet et ne change plus.</DialogDescription>
         </DialogHeader>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div className="space-y-1"><label htmlFor="pj-code" className="text-xs font-medium">Code *</label>
             <Input id="pj-code" className="h-8 text-xs" disabled={!!project} value={f.project_code} onChange={(e) => set("project_code", e.target.value)} placeholder="CHANTIER-01" /></div>
           <div className="space-y-1"><label htmlFor="pj-name" className="text-xs font-medium">Intitulé *</label>
             <Input id="pj-name" className="h-8 text-xs" value={f.name} onChange={(e) => set("name", e.target.value)} /></div>
-          <div className="space-y-1 col-span-2"><label htmlFor="pj-customer" className="text-xs font-medium">Client</label>
+          <div className="space-y-1 col-span-1 sm:col-span-2"><label htmlFor="pj-customer" className="text-xs font-medium">Client</label>
             <select id="pj-customer" className="h-8 w-full rounded-md border border-input bg-background px-2 text-xs" value={f.customer_id} onChange={(e) => set("customer_id", e.target.value)}>
               <option value="">— projet interne —</option>{customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
           <div className="space-y-1"><label htmlFor="pj-manager" className="text-xs font-medium">Responsable</label>
@@ -55,7 +57,7 @@ export function ProjectDialog({ project, onClose }: { project: Project | null; o
           {!project && <div className="space-y-1"><label htmlFor="pj-status" className="text-xs font-medium">Statut initial</label>
             <select id="pj-status" className="h-8 w-full rounded-md border border-input bg-background px-2 text-xs" value={f.status} onChange={(e) => set("status", e.target.value)}>
               <option value="active">Actif (imputable)</option><option value="planned">Prévu</option></select></div>}
-          <div className="space-y-1 col-span-2"><label htmlFor="pj-desc" className="text-xs font-medium">Description</label>
+          <div className="space-y-1 col-span-1 sm:col-span-2"><label htmlFor="pj-desc" className="text-xs font-medium">Description</label>
             <Input id="pj-desc" className="h-8 text-xs" value={f.description} onChange={(e) => set("description", e.target.value)} /></div>
         </div>
         {f.project_code && !code && <p className="text-xs text-destructive">Code : lettres, chiffres, « _ » ou « - », 20 caractères au plus.</p>}
@@ -83,8 +85,8 @@ export default function ProjectMasterData() {
       <Breadcrumb items={[{ label: "Comptabilité et finance" }, { label: "Projets", href: "/projects" }, { label: "Données de base" }]} />
       <GuidanceBanner title="Projets" description="Fiches projet : client, responsable, dates, avancement. Le budget, le réalisé et l'engagé se suivent dans Transactions." />
       <div className="flex items-center justify-between gap-2 flex-wrap">
-        <h1 className="text-lg font-semibold">Projets — Données de base</h1>
-        <div className="flex gap-2">
+        <PageHeader title={<span className="inline-flex flex-wrap items-center gap-2">Projets — Données de base</span>} />
+        <div className="flex gap-2 flex-wrap">
           <ExportButtons label="Exporter les projets" rows={projects.map((p) => ({ code: p.project_code, intitule: p.name, client: p.customer?.name ?? "", responsable: p.project_manager ?? "",
             debut: p.start_date ?? "", fin: p.end_date ?? "", statut: PROJECT_STATUS[p.status][1], avancement: p.completion_pct ?? "" }))}
             columns={[{ key: "code", header: "Code" }, { key: "intitule", header: "Intitulé" }, { key: "client", header: "Client" }, { key: "responsable", header: "Responsable" },
@@ -97,7 +99,7 @@ export default function ProjectMasterData() {
       {error && <p className="text-xs text-destructive" role="alert">{(error as Error).message}</p>}
       <div className="card-elevated overflow-x-auto">
         {isLoading ? <div className="flex justify-center py-10"><Loader2 className="w-5 h-5 animate-spin" /></div> : (
-          <table className="w-full text-xs" data-testid="projects">
+          <Table aria-label="Projets" className="w-full text-xs min-w-[40rem]" data-testid="projects">
             <thead><tr className="bg-muted/30 text-muted-foreground"><th className="text-left p-2">Code</th><th className="text-left">Intitulé</th><th className="text-left">Client</th>
               <th className="text-left">Responsable</th><th className="text-left">Dates</th><th className="text-left pl-3">Statut</th></tr></thead>
             <tbody>
@@ -105,13 +107,13 @@ export default function ProjectMasterData() {
               {projects.map((p) => (
                 <tr key={p.id} data-testid="project-row" className={`border-t border-border/50 ${can ? "cursor-pointer hover:bg-muted/30" : ""}`}
                   onClick={() => can && !["closed", "cancelled"].includes(p.status) && setOpen(p)}>
-                  <td className="p-2 font-mono">{p.project_code}</td><td>{p.name}</td><td>{p.customer?.name ?? "—"}</td><td>{p.project_manager ?? "—"}</td>
+                  <td className="p-2 font-mono">{can && !["closed", "cancelled"].includes(p.status) ? <Button type="button" variant="link" size="sm" className="h-auto justify-start whitespace-normal p-0 text-left" onClick={(event) => { event.stopPropagation(); if (can && !["closed", "cancelled"].includes(p.status)) setOpen(p); }}>{p.project_code}</Button> : <>{p.project_code}</>}</td><td>{p.name}</td><td>{p.customer?.name ?? "—"}</td><td>{p.project_manager ?? "—"}</td>
                   <td className="tabular-nums">{p.start_date ?? "—"} → {p.end_date ?? "—"}</td>
                   <td className="pl-3"><StatusBadge status={PROJECT_STATUS[p.status][0]} label={PROJECT_STATUS[p.status][1]} /></td>
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Table>
         )}
       </div>
       {open && <ProjectDialog project={open === "new" ? null : open} onClose={() => setOpen(null)} />}

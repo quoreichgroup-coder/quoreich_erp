@@ -1,3 +1,5 @@
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { PageHeader } from "@/components/PageHeader";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { PageShell } from "@/components/PageShell";
@@ -6,7 +8,7 @@ import { GuidanceBanner } from "@/components/GuidanceBanner";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Settings, Calendar, AlertTriangle, Users, ShieldCheck } from "lucide-react";
-import { cn } from "@/lib/utils";
+
 import { BudgetRolesPanel } from "@/components/BudgetRolesPanel";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -43,17 +45,17 @@ export default function BudgetSettings() {
       <Breadcrumb items={[{ label: "Comptabilité et finance" }, { label: "Budget et prévisions", href: "/budget" }, { label: "Paramètres" }]} />
       <GuidanceBanner title="Paramètres du budget" description="Contrôle budgétaire, seuil d'alerte, approbation des révisions, exercices et droits du module. Chaque réglage est propre à la société et désactivable." />
 
-      <h1 className="text-lg font-semibold text-foreground mb-4">Paramètres du budget</h1>
+      <PageHeader title={<span className="inline-flex flex-wrap items-center gap-2">Paramètres du budget</span>} />
 
-      <div className="flex gap-1 border-b border-border mb-4 overflow-x-auto" role="tablist">
+      <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as typeof activeTab)}>
+        <TabsList aria-label="Paramètres du budget" className="mb-3">
         {tabs.map(t => (
-          <button key={t.id} role="tab" aria-selected={activeTab === t.id} onClick={() => setActiveTab(t.id)}
-            className={cn("flex items-center gap-1.5 px-3 py-2 text-xs font-medium border-b-2 transition-colors whitespace-nowrap",
-              activeTab === t.id ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground")}>
+          <TabsTrigger key={t.id} value={t.id} className="gap-1.5">
             <t.icon className="w-3.5 h-3.5" />{t.label}
-          </button>
+          </TabsTrigger>
         ))}
-      </div>
+      </TabsList>
+        <TabsContent value={activeTab}>
 
       {activeTab === "general" && <BudgetControlSettingsCard />}
       {activeTab === "alerts" && <BudgetAlertSettingsCard />}
@@ -65,6 +67,8 @@ export default function BudgetSettings() {
           <BudgetRolesPanel />
         </div>
       )}
+      </TabsContent>
+      </Tabs>
     </PageShell>
   );
 }
@@ -92,7 +96,7 @@ function BudgetAlertSettingsCard() {
         <p className="text-muted-foreground">Une ligne est <strong>en dépassement</strong> quand son disponible devient négatif (toujours signalé), et <strong>au seuil</strong> quand pré-engagé + engagé + réalisé atteignent ce pourcentage du budget. Le même seuil classe l'atterrissage prévu « proche du budget » dans les prévisions. Écran : Budget → Contrôle.</p>
         <div className="flex items-end gap-3">
           <div className="space-y-1.5"><Label className="text-xs" htmlFor="bc-threshold">Seuil d'alerte (%)</Label>
-            <Input id="bc-threshold" type="number" min={1} max={100} className="h-8 w-24 text-xs" value={String(v.alert_threshold_pct)} disabled={!canEdit}
+            <Input id="bc-threshold" type="number" min={1} max={100} className="h-8 w-24 text-xs max-w-full" value={String(v.alert_threshold_pct)} disabled={!canEdit}
               onChange={(e) => set({ alert_threshold_pct: e.target.value === "" ? 0 : Number(e.target.value) })} /></div>
           {!ok && <p className="text-destructive">Entre 1 et 100 %.</p>}
         </div>
@@ -122,7 +126,7 @@ function BudgetApprovalSettingsCard() {
         <div className="flex items-start justify-between gap-3">
           <div><Label className="text-xs" htmlFor="bc-revision-threshold">Seuil de la demande (% d'écart)</Label>
             <p className="text-[11px] text-muted-foreground">Écart entre le nouveau et l'ancien montant de la ligne ; 0 = toute révision est une demande.</p></div>
-          <Input id="bc-revision-threshold" type="number" min={0} className="h-8 w-24 text-xs" value={String(v.revision_threshold_pct)} disabled={!canEdit || !v.revision_second_person}
+          <Input id="bc-revision-threshold" type="number" min={0} className="h-8 w-24 text-xs max-w-full" value={String(v.revision_threshold_pct)} disabled={!canEdit || !v.revision_second_person}
             onChange={(e) => set({ revision_threshold_pct: e.target.value === "" ? 0 : Number(e.target.value) })} />
         </div>
         {canEdit ? <Button size="sm" className="h-8 text-xs" disabled={!f || !(t >= 0) || save.isPending} onClick={() => save.mutate(v, { onSuccess: () => setF(null) })}>Enregistrer</Button> : readOnly}
@@ -172,7 +176,7 @@ function BudgetControlSettingsCard() {
       <CardHeader className="p-4 pb-2"><CardTitle className="text-sm">Contrôle budgétaire</CardTitle></CardHeader>
       <CardContent className="p-4 pt-0 space-y-3 text-xs">
         <p className="text-muted-foreground">Contrôle à la soumission des demandes d'achat, à la soumission et à l'approbation des commandes, et à la soumission des factures fournisseurs sans commande, contre le budget de contrôle approuvé de l'exercice : disponible = budget − pré-engagé (demandes) − engagé (commandes) − réalisé.</p>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div className="space-y-1.5"><Label className="text-xs" htmlFor="bc-mode">Mode</Label>
             <select id="bc-mode" className="w-full h-8 rounded-md border border-input bg-background px-2 text-xs" value={v.control_mode} disabled={!canEdit} onChange={(e) => set({ control_mode: e.target.value as BudgetControlSettings["control_mode"] })}>
               <option value="off">Désactivé</option><option value="warn">Avertir (la pièce passe, le dépassement est signalé)</option><option value="block">Bloquer (dépassement autorisé par un habilité)</option>
@@ -202,7 +206,7 @@ function BudgetControlSettingsCard() {
           <p className="text-[11px] text-muted-foreground">Comptes proposés et admis par la base dans les budgets, les imports et les prévisions (ex. immobilisations pour un budget d'investissement).</p>
           <div className="flex flex-wrap gap-3">
             {ACCOUNT_TYPES.map(([t, l]) => (
-              <label key={t} className="inline-flex items-center gap-1.5 text-xs">
+              <label key={t} className="inline-flex items-center gap-1.5 text-xs min-h-11">
                 <input type="checkbox" checked={v.budgetable_types.includes(t)} disabled={!canEdit}
                   onChange={(e) => set({ budgetable_types: e.target.checked ? [...v.budgetable_types, t] : v.budgetable_types.filter((x) => x !== t) })} />{l}
               </label>))}

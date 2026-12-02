@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { buildXlsx } from "@/lib/xlsx";
+import { buildXlsx, readXlsx } from "@/lib/xlsx";
 import { countSheetColumns, countSheetRows, parseCampaignCountWorkbook, readCampaignCatalogAll } from "@/lib/inventory-campaign-workbook";
 import { parseInventoryCount, type CampaignCatalogRow } from "@/lib/inventory-campaign";
 
@@ -10,6 +10,14 @@ const items = [
 const workbook = (rows: ReturnType<typeof countSheetRows>) => buildXlsx(rows, countSheetColumns).slice().buffer;
 
 describe("workbook des campagnes d’inventaire", () => {
+  it("identifie le dépôt dans le classeur sans changer les identifiants requis à l’import", async () => {
+    const rows = countSheetRows("campagne", "INV-001", "first", items, "D1 — Principal");
+    rows[0].quantity = 0;
+    const bytes = workbook(rows);
+    const sheet = await readXlsx(bytes);
+    expect(sheet.records[0]["Dépôt"]).toBe("D1 — Principal");
+    expect(await parseCampaignCountWorkbook(bytes, "campagne", "first", items)).toEqual([{ item_id: "a", quantity: 0 }]);
+  });
   it("garde le zéro saisi et ignore une cellule vide, sans exposer le théorique", async () => {
     const rows = countSheetRows("campagne", "INV-001", "first", items);
     expect(countSheetColumns.map((column) => column.header).join(" ")).not.toMatch(/théorique|stock figé|coût/i);

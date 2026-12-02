@@ -17,7 +17,20 @@
     "add": "Ajouter une ligne",
     "no_tax_codes": "Aucun code TVA actif : créez-en dans Paramètres → Codes TVA pour appliquer de la TVA.",
     "subtotal": "Sous-total HT",
-    "total": "Total TTC"
+    "total": "Total TTC",
+    "regionLabel": "Saisie des lignes commerciales",
+    "tableLabel": "Lignes commerciales"
+  },
+  "pdfPreview": {
+    "title": "Aperçu — {{title}}",
+    "description": "Consultez ou téléchargez le document. Si l’aperçu reste vide, utilisez « Ouvrir pour imprimer ».",
+    "frameTitle": "Aperçu PDF : {{title}}",
+    "loading": "Chargement du PDF…",
+    "error": "Impossible de charger le PDF. Réessayez.",
+    "retry": "Réessayer",
+    "download": "Télécharger le PDF",
+    "openToPrint": "Ouvrir pour imprimer",
+    "close": "Fermer"
   },
   "editions": {
     "title": "Éditions archivées",
@@ -34,6 +47,7 @@
     "late": "Délai de rendu dépassé",
     "replacement_reason": "Motif du remplacement · {{reason}}",
     "download": "Télécharger le PDF archivé",
+    "preview": "Aperçu du PDF archivé",
     "replace": "Remplacer",
     "replaced": "Remplacée",
     "retry": "Relancer",

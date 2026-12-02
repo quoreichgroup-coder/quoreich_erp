@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/PageHeader";
 import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import { PageShell } from "@/components/PageShell";
@@ -52,39 +53,40 @@ export default function HrControl() {
           title="Contrôle & clôture paie"
           description="Vérification de l'équilibre DR=CR des écritures, verrou des périodes, audit des cycles comptabilisés."
         />
+      <PageHeader title="RH / Paie — Contrôle" />
 
-        {(runsError || accountsError) && <div role="alert" className="flex items-center justify-between gap-3 rounded-md border border-destructive/30 bg-destructive/5 p-3 text-xs">
+        {(runsError || accountsError) && <div role="alert" className="flex items-center justify-between gap-3 rounded-md border border-destructive/30 bg-destructive/5 p-3 text-xs flex-wrap">
           <span className="text-destructive">Le contrôle ne peut pas confirmer l’état des cycles ou des comptes de paie{runsErrorInfo instanceof Error ? ` : ${runsErrorInfo.message}` : accountsErrorInfo instanceof Error ? ` : ${accountsErrorInfo.message}` : "."}</span>
           <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => { void refetchRuns(); void refetchAccounts(); }}>Réessayer</Button>
         </div>}
 
         <div className="grid grid-cols-2 lg:grid-cols-5 gap-2">
           <Kpi icon={CheckCircle2} label="Comptabilisés" value={runsError ? "—" : String(posted.length)} cls="text-success" />
-          <Kpi icon={ShieldCheck} label="Approuvés" value={runsError ? "—" : String(approved.length)} cls="text-blue-600" />
+          <Kpi icon={ShieldCheck} label="Approuvés" value={runsError ? "—" : String(approved.length)} cls="text-primary" />
           <Kpi icon={LockIcon} label="Brouillons" value={runsError ? "—" : String(draft.length)} cls="text-muted-foreground" />
-          <Kpi icon={AlertTriangle} label="Écart DR/CR" value={runsError || accountsLoading || accountsError ? "—" : String(unbalanced.length)} cls={unbalanced.length ? "text-amber-600" : "text-muted-foreground"} />
-          <Kpi icon={LockIcon} label="Historiques à vérifier" value={runsError || accountsLoading || accountsError ? "—" : String(unverifiable.length)} cls={unverifiable.length ? "text-amber-600" : "text-muted-foreground"} />
+          <Kpi icon={AlertTriangle} label="Écart DR/CR" value={runsError || accountsLoading || accountsError ? "—" : String(unbalanced.length)} cls={unbalanced.length ? "text-warning" : "text-muted-foreground"} />
+          <Kpi icon={LockIcon} label="Historiques à vérifier" value={runsError || accountsLoading || accountsError ? "—" : String(unverifiable.length)} cls={unverifiable.length ? "text-warning" : "text-muted-foreground"} />
         </div>
 
         {unbalanced.length > 0 && (
-          <Card className="border-amber-500/40 bg-amber-50/40 dark:bg-amber-950/10">
+          <Card className="border-warning/40 bg-warning/10">
             <CardContent className="py-2 text-xs flex items-center gap-2">
-              <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
+              <AlertTriangle className="w-3.5 h-3.5 text-warning" />
               {unbalanced.length} cycle(s) avec un déséquilibre estimé. Inspectez le détail.
             </CardContent>
           </Card>
         )}
         {unverifiable.length > 0 && (
-          <Card className="border-amber-500/40 bg-amber-50/40 dark:bg-amber-950/10">
+          <Card className="border-warning/40 bg-warning/10">
             <CardContent className="py-2 text-xs flex items-center gap-2">
-              <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
+              <AlertTriangle className="w-3.5 h-3.5 text-warning" />
               {unverifiable.length} cycle(s) antérieur(s) ne possède(nt) pas de photographie des barèmes : leur équilibre ne peut pas être reconstitué de façon fiable.
             </CardContent>
           </Card>
         )}
 
         <Card>
-          <CardHeader className="py-2 flex flex-row items-center justify-between">
+          <CardHeader className="py-2 flex flex-row items-center justify-between flex-wrap">
             <CardTitle className="text-xs">Contrôle d'équilibre — tous les cycles chargés</CardTitle>
             <Button asChild size="sm" variant="ghost" className="h-6 text-[11px]">
               <Link to="/settings?tab=roles">Rôles et autorisations <ArrowRight className="w-3 h-3 ml-1" /></Link>
@@ -108,7 +110,7 @@ export default function HrControl() {
                 ) : balanced ? (
                   <Badge className="bg-success/10 text-success text-[10px]"><CheckCircle2 className="w-3 h-3 mr-1" />OK</Badge>
                 ) : (
-                  <Badge className="bg-amber-500/10 text-amber-700 text-[10px]"><AlertTriangle className="w-3 h-3 mr-1" />Écart</Badge>
+                  <Badge className="bg-warning/10 text-warning text-[10px]"><AlertTriangle className="w-3 h-3 mr-1" />Écart</Badge>
                 )}
               </div>
             ))}

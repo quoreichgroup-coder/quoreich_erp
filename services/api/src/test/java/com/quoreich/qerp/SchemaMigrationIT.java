@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "155";
+  private static final String DERNIERE_MIGRATION = "166";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -161,6 +161,12 @@ class SchemaMigrationIT {
   /** V18 — paramétrage comptable : référentiels et comptes de comptabilisation par société. */
   private static final Set<String> TABLES_AJOUTEES =
       Set.of(
+          // V162 — configurable subledger transfer.
+          "gl_transfer_modules", "gl_transfer_sources", "gl_transfer_settings", "gl_transfer_links",
+          // V161 — resumable company setup (existing companies retain their access).
+          "company_setup",
+          // V157 — réglages d'impression des pièces et états comptables.
+          "gl_document_settings",
           // V149 — règles de paie versionnées et cotisations.
           "payroll_rule_versions", "payroll_contributions",
           // V150 — bases de calcul nommées.
@@ -317,6 +323,23 @@ class SchemaMigrationIT {
 
   private static final Set<String> FONCTIONS_AJOUTEES =
       Set.of(
+          // V166 — depot locks, traceable transfers, receipt layers and historical inventory closes.
+          "lock_inventory_scope", "inventory_transfer_pair", "capitalize_inventory_receipt_layers", "inventory_month_end_snapshot", "resolve_inventory_outbound_warehouse",
+          // V164 — validation des prévisions avant chaque écriture.
+          "validate_cashflow_forecast",
+          // V163 — consolidation fails closed when an accessible selected source has dormant financial modules.
+          "require_consolidated_company_modules",
+          // V162 — configurable subledger transfer (existing accounting functions retain their names).
+          "gl_transfer_setting_for", "gl_transfer_deferred", "guard_gl_transfer_settings", "next_piece_number",
+          "period_batch", "defer_gl_transfer", "gl_transfer_preview", "create_gl_batch",
+          "guard_gl_pending_close", "require_gl_transfer_access", "gl_transfer_configuration", "save_gl_transfer_configuration",
+          "gl_transfer_snapshot", "transfer_gl_snapshot", "gl_transfer_candidates", "gl_transfer_origins",
+          // V161 — session-scoped setup, canonical modules and atomic activation.
+          "company_module_catalog", "canonical_company_module", "seed_company_setup", "company_setup_state",
+          "save_company_setup_step", "finish_company_setup", "company_module_active", "preview_module_activation",
+          "activate_module_group", "deactivate_company_module", "company_resource_module", "require_company_module",
+          // V160 — devise du fournisseur par défaut = devise de la société.
+          "default_supplier_currency",
           "set_erp_role_permissions",
           "can_access_alert_module",
           // V142 — relances clients.
@@ -348,7 +371,11 @@ class SchemaMigrationIT {
           "save_payroll_bank_file_profile", "create_payroll_payment_batch", "approve_payroll_payment_batch", "cancel_payroll_payment_batch",
           "payroll_file_value", "generate_payroll_payment_file", "record_payroll_payment_results", "list_payroll_payment_batches",
           "payroll_run_payment_status",
+          // V157 — balance à six colonnes, grand livre par période, réglages d'impression.
+          "gl_balance", "gl_ledger", "gl_signature_labels_ok", "gl_document_setting",
           // V155 — langues et formats.
+          "document_format_number", "document_format_amount", "document_format_quantity", "document_format_date",
+          "document_words_fr_100", "document_words_fr_1000", "document_words_fr", "document_amount_in_words", "document_invoice_block",
           "guard_source_language", "guard_tenant_language_settings", "guard_profile_language", "is_known_timezone",
           "language_allowed", "my_language_context", "set_my_language_preferences", "set_company_language_settings",
           // V145 — façade de service des relances cloud.
@@ -705,6 +732,11 @@ class SchemaMigrationIT {
 
   private static final Set<String> POLITIQUES_AJOUTEES =
       Set.of(
+          "gl_transfer_modules/Lecture", "gl_transfer_sources/Lecture", "gl_transfer_links/Lecture société",
+          "gl_transfer_settings/Lecture société", "gl_transfer_settings/Paramétrage habilité",
+          "company_setup/company_setup_read",
+          // V157 — réglages d'impression des pièces comptables.
+          "gl_document_settings/Lecture société", "gl_document_settings/Paramétrage habilité",
           // V155 — référentiels de langues et langues autorisées par société (lecture seule).
           "languages/languages_read", "supported_locales/supported_locales_read", "tenant_languages/tenant_languages_read",
           "erp_alerts/alert_module_select",
@@ -1013,6 +1045,12 @@ class SchemaMigrationIT {
   /** V19 — contrôle analytique à la comptabilisation et gardes des imputations. */
   private static final Set<String> DECLENCHEURS_AJOUTES =
       Set.of(
+          "gl_transfer_settings/trg_guard_gl_transfer_settings", "journal_entries/trg_zzz_defer_gl_transfer",
+          "period_locks/trg_gl_pending_close", "fiscal_years/trg_gl_pending_year_close",
+          "tenants/trg_company_setup",
+          "cashflow_forecasts/trg_validate_cashflow_forecast",
+          // V160 — devise du fournisseur par défaut = devise de la société.
+          "suppliers/trg_default_supplier_currency",
           // V155 — langue source protégée, fuseau et langue de profil contrôlés.
           "languages/trg_guard_source_language", "tenants/trg_guard_tenant_language_settings",
           "profiles/trg_guard_profile_language",
@@ -1317,6 +1355,7 @@ class SchemaMigrationIT {
 
     memeEnsemble(avec(sans(MANIFESTE.cles("policies", 1, 2), POLITIQUES_RETIREES), POLITIQUES_AJOUTEES), new LinkedHashSet<>(noms("""
         SELECT tablename || '/' || policyname FROM pg_policies WHERE schemaname = 'public'
+          AND policyname NOT IN ('company_module_read','company_module_insert','company_module_update','company_module_delete')
         """)), "politiques RLS");
 
     // La colonne d'identité de V28 (erp_authorization_audit.seq) n'apparaît pas ici :

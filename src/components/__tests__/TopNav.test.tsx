@@ -6,6 +6,7 @@ import { SidebarProvider } from "@/components/ui/sidebar";
 import type { MyAccess } from "@/hooks/use-my-access";
 
 const mocks = vi.hoisted(() => ({ rpc: vi.fn() }));
+vi.mock("@/hooks/use-active-modules", () => ({ useActiveModules: () => ({ isSuccess: true, data: ["GL", "AR", "AP", "Treasury", "FixedAssets", "Reporting", "Budget", "Compliance", "ProjectAccounting", "RiskManagement", "Procurement", "Inventory", "Sales", "Expenses", "HR", "CRM"] }) }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {
   rpc: mocks.rpc,
   from: () => ({ select: () => ({ eq: () => ({ single: async () => ({ data: { name: "Entreprise", currency: "XOF" }, error: null }) }) }) }),

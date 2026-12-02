@@ -1,3 +1,4 @@
+import { downloadDocumentPreview } from "../fixtures/document-preview";
 import { test, expect, type Page } from "@playwright/test";
 import { identifiants, RUN, surveiller, dernierToast, verifierSocieteE2E } from "./outils";
 import { pageApprobateur } from "./actions";
@@ -106,8 +107,8 @@ test("notes de frais : catégorie, saisie TTC, soumission, approbation par un ti
   const finale = page.getByTestId("expense-row").filter({ hasText: numero });
   await expect(finale).toContainText("Remboursée");
   await finale.click();
-  await expect(page.getByRole("dialog").getByRole("region", { name: "En-tête" })).toContainText(/OD-\d{4}-\d+/);
-  const [pdf] = await Promise.all([page.waitForEvent("download"), page.getByRole("dialog").getByTestId("btn-document-pdf").click()]);
+  await expect(page.getByRole("dialog").getByRole("region", { name: "En-tête", exact: true })).toContainText(/OD-\d{4}-\d+/);
+  const [pdf] = await Promise.all([page.waitForEvent("download"), downloadDocumentPreview(page, page.getByRole("dialog").getByTestId("btn-document-pdf"))]);
   expect(pdf.suggestedFilename()).toMatch(/^note-de-frais-.*\.pdf$/);
 
   await obs.joindre(testInfo);

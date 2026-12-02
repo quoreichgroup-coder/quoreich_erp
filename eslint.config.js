@@ -7,7 +7,7 @@ import i18next from "eslint-plugin-i18next";
 import { FICHIERS_PILOTES } from "./scripts/i18n/perimetre-pilote.js";
 
 export default tseslint.config(
-  { ignores: ["dist", ".tmp_*/**"] }, // .tmp_* : copies isolées des parcours (ignorées par git)
+  { ignores: ["dist", ".tmp_*/**", ".tmp-*/**", "output/**", "test-results*/**", "playwright-report*/**"] }, // Copies, caches et rapports générés ignorés par git.
   {
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
     files: ["**/*.{ts,tsx}"],

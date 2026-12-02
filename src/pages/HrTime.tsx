@@ -1,4 +1,7 @@
-import { useState } from "react";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Table } from "@/components/ui/table";
+import { PageHeader } from "@/components/PageHeader";
+import { useId, useState } from "react";
 import { PageShell } from "@/components/PageShell";
 import { Breadcrumb } from "@/components/Breadcrumb";
 import { GuidanceBanner } from "@/components/GuidanceBanner";
@@ -38,16 +41,20 @@ export default function HrTime() {
         <TransactionTabsBar module="/hr" />
         <GuidanceBanner title="Temps et absences"
           description="Absences, congés et heures supplémentaires : saisis, approuvés par une autre personne, puis transmis au cycle de paie du mois (bouton « Reprendre les temps approuvés » du cycle). Les durées légales et majorations se paramètrent dans les types et les rubriques ; rien n’est prérempli." />
-        <div className="flex gap-1 border-b border-border" role="tablist" aria-label="Temps et absences">
-          {TABS.map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
-            className={`px-3 py-2 text-xs font-medium border-b-2 ${tab === id ? "border-primary text-primary" : "border-transparent text-muted-foreground"}`}>{label}</button>)}
-        </div>
+      <PageHeader title="Temps et absences" />
+        <Tabs value={tab} onValueChange={(value) => setTab(value as typeof tab)}>
+        <TabsList aria-label="Temps et absences" className="mb-3">
+          {TABS.map(([id, label]) => <TabsTrigger key={id} value={id} className="gap-1.5">{label}</TabsTrigger>)}
+        </TabsList>
+        <TabsContent value={tab}>
         {tab === "requests" && <RequestsTab canSubmit={can("hr.time_request")} canDecide={can("hr.time_approve")} />}
         {tab === "balances" && <BalancesTab canManage={can("hr.time_settings")} />}
         {tab === "types" && <TypesTab canManage={can("hr.time_settings")} />}
         {tab === "holidays" && <HolidaysTab canManage={can("hr.time_settings")} />}
         {tab === "links" && <LinksTab canManage={can("hr.manage_employees")} />}
-      </div>
+        </TabsContent>
+      </Tabs>
+    </div>
     </PageShell>
   );
 }
@@ -77,7 +84,7 @@ function RequestsTab({ canSubmit, canDecide }: { canSubmit: boolean; canDecide: 
       <Field label={type?.unit === "hour" ? "Nombre d’heures" : "Nombre de jours (vide = décompte automatique)"} type="number" value={form.quantity}
         onChange={(v) => setForm({ ...form, quantity: v })} />
       <Field label="Motif" value={form.reason} onChange={(v) => setForm({ ...form, reason: v })} />
-      <div className="sm:col-span-3 lg:col-span-6 flex items-center gap-3">
+      <div className="sm:col-span-3 lg:col-span-6 flex items-center gap-3 flex-wrap">
         <Button size="sm" disabled={!valid || submit.isPending} onClick={() => submit.mutate({ ...form, quantity: form.quantity ? Number(form.quantity) : null },
           { onSuccess: () => setForm({ ...form, quantity: "", reason: "" }) })}>Enregistrer la demande</Button>
         <span className="text-[11px] text-muted-foreground">Une demande porte sur un seul mois ; un congé à cheval sur deux mois se saisit en deux demandes.</span>
@@ -85,7 +92,7 @@ function RequestsTab({ canSubmit, canDecide }: { canSubmit: boolean; canDecide: 
     </div>}
     {requests.isError && <p role="alert" className="text-xs text-destructive">Chargement impossible{hrErrorMessage(requests.error) ? ` : ${hrErrorMessage(requests.error)}` : "."}</p>}
     <div className="overflow-x-auto rounded-md border border-border bg-card">
-      <table className="w-full text-left text-xs">
+      <Table aria-label="Demandes de temps et absences" className="w-full text-left text-xs min-w-[40rem]">
         <thead><tr className="border-b text-muted-foreground"><th className="p-2">Salarié</th><th className="p-2">Type</th><th className="p-2">Période</th><th className="p-2">Quantité</th><th className="p-2">Motif</th><th className="p-2">État</th><th className="p-2">Paie</th><th className="p-2">Actions</th></tr></thead>
         <tbody>{(requests.data ?? []).map((r) => <tr key={r.id} className="border-b border-border/60 align-top">
           <td className="p-2">{r.matricule} · {r.employee_name}</td><td className="p-2">{r.type_label}</td>
@@ -96,7 +103,7 @@ function RequestsTab({ canSubmit, canDecide }: { canSubmit: boolean; canDecide: 
           <td className="p-2">{r.payroll_period ? `Cycle ${r.payroll_period}` : "—"}</td>
           <td className="p-2"><div className="flex flex-wrap items-center gap-1">
             {(r.status === "pending" || (r.status === "approved" && !r.payroll_run_id)) && (canDecide || canSubmit) &&
-              <Input aria-label={`Motif ${r.id}`} placeholder="Motif (rejet / annulation)" className="h-7 w-40 text-xs"
+              <Input aria-label={`Motif ${r.id}`} placeholder="Motif (rejet / annulation)" className="h-7 w-40 text-xs max-w-full"
                 value={motifs[r.id] ?? ""} onChange={(e) => setMotifs((m) => ({ ...m, [r.id]: e.target.value }))} />}
             {canDecide && r.status === "pending" && <>
               <Button size="sm" className="h-7 text-xs" disabled={decide.isPending} onClick={() => decide.mutate({ id: r.id, approve: true, reason: motifs[r.id] || null })}>Approuver</Button>
@@ -109,7 +116,7 @@ function RequestsTab({ canSubmit, canDecide }: { canSubmit: boolean; canDecide: 
         </tr>)}
           {!requests.isLoading && !(requests.data ?? []).length && <tr><td colSpan={8} className="p-4 text-center text-muted-foreground">Aucune demande.</td></tr>}
         </tbody>
-      </table>
+      </Table>
     </div>
   </section>;
 }
@@ -138,7 +145,7 @@ function BalancesTab({ canManage }: { canManage: boolean }) {
         onClick={() => adjust.mutate({ ...adj, quantity: Number(adj.quantity) }, { onSuccess: () => setAdj({ ...adj, quantity: "", note: "" }) })}>Ajuster le solde</Button></div>
     </div>}
     <div className="overflow-x-auto rounded-md border border-border bg-card">
-      <table className="w-full text-left text-xs">
+      <Table aria-label="Soldes de congés" className="w-full text-left text-xs min-w-[28rem]">
         <thead><tr className="border-b text-muted-foreground"><th className="p-2">Salarié</th><th className="p-2">Type</th><th className="p-2 text-right">Acquis</th><th className="p-2 text-right">Pris</th><th className="p-2 text-right">Solde</th></tr></thead>
         <tbody>{(balances.data ?? []).map((b) => <tr key={`${b.employee_id}-${b.type_id}`} className="border-b border-border/60">
           <td className="p-2">{b.matricule} · {b.employee_name}</td><td className="p-2">{b.type_label}</td>
@@ -147,7 +154,7 @@ function BalancesTab({ canManage }: { canManage: boolean }) {
         </tr>)}
           {!balances.isLoading && !(balances.data ?? []).length && <tr><td colSpan={5} className="p-4 text-center text-muted-foreground">Aucun type à solde, ou aucun salarié concerné.</td></tr>}
         </tbody>
-      </table>
+      </Table>
     </div>
   </section>;
 }
@@ -186,13 +193,13 @@ function TypesTab({ canManage }: { canManage: boolean }) {
         options={Object.entries(APPROVAL)} />
       <Check label="Approbation par une autre personne" checked={form.requires_second_person} onChange={(v) => setForm({ ...form, requires_second_person: v })} />
       <Check label="Actif" checked={form.active} onChange={(v) => setForm({ ...form, active: v })} />
-      <div className="sm:col-span-3 lg:col-span-6 flex gap-2">
+      <div className="sm:col-span-3 lg:col-span-6 flex gap-2 flex-wrap">
         <Button size="sm" disabled={!form.code || !form.label.trim() || save.isPending} onClick={() => save.mutate(form, { onSuccess: () => setForm(empty) })}>{form.id ? "Enregistrer le type" : "Ajouter le type"}</Button>
         {form.id && <Button size="sm" variant="outline" onClick={() => setForm(empty)}>Annuler</Button>}
       </div>
     </div>}
     <div className="overflow-x-auto rounded-md border border-border bg-card">
-      <table className="w-full text-left text-xs">
+      <Table aria-label="Types de temps et absences" className="w-full text-left text-xs min-w-[40rem]">
         <thead><tr className="border-b text-muted-foreground"><th className="p-2">Type</th><th className="p-2">Nature</th><th className="p-2">Unité / décompte</th><th className="p-2">Rubrique de paie</th><th className="p-2">Solde</th><th className="p-2">État</th>{canManage && <th className="p-2">Action</th>}</tr></thead>
         <tbody>{types.map((t) => <tr key={t.id} className="border-b border-border/60">
           <td className="p-2"><strong>{t.code}</strong><div>{t.label}</div></td><td className="p-2">{KIND[t.kind]}</td>
@@ -205,7 +212,7 @@ function TypesTab({ canManage }: { canManage: boolean }) {
         </tr>)}
           {!types.length && <tr><td colSpan={canManage ? 7 : 6} className="p-4 text-center text-muted-foreground">Aucun type défini : créez par exemple « Congé payé », « Absence non payée », « Heures supplémentaires ».</td></tr>}
         </tbody>
-      </table>
+      </Table>
     </div>
   </section>;
 }
@@ -213,6 +220,7 @@ function TypesTab({ canManage }: { canManage: boolean }) {
 const MONTHS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
 
 function HolidaysTab({ canManage }: { canManage: boolean }) {
+  const designFieldId = useId();
   const [year, setYear] = useState(new Date().getFullYear());
   const calendar = useHrPublicHolidays(year);
   const save = useSaveHrPublicHoliday();
@@ -236,14 +244,14 @@ function HolidaysTab({ canManage }: { canManage: boolean }) {
       <Field label="Source (loi, communiqué)" value={form.reference ?? ""} onChange={(v) => setForm({ ...form, reference: v || null })} />
       <div className="sm:col-span-3 lg:col-span-6"><Button size="sm" disabled={!valid || save.isPending} onClick={() => save.mutate(form, { onSuccess: () => setForm(empty) })}>Ajouter le jour férié</Button></div>
     </div>}
-    <div className="flex items-center gap-2"><Label className="text-xs">Année</Label>
-      <Input aria-label="Année du calendrier" type="number" value={String(year)} onChange={(e) => setYear(Number(e.target.value) || new Date().getFullYear())} className="h-8 w-24 text-xs" /></div>
+    <div className="flex items-center gap-2"><Label htmlFor={`${designFieldId}-0`} className="text-xs">Année</Label>
+      <Input id={`${designFieldId}-0`} aria-label="Année du calendrier" type="number" value={String(year)} onChange={(e) => setYear(Number(e.target.value) || new Date().getFullYear())} className="h-8 w-24 text-xs max-w-full" /></div>
     <div className="grid gap-3 lg:grid-cols-2">
       <div className="rounded-md border border-border bg-card p-3"><h4 className="mb-2 text-xs font-medium">Calendrier {year}</h4>
         <ul className="space-y-1 text-xs">{(calendar.data?.dates ?? []).map((d) => <li key={d.date + d.label}><span className="font-mono">{d.date}</span> · {d.label}</li>)}
           {!(calendar.data?.dates ?? []).length && <li className="text-muted-foreground">Aucun jour férié cette année.</li>}</ul></div>
       <div className="rounded-md border border-border bg-card p-3"><h4 className="mb-2 text-xs font-medium">Définitions</h4>
-        <ul className="space-y-1 text-xs">{(calendar.data?.definitions ?? []).map((h) => <li key={h.id} className="flex items-center justify-between gap-2">
+        <ul className="space-y-1 text-xs">{(calendar.data?.definitions ?? []).map((h) => <li key={h.id} className="flex items-center justify-between gap-2 flex-wrap">
           <span>{h.label} — {h.holiday_date ?? `${h.recurring_day} ${MONTHS[(h.recurring_month ?? 1) - 1]} (chaque année)`}{h.move_if_sunday ? " · report du dimanche" : ""}{h.reference ? ` · ${h.reference}` : ""}</span>
           {canManage && <Button size="sm" variant="ghost" className="h-6 text-xs" onClick={() => remove.mutate(h.id!)}>Supprimer</Button>}</li>)}</ul></div>
     </div>
@@ -260,7 +268,7 @@ function LinksTab({ canManage }: { canManage: boolean }) {
   return <section className="space-y-2">
     <p className="text-[11px] text-muted-foreground">Rattachez le compte utilisateur d’un salarié à sa fiche : il saisit alors ses demandes et voit ses soldes dans « Mon espace RH ».
       L’approbateur désigné décide les demandes des types en mode « Approbateur du salarié ».</p>
-    <div className="overflow-x-auto rounded-md border border-border bg-card"><table className="w-full text-left text-xs">
+    <div className="overflow-x-auto rounded-md border border-border bg-card"><Table aria-label="Liaisons des comptes salariés" className="w-full text-left text-xs min-w-[28rem]">
       <thead><tr className="border-b text-muted-foreground"><th className="p-2">Salarié</th><th className="p-2">Compte</th><th className="p-2">Approbateur</th><th className="p-2">Action</th></tr></thead>
       <tbody>{(links.data ?? []).map((l) => {
         const d = draft[l.employee_id] ?? { user: l.user_id ?? "", approver: l.approver_user_id ?? "" };
@@ -272,21 +280,23 @@ function LinksTab({ canManage }: { canManage: boolean }) {
             onClick={() => set.mutate({ employee_id: l.employee_id, user_id: d.user || null, approver_user_id: d.approver || null })}>Enregistrer</Button></td>
         </tr>;
       })}</tbody>
-    </table></div>
+    </Table></div>
   </section>;
 }
 
 function Field({ label, value, onChange, type = "text" }: { label: string; value: string; onChange: (v: string) => void; type?: string }) {
-  return <div className="space-y-1"><Label className="text-xs">{label}</Label><Input aria-label={label} type={type} step={type === "number" ? "any" : undefined}
+  const designFieldId1 = useId();
+  return <div className="space-y-1"><Label htmlFor={`${designFieldId1}-1`} className="text-xs">{label}</Label><Input id={`${designFieldId1}-1`} aria-label={label} type={type} step={type === "number" ? "any" : undefined}
     value={value} onChange={(e) => onChange(e.target.value)} className="h-8 text-xs" /></div>;
 }
 
 function Select({ label, value, onChange, options }: { label: string; value: string; onChange: (v: string) => void; options: [string, string][] }) {
-  return <div className="space-y-1"><Label className="text-xs">{label}</Label><select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}
+  const designFieldId2 = useId();
+  return <div className="space-y-1"><Label htmlFor={`${designFieldId2}-2`} className="text-xs">{label}</Label><select id={`${designFieldId2}-2`} aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}
     className="h-8 w-full rounded-md border border-input bg-background px-2 text-xs"><option value="">Choisir…</option>
     {options.filter(([k]) => k !== "").map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></div>;
 }
 
 function Check({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
-  return <label className="flex items-center gap-2 pt-5 text-xs"><input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />{label}</label>;
+  return <label className="flex items-center gap-2 pt-5 text-xs min-h-11"><input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />{label}</label>;
 }

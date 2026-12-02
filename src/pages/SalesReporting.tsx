@@ -1,3 +1,5 @@
+import { Table } from "@/components/ui/table";
+import { PageHeader } from "@/components/PageHeader";
 import { useState } from "react";
 import { PageShell } from "@/components/PageShell";
 import { Breadcrumb } from "@/components/Breadcrumb";
@@ -26,6 +28,8 @@ import { exportToCSV } from "@/lib/csv-export";
 import { toast } from "sonner";
 import { SALES_ROLE_HINTS } from "@/lib/sales-roles";
 import { SalesEmptyState } from "@/components/SalesEmptyState";
+
+const salesStatusLabel: Record<string, string> = {"draft":"Brouillon","sent":"Envoyé","accepted":"Accepté","expired":"Expiré","converted":"Converti","confirmed":"Confirmée","in_production":"En préparation","partially_delivered":"Partiellement livrée","delivered":"Livrée","completed":"Terminée","cancelled":"Annulé","pending":"En attente","pending_approval":"En approbation","approved":"Approuvé","validated":"Validée","posted":"Comptabilisée","rejected":"Rejeté"};
 
 const fmt = (n: number) => Number(n || 0).toLocaleString("fr-FR");
 
@@ -69,9 +73,9 @@ export default function SalesReporting() {
         <Breadcrumb
           items={[{ label: "Finance" }, { label: "Ventes", href: "/sales" }, { label: "Rapports" }]}
         />
-        <Card className="border-amber-500/30 bg-amber-500/5">
+        <Card className="border-warning/30 bg-warning/5">
           <CardContent className="p-6 flex items-start gap-3">
-            <Lock className="w-5 h-5 text-amber-700 mt-0.5" />
+            <Lock className="w-5 h-5 text-warning mt-0.5" />
             <div>
               <p className="text-sm font-semibold text-foreground">Accès restreint</p>
               <p className="text-xs text-muted-foreground mt-1">
@@ -121,7 +125,7 @@ export default function SalesReporting() {
         <CardContent className="p-3 flex flex-wrap items-end gap-3">
           <div>
             <Label className="text-[10px] uppercase text-muted-foreground">Période — Du</Label>
-            <Input
+            <Input aria-label="Période — Du"
               type="date"
               value={from}
               onChange={(e) => setFrom(e.target.value)}
@@ -130,7 +134,7 @@ export default function SalesReporting() {
           </div>
           <div>
             <Label className="text-[10px] uppercase text-muted-foreground">Au</Label>
-            <Input
+            <Input aria-label="Au"
               type="date"
               value={to}
               onChange={(e) => setTo(e.target.value)}
@@ -172,7 +176,7 @@ export default function SalesReporting() {
         </CardContent>
       </Card>
 
-      <h1 className="text-lg font-semibold text-foreground mb-3">Rapports de ventes</h1>
+      <PageHeader title="Rapports de ventes" />
 
       {isLoading ? (
         <div className="grid grid-cols-2 lg:grid-cols-6 gap-3 mb-4">
@@ -315,7 +319,7 @@ export default function SalesReporting() {
               Aucune commande en cours
             </div>
           ) : (
-            <table className="w-full text-xs">
+            <Table aria-label="Carnet de commandes" className="w-full text-xs">
               <thead>
                 <tr className="border-b border-border bg-muted/30">
                   {["N°", "Date", "Client", "Statut", "Montant (XOF)"].map((h) => (
@@ -333,14 +337,14 @@ export default function SalesReporting() {
                     <td className="px-3 py-2">{o.customer?.name || "—"}</td>
                     <td className="px-3 py-2">
                       <Badge variant="outline" className="text-[10px]">
-                        {o.status}
+                        {salesStatusLabel[o.status] ?? o.status}
                       </Badge>
                     </td>
                     <td className="px-3 py-2 text-right font-mono font-medium">{fmt(Number(o.total))}</td>
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </Table>
           )}
         </CardContent>
       </Card>

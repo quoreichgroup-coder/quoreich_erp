@@ -1,7 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
-import { fetchTenantId } from "@/hooks/use-tenant";
+import { fetchTenantId, useTenantId } from "@/hooks/use-tenant";
 import { toast } from "sonner";
 import { ApiHttpError, apiDelete, apiGet, apiPatch, apiPost, apiPut, isApiEnabled } from "@/api/client";
 import type { ApiSchemas } from "@/api";
@@ -279,11 +279,17 @@ export interface ARGeneralSettings {
   auto_numbering: boolean;
   late_payment_interest_pct: number;
   grace_period_days: number;
+  auto_lettering?: boolean;
+  /** V158 : mentions imprimées sur les factures et avoirs (texte libre de la société, rien d'imposé). */
+  print_invoice_terms?: string | null;
+  print_credit_note_terms?: string | null;
 }
 
 export function useARGeneralSettings() {
+  const { data: tenantId } = useTenantId();
   return useQuery({
-    queryKey: ["ar-general-settings"],
+    queryKey: ["ar-general-settings", tenantId],
+    enabled: !!tenantId,
     queryFn: async () => {
       const { data, error } = isApiEnabled() ? { data: await apiGet<any>("/api/v1/ar/general-settings"), error: null } : await sb.from("ar_general_settings").select("*").maybeSingle();
       if (error) throw error;
@@ -732,7 +738,9 @@ export interface ARCreditNote {
   total: number;
   amount_allocated: number;
   lines: { line_no: number; description: string; quantity: number; unit_price: number; discount_pct: number;
-    tax_code: string | null; net_amount: number; tax_amount: number }[];
+    tax_code: string | null; net_amount: number; tax_amount: number; tax_rate?: number | null }[];
+  customer_address?: string | null;
+  customer_tax_id?: string | null;
 }
 
 export function useARCreditNotes(invoiceId?: string) {
@@ -748,14 +756,16 @@ export function useARCreditNotes(invoiceId?: string) {
           customer_id: r.customerId, customer_name: r.customerName, credit_date: r.creditDate, reason: r.reason,
           subtotal: Number(r.subtotal), tax_amount: Number(r.taxAmount), total: Number(r.total),
           amount_allocated: Number(r.amountAllocated),
+          customer_address: r.customerAddress ?? null, customer_tax_id: r.customerTaxId ?? null,
           lines: r.lines.map((l) => ({
             line_no: Number(l.lineNo), description: l.description, quantity: Number(l.quantity), unit_price: Number(l.unitPrice),
             discount_pct: Number(l.discountPct), tax_code: l.taxCode ?? null, net_amount: Number(l.netAmount), tax_amount: Number(l.taxAmount),
+            tax_rate: l.taxRate ?? null,
           })),
         }));
       }
       let q = (supabase as any).from("ar_credit_notes")
-        .select("*, invoice:ar_invoices(invoice_number), customer:customers(name), lines:ar_credit_note_lines(line_no, description, quantity, unit_price, discount_pct, net_amount, tax_amount, tax_code:tax_codes(code))")
+        .select("*, invoice:ar_invoices(invoice_number), customer:customers(name, address, tax_id), lines:ar_credit_note_lines(line_no, description, quantity, unit_price, discount_pct, net_amount, tax_amount, tax_code:tax_codes(code, rate))")
         .order("credit_date", { ascending: false });
       if (invoiceId) q = q.eq("invoice_id", invoiceId);
       const { data, error } = await q;
@@ -764,9 +774,11 @@ export function useARCreditNotes(invoiceId?: string) {
         id: r.id, credit_note_number: r.credit_note_number, invoice_id: r.invoice_id, invoice_number: r.invoice?.invoice_number ?? "",
         customer_id: r.customer_id, customer_name: r.customer?.name ?? "", credit_date: r.credit_date, reason: r.reason,
         subtotal: Number(r.subtotal), tax_amount: Number(r.tax_amount), total: Number(r.total), amount_allocated: Number(r.amount_allocated),
+        customer_address: r.customer?.address ?? null, customer_tax_id: r.customer?.tax_id ?? null,
         lines: (r.lines ?? []).sort((a: any, b: any) => a.line_no - b.line_no).map((l: any) => ({
           line_no: l.line_no, description: l.description, quantity: Number(l.quantity), unit_price: Number(l.unit_price),
           discount_pct: Number(l.discount_pct), tax_code: l.tax_code?.code ?? null, net_amount: Number(l.net_amount), tax_amount: Number(l.tax_amount),
+          tax_rate: l.tax_code?.rate ?? null,
         })),
       }));
     },
@@ -1005,6 +1017,10 @@ export function useARAging() {
 
 // ── Lignes d'une facture client (vue de détail : en-tête, lignes, pied) ──
 export type ARInvoiceLineRow = {
+  /** Taux du code TVA (%) et, pour une facture en devise, prix et montant HT dans cette devise. */
+  tax_rate?: number | null;
+  fx_unit_price?: number | null;
+  fx_net_amount?: number | null;
   /** Supabase seulement : identifiant et code TVA modifiables sur un brouillon. */
   id?: string;
   tax_code_id?: string | null;
@@ -1032,11 +1048,12 @@ export function useARInvoiceLines(invoiceId: string | undefined) {
           line_no: Number(r.lineNo), description: r.description, quantity: Number(r.quantity),
           unit_price: Number(r.unitPrice), discount_pct: Number(r.discountPct ?? 0), tax_code: r.taxCode ?? null,
           net_amount: Number(r.netAmount), tax_amount: Number(r.taxAmount),
+          tax_rate: r.taxRate ?? null, fx_unit_price: r.fxUnitPrice ?? null, fx_net_amount: r.fxNetAmount ?? null,
         }));
       }
       const { data, error } = await (supabase as any)
         .from("ar_invoice_lines")
-        .select("id, tax_code_id, line_no, description, quantity, unit_price, discount_pct, net_amount, tax_amount, tax_code:tax_codes(code)")
+        .select("id, tax_code_id, line_no, description, quantity, unit_price, fx_unit_price, fx_net_amount, discount_pct, net_amount, tax_amount, tax_code:tax_codes(code, rate)")
         .eq("invoice_id", invoiceId)
         .order("line_no");
       if (error) throw error;
@@ -1053,6 +1070,7 @@ export function useARInvoiceLines(invoiceId: string | undefined) {
         line_no: r.line_no, description: r.description, quantity: Number(r.quantity), unit_price: Number(r.unit_price),
         discount_pct: Number(r.discount_pct ?? 0), tax_code: r.tax_code?.code ?? null,
         net_amount: Number(r.net_amount), tax_amount: Number(r.tax_amount),
+        tax_rate: r.tax_code?.rate ?? null, fx_unit_price: r.fx_unit_price ?? null, fx_net_amount: r.fx_net_amount ?? null,
       }));
     },
   });

@@ -69,6 +69,7 @@ class CoursBceaoIT {
     owner("INSERT INTO tenants (id, name) VALUES ('" + T + "', 'Société cours V130') ON CONFLICT DO NOTHING;"
         + "INSERT INTO auth.users (id) VALUES ('" + U + "') ON CONFLICT DO NOTHING;"
         + "INSERT INTO profiles (id, tenant_id, full_name) VALUES ('" + U + "', '" + T + "', 'Trésorier V130') ON CONFLICT (id) DO NOTHING");
+    PostgresFixture.completeCompanyFixture(DATABASE, T);
     PostgresFixture.grantRoles(DATABASE, U, "admin", T);
 
     assertThatThrownBy(() -> owner("SET ROLE authenticated; SELECT public.import_reference_rates('XOF', '2031-05-02', 'BCEAO', " + RATES + ")"))

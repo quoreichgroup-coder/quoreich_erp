@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { test, expect, type Locator, type Page } from "@playwright/test";
 import { identifiants, surveiller, verifierSocieteE2E } from "./outils";
+import { downloadDocumentPreview } from "../fixtures/document-preview";
 
 /*
  * Impression des pièces et actions groupées, sur les données que les parcours précédents ont laissées
@@ -10,6 +11,15 @@ import { identifiants, surveiller, verifierSocieteE2E } from "./outils";
 test.skip(!identifiants(), "identifiants du compte de test absents");
 
 async function telecharger(page: Page, bouton: Locator, extension: RegExp) {
+  if (extension.source.includes("pdf")) {
+    const f = await downloadDocumentPreview(page, bouton);
+    expect(f.suggestedFilename()).toMatch(extension);
+    return f;
+  }
+  if (extension.source.includes("xlsx") && await bouton.count() === 0) {
+    await page.getByRole("dialog").getByRole("button", { name: "Exporter", exact: true }).click();
+    bouton = page.getByTestId("btn-document-xlsx");
+  }
   const [f] = await Promise.all([page.waitForEvent("download", { timeout: 30_000 }), bouton.click()]);
   expect(f.suggestedFilename()).toMatch(extension);
   return f;
@@ -70,7 +80,7 @@ test("impression des pièces et actions groupées dans les modules", async ({ pa
   await ecritures.nth(0).getByRole("checkbox").check();
   if (await ecritures.count() > 1) await ecritures.nth(1).getByRole("checkbox").check();
   const brouillard = page.getByTestId("gl-bulk-print");
-  expect(await signature(await telecharger(page, brouillard.getByRole("button", { name: "Imprimer" }), /^brouillard-.*\.pdf$/))).toBe("%PDF");
+  expect(await signature(await telecharger(page, brouillard.getByRole("button", { name: "Aperçu et impression" }), /^brouillard-.*\.pdf$/))).toBe("%PDF");
   expect(await signature(await telecharger(page, brouillard.getByRole("button", { name: "Excel" }), /^brouillard-.*\.xlsx$/))).toBe("PK\u0003\u0004");
 
   obs.etape("stocks : bon de mouvements de la sélection");
@@ -78,14 +88,14 @@ test("impression des pièces et actions groupées dans les modules", async ({ pa
   const mouvements = page.getByTestId("stock-movement-row");
   await expect(mouvements.first()).toBeVisible();
   await mouvements.first().getByRole("checkbox").check();
-  expect(await signature(await telecharger(page, page.getByTestId("stock-slip-print").getByRole("button", { name: "Imprimer" }), /^bon-.*\.pdf$/))).toBe("%PDF");
+  expect(await signature(await telecharger(page, page.getByTestId("stock-slip-print").getByRole("button", { name: "Aperçu et impression" }), /^bon-.*\.pdf$/))).toBe("%PDF");
 
   obs.etape("trésorerie : bordereau ou ordre de virement de la sélection");
   await page.goto("/treasury/transactions");
   const tresorerie = page.getByTestId("treasury-movement-row");
   await expect(tresorerie.first()).toBeVisible();
   await tresorerie.first().getByRole("checkbox").check();
-  expect(await signature(await telecharger(page, page.getByTestId("treasury-slip-print").getByRole("button", { name: "Imprimer" }), /\.pdf$/))).toBe("%PDF");
+  expect(await signature(await telecharger(page, page.getByTestId("treasury-slip-print").getByRole("button", { name: "Aperçu et impression" }), /\.pdf$/))).toBe("%PDF");
 
   obs.etape("listes : export PDF à côté d'Excel et CSV");
   await page.goto("/treasury/transactions");

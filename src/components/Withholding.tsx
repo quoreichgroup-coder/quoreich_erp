@@ -1,3 +1,4 @@
+import { Table } from "@/components/ui/table";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -97,7 +98,7 @@ export function WithholdingRatesPanel() {
         <p className="text-xs text-muted-foreground">Prélevée au paiement des factures des fournisseurs de la catégorie, créditée sur son compte, reversée à
           l'administration. Saisissez les taux de la loi fiscale de votre pays.</p>
       </div>
-      <table className="w-full text-xs">
+      <Table aria-label="Taux de retenue à la source" className="w-full text-xs">
         <thead><tr className="border-b border-border bg-muted/30">
           {["Catégorie", "Taux (%)", "Base", "Seuil", "Validité", "Compte", "Actif", "Actions"].map((h) => <th key={h} className="px-3 py-2 text-left font-medium text-muted-foreground">{h}</th>)}
         </tr></thead>
@@ -119,7 +120,7 @@ export function WithholdingRatesPanel() {
             </tr>
           ))}
         </tbody>
-      </table>
+      </Table>
       <div className="p-3 flex flex-wrap items-end gap-2 border-t border-border">
         <div className="space-y-1"><Label className="text-xs" htmlFor="wh-category">Catégorie</Label>
           <Input id="wh-category" className="h-8 text-xs w-48" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} /></div>
@@ -180,7 +181,7 @@ export function WithholdingStatement() {
         </div>
       </div>
       {rows.length === 0 ? <p className="text-xs text-muted-foreground">Aucune retenue prélevée sur la période.</p> : (
-        <table className="w-full text-xs">
+        <Table aria-label="État des retenues à la source" className="w-full text-xs">
           <thead className="text-muted-foreground"><tr><th className="text-left">Date</th><th className="text-left">Fournisseur</th><th className="text-left">IFU</th>
             <th className="text-left">Facture</th><th className="text-left">Catégorie</th><th className="text-right">Base</th><th className="text-right">Retenue</th><th className="text-left">Compte</th></tr></thead>
           <tbody>{rows.map((r, i) => (
@@ -188,7 +189,7 @@ export function WithholdingStatement() {
               <td>{r.category} ({r.rate_pct} %)</td><td className="text-right tabular-nums">{fmt(r.base_amount)}</td><td className="text-right tabular-nums">{fmt(r.withheld)}</td>
               <td className="font-mono">{r.gl_account}</td></tr>))}
             <tr className="border-t border-border font-medium"><td colSpan={6}>Total</td><td className="text-right tabular-nums">{fmt(total)}</td><td /></tr></tbody>
-        </table>
+        </Table>
       )}
     </div>
   );

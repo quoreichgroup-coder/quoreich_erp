@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/PageHeader";
 import { PageShell } from "@/components/PageShell";
 import { Link } from "react-router-dom";
 import { Breadcrumb } from "@/components/Breadcrumb";
@@ -5,13 +6,13 @@ import { GuidanceBanner } from "@/components/GuidanceBanner";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import {
+import { TableHead,
   Table,
   TableBody,
   TableCell,
   TableHeader,
   TableRow,
-} from "@/components/ui/table";
+ } from "@/components/ui/table";
 import { DollarSign, Users, Package, Loader2 } from "lucide-react";
 import { useCustomers, useARPaymentTerms } from "@/hooks/use-ar-data";
 import { useQuery } from "@tanstack/react-query";
@@ -75,7 +76,7 @@ export default function SalesMasterData() {
         description="Clients, catalogue vendable et conditions de paiement — données live."
       />
 
-      <h1 className="text-lg font-semibold text-foreground">Données de base des ventes</h1>
+      <PageHeader title="Données de base des ventes" />
 
       <Tabs defaultValue="customers">
         <TabsList className="mb-4">
@@ -95,7 +96,7 @@ export default function SalesMasterData() {
 
         {/* CUSTOMERS — credit limit live */}
         <TabsContent value="customers">
-          <div className="flex justify-end mb-2"><Link to="/customers" className="text-xs text-primary hover:underline" data-testid="manage-customers">Gérer les fiches clients (créer, modifier, désactiver) →</Link></div>
+          <div className="flex justify-end mb-2"><Link to="/customers" className="inline-flex min-h-11 items-center text-xs text-primary hover:underline sm:min-h-0" data-testid="manage-customers">Gérer les fiches clients (créer, modifier, désactiver) →</Link></div>
           <Card className="border-border">
             <CardContent className="p-0">
               {lc ? (
@@ -107,27 +108,27 @@ export default function SalesMasterData() {
                   Aucun client enregistré
                 </div>
               ) : (
-                <Table>
+                <Table aria-label="Clients">
                   <TableHeader>
                     <TableRow className="bg-muted/30">
-                      <TableCell className="text-[11px] font-medium text-muted-foreground">
+                      <TableHead className="text-[11px] font-medium text-muted-foreground">
                         Client
-                      </TableCell>
-                      <TableCell className="text-[11px] font-medium text-muted-foreground">
+                      </TableHead>
+                      <TableHead className="text-[11px] font-medium text-muted-foreground">
                         Email
-                      </TableCell>
-                      <TableCell className="text-[11px] font-medium text-muted-foreground text-right">
+                      </TableHead>
+                      <TableHead className="text-[11px] font-medium text-muted-foreground text-right">
                         Limite crédit
-                      </TableCell>
-                      <TableCell className="text-[11px] font-medium text-muted-foreground text-right">
+                      </TableHead>
+                      <TableHead className="text-[11px] font-medium text-muted-foreground text-right">
                         Encours
-                      </TableCell>
-                      <TableCell className="text-[11px] font-medium text-muted-foreground text-right">
+                      </TableHead>
+                      <TableHead className="text-[11px] font-medium text-muted-foreground text-right">
                         % utilisé
-                      </TableCell>
-                      <TableCell className="text-[11px] font-medium text-muted-foreground">
+                      </TableHead>
+                      <TableHead className="text-[11px] font-medium text-muted-foreground">
                         Statut
-                      </TableCell>
+                      </TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -146,7 +147,7 @@ export default function SalesMasterData() {
                           : pct >= 70
                           ? {
                               label: "Surveiller",
-                              cls: "bg-amber-500/15 text-amber-700 border-amber-500/20",
+                              cls: "bg-warning/15 text-warning border-warning/20",
                             }
                           : {
                               label: "OK",
@@ -182,7 +183,7 @@ export default function SalesMasterData() {
 
         {/* CATALOG — sellable items live */}
         <TabsContent value="catalog">
-          <div className="flex justify-end mb-2"><Link to="/inventory/master-data" className="text-xs text-primary hover:underline" data-testid="manage-catalog">Gérer les articles et prix dans Stocks → Données de base →</Link></div>
+          <div className="flex justify-end mb-2"><Link to="/inventory/master-data" className="inline-flex min-h-11 items-center text-xs text-primary hover:underline sm:min-h-0" data-testid="manage-catalog">Gérer les articles et prix dans Stocks → Données de base →</Link></div>
           <Card className="border-border">
             <CardContent className="p-0">
               {li ? (
@@ -194,24 +195,24 @@ export default function SalesMasterData() {
                   Aucun article actif — créez-les dans Inventory
                 </div>
               ) : (
-                <Table>
+                <Table aria-label="Catalogue vendable">
                   <TableHeader>
                     <TableRow className="bg-muted/30">
-                      <TableCell className="text-[11px] font-medium text-muted-foreground">
+                      <TableHead className="text-[11px] font-medium text-muted-foreground">
                         Code
-                      </TableCell>
-                      <TableCell className="text-[11px] font-medium text-muted-foreground">
+                      </TableHead>
+                      <TableHead className="text-[11px] font-medium text-muted-foreground">
                         Article
-                      </TableCell>
-                      <TableCell className="text-[11px] font-medium text-muted-foreground">
+                      </TableHead>
+                      <TableHead className="text-[11px] font-medium text-muted-foreground">
                         Catégorie
-                      </TableCell>
-                      <TableCell className="text-[11px] font-medium text-muted-foreground text-right">
+                      </TableHead>
+                      <TableHead className="text-[11px] font-medium text-muted-foreground text-right">
                         Prix vente
-                      </TableCell>
-                      <TableCell className="text-[11px] font-medium text-muted-foreground">
+                      </TableHead>
+                      <TableHead className="text-[11px] font-medium text-muted-foreground">
                         Unité
-                      </TableCell>
+                      </TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -241,7 +242,7 @@ export default function SalesMasterData() {
 
         {/* PAYMENT TERMS — live AR terms */}
         <TabsContent value="terms">
-          <div className="flex justify-end mb-2"><Link to="/receivables/settings" className="text-xs text-primary hover:underline" data-testid="manage-terms">Gérer les conditions de paiement dans Comptes clients → Paramètres →</Link></div>
+          <div className="flex justify-end mb-2"><Link to="/receivables/settings" className="inline-flex min-h-11 items-center text-xs text-primary hover:underline sm:min-h-0" data-testid="manage-terms">Gérer les conditions de paiement dans Comptes clients → Paramètres →</Link></div>
           <Card className="border-border">
             <CardContent className="p-0">
               {lt ? (
@@ -253,24 +254,24 @@ export default function SalesMasterData() {
                   Aucune condition de paiement configurée
                 </div>
               ) : (
-                <Table>
+                <Table aria-label="Conditions de paiement">
                   <TableHeader>
                     <TableRow className="bg-muted/30">
-                      <TableCell className="text-[11px] font-medium text-muted-foreground">
+                      <TableHead className="text-[11px] font-medium text-muted-foreground">
                         Code
-                      </TableCell>
-                      <TableCell className="text-[11px] font-medium text-muted-foreground">
+                      </TableHead>
+                      <TableHead className="text-[11px] font-medium text-muted-foreground">
                         Libellé
-                      </TableCell>
-                      <TableCell className="text-[11px] font-medium text-muted-foreground text-right">
+                      </TableHead>
+                      <TableHead className="text-[11px] font-medium text-muted-foreground text-right">
                         Jours
-                      </TableCell>
-                      <TableCell className="text-[11px] font-medium text-muted-foreground text-right">
+                      </TableHead>
+                      <TableHead className="text-[11px] font-medium text-muted-foreground text-right">
                         Escompte %
-                      </TableCell>
-                      <TableCell className="text-[11px] font-medium text-muted-foreground">
+                      </TableHead>
+                      <TableHead className="text-[11px] font-medium text-muted-foreground">
                         Actif
-                      </TableCell>
+                      </TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>

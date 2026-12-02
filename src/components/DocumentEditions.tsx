@@ -1,6 +1,8 @@
 import { useId, useRef, useState, type FormEvent, type MouseEvent } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
+import { DocumentPdfPreview, type PdfPreviewRequest } from "@/components/DocumentPdfPreview";
+import { safeFileName } from "@/lib/attachments";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -8,7 +10,7 @@ import { useTranslation } from "react-i18next";
 import { errorText } from "@/i18n/errors";
 import { useLanguageContext } from "@/hooks/use-language";
 import {
-  canRetryDocumentEdition, downloadDocumentEdition, useDocumentEditions, useDocumentTemplates, useRequestDocumentEdition,
+  canRetryDocumentEdition, downloadDocumentEdition, fetchDocumentEditionPDF, useDocumentEditions, useDocumentTemplates, useRequestDocumentEdition,
   type IssuedDocument,
 } from "@/hooks/use-document-editions";
 
@@ -25,6 +27,8 @@ export function DocumentEditions({ invoiceId, poId, canIssue }: DocumentEditions
   const docType = poId !== undefined ? "purchase_order" : "ar_invoice";
   const sourceId = poId ?? invoiceId;
   const [dialog, setDialog] = useState<EditionDialog | null>(null);
+  const [preview, setPreview] = useState<PdfPreviewRequest | null>(null);
+  const previewInitiator = useRef<HTMLButtonElement>(null);
   const [templateId, setTemplateId] = useState("");
   const [reason, setReason] = useState("");
   const [language, setLanguage] = useState("");
@@ -106,6 +110,13 @@ export function DocumentEditions({ invoiceId, poId, canIssue }: DocumentEditions
                 {edition.error && <p className="text-destructive">{edition.error}</p>}
                 <div className="flex flex-wrap gap-2">
                   {edition.status === "ready" && (
+                    <Button size="sm" variant="outline" onClick={(event) => {
+                      previewInitiator.current = event.currentTarget;
+                      setPreview({ id: edition.id, title: edition.reference, fileName: `${safeFileName(edition.reference)}.pdf`,
+                        load: () => fetchDocumentEditionPDF(edition) });
+                    }}>{t("editions.preview")}</Button>
+                  )}
+                  {edition.status === "ready" && (
                     <Button size="sm" variant="outline" disabled={download.isPending} onClick={() => download.mutate(edition)}>
                       {t("editions.download")}
                     </Button>
@@ -127,6 +138,7 @@ export function DocumentEditions({ invoiceId, poId, canIssue }: DocumentEditions
       )}
       {!dialog && request.error && <p role="alert" className="text-xs text-destructive">{errorText(request.error)}</p>}
       {download.error && <p role="alert" className="text-xs text-destructive">{errorText(download.error)}</p>}
+      <DocumentPdfPreview request={preview} onClose={() => setPreview(null)} returnFocusRef={previewInitiator} />
       <Dialog open={canIssue && dialog !== null} onOpenChange={(opened) => { if (!opened && !request.isPending) setDialog(null); }}>
         <DialogContent onCloseAutoFocus={(event) => {
           event.preventDefault();

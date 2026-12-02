@@ -1,6 +1,20 @@
 # Design system QERP
 
-Premier lot appliqué le 21 novembre 2026. Le socle reste React, Tailwind et les composants shadcn/Radix présents dans `src/components/ui`.
+Socle appliqué le 21 novembre 2026 et harmonisation étendue à l’ensemble des modules le 27 novembre 2026. Le socle reste React, Tailwind et les composants shadcn/Radix présents dans `src/components/ui`.
+
+## Harmonisation de l’application
+
+Les pages Finance, Comptabilité, Trésorerie, CRM, Achats, Ventes, Stocks, RH, Projets, Budgets, Notes de frais, Risques et Conformité partagent les titres, surfaces, boutons, tableaux, champs et dialogues QERP. L’accueil, les paramètres, l’importation, les autorisations et la documentation suivent les mêmes conventions.
+
+`appConfirm`, `appPrompt` et `appAlert` remplacent les fenêtres natives du navigateur. Leurs réponses sont asynchrones : les appelants attendent la confirmation ou le motif avant de poursuivre. Annuler ne déclenche aucune mutation. Une navigation annule les demandes encore ouvertes ; les demandes successives restent séquentielles.
+
+Les grilles comptables, prix, paie et lignes de documents gardent les colonnes nécessaires à la saisie et à la comparaison. Leur région de défilement possède un nom et devient tabulable seulement si son contenu dépasse sa taille. Les listes documentaires déjà adaptées en cartes conservent cette présentation sous 768 px.
+
+Quand une grille possède déjà sa région nommée et son accès clavier, `Table` reçoit `scrollContainer={false}` : le défilement reste géré par cette région, sans second conteneur imbriqué. Cette région utilise `relative` pour contenir aussi les libellés `sr-only` positionnés dans les colonnes larges.
+
+`npm run design:check` analyse le JSX applicatif et bloque les titres, boutons ou tableaux natifs hors des primitives, les tables sans nom et les dialogues natifs. Exceptions explicites : les trois titres des écrans d’authentification, conçus avec `AuthLayout`, et le titre ainsi que les deux tables du bulletin imprimable dans `HrReporting`. Les chaînes HTML destinées aux exports imprimés ne sont pas des écrans applicatifs.
+
+La vérification des routes à 320/390/768/1440 px est définie dans `tests/e2e/final-design-routes.spec.ts`. Le module Ventes et clients a sa propre régression avec des données aux libellés longs, `tests/e2e/ventes-clients-responsive.spec.ts` : ses 13 pages et tous leurs onglets à 320/390/768/1440 px (débordement, tableaux nommés, champs libellés, cibles de 44 px sous 768 px) et ses sept dialogues de saisie à 320/390 px (contrôles de 44 px, texte de 16 px). L'interrupteur `Switch` garde son dessin de 24 px mais offre une zone tactile de 44 px sur téléphone (pseudo-élément `::after`). Les scénarios remplis et les confirmations sont couverts par `final-finance-design.spec.ts`, `final-commerce-design.spec.ts` et `final-operations-design.spec.ts`, en complément des régressions documentaires existantes. Les tests de focus couvrent aussi les dialogues imbriqués et les actions qui disparaissent.
 
 ## Accueil et préférences d’apparence
 
@@ -32,7 +46,7 @@ Premier lot appliqué le 21 novembre 2026. Le socle reste React, Tailwind et les
 |---|---|
 | Titre, description, actions | `PageHeader` : le groupe d'actions se replie selon l'espace réellement disponible |
 | Bouton courant | `Button`, variantes `default`, `outline`, `ghost`, etc. |
-| Densité | `size="sm"` : 44 px sur téléphone, 36 px dès `sm` ; `compact` : 32 px ; `touch` : 44 px |
+| Densité | Boutons de 44 px sur téléphone ; `size="sm"` : 36 px au bureau ; `compact` : jusqu’à 32 px au bureau ; `touch` : 44 px |
 | Statut métier | `StatusBadge`, avec un libellé français explicite pour les codes serveur |
 | Liste | `Table` pour contenir le défilement du tableau ; `FilterBar`, `SortableHead` et `PaginationBar` pour les contrôles partagés |
 | Fenêtre | `DialogContent` : marge extérieure, hauteur bornée au viewport dynamique, défilement intérieur |
@@ -46,7 +60,7 @@ Premier lot appliqué le 21 novembre 2026. Le socle reste React, Tailwind et les
 2. Les actions doivent se replier ; éviter une ligne de boutons non repliable à côté du titre. Les formulaires commencent sur une colonne avant d'en ajouter selon la largeur.
 3. Les grilles de lignes gardent une largeur utile et défilent localement plutôt que d'écraser les champs numériques.
 4. Le tri utilise un vrai bouton dans l'en-tête et annonce `aria-sort`. La pagination nomme ses contrôles et annonce la page courante.
-5. Les dialogues contrôlés sans `DialogTrigger` reçoivent une référence explicite `returnFocusRef` à leur initiateur. Les vrais `DialogTrigger` conservent la gestion native Radix. Un `onCloseAutoFocus` propre au composant garde la priorité, notamment pour le CFO.
+5. Les dialogues contrôlés sans `DialogTrigger` capturent l’initiateur ; une référence explicite `returnFocusRef` est utilisée pour les ouvertures complexes et les enfants `autoFocus`. Si l’action disparaît, le focus revient au dialogue parent encore ouvert ou au titre de page. Un `onCloseAutoFocus` propre au composant garde la priorité, notamment pour le CFO.
 6. Chaque icône interactive possède un nom accessible. Les fenêtres et panneaux possèdent un titre.
 7. Le panneau des notifications est borné à la largeur et à la hauteur de l'écran. Le menu latéral reste réductible sur ordinateur ; ses commandes sont retirées de la tabulation lorsqu'il est replié.
 
@@ -54,7 +68,7 @@ Premier lot appliqué le 21 novembre 2026. Le socle reste React, Tailwind et les
 
 Appliqué aux composants UI partagés, aux contrôles de tableaux, aux notifications, à la navigation, à la connexion, aux en-têtes et premières fenêtres Achats/Ventes, au cockpit CFO, au shell d'accueil et à la navigation des Paramètres.
 
-La migration des pièces complexes vers des pages dédiées, la généralisation des statuts et des confirmations aux anciens écrans restent à poursuivre module par module. Le lot ne modifie ni les données affichées, ni les droits, ni les exports métier.
+Les sections suivantes conservent l’historique des lots. L’harmonisation finale reprend leurs conventions dans les anciens écrans ; les règles métier, les droits, les calculs et les périmètres d’export sont conservés.
 
 Régression : `tests/e2e/design-system-responsive.spec.ts` vérifie les cinq largeurs 360/390/768/1024/1440 px, une demande de six lignes, le focus à la fermeture, les notifications et les onglets au clavier. Les contrôles de tri et de pagination sont couverts par `DataTableControls.accessibility.test.tsx`.
 
@@ -66,7 +80,7 @@ Sous 768 px, chaque ligne devient une carte avec légendes, sélection et action
 
 Les cartes réutilisent les valeurs, les filtres, les tris, la pagination et les actions du tableau. Leurs libellés ne doivent pas ajouter de devise fixe quand le tableau n'en impose pas. Les références Ventes sont accessibles au clavier et restituent le focus après fermeture du détail.
 
-Un tableau sans `mobileColumns` conserve son rendu habituel. Les états vides et cellules fusionnées n'affichent pas de fausse légende ni de faux contrôle de sélection. L'adaptation des listes des autres modules reste à poursuivre.
+Un tableau sans `mobileColumns` conserve sa grille avec défilement local nommé, sans comprimer ses champs. Les états vides et cellules fusionnées n'affichent pas de fausse légende ni de faux contrôle de sélection.
 
 Régressions : `Table.mobile-columns.test.tsx` couvre l'association des légendes et les tableaux non migrés ; `tests/e2e/responsive-document-cards.spec.ts` contrôle les six listes sur données non vides, le tri, la pagination, l'export filtré, les restrictions de droits et le redimensionnement.
 
@@ -133,3 +147,42 @@ L'annulation utilise un `Dialog` avec motif obligatoire. Les erreurs conservent 
 L'export CSV, Excel ou PDF est placé dans le panneau et utilise la même liste chargée que le registre. L'export global de l'écran Achats est masqué pour cet onglet. Une erreur de lecture donne un message et une action de récupération, sans apparaître comme une liste vide.
 
 Régression : `tests/e2e/rfq-responsive.spec.ts` contrôle les quatre listes de 320 à 1440 px, les contrats de mutation, le scope CSV, les droits, le chargement retardé des lignes, les erreurs, les retours de focus et les états vides dans les deux thèmes.
+
+## Suivi des livraisons et réapprovisionnement
+
+Le suivi des livraisons, le catalogue fournisseurs, les règles et les propositions utilisent `Table.mobileColumns`. Le catalogue et les règles offrent une référence de modification accessible au clavier ; les actions et les colonnes de sélection sont omises en lecture seule. Une proposition déjà convertie ou écartée ne présente aucun contrôle de sélection ni bandeau d'action vide sur téléphone.
+
+Les filtres d'état du suivi annoncent leur sélection par `aria-pressed`. Son export utilise les mêmes commandes filtrées ; celui du catalogue utilise la liste chargée avec ses devises. L'export global des Transactions d'achat est masqué dans les onglets Suivi et Réapprovisionnement, pour éviter d'exporter des demandes d'achat étrangères à l'onglet.
+
+Accusé de réception, replanification, catalogue, règle et rejet utilisent des champs de 44 px avec du texte de 16 px sur téléphone ; les grilles commencent sur une colonne, sans `col-span-2` implicite. Les erreurs conservent les saisies et le redimensionnement ne remonte pas les formulaires. Les dialogues rendent explicitement le focus à l'initiateur ou à un titre stable quand l'action disparaît. Les suppressions catalogue/règle demandent confirmation ; une erreur conserve la confirmation ouverte.
+
+Une projection absente n'est pas un stock nul : les cellules montrent « — » et l'état reste neutre jusqu'au résultat. Les règles min/max et les quantités fixes utilisent toujours les helpers existants. La conversion ne transmet que les identifiants encore proposés ; un rejet confirmé met immédiatement à jour le cache du tenant et retire son identifiant de la sélection, même si l'actualisation est lente ou échoue.
+
+Régression : `tests/e2e/supply-responsive.spec.ts` contrôle les quatre registres, les légendes et devises, filtres/exports, formulaires et contrats des mutations, confirmations, droits, états vides et projection différée. Les contrôles sont exécutables sur la compilation cloud et les parcours de lecture sur l'aperçu API, avec toutes les données et requêtes simulées.
+
+## Validation du 27 novembre 2026
+
+- Audit JSX : 243 fichiers d’interface, 113 usages de `PageHeader`, 297 tableaux nommés ; aucune infraction aux conventions contrôlées.
+- Vitest : 143 fichiers et 796 tests réussis, dont les confirmations asynchrones, le focus imbriqué et les invariants CFO.
+- Routes : 113 routes contrôlées à 320/390/768/1440 px, en clair et en sombre, soit 452 rendus sans débordement ni erreur de rendu détectée.
+- Navigateur : couverture de 110 scénarios ; la passe globale a validé 108 scénarios, puis les 46 scénarios de formulaires et documents ont tous réussi après correction des deux cas de facture restants. Les régions de lignes contiennent leurs libellés masqués et restent défilantes après redimensionnement.
+- TypeScript application/configurations, contrôle i18n et audit du design system réussis. Lint global : aucune erreur, 1 171 avertissements. Les copies, caches et rapports générés sont exclus de ce contrôle.
+- Compilations cloud et API réalisées avec une copie locale de la configuration Vite utilisant Oxc, les permissions de cette session empêchant le chargement natif de SWC. La configuration de compilation du dépôt est conservée.
+- Aperçu local actualisé sur le port 8081 : cinq contrôles supplémentaires réussis, dont l’origine de l’API conservée sur le port 8093, les quatre registres d’approvisionnement, leurs exports de lecture et les trois formats d’icône. Les anciens chunks sont conservés pour les onglets déjà ouverts.
+
+Les tests navigateur utilisent des données simulées et vérifient les interfaces, les contrats des actions, les droits visibles et la portée des exports. Les adaptations conservent les calculs et les appels métier ; les grilles complexes restent des grilles, avec un défilement local.
+
+## Pièces imprimées des ventes (navigateur)
+
+Le moteur commun est `src/lib/document-pdf.ts`. Les pièces de vente passent par deux modèles purs et testés : `ar-invoice-print.ts` (facture) et `sales-doc-print.ts` (devis, commande, bon de livraison). Ils servent à la fois à l'écran et à l'impression.
+
+- **Vendeur** : la raison sociale se répartit sur plusieurs lignes au besoin. Le pied conserve l’identité et la référence avec un retour à la ligne ; sa place est réservée avant de paginer le contenu.
+- **Client** : nom, adresse et IFU / NIF sur la facture, le devis, la commande, le bon de livraison et l'avoir (CGI BF art. 562 / 564).
+- **Pas de donnée interne** : le statut n'apparaît que dans le badge de l'écran. Le dépassement de crédit est une note de l'écran. Le coût de rentrée en stock ne figure pas sur le bon de retour.
+- **TVA** : la colonne donne le taux (« 18 % »). Un récapitulatif par taux (base HT, montant), en XOF, s'imprime à gauche des totaux. La colonne Remise n'apparaît que si une ligne en porte une.
+- **Devise** : les prix, montants de ligne et totaux sont dans la devise de la pièce, suivis de la contre-valeur en XOF. XOF garde les décimales enregistrées ; les autres devises en ont deux.
+- **Montant arrêté en lettres** (`arreteEnLettres`) : dans la devise de la pièce, centimes compris (« … dollars des États-Unis et quarante-neuf cents »). Le franc CFA s'arrête à l'unité. On écrit « deux millions de francs CFA » et « quatre-vingt mille ».
+- **Brouillon** : la mention figure dans le titre, avec un filigrane « BROUILLON — SANS VALEUR » sur chaque page.
+- **Bon de livraison** : non valorisé, il donne les quantités livrées et retournées, avec les signatures de livraison et de réception. Le bon de retour porte aussi deux signatures. L'avoir n'imprime pas de coordonnées bancaires de règlement.
+
+Régression : `tests/e2e/ventes-impressions.spec.ts` télécharge huit pièces (facture XOF, facture USD, brouillon, devis, commande EUR, bon de livraison, avoir, retour) et les conserve dans `output/ventes-impressions/` pour relecture. La facture **archivée** (rendue par le serveur) suit les mêmes règles depuis V156. Ses montants, quantités et dates suivent la langue de l'édition (fr : `1 457 000`, `09/11/2026` ; en : `1,457,000`, ISO). L'instantané porte le récapitulatif TVA par taux en monnaie de la société, la contre-valeur et le montant arrêté en lettres (`document_amount_in_words`, en français seulement). Le gabarit les affiche avec les blocs `{{tax_summary}}`, `{{local_totals}}` et `{{amount_in_words}}`. Ces blocs n'apparaissent qu'avec une version de modèle **enregistrée et publiée après V156**. Les éditions déjà archivées gardent leurs octets, et le bon de commande garde son rendu.

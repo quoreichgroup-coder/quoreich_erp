@@ -4,15 +4,11 @@
    verification, dependency checks, and audit trail.
    ═══════════════════════════════════════════════════════════════ */
 
-import { createHash } from "crypto";
+import { MODULE_CATALOG, canonicalModules, moduleDependencyClosure, type ModuleName } from "./module-catalog";
+export { MODULE_CATALOG, canonicalModule, canonicalModules, moduleDependencyClosure, modulesForPage, isModuleActive, isPageModuleActive } from "./module-catalog";
+export type { ModuleName, ModuleDefinition } from "./module-catalog";
 
 // ─── Types ───
-
-export type ModuleName =
-  | "GL" | "AR" | "AP" | "Treasury" | "FixedAssets"
-  | "Reporting" | "Admin" | "Budget" | "Compliance"
-  | "ProjectAccounting" | "RiskManagement" | "Procurement"
-  | "Inventory" | "Sales" | "Expenses";
 
 export type PlanTier = "Starter" | "Professional" | "Enterprise";
 
@@ -63,51 +59,24 @@ export interface AuditEntry {
 
 // ─── Module Dependencies ───
 
-export const MODULE_DEPENDENCIES: Record<ModuleName, ModuleName[]> = {
-  GL: [],
-  AR: ["GL"],
-  AP: ["GL"],
-  Treasury: ["GL"],
-  FixedAssets: ["GL"],
-  Reporting: ["GL"],
-  Admin: [],
-  Budget: ["GL", "Reporting"],
-  Compliance: ["GL", "Admin"],
-  ProjectAccounting: ["GL", "AR", "AP"],
-  RiskManagement: ["GL", "Reporting"],
-  Procurement: ["AP"],
-  Inventory: ["GL"],
-  Sales: ["GL", "AR"],
-  Expenses: ["GL", "AP"],
-};
+export const MODULE_DEPENDENCIES = Object.fromEntries(
+  MODULE_CATALOG.map((module) => [module.code, module.dependencies]),
+) as Record<ModuleName, ModuleName[]>;
 
 // ─── Plan Module Access ───
 
 export const PLAN_MODULES: Record<PlanTier, ModuleName[]> = {
   Starter: ["GL", "AR", "AP", "Admin"],
   Professional: ["GL", "AR", "AP", "Treasury", "FixedAssets", "Reporting", "Admin", "Inventory", "Sales"],
-  Enterprise: ["GL", "AR", "AP", "Treasury", "FixedAssets", "Reporting", "Admin", "Budget", "Compliance", "ProjectAccounting", "RiskManagement", "Procurement", "Inventory", "Sales", "Expenses"],
+  Enterprise: MODULE_CATALOG.map((module) => module.code),
 };
 
 // ─── Module Metadata ───
 
-export const MODULE_METADATA: Record<ModuleName, { label: string; description: string; icon: string }> = {
-  GL: { label: "General Ledger", description: "Core accounting engine, chart of accounts, journal entries", icon: "BookOpen" },
-  AR: { label: "Accounts Receivable", description: "Customer invoicing, aging analysis, collections", icon: "ArrowDownLeft" },
-  AP: { label: "Accounts Payable", description: "Supplier invoices, payment planning, vendor management", icon: "ArrowUpRight" },
-  Treasury: { label: "Treasury", description: "Cash management, bank reconciliation, forecasting", icon: "Wallet" },
-  FixedAssets: { label: "Fixed Assets", description: "Asset register, depreciation, leasing, GL integration", icon: "Landmark" },
-  Reporting: { label: "Reporting Center", description: "Financial statements, analytics, dashboards", icon: "BarChart3" },
-  Admin: { label: "Administration", description: "User management, roles, settings, audit logs", icon: "Settings" },
-  Budget: { label: "Budget & Forecast", description: "Budget planning, variance analysis, multi-entity forecasting", icon: "Target" },
-  Compliance: { label: "Compliance", description: "Internal controls, SOX/IFRS compliance, audit trails", icon: "Shield" },
-  ProjectAccounting: { label: "Project Accounting", description: "Project costs, revenue tracking, WIP accounting", icon: "FolderKanban" },
-  RiskManagement: { label: "Risk Management", description: "Financial risk scoring, operational risk monitoring", icon: "AlertTriangle" },
-  Procurement: { label: "Procurement", description: "Purchase requisitions, supplier contracts, approvals", icon: "ShoppingCart" },
-  Inventory: { label: "Inventory Control", description: "Stock management, warehouse operations, FIFO/Avg Cost valuation", icon: "Package" },
-  Sales: { label: "Sales Orders", description: "Quote-to-cash, deliveries, pricing, credit limits", icon: "ShoppingBag" },
-  Expenses: { label: "Expense Management", description: "Employee expenses, reimbursements, policy compliance", icon: "Receipt" },
-};
+export const MODULE_METADATA = MODULE_CATALOG.reduce((metadata, module) => {
+  metadata[module.code] = { label: module.label, description: module.description, icon: module.icon };
+  return metadata;
+}, {} as Record<ModuleName, { label: string; description: string; icon: string }>);
 
 // ─── License Service ───
 
@@ -154,14 +123,15 @@ export function getExpiringLicenses(licenses: License[], withinDays: number = 7)
 // ─── Dependency Checker ───
 
 export function checkDependencies(moduleName: ModuleName, activeModules: ModuleName[]): { satisfied: boolean; missing: ModuleName[] } {
-  const deps = MODULE_DEPENDENCIES[moduleName] || [];
-  const missing = deps.filter(d => !activeModules.includes(d));
+  const active = canonicalModules(activeModules);
+  const deps = moduleDependencyClosure(moduleName).filter((code) => code !== moduleName && code !== "Admin");
+  const missing = deps.filter(d => !active.includes(d));
   return { satisfied: missing.length === 0, missing };
 }
 
 export function checkRemovalDependencies(moduleName: ModuleName, activeModules: ModuleName[]): { canRemove: boolean; dependents: ModuleName[] } {
-  const dependents = activeModules.filter(m => MODULE_DEPENDENCIES[m]?.includes(moduleName));
-  return { canRemove: dependents.length === 0, dependents };
+  const dependents = canonicalModules(activeModules).filter(m => m !== moduleName && moduleDependencyClosure(m).includes(moduleName));
+  return { canRemove: moduleName !== "Admin" && dependents.length === 0, dependents };
 }
 
 // ─── Audit Trail ───

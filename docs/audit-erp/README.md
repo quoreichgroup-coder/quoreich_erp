@@ -26,7 +26,7 @@ Légende utilisée dans tous les livrables :
 
 ## Livrables
 
-Suite en cours : [31 — relances clients exécutées](31-relances-clients-executees.md), intégration cloud de G-32 (V145).
+Dernière revue Stocks : [39 — catalogue, parcours et références](39-stocks-catalogue-parcours-et-references.md), le 30 novembre 2026. V166 est déployée localement ; des écarts fonctionnels supplémentaires restent à corriger avant déclaration de stabilité. Les constats et résultats des livrables antérieurs restent datés de leurs propres revues.
 
 | # | Fichier | Contenu |
 |---|---|---|
@@ -58,6 +58,8 @@ Suite en cours : [31 — relances clients exécutées](31-relances-clients-execu
 | 26 | [26-identite-sur-site.md](26-identite-sur-site.md) | Identité sur site : connexion par l'API Java (protocole supabase-js), comptes repris avec leur mot de passe (V114, DEC-07) |
 | 27 | [27-balayage-360.md](27-balayage-360.md) | Balayage 360 : données de démonstration, valeurs codées en dur, commandes sans effet ; corrections et restes (V119) |
 | 28 | [28-bilan-lots-et-ecarts.md](28-bilan-lots-et-ecarts.md) | Bilan vérifié : lots du plan, écarts G-01 à G-51, standard des modules ; ordre de la suite |
+| 38 | [38-stocks-stabilisation.md](38-stocks-stabilisation.md) | V166 : intégrité des stocks, coûts, clôtures historiques, preuves techniques et déploiement local |
+| 39 | [39-stocks-catalogue-parcours-et-references.md](39-stocks-catalogue-parcours-et-references.md) | Audit complémentaire Stocks : écarts du catalogue/import/ventes, références SAP/Sage/Odoo, prix MVP retenus, cible CRUD/panneaux/actions groupées/mobile et recette à exécuter |
 
 ## Synthèse pour la direction
 

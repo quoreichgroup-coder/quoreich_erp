@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { identifiants, RUN, surveiller, verifierSocieteE2E } from "./outils";
+import { confirmerAction, identifiants, RUN, surveiller, verifierSocieteE2E } from "./outils";
 
 /*
  * Lot 3 (V106–V108) : écrans de contrôle et de rapports sans données de démonstration, sur les données que
@@ -39,7 +39,7 @@ test("contrôles du grand livre, limites de trésorerie, rapports et seuils d'ap
   await reglages.getByRole("button", { name: "Enregistrer" }).click();
   await expect(page.locator("[data-sonner-toast]").filter({ hasText: "Paramètres des contrôles enregistrés" })).toBeVisible();
   await page.goto("/journal/control");
-  const debut = page.getByLabel("Du");
+  const debut = page.getByLabel("Du", { exact: true });
   await debut.fill("2000-01-01");
   await expect(page.getByTestId("gl-finding").filter({ hasText: "Montant au-delà du seuil" }).first()).toBeVisible();
   await page.goto("/journal/settings?tab=controls");
@@ -65,10 +65,10 @@ test("contrôles du grand livre, limites de trésorerie, rapports et seuils d'ap
   }
 
   await page.goto("/treasury/control");
-  await page.getByRole("button", { name: "Limites des comptes" }).click();
+  await page.getByRole("tab", { name: "Limites des comptes" }).click();
   await expect(page.getByTestId("treasury-limits")).toBeVisible();
   await expect(page.getByTestId("treasury-limit-row").first()).toBeVisible();
-  await page.getByRole("button", { name: "Piste d'audit" }).click();
+  await page.getByRole("tab", { name: "Piste d'audit" }).click();
   await expect(page.getByTestId("treasury-audit-row").first()).toBeVisible();
 
   obs.etape("approvisionnement : rapports calculés");
@@ -78,7 +78,7 @@ test("contrôles du grand livre, limites de trésorerie, rapports et seuils d'ap
 
   obs.etape("approvisionnement : niveau d'approbation ajouté puis supprimé");
   await page.goto("/procurement/settings");
-  await page.getByRole("button", { name: "Niveaux d'approbation" }).click();
+  await page.getByRole("tab", { name: "Niveaux d'approbation" }).click();
   const seuils = page.getByTestId("approval-thresholds-procurement");
   const niveau = `L9 — ${RUN}`;
   await seuils.getByLabel("Niveau", { exact: true }).fill(niveau);
@@ -86,8 +86,9 @@ test("contrôles du grand livre, limites de trésorerie, rapports et seuils d'ap
   await seuils.getByLabel("Plafond (vide = sans)").fill("999999999999");
   await seuils.getByRole("button", { name: "Ajouter le niveau" }).click();
   await expect(seuils.getByTestId("approval-threshold-row").filter({ hasText: niveau })).toBeVisible();
-  page.once("dialog", (d) => d.accept());
+  // La confirmation est une boîte de l'application (appConfirm), plus une boîte du navigateur.
   await seuils.getByRole("button", { name: `Supprimer le niveau ${niveau}` }).click();
+  await confirmerAction(page);
   await expect(seuils.getByTestId("approval-threshold-row").filter({ hasText: niveau })).toHaveCount(0);
 
   await obs.joindre(testInfo);

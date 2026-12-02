@@ -8,7 +8,9 @@ import { ProtectedRoute } from "../ProtectedRoute";
 
 const mocks = vi.hoisted(() => ({ access: {} as Record<string, unknown> }));
 vi.mock("@/hooks/use-my-access", () => ({ useMyAccess: () => mocks.access }));
-vi.mock("@/hooks/use-active-modules", () => ({ useActiveModules: () => ({ data: [] }) }));
+// These tests isolate permissions in an already configured company; activation has its own suite.
+vi.mock("@/hooks/use-active-modules", () => ({ useActiveModules: () => ({ isSuccess: true, data: ["GL", "AR", "AP", "Treasury", "FixedAssets", "Reporting", "Budget", "Compliance", "ProjectAccounting", "RiskManagement", "Procurement", "Inventory", "Sales", "Expenses", "HR", "CRM"] }) }));
+vi.mock("@/hooks/use-company-setup", () => ({ useCompanySetup: () => ({ isSuccess: true, data: { status: "complete", is_admin: false } }) }));
 vi.mock("@/hooks/use-fiscal-calendar", () => ({ useFiscalCalendar: () => ({ data: { years: [] } }) }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({
   user: { id: "accountant", user_metadata: { role: "admin" } }, loading: false,
@@ -71,7 +73,7 @@ describe("modules accessibles au comptable", () => {
     expect(screen.getByRole("status")).toBeInTheDocument();
   });
 
-  it("laisse l'administrateur ouvrir tous les modules", async () => {
+  it("laisse l'administrateur ouvrir les modules activés", async () => {
     mocks.access = { data: { roles: ["admin"], permissions: [] }, isSuccess: true };
     showPage("/hr");
     expect(await screen.findByText("Données du module")).toBeInTheDocument();

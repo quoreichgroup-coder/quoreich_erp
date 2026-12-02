@@ -110,7 +110,7 @@ public class TreasuryController {
       case "reconciliation-status" -> "SELECT * FROM public.treasury_reconciliation_status_view";
       case "forecast-13w" -> "SELECT * FROM public.treasury_13w_forecast_view ORDER BY week_index";
       case "limits" -> "SELECT * FROM public.treasury_limit_status ORDER BY name";
-      case "close-history" -> "SELECT id, period, status, total_balance, accounts_count, reconciliations_count, error_message, closed_by, closed_at, closed_by_name"
+      case "close-history" -> "SELECT id, period, status, total_balance, accounts_count, reconciliations_count, error_message, closed_by, closed_at, closed_by_name, balance_currency, balance_basis, balance_as_of, currency_totals"
           + " FROM public.treasury_close_history_view ORDER BY period DESC";
       default -> throw new ApiRefusal(404, "Vue inconnue : " + view);
     };

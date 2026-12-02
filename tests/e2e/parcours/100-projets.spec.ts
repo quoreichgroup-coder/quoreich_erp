@@ -141,7 +141,7 @@ test("projet : section, budget, note de frais imputée (barème, devise, avance)
   await expect(page.locator("[data-sonner-toast]").filter({ hasText: "Note remboursée" })).toBeVisible();
   await page.goto("/expenses/transactions");
   await page.getByTestId("expense-row").filter({ hasText: numero }).click();
-  await expect(page.getByRole("dialog").getByRole("region", { name: "Pied" })).toContainText("Avances imputées");
+  await expect(page.getByRole("dialog").getByRole("region", { name: "Pied", exact: true })).toContainText("Avances imputées");
   await page.keyboard.press("Escape");
 
   obs.etape("le projet montre la dépense");

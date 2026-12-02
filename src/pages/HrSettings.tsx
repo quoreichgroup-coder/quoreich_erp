@@ -1,3 +1,5 @@
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { PageHeader } from "@/components/PageHeader";
 import { useState } from "react";
 import { ModulePostingSettings } from "@/components/AccountSets";
 import { Link } from "react-router-dom";
@@ -33,22 +35,18 @@ export default function HrSettings() {
         title="Paramètres RH / Paie"
         description="Configurez ici les règles de paie de la société. Les rôles, autorisations et attributions sont centralisés dans les Paramètres d’administration."
       />
+      <PageHeader title="Paramètres RH / Paie" />
 
-      <div className="flex gap-1 border-b border-border overflow-x-auto" role="tablist" aria-label="Paramètres RH / Paie">
+      <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as typeof activeTab)}>
+        <TabsList aria-label="Paramètres RH / Paie" className="mb-3">
         {tabs.map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            role="tab"
-            aria-selected={activeTab === tab.id}
-            onClick={() => setActiveTab(tab.id)}
-            className={`flex items-center gap-1.5 px-3 py-2 text-xs font-medium border-b-2 transition-colors whitespace-nowrap ${activeTab === tab.id ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
-          >
+          <TabsTrigger key={tab.id} value={tab.id} className="gap-1.5">
             <tab.icon className="h-3.5 w-3.5" />{tab.label}
-          </button>
+          </TabsTrigger>
         ))}
-      </div>
-      <div role="tabpanel" className="mt-4 space-y-4">
+      </TabsList>
+        <TabsContent value={activeTab}>
+      <div  className="mt-4 space-y-4">
         {activeTab === "payroll" && <><PayrollRuleVersionsPanel /><PayrollSettingsCard /></>}
         {activeTab === "components" && <HrPayrollComponentsCard />}
         {activeTab === "posting" && <ModulePostingSettings modules={["PAY"]} extra={
@@ -70,6 +68,8 @@ export default function HrSettings() {
           </Button>
         </section>}
       </div>
+      </TabsContent>
+      </Tabs>
     </PageShell>
   );
 }

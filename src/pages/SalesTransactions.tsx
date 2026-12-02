@@ -1,20 +1,24 @@
+import { SalesDeliveryDialog } from "@/components/SalesDeliveryDialog";
+import { appConfirm } from "@/lib/app-dialogs";
 import { useEffect, useRef, useState } from "react";
 import { PageShell } from "@/components/PageShell";
 import { PageHeader } from "@/components/PageHeader";
 import { Breadcrumb } from "@/components/Breadcrumb";
 import { GuidanceBanner } from "@/components/GuidanceBanner";
+import { BusinessProcessGuide } from "@/components/BusinessProcessGuide";
+import { Link, useNavigate } from "react-router-dom";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import {
+import { TableHead,
   Table,
   TableBody,
   TableCell,
   TableHeader,
   TableRow,
   type MobileTableColumn,
-} from "@/components/ui/table";
+ } from "@/components/ui/table";
 import {
   Dialog,
   DialogContent,
@@ -83,12 +87,18 @@ import { emptyLine, invoiceTotals, type DraftLine } from "@/lib/invoice-lines";
 import { CommercialLinesEditor, CommercialTotals, toSalesLines } from "@/components/CommercialLinesEditor";
 import { useMyAccess } from "@/hooks/use-my-access";
 import { DocumentDetail, documentFileName } from "@/components/DocumentDetail";
+import { salesDocPrintModel, type PrintableSalesLine } from "@/lib/sales-doc-print";
+import { joinMentions } from "@/lib/print-mentions";
+import { useSalesSettings } from "@/hooks/use-sales-data";
+import { useBaseCurrency } from "@/hooks/use-exchange-rates";
 import { exportToCSV } from "@/lib/csv-export";
 import { exportToPDF } from "@/lib/pdf-export";
 import { toast } from "sonner";
 import { SALES_ROLE_HINTS } from "@/lib/sales-roles";
 import { SalesEmptyState } from "@/components/SalesEmptyState";
 
+
+const salesStatusLabel: Record<string, string> = {"draft":"Brouillon","sent":"Envoyé","accepted":"Accepté","expired":"Expiré","converted":"Converti","partially_converted":"Partiellement commandé","confirmed":"Confirmée","in_production":"En préparation","partially_delivered":"Partiellement livrée","delivered":"Livrée","completed":"Terminée","cancelled":"Annulé","pending":"En attente","pending_approval":"En approbation","approved":"Approuvé","validated":"Validée","posted":"Comptabilisée","rejected":"Rejeté"};
 
 const fmt = (n: number) => Number(n || 0).toLocaleString("fr-FR");
 
@@ -126,12 +136,12 @@ const statusStyle = (s: string) => {
     case "confirmed":
     case "in_production":
     case "partially_delivered":
-      return "bg-blue-500/15 text-blue-700 border-blue-500/20";
+      return "bg-info/15 text-info border-info/20";
     case "expired":
     case "cancelled":
       return "bg-destructive/15 text-destructive border-destructive/20";
     case "pending_approval":
-      return "bg-amber-500/15 text-amber-700 border-amber-500/20";
+      return "bg-warning/15 text-warning border-warning/20";
     default:
       return "bg-muted text-muted-foreground";
   }
@@ -167,14 +177,14 @@ function QuoteLinesPicker({ quoteId, qtys, onChange }: {
   const allOn = open.length > 0 && open.every((l) => Number(qtys[l.id] ?? 0) > 0);
   return (
     <div className="space-y-2" data-testid="quote-lines-picker">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between flex-wrap gap-2">
         <p className="text-xs font-medium">Lignes du devis</p>
         <Button type="button" size="sm" variant="outline" className="h-7 text-[10px]"
           onClick={() => onChange(allOn ? {} : Object.fromEntries(open.map((l) => [l.id, String(remaining(l))])))}>
           {allOn ? "Tout désélectionner" : "Tout reprendre"}
         </Button>
       </div>
-      <table className="w-full text-xs">
+      <Table aria-label="Lignes de la pièce de vente" className="w-full text-xs">
         <thead><tr className="text-muted-foreground border-b border-border">
           <th className="w-8" /><th className="text-left py-1">Libellé</th><th className="text-right">P.U.</th><th className="text-right">Remise</th>
           <th className="text-right">TVA</th><th className="text-right">Devisé</th><th className="text-right">Déjà commandé</th><th className="text-right w-24">À commander</th>
@@ -202,7 +212,7 @@ function QuoteLinesPicker({ quoteId, qtys, onChange }: {
             );
           })}
         </tbody>
-      </table>
+      </Table>
     </div>
   );
 }
@@ -210,50 +220,37 @@ function QuoteLinesPicker({ quoteId, qtys, onChange }: {
 /* ──────── VUE D'UNE PIÈCE : EN-TÊTE, LIGNES, PIED ; EXPORTER, IMPRIMER ──────── */
 type SalesView = { kind: "qt" | "so" | "dn"; doc: any } | null;
 
-function SalesDocDialog({ view, onClose, returnFocusRef }: { view: SalesView; onClose: () => void; returnFocusRef?: React.RefObject<HTMLElement | null> }) {
+function SalesDocDialog({ view, onClose, returnFocusRef, guide }: { view: SalesView; onClose: () => void; returnFocusRef?: React.RefObject<HTMLElement | null>; guide?: React.ReactNode }) {
   const qt = useQuoteLines(view?.kind === "qt" ? view.doc.id : undefined);
   const so = useSoLines(view?.kind === "so" ? view.doc.id : undefined);
   const dn = useDnLines(view?.kind === "dn" ? view.doc.id : undefined);
+  const base = useBaseCurrency();
+  const { data: salesSettings } = useSalesSettings();
   if (!view) return null;
+  const st = (salesSettings ?? {}) as Record<string, any>;
+  const signatures = st.print_signatures !== false;
   const { kind, doc } = view;
   const lines = ((kind === "qt" ? qt.data : kind === "so" ? so.data : dn.data) ?? []) as SalesLine[];
-  const net = lines.reduce((s, l) => s + Number(l.total), 0);
-  const tax = lines.reduce((s, l) => s + Number(l.tax_amount ?? 0), 0);
-  const title = kind === "qt" ? `Devis ${doc.quote_number}` : kind === "so" ? `Commande ${doc.so_number}` : `Livraison ${doc.dn_number}`;
-  const header: [string, React.ReactNode][] = kind === "qt"
-    ? [["Client", doc.customer?.name], ["Statut", doc.status], ["Date", doc.quote_date], ["Validité", doc.valid_until]]
-    : kind === "so"
-      ? [["Client", doc.customer?.name], ["Statut", doc.status], ["Date", doc.order_date], ["Devis d'origine", doc.quotation?.quote_number ?? "—"],
-         ...(doc.credit_override_reason ? [["Dépassement de crédit accordé", doc.credit_override_reason] as [string, string]] : [])]
-      : [["Client", doc.customer?.name], ["Statut", doc.status], ["Date", doc.delivery_date], ["Commande", doc.sales_order?.so_number ?? "—"],
-         ["Facture", doc.ar_invoice_id ? "préparée" : "—"]];
-  const extra = kind === "qt" ? { label: "Commandé", v: (l: SalesLine) => fmt(Number(l.quantity_ordered ?? 0)) }
-    : kind === "so" ? { label: "Livré", v: (l: SalesLine) => fmt(Number(l.quantity_delivered ?? 0)) } : null;
-  const columns = [{ label: "Libellé" }, { label: "Qté", align: "right" as const }, { label: "P.U.", align: "right" as const },
-    { label: "Remise", align: "right" as const }, { label: "TVA", align: "right" as const }, { label: "Montant HT", align: "right" as const },
-    ...(extra ? [{ label: extra.label, align: "right" as const }] : [])];
-  // Pièce en devise (V126) : prix et totaux dans la devise, contre-valeur en XOF.
-  const cur: string | null = kind !== "dn" ? (doc as any).currency ?? null : null;
-  if (cur) header.push(["Devise et cours", `${cur} · 1 ${cur} = ${Number((doc as any).exchange_rate).toLocaleString("fr-FR", { maximumFractionDigits: 6 })} XOF`]);
-  const fxNet = lines.reduce((s, l) => s + Number((l as any).fx_total ?? 0), 0);
-  const fxTax = lines.reduce((s, l) => s + Number((l as any).fx_tax_amount ?? 0), 0);
-  const rows = lines.map((l) => [l.description, fmt(Number(l.quantity)), fmt(Number(cur ? (l as any).fx_unit_price : l.unit_price)),
-    Number(l.discount_pct) ? `${Number(l.discount_pct)} %` : "", l.tax_code?.code ?? "—", fmt(Number(cur ? (l as any).fx_total : l.total)),
-    ...(extra ? [extra.v(l)] : [])]);
-  const footer: [string, React.ReactNode, boolean?][] = cur
-    ? [["Total HT", `${fmt(fxNet)} ${cur}`], ["TVA", `${fmt(fxTax)} ${cur}`], ["Total TTC", `${fmt(fxNet + fxTax)} ${cur}`, true],
-       ["Contre-valeur TTC", `${fmt(net + tax)} XOF`]]
-    : [["Total HT", `${fmt(net)} XOF`], ["TVA", `${fmt(tax)} XOF`], ["Total TTC", `${fmt(net + tax)} XOF`, true]];
+  const model = salesDocPrintModel(kind, doc, lines as unknown as PrintableSalesLine[], base);
+  const { title } = model;
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
       <DialogContent className="max-w-3xl" returnFocusRef={returnFocusRef}>
         <DialogHeader><DialogTitle className="text-sm">{title}</DialogTitle></DialogHeader>
-        <DocumentDetail header={header} columns={columns} rows={rows} footer={footer} title={title} fileName={documentFileName(title)}
+        {guide}
+        {kind === "so" && doc.credit_override_reason && (
+          <p className="rounded-md border border-warning/40 bg-warning/5 p-2 text-xs">Dépassement de crédit accordé : {doc.credit_override_reason}</p>
+        )}
+        <DocumentDetail header={model.header} columns={model.columns} rows={model.rows} footer={model.footer} title={title} fileName={documentFileName(title)}
           attachments={{ docType: kind === "qt" ? "quotation" : kind === "so" ? "sales_order" : "delivery_note", docId: doc.id }}
           emptyLines="Chargement des lignes…"
-          print={kind === "dn" ? { amountInWords: false, signatures: ["Livré par", "Reçu par le client (nom, date, cachet)"] }
-            : kind === "qt" ? { currency: cur ?? "XOF", notes: doc.valid_until ? `Offre valable jusqu'au ${new Date(doc.valid_until).toLocaleDateString("fr-FR")}.` : null, signatures: ["Bon pour accord du client"] }
-            : { currency: cur ?? "XOF", signatures: ["Le client", "La société"] }} />
+          print={kind === "dn" ? { amountInWords: false, draft: model.draft, notes: joinMentions(st.print_delivery_terms),
+              signatures: signatures ? ["Livré par", "Reçu par le client (nom, date, cachet)"] : undefined }
+            : kind === "qt" ? { currency: model.currency, draft: model.draft, taxSummary: model.taxSummary,
+              notes: joinMentions(doc.valid_until ? `Offre valable jusqu'au ${new Date(doc.valid_until).toLocaleDateString("fr-FR")}.` : null, st.print_quote_terms),
+              signatures: signatures ? ["Bon pour accord du client"] : undefined }
+            : { currency: model.currency, draft: model.draft, taxSummary: model.taxSummary, notes: joinMentions(st.print_order_terms),
+              signatures: signatures ? ["Le client", "La société"] : undefined }} />
       </DialogContent>
     </Dialog>
   );
@@ -294,7 +291,7 @@ function ReturnDialog({ dn, onClose }: { dn: any | null; onClose: () => void }) 
             <Input id="return-date" type="date" className="h-8 text-xs" value={date} onChange={(e) => setDate(e.target.value)} />
           </div>
         </div>
-        <table className="w-full text-xs">
+        <Table aria-label="Lignes du retour client" className="w-full text-xs">
           <thead><tr className="text-muted-foreground border-b border-border">
             <th className="text-left py-1">Libellé</th><th className="text-right">Livré</th><th className="text-right">Déjà retourné</th><th className="text-right w-28">À retourner</th>
           </tr></thead>
@@ -311,9 +308,9 @@ function ReturnDialog({ dn, onClose }: { dn: any | null; onClose: () => void }) 
               </tr>
             ))}
           </tbody>
-        </table>
+        </Table>
         {invoiced && (
-          <label className="flex items-center gap-2 text-xs">
+          <label className="min-h-11 flex items-center gap-2 text-xs">
             <input type="checkbox" checked={withCredit && canCredit} disabled={!canCredit} onChange={(e) => setWithCredit(e.target.checked)} />
             Émettre l'avoir lié maintenant {canCredit ? "" : "(droit « avoir client » requis : le comptable l'émettra depuis l'onglet Retours)"}
           </label>
@@ -337,6 +334,9 @@ function ReturnsTab() {
   const { data: access } = useMyAccess();
   const canCredit = (access?.permissions ?? []).includes("ar.credit_note");
   const [view, setView] = useState<CustomerReturn | null>(null);
+  const { data: salesSettings } = useSalesSettings();
+  const returnSignatures = (salesSettings as any)?.print_signatures !== false;
+  const returnDetailTrigger = useRef<HTMLButtonElement | null>(null);
   return (
     <Card className="border-border">
       <CardContent className="p-0">
@@ -345,21 +345,21 @@ function ReturnsTab() {
         ) : returns.length === 0 ? (
           <p className="p-6 text-center text-xs text-muted-foreground">Aucun retour client. Un retour s'enregistre depuis une livraison validée (bouton « Retour »).</p>
         ) : (
-          <Table>
+          <Table aria-label="Retours clients">
             <TableHeader>
               <TableRow className="bg-muted/30">
-                <TableCell className="text-[11px] font-medium text-muted-foreground">N° retour</TableCell>
-                <TableCell className="text-[11px] font-medium text-muted-foreground">Date</TableCell>
-                <TableCell className="text-[11px] font-medium text-muted-foreground">Client</TableCell>
-                <TableCell className="text-[11px] font-medium text-muted-foreground">Livraison</TableCell>
-                <TableCell className="text-[11px] font-medium text-muted-foreground">Motif</TableCell>
-                <TableCell className="text-[11px] font-medium text-muted-foreground">Avoir</TableCell>
+                <TableHead className="text-[11px] font-medium text-muted-foreground">N° retour</TableHead>
+                <TableHead className="text-[11px] font-medium text-muted-foreground">Date</TableHead>
+                <TableHead className="text-[11px] font-medium text-muted-foreground">Client</TableHead>
+                <TableHead className="text-[11px] font-medium text-muted-foreground">Livraison</TableHead>
+                <TableHead className="text-[11px] font-medium text-muted-foreground">Motif</TableHead>
+                <TableHead className="text-[11px] font-medium text-muted-foreground">Avoir</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {returns.map((r) => (
-                <TableRow key={r.id} className="text-xs cursor-pointer hover:bg-muted/40" data-testid="return-row" onClick={() => setView(r)}>
-                  <TableCell className="font-mono text-primary">{r.return_number}</TableCell>
+                <TableRow key={r.id} className="text-xs cursor-pointer hover:bg-muted/40" data-testid="return-row" onClick={event => { returnDetailTrigger.current = event.currentTarget.querySelector("button"); setView(r); }}>
+                  <TableCell className="font-mono text-primary"><Button variant="link" size="sm" className="h-auto whitespace-normal px-0 text-left" onClick={event => { event.stopPropagation(); returnDetailTrigger.current = event.currentTarget; setView(r); }}>{r.return_number}</Button></TableCell>
                   <TableCell>{r.return_date}</TableCell>
                   <TableCell className="font-medium">{r.customer?.name}</TableCell>
                   <TableCell className="font-mono text-muted-foreground">{r.delivery?.dn_number}</TableCell>
@@ -378,16 +378,18 @@ function ReturnsTab() {
       </CardContent>
       {view && (
         <Dialog open onOpenChange={(o) => { if (!o) setView(null); }}>
-          <DialogContent className="max-w-3xl">
+          <DialogContent className="max-w-3xl" returnFocusRef={returnDetailTrigger}>
             <DialogHeader><DialogTitle className="text-sm">Retour {view.return_number}</DialogTitle></DialogHeader>
             <DocumentDetail title={`Retour client ${view.return_number}`} fileName={documentFileName(`retour-${view.return_number}`)}
               attachments={{ docType: "customer_return", docId: view.id }}
-              header={[["Client", view.customer?.name], ["Livraison", view.delivery?.dn_number], ["Date", view.return_date],
-                ["Motif", view.reason], ["Avoir", view.credit_note?.credit_note_number ?? "—"]]}
-              columns={[{ label: "Libellé" }, { label: "Qté retournée", align: "right" }, { label: "P.U. vente", align: "right" },
-                { label: "Coût de rentrée", align: "right" }, { label: "Valeur vente HT", align: "right" }]}
-              rows={(view.lines ?? []).map((l) => [l.description, fmt(Number(l.quantity)), fmt(Number(l.unit_price)), fmt(Number(l.unit_cost)),
+              header={[["Client", view.customer?.name], ["Date du retour", view.return_date], ["Livraison d'origine", view.delivery?.dn_number],
+                ["Avoir", view.credit_note?.credit_note_number ?? "—"], ["Motif", view.reason]]}
+              columns={[{ label: "Désignation" }, { label: "Qté retournée", align: "right" }, { label: "P.U. HT (XOF)", align: "right" },
+                { label: "Valeur HT (XOF)", align: "right" }]}
+              rows={(view.lines ?? []).map((l) => [l.description, fmt(Number(l.quantity)), fmt(Number(l.unit_price)),
                 fmt(Number(l.quantity) * Number(l.unit_price))])}
+              // Le coût de rentrée en stock est une donnée interne : il reste à l'écran des stocks, pas sur la pièce remise au client.
+              print={{ amountInWords: false, signatures: returnSignatures ? ["Rendu par le client (nom, date)", "Reçu par le magasin"] : undefined }}
               footer={[["Quantité retournée", fmt((view.lines ?? []).reduce((s, l) => s + Number(l.quantity), 0))],
                 ["Valeur de vente HT", `${fmt((view.lines ?? []).reduce((s, l) => s + Number(l.quantity) * Number(l.unit_price), 0))} XOF`, true]]} />
           </DialogContent>
@@ -470,7 +472,7 @@ function EditSalesDocDialog({ target, onClose }: { target: EditTarget; onClose: 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="space-y-1.5">
               <Label className="text-xs" htmlFor="edit-customer">Client</Label>
-              <select id="edit-customer" className="w-full h-8 px-2 rounded-md border border-input bg-background text-xs"
+              <select id="edit-customer" className="min-w-0 max-w-full w-full h-8 px-2 rounded-md border border-input bg-background text-xs"
                 value={form.customer_id} disabled={target.kind === "so"}
                 onChange={(e) => setForm((f) => ({ ...f, customer_id: e.target.value }))}>
                 {customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
@@ -545,8 +547,8 @@ function CreateQuotationDialog({ open, onClose }: { open: boolean; onClose: () =
           <CustomerExposureBanner customerId={form.customer_id} />
           <div className="space-y-1.5">
             <Label className="text-xs">Client *</Label>
-            <select
-              className="w-full h-9 px-3 rounded-md border border-input bg-background text-sm"
+            <select aria-label="Client *"
+              className="min-w-0 max-w-full w-full h-9 px-3 rounded-md border border-input bg-background text-sm"
               value={form.customer_id}
               onChange={(e) => setForm((f) => ({ ...f, customer_id: e.target.value }))}
             >
@@ -561,7 +563,7 @@ function CreateQuotationDialog({ open, onClose }: { open: boolean; onClose: () =
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <Label className="text-xs">N° Devis</Label>
-              <Input
+              <Input aria-label="N° Devis"
                 className="h-8 text-xs"
                 readOnly
                 placeholder="Attribué à la création"
@@ -569,7 +571,7 @@ function CreateQuotationDialog({ open, onClose }: { open: boolean; onClose: () =
             </div>
             <div className="space-y-1.5">
               <Label className="text-xs">Date</Label>
-              <Input
+              <Input aria-label="Date"
                 type="date"
                 className="h-8 text-xs"
                 value={form.quote_date}
@@ -580,7 +582,7 @@ function CreateQuotationDialog({ open, onClose }: { open: boolean; onClose: () =
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <Label className="text-xs">Validité</Label>
-              <Input
+              <Input aria-label="Validité"
                 type="date"
                 className="h-8 text-xs"
                 value={form.valid_until}
@@ -649,8 +651,8 @@ function CreateOrderDialog({ open, onClose }: { open: boolean; onClose: () => vo
         <div className="space-y-3">
           <div className="space-y-1.5">
             <Label className="text-xs">Client *</Label>
-            <select
-              className="w-full h-9 px-3 rounded-md border border-input bg-background text-sm"
+            <select aria-label="Client *"
+              className="min-w-0 max-w-full w-full h-9 px-3 rounded-md border border-input bg-background text-sm"
               value={form.customer_id}
               onChange={(e) => { setForm((f) => ({ ...f, customer_id: e.target.value })); setQuoteId(""); setQtys({}); }}
             >
@@ -668,7 +670,7 @@ function CreateOrderDialog({ open, onClose }: { open: boolean; onClose: () => vo
           {form.customer_id && (
             <div className="space-y-1.5">
               <Label className="text-xs" htmlFor="order-source-quote">Devis ouvert du client</Label>
-              <select id="order-source-quote" className="w-full h-9 px-3 rounded-md border border-input bg-background text-sm"
+              <select id="order-source-quote" className="min-w-0 max-w-full w-full h-9 px-3 rounded-md border border-input bg-background text-sm"
                 value={quoteId} onChange={(e) => { setQuoteId(e.target.value); setQtys({}); }}>
                 <option value="">— Aucun : saisie libre des lignes —</option>
                 {quotations
@@ -686,7 +688,7 @@ function CreateOrderDialog({ open, onClose }: { open: boolean; onClose: () => vo
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <Label className="text-xs">N° Commande</Label>
-              <Input
+              <Input aria-label="N° Commande"
                 className="h-8 text-xs"
                 readOnly
                 placeholder="Attribué à la création"
@@ -694,7 +696,7 @@ function CreateOrderDialog({ open, onClose }: { open: boolean; onClose: () => vo
             </div>
             <div className="space-y-1.5">
               <Label className="text-xs">Date</Label>
-              <Input
+              <Input aria-label="Date"
                 type="date"
                 className="h-8 text-xs"
                 value={form.order_date}
@@ -724,93 +726,10 @@ function CreateOrderDialog({ open, onClose }: { open: boolean; onClose: () => vo
   );
 }
 
-function DeliverDialog({
-  soId,
-  onClose,
-}: {
-  soId: string | null;
-  onClose: () => void;
-}) {
-  const { data: lines = [] } = useSoLines(soId || undefined);
-  const post = usePostDelivery();
-  const [qtys, setQtys] = useState<Record<string, string>>({});
-
-  const submit = async () => {
-    if (!soId) return;
-    const payload = lines
-      .map((l) => {
-        const row = l as { id: string; quantity: number; quantity_delivered: number };
-        const remaining = Number(row.quantity) - Number(row.quantity_delivered || 0);
-        const q = parseFloat(qtys[row.id] ?? String(remaining));
-        return { so_line_id: row.id, quantity: q };
-      })
-      .filter((x) => x.quantity > 0);
-    if (payload.length === 0) {
-      toast.error("Aucune quantité à livrer");
-      return;
-    }
-    await post.mutateAsync({ so_id: soId, lines: payload });
-    onClose();
-  };
-
-  return (
-    <Dialog open={!!soId} onOpenChange={onClose}>
-      <DialogContent className="max-w-xl">
-        <DialogHeader>
-          <DialogTitle className="text-sm">Enregistrer la livraison</DialogTitle>
-        </DialogHeader>
-        {lines.length === 0 ? (
-          <p className="text-xs text-muted-foreground py-4">
-            Cette commande n'a pas de lignes — créez-les d'abord avant de livrer.
-          </p>
-        ) : (
-          <div className="space-y-2 max-h-80 overflow-auto">
-            {lines.map((l) => {
-              const row = l as {
-                id: string;
-                description: string | null;
-                quantity: number;
-                quantity_delivered: number;
-              };
-              const remaining = Number(row.quantity) - Number(row.quantity_delivered || 0);
-              return (
-                <div
-                  key={row.id}
-                  className="flex items-center gap-2 p-2 border border-border rounded text-xs"
-                >
-                  <div className="flex-1 min-w-0">
-                    <div className="font-medium truncate">{row.description || "—"}</div>
-                    <div className="text-[10px] text-muted-foreground">
-                      Commandé {fmt(row.quantity)} · Livré {fmt(row.quantity_delivered || 0)} ·
-                      Reste {fmt(remaining)}
-                    </div>
-                  </div>
-                  <Input
-                    type="number"
-                    className="h-7 w-24 text-xs"
-                    placeholder={String(remaining)}
-                    value={qtys[row.id] ?? ""}
-                    onChange={(e) => setQtys((q) => ({ ...q, [row.id]: e.target.value }))}
-                  />
-                </div>
-              );
-            })}
-          </div>
-        )}
-        <DialogFooter>
-          <Button variant="outline" size="sm" className="text-xs" onClick={onClose}>
-            Annuler
-          </Button>
-          <Button size="sm" className="text-xs" onClick={submit} disabled={post.isPending}>
-            {post.isPending ? <Loader2 className="w-3 h-3 animate-spin" /> : "Livrer"}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
+export { SalesDeliveryDialog as DeliverDialog } from "@/components/SalesDeliveryDialog";
 
 export default function SalesTransactions() {
+  const navigate = useNavigate();
   const { data: quotations = [], isLoading: loadingQt } = useQuotations();
   const { data: orders = [], isLoading: loadingSo } = useSalesOrders();
   const { data: deliveries = [], isLoading: loadingDn } = useDeliveryNotes();
@@ -828,11 +747,12 @@ export default function SalesTransactions() {
   const [overrideReason, setOverrideReason] = useState("");
   const { data: myAccess } = useMyAccess();
   const canOverride = (myAccess?.permissions ?? []).includes("sales.credit_override");
+  const deliveryTrigger = useRef<HTMLButtonElement | null>(null);
   const [deliverSoId, setDeliverSoId] = useState<string | null>(null);
   const [salesView, setSalesView] = useState<SalesView>(null);
   const salesViewTrigger = useRef<HTMLButtonElement | null>(null);
-  const openSalesView = (view: NonNullable<SalesView>, trigger: HTMLButtonElement | null = null) => {
-    salesViewTrigger.current = trigger;
+  const openSalesView = (view: NonNullable<SalesView>, trigger?: HTMLButtonElement | null) => {
+    if (trigger !== undefined) salesViewTrigger.current = trigger;
     setSalesView(view);
   };
   const [returnDn, setReturnDn] = useState<any | null>(null);
@@ -843,9 +763,9 @@ export default function SalesTransactions() {
   const [selSo, setSelSo] = useState<Set<string>>(new Set());
   const [selDn, setSelDn] = useState<Set<string>>(new Set());
   const flip = (set: Set<string>, id: string) => { const n = new Set(set); if (n.has(id)) n.delete(id); else n.add(id); return n; };
-  const runBulk = (action: Parameters<typeof bulk.mutate>[0]["action"], ids: string[], question: string, clear: () => void) => {
+  const runBulk = async (action: Parameters<typeof bulk.mutate>[0]["action"], ids: string[], question: string, clear: () => void) => {
     if (ids.length === 0) return;
-    if (window.confirm(question)) bulk.mutate({ action, ids }, { onSuccess: clear });
+    if ((await appConfirm(question))) bulk.mutate({ action, ids }, { onSuccess: clear });
   };
   const deleteOrder = useDeleteSalesOrder();
   const [confirmInvoiceDnId, setConfirmInvoiceDnId] = useState<string | null>(null);
@@ -947,6 +867,45 @@ export default function SalesTransactions() {
   const canDeliver = perms?.canDeliver;
   const canInvoice = perms?.canInvoice;
   const noSalesRole = perms && !perms.isAdmin && (perms.roles?.length ?? 0) === 0;
+  const currentSalesView = salesView && { ...salesView, doc: (salesView.kind === "qt" ? quotations : salesView.kind === "so" ? orders : deliveries).find(doc => doc.id === salesView.doc.id) ?? salesView.doc };
+  const renderSalesGuide = (view: NonNullable<SalesView>) => {
+    const { kind, doc } = view;
+    let next = "Cette pièce reste consultable avec ses documents associés.";
+    let action: React.ReactNode;
+    let related: React.ReactNode;
+    if (kind === "qt") {
+      const linked = orders.filter(order => order.quotation_id === doc.id);
+      related = linked.length ? linked.map(order => <Button key={order.id} variant="link" className="p-0 text-xs" onClick={() => openSalesView({ kind: "so", doc: order })}>Ouvrir la commande {order.so_number}</Button>) : undefined;
+      if (OPEN_QUOTE.has(doc.status)) {
+        next = canConfirm ? "Créez une commande brouillon avec les quantités restant à commander ; elle devra ensuite être confirmée." : "Un utilisateur habilité peut créer la commande client.";
+        if (canConfirm) action = <Button size="sm" onClick={() => setConfirmConvertId(doc.id)}>Créer la commande client</Button>;
+      } else if (doc.status === "expired") next = "Ce devis est expiré ; établissez un nouveau devis pour poursuivre.";
+      else if (doc.status === "converted") next = "Consultez la commande créée et son état de confirmation.";
+    } else if (kind === "so") {
+      const quote = quotations.find(quote => quote.id === doc.quotation_id);
+      const linked = deliveries.filter(delivery => delivery.so_id === doc.id);
+      related = quote || linked.length ? <>{quote && <Button variant="link" className="p-0 text-xs" onClick={() => openSalesView({ kind: "qt", doc: quote })}>Ouvrir le devis {quote.quote_number}</Button>}{linked.map(delivery => <Button key={delivery.id} variant="link" className="p-0 text-xs" onClick={() => openSalesView({ kind: "dn", doc: delivery })}>Ouvrir la livraison {delivery.dn_number}</Button>)}</> : undefined;
+      if (doc.status === "draft") {
+        next = canConfirm ? "Confirmez la commande pour permettre sa livraison ; la limite de crédit sera contrôlée." : "Un utilisateur habilité doit confirmer la commande.";
+        if (canConfirm) action = <Button size="sm" onClick={() => setConfirmSoId(doc.id)}>Confirmer la commande</Button>;
+      } else if (["confirmed", "partially_delivered"].includes(doc.status)) {
+        next = canDeliver ? "Enregistrez les quantités réellement livrées au client." : "Un utilisateur habilité peut enregistrer la livraison.";
+        if (canDeliver) action = <Button size="sm" onClick={(event) => { deliveryTrigger.current = event.currentTarget; setDeliverSoId(doc.id); }}>Enregistrer une livraison</Button>;
+      } else if (doc.status === "delivered") next = "Consultez les livraisons et leurs factures associées.";
+    } else {
+      const order = orders.find(order => order.id === doc.so_id);
+      if (order) related = <Button variant="link" className="p-0 text-xs" onClick={() => openSalesView({ kind: "so", doc: order })}>Ouvrir la commande {order.so_number}</Button>;
+      if (doc.ar_invoice_id) {
+        next = "Ouvrez la facture associée pour vérifier son état ; une facture préparée doit encore être émise.";
+        action = <Button asChild size="sm"><Link to={`/receivables/transactions?invoice=${encodeURIComponent(doc.ar_invoice_id)}`}>Ouvrir la facture</Link></Button>;
+      } else if (doc.status === "completed") {
+        next = canInvoice ? "Préparez la facture brouillon ; les codes TVA seront vérifiés avant son émission." : "Un utilisateur habilité peut préparer la facture.";
+        if (canInvoice) action = <Button size="sm" onClick={() => setConfirmInvoiceDnId(doc.id)}>Préparer la facture</Button>;
+      }
+    }
+    if (doc.status === "cancelled") { next = "Aucune action de progression n'est attendue pour cette pièce annulée."; action = undefined; }
+    return <BusinessProcessGuide status={salesStatusLabel[doc.status] ?? doc.status} next={next} action={action} related={related} />;
+  };
 
   const customerName = customerId
     ? customers.find((c) => c.id === customerId)?.name ?? "—"
@@ -1006,7 +965,7 @@ export default function SalesTransactions() {
           { key: "customer", header: "Client" },
           { key: "soRef", header: "Commande" },
           { key: "status", header: "Statut" },
-          { key: "invoiced", header: "Facturé" },
+          { key: "invoiced", header: "Facture préparée" },
         ],
         `deliveries-${dateFrom}-${dateTo}`
       );
@@ -1037,7 +996,7 @@ export default function SalesTransactions() {
       deliveries: [
         { key: "id", header: "Bon de livraison" }, { key: "date", header: "Date" },
         { key: "customer", header: "Client" }, { key: "soRef", header: "Commande" },
-        { key: "status", header: "Statut" }, { key: "invoiced", header: "Facturé" },
+        { key: "status", header: "Statut" }, { key: "invoiced", header: "Facture préparée" },
       ],
     };
     const rows = rowsByTab[activeTab];
@@ -1062,13 +1021,13 @@ export default function SalesTransactions() {
       />
       <GuidanceBanner
         title="Transactions de vente"
-        description="Cycle Quote → SO → Delivery → Facture avec actions sécurisées par rôle."
+        description="Devis → Commande client → Livraison → Facture → Encaissement. Chaque étape respecte vos droits."
       />
 
       {noSalesRole && (
-        <Card className="border-amber-500/30 bg-amber-500/5 mb-4">
+        <Card className="border-warning/30 bg-warning/5 mb-4">
           <CardContent className="p-3 flex items-start gap-2">
-            <Lock className="w-4 h-4 text-amber-700 mt-0.5" />
+            <Lock className="w-4 h-4 text-warning mt-0.5" />
             <p className="text-xs text-muted-foreground">
               Lecture seule — aucun rôle Sales attribué. Demandez à un administrateur dans{" "}
               <strong>Paramètres → Utilisateurs</strong>.
@@ -1139,7 +1098,7 @@ export default function SalesTransactions() {
         <CardContent className="p-3 flex flex-wrap items-end gap-3">
           <div>
             <Label className="text-[10px] uppercase text-muted-foreground">Du</Label>
-            <Input
+            <Input aria-label="Du"
               type="date"
               value={dateFrom}
               onChange={(e) => setDateFrom(e.target.value)}
@@ -1148,7 +1107,7 @@ export default function SalesTransactions() {
           </div>
           <div>
             <Label className="text-[10px] uppercase text-muted-foreground">Au</Label>
-            <Input
+            <Input aria-label="Au"
               type="date"
               value={dateTo}
               onChange={(e) => setDateTo(e.target.value)}
@@ -1157,10 +1116,10 @@ export default function SalesTransactions() {
           </div>
           <div className="min-w-[200px]">
             <Label className="text-[10px] uppercase text-muted-foreground">Client</Label>
-            <select
+            <select aria-label="Client"
               value={customerId}
               onChange={(e) => setCustomerId(e.target.value)}
-              className="h-8 text-xs w-full border border-border rounded-md bg-background px-2"
+              className="min-w-0 max-w-full h-8 text-xs w-full border border-border rounded-md bg-background px-2"
             >
               <option value="">Tous les clients</option>
               {customers.map((c) => (
@@ -1191,15 +1150,15 @@ export default function SalesTransactions() {
         <TabsList className="mb-4">
           <TabsTrigger value="quotations" className="gap-1.5">
             <FileText className="w-3.5 h-3.5" />
-            Quotations ({fQuotations.length})
+            Devis ({fQuotations.length})
           </TabsTrigger>
           <TabsTrigger value="orders" className="gap-1.5">
             <ShoppingBag className="w-3.5 h-3.5" />
-            Sales Orders ({fOrders.length})
+            Commandes ({fOrders.length})
           </TabsTrigger>
           <TabsTrigger value="deliveries" className="gap-1.5">
             <Truck className="w-3.5 h-3.5" />
-            Deliveries ({fDeliveries.length})
+            Livraisons ({fDeliveries.length})
           </TabsTrigger>
           <TabsTrigger value="returns" className="gap-1.5">
             <Truck className="w-3.5 h-3.5 rotate-180" />
@@ -1265,16 +1224,16 @@ export default function SalesTransactions() {
                 <Table mobileColumns={mobileColumns.quotations} aria-label="Devis de vente">
                   <TableHeader>
                     <TableRow className="bg-muted/30">
-                      <TableCell className="w-8"><input type="checkbox" aria-label="Sélectionner tous les devis" className="rounded border-input"
+                      <TableHead className="w-8"><input type="checkbox" aria-label="Sélectionner tous les devis" className="rounded border-input"
                         checked={qtTable.pagedData.length > 0 && qtTable.pagedData.every((q) => selQt.has(q.quoteId))}
-                        onChange={(e) => setSelQt(e.target.checked ? new Set(qtTable.pagedData.map((q) => q.quoteId)) : new Set())} /></TableCell>
+                        onChange={(e) => setSelQt(e.target.checked ? new Set(qtTable.pagedData.map((q) => q.quoteId)) : new Set())} /></TableHead>
                       <SortableHead label="N° de devis" sortKey="id" sort={qtTable.sort} onSort={qtTable.toggleSort} />
                       <SortableHead label="Date" sortKey="date" sort={qtTable.sort} onSort={qtTable.toggleSort} />
                       <SortableHead label="Client" sortKey="customer" sort={qtTable.sort} onSort={qtTable.toggleSort} />
                       <SortableHead label="Total TTC (XOF)" sortKey="total" sort={qtTable.sort} onSort={qtTable.toggleSort} className="text-right" />
                       <SortableHead label="Valid Until" sortKey="validUntil" sort={qtTable.sort} onSort={qtTable.toggleSort} />
                       <SortableHead label="Statut" sortKey="status" sort={qtTable.sort} onSort={qtTable.toggleSort} />
-                      <TableCell className="text-[11px] font-medium text-muted-foreground">Actions</TableCell>
+                      <TableHead className="text-[11px] font-medium text-muted-foreground">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -1290,7 +1249,7 @@ export default function SalesTransactions() {
                         <TableCell className="text-muted-foreground">{q.validUntil}</TableCell>
                         <TableCell>
                           <Badge className={`text-[10px] ${statusStyle(q.status)}`} variant="outline">
-                            {q.status}
+                            {salesStatusLabel[q.status] ?? q.status}
                           </Badge>
                         </TableCell>
                         <TableCell onClick={(e) => e.stopPropagation()}>
@@ -1299,10 +1258,10 @@ export default function SalesTransactions() {
                             <>
                               <Button size="sm" variant="ghost" className="h-6 text-[10px]" onClick={() => setEditTarget({ kind: "qt", doc: q.raw })}>Modifier</Button>
                               <Button size="sm" variant="ghost" className="h-6 text-[10px] text-destructive" disabled={deleteQuote.isPending}
-                                onClick={() => { if (window.confirm(`Supprimer le devis ${q.id} ?`)) deleteQuote.mutate(q.quoteId); }}>Supprimer</Button>
+                                onClick={async () => { if ((await appConfirm(`Supprimer le devis ${q.id} ?`))) deleteQuote.mutate(q.quoteId); }}>Supprimer</Button>
                             </>
                           )}
-                          {q.status !== "converted" && q.status !== "expired" ? (
+                          {OPEN_QUOTE.has(q.status) ? (
                             canConfirm ? (
                               <Button
                                 size="sm"
@@ -1311,12 +1270,12 @@ export default function SalesTransactions() {
                                 onClick={() => setConfirmConvertId(q.quoteId)}
                               >
                                 <ArrowRight className="w-3 h-3" />
-                                Convertir → SO
+                                Créer la commande client
                               </Button>
                             ) : (
                               <Badge variant="outline" className="text-[10px] gap-1" role="img" aria-label={`Action verrouillée — ${SALES_ROLE_HINTS.confirm}`} title={SALES_ROLE_HINTS.confirm}>
                                 <Lock className="w-3 h-3" />
-                                RBAC
+                                Confirmation réservée
                               </Badge>
                             )
                           ) : (
@@ -1403,16 +1362,16 @@ export default function SalesTransactions() {
                 <Table mobileColumns={mobileColumns.orders} aria-label="Commandes de vente">
                   <TableHeader>
                     <TableRow className="bg-muted/30">
-                      <TableCell className="w-8"><input type="checkbox" aria-label="Sélectionner toutes les commandes" className="rounded border-input"
+                      <TableHead className="w-8"><input type="checkbox" aria-label="Sélectionner toutes les commandes" className="rounded border-input"
                         checked={soTable.pagedData.length > 0 && soTable.pagedData.every((o) => selSo.has(o.soId))}
-                        onChange={(e) => setSelSo(e.target.checked ? new Set(soTable.pagedData.map((o) => o.soId)) : new Set())} /></TableCell>
+                        onChange={(e) => setSelSo(e.target.checked ? new Set(soTable.pagedData.map((o) => o.soId)) : new Set())} /></TableHead>
                       <SortableHead label="SO #" sortKey="id" sort={soTable.sort} onSort={soTable.toggleSort} />
                       <SortableHead label="Date" sortKey="date" sort={soTable.sort} onSort={soTable.toggleSort} />
                       <SortableHead label="Client" sortKey="customer" sort={soTable.sort} onSort={soTable.toggleSort} />
                       <SortableHead label="Réf. devis" sortKey="qtRef" sort={soTable.sort} onSort={soTable.toggleSort} />
                       <SortableHead label="Total TTC (XOF)" sortKey="total" sort={soTable.sort} onSort={soTable.toggleSort} className="text-right" />
                       <SortableHead label="Statut" sortKey="status" sort={soTable.sort} onSort={soTable.toggleSort} />
-                      <TableCell className="text-[11px] font-medium text-muted-foreground">Actions</TableCell>
+                      <TableHead className="text-[11px] font-medium text-muted-foreground">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -1428,7 +1387,7 @@ export default function SalesTransactions() {
                         <TableCell className="text-right font-mono">{fmt(Number((so as { total_ttc?: number }).total_ttc ?? so.total))}</TableCell>
                         <TableCell>
                           <Badge className={`text-[10px] ${statusStyle(so.status)}`} variant="outline">
-                            {so.status}
+                            {salesStatusLabel[so.status] ?? so.status}
                           </Badge>
                         </TableCell>
                         <TableCell onClick={(e) => e.stopPropagation()}>
@@ -1439,7 +1398,7 @@ export default function SalesTransactions() {
                                   <Button size="sm" variant="ghost" className="h-6 text-[10px]" onClick={() => setEditTarget({ kind: "so", doc: so.raw })}>Modifier</Button>
                                 )}
                                 <Button size="sm" variant="ghost" className="h-6 text-[10px] text-destructive" disabled={deleteOrder.isPending}
-                                  onClick={() => { if (window.confirm(`Supprimer la commande ${so.id} ?` + (so.raw.quotation_id ? " Les quantités reviennent au devis." : ""))) deleteOrder.mutate(so.soId); }}>Supprimer</Button>
+                                  onClick={async () => { if ((await appConfirm(`Supprimer la commande ${so.id} ?` + (so.raw.quotation_id ? " Les quantités reviennent au devis." : "")))) deleteOrder.mutate(so.soId); }}>Supprimer</Button>
                               </>
                             )}
                             {so.status === "draft" &&
@@ -1456,7 +1415,7 @@ export default function SalesTransactions() {
                               ) : (
                                 <Badge variant="outline" className="text-[10px] gap-1" role="img" aria-label={`Action verrouillée — ${SALES_ROLE_HINTS.confirm}`} title={SALES_ROLE_HINTS.confirm}>
                                   <Lock className="w-3 h-3" />
-                                  RBAC
+                                  Confirmation réservée
                                 </Badge>
                               ))}
                             {(so.status === "confirmed" || so.status === "partially_delivered") &&
@@ -1465,7 +1424,7 @@ export default function SalesTransactions() {
                                   size="sm"
                                   variant="ghost"
                                   className="h-6 text-[10px] gap-1"
-                                  onClick={() => setDeliverSoId(so.soId)}
+                                  onClick={(event) => { deliveryTrigger.current = event.currentTarget; setDeliverSoId(so.soId); }}
                                 >
                                   <Truck className="w-3 h-3" />
                                   Livrer
@@ -1473,7 +1432,7 @@ export default function SalesTransactions() {
                               ) : (
                                 <Badge variant="outline" className="text-[10px] gap-1" role="img" aria-label={`Action verrouillée — ${SALES_ROLE_HINTS.deliver}`} title={SALES_ROLE_HINTS.deliver}>
                                   <Lock className="w-3 h-3" />
-                                  RBAC
+                                  Livraison réservée
                                 </Badge>
                               ))}
                           </div>
@@ -1504,11 +1463,11 @@ export default function SalesTransactions() {
                 return (
                   <BulkBar count={choix.length} onClear={() => setSelDn(new Set())}>
                     <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => exportToCSV(choix.map((d) => ({ numero: d.id, commande: d.soRef, date: d.date, client: d.customer, statut: d.status, facture: d.invoiced ? "oui" : "non" })),
-                      [{ key: "numero", header: "N° livraison" }, { key: "commande", header: "Commande" }, { key: "date", header: "Date" }, { key: "client", header: "Client" }, { key: "statut", header: "Statut" }, { key: "facture", header: "Facturée" }], "livraisons-selection")}>Exporter la sélection</Button>
+                      [{ key: "numero", header: "N° livraison" }, { key: "commande", header: "Commande" }, { key: "date", header: "Date" }, { key: "client", header: "Client" }, { key: "statut", header: "Statut" }, { key: "facture", header: "Facture préparée" }], "livraisons-selection")}>Exporter la sélection</Button>
                     {canInvoice && aFacturer.length > 0 && (
                       <Button size="sm" variant="outline" className="h-7 text-xs" disabled={bulk.isPending}
                         onClick={() => runBulk("invoiceDeliveries", aFacturer, `Préparer ${aFacturer.length} facture(s) brouillon ?`, () => setSelDn(new Set()))}>
-                        Facturer ({aFacturer.length})
+                        Préparer les factures ({aFacturer.length})
                       </Button>
                     )}
                   </BulkBar>
@@ -1553,15 +1512,15 @@ export default function SalesTransactions() {
                 <Table mobileColumns={mobileColumns.deliveries} aria-label="Livraisons de vente">
                   <TableHeader>
                     <TableRow className="bg-muted/30">
-                      <TableCell className="w-8"><input type="checkbox" aria-label="Sélectionner toutes les livraisons" className="rounded border-input"
+                      <TableHead className="w-8"><input type="checkbox" aria-label="Sélectionner toutes les livraisons" className="rounded border-input"
                         checked={dnTable.pagedData.length > 0 && dnTable.pagedData.every((d) => selDn.has(d.dnId))}
-                        onChange={(e) => setSelDn(e.target.checked ? new Set(dnTable.pagedData.map((d) => d.dnId)) : new Set())} /></TableCell>
+                        onChange={(e) => setSelDn(e.target.checked ? new Set(dnTable.pagedData.map((d) => d.dnId)) : new Set())} /></TableHead>
                       <SortableHead label="DN #" sortKey="id" sort={dnTable.sort} onSort={dnTable.toggleSort} />
                       <SortableHead label="SO Ref" sortKey="soRef" sort={dnTable.sort} onSort={dnTable.toggleSort} />
                       <SortableHead label="Date" sortKey="date" sort={dnTable.sort} onSort={dnTable.toggleSort} />
                       <SortableHead label="Client" sortKey="customer" sort={dnTable.sort} onSort={dnTable.toggleSort} />
                       <SortableHead label="Statut" sortKey="status" sort={dnTable.sort} onSort={dnTable.toggleSort} />
-                      <TableCell className="text-[11px] font-medium text-muted-foreground">Actions</TableCell>
+                      <TableHead className="text-[11px] font-medium text-muted-foreground">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -1576,7 +1535,7 @@ export default function SalesTransactions() {
                         <TableCell className="font-medium">{d.customer}</TableCell>
                         <TableCell>
                           <Badge className={`text-[10px] ${statusStyle(d.status)}`} variant="outline">
-                            {d.status}
+                            {salesStatusLabel[d.status] ?? d.status}
                           </Badge>
                         </TableCell>
                         <TableCell onClick={(e) => e.stopPropagation()}>
@@ -1585,10 +1544,7 @@ export default function SalesTransactions() {
                             <Button size="sm" variant="ghost" className="h-6 text-[10px]" onClick={() => setReturnDn(d.raw)}>Retour</Button>
                           )}
                           {d.invoiced ? (
-                            <Badge variant="outline" className="text-[10px] gap-1">
-                              <Receipt className="w-3 h-3" />
-                              Facturé
-                            </Badge>
+                            <Button asChild size="sm" variant="outline" className="h-auto text-xs"><Link to={`/receivables/transactions?invoice=${encodeURIComponent(d.raw.ar_invoice_id!)}`}>Ouvrir la facture</Link></Button>
                           ) : d.status === "completed" ? (
                             canInvoice ? (
                               <Button
@@ -1598,12 +1554,12 @@ export default function SalesTransactions() {
                                 onClick={() => setConfirmInvoiceDnId(d.dnId)}
                               >
                                 <Receipt className="w-3 h-3" />
-                                Facturer
+                                Préparer la facture
                               </Button>
                             ) : (
                               <Badge variant="outline" className="text-[10px] gap-1" role="img" aria-label={`Action verrouillée — ${SALES_ROLE_HINTS.invoice}`} title={SALES_ROLE_HINTS.invoice}>
                                 <Lock className="w-3 h-3" />
-                                RBAC
+                                Préparation réservée
                               </Badge>
                             )
                           ) : (
@@ -1642,18 +1598,18 @@ export default function SalesTransactions() {
 
       <CreateQuotationDialog open={showNewQuote} onClose={() => setShowNewQuote(false)} />
       <CreateOrderDialog open={showNewOrder} onClose={() => setShowNewOrder(false)} />
-      <DeliverDialog soId={deliverSoId} onClose={() => setDeliverSoId(null)} />
-      <SalesDocDialog view={salesView} onClose={() => setSalesView(null)} returnFocusRef={salesViewTrigger} />
+      <SalesDeliveryDialog returnFocusRef={deliveryTrigger} soId={deliverSoId} onClose={() => setDeliverSoId(null)} />
+      <SalesDocDialog view={currentSalesView} guide={currentSalesView ? renderSalesGuide(currentSalesView) : undefined} onClose={() => setSalesView(null)} returnFocusRef={salesViewTrigger} />
       <ReturnDialog dn={returnDn} onClose={() => setReturnDn(null)} />
       <EditSalesDocDialog target={editTarget} onClose={() => setEditTarget(null)} />
 
       <AlertDialog open={!!confirmConvertId} onOpenChange={(o) => !o && setConfirmConvertId(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Convertir ce devis en commande ?</AlertDialogTitle>
+            <AlertDialogTitle>Créer la commande client ?</AlertDialogTitle>
             <AlertDialogDescription>
-              Une nouvelle commande de vente sera créée avec les mêmes lignes. Le devis sera marqué
-              comme converti.
+              Une commande brouillon sera créée avec les quantités restant à commander.
+              Confirmez ensuite cette commande avant d'enregistrer sa livraison.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -1664,7 +1620,7 @@ export default function SalesTransactions() {
                 setConfirmConvertId(null);
               }}
             >
-              {convert.isPending ? <Loader2 className="w-3 h-3 animate-spin" /> : "Convertir"}
+              {convert.isPending ? <Loader2 className="w-3 h-3 animate-spin" /> : "Créer la commande client"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -1675,7 +1631,7 @@ export default function SalesTransactions() {
           <AlertDialogHeader>
             <AlertDialogTitle>Confirmer cette commande ?</AlertDialogTitle>
             <AlertDialogDescription>
-              La commande passera au statut « confirmed » et pourra être livrée. La limite de crédit du client
+              La commande sera confirmée et pourra être livrée. La limite de crédit du client
               est contrôlée : au-delà, seul un utilisateur habilité peut confirmer, en donnant un motif.
             </AlertDialogDescription>
           </AlertDialogHeader>
@@ -1723,21 +1679,22 @@ export default function SalesTransactions() {
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Générer la facture client ?</AlertDialogTitle>
+            <AlertDialogTitle>Préparer la facture client ?</AlertDialogTitle>
             <AlertDialogDescription>
-              Une facture AR sera créée à partir de cette livraison et reliée à la commande
-              d'origine.
+              Une facture brouillon sera préparée à partir de cette livraison et reliée à la commande
+              d'origine. Vérifiez ses codes TVA, puis émettez-la depuis les comptes clients.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Annuler</AlertDialogCancel>
             <AlertDialogAction
               onClick={async () => {
-                if (confirmInvoiceDnId) await invoice.mutateAsync(confirmInvoiceDnId);
+                const invoiceId = confirmInvoiceDnId ? await invoice.mutateAsync(confirmInvoiceDnId) : null;
                 setConfirmInvoiceDnId(null);
+                if (typeof invoiceId === "string") navigate(`/receivables/transactions?invoice=${encodeURIComponent(invoiceId)}`);
               }}
             >
-              {invoice.isPending ? <Loader2 className="w-3 h-3 animate-spin" /> : "Facturer"}
+              {invoice.isPending ? <Loader2 className="w-3 h-3 animate-spin" /> : "Préparer la facture"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

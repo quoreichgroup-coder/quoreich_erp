@@ -1,3 +1,4 @@
+import { Table } from "@/components/ui/table";
 import { useState } from "react";
 import { AlertTriangle, CheckCircle2, Loader2, ShieldAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -93,7 +94,7 @@ export function PostingAccountsPanel({ modules }: { modules?: string[] }) {
           </p>
           {data.canEdit ? (
             <div className="flex flex-wrap items-center gap-2">
-              <label className="sr-only" htmlFor="framework-select">Référentiel comptable</label>
+              <label className="block sr-only" htmlFor="framework-select">Référentiel comptable</label>
               <select
                 id="framework-select"
                 value={framework}
@@ -115,7 +116,7 @@ export function PostingAccountsPanel({ modules }: { modules?: string[] }) {
       )}
 
       <div className="overflow-x-auto">
-        <table className="w-full text-xs">
+        <Table aria-label="Comptes de comptabilisation" className="w-full text-xs">
           <thead>
             <tr className="border-b border-border text-left text-muted-foreground">
               <th className="py-2 pr-3 font-medium">Module</th>
@@ -134,7 +135,7 @@ export function PostingAccountsPanel({ modules }: { modules?: string[] }) {
                   <p className="text-muted-foreground">{r.description}</p>
                 </td>
                 <td className="py-2 pr-3">
-                  <label className="sr-only" htmlFor={`account-${r.roleCode}`}>Compte pour {r.label}</label>
+                  <label className="block sr-only" htmlFor={`account-${r.roleCode}`}>Compte pour {r.label}</label>
                   <select
                     id={`account-${r.roleCode}`}
                     value={r.glAccountId ?? ""}
@@ -159,7 +160,7 @@ export function PostingAccountsPanel({ modules }: { modules?: string[] }) {
               </tr>
             ))}
           </tbody>
-        </table>
+        </Table>
       </div>
 
       {!data.canEdit && (

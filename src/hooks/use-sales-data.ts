@@ -1,3 +1,4 @@
+import { INVENTORY_QUERY_KEYS } from "@/lib/inventory-cache";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { moduleCan, useMyAccess } from "@/hooks/use-my-access";
 import { supabase } from "@/integrations/supabase/client";
@@ -5,6 +6,13 @@ import { useTenantId } from "@/hooks/use-tenant";
 import { toast } from "sonner";
 import { useTenantRoleMembers } from "@/hooks/use-role-members";
 import { apiGet, apiPost, apiPut, isApiEnabled } from "@/api/client";
+import { useInventoryRows } from "@/hooks/use-inventory-read";
+
+/** Sales reads its own delivery lookup; no Inventory module permission is needed. */
+export function useSalesDeliveryWarehouses() {
+  return useInventoryRows<{ id: string; code: string; name: string }>({ key: "sales-delivery-warehouses", table: "warehouses",
+    endpoint: "/api/v1/sales/warehouses", select: "id, code, name", filters: [["status", "eq", "active"]], order: [["code"], ["id"]] });
+}
 
 // ===== Types =====
 export interface Quotation {
@@ -79,7 +87,7 @@ export function useQuotations() {
     queryFn: async () => {
       const { data, error } = isApiEnabled() ? { data: await apiGet<any[]>("/api/v1/sales/quotations"), error: null } : await supabase
         .from("quotations")
-        .select("*, customer:customers(name)")
+        .select("*, customer:customers(name, address, tax_id)")
         .eq("tenant_id", tenantId!)
         .order("created_at", { ascending: false });
       if (error) throw error;
@@ -96,7 +104,7 @@ export function useSalesOrders() {
     queryFn: async () => {
       const { data, error } = isApiEnabled() ? { data: await apiGet<any[]>("/api/v1/sales/orders"), error: null } : await supabase
         .from("sales_orders")
-        .select("*, customer:customers(name), quotation:quotations(quote_number)")
+        .select("*, customer:customers(name, address, tax_id), quotation:quotations(quote_number)")
         .eq("tenant_id", tenantId!)
         .order("created_at", { ascending: false });
       if (error) throw error;
@@ -133,7 +141,7 @@ export interface SalesLine {
   tax_code?: { code: string } | null;
 }
 
-const LINE_SELECT = "*, tax_code:tax_codes(code)";
+const LINE_SELECT = "*, tax_code:tax_codes(code, rate)";
 
 export function useQuoteLines(quoteId?: string) {
   return useQuery({
@@ -189,7 +197,7 @@ export function useDeliveryNotes() {
     queryFn: async () => {
       const { data, error } = isApiEnabled() ? { data: await apiGet<any[]>("/api/v1/sales/deliveries"), error: null } : await supabase
         .from("delivery_notes")
-        .select("*, customer:customers(name), sales_order:sales_orders(so_number)")
+        .select("*, customer:customers(name, address, tax_id), sales_order:sales_orders(so_number)")
         .eq("tenant_id", tenantId!)
         .order("created_at", { ascending: false });
       if (error) throw error;
@@ -520,7 +528,7 @@ export function useCustomerReturns() {
   });
 }
 
-const RETURN_KEYS = ["customer-returns", "delivery-notes", "dn-lines", "ar-invoices", "ar-credit-notes", "ar-payments", "customer-credits"];
+const RETURN_KEYS = [...INVENTORY_QUERY_KEYS, "customer-returns", "delivery-notes", "dn-lines", "ar-invoices", "ar-credit-notes", "ar-payments", "customer-credits"];
 
 export function useCreateCustomerReturn() {
   const qc = useQueryClient();
@@ -591,7 +599,7 @@ export function usePostDelivery() {
   return useMutation({
     mutationFn: async (input: {
       so_id: string;
-      lines: Array<{ so_line_id: string; quantity: number }>;
+      lines: Array<{ so_line_id: string; quantity: number; warehouse_id?: string | null }>;
     }) => {
       const { data, error } = await salesRpc("post_delivery", {
         _so_id: input.so_id,
@@ -605,6 +613,7 @@ export function usePostDelivery() {
       qc.invalidateQueries({ queryKey: ["sales-orders"] });
       qc.invalidateQueries({ queryKey: ["delivery-notes"] });
       qc.invalidateQueries({ queryKey: ["so-lines"] });
+      for (const key of INVENTORY_QUERY_KEYS) qc.invalidateQueries({ queryKey: [key] });
       toast.success("Livraison enregistrée");
     },
     onError: (e: Error) => toast.error(e.message),

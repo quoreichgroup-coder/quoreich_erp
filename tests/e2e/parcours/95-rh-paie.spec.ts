@@ -51,7 +51,7 @@ test("RH et paie : règles confirmées, référentiels, salarié, cycle approuv�
 
   obs.etape("règles de paie de la société, puis confirmation");
   await page.goto("/hr/settings");
-  const regles = page.getByRole("region", { name: "Barèmes de paie par pays" });
+  const regles = page.getByRole("region", { name: "Barèmes de paie par pays", exact: true });
   await expect(regles).toBeVisible();
   await page.waitForLoadState("networkidle");
   await regles.getByLabel("Code pays (ISO 3166-1 alpha-2)").fill("BF");

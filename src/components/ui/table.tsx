@@ -15,17 +15,35 @@ const MobileCellContext = React.createContext<MobileTableColumn | undefined>(und
 
 interface TableProps extends React.HTMLAttributes<HTMLTableElement> {
   mobileColumns?: readonly MobileTableColumn[];
+  /** False when the caller already provides a named, keyboard-accessible scroll region. */
+  scrollContainer?: boolean;
 }
 
 const Table = React.forwardRef<HTMLTableElement, TableProps>(
-  ({ className, mobileColumns, ...props }, ref) => (
+  ({ className, mobileColumns, scrollContainer = true, ...props }, ref) => {
+    const region = React.useRef<HTMLDivElement>(null);
+    const [scrollable, setScrollable] = React.useState(false);
+    React.useLayoutEffect(() => {
+      const element = region.current;
+      if (!element) return;
+      const measure = () => setScrollable(element.scrollWidth > element.clientWidth + 1 || element.scrollHeight > element.clientHeight + 1);
+      measure();
+      const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+      observer?.observe(element);
+      if (element.firstElementChild) observer?.observe(element.firstElementChild);
+      window.addEventListener("resize", measure);
+      return () => { observer?.disconnect(); window.removeEventListener("resize", measure); };
+    });
+    const table = <table ref={ref} data-qerp-table="" role={mobileColumns ? "table" : undefined}
+      className={cn("w-full caption-bottom text-sm", mobileColumns && "max-md:block", className)} {...props} />;
+    return (
     <MobileColumnsContext.Provider value={mobileColumns}>
-      <div className={cn("relative w-full", mobileColumns ? "md:overflow-auto" : "overflow-auto")}>
-        <table ref={ref} role={mobileColumns ? "table" : undefined}
-          className={cn("w-full caption-bottom text-sm", mobileColumns && "max-md:block", className)} {...props} />
-      </div>
+      {scrollContainer ? <div ref={region} role="region" tabIndex={scrollable ? 0 : undefined} aria-label={props["aria-label"] ? `Défilement du tableau : ${props["aria-label"]}` : "Tableau de données défilant"}
+        className={cn("relative min-w-0 w-full max-w-full rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", mobileColumns ? "md:overflow-auto" : "overflow-auto")}>
+        {table}
+      </div> : table}
     </MobileColumnsContext.Provider>
-  ),
+  ); },
 );
 Table.displayName = "Table";
 

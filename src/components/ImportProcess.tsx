@@ -1,4 +1,8 @@
+import { INVENTORY_QUERY_KEYS } from "@/lib/inventory-cache";
+import { appConfirm } from "@/lib/app-dialogs";
+import { Table } from "@/components/ui/table";
 import { useState } from "react";
+import { useBaseCurrency } from "@/hooks/use-exchange-rates";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -31,7 +35,7 @@ async function check<T>(p: PromiseLike<{ data: T; error: unknown }>): Promise<T>
 
 function useInvalidate() {
   const qc = useQueryClient();
-  return () => { for (const k of ["import-files", "import-file-costs", "cost-comparison", "import-transfers", "consolidation-stock", "items", "purchase-orders", "import-settings", "landed-cost-rules", "shipment-timeline", "import-cost-report", "goods-receipts"]) qc.invalidateQueries({ queryKey: [k] }); };
+  return () => { for (const k of [...INVENTORY_QUERY_KEYS, "import-files", "import-file-costs", "cost-comparison", "import-transfers", "consolidation-stock", "items", "purchase-orders", "import-settings", "landed-cost-rules", "shipment-timeline", "import-cost-report", "goods-receipts"]) qc.invalidateQueries({ queryKey: [k] }); };
 }
 
 function useRun<I>(run: (i: I) => Promise<unknown>, success: (r: any) => string) {
@@ -41,6 +45,7 @@ function useRun<I>(run: (i: I) => Promise<unknown>, success: (r: any) => string)
 
 /** Actions du processus dans le détail d'un dossier. */
 export function ImportFileProcess({ file, editable }: { file: any; editable: boolean }) {
+  const base = useBaseCurrency();
   const id = file.id as string;
   const { data: warehouses = [] } = useWarehouses();
   const comparison = useQuery({
@@ -69,29 +74,29 @@ export function ImportFileProcess({ file, editable }: { file: any; editable: boo
   const [date, setDate] = useState(today());
   const transfer = useRun(async (stage: "ship" | "deliver") => isApiEnabled() ? apiPost(`${P}/import-files/${id}/transit`, { stage, date })
     : check(db.rpc("import_file_transit_transfer", { _file: id, _stage: stage, _date: date })),
-    (r) => `Transfert effectué : ${r.lines} article(s), ${fmt(r.value)} XOF`);
+    (r) => `Transfert effectué : ${r.lines} article(s), ${fmt(r.value)} ${base}`);
   const wh = (kind: string[]) => (warehouses as any[]).filter((w) => kind.includes(w.kind ?? "standard") && w.status !== "inactive");
   const select = (label: string, field: string, kinds: string[]) => (
     <div className="space-y-1"><Label className="text-xs" htmlFor={`imp-${field}`}>{label}</Label>
-      <select id={`imp-${field}`} className="h-8 px-2 rounded-md border border-input bg-background text-xs" value={file[field] ?? ""} disabled={!editable || setWarehouse.isPending}
+      <select id={`imp-${field}`} className="min-w-0 max-w-full h-8 px-2 rounded-md border border-input bg-background text-xs w-full sm:w-auto" value={file[field] ?? ""} disabled={!editable || setWarehouse.isPending}
         onChange={(e) => setWarehouse.mutate({ [field]: e.target.value || null })}>
         <option value="">—</option>{wh(kinds).map((w) => <option key={w.id} value={w.id}>{w.code} · {w.name}</option>)}</select></div>
   );
   return (
     <section className="space-y-3 border-t border-border pt-3" data-testid="import-process">
       <p className="text-xs font-medium">Processus d'importation</p>
-      <div className="flex flex-wrap items-end gap-3">
+      <div className="grid grid-cols-1 sm:flex sm:flex-wrap sm:items-end gap-3">
         {select("Magasin de consolidation", "consolidation_warehouse_id", ["consolidation"])}
         {select("Dépôt de transit", "transit_warehouse_id", ["transit"])}
         {select("Dépôt de destination", "destination_warehouse_id", ["standard"])}
       </div>
       {editable && (
-        <div className="flex flex-wrap items-end gap-2">
+        <div className="grid grid-cols-1 sm:flex sm:flex-wrap sm:items-end gap-2">
           <Button size="sm" variant="outline" className="h-8 text-xs" disabled={estimate.isPending} onClick={() => estimate.mutate(undefined)} data-testid="import-estimate">Appliquer les frais estimés</Button>
           <Button size="sm" variant="outline" className="h-8 text-xs" disabled={transportPo.isPending || !file.forwarder_id} title={file.forwarder_id ? "" : "Choisissez d'abord le transitaire"}
             onClick={() => transportPo.mutate(undefined)} data-testid="import-transport-po">Créer la commande de transport</Button>
           <div className="space-y-1"><Label className="text-xs" htmlFor="imp-transit-date">Date du transfert</Label>
-            <Input id="imp-transit-date" type="date" className="h-8 text-xs w-36" value={date} onChange={(e) => setDate(e.target.value)} /></div>
+            <Input id="imp-transit-date" type="date" className="h-8 text-xs w-full sm:w-36" value={date} onChange={(e) => setDate(e.target.value)} /></div>
           <Button size="sm" variant="outline" className="h-8 text-xs" disabled={receive.isPending} onClick={() => receive.mutate(undefined)} data-testid="import-receive"
             title="Une réception validée par commande du dossier, pour tout le reste à recevoir, dans le magasin de consolidation (sinon le dépôt de destination)">
             Réceptionner tout le dossier</Button>
@@ -101,15 +106,15 @@ export function ImportFileProcess({ file, editable }: { file: any; editable: boo
         </div>
       )}
       {(comparison.data ?? []).length > 0 && (
-        <table className="w-full text-xs" data-testid="import-cost-comparison">
+        <Table aria-label="Comparatif des frais estimés et réels" className="w-full text-xs" data-testid="import-cost-comparison">
           <thead className="text-muted-foreground"><tr><th className="text-left">Frais</th><th className="text-right">Estimé</th><th className="text-right">Réel</th><th className="text-right">Écart</th></tr></thead>
           <tbody>{(comparison.data ?? []).map((c) => (
             <tr key={c.cost_type_id} className="border-t border-border/50"><td>{c.label}</td><td className="text-right tabular-nums">{fmt(c.estimated)}</td>
               <td className="text-right tabular-nums">{fmt(c.actual)}</td><td className={`text-right tabular-nums ${Number(c.variance) > 0 ? "text-destructive" : ""}`}>{fmt(c.variance)}</td></tr>))}</tbody>
-        </table>
+        </Table>
       )}
       {(report.data ?? []).length > 0 && (
-        <table className="w-full text-xs" data-testid="import-cost-report">
+        <Table aria-label="Coût de revient par article" className="w-full text-xs" data-testid="import-cost-report">
           <caption className="text-left font-medium pb-1">Coût de revient par article</caption>
           <thead className="text-muted-foreground"><tr><th className="text-left">Article</th><th className="text-right">Quantité</th><th className="text-right">Valeur d'achat</th>
             <th className="text-right">Frais répartis</th><th className="text-right">Coût unitaire rendu</th></tr></thead>
@@ -117,15 +122,15 @@ export function ImportFileProcess({ file, editable }: { file: any; editable: boo
             <tr key={`${c.item_id}-${c.item_name}`} className="border-t border-border/50"><td>{c.item_code ? `${c.item_code} — ` : ""}{c.item_name}</td>
               <td className="text-right tabular-nums">{fmt(c.quantity)}</td><td className="text-right tabular-nums">{fmt(c.purchase_value)}</td>
               <td className="text-right tabular-nums">{fmt(c.landed_costs)}</td><td className="text-right tabular-nums">{fmt(c.unit_landed_cost)}</td></tr>))}</tbody>
-        </table>
+        </Table>
       )}
       {(transfers.data ?? []).length > 0 && (
-        <table className="w-full text-xs" data-testid="import-transfers">
+        <Table aria-label="Transferts du dossier" className="w-full text-xs" data-testid="import-transfers">
           <thead className="text-muted-foreground"><tr><th className="text-left">Date</th><th className="text-left">Étape</th><th className="text-left">Article</th><th className="text-right">Quantité</th><th className="text-right">Valeur</th></tr></thead>
           <tbody>{(transfers.data ?? []).map((t) => (
             <tr key={t.id} className="border-t border-border/50"><td>{t.transfer_date}</td><td>{t.stage === "ship" ? "Expédition" : "Arrivée"}</td><td>{t.item_name ?? t.item?.name}</td>
               <td className="text-right tabular-nums">{fmt(t.quantity)}</td><td className="text-right tabular-nums">{fmt(Number(t.quantity) * Number(t.unit_cost))}</td></tr>))}</tbody>
-        </table>
+        </Table>
       )}
     </section>
   );
@@ -133,6 +138,7 @@ export function ImportFileProcess({ file, editable }: { file: any; editable: boo
 
 /** Stock acheté encore en consolidation ou en transit (381). */
 export function ConsolidationStock() {
+  const base = useBaseCurrency();
   const { data: tenantId } = useTenantId();
   const q = useQuery({
     queryKey: ["consolidation-stock", tenantId],
@@ -144,9 +150,9 @@ export function ConsolidationStock() {
   return (
     <div className="bg-card border border-border rounded-lg p-3 text-xs space-y-1" data-testid="consolidation-stock">
       <p className="font-medium">Marchandises en consolidation ou en transit (compte 381)</p>
-      <table className="w-full"><tbody>{rows.map((r) => (
+      <Table aria-label="Stock en consolidation ou en transit" className="w-full"><tbody>{rows.map((r) => (
         <tr key={`${r.warehouse_id}-${r.item_id}`} className="border-t border-border/50"><td className="py-1">{r.warehouse_code} · {r.kind === "consolidation" ? "consolidation" : "transit"}</td>
-          <td>{r.item_code} — {r.item_name}</td><td className="text-right tabular-nums">{fmt(r.quantity_on_hand)}</td><td className="text-right tabular-nums">{fmt(r.value)} XOF</td></tr>))}</tbody></table>
+          <td>{r.item_code} — {r.item_name}</td><td className="text-right tabular-nums">{fmt(r.quantity_on_hand)}</td><td className="text-right tabular-nums">{fmt(r.value)} {base}</td></tr>))}</tbody></Table>
     </div>
   );
 }
@@ -183,17 +189,17 @@ function TrackingConnection({ canSettings }: { canSettings: boolean }) {
       <p className="font-medium">Suivi automatique par un prestataire</p>
       <p className="text-muted-foreground">Le prestataire envoie les événements (format DCSA) à l'adresse ci-dessous ; ils se rattachent au dossier par le connaissement
         ou le numéro de conteneur. Service payant, à souscrire auprès du prestataire choisi.</p>
-      <div className="flex flex-wrap items-end gap-2">
+      <div className="grid grid-cols-1 sm:flex sm:flex-wrap sm:items-end gap-2">
         <div className="space-y-1"><Label className="text-xs" htmlFor="trk-provider">Prestataire</Label>
-          <select id="trk-provider" className="h-8 px-2 rounded-md border border-input bg-background text-xs" value={current} onChange={(e) => setProvider(e.target.value)}>
+          <select id="trk-provider" className="min-w-0 max-w-full h-8 px-2 rounded-md border border-input bg-background text-xs w-full sm:w-auto" value={current} onChange={(e) => setProvider(e.target.value)}>
             {PROVIDERS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div>
         <div className="space-y-1"><Label className="text-xs" htmlFor="trk-key">Clé API du prestataire</Label>
-          <Input id="trk-key" type="password" autoComplete="off" className="h-8 text-xs w-56" placeholder={c ? "inchangée (jamais affichée)" : "facultative"} value={apiKey} onChange={(e) => setApiKey(e.target.value)} /></div>
-        <label className="flex items-center gap-2"><input type="checkbox" checked={c ? Boolean(c.enabled) : true}
+          <Input id="trk-key" type="password" autoComplete="off" className="h-8 text-xs w-full sm:w-56" placeholder={c ? "inchangée (jamais affichée)" : "facultative"} value={apiKey} onChange={(e) => setApiKey(e.target.value)} /></div>
+        <label className="min-h-11 flex items-center gap-2"><input type="checkbox" checked={c ? Boolean(c.enabled) : true}
           onChange={(e) => save.mutate({ provider: current, enabled: e.target.checked, api_key: null })} />Activé</label>
         <Button size="sm" variant="outline" className="h-8 text-xs" disabled={save.isPending} data-testid="tracking-connection-save"
           onClick={() => save.mutate({ provider: current, enabled: c ? Boolean(c.enabled) : true, api_key: apiKey || null })}>Enregistrer</Button>
-        {c && <Button size="sm" variant="ghost" className="h-8 text-xs" onClick={() => { if (window.confirm("Changer l'adresse ? L'ancienne ne recevra plus rien.")) save.mutate({ provider: current, enabled: Boolean(c.enabled), api_key: null, regenerate: true }); }}>Nouvelle adresse</Button>}
+        {c && <Button size="sm" variant="ghost" className="h-8 text-xs" onClick={async () => { if ((await appConfirm("Changer l'adresse ? L'ancienne ne recevra plus rien."))) save.mutate({ provider: current, enabled: Boolean(c.enabled), api_key: null, regenerate: true }); }}>Nouvelle adresse</Button>}
       </div>
       {url && <p className="break-all" data-testid="tracking-webhook-url">Adresse de réception : <code>{url}</code></p>}
       {c?.last_received_at && <p className="text-muted-foreground">Dernière réception {new Date(c.last_received_at).toLocaleString("fr-FR")} :
@@ -204,6 +210,7 @@ function TrackingConnection({ canSettings }: { canSettings: boolean }) {
 
 /** Paramètres des dossiers : format du numéro d'expédition, dépôts par défaut, transferts automatiques, règles de frais. */
 export function ImportSettingsPanel() {
+  const base = useBaseCurrency();
   const access = useMyAccess();
   const canSettings = access.data?.permissions.includes("procurement.settings") ?? false;
   const canRules = access.data?.permissions.includes("procurement.import") ?? false;
@@ -232,44 +239,44 @@ export function ImportSettingsPanel() {
   const typeLabel = new Map((types.data ?? []).map((t: any) => [t.id, t.label]));
   return (
     <div className="bg-card border border-border rounded-lg p-3 text-xs space-y-3" data-testid="import-settings">
-      <button type="button" className="font-medium" onClick={() => setOpen(!open)} aria-expanded={open}>{open ? "▾" : "▸"} Paramètres des dossiers d'importation</button>
+      <Button variant="ghost" type="button" className="font-medium" onClick={() => setOpen(!open)} aria-expanded={open}>{open ? "▾" : "▸"} Paramètres des dossiers d'importation</Button>
       {open && (
         <>
-          <div className="flex flex-wrap items-end gap-3">
+          <div className="grid grid-cols-1 sm:flex sm:flex-wrap sm:items-end gap-3">
             <div className="space-y-1"><Label className="text-xs" htmlFor="imp-format">Numéro d'expédition</Label>
-              <select id="imp-format" className="h-8 px-2 rounded-md border border-input bg-background text-xs" value={s.number_format} disabled={!canSettings}
+              <select id="imp-format" className="min-w-0 max-w-full h-8 px-2 rounded-md border border-input bg-background text-xs w-full sm:w-auto" value={s.number_format} disabled={!canSettings}
                 onChange={(e) => save.mutate({ number_format: e.target.value })}>
                 {[...PRESETS, ...(PRESETS.some(([f]) => f === s.number_format) ? [] : [[s.number_format, s.number_format] as [string, string]])].map(([f, l]) => <option key={f} value={f}>{l}</option>)}
               </select></div>
             {(["default_consolidation_warehouse_id", "default_transit_warehouse_id", "default_destination_warehouse_id"] as const).map((f, i) => (
               <div key={f} className="space-y-1"><Label className="text-xs" htmlFor={`imp-${f}`}>{["Consolidation par défaut", "Transit par défaut", "Destination par défaut"][i]}</Label>
-                <select id={`imp-${f}`} className="h-8 px-2 rounded-md border border-input bg-background text-xs" value={s[f] ?? ""} disabled={!canSettings}
+                <select id={`imp-${f}`} className="min-w-0 max-w-full h-8 px-2 rounded-md border border-input bg-background text-xs w-full sm:w-auto" value={s[f] ?? ""} disabled={!canSettings}
                   onChange={(e) => save.mutate({ [f]: e.target.value || null })}>
                   <option value="">—</option>{(warehouses as any[]).filter((w) => (w.kind ?? "standard") === ["consolidation", "transit", "standard"][i]).map((w) => <option key={w.id} value={w.id}>{w.code} · {w.name}</option>)}
                 </select></div>
             ))}
-            <label className="flex items-center gap-2"><input type="checkbox" checked={Boolean(s.auto_transit_transfers)} disabled={!canSettings}
+            <label className="min-h-11 flex items-center gap-2"><input type="checkbox" checked={Boolean(s.auto_transit_transfers)} disabled={!canSettings}
               onChange={(e) => save.mutate({ auto_transit_transfers: e.target.checked })} />Transferts automatiques au départ et à la livraison (événements réels)</label>
           </div>
           <TrackingConnection canSettings={canSettings} />
           <div className="space-y-1">
             <p className="font-medium">Règles de frais estimés</p>
-            <table className="w-full"><tbody>
+            <Table aria-label="Règles de frais estimés" className="w-full"><tbody>
               {(rules.data ?? []).length === 0 && <tr><td className="text-muted-foreground py-1">Aucune règle : les frais se saisissent sur le dossier.</td></tr>}
               {(rules.data ?? []).map((r: any) => (
                 <tr key={r.id} className="border-t border-border/50"><td className="py-1">{typeLabel.get(r.cost_type_id) ?? "?"}</td><td>{r.transport_mode ?? "tous modes"}</td>
-                  <td>{r.method === "percent" ? `${r.value} % de la valeur` : `${fmt(r.value)} XOF`}</td>
-                  <td className="text-right">{canRules && <button type="button" aria-label="Retirer la règle" onClick={() => delRule.mutate(r.id)}><Trash2 className="w-3 h-3" /></button>}</td></tr>))}
-            </tbody></table>
+                  <td>{r.method === "percent" ? `${r.value} % de la valeur` : `${fmt(r.value)} ${base}`}</td>
+                  <td className="text-right">{canRules && <Button variant="ghost" type="button" aria-label="Retirer la règle" onClick={() => delRule.mutate(r.id)}><Trash2 className="w-3 h-3" /></Button>}</td></tr>))}
+            </tbody></Table>
             {canRules && (
-              <div className="flex flex-wrap items-end gap-2">
-                <select aria-label="Type de frais de la règle" className="h-8 px-2 rounded-md border border-input bg-background text-xs" value={rule.type} onChange={(e) => setRule((x) => ({ ...x, type: e.target.value }))}>
+              <div className="grid grid-cols-1 sm:flex sm:flex-wrap sm:items-end gap-2">
+                <select aria-label="Type de frais de la règle" className="min-w-0 max-w-full h-8 px-2 rounded-md border border-input bg-background text-xs w-full sm:w-auto" value={rule.type} onChange={(e) => setRule((x) => ({ ...x, type: e.target.value }))}>
                   <option value="">— Type de frais —</option>{(types.data ?? []).map((t: any) => <option key={t.id} value={t.id}>{t.label}</option>)}</select>
-                <select aria-label="Mode de transport de la règle" className="h-8 px-2 rounded-md border border-input bg-background text-xs" value={rule.mode} onChange={(e) => setRule((x) => ({ ...x, mode: e.target.value }))}>
+                <select aria-label="Mode de transport de la règle" className="min-w-0 max-w-full h-8 px-2 rounded-md border border-input bg-background text-xs w-full sm:w-auto" value={rule.mode} onChange={(e) => setRule((x) => ({ ...x, mode: e.target.value }))}>
                   <option value="">Tous modes</option><option value="sea">Maritime</option><option value="air">Aérien</option><option value="road">Routier</option><option value="rail">Ferroviaire</option></select>
-                <select aria-label="Méthode de la règle" className="h-8 px-2 rounded-md border border-input bg-background text-xs" value={rule.method} onChange={(e) => setRule((x) => ({ ...x, method: e.target.value }))}>
-                  <option value="percent">% de la valeur</option><option value="fixed">Forfait (XOF)</option></select>
-                <Input aria-label="Valeur de la règle" inputMode="decimal" className="h-8 text-xs w-24 text-right" value={rule.value} onChange={(e) => setRule((x) => ({ ...x, value: e.target.value }))} />
+                <select aria-label="Méthode de la règle" className="min-w-0 max-w-full h-8 px-2 rounded-md border border-input bg-background text-xs w-full sm:w-auto" value={rule.method} onChange={(e) => setRule((x) => ({ ...x, method: e.target.value }))}>
+                  <option value="percent">% de la valeur</option><option value="fixed">Forfait ({base})</option></select>
+                <Input aria-label="Valeur de la règle" inputMode="decimal" className="h-8 text-xs w-full sm:w-24 text-right" value={rule.value} onChange={(e) => setRule((x) => ({ ...x, value: e.target.value }))} />
                 <Button size="sm" variant="outline" className="h-8 text-xs" disabled={!rule.type || !(Number(rule.value.replace(",", ".")) > 0)}
                   onClick={() => addRule.mutate({ cost_type_id: rule.type, transport_mode: rule.mode || null, method: rule.method, value: Number(rule.value.replace(",", ".")) },
                     { onSuccess: () => setRule({ type: "", mode: "", method: "percent", value: "" }) })}>Ajouter la règle</Button>

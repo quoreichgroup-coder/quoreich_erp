@@ -34,14 +34,21 @@ public class SalesController {
       "create_customer_return", "credit_customer_return", "assign_sales_role");
   static final Set<String> SETTINGS = Set.of("auto_invoice_on_delivery", "reserve_stock_on_confirm", "sla_quote_hours", "sla_quote_to_so_hours",
       "sla_so_to_dn_days", "sla_dn_to_invoice_days", "sla_warning_pct", "sla_critical_pct", "color_ok", "color_warning", "color_critical", "updated_at",
-      "credit_control_mode", "block_expired_quotations");
-  private static final String LINES = "(SELECT to_jsonb(x) FROM (SELECT code FROM public.tax_codes WHERE id = l.tax_code_id) x) AS tax_code";
+      "credit_control_mode", "block_expired_quotations", "print_quote_terms", "print_order_terms", "print_delivery_terms",
+      "print_signatures");
+  private static final String LINES = "(SELECT to_jsonb(x) FROM (SELECT code, rate FROM public.tax_codes WHERE id = l.tax_code_id) x) AS tax_code";
   private static final ObjectMapper JSON = new ObjectMapper();
 
   private final Sql sql;
 
   public SalesController(Sql sql) {
     this.sql = sql;
+  }
+
+  @GetMapping("/warehouses")
+  @Operation(operationId = "listSalesDeliveryWarehouses", summary = "Dépôts actifs de la société pour préparer une livraison")
+  public JsonNode deliveryWarehouses() {
+    return sql.list("SELECT w.id, w.code, w.name FROM public.warehouses w WHERE w.status = 'active' ORDER BY w.code, w.id");
   }
 
   @PostMapping("/actions/{function}")
@@ -54,14 +61,14 @@ public class SalesController {
   @GetMapping("/quotations")
   @Operation(operationId = "listQuotations", summary = "Devis avec le client")
   public JsonNode quotations() {
-    return sql.list("SELECT q.*, (SELECT to_jsonb(x) FROM (SELECT name FROM public.customers WHERE id = q.customer_id) x) AS customer"
+    return sql.list("SELECT q.*, (SELECT to_jsonb(x) FROM (SELECT name, address, tax_id FROM public.customers WHERE id = q.customer_id) x) AS customer"
         + " FROM public.quotations q ORDER BY q.created_at DESC");
   }
 
   @GetMapping("/orders")
   @Operation(operationId = "listSalesOrders", summary = "Commandes clients avec le client et le devis d'origine")
   public JsonNode orders() {
-    return sql.list("SELECT o.*, (SELECT to_jsonb(x) FROM (SELECT name FROM public.customers WHERE id = o.customer_id) x) AS customer,"
+    return sql.list("SELECT o.*, (SELECT to_jsonb(x) FROM (SELECT name, address, tax_id FROM public.customers WHERE id = o.customer_id) x) AS customer,"
         + " (SELECT to_jsonb(x) FROM (SELECT quote_number FROM public.quotations WHERE id = o.quotation_id) x) AS quotation"
         + " FROM public.sales_orders o ORDER BY o.created_at DESC");
   }
@@ -69,7 +76,7 @@ public class SalesController {
   @GetMapping("/deliveries")
   @Operation(operationId = "listDeliveryNotes", summary = "Bons de livraison avec le client et la commande")
   public JsonNode deliveries() {
-    return sql.list("SELECT d.*, (SELECT to_jsonb(x) FROM (SELECT name FROM public.customers WHERE id = d.customer_id) x) AS customer,"
+    return sql.list("SELECT d.*, (SELECT to_jsonb(x) FROM (SELECT name, address, tax_id FROM public.customers WHERE id = d.customer_id) x) AS customer,"
         + " (SELECT to_jsonb(x) FROM (SELECT so_number FROM public.sales_orders WHERE id = d.so_id) x) AS sales_order"
         + " FROM public.delivery_notes d ORDER BY d.created_at DESC");
   }

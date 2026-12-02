@@ -1,3 +1,5 @@
+import { Table } from "@/components/ui/table";
+import { PageHeader } from "@/components/PageHeader";
 import { PageShell } from "@/components/PageShell";
 import { Breadcrumb } from "@/components/Breadcrumb";
 import { GuidanceBanner } from "@/components/GuidanceBanner";
@@ -26,7 +28,7 @@ export default function ComplianceReporting() {
     <PageShell>
       <Breadcrumb items={[{ label: "Gouvernance" }, { label: "Conformité", href: "/compliance" }, { label: "Rapports" }]} />
       <GuidanceBanner title="Rapports de conformité" description="Matrice des contrôles avec leur dernier test, journal des tests et constats : la piste d'audit du contrôle interne." />
-      <h1 className="text-lg font-semibold">Conformité — Rapports</h1>
+      <PageHeader title={<span className="inline-flex flex-wrap items-center gap-2">Conformité — Rapports</span>} />
       {!perms.complianceExport && <p className="text-xs text-muted-foreground">Droit « compliance.export » requis pour exporter.</p>}
       {perms.complianceExport && (
         <div className="grid gap-3 md:grid-cols-3">
@@ -44,7 +46,7 @@ export default function ComplianceReporting() {
         </div>
       )}
       <div className="card-elevated overflow-x-auto">
-        <table className="w-full text-xs" data-testid="compliance-matrix">
+        <Table aria-label="Matrice de conformité" className="w-full text-xs min-w-[40rem]" data-testid="compliance-matrix">
           <thead><tr className="bg-muted/30 text-muted-foreground"><th className="text-left p-2">Référentiel</th><th className="text-left">Code</th><th className="text-left">Contrôle</th><th className="text-left">État</th>
             <th className="text-left">Dernier test</th><th className="text-left">Échéance</th><th className="text-right pr-3">Constats ouverts</th></tr></thead>
           <tbody>
@@ -52,7 +54,7 @@ export default function ComplianceReporting() {
             {matrix.map((m) => <tr key={`${m.referentiel}-${m.code}`} className="border-t border-border/50"><td className="p-2">{m.referentiel}</td><td className="font-mono">{m.code}</td><td>{m.controle}</td>
               <td>{m.etat}</td><td>{m.dernier_test || "—"}</td><td>{m.echeance || "—"}</td><td className="text-right pr-3 tabular-nums">{m.constats_ouverts || ""}</td></tr>)}
           </tbody>
-        </table>
+        </Table>
       </div>
     </PageShell>
   );

@@ -9,7 +9,7 @@ import { useWorkflowRules } from "@/hooks/use-workflow-data";
 
 function Item({ to, title, text }: { to: string; title: string; text: string }) {
   return (
-    <Link to={to} className="flex items-start justify-between gap-3 px-4 py-3 hover:bg-muted/30 border-b border-border/50 last:border-0">
+    <Link to={to} className="flex items-start justify-between gap-3 px-4 py-3 hover:bg-muted/30 border-b border-border/50 last:border-0 flex-wrap gap-3">
       <div>
         <div className="text-sm font-medium text-foreground">{title}</div>
         <div className="text-xs text-muted-foreground">{text}</div>

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { apiDownloadFile, apiGet, apiPost, isApiEnabled, saveFileBlob } from "@/api/client";
+import { apiDownloadFile, apiGetFileResponse, apiGet, apiPost, isApiEnabled, saveFileBlob } from "@/api/client";
 import { useTenantId } from "@/hooks/use-tenant";
 import { supabase } from "@/integrations/supabase/client";
 import { safeFileName, sha256Hex } from "@/lib/attachments";
@@ -235,19 +235,28 @@ export function useRequestDocumentEdition(sourceId: string, docType: DocumentTyp
 export async function downloadDocumentEdition(edition: IssuedDocument) {
   const filename = `${safeFileName(edition.reference)}.pdf`;
   if (isApiEnabled()) return apiDownloadFile(`${EDITIONS}/${edition.id}/download`, filename);
-  if (!edition.storage_path) throw new Error("Le chemin du PDF archivé est manquant.");
+  saveFileBlob(await fetchDocumentEditionPDF(edition), filename);
+}
+
+/** Lecture des octets archivés uniquement : aucun rendu, remplacement ou téléchargement automatique. */
+export async function fetchDocumentEditionPDF(edition: IssuedDocument): Promise<Blob> {
+  if (edition.status !== "ready") throw new Error("Le PDF archivé n’est pas prêt.");
   if (!edition.pdf_sha256) throw new Error("L’empreinte du PDF archivé est manquante.");
-  const data = await readResult(supabase.storage.from("issued-documents")
-    .createSignedUrl(edition.storage_path, 60));
-  if (!data?.signedUrl) throw new Error("Le lien de téléchargement du PDF archivé est indisponible.");
-  const response = await fetch(data.signedUrl, { cache: "no-store" });
+  let response: Response;
+  if (isApiEnabled()) response = await apiGetFileResponse(`${EDITIONS}/${edition.id}/download`);
+  else {
+    if (!edition.storage_path) throw new Error("Le chemin du PDF archivé est manquant.");
+    const data = await readResult(supabase.storage.from("issued-documents").createSignedUrl(edition.storage_path, 60));
+    if (!data?.signedUrl) throw new Error("Le lien de téléchargement du PDF archivé est indisponible.");
+    response = await fetch(data.signedUrl, { cache: "no-store" });
+  }
   if (!response.ok || !response.body) throw new Error("Le PDF archivé est indisponible.");
   const bytes = await readArchivedPdf(response);
   const header = new TextDecoder().decode(bytes.subarray(0, 5));
   if (header !== "%PDF-" || await sha256Hex(bytes.buffer) !== edition.pdf_sha256.toLowerCase()) {
     throw new Error("Le contrôle d’intégrité du PDF archivé a échoué.");
   }
-  saveFileBlob(new Blob([bytes], { type: "application/pdf" }), filename);
+  return new Blob([bytes], { type: "application/pdf" });
 }
 
 async function readArchivedPdf(response: Response): Promise<Uint8Array<ArrayBuffer>> {

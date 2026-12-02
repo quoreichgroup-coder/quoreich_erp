@@ -48,7 +48,7 @@ export function InventoryCyclePlanner({ tenantId, defaultWarehouseId }: { tenant
       </p>
       <div className="space-y-1">
         <Label htmlFor="cycle-depot">Dépôt du tournant</Label>
-        <select id="cycle-depot" className="block h-9 rounded-md border border-input bg-background px-2"
+        <select id="cycle-depot" className="min-w-0 max-w-full block h-9 rounded-md border border-input bg-background px-2"
           value={warehouse} disabled={open.isPending} onChange={(event) => {
             const next = new URLSearchParams(params);
             next.set("depot", event.target.value);
@@ -82,7 +82,7 @@ export function InventoryCyclePlanner({ tenantId, defaultWarehouseId }: { tenant
           {plan.data.basis && <> Base : {CYCLE_BASIS_LABEL[plan.data.basis]}.</>}
         </p>
         {!rows.length && <p className="text-sm text-muted-foreground">Aucun article ne doit être compté pour cette règle aujourd’hui.</p>}
-        {!!rows.length && <Table>
+        {!!rows.length && <Table aria-label="Planification des inventaires tournants">
           <TableHeader><TableRow>{["Article", "Unité", "Classe", "Dernière validation", "Échéance"].map((label) =>
             <TableHead key={label}>{label}</TableHead>)}</TableRow></TableHeader>
           <TableBody>{rows.slice((shownPage - 1) * pageSize, shownPage * pageSize).map((line) => <TableRow key={line.item_id}>
@@ -92,7 +92,7 @@ export function InventoryCyclePlanner({ tenantId, defaultWarehouseId }: { tenant
             <TableCell>{dateLabel(line.due_date, "À compter")}</TableCell>
           </TableRow>)}</TableBody>
         </Table>}
-        {pages > 1 && <div className="flex items-center gap-2">
+        {pages > 1 && <div className="flex items-center gap-2 flex-wrap">
           <Button size="sm" variant="outline" disabled={shownPage === 1} onClick={() => setPage(shownPage - 1)}>Précédent</Button>
           <span className="text-sm">Page {shownPage} / {pages}</span>
           <Button size="sm" variant="outline" disabled={shownPage === pages} onClick={() => setPage(shownPage + 1)}>Suivant</Button>

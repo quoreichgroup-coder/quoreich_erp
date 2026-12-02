@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import HrSettings from "@/pages/HrSettings";
 
@@ -13,7 +14,8 @@ vi.mock("@/components/HrEmployeeNumberSettingsCard", () => ({ HrEmployeeNumberSe
 vi.mock("@/components/PageShell", () => ({ PageShell: ({ children }: { children: React.ReactNode }) => <main>{children}</main> }));
 
 describe("HR settings tabs", () => {
-  it("groups payroll, employee numbering, and movement references in separate tabs", () => {
+  it("groups payroll, employee numbering, and movement references in separate tabs", async () => {
+    const user = userEvent.setup();
     render(<MemoryRouter><HrSettings /></MemoryRouter>);
 
     expect(screen.getByRole("tab", { name: "Règles de paie" })).toBeInTheDocument();
@@ -23,7 +25,7 @@ describe("HR settings tabs", () => {
     expect(screen.getByText("Versions des règles")).toBeInTheDocument();
     expect(screen.queryByText("Réglages matricules")).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("tab", { name: "Matricules" }));
+    await user.click(screen.getByRole("tab", { name: "Matricules" }));
     expect(screen.getByText("Réglages matricules")).toBeInTheDocument();
     expect(screen.queryByText("Règles paie")).not.toBeInTheDocument();
   });

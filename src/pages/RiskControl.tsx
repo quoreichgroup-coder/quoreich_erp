@@ -1,3 +1,5 @@
+import { PageHeader } from "@/components/PageHeader";
+import { Table } from "@/components/ui/table";
 import { PageShell } from "@/components/PageShell";
 import { Breadcrumb } from "@/components/Breadcrumb";
 import { GuidanceBanner } from "@/components/GuidanceBanner";
@@ -14,9 +16,9 @@ function Liste({ titre, lignes, testId }: { titre: string; lignes: [string, stri
     <div className="card-elevated" data-testid={testId}>
       <h2 className="text-xs font-semibold p-2">{titre} ({lignes.length})</h2>
       {lignes.length === 0 ? <p className="text-xs text-muted-foreground px-2 pb-3">Rien à signaler.</p> : (
-        <table className="w-full text-xs"><tbody>
+        <Table aria-label={titre} className="w-full text-xs"><tbody>
           {lignes.map(([a, b, c], i) => <tr key={i} className="border-t border-border/50"><td className="p-2 font-mono w-24">{a}</td><td>{b}</td><td className="text-right pr-3 text-muted-foreground">{c}</td></tr>)}
-        </tbody></table>
+        </tbody></Table>
       )}
     </div>
   );
@@ -40,7 +42,7 @@ export default function RiskControl() {
     <PageShell>
       <Breadcrumb items={[{ label: "Gouvernance" }, { label: "Risques", href: "/risk" }, { label: "Contrôle" }]} />
       <GuidanceBanner title="Contrôle des risques" description="Points à traiter selon l'appétence et la revue périodique paramétrées par la société." />
-      <h1 className="text-lg font-semibold">Risques — Contrôle</h1>
+      <PageHeader title={<span className="inline-flex flex-wrap items-center gap-2">Risques — Contrôle</span>} />
       <Kpis items={[["Au-delà de l'appétence sans traitement", appetite.length, appetite.length > 0], ["Jamais évalués", never.length], ["Revues échues", reviews.length, reviews.length > 0],
         ["Actions en retard", late.length, late.length > 0], ["Évalués sans contrôle", uncovered.length]]} />
       {s.appetite_score == null && <p className="text-xs text-muted-foreground">Appétence non paramétrée : la renseigner dans les paramètres pour signaler les risques à traiter.</p>}
