@@ -641,7 +641,9 @@ export type PayrollLine = {
   taxes: number;
   net: number;
   employer_charges: number;
-  employee?: { matricule: string; first_name: string; last_name: string } | null;
+  /** Libellé du service photographié à la génération (V102). */
+  department_snapshot?: string | null;
+  employee?: { matricule: string; first_name: string; last_name: string; job_title?: string | null; hire_date?: string | null } | null;
 };
 
 export type PayrollComponentLine = {
@@ -790,7 +792,7 @@ export function usePayrollLines(runId: string | null) {
       const rows: PayrollLine[] = [];
       for (let from = 0; ; from += 500) {
         const { data, error } = await supabase.from("payroll_lines" as never)
-          .select("*, employee:employees(matricule, first_name, last_name)")
+          .select("*, employee:employees(matricule, first_name, last_name, job_title, hire_date)")
           .eq("tenant_id", tenantId!).eq("run_id", runId!).order("id", { ascending: true })
           .range(from, from + 499);
         if (error) throw error;

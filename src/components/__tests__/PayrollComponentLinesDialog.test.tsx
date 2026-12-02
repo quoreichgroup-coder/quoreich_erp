@@ -18,10 +18,11 @@ vi.mock("@/lib/csv-export", () => ({ exportToCSV: mocks.csv }));
 // Bulletin en PDF et en Excel : même pièce (identité, salarié, rubriques, totaux, signatures).
 vi.mock("@/components/DocumentDetail", () => ({ exportDocument: mocks.doc }));
 
-function show(canExport = true) {
+const identity = { matricule: "MAT-42", jobTitle: "Comptable principale", department: "Finance", hireDate: "2021-03-15" };
+function show(canExport = true, extra: Partial<typeof identity> = identity) {
   render(<PayrollComponentLinesDialog open onOpenChange={vi.fn()} canExport={canExport}
     runId="run-1" run={{ period: "2026-11", pay_date: "2026-11-30", payroll_currency_code: "XAF" }}
-    employee={{ id: "employee-1", name: "Awa Diallo · MAT-42", gross: 1300, deductions: 100, taxes: 50, net: 1150, employerCharges: 200 }} />);
+    employee={{ id: "employee-1", name: "Awa Diallo · MAT-42", gross: 1300, deductions: 100, taxes: 50, net: 1150, employerCharges: 200, ...extra }} />);
 }
 beforeEach(() => {
   vi.clearAllMocks();
@@ -47,6 +48,25 @@ describe("bulletin individuel", () => {
       expect(d.footer).toContainEqual(["Net à payer", expect.stringContaining("1"), true]);
       expect(d.currency).toBe("XAF");
     }
+  });
+  it("identifie le salarié sur le bulletin : matricule, emploi, service, date d'entrée", async () => {
+    show();
+    fireEvent.click(screen.getByRole("button", { name: "PDF" }));
+    await waitFor(() => expect(mocks.doc).toHaveBeenCalledTimes(1));
+    const header = mocks.doc.mock.calls[0][1].header;
+    expect(header).toContainEqual(["Matricule", "MAT-42"]);
+    expect(header).toContainEqual(["Emploi", "Comptable principale"]);
+    expect(header).toContainEqual(["Service", "Finance"]);
+    expect(header).toContainEqual(["Date d'entrée", "15/03/2021"]);
+    expect(header).toContainEqual(["Date de paiement", "30/11/2026"]);
+  });
+  it("écrit « non renseigné » plutôt que d'omettre une information d'identité absente", async () => {
+    show(true, {});
+    fireEvent.click(screen.getByRole("button", { name: "PDF" }));
+    await waitFor(() => expect(mocks.doc).toHaveBeenCalledTimes(1));
+    const header = mocks.doc.mock.calls[0][1].header;
+    expect(header).toContainEqual(["Emploi", "non renseigné"]);
+    expect(header).toContainEqual(["Date d'entrée", "non renseignée"]);
   });
   it("attend l'identité de l'employeur avant d'autoriser les documents", () => {
     mocks.company = { data: undefined, isLoading: true, isError: false };

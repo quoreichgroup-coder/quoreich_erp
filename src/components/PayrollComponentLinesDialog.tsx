@@ -7,6 +7,7 @@ import { exportToCSV } from "@/lib/csv-export";
 import { exportDocument } from "@/components/DocumentDetail";
 import { toast } from "sonner";
 import { bulletinLines } from "@/lib/payroll-bulletin-lines";
+import { dateFr } from "@/lib/document-pdf";
 
 type Row = { code: string; label: string; type: string; base: number | string; rate: number | string | null; amount: number | string; source: string };
 const columns = [
@@ -18,7 +19,11 @@ const columns = [
 
 export function PayrollComponentLinesDialog({ runId, run, employee, open, onOpenChange, canExport }: {
   runId: string; run: { period: string; pay_date: string; payroll_currency_code: string | null };
-  employee: { id: string; name: string; gross: number; deductions: number; taxes: number; net: number; employerCharges: number } | null;
+  employee: {
+    id: string; name: string; gross: number; deductions: number; taxes: number; net: number; employerCharges: number;
+    /** Identité imprimée sur le bulletin ; l'emploi est le libellé du référentiel, le service celui photographié sur la ligne. */
+    matricule?: string | null; jobTitle?: string | null; department?: string | null; hireDate?: string | null;
+  } | null;
   open: boolean; onOpenChange: (open: boolean) => void; canExport: boolean;
 }) {
   const query = usePayrollComponentLines(open && employee ? runId : null, employee?.id ?? null);
@@ -56,7 +61,11 @@ export function PayrollComponentLinesDialog({ runId, run, employee, open, onOpen
   const bulletin = (kind: "pdf" | "xlsx") => exportDocument(kind, {
     title: "Bulletin de paie", fileName: file, subtitle: `Période ${run.period}`,
     currency: run.payroll_currency_code, amountInWords: true,
-    header: [["Salarié", employee?.name ?? "—"], ["Période", run.period], ["Date de paiement", run.pay_date], ["Devise", currency]],
+    // Une information absente est écrite comme telle : le salarié voit ce qui manque au lieu d'une ligne omise.
+    header: [["Salarié", employee?.name ?? "—"], ["Matricule", employee?.matricule || "non renseigné"],
+      ["Emploi", employee?.jobTitle || "non renseigné"], ["Service", employee?.department || "non renseigné"],
+      ["Date d'entrée", employee?.hireDate ? dateFr(employee.hireDate) : "non renseignée"],
+      ["Période", run.period], ["Date de paiement", dateFr(run.pay_date)], ["Devise", currency]],
     columns: [{ label: "Rubrique" }, { label: "Libellé" }, { label: "Nature" }, { label: "Base", align: "right" }, { label: "Taux", align: "right" }, { label: "Montant", align: "right" }],
     rows: rows.map((r) => [r.code, r.label, r.type, r.base === "" ? "" : Number(r.base).toLocaleString("fr-FR", { maximumFractionDigits: 2 }),
       r.rate == null ? "" : `${Number(r.rate).toLocaleString("fr-FR", { maximumFractionDigits: 4 })}`, Number(r.amount).toLocaleString("fr-FR", { maximumFractionDigits: 2 })]),

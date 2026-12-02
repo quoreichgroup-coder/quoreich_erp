@@ -34,6 +34,7 @@ import {
   usePostPayrollRun,
   usePayrollRunAudit,
   usePayrollPostingAccounts,
+  useHrMovementReferences,
   useReversePayrollRun,
   useCreatePayrollRegularization,
   type PayrollRun,
@@ -94,6 +95,10 @@ export function PayrollRunDialog({
   const run = selectedRun ? payrollRuns.data?.find((item) => item.id === selectedRun.id) ?? selectedRun : null;
   const { data: lines = [], isLoading: linesLoading, isError: linesError, error: linesErrorInfo, refetch: refetchLines } = usePayrollLines(run?.id ?? null);
   const postingAccounts = usePayrollPostingAccounts();
+  // Le poste est stocké en code (V102) ; le bulletin imprime son libellé, y compris pour un poste désactivé depuis.
+  const hrReferences = useHrMovementReferences(true);
+  const jobTitleLabel = (code: string | null | undefined) =>
+    code ? (hrReferences.data ?? []).find((r) => r.kind === "job_title" && r.code === code)?.label ?? code : null;
   const generate = useGeneratePayrollLines();
   const approve = useApprovePayrollRun();
   const precheck = usePrecheckPayrollRun();
@@ -135,6 +140,7 @@ export function PayrollRunDialog({
   const [previewOpen, setPreviewOpen] = useState<null | "csv" | "xlsx" | "pdf">(null);
   const [componentEmployee, setComponentEmployee] = useState<{
     id: string; name: string; gross: number; deductions: number; taxes: number; net: number; employerCharges: number;
+    matricule: string | null; jobTitle: string | null; department: string | null; hireDate: string | null;
   } | null>(null);
   const componentDetailTrigger = useRef<HTMLButtonElement>(null);
 
@@ -426,7 +432,7 @@ export function PayrollRunDialog({
                         <td className="px-3 py-1.5 text-right font-mono">{maskAmount(perms, +l.taxes)}</td>
                         <td className="px-3 py-1.5 text-right font-mono font-semibold">{maskAmount(perms, +l.net)}</td>
                         <td className="px-3 py-1.5 text-right font-mono">{maskAmount(perms, +l.employer_charges)}</td>
-                        {perms.canViewSensitive && <td className="px-3 py-1.5"><Button size="sm" variant="outline" className="h-6 text-[10px]" onClick={(event) => { componentDetailTrigger.current = event.currentTarget; setComponentEmployee({ id: l.employee_id, name: l.employee ? `${l.employee.first_name} ${l.employee.last_name} · ${l.employee.matricule}` : l.employee_id.slice(0, 8), gross: Number(l.gross), deductions: Number(l.deductions), taxes: Number(l.taxes), net: Number(l.net), employerCharges: Number(l.employer_charges) }); }}>Bulletin</Button></td>}
+                        {perms.canViewSensitive && <td className="px-3 py-1.5"><Button size="sm" variant="outline" className="h-6 text-[10px]" onClick={(event) => { componentDetailTrigger.current = event.currentTarget; setComponentEmployee({ id: l.employee_id, name: l.employee ? `${l.employee.first_name} ${l.employee.last_name} · ${l.employee.matricule}` : l.employee_id.slice(0, 8), gross: Number(l.gross), deductions: Number(l.deductions), taxes: Number(l.taxes), net: Number(l.net), employerCharges: Number(l.employer_charges), matricule: l.employee?.matricule ?? null, jobTitle: jobTitleLabel(l.employee?.job_title), department: l.department_snapshot ?? null, hireDate: l.employee?.hire_date ?? null }); }}>Bulletin</Button></td>}
                       </tr>
                     ))}
                   </tbody>
