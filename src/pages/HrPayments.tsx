@@ -1,5 +1,5 @@
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { Table } from "@/components/ui/table";
+import { Table, TableHeader, TableBody, TableHead, TableRow, TableCell } from "@/components/ui/table";
 import { PageHeader } from "@/components/PageHeader";
 import { useId, useState } from "react";
 import { PageShell } from "@/components/PageShell";
@@ -108,19 +108,19 @@ function BatchCard({ batch: b, canPrepare, canApprove }: { batch: PaymentBatch; 
         <Input aria-label={`Motif d’annulation ${b.batch_number}`} placeholder="Motif d’annulation" className="h-7 w-44 text-xs max-w-full" value={reason} onChange={(e) => setReason(e.target.value)} />
         <Button size="sm" variant="ghost" className="h-7 text-xs" disabled={reason.trim().length < 3 || cancel.isPending} onClick={() => cancel.mutate({ id: b.id, reason })}>Annuler le lot</Button></>}
     </div>
-    <Table aria-label="Lignes du lot de virement" className="w-full text-left min-w-[40rem]"><thead><tr className="border-b text-muted-foreground"><th className="p-1">N°</th><th className="p-1">Salarié</th><th className="p-1">Compte</th><th className="p-1 text-right">Montant</th><th className="p-1">État</th>{canPrepare && b.status === "sent" && <th className="p-1">Retour de la banque</th>}</tr></thead>
-      <tbody>{b.lines.map((l) => <tr key={l.id} className="border-b border-border/60">
-        <td className="p-1">{l.line_number}</td><td className="p-1">{l.matricule} · {l.beneficiary_name}</td><td className="p-1 font-mono">{l.bank_account}</td>
-        <td className="p-1 text-right">{money(l.amount, b.currency)}</td>
-        <td className="p-1"><Badge variant={STATUS[l.status][1]}>{STATUS[l.status][0]}</Badge>{l.rejection_reason ? <div className="text-muted-foreground">{l.rejection_reason}</div> : null}</td>
-        {canPrepare && b.status === "sent" && <td className="p-1">{l.status === "pending" && <span className="flex gap-1">
+    <Table aria-label="Lignes du lot de virement" mobileColumns={[{ label: "N°" }, { label: "Salarié", kind: "primary" }, { label: "Compte" }, { label: "Montant" }, { label: "État", wide: true }, { label: "Retour de la banque", kind: "actions" }]} className="w-full text-left md:min-w-[40rem]"><TableHeader><TableRow className="border-b text-muted-foreground"><TableHead className="h-auto p-1">N°</TableHead><TableHead className="h-auto p-1">Salarié</TableHead><TableHead className="h-auto p-1">Compte</TableHead><TableHead className="h-auto p-1 text-right">Montant</TableHead><TableHead className="h-auto p-1">État</TableHead>{canPrepare && b.status === "sent" && <TableHead className="h-auto p-1">Retour de la banque</TableHead>}</TableRow></TableHeader>
+      <TableBody>{b.lines.map((l) => <TableRow key={l.id} className="border-b border-border/60">
+        <TableCell className="p-1">{l.line_number}</TableCell><TableCell className="p-1">{l.matricule} · {l.beneficiary_name}</TableCell><TableCell className="p-1 font-mono">{l.bank_account}</TableCell>
+        <TableCell className="p-1 text-right">{money(l.amount, b.currency)}</TableCell>
+        <TableCell className="p-1"><Badge variant={STATUS[l.status][1]}>{STATUS[l.status][0]}</Badge>{l.rejection_reason ? <div className="text-muted-foreground">{l.rejection_reason}</div> : null}</TableCell>
+        {canPrepare && b.status === "sent" && <TableCell className="p-1">{l.status === "pending" && <span className="flex gap-1">
           <select aria-label={`Retour ligne ${l.line_number}`} className="h-7 rounded-md border border-input bg-background px-1 text-xs" value={decisions[l.id]?.status ?? ""}
             onChange={(e) => setDecisions((d) => ({ ...d, [l.id]: { status: e.target.value as "paid" | "rejected" | "", reason: d[l.id]?.reason ?? "" } }))}>
             <option value="">—</option><option value="paid">Payé</option><option value="rejected">Rejeté</option></select>
           {decisions[l.id]?.status === "rejected" && <Input aria-label={`Motif du rejet ligne ${l.line_number}`} placeholder="Motif du rejet" className="h-7 w-36 text-xs max-w-full"
             value={decisions[l.id]?.reason ?? ""} onChange={(e) => setDecisions((d) => ({ ...d, [l.id]: { status: "rejected", reason: e.target.value } }))} />}
-        </span>}</td>}
-      </tr>)}</tbody></Table>
+        </span>}</TableCell>}
+      </TableRow>)}</TableBody></Table>
     {canPrepare && b.status === "sent" && pending.length > 0 && <div className="flex flex-wrap items-end gap-2">
       <Field label="Date du retour bancaire" type="date" value={resultDate} onChange={setResultDate} />
       <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => setDecisions(Object.fromEntries(pending.map((l) => [l.id, { status: "paid" as const, reason: "" }])))}>Tout marquer payé</Button>
@@ -174,15 +174,15 @@ function FormatsTab({ canManage }: { canManage: boolean }) {
       <div className="flex gap-2 flex-wrap"><Button size="sm" disabled={!form.code || !form.label.trim() || save.isPending} onClick={() => save.mutate(form, { onSuccess: () => setForm(empty) })}>{form.id ? "Enregistrer le format" : "Ajouter le format"}</Button>
         {form.id && <Button size="sm" variant="outline" onClick={() => setForm(empty)}>Annuler</Button>}</div>
     </div>}
-    <div className="overflow-x-auto rounded-md border border-border bg-card"><Table aria-label="Formats de fichier bancaire" className="w-full text-left text-xs min-w-[28rem]">
-      <thead><tr className="border-b text-muted-foreground"><th className="p-2">Format</th><th className="p-2">Banque</th><th className="p-2">Paramètres</th><th className="p-2">Colonnes</th>{canManage && <th className="p-2">Action</th>}</tr></thead>
-      <tbody>{profiles.map((p) => <tr key={p.id} className="border-b border-border/60">
-        <td className="p-2"><strong>{p.code}</strong><div>{p.label}</div></td><td className="p-2">{p.bank_name ?? "—"}{p.format_version ? ` · v${p.format_version}` : ""}</td>
-        <td className="p-2">{p.separator === "TAB" ? "Tabulation" : `« ${p.separator} »`} · {p.encoding} · {p.date_format} · décimale « {p.decimal_separator} » × {p.amount_decimals}</td>
-        <td className="p-2">{p.columns.map((c) => c.header).join(" | ")}</td>
-        {canManage && <td className="p-2"><Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setForm({ ...p })}>Modifier</Button></td>}
-      </tr>)}
-        {!profiles.length && <tr><td colSpan={canManage ? 5 : 4} className="p-4 text-center text-muted-foreground">Aucun format défini.</td></tr>}</tbody>
+    <div className="overflow-x-auto rounded-md border border-border bg-card"><Table aria-label="Formats de fichier bancaire" mobileColumns={[{ label: "Format", kind: "primary" }, { label: "Banque" }, { label: "Paramètres", wide: true }, { label: "Colonnes", wide: true }, { label: "Action", kind: "actions" }]} className="w-full text-left text-xs md:min-w-[28rem]">
+      <TableHeader><TableRow className="border-b text-muted-foreground"><TableHead className="h-auto p-2">Format</TableHead><TableHead className="h-auto p-2">Banque</TableHead><TableHead className="h-auto p-2">Paramètres</TableHead><TableHead className="h-auto p-2">Colonnes</TableHead>{canManage && <TableHead className="h-auto p-2">Action</TableHead>}</TableRow></TableHeader>
+      <TableBody>{profiles.map((p) => <TableRow key={p.id} className="border-b border-border/60">
+        <TableCell className="p-2"><strong>{p.code}</strong><div>{p.label}</div></TableCell><TableCell className="p-2">{p.bank_name ?? "—"}{p.format_version ? ` · v${p.format_version}` : ""}</TableCell>
+        <TableCell className="p-2">{p.separator === "TAB" ? "Tabulation" : `« ${p.separator} »`} · {p.encoding} · {p.date_format} · décimale « {p.decimal_separator} » × {p.amount_decimals}</TableCell>
+        <TableCell className="p-2">{p.columns.map((c) => c.header).join(" | ")}</TableCell>
+        {canManage && <TableCell className="p-2"><Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setForm({ ...p })}>Modifier</Button></TableCell>}
+      </TableRow>)}
+        {!profiles.length && <TableRow><TableCell colSpan={canManage ? 5 : 4} className="p-4 text-center text-muted-foreground">Aucun format défini.</TableCell></TableRow>}</TableBody>
     </Table></div>
   </section>;
 }

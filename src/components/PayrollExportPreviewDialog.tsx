@@ -1,4 +1,4 @@
-import { Table } from "@/components/ui/table";
+import { Table, TableHeader, TableBody, TableHead, TableRow, TableCell } from "@/components/ui/table";
 import {
   Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
@@ -83,27 +83,27 @@ export function PayrollExportPreviewDialog({
         )}
 
         <div className="border border-border rounded-md overflow-auto max-h-[40vh]">
-          <Table aria-label="Prévisualisation de l’export de paie" className="w-full text-xs min-w-[40rem]">
-            <thead className="bg-muted/30">
-              <tr className="border-b border-border">
+          <Table aria-label="Prévisualisation de l’export de paie" mobileColumns={columns.map((col, index) => ({ label: col.header, kind: index === 0 ? "primary" as const : undefined }))} className="w-full text-xs md:min-w-[40rem]">
+            <TableHeader className="bg-muted/30">
+              <TableRow className="border-b border-border">
                 {columns.map((c) => (
-                  <th key={c.key} className="text-left px-3 py-2 text-muted-foreground uppercase tracking-wider text-[10px]">
+                  <TableHead key={c.key} className="text-left px-3 py-2 text-muted-foreground uppercase tracking-wider text-[10px]">
                     {c.header}
-                  </th>
+                  </TableHead>
                 ))}
-              </tr>
-            </thead>
-            <tbody>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {preview.length === 0 ? (
-                <tr><td colSpan={columns.length} className="px-3 py-6 text-center text-muted-foreground">Aucune ligne à exporter.</td></tr>
+                <TableRow><TableCell colSpan={columns.length} className="px-3 py-6 text-center text-muted-foreground">Aucune ligne à exporter.</TableCell></TableRow>
               ) : preview.map((r, i) => (
-                <tr key={i} className="border-b border-border/50">
+                <TableRow key={i} className="border-b border-border/50">
                   {columns.map((c) => (
-                    <td key={c.key} className="px-3 py-1.5 font-mono">{String(r[c.key] ?? "")}</td>
+                    <TableCell key={c.key} className="px-3 py-1.5 font-mono">{String(r[c.key] ?? "")}</TableCell>
                   ))}
-                </tr>
+                </TableRow>
               ))}
-            </tbody>
+            </TableBody>
           </Table>
         </div>
         {rows.length > preview.length && (

@@ -1,4 +1,5 @@
-import { Table } from "@/components/ui/table";
+import { dateFr } from "@/lib/document-pdf";
+import { Table, TableHeader, TableBody, TableHead, TableRow, TableCell } from "@/components/ui/table";
 import { PageHeader } from "@/components/PageHeader";
 import { useId, useState } from "react";
 import { PageShell } from "@/components/PageShell";
@@ -101,7 +102,7 @@ export default function Employees() {
     embauche: e.hire_date,
     devise: e.currency ?? "Non enregistrée",
     salaire: canDo(perms, "view_sensitive") ? Number(e.base_salary) : "Masqué",
-    statut: e.status,
+    statut: STATUS_LABELS[e.status ?? ""] ?? e.status,
   }));
   const exportColumns = [
     { key: "matricule", header: "Matricule", width: 16 },
@@ -216,40 +217,40 @@ export default function Employees() {
 
       <div className="bg-card rounded-lg border border-border overflow-hidden">
         <div className="overflow-auto">
-          <Table aria-label="Employés" className="w-full text-xs min-w-[56rem]">
-            <thead>
-              <tr className="border-b border-border bg-muted/50">
+          <Table aria-label="Employés" mobileColumns={[{ label: "Sélection", kind: "selection" }, { label: "Matricule" }, { label: "Nom", kind: "primary" }, { label: "Poste" }, { label: "Département" }, { label: "Contrat" }, { label: "Embauche" }, { label: "Salaire de base" }, { label: "Devise" }, { label: "Banque" }, { label: "Statut" }, { label: "Actions", kind: "actions" }]} className="w-full text-xs md:min-w-[56rem]">
+            <TableHeader>
+              <TableRow className="border-b border-border bg-muted/50">
                 <Th><input aria-label="Sélectionner tous les salariés filtrés" type="checkbox" checked={filtered.length > 0 && filtered.every((e) => selectedIds.includes(e.id))} onChange={(event) => setSelectedIds(event.target.checked ? Array.from(new Set([...selectedIds, ...filtered.map((e) => e.id)])) : selectedIds.filter((id) => !filtered.some((e) => e.id === id)))} /></Th><Th>Matricule</Th><Th>Nom</Th><Th>Poste</Th><Th>Département</Th>
                 <Th>Contrat</Th><Th>Embauche</Th>
                 <Th className="text-right">Salaire base</Th>
                 <Th>Devise</Th>
                 <Th>Banque</Th><Th>Statut</Th><Th></Th>
-              </tr>
-            </thead>
-            <tbody>
-              {isLoading && <tr><td colSpan={12} className="px-3 py-6 text-center text-muted-foreground">Chargement…</td></tr>}
-              {!isLoading && isError && <tr><td colSpan={12} className="px-3 py-6 text-center text-destructive">Données indisponibles.</td></tr>}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {isLoading && <TableRow><TableCell colSpan={12} className="px-3 py-6 text-center text-muted-foreground">Chargement…</TableCell></TableRow>}
+              {!isLoading && isError && <TableRow><TableCell colSpan={12} className="px-3 py-6 text-center text-destructive">Données indisponibles.</TableCell></TableRow>}
               {!isLoading && !isError && filtered.length === 0 && (
-                <tr><td colSpan={12} className="px-3 py-6 text-center text-muted-foreground">Aucun employé</td></tr>
+                <TableRow><TableCell colSpan={12} className="px-3 py-6 text-center text-muted-foreground">Aucun employé</TableCell></TableRow>
               )}
               {filtered.map((e) => (
-                <tr key={e.id} className="border-b border-border/50 hover:bg-muted/20">
-                  <td className="px-3 py-2"><input type="checkbox" aria-label={`Sélectionner ${e.first_name} ${e.last_name}`} checked={selectedIds.includes(e.id)} onChange={(event) => setSelectedIds(event.target.checked ? [...selectedIds, e.id] : selectedIds.filter((id) => id !== e.id))} /></td>
-                  <td className="px-3 py-2 font-mono text-primary">{e.matricule}</td>
-                  <td className="px-3 py-2 font-medium">{e.first_name} {e.last_name}</td>
-                  <td className="px-3 py-2">{labelOf("job_title", e.job_title) ?? "—"}</td>
-                  <td className="px-3 py-2">{labelOf("department", e.department) ?? "—"}</td>
-                  <td className="px-3 py-2"><Badge variant="outline" className="text-[10px]">{labelOf("contract_type", e.contract_type)}</Badge></td>
-                  <td className="px-3 py-2 font-mono text-[11px]">{e.hire_date}</td>
-                  <td className="px-3 py-2 text-right font-mono">{maskAmount(perms, Number(e.base_salary))}</td>
-                  <td className="px-3 py-2">{e.currency ?? "—"}</td>
-                  <td className="px-3 py-2 font-mono text-[11px]">{maskAmount(perms, e.bank_account ?? "—")}</td>
-                  <td className="px-3 py-2">
+                <TableRow key={e.id} className="border-b border-border/50 hover:bg-muted/20">
+                  <TableCell className="px-3 py-2"><input type="checkbox" aria-label={`Sélectionner ${e.first_name} ${e.last_name}`} checked={selectedIds.includes(e.id)} onChange={(event) => setSelectedIds(event.target.checked ? [...selectedIds, e.id] : selectedIds.filter((id) => id !== e.id))} /></TableCell>
+                  <TableCell className="px-3 py-2 font-mono text-primary">{e.matricule}</TableCell>
+                  <TableCell className="px-3 py-2 font-medium">{e.first_name} {e.last_name}</TableCell>
+                  <TableCell className="px-3 py-2">{labelOf("job_title", e.job_title) ?? "—"}</TableCell>
+                  <TableCell className="px-3 py-2">{labelOf("department", e.department) ?? "—"}</TableCell>
+                  <TableCell className="px-3 py-2"><Badge variant="outline" className="text-[10px]">{labelOf("contract_type", e.contract_type)}</Badge></TableCell>
+                  <TableCell className="px-3 py-2 font-mono text-[11px]">{e.hire_date ? dateFr(e.hire_date) : "—"}</TableCell>
+                  <TableCell className="px-3 py-2 text-right font-mono">{maskAmount(perms, Number(e.base_salary))}</TableCell>
+                  <TableCell className="px-3 py-2">{e.currency ?? "—"}</TableCell>
+                  <TableCell className="px-3 py-2 font-mono text-[11px]">{maskAmount(perms, e.bank_account ?? "—")}</TableCell>
+                  <TableCell className="px-3 py-2">
                     <Badge className={`text-[10px] ${e.status === "active" ? "bg-success/15 text-success border-success/20" : "bg-muted text-muted-foreground"}`} variant="outline">
-                      {e.status}
+                      {STATUS_LABELS[e.status ?? ""] ?? e.status}
                     </Badge>
-                  </td>
-                  <td className="px-3 py-2 text-right">
+                  </TableCell>
+                  <TableCell className="px-3 py-2 text-right">
                     {canManagePayrollComponents && <Button
                       variant="ghost" size="sm" className="h-7 text-xs"
                       aria-label={`Rubriques de paie de ${e.first_name} ${e.last_name}`}
@@ -267,10 +268,10 @@ export default function Employees() {
                     >
                       {canEdit ? "Modifier" : <Lock className="w-3 h-3" />}
                     </Button>
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               ))}
-            </tbody>
+            </TableBody>
           </Table>
         </div>
       </div>
@@ -295,7 +296,7 @@ export default function Employees() {
 }
 
 function Th({ children, className = "" }: { children?: React.ReactNode; className?: string }) {
-  return <th className={`text-left px-3 py-2 font-medium text-muted-foreground uppercase tracking-wider ${className}`}>{children}</th>;
+  return <TableHead className={`h-auto text-left px-3 py-2 font-medium text-muted-foreground uppercase tracking-wider ${className}`}>{children}</TableHead>;
 }
 
 const STATUS_LABELS: Record<string, string> = { active: "Actif", inactive: "Inactif", suspended: "Suspendu", terminated: "Sorti" };

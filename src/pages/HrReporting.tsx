@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { ExportButtons } from "@/components/ExportButtons";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Table, TableHeader, TableBody, TableHead, TableRow, TableCell } from "@/components/ui/table";
 import { FileText, Lock, Printer } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from "recharts";
 import { usePayrollRegister, usePayrollRuns, useTenantFiscalYearStart, useMyHrRoles, type PayrollRegisterRow } from "@/hooks/use-hr-data";
@@ -273,13 +273,13 @@ export default function HrReporting() {
         <Card>
           <CardHeader className="py-2"><CardTitle className="text-xs">Registre par période et devise</CardTitle></CardHeader>
           <CardContent>
-            <Table aria-label="Cycles comptabilisés par période et devise">
+            <Table aria-label="Cycles comptabilisés par période et devise" mobileColumns={[{ label: "Période", kind: "primary" }, { label: "Devise" }, { label: "Cycles" }, { label: "Brut" }, { label: "Net" }]}>
               <TableHeader><TableRow>
-                <TableHead className="text-[11px]">Période</TableHead>
-                <TableHead className="text-[11px]">Devise</TableHead>
-                <TableHead className="text-[11px] text-right">Cycles</TableHead>
-                <TableHead className="text-[11px] text-right">Brut</TableHead>
-                <TableHead className="text-[11px] text-right">Net</TableHead>
+                <TableHead className="h-auto text-[11px]">Période</TableHead>
+                <TableHead className="h-auto text-[11px]">Devise</TableHead>
+                <TableHead className="h-auto text-[11px] text-right">Cycles</TableHead>
+                <TableHead className="h-auto text-[11px] text-right">Brut</TableHead>
+                <TableHead className="h-auto text-[11px] text-right">Net</TableHead>
               </TableRow></TableHeader>
               <TableBody>
                 {monthly.map((row) => <TableRow key={row.label}>
@@ -309,12 +309,12 @@ export default function HrReporting() {
             {register.isLoading ? <Skeleton className="h-32 w-full" /> : !canViewAmounts ? (
               <p className="py-5 text-center text-xs text-muted-foreground">Le droit de consultation des montants est requis pour ce détail.</p>
             ) : (
-              <Table aria-label="Paie par département">
+              <Table aria-label="Paie par département" mobileColumns={[{ label: "Département", kind: "primary" }, { label: "Devise" }, { label: "Effectif distinct" }, { label: "Brut comptabilisé" }]}>
                 <TableHeader><TableRow>
-                  <TableHead className="text-[11px]">Département</TableHead>
-                  <TableHead className="text-[11px]">Devise</TableHead>
-                  <TableHead className="text-[11px] text-right">Effectif distinct</TableHead>
-                  <TableHead className="text-[11px] text-right">Brut comptabilisé</TableHead>
+                  <TableHead className="h-auto text-[11px]">Département</TableHead>
+                  <TableHead className="h-auto text-[11px]">Devise</TableHead>
+                  <TableHead className="h-auto text-[11px] text-right">Effectif distinct</TableHead>
+                  <TableHead className="h-auto text-[11px] text-right">Brut comptabilisé</TableHead>
                 </TableRow></TableHeader>
                 <TableBody>
                   {byDept.map((row) => <TableRow key={`${row.dept}-${row.currency}`}>

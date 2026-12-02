@@ -2,11 +2,13 @@ import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import Employees from "@/pages/Employees";
 
+const state = vi.hoisted(() => ({ employees: [] as Record<string, unknown>[] }));
+
 vi.mock("@/hooks/use-hr-data", () => ({
     useMyHrRoles: () => ({ canCreateEmployee: true, canEditEmployee: true, canExport: false,
       canViewSensitive: true, canManageCompensation: true, canManageBankDetails: true,
       canCreateEmployeeMovement: false, canApproveEmployeeMovement: false, canViewEmployeeHistory: false }),
-    useEmployees: () => ({ data: [], isLoading: false, isError: false }),
+    useEmployees: () => ({ data: state.employees, isLoading: false, isError: false }),
     useHrEmployeeNumberSettings: () => ({ data: { prefix: "EMP", include_year: false, separator: "-", number_width: 5, next_number: 1, default_status: "active" } }),
     useUpsertEmployee: () => ({ mutateAsync: vi.fn(), isPending: false }),
     useHrPayrollSettings: () => ({ data: null }),
@@ -22,6 +24,16 @@ vi.mock("@/components/HrEmployeeImportDialog", () => ({ HrEmployeeImportDialog: 
 vi.mock("@/components/HrEmployeeBulkMovementDialog", () => ({ HrEmployeeBulkMovementDialog: () => null }));
 
 describe("Employees page", () => {
+  it("affiche le statut et la date d'embauche en français, pas leur code", () => {
+    state.employees = [{ id: "e1", matricule: "EMP-00001", first_name: "Awa", last_name: "Diallo", job_title: null, department: null,
+      contract_type: "cdi", hire_date: "2021-03-15", base_salary: 250000, currency: "XOF", bank_account: null, status: "suspended" }];
+    render(<Employees />);
+    expect(screen.getByText("Suspendu")).toBeInTheDocument();
+    expect(screen.queryByText("suspended")).not.toBeInTheDocument();
+    expect(screen.getByText("15/03/2021")).toBeInTheDocument();
+    state.employees = [];
+  });
+
   it("survit au premier rendu du dialogue avant l'initialisation du dossier", async () => {
     render(<Employees />);
     fireEvent.click(screen.getByRole("button", { name: "Créer un employé" }));

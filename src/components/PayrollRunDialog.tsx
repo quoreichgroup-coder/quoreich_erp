@@ -1,4 +1,4 @@
-import { Table } from "@/components/ui/table";
+import { Table, TableHeader, TableBody, TableHead, TableRow, TableCell } from "@/components/ui/table";
 import { useMemo, useRef, useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -411,9 +411,9 @@ export function PayrollRunDialog({
               </Alert>
             ) : (
               <div className="overflow-auto max-h-[40vh] border border-border rounded-md">
-                <Table aria-label="Lignes du cycle de paie" className="w-full text-xs min-w-[40rem]">
-                  <thead className="bg-muted/30 sticky top-0">
-                    <tr className="border-b border-border">
+                <Table aria-label="Lignes du cycle de paie" mobileColumns={[{ label: "Employé", kind: "primary" }, { label: "Brut" }, { label: "Cotisations salariales" }, { label: "Impôt sur salaire" }, { label: "Net" }, { label: "Cotisations patronales" }, { label: "Détail", kind: "actions" }]} className="w-full text-xs md:min-w-[40rem]">
+                  <TableHeader className="bg-muted/30 sticky top-0">
+                    <TableRow className="border-b border-border">
                       <Th>Employé</Th>
                       <Th className="text-right">Brut</Th>
                       <Th className="text-right">Cotisations salariales</Th>
@@ -421,21 +421,21 @@ export function PayrollRunDialog({
                       <Th className="text-right">Net</Th>
                       <Th className="text-right">Cotisations patronales</Th>
                       {perms.canViewSensitive && <Th>Détail</Th>}
-                    </tr>
-                  </thead>
-                  <tbody>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
                     {lines.map((l) => (
-                      <tr key={l.id} className="border-b border-border/50">
-                        <td className="px-3 py-1.5 text-[11px]">{l.employee ? `${l.employee.first_name} ${l.employee.last_name} · ${l.employee.matricule}` : l.employee_id.slice(0, 8)}</td>
-                        <td className="px-3 py-1.5 text-right font-mono">{maskAmount(perms, +l.gross)}</td>
-                        <td className="px-3 py-1.5 text-right font-mono">{maskAmount(perms, +l.deductions)}</td>
-                        <td className="px-3 py-1.5 text-right font-mono">{maskAmount(perms, +l.taxes)}</td>
-                        <td className="px-3 py-1.5 text-right font-mono font-semibold">{maskAmount(perms, +l.net)}</td>
-                        <td className="px-3 py-1.5 text-right font-mono">{maskAmount(perms, +l.employer_charges)}</td>
-                        {perms.canViewSensitive && <td className="px-3 py-1.5"><Button size="sm" variant="outline" className="h-6 text-[10px]" onClick={(event) => { componentDetailTrigger.current = event.currentTarget; setComponentEmployee({ id: l.employee_id, name: l.employee ? `${l.employee.first_name} ${l.employee.last_name} · ${l.employee.matricule}` : l.employee_id.slice(0, 8), gross: Number(l.gross), deductions: Number(l.deductions), taxes: Number(l.taxes), net: Number(l.net), employerCharges: Number(l.employer_charges), matricule: l.employee?.matricule ?? null, jobTitle: jobTitleLabel(l.employee?.job_title), department: l.department_snapshot ?? null, hireDate: l.employee?.hire_date ?? null }); }}>Bulletin</Button></td>}
-                      </tr>
+                      <TableRow key={l.id} className="border-b border-border/50">
+                        <TableCell className="px-3 py-1.5 text-[11px]">{l.employee ? `${l.employee.first_name} ${l.employee.last_name} · ${l.employee.matricule}` : l.employee_id.slice(0, 8)}</TableCell>
+                        <TableCell className="px-3 py-1.5 text-right font-mono">{maskAmount(perms, +l.gross)}</TableCell>
+                        <TableCell className="px-3 py-1.5 text-right font-mono">{maskAmount(perms, +l.deductions)}</TableCell>
+                        <TableCell className="px-3 py-1.5 text-right font-mono">{maskAmount(perms, +l.taxes)}</TableCell>
+                        <TableCell className="px-3 py-1.5 text-right font-mono font-semibold">{maskAmount(perms, +l.net)}</TableCell>
+                        <TableCell className="px-3 py-1.5 text-right font-mono">{maskAmount(perms, +l.employer_charges)}</TableCell>
+                        {perms.canViewSensitive && <TableCell className="px-3 py-1.5"><Button size="sm" variant="outline" className="h-6 text-[10px]" onClick={(event) => { componentDetailTrigger.current = event.currentTarget; setComponentEmployee({ id: l.employee_id, name: l.employee ? `${l.employee.first_name} ${l.employee.last_name} · ${l.employee.matricule}` : l.employee_id.slice(0, 8), gross: Number(l.gross), deductions: Number(l.deductions), taxes: Number(l.taxes), net: Number(l.net), employerCharges: Number(l.employer_charges), matricule: l.employee?.matricule ?? null, jobTitle: jobTitleLabel(l.employee?.job_title), department: l.department_snapshot ?? null, hireDate: l.employee?.hire_date ?? null }); }}>Bulletin</Button></TableCell>}
+                      </TableRow>
                     ))}
-                  </tbody>
+                  </TableBody>
                 </Table>
               </div>
             )}
@@ -467,28 +467,28 @@ export function PayrollRunDialog({
                 </Alert>
 
                 <div className="border border-border rounded-md overflow-hidden">
-                  <Table aria-label="Écriture comptable de paie" className="w-full text-xs min-w-[28rem]">
-                    <thead className="bg-muted/30">
-                      <tr className="border-b border-border">
+                  <Table aria-label="Écriture comptable de paie" mobileColumns={[{ label: "Compte", kind: "primary" }, { label: "Libellé", wide: true }, { label: "Débit" }, { label: "Crédit" }]} className="w-full text-xs md:min-w-[28rem]">
+                    <TableHeader className="bg-muted/30">
+                      <TableRow className="border-b border-border">
                         <Th>Compte</Th><Th>Libellé</Th>
                         <Th className="text-right">Débit</Th><Th className="text-right">Crédit</Th>
-                      </tr>
-                    </thead>
-                    <tbody>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
                       {je.lines.map((l, i) => (
-                        <tr key={i} className="border-b border-border/50">
-                          <td className="px-3 py-1.5 font-mono text-primary">{l.account}</td>
-                          <td className="px-3 py-1.5">{l.label}</td>
-                          <td className="px-3 py-1.5 text-right font-mono">{l.debit ? maskAmount(perms, l.debit) : "—"}</td>
-                          <td className="px-3 py-1.5 text-right font-mono">{l.credit ? maskAmount(perms, l.credit) : "—"}</td>
-                        </tr>
+                        <TableRow key={i} className="border-b border-border/50">
+                          <TableCell className="px-3 py-1.5 font-mono text-primary">{l.account}</TableCell>
+                          <TableCell className="px-3 py-1.5">{l.label}</TableCell>
+                          <TableCell className="px-3 py-1.5 text-right font-mono">{l.debit ? maskAmount(perms, l.debit) : "—"}</TableCell>
+                          <TableCell className="px-3 py-1.5 text-right font-mono">{l.credit ? maskAmount(perms, l.credit) : "—"}</TableCell>
+                        </TableRow>
                       ))}
-                      <tr className="bg-muted/40 font-semibold">
-                        <td colSpan={2} className="px-3 py-2 text-right">Totaux</td>
-                        <td className="px-3 py-2 text-right font-mono">{maskAmount(perms, je.totalDebit)}</td>
-                        <td className="px-3 py-2 text-right font-mono">{maskAmount(perms, je.totalCredit)}</td>
-                      </tr>
-                    </tbody>
+                      <TableRow className="bg-muted/40 font-semibold">
+                        <TableCell colSpan={2} className="px-3 py-2 text-right">Totaux</TableCell>
+                        <TableCell className="px-3 py-2 text-right font-mono">{maskAmount(perms, je.totalDebit)}</TableCell>
+                        <TableCell className="px-3 py-2 text-right font-mono">{maskAmount(perms, je.totalCredit)}</TableCell>
+                      </TableRow>
+                    </TableBody>
                   </Table>
                 </div>
 
@@ -668,7 +668,7 @@ function Info({ label, value, mono }: { label: string; value: string; mono?: boo
 }
 
 function Th({ children, className = "" }: { children?: React.ReactNode; className?: string }) {
-  return <th className={`text-left px-3 py-2 font-medium text-muted-foreground uppercase tracking-wider ${className}`}>{children}</th>;
+  return <TableHead className={`h-auto text-left px-3 py-2 font-medium text-muted-foreground uppercase tracking-wider ${className}`}>{children}</TableHead>;
 }
 
 function ConfirmButton({
