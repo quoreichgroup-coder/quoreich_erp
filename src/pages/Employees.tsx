@@ -242,7 +242,7 @@ export default function Employees() {
                   <TableCell className="px-3 py-2">{labelOf("department", e.department) ?? "—"}</TableCell>
                   <TableCell className="px-3 py-2"><Badge variant="outline" className="text-[10px]">{labelOf("contract_type", e.contract_type)}</Badge></TableCell>
                   <TableCell className="px-3 py-2 font-mono text-[11px]">{e.hire_date ? dateFr(e.hire_date) : "—"}</TableCell>
-                  <TableCell className="px-3 py-2 text-right font-mono">{maskAmount(perms, Number(e.base_salary))}</TableCell>
+                  <TableCell className="px-3 py-2 text-right font-mono max-md:text-left">{maskAmount(perms, Number(e.base_salary))}</TableCell>
                   <TableCell className="px-3 py-2">{e.currency ?? "—"}</TableCell>
                   <TableCell className="px-3 py-2 font-mono text-[11px]">{maskAmount(perms, e.bank_account ?? "—")}</TableCell>
                   <TableCell className="px-3 py-2">

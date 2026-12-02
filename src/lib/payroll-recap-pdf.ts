@@ -3,6 +3,7 @@ import autoTable from "jspdf-autotable";
 import type { PayrollLine, PayrollRun } from "@/hooks/use-hr-data";
 import { canDo, maskAmount, type HrPerms } from "@/lib/hr-roles";
 import { pdfSafe } from "@/lib/pdf-export";
+import { dateFr } from "@/lib/document-pdf";
 import { buildJournalPreview, type PayrollComputation, type PayrollPostingAccounts } from "@/lib/payroll-engine";
 
 const STATUS_LABEL: Record<string, string> = {
@@ -57,7 +58,7 @@ export function exportPayrollRunRecapPDF(
     head: [["Indicateur", "Valeur"]],
     body: safeRows([
       ["Période", run.period],
-      ["Date de paie", run.pay_date],
+      ["Date de paie", dateFr(run.pay_date)],
       ["Statut", STATUS_LABEL[run.status] ?? run.status],
       ["Devise", run.payroll_currency_code ?? "Non enregistrée"],
       ["Effectif", String(run.employee_count)],
@@ -92,6 +93,8 @@ export function exportPayrollRunRecapPDF(
     ])),
     styles: { fontSize: 8, cellPadding: 3 },
     headStyles: { fillColor: [30, 41, 59], textColor: 255 },
+    // Colonnes de montants assez larges pour « 999 999 999 » : un montant ne se coupe jamais sur deux lignes.
+    columnStyles: Object.fromEntries([1, 2, 3, 4, 5].map((i) => [i, { halign: "right", cellWidth: 72 }])),
     alternateRowStyles: { fillColor: [245, 247, 250] },
     margin: { left: margin, right: margin },
     showHead: "everyPage",

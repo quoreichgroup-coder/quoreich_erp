@@ -1,0 +1,33 @@
+# 40 — Stabilisation du module RH et paie (2 décembre 2026)
+
+Méthode « achever un module » (comme Ventes, Achats, Grand livre, Trésorerie, Stocks) : documents imprimés,
+listes sur téléphone, régressions navigateur. Plan : `docs/superpowers/plans/2026-12-02-rh-paie-stabilisation.md`.
+Branche `stabilisation/rh-paie`. **Aucune migration, aucun déploiement.**
+
+## Défauts trouvés et corrigés
+
+| # | Défaut | Correction | Preuve |
+|---|---|---|---|
+| D1 | Récapitulatif de paie PDF : `●`, `○`, `→`, `⚠` et l'espace fine des milliers (`toLocaleString("fr-FR")`) hors de la police standard ; des comptes non paramétrés annoncés « écriture déséquilibrée » ; montants arrondis à l'unité (paie en EUR) ; montants coupés sur deux lignes (« 31 362 » / « 575 ») ; date de paie ISO. | Tout texte passe par `pdfSafe` ; étapes écrites en clair ; message « Comptes de paie non paramétrés : … » ; `maskAmount` garde deux décimales (XOF inchangé) ; colonnes de montants à 72 pt alignées à droite ; date JJ/MM/AAAA. | `payroll-recap-pdf.test.ts` (4), `rh-paie-impressions.spec.ts` |
+| D2 | Bulletin de paie : en-tête réduit au nom, à la période, à la date et à la devise. | Matricule, emploi (libellé du référentiel V102), service photographié sur la ligne, date d'entrée ; « non renseigné » si absent ; dates JJ/MM/AAAA. Lignes de paie : `job_title`, `hire_date` lus par Supabase **et** l'API Java (`HrQuery.payrollLines`). | `PayrollComponentLinesDialog.test.tsx` (5), PDF relu dans `rh-paie-impressions.spec.ts` |
+| D3 | Aucun des 21 tableaux RH en cartes sous 768 px. | Composants `Table*` + `mobileColumns` sur les 21 tableaux ; `TableHead` en hauteur naturelle et largeur minimale réservée à `md` (bureau inchangé). | `rh-paie-responsive.spec.ts` |
+| D4 | Liste des salariés : statut affiché en code (`suspended`) et date ISO ; export idem pour le statut. | Libellés `Actif / Inactif / Suspendu / Sorti`, date JJ/MM/AAAA. | `Employees.test.tsx`, test « cartes » de la spec |
+| D5 | Onglets de la page Transactions (RH, CRM) : liens de 36 px sur téléphone. | `TransactionTabsBar` : 44 px minimum sous 768 px. | `rh-paie-responsive.spec.ts` |
+| D6 | Dialogue d'un cycle de paie : la frise des étapes déborde de 76 px à 320 px. | Étapes empilées sous `sm`. | `rh-paie-responsive.spec.ts` |
+
+## Régressions navigateur ajoutées
+
+- `tests/e2e/rh-paie-responsive.spec.ts` : 10 pages RH et tous leurs onglets à 320 / 390 / 768 / 1440 px (débordement,
+  tableaux nommés, champs libellés, cibles de 44 px), cartes de la liste des salariés, dialogue d'un cycle à 320 / 390 px.
+- `tests/e2e/rh-paie-impressions.spec.ts` : bulletin et récapitulatif téléchargés (`%PDF`) et relus.
+- Données partagées aux libellés longs : `tests/e2e/fixtures/rh-paie-data.ts`.
+
+Résultat local : 45 / 45. Les specs simulées exigent les variables factices de la CI
+(`VITE_SUPABASE_URL=https://e2e-simule.supabase.co`, `VITE_SUPABASE_PUBLISHABLE_KEY=cle-publiable-factice`) : sans
+elles, dans une copie de travail sans `.env`, chaque page reste blanche.
+
+## Restant, hors de ce lot
+
+- Valeurs réglementaires (barèmes CNSS / IUTS, charges de famille, déclarations, cumuls annuels sur le bulletin) :
+  décision du propriétaire et d'un expert local (fiche 32 §F). Aucune valeur légale n'a été inventée.
+- i18n : 1 page RH sur 10 traduite (phase 1B).

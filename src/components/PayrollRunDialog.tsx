@@ -190,17 +190,17 @@ export function PayrollRunDialog({
         </DialogHeader>
 
         {/* Timeline */}
-        <div className="flex items-center gap-2 text-[11px] py-2 border-y border-border">
+        <div className="flex flex-col gap-1.5 text-[11px] py-2 border-y border-border sm:flex-row sm:items-center sm:gap-2">
           {TIMELINE.map((t, idx) => {
             const reached = idx + 1 <= currentStep;
             const Icon = t.icon;
             return (
-              <div key={t.key} className="flex-1 flex items-center gap-1.5">
-                <div className={`w-6 h-6 rounded-full grid place-items-center border ${reached ? "bg-primary text-primary-foreground border-primary" : "bg-muted text-muted-foreground border-muted"}`}>
+              <div key={t.key} className="flex min-w-0 items-center gap-1.5 sm:flex-1">
+                <div className={`w-6 h-6 shrink-0 rounded-full grid place-items-center border ${reached ? "bg-primary text-primary-foreground border-primary" : "bg-muted text-muted-foreground border-muted"}`}>
                   <Icon className="w-3 h-3" />
                 </div>
-                <span className={reached ? "font-medium" : "text-muted-foreground"}>{t.label}</span>
-                {idx < TIMELINE.length - 1 && <div className={`flex-1 h-px ${idx + 1 < currentStep ? "bg-primary" : "bg-border"}`} />}
+                <span className={`min-w-0 break-words ${reached ? "font-medium" : "text-muted-foreground"}`}>{t.label}</span>
+                {idx < TIMELINE.length - 1 && <div className={`hidden sm:block flex-1 h-px ${idx + 1 < currentStep ? "bg-primary" : "bg-border"}`} />}
               </div>
             );
           })}
