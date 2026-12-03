@@ -56,7 +56,7 @@ export default function HrSelfService() {
             <Field label={type?.unit === "hour" ? "Nombre d’heures" : "Nombre de jours (vide = décompte automatique)"} type="number" value={form.quantity}
               onChange={(v) => setForm({ ...form, quantity: v })} />
             <Field label="Motif" value={form.reason} onChange={(v) => setForm({ ...form, reason: v })} />
-            <div className="pt-5"><Button size="sm" disabled={!valid || submit.isPending}
+            <div className="min-w-0 pt-5"><Button size="sm" className="h-auto min-h-8 w-full whitespace-normal" disabled={!valid || submit.isPending}
               onClick={() => submit.mutate({ ...form, quantity: form.quantity ? Number(form.quantity) : null }, { onSuccess: () => setForm({ ...form, quantity: "", reason: "" }) })}>
               Envoyer la demande</Button></div>
           </div> : <p className="text-xs text-muted-foreground">Aucun type n’est ouvert au libre-service par les RH.</p>}
