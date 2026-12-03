@@ -102,9 +102,31 @@ Preuves : `PaieReglesVersionneesIT.modeDeReglementParSalarie`, `payroll-payment.
 (lot chèque, lot espèces soldé sans fichier), `Employees.test.tsx`. Migration annoncée à la session Trésorerie : non
 joignable le 3 déc. (aucune session active) ; à signaler au propriétaire.
 
+`SchemaMigrationIT` épinglait encore V166 comme dernière migration : corrigé avec V174 (le test n'avait pas été relancé
+après V173).
+
+## V174 — Pièces jointes du dossier salarié et des mouvements RH (3 déc. 2026)
+
+Constat : `attachment_doc_info` ne connaissait ni le salarié ni le mouvement RH ; contrat, pièce d'identité, diplôme ou
+justificatif d'avenant ne pouvaient être joints (Sage Paie & RH : documents du dossier du personnel).
+
+Correction (V174, jumeaux Flyway / Supabase) :
+- Types `employee` et `employee_movement` ; un mouvement décidé (approuvé ou rejeté) est une pièce validée : ses pièces
+  jointes sont archivées (retrait seulement avec `documents.delete` et motif).
+- Données personnelles : dépôt et retrait exigent en plus `hr.manage_employees` (salarié) ou
+  `hr.create_employee_movement` (mouvement) ; lecture par une politique **restrictive** sur `document_attachments`
+  (`hr.view_sensitive`, `hr.manage_employees` ou `hr.approve_employee_movement`), que suivent la lecture du compartiment
+  `documents` (nuage) et le téléchargement par l'API (sur site), tous deux lus sous RLS.
+- Écrans : section « Dossier du salarié » dans la fiche (salarié existant) ; bouton « Pièces jointes » sur chaque
+  mouvement. L'historique des mouvements est désormais lisible : libellés du référentiel, statut en français, changements
+  « avant → après » (il affichait le JSON brut et les codes).
+
+Preuves : `PiecesJointesIT` (refus sans droit RH, lecture masquée, archivage après décision), `SchemaMigrationIT`,
+`attachments.test.ts`, `EmployeeMovementDialog.test.tsx`, `Employees.test.tsx`, parcours sur site 95 (contrat joint
+puis relu) et 109. Migration à annoncer à la session Trésorerie (non joignable le 3 déc.).
+
 Reste de la consigne (vérifié dans le schéma le 3 déc.) :
 - P2 : simulation et journal d'import côté serveur (l'aperçu contrôle déjà doublons, référentiels et devise) ; historique
-  avant / après des rubriques (les barèmes sont versionnés depuis V149) ; pièces jointes sur salariés et mouvements
-  (`attachment_doc_info` ne les connaît pas) ; analytique et jeux de comptes dans l'écriture de paie (`post_payroll_run`
-  n'impute aucun axe).
+  avant / après des rubriques (les barèmes sont versionnés depuis V149) ; analytique et jeux de comptes dans l'écriture
+  de paie (`post_payroll_run` n'impute aucun axe).
 - P3 : déclarations CNSS / IUTS, cumuls annuels sur le bulletin, autre pays que BF.

@@ -5,6 +5,15 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useCreateEmployeeMovement, useDecideEmployeeMovement, useEmployeeMovements, useHrMovementReferences, type Employee, type EmployeeMovement } from "@/hooks/use-hr-data";
 import { dateFr } from "@/lib/document-pdf";
+import { Attachments } from "@/components/Attachments";
+
+const MOVEMENT_STATUS: Record<string, string> = { pending: "En attente d’approbation", approved: "Approuvé", rejected: "Rejeté" };
+const FIELD_LABELS: Record<string, string> = {
+  base_salary: "Salaire de base", job_title: "Poste", department: "Service", contract_type: "Contrat", status: "Statut",
+  payroll_category: "Catégorie de paie", tax_dependents: "Charges de famille", currency: "Devise", hire_date: "Date d’embauche", end_date: "Date de sortie",
+};
+const EMPLOYEE_STATUS: Record<string, string> = { active: "Actif", inactive: "Inactif", suspended: "Suspendu", terminated: "Sorti" };
+type LabelOf = (kind: string, code: unknown) => string;
 
 type Props = {
   employee: Employee | null;
@@ -22,6 +31,12 @@ export function EmployeeMovementDialog({ employee, open, onOpenChange, canCreate
   const references = useHrMovementReferences(false);
   const create = useCreateEmployeeMovement();
   const decide = useDecideEmployeeMovement();
+  // Libellés du référentiel de la société : l'historique affiche « Promotion », pas le code « promotion ».
+  const labelOf: LabelOf = (kind, code) => {
+    if (code === null || code === undefined || code === "") return "—";
+    const ref = (references.data ?? []).find((x) => x.kind === kind && x.code === String(code));
+    return ref?.label ?? String(code);
+  };
   const [movementType, setMovementType] = useState("");
   const [effectiveDate, setEffectiveDate] = useState(new Date().toISOString().slice(0, 10));
   const [reasonCode, setReasonCode] = useState("");
@@ -99,7 +114,7 @@ export function EmployeeMovementDialog({ employee, open, onOpenChange, canCreate
         {canApprove && pending.length > 0 && (
           <section className="rounded-md border p-3 space-y-2">
             <h3 className="text-sm font-medium">À approuver</h3>
-            {pending.map((movement) => <MovementRow key={movement.id} movement={movement} canApprove
+            {pending.map((movement) => <MovementRow key={movement.id} movement={movement} labelOf={labelOf} canApprove
               decisionReason={decisionReason} onReasonChange={setDecisionReason}
               onDecide={(decision) => void decide.mutateAsync({ movementId: movement.id, employeeId: movement.employee_id, decision, reason: decisionReason })} />)}
           </section>
@@ -110,7 +125,7 @@ export function EmployeeMovementDialog({ employee, open, onOpenChange, canCreate
             <h3 className="text-sm font-medium">Historique</h3>
             {history.isLoading && <p className="text-xs text-muted-foreground">Chargement de l’historique…</p>}
             {history.isError && <p role="alert" className="text-xs text-destructive">Impossible de charger l’historique RH.</p>}
-            {(history.data ?? []).map((movement) => <MovementRow key={movement.id} movement={movement} />)}
+            {(history.data ?? []).map((movement) => <MovementRow key={movement.id} movement={movement} labelOf={labelOf} />)}
             {!history.isLoading && !history.isError && !history.data?.length && <p className="text-xs text-muted-foreground">Aucun mouvement enregistré.</p>}
           </section>
         )}
@@ -121,18 +136,34 @@ export function EmployeeMovementDialog({ employee, open, onOpenChange, canCreate
   );
 }
 
-function MovementRow({ movement, canApprove = false, decisionReason, onReasonChange, onDecide }: {
-  movement: EmployeeMovement; canApprove?: boolean; decisionReason?: string;
+function changeValue(key: string, value: unknown, labelOf: LabelOf): string {
+  if (key === "status") return EMPLOYEE_STATUS[String(value)] ?? String(value ?? "—");
+  if (key === "hire_date" || key === "end_date") return value ? dateFr(String(value)) : "—";
+  if (key === "base_salary" && value !== null && value !== undefined && value !== "") return Number(value).toLocaleString("fr-FR");
+  if (["job_title", "department", "contract_type", "payroll_category"].includes(key)) return labelOf(key, value);
+  return value === null || value === undefined || value === "" ? "—" : String(value);
+}
+
+function MovementRow({ movement, labelOf, canApprove = false, decisionReason, onReasonChange, onDecide }: {
+  movement: EmployeeMovement; labelOf: LabelOf; canApprove?: boolean; decisionReason?: string;
   onReasonChange?: (value: string) => void; onDecide?: (decision: "approve" | "reject") => void;
 }) {
+  const [files, setFiles] = useState(false);
+  const before = (movement.before_values ?? {}) as Record<string, unknown>;
+  const after = (movement.after_values ?? {}) as Record<string, unknown>;
   return (
     <article className="rounded border p-3 text-xs space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <strong>{movement.movement_type} · {dateFr(movement.effective_date)}</strong>
-        <span className="capitalize">{movement.status}</span>
+        <strong>{labelOf("movement_type", movement.movement_type)} · effet le {dateFr(movement.effective_date)}</strong>
+        <span>{MOVEMENT_STATUS[movement.status] ?? movement.status}</span>
       </div>
-      <p>{movement.reason_code}: {movement.reason}</p>
-      <pre className="whitespace-pre-wrap break-words font-mono text-[10px]">{JSON.stringify(movement.after_values, null, 2)}</pre>
+      <p>{labelOf("reason_code", movement.reason_code)} : {movement.reason}</p>
+      <dl aria-label="Changements du mouvement" className="grid gap-x-3 gap-y-0.5 sm:grid-cols-[auto_1fr]">
+        {Object.keys(after).map((key) => <div key={key} className="contents">
+          <dt className="text-muted-foreground">{FIELD_LABELS[key] ?? key}</dt>
+          <dd className="break-words">{key in before ? `${changeValue(key, before[key], labelOf)} → ` : ""}{changeValue(key, after[key], labelOf)}</dd>
+        </div>)}
+      </dl>
       {movement.decision_reason && <p>Décision : {movement.decision_reason}</p>}
       {canApprove && onDecide && (
         <div className="flex flex-wrap items-end gap-2">
@@ -141,6 +172,9 @@ function MovementRow({ movement, canApprove = false, decisionReason, onReasonCha
           <Button size="sm" variant="destructive" disabled={!decisionReason?.trim()} onClick={() => onDecide("reject")}>Rejeter</Button>
         </div>
       )}
+      <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" aria-expanded={files} onClick={() => setFiles((v) => !v)}>
+        {files ? "Masquer les pièces jointes" : "Pièces jointes"}</Button>
+      {files && <Attachments docType="employee_movement" docId={movement.id} compact />}
     </article>
   );
 }

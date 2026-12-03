@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "166";
+  private static final String DERNIERE_MIGRATION = "174";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -732,6 +732,8 @@ class SchemaMigrationIT {
 
   private static final Set<String> POLITIQUES_AJOUTEES =
       Set.of(
+          // V174 — pièces jointes du dossier salarié lues seulement avec un droit RH (politique restrictive).
+          "document_attachments/Pièces jointes RH : droit RH",
           "gl_transfer_modules/Lecture", "gl_transfer_sources/Lecture", "gl_transfer_links/Lecture société",
           "gl_transfer_settings/Lecture société", "gl_transfer_settings/Paramétrage habilité",
           "company_setup/company_setup_read",

@@ -22,6 +22,7 @@ vi.mock("@/components/EmployeePayrollComponentsDialog", () => ({ EmployeePayroll
 vi.mock("@/components/ExportButtons", () => ({ ExportButtons: () => null }));
 vi.mock("@/components/HrEmployeeImportDialog", () => ({ HrEmployeeImportDialog: () => null }));
 vi.mock("@/components/HrEmployeeBulkMovementDialog", () => ({ HrEmployeeBulkMovementDialog: () => null }));
+vi.mock("@/components/Attachments", () => ({ Attachments: ({ docType, docId }: { docType: string; docId: string }) => <p>{`pièces ${docType} ${docId}`}</p> }));
 
 describe("Employees page", () => {
   it("filtre par service sans planter quand la recherche ne correspond ni au matricule ni au nom", () => {
@@ -61,6 +62,7 @@ describe("Employees page", () => {
     fireEvent.click(screen.getByRole("button", { name: "Modifier" }));
     const mode = await screen.findByLabelText("Mode de règlement");
     expect(mode).toHaveValue("bank_transfer");
+    expect(screen.getByText("pièces employee e1")).toBeInTheDocument();
     fireEvent.change(mode, { target: { value: "cash" } });
     fireEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
     await vi.waitFor(() => expect(state.upsert).toHaveBeenCalledWith(expect.objectContaining({ id: "e1", payment_method: "cash" })));

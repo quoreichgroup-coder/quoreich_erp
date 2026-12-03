@@ -105,6 +105,17 @@ test("RH et paie : règles confirmées, référentiels, salarié, cycle approuv�
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.locator("tr").filter({ hasText: nom })).toHaveCount(2);
 
+  obs.etape("dossier du salarié : contrat joint (V174)");
+  await page.locator("tr").filter({ hasText: nom }).filter({ hasText: "Awa" }).getByRole("button", { name: "Modifier" }).click();
+  const fiche = page.getByRole("dialog");
+  const dossier = fiche.getByRole("region", { name: "Dossier du salarié" });
+  await dossier.getByTestId("attachment-file").setInputFiles({ name: `contrat-${nom}.pdf`, mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n% contrat E2E\n") });
+  await dossier.getByTestId("attachment-upload").click();
+  await expect(page.locator("[data-sonner-toast]").filter({ hasText: "Pièce jointe ajoutée" }).first()).toBeVisible();
+  await expect(dossier.getByTestId("attachment-row").filter({ hasText: `contrat-${nom}.pdf` })).toBeVisible();
+  await fiche.getByRole("button", { name: "Annuler" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
   obs.etape("second membre : approbateur RH");
   await assurerApprobateurPaie(browser, baseURL, page);
 

@@ -20,6 +20,7 @@ import { EmployeeMovementDialog } from "@/components/EmployeeMovementDialog";
 import { EmployeePayrollComponentsDialog } from "@/components/EmployeePayrollComponentsDialog";
 import { HrEmployeeImportDialog } from "@/components/HrEmployeeImportDialog";
 import { HrEmployeeBulkMovementDialog } from "@/components/HrEmployeeBulkMovementDialog";
+import { Attachments } from "@/components/Attachments";
 import { PAYMENT_METHODS, PAYMENT_METHOD_LABELS, type PaymentMethod } from "@/lib/payroll-payment";
 
 export default function Employees() {
@@ -210,6 +211,10 @@ export default function Employees() {
                   </div>}
                 </div>
               )}
+              {editing?.id && <section aria-label="Dossier du salarié" className="space-y-1">
+                <h3 className="text-xs font-medium">Dossier du salarié (contrat, pièces d’identité, diplômes…)</h3>
+                <Attachments docType="employee" docId={editing.id} compact />
+              </section>}
               <DialogFooter>
                 <Button variant="outline" size="sm" onClick={() => setOpen(false)}>Annuler</Button>
                 <Button size="sm" onClick={save} disabled={upsert.isPending || !editing || !editing.currency || !editing.contract_type?.trim() || !editing.first_name?.trim() || !editing.last_name?.trim()}>

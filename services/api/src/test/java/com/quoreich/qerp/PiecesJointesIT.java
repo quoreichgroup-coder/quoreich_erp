@@ -124,5 +124,34 @@ class PiecesJointesIT {
     assertThatThrownBy(() -> asUser("SELECT delete_attachment('" + b + "', ' ')::text")).hasMessageContaining("motif");
     asUser("SELECT delete_attachment('" + b + "', 'Doublon')::text");
     assertThat(texte("SELECT count(*) FROM document_attachments WHERE doc_id = '" + I + "' AND deleted_at IS NULL")).isEqualTo("0");
+    piecesJointesRh();
+  }
+
+  /** V174 : dossier salarié et mouvements RH, dépôt et lecture réservés aux droits RH (suite de piecesJointes). */
+  private void piecesJointesRh() throws SQLException {
+    String e = "00000000-0000-0000-0000-0000000e0174";
+    String m = "00000000-0000-0000-0000-0000000d0174";
+    // Fixture posée sans déclencheurs : les référentiels RH ne sont pas l'objet du test.
+    owner("SET session_replication_role = replica;"
+        + "INSERT INTO employees (id, tenant_id, matricule, first_name, last_name, contract_type) VALUES ('" + e + "', '" + T + "', 'M-174', 'Awa', 'V174', 'cdi');"
+        + "INSERT INTO employee_movements (id, tenant_id, employee_id, movement_type, effective_date, reason_code, reason, before_values, after_values, created_by, status)"
+        + " VALUES ('" + m + "', '" + T + "', '" + e + "', 'promotion', '2031-03-01', 'merite', 'Bons résultats', '{}', '{\"job_title\":\"chef\"}', '" + U + "', 'pending');"
+        + "SET session_replication_role = origin");
+    who = U2;
+    assertThatThrownBy(() -> reg("employee", e, "contrat.pdf", "application/pdf", 100, null)).as("sans droit RH").hasMessageContaining("hr.manage_employees");
+    assertThatThrownBy(() -> reg("employee_movement", m, "avenant.pdf", "application/pdf", 100, null)).hasMessageContaining("hr.create_employee_movement");
+    who = U;
+    String c = reg("employee", e, "contrat.pdf", "application/pdf", 100, null);
+    String a = reg("employee_movement", m, "avenant.pdf", "application/pdf", 100, null);
+    assertThat(asUser("SELECT count(*)::text FROM document_attachments WHERE id IN ('" + c + "', '" + a + "')")).isEqualTo("2");
+    who = U2;
+    assertThat(asUser("SELECT count(*)::text FROM document_attachments WHERE id IN ('" + c + "', '" + a + "')")).as("lecture sans droit RH").isEqualTo("0");
+    assertThatThrownBy(() -> asUser("SELECT delete_attachment('" + c + "', 'Erreur')::text")).hasMessageContaining("hr.manage_employees");
+    who = U;
+    // Mouvement décidé : ses pièces jointes sont archivées (seul documents.delete les retire, avec motif).
+    owner("SET session_replication_role = replica; UPDATE employee_movements SET status = 'approved', decided_by = '" + U + "', decided_at = now() WHERE id = '" + m + "'; SET session_replication_role = origin");
+    assertThat(texte("SELECT i.locked::text FROM attachment_doc_info('employee_movement', '" + m + "') i")).isEqualTo("true");
+    asUser("SELECT delete_attachment('" + a + "', 'Mauvais avenant')::text");
+    assertThat(texte("SELECT delete_reason FROM document_attachments WHERE id = '" + a + "'")).isEqualTo("Mauvais avenant");
   }
 }
