@@ -44,3 +44,36 @@ for (const width of [320, 390]) {
     expect(failures).toEqual([]);
   });
 }
+
+// Dialogues restants de la revue (3 déc. 2026) : même mesure que le cycle de paie, au format téléphone.
+const ouvertures: { nom: string; route: string; ouvrir: (page: import("@playwright/test").Page) => Promise<void> }[] = [
+  { nom: "fiche salarié", route: "/hr/employees", ouvrir: async (p) => { await p.getByRole("button", { name: "Modifier" }).first().click(); } },
+  { nom: "mouvements RH", route: "/hr/employees", ouvrir: async (p) => { await p.getByRole("button", { name: /^Mouvements RH de / }).first().click(); } },
+  { nom: "rubriques du salarié", route: "/hr/employees", ouvrir: async (p) => { await p.getByRole("button", { name: /^Rubriques de paie de / }).first().click(); } },
+  { nom: "mouvement groupé", route: "/hr/employees", ouvrir: async (p) => {
+    await p.getByRole("checkbox", { name: /^Sélectionner (?!tous)/ }).first().check();
+    await p.getByRole("button", { name: /^Mouvement \(1\)/ }).click();
+  } },
+  { nom: "nouveau cycle", route: "/hr/transactions", ouvrir: async (p) => { await p.getByRole("button", { name: "Nouveau cycle" }).click(); } },
+  { nom: "aperçu d'export de paie", route: "/hr/payroll", ouvrir: async (p) => {
+    await p.getByRole("table", { name: "Cycles de paie" }).getByRole("button", { name: /Ouvrir|Voir|Détail/ }).first().click();
+    const d = p.getByRole("dialog");
+    await d.getByRole("tab", { name: /^Lignes/ }).click();
+    await d.getByRole("button", { name: "Excel" }).click();
+    // Radix masque le cycle sous l'aperçu : seul l'aperçu reste un dialogue accessible.
+    await expect(p.getByRole("dialog", { name: /Aperçu export Excel/ })).toBeVisible();
+  } },
+];
+for (const width of [320, 390]) for (const o of ouvertures) {
+  test(`dialogue ${o.nom} à ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await seed(page);
+    const failures: string[] = [];
+    page.on("pageerror", (error) => failures.push(`erreur ${error.message}`));
+    await page.goto(o.route, { waitUntil: "networkidle" });
+    await o.ouvrir(page);
+    await measureDialog(page, failures, o.nom);
+    if (failures.length) console.log(`CONSTATS ${width}px ${JSON.stringify(failures)}`);
+    expect(failures).toEqual([]);
+  });
+}

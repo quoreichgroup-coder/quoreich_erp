@@ -23,6 +23,7 @@ export function PayrollExportPreviewDialog({
   balanced,
   totalDebit,
   totalCredit,
+  missingRoles = [],
   onConfirm,
 }: {
   open: boolean;
@@ -36,6 +37,8 @@ export function PayrollExportPreviewDialog({
   balanced?: boolean;
   totalDebit?: number;
   totalCredit?: number;
+  /** Rôles comptables sans compte : l'écriture est alors refusée même si débit = crédit. */
+  missingRoles?: string[];
   onConfirm: () => void;
 }) {
   const allowed = canDo(perms, "export");
@@ -63,7 +66,16 @@ export function PayrollExportPreviewDialog({
           </Alert>
         )}
 
-        {balanced === false && (
+        {balanced === false && missingRoles.length > 0 && (
+          <Alert variant="destructive">
+            <XCircle className="w-4 h-4" />
+            <AlertTitle className="text-xs">Paramétrage comptable incomplet</AlertTitle>
+            <AlertDescription className="text-[11px]">
+              Rôles sans compte : {missingRoles.join(", ")} — l'export reflète l'état actuel ; la comptabilisation sera refusée.
+            </AlertDescription>
+          </Alert>
+        )}
+        {balanced === false && missingRoles.length === 0 && (
           <Alert variant="destructive">
             <XCircle className="w-4 h-4" />
             <AlertTitle className="text-xs">Écriture SYSCOHADA déséquilibrée</AlertTitle>

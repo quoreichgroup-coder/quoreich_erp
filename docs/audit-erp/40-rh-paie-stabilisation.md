@@ -148,6 +148,22 @@ Preuves : `PaieReglesVersionneesIT.ventilationAnalytique` (661 / 664 par section
 `OpenApiContractIT`, `EmployeeAnalytics.test.tsx`, `employee-analytics.test.ts`, parcours sur site 95 et 109 (7/7). Relecture
 de l'écriture sur `qerp` : 661 300 000 et 664 48 000 sur PROD pour le salarié ventilé, le reste sans section.
 
+**V177** (même jour) : la CI de la PR #19 a refusé V175 — `CompanySetupIT` exige sur toute table métier sous RLS les
+quatre politiques restrictives `company_module_*` (V163). `employee_analytics` les reçoit (module RH actif). V175 étant
+déjà appliquée sur `qerp`, la correction est une migration à part (V176 est prise par la Trésorerie). Appliquée sur
+`qerp` par `psql -1` avec sa ligne `flyway_schema_history` (somme de contrôle Flyway vérifiée sur V175).
+
+## Aperçu d'export de paie : « déséquilibrée » à tort (3 déc. 2026)
+
+Constat (mesure responsive des dialogues restants) : l'aperçu d'export affichait « Écriture SYSCOHADA déséquilibrée »
+avec D = C, quand des rôles comptables de paie n'avaient pas de compte (`buildJournalPreview` rend alors
+`balanced: false`). Le dialogue du cycle distinguait déjà les deux cas ; l'aperçu reçoit maintenant `missingRoles` et
+affiche « Paramétrage comptable incomplet » avec les rôles manquants. Preuves : `PayrollExportPreviewDialog.test.tsx`.
+
+Dialogues mesurés à 320 et 390 px (`rh-paie-responsive.spec.ts`, 14/14) : cycle de paie, fiche salarié, mouvements RH,
+rubriques du salarié, mouvement groupé, nouveau cycle, aperçu d'export. Aucun débordement, contrôles ≥ 44 px, saisie
+≥ 16 px.
+
 Reste de la consigne (vérifié dans le schéma le 3 déc.) :
 - P2 : simulation et journal d'import côté serveur (l'aperçu contrôle déjà doublons, référentiels et devise) ; historique
   avant / après des rubriques (les barèmes sont versionnés depuis V149) ; jeu de comptes par salarié (aucun type

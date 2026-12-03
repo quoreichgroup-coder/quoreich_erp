@@ -592,6 +592,7 @@ export function PayrollRunDialog({
         balanced={lines.length === 0 ? undefined : je.balanced}
         totalDebit={je.totalDebit}
         totalCredit={je.totalCredit}
+        missingRoles={je.missingRoles}
         columns={[
           { key: "employee", header: "Employé" },
           { key: "currency", header: "Devise" },

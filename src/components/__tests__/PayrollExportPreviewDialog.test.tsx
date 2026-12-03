@@ -35,6 +35,19 @@ describe("PayrollExportPreviewDialog", () => {
     expect(document.body.textContent).not.toContain("XOF");
   });
 
+  it("names missing posting roles instead of calling an even entry unbalanced", () => {
+    render(<PayrollExportPreviewDialog
+      open onOpenChange={vi.fn()} format="Excel" title="Paie 2032-05"
+      perms={permissions(true, true)} currency="XOF" balanced={false} totalDebit={8000} totalCredit={8000}
+      missingRoles={["PAYROLL_SALARIES"]}
+      columns={[{ key: "employee", header: "Employé" }]} rows={[{ employee: "Awa · M-1" }]}
+      onConfirm={vi.fn()}
+    />);
+    expect(screen.getByText("Paramétrage comptable incomplet")).toBeTruthy();
+    expect(document.body.textContent).toContain("PAYROLL_SALARIES");
+    expect(document.body.textContent).not.toContain("déséquilibrée");
+  });
+
   it("masks journal totals without the sensitive-amount permission", () => {
     render(<PayrollExportPreviewDialog
       open onOpenChange={vi.fn()} format="CSV" title="Paie 2032-05"
