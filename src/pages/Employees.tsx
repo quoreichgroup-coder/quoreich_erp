@@ -20,6 +20,7 @@ import { EmployeeMovementDialog } from "@/components/EmployeeMovementDialog";
 import { EmployeePayrollComponentsDialog } from "@/components/EmployeePayrollComponentsDialog";
 import { HrEmployeeImportDialog } from "@/components/HrEmployeeImportDialog";
 import { HrEmployeeBulkMovementDialog } from "@/components/HrEmployeeBulkMovementDialog";
+import { PAYMENT_METHODS, PAYMENT_METHOD_LABELS, type PaymentMethod } from "@/lib/payroll-payment";
 
 export default function Employees() {
   const designFieldId = useId();
@@ -196,6 +197,17 @@ export default function Employees() {
                     disabled={!perms.canManageBankDetails}
                     onChange={(v) => setEditing({ ...editing, bank_account: v })}
                   />
+                  {(perms.canViewSensitive || perms.canManageBankDetails) && <div className="space-y-1">
+                    <Label htmlFor="emp-payment-method" className="text-[10px] uppercase text-muted-foreground">Mode de règlement</Label>
+                    <select id="emp-payment-method" aria-label="Mode de règlement" disabled={!perms.canManageBankDetails}
+                      className="h-8 w-full rounded-md border border-input bg-background px-2 text-xs"
+                      value={editing.payment_method ?? "bank_transfer"}
+                      onChange={(e) => setEditing({ ...editing, payment_method: e.target.value as PaymentMethod })}>
+                      {PAYMENT_METHODS.map((m) => <option key={m} value={m}>{PAYMENT_METHOD_LABELS[m]}</option>)}
+                    </select>
+                    <span className="text-[10px] text-muted-foreground">{(editing.payment_method ?? "bank_transfer") === "bank_transfer" ? "Compte bancaire obligatoire pour le lot de virement."
+                      : editing.payment_method === "mobile_money" ? "Le numéro de téléphone sert au paiement mobile money." : "Payé hors fichier bancaire, dans un lot du même mode."}</span>
+                  </div>}
                 </div>
               )}
               <DialogFooter>

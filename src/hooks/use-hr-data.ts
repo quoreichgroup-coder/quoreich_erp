@@ -33,6 +33,8 @@ export type Employee = {
   /** V149 — catégorie de paie (référentiel) et charges de famille, datées par mouvement. */
   payroll_category?: string | null;
   tax_dependents?: number | null;
+  /** V173 — mode de règlement du salaire (même droit que les coordonnées bancaires). */
+  payment_method?: "bank_transfer" | "cheque" | "cash" | "mobile_money";
 };
 
 export type EmployeeMovement = {
@@ -500,7 +502,7 @@ export function useUpsertEmployee() {
     mutationFn: async (input: Partial<Employee> & { matricule: string; first_name: string; last_name: string; base_salary: number }) => {
       const submitted: Record<string, unknown> = { ...input };
       if (!canManageCompensation) delete submitted.base_salary;
-      if (!canManageBankDetails) delete submitted.bank_account;
+      if (!canManageBankDetails) { delete submitted.bank_account; delete submitted.payment_method; }
       if (isApiEnabled()) {
         const payload: Record<string, unknown> = { ...submitted };
         const id = typeof payload.id === "string" ? payload.id : null;

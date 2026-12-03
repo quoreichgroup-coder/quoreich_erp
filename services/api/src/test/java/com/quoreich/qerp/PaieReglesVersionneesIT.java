@@ -404,6 +404,68 @@ class PaieReglesVersionneesIT {
         .isEqualTo("90000.00|45000.00");
   }
 
+  @Test
+  @DisplayName("V173 — mode de règlement par salarié : un lot par mode, fichier pour les seuls virements, espèces soldées dès l'approbation")
+  void modeDeReglementParSalarie() throws SQLException {
+    asUser("SELECT validate_payroll_rule_version('" + version("2030-01-01", 10, "Texte de test modes") + "')::text");
+    assertThatThrownBy(() -> asUser("SELECT save_hr_employee('{\"first_name\":\"A\",\"last_name\":\"B\",\"contract_type\":\"cdi\","
+        + "\"payment_method\":\"crypto\"}'::jsonb)::text")).hasMessageContaining("Mode de règlement inconnu");
+    String cree = asUser("SELECT save_hr_employee('{\"first_name\":\"Awa\",\"last_name\":\"Caisse\",\"contract_type\":\"cdi\","
+        + "\"payment_method\":\"cash\"}'::jsonb)::text");
+    assertThat(texte("SELECT payment_method FROM employees WHERE id = '" + cree + "'")).isEqualTo("cash");
+    owner("UPDATE employees SET status = 'inactive' WHERE id = '" + cree + "'");
+
+    String banque = UUID.randomUUID().toString(), caisse = UUID.randomUUID().toString();
+    // Un compte de trésorerie par compte général : comptes propres à ce test (521 sert déjà au test V154).
+    owner("INSERT INTO gl_accounts (tenant_id, code, name, account_type) VALUES ('" + A + "', '5219', 'Banque modes de règlement', 'asset'),"
+        + " ('" + A + "', '5719', 'Caisse paie', 'asset') ON CONFLICT DO NOTHING");
+    owner("INSERT INTO bank_accounts (id, tenant_id, name, bank_name, account_number, currency, account_type, gl_account_id, opening_balance, opening_date, is_active)"
+        + " VALUES ('" + banque + "', '" + A + "', 'Banque modes', 'Banque test', 'BF999-001', 'XOF', 'bank', '"
+        + texte("SELECT id FROM gl_accounts WHERE tenant_id = '" + A + "' AND code = '5219'") + "', 0, '2041-01-01', true),"
+        + " ('" + caisse + "', '" + A + "', 'Caisse paie', 'Caisse', 'CAISSE-PAIE', 'XOF', 'cash', '"
+        + texte("SELECT id FROM gl_accounts WHERE tenant_id = '" + A + "' AND code = '5719'") + "', 0, '2041-01-01', true)");
+    String format = asUser("SELECT save_payroll_bank_file_profile('{\"code\":\"mod-" + UUID.randomUUID().toString().substring(0, 6)
+        + "\",\"label\":\"Gabarit modes\",\"separator\":\";\",\"date_format\":\"DD/MM/YYYY\",\"amount_decimals\":0,\"columns\":["
+        + "{\"header\":\"RIB\",\"field\":\"bank_account\"},{\"header\":\"Montant\",\"field\":\"amount\"}]}'::jsonb)::text");
+    String vir = salarie("non-cadre", 0, 100000), esp = salarie("non-cadre", 0, 50000), chq = salarie("non-cadre", 0, 20000);
+    owner("UPDATE employees SET bank_account = 'BF002 0001' WHERE id = '" + vir + "';"
+        + "UPDATE employees SET bank_account = NULL, payment_method = 'cash' WHERE id = '" + esp + "';"
+        + "UPDATE employees SET bank_account = NULL, payment_method = 'cheque' WHERE id = '" + chq + "'");
+    String run = cycle("2041-03");
+    asUser("SELECT generate_payroll_lines('" + run + "')::text");
+    approuverEtComptabiliser(run);
+
+    String virement = asUser("SELECT create_payroll_payment_batch('" + run + "', '" + banque + "', '" + format + "', '2041-03-31', NULL)::text");
+    assertThat(texte("SELECT payment_method || '|' || line_count || '|' || total_amount FROM payroll_payment_batches WHERE id = '" + virement + "'"))
+        .as("salariés sans RIB payés autrement : ils ne bloquent plus le virement").isEqualTo("bank_transfer|1|90000.00");
+    assertThatThrownBy(() -> asUser("SELECT create_payroll_payment_batch('" + run + "', '" + caisse + "', '" + format + "', '2041-03-31', NULL)::text"))
+        .hasMessageContaining("format de fichier bancaire ne s'utilise qu'avec un compte bancaire");
+
+    String especes = asUser("SELECT create_payroll_payment_batch('" + run + "', '" + caisse + "', NULL, '2041-03-31', NULL)::text");
+    assertThat(texte("SELECT b.payment_method || '|' || (b.batch_number LIKE 'ESP-%') || '|' || l.amount || '|' || l.bank_account_snapshot"
+        + " FROM payroll_payment_batches b JOIN payroll_payment_lines l ON l.batch_id = b.id WHERE b.id = '" + especes + "'"))
+        .isEqualTo("cash|true|45000.00|Espèces");
+    assertThatThrownBy(() -> asUser("SELECT record_payroll_payment_results('" + especes + "', '[{\"matricule\":\""
+        + texte("SELECT matricule FROM employees WHERE id = '" + esp + "'") + "\",\"status\":\"paid\"}]'::jsonb, '2041-03-31')::text"))
+        .as("pas de règlement avant l'approbation d'une autre personne").hasMessageContaining("lot approuvé");
+    asUser(APPROVER, "SELECT approve_payroll_payment_batch('" + especes + "')::text");
+    assertThatThrownBy(() -> asUser("SELECT generate_payroll_payment_file('" + especes + "')::text"))
+        .hasMessageContaining("Seul un lot de virement produit un fichier");
+    String ecritureEspeces = asUser("SELECT record_payroll_payment_results('" + especes + "', '[{\"matricule\":\""
+        + texte("SELECT matricule FROM employees WHERE id = '" + esp + "'") + "\",\"status\":\"paid\"}]'::jsonb, '2041-03-31')->>'journal_entry_id'");
+    assertThat(ecriture(ecritureEspeces)).as("422 soldé par la caisse").isEqualTo("422:45000/0 5719:0/45000");
+    assertThat(texte("SELECT status FROM payroll_payment_batches WHERE id = '" + especes + "'")).isEqualTo("closed");
+    assertThat(texte("SELECT description FROM journal_entries WHERE id = '" + ecritureEspeces + "'")).startsWith("Salaires payés en espèces ");
+
+    String cheques = asUser("SELECT create_payroll_payment_batch('" + run + "', '" + banque + "', NULL, '2041-03-31', NULL)::text");
+    assertThat(texte("SELECT b.payment_method || '|' || l.amount || '|' || l.bank_account_snapshot FROM payroll_payment_batches b"
+        + " JOIN payroll_payment_lines l ON l.batch_id = b.id WHERE b.id = '" + cheques + "'")).isEqualTo("cheque|18000.00|Chèque");
+    assertThat(asUser("SELECT (s->>'paid') || '|' || (s->>'in_progress') FROM payroll_run_payment_status('" + run + "') s"))
+        .isEqualTo("45000.00|108000.00");
+    assertThat(asUser("SELECT count(*) FROM jsonb_array_elements(list_payroll_payment_batches('" + run + "')) b"
+        + " WHERE b->>'profile_label' IS NULL")).as("les lots sans format restent listés").isEqualTo("2");
+  }
+
   // ─── Outils ───
 
   private static String typeTemps(String json) throws SQLException {

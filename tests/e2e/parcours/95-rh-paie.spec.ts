@@ -92,6 +92,19 @@ test("RH et paie : règles confirmées, référentiels, salarié, cycle approuv�
   await expect(ligne).toContainText("Finance E2E");
   await expect(ligne).toContainText("CDI");
 
+  obs.etape("second salarié payé en espèces (V173), sans RIB");
+  await page.getByRole("button", { name: /Nouvel employé|Créer un employé/ }).first().click();
+  const d2 = page.getByRole("dialog");
+  await d2.getByLabel("Contrat *").selectOption({ label: "CDI" });
+  await d2.getByLabel("Prénom *").fill("Issa");
+  await d2.getByLabel("Nom *", { exact: true }).fill(nom);
+  await d2.getByLabel("Service").selectOption({ label: "Finance E2E" });
+  await d2.getByLabel(/Salaire de base \(XOF\)/).fill("100000");
+  await d2.getByLabel("Mode de règlement").selectOption("cash");
+  await d2.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.locator("tr").filter({ hasText: nom })).toHaveCount(2);
+
   obs.etape("second membre : approbateur RH");
   await assurerApprobateurPaie(browser, baseURL, page);
 
@@ -110,7 +123,7 @@ test("RH et paie : règles confirmées, référentiels, salarié, cycle approuv�
   await expect(r.getByRole("tab", { name: /^Lignes \([1-9]/ })).toBeVisible();
   await expect(r.getByRole("button", { name: "Approuver" }), "le préparateur n'approuve pas son propre cycle").toBeDisabled();
   await r.getByRole("tab", { name: /^Lignes/ }).click();
-  await expect(r.locator("tr").filter({ hasText: nom }), "brut 300 000, cotisation 5,5 %, impôt 10 % : net 255 150").toContainText("255 150");
+  await expect(r.locator("tr").filter({ hasText: nom }).filter({ hasText: "Awa" }), "brut 300 000, cotisation 5,5 %, impôt 10 % : net 255 150").toContainText("255 150");
   await page.keyboard.press("Escape");
 
   obs.etape("approbation par le second membre");
@@ -135,7 +148,7 @@ test("RH et paie : règles confirmées, référentiels, salarié, cycle approuv�
 
   obs.etape("bulletin de paie du salarié, export PDF");
   await rc.getByRole("tab", { name: /^Lignes/ }).click();
-  await rc.locator("tr").filter({ hasText: nom }).getByRole("button", { name: "Bulletin" }).click();
+  await rc.locator("tr").filter({ hasText: nom }).filter({ hasText: "Awa" }).getByRole("button", { name: "Bulletin" }).click();
   const bulletin = page.getByRole("dialog", { name: new RegExp(`Bulletin de paie · Awa ${nom}`) });
   await expect(bulletin).toBeVisible();
   const [pdf] = await Promise.all([page.waitForEvent("download"), bulletin.getByRole("button", { name: "PDF" }).click()]);
@@ -152,11 +165,11 @@ test("RH et paie : règles confirmées, référentiels, salarié, cycle approuv�
 
   obs.etape("lot de virement préparé par l'auteur");
   await page.goto("/hr/payments");
-  await page.getByRole("tab", { name: "Lots de virement" }).click();
+  await page.getByRole("tab", { name: "Lots de paiement" }).click();
   const cycles = page.getByLabel("Cycle comptabilisé");
   await cycles.selectOption(await cycles.locator("option", { hasText: new RegExp(`^${periode} `) }).getAttribute("value") ?? "");
-  const payeur = page.getByLabel("Compte bancaire payeur");
-  await payeur.selectOption(await payeur.locator("option").nth(1).getAttribute("value") ?? "");
+  const payeur = page.getByLabel("Compte de trésorerie payeur");
+  await payeur.selectOption(await payeur.locator("option", { hasText: /· banque$/ }).first().getAttribute("value") ?? "");
   await page.getByLabel("Format de fichier").selectOption({ label: fmt });
   await page.getByLabel("Référence (facultative)").fill(`VIR ${RUN}`);
   await page.getByRole("button", { name: "Préparer le lot" }).click();
@@ -177,7 +190,7 @@ test("RH et paie : règles confirmées, référentiels, salarié, cycle approuv�
 
   obs.etape("fichier bancaire téléchargé par l'auteur");
   await page.reload();
-  await page.getByRole("tab", { name: "Lots de virement" }).click();
+  await page.getByRole("tab", { name: "Lots de paiement" }).click();
   const [fichier] = await Promise.all([page.waitForEvent("download"),
     lot.getByRole("button", { name: "Générer et télécharger le fichier" }).click()]);
   expect(fichier.suggestedFilename()).toMatch(/\.(csv|txt)$/);
@@ -188,6 +201,30 @@ test("RH et paie : règles confirmées, référentiels, salarié, cycle approuv�
   await lot.getByRole("button", { name: "Enregistrer les retours" }).click();
   await expect(lot).toContainText("Clôturé");
   await expect(lot).toContainText("Payé");
+  await expect(lot, "le salarié payé en espèces n'est pas dans le virement").not.toContainText(`${nom} Issa`);
+
+  obs.etape("lot en espèces : caisse, sans fichier, soldé après approbation");
+  const caisses = page.getByLabel("Compte de trésorerie payeur");
+  await cycles.selectOption(await cycles.locator("option", { hasText: new RegExp(`^${periode} `) }).getAttribute("value") ?? "");
+  await caisses.selectOption(await caisses.locator("option", { hasText: /· caisse$/ }).first().getAttribute("value") ?? "");
+  await expect(page.getByLabel("Format de fichier"), "pas de format pour une caisse").toHaveCount(0);
+  await page.getByRole("button", { name: "Préparer le lot" }).click();
+  const especes = page.locator("article").filter({ hasText: "Espèces" }).filter({ hasText: `${nom} Issa` }).first();
+  await expect(especes).toContainText("En préparation");
+  {
+    const { ctx, page: pa } = await pageApprobateur(browser, baseURL);
+    await pa.goto("/hr/payments");
+    const l = pa.locator("article").filter({ hasText: "Espèces" }).filter({ hasText: `${nom} Issa` }).first();
+    await l.getByRole("button", { name: "Approuver le lot" }).click();
+    await expect(l).toContainText("Approuvé");
+    await ctx.close();
+  }
+  await page.reload();
+  await page.getByRole("tab", { name: "Lots de paiement" }).click();
+  await expect(especes.getByRole("button", { name: /fichier/ }), "aucun fichier bancaire pour des espèces").toHaveCount(0);
+  await especes.getByRole("button", { name: "Tout marquer payé" }).click();
+  await especes.getByRole("button", { name: "Enregistrer les règlements" }).click();
+  await expect(especes).toContainText("Clôturé");
 
   await obs.joindre(testInfo);
   expect(obs.inattendus(), JSON.stringify(obs.inattendus(), null, 1)).toEqual([]);

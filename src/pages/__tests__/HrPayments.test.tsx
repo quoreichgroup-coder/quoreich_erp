@@ -19,7 +19,8 @@ vi.mock("@/hooks/use-hr-data", () => ({
   usePayrollRuns: () => ({ data: [{ id: "run1", period: "2041-01", status: "posted", net_total: 135000, payroll_currency_code: "XOF" }] }),
 }));
 vi.mock("@/hooks/use-treasury-accounts", () => ({
-  useTreasuryAccounts: () => ({ data: [{ id: "b1", name: "Banque paie", currency: "XOF", account_type: "bank", is_active: true }] }),
+  useTreasuryAccounts: () => ({ data: [{ id: "b1", name: "Banque paie", currency: "XOF", account_type: "bank", is_active: true },
+    { id: "c1", name: "Caisse siège", currency: "XOF", account_type: "cash", is_active: true }] }),
 }));
 vi.mock("@/components/PageShell", () => ({ PageShell: ({ children }: { children: React.ReactNode }) => <main>{children}</main> }));
 vi.mock("@/components/TransactionTabsBar", () => ({ TransactionTabsBar: () => null }));
@@ -63,12 +64,37 @@ describe("HrPayments", () => {
     renderPage();
     await screen.findByText("VIR-2041-01-01");
     fireEvent.change(screen.getByLabelText("Cycle comptabilisé"), { target: { value: "run1" } });
-    fireEvent.change(screen.getByLabelText("Compte bancaire payeur"), { target: { value: "b1" } });
+    fireEvent.change(screen.getByLabelText("Compte de trésorerie payeur"), { target: { value: "b1" } });
     await waitFor(() => expect(screen.getByLabelText("Format de fichier").querySelectorAll("option").length).toBeGreaterThan(1));
     fireEvent.change(screen.getByLabelText("Format de fichier"), { target: { value: "p1" } });
     fireEvent.click(screen.getByRole("button", { name: "Préparer le lot" }));
     await waitFor(() => expect(mocks.rpc).toHaveBeenCalledWith("create_payroll_payment_batch", expect.objectContaining({
       _run_id: "run1", _bank_account_id: "b1", _profile_id: "p1", _reference: null })));
+  });
+
+  it("prepares a cheque batch from a bank account without file format, and a cash batch without asking for one", async () => {
+    renderPage();
+    await screen.findByText("VIR-2041-01-01");
+    fireEvent.change(screen.getByLabelText("Cycle comptabilisé"), { target: { value: "run1" } });
+    fireEvent.change(screen.getByLabelText("Compte de trésorerie payeur"), { target: { value: "b1" } });
+    expect(screen.getByText(/Lot « Chèque »/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Préparer le lot" }));
+    await waitFor(() => expect(mocks.rpc).toHaveBeenCalledWith("create_payroll_payment_batch", expect.objectContaining({ _bank_account_id: "b1", _profile_id: null })));
+    fireEvent.change(screen.getByLabelText("Compte de trésorerie payeur"), { target: { value: "c1" } });
+    expect(screen.queryByLabelText("Format de fichier")).toBeNull();
+    expect(screen.getByText(/Lot « Espèces »/)).toBeInTheDocument();
+  });
+
+  it("settles an approved cash batch without any bank file", async () => {
+    mocks.batches = [{ ...sent, id: "lot2", batch_number: "ESP-2041-01-01", status: "approved", payment_method: "cash", profile_id: null,
+      profile_label: null, file_name: null, file_sha256: null, lines: [{ ...sent.lines[0], bank_account: "Espèces" }] }];
+    renderPage();
+    await screen.findByText("ESP-2041-01-01");
+    expect(screen.queryByRole("button", { name: /fichier/ })).toBeNull();
+    fireEvent.change(screen.getByLabelText("Retour ligne 1"), { target: { value: "paid" } });
+    fireEvent.click(screen.getByRole("button", { name: "Enregistrer les règlements" }));
+    await waitFor(() => expect(mocks.rpc).toHaveBeenCalledWith("record_payroll_payment_results", expect.objectContaining({
+      _batch_id: "lot2", _results: [{ line_id: "l1", status: "paid", reason: undefined }] })));
   });
 
   it("records bank returns: paid line, rejected line with its mandatory reason", async () => {

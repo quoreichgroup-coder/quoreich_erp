@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import Employees from "@/pages/Employees";
 
-const state = vi.hoisted(() => ({ employees: [] as Record<string, unknown>[] }));
+const state = vi.hoisted(() => ({ employees: [] as Record<string, unknown>[], upsert: vi.fn() }));
 
 vi.mock("@/hooks/use-hr-data", () => ({
     useMyHrRoles: () => ({ canCreateEmployee: true, canEditEmployee: true, canExport: false,
@@ -10,7 +10,7 @@ vi.mock("@/hooks/use-hr-data", () => ({
       canCreateEmployeeMovement: false, canApproveEmployeeMovement: false, canViewEmployeeHistory: false }),
     useEmployees: () => ({ data: state.employees, isLoading: false, isError: false }),
     useHrEmployeeNumberSettings: () => ({ data: { prefix: "EMP", include_year: false, separator: "-", number_width: 5, next_number: 1, default_status: "active" } }),
-    useUpsertEmployee: () => ({ mutateAsync: vi.fn(), isPending: false }),
+    useUpsertEmployee: () => ({ mutateAsync: state.upsert, isPending: false }),
     useHrPayrollSettings: () => ({ data: null }),
     useTenantHrCurrency: () => ({ data: "XOF", isLoading: false }),
     useHrMovementReferences: () => ({ data: [{ id: "r1", kind: "contract_type", code: "cdi", label: "CDI", active: true, sort_order: 0 }] }),
@@ -50,6 +50,20 @@ describe("Employees page", () => {
     expect(screen.getByText("Suspendu")).toBeInTheDocument();
     expect(screen.queryByText("suspended")).not.toBeInTheDocument();
     expect(screen.getByText("15/03/2021")).toBeInTheDocument();
+    state.employees = [];
+  });
+
+  it("enregistre le mode de règlement choisi sur la fiche (virement par défaut)", async () => {
+    state.employees = [{ id: "e1", matricule: "EMP-00001", first_name: "Awa", last_name: "Diallo", job_title: null, department: null,
+      contract_type: "cdi", hire_date: "2021-03-15", base_salary: 250000, currency: "XOF", bank_account: null, status: "active" }];
+    state.upsert.mockReset().mockResolvedValue("e1");
+    render(<Employees />);
+    fireEvent.click(screen.getByRole("button", { name: "Modifier" }));
+    const mode = await screen.findByLabelText("Mode de règlement");
+    expect(mode).toHaveValue("bank_transfer");
+    fireEvent.change(mode, { target: { value: "cash" } });
+    fireEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
+    await vi.waitFor(() => expect(state.upsert).toHaveBeenCalledWith(expect.objectContaining({ id: "e1", payment_method: "cash" })));
     state.employees = [];
   });
 

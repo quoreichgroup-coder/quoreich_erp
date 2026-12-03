@@ -82,12 +82,25 @@ Parcours sur site ajoutés ou étendus (tous verts deux fois de suite, aucun inc
 - `95-rh-paie` étendu au paiement (V154) : format de fichier bancaire, lot préparé, approuvé par le second membre,
   fichier téléchargé, retour bancaire, lot clôturé.
 
-Constat soumis au propriétaire (non corrigé, décision métier) :
-- **Lot de virement tout ou rien** (`create_payroll_payment_batch`) : un seul salarié payé sans coordonnées bancaires
-  bloque le lot de tout le cycle. Les salariés payés en espèces ou par mobile money ne peuvent donc pas être exclus.
-  Sage Paie & RH gère un **mode de règlement par salarié** (virement, chèque, espèces) et ne met au fichier bancaire que
-  les virements. Recommandation : mode de règlement par salarié, lot limité aux virements, autres modes soldés par un
-  règlement de caisse.
+## V173 — Mode de règlement par salarié (3 déc. 2026)
+
+Constat : le lot de virement couvrait tout le cycle ; un seul salarié sans RIB le bloquait, et les salariés payés en
+espèces, par chèque ou par mobile money ne pouvaient pas être soldés. Sage Paie & RH gère un mode de règlement par
+salarié et ne met au fichier bancaire que les virements.
+
+Correction (V173, jumeaux Flyway / Supabase) :
+- `employees.payment_method` : virement (défaut, aucun changement pour l'existant), chèque, espèces, mobile money ;
+  saisi sur la fiche (« Mode de règlement »), même droit que les coordonnées bancaires (`hr.manage_bank_details`).
+- Le lot prend le mode du compte de trésorerie choisi : banque + format = virements, banque sans format = chèques,
+  caisse = espèces, mobile money = mobile money (téléphone exigé). Seuls les salariés de ce mode entrent dans le lot ;
+  le RIB n'est exigé que pour les virements. Numéros VIR- / CHQ- / ESP- / MOB-.
+- Seul un lot de virement produit un fichier. Les autres se soldent par « Enregistrer les règlements » dès
+  l'approbation par une autre personne : même écriture 422 / compte de trésorerie, même ligne de trésorerie.
+- `list_hr_employees` renvoie le mode ; `list_payroll_payment_batches` liste les lots sans format.
+
+Preuves : `PaieReglesVersionneesIT.modeDeReglementParSalarie`, `payroll-payment.test.ts`, `HrPayments.test.tsx`
+(lot chèque, lot espèces soldé sans fichier), `Employees.test.tsx`. Migration annoncée à la session Trésorerie : non
+joignable le 3 déc. (aucune session active) ; à signaler au propriétaire.
 
 Reste de la consigne (vérifié dans le schéma le 3 déc.) :
 - P2 : simulation et journal d'import côté serveur (l'aperçu contrôle déjà doublons, référentiels et devise) ; historique
