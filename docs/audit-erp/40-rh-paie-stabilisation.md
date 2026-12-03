@@ -52,3 +52,10 @@ Symptôme : après un import (ou toute recherche qui ne correspond ni au matricu
 Cause : depuis le 18 nov. (`33696c71`), le filtre de recherche appelle `labelOf` (libellé du service) avant sa déclaration.
 Correction : référentiels et `labelOf` déclarés avant le filtre.
 Tests : `Employees.test.tsx` (recherche « dial »), parcours sur site `108-import-et-regles-paie` (import d'une ligne valide et d'une ligne au contrat inconnu, brouillon de règles bloqué puis enregistré) : vert, aucun incident.
+
+## D10 — Import bloqué à tort avec une version de règles validée (3 déc. 2026)
+
+Symptôme : la société n'a que des versions datées de règles de paie (pas d'ancien paramétrage) ; l'aperçu d'import affichait « Devise de paie non configurée » alors que la base accepte.
+Cause : le contrôle D7 lisait seulement `hr_payroll_settings.currency_code` ; la base (`payroll_tenant_currency`) prend d'abord la dernière version validée.
+Correction : `payrollCurrencyOf` reprend la règle de la base.
+Tests : `hr-employee-import.test.ts`, `HrEmployeeImportDialog.test.tsx`.

@@ -4,7 +4,8 @@ import Papa from "papaparse";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useEmployees, useHrMovementReferences, useHrPayrollSettings, useImportHrEmployees } from "@/hooks/use-hr-data";
-import { markDuplicateHrEmployeeIdentifiers, markUnknownHrReferences, normalizeHrEmployeeRow } from "@/lib/hr-employee-import";
+import { markDuplicateHrEmployeeIdentifiers, markUnknownHrReferences, normalizeHrEmployeeRow, payrollCurrencyOf } from "@/lib/hr-employee-import";
+import { usePayrollRuleVersions } from "@/hooks/use-payroll-rules";
 
 export function HrEmployeeImportDialog({ open, onOpenChange, canCreate }: { open: boolean; onOpenChange: (open: boolean) => void; canCreate: boolean }) {
   const [parsedRows, setRows] = useState<ReturnType<typeof normalizeHrEmployeeRow>[]>([]);
@@ -14,11 +15,13 @@ export function HrEmployeeImportDialog({ open, onOpenChange, canCreate }: { open
   const importing = useImportHrEmployees();
   const references = useHrMovementReferences();
   const payrollSettings = useHrPayrollSettings();
+  const ruleVersions = usePayrollRuleVersions();
   // The database refuses the whole import at the first unknown reference: check the file against the same lists here.
   const rows = useMemo(() => markUnknownHrReferences(markDuplicateHrEmployeeIdentifiers(parsedRows, employees.data ?? []), references.data ?? []),
     [parsedRows, employees.data, references.data]);
-  const missingCurrency = payrollSettings.isSuccess && !payrollSettings.data?.currency_code;
-  const checking = employees.isLoading || references.isLoading || payrollSettings.isLoading;
+  const missingCurrency = payrollSettings.isSuccess && ruleVersions.isSuccess
+    && !payrollCurrencyOf(ruleVersions.data ?? [], payrollSettings.data?.currency_code);
+  const checking = employees.isLoading || references.isLoading || payrollSettings.isLoading || ruleVersions.isLoading;
   const valid = useMemo(() => rows.filter((row) => row.errors.length === 0), [rows]);
   const invalid = useMemo(() => rows.filter((row) => row.errors.length > 0), [rows]);
   const reset = () => { setRows([]); setError(""); setFilename(""); };

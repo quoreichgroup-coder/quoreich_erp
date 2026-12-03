@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { HrEmployeeImportDialog } from "@/components/HrEmployeeImportDialog";
 
-const state = vi.hoisted(() => ({ settings: { currency_code: "XOF" } as Record<string, unknown> | null, mutate: vi.fn() }));
+const state = vi.hoisted(() => ({ settings: { currency_code: "XOF" } as Record<string, unknown> | null, versions: [] as Record<string, unknown>[], mutate: vi.fn() }));
 
 // jsdom's File reading never reaches Papa's streaming reader: parse the file's text with the real parser instead.
 vi.mock("papaparse", async (importOriginal) => {
@@ -11,6 +11,10 @@ vi.mock("papaparse", async (importOriginal) => {
     input instanceof Blob ? (() => { const reader = new FileReader();
       reader.onload = () => real.parse(String(reader.result), config as never); reader.readAsText(input); })() : real.parse(input as string, config as never) } };
 });
+
+vi.mock("@/hooks/use-payroll-rules", () => ({
+  usePayrollRuleVersions: () => ({ data: state.versions, isSuccess: true, isLoading: false }),
+}));
 
 vi.mock("@/hooks/use-hr-data", () => ({
   useEmployees: () => ({ data: [], isLoading: false }),
@@ -44,5 +48,14 @@ describe("import des salariés", () => {
     await load("prenom,nom,contrat\nAwa,Diallo,CDI\n");
     expect(screen.getByRole("alert")).toHaveTextContent("Devise de paie non configurée");
     await waitFor(() => expect(screen.getByRole("button", { name: /^Importer/ })).toBeDisabled());
+  });
+
+  it("accepte la devise d'une version de règles validée sans ancien paramétrage", async () => {
+    state.settings = null;
+    state.versions = [{ status: "validated", currency_code: "XOF", effective_from: "2026-10-01" }];
+    await load("prenom,nom,contrat\nAwa,Diallo,CDI\n");
+    expect(screen.queryByText(/Devise de paie non configurée/)).toBeNull();
+    await waitFor(() => expect(screen.getByRole("button", { name: /^Importer 1/ })).toBeEnabled());
+    state.versions = [];
   });
 });

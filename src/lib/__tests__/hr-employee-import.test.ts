@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  markUnknownHrReferences,
+  markUnknownHrReferences, payrollCurrencyOf,
   markDuplicateHrEmployeeIdentifiers,
   normalizeHrEmployeeRow,
   summarizeHrEmployeeRows,
@@ -92,5 +92,18 @@ describe("référentiels RH de l'import", () => {
   it("laisse vides le service et le poste facultatifs", () => {
     const [checked] = markUnknownHrReferences([row("CDI")], refs);
     expect(checked.errors).toEqual([]);
+  });
+});
+
+describe("devise de paie de l'import", () => {
+  it("prend la dernière version validée, sinon l'ancien paramétrage", () => {
+    const versions = [
+      { status: "validated", currency_code: "XOF", effective_from: "2026-10-01" },
+      { status: "validated", currency_code: "xaf", effective_from: "2027-01-01" },
+      { status: "draft", currency_code: "EUR", effective_from: "2028-01-01" },
+    ];
+    expect(payrollCurrencyOf(versions, null)).toBe("XAF");
+    expect(payrollCurrencyOf([{ status: "draft", currency_code: "EUR", effective_from: "2028-01-01" }], "xof")).toBe("XOF");
+    expect(payrollCurrencyOf([], null)).toBeNull();
   });
 });

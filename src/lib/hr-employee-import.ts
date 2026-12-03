@@ -133,3 +133,12 @@ export function markUnknownHrReferences(rows: ParsedHrEmployeeRow[], references:
     return { ...parsed, errors };
   });
 }
+
+type RuleVersionCurrency = { status?: string | null; currency_code?: string | null; effective_from?: string | null };
+
+/** Same source as payroll_tenant_currency: the latest validated rule version, else the legacy payroll settings. */
+export function payrollCurrencyOf(versions: RuleVersionCurrency[], legacyCurrency: string | null | undefined): string | null {
+  const latest = versions.filter((v) => v.status === "validated" && v.currency_code?.trim())
+    .sort((a, b) => (b.effective_from ?? "").localeCompare(a.effective_from ?? ""))[0];
+  return latest?.currency_code?.trim().toUpperCase() || legacyCurrency?.trim().toUpperCase() || null;
+}
