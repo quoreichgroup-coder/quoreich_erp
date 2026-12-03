@@ -607,7 +607,7 @@ DECLARE
   module_name text; permission_name text; doc_table text; line_table text; parent_key text;
   doc_sections text; line_sections text; header_keys text[]; line_keys text[];
   doc_id uuid := _id; doc jsonb; payload jsonb; raw_line jsonb; cols text;
-  line_id uuid; line_no integer := 0; linked_pr_lines uuid[] := ARRAY[]::uuid[];
+  saved_line_id uuid; line_no integer := 0; linked_pr_lines uuid[] := ARRAY[]::uuid[];
 BEGIN
   CASE _kind
   WHEN 'PR' THEN
@@ -704,19 +704,19 @@ BEGIN
     SELECT string_agg(quote_ident(k),',' ORDER BY k) INTO cols FROM jsonb_object_keys(payload) k;
     IF _kind='PR' AND (raw_line->>'id')::uuid=ANY(linked_pr_lines) THEN
       EXECUTE format('UPDATE public.requisition_lines SET (%1$s)=(SELECT %1$s FROM jsonb_populate_record(NULL::public.requisition_lines,$1))
-        WHERE id=$2 AND requisition_id=$3 RETURNING id',cols) INTO line_id USING payload,(raw_line->>'id')::uuid,doc_id;
-      IF line_id IS NULL THEN RAISE EXCEPTION 'Écriture de la ligne de demande interdite' USING ERRCODE='42501'; END IF;
+        WHERE id=$2 AND requisition_id=$3 RETURNING id',cols) INTO saved_line_id USING payload,(raw_line->>'id')::uuid,doc_id;
+      IF saved_line_id IS NULL THEN RAISE EXCEPTION 'Écriture de la ligne de demande interdite' USING ERRCODE='42501'; END IF;
       IF raw_line ? 'analytics' AND jsonb_typeof(raw_line->'analytics')='object' THEN
-        DELETE FROM public.requisition_line_analytics a WHERE a.line_id=save_document_draft.line_id AND a.tenant_id=tenant;
+        DELETE FROM public.requisition_line_analytics a WHERE a.line_id=saved_line_id AND a.tenant_id=tenant;
       END IF;
     ELSE
       EXECUTE format('INSERT INTO public.%1$I (%2$s) SELECT %2$s FROM jsonb_populate_record(NULL::public.%1$I,$1) RETURNING id',line_table,cols)
-        INTO line_id USING payload;
+        INTO saved_line_id USING payload;
     END IF;
     IF jsonb_typeof(raw_line->'analytics') IS DISTINCT FROM 'null' AND raw_line ? 'analytics' THEN
       EXECUTE format('INSERT INTO public.%I (tenant_id,line_id,axis_id,value_id)
         SELECT $1,$2,key::uuid,value::uuid FROM jsonb_each_text($3) WHERE nullif(btrim(value),'''') IS NOT NULL
-        ON CONFLICT (line_id,axis_id) DO UPDATE SET value_id=excluded.value_id',line_sections) USING tenant,line_id,raw_line->'analytics';
+        ON CONFLICT (line_id,axis_id) DO UPDATE SET value_id=excluded.value_id',line_sections) USING tenant,saved_line_id,raw_line->'analytics';
     END IF;
   END LOOP;
   EXECUTE format('SELECT to_jsonb(h) FROM public.%I h WHERE id=$1 AND tenant_id=$2',doc_table) INTO doc USING doc_id,tenant;

@@ -115,6 +115,27 @@ class DocumentItemPricesIT {
     assertThat(text("SELECT trim_scale(average_cost)||'/'||trim_scale(quantity_on_hand) FROM items WHERE id='"+stock+"'")).isEqualTo("7/2");
     assertThat(text("SELECT price_amount FROM dn_lines WHERE dn_id='"+delivery+"' AND item_id='"+stock+"'")).isEqualTo("100");
   }
+  @Test void foreignCurrencyOrderCanBeDeliveredAtItsOrderCurrency() throws Exception {
+    // delivery_notes have no currency column: the delivery line keeps the order's currency.
+    PostgresFixture.grantRoles(DATABASE,actor,"admin",tenant);
+    String stock=item("stock","25","'USD'"), customer=id();
+    owner("INSERT INTO customers(id,tenant_id,name,currency) VALUES ('"+customer+"','"+tenant+"','Client USD','USD');"
+        +"INSERT INTO exchange_rates(tenant_id,base_currency,currency,rate_date,rate,source) VALUES ('"+tenant+"','XOF','USD',current_date-1,600,'Banque');"
+        +"UPDATE inventory_settings SET auto_je_on_movement=false WHERE tenant_id='"+tenant+"';"
+        +"UPDATE sales_settings SET auto_invoice_on_delivery=false,reserve_stock_on_confirm=false WHERE tenant_id='"+tenant+"'");
+    asUser("SELECT create_stock_adjustment('"+stock+"',NULL,3,7,current_date,'Stock initial')");
+    String lines=asUser("SELECT jsonb_agg(jsonb_build_object('item_id',i.id,'description',i.name,'quantity',1,'unit_price',r->>'amount','price_amount',r->>'amount',"
+        +"'price_unit',r->>'unit','price_currency',r->>'currency','price_source',r->>'source')) FROM items i"
+        +" CROSS JOIN LATERAL resolve_item_price(i.id,'sale',NULL,'USD') r WHERE i.id='"+stock+"'");
+    String quote=asUser("SELECT create_sales_quotation('"+customer+"',current_date,current_date,'"+lines+"'::jsonb)");
+    String order=asUser("SELECT confirm_quote_to_so('"+quote+"')");
+    asUser("SELECT confirm_so('"+order+"')");
+    assertThat(text("SELECT currency||'/'||(SELECT price_currency FROM so_lines WHERE so_id=o.id) FROM sales_orders o WHERE id='"+order+"'"))
+        .isEqualTo("USD/USD");
+    String deliveryLines=asUser("SELECT jsonb_agg(jsonb_build_object('so_line_id',id,'quantity',1)) FROM so_lines WHERE so_id='"+order+"'");
+    String delivery=asUser("SELECT post_delivery('"+order+"','"+deliveryLines+"'::jsonb)");
+    assertThat(text("SELECT price_currency||'/'||price_amount FROM dn_lines WHERE dn_id='"+delivery+"'")).isEqualTo("USD/25");
+  }
   @Test void changedRfqCostNeverChangesTheSourceArticle() throws Exception {
     PostgresFixture.grantRoles(DATABASE,actor,"admin",tenant);
     String a=item("stock","10","'XOF'"), b=item("service","20","'XOF'");

@@ -49,9 +49,13 @@ test("les quatre listes passent en cartes sans déborder ni perdre leurs lignes"
   ] as const) {
     await page.goto(path);
     for (const tab of tabs) {
-      await page.getByRole("tab", { name: new RegExp(`^${tab}`) }).click();
-      await expect(table(page).locator("tbody tr").first()).toBeVisible();
-      const count = await table(page).locator("tbody tr").count();
+      // Compter dans le panneau de l'onglet sélectionné : juste après le clic, l'onglet précédent peut encore être affiché.
+      const tabButton = page.getByRole("tab", { name: new RegExp(`^${tab}`) });
+      await tabButton.click();
+      await expect(tabButton).toHaveAttribute("aria-selected", "true");
+      const panel = page.locator(`[id="${await tabButton.getAttribute("aria-controls")}"]`);
+      await expect(panel.locator("table").first().locator("tbody tr").first()).toBeVisible();
+      const count = await panel.locator("table").first().locator("tbody tr").count();
       for (const width of [320, 390, 767, 768, 1024, 1440]) {
         await page.setViewportSize({ width, height: 900 });
         await expect.poll(() => table(page).locator("tbody tr").first().evaluate(e => getComputedStyle(e).display)).toBe(width < 768 ? "grid" : "table-row");

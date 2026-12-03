@@ -285,6 +285,18 @@ BEGIN
   END IF;
   submitted:=coalesce(row_data->>'fx_unit_price',row_data->>'fx_unit_cost',row_data->>'unit_price',
     row_data->>'unit_cost',row_data->>'estimated_unit_cost')::numeric;
+  IF TG_TABLE_NAME='dn_lines' THEN
+    -- dn_lines have no currency price column: the order line holds the amount in the order's currency.
+    SELECT coalesce(l.fx_unit_price,l.unit_price) INTO submitted FROM public.so_lines l WHERE l.id=(row_data->>'so_line_id')::uuid;
+    submitted:=coalesce(submitted,(row_data->>'unit_price')::numeric);
+  END IF;
+  IF TG_OP='UPDATE' AND NEW.price_amount IS NOT DISTINCT FROM OLD.price_amount
+     AND NEW.price_source IS NOT DISTINCT FROM OLD.price_source
+     AND submitted IS DISTINCT FROM OLD.price_amount::numeric THEN
+    -- The line's own price was edited (draft correction) without touching the price fields:
+    -- the inherited or catalogue price no longer applies, the line is priced manually.
+    NEW.price_amount:=NULL; NEW.price_source:='manual'; NEW.supplier_item_id:=NULL;
+  END IF;
   IF NEW.price_amount IS NOT NULL AND NEW.price_amount::numeric IS DISTINCT FROM submitted THEN
     RAISE EXCEPTION 'Montant du prix différent du montant retenu sur la ligne' USING ERRCODE='22023';
   END IF;

@@ -145,6 +145,23 @@ class ReplenishmentScopeDatabaseIT {
         .isInstanceOf(SQLException.class).hasMessageContaining("reprend déjà");
   }
 
+  @Test
+  void linkedRequisitionLineKeepsItsAnalyticsWhenSaved() throws Exception {
+    // The linked-line branch deletes the line's sections: the variable line_id must not be read as the column.
+    assumeFalse(BASELINE);
+    String axis = id(), first = id(), second = id();
+    owner("INSERT INTO analytic_axes(id,tenant_id,code,name) VALUES (" + q(axis) + "," + q(tenant) + ",'C','Centre');"
+        + "INSERT INTO analytic_values(id,tenant_id,axis_id,code,name) VALUES (" + q(first) + "," + q(tenant) + "," + q(axis) + ",'E','Est'),("
+        + q(second) + "," + q(tenant) + "," + q(axis) + ",'O','Ouest')");
+    String prLine = "jsonb_build_object('item_id'," + q(item) + ",'description','Article','quantity',10,'estimated_unit_cost',2)";
+    String pr = draft("PR", null, "'{}'", prLine + " || jsonb_build_object('analytics',jsonb_build_object(" + q(axis) + "," + q(first) + "))");
+    String lineId = user("SELECT id FROM requisition_lines WHERE requisition_id=" + q(pr));
+    draft("PO", null, "jsonb_build_object('supplier_id'," + q(supplier) + ")",
+        "jsonb_build_object('item_id'," + q(item) + ",'description','Article','quantity',6,'unit_cost',2,'requisition_line_id'," + q(lineId) + ")");
+    draft("PR", pr, "'{}'", prLine + " || jsonb_build_object('id'," + q(lineId) + ",'analytics',jsonb_build_object(" + q(axis) + "," + q(second) + "))");
+    assertThat(user("SELECT string_agg(value_id::text,',') FROM requisition_line_analytics WHERE line_id=" + q(lineId))).isEqualTo(second);
+  }
+
   private String draft(String kind, String id, String header, String lines) throws Exception {
     return user("SELECT save_document_draft(" + q(kind) + "," + q(id) + "," + q(tenant) + "," + header
         + ",jsonb_build_array(" + lines + "),NULL)->>'id'");
