@@ -6499,6 +6499,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/hr/payroll/declarations/{period}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Déclaration sociale (par organisme) et fiscale d'une période AAAA-MM */
+        get: operations["getHrPayrollDeclaration"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/hr/payroll/components/{componentId}/history": {
         parameters: {
             query?: never;
@@ -8744,24 +8761,24 @@ export interface components {
             float?: boolean;
             container?: boolean;
             number?: boolean;
-            /** @enum {string} */
-            nodeType?: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
-            bigInteger?: boolean;
-            bigDecimal?: boolean;
-            floatingPointNumber?: boolean;
-            missingNode?: boolean;
-            valueNode?: boolean;
-            integralNumber?: boolean;
-            string?: boolean;
-            pojo?: boolean;
+            boolean?: boolean;
             short?: boolean;
-            double?: boolean;
             /** @deprecated */
             textual?: boolean;
-            boolean?: boolean;
             long?: boolean;
+            string?: boolean;
             int?: boolean;
             binary?: boolean;
+            pojo?: boolean;
+            double?: boolean;
+            valueNode?: boolean;
+            integralNumber?: boolean;
+            bigDecimal?: boolean;
+            bigInteger?: boolean;
+            /** @enum {string} */
+            nodeType?: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
+            missingNode?: boolean;
+            floatingPointNumber?: boolean;
             embeddedValue?: boolean;
         };
         MyLanguage: {
@@ -31922,6 +31939,50 @@ export interface operations {
             };
             header?: never;
             path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+            /** @description Jeton absent, expiré ou invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: unknown;
+                    };
+                };
+            };
+            /** @description Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: unknown;
+                    };
+                };
+            };
+        };
+    };
+    getHrPayrollDeclaration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                period: string;
+            };
             cookie?: never;
         };
         requestBody?: never;

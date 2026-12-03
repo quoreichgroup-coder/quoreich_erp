@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "183";
+  private static final String DERNIERE_MIGRATION = "184";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -328,7 +328,7 @@ class SchemaMigrationIT {
   private static final Set<String> FONCTIONS_AJOUTEES =
       Set.of(
           // V175 — ventilation analytique du salarié (lecture, remplacement).
-          "get_employee_analytics", "set_employee_analytics", "simulate_hr_employee_import", "log_hr_payroll_component_change", "payroll_employee_year_to_date", "set_payroll_ytd_start_month", "payroll_employee_payable_balances",
+          "get_employee_analytics", "set_employee_analytics", "simulate_hr_employee_import", "log_hr_payroll_component_change", "payroll_employee_year_to_date", "set_payroll_ytd_start_month", "payroll_employee_payable_balances", "payroll_declaration",
           // V176 — règles d'affectation des lignes de relevé.
           "guard_bank_statement_rule", "bank_rule_text", "ensure_bank_statement_rules", "bank_statement_rule_matches", "apply_bank_statement_rules",
           // V166 — depot locks, traceable transfers, receipt layers and historical inventory closes.

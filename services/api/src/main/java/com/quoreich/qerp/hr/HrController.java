@@ -177,6 +177,12 @@ public class HrController {
     return query.savePayrollSettings(input);
   }
 
+  @GetMapping(value = "/payroll/declarations/{period}", produces = "application/json")
+  @Operation(operationId = "getHrPayrollDeclaration", summary = "Déclaration sociale (par organisme) et fiscale d'une période AAAA-MM")
+  public String payrollDeclaration(@PathVariable String period) {
+    return query.payrollDeclaration(period);
+  }
+
   @GetMapping(value = "/payroll/payable-balances", produces = "application/json")
   @Operation(operationId = "listHrPayrollPayableBalances", summary = "Solde du net à payer par salarié à une date")
   public String payrollPayableBalances(

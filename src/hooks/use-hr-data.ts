@@ -791,6 +791,37 @@ export type PayrollRunVariable = {
   decision_reason: string | null;
 };
 
+export type PayrollDeclarationSocial = {
+  organism: string | null; code: string; label: string; employees: number;
+  employee_base: number; employee_amount: number; employer_base: number; employer_amount: number; total: number;
+};
+export type PayrollDeclarationSocialLine = {
+  employee_id: string; matricule: string | null; employee_name: string; organism: string | null; code: string;
+  employee_base: number; employee_amount: number; employer_base: number; employer_amount: number;
+};
+export type PayrollDeclarationTaxLine = { employee_id: string; matricule: string | null; employee_name: string; gross: number; tax: number };
+export type PayrollDeclaration = {
+  period: string; runs_count: number; currency: string | null;
+  social: PayrollDeclarationSocial[]; social_lines: PayrollDeclarationSocialLine[];
+  tax_lines: PayrollDeclarationTaxLine[]; tax_total: number; gross_total: number;
+};
+
+/** V184 : déclaration de la période, construite à partir des cotisations paramétrées par la société. */
+export function usePayrollDeclaration(period: string | null, enabled = true) {
+  const { data: tenantId } = useTenantId();
+  const source = isApiEnabled() ? "api" : "supabase";
+  return useQuery({
+    queryKey: ["hr-payroll-declaration", tenantId, source, period],
+    enabled: enabled && !!tenantId && !!period && /^\d{4}-(0[1-9]|1[0-2])$/.test(period),
+    queryFn: async () => {
+      if (isApiEnabled()) return apiGet<PayrollDeclaration>(`/api/v1/hr/payroll/declarations/${encodeURIComponent(period!)}`);
+      const { data, error } = await (supabase as any).rpc("payroll_declaration", { _period: period });
+      if (error) throw error;
+      return data as PayrollDeclaration;
+    },
+  });
+}
+
 export type PayrollPayableBalance = {
   employee_id: string | null; matricule: string | null; employee_name: string;
   credited: number; debited: number; balance: number;

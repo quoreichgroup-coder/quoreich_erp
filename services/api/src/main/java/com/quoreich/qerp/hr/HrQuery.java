@@ -172,6 +172,12 @@ public class HrQuery {
     return jdbc.query("SELECT * FROM public.list_hr_payroll_components(?)", ROW, includeInactive);
   }
 
+  /** V184 : déclaration sociale et fiscale d'une période AAAA-MM. */
+  @Transactional(readOnly = true)
+  public String payrollDeclaration(String period) {
+    return jdbc.queryForObject("SELECT public.payroll_declaration(?)::text", String.class, period);
+  }
+
   /** V183 : solde du net à payer par salarié à une date. */
   @Transactional(readOnly = true)
   public String payrollEmployeePayableBalances(java.time.LocalDate asOf) {

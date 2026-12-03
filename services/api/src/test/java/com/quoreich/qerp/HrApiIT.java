@@ -179,6 +179,10 @@ class HrApiIT {
   void soldesDusParSalarie() throws Exception {
     mockMvc.perform(get("/api/v1/hr/payroll/payable-balances?asOf=2041-12-31").with(jwt().jwt(b -> b.subject(ALPHA_HR_ADMIN))))
         .andExpect(status().isOk()).andExpect(jsonPath("$").isArray());
+    mockMvc.perform(get("/api/v1/hr/payroll/declarations/2041-04").with(jwt().jwt(b -> b.subject(ALPHA_HR_ADMIN))))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.period").value("2041-04")).andExpect(jsonPath("$.social").isArray());
+    mockMvc.perform(get("/api/v1/hr/payroll/declarations/2041-4").with(jwt().jwt(b -> b.subject(ALPHA_HR_ADMIN))))
+        .andExpect(status().isUnprocessableEntity());
     mockMvc.perform(get("/api/v1/hr/payroll/payable-balances").with(jwt().jwt(b -> b.subject(PostgresFixture.ALPHA_USER))))
         .andExpect(result -> assertThat(result.getResponse().getStatus()).isIn(200, 403));
   }

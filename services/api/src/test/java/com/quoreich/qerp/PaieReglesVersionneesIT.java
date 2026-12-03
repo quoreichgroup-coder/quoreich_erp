@@ -412,6 +412,14 @@ class PaieReglesVersionneesIT {
     assertThat(asUser("SELECT string_agg(b.balance::bigint::text, '|' ORDER BY b.balance) FROM payroll_employee_payable_balances('2041-12-31') b"
         + " WHERE b.employee_id IN ('" + un + "', '" + deux + "')"))
         .as("V183 : solde dû par salarié — payé soldé, rejeté encore dû").isEqualTo("0|45000");
+    String declaration = "payroll_declaration('2041-01')";
+    assertThat(asUser("SELECT (SELECT sum((x->>'employee_amount')::numeric) FROM jsonb_array_elements(" + declaration + "->'social') x)::bigint::text"))
+        .as("V184 : part salariale déclarée = cotisations salariales figées des cycles de la période")
+        .isEqualTo(texte("SELECT sum(l.amount)::bigint FROM payroll_component_lines l JOIN payroll_runs r ON r.id = l.run_id"
+            + " WHERE r.tenant_id = '" + A + "' AND r.period = '2041-01' AND r.status IN ('approved', 'posted') AND l.source_type = 'contribution' AND l.kind = 'deduction'"));
+    assertThat(asUser("SELECT (SELECT count(*) FROM jsonb_array_elements(" + declaration + "->'tax_lines') t WHERE t->>'employee_id' IN ('" + un + "', '" + deux + "'))::text"))
+        .as("V184 : une ligne fiscale par salarié payé sur la période").isEqualTo("2");
+    assertThatThrownBy(() -> asUser("SELECT payroll_declaration('2041-13')::text")).hasMessageContaining("AAAA-MM");
   }
 
   @Test

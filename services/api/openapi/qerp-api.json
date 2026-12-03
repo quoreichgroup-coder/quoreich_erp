@@ -27368,6 +27368,59 @@
         }
       }
     },
+    "/api/v1/hr/payroll/declarations/{period}" : {
+      "get" : {
+        "tags" : [ "RH et paie" ],
+        "summary" : "Déclaration sociale (par organisme) et fiscale d'une période AAAA-MM",
+        "operationId" : "getHrPayrollDeclaration",
+        "parameters" : [ {
+          "name" : "period",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/hr/payroll/components/{componentId}/history" : {
       "get" : {
         "tags" : [ "RH et paie" ],
@@ -34145,20 +34198,32 @@
           "number" : {
             "type" : "boolean"
           },
-          "nodeType" : {
-            "type" : "string",
-            "enum" : [ "ARRAY", "BINARY", "BOOLEAN", "MISSING", "NULL", "NUMBER", "OBJECT", "POJO", "STRING" ]
-          },
-          "bigInteger" : {
+          "boolean" : {
             "type" : "boolean"
           },
-          "bigDecimal" : {
+          "short" : {
             "type" : "boolean"
           },
-          "floatingPointNumber" : {
+          "textual" : {
+            "type" : "boolean",
+            "deprecated" : true
+          },
+          "long" : {
             "type" : "boolean"
           },
-          "missingNode" : {
+          "string" : {
+            "type" : "boolean"
+          },
+          "int" : {
+            "type" : "boolean"
+          },
+          "binary" : {
+            "type" : "boolean"
+          },
+          "pojo" : {
+            "type" : "boolean"
+          },
+          "double" : {
             "type" : "boolean"
           },
           "valueNode" : {
@@ -34167,32 +34232,20 @@
           "integralNumber" : {
             "type" : "boolean"
           },
-          "string" : {
+          "bigDecimal" : {
             "type" : "boolean"
           },
-          "pojo" : {
+          "bigInteger" : {
             "type" : "boolean"
           },
-          "short" : {
+          "nodeType" : {
+            "type" : "string",
+            "enum" : [ "ARRAY", "BINARY", "BOOLEAN", "MISSING", "NULL", "NUMBER", "OBJECT", "POJO", "STRING" ]
+          },
+          "missingNode" : {
             "type" : "boolean"
           },
-          "double" : {
-            "type" : "boolean"
-          },
-          "textual" : {
-            "type" : "boolean",
-            "deprecated" : true
-          },
-          "boolean" : {
-            "type" : "boolean"
-          },
-          "long" : {
-            "type" : "boolean"
-          },
-          "int" : {
-            "type" : "boolean"
-          },
-          "binary" : {
+          "floatingPointNumber" : {
             "type" : "boolean"
           },
           "embeddedValue" : {

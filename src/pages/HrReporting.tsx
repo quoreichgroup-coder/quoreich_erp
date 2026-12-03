@@ -6,6 +6,7 @@ import { GuidanceBanner } from "@/components/GuidanceBanner";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { ExportButtons } from "@/components/ExportButtons";
+import { PayrollDeclarations } from "@/components/PayrollDeclarations";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableHeader, TableBody, TableHead, TableRow, TableCell } from "@/components/ui/table";
@@ -329,6 +330,7 @@ export default function HrReporting() {
             )}
           </CardContent>
         </Card>
+        {canViewAmounts && <PayrollDeclarations canExport={canExport} />}
       </div>
     </PageShell>
   );
