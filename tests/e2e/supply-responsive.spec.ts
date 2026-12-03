@@ -41,7 +41,14 @@ test.beforeEach(async ({ page }) => {
     ["purchase_order_followup_view", "procurement/followup", followup],
   ];
   for (const [table, api, rows] of data) {
-    await page.route(`**/rest/v1/${table}?*`, route => route.fulfill({ json: rows }));
+    // Comme PostgREST : `offset` au-delà des lignes = page vide, et le total dans `content-range` (lectures paginées).
+    await page.route(`**/rest/v1/${table}?*`, route => {
+      const list = rows as unknown[];
+      const offset = Number(new URL(route.request().url()).searchParams.get("offset") ?? 0);
+      const slice = list.slice(offset);
+      return route.fulfill({ json: slice, headers: { "content-range": `${offset}-${offset + slice.length - 1}/${list.length}`,
+        "access-control-expose-headers": "content-range" } });
+    });
     await page.route(`**/api/v1/${api}`, route => route.fulfill({ json: rows }));
   }
 });
