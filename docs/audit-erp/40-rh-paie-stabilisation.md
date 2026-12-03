@@ -217,3 +217,35 @@ Reste de la consigne (vérifié dans le schéma le 3 déc.) :
 - P2 : jeu de comptes par salarié (aucun type
   « salarié » dans `posting_account_sets` : les comptes viennent des rubriques et des rôles de la société).
 - P3 : déclarations CNSS / IUTS, autre pays que BF.
+
+## V182 — Mois de départ des cumuls paramétrable (3 déc. 2026)
+
+Références : Odoo (« YTD Reset Date », 1er janvier par défaut), SAP (cumuls par année fiscale du pays).
+`hr_payroll_settings.ytd_start_month` (1 à 12, défaut 1) ; `set_payroll_ytd_start_month(mois)` (droit
+`hr.payroll_settings`) ; la modification n'annule pas la confirmation des règles. Les cumuls du bulletin
+partent de ce mois (« Cumuls (octobre 2040 à mars 2041) » à cheval sur deux années). API
+`PUT /hr/payroll/settings/ytd-start-month`. Écran : Paramètres RH → règles de paie → « Mois de départ des
+cumuls annuels du bulletin ». Tests : `HrApiIT.cumulsAnnuelsDuBulletin`.
+
+## V183 — Salarié porté sur le net à payer (3 déc. 2026)
+
+Références : SAP (compte tiers par numéro de personnel), Sage Paie (421/422 détaillé par salarié), Odoo
+(salarié en tiers sur la ligne du net). `journal_lines.employee_id` ; la comptabilisation du cycle crédite
+le 422 par salarié, le paiement le débite par salarié payé (banque en une ligne), la contre-passation recopie
+le salarié. `payroll_employee_payable_balances(date)` (droit `hr.view_payroll`) donne le reste dû ; les
+écritures antérieures apparaissent en « non ventilées ». API `GET /hr/payroll/payable-balances?asOf=`.
+Écran : Paiement des salaires → « Soldes dus par salarié ». Tests : `PaieReglesVersionneesIT` (paiement,
+ventilation analytique), `HrApiIT.soldesDusParSalarie`, parcours 95.
+
+Reste ouvert : jeux de comptes par groupe de salariés (comme V105 pour les clients). Aucun besoin exprimé
+encore ; le compte collectif 422 avec le salarié sur la ligne couvre le lettrage par salarié.
+
+## V184 — Déclarations sociales et fiscales (3 déc. 2026)
+
+`payroll_declaration(AAAA-MM)` (droit `hr.view_payroll`) : cycles approuvés ou comptabilisés de la période,
+cotisations par organisme et par code (assiettes, parts salariale et patronale), liste nominative, impôt
+retenu par salarié. Rien n'est fourni par l'application : organismes, codes et taux viennent des règles
+confirmées par la société ; un nouveau pays se paramètre. Le format de dépôt propre à chaque organisme
+(CNSS, impôts) n'est pas produit : l'export Excel / CSV / PDF sert de base. API
+`GET /hr/payroll/declarations/{period}`. Écran : Rapports RH → « Déclarations sociales et fiscales ».
+Tests : `PaieReglesVersionneesIT.paiementDesSalaires`, `HrApiIT`, parcours 95.
