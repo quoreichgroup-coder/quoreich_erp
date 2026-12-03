@@ -25,6 +25,30 @@ async function assurerReference(page: Page, kind: string, code: string, libelle:
 }
 
 /** Le second membre approuve la paie : rôle « Approbateur RH » attribué s'il manque. */
+/** Axe et section analytiques de la société de test (mêmes codes que le parcours 92), créés s'ils manquent. */
+const AXE = "E2EBUD";
+const SECTION = "PROD";
+async function assurerSection(page: Page) {
+  await page.goto("/settings?tab=analytics");
+  await expect(page.getByTestId("analytics-panel")).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  if (!(await page.getByTestId(`axis-tab-${AXE}`).count())) {
+    await page.locator("#new-axis-code").fill(AXE);
+    await page.locator("#new-axis-name").fill("E2E Centre budgétaire");
+    await page.getByTestId("btn-create-axis").click();
+    await expect(page.getByTestId(`axis-tab-${AXE}`)).toBeVisible();
+  }
+  await page.getByTestId(`axis-tab-${AXE}`).click();
+  const detail = page.getByTestId(`axis-detail-${AXE}`);
+  await expect(detail).toBeVisible();
+  if (!(await detail.getByTestId(`value-row-${SECTION}`).count())) {
+    await detail.locator("#new-value-code").fill(SECTION);
+    await detail.locator("#new-value-name").fill("Production");
+    await detail.getByTestId("btn-create-value").click();
+    await expect(detail.getByTestId(`value-row-${SECTION}`)).toBeVisible();
+  }
+}
+
 async function assurerApprobateurPaie(browser: import("@playwright/test").Browser, baseURL: string | undefined, page: Page) {
   const { ctx, page: pa } = await pageApprobateur(browser, baseURL);
   await pa.goto("/");
@@ -114,6 +138,21 @@ test("RH et paie : règles confirmées, référentiels, salarié, cycle approuv�
   await expect(page.locator("[data-sonner-toast]").filter({ hasText: "Pièce jointe ajoutée" }).first()).toBeVisible();
   await expect(dossier.getByTestId("attachment-row").filter({ hasText: `contrat-${nom}.pdf` })).toBeVisible();
   await fiche.getByRole("button", { name: "Annuler" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  obs.etape("ventilation analytique du salarié (V175)");
+  await assurerSection(page);
+  await page.goto("/hr/employees");
+  await page.locator("tr").filter({ hasText: nom }).filter({ hasText: "Awa" }).getByRole("button", { name: "Modifier" }).click();
+  const ventilation = page.getByRole("dialog").getByRole("region", { name: "Ventilation analytique du salarié" });
+  const axe = ventilation.getByLabel("E2E Centre budgétaire");
+  await axe.selectOption({ label: (await axe.locator("option", { hasText: new RegExp(`^${SECTION} `) }).textContent())! });
+  await expect(page.locator("[data-sonner-toast]").filter({ hasText: "Ventilation analytique enregistrée" }).first()).toBeVisible();
+  await page.getByRole("dialog").getByRole("button", { name: "Annuler" }).click();
+  await page.locator("tr").filter({ hasText: nom }).filter({ hasText: "Awa" }).getByRole("button", { name: "Modifier" }).click();
+  await expect(page.getByRole("dialog").getByRole("region", { name: "Ventilation analytique du salarié" }).getByLabel("E2E Centre budgétaire"),
+    "la section reste enregistrée à la réouverture").not.toHaveValue("");
+  await page.getByRole("dialog").getByRole("button", { name: "Annuler" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
 
   obs.etape("second membre : approbateur RH");

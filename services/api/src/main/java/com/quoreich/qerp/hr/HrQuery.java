@@ -105,6 +105,20 @@ public class HrQuery {
   }
 
   @Transactional(readOnly = true)
+  public List<Map<String, Object>> employeeAnalytics(UUID employeeId) {
+    return jdbc.query("SELECT axis_id, value_id FROM public.get_employee_analytics(?)", ROW, employeeId);
+  }
+
+  /** V175 : remplace la ventilation ; la base contrôle le droit, la société, une section active par axe. */
+  @Transactional
+  public List<Map<String, Object>> setEmployeeAnalytics(UUID employeeId, List<UUID> valueIds) {
+    // Littéral de tableau : les UUID sont déjà typés par Spring, aucune chaîne libre n'entre dans le SQL.
+    String values = "{" + String.join(",", (valueIds == null ? List.<UUID>of() : valueIds).stream().map(UUID::toString).toList()) + "}";
+    jdbc.query("SELECT public.set_employee_analytics(?, ?::uuid[])", rs -> {}, employeeId, values);
+    return employeeAnalytics(employeeId);
+  }
+
+  @Transactional(readOnly = true)
   public List<Map<String, Object>> movementReferences(boolean includeInactive) {
     return jdbc.query("SELECT id, tenant_id, kind, code, label, active, sort_order, bulk_action_field, bulk_action_options::text AS bulk_action_options"
         + " FROM public.list_hr_movement_references(?)", ROW, includeInactive);

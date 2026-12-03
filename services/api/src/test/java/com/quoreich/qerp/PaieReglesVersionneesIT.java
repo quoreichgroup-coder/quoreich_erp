@@ -466,6 +466,50 @@ class PaieReglesVersionneesIT {
         + " WHERE b->>'profile_label' IS NULL")).as("les lots sans format restent listés").isEqualTo("2");
   }
 
+  @Test
+  @DisplayName("V175 : charges de paie ventilées par section analytique du salarié, bilan non éclaté")
+  void ventilationAnalytique() throws SQLException {
+    // Part patronale de 5 % : les charges patronales (664) sont ventilées comme les rémunérations (661).
+    asUser("SELECT validate_payroll_rule_version('" + asUser("SELECT save_payroll_rule_version('{\"country_code\":\"BF\",\"currency_code\":\"XOF\","
+        + "\"effective_from\":\"2043-01-01\",\"reference\":\"Texte de test ventilation\",\"income_tax_bands\":[{\"up_to\":null,\"rate_pct\":0}],"
+        + "\"contributions\":[{\"code\":\"SOC\",\"label\":\"Sociale\",\"employee_rate_pct\":10,\"employer_rate_pct\":5}]}'::jsonb)::text") + "')::text");
+    String axe = UUID.randomUUID().toString(), prod = UUID.randomUUID().toString(), admin = UUID.randomUUID().toString(),
+        autreAxe = UUID.randomUUID().toString(), autreValeur = UUID.randomUUID().toString(), sfx = axe.substring(0, 6).toUpperCase().replace('-', '0');
+    owner("INSERT INTO analytic_axes (id, tenant_id, code, name) VALUES ('" + axe + "', '" + A + "', 'CC" + sfx + "', 'Centres de coût'),"
+        + " ('" + autreAxe + "', '" + A + "', 'PR" + sfx + "', 'Projets');"
+        + "INSERT INTO analytic_values (id, tenant_id, axis_id, code, name) VALUES ('" + prod + "', '" + A + "', '" + axe + "', 'PROD', 'Production'),"
+        + " ('" + admin + "', '" + A + "', '" + axe + "', 'ADM', 'Administration'), ('" + autreValeur + "', '" + A + "', '" + autreAxe + "', 'P1', 'Projet 1')");
+    String atelier = salarie("non-cadre", 0, 300000), bureau = salarie("non-cadre", 0, 200000);
+    assertThatThrownBy(() -> asUser("SELECT set_employee_analytics('" + atelier + "', ARRAY['" + prod + "', '" + admin + "']::uuid[])::text"))
+        .hasMessageContaining("Une seule section par axe");
+    assertThat(asUser("SELECT set_employee_analytics('" + atelier + "', ARRAY['" + prod + "', '" + autreValeur + "']::uuid[])::text")).isEqualTo("2");
+    assertThat(asUser("SELECT set_employee_analytics('" + bureau + "', ARRAY['" + admin + "']::uuid[])::text")).isEqualTo("1");
+    assertThat(asUser("SELECT count(*)::text FROM get_employee_analytics('" + atelier + "')")).isEqualTo("2");
+    assertThatThrownBy(() -> asUser("INSERT INTO employee_analytics (tenant_id, employee_id, axis_id, value_id) VALUES ('" + A + "', '"
+        + bureau + "', '" + autreAxe + "', '" + autreValeur + "')")).as("écriture directe refusée").hasMessageContaining("permission denied");
+
+    String run = cycle("2043-03");
+    asUser("SELECT generate_payroll_lines('" + run + "')::text");
+    String entry = approuverEtComptabiliser(run);
+    // Rémunérations au débit de 661 : une ligne par jeu de sections, imputée sur chaque axe du salarié.
+    assertThat(texte("SELECT COALESCE(sum(l.debit), 0)::bigint FROM journal_lines l JOIN gl_accounts g ON g.id = l.account_id"
+        + " WHERE l.entry_id = '" + entry + "' AND g.code = '661' AND EXISTS (SELECT 1 FROM journal_line_analytics a WHERE a.line_id = l.id AND a.value_id = '" + prod + "')"))
+        .isEqualTo("300000");
+    assertThat(texte("SELECT COALESCE(sum(l.debit), 0)::bigint FROM journal_lines l JOIN gl_accounts g ON g.id = l.account_id"
+        + " WHERE l.entry_id = '" + entry + "' AND g.code = '661' AND EXISTS (SELECT 1 FROM journal_line_analytics a WHERE a.line_id = l.id AND a.value_id = '" + admin + "')"))
+        .isEqualTo("200000");
+    assertThat(texte("SELECT count(*) FROM journal_line_analytics a JOIN journal_lines l ON l.id = a.line_id WHERE l.entry_id = '" + entry
+        + "' AND a.value_id = '" + autreValeur + "'")).as("second axe imputé sur les charges de l'atelier (661 et 664)").isEqualTo("2");
+    assertThat(texte("SELECT COALESCE(sum(l.debit), 0)::bigint FROM journal_lines l JOIN gl_accounts g ON g.id = l.account_id"
+        + " WHERE l.entry_id = '" + entry + "' AND g.code = '664' AND EXISTS (SELECT 1 FROM journal_line_analytics a WHERE a.line_id = l.id AND a.value_id = '" + prod + "')"))
+        .as("charges patronales de l'atelier : 5 % de 300 000").isEqualTo("15000");
+    assertThat(texte("SELECT count(*) FROM journal_line_analytics a JOIN journal_lines l ON l.id = a.line_id JOIN gl_accounts g ON g.id = l.account_id"
+        + " WHERE l.entry_id = '" + entry + "' AND g.account_type <> 'expense'")).as("aucune section sur le bilan").isEqualTo("0");
+    assertThat(texte("SELECT count(*) FROM journal_lines l JOIN gl_accounts g ON g.id = l.account_id WHERE l.entry_id = '" + entry + "' AND g.code = '422'"))
+        .as("le net à payer reste une seule ligne").isEqualTo("1");
+    assertThat(texte("SELECT (sum(debit) = sum(credit))::text FROM journal_lines WHERE entry_id = '" + entry + "'")).isEqualTo("true");
+  }
+
   // ─── Outils ───
 
   private static String typeTemps(String json) throws SQLException {

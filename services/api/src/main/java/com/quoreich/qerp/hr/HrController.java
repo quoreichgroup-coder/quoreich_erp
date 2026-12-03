@@ -88,6 +88,18 @@ public class HrController {
     return query.saveEmployeeNumberSettings(input);
   }
 
+  @GetMapping("/employees/{employeeId}/analytics")
+  @Operation(operationId = "getEmployeeAnalytics", summary = "Lire la ventilation analytique d'un salarié")
+  public List<Map<String, Object>> employeeAnalytics(@PathVariable UUID employeeId) {
+    return query.employeeAnalytics(employeeId);
+  }
+
+  @PutMapping("/employees/{employeeId}/analytics")
+  @Operation(operationId = "setEmployeeAnalytics", summary = "Remplacer la ventilation analytique d'un salarié (une section par axe)")
+  public List<Map<String, Object>> setEmployeeAnalytics(@PathVariable UUID employeeId, @RequestBody List<UUID> valueIds) {
+    return query.setEmployeeAnalytics(employeeId, valueIds);
+  }
+
   @GetMapping("/employees/{employeeId}/movements")
   @Operation(operationId = "listEmployeeMovements", summary = "Lire l'historique RH daté d'un salarié")
   public List<Map<String, Object>> employeeMovements(@PathVariable UUID employeeId) {

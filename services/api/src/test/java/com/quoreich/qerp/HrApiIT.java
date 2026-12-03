@@ -174,6 +174,37 @@ class HrApiIT {
   }
 
   @Test
+  @DisplayName("V175 : la ventilation analytique du salarié se lit et se remplace par l'API, une section par axe")
+  void ventilationAnalytiqueSalarie() throws Exception {
+    String axe = "ae000175-0000-0000-0000-000000000001", v1 = "ae000175-0000-0000-0000-000000000002",
+        v2 = "ae000175-0000-0000-0000-000000000003";
+    PostgresFixture.execute(PostgresFixture.urlOf(DATABASE), """
+        INSERT INTO analytic_axes (id, tenant_id, code, name) VALUES ('%1$s', '%4$s', 'CCAPI', 'Centres API') ON CONFLICT DO NOTHING;
+        INSERT INTO analytic_values (id, tenant_id, axis_id, code, name) VALUES ('%2$s', '%4$s', '%1$s', 'ATELIER', 'Atelier'),
+          ('%3$s', '%4$s', '%1$s', 'BUREAU', 'Bureau') ON CONFLICT DO NOTHING
+        """.formatted(axe, v1, v2, PostgresFixture.ALPHA_TENANT));
+    mockMvc.perform(put("/api/v1/hr/employees/" + EMPLOYEE_ID + "/analytics")
+            .with(jwt().jwt(b -> b.subject(ALPHA_HR_ADMIN))).contentType(APPLICATION_JSON)
+            .content("[\"" + v1 + "\", \"" + v2 + "\"]"))
+        .andExpect(status().isUnprocessableEntity());
+    mockMvc.perform(put("/api/v1/hr/employees/" + EMPLOYEE_ID + "/analytics")
+            .with(jwt().jwt(b -> b.subject(ALPHA_HR_ADMIN))).contentType(APPLICATION_JSON)
+            .content("[\"" + v2 + "\"]"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.length()").value(1))
+        .andExpect(jsonPath("$[0].value_id").value(v2));
+    mockMvc.perform(get("/api/v1/hr/employees/" + EMPLOYEE_ID + "/analytics").with(jwt().jwt(b -> b.subject(ALPHA_HR_ADMIN))))
+        .andExpect(status().isOk()).andExpect(jsonPath("$[0].axis_id").value(axe));
+    mockMvc.perform(put("/api/v1/hr/employees/" + EMPLOYEE_ID + "/analytics")
+            .with(jwt().jwt(b -> b.subject(PostgresFixture.BETA_USER))).contentType(APPLICATION_JSON).content("[]"))
+        .andExpect(status().isUnprocessableEntity())
+        .andExpect(jsonPath("$.error").value("Salarié introuvable dans la société active"));
+    mockMvc.perform(put("/api/v1/hr/employees/" + EMPLOYEE_ID + "/analytics")
+            .with(jwt().jwt(b -> b.subject(ALPHA_HR_ADMIN))).contentType(APPLICATION_JSON).content("[]"))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+  }
+
+  @Test
   @DisplayName("une rubrique récurrente s'affecte à un salarié du tenant et reste isolée")
   void affectationRubriqueSalarieIsolee() throws Exception {
     var component = mockMvc.perform(post("/api/v1/hr/payroll/components")

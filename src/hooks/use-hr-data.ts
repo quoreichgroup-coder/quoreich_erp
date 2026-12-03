@@ -92,6 +92,39 @@ export function useHrEmployeeNumberSettings() {
   });
 }
 
+export type EmployeeAnalytic = { axis_id: string; value_id: string };
+
+/** V175 : sections analytiques du salarié (une par axe), sur lesquelles l'écriture de paie ventile ses charges. */
+export function useEmployeeAnalytics(employeeId: string | undefined) {
+  const { data: tenantId } = useTenantId();
+  const source = isApiEnabled() ? "api" : "supabase";
+  return useQuery({
+    queryKey: ["hr-employee-analytics", tenantId, employeeId, source],
+    enabled: !!tenantId && !!employeeId,
+    queryFn: async () => {
+      if (isApiEnabled()) return apiGet<EmployeeAnalytic[]>(`/api/v1/hr/employees/${employeeId}/analytics`);
+      const { data, error } = await (supabase as any).rpc("get_employee_analytics", { _employee_id: employeeId });
+      if (error) throw error;
+      return (data ?? []) as EmployeeAnalytic[];
+    },
+  });
+}
+
+/** Remplace toute la ventilation du salarié ; la base refuse deux sections du même axe ou une section inactive. */
+export function useSetEmployeeAnalytics() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ employeeId, valueIds }: { employeeId: string; valueIds: string[] }) => {
+      if (isApiEnabled()) return apiPut<EmployeeAnalytic[]>(`/api/v1/hr/employees/${employeeId}/analytics`, valueIds);
+      const { error } = await (supabase as any).rpc("set_employee_analytics", { _employee_id: employeeId, _values: valueIds });
+      if (error) throw error;
+      return null;
+    },
+    onSuccess: async () => { await qc.invalidateQueries({ queryKey: ["hr-employee-analytics"] }); toast.success("Ventilation analytique enregistrée."); },
+    onError: (error: Error) => toast.error(error.message),
+  });
+}
+
 export function useSaveHrEmployeeNumberSettings() {
   const qc = useQueryClient();
   const { data: tenantId } = useTenantId();

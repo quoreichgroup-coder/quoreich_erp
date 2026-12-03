@@ -125,8 +125,31 @@ Preuves : `PiecesJointesIT` (refus sans droit RH, lecture masquée, archivage ap
 `attachments.test.ts`, `EmployeeMovementDialog.test.tsx`, `Employees.test.tsx`, parcours sur site 95 (contrat joint
 puis relu) et 109. Migration à annoncer à la session Trésorerie (non joignable le 3 déc.).
 
+## V175 — Ventilation analytique de la paie par salarié (3 déc. 2026)
+
+Constat : `post_payroll_run` groupait les lignes par compte seulement ; aucune charge de paie ne portait de section
+analytique, donc les budgets et projets par section ignoraient la masse salariale. Référence Sage Paie & RH i7 :
+ventilation analytique du salarié reprise dans l'écriture de paie.
+
+Correction (V175, jumeaux Flyway / Supabase `20261203130000`) :
+- table `employee_analytics` (une section par axe et par salarié, lecture société seule, écriture directe refusée) ;
+- `get_employee_analytics` (`hr.view_employees` ou `hr.manage_employees`) et `set_employee_analytics`
+  (`hr.manage_employees` ; salarié de la société, section et axe actifs, une section par axe ; QG028), derrière la garde
+  du module RH ; routes sur site `GET` / `PUT /api/v1/hr/employees/{id}/analytics` ;
+- moteur v149 de `post_payroll_run` : rémunérations et charges patronales éclatées par compte et jeu de sections du
+  salarié, imputées par `impute_line_analytics` (comptes de charges seulement, règles d'axe respectées) ; personnel,
+  organismes et État restent une ligne par compte. Les sections lues sont celles du salarié **au moment de la
+  comptabilisation** ; une section inutilisable à la date de paie est refusée (QG002). Les anciens moteurs sont inchangés ;
+- écran : bloc « Ventilation analytique » dans la fiche salarié (`EmployeeAnalytics`), enregistré à chaque choix, absent
+  sans axe actif.
+
+Preuves : `PaieReglesVersionneesIT.ventilationAnalytique` (661 / 664 par section, second axe, bilan sans section,
+écriture équilibrée), `HrApiIT.ventilationAnalytiqueSalarie` (refus de deux sections d'un axe, isolation), `SchemaMigrationIT`,
+`OpenApiContractIT`, `EmployeeAnalytics.test.tsx`, `employee-analytics.test.ts`, parcours sur site 95 et 109 (7/7). Relecture
+de l'écriture sur `qerp` : 661 300 000 et 664 48 000 sur PROD pour le salarié ventilé, le reste sans section.
+
 Reste de la consigne (vérifié dans le schéma le 3 déc.) :
 - P2 : simulation et journal d'import côté serveur (l'aperçu contrôle déjà doublons, référentiels et devise) ; historique
-  avant / après des rubriques (les barèmes sont versionnés depuis V149) ; analytique et jeux de comptes dans l'écriture
-  de paie (`post_payroll_run` n'impute aucun axe).
+  avant / après des rubriques (les barèmes sont versionnés depuis V149) ; jeu de comptes par salarié (aucun type
+  « salarié » dans `posting_account_sets` : les comptes viennent des rubriques et des rôles de la société).
 - P3 : déclarations CNSS / IUTS, cumuls annuels sur le bulletin, autre pays que BF.

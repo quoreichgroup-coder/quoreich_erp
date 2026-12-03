@@ -21,6 +21,7 @@ import { EmployeePayrollComponentsDialog } from "@/components/EmployeePayrollCom
 import { HrEmployeeImportDialog } from "@/components/HrEmployeeImportDialog";
 import { HrEmployeeBulkMovementDialog } from "@/components/HrEmployeeBulkMovementDialog";
 import { Attachments } from "@/components/Attachments";
+import { EmployeeAnalytics } from "@/components/EmployeeAnalytics";
 import { PAYMENT_METHODS, PAYMENT_METHOD_LABELS, type PaymentMethod } from "@/lib/payroll-payment";
 
 export default function Employees() {
@@ -211,6 +212,7 @@ export default function Employees() {
                   </div>}
                 </div>
               )}
+              {editing?.id && <EmployeeAnalytics employeeId={editing.id} canEdit={canEdit} />}
               {editing?.id && <section aria-label="Dossier du salarié" className="space-y-1">
                 <h3 className="text-xs font-medium">Dossier du salarié (contrat, pièces d’identité, diplômes…)</h3>
                 <Attachments docType="employee" docId={editing.id} compact />
