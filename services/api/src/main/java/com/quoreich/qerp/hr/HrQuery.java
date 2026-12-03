@@ -84,6 +84,36 @@ public class HrQuery {
     }
   }
 
+  /** La base annule elle-même les enregistrements simulés ; seule la ligne du journal est conservée. */
+  @Transactional
+  @SuppressWarnings("unchecked")
+  public Map<String, Object> simulateEmployeeImport(List<Map<String, Object>> rows, String fileName) {
+    try {
+      String result = jdbc.queryForObject("SELECT public.simulate_hr_employee_import(?::jsonb, ?)::text", String.class,
+          JSON.writeValueAsString(rows), fileName);
+      return JSON.readValue(result, Map.class);
+    } catch (Exception e) {
+      if (e instanceof RuntimeException runtime) throw runtime;
+      throw new IllegalArgumentException("Simulation d'import des salariés invalide", e);
+    }
+  }
+
+  /** RLS : la société de l'appelant et un droit RH de consultation ou de gestion des salariés. */
+  @Transactional(readOnly = true)
+  @SuppressWarnings("unchecked")
+  public List<Map<String, Object>> employeeImportRuns() {
+    try {
+      String result = jdbc.queryForObject("""
+          SELECT COALESCE(jsonb_agg(to_jsonb(r) ORDER BY r.created_at DESC), '[]'::jsonb)::text FROM (
+            SELECT id, kind, file_name, row_count, ok_count, error_count, report, created_by, created_at
+              FROM public.hr_import_runs ORDER BY created_at DESC LIMIT 50) r""", String.class);
+      return JSON.readValue(result, List.class);
+    } catch (Exception e) {
+      if (e instanceof RuntimeException runtime) throw runtime;
+      throw new IllegalStateException("Journal des imports illisible", e);
+    }
+  }
+
   @Transactional
   public Map<String, Object> createEmployeeMovementsBulk(Map<String, Object> input) {
     try {

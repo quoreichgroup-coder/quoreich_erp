@@ -178,3 +178,22 @@ export function missingHrReferences(rows: ParsedHrEmployeeRow[], references: HrR
   }
   return missing;
 }
+
+/**
+ * V178 : la simulation reçoit les lignes valides dans l'ordre et répond par leur rang (1, 2, …).
+ * Rend, pour chaque ligne du fichier simulée, le verdict de la base.
+ */
+export function simulationVerdicts(sent: ParsedHrEmployeeRow[], report: { line: number; status: "ok" | "error"; message?: string }[]) {
+  const byRank = new Map(report.map((item) => [item.line, item]));
+  const verdicts = new Map<number, { ok: boolean; message: string }>();
+  sent.forEach((row, index) => {
+    const item = byRank.get(index + 1);
+    if (item) verdicts.set(row.line, { ok: item.status === "ok", message: item.status === "ok" ? "Accepté par la base" : item.message || "Refusé par la base" });
+  });
+  return verdicts;
+}
+
+/** Clé d'un jeu de lignes : une simulation ne vaut que pour les lignes exactement simulées. */
+export function simulationKey(rows: ParsedHrEmployeeRow[]) {
+  return JSON.stringify(rows.map((row) => [row.line, row.row]));
+}

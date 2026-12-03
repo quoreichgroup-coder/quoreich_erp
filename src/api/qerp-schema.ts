@@ -2762,6 +2762,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/hr/employees/import/simulation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Simuler l'import des salariés : compte rendu par ligne, rien n'est créé */
+        post: operations["simulateHrEmployeeImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/hr/employees/bulk-movements": {
         parameters: {
             query?: never;
@@ -6394,6 +6411,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/hr/employees/import/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Journal des simulations et imports de salariés (50 derniers) */
+        get: operations["listHrEmployeeImportRuns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/hr/company-context": {
         parameters: {
             query?: never;
@@ -8587,25 +8621,25 @@ export interface components {
             object?: boolean;
             float?: boolean;
             container?: boolean;
-            int?: boolean;
-            valueNode?: boolean;
-            floatingPointNumber?: boolean;
-            missingNode?: boolean;
-            bigDecimal?: boolean;
-            bigInteger?: boolean;
             /** @enum {string} */
             nodeType?: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
+            valueNode?: boolean;
+            floatingPointNumber?: boolean;
+            bigDecimal?: boolean;
             integralNumber?: boolean;
-            pojo?: boolean;
+            bigInteger?: boolean;
+            missingNode?: boolean;
             number?: boolean;
-            short?: boolean;
+            double?: boolean;
             string?: boolean;
+            binary?: boolean;
+            int?: boolean;
+            boolean?: boolean;
+            pojo?: boolean;
+            short?: boolean;
+            long?: boolean;
             /** @deprecated */
             textual?: boolean;
-            long?: boolean;
-            double?: boolean;
-            binary?: boolean;
-            boolean?: boolean;
             embeddedValue?: boolean;
         };
         MyLanguage: {
@@ -19899,6 +19933,56 @@ export interface operations {
         };
     };
     importHrEmployees: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Jeton absent, expiré ou invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: unknown;
+                    };
+                };
+            };
+            /** @description Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: unknown;
+                    };
+                };
+            };
+        };
+    };
+    simulateHrEmployeeImport: {
         parameters: {
             query?: never;
             header?: never;
@@ -31362,6 +31446,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": Record<string, never>;
+                };
+            };
+            /** @description Jeton absent, expiré ou invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: unknown;
+                    };
+                };
+            };
+            /** @description Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: unknown;
+                    };
+                };
+            };
+        };
+    };
+    listHrEmployeeImportRuns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    }[];
                 };
             };
             /** @description Jeton absent, expiré ou invalide. */

@@ -70,6 +70,23 @@ public class HrController {
     return ResponseEntity.status(HttpStatus.CREATED).body(query.importEmployees((List<Map<String, Object>>) list));
   }
 
+  /** V178 : contrôle chaque ligne par les règles de la base sans rien créer, et journalise la simulation. */
+  @PostMapping("/employees/import/simulation")
+  @Operation(operationId = "simulateHrEmployeeImport", summary = "Simuler l'import des salariés : compte rendu par ligne, rien n'est créé")
+  @SuppressWarnings("unchecked")
+  public Map<String, Object> simulateEmployeeImport(@RequestBody Map<String, Object> payload) {
+    Object rows = payload.get("rows");
+    if (!(rows instanceof List<?> list)) throw new HrRefusal(HttpStatus.BAD_REQUEST, "La liste des salariés est obligatoire");
+    Object fileName = payload.get("file_name");
+    return query.simulateEmployeeImport((List<Map<String, Object>>) list, fileName == null ? null : fileName.toString());
+  }
+
+  @GetMapping("/employees/import/runs")
+  @Operation(operationId = "listHrEmployeeImportRuns", summary = "Journal des simulations et imports de salariés (50 derniers)")
+  public List<Map<String, Object>> employeeImportRuns() {
+    return query.employeeImportRuns();
+  }
+
   @PostMapping("/employees/bulk-movements")
   @Operation(operationId = "createHrEmployeeMovementsBulk", summary = "Soumettre un mouvement RH paramétré pour plusieurs salariés")
   public ResponseEntity<Map<String, Object>> createEmployeeMovementsBulk(@RequestBody Map<String, Object> input) {

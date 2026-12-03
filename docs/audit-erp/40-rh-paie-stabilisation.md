@@ -164,8 +164,26 @@ Dialogues mesurés à 320 et 390 px (`rh-paie-responsive.spec.ts`, 14/14) : cycl
 rubriques du salarié, mouvement groupé, nouveau cycle, aperçu d'export. Aucun débordement, contrôles ≥ 44 px, saisie
 ≥ 16 px.
 
+## V178 — Simulation et journal de l'import des salariés (3 déc. 2026)
+
+Constat : l'aperçu du navigateur contrôlait doublons, référentiels et devise, mais les règles de la base
+(`save_hr_employee`) ne s'exerçaient qu'à l'import réel, tout ou rien, sans trace (référence Sage Paie & RH i7 : import
+paramétré avec contrôle préalable et compte rendu).
+Ajout : `simulate_hr_employee_import(rows, file_name)` passe chaque ligne par la même fonction que l'import, chacune
+dans sa sous-transaction (une ligne refusée n'arrête pas le contrôle des suivantes ; une ligne acceptée reste visible
+des suivantes, d'où la détection des doublons du fichier), puis annule tout : aucun salarié créé, aucun numéro consommé.
+Le compte rendu donne par ligne `ok` + matricule ou `error` + SQLSTATE + message. Journal `hr_import_runs` (simulation
+ou import, fichier, lignes, acceptées, refusées, compte rendu, auteur) : lecture seule, société de l'appelant et droit
+RH de consultation ou de gestion des salariés, frontière de module RH ; écrit seulement par les fonctions. L'import
+réel reste tout ou rien et s'y journalise quand il aboutit (un import refusé est annulé avec sa ligne : la simulation
+en donne le motif). API `POST /api/v1/hr/employees/import/simulation`, `GET /api/v1/hr/employees/import/runs`.
+Écran : « Simuler l'import » dans la fenêtre d'import, verdict de la base par ligne, import bloqué tant que la
+dernière simulation du même jeu de lignes a un refus (toute modification du jeu l'invalide), « Journal des imports ».
+Tests : `HrApiIT.simulationImportCompteRenduParLigneSansCreation` (ligne acceptée, contrat inconnu, doublon du fichier,
+aucun salarié créé, journal par société), `hr-employee-import.test.ts`, `HrEmployeeImportDialog.test.tsx`, parcours sur
+site 108 (simulation puis import, journal). Appliquée sur `qerp` par Flyway au démarrage de l'API (8093).
+
 Reste de la consigne (vérifié dans le schéma le 3 déc.) :
-- P2 : simulation et journal d'import côté serveur (l'aperçu contrôle déjà doublons, référentiels et devise) ; historique
-  avant / après des rubriques (les barèmes sont versionnés depuis V149) ; jeu de comptes par salarié (aucun type
+- P2 : historique avant / après des rubriques (les barèmes sont versionnés depuis V149) ; jeu de comptes par salarié (aucun type
   « salarié » dans `posting_account_sets` : les comptes viennent des rubriques et des rôles de la société).
 - P3 : déclarations CNSS / IUTS, cumuls annuels sur le bulletin, autre pays que BF.

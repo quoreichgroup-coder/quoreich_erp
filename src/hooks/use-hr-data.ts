@@ -152,8 +152,51 @@ export function useImportHrEmployees() {
       if (error) throw error;
       return data as { created_count: number; employees: { id: string; matricule: string }[] };
     },
-    onSuccess: async () => { await qc.invalidateQueries({ queryKey: ["hr-employees"] }); toast.success("Import des salariés terminé."); },
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: ["hr-employees"] }); await qc.invalidateQueries({ queryKey: ["hr-import-runs"] });
+      toast.success("Import des salariés terminé.");
+    },
     onError: (error: Error) => toast.error(error.message),
+  });
+}
+
+export type HrImportReportLine = { line: number; status: "ok" | "error"; matricule?: string | null; code?: string; message?: string };
+export type HrImportSimulation = { run_id: string; row_count: number; ok_count: number; error_count: number; rows: HrImportReportLine[] };
+export type HrImportRun = {
+  id: string; kind: "simulation" | "import"; file_name: string | null; row_count: number; ok_count: number;
+  error_count: number; report: HrImportReportLine[]; created_by: string | null; created_at: string;
+};
+
+/** V178 : la base contrôle chaque ligne avec les règles de l'import réel, puis annule tout ; seul le journal reste. */
+export function useSimulateHrEmployeeImport() {
+  const qc = useQueryClient();
+  const { data: tenantId } = useTenantId();
+  return useMutation({
+    mutationFn: async (input: { rows: Record<string, unknown>[]; file_name: string | null }) => {
+      if (isApiEnabled()) return apiPost<HrImportSimulation>("/api/v1/hr/employees/import/simulation", input);
+      const { data, error } = await (supabase as any).rpc("simulate_hr_employee_import", { _rows: input.rows, _file_name: input.file_name });
+      if (error) throw error;
+      return data as HrImportSimulation;
+    },
+    onSuccess: async () => { await qc.invalidateQueries({ queryKey: ["hr-import-runs", tenantId] }); },
+    onError: (error: Error) => toast.error(error.message),
+  });
+}
+
+export function useHrImportRuns(enabled = true) {
+  const { data: tenantId } = useTenantId();
+  const source = isApiEnabled() ? "api" : "supabase";
+  return useQuery({
+    queryKey: ["hr-import-runs", tenantId, source],
+    enabled: !!tenantId && enabled,
+    queryFn: async () => {
+      if (isApiEnabled()) return apiGet<HrImportRun[]>("/api/v1/hr/employees/import/runs");
+      const { data, error } = await (supabase as any).from("hr_import_runs")
+        .select("id, kind, file_name, row_count, ok_count, error_count, report, created_by, created_at")
+        .order("created_at", { ascending: false }).limit(50);
+      if (error) throw error;
+      return (data ?? []) as HrImportRun[];
+    },
   });
 }
 

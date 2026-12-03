@@ -1,6 +1,7 @@
 package com.quoreich.qerp;
 
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -430,6 +431,52 @@ class HrApiIT {
         .andExpect(status().isUnprocessableEntity())
         .andExpect(jsonPath("$.error").value(org.hamcrest.Matchers.containsString(
             "« Contrat-inexistant-E2E » absent du référentiel de la société")));
+  }
+
+  @Test
+  @DisplayName("V178 : la simulation contrôle chaque ligne par la base, ne crée rien et se journalise")
+  void simulationImportCompteRenduParLigneSansCreation() throws Exception {
+    mockMvc.perform(post("/api/v1/hr/employees/import/simulation")
+            .with(jwt().jwt(b -> b.subject(PostgresFixture.ALPHA_USER)))
+            .contentType(APPLICATION_JSON)
+            .content("""
+                {"file_name":"salaries-simulation.csv","rows":[
+                  {"matricule":"SIM-V178-1","first_name":"Awa","last_name":"Simulée","contract_type":"CDD"},
+                  {"first_name":"Ali","last_name":"Simulé","contract_type":"Contrat-inexistant-V178"},
+                  {"matricule":"SIM-V178-1","first_name":"Awa","last_name":"Doublon","contract_type":"CDD"}]}
+                """))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.row_count").value(3))
+        .andExpect(jsonPath("$.ok_count").value(1))
+        .andExpect(jsonPath("$.error_count").value(2))
+        .andExpect(jsonPath("$.rows[0].status").value("ok"))
+        .andExpect(jsonPath("$.rows[0].matricule").value("SIM-V178-1"))
+        .andExpect(jsonPath("$.rows[1].status").value("error"))
+        .andExpect(jsonPath("$.rows[1].message").value(org.hamcrest.Matchers.containsString("Contrat-inexistant-V178")))
+        // La ligne 1, acceptée dans la simulation, rend le même matricule en ligne 3 refusé.
+        .andExpect(jsonPath("$.rows[2].status").value("error"));
+    assertThat(PostgresFixture.countAsAdmin(DATABASE,
+        "SELECT count(*) FROM employees WHERE matricule = 'SIM-V178-1' OR last_name IN ('Simulée','Simulé','Doublon')"))
+        .as("une simulation ne crée aucun salarié").isZero();
+
+    mockMvc.perform(post("/api/v1/hr/employees/import")
+            .with(jwt().jwt(b -> b.subject(PostgresFixture.ALPHA_USER)))
+            .contentType(APPLICATION_JSON)
+            .content("""
+                {"rows":[{"matricule":"SIM-V178-1","first_name":"Awa","last_name":"Simulée","contract_type":"CDD"}]}
+                """))
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.employees[0].matricule").value("SIM-V178-1"));
+
+    mockMvc.perform(get("/api/v1/hr/employees/import/runs").with(jwt().jwt(b -> b.subject(PostgresFixture.ALPHA_USER))))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].kind").value("import"))
+        .andExpect(jsonPath("$[0].ok_count").value(1))
+        .andExpect(jsonPath("$[?(@.kind == 'simulation' && @.file_name == 'salaries-simulation.csv')].error_count").value(2));
+    // Le journal appartient à la société : un membre d'une autre société n'en voit rien.
+    mockMvc.perform(get("/api/v1/hr/employees/import/runs").with(jwt().jwt(b -> b.subject(PostgresFixture.BETA_USER))))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[?(@.file_name == 'salaries-simulation.csv')]").isEmpty());
   }
 
   @Test

@@ -3,8 +3,8 @@ import { useMemo, useState } from "react";
 import Papa from "papaparse";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { useCreateHrReferences, useEmployees, useHrMovementReferences, useHrPayrollSettings, useImportHrEmployees, useMyHrRoles } from "@/hooks/use-hr-data";
-import { markDuplicateHrEmployeeIdentifiers, markUnknownHrReferences, missingHrReferences, normalizeHrEmployeeRow, payrollCurrencyOf } from "@/lib/hr-employee-import";
+import { useCreateHrReferences, useEmployees, useHrMovementReferences, useHrPayrollSettings, useHrImportRuns, useImportHrEmployees, useMyHrRoles, useSimulateHrEmployeeImport } from "@/hooks/use-hr-data";
+import { markDuplicateHrEmployeeIdentifiers, markUnknownHrReferences, missingHrReferences, normalizeHrEmployeeRow, payrollCurrencyOf, simulationKey, simulationVerdicts } from "@/lib/hr-employee-import";
 import { usePayrollRuleVersions } from "@/hooks/use-payroll-rules";
 
 export function HrEmployeeImportDialog({ open, onOpenChange, canCreate }: { open: boolean; onOpenChange: (open: boolean) => void; canCreate: boolean }) {
@@ -28,7 +28,19 @@ export function HrEmployeeImportDialog({ open, onOpenChange, canCreate }: { open
   const checking = employees.isLoading || references.isLoading || payrollSettings.isLoading || ruleVersions.isLoading;
   const valid = useMemo(() => rows.filter((row) => row.errors.length === 0), [rows]);
   const invalid = useMemo(() => rows.filter((row) => row.errors.length > 0), [rows]);
-  const reset = () => { setRows([]); setError(""); setFilename(""); };
+  // V178 : verdict de la base pour le jeu exact de lignes simulé ; toute modification du jeu l'invalide.
+  const simulating = useSimulateHrEmployeeImport();
+  const runs = useHrImportRuns(open);
+  const [simulated, setSimulated] = useState<{ key: string; verdicts: Map<number, { ok: boolean; message: string }>; refused: number; accepted: number } | null>(null);
+  const currentKey = useMemo(() => simulationKey(valid), [valid]);
+  const simulation = simulated?.key === currentKey ? simulated : null;
+  const simulate = () => {
+    const sent = valid;
+    simulating.mutate({ rows: sent.map((row) => row.row), file_name: filename || null }, {
+      onSuccess: (result) => setSimulated({ key: simulationKey(sent), verdicts: simulationVerdicts(sent, result.rows ?? []), refused: result.error_count, accepted: result.ok_count }),
+    });
+  };
+  const reset = () => { setRows([]); setError(""); setFilename(""); setSimulated(null); };
   const parse = (file: File) => {
     setFilename(file.name); setError("");
     Papa.parse<Record<string, string>>(file, { header: true, skipEmptyLines: true, complete: (result) => {
@@ -68,8 +80,18 @@ export function HrEmployeeImportDialog({ open, onOpenChange, canCreate }: { open
           : <p className="text-muted-foreground">Leur création demande le droit « hr.manage_movement_settings » (Paramètres RH → Référentiels).</p>}
       </div>}
       {invalid.length > 0 && <Button type="button" size="sm" variant="outline" onClick={() => download(true)}>Exporter les lignes en erreur</Button>}
-      {rows.length > 0 && <div className="max-h-72 overflow-auto rounded border"><Table aria-label="Prévisualisation des salariés à importer" mobileColumns={[{ label: "Ligne" }, { label: "Matricule" }, { label: "Nom", kind: "primary" }, { label: "Résultat", wide: true }]} className="w-full text-xs md:min-w-[28rem]"><TableHeader><TableRow className="bg-muted text-left"><TableHead className="h-auto p-2">Ligne</TableHead><TableHead className="h-auto p-2">Matricule</TableHead><TableHead className="h-auto p-2">Nom</TableHead><TableHead className="h-auto p-2">Résultat</TableHead></TableRow></TableHeader><TableBody>{rows.map((row) => <TableRow key={row.line} className="border-t"><TableCell className="p-2">{row.line}</TableCell><TableCell className="p-2 font-mono">{row.row.matricule || "(généré)"}</TableCell><TableCell className="p-2">{row.row.first_name} {row.row.last_name}</TableCell><TableCell className="p-2">{row.errors.length ? row.errors.join(" · ") : "Prêt"}</TableCell></TableRow>)}</TableBody></Table></div>}
+      {rows.length > 0 && <div className="max-h-72 overflow-auto rounded border"><Table aria-label="Prévisualisation des salariés à importer" mobileColumns={[{ label: "Ligne" }, { label: "Matricule" }, { label: "Nom", kind: "primary" }, { label: "Résultat", wide: true }]} className="w-full text-xs md:min-w-[28rem]"><TableHeader><TableRow className="bg-muted text-left"><TableHead className="h-auto p-2">Ligne</TableHead><TableHead className="h-auto p-2">Matricule</TableHead><TableHead className="h-auto p-2">Nom</TableHead><TableHead className="h-auto p-2">Résultat</TableHead></TableRow></TableHeader><TableBody>{rows.map((row) => <TableRow key={row.line} className="border-t"><TableCell className="p-2">{row.line}</TableCell><TableCell className="p-2 font-mono">{row.row.matricule || "(généré)"}</TableCell><TableCell className="p-2">{row.row.first_name} {row.row.last_name}</TableCell><TableCell className={`p-2 ${simulation?.verdicts.get(row.line)?.ok === false ? "text-destructive" : ""}`}>{row.errors.length ? row.errors.join(" · ") : simulation?.verdicts.get(row.line)?.message ?? "Prêt"}</TableCell></TableRow>)}</TableBody></Table></div>}
+      {simulation && <p role="status" className={simulation.refused ? "text-destructive" : "text-success"}>
+        Contrôle par la base : {simulation.accepted} ligne(s) acceptée(s), {simulation.refused} refusée(s).{simulation.refused ? " L’import est tout ou rien : corrigez les lignes refusées puis simulez de nouveau." : " Rien n’a été créé : lancez l’import."}
+      </p>}
+      {(runs.data?.length ?? 0) > 0 && <details className="rounded border border-border p-2 text-xs">
+        <summary className="cursor-pointer font-medium">Journal des imports ({runs.data!.length})</summary>
+        <div className="mt-2 overflow-x-auto"><Table aria-label="Journal des simulations et imports de salariés" mobileColumns={[{ label: "Date", kind: "primary" }, { label: "Type" }, { label: "Fichier", wide: true }, { label: "Lignes" }, { label: "Acceptées" }, { label: "Refusées" }]} className="w-full text-xs">
+          <TableHeader><TableRow className="bg-muted text-left"><TableHead className="h-auto p-2">Date</TableHead><TableHead className="h-auto p-2">Type</TableHead><TableHead className="h-auto p-2">Fichier</TableHead><TableHead className="h-auto p-2">Lignes</TableHead><TableHead className="h-auto p-2">Acceptées</TableHead><TableHead className="h-auto p-2">Refusées</TableHead></TableRow></TableHeader>
+          <TableBody>{runs.data!.slice(0, 10).map((run) => <TableRow key={run.id} className="border-t"><TableCell className="p-2">{new Date(run.created_at).toLocaleString("fr-FR")}</TableCell><TableCell className="p-2">{run.kind === "import" ? "Import" : "Simulation"}</TableCell><TableCell className="p-2">{run.file_name ?? "—"}</TableCell><TableCell className="p-2">{run.row_count}</TableCell><TableCell className="p-2">{run.ok_count}</TableCell><TableCell className="p-2">{run.error_count}</TableCell></TableRow>)}</TableBody>
+        </Table></div>
+      </details>}
     </div>
-    <DialogFooter><Button variant="outline" onClick={() => onOpenChange(false)}>Fermer</Button><Button disabled={!canCreate || checking || references.isError || missingCurrency || valid.length === 0 || importing.isPending} onClick={() => importing.mutate(valid.map((row) => row.row), { onSuccess: () => { reset(); onOpenChange(false); } })}>{importing.isPending ? "Import…" : `Importer ${valid.length} salarié(s)`}</Button></DialogFooter>
+    <DialogFooter><Button variant="outline" onClick={() => onOpenChange(false)}>Fermer</Button><Button variant="outline" disabled={!canCreate || checking || references.isError || missingCurrency || valid.length === 0 || simulating.isPending || importing.isPending} onClick={simulate}>{simulating.isPending ? "Simulation…" : "Simuler l’import"}</Button><Button disabled={!canCreate || checking || references.isError || missingCurrency || valid.length === 0 || importing.isPending || (simulation?.refused ?? 0) > 0} onClick={() => importing.mutate(valid.map((row) => row.row), { onSuccess: () => { reset(); onOpenChange(false); } })}>{importing.isPending ? "Import…" : `Importer ${valid.length} salarié(s)`}</Button></DialogFooter>
   </DialogContent></Dialog>;
 }

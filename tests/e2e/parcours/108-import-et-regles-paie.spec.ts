@@ -21,6 +21,10 @@ test("RH : import des salariés contrôlé ligne à ligne, brouillon de règles 
   await d.locator('input[type="file"]').setInputFiles({ name: "salaries.csv", mimeType: "text/csv", buffer: Buffer.from(csv, "utf-8") });
   await expect(d.getByText("1 lignes importables · 1 à corriger")).toBeVisible();
   await expect(d.getByText(`Contrat « CONTRAT-INCONNU-${RUN} » absent du référentiel de la société`, { exact: false })).toBeVisible();
+  // V178 : la base contrôle la ligne valide sans rien créer, puis l'import est lancé.
+  await d.getByRole("button", { name: "Simuler l’import" }).click();
+  await expect(d.getByRole("status")).toContainText("Contrôle par la base : 1 ligne(s) acceptée(s), 0 refusée(s)");
+  await expect(d.getByText("Accepté par la base")).toBeVisible();
   await d.getByRole("button", { name: "Importer 1 salarié(s)" }).click();
   await expect(d).toBeHidden();
   await page.getByPlaceholder(/Rechercher/).first().fill(nom).catch(() => undefined);
@@ -30,6 +34,11 @@ test("RH : import des salariés contrôlé ligne à ligne, brouillon de règles 
   obs.etape("import : références manquantes créées depuis la fenêtre d'import");
   await page.getByRole("button", { name: /Importer CSV/ }).click();
   const d2 = page.getByRole("dialog", { name: "Importer des salariés (CSV)" });
+  // Journal V178 : la simulation du fichier et l'import qui a suivi.
+  await d2.getByText(/^Journal des imports/).click();
+  const journal = d2.getByRole("table", { name: "Journal des simulations et imports de salariés" });
+  await expect(journal.getByRole("row").filter({ hasText: "salaries.csv" }).filter({ hasText: "Simulation" }).first()).toBeVisible();
+  await expect(journal.getByRole("row").filter({ hasText: "Import" }).first()).toBeVisible();
   const service = `Service ${RUN}`;
   const poste = `Poste ${RUN}`;
   const csv2 = ["prenom,nom,contrat,service,poste", `Moussa,${nom},CDI,${service},${poste}`, ""].join(String.fromCharCode(10));

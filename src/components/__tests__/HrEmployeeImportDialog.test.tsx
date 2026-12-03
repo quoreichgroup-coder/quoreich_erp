@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { HrEmployeeImportDialog } from "@/components/HrEmployeeImportDialog";
 
-const state = vi.hoisted(() => ({ settings: { currency_code: "XOF" } as Record<string, unknown> | null, versions: [] as Record<string, unknown>[], mutate: vi.fn(), createRefs: vi.fn(), canManage: true }));
+const state = vi.hoisted(() => ({ settings: { currency_code: "XOF" } as Record<string, unknown> | null, versions: [] as Record<string, unknown>[], mutate: vi.fn(), createRefs: vi.fn(), canManage: true, simulate: vi.fn(), runs: [] as Record<string, unknown>[] }));
 
 // jsdom's File reading never reaches Papa's streaming reader: parse the file's text with the real parser instead.
 vi.mock("papaparse", async (importOriginal) => {
@@ -19,6 +19,8 @@ vi.mock("@/hooks/use-payroll-rules", () => ({
 vi.mock("@/hooks/use-hr-data", () => ({
   useEmployees: () => ({ data: [], isLoading: false }),
   useImportHrEmployees: () => ({ mutate: state.mutate, isPending: false }),
+  useSimulateHrEmployeeImport: () => ({ mutate: state.simulate, isPending: false }),
+  useHrImportRuns: () => ({ data: state.runs }),
   useCreateHrReferences: () => ({ mutate: state.createRefs, isPending: false }),
   useMyHrRoles: () => ({ canManageMovementSettings: state.canManage }),
   useHrMovementReferences: () => ({ data: [
@@ -43,6 +45,31 @@ describe("import des salariés", () => {
     expect(screen.getByText(/Contrat « CDD » absent du référentiel/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /^Importer/ }));
     expect(state.mutate).toHaveBeenCalledWith([expect.objectContaining({ first_name: "Awa", contract_type: "CDI" })], expect.anything());
+  });
+
+  it("V178 : affiche le verdict de la base par ligne et bloque l'import tant qu'une ligne est refusée", async () => {
+    state.settings = { currency_code: "XOF" };
+    state.mutate.mockClear();
+    state.simulate.mockImplementation((_input: unknown, options: { onSuccess: (r: unknown) => void }) => options.onSuccess({
+      run_id: "r1", row_count: 2, ok_count: 1, error_count: 1,
+      rows: [{ line: 1, status: "ok", matricule: "M-1" }, { line: 2, status: "error", message: "Matricule déjà utilisé" }],
+    }));
+    await load("prenom,nom,contrat\nAwa,Diallo,CDI\nIssa,Kaboré,CDI\n");
+    fireEvent.click(screen.getByRole("button", { name: "Simuler l’import" }));
+    expect(state.simulate).toHaveBeenCalledWith({ rows: [expect.objectContaining({ first_name: "Awa" }), expect.objectContaining({ first_name: "Issa" })], file_name: "salaries.csv" }, expect.anything());
+    expect(screen.getByText("Accepté par la base")).toBeInTheDocument();
+    expect(screen.getByText("Matricule déjà utilisé")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("1 ligne(s) acceptée(s), 1 refusée(s)");
+    expect(screen.getByRole("button", { name: /^Importer/ })).toBeDisabled();
+  });
+
+  it("V178 : montre le journal des simulations et imports", async () => {
+    state.runs = [{ id: "j1", kind: "simulation", file_name: "paie.csv", row_count: 3, ok_count: 2, error_count: 1, report: [], created_by: null, created_at: "2026-12-03T10:00:00Z" }];
+    render(<HrEmployeeImportDialog open onOpenChange={() => {}} canCreate />);
+    const journal = screen.getByRole("table", { name: "Journal des simulations et imports de salariés" });
+    expect(journal).toHaveTextContent("Simulation");
+    expect(journal).toHaveTextContent("paie.csv");
+    state.runs = [];
   });
 
   it("bloque l'import tant que la devise de paie n'est pas configurée", async () => {

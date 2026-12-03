@@ -3,7 +3,7 @@ import {
   markUnknownHrReferences, missingHrReferences, payrollCurrencyOf,
   markDuplicateHrEmployeeIdentifiers,
   normalizeHrEmployeeRow,
-  summarizeHrEmployeeRows,
+  summarizeHrEmployeeRows, simulationKey, simulationVerdicts,
 } from "@/lib/hr-employee-import";
 
 describe("employee CSV import", () => {
@@ -127,5 +127,19 @@ describe("références manquantes de l'import", () => {
       { kind: "job_title", code: "comptable-2", label: "Comptable" },
       { kind: "job_title", code: "operatrice-de-production", label: "Opératrice de production" },
     ]);
+  });
+});
+
+describe("V178 : verdicts de la simulation", () => {
+  const sent = [normalizeHrEmployeeRow({ prenom: "Awa", nom: "Diallo", contrat: "CDI" }, 2), normalizeHrEmployeeRow({ prenom: "Issa", nom: "Kaboré", contrat: "CDI" }, 5)];
+  it("rattache chaque rang du compte rendu à sa ligne du fichier", () => {
+    const verdicts = simulationVerdicts(sent, [{ line: 1, status: "ok" }, { line: 2, status: "error", message: "Refus" }]);
+    expect(verdicts.get(2)).toEqual({ ok: true, message: "Accepté par la base" });
+    expect(verdicts.get(5)).toEqual({ ok: false, message: "Refus" });
+  });
+  it("change de clé dès qu'une ligne simulée change", () => {
+    const edited = [sent[0], { ...sent[1], row: { ...sent[1].row, last_name: "Autre" } }];
+    expect(simulationKey(sent)).not.toEqual(simulationKey(edited));
+    expect(simulationKey(sent)).toEqual(simulationKey([...sent]));
   });
 });
