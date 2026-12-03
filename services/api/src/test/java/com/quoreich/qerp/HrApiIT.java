@@ -175,6 +175,34 @@ class HrApiIT {
   }
 
   @Test
+  @DisplayName("V179 : chaque création et modification d'une rubrique est historisée champ par champ, par société")
+  void historiqueRubriqueAvantApres() throws Exception {
+    String body = "{\"code\":\"histo179\",\"label\":\"Prime V179\",\"kind\":\"earning\",\"calculation_method\":\"fixed\",\"amount\":15000,\"effective_from\":\"2026-01-01\",\"active\":true}";
+    var created = mockMvc.perform(post("/api/v1/hr/payroll/components")
+            .with(jwt().jwt(b -> b.subject(ALPHA_HR_ADMIN))).contentType(APPLICATION_JSON).content(body))
+        .andExpect(status().isCreated()).andReturn();
+    String id = read(created.getResponse().getContentAsString(), "$.id");
+    mockMvc.perform(post("/api/v1/hr/payroll/components")
+            .with(jwt().jwt(b -> b.subject(ALPHA_HR_ADMIN))).contentType(APPLICATION_JSON)
+            .content(body.replace("{", "{\"id\":\"" + id + "\",").replace("15000", "20000")))
+        .andExpect(status().isCreated());
+    mockMvc.perform(get("/api/v1/hr/payroll/components/" + id + "/history")
+            .with(jwt().jwt(b -> b.subject(ALPHA_HR_ADMIN))))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.length()").value(2))
+        .andExpect(jsonPath("$[0].action").value("updated"))
+        .andExpect(jsonPath("$[0].changed_by").value(ALPHA_HR_ADMIN))
+        .andExpect(jsonPath("$[0].changes.amount.before").value(15000))
+        .andExpect(jsonPath("$[0].changes.amount.after").value(20000))
+        .andExpect(jsonPath("$[0].changes.label").doesNotExist())
+        .andExpect(jsonPath("$[1].action").value("created"))
+        .andExpect(jsonPath("$[1].changes.label.after").value("Prime V179"));
+    mockMvc.perform(get("/api/v1/hr/payroll/components/" + id + "/history")
+            .with(jwt().jwt(b -> b.subject(PostgresFixture.BETA_USER))))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+  }
+
+  @Test
   @DisplayName("V175 : la ventilation analytique du salarié se lit et se remplace par l'API, une section par axe")
   void ventilationAnalytiqueSalarie() throws Exception {
     String axe = "ae000175-0000-0000-0000-000000000001", v1 = "ae000175-0000-0000-0000-000000000002",

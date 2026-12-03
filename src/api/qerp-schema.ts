@@ -6394,6 +6394,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/hr/payroll/components/{componentId}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Historique avant / après d'une rubrique de paie */
+        get: operations["listHrPayrollComponentHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/hr/me": {
         parameters: {
             query?: never;
@@ -8621,23 +8638,23 @@ export interface components {
             object?: boolean;
             float?: boolean;
             container?: boolean;
+            number?: boolean;
             /** @enum {string} */
             nodeType?: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
             valueNode?: boolean;
             floatingPointNumber?: boolean;
-            bigDecimal?: boolean;
             integralNumber?: boolean;
-            bigInteger?: boolean;
             missingNode?: boolean;
-            number?: boolean;
+            bigInteger?: boolean;
+            bigDecimal?: boolean;
             double?: boolean;
+            long?: boolean;
+            pojo?: boolean;
             string?: boolean;
-            binary?: boolean;
+            short?: boolean;
             int?: boolean;
             boolean?: boolean;
-            pojo?: boolean;
-            short?: boolean;
-            long?: boolean;
+            binary?: boolean;
             /** @deprecated */
             textual?: boolean;
             embeddedValue?: boolean;
@@ -31404,6 +31421,50 @@ export interface operations {
                     "application/json": {
                         [key: string]: string;
                     };
+                };
+            };
+            /** @description Jeton absent, expiré ou invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: unknown;
+                    };
+                };
+            };
+            /** @description Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: unknown;
+                    };
+                };
+            };
+        };
+    };
+    listHrPayrollComponentHistory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                componentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
                 };
             };
             /** @description Jeton absent, expiré ou invalide. */

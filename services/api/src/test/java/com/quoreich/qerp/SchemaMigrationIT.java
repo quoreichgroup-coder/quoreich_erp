@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "178";
+  private static final String DERNIERE_MIGRATION = "179";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -162,7 +162,7 @@ class SchemaMigrationIT {
   private static final Set<String> TABLES_AJOUTEES =
       Set.of(
           // V175 — ventilation analytique de la paie par salarié.
-          "employee_analytics", "hr_import_runs",
+          "employee_analytics", "hr_import_runs", "hr_payroll_component_history",
           // V162 — configurable subledger transfer.
           "gl_transfer_modules", "gl_transfer_sources", "gl_transfer_settings", "gl_transfer_links",
           // V161 — resumable company setup (existing companies retain their access).
@@ -326,7 +326,7 @@ class SchemaMigrationIT {
   private static final Set<String> FONCTIONS_AJOUTEES =
       Set.of(
           // V175 — ventilation analytique du salarié (lecture, remplacement).
-          "get_employee_analytics", "set_employee_analytics", "simulate_hr_employee_import",
+          "get_employee_analytics", "set_employee_analytics", "simulate_hr_employee_import", "log_hr_payroll_component_change",
           // V166 — depot locks, traceable transfers, receipt layers and historical inventory closes.
           "lock_inventory_scope", "inventory_transfer_pair", "capitalize_inventory_receipt_layers", "inventory_month_end_snapshot", "resolve_inventory_outbound_warehouse",
           // V164 — validation des prévisions avant chaque écriture.
@@ -737,7 +737,7 @@ class SchemaMigrationIT {
   private static final Set<String> POLITIQUES_AJOUTEES =
       Set.of(
           // V175 — ventilation analytique du salarié (lecture société).
-          "employee_analytics/Lecture société", "hr_import_runs/Lecture RH",
+          "employee_analytics/Lecture société", "hr_import_runs/Lecture RH", "hr_payroll_component_history/Lecture paie",
           // V174 — pièces jointes du dossier salarié lues seulement avec un droit RH (politique restrictive).
           "document_attachments/Pièces jointes RH : droit RH",
           "gl_transfer_modules/Lecture", "gl_transfer_sources/Lecture", "gl_transfer_links/Lecture société",
@@ -1120,7 +1120,7 @@ class SchemaMigrationIT {
           "payroll_lines/trg_guard_payroll_line_direct_write",
           "hr_payroll_settings/trg_guard_payroll_rules_confirmation",
           // V80.
-          "payroll_runs/trg_audit_payroll_run_change",
+          "payroll_runs/trg_audit_payroll_run_change", "hr_payroll_components/trg_log_hr_payroll_component_change",
           "depreciation_entries/trg_refresh_asset_depreciation",
           // V73 — contrôle budgétaire.
           "budgets/trg_guard_budget",

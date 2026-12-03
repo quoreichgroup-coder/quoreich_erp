@@ -12,6 +12,7 @@ import {
 } from "@/hooks/use-hr-data";
 import { hrErrorMessage } from "@/lib/hr-error-message";
 import { dateFr } from "@/lib/document-pdf";
+import { PayrollComponentHistoryDialog } from "@/components/PayrollComponentHistoryDialog";
 
 type Form = Omit<HrPayrollComponent, "id" | "tenant_id">;
 type Method = Form["calculation_method"];
@@ -47,6 +48,7 @@ export function HrPayrollComponentsCard() {
   const save = useSaveHrPayrollComponent();
   const [form, setForm] = useState<Form>(blank);
   const [editing, setEditing] = useState<string | null>(null);
+  const [historyOf, setHistoryOf] = useState<HrPayrollComponent | null>(null);
   const [trial, setTrial] = useState<string>("");
   const set = <K extends keyof Form>(key: K, value: Form[K]) => setForm((old) => ({ ...old, [key]: value }));
   const edit = (row: HrPayrollComponent) => {
@@ -164,13 +166,14 @@ export function HrPayrollComponentsCard() {
       </div>
     </div>}
     {isLoading ? <p className="text-xs text-muted-foreground">Chargement…</p> : !isError && <div className="overflow-x-auto">
-      <Table aria-label="Rubriques de paie" mobileColumns={[{ label: "Ordre" }, { label: "Code / libellé", kind: "primary" }, { label: "Nature" }, { label: "Calcul", wide: true }, { label: "Dates d’effet" }, { label: "Statut" }, { label: "Action", kind: "actions" }]} className="w-full text-left text-xs md:min-w-[40rem]"><TableHeader><TableRow className="border-b text-muted-foreground"><TableHead className="h-auto p-2">Ordre</TableHead><TableHead className="h-auto p-2">Code / libellé</TableHead><TableHead className="h-auto p-2">Nature</TableHead><TableHead className="h-auto p-2">Calcul</TableHead><TableHead className="h-auto p-2">Dates d’effet</TableHead><TableHead className="h-auto p-2">Statut</TableHead>{canEdit && <TableHead className="h-auto p-2">Action</TableHead>}</TableRow></TableHeader>
-        <TableBody>{[...data].sort((a, b) => (a.priority ?? 100) - (b.priority ?? 100) || a.code.localeCompare(b.code)).map((row) => <TableRow key={row.id} className="border-b border-border/60"><TableCell className="p-2">{row.priority ?? 100}</TableCell><TableCell className="p-2"><strong>{row.code}</strong><div>{row.label}</div></TableCell><TableCell className="p-2">{row.kind === "earning" ? "Gain" : row.kind === "deduction" ? "Retenue" : "Charge employeur"}<div className="text-[10px] text-muted-foreground">{[row.taxable && "Imposable", row.subject_employee_social && "Cotisation salariale", row.subject_employer_social && "Cotisation employeur"].filter(Boolean).join(" · ") || "Aucune assiette"}</div></TableCell><TableCell className="p-2 max-w-[320px] break-words">{describe(row)}{row.cap == null ? "" : ` · plafond ${row.cap.toLocaleString("fr-FR")} ${currency}`}{row.prorated ? " · proratisé" : ""}</TableCell><TableCell className="p-2">{dateFr(row.effective_from)}{row.effective_to ? ` → ${dateFr(row.effective_to)}` : " → sans fin"}</TableCell><TableCell className="p-2"><Badge variant={row.active ? "default" : "outline"}>{row.active ? "Active" : "Inactive"}</Badge></TableCell>{canEdit && <TableCell className="p-2"><Button size="sm" variant="outline" onClick={() => edit(row)}>Modifier</Button></TableCell>}</TableRow>)}
+      <Table aria-label="Rubriques de paie" mobileColumns={[{ label: "Ordre" }, { label: "Code / libellé", kind: "primary" }, { label: "Nature" }, { label: "Calcul", wide: true }, { label: "Dates d’effet" }, { label: "Statut" }, { label: "Action", kind: "actions" }]} className="w-full text-left text-xs md:min-w-[40rem]"><TableHeader><TableRow className="border-b text-muted-foreground"><TableHead className="h-auto p-2">Ordre</TableHead><TableHead className="h-auto p-2">Code / libellé</TableHead><TableHead className="h-auto p-2">Nature</TableHead><TableHead className="h-auto p-2">Calcul</TableHead><TableHead className="h-auto p-2">Dates d’effet</TableHead><TableHead className="h-auto p-2">Statut</TableHead><TableHead className="h-auto p-2">Action</TableHead></TableRow></TableHeader>
+        <TableBody>{[...data].sort((a, b) => (a.priority ?? 100) - (b.priority ?? 100) || a.code.localeCompare(b.code)).map((row) => <TableRow key={row.id} className="border-b border-border/60"><TableCell className="p-2">{row.priority ?? 100}</TableCell><TableCell className="p-2"><strong>{row.code}</strong><div>{row.label}</div></TableCell><TableCell className="p-2">{row.kind === "earning" ? "Gain" : row.kind === "deduction" ? "Retenue" : "Charge employeur"}<div className="text-[10px] text-muted-foreground">{[row.taxable && "Imposable", row.subject_employee_social && "Cotisation salariale", row.subject_employer_social && "Cotisation employeur"].filter(Boolean).join(" · ") || "Aucune assiette"}</div></TableCell><TableCell className="p-2 max-w-[320px] break-words">{describe(row)}{row.cap == null ? "" : ` · plafond ${row.cap.toLocaleString("fr-FR")} ${currency}`}{row.prorated ? " · proratisé" : ""}</TableCell><TableCell className="p-2">{dateFr(row.effective_from)}{row.effective_to ? ` → ${dateFr(row.effective_to)}` : " → sans fin"}</TableCell><TableCell className="p-2"><Badge variant={row.active ? "default" : "outline"}>{row.active ? "Active" : "Inactive"}</Badge></TableCell><TableCell className="p-2"><div className="flex flex-wrap gap-1">{canEdit && <Button size="sm" variant="outline" onClick={() => edit(row)}>Modifier</Button>}<Button size="sm" variant="ghost" aria-label={`Historique de la rubrique ${row.code}`} onClick={() => setHistoryOf(row)}>Historique</Button></div></TableCell></TableRow>)}
           {!data.length && <TableRow><TableCell colSpan={canEdit ? 7 : 6} className="p-4 text-center text-muted-foreground">Aucune rubrique configurée pour cette société.</TableCell></TableRow>}
         </TableBody></Table>
     </div>}
     {!canEdit && <p className="text-[11px] text-muted-foreground">Lecture seule : le droit « Configurer les rubriques de paie » est requis pour modifier.</p>}
     {!isError && <PayrollBasesSection canEdit={canEdit} components={data} bases={bases} />}
+    <PayrollComponentHistoryDialog component={historyOf} onClose={() => setHistoryOf(null)} />
   </section>;
 }
 

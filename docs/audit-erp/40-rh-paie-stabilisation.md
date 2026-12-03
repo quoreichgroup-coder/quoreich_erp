@@ -183,7 +183,22 @@ Tests : `HrApiIT.simulationImportCompteRenduParLigneSansCreation` (ligne accept�
 aucun salarié créé, journal par société), `hr-employee-import.test.ts`, `HrEmployeeImportDialog.test.tsx`, parcours sur
 site 108 (simulation puis import, journal). Appliquée sur `qerp` par Flyway au démarrage de l'API (8093).
 
+## V179 — Historique avant / après des rubriques de paie (3 déc. 2026)
+
+Constat : une rubrique (taux, assiettes, compte, dates) était réécrite en place ; qui l'avait changée et quelle
+valeur elle avait avant ne se lisait nulle part (référence Sage Paie & RH i7 : historique des modifications).
+Ajout : `hr_payroll_component_history` (création ou modification, champs changés avec `before` / `after`, auteur,
+date), écrit par le déclencheur AFTER `trg_log_hr_payroll_component_change` quel que soit le chemin d'écriture ; une
+mise à jour sans changement réel n'écrit rien. Lecture seule : société de l'appelant et droit `hr.view_payroll` ou
+`hr.manage_payroll_components`, frontière de module RH. Les rubriques existantes reçoivent une ligne « création »
+datée de leur création (auteur vide = « Reprise de l'existant ») pour que la première modification ait un « avant ».
+API `GET /api/v1/hr/payroll/components/{id}/history`. Écran : bouton « Historique » sur chaque rubrique (Paramètres RH
+→ Rubriques), fenêtre « Historique de la rubrique … » champ par champ, valeurs en français.
+Tests : `HrApiIT.historiqueRubriqueAvantApres` (création, modification du montant 15 000 → 20 000, auteur, champ
+inchangé absent, autre société : rien), `payroll-component-history.test.ts`, `PayrollComponentHistoryDialog.test.tsx`,
+parcours sur site 108 (création, modification, historique). Appliquée sur `qerp` par Flyway (API 8093).
+
 Reste de la consigne (vérifié dans le schéma le 3 déc.) :
-- P2 : historique avant / après des rubriques (les barèmes sont versionnés depuis V149) ; jeu de comptes par salarié (aucun type
+- P2 : jeu de comptes par salarié (aucun type
   « salarié » dans `posting_account_sets` : les comptes viennent des rubriques et des rôles de la société).
 - P3 : déclarations CNSS / IUTS, cumuls annuels sur le bulletin, autre pays que BF.

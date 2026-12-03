@@ -172,6 +172,14 @@ public class HrQuery {
     return jdbc.query("SELECT * FROM public.list_hr_payroll_components(?)", ROW, includeInactive);
   }
 
+  /** V179 : modifications d'une rubrique, champ par champ, la plus récente d'abord (RLS : société et droit paie). */
+  @Transactional(readOnly = true)
+  public String payrollComponentHistory(UUID componentId) {
+    return jdbc.queryForObject("""
+        SELECT COALESCE(jsonb_agg(to_jsonb(h) ORDER BY h.seq DESC), '[]'::jsonb)::text
+          FROM public.hr_payroll_component_history h WHERE h.component_id = ?""", String.class, componentId);
+  }
+
   @Transactional
   public UUID savePayrollComponent(Map<String, Object> input) {
     try {

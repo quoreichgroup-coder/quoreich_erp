@@ -82,3 +82,39 @@ test("RH : import des salariés contrôlé ligne à ligne, brouillon de règles 
   await obs.joindre(testInfo);
   expect(obs.inattendus()).toEqual([]);
 });
+
+test("RH : une rubrique de paie modifiée garde son historique avant / après (V179)", async ({ page }, testInfo) => {
+  const obs = surveiller(page);
+  const code = `histo-${String(RUN).toLowerCase().replace(/[^a-z0-9]/g, "")}`.slice(0, 40);
+
+  obs.etape("création de la rubrique");
+  await page.goto("/hr/settings");
+  await page.getByRole("tab", { name: "Rubriques" }).click();
+  await page.getByLabel("Code", { exact: true }).fill(code);
+  await page.getByLabel("Libellé", { exact: true }).fill(`Prime historique ${RUN}`);
+  await page.getByLabel("Montant", { exact: true }).fill("15000");
+  await page.getByRole("button", { name: "Ajouter la rubrique" }).click();
+  const tableau = page.getByRole("table", { name: "Rubriques de paie" });
+  const ligne = tableau.getByRole("row").filter({ hasText: code });
+  await expect(ligne).toBeVisible();
+
+  obs.etape("modification du montant");
+  await ligne.getByRole("button", { name: "Modifier" }).click();
+  await page.getByLabel("Montant", { exact: true }).fill("20000");
+  await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
+  await expect(ligne).toContainText(/20\s?000/);
+
+  obs.etape("historique : création puis modification avant / après");
+  await ligne.getByRole("button", { name: `Historique de la rubrique ${code}` }).click();
+  const fenetre = page.getByRole("dialog", { name: `Historique de la rubrique ${code}` });
+  const evenements = fenetre.getByRole("list", { name: "Modifications de la rubrique" }).getByRole("listitem");
+  await expect(evenements).toHaveCount(2);
+  await expect(evenements.first()).toContainText("Modification");
+  await expect(evenements.first()).toContainText("Montant / taux");
+  await expect(evenements.first()).toContainText(/15\s?000/);
+  await expect(evenements.first()).toContainText(/20\s?000/);
+  await expect(evenements.last()).toContainText("Création");
+
+  await obs.joindre(testInfo);
+  expect(obs.inattendus()).toEqual([]);
+});

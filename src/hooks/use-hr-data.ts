@@ -10,6 +10,7 @@ import { useTenantRoleMembers } from "@/hooks/use-role-members";
 import { validatePayrollRunInput } from "@/lib/hr-periods";
 import { sumPostedPayrollGrossForFiscalYear } from "@/lib/payroll-summary";
 import { apiGet, apiPost, apiPut, isApiEnabled } from "@/api/client";
+import type { PayrollComponentHistoryRow } from "@/lib/payroll-component-history";
 
 export type Employee = {
   id: string;
@@ -384,9 +385,28 @@ export function useSaveHrPayrollComponent() {
     },
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: ["hr-payroll-components", tenantId] });
+      await qc.invalidateQueries({ queryKey: ["hr-payroll-component-history", tenantId] });
       toast.success("Rubrique de paie enregistrée.");
     },
     onError: (error: Error) => toast.error(error.message),
+  });
+}
+
+/** V179 : historique avant / après d'une rubrique (écrit par un déclencheur, lecture seule). */
+export function useHrPayrollComponentHistory(componentId: string | null) {
+  const { data: tenantId } = useTenantId();
+  const source = isApiEnabled() ? "api" : "supabase";
+  return useQuery({
+    queryKey: ["hr-payroll-component-history", tenantId, componentId, source],
+    enabled: !!tenantId && !!componentId,
+    queryFn: async () => {
+      if (isApiEnabled()) return apiGet<PayrollComponentHistoryRow[]>(`/api/v1/hr/payroll/components/${componentId}/history`);
+      const { data, error } = await (supabase as any).from("hr_payroll_component_history")
+        .select("seq, component_id, component_code, action, changes, changed_by, changed_at")
+        .eq("component_id", componentId).order("seq", { ascending: false });
+      if (error) throw error;
+      return (data ?? []) as PayrollComponentHistoryRow[];
+    },
   });
 }
 

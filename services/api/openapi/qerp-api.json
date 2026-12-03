@@ -26887,6 +26887,60 @@
         }
       }
     },
+    "/api/v1/hr/payroll/components/{componentId}/history" : {
+      "get" : {
+        "tags" : [ "RH et paie" ],
+        "summary" : "Historique avant / après d'une rubrique de paie",
+        "operationId" : "listHrPayrollComponentHistory",
+        "parameters" : [ {
+          "name" : "componentId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/hr/me" : {
       "get" : {
         "tags" : [ "RH et paie" ],
@@ -33607,6 +33661,9 @@
           "container" : {
             "type" : "boolean"
           },
+          "number" : {
+            "type" : "boolean"
+          },
           "nodeType" : {
             "type" : "string",
             "enum" : [ "ARRAY", "BINARY", "BOOLEAN", "MISSING", "NULL", "NUMBER", "OBJECT", "POJO", "STRING" ]
@@ -33617,28 +33674,31 @@
           "floatingPointNumber" : {
             "type" : "boolean"
           },
-          "bigDecimal" : {
-            "type" : "boolean"
-          },
           "integralNumber" : {
-            "type" : "boolean"
-          },
-          "bigInteger" : {
             "type" : "boolean"
           },
           "missingNode" : {
             "type" : "boolean"
           },
-          "number" : {
+          "bigInteger" : {
+            "type" : "boolean"
+          },
+          "bigDecimal" : {
             "type" : "boolean"
           },
           "double" : {
             "type" : "boolean"
           },
+          "long" : {
+            "type" : "boolean"
+          },
+          "pojo" : {
+            "type" : "boolean"
+          },
           "string" : {
             "type" : "boolean"
           },
-          "binary" : {
+          "short" : {
             "type" : "boolean"
           },
           "int" : {
@@ -33647,13 +33707,7 @@
           "boolean" : {
             "type" : "boolean"
           },
-          "pojo" : {
-            "type" : "boolean"
-          },
-          "short" : {
-            "type" : "boolean"
-          },
-          "long" : {
+          "binary" : {
             "type" : "boolean"
           },
           "textual" : {

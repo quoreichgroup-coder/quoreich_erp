@@ -530,6 +530,12 @@ public class HrController {
     return query.payrollComponents(includeInactive);
   }
 
+  @GetMapping(value = "/payroll/components/{componentId}/history", produces = "application/json")
+  @Operation(operationId = "listHrPayrollComponentHistory", summary = "Historique avant / après d'une rubrique de paie")
+  public String payrollComponentHistory(@PathVariable UUID componentId) {
+    return query.payrollComponentHistory(componentId);
+  }
+
   @PostMapping("/payroll/components")
   @Operation(operationId = "saveHrPayrollComponent", summary = "Créer ou modifier une rubrique de paie")
   public ResponseEntity<Map<String, UUID>> savePayrollComponent(@RequestBody Map<String, Object> input) {
