@@ -558,18 +558,48 @@ export function useHrMovementReferences(includeInactive = false) {
   });
 }
 
+type HrReferenceInput = Pick<HrMovementReference, "kind" | "code" | "label" | "active" | "sort_order" | "bulk_action_field" | "bulk_action_options">;
+
+async function saveHrReference(input: HrReferenceInput): Promise<{ id: string }> {
+  if (isApiEnabled()) return apiPost<{ id: string }>("/api/v1/hr/movement-references", input);
+  const { data, error } = await supabase.rpc("save_hr_movement_reference" as never, {
+    _kind: input.kind, _code: input.code, _label: input.label, _active: input.active, _sort_order: input.sort_order,
+    _bulk_action_field: input.bulk_action_field, _bulk_action_options: input.bulk_action_options,
+  } as never);
+  if (error) throw error;
+  return { id: data as string };
+}
+
+/**
+ * Creates the references an import file needs, one controlled call each (the database checks the right and the
+ * code). Stops at the first refusal and reports how many were created before it.
+ */
+export function useCreateHrReferences() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (list: { kind: HrMovementReference["kind"]; code: string; label: string }[]) => {
+      let created = 0;
+      try {
+        for (const ref of list) {
+          await saveHrReference({ ...ref, active: true, sort_order: 0, bulk_action_field: null, bulk_action_options: [] });
+          created++;
+        }
+      } catch (e) {
+        throw new Error(`${created} référence(s) créée(s), puis refus : ${e instanceof Error ? e.message : String(e)}`);
+      } finally {
+        if (created > 0) await qc.invalidateQueries({ queryKey: ["hr-movement-references"] });
+      }
+      return created;
+    },
+    onSuccess: (created) => toast.success(`${created} référence(s) RH créée(s)`),
+    onError: (e: Error) => toast.error(e.message),
+  });
+}
+
 export function useSaveHrMovementReference() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (input: Pick<HrMovementReference, "kind" | "code" | "label" | "active" | "sort_order" | "bulk_action_field" | "bulk_action_options">) => {
-      if (isApiEnabled()) return apiPost<{ id: string }>("/api/v1/hr/movement-references", input);
-      const { data, error } = await supabase.rpc("save_hr_movement_reference" as never, {
-        _kind: input.kind, _code: input.code, _label: input.label, _active: input.active, _sort_order: input.sort_order,
-        _bulk_action_field: input.bulk_action_field, _bulk_action_options: input.bulk_action_options,
-      } as never);
-      if (error) throw error;
-      return { id: data as string };
-    },
+    mutationFn: (input: HrReferenceInput) => saveHrReference(input),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["hr-movement-references"] });
       toast.success("Référentiel RH enregistré");

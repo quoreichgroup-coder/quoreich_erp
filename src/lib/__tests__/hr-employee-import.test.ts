@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  markUnknownHrReferences, payrollCurrencyOf,
+  markUnknownHrReferences, missingHrReferences, payrollCurrencyOf,
   markDuplicateHrEmployeeIdentifiers,
   normalizeHrEmployeeRow,
   summarizeHrEmployeeRows,
@@ -105,5 +105,27 @@ describe("devise de paie de l'import", () => {
     expect(payrollCurrencyOf(versions, null)).toBe("XAF");
     expect(payrollCurrencyOf([{ status: "draft", currency_code: "EUR", effective_from: "2028-01-01" }], "xof")).toBe("XOF");
     expect(payrollCurrencyOf([], null)).toBeNull();
+  });
+});
+
+describe("références manquantes de l'import", () => {
+  it("liste chaque valeur absente une seule fois, avec un code libre accepté par la base", () => {
+    const refs = [
+      { kind: "contract_type", code: "cdi", label: "CDI", active: true },
+      { kind: "department", code: "direction-generale", label: "Direction générale", active: true },
+      { kind: "job_title", code: "comptable", label: "Ancien libellé", active: false },
+    ];
+    const rows = [
+      normalizeHrEmployeeRow({ prenom: "A", nom: "B", contrat: "CDI", service: "Direction générale", poste: "Comptable" }, 2),
+      normalizeHrEmployeeRow({ prenom: "C", nom: "D", contrat: "cdd", service: "Finance et comptabilité", poste: "comptable" }, 3),
+      normalizeHrEmployeeRow({ prenom: "E", nom: "F", contrat: "CDD", service: "Direction generale", poste: "Opératrice de production" }, 4),
+    ];
+    expect(missingHrReferences(rows, refs)).toEqual([
+      { kind: "contract_type", code: "cdd", label: "cdd" },
+      { kind: "department", code: "finance-et-comptabilite", label: "Finance et comptabilité" },
+      { kind: "department", code: "direction-generale-2", label: "Direction generale" },
+      { kind: "job_title", code: "comptable-2", label: "Comptable" },
+      { kind: "job_title", code: "operatrice-de-production", label: "Opératrice de production" },
+    ]);
   });
 });

@@ -3,8 +3,8 @@ import { useMemo, useState } from "react";
 import Papa from "papaparse";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { useEmployees, useHrMovementReferences, useHrPayrollSettings, useImportHrEmployees } from "@/hooks/use-hr-data";
-import { markDuplicateHrEmployeeIdentifiers, markUnknownHrReferences, normalizeHrEmployeeRow, payrollCurrencyOf } from "@/lib/hr-employee-import";
+import { useCreateHrReferences, useEmployees, useHrMovementReferences, useHrPayrollSettings, useImportHrEmployees, useMyHrRoles } from "@/hooks/use-hr-data";
+import { markDuplicateHrEmployeeIdentifiers, markUnknownHrReferences, missingHrReferences, normalizeHrEmployeeRow, payrollCurrencyOf } from "@/lib/hr-employee-import";
 import { usePayrollRuleVersions } from "@/hooks/use-payroll-rules";
 
 export function HrEmployeeImportDialog({ open, onOpenChange, canCreate }: { open: boolean; onOpenChange: (open: boolean) => void; canCreate: boolean }) {
@@ -21,6 +21,10 @@ export function HrEmployeeImportDialog({ open, onOpenChange, canCreate }: { open
     [parsedRows, employees.data, references.data]);
   const missingCurrency = payrollSettings.isSuccess && ruleVersions.isSuccess
     && !payrollCurrencyOf(ruleVersions.data ?? [], payrollSettings.data?.currency_code);
+  const missingRefs = useMemo(() => (references.isSuccess ? missingHrReferences(parsedRows, references.data ?? []) : []),
+    [parsedRows, references.isSuccess, references.data]);
+  const canManageReferences = useMyHrRoles().canManageMovementSettings;
+  const createReferences = useCreateHrReferences();
   const checking = employees.isLoading || references.isLoading || payrollSettings.isLoading || ruleVersions.isLoading;
   const valid = useMemo(() => rows.filter((row) => row.errors.length === 0), [rows]);
   const invalid = useMemo(() => rows.filter((row) => row.errors.length > 0), [rows]);
@@ -52,6 +56,17 @@ export function HrEmployeeImportDialog({ open, onOpenChange, canCreate }: { open
       {missingCurrency && <p role="alert" className="text-destructive">Devise de paie non configurée : renseignez d’abord les règles de paie (Paramètres RH → Règles de paie).</p>}
       {references.isError && <p role="alert" className="text-destructive">Référentiels RH illisibles : le fichier ne peut pas être vérifié.</p>}
       {error && <p role="alert" className="text-destructive">{error}</p>}{filename && <p className="text-xs text-muted-foreground">{filename} · {valid.length} lignes importables · {invalid.length} à corriger</p>}
+      {missingRefs.length > 0 && <div role="region" aria-label="Références absentes du fichier" className="rounded border border-border p-2 text-xs space-y-1">
+        <p className="font-medium">{missingRefs.length} valeur(s) du fichier absente(s) des référentiels RH :</p>
+        {([["contract_type", "Contrats"], ["department", "Services"], ["job_title", "Postes"]] as const).map(([kind, title]) => {
+          const labels = missingRefs.filter((ref) => ref.kind === kind).map((ref) => ref.label);
+          return labels.length ? <p key={kind}><span className="font-medium">{title} :</span> {labels.join(", ")}</p> : null;
+        })}
+        {canManageReferences
+          ? <Button type="button" size="sm" disabled={createReferences.isPending} onClick={() => createReferences.mutate(missingRefs)}>
+              {createReferences.isPending ? "Création…" : `Créer les ${missingRefs.length} références manquantes`}</Button>
+          : <p className="text-muted-foreground">Leur création demande le droit « hr.manage_movement_settings » (Paramètres RH → Référentiels).</p>}
+      </div>}
       {invalid.length > 0 && <Button type="button" size="sm" variant="outline" onClick={() => download(true)}>Exporter les lignes en erreur</Button>}
       {rows.length > 0 && <div className="max-h-72 overflow-auto rounded border"><Table aria-label="Prévisualisation des salariés à importer" mobileColumns={[{ label: "Ligne" }, { label: "Matricule" }, { label: "Nom", kind: "primary" }, { label: "Résultat", wide: true }]} className="w-full text-xs md:min-w-[28rem]"><TableHeader><TableRow className="bg-muted text-left"><TableHead className="h-auto p-2">Ligne</TableHead><TableHead className="h-auto p-2">Matricule</TableHead><TableHead className="h-auto p-2">Nom</TableHead><TableHead className="h-auto p-2">Résultat</TableHead></TableRow></TableHeader><TableBody>{rows.map((row) => <TableRow key={row.line} className="border-t"><TableCell className="p-2">{row.line}</TableCell><TableCell className="p-2 font-mono">{row.row.matricule || "(généré)"}</TableCell><TableCell className="p-2">{row.row.first_name} {row.row.last_name}</TableCell><TableCell className="p-2">{row.errors.length ? row.errors.join(" · ") : "Prêt"}</TableCell></TableRow>)}</TableBody></Table></div>}
     </div>

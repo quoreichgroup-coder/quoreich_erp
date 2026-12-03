@@ -142,3 +142,39 @@ export function payrollCurrencyOf(versions: RuleVersionCurrency[], legacyCurrenc
     .sort((a, b) => (b.effective_from ?? "").localeCompare(a.effective_from ?? ""))[0];
   return latest?.currency_code?.trim().toUpperCase() || legacyCurrency?.trim().toUpperCase() || null;
 }
+
+export type MissingHrReference = { kind: "contract_type" | "department" | "job_title"; code: string; label: string };
+
+/** Code accepted by save_hr_movement_reference (^[a-z0-9][a-z0-9._-]{0,79}$), built from the label. */
+function referenceCode(label: string): string {
+  const slug = label.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 72);
+  return slug || "ref";
+}
+
+/**
+ * Values of the file absent from the company's references, once per kind and label (case ignored), each with
+ * a code that does not collide with an existing one: the database upserts on (kind, code), so a reused code
+ * would rename an existing reference instead of creating a new one. Inactive references are not reactivated.
+ */
+export function missingHrReferences(rows: ParsedHrEmployeeRow[], references: HrReferenceRow[]): MissingHrReference[] {
+  const missing: MissingHrReference[] = [];
+  const takenCodes = new Set(references.map((ref) => `${ref.kind}:${ref.code}`));
+  for (const [field] of REFERENCE_FIELDS) {
+    const seen = new Set<string>();
+    for (const parsed of rows) {
+      const label = parsed.row[field]?.trim();
+      if (!label) continue;
+      const wanted = label.toLowerCase();
+      const known = references.some((ref) => ref.active && ref.kind === field && (ref.code === wanted || ref.label.toLowerCase() === wanted));
+      if (known || seen.has(wanted)) continue;
+      seen.add(wanted);
+      const base = referenceCode(label);
+      let code = base;
+      for (let n = 2; takenCodes.has(`${field}:${code}`); n++) code = `${base}-${n}`;
+      takenCodes.add(`${field}:${code}`);
+      missing.push({ kind: field, code, label: label.slice(0, 120) });
+    }
+  }
+  return missing;
+}

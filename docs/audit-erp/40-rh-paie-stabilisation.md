@@ -59,3 +59,9 @@ Symptôme : la société n'a que des versions datées de règles de paie (pas d'
 Cause : le contrôle D7 lisait seulement `hr_payroll_settings.currency_code` ; la base (`payroll_tenant_currency`) prend d'abord la dernière version validée.
 Correction : `payrollCurrencyOf` reprend la règle de la base.
 Tests : `hr-employee-import.test.ts`, `HrEmployeeImportDialog.test.tsx`.
+
+## D11 — Références manquantes créées depuis l'import (3 déc. 2026)
+
+Constat : un fichier de 15 salariés citait 7 services et 14 postes absents des référentiels ; les saisir un à un contredisait la règle de simplicité.
+Ajout : la fenêtre d'import liste les contrats / services / postes absents (une fois chacun, références inactives non réactivées) et propose « Créer les N références manquantes » aux détenteurs de `hr.manage_movement_settings` ; sans ce droit, elle nomme le droit. Création par `save_hr_movement_reference` (un appel contrôlé par valeur, code dérivé du libellé, jamais un code existant : la base fait un upsert sur le code), arrêt au premier refus avec le nombre déjà créé. Aucune migration.
+Tests : `hr-employee-import.test.ts`, `HrEmployeeImportDialog.test.tsx`, parcours sur site 108 (service et poste nouveaux créés puis salarié importé).

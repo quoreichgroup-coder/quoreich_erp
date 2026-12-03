@@ -27,11 +27,29 @@ test("RH : import des salariés contrôlé ligne à ligne, brouillon de règles 
   await expect(page.getByText(nom).first()).toBeVisible();
   await expect(page.getByText(`Issa ${nom}`)).toHaveCount(0);
 
+  obs.etape("import : références manquantes créées depuis la fenêtre d'import");
+  await page.getByRole("button", { name: /Importer CSV/ }).click();
+  const d2 = page.getByRole("dialog", { name: "Importer des salariés (CSV)" });
+  const service = `Service ${RUN}`;
+  const poste = `Poste ${RUN}`;
+  const csv2 = ["prenom,nom,contrat,service,poste", `Moussa,${nom},CDI,${service},${poste}`, ""].join(String.fromCharCode(10));
+  await d2.locator('input[type="file"]').setInputFiles({ name: "salaries-2.csv", mimeType: "text/csv", buffer: Buffer.from(csv2, "utf-8") });
+  await expect(d2.getByText("0 lignes importables · 1 à corriger")).toBeVisible();
+  const manquantes = d2.getByRole("region", { name: "Références absentes du fichier" });
+  await expect(manquantes).toContainText(`Services : ${service}`);
+  await expect(manquantes).toContainText(`Postes : ${poste}`);
+  await manquantes.getByRole("button", { name: "Créer les 2 références manquantes" }).click();
+  await expect(page.locator("[data-sonner-toast]").filter({ hasText: "2 référence(s) RH créée(s)" }).first()).toBeVisible();
+  await expect(d2.getByText("1 lignes importables · 0 à corriger")).toBeVisible();
+  await d2.getByRole("button", { name: "Importer 1 salarié(s)" }).click();
+  await expect(d2).toBeHidden();
+  await expect(page.getByText(`Moussa ${nom}`).first()).toBeVisible();
+
   obs.etape("règles de paie : brouillon bloqué puis enregistré");
   await page.goto("/hr/settings");
   await page.getByRole("tab", { name: "Règles de paie" }).click();
   const panneau = page.getByRole("region", { name: "Versions des règles de paie" });
-  await panneau.getByRole("button", { name: "Nouvelle version" }).click();
+  await panneau.getByRole("button", { name: "Nouvelle version", exact: true }).click();
   const annee = 2100 + (Date.now() % 800);
   await panneau.getByLabel("Code pays (ISO 2)").fill("BF");
   await panneau.getByLabel("Devise (ISO 3)").fill("XOF");
@@ -48,8 +66,9 @@ test("RH : import des salariés contrôlé ligne à ligne, brouillon de règles 
   await expect(aCompleter).toBeHidden();
   await panneau.getByRole("button", { name: "Enregistrer le brouillon" }).click();
   await expect(page.locator("[data-sonner-toast]").filter({ hasText: "Version des règles enregistrée (brouillon)." }).first()).toBeVisible();
-  await expect(panneau.getByText(`${annee}-01-01`)).toBeVisible();
-  await expect(panneau.getByText("CNSS-AT 0 % / 3.5 %")).toBeVisible();
+  const ligne = panneau.getByRole("row").filter({ hasText: `${annee}-01-01` });
+  await expect(ligne).toHaveCount(1);
+  await expect(ligne).toContainText("CNSS-AT 0 % / 3.5 %");
 
   await obs.joindre(testInfo);
   expect(obs.inattendus()).toEqual([]);
