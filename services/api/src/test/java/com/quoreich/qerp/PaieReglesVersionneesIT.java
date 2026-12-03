@@ -100,7 +100,7 @@ class PaieReglesVersionneesIT {
     assertThat(texte("SELECT string_agg(g.code || ':' || l.debit::bigint || '/' || l.credit::bigint, ' ' ORDER BY g.code)"
         + " FROM journal_lines l JOIN gl_accounts g ON g.id = l.account_id WHERE l.entry_id = '" + entry + "'"))
         .as("écriture équilibrée : cotisations salariales et patronales créditées à l'organisme, part patronale en charge")
-        .isEqualTo("422:0/945480 431:0/172000 447:0/110520 661:1100000/0 664:128000/0");
+        .as("V183 : le net à payer est ventilé par salarié").isEqualTo("422:0/181200 422:0/764280 431:0/172000 447:0/110520 661:1100000/0 664:128000/0");
   }
 
   @Test
@@ -370,7 +370,12 @@ class PaieReglesVersionneesIT {
     owner("UPDATE employees SET bank_account = 'BF001 0001 1111' WHERE id = '" + un + "'; UPDATE employees SET bank_account = NULL WHERE id = '" + deux + "'");
     String run = cycle("2041-01");
     asUser("SELECT generate_payroll_lines('" + run + "')::text");
-    approuverEtComptabiliser(run);
+    String paie = approuverEtComptabiliser(run);
+    assertThat(texte("SELECT string_agg(l.credit::bigint::text, '|' ORDER BY l.credit) FROM journal_lines l JOIN gl_accounts g ON g.id = l.account_id"
+        + " WHERE l.entry_id = '" + paie + "' AND g.code = '422' AND l.employee_id IN ('" + un + "', '" + deux + "')"))
+        .as("V183 : une ligne de net à payer par salarié").isEqualTo("45000|90000");
+    assertThat(texte("SELECT count(*) FROM journal_lines l JOIN gl_accounts g ON g.id = l.account_id WHERE l.entry_id = '" + paie + "' AND g.code = '422' AND l.employee_id IS NULL"))
+        .isEqualTo("0");
     String lot = "SELECT create_payroll_payment_batch('" + run + "', '" + banque + "', '" + format + "', '2041-01-31', NULL)::text";
     assertThatThrownBy(() -> asUser(lot)).as("RIB manquant : refus nominatif").hasMessageContaining("Coordonnées bancaires manquantes")
         .hasMessageContaining(texte("SELECT matricule FROM employees WHERE id = '" + deux + "'"));
@@ -402,6 +407,11 @@ class PaieReglesVersionneesIT {
         .as("le rejeté est repayable dans un nouveau lot").isEqualTo("1|45000.00");
     assertThat(asUser("SELECT (s->>'paid') || '|' || (s->>'in_progress') FROM payroll_run_payment_status('" + run + "') s"))
         .isEqualTo("90000.00|45000.00");
+    assertThat(texte("SELECT l.employee_id::text FROM journal_lines l JOIN gl_accounts g ON g.id = l.account_id WHERE l.entry_id = '" + resultat + "' AND g.code = '422'"))
+        .as("V183 : le paiement débite le 422 du salarié payé").isEqualTo(un);
+    assertThat(asUser("SELECT string_agg(b.balance::bigint::text, '|' ORDER BY b.balance) FROM payroll_employee_payable_balances('2041-12-31') b"
+        + " WHERE b.employee_id IN ('" + un + "', '" + deux + "')"))
+        .as("V183 : solde dû par salarié — payé soldé, rejeté encore dû").isEqualTo("0|45000");
   }
 
   @Test
@@ -506,7 +516,7 @@ class PaieReglesVersionneesIT {
     assertThat(texte("SELECT count(*) FROM journal_line_analytics a JOIN journal_lines l ON l.id = a.line_id JOIN gl_accounts g ON g.id = l.account_id"
         + " WHERE l.entry_id = '" + entry + "' AND g.account_type <> 'expense'")).as("aucune section sur le bilan").isEqualTo("0");
     assertThat(texte("SELECT count(*) FROM journal_lines l JOIN gl_accounts g ON g.id = l.account_id WHERE l.entry_id = '" + entry + "' AND g.code = '422'"))
-        .as("le net à payer reste une seule ligne").isEqualTo("1");
+        .as("V183 : une ligne de net par salarié, jamais par section").isEqualTo("2");
     assertThat(texte("SELECT (sum(debit) = sum(credit))::text FROM journal_lines WHERE entry_id = '" + entry + "'")).isEqualTo("true");
   }
 

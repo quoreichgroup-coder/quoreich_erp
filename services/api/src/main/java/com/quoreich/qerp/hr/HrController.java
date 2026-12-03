@@ -177,6 +177,13 @@ public class HrController {
     return query.savePayrollSettings(input);
   }
 
+  @GetMapping(value = "/payroll/payable-balances", produces = "application/json")
+  @Operation(operationId = "listHrPayrollPayableBalances", summary = "Solde du net à payer par salarié à une date")
+  public String payrollPayableBalances(
+      @RequestParam(required = false) @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate asOf) {
+    return query.payrollEmployeePayableBalances(asOf);
+  }
+
   @PutMapping("/payroll/settings/ytd-start-month")
   @Operation(operationId = "setHrPayrollYtdStartMonth", summary = "Choisir le mois de départ des cumuls annuels du bulletin")
   public Map<String, Object> setPayrollYtdStartMonth(@RequestBody Map<String, Object> input) {

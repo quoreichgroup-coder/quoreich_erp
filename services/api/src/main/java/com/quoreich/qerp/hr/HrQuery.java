@@ -172,6 +172,13 @@ public class HrQuery {
     return jdbc.query("SELECT * FROM public.list_hr_payroll_components(?)", ROW, includeInactive);
   }
 
+  /** V183 : solde du net à payer par salarié à une date. */
+  @Transactional(readOnly = true)
+  public String payrollEmployeePayableBalances(java.time.LocalDate asOf) {
+    return jdbc.queryForObject("SELECT COALESCE(jsonb_agg(to_jsonb(b)), '[]'::jsonb)::text FROM public.payroll_employee_payable_balances(?) b",
+        String.class, asOf == null ? null : java.sql.Date.valueOf(asOf));
+  }
+
   /** V182 : mois de départ des cumuls annuels (1 = année civile). */
   @Transactional
   public int setPayrollYtdStartMonth(int month) {

@@ -791,6 +791,30 @@ export type PayrollRunVariable = {
   decision_reason: string | null;
 };
 
+export type PayrollPayableBalance = {
+  employee_id: string | null; matricule: string | null; employee_name: string;
+  credited: number; debited: number; balance: number;
+};
+
+/** V183 : solde du net à payer (compte collectif 422) par salarié à une date ; « non ventilé » = écritures antérieures. */
+export function usePayrollPayableBalances(asOf: string | null, enabled = true) {
+  const { data: tenantId } = useTenantId();
+  const source = isApiEnabled() ? "api" : "supabase";
+  return useQuery({
+    queryKey: ["hr-payroll-payable-balances", tenantId, source, asOf],
+    enabled: enabled && !!tenantId,
+    queryFn: async () => {
+      if (isApiEnabled()) {
+        const q = asOf ? `?asOf=${encodeURIComponent(asOf)}` : "";
+        return apiGet<PayrollPayableBalance[]>(`/api/v1/hr/payroll/payable-balances${q}`);
+      }
+      const { data, error } = await (supabase as any).rpc("payroll_employee_payable_balances", { _as_of: asOf });
+      if (error) throw error;
+      return (data ?? []) as PayrollPayableBalance[];
+    },
+  });
+}
+
 /** V182 : mois de départ des cumuls ; distinct des barèmes, il n'annule pas leur confirmation. */
 export function useSetPayrollYtdStartMonth() {
   const qc = useQueryClient();

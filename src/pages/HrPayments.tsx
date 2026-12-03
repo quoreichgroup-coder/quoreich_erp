@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useMyAccess } from "@/hooks/use-my-access";
 import { usePayrollRuns } from "@/hooks/use-hr-data";
+import { PayrollPayableBalances } from "@/components/PayrollPayableBalances";
 import { useTreasuryAccounts } from "@/hooks/use-treasury-accounts";
 import {
   FILE_FIELDS, useApprovePaymentBatch, useBankFileProfiles, useCancelPaymentBatch, useCreatePaymentBatch, usePaymentBatches, usePaymentFile,
@@ -30,7 +31,7 @@ const money = (v: number, c: string) => `${Number(v).toLocaleString("fr-FR")} ${
 export default function HrPayments() {
   const { data: access } = useMyAccess();
   const can = (p: string) => (access?.permissions ?? []).includes(p);
-  const [tab, setTab] = useState<"batches" | "formats">("batches");
+  const [tab, setTab] = useState<"batches" | "balances" | "formats">("batches");
   return (
     <PageShell>
       <div className="space-y-3">
@@ -41,11 +42,12 @@ export default function HrPayments() {
       <PageHeader title="Paiement des salaires" />
         <Tabs value={tab} onValueChange={(value) => setTab(value as typeof tab)}>
         <TabsList aria-label="Paiement des salaires" className="mb-3">
-          {([["batches", "Lots de paiement"], ["formats", "Formats de fichier bancaire"]] as const).map(([id, label]) =>
+          {([["batches", "Lots de paiement"], ...(can("hr.view_payroll") ? [["balances", "Soldes dus par salarié"]] as const : []), ["formats", "Formats de fichier bancaire"]] as const).map(([id, label]) =>
             <TabsTrigger key={id} value={id} className="gap-1.5">{label}</TabsTrigger>)}
         </TabsList>
         <TabsContent value={tab}>
         {tab === "batches" && <BatchesTab canPrepare={can("hr.payroll_payment")} canApprove={can("hr.payroll_payment_approve")} />}
+        {tab === "balances" && <PayrollPayableBalances />}
         {tab === "formats" && <FormatsTab canManage={can("hr.payroll_settings")} />}
         </TabsContent>
       </Tabs>
