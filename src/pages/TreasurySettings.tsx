@@ -1,3 +1,4 @@
+import { StatementRulesPanel } from "@/components/StatementRulesPanel";
 import { useBaseCurrency } from "@/hooks/use-exchange-rates";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { PageHeader } from "@/components/PageHeader";
@@ -84,6 +85,8 @@ function TreasuryGeneralSettings() {
   );
 }
 
+const BOOLEAN_SETTINGS = new Set(["statement_continuity_check", "auto_apply_statement_rules"]);
+
 /* Rapprochement bancaire et alertes (V70, V71) : réglages enregistrés dans treasury_settings, appliqués par la base. */
 function TreasuryReconciliationSettings() {
   const base = useBaseCurrency();
@@ -100,6 +103,7 @@ function TreasuryReconciliationSettings() {
     { key: "low_cash_threshold", label: `Seuil global de trésorerie basse (${base})`, help: "Vide = pas de seuil global ; les seuils par compte restent dans les données de base" },
   ];
   return (
+    <>
     <section aria-label="Rapprochement et alertes" className="bg-card border border-border rounded-lg p-5 space-y-4 max-w-2xl">
       <h3 className="text-sm font-semibold text-foreground">Rapprochement et alertes</h3>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -117,11 +121,19 @@ function TreasuryReconciliationSettings() {
           onCheckedChange={(v) => setDraft((d) => ({ ...d, statement_continuity_check: String(v) }))} />
         <span>Contrôle de continuité des relevés<span className="block text-muted-foreground">Le solde d'ouverture d'un relevé doit égaler la clôture du précédent.</span></span>
       </label>
+      <label className="flex items-start gap-3 text-xs">
+        <Switch aria-label="Comptabiliser à l'import les lignes reconnues" disabled={!canEdit}
+          checked={draft.auto_apply_statement_rules != null ? draft.auto_apply_statement_rules === "true" : row.auto_apply_statement_rules === true}
+          onCheckedChange={(v) => setDraft((d) => ({ ...d, auto_apply_statement_rules: String(v) }))} />
+        <span>Comptabiliser à l'import les lignes reconnues<span className="block text-muted-foreground">Frais, agios et intérêts reconnus par les règles ci-dessous sont comptabilisés et rapprochés dès l'import du relevé. Désactivé : un bouton le propose sur le relevé.</span></span>
+      </label>
       <Button size="sm" className="text-xs" disabled={!canEdit || save.isPending || Object.keys(draft).length === 0}
-        onClick={() => save.mutate(Object.fromEntries(Object.entries(draft).map(([k, v]) => [k, k === "statement_continuity_check" ? v === "true" : v === "" ? null : Number(v)])), { onSuccess: () => setDraft({}) })}>
+        onClick={() => save.mutate(Object.fromEntries(Object.entries(draft).map(([k, v]) => [k, BOOLEAN_SETTINGS.has(k) ? v === "true" : v === "" ? null : Number(v)])), { onSuccess: () => setDraft({}) })}>
         Enregistrer
       </Button>
       {!canEdit && <p className="text-[11px] text-muted-foreground">Lecture seule : le droit « Modifier les paramètres de trésorerie » est requis.</p>}
     </section>
+    <StatementRulesPanel canEdit={canEdit} />
+    </>
   );
 }

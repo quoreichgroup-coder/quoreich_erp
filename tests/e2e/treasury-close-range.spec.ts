@@ -39,7 +39,7 @@ for (const c of CASES) {
     });
 
     await page.goto(`${BASE}/treasury/control`, { waitUntil: "domcontentloaded" });
-    await page.getByRole("button", { name: /Clôture de période/i }).click();
+    await page.getByRole("tab", { name: /Clôture de période/i }).click();
 
     const input = page.getByTestId("treasury-close-period");
     await input.fill(c.period);

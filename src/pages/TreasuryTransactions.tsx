@@ -25,7 +25,7 @@ import { useMyTreasuryRoles } from "@/hooks/use-treasury-data";
 import { useGLAccounts } from "@/hooks/use-gl-data";
 import { useRecordTreasuryMovement, useTransferTreasury, useTreasuryAccounts, useTreasuryMovements } from "@/hooks/use-treasury-accounts";
 import { canDo } from "@/lib/treasury-roles";
-import { KIND_LABEL, SOURCE_LABEL } from "@/lib/treasury-accounts";
+import { KIND_LABEL, SOURCE_LABEL, defaultTransfer } from "@/lib/treasury-accounts";
 
 /*
  * Trésorerie → Transactions (V70) : mouvements réels de chaque compte de trésorerie — règlements,
@@ -203,7 +203,12 @@ function TransferDialog({ onClose }: { onClose: () => void }) {
   const { data: accounts = [] } = useTreasuryAccounts();
   const transfer = useTransferTreasury();
   const active = accounts.filter((a) => a.is_active);
-  const [f, setF] = useState({ from: active[0]?.id ?? "", to: active[1]?.id ?? "", amount: "", date: today(), description: "", reference: "" });
+  // Par défaut : banque principale → caisse principale (approvisionnement de caisse, cas le plus courant).
+  const [f, setF] = useState(() => {
+    const d = defaultTransfer(active);
+    const toCash = active.find((x) => x.id === d.to)?.account_type === "cash";
+    return { ...d, amount: "", date: today(), description: toCash ? "Approvisionnement de caisse" : "Virement entre comptes", reference: "" };
+  });
   const a = active.find((x) => x.id === f.from), b = active.find((x) => x.id === f.to);
   const err = !a || !b ? "Choisir deux comptes." : a.id === b.id ? "Choisir deux comptes différents." : a.currency !== b.currency ? "Devises différentes : opération de change non prise en charge." : null;
   return (

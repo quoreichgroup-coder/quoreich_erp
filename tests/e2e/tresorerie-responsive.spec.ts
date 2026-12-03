@@ -1,5 +1,5 @@
 import { test, expect, ALL_PERMISSIONS, type Page } from "./fixtures/test";
-import { auditRoute, measureDialog, seedTables } from "./fixtures/audit-module";
+import { auditRoute, measure, measureDialog, seedTables } from "./fixtures/audit-module";
 
 // Audit du module Trésorerie : pages, onglets et dialogues, avec des libellés longs (méthode « achever un module »).
 
@@ -31,11 +31,14 @@ const forecasts = [{ id: "f1", tenant_id: "t-1", week_start: "2026-12-14", categ
 const rows: Record<string, unknown> = {
   bank_accounts: accounts, bank_transactions: transactions, bank_statements: statements, bank_statement_lines: statementLines,
   bank_reconciliations: reconciliations, cashflow_forecasts: forecasts,
+  bank_statement_rules: [{ id: "r1", tenant_id: "t-1", keywords: "FRAIS|COMMISSION|TENUE DE COMPTE|TENUE CPTE|TAF|CHARGES BANCAIRES|COTISATION CARTE|ABONNEMENT", direction: "out",
+    gl_account_id: "g3", label: "Frais bancaires", priority: 20, is_active: true, source: "preset", gl_account: { code: "631100", name: "Frais bancaires et commissions sur opérations" } }],
   treasury_settings: { tenant_id: "t-1", require_treasury_account: true, statement_continuity_check: true, match_amount_tolerance: 0, match_date_window_days: 3 },
   treasury_cash_position_view: accounts.map((a) => ({ bank_account_id: a.id, name: a.name, account_type: a.account_type, currency: a.currency, balance: a.balance })),
   treasury_limit_status: accounts.map((a) => ({ bank_account_id: a.id, name: a.name, balance: a.balance, status: "ok" })),
   treasury_audit_trail: transactions.map((t) => ({ id: t.id, occurred_at: t.created_at, account_name: longBank, action: "movement", amount: t.amount, label: t.description })),
-  gl_accounts: [{ id: "g1", code: "521100", name: "Banques locales — Coris Bank", account_type: "asset", is_active: true }, { id: "g2", code: "571000", name: "Caisse siège", account_type: "asset", is_active: true }],
+  gl_accounts: [{ id: "g1", code: "521100", name: "Banques locales — Coris Bank", account_type: "asset", is_active: true }, { id: "g2", code: "571000", name: "Caisse siège", account_type: "asset", is_active: true },
+    { id: "g3", code: "631100", name: "Frais bancaires et commissions sur opérations", account_type: "expense", is_active: true }],
 };
 
 async function seed(page: Page) {
@@ -78,6 +81,52 @@ for (const width of [320, 390]) for (const { route, opener } of dialogs) {
     await page.goto(route, { waitUntil: "networkidle" });
     await page.getByRole("button", { name: opener }).first().click();
     await measureDialog(page, failures, opener.source);
+    if (failures.length) console.log(`CONSTATS ${width}px ${JSON.stringify(failures)}`);
+    expect(failures).toEqual([]);
+  });
+}
+
+// Paramètres → « Rapprochement et alertes » : règles d'affectation (V176) et leur dialogue.
+for (const width of [320, 390, 768]) {
+  test(`règles d'affectation des relevés à ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await seed(page);
+    await page.route("**/rest/v1/rpc/ensure_bank_statement_rules", route => route.fulfill({ json: 0 }));
+    const failures: string[] = [];
+    page.on("pageerror", error => failures.push(`erreur ${error.message}`));
+    await page.goto("/treasury/settings", { waitUntil: "networkidle" });
+    await page.getByRole("tab", { name: /Rapprochement et alertes/ }).click();
+    await expect(page.getByTestId("statement-rule-row")).toHaveCount(1);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    if (overflow > 1) failures.push(`débordement horizontal de ${overflow}px`);
+    // Cibles tactiles mesurées sous 768 px, comme les autres dialogues (au-delà, gabarits bureau des composants partagés).
+    if (width < 768) {
+      await page.getByRole("button", { name: "Nouvelle règle" }).click();
+      await measureDialog(page, failures, "Nouvelle règle");
+    }
+    if (failures.length) console.log(`CONSTATS ${width}px ${JSON.stringify(failures)}`);
+    expect(failures).toEqual([]);
+  });
+}
+
+// Barres d'actions groupées (prévisions, comptes) et outils d'import / export : aucune page ne déborde.
+for (const width of [320, 390, 768]) for (const where of ["prévisions", "comptes"] as const) {
+  test(`actions groupées des ${where} à ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await seed(page);
+    const failures: string[] = [];
+    page.on("pageerror", error => failures.push(`erreur ${error.message}`));
+    if (where === "prévisions") {
+      await page.goto("/treasury/transactions", { waitUntil: "networkidle" });
+      await page.getByRole("tab", { name: "Prévisions" }).click();
+      await page.getByLabel("Sélectionner toutes les prévisions").check();
+      await expect(page.getByTestId("bulk-bar-forecasts")).toBeVisible();
+    } else {
+      await page.goto("/treasury/master-data", { waitUntil: "networkidle" });
+      await page.getByLabel("Sélectionner tous les comptes").check();
+      await expect(page.getByTestId("bulk-bar-treasury-accounts")).toBeVisible();
+    }
+    await measure(page, `${where} ${width}px`, failures);
     if (failures.length) console.log(`CONSTATS ${width}px ${JSON.stringify(failures)}`);
     expect(failures).toEqual([]);
   });

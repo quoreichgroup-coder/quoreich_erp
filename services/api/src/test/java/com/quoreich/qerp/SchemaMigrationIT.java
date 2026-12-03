@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "166";
+  private static final String DERNIERE_MIGRATION = "176";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -161,6 +161,8 @@ class SchemaMigrationIT {
   /** V18 — paramétrage comptable : référentiels et comptes de comptabilisation par société. */
   private static final Set<String> TABLES_AJOUTEES =
       Set.of(
+          // V176 — règles d'affectation des lignes de relevé (préconfigurées par référentiel).
+          "bank_statement_rule_defaults", "bank_statement_rules",
           // V162 — configurable subledger transfer.
           "gl_transfer_modules", "gl_transfer_sources", "gl_transfer_settings", "gl_transfer_links",
           // V161 — resumable company setup (existing companies retain their access).
@@ -323,6 +325,8 @@ class SchemaMigrationIT {
 
   private static final Set<String> FONCTIONS_AJOUTEES =
       Set.of(
+          // V176 — règles d'affectation des lignes de relevé.
+          "guard_bank_statement_rule", "bank_rule_text", "ensure_bank_statement_rules", "bank_statement_rule_matches", "apply_bank_statement_rules",
           // V166 — depot locks, traceable transfers, receipt layers and historical inventory closes.
           "lock_inventory_scope", "inventory_transfer_pair", "capitalize_inventory_receipt_layers", "inventory_month_end_snapshot", "resolve_inventory_outbound_warehouse",
           // V164 — validation des prévisions avant chaque écriture.
@@ -732,6 +736,8 @@ class SchemaMigrationIT {
 
   private static final Set<String> POLITIQUES_AJOUTEES =
       Set.of(
+          // V176
+          "bank_statement_rule_defaults/Lecture", "bank_statement_rules/Lecture société", "bank_statement_rules/Paramétrage habilité",
           "gl_transfer_modules/Lecture", "gl_transfer_sources/Lecture", "gl_transfer_links/Lecture société",
           "gl_transfer_settings/Lecture société", "gl_transfer_settings/Paramétrage habilité",
           "company_setup/company_setup_read",
@@ -1045,6 +1051,7 @@ class SchemaMigrationIT {
   /** V19 — contrôle analytique à la comptabilisation et gardes des imputations. */
   private static final Set<String> DECLENCHEURS_AJOUTES =
       Set.of(
+          "bank_statement_rules/trg_guard_bank_statement_rule",
           "gl_transfer_settings/trg_guard_gl_transfer_settings", "journal_entries/trg_zzz_defer_gl_transfer",
           "period_locks/trg_gl_pending_close", "fiscal_years/trg_gl_pending_year_close",
           "tenants/trg_company_setup",

@@ -76,7 +76,7 @@ test("Treasury close — period_close_completed audit carries start/end + actor"
   const audit = await setup(page, {});
 
   await page.goto(`${BASE}/treasury/control`, { waitUntil: "domcontentloaded" });
-  await page.getByRole("button", { name: /Clôture de période/i }).click();
+  await page.getByRole("tab", { name: /Clôture de période/i }).click();
   await page.getByTestId("treasury-close-period").fill(PERIOD);
   await page.getByTestId("treasury-close-button").click();
 
@@ -96,7 +96,7 @@ test("Treasury close — period_close_failed audit carries start/end + actor", a
   const audit = await setup(page, { failPeriods: [PERIOD] });
 
   await page.goto(`${BASE}/treasury/control`, { waitUntil: "domcontentloaded" });
-  await page.getByRole("button", { name: /Clôture de période/i }).click();
+  await page.getByRole("tab", { name: /Clôture de période/i }).click();
   await page.getByTestId("treasury-close-period").fill(PERIOD);
   await page.getByTestId("treasury-close-button").click();
 

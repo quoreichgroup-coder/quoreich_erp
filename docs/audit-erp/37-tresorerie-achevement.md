@@ -1,5 +1,35 @@
 # 37 — Trésorerie : revue finale (29 novembre 2026)
 
+## Saisie réduite et règles préconfigurées (3 décembre 2026, V176)
+
+Objectif du propriétaire : que l'utilisateur n'ait plus à saisir ce que le système peut connaître.
+
+| Saisie supprimée | Mécanisme |
+|---|---|
+| Soldes d'ouverture et de clôture du relevé | Lus dans le fichier : lignes « Ancien / Nouveau solde » ou colonne de solde progressif (ordre croissant ou décroissant). Valeurs pré-remplies, modifiables ; écart de continuité signalé avant l'import. |
+| Compte comptable d'un nouveau compte de trésorerie | Premier compte de la classe attendue non encore utilisé par un autre compte de trésorerie (`suggestTreasuryGl`). |
+| Sens et libellé d'un virement | Banque principale → caisse principale, libellé « Approvisionnement de caisse » (`defaultTransfer`). |
+| Contrepartie des frais, agios et intérêts du relevé | **V176** : règles d'affectation par mots-clés (`bank_statement_rules`), installées une fois depuis le référentiel de la société (`bank_statement_rule_defaults` : SYSCOHADA 631 / 671 / 771, PCG 627 / 661 / 768) sur le premier sous-compte de détail actif du plan. Bouton « Comptabiliser les N ligne(s) reconnue(s) » sur le relevé, contrepartie pré-remplie sur « Comptabiliser » d'une ligne, et option `treasury_settings.auto_apply_statement_rules` (désactivée par défaut) pour comptabiliser dès l'import. |
+
+Règles : modifiables, désactivables, supprimables avec `treasury.settings` (Paramètres → Rapprochement et alertes). Compte de contrepartie actif, de détail et ouvert à la saisie (QG023). Les virements clients ne sont jamais devinés : seules les lignes reconnues par une règle sont comptabilisées, chacune par `post_statement_line` (BQ, rapprochée), un refus isolé n'arrête pas les autres. Les règles préconfigurées sont des propositions à faire valider par l'expert-comptable.
+
+Vérifications : `ReglesAffectationReleveIT` (installation unique, droits, reconnaissance sans casse ni accents, comptabilisation et rapprochement, compte de titre refusé), `SchemaMigrationIT`, `CompanySetupIT` (politiques d'activation du module sur les deux tables), `IsolationSocietesIT`, `OpenApiContractIT`, `TreasuryBudgetSalesApiIT` ; e2e `tresorerie-saisie-reduite.spec.ts` (5) et `tresorerie-responsive.spec.ts` (règles à 320 / 390 / 768 px) ; 53 / 53 specs trésorerie, 527 tests unitaires `src/lib`.
+
+Déploiement (3 décembre, accord du propriétaire) : V176 appliquée sur `qerp` (Flyway) et sur Supabase (registre `20261203230000_treasury_statement_rules.sql`). Parcours 80 / 81 verts sur site et dans le nuage (7 / 7). Les migrations RH V173–V175 / V177 ne sont pas déployées dans le nuage ; le registre, indexé par nom de fichier, les acceptera ensuite sans contrainte d'ordre.
+
+## Actions groupées, import et export (3 décembre 2026)
+
+| Écran | Actions groupées | Export | Import |
+|---|---|---|---|
+| Transactions → Mouvements | Bordereau imprimable, export de la sélection | CSV / Excel / PDF | — (mouvements issus des pièces) |
+| Transactions → Prévisions | Suppression, export de la sélection | CSV / Excel / PDF, **ré-importable tel quel** | Fichier Excel ou CSV : colonnes reconnues sans casse ni accents (français, anglais), sens par colonne « Sens », colonnes Encaissement / Décaissement ou signe ; tout ou rien, lignes fautives listées (`forecastImportRows`) |
+| Données de base → Comptes | Désactiver, réactiver, export de la sélection | CSV / Excel | — |
+| Contrôle → Rapprochement | Comptabilisation des lignes reconnues (V176), rapprochement automatique | Lignes du relevé, état de rapprochement | Relevé Excel / CSV, soldes lus dans le fichier |
+
+Chaque action groupée passe ligne par ligne par le même contrôle serveur que l'action unitaire (droits `treasury.edit_forecast`, `treasury.manage_accounts`) ; les refus sont regroupés dans un message. API Java : `DELETE /api/v1/treasury/forecasts/{id}`.
+
+Tests hérités remis au vert : les onglets de Paramètres et Contrôle sont des onglets accessibles (`role="tab"`) depuis `5dbb0e0` ; `treasury-exports`, les 10 specs `treasury-close*` et `treasury-close-pdf-error-burst` (la notification d'échec recouvrait le bouton) ciblent désormais l'élément juste. Vérifications : `tresorerie-actions-groupees.spec.ts` (2), responsive des barres d'actions à 320 / 390 / 768 px (6) ; e2e trésorerie 79 réussis, 17 ignorés (connectés), 0 échec ; 946 tests unitaires ; lint 0 erreur ; `OpenApiContractIT`, `TreasuryBudgetSalesApiIT`, `ArchitectureTest` verts.
+
 ## Corrections de la revue finale
 
 La revue a complété le travail interrompu. Les résultats du 28 novembre sont conservés plus bas comme historique ; ils ne constituent pas une nouvelle recette du nuage.

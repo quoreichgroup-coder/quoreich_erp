@@ -9,7 +9,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { computeTreasuryPerms, permsCacheKey, type TreasuryPerms, type TreasuryRole } from "@/lib/treasury-roles";
 import { useTenantRoleMembers } from "@/hooks/use-role-members";
-import { apiGet, apiPatch, apiPost, apiPut, isApiEnabled } from "@/api/client";
+import { apiDelete, apiGet, apiPatch, apiPost, apiPut, isApiEnabled } from "@/api/client";
 
 export function useBankAccounts() {
   const { data: tenantId } = useTenantId();
@@ -284,6 +284,23 @@ export function useUpsertCashflowForecast() {
     },
     onError: (e: Error) => toast.error(e.message),
   });
+}
+
+/** Suppression d'une prévision (droit treasury.edit_forecast) ; une ligne non touchée = refus RLS signalé. */
+export async function deleteCashflowForecast(id: string, tenantId: string): Promise<void> {
+  if (isApiEnabled()) { await apiDelete(`/api/v1/treasury/forecasts/${id}`); return; }
+  const { data, error } = await (supabase.from("cashflow_forecasts" as never) as any).delete().eq("id", id).eq("tenant_id", tenantId).select("id");
+  if (error) throw error;
+  if (!data?.length) throw new Error("Prévision introuvable ou suppression refusée.");
+}
+
+/** Création d'une prévision importée (même contrôle serveur que la saisie). */
+export async function insertCashflowForecast(tenantId: string, row: { week_start: string; category: string; direction: "inflow" | "outflow"; amount_forecast: number; notes: string | null }): Promise<void> {
+  const payload = { ...row, bank_account_id: null, source: "import" };
+  if (isApiEnabled()) { await apiPost("/api/v1/treasury/forecasts", payload); return; }
+  const { data, error } = await (supabase.from("cashflow_forecasts" as never) as any).insert({ ...payload, tenant_id: tenantId }).select("id");
+  if (error) throw error;
+  if (!data?.length) throw new Error("Création refusée : droit « Modifier les prévisions » requis.");
 }
 
 /* ===== Treasury RBAC ===== */
