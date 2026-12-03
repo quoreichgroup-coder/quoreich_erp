@@ -7,7 +7,12 @@ import { ExportButtons } from "@/components/ExportButtons";
 import { usePayrollDeclaration } from "@/hooks/use-hr-data";
 
 const n = (v: number) => Number(v).toLocaleString("fr-FR", { maximumFractionDigits: 2 });
-const previousMonth = () => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1); return d.toISOString().slice(0, 7); };
+/** Mois précédent en heure locale (toISOString passerait en UTC et reculerait d'un mois à l'est de Greenwich). */
+const previousMonth = () => {
+  const d = new Date(); const m = d.getMonth();
+  const year = m === 0 ? d.getFullYear() - 1 : d.getFullYear(), month = m === 0 ? 12 : m;
+  return `${year}-${String(month).padStart(2, "0")}`;
+};
 
 /** V184 : déclaration sociale (par organisme paramétré) et fiscale d'une période, à partir des cycles approuvés ou
  * comptabilisés. Aucun taux ni format légal n'est fourni par l'application : tout vient des règles confirmées. */

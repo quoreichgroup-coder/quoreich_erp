@@ -1023,8 +1023,15 @@ export function usePayrollLines(runId: string | null) {
         if (error) throw error;
         const page = (data ?? []) as unknown as PayrollLine[];
         rows.push(...page);
-        if (page.length < 500) return rows;
+        if (page.length < 500) break;
       }
+      // V185 : emploi en vigueur à la fin de la période du cycle (mouvements RH approuvés), pas la valeur du jour.
+      const { data: titles, error: titlesError } = await (supabase as any).rpc("payroll_run_job_titles", { _run_id: runId });
+      if (titlesError) throw titlesError;
+      const byEmployee = new Map(((titles ?? []) as { employee_id: string; job_title: string | null }[]).map((t) => [t.employee_id, t.job_title]));
+      return rows.map((row) => row.employee && byEmployee.has(row.employee_id)
+        ? { ...row, employee: { ...row.employee, job_title: byEmployee.get(row.employee_id) ?? row.employee.job_title } }
+        : row);
     },
   });
 }

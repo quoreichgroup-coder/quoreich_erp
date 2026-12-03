@@ -13,7 +13,9 @@ export function HrEmployeeImportDialog({ open, onOpenChange, canCreate }: { open
   const [filename, setFilename] = useState("");
   const employees = useEmployees();
   const importing = useImportHrEmployees();
-  const references = useHrMovementReferences();
+  // Références inactives comprises : elles restent « inconnues » pour l'import, mais leurs codes ne sont jamais
+  // réattribués (sinon l'upsert réactiverait et renommerait une référence retirée).
+  const references = useHrMovementReferences(true);
   const payrollSettings = useHrPayrollSettings();
   const ruleVersions = usePayrollRuleVersions();
   // The database refuses the whole import at the first unknown reference: check the file against the same lists here.

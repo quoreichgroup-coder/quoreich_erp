@@ -344,9 +344,11 @@ public class HrQuery {
     return jdbc.query("SELECT l.id, l.tenant_id, l.run_id, l.employee_id, l.gross, l.deductions, l.taxes,"
         + " l.net, l.employer_charges, l.department_snapshot,"
         + " jsonb_build_object('matricule', e.matricule, 'first_name', e.first_name, 'last_name', e.last_name,"
-        + " 'job_title', e.job_title, 'hire_date', e.hire_date)::text AS employee"
+        + " 'job_title', COALESCE(jt.job_title, e.job_title), 'hire_date', e.hire_date)::text AS employee"
         + " FROM public.payroll_lines l JOIN public.employees e ON e.id = l.employee_id"
-        + " WHERE l.run_id = ? ORDER BY l.id", ROW, runId);
+        // V185 : emploi en vigueur à la fin de la période (mouvements RH approuvés), pas la valeur du jour.
+        + " LEFT JOIN public.payroll_run_job_titles(?) jt ON jt.employee_id = l.employee_id"
+        + " WHERE l.run_id = ? ORDER BY l.id", ROW, runId, runId);
   }
 
   @Transactional

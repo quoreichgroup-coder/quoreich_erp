@@ -249,3 +249,13 @@ confirmées par la société ; un nouveau pays se paramètre. Le format de dép�
 (CNSS, impôts) n'est pas produit : l'export Excel / CSV / PDF sert de base. API
 `GET /hr/payroll/declarations/{period}`. Écran : Rapports RH → « Déclarations sociales et fiscales ».
 Tests : `PaieReglesVersionneesIT.paiementDesSalaires`, `HrApiIT`, parcours 95.
+
+## V185 — corrections de la revue de la PR #19 (3 déc. 2026)
+
+- Soldes du net à payer : les écritures `pending` (passage au grand livre différé, V162) et `consolidated` comptent ; seuls les comptes du rôle `PAYROLL_NET_PAYABLE` (défaut société et jeux de comptes) sont lus.
+- `protect_posted_lines` compare aussi `employee_id` : le salarié d'une ligne figée ne change plus, propriétaire compris.
+- `payroll_declaration` refuse (22023) une période dont les cycles sont dans plusieurs devises de paie.
+- Bulletin : l'emploi imprimé est celui en vigueur à la fin de la période (`payroll_run_job_titles`, mouvements RH approuvés), API et nuage.
+- `save_hr_employee` refuse (42501) un changement de mode de règlement sans `hr.manage_bank_details` au lieu de l'ignorer.
+- Écran : l'import des salariés charge aussi les références inactives pour ne jamais réutiliser leur code ; la période par défaut des déclarations est calculée en heure locale.
+- Laissés : le nom de fichier de l'import réel (V178) n'est pas enregistré ; le commentaire de V182 sur `ytd_start_month` reste (migration déjà déployée), la colonne reste modifiable par le détenteur de `hr.payroll_settings`.

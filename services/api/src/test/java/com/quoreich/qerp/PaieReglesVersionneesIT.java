@@ -97,7 +97,7 @@ class PaieReglesVersionneesIT {
     asUser(APPROVER, "SELECT precheck_payroll_run('" + run + "')::text");
     asUser(APPROVER, "SELECT approve_payroll_run('" + run + "')");
     String entry = asUser("SELECT post_payroll_run('" + run + "')::text");
-    assertThat(texte("SELECT string_agg(g.code || ':' || l.debit::bigint || '/' || l.credit::bigint, ' ' ORDER BY g.code)"
+    assertThat(texte("SELECT string_agg(g.code || ':' || l.debit::bigint || '/' || l.credit::bigint, ' ' ORDER BY g.code, l.debit, l.credit)"
         + " FROM journal_lines l JOIN gl_accounts g ON g.id = l.account_id WHERE l.entry_id = '" + entry + "'"))
         .as("écriture équilibrée : cotisations salariales et patronales créditées à l'organisme, part patronale en charge")
         .as("V183 : le net à payer est ventilé par salarié").isEqualTo("422:0/181200 422:0/764280 431:0/172000 447:0/110520 661:1100000/0 664:128000/0");
@@ -412,6 +412,11 @@ class PaieReglesVersionneesIT {
     assertThat(asUser("SELECT string_agg(b.balance::bigint::text, '|' ORDER BY b.balance) FROM payroll_employee_payable_balances('2041-12-31') b"
         + " WHERE b.employee_id IN ('" + un + "', '" + deux + "')"))
         .as("V183 : solde dû par salarié — payé soldé, rejeté encore dû").isEqualTo("0|45000");
+    assertThatThrownBy(() -> owner("UPDATE journal_lines SET employee_id = '" + deux + "' WHERE entry_id = '" + resultat + "' AND employee_id = '" + un + "'"))
+        .as("V185 : le salarié d'une ligne figée ne change plus, même pour le propriétaire").hasMessageContaining("figée");
+    assertThat(asUser("SELECT count(*)::text FROM payroll_run_job_titles('" + run + "')"))
+        .as("V185 : un emploi en vigueur par salarié du cycle")
+        .isEqualTo(texte("SELECT count(DISTINCT employee_id) FROM payroll_lines WHERE run_id = '" + run + "'"));
     String declaration = "payroll_declaration('2041-01')";
     assertThat(asUser("SELECT (SELECT sum((x->>'employee_amount')::numeric) FROM jsonb_array_elements(" + declaration + "->'social') x)::bigint::text"))
         .as("V184 : part salariale déclarée = cotisations salariales figées des cycles de la période")
@@ -550,7 +555,7 @@ class PaieReglesVersionneesIT {
   }
 
   private static String ecriture(String entry) {
-    return texte("SELECT string_agg(g.code || ':' || l.debit::bigint || '/' || l.credit::bigint, ' ' ORDER BY g.code)"
+    return texte("SELECT string_agg(g.code || ':' || l.debit::bigint || '/' || l.credit::bigint, ' ' ORDER BY g.code, l.debit, l.credit)"
         + " FROM journal_lines l JOIN gl_accounts g ON g.id = l.account_id WHERE l.entry_id = '" + entry + "'");
   }
 
