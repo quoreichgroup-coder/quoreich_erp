@@ -6380,6 +6380,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/hr/payroll/runs/{id}/employees/{employeeId}/year-to-date": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Cumuls annuels du salarié jusqu'à la période du cycle */
+        get: operations["getHrPayrollEmployeeYearToDate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/hr/payroll/runs/{id}/component-lines": {
         parameters: {
             query?: never;
@@ -8692,25 +8709,25 @@ export interface components {
             object?: boolean;
             float?: boolean;
             container?: boolean;
-            number?: boolean;
             string?: boolean;
-            short?: boolean;
-            long?: boolean;
-            boolean?: boolean;
-            binary?: boolean;
             double?: boolean;
-            int?: boolean;
+            pojo?: boolean;
+            boolean?: boolean;
+            short?: boolean;
             /** @deprecated */
             textual?: boolean;
-            pojo?: boolean;
-            missingNode?: boolean;
-            valueNode?: boolean;
+            binary?: boolean;
+            long?: boolean;
+            int?: boolean;
+            number?: boolean;
             floatingPointNumber?: boolean;
-            bigDecimal?: boolean;
+            valueNode?: boolean;
             /** @enum {string} */
             nodeType?: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
-            bigInteger?: boolean;
+            bigDecimal?: boolean;
+            missingNode?: boolean;
             integralNumber?: boolean;
+            bigInteger?: boolean;
             embeddedValue?: boolean;
         };
         MyLanguage: {
@@ -31554,6 +31571,51 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     }[];
+                };
+            };
+            /** @description Jeton absent, expiré ou invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: unknown;
+                    };
+                };
+            };
+            /** @description Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: unknown;
+                    };
+                };
+            };
+        };
+    };
+    getHrPayrollEmployeeYearToDate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                employeeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
                 };
             };
             /** @description Jeton absent, expiré ou invalide. */

@@ -198,7 +198,22 @@ Tests : `HrApiIT.historiqueRubriqueAvantApres` (création, modification du monta
 inchangé absent, autre société : rien), `payroll-component-history.test.ts`, `PayrollComponentHistoryDialog.test.tsx`,
 parcours sur site 108 (création, modification, historique). Appliquée sur `qerp` par Flyway (API 8093).
 
+## V181 — Cumuls annuels sur le bulletin (3 déc. 2026)
+
+Constat : le bulletin ne donnait que la période (référence Sage Paie & RH i7 : cumuls de l'année imprimés sur chaque
+bulletin). Ajout : `payroll_employee_year_to_date(run, employee)` (droit `hr.view_payroll`, société de l'appelant,
+frontière de module RH) additionne brut, retenues, impôt, net et charges employeur du salarié sur les cycles de la
+même **année civile** (période `AAAA-MM`), jusqu'à la période du bulletin incluse, approuvés ou comptabilisés
+(régularisations comprises) ; le cycle du bulletin compte toujours, même en brouillon ; un cycle contre-passé ou un
+autre brouillon ne compte pas. Hypothèse retenue : année civile (année fiscale de l'impôt sur salaire au Burkina
+Faso) ; à paramétrer si une société demande l'exercice. API `GET /api/v1/hr/payroll/runs/{id}/employees/{employeeId}/year-to-date`.
+Écran : bloc « Cumuls AAAA (janvier à …) » dans la fenêtre du bulletin, ligne de cumuls dans le pied du PDF / Excel,
+lignes `CUMUL_*` dans le CSV ; documents bloqués si les cumuls sont illisibles.
+Tests : `HrApiIT.cumulsAnnuelsDuBulletin` (année précédente, cycle contre-passé, autre brouillon et cycle postérieur
+exclus ; autre société refusée), `PayrollComponentLinesDialog.test.tsx`, `payroll-bulletin-lines.test.ts`, parcours
+sur site 95. Appliquée sur `qerp` par Flyway (API 8093). V180 est réservée au lot Stocks (autre session).
+
 Reste de la consigne (vérifié dans le schéma le 3 déc.) :
 - P2 : jeu de comptes par salarié (aucun type
   « salarié » dans `posting_account_sets` : les comptes viennent des rubriques et des rôles de la société).
-- P3 : déclarations CNSS / IUTS, cumuls annuels sur le bulletin, autre pays que BF.
+- P3 : déclarations CNSS / IUTS, autre pays que BF.

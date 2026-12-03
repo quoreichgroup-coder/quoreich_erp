@@ -10,3 +10,13 @@ export function bulletinLines<T extends BulletinLine>(lines: readonly T[]): T[] 
       || a.index - b.index)
     .map(({ line }) => line);
 }
+
+const MONTHS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+
+/** V181 : intitulé des cumuls, « Cumuls 2041 (janvier à avril) » ; une période illisible reste telle quelle. */
+export function yearToDateTitle(ytd: { year: string; from_period: string; to_period: string }) {
+  const month = (period: string) => MONTHS[Number(period.slice(5, 7)) - 1] ?? period;
+  return ytd.from_period === ytd.to_period
+    ? `Cumuls ${ytd.year} (${month(ytd.to_period)})`
+    : `Cumuls ${ytd.year} (${month(ytd.from_period)} à ${month(ytd.to_period)})`;
+}

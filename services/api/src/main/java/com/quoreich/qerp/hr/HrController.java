@@ -265,6 +265,12 @@ public class HrController {
     return Map.of("count", query.generatePayrollLines(id));
   }
 
+  @GetMapping(value = "/payroll/runs/{id}/employees/{employeeId}/year-to-date", produces = "application/json")
+  @Operation(operationId = "getHrPayrollEmployeeYearToDate", summary = "Cumuls annuels du salarié jusqu'à la période du cycle")
+  public String payrollEmployeeYearToDate(@PathVariable UUID id, @PathVariable UUID employeeId) {
+    return query.payrollEmployeeYearToDate(id, employeeId);
+  }
+
   @GetMapping("/payroll/runs/{id}/component-lines")
   @Operation(operationId = "listHrPayrollComponentLines", summary = "Lire les lignes détaillées et photographiées d'un cycle")
   public List<Map<String, Object>> payrollComponentLines(

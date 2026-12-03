@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bulletinLines } from "../payroll-bulletin-lines";
+import { bulletinLines, yearToDateTitle } from "../payroll-bulletin-lines";
 
 describe("ordre conservé du bulletin", () => {
   const line = (code: string, order?: number, printable = true) => ({
@@ -17,5 +17,12 @@ describe("ordre conservé du bulletin", () => {
   });
   it("garde un ordre stable entre rubriques ayant le même rang", () => {
     expect(bulletinLines([line("B", 1), line("A", 1)]).map(x => x.code)).toEqual(["B", "A"]);
+  });
+});
+
+describe("V181 : intitulé des cumuls", () => {
+  it("nomme l'année et les mois couverts", () => {
+    expect(yearToDateTitle({ year: "2041", from_period: "2041-01", to_period: "2041-04" })).toBe("Cumuls 2041 (janvier à avril)");
+    expect(yearToDateTitle({ year: "2041", from_period: "2041-01", to_period: "2041-01" })).toBe("Cumuls 2041 (janvier)");
   });
 });

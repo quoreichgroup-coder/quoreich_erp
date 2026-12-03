@@ -175,6 +175,42 @@ class HrApiIT {
   }
 
   @Test
+  @DisplayName("V181 : les cumuls annuels comptent les cycles approuvés ou comptabilisés de l'année jusqu'au bulletin, et ce cycle")
+  void cumulsAnnuelsDuBulletin() throws Exception {
+    String a = PostgresFixture.ALPHA_TENANT;
+    String[][] runs = {
+        {"c1810000-0000-0000-0000-000000000001", "2040-12", "posted", "7000"},
+        {"c1810000-0000-0000-0000-000000000002", "2041-01", "posted", "100"},
+        {"c1810000-0000-0000-0000-000000000003", "2041-02", "reversed", "1000"},
+        {"c1810000-0000-0000-0000-000000000004", "2041-03", "draft", "5000"},
+        {"c1810000-0000-0000-0000-000000000005", "2041-04", "draft", "300"},
+        {"c1810000-0000-0000-0000-000000000006", "2041-05", "posted", "9000"}};
+    StringBuilder sql = new StringBuilder();
+    for (String[] r : runs) {
+      sql.append("INSERT INTO payroll_runs (id, tenant_id, period, pay_date, status, created_by) VALUES ('%s', '%s', '%s', '%s-28', '%s', '%s');"
+          .formatted(r[0], a, r[1], r[1], r[2], ALPHA_HR_ADMIN));
+      sql.append("INSERT INTO payroll_lines (tenant_id, run_id, employee_id, gross, deductions, taxes, net, employer_charges) VALUES ('%s', '%s', '%s', %s, 10, 5, %s - 15, 20);"
+          .formatted(a, r[0], EMPLOYEE_ID, r[3], r[3]));
+    }
+    PostgresFixture.execute(PostgresFixture.urlOf(DATABASE), sql.toString());
+    mockMvc.perform(get("/api/v1/hr/payroll/runs/c1810000-0000-0000-0000-000000000005/employees/" + EMPLOYEE_ID + "/year-to-date")
+            .with(jwt().jwt(b -> b.subject(ALPHA_HR_ADMIN))))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.year").value("2041"))
+        .andExpect(jsonPath("$.from_period").value("2041-01"))
+        .andExpect(jsonPath("$.to_period").value("2041-04"))
+        .andExpect(jsonPath("$.runs_count").value(2))
+        .andExpect(jsonPath("$.gross").value(400))
+        .andExpect(jsonPath("$.deductions").value(20))
+        .andExpect(jsonPath("$.taxes").value(10))
+        .andExpect(jsonPath("$.net").value(370))
+        .andExpect(jsonPath("$.employer_charges").value(40));
+    mockMvc.perform(get("/api/v1/hr/payroll/runs/c1810000-0000-0000-0000-000000000005/employees/" + EMPLOYEE_ID + "/year-to-date")
+            .with(jwt().jwt(b -> b.subject(PostgresFixture.BETA_USER))))
+        .andExpect(result -> assertThat(result.getResponse().getStatus()).isIn(403, 422));
+  }
+
+  @Test
   @DisplayName("V179 : chaque création et modification d'une rubrique est historisée champ par champ, par société")
   void historiqueRubriqueAvantApres() throws Exception {
     String body = "{\"code\":\"histo179\",\"label\":\"Prime V179\",\"kind\":\"earning\",\"calculation_method\":\"fixed\",\"amount\":15000,\"effective_from\":\"2026-01-01\",\"active\":true}";

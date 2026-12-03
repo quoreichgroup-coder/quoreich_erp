@@ -789,6 +789,29 @@ export type PayrollRunVariable = {
   decision_reason: string | null;
 };
 
+export type PayrollYearToDate = {
+  year: string; from_period: string; to_period: string; runs_count: number;
+  gross: number; deductions: number; taxes: number; net: number; employer_charges: number;
+};
+
+/** V181 : cumuls de l'année civile du salarié jusqu'à la période du cycle (cycles approuvés / comptabilisés + ce cycle). */
+export function usePayrollYearToDate(runId: string | null, employeeId: string | null) {
+  const { data: tenantId } = useTenantId();
+  const source = isApiEnabled() ? "api" : "supabase";
+  return useQuery({
+    queryKey: ["hr-payroll-year-to-date", tenantId, source, runId, employeeId],
+    enabled: !!tenantId && !!runId && !!employeeId,
+    queryFn: async () => {
+      if (isApiEnabled()) {
+        return apiGet<PayrollYearToDate>(`/api/v1/hr/payroll/runs/${encodeURIComponent(runId!)}/employees/${encodeURIComponent(employeeId!)}/year-to-date`);
+      }
+      const { data, error } = await (supabase as any).rpc("payroll_employee_year_to_date", { _run_id: runId, _employee_id: employeeId });
+      if (error) throw error;
+      return data as PayrollYearToDate;
+    },
+  });
+}
+
 export function usePayrollComponentLines(runId: string | null, employeeId?: string | null) {
   const { data: tenantId } = useTenantId();
   const source = isApiEnabled() ? "api" : "supabase";

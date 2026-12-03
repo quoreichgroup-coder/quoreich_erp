@@ -201,6 +201,10 @@ test("RH et paie : règles confirmées, référentiels, salarié, cycle approuv�
   await rc.locator("tr").filter({ hasText: nom }).filter({ hasText: "Awa" }).getByRole("button", { name: "Bulletin" }).click();
   const bulletin = page.getByRole("dialog", { name: new RegExp(`Bulletin de paie · Awa ${nom}`) });
   await expect(bulletin).toBeVisible();
+  // V181 : cumuls de l'année civile jusqu'à la période du bulletin, ce cycle compris.
+  const cumuls = bulletin.getByRole("region", { name: "Cumuls de l'année" });
+  await expect(cumuls).toContainText(/Cumuls \d{4} \(/);
+  await expect(cumuls).toContainText("cycle(s)");
   const [pdf] = await Promise.all([page.waitForEvent("download"), bulletin.getByRole("button", { name: "PDF" }).click()]);
   expect(pdf.suggestedFilename()).toMatch(/\.pdf$/);
 

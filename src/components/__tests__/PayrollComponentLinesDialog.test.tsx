@@ -5,9 +5,11 @@ import { PayrollComponentLinesDialog } from "../PayrollComponentLinesDialog";
 const mocks = vi.hoisted(() => ({
   company: { data: { name: "Entreprise A" } as { name: string } | undefined, isLoading: false, isError: false },
   csv: vi.fn(), doc: vi.fn().mockResolvedValue(undefined),
+  ytd: { isLoading: false, isError: false, data: undefined } as { isLoading: boolean; isError: boolean; error?: Error; data?: Record<string, unknown> },
 }));
 vi.mock("@/hooks/use-hr-data", () => ({
   useHrCompanyContext: () => mocks.company,
+  usePayrollYearToDate: () => mocks.ytd,
   usePayrollComponentLines: () => ({ isLoading: false, isError: false, data: [
     { code_snapshot: "HIDDEN", label_snapshot: "Interne", kind: "earning", amount: 100, calculation_base: 100, rate_snapshot: null, source_type: "employee_assignment", definition_snapshot: { printable: false } },
     { code_snapshot: "LAST", label_snapshot: "Prime", kind: "earning", amount: 200, calculation_base: 200, rate_snapshot: null, source_type: "employee_assignment", definition_snapshot: { printable: true } },
@@ -27,6 +29,7 @@ function show(canExport = true, extra: Partial<typeof identity> = identity) {
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.company = { data: { name: "Entreprise A" }, isLoading: false, isError: false };
+  mocks.ytd = { isLoading: false, isError: false, data: undefined };
 });
 
 describe("bulletin individuel", () => {
@@ -49,6 +52,26 @@ describe("bulletin individuel", () => {
       expect(d.currency).toBe("XAF");
     }
   });
+  it("V181 : affiche et imprime les cumuls de l'année jusqu'au bulletin", async () => {
+    mocks.ytd = { isLoading: false, isError: false, data: { year: "2026", from_period: "2026-01", to_period: "2026-11", runs_count: 11, gross: 14300, deductions: 1100, taxes: 550, net: 12650, employer_charges: 2200 } };
+    show();
+    const cumuls = screen.getByRole("region", { name: "Cumuls de l'année" });
+    expect(cumuls).toHaveTextContent("Cumuls 2026 (janvier à novembre) · 11 cycle(s)");
+    expect(cumuls).toHaveTextContent(/14\s?300/);
+    fireEvent.click(screen.getByRole("button", { name: "CSV" }));
+    fireEvent.click(screen.getByRole("button", { name: "PDF" }));
+    await waitFor(() => expect(mocks.doc).toHaveBeenCalledTimes(1));
+    expect(mocks.csv.mock.calls[0][0]).toContainEqual(expect.objectContaining({ code: "CUMUL_NET", amount: 12650 }));
+    expect(mocks.doc.mock.calls[0][1].footer).toContainEqual(["Cumuls 2026 (janvier à novembre)", expect.stringMatching(/Brut 14\s?300/)]);
+  });
+
+  it("V181 : bloque les documents quand les cumuls sont illisibles", () => {
+    mocks.ytd = { isLoading: false, isError: true, error: new Error("Droit insuffisant"), data: undefined };
+    show();
+    expect(screen.getByRole("alert")).toHaveTextContent("Cumuls annuels illisibles : Droit insuffisant");
+    expect(screen.getByRole("button", { name: "PDF" })).toBeDisabled();
+  });
+
   it("identifie le salarié sur le bulletin : matricule, emploi, service, date d'entrée", async () => {
     show();
     fireEvent.click(screen.getByRole("button", { name: "PDF" }));

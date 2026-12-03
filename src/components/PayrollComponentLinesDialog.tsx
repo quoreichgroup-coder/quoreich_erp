@@ -1,12 +1,12 @@
 import { Table, TableHeader, TableBody, TableHead, TableRow, TableCell } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { useHrCompanyContext, usePayrollComponentLines } from "@/hooks/use-hr-data";
+import { useHrCompanyContext, usePayrollComponentLines, usePayrollYearToDate } from "@/hooks/use-hr-data";
 import { exportToCSV } from "@/lib/csv-export";
 
 import { exportDocument } from "@/components/DocumentDetail";
 import { toast } from "sonner";
-import { bulletinLines } from "@/lib/payroll-bulletin-lines";
+import { bulletinLines, yearToDateTitle } from "@/lib/payroll-bulletin-lines";
 import { dateFr } from "@/lib/document-pdf";
 
 type Row = { code: string; label: string; type: string; base: number | string; rate: number | string | null; amount: number | string; source: string };
@@ -28,6 +28,7 @@ export function PayrollComponentLinesDialog({ runId, run, employee, open, onOpen
 }) {
   const query = usePayrollComponentLines(open && employee ? runId : null, employee?.id ?? null);
   const company = useHrCompanyContext();
+  const ytd = usePayrollYearToDate(open && employee ? runId : null, employee?.id ?? null);
   const rows: Row[] = bulletinLines(query.data ?? []).map((line) => ({
     code: line.code_snapshot, label: line.label_snapshot,
     type: line.kind === "earning" ? "Gain" : line.kind === "deduction" ? "Retenue" : "Charge employeur",
@@ -52,9 +53,14 @@ export function PayrollComponentLinesDialog({ runId, run, employee, open, onOpen
       ["TOTAL_IMPOT", "Impôt", employee.taxes], ["NET_A_PAYER", "Net à payer", employee.net],
       ["CHARGES_EMPLOYEUR", "Charges employeur", employee.employerCharges],
     ].map(([code, label, amount]) => ({ code: String(code), label: String(label), type: "Total cycle salarié", base: "", rate: null, amount: Number(amount), source: currency })),
+    ...(ytd.data ? ([
+      ["CUMUL_BRUT", "Brut", ytd.data.gross], ["CUMUL_RETENUES", "Retenues salariales", ytd.data.deductions],
+      ["CUMUL_IMPOT", "Impôt", ytd.data.taxes], ["CUMUL_NET", "Net payé", ytd.data.net],
+      ["CUMUL_CHARGES", "Charges employeur", ytd.data.employer_charges],
+    ] as const).map(([code, label, amount]) => ({ code, label, type: yearToDateTitle(ytd.data!), base: "", rate: null, amount: Number(amount), source: currency })) : []),
     ...rows,
   ] : rows;
-  const exportDisabled = query.isLoading || query.isError || company.isLoading || company.isError
+  const exportDisabled = query.isLoading || query.isError || company.isLoading || company.isError || ytd.isLoading || ytd.isError
     || !company.data || !employee || !run.payroll_currency_code || !rows.length;
   // Bulletin au format document (identité de la société, salarié, rubriques, totaux, net à payer en lettres,
   // signatures) : même mise en page en PDF et en Excel.
@@ -70,7 +76,8 @@ export function PayrollComponentLinesDialog({ runId, run, employee, open, onOpen
     rows: rows.map((r) => [r.code, r.label, r.type, r.base === "" ? "" : Number(r.base).toLocaleString("fr-FR", { maximumFractionDigits: 2 }),
       r.rate == null ? "" : `${Number(r.rate).toLocaleString("fr-FR", { maximumFractionDigits: 4 })}`, Number(r.amount).toLocaleString("fr-FR", { maximumFractionDigits: 2 })]),
     footer: employee ? [["Salaire brut", money(employee.gross)], ["Retenues salariales", money(employee.deductions)], ["Impôt sur salaire", money(employee.taxes)],
-      ["Net à payer", money(employee.net), true], ["Charges patronales (information)", money(employee.employerCharges)]] : [],
+      ["Net à payer", money(employee.net), true], ["Charges patronales (information)", money(employee.employerCharges)],
+      ...(ytd.data ? [[yearToDateTitle(ytd.data), `Brut ${money(Number(ytd.data.gross))} · Retenues ${money(Number(ytd.data.deductions))} · Impôt ${money(Number(ytd.data.taxes))} · Net ${money(Number(ytd.data.net))}`] as [string, string]] : [])] : [],
     notes: "Bulletin à conserver sans limitation de durée.",
     signatures: ["L'employeur", "Le salarié (pour acquit)"],
   });
@@ -86,6 +93,14 @@ export function PayrollComponentLinesDialog({ runId, run, employee, open, onOpen
       {[['Brut', employee.gross], ['Retenues', employee.deductions], ['Impôt', employee.taxes], ['Net à payer', employee.net], ['Charges employeur', employee.employerCharges]].map(([label, amount]) =>
         <div key={String(label)} className="rounded border p-2"><div className="text-[10px] uppercase text-muted-foreground">{String(label)}</div><div className="font-semibold">{money(Number(amount))}</div></div>)}
     </div>}
+    {ytd.data && <section aria-label="Cumuls de l'année" className="rounded border border-border p-2 text-xs">
+      <p className="mb-1 font-medium">{yearToDateTitle(ytd.data)} · {ytd.data.runs_count} cycle(s)</p>
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-2">
+        {([["Brut", ytd.data.gross], ["Retenues", ytd.data.deductions], ["Impôt", ytd.data.taxes], ["Net payé", ytd.data.net], ["Charges employeur", ytd.data.employer_charges]] as const).map(([label, amount]) =>
+          <div key={label}><div className="text-[10px] uppercase text-muted-foreground">{label}</div><div className="font-semibold">{money(Number(amount))}</div></div>)}
+      </div>
+    </section>}
+    {ytd.isError && <div role="alert" className="text-xs text-destructive">Cumuls annuels illisibles{ytd.error instanceof Error ? ` : ${ytd.error.message}` : "."} L’export est bloqué.</div>}
     {query.isError && <div role="alert" className="text-xs text-destructive">Détail non disponible{query.error instanceof Error ? ` : ${query.error.message}` : "."} L’export est bloqué.</div>}
     {query.isLoading ? <p className="py-6 text-center text-xs text-muted-foreground">Chargement…</p> : <>
       {canExport && <div className="flex justify-end gap-2 flex-wrap"><Button size="sm" variant="outline" disabled={exportDisabled} onClick={() => exportToCSV(exportRows, columns, `${file}.csv`)}>CSV</Button><Button size="sm" variant="outline" disabled={exportDisabled} onClick={() => void bulletin("xlsx")}>Excel</Button><Button size="sm" variant="outline" disabled={exportDisabled} onClick={() => void pdf()}>PDF</Button></div>}

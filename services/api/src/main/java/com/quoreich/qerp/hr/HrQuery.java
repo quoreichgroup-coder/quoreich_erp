@@ -172,6 +172,12 @@ public class HrQuery {
     return jdbc.query("SELECT * FROM public.list_hr_payroll_components(?)", ROW, includeInactive);
   }
 
+  /** V181 : cumuls de l'année civile du salarié jusqu'à la période du cycle (cycles approuvés / comptabilisés + ce cycle). */
+  @Transactional(readOnly = true)
+  public String payrollEmployeeYearToDate(UUID runId, UUID employeeId) {
+    return jdbc.queryForObject("SELECT public.payroll_employee_year_to_date(?, ?)::text", String.class, runId, employeeId);
+  }
+
   /** V179 : modifications d'une rubrique, champ par champ, la plus récente d'abord (RLS : société et droit paie). */
   @Transactional(readOnly = true)
   public String payrollComponentHistory(UUID componentId) {
