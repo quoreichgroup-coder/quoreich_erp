@@ -58,7 +58,8 @@ test("Treasury close — repeated PDF failures keep UI usable and avoid excessiv
 
   const toast = page.getByText("Impossible de générer le rapport PDF", { exact: true });
   // Enchaîner les clics avant que le premier message puisse s'effacer.
-  await reportBtn.click({ clickCount: 5, delay: 12 });
+  // Le toast d'échec recouvre le bouton : un clic par coordonnées tomberait sur lui.
+  for (let i = 0; i < 5; i++) await reportBtn.dispatchEvent("click");
   await expect.poll(() => page.evaluate(() => Reflect.get(window, "pdfFailureAttempts"))).toBe(5);
   await expect(toast).toHaveCount(1);
   await expect(toast).toBeVisible();
