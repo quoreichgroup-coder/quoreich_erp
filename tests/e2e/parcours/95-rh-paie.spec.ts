@@ -280,6 +280,18 @@ test("RH et paie : règles confirmées, référentiels, salarié, cycle approuv�
   await especes.getByRole("button", { name: "Enregistrer les règlements" }).click();
   await expect(especes).toContainText("Clôturé");
 
+  // V183 : reste dû par salarié (compte collectif 422 ventilé par salarié).
+  await page.getByRole("tab", { name: "Soldes dus par salarié" }).click();
+  await page.getByLabel("Solde au").fill(`${annee + 1}-12-31`);
+  const soldes = page.getByRole("table", { name: "Soldes du net à payer par salarié" });
+  await expect(soldes.locator("tr").filter({ hasText: nom }).filter({ hasText: "Issa" }).locator("td").last(), "espèces payées : rien dû").toHaveText("0");
+
+  // V184 : déclarations de la période, construites à partir des cotisations paramétrées.
+  await page.goto("/hr/reporting");
+  await page.getByLabel("Période", { exact: true }).fill(periode);
+  await expect(page.getByRole("status").filter({ hasText: "cycle(s) approuvé(s)" })).toContainText(periode);
+  await expect(page.getByRole("table", { name: "Impôt sur salaires par salarié" })).toContainText(nom);
+
   await obs.joindre(testInfo);
   expect(obs.inattendus(), JSON.stringify(obs.inattendus(), null, 1)).toEqual([]);
 });
