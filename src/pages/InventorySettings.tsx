@@ -1,10 +1,12 @@
 import { PageHeader } from "@/components/PageHeader";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { BookOpen, ClipboardList, FileText, Settings, ShieldCheck } from "lucide-react";
+import { BookOpen, ClipboardList, FileText, Package, Settings, ShieldCheck } from "lucide-react";
 import { PageShell } from "@/components/PageShell";
 import { Breadcrumb } from "@/components/Breadcrumb";
 import { GuidanceBanner } from "@/components/GuidanceBanner";
+import { useTranslation } from "react-i18next";
+import { InventoryCatalogueSettings } from "@/components/inventory-catalog/InventoryCatalogueSettings";
 import { InventoryRolesPanel } from "@/components/InventoryRolesPanel";
 import { InventoryCampaignPolicyCard } from "@/components/InventoryCampaignPolicyCard";
 import { InventoryCampaignNumberingCard } from "@/components/InventoryCampaignNumberingCard";
@@ -22,6 +24,7 @@ import { CAMPAIGN_SCOPE_LABEL, type CampaignSettingsItemScope } from "@/lib/inve
 
 const sections = [
   { id: "traitement", label: "Traitement", icon: Settings },
+  { id: "catalogue", label: "", icon: Package },
   { id: "inventaires", label: "Inventaires", icon: ClipboardList },
   { id: "documents", label: "Documents", icon: FileText },
   { id: "comptabilite", label: "Comptabilité", icon: BookOpen },
@@ -29,6 +32,7 @@ const sections = [
 ];
 
 function InventorySettingsSections({ tenantId }: { tenantId?: string }) {
+  const { t } = useTranslation("common", { keyPrefix: "inventoryCatalogue" });
   const [params, setParams] = useSearchParams();
   const section = sections.find((item) => item.id === params.get("tab"))?.id ?? sections[0].id;
   const settings = useInventorySettings();
@@ -56,7 +60,7 @@ function InventorySettingsSections({ tenantId }: { tenantId?: string }) {
       className="h-auto w-full flex-wrap justify-start rounded-none border-b bg-transparent p-0 sm:flex-nowrap sm:overflow-x-auto">
       {sections.map(({ id, label, icon: Icon }) => <TabsTrigger key={id} value={id}
         className="shrink-0 gap-1.5 rounded-none border-b-2 border-transparent px-3 py-2 text-xs data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:text-primary data-[state=active]:shadow-none">
-        <Icon className="h-3.5 w-3.5" aria-hidden="true" />{label}
+        <Icon className="h-3.5 w-3.5" aria-hidden="true" />{id === "catalogue" ? t("catalogue") : label}
       </TabsTrigger>)}
     </TabsList>
 
@@ -90,6 +94,8 @@ function InventorySettingsSections({ tenantId }: { tenantId?: string }) {
         </CardContent>
       </Card>
     </TabsContent>
+
+    <TabsContent value="catalogue"><InventoryCatalogueSettings /></TabsContent>
 
     <TabsContent value="inventaires" className="grid items-start gap-4 lg:grid-cols-2">
       <Card>

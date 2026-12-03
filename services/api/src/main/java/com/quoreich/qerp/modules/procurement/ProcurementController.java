@@ -4,8 +4,11 @@ import static com.quoreich.qerp.platform.Sql.args;
 
 import com.quoreich.qerp.platform.ApiRefusal;
 import com.quoreich.qerp.platform.Sql;
+import com.quoreich.qerp.platform.ExactJsonPayload;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import java.math.BigDecimal;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -43,7 +46,7 @@ public class ProcurementController {
       "requisition_signatures", "po_signatures", "receipt_signatures", "rfq_signatures", "rfq_comparison_signatures", "return_signatures",
       "import_file_signatures");
   static final Set<String> SUPPLIER_ITEM = Set.of("supplier_id", "item_id", "supplier_ref", "unit_price", "currency", "lead_time_days",
-      "min_order_qty", "order_multiple", "is_preferred", "valid_from", "valid_to", "active", "updated_at");
+      "min_order_qty", "order_multiple", "is_preferred", "valid_from", "valid_to", "active", "updated_at", "price_needs_confirmation");
   static final Set<String> RULE = Set.of("item_id", "warehouse_id", "method", "reorder_point", "safety_stock", "order_qty", "max_qty", "active",
       "updated_at");
 
@@ -68,7 +71,9 @@ public class ProcurementController {
   @GetMapping("/requisitions")
   @Operation(operationId = "listRequisitions", summary = "Demandes d'achat avec leurs lignes")
   public JsonNode requisitions() {
-    return sql.list("SELECT r.*, coalesce((SELECT jsonb_agg(to_jsonb(l)) FROM public.requisition_lines l WHERE l.requisition_id = r.id), '[]'::jsonb) AS lines"
+    return sql.list("SELECT r.*, coalesce((SELECT jsonb_agg(to_jsonb(l)"
+        + " || jsonb_build_object('base_price_text',l.estimated_unit_cost::text,'quantity_text',l.quantity::text))"
+        + " FROM public.requisition_lines l WHERE l.requisition_id = r.id), '[]'::jsonb) AS lines"
         + " FROM public.purchase_requisitions r ORDER BY r.created_at DESC");
   }
 
@@ -76,23 +81,22 @@ public class ProcurementController {
   @Operation(operationId = "listPurchaseOrders", summary = "Commandes avec le fournisseur et les lignes")
   public JsonNode purchaseOrders() {
     return sql.list("SELECT o.*, (SELECT to_jsonb(x) FROM (SELECT name FROM public.suppliers WHERE id = o.supplier_id) x) AS supplier,"
-        + " coalesce((SELECT jsonb_agg(to_jsonb(l)) FROM public.po_lines l WHERE l.po_id = o.id), '[]'::jsonb) AS lines"
+        + " coalesce((SELECT jsonb_agg(to_jsonb(l) || jsonb_build_object('base_price_text',l.unit_cost::text,'currency_price_text',l.fx_unit_cost::text,'quantity_text',l.quantity::text))"
+        + " FROM public.po_lines l WHERE l.po_id = o.id), '[]'::jsonb) AS lines"
         + " FROM public.purchase_orders o ORDER BY o.created_at DESC");
   }
 
   @PostMapping("/documents/{docType}")
   @ResponseStatus(HttpStatus.CREATED)
   @Operation(operationId = "createProcurementDocument", summary = "Créer une demande (PR) ou une commande (PO) avec lignes et sections, en une transaction")
-  public JsonNode create(@PathVariable String docType, @RequestBody Map<String, Object> body) {
-    UUID id = documents.save(docType, null, body);
-    return sql.one("SELECT * FROM public." + table(docType) + " WHERE id = ?::uuid", id.toString());
+  public JsonNode create(@PathVariable String docType, @RequestBody ExactJsonPayload body) {
+    return documents.save(docType, null, body);
   }
 
   @PutMapping("/documents/{docType}/{id}")
   @Operation(operationId = "updateProcurementDocument", summary = "Remplacer l'en-tête et les lignes d'un brouillon ou d'une pièce rejetée")
-  public JsonNode update(@PathVariable String docType, @PathVariable UUID id, @RequestBody Map<String, Object> body) {
-    documents.save(docType, id, body);
-    return sql.one("SELECT * FROM public." + table(docType) + " WHERE id = ?::uuid", id.toString());
+  public JsonNode update(@PathVariable String docType, @PathVariable UUID id, @RequestBody ExactJsonPayload body) {
+    return documents.save(docType, id, body);
   }
 
   @DeleteMapping("/documents/{docType}/{id}")
@@ -515,8 +519,8 @@ public class ProcurementController {
   @GetMapping("/supplier-items")
   @Operation(operationId = "listSupplierItems", summary = "Catalogue fournisseurs (prix, délais, minimum, multiple)")
   public JsonNode supplierItems() {
-    return sql.list("SELECT s.*, (SELECT to_jsonb(x) FROM (SELECT name FROM public.suppliers WHERE id = s.supplier_id) x) AS supplier,"
-        + " (SELECT to_jsonb(x) FROM (SELECT code, name, unit FROM public.items WHERE id = s.item_id) x) AS item FROM public.supplier_items s ORDER BY s.created_at");
+    return sql.list("SELECT s.*, s.unit_price::text AS unit_price_text, s.min_order_qty::text AS min_order_qty_text, s.order_multiple::text AS order_multiple_text, (SELECT to_jsonb(x) FROM (SELECT name FROM public.suppliers WHERE id = s.supplier_id) x) AS supplier,"
+        + " (SELECT to_jsonb(x) FROM (SELECT code, name, unit FROM public.items WHERE id = s.item_id) x) AS item FROM public.supplier_items s ORDER BY s.created_at, s.id");
   }
 
   @PostMapping("/supplier-items")
@@ -544,7 +548,7 @@ public class ProcurementController {
   public JsonNode rules() {
     return sql.list("SELECT r.*, (SELECT to_jsonb(x) FROM (SELECT code, name, unit FROM public.items WHERE id = r.item_id) x) AS item,"
         + " (SELECT to_jsonb(x) FROM (SELECT code, name FROM public.warehouses WHERE id = r.warehouse_id) x) AS warehouse"
-        + " FROM public.item_replenishment_rules r ORDER BY r.created_at");
+        + " FROM public.item_replenishment_rules r ORDER BY r.created_at, r.id");
   }
 
   @PostMapping("/replenishment-rules")
@@ -567,20 +571,38 @@ public class ProcurementController {
     sql.delete("item_replenishment_rules", id);
   }
 
+  @GetMapping("/warehouses")
+  @Operation(operationId = "listProcurementWarehouses", summary = "Dépôts exploitables pour les achats")
+  public JsonNode warehouses() {
+    return sql.list("SELECT w.id,w.code,w.name,w.kind FROM public.warehouses w WHERE w.status='active' AND w.purpose='stock' ORDER BY w.code,w.id");
+  }
+
   @GetMapping("/stock-projection")
   @Operation(operationId = "listStockProjection", summary = "Stock projeté : disponible + commandé − réservé")
   public JsonNode projection() {
     return sql.list("SELECT * FROM public.stock_projection_view");
   }
 
+  @GetMapping("/stock-projection/by-warehouse")
+  @Operation(operationId = "listStockProjectionByWarehouse", summary = "Stock et reliquats par dépôt, y compris les quantités sans affectation")
+  public JsonNode projectionByWarehouse() {
+    return sql.list("SELECT v.* FROM public.stock_projection_by_warehouse_view v ORDER BY v.item_id, v.warehouse_id");
+  }
+
+  @GetMapping("/replenishment-rule-scope")
+  @Operation(operationId = "listReplenishmentRuleScope", summary = "Prévisionnel utilisé pour le calcul par règle")
+  public JsonNode replenishmentRuleScope() {
+    return sql.list("SELECT v.* FROM public.replenishment_rule_scope_view v ORDER BY v.rule_id");
+  }
+
   @GetMapping("/replenishment-proposals")
   @Operation(operationId = "listReplenishmentProposals", summary = "Propositions de réapprovisionnement")
   public JsonNode proposals() {
-    return sql.list("SELECT p.*, (SELECT to_jsonb(x) FROM (SELECT code, name, unit FROM public.items WHERE id = p.item_id) x) AS item,"
+    return sql.list("SELECT p.*, p.unit_price::text AS unit_price_text, (SELECT to_jsonb(x) FROM (SELECT code, name, unit FROM public.items WHERE id = p.item_id) x) AS item,"
         + " (SELECT to_jsonb(x) FROM (SELECT code, name FROM public.warehouses WHERE id = p.warehouse_id) x) AS warehouse,"
         + " (SELECT to_jsonb(x) FROM (SELECT name FROM public.suppliers WHERE id = p.supplier_id) x) AS supplier,"
         + " (SELECT to_jsonb(x) FROM (SELECT pr_number FROM public.purchase_requisitions WHERE id = p.requisition_id) x) AS requisition"
-        + " FROM public.replenishment_proposals p ORDER BY p.created_at DESC LIMIT 1000");
+        + " FROM public.replenishment_proposals p ORDER BY p.created_at DESC, p.id");
   }
 
   @PostMapping("/replenishment-proposals/generate")
@@ -590,9 +612,30 @@ public class ProcurementController {
   }
 
   @PostMapping("/replenishment-proposals/convert")
-  @Operation(operationId = "convertReplenishmentProposals", summary = "Convertir des propositions en demandes d'achat (une par fournisseur)")
+  @Operation(operationId = "convertReplenishmentProposals", summary = "Convertir les propositions en demandes par fournisseur, destination et date de besoin")
   public JsonNode convertProposals(@RequestBody Map<String, Object> body) {
     return sql.call("convert_replenishment_proposals", args("_ids", body.get("ids")));
+  }
+
+  public record ReplenishmentPrice(
+      @Schema(types = {"string", "number"}, requiredMode = Schema.RequiredMode.REQUIRED) BigDecimal amount,
+      @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String currency) {}
+
+  @PostMapping("/replenishment-proposals/{id}/price")
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  @Operation(operationId = "resolveReplenishmentProposalPrice", summary = "Confirmer une estimation manuelle en devise de société")
+  public void resolveProposalPrice(@PathVariable UUID id, @RequestBody ReplenishmentPrice body) {
+    sql.call("resolve_replenishment_proposal_price", args("_id", id, "_amount", replenishmentPriceText(body.amount()), "_currency", body.currency()));
+  }
+
+  private static String replenishmentPriceText(BigDecimal amount) {
+    // The exponent can be much larger than the request. Bound its expansion before formatting.
+    if (amount != null && amount.signum() >= 0
+        && (amount.signum() == 0 || (long) amount.precision() - amount.scale() <= 14)) {
+      BigDecimal normalized = amount.stripTrailingZeros();
+      if (normalized.scale() <= 4) return normalized.toPlainString();
+    }
+    throw new ApiRefusal(422, "Confirmez un prix positif ou nul avec au plus quatorze chiffres entiers et quatre décimales");
   }
 
   @PostMapping("/replenishment-proposals/{id}/dismiss")

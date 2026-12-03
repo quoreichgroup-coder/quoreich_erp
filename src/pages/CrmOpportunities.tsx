@@ -2,8 +2,6 @@ import { appConfirm } from "@/lib/app-dialogs";
 import { PageHeader } from "@/components/PageHeader";
 import { useMemo, useRef, useState } from "react";
 import { TransactionTabsBar } from "@/components/TransactionTabsBar";
-import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
 import { PageShell } from "@/components/PageShell";
 import { Breadcrumb } from "@/components/Breadcrumb";
 import { GuidanceBanner } from "@/components/GuidanceBanner";
@@ -19,7 +17,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Plus, Download, FileDown, X, Archive, UserCog, MoveRight } from "lucide-react";
 import {
   useCrmOpportunities, useUpsertOpportunity, useUpdateOpportunityStage,
-  useMyCrmRoles, useCrmContacts, useBulkUpdateOpportunities,
+  useMyCrmRoles, useCrmContacts, useBulkUpdateOpportunities, useConvertedQuotationIds,
   type CrmOpportunity,
 } from "@/hooks/use-crm-data";
 import {
@@ -31,11 +29,8 @@ import { exportToPDF } from "@/lib/pdf-export";
 import { assertBulkAllowed, type CrmBulkAction } from "@/lib/crm-bulk-actions";
 import { toast } from "sonner";
 import OpportunityDetailDialog from "@/components/OpportunityDetailDialog";
-import { useTenantId } from "@/hooks/use-tenant";
-import { apiGet, isApiEnabled } from "@/api/client";
 
 export default function CrmOpportunities() {
-  const { data: tenantId } = useTenantId();
   const perms = useMyCrmRoles();
   const { data: opps = [], isLoading } = useCrmOpportunities();
   const { data: contacts = [] } = useCrmContacts();
@@ -71,30 +66,18 @@ export default function CrmOpportunities() {
   }
 
   const quoteIds = useMemo(
-    () => opps.map((o) => o.converted_quotation_id).filter((x): x is string => !!x),
+    () => opps.filter((o) => o.conversion_link_verified).map((o) => o.converted_quotation_id).filter((x): x is string => !!x),
     [opps],
   );
-  const { data: soSet } = useQuery({
-    queryKey: ["crm-opp-so-ids", tenantId, quoteIds.sort().join(",")],
-    enabled: Boolean(tenantId && quoteIds.length > 0),
-    queryFn: async () => {
-      const { data, error } = isApiEnabled() ? { data: await apiGet<{ quotation_id: string }[]>("/api/v1/crm/converted-quotations"), error: null } : await supabase
-        .from("sales_orders")
-        .select("quotation_id")
-        .eq("tenant_id", tenantId!)
-        .in("quotation_id", quoteIds);
-      if (error) throw error;
-      return new Set((data ?? []).map((r) => r.quotation_id as string));
-    },
-  });
+  const { data: soSet } = useConvertedQuotationIds(quoteIds);
 
   const visibleOpps = useMemo(() => opps.filter((o) => {
-      const hasQuote = !!o.converted_quotation_id;
+      const hasQuote = o.conversion_link_verified && !!o.converted_quotation_id;
       const hasSo = hasQuote && (soSet?.has(o.converted_quotation_id!) ?? false);
       switch (filterConv) {
         case "quote": return hasQuote;
         case "so":    return hasSo;
-        case "none":  return !hasQuote;
+        case "none":  return !o.converted_quotation_id;
         default:      return true;
       }
     }), [opps, soSet, filterConv]);
@@ -339,8 +322,9 @@ export default function CrmOpportunities() {
                             {o.expected_close_date && <div className="text-[10px] text-muted-foreground">→ {o.expected_close_date}</div>}
                             <div className="flex flex-wrap gap-1">
                               {o.status === "archived" && <Badge variant="outline" className="text-[9px]">Archivée</Badge>}
-                              {o.converted_quotation_id && <Badge variant="default" className="text-[9px] bg-success">Devis ✓</Badge>}
-                              {o.converted_quotation_id && soSet?.has(o.converted_quotation_id) && (
+                              {o.converted_quotation_id && !o.conversion_link_verified && <Badge variant="outline">Lien à vérifier</Badge>}
+                              {o.conversion_link_verified && <Badge variant="default" className="text-[9px] bg-success">Devis ✓</Badge>}
+                              {o.conversion_link_verified && o.converted_quotation_id && soSet?.has(o.converted_quotation_id) && (
                                 <Badge variant="default" className="text-[9px] bg-info text-info-foreground">BC ✓</Badge>
                               )}
 

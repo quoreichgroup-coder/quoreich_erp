@@ -59,6 +59,16 @@ export function formatNumber(value: number, options: Intl.NumberFormatOptions = 
   return new Intl.NumberFormat(locale, { maximumFractionDigits: 2, ...options }).format(value);
 }
 
+/** Format an already rounded decimal without passing it through a floating-point number. */
+export function formatDecimalText(value: string, locale: string = currentLocale): string {
+  if (!value) return "—";
+  const [integer, fraction = ""] = value.split(".");
+  const formatter = new Intl.NumberFormat(locale);
+  const whole = formatter.format(integer === "-0" ? -0 : BigInt(integer));
+  const decimals = fraction.replace(/0+$/, "");
+  return decimals ? whole + separators(locale).decimal + decimals : whole;
+}
+
 export function currencyDigits(currency: string): number {
   try {
     return new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions().maximumFractionDigits ?? 2;

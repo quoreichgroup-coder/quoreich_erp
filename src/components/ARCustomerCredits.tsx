@@ -7,8 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, type MobileTableColumn } from "@/components/ui/table";
 import { useCustomers, type ARInvoice } from "@/hooks/use-ar-data";
-import { useSalesOrders } from "@/hooks/use-sales-data";
-import { useApplyCredit, useCustomerCredits, useRecordAdvance, useRefundCredit, type CustomerCredit } from "@/hooks/use-ar-credits";
+import { useAdvanceOrderOptions, useApplyCredit, useCustomerCredits, useRecordAdvance, useRefundCredit, type CustomerCredit } from "@/hooks/use-ar-credits";
 
 /*
  * Acomptes et crédits clients (V49). L'acompte est encaissé en banque et logé au compte 4191
@@ -22,10 +21,9 @@ const METHODS = [["bank_transfer", "Virement"], ["cash", "Espèces"], ["check", 
 
 export function AdvanceDialog({ open, onClose, returnFocusRef }: { open: boolean; onClose: () => void; returnFocusRef?: RefObject<HTMLButtonElement | null> }) {
   const { data: customers = [] } = useCustomers();
-  const { data: orders = [] } = useSalesOrders();
   const record = useRecordAdvance();
   const [f, setF] = useState({ customerId: "", date: today(), method: "bank_transfer", reference: "", amount: "", salesOrderId: "", bankAccountId: "" });
-  const ordersOf = orders.filter((o) => o.customer_id === f.customerId && !["cancelled", "draft"].includes(o.status));
+  const { data: ordersOf = [] } = useAdvanceOrderOptions(open ? f.customerId : "");
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
       <DialogContent returnFocusRef={returnFocusRef} className="max-w-lg max-sm:[&_input]:min-h-11 max-sm:[&_input]:text-base max-sm:[&_select]:min-h-11 max-sm:[&_select]:text-base">

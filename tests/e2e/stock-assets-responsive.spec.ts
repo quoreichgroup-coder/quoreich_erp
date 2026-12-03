@@ -1,22 +1,32 @@
 import { readFile } from "node:fs/promises";
+import type { Route } from "@playwright/test";
 import { test, expect, ALL_PERMISSIONS, type Page } from "./fixtures/test";
 
 const today = () => new Date().toISOString().slice(0, 10);
 const article = "Équipement de maintenance et de contrôle avec une désignation particulièrement longue";
+// Comme PostgREST : `offset` au-delà des lignes = page vide, total dans `content-range` (lectures paginées des stocks).
+const paged = (rows: unknown[]) => (route: Route) => {
+  const offset = Number(new URL(route.request().url()).searchParams.get("offset") ?? 0);
+  const slice = rows.slice(offset);
+  return route.fulfill({ json: slice, headers: { "content-range": `${offset}-${offset + slice.length - 1}/${rows.length}`,
+    "access-control-expose-headers": "content-range" } });
+};
 test.beforeEach(async ({ page }) => {
   await page.route("**/rest/v1/rpc/my_access", r => r.fulfill({ json: { roles: ["admin"], permissions: [
     ...ALL_PERMISSIONS, "assets.manage", "assets.depreciate", "assets.dispose", "assets.view",
   ] } }));
-  await page.route("**/rest/v1/stock_movements?*", r => r.fulfill({ json: Array.from({ length: 20 }, (_, i) => ({
+  // Devise de la société : sans elle, l’export des mouvements est volontairement masqué.
+  await page.route("**/rest/v1/tenants?*", r => r.fulfill({ json: { name: "Société de démonstration", currency: "XOF" } }));
+  await page.route("**/rest/v1/stock_movements?*", paged(Array.from({ length: 20 }, (_, i) => ({
     id: `movement-${i + 1}`, movement_date: today(), created_at: `${today()}T08:00:00Z`,
     movement_type: i < 17 ? "receipt" : i === 17 ? "transfer_out" : i === 18 ? "transfer_in" : "adjustment",
     quantity: i < 17 ? i + 1 : i === 18 ? 2 : -1, unit_cost: 100, total_value: 100 * (i + 1),
     item: { code: `ART-${String(i + 1).padStart(3, "0")}`, name: `${article} ${i + 1}` },
     warehouse: { code: "DP-01", name: "Dépôt central de stockage des pièces et équipements" },
     entry: { piece_number: `ST-${i + 1}` }, reason: "Mouvement documenté après contrôle des quantités disponibles au dépôt central.",
-  })) }));
-  await page.route("**/rest/v1/items?*", r => r.fulfill({ json: [{ id: "item-1", code: "ART-001", name: article, quantity_on_hand: 20, average_cost: 100, item_type: "stock" }] }));
-  await page.route("**/rest/v1/warehouses?*", r => r.fulfill({ json: [1, 2].map(i => ({ id: `wh-${i}`, code: `DP-0${i}`, name: `Dépôt ${i}` })) }));
+  }))));
+  await page.route("**/rest/v1/items?*", paged([{ id: "item-1", code: "ART-001", name: article, quantity_on_hand: 20, average_cost: 100, item_type: "stock" }]));
+  await page.route("**/rest/v1/warehouses?*", paged([1, 2].map(i => ({ id: `wh-${i}`, code: `DP-0${i}`, name: `Dépôt ${i}` }))));
   await page.route("**/rest/v1/assets?*", r => r.fulfill({ json: Array.from({ length: 17 }, (_, i) => ({
     id: `asset-${i + 1}`, asset_code: `FA-MOBILE-${String(i + 1).padStart(3, "0")}`, name: `${article} ${i + 1}`,
     acquisition_date: today(), acquisition_cost: 987654 + i,
@@ -69,7 +79,7 @@ test("le stock conserve tri, pagination, sélection et portée de ses CSV", asyn
   await expect(row.getByRole("checkbox")).toBeChecked();
   await page.setViewportSize({ width: 390, height: 844 });
   const selectedDownload = page.waitForEvent("download");
-  await page.getByTestId("bulk-bar-stock").getByRole("button", { name: "Exporter", exact: true }).click();
+  await page.getByTestId("bulk-bar-stock").getByRole("button", { name: "Exporter les lignes", exact: true }).click();
   const selected = await selectedDownload;
   const selectedCsv = await readFile((await selected.path())!, "utf8");
   expect(selectedCsv).toContain("ART-017"); expect(selectedCsv).not.toContain("ART-016");

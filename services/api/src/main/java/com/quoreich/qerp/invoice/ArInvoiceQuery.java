@@ -138,10 +138,10 @@ public class ArInvoiceQuery {
       }
       jdbc.update(
           "INSERT INTO ar_invoice_lines (tenant_id, invoice_id, line_no, description, quantity, unit_price,"
-              + " discount_pct, tax_code_id, revenue_account_id) VALUES (get_user_tenant_id(auth.uid()),"
-              + " ?, ?, ?, ?, ?, COALESCE(?, 0), ?, ?)",
+              + " discount_pct, tax_code_id, revenue_account_id, item_id, price_amount, price_unit, price_currency, price_source, supplier_item_id) VALUES (get_user_tenant_id(auth.uid()),"
+              + " ?, ?, ?, ?, ?, COALESCE(?, 0), ?, ?, ?, ?, ?, ?, ?, ?)",
           id, lineNo++, l.description().strip(), l.quantity(), l.unitPrice(), l.discountPct(),
-          l.taxCodeId(), l.revenueAccountId());
+          l.taxCodeId(), l.revenueAccountId(), l.itemId(), l.unitPrice().toPlainString(), l.priceUnit(), l.priceCurrency(), l.priceSource(), l.supplierItemId());
     }
     for (CreateArInvoice.InvoiceAnalytic a : in.analyticsOrEmpty()) {
       Boolean ok =
@@ -305,7 +305,8 @@ public class ArInvoiceQuery {
       // Impression : taux du code TVA et prix unitaire dans la devise d'une facture en devise (V125).
       @io.swagger.v3.oas.annotations.media.Schema(requiredMode = io.swagger.v3.oas.annotations.media.Schema.RequiredMode.NOT_REQUIRED) BigDecimal taxRate,
       @io.swagger.v3.oas.annotations.media.Schema(requiredMode = io.swagger.v3.oas.annotations.media.Schema.RequiredMode.NOT_REQUIRED) BigDecimal fxUnitPrice,
-      @io.swagger.v3.oas.annotations.media.Schema(requiredMode = io.swagger.v3.oas.annotations.media.Schema.RequiredMode.NOT_REQUIRED) BigDecimal fxNetAmount) {}
+      @io.swagger.v3.oas.annotations.media.Schema(requiredMode = io.swagger.v3.oas.annotations.media.Schema.RequiredMode.NOT_REQUIRED) BigDecimal fxNetAmount,
+      UUID itemId, String priceAmount, String priceUnit, String priceCurrency, String priceSource, UUID supplierItemId) {}
 
   /** Lignes d'une facture visible ; vide si la facture n'en a pas (facture d'en-tête). */
   @Transactional(readOnly = true)
@@ -315,11 +316,13 @@ public class ArInvoiceQuery {
         "SELECT l.id, l.line_no, l.description, l.quantity, l.unit_price, l.discount_pct, t.code, l.net_amount, l.tax_amount,"
             + " COALESCE((SELECT SUM(c.quantity) FROM ar_credit_note_lines c WHERE c.invoice_line_id = l.id), 0),"
             + " t.rate, l.fx_unit_price, l.fx_net_amount"
+            + ", l.item_id,l.price_amount,l.price_unit,l.price_currency,l.price_source,l.supplier_item_id"
             + " FROM ar_invoice_lines l LEFT JOIN tax_codes t ON t.id = l.tax_code_id"
             + " WHERE l.invoice_id = ? ORDER BY l.line_no",
         (rs, i) -> new ArInvoiceLineView(rs.getObject(1, UUID.class), rs.getInt(2), rs.getString(3), rs.getBigDecimal(4),
             rs.getBigDecimal(5), rs.getBigDecimal(6), rs.getString(7), rs.getBigDecimal(8), rs.getBigDecimal(9),
-            rs.getBigDecimal(10), rs.getBigDecimal(11), rs.getBigDecimal(12), rs.getBigDecimal(13)),
+            rs.getBigDecimal(10), rs.getBigDecimal(11), rs.getBigDecimal(12), rs.getBigDecimal(13), rs.getObject(14, UUID.class), rs.getString(15),
+            rs.getString(16), rs.getString(17), rs.getString(18), rs.getObject(19, UUID.class)),
         invoiceId));
   }
 }

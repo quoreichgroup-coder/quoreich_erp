@@ -2,17 +2,31 @@
 
 Audit complémentaire du **30 novembre 2026**, à la suite de la recette du propriétaire. Périmètre : codification des articles, catégories, unités, prix, imports, CRUD, consultation des ajustements, actions groupées, responsive et liens avec Achats/Ventes.
 
-## 1. Conclusion et niveau de preuve
+## 1. Livraison V167–V172 et V180 et niveau de preuve
 
-**Le module ne peut pas encore être déclaré prêt fonctionnellement pour le MVP.** Le lot V166 déployé localement sécurise des opérations physiques, les coûts et les clôtures décrits dans [la fiche 38](38-stocks-stabilisation.md). Cette livraison ne couvre pas suffisamment la création du catalogue et son utilisation depuis les écrans commerciaux. La recette du propriétaire a révélé de vrais écarts supplémentaires.
+Le lot du **3 décembre 2026** traite les écarts du catalogue et des parcours constatés le 30 novembre. Les sections suivantes gardent la comparaison, les observations et le plan de cette revue initiale. L’intégrité physique, le CMP, le FIFO et les clôtures par historique de mouvement restent décrits dans la [fiche V166](38-stocks-stabilisation.md).
 
-Ce tour est un audit : lecture du frontend, des hooks, des contrôleurs Java, de l'import Supabase et des migrations ; deux relectures indépendantes du catalogue et des parcours ; comparaison aux documentations officielles SAP, Sage X3 et Odoo. Les sondes exécutent uniquement les fonctions pures actuelles avec des valeurs fictives, sans accès à la base. Aucune correction applicative ni nouvelle migration n'est livrée par ce document.
+| Périmètre livré | Utilisation |
+| --- | --- |
+| Catalogue Stocks par société | Définir unités, catégories et séries dans les paramètres Stocks. Prévisualiser les valeurs héritées avant de les appliquer. Le type stocké, non stocké ou service, le mode d’approvisionnement et les usages se renseignent séparément. La fiche en lecture donne accès à la modification explicite. L’archivage reste soumis aux soldes et engagements ouverts. |
+| Import catalogue | Mapper le CSV dans Stocks, choisir le format numérique et contrôler la devise, puis prévisualiser les erreurs et valeurs avant application. Chaque lot de 500 lignes maximum est atomique. Le même identifiant permet de reprendre une application incertaine. Passer par une pièce de stock pour la reprise des quantités. |
+| Achats, Ventes et factures | Sélectionner l’article dans la pièce du module activé. Les propositions de prix proviennent du tarif fournisseur applicable ou du prix de vente de base. La quantité, le tarif accepté et ses références sont conservés lors de l’enregistrement du brouillon et de la reprise de la pièce. Un prix manquant exige une décision explicite. |
+| Réapprovisionnement | Consulter les projections par dépôt et les réservations. Les propositions d’achat distinguent besoin, échéance, destination et disponibilité du tarif. La conversion produit des demandes brouillon, avec la source fournisseur et le dépôt lorsqu’ils sont déterminés. |
+| Équipements | Consulter le registre et le journal de garde. Enregistrer une remise, une restitution, un changement de détenteur ou une inspection selon le droit et l’état du matériel. Les unités issues du stock sont liées au parc et aux transferts traçables. Une immobilisation existante peut être reliée. |
+| Lectures Sales et CRM | Les lectures commerciales suivent la société et le module actifs. Les vues dédiées au CRM et aux acomptes clients exposent les données nécessaires à leur parcours. |
 
-Les preuves locales des sondes sont dans `output/stocks-maturity-audit/current-contract-observations.json`, produites par `probe-current-contracts.cjs` dans le même dossier, ignoré par Git. Les résultats de tests de la fiche 38 restent ceux de V166 ; ils ne prouvent pas les nouveaux parcours demandés ici. Aucun incident sur les données du client n'est déduit de ces sondes.
+### Mise à niveau et droits
 
-Décision du propriétaire pour les prix : **prix fournisseur et prix de vente par défaut pour le MVP**, réutilisés dans les documents. Les grilles commerciales multiples ne sont pas retenues dans ce lot.
+Appliquer les migrations V167 à V172 puis V180, en respectant l’ordre global (dont V176 Trésorerie) avant d’utiliser le front de cette livraison. La [liste Flyway et Supabase](../../services/api/src/main/resources/db/migration/README.md#v167v172--catalogue-flux-documentaires-et-garde-du-matériel) indique les jumelles. Sur site, fournir l’API Java 25 correspondante. En nuage, préparer le schéma avec le registre habituel des migrations Supabase. Activer les modules nécessaires par société et accorder leurs droits dédiés. Les parcours Stocks et Achats s’utilisent avec Production désactivée.
 
-La [conception proposée du lot](../superpowers/specs/2026-11-30-stocks-catalogue-parcours-design.md) reprend cette cible et ses contraintes techniques. Elle a été relue pour vérifier qu'un développeur peut en préparer l'implémentation ; elle reste à valider par le propriétaire.
+**Reprise CRM V172.** Les liens de conversion antérieurs à V172 ne peuvent pas être authentifiés à partir de leur historique. Ils sont conservés en attente. Un administrateur de la société active doit vérifier le couple opportunité et devis dans les pièces, puis **Confirmer le lien vérifié** ou **Retirer le lien erroné** depuis l’onglet **Conversion**. Le retrait garde le devis et ses commandes, et permet une conversion normale ultérieure. Les liens en attente restent exclus des résultats réservés aux conversions vérifiées.
+
+### Recette et limites
+
+- Des tests Java sur PostgreSQL 18.6 jetable contrôlent la reconstruction V172, la lecture des montants exacts, les droits par société, l’atomicité des brouillons, la garde, les invariants de stock V166 et le transfert au Grand livre V162. Le contrat OpenAPI est issu du contexte Spring et comparé au client TypeScript généré.
+- PostgREST 14.18 sur réseau privé contrôle les casts texte des mouvements et pièces et les fonctions dans leur contexte authentifié. La saisie d’une nouvelle échéance sur une facture fournisseur historique sans lignes conserve exactement son HT et son total de contrôle.
+- Chromium vérifie l’interface avec des réponses simulées et des données fictives. La recette couvre l’article, l’import, les achats, les ventes, les ajustements, le réapprovisionnement, les équipements, la validation CRM et les impressions. Le catalogue a été vérifié aux largeurs 320/390/768/1440, en thèmes clair et sombre. Deux scénarios ciblés vérifient la sélection d’un article, l’acceptation explicite du tarif et la reprise du brouillon dans une commande fournisseur et un devis. La commande confirme aussi que le prix reste vide tant qu’aucun tarif ne s’applique. Ces vérifications de l’interface complètent la preuve serveur sur une base jetable.
+- Le lot apporte les fondations catalogue, stock et garde. Production complète, maintenance préventive et ordres de maintenance, MRP, nomenclatures, gammes, capacités, suivi logistique sérialisé et coûts industriels restent à livrer. Une recette métier et une validation de mise à niveau sur l’environnement cible précèdent une mise en service.
 
 ## 2. Ce que montrent les références
 
@@ -170,3 +184,13 @@ La [recherche sur les prix, les matériels et le réapprovisionnement](<../../re
 Le [rapport SAP stocks, production et maintenance](<../../reports/SAP stocks production et maintenance.md>) recommande de stabiliser le catalogue et le journal communs avant les extensions. Préserver société, document/ligne source, dépôt, date et reliquats ; distinguer réservation, sortie physique, statut documentaire et transfert GL. Les futures origines doivent réutiliser les règles de mouvement, coût, annulation et clôture, avec extension contrôlée des types reconnus, sans écriture directe quantité/CMP ; conserver V166/V162.
 
 L’exclusion large des conversions/séries doit laisser les bons points d’extension : unité de base stable et conversion explicite figée si une unité alternative est autorisée ; identité individuelle obligatoire du matériel confié, série fabricant facultative. Garde, état technique et disponibilité restent distincts : confié signifie indisponible pour redistribution, sans interdire son usage en production. La [conception](../superpowers/specs/2026-11-30-stocks-catalogue-parcours-design.md) reste non approuvée ; prix simples maintenus, production/maintenance complètes différées. Ce complément documentaire ne livre aucun module ni nouvelle preuve de recette.
+
+## Recette d'intégration — 3 décembre 2026
+
+Lot Codex (V167–V172 + V180) intégré sur `module/stocks` et revu. État vérifié :
+
+- Java : 100 tests ciblés verts (CompanySetupIT, IsolationSocietesIT, SchemaMigrationIT, DocumentItemPricesIT, InventoryCatalog*IT…). V180 ajoute les politiques de module des six nouvelles tables, ferme `qerp_module_internal` et marque les douze RPC contrôlées.
+- E2E simulés : 452 réussis, 18 ignorés (connectés). Les deux échecs restants sont corrigés et repassés seuls : `catalogue-operations` (16/16 avec les quatre spécifications de Codex et `stock-assets-responsive`).
+- Corrections de cette recette : les simulations PostgREST de `stock-assets-responsive` et `supply-responsive` paginent comme le serveur et calculent les projections `::text` ; la prévision par règle lit `replenishment_rule_scope_view` ; le délai fournisseur refuse une décimale (plus d'arrondi silencieux) ; les prix et quantités exacts du réapprovisionnement s'affichent à la française sans flottant (`exactFr`) ; la barre de sélection des mouvements n'a plus deux boutons « Exporter » (« Exporter les lignes »).
+- Vitest : 186 fichiers verts ; quatre fichiers lourds (`InventoryMasterData.catalog-edit`, `InventoryTransactions.access`, `Login.appearance`, `ProcurementRequisitionQuantity`) dépassent 5 s sous charge locale et passent seuls.
+- Restent : parcours connectés `70-stocks` (nuage et sur site, base `qerp` à mettre à niveau avec la session RH), déploiement nuage (accord du propriétaire).

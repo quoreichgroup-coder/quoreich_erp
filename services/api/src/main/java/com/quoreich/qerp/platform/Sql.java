@@ -12,8 +12,10 @@ import java.util.regex.Pattern;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.NullNode;
 
 /**
@@ -32,7 +34,8 @@ import tools.jackson.databind.node.NullNode;
 @Repository
 public class Sql {
 
-  private static final ObjectMapper JSON = new ObjectMapper();
+  // Database numerics are exact. Do not round their JSON representation through a binary double.
+  private static final ObjectMapper JSON = JsonMapper.builder().enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS).build();
   private static final Pattern IDENT = Pattern.compile("^[a-z_][a-z0-9_]*$");
   private static final String TENANT = "public.get_user_tenant_id(auth.uid())";
 

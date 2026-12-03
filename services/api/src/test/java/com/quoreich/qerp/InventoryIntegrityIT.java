@@ -195,15 +195,45 @@ class InventoryIntegrityIT {
   }
 
   @Test
-  void categoryFifoAndAverageUseTheSameActiveStockItems() throws Exception {
+  void stockDetailReadsPreserveDecimalTextOnBothEndpoints() throws Exception {
+    String item = item(), warehouse = warehouse("standard");
+    String cost = "9007199254740993.01";
+    asUser("SELECT create_stock_adjustment('" + item + "','" + warehouse + "',1.01," + cost
+        + ",'2020-01-01','Exact stock projection')::text");
+    String stockValue = text("SELECT stock_value::text FROM stock_valuation_view WHERE item_id='" + item + "' AND warehouse_id='" + warehouse + "'");
+    String average = text("SELECT average_cost::text FROM stock_valuation_view WHERE item_id='" + item + "' AND warehouse_id='" + warehouse + "'");
+    String movementValue = text("SELECT total_value::text FROM stock_movements WHERE item_id='" + item + "'");
+    assertThat(movementValue).startsWith("9097271247288402.94");
+
+    mvc.perform(get("/api/v1/inventory/movements").param("all", "true").param("itemId", item)
+        .with(jwt().jwt(b -> b.subject(actor))))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].quantity_exact").value("1.01"))
+        .andExpect(jsonPath("$[0].unit_cost_exact").value(cost))
+        .andExpect(jsonPath("$[0].total_value_exact").value(movementValue));
+    String position = "$[?(@.item_id == '" + item + "' && @.warehouse_id == '" + warehouse + "')]";
+    mvc.perform(get("/api/v1/inventory/views/valuation").with(jwt().jwt(b -> b.subject(actor))))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath(position + ".quantity_on_hand_exact").value("1.01"))
+        .andExpect(jsonPath(position + ".average_cost_exact").value(average))
+        .andExpect(jsonPath(position + ".stock_value_exact").value(stockValue));
+  }
+
+  @Test
+  void residualStockOfAnInactiveItemIsValuedWithoutCountingItAsActive() throws Exception {
     String active = item(), inactive = item(), warehouse = warehouse("standard");
     adjustment(active, warehouse, 1, 100, "2020-01-01");
-    adjustment(inactive, warehouse, 1, 200, "2020-01-01");
     owner("UPDATE items SET status='inactive' WHERE id='" + inactive + "'");
+    // Reconstitute a historical balance that predates the archive guard.
+    owner("UPDATE items SET quantity_on_hand=1,average_cost=200 WHERE id='" + inactive + "';"
+        + "INSERT INTO stock_valuation_layers(tenant_id,item_id,warehouse_id,layer_date,qty_in,cost_in,qty_remaining)"
+        + " VALUES ('" + tenant + "','" + inactive + "','" + warehouse + "','2020-01-01',1,200,1)");
     assertThat(text("SELECT trim_scale(fifo_value)||'/'||trim_scale(avg_cost_value)||'/'||items_count FROM inventory_valuation_by_category_view WHERE tenant_id='"
-        + tenant + "'" )).isEqualTo("100/100/1");
-    assertThat(text("SELECT trim_scale(total_stock_value)||'/'||active_items FROM inventory_kpis_view WHERE tenant_id='" + tenant + "'" )).isEqualTo("100/1");
-    assertThat(text("SELECT trim_scale(sum(quantity_on_hand)) FROM stock_valuation_view WHERE tenant_id='" + tenant + "'" )).isEqualTo("1");
+        + tenant + "'" )).isEqualTo("300/300/2");
+    assertThat(text("SELECT trim_scale(total_stock_value)||'/'||active_items FROM inventory_kpis_view WHERE tenant_id='" + tenant + "'" )).isEqualTo("300/1");
+    assertThat(text("SELECT trim_scale(sum(quantity_on_hand)) FROM stock_valuation_view WHERE tenant_id='" + tenant + "'" )).isEqualTo("2");
+    assertThat(text("SELECT trim_scale(inv_value) FROM inventory_turnover_view WHERE tenant_id='" + tenant + "'")).isEqualTo("300");
+    assertThat(text("SELECT trim_scale(stock_value) FROM inventory_slow_moving_view WHERE item_id='" + inactive + "'")).isEqualTo("200");
   }
 
   @Test

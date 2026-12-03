@@ -2,6 +2,7 @@ package com.quoreich.qerp.modules.sales;
 
 import com.quoreich.qerp.platform.ApiRefusal;
 import com.quoreich.qerp.platform.Sql;
+import com.quoreich.qerp.platform.ExactJsonPayload;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.LinkedHashMap;
@@ -48,12 +49,12 @@ public class SalesController {
   @GetMapping("/warehouses")
   @Operation(operationId = "listSalesDeliveryWarehouses", summary = "Dépôts actifs de la société pour préparer une livraison")
   public JsonNode deliveryWarehouses() {
-    return sql.list("SELECT w.id, w.code, w.name FROM public.warehouses w WHERE w.status = 'active' ORDER BY w.code, w.id");
+    return sql.list("SELECT w.id, w.code, w.name FROM public.warehouses w WHERE w.status = 'active' AND w.purpose = 'stock' ORDER BY w.code, w.id");
   }
 
   @PostMapping("/actions/{function}")
   @Operation(operationId = "runSalesAction", summary = "Opération sur les pièces de vente (fonction de la liste autorisée, arguments nommés)")
-  public JsonNode action(@PathVariable String function, @RequestBody(required = false) Map<String, Object> a) {
+  public JsonNode action(@PathVariable String function, @RequestBody(required = false) ExactJsonPayload a) {
     if (!ACTIONS.contains(function)) throw new ApiRefusal(404, "Opération inconnue : " + function);
     return sql.call(function, a == null ? Map.of() : a);
   }
@@ -90,7 +91,8 @@ public class SalesController {
       case "deliveries" -> new String[] {"dn_lines", "dn_id"};
       default -> throw new ApiRefusal(404, "Pièce inconnue : " + kind);
     };
-    return sql.list("SELECT l.*, " + LINES + " FROM public." + t[0] + " l WHERE l." + t[1] + " = ?::uuid ORDER BY l.created_at", id.toString());
+    return sql.list("SELECT l.*, l.unit_price::text AS base_price_text, to_jsonb(l)->>'fx_unit_price' AS currency_price_text,"
+        + " l.quantity::text AS quantity_text, " + LINES + " FROM public." + t[0] + " l WHERE l." + t[1] + " = ?::uuid ORDER BY l.created_at", id.toString());
   }
 
   @GetMapping("/customers/{id}/exposure")
@@ -135,7 +137,8 @@ public class SalesController {
   @GetMapping("/sellable-items")
   @Operation(operationId = "listSellableItems", summary = "Articles actifs vendables")
   public JsonNode sellable() {
-    return sql.list("SELECT id, code, name, category, selling_price, unit, status FROM public.items WHERE status = 'active' ORDER BY name");
+    return sql.list("SELECT id, code, name, category, selling_price, unit, status, sales_price_currency,"
+        + " selling_price::text AS selling_price_exact FROM public.items WHERE status = 'active' ORDER BY name, id");
   }
 
   @GetMapping("/settings")

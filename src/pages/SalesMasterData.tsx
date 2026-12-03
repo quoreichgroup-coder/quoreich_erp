@@ -15,26 +15,14 @@ import { TableHead,
  } from "@/components/ui/table";
 import { DollarSign, Users, Package, Loader2 } from "lucide-react";
 import { useCustomers, useARPaymentTerms } from "@/hooks/use-ar-data";
+import { useTranslation } from "react-i18next";
+import { useSellableCatalogue } from "@/hooks/use-inventory-catalog";
+import { CatalogueReadState } from "@/components/inventory-catalog/CatalogueControls";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { apiGet, isApiEnabled } from "@/api/client";
 
 const fmt = (n: number) => Number(n || 0).toLocaleString("fr-FR");
-
-function useSellableItems() {
-  return useQuery({
-    queryKey: ["sellable-items"],
-    queryFn: async () => {
-      const { data, error } = isApiEnabled() ? { data: await apiGet<any[]>("/api/v1/sales/sellable-items"), error: null } : await supabase
-        .from("items")
-        .select("id, code, name, category, selling_price, unit, status")
-        .eq("status", "active")
-        .order("name", { ascending: true });
-      if (error) throw error;
-      return data ?? [];
-    },
-  });
-}
 
 function useCustomerOutstanding() {
   return useQuery({
@@ -59,7 +47,9 @@ function useCustomerOutstanding() {
 export default function SalesMasterData() {
   const { data: customers = [], isLoading: lc } = useCustomers();
   const { data: outstanding } = useCustomerOutstanding();
-  const { data: items = [], isLoading: li } = useSellableItems();
+  const { t } = useTranslation("common", { keyPrefix: "inventoryCatalogue" });
+  const catalogue = useSellableCatalogue();
+  const { data: items = [] } = catalogue;
   const { data: terms = [], isLoading: lt } = useARPaymentTerms();
 
   return (
@@ -186,16 +176,14 @@ export default function SalesMasterData() {
           <div className="flex justify-end mb-2"><Link to="/inventory/master-data" className="inline-flex min-h-11 items-center text-xs text-primary hover:underline sm:min-h-0" data-testid="manage-catalog">Gérer les articles et prix dans Stocks → Données de base →</Link></div>
           <Card className="border-border">
             <CardContent className="p-0">
-              {li ? (
-                <div className="flex items-center justify-center py-12">
-                  <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />
-                </div>
+              {!catalogue.isSuccess ? (
+                <CatalogueReadState pending={catalogue.isPending} error={catalogue.error} onRetry={() => void catalogue.refetch()} />
               ) : items.length === 0 ? (
                 <div className="py-12 text-center text-xs text-muted-foreground">
                   Aucun article actif — créez-les dans Inventory
                 </div>
               ) : (
-                <Table aria-label="Catalogue vendable">
+                <Table aria-label="Catalogue vendable" mobileColumns={["code", "name", "category", "salePrice", "unit"].map((label, index) => ({ label: t(label), ...(index === 0 ? { kind: "primary" as const } : {}) }))}>
                   <TableHeader>
                     <TableRow className="bg-muted/30">
                       <TableHead className="text-[11px] font-medium text-muted-foreground">
@@ -226,7 +214,9 @@ export default function SalesMasterData() {
                           </Badge>
                         </TableCell>
                         <TableCell className="text-right font-mono">
-                          {fmt(Number(it.selling_price || 0))}
+                          {it.sales_price_currency && it.selling_price != null
+                            ? `${it.selling_price_exact ?? it.selling_price} ${it.sales_price_currency}`
+                            : Number(it.selling_price) ? `${it.selling_price_exact ?? it.selling_price} · ${t("unconfirmed")}` : t("unconfirmed")}
                         </TableCell>
                         <TableCell className="text-muted-foreground">
                           {it.unit || "—"}

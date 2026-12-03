@@ -1,4 +1,4 @@
-import { formatInventoryNumber, inventoryClosePrintSnapshot } from "@/lib/inventory-print";
+﻿import { formatInventoryNumber, inventoryClosePrintSnapshot } from "@/lib/inventory-print";
 import { INVENTORY_QUERY_KEYS } from "@/lib/inventory-cache";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { moduleCan, useMyAccess } from "@/hooks/use-my-access";
@@ -13,6 +13,14 @@ import { invAudit, invRpc } from "@/lib/inventory-api";
 import { useInventoryRows } from "@/hooks/use-inventory-read";
 
 type DatabaseInventoryItem = Tables<"items">;
+const catalogueDecimals = ["unit_cost", "selling_price", "quantity_on_hand", "average_cost", "reorder_level", "safety_stock", "max_stock"] as const;
+export type InventoryItemDecimal = typeof catalogueDecimals[number];
+export type InventoryCatalogueItem = DatabaseInventoryItem & {
+  category_id?: string | null; unit_id?: string | null; series_id?: string | null; external_id?: string | null;
+  account_set_id?: string | null; sales_price_currency?: string | null; procurement_mode?: string; usage_tags?: string[];
+} & Partial<Record<`${InventoryItemDecimal}_exact`, string | null>>;
+
+const catalogueSelect = ["*", ...catalogueDecimals.map((column) => `${column}_exact:${column}::text`)].join(", ");
 
 /* ============================================================
  * Items
@@ -29,18 +37,18 @@ export function useInventoryItemCatalog() {
     enabled: Boolean(tenantId),
     retry: false,
     queryFn: async ({ signal }) => {
-      if (isApiEnabled()) return (await apiGet<DatabaseInventoryItem[]>("/api/v1/inventory/items", { signal })).sort((a, b) => a.code.localeCompare(b.code, "fr") || a.id.localeCompare(b.id));
-      const rows: DatabaseInventoryItem[] = [];
+      if (isApiEnabled()) return (await apiGet<InventoryCatalogueItem[]>("/api/v1/inventory/items", { signal })).sort((a, b) => a.code.localeCompare(b.code, "fr") || a.id.localeCompare(b.id));
+      const rows: InventoryCatalogueItem[] = [];
       let cursor: string | undefined;
       for (;;) {
-        let query = supabase.from("items").select("*").eq("tenant_id", tenantId!).order("id").limit(500);
+        let query = supabase.from("items").select(catalogueSelect).eq("tenant_id", tenantId!).order("id").limit(500);
         if (cursor) query = query.gt("id", cursor);
         const { data, error } = await query.retry(false).abortSignal(signal);
         if (error) throw error;
         if (!data?.length) break;
-        const next = data[data.length - 1].id;
+        const next = (data[data.length - 1] as unknown as InventoryCatalogueItem).id;
         if (next === cursor) throw new Error("La pagination des articles n’a pas avancé. Rechargez le catalogue.");
-        rows.push(...data);
+        rows.push(...data as unknown as InventoryCatalogueItem[]);
         cursor = next;
       }
       return rows.sort((a, b) => a.code.localeCompare(b.code, "fr") || a.id.localeCompare(b.id));
@@ -50,7 +58,6 @@ export function useInventoryItemCatalog() {
 
 export function useCreateItem() {
   const qc = useQueryClient();
-  const { data: tenantId } = useTenantId();
   return useMutation({
     mutationFn: async (input: {
       code: string; name: string; category?: string; unit?: string;
@@ -59,8 +66,7 @@ export function useCreateItem() {
       valuation_method?: string;
       item_type?: string;
     }) => {
-      if (isApiEnabled()) { await apiPost("/api/v1/inventory/items", input); return; }
-      const { error } = await supabase.from("items").insert({ ...input, tenant_id: tenantId! } as never);
+      const { error } = await invRpc("inventory_catalog", { _action: "save_item", _data: input });
       if (error) throw error;
     },
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["items"] }); toast.success("Article créé"); },
@@ -72,10 +78,8 @@ export function useUpdateItem() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async ({ id, ...updates }: { id: string; [key: string]: unknown }) => {
-      if (isApiEnabled()) { await apiPatch(`/api/v1/inventory/items/${id}`, updates); return; }
-      const { data, error } = await (supabase as any).from("items").update(updates).eq("id", id).select("id");
+      const { error } = await invRpc("inventory_catalog", { _action: "save_item", _data: { ...updates, id } });
       if (error) throw error;
-      if (!data?.length) throw new Error("Modification refusée : droit « Mouvements de stock » requis.");
     },
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["items"] }); toast.success("Article mis à jour"); },
     onError: (e: Error) => toast.error(e.message),
@@ -85,36 +89,50 @@ export function useUpdateItem() {
 /* ============================================================
  * Warehouses
  * ============================================================ */
+export type InventoryWarehouse = { id: string; code: string; name: string; is_default: boolean; status: string; address: string | null; kind: string; purpose: "stock" | "equipment_custody"; country: string | null };
+type WarehouseWrite = Partial<Omit<InventoryWarehouse, "id">>;
 export function useWarehouses() {
-  return useInventoryRows<{ id: string; code: string; name: string; is_default: boolean; status: string; address: string | null; kind: string; country: string | null }>({
+  return useInventoryRows<InventoryWarehouse>({
     key: "warehouses", table: "warehouses", endpoint: "/api/v1/inventory/warehouses", order: [["code"], ["id"]],
   });
 }
+
+const WAREHOUSE_QUERY_KEYS = ["warehouses", "sales-delivery-warehouses", "procurement-warehouses",
+  "stock-projection", "replenishment-rule-scope"] as const;
 
 export function useCreateWarehouse() {
   const qc = useQueryClient();
   const { data: tenantId } = useTenantId();
   return useMutation({
-    mutationFn: async (input: { code: string; name: string; address?: string; is_default?: boolean }) => {
+    mutationFn: async (input: WarehouseWrite & { code: string; name: string }) => {
+      if (!tenantId) throw new Error("Aucune société sélectionnée.");
       if (isApiEnabled()) { await apiPost("/api/v1/inventory/warehouses", input); return; }
       const { error } = await supabase.from("warehouses" as never).insert({ ...input, tenant_id: tenantId! } as never);
       if (error) throw error;
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["warehouses"] }); toast.success("Entrepôt créé"); },
+    onSuccess: () => {
+      for (const key of WAREHOUSE_QUERY_KEYS) qc.invalidateQueries({ queryKey: [key] });
+      toast.success("Entrepôt créé");
+    },
     onError: (e: Error) => toast.error(e.message),
   });
 }
 
 export function useUpdateWarehouse() {
   const qc = useQueryClient();
+  const { data: tenantId } = useTenantId();
   return useMutation({
-    mutationFn: async ({ id, ...updates }: { id: string; code?: string; name?: string; address?: string | null; status?: string }) => {
+    mutationFn: async ({ id, ...updates }: WarehouseWrite & { id: string }) => {
+      if (!tenantId) throw new Error("Aucune société sélectionnée.");
       if (isApiEnabled()) { await apiPatch(`/api/v1/inventory/warehouses/${id}`, updates); return; }
-      const { data, error } = await (supabase as any).from("warehouses").update(updates).eq("id", id).select("id");
+      const { data, error } = await (supabase as any).from("warehouses").update(updates).eq("tenant_id", tenantId).eq("id", id).select("id");
       if (error) throw error;
       if (!data?.length) throw new Error("Modification refusée : droit « Mouvements de stock » requis.");
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["warehouses"] }); toast.success("Dépôt mis à jour"); },
+    onSuccess: () => {
+      for (const key of WAREHOUSE_QUERY_KEYS) qc.invalidateQueries({ queryKey: [key] });
+      toast.success("Dépôt mis à jour");
+    },
     onError: (e: Error) => toast.error(e.message),
   });
 }
@@ -129,6 +147,14 @@ export function useItemLocations(itemId?: string) {
 /* ============================================================
  * Stock movements (live + audit view)
  * ============================================================ */
+export type InventoryMovement = Tables<"stock_movements"> & {
+  reason?: string | null;
+  quantity_exact?: string | null; unit_cost_exact?: string | null; total_value_exact?: string | null;
+  item?: Pick<InventoryCatalogueItem, "name" | "code" | "unit"> | null;
+  warehouse?: Pick<InventoryWarehouse, "code" | "name"> | null;
+  entry?: { piece_number: string } | null;
+};
+
 export function useStockMovements(filters?: { from?: string; to?: string; itemId?: string; warehouseId?: string }) {
   const params = new URLSearchParams({ ...Object.fromEntries(Object.entries(filters ?? {}).filter(([, value]) => value)), all: "true" });
   const where: [string, "eq" | "gte" | "lte", string][] = [];
@@ -136,8 +162,9 @@ export function useStockMovements(filters?: { from?: string; to?: string; itemId
   if (filters?.to) where.push(["movement_date", "lte", filters.to]);
   if (filters?.itemId) where.push(["item_id", "eq", filters.itemId]);
   if (filters?.warehouseId) where.push(["warehouse_id", "eq", filters.warehouseId]);
-  return useInventoryRows<any>({ key: "stock-movements", table: "stock_movements", endpoint: `/api/v1/inventory/movements?${params}`,
-    select: "*, item:items(name, code, unit), warehouse:warehouses(code, name), entry:journal_entries(piece_number)",
+  return useInventoryRows<InventoryMovement>({ key: "stock-movements", table: "stock_movements", endpoint: `/api/v1/inventory/movements?${params}`,
+    select: "*, quantity_exact:quantity::text, unit_cost_exact:unit_cost::text, total_value_exact:total_value::text, "
+      + "item:items(name, code, unit), warehouse:warehouses(code, name), entry:journal_entries(piece_number)",
     filters: where, order: [["movement_date", false], ["created_at", false], ["id"]],
   });
 }
@@ -252,9 +279,13 @@ export function usePostInventoryCount() {
 /* ============================================================
  * Reporting views
  * ============================================================ */
-export type StockValuationRow = { tenant_id?: string; item_id: string; code: string; name: string; unit?: string | null; quantity_on_hand: number; average_cost: number; stock_value: number; warehouse_id: string | null; warehouse_code: string | null; warehouse_name: string | null };
-export function useStockValuation() {
-  return useInventoryRows<StockValuationRow>({ key: "stock-valuation", table: "stock_valuation_view", endpoint: "/api/v1/inventory/views/valuation", order: [["item_id"], ["warehouse_id"]] });
+export type StockValuationRow = { tenant_id?: string; item_id: string; code: string; name: string; unit?: string | null; quantity_on_hand: number; average_cost: number; stock_value: number; warehouse_id: string | null; warehouse_code: string | null; warehouse_name: string | null;
+  quantity_on_hand_exact?: string | null; average_cost_exact?: string | null; stock_value_exact?: string | null;
+};
+export function useStockValuation(enabled = true) {
+  return useInventoryRows<StockValuationRow>({ key: "stock-valuation", table: "stock_valuation_view", endpoint: "/api/v1/inventory/views/valuation",
+    select: "*, quantity_on_hand_exact:quantity_on_hand::text, average_cost_exact:average_cost::text, stock_value_exact:stock_value::text",
+    order: [["item_id"], ["warehouse_id"]], enabled });
 }
 
 export function useLowStockAlerts() {
@@ -665,3 +696,4 @@ export function useInventoryKpis() {
 
   return { totalSKUs, totalValue, lowStockItems, activeItems, inbound, outbound, items, movements };
 }
+
