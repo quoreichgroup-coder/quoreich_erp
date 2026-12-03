@@ -171,8 +171,7 @@ test("facture client à lignes → émission → encaissements par client", asyn
   const vueAvoir = page.getByRole("dialog", { name: /^Avoir / });
   await expect(vueAvoir.getByRole("region", { name: "Lignes", exact: true })).toContainText("Frais de déplacement");
   await expect(vueAvoir.getByRole("region", { name: "Pied", exact: true })).toContainText("18 000");
-  const avoirPdf = page.waitForEvent("download");
-  await downloadDocumentPreview(page, vueAvoir.getByTestId("btn-document-pdf"));
+  const avoirPdf = downloadDocumentPreview(page, vueAvoir.getByTestId("btn-document-pdf")); // fichier du lien « Télécharger le PDF », pas celui du cadre d\'aperçu
   expect((await avoirPdf).suggestedFilename()).toMatch(/^avoir-.*\.pdf$/);
   await page.keyboard.press("Escape");
   await expect(vueAvoir).toBeHidden();
@@ -187,8 +186,7 @@ test("facture client à lignes → émission → encaissements par client", asyn
   await expect(releve.getByRole("region", { name: "Lignes", exact: true })).toContainText("Annulation d'encaissement");
   await expect(releve.getByRole("region", { name: "Lignes", exact: true })).toContainText("Avoir sur");
   await expect(releve.getByRole("region", { name: "Pied", exact: true }), "168 000 − 100 000 − 68 000 + 68 000 − 18 000").toContainText("50 000");
-  const relevePdf = page.waitForEvent("download");
-  await downloadDocumentPreview(page, releve.getByTestId("btn-document-pdf"));
+  const relevePdf = downloadDocumentPreview(page, releve.getByTestId("btn-document-pdf")); // fichier du lien « Télécharger le PDF », pas celui du cadre d\'aperçu
   expect((await relevePdf).suggestedFilename()).toMatch(/^releve-.*\.pdf$/);
   await page.keyboard.press("Escape");
 

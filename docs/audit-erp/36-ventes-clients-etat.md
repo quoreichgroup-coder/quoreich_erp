@@ -34,3 +34,24 @@ pratique OHADA du montant arrêté en lettres, SAP / Sage (document de livraison
    y échoue tant que V158 manque. Déploiement sur décision du propriétaire.
 5. Le rendu sur site de la facture archivée demande l'API reliée au réseau fermé `qerp-pdf` (`infra/pdf/compose.api.yml`) ;
    le relais temporaire utilisé pour 107 / 109 a été supprimé.
+
+## Reprise du 3 décembre 2026 — module stabilisé
+
+Après la fin du travail de Codex (bandeau « Prochaine étape », aperçu PDF, dialogue de livraison), recette complète rejouée :
+
+| Vérification | Résultat |
+|---|---|
+| Unitaires (toute l'application) | 172 fichiers, 938 tests |
+| e2e simulés ventes (responsive 13 pages × 4 largeurs, dialogues, impressions) | 76 / 76 |
+| Java : ventes, avoirs, acomptes et lettrage, retours, numérotation, devises, archives, langues, API clients et lignes | 38 / 38 |
+| Sur site (connexion, clients, factures archivées 107 / 109 avec Gotenberg réel, langues, fournisseurs, achats) | 8 / 8 |
+| Parcours 25, 40, 60, 102 sur site | 8 / 8 |
+| Parcours 25, 40, 60, 102 dans le nuage (Supabase V166) | 8 / 8 |
+
+Parcours adaptés aux écrans actuels, sans changement de produit : quantités de livraison en champs décimaux (`deliver-qty-*`),
+lien « Ouvrir la facture » sur la livraison facturée, téléchargement pris sur le lien « Télécharger le PDF » de l'aperçu.
+
+**Défaut ouvert (écran de Codex, `DocumentPdfPreview.tsx`)** : sans lecteur PDF intégré (Chrome Android, navigateur
+sans interface), le cadre d'aperçu télécharge lui-même le PDF dès l'ouverture, sous un nom anonyme (`<uuid>.pdf`). Le
+lien « Télécharger le PDF » reste correctement nommé. Piste : n'afficher le cadre que si le navigateur sait lire un PDF
+(`navigator.pdfViewerEnabled`), sinon proposer seulement « Télécharger » et « Ouvrir pour imprimer ».
