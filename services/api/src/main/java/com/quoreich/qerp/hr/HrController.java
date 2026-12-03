@@ -177,6 +177,16 @@ public class HrController {
     return query.savePayrollSettings(input);
   }
 
+  @PutMapping("/payroll/settings/ytd-start-month")
+  @Operation(operationId = "setHrPayrollYtdStartMonth", summary = "Choisir le mois de départ des cumuls annuels du bulletin")
+  public Map<String, Object> setPayrollYtdStartMonth(@RequestBody Map<String, Object> input) {
+    Object month = input.get("ytd_start_month");
+    if (!(month instanceof Number number)) {
+      throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "ytd_start_month attendu");
+    }
+    return Map.of("ytd_start_month", query.setPayrollYtdStartMonth(number.intValue()));
+  }
+
   @PostMapping("/payroll/settings/confirm")
   @Operation(operationId = "confirmHrPayrollSettings", summary = "Confirmer les barèmes renseignés")
   public Map<String, Object> confirmPayrollSettings() {

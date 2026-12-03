@@ -1650,6 +1650,63 @@
         }
       }
     },
+    "/api/v1/hr/payroll/settings/ytd-start-month" : {
+      "put" : {
+        "tags" : [ "RH et paie" ],
+        "summary" : "Choisir le mois de départ des cumuls annuels du bulletin",
+        "operationId" : "setHrPayrollYtdStartMonth",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "additionalProperties" : { }
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : { }
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/hr/employees/{id}" : {
       "put" : {
         "tags" : [ "RH et paie" ],
@@ -34031,54 +34088,54 @@
           "container" : {
             "type" : "boolean"
           },
+          "number" : {
+            "type" : "boolean"
+          },
           "string" : {
             "type" : "boolean"
           },
+          "int" : {
+            "type" : "boolean"
+          },
           "double" : {
-            "type" : "boolean"
-          },
-          "pojo" : {
-            "type" : "boolean"
-          },
-          "boolean" : {
-            "type" : "boolean"
-          },
-          "short" : {
             "type" : "boolean"
           },
           "textual" : {
             "type" : "boolean",
             "deprecated" : true
           },
-          "binary" : {
+          "pojo" : {
             "type" : "boolean"
           },
           "long" : {
             "type" : "boolean"
           },
-          "int" : {
+          "boolean" : {
             "type" : "boolean"
           },
-          "number" : {
+          "binary" : {
+            "type" : "boolean"
+          },
+          "short" : {
             "type" : "boolean"
           },
           "floatingPointNumber" : {
             "type" : "boolean"
           },
-          "valueNode" : {
+          "bigDecimal" : {
             "type" : "boolean"
           },
           "nodeType" : {
             "type" : "string",
             "enum" : [ "ARRAY", "BINARY", "BOOLEAN", "MISSING", "NULL", "NUMBER", "OBJECT", "POJO", "STRING" ]
           },
-          "bigDecimal" : {
-            "type" : "boolean"
-          },
-          "missingNode" : {
+          "valueNode" : {
             "type" : "boolean"
           },
           "integralNumber" : {
+            "type" : "boolean"
+          },
+          "missingNode" : {
             "type" : "boolean"
           },
           "bigInteger" : {

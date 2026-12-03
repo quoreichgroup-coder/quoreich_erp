@@ -290,6 +290,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/hr/payroll/settings/ytd-start-month": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Choisir le mois de départ des cumuls annuels du bulletin */
+        put: operations["setHrPayrollYtdStartMonth"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/hr/employees/{id}": {
         parameters: {
             query?: never;
@@ -8709,24 +8726,24 @@ export interface components {
             object?: boolean;
             float?: boolean;
             container?: boolean;
+            number?: boolean;
             string?: boolean;
+            int?: boolean;
             double?: boolean;
-            pojo?: boolean;
-            boolean?: boolean;
-            short?: boolean;
             /** @deprecated */
             textual?: boolean;
-            binary?: boolean;
+            pojo?: boolean;
             long?: boolean;
-            int?: boolean;
-            number?: boolean;
+            boolean?: boolean;
+            binary?: boolean;
+            short?: boolean;
             floatingPointNumber?: boolean;
-            valueNode?: boolean;
+            bigDecimal?: boolean;
             /** @enum {string} */
             nodeType?: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
-            bigDecimal?: boolean;
-            missingNode?: boolean;
+            valueNode?: boolean;
             integralNumber?: boolean;
+            missingNode?: boolean;
             bigInteger?: boolean;
             embeddedValue?: boolean;
         };
@@ -10493,6 +10510,56 @@ export interface operations {
         };
     };
     saveHrPayrollSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Jeton absent, expiré ou invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: unknown;
+                    };
+                };
+            };
+            /** @description Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: unknown;
+                    };
+                };
+            };
+        };
+    };
+    setHrPayrollYtdStartMonth: {
         parameters: {
             query?: never;
             header?: never;

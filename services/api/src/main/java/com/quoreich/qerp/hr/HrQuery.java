@@ -172,6 +172,13 @@ public class HrQuery {
     return jdbc.query("SELECT * FROM public.list_hr_payroll_components(?)", ROW, includeInactive);
   }
 
+  /** V182 : mois de départ des cumuls annuels (1 = année civile). */
+  @Transactional
+  public int setPayrollYtdStartMonth(int month) {
+    Integer result = jdbc.queryForObject("SELECT public.set_payroll_ytd_start_month(?)", Integer.class, month);
+    return result == null ? month : result;
+  }
+
   /** V181 : cumuls de l'année civile du salarié jusqu'à la période du cycle (cycles approuvés / comptabilisés + ce cycle). */
   @Transactional(readOnly = true)
   public String payrollEmployeeYearToDate(UUID runId, UUID employeeId) {
@@ -241,7 +248,7 @@ public class HrQuery {
     List<Map<String, Object>> rows = jdbc.query(
         "SELECT tenant_id, country_code, currency_code, employee_contribution_pct, employee_contribution_cap,"
             + " employer_contribution_pct, employer_contribution_cap, income_tax_bands::text AS income_tax_bands, rules_effective_from,"
-            + " rules_reference, rules_validated_at, rules_validated_by, proration_method"
+            + " rules_reference, rules_validated_at, rules_validated_by, proration_method, ytd_start_month"
             + " FROM public.hr_payroll_settings WHERE tenant_id = public.get_user_tenant_id(auth.uid())", ROW);
     return rows.isEmpty() ? Map.of() : rows.getFirst();
   }

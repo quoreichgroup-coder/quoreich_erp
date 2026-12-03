@@ -25,4 +25,8 @@ describe("V181 : intitulé des cumuls", () => {
     expect(yearToDateTitle({ year: "2041", from_period: "2041-01", to_period: "2041-04" })).toBe("Cumuls 2041 (janvier à avril)");
     expect(yearToDateTitle({ year: "2041", from_period: "2041-01", to_period: "2041-01" })).toBe("Cumuls 2041 (janvier)");
   });
+  it("V182 : nomme les deux années quand les cumuls partent d'un autre mois", () => {
+    expect(yearToDateTitle({ year: "2040", from_period: "2040-10", to_period: "2041-03" })).toBe("Cumuls (octobre 2040 à mars 2041)");
+    expect(yearToDateTitle({ year: "2041", from_period: "2041-07", to_period: "2041-09" })).toBe("Cumuls 2041 (juillet à septembre)");
+  });
 });

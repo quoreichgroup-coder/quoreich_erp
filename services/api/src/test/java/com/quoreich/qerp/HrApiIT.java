@@ -205,6 +205,27 @@ class HrApiIT {
         .andExpect(jsonPath("$.taxes").value(10))
         .andExpect(jsonPath("$.net").value(370))
         .andExpect(jsonPath("$.employer_charges").value(40));
+    // V182 : cumuls à partir d'octobre — 2040-12 (comptabilisé) entre dans le cumul d'avril 2041.
+    PostgresFixture.execute(PostgresFixture.urlOf(DATABASE),
+        "INSERT INTO hr_payroll_settings (tenant_id, employer_contribution_pct) VALUES ('%s', 0) ON CONFLICT (tenant_id) DO NOTHING".formatted(a));
+    mockMvc.perform(put("/api/v1/hr/payroll/settings/ytd-start-month").with(jwt().jwt(b -> b.subject(ALPHA_HR_ADMIN)))
+            .contentType("application/json").content("{\"ytd_start_month\": 13}"))
+        .andExpect(status().isUnprocessableEntity());
+    mockMvc.perform(put("/api/v1/hr/payroll/settings/ytd-start-month").with(jwt().jwt(b -> b.subject(PostgresFixture.ALPHA_USER)))
+            .contentType("application/json").content("{\"ytd_start_month\": 10}"))
+        .andExpect(status().isForbidden());
+    mockMvc.perform(put("/api/v1/hr/payroll/settings/ytd-start-month").with(jwt().jwt(b -> b.subject(ALPHA_HR_ADMIN)))
+            .contentType("application/json").content("{\"ytd_start_month\": 10}"))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.ytd_start_month").value(10));
+    mockMvc.perform(get("/api/v1/hr/payroll/runs/c1810000-0000-0000-0000-000000000005/employees/" + EMPLOYEE_ID + "/year-to-date")
+            .with(jwt().jwt(b -> b.subject(ALPHA_HR_ADMIN))))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.from_period").value("2040-10"))
+        .andExpect(jsonPath("$.runs_count").value(3))
+        .andExpect(jsonPath("$.gross").value(7400));
+    mockMvc.perform(put("/api/v1/hr/payroll/settings/ytd-start-month").with(jwt().jwt(b -> b.subject(ALPHA_HR_ADMIN)))
+            .contentType("application/json").content("{\"ytd_start_month\": 1}"))
+        .andExpect(status().isOk());
     mockMvc.perform(get("/api/v1/hr/payroll/runs/c1810000-0000-0000-0000-000000000005/employees/" + EMPLOYEE_ID + "/year-to-date")
             .with(jwt().jwt(b -> b.subject(PostgresFixture.BETA_USER))))
         .andExpect(result -> assertThat(result.getResponse().getStatus()).isIn(403, 422));

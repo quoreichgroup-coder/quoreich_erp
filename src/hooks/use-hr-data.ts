@@ -270,6 +270,8 @@ export type HrPayrollSettings = {
   rules_validated_by: string | null;
   /** V148 — décompte des jours de présence : jours calendaires ou mois de 30 jours. */
   proration_method?: "calendar_days" | "thirty_days" | null;
+  /** V182 : mois de départ des cumuls annuels du bulletin (1 = janvier, année civile). */
+  ytd_start_month?: number | null;
 };
 
 export type HrPayrollComponent = {
@@ -480,7 +482,7 @@ export function useHrPayrollSettings() {
     queryFn: async () => {
       if (isApiEnabled()) return apiGet<HrPayrollSettings | null>("/api/v1/hr/payroll/settings");
       const { data, error } = await (supabase as any).from("hr_payroll_settings")
-        .select("country_code, currency_code, employee_contribution_pct, employee_contribution_cap, employer_contribution_pct, employer_contribution_cap, income_tax_bands, rules_effective_from, rules_reference, rules_validated_at, rules_validated_by, proration_method")
+        .select("country_code, currency_code, employee_contribution_pct, employee_contribution_cap, employer_contribution_pct, employer_contribution_cap, income_tax_bands, rules_effective_from, rules_reference, rules_validated_at, rules_validated_by, proration_method, ytd_start_month")
         .eq("tenant_id", tenantId).maybeSingle();
       if (error) throw error;
       return data as HrPayrollSettings | null;
@@ -789,8 +791,25 @@ export type PayrollRunVariable = {
   decision_reason: string | null;
 };
 
+/** V182 : mois de départ des cumuls ; distinct des barèmes, il n'annule pas leur confirmation. */
+export function useSetPayrollYtdStartMonth() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (month: number) => {
+      if (isApiEnabled()) return apiPut<{ ytd_start_month: number }>("/api/v1/hr/payroll/settings/ytd-start-month", { ytd_start_month: month });
+      const { data, error } = await (supabase as any).rpc("set_payroll_ytd_start_month", { _month: month });
+      if (error) throw error;
+      return { ytd_start_month: Number(data) };
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["hr-payroll-settings"] });
+      qc.invalidateQueries({ queryKey: ["hr-payroll-year-to-date"] });
+    },
+  });
+}
+
 export type PayrollYearToDate = {
-  year: string; from_period: string; to_period: string; runs_count: number;
+  year: string; start_month?: number; from_period: string; to_period: string; runs_count: number;
   gross: number; deductions: number; taxes: number; net: number; employer_charges: number;
 };
 
