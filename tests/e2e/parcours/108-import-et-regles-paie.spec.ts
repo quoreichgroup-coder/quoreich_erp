@@ -66,7 +66,7 @@ test("RH : import des salariés contrôlé ligne à ligne, brouillon de règles 
   await expect(aCompleter).toBeHidden();
   await panneau.getByRole("button", { name: "Enregistrer le brouillon" }).click();
   await expect(page.locator("[data-sonner-toast]").filter({ hasText: "Version des règles enregistrée (brouillon)." }).first()).toBeVisible();
-  const ligne = panneau.getByRole("row").filter({ hasText: `${annee}-01-01` });
+  const ligne = panneau.getByRole("row").filter({ hasText: `01/01/${annee}` });
   await expect(ligne).toHaveCount(1);
   await expect(ligne).toContainText("CNSS-AT 0 % / 3.5 %");
 

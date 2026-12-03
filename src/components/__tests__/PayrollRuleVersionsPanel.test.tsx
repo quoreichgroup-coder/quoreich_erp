@@ -44,7 +44,7 @@ function renderPanel() {
 describe("PayrollRuleVersionsPanel", () => {
   it("lists dated versions and blocks validation of a draft that still has issues", async () => {
     renderPanel();
-    expect(await screen.findByText("2035-01-01")).toBeInTheDocument();
+    expect(await screen.findByText("01/01/2035")).toBeInTheDocument();
     expect(screen.getAllByText("PENS 5 % / 6 %")).toHaveLength(2);
     expect(screen.getByText("Référence officielle (texte, article, URL) obligatoire")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Valider" })).toBeDisabled();
@@ -52,7 +52,7 @@ describe("PayrollRuleVersionsPanel", () => {
 
   it("copies a validated version into a new draft and saves it with its contributions", async () => {
     renderPanel();
-    await screen.findByText("2035-01-01");
+    await screen.findByText("01/01/2035");
     fireEvent.click(screen.getAllByRole("button", { name: "Copier en nouvelle version" })[0]);
     fireEvent.change(screen.getByLabelText("Date d’effet"), { target: { value: "2037-01-01" } });
     fireEvent.change(screen.getByLabelText("Source officielle (texte, article, date, URL)"), { target: { value: "Loi de test 2037" } });
@@ -70,7 +70,7 @@ describe("PayrollRuleVersionsPanel", () => {
 
   it("names a contribution the database would refuse and keeps the save disabled until it is fixed", async () => {
     renderPanel();
-    await screen.findByText("2035-01-01");
+    await screen.findByText("01/01/2035");
     fireEvent.click(screen.getAllByRole("button", { name: "Copier en nouvelle version" })[0]);
     fireEvent.change(screen.getByLabelText("Date d’effet"), { target: { value: "2037-01-01" } });
     fireEvent.change(screen.getByLabelText("Code cotisation 1"), { target: { value: "CNSS AT" } });

@@ -46,7 +46,7 @@ export function PayrollComponentLinesDialog({ runId, run, employee, open, onOpen
   const exportRows: Row[] = employee ? [
     { code: "SALARIE", label: employee.name, type: "Identité du salarié", base: "", rate: null, amount: "", source: employee.id },
     { code: "SOCIÉTÉ", label: employer, type: employerDetails, base: "", rate: null, amount: "", source: "Identité employeur" },
-    { code: "PÉRIODE", label: run.period, type: `Paiement prévu le ${run.pay_date}`, base: "", rate: null, amount: "", source: currency },
+    { code: "PÉRIODE", label: run.period, type: `Paiement prévu le ${dateFr(run.pay_date ?? "")}`, base: "", rate: null, amount: "", source: currency },
     ...[
       ["TOTAL_BRUT", "Brut", employee.gross], ["TOTAL_RETENUES", "Retenues salariales", employee.deductions],
       ["TOTAL_IMPOT", "Impôt", employee.taxes], ["NET_A_PAYER", "Net à payer", employee.net],

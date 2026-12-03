@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useCreateEmployeeMovement, useDecideEmployeeMovement, useEmployeeMovements, useHrMovementReferences, type Employee, type EmployeeMovement } from "@/hooks/use-hr-data";
+import { dateFr } from "@/lib/document-pdf";
 
 type Props = {
   employee: Employee | null;
@@ -127,7 +128,7 @@ function MovementRow({ movement, canApprove = false, decisionReason, onReasonCha
   return (
     <article className="rounded border p-3 text-xs space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <strong>{movement.movement_type} · {movement.effective_date}</strong>
+        <strong>{movement.movement_type} · {dateFr(movement.effective_date)}</strong>
         <span className="capitalize">{movement.status}</span>
       </div>
       <p>{movement.reason_code}: {movement.reason}</p>

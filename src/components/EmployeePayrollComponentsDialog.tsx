@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { useHrEmployeePayrollComponents, useHrPayrollComponents, useSaveHrEmployeePayrollComponent } from "@/hooks/use-hr-data";
+import { dateFr } from "@/lib/document-pdf";
 
 export function EmployeePayrollComponentsDialog({ employee, open, onOpenChange, canManage }: {
   employee: { id: string; first_name: string; last_name: string } | null;
@@ -65,7 +66,7 @@ export function EmployeePayrollComponentsDialog({ employee, open, onOpenChange, 
       </div>}
       <div className="max-h-64 overflow-auto rounded-md border">
         {isLoading ? <p className="p-4 text-xs text-muted-foreground">Chargement…</p> : <Table aria-label="Rubriques affectées au salarié" mobileColumns={[{ label: "Rubrique", kind: "primary" }, { label: "Montant appliqué" }, { label: "Période" }, { label: "Statut" }, { label: "Action", kind: "actions" }]} className="w-full text-left text-xs md:min-w-[28rem]"><TableHeader><TableRow className="border-b text-muted-foreground"><TableHead className="h-auto p-2">Rubrique</TableHead><TableHead className="h-auto p-2">Montant appliqué</TableHead><TableHead className="h-auto p-2">Période</TableHead><TableHead className="h-auto p-2">Statut</TableHead>{canManage && <TableHead className="h-auto p-2">Action</TableHead>}</TableRow></TableHeader><TableBody>
-          {assignments.map((a) => <TableRow key={a.id} className="border-b"><TableCell className="p-2">{a.code} · {a.label}</TableCell><TableCell className="p-2">{a.amount.toLocaleString("fr-FR")}{a.calculation_method === "percent_base" ? "%" : ""}</TableCell><TableCell className="p-2">{a.effective_from}{a.effective_to ? ` → ${a.effective_to}` : " → sans fin"}</TableCell><TableCell className="p-2"><Badge variant={a.active ? "default" : "outline"}>{a.active ? "Active" : "Inactive"}</Badge></TableCell>{canManage && <TableCell className="p-2"><Button type="button" size="sm" variant="outline" onClick={() => editAssignment(a)}>Modifier</Button></TableCell>}</TableRow>)}
+          {assignments.map((a) => <TableRow key={a.id} className="border-b"><TableCell className="p-2">{a.code} · {a.label}</TableCell><TableCell className="p-2">{a.amount.toLocaleString("fr-FR")}{a.calculation_method === "percent_base" ? "%" : ""}</TableCell><TableCell className="p-2">{dateFr(a.effective_from)}{a.effective_to ? ` → ${dateFr(a.effective_to)}` : " → sans fin"}</TableCell><TableCell className="p-2"><Badge variant={a.active ? "default" : "outline"}>{a.active ? "Active" : "Inactive"}</Badge></TableCell>{canManage && <TableCell className="p-2"><Button type="button" size="sm" variant="outline" onClick={() => editAssignment(a)}>Modifier</Button></TableCell>}</TableRow>)}
           {!assignments.length && <TableRow><TableCell colSpan={canManage ? 5 : 4} className="p-4 text-center text-muted-foreground">Aucune rubrique affectée à ce salarié.</TableCell></TableRow>}
         </TableBody></Table>}
       </div>

@@ -27,6 +27,7 @@ import { ExportButtons } from "@/components/ExportButtons";
 import { exportToPDF } from "@/lib/pdf-export";
 import { PayrollRunDialog } from "@/components/PayrollRunDialog";
 import { validatePayrollRunInput } from "@/lib/hr-periods";
+import { dateFr } from "@/lib/document-pdf";
 
 const STATUS_STYLES: Record<string, string> = {
   draft:    "bg-muted text-muted-foreground border-muted",
@@ -211,7 +212,7 @@ export default function PayrollRuns() {
                   {filtered.map((r) => (
                     <TableRow key={r.id} className="border-b border-border/50 hover:bg-muted/20">
                       <TableCell className="px-3 py-2 font-mono text-primary">{r.period}{r.run_kind === "regularization" && <span className="ml-1 font-sans text-[10px] text-muted-foreground">régularisation</span>}</TableCell>
-                      <TableCell className="px-3 py-2 font-mono text-[11px]">{r.pay_date}</TableCell>
+                      <TableCell className="px-3 py-2 font-mono text-[11px]">{dateFr(r.pay_date ?? "")}</TableCell>
                       <TableCell className="px-3 py-2">{r.employee_count}</TableCell>
                       <TableCell className="px-3 py-2 text-right font-mono">{maskAmount(perms, Number(r.gross_total))}</TableCell>
                       <TableCell className="px-3 py-2 text-right font-mono">{maskAmount(perms, Number(r.net_total))}</TableCell>
@@ -248,7 +249,7 @@ export default function PayrollRuns() {
                 <div key={r.id} className="flex items-center justify-between border border-border rounded-md px-3 py-2">
                   <div>
                     <div className="text-xs font-medium">{r.period}{r.run_kind === "regularization" ? " · régularisation" : ""}</div>
-                    <div className="text-[11px] text-muted-foreground font-mono">{r.pay_date}</div>
+                    <div className="text-[11px] text-muted-foreground font-mono">{dateFr(r.pay_date ?? "")}</div>
                   </div>
                   <Badge variant="outline" className={`text-[10px] ${STATUS_STYLES[r.status] ?? STATUS_STYLES.draft}`}>
                     {STATUS_LABEL[r.status] ?? r.status}

@@ -19,6 +19,7 @@ import {
 } from "@/hooks/use-hr-time";
 import { useTenantProfiles } from "@/hooks/use-rbac-data";
 import { hrErrorMessage } from "@/lib/hr-error-message";
+import { dateFr } from "@/lib/document-pdf";
 
 const KIND: Record<HrTimeType["kind"], string> = { absence: "Absence", leave: "Congé", overtime: "Heures supplémentaires" };
 const STATUS: Record<string, [string, "default" | "outline" | "secondary" | "destructive"]> = {
@@ -96,7 +97,7 @@ function RequestsTab({ canSubmit, canDecide }: { canSubmit: boolean; canDecide: 
         <TableHeader><TableRow className="border-b text-muted-foreground"><TableHead className="h-auto p-2">Salarié</TableHead><TableHead className="h-auto p-2">Type</TableHead><TableHead className="h-auto p-2">Période</TableHead><TableHead className="h-auto p-2">Quantité</TableHead><TableHead className="h-auto p-2">Motif</TableHead><TableHead className="h-auto p-2">État</TableHead><TableHead className="h-auto p-2">Paie</TableHead><TableHead className="h-auto p-2">Actions</TableHead></TableRow></TableHeader>
         <TableBody>{(requests.data ?? []).map((r) => <TableRow key={r.id} className="border-b border-border/60 align-top">
           <TableCell className="p-2">{r.matricule} · {r.employee_name}</TableCell><TableCell className="p-2">{r.type_label}</TableCell>
-          <TableCell className="p-2">{r.start_date}{r.end_date !== r.start_date ? ` → ${r.end_date}` : ""}</TableCell>
+          <TableCell className="p-2">{dateFr(r.start_date)}{r.end_date !== r.start_date ? ` → ${dateFr(r.end_date)}` : ""}</TableCell>
           <TableCell className="p-2">{Number(r.quantity).toLocaleString("fr-FR")} {unitLabel(r.unit)}</TableCell>
           <TableCell className="p-2 max-w-[220px]">{r.reason}{r.decision_reason ? <div className="text-muted-foreground">Décision : {r.decision_reason}</div> : null}</TableCell>
           <TableCell className="p-2"><Badge variant={STATUS[r.status][1]}>{STATUS[r.status][0]}</Badge></TableCell>
@@ -205,7 +206,7 @@ function TypesTab({ canManage }: { canManage: boolean }) {
           <TableCell className="p-2"><strong>{t.code}</strong><div>{t.label}</div></TableCell><TableCell className="p-2">{KIND[t.kind]}</TableCell>
           <TableCell className="p-2">{t.unit === "day" ? `Jour · ${t.count_method === "working" ? "ouvrés" : "calendaires"}` : "Heure"}</TableCell>
           <TableCell className="p-2">{t.component_code ? `${t.component_code} · ${t.component_label}` : "—"}</TableCell>
-          <TableCell className="p-2">{t.tracks_balance ? `Oui${t.accrual_per_month ? ` · ${t.accrual_per_month} / mois` : ""}${t.accrual_from ? ` · auto depuis ${t.accrual_from}${t.accrual_prorata ? " (prorata)" : ""}` : ""}${t.allow_negative_balance ? " · négatif admis" : ""}` : "Non"}
+          <TableCell className="p-2">{t.tracks_balance ? `Oui${t.accrual_per_month ? ` · ${t.accrual_per_month} / mois` : ""}${t.accrual_from ? ` · auto depuis ${dateFr(t.accrual_from)}${t.accrual_prorata ? " (prorata)" : ""}` : ""}${t.allow_negative_balance ? " · négatif admis" : ""}` : "Non"}
             <div className="text-[10px] text-muted-foreground">{APPROVAL[t.approval_mode ?? "officer"]}{t.self_service ? " · libre-service" : ""}{t.include_public_holidays ? " · fériés comptés" : ""}</div></TableCell>
           <TableCell className="p-2"><Badge variant={t.active ? "default" : "outline"}>{t.active ? "Actif" : "Inactif"}</Badge></TableCell>
           {canManage && <TableCell className="p-2"><Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setForm({ ...t })}>Modifier</Button></TableCell>}

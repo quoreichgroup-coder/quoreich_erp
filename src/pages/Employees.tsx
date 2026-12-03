@@ -57,14 +57,11 @@ export default function Employees() {
     code ? (hrRefs.data ?? []).find((r) => r.kind === kind && r.code === code)?.label ?? code : null;
 
   const filtered = employees.filter((e) => {
-    if (!q.trim()) return true;
-    const s = q.toLowerCase();
-    return (
-      e.matricule.toLowerCase().includes(s) ||
-      e.first_name.toLowerCase().includes(s) ||
-      e.last_name.toLowerCase().includes(s) ||
-      (labelOf("department", e.department) ?? "").toLowerCase().includes(s)
-    );
+    const s = q.trim().toLowerCase().replace(/\s+/g, " ");
+    if (!s) return true;
+    // The full name is searched in both orders: the list and the other HR screens display « Prénom Nom ».
+    return [e.matricule, `${e.first_name} ${e.last_name}`, `${e.last_name} ${e.first_name}`, labelOf("department", e.department) ?? ""]
+      .some((text) => text.toLowerCase().includes(s));
   });
 
   const startCreate = () => {

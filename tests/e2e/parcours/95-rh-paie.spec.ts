@@ -6,7 +6,9 @@ import { pageApprobateur } from "./actions";
  * RH et paie (V80–V102) : règles de paie de la société saisies puis confirmées ; référentiels (contrat, service)
  * gérés dans Paramètres RH ; salarié créé avec des valeurs du référentiel (libellés affichés, devise des règles
  * de paie) ; cycle de paie créé, lignes générées, approuvé par le second membre (le préparateur ne peut pas
- * approuver son propre cycle), puis comptabilisé. Une période lointaine unique par passage.
+ * approuver son propre cycle), puis comptabilisé ; enfin payé (V154) : format de fichier bancaire, lot de virement
+ * préparé, approuvé par le second membre, fichier téléchargé, retour bancaire, lot clôturé. Une période lointaine
+ * unique par passage.
  */
 test.skip(!identifiants(), "identifiants du compte de test absents");
 
@@ -83,6 +85,7 @@ test("RH et paie : règles confirmées, référentiels, salarié, cycle approuv�
   await d.getByLabel("Nom *", { exact: true }).fill(nom);
   await d.getByLabel("Service").selectOption({ label: "Finance E2E" });
   await d.getByLabel(/Salaire de base \(XOF\)/).fill("300000");
+  await d.getByLabel("Compte bancaire").fill("BF042 01001 000123456789 25");
   await d.getByRole("button", { name: "Enregistrer" }).click();
   await expect(page.locator("[data-sonner-toast]").filter({ hasText: "Employé enregistré" }).first()).toBeVisible();
   const ligne = page.locator("tr").filter({ hasText: nom });
@@ -137,6 +140,54 @@ test("RH et paie : règles confirmées, référentiels, salarié, cycle approuv�
   await expect(bulletin).toBeVisible();
   const [pdf] = await Promise.all([page.waitForEvent("download"), bulletin.getByRole("button", { name: "PDF" }).click()]);
   expect(pdf.suggestedFilename()).toMatch(/\.pdf$/);
+
+  obs.etape("paiement : format de fichier bancaire");
+  await page.goto("/hr/payments");
+  await page.getByRole("tab", { name: "Formats de fichier bancaire" }).click();
+  const fmt = `Format E2E ${RUN}`;
+  await page.getByLabel("Code du format").fill(`vir-${RUN.toLowerCase()}`);
+  await page.getByLabel("Libellé du format").fill(fmt);
+  await page.getByRole("button", { name: "Ajouter le format" }).click();
+  await expect(page.getByRole("table", { name: "Formats de fichier bancaire" }).getByRole("row").filter({ hasText: fmt })).toHaveCount(1);
+
+  obs.etape("lot de virement préparé par l'auteur");
+  await page.goto("/hr/payments");
+  await page.getByRole("tab", { name: "Lots de virement" }).click();
+  const cycles = page.getByLabel("Cycle comptabilisé");
+  await cycles.selectOption(await cycles.locator("option", { hasText: new RegExp(`^${periode} `) }).getAttribute("value") ?? "");
+  const payeur = page.getByLabel("Compte bancaire payeur");
+  await payeur.selectOption(await payeur.locator("option").nth(1).getAttribute("value") ?? "");
+  await page.getByLabel("Format de fichier").selectOption({ label: fmt });
+  await page.getByLabel("Référence (facultative)").fill(`VIR ${RUN}`);
+  await page.getByRole("button", { name: "Préparer le lot" }).click();
+  const lot = page.locator("article").filter({ hasText: fmt }).first();
+  await expect(lot).toBeVisible();
+  await expect(lot).toContainText("En préparation");
+  await expect(lot).toContainText("BF042 01001 000123456789 25");
+
+  obs.etape("approbation du lot par le second membre");
+  {
+    const { ctx, page: pa } = await pageApprobateur(browser, baseURL);
+    await pa.goto("/hr/payments");
+    const l = pa.locator("article").filter({ hasText: fmt }).first();
+    await l.getByRole("button", { name: "Approuver le lot" }).click();
+    await expect(l).toContainText("Approuvé");
+    await ctx.close();
+  }
+
+  obs.etape("fichier bancaire téléchargé par l'auteur");
+  await page.reload();
+  await page.getByRole("tab", { name: "Lots de virement" }).click();
+  const [fichier] = await Promise.all([page.waitForEvent("download"),
+    lot.getByRole("button", { name: "Générer et télécharger le fichier" }).click()]);
+  expect(fichier.suggestedFilename()).toMatch(/\.(csv|txt)$/);
+  await expect(lot).toContainText("Émis à la banque");
+
+  obs.etape("retour bancaire : ligne payée, lot clôturé");
+  await lot.getByRole("button", { name: "Tout marquer payé" }).click();
+  await lot.getByRole("button", { name: "Enregistrer les retours" }).click();
+  await expect(lot).toContainText("Clôturé");
+  await expect(lot).toContainText("Payé");
 
   await obs.joindre(testInfo);
   expect(obs.inattendus(), JSON.stringify(obs.inattendus(), null, 1)).toEqual([]);

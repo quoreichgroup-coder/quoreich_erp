@@ -54,6 +54,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useMyAccess } from "@/hooks/use-my-access";
 import { useTransferHrTimeToPayroll } from "@/hooks/use-hr-time";
+import { dateFr } from "@/lib/document-pdf";
 
 const STATUS_META: Record<string, { label: string; cls: string }> = {
   draft:    { label: "Brouillon",                cls: "bg-muted text-muted-foreground border-muted" },
@@ -228,7 +229,7 @@ export function PayrollRunDialog({
           <TabsContent value="details" className="space-y-3 mt-3">
             <div className="grid grid-cols-2 gap-3 text-xs">
               <Info label="Période" value={run.period} mono />
-              <Info label="Date de paie" value={run.pay_date} mono />
+              <Info label="Date de paie" value={dateFr(run.pay_date ?? "")} mono />
               <Info label="Effectif" value={String(run.employee_count)} />
               <Info label="Pays / règles" value={run.payroll_country_code ? `${run.payroll_country_code} · photographie enregistrée` : "Non configuré"} />
               <Info label="Brut" value={`${maskAmount(perms, +run.gross_total)} ${run.payroll_currency_code ?? "—"}`} />
@@ -639,7 +640,7 @@ export function PayrollRunDialog({
             exportToPDF<PayrollLine>({
               filename: `payroll-${run.period}-lines`,
               title: `Lignes de paie — ${run.period}`,
-              subtitle: `Date paie ${run.pay_date} · Devise ${run.payroll_currency_code ?? "inconnue"} · Statut ${meta.label} · ${lines.length} ligne(s)`,
+              subtitle: `Date paie ${dateFr(run.pay_date ?? "")} · Devise ${run.payroll_currency_code ?? "inconnue"} · Statut ${meta.label} · ${lines.length} ligne(s)`,
               columns: [
                 { key: "employee", header: "Employé", format: (r) => r.employee ? `${r.employee.first_name} ${r.employee.last_name} · ${r.employee.matricule}` : "Salarié historique introuvable" },
                 { key: "currency", header: "Devise", format: () => run.payroll_currency_code ?? "Devise non enregistrée" },

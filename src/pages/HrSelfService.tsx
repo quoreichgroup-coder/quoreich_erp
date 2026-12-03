@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useCancelMyTimeRequest, useDecideHrTimeRequest, useHrSelfService, useSubmitMyTimeRequest } from "@/hooks/use-hr-time";
 import { hrErrorMessage } from "@/lib/hr-error-message";
+import { dateFr } from "@/lib/document-pdf";
 
 const STATUS: Record<string, [string, "default" | "outline" | "secondary" | "destructive"]> = {
   pending: ["En attente", "outline"], approved: ["Approuvée", "default"], rejected: ["Rejetée", "destructive"], cancelled: ["Annulée", "secondary"],
@@ -62,7 +63,7 @@ export default function HrSelfService() {
           <Table aria-label="Mes demandes de temps et absences" mobileColumns={[{ label: "Type", kind: "primary" }, { label: "Période" }, { label: "Quantité" }, { label: "État" }, { label: "Action", kind: "actions" }]} className="w-full text-left text-xs md:min-w-[28rem]"><TableHeader><TableRow className="border-b text-muted-foreground"><TableHead className="h-auto p-2">Type</TableHead><TableHead className="h-auto p-2">Période</TableHead><TableHead className="h-auto p-2">Quantité</TableHead><TableHead className="h-auto p-2">État</TableHead><TableHead className="h-auto p-2">Action</TableHead></TableRow></TableHeader>
             <TableBody>{data.requests.map((r) => <TableRow key={r.id} className="border-b border-border/60">
               <TableCell className="p-2">{r.type_label}<div className="text-muted-foreground">{r.reason}{r.decision_reason ? ` · ${r.decision_reason}` : ""}</div></TableCell>
-              <TableCell className="p-2">{r.start_date}{r.end_date !== r.start_date ? ` → ${r.end_date}` : ""}</TableCell>
+              <TableCell className="p-2">{dateFr(r.start_date)}{r.end_date !== r.start_date ? ` → ${dateFr(r.end_date)}` : ""}</TableCell>
               <TableCell className="p-2">{Number(r.quantity).toLocaleString("fr-FR")} {unitLabel(r.unit)}</TableCell>
               <TableCell className="p-2"><Badge variant={STATUS[r.status][1]}>{STATUS[r.status][0]}</Badge>{r.transferred ? <div className="text-[10px] text-muted-foreground">transmise à la paie</div> : null}</TableCell>
               <TableCell className="p-2">{(r.status === "pending" || r.status === "approved") && !r.transferred && <div className="flex gap-1 flex-wrap">
@@ -78,7 +79,7 @@ export default function HrSelfService() {
         {data && data.to_approve.length > 0 && <section className="space-y-2 rounded-md border border-border bg-card p-3">
           <h2 className="text-sm font-semibold">À approuver ({data.to_approve.length})</h2>
           {data.to_approve.map((r) => <div key={r.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-2 text-xs">
-            <span>{r.matricule} · {r.employee_name} — {r.type_label} du {r.start_date} au {r.end_date} ({Number(r.quantity).toLocaleString("fr-FR")} {unitLabel(r.unit)}) · {r.reason}</span>
+            <span>{r.matricule} · {r.employee_name} — {r.type_label} du {dateFr(r.start_date)} au {dateFr(r.end_date)} ({Number(r.quantity).toLocaleString("fr-FR")} {unitLabel(r.unit)}) · {r.reason}</span>
             <span className="flex gap-1 flex-wrap">
               <Input aria-label={`Motif de décision ${r.id}`} placeholder="Motif (rejet)" className="h-7 w-36 text-xs max-w-full" value={motifs[r.id] ?? ""}
                 onChange={(e) => setMotifs((m) => ({ ...m, [r.id]: e.target.value }))} />

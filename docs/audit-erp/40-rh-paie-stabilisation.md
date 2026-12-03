@@ -65,3 +65,33 @@ Tests : `hr-employee-import.test.ts`, `HrEmployeeImportDialog.test.tsx`.
 Constat : un fichier de 15 salariés citait 7 services et 14 postes absents des référentiels ; les saisir un à un contredisait la règle de simplicité.
 Ajout : la fenêtre d'import liste les contrats / services / postes absents (une fois chacun, références inactives non réactivées) et propose « Créer les N références manquantes » aux détenteurs de `hr.manage_movement_settings` ; sans ce droit, elle nomme le droit. Création par `save_hr_movement_reference` (un appel contrôlé par valeur, code dérivé du libellé, jamais un code existant : la base fait un upsert sur le code), arrêt au premier refus avec le nombre déjà créé. Aucune migration.
 Tests : `hr-employee-import.test.ts`, `HrEmployeeImportDialog.test.tsx`, parcours sur site 108 (service et poste nouveaux créés puis salarié importé).
+
+## Revue complète du 3 déc. 2026 (consigne `docs/impove/QERP_Audit_RH_Paie_Prompt.md`, référence Sage Paie & RH i7)
+
+| # | Défaut | Correction | Preuve |
+|---|---|---|---|
+| D12 | Liste des salariés : la recherche du nom complet (« Awa Diallo », « Diallo Awa ») ne trouvait rien ; seuls le prénom ou le nom seuls marchaient. | Recherche sur « Prénom Nom » et « Nom Prénom », espaces normalisés. | `Employees.test.tsx`, parcours 95 / 110 |
+| D13 | Dates affichées en AAAA-MM-JJ dans quinze endroits (demandes d'absence, libre-service, cycles, date de paie, bulletin, lots de virement, versions de règles, rubriques, mouvements, tableau de bord). | `dateFr` (JJ/MM/AAAA) à l'affichage ; champs de saisie inchangés. | Vitest RH, `PayrollRuleVersionsPanel.test.tsx`, parcours 108 |
+
+Parcours sur site ajoutés ou étendus (tous verts deux fois de suite, aucun incident) :
+- `109-rh-tour-des-ecrans` : les 10 pages et 13 onglets RH sans erreur ; fenêtres (fiche salarié création / modification,
+  import, mouvements, rubriques, nouveau cycle, cycle, bulletin) entièrement visibles, sans défilement horizontal, dernier
+  bouton atteignable, à 390 × 844, 768 × 1024 et 1366 × 768.
+- `110-rh-conges-et-virements` : type de congé à solde, solde ajusté, demande de deux jours ouvrés, approbation par le
+  second membre, solde diminué.
+- `95-rh-paie` étendu au paiement (V154) : format de fichier bancaire, lot préparé, approuvé par le second membre,
+  fichier téléchargé, retour bancaire, lot clôturé.
+
+Constat soumis au propriétaire (non corrigé, décision métier) :
+- **Lot de virement tout ou rien** (`create_payroll_payment_batch`) : un seul salarié payé sans coordonnées bancaires
+  bloque le lot de tout le cycle. Les salariés payés en espèces ou par mobile money ne peuvent donc pas être exclus.
+  Sage Paie & RH gère un **mode de règlement par salarié** (virement, chèque, espèces) et ne met au fichier bancaire que
+  les virements. Recommandation : mode de règlement par salarié, lot limité aux virements, autres modes soldés par un
+  règlement de caisse.
+
+Reste de la consigne (vérifié dans le schéma le 3 déc.) :
+- P2 : simulation et journal d'import côté serveur (l'aperçu contrôle déjà doublons, référentiels et devise) ; historique
+  avant / après des rubriques (les barèmes sont versionnés depuis V149) ; pièces jointes sur salariés et mouvements
+  (`attachment_doc_info` ne les connaît pas) ; analytique et jeux de comptes dans l'écriture de paie (`post_payroll_run`
+  n'impute aucun axe).
+- P3 : déclarations CNSS / IUTS, cumuls annuels sur le bulletin, autre pays que BF.

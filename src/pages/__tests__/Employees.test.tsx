@@ -35,6 +35,11 @@ describe("Employees page", () => {
     fireEvent.change(screen.getByPlaceholderText("Rechercher…"), { target: { value: "dial" } });
     expect(screen.getAllByText(/Diallo/).length).toBeGreaterThan(0);
     expect(screen.queryByText(/Kaboré/)).toBeNull();
+    for (const nomComplet of ["Awa Diallo", "diallo awa", "  Awa   Diallo "]) {
+      fireEvent.change(screen.getByPlaceholderText("Rechercher…"), { target: { value: nomComplet } });
+      expect(screen.getAllByText(/Diallo/).length, nomComplet).toBeGreaterThan(0);
+      expect(screen.queryByText(/Kaboré/)).toBeNull();
+    }
     state.employees = [];
   });
 

@@ -18,6 +18,7 @@ import {
   useRecordPaymentResults, useSaveBankFileProfile, type BankFileProfile, type PaymentBatch,
 } from "@/hooks/use-hr-payments";
 import { hrErrorMessage } from "@/lib/hr-error-message";
+import { dateFr } from "@/lib/document-pdf";
 
 const STATUS: Record<string, [string, "default" | "outline" | "secondary" | "destructive"]> = {
   draft: ["En préparation", "outline"], approved: ["Approuvé", "secondary"], sent: ["Émis à la banque", "default"], closed: ["Clôturé", "default"],
@@ -95,7 +96,7 @@ function BatchCard({ batch: b, canPrepare, canApprove }: { batch: PaymentBatch; 
   const valid = chosen.length > 0 && chosen.every(([, d]) => d.status === "paid" || d.reason.trim().length >= 3);
   return <article className="space-y-2 rounded-md border border-border bg-card p-3 text-xs">
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <div><strong className="font-mono">{b.batch_number}</strong> · paie {b.period} · {b.bank_account_name} · {b.profile_label} · paiement le {b.payment_date}
+      <div><strong className="font-mono">{b.batch_number}</strong> · paie {b.period} · {b.bank_account_name} · {b.profile_label} · paiement le {dateFr(b.payment_date)}
         <div className="text-muted-foreground">{b.line_count} ligne(s) · {money(b.total_amount, b.currency)}{b.file_sha256 ? ` · fichier ${b.file_name} (SHA-256 ${b.file_sha256.slice(0, 12)}…)` : ""}{b.cancelled_reason ? ` · annulé : ${b.cancelled_reason}` : ""}</div></div>
       <Badge variant={STATUS[b.status][1]}>{STATUS[b.status][0]}</Badge>
     </div>

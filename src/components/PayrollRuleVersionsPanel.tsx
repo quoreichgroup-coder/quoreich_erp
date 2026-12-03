@@ -12,6 +12,7 @@ import {
 } from "@/hooks/use-payroll-rules";
 import { hrErrorMessage } from "@/lib/hr-error-message";
 import { payrollRuleDraftIssues } from "@/lib/payroll-rule-draft";
+import { dateFr } from "@/lib/document-pdf";
 
 const STATUS: Record<string, [string, "default" | "outline" | "secondary"]> = {
   draft: ["Brouillon", "outline"], validated: ["Validée", "default"], archived: ["Archivée", "secondary"],
@@ -118,7 +119,7 @@ export function PayrollRuleVersionsPanel() {
           <TableHeader><TableRow className="border-b text-muted-foreground"><TableHead className="h-auto p-2">Date d’effet</TableHead><TableHead className="h-auto p-2">Pays / devise</TableHead><TableHead className="h-auto p-2">Cotisations</TableHead><TableHead className="h-auto p-2">Source</TableHead><TableHead className="h-auto p-2">État</TableHead><TableHead className="h-auto p-2">Actions</TableHead></TableRow></TableHeader>
           <TableBody>
             {rows.map((v) => <TableRow key={v.id} className="border-b border-border/60 align-top">
-              <TableCell className="p-2 font-medium">{v.effective_from}</TableCell>
+              <TableCell className="p-2 font-medium">{dateFr(v.effective_from)}</TableCell>
               <TableCell className="p-2">{v.country_code} · {v.currency_code}</TableCell>
               <TableCell className="p-2">{v.contributions.map((c) => `${c.code} ${Number(c.employee_rate_pct)} % / ${Number(c.employer_rate_pct)} %`).join(" · ") || "Aucune"}</TableCell>
               <TableCell className="p-2 max-w-[260px]">{v.reference || "—"}{v.archive_reason ? <div className="text-muted-foreground">Archivée : {v.archive_reason}</div> : null}
