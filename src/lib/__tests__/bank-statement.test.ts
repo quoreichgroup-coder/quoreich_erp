@@ -27,3 +27,32 @@ describe("relevé bancaire", () => {
     expect(missingStatementColumns({ label: "Libellé" })).toEqual(["Date", "Montant (ou Débit / Crédit)"]);
   });
 });
+
+describe("soldes lus dans le relevé (moins de saisie)", () => {
+  it("colonne « Solde » courante : solde initial et final déduits, même si la banque trie du plus récent au plus ancien", () => {
+    const m = detectStatementColumns(["Date", "Libellé", "Montant", "Solde"]);
+    expect(m.balance).toBe("Solde");
+    const records = [
+      { Date: "30/11/2026", Libellé: "Commission", Montant: "-15 750", Solde: "125 450 300" },
+      { Date: "11/11/2026", Libellé: "Virement reçu", Montant: "25 466 050", Solde: "125 466 050" },
+    ];
+    expect(readStatementLines(records, m).balances).toEqual({ opening: 100_000_000, closing: 125_450_300 });
+  });
+
+  it("lignes « Ancien solde » / « Nouveau solde » sans date", () => {
+    const m = detectStatementColumns(["Date", "Libellé", "Débit", "Crédit"]);
+    const records = [
+      { Date: "", Libellé: "Ancien solde au 31/10/2026", Débit: "", Crédit: "100 000 000" },
+      { Date: "11/11/2026", Libellé: "Virement reçu", Débit: "", Crédit: "4 000 000" },
+      { Date: "", Libellé: "Nouveau solde au 30/11/2026", Débit: "", Crédit: "104 000 000" },
+    ];
+    const r = readStatementLines(records, m);
+    expect(r.lines).toHaveLength(1);
+    expect(r.balances).toEqual({ opening: 100_000_000, closing: 104_000_000 });
+  });
+
+  it("sans solde dans le fichier : rien d'inventé", () => {
+    const m = detectStatementColumns(["Date", "Libellé", "Montant"]);
+    expect(readStatementLines([{ Date: "11/11/2026", Libellé: "Virement", Montant: "10" }], m).balances).toEqual({});
+  });
+});

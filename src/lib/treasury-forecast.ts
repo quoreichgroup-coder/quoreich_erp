@@ -69,3 +69,67 @@ export function summarizeForecasts(rows: ReadonlyArray<StoredForecast>, today: s
   }
   return { ins, outs };
 }
+
+/* ── Import et export des prévisions (modèle = export : on ré-importe ce qu'on a exporté) ── */
+
+export const FORECAST_FILE_COLUMNS = ["Semaine du", "Catégorie", "Sens", "Prévu", "Réalisé", "Notes"] as const;
+
+const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s*\(.*\)\s*$/, "").trim();
+const HEADERS: Record<"week" | "category" | "direction" | "amount" | "inflow" | "outflow" | "notes", string[]> = {
+  week: ["semaine du", "semaine", "date", "week", "week start"],
+  category: ["categorie", "category", "libelle", "rubrique"],
+  direction: ["sens", "type", "direction"],
+  amount: ["prevu", "montant", "montant prevu", "amount", "forecast"],
+  inflow: ["encaissement", "encaissements", "entree", "entrees", "inflow"],
+  outflow: ["decaissement", "decaissements", "sortie", "sorties", "outflow"],
+  notes: ["notes", "note", "commentaire", "observations"],
+};
+
+/** Date du fichier (JJ/MM/AAAA, AAAA-MM-JJ, numéro de série Excel) vers AAAA-MM-JJ, ou "" si illisible. */
+function fileDate(raw: string): string {
+  const s = raw.trim();
+  let m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+  m = s.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/);
+  if (m) return `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
+  if (/^\d{5}$/.test(s)) { const d = new Date(Date.UTC(1899, 11, 30) + Number(s) * 86_400_000); return d.toISOString().slice(0, 10); }
+  return "";
+}
+
+function fileDirection(raw: string): "inflow" | "outflow" | "" {
+  const s = norm(raw);
+  if (/^(encaissement|entree|recette|inflow|in|\+)/.test(s)) return "inflow";
+  if (/^(decaissement|sortie|depense|outflow|out|-)/.test(s)) return "outflow";
+  return "";
+}
+
+export type ForecastImportRow = { line: number; week_start: string; category: string; direction: "inflow" | "outflow"; amount_forecast: number; notes: string | null };
+
+/**
+ * Lignes d'un fichier de prévisions → prévisions à créer. Colonnes reconnues sans casse ni accents (français, anglais) ;
+ * le sens vient de la colonne « Sens », sinon de colonnes Encaissement / Décaissement, sinon du signe du montant.
+ * Tout ou rien côté écran : chaque ligne fautive est listée avec son numéro (ligne 2 = première ligne de données).
+ */
+export function forecastImportRows(headers: string[], records: Record<string, string>[]): { rows: ForecastImportRow[]; errors: string[]; missing: string[] } {
+  const find = (k: keyof typeof HEADERS) => headers.find((h) => HEADERS[k].includes(norm(h)));
+  const col = { week: find("week"), category: find("category"), direction: find("direction"), amount: find("amount"), inflow: find("inflow"), outflow: find("outflow"), notes: find("notes") };
+  const missing = [!col.week && "Semaine du", !col.category && "Catégorie", !col.amount && !col.inflow && !col.outflow && "Prévu"].filter(Boolean) as string[];
+  if (missing.length) return { rows: [], errors: [], missing };
+  const rows: ForecastImportRow[] = [];
+  const errors: string[] = [];
+  records.forEach((r, i) => {
+    const line = i + 2;
+    const get = (c?: string) => (c ? String(r[c] ?? "").trim() : "");
+    if (Object.values(r).every((v) => !String(v ?? "").trim())) return;
+    let direction = fileDirection(get(col.direction));
+    let amount = get(col.amount);
+    if (!amount && (get(col.inflow) || get(col.outflow))) { direction = get(col.inflow) ? "inflow" : "outflow"; amount = get(col.inflow) || get(col.outflow); }
+    if (amount.startsWith("-")) { amount = amount.slice(1); if (!direction) direction = "outflow"; }
+    else if (!direction && amount) direction = "inflow";
+    const week = fileDate(get(col.week));
+    const issue = forecastIssue({ week, category: get(col.category), direction, amount });
+    if (issue) { errors.push(`Ligne ${line} : ${issue}`); return; }
+    rows.push({ line, week_start: mondayOf(week), category: get(col.category), direction: direction as "inflow" | "outflow", amount_forecast: parseAmount(amount), notes: get(col.notes) || null });
+  });
+  return { rows, errors, missing };
+}

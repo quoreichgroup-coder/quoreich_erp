@@ -163,6 +163,8 @@ class SchemaMigrationIT {
       Set.of(
           // V175 — ventilation analytique de la paie par salarié.
           "employee_analytics", "hr_import_runs", "hr_payroll_component_history",
+          // V176 — règles d'affectation des lignes de relevé (préconfigurées par référentiel).
+          "bank_statement_rule_defaults", "bank_statement_rules",
           // V162 — configurable subledger transfer.
           "gl_transfer_modules", "gl_transfer_sources", "gl_transfer_settings", "gl_transfer_links",
           // V161 — resumable company setup (existing companies retain their access).
@@ -327,6 +329,8 @@ class SchemaMigrationIT {
       Set.of(
           // V175 — ventilation analytique du salarié (lecture, remplacement).
           "get_employee_analytics", "set_employee_analytics", "simulate_hr_employee_import", "log_hr_payroll_component_change",
+          // V176 — règles d'affectation des lignes de relevé.
+          "guard_bank_statement_rule", "bank_rule_text", "ensure_bank_statement_rules", "bank_statement_rule_matches", "apply_bank_statement_rules",
           // V166 — depot locks, traceable transfers, receipt layers and historical inventory closes.
           "lock_inventory_scope", "inventory_transfer_pair", "capitalize_inventory_receipt_layers", "inventory_month_end_snapshot", "resolve_inventory_outbound_warehouse",
           // V164 — validation des prévisions avant chaque écriture.
@@ -740,6 +744,8 @@ class SchemaMigrationIT {
           "employee_analytics/Lecture société", "hr_import_runs/Lecture RH", "hr_payroll_component_history/Lecture paie",
           // V174 — pièces jointes du dossier salarié lues seulement avec un droit RH (politique restrictive).
           "document_attachments/Pièces jointes RH : droit RH",
+          // V176
+          "bank_statement_rule_defaults/Lecture", "bank_statement_rules/Lecture société", "bank_statement_rules/Paramétrage habilité",
           "gl_transfer_modules/Lecture", "gl_transfer_sources/Lecture", "gl_transfer_links/Lecture société",
           "gl_transfer_settings/Lecture société", "gl_transfer_settings/Paramétrage habilité",
           "company_setup/company_setup_read",
@@ -1053,6 +1059,7 @@ class SchemaMigrationIT {
   /** V19 — contrôle analytique à la comptabilisation et gardes des imputations. */
   private static final Set<String> DECLENCHEURS_AJOUTES =
       Set.of(
+          "bank_statement_rules/trg_guard_bank_statement_rule",
           "gl_transfer_settings/trg_guard_gl_transfer_settings", "journal_entries/trg_zzz_defer_gl_transfer",
           "period_locks/trg_gl_pending_close", "fiscal_years/trg_gl_pending_year_close",
           "tenants/trg_company_setup",

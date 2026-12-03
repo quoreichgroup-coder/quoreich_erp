@@ -115,8 +115,7 @@ test("CRM et ventes : opportunité, devis, commande, références et exports", a
   await vue.getByRole("button", { name: "Exporter", exact: true }).click();
   await page.getByTestId("btn-document-csv").click();
   expect((await devisCsv).suggestedFilename()).toMatch(/^devis-.*\.csv$/);
-  const devisPdf = page.waitForEvent("download");
-  await downloadDocumentPreview(page, vue.getByTestId("btn-document-pdf"));
+  const devisPdf = downloadDocumentPreview(page, vue.getByTestId("btn-document-pdf")); // fichier du lien « Télécharger le PDF », pas celui du cadre d\'aperçu
   await verifierPdf(await devisPdf, /^devis-.*\.pdf$/);
   await page.keyboard.press("Escape");
   await expect(vue).toBeHidden();
@@ -154,14 +153,15 @@ test("CRM et ventes : opportunité, devis, commande, références et exports", a
   await orderRow.getByRole("button", { name: "Livrer" }).click();
   dialog = page.getByRole("dialog");
   // Commande issue du devis : deux lignes ; la livraison propose le reste à livrer de chacune.
-  await expect(dialog.locator('input[type="number"]')).toHaveCount(2);
+  await expect(dialog.locator('input[id^="deliver-qty-"]')).toHaveCount(2);
   await dialog.getByRole("button", { name: "Livrer" }).click();
   await expect(dialog).toBeHidden();
   await page.getByRole("tab", { name: /^Livraisons/ }).click();
   const deliveryRow = page.getByRole("row").filter({ hasText: client });
   await expect(deliveryRow).toContainText(client);
   await expect(deliveryRow).toContainText("Terminée");
-  await expect(deliveryRow).toContainText("Facturé");
+  // Livraison facturée : un lien mène à sa facture (pièces chaînées, bandeau « Prochaine étape »).
+  await expect(deliveryRow.getByRole("link", { name: "Ouvrir la facture" })).toBeVisible();
   const deliveryCsv = page.waitForEvent("download");
   await page.getByRole("button", { name: /Exporter l'onglet deliveries en CSV/ }).click();
   await verifierCsv(await deliveryCsv, /deliveries-.*\.csv/, client);
@@ -211,8 +211,7 @@ test("CRM et ventes : opportunité, devis, commande, références et exports", a
   await ligneRetour.click();
   const vueRetour = page.getByRole("dialog", { name: /^Retour RET-/ });
   await expect(vueRetour.getByRole("region", { name: "Lignes", exact: true })).not.toContainText("Aucune ligne");
-  const retourPdf = page.waitForEvent("download");
-  await downloadDocumentPreview(page, vueRetour.getByTestId("btn-document-pdf"));
+  const retourPdf = downloadDocumentPreview(page, vueRetour.getByTestId("btn-document-pdf")); // fichier du lien « Télécharger le PDF », pas celui du cadre d\'aperçu
   await verifierPdf(await retourPdf, /^retour-.*\.pdf$/);
   await page.keyboard.press("Escape");
 

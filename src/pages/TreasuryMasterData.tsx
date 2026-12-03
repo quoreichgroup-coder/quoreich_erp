@@ -8,6 +8,9 @@ import { Breadcrumb } from "@/components/Breadcrumb";
 import { GuidanceBanner } from "@/components/GuidanceBanner";
 import { StatusBadge } from "@/components/StatusBadge";
 import { ExportButtons } from "@/components/ExportButtons";
+import { BulkBar, BulkButton, SelectAllHead, SelectCell, useBulkRun, useSelection } from "@/components/BulkSelection";
+import { ExportMenu } from "@/components/ExportMenu";
+import { exportTable } from "@/lib/table-export";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -15,8 +18,8 @@ import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useGLAccounts } from "@/hooks/use-gl-data";
 import { useMyAccess } from "@/hooks/use-my-access";
-import { useSaveTreasuryAccount, useSetDefaultTreasuryAccount, useTreasuryAccounts, type TreasuryAccountInput } from "@/hooks/use-treasury-accounts";
-import { KIND_HINT, KIND_LABEL, validateTreasuryAccount, type TreasuryAccount, type TreasuryKind } from "@/lib/treasury-accounts";
+import { setTreasuryAccountActive, useSaveTreasuryAccount, useSetDefaultTreasuryAccount, useTreasuryAccounts, type TreasuryAccountInput } from "@/hooks/use-treasury-accounts";
+import { KIND_HINT, KIND_LABEL, suggestTreasuryGl, validateTreasuryAccount, type TreasuryAccount, type TreasuryKind } from "@/lib/treasury-accounts";
 
 /*
  * Trésorerie → Données de base (V70) : comptes de trésorerie réels — banque, caisse, mobile money —,
@@ -35,10 +38,21 @@ export default function TreasuryMasterData() {
   const [edit, setEdit] = useState<TreasuryAccount | "new" | null>(null);
   const glCode = (id: string | null) => gl.find((g: any) => g.id === id);
 
-  const rows = accounts.map((a) => ({
+  const sel = useSelection<TreasuryAccount>(accounts, (a) => a.id);
+  const bulk = useBulkRun();
+  const toDeactivate = sel.chosen.filter((a) => a.is_active);
+  const toReactivate = sel.chosen.filter((a) => !a.is_active);
+  const setActive = (list: TreasuryAccount[], active: boolean) => bulk.mutate({
+    ids: list.map((a) => a.id), run: (id) => setTreasuryAccountActive(id, active), done: active ? "compte(s) réactivé(s)" : "compte(s) désactivé(s)",
+    invalidate: ["treasury-accounts", "bank-accounts", "treasury-kpis"] }, { onSuccess: () => sel.clear() });
+  const rowOf = (a: TreasuryAccount) => ({
     nom: a.name, type: KIND_LABEL[a.account_type], banque: a.bank_name ?? "", numero: a.account_number ?? "", devise: a.currency,
     compte: glCode(a.gl_account_id)?.code ?? "", ouverture: a.opening_balance, solde: a.balance, defaut: a.is_default ? "oui" : "non", actif: a.is_active ? "oui" : "non",
-  }));
+  });
+  const rows = accounts.map(rowOf);
+  const exportColumns = [{ key: "nom", header: "Nom" }, { key: "type", header: "Type" }, { key: "banque", header: "Banque / opérateur" }, { key: "numero", header: "Numéro / IBAN" },
+    { key: "devise", header: "Devise" }, { key: "compte", header: "Compte comptable" }, { key: "ouverture", header: "Solde d'ouverture" }, { key: "solde", header: "Solde" },
+    { key: "defaut", header: "Par défaut" }, { key: "actif", header: "Actif" }] as { key: keyof ReturnType<typeof rowOf>; header: string }[];
 
   return (
     <PageShell>
@@ -55,15 +69,22 @@ export default function TreasuryMasterData() {
       {error && <p className="text-xs text-destructive" role="alert">{(error as Error).message}</p>}
       {isLoading ? <div className="flex justify-center py-10"><Loader2 className="w-5 h-5 animate-spin text-muted-foreground" /></div> : (
         <div className="card-elevated overflow-x-auto">
-          <Table aria-label="Treasury Master Data" className="w-full text-xs" data-testid="treasury-accounts">
+          <BulkBar count={sel.chosen.length} onClear={sel.clear} testId="bulk-bar-treasury-accounts">
+            <ExportMenu size="sm" variant="outline" className="h-7 text-xs" onPick={(f) => exportTable(f, sel.chosen.map(rowOf), exportColumns, "comptes-de-tresorerie-selection", "Comptes de trésorerie")}>Exporter</ExportMenu>
+            {canManage && <BulkButton count={toDeactivate.length} label="Désactiver" disabled={bulk.isPending} onClick={() => setActive(toDeactivate, false)} />}
+            {canManage && <BulkButton count={toReactivate.length} label="Réactiver" disabled={bulk.isPending} onClick={() => setActive(toReactivate, true)} />}
+          </BulkBar>
+          <Table aria-label="Comptes de trésorerie" className="w-full text-xs" data-testid="treasury-accounts">
             <thead><tr className="bg-muted/30 text-muted-foreground">
+              <SelectAllHead sel={sel} pageIds={accounts.map((a) => a.id)} label="Sélectionner tous les comptes" />
               <th className="text-left p-2">Compte</th><th className="text-left">Type</th><th className="text-left">Banque / opérateur</th><th className="text-left">Compte comptable</th>
               <th className="text-right">Solde d'ouverture</th><th className="text-right">Solde</th><th className="text-left pl-3">État</th><th />
             </tr></thead>
             <tbody>
-              {accounts.length === 0 && <tr><td colSpan={8} className="p-4 text-center text-muted-foreground">Aucun compte de trésorerie : les règlements passent sur le compte du rôle « Banque » (ou Caisse / Monnaie électronique) du paramétrage comptable.</td></tr>}
+              {accounts.length === 0 && <tr><td colSpan={9} className="p-4 text-center text-muted-foreground">Aucun compte de trésorerie : les règlements passent sur le compte du rôle « Banque » (ou Caisse / Monnaie électronique) du paramétrage comptable.</td></tr>}
               {accounts.map((a) => (
                 <tr key={a.id} data-testid="treasury-account-row" className="border-t border-border/50">
+                  <SelectCell sel={sel} id={a.id} label={`Sélectionner le compte ${a.name}`} />
                   <td className="p-2"><p className="font-medium">{a.name}</p><p className="text-muted-foreground font-mono text-[10px]">{a.account_number ?? ""}</p></td>
                   <td>{KIND_LABEL[a.account_type]}</td><td>{a.bank_name ?? "—"}</td>
                   <td>{glCode(a.gl_account_id) ? <><span className="font-mono">{glCode(a.gl_account_id)!.code}</span> {glCode(a.gl_account_id)!.name}</> : <span className="text-destructive">à renseigner</span>}</td>
@@ -98,7 +119,11 @@ function AccountDialog({ account, gl, onClose }: { account: TreasuryAccount | nu
   const set = <K extends keyof TreasuryAccountInput>(k: K, v: TreasuryAccountInput[K]) => setF((p) => ({ ...p, [k]: v }));
   const prefix = f.account_type === "cash" ? "57" : f.account_type === "mobile_money" ? "55" : "5";
   const choices = gl.filter((g) => g.is_active && !g.is_header && g.code.startsWith(prefix) && (f.account_type !== "bank" || /^5[237]/.test(g.code)));
-  const error = validateTreasuryAccount({ name: f.name, account_type: f.account_type, currency: f.currency, gl_code: gl.find((g) => g.id === f.gl_account_id)?.code });
+  const { data: treasuryAccounts = [] } = useTreasuryAccounts();
+  // Nouveau compte : premier compte comptable libre du type proposé (modifiable) ; un compte existant garde le sien.
+  const suggestedGl = !account && !f.gl_account_id ? suggestTreasuryGl(choices, treasuryAccounts.map((a) => a.gl_account_id)) : "";
+  const glId = f.gl_account_id || suggestedGl;
+  const error = validateTreasuryAccount({ name: f.name, account_type: f.account_type, currency: f.currency, gl_code: gl.find((g) => g.id === glId)?.code });
   const used = !!account && Number(account.balance) !== Number(account.opening_balance);
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
@@ -116,7 +141,7 @@ function AccountDialog({ account, gl, onClose }: { account: TreasuryAccount | nu
               {KINDS.map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}
             </select></div>
           <div className="space-y-1.5"><Label className="text-xs" htmlFor="ta-gl">Compte comptable * ({KIND_HINT[f.account_type]})</Label>
-            <select id="ta-gl" className="w-full h-8 rounded-md border border-input bg-background px-2 text-xs" value={f.gl_account_id} disabled={used} onChange={(e) => set("gl_account_id", e.target.value)}>
+            <select id="ta-gl" className="w-full h-8 rounded-md border border-input bg-background px-2 text-xs" value={glId} disabled={used} onChange={(e) => set("gl_account_id", e.target.value)}>
               <option value="">— choisir —</option>
               {choices.map((g) => <option key={g.id} value={g.id}>{g.code} — {g.name}</option>)}
             </select></div>
@@ -143,7 +168,7 @@ function AccountDialog({ account, gl, onClose }: { account: TreasuryAccount | nu
         {error && <p className="text-xs text-destructive" role="alert">{error}</p>}
         <DialogFooter>
           <Button variant="outline" size="sm" onClick={onClose}>Annuler</Button>
-          <Button size="sm" disabled={!!error || save.isPending} onClick={() => save.mutate({ ...f, bank_name: f.bank_name.trim(), name: f.name.trim() }, { onSuccess: onClose })}>Enregistrer</Button>
+          <Button size="sm" disabled={!!error || save.isPending} onClick={() => save.mutate({ ...f, gl_account_id: glId, bank_name: f.bank_name.trim(), name: f.name.trim() }, { onSuccess: onClose })}>Enregistrer</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

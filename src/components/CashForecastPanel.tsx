@@ -1,19 +1,27 @@
 import { useRef, useState } from "react";
-import { Loader2, Plus } from "lucide-react";
+import { Loader2, Plus, Upload } from "lucide-react";
+import { toast } from "sonner";
+import { BulkBar, BulkButton, SelectAllHead, SelectCell, useBulkRun, useSelection } from "@/components/BulkSelection";
+import { ExportMenu } from "@/components/ExportMenu";
+import { exportTable } from "@/lib/table-export";
+import { readTableFile, TABLE_FILE_ACCEPT } from "@/lib/table-file";
+import { appConfirm } from "@/lib/app-dialogs";
+import { useTenantId } from "@/hooks/use-tenant";
 import { Table, TableHeader, TableHead, TableBody, TableRow, TableCell } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { useCashflowForecastRows, useUpsertCashflowForecast, useMyTreasuryRoles, type CashflowForecastRow } from "@/hooks/use-treasury-data";
+import { deleteCashflowForecast, insertCashflowForecast, useCashflowForecastRows, useUpsertCashflowForecast, useMyTreasuryRoles, type CashflowForecastRow } from "@/hooks/use-treasury-data";
 import { useTreasuryAccounts } from "@/hooks/use-treasury-accounts";
 import { useBaseCurrency } from "@/hooks/use-exchange-rates";
 import { canDo } from "@/lib/treasury-roles";
 import { money } from "@/lib/ar-invoice-print";
-import { forecastIssue, isUsableForecast, summarizeForecasts, mondayOf, parseAmount, type ForecastDraft } from "@/lib/treasury-forecast";
+import { forecastImportRows, forecastIssue, isUsableForecast, summarizeForecasts, mondayOf, parseAmount, type ForecastDraft } from "@/lib/treasury-forecast";
 
 type Row = CashflowForecastRow;
+const selectionColumn = { label: "Sélection", kind: "selection" as const };
 const columns = [{ label: "Semaine du" }, { label: "Catégorie", kind: "primary" as const }, { label: "Sens" }, { label: "Prévu" }, { label: "Réalisé" }, { label: "Notes", wide: true }, { label: "Actions", kind: "actions" as const }];
 
 const DIRECTION = { inflow: "Encaissement", outflow: "Décaissement" } as const;
@@ -33,6 +41,32 @@ export function CashForecastPanel() {
   const today = new Date().toISOString().slice(0, 10);
   const { ins, outs } = summarizeForecasts(rows, today);
   const invalidCount = rows.filter(row => !isUsableForecast(row)).length;
+  const { data: tenantId } = useTenantId();
+  const sel = useSelection<Row>(rows, (r) => r.id);
+  const bulk = useBulkRun();
+  const fileInput = useRef<HTMLInputElement | null>(null);
+  const keys = ["cashflow-forecasts", "treasury-13w-forecast"];
+
+  // Export = modèle d'import : mêmes colonnes, ré-importable tel quel.
+  const exportRows = (format: Parameters<typeof exportTable>[0], list: Row[], name: string) => exportTable(format, list.map((r) => ({
+    semaine: frDate(r.week_start), categorie: r.category, sens: DIRECTION[r.direction], prevu: Number(r.amount_forecast),
+    realise: r.amount_actual == null ? "" : Number(r.amount_actual), notes: r.notes ?? "" })), [
+    { key: "semaine", header: "Semaine du" }, { key: "categorie", header: "Catégorie" }, { key: "sens", header: "Sens" },
+    { key: "prevu", header: `Prévu (${base})` }, { key: "realise", header: `Réalisé (${base})` }, { key: "notes", header: "Notes" }], name, "Prévisions de trésorerie");
+
+  const importFile = async (file: File) => {
+    try {
+      const { headers, records } = await readTableFile(file);
+      const { rows: toCreate, errors, missing } = forecastImportRows(headers, records);
+      if (missing.length) { toast.error(`Colonne(s) introuvable(s) : ${missing.join(", ")}`, { description: "Partez de l'export des prévisions : il sert de modèle." }); return; }
+      if (errors.length) { toast.error(`${errors.length} ligne(s) à corriger, rien n'a été importé`, { description: errors.slice(0, 5).join(" · ") }); return; }
+      if (!toCreate.length) { toast.error("Aucune prévision dans le fichier"); return; }
+      if (!tenantId || !(await appConfirm(`Importer ${toCreate.length} prévision(s) depuis « ${file.name} » ?`))) return;
+      const byLine = new Map(toCreate.map((r) => [String(r.line), r]));
+      bulk.mutate({ ids: [...byLine.keys()], done: "prévision(s) importée(s)", invalidate: keys,
+        run: async (line) => { const { line: _l, ...row } = byLine.get(line)!; await insertCashflowForecast(tenantId, row); } });
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Fichier illisible"); }
+  };
 
   return (
     <section aria-labelledby="cash-forecast-title" className="card-elevated min-w-0 space-y-3 p-3">
@@ -41,8 +75,15 @@ export function CashForecastPanel() {
           <h2 id="cash-forecast-title" className="text-sm font-semibold text-foreground">Prévisions de trésorerie</h2>
           <p className="text-xs text-muted-foreground">Ajoutez les flux attendus hors factures clients et fournisseurs, déjà intégrées automatiquement. Montants dans la devise de la société.</p>
         </div>
-        {canEdit && <Button ref={trigger} size="sm" className="text-xs gap-1.5" onClick={(e) => { trigger.current = e.currentTarget; setEditing("new"); }}>
-          <Plus className="w-3.5 h-3.5" /> Nouvelle prévision</Button>}
+        <ExportMenu size="sm" variant="outline" className="text-xs" data-testid="forecast-export" disabled={isPending || !!error}
+          onPick={(f) => exportRows(f, rows, "previsions-tresorerie")}>Exporter</ExportMenu>
+        {canEdit && <>
+          <input ref={fileInput} type="file" accept={TABLE_FILE_ACCEPT} className="hidden" aria-label="Fichier de prévisions à importer"
+            onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void importFile(f); }} />
+          <Button size="sm" variant="outline" className="text-xs gap-1.5" disabled={bulk.isPending} onClick={() => fileInput.current?.click()}>
+            <Upload className="w-3.5 h-3.5" /> Importer</Button>
+          <Button ref={trigger} size="sm" className="text-xs gap-1.5" onClick={(e) => { trigger.current = e.currentTarget; setEditing("new"); }}>
+            <Plus className="w-3.5 h-3.5" /> Nouvelle prévision</Button></>}
       </div>
       {!error && !isPending && <p className="text-xs text-muted-foreground" data-testid="forecast-summary">
         Prévisions manuelles à 13 semaines : encaissements <span className="font-medium text-foreground tabular-nums">{money(ins, base)} {base}</span>
@@ -51,15 +92,26 @@ export function CashForecastPanel() {
       </p>}
       {!error && invalidCount > 0 && <p role="status" className="text-sm text-destructive">{invalidCount} prévision(s) historique(s) à corriger, exclue(s) du récapitulatif.</p>}
       {error ? <div role="alert"><p className="text-sm text-destructive">Impossible de charger les prévisions : {error.message}</p><Button variant="outline" size="sm" disabled={isFetching} onClick={() => void refetch()}>Réessayer</Button></div> : isPending ? <p role="status" className="flex justify-center gap-2 py-6 text-sm"><Loader2 aria-hidden="true" className="w-5 h-5 animate-spin text-muted-foreground" />Chargement des prévisions…</p> : (
-          <Table mobileColumns={columns} aria-label="Prévisions de trésorerie" className="w-full text-xs">
+          <div className="min-w-0">
+          <BulkBar count={sel.chosen.length} onClear={sel.clear} testId="bulk-bar-forecasts">
+            <ExportMenu size="sm" variant="outline" className="h-7 text-xs" onPick={(f) => exportRows(f, sel.chosen, "previsions-tresorerie-selection")}>Exporter</ExportMenu>
+            {canEdit && <BulkButton count={sel.chosen.length} label="Supprimer" danger disabled={bulk.isPending} onClick={async () => {
+              if (!tenantId || !(await appConfirm(`Supprimer ${sel.chosen.length} prévision(s) ?`))) return;
+              bulk.mutate({ ids: sel.chosen.map((r) => r.id), done: "prévision(s) supprimée(s)", invalidate: keys, run: (id) => deleteCashflowForecast(id, tenantId) },
+                { onSuccess: () => sel.clear() });
+            }} />}
+          </BulkBar>
+          <Table mobileColumns={[selectionColumn, ...columns]} aria-label="Prévisions de trésorerie" className="w-full text-xs">
             <TableHeader><TableRow className="bg-muted/30 text-muted-foreground">
+              <SelectAllHead sel={sel} pageIds={rows.map((r) => r.id)} label="Sélectionner toutes les prévisions" />
               <TableHead className="text-left p-2">Semaine du</TableHead><TableHead className="text-left">Catégorie</TableHead><TableHead className="text-left">Sens</TableHead>
               <TableHead className="text-right">Prévu ({base})</TableHead><TableHead className="text-right">Réalisé ({base})</TableHead><TableHead className="text-left pl-3">Notes</TableHead><TableHead>Actions</TableHead>
             </TableRow></TableHeader>
             <TableBody>
-              {rows.length === 0 && <TableRow><TableCell colSpan={7} className="p-4 text-center text-muted-foreground">Aucune prévision saisie.</TableCell></TableRow>}
+              {rows.length === 0 && <TableRow><TableCell colSpan={8} className="p-4 text-center text-muted-foreground">Aucune prévision saisie.</TableCell></TableRow>}
               {rows.map((r) => (
                 <TableRow key={r.id} className="border-b border-border/50" data-testid="forecast-row">
+                  <SelectCell sel={sel} id={r.id} label={`Sélectionner la prévision ${r.category} du ${frDate(r.week_start)}`} />
                   <TableCell className="p-2 tabular-nums">{frDate(r.week_start)}</TableCell><TableCell>{r.category}</TableCell><TableCell>{DIRECTION[r.direction]}</TableCell>
                   <TableCell className="text-right tabular-nums">{money(Number(r.amount_forecast), base)}</TableCell>
                   <TableCell className="text-right tabular-nums">{r.amount_actual == null ? "—" : money(Number(r.amount_actual), base)}</TableCell>
@@ -69,6 +121,7 @@ export function CashForecastPanel() {
                 </TableRow>))}
             </TableBody>
           </Table>
+          </div>
         )}
       {editing && <ForecastDialog row={editing === "new" ? null : editing} base={base} returnFocusRef={trigger} onClose={() => setEditing(null)} />}
     </section>
