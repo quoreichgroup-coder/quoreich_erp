@@ -45,3 +45,10 @@ Symptôme : « Enregistrer le brouillon » des versions datées échoue avec le 
 Cause : le formulaire envoyait des valeurs que les contraintes de `payroll_rule_versions` / `payroll_contributions` refusent (code de cotisation vide ou avec espace, libellé vide, taux hors 0–100, plafond à 0, arrondi à 0, code en double) ; `save_payroll_rule_version` les traduit en QG028 et l'API sur site masquait le motif (corrigé par D7).
 Correction : `payrollRuleDraftIssues` (`src/lib/payroll-rule-draft.ts`) reprend ces contrôles ; le formulaire liste chaque point à compléter et garde le bouton désactivé tant qu'il en reste.
 Tests : `payroll-rule-draft.test.ts`, `PayrollRuleVersionsPanel.test.tsx`.
+
+## D9 — Page Salariés blanche après une recherche (3 déc. 2026)
+
+Symptôme : après un import (ou toute recherche qui ne correspond ni au matricule ni au nom), la page Salariés devient blanche (`ReferenceError: Cannot access 'labelOf' before initialization`).
+Cause : depuis le 18 nov. (`33696c71`), le filtre de recherche appelle `labelOf` (libellé du service) avant sa déclaration.
+Correction : référentiels et `labelOf` déclarés avant le filtre.
+Tests : `Employees.test.tsx` (recherche « dial »), parcours sur site `108-import-et-regles-paie` (import d'une ligne valide et d'une ligne au contrat inconnu, brouillon de règles bloqué puis enregistré) : vert, aucun incident.

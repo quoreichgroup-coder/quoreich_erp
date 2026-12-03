@@ -24,6 +24,20 @@ vi.mock("@/components/HrEmployeeImportDialog", () => ({ HrEmployeeImportDialog: 
 vi.mock("@/components/HrEmployeeBulkMovementDialog", () => ({ HrEmployeeBulkMovementDialog: () => null }));
 
 describe("Employees page", () => {
+  it("filtre par service sans planter quand la recherche ne correspond ni au matricule ni au nom", () => {
+    state.employees = [
+      { id: "e1", matricule: "EMP-00001", first_name: "Awa", last_name: "Diallo", job_title: null, department: "fin",
+        contract_type: "cdi", hire_date: "2021-03-15", base_salary: 250000, currency: "XOF", bank_account: null, status: "active" },
+      { id: "e2", matricule: "EMP-00002", first_name: "Issa", last_name: "Kaboré", job_title: null, department: null,
+        contract_type: "cdi", hire_date: "2021-03-15", base_salary: 250000, currency: "XOF", bank_account: null, status: "active" },
+    ];
+    render(<Employees />);
+    fireEvent.change(screen.getByPlaceholderText("Rechercher…"), { target: { value: "dial" } });
+    expect(screen.getAllByText(/Diallo/).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/Kaboré/)).toBeNull();
+    state.employees = [];
+  });
+
   it("affiche le statut et la date d'embauche en français, pas leur code", () => {
     state.employees = [{ id: "e1", matricule: "EMP-00001", first_name: "Awa", last_name: "Diallo", job_title: null, department: null,
       contract_type: "cdi", hire_date: "2021-03-15", base_salary: 250000, currency: "XOF", bank_account: null, status: "suspended" }];

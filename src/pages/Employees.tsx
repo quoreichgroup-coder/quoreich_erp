@@ -49,6 +49,13 @@ export default function Employees() {
   const [bulkOpen, setBulkOpen] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
+  // Déclarés avant le filtre de recherche, qui affiche le libellé du service.
+  // Référentiels RH (Paramètres RH → Référentiels) : listes de la fiche et libellés affichés à la place des codes.
+  const hrRefs = useHrMovementReferences(true);
+  const refsOf = (kind: HrMovementReference["kind"]) => (hrRefs.data ?? []).filter((r) => r.kind === kind);
+  const labelOf = (kind: HrMovementReference["kind"], code: string | null | undefined) =>
+    code ? (hrRefs.data ?? []).find((r) => r.kind === kind && r.code === code)?.label ?? code : null;
+
   const filtered = employees.filter((e) => {
     if (!q.trim()) return true;
     const s = q.toLowerCase();
@@ -60,11 +67,6 @@ export default function Employees() {
     );
   });
 
-  // Référentiels RH (Paramètres RH → Référentiels) : listes de la fiche et libellés affichés à la place des codes.
-  const hrRefs = useHrMovementReferences(true);
-  const refsOf = (kind: HrMovementReference["kind"]) => (hrRefs.data ?? []).filter((r) => r.kind === kind);
-  const labelOf = (kind: HrMovementReference["kind"], code: string | null | undefined) =>
-    code ? (hrRefs.data ?? []).find((r) => r.kind === kind && r.code === code)?.label ?? code : null;
   const startCreate = () => {
     if (!canCreate) return;
     setEditing({
