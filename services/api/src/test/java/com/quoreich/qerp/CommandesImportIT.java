@@ -140,8 +140,8 @@ class CommandesImportIT {
     assertThat(texte("SELECT count(*)::text FROM import_file_orders WHERE po_id IN ('" + po(4) + "', '" + po(5) + "')")).isEqualTo("0");
 
     // « Ouvrir le dossier » depuis la commande reprend les mêmes valeurs par défaut.
-    owner("SELECT set_config('request.jwt.claims', '{\"sub\":\"" + U + "\",\"role\":\"authenticated\"}', false);"
-        + "SELECT public.create_import_file_from_po('" + po(5) + "')");
+    // Appel par l'utilisateur (qerp_api, RLS) : chemin du bouton et de l'API.
+    assertThat(asUser("SELECT public.create_import_file_from_po('" + po(5) + "')::text")).isNotNull();
     assertThat(texte("SELECT f.destination_country FROM import_files f JOIN import_file_orders o ON o.import_file_id = f.id WHERE o.po_id = '" + po(5) + "'"))
         .isEqualTo("BF");
   }

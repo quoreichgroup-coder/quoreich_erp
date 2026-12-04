@@ -51,3 +51,30 @@ GRANT EXECUTE ON FUNCTION public.install_purchase_order_templates() TO authentic
 ALTER FUNCTION public.default_po_supply_type() SECURITY DEFINER;
 ALTER FUNCTION public.default_po_supply_type() SET search_path = public;
 REVOKE ALL ON FUNCTION public.default_po_supply_type() FROM PUBLIC, anon, authenticated, service_role;
+
+-- Même défaut pour « Ouvrir le dossier » : create_import_file_from_po (SECURITY INVOKER) appelait
+-- open_import_file_for_po, retirée aux utilisateurs. Les insertions reviennent dans la fonction, avec les mêmes
+-- valeurs : la RLS des dossiers (procurement.import) continue de vérifier le droit de l'utilisateur.
+-- open_import_file_for_po reste interne au déclencheur d'approbation.
+CREATE OR REPLACE FUNCTION public.create_import_file_from_po(_po uuid) RETURNS uuid
+LANGUAGE plpgsql SET search_path TO 'public' AS $function$
+DECLARE _p public.purchase_orders%ROWTYPE; _s public.suppliers%ROWTYPE; _id uuid;
+BEGIN
+  SELECT * INTO _p FROM public.purchase_orders WHERE id = _po AND tenant_id = public.get_user_tenant_id(auth.uid());
+  IF NOT FOUND THEN RAISE EXCEPTION 'Commande introuvable dans la société active' USING ERRCODE = 'QG033'; END IF;
+  IF EXISTS (SELECT 1 FROM public.import_file_orders WHERE po_id = _po) THEN
+    RAISE EXCEPTION 'La commande % appartient déjà à un dossier d''importation', _p.po_number USING ERRCODE = 'QG033';
+  END IF;
+  SELECT * INTO _s FROM public.suppliers WHERE id = _p.supplier_id AND tenant_id = _p.tenant_id;
+  INSERT INTO public.import_files (tenant_id, supplier_id, forwarder_id, transport_mode, incoterm, eta,
+                                   origin_country, destination_country, created_by)
+  VALUES (_p.tenant_id, _p.supplier_id,
+          (SELECT f.id FROM public.suppliers f WHERE f.id = _s.default_forwarder_id AND f.tenant_id = _p.tenant_id),
+          _s.default_transport_mode, coalesce(_p.incoterm, _s.default_incoterm), _p.expected_date,
+          CASE WHEN _s.country ~ '^[A-Z]{2}$' THEN _s.country END,
+          (SELECT i.home_country FROM public.import_settings i WHERE i.tenant_id = _p.tenant_id),
+          auth.uid())
+  RETURNING id INTO _id;
+  INSERT INTO public.import_file_orders (tenant_id, import_file_id, po_id) VALUES (_p.tenant_id, _id, _p.id);
+  RETURN _id;
+END $function$;
