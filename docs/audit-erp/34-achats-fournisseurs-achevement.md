@@ -97,8 +97,12 @@ la facture fournisseur relèvent de la facture du fournisseur, pas de l'ERP de l
 - Libellés anglais retirés des écrans Achats et Comptes fournisseurs (« 3-Way Match », « SLA Cycle », « Matchés », « Liquidity Buffer », « Dépassements SLA »).
 - Manuel `/docs` : sections 5 (Comptes fournisseurs) et 11 (Approvisionnement) réécrites d'après les écrans réels.
 
+- **Champs vides masqués (V187).** Chaque champ facultatif des deux gabarits est un bloc `.f` dont la valeur `.v` est masquée par `.f:has(.v:empty)` ; la ligne « Total - Taxe » disparaît (l'instantané ne porte plus « Non calculées ») ; pied « numéro » accentué. Les versions publiées restent intactes : « Installer les modèles par défaut » publie une nouvelle version des deux modèles fournis quand leur gabarit est antérieur (motif tracé), sans toucher les modèles créés par la société. PDF relu : plus de « Tél. : », « RCCM : », « Contact : », « Incoterms », « Remarques » vides.
+- Facture fournisseur en modification : la quantité s'affichait « 7.0000 » (échelle SQL) ; `storedDocumentQuantity` retire les zéros de l'échelle.
+- Parcours 106 adapté au catalogue Stocks : code article attribué à l'enregistrement, unité obligatoire.
+- Parcours sur site 10, 20, 25, 30, 103, 105, 106 (+ connexions) : verts sur build figé, API de la branche.
+
 ## Reste à faire
 
-- Modèle paysage `reference-PO0004821` : les champs vides s'impriment encore avec leur libellé (Tél., CC, RCCM, Contact, Incoterms, Exp. par), « Total - Taxe » affiche « Non calculées » et la phrase « Prière d'envoyer une copie de la facture à : » reste sans adresse quand la société n'a pas d'e-mail. Corriger demande une nouvelle version du gabarit HTML (`document_po_template_html`).
-- Parcours connectés nuage et sur site 00, 01, 10, 20, 25, 30, 103, 105, 106 à rejouer sur la branche.
-- Déploiement nuage de V186 : à faire seulement avec l'accord du propriétaire.
+- Parcours nuage 00, 01, 10, 20, 25, 30, 103, 105, 106 à rejouer sur un build de la branche (le premier essai a tourné contre un autre serveur sur 8091).
+- Déploiement nuage de V186 et V187 : à faire seulement avec l'accord du propriétaire.
