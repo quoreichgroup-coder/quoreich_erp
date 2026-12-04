@@ -6,7 +6,9 @@ import { pageApprobateur } from "./actions";
  * RH et paie (V80–V102) : règles de paie de la société saisies puis confirmées ; référentiels (contrat, service)
  * gérés dans Paramètres RH ; salarié créé avec des valeurs du référentiel (libellés affichés, devise des règles
  * de paie) ; cycle de paie créé, lignes générées, approuvé par le second membre (le préparateur ne peut pas
- * approuver son propre cycle), puis comptabilisé. Une période lointaine unique par passage.
+ * approuver son propre cycle), puis comptabilisé ; enfin payé (V154) : format de fichier bancaire, lot de virement
+ * préparé, approuvé par le second membre, fichier téléchargé, retour bancaire, lot clôturé. Une période lointaine
+ * unique par passage.
  */
 test.skip(!identifiants(), "identifiants du compte de test absents");
 
@@ -23,6 +25,30 @@ async function assurerReference(page: Page, kind: string, code: string, libelle:
 }
 
 /** Le second membre approuve la paie : rôle « Approbateur RH » attribué s'il manque. */
+/** Axe et section analytiques de la société de test (mêmes codes que le parcours 92), créés s'ils manquent. */
+const AXE = "E2EBUD";
+const SECTION = "PROD";
+async function assurerSection(page: Page) {
+  await page.goto("/settings?tab=analytics");
+  await expect(page.getByTestId("analytics-panel")).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  if (!(await page.getByTestId(`axis-tab-${AXE}`).count())) {
+    await page.locator("#new-axis-code").fill(AXE);
+    await page.locator("#new-axis-name").fill("E2E Centre budgétaire");
+    await page.getByTestId("btn-create-axis").click();
+    await expect(page.getByTestId(`axis-tab-${AXE}`)).toBeVisible();
+  }
+  await page.getByTestId(`axis-tab-${AXE}`).click();
+  const detail = page.getByTestId(`axis-detail-${AXE}`);
+  await expect(detail).toBeVisible();
+  if (!(await detail.getByTestId(`value-row-${SECTION}`).count())) {
+    await detail.locator("#new-value-code").fill(SECTION);
+    await detail.locator("#new-value-name").fill("Production");
+    await detail.getByTestId("btn-create-value").click();
+    await expect(detail.getByTestId(`value-row-${SECTION}`)).toBeVisible();
+  }
+}
+
 async function assurerApprobateurPaie(browser: import("@playwright/test").Browser, baseURL: string | undefined, page: Page) {
   const { ctx, page: pa } = await pageApprobateur(browser, baseURL);
   await pa.goto("/");
@@ -83,11 +109,51 @@ test("RH et paie : règles confirmées, référentiels, salarié, cycle approuv�
   await d.getByLabel("Nom *", { exact: true }).fill(nom);
   await d.getByLabel("Service").selectOption({ label: "Finance E2E" });
   await d.getByLabel(/Salaire de base \(XOF\)/).fill("300000");
+  await d.getByLabel("Compte bancaire").fill("BF042 01001 000123456789 25");
   await d.getByRole("button", { name: "Enregistrer" }).click();
   await expect(page.locator("[data-sonner-toast]").filter({ hasText: "Employé enregistré" }).first()).toBeVisible();
   const ligne = page.locator("tr").filter({ hasText: nom });
   await expect(ligne).toContainText("Finance E2E");
   await expect(ligne).toContainText("CDI");
+
+  obs.etape("second salarié payé en espèces (V173), sans RIB");
+  await page.getByRole("button", { name: /Nouvel employé|Créer un employé/ }).first().click();
+  const d2 = page.getByRole("dialog");
+  await d2.getByLabel("Contrat *").selectOption({ label: "CDI" });
+  await d2.getByLabel("Prénom *").fill("Issa");
+  await d2.getByLabel("Nom *", { exact: true }).fill(nom);
+  await d2.getByLabel("Service").selectOption({ label: "Finance E2E" });
+  await d2.getByLabel(/Salaire de base \(XOF\)/).fill("100000");
+  await d2.getByLabel("Mode de règlement").selectOption("cash");
+  await d2.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.locator("tr").filter({ hasText: nom })).toHaveCount(2);
+
+  obs.etape("dossier du salarié : contrat joint (V174)");
+  await page.locator("tr").filter({ hasText: nom }).filter({ hasText: "Awa" }).getByRole("button", { name: "Modifier" }).click();
+  const fiche = page.getByRole("dialog");
+  const dossier = fiche.getByRole("region", { name: "Dossier du salarié" });
+  await dossier.getByTestId("attachment-file").setInputFiles({ name: `contrat-${nom}.pdf`, mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n% contrat E2E\n") });
+  await dossier.getByTestId("attachment-upload").click();
+  await expect(page.locator("[data-sonner-toast]").filter({ hasText: "Pièce jointe ajoutée" }).first()).toBeVisible();
+  await expect(dossier.getByTestId("attachment-row").filter({ hasText: `contrat-${nom}.pdf` })).toBeVisible();
+  await fiche.getByRole("button", { name: "Annuler" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  obs.etape("ventilation analytique du salarié (V175)");
+  await assurerSection(page);
+  await page.goto("/hr/employees");
+  await page.locator("tr").filter({ hasText: nom }).filter({ hasText: "Awa" }).getByRole("button", { name: "Modifier" }).click();
+  const ventilation = page.getByRole("dialog").getByRole("region", { name: "Ventilation analytique du salarié" });
+  const axe = ventilation.getByLabel("E2E Centre budgétaire");
+  await axe.selectOption({ label: (await axe.locator("option", { hasText: new RegExp(`^${SECTION} `) }).textContent())! });
+  await expect(page.locator("[data-sonner-toast]").filter({ hasText: "Ventilation analytique enregistrée" }).first()).toBeVisible();
+  await page.getByRole("dialog").getByRole("button", { name: "Annuler" }).click();
+  await page.locator("tr").filter({ hasText: nom }).filter({ hasText: "Awa" }).getByRole("button", { name: "Modifier" }).click();
+  await expect(page.getByRole("dialog").getByRole("region", { name: "Ventilation analytique du salarié" }).getByLabel("E2E Centre budgétaire"),
+    "la section reste enregistrée à la réouverture").not.toHaveValue("");
+  await page.getByRole("dialog").getByRole("button", { name: "Annuler" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 
   obs.etape("second membre : approbateur RH");
   await assurerApprobateurPaie(browser, baseURL, page);
@@ -107,7 +173,7 @@ test("RH et paie : règles confirmées, référentiels, salarié, cycle approuv�
   await expect(r.getByRole("tab", { name: /^Lignes \([1-9]/ })).toBeVisible();
   await expect(r.getByRole("button", { name: "Approuver" }), "le préparateur n'approuve pas son propre cycle").toBeDisabled();
   await r.getByRole("tab", { name: /^Lignes/ }).click();
-  await expect(r.locator("tr").filter({ hasText: nom }), "brut 300 000, cotisation 5,5 %, impôt 10 % : net 255 150").toContainText("255 150");
+  await expect(r.locator("tr").filter({ hasText: nom }).filter({ hasText: "Awa" }), "brut 300 000, cotisation 5,5 %, impôt 10 % : net 255 150").toContainText("255 150");
   await page.keyboard.press("Escape");
 
   obs.etape("approbation par le second membre");
@@ -132,11 +198,99 @@ test("RH et paie : règles confirmées, référentiels, salarié, cycle approuv�
 
   obs.etape("bulletin de paie du salarié, export PDF");
   await rc.getByRole("tab", { name: /^Lignes/ }).click();
-  await rc.locator("tr").filter({ hasText: nom }).getByRole("button", { name: "Bulletin" }).click();
+  await rc.locator("tr").filter({ hasText: nom }).filter({ hasText: "Awa" }).getByRole("button", { name: "Bulletin" }).click();
   const bulletin = page.getByRole("dialog", { name: new RegExp(`Bulletin de paie · Awa ${nom}`) });
   await expect(bulletin).toBeVisible();
+  // V181 : cumuls de l'année civile jusqu'à la période du bulletin, ce cycle compris.
+  const cumuls = bulletin.getByRole("region", { name: "Cumuls de l'année" });
+  await expect(cumuls).toContainText(/Cumuls \d{4} \(/);
+  await expect(cumuls).toContainText("cycle(s)");
   const [pdf] = await Promise.all([page.waitForEvent("download"), bulletin.getByRole("button", { name: "PDF" }).click()]);
   expect(pdf.suggestedFilename()).toMatch(/\.pdf$/);
+
+  obs.etape("paiement : format de fichier bancaire");
+  await page.goto("/hr/payments");
+  await page.getByRole("tab", { name: "Formats de fichier bancaire" }).click();
+  const fmt = `Format E2E ${RUN}`;
+  await page.getByLabel("Code du format").fill(`vir-${RUN.toLowerCase()}`);
+  await page.getByLabel("Libellé du format").fill(fmt);
+  await page.getByRole("button", { name: "Ajouter le format" }).click();
+  await expect(page.getByRole("table", { name: "Formats de fichier bancaire" }).getByRole("row").filter({ hasText: fmt })).toHaveCount(1);
+
+  obs.etape("lot de virement préparé par l'auteur");
+  await page.goto("/hr/payments");
+  await page.getByRole("tab", { name: "Lots de paiement" }).click();
+  const cycles = page.getByLabel("Cycle comptabilisé");
+  await cycles.selectOption(await cycles.locator("option", { hasText: new RegExp(`^${periode} `) }).getAttribute("value") ?? "");
+  const payeur = page.getByLabel("Compte de trésorerie payeur");
+  await payeur.selectOption(await payeur.locator("option", { hasText: /· banque$/ }).first().getAttribute("value") ?? "");
+  await page.getByLabel("Format de fichier").selectOption({ label: fmt });
+  await page.getByLabel("Référence (facultative)").fill(`VIR ${RUN}`);
+  await page.getByRole("button", { name: "Préparer le lot" }).click();
+  const lot = page.locator("article").filter({ hasText: fmt }).first();
+  await expect(lot).toBeVisible();
+  await expect(lot).toContainText("En préparation");
+  await expect(lot).toContainText("BF042 01001 000123456789 25");
+
+  obs.etape("approbation du lot par le second membre");
+  {
+    const { ctx, page: pa } = await pageApprobateur(browser, baseURL);
+    await pa.goto("/hr/payments");
+    const l = pa.locator("article").filter({ hasText: fmt }).first();
+    await l.getByRole("button", { name: "Approuver le lot" }).click();
+    await expect(l).toContainText("Approuvé");
+    await ctx.close();
+  }
+
+  obs.etape("fichier bancaire téléchargé par l'auteur");
+  await page.reload();
+  await page.getByRole("tab", { name: "Lots de paiement" }).click();
+  const [fichier] = await Promise.all([page.waitForEvent("download"),
+    lot.getByRole("button", { name: "Générer et télécharger le fichier" }).click()]);
+  expect(fichier.suggestedFilename()).toMatch(/\.(csv|txt)$/);
+  await expect(lot).toContainText("Émis à la banque");
+
+  obs.etape("retour bancaire : ligne payée, lot clôturé");
+  await lot.getByRole("button", { name: "Tout marquer payé" }).click();
+  await lot.getByRole("button", { name: "Enregistrer les retours" }).click();
+  await expect(lot).toContainText("Clôturé");
+  await expect(lot).toContainText("Payé");
+  await expect(lot, "le salarié payé en espèces n'est pas dans le virement").not.toContainText(`${nom} Issa`);
+
+  obs.etape("lot en espèces : caisse, sans fichier, soldé après approbation");
+  const caisses = page.getByLabel("Compte de trésorerie payeur");
+  await cycles.selectOption(await cycles.locator("option", { hasText: new RegExp(`^${periode} `) }).getAttribute("value") ?? "");
+  await caisses.selectOption(await caisses.locator("option", { hasText: /· caisse$/ }).first().getAttribute("value") ?? "");
+  await expect(page.getByLabel("Format de fichier"), "pas de format pour une caisse").toHaveCount(0);
+  await page.getByRole("button", { name: "Préparer le lot" }).click();
+  const especes = page.locator("article").filter({ hasText: "Espèces" }).filter({ hasText: `${nom} Issa` }).first();
+  await expect(especes).toContainText("En préparation");
+  {
+    const { ctx, page: pa } = await pageApprobateur(browser, baseURL);
+    await pa.goto("/hr/payments");
+    const l = pa.locator("article").filter({ hasText: "Espèces" }).filter({ hasText: `${nom} Issa` }).first();
+    await l.getByRole("button", { name: "Approuver le lot" }).click();
+    await expect(l).toContainText("Approuvé");
+    await ctx.close();
+  }
+  await page.reload();
+  await page.getByRole("tab", { name: "Lots de paiement" }).click();
+  await expect(especes.getByRole("button", { name: /fichier/ }), "aucun fichier bancaire pour des espèces").toHaveCount(0);
+  await especes.getByRole("button", { name: "Tout marquer payé" }).click();
+  await especes.getByRole("button", { name: "Enregistrer les règlements" }).click();
+  await expect(especes).toContainText("Clôturé");
+
+  // V183 : reste dû par salarié (compte collectif 422 ventilé par salarié).
+  await page.getByRole("tab", { name: "Soldes dus par salarié" }).click();
+  await page.getByLabel("Solde au").fill(`${annee + 1}-12-31`);
+  const soldes = page.getByRole("table", { name: "Soldes du net à payer par salarié" });
+  await expect(soldes.locator("tr").filter({ hasText: nom }).filter({ hasText: "Issa" }).locator("td").last(), "espèces payées : rien dû").toHaveText("0");
+
+  // V184 : déclarations de la période, construites à partir des cotisations paramétrées.
+  await page.goto("/hr/reporting");
+  await page.getByLabel("Période", { exact: true }).fill(periode);
+  await expect(page.getByRole("status").filter({ hasText: "cycle(s) approuvé(s)" })).toContainText(periode);
+  await expect(page.getByRole("table", { name: "Impôt sur salaires par salarié" })).toContainText(nom);
 
   await obs.joindre(testInfo);
   expect(obs.inattendus(), JSON.stringify(obs.inattendus(), null, 1)).toEqual([]);

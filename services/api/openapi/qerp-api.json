@@ -1649,6 +1649,63 @@
         }
       }
     },
+    "/api/v1/hr/payroll/settings/ytd-start-month" : {
+      "put" : {
+        "tags" : [ "RH et paie" ],
+        "summary" : "Choisir le mois de départ des cumuls annuels du bulletin",
+        "operationId" : "setHrPayrollYtdStartMonth",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "additionalProperties" : { }
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : { }
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/hr/employees/{id}" : {
       "put" : {
         "tags" : [ "RH et paie" ],
@@ -1684,6 +1741,134 @@
                   "additionalProperties" : {
                     "type" : "string",
                     "format" : "uuid"
+                  }
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hr/employees/{employeeId}/analytics" : {
+      "get" : {
+        "tags" : [ "RH et paie" ],
+        "summary" : "Lire la ventilation analytique d'un salarié",
+        "operationId" : "getEmployeeAnalytics",
+        "parameters" : [ {
+          "name" : "employeeId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "type" : "object",
+                    "additionalProperties" : { }
+                  }
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "put" : {
+        "tags" : [ "RH et paie" ],
+        "summary" : "Remplacer la ventilation analytique d'un salarié (une section par axe)",
+        "operationId" : "setEmployeeAnalytics",
+        "parameters" : [ {
+          "name" : "employeeId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "array",
+                "items" : {
+                  "type" : "string",
+                  "format" : "uuid"
+                }
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "type" : "object",
+                    "additionalProperties" : { }
                   }
                 }
               }
@@ -6135,61 +6320,6 @@
         }
       }
     },
-    "/api/v1/sales/document-items/resolve-price" : {
-      "post" : {
-        "tags" : [ "document-item-controller" ],
-        "summary" : "Proposer le prix dans le contexte de la pièce",
-        "operationId" : "resolveSalesDocumentItemPrice",
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/PriceRequest"
-              }
-            }
-          },
-          "required" : true
-        },
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/JsonNode"
-                }
-              }
-            }
-          },
-          "401" : {
-            "description" : "Jeton absent, expiré ou invalide.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "properties" : {
-                    "error" : { }
-                  },
-                  "required" : [ "error" ]
-                }
-              }
-            }
-          },
-          "403" : {
-            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "properties" : {
-                    "error" : { }
-                  },
-                  "required" : [ "error" ]
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/sales/actions/{function}" : {
       "post" : {
         "tags" : [ "Ventes" ],
@@ -7390,63 +7520,6 @@
                 }
               }
             }
-          },
-          "401" : {
-            "description" : "Jeton absent, expiré ou invalide.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "properties" : {
-                    "error" : { }
-                  },
-                  "required" : [ "error" ]
-                }
-              }
-            }
-          },
-          "403" : {
-            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "properties" : {
-                    "error" : { }
-                  },
-                  "required" : [ "error" ]
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/procurement/replenishment-proposals/{id}/price" : {
-      "post" : {
-        "tags" : [ "Approvisionnement" ],
-        "summary" : "Confirmer une estimation manuelle en devise de société",
-        "operationId" : "resolveReplenishmentProposalPrice",
-        "parameters" : [ {
-          "name" : "id",
-          "in" : "path",
-          "required" : true,
-          "schema" : {
-            "type" : "string",
-            "format" : "uuid"
-          }
-        } ],
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/ReplenishmentPrice"
-              }
-            }
-          },
-          "required" : true
-        },
-        "responses" : {
-          "204" : {
-            "description" : "No Content"
           },
           "401" : {
             "description" : "Jeton absent, expiré ou invalide.",
@@ -9153,61 +9226,6 @@
         }
       }
     },
-    "/api/v1/procurement/document-items/resolve-price" : {
-      "post" : {
-        "tags" : [ "document-item-controller" ],
-        "summary" : "Proposer le prix dans le contexte de la pièce",
-        "operationId" : "resolveProcurementDocumentItemPrice",
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/PriceRequest"
-              }
-            }
-          },
-          "required" : true
-        },
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/JsonNode"
-                }
-              }
-            }
-          },
-          "401" : {
-            "description" : "Jeton absent, expiré ou invalide.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "properties" : {
-                    "error" : { }
-                  },
-                  "required" : [ "error" ]
-                }
-              }
-            }
-          },
-          "403" : {
-            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "properties" : {
-                    "error" : { }
-                  },
-                  "required" : [ "error" ]
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/procurement/approvals/{id}/reject" : {
       "post" : {
         "tags" : [ "Approvisionnement" ],
@@ -9887,69 +9905,6 @@
         "tags" : [ "Import" ],
         "summary" : "Importer des lignes d'une entité ({ entity, rows, number_format }) : lignes invalides listées, le reste en une transaction",
         "operationId" : "importData",
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/ExactJsonPayload"
-              }
-            }
-          },
-          "required" : true
-        },
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/JsonNode"
-                }
-              }
-            }
-          },
-          "401" : {
-            "description" : "Jeton absent, expiré ou invalide.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "properties" : {
-                    "error" : { }
-                  },
-                  "required" : [ "error" ]
-                }
-              }
-            }
-          },
-          "403" : {
-            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "properties" : {
-                    "error" : { }
-                  },
-                  "required" : [ "error" ]
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/import/items/{action}" : {
-      "post" : {
-        "tags" : [ "Import" ],
-        "summary" : "Prévisualiser ou appliquer un lot du catalogue Stocks",
-        "operationId" : "importInventoryCatalogue",
-        "parameters" : [ {
-          "name" : "action",
-          "in" : "path",
-          "required" : true,
-          "schema" : {
-            "type" : "string"
-          }
-        } ],
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -13237,6 +13192,63 @@
         "tags" : [ "RH et paie" ],
         "summary" : "Importer jusqu'à 1 000 salariés après validation du fichier",
         "operationId" : "importHrEmployees",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "additionalProperties" : { }
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : { }
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hr/employees/import/simulation" : {
+      "post" : {
+        "tags" : [ "RH et paie" ],
+        "summary" : "Simuler l'import des salariés : compte rendu par ligne, rien n'est créé",
+        "operationId" : "simulateHrEmployeeImport",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -18076,61 +18088,6 @@
         }
       }
     },
-    "/api/v1/ar/document-items/resolve-price" : {
-      "post" : {
-        "tags" : [ "document-item-controller" ],
-        "summary" : "Proposer le prix dans le contexte de la pièce",
-        "operationId" : "resolveArDocumentItemPrice",
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/PriceRequest"
-              }
-            }
-          },
-          "required" : true
-        },
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/JsonNode"
-                }
-              }
-            }
-          },
-          "401" : {
-            "description" : "Jeton absent, expiré ou invalide.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "properties" : {
-                    "error" : { }
-                  },
-                  "required" : [ "error" ]
-                }
-              }
-            }
-          },
-          "403" : {
-            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "properties" : {
-                    "error" : { }
-                  },
-                  "required" : [ "error" ]
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/ar/actions/{function}" : {
       "post" : {
         "tags" : [ "Comptes clients (complément)" ],
@@ -19238,61 +19195,6 @@
               "schema" : {
                 "type" : "object",
                 "additionalProperties" : { }
-              }
-            }
-          },
-          "required" : true
-        },
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/JsonNode"
-                }
-              }
-            }
-          },
-          "401" : {
-            "description" : "Jeton absent, expiré ou invalide.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "properties" : {
-                    "error" : { }
-                  },
-                  "required" : [ "error" ]
-                }
-              }
-            }
-          },
-          "403" : {
-            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "properties" : {
-                    "error" : { }
-                  },
-                  "required" : [ "error" ]
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/ap/document-items/resolve-price" : {
-      "post" : {
-        "tags" : [ "document-item-controller" ],
-        "summary" : "Proposer le prix dans le contexte de la pièce",
-        "operationId" : "resolveApDocumentItemPrice",
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/PriceRequest"
               }
             }
           },
@@ -23987,69 +23889,6 @@
         }
       }
     },
-    "/api/v1/sales/document-items" : {
-      "get" : {
-        "tags" : [ "document-item-controller" ],
-        "summary" : "Articles actifs de la pièce par page ordonnée",
-        "operationId" : "listSalesDocumentItems",
-        "parameters" : [ {
-          "name" : "tenant",
-          "in" : "query",
-          "description" : "Société attendue pour poursuivre la pagination. Un écart avec la société active du profil est refusé.",
-          "required" : true,
-          "schema" : {
-            "type" : "string",
-            "format" : "uuid"
-          }
-        }, {
-          "name" : "after",
-          "in" : "query",
-          "required" : false,
-          "schema" : {
-            "type" : "string",
-            "format" : "uuid"
-          }
-        } ],
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/JsonNode"
-                }
-              }
-            }
-          },
-          "401" : {
-            "description" : "Jeton absent, expiré ou invalide.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "properties" : {
-                    "error" : { }
-                  },
-                  "required" : [ "error" ]
-                }
-              }
-            }
-          },
-          "403" : {
-            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "properties" : {
-                    "error" : { }
-                  },
-                  "required" : [ "error" ]
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/sales/deliveries" : {
       "get" : {
         "tags" : [ "Ventes" ],
@@ -24454,51 +24293,6 @@
         }
       }
     },
-    "/api/v1/procurement/warehouses" : {
-      "get" : {
-        "tags" : [ "Approvisionnement" ],
-        "summary" : "Dépôts exploitables pour les achats",
-        "operationId" : "listProcurementWarehouses",
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/JsonNode"
-                }
-              }
-            }
-          },
-          "401" : {
-            "description" : "Jeton absent, expiré ou invalide.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "properties" : {
-                    "error" : { }
-                  },
-                  "required" : [ "error" ]
-                }
-              }
-            }
-          },
-          "403" : {
-            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "properties" : {
-                    "error" : { }
-                  },
-                  "required" : [ "error" ]
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/procurement/tracking-status" : {
       "get" : {
         "tags" : [ "Approvisionnement" ],
@@ -24656,51 +24450,6 @@
         "tags" : [ "Approvisionnement" ],
         "summary" : "Stock projeté : disponible + commandé − réservé",
         "operationId" : "listStockProjection",
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/JsonNode"
-                }
-              }
-            }
-          },
-          "401" : {
-            "description" : "Jeton absent, expiré ou invalide.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "properties" : {
-                    "error" : { }
-                  },
-                  "required" : [ "error" ]
-                }
-              }
-            }
-          },
-          "403" : {
-            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "properties" : {
-                    "error" : { }
-                  },
-                  "required" : [ "error" ]
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/procurement/stock-projection/by-warehouse" : {
-      "get" : {
-        "tags" : [ "Approvisionnement" ],
-        "summary" : "Stock et reliquats par dépôt, y compris les quantités sans affectation",
-        "operationId" : "listStockProjectionByWarehouse",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -25272,51 +25021,6 @@
         }
       }
     },
-    "/api/v1/procurement/replenishment-rule-scope" : {
-      "get" : {
-        "tags" : [ "Approvisionnement" ],
-        "summary" : "Prévisionnel utilisé pour le calcul par règle",
-        "operationId" : "listReplenishmentRuleScope",
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/JsonNode"
-                }
-              }
-            }
-          },
-          "401" : {
-            "description" : "Jeton absent, expiré ou invalide.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "properties" : {
-                    "error" : { }
-                  },
-                  "required" : [ "error" ]
-                }
-              }
-            }
-          },
-          "403" : {
-            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "properties" : {
-                    "error" : { }
-                  },
-                  "required" : [ "error" ]
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/procurement/replenishment-proposals" : {
       "get" : {
         "tags" : [ "Approvisionnement" ],
@@ -25835,69 +25539,6 @@
         "tags" : [ "Approvisionnement" ],
         "summary" : "Suivi des livraisons attendues",
         "operationId" : "listPurchaseFollowup",
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/JsonNode"
-                }
-              }
-            }
-          },
-          "401" : {
-            "description" : "Jeton absent, expiré ou invalide.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "properties" : {
-                    "error" : { }
-                  },
-                  "required" : [ "error" ]
-                }
-              }
-            }
-          },
-          "403" : {
-            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "properties" : {
-                    "error" : { }
-                  },
-                  "required" : [ "error" ]
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/procurement/document-items" : {
-      "get" : {
-        "tags" : [ "document-item-controller" ],
-        "summary" : "Articles actifs de la pièce par page ordonnée",
-        "operationId" : "listProcurementDocumentItems",
-        "parameters" : [ {
-          "name" : "tenant",
-          "in" : "query",
-          "description" : "Société attendue pour poursuivre la pagination. Un écart avec la société active du profil est refusé.",
-          "required" : true,
-          "schema" : {
-            "type" : "string",
-            "format" : "uuid"
-          }
-        }, {
-          "name" : "after",
-          "in" : "query",
-          "required" : false,
-          "schema" : {
-            "type" : "string",
-            "format" : "uuid"
-          }
-        } ],
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -27343,6 +26984,68 @@
         }
       }
     },
+    "/api/v1/hr/payroll/runs/{id}/employees/{employeeId}/year-to-date" : {
+      "get" : {
+        "tags" : [ "RH et paie" ],
+        "summary" : "Cumuls annuels du salarié jusqu'à la période du cycle",
+        "operationId" : "getHrPayrollEmployeeYearToDate",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "employeeId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/hr/payroll/runs/{id}/component-lines" : {
       "get" : {
         "tags" : [ "RH et paie" ],
@@ -27602,6 +27305,167 @@
         }
       }
     },
+    "/api/v1/hr/payroll/payable-balances" : {
+      "get" : {
+        "tags" : [ "RH et paie" ],
+        "summary" : "Solde du net à payer par salarié à une date",
+        "operationId" : "listHrPayrollPayableBalances",
+        "parameters" : [ {
+          "name" : "asOf",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hr/payroll/declarations/{period}" : {
+      "get" : {
+        "tags" : [ "RH et paie" ],
+        "summary" : "Déclaration sociale (par organisme) et fiscale d'une période AAAA-MM",
+        "operationId" : "getHrPayrollDeclaration",
+        "parameters" : [ {
+          "name" : "period",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hr/payroll/components/{componentId}/history" : {
+      "get" : {
+        "tags" : [ "RH et paie" ],
+        "summary" : "Historique avant / après d'une rubrique de paie",
+        "operationId" : "listHrPayrollComponentHistory",
+        "parameters" : [ {
+          "name" : "componentId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/hr/me" : {
       "get" : {
         "tags" : [ "RH et paie" ],
@@ -27614,6 +27478,55 @@
               "application/json" : {
                 "schema" : {
                   "type" : "object"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hr/employees/import/runs" : {
+      "get" : {
+        "tags" : [ "RH et paie" ],
+        "summary" : "Journal des simulations et imports de salariés (50 derniers)",
+        "operationId" : "listHrEmployeeImportRuns",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "type" : "object",
+                    "additionalProperties" : { }
+                  }
                 }
               }
             }
@@ -32113,128 +32026,11 @@
         }
       }
     },
-    "/api/v1/ar/document-items" : {
-      "get" : {
-        "tags" : [ "document-item-controller" ],
-        "summary" : "Articles actifs de la pièce par page ordonnée",
-        "operationId" : "listArDocumentItems",
-        "parameters" : [ {
-          "name" : "tenant",
-          "in" : "query",
-          "description" : "Société attendue pour poursuivre la pagination. Un écart avec la société active du profil est refusé.",
-          "required" : true,
-          "schema" : {
-            "type" : "string",
-            "format" : "uuid"
-          }
-        }, {
-          "name" : "after",
-          "in" : "query",
-          "required" : false,
-          "schema" : {
-            "type" : "string",
-            "format" : "uuid"
-          }
-        } ],
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/JsonNode"
-                }
-              }
-            }
-          },
-          "401" : {
-            "description" : "Jeton absent, expiré ou invalide.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "properties" : {
-                    "error" : { }
-                  },
-                  "required" : [ "error" ]
-                }
-              }
-            }
-          },
-          "403" : {
-            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "properties" : {
-                    "error" : { }
-                  },
-                  "required" : [ "error" ]
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/ar/customers/{id}/statement-sources" : {
       "get" : {
         "tags" : [ "Comptes clients (complément)" ],
         "summary" : "Avoirs, acomptes et remboursements d'un client (relevé de compte)",
         "operationId" : "getCustomerStatementSources",
-        "parameters" : [ {
-          "name" : "id",
-          "in" : "path",
-          "required" : true,
-          "schema" : {
-            "type" : "string",
-            "format" : "uuid"
-          }
-        } ],
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/JsonNode"
-                }
-              }
-            }
-          },
-          "401" : {
-            "description" : "Jeton absent, expiré ou invalide.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "properties" : {
-                    "error" : { }
-                  },
-                  "required" : [ "error" ]
-                }
-              }
-            }
-          },
-          "403" : {
-            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "properties" : {
-                    "error" : { }
-                  },
-                  "required" : [ "error" ]
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/ar/customers/{id}/advance-orders" : {
-      "get" : {
-        "tags" : [ "Comptes clients (complément)" ],
-        "summary" : "Commandes du client disponibles pour un acompte",
-        "operationId" : "listArAdvanceOrderOptions",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -32843,69 +32639,6 @@
         "tags" : [ "Comptes fournisseurs" ],
         "summary" : "Files d'approbation des factures fournisseurs",
         "operationId" : "listApInvoiceApprovals",
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/JsonNode"
-                }
-              }
-            }
-          },
-          "401" : {
-            "description" : "Jeton absent, expiré ou invalide.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "properties" : {
-                    "error" : { }
-                  },
-                  "required" : [ "error" ]
-                }
-              }
-            }
-          },
-          "403" : {
-            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "properties" : {
-                    "error" : { }
-                  },
-                  "required" : [ "error" ]
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/ap/document-items" : {
-      "get" : {
-        "tags" : [ "document-item-controller" ],
-        "summary" : "Articles actifs de la pièce par page ordonnée",
-        "operationId" : "listApDocumentItems",
-        "parameters" : [ {
-          "name" : "tenant",
-          "in" : "query",
-          "description" : "Société attendue pour poursuivre la pagination. Un écart avec la société active du profil est refusé.",
-          "required" : true,
-          "schema" : {
-            "type" : "string",
-            "format" : "uuid"
-          }
-        }, {
-          "name" : "after",
-          "in" : "query",
-          "required" : false,
-          "schema" : {
-            "type" : "string",
-            "format" : "uuid"
-          }
-        } ],
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -34428,6 +34161,787 @@
           }
         }
       }
+    },
+    "/api/v1/sales/document-items/resolve-price" : {
+      "post" : {
+        "tags" : [ "document-item-controller" ],
+        "summary" : "Proposer le prix dans le contexte de la pièce",
+        "operationId" : "resolveSalesDocumentItemPrice",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PriceRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JsonNode"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/replenishment-proposals/{id}/price" : {
+      "post" : {
+        "tags" : [ "Approvisionnement" ],
+        "summary" : "Confirmer une estimation manuelle en devise de société",
+        "operationId" : "resolveReplenishmentProposalPrice",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReplenishmentPrice"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/document-items/resolve-price" : {
+      "post" : {
+        "tags" : [ "document-item-controller" ],
+        "summary" : "Proposer le prix dans le contexte de la pièce",
+        "operationId" : "resolveProcurementDocumentItemPrice",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PriceRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JsonNode"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/import/items/{action}" : {
+      "post" : {
+        "tags" : [ "Import" ],
+        "summary" : "Prévisualiser ou appliquer un lot du catalogue Stocks",
+        "operationId" : "importInventoryCatalogue",
+        "parameters" : [ {
+          "name" : "action",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ExactJsonPayload"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JsonNode"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ar/document-items/resolve-price" : {
+      "post" : {
+        "tags" : [ "document-item-controller" ],
+        "summary" : "Proposer le prix dans le contexte de la pièce",
+        "operationId" : "resolveArDocumentItemPrice",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PriceRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JsonNode"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ap/document-items/resolve-price" : {
+      "post" : {
+        "tags" : [ "document-item-controller" ],
+        "summary" : "Proposer le prix dans le contexte de la pièce",
+        "operationId" : "resolveApDocumentItemPrice",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PriceRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JsonNode"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sales/document-items" : {
+      "get" : {
+        "tags" : [ "document-item-controller" ],
+        "summary" : "Articles actifs de la pièce par page ordonnée",
+        "operationId" : "listSalesDocumentItems",
+        "parameters" : [ {
+          "name" : "tenant",
+          "in" : "query",
+          "description" : "Société attendue pour poursuivre la pagination. Un écart avec la société active du profil est refusé.",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "after",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JsonNode"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/warehouses" : {
+      "get" : {
+        "tags" : [ "Approvisionnement" ],
+        "summary" : "Dépôts exploitables pour les achats",
+        "operationId" : "listProcurementWarehouses",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JsonNode"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/stock-projection/by-warehouse" : {
+      "get" : {
+        "tags" : [ "Approvisionnement" ],
+        "summary" : "Stock et reliquats par dépôt, y compris les quantités sans affectation",
+        "operationId" : "listStockProjectionByWarehouse",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JsonNode"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/replenishment-rule-scope" : {
+      "get" : {
+        "tags" : [ "Approvisionnement" ],
+        "summary" : "Prévisionnel utilisé pour le calcul par règle",
+        "operationId" : "listReplenishmentRuleScope",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JsonNode"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/document-items" : {
+      "get" : {
+        "tags" : [ "document-item-controller" ],
+        "summary" : "Articles actifs de la pièce par page ordonnée",
+        "operationId" : "listProcurementDocumentItems",
+        "parameters" : [ {
+          "name" : "tenant",
+          "in" : "query",
+          "description" : "Société attendue pour poursuivre la pagination. Un écart avec la société active du profil est refusé.",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "after",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JsonNode"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ar/document-items" : {
+      "get" : {
+        "tags" : [ "document-item-controller" ],
+        "summary" : "Articles actifs de la pièce par page ordonnée",
+        "operationId" : "listArDocumentItems",
+        "parameters" : [ {
+          "name" : "tenant",
+          "in" : "query",
+          "description" : "Société attendue pour poursuivre la pagination. Un écart avec la société active du profil est refusé.",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "after",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JsonNode"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ar/customers/{id}/advance-orders" : {
+      "get" : {
+        "tags" : [ "Comptes clients (complément)" ],
+        "summary" : "Commandes du client disponibles pour un acompte",
+        "operationId" : "listArAdvanceOrderOptions",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JsonNode"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ap/document-items" : {
+      "get" : {
+        "tags" : [ "document-item-controller" ],
+        "summary" : "Articles actifs de la pièce par page ordonnée",
+        "operationId" : "listApDocumentItems",
+        "parameters" : [ {
+          "name" : "tenant",
+          "in" : "query",
+          "description" : "Société attendue pour poursuivre la pagination. Un écart avec la société active du profil est refusé.",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "after",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JsonNode"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components" : {
@@ -34453,67 +34967,63 @@
           "container" : {
             "type" : "boolean"
           },
-          "missingNode" : {
-            "type" : "boolean"
-          },
-          "bigDecimal" : {
-            "type" : "boolean"
-          },
-          "nodeType" : {
-            "type" : "string",
-            "enum" : [ "ARRAY", "BINARY", "BOOLEAN", "MISSING", "NULL", "NUMBER", "OBJECT", "POJO", "STRING" ]
-          },
-          "bigInteger" : {
-            "type" : "boolean"
-          },
-          "integralNumber" : {
-            "type" : "boolean"
-          },
-          "valueNode" : {
-            "type" : "boolean"
-          },
-          "floatingPointNumber" : {
+          "number" : {
             "type" : "boolean"
           },
           "boolean" : {
             "type" : "boolean"
           },
-          "binary" : {
-            "type" : "boolean"
-          },
-          "number" : {
-            "type" : "boolean"
-          },
-          "int" : {
-            "type" : "boolean"
-          },
-          "double" : {
-            "type" : "boolean"
-          },
-          "long" : {
+          "short" : {
             "type" : "boolean"
           },
           "textual" : {
             "type" : "boolean",
             "deprecated" : true
           },
+          "long" : {
+            "type" : "boolean"
+          },
           "string" : {
             "type" : "boolean"
           },
-          "short" : {
+          "int" : {
+            "type" : "boolean"
+          },
+          "binary" : {
             "type" : "boolean"
           },
           "pojo" : {
+            "type" : "boolean"
+          },
+          "double" : {
+            "type" : "boolean"
+          },
+          "valueNode" : {
+            "type" : "boolean"
+          },
+          "integralNumber" : {
+            "type" : "boolean"
+          },
+          "bigDecimal" : {
+            "type" : "boolean"
+          },
+          "bigInteger" : {
+            "type" : "boolean"
+          },
+          "nodeType" : {
+            "type" : "string",
+            "enum" : [ "ARRAY", "BINARY", "BOOLEAN", "MISSING", "NULL", "NUMBER", "OBJECT", "POJO", "STRING" ]
+          },
+          "missingNode" : {
+            "type" : "boolean"
+          },
+          "floatingPointNumber" : {
             "type" : "boolean"
           },
           "embeddedValue" : {
             "type" : "boolean"
           }
         }
-      },
-      "ExactJsonPayload" : {
-        "type" : "object",
-        "additionalProperties" : true
       },
       "MyLanguage" : {
         "type" : "object",
@@ -34679,41 +35189,6 @@
             "format" : "uuid"
           }
         }
-      },
-      "PriceRequest" : {
-        "type" : "object",
-        "properties" : {
-          "itemId" : {
-            "type" : "string",
-            "format" : "uuid"
-          },
-          "supplierId" : {
-            "type" : "string",
-            "format" : "uuid"
-          },
-          "currency" : {
-            "type" : "string"
-          },
-          "date" : {
-            "type" : "string",
-            "format" : "date"
-          },
-          "quantity" : {
-            "type" : [ "string", "number" ]
-          }
-        }
-      },
-      "ReplenishmentPrice" : {
-        "type" : "object",
-        "properties" : {
-          "amount" : {
-            "type" : [ "string", "number" ]
-          },
-          "currency" : {
-            "type" : "string"
-          }
-        },
-        "required" : [ "amount", "currency" ]
       },
       "SaveTemplate" : {
         "type" : "object",
@@ -35736,6 +36211,45 @@
           }
         },
         "required" : [ "accountType", "active", "code", "id", "name" ]
+      },
+      "ExactJsonPayload" : {
+        "type" : "object",
+        "additionalProperties" : true
+      },
+      "PriceRequest" : {
+        "type" : "object",
+        "properties" : {
+          "itemId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "supplierId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "currency" : {
+            "type" : "string"
+          },
+          "date" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "quantity" : {
+            "type" : [ "string", "number" ]
+          }
+        }
+      },
+      "ReplenishmentPrice" : {
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "type" : [ "string", "number" ]
+          },
+          "currency" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "amount", "currency" ]
       }
     },
     "securitySchemes" : {

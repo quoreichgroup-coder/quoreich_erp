@@ -97,10 +97,10 @@ class PaieReglesVersionneesIT {
     asUser(APPROVER, "SELECT precheck_payroll_run('" + run + "')::text");
     asUser(APPROVER, "SELECT approve_payroll_run('" + run + "')");
     String entry = asUser("SELECT post_payroll_run('" + run + "')::text");
-    assertThat(texte("SELECT string_agg(g.code || ':' || l.debit::bigint || '/' || l.credit::bigint, ' ' ORDER BY g.code)"
+    assertThat(texte("SELECT string_agg(g.code || ':' || l.debit::bigint || '/' || l.credit::bigint, ' ' ORDER BY g.code, l.debit, l.credit)"
         + " FROM journal_lines l JOIN gl_accounts g ON g.id = l.account_id WHERE l.entry_id = '" + entry + "'"))
         .as("écriture équilibrée : cotisations salariales et patronales créditées à l'organisme, part patronale en charge")
-        .isEqualTo("422:0/945480 431:0/172000 447:0/110520 661:1100000/0 664:128000/0");
+        .as("V183 : le net à payer est ventilé par salarié").isEqualTo("422:0/181200 422:0/764280 431:0/172000 447:0/110520 661:1100000/0 664:128000/0");
   }
 
   @Test
@@ -370,7 +370,12 @@ class PaieReglesVersionneesIT {
     owner("UPDATE employees SET bank_account = 'BF001 0001 1111' WHERE id = '" + un + "'; UPDATE employees SET bank_account = NULL WHERE id = '" + deux + "'");
     String run = cycle("2041-01");
     asUser("SELECT generate_payroll_lines('" + run + "')::text");
-    approuverEtComptabiliser(run);
+    String paie = approuverEtComptabiliser(run);
+    assertThat(texte("SELECT string_agg(l.credit::bigint::text, '|' ORDER BY l.credit) FROM journal_lines l JOIN gl_accounts g ON g.id = l.account_id"
+        + " WHERE l.entry_id = '" + paie + "' AND g.code = '422' AND l.employee_id IN ('" + un + "', '" + deux + "')"))
+        .as("V183 : une ligne de net à payer par salarié").isEqualTo("45000|90000");
+    assertThat(texte("SELECT count(*) FROM journal_lines l JOIN gl_accounts g ON g.id = l.account_id WHERE l.entry_id = '" + paie + "' AND g.code = '422' AND l.employee_id IS NULL"))
+        .isEqualTo("0");
     String lot = "SELECT create_payroll_payment_batch('" + run + "', '" + banque + "', '" + format + "', '2041-01-31', NULL)::text";
     assertThatThrownBy(() -> asUser(lot)).as("RIB manquant : refus nominatif").hasMessageContaining("Coordonnées bancaires manquantes")
         .hasMessageContaining(texte("SELECT matricule FROM employees WHERE id = '" + deux + "'"));
@@ -402,6 +407,130 @@ class PaieReglesVersionneesIT {
         .as("le rejeté est repayable dans un nouveau lot").isEqualTo("1|45000.00");
     assertThat(asUser("SELECT (s->>'paid') || '|' || (s->>'in_progress') FROM payroll_run_payment_status('" + run + "') s"))
         .isEqualTo("90000.00|45000.00");
+    assertThat(texte("SELECT l.employee_id::text FROM journal_lines l JOIN gl_accounts g ON g.id = l.account_id WHERE l.entry_id = '" + resultat + "' AND g.code = '422'"))
+        .as("V183 : le paiement débite le 422 du salarié payé").isEqualTo(un);
+    assertThat(asUser("SELECT string_agg(b.balance::bigint::text, '|' ORDER BY b.balance) FROM payroll_employee_payable_balances('2041-12-31') b"
+        + " WHERE b.employee_id IN ('" + un + "', '" + deux + "')"))
+        .as("V183 : solde dû par salarié — payé soldé, rejeté encore dû").isEqualTo("0|45000");
+    assertThatThrownBy(() -> owner("UPDATE journal_lines SET employee_id = '" + deux + "' WHERE entry_id = '" + resultat + "' AND employee_id = '" + un + "'"))
+        .as("V185 : le salarié d'une ligne figée ne change plus, même pour le propriétaire").hasMessageContaining("figée");
+    assertThat(asUser("SELECT count(*)::text FROM payroll_run_job_titles('" + run + "')"))
+        .as("V185 : un emploi en vigueur par salarié du cycle")
+        .isEqualTo(texte("SELECT count(DISTINCT employee_id) FROM payroll_lines WHERE run_id = '" + run + "'"));
+    String declaration = "payroll_declaration('2041-01')";
+    assertThat(asUser("SELECT (SELECT sum((x->>'employee_amount')::numeric) FROM jsonb_array_elements(" + declaration + "->'social') x)::bigint::text"))
+        .as("V184 : part salariale déclarée = cotisations salariales figées des cycles de la période")
+        .isEqualTo(texte("SELECT sum(l.amount)::bigint FROM payroll_component_lines l JOIN payroll_runs r ON r.id = l.run_id"
+            + " WHERE r.tenant_id = '" + A + "' AND r.period = '2041-01' AND r.status IN ('approved', 'posted') AND l.source_type = 'contribution' AND l.kind = 'deduction'"));
+    assertThat(asUser("SELECT (SELECT count(*) FROM jsonb_array_elements(" + declaration + "->'tax_lines') t WHERE t->>'employee_id' IN ('" + un + "', '" + deux + "'))::text"))
+        .as("V184 : une ligne fiscale par salarié payé sur la période").isEqualTo("2");
+    assertThatThrownBy(() -> asUser("SELECT payroll_declaration('2041-13')::text")).hasMessageContaining("AAAA-MM");
+  }
+
+  @Test
+  @DisplayName("V173 — mode de règlement par salarié : un lot par mode, fichier pour les seuls virements, espèces soldées dès l'approbation")
+  void modeDeReglementParSalarie() throws SQLException {
+    asUser("SELECT validate_payroll_rule_version('" + version("2030-01-01", 10, "Texte de test modes") + "')::text");
+    assertThatThrownBy(() -> asUser("SELECT save_hr_employee('{\"first_name\":\"A\",\"last_name\":\"B\",\"contract_type\":\"cdi\","
+        + "\"payment_method\":\"crypto\"}'::jsonb)::text")).hasMessageContaining("Mode de règlement inconnu");
+    String cree = asUser("SELECT save_hr_employee('{\"first_name\":\"Awa\",\"last_name\":\"Caisse\",\"contract_type\":\"cdi\","
+        + "\"payment_method\":\"cash\"}'::jsonb)::text");
+    assertThat(texte("SELECT payment_method FROM employees WHERE id = '" + cree + "'")).isEqualTo("cash");
+    owner("UPDATE employees SET status = 'inactive' WHERE id = '" + cree + "'");
+
+    String banque = UUID.randomUUID().toString(), caisse = UUID.randomUUID().toString();
+    // Un compte de trésorerie par compte général : comptes propres à ce test (521 sert déjà au test V154).
+    owner("INSERT INTO gl_accounts (tenant_id, code, name, account_type) VALUES ('" + A + "', '5219', 'Banque modes de règlement', 'asset'),"
+        + " ('" + A + "', '5719', 'Caisse paie', 'asset') ON CONFLICT DO NOTHING");
+    owner("INSERT INTO bank_accounts (id, tenant_id, name, bank_name, account_number, currency, account_type, gl_account_id, opening_balance, opening_date, is_active)"
+        + " VALUES ('" + banque + "', '" + A + "', 'Banque modes', 'Banque test', 'BF999-001', 'XOF', 'bank', '"
+        + texte("SELECT id FROM gl_accounts WHERE tenant_id = '" + A + "' AND code = '5219'") + "', 0, '2041-01-01', true),"
+        + " ('" + caisse + "', '" + A + "', 'Caisse paie', 'Caisse', 'CAISSE-PAIE', 'XOF', 'cash', '"
+        + texte("SELECT id FROM gl_accounts WHERE tenant_id = '" + A + "' AND code = '5719'") + "', 0, '2041-01-01', true)");
+    String format = asUser("SELECT save_payroll_bank_file_profile('{\"code\":\"mod-" + UUID.randomUUID().toString().substring(0, 6)
+        + "\",\"label\":\"Gabarit modes\",\"separator\":\";\",\"date_format\":\"DD/MM/YYYY\",\"amount_decimals\":0,\"columns\":["
+        + "{\"header\":\"RIB\",\"field\":\"bank_account\"},{\"header\":\"Montant\",\"field\":\"amount\"}]}'::jsonb)::text");
+    String vir = salarie("non-cadre", 0, 100000), esp = salarie("non-cadre", 0, 50000), chq = salarie("non-cadre", 0, 20000);
+    owner("UPDATE employees SET bank_account = 'BF002 0001' WHERE id = '" + vir + "';"
+        + "UPDATE employees SET bank_account = NULL, payment_method = 'cash' WHERE id = '" + esp + "';"
+        + "UPDATE employees SET bank_account = NULL, payment_method = 'cheque' WHERE id = '" + chq + "'");
+    String run = cycle("2041-03");
+    asUser("SELECT generate_payroll_lines('" + run + "')::text");
+    approuverEtComptabiliser(run);
+
+    String virement = asUser("SELECT create_payroll_payment_batch('" + run + "', '" + banque + "', '" + format + "', '2041-03-31', NULL)::text");
+    assertThat(texte("SELECT payment_method || '|' || line_count || '|' || total_amount FROM payroll_payment_batches WHERE id = '" + virement + "'"))
+        .as("salariés sans RIB payés autrement : ils ne bloquent plus le virement").isEqualTo("bank_transfer|1|90000.00");
+    assertThatThrownBy(() -> asUser("SELECT create_payroll_payment_batch('" + run + "', '" + caisse + "', '" + format + "', '2041-03-31', NULL)::text"))
+        .hasMessageContaining("format de fichier bancaire ne s'utilise qu'avec un compte bancaire");
+
+    String especes = asUser("SELECT create_payroll_payment_batch('" + run + "', '" + caisse + "', NULL, '2041-03-31', NULL)::text");
+    assertThat(texte("SELECT b.payment_method || '|' || (b.batch_number LIKE 'ESP-%') || '|' || l.amount || '|' || l.bank_account_snapshot"
+        + " FROM payroll_payment_batches b JOIN payroll_payment_lines l ON l.batch_id = b.id WHERE b.id = '" + especes + "'"))
+        .isEqualTo("cash|true|45000.00|Espèces");
+    assertThatThrownBy(() -> asUser("SELECT record_payroll_payment_results('" + especes + "', '[{\"matricule\":\""
+        + texte("SELECT matricule FROM employees WHERE id = '" + esp + "'") + "\",\"status\":\"paid\"}]'::jsonb, '2041-03-31')::text"))
+        .as("pas de règlement avant l'approbation d'une autre personne").hasMessageContaining("lot approuvé");
+    asUser(APPROVER, "SELECT approve_payroll_payment_batch('" + especes + "')::text");
+    assertThatThrownBy(() -> asUser("SELECT generate_payroll_payment_file('" + especes + "')::text"))
+        .hasMessageContaining("Seul un lot de virement produit un fichier");
+    String ecritureEspeces = asUser("SELECT record_payroll_payment_results('" + especes + "', '[{\"matricule\":\""
+        + texte("SELECT matricule FROM employees WHERE id = '" + esp + "'") + "\",\"status\":\"paid\"}]'::jsonb, '2041-03-31')->>'journal_entry_id'");
+    assertThat(ecriture(ecritureEspeces)).as("422 soldé par la caisse").isEqualTo("422:45000/0 5719:0/45000");
+    assertThat(texte("SELECT status FROM payroll_payment_batches WHERE id = '" + especes + "'")).isEqualTo("closed");
+    assertThat(texte("SELECT description FROM journal_entries WHERE id = '" + ecritureEspeces + "'")).startsWith("Salaires payés en espèces ");
+
+    String cheques = asUser("SELECT create_payroll_payment_batch('" + run + "', '" + banque + "', NULL, '2041-03-31', NULL)::text");
+    assertThat(texte("SELECT b.payment_method || '|' || l.amount || '|' || l.bank_account_snapshot FROM payroll_payment_batches b"
+        + " JOIN payroll_payment_lines l ON l.batch_id = b.id WHERE b.id = '" + cheques + "'")).isEqualTo("cheque|18000.00|Chèque");
+    assertThat(asUser("SELECT (s->>'paid') || '|' || (s->>'in_progress') FROM payroll_run_payment_status('" + run + "') s"))
+        .isEqualTo("45000.00|108000.00");
+    assertThat(asUser("SELECT count(*) FROM jsonb_array_elements(list_payroll_payment_batches('" + run + "')) b"
+        + " WHERE b->>'profile_label' IS NULL")).as("les lots sans format restent listés").isEqualTo("2");
+  }
+
+  @Test
+  @DisplayName("V175 : charges de paie ventilées par section analytique du salarié, bilan non éclaté")
+  void ventilationAnalytique() throws SQLException {
+    // Part patronale de 5 % : les charges patronales (664) sont ventilées comme les rémunérations (661).
+    asUser("SELECT validate_payroll_rule_version('" + asUser("SELECT save_payroll_rule_version('{\"country_code\":\"BF\",\"currency_code\":\"XOF\","
+        + "\"effective_from\":\"2043-01-01\",\"reference\":\"Texte de test ventilation\",\"income_tax_bands\":[{\"up_to\":null,\"rate_pct\":0}],"
+        + "\"contributions\":[{\"code\":\"SOC\",\"label\":\"Sociale\",\"employee_rate_pct\":10,\"employer_rate_pct\":5}]}'::jsonb)::text") + "')::text");
+    String axe = UUID.randomUUID().toString(), prod = UUID.randomUUID().toString(), admin = UUID.randomUUID().toString(),
+        autreAxe = UUID.randomUUID().toString(), autreValeur = UUID.randomUUID().toString(), sfx = axe.substring(0, 6).toUpperCase().replace('-', '0');
+    owner("INSERT INTO analytic_axes (id, tenant_id, code, name) VALUES ('" + axe + "', '" + A + "', 'CC" + sfx + "', 'Centres de coût'),"
+        + " ('" + autreAxe + "', '" + A + "', 'PR" + sfx + "', 'Projets');"
+        + "INSERT INTO analytic_values (id, tenant_id, axis_id, code, name) VALUES ('" + prod + "', '" + A + "', '" + axe + "', 'PROD', 'Production'),"
+        + " ('" + admin + "', '" + A + "', '" + axe + "', 'ADM', 'Administration'), ('" + autreValeur + "', '" + A + "', '" + autreAxe + "', 'P1', 'Projet 1')");
+    String atelier = salarie("non-cadre", 0, 300000), bureau = salarie("non-cadre", 0, 200000);
+    assertThatThrownBy(() -> asUser("SELECT set_employee_analytics('" + atelier + "', ARRAY['" + prod + "', '" + admin + "']::uuid[])::text"))
+        .hasMessageContaining("Une seule section par axe");
+    assertThat(asUser("SELECT set_employee_analytics('" + atelier + "', ARRAY['" + prod + "', '" + autreValeur + "']::uuid[])::text")).isEqualTo("2");
+    assertThat(asUser("SELECT set_employee_analytics('" + bureau + "', ARRAY['" + admin + "']::uuid[])::text")).isEqualTo("1");
+    assertThat(asUser("SELECT count(*)::text FROM get_employee_analytics('" + atelier + "')")).isEqualTo("2");
+    assertThatThrownBy(() -> asUser("INSERT INTO employee_analytics (tenant_id, employee_id, axis_id, value_id) VALUES ('" + A + "', '"
+        + bureau + "', '" + autreAxe + "', '" + autreValeur + "')")).as("écriture directe refusée").hasMessageContaining("permission denied");
+
+    String run = cycle("2043-03");
+    asUser("SELECT generate_payroll_lines('" + run + "')::text");
+    String entry = approuverEtComptabiliser(run);
+    // Rémunérations au débit de 661 : une ligne par jeu de sections, imputée sur chaque axe du salarié.
+    assertThat(texte("SELECT COALESCE(sum(l.debit), 0)::bigint FROM journal_lines l JOIN gl_accounts g ON g.id = l.account_id"
+        + " WHERE l.entry_id = '" + entry + "' AND g.code = '661' AND EXISTS (SELECT 1 FROM journal_line_analytics a WHERE a.line_id = l.id AND a.value_id = '" + prod + "')"))
+        .isEqualTo("300000");
+    assertThat(texte("SELECT COALESCE(sum(l.debit), 0)::bigint FROM journal_lines l JOIN gl_accounts g ON g.id = l.account_id"
+        + " WHERE l.entry_id = '" + entry + "' AND g.code = '661' AND EXISTS (SELECT 1 FROM journal_line_analytics a WHERE a.line_id = l.id AND a.value_id = '" + admin + "')"))
+        .isEqualTo("200000");
+    assertThat(texte("SELECT count(*) FROM journal_line_analytics a JOIN journal_lines l ON l.id = a.line_id WHERE l.entry_id = '" + entry
+        + "' AND a.value_id = '" + autreValeur + "'")).as("second axe imputé sur les charges de l'atelier (661 et 664)").isEqualTo("2");
+    assertThat(texte("SELECT COALESCE(sum(l.debit), 0)::bigint FROM journal_lines l JOIN gl_accounts g ON g.id = l.account_id"
+        + " WHERE l.entry_id = '" + entry + "' AND g.code = '664' AND EXISTS (SELECT 1 FROM journal_line_analytics a WHERE a.line_id = l.id AND a.value_id = '" + prod + "')"))
+        .as("charges patronales de l'atelier : 5 % de 300 000").isEqualTo("15000");
+    assertThat(texte("SELECT count(*) FROM journal_line_analytics a JOIN journal_lines l ON l.id = a.line_id JOIN gl_accounts g ON g.id = l.account_id"
+        + " WHERE l.entry_id = '" + entry + "' AND g.account_type <> 'expense'")).as("aucune section sur le bilan").isEqualTo("0");
+    assertThat(texte("SELECT count(*) FROM journal_lines l JOIN gl_accounts g ON g.id = l.account_id WHERE l.entry_id = '" + entry + "' AND g.code = '422'"))
+        .as("V183 : une ligne de net par salarié, jamais par section").isEqualTo("2");
+    assertThat(texte("SELECT (sum(debit) = sum(credit))::text FROM journal_lines WHERE entry_id = '" + entry + "'")).isEqualTo("true");
   }
 
   // ─── Outils ───
@@ -426,7 +555,7 @@ class PaieReglesVersionneesIT {
   }
 
   private static String ecriture(String entry) {
-    return texte("SELECT string_agg(g.code || ':' || l.debit::bigint || '/' || l.credit::bigint, ' ' ORDER BY g.code)"
+    return texte("SELECT string_agg(g.code || ':' || l.debit::bigint || '/' || l.credit::bigint, ' ' ORDER BY g.code, l.debit, l.credit)"
         + " FROM journal_lines l JOIN gl_accounts g ON g.id = l.account_id WHERE l.entry_id = '" + entry + "'");
   }
 
