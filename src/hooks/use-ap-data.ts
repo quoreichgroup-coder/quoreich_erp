@@ -42,6 +42,9 @@ export interface Supplier {
 }
 
 export interface APInvoice {
+  control_total_text?: string | null;
+  subtotal_text?: string;
+  currency?: string | null;
   id: string;
   tenant_id: string;
   invoice_number: string;
@@ -173,7 +176,7 @@ export function useAPInvoices() {
       if (isApiEnabled()) return apiGet<APInvoice[]>(`${AP}/invoices`);
       const { data, error } = await supabase
         .from("ap_invoices")
-        .select("*, supplier:suppliers(id, name, payment_terms, legal_name, address, city, country, tax_id, rccm)")
+        .select("*, control_total_text:control_total::text, subtotal_text:subtotal::text, supplier:suppliers(id, name, payment_terms, legal_name, address, city, country, tax_id, rccm)")
         .order("created_at", { ascending: false });
       if (error) throw error;
       return (data || []) as unknown as APInvoice[];

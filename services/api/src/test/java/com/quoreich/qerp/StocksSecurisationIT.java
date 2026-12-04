@@ -76,13 +76,13 @@ class StocksSecurisationIT {
         .hasMessageContaining("permission denied");
     assertThat(asUser(LECTEUR, "WITH u AS (UPDATE items SET name = 'x' WHERE id = '" + art + "' RETURNING 1) SELECT count(*)::text FROM u"))
         .as("lecteur : modification filtrée par la politique").isEqualTo("0");
-    assertThatThrownBy(() -> asUser(MAGASINIER, "UPDATE items SET quantity_on_hand = 999 WHERE id = '" + art + "' RETURNING id::text"))
+    assertThatThrownBy(() -> asUser(ADMIN, "UPDATE items SET quantity_on_hand = 999 WHERE id = '" + art + "' RETURNING id::text"))
         .hasMessageContaining("résultent des mouvements");
     assertThatThrownBy(() -> asUser(MAGASINIER, "INSERT INTO items (tenant_id, code, name, quantity_on_hand) VALUES ('" + A
             + "', 'K-NEUF', 'Neuf', 50) RETURNING id::text"))
         .hasMessageContaining("sans stock");
-    assertThat(asUser(MAGASINIER, "UPDATE items SET name = 'Article renommé' WHERE id = '" + art + "' RETURNING name"))
-        .isEqualTo("Article renommé");
+    assertThat(asUser(MAGASINIER, "WITH u AS (UPDATE items SET name = 'Article renommé' WHERE id = '" + art + "' RETURNING 1) SELECT count(*) FROM u"))
+        .as("le droit de mouvement ne permet pas la modification du catalogue").isEqualTo("0");
     assertThat(asUser(MAGASINIER, "WITH u AS (UPDATE inventory_settings SET auto_je_on_movement = false WHERE tenant_id = '" + A
             + "' RETURNING 1) SELECT count(*)::text FROM u"))
         .as("paramètres de stock : droit inventory.settings requis").isEqualTo("0");

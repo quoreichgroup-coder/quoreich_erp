@@ -30,6 +30,10 @@ describe("retour fournisseur", () => {
     expect(creditNoteRoom({ subtotal: 20000, tax_amount: 3600 }, [{ subtotal: 6000, tax_amount: 1080 }])).toEqual({ subtotal: 14000, tax: 2520 });
   });
 
+  it("rounds a returned fraction that lands on half a centime", () => {
+    expect(returnValue([{ quantity: 0.05, unit_cost: 0.70 }])).toBe(0.04);
+  });
+
   it("réception : un retour avec remplacement redevient à recevoir, pas un retour sans remplacement", () => {
     const receipts = [{ po_id: "po", status: "completed", lines: [{ po_line_id: "p1", quantity_received: 5 }] }];
     const lines = [{ id: "p1", description: "Ciment", quantity: 5, unit_cost: 1000 }];

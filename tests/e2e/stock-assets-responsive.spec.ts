@@ -1,24 +1,23 @@
 import { readFile } from "node:fs/promises";
+import type { Route } from "@playwright/test";
 import { test, expect, ALL_PERMISSIONS, type Page } from "./fixtures/test";
 
-/** Like PostgREST: serve the requested range and the total, so paged readers stop after the last page. */
-function paged(route: import("@playwright/test").Route, rows: unknown[]) {
-  const url = new URL(route.request().url());
-  const offset = Number(url.searchParams.get("offset") ?? 0);
-  const limit = Number(url.searchParams.get("limit") ?? rows.length);
-  const slice = rows.slice(offset, offset + limit);
-  const range = slice.length ? `${offset}-${offset + slice.length - 1}/${rows.length}` : `*/${rows.length}`;
-  return route.fulfill({ json: slice, headers: { "content-range": range, "access-control-expose-headers": "content-range" } });
-}
 const today = () => new Date().toISOString().slice(0, 10);
 const article = "Équipement de maintenance et de contrôle avec une désignation particulièrement longue";
+// Comme PostgREST : `offset` au-delà des lignes = page vide, total dans `content-range` (lectures paginées des stocks).
+const paged = (rows: unknown[]) => (route: Route) => {
+  const offset = Number(new URL(route.request().url()).searchParams.get("offset") ?? 0);
+  const slice = rows.slice(offset);
+  return route.fulfill({ json: slice, headers: { "content-range": `${offset}-${offset + slice.length - 1}/${rows.length}`,
+    "access-control-expose-headers": "content-range" } });
+};
 test.beforeEach(async ({ page }) => {
   await page.route("**/rest/v1/rpc/my_access", r => r.fulfill({ json: { roles: ["admin"], permissions: [
     ...ALL_PERMISSIONS, "assets.manage", "assets.depreciate", "assets.dispose", "assets.view",
   ] } }));
-  // Les exports exigent la devise de la société (C-02), comme sur les autres écrans simulés.
-  await page.route("**/rest/v1/tenants?*", r => r.fulfill({ json: { name: "Société de recette", currency: "XOF" } }));
-  await page.route("**/rest/v1/stock_movements?*", r => paged(r, Array.from({ length: 20 }, (_, i) => ({
+  // Devise de la société : sans elle, l’export des mouvements est volontairement masqué.
+  await page.route("**/rest/v1/tenants?*", r => r.fulfill({ json: { name: "Société de démonstration", currency: "XOF" } }));
+  await page.route("**/rest/v1/stock_movements?*", paged(Array.from({ length: 20 }, (_, i) => ({
     id: `movement-${i + 1}`, movement_date: today(), created_at: `${today()}T08:00:00Z`,
     movement_type: i < 17 ? "receipt" : i === 17 ? "transfer_out" : i === 18 ? "transfer_in" : "adjustment",
     quantity: i < 17 ? i + 1 : i === 18 ? 2 : -1, unit_cost: 100, total_value: 100 * (i + 1),
@@ -26,14 +25,14 @@ test.beforeEach(async ({ page }) => {
     warehouse: { code: "DP-01", name: "Dépôt central de stockage des pièces et équipements" },
     entry: { piece_number: `ST-${i + 1}` }, reason: "Mouvement documenté après contrôle des quantités disponibles au dépôt central.",
   }))));
-  await page.route("**/rest/v1/items?*", r => paged(r, [{ id: "item-1", code: "ART-001", name: article, quantity_on_hand: 20, average_cost: 100, item_type: "stock" }]));
-  await page.route("**/rest/v1/warehouses?*", r => paged(r, [1, 2].map(i => ({ id: `wh-${i}`, code: `DP-0${i}`, name: `Dépôt ${i}` }))));
-  await page.route("**/rest/v1/assets?*", r => paged(r, Array.from({ length: 17 }, (_, i) => ({
+  await page.route("**/rest/v1/items?*", paged([{ id: "item-1", code: "ART-001", name: article, quantity_on_hand: 20, average_cost: 100, item_type: "stock" }]));
+  await page.route("**/rest/v1/warehouses?*", paged([1, 2].map(i => ({ id: `wh-${i}`, code: `DP-0${i}`, name: `Dépôt ${i}` }))));
+  await page.route("**/rest/v1/assets?*", r => r.fulfill({ json: Array.from({ length: 17 }, (_, i) => ({
     id: `asset-${i + 1}`, asset_code: `FA-MOBILE-${String(i + 1).padStart(3, "0")}`, name: `${article} ${i + 1}`,
     acquisition_date: today(), acquisition_cost: 987654 + i,
-  }))));
-  await page.route("**/rest/v1/depreciation_entries?*", r => paged(r, [{ id: "DEP00001-1", period_date: today(), amount: 12345, journal_entry_id: "entry-1", asset: { name: article } }]));
-  await page.route("**/rest/v1/asset_disposals?*", r => paged(r, [{ id: "DIS00001-1", asset_id: "asset-1", disposal_date: today(), sale_price: 100000, journal_entry_id: "entry-2" }]));
+  })) }));
+  await page.route("**/rest/v1/depreciation_entries?*", r => r.fulfill({ json: [{ id: "DEP00001-1", period_date: today(), amount: 12345, journal_entry_id: "entry-1", asset: { name: article } }] }));
+  await page.route("**/rest/v1/asset_disposals?*", r => r.fulfill({ json: [{ id: "DIS00001-1", asset_id: "asset-1", disposal_date: today(), sale_price: 100000, journal_entry_id: "entry-2" }] }));
 });
 
 const table = (page: Page) => page.getByRole("tabpanel").locator("table").first();
@@ -50,9 +49,13 @@ test("les quatre listes passent en cartes sans déborder ni perdre leurs lignes"
   ] as const) {
     await page.goto(path);
     for (const tab of tabs) {
-      await page.getByRole("tab", { name: new RegExp(`^${tab}`) }).click();
-      await expect(table(page).locator("tbody tr").first()).toBeVisible();
-      const count = await table(page).locator("tbody tr").count();
+      // Compter dans le panneau de l'onglet sélectionné : juste après le clic, l'onglet précédent peut encore être affiché.
+      const tabButton = page.getByRole("tab", { name: new RegExp(`^${tab}`) });
+      await tabButton.click();
+      await expect(tabButton).toHaveAttribute("aria-selected", "true");
+      const panel = page.locator(`[id="${await tabButton.getAttribute("aria-controls")}"]`);
+      await expect(panel.locator("table").first().locator("tbody tr").first()).toBeVisible();
+      const count = await panel.locator("table").first().locator("tbody tr").count();
       for (const width of [320, 390, 767, 768, 1024, 1440]) {
         await page.setViewportSize({ width, height: 900 });
         await expect.poll(() => table(page).locator("tbody tr").first().evaluate(e => getComputedStyle(e).display)).toBe(width < 768 ? "grid" : "table-row");
@@ -80,8 +83,7 @@ test("le stock conserve tri, pagination, sélection et portée de ses CSV", asyn
   await expect(row.getByRole("checkbox")).toBeChecked();
   await page.setViewportSize({ width: 390, height: 844 });
   const selectedDownload = page.waitForEvent("download");
-  // Export de la liste (ExportMenu, role="group") et non le menu « Exporter » du bordereau imprimé.
-  await page.getByTestId("bulk-bar-stock").getByRole("group").getByRole("button", { name: "Exporter", exact: true }).click();
+  await page.getByTestId("bulk-bar-stock").getByRole("button", { name: "Exporter les lignes", exact: true }).click();
   const selected = await selectedDownload;
   const selectedCsv = await readFile((await selected.path())!, "utf8");
   expect(selectedCsv).toContain("ART-017"); expect(selectedCsv).not.toContain("ART-016");
@@ -176,7 +178,7 @@ test("la contre-passation demande un motif, permet de corriger une erreur et res
 });
 
 test("les listes vides n’affichent aucune fausse sélection de ligne", async ({ page }) => {
-  await page.route(/\/rest\/v1\/(stock_movements|assets|depreciation_entries|asset_disposals)\?/, r => paged(r, []));
+  await page.route(/\/rest\/v1\/(stock_movements|assets|depreciation_entries|asset_disposals)\?/, r => r.fulfill({ json: [] }));
   await page.setViewportSize({ width: 320, height: 640 });
   for (const path of ["/inventory/transactions", "/assets/transactions"]) {
     await page.goto(path);

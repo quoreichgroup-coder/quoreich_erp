@@ -51,10 +51,12 @@ export async function renderDocumentPDF(d: DocumentPdf, amountInWords: string | 
   }
 
   // First-page identity and title flow together, including long legal identities.
-  const identity = [company?.address, [company?.phone, company?.email].filter(Boolean).join(" · "),
+  const taxDetails = d.issuerTaxDetails === false ? [] : [
     `RCCM : ${missing(company?.rccm)}   ·   IFU / NIF : ${missing(company?.tax_id)}`,
     `Régime d’imposition : ${missing(company?.tax_regime)}   ·   Service des impôts : ${missing(company?.tax_office)}`,
-  ].filter(Boolean).map(value => pdfSafe(value!)).join("\n");
+  ];
+  const identity = [company?.address, [company?.phone, company?.email].filter(Boolean).join(" · "), ...taxDetails]
+    .filter(Boolean).map(value => pdfSafe(value!)).join("\n");
   let y = table({
     startY: margin - 4, theme: "plain", tableWidth: usableWidth,
     styles: { font: "helvetica", fontSize: 8, cellPadding: { top: 0, bottom: 6, left: 0, right: 10 }, textColor: 40 },

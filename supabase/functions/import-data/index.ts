@@ -3,27 +3,26 @@
 // Supports: customers, suppliers, gl_accounts, items, ar_invoices, ap_invoices
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { relayCatalogueImport } from "./items.ts";
+import type { ImportNumberFormat } from "../_shared/import-numbers.ts";
 import {
   allowedFields,
   type EntityType,
   normalizeRow,
+  prepareImportRows,
   requiredFields,
 } from "./lib.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type",
+    "authorization, x-client-info, apikey, content-type, x-tenant-id",
 };
 
 interface ImportPayload {
   entity: EntityType;
-  rows: Record<string, unknown>[];
-}
-
-interface RowError {
-  row: number;
-  message: string;
+  rows: unknown[];
+  number_format?: ImportNumberFormat;
 }
 
 // Re-export for tests that import this module via index. The pure logic lives
@@ -61,6 +60,24 @@ Deno.serve(async (req) => {
       });
     }
 
+    const target = new URL(req.url).searchParams;
+    if (target.get("entity") === "items") {
+      const result = await relayCatalogueImport(req, target.get("action"), {
+        url: supabaseUrl, key: supabaseAnonKey, authorization: authHeader,
+      });
+      return new Response(result.body, {
+        status: result.status,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const incoming: unknown = await req.json().catch(() => null);
+    if (incoming && typeof incoming === "object" && "entity" in incoming && incoming.entity === "items") {
+      return Response.json({ error: "Utilisez l’aperçu de l’import du catalogue pour les articles." }, {
+        status: 400, headers: corsHeaders,
+      });
+    }
+
     const { data: profile } = await supabase
       .from("profiles")
       .select("tenant_id")
@@ -74,52 +91,43 @@ Deno.serve(async (req) => {
       });
     }
 
-    const body = (await req.json()) as ImportPayload;
-    if (!body?.entity || !Array.isArray(body.rows)) {
+    const body = incoming as ImportPayload | null;
+    if (typeof body?.entity !== "string" || !body.entity || !Array.isArray(body.rows)) {
       return new Response(
         JSON.stringify({ error: "Invalid payload: entity & rows required" }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
       );
     }
 
-    const required = requiredFields[body.entity];
-    if (!required) {
+    if (!Object.hasOwn(requiredFields, body.entity)) {
       return new Response(
         JSON.stringify({ error: `Unsupported entity: ${body.entity}` }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
       );
     }
 
-    const errors: RowError[] = [];
-    const validRows: Record<string, unknown>[] = [];
-
-    body.rows.forEach((raw, idx) => {
-      const missing = required.filter(
-        (f) => raw[f] === undefined || raw[f] === null || raw[f] === "",
+    const format = body.number_format;
+    if (format !== undefined && format !== "fr" && format !== "en") {
+      return new Response(
+        JSON.stringify({ error: "number_format doit être fr ou en" }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
       );
-      if (missing.length) {
-        errors.push({
-          row: idx + 1,
-          message: `Missing required field(s): ${missing.join(", ")}`,
-        });
-        return;
+    }
+
+    const { errors, validRows } = prepareImportRows(body.entity, body.rows, format);
+    const skipped = body.rows.length - validRows.length;
+    for (const row of validRows) {
+      row.tenant_id = profile.tenant_id;
+      if (body.entity === "ar_invoices" || body.entity === "ap_invoices") {
+        row.created_by = user.id;
       }
-      const normalized = normalizeRow(body.entity, raw);
-      normalized.tenant_id = profile.tenant_id;
-      if (
-        body.entity === "ar_invoices" ||
-        body.entity === "ap_invoices"
-      ) {
-        normalized.created_by = user.id;
-      }
-      validRows.push(normalized);
-    });
+    }
 
     let inserted = 0;
     if (validRows.length) {
       const { data, error } = await supabase
         .from(body.entity)
-        .insert(validRows)
+        .insert(validRows, { defaultToNull: false })
         .select("id");
       if (error) {
         console.error("import-data insert error", error);
@@ -143,7 +151,7 @@ Deno.serve(async (req) => {
       entity: body.entity,
       total: body.rows.length,
       inserted,
-      skipped: errors.length,
+      skipped,
       ts: new Date().toISOString(),
     }));
 
@@ -153,7 +161,7 @@ Deno.serve(async (req) => {
         entity: body.entity,
         total: body.rows.length,
         inserted,
-        skipped: errors.length,
+        skipped,
         errors,
       }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } },

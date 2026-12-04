@@ -1,5 +1,8 @@
 import { useMemo, useRef, useState } from "react";
 import { BulkBar, SelectAllHead, SelectCell, useSelection } from "@/components/BulkSelection";
+import { DocumentDrawer } from "@/components/DocumentDrawer";
+import { storedDecimal } from "@/lib/decimal-text";
+import { CatalogueFacts, CatalogueReadState } from "@/components/inventory-catalog/CatalogueControls";
 import { DocumentPrintButtons } from "@/components/DocumentDetail";
 import { ExportMenu } from "@/components/ExportMenu";
 import { exportTable, type ExportFormat } from "@/lib/table-export";
@@ -13,6 +16,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useTranslation } from "react-i18next";
+import { InventoryEquipmentRegistry } from "@/components/InventoryEquipmentRegistry";
 import { Table, TableBody, TableCell, TableHeader, TableRow, type MobileTableColumn } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ArrowLeftRight, BookOpen, ClipboardEdit, Download, Loader2 } from "lucide-react";
@@ -47,6 +52,7 @@ const num = (s: string) => Number(String(s).replace(",", "."));
 type Row = {
   id: string; date: string; type: string; libelle: string; article: string; code: string; depot: string;
   quantite: number; cout: number; valeur: number; piece: string; motif: string; campaignId: string;
+  recordedAt: string | null; storedQuantity: string | null; storedCost: string | null; storedValue: string | null;
   unit: string | null; itemId: string; warehouseId: string | null; referenceType: string | null; referenceId: string | null; journalEntryId: string | null;
 };
 
@@ -73,25 +79,34 @@ function movementSlip(rows: Row[], currency: string | null) {
     referenceId: r.referenceId, journalEntryId: r.journalEntryId, journalPieceNumber: r.piece, reason: r.motif })), currency);
 }
 
-function MovementsTable({ rows, empty, canReview, canExport, currency }: { rows: Row[]; empty: string; canReview: boolean; canExport: boolean; currency: string | null }) {
-  const sel = useSelection<Row>(rows, rowId);
+function MovementsTable({ rows, empty, canReview, canExport, currency, pending, error, retry }: {
+  rows: Row[]; empty: string; canReview: boolean; canExport: boolean; currency: string | null;
+  pending: boolean; error?: unknown; retry: () => void;
+}) {
+  const { t: i18n } = useTranslation("common", { keyPrefix: "inventoryCatalogue" });
+  const [detailId, setDetailId] = useState<string | null>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const detail = rows.find((row) => row.id === detailId);
   const t = useTableFeatures({
     data: rows, pageSize: 15, searchableKeys: ["article", "code", "depot", "piece", "motif", "libelle", "campaignId"],
     filterConfigs: [{ key: "libelle", label: "Type", options: Array.from(new Set(rows.map((r) => r.libelle))).sort() }],
   });
+  const sel = useSelection<Row>(t.processedData, rowId);
   return (
     <Card className="border-border"><CardContent className="p-0">
-      <FilterBar search={t.search} onSearch={t.setSearch} filters={t.filters} onFilter={t.setFilter} onClear={t.clearFilters}
+      <FilterBar search={t.search} onSearch={(value) => { sel.clear(); t.setSearch(value); t.setPage(0); }}
+        filters={t.filters} onFilter={(key, value) => { sel.clear(); t.setFilter(key, value); }}
+        onClear={() => { sel.clear(); t.clearFilters(); }}
         filterConfigs={t.filterConfigs} activeCount={t.activeFilterCount} searchPlaceholder="Article, dépôt, pièce, motif…" />
+      <CatalogueReadState pending={pending} error={error} onRetry={retry} />
       <BulkBar count={sel.chosen.length} onClear={sel.clear} testId="bulk-bar-stock">
         {canExport && currency && <DocumentPrintButtons testId="stock-slip-print" build={() => movementSlip(sel.chosen, currency)} />}
         {canExport && currency && <ExportMenu size="sm" variant="outline" onPick={(f) => exportTable(f, sel.chosen.map((r) => ({ ...r, currency })), [
           { key: "date", header: "Date" }, { key: "libelle", header: "Type" }, { key: "code", header: "Code article" }, { key: "article", header: "Article" },
           { key: "depot", header: "Dépôt" }, { key: "quantite", header: "Quantité" }, { key: "unit", header: "Unité" }, { key: "currency", header: "Devise" }, { key: "referenceId", header: "Référence source" }, { key: "cout", header: "Coût unitaire" }, { key: "valeur", header: "Valeur" },
-          { key: "piece", header: "Pièce comptable" }, { key: "motif", header: "Motif" }], "mouvements-selection", "Mouvements de stock")}>Exporter</ExportMenu>}
+          { key: "piece", header: "Pièce comptable" }, { key: "motif", header: "Motif" }], "mouvements-selection", "Mouvements de stock")}>Exporter les lignes</ExportMenu>}
       </BulkBar>
-      <div className="overflow-x-auto">
-        <Table mobileColumns={movementColumns} aria-label="Mouvements de stock"><TableHeader><TableRow className="bg-muted/30">
+      {!pending && !error && <Table mobileColumns={movementColumns} aria-label="Mouvements de stock"><TableHeader><TableRow className="bg-muted/30">
           <SelectAllHead sel={sel} pageIds={t.pagedData.map((r) => r.id)} label="Sélectionner les mouvements de la page" />
           <SortableHead label="Date" sortKey="date" sort={t.sort} onSort={t.toggleSort} />
           <SortableHead label="Type" sortKey="libelle" sort={t.sort} onSort={t.toggleSort} />
@@ -107,11 +122,19 @@ function MovementsTable({ rows, empty, canReview, canExport, currency }: { rows:
           {t.pagedData.length === 0 ? (
             <TableRow><TableCell colSpan={10} className="text-center text-xs text-muted-foreground py-8">{empty}</TableCell></TableRow>
           ) : t.pagedData.map((r) => (
-            <TableRow key={r.id} className="text-xs" data-testid="stock-movement-row">
+            <TableRow key={r.id} className="cursor-pointer text-xs" data-testid="stock-movement-row" onClick={(event) => {
+              if ((event.target as Element).closest("button, input, label, a")) return;
+              trigger.current = event.currentTarget.querySelector("[data-movement-opener]");
+              setDetailId(r.id);
+            }}>
               <SelectCell sel={sel} id={r.id} label={`Sélectionner le mouvement du ${r.date} (${r.article})`} />
               <TableCell className="tabular-nums md:whitespace-nowrap">{r.date}</TableCell>
               <TableCell className="md:whitespace-nowrap">{r.libelle}</TableCell>
-              <TableCell><span className="block md:max-w-64 md:truncate" title={`${r.code} — ${r.article}`}><span className="font-mono text-muted-foreground mr-1">{r.code}</span>{r.article}</span></TableCell>
+              <TableCell><Button variant="link" size="sm" data-movement-opener
+                className="h-auto min-h-11 max-w-full whitespace-normal p-0 text-left [overflow-wrap:anywhere] md:min-h-9 md:max-w-64"
+                aria-label={i18n("openMovement", { code: r.code || r.id, date: r.date })} onClick={(event) => {
+                  event.stopPropagation(); trigger.current = event.currentTarget; setDetailId(r.id);
+                }}>{[r.code, r.article].filter(Boolean).join(" · ") || r.libelle}</Button></TableCell>
               <TableCell><span className="block md:max-w-48 md:truncate" title={r.depot || undefined}>{r.depot || "—"}</span></TableCell>
               <TableCell className={cn("text-right tabular-nums", r.quantite < 0 && "text-destructive")}>{fmt(r.quantite)} {r.unit ?? ""}</TableCell>
               <TableCell className="text-right tabular-nums">{fmt(r.cout)} {currency ?? ""}</TableCell>
@@ -124,9 +147,27 @@ function MovementsTable({ rows, empty, canReview, canExport, currency }: { rows:
               <TableCell className="truncate max-w-[14rem]" title={r.motif || undefined}>{r.motif || "—"}</TableCell>
             </TableRow>
           ))}
-        </TableBody></Table>
-      </div>
+        </TableBody></Table>}
       <PaginationBar page={t.page} totalPages={t.totalPages} totalItems={t.totalItems} pageSize={t.pageSize} onPageChange={t.setPage} />
+      {detailId && <DocumentDrawer fullWidthOnMobile title={detail?.article || i18n("movementDetail")} description={i18n("movementDetail")}
+        returnFocusRef={trigger} onClose={() => setDetailId(null)}>
+        <CatalogueReadState pending={pending} error={error} onRetry={retry} />
+        {!pending && !error && (detail ? <CatalogueFacts facts={[
+          [i18n("movementDate"), detail.date], [i18n("type"), detail.libelle],
+          [i18n("items"), detail.itemId && detail.code ? <Link className="inline-flex min-h-11 items-center text-primary underline"
+            to={`/inventory/master-data?item=${encodeURIComponent(detail.itemId)}`}>{detail.code} · {detail.article}</Link> : detail.article || "—"],
+          [i18n("depot"), detail.warehouseId && detail.depot ? <Link className="inline-flex min-h-11 items-center text-primary underline"
+            to={`/inventory/master-data?tab=warehouses&depot=${encodeURIComponent(detail.warehouseId)}`}>{detail.depot}</Link> : detail.depot || "—"],
+          [i18n("quantity"), detail.storedQuantity == null ? null : [detail.storedQuantity, detail.unit].filter(Boolean).join(" ")],
+          [i18n("unitMovementCost"), detail.storedCost == null ? null : [detail.storedCost, currency].filter(Boolean).join(" ")],
+          [i18n("value"), detail.storedValue == null ? null : [detail.storedValue, currency].filter(Boolean).join(" ")],
+          [i18n("journalPiece"), detail.piece || detail.journalEntryId], [i18n("sourceType"), detail.referenceType],
+          [i18n("sourceId"), detail.referenceId], [i18n("recordedAt"), detail.recordedAt],
+          [i18n("movementId"), detail.id], [i18n("reason"), detail.motif || "—"],
+          ...(detail.campaignId && canReview ? [[i18n("campaign"), <Link key="campaign" className="inline-flex min-h-11 items-center text-primary underline"
+            to={`?tab=campaign-control&campaign=${encodeURIComponent(detail.campaignId)}`}>{i18n("openCampaign")}</Link>] as [string, React.ReactNode]] : []),
+        ]} /> : <p role="status">{i18n("notFound")}</p>)}
+      </DocumentDrawer>}
     </CardContent></Card>
   );
 }
@@ -296,6 +337,7 @@ export default function InventoryTransactions() {
 }
 
 function InventoryTransactionsContent() {
+  const { t } = useTranslation("common");
   const adjustmentTrigger = useRef<HTMLButtonElement | null>(null);
   const transferTrigger = useRef<HTMLButtonElement | null>(null);
   const movementsQuery = useAllStockMovements();
@@ -312,7 +354,7 @@ function InventoryTransactionsContent() {
   const canReview = Boolean(tenantId) && perms.has("inventory.post_count");
   const canExport = perms.has("inventory.export");
   const canCatalog = Boolean(tenantId) && (canCount || canReview || canExport);
-  const TABS = ["movements", "transfers", "adjustments", "posting", ...(canCount ? ["campaigns", "inventory-cycle"] : []),
+  const TABS = ["movements", "transfers", "adjustments", "posting", "equipment", ...(canCount ? ["campaigns", "inventory-cycle"] : []),
     ...(canReview ? ["campaign-control"] : []), ...(canCatalog ? ["campaign-catalog"] : [])];
   const tab = TABS.includes(searchParams.get("tab") ?? "") ? searchParams.get("tab")! : "movements";
   const campaignId = searchParams.get("campaign") ?? undefined;
@@ -320,12 +362,16 @@ function InventoryTransactionsContent() {
   const [adjOpen, setAdjOpen] = useState(false);
   const [trOpen, setTrOpen] = useState(false);
 
-  const rows: Row[] = useMemo(() => movements.map((m: any) => ({
+  const rows: Row[] = useMemo(() => movements.map((m) => ({
     id: m.id, date: m.movement_date, type: m.movement_type, libelle: movementLabel(m.movement_type, m.reference_type),
     article: m.item?.name ?? "", code: m.item?.code ?? "", depot: m.warehouse ? `${m.warehouse.code} — ${m.warehouse.name}` : "",
     quantite: Number(m.quantity), cout: Number(m.unit_cost ?? 0), valeur: Number(m.total_value ?? 0) * (Number(m.quantity) < 0 ? -1 : 1),
     unit: m.item?.unit ?? null, itemId: m.item_id, warehouseId: m.warehouse_id, referenceType: m.reference_type, referenceId: m.reference_id, journalEntryId: m.journal_entry_id,
     piece: m.entry?.piece_number ?? "", motif: m.reason ?? "",
+    recordedAt: m.created_at ?? null,
+    storedQuantity: storedDecimal(m.quantity_exact, m.quantity),
+    storedCost: storedDecimal(m.unit_cost_exact, m.unit_cost),
+    storedValue: storedDecimal(m.total_value_exact, m.total_value),
     campaignId: m.reference_type === INVENTORY_CAMPAIGN_REFERENCE ? m.reference_id ?? "" : "",
   })), [movements]);
   const shown = (t: MovementTab) => movementsOfTab(rows.map((r) => ({ ...r, movement_type: r.type })), t);
@@ -345,21 +391,21 @@ function InventoryTransactionsContent() {
   return (
     <PageShell>
       <Breadcrumb items={[{ label: "Stocks" }, { label: "Gestion des stocks", href: "/inventory" }, { label: "Transactions" }]} />
-      <GuidanceBanner title="Mouvements de stock"
-        description="Réceptions, livraisons, retours, transferts et ajustements réels de la société, avec leur pièce comptable. Un mouvement naît d'une pièce : il ne se saisit ni ne se modifie directement." />
+      {tab !== "equipment" && <GuidanceBanner title="Mouvements de stock"
+        description="Réceptions, livraisons, retours, transferts et ajustements réels de la société, avec leur pièce comptable. Un mouvement naît d'une pièce : il ne se saisit ni ne se modifie directement." />}
 
       <PageHeader className="mb-4" title="Stocks — Transactions" actions={<>
-          {perms.has("inventory.adjust") && (
+          {tab !== "equipment" && perms.has("inventory.adjust") && (
             <Button size="sm" className="gap-1.5" ref={adjustmentTrigger} onClick={() => setAdjOpen(true)}><ClipboardEdit className="w-3.5 h-3.5" />Ajustement de stock</Button>
           )}
-          {perms.has("inventory.transfer") && (
+          {tab !== "equipment" && perms.has("inventory.transfer") && (
             <Button size="sm" variant="outline" className="gap-1.5" ref={transferTrigger} onClick={() => setTrOpen(true)}><ArrowLeftRight className="w-3.5 h-3.5" />Transfert</Button>
           )}
           {canExport && currency && !movementsQuery.isError && ["movements", "transfers", "adjustments", "posting"].includes(tab) &&
             <ExportMenu size="sm" variant="outline" className="gap-1.5" data-testid="btn-export-csv" onPick={(f) => void exporter(f)}><Download className="w-3.5 h-3.5" />Exporter</ExportMenu>}
         </>} />
 
-      {!currency && <Alert><AlertDescription>La devise de la société doit être chargée avant un export.<Button variant="outline" onClick={() => void currencyQuery.refetch()}>Recharger la devise</Button></AlertDescription></Alert>}
+      {tab !== "equipment" && !currency && <Alert><AlertDescription>La devise de la société doit être chargée avant un export.<Button variant="outline" onClick={() => void currencyQuery.refetch()}>Recharger la devise</Button></AlertDescription></Alert>}
       <Tabs value={tab} onValueChange={(v) => setSearchParams((sp) => {
         sp.set("tab", v);
         sp.delete("campaign");
@@ -374,18 +420,14 @@ function InventoryTransactionsContent() {
           {canCount && <TabsTrigger value="campaigns">Inventaires physiques</TabsTrigger>}
           {canCount && <TabsTrigger value="inventory-cycle">Tournant ABC</TabsTrigger>}
           {canReview && <TabsTrigger value="campaign-control">Contrôle des inventaires</TabsTrigger>}
+          <TabsTrigger value="equipment">{t("equipment.title")}</TabsTrigger>
           <TabsTrigger value="posting">Comptabilisation</TabsTrigger>
         </TabsList>
         {(["movements", "transfers", "adjustments"] as MovementTab[]).map((t) => (
           <TabsContent key={t} value={t}>
-            {movementsQuery.isError ? <Alert variant="destructive"><AlertDescription>
-              Impossible de charger les mouvements : {movementsQuery.error?.message}
-              <Button variant="outline" onClick={() => void movementsQuery.refetch()}>Réessayer</Button>
-            </AlertDescription></Alert> : isLoading ? (
-              <div className="flex items-center justify-center py-12"><Loader2 className="w-5 h-5 animate-spin text-muted-foreground" /></div>
-            ) : (
-              <MovementsTable rows={shown(t)} currency={currency} canExport={canExport} canReview={canReview} empty={t === "movements" ? "Aucun mouvement de stock." : "Aucun mouvement de ce type."} />
-            )}
+            <MovementsTable rows={shown(t)} currency={currency} canExport={canExport && !movementsQuery.isError && !isLoading} canReview={canReview}
+              pending={!!isLoading} error={movementsQuery.error} retry={() => void movementsQuery.refetch()}
+              empty={t === "movements" ? "Aucun mouvement de stock." : "Aucun mouvement de ce type."} />
           </TabsContent>
         ))}
         {canCount && tenantId && <TabsContent value="campaigns">
@@ -403,6 +445,10 @@ function InventoryTransactionsContent() {
         {canCount && tenantId && <TabsContent value="inventory-cycle">
           <InventoryCyclePlanner key={tenantId} tenantId={tenantId} defaultWarehouseId={defaultWarehouseId} />
         </TabsContent>}
+        <TabsContent value="equipment">
+          {tenantId ? <InventoryEquipmentRegistry key={tenantId} tenantId={tenantId} />
+            : <p className="text-sm text-muted-foreground">{t("equipment.notLoaded")}</p>}
+        </TabsContent>
         <TabsContent value="posting" className="space-y-4">
           <div className="flex items-center gap-2">
             <BookOpen className="w-4 h-4 text-primary" />

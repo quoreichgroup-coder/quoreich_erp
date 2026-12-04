@@ -1,5 +1,7 @@
+import { useDocumentPriceContext } from "@/hooks/use-document-item-price";
 import { appConfirm, appPrompt } from "@/lib/app-dialogs";
-import { useInventoryItemCatalog, useWarehouses } from "@/hooks/use-inventory-data";
+import { decimalWireValue, documentPricesReady, priceSnapshot, restorePriceSnapshot, storedDocumentQuantity, type PriceContext } from "@/lib/document-item-price";
+import { useWarehouses } from "@/hooks/use-inventory-data";
 import { RfqPanel } from "@/components/Rfqs";
 import { ImportFiles } from "@/components/ImportFiles";
 import { currencyChoices, useBaseCurrency, useExchangeRates } from "@/hooks/use-exchange-rates";
@@ -31,7 +33,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { useQuery } from "@tanstack/react-query";
 import {
-  useRequisitions,
+  useRequisitions, useProcurementWarehouses,
   useCreateRequisition,
   usePurchaseOrders,
   useCreatePurchaseOrder,
@@ -111,17 +113,22 @@ function useMyTenantId() {
   return data?.tenant_id as string | undefined;
 }
 
-const toDraftLines = (rows: any[] | undefined, price: string): DraftDocLine[] =>
-  rows && rows.length
-    ? rows.map((l) => ({ description: l.description ?? "", quantity: String(l.quantity), unitPrice: String(l[price] ?? ""), item_id: l.item_id }))
-    : [emptyDocLine()];
+type LineWithAnalytics = DraftDocLine & { id?: string; analytics?: LineAnalytics };
 
-type LineWithAnalytics = DraftDocLine & { analytics?: LineAnalytics };
+const toDraftLines = (rows: any[] | undefined, price: string, original: PriceContext): LineWithAnalytics[] =>
+  rows && rows.length
+    ? rows.map((l) => {
+      const quantity = storedDocumentQuantity(l);
+      return { id: l.id, description: l.description ?? "", quantity,
+        unitPrice: String(l.price_amount ?? l.currency_price_text ?? l.base_price_text ?? l[price] ?? ""),
+        ...restorePriceSnapshot(l, original, quantity), requisition_line_id: l.requisition_line_id };
+    })
+    : [emptyDocLine()];
 
 /** Lignes enregistrables (libellé renseigné), chacune avec ses sections. */
 function withAnalytics(lines: DraftDocLine[]) {
   const kept = (lines as LineWithAnalytics[]).filter((l) => l.description.trim() !== "");
-  return toLines(kept).map((l, i) => ({ ...l, analytics: kept[i].analytics }));
+  return toLines(kept).map((l, i) => ({ ...l, id: kept[i].id, analytics: kept[i].analytics }));
 }
 
 /** En modification : sections de chaque ligne existante, reportées sur les lignes du formulaire (même ordre). */
@@ -135,31 +142,59 @@ function useEditLineAnalytics(kind: "PR" | "PO", rows: any[] | undefined, setLin
   }, [data]);
 }
 
+function ProcurementPlanningFields({ prefix, warehouseId, requiredDate, onWarehouse, onDate }: {
+  prefix: string; warehouseId: string; requiredDate: string;
+  onWarehouse: (id: string) => void; onDate: (date: string) => void;
+}) {
+  const warehouses = useProcurementWarehouses();
+  const list = warehouses.data ?? [];
+  return <div className="grid min-w-0 gap-3 sm:grid-cols-2">
+    <div>
+      <Label className="text-xs" htmlFor={prefix + "-warehouse"}>Dépôt de destination</Label>
+      <select id={prefix + "-warehouse"} className="min-h-11 w-full min-w-0 rounded-md border border-input bg-background px-3 text-base sm:min-h-9 sm:text-sm"
+        value={warehouseId} onChange={event => onWarehouse(event.target.value)}>
+        <option value="">Non affecté</option>
+        {warehouseId && !list.some(w => w.id === warehouseId) && <option value={warehouseId}>Dépôt affecté</option>}
+        {list.map(w => <option key={w.id} value={w.id}>{w.code} — {w.name}</option>)}
+      </select>
+      {warehouses.isError && <Button size="sm" variant="outline" onClick={() => void warehouses.refetch()}>Recharger les dépôts</Button>}
+    </div>
+    <div>
+      <Label className="text-xs" htmlFor={prefix + "-required"}>Date de besoin</Label>
+      <Input id={prefix + "-required"} type="date" className="min-h-11 sm:min-h-9" value={requiredDate} onChange={event => onDate(event.target.value)} />
+    </div>
+  </div>;
+}
+
 function CreateRequisitionDialog({ open, onOpenChange, edit, returnFocusRef }: { open: boolean; onOpenChange: (v: boolean) => void; edit?: any; returnFocusRef?: React.RefObject<HTMLElement | null> }) {
   const { user } = useAuth();
   const tenantId = useMyTenantId();
   const createPR = useCreateRequisition();
   const updateDraft = useUpdateProcurementDraft();
-  const catalog = useInventoryItemCatalog();
   const [desc, setDesc] = useState(edit?.description ?? "");
   const [reqDate, setReqDate] = useState<string>(() => edit?.request_date ?? new Date().toISOString().slice(0, 10));
-  const [lines, setLines] = useState<DraftDocLine[]>(() => toDraftLines(edit?.lines, "estimated_unit_cost"));
+  const [warehouseId, setWarehouseId] = useState(edit?.warehouse_id ?? "");
+  const [requiredDate, setRequiredDate] = useState(edit?.required_date ?? "");
+  const scope = { warehouse_id: warehouseId || null, required_date: requiredDate || null };
+  const priceContext = useDocumentPriceContext("procurement", reqDate, null, edit?.supplier_id ?? undefined);
+  const [lines, setLines] = useState<DraftDocLine[]>(() => toDraftLines(edit?.lines, "estimated_unit_cost", priceContext));
   const [error, setError] = useState<string | null>(null);
   const [analytics, setAnalytics] = useState<Record<string, string>>({});
   const saved = useDocumentAnalytics("PR", edit?.id);
   useEffect(() => { if (saved.data) setAnalytics(saved.data); }, [saved.data]);
   useEditLineAnalytics("PR", edit?.lines, setLines);
-  const reset = () => { setDesc(""); setReqDate(new Date().toISOString().slice(0, 10)); setLines([emptyDocLine()]); setError(null); setAnalytics({}); };
+  const reset = () => { setDesc(""); setWarehouseId(""); setRequiredDate(""); setReqDate(new Date().toISOString().slice(0, 10)); setLines([emptyDocLine()]); setError(null); setAnalytics({}); };
 
   const handleSubmit = () => {
     if (!desc.trim()) { setError("Objet de la demande requis."); return; }
-    const problem = validateDocLines(lines);
+    const problem = validateDocLines(lines) || (!documentPricesReady(lines, priceContext) && "Confirmez le prix dans le contexte de la pièce.");
     if (problem) { setError(problem); return; }
     if (!tenantId || !user) { setError("Profil en cours de chargement, réessayez."); return; }
     const rows = withAnalytics(lines);
+    const estimatedTotal = decimalWireValue(documentFooter(lines).totalText);
     if (edit) {
       updateDraft.mutate(
-        { docType: "PR", id: edit.id, header: { description: desc.trim(), request_date: reqDate, estimated_total: documentFooter(lines).total }, lines: rows, analytics },
+        { docType: "PR", id: edit.id, header: { ...scope, description: desc.trim(), request_date: reqDate, estimated_total: estimatedTotal }, lines: rows, analytics },
         { onSuccess: () => onOpenChange(false) });
       return;
     }
@@ -167,10 +202,11 @@ function CreateRequisitionDialog({ open, onOpenChange, edit, returnFocusRef }: {
       pr_number: `PR-${new Date().getFullYear()}-${String(Date.now()).slice(-6)}`,
       description: desc.trim(),
       request_date: reqDate,
-      estimated_total: documentFooter(lines).total,
+      ...scope,
+      estimated_total: estimatedTotal,
       tenant_id: tenantId,
       requested_by: user.id,
-      lines: rows.map((l) => ({ description: l.description, item_id: l.item_id, quantity: l.quantity, estimated_unit_cost: l.unitPrice, analytics: l.analytics })),
+      lines: rows.map((l) => ({ ...priceSnapshot(l), description: l.description, quantity: l.quantity, estimated_unit_cost: l.unitPrice, analytics: l.analytics })),
       analytics,
     }, { onSuccess: () => { onOpenChange(false); reset(); } });
   };
@@ -186,7 +222,8 @@ function CreateRequisitionDialog({ open, onOpenChange, edit, returnFocusRef }: {
             <div><Label className="text-xs" htmlFor="pr-date">Date de la demande</Label>
               <Input id="pr-date" type="date" value={reqDate} onChange={e => setReqDate(e.target.value)} /></div>
           </div>
-          <DocumentLinesEditor items={catalog.data} lines={lines} onChange={setLines} priceLabel="Coût estimé" />
+          <ProcurementPlanningFields prefix="pr" warehouseId={warehouseId} requiredDate={requiredDate} onWarehouse={setWarehouseId} onDate={setRequiredDate} />
+          <DocumentLinesEditor priceContext={priceContext} lines={lines} onChange={setLines} priceLabel="Coût estimé" />
           <AnalyticSelectors date={reqDate} value={analytics} idPrefix="pr"
             onChange={(axis, value) => setAnalytics((a) => ({ ...a, [axis]: value }))} />
           <LineAnalyticsEditor lines={lines as LineWithAnalytics[]} onChange={(ls) => setLines(ls)} date={reqDate} idPrefix="pr" />
@@ -208,18 +245,21 @@ function CreatePODialog({ open, onOpenChange, edit, returnFocusRef }: { open: bo
   const tenantId = useMyTenantId();
   const createPO = useCreatePurchaseOrder();
   const updateDraft = useUpdateProcurementDraft();
-  const catalog = useInventoryItemCatalog();
   const { data: suppliers } = useSuppliers();
   const [supplierId, setSupplierId] = useState(edit?.supplier_id ?? "");
   const [orderDate, setOrderDate] = useState(() => edit?.order_date ?? new Date().toISOString().slice(0, 10));
   const [expectedDate, setExpectedDate] = useState<string>(edit?.expected_date ?? "");
+  const [warehouseId, setWarehouseId] = useState(edit?.warehouse_id ?? "");
+  const [requiredDate, setRequiredDate] = useState(edit?.required_date ?? "");
+  const scope = { warehouse_id: warehouseId || null, required_date: requiredDate || null };
   const [incoterm, setIncoterm] = useState<string>(edit?.incoterm ?? "");
   // Devise (V126) : celle du fournisseur est proposée ; les coûts saisis sont alors en devise, convertis par la base.
   const baseCurrency = useBaseCurrency();
   const { data: rates = [] } = useExchangeRates();
   const [currency, setCurrency] = useState<string>(edit?.currency ?? "");
   const [rate, setRate] = useState<string>(edit?.currency && edit?.exchange_rate != null ? String(edit.exchange_rate) : "");
-  const [lines, setLines] = useState<DraftDocLine[]>(() => toDraftLines(edit?.lines, edit?.currency ? "fx_unit_cost" : "unit_cost"));
+  const priceContext = useDocumentPriceContext("procurement", orderDate, currency, supplierId);
+  const [lines, setLines] = useState<DraftDocLine[]>(() => toDraftLines(edit?.lines, edit?.currency ? "fx_unit_cost" : "unit_cost", priceContext));
   const supplier: any = (suppliers || []).find((s: any) => s.id === supplierId);
   const foreign = Boolean(currency) && currency !== baseCurrency;
   const rateN = rate === "" ? null : Number(rate.replace(",", "."));
@@ -229,17 +269,17 @@ function CreatePODialog({ open, onOpenChange, edit, returnFocusRef }: { open: bo
   const saved = useDocumentAnalytics("PO", edit?.id);
   useEffect(() => { if (saved.data) setAnalytics(saved.data); }, [saved.data]);
   useEditLineAnalytics("PO", edit?.lines, setLines);
-  const reset = () => { setSupplierId(""); setLines([emptyDocLine()]); setError(null); setAnalytics({}); };
+  const reset = () => { setSupplierId(""); setWarehouseId(""); setRequiredDate(""); setLines([emptyDocLine()]); setError(null); setAnalytics({}); };
 
   const handleSubmit = () => {
     if (!supplierId) { setError("Choisissez le fournisseur."); return; }
-    const problem = validateDocLines(lines);
+    const problem = validateDocLines(lines) || (!documentPricesReady(lines, priceContext) && "Confirmez le prix dans le contexte de la pièce.");
     if (problem) { setError(problem); return; }
     if (!tenantId || !user) { setError("Profil en cours de chargement, réessayez."); return; }
     if (foreign && rateN != null && (!Number.isFinite(rateN) || rateN <= 0)) { setError("Cours de la commande invalide."); return; }
     if (edit) {
       updateDraft.mutate(
-        { docType: "PO", id: edit.id, header: { supplier_id: supplierId, order_date: orderDate, expected_date: expectedDate || null, incoterm: incoterm || null, ...fx }, lines: withAnalytics(lines), analytics },
+        { docType: "PO", id: edit.id, header: { ...scope, supplier_id: supplierId, order_date: orderDate, expected_date: expectedDate || null, incoterm: incoterm || null, ...fx }, lines: withAnalytics(lines), analytics },
         { onSuccess: () => onOpenChange(false) });
       return;
     }
@@ -248,12 +288,13 @@ function CreatePODialog({ open, onOpenChange, edit, returnFocusRef }: { open: bo
       supplier_id: supplierId,
       order_date: orderDate,
       expected_date: expectedDate || null,
+      ...scope,
       incoterm: incoterm || null,
       ...fx,
-      total: documentFooter(lines).total,
+      total: decimalWireValue(documentFooter(lines, foreign).totalText),
       tenant_id: tenantId,
       created_by: user.id,
-      lines: withAnalytics(lines).map((l) => ({ description: l.description, item_id: l.item_id, quantity: l.quantity, unit_cost: l.unitPrice, analytics: l.analytics })),
+      lines: withAnalytics(lines).map((l) => ({ ...priceSnapshot(l), description: l.description, quantity: l.quantity, unit_cost: l.unitPrice, analytics: l.analytics })),
       analytics,
     }, { onSuccess: () => { onOpenChange(false); reset(); } });
   };
@@ -286,6 +327,7 @@ function CreatePODialog({ open, onOpenChange, edit, returnFocusRef }: { open: bo
                 {INCOTERMS.map((i) => <option key={i.code} value={i.code}>{i.code} — {i.label}</option>)}
               </select></div>
           </div>
+          <ProcurementPlanningFields prefix="po" warehouseId={warehouseId} requiredDate={requiredDate} onWarehouse={setWarehouseId} onDate={setRequiredDate} />
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3" data-testid="po-currency">
             <div><Label className="text-xs" htmlFor="po-currency-select">Devise</Label>
               <select id="po-currency-select" className="min-w-0 max-w-full w-full h-9 px-3 rounded-md border border-input bg-background text-sm"
@@ -296,7 +338,7 @@ function CreatePODialog({ open, onOpenChange, edit, returnFocusRef }: { open: bo
               <Input id="po-rate" inputMode="decimal" className="text-right" placeholder="vide = cours du jour" value={rate} onChange={(e) => setRate(e.target.value)} /></div>}
             {foreign && <p className="text-[11px] text-muted-foreground self-end sm:col-span-2">Coûts saisis en {currency} ; la réception est valorisée au coût converti au cours de la commande.</p>}
           </div>
-          <DocumentLinesEditor items={catalog.data} lines={lines} onChange={setLines} />
+          <DocumentLinesEditor priceContext={priceContext} lines={lines} onChange={setLines} foreign={foreign} />
           <AnalyticSelectors date={orderDate} value={analytics} idPrefix="po"
             onChange={(axis, value) => setAnalytics((a) => ({ ...a, [axis]: value }))} />
           <LineAnalyticsEditor lines={lines as LineWithAnalytics[]} onChange={(ls) => setLines(ls)} date={orderDate} idPrefix="po" />
@@ -332,7 +374,7 @@ function CreateReceiptDialog({ open, onOpenChange, pos, grs, returns = [], refre
   const [poId, setPoId] = useState("");
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [warehouseId, setWarehouseId] = useState("");
-  const { data: receiptWarehouses = [] } = useWarehouses();
+  const { data: receiptWarehouses = [] } = useProcurementWarehouses();
   const [qty, setQty] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
 
@@ -350,11 +392,12 @@ function CreateReceiptDialog({ open, onOpenChange, pos, grs, returns = [], refre
   const qtyOf = (id: string) => { const n = parsedQtyOf(id); return Number.isFinite(n) && n > 0 ? n : 0; };
   const receivedNow = lines.reduce((s, l) => s + qtyOf(l.id), 0);
   const receivedValue = lines.reduce((s, l) => s + qtyOf(l.id) * Number(l.unit_cost || 0), 0);
-  const reset = () => { setSupplierId(""); setPoId(""); setQty({}); setError(null); };
-  const chooseSupplier = (id: string) => { setSupplierId(id); setPoId(""); setQty({}); setError(null); };
+  const reset = () => { setSupplierId(""); setPoId(""); setWarehouseId(""); setQty({}); setError(null); };
+  const chooseSupplier = (id: string) => { setSupplierId(id); setPoId(""); setWarehouseId(""); setQty({}); setError(null); };
   const choosePo = (id: string) => {
     setPoId(id);
     const p = receivable.find((x) => x.id === id);
+    setWarehouseId(p?.warehouse_id ?? "");
     const l = p ? linesToReceive(p.id, p.lines ?? [], grs, returns) : [];
     setQty(Object.fromEntries(l.map((x) => [x.id, String(x.remaining)])));
     setError(null);
@@ -367,6 +410,7 @@ function CreateReceiptDialog({ open, onOpenChange, pos, grs, returns = [], refre
     const initial = pos.find(p => p.id === initialPoId && isReceivable(p.status));
     setSupplierId(initial?.supplier_id ?? "");
     setPoId(initial?.id ?? "");
+    setWarehouseId(initial?.warehouse_id ?? "");
     setQty(initial ? Object.fromEntries(linesToReceive(initial.id, initial.lines ?? [], grs, returns).map(l => [l.id, String(l.remaining)])) : {});
     setError(null);
   }, [open, initialPoId, pos, grs, returns]);
@@ -428,8 +472,9 @@ function CreateReceiptDialog({ open, onOpenChange, pos, grs, returns = [], refre
             <div>
               <Label className="text-xs" htmlFor="gr-warehouse">Dépôt de réception</Label>
               <select id="gr-warehouse" className="min-w-0 max-w-full w-full h-9 px-3 rounded-md border border-input bg-background text-sm" value={warehouseId} onChange={(e) => setWarehouseId(e.target.value)}>
-                <option value="">— Dépôt par défaut —</option>
-                {(receiptWarehouses as any[]).filter((w) => w.status !== "inactive").map((w) => <option key={w.id} value={w.id}>{w.code} · {w.name}{w.kind === "consolidation" ? " (consolidation)" : w.kind === "transit" ? " (transit)" : ""}</option>)}
+                <option value="">Non affecté</option>
+                {warehouseId && !receiptWarehouses.some(w => w.id === warehouseId) && <option value={warehouseId}>Dépôt indiqué sur la commande</option>}
+                {receiptWarehouses.map((w) => <option key={w.id} value={w.id}>{w.code} · {w.name}{w.kind === "consolidation" ? " (consolidation)" : w.kind === "transit" ? " (transit)" : ""}</option>)}
               </select>
             </div>
             <div>
@@ -562,10 +607,11 @@ function ProcurementDocDialog({ view, onClose, pos, grs, returns = [], suppliers
   let title = "", header: [string, React.ReactNode][] = [], columns: { label: string; align?: "right" }[] = [],
     rows: React.ReactNode[][] = [], footer: [string, React.ReactNode, boolean?][] = [], progress: React.ReactNode = null;
   let currency = base;
+  const destination = warehouses.find(w => w.id === doc.warehouse_id)?.code ?? (doc.warehouse_id ? "Affecté" : "Non affecté");
   if (kind === "pr") {
     const lines = doc.lines ?? [];
     title = `Demande d'achat ${doc.pr_number}`;
-    header = [["Objet", doc.description || "—"], ["Statut", statutAchat(doc.status)], ["Date de la demande", d(doc.request_date)], ["Commande", doc.po_id ? "Convertie en commande" : "—"]];
+    header = [["Objet", doc.description || "—"], ["Statut", statutAchat(doc.status)], ["Date de la demande", d(doc.request_date)], ["Date de besoin", d(doc.required_date)], ["Dépôt de destination", destination], ["Commande", doc.po_id ? "Convertie en commande" : "—"]];
     columns = [{ label: "Libellé" }, { label: "Quantité", align: "right" }, { label: "Coût unitaire estimé", align: "right" }, { label: "Montant estimé", align: "right" }];
     rows = lines.map((l: any) => [l.description, fmt(Number(l.quantity)), fmt(Number(l.estimated_unit_cost ?? l.unit_price ?? 0)), fmt(Number(l.total))]);
     footer = [["Lignes", String(lines.length)], ["Total estimé HT", `${fmt(lines.reduce((s: number, l: any) => s + Number(l.total), 0))} ${base}`, true]];
@@ -575,7 +621,7 @@ function ProcurementDocDialog({ view, onClose, pos, grs, returns = [], suppliers
     const foreign = !!doc.currency && doc.currency !== base;
     currency = foreign ? doc.currency : base;
     title = `Bon de commande ${doc.po_number}`;
-    header = [...identity(sup), ["Date de commande", d(doc.order_date)], ["Livraison prévue", d(doc.expected_date)],
+    header = [...identity(sup), ["Date de commande", d(doc.order_date)], ["Date de besoin", d(doc.required_date)], ["Dépôt de destination", destination], ["Livraison prévue", d(doc.expected_date)],
       ["Incoterm", doc.incoterm || "—"], ["Conditions de paiement", sup?.payment_terms ? `${sup.payment_terms} jours` : "—"],
       ...(foreign ? [["Devise et cours", `${doc.currency} · 1 ${doc.currency} = ${Number(doc.exchange_rate).toLocaleString("fr-FR", { maximumFractionDigits: 6 })} ${base}`] as [string, string]] : []),
       ["Statut", statutAchat(doc.status)]];
@@ -720,7 +766,7 @@ export default function ProcurementTransactions() {
     } else if (kind === "pr" && doc.status === "approved") {
       next = perms?.canConvert ? "Choisissez le fournisseur pour préparer une commande brouillon."
         : "Un utilisateur habilité peut créer la commande fournisseur.";
-      if (perms?.canConvert) action = <Button size="sm" onClick={event => { convertTrigger.current = event.currentTarget; setConvertPR(doc); }}>Créer la commande fournisseur</Button>;
+      if (perms?.canConvert) action = <Button size="sm" onClick={event => { convertTrigger.current = event.currentTarget; setConvertSupplier(doc.supplier_id ?? ""); setConvertPR(doc); }}>Créer la commande fournisseur</Button>;
     }
     if (kind === "po" && isReceivable(doc.status)) {
       const remaining = linesToReceive(doc.id, doc.lines ?? [], grs, returnLines).some(l => l.remaining > 0);
@@ -817,7 +863,7 @@ export default function ProcurementTransactions() {
                       {pr.status === "approved" && !pr.po_id && (
                         perms?.canConvert ? (
                           <Button size="sm" variant="ghost" className="h-6 text-[10px] text-primary"
-                            onClick={event => { convertTrigger.current = event.currentTarget; setConvertPR(pr); }}>
+                            onClick={event => { convertTrigger.current = event.currentTarget; setConvertSupplier(pr.supplier_id ?? ""); setConvertPR(pr); }}>
                             Créer la commande fournisseur
                           </Button>
                         ) : (
