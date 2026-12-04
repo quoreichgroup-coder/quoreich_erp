@@ -12,16 +12,74 @@ import { pageApprobateur } from "./actions";
  */
 test.skip(!identifiants(), "identifiants du compte de test absents");
 
-async function assurerReference(page: Page, kind: string, code: string, libelle: string) {
+async function assurerReference(page: Page, kind: string, code: string, libelle: string,
+  masse?: { champ: string; valeurs: string }) {
   await page.goto("/hr/settings");
   await page.getByRole("tab", { name: "Référentiels et mouvements" }).click();
   await page.waitForLoadState("networkidle");
   if (await page.getByText(`(${code}) ·`, { exact: false }).count()) return;
-  await page.getByLabel("Référentiel").selectOption(kind);
-  await page.getByLabel("Code").fill(code);
-  await page.getByLabel("Libellé").fill(libelle);
+  await page.getByLabel("Référentiel", { exact: true }).selectOption(kind);
+  await page.getByLabel("Code", { exact: true }).fill(code);
+  await page.getByLabel("Libellé", { exact: true }).fill(libelle);
+  if (masse) {
+    await page.getByLabel("Champ modifiable en masse").selectOption(masse.champ);
+    await page.getByLabel("Valeurs autorisées (une par ligne : valeur | libellé)").fill(masse.valeurs);
+  }
   await page.getByRole("button", { name: "Enregistrer" }).click();
   await expect(page.locator("[data-sonner-toast]").filter({ hasText: "Référentiel RH enregistré" }).first()).toBeVisible();
+}
+
+/**
+ * Chaque cycle paie tous les salariés actifs de la société. Les passages précédents laissaient leurs salariés
+ * « Paie… » actifs, dont d'anciens payés par virement sans RIB : le lot de virement était alors refusé pour eux.
+ * Ils sont retirés au début de chaque passage par le chemin métier : mouvement groupé « Statut = Inactif » daté
+ * du jour, approuvé salarié par salarié par le second membre (le créateur ne peut pas approuver). La période
+ * de paie du passage étant lointaine, ils n'y sont plus présents. Les données sont conservées.
+ */
+async function retirerAnciensSalaries(page: Page, browser: import("@playwright/test").Browser, baseURL: string | undefined, nom: string) {
+  await assurerReference(page, "movement_type", "sortie-e2e", "Sortie E2E", { champ: "status", valeurs: "inactive | Inactif" });
+  await assurerReference(page, "reason_code", "fin-e2e", "Fin de recette E2E");
+  await page.goto("/hr/employees");
+  await page.waitForLoadState("networkidle");
+  await page.getByLabel("Rechercher…").fill("Paie");
+  const anciens = page.getByRole("table", { name: "Employés" }).getByRole("row")
+    .filter({ hasText: /Paie/ }).filter({ has: page.getByRole("cell", { name: "Actif", exact: true }) }).filter({ hasNotText: nom });
+  const noms: string[] = [];
+  for (let i = 0; i < await anciens.count(); i += 1) {
+    const case_ = anciens.nth(i).getByRole("checkbox");
+    noms.push((await case_.getAttribute("aria-label"))!.replace(/^Sélectionner /, ""));
+  }
+  if (noms.length === 0) return;
+  for (const n of noms) await page.getByRole("checkbox", { name: `Sélectionner ${n}`, exact: true }).check();
+  await page.getByRole("button", { name: `Mouvement (${noms.length})` }).click();
+  const d = page.getByRole("dialog");
+  await d.getByLabel("Action paramétrée").selectOption({ label: "Sortie E2E · status" });
+  await d.getByLabel("Sortie E2E").selectOption({ label: "Inactif" });
+  await d.getByLabel("Motif paramétré").selectOption({ label: "Fin de recette E2E" });
+  await d.getByLabel("Commentaire obligatoire").fill(`Salariés des passages précédents retirés (${RUN})`);
+  await d.getByRole("button", { name: "Soumettre les mouvements" }).click();
+  await expect(page.locator("[data-sonner-toast]").filter({ hasText: "Mouvements groupés soumis à approbation" }).first()).toBeVisible();
+
+  const { ctx, page: pa } = await pageApprobateur(browser, baseURL);
+  await pa.goto("/hr/employees");
+  await pa.waitForLoadState("networkidle");
+  for (const n of noms) {
+    await pa.getByRole("button", { name: `Mouvements RH de ${n}`, exact: true }).click();
+    const m = pa.getByRole("dialog");
+    const approuver = m.getByRole("button", { name: "Approuver", exact: true });
+    await expect(approuver.first()).toBeVisible();
+    while (await approuver.count()) {
+      const avant = await approuver.count();
+      await approuver.first().click();
+      await expect(approuver).toHaveCount(avant - 1);
+    }
+    await pa.keyboard.press("Escape");
+    await expect(m).toHaveCount(0);
+  }
+  await pa.getByLabel("Rechercher…").fill("Paie");
+  await expect(pa.getByRole("table", { name: "Employés" }).getByRole("row").filter({ hasText: /Paie/ })
+    .filter({ has: pa.getByRole("cell", { name: "Actif", exact: true }) }).filter({ hasNotText: nom }), "plus aucun ancien salarié actif").toHaveCount(0);
+  await ctx.close();
 }
 
 /** Le second membre approuve la paie : rôle « Approbateur RH » attribué s'il manque. */
@@ -158,6 +216,9 @@ test("RH et paie : règles confirmées, référentiels, salarié, cycle approuv�
   obs.etape("second membre : approbateur RH");
   await assurerApprobateurPaie(browser, baseURL, page);
 
+  obs.etape("salariés des passages précédents retirés (mouvement groupé approuvé par le second membre)");
+  await retirerAnciensSalaries(page, browser, baseURL, nom);
+
   obs.etape("cycle de paie : création et génération des lignes");
   await page.goto("/hr/payroll");
   await page.getByRole("button", { name: "Nouveau cycle" }).click();
@@ -265,10 +326,12 @@ test("RH et paie : règles confirmées, référentiels, salarié, cycle approuv�
   await page.getByRole("button", { name: "Préparer le lot" }).click();
   const especes = page.locator("article").filter({ hasText: "Espèces" }).filter({ hasText: `${nom} Issa` }).first();
   await expect(especes).toContainText("En préparation");
+  // L'approbateur ne voit pas les noms des salariés du lot : il le retrouve par son numéro.
+  const numeroEspeces = (await especes.locator("strong").first().innerText()).trim();
   {
     const { ctx, page: pa } = await pageApprobateur(browser, baseURL);
     await pa.goto("/hr/payments");
-    const l = pa.locator("article").filter({ hasText: "Espèces" }).filter({ hasText: `${nom} Issa` }).first();
+    const l = pa.locator("article").filter({ hasText: numeroEspeces }).first();
     await l.getByRole("button", { name: "Approuver le lot" }).click();
     await expect(l).toContainText("Approuvé");
     await ctx.close();
