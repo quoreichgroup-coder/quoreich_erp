@@ -116,7 +116,7 @@ export default function ProcurementSettings() {
   return (
     <PageShell>
       <Breadcrumb items={[{ label: "Finance" }, { label: "Approvisionnement", href: "/procurement" }, { label: "Paramètres" }]} />
-      <GuidanceBanner title="Paramètres des achats" description="Tolérances 3-Way Match, niveaux d'approbation PR/PO, catégories de dépenses." />
+      <GuidanceBanner title="Paramètres des achats" description="Tolérances du rapprochement à trois, niveaux d'approbation des demandes et commandes, catégories de dépenses." />
 
       <PageHeader title="Paramètres des achats" />
 
@@ -146,7 +146,7 @@ export default function ProcurementSettings() {
         </Card></TabsContent>
 
       <TabsContent value="threeway"><Card className="border-border max-w-xl">
-          <CardHeader className="p-4 pb-2"><CardTitle className="text-sm">Tolérance 3-Way Match</CardTitle></CardHeader>
+          <CardHeader className="p-4 pb-2"><CardTitle className="text-sm">Tolérance du rapprochement à trois</CardTitle></CardHeader>
           <CardContent className="p-4 pt-0 space-y-3">
             <div>
               <Label className="text-xs">Tolérance (%)</Label>
@@ -187,12 +187,12 @@ export default function ProcurementSettings() {
               <p className="text-xs font-medium mb-2">Tolérances de coloration</p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <Label className="text-xs">Seuil warning (% du SLA)</Label>
-                  <Input aria-label="Seuil warning (% du SLA)" type="number" min={0} max={100} value={warnPct} onChange={(e) => setWarnPct(Number(e.target.value))} className="h-8 text-xs" />
+                  <Label className="text-xs">Seuil d'alerte (% du délai cible)</Label>
+                  <Input aria-label="Seuil d'alerte (% du délai cible)" type="number" min={0} max={100} value={warnPct} onChange={(e) => setWarnPct(Number(e.target.value))} className="h-8 text-xs" />
                 </div>
                 <div>
-                  <Label className="text-xs">Seuil critique (% du SLA)</Label>
-                  <Input aria-label="Seuil critique (% du SLA)" type="number" min={0} max={200} value={critPct} onChange={(e) => setCritPct(Number(e.target.value))} className="h-8 text-xs" />
+                  <Label className="text-xs">Seuil critique (% du délai cible)</Label>
+                  <Input aria-label="Seuil critique (% du délai cible)" type="number" min={0} max={200} value={critPct} onChange={(e) => setCritPct(Number(e.target.value))} className="h-8 text-xs" />
                 </div>
               </div>
               <p className="text-[11px] text-muted-foreground mt-1">

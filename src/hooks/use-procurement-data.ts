@@ -495,7 +495,7 @@ export const PROCUREMENT_ROLES = [
   { value: "procurement_l2", label: "L2 — Approbateur niveau 2" },
   { value: "procurement_l3", label: "L3 — Approbateur niveau 3" },
   { value: "procurement_controller", label: "Contrôleur Procurement" },
-  { value: "procurement_3wm_approver", label: "Approbateur 3-Way Match" },
+  { value: "procurement_3wm_approver", label: "Approbateur du rapprochement à trois" },
 ] as const;
 
 export function useTenantProcurementRoles() {

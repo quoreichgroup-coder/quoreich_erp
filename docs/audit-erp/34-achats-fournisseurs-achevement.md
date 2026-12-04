@@ -89,7 +89,16 @@ Ces correspondances viennent de la connaissance des produits, pas d'une relectur
 officielle dans cette passe. Aucune règle OHADA n'impose de mentions sur un bon de commande ; les mentions de
 la facture fournisseur relèvent de la facture du fournisseur, pas de l'ERP de l'acheteur.
 
+## Suite du 4 décembre 2026
+
+- **Bon de commande officiel archivé revu (V186).** Le PDF archivé (V143) imprimait les valeurs brutes de la base : `2026-12-03`, `135000.00`, `25000`. V186 redéfinit `document_purchase_order_snapshot` avec les fonctions de V156 (`document_format_date`, `document_format_amount`, `document_format_quantity`) : `03/12/2026`, `135 000`, `25 000`. L'unité vient du catalogue (`inventory_units.code`), sinon de l'ancienne unité libre de l'article. Les éditions déjà archivées gardent leurs octets.
+- Parcours sur site `110-editions-bons-de-commande` (nouveau) : modèles installés et publiés, édition prête, PDF téléchargé dont le SHA-256 égale celui de la base, demande répétée = même édition, remplacement sans motif refusé, remplacement motivé avec le modèle paysage, original inchangé octet pour octet, instantané au format de lecture.
+- `DocumentPrintButtons` : les boutons `size="sm"` font déjà 2,75 rem (44 px) sous 640 px. Rien à changer. `suppliers.currency` n'a plus de valeur par défaut `XOF`.
+- Libellés anglais retirés des écrans Achats et Comptes fournisseurs (« 3-Way Match », « SLA Cycle », « Matchés », « Liquidity Buffer », « Dépassements SLA »).
+- Manuel `/docs` : sections 5 (Comptes fournisseurs) et 11 (Approvisionnement) réécrites d'après les écrans réels.
+
 ## Reste à faire
 
-- Bon de commande officiel archivé (V143, `PurchaseOrderEditions`) non revu ici.
-- `DocumentPrintButtons` (partagé, session Ventes) a des boutons de 28 px : à 44 px sur téléphone si un écran d'achat l'emploie.
+- Modèle paysage `reference-PO0004821` : les champs vides s'impriment encore avec leur libellé (Tél., CC, RCCM, Contact, Incoterms, Exp. par), « Total - Taxe » affiche « Non calculées » et la phrase « Prière d'envoyer une copie de la facture à : » reste sans adresse quand la société n'a pas d'e-mail. Corriger demande une nouvelle version du gabarit HTML (`document_po_template_html`).
+- Parcours connectés nuage et sur site 00, 01, 10, 20, 25, 30, 103, 105, 106 à rejouer sur la branche.
+- Déploiement nuage de V186 : à faire seulement avec l'accord du propriétaire.
