@@ -1,3 +1,4 @@
+import { importSteps, nextImportAction } from "@/lib/import-steps";
 import { INVENTORY_QUERY_KEYS } from "@/lib/inventory-cache";
 import { appConfirm } from "@/lib/app-dialogs";
 import { Table } from "@/components/ui/table";
@@ -141,7 +142,24 @@ export function ImportFiles({ suppliers, purchaseOrders }: { suppliers: any[]; p
           </div>}
         </div>
       )}
-      <div className="bg-card border border-border rounded-lg overflow-x-auto">
+      {!files.isLoading && (
+        <ul aria-label="Dossiers d'importation (cartes)" className="space-y-2 sm:hidden">
+          {list.length === 0 && <li className="rounded-lg border border-border bg-card p-3 text-xs text-muted-foreground">Aucun dossier d'importation.</li>}
+          {list.map((f) => (
+            <li key={f.id} data-testid="import-file-card">
+              <button type="button" aria-expanded={selected === f.id} aria-controls={selected === f.id ? `import-detail-${f.id}` : undefined} onClick={() => setSelected(f.id)}
+                className={cn("w-full min-h-11 rounded-lg border border-border bg-card p-3 text-left text-sm", selected === f.id && "border-primary bg-primary/5")}>
+                <span className="flex flex-wrap items-center justify-between gap-2"><span className="font-mono font-medium">{f.file_number}</span>
+                  <span className="text-xs">{STATUS[f.status] ?? f.status}</span></span>
+                <span className="mt-1 block break-words text-xs text-muted-foreground">{f.supplier_name}{f.incoterm ? ` · ${f.incoterm}` : ""}{f.transport_mode ? ` · ${TRANSPORT[f.transport_mode] ?? f.transport_mode}` : ""}</span>
+                <span className="mt-1 flex flex-wrap items-center gap-2 text-xs">ETA {f.eta ?? "—"} · {f.po_ids.length} commande(s)
+                  <TrackingBadge state={trackingById.get(f.id)?.tracking_state} delay={trackingById.get(f.id)?.delay_days} /></span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="hidden sm:block bg-card border border-border rounded-lg overflow-x-auto">
         {files.isLoading ? <div className="p-3"><Loader2 className="w-4 h-4 animate-spin" /></div> : (
           <Table aria-label="Dossiers d'importation" className="w-full text-xs">
             <thead className="bg-muted/30 text-muted-foreground"><tr><th className="text-left p-2">Dossier</th><th className="text-left">Fournisseur</th><th className="text-left">Incoterm</th>
@@ -160,6 +178,29 @@ export function ImportFiles({ suppliers, purchaseOrders }: { suppliers: any[]; p
         )}
       </div>
       {current && <ImportFileDetail file={current} canEdit={canEdit} purchaseOrders={purchaseOrders} linked={linked} />}
+    </div>
+  );
+}
+
+function ImportStepper({ status }: { status: string }) {
+  const steps = importSteps(status);
+  const next = nextImportAction(status);
+  return (
+    <div className="space-y-2" data-testid="import-steps">
+      <ol aria-label="Étapes du dossier" className="flex flex-col gap-1 sm:flex-row sm:flex-wrap sm:gap-0">
+        {steps.map((s, i) => (
+          <li key={s.status} aria-current={s.state === "current" ? "step" : undefined}
+            className="flex min-h-11 items-center gap-2 text-xs sm:min-h-0 sm:after:mx-2 sm:after:text-muted-foreground sm:after:content-['›'] sm:last:after:content-none">
+            <span aria-hidden className={cn("inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-[11px]",
+              s.state === "done" && "border-success bg-success text-success-foreground",
+              s.state === "current" && "border-primary bg-primary text-primary-foreground",
+              s.state === "todo" && "border-border text-muted-foreground")}>{s.state === "done" ? "✓" : i + 1}</span>
+            <span className={cn(s.state === "current" ? "font-semibold" : s.state === "todo" && "text-muted-foreground")}>{s.label}
+              <span className="sr-only">{s.state === "done" ? " (fait)" : s.state === "current" ? " (en cours)" : " (à venir)"}</span></span>
+          </li>
+        ))}
+      </ol>
+      {next && <p className="text-xs text-muted-foreground" data-testid="import-next-step"><span className="font-medium text-foreground">Étape suivante : </span>{next}</p>}
     </div>
   );
 }
@@ -250,6 +291,8 @@ function ImportFileDetail({ file, canEdit, purchaseOrders, linked }: { file: any
           </select>
         )}
       </div>
+
+      <ImportStepper status={file.status} />
 
       <section className="space-y-2">
         <p className="text-xs font-medium">Commandes du dossier</p>

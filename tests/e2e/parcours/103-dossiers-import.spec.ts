@@ -73,6 +73,9 @@ test("dossier d'importation : commande, frais, droits estimés, répartition dan
   const detail = page.getByTestId("import-file-detail");
   await expect(detail).toBeVisible();
   await expect(detail).toContainText(`BL-${RUN}`);
+  // Frise des étapes : dossier ouvert = première étape en cours, action suivante proposée.
+  await expect(detail.getByTestId("import-steps").locator('[aria-current="step"]')).toContainText("Ouvert");
+  await expect(detail.getByTestId("import-next-step")).toContainText("connaissement");
   await expect(page.getByTestId("import-file-row").first().locator("td").first()).toHaveText(/^\d{4}-[A-Z]{3}-MER-\d{3}$/);
 
   if (process.env.E2E_SUR_SITE) {
