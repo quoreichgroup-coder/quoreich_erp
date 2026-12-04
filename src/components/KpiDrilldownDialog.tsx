@@ -40,7 +40,7 @@ export function KpiDrilldownDialog({
         </DialogHeader>
         {kpiKey && (
           <div className="overflow-x-auto">
-            <Table>
+            <Table aria-label="Détail de l’indicateur">
               <TableHeader>
                 <TableRow>
                   <TableHead>Société</TableHead>

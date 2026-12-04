@@ -1,3 +1,5 @@
+import { Table } from "@/components/ui/table";
+import { PageHeader } from "@/components/PageHeader";
 import { useMemo, useState } from "react";
 import { TransactionTabsBar } from "@/components/TransactionTabsBar";
 import { PageShell } from "@/components/PageShell";
@@ -28,7 +30,7 @@ import { validatePayrollRunInput } from "@/lib/hr-periods";
 
 const STATUS_STYLES: Record<string, string> = {
   draft:    "bg-muted text-muted-foreground border-muted",
-  approved: "bg-blue-500/15 text-blue-700 border-blue-500/20",
+  approved: "bg-primary/15 text-primary border-primary/20",
   posted:   "bg-success/15 text-success border-success/20",
   reversed: "bg-destructive/10 text-destructive border-destructive/20",
 };
@@ -120,17 +122,17 @@ export default function PayrollRuns() {
       />
 
       {kpis.isError && (
-        <div role="alert" className="mb-4 flex items-center justify-between gap-3 rounded-md border border-destructive/30 bg-destructive/5 p-3 text-xs">
+        <div role="alert" className="mb-4 flex items-center justify-between gap-3 rounded-md border border-destructive/30 bg-destructive/5 p-3 text-xs flex-wrap">
           <span className="text-destructive">Les données de paie ne sont pas disponibles. Aucun total ne peut être confirmé.</span>
           <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => void kpis.refetch()}>Réessayer</Button>
         </div>
       )}
 
-      <div className="flex items-center justify-between mb-4 gap-2">
-        <h1 className="text-lg font-semibold flex items-center gap-2">
+      <div className="flex items-center justify-between mb-4 gap-2 flex-wrap">
+        <PageHeader title={<span className="inline-flex flex-wrap items-center gap-2">
           <Wallet className="w-4 h-4 text-primary" /> Cycles de paie
-        </h1>
-        <div className="flex items-center gap-2">
+        </span>} />
+        <div className="flex items-center gap-2 flex-wrap">
           <CreateRunButton open={createOpen} onOpenChange={setCreateOpen} disabled={!canCreate} tip={createTip} />
           <ExportButtons pdf={false} label="Cycles" rows={exportRows} columns={[...exportColumns]} filename={`cycles-paie-${new Date().toISOString().slice(0, 10)}`} sheetName="Cycles de paie" disabled={!canExport || kpis.isError} />
           <Button variant="outline" size="sm" className="h-8 text-xs gap-1" disabled={!canExport || filtered.length === 0 || kpis.isError} aria-label={exportTip} title={exportTip} onClick={handleExportPdf}>
@@ -158,19 +160,19 @@ export default function PayrollRuns() {
               <h2 className="text-sm font-semibold mr-auto">Cycles récents</h2>
               <div className="relative">
                 <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-3 h-3 text-muted-foreground" />
-                <Input
+                <Input aria-label="Rechercher (période, date)…"
                   value={q} onChange={(e) => setQ(e.target.value)}
                   placeholder="Rechercher (période, date)…"
-                  className="h-8 text-xs pl-7 w-56"
+                  className="h-8 text-xs pl-7 w-56 max-w-full"
                 />
               </div>
-              <Input
+              <Input aria-label="Année/mois (AAAA ou AAAA-MM)"
                 value={periodFilter} onChange={(e) => setPeriodFilter(e.target.value)}
                 placeholder="Année/mois (AAAA ou AAAA-MM)"
-                className="h-8 text-xs w-44"
+                className="h-8 text-xs w-44 max-w-full"
               />
               <Select value={status} onValueChange={setStatus}>
-                <SelectTrigger className="h-8 text-xs w-36"><SelectValue /></SelectTrigger>
+                <SelectTrigger aria-label="Filtrer les cycles de paie par statut" className="h-8 text-xs w-36 max-w-full"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">Tous statuts</SelectItem>
                   <SelectItem value="draft">Brouillon</SelectItem>
@@ -188,7 +190,7 @@ export default function PayrollRuns() {
               {filtered.length} / {kpis.runs.length} cycle(s)
             </div>
             <div className="overflow-auto">
-              <table className="w-full text-xs">
+              <Table aria-label="Cycles de paie" className="w-full text-xs min-w-[40rem]">
                 <thead>
                   <tr className="border-b border-border bg-muted/30">
                     <SortTh active={sortKey === "period"} dir={sortDir} onClick={() => toggleSort("period")}>Période</SortTh>
@@ -226,7 +228,7 @@ export default function PayrollRuns() {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </Table>
             </div>
           </CardContent>
         </Card>
@@ -341,15 +343,15 @@ function SortTh({
   children, active, dir, onClick, className = "",
 }: { children: React.ReactNode; active: boolean; dir: "asc" | "desc"; onClick: () => void; className?: string }) {
   return (
-    <th className={`px-3 py-2 font-medium text-muted-foreground uppercase tracking-wider ${className}`}>
-      <button
+    <th aria-sort={active ? (dir === "asc" ? "ascending" : "descending") : "none"} className={`px-3 py-2 font-medium text-muted-foreground uppercase tracking-wider ${className}`}>
+      <Button variant="ghost" size="sm"
         type="button" onClick={onClick}
         className={`inline-flex items-center gap-1 hover:text-foreground ${active ? "text-foreground" : ""}`}
       >
         {children}
         <ArrowUpDown className={`w-3 h-3 ${active ? "opacity-100" : "opacity-40"}`} />
         {active && <span className="text-[9px]">{dir === "asc" ? "↑" : "↓"}</span>}
-      </button>
+      </Button>
     </th>
   );
 }

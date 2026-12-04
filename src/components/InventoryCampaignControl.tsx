@@ -1,3 +1,4 @@
+import { INVENTORY_QUERY_KEYS } from "@/lib/inventory-cache";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
@@ -43,7 +44,7 @@ export function InventoryCampaignControl({
         void client.invalidateQueries({ queryKey: ["inventory-campaign", tenantId] });
         void client.invalidateQueries({ queryKey: ["inventory-campaign-review-active", tenantId] });
         void client.invalidateQueries({ queryKey: ["inventory-cycle-plan", tenantId] });
-        for (const key of ["stock-movements", "items", "stock-valuation", "inventory-kpis",
+        for (const key of [...INVENTORY_QUERY_KEYS, "stock-movements", "items", "stock-valuation", "inventory-kpis",
           "inventory-kpis-view", "item-locations", "journal-entries", "gl-batches", "low-stock", "inventory-cycle-analysis"]) {
           void client.invalidateQueries({ queryKey: [key] });
         }
@@ -82,7 +83,7 @@ export function InventoryCampaignControl({
         </div>
         : <div className="space-y-1">
           <Label htmlFor="inventory-review-depot">Dépôt à contrôler</Label>
-          <select id="inventory-review-depot" className="block h-9 rounded-md border border-input bg-background px-2"
+          <select id="inventory-review-depot" className="min-w-0 max-w-full block h-9 rounded-md border border-input bg-background px-2"
             value={warehouse} disabled={operation.isPending}
             onChange={(event) => { setWarehouse(event.target.value); setReview(null); operation.reset(); }}>
             <option value="">Choisir un dépôt</option>
@@ -106,7 +107,7 @@ export function InventoryCampaignControl({
           Seuils de la campagne : {review.percent === null ? "pourcentage non utilisé" : `${display(review.percent)} %`}
           {" · "}{review.value === null ? "valeur non utilisée" : `${display(review.value)} en devise comptable`}.
         </p>
-        <Table>
+        <Table aria-label="Contrôles des campagnes d’inventaire">
           <TableHeader><TableRow>{["Article", "Stock figé", "Compté", "Recompté", "Écart retenu", "Contrôle",
             ...(review.state === "validated" ? ["Pièce comptable"] : [])].map((label) =>
             <TableHead key={label}>{label}</TableHead>)}</TableRow></TableHeader>

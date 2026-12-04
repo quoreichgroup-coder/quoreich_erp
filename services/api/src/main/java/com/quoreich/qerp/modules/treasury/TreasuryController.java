@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -36,12 +37,16 @@ public class TreasuryController {
 
   static final Set<String> ACTIONS = Set.of("set_default_treasury_account", "record_treasury_movement", "transfer_between_treasury_accounts",
       "import_bank_statement", "auto_match_statement", "cancel_bank_statement", "post_statement_line", "prepare_bank_reconciliation",
-      "validate_bank_reconciliation", "suggest_bank_matches", "close_treasury_period", "assign_treasury_role");
+      "validate_bank_reconciliation", "suggest_bank_matches", "close_treasury_period", "assign_treasury_role",
+      "ensure_bank_statement_rules", "apply_bank_statement_rules");
   static final Set<String> ACCOUNT = Set.of("name", "bank_name", "account_number", "currency", "account_type", "gl_account_id", "opening_balance",
       "opening_date", "is_active", "min_balance", "max_balance", "overdraft_limit");
   static final Set<String> FORECAST = Set.of("week_start", "bank_account_id", "category", "direction", "amount_forecast", "amount_actual", "source", "notes", "updated_at");
   static final Set<String> SETTINGS = Set.of("require_treasury_account", "pivot_currency", "match_amount_tolerance", "match_date_window_days",
-      "unreconciled_alert_days", "low_cash_threshold", "auto_je_on_reconciliation", "statement_continuity_check", "updated_at");
+      "unreconciled_alert_days", "low_cash_threshold", "auto_je_on_reconciliation", "statement_continuity_check", "updated_at",
+      "auto_apply_statement_rules");
+  // V176 : règles d'affectation des lignes de relevé (droits et contrôle du compte par la base).
+  static final Set<String> RULE = Set.of("keywords", "direction", "gl_account_id", "label", "priority", "is_active");
 
   private final Sql sql;
 
@@ -110,7 +115,7 @@ public class TreasuryController {
       case "reconciliation-status" -> "SELECT * FROM public.treasury_reconciliation_status_view";
       case "forecast-13w" -> "SELECT * FROM public.treasury_13w_forecast_view ORDER BY week_index";
       case "limits" -> "SELECT * FROM public.treasury_limit_status ORDER BY name";
-      case "close-history" -> "SELECT id, period, status, total_balance, accounts_count, reconciliations_count, error_message, closed_by, closed_at, closed_by_name"
+      case "close-history" -> "SELECT id, period, status, total_balance, accounts_count, reconciliations_count, error_message, closed_by, closed_at, closed_by_name, balance_currency, balance_basis, balance_as_of, currency_totals"
           + " FROM public.treasury_close_history_view ORDER BY period DESC";
       default -> throw new ApiRefusal(404, "Vue inconnue : " + view);
     };
@@ -146,6 +151,38 @@ public class TreasuryController {
     return sql.list("SELECT * FROM public.bank_statement_lines WHERE statement_id = ?::uuid ORDER BY line_date, line_no", id.toString());
   }
 
+  @GetMapping("/statements/{id}/rule-matches")
+  @Operation(operationId = "listStatementRuleMatches", summary = "Lignes du relevé reconnues par une règle d'affectation (V176)")
+  public JsonNode ruleMatches(@PathVariable UUID id) {
+    return sql.list("SELECT * FROM public.bank_statement_rule_matches(?::uuid)", id.toString());
+  }
+
+  @GetMapping("/statement-rules")
+  @Operation(operationId = "listStatementRules", summary = "Règles d'affectation des lignes de relevé (V176)")
+  public JsonNode rules() {
+    return sql.list("SELECT r.*, (SELECT to_jsonb(x) FROM (SELECT code, name FROM public.gl_accounts WHERE id = r.gl_account_id) x) AS gl_account"
+        + " FROM public.bank_statement_rules r ORDER BY r.priority, r.created_at");
+  }
+
+  @PostMapping("/statement-rules")
+  @Operation(operationId = "createStatementRule", summary = "Nouvelle règle d'affectation (droit treasury.settings)")
+  public JsonNode createRule(@RequestBody Map<String, Object> body) {
+    return sql.insert("bank_statement_rules", body, RULE);
+  }
+
+  @PatchMapping("/statement-rules/{id}")
+  @Operation(operationId = "updateStatementRule", summary = "Modifier une règle d'affectation (droit treasury.settings)")
+  public JsonNode updateRule(@PathVariable UUID id, @RequestBody Map<String, Object> body) {
+    return sql.update("bank_statement_rules", id, body, RULE);
+  }
+
+  @DeleteMapping("/statement-rules/{id}")
+  @ResponseStatus(org.springframework.http.HttpStatus.NO_CONTENT)
+  @Operation(operationId = "deleteStatementRule", summary = "Supprimer une règle d'affectation (droit treasury.settings)")
+  public void deleteRule(@PathVariable UUID id) {
+    sql.delete("bank_statement_rules", id);
+  }
+
   @PatchMapping("/statement-lines/{id}/match")
   @Operation(operationId = "matchStatementLine", summary = "Rapprocher une ligne de relevé d'un mouvement (null = défaire)")
   public JsonNode match(@PathVariable UUID id, @RequestBody Map<String, Object> body) {
@@ -178,5 +215,12 @@ public class TreasuryController {
   @Operation(operationId = "updateCashflowForecast", summary = "Modifier une prévision")
   public JsonNode updateForecast(@PathVariable UUID id, @RequestBody Map<String, Object> body) {
     return sql.update("cashflow_forecasts", id, body, FORECAST);
+  }
+
+  @DeleteMapping("/forecasts/{id}")
+  @ResponseStatus(org.springframework.http.HttpStatus.NO_CONTENT)
+  @Operation(operationId = "deleteCashflowForecast", summary = "Supprimer une prévision (droit treasury.edit_forecast)")
+  public void deleteForecast(@PathVariable UUID id) {
+    sql.delete("cashflow_forecasts", id);
   }
 }

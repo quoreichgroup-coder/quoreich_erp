@@ -22,6 +22,7 @@
   {"web":["/alerts"],"api":[],"permissions":["accounting.","ar.","ap.","treasury.","assets.","budget.","projects.","procurement.","inventory.","sales.","expenses.","hr.","crm.","compliance.","risk.","risks."]},
   {"web":["/admin/modules"],"api":["/api/v1/admin/modules","/api/v1/admin/invitations"],"permissions":[]},
   {"web":["/admin/import"],"api":["/api/v1/import"],"permissions":["accounting.import","procurement.import"]},
+  {"web":[],"api":[],"exactApi":["/api/v1/import/items/{action}"],"methods":["POST"],"permissions":["inventory.import"]},
   {"web":["/ai/history","/settings?tab=ai"],"api":["/api/v1/ai"],"permissions":[]},
   {"web":["/settings?tab=company","/settings?tab=roles","/settings?tab=audit"],"api":[],"permissions":[]},
   {"web":["/settings?tab=fiscal"],"api":[],"permissions":["periods.","accounting."]},

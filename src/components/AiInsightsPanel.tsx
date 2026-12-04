@@ -104,7 +104,7 @@ export function AiInsightsPanel() {
           <TabsContent value="cashflow" className="space-y-4 mt-4">
             <div className="flex items-end gap-2 flex-wrap">
               <Select value={mode} onValueChange={(v) => setMode(v as PeriodMode)}>
-                <SelectTrigger className="w-[170px]">
+                <SelectTrigger aria-label="Mode de prévision de trésorerie" className="w-[170px]">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -115,7 +115,7 @@ export function AiInsightsPanel() {
 
               {mode === "preset" ? (
                 <Select value={preset} onValueChange={setPreset}>
-                  <SelectTrigger className="w-[200px]">
+                  <SelectTrigger aria-label="Horizons de prévision" className="w-[200px]">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -294,7 +294,7 @@ function AnomalyCard({ anomaly, currency }: { anomaly: GLAnomaly; currency: stri
             </Button>
           </CollapsibleTrigger>
           <CollapsibleContent className="mt-2">
-            <Table>
+            <Table aria-label="Analyses et recommandations">
               <TableHeader>
                 <TableRow>
                   <TableHead className="h-8 text-xs">Compte</TableHead>

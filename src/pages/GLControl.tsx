@@ -1,9 +1,13 @@
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Table } from "@/components/ui/table";
+import { PageHeader } from "@/components/PageHeader";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { PageShell } from "@/components/PageShell";
 import { Breadcrumb } from "@/components/Breadcrumb";
 import { GuidanceBanner } from "@/components/GuidanceBanner";
 import { StatusBadge } from "@/components/StatusBadge";
+import { statusLabel } from "@/lib/gl-labels";
 import { ExportButtons } from "@/components/ExportButtons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -39,11 +43,15 @@ const tabs = [
 
 function Periode({ from, to, onFrom, onTo }: { from: string; to: string; onFrom: (v: string) => void; onTo: (v: string) => void }) {
   return (
-    <div className="flex items-center gap-2 text-xs">
-      <label className="text-muted-foreground" htmlFor="ctl-from">Du</label>
-      <Input id="ctl-from" type="date" className="h-8 w-36 text-xs" value={from} onChange={(e) => onFrom(e.target.value)} />
-      <label className="text-muted-foreground" htmlFor="ctl-to">au</label>
-      <Input id="ctl-to" type="date" className="h-8 w-36 text-xs" value={to} onChange={(e) => onTo(e.target.value)} />
+    <div className="grid min-w-0 w-full grid-cols-1 gap-2 text-xs sm:w-auto sm:grid-cols-2">
+      <div className="flex min-w-0 items-center gap-2">
+        <label className="shrink-0 text-muted-foreground" htmlFor="ctl-from">Du</label>
+        <Input id="ctl-from" type="date" className="h-8 min-w-0 flex-1 text-xs sm:w-36 sm:flex-none" value={from} onChange={(e) => onFrom(e.target.value)} />
+      </div>
+      <div className="flex min-w-0 items-center gap-2">
+        <label className="shrink-0 text-muted-foreground" htmlFor="ctl-to">au</label>
+        <Input id="ctl-to" type="date" className="h-8 min-w-0 flex-1 text-xs sm:w-36 sm:flex-none" value={to} onChange={(e) => onTo(e.target.value)} />
+      </div>
     </div>
   );
 }
@@ -56,7 +64,7 @@ function ReviewDialog({ finding, onClose }: { finding: GlFinding; onClose: () =>
       <DialogContent className="max-w-md">
         <DialogHeader><DialogTitle className="text-sm">Examiner : {CHECK_LABELS[finding.check_code] ?? finding.check_code} — {finding.piece_number}</DialogTitle></DialogHeader>
         <p className="text-xs text-muted-foreground">{finding.detail}</p>
-        <label htmlFor="review-comment" className="text-xs font-medium">Justification (obligatoire)</label>
+        <label htmlFor="review-comment" className="block text-xs font-medium">Justification (obligatoire)</label>
         <Textarea id="review-comment" value={comment} onChange={(e) => setComment(e.target.value)} maxLength={1000} />
         <DialogFooter>
           <Button variant="outline" size="sm" onClick={onClose}>Annuler</Button>
@@ -79,7 +87,7 @@ function Anomalies({ canReview }: { canReview: boolean }) {
     <section className="bg-card border border-border rounded-lg" aria-label="Anomalies">
       <div className="p-3 border-b border-border flex flex-wrap items-center gap-3">
         <Periode from={from} to={to} onFrom={setFrom} onTo={setTo} />
-        <label className="flex items-center gap-1 text-xs"><input type="checkbox" checked={showReviewed} onChange={(e) => setShowReviewed(e.target.checked)} /> Afficher les anomalies examinées</label>
+        <label className="flex min-h-11 items-center gap-2 text-xs"><input type="checkbox" checked={showReviewed} onChange={(e) => setShowReviewed(e.target.checked)} /> Afficher les anomalies examinées</label>
         <div className="ml-auto">
           <ExportButtons label="Exporter les anomalies" rows={rows.map((f) => ({ controle: CHECK_LABELS[f.check_code] ?? f.check_code, gravite: SEVERITY[f.severity]?.[1] ?? f.severity,
             piece: f.piece_number ?? "", date: f.entry_date, montant: f.amount, detail: f.detail, examen: f.reviewed ? f.review_comment ?? "examinée" : "" }))}
@@ -91,7 +99,7 @@ function Anomalies({ canReview }: { canReview: boolean }) {
         : q.isError ? <div className="p-4 text-xs text-destructive" role="alert">{(q.error as Error).message} <Button size="sm" variant="outline" className="h-6 ml-2 text-xs" onClick={() => q.refetch()}>Réessayer</Button></div>
         : (
           <div className="overflow-x-auto">
-            <table className="w-full text-xs" data-testid="gl-findings">
+            <Table aria-label="Anomalies du grand livre" className="w-full text-xs" data-testid="gl-findings">
               <thead><tr className="border-b border-border bg-muted/30 text-muted-foreground">
                 <th className="px-3 py-2 text-left">Contrôle</th><th className="text-left">Gravité</th><th className="text-left">Pièce</th><th className="text-left">Date</th>
                 <th className="text-right">Montant</th><th className="text-left pl-3">Détail</th><th className="text-left">Examen</th>
@@ -109,7 +117,7 @@ function Anomalies({ canReview }: { canReview: boolean }) {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </Table>
           </div>
         )}
       {open && <ReviewDialog finding={open} onClose={() => setOpen(null)} />}
@@ -123,14 +131,14 @@ function Concordance() {
   return (
     <section className="bg-card border border-border rounded-lg" aria-label="Concordance des livres">
       <div className="p-3 border-b border-border flex flex-wrap items-center gap-3">
-        <label className="text-xs text-muted-foreground" htmlFor="recon-date">Arrêté au</label>
+        <label className="block text-xs text-muted-foreground" htmlFor="recon-date">Arrêté au</label>
         <Input id="recon-date" type="date" className="h-8 w-40 text-xs" value={asOf} onChange={(e) => setAsOf(e.target.value)} />
         <p className="text-[11px] text-muted-foreground">Chaque livre auxiliaire doit égaler le solde de ses comptes collectifs (AUDCIF : concordance des livres). Tolérance et contrôles : paramètres du grand livre.</p>
       </div>
       {q.isLoading ? <div className="p-8 flex justify-center"><Loader2 className="w-5 h-5 animate-spin" /></div>
         : q.isError ? <div className="p-4 text-xs text-destructive" role="alert">{(q.error as Error).message}</div>
         : (
-          <table className="w-full text-xs" data-testid="gl-reconciliation">
+          <Table aria-label="Concordance des livres" className="w-full text-xs" data-testid="gl-reconciliation">
             <thead><tr className="border-b border-border bg-muted/30 text-muted-foreground">
               <th className="px-3 py-2 text-left">Livre</th><th className="text-right">Livre auxiliaire</th><th className="text-right">Grand livre</th>
               <th className="text-right">Écart</th><th className="text-left pl-3">État</th><th className="text-left">Explication</th>
@@ -140,13 +148,13 @@ function Concordance() {
                 <tr key={`${r.area}-${i}`} data-testid="gl-recon-row" className="border-b border-border/50">
                   <td className="px-3 py-2">{r.label}</td>
                   <td className="text-right tabular-nums">{fmt(r.subledger)}</td><td className="text-right tabular-nums">{fmt(r.ledger)}</td>
-                  <td className={cn("text-right tabular-nums", r.difference !== 0 && "text-destructive font-medium")}>{fmt(r.difference)}</td>
-                  <td className="pl-3">{r.status === "pass" ? <StatusBadge status="success" label="Concordant" /> : <StatusBadge status="warning" label="Écart à justifier" />}</td>
+                  <td className={cn("text-right tabular-nums", r.difference !== 0 && r.status === "warning" && "text-destructive font-medium")}>{fmt(r.difference)}</td>
+                  <td className="pl-3">{r.status === "pass" ? <StatusBadge status="success" label="Concordant" /> : r.status === "pending" ? <StatusBadge status="info" label={statusLabel("pending")} /> : <StatusBadge status="warning" label="Écart à justifier" />}</td>
                   <td className="text-muted-foreground max-w-[24rem]">{r.detail}</td>
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Table>
         )}
     </section>
   );
@@ -156,7 +164,7 @@ function Integrite() {
   const q = useGlIntegrity();
   return (
     <section className="bg-card border border-border rounded-lg" aria-label="Intégrité">
-      <div className="p-3 border-b border-border flex items-center justify-between">
+      <div className="p-3 border-b border-border flex flex-wrap items-center justify-between">
         <h3 className="text-sm font-semibold">Intégrité de la comptabilité (toute la société)</h3>
         <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => q.refetch()} disabled={q.isFetching}>Relancer les contrôles</Button>
       </div>
@@ -201,7 +209,7 @@ function PisteAudit() {
         : q.isError ? <div className="p-4 text-xs text-destructive" role="alert">{(q.error as Error).message}</div>
         : (
           <div className="overflow-x-auto max-h-[60vh]">
-            <table className="w-full text-xs" data-testid="gl-audit-trail">
+            <Table aria-label="Piste d’audit du grand livre" className="w-full text-xs" data-testid="gl-audit-trail">
               <thead className="sticky top-0 bg-muted"><tr className="text-muted-foreground"><th className="px-3 py-2 text-left">Date</th><th className="text-left">Action</th><th className="text-left">Pièce</th><th className="text-left">Utilisateur</th><th className="text-left">Détail</th></tr></thead>
               <tbody>
                 {rows.length === 0 && <tr><td colSpan={5} className="p-6 text-center text-muted-foreground">Aucun événement sur la période.</td></tr>}
@@ -210,7 +218,7 @@ function PisteAudit() {
                     <td>{ACTIONS[r.action] ?? r.action}</td><td className="font-mono">{r.piece_number ?? "—"}</td><td>{r.user_name ?? "—"}</td><td className="text-muted-foreground">{r.details}</td></tr>
                 ))}
               </tbody>
-            </table>
+            </Table>
           </div>
         )}
     </section>
@@ -226,7 +234,7 @@ function Periodes() {
         <Button asChild size="sm" variant="outline" className="h-7 text-xs"><Link to="/settings?tab=fiscal">Clôturer ou rouvrir dans le calendrier fiscal</Link></Button>
       </div>
       {isLoading ? <div className="p-8 flex justify-center"><Loader2 className="w-5 h-5 animate-spin" /></div> : (
-        <table className="w-full text-xs">
+        <Table aria-label="Écritures par période" className="w-full text-xs">
           <thead><tr className="border-b border-border bg-muted/30 text-muted-foreground">
             {["Période", "Statut", "Comptabilisées", "Brouillons", "Débit", "Crédit", "Équilibrée"].map((h) => <th key={h} className="px-3 py-2 text-left">{h}</th>)}
           </tr></thead>
@@ -242,7 +250,7 @@ function Periodes() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </Table>
       )}
     </section>
   );
@@ -269,7 +277,7 @@ function Simulateur() {
   return (
     <section className="bg-card border border-border rounded-lg p-4 space-y-3 max-w-3xl" aria-label="Simulateur d'écriture">
       <p className="text-xs text-muted-foreground">Tester une écriture avant de la saisir : comptes actifs du plan de la société, équilibre débit / crédit. Rien n'est enregistré.</p>
-      <table className="w-full text-xs">
+      <Table aria-label="Simulation d’écriture" className="w-full text-xs">
         <thead><tr className="text-muted-foreground"><th className="text-left">Compte</th><th className="text-right">Débit</th><th className="text-right">Crédit</th><th /></tr></thead>
         <tbody>
           {lines.map((l, i) => (
@@ -283,7 +291,7 @@ function Simulateur() {
           ))}
         </tbody>
         <tfoot><tr className="font-medium"><td className="pt-2">Total</td><td className="text-right tabular-nums pt-2">{fmt(debit)}</td><td className="text-right tabular-nums pt-2">{fmt(credit)}</td><td /></tr></tfoot>
-      </table>
+      </Table>
       <Button size="sm" variant="outline" className="h-7 text-xs gap-1" onClick={() => setLines([...lines, { account: "", debit: "", credit: "" }])}><Plus className="w-3.5 h-3.5" /> Ajouter une ligne</Button>
       <div data-testid="simulation-result" className={cn("text-xs rounded-md p-2", issues.length ? "bg-warning/10 text-warning" : "bg-success/10 text-success")}>
         {issues.length ? issues.map((m) => <p key={m}>{m}</p>) : "Écriture équilibrée : elle peut être saisie dans Écritures (le contrôle analytique et la période ouverte sont vérifiés à la comptabilisation)."}
@@ -315,34 +323,34 @@ export default function GLControl() {
       <Breadcrumb items={[{ label: "Comptabilité et finance" }, { label: "Grand livre", href: "/journal" }, { label: "Contrôle" }]} />
       <GuidanceBanner title="Contrôle du grand livre"
         description="Anomalies détectées sur les écritures, concordance des livres auxiliaires avec les comptes collectifs, intégrité, piste d'audit et périodes. Les seuils se règlent dans les paramètres du grand livre." />
-      <div className="flex items-center justify-between gap-2 flex-wrap">
-        <h1 className="text-lg font-semibold">Grand livre — Contrôle</h1>
-        <Button asChild size="sm" variant="outline" className="h-8 text-xs gap-1"><Link to="/journal/settings?tab=controls"><Settings2 className="w-3.5 h-3.5" /> Paramètres des contrôles</Link></Button>
-      </div>
+      <PageHeader title="Grand livre — Contrôle" actions={<Button asChild size="sm" variant="outline" className="h-8 text-xs gap-1"><Link to="/journal/settings?tab=controls"><Settings2 className="w-3.5 h-3.5" /> Paramètres des contrôles</Link></Button>} />
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3" data-testid="gl-control-kpis">
         {kpis.map((k) => (
-          <div key={k.label} className="bg-card border border-border rounded-lg p-3 flex items-center gap-2.5">
+          <div key={k.label} className="bg-card border border-border rounded-lg p-3 flex flex-wrap items-center gap-2.5">
             <k.icon className={cn("w-4 h-4", k.value > 0 && k.bad ? "text-destructive" : "text-primary")} />
             <div><div className="text-[10px] text-muted-foreground uppercase tracking-wider">{k.label}</div><div className="text-lg font-semibold">{k.value}</div></div>
           </div>
         ))}
       </div>
-      <div className="flex gap-1 border-b border-border overflow-x-auto" role="tablist">
+      <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as typeof activeTab)} className="min-w-0 space-y-4">
+      <TabsList aria-label="Vues du module" className="flex gap-1 border-b border-border overflow-x-auto max-w-full" role="tablist">
         {tabs.map((t) => (
-          <button key={t.id} role="tab" aria-selected={activeTab === t.id} onClick={() => setActiveTab(t.id)}
+          <TabsTrigger value={t.id} key={t.id}
             className={cn("flex items-center gap-1.5 px-3 py-2 text-xs font-medium border-b-2 whitespace-nowrap",
               activeTab === t.id ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground")}>
             <t.icon className="w-3.5 h-3.5" />{t.label}
-          </button>
+          </TabsTrigger>
         ))}
-      </div>
-      {activeTab === "anomalies" && <Anomalies canReview={canReview} />}
-      {activeTab === "reconciliation" && <Concordance />}
-      {activeTab === "integrity" && <Integrite />}
-      {activeTab === "audit" && <PisteAudit />}
-      {activeTab === "periods" && <Periodes />}
-      {activeTab === "simulation" && <Simulateur />}
+      </TabsList>
+      <TabsContent value="anomalies">{activeTab === "anomalies" && <Anomalies canReview={canReview} />}</TabsContent>
+      <TabsContent value="reconciliation">{activeTab === "reconciliation" && <Concordance />}</TabsContent>
+      <TabsContent value="integrity">{activeTab === "integrity" && <Integrite />}</TabsContent>
+      <TabsContent value="audit">{activeTab === "audit" && <PisteAudit />}</TabsContent>
+      <TabsContent value="periods">{activeTab === "periods" && <Periodes />}</TabsContent>
+      <TabsContent value="simulation">{activeTab === "simulation" && <Simulateur />}</TabsContent>
       <p className="text-[11px] text-muted-foreground flex items-center gap-1"><CheckCircle className="w-3 h-3" /> Contrôles calculés par la base sur les données de la société ; un écart se justifie, il ne se corrige pas en silence.</p>
+
+      </Tabs>
     </PageShell>
   );
 }

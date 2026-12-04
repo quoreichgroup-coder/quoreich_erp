@@ -1,7 +1,13 @@
+import { appConfirm } from "@/lib/app-dialogs";
+import { Table } from "@/components/ui/table";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CalendarDays, Check, ChevronDown, ChevronRight, History, Loader2, Lock, LockOpen, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DocumentPrintButtons } from "@/components/DocumentDetail";
+import { useGlDocumentSettings } from "@/hooks/use-gl-books";
+import { printSignatures } from "@/lib/gl-books";
+import { dateFr } from "@/lib/document-pdf";
+import { useTenantCurrency } from "@/hooks/use-tenant-currency";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -93,14 +99,14 @@ export function FiscalCalendarPanel() {
           return (
             <div key={fy.id} data-testid={`fiscal-year-${fy.code}`}>
               <div className="flex flex-wrap items-center gap-3 px-4 py-3">
-                <button className="flex items-center gap-2 text-left flex-1 min-w-[220px]" onClick={() => setExpanded(open ? null : fy.id)}
+                <Button variant="ghost" type="button" className="flex items-center gap-2 text-left flex-1 min-w-[220px] h-auto justify-start whitespace-normal" onClick={() => setExpanded(open ? null : fy.id)}
                   aria-expanded={open}>
                   {open ? <ChevronDown className="w-3.5 h-3.5 text-muted-foreground" /> : <ChevronRight className="w-3.5 h-3.5 text-muted-foreground" />}
                   <span className="text-xs font-semibold text-foreground">Exercice {fy.code}</span>
                   <span className="text-[11px] text-muted-foreground">
                     {new Date(fy.start_date).toLocaleDateString("fr-FR")} → {new Date(fy.end_date).toLocaleDateString("fr-FR")} · {fyPeriods.length} périodes
                   </span>
-                </button>
+                </Button>
                 <span className="text-[11px] text-muted-foreground tabular-nums">{progress.closed}/{progress.total} clôtures</span>
                 <span className={cn("text-[11px] px-2 py-0.5 rounded font-medium",
                   fy.status === "open" ? "bg-success/15 text-success" : fy.status === "closed" ? "bg-muted text-muted-foreground" : "bg-primary/10 text-primary")}>
@@ -150,11 +156,11 @@ function NewFiscalYear({ years }: { years: FiscalYear[] }) {
 
   return (
     <div className="bg-card border border-border rounded-lg p-4 flex flex-wrap items-end gap-3" data-testid="fiscal-new-year">
-      <label className="text-xs space-y-1">
+      <label className="block text-xs space-y-1">
         <span className="block text-muted-foreground">Début</span>
         <Input type="month" value={start} disabled={!first} onChange={(e) => setStart(e.target.value)} className="h-9 w-40" />
       </label>
-      <label className="text-xs space-y-1">
+      <label className="block text-xs space-y-1">
         <span className="block text-muted-foreground">Durée (mois)</span>
         <Input type="number" min={1} max={18} value={first ? months : 12} disabled={!first} className="h-9 w-24"
           onChange={(e) => setMonths(Math.max(1, Math.min(18, Number(e.target.value) || 12)))} />
@@ -181,8 +187,8 @@ function YearActions({ fy, complete }: { fy: FiscalYear; complete: boolean }) {
   if (fy.status === "open") {
     return <Button size="sm" variant="outline" className="h-7 text-xs" disabled={closeFy.isPending || !complete}
       title={complete ? "Clôture définitive de l'exercice" : "Toutes les périodes de tous les modules doivent être clôturées"}
-      onClick={() => {
-        if (window.confirm(`Clôturer définitivement l'exercice ${fy.code} ? Il ne pourra plus être rouvert.`)) closeFy.mutate(fy.id);
+      onClick={async () => {
+        if ((await appConfirm(`Clôturer définitivement l'exercice ${fy.code} ? Il ne pourra plus être rouvert.`))) closeFy.mutate(fy.id);
       }} data-testid={`fiscal-close-${fy.code}`}>Clôturer l'exercice</Button>;
   }
   return null;
@@ -213,7 +219,7 @@ function PeriodGrid({ fy, periods, canClose, canReopen, calendar }: {
 
   return (
     <div className="px-4 pb-4 overflow-x-auto" data-testid={`fiscal-grid-${fy.code}`}>
-      <table className="w-full text-[11px] border-collapse">
+      <Table aria-label="Exercices et périodes" className="w-full text-[11px] border-collapse">
         <thead>
           <tr className="text-muted-foreground">
             <th className="text-left font-medium py-2 pr-3 sticky left-0 bg-card">Période</th>
@@ -238,7 +244,7 @@ function PeriodGrid({ fy, periods, canClose, canReopen, calendar }: {
                   const lock = locks.find((l) => l.period === p.code && l.module === m.code);
                   return (
                     <td key={m.code} className="px-1 py-1 text-center">
-                      <button
+                      <Button variant="ghost"
                         type="button"
                         disabled={!allowed || setStatus.isPending}
                         onClick={() => (target === "open" ? setReopen({ period: p.code, module: m.code })
@@ -254,7 +260,7 @@ function PeriodGrid({ fy, periods, canClose, canReopen, calendar }: {
                           status === "closed" ? "bg-muted border-border text-muted-foreground" : "bg-card border-border text-success",
                           allowed && "hover:border-primary hover:text-primary", !allowed && "opacity-60 cursor-not-allowed")}>
                         {status === "closed" ? <Lock className="w-3.5 h-3.5" /> : <LockOpen className="w-3.5 h-3.5" />}
-                      </button>
+                      </Button>
                     </td>
                   );
                 })}
@@ -274,7 +280,7 @@ function PeriodGrid({ fy, periods, canClose, canReopen, calendar }: {
             );
           })}
         </tbody>
-      </table>
+      </Table>
       <p className="mt-2 text-[10px] text-muted-foreground flex flex-wrap gap-3">
         <span className="inline-flex items-center gap-1"><LockOpen className="w-3 h-3 text-success" /> Ouverte</span>
         <span className="inline-flex items-center gap-1"><Lock className="w-3 h-3" /> Clôturée</span>
@@ -325,7 +331,7 @@ function AuditTable({ modules }: { modules: { code: string; label: string }[] })
   const rows = audit.data ?? [];
   return (
     <div className="mt-2 bg-card border border-border rounded-lg overflow-x-auto" data-testid="fiscal-audit">
-      <table className="w-full text-xs">
+      <Table aria-label="Rouvrir  —" className="w-full text-xs">
         <thead>
           <tr className="border-b border-border text-left text-muted-foreground">
             <th className="py-2 px-4 font-medium">Date</th><th className="py-2 px-4 font-medium">Changement</th>
@@ -345,7 +351,7 @@ function AuditTable({ modules }: { modules: { code: string; label: string }[] })
             </tr>
           ))}
         </tbody>
-      </table>
+      </Table>
     </div>
   );
 }
@@ -357,7 +363,7 @@ function CloseSettingSwitch() {
   const { query, save } = useFiscalCloseSettings();
   const on = query.data?.post_result_entry ?? true;
   return (
-    <label className="flex items-start gap-3 text-xs bg-card border border-border rounded-lg p-3" data-testid="fiscal-close-setting">
+    <label className="flex flex-wrap items-start gap-3 text-xs bg-card border border-border rounded-lg p-3" data-testid="fiscal-close-setting">
       <input type="checkbox" className="mt-0.5" checked={on} disabled={query.isLoading || save.isPending}
         onChange={(e) => save.mutate(e.target.checked)} aria-label="Écriture de détermination du résultat à la clôture" />
       <span>À la clôture de l'exercice, passer l'écriture de détermination du résultat
@@ -381,7 +387,7 @@ function ClosePreview({ fy }: { fy: FiscalYear }) {
   ].filter(Boolean) as string[];
   return (
     <div className="mx-4 mb-3 bg-muted/30 border border-border rounded-lg p-3 text-xs space-y-2" data-testid={`fiscal-close-preview-${fy.code}`}>
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div><div className="text-muted-foreground">Produits</div><div className="font-semibold tabular-nums">{fmtAmount(d.revenue)}</div></div>
         <div><div className="text-muted-foreground">Charges</div><div className="font-semibold tabular-nums">{fmtAmount(d.expense)}</div></div>
         <div><div className="text-muted-foreground">{d.result >= 0 ? "Bénéfice" : "Perte"}</div>
@@ -393,7 +399,7 @@ function ClosePreview({ fy }: { fy: FiscalYear }) {
       {blockers.length > 0
         ? <ul className="text-destructive list-disc pl-4">{blockers.map((b) => <li key={b}>{b}</li>)}</ul>
         : <Button size="sm" className="h-7 text-xs" disabled={closeFy.isPending} data-testid={`fiscal-close-confirm-${fy.code}`}
-            onClick={() => { if (window.confirm(`Clôturer définitivement l'exercice ${fy.code} ? Il ne pourra plus être rouvert.`)) closeFy.mutate(fy.id); }}>
+            onClick={async () => { if ((await appConfirm(`Clôturer définitivement l'exercice ${fy.code} ? Il ne pourra plus être rouvert.`))) closeFy.mutate(fy.id); }}>
             Clôturer l'exercice {fy.code}</Button>}
     </div>
   );
@@ -401,6 +407,8 @@ function ClosePreview({ fy }: { fy: FiscalYear }) {
 
 /** État des à-nouveaux de l'exercice : soldes de bilan à la veille de son ouverture, imprimable et exportable. */
 function OpeningBalancesButton({ fy }: { fy: FiscalYear }) {
+  const currency = useTenantCurrency();
+  const { data: settings } = useGlDocumentSettings();
   const [want, setWant] = useState(false);
   const q = useOpeningBalances(want ? fy.id : null);
   if (!want) {
@@ -412,9 +420,10 @@ function OpeningBalancesButton({ fy }: { fy: FiscalYear }) {
   const credit = rows.reduce((t, r) => t + Number(r.credit), 0);
   return (
     <DocumentPrintButtons testId={`fiscal-opening-print-${fy.code}`} disabled={rows.length === 0} build={() => ({
-      title: `État des à-nouveaux — exercice ${fy.code}`, fileName: `a-nouveaux-${fy.code}`, amountInWords: false,
-      subtitle: `Soldes des comptes de bilan au ${new Date(fy.start_date).toLocaleDateString("fr-FR")} (veille d'ouverture incluse)`,
-      header: [["Exercice", fy.code], ["Ouverture", new Date(fy.start_date).toLocaleDateString("fr-FR")]],
+      title: `État des à-nouveaux — exercice ${fy.code}`, fileName: `a-nouveaux-${fy.code}`, amountInWords: false, currency,
+      subtitle: `Soldes des comptes de bilan au ${dateFr(fy.start_date)} (veille d'ouverture incluse) — montants en ${currency}`,
+      header: [["Exercice", fy.code], ["Ouverture", dateFr(fy.start_date)], ["Devise", currency]],
+      signatures: printSignatures(settings, "report"),
       columns: [{ label: "Compte" }, { label: "Intitulé" }, { label: "Débit", align: "right" }, { label: "Crédit", align: "right" }],
       rows: rows.map((r) => [r.account_code ?? "—", r.account_name, fmtAmount(Number(r.debit)), fmtAmount(Number(r.credit))]),
       footer: [["Total débit", fmtAmount(debit)], ["Total crédit", fmtAmount(credit)], ["Écart", fmtAmount(debit - credit), true]],

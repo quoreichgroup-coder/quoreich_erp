@@ -1,4 +1,30 @@
 {
+  "article": {
+    "quantityPrecision": "Précision indicative de la quantité : {{precision}} décimales",
+    "source": { "supplier_item": "Tarif fournisseur", "sales_default": "Prix de vente par défaut", "manual": "Prix manuel" },
+    "currency_loading": "Chargement de la devise de la pièce",
+    "currency_error": "Devise de la pièce indisponible",
+    "select": "Article ligne {{n}}",
+    "free": "Ligne libre — sans article",
+    "historical": "Article associé",
+    "stock": "stocké",
+    "service": "service",
+    "non_stock": "non stocké",
+    "catalog_error": "Catalogue indisponible",
+    "lookup": "Consulter le prix",
+    "price_error": "Prix indisponible",
+    "missing_price": "Aucun tarif renseigné",
+    "unconfirmed_legacy_price": "Confirmez l’ancien tarif dans le catalogue fournisseur",
+    "unavailable_item": "Article indisponible",
+    "invalid_quantity": "Quantité invalide",
+    "missing_date": "Date requise",
+    "currency_mismatch": "Tarif dans une autre devise",
+    "date_mismatch": "Tarif hors période",
+    "quantity_mismatch": "Quantité hors conditions tarifaires",
+    "missing_supplier": "Choisissez un fournisseur pour consulter son prix",
+    "apply": "Appliquer {{amount}} {{currency}} / {{unit}}",
+    "confirm_currency": "Conserver le montant en {{currency}}"
+  },
   "lines": {
     "description": "Libellé",
     "quantity": "Qté",
@@ -17,7 +43,20 @@
     "add": "Ajouter une ligne",
     "no_tax_codes": "Aucun code TVA actif : créez-en dans Paramètres → Codes TVA pour appliquer de la TVA.",
     "subtotal": "Sous-total HT",
-    "total": "Total TTC"
+    "total": "Total TTC",
+    "regionLabel": "Saisie des lignes commerciales",
+    "tableLabel": "Lignes commerciales"
+  },
+  "pdfPreview": {
+    "title": "Aperçu — {{title}}",
+    "description": "Consultez ou téléchargez le document. Si l’aperçu reste vide, utilisez « Ouvrir pour imprimer ».",
+    "frameTitle": "Aperçu PDF : {{title}}",
+    "loading": "Chargement du PDF…",
+    "error": "Impossible de charger le PDF. Réessayez.",
+    "retry": "Réessayer",
+    "download": "Télécharger le PDF",
+    "openToPrint": "Ouvrir pour imprimer",
+    "close": "Fermer"
   },
   "editions": {
     "title": "Éditions archivées",
@@ -34,6 +73,7 @@
     "late": "Délai de rendu dépassé",
     "replacement_reason": "Motif du remplacement · {{reason}}",
     "download": "Télécharger le PDF archivé",
+    "preview": "Aperçu du PDF archivé",
     "replace": "Remplacer",
     "replaced": "Remplacée",
     "retry": "Relancer",

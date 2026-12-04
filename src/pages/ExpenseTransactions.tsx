@@ -1,3 +1,7 @@
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { appConfirm, appPrompt } from "@/lib/app-dialogs";
+import { Table } from "@/components/ui/table";
+import { PageHeader } from "@/components/PageHeader";
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { PageShell } from "@/components/PageShell";
@@ -10,10 +14,10 @@ import { TreasuryAccountSelect } from "@/components/TreasuryAccountSelect";
 import { BulkBar, BulkButton, SelectAllHead, SelectCell, check, useBulkRun, useSelection } from "@/components/BulkSelection";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
+
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Loader2, Plus, Trash2 } from "lucide-react";
-import { cn } from "@/lib/utils";
+
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useMyAccess } from "@/hooks/use-my-access";
@@ -104,19 +108,19 @@ function ExpenseDialog({ report, onClose }: { report: ExpenseReport | null; onCl
           <DialogTitle className="text-sm">{report ? `Note ${report.report_number}` : "Nouvelle note de frais"}</DialogTitle>
           <DialogDescription className="text-xs">Dépense : montant TTC du justificatif (TVA calculée par le code TVA) ; en devise, montant d'origine et cours du jour. Barème : quantité (km, jours…) × taux de la société, sans TVA ni justificatif de montant.</DialogDescription>
         </DialogHeader>
-        <section aria-label="En-tête" className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          <div className="space-y-1 col-span-2"><label htmlFor="ndf-employee" className="text-xs font-medium">Salarié *</label>
+        <section aria-label="En-tête" className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
+          <div className="space-y-1 col-span-1 sm:col-span-2"><label htmlFor="ndf-employee" className="text-xs font-medium">Salarié *</label>
             <select id="ndf-employee" className="h-8 w-full rounded-md border border-input bg-background px-2 text-xs" value={head.employee_id} onChange={(e) => setHead({ ...head, employee_id: e.target.value })}>
               <option value="">— choisir —</option>
               {employees.filter((e) => e.status === "active" || e.id === head.employee_id).map((e) => <option key={e.id} value={e.id}>{e.matricule} — {e.last_name} {e.first_name}</option>)}
             </select></div>
-          <div className="space-y-1 col-span-2"><label htmlFor="ndf-purpose" className="text-xs font-medium">Objet (mission, déplacement…)</label>
+          <div className="space-y-1 col-span-1 sm:col-span-2"><label htmlFor="ndf-purpose" className="text-xs font-medium">Objet (mission, déplacement…)</label>
             <Input id="ndf-purpose" className="h-8 text-xs" value={head.purpose} onChange={(e) => setHead({ ...head, purpose: e.target.value })} /></div>
           <div className="space-y-1"><label htmlFor="ndf-from" className="text-xs font-medium">Du</label>
             <Input id="ndf-from" type="date" className="h-8 text-xs" value={head.period_start} onChange={(e) => setHead({ ...head, period_start: e.target.value })} /></div>
           <div className="space-y-1"><label htmlFor="ndf-to" className="text-xs font-medium">Au</label>
             <Input id="ndf-to" type="date" className="h-8 text-xs" value={head.period_end} onChange={(e) => setHead({ ...head, period_end: e.target.value })} /></div>
-          <div className="space-y-1 col-span-2"><label htmlFor="ndf-notes" className="text-xs font-medium">Observations</label>
+          <div className="space-y-1 col-span-1 sm:col-span-2"><label htmlFor="ndf-notes" className="text-xs font-medium">Observations</label>
             <Input id="ndf-notes" className="h-8 text-xs" value={head.notes} onChange={(e) => setHead({ ...head, notes: e.target.value })} /></div>
         </section>
         <section aria-label="Lignes" className="space-y-2">
@@ -124,7 +128,7 @@ function ExpenseDialog({ report, onClose }: { report: ExpenseReport | null; onCl
             const a = amountOf(l);
             const x = splitTtc(a, taxRate(effectiveTax(l)));
             return (
-              <div key={i} className="border border-border rounded-md p-2 grid grid-cols-2 md:grid-cols-6 gap-2 items-end" data-testid="expense-line-form">
+              <div key={i} className="border border-border rounded-md p-2 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-6 gap-2 items-end" data-testid="expense-line-form">
                 <div className="space-y-1"><label className="text-[11px] text-muted-foreground" htmlFor={`ndf-kind-${i}`}>Type</label>
                   <select id={`ndf-kind-${i}`} aria-label={`Type ligne ${i + 1}`} className={`${sel} w-full`} value={l.kind} onChange={(e) => set(i, "kind", e.target.value)}>
                     <option value="expense">Dépense</option><option value="rate" disabled={activeRates.length === 0}>Barème (km, per diem)</option></select></div>
@@ -250,35 +254,35 @@ function ExpenseView({ report, onClose, onEdit }: { report: ExpenseReport; onClo
           {canEdit && <Button size="sm" variant="outline" onClick={onEdit}>Modifier</Button>}
           {canEdit && <Button size="sm" disabled={submit.isPending} onClick={() => submit.mutate(report.id, { onSuccess: onClose })}>Soumettre</Button>}
           {report.status === "draft" && (mine || perms.manage) && <Button size="sm" variant="ghost" className="text-destructive" disabled={remove.isPending}
-            onClick={() => { if (window.confirm("Supprimer ce brouillon ?")) remove.mutate(report.id, { onSuccess: onClose }); }}>Supprimer</Button>}
+            onClick={async () => { if ((await appConfirm("Supprimer ce brouillon ?"))) remove.mutate(report.id, { onSuccess: onClose }); }}>Supprimer</Button>}
           {["submitted", "rejected"].includes(report.status) && (mine || perms.manage) && <Button size="sm" variant="ghost" disabled={cancel.isPending}
-            onClick={() => { const r = window.prompt("Motif de l'annulation"); if (r && r.trim()) cancel.mutate({ id: report.id, reason: r.trim() }, { onSuccess: onClose }); }}>Annuler la note</Button>}
+            onClick={async () => { const r = (await appPrompt("Motif de l'annulation")); if (r && r.trim()) cancel.mutate({ id: report.id, reason: r.trim() }, { onSuccess: onClose }); }}>Annuler la note</Button>}
           {report.status === "submitted" && pending && <span className="text-xs text-muted-foreground" data-testid="expense-level">{pending.level_label}{mine ? " · vous êtes l'auteur" : ""}</span>}
           {canDecide && <>
             <Button size="sm" className="bg-success hover:bg-success/90" disabled={decide.isPending} onClick={() => decide.mutate({ approval: pending!.id, approve: true }, { onSuccess: onClose })}>Approuver</Button>
             <Button size="sm" variant="ghost" className="text-destructive" disabled={decide.isPending}
-              onClick={() => { const r = window.prompt("Motif du rejet (obligatoire)"); if (r && r.trim()) decide.mutate({ approval: pending!.id, approve: false, comment: r.trim() }, { onSuccess: onClose }); }}>Rejeter</Button>
+              onClick={async () => { const r = (await appPrompt("Motif du rejet (obligatoire)")); if (r && r.trim()) decide.mutate({ approval: pending!.id, approve: false, comment: r.trim() }, { onSuccess: onClose }); }}>Rejeter</Button>
           </>}
           {report.status === "approved" && perms.post && <>
             <div className="space-y-1"><label htmlFor="ndf-post-date" className="text-[11px] text-muted-foreground">Date de comptabilisation</label>
-              <Input id="ndf-post-date" type="date" className="h-8 text-xs w-40" value={postDate} onChange={(e) => setPostDate(e.target.value)} /></div>
+              <Input id="ndf-post-date" type="date" className="h-8 text-xs w-40 max-w-full" value={postDate} onChange={(e) => setPostDate(e.target.value)} /></div>
             <Button size="sm" disabled={post.isPending} onClick={() => post.mutate({ id: report.id, date: postDate }, { onSuccess: onClose })}>Comptabiliser</Button>
           </>}
           {report.status === "posted" && perms.pay && openTotal > 0 && (
-            <label className="w-full flex items-center gap-2 text-xs" data-testid="expense-advances-available">
+            <label className="w-full flex items-center gap-2 text-xs min-h-11" data-testid="expense-advances-available">
               <input type="checkbox" checked={applyAdvances} onChange={(e) => setApplyAdvances(e.target.checked)} />
               Imputer les avances du salarié ({fmt(openTotal)} disponibles : {open.map((a) => a.advance_number).join(", ")}) — reste à payer {fmt(Math.max(0, report.total - (applyAdvances ? openTotal : 0)))}
             </label>
           )}
           {report.status === "posted" && perms.pay && <>
             <div className="space-y-1"><label htmlFor="ndf-pay-date" className="text-[11px] text-muted-foreground">Date du remboursement</label>
-              <Input id="ndf-pay-date" type="date" className="h-8 text-xs w-36" value={payForm.date} onChange={(e) => setPayForm({ ...payForm, date: e.target.value })} /></div>
+              <Input id="ndf-pay-date" type="date" className="h-8 text-xs w-36 max-w-full" value={payForm.date} onChange={(e) => setPayForm({ ...payForm, date: e.target.value })} /></div>
             <div className="space-y-1"><label htmlFor="ndf-pay-method" className="text-[11px] text-muted-foreground">Mode</label>
               <select id="ndf-pay-method" className="h-8 rounded-md border border-input bg-background px-2 text-xs" value={payForm.method} onChange={(e) => setPayForm({ ...payForm, method: e.target.value, bank: "" })}>
                 <option value="bank_transfer">Virement</option><option value="check">Chèque</option><option value="cash">Espèces</option><option value="mobile_money">Mobile money</option></select></div>
             <div className="w-56"><TreasuryAccountSelect id="ndf-pay-account" method={payForm.method} value={payForm.bank} onChange={(v) => setPayForm({ ...payForm, bank: v })} /></div>
             <div className="space-y-1"><label htmlFor="ndf-pay-ref" className="text-[11px] text-muted-foreground">Référence</label>
-              <Input id="ndf-pay-ref" className="h-8 text-xs w-32" value={payForm.reference} onChange={(e) => setPayForm({ ...payForm, reference: e.target.value })} /></div>
+              <Input id="ndf-pay-ref" className="h-8 text-xs w-32 max-w-full" value={payForm.reference} onChange={(e) => setPayForm({ ...payForm, reference: e.target.value })} /></div>
             <Button size="sm" disabled={pay.isPending} onClick={() => pay.mutate({ id: report.id, date: payForm.date, method: payForm.method, bankAccountId: payForm.bank || null, reference: payForm.reference || null, applyAdvances }, { onSuccess: onClose })}>Rembourser</Button>
           </>}
         </div>
@@ -321,18 +325,19 @@ export default function ExpenseTransactions() {
       <Breadcrumb items={[{ label: "Achats et fournisseurs" }, { label: "Notes de frais", href: "/expenses" }, { label: "Transactions" }]} />
       <GuidanceBanner title="Notes de frais" description="Saisie des dépenses avec leurs justificatifs, approbation par niveaux, comptabilisation et remboursement. Chacun voit ses notes ; l'approbation et la comptabilité voient celles de la société." />
       <div className="flex items-center justify-between gap-2 flex-wrap">
-        <h1 className="text-lg font-semibold">Notes de frais — Transactions</h1>
+        <PageHeader title={<span className="inline-flex flex-wrap items-center gap-2">Notes de frais — Transactions</span>} />
         {perms.submit && <Button size="sm" className="gap-1.5" onClick={() => setEditing("new")}><Plus className="w-3.5 h-3.5" /> Nouvelle note de frais</Button>}
       </div>
-      <div className="flex gap-1 border-b border-border" role="tablist">
+      <Tabs value={tab} onValueChange={(value) => setTab(value as typeof tab)}>
+        <TabsList aria-label="Transactions des notes de frais" className="mb-3">
         {([["reports", `Notes (${reports.length})`], ["approvals", `À approuver (${toApprove.length})`], ["posting", `Comptabilisation (${toPost.length})`], ...((perms.pay || perms.viewAll) ? [["advances", "Avances"] as const] : [])] as const).map(([k, l]) => (
-          <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
-            className={cn("px-3 py-2 text-xs border-b-2 -mb-px", tab === k ? "border-primary text-primary font-medium" : "border-transparent text-muted-foreground hover:text-foreground")}>{l}</button>
+          <TabsTrigger key={k} value={k} className="gap-1.5">{l}</TabsTrigger>
         ))}
-      </div>
+      </TabsList>
+        <TabsContent value={tab}>
       {tab === "advances" ? <AdvancesTab canPay={perms.pay} /> : <>
       <div className="flex flex-wrap items-center gap-2">
-        <Input aria-label="Rechercher une note" placeholder="N°, salarié, objet…" className="h-8 w-56 text-xs" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <Input aria-label="Rechercher une note" placeholder="N°, salarié, objet…" className="h-8 w-56 text-xs max-w-full" value={search} onChange={(e) => setSearch(e.target.value)} />
         <select aria-label="Statut" className="h-8 rounded-md border border-input bg-background px-2 text-xs" value={status} onChange={(e) => setStatus(e.target.value)}>
           <option value="">Tous les statuts</option>{Object.entries(EXPENSE_STATUS).map(([k, [, l]]) => <option key={k} value={k}>{l}</option>)}</select>
         {perms.export && <div className="ml-auto"><ExportButtons label="Exporter les notes" rows={exportRows} columns={exportCols} filename={`notes-de-frais-${today()}`} /></div>}
@@ -340,17 +345,17 @@ export default function ExpenseTransactions() {
       {error && <p className="text-xs text-destructive" role="alert">{(error as Error).message}</p>}
       <div className="card-elevated overflow-x-auto">
         <BulkBar count={sel.chosen.length} onClear={sel.clear} testId="bulk-bar-expenses">
-          <BulkButton count={drafts.length} label="Soumettre" disabled={bulk.isPending} onClick={() => {
-            if (window.confirm(`Soumettre ${drafts.length} note(s) ?`)) bulk.mutate({ ids: drafts, done: "note(s) soumise(s)", invalidate: ["expense-reports"],
+          <BulkButton count={drafts.length} label="Soumettre" disabled={bulk.isPending} onClick={async () => {
+            if ((await appConfirm(`Soumettre ${drafts.length} note(s) ?`))) bulk.mutate({ ids: drafts, done: "note(s) soumise(s)", invalidate: ["expense-reports"],
               run: async (id) => check(await moduleRpc("expenses", "expense_report_submit", { _id: id })) }, { onSuccess: sel.clear });
           }} />
-          {perms.post && <BulkButton count={approved.length} label="Comptabiliser" disabled={bulk.isPending} onClick={() => {
-            if (window.confirm(`Comptabiliser ${approved.length} note(s) à la date du jour ?`)) bulk.mutate({ ids: approved, done: "note(s) comptabilisée(s)", invalidate: ["expense-reports", "gl-transactions"],
+          {perms.post && <BulkButton count={approved.length} label="Comptabiliser" disabled={bulk.isPending} onClick={async () => {
+            if ((await appConfirm(`Comptabiliser ${approved.length} note(s) à la date du jour ?`))) bulk.mutate({ ids: approved, done: "note(s) comptabilisée(s)", invalidate: ["expense-reports", "gl-transactions"],
               run: async (id) => check(await moduleRpc("expenses", "expense_report_post", { _id: id, _date: today() })) }, { onSuccess: sel.clear });
           }} />}
         </BulkBar>
         {isLoading ? <div className="flex justify-center py-10"><Loader2 className="w-5 h-5 animate-spin" /></div> : (
-          <table className="w-full text-xs" data-testid="expense-reports">
+          <Table aria-label="Notes de frais" className="w-full text-xs min-w-[40rem]" data-testid="expense-reports">
             <thead><tr className="bg-muted/30 text-muted-foreground">
               <SelectAllHead sel={sel} pageIds={rows.map((r) => r.id)} label="Sélectionner toutes les notes" />
               <th className="text-left p-2">N° note</th><th className="text-left">Salarié</th><th className="text-left">Objet</th><th className="text-right">TTC</th>
@@ -363,7 +368,7 @@ export default function ExpenseTransactions() {
                 return (
                   <tr key={r.id} data-testid="expense-row" className="border-t border-border/50 cursor-pointer hover:bg-muted/30" onClick={() => setViewing(r)}>
                     <SelectCell sel={sel} id={r.id} label={`Sélectionner ${r.report_number}`} />
-                    <td className="p-2 font-mono text-primary">{r.report_number}</td><td>{who(r)}</td><td className="max-w-[20rem] truncate">{r.purpose}</td>
+                    <td className="p-2 font-mono text-primary"><Button type="button" variant="link" size="sm" className="h-auto justify-start whitespace-normal p-0 text-left" onClick={(event) => { event.stopPropagation(); setViewing(r); }}>{r.report_number}</Button></td><td>{who(r)}</td><td className="max-w-[20rem] truncate">{r.purpose}</td>
                     <td className="text-right tabular-nums">{fmt(r.total)}</td>
                     <td className="pl-3"><StatusBadge status={EXPENSE_STATUS[r.status][0]} label={EXPENSE_STATUS[r.status][1]} /></td>
                     <td className="text-muted-foreground">{r.status === "submitted" && p ? p.level_label : r.entry?.piece_number ?? ""}</td>
@@ -371,12 +376,14 @@ export default function ExpenseTransactions() {
                 );
               })}
             </tbody>
-          </table>
+          </Table>
         )}
       </div>
       </>}
       {editing && <ExpenseDialog report={editing === "new" ? null : editing} onClose={() => setEditing(null)} />}
       {viewing && <ExpenseView report={viewing} onClose={() => setViewing(null)} onEdit={() => { setEditing(viewing); setViewing(null); }} />}
+      </TabsContent>
+      </Tabs>
     </PageShell>
   );
 }
@@ -392,14 +399,14 @@ function AdvancesTab({ canPay }: { canPay: boolean }) {
       {canPay && (
         <div className="bg-card border border-border rounded-lg p-3 flex flex-wrap items-end gap-2">
           <div className="space-y-1"><label htmlFor="adv-employee" className="text-[11px] text-muted-foreground">Salarié</label>
-            <select id="adv-employee" className="h-8 rounded-md border border-input bg-background px-2 text-xs w-56" value={f.employee} onChange={(e) => setF({ ...f, employee: e.target.value })}>
+            <select id="adv-employee" className="h-8 rounded-md border border-input bg-background px-2 text-xs w-56 max-w-full" value={f.employee} onChange={(e) => setF({ ...f, employee: e.target.value })}>
               <option value="">— choisir —</option>{employees.filter((e) => e.status === "active").map((e) => <option key={e.id} value={e.id}>{e.matricule} — {e.last_name} {e.first_name}</option>)}</select></div>
           <div className="space-y-1"><label htmlFor="adv-date" className="text-[11px] text-muted-foreground">Date</label>
-            <Input id="adv-date" type="date" className="h-8 text-xs w-36" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></div>
+            <Input id="adv-date" type="date" className="h-8 text-xs w-36 max-w-full" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></div>
           <div className="space-y-1"><label htmlFor="adv-amount" className="text-[11px] text-muted-foreground">Montant de l'avance</label>
-            <Input id="adv-amount" inputMode="decimal" className="h-8 text-xs w-32 text-right" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} /></div>
+            <Input id="adv-amount" inputMode="decimal" className="h-8 text-xs w-32 text-right max-w-full" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} /></div>
           <div className="space-y-1"><label htmlFor="adv-purpose" className="text-[11px] text-muted-foreground">Objet</label>
-            <Input id="adv-purpose" className="h-8 text-xs w-48" value={f.purpose} onChange={(e) => setF({ ...f, purpose: e.target.value })} /></div>
+            <Input id="adv-purpose" className="h-8 text-xs w-48 max-w-full" value={f.purpose} onChange={(e) => setF({ ...f, purpose: e.target.value })} /></div>
           <div className="space-y-1"><label htmlFor="adv-method" className="text-[11px] text-muted-foreground">Mode</label>
             <select id="adv-method" className="h-8 rounded-md border border-input bg-background px-2 text-xs" value={f.method} onChange={(e) => setF({ ...f, method: e.target.value, bank: "" })}>
               <option value="cash">Espèces</option><option value="bank_transfer">Virement</option><option value="check">Chèque</option><option value="mobile_money">Mobile money</option></select></div>
@@ -411,7 +418,7 @@ function AdvancesTab({ canPay }: { canPay: boolean }) {
       )}
       <div className="card-elevated overflow-x-auto">
         {isLoading ? <div className="flex justify-center py-8"><Loader2 className="w-5 h-5 animate-spin" /></div> : (
-          <table className="w-full text-xs">
+          <Table aria-label="Avances de frais" className="w-full text-xs min-w-[56rem]">
             <thead><tr className="bg-muted/30 text-muted-foreground"><th className="text-left p-2">N°</th><th className="text-left">Salarié</th><th className="text-left">Date</th><th className="text-left">Objet</th>
               <th className="text-right">Montant</th><th className="text-right">Imputé</th><th className="text-right">Restitué</th><th className="text-right">Solde</th><th /></tr></thead>
             <tbody>
@@ -422,11 +429,11 @@ function AdvancesTab({ canPay }: { canPay: boolean }) {
                   <td className="text-right tabular-nums">{fmt(a.amount)}</td><td className="text-right tabular-nums">{fmt(a.amount_applied)}</td><td className="text-right tabular-nums">{fmt(a.amount_refunded)}</td>
                   <td className="text-right tabular-nums font-medium">{fmt(rest(a))}</td>
                   <td className="text-right pr-2">{canPay && rest(a) > 0 && <Button size="sm" variant="ghost" className="h-6 text-[10px]" disabled={refund.isPending}
-                    onClick={() => { const v = window.prompt(`Montant restitué en espèces (solde ${fmt(rest(a))})`, String(rest(a))); if (v && num(v) > 0) refund.mutate({ advance: a.id, date: today(), amount: num(v), method: "cash", bankAccountId: null }); }}>Restitution</Button>}</td>
+                    onClick={async () => { const v = (await appPrompt(`Montant restitué en espèces (solde ${fmt(rest(a))})`, String(rest(a)))); if (v && num(v) > 0) refund.mutate({ advance: a.id, date: today(), amount: num(v), method: "cash", bankAccountId: null }); }}>Restitution</Button>}</td>
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Table>
         )}
       </div>
     </section>

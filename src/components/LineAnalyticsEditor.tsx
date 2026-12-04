@@ -1,3 +1,4 @@
+import { Table } from "@/components/ui/table";
 import { useState } from "react";
 import { useAnalyticsSetup } from "@/hooks/use-analytics-setup";
 import { usableValues } from "@/lib/analytics-setup";
@@ -29,7 +30,7 @@ export function LineAnalyticsEditor<L extends WithAnalytics>({ lines, onChange, 
       </label>
       {(open || used) && (
         <div className="overflow-x-auto border border-border rounded">
-          <table className="w-full">
+          <Table aria-label="Line Analytics Editor" className="w-full">
             <thead><tr className="bg-muted/30 text-muted-foreground"><th className="text-left p-1.5">Ligne</th>
               {axes.map((a) => <th key={a.id} className="text-left p-1.5">{a.name}</th>)}</tr></thead>
             <tbody>
@@ -50,7 +51,7 @@ export function LineAnalyticsEditor<L extends WithAnalytics>({ lines, onChange, 
                   })}
                 </tr>))}
             </tbody>
-          </table>
+          </Table>
         </div>
       )}
     </div>

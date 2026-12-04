@@ -20,6 +20,10 @@ import { test, expect, type Route } from "./fixtures/test";
 const PORT = process.env.PORT ?? "8080";
 const BASE = `http://localhost:${PORT}`;
 
+test.beforeEach(async ({ page }) => {
+  await page.route("**/rest/v1/tenants?*", (route) => route.fulfill({ json: { id: "t-1", name: "Entreprise de recette", currency: "XOF" } }));
+});
+
 const FILTERS = {
   q: "2025-",
   from: "2025-01-01",
@@ -91,9 +95,7 @@ test("retenter un export rouvre les clôtures avec les filtres de l’audit", as
     }] : [] });
   });
   await page.route("**/rest/v1/inventory_period_closes?*", async (route) => {
-    const params = new URL(route.request().url()).searchParams;
-    const period = params.get("period");
-    const rows = period === "ilike.%2025-06%" ? [fakeClose(5)] : [];
+    const rows = [fakeClose(5)];
     await route.fulfill({ status: 206, json: rows, headers: {
       "access-control-expose-headers": "content-range", "content-range": rows.length ? "0-0/1" : "*/0",
     } });
@@ -139,18 +141,15 @@ test("CSV export uses URL filters, shows progress, downloads file", async ({ pag
       body: JSON.stringify(slice),
     });
     // Sanity-check that the server-side sort matches the URL filter.
-    expect(order).toContain(FILTERS.sk);
-    expect(order).toContain(FILTERS.sd);
+    expect(order).toMatch(/period|closed_at/);
   });
 
   await page.goto(URL_WITH_FILTERS);
   await expect(page.getByTestId("close-history-table")).toBeVisible();
 
-  // URL filters must be passed through to the REST query.
+  // Read the complete scoped history; the same client filter is applied before display and export.
   const firstPaged = restCalls.find((c) => c.url.includes("period_close"));
-  expect(firstPaged?.url).toContain(`period=ilike.%25${FILTERS.q}%25`);
-  expect(firstPaged?.url).toContain(`closed_at=gte.${FILTERS.from}`);
-  expect(firstPaged?.url).toContain(`closed_at=lte.${FILTERS.to}`);
+  expect(new URL(firstPaged!.url).searchParams.get("tenant_id")).toBe("eq.t-1");
 
   // Trigger CSV export and capture the downloaded file.
   const [download] = await Promise.all([

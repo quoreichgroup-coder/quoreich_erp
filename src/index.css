@@ -175,3 +175,64 @@
     @apply bg-muted/30;
   }
 }
+
+/* Shared controls keep their touch size even when legacy screens request a dense height. */
+[data-qerp-control="field"] {
+  min-width: 0;
+  max-width: 100%;
+}
+.qerp-page :is(section, article, fieldset) {
+  min-width: 0;
+}
+[role="dialog"] fieldset {
+  min-width: 0;
+  max-width: 100%;
+}
+[role="tooltip"] {
+  max-width: calc(100vw - 2rem);
+  overflow-wrap: anywhere;
+}
+.qerp-page [data-qerp-table] {
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 767px) {
+  [data-qerp-tabs] {
+    min-height: 3.25rem;
+    height: auto;
+  }
+  [data-qerp-popover], [data-radix-popper-content-wrapper] > [role="menu"] {
+    max-width: calc(100vw - 1rem);
+  }
+  :is([role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [role="option"]) {
+    min-height: 2.75rem;
+    overflow-wrap: anywhere;
+  }
+  [data-qerp-control="button"] {
+    min-height: 2.75rem;
+    min-width: 2.75rem;
+    height: auto;
+    white-space: normal;
+  }
+  [data-qerp-control="button"]:has(> svg:only-child) {
+    min-width: 2.75rem;
+  }
+  [data-qerp-control="field"]:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
+  .qerp-page :is(select, textarea, input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"])),
+  [role="dialog"] :is(select, textarea, input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"])) {
+    min-height: 2.75rem;
+    min-width: 0;
+    max-width: 100%;
+    font-size: 1rem;
+  }
+  .qerp-page label:has(> input[type="checkbox"], > input[type="radio"]),
+  [role="dialog"] label:has(> input[type="checkbox"], > input[type="radio"]) {
+    min-height: 2.75rem;
+  }
+  .qerp-page input:is([type="checkbox"], [type="radio"]),
+  [role="dialog"] input:is([type="checkbox"], [type="radio"]) {
+    width: 1.25rem;
+    height: 1.25rem;
+    flex-shrink: 0;
+    accent-color: hsl(var(--primary));
+  }
+}

@@ -1,3 +1,4 @@
+import { Table } from "@/components/ui/table";
 import { useMemo, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -53,20 +54,20 @@ export function ChartMappings() {
       <SecondaryChartsCard canAdmin={canAdmin} />
       {canPropose && <NewMapping />}
       <section aria-label="Correspondances" className="card-elevated overflow-x-auto">
-        <table className="w-full text-xs" data-testid="mappings">
+        <Table aria-label="Chart Mappings" className="w-full text-xs" data-testid="mappings">
           <thead><tr className="bg-muted/30 text-muted-foreground"><th className="text-left p-2">Correspondance</th><th className="text-left">Cible</th><th className="text-left">État</th><th className="text-left">Créée le</th></tr></thead>
           <tbody>
             {isLoading && <tr><td colSpan={4} className="p-4 text-center"><Loader2 className="w-4 h-4 animate-spin inline" /></td></tr>}
             {!isLoading && mappings.length === 0 && <tr><td colSpan={4} className="p-4 text-center text-muted-foreground">Aucune correspondance</td></tr>}
             {mappings.map((m) => (
               <tr key={m.id} data-testid="mapping-row" onClick={() => setSelected(m.id)} className={cn("border-t border-border/50 cursor-pointer hover:bg-muted/30", m.id === selected && "bg-primary/5")}>
-                <td className="p-2 font-medium">{m.name}</td><td>{targetLabel(m)}</td>
+                <td className="p-2 font-medium"><Button type="button" variant="link" className="h-auto min-h-11 max-w-full justify-start whitespace-normal p-0 text-left md:min-h-0 md:whitespace-nowrap" onClick={(event) => { event.stopPropagation(); setSelected(m.id); }}>{m.name}</Button></td><td>{targetLabel(m)}</td>
                 <td><StatusBadge status={MAP_STATUS[m.status][0]} label={MAP_STATUS[m.status][1]} /></td>
                 <td>{new Date(m.created_at).toLocaleDateString("fr-FR")}</td>
               </tr>
             ))}
           </tbody>
-        </table>
+        </Table>
       </section>
       {mapping && <MappingDetail mapping={mapping} title={`${mapping.name} → ${targetLabel(mapping)}`} canPropose={canPropose} canValidate={canValidate} />}
     </div>
@@ -99,8 +100,8 @@ function SecondaryChartsCard({ canAdmin }: { canAdmin: boolean }) {
         <div className="flex flex-wrap items-end gap-2">
           <div className="space-y-1"><Label className="text-xs" htmlFor="sc-code">Code du plan</Label><Input id="sc-code" className="h-8 text-xs w-32" value={f.code} onChange={(e) => setF({ ...f, code: e.target.value.toUpperCase() })} /></div>
           <div className="space-y-1"><Label className="text-xs" htmlFor="sc-name">Nom du plan</Label><Input id="sc-name" className="h-8 text-xs w-56" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></div>
-          <div className="space-y-1"><Label className="text-xs" htmlFor="sc-fw">Comptes repris de</Label>
-            <select id="sc-fw" className="h-8 rounded-md border border-input bg-background px-2 text-xs" value={f.framework} onChange={(e) => setF({ ...f, framework: e.target.value })}>
+          <div className="space-y-1 min-w-0 max-w-full"><Label className="text-xs" htmlFor="sc-fw">Comptes repris de</Label>
+            <select id="sc-fw" className="h-8 w-full max-w-full rounded-md border border-input bg-background px-2 text-xs" value={f.framework} onChange={(e) => setF({ ...f, framework: e.target.value })}>
               <option value="">— plan vide —</option>
               {(fw?.frameworks ?? []).map((x) => <option key={x.code} value={x.code}>{x.name}</option>)}
             </select></div>
@@ -125,8 +126,8 @@ function NewMapping() {
   return (
     <section aria-label="Nouvelle correspondance" className="bg-card border border-border rounded-lg p-3 flex flex-wrap items-end gap-2">
       <div className="space-y-1"><Label className="text-xs" htmlFor="map-name">Nom de la correspondance</Label><Input id="map-name" className="h-8 text-xs w-64" value={name} onChange={(e) => setName(e.target.value)} /></div>
-      <div className="space-y-1"><Label className="text-xs" htmlFor="map-target">Plan cible</Label>
-        <select id="map-target" className="h-8 rounded-md border border-input bg-background px-2 text-xs" value={target} onChange={(e) => setTarget(e.target.value)}>
+      <div className="space-y-1 min-w-0 max-w-full"><Label className="text-xs" htmlFor="map-target">Plan cible</Label>
+        <select id="map-target" className="h-8 w-full max-w-full rounded-md border border-input bg-background px-2 text-xs" value={target} onChange={(e) => setTarget(e.target.value)}>
           <option value="">— choisir —</option>
           <optgroup label="Référentiels">{(fw?.frameworks ?? []).map((x) => <option key={x.code} value={`fw:${x.code}`}>{x.name}</option>)}</optgroup>
           <optgroup label="Plans secondaires">{charts.map((c) => <option key={c.id} value={`chart:${c.id}`}>{c.name}</option>)}</optgroup>
@@ -200,7 +201,7 @@ function MappingDetail({ mapping, title, canPropose, canValidate }: { mapping: C
       </div>
       {isLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : (
         <div className="overflow-x-auto max-h-[28rem] overflow-y-auto rounded-md border border-border">
-          <table className="w-full text-xs" data-testid="mapping-lines">
+          <Table aria-label="Plans secondaires" className="w-full text-xs" data-testid="mapping-lines">
             <thead className="sticky top-0 bg-card"><tr className="text-muted-foreground border-b border-border">
               <th className="p-2" /><th className="text-left">Compte source</th><th className="text-left">Compte cible</th><th className="text-right">Clé</th>
               <th className="text-left pl-2">Méthode</th><th className="text-left">État</th><th className="text-left">Écart</th><th />
@@ -220,7 +221,7 @@ function MappingDetail({ mapping, title, canPropose, canValidate }: { mapping: C
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Table>
         </div>
       )}
 
@@ -236,12 +237,12 @@ function MappingDetail({ mapping, title, canPropose, canValidate }: { mapping: C
               { key: "credit", header: "Crédit", width: 16 }, { key: "balance", header: "Solde", width: 16 }, { key: "sources", header: "Comptes source", width: 30 }]} />
         </div>
         {period.show && (isFetching ? <Loader2 className="w-4 h-4 animate-spin" /> : (
-          <table className="w-full text-xs" data-testid="mapped-balance">
+          <Table aria-label="Balance convertie (lignes validées)" className="w-full text-xs" data-testid="mapped-balance">
             <thead><tr className="text-muted-foreground border-b border-border"><th className="text-left p-1">Compte</th><th className="text-right">Débit</th><th className="text-right">Crédit</th><th className="text-right pr-2">Solde</th></tr></thead>
             <tbody>{balance.map((b) => (
               <tr key={b.target_code} data-testid="mapped-balance-line" className="border-b border-border/50"><td className="p-1"><span className="font-mono">{b.target_code}</span> {b.target_name}</td>
                 <td className="text-right tabular-nums">{fmt(b.debit)}</td><td className="text-right tabular-nums">{fmt(b.credit)}</td><td className="text-right tabular-nums pr-2">{fmt(b.balance)}</td></tr>))}</tbody>
-          </table>))}
+          </Table>))}
       </div>
 
       {edit && <EditMappingDialog mappingId={mapping.id} row={edit} rows={rows} onClose={() => setEdit(null)} />}
@@ -274,7 +275,7 @@ function EditMappingDialog({ mappingId, row, rows, onClose }: { mappingId: strin
           <DialogDescription className="text-xs">Une ou plusieurs cibles ; la somme des clés vaut 100 %. La saisie redevient une proposition, à valider par une autre personne.</DialogDescription></DialogHeader>
         <div className="space-y-2">
           {targets.map((t, i) => (
-            <div key={i} className="flex items-end gap-2">
+            <div key={i} className="flex flex-wrap items-end gap-2">
               <div className="space-y-1"><Label className="text-xs" htmlFor={`map-tgt-${i}`}>Compte cible {i + 1}</Label>
                 <Input id={`map-tgt-${i}`} className="h-8 text-xs font-mono w-32" value={t.code} onChange={(e) => setTargets(targets.map((x, j) => j === i ? { ...x, code: e.target.value.trim() } : x))} /></div>
               <div className="space-y-1"><Label className="text-xs" htmlFor={`map-ratio-${i}`}>Clé (%) {i + 1}</Label>

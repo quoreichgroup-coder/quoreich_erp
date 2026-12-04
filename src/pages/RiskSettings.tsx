@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/PageHeader";
 import { useEffect, useState } from "react";
 import { PageShell } from "@/components/PageShell";
 import { RiskRolesPanel } from "@/components/RiskRolesPanel";
@@ -24,14 +25,14 @@ export default function RiskSettings() {
     : f.appetite_score && !(n(f.appetite_score) >= 1 && n(f.appetite_score) <= max) ? `Appétence entre 1 et ${max}.` : "";
   const field = (k: keyof typeof f, label: string, hint?: string) => (
     <div className="space-y-1"><label htmlFor={`rs-${k}`} className="text-xs font-medium">{label}</label>
-      <Input id={`rs-${k}`} inputMode="numeric" className="h-8 text-xs w-32" disabled={!perms.risksSettings} value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} />
+      <Input id={`rs-${k}`} inputMode="numeric" className="h-8 text-xs w-32 max-w-full" disabled={!perms.risksSettings} value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} />
       {hint && <p className="text-[10px] text-muted-foreground">{hint}</p>}</div>
   );
   return (
     <PageShell>
       <Breadcrumb items={[{ label: "Gouvernance" }, { label: "Risques", href: "/risk" }, { label: "Paramètres" }]} />
       <GuidanceBanner title="Paramètres des risques" description="Tout est propre à la société : aucune échelle ni appétence n'est imposée. Score = probabilité × impact." />
-      <h1 className="text-lg font-semibold">Risques — Paramètres</h1>
+      <PageHeader title={<span className="inline-flex flex-wrap items-center gap-2">Risques — Paramètres</span>} />
       <section className="bg-card border border-border rounded-lg p-4 space-y-3" data-testid="risk-settings">
         <h2 className="text-sm font-semibold">Échelle et seuils</h2>
         <div className="flex flex-wrap gap-4">

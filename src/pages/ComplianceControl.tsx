@@ -1,3 +1,5 @@
+import { PageHeader } from "@/components/PageHeader";
+import { Table } from "@/components/ui/table";
 import { PageShell } from "@/components/PageShell";
 import { Breadcrumb } from "@/components/Breadcrumb";
 import { GuidanceBanner } from "@/components/GuidanceBanner";
@@ -13,9 +15,9 @@ function Liste({ titre, lignes, testId }: { titre: string; lignes: [string, stri
     <div className="card-elevated" data-testid={testId}>
       <h2 className="text-xs font-semibold p-2">{titre} ({lignes.length})</h2>
       {lignes.length === 0 ? <p className="text-xs text-muted-foreground px-2 pb-3">Rien à signaler.</p> : (
-        <table className="w-full text-xs"><tbody>
+        <Table aria-label={titre} className="w-full text-xs"><tbody>
           {lignes.map(([a, b, c], i) => <tr key={i} className="border-t border-border/50"><td className="p-2 font-mono w-24">{a}</td><td>{b}</td><td className="text-right pr-3 text-muted-foreground">{c}</td></tr>)}
-        </tbody></table>
+        </tbody></Table>
       )}
     </div>
   );
@@ -36,7 +38,7 @@ export default function ComplianceControl() {
     <PageShell>
       <Breadcrumb items={[{ label: "Gouvernance" }, { label: "Conformité", href: "/compliance" }, { label: "Contrôle" }]} />
       <GuidanceBanner title="Contrôle de la conformité" description="Ce qui doit être testé ou remédié, d'après les fréquences et les échéances des contrôles et constats." />
-      <h1 className="text-lg font-semibold">Conformité — Contrôle</h1>
+      <PageHeader title={<span className="inline-flex flex-wrap items-center gap-2">Conformité — Contrôle</span>} />
       <Kpis items={[["Contrôles déficients ou partiels", deficient.length, deficient.length > 0], ["Jamais testés", never.length], ["Tests échus", due.length, due.length > 0],
         ["Constats en retard", late.length, late.length > 0], ["Constats graves ouverts", grave.length, grave.length > 0]]} />
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">

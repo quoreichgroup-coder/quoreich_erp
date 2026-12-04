@@ -141,7 +141,7 @@ test("le détail s'ouvre au clavier et par une valeur, s'exporte et rend le focu
     const dialog = page.getByRole("dialog", { name: "Retour fournisseur RF-MOBILE-001", exact: true });
     await expect(dialog).toBeVisible(); await expect(dialog.getByRole("region", { name: "En-tête", exact: true })).toContainText(supplier); await contained(page, dialog);
     if (source === "reference") {
-      const pending = page.waitForEvent("download"); await dialog.getByTestId("btn-document-csv").click();
+      const pending = page.waitForEvent("download"); await dialog.getByRole("button", { name: "Exporter", exact: true }).click(); await page.getByTestId("btn-document-csv").click();
       const csv = await readFile((await (await pending).path())!, "utf8");
       expect(csv).toContain(article); expect(csv.replace(/\s/g, "")).toContain("14000XOF");
       await dialog.screenshot({ path: info.outputPath("retour-detail-320.png") });

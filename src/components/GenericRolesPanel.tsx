@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { Table } from "@/components/ui/table";
+import { useId, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -40,6 +41,7 @@ export type GenericRolesPanelProps<R extends string, A extends string> = {
 };
 
 export function GenericRolesPanel<R extends string, A extends string>(p: GenericRolesPanelProps<R, A>) {
+  const designFieldId = useId();
   const { data: users = [] } = useTenantProfiles();
   const { data: rolesByUser } = p.useTenantRoles();
   const { data: audit = [] } = p.useAudit();
@@ -111,7 +113,7 @@ export function GenericRolesPanel<R extends string, A extends string>(p: Generic
           <span className="text-[11px] text-muted-foreground ml-2">SoD : {p.sodHint}</span>
         </div>
         <div className="overflow-auto">
-          <table className="w-full text-xs">
+          <Table aria-label="Matrice des rôles et droits" className="w-full text-xs">
             <thead>
               <tr className="border-b border-border bg-muted/50">
                 <th className="text-left px-3 py-2 font-medium text-muted-foreground uppercase tracking-wider">Action</th>
@@ -139,12 +141,12 @@ export function GenericRolesPanel<R extends string, A extends string>(p: Generic
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Table>
         </div>
       </div>
 
       <div className="bg-card rounded-lg border border-border overflow-hidden">
-        <div className="px-4 py-3 border-b border-border flex items-center justify-between">
+        <div className="px-4 py-3 border-b border-border flex items-center justify-between flex-wrap">
           <div className="flex items-center gap-2">
             <Shield className="w-4 h-4 text-primary" />
             <h3 className="text-sm font-medium text-foreground">Attribution des rôles {p.moduleLabel}</h3>
@@ -154,7 +156,7 @@ export function GenericRolesPanel<R extends string, A extends string>(p: Generic
           </Button>
         </div>
 
-        <table className="w-full text-xs">
+        <Table aria-label="Attributions des rôles" className="w-full text-xs">
           <thead>
             <tr className="border-b border-border bg-muted/50">
               <th className="text-left px-4 py-2 font-medium text-muted-foreground uppercase tracking-wider">Utilisateur</th>
@@ -182,7 +184,7 @@ export function GenericRolesPanel<R extends string, A extends string>(p: Generic
                         return (
                           <Badge key={r} variant="secondary" className={`text-[10px] gap-1 ${thisPending ? "animate-pulse" : ""}`}>
                             {p.roleLabels[r] ?? r}
-                            <button
+                            <Button type="button" variant="ghost" size="sm"
                               disabled={isRowPending}
                               onClick={() => setPending({
                                 target_user: u.id, role: r, action: "revoke",
@@ -190,7 +192,7 @@ export function GenericRolesPanel<R extends string, A extends string>(p: Generic
                               })}
                               className="hover:text-destructive disabled:opacity-50"
                               aria-label={`Révoquer ${p.roleLabels[r] ?? r}`}
-                            ><X className="w-2.5 h-2.5" /></button>
+                            ><X className="w-2.5 h-2.5" /></Button>
                           </Badge>
                         );
                       })}
@@ -199,7 +201,7 @@ export function GenericRolesPanel<R extends string, A extends string>(p: Generic
                   </td>
                   <td className="px-4 py-2.5">
                     {available.length > 0 && (
-                      <select
+                      <select aria-label={`Attribuer un rôle à ${u.full_name || u.id}`}
                         className="h-7 text-xs rounded border border-input bg-background px-2 disabled:opacity-50"
                         defaultValue=""
                         disabled={isRowPending}
@@ -231,7 +233,7 @@ export function GenericRolesPanel<R extends string, A extends string>(p: Generic
               );
             })}
           </tbody>
-        </table>
+        </Table>
       </div>
 
       <Dialog open={!!pending} onOpenChange={(o) => { if (!o) { setPending(null); setReason(""); } }}>
@@ -240,8 +242,8 @@ export function GenericRolesPanel<R extends string, A extends string>(p: Generic
           <div className="space-y-3 text-xs">
             <p><strong>{pending?.roleLabel}</strong> → <strong>{pending?.userName || "utilisateur"}</strong></p>
             <div>
-              <Label className="text-xs">Motif {pending?.action === "revoke" && <span className="text-destructive">*</span>}</Label>
-              <Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Motif / contexte (audit)" className="h-8 text-xs" />
+              <Label htmlFor={`${designFieldId}-0`} className="text-xs">Motif {pending?.action === "revoke" && <span className="text-destructive">*</span>}</Label>
+              <Input id={`${designFieldId}-0`} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Motif / contexte (audit)" className="h-8 text-xs" />
             </div>
             <p className="text-[11px] text-muted-foreground">SoD : {p.sodHint}</p>
           </div>
@@ -259,9 +261,9 @@ export function GenericRolesPanel<R extends string, A extends string>(p: Generic
           <DialogHeader><DialogTitle>Audit — Rôles {p.moduleLabel}</DialogTitle></DialogHeader>
           <div className="flex flex-wrap items-end gap-2 pb-2 border-b border-border">
             <div className="space-y-1">
-              <Label className="text-[10px] uppercase text-muted-foreground">Utilisateur</Label>
+              <Label htmlFor={`${designFieldId}-1`} className="text-[10px] uppercase text-muted-foreground">Utilisateur</Label>
               <Select value={fUser} onValueChange={(v) => { setFUser(v); setPage(0); }}>
-                <SelectTrigger className="h-8 text-xs w-[180px]"><SelectValue /></SelectTrigger>
+                <SelectTrigger id={`${designFieldId}-1`} className="h-8 text-xs w-[180px] max-w-full"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">Tous</SelectItem>
                   {users.map((u) => <SelectItem key={u.id} value={u.id}>{u.full_name || u.id.slice(0, 8)}</SelectItem>)}
@@ -269,9 +271,9 @@ export function GenericRolesPanel<R extends string, A extends string>(p: Generic
               </Select>
             </div>
             <div className="space-y-1">
-              <Label className="text-[10px] uppercase text-muted-foreground">Action</Label>
+              <Label htmlFor={`${designFieldId}-2`} className="text-[10px] uppercase text-muted-foreground">Action</Label>
               <Select value={fAction} onValueChange={(v) => { setFAction(v); setPage(0); }}>
-                <SelectTrigger className="h-8 text-xs w-[140px]"><SelectValue /></SelectTrigger>
+                <SelectTrigger id={`${designFieldId}-2`} className="h-8 text-xs w-[140px] max-w-full"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">Toutes</SelectItem>
                   <SelectItem value="grant">Attribution</SelectItem>
@@ -280,12 +282,12 @@ export function GenericRolesPanel<R extends string, A extends string>(p: Generic
               </Select>
             </div>
             <div className="space-y-1">
-              <Label className="text-[10px] uppercase text-muted-foreground">Du</Label>
-              <Input type="date" value={fFrom} onChange={(e) => { setFFrom(e.target.value); setPage(0); }} className="h-8 text-xs w-[140px]" />
+              <Label htmlFor={`${designFieldId}-3`} className="text-[10px] uppercase text-muted-foreground">Du</Label>
+              <Input id={`${designFieldId}-3`} type="date" value={fFrom} onChange={(e) => { setFFrom(e.target.value); setPage(0); }} className="h-8 text-xs w-[140px] max-w-full" />
             </div>
             <div className="space-y-1">
-              <Label className="text-[10px] uppercase text-muted-foreground">Au</Label>
-              <Input type="date" value={fTo} onChange={(e) => { setFTo(e.target.value); setPage(0); }} className="h-8 text-xs w-[140px]" />
+              <Label htmlFor={`${designFieldId}-4`} className="text-[10px] uppercase text-muted-foreground">Au</Label>
+              <Input id={`${designFieldId}-4`} type="date" value={fTo} onChange={(e) => { setFTo(e.target.value); setPage(0); }} className="h-8 text-xs w-[140px] max-w-full" />
             </div>
             {activeCount > 0 && (
               <Button variant="ghost" size="sm" className="h-8 text-xs gap-1" onClick={resetFilters}>
@@ -326,7 +328,7 @@ export function GenericRolesPanel<R extends string, A extends string>(p: Generic
             </Button>
           </div>
           <div className="max-h-[55vh] overflow-auto">
-            <table className="w-full text-xs">
+            <Table aria-label="Historique des rôles" className="w-full text-xs min-w-[28rem]">
               <thead>
                 <tr className="border-b border-border bg-muted/50">
                   <th className="text-left px-3 py-2">Date</th>
@@ -362,14 +364,14 @@ export function GenericRolesPanel<R extends string, A extends string>(p: Generic
                   );
                 })}
               </tbody>
-            </table>
+            </Table>
           </div>
           {totalPages > 1 && (
-            <div className="flex items-center justify-between pt-2 border-t border-border text-xs">
+            <div className="flex items-center justify-between pt-2 border-t border-border text-xs flex-wrap">
               <span className="text-muted-foreground">
                 Page {safePage + 1} / {totalPages} — {filteredAudit.length} ligne(s)
               </span>
-              <div className="flex gap-1">
+              <div className="flex gap-1 flex-wrap">
                 <Button variant="outline" size="sm" className="h-7 text-xs" disabled={safePage === 0} onClick={() => setPage(safePage - 1)}>Précédent</Button>
                 <Button variant="outline" size="sm" className="h-7 text-xs" disabled={safePage >= totalPages - 1} onClick={() => setPage(safePage + 1)}>Suivant</Button>
               </div>

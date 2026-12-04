@@ -43,6 +43,8 @@ export function InventoryCampaignPanel({ tenantId, defaultWarehouseId, initialWa
   const warehouses = useWarehouses();
   const [chosenWarehouse, setWarehouse] = useState<string>();
   const warehouse = chosenWarehouse ?? initialWarehouseId ?? defaultWarehouseId ?? "";
+  const selectedWarehouse = warehouses.data?.find((entry) => entry.id === warehouse);
+  const warehouseLabel = selectedWarehouse ? `${selectedWarehouse.code} — ${selectedWarehouse.name}` : undefined;
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
@@ -124,7 +126,7 @@ export function InventoryCampaignPanel({ tenantId, defaultWarehouseId, initialWa
       <CardContent className="space-y-4">
         <div className="space-y-1">
           <Label htmlFor="campaign-warehouse">Dépôt à inventorier</Label>
-          <select id="campaign-warehouse" className="block h-9 rounded-md border border-input bg-background px-2"
+          <select id="campaign-warehouse" className="min-w-0 max-w-full block h-9 rounded-md border border-input bg-background px-2"
             value={warehouse} disabled={action.isPending || bulk.isPending}
             onChange={(e) => {
               setWarehouse(e.target.value); setDraft({}); setConfirmCancel(false); setCancelReason("");
@@ -158,7 +160,7 @@ export function InventoryCampaignPanel({ tenantId, defaultWarehouseId, initialWa
           {campaign.reference && <p className="text-sm">Référence : <span className="font-mono">{campaign.reference}</span></p>}
           {campaign.item_scope && <p className="text-sm text-muted-foreground">{CAMPAIGN_SCOPE_LABEL[campaign.item_scope]}</p>}
           {campaign.state === "counting" && <InventoryCampaignSheet key={campaign.id} campaignId={campaign.id}
-            reference={campaign.reference ?? null} stage="first" items={campaign.lines.filter((line) => line.can_edit)} disabled={locked}
+            reference={campaign.reference ?? null} stage="first" items={campaign.lines.filter((line) => line.can_edit)} disabled={locked} warehouseLabel={warehouseLabel}
             onImport={async (entries) => { await bulk.mutateAsync({ id: campaign.id, entries }); }} />}
           {campaign.state === "counting" && <div className="flex flex-wrap items-end gap-3">
             <div className="space-y-1">
@@ -190,7 +192,7 @@ export function InventoryCampaignPanel({ tenantId, defaultWarehouseId, initialWa
             })}
           </ul>
           {!visibleLines.length && <p className="text-sm text-muted-foreground">Aucun article ne correspond à la recherche.</p>}
-          {pages > 1 && <div className="flex items-center gap-2">
+          {pages > 1 && <div className="flex items-center gap-2 flex-wrap">
             <Button size="sm" variant="outline" disabled={shownPage === 1} onClick={() => setPage(shownPage - 1)}>Précédent</Button>
             <span className="text-sm">Page {shownPage} / {pages}</span>
             <Button size="sm" variant="outline" disabled={shownPage === pages} onClick={() => setPage(shownPage + 1)}>Suivant</Button>
@@ -218,7 +220,7 @@ export function InventoryCampaignPanel({ tenantId, defaultWarehouseId, initialWa
             </Button>}
           </div>
           {campaign.state === "submitted" && <InventoryCampaignRecount key={campaign.id} tenantId={tenantId} campaignId={campaign.id}
-            reference={campaign.reference ?? null} />}
+            reference={campaign.reference ?? null} warehouseLabel={warehouseLabel} />}
         </>}
       </CardContent>
     </Card>

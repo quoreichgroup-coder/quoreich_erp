@@ -41,6 +41,7 @@ class ReferentielsEtReglesQualiteIT {
         + "INSERT INTO auth.users (id) VALUES ('" + ADMIN + "'), ('" + LECTEUR + "') ON CONFLICT DO NOTHING;"
         + "INSERT INTO profiles (id, tenant_id, full_name) VALUES ('" + ADMIN + "', '" + T + "', 'Admin PCG'), ('" + LECTEUR + "', '" + T
         + "', 'Lecteur PCG') ON CONFLICT (id) DO NOTHING");
+    PostgresFixture.completeCompanyFixture(DATABASE, T);
     PostgresFixture.grantRoles(DATABASE, ADMIN, "admin", T, LECTEUR, "viewer", T);
     owner("SELECT public.apply_accounting_framework_to('" + T + "', 'PCG_FR', NULL)");
   }

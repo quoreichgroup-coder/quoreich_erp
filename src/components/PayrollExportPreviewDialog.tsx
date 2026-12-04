@@ -1,3 +1,4 @@
+import { Table } from "@/components/ui/table";
 import {
   Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
@@ -82,7 +83,7 @@ export function PayrollExportPreviewDialog({
         )}
 
         <div className="border border-border rounded-md overflow-auto max-h-[40vh]">
-          <table className="w-full text-xs">
+          <Table aria-label="Prévisualisation de l’export de paie" className="w-full text-xs min-w-[40rem]">
             <thead className="bg-muted/30">
               <tr className="border-b border-border">
                 {columns.map((c) => (
@@ -103,7 +104,7 @@ export function PayrollExportPreviewDialog({
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Table>
         </div>
         {rows.length > preview.length && (
           <p className="text-[11px] text-muted-foreground">

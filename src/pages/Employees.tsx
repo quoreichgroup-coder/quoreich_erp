@@ -1,3 +1,5 @@
+import { Table } from "@/components/ui/table";
+import { PageHeader } from "@/components/PageHeader";
 import { useId, useState } from "react";
 import { PageShell } from "@/components/PageShell";
 import { Breadcrumb } from "@/components/Breadcrumb";
@@ -19,6 +21,7 @@ import { HrEmployeeImportDialog } from "@/components/HrEmployeeImportDialog";
 import { HrEmployeeBulkMovementDialog } from "@/components/HrEmployeeBulkMovementDialog";
 
 export default function Employees() {
+  const designFieldId = useId();
   const perms = useMyHrRoles();
   const canCreate = canDo(perms, "create_employee");
   const canEdit = canDo(perms, "edit_employee");
@@ -133,13 +136,13 @@ export default function Employees() {
       />
 
       <div className="flex items-center justify-between mb-4 gap-2 flex-wrap">
-        <h1 className="text-lg font-semibold flex items-center gap-2">
+        <PageHeader title={<span className="inline-flex flex-wrap items-center gap-2">
           <Users className="w-4 h-4 text-primary" /> Employés
-        </h1>
-        <div className="flex gap-2">
-          <Input
+        </span>} />
+        <div className="flex gap-2 flex-wrap">
+          <Input aria-label="Rechercher…"
             placeholder="Rechercher…" value={q} onChange={(e) => setQ(e.target.value)}
-            className="h-8 text-xs w-[220px]"
+            className="h-8 text-xs w-[220px] max-w-full"
           />
         <ExportButtons pdf={false} label="Salariés" rows={exportRows} columns={[...exportColumns]} filename={`annuaire-salaries-${new Date().toISOString().slice(0, 10)}`} sheetName="Annuaire RH" disabled={!canExport || isError} />
           {canCreate && <Button size="sm" variant="outline" className="h-8 text-xs gap-1" onClick={() => setImportOpen(true)}><Upload className="w-3 h-3" />Importer CSV</Button>}
@@ -163,8 +166,8 @@ export default function Employees() {
                 <DialogTitle>{editing?.id ? "Modifier l'employé" : "Nouvel employé"}</DialogTitle>
               </DialogHeader>
               {editing && (
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="space-y-1"><Label className="text-[10px] uppercase text-muted-foreground">Matricule</Label><Input value={editing.id ? editing.matricule ?? "" : "Généré à l’enregistrement"} disabled className="h-8 text-xs"/><span className="text-[10px] text-muted-foreground">Format configurable dans Paramètres RH · Matricules</span></div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="space-y-1"><Label htmlFor={`${designFieldId}-0`} className="text-[10px] uppercase text-muted-foreground">Matricule</Label><Input id={`${designFieldId}-0`} value={editing.id ? editing.matricule ?? "" : "Généré à l’enregistrement"} disabled className="h-8 text-xs"/><span className="text-[10px] text-muted-foreground">Format configurable dans Paramètres RH · Matricules</span></div>
                   <RefField label="Contrat *" kind="contract_type" options={refsOf("contract_type")} value={editing.contract_type} disabled={!!editing.id} onChange={(v) => setEditing({ ...editing, contract_type: v })} />
                   <Field label="Prénom *" value={editing.first_name} onChange={(v) => setEditing({ ...editing, first_name: v })} />
                   <Field label="Nom *" value={editing.last_name} onChange={(v) => setEditing({ ...editing, last_name: v })} />
@@ -177,8 +180,8 @@ export default function Employees() {
                     <Input id="emp-status" value={editing.id ? STATUS_LABELS[editing.status ?? ""] ?? editing.status ?? "" : "Selon Paramètres RH · Matricules"} disabled className="h-8 text-xs" />
                     <span className="text-[10px] text-muted-foreground">Évolue ensuite par mouvement RH (suspension, sortie, réintégration).</span></div>
                   <div className="space-y-1">
-                    <Label className="text-[10px] uppercase text-muted-foreground">Devise du salaire</Label>
-                    <Input value={editing.currency ?? ""} disabled className="h-8 text-xs" aria-label="Devise du salaire" />
+                    <Label htmlFor={`${designFieldId}-1`} className="text-[10px] uppercase text-muted-foreground">Devise du salaire</Label>
+                    <Input id={`${designFieldId}-1`} value={editing.currency ?? ""} disabled className="h-8 text-xs" aria-label="Devise du salaire" />
                   </div>
                   <Field
                     label={`Salaire de base (${editing.currency || "devise non configurée"})`} type="number"
@@ -206,14 +209,14 @@ export default function Employees() {
         </div>
       </div>
 
-      {isError && <div role="alert" className="mb-3 flex items-center justify-between gap-3 rounded-md border border-destructive/30 bg-destructive/5 p-3 text-xs">
+      {isError && <div role="alert" className="mb-3 flex items-center justify-between gap-3 rounded-md border border-destructive/30 bg-destructive/5 p-3 text-xs flex-wrap">
         <span className="text-destructive">L’annuaire n’a pas pu être chargé{error instanceof Error ? ` : ${error.message}` : "."}</span>
         <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => void refetch()}>Réessayer</Button>
       </div>}
 
       <div className="bg-card rounded-lg border border-border overflow-hidden">
         <div className="overflow-auto">
-          <table className="w-full text-xs">
+          <Table aria-label="Employés" className="w-full text-xs min-w-[56rem]">
             <thead>
               <tr className="border-b border-border bg-muted/50">
                 <Th><input aria-label="Sélectionner tous les salariés filtrés" type="checkbox" checked={filtered.length > 0 && filtered.every((e) => selectedIds.includes(e.id))} onChange={(event) => setSelectedIds(event.target.checked ? Array.from(new Set([...selectedIds, ...filtered.map((e) => e.id)])) : selectedIds.filter((id) => !filtered.some((e) => e.id === id)))} /></Th><Th>Matricule</Th><Th>Nom</Th><Th>Poste</Th><Th>Département</Th>
@@ -268,7 +271,7 @@ export default function Employees() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Table>
         </div>
       </div>
       <EmployeeMovementDialog

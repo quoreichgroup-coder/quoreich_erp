@@ -1,3 +1,5 @@
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Table } from "@/components/ui/table";
 import { useMemo, useState } from "react";
 import { AlertTriangle, Layers, Loader2, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -44,7 +46,7 @@ export function AnalyticAxesPanel() {
   const axis = data.axes.find((a) => a.id === selected) ?? data.axes[0];
 
   return (
-    <div className="space-y-4" data-testid="analytics-panel">
+    <Tabs value={axis?.id ?? ""} onValueChange={setSelected} className="min-w-0 space-y-4" data-testid="analytics-panel">
       <div className="bg-card border border-border rounded-lg p-5 space-y-3">
         <div className="space-y-1">
           <h3 className="text-sm font-semibold text-foreground flex items-center gap-1.5"><Layers className="w-4 h-4" /> Axes analytiques</h3>
@@ -59,13 +61,10 @@ export function AnalyticAxesPanel() {
             Aucun axe défini : aucune écriture ne demande d'imputation analytique.
           </p>
         ) : (
-          <div className="flex flex-wrap gap-2" role="tablist" aria-label="Axes analytiques">
+          <TabsList className="max-w-full overflow-x-auto" aria-label="Axes analytiques">
             {data.axes.map((a) => (
-              <button
+              <TabsTrigger value={a.id}
                 key={a.id}
-                role="tab"
-                aria-selected={a.id === axis?.id}
-                onClick={() => setSelected(a.id)}
                 data-testid={`axis-tab-${a.code}`}
                 className={cn(
                   "px-3 py-1.5 rounded-md border text-xs font-medium transition-colors",
@@ -74,9 +73,9 @@ export function AnalyticAxesPanel() {
               >
                 {a.name} <span className="font-mono opacity-70">{a.code}</span>
                 {!a.active && <span className="ml-1.5 text-muted-foreground">(inactif)</span>}
-              </button>
+              </TabsTrigger>
             ))}
-          </div>
+          </TabsList>
         )}
 
         {data.canManageAxes ? <NewAxisForm nextOrder={data.axes.length + 1} /> : (
@@ -84,9 +83,9 @@ export function AnalyticAxesPanel() {
         )}
       </div>
 
-      {axis && <AxisDetail key={axis.id} axis={axis} setup={data} />}
+      {axis && <TabsContent value={axis.id}><AxisDetail key={axis.id} axis={axis} setup={data} /></TabsContent>}
       {data.axes.length > 0 && <AccountPreview setup={data} />}
-    </div>
+    </Tabs>
   );
 }
 
@@ -104,11 +103,11 @@ function NewAxisForm({ nextOrder }: { nextOrder: number }) {
         create.mutate({ code, name, sortOrder: nextOrder }, { onSuccess: () => { setCode(""); setName(""); } });
       }}
     >
-      <label className="text-xs space-y-1">
+      <label className="block text-xs space-y-1">
         <span className="text-muted-foreground">Code</span>
         <Input id="new-axis-code" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="DEPT" className="h-8 w-32 font-mono text-xs" />
       </label>
-      <label className="text-xs space-y-1">
+      <label className="block text-xs space-y-1">
         <span className="text-muted-foreground">Nom</span>
         <Input id="new-axis-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Département" className="h-8 w-48 text-xs" />
       </label>
@@ -147,7 +146,7 @@ function AxisDetail({ axis, setup }: { axis: AnalyticAxis; setup: AnalyticsSetup
       <section className="space-y-2">
         <h5 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Sections</h5>
         <div className="overflow-x-auto">
-          <table className="w-full text-xs">
+          <Table aria-label="Axes analytiques" className="w-full text-xs">
             <thead>
               <tr className="border-b border-border text-left text-muted-foreground">
                 <th className="py-2 pr-3 font-medium">Code</th>
@@ -183,7 +182,7 @@ function AxisDetail({ axis, setup }: { axis: AnalyticAxis; setup: AnalyticsSetup
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Table>
         </div>
         {setup.canManageValues ? <NewValueForm axis={axis} /> : (
           <p className="text-xs text-muted-foreground">Seuls l'administrateur et le comptable gèrent les sections.</p>
@@ -219,18 +218,18 @@ function NewValueForm({ axis }: { axis: AnalyticAxis }) {
         });
       }}
     >
-      <label className="text-xs space-y-1"><span className="text-muted-foreground">Code</span>
+      <label className="block text-xs space-y-1"><span className="text-muted-foreground">Code</span>
         <Input id="new-value-code" value={code} onChange={(e) => setCode(e.target.value)} placeholder="COM" className="h-8 w-28 font-mono text-xs" /></label>
-      <label className="text-xs space-y-1"><span className="text-muted-foreground">Libellé</span>
+      <label className="block text-xs space-y-1"><span className="text-muted-foreground">Libellé</span>
         <Input id="new-value-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Commercial" className="h-8 w-44 text-xs" /></label>
-      <label className="text-xs space-y-1"><span className="text-muted-foreground">Parent</span>
+      <label className="block text-xs space-y-1"><span className="text-muted-foreground">Parent</span>
         <select id="new-value-parent" value={parentId} onChange={(e) => setParentId(e.target.value)} className="h-8 w-40 rounded-md border border-input bg-background px-2 text-xs">
           <option value="">— Aucun —</option>
           {axis.values.map((v) => <option key={v.id} value={v.id}>{v.code} {v.name}</option>)}
         </select></label>
-      <label className="text-xs space-y-1"><span className="text-muted-foreground">Valide du</span>
+      <label className="block text-xs space-y-1"><span className="text-muted-foreground">Valide du</span>
         <Input id="new-value-from" type="date" value={validFrom} onChange={(e) => setValidFrom(e.target.value)} className="h-8 w-36 text-xs" /></label>
-      <label className="text-xs space-y-1"><span className="text-muted-foreground">au</span>
+      <label className="block text-xs space-y-1"><span className="text-muted-foreground">au</span>
         <Input id="new-value-to" type="date" value={validTo} onChange={(e) => setValidTo(e.target.value)} className="h-8 w-36 text-xs" /></label>
       <Button type="submit" size="sm" className="text-xs gap-1" disabled={!ok || create.isPending} data-testid="btn-create-value">
         <Plus className="w-3.5 h-3.5" /> Ajouter
@@ -253,7 +252,7 @@ function RulesEditor({ axis, canEdit }: { axis: AnalyticAxis; canEdit: boolean }
       ) : (
         <ul className="space-y-1">
           {axis.rules.map((r) => (
-            <li key={r.accountPrefix} className="flex items-center gap-3 text-xs" data-testid={`rule-${r.accountPrefix}`}>
+            <li key={r.accountPrefix} className="flex flex-wrap items-center gap-3 text-xs" data-testid={`rule-${r.accountPrefix}`}>
               <span className="font-mono w-24">Comptes {r.accountPrefix}…</span>
               <StatusBadge status={r.requirement === "required" ? "warning" : "error"} label={REQUIREMENT_LABELS[r.requirement]} />
               {canEdit && (
@@ -269,9 +268,9 @@ function RulesEditor({ axis, canEdit }: { axis: AnalyticAxis; canEdit: boolean }
       {canEdit && (
         <form className="flex flex-wrap items-end gap-2" data-testid="new-rule-form"
           onSubmit={(e) => { e.preventDefault(); if (prefixOk) setRule.mutate({ axisId: axis.id, prefix, requirement }, { onSuccess: () => setPrefix("") }); }}>
-          <label className="text-xs space-y-1"><span className="text-muted-foreground">Comptes commençant par</span>
+          <label className="block text-xs space-y-1"><span className="text-muted-foreground">Comptes commençant par</span>
             <Input id="new-rule-prefix" value={prefix} onChange={(e) => setPrefix(e.target.value.replace(/\D/g, ""))} placeholder="6" inputMode="numeric" className="h-8 w-28 font-mono text-xs" /></label>
-          <label className="text-xs space-y-1"><span className="text-muted-foreground">L'axe y est</span>
+          <label className="block text-xs space-y-1"><span className="text-muted-foreground">L'axe y est</span>
             <select id="new-rule-requirement" value={requirement} onChange={(e) => setRequirement(e.target.value as "required" | "forbidden")} className="h-8 rounded-md border border-input bg-background px-2 text-xs">
               <option value="required">Obligatoire</option>
               <option value="forbidden">Interdit</option>
@@ -292,10 +291,10 @@ function AccountPreview({ setup }: { setup: AnalyticsSetup }) {
   const [account, setAccount] = useState("701");
   const result = requirementsFor(setup, account);
   return (
-    <div className="bg-card border border-border rounded-lg p-5 space-y-3" data-testid="analytics-preview">
+    <label className="block bg-card border border-border rounded-lg p-5 space-y-3" data-testid="analytics-preview">
       <h4 className="text-sm font-semibold text-foreground">Tester un compte</h4>
-      <label className="text-xs space-y-1 block"><span className="text-muted-foreground">Numéro de compte</span>
-        <Input id="preview-account" value={account} onChange={(e) => setAccount(e.target.value.replace(/\D/g, ""))} inputMode="numeric" className="h-8 w-32 font-mono text-xs" /></label>
+      <span className="text-xs space-y-1 block"><span className="text-muted-foreground">Numéro de compte</span>
+        <Input id="preview-account" value={account} onChange={(e) => setAccount(e.target.value.replace(/\D/g, ""))} inputMode="numeric" className="h-8 w-32 font-mono text-xs" /></span>
       {result.length === 0 ? (
         <p className="text-xs text-muted-foreground">Aucun axe actif.</p>
       ) : (
@@ -309,6 +308,6 @@ function AccountPreview({ setup }: { setup: AnalyticsSetup }) {
           ))}
         </ul>
       )}
-    </div>
+    </label>
   );
 }

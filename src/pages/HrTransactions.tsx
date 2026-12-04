@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { PageHeader } from "@/components/PageHeader";
+import { useId, useState } from "react";
 import { TransactionTabsBar } from "@/components/TransactionTabsBar";
 import { PageShell } from "@/components/PageShell";
 import { Breadcrumb } from "@/components/Breadcrumb";
@@ -17,11 +18,12 @@ import { validatePayrollRunInput } from "@/lib/hr-periods";
 
 const STATUS_META: Record<string, { label: string; cls: string }> = {
   draft:     { label: "Brouillon",   cls: "bg-muted text-muted-foreground" },
-  approved:  { label: "Approuvé",    cls: "bg-blue-500/10 text-blue-700" },
+  approved:  { label: "Approuvé",    cls: "bg-primary/10 text-primary" },
   posted:    { label: "Comptabilisé",cls: "bg-success/10 text-success" },
 };
 
 export default function HrTransactions() {
+  const designFieldId = useId();
   const perms = useMyHrRoles();
   const canCreate = canDo(perms, "create_payroll_run");
   const createTip = actionTooltip(perms, "create_payroll_run", "Créer un cycle de paie");
@@ -48,8 +50,9 @@ export default function HrTransactions() {
           title="Saisie de la paie"
           description="Créer un cycle mensuel, générer les lignes par employé, soumettre à approbation puis à comptabilisation."
         />
+      <PageHeader title="RH / Paie — Transactions" />
 
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between flex-wrap">
           <div className="text-xs text-muted-foreground">
             {drafts.length} brouillon(s) · {approved.length} en attente d'exécution
           </div>
@@ -64,12 +67,12 @@ export default function HrTransactions() {
               <DialogHeader><DialogTitle className="text-sm">Créer un cycle de paie</DialogTitle></DialogHeader>
               <div className="space-y-2">
                 <div>
-                  <Label className="text-xs">Période (YYYY-MM)</Label>
-                  <Input type="month" value={period} onChange={(e) => setPeriod(e.target.value)} className="h-8 text-xs" />
+                  <Label htmlFor={`${designFieldId}-0`} className="text-xs">Période (YYYY-MM)</Label>
+                  <Input id={`${designFieldId}-0`} type="month" value={period} onChange={(e) => setPeriod(e.target.value)} className="h-8 text-xs" />
                 </div>
                 <div>
-                  <Label className="text-xs">Date de paie</Label>
-                  <Input type="date" value={payDate} onChange={(e) => setPayDate(e.target.value)} className="h-8 text-xs" />
+                  <Label htmlFor={`${designFieldId}-1`} className="text-xs">Date de paie</Label>
+                  <Input id={`${designFieldId}-1`} type="date" value={payDate} onChange={(e) => setPayDate(e.target.value)} className="h-8 text-xs" />
                 </div>
               </div>
               {runInputError && <p role="alert" className="text-xs text-destructive">{runInputError}</p>}
@@ -88,7 +91,7 @@ export default function HrTransactions() {
           </Dialog>
         </div>
 
-        {isError && <div role="alert" className="flex items-center justify-between gap-3 rounded-md border border-destructive/30 bg-destructive/5 p-3 text-xs">
+        {isError && <div role="alert" className="flex items-center justify-between gap-3 rounded-md border border-destructive/30 bg-destructive/5 p-3 text-xs flex-wrap">
           <span className="text-destructive">Les cycles de paie n’ont pas pu être chargés{error instanceof Error ? ` : ${error.message}` : "."}</span>
           <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => void refetch()}>Réessayer</Button>
         </div>}
@@ -105,17 +108,17 @@ export default function HrTransactions() {
             ) : runs.map((r) => {
               const meta = STATUS_META[r.status] ?? STATUS_META.draft;
               return (
-                <button
+                <Button type="button" variant="ghost" size="sm"
                   key={r.id}
                   onClick={() => setSelected(r)}
-                  className="w-full flex items-center justify-between gap-2 px-2 py-1.5 text-left hover:bg-muted/50 rounded border border-border text-xs"
+                  className="w-full flex items-center justify-between gap-2 px-2 py-1.5 text-left hover:bg-muted/50 rounded border border-border text-xs flex-wrap"
                 >
                   <span className="font-mono">{r.period}</span>
                   <Badge variant="outline" className={`text-[10px] ${meta.cls}`}>{meta.label}</Badge>
                   <span className="text-muted-foreground">{r.employee_count} empl.</span>
                   <span className="font-mono ml-auto">{maskAmount(perms, r.gross_total)}</span>
                   <PlayCircle className="w-3.5 h-3.5 text-muted-foreground" />
-                </button>
+                </Button>
               );
             })}
           </CardContent>

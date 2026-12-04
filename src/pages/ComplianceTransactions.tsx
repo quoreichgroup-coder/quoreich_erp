@@ -1,3 +1,6 @@
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Table } from "@/components/ui/table";
+import { PageHeader } from "@/components/PageHeader";
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { PageShell } from "@/components/PageShell";
@@ -24,7 +27,7 @@ function TestDialog({ control, onClose }: { control: Control; onClose: () => voi
       <DialogContent className="max-w-2xl">
         <DialogHeader><DialogTitle className="text-sm">Test du contrôle {control.control_code}</DialogTitle>
           <DialogDescription className="text-xs">{control.title}{control.test_procedure ? ` — procédure : ${control.test_procedure}` : ""}</DialogDescription></DialogHeader>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div className="space-y-1"><label htmlFor="t-date" className="text-xs font-medium">Date du test</label>
             <Input id="t-date" type="date" max={today()} className="h-8 text-xs" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></div>
           <div className="space-y-1"><label htmlFor="t-result" className="text-xs font-medium">Résultat</label>
@@ -32,19 +35,19 @@ function TestDialog({ control, onClose }: { control: Control; onClose: () => voi
               {(Object.keys(TEST_RESULT) as TestResult[]).map((r) => <option key={r} value={r}>{TEST_RESULT[r][1]}</option>)}</select></div>
           <div className="space-y-1"><label htmlFor="t-findings" className="text-xs font-medium">Anomalies relevées</label>
             <Input id="t-findings" inputMode="numeric" className="h-8 text-xs" value={f.findings} onChange={(e) => setF({ ...f, findings: e.target.value })} /></div>
-          <div className="space-y-1 col-span-2"><label htmlFor="t-notes" className="text-xs font-medium">Constatations{failing ? " *" : ""}</label>
+          <div className="space-y-1 col-span-1 sm:col-span-2"><label htmlFor="t-notes" className="text-xs font-medium">Constatations{failing ? " *" : ""}</label>
             <Input id="t-notes" className="h-8 text-xs" value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} /></div>
           {failing && <>
-            <label className="col-span-2 flex items-center gap-2 text-xs"><input type="checkbox" checked={f.issue} onChange={(e) => setF({ ...f, issue: e.target.checked })} /> Ouvrir un constat de remédiation</label>
+            <label className="col-span-1 sm:col-span-2 flex items-center gap-2 text-xs min-h-11"><input type="checkbox" checked={f.issue} onChange={(e) => setF({ ...f, issue: e.target.checked })} /> Ouvrir un constat de remédiation</label>
             {f.issue && <>
-              <div className="space-y-1 col-span-2"><label htmlFor="t-issue" className="text-xs font-medium">Intitulé du constat *</label>
+              <div className="space-y-1 col-span-1 sm:col-span-2"><label htmlFor="t-issue" className="text-xs font-medium">Intitulé du constat *</label>
                 <Input id="t-issue" className="h-8 text-xs" value={f.issue_title} onChange={(e) => setF({ ...f, issue_title: e.target.value })} /></div>
               <div className="space-y-1"><label htmlFor="t-sev" className="text-xs font-medium">Gravité</label>
                 <select id="t-sev" className={`${sel} w-full`} value={f.severity} onChange={(e) => setF({ ...f, severity: e.target.value as RiskLevel })}>
                   {(["low", "medium", "high", "critical"] as RiskLevel[]).map((s) => <option key={s} value={s}>{SEVERITY[s][1]}</option>)}</select></div>
               <div className="space-y-1"><label htmlFor="t-due" className="text-xs font-medium">Échéance de remédiation</label>
                 <Input id="t-due" type="date" className="h-8 text-xs" value={f.due} onChange={(e) => setF({ ...f, due: e.target.value })} /></div>
-              <div className="space-y-1 col-span-2"><label htmlFor="t-owner" className="text-xs font-medium">Responsable de la remédiation</label>
+              <div className="space-y-1 col-span-1 sm:col-span-2"><label htmlFor="t-owner" className="text-xs font-medium">Responsable de la remédiation</label>
                 <Input id="t-owner" className="h-8 text-xs" value={f.owner} onChange={(e) => setF({ ...f, owner: e.target.value })} /></div>
             </>}
           </>}
@@ -104,17 +107,18 @@ export default function ComplianceTransactions() {
     <PageShell>
       <Breadcrumb items={[{ label: "Gouvernance" }, { label: "Conformité", href: "/compliance" }, { label: "Transactions" }]} />
       <GuidanceBanner title="Tests et constats" description="L'état d'un contrôle vient de son dernier test ; la prochaine échéance suit sa fréquence. Un constat est clôturé par une autre personne que celle qui l'a relevé (paramétrable)." />
-      <h1 className="text-lg font-semibold">Conformité — Transactions</h1>
-      <div className="flex gap-1 border-b border-border" role="tablist">
+      <PageHeader title={<span className="inline-flex flex-wrap items-center gap-2">Conformité — Transactions</span>} />
+      <Tabs value={tab} onValueChange={(value) => setParams({ tab: value as typeof tab })}>
+        <TabsList aria-label="Transactions de conformité" className="mb-3">
         {([["controls", `Contrôles à tester (${active.length})`], ["tests", `Tests (${tests.length})`], ["issues", `Constats (${issues.filter((i) => i.status !== "closed").length} ouverts)`]] as const).map(([k, l]) => (
-          <button key={k} role="tab" aria-selected={tab === k} className={`px-3 py-1.5 text-xs border-b-2 ${tab === k ? "border-primary font-medium" : "border-transparent text-muted-foreground"}`}
-            onClick={() => setParams({ tab: k })}>{l}</button>
+          <TabsTrigger key={k} value={k} className="gap-1.5">{l}</TabsTrigger>
         ))}
-      </div>
+      </TabsList>
+        <TabsContent value={tab}>
       {isLoading ? <div className="flex justify-center py-12"><Loader2 className="w-5 h-5 animate-spin" /></div> : (
         <div className="card-elevated overflow-x-auto">
           {tab === "controls" && (
-            <table className="w-full text-xs">
+            <Table aria-label="Contrôles à tester" className="w-full text-xs min-w-[40rem]">
               <thead><tr className="bg-muted/30 text-muted-foreground"><th className="text-left p-2">Code</th><th className="text-left">Contrôle</th><th className="text-left">Référentiel</th><th className="text-left">Fréquence</th>
                 <th className="text-left">État</th><th className="text-left">Dernier test</th><th className="text-left">Échéance</th><th /></tr></thead>
               <tbody>
@@ -128,10 +132,10 @@ export default function ComplianceTransactions() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </Table>
           )}
           {tab === "tests" && (
-            <table className="w-full text-xs">
+            <Table aria-label="Historique des tests de conformité" className="w-full text-xs min-w-[40rem]">
               <thead><tr className="bg-muted/30 text-muted-foreground"><th className="text-left p-2">Date</th><th className="text-left">Contrôle</th><th className="text-left">Testeur</th><th className="text-left">Résultat</th>
                 <th className="text-right">Anomalies</th><th className="text-left pl-3">Constatations</th></tr></thead>
               <tbody>
@@ -143,29 +147,31 @@ export default function ComplianceTransactions() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </Table>
           )}
           {tab === "issues" && (
-            <table className="w-full text-xs">
+            <Table aria-label="Constats de remédiation" className="w-full text-xs min-w-[40rem]">
               <thead><tr className="bg-muted/30 text-muted-foreground"><th className="text-left p-2">Constat</th><th className="text-left">Contrôle</th><th className="text-left">Gravité</th><th className="text-left">Responsable</th>
                 <th className="text-left">Échéance</th><th className="text-left">État</th></tr></thead>
               <tbody>
                 {issues.length === 0 && <tr><td colSpan={6} className="p-6 text-center text-muted-foreground">Aucun constat.</td></tr>}
                 {issues.map((i) => (
                   <tr key={i.id} className="border-t border-border/50 hover:bg-muted/30 cursor-pointer" data-testid="issue-row" onClick={() => setIssue(i)}>
-                    <td className="p-2">{i.title}</td><td className="font-mono">{ctl.get(i.control_id)?.control_code}</td>
+                    <td className="p-2"><Button type="button" variant="link" size="sm" className="h-auto justify-start whitespace-normal p-0 text-left" onClick={(event) => { event.stopPropagation(); setIssue(i); }}>{i.title}</Button></td><td className="font-mono">{ctl.get(i.control_id)?.control_code}</td>
                     <td><StatusBadge status={SEVERITY[i.severity][0]} label={SEVERITY[i.severity][1]} /></td><td>{i.owner ?? "—"}</td>
                     <td className={i.status !== "closed" && isOverdue(i.due_date, today()) ? "text-destructive" : ""}>{i.due_date ?? "—"}</td>
                     <td><StatusBadge status={ISSUE_STATUS[i.status][0]} label={ISSUE_STATUS[i.status][1]} /></td>
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </Table>
           )}
         </div>
       )}
       {testing && <TestDialog control={testing} onClose={() => setTesting(null)} />}
       {issue && <IssueDialog issue={issue} control={ctl.get(issue.control_id)} onClose={() => setIssue(null)} />}
+      </TabsContent>
+      </Tabs>
     </PageShell>
   );
 }

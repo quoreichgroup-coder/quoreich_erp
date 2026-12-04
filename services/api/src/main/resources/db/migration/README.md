@@ -156,3 +156,17 @@ l'échec est fermé. C'est prouvé par
 ### V100 — Stock global restant à affecter
 - Un écart positif d’inventaire ne peut plus augmenter le solde global si celui-ci dépasse déjà le total des quantités enregistrées par dépôt pour l’article. Le refus annule toute la validation ; le comptage reste soumis et le dépôt reste gelé.
 - Jumelle : `20261117062700_45e17c65-97eb-459a-8375-64091e524d42.sql`.
+
+### V167–V172 — Catalogue, flux documentaires et garde du matériel
+
+| Flyway | Jumelle Supabase | Évolution |
+| --- | --- | --- |
+| `V167__inventory_catalog.sql` | `20261130010000_inventory_catalog.sql` | Catalogue par société, unités, catégories et séries. |
+| `V168__inventory_catalog_import.sql` | `20261130020000_inventory_catalog_import.sql` | Import de catalogue avec aperçu et application atomique. |
+| `V169__item_document_prices.sql` | `20261130030000_item_document_prices.sql` | Tarifs documentaires et enregistrement atomique des brouillons. |
+| `V170__replenishment_scope.sql` | `20261130040000_replenishment_scope.sql` | Projection et propositions par dépôt, destination et échéance. |
+| `V171__equipment_custody.sql` | `20261130050000_equipment_custody.sql` | Registre de garde du matériel et événements de parc. |
+| `V172__sales_document_read_scope.sql` | `20261130060000_sales_document_read_scope.sql` | Portée des lectures Ventes et validation des liens CRM historiques. |
+| `V180__catalogue_price_and_scope.sql` | `20261204070000_catalogue_price_and_scope.sql` | Vérification de la société affichée, du besoin et de la provenance des prix. |
+
+V172 conserve les liens CRM antérieurs en attente. Un administrateur de la société active vérifie chaque rapprochement de façon indépendante avant de confirmer ou de retirer le lien.

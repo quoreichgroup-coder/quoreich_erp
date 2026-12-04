@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/PageHeader";
 import { AuthorizationsPanel } from "@/components/AuthorizationsPanel";
 import { useState } from "react";
 import { PageShell } from "@/components/PageShell";
@@ -6,7 +7,7 @@ import { GuidanceBanner } from "@/components/GuidanceBanner";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ShieldAlert, UserPlus, Trash2 } from "lucide-react";
 import {
@@ -32,7 +33,7 @@ export default function CrmSettings() {
         <div className="space-y-3">
           <Breadcrumb items={[{ label: "CRM", href: "/crm" }, { label: "Paramètres" }]} />
           <Card><CardContent className="py-6 text-center text-xs text-muted-foreground">
-            <ShieldAlert className="w-5 h-5 mx-auto mb-2 text-amber-500" />
+            <ShieldAlert className="w-5 h-5 mx-auto mb-2 text-warning" />
             Réservé à l'« Administrateur CRM ».
           </CardContent></Card>
           <AuthorizationsPanel permissionsOnly />
@@ -48,29 +49,30 @@ export default function CrmSettings() {
     <PageShell>
       <div className="space-y-3">
         <Breadcrumb items={[{ label: "CRM", href: "/crm" }, { label: "Paramètres" }]} />
-        <GuidanceBanner title="Paramètres CRM" description="Attribution des rôles CRM avec contrôle SoD (Agent ⇄ Manager mutuellement exclusifs)." />
+        <PageHeader title="Paramètres CRM" />
+      <GuidanceBanner title="Paramètres CRM" description="Attribution des rôles CRM avec contrôle SoD (Agent ⇄ Manager mutuellement exclusifs)." />
 
         <Card>
           <CardHeader className="py-2"><CardTitle className="text-xs">Attribuer / révoquer un rôle</CardTitle></CardHeader>
           <CardContent className="space-y-2 text-xs">
             <div className="grid grid-cols-1 md:grid-cols-4 gap-2">
-              <div className="md:col-span-2 space-y-1">
-                <Label className="text-[11px]">ID utilisateur</Label>
+              <label className="block md:col-span-2 space-y-1">
+                <span className="text-[11px]">ID utilisateur</span>
                 <Input value={userId} onChange={(e) => setUserId(e.target.value)} placeholder="UUID…" className="h-8 text-xs font-mono" />
-              </div>
-              <div className="space-y-1">
-                <Label className="text-[11px]">Rôle</Label>
+              </label>
+              <label className="block space-y-1">
+                <span className="text-[11px]">Rôle</span>
                 <Select value={role} onValueChange={(v) => setRole(v as CrmRole)}>
                   <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     {ALL_CRM_ROLES.map((r) => <SelectItem key={r} value={r}>{ROLE_LABELS[r]}</SelectItem>)}
                   </SelectContent>
                 </Select>
-              </div>
-              <div className="space-y-1">
-                <Label className="text-[11px]">Motif</Label>
+              </label>
+              <label className="block space-y-1">
+                <span className="text-[11px]">Motif</span>
                 <Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Optionnel" className="h-8 text-xs" />
-              </div>
+              </label>
             </div>
 
             {conflict && (
@@ -80,7 +82,7 @@ export default function CrmSettings() {
               </div>
             )}
 
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <Button
                 size="sm" className="h-8 text-xs"
                 disabled={!userId.trim() || !!conflict || assign.isPending}

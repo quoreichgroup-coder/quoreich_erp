@@ -4,7 +4,11 @@ import { buildXlsx } from "../../src/lib/xlsx";
 const depot = "10000000-0000-4000-8000-000000000001";
 const campaign = "20000000-0000-4000-8000-000000000001";
 const item = "30000000-0000-4000-8000-000000000001";
-const send = (route: Route, value: unknown) => route.fulfill({ json: value });
+const send = (route: Route, value: unknown) => route.fulfill({ json: value, ...(Array.isArray(value) ? { headers: { "content-range": `0-${Math.max(0, value.length - 1)}/${value.length}`, "access-control-expose-headers": "content-range" } } : {}) });
+
+test.beforeEach(async ({ page }) => {
+  await page.route("**/rest/v1/tenants?*", (route) => route.fulfill({ json: { id: E2E_TENANT_ID, name: "Entreprise de recette", currency: "XOF" } }));
+});
 
 test("S3 : import Excel à l’aveugle, validation et suivi dans le catalogue", async ({ page }) => {
   let state: "counting" | "submitted" | "validated" | null = null;

@@ -1,3 +1,5 @@
+import { LEGACY_LOCALE } from "@/lib/locale-format";
+import { Table } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { useJournalEntries } from "@/hooks/use-journal-data";
 import { Loader2 } from "lucide-react";
@@ -8,7 +10,7 @@ const statusStyle: Record<string, string> = {
   reversed: "bg-accent text-accent-foreground border-border",
 };
 
-const fmt = (n: number) => n.toLocaleString("fr-FR");
+const fmt = (n: number) => n.toLocaleString(LEGACY_LOCALE);
 
 export function RecentTransactions() {
   const { data: entries = [], isLoading } = useJournalEntries();
@@ -24,7 +26,7 @@ export function RecentTransactions() {
         <div className="flex items-center justify-center py-8"><Loader2 className="w-4 h-4 animate-spin text-muted-foreground" /></div>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <Table aria-label="Transactions récentes" className="w-full text-sm">
             <thead>
               <tr className="border-b border-border">
                 <th className="text-left py-2 px-4 text-[11px] uppercase tracking-wider text-muted-foreground font-medium">Date</th>
@@ -58,7 +60,7 @@ export function RecentTransactions() {
                 );
               })}
             </tbody>
-          </table>
+          </Table>
         </div>
       )}
     </div>

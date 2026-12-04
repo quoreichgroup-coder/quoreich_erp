@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/PageHeader";
 import { ExchangeRatesPanel } from "@/components/ExchangeRatesPanel";
 import { AttachmentSettingsPanel } from "@/components/AttachmentSettingsPanel";
 import { useEffect, useState } from "react";
@@ -27,7 +28,8 @@ import { ApprovalCircuitsHub, AuditJournalsHub, ChartOfAccountsHub } from "@/com
 import { PaymentTermsTab } from "@/pages/ARSettings";
 import { DocumentTemplatesPanel } from "@/components/DocumentTemplatesPanel";
 import { useMyAccess } from "@/hooks/use-my-access";
-import { canAccessPage } from "@/lib/module-access";
+import { canAccessActivatedPage } from "@/lib/module-access";
+import { useActiveModules } from "@/hooks/use-active-modules";
 import { useTranslation } from "react-i18next";
 import { LanguageSettingsPanel } from "@/components/LanguageSettingsPanel";
 import { Languages } from "lucide-react";
@@ -58,12 +60,13 @@ const Settings = () => {
   // L'onglet suit l'URL (?tab=…) : la barre latérale et les modules y renvoient directement.
   const [searchParams, setSearchParams] = useSearchParams();
   const requested = searchParams.get("tab");
-  const [selectedTab, setActiveTabState] = useState(tabs.some((t) => t.id === requested) ? requested! : "fiscal");
+  const [selectedTab, setActiveTabState] = useState(tabs.some((t) => t.id === requested) ? requested! : "company");
   const { data: access } = useMyAccess();
+  const { data: activeModules } = useActiveModules();
   const { t } = useTranslation("settings");
   const tabLabel = (tab: (typeof tabs)[number]) => t(`tabs.${tab.id}`, { defaultValue: tab.label });
   const canManageTemplates = access?.permissions.includes("reports.templates") ?? false;
-  const visibleTabs = tabs.filter((tab) => canAccessPage(`/settings?tab=${tab.id}`, access));
+  const visibleTabs = tabs.filter((tab) => canAccessActivatedPage(`/settings?tab=${tab.id}`, access, activeModules));
   const activeTab = visibleTabs.some((tab) => tab.id === selectedTab) ? selectedTab : visibleTabs[0]?.id;
   useEffect(() => {
     if (requested && tabs.some((t) => t.id === requested)) setActiveTabState(requested);
@@ -80,7 +83,7 @@ const Settings = () => {
       <GuidanceBanner message={t("page.banner")} />
 
       <div className="flex items-center gap-2">
-        <h1 className="text-lg font-semibold text-foreground">{t("page.title")}</h1>
+        <PageHeader className="mb-4" title={<>{t("page.title")}</>} />
         <HelpIcon text={t("page.help")} />
       </div>
 

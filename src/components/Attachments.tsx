@@ -1,3 +1,5 @@
+import { appPrompt } from "@/lib/app-dialogs";
+import { Table } from "@/components/ui/table";
 import { useRef, useState } from "react";
 import { Paperclip } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -42,25 +44,25 @@ export function Attachments({ docType, docId, compact = false }: { docType: Atta
       <p className="font-medium flex items-center gap-1"><Paperclip className="w-3 h-3" />Pièces jointes ({live.length})</p>
       {live.length === 0 && !compact && <p className="text-muted-foreground">Aucune pièce jointe.</p>}
       {live.length > 0 && (
-        <table className="w-full">
+        <Table aria-label="Pièces jointes" className="w-full">
           <tbody>{live.map((a) => (
             <tr key={a.id} className="border-t border-border/50" data-testid="attachment-row">
-              <td className="py-1"><button type="button" className="text-primary hover:underline text-left" onClick={() => openAttachment(a)}>{a.file_name}</button>
+              <td className="py-1"><Button variant="link" type="button" className="text-primary hover:underline text-left" onClick={() => openAttachment(a)}>{a.file_name}</Button>
                 {a.note && <span className="text-muted-foreground"> — {a.note}</span>}</td>
               <td>{a.category_label ?? "—"}</td>
               <td className="text-right tabular-nums">{formatSize(Number(a.size_bytes))}</td>
               <td className="text-muted-foreground">{new Date(a.uploaded_at).toLocaleDateString("fr-FR")}{a.uploaded_by_name ? ` · ${a.uploaded_by_name}` : ""}</td>
               <td className="text-right">{canAttach && (
                 <Button size="sm" variant="ghost" className="h-6 text-[10px]" data-testid="attachment-delete" disabled={remove.isPending}
-                  onClick={() => { const reason = window.prompt(`Motif de la suppression de « ${a.file_name} » (le fichier reste archivé) :`); if (reason && reason.trim()) remove.mutate({ id: a.id, reason: reason.trim() }); }}>
+                  onClick={async () => { const reason = (await appPrompt(`Motif de la suppression de « ${a.file_name} » (le fichier reste archivé) :`)); if (reason && reason.trim()) remove.mutate({ id: a.id, reason: reason.trim() }); }}>
                   Supprimer</Button>)}</td>
             </tr>))}</tbody>
-        </table>
+        </Table>
       )}
       {deleted.length > 0 && (
         <div>
-          <button type="button" className="text-muted-foreground hover:underline" onClick={() => setShowDeleted((v) => !v)}>
-            {showDeleted ? "Masquer" : "Afficher"} les pièces jointes supprimées ({deleted.length})</button>
+          <Button variant="link" type="button" className="text-muted-foreground hover:underline" onClick={() => setShowDeleted((v) => !v)}>
+            {showDeleted ? "Masquer" : "Afficher"} les pièces jointes supprimées ({deleted.length})</Button>
           {showDeleted && <ul className="mt-1 space-y-0.5 text-muted-foreground">{deleted.map((a) => (
             <li key={a.id}><span className="line-through">{a.file_name}</span> — supprimée le {new Date(a.deleted_at!).toLocaleDateString("fr-FR")} : {a.delete_reason}</li>))}</ul>}
         </div>

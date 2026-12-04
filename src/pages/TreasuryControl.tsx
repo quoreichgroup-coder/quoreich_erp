@@ -1,3 +1,6 @@
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Table } from "@/components/ui/table";
+import { PageHeader } from "@/components/PageHeader";
 import { BankReconciliation } from "@/components/BankReconciliation";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -18,7 +21,7 @@ import { canDo, missingRoleHint } from "@/lib/treasury-roles";
 import { currentPeriod, isValidTreasuryPeriod, isPeriodInAllowedRange, DEFAULT_PERIOD_RANGE } from "@/lib/treasury-close";
 import { useCloseTreasuryPeriod, useTreasuryCloseHistory, type TreasuryCloseHistoryRow } from "@/hooks/use-treasury-close";
 import { useTreasuryIdempotentAudit } from "@/hooks/use-treasury-idempotent-audit";
-import { safeExportTreasuryCloseReport } from "@/lib/treasury-close-report";
+import { safeExportTreasuryCloseReport, treasuryCloseBalance, treasuryCloseStatus } from "@/lib/treasury-close-report";
 import { toast } from "sonner";
 import { apiGet, isApiEnabled } from "@/api/client";
 
@@ -35,9 +38,9 @@ export default function TreasuryControl() {
   const [activeTab, setActiveTab] = useState("reconciliation");
   const perms = useMyTreasuryRoles();
   // Indicateurs calculés : statut de rapprochement par compte et limites de trésorerie (V107).
-  const { data: recon = [] } = useReconciliationStatus();
+  const { data: recon = [], error: reconError, isPending: reconLoading, refetch: refreshRecon } = useReconciliationStatus();
   const { data: tenantIdKpi } = useTenantId();
-  const { data: limits = [] } = useQuery({
+  const { data: limits = [], error: limitsError, isPending: limitsLoading, refetch: refreshLimits } = useQuery({
     queryKey: ["treasury-limit-status", tenantIdKpi],
     enabled: Boolean(tenantIdKpi),
     retry: false,
@@ -54,7 +57,7 @@ export default function TreasuryControl() {
   const canClose = canDo(perms, "close_period");
   const [period, setPeriod] = useState<string>(currentPeriod());
   const closeMut = useCloseTreasuryPeriod();
-  const { data: history = [], isLoading: histLoading } = useTreasuryCloseHistory(24);
+  const { data: history = [], isLoading: histLoading, error: histError, refetch: refetchHistory, isFetching: histFetching } = useTreasuryCloseHistory(24);
 
   const alreadyClosed = useMemo(
     () => history.some((h) => h.period === period && h.status === "completed"),
@@ -96,20 +99,25 @@ export default function TreasuryControl() {
   return (
     <PageShell>
       <Breadcrumb items={[
-        { label: "Finance" },
+        { label: "Comptabilité et finance" },
         { label: "Trésorerie", href: "/treasury" },
         { label: "Contrôle" },
       ]} />
 
+      <PageHeader title="Contrôle de la trésorerie" />
       <GuidanceBanner title="Contrôle de la trésorerie" description="Rapprochement bancaire, suivi des limites et piste d'audit de la trésorerie." />
 
+      {reconError || limitsError ? <div role="alert" className="space-y-2 rounded-lg border border-border p-4 text-sm">
+        <p className="text-destructive">Impossible de charger les indicateurs : {(reconError || limitsError)?.message}</p>
+        <Button size="sm" variant="outline" onClick={() => { void refreshRecon(); void refreshLimits(); }}>Réessayer</Button>
+      </div> : reconLoading || limitsLoading ? <p role="status">Chargement des indicateurs…</p> : <>
       <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
         {[
-          { label: "Comptes entièrement rapprochés", value: `${fullyReconciled}/${recon.length}`, icon: CheckCircle, color: fullyReconciled === recon.length ? "text-success" : "text-amber-600" },
-          { label: "Mouvements non rapprochés", value: String(openItems), icon: AlertTriangle, color: openItems > 0 ? "text-amber-600" : "text-success" },
+          { label: "Comptes entièrement rapprochés", value: `${fullyReconciled}/${recon.length}`, icon: CheckCircle, color: fullyReconciled === recon.length ? "text-success" : "text-warning" },
+          { label: "Mouvements non rapprochés", value: String(openItems), icon: AlertTriangle, color: openItems > 0 ? "text-warning" : "text-success" },
           { label: "Limites dépassées", value: String(breaches), icon: ShieldCheck, color: breaches > 0 ? "text-destructive" : "text-success" },
         ].map(kpi => (
-          <div key={kpi.label} className="bg-card border border-border rounded-lg p-4 flex items-center gap-3">
+          <div key={kpi.label} className="bg-card border border-border rounded-lg p-4 flex flex-wrap items-center gap-3">
             <kpi.icon className={cn("w-5 h-5", kpi.color)} />
             <div>
               <div className="text-xs text-muted-foreground">{kpi.label}</div>
@@ -118,20 +126,22 @@ export default function TreasuryControl() {
           </div>
         ))}
       </div>
+      </>}
 
-      <div className="flex gap-1 border-b border-border">
+      <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as typeof activeTab)} className="min-w-0 space-y-4">
+      <TabsList aria-label="Vues du module" className="flex gap-1 border-b border-border max-w-full overflow-x-auto">
         {tabs.map(t => (
-          <button key={t.id} onClick={() => setActiveTab(t.id)}
+          <TabsTrigger value={t.id} key={t.id}
             className={cn("flex items-center gap-1.5 px-3 py-2 text-xs font-medium border-b-2 transition-colors",
               activeTab === t.id ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground")}>
             <t.icon className="w-3.5 h-3.5" />{t.label}
-          </button>
+          </TabsTrigger>
         ))}
-      </div>
+      </TabsList>
 
-      {activeTab === "reconciliation" && <BankReconciliation />}
+      <TabsContent value="reconciliation">{activeTab === "reconciliation" && <BankReconciliation />}</TabsContent>
 
-      {activeTab === "close" && (
+      <TabsContent value="close">{activeTab === "close" && (
         <div className="space-y-3">
           <div className="bg-card border border-border rounded-lg p-4 space-y-3" data-testid="treasury-close-card">
             <div className="flex items-center gap-2">
@@ -199,18 +209,19 @@ export default function TreasuryControl() {
           </div>
 
           <div className="bg-card border border-border rounded-lg">
-            <div className="p-3 border-b border-border flex items-center justify-between">
+            <div className="p-3 border-b border-border flex flex-wrap items-center justify-between">
               <h3 className="text-sm font-semibold text-foreground">Historique des clôtures</h3>
               {histLoading && <Loader2 className="w-3.5 h-3.5 animate-spin text-muted-foreground" />}
             </div>
-            <table className="w-full text-xs" data-testid="treasury-close-history">
+            {histError && <div role="alert" className="space-y-2 p-3 text-sm"><p className="text-destructive">Impossible de charger l’historique : {histError.message}</p><Button size="sm" variant="outline" disabled={histFetching} onClick={() => void refetchHistory()}>Réessayer</Button></div>}
+            <Table aria-label="Historique des clôtures" className="w-full text-xs" data-testid="treasury-close-history">
               <thead><tr className="border-b border-border bg-muted/30">
-                {["Période", "Statut", "Soldes (XOF)", "Comptes", "Rapprochements", "Clôturée le", "Par", "Rapport"].map(h => (
+                {["Période", "Statut", "Solde des comptes actifs", "Comptes", "Rapprochements", "Clôturée le", "Par", "Rapport"].map(h => (
                   <th key={h} className="px-3 py-2 text-left font-medium text-muted-foreground">{h}</th>
                 ))}
               </tr></thead>
               <tbody>
-                {history.length === 0 && !histLoading && (
+                {history.length === 0 && !histLoading && !histError && (
                   <tr><td colSpan={8} className="px-3 py-6 text-center text-muted-foreground">Aucune clôture enregistrée.</td></tr>
                 )}
                 {history.map((h: TreasuryCloseHistoryRow) => (
@@ -219,10 +230,10 @@ export default function TreasuryControl() {
                     <td className="px-3 py-2">
                       <StatusBadge
                         status={h.status === "completed" ? "success" : h.status === "failed" ? "destructive" : "warning"}
-                        label={h.status}
+                        label={treasuryCloseStatus[h.status]}
                       />
                     </td>
-                    <td className="px-3 py-2 text-right font-mono">{fmt(Number(h.total_balance ?? 0))}</td>
+                    <td className="px-3 py-2 text-right font-mono">{treasuryCloseBalance(h)}</td>
                     <td className="px-3 py-2 text-center">{h.accounts_count}</td>
                     <td className="px-3 py-2 text-center">{h.reconciliations_count}</td>
                     <td className="px-3 py-2 font-mono text-muted-foreground">{new Date(h.closed_at).toLocaleString("fr-FR")}</td>
@@ -242,22 +253,24 @@ export default function TreasuryControl() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </Table>
           </div>
         </div>
-      )}
+      )}</TabsContent>
 
-      {activeTab === "limits" && <TreasuryLimitsTab />}
+      <TabsContent value="limits">{activeTab === "limits" && <TreasuryLimitsTab />}</TabsContent>
 
-      {activeTab === "audit" && (
+      <TabsContent value="audit">{activeTab === "audit" && (
         <TreasuryAuditTab history={history} />
-      )}
+      )}</TabsContent>
+
+      </Tabs>
     </PageShell>
   );
 }
 
 function TreasuryAuditTab({ history }: { history: TreasuryCloseHistoryRow[] }) {
-  const { data: idem = [], isLoading } = useTreasuryIdempotentAudit(50);
+  const { data: idem = [], isLoading, error, refetch, isFetching } = useTreasuryIdempotentAudit(50);
   const findHistory = (period: string | null) =>
     period ? history.find((h) => h.period === period) : undefined;
 
@@ -266,18 +279,19 @@ function TreasuryAuditTab({ history }: { history: TreasuryCloseHistoryRow[] }) {
       <TreasuryAuditTrail />
 
       <div className="bg-card border border-border rounded-lg" data-testid="treasury-idempotent-panel">
-        <div className="p-3 border-b border-border flex items-center justify-between">
+        <div className="p-3 border-b border-border flex flex-wrap items-center justify-between">
           <h3 className="text-sm font-semibold text-foreground">Clôtures idempotentes (retries)</h3>
           {isLoading && <Loader2 className="w-3.5 h-3.5 animate-spin text-muted-foreground" />}
         </div>
-        <table className="w-full text-xs">
+        {error && <div role="alert" className="space-y-2 p-3 text-sm"><p className="text-destructive">Impossible de charger les tentatives de clôture : {error.message}</p><Button size="sm" variant="outline" disabled={isFetching} onClick={() => void refetch()}>Réessayer</Button></div>}
+        <Table aria-label="Clôtures idempotentes (retries)" className="w-full text-xs">
           <thead><tr className="border-b border-border bg-muted/30">
             {["Quand", "Acteur", "Tenant", "Période", "Bornes", "Entrée réutilisée"].map(h => (
               <th key={h} className="px-3 py-2 text-left font-medium text-muted-foreground">{h}</th>
             ))}
           </tr></thead>
           <tbody>
-            {idem.length === 0 && !isLoading && (
+            {idem.length === 0 && !isLoading && !error && (
               <tr><td colSpan={6} className="px-3 py-6 text-center text-muted-foreground">Aucune tentative idempotente enregistrée.</td></tr>
             )}
             {idem.map((row) => {
@@ -306,7 +320,7 @@ function TreasuryAuditTab({ history }: { history: TreasuryCloseHistoryRow[] }) {
               );
             })}
           </tbody>
-        </table>
+        </Table>
       </div>
     </div>
   );
@@ -340,7 +354,7 @@ function TreasuryLimitsTab() {
       </div>
       {q.isLoading ? <div className="p-8 flex justify-center"><Loader2 className="w-5 h-5 animate-spin" /></div>
         : q.isError ? <p className="p-4 text-xs text-destructive" role="alert">{(q.error as Error).message}</p> : (
-        <table className="w-full text-xs">
+        <Table aria-label="Limites des comptes de trésorerie" className="w-full text-xs">
           <thead><tr className="border-b border-border bg-muted/30 text-muted-foreground">
             {["Compte", "Solde", "Minimum", "Maximum", "Découvert autorisé", "Disponible", "Découvert utilisé", "État"].map((h) => <th key={h} className="px-3 py-2 text-left font-medium">{h}</th>)}
           </tr></thead>
@@ -357,7 +371,7 @@ function TreasuryLimitsTab() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </Table>
       )}
     </div>
   );
@@ -397,7 +411,7 @@ function TreasuryAuditTrail() {
     <div className="bg-card border border-border rounded-lg" data-testid="treasury-audit-trail">
       <div className="p-3 border-b border-border flex flex-wrap items-center gap-2">
         <h3 className="text-sm font-semibold text-foreground mr-auto">Piste d'audit de la trésorerie</h3>
-        <select aria-label="Type d'événement" className="h-8 rounded-md border border-input bg-background px-2 text-xs" value={kind} onChange={(e) => setKind(e.target.value)}>
+        <select aria-label="Type d'événement" className="min-w-0 max-w-full h-8 rounded-md border border-input bg-background px-2 text-xs" value={kind} onChange={(e) => setKind(e.target.value)}>
           <option value="">Tous les événements</option>{Object.entries(AUDIT_KIND).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
         </select>
         <ExportButtons label="Exporter la piste d'audit" rows={rows.map((r) => ({ date: new Date(r.occurred_at).toLocaleString("fr-FR"), type: AUDIT_KIND[r.kind] ?? r.kind,
@@ -408,7 +422,7 @@ function TreasuryAuditTrail() {
       {q.isLoading ? <div className="p-8 flex justify-center"><Loader2 className="w-5 h-5 animate-spin" /></div>
         : q.isError ? <p className="p-4 text-xs text-destructive" role="alert">{(q.error as Error).message}</p> : (
         <div className="overflow-x-auto max-h-[60vh]">
-          <table className="w-full text-xs">
+          <Table aria-label="Piste d'audit de la trésorerie" className="w-full text-xs">
             <thead className="sticky top-0 bg-muted"><tr className="text-muted-foreground">{["Date", "Type", "Action", "Compte", "Montant", "Utilisateur", "Détail"].map((h) => <th key={h} className="px-3 py-2 text-left font-medium">{h}</th>)}</tr></thead>
             <tbody>
               {rows.length === 0 && <tr><td colSpan={7} className="p-6 text-center text-muted-foreground">Aucun événement.</td></tr>}
@@ -420,7 +434,7 @@ function TreasuryAuditTrail() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Table>
         </div>
       )}
     </div>

@@ -29,7 +29,7 @@ export function ConsolidatedTrendsCard({ tenantIds, months, onMonthsChange }: Pr
 
   return (
     <Card data-testid="consolidated-trends">
-      <CardHeader className="flex flex-row items-center justify-between pb-3">
+      <CardHeader className="flex flex-row items-center justify-between pb-3 flex-wrap gap-3">
         <CardTitle className="text-base">Tendances consolidées</CardTitle>
         <div className="flex items-center gap-2" role="group" aria-label="Période des tendances">
           {([3, 6, 12] as TrendMonths[]).map((m) => (

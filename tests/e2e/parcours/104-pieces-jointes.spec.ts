@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { identifiants, RUN, surveiller } from "./outils";
+import { identifiants, repondreAction, RUN, surveiller } from "./outils";
 import { creerFournisseur } from "./actions";
 
 /*
@@ -39,8 +39,8 @@ test("pièces jointes : contrat joint au fournisseur, ouvert, supprimé avec mot
   await (await onglet).close();
 
   obs.etape("suppression avec motif, archive visible");
-  page.once("dialog", (d) => d.accept("Contrat remplacé (parcours E2E)"));
   await ligne.getByTestId("attachment-delete").click();
+  await repondreAction(page, "Contrat remplacé (parcours E2E)");
   await expect(page.locator("[data-sonner-toast]").filter({ hasText: "gardée en archive" }).first()).toBeVisible();
   await expect(pj.getByTestId("attachment-row")).toHaveCount(0);
   await pj.getByRole("button", { name: /Afficher les pièces jointes supprimées \(1\)/ }).click();

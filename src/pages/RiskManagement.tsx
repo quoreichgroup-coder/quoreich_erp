@@ -1,3 +1,5 @@
+import { Table } from "@/components/ui/table";
+import { PageHeader } from "@/components/PageHeader";
 import { Link } from "react-router-dom";
 import { PageShell } from "@/components/PageShell";
 import { Breadcrumb } from "@/components/Breadcrumb";
@@ -24,7 +26,7 @@ export default function RiskManagement() {
       <Breadcrumb items={[{ label: "Gouvernance" }, { label: "Risques" }]} />
       <GuidanceBanner title="Gestion des risques" description="Registre des risques coté sur l'échelle de la société : risque inhérent, puis résiduel après contrôles, traitement et actions." />
       <div className="flex items-center justify-between gap-2 flex-wrap">
-        <h1 className="text-lg font-semibold">Risques — Tableau de bord</h1>
+        <PageHeader title={<span className="inline-flex flex-wrap items-center gap-2">Risques — Tableau de bord</span>} />
         <Button asChild size="sm"><Link to="/risk/transactions">Registre des risques</Link></Button>
       </div>
       {isLoading || !settings ? <div className="flex justify-center py-12"><Loader2 className="w-5 h-5 animate-spin" /></div> : (
@@ -42,7 +44,7 @@ export default function RiskManagement() {
           </div>
           <div className="card-elevated overflow-x-auto">
             <h2 className="text-xs font-semibold p-2">Principaux risques</h2>
-            <table className="w-full text-xs">
+            <Table aria-label="Registre des risques" className="w-full text-xs min-w-[40rem]">
               <thead><tr className="bg-muted/30 text-muted-foreground"><th className="text-left p-2">Code</th><th className="text-left">Risque</th><th className="text-left">Catégorie</th>
                 <th className="text-right">Inhérent</th><th className="text-right">Résiduel</th><th className="text-left pl-3">Statut</th><th className="text-left">Revue</th></tr></thead>
               <tbody>
@@ -56,7 +58,7 @@ export default function RiskManagement() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </Table>
           </div>
         </>
       )}

@@ -6,10 +6,8 @@ import com.quoreich.qerp.platform.ApiRefusal;
 import com.quoreich.qerp.platform.Sql;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
-import java.util.Set;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -27,8 +25,6 @@ import tools.jackson.databind.JsonNode;
 @RequestMapping("/api/v1/admin")
 @Tag(name = "Administration", description = "Licences, modules, règles de flux, invitations, rattachement à une société")
 public class AdminController {
-
-  private static final Set<String> MODULE_FIELDS = Set.of("module_name", "status", "activated_at", "deactivated_at", "license_id", "updated_at");
 
   private final Sql sql;
 
@@ -51,19 +47,20 @@ public class AdminController {
   @PostMapping("/modules/{module}/activate")
   @Operation(operationId = "activateModule", summary = "Activer un module (administrateur de la société)")
   public JsonNode activate(@PathVariable String module, @RequestBody(required = false) Map<String, Object> b) {
-    Map<String, Object> row = new LinkedHashMap<>();
-    row.put("module_name", module);
-    row.put("status", "active");
-    row.put("license_id", b == null ? null : b.get("licenseId"));
-    return sql.upsertWith("tenant_modules", row, MODULE_FIELDS, List.of("tenant_id", "module_name"),
-        Map.of("activated_at", "now()", "updated_at", "now()", "activated_by", "auth.uid()::text"));
+    Object modules = b == null ? null : b.get("modules");
+    if (!(modules instanceof List<?>)) throw new ApiRefusal(422, "Confirmez le groupe complet de modules et de dépendances");
+    return sql.call("activate_module_group", args("_module", module, "_modules", modules));
+  }
+
+  @PostMapping("/modules/{module}/preview")
+  public JsonNode previewActivation(@PathVariable String module) {
+    return sql.call("preview_module_activation", args("_module", module));
   }
 
   @PostMapping("/modules/{module}/deactivate")
   @Operation(operationId = "deactivateModule", summary = "Désactiver un module (administrateur de la société)")
   public JsonNode deactivate(@PathVariable String module) {
-    return sql.updateWith("tenant_modules", Map.of("status", "inactive"), MODULE_FIELDS, Map.of("deactivated_at", "now()", "updated_at", "now()"),
-        "tenant_id = public.get_user_tenant_id(auth.uid()) AND module_name = ?", module);
+    return sql.call("deactivate_company_module", args("_module", module));
   }
 
   @GetMapping("/workflow-rules")

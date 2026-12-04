@@ -1,8 +1,9 @@
+import { Table } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { useHrCompanyContext, usePayrollComponentLines } from "@/hooks/use-hr-data";
 import { exportToCSV } from "@/lib/csv-export";
-import { exportToXLSX } from "@/lib/xlsx";
+
 import { exportDocument } from "@/components/DocumentDetail";
 import { toast } from "sonner";
 import { bulletinLines } from "@/lib/payroll-bulletin-lines";
@@ -71,15 +72,15 @@ export function PayrollComponentLinesDialog({ runId, run, employee, open, onOpen
 
   return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent className="max-w-4xl">
     <DialogHeader><DialogTitle>Bulletin de paie · {employee?.name}</DialogTitle><DialogDescription>{employer}{employerDetails ? ` · ${employerDetails}` : ""} · Période {run.period} · Paiement prévu le {run.pay_date} · Devise : {currency}</DialogDescription></DialogHeader>
-    {company.isError && <p role="alert" className="text-xs text-amber-700">Identité de la société indisponible ; le bulletin n'affichera que les informations de période et de devise.</p>}
+    {company.isError && <p role="alert" className="text-xs text-warning">Identité de la société indisponible ; le bulletin n'affichera que les informations de période et de devise.</p>}
     {employee && <div className="grid grid-cols-2 lg:grid-cols-5 gap-2 text-xs">
       {[['Brut', employee.gross], ['Retenues', employee.deductions], ['Impôt', employee.taxes], ['Net à payer', employee.net], ['Charges employeur', employee.employerCharges]].map(([label, amount]) =>
         <div key={String(label)} className="rounded border p-2"><div className="text-[10px] uppercase text-muted-foreground">{String(label)}</div><div className="font-semibold">{money(Number(amount))}</div></div>)}
     </div>}
     {query.isError && <div role="alert" className="text-xs text-destructive">Détail non disponible{query.error instanceof Error ? ` : ${query.error.message}` : "."} L’export est bloqué.</div>}
     {query.isLoading ? <p className="py-6 text-center text-xs text-muted-foreground">Chargement…</p> : <>
-      {canExport && <div className="flex justify-end gap-2"><Button size="sm" variant="outline" disabled={exportDisabled} onClick={() => exportToCSV(exportRows, columns, `${file}.csv`)}>CSV</Button><Button size="sm" variant="outline" disabled={exportDisabled} onClick={() => void bulletin("xlsx")}>Excel</Button><Button size="sm" variant="outline" disabled={exportDisabled} onClick={() => void pdf()}>PDF</Button></div>}
-      <div className="max-h-[55vh] overflow-auto rounded border"><table className="w-full text-left text-xs"><thead className="sticky top-0 bg-muted"><tr>{columns.map((col) => <th key={col.key} className="p-2">{col.header}</th>)}</tr></thead><tbody>{rows.map((row, i) => <tr key={`${row.code}-${i}`} className="border-t"><td className="p-2 font-mono">{row.code}</td><td className="p-2">{row.label}</td><td className="p-2">{row.type}</td><td className="p-2 text-right">{typeof row.base === "number" ? row.base.toLocaleString("fr-FR") : row.base}</td><td className="p-2 text-right">{row.rate == null ? "—" : typeof row.rate === "number" ? `${row.rate}%` : row.rate}</td><td className="p-2 text-right font-semibold">{typeof row.amount === "number" ? row.amount.toLocaleString("fr-FR") : row.amount}</td><td className="p-2">{row.source}</td></tr>)}{!rows.length && <tr><td colSpan={7} className="p-5 text-center text-muted-foreground">Aucun détail de paie conservé pour cette ligne.</td></tr>}</tbody></table></div>
+      {canExport && <div className="flex justify-end gap-2 flex-wrap"><Button size="sm" variant="outline" disabled={exportDisabled} onClick={() => exportToCSV(exportRows, columns, `${file}.csv`)}>CSV</Button><Button size="sm" variant="outline" disabled={exportDisabled} onClick={() => void bulletin("xlsx")}>Excel</Button><Button size="sm" variant="outline" disabled={exportDisabled} onClick={() => void pdf()}>PDF</Button></div>}
+      <div className="max-h-[55vh] overflow-auto rounded border"><Table aria-label="Détail des rubriques du bulletin" className="w-full text-left text-xs min-w-[40rem]"><thead className="sticky top-0 bg-muted"><tr>{columns.map((col) => <th key={col.key} className="p-2">{col.header}</th>)}</tr></thead><tbody>{rows.map((row, i) => <tr key={`${row.code}-${i}`} className="border-t"><td className="p-2 font-mono">{row.code}</td><td className="p-2">{row.label}</td><td className="p-2">{row.type}</td><td className="p-2 text-right">{typeof row.base === "number" ? row.base.toLocaleString("fr-FR") : row.base}</td><td className="p-2 text-right">{row.rate == null ? "—" : typeof row.rate === "number" ? `${row.rate}%` : row.rate}</td><td className="p-2 text-right font-semibold">{typeof row.amount === "number" ? row.amount.toLocaleString("fr-FR") : row.amount}</td><td className="p-2">{row.source}</td></tr>)}{!rows.length && <tr><td colSpan={7} className="p-5 text-center text-muted-foreground">Aucun détail de paie conservé pour cette ligne.</td></tr>}</tbody></Table></div>
     </>}
   </DialogContent></Dialog>;
 }

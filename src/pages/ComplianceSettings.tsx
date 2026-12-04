@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/PageHeader";
 import { PageShell } from "@/components/PageShell";
 import { ComplianceRolesPanel } from "@/components/ComplianceRolesPanel";
 import { Breadcrumb } from "@/components/Breadcrumb";
@@ -13,10 +14,10 @@ export default function ComplianceSettings() {
     <PageShell>
       <Breadcrumb items={[{ label: "Gouvernance" }, { label: "Conformité", href: "/compliance" }, { label: "Paramètres" }]} />
       <GuidanceBanner title="Paramètres de la conformité" description="Règles de la société pour le suivi des constats." />
-      <h1 className="text-lg font-semibold">Conformité — Paramètres</h1>
+      <PageHeader title={<span className="inline-flex flex-wrap items-center gap-2">Conformité — Paramètres</span>} />
       <section className="bg-card border border-border rounded-lg p-4 space-y-2" data-testid="compliance-settings">
         <h2 className="text-sm font-semibold">Constats</h2>
-        <label className="flex items-center gap-2 text-xs">
+        <label className="flex items-center gap-2 text-xs min-h-11">
           <input type="checkbox" disabled={!perms.complianceSettings || !data || save.isPending} checked={data?.issue_second_person ?? true}
             onChange={(e) => save.mutate({ issue_second_person: e.target.checked })} />
           Un constat est clôturé par une autre personne que celle qui l'a relevé

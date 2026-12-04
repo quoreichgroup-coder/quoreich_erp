@@ -171,10 +171,10 @@ test("chaîne complète : commande → réception → facture hors tolérance re
     await av.getByRole("button", { name: "Comptabiliser l'avoir" }).click();
     testInfo.annotations.push({ type: "avoir", description: await dernierToast(page) });
     await expect(av).toBeHidden();
-    const avoirs = panneau.getByRole("region", { name: "Avoirs sur cette facture" });
+    const avoirs = panneau.getByRole("region", { name: "Avoirs sur cette facture", exact: true });
     await expect(avoirs.getByTestId("ap-credit-note-row")).toContainText(/AVF-\d{4}-\d{4}/);
     await expect(avoirs.getByTestId("ap-credit-note-row")).toContainText("11 800");
-    await expect(panneau.getByRole("region", { name: "Pied" })).toContainText("59 000");
+    await expect(panneau.getByRole("region", { name: "Pied", exact: true })).toContainText("59 000");
     await panneau.getByRole("button", { name: /^Fermer( la fenêtre)?$/ }).first().click();
     await page.getByRole("tab", { name: /^Avoirs/ }).click();
     await expect(page.getByTestId("ap-credit-note-row").filter({ hasText: numero })).toContainText(`AVF-EXT-${RUN}`);
@@ -244,7 +244,7 @@ test("règlements par fournisseur : seules SES factures, répartition (paramètr
     obs.etape("détail, export, paramètres rétablis");
     await ligne(page, ff1).locator("td").nth(1).click();
     const panneau = page.getByRole("dialog", { name: `Facture ${ff1}` });
-    await expect(panneau.getByRole("region", { name: "Pied" })).toContainText("Reste à payer");
+    await expect(panneau.getByRole("region", { name: "Pied", exact: true })).toContainText("Reste à payer");
     await panneau.getByRole("button", { name: /^Fermer( la fenêtre)?$/ }).first().click();
     const telechargement = page.waitForEvent("download");
     await page.getByTestId("btn-export-csv").click();
@@ -314,7 +314,7 @@ test("retenue à la source : catégorie du fournisseur, déduite du décaissemen
   await assurerPlanComptable(page);
   await parametresFournisseurs(page, "optional", false);
   await page.goto("/payables/settings");
-  await page.getByRole("button", { name: "Retenue à la source" }).click();
+  await page.getByRole("tab", { name: "Retenue à la source" }).click();
   // V137 : réglages de la société (retenues actives, arrondi à l'unité par défaut).
   await expect(page.getByTestId("withholding-settings").getByLabel("Arrondi de la retenue")).toHaveValue("1");
   const taux = page.getByTestId("withholding-rates");
@@ -355,7 +355,7 @@ test("retenue à la source : catégorie du fournisseur, déduite du décaissemen
   await page.goto("/payables/transactions");
   await ligne(page, numero).locator("td").nth(1).click();
   const panneau = page.getByRole("dialog", { name: `Facture ${numero}` });
-  await expect(panneau.getByRole("region", { name: "Pied" })).toContainText("Retenue à la source (5 %)");
+  await expect(panneau.getByRole("region", { name: "Pied", exact: true })).toContainText("Retenue à la source (5 %)");
   await panneau.getByRole("button", { name: /^Fermer( la fenêtre)?$/ }).first().click();
   await page.getByRole("button", { name: "Règlement fournisseur" }).click();
   const r = page.getByRole("dialog");
@@ -369,7 +369,7 @@ test("retenue à la source : catégorie du fournisseur, déduite du décaissemen
 
   obs.etape("état des retenues de la période");
   await page.goto("/payables/reporting");
-  await page.getByRole("button", { name: "Retenues à la source" }).click();
+  await page.getByRole("tab", { name: "Retenues à la source" }).click();
   const etat = page.getByTestId("withholding-statement");
   await expect(etat.getByRole("row").filter({ hasText: numero })).toContainText(/5\s000/);
   const telechargement = page.waitForEvent("download");

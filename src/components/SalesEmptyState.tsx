@@ -42,7 +42,7 @@ export function SalesEmptyState({
         )}
         {hint && <p className="text-[11px] text-muted-foreground">{hint}</p>}
         {missingRoleFor && (
-          <p className="text-[11px] text-amber-700">{SALES_ROLE_HINTS[missingRoleFor]}</p>
+          <p className="text-[11px] text-warning">{SALES_ROLE_HINTS[missingRoleFor]}</p>
         )}
         {children}
       </CardContent>

@@ -1,0 +1,59 @@
+{
+  "title": "Gestion des modules",
+  "description": "Activez les fonctions utiles à votre société et retrouvez leurs paramètres.",
+  "loading": "Chargement des activations…",
+  "empty": "Aucun module ne correspond à votre recherche.",
+  "coreExplanation": "L’administration est toujours disponible et ne peut pas être désactivée.",
+  "overview": {
+    "title": "Catalogue des modules",
+    "active": "{{count}} module actif sur {{total}}",
+    "active_other": "{{count}} modules actifs sur {{total}}",
+    "guidance": "Chaque activation présente les dépendances à confirmer. Les permissions des utilisateurs continuent de déterminer leur accès."
+  },
+  "status": { "active": "Actif", "inactive": "Inactif", "core": "Socle", "unknown": "État indisponible" },
+  "filters": { "search": "Rechercher un module", "placeholder": "Nom ou fonction du module…", "status": "Statut", "all": "Tous les statuts" },
+  "dependencies": { "label": "Dépendances :" },
+  "configuration": {
+    "guidance": "Consultez les paramètres et les contrôles existants pour vérifier la configuration du module.",
+    "checklist": "Vérifier la configuration"
+  },
+  "actions": {
+    "refresh": "Actualiser", "retry": "Réessayer", "cancel": "Annuler", "settings": "Paramètres",
+    "activate": "Activer", "deactivate": "Désactiver", "activateNamed": "Activer {{module}}", "deactivateNamed": "Désactiver {{module}}"
+  },
+  "confirmation": {
+    "activateTitle": "Activer {{module}}",
+    "activateDescription": "Confirmez le groupe complet ci-dessous. Les dépendances nécessaires seront activées ensemble.",
+    "deactivateTitle": "Désactiver {{module}}",
+    "deactivateDescription": "Le module sera masqué et ses opérations ne seront plus accessibles. Ses données seront conservées.",
+    "loading": "Vérification des dépendances…",
+    "alreadyActive": "Déjà actif", "toActivate": "À activer",
+    "dependents": "Désactivation impossible : ces modules en dépendent : {{modules}}.",
+    "confirmActivation": "Confirmer l’activation", "confirmDeactivation": "Confirmer la désactivation"
+  },
+  "feedback": { "activated": "Module {{module}} activé", "deactivated": "Module {{module}} désactivé" },
+  "errors": {
+    "load": "Impossible de charger les activations. Réessayez pour connaître l’état des modules.",
+    "preview": "Impossible de vérifier les dépendances.", "activation": "L’opération a échoué. Réessayez.",
+    "unknownModule": "Module inconnu.", "invalidPreview": "Le groupe d’activation est invalide. Rechargez son aperçu.", "noTenant": "Aucune société sélectionnée."
+  },
+  "catalog": {
+    "GL": { "label": "Grand livre", "description": "Comptabilité générale, plans de comptes et écritures comptables." },
+    "AR": { "label": "Comptes clients", "description": "Facturation clients, encaissements et suivi des créances." },
+    "AP": { "label": "Comptes fournisseurs", "description": "Factures fournisseurs, règlements et suivi des dettes." },
+    "Treasury": { "label": "Trésorerie", "description": "Comptes bancaires, rapprochements et prévisions de trésorerie." },
+    "FixedAssets": { "label": "Immobilisations", "description": "Registre des immobilisations, amortissements et comptabilisation." },
+    "Reporting": { "label": "Centre de rapports", "description": "États financiers, analyses et cockpits de pilotage." },
+    "Admin": { "label": "Administration", "description": "Société, utilisateurs, rôles et paramètres de la plateforme." },
+    "Budget": { "label": "Budget et prévisions", "description": "Budgets, prévisions et analyse des écarts." },
+    "Compliance": { "label": "Conformité", "description": "Contrôles internes, obligations de conformité et pistes d’audit." },
+    "ProjectAccounting": { "label": "Comptabilité de projets", "description": "Coûts des projets, revenus et travaux en cours." },
+    "RiskManagement": { "label": "Gestion des risques", "description": "Évaluation des risques financiers et suivi des risques opérationnels." },
+    "Procurement": { "label": "Approvisionnement", "description": "Demandes d’achat, commandes et relations fournisseurs." },
+    "Inventory": { "label": "Gestion des stocks", "description": "Articles, entrepôts, mouvements et valorisation des stocks." },
+    "Sales": { "label": "Commandes de vente", "description": "Devis, commandes, livraisons et facturation des ventes." },
+    "Expenses": { "label": "Notes de frais", "description": "Dépenses des collaborateurs, remboursements et règles de frais." },
+    "HR": { "label": "RH et paie", "description": "Collaborateurs, temps, absences et traitement de la paie." },
+    "CRM": { "label": "CRM", "description": "Contacts, opportunités commerciales et activités clients." }
+  }
+}

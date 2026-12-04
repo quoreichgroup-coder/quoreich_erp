@@ -1,3 +1,5 @@
+import { appConfirm } from "@/lib/app-dialogs";
+import { PageHeader } from "@/components/PageHeader";
 import { useMemo, useState } from "react";
 import { PageShell } from "@/components/PageShell";
 import { Breadcrumb } from "@/components/Breadcrumb";
@@ -10,7 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { Label } from "@/components/ui/label";
+
 import { Textarea } from "@/components/ui/textarea";
 import { Search, Plus, Trash2, Download, FileDown, Upload, X } from "lucide-react";
 import { useCrmContacts, useUpsertContact, useDeleteContact, useBulkUpdateContacts, useBulkDeleteContacts, useMyCrmRoles, type CrmContact } from "@/hooks/use-crm-data";
@@ -95,7 +97,8 @@ export default function CrmContacts() {
     <PageShell>
       <div className="space-y-3">
         <Breadcrumb items={[{ label: "CRM", href: "/crm" }, { label: "Contacts" }]} />
-        <GuidanceBanner
+        <PageHeader title="Contacts CRM" />
+      <GuidanceBanner
           title="Contacts CRM"
           description="Recherchez, filtrez et gérez votre base de contacts. Actions soumises à la matrice RBAC CRM."
         />
@@ -105,7 +108,7 @@ export default function CrmContacts() {
             <div className="flex flex-col md:flex-row gap-2 md:items-center">
               <div className="relative flex-1">
                 <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
-                <Input
+                <Input aria-label="Rechercher nom, email, société, téléphone…"
                   placeholder="Rechercher nom, email, société, téléphone…"
                   value={search}
                   onChange={(e) => { setSearch(e.target.value); setPage(1); setSelected(new Set()); }}
@@ -113,7 +116,7 @@ export default function CrmContacts() {
                 />
               </div>
               <Select value={statusFilter} onValueChange={(v) => { setStatusFilter(v); setPage(1); setSelected(new Set()); }}>
-                <SelectTrigger className="w-40 h-8 text-xs"><SelectValue /></SelectTrigger>
+                <SelectTrigger aria-label="Filtrer par statut" className="w-40 h-8 text-xs"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">Tous les statuts</SelectItem>
                   <SelectItem value="active">Actifs</SelectItem>
@@ -156,7 +159,7 @@ export default function CrmContacts() {
             </div>
 
             <div className="overflow-x-auto rounded border">
-              <Table className="min-w-[640px]">
+              <Table aria-label="Contacts CRM" className="min-w-[640px]">
                 <TableHeader>
                   <TableRow>
                     <TableHead className="w-9">
@@ -186,11 +189,11 @@ export default function CrmContacts() {
                       <TableCell>{c.phone ?? "—"}</TableCell>
                       <TableCell><Badge variant="outline" className="text-[10px]">{c.status}</Badge></TableCell>
                       <TableCell onClick={(e) => e.stopPropagation()}>
-                        <Button
+                        <Button aria-label={actionTooltip(perms, "delete", "Supprimer")}
                           size="icon" variant="ghost" className="h-7 w-7"
                           disabled={!perms.canDelete}
                           title={actionTooltip(perms, "delete", "Supprimer")}
-                          onClick={() => { if (confirm("Supprimer ce contact ?")) del.mutate(c.id); }}
+                          onClick={async () => { if ((await appConfirm("Supprimer ce contact ?"))) del.mutate(c.id); }}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </Button>
@@ -205,12 +208,12 @@ export default function CrmContacts() {
               <div className="flex flex-wrap items-center gap-2 rounded border border-primary p-2 text-xs">
                 <Badge variant="default" className="text-[11px]">{selected.size} sélectionné(s)</Badge>
                 <Select onValueChange={(status) => bulkUpdate.mutate({ ids: [...selected], patch: { status } }, { onSuccess: () => setSelected(new Set()) })}>
-                  <SelectTrigger className="h-7 w-44 text-[11px]" disabled={!perms.canEdit || bulkUpdate.isPending} title={actionTooltip(perms, "edit", "Changer le statut")}><SelectValue placeholder="Changer le statut…" /></SelectTrigger>
+                  <SelectTrigger aria-label="Changer le statut de la sélection" className="h-7 w-44 text-[11px]" disabled={!perms.canEdit || bulkUpdate.isPending} title={actionTooltip(perms, "edit", "Changer le statut")}><SelectValue placeholder="Changer le statut…" /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="active">Actif</SelectItem><SelectItem value="inactive">Inactif</SelectItem><SelectItem value="archived">Archivé</SelectItem>
                   </SelectContent>
                 </Select>
-                <Button size="sm" variant="outline" className="h-7 text-[11px]" disabled={!perms.canDelete || bulkDelete.isPending} title={actionTooltip(perms, "delete", "Supprimer la sélection")} onClick={() => { if (confirm(`Supprimer ${selected.size} contact(s) ?`)) bulkDelete.mutate([...selected], { onSuccess: () => setSelected(new Set()) }); }}>
+                <Button size="sm" variant="outline" className="h-7 text-[11px]" disabled={!perms.canDelete || bulkDelete.isPending} title={actionTooltip(perms, "delete", "Supprimer la sélection")} onClick={async () => { if ((await appConfirm(`Supprimer ${selected.size} contact(s) ?`))) bulkDelete.mutate([...selected], { onSuccess: () => setSelected(new Set()) }); }}>
                   <Trash2 className="mr-1 h-3 w-3" /> Supprimer
                 </Button>
                 <Button size="sm" variant="ghost" className="h-7 text-[11px]" onClick={() => setSelected(new Set())}><X className="mr-1 h-3 w-3" /> Effacer
@@ -218,9 +221,9 @@ export default function CrmContacts() {
               </div>
             )}
 
-            <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+            <div className="flex flex-wrap items-center justify-between text-[11px] text-muted-foreground">
               <span>{filtered.length} contact(s) · page {page} / {totalPages}</span>
-              <div className="flex gap-1">
+              <div className="flex flex-wrap gap-1">
                 <Button size="sm" variant="outline" className="h-7 text-[11px]" disabled={page <= 1} onClick={() => { setPage((p) => p - 1); setSelected(new Set()); }}>Préc.</Button>
                 <Button size="sm" variant="outline" className="h-7 text-[11px]" disabled={page >= totalPages} onClick={() => { setPage((p) => p + 1); setSelected(new Set()); }}>Suiv.</Button>
               </div>
@@ -245,7 +248,7 @@ export default function CrmContacts() {
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <Field label="Statut">
                 <Select value={editing?.status ?? "active"} onValueChange={(v) => setEditing((p) => ({ ...p, status: v }))}>
-                  <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
+                  <SelectTrigger aria-label="Changer le statut de la sélection" className="h-8 text-xs"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="active">Actif</SelectItem>
                     <SelectItem value="inactive">Inactif</SelectItem>
@@ -275,9 +278,9 @@ export default function CrmContacts() {
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="space-y-1">
-      <Label className="text-[11px]">{label}</Label>
+    <label className="block space-y-1">
+      <span className="text-[11px]">{label}</span>
       {children}
-    </div>
+    </label>
   );
 }

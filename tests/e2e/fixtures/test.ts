@@ -23,6 +23,7 @@
  */
 import { test as base, type BrowserContext, type Route } from "@playwright/test";
 import { E2E_USER_ID } from "./session";
+import moduleCatalog from "../../../services/api/src/main/resources/module-catalog.json" with { type: "json" };
 
 export * from "@playwright/test";
 
@@ -68,6 +69,15 @@ export async function installBackendBaseline(context: BrowserContext) {
   });
   await context.route(/\/rest\/v1\/rpc\/get_user_tenant_id/, (r) => json(r, E2E_TENANT_ID));
   await context.route(/\/rest\/v1\/rpc\/my_access/, (r) => json(r, { roles: ["admin"], permissions: ALL_PERMISSIONS }));
+  // Existing business specs represent a configured, operating company. New setup specs override these.
+  await context.route(/\/rest\/v1\/rpc\/company_setup_state/, r => json(r, {
+    tenant_id: E2E_TENANT_ID, is_admin: true, status: "complete", step: 4, version: 1,
+    company: { name: "Entreprise E2E", legal_name: "Entreprise E2E", address: "Adresse E2E", currency: "XOF" },
+    regional: { language: "fr", locale: "fr-BF", timezone: "Africa/Ouagadougou", languages: ["fr", "en"] },
+  }));
+  await context.route(/\/rest\/v1\/tenant_modules/, r => json(r, moduleCatalog.map(module => ({
+    id: `module-${module.code}`, tenant_id: E2E_TENANT_ID, module_name: module.code, status: "active",
+  }))));
 }
 
 export const test = base.extend<{ backendBaseline: void }>({

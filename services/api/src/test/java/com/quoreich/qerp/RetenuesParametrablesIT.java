@@ -75,6 +75,7 @@ class RetenuesParametrablesIT {
     owner("INSERT INTO tenants (id, name) VALUES ('" + T + "', 'Client V137') ON CONFLICT DO NOTHING;"
         + "INSERT INTO auth.users (id) VALUES ('" + U + "') ON CONFLICT DO NOTHING;"
         + "INSERT INTO profiles (id, tenant_id, full_name) VALUES ('" + U + "', '" + T + "', 'Comptable V137') ON CONFLICT (id) DO NOTHING");
+    PostgresFixture.completeCompanyFixture(DATABASE, T);
     PostgresFixture.grantRoles(DATABASE, U, "admin", T);
     owner("INSERT INTO ap_withholding_rates (id, tenant_id, category, rate_pct, gl_account, min_base, valid_from, valid_to)"
         + " VALUES ('" + R + "', '" + T + "', 'Prestations', 2.5, '447', 50000, '2031-01-01', '2031-12-31');"

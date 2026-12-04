@@ -1,40 +1,53 @@
+import { useRef } from "react";
+import { manualPrice, type PriceContext } from "@/lib/document-item-price";
+import { DocumentArticlePicker } from "./DocumentArticlePicker";
+import { Table } from "@/components/ui/table";
 import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { documentFooter, emptyDocLine, lineAmount, type DraftDocLine } from "@/lib/document-lines";
+import { documentFooter, emptyDocLine, lineAmountText, type DraftDocLine } from "@/lib/document-lines";
+import { formatDecimalText } from "@/lib/locale-format";
 
-const fmt = (n: number) => n.toLocaleString("fr-FR", { maximumFractionDigits: 2 });
+const fmt = (value: string) => formatDecimalText(value, "fr-FR");
 
 /**
  * Zone « lignes » et « pied » d'une pièce d'achat : grille libellé / quantité / prix / montant,
  * puis pied calculé (nombre de lignes, quantité, total) en lecture seule.
  */
-export function DocumentLinesEditor({ lines, onChange, priceLabel = "Prix unitaire", items }: {
+export function DocumentLinesEditor({ lines, onChange, priceLabel = "Prix unitaire", items, priceContext, foreign = false }: {
   lines: DraftDocLine[];
   onChange: (lines: DraftDocLine[]) => void;
   priceLabel?: string;
+  priceContext?: PriceContext;
+  foreign?: boolean;
   items?: { id: string; code: string; name: string; item_type?: string }[];
 }) {
-  const set = (i: number, patch: Partial<DraftDocLine>) => onChange(lines.map((l, j) => (j === i ? { ...l, ...patch } : l)));
-  const footer = documentFooter(lines);
+  const currentLines = useRef(lines);
+  currentLines.current = lines;
+  const set = (i: number, patch: Partial<DraftDocLine>) => {
+    const next = currentLines.current.map((line, index) => index === i ? { ...line, ...patch } : line);
+    currentLines.current = next;
+    onChange(next);
+  };
+  const footer = documentFooter(lines, foreign);
   return (
-    <div className="max-w-full overflow-x-auto rounded-md border border-border">
-      <table className="w-full min-w-[36rem] text-sm">
+    <div className="relative max-w-full overflow-x-auto rounded-md border border-border" role="region" aria-label="Saisie des lignes du document" tabIndex={0}>
+      <Table scrollContainer={false} aria-label="Lignes du document" className="w-full min-w-[36rem] text-sm">
         <thead className="bg-muted/30 text-muted-foreground">
           <tr>
             <th className="text-left p-2">Libellé</th>
             <th className="text-right p-2 w-20">Quantité</th>
             <th className="text-right p-2 w-32">{priceLabel}</th>
             <th className="text-right p-2 w-32">Montant</th>
-            <th className="w-8" />
+            <th className="w-8"><span className="sr-only">Retirer une ligne</span></th>
           </tr>
         </thead>
         <tbody>
           {lines.map((l, i) => (
             <tr key={i} className="border-t border-border">
-              <td className="p-1.5">{items && <select aria-label={`Article ligne ${i + 1}`}
-                className="w-full h-8 mb-1 rounded-md border border-input bg-background px-2 text-xs"
-                value={l.item_id ?? ""} onChange={(e) => {
+              <td className="p-1.5">{priceContext && <DocumentArticlePicker line={l} index={i} context={priceContext} patch={(change) => set(i, change)} />}{!priceContext && items && <select aria-label={`Article ligne ${i + 1}`}
+                className="min-w-0 max-w-full w-full h-8 mb-1 rounded-md border border-input bg-background px-2 text-xs"
+                disabled={Boolean(l.requisition_line_id)} value={l.item_id ?? ""} onChange={(e) => {
                   const item = items.find((x) => x.id === e.target.value);
                   set(i, { item_id: item?.id ?? null, ...(item ? { description: item.name } : {}) });
                 }}>
@@ -46,8 +59,8 @@ export function DocumentLinesEditor({ lines, onChange, priceLabel = "Prix unitai
               <td className="p-1.5"><Input aria-label={`Quantité ligne ${i + 1}`} inputMode="decimal" className="h-8 text-xs text-right"
                 value={l.quantity} onChange={(e) => set(i, { quantity: e.target.value })} /></td>
               <td className="p-1.5"><Input aria-label={`${priceLabel} ligne ${i + 1}`} inputMode="decimal" className="h-8 text-xs text-right"
-                value={l.unitPrice} onChange={(e) => set(i, { unitPrice: e.target.value })} /></td>
-              <td className="p-2 text-right tabular-nums">{fmt(lineAmount(l))}</td>
+                value={l.unitPrice} onChange={(e) => set(i, manualPrice(e.target.value, priceContext?.currency))} /></td>
+              <td className="p-2 text-right tabular-nums">{fmt(lineAmountText(l, foreign))}</td>
               <td className="p-1">
                 <Button type="button" variant="ghost" size="sm" className="h-7 px-2" aria-label={`Retirer la ligne ${i + 1}`}
                   disabled={lines.length === 1} onClick={() => onChange(lines.filter((_, j) => j !== i))}>
@@ -65,13 +78,13 @@ export function DocumentLinesEditor({ lines, onChange, priceLabel = "Prix unitai
                 <Plus className="w-3 h-3" /> Ajouter une ligne
               </Button>
             </td>
-            <td className="p-2 text-right tabular-nums text-muted-foreground" data-testid="doc-footer-quantity">{fmt(footer.totalQuantity)}</td>
+            <td className="p-2 text-right tabular-nums text-muted-foreground" data-testid="doc-footer-quantity">{fmt(footer.totalQuantityText)}</td>
             <td className="p-2 text-right font-medium">Total ({footer.lineCount} ligne{footer.lineCount > 1 ? "s" : ""})</td>
-            <td className="p-2 text-right tabular-nums font-semibold" data-testid="doc-footer-total">{fmt(footer.total)}</td>
+            <td className="p-2 text-right tabular-nums font-semibold" data-testid="doc-footer-total">{fmt(footer.totalText)}</td>
             <td />
           </tr>
         </tfoot>
-      </table>
+      </Table>
     </div>
   );
 }

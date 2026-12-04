@@ -1,3 +1,5 @@
+import { appConfirm } from "@/lib/app-dialogs";
+import { Table } from "@/components/ui/table";
 import { useId, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -89,7 +91,7 @@ export function ApprovalThresholdsEditor({ kind }: { kind: Kind }) {
         return (
           <div key={g} className="space-y-1">
             <h4 className="text-xs font-medium">{DOC_LABEL[g]}</h4>
-            <table className="w-full text-xs">
+            <Table aria-label="Niveaux et seuils d’approbation" className="w-full text-xs min-w-[28rem]">
               <thead><tr className="text-muted-foreground border-b border-border"><th className="text-left py-1">Niveau</th><th className="text-right">Plafond</th><th className="text-left pl-3">Approbateur</th><th className="text-right">Délai cible (h)</th><th /></tr></thead>
               <tbody>
                 {list.length === 0 && <tr><td colSpan={5} className="py-2 text-muted-foreground">Aucun seuil : un seul niveau L1.</td></tr>}
@@ -98,11 +100,11 @@ export function ApprovalThresholdsEditor({ kind }: { kind: Kind }) {
                     <td className="py-1.5">{r.level}</td><td className="text-right tabular-nums">{r.max_amount == null ? "Sans plafond" : fmt(Number(r.max_amount))}</td>
                     <td className="pl-3">{r.approver}</td><td className="text-right tabular-nums">{r.sla_hours}</td>
                     <td className="text-right">{can && <Button size="icon" variant="ghost" className="h-7 w-7" aria-label={`Supprimer le niveau ${r.level}`} disabled={remove.isPending}
-                      onClick={() => { if (window.confirm(`Supprimer le niveau ${r.level} ?`)) remove.mutate(r.id); }}><Trash2 className="w-3.5 h-3.5" /></Button>}</td>
+                      onClick={async () => { if ((await appConfirm(`Supprimer le niveau ${r.level} ?`))) remove.mutate(r.id); }}><Trash2 className="w-3.5 h-3.5" /></Button>}</td>
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </Table>
           </div>
         );
       })}
@@ -114,13 +116,13 @@ export function ApprovalThresholdsEditor({ kind }: { kind: Kind }) {
                 {c.docTypes.map((d) => <option key={d} value={d}>{DOC_LABEL[d]}</option>)}</select></div>
           )}
           <div className="space-y-1"><label htmlFor={ids.level} className="text-[11px] text-muted-foreground">Niveau</label>
-            <Input id={ids.level} className="h-8 w-40 text-xs" placeholder="L1 — Responsable" value={n.level} onChange={(e) => setN({ ...n, level: e.target.value })} /></div>
+            <Input id={ids.level} className="h-8 w-40 text-xs max-w-full" placeholder="L1 — Responsable" value={n.level} onChange={(e) => setN({ ...n, level: e.target.value })} /></div>
           <div className="space-y-1"><label htmlFor={ids.max} className="text-[11px] text-muted-foreground">Plafond (vide = sans)</label>
-            <Input id={ids.max} inputMode="decimal" className="h-8 w-32 text-xs text-right" value={n.max} onChange={(e) => setN({ ...n, max: e.target.value })} /></div>
+            <Input id={ids.max} inputMode="decimal" className="h-8 w-32 text-xs text-right max-w-full" value={n.max} onChange={(e) => setN({ ...n, max: e.target.value })} /></div>
           <div className="space-y-1"><label htmlFor={ids.approver} className="text-[11px] text-muted-foreground">Approbateur</label>
-            <Input id={ids.approver} className="h-8 w-44 text-xs" placeholder="Directeur financier" value={n.approver} onChange={(e) => setN({ ...n, approver: e.target.value })} /></div>
+            <Input id={ids.approver} className="h-8 w-44 text-xs max-w-full" placeholder="Directeur financier" value={n.approver} onChange={(e) => setN({ ...n, approver: e.target.value })} /></div>
           <div className="space-y-1"><label htmlFor={ids.sla} className="text-[11px] text-muted-foreground">Délai cible (h)</label>
-            <Input id={ids.sla} type="number" min={1} className="h-8 w-20 text-xs" value={n.sla} onChange={(e) => setN({ ...n, sla: e.target.value })} /></div>
+            <Input id={ids.sla} type="number" min={1} className="h-8 w-20 text-xs max-w-full" value={n.sla} onChange={(e) => setN({ ...n, sla: e.target.value })} /></div>
           <Button size="sm" className="h-8 text-xs gap-1" disabled={!n.level.trim() || !n.approver.trim() || Number(n.sla) < 1 || save.isPending}
             onClick={() => save.mutate({ doc_type: n.doc_type, level: n.level, approver: n.approver, max_amount: num(n.max), sla_hours: Number(n.sla) },
               { onSuccess: () => setN({ ...n, level: "", max: "", approver: "" }) })}><Plus className="w-3.5 h-3.5" /> Ajouter le niveau</Button>

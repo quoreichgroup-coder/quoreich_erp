@@ -75,7 +75,7 @@ test("Treasury close — successful close then idempotent re-click + audited", a
   await page.goto(`${BASE}/treasury/control`, { waitUntil: "domcontentloaded" });
 
   // Open the "Clôture de période" tab
-  await page.getByRole("button", { name: /Clôture de période/i }).click();
+  await page.getByRole("tab", { name: /Clôture de période/i }).click();
 
   const periodInput = page.getByTestId("treasury-close-period");
   await expect(periodInput).toBeVisible();

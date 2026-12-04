@@ -1,0 +1,68 @@
+{
+  "welcome": "Welcome to QERP",
+  "welcome_description": "Prepare your company to get started.",
+  "create_company": "Create a company",
+  "create_description": "A new organization with you as its administrator.",
+  "join_company": "Join a company",
+  "join_description": "Use the invitation code provided by your administrator.",
+  "join_help": "Your administrator creates this code in Settings → Roles and permissions → Invitations. It can only be used once.",
+  "join_code": "Invitation code",
+  "join_success": "Company joined!",
+  "loading": "Loading company setup…",
+  "progress": "Step {{step}} of {{total}}",
+  "steps_label": "Company setup steps",
+  "steps": {
+    "1": { "label": "Company", "title": "Create your company", "description": "Choose its name and confirm your administrator role." },
+    "2": { "label": "Identity", "title": "Company identity", "description": "Enter the information used on your documents. Fields marked with an asterisk are required." },
+    "3": { "label": "Preferences", "title": "Regional preferences", "description": "Choose your company’s base currency and regional formats." },
+    "4": { "label": "Review", "title": "Review and finish", "description": "Review your saved information before opening your workspace." }
+  },
+  "fields": {
+    "name": "Company name",
+    "legal_name": "Legal name",
+    "address": "Address",
+    "phone": "Phone",
+    "email": "Email",
+    "rccm": "RCCM / registration number",
+    "tax_id": "Tax identifier",
+    "bank_details": "Bank details",
+    "currency": "Base currency",
+    "language": "Default language",
+    "locale": "Regional formats",
+    "timezone": "Time zone",
+    "languages": "Languages available in the company"
+  },
+  "admin_confirmation": "I confirm that I am an administrator of this company.",
+  "company_name": "Company: {{name}}",
+  "optional_details": "Phone, email, registration number, tax identifier and bank details are optional and can be completed later in settings.",
+  "regional_help": "Base currency is independent of language and regional formats. Use an IANA time zone, such as Africa/Ouagadougou or UTC.",
+  "minimal_core": "Accounting, tax, payroll and stock are not activated automatically. Continue their business setup in the relevant modules.",
+  "not_provided": "Not provided",
+  "waiting": { "title": "Setup in progress", "description": "Wait for an administrator to finish setting up your company before accessing the workspace." },
+  "actions": {
+    "back": "Back", "choose": "Choose", "create": "Create and continue", "save": "Save and continue",
+    "complete": "Finish setup", "join": "Join", "retry": "Try again",
+    "edit_company": "Edit company", "edit_identity": "Edit identity", "edit_regional": "Edit preferences",
+    "back_summary": "Back to summary"
+  },
+  "validation": {
+    "name": "Company name is required.",
+    "confirmation": "Confirm your administrator role to continue.",
+    "legal_name": "Legal name is required.",
+    "address": "Address is required.",
+    "email": "Enter a valid email address.",
+    "currency": "Choose a valid base currency.",
+    "language": "Choose a language available for this company.",
+    "locale": "Choose supported regional formats.",
+    "timezone": "Choose a valid IANA time zone.",
+    "languages": "Selected languages must be allowed and include the default language."
+  },
+  "errors": {
+    "load": "Company setup could not be loaded. Try again.",
+    "save": "Saving failed. Your input has been kept: try again.",
+    "complete": "Company setup could not be completed. Try again.",
+    "create": "Company creation failed. Try again.",
+    "join": "The company could not be joined. Check the code and try again.",
+    "references": "Available preferences could not be loaded. Try again."
+  }
+}

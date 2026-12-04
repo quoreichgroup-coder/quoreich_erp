@@ -26,4 +26,8 @@ describe("mouvements de stock", () => {
     expect(validateAdjustment(ok, 10)).toBeNull();
     expect(validateAdjustment({ ...ok, reason: "" }, 10, false), "motif facultatif si la société le décide (V59)").toBeNull();
   });
+
+  it("respecte la permission de stock négatif configurée par la société", () => {
+    expect(validateAdjustment({ itemId: "i", quantity: -3, reason: "Écart" }, 1, true, true)).toBeNull();
+  });
 });

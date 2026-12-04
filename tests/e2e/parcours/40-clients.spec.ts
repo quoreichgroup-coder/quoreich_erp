@@ -1,3 +1,4 @@
+import { downloadDocumentPreview } from "../fixtures/document-preview";
 import { test, expect, type Page } from "@playwright/test";
 import { identifiants, RUN, surveiller, dernierToast } from "./outils";
 import { ligne } from "./champs";
@@ -12,7 +13,7 @@ test.skip(!identifiants(), "identifiants du compte de test absents");
 
 async function facturer(page: Page, client: string, lignes: [string, string, string, string?][]) {
   await page.goto("/receivables/transactions");
-  await page.getByRole("button", { name: /Créer facture/ }).click();
+  await page.getByRole("button", { name: /Nouvelle facture client/ }).click();
   const d = page.getByRole("dialog");
   await d.locator("select").first().selectOption({ label: client });
   for (let i = 0; i < lignes.length; i++) {
@@ -70,9 +71,9 @@ test("facture client à lignes → émission → encaissements par client", asyn
   obs.etape("détail de la facture : lignes, pied et écriture comptable");
   await f.click();
   const detail = page.getByRole("dialog", { name: `Facture ${numero}` });
-  await expect(detail.getByRole("region", { name: "Lignes" })).toContainText("Frais de déplacement");
-  await expect(detail.getByRole("region", { name: "Lignes" })).toContainText("10 %");
-  await expect(detail.getByRole("region", { name: "Pied" })).toContainText("168 000");
+  await expect(detail.getByRole("region", { name: "Lignes", exact: true })).toContainText("Frais de déplacement");
+  await expect(detail.getByRole("region", { name: "Lignes", exact: true })).toContainText("10 %");
+  await expect(detail.getByRole("region", { name: "Pied", exact: true })).toContainText("168 000");
   const ecriture = detail.getByTestId("journal-entry-preview");
   await expect(ecriture).toContainText("411");
   await expect(ecriture).toContainText("701");
@@ -92,7 +93,7 @@ test("facture client à lignes → émission → encaissements par client", asyn
 
   obs.etape("encaissement partiel depuis la facture (client et facture présélectionnés)");
   await ligne(page, numero).click();
-  await page.getByRole("dialog", { name: /^Facture / }).getByRole("button", { name: /Enregistrer paiement/ }).click();
+  await page.getByRole("dialog", { name: /^Facture / }).getByRole("button", { name: /Enregistrer un encaissement/ }).click();
   let p = page.getByRole("dialog", { name: "Encaissement client" });
   await expect(p.getByLabel(`Montant imputé ${numero}`)).toHaveValue("168000");
   await expect(p.getByText(numeroAutre), "facture d'un autre client absente").toHaveCount(0);
@@ -124,12 +125,12 @@ test("facture client à lignes → émission → encaissements par client", asyn
 
   obs.etape("facture soldée : plus d'encaissement proposé");
   await ligne(page, numero).click();
-  await expect(page.getByRole("dialog", { name: /^Facture / }).getByRole("button", { name: /Enregistrer paiement/ })).toHaveCount(0);
+  await expect(page.getByRole("dialog", { name: /^Facture / }).getByRole("button", { name: /Enregistrer un encaissement/ })).toHaveCount(0);
 
   // V42 : un encaissement ne se supprime pas ; il s'annule par contre-passation, avec un motif.
   obs.etape("annulation du second encaissement : contre-passation, facture de nouveau due");
   let panneau = page.getByRole("dialog", { name: `Facture ${numero}` });
-  const reglements = panneau.getByRole("region", { name: "Règlements" });
+  const reglements = panneau.getByRole("region", { name: "Règlements", exact: true });
   await expect(reglements.getByTestId("ar-payment-row")).toHaveCount(2);
   await reglements.getByTestId("ar-payment-row").filter({ hasText: `ENC-${RUN}-2` }).getByRole("button", { name: "Annuler" }).click();
   const a = page.getByRole("dialog", { name: /Annuler l'encaissement/ });
@@ -143,10 +144,10 @@ test("facture client à lignes → émission → encaissements par client", asyn
   await expect(ligne(page, numero)).toContainText("Partiellement réglée");
   await ligne(page, numero).click();
   panneau = page.getByRole("dialog", { name: `Facture ${numero}` });
-  await expect(panneau.getByRole("region", { name: "Règlements" }).getByTestId("ar-payment-row")).toHaveCount(3);
-  await expect(panneau.getByRole("region", { name: "Règlements" })).toContainText("Chèque impayé");
-  await expect(panneau.getByRole("region", { name: "Pied" })).toContainText("68 000");
-  await expect(panneau.getByRole("button", { name: /Enregistrer paiement/ }), "de nouveau encaissable").toBeVisible();
+  await expect(panneau.getByRole("region", { name: "Règlements", exact: true }).getByTestId("ar-payment-row")).toHaveCount(3);
+  await expect(panneau.getByRole("region", { name: "Règlements", exact: true })).toContainText("Chèque impayé");
+  await expect(panneau.getByRole("region", { name: "Pied", exact: true })).toContainText("68 000");
+  await expect(panneau.getByRole("button", { name: /Enregistrer un encaissement/ }), "de nouveau encaissable").toBeVisible();
 
   // V45 : la facture émise se corrige par un avoir lié, motivé, numéroté, imputé sur le reste dû.
   obs.etape("avoir partiel sur la ligne « Frais de déplacement »");
@@ -162,16 +163,15 @@ test("facture client à lignes → émission → encaissements par client", asyn
   await fermerPanneau(page);
   await ligne(page, numero).click();
   panneau = page.getByRole("dialog", { name: `Facture ${numero}` });
-  await expect(panneau.getByRole("region", { name: "Pied" }), "68 000 − 18 000").toContainText("50 000");
-  const avoirs = panneau.getByRole("region", { name: "Avoirs" });
+  await expect(panneau.getByRole("region", { name: "Pied", exact: true }), "68 000 − 18 000").toContainText("50 000");
+  const avoirs = panneau.getByRole("region", { name: "Avoirs", exact: true });
   await expect(avoirs.getByTestId("credit-note-row")).toHaveCount(1);
   await expect(avoirs).toContainText("Déplacement non effectué");
   await avoirs.getByTestId("credit-note-row").click();
   const vueAvoir = page.getByRole("dialog", { name: /^Avoir / });
-  await expect(vueAvoir.getByRole("region", { name: "Lignes" })).toContainText("Frais de déplacement");
-  await expect(vueAvoir.getByRole("region", { name: "Pied" })).toContainText("18 000");
-  const avoirPdf = page.waitForEvent("download");
-  await vueAvoir.getByTestId("btn-document-pdf").click();
+  await expect(vueAvoir.getByRole("region", { name: "Lignes", exact: true })).toContainText("Frais de déplacement");
+  await expect(vueAvoir.getByRole("region", { name: "Pied", exact: true })).toContainText("18 000");
+  const avoirPdf = downloadDocumentPreview(page, vueAvoir.getByTestId("btn-document-pdf")); // fichier du lien « Télécharger le PDF », pas celui du cadre d\'aperçu
   expect((await avoirPdf).suggestedFilename()).toMatch(/^avoir-.*\.pdf$/);
   await page.keyboard.press("Escape");
   await expect(vueAvoir).toBeHidden();
@@ -182,12 +182,11 @@ test("facture client à lignes → émission → encaissements par client", asyn
   await page.getByRole("button", { name: "Relevé de compte" }).click();
   const releve = page.getByRole("dialog", { name: "Relevé de compte client" });
   await releve.getByLabel("Client").selectOption({ label: client });
-  await expect(releve.getByRole("region", { name: "Lignes" })).toContainText(numero);
-  await expect(releve.getByRole("region", { name: "Lignes" })).toContainText("Annulation d'encaissement");
-  await expect(releve.getByRole("region", { name: "Lignes" })).toContainText("Avoir sur");
-  await expect(releve.getByRole("region", { name: "Pied" }), "168 000 − 100 000 − 68 000 + 68 000 − 18 000").toContainText("50 000");
-  const relevePdf = page.waitForEvent("download");
-  await releve.getByTestId("btn-document-pdf").click();
+  await expect(releve.getByRole("region", { name: "Lignes", exact: true })).toContainText(numero);
+  await expect(releve.getByRole("region", { name: "Lignes", exact: true })).toContainText("Annulation d'encaissement");
+  await expect(releve.getByRole("region", { name: "Lignes", exact: true })).toContainText("Avoir sur");
+  await expect(releve.getByRole("region", { name: "Pied", exact: true }), "168 000 − 100 000 − 68 000 + 68 000 − 18 000").toContainText("50 000");
+  const relevePdf = downloadDocumentPreview(page, releve.getByTestId("btn-document-pdf")); // fichier du lien « Télécharger le PDF », pas celui du cadre d\'aperçu
   expect((await relevePdf).suggestedFilename()).toMatch(/^releve-.*\.pdf$/);
   await page.keyboard.press("Escape");
 
@@ -200,8 +199,8 @@ test("facture client à lignes → émission → encaissements par client", asyn
   await expect(ecritures.filter({ hasText: "Avoir client" })).toHaveCount(1);
   await ecritures.filter({ hasText: "Facture client" }).click();
   const detailEcriture = page.getByRole("dialog", { name: /^Écriture VT-/ });
-  await expect(detailEcriture.getByRole("region", { name: "Lignes" })).toContainText("411");
-  await expect(detailEcriture.getByRole("region", { name: "Pied" })).toContainText("168 000");
+  await expect(detailEcriture.getByRole("region", { name: "Lignes", exact: true })).toContainText("411");
+  await expect(detailEcriture.getByRole("region", { name: "Pied", exact: true })).toContainText("168 000");
   await page.keyboard.press("Escape");
 
   // V49 : acompte reçu avant facture (banque / 4191), imputé sur la facture de l'autre client,
@@ -218,14 +217,14 @@ test("facture client à lignes → émission → encaissements par client", asyn
   await expect(acp).toBeHidden();
   await ligne(page, numeroAutre).click();
   const pAutre = page.getByRole("dialog", { name: `Facture ${numeroAutre}` });
-  const credits = pAutre.getByRole("region", { name: "Crédits du client" });
+  const credits = pAutre.getByRole("region", { name: "Crédits du client", exact: true });
   await expect(credits.getByTestId("invoice-credit-row")).toHaveCount(1);
   await credits.locator("input").fill("20000");
   await credits.getByRole("button", { name: "Imputer" }).click();
   testInfo.annotations.push({ type: "imputation", description: await dernierToast(page) });
-  await expect(pAutre.getByRole("region", { name: "Pied" }), "40 000 − 20 000").toContainText("20 000");
-  await expect(pAutre.getByRole("region", { name: "Règlements" })).toContainText("Acompte");
-  await pAutre.getByRole("button", { name: /Enregistrer paiement/ }).click();
+  await expect(pAutre.getByRole("region", { name: "Pied", exact: true }), "40 000 − 20 000").toContainText("20 000");
+  await expect(pAutre.getByRole("region", { name: "Règlements", exact: true })).toContainText("Acompte");
+  await pAutre.getByRole("button", { name: /Enregistrer un encaissement/ }).click();
   const enc = page.getByRole("dialog", { name: "Encaissement client" });
   await expect(enc.getByLabel(`Montant imputé ${numeroAutre}`)).toHaveValue("20000");
   await enc.getByLabel("Référence").fill(`ENC-${RUN}-AUTRE`);
@@ -239,7 +238,7 @@ test("facture client à lignes → émission → encaissements par client", asyn
   await expect(page.getByTestId("receipt-row").filter({ hasText: `ENC-${RUN}-AUTRE` })).toHaveCount(1);
   await expect(page.getByTestId("receipt-row").filter({ hasText: `ANNULATION ENC-${RUN}-2` }), "annulation listée").toHaveCount(1);
   await page.getByRole("tab", { name: "Acomptes et crédits" }).click();
-  const reliquat = page.getByRole("region", { name: "Acomptes et crédits clients" }).getByTestId("customer-credit-row").filter({ hasText: autre });
+  const reliquat = page.getByRole("region", { name: "Acomptes et crédits clients", exact: true }).getByTestId("customer-credit-row").filter({ hasText: autre });
   await expect(reliquat).toContainText("5 000");
   await reliquat.getByRole("button", { name: "Rembourser" }).click();
   const remb = page.getByRole("dialog", { name: /^Rembourser / });

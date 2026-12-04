@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/PageHeader";
 import { useMemo } from "react";
 import { PageShell } from "@/components/PageShell";
 import { Breadcrumb } from "@/components/Breadcrumb";
@@ -55,9 +56,10 @@ export default function CrmReporting() {
     <PageShell>
       <div className="space-y-3">
         <Breadcrumb items={[{ label: "CRM", href: "/crm" }, { label: "Rapports" }]} />
-        <GuidanceBanner title="Rapports CRM" description="Funnel commercial, prévisions pondérées, exports CSV/PDF gated par RBAC." />
+        <PageHeader title="Rapports CRM" />
+      <GuidanceBanner title="Rapports CRM" description="Funnel commercial, prévisions pondérées, exports CSV/PDF gated par RBAC." />
 
-        <div className="flex justify-end gap-2">
+        <div className="flex flex-wrap justify-end gap-2">
           <Button size="sm" variant="outline" className="h-8 text-xs" disabled={!perms.canExport} title={actionTooltip(perms, "export", "Exporter CSV")} onClick={exportCsv}>
             <Download className="w-3.5 h-3.5 mr-1" /> CSV
           </Button>
@@ -70,7 +72,7 @@ export default function CrmReporting() {
           <CardHeader className="py-2"><CardTitle className="text-xs">Funnel commercial</CardTitle></CardHeader>
           <CardContent>
             <div className="overflow-x-auto">
-            <Table className="min-w-[560px]">
+            <Table aria-label="Funnel commercial" className="min-w-[560px]">
               <TableHeader>
                 <TableRow>
                   <TableHead className="text-[11px]">Étape</TableHead>

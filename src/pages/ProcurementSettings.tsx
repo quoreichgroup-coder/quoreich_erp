@@ -1,4 +1,7 @@
-import { useState, useEffect } from "react";
+import { GlTransferPanel } from "@/components/GlTransferPanel";
+import { PageHeader } from "@/components/PageHeader";
+import { useState, useEffect, useRef } from "react";
+import { useBaseCurrency } from "@/hooks/use-exchange-rates";
 import { ApprovalThresholdsEditor } from "@/components/ApprovalThresholdsEditor";
 import { PageShell } from "@/components/PageShell";
 import { Breadcrumb } from "@/components/Breadcrumb";
@@ -10,9 +13,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Settings, BookOpen, Users, Tag, Link, Scale, Timer, ShieldCheck } from "lucide-react";
+import { Settings, BookOpen, Users, Tag, Link, Scale, Timer, ShieldCheck, Printer } from "lucide-react";
+import { PurchasePrintSettings } from "@/components/PurchasePrintSettings";
 import { ProcurementControlSettings } from "@/components/ProcurementControlSettings";
-import { cn } from "@/lib/utils";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ModulePostingSettings, PostingPendingNotice } from "@/components/AccountSets";
 import {
   useProcurementSettings,
@@ -27,12 +31,14 @@ const tabs = [
   { id: "sla", label: "Délais cibles", icon: Timer },
   { id: "approval", label: "Niveaux d'approbation", icon: Users },
   { id: "glposting", label: "Comptabilisation", icon: BookOpen },
+  { id: "printing", label: "Impression", icon: Printer },
 ];
 
 
 
 
 export default function ProcurementSettings() {
+  const base = useBaseCurrency();
   const [activeTab, setActiveTab] = useState("general");
   const { data: settings } = useProcurementSettings();
   const update = useUpdateProcurementSettings();
@@ -55,8 +61,11 @@ export default function ProcurementSettings() {
   const [colorCrit, setColorCrit] = useState<string>("#dc2626");
 
 
+  // Une seule copie par ligne de réglages : une relecture en arrière-plan n'efface pas une saisie en cours.
+  const loadedFor = useRef<string | null>(null);
   useEffect(() => {
-    if (settings) {
+    if (settings && loadedFor.current !== (settings.id ?? "row")) {
+      loadedFor.current = settings.id ?? "row";
       setTolPct(Number(settings.three_way_tolerance_pct ?? 2));
       setTolAmt(Number(settings.three_way_tolerance_amount ?? 5000));
       setReqPR(!!settings.require_pr_before_po);
@@ -109,22 +118,13 @@ export default function ProcurementSettings() {
       <Breadcrumb items={[{ label: "Finance" }, { label: "Approvisionnement", href: "/procurement" }, { label: "Paramètres" }]} />
       <GuidanceBanner title="Paramètres des achats" description="Tolérances 3-Way Match, niveaux d'approbation PR/PO, catégories de dépenses." />
 
-      <h1 className="text-lg font-semibold text-foreground mb-4">Paramètres des achats</h1>
+      <PageHeader title="Paramètres des achats" />
 
-      <div className="flex gap-1 border-b border-border mb-4">
-        {tabs.map(t => (
-          <button key={t.id} onClick={() => setActiveTab(t.id)}
-            className={cn("flex items-center gap-1.5 px-3 py-2 text-xs font-medium border-b-2 transition-colors",
-              activeTab === t.id ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground")}>
-            <t.icon className="w-3.5 h-3.5" />{t.label}
-          </button>
-        ))}
-      </div>
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="min-w-0 space-y-4"><TabsList aria-label="Sections des paramètres des achats" className="mb-4">{tabs.map(t => <TabsTrigger key={t.id} value={t.id} className="gap-1.5"><t.icon className="size-3.5" aria-hidden="true" />{t.label}</TabsTrigger>)}</TabsList>
 
-      {activeTab === "controls" && <ProcurementControlSettings />}
+      <TabsContent value="controls"><ProcurementControlSettings /></TabsContent>
 
-      {activeTab === "general" && (
-        <Card className="border-border max-w-2xl">
+      <TabsContent value="general"><Card className="border-border max-w-2xl">
           <CardHeader className="p-4 pb-2"><CardTitle className="text-sm">Règles de contrôle</CardTitle></CardHeader>
           <CardContent className="p-4 pt-0 space-y-3">
             <div className="flex items-center justify-between p-3 border border-border rounded">
@@ -143,60 +143,56 @@ export default function ProcurementSettings() {
             </div>
             <Button size="sm" onClick={save3WM} disabled={update.isPending}>Enregistrer</Button>
           </CardContent>
-        </Card>
-      )}
+        </Card></TabsContent>
 
-      {activeTab === "threeway" && (
-        <Card className="border-border max-w-xl">
+      <TabsContent value="threeway"><Card className="border-border max-w-xl">
           <CardHeader className="p-4 pb-2"><CardTitle className="text-sm">Tolérance 3-Way Match</CardTitle></CardHeader>
           <CardContent className="p-4 pt-0 space-y-3">
             <div>
               <Label className="text-xs">Tolérance (%)</Label>
-              <Input type="number" step="0.1" value={tolPct} onChange={(e) => setTolPct(Number(e.target.value))} className="h-8 text-xs" />
+              <Input aria-label="Tolérance (%)" type="number" step="0.1" value={tolPct} onChange={(e) => setTolPct(Number(e.target.value))} className="h-8 text-xs" />
             </div>
             <div>
-              <Label className="text-xs">Tolérance plancher (XOF)</Label>
-              <Input type="number" value={tolAmt} onChange={(e) => setTolAmt(Number(e.target.value))} className="h-8 text-xs" />
+              <Label className="text-xs">Tolérance plancher ({base})</Label>
+              <Input aria-label={`Tolérance plancher (${base})`} type="number" value={tolAmt} onChange={(e) => setTolAmt(Number(e.target.value))} className="h-8 text-xs" />
               <p className="text-[11px] text-muted-foreground mt-1">La tolérance appliquée = max(plancher, total × %).</p>
             </div>
             <Button size="sm" onClick={save3WM} disabled={update.isPending}>Enregistrer</Button>
           </CardContent>
-        </Card>
-      )}
+        </Card></TabsContent>
 
-      {activeTab === "sla" && (
-        <Card className="border-border max-w-3xl">
+      <TabsContent value="sla"><Card className="border-border max-w-3xl">
           <CardHeader className="p-4 pb-2"><CardTitle className="text-sm">Délais de traitement des achats</CardTitle></CardHeader>
           <CardContent className="p-4 pt-0 space-y-4">
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
               <div>
                 <Label className="text-xs">PR — cycle (h)</Label>
-                <Input type="number" min={1} value={slaPR} onChange={(e) => setSlaPR(Number(e.target.value))} className="h-8 text-xs" />
+                <Input aria-label="PR — cycle (h)" type="number" min={1} value={slaPR} onChange={(e) => setSlaPR(Number(e.target.value))} className="h-8 text-xs" />
               </div>
               <div>
                 <Label className="text-xs">PR → PO (h)</Label>
-                <Input type="number" min={1} value={slaPRPO} onChange={(e) => setSlaPRPO(Number(e.target.value))} className="h-8 text-xs" />
+                <Input aria-label="PR → PO (h)" type="number" min={1} value={slaPRPO} onChange={(e) => setSlaPRPO(Number(e.target.value))} className="h-8 text-xs" />
               </div>
               <div>
                 <Label className="text-xs">PO → GR (jours)</Label>
-                <Input type="number" min={1} value={slaPOGR} onChange={(e) => setSlaPOGR(Number(e.target.value))} className="h-8 text-xs" />
+                <Input aria-label="PO → GR (jours)" type="number" min={1} value={slaPOGR} onChange={(e) => setSlaPOGR(Number(e.target.value))} className="h-8 text-xs" />
               </div>
               <div>
                 <Label className="text-xs">GR → AP (jours)</Label>
-                <Input type="number" min={1} value={slaGRAP} onChange={(e) => setSlaGRAP(Number(e.target.value))} className="h-8 text-xs" />
+                <Input aria-label="GR → AP (jours)" type="number" min={1} value={slaGRAP} onChange={(e) => setSlaGRAP(Number(e.target.value))} className="h-8 text-xs" />
               </div>
             </div>
 
             <div className="border-t border-border pt-3">
               <p className="text-xs font-medium mb-2">Tolérances de coloration</p>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <Label className="text-xs">Seuil warning (% du SLA)</Label>
-                  <Input type="number" min={0} max={100} value={warnPct} onChange={(e) => setWarnPct(Number(e.target.value))} className="h-8 text-xs" />
+                  <Input aria-label="Seuil warning (% du SLA)" type="number" min={0} max={100} value={warnPct} onChange={(e) => setWarnPct(Number(e.target.value))} className="h-8 text-xs" />
                 </div>
                 <div>
                   <Label className="text-xs">Seuil critique (% du SLA)</Label>
-                  <Input type="number" min={0} max={200} value={critPct} onChange={(e) => setCritPct(Number(e.target.value))} className="h-8 text-xs" />
+                  <Input aria-label="Seuil critique (% du SLA)" type="number" min={0} max={200} value={critPct} onChange={(e) => setCritPct(Number(e.target.value))} className="h-8 text-xs" />
                 </div>
               </div>
               <p className="text-[11px] text-muted-foreground mt-1">
@@ -206,25 +202,25 @@ export default function ProcurementSettings() {
 
             <div className="border-t border-border pt-3">
               <p className="text-xs font-medium mb-2">Couleurs</p>
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <Label className="text-xs">OK</Label>
                   <div className="flex items-center gap-2">
-                    <Input type="color" value={colorOk} onChange={(e) => setColorOk(e.target.value)} className="h-8 w-12 p-1" />
+                    <Input aria-label="Couleur du statut OK" type="color" value={colorOk} onChange={(e) => setColorOk(e.target.value)} className="h-8 w-12 p-1" />
                     <span className="text-[11px] font-mono">{colorOk}</span>
                   </div>
                 </div>
                 <div>
                   <Label className="text-xs">Warning</Label>
                   <div className="flex items-center gap-2">
-                    <Input type="color" value={colorWarn} onChange={(e) => setColorWarn(e.target.value)} className="h-8 w-12 p-1" />
+                    <Input aria-label="Couleur du statut d’avertissement" type="color" value={colorWarn} onChange={(e) => setColorWarn(e.target.value)} className="h-8 w-12 p-1" />
                     <span className="text-[11px] font-mono">{colorWarn}</span>
                   </div>
                 </div>
                 <div>
                   <Label className="text-xs">Critique</Label>
                   <div className="flex items-center gap-2">
-                    <Input type="color" value={colorCrit} onChange={(e) => setColorCrit(e.target.value)} className="h-8 w-12 p-1" />
+                    <Input aria-label="Couleur du statut critique" type="color" value={colorCrit} onChange={(e) => setColorCrit(e.target.value)} className="h-8 w-12 p-1" />
                     <span className="text-[11px] font-mono">{colorCrit}</span>
                   </div>
                 </div>
@@ -233,14 +229,16 @@ export default function ProcurementSettings() {
 
             <Button size="sm" onClick={saveSLA} disabled={update.isPending}>Enregistrer SLA</Button>
           </CardContent>
-        </Card>
-      )}
+        </Card></TabsContent>
 
-      {activeTab === "approval" && <ApprovalThresholdsEditor kind="procurement" />}
+      <TabsContent value="approval"><ApprovalThresholdsEditor kind="procurement" /></TabsContent>
 
-      {activeTab === "glposting" && <ModulePostingSettings modules={["AP", "STK"]} kinds={["supplier", "item"]} />}
+      <TabsContent value="printing"><PurchasePrintSettings scope="procurement" /></TabsContent>
+
+      <TabsContent value="glposting"><div className="flex flex-col gap-4"><ModulePostingSettings modules={["AP", "STK"]} kinds={["supplier", "item"]} /><GlTransferPanel module="PURCHASING" /></div></TabsContent>
 
 
+    </Tabs>
     </PageShell>
   );
 }

@@ -57,7 +57,7 @@ test("service : commande liée au catalogue, modification, réception à 30 % pu
 
     obs.etape("service fait par un tiers");
     await page.goto("/procurement/settings");
-    await page.getByRole("button", { name: "Contrôles et suivi" }).click();
+    await page.getByRole("tab", { name: "Contrôles et suivi" }).click();
     const setting = page.getByRole("switch", { name: "Service fait attesté par une autre personne" });
     await expect(setting).toBeVisible();
     previousSecond = (await setting.getAttribute("aria-checked")) === "true";
@@ -90,7 +90,7 @@ test("service : commande liée au catalogue, modification, réception à 30 % pu
   } finally {
     await ctx.close();
     await page.goto("/procurement/settings");
-    await page.getByRole("button", { name: "Contrôles et suivi" }).click();
+    await page.getByRole("tab", { name: "Contrôles et suivi" }).click();
     const setting = page.getByRole("switch", { name: "Service fait attesté par une autre personne" });
     if ((await setting.getAttribute("aria-checked")) !== String(previousSecond)) await setting.click();
     await page.getByRole("button", { name: "Enregistrer", exact: true }).last().click();

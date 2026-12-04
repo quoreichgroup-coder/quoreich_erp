@@ -6,6 +6,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, type MobileTableColumn } from "@/components/ui/table";
 import { DocumentDetail, documentFileName } from "@/components/DocumentDetail";
+import { money, pct, qty, taxSummaryOf, withCode } from "@/lib/ar-invoice-print";
+import { useBaseCurrency } from "@/hooks/use-exchange-rates";
+import { useARGeneralSettings } from "@/hooks/use-ar-data";
 import {
   useARCreditNotes, useARInvoiceLines, useCreateARCreditNote, type ARCreditNote, type ARInvoice,
 } from "@/hooks/use-ar-data";
@@ -66,14 +69,14 @@ export function CreditNoteDialog({ inv, open, onClose, returnFocusRef }: { inv: 
             </p>
           ) : (
             <div className="space-y-2" data-testid="credit-lines">
-              <div className="flex justify-end">
+              <div className="flex flex-wrap justify-end">
                 <Button type="button" size="sm" variant="outline" className="h-7 text-[10px]"
                   onClick={() => setQtys(Object.fromEntries(rows.filter((l) => l.id && rest(l) > 0).map((l) => [l.id!, String(rest(l))])))}>
                   Tout créditer
                 </Button>
               </div>
-              <div role="region" aria-label="Lignes à créditer" tabIndex={0} className="overflow-x-auto rounded-md border border-border focus-visible:outline-2 focus-visible:outline-ring">
-              <table className="w-full min-w-[40rem] text-xs">
+              <div role="region" aria-label="Lignes à créditer" tabIndex={0} className="relative overflow-x-auto rounded-md border border-border focus-visible:outline-2 focus-visible:outline-ring">
+              <Table scrollContainer={false} aria-label="Avoir sur la facture" className="w-full min-w-[40rem] text-xs">
                 <thead><tr className="text-muted-foreground border-b border-border">
                   <th className="text-left py-1">Libellé</th><th className="text-right">P.U.</th><th className="text-right">Remise</th>
                   <th className="text-right">TVA</th><th className="text-right">Facturé</th><th className="text-right">Déjà crédité</th>
@@ -96,7 +99,7 @@ export function CreditNoteDialog({ inv, open, onClose, returnFocusRef }: { inv: 
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </Table>
               </div>
               <p className="text-xs text-right" data-testid="credit-preview">Montant HT crédité : <strong>{fmt(net)} XOF</strong> (TVA calculée par la base)</p>
             </div>
@@ -114,21 +117,27 @@ export function CreditNoteDialog({ inv, open, onClose, returnFocusRef }: { inv: 
 }
 
 export function CreditNoteView({ note, onClose, returnFocusRef }: { note: ARCreditNote | null; onClose: () => void; returnFocusRef?: RefObject<HTMLButtonElement | null> }) {
+  // Les hooks précèdent le retour anticipé (même ordre d'appel à chaque rendu).
+  const base = useBaseCurrency();
+  const { data: arSettings } = useARGeneralSettings();
   if (!note) return null;
   const title = `Avoir ${note.credit_note_number}`;
+  const discount = note.lines.some((l) => Number(l.discount_pct) > 0);
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
       <DialogContent returnFocusRef={returnFocusRef} className="max-w-3xl">
         <DialogHeader><DialogTitle className="text-sm">{title}</DialogTitle></DialogHeader>
         <DocumentDetail
           title={title} fileName={documentFileName(title)} attachments={{ docType: "ar_credit_note", docId: note.id }}
-          header={[["Client", note.customer_name], ["Facture d'origine", note.invoice_number], ["Date", note.credit_date], ["Motif", note.reason]]}
-          columns={[{ label: "Libellé" }, { label: "Qté", align: "right" }, { label: "P.U.", align: "right" }, { label: "Remise", align: "right" },
-            { label: "TVA", align: "right" }, { label: "Montant HT", align: "right" }]}
-          rows={note.lines.map((l) => [l.description, fmt(l.quantity), fmt(l.unit_price), l.discount_pct ? `${fmt(l.discount_pct)} %` : "",
-            l.tax_code ?? "—", fmt(l.net_amount)])}
-          footer={[["Total HT", `${fmt(note.subtotal)} XOF`], ["TVA", `${fmt(note.tax_amount)} XOF`], ["Total TTC", `${fmt(note.total)} XOF`, true],
-            ["Imputé sur la facture", `${fmt(note.amount_allocated)} XOF`], ["Crédit client non imputé", `${fmt(note.total - note.amount_allocated)} XOF`]]}
+          header={[["Client", note.customer_name], ["Date de l'avoir", note.credit_date], ["Adresse du client", note.customer_address || "—"],
+            ["Facture d'origine", note.invoice_number], ["IFU / NIF du client", note.customer_tax_id || "—"], ["Motif", note.reason]]}
+          columns={[{ label: "Désignation" }, { label: "Qté", align: "right" }, { label: `P.U. HT (${base})`, align: "right" },
+            ...(discount ? [{ label: "Remise", align: "right" as const }] : []), { label: "TVA", align: "right" }, { label: `Montant HT (${base})`, align: "right" }]}
+          rows={note.lines.map((l) => [l.description, qty(l.quantity), money(l.unit_price, base), ...(discount ? [l.discount_pct ? pct(l.discount_pct) : ""] : []),
+            l.tax_rate != null ? pct(Number(l.tax_rate)) : (l.tax_code ?? "—"), money(l.net_amount, base)])}
+          print={{ currency: base, taxSummary: taxSummaryOf(note.lines, base), bankDetails: false, notes: arSettings?.print_credit_note_terms ?? null }}
+          footer={[["Total HT", withCode(note.subtotal, base)], ["TVA", withCode(note.tax_amount, base)], ["Total TTC", withCode(note.total, base), true],
+            ["Imputé sur la facture", withCode(note.amount_allocated, base)], ["Crédit client non imputé", withCode(note.total - note.amount_allocated, base)]]}
         />
       </DialogContent>
     </Dialog>

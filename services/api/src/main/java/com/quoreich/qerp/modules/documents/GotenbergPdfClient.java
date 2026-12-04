@@ -67,6 +67,7 @@ class GotenbergPdfClient {
         + "--" + boundary + "\r\nContent-Disposition: form-data; name=\"stages\"\r\n\r\n"
         + pdfAStages(language) + "\r\n"
         + "--" + boundary + "\r\nContent-Disposition: form-data; name=\"preferCssPageSize\"\r\n\r\ntrue\r\n"
+        + "--" + boundary + "\r\nContent-Disposition: form-data; name=\"printBackground\"\r\n\r\ntrue\r\n"
         + "--" + boundary + "--\r\n";
     var request = HttpRequest.newBuilder(endpoint).timeout(timeout)
         .header("Content-Type", "multipart/form-data; boundary=" + boundary)

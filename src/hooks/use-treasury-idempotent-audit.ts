@@ -1,3 +1,4 @@
+import { useTenantId } from "@/hooks/use-tenant";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { periodBounds } from "@/lib/treasury-close";
@@ -28,32 +29,17 @@ const PERIOD_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
  * surface them alongside `tenant_id`.
  */
 export function useTreasuryIdempotentAudit(limit = 50) {
+  const { data: tenantId } = useTenantId();
   return useQuery({
-    queryKey: ["treasury-idempotent-audit", limit],
+    queryKey: ["treasury-idempotent-audit", tenantId, limit],
+    enabled: !!tenantId,
+    retry: false,
     queryFn: async (): Promise<TreasuryIdempotentAuditRow[]> => {
       type Raw = Omit<TreasuryIdempotentAuditRow, "period" | "period_start" | "period_end">;
-      const { data, error } = isApiEnabled() ? { data: (await apiGet<Raw[]>("/api/v1/treasury/role-audit?action=period_close_idempotent")).slice(0, limit), error: null } : await (supabase as unknown as {
-        from: (t: string) => {
-          select: (s: string) => {
-            eq: (
-              c: string,
-              v: string,
-            ) => {
-              order: (
-                c: string,
-                o: { ascending: boolean },
-              ) => {
-                limit: (
-                  n: number,
-                ) => Promise<{ data: Raw[] | null; error: { message: string } | null }>;
-              };
-            };
-          };
-        };
-      })
+      const { data, error } = isApiEnabled() ? { data: (await apiGet<Raw[]>("/api/v1/treasury/role-audit?action=period_close_idempotent")).slice(0, limit), error: null } : await supabase
         .from("treasury_role_audit")
-        .select("id,tenant_id,actor_id,target_user_id,action,comment,created_at")
-        .eq("action", "period_close_idempotent")
+        .select("id,tenant_id,actor_id,target_user_id,action,comment,created_at").retry(false)
+        .eq("tenant_id", tenantId!).eq("action", "period_close_idempotent")
         .order("created_at", { ascending: false })
         .limit(limit);
       if (error) throw new Error(error.message);

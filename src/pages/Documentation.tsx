@@ -1,3 +1,6 @@
+import { PageHeader } from "@/components/PageHeader";
+import { Button } from "@/components/ui/button";
+import { Table } from "@/components/ui/table";
 import { useState, useEffect, useRef } from "react";
 import { PageShell } from "@/components/PageShell";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -159,14 +162,14 @@ const tocData: TocItem[] = [
 /* ── Helper: sub-page table for standardized modules ── */
 const SubPageTable = ({ routes }: { routes: { path: string; name: string; desc: string }[] }) => (
   <div className="rounded-lg border overflow-hidden">
-    <table className="w-full text-sm">
+    <Table aria-label="Documentation" className="w-full text-sm">
       <thead><tr className="bg-muted/50"><th className="text-left p-3 font-medium">Sous-page</th><th className="text-left p-3 font-medium">Route</th><th className="text-left p-3 font-medium">Contenu</th></tr></thead>
       <tbody className="divide-y">
         {routes.map(r => (
           <tr key={r.path}><td className="p-3 font-medium">{r.name}</td><td className="p-3"><code className="bg-muted px-1.5 py-0.5 rounded text-xs font-mono">{r.path}</code></td><td className="p-3 text-muted-foreground">{r.desc}</td></tr>
         ))}
       </tbody>
-    </table>
+    </Table>
   </div>
 );
 
@@ -186,7 +189,7 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
           <h3 className="text-lg font-semibold mb-3">Architecture standardisée</h3>
           <p className="text-muted-foreground mb-3">Tous les 10 modules métier suivent une architecture à <strong className="text-foreground">6 sous-pages</strong> :</p>
           <div className="rounded-lg border overflow-hidden">
-            <table className="w-full text-sm">
+            <Table aria-label="Documentation — 2" className="w-full text-sm">
               <thead><tr className="bg-muted/50"><th className="text-left p-3 font-medium">Sous-page</th><th className="text-left p-3 font-medium">Fonction</th></tr></thead>
               <tbody className="divide-y">
                 <tr><td className="p-3 font-medium">Dashboard</td><td className="p-3 text-muted-foreground">KPIs, graphiques, alertes proactives, résumé exécutif</td></tr>
@@ -196,13 +199,13 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
                 <tr><td className="p-3 font-medium">Control</td><td className="p-3 text-muted-foreground">Alertes, contrôles de conformité, rapprochement GL, SoD</td></tr>
                 <tr><td className="p-3 font-medium">Settings</td><td className="p-3 text-muted-foreground">Configuration du module, seuils, mapping GL</td></tr>
               </tbody>
-            </table>
+            </Table>
           </div>
         </div>
         <div id="profils-utilisateurs">
           <h3 className="text-lg font-semibold mb-3">Profils utilisateurs</h3>
           <div className="rounded-lg border overflow-hidden">
-            <table className="w-full text-sm">
+            <Table aria-label="Documentation — 3" className="w-full text-sm">
               <thead><tr className="bg-muted/50"><th className="text-left p-3 font-medium">Rôle</th><th className="text-left p-3 font-medium">Modules principaux</th></tr></thead>
               <tbody className="divide-y">
                 <tr><td className="p-3">CFO / Directeur Financier</td><td className="p-3 text-muted-foreground">Dashboard Global, Reporting, Trésorerie, Risques</td></tr>
@@ -215,7 +218,7 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
                 <tr><td className="p-3">Responsable Achats</td><td className="p-3 text-muted-foreground">Procurement, Contrats fournisseurs</td></tr>
                 <tr><td className="p-3">Administrateur</td><td className="p-3 text-muted-foreground">Administration, Workflow, Permissions, Module Manager</td></tr>
               </tbody>
-            </table>
+            </Table>
           </div>
         </div>
       </div>
@@ -280,7 +283,7 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
         <div id="vue-densemble">
           <h3 className="text-lg font-semibold mb-3">Vue d'ensemble</h3>
           <div className="rounded-lg border overflow-hidden">
-            <table className="w-full text-sm">
+            <Table aria-label="Documentation — 4" className="w-full text-sm">
               <thead><tr className="bg-muted/50"><th className="text-left p-3 font-medium">KPI</th><th className="text-left p-3 font-medium">Signification</th><th className="text-left p-3 font-medium">Interprétation</th></tr></thead>
               <tbody className="divide-y">
                 <tr><td className="p-3 font-medium">Cash Position</td><td className="p-3 text-muted-foreground">Trésorerie consolidée</td><td className="p-3 text-muted-foreground">Baisse → analyse de trésorerie</td></tr>
@@ -290,7 +293,7 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
                 <tr><td className="p-3 font-medium">EBITDA</td><td className="p-3 text-muted-foreground">Résultat d'exploitation</td><td className="p-3 text-muted-foreground">Tendance haussière = positif</td></tr>
                 <tr><td className="p-3 font-medium">Ratio d'endettement</td><td className="p-3 text-muted-foreground">Dette / Actifs totaux</td><td className="p-3 text-muted-foreground">&lt; 50% sain, &gt; 70% risque</td></tr>
               </tbody>
-            </table>
+            </Table>
           </div>
         </div>
         <div id="score-de-risque">
@@ -300,17 +303,17 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
             <li>Niveau de liquidité</li><li>Vieillissement des créances</li><li>Conformité réglementaire</li><li>Tendance des flux de trésorerie</li>
           </ul>
           <div className="flex gap-4 mt-3">
-            <span className="inline-flex items-center gap-1.5 text-sm"><span className="w-3 h-3 rounded-full bg-green-500" /> Faible (0–30)</span>
-            <span className="inline-flex items-center gap-1.5 text-sm"><span className="w-3 h-3 rounded-full bg-yellow-500" /> Modéré (31–60)</span>
-            <span className="inline-flex items-center gap-1.5 text-sm"><span className="w-3 h-3 rounded-full bg-red-500" /> Élevé (61–100)</span>
+            <span className="inline-flex items-center gap-1.5 text-sm"><span className="w-3 h-3 rounded-full bg-success" /> Faible (0–30)</span>
+            <span className="inline-flex items-center gap-1.5 text-sm"><span className="w-3 h-3 rounded-full bg-warning" /> Modéré (31–60)</span>
+            <span className="inline-flex items-center gap-1.5 text-sm"><span className="w-3 h-3 rounded-full bg-destructive" /> Élevé (61–100)</span>
           </div>
         </div>
         <div id="alertes-critiques">
           <h3 className="text-lg font-semibold mb-3">Alertes critiques</h3>
           <div className="space-y-2">
-            {[{ level: "Critical", color: "bg-red-500/10 border-red-500/30 text-red-700 dark:text-red-400", desc: "Action immédiate requise" },
-              { level: "Warning", color: "bg-yellow-500/10 border-yellow-500/30 text-yellow-700 dark:text-yellow-400", desc: "Surveillance nécessaire" },
-              { level: "Info", color: "bg-blue-500/10 border-blue-500/30 text-blue-700 dark:text-blue-400", desc: "Information à noter" },
+            {[{ level: "Critical", color: "bg-destructive/10 border-destructive/30 text-destructive", desc: "Action immédiate requise" },
+              { level: "Warning", color: "bg-warning/10 border-warning/30 text-warning", desc: "Surveillance nécessaire" },
+              { level: "Info", color: "bg-info/10 border-info/30 text-info", desc: "Information à noter" },
             ].map(a => (
               <div key={a.level} className={cn("rounded-lg border px-4 py-2.5 text-sm", a.color)}>
                 <strong>{a.level}</strong> — {a.desc}
@@ -322,7 +325,7 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
           <h3 className="text-lg font-semibold mb-3">GL Posting Engine — Vue consolidée</h3>
           <p className="text-muted-foreground mb-3">Le CFO Dashboard intègre un tableau consolidé du moteur de posting GL :</p>
           <div className="rounded-lg border overflow-hidden mb-3">
-            <table className="w-full text-sm">
+            <Table aria-label="Documentation — 5" className="w-full text-sm">
               <thead><tr className="bg-muted/50"><th className="text-left p-3 font-medium">Colonne</th><th className="text-left p-3 font-medium">Contenu</th></tr></thead>
               <tbody className="divide-y">
                 <tr><td className="p-3 font-medium">Module</td><td className="p-3 text-muted-foreground">Module source (AR, AP, Treasury, Assets, Budget, Projects, Procurement)</td></tr>
@@ -330,7 +333,7 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
                 <tr><td className="p-3 font-medium">Posted</td><td className="p-3 text-muted-foreground">Nombre de lots postés au GL</td></tr>
                 <tr><td className="p-3 font-medium">Total Posted (XOF)</td><td className="p-3 text-muted-foreground">Montant total posté en devise de base</td></tr>
               </tbody>
-            </table>
+            </Table>
           </div>
           <div className="space-y-2 text-sm text-muted-foreground">
             <p><strong className="text-foreground">Post All Pending</strong> — Bouton vert permettant de poster tous les lots en attente. Dialogue de confirmation avec montants détaillés.</p>
@@ -341,7 +344,7 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
           <h3 className="text-lg font-semibold mb-3">Audit Trail GL</h3>
           <p className="text-muted-foreground mb-3">Journal immutable sécurisé par <strong className="text-foreground">chaîne de hachage SHA-256</strong> :</p>
           <div className="rounded-lg border overflow-hidden mb-3">
-            <table className="w-full text-sm">
+            <Table aria-label="Documentation — 6" className="w-full text-sm">
               <thead><tr className="bg-muted/50"><th className="text-left p-3 font-medium">Champ</th><th className="text-left p-3 font-medium">Description</th></tr></thead>
               <tbody className="divide-y">
                 <tr><td className="p-3 font-medium">Timestamp</td><td className="p-3 text-muted-foreground">Date et heure de l'action</td></tr>
@@ -350,9 +353,9 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
                 <tr><td className="p-3 font-medium">User</td><td className="p-3 text-muted-foreground">Utilisateur ayant effectué l'action</td></tr>
                 <tr><td className="p-3 font-medium">Hash Chain</td><td className="p-3 text-muted-foreground">Hash SHA-256 courant + référence au hash précédent</td></tr>
               </tbody>
-            </table>
+            </Table>
           </div>
-          <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 px-4 py-3 text-sm">
+          <div className="rounded-lg border border-warning/30 bg-warning/5 px-4 py-3 text-sm">
             <strong className="text-foreground">Rollback</strong> — Les lots postés peuvent être annulés via le bouton ↩. Un dialogue de confirmation crée des écritures compensatoires au GL. L'action est elle-même auditée.
           </div>
         </div>
@@ -379,9 +382,9 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
         <div id="ar-aging">
           <h3 className="text-lg font-semibold mb-3">4.3 Aging Analysis</h3>
           <div className="flex flex-col gap-1.5 text-sm text-muted-foreground">
-            <span className="flex items-center gap-2"><span className="w-3 h-3 rounded-full bg-green-500" /> Courant (dans les délais)</span>
-            <span className="flex items-center gap-2"><span className="w-3 h-3 rounded-full bg-yellow-500" /> Retard modéré (1–60 jours)</span>
-            <span className="flex items-center gap-2"><span className="w-3 h-3 rounded-full bg-red-500" /> Retard critique (60+ jours)</span>
+            <span className="flex items-center gap-2"><span className="w-3 h-3 rounded-full bg-success" /> Courant (dans les délais)</span>
+            <span className="flex items-center gap-2"><span className="w-3 h-3 rounded-full bg-warning" /> Retard modéré (1–60 jours)</span>
+            <span className="flex items-center gap-2"><span className="w-3 h-3 rounded-full bg-destructive" /> Retard critique (60+ jours)</span>
           </div>
         </div>
         <div id="ar-reporting"><h3 className="text-lg font-semibold mb-2">4.4 Reporting</h3><p className="text-muted-foreground">Rapports analytiques : aging détaillé, performance des collecteurs, tendances mensuelles.</p></div>
@@ -398,21 +401,21 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
         <div id="ap-transactions">
           <h3 className="text-lg font-semibold mb-3">5.2 Transactions</h3>
           <div className="rounded-lg border overflow-hidden">
-            <table className="w-full text-sm">
+            <Table aria-label="Documentation — 7" className="w-full text-sm">
               <thead><tr className="bg-muted/50"><th className="text-left p-3 font-medium">Type</th><th className="text-left p-3 font-medium">Valeurs</th></tr></thead>
               <tbody className="divide-y">
                 <tr><td className="p-3">Statut de paiement</td><td className="p-3 text-muted-foreground">Pending, Partial, Paid</td></tr>
                 <tr><td className="p-3">Statut d'approbation</td><td className="p-3 text-muted-foreground">Pending Approval, Approved, Blocked</td></tr>
               </tbody>
-            </table>
+            </Table>
           </div>
         </div>
         <div id="ap-payment-planning">
           <h3 className="text-lg font-semibold mb-3">5.3 Payment Planning</h3>
           <div className="grid grid-cols-2 gap-2">
-            {[{ p: "Critical", d: "Paiement urgent", c: "border-red-500/30 bg-red-500/5" },
-              { p: "High", d: "Échéance proche", c: "border-orange-500/30 bg-orange-500/5" },
-              { p: "Normal", d: "Échéance standard", c: "border-blue-500/30 bg-blue-500/5" },
+            {[{ p: "Critical", d: "Paiement urgent", c: "border-destructive/30 bg-destructive/5" },
+              { p: "High", d: "Échéance proche", c: "border-warning/30 bg-warning/5" },
+              { p: "Normal", d: "Échéance standard", c: "border-info/30 bg-info/5" },
               { p: "Low", d: "Reportable", c: "border-muted bg-muted/30" },
             ].map(x => (
               <div key={x.p} className={cn("rounded-lg border p-3", x.c)}>
@@ -436,14 +439,14 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
           <h3 className="text-lg font-semibold mb-3">6.1 Dashboard / Écritures</h3>
           <p className="text-muted-foreground mb-3">Accès : <code className="bg-muted px-1.5 py-0.5 rounded text-xs font-mono">/journal</code></p>
           <div className="flex gap-3">
-            <span className="inline-flex items-center gap-1.5 text-sm rounded-full px-3 py-1 bg-green-500/10 text-green-700 dark:text-green-400 border border-green-500/30">Balanced</span>
-            <span className="inline-flex items-center gap-1.5 text-sm rounded-full px-3 py-1 bg-red-500/10 text-red-700 dark:text-red-400 border border-red-500/30">Unbalanced</span>
+            <span className="inline-flex items-center gap-1.5 text-sm rounded-full px-3 py-1 bg-success/10 text-success dark:text-success border border-success/30">Balanced</span>
+            <span className="inline-flex items-center gap-1.5 text-sm rounded-full px-3 py-1 bg-destructive/10 text-destructive border border-destructive/30">Unbalanced</span>
           </div>
         </div>
         <div id="gl-transactions"><h3 className="text-lg font-semibold mb-2">6.2 Transactions</h3><p className="text-muted-foreground">Écritures manuelles et automatiques avec validation en temps réel.</p></div>
         <div id="gl-master-data">
           <h3 className="text-lg font-semibold mb-3">6.3 Plan comptable (Master Data)</h3>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
             {[{ t: "Arbre hiérarchique", d: "Actifs, Passifs, Capitaux propres, Produits, Charges" },
               { t: "Tableau de détail", d: "Code, Nom, Type, Compte parent, Devise, Statut" },
               { t: "Configuration", d: "Saisies manuelles, TVA, Centre de coût, Département" },
@@ -509,7 +512,7 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
         <div id="assets-master-data">
           <h3 className="text-lg font-semibold mb-3">8.3 Master Data</h3>
           <div className="rounded-lg border overflow-hidden">
-            <table className="w-full text-sm">
+            <Table aria-label="Documentation — 8" className="w-full text-sm">
               <thead><tr className="bg-muted/50"><th className="text-left p-3 font-medium">Champ</th><th className="text-left p-3 font-medium">Description</th></tr></thead>
               <tbody className="divide-y">
                 <tr><td className="p-3 font-medium">Code</td><td className="p-3 text-muted-foreground">Identifiant unique (FA-001)</td></tr>
@@ -518,7 +521,7 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
                 <tr><td className="p-3 font-medium">VNC</td><td className="p-3 text-muted-foreground">Coût − Amortissement cumulé</td></tr>
                 <tr><td className="p-3 font-medium">Statut</td><td className="p-3 text-muted-foreground">Active, Fully Depreciated, Disposed, Under Maintenance</td></tr>
               </tbody>
-            </table>
+            </Table>
           </div>
         </div>
         <div id="assets-reporting">
@@ -554,7 +557,7 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
         <div id="budget-dashboard">
           <h3 className="text-lg font-semibold mb-3">9.1 Dashboard</h3>
           <div className="rounded-lg border overflow-hidden">
-            <table className="w-full text-sm">
+            <Table aria-label="Documentation — 9" className="w-full text-sm">
               <thead><tr className="bg-muted/50"><th className="text-left p-3 font-medium">KPI</th><th className="text-left p-3 font-medium">Description</th></tr></thead>
               <tbody className="divide-y">
                 <tr><td className="p-3 font-medium">Budget Total</td><td className="p-3 text-muted-foreground">Montant total budgété pour la période</td></tr>
@@ -562,7 +565,7 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
                 <tr><td className="p-3 font-medium">Écart Net</td><td className="p-3 text-muted-foreground">Différence budget − réalisé</td></tr>
                 <tr><td className="p-3 font-medium">Utilisation</td><td className="p-3 text-muted-foreground">Pourcentage du budget consommé</td></tr>
               </tbody>
-            </table>
+            </Table>
           </div>
         </div>
         <div id="budget-transactions"><h3 className="text-lg font-semibold mb-2">9.2 Transactions</h3><p className="text-muted-foreground">Écritures budgétaires, révisions, historique des modifications avec piste d'audit.</p></div>
@@ -602,7 +605,7 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
           <h3 className="text-lg font-semibold mb-3">10.3 Master Data & Kanban</h3>
           <p className="text-muted-foreground mb-3">Registre des projets avec Kanban board pour le suivi visuel.</p>
           <div className="rounded-lg border overflow-hidden">
-            <table className="w-full text-sm">
+            <Table aria-label="Documentation — 10" className="w-full text-sm">
               <thead><tr className="bg-muted/50"><th className="text-left p-3 font-medium">Colonne</th><th className="text-left p-3 font-medium">Description</th></tr></thead>
               <tbody className="divide-y">
                 <tr><td className="p-3 font-medium">Projet</td><td className="p-3 text-muted-foreground">Nom et identifiant</td></tr>
@@ -612,7 +615,7 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
                 <tr><td className="p-3 font-medium">Marge %</td><td className="p-3 text-muted-foreground">Pourcentage de marge</td></tr>
                 <tr><td className="p-3 font-medium">Statut</td><td className="p-3 text-muted-foreground">Active, Completed, On Hold</td></tr>
               </tbody>
-            </table>
+            </Table>
           </div>
         </div>
         <div id="project-reporting"><h3 className="text-lg font-semibold mb-2">10.4 Reporting & Gantt</h3><p className="text-muted-foreground">P&L par projet, Gantt timeline, analyse Labor vs Materials vs Overhead.</p></div>
@@ -638,7 +641,7 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
           <h3 className="text-lg font-semibold mb-3">11.2 Transactions & Workflow</h3>
           <p className="text-muted-foreground mb-3">Workflow d'approbation L1-L4 :</p>
           <div className="rounded-lg border overflow-hidden">
-            <table className="w-full text-sm">
+            <Table aria-label="Documentation — 11" className="w-full text-sm">
               <thead><tr className="bg-muted/50"><th className="text-left p-3 font-medium">Niveau</th><th className="text-left p-3 font-medium">Seuil</th><th className="text-left p-3 font-medium">Approbateur</th></tr></thead>
               <tbody className="divide-y">
                 <tr><td className="p-3 font-medium">L1</td><td className="p-3 text-muted-foreground">&lt; 5 000</td><td className="p-3 text-muted-foreground">Chef de département</td></tr>
@@ -646,7 +649,7 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
                 <tr><td className="p-3 font-medium">L3</td><td className="p-3 text-muted-foreground">25 000 – 100 000</td><td className="p-3 text-muted-foreground">CFO</td></tr>
                 <tr><td className="p-3 font-medium">L4</td><td className="p-3 text-muted-foreground">&gt; 100 000</td><td className="p-3 text-muted-foreground">Comité de direction</td></tr>
               </tbody>
-            </table>
+            </Table>
           </div>
         </div>
         <div id="procurement-master-data"><h3 className="text-lg font-semibold mb-2">11.3 Master Data</h3><p className="text-muted-foreground">Répertoire fournisseurs, contrats avec suivi d'utilisation, SLA monitoring.</p></div>
@@ -673,7 +676,7 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
         <div id="risk-master-data">
           <h3 className="text-lg font-semibold mb-3">12.3 Master Data</h3>
           <div className="rounded-lg border overflow-hidden">
-            <table className="w-full text-sm">
+            <Table aria-label="Documentation — 12" className="w-full text-sm">
               <thead><tr className="bg-muted/50"><th className="text-left p-3 font-medium">Colonne</th><th className="text-left p-3 font-medium">Description</th></tr></thead>
               <tbody className="divide-y">
                 <tr><td className="p-3 font-medium">Risque</td><td className="p-3 text-muted-foreground">Nom et description</td></tr>
@@ -683,7 +686,7 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
                 <tr><td className="p-3 font-medium">Score</td><td className="p-3 text-muted-foreground">Probabilité × Impact (0–100)</td></tr>
                 <tr><td className="p-3 font-medium">Propriétaire</td><td className="p-3 text-muted-foreground">Responsable de la mitigation</td></tr>
               </tbody>
-            </table>
+            </Table>
           </div>
         </div>
         <div id="risk-reporting"><h3 className="text-lg font-semibold mb-2">12.4 Reporting</h3><p className="text-muted-foreground">Évolution des scores, stress testing, rapports par catégorie et entité.</p></div>
@@ -712,8 +715,8 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
           <h3 className="text-lg font-semibold mb-3">13.5 Control</h3>
           <p className="text-muted-foreground mb-3">Registre des constats d'audit avec suivi de remédiation et détection SoD.</p>
           <div className="grid grid-cols-2 gap-2">
-            {[{ s: "Critical", c: "border-red-500/30 bg-red-500/5" }, { s: "High", c: "border-orange-500/30 bg-orange-500/5" },
-              { s: "Medium", c: "border-yellow-500/30 bg-yellow-500/5" }, { s: "Low", c: "border-blue-500/30 bg-blue-500/5" }].map(x => (
+            {[{ s: "Critical", c: "border-destructive/30 bg-destructive/5" }, { s: "High", c: "border-warning/30 bg-warning/5" },
+              { s: "Medium", c: "border-warning/30 bg-warning/5" }, { s: "Low", c: "border-info/30 bg-info/5" }].map(x => (
               <div key={x.s} className={cn("rounded-lg border p-2.5 text-center text-sm font-medium", x.c)}>{x.s}</div>
             ))}
           </div>
@@ -728,7 +731,7 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
       <div className="space-y-6">
         <p className="text-muted-foreground">Accès : <code className="bg-muted px-1.5 py-0.5 rounded text-xs font-mono">/reports</code></p>
         <div className="rounded-lg border overflow-hidden">
-          <table className="w-full text-sm">
+          <Table aria-label="Documentation — 13" className="w-full text-sm">
             <thead><tr className="bg-muted/50"><th className="text-left p-3 font-medium">Rapport</th><th className="text-left p-3 font-medium">Description</th></tr></thead>
             <tbody className="divide-y">
               <tr><td className="p-3 font-medium">Bilan</td><td className="p-3 text-muted-foreground">Actifs / Passifs / Capitaux propres avec comparatif N-1</td></tr>
@@ -736,7 +739,7 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
               <tr><td className="p-3 font-medium">Balance générale</td><td className="p-3 text-muted-foreground">Débit / Crédit avec indicateur d'équilibre</td></tr>
               <tr><td className="p-3 font-medium">Balance analytique</td><td className="p-3 text-muted-foreground">Par centre de coût, département, projet ou région</td></tr>
             </tbody>
-          </table>
+          </Table>
         </div>
         <p className="text-muted-foreground text-sm">
           Fonctionnalités : Filtres globaux, versioning (Actual/Budget/Forecast), consolidation multi-entité, export PDF/Excel/Print.
@@ -762,7 +765,7 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
         <div id="permissions">
           <h3 className="text-lg font-semibold mb-3">Matrice de permissions (RBAC)</h3>
           <div className="rounded-lg border overflow-hidden">
-            <table className="w-full text-sm">
+            <Table aria-label="Documentation — 14" className="w-full text-sm">
               <thead><tr className="bg-muted/50"><th className="text-left p-3 font-medium">Permission</th><th className="text-left p-3 font-medium">Description</th></tr></thead>
               <tbody className="divide-y">
                 <tr><td className="p-3 font-medium">Read</td><td className="p-3 text-muted-foreground">Consulter les données</td></tr>
@@ -772,7 +775,7 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
                 <tr><td className="p-3 font-medium">Delete</td><td className="p-3 text-muted-foreground">Supprimer (avec traçabilité)</td></tr>
                 <tr><td className="p-3 font-medium">Export</td><td className="p-3 text-muted-foreground">Exporter les données</td></tr>
               </tbody>
-            </table>
+            </Table>
           </div>
           <p className="text-muted-foreground mt-2 text-sm"><strong className="text-foreground">Détection SoD</strong> : Identification automatique des conflits de séparation des tâches.</p>
         </div>
@@ -795,7 +798,7 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
         <div id="license-management">
           <h3 className="text-lg font-semibold mb-3">Gestion des licences</h3>
           <div className="rounded-lg border overflow-hidden">
-            <table className="w-full text-sm">
+            <Table aria-label="Documentation — 15" className="w-full text-sm">
               <thead><tr className="bg-muted/50"><th className="text-left p-3 font-medium">Module</th><th className="text-left p-3 font-medium">Starter</th><th className="text-left p-3 font-medium">Professional</th><th className="text-left p-3 font-medium">Enterprise</th></tr></thead>
               <tbody className="divide-y">
                 <tr><td className="p-3">Grand Livre</td><td className="p-3">✅</td><td className="p-3">✅</td><td className="p-3">✅</td></tr>
@@ -809,7 +812,7 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
                 <tr><td className="p-3">Conformité</td><td className="p-3">❌</td><td className="p-3">❌</td><td className="p-3">✅</td></tr>
                 <tr><td className="p-3">Achats</td><td className="p-3">❌</td><td className="p-3">✅</td><td className="p-3">✅</td></tr>
               </tbody>
-            </table>
+            </Table>
           </div>
         </div>
         <div id="module-dependencies">
@@ -897,6 +900,7 @@ const Documentation = () => {
 
   return (
     <PageShell>
+      <PageHeader title="Documentation QERP" description="Retrouvez les repères et les procédures de votre application." />
       <div className="flex gap-8 max-w-7xl mx-auto">
         {/* ── Table of Contents (sticky sidebar) ── */}
         <aside className="hidden lg:block w-72 flex-shrink-0">
@@ -908,6 +912,7 @@ const Documentation = () => {
             <div className="relative mb-3">
               <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
               <Input
+                aria-label="Rechercher dans la documentation"
                 placeholder="Rechercher…"
                 value={tocSearch}
                 onChange={(e) => setTocSearch(e.target.value)}
@@ -918,7 +923,7 @@ const Documentation = () => {
               <nav className="space-y-0.5 pr-2">
                 {filterToc(tocData).map((item) => (
                   <div key={item.id}>
-                    <button
+                    <Button variant="ghost"
                       onClick={() => scrollToSection(item.id)}
                       className={cn(
                         "w-full text-left text-sm px-3 py-1.5 rounded-md transition-colors flex items-center gap-1.5",
@@ -929,13 +934,13 @@ const Documentation = () => {
                     >
                       <ChevronRight className={cn("h-3 w-3 transition-transform", activeSection === item.id && "rotate-90")} />
                       {item.title}
-                    </button>
+                    </Button>
                     {item.children && item.children.length > 0 && (
                       <div className="ml-5 space-y-0.5 mt-0.5">
                         {item.children
                           .filter(c => !tocSearch || c.title.toLowerCase().includes(tocSearch.toLowerCase()))
                           .map((child) => (
-                          <button
+                          <Button variant="ghost"
                             key={child.id}
                             onClick={() => scrollToSection(child.id)}
                             className={cn(
@@ -946,7 +951,7 @@ const Documentation = () => {
                             )}
                           >
                             {child.title}
-                          </button>
+                          </Button>
                         ))}
                       </div>
                     )}
@@ -958,13 +963,13 @@ const Documentation = () => {
               <a href="/docs" target="_blank" rel="noopener noreferrer" className="text-xs text-muted-foreground hover:text-primary flex items-center gap-1.5">
                 <ExternalLink className="h-3 w-3" /> Voir le Markdown source
               </a>
-              <p className="text-xs text-muted-foreground mt-2">QUOREICH ERP v4.0.0</p>
+              <p className="text-xs text-muted-foreground mt-2">QERP · Guide d’utilisation</p>
             </div>
           </div>
         </aside>
 
         {/* ── Content ── */}
-        <main className="flex-1 min-w-0">
+        <article className="flex-1 min-w-0">
           <div className="space-y-12 pb-24">
             {sections.map((section) => (
               <section
@@ -978,7 +983,7 @@ const Documentation = () => {
               </section>
             ))}
           </div>
-        </main>
+        </article>
       </div>
     </PageShell>
   );

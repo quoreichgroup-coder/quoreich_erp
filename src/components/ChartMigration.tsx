@@ -1,3 +1,4 @@
+import { Table } from "@/components/ui/table";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -133,7 +134,7 @@ export function ChartMigration() {
             </div>
           </div>
           <div className="overflow-x-auto max-h-[28rem] overflow-y-auto rounded-md border border-border">
-            <table className="w-full text-xs" data-testid="migration-plan">
+            <Table aria-label="— au" className="w-full text-xs" data-testid="migration-plan">
               <thead className="sticky top-0 bg-card"><tr className="text-muted-foreground border-b border-border">
                 <th className="text-left p-2">Compte source</th><th className="text-left">Compte cible</th><th className="text-left">Action</th><th className="text-right">Clé</th>
                 <th className="text-right">Solde</th><th className="text-right">Reclassé</th><th className="text-left pl-2">Rôles</th><th className="text-left">Anomalie</th>
@@ -145,21 +146,21 @@ export function ChartMigration() {
                   <td className="text-right tabular-nums">{p.balance != null ? fmt(p.balance) : ""}</td><td className="text-right tabular-nums">{p.moved != null ? fmt(p.moved) : ""}</td>
                   <td className="pl-2">{p.roles ?? ""}</td><td className={cn(p.problem && "text-destructive")}>{p.problem ?? ""}</td>
                 </tr>))}</tbody>
-            </table>
+            </Table>
           </div>
         </section>
       )}
 
       {migrations.length > 0 && (
         <section aria-label="Historique des migrations" className="card-elevated overflow-x-auto">
-          <table className="w-full text-xs">
+          <Table aria-label="— au" className="w-full text-xs">
             <thead><tr className="bg-muted/30 text-muted-foreground"><th className="text-left p-2">Simulée le</th><th className="text-left">Date de migration</th><th className="text-left">Motif</th><th className="text-left">État</th></tr></thead>
             <tbody>{migrations.map((m) => (
               <tr key={m.id} data-testid="migration-row" onClick={() => setSelected(m.id)} className={cn("border-t border-border/50 cursor-pointer hover:bg-muted/30", current?.id === m.id && "bg-primary/5")}>
-                <td className="p-2">{new Date(m.simulated_at).toLocaleString("fr-FR")}</td><td>{new Date(m.migration_date).toLocaleDateString("fr-FR")}</td><td>{m.reason}</td>
+                <td className="p-2">{new Date(m.simulated_at).toLocaleString("fr-FR")}</td><td><Button type="button" variant="link" className="h-auto min-h-11 max-w-full justify-start whitespace-normal p-0 text-left md:min-h-0 md:whitespace-nowrap" onClick={(event) => { event.stopPropagation(); setSelected(m.id); }}>{new Date(m.migration_date).toLocaleDateString("fr-FR")}</Button></td><td>{m.reason}</td>
                 <td><StatusBadge status={STATUS[m.status][0]} label={STATUS[m.status][1]} /></td>
               </tr>))}</tbody>
-          </table>
+          </Table>
         </section>
       )}
     </div>

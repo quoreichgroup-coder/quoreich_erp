@@ -132,28 +132,28 @@ export function ShipmentTracking({ file, canEdit }: { file: any; canEdit: boolea
               {t.detail && <span className="text-muted-foreground">{t.detail}</span>}
               {t.po_number && <span className="text-muted-foreground">· {t.po_number}</span>}
               <span className="text-[10px] text-muted-foreground">{ORIGIN[t.origin] ?? t.origin}</span>
-              {canEdit && eventId && <button type="button" aria-label={`Retirer ${t.label}`} onClick={() => remove.mutate(eventId)}><Trash2 className="w-3 h-3" /></button>}
+              {canEdit && eventId && <Button variant="ghost" type="button" aria-label={`Retirer ${t.label}`} onClick={() => remove.mutate(eventId)}><Trash2 className="w-3 h-3" /></Button>}
             </li>
           );
         })}
       </ol>
       {canEdit && (
         <>
-          <div className="flex flex-wrap items-end gap-2" data-testid="shipment-event-form">
+          <div className="grid grid-cols-1 sm:flex sm:flex-wrap sm:items-end gap-2" data-testid="shipment-event-form">
             <div className="space-y-1"><Label className="text-xs" htmlFor="ev-code">Étape</Label>
-              <select id="ev-code" className="h-8 px-2 rounded-md border border-input bg-background text-xs" value={f.code} onChange={(e) => setF((x) => ({ ...x, code: e.target.value }))}>
+              <select id="ev-code" className="min-w-0 max-w-full h-8 px-2 rounded-md border border-input bg-background text-xs w-full sm:w-auto" value={f.code} onChange={(e) => setF((x) => ({ ...x, code: e.target.value }))}>
                 <option value="">— Sélectionner —</option>{(codes.data ?? []).map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}</select></div>
             <div className="space-y-1"><Label className="text-xs" htmlFor="ev-kind">Nature</Label>
-              <select id="ev-kind" className="h-8 px-2 rounded-md border border-input bg-background text-xs" value={f.kind} onChange={(e) => setF((x) => ({ ...x, kind: e.target.value }))}>
+              <select id="ev-kind" className="min-w-0 max-w-full h-8 px-2 rounded-md border border-input bg-background text-xs w-full sm:w-auto" value={f.kind} onChange={(e) => setF((x) => ({ ...x, kind: e.target.value }))}>
                 {Object.entries(CLASS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div>
             <div className="space-y-1"><Label className="text-xs" htmlFor="ev-date">Date</Label>
-              <Input id="ev-date" type="date" className="h-8 text-xs w-36" value={f.date} onChange={(e) => setF((x) => ({ ...x, date: e.target.value }))} /></div>
+              <Input id="ev-date" type="date" className="h-8 text-xs w-full sm:w-36" value={f.date} onChange={(e) => setF((x) => ({ ...x, date: e.target.value }))} /></div>
             <div className="space-y-1"><Label className="text-xs" htmlFor="ev-location">Lieu (port, code UN/LOCODE)</Label>
-              <Input id="ev-location" className="h-8 text-xs w-32" value={f.location} onChange={(e) => setF((x) => ({ ...x, location: e.target.value }))} /></div>
+              <Input id="ev-location" className="h-8 text-xs w-full sm:w-32" value={f.location} onChange={(e) => setF((x) => ({ ...x, location: e.target.value }))} /></div>
             <div className="space-y-1"><Label className="text-xs" htmlFor="ev-vessel">Navire / vol</Label>
-              <Input id="ev-vessel" className="h-8 text-xs w-32" value={f.vessel} onChange={(e) => setF((x) => ({ ...x, vessel: e.target.value }))} /></div>
+              <Input id="ev-vessel" className="h-8 text-xs w-full sm:w-32" value={f.vessel} onChange={(e) => setF((x) => ({ ...x, vessel: e.target.value }))} /></div>
             <div className="space-y-1"><Label className="text-xs" htmlFor="ev-container">Conteneur</Label>
-              <Input id="ev-container" className="h-8 text-xs w-32 uppercase" placeholder="MSCU1234567" value={f.container} onChange={(e) => setF((x) => ({ ...x, container: e.target.value }))} /></div>
+              <Input id="ev-container" className="h-8 text-xs w-full sm:w-32 uppercase" placeholder="MSCU1234567" value={f.container} onChange={(e) => setF((x) => ({ ...x, container: e.target.value }))} /></div>
             <Button size="sm" className="h-8 text-xs" data-testid="shipment-event-add" disabled={!f.code || !f.date || add.isPending}
               onClick={() => add.mutate({ event_code: f.code, event_class: f.kind, event_at: f.date, location: f.location || null, vessel: f.vessel || null,
                 container_number: f.container.replace(/\s/g, "").toUpperCase() || null }, { onSuccess: () => setF((x) => ({ ...x, code: "", location: "" })) })}>Ajouter l'événement</Button>
@@ -168,7 +168,7 @@ export function ShipmentTracking({ file, canEdit }: { file: any; canEdit: boolea
                 <li key={r.line} className={cn(!r.event_code || !r.event_at ? "text-muted-foreground line-through" : "")}>
                   Ligne {r.line} : {r.event_at ?? "date ?"} — {(codes.data ?? []).find((c) => c.code === r.event_code)?.label ?? "étape non reconnue"} ({CLASS[r.event_class]}) · {r.raw}
                 </li>))}</ul>
-              <div className="flex gap-2">
+              <div className="flex gap-2 flex-wrap">
                 <Button size="sm" className="h-7 text-xs" disabled={recognised.length === 0 || importRows.isPending} onClick={() => importRows.mutate(recognised)} data-testid="shipment-import-confirm">
                   {importRows.isPending && <Loader2 className="w-3 h-3 mr-1 animate-spin" />}Importer {recognised.length} événement(s)</Button>
                 <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => setPreview(null)}>Annuler</Button>

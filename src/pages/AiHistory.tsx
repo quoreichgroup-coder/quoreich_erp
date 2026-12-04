@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/PageHeader";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { PageShell } from "@/components/PageShell";
@@ -133,7 +134,7 @@ export default function AiHistory() {
             </Button>
             <div className="flex items-center gap-2">
               <History className="w-6 h-6 text-primary" />
-              <h1 className="text-2xl font-semibold">Historique des analyses IA</h1>
+              <PageHeader className="mb-4" title={<>Historique des analyses IA</>} />
             </div>
             <p className="text-sm text-muted-foreground mt-1">
               Consultez toutes les exécutions manuelles et planifiées des analyses IA.
@@ -209,7 +210,7 @@ export default function AiHistory() {
             </div>
           </CardHeader>
           <CardContent>
-            <Table>
+            <Table aria-label="Historique des analyses IA">
               <TableHeader>
                 <TableRow>
                   <TableHead>Date</TableHead>

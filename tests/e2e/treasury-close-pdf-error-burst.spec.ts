@@ -47,15 +47,20 @@ test("Treasury close — repeated PDF failures keep UI usable and avoid excessiv
     };
   });
 
+  // Fenêtre haute : le message d'erreur, ancré en bas à droite, ne doit pas recouvrir le bouton PDF de l'historique
+  // pendant la rafale (sinon les clics suivants atteignent le message, pas le bouton).
+  await page.setViewportSize({ width: 1280, height: 1000 });
   await page.goto(`${BASE}/treasury/control`, { waitUntil: "domcontentloaded" });
-  await page.getByRole("button", { name: /Clôture de période/i }).click();
+  await page.getByRole("tab", { name: /Clôture de période/i }).click();
 
   const reportBtn = page.getByTestId(`treasury-close-report-${PERIOD}`);
   await expect(reportBtn).toBeVisible();
 
   const toast = page.getByText("Impossible de générer le rapport PDF", { exact: true });
   // Enchaîner les clics avant que le premier message puisse s'effacer.
-  await reportBtn.click({ clickCount: 5, delay: 12 });
+  // Cinq déclenchements rapprochés sur le bouton lui-même : la notification d'échec peut recouvrir
+  // sa position à l'écran, et un clic par coordonnées tomberait alors sur la notification.
+  for (let i = 0; i < 5; i++) await reportBtn.dispatchEvent("click");
   await expect.poll(() => page.evaluate(() => Reflect.get(window, "pdfFailureAttempts"))).toBe(5);
   await expect(toast).toHaveCount(1);
   await expect(toast).toBeVisible();

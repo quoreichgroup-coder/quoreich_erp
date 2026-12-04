@@ -73,7 +73,7 @@ test("client : créer, retrouver, modifier", async ({ page }, testInfo) => {
   await d.getByPlaceholder("Raison sociale ou nom").fill(nom);
   await d.getByPlaceholder("email@example.com").fill("client.beta@exemple.invalid");
   await d.getByPlaceholder("XX-2024-000").fill(`IFU-C-${RUN}`);
-  await d.getByRole("button", { name: "Create" }).click();
+  await d.getByRole("button", { name: "Créer le client" }).click();
   await expect(d).toBeHidden();
   testInfo.annotations.push({ type: "message", description: await dernierToast(page) });
 
@@ -83,8 +83,8 @@ test("client : créer, retrouver, modifier", async ({ page }, testInfo) => {
 
   obs.etape("modification");
   await ligne(page, nom).getByRole("button").first().click();
-  await page.getByRole("dialog").getByPlaceholder("City, Country").fill("Bobo-Dioulasso, Burkina Faso");
-  await page.getByRole("dialog").getByRole("button", { name: "Update" }).click();
+  await page.getByRole("dialog").getByPlaceholder("Ville, pays").fill("Bobo-Dioulasso, Burkina Faso");
+  await page.getByRole("dialog").getByRole("button", { name: "Enregistrer", exact: true }).click();
   await expect(page.getByRole("dialog")).toBeHidden();
 
   await obs.joindre(testInfo);

@@ -91,6 +91,7 @@ class ArDunningIT {
         + " ('" + T + "',1,7,'Rappel par e-mail','Bonjour {{customer_name}} — {{invoice_number}} : {{balance}} {{currency}}'),"
         + " ('" + T + "',2,30,'Lettre de relance','Courrier manuel'),"
         + " ('" + T + "',3,30,'Courriel final','Dernier rappel à {{customer_name}}');");
+    PostgresFixture.completeCompanyFixture(DATABASE, T);
     PostgresFixture.grantRoles(DATABASE, U, "admin", T);
 
     assertThat(asUser("SELECT count(*)::text FROM ar_dunning_candidates()")).isEqualTo("1");

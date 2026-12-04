@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { identifiants, RUN, surveiller, verifierSocieteE2E } from "./outils";
+import { confirmerAction, identifiants, RUN, surveiller, verifierSocieteE2E } from "./outils";
 
 /*
  * Achats internationaux, lot I2 (V129) : dossier d'importation ouvert pour le fournisseur d'une commande reçue (créée par
@@ -107,8 +107,8 @@ ${jour};Inspection;CIABJ;;
   await expect(detail.getByTestId("import-cost-row").filter({ hasText: "Droit de douane" })).toBeVisible();
 
   obs.etape("répartition dans le coût du stock");
-  page.once("dialog", (d) => d.accept());
   await detail.getByTestId("import-allocate").click();
+  await confirmerAction(page); // appConfirm : boîte de l'application, plus la fenêtre native du navigateur
   await expect(toast("Frais répartis dans le coût du stock")).toBeVisible();
   await expect(detail.getByTestId("import-file-allocations")).toBeVisible();
   await expect(detail.getByTestId("import-cost-form"), "dossier figé").toHaveCount(0);

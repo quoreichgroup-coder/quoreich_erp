@@ -1,4 +1,7 @@
+import { Table } from "@/components/ui/table";
+import { PageHeader } from "@/components/PageHeader";
 import { useMemo, useState } from "react";
+import { useBaseCurrency } from "@/hooks/use-exchange-rates";
 import { useQuery } from "@tanstack/react-query";
 import { PageShell } from "@/components/PageShell";
 import { Breadcrumb } from "@/components/Breadcrumb";
@@ -56,6 +59,7 @@ function useProcurementReportData() {
 }
 
 export default function ProcurementReporting() {
+  const base = useBaseCurrency();
   const [year, setYear] = useState(String(new Date().getFullYear()));
   const q = useProcurementReportData();
   const r = useMemo(() => {
@@ -76,7 +80,7 @@ export default function ProcurementReporting() {
       <Breadcrumb items={[{ label: "Achats et fournisseurs" }, { label: "Approvisionnement", href: "/procurement" }, { label: "Rapports" }]} />
       <GuidanceBanner title="Rapports d'approvisionnement" description="Dépenses engagées par fournisseur et par catégorie, commandes par mois, délai de livraison et ponctualité, calculés sur les commandes et réceptions de la société." />
       <div className="flex items-center justify-between gap-2 flex-wrap">
-        <h1 className="text-lg font-semibold text-foreground">Approvisionnement — Rapports</h1>
+        <PageHeader title="Approvisionnement — Rapports" />
         <div className="flex items-center gap-2">
           <label htmlFor="proc-year" className="text-xs text-muted-foreground">Exercice</label>
           <Input id="proc-year" className="h-8 w-24 text-xs" inputMode="numeric" value={year} onChange={(e) => setYear(e.target.value.replace(/\D/g, "").slice(0, 4))} />
@@ -88,7 +92,7 @@ export default function ProcurementReporting() {
         : r && (
           <>
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3" data-testid="procurement-report-kpis">
-              {[["Dépenses engagées", `${fmt(total)} XOF`], ["Commandes engagées", String(r.engaged.length)],
+              {[["Dépenses engagées", `${fmt(total)} ${base}`], ["Commandes engagées", String(r.engaged.length)],
                 ["Délai moyen de livraison", r.perf.averageLead == null ? "—" : `${fmt(r.perf.averageLead)} j`],
                 ["Livrées à la date promise", r.perf.onTimeRate == null ? "—" : `${fmt(r.perf.onTimeRate)} %`]].map(([l, v]) => (
                 <div key={l} className="bg-card border border-border rounded-lg p-3"><div className="text-[10px] uppercase tracking-wider text-muted-foreground">{l}</div><div className="text-lg font-semibold">{v}</div></div>
@@ -102,7 +106,7 @@ export default function ProcurementReporting() {
                   <ResponsiveContainer width="100%" height={240}>
                     <BarChart data={r.byMonth}><CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
                       <XAxis dataKey="label" tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" /><YAxis tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
-                      <Tooltip formatter={(v: number) => `${fmt(v)} XOF`} contentStyle={tip} /><Bar dataKey="amount" name="Montant" fill="hsl(var(--chart-1))" radius={[4, 4, 0, 0]} />
+                      <Tooltip formatter={(v: number) => `${fmt(v)} ${base}`} contentStyle={tip} /><Bar dataKey="amount" name="Montant" fill="hsl(var(--chart-1))" radius={[4, 4, 0, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
                 </CardContent>
@@ -124,41 +128,41 @@ export default function ProcurementReporting() {
 
             {([["Dépenses par fournisseur", "supplier", r.bySupplier, "Fournisseur"], ["Dépenses par catégorie de fournisseur", "category", r.byCategory, "Catégorie"]] as const).map(([title, key, rows, head]) => (
               <Card key={key} className="border-border">
-                <CardHeader className="p-4 pb-2 flex-row items-center justify-between space-y-0">
+                <CardHeader className="min-w-0 p-4 pb-2 items-start justify-between gap-3 space-y-0 sm:flex-row sm:flex-wrap sm:items-center">
                   <CardTitle className="text-sm">{title}</CardTitle>
                   <ExportButtons label={title} rows={rows.map((x) => ({ libelle: x.label, commandes: x.orders, montant: x.amount, part: x.pct }))}
                     columns={[{ key: "libelle", header: head }, { key: "commandes", header: "Commandes" }, { key: "montant", header: "Montant engagé" }, { key: "part", header: "Part (%)" }]}
                     filename={`depenses-${key === "supplier" ? "fournisseurs" : "categories"}-${year}`} />
                 </CardHeader>
                 <CardContent className="p-0">
-                  <table className="w-full text-xs" data-testid={`procurement-spend-${key}`}>
+                  <Table aria-label={title} className="w-full text-xs" data-testid={`procurement-spend-${key}`}>
                     <thead><tr className="bg-muted/30 text-muted-foreground"><th className="px-3 py-2 text-left">{head}</th><th className="text-right">Commandes</th><th className="text-right">Montant engagé</th><th className="text-right pr-3">Part</th></tr></thead>
                     <tbody>
                       {rows.length === 0 && <tr><td colSpan={4} className="p-6 text-center text-muted-foreground">Aucune commande engagée sur l'exercice.</td></tr>}
                       {rows.map((x) => <tr key={x.label} className="border-t border-border/50"><td className="px-3 py-1.5">{x.label}</td><td className="text-right tabular-nums">{x.orders}</td>
                         <td className="text-right tabular-nums">{fmt(x.amount)}</td><td className="text-right tabular-nums pr-3">{fmt(x.pct)} %</td></tr>)}
                     </tbody>
-                  </table>
+                  </Table>
                 </CardContent>
               </Card>
             ))}
 
             <Card className="border-border">
-              <CardHeader className="p-4 pb-2 flex-row items-center justify-between space-y-0">
+              <CardHeader className="min-w-0 p-4 pb-2 items-start justify-between gap-3 space-y-0 sm:flex-row sm:flex-wrap sm:items-center">
                 <CardTitle className="text-sm">Performance de livraison par fournisseur</CardTitle>
                 <ExportButtons label="Performance fournisseurs" rows={r.perf.bySupplier.map((x) => ({ fournisseur: x.supplier, receptions: x.received, delai: x.averageLead, ponctualite: x.onTimeRate ?? "" }))}
                   columns={[{ key: "fournisseur", header: "Fournisseur" }, { key: "receptions", header: "Commandes reçues" }, { key: "delai", header: "Délai moyen (j)" }, { key: "ponctualite", header: "À l'heure (%)" }]}
                   filename={`performance-fournisseurs-${year}`} />
               </CardHeader>
               <CardContent className="p-0">
-                <table className="w-full text-xs">
+                <Table aria-label="Performances fournisseurs" className="w-full text-xs">
                   <thead><tr className="bg-muted/30 text-muted-foreground"><th className="px-3 py-2 text-left">Fournisseur</th><th className="text-right">Commandes reçues</th><th className="text-right">Délai moyen</th><th className="text-right pr-3">À la date promise</th></tr></thead>
                   <tbody>
                     {r.perf.bySupplier.length === 0 && <tr><td colSpan={4} className="p-6 text-center text-muted-foreground">Aucune réception validée.</td></tr>}
                     {r.perf.bySupplier.map((x) => <tr key={x.supplier} className="border-t border-border/50"><td className="px-3 py-1.5">{x.supplier}</td><td className="text-right tabular-nums">{x.received}</td>
                       <td className="text-right tabular-nums">{fmt(x.averageLead)} j</td><td className="text-right tabular-nums pr-3">{x.onTimeRate == null ? "date non promise" : `${fmt(x.onTimeRate)} %`}</td></tr>)}
                   </tbody>
-                </table>
+                </Table>
               </CardContent>
             </Card>
           </>

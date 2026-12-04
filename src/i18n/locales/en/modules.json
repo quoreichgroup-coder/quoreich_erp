@@ -1,0 +1,59 @@
+{
+  "title": "Module management",
+  "description": "Activate the functions your company needs and open their settings.",
+  "loading": "Loading module activations…",
+  "empty": "No modules match your search.",
+  "coreExplanation": "Administration is always available and cannot be deactivated.",
+  "overview": {
+    "title": "Module catalogue",
+    "active": "{{count}} active module out of {{total}}",
+    "active_other": "{{count}} active modules out of {{total}}",
+    "guidance": "Each activation shows its dependencies for confirmation. User permissions continue to determine access."
+  },
+  "status": { "active": "Active", "inactive": "Inactive", "core": "Core", "unknown": "Status unavailable" },
+  "filters": { "search": "Search modules", "placeholder": "Module name or function…", "status": "Status", "all": "All statuses" },
+  "dependencies": { "label": "Dependencies:" },
+  "configuration": {
+    "guidance": "Use the existing settings and controls to check the module configuration.",
+    "checklist": "Check configuration"
+  },
+  "actions": {
+    "refresh": "Refresh", "retry": "Retry", "cancel": "Cancel", "settings": "Settings",
+    "activate": "Activate", "deactivate": "Deactivate", "activateNamed": "Activate {{module}}", "deactivateNamed": "Deactivate {{module}}"
+  },
+  "confirmation": {
+    "activateTitle": "Activate {{module}}",
+    "activateDescription": "Confirm the full group below. Required dependencies will be activated together.",
+    "deactivateTitle": "Deactivate {{module}}",
+    "deactivateDescription": "The module will be hidden and its operations will no longer be accessible. Its data will be retained.",
+    "loading": "Checking dependencies…",
+    "alreadyActive": "Already active", "toActivate": "To activate",
+    "dependents": "Cannot deactivate: these modules depend on it: {{modules}}.",
+    "confirmActivation": "Confirm activation", "confirmDeactivation": "Confirm deactivation"
+  },
+  "feedback": { "activated": "{{module}} module activated", "deactivated": "{{module}} module deactivated" },
+  "errors": {
+    "load": "Unable to load activations. Retry to see the module statuses.",
+    "preview": "Unable to check dependencies.", "activation": "The operation failed. Please retry.",
+    "unknownModule": "Unknown module.", "invalidPreview": "The activation group is invalid. Reload its preview.", "noTenant": "No company selected."
+  },
+  "catalog": {
+    "GL": { "label": "General Ledger", "description": "General accounting, charts of accounts and journal entries." },
+    "AR": { "label": "Accounts Receivable", "description": "Customer invoicing, receipts and receivables tracking." },
+    "AP": { "label": "Accounts Payable", "description": "Supplier invoices, payments and payables tracking." },
+    "Treasury": { "label": "Treasury", "description": "Bank accounts, reconciliation and cash forecasting." },
+    "FixedAssets": { "label": "Fixed Assets", "description": "Asset register, depreciation and accounting entries." },
+    "Reporting": { "label": "Reporting Centre", "description": "Financial statements, analysis and management cockpits." },
+    "Admin": { "label": "Administration", "description": "Company, users, roles and platform settings." },
+    "Budget": { "label": "Budget and Forecast", "description": "Budgets, forecasts and variance analysis." },
+    "Compliance": { "label": "Compliance", "description": "Internal controls, compliance obligations and audit trails." },
+    "ProjectAccounting": { "label": "Project Accounting", "description": "Project costs, revenue and work in progress." },
+    "RiskManagement": { "label": "Risk Management", "description": "Financial risk assessment and operational risk monitoring." },
+    "Procurement": { "label": "Procurement", "description": "Purchase requisitions, orders and supplier relationships." },
+    "Inventory": { "label": "Inventory Management", "description": "Items, warehouses, stock movements and valuation." },
+    "Sales": { "label": "Sales Orders", "description": "Quotes, orders, deliveries and sales invoicing." },
+    "Expenses": { "label": "Expense Management", "description": "Employee expenses, reimbursements and expense policies." },
+    "HR": { "label": "HR and Payroll", "description": "Employees, time, leave and payroll processing." },
+    "CRM": { "label": "CRM", "description": "Contacts, sales opportunities and customer activities." }
+  }
+}

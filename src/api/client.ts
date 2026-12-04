@@ -84,8 +84,8 @@ async function authorizedFetch(path: string, init: RequestInit = {}): Promise<Re
   return response;
 }
 
-export async function apiGet<T>(path: string): Promise<T> {
-  return (await authorizedFetch(path)).json() as Promise<T>;
+export async function apiGet<T>(path: string, options: Pick<RequestInit, "signal"> = {}): Promise<T> {
+  return (await authorizedFetch(path, options)).json() as Promise<T>;
 }
 
 export async function apiPost<T>(path: string, body: unknown): Promise<T> {
@@ -109,6 +109,11 @@ export async function apiDelete<T>(path: string): Promise<T> {
 /** Télécharge un fichier servi par l'API (un simple lien ne porte pas le jeton de session). */
 export async function apiDownloadFile(path: string, filename: string): Promise<void> {
   saveFileBlob(await (await authorizedFetch(path)).blob(), filename);
+}
+
+/** Réponse authentifiée pour lire un fichier en flux et vérifier sa taille et son intégrité. */
+export function apiGetFileResponse(path: string): Promise<Response> {
+  return authorizedFetch(path);
 }
 
 export function saveFileBlob(blob: Blob, filename: string): void {

@@ -52,7 +52,7 @@ export function TopNav() {
   };
 
   return (
-    <header className="h-14 border-b border-border bg-card flex items-center justify-between px-3 sm:px-4 lg:px-6 gap-2 sm:gap-4 min-w-0">
+    <header className="h-14 border-b border-border bg-card flex items-center justify-between px-3 sm:px-4 lg:px-6 gap-2 sm:gap-4 min-w-0 flex-wrap gap-3">
       {/* Mobile : le nom de la société se tronque, la partie droite ne se comprime pas (pas de débordement). */}
       <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
         <SidebarTrigger />

@@ -30,7 +30,7 @@ export function PageShell({ children }: { children: ReactNode }) {
         <DashboardSidebar />
         <div className="flex min-w-0 flex-1 flex-col">
           <TopNav />
-          <main className="min-w-0 max-w-full flex-1 space-y-5 overflow-auto p-4 lg:p-6">
+          <main data-qerp-page="" className="qerp-page min-w-0 max-w-full flex-1 space-y-5 overflow-auto p-4 lg:p-6">
             <UntranslatedNotice />
             {children}
           </main>

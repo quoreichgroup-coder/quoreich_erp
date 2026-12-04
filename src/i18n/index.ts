@@ -13,8 +13,10 @@ import { initReactI18next } from "react-i18next";
 export const SOURCE_LANGUAGE = "fr";
 export const SUPPORTED_LANGUAGES = ["fr", "en"] as const;
 export type Language = (typeof SUPPORTED_LANGUAGES)[number];
-export const BOOT_NAMESPACES = ["common", "nav", "auth", "errors"] as const;
-export const NAMESPACES = [...BOOT_NAMESPACES, "settings", "sales", "documents"] as const;
+// « documents » est chargé au démarrage : boutons d'impression et aperçu PDF sont présents sur presque toutes les
+// pages ; chargé à la demande, il suspendait la page entière au premier aperçu (sélection et focus perdus).
+export const BOOT_NAMESPACES = ["common", "nav", "auth", "errors", "documents"] as const;
+export const NAMESPACES = [...BOOT_NAMESPACES, "settings", "sales", "setup", "modules"] as const;
 const RTL = new Set(["ar", "he", "fa", "ur"]);
 
 const loaders = import.meta.glob<{ default: Record<string, unknown> }>("./locales/*/*.json");

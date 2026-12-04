@@ -83,7 +83,7 @@ test("risque évalué et traité ; contrôle testé, constat clôturé par une a
   await page.getByTestId("risk-row").filter({ hasText: `Rupture fournisseur ${n}` }).click();
   await page.getByRole("dialog").getByLabel("Contrôle à rattacher").selectOption({ label: `CI-${n} — Double approbation des commandes` });
   await page.getByRole("dialog").getByRole("button", { name: "Rattacher" }).click();
-  await expect(page.getByRole("dialog").getByRole("region", { name: "Contrôles" })).toContainText(`CI-${n}`);
+  await expect(page.getByRole("dialog").getByRole("region", { name: "Contrôles", exact: true })).toContainText(`CI-${n}`);
   await page.keyboard.press("Escape");
 
   await page.goto("/compliance/transactions");

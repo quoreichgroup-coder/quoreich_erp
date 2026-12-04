@@ -52,9 +52,20 @@ test("Trésorerie : l’auteur voit les montants et peut exporter les mouvements
 test("Trésorerie : montants et export masqués pour l’approbateur sans droit", async ({ page }) => {
   test.skip(!approbateur, "compte approbateur de recette absent");
   await seConnecter(page, approbateur!);
-  const permissions = await droits(page, "/treasury");
+  const [reponse] = await Promise.all([
+    page.waitForResponse((r) => /\/rpc\/my_access$|\/authorizations\/me$/.test(new URL(r.url()).pathname), { timeout: 70_000 }),
+    page.goto("/treasury"),
+  ]);
+  const permissions = new Set(((await reponse.json()) as { permissions: string[] }).permissions);
   expect(permissions.has("treasury.view_sensitive")).toBe(false);
   expect(permissions.has("treasury.export")).toBe(false);
+  // Depuis le contrôle d'accès aux modules (V146 / V147), un utilisateur sans aucun droit de trésorerie ne voit pas
+  // la page du tout : protection plus stricte que les montants masqués, qui restent vérifiés pour un droit partiel.
+  if (![...permissions].some((p) => p.startsWith("treasury."))) {
+    await expect(page.getByText("Accès refusé", { exact: true })).toBeVisible({ timeout: 30_000 });
+    return;
+  }
+  await verifierSocieteE2E(page, 60_000);
   await expect(page.getByText("Trésorerie totale", { exact: true }).locator("..")).toContainText("•••••");
 
   await droits(page, "/treasury/transactions");
@@ -72,7 +83,7 @@ test("Trésorerie : audit en lecture seule, filtre Attribution et export", async
   expect(permissions.has("treasury.export")).toBe(true);
   const [response] = await Promise.all([
     page.waitForResponse((r) => /\/rest\/v1\/treasury_role_audit$|\/treasury\/role-audit$/.test(new URL(r.url()).pathname)),
-    page.getByRole("button", { name: "Rôles", exact: true }).click(),
+    page.getByRole("tab", { name: "Rôles", exact: true }).click(),
   ]);
   expect(response.ok(), "La lecture du journal d’audit doit réussir").toBe(true);
   const rows = await response.json() as Array<{ action: string }>;

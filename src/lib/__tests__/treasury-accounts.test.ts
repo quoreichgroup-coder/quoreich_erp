@@ -26,3 +26,21 @@ describe("comptes de trésorerie", () => {
     expect(validateTreasuryAccount({ name: "BOA", account_type: "bank", gl_code: "521", currency: "xof" })).toContain("Devise");
   });
 });
+
+describe("propositions pour éviter la saisie", () => {
+  it("propose le premier compte comptable libre du type", async () => {
+    const { suggestTreasuryGl } = await import("@/lib/treasury-accounts");
+    const choices = [{ id: "g3", code: "521300" }, { id: "g1", code: "521100" }, { id: "g2", code: "521200" }];
+    expect(suggestTreasuryGl(choices, ["g1"])).toBe("g2");
+    expect(suggestTreasuryGl(choices, ["g1", "g2", "g3"])).toBe("");
+  });
+  it("virement par défaut : banque principale → caisse principale", async () => {
+    const { defaultTransfer } = await import("@/lib/treasury-accounts");
+    const accounts = [
+      { id: "b2", account_type: "bank" as const, is_default: false }, { id: "b1", account_type: "bank" as const, is_default: true },
+      { id: "c1", account_type: "cash" as const, is_default: true }, { id: "m1", account_type: "mobile_money" as const },
+    ];
+    expect(defaultTransfer(accounts)).toEqual({ from: "b1", to: "c1" });
+    expect(defaultTransfer([{ id: "b1", account_type: "bank" }, { id: "b2", account_type: "bank" }])).toEqual({ from: "b1", to: "b2" });
+  });
+});

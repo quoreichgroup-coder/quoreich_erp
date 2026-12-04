@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -26,8 +26,12 @@ export function ProcurementControlSettings() {
   const [inclRes, setInclRes] = useState(true);
   const [serviceSecond, setServiceSecond] = useState(false);
 
+  // Copie des réglages dans le formulaire une seule fois par ligne : une relecture en arrière-plan
+  // (temps réel, invalidation) ne doit pas effacer une saisie en cours avant « Enregistrer ».
+  const loadedFor = useRef<string | null>(null);
   useEffect(() => {
-    if (!s) return;
+    if (!s || loadedFor.current === s.id) return;
+    loadedFor.current = s.id;
     setDual(s.bank_dual_control ?? true);
     setMethods(s.bank_control_methods ?? ["bank_transfer"]);
     setGrace(String(s.followup_grace_days ?? 0));
@@ -47,7 +51,7 @@ export function ProcurementControlSettings() {
   const row = (id: string, label: string, help: string, checked: boolean, set: (v: boolean) => void) => (
     <div className="flex items-center justify-between gap-3 p-3 border border-border rounded">
       <div><Label htmlFor={id} className="text-xs font-medium">{label}</Label><p className="text-[11px] text-muted-foreground">{help}</p></div>
-      <Switch id={id} checked={checked} onCheckedChange={set} disabled={!canEdit} aria-label={label} />
+      <Switch id={id} checked={checked} onCheckedChange={set} disabled={!canEdit || !s} aria-label={label} />
     </div>
   );
 
@@ -58,22 +62,22 @@ export function ProcurementControlSettings() {
         {!canEdit && <p className="text-xs text-muted-foreground">Lecture seule : le droit « Modifier les paramètres des achats » est requis.</p>}
         {row("set-dual", "Double contrôle des coordonnées bancaires",
           "Un compte ou un BIC modifié doit être validé par une autre personne avant tout paiement contrôlé.", dual, setDual)}
-        <fieldset className="p-3 border border-border rounded space-y-2" disabled={!canEdit || !dual}>
+        <fieldset className="p-3 border border-border rounded space-y-2" disabled={!canEdit || !s || !dual}>
           <legend className="text-xs font-medium px-1">Modes de paiement soumis au double contrôle</legend>
           <div className="flex flex-wrap gap-4">
             {METHODES.map(([v, lbl]) => (
-              <label key={v} className="flex items-center gap-1.5 text-xs">
+              <label key={v} className="min-h-11 flex items-center gap-1.5 text-xs">
                 <input type="checkbox" checked={methods.includes(v)}
                   onChange={(e) => setMethods(e.target.checked ? [...methods, v] : methods.filter((m) => m !== v))} />{lbl}
               </label>
             ))}
           </div>
         </fieldset>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div className="space-y-1.5"><Label htmlFor="set-grace" className="text-xs">Tolérance avant « en retard » (jours)</Label>
-            <Input id="set-grace" type="number" min={0} className="h-8 text-xs" value={grace} disabled={!canEdit} onChange={(e) => setGrace(e.target.value)} /></div>
+            <Input id="set-grace" type="number" min={0} className="h-8 text-xs" value={grace} disabled={!canEdit || !s} onChange={(e) => setGrace(e.target.value)} /></div>
           <div className="space-y-1.5"><Label htmlFor="set-lead" className="text-xs">Délai de livraison par défaut (jours)</Label>
-            <Input id="set-lead" type="number" min={0} className="h-8 text-xs" value={lead} disabled={!canEdit} onChange={(e) => setLead(e.target.value)} />
+            <Input id="set-lead" type="number" min={0} className="h-8 text-xs" value={lead} disabled={!canEdit || !s} onChange={(e) => setLead(e.target.value)} />
             <p className="text-[10px] text-muted-foreground">Utilisé quand la fiche fournisseur n'a pas de délai.</p></div>
         </div>
         {row("set-req", "Stock prévisionnel : compter les demandes d'achat ouvertes",

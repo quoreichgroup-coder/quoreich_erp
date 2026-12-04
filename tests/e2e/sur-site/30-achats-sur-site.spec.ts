@@ -82,11 +82,11 @@ test("demande → approuvée par un tiers → commande → réception, tout par 
   await page.reload();
   const da = ligne(page, objet);
   await expect(da).toContainText("Approuvée");
-  await da.getByRole("button", { name: /Convertir/ }).click();
+  await da.getByRole("button", { name: "Créer la commande fournisseur" }).click();
   const c = page.getByRole("dialog");
   await c.getByRole("combobox").click();
   await page.getByRole("option", { name: fournisseur }).click();
-  await c.getByRole("button", { name: "Convertir" }).click();
+  await c.getByRole("button", { name: "Créer la commande fournisseur" }).click();
   await expect(c).toBeHidden();
   await expect(da).toContainText(/Convertie/);
 

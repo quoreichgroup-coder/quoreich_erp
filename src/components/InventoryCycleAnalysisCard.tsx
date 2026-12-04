@@ -28,7 +28,7 @@ export function InventoryCycleAnalysisCard({ tenantId, canPlan }: { tenantId: st
     <CardContent className="space-y-3 p-4 pt-2">
       <div className="space-y-1">
         <Label htmlFor="inventory-abc-depot">Dépôt de l’analyse</Label>
-        <select id="inventory-abc-depot" className="block h-9 w-full rounded-md border border-input bg-background px-2"
+        <select id="inventory-abc-depot" className="min-w-0 max-w-full block h-9 w-full rounded-md border border-input bg-background px-2"
           value={warehouse} onChange={(event) => setSelected(event.target.value)}>
           <option value="">Choisir un dépôt</option>
           {warehouses.map((w) => <option key={w.id} value={w.id}>{w.code} — {w.name}</option>)}
@@ -69,7 +69,7 @@ export function InventoryCycleAnalysisCard({ tenantId, canPlan }: { tenantId: st
         </div>
         {!!report.top.length && <>
           <p className="text-xs text-muted-foreground">Articles de plus forte valeur selon la base choisie.</p>
-          <Table>
+          <Table aria-label="Analyse ABC des articles">
             <TableHeader><TableRow>{["Article", "Valeur comptable", "% cumulé", "Classe"].map((label) =>
               <TableHead key={label}>{label}</TableHead>)}</TableRow></TableHeader>
             <TableBody>{report.top.map((row) => <TableRow key={row.item_id}>

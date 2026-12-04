@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useTenantId } from "@/hooks/use-tenant";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { isValidTreasuryPeriod, treasuryCloseMessage } from "@/lib/treasury-close";
@@ -8,7 +9,11 @@ export type TreasuryCloseHistoryRow = {
   id: string;
   period: string;
   status: "pending" | "completed" | "failed";
-  total_balance: number;
+  total_balance: number | null;
+  balance_currency?: string | null;
+  balance_basis?: string | null;
+  balance_as_of?: string | null;
+  currency_totals?: Record<string, number> | null;
   accounts_count: number;
   reconciliations_count: number;
   error_message: string | null;
@@ -19,35 +24,28 @@ export type TreasuryCloseHistoryRow = {
 
 /** Lists recent treasury period closes for the current tenant. */
 export function useTreasuryCloseHistory(limit = 24) {
+  const { data: tenantId } = useTenantId();
   return useQuery({
-    queryKey: ["treasury-close-history", limit],
+    queryKey: ["treasury-close-history", tenantId, limit],
+    enabled: !!tenantId,
+    retry: false,
     queryFn: async (): Promise<TreasuryCloseHistoryRow[]> => {
-      const { data, error } = isApiEnabled() ? { data: (await apiGet<TreasuryCloseHistoryRow[]>("/api/v1/treasury/views/close-history")).slice(0, limit), error: null } : await (supabase as unknown as {
-        from: (t: string) => {
-          select: (s: string) => {
-            order: (
-              c: string,
-              o: { ascending: boolean },
-            ) => { limit: (n: number) => Promise<{ data: TreasuryCloseHistoryRow[] | null; error: { message: string } | null }> };
-          };
-        };
-      })
-        .from("treasury_close_history_view")
-        .select(
-          "id,period,status,total_balance,accounts_count,reconciliations_count,error_message,closed_by,closed_at,closed_by_name",
-        )
-        .order("closed_at", { ascending: false })
-        .limit(limit);
+      if (!tenantId) throw new Error("Aucune société sélectionnée");
+      if (isApiEnabled()) return (await apiGet<TreasuryCloseHistoryRow[]>("/api/v1/treasury/views/close-history")).slice(0, limit);
+      const { data, error } = await supabase.from("treasury_close_history_view" as never).select("*").retry(false)
+        .eq("tenant_id", tenantId).order("closed_at", { ascending: false }).limit(limit);
       if (error) throw new Error(error.message);
-      return data ?? [];
+      return (data ?? []) as unknown as TreasuryCloseHistoryRow[];
     },
   });
 }
 
 export function useCloseTreasuryPeriod() {
+  const { data: tenantId } = useTenantId();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (period: string) => {
+      if (!tenantId) throw new Error("Aucune société sélectionnée");
       if (isApiEnabled() && isValidTreasuryPeriod(period)) return apiPost<TreasuryCloseHistoryRow | null>("/api/v1/treasury/actions/close_treasury_period", { _period: period });
       if (!isValidTreasuryPeriod(period)) {
         throw new Error(treasuryCloseMessage("invalid_period", period));
@@ -68,6 +66,7 @@ export function useCloseTreasuryPeriod() {
         description: "Verrouillage Trésorerie enregistré et audité.",
       });
       qc.invalidateQueries({ queryKey: ["treasury-close-history"] });
+      qc.invalidateQueries({ queryKey: ["treasury-idempotent-audit"] });
       qc.invalidateQueries({ queryKey: ["bank-reconciliations"] });
       qc.invalidateQueries({ queryKey: ["period-locks"] });
     },

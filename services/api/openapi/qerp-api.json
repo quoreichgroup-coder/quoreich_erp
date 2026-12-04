@@ -1099,8 +1099,7 @@
           "content" : {
             "application/json" : {
               "schema" : {
-                "type" : "object",
-                "additionalProperties" : { }
+                "$ref" : "#/components/schemas/ExactJsonPayload"
               }
             }
           },
@@ -1787,6 +1786,220 @@
                 "schema" : {
                   "type" : "object",
                   "additionalProperties" : { }
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/gl/transfers/{module}/settings" : {
+      "get" : {
+        "tags" : [ "Grand livre" ],
+        "summary" : "Réglages effectifs de passage au grand livre (droit accounting.transfer)",
+        "operationId" : "getGlTransferSettings",
+        "parameters" : [ {
+          "name" : "module",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JsonNode"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "put" : {
+        "tags" : [ "Grand livre" ],
+        "summary" : "Enregistrer le mode de passage au grand livre du module",
+        "operationId" : "saveGlTransferSettings",
+        "parameters" : [ {
+          "name" : "module",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "additionalProperties" : { }
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JsonNode"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/gl/document-settings" : {
+      "get" : {
+        "tags" : [ "Grand livre" ],
+        "summary" : "Réglages d'impression des pièces et états comptables (V157)",
+        "operationId" : "getGlDocumentSettings",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JsonNode"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "put" : {
+        "tags" : [ "Grand livre" ],
+        "summary" : "Enregistrer les réglages d'impression (droit accounting.documents)",
+        "operationId" : "saveGlDocumentSettings",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "additionalProperties" : { }
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JsonNode"
                 }
               }
             }
@@ -3321,6 +3534,70 @@
         }
       }
     },
+    "/api/v1/company/setup/steps/{step}" : {
+      "put" : {
+        "tags" : [ "company-setup-controller" ],
+        "operationId" : "save",
+        "parameters" : [ {
+          "name" : "step",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "additionalProperties" : { }
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JsonNode"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/company/identity" : {
       "get" : {
         "tags" : [ "Comptes clients (complément)" ],
@@ -4553,8 +4830,7 @@
           "content" : {
             "application/json" : {
               "schema" : {
-                "type" : "object",
-                "additionalProperties" : { }
+                "$ref" : "#/components/schemas/ExactJsonPayload"
               }
             }
           },
@@ -5436,6 +5712,105 @@
         }
       }
     },
+    "/api/v1/treasury/statement-rules" : {
+      "get" : {
+        "tags" : [ "Trésorerie" ],
+        "summary" : "Règles d'affectation des lignes de relevé (V176)",
+        "operationId" : "listStatementRules",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JsonNode"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "Trésorerie" ],
+        "summary" : "Nouvelle règle d'affectation (droit treasury.settings)",
+        "operationId" : "createStatementRule",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "additionalProperties" : { }
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JsonNode"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/treasury/forecasts" : {
       "get" : {
         "tags" : [ "Trésorerie" ],
@@ -5760,6 +6135,61 @@
         }
       }
     },
+    "/api/v1/sales/document-items/resolve-price" : {
+      "post" : {
+        "tags" : [ "document-item-controller" ],
+        "summary" : "Proposer le prix dans le contexte de la pièce",
+        "operationId" : "resolveSalesDocumentItemPrice",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PriceRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JsonNode"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/sales/actions/{function}" : {
       "post" : {
         "tags" : [ "Ventes" ],
@@ -5777,8 +6207,7 @@
           "content" : {
             "application/json" : {
               "schema" : {
-                "type" : "object",
-                "additionalProperties" : { }
+                "$ref" : "#/components/schemas/ExactJsonPayload"
               }
             }
           }
@@ -6991,6 +7420,63 @@
         }
       }
     },
+    "/api/v1/procurement/replenishment-proposals/{id}/price" : {
+      "post" : {
+        "tags" : [ "Approvisionnement" ],
+        "summary" : "Confirmer une estimation manuelle en devise de société",
+        "operationId" : "resolveReplenishmentProposalPrice",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReplenishmentPrice"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/procurement/replenishment-proposals/{id}/dismiss" : {
       "post" : {
         "tags" : [ "Approvisionnement" ],
@@ -7104,7 +7590,7 @@
     "/api/v1/procurement/replenishment-proposals/convert" : {
       "post" : {
         "tags" : [ "Approvisionnement" ],
-        "summary" : "Convertir des propositions en demandes d'achat (une par fournisseur)",
+        "summary" : "Convertir les propositions en demandes par fournisseur, destination et date de besoin",
         "operationId" : "convertReplenishmentProposals",
         "requestBody" : {
           "content" : {
@@ -8488,8 +8974,7 @@
           "content" : {
             "application/json" : {
               "schema" : {
-                "type" : "object",
-                "additionalProperties" : { }
+                "$ref" : "#/components/schemas/ExactJsonPayload"
               }
             }
           },
@@ -8623,6 +9108,61 @@
               "schema" : {
                 "type" : "object",
                 "additionalProperties" : { }
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JsonNode"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/document-items/resolve-price" : {
+      "post" : {
+        "tags" : [ "document-item-controller" ],
+        "summary" : "Proposer le prix dans le contexte de la pièce",
+        "operationId" : "resolveProcurementDocumentItemPrice",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PriceRequest"
               }
             }
           },
@@ -8980,6 +9520,14 @@
             "format" : "int32",
             "default" : 500
           }
+        }, {
+          "name" : "all",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
         } ],
         "responses" : {
           "200" : {
@@ -9121,14 +9669,13 @@
       },
       "post" : {
         "tags" : [ "Stocks" ],
-        "summary" : "Créer un article (droit inventory.move ; stock et coût moyen tenus par la base)",
+        "summary" : "Créer un article (droit inventory.manage_catalog et code automatique si omis)",
         "operationId" : "createItem",
         "requestBody" : {
           "content" : {
             "application/json" : {
               "schema" : {
-                "type" : "object",
-                "additionalProperties" : { }
+                "$ref" : "#/components/schemas/ExactJsonPayload"
               }
             }
           },
@@ -9290,8 +9837,7 @@
           "content" : {
             "application/json" : {
               "schema" : {
-                "type" : "object",
-                "additionalProperties" : { }
+                "$ref" : "#/components/schemas/ExactJsonPayload"
               }
             }
           }
@@ -9339,14 +9885,76 @@
     "/api/v1/import" : {
       "post" : {
         "tags" : [ "Import" ],
-        "summary" : "Importer des lignes d'une entité ({ entity, rows }) : lignes incomplètes ignorées et listées, le reste en une transaction",
+        "summary" : "Importer des lignes d'une entité ({ entity, rows, number_format }) : lignes invalides listées, le reste en une transaction",
         "operationId" : "importData",
         "requestBody" : {
           "content" : {
             "application/json" : {
               "schema" : {
-                "type" : "object",
-                "additionalProperties" : { }
+                "$ref" : "#/components/schemas/ExactJsonPayload"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JsonNode"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/import/items/{action}" : {
+      "post" : {
+        "tags" : [ "Import" ],
+        "summary" : "Prévisualiser ou appliquer un lot du catalogue Stocks",
+        "operationId" : "importInventoryCatalogue",
+        "parameters" : [ {
+          "name" : "action",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ExactJsonPayload"
               }
             }
           },
@@ -12936,6 +13544,70 @@
         }
       }
     },
+    "/api/v1/gl/transfers/{module}/post" : {
+      "post" : {
+        "tags" : [ "Grand livre" ],
+        "summary" : "Transférer les écritures après vérification de la simulation",
+        "operationId" : "postGlTransfer",
+        "parameters" : [ {
+          "name" : "module",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "additionalProperties" : { }
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JsonNode"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/gl/periods/{period}/reopen" : {
       "post" : {
         "tags" : [ "Grand livre" ],
@@ -15724,6 +16396,50 @@
         }
       }
     },
+    "/api/v1/company/setup/complete" : {
+      "post" : {
+        "tags" : [ "company-setup-controller" ],
+        "operationId" : "complete",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JsonNode"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/budget/scenarios" : {
       "get" : {
         "tags" : [ "Budget" ],
@@ -17360,6 +18076,61 @@
         }
       }
     },
+    "/api/v1/ar/document-items/resolve-price" : {
+      "post" : {
+        "tags" : [ "document-item-controller" ],
+        "summary" : "Proposer le prix dans le contexte de la pièce",
+        "operationId" : "resolveArDocumentItemPrice",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PriceRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JsonNode"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/ar/actions/{function}" : {
       "post" : {
         "tags" : [ "Comptes clients (complément)" ],
@@ -18401,8 +19172,7 @@
           "content" : {
             "application/json" : {
               "schema" : {
-                "type" : "object",
-                "additionalProperties" : { }
+                "$ref" : "#/components/schemas/ExactJsonPayload"
               }
             }
           },
@@ -18468,6 +19238,61 @@
               "schema" : {
                 "type" : "object",
                 "additionalProperties" : { }
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JsonNode"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ap/document-items/resolve-price" : {
+      "post" : {
+        "tags" : [ "document-item-controller" ],
+        "summary" : "Proposer le prix dans le contexte de la pièce",
+        "operationId" : "resolveApDocumentItemPrice",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PriceRequest"
               }
             }
           },
@@ -18962,6 +19787,58 @@
         }
       }
     },
+    "/api/v1/admin/modules/{module}/preview" : {
+      "post" : {
+        "tags" : [ "Administration" ],
+        "operationId" : "previewActivation",
+        "parameters" : [ {
+          "name" : "module",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JsonNode"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/modules/{module}/deactivate" : {
       "post" : {
         "tags" : [ "Administration" ],
@@ -19387,6 +20264,116 @@
         }
       }
     },
+    "/api/v1/treasury/statement-rules/{id}" : {
+      "delete" : {
+        "tags" : [ "Trésorerie" ],
+        "summary" : "Supprimer une règle d'affectation (droit treasury.settings)",
+        "operationId" : "deleteStatementRule",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch" : {
+        "tags" : [ "Trésorerie" ],
+        "summary" : "Modifier une règle d'affectation (droit treasury.settings)",
+        "operationId" : "updateStatementRule",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "additionalProperties" : { }
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JsonNode"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/treasury/statement-lines/{id}/match" : {
       "patch" : {
         "tags" : [ "Trésorerie" ],
@@ -19453,6 +20440,51 @@
       }
     },
     "/api/v1/treasury/forecasts/{id}" : {
+      "delete" : {
+        "tags" : [ "Trésorerie" ],
+        "summary" : "Supprimer une prévision (droit treasury.edit_forecast)",
+        "operationId" : "deleteCashflowForecast",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      },
       "patch" : {
         "tags" : [ "Trésorerie" ],
         "summary" : "Modifier une prévision",
@@ -20385,8 +21417,7 @@
           "content" : {
             "application/json" : {
               "schema" : {
-                "type" : "object",
-                "additionalProperties" : { }
+                "$ref" : "#/components/schemas/ExactJsonPayload"
               }
             }
           },
@@ -22177,6 +23208,60 @@
         }
       }
     },
+    "/api/v1/treasury/statements/{id}/rule-matches" : {
+      "get" : {
+        "tags" : [ "Trésorerie" ],
+        "summary" : "Lignes du relevé reconnues par une règle d'affectation (V176)",
+        "operationId" : "listStatementRuleMatches",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JsonNode"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/treasury/statements/{id}/lines" : {
       "get" : {
         "tags" : [ "Trésorerie" ],
@@ -22449,6 +23534,51 @@
             "format" : "uuid"
           }
         } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JsonNode"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sales/warehouses" : {
+      "get" : {
+        "tags" : [ "Ventes" ],
+        "summary" : "Dépôts actifs de la société pour préparer une livraison",
+        "operationId" : "listSalesDeliveryWarehouses",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -22817,6 +23947,69 @@
         "tags" : [ "Ventes" ],
         "summary" : "Séries de numérotation des ventes",
         "operationId" : "listSalesNumberingSeries",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JsonNode"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sales/document-items" : {
+      "get" : {
+        "tags" : [ "document-item-controller" ],
+        "summary" : "Articles actifs de la pièce par page ordonnée",
+        "operationId" : "listSalesDocumentItems",
+        "parameters" : [ {
+          "name" : "tenant",
+          "in" : "query",
+          "description" : "Société attendue pour poursuivre la pagination. Un écart avec la société active du profil est refusé.",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "after",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -23261,6 +24454,51 @@
         }
       }
     },
+    "/api/v1/procurement/warehouses" : {
+      "get" : {
+        "tags" : [ "Approvisionnement" ],
+        "summary" : "Dépôts exploitables pour les achats",
+        "operationId" : "listProcurementWarehouses",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JsonNode"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/procurement/tracking-status" : {
       "get" : {
         "tags" : [ "Approvisionnement" ],
@@ -23418,6 +24656,51 @@
         "tags" : [ "Approvisionnement" ],
         "summary" : "Stock projeté : disponible + commandé − réservé",
         "operationId" : "listStockProjection",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JsonNode"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/stock-projection/by-warehouse" : {
+      "get" : {
+        "tags" : [ "Approvisionnement" ],
+        "summary" : "Stock et reliquats par dépôt, y compris les quantités sans affectation",
+        "operationId" : "listStockProjectionByWarehouse",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -23989,6 +25272,51 @@
         }
       }
     },
+    "/api/v1/procurement/replenishment-rule-scope" : {
+      "get" : {
+        "tags" : [ "Approvisionnement" ],
+        "summary" : "Prévisionnel utilisé pour le calcul par règle",
+        "operationId" : "listReplenishmentRuleScope",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JsonNode"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/procurement/replenishment-proposals" : {
       "get" : {
         "tags" : [ "Approvisionnement" ],
@@ -24507,6 +25835,69 @@
         "tags" : [ "Approvisionnement" ],
         "summary" : "Suivi des livraisons attendues",
         "operationId" : "listPurchaseFollowup",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JsonNode"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/document-items" : {
+      "get" : {
+        "tags" : [ "document-item-controller" ],
+        "summary" : "Articles actifs de la pièce par page ordonnée",
+        "operationId" : "listProcurementDocumentItems",
+        "parameters" : [ {
+          "name" : "tenant",
+          "in" : "query",
+          "description" : "Société attendue pour poursuivre la pagination. Un écart avec la société active du profil est refusé.",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "after",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -25470,7 +26861,7 @@
     "/api/v1/inventory/movements/audit" : {
       "get" : {
         "tags" : [ "Stocks" ],
-        "summary" : "Piste d'audit des mouvements (500 derniers, filtres facultatifs)",
+        "summary" : "Piste d'audit complète des mouvements (filtres facultatifs)",
         "operationId" : "listStockMovementsAudit",
         "parameters" : [ {
           "name" : "from",
@@ -26400,6 +27791,67 @@
         }
       }
     },
+    "/api/v1/gl/transfers/{module}/preview" : {
+      "get" : {
+        "tags" : [ "Grand livre" ],
+        "summary" : "Simuler toutes les écritures et lignes du futur transfert",
+        "operationId" : "previewGlTransfer",
+        "parameters" : [ {
+          "name" : "module",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "to",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JsonNode"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/gl/transactions" : {
       "get" : {
         "tags" : [ "Grand livre" ],
@@ -26703,6 +28155,60 @@
         }
       }
     },
+    "/api/v1/gl/journal-entries/{id}/origins" : {
+      "get" : {
+        "tags" : [ "Grand livre" ],
+        "summary" : "Explorer les écritures d'origine d'un regroupement dans la société courante",
+        "operationId" : "getGlTransferOrigins",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JsonNode"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/gl/journal-entries/count" : {
       "get" : {
         "tags" : [ "Grand livre" ],
@@ -26731,6 +28237,82 @@
                 "schema" : {
                   "type" : "integer",
                   "format" : "int64"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/gl/general-ledger" : {
+      "get" : {
+        "tags" : [ "Grand livre" ],
+        "summary" : "Grand livre par compte et par période, report à nouveau et solde progressif (V157)",
+        "operationId" : "getGlGeneralLedger",
+        "parameters" : [ {
+          "name" : "from",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "to",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "accountId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "withClosing",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JsonNode"
                 }
               }
             }
@@ -27675,6 +29257,74 @@
         }
       }
     },
+    "/api/v1/gl/balance" : {
+      "get" : {
+        "tags" : [ "Grand livre" ],
+        "summary" : "Balance générale à six colonnes sur une période (V157)",
+        "operationId" : "getGlBalance",
+        "parameters" : [ {
+          "name" : "from",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "to",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "withClosing",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JsonNode"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/gl/audit-logs" : {
       "get" : {
         "tags" : [ "Grand livre" ],
@@ -27964,7 +29614,7 @@
     "/api/v1/gl/account-balances" : {
       "get" : {
         "tags" : [ "Grand livre" ],
-        "summary" : "Totaux débit / crédit par compte (écritures comptabilisées)",
+        "summary" : "Totaux débit / crédit par compte (écritures comptabilisées, contre-passées comprises)",
         "operationId" : "listGlAccountBalances",
         "responses" : {
           "200" : {
@@ -28748,6 +30398,50 @@
             "type" : "string"
           }
         } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JsonNode"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/company/setup" : {
+      "get" : {
+        "tags" : [ "company-setup-controller" ],
+        "operationId" : "state",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -30419,11 +32113,128 @@
         }
       }
     },
+    "/api/v1/ar/document-items" : {
+      "get" : {
+        "tags" : [ "document-item-controller" ],
+        "summary" : "Articles actifs de la pièce par page ordonnée",
+        "operationId" : "listArDocumentItems",
+        "parameters" : [ {
+          "name" : "tenant",
+          "in" : "query",
+          "description" : "Société attendue pour poursuivre la pagination. Un écart avec la société active du profil est refusé.",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "after",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JsonNode"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/ar/customers/{id}/statement-sources" : {
       "get" : {
         "tags" : [ "Comptes clients (complément)" ],
         "summary" : "Avoirs, acomptes et remboursements d'un client (relevé de compte)",
         "operationId" : "getCustomerStatementSources",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JsonNode"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ar/customers/{id}/advance-orders" : {
+      "get" : {
+        "tags" : [ "Comptes clients (complément)" ],
+        "summary" : "Commandes du client disponibles pour un acompte",
+        "operationId" : "listArAdvanceOrderOptions",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -31032,6 +32843,69 @@
         "tags" : [ "Comptes fournisseurs" ],
         "summary" : "Files d'approbation des factures fournisseurs",
         "operationId" : "listApInvoiceApprovals",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JsonNode"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ap/document-items" : {
+      "get" : {
+        "tags" : [ "document-item-controller" ],
+        "summary" : "Articles actifs de la pièce par page ordonnée",
+        "operationId" : "listApDocumentItems",
+        "parameters" : [ {
+          "name" : "tenant",
+          "in" : "query",
+          "description" : "Société attendue pour poursuivre la pagination. Un écart avec la société active du profil est refusé.",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "after",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -32579,43 +34453,6 @@
           "container" : {
             "type" : "boolean"
           },
-          "string" : {
-            "type" : "boolean"
-          },
-          "pojo" : {
-            "type" : "boolean"
-          },
-          "number" : {
-            "type" : "boolean"
-          },
-          "short" : {
-            "type" : "boolean"
-          },
-          "int" : {
-            "type" : "boolean"
-          },
-          "long" : {
-            "type" : "boolean"
-          },
-          "double" : {
-            "type" : "boolean"
-          },
-          "textual" : {
-            "type" : "boolean",
-            "deprecated" : true
-          },
-          "boolean" : {
-            "type" : "boolean"
-          },
-          "binary" : {
-            "type" : "boolean"
-          },
-          "floatingPointNumber" : {
-            "type" : "boolean"
-          },
-          "integralNumber" : {
-            "type" : "boolean"
-          },
           "missingNode" : {
             "type" : "boolean"
           },
@@ -32626,16 +34463,57 @@
             "type" : "string",
             "enum" : [ "ARRAY", "BINARY", "BOOLEAN", "MISSING", "NULL", "NUMBER", "OBJECT", "POJO", "STRING" ]
           },
+          "bigInteger" : {
+            "type" : "boolean"
+          },
+          "integralNumber" : {
+            "type" : "boolean"
+          },
           "valueNode" : {
             "type" : "boolean"
           },
-          "bigInteger" : {
+          "floatingPointNumber" : {
+            "type" : "boolean"
+          },
+          "boolean" : {
+            "type" : "boolean"
+          },
+          "binary" : {
+            "type" : "boolean"
+          },
+          "number" : {
+            "type" : "boolean"
+          },
+          "int" : {
+            "type" : "boolean"
+          },
+          "double" : {
+            "type" : "boolean"
+          },
+          "long" : {
+            "type" : "boolean"
+          },
+          "textual" : {
+            "type" : "boolean",
+            "deprecated" : true
+          },
+          "string" : {
+            "type" : "boolean"
+          },
+          "short" : {
+            "type" : "boolean"
+          },
+          "pojo" : {
             "type" : "boolean"
           },
           "embeddedValue" : {
             "type" : "boolean"
           }
         }
+      },
+      "ExactJsonPayload" : {
+        "type" : "object",
+        "additionalProperties" : true
       },
       "MyLanguage" : {
         "type" : "object",
@@ -32802,6 +34680,41 @@
           }
         }
       },
+      "PriceRequest" : {
+        "type" : "object",
+        "properties" : {
+          "itemId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "supplierId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "currency" : {
+            "type" : "string"
+          },
+          "date" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "quantity" : {
+            "type" : [ "string", "number" ]
+          }
+        }
+      },
+      "ReplenishmentPrice" : {
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "type" : [ "string", "number" ]
+          },
+          "currency" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "amount", "currency" ]
+      },
       "SaveTemplate" : {
         "type" : "object",
         "properties" : {
@@ -32953,10 +34866,10 @@
             "type" : "string"
           },
           "quantity" : {
-            "type" : "number"
+            "type" : [ "string", "number" ]
           },
           "unitPrice" : {
-            "type" : "number"
+            "type" : [ "string", "number" ]
           },
           "discountPct" : {
             "type" : "number",
@@ -32970,6 +34883,23 @@
             "type" : "string",
             "format" : "uuid",
             "description" : "Compte de vente propre ; sinon le rôle Ventes"
+          },
+          "itemId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "priceUnit" : {
+            "type" : "string"
+          },
+          "priceCurrency" : {
+            "type" : "string"
+          },
+          "priceSource" : {
+            "type" : "string"
+          },
+          "supplierItemId" : {
+            "type" : "string",
+            "format" : "uuid"
           }
         },
         "required" : [ "description", "quantity", "unitPrice" ]
@@ -33435,6 +35365,35 @@
           },
           "creditedQuantity" : {
             "type" : "number"
+          },
+          "taxRate" : {
+            "type" : "number"
+          },
+          "fxUnitPrice" : {
+            "type" : "number"
+          },
+          "fxNetAmount" : {
+            "type" : "number"
+          },
+          "itemId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "priceAmount" : {
+            "type" : "string"
+          },
+          "priceUnit" : {
+            "type" : "string"
+          },
+          "priceCurrency" : {
+            "type" : "string"
+          },
+          "priceSource" : {
+            "type" : "string"
+          },
+          "supplierItemId" : {
+            "type" : "string",
+            "format" : "uuid"
           }
         },
         "required" : [ "creditedQuantity", "description", "discountPct", "id", "lineNo", "netAmount", "quantity", "taxAmount", "unitPrice" ]
@@ -33487,6 +35446,12 @@
             "items" : {
               "$ref" : "#/components/schemas/NoteLine"
             }
+          },
+          "customerAddress" : {
+            "type" : "string"
+          },
+          "customerTaxId" : {
+            "type" : "string"
           }
         },
         "required" : [ "amountAllocated", "creditDate", "creditNoteNumber", "customerId", "customerName", "id", "invoiceId", "invoiceNumber", "lines", "reason", "subtotal", "taxAmount", "total" ]
@@ -33517,6 +35482,9 @@
             "type" : "number"
           },
           "taxAmount" : {
+            "type" : "number"
+          },
+          "taxRate" : {
             "type" : "number"
           }
         },

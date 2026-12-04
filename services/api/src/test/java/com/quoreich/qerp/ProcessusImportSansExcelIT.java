@@ -89,6 +89,7 @@ class ProcessusImportSansExcelIT {
         + "INSERT INTO auth.users (id) VALUES ('" + U + "') ON CONFLICT DO NOTHING;"
         + "INSERT INTO profiles (id, tenant_id, full_name) VALUES ('" + U + "', '" + T + "', 'Acheteur V132') ON CONFLICT (id) DO NOTHING;"
         + "INSERT INTO suppliers (id, tenant_id, name) VALUES ('" + F + "', '" + T + "', 'Usine Ningbo'), ('" + FW + "', '" + T + "', 'Bolloré Logistics') ON CONFLICT (id) DO NOTHING");
+    PostgresFixture.completeCompanyFixture(DATABASE, T);
     PostgresFixture.applySyscohada(DATABASE, T);
     PostgresFixture.grantRoles(DATABASE, U, "admin", T);
     owner("INSERT INTO inventory_settings (tenant_id, auto_je_on_movement) VALUES ('" + T + "', true) ON CONFLICT (tenant_id) DO UPDATE SET auto_je_on_movement = true;"

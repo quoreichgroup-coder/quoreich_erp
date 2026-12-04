@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/PageHeader";
 import { useState, useMemo } from "react";
 import { PageShell } from "@/components/PageShell";
 import { Breadcrumb } from "@/components/Breadcrumb";
@@ -94,9 +95,7 @@ function HeaderActions() {
   const runTip = actionTooltip(perms, "run_depreciation", "Comptabiliser la dotation du mois courant");
   const exportTip = actionTooltip(perms, "export", "Exporter le registre");
   return (
-    <div className="flex items-center justify-between mb-4">
-      <h1 className="text-lg font-semibold text-foreground">Immobilisations</h1>
-      <div className="flex gap-2">
+    <PageHeader title="Immobilisations" actions={<div className="flex flex-wrap gap-2">
         <Button size="sm" className="gap-1.5" disabled={!canCreate} aria-label={createTip} title={createTip}>
           <Plus className="w-3.5 h-3.5" />Nouvelle immobilisation
         </Button>
@@ -116,8 +115,7 @@ function HeaderActions() {
         <Button size="sm" variant="outline" className="gap-1.5" disabled={!canExport} aria-label={exportTip} title={exportTip}>
           <Download className="w-3.5 h-3.5" />Exporter
         </Button>
-      </div>
-    </div>
+      </div>} />
   );
 }
 
@@ -195,7 +193,7 @@ export default function FixedAssets() {
     return (
       <PageShell>
         <Breadcrumb items={[{ label: "Finance" }, { label: "Immobilisations" }]} />
-        <div className="grid grid-cols-5 gap-3 mb-4">{Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-24" />)}</div>
+        <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-4">{Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-24" />)}</div>
         <Skeleton className="h-96" />
       </PageShell>
     );
@@ -209,7 +207,7 @@ export default function FixedAssets() {
       <HeaderActions />
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-5 gap-3 mb-4">
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-4">
         <Card className="border-border"><CardContent className="p-4">
           <div className="flex items-center gap-2 text-muted-foreground text-xs mb-1"><Building2 className="w-3.5 h-3.5" />Total des acquisitions</div>
           <div className="text-xl font-bold text-foreground">{fmt(totalCost)} <span className="text-xs font-normal text-muted-foreground">XOF</span></div>
@@ -231,11 +229,11 @@ export default function FixedAssets() {
         <Card className="border-border"><CardContent className="p-4">
           <div className="flex items-center gap-2 text-muted-foreground text-xs mb-1"><AlertTriangle className="w-3.5 h-3.5" />Alertes</div>
           <div className="text-xl font-bold text-destructive">{alerts.filter((a: any) => a.severity === "critical").length}</div>
-          <div className="text-[11px] text-amber-600 mt-1">{alerts.filter((a: any) => a.severity === "warning").length} warnings</div>
+          <div className="text-[11px] text-warning mt-1">{alerts.filter((a: any) => a.severity === "warning").length} warnings</div>
         </CardContent></Card>
       </div>
 
-      <Tabs value={activeTab} onValueChange={setActiveTab}>
+      <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as typeof activeTab)}>
         <TabsList className="mb-4">
           <TabsTrigger value="register" className="gap-1.5"><FileText className="w-3.5 h-3.5" />Registre des immobilisations</TabsTrigger>
           <TabsTrigger value="depreciation" className="gap-1.5"><TrendingDown className="w-3.5 h-3.5" />Amortissements</TabsTrigger>
@@ -245,13 +243,13 @@ export default function FixedAssets() {
 
         {/* ─── ASSET REGISTER ─── */}
         <TabsContent value="register">
-          <div className="flex gap-4">
+          <div className="flex flex-wrap gap-4">
             <div className="w-56 shrink-0 space-y-3">
               <Card className="border-border">
                 <CardHeader className="p-3 pb-2"><CardTitle className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Filters</CardTitle></CardHeader>
                 <CardContent className="p-3 pt-0 space-y-3">
-                  <div>
-                    <label className="text-[11px] text-muted-foreground mb-1 block">Catégorie</label>
+                  <label>
+                    <span className="text-[11px] text-muted-foreground mb-1 block">Catégorie</span>
                     <Select value={categoryFilter} onValueChange={setCategoryFilter}>
                       <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
                       <SelectContent>
@@ -259,11 +257,11 @@ export default function FixedAssets() {
                         {categories.map((c: any) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
                       </SelectContent>
                     </Select>
-                  </div>
-                  <div>
-                    <label className="text-[11px] text-muted-foreground mb-1 block">Statut</label>
+                  </label>
+                  <label>
+                    <span className="text-[11px] text-muted-foreground mb-1 block">Statut</span>
                     <Select value={statusFilter} onValueChange={setStatusFilter}>
-                      <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
+                      <SelectTrigger aria-label="Filtrer par statut" className="h-8 text-xs"><SelectValue /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value="all">Tous les statuts</SelectItem>
                         <SelectItem value="active">Actif</SelectItem>
@@ -272,9 +270,9 @@ export default function FixedAssets() {
                         <SelectItem value="under_maintenance">Under Maintenance</SelectItem>
                       </SelectContent>
                     </Select>
-                  </div>
-                  <div>
-                    <label className="text-[11px] text-muted-foreground mb-1 block">Méthode</label>
+                  </label>
+                  <label>
+                    <span className="text-[11px] text-muted-foreground mb-1 block">Méthode</span>
                     <Select value={methodFilter} onValueChange={setMethodFilter}>
                       <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
                       <SelectContent>
@@ -283,7 +281,7 @@ export default function FixedAssets() {
                         <SelectItem value="declining_balance">Dégressif</SelectItem>
                       </SelectContent>
                     </Select>
-                  </div>
+                  </label>
                   <Button variant="ghost" size="sm" className="w-full text-xs" onClick={() => { setCategoryFilter("all"); setStatusFilter("all"); setMethodFilter("all"); setSearch(""); }}>
                     <X className="w-3 h-3 mr-1" />Clear
                   </Button>
@@ -295,12 +293,12 @@ export default function FixedAssets() {
               <div className="mb-3">
                 <div className="relative">
                   <Search className="absolute left-2.5 top-2 w-3.5 h-3.5 text-muted-foreground" />
-                  <Input placeholder="Rechercher une immobilisation…" value={search} onChange={(e) => setSearch(e.target.value)} className="pl-8 h-8 text-xs" />
+                  <Input aria-label="Rechercher une immobilisation…" placeholder="Rechercher une immobilisation…" value={search} onChange={(e) => setSearch(e.target.value)} className="pl-8 h-8 text-xs" />
                 </div>
               </div>
               <Card className="border-border">
                 <div className="overflow-auto">
-                  <Table>
+                  <Table aria-label="Filters">
                     <TableHeader>
                       <TableRow className="bg-muted/30">
                         <TableHead className="text-[11px] font-semibold">Code</TableHead>
@@ -317,7 +315,7 @@ export default function FixedAssets() {
                         <TableRow><TableCell colSpan={7} className="text-center text-sm text-muted-foreground py-8">Aucune immobilisation.</TableCell></TableRow>
                       ) : filtered.map((asset: any) => (
                         <TableRow key={asset.id} className="cursor-pointer hover:bg-muted/20 text-xs" onClick={() => { setSelectedAsset(asset); setDetailTab("summary"); }}>
-                          <TableCell className="font-mono text-[11px] text-primary">{asset.asset_code}</TableCell>
+                          <TableCell className="font-mono text-[11px] text-primary"><Button type="button" variant="link" className="h-auto min-h-11 max-w-full justify-start whitespace-normal p-0 text-left md:min-h-0 md:whitespace-nowrap" onClick={(event) => { event.stopPropagation(); setSelectedAsset(asset); setDetailTab("summary"); }}>{asset.asset_code}</Button></TableCell>
                           <TableCell className="font-medium max-w-[180px] truncate">{asset.name}</TableCell>
                           <TableCell className="text-muted-foreground">{asset.category?.name || "—"}</TableCell>
                           <TableCell>
@@ -333,7 +331,7 @@ export default function FixedAssets() {
                     </TableBody>
                   </Table>
                 </div>
-                <div className="flex items-center justify-between px-4 py-2 border-t border-border text-[11px] text-muted-foreground">
+                <div className="flex flex-wrap items-center justify-between px-4 py-2 border-t border-border text-[11px] text-muted-foreground">
                   <span>{filtered.length} of {assets.length} assets</span>
                 </div>
               </Card>
@@ -343,8 +341,8 @@ export default function FixedAssets() {
 
         {/* ─── DEPRECIATION TAB ─── */}
         <TabsContent value="depreciation">
-          <div className="grid grid-cols-3 gap-4">
-            <div className="col-span-2 space-y-4">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <div className="col-span-1 lg:col-span-2 space-y-4">
               <Card className="border-border">
                 <CardHeader className="p-4 pb-2"><CardTitle className="text-sm">Répartition par catégorie</CardTitle></CardHeader>
                 <CardContent className="p-4 pt-0">
@@ -363,7 +361,7 @@ export default function FixedAssets() {
               <Card className="border-border">
                 <CardHeader className="p-4 pb-2"><CardTitle className="text-sm">Comparaison des amortissements</CardTitle></CardHeader>
                 <CardContent className="p-4 pt-0">
-                  <Table>
+                  <Table aria-label="Comparaison des amortissements">
                     <TableHeader>
                       <TableRow className="bg-muted/30">
                         <TableHead className="text-[11px] font-semibold">Immobilisation</TableHead>
@@ -414,7 +412,7 @@ export default function FixedAssets() {
                       </ResponsiveContainer>
                       <div className="space-y-2 mt-2">
                         {categoryBreakdown.map((cat) => (
-                          <div key={cat.name} className="flex items-center justify-between text-xs">
+                          <div key={cat.name} className="flex flex-wrap items-center justify-between text-xs">
                             <div className="flex items-center gap-2">
                               <div className="w-2.5 h-2.5 rounded-full" style={{ background: cat.color }} />
                               <span className="text-muted-foreground">{cat.name}</span>
@@ -454,8 +452,8 @@ export default function FixedAssets() {
               <Card className="border-border"><CardContent className="p-8 text-center text-sm text-muted-foreground">Aucune alerte pour le moment.</CardContent></Card>
             ) : alerts.map((alert: any, i: number) => {
               const Icon = alert.type === "maintenance" ? Wrench : alert.type === "warranty" ? ShieldCheck : alert.type === "end_of_life" ? FileWarning : AlertTriangle;
-              const bg = alert.severity === "critical" ? "bg-destructive/5 border-destructive/20" : alert.severity === "warning" ? "bg-amber-500/5 border-amber-500/20" : "bg-muted/30 border-border";
-              const iconColor = alert.severity === "critical" ? "text-destructive" : alert.severity === "warning" ? "text-amber-600" : "text-muted-foreground";
+              const bg = alert.severity === "critical" ? "bg-destructive/5 border-destructive/20" : alert.severity === "warning" ? "bg-warning/5 border-warning/20" : "bg-muted/30 border-border";
+              const iconColor = alert.severity === "critical" ? "text-destructive" : alert.severity === "warning" ? "text-warning" : "text-muted-foreground";
               return (
                 <div key={i} className={`flex items-start gap-3 p-3 rounded-lg border ${bg} text-xs`}>
                   <Icon className={`w-4 h-4 mt-0.5 shrink-0 ${iconColor}`} />
@@ -476,7 +474,7 @@ export default function FixedAssets() {
 
         {/* ─── ANALYTICS TAB ─── */}
         <TabsContent value="analytics">
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <Card className="border-border">
               <CardHeader className="p-4 pb-2"><CardTitle className="text-sm">Par catégorie</CardTitle></CardHeader>
               <CardContent className="p-4 pt-0">
@@ -495,7 +493,7 @@ export default function FixedAssets() {
             <Card className="border-border">
               <CardHeader className="p-4 pb-2"><CardTitle className="text-sm">Synthèse des immobilisations</CardTitle></CardHeader>
               <CardContent className="p-4 pt-0">
-                <Table>
+                <Table aria-label="Synthèse des immobilisations">
                   <TableHeader>
                     <TableRow className="bg-muted/30">
                       <TableHead className="text-[11px] font-semibold">Catégorie</TableHead>
@@ -519,7 +517,7 @@ export default function FixedAssets() {
               </CardContent>
             </Card>
 
-            <Card className="border-border col-span-2">
+            <Card className="border-border col-span-1 lg:col-span-2">
               <CardHeader className="p-4 pb-2"><CardTitle className="text-sm">Règles de comptabilisation</CardTitle></CardHeader>
               <CardContent className="p-4 pt-0 space-y-2 text-xs text-muted-foreground">
                 <div className="flex items-start gap-2"><ArrowRight className="w-3 h-3 mt-0.5 text-primary shrink-0" />Acquisition : débit immobilisation, crédit banque ou fournisseur</div>
@@ -592,7 +590,7 @@ export default function FixedAssets() {
                 </TabsContent>
 
                 <TabsContent value="schedule" className="mt-4">
-                  <Table>
+                  <Table aria-label="Règles de comptabilisation">
                     <TableHeader>
                       <TableRow className="bg-muted/30">
                         <TableHead className="text-[11px] font-semibold">Période</TableHead>

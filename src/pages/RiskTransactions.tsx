@@ -1,3 +1,6 @@
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { PageHeader } from "@/components/PageHeader";
+import { Table } from "@/components/ui/table";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { PageShell } from "@/components/PageShell";
@@ -44,23 +47,23 @@ function RiskDialog({ risk, risks, onClose }: { risk: Risk | null; risks: Risk[]
       <DialogContent className="max-w-2xl">
         <DialogHeader><DialogTitle className="text-sm">{risk ? `Risque ${risk.risk_code}` : "Nouveau risque"}</DialogTitle>
           <DialogDescription className="text-xs">La cotation se fait ensuite par « Évaluer » (historique daté) sur l'échelle de la société.</DialogDescription></DialogHeader>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div className="space-y-1"><label htmlFor="risk-code" className="text-xs font-medium">Code *</label>
             <Input id="risk-code" className="h-8 text-xs" disabled={Boolean(risk)} value={f.risk_code} onChange={(e) => { setCodeTouched(true); setF({ ...f, risk_code: e.target.value.toUpperCase() }); }} /></div>
           <div className="space-y-1"><label htmlFor="risk-cat" className="text-xs font-medium">Catégorie</label>
             <select id="risk-cat" className={`${sel} w-full`} value={f.category_id} onChange={(e) => setF({ ...f, category_id: e.target.value })}>
               <option value="">—</option>{categories.filter((c) => c.is_active || c.id === f.category_id).map((c) => <option key={c.id} value={c.id}>{c.code} — {c.name}</option>)}</select></div>
-          <div className="space-y-1 col-span-2"><label htmlFor="risk-title" className="text-xs font-medium">Intitulé *</label>
+          <div className="space-y-1 col-span-1 sm:col-span-2"><label htmlFor="risk-title" className="text-xs font-medium">Intitulé *</label>
             <Input id="risk-title" className="h-8 text-xs" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} /></div>
-          <div className="space-y-1 col-span-2"><label htmlFor="risk-desc" className="text-xs font-medium">Description (cause, événement, conséquence)</label>
+          <div className="space-y-1 col-span-1 sm:col-span-2"><label htmlFor="risk-desc" className="text-xs font-medium">Description (cause, événement, conséquence)</label>
             <Input id="risk-desc" className="h-8 text-xs" value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} /></div>
           <div className="space-y-1"><label htmlFor="risk-owner" className="text-xs font-medium">Responsable</label>
             <Input id="risk-owner" className="h-8 text-xs" value={f.owner} onChange={(e) => setF({ ...f, owner: e.target.value })} /></div>
           <div className="space-y-1"><label htmlFor="risk-review" className="text-xs font-medium">Prochaine revue</label>
             <Input id="risk-review" type="date" className="h-8 text-xs" value={f.review_date} onChange={(e) => setF({ ...f, review_date: e.target.value })} /></div>
-          <div className="space-y-1 col-span-2"><label htmlFor="risk-plan" className="text-xs font-medium">Plan de traitement</label>
+          <div className="space-y-1 col-span-1 sm:col-span-2"><label htmlFor="risk-plan" className="text-xs font-medium">Plan de traitement</label>
             <Input id="risk-plan" className="h-8 text-xs" value={f.mitigation_plan} onChange={(e) => setF({ ...f, mitigation_plan: e.target.value })} /></div>
-          <div className="space-y-1 col-span-2"><label htmlFor="risk-project" className="text-xs font-medium">Projet concerné</label>
+          <div className="space-y-1 col-span-1 sm:col-span-2"><label htmlFor="risk-project" className="text-xs font-medium">Projet concerné</label>
             <select id="risk-project" className={`${sel} w-full`} value={f.project_id} onChange={(e) => setF({ ...f, project_id: e.target.value })}>
               <option value="">—</option>{projects.map((p) => <option key={p.id} value={p.id}>{p.project_code} — {p.name}</option>)}</select></div>
         </div>
@@ -110,7 +113,7 @@ function RiskView({ risk, settings, onClose, onEdit }: { risk: Risk; settings: R
           <div className="bg-muted/30 rounded p-2">Revue : {risk.review_date ?? "—"}</div>
         </div>
         {perms.risksAssess && !closed && (
-          <section aria-label="Évaluer" className="border border-border rounded-md p-2 grid grid-cols-2 md:grid-cols-6 gap-2 items-end">
+          <section aria-label="Évaluer" className="border border-border rounded-md p-2 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-6 gap-2 items-end">
             <Scale id="as-l" label="Probabilité *" value={a.l} onChange={(v) => setA({ ...a, l: v })} max={settings.scale_max} />
             <Scale id="as-i" label="Impact *" value={a.i} onChange={(v) => setA({ ...a, i: v })} max={settings.scale_max} />
             <Scale id="as-rl" label="Probabilité résiduelle" value={a.rl} onChange={(v) => setA({ ...a, rl: v })} max={settings.scale_max} />
@@ -142,7 +145,7 @@ function RiskView({ risk, settings, onClose, onEdit }: { risk: Risk; settings: R
           <h4 className="font-medium">Actions de traitement</h4>
           {mine.length === 0 && <p className="text-muted-foreground">Aucune action.</p>}
           {mine.map((x) => (
-            <div key={x.id} className="flex items-center gap-2" data-testid="risk-action-row">
+            <div key={x.id} className="flex items-center gap-2 flex-wrap" data-testid="risk-action-row">
               <span className="flex-1">{x.title}{x.owner ? ` — ${x.owner}` : ""}</span>
               <span className={x.status === "open" && isOverdue(x.due_date, today()) ? "text-destructive" : "text-muted-foreground"}>{x.due_date ?? "sans échéance"}</span>
               <StatusBadge status={x.status === "done" ? "success" : x.status === "open" ? "warning" : "neutral"} label={x.status === "done" ? "Réalisée" : x.status === "open" ? "Ouverte" : "Abandonnée"} />
@@ -153,9 +156,9 @@ function RiskView({ risk, settings, onClose, onEdit }: { risk: Risk; settings: R
           ))}
           {perms.risksManage && !closed && (
             <div className="flex flex-wrap items-end gap-2 pt-1">
-              <Input aria-label="Nouvelle action" placeholder="Nouvelle action" className="h-8 text-xs w-64" value={act.title} onChange={(e) => setAct({ ...act, title: e.target.value })} />
-              <Input aria-label="Responsable de l'action" placeholder="Responsable" className="h-8 text-xs w-40" value={act.owner} onChange={(e) => setAct({ ...act, owner: e.target.value })} />
-              <Input aria-label="Échéance de l'action" type="date" className="h-8 text-xs w-36" value={act.due} onChange={(e) => setAct({ ...act, due: e.target.value })} />
+              <Input aria-label="Nouvelle action" placeholder="Nouvelle action" className="h-8 text-xs w-64 max-w-full" value={act.title} onChange={(e) => setAct({ ...act, title: e.target.value })} />
+              <Input aria-label="Responsable de l'action" placeholder="Responsable" className="h-8 text-xs w-40 max-w-full" value={act.owner} onChange={(e) => setAct({ ...act, owner: e.target.value })} />
+              <Input aria-label="Échéance de l'action" type="date" className="h-8 text-xs w-36 max-w-full" value={act.due} onChange={(e) => setAct({ ...act, due: e.target.value })} />
               <Button size="sm" variant="outline" className="h-8 text-xs gap-1" disabled={!act.title.trim() || saveAction.isPending}
                 onClick={() => saveAction.mutate({ risk_id: risk.id, title: act.title.trim(), owner: act.owner, due_date: act.due }, { onSuccess: () => setAct({ title: "", owner: "", due: "" }) })}>
                 <Plus className="w-3.5 h-3.5" /> Ajouter l'action</Button>
@@ -166,12 +169,12 @@ function RiskView({ risk, settings, onClose, onEdit }: { risk: Risk; settings: R
           <h4 className="font-medium">Contrôles qui couvrent le risque</h4>
           {linked.length === 0 && <p className="text-muted-foreground">Aucun contrôle rattaché.</p>}
           {linked.map((c) => c && (
-            <div key={c.id} className="flex items-center gap-2"><span className="font-mono">{c.control_code}</span><span className="flex-1">{c.title}</span>
+            <div key={c.id} className="flex items-center gap-2 flex-wrap"><span className="font-mono">{c.control_code}</span><span className="flex-1">{c.title}</span>
               <StatusBadge status={CONTROL_STATUS[c.status][0]} label={CONTROL_STATUS[c.status][1]} />
               {perms.risksManage && <Button size="sm" variant="ghost" className="h-6 text-[10px]" onClick={() => link.mutate({ risk_id: risk.id, control_id: c.id, remove: true })}>Retirer</Button>}</div>
           ))}
           {perms.risksManage && controls.length > 0 && (
-            <div className="flex items-end gap-2 pt-1">
+            <div className="flex items-end gap-2 pt-1 flex-wrap">
               <select aria-label="Contrôle à rattacher" className={`${sel} w-80`} value={ctl} onChange={(e) => setCtl(e.target.value)}>
                 <option value="">— contrôle —</option>{controls.filter((c) => c.is_active && !linked.some((l) => l?.id === c.id)).map((c) => <option key={c.id} value={c.id}>{c.control_code} — {c.title}</option>)}</select>
               <Button size="sm" variant="outline" className="h-8 text-xs" disabled={!ctl} onClick={() => link.mutate({ risk_id: risk.id, control_id: ctl }, { onSuccess: () => setCtl("") })}>Rattacher</Button>
@@ -180,14 +183,14 @@ function RiskView({ risk, settings, onClose, onEdit }: { risk: Risk; settings: R
         </section>
         <section aria-label="Historique" className="text-xs">
           <h4 className="font-medium mb-1">Historique des évaluations</h4>
-          <table className="w-full"><thead><tr className="text-muted-foreground"><th className="text-left">Date</th><th className="text-left">Évaluateur</th><th className="text-right">Inhérent</th>
+          <Table aria-label="Historique des évaluations du risque" className="w-full min-w-[28rem]"><thead><tr className="text-muted-foreground"><th className="text-left">Date</th><th className="text-left">Évaluateur</th><th className="text-right">Inhérent</th>
             <th className="text-right">Résiduel</th><th className="text-left pl-3">Commentaire</th></tr></thead>
             <tbody>{history.map((h) => (
               <tr key={h.id} className="border-t border-border/50" data-testid="risk-assessment-row"><td>{h.assessment_date}</td><td>{h.assessor || "—"}</td>
                 <td className="text-right">{h.likelihood} × {h.impact} = <Score score={h.likelihood * h.impact} settings={settings} /></td>
                 <td className="text-right">{h.residual_likelihood && h.residual_impact ? <>{h.residual_likelihood} × {h.residual_impact} = <Score score={h.residual_likelihood * h.residual_impact} settings={settings} /></> : "—"}</td>
                 <td className="pl-3">{h.notes ?? ""}</td></tr>))}
-              {history.length === 0 && <tr><td colSpan={5} className="text-muted-foreground py-1">Pas encore évalué.</td></tr>}</tbody></table>
+              {history.length === 0 && <tr><td colSpan={5} className="text-muted-foreground py-1">Pas encore évalué.</td></tr>}</tbody></Table>
         </section>
       </DialogContent>
     </Dialog>
@@ -212,27 +215,28 @@ export default function RiskTransactions() {
       <Breadcrumb items={[{ label: "Gouvernance" }, { label: "Risques", href: "/risk" }, { label: "Transactions" }]} />
       <GuidanceBanner title="Registre des risques" description="Identifier, évaluer (inhérent puis résiduel), décider du traitement et suivre les actions ; chaque évaluation est historisée." />
       <div className="flex items-center justify-between gap-2 flex-wrap">
-        <h1 className="text-lg font-semibold">Risques — Transactions</h1>
+        <PageHeader title={<span className="inline-flex flex-wrap items-center gap-2">Risques — Transactions</span>} />
         {perms.risksManage && <Button size="sm" className="gap-1" onClick={() => setEditing("new")}><Plus className="w-4 h-4" /> Nouveau risque</Button>}
       </div>
-      <div className="flex gap-1 border-b border-border" role="tablist">
+      <Tabs value={tab} onValueChange={(value) => setParams({ tab: value as typeof tab })}>
+        <TabsList aria-label="Transactions des risques" className="mb-3">
         {([["register", `Registre (${risks.length})`], ["actions", `Actions (${actions.filter((a) => a.status === "open").length} ouvertes)`]] as const).map(([k, l]) => (
-          <button key={k} role="tab" aria-selected={tab === k} className={`px-3 py-1.5 text-xs border-b-2 ${tab === k ? "border-primary font-medium" : "border-transparent text-muted-foreground"}`}
-            onClick={() => setParams({ tab: k })}>{l}</button>
+          <TabsTrigger key={k} value={k} className="gap-1.5">{l}</TabsTrigger>
         ))}
-      </div>
+      </TabsList>
+        <TabsContent value={tab}>
       {isLoading || !settings ? <div className="flex justify-center py-12"><Loader2 className="w-5 h-5 animate-spin" /></div> : tab === "register" ? (
         <>
-          <Input aria-label="Rechercher un risque" placeholder="Rechercher un risque" className="h-8 text-xs w-64" value={q} onChange={(e) => setQ(e.target.value)} />
+          <Input aria-label="Rechercher un risque" placeholder="Rechercher un risque" className="h-8 text-xs w-64 max-w-full" value={q} onChange={(e) => setQ(e.target.value)} />
           <div className="card-elevated overflow-x-auto">
-            <table className="w-full text-xs">
+            <Table aria-label="Registre des risques" className="w-full text-xs min-w-[40rem]">
               <thead><tr className="bg-muted/30 text-muted-foreground"><th className="text-left p-2">Code</th><th className="text-left">Risque</th><th className="text-left">Catégorie</th><th className="text-left">Responsable</th>
                 <th className="text-right">Inhérent</th><th className="text-right">Résiduel</th><th className="text-left pl-3">Statut</th><th className="text-left">Revue</th></tr></thead>
               <tbody>
                 {shown.length === 0 && <tr><td colSpan={8} className="p-6 text-center text-muted-foreground">Aucun risque.</td></tr>}
                 {shown.map((r) => (
                   <tr key={r.id} className="border-t border-border/50 hover:bg-muted/30 cursor-pointer" data-testid="risk-row" onClick={() => setViewId(r.id)}>
-                    <td className="p-2 font-mono">{r.risk_code}</td><td>{r.title}</td><td>{r.category}</td><td>{r.owner ?? "—"}</td>
+                    <td className="p-2 font-mono"><Button type="button" variant="link" size="sm" className="h-auto justify-start whitespace-normal p-0 text-left" onClick={(event) => { event.stopPropagation(); setViewId(r.id); }}>{r.risk_code}</Button></td><td>{r.title}</td><td>{r.category}</td><td>{r.owner ?? "—"}</td>
                     <td className="text-right"><Score score={r.last_assessed_at ? r.risk_score : null} settings={settings} /></td>
                     <td className="text-right"><Score score={r.residual_score} settings={settings} /></td>
                     <td className="pl-3"><StatusBadge status={RISK_STATUS[r.status][0]} label={RISK_STATUS[r.status][1]} /></td>
@@ -240,28 +244,30 @@ export default function RiskTransactions() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </Table>
           </div>
         </>
       ) : (
         <div className="card-elevated overflow-x-auto">
-          <table className="w-full text-xs">
+          <Table aria-label="Actions de traitement des risques" className="w-full text-xs min-w-[28rem]">
             <thead><tr className="bg-muted/30 text-muted-foreground"><th className="text-left p-2">Risque</th><th className="text-left">Action</th><th className="text-left">Responsable</th><th className="text-left">Échéance</th><th className="text-left">État</th></tr></thead>
             <tbody>
               {actions.length === 0 && <tr><td colSpan={5} className="p-6 text-center text-muted-foreground">Aucune action.</td></tr>}
               {actions.map((a) => (
                 <tr key={a.id} className="border-t border-border/50 hover:bg-muted/30 cursor-pointer" onClick={() => setViewId(a.risk_id)}>
-                  <td className="p-2 font-mono">{byId.get(a.risk_id)?.risk_code}</td><td>{a.title}</td><td>{a.owner ?? "—"}</td>
+                  <td className="p-2 font-mono">{byId.get(a.risk_id)?.risk_code}</td><td><Button type="button" variant="link" size="sm" className="h-auto justify-start whitespace-normal p-0 text-left" onClick={(event) => { event.stopPropagation(); setViewId(a.risk_id); }}>{a.title}</Button></td><td>{a.owner ?? "—"}</td>
                   <td className={a.status === "open" && isOverdue(a.due_date, today()) ? "text-destructive" : ""}>{a.due_date ?? "—"}</td>
                   <td>{a.status === "done" ? "Réalisée" : a.status === "open" ? "Ouverte" : "Abandonnée"}</td>
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Table>
         </div>
       )}
       {view && settings && <RiskView risk={view} settings={settings} onClose={() => setViewId(null)} onEdit={() => { setEditing(view); setViewId(null); }} />}
       {editing && <RiskDialog risk={editing === "new" ? null : editing} risks={risks} onClose={() => setEditing(null)} />}
+      </TabsContent>
+      </Tabs>
     </PageShell>
   );
 }

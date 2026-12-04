@@ -82,8 +82,8 @@ test("demande à lignes → soumise → rejetée → modifiée → approuvée pa
   obs.etape("détail de la demande");
   await da.getByRole("button", { name: "Voir" }).click();
   let v = page.getByRole("dialog");
-  await expect(v.getByRole("region", { name: "Lignes" })).toContainText("Écran 24 pouces");
-  await expect(v.getByRole("region", { name: "Pied" })).toContainText("1 635 000");
+  await expect(v.getByRole("region", { name: "Lignes", exact: true })).toContainText("Écran 24 pouces");
+  await expect(v.getByRole("region", { name: "Pied", exact: true })).toContainText("1 635 000");
   await page.keyboard.press("Escape");
 
   obs.etape("soumission : l'auteur ne peut pas approuver");
@@ -108,11 +108,11 @@ test("demande à lignes → soumise → rejetée → modifiée → approuvée pa
   await decider(browser, base, /Demandes d'achat/, objet, "Approuver");
   await page.reload();
   await expect(da).toContainText("Approuvée");
-  await da.getByRole("button", { name: /Convertir/ }).click();
+  await da.getByRole("button", { name: "Créer la commande fournisseur" }).click();
   const c = page.getByRole("dialog");
   await c.getByRole("combobox").click();
   await page.getByRole("option", { name: fournisseur }).click();
-  await c.getByRole("button", { name: "Convertir" }).click();
+  await c.getByRole("button", { name: "Créer la commande fournisseur" }).click();
   await expect(c).toBeHidden();
   testInfo.annotations.push({ type: "conversion", description: await dernierToast(page) });
   await expect(da).toContainText(/Convertie/);
@@ -124,8 +124,10 @@ test("demande à lignes → soumise → rejetée → modifiée → approuvée pa
   await expect(bc).toContainText("2 ligne(s)");
   await bc.getByRole("button", { name: "Voir" }).click();
   v = page.getByRole("dialog");
-  await expect(v.getByRole("region", { name: "Lignes" })).toContainText("Ordinateur portable");
-  await expect(v.getByRole("region", { name: "Pied" })).toContainText("Reste à recevoir");
+  await expect(v.getByRole("region", { name: "Lignes", exact: true })).toContainText("Ordinateur portable");
+  // Le suivi de réception est affiché à l'écran mais n'est plus imprimé sur le bon envoyé au fournisseur.
+  await expect(v.getByRole("region", { name: "Pied", exact: true })).toContainText("Total HT");
+  await expect(v.getByTestId("po-reception-progress")).toContainText("reste à recevoir");
   await page.keyboard.press("Escape");
   await soumettre(page, /Commandes fournisseurs/, fournisseur);
   await decider(browser, base, /Commandes fournisseurs/, fournisseur, "Approuver");
@@ -241,11 +243,11 @@ test("commande directe : refusée tant que la demande est obligatoire, puis appr
   obs.etape("détail d'une réception et export");
   await page.getByRole("tab", { name: /Réceptions/ }).click();
   const gr = ligne(page, poNumero);
-  await expect(gr).toContainText("completed");
+  await expect(gr).toContainText("Terminée");
   await gr.getByRole("button", { name: "Voir" }).click();
   const v = page.getByRole("dialog");
-  await expect(v.getByRole("region", { name: "En-tête" })).toContainText(poNumero);
-  await expect(v.getByRole("region", { name: "Pied" })).toContainText("Valeur au coût de la commande");
+  await expect(v.getByRole("region", { name: "En-tête", exact: true })).toContainText(poNumero);
+  await expect(v.getByRole("region", { name: "Pied", exact: true })).toContainText("Valeur au coût de la commande");
   await page.keyboard.press("Escape");
   testInfo.annotations.push({ type: "export", description: await exporter(page, /^receptions.*\.csv$/) });
 
@@ -275,7 +277,7 @@ test("commande directe : refusée tant que la demande est obligatoire, puis appr
   await expect(rl).toContainText(/RTF-\d{4}-\d{4}/);
   await expect(rl).toContainText("remplacement attendu");
   await rl.click();
-  await expect(page.getByRole("dialog").getByRole("region", { name: "Pied" })).toContainText("3 500");
+  await expect(page.getByRole("dialog").getByRole("region", { name: "Pied", exact: true })).toContainText("3 500");
   await page.keyboard.press("Escape");
   await page.getByRole("tab", { name: /Commandes fournisseurs/ }).click();
   await expect(ligne(page, fournisseur).locator("td").nth(4), "remplacement attendu : la commande se réceptionne de nouveau").toHaveText(/^(Statut)?Reçue partiellement$/);

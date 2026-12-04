@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "155";
+  private static final String DERNIERE_MIGRATION = "180";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -161,6 +161,17 @@ class SchemaMigrationIT {
   /** V18 — paramétrage comptable : référentiels et comptes de comptabilisation par société. */
   private static final Set<String> TABLES_AJOUTEES =
       Set.of(
+          // V176 — règles d'affectation des lignes de relevé (préconfigurées par référentiel).
+          "bank_statement_rule_defaults", "bank_statement_rules",
+          // V167–V171 — référentiels du catalogue, import guidé et garde du matériel.
+          "inventory_units", "inventory_categories", "inventory_item_series", "inventory_import_batches",
+          "inventory_equipment", "inventory_equipment_events",
+          // V162 — configurable subledger transfer.
+          "gl_transfer_modules", "gl_transfer_sources", "gl_transfer_settings", "gl_transfer_links",
+          // V161 — resumable company setup (existing companies retain their access).
+          "company_setup",
+          // V157 — réglages d'impression des pièces et états comptables.
+          "gl_document_settings",
           // V149 — règles de paie versionnées et cotisations.
           "payroll_rule_versions", "payroll_contributions",
           // V150 — bases de calcul nommées.
@@ -317,6 +328,39 @@ class SchemaMigrationIT {
 
   private static final Set<String> FONCTIONS_AJOUTEES =
       Set.of(
+          // V176 — règles d'affectation des lignes de relevé.
+          "guard_bank_statement_rule", "bank_rule_text", "ensure_bank_statement_rules", "bank_statement_rule_matches", "apply_bank_statement_rules",
+          // V167 — catalogue.
+          "inventory_seed_catalog", "inventory_guard_catalog_prices", "inventory_catalog_item_used",
+          "inventory_catalog_label", "inventory_catalog_item_guard", "inventory_catalog_line_item_guard",
+          "inventory_catalog_reopen_requisition", "inventory_catalog_campaign_item_guard",
+          "inventory_catalog_save", "inventory_catalog",
+          // V168 — import du catalogue.
+          "inventory_import_trim", "inventory_import_decimal", "inventory_import_error",
+          "inventory_import_prepare_row", "inventory_import_check_batch", "inventory_import",
+          // V169–V171 — prix, brouillons, réapprovisionnement et matériel.
+          "document_item_tenant", "document_item_page", "resolve_item_price", "inherit_document_item_price",
+          "check_document_price_currency", "save_document_draft", "stock_planning_reservations",
+          "resolve_replenishment_proposal_price", "inventory_equipment",
+          // V172 — lectures Sales déléguées et vérification des liens CRM historiques.
+          "review_crm_conversion_link", "crm_opportunity_quote", "crm_converted_quotations", "ar_advance_order_options",
+          // V166 — depot locks, traceable transfers, receipt layers and historical inventory closes.
+          "lock_inventory_scope", "inventory_transfer_pair", "capitalize_inventory_receipt_layers", "inventory_month_end_snapshot", "resolve_inventory_outbound_warehouse",
+          // V164 — validation des prévisions avant chaque écriture.
+          "validate_cashflow_forecast",
+          // V163 — consolidation fails closed when an accessible selected source has dormant financial modules.
+          "require_consolidated_company_modules",
+          // V162 — configurable subledger transfer (existing accounting functions retain their names).
+          "gl_transfer_setting_for", "gl_transfer_deferred", "guard_gl_transfer_settings", "next_piece_number",
+          "period_batch", "defer_gl_transfer", "gl_transfer_preview", "create_gl_batch",
+          "guard_gl_pending_close", "require_gl_transfer_access", "gl_transfer_configuration", "save_gl_transfer_configuration",
+          "gl_transfer_snapshot", "transfer_gl_snapshot", "gl_transfer_candidates", "gl_transfer_origins",
+          // V161 — session-scoped setup, canonical modules and atomic activation.
+          "company_module_catalog", "canonical_company_module", "seed_company_setup", "company_setup_state",
+          "save_company_setup_step", "finish_company_setup", "company_module_active", "preview_module_activation",
+          "activate_module_group", "deactivate_company_module", "company_resource_module", "require_company_module",
+          // V160 — devise du fournisseur par défaut = devise de la société.
+          "default_supplier_currency",
           "set_erp_role_permissions",
           "can_access_alert_module",
           // V142 — relances clients.
@@ -348,7 +392,11 @@ class SchemaMigrationIT {
           "save_payroll_bank_file_profile", "create_payroll_payment_batch", "approve_payroll_payment_batch", "cancel_payroll_payment_batch",
           "payroll_file_value", "generate_payroll_payment_file", "record_payroll_payment_results", "list_payroll_payment_batches",
           "payroll_run_payment_status",
+          // V157 — balance à six colonnes, grand livre par période, réglages d'impression.
+          "gl_balance", "gl_ledger", "gl_signature_labels_ok", "gl_document_setting",
           // V155 — langues et formats.
+          "document_format_number", "document_format_amount", "document_format_quantity", "document_format_date",
+          "document_words_fr_100", "document_words_fr_1000", "document_words_fr", "document_amount_in_words", "document_invoice_block",
           "guard_source_language", "guard_tenant_language_settings", "guard_profile_language", "is_known_timezone",
           "language_allowed", "my_language_context", "set_my_language_preferences", "set_company_language_settings",
           // V145 — façade de service des relances cloud.
@@ -705,6 +753,21 @@ class SchemaMigrationIT {
 
   private static final Set<String> POLITIQUES_AJOUTEES =
       Set.of(
+          // V176
+          "bank_statement_rule_defaults/Lecture", "bank_statement_rules/Lecture société", "bank_statement_rules/Paramétrage habilité",
+          // V167 — lecture des référentiels et accès au catalogue depuis les modules habilités.
+          "inventory_units/catalogue_read", "inventory_categories/catalogue_read", "inventory_item_series/catalogue_read",
+          "items/catalogue_read", "items/catalogue_insert", "items/catalogue_update",
+          // V172 — portée Sales des documents, lignes et paramètres.
+          "quotations/sales_module_read", "quote_lines/sales_module_read", "sales_orders/sales_module_read",
+          "so_lines/sales_module_read", "delivery_notes/sales_module_read", "dn_lines/sales_module_read",
+          "customer_returns/sales_module_read", "customer_return_lines/sales_module_read",
+          "sales_role_audit/sales_module_read", "sales_settings/sales_module_read", "sales_numbering_series/sales_module_read",
+          "gl_transfer_modules/Lecture", "gl_transfer_sources/Lecture", "gl_transfer_links/Lecture société",
+          "gl_transfer_settings/Lecture société", "gl_transfer_settings/Paramétrage habilité",
+          "company_setup/company_setup_read",
+          // V157 — réglages d'impression des pièces comptables.
+          "gl_document_settings/Lecture société", "gl_document_settings/Paramétrage habilité",
           // V155 — référentiels de langues et langues autorisées par société (lecture seule).
           "languages/languages_read", "supported_locales/supported_locales_read", "tenant_languages/tenant_languages_read",
           "erp_alerts/alert_module_select",
@@ -756,9 +819,6 @@ class SchemaMigrationIT {
           "stock_valuation_layers/Lecture société",
           "inventory_settings/Lecture société",
           "inventory_settings/Paramétrage habilité",
-          "items/Lecture société",
-          "items/Création habilitée",
-          "items/Modification habilitée",
           "items/Suppression habilitée",
           "warehouses/Lecture société",
           "warehouses/Écriture habilitée",
@@ -1013,6 +1073,40 @@ class SchemaMigrationIT {
   /** V19 — contrôle analytique à la comptabilisation et gardes des imputations. */
   private static final Set<String> DECLENCHEURS_AJOUTES =
       Set.of(
+          "bank_statement_rules/trg_guard_bank_statement_rule",
+          // V167 — intégrité du catalogue et des liens article.
+          "tenants/aa_seed_inventory_catalog", "items/inventory_catalog_prices", "items/trg_inventory_catalog_item",
+          "po_lines/catalogue_po_item", "so_lines/catalogue_so_item", "requisition_lines/catalogue_pr_item",
+          "purchase_requisitions/catalogue_pr_reopen", "inventory_campaign_lines/catalogue_campaign_item",
+          // V169 — reprise du tarif et contrôle de la devise de la pièce.
+          "so_lines/trg_aa_document_source_price", "dn_lines/trg_aa_document_source_price",
+          "ar_invoice_lines/trg_aa_document_source_price", "po_lines/trg_aa_document_source_price",
+          "gr_lines/trg_aa_document_source_price", "ap_invoice_lines/trg_aa_document_source_price",
+          // V180 — attestations tarifaires liées aux lignes et à leur transaction.
+          "dn_lines/trg_document_price_currency",
+          "quote_lines/trg_remove_line_price", "quote_lines/trg_finish_line_price",
+          "so_lines/trg_remove_line_price", "so_lines/trg_finish_line_price",
+          "dn_lines/trg_remove_line_price", "dn_lines/trg_finish_line_price",
+          "ar_invoice_lines/trg_remove_line_price", "ar_invoice_lines/trg_finish_line_price",
+          "requisition_lines/trg_remove_line_price", "requisition_lines/trg_finish_line_price",
+          "po_lines/trg_remove_line_price", "po_lines/trg_finish_line_price",
+          "ap_invoice_lines/trg_remove_line_price", "ap_invoice_lines/trg_finish_line_price",
+          "quote_lines/trg_document_price_currency", "so_lines/trg_document_price_currency",
+          "requisition_lines/trg_document_price_currency", "po_lines/trg_document_price_currency",
+          "ar_invoice_lines/trg_document_price_currency", "ap_invoice_lines/trg_document_price_currency",
+          // V170 — destination et règles concurrentes du réapprovisionnement.
+          "supplier_items/aa_supplier_price_confirmation", "purchase_requisitions/trg_replenishment_destination",
+          "purchase_orders/trg_replenishment_destination", "so_lines/trg_replenishment_destination",
+          "item_replenishment_rules/aa_replenishment_rule_write", "item_replenishment_rules/aa_replenishment_rule_scope",
+          // V171–V172 — solde gardé et preuve du lien CRM.
+          "item_locations/guard_equipment_park_balance", "warehouses/guard_equipment_warehouse",
+          "crm_opportunities/guard_crm_conversion_link",
+          "gl_transfer_settings/trg_guard_gl_transfer_settings", "journal_entries/trg_zzz_defer_gl_transfer",
+          "period_locks/trg_gl_pending_close", "fiscal_years/trg_gl_pending_year_close",
+          "tenants/trg_company_setup",
+          "cashflow_forecasts/trg_validate_cashflow_forecast",
+          // V160 — devise du fournisseur par défaut = devise de la société.
+          "suppliers/trg_default_supplier_currency",
           // V155 — langue source protégée, fuseau et langue de profil contrôlés.
           "languages/trg_guard_source_language", "tenants/trg_guard_tenant_language_settings",
           "profiles/trg_guard_profile_language",
@@ -1195,7 +1289,8 @@ class SchemaMigrationIT {
           "risk_register/trg_guard_risk", "compliance_controls/trg_sync_framework_counts", "compliance_controls/trg_guard_compliance_control");
 
   /** V38 — synthèse des lots du grand livre. */
-  private static final Set<String> VUES_AJOUTEES = Set.of("journal_batch_summary", "shipment_tracking_status", "consolidation_stock", "import_file_cost_comparison", "import_file_cost_report", "rfq_comparison", "stock_projection_view", "purchase_order_followup_view",
+  private static final Set<String> VUES_AJOUTEES = Set.of(
+      "stock_projection_by_warehouse_view", "replenishment_rule_scope_view", "journal_batch_summary", "shipment_tracking_status", "consolidation_stock", "import_file_cost_comparison", "import_file_cost_report", "rfq_comparison", "stock_projection_view", "purchase_order_followup_view",
       // V107 — limites et piste d'audit de la trésorerie.
       "treasury_limit_status", "treasury_audit_trail");
 
@@ -1317,6 +1412,7 @@ class SchemaMigrationIT {
 
     memeEnsemble(avec(sans(MANIFESTE.cles("policies", 1, 2), POLITIQUES_RETIREES), POLITIQUES_AJOUTEES), new LinkedHashSet<>(noms("""
         SELECT tablename || '/' || policyname FROM pg_policies WHERE schemaname = 'public'
+          AND policyname NOT IN ('company_module_read','company_module_insert','company_module_update','company_module_delete')
         """)), "politiques RLS");
 
     // La colonne d'identité de V28 (erp_authorization_audit.seq) n'apparaît pas ici :

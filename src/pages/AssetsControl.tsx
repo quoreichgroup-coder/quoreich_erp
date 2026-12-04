@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/PageHeader";
 import { useMemo } from "react";
 import { PageShell } from "@/components/PageShell";
 import { Breadcrumb } from "@/components/Breadcrumb";
@@ -105,9 +106,7 @@ export default function AssetsControl() {
       <Breadcrumb items={[{ label: "Finance" }, { label: "Immobilisations", href: "/assets" }, { label: "Contrôle" }]} />
       <GuidanceBanner title="Contrôle & Validation Immobilisations" description="Alertes maintenance / garantie, contrôles d'intégrité et piste d'audit RBAC." />
 
-      <div className="flex items-center justify-between mb-4">
-        <h1 className="text-lg font-semibold text-foreground">Contrôle</h1>
-        <div className="flex gap-2">
+      <PageHeader title="Contrôle" actions={<div className="flex flex-wrap gap-2">
         <Button size="sm" variant="outline" className="gap-1.5"
           disabled={!canDo(perms, "export") || audit.length === 0}
           onClick={handleExport}
@@ -122,17 +121,16 @@ export default function AssetsControl() {
           {canDo(perms, "export") ? <FileText className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
           Export audit PDF
         </Button>
-        </div>
-      </div>
+        </div>} />
 
-      <div className="grid grid-cols-3 gap-3 mb-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
         <Card className="border-border"><CardContent className="p-4">
           <div className="flex items-center gap-2 text-muted-foreground text-xs mb-1"><AlertTriangle className="w-3.5 h-3.5" />Alertes critiques</div>
           <div className="text-xl font-bold text-destructive">{critical}</div>
         </CardContent></Card>
         <Card className="border-border"><CardContent className="p-4">
           <div className="flex items-center gap-2 text-muted-foreground text-xs mb-1"><AlertTriangle className="w-3.5 h-3.5" />Avertissements</div>
-          <div className="text-xl font-bold text-amber-600">{warnings}</div>
+          <div className="text-xl font-bold text-warning">{warnings}</div>
         </CardContent></Card>
         <Card className="border-border"><CardContent className="p-4">
           <div className="flex items-center gap-2 text-muted-foreground text-xs mb-1"><ShieldCheck className="w-3.5 h-3.5" />Contrôles intégrité</div>
@@ -148,8 +146,8 @@ export default function AssetsControl() {
               alerts.length === 0 ? (
                 <div className="text-xs text-muted-foreground py-6 text-center">Aucune alerte. Tout est conforme.</div>
               ) : alerts.map((a, i) => (
-                <div key={i} className={`flex items-start gap-3 p-3 rounded-lg border text-xs ${a.severity === "critical" ? "bg-destructive/5 border-destructive/20" : a.severity === "warning" ? "bg-amber-500/5 border-amber-500/20" : "bg-muted/30 border-border"}`}>
-                  <FileWarning className={`w-4 h-4 mt-0.5 shrink-0 ${a.severity === "critical" ? "text-destructive" : a.severity === "warning" ? "text-amber-600" : "text-muted-foreground"}`} />
+                <div key={i} className={`flex items-start gap-3 p-3 rounded-lg border text-xs ${a.severity === "critical" ? "bg-destructive/5 border-destructive/20" : a.severity === "warning" ? "bg-warning/5 border-warning/20" : "bg-muted/30 border-border"}`}>
+                  <FileWarning className={`w-4 h-4 mt-0.5 shrink-0 ${a.severity === "critical" ? "text-destructive" : a.severity === "warning" ? "text-warning" : "text-muted-foreground"}`} />
                   <div className="flex-1">
                     <div className="flex items-center gap-2 mb-0.5">
                       <Badge variant="outline" className="text-[10px] capitalize">{a.type.replace(/_/g, " ")}</Badge>
@@ -168,7 +166,7 @@ export default function AssetsControl() {
           <CardHeader className="p-4 pb-2"><CardTitle className="text-sm">Contrôles d'intégrité</CardTitle></CardHeader>
           <CardContent className="p-4 pt-0 space-y-2">
             {integrityChecks.map((c, i) => (
-              <div key={i} className={`flex items-center gap-3 p-3 rounded-lg border text-xs ${c.status === "Pass" ? "bg-success/5 border-success/20" : c.status === "Fail" ? "bg-destructive/5 border-destructive/20" : "bg-amber-500/5 border-amber-500/20"}`}>
+              <div key={i} className={`flex items-center gap-3 p-3 rounded-lg border text-xs ${c.status === "Pass" ? "bg-success/5 border-success/20" : c.status === "Fail" ? "bg-destructive/5 border-destructive/20" : "bg-warning/5 border-warning/20"}`}>
                 <Badge variant={c.status === "Pass" ? "default" : c.status === "Fail" ? "destructive" : "secondary"} className="text-[10px]">{c.status}</Badge>
                 <div className="flex-1">
                   <div className="font-medium text-foreground">{c.check}</div>
@@ -192,7 +190,7 @@ export default function AssetsControl() {
           ) : (
             <div className="space-y-1 max-h-[320px] overflow-auto">
               {audit.slice(0, 50).map((r: any) => (
-                <div key={r.id} className="flex items-center gap-2 text-[11px] py-1.5 px-2 border-b border-border/60">
+                <div key={r.id} className="flex flex-wrap items-center gap-2 text-[11px] py-1.5 px-2 border-b border-border/60">
                   <span className="font-mono text-muted-foreground w-[140px] shrink-0">{new Date(r.created_at).toLocaleString("fr-FR")}</span>
                   <Badge variant="outline" className="text-[10px]">{r.action}</Badge>
                   {r.role && <Badge variant="secondary" className="text-[10px]">{r.role}</Badge>}

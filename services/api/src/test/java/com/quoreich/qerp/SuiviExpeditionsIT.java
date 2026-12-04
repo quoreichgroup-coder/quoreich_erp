@@ -77,6 +77,7 @@ class SuiviExpeditionsIT {
         + "INSERT INTO suppliers (id, tenant_id, name, country) VALUES ('" + F + "', '" + T + "', 'Usine Ningbo V131', 'CN') ON CONFLICT (id) DO NOTHING;"
         + "INSERT INTO purchase_orders (id, tenant_id, po_number, supplier_id, order_date, expected_date, incoterm, status, created_by)"
         + " VALUES ('" + PO + "', '" + T + "', 'PO-131', '" + F + "', '2031-04-01', '2031-06-30', 'FOB', 'approved', '" + U + "')");
+    PostgresFixture.completeCompanyFixture(DATABASE, T);
     PostgresFixture.grantRoles(DATABASE, U, "admin", T);
 
     String file = asUser("SELECT create_import_file_from_po('" + PO + "')::text");

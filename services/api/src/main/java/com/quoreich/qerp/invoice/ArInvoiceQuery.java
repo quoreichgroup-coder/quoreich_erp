@@ -138,10 +138,10 @@ public class ArInvoiceQuery {
       }
       jdbc.update(
           "INSERT INTO ar_invoice_lines (tenant_id, invoice_id, line_no, description, quantity, unit_price,"
-              + " discount_pct, tax_code_id, revenue_account_id) VALUES (get_user_tenant_id(auth.uid()),"
-              + " ?, ?, ?, ?, ?, COALESCE(?, 0), ?, ?)",
+              + " discount_pct, tax_code_id, revenue_account_id, item_id, price_amount, price_unit, price_currency, price_source, supplier_item_id) VALUES (get_user_tenant_id(auth.uid()),"
+              + " ?, ?, ?, ?, ?, COALESCE(?, 0), ?, ?, ?, ?, ?, ?, ?, ?)",
           id, lineNo++, l.description().strip(), l.quantity(), l.unitPrice(), l.discountPct(),
-          l.taxCodeId(), l.revenueAccountId());
+          l.taxCodeId(), l.revenueAccountId(), l.itemId(), l.unitPrice().toPlainString(), l.priceUnit(), l.priceCurrency(), l.priceSource(), l.supplierItemId());
     }
     for (CreateArInvoice.InvoiceAnalytic a : in.analyticsOrEmpty()) {
       Boolean ok =
@@ -267,21 +267,21 @@ public class ArInvoiceQuery {
   public List<ArCreditNoteView> creditNotes(UUID invoiceId) {
     List<ArCreditNoteView> notes = jdbc.query(
         "SELECT c.id, c.credit_note_number, c.invoice_id, i.invoice_number, c.customer_id, cu.name, c.credit_date,"
-            + " c.reason, c.subtotal, c.tax_amount, c.total, c.amount_allocated"
+            + " c.reason, c.subtotal, c.tax_amount, c.total, c.amount_allocated, cu.address, cu.tax_id"
             + " FROM ar_credit_notes c JOIN ar_invoices i ON i.id = c.invoice_id JOIN customers cu ON cu.id = c.customer_id"
             + " WHERE (?::uuid IS NULL OR c.invoice_id = ?::uuid) ORDER BY c.credit_date DESC, c.credit_note_number DESC",
         (rs, i) -> new ArCreditNoteView(rs.getObject(1, UUID.class), rs.getString(2), rs.getObject(3, UUID.class),
             rs.getString(4), rs.getObject(5, UUID.class), rs.getString(6), rs.getObject(7, LocalDate.class),
             rs.getString(8), rs.getBigDecimal(9), rs.getBigDecimal(10), rs.getBigDecimal(11), rs.getBigDecimal(12),
-            new java.util.ArrayList<>()),
+            new java.util.ArrayList<>(), rs.getString(13), rs.getString(14)),
         invoiceId, invoiceId);
     for (ArCreditNoteView n : notes) {
       n.lines().addAll(jdbc.query(
-          "SELECT l.line_no, l.description, l.quantity, l.unit_price, l.discount_pct, t.code, l.net_amount, l.tax_amount"
+          "SELECT l.line_no, l.description, l.quantity, l.unit_price, l.discount_pct, t.code, l.net_amount, l.tax_amount, t.rate"
               + " FROM ar_credit_note_lines l LEFT JOIN tax_codes t ON t.id = l.tax_code_id"
               + " WHERE l.credit_note_id = ? ORDER BY l.line_no",
           (rs, i) -> new ArCreditNoteView.NoteLine(rs.getInt(1), rs.getString(2), rs.getBigDecimal(3), rs.getBigDecimal(4),
-              rs.getBigDecimal(5), rs.getString(6), rs.getBigDecimal(7), rs.getBigDecimal(8)),
+              rs.getBigDecimal(5), rs.getString(6), rs.getBigDecimal(7), rs.getBigDecimal(8), rs.getBigDecimal(9)),
           n.id()));
     }
     return notes;
@@ -301,7 +301,12 @@ public class ArInvoiceQuery {
       @io.swagger.v3.oas.annotations.media.Schema(requiredMode = io.swagger.v3.oas.annotations.media.Schema.RequiredMode.NOT_REQUIRED) String taxCode,
       @io.swagger.v3.oas.annotations.media.Schema(requiredMode = io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED) BigDecimal netAmount,
       @io.swagger.v3.oas.annotations.media.Schema(requiredMode = io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED) BigDecimal taxAmount,
-      @io.swagger.v3.oas.annotations.media.Schema(requiredMode = io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED) BigDecimal creditedQuantity) {}
+      @io.swagger.v3.oas.annotations.media.Schema(requiredMode = io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED) BigDecimal creditedQuantity,
+      // Impression : taux du code TVA et prix unitaire dans la devise d'une facture en devise (V125).
+      @io.swagger.v3.oas.annotations.media.Schema(requiredMode = io.swagger.v3.oas.annotations.media.Schema.RequiredMode.NOT_REQUIRED) BigDecimal taxRate,
+      @io.swagger.v3.oas.annotations.media.Schema(requiredMode = io.swagger.v3.oas.annotations.media.Schema.RequiredMode.NOT_REQUIRED) BigDecimal fxUnitPrice,
+      @io.swagger.v3.oas.annotations.media.Schema(requiredMode = io.swagger.v3.oas.annotations.media.Schema.RequiredMode.NOT_REQUIRED) BigDecimal fxNetAmount,
+      UUID itemId, String priceAmount, String priceUnit, String priceCurrency, String priceSource, UUID supplierItemId) {}
 
   /** Lignes d'une facture visible ; vide si la facture n'en a pas (facture d'en-tête). */
   @Transactional(readOnly = true)
@@ -309,12 +314,15 @@ public class ArInvoiceQuery {
     if (findById(invoiceId).isEmpty()) return Optional.empty();
     return Optional.of(jdbc.query(
         "SELECT l.id, l.line_no, l.description, l.quantity, l.unit_price, l.discount_pct, t.code, l.net_amount, l.tax_amount,"
-            + " COALESCE((SELECT SUM(c.quantity) FROM ar_credit_note_lines c WHERE c.invoice_line_id = l.id), 0)"
+            + " COALESCE((SELECT SUM(c.quantity) FROM ar_credit_note_lines c WHERE c.invoice_line_id = l.id), 0),"
+            + " t.rate, l.fx_unit_price, l.fx_net_amount"
+            + ", l.item_id,l.price_amount,l.price_unit,l.price_currency,l.price_source,l.supplier_item_id"
             + " FROM ar_invoice_lines l LEFT JOIN tax_codes t ON t.id = l.tax_code_id"
             + " WHERE l.invoice_id = ? ORDER BY l.line_no",
         (rs, i) -> new ArInvoiceLineView(rs.getObject(1, UUID.class), rs.getInt(2), rs.getString(3), rs.getBigDecimal(4),
             rs.getBigDecimal(5), rs.getBigDecimal(6), rs.getString(7), rs.getBigDecimal(8), rs.getBigDecimal(9),
-            rs.getBigDecimal(10)),
+            rs.getBigDecimal(10), rs.getBigDecimal(11), rs.getBigDecimal(12), rs.getBigDecimal(13), rs.getObject(14, UUID.class), rs.getString(15),
+            rs.getString(16), rs.getString(17), rs.getString(18), rs.getObject(19, UUID.class)),
         invoiceId));
   }
 }
