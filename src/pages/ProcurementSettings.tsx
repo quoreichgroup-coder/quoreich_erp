@@ -13,7 +13,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Settings, BookOpen, Users, Tag, Link, Scale, Timer, ShieldCheck, Printer } from "lucide-react";
+import { Settings, BookOpen, Users, Tag, Link, Scale, Timer, ShieldCheck, Printer, Ship } from "lucide-react";
+import { ImportSettingsPanel } from "@/components/ImportProcess";
 import { PurchasePrintSettings } from "@/components/PurchasePrintSettings";
 import { ProcurementControlSettings } from "@/components/ProcurementControlSettings";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -32,6 +33,7 @@ const tabs = [
   { id: "approval", label: "Niveaux d'approbation", icon: Users },
   { id: "glposting", label: "Comptabilisation", icon: BookOpen },
   { id: "printing", label: "Impression", icon: Printer },
+  { id: "international", label: "Achats internationaux", icon: Ship },
 ];
 
 
@@ -39,7 +41,11 @@ const tabs = [
 
 export default function ProcurementSettings() {
   const base = useBaseCurrency();
-  const [activeTab, setActiveTab] = useState("general");
+  // ?tab= honoré (lien « Paramètres → Achats internationaux » depuis les dossiers d'import).
+  const [activeTab, setActiveTab] = useState(() => {
+    const t = new URLSearchParams(window.location.search).get("tab");
+    return tabs.some((x) => x.id === t) ? t! : "general";
+  });
   const { data: settings } = useProcurementSettings();
   const update = useUpdateProcurementSettings();
   const { data: thresholds } = useProcurementThresholds();
@@ -123,6 +129,7 @@ export default function ProcurementSettings() {
       <Tabs value={activeTab} onValueChange={setActiveTab} className="min-w-0 space-y-4"><TabsList aria-label="Sections des paramètres des achats" className="mb-4">{tabs.map(t => <TabsTrigger key={t.id} value={t.id} className="gap-1.5"><t.icon className="size-3.5" aria-hidden="true" />{t.label}</TabsTrigger>)}</TabsList>
 
       <TabsContent value="controls"><ProcurementControlSettings /></TabsContent>
+      <TabsContent value="international"><ImportSettingsPanel embedded /></TabsContent>
 
       <TabsContent value="general"><Card className="border-border max-w-2xl">
           <CardHeader className="p-4 pb-2"><CardTitle className="text-sm">Règles de contrôle</CardTitle></CardHeader>

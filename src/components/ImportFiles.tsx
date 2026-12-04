@@ -19,7 +19,7 @@ import { useTenantId } from "@/hooks/use-tenant";
 import { useMyAccess } from "@/hooks/use-my-access";
 import { cn } from "@/lib/utils";
 import { ShipmentTracking, TrackingBadge, useTrackingStatus } from "@/components/ShipmentTracking";
-import { ConsolidationStock, ImportFileProcess, ImportSettingsPanel } from "@/components/ImportProcess";
+import { ImportFileProcess } from "@/components/ImportProcess";
 
 /*
  * Dossiers d'importation (V129, lot I2) : commandes rattachées, lignes reçues, frais d'approche (factures du transitaire,
@@ -69,9 +69,24 @@ export function ImportFiles({ suppliers, purchaseOrders }: { suppliers: any[]; p
   const files = useImportData<any[]>(["import-files"], `${P}/import-files`,
     () => db.from("import_files").select("*, supplier:suppliers!import_files_supplier_id_fkey(name), orders:import_file_orders(po_id)").order("created_at", { ascending: false }));
   const [selected, setSelected] = useState<string | null>(null);
-  const [form, setForm] = useState({ supplier_id: "", forwarder_id: "", incoterm: "FOB", transport_mode: "sea", bill_of_lading: "", destination_country: "BF", tec_category: "10", eta: "" });
+  // V188 : le dossier naît de la commande import (approbation) ; la saisie libre reste possible mais repliée,
+  // préremplie depuis la fiche fournisseur et le pays de la société (plus de « BF » codé en dur).
+  const { data: tenantId } = useTenantId();
+  const importSettings = useQuery({ queryKey: ["import-settings", tenantId], enabled: Boolean(tenantId),
+    queryFn: async (): Promise<any> => isApiEnabled() ? apiGet<any>(`${P}/import-settings`)
+      : (await check<any[]>(db.from("import_settings").select("*").limit(1)))[0] ?? null });
+  const homeCountry: string = importSettings.data?.home_country ?? "";
+  const [manual, setManual] = useState(false);
+  const [form, setForm] = useState({ supplier_id: "", forwarder_id: "", incoterm: "", transport_mode: "", bill_of_lading: "", destination_country: "", tec_category: "", eta: "" });
+  const pickSupplier = (id: string) => {
+    const sup = suppliers.find((x) => x.id === id);
+    setForm((f) => ({ ...f, supplier_id: id, forwarder_id: sup?.default_forwarder_id ?? f.forwarder_id,
+      transport_mode: sup?.default_transport_mode ?? f.transport_mode, incoterm: sup?.default_incoterm ?? f.incoterm }));
+  };
   const create = useImportMutation(async () => {
-    const body = { ...form, forwarder_id: form.forwarder_id || null, tec_category: Number(form.tec_category), eta: form.eta || null, bill_of_lading: form.bill_of_lading || null };
+    const body = { ...form, forwarder_id: form.forwarder_id || null, incoterm: form.incoterm || null, transport_mode: form.transport_mode || null,
+      destination_country: (form.destination_country || homeCountry) || null,
+      tec_category: form.tec_category === "" ? null : Number(form.tec_category), eta: form.eta || null, bill_of_lading: form.bill_of_lading || null };
     // Le dossier créé s'ouvre aussitôt (pas de recherche dans la liste).
     const created: any = isApiEnabled() ? await apiPost(`${P}/import-files`, body)
       : await check(db.from("import_files").insert({ ...body, tenant_id: (await db.from("profiles").select("tenant_id").limit(1).single()).data?.tenant_id }).select("id"));
@@ -84,19 +99,25 @@ export function ImportFiles({ suppliers, purchaseOrders }: { suppliers: any[]; p
   const trackingById = new Map((tracking.data ?? []).map((t: any) => [t.import_file_id, t]));
   // Dossier ouvert depuis une commande (V131) : fournisseur, Incoterm, date prévue et commande repris, sans ressaisie.
   const linked = new Set(list.flatMap((f) => f.po_ids));
-  const openable = purchaseOrders.filter((p) => !linked.has(p.id) && ["approved", "ordered", "partially_received", "received"].includes(p.status));
+  const openable = purchaseOrders.filter((p) => !linked.has(p.id) && ["approved", "ordered", "partially_received", "received"].includes(p.status))
+    .sort((a, b) => Number(b.supply_type === "import") - Number(a.supply_type === "import"));
   const fromPo = useImportMutation(async (poId: string) => isApiEnabled() ? apiPost(`${P}/purchase-orders/${poId}/import-file`, {})
     : check(db.rpc("create_import_file_from_po", { _po: poId })), "Dossier d'importation ouvert depuis la commande");
   const current = list.find((f) => f.id === selected) ?? null;
 
   return (
     <div className="space-y-3" data-testid="import-files">
-      <ImportSettingsPanel />
-      <ConsolidationStock />
       {canEdit && (
         <div className="bg-card border border-border rounded-lg p-3 grid grid-cols-1 sm:flex sm:flex-wrap sm:items-end gap-3" data-testid="import-file-form">
+          <p className="basis-full text-muted-foreground text-[11px]">Une commande « Import » approuvée ouvre son dossier automatiquement (Paramètres → Achats internationaux). Le fournisseur, le transitaire, le transport, l'Incoterm et l'arrivée prévue viennent de la commande et de la fiche fournisseur.</p>
+          {openable.length > 0 && <div className="min-w-0 max-w-full space-y-1 "><Label className="text-xs" htmlFor="imp-from-po">Ouvrir le dossier d'une commande (déjà rempli)</Label>
+            <select id="imp-from-po" className="min-w-0 max-w-full h-11 px-2 rounded-md border border-input bg-background text-base w-full sm:h-8 sm:text-xs sm:w-auto sm:max-w-[16rem]" value="" disabled={fromPo.isPending}
+              onChange={(e) => e.target.value && fromPo.mutate(e.target.value)}>
+              <option value="">— Commande —</option>{openable.map((p) => <option key={p.id} value={p.id}>{p.po_number} · {p.supplier?.name ?? ""}</option>)}</select></div>}
+          <Button type="button" size="sm" variant="outline" className="h-11 text-sm sm:h-8 sm:text-xs" aria-expanded={manual} aria-controls="import-file-manual" onClick={() => setManual((m) => !m)}>{manual ? "Masquer le dossier sans commande" : "Dossier sans commande"}</Button>
+          {manual && <div id="import-file-manual" className="basis-full grid grid-cols-1 sm:flex sm:flex-wrap sm:items-end gap-3">
           <div className="min-w-0 max-w-full space-y-1"><Label className="text-xs" htmlFor="imp-supplier">Fournisseur *</Label>
-            <select id="imp-supplier" className="min-w-0 max-w-full h-11 px-2 rounded-md border border-input bg-background text-base w-full sm:h-8 sm:text-xs sm:w-auto sm:max-w-[16rem]" value={form.supplier_id} onChange={(e) => setForm((f) => ({ ...f, supplier_id: e.target.value }))}>
+            <select id="imp-supplier" className="min-w-0 max-w-full h-11 px-2 rounded-md border border-input bg-background text-base w-full sm:h-8 sm:text-xs sm:w-auto sm:max-w-[16rem]" value={form.supplier_id} onChange={(e) => pickSupplier(e.target.value)}>
               <option value="">— Sélectionner —</option>{suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></div>
           <div className="min-w-0 max-w-full space-y-1"><Label className="text-xs" htmlFor="imp-forwarder">Transitaire</Label>
             <select id="imp-forwarder" className="min-w-0 max-w-full h-11 px-2 rounded-md border border-input bg-background text-base w-full sm:h-8 sm:text-xs sm:w-auto sm:max-w-[16rem]" value={form.forwarder_id} onChange={(e) => setForm((f) => ({ ...f, forwarder_id: e.target.value }))}>
@@ -105,22 +126,19 @@ export function ImportFiles({ suppliers, purchaseOrders }: { suppliers: any[]; p
             <Input id="imp-incoterm" className="h-11 text-base sm:h-8 sm:text-xs w-full sm:w-20 uppercase" value={form.incoterm} onChange={(e) => setForm((f) => ({ ...f, incoterm: e.target.value.toUpperCase() }))} /></div>
           <div className="min-w-0 max-w-full space-y-1"><Label className="text-xs" htmlFor="imp-transport">Transport</Label>
             <select id="imp-transport" className="min-w-0 max-w-full h-11 px-2 rounded-md border border-input bg-background text-base w-full sm:h-8 sm:text-xs sm:w-auto sm:max-w-[16rem]" value={form.transport_mode} onChange={(e) => setForm((f) => ({ ...f, transport_mode: e.target.value }))}>
-              {Object.entries(TRANSPORT).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div>
+              <option value="">—</option>{Object.entries(TRANSPORT).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div>
           <div className="min-w-0 max-w-full space-y-1"><Label className="text-xs" htmlFor="imp-bl">Connaissement / LTA</Label>
             <Input id="imp-bl" className="h-11 text-base sm:h-8 sm:text-xs w-full sm:w-36" value={form.bill_of_lading} onChange={(e) => setForm((f) => ({ ...f, bill_of_lading: e.target.value }))} /></div>
           <div className="min-w-0 max-w-full space-y-1"><Label className="text-xs" htmlFor="imp-country">Pays de dédouanement</Label>
             <select id="imp-country" className="min-w-0 max-w-full h-11 px-2 rounded-md border border-input bg-background text-base w-full sm:h-8 sm:text-xs sm:w-auto sm:max-w-[16rem]" value={form.destination_country} onChange={(e) => setForm((f) => ({ ...f, destination_country: e.target.value }))}>
-              <option value="BF">Burkina Faso</option><option value="CI">Côte d'Ivoire</option></select></div>
+              <option value="">{homeCountry ? `Pays de la société (${homeCountry})` : "—"}</option><option value="BF">Burkina Faso</option><option value="CI">Côte d'Ivoire</option></select></div>
           <div className="min-w-0 max-w-full space-y-1"><Label className="text-xs" htmlFor="imp-tec">Catégorie TEC</Label>
             <select id="imp-tec" className="min-w-0 max-w-full h-11 px-2 rounded-md border border-input bg-background text-base w-full sm:h-8 sm:text-xs sm:w-auto sm:max-w-[16rem]" value={form.tec_category} onChange={(e) => setForm((f) => ({ ...f, tec_category: e.target.value }))}>
-              {TEC.map((t) => <option key={t} value={t}>{t} %</option>)}</select></div>
+              <option value="">— À préciser —</option>{TEC.map((t) => <option key={t} value={t}>{t} %</option>)}</select></div>
           <div className="min-w-0 max-w-full space-y-1"><Label className="text-xs" htmlFor="imp-eta">Arrivée prévue (ETA)</Label>
             <Input id="imp-eta" type="date" className="h-11 text-base sm:h-8 sm:text-xs w-full sm:w-36" value={form.eta} onChange={(e) => setForm((f) => ({ ...f, eta: e.target.value }))} /></div>
           <Button size="sm" className="h-11 text-sm sm:h-8 sm:text-xs" disabled={!form.supplier_id || create.isPending} onClick={() => create.mutate(undefined)} data-testid="import-file-create">Ouvrir le dossier</Button>
-          {openable.length > 0 && <div className="min-w-0 max-w-full space-y-1 sm:ml-auto"><Label className="text-xs" htmlFor="imp-from-po">Ou depuis une commande (déjà rempli)</Label>
-            <select id="imp-from-po" className="min-w-0 max-w-full h-11 px-2 rounded-md border border-input bg-background text-base w-full sm:h-8 sm:text-xs sm:w-auto sm:max-w-[16rem]" value="" disabled={fromPo.isPending}
-              onChange={(e) => e.target.value && fromPo.mutate(e.target.value)}>
-              <option value="">— Commande —</option>{openable.map((p) => <option key={p.id} value={p.id}>{p.po_number} · {p.supplier?.name ?? ""}</option>)}</select></div>}
+          </div>}
         </div>
       )}
       <div className="bg-card border border-border rounded-lg overflow-x-auto">

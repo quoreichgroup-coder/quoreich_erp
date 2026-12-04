@@ -101,8 +101,8 @@ la facture fournisseur relèvent de la facture du fournisseur, pas de l'ERP de l
 - Facture fournisseur en modification : la quantité s'affichait « 7.0000 » (échelle SQL) ; `storedDocumentQuantity` retire les zéros de l'échelle.
 - Parcours 106 adapté au catalogue Stocks : code article attribué à l'enregistrement, unité obligatoire.
 - Parcours sur site 10, 20, 25, 30, 103, 105, 106 (+ connexions) : verts sur build figé, API de la branche.
+- Parcours nuage 00, 01, 10, 20, 25, 30, 103, 105, 106 : 16/16 verts (11,5 min) sur un build figé de la branche (aperçu dédié sur 8089).
 
 ## Reste à faire
 
-- Parcours nuage 00, 01, 10, 20, 25, 30, 103, 105, 106 à rejouer sur un build de la branche (le premier essai a tourné contre un autre serveur sur 8091).
 - Déploiement nuage de V186 et V187 : à faire seulement avec l'accord du propriétaire.

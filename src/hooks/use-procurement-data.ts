@@ -79,7 +79,7 @@ export function usePurchaseOrders() {
       if (isApiEnabled()) return apiGet<any[]>(`${P}/purchase-orders`);
       const { data, error } = await supabase
         .from("purchase_orders")
-        .select("*, supplier:suppliers(name), lines:po_lines(*, base_price_text:unit_cost::text, currency_price_text:fx_unit_cost::text, quantity_text:quantity::text)")
+        .select("*, supplier:suppliers(name), lines:po_lines(*, base_price_text:unit_cost::text, currency_price_text:fx_unit_cost::text, quantity_text:quantity::text), import_file_orders(import_file:import_files(id, file_number, status, eta))")
         .eq("tenant_id", tenant!)
         .order("created_at", { ascending: false });
       if (error) throw error;
@@ -102,6 +102,8 @@ export function useCreatePurchaseOrder() {
       /** Devise de la commande (V126) ; vide = devise de la société. Les coûts des lignes sont alors en devise. */
       currency?: string | null;
       exchange_rate?: number | null;
+      /** Nature (V188) : vide = proposée par la base (pays du fournisseur, devise). */
+      supply_type?: "local" | "import" | null;
       total: number | string;
       tenant_id: string;
       created_by: string;

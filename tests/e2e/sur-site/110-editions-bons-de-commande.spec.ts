@@ -24,11 +24,12 @@ test("bon de commande archivé : modèle publié, PDF figé, réimpression ident
 
   const installed = await request.post(`${BASE}/api/v1/document-templates/purchase-orders/defaults`, { headers });
   expect(installed.ok(), "installation des modèles de bon de commande").toBeTruthy();
-  const templates = await installed.json() as Array<{ id: string; preset_key: string; current_version_id: string | null }>;
+  const templates = await installed.json() as Array<{ id: string; preset_key: string; current_version_id: string | null;
+    versions: Array<{ id: string; content_html: string }> }>;
   expect(templates.map((t) => t.preset_key).sort()).toEqual(["reference-PO0004821", "standard"]);
   expect(templates.every((t) => t.current_version_id), "les deux modèles sont publiés").toBeTruthy();
   // V187 : la version courante des modèles fournis porte le gabarit qui masque les champs vides.
-  const current = (templates as Array<{ current_version_id: string; versions: Array<{ id: string; content_html: string }> }>)
+  const current = templates
     .map((t) => t.versions.find((v) => v.id === t.current_version_id)?.content_html ?? "");
   expect(current.every((html) => html.includes('data-po-gabarit="2"')), "gabarit V187 publié").toBeTruthy();
 
