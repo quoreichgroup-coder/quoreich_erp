@@ -31,7 +31,7 @@ import tools.jackson.databind.JsonNode;
 @Tag(name = "Immobilisations", description = "Catégories, fiches, amortissements, cessions et paramètres")
 public class AssetsController {
 
-  static final Set<String> ACTIONS = Set.of("run_depreciation", "reverse_last_depreciation", "dispose_asset", "assign_fixed_asset_role");
+  static final Set<String> ACTIONS = Set.of("run_depreciation", "reverse_last_depreciation", "dispose_asset", "assign_fixed_asset_role", "create_asset_from_ap_line", "cancel_asset_acquisition", "set_asset_location");
   static final Set<String> ASSET = Set.of("asset_code", "name", "category_id", "acquisition_date", "acquisition_cost", "salvage_value", "useful_life_months",
       "depreciation_method", "location", "assigned_to", "warranty_expiry", "next_maintenance", "in_service_date", "opening_accumulated", "opening_date");
   static final Set<String> CATEGORY = Set.of("name", "depreciation_method", "useful_life_years", "gl_asset_account_id", "gl_depreciation_account_id", "gl_expense_account_id");
@@ -72,7 +72,7 @@ public class AssetsController {
   @GetMapping
   @Operation(operationId = "listAssets", summary = "Immobilisations avec leur catégorie")
   public JsonNode assets() {
-    return sql.list("SELECT a.*, (SELECT to_jsonb(x) FROM (SELECT name FROM public.asset_categories WHERE id = a.category_id) x) AS category"
+    return sql.list("SELECT a.*, public.asset_source_posting(a) AS source_posting, (SELECT to_jsonb(x) FROM (SELECT name FROM public.asset_categories WHERE id = a.category_id) x) AS category"
         + " FROM public.assets a ORDER BY a.asset_code");
   }
 
@@ -89,16 +89,41 @@ public class AssetsController {
     return sql.list("SELECT * FROM public.fixed_assets_register_view ORDER BY acquisition_date DESC");
   }
 
+  @GetMapping("/locations")
+  @Operation(operationId = "listAssetLocations", summary = "Localisations réutilisables de la société et immobilisations suivies dans le matériel")
+  public JsonNode locations() {
+    return sql.call("list_asset_locations", Map.of());
+  }
+
   @GetMapping("/kpis")
   @Operation(operationId = "getAssetKpis", summary = "Indicateurs des immobilisations")
   public JsonNode kpis() {
     return sql.one("SELECT * FROM public.asset_kpis_view");
   }
 
+  @GetMapping("/{id}/depreciation-plan")
+  @Operation(operationId = "getAssetDepreciationPlan", summary = "Dotations enregistrées et projection par le moteur de la société, sans écriture")
+  public JsonNode depreciationPlan(@PathVariable UUID id) {
+    return sql.call("get_asset_depreciation_plan", Map.of("_asset", id.toString()));
+  }
+
+  @GetMapping("/reporting")
+  @Operation(operationId = "getAssetReporting", summary = "Dotations et valeurs de clôture mensuelles ; historique inconnu rendu indisponible")
+  public JsonNode reporting(@RequestParam String from, @RequestParam String to) {
+    return sql.call("get_asset_reporting", Map.of("_from", from, "_to", to));
+  }
+
+  @GetMapping("/acquisition-sources")
+  @Operation(operationId = "listAssetAcquisitionSources", summary = "Lignes de factures fournisseurs comptabilisées éligibles à une fiche sans ressaisie")
+  public JsonNode acquisitionSources() {
+    return sql.call("list_asset_acquisition_sources", Map.of());
+  }
+
   @GetMapping("/disposals")
   @Operation(operationId = "listAssetDisposals", summary = "Cessions et mises au rebut")
   public JsonNode disposals() {
-    return sql.list("SELECT * FROM public.asset_disposals ORDER BY disposal_date DESC");
+    return sql.list("SELECT d.*, (SELECT to_jsonb(x) FROM (SELECT j.piece_number, j.status FROM public.journal_entries j WHERE j.id = d.journal_entry_id) x) AS entry"
+        + " FROM public.asset_disposals d ORDER BY d.disposal_date DESC, d.id");
   }
 
   @GetMapping("/depreciation-runs")
@@ -112,7 +137,7 @@ public class AssetsController {
   public JsonNode entries(@RequestParam(required = false) UUID assetId, @RequestParam(required = false) String from, @RequestParam(required = false) String to) {
     String a = assetId == null ? null : assetId.toString();
     return sql.list("SELECT d.*, (SELECT to_jsonb(x) FROM (SELECT name, asset_code, depreciation_method FROM public.assets WHERE id = d.asset_id) x) AS asset,"
-        + " (SELECT to_jsonb(x) FROM (SELECT piece_number FROM public.journal_entries WHERE id = d.journal_entry_id) x) AS entry FROM public.depreciation_entries d"
+        + " (SELECT to_jsonb(x) FROM (SELECT piece_number, status FROM public.journal_entries WHERE id = d.journal_entry_id) x) AS entry FROM public.depreciation_entries d"
         + " WHERE (?::uuid IS NULL OR d.asset_id = ?::uuid) AND (?::date IS NULL OR d.period_date >= ?::date) AND (?::date IS NULL OR d.period_date <= ?::date)"
         + " ORDER BY d.period_date " + (a == null ? "DESC" : "ASC"), a, a, from, from, to, to);
   }
@@ -132,8 +157,8 @@ public class AssetsController {
   }
 
   @GetMapping("/role-audit")
-  @Operation(operationId = "listFixedAssetRoleAudit", summary = "Journal des rôles des immobilisations")
+  @Operation(operationId = "listFixedAssetRoleAudit", summary = "Journal complet des rôles des immobilisations")
   public JsonNode roleAudit() {
-    return sql.list("SELECT * FROM public.fixed_asset_role_audit ORDER BY created_at DESC LIMIT 500");
+    return sql.list("SELECT * FROM public.fixed_asset_role_audit ORDER BY created_at DESC, id");
   }
 }

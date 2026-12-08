@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { AssetReadError } from "@/components/AssetReadError";
 import { AlertTriangle, ShieldCheck, FileWarning, Download, FileText, Lock, History } from "lucide-react";
 import { useAssets } from "@/hooks/use-asset-data";
 import {
@@ -21,15 +22,26 @@ import { exportToPDF } from "@/lib/pdf-export";
 
 export default function AssetsControl() {
   const perms = useMyFixedAssetRoles();
-  const { data: assets = [], isLoading: la } = useAssets();
-  const { data: disposals = [] } = useAssetDisposals();
-  const { data: kpis } = useAssetKpis();
-  const { data: audit = [], isLoading: lau } = useFixedAssetRoleAudit();
+  const assetQuery = useAssets();
+  const disposalQuery = useAssetDisposals();
+  const kpiQuery = useAssetKpis();
+  const auditQuery = useFixedAssetRoleAudit();
+  const { data: assets = [] } = assetQuery;
+  const { data: disposals = [] } = disposalQuery;
+  const { data: kpis } = kpiQuery;
+  const { data: audit = [] } = auditQuery;
+  const checksQueries = [assetQuery, disposalQuery, kpiQuery];
+  const checksError = checksQueries.find(query => query.isError);
+  const checksLoading = checksQueries.some(query => query.isLoading);
+  const alertsReady = !assetQuery.isError && !assetQuery.isLoading;
+  const checksReady = !checksError && !checksLoading;
+  const auditRows = audit.slice(0, 50);
+  const canExport = canDo(perms, "export") && !auditQuery.isError && !auditQuery.isLoading && auditRows.length > 0;
 
   const alerts = useMemo(() => {
     const out: { assetCode: string; type: string; message: string; severity: "critical" | "warning" | "info"; dueDate: string }[] = [];
     const today = new Date();
-    (assets as any[]).forEach((a) => {
+    assets.filter(asset => asset.status !== "disposed").forEach((a) => {
       if (Number(a.net_book_value) <= 0 && a.status === "active") {
         out.push({ assetCode: a.asset_code, type: "end_of_life", message: `${a.name} entièrement amorti — à reclasser`, severity: "warning", dueDate: today.toISOString().slice(0, 10) });
       }
@@ -50,13 +62,13 @@ export default function AssetsControl() {
   }, [assets]);
 
   const integrityChecks = useMemo(() => {
-    const overDep = (assets as any[]).filter((a) => Number(a.accumulated_depreciation) > Number(a.acquisition_cost) - Number(a.salvage_value || 0));
-    const negNbv = (assets as any[]).filter((a) => Number(a.net_book_value) < 0);
-    const pendingDisposals = (disposals as any[]).filter((d) => !d.journal_entry_id);
+    const overDep = assets.filter((a) => Number(a.accumulated_depreciation) > Number(a.acquisition_cost) - Number(a.salvage_value || 0));
+    const negNbv = assets.filter((a) => Number(a.net_book_value) < 0);
+    const pendingDisposals = disposals.filter((d) => !d.journal_entry_id);
     return [
       { check: "VNC ≥ 0 pour les actifs", status: negNbv.length === 0 ? "Pass" : "Fail", details: negNbv.length === 0 ? `${assets.length} actifs vérifiés` : `${negNbv.length} actif(s) avec VNC négative` },
       { check: "Cumul ≤ (Coût − Résiduelle)", status: overDep.length === 0 ? "Pass" : "Fail", details: overDep.length === 0 ? "Aucun sur-amortissement" : `${overDep.length} sur-amortissement(s)` },
-      { check: "Cessions comptabilisées (JE liée)", status: pendingDisposals.length === 0 ? "Pass" : "Warning", details: pendingDisposals.length === 0 ? "Toutes les cessions postées" : `${pendingDisposals.length} en attente` },
+      { check: "Cessions avec écriture liée", status: pendingDisposals.length === 0 ? "Pass" : "Warning", details: pendingDisposals.length === 0 ? "Toutes les cessions ont une écriture" : `${pendingDisposals.length} sans écriture liée` },
       { check: "KPIs registre cohérents", status: kpis && Math.abs((kpis.gross_value - kpis.accumulated) - kpis.net_book_value) < 1 ? "Pass" : "Warning", details: kpis ? `Brut − Cumul = VNC (${maskAmount(perms, kpis.net_book_value)})` : "KPIs indisponibles" },
     ];
   }, [assets, disposals, kpis, perms]);
@@ -66,9 +78,9 @@ export default function AssetsControl() {
   const passed = integrityChecks.filter((c) => c.status === "Pass").length;
 
   const handleExport = () => {
-    if (!canDo(perms, "export")) return;
+    if (!canExport) return;
     exportToCSV(
-      (audit as any[]).map((r) => ({
+      auditRows.map((r) => ({
         Date: r.created_at, Acteur: r.actor_user_id, Cible: r.target_user_id || "",
         Rôle: r.role || "", Action: r.action, Commentaire: r.details?.comment || "",
       })),
@@ -82,20 +94,20 @@ export default function AssetsControl() {
   };
 
   const handleExportPDF = () => {
-    if (!canDo(perms, "export")) return;
+    if (!canExport) return;
     exportToPDF({
       filename: `assets-audit-${new Date().toISOString().slice(0, 10)}.pdf`,
       title: "Piste d'audit RBAC — Immobilisations",
-      subtitle: `${audit.length} évènement(s)`,
+      subtitle: `${auditRows.length} évènement(s)`,
       columns: [
-        { key: "Date", header: "Date", format: (r: any) => new Date(r.created_at).toLocaleString("fr-FR") },
-        { key: "Acteur", header: "Acteur", format: (r: any) => String(r.actor_user_id || "").slice(0, 8) },
-        { key: "Cible", header: "Cible", format: (r: any) => String(r.target_user_id || "").slice(0, 8) },
-        { key: "Rôle", header: "Rôle", format: (r: any) => r.role || "" },
-        { key: "Action", header: "Action", format: (r: any) => r.action },
-        { key: "Commentaire", header: "Commentaire", format: (r: any) => r.details?.comment || "" },
+        { key: "Date", header: "Date", format: (r) => new Date(r.created_at).toLocaleString("fr-FR") },
+        { key: "Acteur", header: "Acteur", format: (r) => String(r.actor_user_id || "").slice(0, 8) },
+        { key: "Cible", header: "Cible", format: (r) => String(r.target_user_id || "").slice(0, 8) },
+        { key: "Rôle", header: "Rôle", format: (r) => r.role || "" },
+        { key: "Action", header: "Action", format: (r) => r.action },
+        { key: "Commentaire", header: "Commentaire", format: (r) => r.details?.comment || "" },
       ],
-      rows: audit as any[],
+      rows: auditRows,
     });
   };
 
@@ -108,14 +120,14 @@ export default function AssetsControl() {
 
       <PageHeader title="Contrôle" actions={<div className="flex flex-wrap gap-2">
         <Button size="sm" variant="outline" className="gap-1.5"
-          disabled={!canDo(perms, "export") || audit.length === 0}
+          disabled={!canExport}
           onClick={handleExport}
           aria-label={exportTooltip} title={exportTooltip}>
           {canDo(perms, "export") ? <Download className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
           Export audit CSV
         </Button>
         <Button size="sm" variant="outline" className="gap-1.5"
-          disabled={!canDo(perms, "export") || audit.length === 0}
+          disabled={!canExport}
           onClick={handleExportPDF}
           aria-label={exportTooltip} title={exportTooltip}>
           {canDo(perms, "export") ? <FileText className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
@@ -126,15 +138,15 @@ export default function AssetsControl() {
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
         <Card className="border-border"><CardContent className="p-4">
           <div className="flex items-center gap-2 text-muted-foreground text-xs mb-1"><AlertTriangle className="w-3.5 h-3.5" />Alertes critiques</div>
-          <div className="text-xl font-bold text-destructive">{critical}</div>
+          <div className="text-xl font-bold text-destructive">{alertsReady ? critical : "—"}</div>
         </CardContent></Card>
         <Card className="border-border"><CardContent className="p-4">
           <div className="flex items-center gap-2 text-muted-foreground text-xs mb-1"><AlertTriangle className="w-3.5 h-3.5" />Avertissements</div>
-          <div className="text-xl font-bold text-warning">{warnings}</div>
+          <div className="text-xl font-bold text-warning">{alertsReady ? warnings : "—"}</div>
         </CardContent></Card>
         <Card className="border-border"><CardContent className="p-4">
           <div className="flex items-center gap-2 text-muted-foreground text-xs mb-1"><ShieldCheck className="w-3.5 h-3.5" />Contrôles intégrité</div>
-          <div className="text-xl font-bold text-foreground">{passed}/{integrityChecks.length} OK</div>
+          <div className="text-xl font-bold text-foreground">{checksReady ? `${passed}/${integrityChecks.length} OK` : "—"}</div>
         </CardContent></Card>
       </div>
 
@@ -142,7 +154,7 @@ export default function AssetsControl() {
         <Card className="border-border">
           <CardHeader className="p-4 pb-2"><CardTitle className="text-sm">Alertes actives</CardTitle></CardHeader>
           <CardContent className="p-4 pt-0 space-y-2">
-            {la ? Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-14" />) :
+            {assetQuery.isError ? <AssetReadError title="Alertes indisponibles" query={assetQuery} /> : assetQuery.isLoading ? Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-14" />) :
               alerts.length === 0 ? (
                 <div className="text-xs text-muted-foreground py-6 text-center">Aucune alerte. Tout est conforme.</div>
               ) : alerts.map((a, i) => (
@@ -165,7 +177,9 @@ export default function AssetsControl() {
         <Card className="border-border">
           <CardHeader className="p-4 pb-2"><CardTitle className="text-sm">Contrôles d'intégrité</CardTitle></CardHeader>
           <CardContent className="p-4 pt-0 space-y-2">
-            {integrityChecks.map((c, i) => (
+            {checksError ? <AssetReadError title="Contrôles d’intégrité indisponibles" query={checksError} /> : checksLoading ? (
+              <Skeleton className="h-36" />
+            ) : integrityChecks.map((c, i) => (
               <div key={i} className={`flex items-center gap-3 p-3 rounded-lg border text-xs ${c.status === "Pass" ? "bg-success/5 border-success/20" : c.status === "Fail" ? "bg-destructive/5 border-destructive/20" : "bg-warning/5 border-warning/20"}`}>
                 <Badge variant={c.status === "Pass" ? "default" : c.status === "Fail" ? "destructive" : "secondary"} className="text-[10px]">{c.status}</Badge>
                 <div className="flex-1">
@@ -183,13 +197,13 @@ export default function AssetsControl() {
           <CardTitle className="text-sm flex items-center gap-2"><History className="w-4 h-4" />Piste d'audit RBAC (50 derniers)</CardTitle>
         </CardHeader>
         <CardContent className="p-4 pt-0">
-          {lau ? (
+          {auditQuery.isError ? <AssetReadError title="Piste d’audit indisponible" query={auditQuery} /> : auditQuery.isLoading ? (
             <div className="space-y-2">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-8 w-full" />)}</div>
-          ) : audit.length === 0 ? (
+          ) : auditRows.length === 0 ? (
             <div className="text-xs text-muted-foreground py-6 text-center">Aucun événement d'audit.</div>
           ) : (
             <div className="space-y-1 max-h-[320px] overflow-auto">
-              {audit.slice(0, 50).map((r: any) => (
+              {auditRows.map((r) => (
                 <div key={r.id} className="flex flex-wrap items-center gap-2 text-[11px] py-1.5 px-2 border-b border-border/60">
                   <span className="font-mono text-muted-foreground w-[140px] shrink-0">{new Date(r.created_at).toLocaleString("fr-FR")}</span>
                   <Badge variant="outline" className="text-[10px]">{r.action}</Badge>
