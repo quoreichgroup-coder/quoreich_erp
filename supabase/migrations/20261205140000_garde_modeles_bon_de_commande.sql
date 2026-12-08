@@ -1,4 +1,4 @@
--- V189 — rétablit la garde de module sur install_purchase_order_templates (revue de la PR #23).
+-- V204 — rétablit la garde de module sur install_purchase_order_templates (revue de la PR #23).
 -- V187 avait fait CREATE OR REPLACE sur public.install_purchase_order_templates : cela remplaçait l'enveloppe
 -- company_module_guard posée par V161 / V163 par le corps brut, et qerp_module_internal gardait le corps de V143.
 -- Comme V164–V166 : le corps de V187 va dans qerp_module_internal, l'enveloppe publique vérifie le module (Admin).
