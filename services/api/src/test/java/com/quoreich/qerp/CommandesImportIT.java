@@ -47,10 +47,14 @@ class CommandesImportIT {
 
   /** Comme l'écran : connexion qerp_api sous l'identité de l'acheteur (RLS, droits du catalogue). */
   private static String asUser(String sql) throws SQLException {
+    return asUser(U, sql);
+  }
+
+  private static String asUser(String user, String sql) throws SQLException {
     try (Connection c = DriverManager.getConnection(PostgresFixture.urlOf(DATABASE), PostgresFixture.API_USER, PostgresFixture.API_PASSWORD)) {
       c.setAutoCommit(false);
       try (PreparedStatement claims = c.prepareStatement("SELECT set_config('request.jwt.claims', ?, true)")) {
-        claims.setString(1, "{\"sub\":\"" + U + "\",\"role\":\"authenticated\"}");
+        claims.setString(1, "{\"sub\":\"" + user + "\",\"role\":\"authenticated\"}");
         claims.execute();
       }
       try (Statement st = c.createStatement(); ResultSet rs = st.executeQuery(sql)) {
@@ -144,5 +148,41 @@ class CommandesImportIT {
     assertThat(asUser("SELECT public.create_import_file_from_po('" + po(5) + "')::text")).isNotNull();
     assertThat(texte("SELECT f.destination_country FROM import_files f JOIN import_file_orders o ON o.import_file_id = f.id WHERE o.po_id = '" + po(5) + "'"))
         .isEqualTo("BF");
+
+    // V205 : catégorie TEC portée par la catégorie d'article, l'article peut la remplacer ; classement par l'acheteur.
+    String cat = "00000000-0000-0000-0000-0000000c0190", pompe = "00000000-0000-0000-0000-0000000a0190", vanne = "00000000-0000-0000-0000-0000000b0190";
+    owner("INSERT INTO inventory_categories (id, tenant_id, code, name) VALUES ('" + cat + "', '" + T + "', 'POMPES', 'Pompes');"
+        + "INSERT INTO items (id, tenant_id, code, name, category_id) VALUES ('" + pompe + "', '" + T + "', 'P190', 'Pompe', '" + cat + "'),"
+        + " ('" + vanne + "', '" + T + "', 'V205', 'Vanne', '" + cat + "')");
+    asUser("SELECT public.set_customs_tec('category', '" + cat + "', 10)::text");
+    asUser("SELECT public.set_customs_tec('item', '" + vanne + "', 20)::text");
+    assertThat(texte("SELECT public.item_customs_tec('" + pompe + "')::text || '|' || public.item_customs_tec('" + vanne + "')::text")).isEqualTo("10.00|20.00");
+
+    // Une seule catégorie sur la commande : reprise à l'ouverture du dossier.
+    owner("INSERT INTO purchase_orders (id, tenant_id, po_number, supplier_id, order_date, status, created_by) VALUES ('" + po(8) + "', '" + T
+        + "', 'PO-TEC1', '" + CN + "', '2031-03-01', 'draft', '" + U + "');"
+        + "INSERT INTO po_lines (po_id, description, quantity, unit_cost, item_id) VALUES ('" + po(8) + "', 'Pompe', 3, 1000, '" + pompe + "')");
+    asUser("SELECT public.create_import_file_from_po('" + po(8) + "')::text");
+    assertThat(texte("SELECT f.tec_category::text FROM import_files f JOIN import_file_orders o ON o.import_file_id = f.id WHERE o.po_id = '" + po(8) + "'"))
+        .isEqualTo("10.00");
+
+    // Catégories mélangées : rien n'est choisi à la place de l'acheteur, la répartition est proposée.
+    owner("INSERT INTO purchase_orders (id, tenant_id, po_number, supplier_id, order_date, status, created_by) VALUES ('" + po(9) + "', '" + T
+        + "', 'PO-TEC2', '" + CN + "', '2031-03-01', 'draft', '" + U + "');"
+        + "INSERT INTO po_lines (po_id, description, quantity, unit_cost, item_id) VALUES ('" + po(9) + "', 'Pompe', 1, 1000, '" + pompe + "'),"
+        + " ('" + po(9) + "', 'Vanne', 2, 2000, '" + vanne + "'), ('" + po(9) + "', 'Emballage', 1, 50, NULL)");
+    String dossier = asUser("SELECT public.create_import_file_from_po('" + po(9) + "')::text");
+    assertThat(texte("SELECT coalesce(tec_category::text, 'aucune') FROM import_files WHERE id = '" + dossier + "'")).isEqualTo("aucune");
+    assertThat(asUser("SELECT string_agg(coalesce(tec_category::text, 'non classé') || '=' || goods_value::text, ';' ORDER BY goods_value DESC)"
+        + " FROM public.import_file_tec_suggestion('" + dossier + "')")).isEqualTo("20.00=4000.00;10.00=1000.00;non classé=50.00");
+
+    // Sans le droit procurement.settings : refusé.
+    String lecteur = "cccccccc-0000-0000-0000-000000000190";
+    owner("INSERT INTO auth.users (id) VALUES ('" + lecteur + "') ON CONFLICT DO NOTHING;"
+        + "INSERT INTO profiles (id, tenant_id, full_name) VALUES ('" + lecteur + "', '" + T + "', 'Lecteur') ON CONFLICT (id) DO NOTHING");
+    PostgresFixture.grantRoles(DATABASE, lecteur, "viewer", T);
+    org.assertj.core.api.Assertions.assertThatThrownBy(() -> asUser(lecteur, "SELECT public.set_customs_tec('item', '" + pompe + "', 0)::text"))
+        .hasMessageContaining("procurement.settings");
+    assertThat(texte("SELECT public.item_customs_tec('" + pompe + "')::text")).isEqualTo("10.00");
   }
 }

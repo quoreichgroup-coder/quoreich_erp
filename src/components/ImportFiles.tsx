@@ -1,4 +1,5 @@
 import { importSteps, nextImportAction } from "@/lib/import-steps";
+import { suggestTec, TEC, type TecShare } from "@/lib/customs-tec";
 import { INVENTORY_QUERY_KEYS } from "@/lib/inventory-cache";
 import { appConfirm } from "@/lib/app-dialogs";
 import { Table } from "@/components/ui/table";
@@ -34,7 +35,6 @@ const today = () => new Date().toISOString().slice(0, 10);
 const STATUS: Record<string, string> = { open: "Ouvert", in_transit: "En transit", arrived: "Arrivé", cleared: "Dédouané", allocated: "Frais répartis", closed: "Clos" };
 const TRANSPORT: Record<string, string> = { sea: "Maritime", air: "Aérien", road: "Routier", rail: "Ferroviaire", multimodal: "Multimodal" };
 const BASIS: Record<string, string> = { value: "Valeur", quantity: "Quantité", weight: "Poids", volume: "Volume" };
-const TEC = [0, 5, 10, 20, 35];
 
 async function check<T>(p: PromiseLike<{ data: T; error: unknown }>): Promise<T> {
   const { data, error } = await p;
@@ -57,7 +57,7 @@ function useImportMutation<I>(run: (i: I) => Promise<unknown>, success: string) 
   return useMutation({
     mutationFn: run,
     onSuccess: () => {
-      for (const k of [...INVENTORY_QUERY_KEYS, "import-files", "import-file-costs", "import-file-lines", "import-file-allocations", "items", "journal-entries", "tracking-status", "shipment-timeline", "import-cost-report", "cost-comparison", "import-transfers", "consolidation-stock"]) qc.invalidateQueries({ queryKey: [k] });
+      for (const k of [...INVENTORY_QUERY_KEYS, "import-files", "import-file-costs", "import-file-lines", "import-file-allocations", "items", "journal-entries", "tracking-status", "shipment-timeline", "import-cost-report", "cost-comparison", "import-transfers", "consolidation-stock", "import-tec-suggestion"]) qc.invalidateQueries({ queryKey: [k] });
       toast.success(success);
     },
     onError: (e: Error) => toast.error(e.message),
@@ -223,6 +223,8 @@ function ImportFileDetail({ file, canEdit, purchaseOrders, linked }: { file: any
   const goodsValue = received.reduce((t, l) => t + Number(l.value), 0);
   const freightInsurance = costRows.filter((c) => ["FRET", "ASSUR"].includes(c.type_code)).reduce((t, c) => t + Number(c.amount), 0);
   const cif = Math.round(goodsValue + freightInsurance);
+  // Sans pays ou sans catégorie, pas d'estimation : supposer 0 % annoncerait des droits trop bas.
+  const classified = file.destination_country != null && file.tec_category != null;
 
   const setStatus = useImportMutation(async (status: string) => isApiEnabled() ? apiPatch(`${P}/import-files/${id}`, { status })
     : check(db.from("import_files").update({ status }).eq("id", id).select("id")), "Statut du dossier mis à jour");
@@ -241,8 +243,12 @@ function ImportFileDetail({ file, canEdit, purchaseOrders, linked }: { file: any
   const [cost, setCost] = useState({ type: "", amount: "", description: "", basis: "" });
   const [allocDate, setAllocDate] = useState(today());
   const estimate = useImportData<any[]>(["customs-estimate", id, cif, file.destination_country, file.tec_category],
-    `${P}/customs-estimate?country=${file.destination_country ?? "BF"}&category=${file.tec_category ?? 0}&cif=${cif}`,
-    () => db.rpc("customs_estimate", { _country: file.destination_country ?? "BF", _tec_category: file.tec_category ?? 0, _cif: cif }), cif > 0);
+    `${P}/customs-estimate?country=${file.destination_country}&category=${file.tec_category}&cif=${cif}`,
+    () => db.rpc("customs_estimate", { _country: file.destination_country, _tec_category: file.tec_category, _cif: cif }), cif > 0 && classified);
+  const shares = useImportData<TecShare[]>(["import-tec-suggestion", id], `${P}/import-files/${id}/tec-suggestion`, () => db.rpc("import_file_tec_suggestion", { _file: id }));
+  const tec = suggestTec(shares.data ?? []);
+  const setCustoms = useImportMutation(async (v: { tec_category?: number | null; destination_country?: string | null }) => isApiEnabled() ? apiPatch(`${P}/import-files/${id}`, v)
+    : check(db.from("import_files").update(v).eq("id", id).select("id")), "Classement douanier du dossier enregistré");
   // Une commande n'appartient qu'à un dossier : celles déjà rattachées ailleurs ne sont pas proposées.
   const linkable = purchaseOrders.filter((p) => p.supplier_id === file.supplier_id && !linked.has(p.id) && p.status !== "draft");
   const typeByCode = useMemo(() => new Map((types.data ?? []).map((t: any) => [t.code, t])), [types.data]);
@@ -355,9 +361,31 @@ function ImportFileDetail({ file, canEdit, purchaseOrders, linked }: { file: any
         )}
       </section>
 
-      {cif > 0 && (
+      <section className="space-y-2 text-xs" data-testid="import-customs">
+        <p className="font-medium">Classement douanier</p>
+        <div className="grid grid-cols-1 sm:flex sm:flex-wrap sm:items-end gap-3">
+          <div className="space-y-1"><Label className="text-xs" htmlFor="imp-file-dest">Pays de dédouanement</Label>
+            <Input key={file.destination_country ?? ""} id="imp-file-dest" maxLength={2} className="h-11 sm:h-8 text-base sm:text-xs w-full sm:w-24 uppercase" disabled={!editable} defaultValue={file.destination_country ?? ""}
+              onBlur={(e) => { const v = e.target.value.trim().toUpperCase(); if (v !== (file.destination_country ?? "") && (v === "" || /^[A-Z]{2}$/.test(v))) setCustoms.mutate({ destination_country: v || null }); }} /></div>
+          <div className="space-y-1"><Label className="text-xs" htmlFor="imp-file-tec">Catégorie TEC du dossier</Label>
+            <select id="imp-file-tec" className="h-11 sm:h-8 w-full sm:w-auto px-2 rounded-md border border-input bg-background text-base sm:text-xs" disabled={!editable || setCustoms.isPending}
+              value={file.tec_category == null ? "" : String(Number(file.tec_category))} onChange={(e) => setCustoms.mutate({ tec_category: e.target.value === "" ? null : Number(e.target.value) })}>
+              <option value="">À choisir</option>{[...new Set([...TEC, ...(file.tec_category == null ? [] : [Number(file.tec_category)])])].map((t) => <option key={t} value={t}>{t} %</option>)}
+            </select></div>
+          {editable && tec.proposed != null && (file.tec_category == null || Number(file.tec_category) !== tec.proposed) && (
+            <Button size="sm" variant="outline" className="h-11 sm:h-8 text-xs" data-testid="import-tec-apply" disabled={setCustoms.isPending}
+              onClick={() => setCustoms.mutate({ tec_category: tec.proposed })}>Appliquer {tec.proposed} % (articles)</Button>)}
+        </div>
+        {shares.isError && <p role="alert" className="text-destructive">Catégories des articles illisibles : {(shares.error as Error).message}</p>}
+        {(tec.mixed || tec.unclassifiedLines > 0) && <p className="text-muted-foreground" data-testid="import-tec-shares">
+          Articles du dossier : {(shares.data ?? []).map((r) => `${r.tec_category == null ? "non classés" : `${Number(r.tec_category)} %`} pour ${fmt(Number(r.goods_value))} ${base}`).join(" ; ")}.
+          {tec.mixed && " Le dossier n'a qu'une catégorie : l'estimation des droits est approchée."}</p>}
+        {cif > 0 && !classified && <p className="text-muted-foreground">Choisissez le pays et la catégorie TEC pour estimer les droits et taxes.</p>}
+      </section>
+
+      {cif > 0 && classified && (
         <section className="space-y-2" data-testid="customs-estimate">
-          <p className="text-xs font-medium">Droits et taxes estimés ({file.destination_country}, catégorie TEC {file.tec_category ?? 0} %) sur une valeur CAF de {fmt(cif)} {base}</p>
+          <p className="text-xs font-medium">Droits et taxes estimés ({file.destination_country}, catégorie TEC {Number(file.tec_category)} %) sur une valeur CAF de {fmt(cif)} {base}</p>
           <Table aria-label="Répartition des frais" className="w-full text-xs">
             <tbody>{(estimate.data ?? []).map((e) => <tr key={e.code} className="border-t border-border/50"><td>{e.label}</td><td className="text-right tabular-nums">{e.rate} %</td>
               <td className="text-right tabular-nums">{fmt(e.amount)}</td><td className="pl-2 text-muted-foreground">{e.capitalize ? "coût du stock" : "TVA récupérable (4452)"}{e.is_validated ? "" : " · taux à confirmer"}</td></tr>)}</tbody>

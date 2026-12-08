@@ -1,3 +1,4 @@
+import { CustomsClassification } from "@/components/CustomsClassification";
 import { INVENTORY_QUERY_KEYS } from "@/lib/inventory-cache";
 import { appConfirm } from "@/lib/app-dialogs";
 import { Table } from "@/components/ui/table";
@@ -277,6 +278,7 @@ export function ImportSettingsPanel({ embedded = false }: { embedded?: boolean }
             <label className="min-h-11 flex items-center gap-2"><input type="checkbox" checked={Boolean(s.auto_transit_transfers)} disabled={!canSettings}
               onChange={(e) => save.mutate({ auto_transit_transfers: e.target.checked })} />Transferts automatiques au départ et à la livraison (événements réels)</label>
           </div>
+          <CustomsClassification canEdit={canSettings} />
           <TrackingConnection canSettings={canSettings} />
           <div className="space-y-1">
             <p className="font-medium">Règles de frais estimés</p>

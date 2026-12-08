@@ -99,4 +99,10 @@ Migration : V188 ou suivante, à réserver auprès des autres sessions. Toute co
 
 Numérotation : la garde et les correctifs de V188 étaient d'abord numérotés V189. Ils sont passés en V204 le 8 décembre 2026, parce que V200 à V203 (Immobilisations) avaient été appliquées à la base locale entre-temps et que Flyway refuse une migration de numéro inférieur à la dernière appliquée. V189 n'avait été appliquée nulle part.
 
-Reste : catégorie TEC proposée depuis l'article (demande une colonne sur l'article ou sa catégorie, donc une migration).
+## 7. Catégorie TEC par article (8 décembre 2026, V205)
+
+- `inventory_categories.customs_tec` et `items.customs_tec` (0 à 100, vide = non classé) ; l'article remplace sa catégorie (`item_customs_tec`). Classement par `set_customs_tec` (droit `procurement.settings`, société de l'appelant, module Achats), écran Paramètres → Achats internationaux → « Classement douanier des articles ».
+- À l'ouverture du dossier (approbation ou bouton), la catégorie est reprise si toutes les lignes de la commande ont la même. Sinon elle reste vide : le dossier montre la valeur par catégorie (`import_file_tec_suggestion`) et propose la plus forte, sans l'appliquer d'office.
+- Le pays de dédouanement et la catégorie TEC se modifient dans le détail du dossier (aucun champ ne le permettait après l'ouverture). Sans l'un des deux, les droits ne sont plus estimés : l'écran supposait « BF » et 0 %, donc des droits trop bas.
+- Limite : un dossier n'a qu'une catégorie ; avec des articles de catégories différentes, l'estimation est approchée et l'écran le dit. Un calcul par ligne reste à décider.
+- Tests : `CommandesImportIT` (héritage, reprise, mélange, refus sans droit), `customs-tec.test.ts` (4), impressions et responsive 80/80, parcours sur site 20 et 103 sur une copie de la base locale où Flyway a appliqué V204 et V205 après V203. Parcours nuage non rejoués : V186 à V188, V204 et V205 n'y sont pas déployées.

@@ -48,6 +48,21 @@ test("dossier d'importation : commande, frais, droits estimés, répartition dan
     await format.selectOption("{YYYY}-{FWD}-{MODE}-{SEQ3}");
     await expect(toast("Paramètres des dossiers enregistrés")).toBeVisible();
   }
+  // V205 : catégorie TEC d'une catégorie d'articles, enregistrée et relue (remise à sa valeur d'origine ensuite).
+  const classement = reglages.getByTestId("customs-classification");
+  await expect(classement.getByRole("table", { name: "Catégorie TEC par catégorie d'articles" })).toBeVisible();
+  const choixTec = classement.getByTestId("customs-category-row").first().getByRole("combobox");
+  if (await choixTec.count()) {
+    const avant = await choixTec.inputValue();
+    const essai = avant === "20" ? "5" : "20";
+    for (const valeur of [essai, avant]) {
+      const ecriture = page.waitForResponse((r) => r.request().method() === "POST" && /customs-tec|set_customs_tec/.test(r.url()));
+      await choixTec.selectOption(valeur);
+      expect((await ecriture).ok()).toBe(true);
+      await page.reload();
+      await expect(choixTec).toHaveValue(valeur);
+    }
+  }
   // Connecteur de suivi (V134) : adresse de réception propre à la société.
   const connexion = reglages.getByTestId("tracking-connection");
   await connexion.getByTestId("tracking-connection-save").click();
@@ -76,6 +91,15 @@ test("dossier d'importation : commande, frais, droits estimés, répartition dan
   // Frise des étapes : dossier ouvert = première étape en cours, action suivante proposée.
   await expect(detail.getByTestId("import-steps").locator('[aria-current="step"]')).toContainText("Ouvert");
   await expect(detail.getByTestId("import-next-step")).toContainText("connaissement");
+  // V205 : la catégorie TEC du dossier se corrige dans le détail.
+  const tecDossier = detail.getByLabel("Catégorie TEC du dossier");
+  await expect(tecDossier).toHaveValue("10");
+  for (const valeur of ["20", "10"]) {
+    await tecDossier.selectOption(valeur);
+    await expect(toast("Classement douanier du dossier enregistré")).toBeVisible();
+    await expect(tecDossier).toHaveValue(valeur);
+    await expect(tecDossier).toBeEnabled();
+  }
   await expect(page.getByTestId("import-file-row").first().locator("td").first()).toHaveText(/^\d{4}-[A-Z]{3}-MER-\d{3}$/);
 
   if (process.env.E2E_SUR_SITE) {
