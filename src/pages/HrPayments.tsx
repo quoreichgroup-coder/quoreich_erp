@@ -94,7 +94,7 @@ function SalaryAdvancesTab({canRequest,canApprove,canPay,canRecover}:{canRequest
         <div className="flex flex-wrap items-end gap-2">
           {a.status==="pending"&&canApprove&&<><Button size="sm" onClick={()=>decide.mutate({id:a.id,approve:true})}>Approuver</Button>
             <Button size="sm" variant="outline" onClick={()=>{const reason=window.prompt("Motif du rejet");if(reason?.trim())decide.mutate({id:a.id,approve:false,reason})}}>Rejeter</Button></>}
-          {["pending","approved","rejected"].includes(a.status)&&<Button size="sm" variant="outline" onClick={()=>{const reason=window.prompt("Motif de l'annulation");if(reason?.trim())cancel.mutate({id:a.id,reason})}}>Annuler</Button>}
+          {canRequest&&["pending","approved","rejected"].includes(a.status)&&<Button size="sm" variant="outline" onClick={()=>{const reason=window.prompt("Motif de l'annulation");if(reason?.trim())cancel.mutate({id:a.id,reason})}}>Annuler</Button>}
           {a.status==="approved"&&canPay&&<Button size="sm" disabled={!treasury||!date||pay.isPending} onClick={()=>{const account=treasuryAccounts.find((x)=>x.id===treasury);if(account)pay.mutate({id:a.id,payment_date:date,payment_method:account.account_type==="bank"?"bank_transfer":account.account_type,treasury_account_id:treasury})}}>Payer</Button>}
           {a.status==="paid"&&canRecover&&a.remaining_amount>0&&<>
             <Select label="Cycle brouillon" value={runId} onChange={setRunId} options={drafts.map((r)=>[r.id,r.period])}/>

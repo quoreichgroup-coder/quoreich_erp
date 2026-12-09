@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { apiGet, apiPost, apiPut, isApiEnabled } from "@/api/client";
+import { useAuth } from "@/contexts/AuthContext";
 import { useTenantId } from "@/hooks/use-tenant";
 import { useMyAccess } from "@/hooks/use-my-access";
 
@@ -88,10 +89,14 @@ function usePaymentMutation<A, R>(run: (args: A) => Promise<R>, success: string 
 }
 
 export function usePayrollSalaryAdvances() {
+  const { user } = useAuth();
+  const { data: access } = useMyAccess();
   const { data: tenantId } = useTenantId();
   const source = isApiEnabled() ? "api" : "supabase";
   return useQuery({
-    queryKey: ["hr-salary-advances", tenantId, source], enabled: !!tenantId,
+    queryKey: ["hr-salary-advances", tenantId, source, user?.id],
+    enabled: !!tenantId && !!user?.id && (access?.permissions ?? []).includes("hr.view_sensitive"),
+    retry: false,
     queryFn: async (): Promise<PayrollSalaryAdvance[]> => isApiEnabled()
       ? apiGet<PayrollSalaryAdvance[]>("/api/v1/hr/payments/advances")
       : rpc<PayrollSalaryAdvance[]>("payroll_salary_advance_list"),
@@ -99,12 +104,14 @@ export function usePayrollSalaryAdvances() {
 }
 
 export function usePayrollSalaryAdvanceSettings() {
+  const { user } = useAuth();
   const { data: tenantId } = useTenantId();
   const { data: access } = useMyAccess();
   const source = isApiEnabled() ? "api" : "supabase";
   return useQuery({
-    queryKey: ["hr-salary-advance-settings", tenantId, source],
-    enabled: !!tenantId && (access?.permissions ?? []).includes("hr.payroll_settings"),
+    queryKey: ["hr-salary-advance-settings", tenantId, source, user?.id],
+    retry: false,
+    enabled: !!tenantId && !!user?.id && (access?.permissions ?? []).includes("hr.payroll_settings"),
     queryFn: async (): Promise<PayrollSalaryAdvanceSettings|null> => {
       const value = (isApiEnabled() ? await apiGet<PayrollSalaryAdvanceSettings>("/api/v1/hr/payroll/settings/salary-advance")
         : await rpc<PayrollSalaryAdvanceSettings>("get_payroll_salary_advance_settings")) as PayrollSalaryAdvanceSettings;
@@ -121,6 +128,7 @@ function salaryAdvanceMutation<A>(run: (args: A) => Promise<unknown>, success: s
       await Promise.all([qc.invalidateQueries({ queryKey: ["hr-salary-advances"] }),
         qc.invalidateQueries({ queryKey: ["hr-salary-advance-settings"] }),
         qc.invalidateQueries({ queryKey: ["hr-payroll-runs"] }),
+        qc.invalidateQueries({ queryKey: ["hr-payroll-variables"] }),
         qc.invalidateQueries({ queryKey: ["journal-entries"] }), qc.invalidateQueries({ queryKey: ["treasury-movements"] })]);
       toast.success(success);
     },
