@@ -1,5 +1,5 @@
 import { Table, TableHeader, TableBody, TableHead, TableRow, TableCell } from "@/components/ui/table";
-import { useMemo, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -42,7 +42,7 @@ import {
 } from "@/hooks/use-hr-data";
 import { useMyHrRoles } from "@/hooks/use-hr-data";
 import { actionTooltip, canDo, maskAmount } from "@/lib/hr-roles";
-import { buildJournalPreview, type PayrollComputation } from "@/lib/payroll-engine";
+import { usePayrollPosting } from "@/hooks/use-payroll-posting";
 import { exportToCSV } from "@/lib/csv-export";
 import { exportToPDF } from "@/lib/pdf-export";
 import { exportToXLSX } from "@/lib/xlsx";
@@ -115,11 +115,14 @@ export function PayrollRunDialog({
   const [regularizationReason, setRegularizationReason] = useState("");
   const [regularizationPayDate, setRegularizationPayDate] = useState(today);
 
-  const computations: PayrollComputation[] = useMemo(
-    () => lines.map((l) => ({ gross: +l.gross, deductions: +l.deductions, taxes: +l.taxes, net: +l.net, employerCharges: +l.employer_charges })),
-    [lines],
-  );
-  const je = useMemo(() => buildJournalPreview(computations, { accounts: postingAccounts.data ?? {} }), [computations, postingAccounts.data]);
+  const postingPreview = usePayrollPosting(open ? run?.id ?? null : null, run?.updated_at);
+  const je = {
+    lines: postingPreview.data?.lines ?? [],
+    totalDebit: Number(postingPreview.data?.total_debit ?? 0),
+    totalCredit: Number(postingPreview.data?.total_credit ?? 0),
+    balanced: postingPreview.data?.balanced === true,
+    missingRoles: [] as string[],
+  };
 
   const status = run?.status ?? "draft";
   const meta = STATUS_META[status] ?? STATUS_META.draft;
@@ -155,7 +158,7 @@ export function PayrollRunDialog({
   const isRegularization = run.run_kind === "regularization";
   const hasAmounts = isRegularization ? lines.length > 0 : Number(run.gross_total) > 0;
   const canPost = canDo(perms, "execute_payroll") && status === "approved" && !payrollRuns.isError && !linesLoading && !linesError
-    && !postingAccounts.isLoading && !postingAccounts.isError && hasAmounts && je.balanced;
+    && !postingPreview.isFetching && postingPreview.isSuccess && hasAmounts && je.balanced;
   const canExport = canDo(perms, "export");
 
   // ── Action handlers with explicit loading toasts ────────────
@@ -216,12 +219,12 @@ export function PayrollRunDialog({
             <TabsTrigger value="audit" className="text-xs">Audit ({auditTotal})</TabsTrigger>
           </TabsList>
 
-          {(payrollRuns.isError || linesError || postingAccounts.isError) && <Alert variant="destructive" className="mt-3">
+          {(payrollRuns.isError || linesError || postingPreview.isError) && <Alert variant="destructive" className="mt-3">
             <XCircle className="w-4 h-4" />
             <AlertTitle className="text-xs">Contrôle incomplet</AlertTitle>
             <AlertDescription className="text-[11px] flex items-center justify-between gap-3 flex-wrap">
               <span>{payrollRuns.isError ? "Le statut du cycle n’a pas pu être actualisé; les actions de workflow sont bloquées." : linesError ? `Les lignes n’ont pas pu être vérifiées${linesErrorInfo instanceof Error ? ` : ${linesErrorInfo.message}` : "."}` : "Les comptes de paie n’ont pas pu être chargés. Approbation et comptabilisation restent bloquées."}</span>
-              <Button type="button" size="sm" variant="outline" className="h-7 text-xs" onClick={() => { if (payrollRuns.isError) void payrollRuns.refetch(); if (linesError) void refetchLines(); if (postingAccounts.isError) void postingAccounts.refetch(); }}>Réessayer</Button>
+              <Button type="button" size="sm" variant="outline" className="h-7 text-xs" onClick={() => { if (payrollRuns.isError) void payrollRuns.refetch(); if (linesError) void refetchLines(); if (postingPreview.isError) void postingPreview.refetch(); }}>Réessayer</Button>
             </AlertDescription>
           </Alert>}
 
@@ -298,7 +301,7 @@ export function PayrollRunDialog({
                   : payrollRuns.isError ? "Le statut du cycle n’a pas pu être actualisé"
                   : status !== "approved" ? "Le cycle doit être approuvé"
                   : linesLoading || linesError ? "Le chargement des lignes doit être confirmé"
-                  : postingAccounts.isLoading || postingAccounts.isError ? "Le paramétrage des comptes n’est pas disponible"
+                  : postingPreview.isFetching || !postingPreview.isSuccess ? "L’aperçu de l’écriture n’est pas disponible"
                   : !hasAmounts ? (isRegularization ? "Aucune différence à comptabiliser" : "Le cycle est vide ou son brut est nul")
                   : !je.balanced ? `Écriture déséquilibrée — D ${maskAmount(perms, je.totalDebit)} / C ${maskAmount(perms, je.totalCredit)}`
                   : "Génère l'écriture de paie sur les comptes du paramétrage comptable (rôles de paie) et verrouille le cycle"
@@ -346,7 +349,7 @@ export function PayrollRunDialog({
               </div>
             )}
 
-            {status === "approved" && !linesError && !postingAccounts.isLoading && !postingAccounts.isError && (!je.balanced || !hasAmounts) && (
+            {status === "approved" && !linesError && postingPreview.isSuccess && (!je.balanced || !hasAmounts) && (
               <Alert variant="destructive" className="mt-2">
                 <XCircle className="w-4 h-4" />
                 <AlertTitle className="text-xs">Comptabilisation bloquée</AlertTitle>

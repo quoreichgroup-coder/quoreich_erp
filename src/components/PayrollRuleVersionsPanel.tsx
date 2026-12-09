@@ -44,6 +44,9 @@ function copyOf(v: PayrollRuleVersion): PayrollRuleVersion {
     income_tax_bands: v.income_tax_bands.map((b) => ({ ...b })), tax_abatements: v.tax_abatements.map((a) => ({ ...a })),
     family_reductions: v.family_reductions.map((f) => ({ ...f })), family_max_dependents: v.family_max_dependents,
     contributions: v.contributions.map(({ id: _id, ...c }) => ({ ...c })),
+    source_kind: "version", source_version_id: v.id ?? null,
+    source_snapshot: { kind: "version", version_id: v.id, captured_at: v.validated_at ?? undefined,
+      definition: { country_code: v.country_code, currency_code: v.currency_code, effective_from: v.effective_from, reference: v.reference } },
   };
 }
 
@@ -53,7 +56,7 @@ const txt = (v: number | null | undefined) => (v == null ? "" : String(v));
 export function PayrollRuleVersionsPanel() {
   const { data: access } = useMyAccess();
   const permissions = access?.permissions ?? [];
-  const canEdit = permissions.includes("hr.payroll_settings");
+  const canEdit = permissions.includes("hr.payroll_settings") && permissions.includes("hr.view_sensitive");
   const canValidate = permissions.includes("hr.payroll_rules_validate");
   const versions = usePayrollRuleVersions();
   const legacy = useHrPayrollSettings();
@@ -81,6 +84,9 @@ export function PayrollRuleVersionsPanel() {
       contributions: [{ ...blankContribution(0), code: "SOCIAL", label: "Cotisations sociales",
         employee_rate_pct: Number(s.employee_contribution_pct ?? 0), employer_rate_pct: Number(s.employer_contribution_pct ?? 0),
         employee_ceiling: s.employee_contribution_cap, employer_ceiling: s.employer_contribution_cap }],
+      source_kind: "legacy_settings", source_version_id: null,
+      source_snapshot: { kind: "legacy_settings", definition: { reference: s.rules_reference,
+        country_code: s.country_code, currency_code: s.currency_code } },
     };
   };
 
@@ -162,6 +168,13 @@ function VersionEditor({ draft, set, categories, saving, onSave, onCancel }: {
   return (
     <div className="space-y-4 rounded-md border border-primary/30 p-3">
       <h3 className="text-xs font-semibold">{draft.id ? "Modifier le brouillon" : "Nouvelle version (brouillon)"}</h3>
+      {draft.source_kind && <div role="note" aria-label="Provenance de la reprise" className="rounded border border-border bg-muted/30 p-2 text-xs">
+        <span className="font-medium">{draft.source_kind === "version" ? "Version source" : "Règles actuelles"}</span>
+        {(draft.source_snapshot?.definition?.reference ?? draft.source_snapshot?.definition?.rules_reference) &&
+          <span> · {String(draft.source_snapshot.definition.reference ?? draft.source_snapshot.definition.rules_reference)}</span>}
+        {draft.source_snapshot?.definition?.country_code && <span> · {String(draft.source_snapshot.definition.country_code)}</span>}
+        {draft.source_snapshot?.version_id && <span> · {String(draft.source_snapshot.version_id)}</span>}
+      </div>}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <F label="Code pays (ISO 2)" value={draft.country_code} onChange={(v) => set("country_code", v.toUpperCase().slice(0, 2))} />
         <F label="Devise (ISO 3)" value={draft.currency_code} onChange={(v) => set("currency_code", v.toUpperCase().slice(0, 3))} />

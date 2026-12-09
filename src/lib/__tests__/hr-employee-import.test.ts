@@ -2,11 +2,33 @@ import { describe, expect, it } from "vitest";
 import {
   markUnknownHrReferences, missingHrReferences, payrollCurrencyOf,
   markDuplicateHrEmployeeIdentifiers,
+  markDuplicateHrEmployeeUpdates, normalizeHrEmployeeUpdateRow,
   normalizeHrEmployeeRow,
   summarizeHrEmployeeRows, simulationKey, simulationVerdicts,
 } from "@/lib/hr-employee-import";
 
 describe("employee CSV import", () => {
+  it("maps a dated salary proposal using configured movement references", () => {
+    const row = normalizeHrEmployeeUpdateRow({ matricule: "EMP-1", phone: "71000000", base_salary: "300000",
+      movement_type: "Revalorisation", effective_date: "01/01/2099", reason_code: "Promotion", reason: "Revalorisation annuelle" }, 2,
+      [{ matricule: "EMP-1" }], [{ kind: "movement_type", code: "salary_change", label: "Revalorisation", active: true },
+        { kind: "reason_code", code: "promotion", label: "Promotion", active: true }]);
+    expect(row.errors).toEqual([]);
+    expect(row.movement).toEqual({ movement_type: "salary_change", effective_date: "2099-01-01",
+      reason_code: "promotion", reason: "Revalorisation annuelle", after_values: { base_salary: 300000 } });
+    expect(row.fields).toEqual({ phone: "71000000" });
+  });
+  it("maps partial identity updates by matricule and rejects salary columns", () => {
+    const existing = [{ matricule: "EMP-1" }];
+    const partial = normalizeHrEmployeeUpdateRow({ matricule: "emp-1", Courriel: "AWA@example.test" }, 2, existing);
+    expect(partial.errors).toEqual([]);
+    expect(partial).toMatchObject({ matricule: "emp-1", fields: { email: "awa@example.test" } });
+    expect("first_name" in partial.fields).toBe(false);
+    const protectedField = normalizeHrEmployeeUpdateRow({ matricule: "EMP-1", salaire: "900000" }, 3, existing);
+    expect(protectedField.errors).toContain("Colonne non prise en charge : salaire");
+    expect(markDuplicateHrEmployeeUpdates([partial, { ...partial, line: 4 }])[1].errors)
+      .toContain("Matricule présent plusieurs fois dans le fichier");
+  });
   it("normalizes French and English headers while leaving matricule optional", () => {
     const parsed = normalizeHrEmployeeRow({
       "Prénom": " Awa ", Nom: " Traoré ", Contrat: " CDI ", Courriel: "AWA@example.com",

@@ -231,7 +231,7 @@ class PaieReglesVersionneesIT {
         .isEqualTo("reversed|true");
     assertThat(ecriture(contrepassation)).as("l'écriture est contrepassée").isEqualTo("422:0/5000 431:5000/0");
     assertThatThrownBy(() -> owner("UPDATE payroll_runs SET notes = 'x' WHERE id = '" + tropPercu + "'"))
-        .hasMessageContaining("contrepassé ne peut être modifié");
+        .hasMessageContaining("cycle de paie figé");
   }
 
   @Test
@@ -588,6 +588,22 @@ class PaieReglesVersionneesIT {
   private static String ligne(String run, String salarie) {
     return texte("SELECT gross || '|' || deductions || '|' || taxes || '|' || net || '|' || employer_charges FROM payroll_lines"
         + " WHERE run_id = '" + run + "' AND employee_id = '" + salarie + "'");
+  }
+
+  @Test
+  @DisplayName("une reprise de règle conserve une provenance serveur en brouillon")
+  void provenanceDeRepriseEstPhotographieeParLeServeur() throws SQLException {
+    String source = asUser("SELECT save_payroll_rule_version('{\"country_code\":\"BF\",\"currency_code\":\"XOF\","
+        + "\"effective_from\":\"2034-01-01\",\"reference\":\"Source officielle de test\","
+        + "\"contributions\":[{\"code\":\"PENS\",\"label\":\"Pension test\",\"employee_rate_pct\":5}]} '::jsonb)::text");
+    String copied = asUser("SELECT save_payroll_rule_version_with_source(jsonb_build_object("
+        + "'country_code','BF','currency_code','XOF','effective_from','2035-01-01','reference','Nouvelle source à vérifier',"
+        + "'source_kind','version','source_version_id','" + source + "','source_snapshot',jsonb_build_object('forged',true),"
+        + "'contributions','[{\"code\":\"PENS\",\"label\":\"Pension test\",\"employee_rate_pct\":5}]'::jsonb))::text");
+    assertThat(texte("SELECT status || '|' || source_kind || '|' || (source_version_id='" + source + "')::text || '|' ||"
+        + " (source_snapshot->'definition'->>'reference') || '|' || (source_snapshot ? 'forged')::text"
+        + " FROM payroll_rule_versions WHERE id='" + copied + "'"))
+        .isEqualTo("draft|version|true|Source officielle de test|false");
   }
 
   private static String asUser(String sql) throws SQLException {

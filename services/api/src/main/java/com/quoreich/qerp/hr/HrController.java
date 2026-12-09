@@ -2,6 +2,7 @@ package com.quoreich.qerp.hr;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import tools.jackson.databind.JsonNode;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.Map;
@@ -79,6 +80,29 @@ public class HrController {
     if (!(rows instanceof List<?> list)) throw new HrRefusal(HttpStatus.BAD_REQUEST, "La liste des salariés est obligatoire");
     Object fileName = payload.get("file_name");
     return query.simulateEmployeeImport((List<Map<String, Object>>) list, fileName == null ? null : fileName.toString());
+  }
+
+  @PostMapping("/employees/import/updates/simulation")
+  @Operation(operationId = "simulateHrEmployeeUpdates", summary = "Simuler une mise à jour partielle des identités par matricule")
+  @SuppressWarnings("unchecked")
+  public Map<String, Object> simulateEmployeeUpdates(@RequestBody Map<String, Object> payload) {
+    Object rows = payload.get("rows");
+    if (!(rows instanceof List<?> list)) throw new HrRefusal(HttpStatus.BAD_REQUEST, "La liste des mises à jour est obligatoire");
+    Object fileName = payload.get("file_name");
+    return query.simulateEmployeeUpdates((List<Map<String, Object>>) list, fileName == null ? null : fileName.toString());
+  }
+
+  @PostMapping("/employees/import/updates")
+  @Operation(operationId = "importHrEmployeeUpdates", summary = "Appliquer une simulation partielle d'identité par matricule")
+  @SuppressWarnings("unchecked")
+  public ResponseEntity<Map<String, Object>> importEmployeeUpdates(@RequestBody Map<String, Object> payload) {
+    Object rows = payload.get("rows"), runId = payload.get("simulation_id");
+    if (!(rows instanceof List<?> list) || runId == null) throw new HrRefusal(HttpStatus.BAD_REQUEST, "Lignes et simulation sont obligatoires");
+    try {
+      return ResponseEntity.status(HttpStatus.CREATED).body(query.importEmployeeUpdates((List<Map<String, Object>>) list, UUID.fromString(runId.toString())));
+    } catch (IllegalArgumentException e) {
+      throw new HrRefusal(HttpStatus.BAD_REQUEST, "Identifiant de simulation invalide");
+    }
   }
 
   @GetMapping("/employees/import/runs")
@@ -583,6 +607,26 @@ public class HrController {
       @PathVariable UUID employeeId, @RequestBody Map<String, Object> input) {
     return ResponseEntity.status(HttpStatus.CREATED)
         .body(Map.of("id", query.saveEmployeePayrollComponent(employeeId, input)));
+  }
+
+  @GetMapping("/payroll/templates")
+  @Operation(operationId = "listHrPayrollTemplates", summary = "Lister les modèles de rubriques de paie")
+  public JsonNode payrollTemplates() { return query.payrollTemplates(); }
+
+  @PostMapping("/payroll/templates")
+  @Operation(operationId = "saveHrPayrollTemplate", summary = "Créer une révision de modèle de paie")
+  public JsonNode savePayrollTemplate(@RequestBody Map<String, Object> input) { return query.savePayrollTemplate(input); }
+
+  @PostMapping("/payroll/templates/{templateId}/preview")
+  @Operation(operationId = "previewHrPayrollTemplate", summary = "Simuler des affectations depuis un modèle")
+  public JsonNode previewPayrollTemplate(@PathVariable UUID templateId, @RequestBody Map<String, Object> input) {
+    return query.preparePayrollTemplate(templateId, input, false);
+  }
+
+  @PostMapping("/payroll/templates/{templateId}/apply")
+  @Operation(operationId = "applyHrPayrollTemplate", summary = "Ajouter les affectations manquantes d'un modèle")
+  public JsonNode applyPayrollTemplate(@PathVariable UUID templateId, @RequestBody Map<String, Object> input) {
+    return query.preparePayrollTemplate(templateId, input, true);
   }
 
   @ExceptionHandler(HrRefusal.class)

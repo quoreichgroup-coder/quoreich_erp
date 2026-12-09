@@ -27511,6 +27511,61 @@
         }
       }
     },
+    "/api/v1/hr/employees/import/updates" : {
+      "post" : {
+        "tags" : [ "RH et paie" ],
+        "summary" : "Appliquer une simulation partielle d'identité par matricule",
+        "operationId" : "importHrEmployeeUpdates",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "required" : [ "rows", "simulation_id" ],
+                "properties" : {
+                  "rows" : { "type" : "array", "items" : { "type" : "object", "additionalProperties" : true } },
+                  "simulation_id" : { "type" : "string", "format" : "uuid" }
+                }
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : { "description" : "Mise à jour atomique appliquée", "content" : { "application/json" : { "schema" : { "type" : "object", "additionalProperties" : true } } } },
+          "400" : { "description" : "Simulation absente, invalide, périmée ou déjà consommée" },
+          "401" : { "description" : "Jeton absent, expiré ou invalide." },
+          "403" : { "description" : "Droit ou contexte RH insuffisant." }
+        }
+      }
+    },
+    "/api/v1/hr/employees/import/updates/simulation" : {
+      "post" : {
+        "tags" : [ "RH et paie" ],
+        "summary" : "Simuler une mise à jour partielle des identités par matricule",
+        "operationId" : "simulateHrEmployeeUpdates",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "required" : [ "rows" ],
+                "properties" : {
+                  "rows" : { "type" : "array", "items" : { "type" : "object", "additionalProperties" : true } },
+                  "file_name" : { "type" : [ "string", "null" ] }
+                }
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : { "description" : "Compte rendu de simulation sans modification des salariés", "content" : { "application/json" : { "schema" : { "type" : "object", "additionalProperties" : true } } } },
+          "401" : { "description" : "Jeton absent, expiré ou invalide." },
+          "403" : { "description" : "Droit ou contexte RH insuffisant." }
+        }
+      }
+    },
     "/api/v1/hr/employees/import/runs" : {
       "get" : {
         "tags" : [ "RH et paie" ],

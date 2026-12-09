@@ -19,6 +19,7 @@ import { exportToPDF } from "@/lib/pdf-export";
 import { EmployeeMovementDialog } from "@/components/EmployeeMovementDialog";
 import { EmployeePayrollComponentsDialog } from "@/components/EmployeePayrollComponentsDialog";
 import { HrEmployeeImportDialog } from "@/components/HrEmployeeImportDialog";
+import { HrEmployeeUpdateDialog } from "@/components/HrEmployeeUpdateDialog";
 import { HrEmployeeBulkMovementDialog } from "@/components/HrEmployeeBulkMovementDialog";
 import { Attachments } from "@/components/Attachments";
 import { EmployeeAnalytics } from "@/components/EmployeeAnalytics";
@@ -49,6 +50,7 @@ export default function Employees() {
   const [payrollComponentsEmployee, setPayrollComponentsEmployee] = useState<Employee | null>(null);
   const [q, setQ] = useState("");
   const [importOpen, setImportOpen] = useState(false);
+  const [updateImportOpen, setUpdateImportOpen] = useState(false);
   const [bulkOpen, setBulkOpen] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
@@ -149,6 +151,7 @@ export default function Employees() {
           />
         <ExportButtons pdf={false} label="Salariés" rows={exportRows} columns={[...exportColumns]} filename={`annuaire-salaries-${new Date().toISOString().slice(0, 10)}`} sheetName="Annuaire RH" disabled={!canExport || isError} />
           {canCreate && <Button size="sm" variant="outline" className="h-8 text-xs gap-1" onClick={() => setImportOpen(true)}><Upload className="w-3 h-3" />Importer CSV</Button>}
+          {canCreate && <Button size="sm" variant="outline" className="h-8 text-xs gap-1" onClick={() => setUpdateImportOpen(true)}>Mise à jour CSV</Button>}
           {perms.canCreateEmployeeMovement && selectedIds.length > 0 && <Button size="sm" variant="outline" className="h-8 text-xs gap-1" onClick={() => setBulkOpen(true)}><Layers className="w-3 h-3" />Mouvement ({selectedIds.length})</Button>}
           <Button size="sm" variant="outline" className="h-8 text-xs gap-1" disabled={!canExport || filtered.length === 0 || isError} aria-label={exportTip} title={exportTip} onClick={handleExportPdf}>
             {canExport ? <FileText className="w-3 h-3" /> : <Lock className="w-3 h-3" />} PDF
@@ -308,6 +311,7 @@ export default function Employees() {
         canManage={canManagePayrollComponents}
       />
       <HrEmployeeImportDialog open={importOpen} onOpenChange={setImportOpen} canCreate={canCreate} />
+      <HrEmployeeUpdateDialog open={updateImportOpen} onOpenChange={setUpdateImportOpen} canUpdate={canCreate} />
       <HrEmployeeBulkMovementDialog open={bulkOpen} onOpenChange={(next) => { setBulkOpen(next); if (!next) setSelectedIds([]); }} employeeIds={selectedIds} />
     </PageShell>
   );
