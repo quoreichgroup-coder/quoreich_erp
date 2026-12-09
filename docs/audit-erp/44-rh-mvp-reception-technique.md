@@ -43,3 +43,8 @@ Parcours réalisé avec l'employée synthétique Awa Exit dans la copie de recet
 Validation API dédiée sous JDK 25 : 55/55 tests unitaires et `HrDateSerializationIT` 1/1, migrations jusqu'à V220, BUILD SUCCESS (`tmp/rh-date-validation/date-validation.log`). Ce staging repose sur une base clonée de fixtures synthétiques. Les contrats et le délai saisis y sont conservés. Aucune donnée ROXGOLD SANGO ni autre donnée métier réelle n'a été consultée/modifiée ; aucun site métier n'a été déployé.
 
 MVP-14 dispose maintenant d'une recette navigateur technique sur staging, mais attend toujours la recette utilisateur sur contrats/documents réels. MVP-11 mise à jour CSV, MVP-13 paiement et récupération d'acompte dans le navigateur, cas métier d'indemnités de sortie, validation locale des barèmes/bulletins témoins et deux cycles paie approuvés demeurent à réceptionner. Aucune conclusion de conformité légale n'est tirée de ces essais.
+### Parcours complémentaire MVP-11 — mise à jour CSV en navigateur
+
+Dans le même staging synthétique, téléchargement du modèle CSV d'identité, chargement d'un CSV limité à `matricule,last_name`, simulation serveur (1 ligne acceptée, 0 refusée, sans écriture), puis confirmation. L'annuaire affiche le nouveau nom et conserve le prénom, le salaire, le statut et les dates absents du fichier. Console navigateur : 0 erreur. Capture : `output/playwright/rh-employee-csv-update.png`. Le salarié concerné et la modification restent dans la base de recette.
+
+Ce scénario ne couvre pas encore l'import par CSV d'un mouvement de salaire/emploi et son approbation par un second acteur ; cette partie demeure dans la réception MVP-11.
