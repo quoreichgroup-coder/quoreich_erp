@@ -52,4 +52,4 @@ Une première proposition technique a été bloquée par l’auto-review : elle 
 - `git diff --check` ne signale pas d’erreur d’espacement.
 - Les empreintes SHA-256 des migrations jumelles sont identiques à leurs migrations PostgreSQL.
 - `git diff --check` ne signale pas d’erreur d’espacement. Le lancement ciblé de Vitest a été tenté, mais ce worktree ne contient pas `node_modules` et npm n’a pas pu récupérer Vitest (accès au cache/réseau refusé). Aucun test Java, contrôle TypeScript ou test navigateur n’a été exécuté. Le résultat de migration reste donc à valider avant livraison.
-- Aucun commit, push, déploiement ou changement de données métier n’a été effectué.
+- Le lot est commité (`23e6fdb`, branche `module/immobilisations`) et poussé sur `origin`. Aucun déploiement ni changement de données métier n’a été effectué.
