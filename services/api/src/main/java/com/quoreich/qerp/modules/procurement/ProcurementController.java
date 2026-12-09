@@ -380,6 +380,28 @@ public class ProcurementController {
     return sql.list("SELECT * FROM public.customs_estimate(?, ?, ?)", country, category, cif);
   }
 
+  // ─── Catégorie TEC par article ou catégorie d'article (V205) ───
+  @GetMapping("/import-files/{id}/tec-suggestion")
+  @Operation(operationId = "listImportTecSuggestion", summary = "Valeur des marchandises du dossier par catégorie TEC des articles (vide = non classé)")
+  public JsonNode importTecSuggestion(@PathVariable UUID id) {
+    return sql.list("SELECT * FROM public.import_file_tec_suggestion(?)", id);
+  }
+
+  @GetMapping("/customs-classification")
+  @Operation(operationId = "listCustomsClassification", summary = "Catégories d'articles et articles avec leur catégorie TEC")
+  public JsonNode customsClassification() {
+    return sql.list("SELECT 'category' AS kind, c.id, c.code, c.name, NULL::uuid AS category_id, c.customs_tec"
+        + " FROM public.inventory_categories c WHERE c.active"
+        + " UNION ALL SELECT 'item', i.id, i.code, i.name, i.category_id, i.customs_tec"
+        + " FROM public.items i WHERE i.status = 'active' ORDER BY 1, 3");
+  }
+
+  @PostMapping("/customs-tec")
+  @Operation(operationId = "setCustomsTec", summary = "Classer une catégorie d'articles ou un article dans une catégorie TEC (vide = hériter)")
+  public JsonNode setCustomsTec(@RequestBody Map<String, Object> b) {
+    return sql.call("set_customs_tec", args("_kind", b.get("kind"), "_id", b.get("id"), "_tec", b.get("tec")));
+  }
+
   // ─── Suivi des commandes et des expéditions (V131) ───
   static final Set<String> SHIPMENT_EVENT = Set.of("import_file_id", "po_id", "event_code", "event_class", "event_at", "location", "vessel", "voyage",
       "container_number", "notes");
