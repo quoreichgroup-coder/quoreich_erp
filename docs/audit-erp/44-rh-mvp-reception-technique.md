@@ -48,3 +48,10 @@ MVP-14 dispose maintenant d'une recette navigateur technique sur staging, mais a
 Dans le même staging synthétique, téléchargement du modèle CSV d'identité, chargement d'un CSV limité à `matricule,last_name`, simulation serveur (1 ligne acceptée, 0 refusée, sans écriture), puis confirmation. L'annuaire affiche le nouveau nom et conserve le prénom, le salaire, le statut et les dates absents du fichier. Console navigateur : 0 erreur. Capture : `output/playwright/rh-employee-csv-update.png`. Le salarié concerné et la modification restent dans la base de recette.
 
 Ce scénario ne couvre pas encore l'import par CSV d'un mouvement de salaire/emploi et son approbation par un second acteur ; cette partie demeure dans la réception MVP-11.
+## MVP-03 — aperçu d'écriture API et navigateur corrigé
+
+La recette navigateur du cycle `2026-11` comptabilisé a révélé que le hook appelait `/api/v1/hr/payroll/runs/{id}/posting-preview`, route absente du contrôleur Java (404), malgré la fonction SQL `preview_payroll_posting` déjà testée et utilisée côté Supabase. Ajout d'une route GET protégée qui délègue directement à cette fonction SQL ; aucun calcul comptable n'est réimplémenté côté Java. Le contrat OpenAPI servi et `src/api/qerp-schema.ts` ont été régénérés. `PaiePostingPreviewIT` : RED 404 puis 3/3 verts ; `OpenApiContractIT` 4/4 vert ; `api:check` et TypeScript applicatif verts ; tests front ciblés aperçu/variables 20/20.
+
+Après remplacement du JAR sur le seul staging local, le même cycle affiche « Écriture équilibrée », débit 170 000 XOF, crédit 170 000 XOF, avec comptes 661, 4211 et 422. Console navigateur : zéro erreur. Captures : `output/playwright/rh-posting-preview-balanced.png`. Le texte d'aide a été corrigé pour ne plus prétendre que l'aperçu est un miroir calculé côté client.
+
+La base est une copie de fixtures synthétiques conservée pour recette. Aucun site métier n'a été déployé. Le visa comptable local et la recette sur la société réelle restent requis.

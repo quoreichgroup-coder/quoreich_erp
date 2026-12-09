@@ -28511,6 +28511,60 @@
         }
       }
     },
+    "/api/v1/hr/payroll/runs/{id}/posting-preview" : {
+      "get" : {
+        "tags" : [ "RH et paie" ],
+        "summary" : "Prévisualiser les écritures comptables d'un cycle",
+        "operationId" : "previewHrPayrollPosting",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/hr/payroll/runs/{id}/payment-status" : {
       "get" : {
         "tags" : [ "RH et paie" ],
@@ -36012,10 +36066,10 @@
             "type" : "string",
             "enum" : [ "ARRAY", "BINARY", "BOOLEAN", "MISSING", "NULL", "NUMBER", "OBJECT", "POJO", "STRING" ]
           },
-          "string" : {
+          "integralNumber" : {
             "type" : "boolean"
           },
-          "integralNumber" : {
+          "string" : {
             "type" : "boolean"
           },
           "valueNode" : {

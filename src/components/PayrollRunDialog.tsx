@@ -498,7 +498,7 @@ export function PayrollRunDialog({
 
                 <p className="text-[11px] text-muted-foreground flex items-start gap-1.5">
                   <ShieldCheck className="w-3 h-3 mt-0.5 flex-shrink-0" />
-                  Aperçu calculé côté client (mirror du moteur SQL). L'écriture définitive est générée par
+                  Aperçu calculé par le même moteur SQL que l'écriture définitive, générée par
                   <code className="mx-1 px-1 bg-muted rounded">post_payroll_run</code>
                   et vérifiée par <code className="mx-1 px-1 bg-muted rounded">enforce_balanced_entry</code>.
                 </p>

@@ -306,6 +306,12 @@ public class HrController {
     return query.payrollLines(id);
   }
 
+  @GetMapping("/payroll/runs/{id}/posting-preview")
+  @Operation(operationId = "previewHrPayrollPosting", summary = "Prévisualiser les écritures comptables d'un cycle")
+  public Object payrollPostingPreview(@PathVariable UUID id) {
+    return query.payrollPostingPreview(id);
+  }
+
   @PostMapping("/payroll/runs/{id}/generate")
   @Operation(operationId = "generateHrPayrollLines", summary = "Calculer les lignes d'un cycle brouillon")
   public Map<String, Integer> generate(@PathVariable UUID id) {

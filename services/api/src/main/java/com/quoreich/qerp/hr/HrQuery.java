@@ -397,6 +397,11 @@ public class HrQuery {
         + " taxes numeric, net numeric, employer_charges numeric, department_snapshot text, employee jsonb)", ROW, runId);
   }
 
+  @Transactional(readOnly = true)
+  public Object payrollPostingPreview(UUID runId) {
+    return jsonResult("SELECT public.preview_payroll_posting(?)::text", runId);
+  }
+
   @Transactional
   public int generatePayrollLines(UUID runId) {
     return jdbc.queryForObject("SELECT public.generate_payroll_lines(?)", Integer.class, runId);

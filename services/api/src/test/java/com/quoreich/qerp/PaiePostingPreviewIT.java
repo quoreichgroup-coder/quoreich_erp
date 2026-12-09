@@ -2,6 +2,9 @@ package com.quoreich.qerp;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.sql.Connection;
 import java.sql.DriverManager;
@@ -11,16 +14,21 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
 /** MVP-03: preview and posting share the same SQL rows, including the employee on net payable. */
 @SpringBootTest
+@AutoConfigureMockMvc
 class PaiePostingPreviewIT {
   private static final String DB = "qerp_it_payroll_preview";
   private static final String TENANT = PostgresFixture.ALPHA_TENANT;
   private static final String AUTHOR = PostgresFixture.ALPHA_USER;
   private static final String APPROVER = "aaaaaaaa-0000-0000-0000-000000002214";
+  @Autowired private MockMvc mockMvc;
 
   @DynamicPropertySource
   static void configure(DynamicPropertyRegistry registry) { PostgresFixture.configureContext(DB, registry); }
@@ -65,6 +73,23 @@ class PaiePostingPreviewIT {
         + " FROM journal_lines l WHERE l.entry_id='" + entry + "') q");
     assertThat(actual).isEqualTo(expected);
     assertThat(as(AUTHOR, "SELECT (preview_payroll_posting('" + run + "')->>'balanced')::text")).isEqualTo("true");
+  }
+
+  @Test
+  void apiExposesSqlPostingPreviewForAuthorizedPayrollReader() throws Exception {
+    String employee = UUID.randomUUID().toString();
+    owner("INSERT INTO employees(id,tenant_id,matricule,first_name,last_name,contract_type,hire_date,base_salary,currency,status) VALUES ('"
+        + employee + "','" + TENANT + "','PREVAPI-" + employee.substring(0,8) + "','Awa','API','CDI','2030-01-01',100000,'XOF','active')");
+    as(AUTHOR, "SELECT confirm_payroll_rules()::text");
+    String run = as(AUTHOR, "SELECT create_payroll_run('2041-03','2041-03-28')::text");
+    as(AUTHOR, "SELECT generate_payroll_lines('" + run + "')::text");
+
+    String body = mockMvc.perform(get("/api/v1/hr/payroll/runs/" + run + "/posting-preview")
+            .with(jwt().jwt(token -> token.subject(AUTHOR))))
+        .andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+
+    assertThat(body).contains("total_debit", "total_credit", "balanced", employee);
   }
 
   @Test
