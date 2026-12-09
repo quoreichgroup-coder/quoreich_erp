@@ -36,7 +36,7 @@ export function useImportAssetOpeningBalances() {
       if (!tenantId) throw new Error("Aucune société sélectionnée.");
       if (rows.length < 1 || rows.length > 500) throw new Error("L’import accepte de 1 à 500 lignes.");
       if (isApiEnabled()) return apiPost("/api/v1/assets/actions/import_asset_opening_balances", { _assets: rows });
-      const { data, error } = await (supabase as any).rpc("import_asset_opening_balances", { _assets: rows }).retry(false);
+      const { data, error } = await (supabase as SupabaseClient).rpc("import_asset_opening_balances", { _assets: rows }).retry(false);
       if (error) throw new Error(error.message);
       return data;
     },

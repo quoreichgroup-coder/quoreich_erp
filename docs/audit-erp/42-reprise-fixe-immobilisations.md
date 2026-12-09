@@ -25,13 +25,16 @@ Ces références décrivent des parcours de produit; elles ne remplacent pas les
 - Les tables de montants ne sont plus lisibles directement par `authenticated`; les API et l’interface utilisent des vues de lecture filtrées par tenant et module.
 - Les montants sont rendus `NULL` sans permission, y compris dans le registre, les KPI, dotations, sorties, plan et reporting. Les fonctions d’opération conservent leurs contrôles et masquent leurs retours.
 - La création directe API passe par une fonction serveur qui renvoie uniquement l’identifiant et le code. Les valeurs par défaut absentes reprennent celles de la catégorie.
+- Le contrôle métier SQL a révélé que la fonction privilégiée devait reprendre explicitement les validations de création de la garde historique : coût, résiduel, cumul et durée. La fonction initialise désormais aussi la mise en service (date d’acquisition par défaut), le cumul repris et le statut; la VNC est recalculée par la garde. Le scénario vérifie 100 000 de coût, 10 000 repris et 90 000 de VNC.
 - Les exports du registre affichent des montants masqués sans le droit. Les contrôles d’intégrité signalent leur indisponibilité au lieu d’interpréter `NULL` comme zéro.
+- La lecture du journal `asset_acquisition_events`, qui conserve le coût d’origine, exige également `assets.view_sensitive`; un utilisateur de gestion ayant accès AP ne peut pas contourner le masquage par ce journal. La durée héritée est calculée puis validée avant insertion, y compris pour une catégorie historiquement invalide.
 
 ### V207 — historique de mouvements hors Stocks
 
 - Ajout d’un journal append-only des transferts et affectations, alimenté par les changements de localisation/responsable.
 - L’historique est consultable dans Transactions. Il n’écrit rien au Grand livre.
 - Le panneau de fiche permet de modifier la localisation et le responsable avec une date et un motif; la liste des transactions expose les valeurs avant/après et le motif.
+- La lecture Supabase utilise le même lecteur paginé exhaustif que le registre, avec ordre secondaire stable; la régression de troncature a été reproduite puis corrigée.
 - Un bien déjà géré par `inventory_equipment` reste soumis au circuit Stocks et ne peut pas être déplacé par le registre.
 
 ### V208 — reprise initiale CSV
@@ -49,7 +52,17 @@ Une première proposition technique a été bloquée par l’auto-review : elle 
 
 ## Vérification et état de livraison
 
-- `git diff --check` ne signale pas d’erreur d’espacement.
-- Les empreintes SHA-256 des migrations jumelles sont identiques à leurs migrations PostgreSQL.
-- `git diff --check` ne signale pas d’erreur d’espacement. Le lancement ciblé de Vitest a été tenté, mais ce worktree ne contient pas `node_modules` et npm n’a pas pu récupérer Vitest (accès au cache/réseau refusé). Aucun test Java, contrôle TypeScript ou test navigateur n’a été exécuté. Le résultat de migration reste donc à valider avant livraison.
+- Dépendances installées avec `npm ci --ignore-scripts`; 75 tests réussis dans les 14 fichiers ciblés Immobilisations. Les simulations des deux tests de pages ont été complétées pour les nouveaux hooks.
+- Contrôle TypeScript réussi après correction du type des lignes CSV; build de production réussi. Client OpenAPI régénéré et contrôlé avec `api:check`.
+- `git diff --check` ne signale pas d’erreur d’espacement. Le contrôleur de migrations confirme 157 paires Flyway/Supabase synchronisées jusqu’à V208.
+- Reconstruction des 172 migrations de la branche réussie sur PostgreSQL 18.6 jetable, sans réseau. Le scénario métier a ensuite révélé la dépendance historique de V203 et V207 à `inventory_equipment`, définie par Stocks V171 mais absente de cette branche. Une reconstruction SQL seule ne prouve donc pas que les fonctions peuvent être exécutées.
+- Une seconde reconstruction depuis zéro du schéma combiné final réussit : 179 migrations, incluant les sept migrations Stocks manquantes lues depuis le commit existant `fc46b5e` (V167–V172 et V180). Le scénario [verify-assets-remaining.sql](../../scripts/schema/verify-assets-remaining.sql) réussit : paramètres de catégorie et reprise, transferts et affectations, valeurs avant/après, absence de GL, refus d’un bien lié à Stocks et de société incorrecte, annulation intégrale d’un import invalide, masquage des montants, refus d’import pour un lecteur et plan/reporting masqués avec le droit de gestion seul. Les données de scénario sont annulées par `ROLLBACK`. Ces migrations Stocks n’ont pas été copiées dans la branche Immobilisations.
+- Recette Java exécutée dans l’image JDK 25 locale : compilation du module et de ses tests réussie, 41 tests unitaires réussis. Le premier test `AssetSensitiveReadsIT` échouait sur un jeu de données inséré en propriétaire avec un cumul incohérent; le jeu passe maintenant par la création serveur et compare les valeurs numériques. La relance ciblée réussit (1 test, aucune erreur). Les derniers durcissements sur durée héritée et journal d’acquisition ont ensuite été exercés par le scénario SQL. Aucune recette navigateur n’a été exécutée.
+- Relecture indépendante : les défauts de durée héritée et de pagination ont été confirmés, corrigés puis relus sans nouveau constat important. Le build et les contrôles TypeScript, lint ciblé, migrations jumelles et client OpenAPI réussissent après ces corrections.
 - Le lot est commité (`23e6fdb`, branche `module/immobilisations`) et poussé sur `origin`. Aucun déploiement ni changement de données métier n’a été effectué.
+
+## Conditions restant à satisfaire avant déploiement
+
+- Intégrer les migrations Stocks déjà définies, dont V171, dans la branche de livraison commune; les fonctions de localisation V203/V207 en dépendent.
+- Exécuter la recette navigateur des installations et la recette d’intégration de la branche de livraison commune.
+- Résoudre le lien facture client–cession décrit ci-dessus avant de considérer le périmètre demandé entièrement terminé.

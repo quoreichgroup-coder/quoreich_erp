@@ -45,6 +45,9 @@ CREATE POLICY "Lecture montants habilitée" ON public.asset_disposals FOR SELECT
   USING (tenant_id = public.get_user_tenant_id(auth.uid()) AND public.has_permission(auth.uid(), 'assets.view_sensitive'));
 
 REVOKE SELECT ON public.assets, public.depreciation_entries, public.depreciation_runs, public.asset_disposals FROM PUBLIC, anon, authenticated;
+-- The acquisition audit retains the original cost, including after cancellation.
+CREATE POLICY asset_acquisition_amounts_read ON public.asset_acquisition_events AS RESTRICTIVE FOR SELECT TO authenticated
+  USING (public.has_permission(auth.uid(), 'assets.view_sensitive'));
 
 CREATE OR REPLACE VIEW public.asset_read_view WITH (security_barrier = true, security_invoker = false) AS
 SELECT a.id, a.tenant_id, a.asset_code, a.name, a.category_id,
@@ -125,24 +128,39 @@ GRANT SELECT ON public.asset_read_view, public.fixed_assets_register_view, publi
 -- L'API de création ne peut plus utiliser INSERT ... RETURNING * sur la table brute.
 CREATE FUNCTION public.create_asset(_input jsonb) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
-DECLARE _tenant uuid := public.get_user_tenant_id(auth.uid()); _id uuid; _code text;
+DECLARE _tenant uuid := public.get_user_tenant_id(auth.uid()); _id uuid; _code text; _life integer;
 BEGIN
   IF _tenant IS NULL OR public.company_module_active('FixedAssets') IS NOT TRUE
      OR public.has_permission(auth.uid(), 'assets.manage') IS NOT TRUE THEN
     RAISE EXCEPTION 'Droit insuffisant : gérer les immobilisations' USING ERRCODE = '42501';
   END IF;
   IF _input IS NULL OR jsonb_typeof(_input) <> 'object' THEN RAISE EXCEPTION 'Fiche d’immobilisation invalide' USING ERRCODE = 'QG025'; END IF;
+  _life := NULLIF(_input->>'useful_life_months', '')::integer;
+  IF _life IS NULL THEN
+    SELECT c.useful_life_years * 12 INTO _life FROM public.asset_categories c
+    WHERE c.id = NULLIF(_input->>'category_id', '')::uuid AND c.tenant_id = _tenant;
+    _life := COALESCE(_life, 60);
+  END IF;
+  -- guard_asset treats the definer as an owner: enforce its creation invariants here.
+  IF NULLIF(_input->>'acquisition_cost', '')::numeric IS NULL OR (_input->>'acquisition_cost')::numeric <= 0
+     OR COALESCE(NULLIF(_input->>'salvage_value', '')::numeric, 0) < 0
+     OR COALESCE(NULLIF(_input->>'salvage_value', '')::numeric, 0) >= (_input->>'acquisition_cost')::numeric
+     OR COALESCE(NULLIF(_input->>'opening_accumulated', '')::numeric, 0) < 0
+     OR COALESCE(NULLIF(_input->>'opening_accumulated', '')::numeric, 0) > (_input->>'acquisition_cost')::numeric - COALESCE(NULLIF(_input->>'salvage_value', '')::numeric, 0)
+     OR _life <= 0 THEN
+    RAISE EXCEPTION 'Coût, valeur résiduelle, cumul ou durée invalides' USING ERRCODE = 'QG025';
+  END IF;
   INSERT INTO public.assets (tenant_id, asset_code, name, category_id, acquisition_date, acquisition_cost, salvage_value,
     useful_life_months, depreciation_method, location, in_service_date, opening_accumulated, opening_date,
-    warranty_expiry, next_maintenance, created_by)
+    warranty_expiry, next_maintenance, created_by, accumulated_depreciation, status)
   VALUES (_tenant, COALESCE(_input->>'asset_code', ''), btrim(COALESCE(_input->>'name', '')),
     NULLIF(_input->>'category_id', '')::uuid, NULLIF(_input->>'acquisition_date', '')::date,
     NULLIF(_input->>'acquisition_cost', '')::numeric, COALESCE(NULLIF(_input->>'salvage_value', '')::numeric, 0),
-    NULLIF(_input->>'useful_life_months', '')::integer,
+    _life,
     NULLIF(_input->>'depreciation_method', ''), NULLIF(btrim(_input->>'location'), ''),
-    NULLIF(_input->>'in_service_date', '')::date, COALESCE(NULLIF(_input->>'opening_accumulated', '')::numeric, 0),
+    COALESCE(NULLIF(_input->>'in_service_date', '')::date, NULLIF(_input->>'acquisition_date', '')::date), COALESCE(NULLIF(_input->>'opening_accumulated', '')::numeric, 0),
     NULLIF(_input->>'opening_date', '')::date, NULLIF(_input->>'warranty_expiry', '')::date,
-    NULLIF(_input->>'next_maintenance', '')::date, auth.uid())
+    NULLIF(_input->>'next_maintenance', '')::date, auth.uid(), COALESCE(NULLIF(_input->>'opening_accumulated', '')::numeric, 0), 'active')
   RETURNING id, asset_code INTO _id, _code;
   RETURN jsonb_build_object('id', _id, 'asset_code', _code);
 END $$;

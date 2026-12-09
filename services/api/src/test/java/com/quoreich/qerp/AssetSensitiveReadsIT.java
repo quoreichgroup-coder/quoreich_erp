@@ -29,7 +29,7 @@ class AssetSensitiveReadsIT {
   }
 
   @BeforeEach
-  void fixture() {
+  void fixture() throws SQLException {
     PostgresFixture.loadReferenceDatasetOnce(DATABASE);
     PostgresFixture.applySyscohada(DATABASE, TENANT);
     PostgresFixture.execute(PostgresFixture.urlOf(DATABASE),
@@ -42,12 +42,13 @@ class AssetSensitiveReadsIT {
             + " SELECT '" + TENANT + "', 'Test confidentialité', 'straight_line', 5, a.id, d.id, e.id FROM gl_accounts a, gl_accounts d, gl_accounts e"
             + " WHERE a.tenant_id='" + TENANT + "' AND a.code='2441' AND d.tenant_id='" + TENANT + "' AND d.code='2844' AND e.tenant_id='" + TENANT + "' AND e.code='6813'"
             + " AND NOT EXISTS (SELECT 1 FROM asset_categories x WHERE x.tenant_id='" + TENANT + "' AND x.name='Test confidentialité')"
-            + " ON CONFLICT DO NOTHING;"
-            + "INSERT INTO assets (tenant_id, asset_code, name, category_id, acquisition_date, acquisition_cost, salvage_value, useful_life_months, depreciation_method, opening_accumulated, opening_date, created_by)"
-            + " SELECT '" + TENANT + "', 'SEC-206', 'Actif test confidentialité', c.id, '2040-01-01', 100000, 0, 60, 'straight_line', 10000, '2039-12-31', '" + ADMIN + "'"
-            + " FROM asset_categories c WHERE c.tenant_id='" + TENANT + "' AND c.name='Test confidentialité'"
-            + " AND NOT EXISTS (SELECT 1 FROM assets WHERE tenant_id='" + TENANT + "' AND asset_code='SEC-206');");
+            + " ON CONFLICT DO NOTHING;");
     PostgresFixture.grantRoles(DATABASE, ADMIN, "admin", TENANT, VIEWER, "viewer", TENANT);
+    asUser(ADMIN, "SELECT public.create_asset(jsonb_build_object('asset_code','SEC-206',"
+        + "'name','Actif test confidentialité','category_id',c.id,'acquisition_date','2040-01-01',"
+        + "'acquisition_cost',100000,'opening_accumulated',10000,'opening_date','2040-12-31'))::text"
+        + " FROM public.asset_categories c WHERE c.name='Test confidentialité'"
+        + " AND NOT EXISTS (SELECT 1 FROM public.asset_read_view WHERE asset_code='SEC-206')");
   }
 
   @Test
@@ -55,8 +56,8 @@ class AssetSensitiveReadsIT {
   void masksAmountsAtTheDatabaseBoundary() throws SQLException {
     assertThat(asUser(VIEWER, "SELECT (acquisition_cost IS NULL)::text || ':' || (net_book_value IS NULL)::text FROM asset_read_view WHERE asset_code='SEC-206'"))
         .isEqualTo("true:true");
-    assertThat(asUser(ADMIN, "SELECT acquisition_cost::text || ':' || net_book_value::text FROM asset_read_view WHERE asset_code='SEC-206'"))
-        .isEqualTo("100000.00:90000.00");
+    assertThat(asUser(ADMIN, "SELECT (acquisition_cost=100000)::text || ':' || (net_book_value=90000)::text FROM asset_read_view WHERE asset_code='SEC-206'"))
+        .isEqualTo("true:true");
     assertThatThrownBy(() -> asUser(ADMIN, "SELECT acquisition_cost FROM assets WHERE asset_code='SEC-206'"))
         .hasMessageContaining("permission denied");
   }

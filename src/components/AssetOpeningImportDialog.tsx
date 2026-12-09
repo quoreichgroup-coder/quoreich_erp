@@ -54,7 +54,7 @@ export function AssetOpeningImportDialog({ open, onOpenChange, categories, exist
           if (values.opening_date && !csvDate(values.opening_date)) errors.push("Date d’arrêté invalide");
           if (code && (codes.has(code) || batchCodes.has(code))) errors.push("Code déjà présent (laissez vide pour une numérotation serveur)");
           if (code) batchCodes.add(code);
-          const row = { ...values, category_id: categoryId ?? "" };
+          const row: Record<string, string> = { ...values, category_id: categoryId ?? "" };
           delete row.category_name;
           return { line: index + 2, row, errors };
         });

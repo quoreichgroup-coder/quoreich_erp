@@ -3,26 +3,14 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { apiGet, apiPost, isApiEnabled } from "@/api/client";
 import { useTenantId } from "@/hooks/use-tenant";
 import { supabase } from "@/integrations/supabase/client";
+import { useAssetRows } from "@/hooks/use-asset-read";
 
 export type AssetLocations = { tenant_id: string; locations: string[]; managed_asset_ids: string[] };
 export type AssetMovement = { id: string; tenant_id: string; asset_id: string; asset_code: string; asset_name: string; movement_date: string; movement_type: "transfer" | "assignment"; from_location: string | null; to_location: string | null; from_assigned_to: string | null; to_assigned_to: string | null; reason: string | null; created_at: string };
 const db = supabase as SupabaseClient;
 
 export function useAssetMovements() {
-  const tenant = useTenantId();
-  const tenantId = tenant.data;
-  const query = useQuery({
-    queryKey: ["asset-movements", tenantId, isApiEnabled() ? "api" : "supabase"],
-    enabled: !!tenantId,
-    retry: false,
-    queryFn: async ({ signal }): Promise<AssetMovement[]> => {
-      if (isApiEnabled()) return apiGet<AssetMovement[]>("/api/v1/assets/movements", { signal });
-      const { data, error } = await db.from("asset_movement_events_read_view").select("*").eq("tenant_id", tenantId).order("movement_date", { ascending: false }).abortSignal(signal).retry(false);
-      if (error) throw new Error(error.message);
-      return (data ?? []) as AssetMovement[];
-    },
-  });
-  return { ...query, isLoading: (!tenantId && !tenant.isError) || query.isLoading, isError: Boolean(tenant.isError || query.isError), error: tenant.error ?? query.error };
+  return useAssetRows<AssetMovement>({ key: "asset-movements", table: "asset_movement_events_read_view", endpoint: "/api/v1/assets/movements", order: "movement_date", ascending: false });
 }
 
 export function useAssetLocations() {
