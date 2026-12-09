@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 
-const mocks = vi.hoisted(() => ({ rpc: vi.fn(), batches: [] as unknown[] }));
+const mocks = vi.hoisted(() => ({ rpc: vi.fn(), batches: [] as unknown[], advances: [] as unknown[], permissions: ["hr.payroll_payment"] as string[] }));
 
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
@@ -14,9 +14,12 @@ vi.mock("@/integrations/supabase/client", () => ({
   },
 }));
 vi.mock("@/hooks/use-tenant", () => ({ useTenantId: () => ({ data: "tenant-1" }) }));
-vi.mock("@/hooks/use-my-access", () => ({ useMyAccess: () => ({ data: { permissions: ["hr.payroll_payment"] } }) }));
+vi.mock("@/hooks/use-my-access", () => ({ useMyAccess: () => ({ data: { permissions: mocks.permissions } }) }));
 vi.mock("@/hooks/use-hr-data", () => ({
-  usePayrollRuns: () => ({ data: [{ id: "run1", period: "2041-01", status: "posted", net_total: 135000, payroll_currency_code: "XOF" }] }),
+  useEmployees: () => ({ data: [{ id: "emp1", matricule: "M1", first_name: "Awa", last_name: "Test", status: "active" }] }),
+  useHrPayrollSettings: () => ({ data: { currency_code: "XOF" } }),
+  usePayrollRuns: () => ({ data: [{ id: "run1", period: "2041-01", status: "posted", net_total: 135000, payroll_currency_code: "XOF" },
+    { id: "runDraft", period: "2041-02", status: "draft", net_total: 0, payroll_currency_code: "XOF" }] }),
 }));
 vi.mock("@/hooks/use-treasury-accounts", () => ({
   useTreasuryAccounts: () => ({ data: [{ id: "b1", name: "Banque paie", currency: "XOF", account_type: "bank", is_active: true },
@@ -42,7 +45,10 @@ const sent = {
 afterEach(cleanup);
 beforeEach(() => {
   mocks.batches = [sent];
-  mocks.rpc.mockReset().mockImplementation(async (name: string) => ({ data: name === "list_payroll_payment_batches" ? mocks.batches : "id", error: null }));
+  mocks.advances = [];
+  mocks.permissions = ["hr.payroll_payment"];
+  mocks.rpc.mockReset().mockImplementation(async (name: string) => ({ data: name === "list_payroll_payment_batches" ? mocks.batches
+    : name === "payroll_salary_advance_list" ? mocks.advances : name === "get_hr_payroll_settings" ? { currency_code: "XOF" } : "id", error: null }));
 });
 
 function renderPage() {
@@ -60,6 +66,19 @@ describe("encodePaymentFile", () => {
 });
 
 describe("HrPayments", () => {
+  it("creates a salary advance request through its own register", async () => {
+    mocks.permissions = ["hr.payroll_payment", "hr.view_sensitive"];
+    renderPage();
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "Avances sur salaire" }), { button: 0, ctrlKey: false });
+    fireEvent.change(await screen.findByLabelText("Salarie"), { target: { value: "emp1" } });
+    fireEvent.change(screen.getByLabelText("Montant demande"), { target: { value: "25000" } });
+    fireEvent.change(screen.getByLabelText("Motif"), { target: { value: "Besoin ponctuel" } });
+    fireEvent.click(screen.getByRole("button", { name: "Creer la demande" }));
+    await waitFor(() => expect(mocks.rpc).toHaveBeenCalledWith("request_payroll_salary_advance", {
+      _employee: "emp1", _amount: 25000, _purpose: "Besoin ponctuel",
+    }));
+  });
+
   it("prepares a batch from a posted cycle with the chosen bank account and file format", async () => {
     renderPage();
     await screen.findByText("VIR-2041-01-01");

@@ -548,6 +548,51 @@ public class HrController {
     return query.paymentResults(id, input.get("results"), text(input.get("result_date")));
   }
 
+  @GetMapping("/payments/advances")
+  @Operation(operationId = "listHrSalaryAdvances", summary = "Lister les avances sur salaire")
+  public Object salaryAdvances() { return query.payrollSalaryAdvances(); }
+
+  @PostMapping("/payments/advances")
+  @Operation(operationId = "requestHrSalaryAdvance", summary = "Créer une demande d'avance sur salaire")
+  public ResponseEntity<Map<String, UUID>> requestSalaryAdvance(@RequestBody Map<String, Object> input) {
+    return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("id",query.requestPayrollSalaryAdvance(input)));
+  }
+
+  @PostMapping("/payments/advances/{id}/decision")
+  @Operation(operationId = "decideHrSalaryAdvance", summary = "Approuver ou rejeter une demande d'avance")
+  public Map<String, String> decideSalaryAdvance(@PathVariable UUID id,@RequestBody Map<String, Object> input) {
+    return Map.of("status",query.decidePayrollSalaryAdvance(id,Boolean.TRUE.equals(input.get("approve")),text(input.get("reason"))));
+  }
+
+  @PostMapping("/payments/advances/{id}/cancel")
+  @Operation(operationId = "cancelHrSalaryAdvance", summary = "Annuler une demande d'avance non payée")
+  public Map<String, String> cancelSalaryAdvance(@PathVariable UUID id,@RequestBody Map<String, Object> input) {
+    return Map.of("status",query.cancelPayrollSalaryAdvance(id,text(input.get("reason"))));
+  }
+
+  @PostMapping("/payments/advances/{id}/pay")
+  @Operation(operationId = "payHrSalaryAdvance", summary = "Décaisser une avance approuvée")
+  public Map<String, UUID> paySalaryAdvance(@PathVariable UUID id,@RequestBody Map<String, Object> input) {
+    return Map.of("journal_entry_id",query.payPayrollSalaryAdvance(id,input));
+  }
+
+  @PostMapping("/payroll/runs/{runId}/salary-advances/{advanceId}/recovery")
+  @Operation(operationId = "proposeHrSalaryAdvanceRecovery", summary = "Proposer la retenue liée à une avance payée")
+  public Map<String, UUID> proposeSalaryAdvanceRecovery(@PathVariable UUID runId,@PathVariable UUID advanceId,
+      @RequestBody Map<String, Object> input) {
+    return Map.of("variable_id",query.proposePayrollSalaryAdvanceRecovery(advanceId,runId,input));
+  }
+
+  @GetMapping("/payroll/settings/salary-advance")
+  @Operation(operationId = "getHrSalaryAdvanceSettings", summary = "Lire la configuration de récupération des avances")
+  public Object salaryAdvanceSettings() { return query.payrollSalaryAdvanceSettings(); }
+
+  @PutMapping("/payroll/settings/salary-advance")
+  @Operation(operationId = "setHrSalaryAdvanceSettings", summary = "Configurer la rubrique de retenue des avances")
+  public Object setSalaryAdvanceSettings(@RequestBody Map<String, Object> input) {
+    return query.setPayrollSalaryAdvanceComponent(UUID.fromString(text(input.get("deduction_component_id"))));
+  }
+
   @GetMapping("/payroll/runs/{id}/payment-status")
   @Operation(operationId = "getHrRunPaymentStatus", summary = "Net du cycle, payé, en cours, rejets à repayer")
   public Object runPaymentStatus(@PathVariable UUID id) {

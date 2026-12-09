@@ -561,6 +561,51 @@ public class HrQuery {
     return jsonResult("SELECT public.payroll_run_payment_status(?)::text", runId);
   }
 
+  /** V219 — registre d'avances sur salaire, séparé des avances sur frais. */
+  @Transactional(readOnly = true)
+  public Object payrollSalaryAdvances() {
+    return jsonResult("SELECT public.payroll_salary_advance_list()::text");
+  }
+
+  @Transactional(readOnly = true)
+  public Object payrollSalaryAdvanceSettings() {
+    return jsonResult("SELECT public.get_payroll_salary_advance_settings()::text");
+  }
+
+  @Transactional
+  public Object setPayrollSalaryAdvanceComponent(UUID componentId) {
+    return jsonResult("SELECT public.set_payroll_salary_advance_component(?)::text", componentId);
+  }
+
+  @Transactional
+  public UUID requestPayrollSalaryAdvance(Map<String, Object> input) {
+    return jdbc.queryForObject("SELECT public.request_payroll_salary_advance(?::uuid,?::numeric,?)", UUID.class,
+        input.get("employee_id"), input.get("amount"), input.get("purpose"));
+  }
+
+  @Transactional
+  public String decidePayrollSalaryAdvance(UUID id, boolean approve, String reason) {
+    return jdbc.queryForObject("SELECT public.decide_payroll_salary_advance(?,?,?)", String.class,id,approve,reason);
+  }
+
+  @Transactional
+  public String cancelPayrollSalaryAdvance(UUID id, String reason) {
+    return jdbc.queryForObject("SELECT public.cancel_payroll_salary_advance(?,?)", String.class,id,reason);
+  }
+
+  @Transactional
+  public UUID payPayrollSalaryAdvance(UUID id, Map<String, Object> input) {
+    return jdbc.queryForObject("SELECT public.payroll_salary_advance_pay(?,?::date,?,?,?)", UUID.class,id,
+        input.get("payment_date"),input.getOrDefault("payment_method","bank_transfer"),
+        input.get("treasury_account_id"),input.get("reference"));
+  }
+
+  @Transactional
+  public UUID proposePayrollSalaryAdvanceRecovery(UUID advanceId, UUID runId, Map<String, Object> input) {
+    return jdbc.queryForObject("SELECT public.propose_payroll_salary_advance_recovery(?,?,?::numeric,?)", UUID.class,
+        advanceId,runId,input.get("amount"),input.get("reason"));
+  }
+
   /** V153 — calendrier des jours fériés de la société. */
   @Transactional(readOnly = true)
   public Object publicHolidays(Integer year) {

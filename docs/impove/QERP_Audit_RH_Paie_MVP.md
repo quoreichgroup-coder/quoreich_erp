@@ -182,4 +182,10 @@ L'écart MVP-11 de la section précédente est désormais traité dans le code :
 
 Recette exécutée : 7/7 tests d'intégration d'import et 55 tests unitaires sous Java 25/PostgreSQL 18.6 synthétique, 33/33 tests front dans un dossier isolé installé hors ligne, TypeScript complet et contrôle OpenAPI verts avec ces dépendances isolées. Le client OpenAPI versionné est régénéré. Les 177 jumelles V16–V218 concordent. Les dépendances partagées des autres sessions n'ont pas été modifiées. Preuves : `output/rh-mvp-v218/` et `docs/audit-erp/42-rh-paie-mvp.md`.
 
-MVP-11 reste à recevoir par E2E et validation utilisateur; aucun déploiement métier. MVP-13/14/15 et la réception réglementaire MVP-17 restent ouverts. Les résultats de la recette antérieure à V218 ne constituent pas une réexécution de toutes les suites RH sur cette migration.
+MVP-11 reste à recevoir par E2E et validation utilisateur; aucun déploiement métier. MVP-13 a maintenant une implementation locale V219 (circuit, API, parametrage et tests Java); sa reception reste partielle car la recette front n'a pas pu demarrer. Voir docs/audit-erp/43-rh-mvp13-avances-salariales.md. MVP-14/15 et la reception reglementaire MVP-17 restent ouverts.
+
+## Recette complémentaire du 9 décembre 2026
+
+La recette UI isolée démarre sous le compte propriétaire Windows : le blocage natif SWC provenait des droits de matérialisation du cache. Après correction de l'interaction Radix du test (mouseDown sur l'onglet), 27/27 tests front ciblés passent : paiements/avances, dialogue d'import et parsing d'import. Les 6 tests de Paiements comprennent la création d'une demande d'avance. Le contenu UTF-8 des deux contrats générés est intact ; l'affichage PowerShell avait conduit à un diagnostic erroné d'encodage. Les 178 jumelles restent identiques. Le résultat Java conservé est 4/4 PayrollSalaryAdvanceIT, BUILD SUCCESS. La recette UI complète du paiement/récupération et les E2E utilisateur restent à compléter : ces résultats ne valent pas clôture globale du MVP.
+
+Restent explicitement ouverts : MVP-14 (échéances/historique des contrats selon critères), MVP-15 (cas témoin de sortie validé), MVP-16 (recette analytique), recette E2E transverse et MVP-17 (validation réglementaire et deux cycles par personne habilitée). Aucun déploiement métier effectué.
