@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within, waitFor } from "@testing-library/react";
 import { EmployeeMovementDialog } from "@/components/EmployeeMovementDialog";
+
+const spies = vi.hoisted(() => ({ create: vi.fn().mockResolvedValue("new-movement") }));
 
 const movement = {
   id: "m1", tenant_id: "t1", employee_id: "e1", movement_type: "promotion", effective_date: "2041-03-01", reason_code: "merite",
@@ -16,7 +18,7 @@ vi.mock("@/hooks/use-hr-data", () => ({
     { id: "r3", kind: "job_title", code: "comptable", label: "Comptable", active: true },
     { id: "r4", kind: "job_title", code: "chef-comptable", label: "Chef comptable", active: true },
   ] }),
-  useCreateEmployeeMovement: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useCreateEmployeeMovement: () => ({ mutateAsync: spies.create, isPending: false }),
   useDecideEmployeeMovement: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 vi.mock("@/components/Attachments", () => ({ Attachments: ({ docType, docId }: { docType: string; docId: string }) => <p>{`pièces ${docType} ${docId}`}</p> }));
@@ -37,5 +39,30 @@ describe("EmployeeMovementDialog", () => {
     expect(screen.queryByText("pièces employee_movement m1")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Pièces jointes" }));
     expect(screen.getByText("pièces employee_movement m1")).toBeInTheDocument();
+  });
+});
+
+describe("EmployeeMovementDialog departure dates", () => {
+  function prepare() {
+    spies.create.mockClear();
+    render(<EmployeeMovementDialog employee={{ id: "e1", first_name: "Awa", last_name: "Diallo", currency: "XOF", end_date: "2041-03-31" } as never}
+      open onOpenChange={() => {}} canCreate canApprove={false} canViewHistory={false} />);
+    fireEvent.change(screen.getByLabelText("Type de mouvement *"), { target: { value: "promotion" } });
+    fireEvent.change(screen.getByLabelText("Motif configuré *"), { target: { value: "merite" } });
+    fireEvent.change(screen.getByLabelText("Motif détaillé *"), { target: { value: "Modification justifiée" } });
+  }
+  it("submits the explicit departure date for approval, then resets it", async () => {
+    prepare();
+    fireEvent.change(screen.getByLabelText("Nouvelle date de sortie"), { target: { value: "2041-04-30" } });
+    fireEvent.click(screen.getByRole("button", { name: "Soumettre pour approbation" }));
+    await waitFor(() => expect(spies.create).toHaveBeenCalledWith(expect.objectContaining({employeeId:"e1", after_values: { end_date:"2041-04-30" }})));
+    await waitFor(() => expect(screen.getByLabelText("Nouvelle date de sortie")).toHaveValue(""));
+  });
+  it("clears an existing departure date only after an explicit choice", async () => {
+    prepare();
+    expect(screen.getByRole("button", { name:"Soumettre pour approbation" })).toBeDisabled();
+    fireEvent.click(screen.getByLabelText("Retirer la date de sortie"));
+    fireEvent.click(screen.getByRole("button", { name:"Soumettre pour approbation" }));
+    await waitFor(() => expect(spies.create).toHaveBeenCalledWith(expect.objectContaining({after_values:{end_date:null}})));
   });
 });

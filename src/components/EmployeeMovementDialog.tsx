@@ -48,9 +48,11 @@ export function EmployeeMovementDialog({ employee, open, onOpenChange, canCreate
   const [status, setStatus] = useState("");
   const [payrollCategory, setPayrollCategory] = useState("");
   const [dependents, setDependents] = useState("");
+  const [endDate, setEndDate] = useState("");
+  const [clearEndDate, setClearEndDate] = useState(false);
   const [decisionReason, setDecisionReason] = useState("");
   const hasValues = !!(salary.trim() || department.trim() || jobTitle.trim() || contractType.trim() || status.trim()
-    || payrollCategory || dependents.trim());
+    || payrollCategory || dependents.trim() || endDate || clearEndDate);
 
   const pending = useMemo(() => (history.data ?? []).filter((movement) => movement.status === "pending"), [history.data]);
   const submit = async () => {
@@ -63,6 +65,8 @@ export function EmployeeMovementDialog({ employee, open, onOpenChange, canCreate
     if (status.trim()) afterValues.status = status.trim();
     if (payrollCategory) afterValues.payroll_category = payrollCategory;
     if (dependents.trim()) afterValues.tax_dependents = Number(dependents);
+    if (clearEndDate) afterValues.end_date = null;
+    else if (endDate) afterValues.end_date = endDate;
     if (!Object.keys(afterValues).length) return;
     await create.mutateAsync({
       employeeId,
@@ -73,7 +77,7 @@ export function EmployeeMovementDialog({ employee, open, onOpenChange, canCreate
       after_values: afterValues,
     });
     setMovementType(""); setReasonCode(""); setReason(""); setSalary("");
-    setDepartment(""); setJobTitle(""); setContractType(""); setStatus(""); setPayrollCategory(""); setDependents("");
+    setDepartment(""); setJobTitle(""); setContractType(""); setStatus(""); setPayrollCategory(""); setDependents(""); setEndDate(""); setClearEndDate(false);
   };
 
   return (
@@ -95,6 +99,9 @@ export function EmployeeMovementDialog({ employee, open, onOpenChange, canCreate
               <Field label={`Nouveau salaire (${employee.currency})`} value={salary} onChange={setSalary} type="number" />
               <Field label="Nouveau poste" value={jobTitle} onChange={setJobTitle} />
               <Field label="Nouveau département" value={department} onChange={setDepartment} />
+              <Field label="Nouvelle date de sortie" value={endDate} onChange={(value) => { setEndDate(value); setClearEndDate(false); }} type="date" />
+              {employee.end_date && <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={clearEndDate} onChange={(event) => { setClearEndDate(event.target.checked); if (event.target.checked) setEndDate(""); }} />Retirer la date de sortie</label>}
+              <p className="text-xs text-muted-foreground">Date de sortie enregistrée : {employee.end_date ? dateFr(employee.end_date) : "aucune"}. Un champ vide conserve la date existante ; tout changement reste soumis à approbation.</p>
               <Field label="Nouveau contrat" value={contractType} onChange={setContractType} />
               <Field label="Nouveau statut (facultatif)" value={status} onChange={setStatus} placeholder="actif, suspendu…" />
               <div className="space-y-1"><Label htmlFor="movement-payroll-category" className="text-xs">Nouvelle catégorie de paie</Label><select id="movement-payroll-category" className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm" value={payrollCategory} onChange={(event) => setPayrollCategory(event.target.value)}><option value="">Inchangée</option>{(references.data ?? []).filter((ref) => ref.kind === "payroll_category").map((ref) => <option key={ref.id} value={ref.code}>{ref.label}</option>)}</select></div>

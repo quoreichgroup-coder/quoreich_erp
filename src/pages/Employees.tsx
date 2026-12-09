@@ -104,6 +104,7 @@ export default function Employees() {
     departement: labelOf("department", e.department) ?? "",
     contrat: labelOf("contract_type", e.contract_type) ?? "",
     embauche: e.hire_date,
+    sortie: e.end_date ?? "",
     devise: e.currency ?? "Non enregistrée",
     salaire: canDo(perms, "view_sensitive") ? Number(e.base_salary) : "Masqué",
     statut: STATUS_LABELS[e.status ?? ""] ?? e.status,
@@ -116,6 +117,7 @@ export default function Employees() {
     { key: "departement", header: "Département", width: 22 },
     { key: "contrat", header: "Contrat", width: 16 },
     { key: "embauche", header: "Date d’embauche", width: 18 },
+    { key: "sortie", header: "Date de sortie", width: 18 },
     { key: "devise", header: "Devise", width: 12 },
     { key: "salaire", header: "Salaire de base", width: 20 },
     { key: "statut", header: "Statut", width: 14 },
@@ -238,21 +240,21 @@ export default function Employees() {
 
       <div className="bg-card rounded-lg border border-border overflow-hidden">
         <div className="overflow-auto">
-          <Table aria-label="Employés" mobileColumns={[{ label: "Sélection", kind: "selection" }, { label: "Matricule" }, { label: "Nom", kind: "primary" }, { label: "Poste" }, { label: "Département" }, { label: "Contrat" }, { label: "Embauche" }, { label: "Salaire de base" }, { label: "Devise" }, { label: "Banque" }, { label: "Statut" }, { label: "Actions", kind: "actions" }]} className="w-full text-xs md:min-w-[56rem]">
+          <Table aria-label="Employés" mobileColumns={[{ label: "Sélection", kind: "selection" }, { label: "Matricule" }, { label: "Nom", kind: "primary" }, { label: "Poste" }, { label: "Département" }, { label: "Contrat" }, { label: "Embauche" }, { label: "Date de sortie" }, { label: "Salaire de base" }, { label: "Devise" }, { label: "Banque" }, { label: "Statut" }, { label: "Actions", kind: "actions" }]} className="w-full text-xs md:min-w-[56rem]">
             <TableHeader>
               <TableRow className="border-b border-border bg-muted/50">
                 <Th><input aria-label="Sélectionner tous les salariés filtrés" type="checkbox" checked={filtered.length > 0 && filtered.every((e) => selectedIds.includes(e.id))} onChange={(event) => setSelectedIds(event.target.checked ? Array.from(new Set([...selectedIds, ...filtered.map((e) => e.id)])) : selectedIds.filter((id) => !filtered.some((e) => e.id === id)))} /></Th><Th>Matricule</Th><Th>Nom</Th><Th>Poste</Th><Th>Département</Th>
-                <Th>Contrat</Th><Th>Embauche</Th>
+                <Th>Contrat</Th><Th>Embauche</Th><Th>Date de sortie</Th>
                 <Th className="text-right">Salaire base</Th>
                 <Th>Devise</Th>
                 <Th>Banque</Th><Th>Statut</Th><Th></Th>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {isLoading && <TableRow><TableCell colSpan={12} className="px-3 py-6 text-center text-muted-foreground">Chargement…</TableCell></TableRow>}
-              {!isLoading && isError && <TableRow><TableCell colSpan={12} className="px-3 py-6 text-center text-destructive">Données indisponibles.</TableCell></TableRow>}
+              {isLoading && <TableRow><TableCell colSpan={13} className="px-3 py-6 text-center text-muted-foreground">Chargement…</TableCell></TableRow>}
+              {!isLoading && isError && <TableRow><TableCell colSpan={13} className="px-3 py-6 text-center text-destructive">Données indisponibles.</TableCell></TableRow>}
               {!isLoading && !isError && filtered.length === 0 && (
-                <TableRow><TableCell colSpan={12} className="px-3 py-6 text-center text-muted-foreground">Aucun employé</TableCell></TableRow>
+                <TableRow><TableCell colSpan={13} className="px-3 py-6 text-center text-muted-foreground">Aucun employé</TableCell></TableRow>
               )}
               {filtered.map((e) => (
                 <TableRow key={e.id} className="border-b border-border/50 hover:bg-muted/20">
@@ -263,6 +265,7 @@ export default function Employees() {
                   <TableCell className="px-3 py-2">{labelOf("department", e.department) ?? "—"}</TableCell>
                   <TableCell className="px-3 py-2"><Badge variant="outline" className="text-[10px]">{labelOf("contract_type", e.contract_type)}</Badge></TableCell>
                   <TableCell className="px-3 py-2 font-mono text-[11px]">{e.hire_date ? dateFr(e.hire_date) : "—"}</TableCell>
+                  <TableCell className="px-3 py-2 font-mono text-[11px]">{e.end_date ? dateFr(e.end_date) : "—"}</TableCell>
                   <TableCell className="px-3 py-2 text-right font-mono max-md:text-left">{maskAmount(perms, Number(e.base_salary))}</TableCell>
                   <TableCell className="px-3 py-2">{e.currency ?? "—"}</TableCell>
                   <TableCell className="px-3 py-2 font-mono text-[11px]">{maskAmount(perms, e.bank_account ?? "—")}</TableCell>
