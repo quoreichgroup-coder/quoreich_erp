@@ -217,3 +217,13 @@ Le contrôle approfondi a révélé des attentes de SchemaMigrationIT restées �
 
 Preuves : tmp/rh-contracts-final.log ; tmp/rh-contracts-openapi/validation-green3.log ; guide docs/guides/rh-contrats-echeances.md ; conception docs/superpowers/specs/2026-12-09-rh-contracts-design.md. Le registre n'est pas une validation juridique ; les contrats historiques ne sont pas fabriqués à partir de la fiche actuelle. Recette E2E/utilisateur et validation des documents restent nécessaires. MVP-15 (cas témoin de solde de tout compte) et MVP-17 (règles locales, bulletins témoins, deux cycles validés) restent ouverts. Aucun déploiement métier.
 Contrôle final du manifeste : SchemaMigrationIT 7/7 et 55 tests unitaires verts, BUILD SUCCESS (tmp/rh-mvp-schema-v220-green.log).
+
+## Recette consolidée V220 — 9 décembre 2026
+
+Résultats effectivement obtenus : 80/80 tests d'intégration dans le runner regroupé de treize classes, puis 4/4 PayrollEmployeeMovementImportIT dans un runner distinct ; 55/55 tests unitaires ; 176/176 tests front RH dans le dossier isolé ; TypeScript applicatif réussi dans ce dossier ; 179 jumelles identiques. OpenApiContractIT et SchemaMigrationIT font partie des 80 tests regroupés. Preuves : tmp/rh-mvp-consolidated-v220.log, tmp/rh-mvp-v218-movement-final.log, rapport rh-front-consolidated-green.json du dossier temporaire qerp-rh-v218-front-validation.
+
+PayrollExitSettlementIT passe sur les fonctions réelles de congés, mouvement, variables, calcul, approbation, comptabilisation et paiement : net fictif de 167 000, deux écritures équilibrées, solde nominatif final nul, refus de double lot et ligne figée. Les premiers échecs portaient sur la fixture (statut non configuré et rubrique de montant nul), corrigée selon les contraintes existantes ; aucune garde produit n'a été affaiblie.
+
+La recette a aussi conduit à remplacer les codes libres de poste/service/contrat/statut du mouvement individuel par les choix configurés. Les statuts dépendent du type choisi et sont effacés lors d'un changement de type. Deux régressions INPUT/SELECT ont échoué avant correction puis passent. Deux fixtures UI anciennes ont été alignées sur useAuth et get_hr_payroll_settings (V210), sans modifier les permissions produit.
+
+Le MVP global n'est pas déclaré réceptionné : E2E sur société cible, validation des indemnités/droits restants et documents de sortie, barèmes/bulletins témoins locaux et deux cycles validés restent nécessaires. La fiche docs/guides/rh-mvp-reception-metier.md permet de consigner ces validations. Aucun déploiement ni donnée métier réelle modifiée pendant cette recette.

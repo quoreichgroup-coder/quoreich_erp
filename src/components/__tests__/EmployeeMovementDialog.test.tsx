@@ -17,6 +17,8 @@ vi.mock("@/hooks/use-hr-data", () => ({
     { id: "r2", kind: "reason_code", code: "merite", label: "Mérite", active: true },
     { id: "r3", kind: "job_title", code: "comptable", label: "Comptable", active: true },
     { id: "r4", kind: "job_title", code: "chef-comptable", label: "Chef comptable", active: true },
+    { id: "r5", kind:"movement_type", code:"departure", label:"Départ", active:true, bulk_action_field:"status", bulk_action_options:[{value:"terminated",label:"Sorti"}] },
+    { id:"r6",kind:"contract_type",code:"cdi",label:"CDI",active:true },
   ] }),
   useCreateEmployeeMovement: () => ({ mutateAsync: spies.create, isPending: false }),
   useDecideEmployeeMovement: () => ({ mutateAsync: vi.fn(), isPending: false }),
@@ -65,4 +67,33 @@ describe("EmployeeMovementDialog departure dates", () => {
     fireEvent.click(screen.getByRole("button", { name:"Soumettre pour approbation" }));
     await waitFor(() => expect(spies.create).toHaveBeenCalledWith(expect.objectContaining({after_values:{end_date:null}})));
   });
+});
+
+describe("configured individual movement choices",()=>{
+ it("uses configured status choices and clears the status when the movement type changes",async()=>{
+  spies.create.mockClear();
+  render(<EmployeeMovementDialog employee={{id:"e1",first_name:"Awa",last_name:"Test",currency:"XOF"} as never} open onOpenChange={()=>{}} canCreate canApprove={false} canViewHistory={false}/>);
+  const status=screen.getByLabelText("Nouveau statut (facultatif)");
+  expect(status.tagName).toBe("SELECT");
+  expect(status).toBeDisabled();
+  fireEvent.change(screen.getByLabelText("Type de mouvement *"),{target:{value:"departure"}});
+  expect(status).not.toBeDisabled();
+  expect(screen.getByRole("option",{name:"Sorti"})).toHaveValue("terminated");
+  fireEvent.change(status,{target:{value:"terminated"}});
+  fireEvent.change(screen.getByLabelText("Motif configuré *"),{target:{value:"merite"}});
+  fireEvent.change(screen.getByLabelText("Motif détaillé *"),{target:{value:"Départ justifié"}});
+  fireEvent.click(screen.getByRole("button",{name:"Soumettre pour approbation"}));
+  await waitFor(()=>expect(spies.create).toHaveBeenCalledWith(expect.objectContaining({movement_type:"departure",after_values:{status:"terminated"}})));
+  fireEvent.change(screen.getByLabelText("Type de mouvement *"),{target:{value:"departure"}});
+  fireEvent.change(status,{target:{value:"terminated"}});
+  fireEvent.change(screen.getByLabelText("Type de mouvement *"),{target:{value:"promotion"}});
+  expect(status).toHaveValue("");
+ });
+ it("selects reference codes through readable job and contract labels",()=>{
+  render(<EmployeeMovementDialog employee={{id:"e1",first_name:"Awa",last_name:"Test",currency:"XOF"} as never} open onOpenChange={()=>{}} canCreate canApprove={false} canViewHistory={false}/>);
+  expect(screen.getByLabelText("Nouveau poste").tagName).toBe("SELECT");
+  expect(screen.getByLabelText("Nouveau contrat").tagName).toBe("SELECT");
+  expect(screen.getByRole("option",{name:"Chef comptable"})).toHaveValue("chef-comptable");
+  expect(screen.getByRole("option",{name:"CDI"})).toHaveValue("cdi");
+ });
 });

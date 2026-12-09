@@ -1,0 +1,36 @@
+# RH / Paie MVP — état de réception technique
+
+État du 9 décembre 2026, branche module/rh-paie. Les preuves ci-dessous distinguent les tests synthétiques de la validation métier. Les journaux consolidés en fin de document font foi pour la dernière exécution. Aucun visa réglementaire n'est inféré d'un test.
+
+| Critère | Couverture technique | Réception restante |
+|---|---|---|
+| MVP-01 Confidentialité | RPC/RLS, montants sensibles et caches utilisateur ; PayrollConfidentialityIT | Vérification des rôles réels et exports sur la société cible |
+| MVP-02 Calcul obsolète | Signatures de sources, révisions et garde approbation/comptabilisation ; PaieMvpIntegrityIT | Recette utilisateur des changements de sources |
+| MVP-03 Aperçu comptable | Serveur commun à l'aperçu et à l'écriture ; PaiePostingPreviewIT | Visa comptable des comptes/axes locaux |
+| MVP-04 Éligibilité | Présence datée, sorties et régularisations ; PayrollPreparationIT, PaieProrataPresenceIT, PayrollExitSettlementIT | Cas témoins approuvés |
+| MVP-05 Matricules | Numérotation et dépassement contrôlés ; PaieMvpIntegrityIT | Série société revue |
+| MVP-06 Historique | Instantanés et immuabilité des bulletins ; PaieMvpIntegrityIT | Réédition utilisateur témoin |
+| MVP-07 Modèles | Révisions et application additive sans écraser les exceptions ; PayrollTemplatesIT | Essai collectif réel |
+| MVP-08 Initialisation | Reprise en brouillon avec provenance serveur ; PaieReglesVersionneesIT | Validation explicite des règles Burkina Faso |
+| MVP-09 Saisie collective | Montant/quantité, simulation et approbation distincte ; PayrollPreparationIT | Essai gestionnaire |
+| MVP-10 Import de variables | Prévisualisation, erreurs, idempotence ; PayrollPreparationIT | Fichier réel contrôlé |
+| MVP-11 Mise à jour salariés | Identité et mouvements proposés ; PayrollEmployeeUpdateIT, PayrollEmployeeMovementImportIT | Recette navigateur réelle |
+| MVP-12 Préparation | Anomalies et actions dans le cycle ; PayrollPreparationIT | Revue du gestionnaire |
+| MVP-13 Avances | Versement, GL/trésorerie et retenue liée ; PayrollSalaryAdvanceIT et tests UI | Paiement/récupération E2E réel et visa |
+| MVP-14 Contrats | Registre documentaire, révisions, justificatifs et rappels configurables ; HrContractsIT | Contrats réels et recette utilisateur |
+| MVP-15 Sortie | Témoin technique départ/congés/variables/paie/paiement ; PayrollExitSettlementIT | Indemnités et droits restants, cas métier et documents approuvés |
+| MVP-16 Analytique | Ventilation des charges par salarié/axes, équilibre ; PaieReglesVersionneesIT | Visa des axes et centres réels |
+| MVP-17 Réglementaire | Fiche de réception préparée | Non clôturé : règles validées, bulletins témoins, deux cycles réceptionnés |
+
+Le scénario de sortie utilise des montants et taux fictifs et ne liquide pas automatiquement des congés non pris. Ce périmètre doit être complété/validé selon les règles retenues par le gestionnaire habilité. Les contrats documentaires ne modifient pas l'emploi ni la paie.
+
+Supports : docs/guides/rh-mvp-reception-metier.md ; docs/guides/rh-sortie-dernier-paiement.md ; docs/guides/rh-contrats-echeances.md.
+## Recette consolidée V220 — 9 décembre 2026
+
+Résultats effectivement obtenus : 80/80 tests d'intégration dans le runner regroupé de treize classes, puis 4/4 PayrollEmployeeMovementImportIT dans un runner distinct ; 55/55 tests unitaires ; 176/176 tests front RH dans le dossier isolé ; TypeScript applicatif réussi dans ce dossier ; 179 jumelles identiques. OpenApiContractIT et SchemaMigrationIT font partie des 80 tests regroupés. Preuves : tmp/rh-mvp-consolidated-v220.log, tmp/rh-mvp-v218-movement-final.log, rapport rh-front-consolidated-green.json du dossier temporaire qerp-rh-v218-front-validation.
+
+PayrollExitSettlementIT passe sur les fonctions réelles de congés, mouvement, variables, calcul, approbation, comptabilisation et paiement : net fictif de 167 000, deux écritures équilibrées, solde nominatif final nul, refus de double lot et ligne figée. Les premiers échecs portaient sur la fixture (statut non configuré et rubrique de montant nul), corrigée selon les contraintes existantes ; aucune garde produit n'a été affaiblie.
+
+La recette a aussi conduit à remplacer les codes libres de poste/service/contrat/statut du mouvement individuel par les choix configurés. Les statuts dépendent du type choisi et sont effacés lors d'un changement de type. Deux régressions INPUT/SELECT ont échoué avant correction puis passent. Deux fixtures UI anciennes ont été alignées sur useAuth et get_hr_payroll_settings (V210), sans modifier les permissions produit.
+
+Le MVP global n'est pas déclaré réceptionné : E2E sur société cible, validation des indemnités/droits restants et documents de sortie, barèmes/bulletins témoins locaux et deux cycles validés restent nécessaires. La fiche docs/guides/rh-mvp-reception-metier.md permet de consigner ces validations. Aucun déploiement ni donnée métier réelle modifiée pendant cette recette.
