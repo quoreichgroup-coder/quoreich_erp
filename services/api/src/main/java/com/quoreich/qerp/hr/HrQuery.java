@@ -797,6 +797,8 @@ public class HrQuery {
           value = json;
         }
       }
+      // SQL DATE is a calendar date, not a timestamp at UTC midnight.
+      if (value instanceof java.sql.Date date) value = date.toLocalDate().toString();
       values.put(label, value);
     }
     return values;
