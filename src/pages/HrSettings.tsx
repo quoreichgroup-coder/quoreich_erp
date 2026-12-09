@@ -1,3 +1,4 @@
+import { HrContractSettingsCard } from "@/components/HrContractSettingsCard";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { PageHeader } from "@/components/PageHeader";
 import { useState } from "react";
@@ -27,6 +28,7 @@ export default function HrSettings() {
     { id: "components", label: "Rubriques", icon: Coins },
     { id: "salary-advances", label: "Avances sur salaire", icon: Coins },
     { id: "posting", label: "Comptabilisation", icon: Coins },
+    { id: "contracts", label: "Contrats et échéances", icon: UsersRound },
     { id: "numbering", label: "Matricules", icon: BadgeCheck },
     { id: "movements", label: "Référentiels et mouvements", icon: UsersRound },
     { id: "rights", label: "Droits et rôles", icon: ShieldCheck },
@@ -55,6 +57,7 @@ export default function HrSettings() {
         {activeTab === "salary-advances" && <PayrollSalaryAdvanceSettingsCard />}
         {activeTab === "posting" && <ModulePostingSettings modules={["PAY"]} extra={
           <p className="text-xs text-muted-foreground">Un compte propre à une rubrique (prime, retenue…) se règle sur la rubrique, onglet « Rubriques » ; sinon le rôle ci-dessus s'applique.</p>} />}
+        {activeTab === "contracts" && <HrContractSettingsCard />}
         {activeTab === "numbering" && <HrEmployeeNumberSettingsCard canManage={(access?.permissions ?? []).includes("hr.manage_employee_number_settings")} />}
         {activeTab === "movements" && <HrMovementSettingsCard canManage={!!perms.canManageMovementSettings} />}
         {activeTab === "rights" && <section className="rounded-lg border border-border bg-card p-4 flex flex-wrap items-center justify-between gap-3">

@@ -801,4 +801,19 @@ public class HrQuery {
     }
     return values;
   }
+
+  @Transactional(readOnly = true)
+  public Object employeeContracts(UUID employeeId) {
+    return jsonResult("SELECT public.list_hr_employee_contracts(?)::text",employeeId);
+  }
+  @Transactional
+  public UUID recordEmployeeContract(Map<String,Object> input) {
+    return jdbc.queryForObject("SELECT public.record_hr_employee_contract(?::jsonb)",UUID.class,json(input));
+  }
+  @Transactional(readOnly = true)
+  public Object contractSettings() { return jsonResult("SELECT public.get_hr_contract_settings()::text"); }
+  @Transactional
+  public Object saveContractSettings(Integer days) {
+    return jsonResult("SELECT public.set_hr_contract_reminder_days(?)::text",days);
+  }
 }

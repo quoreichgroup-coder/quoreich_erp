@@ -1,3 +1,4 @@
+import { HrContractsPanel } from "@/components/HrContractsPanel";
 import { dateFr } from "@/lib/document-pdf";
 import { Table, TableHeader, TableBody, TableHead, TableRow, TableCell } from "@/components/ui/table";
 import { PageHeader } from "@/components/PageHeader";
@@ -44,6 +45,7 @@ export default function Employees() {
   const payrollCurrency = payrollSettings?.currency_code?.trim().toUpperCase() || tenantCurrency || "";
   const upsert = useUpsertEmployee();
 
+  const [contractsOpen, setContractsOpen] = useState(false);
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Partial<Employee> | null>(null);
   const [movementEmployee, setMovementEmployee] = useState<Employee | null>(null);
@@ -147,6 +149,7 @@ export default function Employees() {
           <Users className="w-4 h-4 text-primary" /> Employés
         </span>} />
         <div className="flex gap-2 flex-wrap">
+          {canDo(perms,"view_sensitive") && <Dialog open={contractsOpen} onOpenChange={setContractsOpen}><DialogTrigger asChild><Button size="sm" variant="outline">Contrats et échéances</Button></DialogTrigger><DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto"><DialogHeader><DialogTitle>Contrats et échéances</DialogTitle></DialogHeader>{contractsOpen&&<HrContractsPanel employees={employees} canExport={canExport}/>}</DialogContent></Dialog>}
           <Input aria-label="Rechercher…"
             placeholder="Rechercher…" value={q} onChange={(e) => setQ(e.target.value)}
             className="h-8 text-xs w-[220px] max-w-full"

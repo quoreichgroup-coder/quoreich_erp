@@ -716,4 +716,22 @@ public class HrController {
     if (colon > 0 && first.substring(0, colon).matches("[A-ZÉ]+")) first = first.substring(colon + 2);
     return first.isBlank() ? null : first;
   }
+
+  @GetMapping("/contracts")
+  @Operation(operationId="listHrEmployeeContracts",summary="Registre documentaire des contrats et echeances")
+  public Object contracts(@RequestParam(required=false) UUID employeeId) { return query.employeeContracts(employeeId); }
+  @PostMapping("/contracts")
+  @Operation(operationId="recordHrEmployeeContract",summary="Enregistrer un contrat documentaire ou sa revision")
+  public Map<String,UUID> recordContract(@RequestBody Map<String,Object> input) {
+    return Map.of("id",query.recordEmployeeContract(input));
+  }
+  @GetMapping("/contracts/settings")
+  @Operation(operationId="getHrContractSettings",summary="Delai de rappel des contrats")
+  public Object contractSettings() { return query.contractSettings(); }
+  @PutMapping("/contracts/settings")
+  @Operation(operationId="saveHrContractSettings",summary="Configurer le delai de rappel des contrats")
+  public Object saveContractSettings(@RequestBody Map<String,Object> input) {
+    Object days=input.get("reminder_days");
+    return query.saveContractSettings(days==null ? null : new java.math.BigDecimal(days.toString()).intValueExact());
+  }
 }
