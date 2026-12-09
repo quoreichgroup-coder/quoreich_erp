@@ -35257,6 +35257,17 @@
         }
       }
     },
+    "/api/v1/assets/movements" : {
+      "get" : {
+        "tags" : [ "Immobilisations" ],
+        "summary" : "Historique des transferts et affectations hors Stocks",
+        "operationId" : "listAssetMovements",
+        "responses" : {
+          "200" : { "description" : "OK", "content" : { "application/json" : { "schema" : { "$ref" : "#/components/schemas/JsonNode" } } } },
+          "401" : { "description" : "Jeton absent, expiré ou invalide." }
+        }
+      }
+    },
     "/api/v1/assets/acquisition-sources" : {
       "get" : {
         "tags" : [ "Immobilisations" ],

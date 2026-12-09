@@ -42,7 +42,7 @@ export default function AssetsControl() {
     const out: { assetCode: string; type: string; message: string; severity: "critical" | "warning" | "info"; dueDate: string }[] = [];
     const today = new Date();
     assets.filter(asset => asset.status !== "disposed").forEach((a) => {
-      if (Number(a.net_book_value) <= 0 && a.status === "active") {
+      if (canDo(perms, "view_sensitive") && Number(a.net_book_value) <= 0 && a.status === "active") {
         out.push({ assetCode: a.asset_code, type: "end_of_life", message: `${a.name} entièrement amorti — à reclasser`, severity: "warning", dueDate: today.toISOString().slice(0, 10) });
       }
       if (a.warranty_expiry) {
@@ -59,17 +59,18 @@ export default function AssetsControl() {
       }
     });
     return out;
-  }, [assets]);
+  }, [assets, perms]);
 
   const integrityChecks = useMemo(() => {
+    const canViewAmounts = canDo(perms, "view_sensitive");
     const overDep = assets.filter((a) => Number(a.accumulated_depreciation) > Number(a.acquisition_cost) - Number(a.salvage_value || 0));
     const negNbv = assets.filter((a) => Number(a.net_book_value) < 0);
     const pendingDisposals = disposals.filter((d) => !d.journal_entry_id);
     return [
-      { check: "VNC ≥ 0 pour les actifs", status: negNbv.length === 0 ? "Pass" : "Fail", details: negNbv.length === 0 ? `${assets.length} actifs vérifiés` : `${negNbv.length} actif(s) avec VNC négative` },
-      { check: "Cumul ≤ (Coût − Résiduelle)", status: overDep.length === 0 ? "Pass" : "Fail", details: overDep.length === 0 ? "Aucun sur-amortissement" : `${overDep.length} sur-amortissement(s)` },
+      { check: "VNC ≥ 0 pour les actifs", status: !canViewAmounts ? "Warning" : negNbv.length === 0 ? "Pass" : "Fail", details: !canViewAmounts ? "Montants protégés : contrôle indisponible" : negNbv.length === 0 ? `${assets.length} actifs vérifiés` : `${negNbv.length} actif(s) avec VNC négative` },
+      { check: "Cumul ≤ (Coût − Résiduelle)", status: !canViewAmounts ? "Warning" : overDep.length === 0 ? "Pass" : "Fail", details: !canViewAmounts ? "Montants protégés : contrôle indisponible" : overDep.length === 0 ? "Aucun sur-amortissement" : `${overDep.length} sur-amortissement(s)` },
       { check: "Cessions avec écriture liée", status: pendingDisposals.length === 0 ? "Pass" : "Warning", details: pendingDisposals.length === 0 ? "Toutes les cessions ont une écriture" : `${pendingDisposals.length} sans écriture liée` },
-      { check: "KPIs registre cohérents", status: kpis && Math.abs((kpis.gross_value - kpis.accumulated) - kpis.net_book_value) < 1 ? "Pass" : "Warning", details: kpis ? `Brut − Cumul = VNC (${maskAmount(perms, kpis.net_book_value)})` : "KPIs indisponibles" },
+      { check: "KPIs registre cohérents", status: canViewAmounts && kpis && kpis.gross_value != null && kpis.accumulated != null && kpis.net_book_value != null && Math.abs((kpis.gross_value - kpis.accumulated) - kpis.net_book_value) < 1 ? "Pass" : "Warning", details: !canViewAmounts ? "Montants protégés : contrôle indisponible" : kpis?.gross_value != null && kpis.accumulated != null && kpis.net_book_value != null ? `Brut − Cumul = VNC (${maskAmount(perms, kpis.net_book_value)})` : "KPIs indisponibles" },
     ];
   }, [assets, disposals, kpis, perms]);
 

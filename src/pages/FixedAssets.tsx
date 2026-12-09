@@ -34,7 +34,7 @@ import { AssetReadError } from "@/components/AssetReadError";
 import { AssetAmountsProtected } from "@/components/AssetAmountsProtected";
 import { exportToCSV } from "@/lib/csv-export";
 import { restoreFocus } from "@/lib/focus-return";
-import { canDo, actionTooltip } from "@/lib/fixed-assets-roles";
+import { canDo, actionTooltip, maskAmount } from "@/lib/fixed-assets-roles";
 
 /* ─── Helpers ─── */
 function statusVariant(s: string) {
@@ -191,7 +191,7 @@ function FixedAssetsContent() {
   return (
     <PageShell>
       <Breadcrumb items={[{ label: "Finance" }, { label: "Immobilisations", href: "/assets" }, { label: activeTab === "register" ? "Asset Register" : activeTab === "depreciation" ? "Depreciation" : activeTab === "alerts" ? "Alerts" : activeTab === "analytics" ? "Analytics" : "GL Integration" }]} />
-      <GuidanceBanner title="Gestion des immobilisations" description="Manage fixed assets, depreciation (linear, declining), maintenance tracking, and automatic GL postings." />
+      <GuidanceBanner title="Gestion des immobilisations" description="Rappels de date de maintenance et de garantie, amortissements et comptabilisation automatique." />
 
       <HeaderActions onExport={activeTab === "register" && assetsReady && filtered.length > 0 ? handleExport : undefined} />
 
@@ -201,16 +201,16 @@ function FixedAssetsContent() {
       ) : kpis && <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-4">
         <Card className="border-border"><CardContent className="p-4">
           <div className="flex items-center gap-2 text-muted-foreground text-xs mb-1"><Building2 className="w-3.5 h-3.5" />Total des acquisitions</div>
-          <div className="text-xl font-bold text-foreground">{fmt(kpis.gross_value)} <span className="text-xs font-normal text-muted-foreground">{currency}</span></div>
+          <div className="text-xl font-bold text-foreground">{maskAmount(permissions, kpis.gross_value)} <span className="text-xs font-normal text-muted-foreground">{currency}</span></div>
         </CardContent></Card>
         <Card className="border-border"><CardContent className="p-4">
           <div className="flex items-center gap-2 text-muted-foreground text-xs mb-1"><TrendingDown className="w-3.5 h-3.5" />Valeur nette comptable</div>
-          <div className="text-xl font-bold text-foreground">{fmt(kpis.net_book_value)} <span className="text-xs font-normal text-muted-foreground">{currency}</span></div>
-          {canViewAmounts && <Progress value={kpis.gross_value > 0 ? (kpis.net_book_value / kpis.gross_value) * 100 : 0} className="mt-2 h-1.5" />}
+          <div className="text-xl font-bold text-foreground">{maskAmount(permissions, kpis.net_book_value)} <span className="text-xs font-normal text-muted-foreground">{currency}</span></div>
+          {canViewAmounts && kpis.gross_value != null && kpis.net_book_value != null && <Progress value={kpis.gross_value > 0 ? (kpis.net_book_value / kpis.gross_value) * 100 : 0} className="mt-2 h-1.5" />}
         </CardContent></Card>
         <Card className="border-border"><CardContent className="p-4">
           <div className="flex items-center gap-2 text-muted-foreground text-xs mb-1"><Calculator className="w-3.5 h-3.5" />Amortissements cumulés</div>
-          <div className="text-xl font-bold text-foreground">{fmt(kpis.accumulated)} <span className="text-xs font-normal text-muted-foreground">{currency}</span></div>
+          <div className="text-xl font-bold text-foreground">{maskAmount(permissions, kpis.accumulated)} <span className="text-xs font-normal text-muted-foreground">{currency}</span></div>
         </CardContent></Card>
         <Card className="border-border"><CardContent className="p-4">
           <div className="flex items-center gap-2 text-muted-foreground text-xs mb-1"><CheckCircle2 className="w-3.5 h-3.5" />Biens au registre</div>
@@ -323,8 +323,8 @@ function FixedAssetsContent() {
                           <TableCell>
                             <Badge variant="outline" className="text-[10px] capitalize">{asset.depreciation_method === "straight_line" ? "Linear" : "Declining"}</Badge>
                           </TableCell>
-                          <TableCell className="text-right font-mono">{fmt(Number(asset.acquisition_cost))}</TableCell>
-                          <TableCell className="text-right font-mono font-medium">{fmt(Number(asset.net_book_value))}</TableCell>
+                          <TableCell className="text-right font-mono">{maskAmount(permissions, asset.acquisition_cost)}</TableCell>
+                          <TableCell className="text-right font-mono font-medium">{maskAmount(permissions, asset.net_book_value)}</TableCell>
                           <TableCell>
                             <Badge variant={statusVariant(asset.status)} className="text-[10px] capitalize">{asset.status.replace(/_/g, " ")}</Badge>
                           </TableCell>
@@ -381,13 +381,15 @@ function FixedAssetsContent() {
                           <TableRow key={asset.id} className="text-xs">
                             <TableCell className="font-medium">{asset.name}</TableCell>
                             <TableCell><Badge variant="outline" className="text-[10px] capitalize">{asset.depreciation_method === "straight_line" ? "Linear" : "Declining"}</Badge></TableCell>
-                            <TableCell className="text-right font-mono">{fmt(Number(asset.acquisition_cost))}</TableCell>
-                            <TableCell className="text-right font-mono">{fmt(Number(asset.net_book_value))}</TableCell>
+                            <TableCell className="text-right font-mono">{maskAmount(permissions, asset.acquisition_cost)}</TableCell>
+                            <TableCell className="text-right font-mono">{maskAmount(permissions, asset.net_book_value)}</TableCell>
                             <TableCell className="w-32">
+                              {canViewAmounts && <>
                               <div className="flex items-center gap-2">
                                 <Progress value={Math.min(depPercent, 100)} className="h-1.5 flex-1" />
                                 <span className="text-[10px] text-muted-foreground w-8 text-right">{Math.round(depPercent)}%</span>
                               </div>
+                              </>}
                             </TableCell>
                           </TableRow>
                         );
@@ -419,7 +421,7 @@ function FixedAssetsContent() {
                               <div className="w-2.5 h-2.5 rounded-full" style={{ background: cat.color }} />
                               <span className="text-muted-foreground">{cat.name}</span>
                             </div>
-                            <span className="font-mono font-medium">{fmt(cat.value)}</span>
+                            <span className="font-mono font-medium">{maskAmount(permissions, cat.value)}</span>
                           </div>
                         ))}
                       </div>
@@ -510,7 +512,7 @@ function FixedAssetsContent() {
                         <TableRow key={d.name} className="text-xs">
                           <TableCell className="font-medium">{d.name}</TableCell>
                           <TableCell className="text-right">{count}</TableCell>
-                          <TableCell className="text-right font-mono">{fmt(d.value)}</TableCell>
+                          <TableCell className="text-right font-mono">{maskAmount(permissions, d.value)}</TableCell>
                         </TableRow>
                       );
                     })}
@@ -577,10 +579,10 @@ function FixedAssetsContent() {
                   <div className="space-y-2">
                     <AssetAcquisitionCancellation asset={selectedAsset} disabled={!permissions.canCreate} onDone={() => setSelectedAssetId(undefined)} />
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs [&>div]:min-w-0 [&>div]:break-words">
-                      <div><div className="text-muted-foreground">Coût d'acquisition</div><div className="font-mono font-bold text-foreground">{fmt(Number(selectedAsset.acquisition_cost))} {currency}</div></div>
-                      <div><div className="text-muted-foreground">Valeur résiduelle</div><div className="font-mono font-medium text-foreground">{fmt(Number(selectedAsset.salvage_value))} {currency}</div></div>
-                      <div><div className="text-muted-foreground">Amortissements cumulés</div><div className="font-mono font-medium text-foreground">{fmt(Number(selectedAsset.accumulated_depreciation))} {currency}</div></div>
-                      <div><div className="text-muted-foreground">Valeur nette comptable</div><div className="font-mono font-bold text-primary">{fmt(Number(selectedAsset.net_book_value))} {currency}</div></div>
+                      <div><div className="text-muted-foreground">Coût d'acquisition</div><div className="font-mono font-bold text-foreground">{maskAmount(permissions, selectedAsset.acquisition_cost)} {currency}</div></div>
+                      <div><div className="text-muted-foreground">Valeur résiduelle</div><div className="font-mono font-medium text-foreground">{maskAmount(permissions, selectedAsset.salvage_value)} {currency}</div></div>
+                      <div><div className="text-muted-foreground">Amortissements cumulés</div><div className="font-mono font-medium text-foreground">{maskAmount(permissions, selectedAsset.accumulated_depreciation)} {currency}</div></div>
+                      <div><div className="text-muted-foreground">Valeur nette comptable</div><div className="font-mono font-bold text-primary">{maskAmount(permissions, selectedAsset.net_book_value)} {currency}</div></div>
                     </div>
                     {canViewAmounts && (() => {
                       const depBase = Number(selectedAsset.acquisition_cost) - Number(selectedAsset.salvage_value);

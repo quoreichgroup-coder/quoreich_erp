@@ -5,18 +5,18 @@ import { useTenantId } from "@/hooks/use-tenant";
 
 export type Asset = {
   id: string; tenant_id: string; asset_code: string; name: string; category_id: string | null;
-  category: { name: string } | null; acquisition_date: string; acquisition_cost: number;
-  accumulated_depreciation: number; net_book_value: number; salvage_value: number;
+  category: { name: string } | null; acquisition_date: string; acquisition_cost: number | null;
+  accumulated_depreciation: number | null; net_book_value: number | null; salvage_value: number | null;
   useful_life_months: number; depreciation_method: string; status: string;
-  in_service_date: string | null; opening_accumulated: number; opening_date: string | null;
+  in_service_date: string | null; opening_accumulated: number | null; opening_date: string | null;
   location: string | null; assigned_to: string | null; warranty_expiry: string | null; next_maintenance: string | null;
   source_ap_invoice_line_id?: string | null; source_ap_journal_entry_id?: string | null;
   source_posting?: { journal_entry_id: string; piece_number: string; status: string } | null;
 };
-export type AssetKpis = { active_count: number; disposed_count: number; gross_value: number; accumulated: number; net_book_value: number; depreciation_ytd: number };
-export type AssetPlanRow = { period: string; openingNBV: number; depreciationCharge: number; accumulatedDep: number; closingNBV: number; origin: "posted" | "forecast" };
-export type AssetReportRow = { month: string; linear: number; declining: number; total: number; gross_value: number; accumulated: number | null; net_book_value: number | null };
-export type AssetDepreciationEntry = { id: string; asset_id: string; period_date: string; amount: number; accumulated: number; net_book_value: number; kind: string; journal_entry_id: string | null; asset: { name: string; asset_code: string; depreciation_method: string } | null; entry: { piece_number: string; status: string } | null };
+export type AssetKpis = { active_count: number; disposed_count: number; gross_value: number | null; accumulated: number | null; net_book_value: number | null; depreciation_ytd: number | null };
+export type AssetPlanRow = { period: string; openingNBV: number | null; depreciationCharge: number | null; accumulatedDep: number | null; closingNBV: number | null; origin: "posted" | "forecast" };
+export type AssetReportRow = { month: string; linear: number | null; declining: number | null; total: number | null; gross_value: number | null; accumulated: number | null; net_book_value: number | null };
+export type AssetDepreciationEntry = { id: string; asset_id: string; period_date: string; amount: number | null; accumulated: number | null; net_book_value: number | null; kind: string; journal_entry_id: string | null; asset: { name: string; asset_code: string; depreciation_method: string } | null; entry: { piece_number: string; status: string } | null };
 type AssetRead = { key: string; table: string; endpoint: string; select?: string; order: string; ascending?: boolean; assetId?: string };
 
 async function assetRows<T>(config: AssetRead, tenantId: string, signal: AbortSignal): Promise<T[]> {
@@ -57,20 +57,19 @@ export function useAssetRows<T>(config: AssetRead) {
 }
 
 export function useAssets() {
-  return useAssetRows<Asset>({ key: "assets", table: "assets", endpoint: "/api/v1/assets", select: "*, category:asset_categories(name), source_posting:asset_source_posting", order: "asset_code" });
+  return useAssetRows<Asset>({ key: "assets", table: "asset_read_view", endpoint: "/api/v1/assets", order: "asset_code" });
 }
 export function useAssetCategories() {
   return useAssetRows<{ id: string; name: string }>({ key: "asset-categories", table: "asset_categories", endpoint: "/api/v1/assets/categories", order: "name" });
 }
 export function useAssetRegister() {
-  return useAssetRows<{ asset_id: string; asset_code: string; name: string; category_name: string | null; acquisition_date: string; acquisition_cost: number; accumulated_depreciation: number; net_book_value: number; salvage_value: number; depreciation_method: string; useful_life_months: number; status: string; location: string | null; assigned_to: string | null }>({ key: "assets-register", table: "fixed_assets_register_view", endpoint: "/api/v1/assets/register", order: "acquisition_date", ascending: false });
+  return useAssetRows<{ asset_id: string; asset_code: string; name: string; category_name: string | null; acquisition_date: string; acquisition_cost: number | null; accumulated_depreciation: number | null; net_book_value: number | null; salvage_value: number | null; depreciation_method: string; useful_life_months: number; status: string; location: string | null; assigned_to: string | null }>({ key: "assets-register", table: "fixed_assets_register_view", endpoint: "/api/v1/assets/register", order: "acquisition_date", ascending: false });
 }
 export function useAssetDisposals() {
-  return useAssetRows<{ id: string; asset_id: string; disposal_date: string; disposal_type: string; sale_price: number; net_book_value_at_disposal: number; gain_loss: number; notes: string | null; journal_entry_id: string | null; entry: { piece_number: string; status: string } | null }>({ key: "asset-disposals", table: "asset_disposals", endpoint: "/api/v1/assets/disposals", select: "*, entry:journal_entries(piece_number, status)", order: "disposal_date", ascending: false });
+  return useAssetRows<{ id: string; asset_id: string; disposal_date: string; disposal_type: string; sale_price: number | null; net_book_value_at_disposal: number | null; gain_loss: number | null; notes: string | null; journal_entry_id: string | null; entry: { piece_number: string; status: string } | null }>({ key: "asset-disposals", table: "asset_disposals_read_view", endpoint: "/api/v1/assets/disposals", order: "disposal_date", ascending: false });
 }
 export function useAssetDepreciationEntries(assetId?: string) {
-  return useAssetRows<AssetDepreciationEntry>({ key: "depreciation-entries", table: "depreciation_entries", endpoint: `/api/v1/assets/depreciation-entries${assetId ? `?assetId=${encodeURIComponent(assetId)}` : ""}`, assetId,
-    select: "*, asset:assets(name, asset_code, depreciation_method), entry:journal_entries(piece_number, status)", order: "period_date" });
+  return useAssetRows<AssetDepreciationEntry>({ key: "depreciation-entries", table: "asset_depreciation_entries_read_view", endpoint: `/api/v1/assets/depreciation-entries${assetId ? `?assetId=${encodeURIComponent(assetId)}` : ""}`, assetId, order: "period_date" });
 }
 
 export function useAssetKpis() {

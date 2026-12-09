@@ -13,8 +13,8 @@ import { formatDate, formatNumber } from "@/lib/locale-format";
 
 export type AssetDepreciationPanelProps = {
   asset: {
-    id: string; asset_code: string; acquisition_cost: number; accumulated_depreciation: number;
-    net_book_value: number; useful_life_months: number; in_service_date: string | null; depreciation_method: string;
+    id: string; asset_code: string; acquisition_cost: number | null; accumulated_depreciation: number | null;
+    net_book_value: number | null; useful_life_months: number; in_service_date: string | null; depreciation_method: string;
   };
   currency: string;
   canViewAmounts: boolean;
@@ -29,7 +29,7 @@ export function AssetDepreciationPanel({ asset, currency, canViewAmounts }: Asse
   const [granularity, setGranularity] = useState<AssetDepreciationGranularity>("month");
   const plan = useAssetDepreciationPlan(canViewAmounts ? asset.id : undefined);
   const rows = buildAssetDepreciationView(canViewAmounts ? plan.data ?? [] : [], granularity);
-  const amount = (value: number) => formatNumber(value, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const amount = (value: number | null) => value == null ? "—" : formatNumber(value, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const method = asset.depreciation_method === "straight_line" ? "Linéaire"
     : asset.depreciation_method === "declining_balance" ? "Dégressif" : asset.depreciation_method || "—";
 

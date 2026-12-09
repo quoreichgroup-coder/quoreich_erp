@@ -25,7 +25,8 @@ export function useRunDepreciation() {
     mutationFn: async (period: string) => rpc("run_depreciation", { _period: period.slice(0, 7) }),
     onSuccess: (d: any, period) => {
       invalidate(qc);
-      toast.success(d?.immobilisations ? `Amortissements ${period.slice(0, 7)} comptabilisés : ${d.immobilisations} immobilisation(s), ${Number(d.total).toLocaleString("fr-FR")} ${currency}`
+      const total = d?.total == null ? "" : `, ${Number(d.total).toLocaleString("fr-FR")} ${currency}`;
+      toast.success(d?.immobilisations ? `Amortissements ${period.slice(0, 7)} comptabilisés : ${d.immobilisations} immobilisation(s)${total}`
         : `Aucun amortissement à calculer pour ${period.slice(0, 7)}`);
     },
     onError: (e: Error) => toast.error(e.message),
@@ -49,8 +50,11 @@ export function useDisposeAsset() {
       rpc("dispose_asset", { _asset: v.asset, _date: v.date, _type: v.type, _price: v.price, _proceeds: v.proceeds, _notes: v.notes || null }),
     onSuccess: (d: any) => {
       invalidate(qc);
-      const r = Number(d?.plus_ou_moins_value ?? 0);
-      toast.success(`Sortie comptabilisée : ${r >= 0 ? "plus-value" : "moins-value"} de ${Math.abs(r).toLocaleString("fr-FR")} ${currency}`);
+      if (d?.plus_ou_moins_value == null) toast.success("Sortie comptabilisée");
+      else {
+        const r = Number(d.plus_ou_moins_value);
+        toast.success(`Sortie comptabilisée : ${r >= 0 ? "plus-value" : "moins-value"} de ${Math.abs(r).toLocaleString("fr-FR")} ${currency}`);
+      }
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -62,9 +66,9 @@ export function useDepreciationRuns() {
     queryKey: ["depreciation-runs", tenantId],
     enabled: !!tenantId,
     queryFn: async () => {
-      const { data, error } = isApiEnabled() ? { data: await apiGet<any[]>("/api/v1/assets/depreciation-runs"), error: null } : await db.from("depreciation_runs").select("*").eq("tenant_id", tenantId).order("period", { ascending: false }).limit(24);
+      const { data, error } = isApiEnabled() ? { data: await apiGet<any[]>("/api/v1/assets/depreciation-runs"), error: null } : await (db as any).from("asset_depreciation_runs_read_view").select("*").eq("tenant_id", tenantId).order("period", { ascending: false }).limit(24);
       if (error) throw error;
-      return (data ?? []) as { id: string; period: string; assets_count: number; total: number; status: string; reversal_reason: string | null }[];
+      return (data ?? []) as { id: string; period: string; assets_count: number; total: number | null; status: string; reversal_reason: string | null }[];
     },
   });
 }

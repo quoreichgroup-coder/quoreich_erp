@@ -27,6 +27,27 @@ export function useCreateAsset() {
   });
 }
 
+export function useImportAssetOpeningBalances() {
+  const qc = useQueryClient();
+  const { data: tenantId } = useTenantId();
+  return useMutation({
+    retry: false,
+    mutationFn: async (rows: Record<string, string>[]) => {
+      if (!tenantId) throw new Error("Aucune société sélectionnée.");
+      if (rows.length < 1 || rows.length > 500) throw new Error("L’import accepte de 1 à 500 lignes.");
+      if (isApiEnabled()) return apiPost("/api/v1/assets/actions/import_asset_opening_balances", { _assets: rows });
+      const { data, error } = await (supabase as any).rpc("import_asset_opening_balances", { _assets: rows }).retry(false);
+      if (error) throw new Error(error.message);
+      return data;
+    },
+    onSuccess: () => {
+      for (const key of ["assets", "asset-kpis", "assets-register", "asset-reporting", "asset-locations"]) qc.invalidateQueries({ queryKey: [key, tenantId] });
+      toast.success("Reprise des immobilisations importée");
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
+}
+
 export function useCreateAssetCategory() {
   const qc = useQueryClient();
   const { data: tenantId } = useTenantId();

@@ -31,6 +31,7 @@ import { useTenantCurrency } from "@/hooks/use-tenant-currency";
 import type { Asset } from "@/hooks/use-asset-read";
 import { AssetReadError } from "@/components/AssetReadError";
 import { AssetDisposalForm } from "@/components/AssetAccountingPanels";
+import { AssetOpeningImportDialog } from "@/components/AssetOpeningImportDialog";
 import { AssetLocationField, AssetLocationEditor } from "@/components/AssetLocationField";
 import { AssetDepreciationPanel } from "@/components/AssetDepreciationPanel";
 import { useMyFixedAssetRoles } from "@/hooks/use-fixed-assets-data";
@@ -89,6 +90,7 @@ function AssetsMasterDataContent() {
   const createAsset = useCreateAsset();
   const canCreate = canDo(perms, "create_asset");
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const [form, setForm] = useState(emptyAssetForm);
   const createTrigger = useRef<HTMLButtonElement | null>(null);
   const detailTrigger = useRef<HTMLButtonElement | null>(null);
@@ -146,7 +148,7 @@ function AssetsMasterDataContent() {
       table.processedData.map((a) => ({
         Code: a.asset_code, Nom: a.name, Catégorie: a.categoryName, Localisation: a.location || "",
         Méthode: a.depreciation_method, Acquisition: a.acquisition_date,
-        Coût: a.acquisitionCost, VNC: a.netBookValue, Cumul: a.accumulatedDepreciation, Statut: a.status,
+        Coût: maskAmount(perms, a.acquisitionCost), VNC: maskAmount(perms, a.netBookValue), Cumul: maskAmount(perms, a.accumulatedDepreciation), Statut: a.status,
       })),
       [
         { key: "Code", header: "Code" }, { key: "Nom", header: "Nom" },
@@ -196,7 +198,8 @@ function AssetsMasterDataContent() {
       <GuidanceBanner title="Registre des Immobilisations" description="Fiches actifs SYSCOHADA — catégorie, méthode, durée d'usage, VNC live." />
 
       <PageHeader title="Registre" actions={<div className="flex flex-wrap gap-2">
-          <AssetAcquisitionDialog primary disabled={!canCreate} />
+          <AssetAcquisitionDialog primary disabled={!canCreate || !canDo(perms, "view_sensitive")} />
+          <Button size="sm" variant="outline" disabled={!canCreate || categoryQuery.isLoading || categoryQuery.isError} onClick={() => setImportOpen(true)}>Importer une reprise CSV</Button>
           <Dialog open={canCreate && dialogOpen} onOpenChange={changeDialogOpen}>
             <DialogTrigger asChild>
               <Button ref={createTrigger} size="sm" variant="outline" className="gap-1.5"
@@ -266,6 +269,7 @@ function AssetsMasterDataContent() {
             Export CSV
           </ExportMenu>
         </div>} />
+      <AssetOpeningImportDialog open={importOpen} onOpenChange={setImportOpen} categories={categories} existingCodes={assets.map(asset => asset.asset_code)} canCreate={canCreate} />
 
       {assetQuery.isError ? <AssetReadError title="Registre des immobilisations indisponible" query={assetQuery} /> : assetQuery.isLoading ? (
         <div className="space-y-2">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-10 w-full" />)}</div>
@@ -340,7 +344,7 @@ function AssetsMasterDataContent() {
                 {canDo(perms, "view_sensitive") && selected.acquisitionCost - selected.salvageValue > 0 && (
                   <Progress value={(selected.accumulatedDepreciation / (selected.acquisitionCost - selected.salvageValue)) * 100} className="h-2" />
                 )}
-                {canDo(perms, "export") && <AssetSheetPrint asset={selected} currency={currency} />}
+                {canDo(perms, "export") && canDo(perms, "view_sensitive") && <AssetSheetPrint asset={selected} currency={currency} />}
                 <AssetDisposalForm asset={selected} onDone={() => setSelectedId(undefined)} />
                 <AssetAcquisitionCancellation asset={selected} disabled={!canCreate} onDone={() => setSelectedId(undefined)} />
                 <Attachments docType="asset" docId={selected.id} compact />
