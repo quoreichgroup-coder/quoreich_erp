@@ -15,7 +15,7 @@ import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
 import { useCashflowForecast, useGLAnomalyDetection, type GLAnomaly } from "@/hooks/use-ai-insights";
-import { useToast } from "@/hooks/use-toast";
+import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
 import {
@@ -38,7 +38,6 @@ const fmt = (n: number, currency = "XOF") =>
 type PeriodMode = "preset" | "custom";
 
 export function AiInsightsPanel() {
-  const { toast } = useToast();
   const cashflow = useCashflowForecast();
   const anomalies = useGLAnomalyDetection();
 
@@ -57,13 +56,13 @@ export function AiInsightsPanel() {
         ? { from: format(range.from, "yyyy-MM-dd"), to: format(range.to, "yyyy-MM-dd") }
         : { horizons: [30, 60, 90] };
     cashflow.mutate(params, {
-      onError: (e) => toast({ title: "Prévision impossible", description: e.message, variant: "destructive" }),
+      onError: (e) => toast.error("Prévision impossible", { description: e.message }),
     });
   };
 
   const handleRunAnomalies = () =>
     anomalies.mutate({ days: Number(anomalyDays) }, {
-      onError: (e) => toast({ title: "Analyse impossible", description: e.message, variant: "destructive" }),
+      onError: (e) => toast.error("Analyse impossible", { description: e.message }),
     });
 
   const currency = (cashflow.data?.inputs?.currency as string) ?? "XOF";

@@ -86,7 +86,7 @@ export default function APPaymentPlanning() {
           { label: "À payer cette semaine", value: fmtCurrency(thisWeekTotal), icon: Calendar, color: "text-destructive" },
           { label: "À payer ce mois", value: fmtCurrency(thisMonthTotal), icon: TrendingDown, color: "text-warning" },
           { label: "Trésorerie disponible", value: fmtCurrency(availableCash), icon: Wallet, color: "text-success" },
-          { label: "Liquidity Buffer", value: fmtCurrency(liquidityBuffer), icon: Shield, color: liquidityBuffer > 0 ? "text-success" : "text-destructive" },
+          { label: "Marge de trésorerie", value: fmtCurrency(liquidityBuffer), icon: Shield, color: liquidityBuffer > 0 ? "text-success" : "text-destructive" },
         ].map(card => (
           <div key={card.label} className="card-elevated p-4">
             <div className="flex flex-wrap items-center justify-between mb-2">
