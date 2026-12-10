@@ -51,3 +51,17 @@ Conserver les données et les références des cycles de recette conformément �
 ## Preuve automatisée MVP-15 (distincte du visa de réception)
 
 Le témoin synthétique décrit dans [l’audit MVP-15](../audit-erp/44-rh-mvp15-sortie-temoin.md) vérifie départ approuvé, dernier cycle, paiement et solde. Il ne renseigne aucune case de réception réelle : paramètres fiscaux fictifs, indemnités/congés non pris non calculés, personne habilitée et société cible encore attendues.
+## Revue réglementaire à effectuer avant réception
+
+Cet index de sources est un point de contrôle, pas une validation juridique ni une transcription de barèmes dans QERP. Pour chaque période testée, le responsable habilité doit vérifier le texte intégral, sa publication, son entrée en vigueur, ses dispositions transitoires et son application à la catégorie concernée. Le Code du travail promulgué en 2026 impose notamment de réexaminer contrats, préavis, sorties et indemnités au lieu de reconduire implicitement les anciennes règles.
+
+| Domaine | Source officielle à examiner | Vérifications attendues |
+|---|---|---|
+| Travail, contrats et sorties | [Décret n°2026-0613/PF du 12 juin 2026, promulguant la loi n°013-2026/ALT du 6 mai 2026](https://gouvernement.gov.bf/actualites/decret-promulguant-la-loi-du-06-mai-2026-portant-code-du-travail-au-burkina-faso/) | Texte complet, décrets d’application, dates d’effet, contrats, préavis, indemnités et congés. |
+| Impôt sur salaires | [DGI — Lois, CGI 2026 et loi de finances 2026](https://dgi.bf/lois/) | CGI 2026 et Journal officiel spécial n°01 ; IUTS, assiette, réductions, arrondis et déclarations. |
+| Sécurité sociale | [CNSS — Cotisations sociales](https://www.cnss.bf/?p=2078) | Texte applicable à la période, assiette, plafond, taux, branches et arrondis. La page cite le décret n°2023-0129/PRES-TRANS/PM/MFPTPS/MEFP et l’arrêté n°2022-067/MFPTPS/SG/DGPS ; leur applicabilité actuelle doit être confirmée. |
+
+- [ ] Enregistrer pour chaque règle le texte, l’article, la version, la date d’effet et le lien de publication officielle.
+- [ ] Faire viser les paramètres par RH/Paie et le responsable juridique, fiscal ou social habilité ; conserver le visa et les bulletins témoins.
+- [ ] Vérifier les changements à leur date d’effet et la reproduction d’un cycle ancien avec ses paramètres historiques.
+- [ ] Ne pas traiter une valeur d’une page de synthèse comme paramètre validé pour ROXGOLD SANGO.
