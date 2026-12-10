@@ -77,8 +77,10 @@ test("maintenance : arrêt planifié et regroupement des ordres", async ({ page 
   d = page.getByRole("dialog");
   await expect(d.getByLabel(new RegExp(`${numero} — `))).toBeChecked();
   // Les ordres d'exécutions précédentes qui exigent aussi l'arrêt sont présélectionnés : ne garder que celui-ci.
-  for (const autre of await d.getByTestId("eam-shutdown-orders").getByRole("checkbox", { checked: true }).all()) {
-    if (!(await autre.evaluate((el, n) => (el.parentElement?.textContent ?? "").includes(n), numero))) await autre.uncheck();
+  const elements = d.getByTestId("eam-shutdown-orders").locator("li");
+  for (const texte of await elements.allInnerTexts()) {
+    if (texte.includes(numero)) continue;
+    await elements.filter({ hasText: texte.split(" — ")[0] }).getByRole("checkbox").uncheck();
   }
   await d.getByRole("button", { name: "Enregistrer" }).click();
   await expect(d).toBeHidden();

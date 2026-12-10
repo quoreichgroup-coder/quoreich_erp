@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applicableTaskLists, characteristicInput, characteristicText, conflictText, groupableOrders, lifecycleActions, orNa, parseAmount, pendingChecks, type MaintenanceOperation, type MaintenancePlanningOrder, type MaintenanceTaskList } from "@/lib/maintenance";
+import { applicableTaskLists, characteristicInput, characteristicText, conflictText, groupableOrders, lifecycleActions, orNa, parseAmount, pendingChecks, workingDaysText, type MaintenanceOperation, type MaintenancePlanningOrder, type MaintenanceTaskList } from "@/lib/maintenance";
 
 describe("maintenance V231–V234 : présentation", () => {
   it("décrit chaque conflit de planification avec les seules valeurs reçues", () => {
@@ -75,5 +75,13 @@ describe("groupableOrders", () => {
     const list = [o("a", "draft", null), o("b", "released", "2026-12-15", "2026-12-16"), o("c", "draft", "2026-12-17", "2026-12-20"),
       o("d", "in_progress", "2026-12-15"), o("e", "draft", "2026-12-15", null, "x")];
     expect(groupableOrders(list, s).map((x) => x.id)).toEqual(["a", "b"]);
+  });
+});
+
+describe("workingDaysText", () => {
+  it("abrège une plage continue et liste sinon", () => {
+    expect(workingDaysText([1, 2, 3, 4, 5])).toBe("Lun–Ven");
+    expect(workingDaysText([6, 1, 2, 3, 4, 5])).toBe("Lun–Sam");
+    expect(workingDaysText([1, 3, 5])).toBe("Lun, Mer, Ven");
   });
 });

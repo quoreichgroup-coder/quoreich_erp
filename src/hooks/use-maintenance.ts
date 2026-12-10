@@ -4,6 +4,7 @@ import { moduleRpc } from "@/api/rpc";
 import type {
   MaintenanceNotification, MaintenanceOrder, MaintenanceOrderSummary, MaintenanceReadAction, MaintenanceSetup,
   MaintenanceWriteAction,
+  MaintenancePlanning,
 } from "@/lib/maintenance";
 
 /** Refus de la base, avec son SQLSTATE (QG050 règle métier, 40001 version périmée, 42501 droit ou société). */
@@ -130,4 +131,11 @@ export function useMaintenanceRun(tenantId: string) {
       }
     },
   };
+}
+
+/** Les calendriers sont servis par la lecture de planification ; une fenêtre d'un jour suffit pour les obtenir. */
+export function useMaintenanceCalendars(tenantId: string) {
+  const today = new Date().toISOString().slice(0, 10);
+  const q = useMaintenanceRead<MaintenancePlanning>(tenantId, "read_planning", { from: today, to: today });
+  return { ...q, calendars: q.data?.calendars ?? [] };
 }

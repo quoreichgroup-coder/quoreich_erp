@@ -13,6 +13,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EquipmentSheet } from "@/components/maintenance/MaintenanceEquipmentSheet";
 import { TaskListsTab } from "@/components/maintenance/MaintenanceTaskLists";
 import { ClassesTab, ObjectClassFields } from "@/components/maintenance/MaintenanceClasses";
+import { CalendarsTab } from "@/components/maintenance/MaintenanceCalendars";
+import { useMaintenanceCalendars } from "@/hooks/use-maintenance";
 import { FieldSelect, MaintenancePage, formatDate, formatHours, formatMoney } from "@/components/maintenance/MaintenanceCommon";
 import { maintenanceErrorMessage, useMaintenanceEquipment, useMaintenanceMutation, useMaintenanceRead } from "@/hooks/use-maintenance";
 import { FormDialog, TextField } from "@/components/maintenance/MaintenanceForms";
@@ -20,7 +22,7 @@ import { parseAmount } from "@/lib/maintenance";
 import { useMaintenanceRun } from "@/hooks/use-maintenance";
 import {
   CRITICALITY_LABEL, NOTIFICATION_STATUS_LABEL, ORDER_STATUS_LABEL, TECHNICAL_STATUS_LABEL, characteristicInput, characteristicText,
-  type MaintenanceEngineering, type MaintenanceEquipment, type MaintenanceEquipmentDetail, type MaintenanceLocation, type MaintenanceSetup, type MaintenanceWorkCenter,
+  type MaintenanceEngineering, type MaintenanceEquipment, type MaintenanceEquipmentDetail, type MaintenanceLocation, type MaintenanceSetup, type MaintenanceWorkCenter, type MaintenanceCalendar,
 } from "@/lib/maintenance";
 
 const STATUS_LABEL = TECHNICAL_STATUS_LABEL;
@@ -28,7 +30,7 @@ const STATUS_LABEL = TECHNICAL_STATUS_LABEL;
 export default function MaintenanceMasterData() {
   const [params, setParams] = useSearchParams();
   const requested = params.get("tab");
-  const tab = ["locations", "work-centers", "task-lists", "classes"].includes(requested ?? "") ? requested! : "equipment";
+  const tab = ["locations", "work-centers", "calendars", "task-lists", "classes"].includes(requested ?? "") ? requested! : "equipment";
   return <MaintenancePage title="Données de base de maintenance"
     description="Les équipements viennent du registre Stocks → Matériel. Ici, rattachez-les à un emplacement fonctionnel, donnez leur criticité et consultez leur historique de maintenance.">
     {({ tenantId, setup }) => <Tabs value={tab} onValueChange={(value) => setParams({ tab: value }, { replace: true })}>
@@ -36,12 +38,14 @@ export default function MaintenanceMasterData() {
         <TabsTrigger value="equipment">Équipements</TabsTrigger>
         <TabsTrigger value="locations">Emplacements fonctionnels</TabsTrigger>
         <TabsTrigger value="work-centers">Postes de travail</TabsTrigger>
+        <TabsTrigger value="calendars">Calendriers</TabsTrigger>
         <TabsTrigger value="task-lists">Gammes</TabsTrigger>
         <TabsTrigger value="classes">Classes</TabsTrigger>
       </TabsList>
       <TabsContent value="equipment"><EquipmentTab tenantId={tenantId} setup={setup} /></TabsContent>
       <TabsContent value="locations"><LocationsTab tenantId={tenantId} setup={setup} /></TabsContent>
       <TabsContent value="work-centers"><WorkCentersTab tenantId={tenantId} setup={setup} /></TabsContent>
+      <TabsContent value="calendars"><CalendarsTab tenantId={tenantId} setup={setup} /></TabsContent>
       <TabsContent value="task-lists"><TaskListsTab tenantId={tenantId} setup={setup} /></TabsContent>
       <TabsContent value="classes"><ClassesTab tenantId={tenantId} setup={setup} /></TabsContent>
     </Tabs>}
@@ -248,6 +252,7 @@ function WorkCentersTab({ tenantId, setup }: { tenantId: string; setup: Maintena
   const [editing, setEditing] = useState<MaintenanceWorkCenter | "new" | null>(null);
   const canEdit = setup.permissions["maintenance.engineering"] === true || setup.permissions["maintenance.master_data"] === true;
   const centers = data.data?.work_centers ?? [];
+  const { calendars } = useMaintenanceCalendars(tenantId);
   return <Card>
     <CardHeader className="flex flex-row items-center justify-between">
       <CardTitle>Postes de travail</CardTitle>
@@ -257,27 +262,28 @@ function WorkCentersTab({ tenantId, setup }: { tenantId: string; setup: Maintena
       {data.error && <p role="alert" className="text-sm text-destructive">{data.error.message}</p>}
       <Table>
         <TableHeader><TableRow><TableHead>Code</TableHead><TableHead>Nom</TableHead><TableHead className="text-right">Heures par jour</TableHead>
-          <TableHead className="text-right">Effectif</TableHead><TableHead className="text-right">Taux horaire</TableHead><TableHead>État</TableHead>
+          <TableHead className="text-right">Effectif</TableHead><TableHead className="text-right">Taux horaire</TableHead><TableHead>Calendrier</TableHead><TableHead>État</TableHead>
           <TableHead className="text-right">Actions</TableHead></TableRow></TableHeader>
         <TableBody>
           {centers.map((c) => <TableRow key={c.id}>
             <TableCell className="font-mono text-xs">{c.code}</TableCell><TableCell>{c.name}</TableCell>
             <TableCell className="text-right">{formatHours(c.hours_per_day)}</TableCell><TableCell className="text-right">{c.headcount}</TableCell>
             <TableCell className="text-right">{c.hourly_rate === null ? "—" : formatMoney(c.hourly_rate)}</TableCell>
+            <TableCell>{calendars.find((x) => x.id === c.calendar_id)?.code ?? <span className="text-muted-foreground">Lun–Ven</span>}</TableCell>
             <TableCell><Badge variant="outline">{c.active ? "Actif" : "Inactif"}</Badge></TableCell>
             <TableCell className="text-right"><Button size="sm" variant="outline" disabled={!canEdit} onClick={() => setEditing(c)}>Modifier</Button></TableCell>
           </TableRow>)}
-          {data.data && centers.length === 0 && <TableRow><TableCell colSpan={7} className="text-center text-muted-foreground">Aucun poste de travail.</TableCell></TableRow>}
+          {data.data && centers.length === 0 && <TableRow><TableCell colSpan={8} className="text-center text-muted-foreground">Aucun poste de travail.</TableCell></TableRow>}
         </TableBody>
       </Table>
     </CardContent>
-    {editing && <WorkCenterDialog center={editing === "new" ? null : editing} busy={busy} onClose={() => setEditing(null)}
+    {editing && <WorkCenterDialog center={editing === "new" ? null : editing} calendars={calendars} busy={busy} onClose={() => setEditing(null)}
       onSubmit={async (d) => { if (await run("save_work_center", d, "Poste de travail enregistré")) setEditing(null); }} />}
   </Card>;
 }
 
-function WorkCenterDialog({ center, busy, onClose, onSubmit }: {
-  center: MaintenanceWorkCenter | null; busy: boolean; onClose: () => void; onSubmit: (data: Record<string, unknown>) => void;
+function WorkCenterDialog({ center, calendars, busy, onClose, onSubmit }: {
+  center: MaintenanceWorkCenter | null; calendars: MaintenanceCalendar[]; busy: boolean; onClose: () => void; onSubmit: (data: Record<string, unknown>) => void;
 }) {
   const [code, setCode] = useState(center?.code ?? "");
   const [name, setName] = useState(center?.name ?? "");
@@ -285,17 +291,20 @@ function WorkCenterDialog({ center, busy, onClose, onSubmit }: {
   const [headcount, setHeadcount] = useState(String(center?.headcount ?? 1));
   const [rate, setRate] = useState(center?.hourly_rate === null || center?.hourly_rate === undefined ? "" : String(center.hourly_rate));
   const [active, setActive] = useState(center?.active ?? true);
+  const [calendar, setCalendar] = useState(center?.calendar_id ?? "");
   return <FormDialog title={center ? `Poste ${center.code}` : "Nouveau poste de travail"} busy={busy} onClose={onClose}
     canSubmit={Boolean(code.trim() && name.trim() && parseAmount(hours) && parseAmount(headcount))}
     onSubmit={() => onSubmit({
       ...(center ? { id: center.id, expected_version: center.version } : { code }),
-      name, hours_per_day: parseAmount(hours), headcount: parseAmount(headcount), hourly_rate: parseAmount(rate), active,
+      name, hours_per_day: parseAmount(hours), headcount: parseAmount(headcount), hourly_rate: parseAmount(rate), active, calendar_id: calendar || null,
     })}>
     <TextField id="eam-center-code" label="Code" value={code} onChange={setCode} required disabled={Boolean(center)} />
     <TextField id="eam-center-name" label="Nom" value={name} onChange={setName} required />
     <TextField id="eam-center-hours" label="Heures par jour" value={hours} onChange={setHours} required />
     <TextField id="eam-center-headcount" label="Effectif" value={headcount} onChange={setHeadcount} required />
     <TextField id="eam-center-rate" label="Taux horaire (XOF)" value={rate} onChange={setRate} />
+    <FieldSelect id="eam-center-calendar" label="Calendrier" value={calendar} onChange={setCalendar} placeholder="— Lundi à vendredi —"
+      options={calendars.filter((c) => c.active || c.id === calendar).map((c) => ({ value: c.id, label: `${c.code} — ${c.name}` }))} />
     <div className="flex items-center gap-2"><Switch id="eam-center-active" checked={active} onCheckedChange={setActive} />
       <Label htmlFor="eam-center-active">Actif</Label></div>
   </FormDialog>;

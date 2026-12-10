@@ -20,7 +20,7 @@ export type MaintenanceWriteAction =
   | "commission" | "decommission" | "install" | "dismantle" | "cancel_measurement"
   // V231 / V232 : gammes et contrôles de fin d'intervention.
   | "save_task_list" | "release_task_list" | "new_task_list_revision" | "apply_task_list" | "record_checks"
-  | "save_class" | "save_characteristic" | "save_shutdown" | "group_shutdown";
+  | "save_class" | "save_characteristic" | "save_shutdown" | "group_shutdown" | "save_calendar";
 
 /** Valeur d'un champ date-heure local (« 2026-12-10T08:30 ») pour un instant ISO ; vide si absent. */
 export function toLocalInput(iso: string | null | undefined): string {
@@ -191,6 +191,19 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 
 export interface MaintenanceWorkCenter {
   id: string; code: string; name: string; hours_per_day: number; headcount: number; hourly_rate: number | null; active: boolean; version: number;
+  calendar_id?: string | null;
+}
+export interface MaintenanceCalendar {
+  id: string; code: string; name: string; working_days: number[]; active: boolean; version: number;
+  exceptions: { day: string; hours: number; label: string | null }[];
+}
+export const WEEKDAY_LABEL = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"];
+/** Jours ouvrés (1 = lundi … 7 = dimanche) en abrégé : « Lun–Ven », sinon la liste. */
+export function workingDaysText(days: number[]): string {
+  const d = [...days].sort((a, b) => a - b);
+  const short = (n: number) => WEEKDAY_LABEL[n - 1].slice(0, 3);
+  const contiguous = d.length > 2 && d.every((n, i) => i === 0 || n === d[i - 1] + 1);
+  return contiguous ? `${short(d[0])}–${short(d[d.length - 1])}` : d.map(short).join(", ");
 }
 export interface MaintenanceTaskListCheck {
   label: string; kind: "pass_fail" | "value"; unit: string | null; min_value: number | null; max_value: number | null;
@@ -298,7 +311,7 @@ export interface MaintenanceConflict {
 export interface MaintenancePlanning {
   from: string; to: string; orders: MaintenancePlanningOrder[]; conflicts: MaintenanceConflict[];
   work_centers: { work_center_id: string; code: string; name: string; days: { day: string; capacity: number; load: number }[] }[];
-  shutdowns?: MaintenanceShutdown[];
+  shutdowns?: MaintenanceShutdown[]; calendars?: MaintenanceCalendar[];
 }
 
 export interface MaintenanceCosts {
