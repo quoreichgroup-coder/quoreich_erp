@@ -47,10 +47,11 @@ export function usePOLinesToInvoice(poId: string | null, exceptInvoice?: string 
   return useQuery({
     queryKey: ["ap-po-lines-to-invoice", poId, tenant, exceptInvoice ?? null],
     enabled: !!tenant && !!poId,
+    retry: false,
     queryFn: async () => {
       const { data, error } = isApiEnabled()
         ? { data: await apiGet<any[]>(`/api/v1/ap/purchase-orders/${poId}/lines-to-invoice${exceptInvoice ? `?except=${exceptInvoice}` : ""}`), error: null }
-        : await db.rpc("ap_po_lines_to_invoice", { _po: poId, _except: exceptInvoice ?? null });
+        : await db.rpc("ap_po_lines_to_invoice", { _po: poId, _except: exceptInvoice ?? null }).retry(false);
       if (error) throw error;
       return (data ?? []).map((r: any) => ({ ...r, ordered: Number(r.ordered), received: Number(r.received),
         invoiced: Number(r.invoiced), remaining: Number(r.remaining) })) as POLineToInvoice[];

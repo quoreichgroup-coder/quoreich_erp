@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "205";
+  private static final String DERNIERE_MIGRATION = "240";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -757,7 +757,9 @@ class SchemaMigrationIT {
           // V188 — commandes locales / import, dossier ouvert à l'approbation.
           "po_supply_type", "default_po_supply_type", "open_import_file_for_po", "auto_import_file_on_po_approval",
           // V205 — catégorie TEC par article ou catégorie.
-          "item_customs_tec", "import_file_tec_suggestion", "po_customs_tec", "set_customs_tec");
+          "item_customs_tec", "import_file_tec_suggestion", "po_customs_tec", "set_customs_tec",
+          // V240 — balance âgée fournisseurs à date et solde des comptes fournisseurs à date.
+          "ap_aging_at", "ap_payable_ledger_at");
 
   private static final Set<String> POLITIQUES_AJOUTEES =
       Set.of(
