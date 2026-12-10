@@ -81,3 +81,9 @@ Complément MVP-13 : la retenue de 10 000 XOF a été approuvée par un second a
 ### MVP-16 — revalidation analytique (10 décembre 2026)
 
 `PaieReglesVersionneesIT#ventilationAnalytique` : 1/1, 55 tests unitaires, `BUILD SUCCESS` sous Java25/PostgreSQL18.6 jetable (`tmp/rh-mvp16-analytics.log`). Cela revalide la ventilation analytique simple existante et son intégration à la paie; pas de ventilation multi-axes pondérée/date-effective ni visa métier ROXGOLD.
+
+## Campagne de non-régression RH/Paie — 10 décembre 2026
+
+Suite ciblée exécutée avec `scripts/dev/test-rh-mvp.ps1` sous JDK 25 et PostgreSQL 18.6 jetable. Les 14 suites d’intégration demandées couvrent contrats, confidentialité, imports, mises à jour, modèles, préparation et variables, avances, départ/règlement, aperçu comptable, prorata, règles versionnées, migrations et OpenAPI : **85/85 tests d’intégration réussis**. Le cycle Maven a également exécuté **55/55 tests unitaires**, avec `BUILD SUCCESS` (6 min 13 s). Log : `tmp/rh-mvp-dec10-regression.log`.
+
+`npm run db:check-twins` confirme **180 paires synchronisées de V16 à V221**. `git diff --check` est propre. Cette campagne valide les workflows techniques sur données synthétiques; elle ne vaut ni visa réglementaire, ni recette utilisateur ROXGOLD SANGO, ni autorisation de déploiement.
