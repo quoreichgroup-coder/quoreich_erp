@@ -37,7 +37,7 @@ export function UpcomingPayments() {
       ) : (
         <div className="divide-y divide-border">
           {invoices.map((inv) => (
-            <div key={inv.id} className="flex items-center justify-between px-4 py-3 hover:bg-muted/30 transition-colors">
+            <div key={inv.id} className="flex items-center justify-between px-4 py-3 hover:bg-muted/30 transition-colors flex-wrap gap-3">
               <div className="flex items-center gap-3">
                 <CalendarClock className="w-4 h-4 text-muted-foreground" />
                 <div>

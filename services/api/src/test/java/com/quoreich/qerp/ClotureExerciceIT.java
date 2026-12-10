@@ -79,6 +79,7 @@ class ClotureExerciceIT {
     owner("INSERT INTO tenants (id, name) VALUES ('" + T + "', 'Société clôture V121') ON CONFLICT DO NOTHING;"
         + "INSERT INTO auth.users (id) VALUES ('" + U + "') ON CONFLICT DO NOTHING;"
         + "INSERT INTO profiles (id, tenant_id, full_name) VALUES ('" + U + "', '" + T + "', 'Comptable V121') ON CONFLICT (id) DO NOTHING");
+    PostgresFixture.completeCompanyFixture(DATABASE, T);
     PostgresFixture.applySyscohada(DATABASE, T);
     PostgresFixture.grantRoles(DATABASE, U, "admin", T);
 

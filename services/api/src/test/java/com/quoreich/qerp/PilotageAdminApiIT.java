@@ -80,9 +80,12 @@ class PilotageAdminApiIT {
   @Test
   @DisplayName("modules, invitations, import des lignes valides dans la société de l'appelant")
   void administration() throws Exception {
-    envoyer("POST", "/api/v1/admin/modules/Projects/activate", "{}", 200);
-    envoyer("POST", "/api/v1/admin/modules/Projects/deactivate", "{}", 200);
-    assertThat(PostgresFixture.textAsAdmin(DATABASE, "SELECT status FROM tenant_modules WHERE tenant_id = '" + A + "' AND module_name = 'Projects'")).isEqualTo("inactive");
+    JsonNode preview = envoyer("POST", "/api/v1/admin/modules/Projects/preview", "{}", 200);
+    assertThat(preview.get("requested").asString()).isEqualTo("ProjectAccounting");
+    envoyer("POST", "/api/v1/admin/modules/Projects/activate", "{\"modules\":" + preview.get("modules") + "}", 200);
+    envoyer("POST", "/api/v1/admin/modules/ProjectAccounting/deactivate", "{}", 200);
+    assertThat(PostgresFixture.textAsAdmin(DATABASE, "SELECT status FROM tenant_modules WHERE tenant_id = '" + A + "' AND module_name = 'ProjectAccounting'")).isEqualTo("inactive");
+    envoyer("POST", "/api/v1/admin/modules/ProjectAccounting/activate", "{\"modules\":" + preview.get("modules") + "}", 200);
     String code = envoyer("POST", "/api/v1/admin/invitations", "{\"validDays\":3,\"note\":\"Comptable\"}", 200).get("code").asString();
     mvc.perform(get("/api/v1/admin/invitations").with(as(ADMIN))).andExpect(status().isOk()).andExpect(jsonPath("$[?(@.code == '" + code + "')]").isNotEmpty());
 

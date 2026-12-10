@@ -1,3 +1,7 @@
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { appConfirm } from "@/lib/app-dialogs";
+import { Table } from "@/components/ui/table";
+import { PageHeader } from "@/components/PageHeader";
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { PageShell } from "@/components/PageShell";
@@ -37,16 +41,19 @@ export default function BudgetMasterData() {
     <PageShell>
       <Breadcrumb items={[{ label: "Comptabilité et finance" }, { label: "Budget et prévisions", href: "/budget" }, { label: "Données de base" }]} />
       <GuidanceBanner title="Données de base du budget" description="Budgets de la société, scénarios, comptes budgétables et sections analytiques. Les comptes proposés suivent les types budgétables des paramètres ; les sections se créent dans Paramètres → Analytique." />
-      <h1 className="text-lg font-semibold text-foreground mb-3">Données de base du budget</h1>
-      <div className="flex gap-1 border-b border-border mb-4 overflow-x-auto" role="tablist">
+      <PageHeader title={<span className="inline-flex flex-wrap items-center gap-2">Données de base du budget</span>} />
+      <Tabs value={tab} onValueChange={(value) => setParams({ tab: value as typeof tab })}>
+        <TabsList aria-label="Données de base du budget" className="mb-3">
         {TABS.map(([v, l]) => (
-          <button key={v} role="tab" aria-selected={tab === v} onClick={() => setParams({ tab: v })}
-            className={cn("px-3 py-2 text-xs border-b-2 -mb-px whitespace-nowrap", tab === v ? "border-primary text-primary font-medium" : "border-transparent text-muted-foreground hover:text-foreground")}>{l}</button>))}
-      </div>
+          <TabsTrigger key={v} value={v} className="gap-1.5">{l}</TabsTrigger>))}
+      </TabsList>
+        <TabsContent value={tab}>
       {tab === "budgets" && <BudgetsTab canExport={can.export} />}
       {tab === "scenarios" && <ScenariosTab canEdit={can.settings} />}
       {tab === "accounts" && <AccountsTab canExport={can.export} />}
       {tab === "sections" && <SectionsTab />}
+      </TabsContent>
+      </Tabs>
     </PageShell>
   );
 }
@@ -71,7 +78,7 @@ function BudgetsTab({ canExport }: { canExport: boolean }) {
             { key: "etat", header: "État", width: 12 }, { key: "controle", header: "Budget de contrôle", width: 18 }, { key: "total", header: "Total", width: 16 }]} />}
       </div>
       <div className="card-elevated overflow-x-auto">
-        <table className="w-full text-xs" data-testid="md-budgets">
+        <Table aria-label="Budgets enregistrés" className="w-full text-xs min-w-[40rem]" data-testid="md-budgets">
           <thead><tr className="bg-muted/30 text-muted-foreground"><th className="text-left p-2">Budget</th><th className="text-left">Exercice</th><th className="text-left">Scénario</th>
             <th className="text-right">Total</th><th className="text-left pl-3">État</th><th /></tr></thead>
           <tbody>
@@ -85,7 +92,7 @@ function BudgetsTab({ canExport }: { canExport: boolean }) {
                   <td className="pr-2 text-right"><Link className="text-primary underline" to={`/budget/transactions?budget=${b.id}`}>Ouvrir</Link></td>
                 </tr>))}
           </tbody>
-        </table>
+        </Table>
       </div>
     </div>
   );
@@ -97,12 +104,12 @@ function ScenariosTab({ canEdit }: { canEdit: boolean }) {
   const [edit, setEdit] = useState<BudgetScenario | "new" | null>(null);
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex items-center justify-between gap-2 flex-wrap">
         <p className="text-xs text-muted-foreground max-w-3xl">Un budget appartient à un scénario (référence, hypothèse haute, plan à moyen terme…). Le premier scénario actif dans l'ordre est proposé par défaut. Un scénario utilisé se désactive, il ne se supprime pas.</p>
         {canEdit && <Button size="sm" className="h-8 text-xs" onClick={() => setEdit("new")}>Nouveau scénario</Button>}
       </div>
       <div className="card-elevated overflow-x-auto">
-        <table className="w-full text-xs" data-testid="md-scenarios">
+        <Table aria-label="Scénarios budgétaires" className="w-full text-xs min-w-[40rem]" data-testid="md-scenarios">
           <thead><tr className="bg-muted/30 text-muted-foreground"><th className="text-left p-2">Code</th><th className="text-left">Libellé</th><th className="text-left">Description</th>
             <th className="text-right">Ordre</th><th className="text-left pl-3">État</th><th /></tr></thead>
           <tbody>
@@ -116,10 +123,10 @@ function ScenariosTab({ canEdit }: { canEdit: boolean }) {
                   <td className="pr-2 text-right whitespace-nowrap">{canEdit && <>
                     <Button size="sm" variant="ghost" className="h-6 text-[10px]" onClick={() => setEdit(s)}>Modifier</Button>
                     <Button size="sm" variant="ghost" className="h-6 text-[10px]" onClick={() => save.mutate({ ...s, is_active: !s.is_active })}>{s.is_active ? "Désactiver" : "Réactiver"}</Button>
-                    <Button size="sm" variant="ghost" className="h-6 text-[10px] text-destructive" onClick={() => { if (window.confirm(`Supprimer le scénario « ${s.name} » ?`)) remove.mutate(s.id); }}>Supprimer</Button></>}</td>
+                    <Button size="sm" variant="ghost" className="h-6 text-[10px] text-destructive" onClick={async () => { if ((await appConfirm(`Supprimer le scénario « ${s.name} » ?`))) remove.mutate(s.id); }}>Supprimer</Button></>}</td>
                 </tr>))}
           </tbody>
-        </table>
+        </Table>
       </div>
       {!canEdit && <p className="text-[11px] text-muted-foreground">Lecture seule : le droit « Modifier les paramètres du contrôle budgétaire » (budget.settings) est requis.</p>}
       {edit && <ScenarioDialog scenario={edit === "new" ? null : edit} pending={save.isPending} onClose={() => setEdit(null)}
@@ -139,8 +146,8 @@ function ScenarioDialog({ scenario, pending, onClose, onSave }: { scenario: Budg
           <DialogDescription className="text-xs">Code : minuscules, chiffres et _ ; il est repris par les budgets (le modifier les met à jour).</DialogDescription></DialogHeader>
         <div className="grid grid-cols-3 gap-3">
           <div className="space-y-1.5"><Label className="text-xs" htmlFor="sc-code">Code</Label><Input id="sc-code" className="h-8 text-xs font-mono" value={f.code} onChange={(e) => setF({ ...f, code: e.target.value })} /></div>
-          <div className="col-span-2 space-y-1.5"><Label className="text-xs" htmlFor="sc-name">Libellé</Label><Input id="sc-name" className="h-8 text-xs" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></div>
-          <div className="col-span-2 space-y-1.5"><Label className="text-xs" htmlFor="sc-desc">Description</Label><Input id="sc-desc" className="h-8 text-xs" value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} /></div>
+          <div className="col-span-1 sm:col-span-2 space-y-1.5"><Label className="text-xs" htmlFor="sc-name">Libellé</Label><Input id="sc-name" className="h-8 text-xs" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></div>
+          <div className="col-span-1 sm:col-span-2 space-y-1.5"><Label className="text-xs" htmlFor="sc-desc">Description</Label><Input id="sc-desc" className="h-8 text-xs" value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} /></div>
           <div className="space-y-1.5"><Label className="text-xs" htmlFor="sc-order">Ordre</Label><Input id="sc-order" type="number" className="h-8 text-xs" value={f.sort_order} onChange={(e) => setF({ ...f, sort_order: e.target.value })} /></div>
         </div>
         {f.code && !codeOk && <p className="text-xs text-destructive">Code invalide.</p>}
@@ -164,7 +171,7 @@ function AccountsTab({ canExport }: { canExport: boolean }) {
     <div className="space-y-3">
       <div className="flex flex-wrap items-end gap-2">
         <div className="space-y-1"><Label className="text-xs" htmlFor="md-acc-search">Rechercher</Label>
-          <Input id="md-acc-search" className="h-8 w-56 text-xs" placeholder="Code ou intitulé" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+          <Input id="md-acc-search" className="h-8 w-56 text-xs max-w-full" placeholder="Code ou intitulé" value={q} onChange={(e) => setQ(e.target.value)} /></div>
         <p className="text-xs text-muted-foreground">Types budgétables : {types.map((t) => TYPE_LABEL[t] ?? t).join(", ")} — <Link className="text-primary underline" to="/budget/settings">Paramètres</Link></p>
         {canExport && <ExportButtons label="Exporter les comptes" filename="comptes-budgetables" sheetName="Comptes"
           rows={shown.map((a) => ({ compte: a.code, intitule: a.name, type: TYPE_LABEL[a.account_type] ?? a.account_type, regroupement: a.is_header ? "oui" : "non", budgete: budgeted.has(a.code) ? "oui" : "non" }))}
@@ -172,7 +179,7 @@ function AccountsTab({ canExport }: { canExport: boolean }) {
             { key: "regroupement", header: "Regroupement", width: 14 }, { key: "budgete", header: `Au budget de contrôle ${thisYear}`, width: 24 }]} />}
       </div>
       <div className="card-elevated overflow-x-auto">
-        <table className="w-full text-xs" data-testid="md-accounts">
+        <Table aria-label="Comptes budgétaires" className="w-full text-xs min-w-[28rem]" data-testid="md-accounts">
           <thead><tr className="bg-muted/30 text-muted-foreground"><th className="text-left p-2">Compte</th><th className="text-left">Intitulé</th><th className="text-left">Type</th>
             <th className="text-left">Sens</th><th className="text-left pr-2">Au budget de contrôle {thisYear}</th></tr></thead>
           <tbody>
@@ -184,7 +191,7 @@ function AccountsTab({ canExport }: { canExport: boolean }) {
                   <td>{a.normal_balance === "credit" ? "Crédit (produit)" : "Débit (charge)"}</td><td className="pr-2">{budgeted.has(a.code) ? "Oui" : "—"}</td>
                 </tr>))}
           </tbody>
-        </table>
+        </Table>
       </div>
       {shown.length > 300 && <p className="text-[11px] text-muted-foreground">300 premiers comptes affichés sur {shown.length} : affinez la recherche (l'export contient tout).</p>}
     </div>
@@ -202,7 +209,7 @@ function SectionsTab() {
       {isPending ? <p className="text-xs text-muted-foreground">Chargement…</p> : axes.length === 0 ? <p className="text-xs text-muted-foreground">Aucun axe analytique.</p> : axes.map((a) => (
         <div key={a.id} className="card-elevated p-3" data-testid="md-axis">
           <p className="text-xs font-semibold mb-2">{a.name} <span className="font-mono text-muted-foreground">({a.code})</span>{!a.active && " — inactif"}</p>
-          <table className="w-full text-xs">
+          <Table aria-label="Sections budgétaires" className="w-full text-xs min-w-[28rem]">
             <thead><tr className="text-muted-foreground"><th className="text-left">Section</th><th className="text-left">Parent</th><th className="text-left">État</th><th className="text-left">Au budget de contrôle {thisYear}</th></tr></thead>
             <tbody>{a.values.map((v) => (
               <tr key={v.id} className="border-t border-border/50" data-testid="md-section-row">
@@ -210,7 +217,7 @@ function SectionsTab() {
                 <td>{a.values.find((p) => p.id === v.parentId)?.code ?? "—"}</td>
                 <td>{v.active ? "Active" : "Inactive"}</td><td>{budgeted.has(v.id) ? "Oui" : "—"}</td>
               </tr>))}</tbody>
-          </table>
+          </Table>
         </div>))}
     </div>
   );

@@ -1,3 +1,5 @@
+﻿import { formatInventoryNumber, inventoryClosePrintSnapshot } from "@/lib/inventory-print";
+import { INVENTORY_QUERY_KEYS } from "@/lib/inventory-cache";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { moduleCan, useMyAccess } from "@/hooks/use-my-access";
 import { supabase } from "@/integrations/supabase/client";
@@ -8,43 +10,45 @@ import { useTenantRoleMembers } from "@/hooks/use-role-members";
 import type { Tables } from "@/integrations/supabase/types";
 import { apiGet, apiPatch, apiPost, apiPut, isApiEnabled } from "@/api/client";
 import { invAudit, invRpc } from "@/lib/inventory-api";
+import { useInventoryRows } from "@/hooks/use-inventory-read";
 
 type DatabaseInventoryItem = Tables<"items">;
+const catalogueDecimals = ["unit_cost", "selling_price", "quantity_on_hand", "average_cost", "reorder_level", "safety_stock", "max_stock"] as const;
+export type InventoryItemDecimal = typeof catalogueDecimals[number];
+export type InventoryCatalogueItem = DatabaseInventoryItem & {
+  category_id?: string | null; unit_id?: string | null; series_id?: string | null; external_id?: string | null;
+  account_set_id?: string | null; sales_price_currency?: string | null; procurement_mode?: string; usage_tags?: string[];
+} & Partial<Record<`${InventoryItemDecimal}_exact`, string | null>>;
+
+const catalogueSelect = ["*", ...catalogueDecimals.map((column) => `${column}_exact:${column}::text`)].join(", ");
 
 /* ============================================================
  * Items
  * ============================================================ */
 export function useItems() {
-  return useQuery({
-    queryKey: ["items"],
-    queryFn: async () => {
-      const { data, error } = isApiEnabled() ? { data: await apiGet<any[]>("/api/v1/inventory/items"), error: null } : await supabase.from("items").select("*").order("code");
-      if (error) throw error;
-      return data || [];
-    },
-  });
+  return useInventoryRows<DatabaseInventoryItem>({ key: "items", table: "items", endpoint: "/api/v1/inventory/items", order: [["code"], ["id"]] });
 }
 
 /** The article catalogue must include all records in the active company, including beyond one REST page. */
 export function useInventoryItemCatalog() {
   const { data: tenantId } = useTenantId();
   return useQuery({
-    queryKey: ["items", "inventory-catalog", tenantId],
+    queryKey: ["items", "inventory-catalog", tenantId, isApiEnabled() ? "api" : "supabase"],
     enabled: Boolean(tenantId),
     retry: false,
     queryFn: async ({ signal }) => {
-      if (isApiEnabled()) return (await apiGet<DatabaseInventoryItem[]>("/api/v1/inventory/items")).sort((a, b) => a.code.localeCompare(b.code, "fr") || a.id.localeCompare(b.id));
-      const rows: DatabaseInventoryItem[] = [];
+      if (isApiEnabled()) return (await apiGet<InventoryCatalogueItem[]>("/api/v1/inventory/items", { signal })).sort((a, b) => a.code.localeCompare(b.code, "fr") || a.id.localeCompare(b.id));
+      const rows: InventoryCatalogueItem[] = [];
       let cursor: string | undefined;
       for (;;) {
-        let query = supabase.from("items").select("*").eq("tenant_id", tenantId!).order("id").limit(500);
+        let query = supabase.from("items").select(catalogueSelect).eq("tenant_id", tenantId!).order("id").limit(500);
         if (cursor) query = query.gt("id", cursor);
-        const { data, error } = await query.abortSignal(signal);
+        const { data, error } = await query.retry(false).abortSignal(signal);
         if (error) throw error;
         if (!data?.length) break;
-        const next = data[data.length - 1].id;
+        const next = (data[data.length - 1] as unknown as InventoryCatalogueItem).id;
         if (next === cursor) throw new Error("La pagination des articles n’a pas avancé. Rechargez le catalogue.");
-        rows.push(...data);
+        rows.push(...data as unknown as InventoryCatalogueItem[]);
         cursor = next;
       }
       return rows.sort((a, b) => a.code.localeCompare(b.code, "fr") || a.id.localeCompare(b.id));
@@ -54,7 +58,6 @@ export function useInventoryItemCatalog() {
 
 export function useCreateItem() {
   const qc = useQueryClient();
-  const { data: tenantId } = useTenantId();
   return useMutation({
     mutationFn: async (input: {
       code: string; name: string; category?: string; unit?: string;
@@ -63,8 +66,7 @@ export function useCreateItem() {
       valuation_method?: string;
       item_type?: string;
     }) => {
-      if (isApiEnabled()) { await apiPost("/api/v1/inventory/items", input); return; }
-      const { error } = await supabase.from("items").insert({ ...input, tenant_id: tenantId! } as never);
+      const { error } = await invRpc("inventory_catalog", { _action: "save_item", _data: input });
       if (error) throw error;
     },
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["items"] }); toast.success("Article créé"); },
@@ -76,10 +78,8 @@ export function useUpdateItem() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async ({ id, ...updates }: { id: string; [key: string]: unknown }) => {
-      if (isApiEnabled()) { await apiPatch(`/api/v1/inventory/items/${id}`, updates); return; }
-      const { data, error } = await (supabase as any).from("items").update(updates).eq("id", id).select("id");
+      const { error } = await invRpc("inventory_catalog", { _action: "save_item", _data: { ...updates, id } });
       if (error) throw error;
-      if (!data?.length) throw new Error("Modification refusée : droit « Mouvements de stock » requis.");
     },
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["items"] }); toast.success("Article mis à jour"); },
     onError: (e: Error) => toast.error(e.message),
@@ -89,129 +89,102 @@ export function useUpdateItem() {
 /* ============================================================
  * Warehouses
  * ============================================================ */
+export type InventoryWarehouse = { id: string; code: string; name: string; is_default: boolean; status: string; address: string | null; kind: string; purpose: "stock" | "equipment_custody"; country: string | null };
+type WarehouseWrite = Partial<Omit<InventoryWarehouse, "id">>;
 export function useWarehouses() {
-  const { data: tenantId } = useTenantId();
-  return useQuery({
-    queryKey: ["warehouses", tenantId],
-    enabled: Boolean(tenantId),
-    queryFn: async () => {
-      const { data, error } = isApiEnabled() ? { data: await apiGet<any[]>("/api/v1/inventory/warehouses"), error: null } : await supabase.from("warehouses").select("id,code,name,is_default,status,address,kind,country")
-        .eq("tenant_id", tenantId!).order("code");
-      if (error) throw error;
-      return data ?? [];
-    },
+  return useInventoryRows<InventoryWarehouse>({
+    key: "warehouses", table: "warehouses", endpoint: "/api/v1/inventory/warehouses", order: [["code"], ["id"]],
   });
 }
+
+const WAREHOUSE_QUERY_KEYS = ["warehouses", "sales-delivery-warehouses", "procurement-warehouses",
+  "stock-projection", "replenishment-rule-scope"] as const;
 
 export function useCreateWarehouse() {
   const qc = useQueryClient();
   const { data: tenantId } = useTenantId();
   return useMutation({
-    mutationFn: async (input: { code: string; name: string; address?: string; is_default?: boolean }) => {
+    mutationFn: async (input: WarehouseWrite & { code: string; name: string }) => {
+      if (!tenantId) throw new Error("Aucune société sélectionnée.");
       if (isApiEnabled()) { await apiPost("/api/v1/inventory/warehouses", input); return; }
       const { error } = await supabase.from("warehouses" as never).insert({ ...input, tenant_id: tenantId! } as never);
       if (error) throw error;
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["warehouses"] }); toast.success("Entrepôt créé"); },
+    onSuccess: () => {
+      for (const key of WAREHOUSE_QUERY_KEYS) qc.invalidateQueries({ queryKey: [key] });
+      toast.success("Entrepôt créé");
+    },
     onError: (e: Error) => toast.error(e.message),
   });
 }
 
 export function useUpdateWarehouse() {
   const qc = useQueryClient();
+  const { data: tenantId } = useTenantId();
   return useMutation({
-    mutationFn: async ({ id, ...updates }: { id: string; code?: string; name?: string; address?: string | null; status?: string }) => {
+    mutationFn: async ({ id, ...updates }: WarehouseWrite & { id: string }) => {
+      if (!tenantId) throw new Error("Aucune société sélectionnée.");
       if (isApiEnabled()) { await apiPatch(`/api/v1/inventory/warehouses/${id}`, updates); return; }
-      const { data, error } = await (supabase as any).from("warehouses").update(updates).eq("id", id).select("id");
+      const { data, error } = await (supabase as any).from("warehouses").update(updates).eq("tenant_id", tenantId).eq("id", id).select("id");
       if (error) throw error;
       if (!data?.length) throw new Error("Modification refusée : droit « Mouvements de stock » requis.");
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["warehouses"] }); toast.success("Dépôt mis à jour"); },
+    onSuccess: () => {
+      for (const key of WAREHOUSE_QUERY_KEYS) qc.invalidateQueries({ queryKey: [key] });
+      toast.success("Dépôt mis à jour");
+    },
     onError: (e: Error) => toast.error(e.message),
   });
 }
 
 export function useItemLocations(itemId?: string) {
-  return useQuery({
-    queryKey: ["item-locations", itemId],
-    enabled: !!itemId,
-    queryFn: async () => {
-      const { data, error } = isApiEnabled() ? { data: await apiGet<any[]>(`/api/v1/inventory/items/${itemId}/locations`), error: null } : await supabase
-        .from("item_locations" as never)
-        .select("*, warehouse:warehouses(code, name)")
-        .eq("item_id", itemId!);
-      if (error) throw error;
-      return (data as unknown as Array<Record<string, unknown>>) || [];
-    },
+  return useInventoryRows<Record<string, unknown>>({
+    key: "item-locations", table: "item_locations", endpoint: `/api/v1/inventory/items/${itemId}/locations`,
+    select: "*, warehouse:warehouses(code, name)", filters: [["item_id", "eq", itemId]], order: [["id"]], enabled: Boolean(itemId),
   });
 }
 
 /* ============================================================
  * Stock movements (live + audit view)
  * ============================================================ */
+export type InventoryMovement = Tables<"stock_movements"> & {
+  reason?: string | null;
+  quantity_exact?: string | null; unit_cost_exact?: string | null; total_value_exact?: string | null;
+  item?: Pick<InventoryCatalogueItem, "name" | "code" | "unit"> | null;
+  warehouse?: Pick<InventoryWarehouse, "code" | "name"> | null;
+  entry?: { piece_number: string } | null;
+};
+
 export function useStockMovements(filters?: { from?: string; to?: string; itemId?: string; warehouseId?: string }) {
-  return useQuery({
-    queryKey: ["stock-movements", filters],
-    queryFn: async () => {
-      if (isApiEnabled()) return apiGet<any[]>(`/api/v1/inventory/movements?${new URLSearchParams(Object.fromEntries(Object.entries(filters ?? {}).filter(([, v]) => v)) as Record<string, string>)}`);
-      let q = supabase
-        .from("stock_movements")
-        .select("*, item:items(name, code), warehouse:warehouses(code, name)")
-        .order("movement_date", { ascending: false })
-        .limit(500);
-      if (filters?.from) q = q.gte("movement_date", filters.from);
-      if (filters?.to) q = q.lte("movement_date", filters.to);
-      if (filters?.itemId) q = q.eq("item_id", filters.itemId);
-      if (filters?.warehouseId) q = q.eq("warehouse_id", filters.warehouseId);
-      const { data, error } = await q;
-      if (error) throw error;
-      return data || [];
-    },
+  const params = new URLSearchParams({ ...Object.fromEntries(Object.entries(filters ?? {}).filter(([, value]) => value)), all: "true" });
+  const where: [string, "eq" | "gte" | "lte", string][] = [];
+  if (filters?.from) where.push(["movement_date", "gte", filters.from]);
+  if (filters?.to) where.push(["movement_date", "lte", filters.to]);
+  if (filters?.itemId) where.push(["item_id", "eq", filters.itemId]);
+  if (filters?.warehouseId) where.push(["warehouse_id", "eq", filters.warehouseId]);
+  return useInventoryRows<InventoryMovement>({ key: "stock-movements", table: "stock_movements", endpoint: `/api/v1/inventory/movements?${params}`,
+    select: "*, quantity_exact:quantity::text, unit_cost_exact:unit_cost::text, total_value_exact:total_value::text, "
+      + "item:items(name, code, unit), warehouse:warehouses(code, name), entry:journal_entries(piece_number)",
+    filters: where, order: [["movement_date", false], ["created_at", false], ["id"]],
   });
 }
 
 export function useStockMovementsAudit(filters?: { from?: string; to?: string; itemId?: string }) {
-  return useQuery({
-    queryKey: ["stock-movements-audit", filters],
-    queryFn: async () => {
-      if (isApiEnabled()) return apiGet<Array<Record<string, unknown>>>(`/api/v1/inventory/movements/audit?${new URLSearchParams(Object.fromEntries(Object.entries(filters ?? {}).filter(([, v]) => v)) as Record<string, string>)}`);
-      let q = supabase.from("stock_movements_audit_view" as never).select("*").order("movement_date", { ascending: false }).limit(500);
-      if (filters?.from) q = q.gte("movement_date", filters.from);
-      if (filters?.to) q = q.lte("movement_date", filters.to);
-      if (filters?.itemId) q = q.eq("item_id", filters.itemId);
-      const { data, error } = await q;
-      if (error) throw error;
-      return (data as unknown as Array<Record<string, unknown>>) || [];
-    },
-  });
+  const where: [string, "eq" | "gte" | "lte", string][] = [];
+  if (filters?.from) where.push(["movement_date", "gte", filters.from]);
+  if (filters?.to) where.push(["movement_date", "lte", filters.to]);
+  if (filters?.itemId) where.push(["item_id", "eq", filters.itemId]);
+  return useInventoryRows<Record<string, unknown>>({ key: "stock-movements-audit", table: "stock_movements_audit_view",
+    endpoint: `/api/v1/inventory/movements/audit?${new URLSearchParams(Object.fromEntries(Object.entries(filters ?? {}).filter(([, v]) => v)) as Record<string, string>)}`,
+    filters: where, order: [["movement_date", false], ["id"]] });
 }
 
 /** Tous les mouvements de la société, pages épuisées (pas de troncature à 500 pour les listes et exports). */
 export function useAllStockMovements() {
-  const { data: tenantId } = useTenantId();
-  return useQuery({
-    queryKey: ["stock-movements", "all", tenantId],
-    enabled: !!tenantId,
-    queryFn: async () => {
-      if (isApiEnabled()) return apiGet<any[]>("/api/v1/inventory/movements?all=true");
-      const rows: any[] = [];
-      for (let from = 0; ; from += 1000) {
-        const { data, error } = await (supabase as any).from("stock_movements")
-          .select("*, item:items(name, code, unit), warehouse:warehouses(code, name), entry:journal_entries(piece_number)")
-          .eq("tenant_id", tenantId)
-          .order("movement_date", { ascending: false }).order("created_at", { ascending: false })
-          .range(from, from + 999);
-        if (error) throw error;
-        rows.push(...(data ?? []));
-        if (!data || data.length < 1000) break;
-      }
-      return rows;
-    },
-  });
+  return useStockMovements();
 }
 
-const STOCK_KEYS = ["stock-movements", "items", "stock-valuation", "inventory-kpis", "inventory-kpis-view", "item-locations",
-  "journal-entries", "gl-batches", "low-stock", "inventory-cycle-analysis", "inventory-cycle-plan"];
+const STOCK_KEYS = [...INVENTORY_QUERY_KEYS, "journal-entries", "gl-batches"];
 
 /**
  * Ajustement de stock motivé (V53, droit inventory.adjust) : les mouvements ne s'écrivent plus
@@ -229,7 +202,7 @@ export function useCreateStockAdjustment() {
     },
     onSuccess: () => {
       for (const k of STOCK_KEYS) qc.invalidateQueries({ queryKey: [k] });
-      toast.success("Ajustement enregistré et comptabilisé");
+      toast.success("Ajustement enregistré");
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -256,31 +229,15 @@ export function useTransferStock() {
  * Inventory counts
  * ============================================================ */
 export function useInventoryCounts() {
-  return useQuery({
-    queryKey: ["inventory-counts"],
-    queryFn: async () => {
-      const { data, error } = isApiEnabled() ? { data: await apiGet<any[]>("/api/v1/inventory/counts"), error: null } : await supabase
-        .from("inventory_counts" as never)
-        .select("*, warehouse:warehouses(code, name)")
-        .order("count_date", { ascending: false });
-      if (error) throw error;
-      return (data as unknown as Array<Record<string, unknown>>) || [];
-    },
+  return useInventoryRows<Record<string, unknown>>({ key: "inventory-counts", table: "inventory_counts", endpoint: "/api/v1/inventory/counts",
+    select: "*, warehouse:warehouses(code, name)", order: [["count_date", false], ["id"]],
   });
 }
 
 export function useInventoryCountLines(countId?: string) {
-  return useQuery({
-    queryKey: ["inventory-count-lines", countId],
-    enabled: !!countId,
-    queryFn: async () => {
-      const { data, error } = isApiEnabled() ? { data: await apiGet<any[]>(`/api/v1/inventory/counts/${countId}/lines`), error: null } : await supabase
-        .from("inventory_count_lines" as never)
-        .select("*, item:items(code, name, unit)")
-        .eq("count_id", countId!);
-      if (error) throw error;
-      return (data as unknown as Array<Record<string, unknown>>) || [];
-    },
+  return useInventoryRows<Record<string, unknown>>({ key: "inventory-count-lines", table: "inventory_count_lines", endpoint: `/api/v1/inventory/counts/${countId}/lines`,
+    select: "*, item:items(code, name, unit), count:inventory_counts!inner(tenant_id)", scopeColumn: "count.tenant_id",
+    filters: [["count_id", "eq", countId]], order: [["id"]], enabled: Boolean(countId),
   });
 }
 
@@ -312,6 +269,7 @@ export function usePostInventoryCount() {
       qc.invalidateQueries({ queryKey: ["inventory-counts"] });
       qc.invalidateQueries({ queryKey: ["items"] });
       qc.invalidateQueries({ queryKey: ["stock-movements"] });
+      for (const key of INVENTORY_QUERY_KEYS) qc.invalidateQueries({ queryKey: [key] });
       toast.success("Inventaire validé");
     },
     onError: (e: Error) => toast.error(e.message),
@@ -321,68 +279,41 @@ export function usePostInventoryCount() {
 /* ============================================================
  * Reporting views
  * ============================================================ */
-export function useStockValuation() {
-  return useQuery({
-    queryKey: ["stock-valuation"],
-    queryFn: async () => {
-      const { data, error } = isApiEnabled() ? { data: await apiGet<any>("/api/v1/inventory/views/valuation"), error: null } : await supabase.from("stock_valuation_view" as never).select("*").order("stock_value", { ascending: false });
-      if (error) throw error;
-      return (data as unknown as Array<{ item_id: string; code: string; name: string; quantity_on_hand: number; average_cost: number; stock_value: number; warehouse_code: string | null; warehouse_name: string | null }>) || [];
-    },
-  });
+export type StockValuationRow = { tenant_id?: string; item_id: string; code: string; name: string; unit?: string | null; quantity_on_hand: number; average_cost: number; stock_value: number; warehouse_id: string | null; warehouse_code: string | null; warehouse_name: string | null;
+  quantity_on_hand_exact?: string | null; average_cost_exact?: string | null; stock_value_exact?: string | null;
+};
+export function useStockValuation(enabled = true) {
+  return useInventoryRows<StockValuationRow>({ key: "stock-valuation", table: "stock_valuation_view", endpoint: "/api/v1/inventory/views/valuation",
+    select: "*, quantity_on_hand_exact:quantity_on_hand::text, average_cost_exact:average_cost::text, stock_value_exact:stock_value::text",
+    order: [["item_id"], ["warehouse_id"]], enabled });
 }
 
 export function useLowStockAlerts() {
-  return useQuery({
-    queryKey: ["low-stock"],
-    queryFn: async () => {
-      const { data, error } = isApiEnabled() ? { data: await apiGet<any>("/api/v1/inventory/views/low-stock"), error: null } : await supabase.from("low_stock_alerts_view" as never).select("*").order("gap", { ascending: false });
-      if (error) throw error;
-      return (data as unknown as Array<{ item_id: string; code: string; name: string; quantity_on_hand: number; threshold: number; gap: number }>) || [];
-    },
+  return useInventoryRows<{ item_id: string; code: string; name: string; quantity_on_hand: number; threshold: number; gap: number }>({
+    key: "low-stock", table: "low_stock_alerts_view", endpoint: "/api/v1/inventory/views/low-stock", order: [["item_id"]],
   });
 }
 
 export function useInventoryKpisView() {
-  return useQuery({
-    queryKey: ["inventory-kpis-view"],
-    queryFn: async () => {
-      const { data, error } = isApiEnabled() ? { data: await apiGet<any>("/api/v1/inventory/views/kpis"), error: null } : await supabase.from("inventory_kpis_view" as never).select("*").maybeSingle();
+  const tenant = useTenantId();
+  return useQuery({ queryKey: ["inventory-kpis-view", tenant.data, isApiEnabled() ? "api" : "supabase"], enabled: Boolean(tenant.data), retry: false,
+    queryFn: async ({ signal }) => {
+      const { data, error } = isApiEnabled() ? { data: await apiGet<any>("/api/v1/inventory/views/kpis", { signal }), error: null }
+        : await (supabase as any).from("inventory_kpis_view").select("*").eq("tenant_id", tenant.data).retry(false).abortSignal(signal).maybeSingle();
       if (error) throw error;
-      return data as unknown as { active_items: number; low_stock_items: number; out_of_stock_items: number; total_stock_value: number } | null;
+      return data as { active_items: number; low_stock_items: number; out_of_stock_items: number; total_stock_value: number } | null;
     },
   });
 }
 
 export type SlowMovingRow = { item_id: string; code: string; name: string; category: string | null; quantity_on_hand: number; unit_cost: number; stock_value: number; last_outbound_date: string | null; movement_class: "Actif" | "Lent" | "Mort" | "Dormant" };
 export function useSlowMovingItems() {
-  return useQuery({
-    queryKey: ["inventory-slow-moving"],
-    queryFn: async () => {
-      const { data, error } = isApiEnabled() ? { data: await apiGet<any>("/api/v1/inventory/views/slow-moving"), error: null } : await supabase
-        .from("inventory_slow_moving_view" as never)
-        .select("*")
-        .order("stock_value", { ascending: false });
-      if (error) throw error;
-      return (data as unknown as SlowMovingRow[]) || [];
-    },
-  });
+  return useInventoryRows<SlowMovingRow>({ key: "inventory-slow-moving", table: "inventory_slow_moving_view", endpoint: "/api/v1/inventory/views/slow-moving", order: [["item_id"]] });
 }
 
 export type InventoryVarianceRow = { count_id: string; count_number: string; count_date: string; status: string; warehouse_code: string | null; warehouse_name: string | null; items_checked: number; items_matched: number; items_variance: number; total_value_diff: number };
 export function useInventoryVariance() {
-  return useQuery({
-    queryKey: ["inventory-variance"],
-    queryFn: async () => {
-      const { data, error } = isApiEnabled() ? { data: await apiGet<any>("/api/v1/inventory/views/variance"), error: null } : await supabase
-        .from("inventory_variance_view" as never)
-        .select("*")
-        .order("count_date", { ascending: false })
-        .limit(50);
-      if (error) throw error;
-      return (data as unknown as InventoryVarianceRow[]) || [];
-    },
-  });
+  return useInventoryRows<InventoryVarianceRow>({ key: "inventory-variance", table: "inventory_variance_view", endpoint: "/api/v1/inventory/views/variance", order: [["count_date", false], ["count_id"]] });
 }
 
 export type InventoryPeriodClose = {
@@ -396,16 +327,8 @@ export type InventoryPeriodClose = {
   snapshot: unknown;
 };
 export function useInventoryPeriodCloses() {
-  return useQuery({
-    queryKey: ["inventory-period-closes"],
-    queryFn: async () => {
-      const { data, error } = isApiEnabled() ? { data: await apiGet<any[]>("/api/v1/inventory/period-closes"), error: null } : await supabase
-        .from("inventory_period_closes" as never)
-        .select("id, period, closed_at, closed_by, total_value, total_qty, items_count, snapshot")
-        .order("period", { ascending: false });
-      if (error) throw error;
-      return (data as unknown as InventoryPeriodClose[]) || [];
-    },
+  return useInventoryRows<InventoryPeriodClose>({ key: "inventory-period-closes", table: "inventory_period_closes", endpoint: "/api/v1/inventory/period-closes",
+    select: "id, period, closed_at, closed_by, total_value, total_qty, items_count, snapshot", order: [["period", false], ["id"]],
   });
 }
 
@@ -420,32 +343,34 @@ export type PagedClosesParams = {
 };
 
 export function useInventoryPeriodClosesPaged(p: PagedClosesParams) {
+  const { data: tenantId } = useTenantId();
   return useQuery({
-    queryKey: ["inventory-period-closes-paged", p],
-    queryFn: async () => {
+    enabled: Boolean(tenantId), retry: false,
+    queryKey: ["inventory-period-closes-paged", tenantId, isApiEnabled() ? "api" : "supabase", p],
+    queryFn: async ({ signal }) => {
       if (isApiEnabled()) {
-        const all = await apiGet<InventoryPeriodClose[]>(`/api/v1/inventory/period-closes?${new URLSearchParams({ sortKey: p.sortKey, sortDir: p.sortDir, ...(p.from ? { from: p.from } : {}), ...(p.to ? { to: p.to } : {}), ...(p.periodSearch?.trim() ? { periodSearch: p.periodSearch.trim() } : {}) })}`);
+        const all = await apiGet<InventoryPeriodClose[]>(`/api/v1/inventory/period-closes?${new URLSearchParams({ sortKey: p.sortKey, sortDir: p.sortDir, ...(p.from ? { from: p.from } : {}), ...(p.to ? { to: p.to } : {}), ...(p.periodSearch?.trim() ? { periodSearch: p.periodSearch.trim() } : {}) })}`, { signal });
         const start = (Math.max(1, p.page) - 1) * p.pageSize;
         return { rows: all.slice(start, start + p.pageSize), count: all.length };
       }
       let q = supabase
         .from("inventory_period_closes" as never)
         .select("id, period, closed_at, closed_by, total_value, total_qty, items_count, snapshot", { count: "exact" })
-        .order(p.sortKey, { ascending: p.sortDir === "asc" });
+        .eq("tenant_id", tenantId!).order(p.sortKey, { ascending: p.sortDir === "asc" });
       if (p.from) q = q.gte("closed_at", `${p.from}T00:00:00`);
       if (p.to)   q = q.lte("closed_at", `${p.to}T23:59:59`);
       if (p.periodSearch?.trim()) q = q.ilike("period", `%${p.periodSearch.trim()}%`);
       const start = (Math.max(1, p.page) - 1) * p.pageSize;
       q = q.range(start, start + p.pageSize - 1);
-      const { data, error, count } = await q;
+      const { data, error, count } = await q.retry(false).abortSignal(signal);
       if (error) throw error;
       return { rows: (data as unknown as InventoryPeriodClose[]) || [], count: count ?? 0 };
     },
-    placeholderData: (prev) => prev,
   });
 }
 
 export type FetchAllOpts = {
+  tenantId?: string;
   chunkSize?: number;
   onProgress?: (loaded: number, total: number) => void;
   signal?: AbortSignal;
@@ -460,9 +385,16 @@ export async function fetchAllInventoryCloses(
   p: Omit<PagedClosesParams, "page" | "pageSize">,
   opts: FetchAllOpts = {},
 ): Promise<InventoryPeriodClose[]> {
+  if (!opts.tenantId) throw new Error("Aucune société sélectionnée pour cet export.");
+  const stopIfAborted = () => { if (opts.signal?.aborted) throw new Error("Export annulé"); };
+  stopIfAborted();
   const chunkSize = Math.max(100, Math.min(1000, opts.chunkSize ?? 500));
   if (isApiEnabled()) {
-    const all = await apiGet<InventoryPeriodClose[]>(`/api/v1/inventory/period-closes?${new URLSearchParams({ sortKey: p.sortKey, sortDir: p.sortDir, ...(p.from ? { from: p.from } : {}), ...(p.to ? { to: p.to } : {}), ...(p.periodSearch?.trim() ? { periodSearch: p.periodSearch.trim() } : {}) })}`);
+    let all: InventoryPeriodClose[];
+    try {
+      all = await apiGet<InventoryPeriodClose[]>(`/api/v1/inventory/period-closes?${new URLSearchParams({ sortKey: p.sortKey, sortDir: p.sortDir, ...(p.from ? { from: p.from } : {}), ...(p.to ? { to: p.to } : {}), ...(p.periodSearch?.trim() ? { periodSearch: p.periodSearch.trim() } : {}) })}`, { signal: opts.signal });
+    } catch (error) { stopIfAborted(); throw error; }
+    stopIfAborted();
     opts.onProgress?.(all.length, all.length);
     return all;
   }
@@ -473,32 +405,39 @@ export async function fetchAllInventoryCloses(
         "id, period, closed_at, closed_by, total_value, total_qty, items_count, snapshot",
         withCount ? { count: "exact" } : undefined,
       )
-      .order(p.sortKey, { ascending: p.sortDir === "asc" });
+      .eq("tenant_id", opts.tenantId!)
+      .order(p.sortKey, { ascending: p.sortDir === "asc" }).order("id");
     if (p.from) q = q.gte("closed_at", `${p.from}T00:00:00`);
     if (p.to)   q = q.lte("closed_at", `${p.to}T23:59:59`);
     if (p.periodSearch?.trim()) q = q.ilike("period", `%${p.periodSearch.trim()}%`);
+    q = q.retry(false);
     if (opts.signal) q = q.abortSignal(opts.signal);
     return q;
   };
-  const stopIfAborted = () => { if (opts.signal?.aborted) throw new Error("Export annulé"); };
-
   stopIfAborted();
   const first = await build(true).range(0, chunkSize - 1);
   stopIfAborted();
   if (first.error) throw first.error;
-  const total = first.count ?? 0;
+  const total = first.count;
   const all: InventoryPeriodClose[] = (first.data as unknown as InventoryPeriodClose[]) ?? [];
-  opts.onProgress?.(all.length, total);
+  opts.onProgress?.(all.length, total ?? all.length);
 
-  while (all.length < total) {
+  let previousPage = JSON.stringify(first.data);
+  while (total == null || all.length < total) {
     stopIfAborted();
     const next = await build(false).range(all.length, all.length + chunkSize - 1);
     stopIfAborted();
     if (next.error) throw next.error;
     const rows = (next.data as unknown as InventoryPeriodClose[]) ?? [];
-    if (rows.length === 0) break;
+    if (rows.length === 0) {
+      if (typeof total === "number" && all.length < total) throw new Error("Historique incomplet. Relancez l’export.");
+      break;
+    }
+    const page = JSON.stringify(rows);
+    if (page === previousPage) throw new Error("La pagination des clôtures n’a pas avancé.");
+    previousPage = page;
     all.push(...rows);
-    opts.onProgress?.(all.length, total);
+    opts.onProgress?.(all.length, total ?? all.length);
   }
   return all;
 }
@@ -575,7 +514,7 @@ export function useCloseInventoryPeriod() {
       qc.invalidateQueries({ queryKey: ["inventory-period-locks"] });
       qc.invalidateQueries({ queryKey: ["inventory-close-audit"] });
       const msg = row
-        ? `Période ${period} clôturée — ${row.items_count} article(s), ${Math.round(Number(row.total_value || 0)).toLocaleString("fr-FR")} XOF`
+        ? `Période ${period} clôturée — ${row.items_count} article(s), ${formatInventoryNumber(Number(row.total_value))} ${inventoryClosePrintSnapshot(row.snapshot).currency ?? "(devise non figée)"}`
         : `Période ${period} clôturée`;
       toast.success(msg, { id: ctx?.toastId });
     },
@@ -604,78 +543,35 @@ export function useCloseInventoryPeriod() {
  */
 export type InventoryPeriodLock = { id: string; period: string; module: string; locked_at: string; locked_by: string | null };
 export function useInventoryPeriodLocks() {
-  return useQuery({
-    queryKey: ["inventory-period-locks"],
-    queryFn: async () => {
-      const { data, error } = isApiEnabled() ? { data: await apiGet<any>("/api/v1/inventory/views/period-locks"), error: null } : await supabase
-        .from("period_locks" as never)
-        .select("id, period, module, locked_at:closed_at, locked_by:closed_by")
-        .eq("module", "INVENTORY")
-        .eq("status", "closed")
-        .order("closed_at", { ascending: false })
-        .limit(50);
-      if (error) throw error;
-      return (data as unknown as InventoryPeriodLock[]) || [];
-    },
+  return useInventoryRows<InventoryPeriodLock>({ key: "inventory-period-locks", table: "period_locks", endpoint: "/api/v1/inventory/views/period-locks",
+    select: "id, period, module, locked_at:closed_at, locked_by:closed_by", filters: [["module", "eq", "INVENTORY"], ["status", "eq", "closed"]], order: [["closed_at", false], ["id"]],
   });
 }
 
 export type InventoryCloseAuditRow = { id: string; action: string; performed_by: string | null; comment: string | null; created_at: string };
 export function useInventoryCloseAudit() {
-  return useQuery({
-    queryKey: ["inventory-close-audit"],
-    queryFn: async () => {
-      const { data, error } = isApiEnabled() ? { data: await apiGet<any[]>("/api/v1/inventory/role-audit?actions=period_close,period_close_idempotent,period_close_attempt,period_close_failed&limit=50"), error: null } : await supabase
-        .from("inventory_role_audit" as never)
-        .select("id, action, performed_by, comment, created_at")
-          .in("action", ["period_close", "period_close_idempotent", "period_close_attempt", "period_close_failed"])
-
-        .order("created_at", { ascending: false })
-        .limit(50);
-      if (error) throw error;
-      return (data as unknown as InventoryCloseAuditRow[]) || [];
-    },
+  return useInventoryRows<InventoryCloseAuditRow>({ key: "inventory-close-audit", table: "inventory_role_audit",
+    endpoint: "/api/v1/inventory/role-audit?actions=period_close,period_close_idempotent,period_close_attempt,period_close_failed&all=true",
+    select: "id, action, performed_by, comment, created_at", filters: [["action", "in", ["period_close", "period_close_idempotent", "period_close_attempt", "period_close_failed"]]],
+    order: [["created_at", false], ["id"]],
   });
 }
 
 export function useValuationByCategory() {
-  return useQuery({
-    queryKey: ["inventory-valuation-by-category"],
-    queryFn: async () => {
-      const { data, error } = isApiEnabled() ? { data: await apiGet<any>("/api/v1/inventory/views/valuation-by-category"), error: null } : await supabase
-        .from("inventory_valuation_by_category_view" as never)
-        .select("*")
-        .order("avg_cost_value", { ascending: false });
-      if (error) throw error;
-      return (data as unknown as Array<{ category: string; items_count: number; total_qty: number; fifo_value: number; avg_cost_value: number; variance: number }>) || [];
-    },
+  return useInventoryRows<{ category: string; items_count: number; total_qty: number; fifo_value: number; avg_cost_value: number; variance: number }>({
+    key: "inventory-valuation-by-category", table: "inventory_valuation_by_category_view", endpoint: "/api/v1/inventory/views/valuation-by-category", order: [["category"]],
   });
 }
 
 export function useInventoryTurnover() {
-  return useQuery({
-    queryKey: ["inventory-turnover"],
-    queryFn: async () => {
-      const { data, error } = isApiEnabled() ? { data: await apiGet<any>("/api/v1/inventory/views/turnover"), error: null } : await supabase
-        .from("inventory_turnover_view" as never)
-        .select("*")
-        .order("turnover_ratio", { ascending: false });
-      if (error) throw error;
-      return (data as unknown as Array<{ category: string; inv_value: number; cogs_12m: number; turnover_ratio: number; days_on_hand: number | null }>) || [];
-    },
+  return useInventoryRows<{ category: string; inv_value: number; cogs_12m: number; turnover_ratio: number; days_on_hand: number | null }>({
+    key: "inventory-turnover", table: "inventory_turnover_view", endpoint: "/api/v1/inventory/views/turnover", order: [["category"]],
   });
 }
 
 export function useStockAging() {
-  return useQuery({
-    queryKey: ["stock-aging"],
-    queryFn: async () => {
-      const { data, error } = isApiEnabled() ? { data: await apiGet<any>("/api/v1/inventory/views/aging"), error: null } : await supabase
-        .from("stock_aging_view" as never)
-        .select("*");
-      if (error) throw error;
-      return (data as unknown as Array<{ age_bucket: string; stock_value: number; qty_remaining: number; items_count: number }>) || [];
-    },
+  return useInventoryRows<{ age_bucket: string; stock_value: number; qty_remaining: number; items_count: number }>({
+    key: "stock-aging", table: "stock_aging_view", endpoint: "/api/v1/inventory/views/aging", order: [["age_bucket"]],
   });
 }
 
@@ -685,10 +581,10 @@ export function useStockAging() {
 export function useInventorySettings() {
   const { data: tenantId } = useTenantId();
   return useQuery({
-    queryKey: ["inventory-settings", tenantId],
-    enabled: Boolean(tenantId),
-    queryFn: async () => {
-      const { data, error } = isApiEnabled() ? { data: await apiGet<any>("/api/v1/inventory/settings"), error: null } : await supabase.from("inventory_settings").select("*").eq("tenant_id", tenantId!).maybeSingle();
+    queryKey: ["inventory-settings", tenantId, isApiEnabled() ? "api" : "supabase"],
+    enabled: Boolean(tenantId), retry: false,
+    queryFn: async ({ signal }) => {
+      const { data, error } = isApiEnabled() ? { data: await apiGet<any>("/api/v1/inventory/settings", { signal }), error: null } : await supabase.from("inventory_settings").select("*").eq("tenant_id", tenantId!).retry(false).abortSignal(signal).maybeSingle();
       if (error) throw error;
       return data as unknown as Record<string, unknown> | null;
     },
@@ -755,18 +651,8 @@ export function useTenantInventoryRoles() {
 }
 
 export function useInventoryRoleAudit() {
-  return useQuery({
-    queryKey: ["inventory-role-audit"],
-    queryFn: async () => {
-      const { data, error } = isApiEnabled() ? { data: await apiGet<any[]>("/api/v1/inventory/role-audit"), error: null } : await supabase
-        .from("inventory_role_audit" as never)
-        .select("*")
-        .order("created_at", { ascending: false })
-        .limit(100);
-      if (error) throw error;
-      return (data as unknown as Array<Record<string, unknown>>) || [];
-    },
-  });
+  return useInventoryRows<Record<string, unknown>>({ key: "inventory-role-audit", table: "inventory_role_audit",
+    endpoint: "/api/v1/inventory/role-audit?all=true", order: [["created_at", false], ["id"]] });
 }
 
 export function useAssignInventoryRole() {
@@ -810,3 +696,4 @@ export function useInventoryKpis() {
 
   return { totalSKUs, totalValue, lowStockItems, activeItems, inbound, outbound, items, movements };
 }
+

@@ -1,6 +1,11 @@
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Table } from "@/components/ui/table";
+import { PageHeader } from "@/components/PageHeader";
 import { useMemo, useState } from "react";
 import { BulkBar, SelectAllHead, SelectCell, useSelection } from "@/components/BulkSelection";
 import { DocumentPrintButtons } from "@/components/DocumentDetail";
+import { treasurySlip, type PrintableTreasuryAccount } from "@/lib/treasury-print";
+import { useBaseCurrency } from "@/hooks/use-exchange-rates";
 import { ExportMenu } from "@/components/ExportMenu";
 import { exportTable } from "@/lib/table-export";
 import { BookOpen, Loader2, Search } from "lucide-react";
@@ -15,18 +20,19 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { GLPostingKPIsLive, GLBatchHistoryLive } from "@/hooks/use-gl-batches";
+import { CashForecastPanel } from "@/components/CashForecastPanel";
 import { useMyTreasuryRoles } from "@/hooks/use-treasury-data";
 import { useGLAccounts } from "@/hooks/use-gl-data";
 import { useRecordTreasuryMovement, useTransferTreasury, useTreasuryAccounts, useTreasuryMovements } from "@/hooks/use-treasury-accounts";
 import { canDo } from "@/lib/treasury-roles";
-import { KIND_LABEL, SOURCE_LABEL } from "@/lib/treasury-accounts";
+import { KIND_LABEL, SOURCE_LABEL, defaultTransfer } from "@/lib/treasury-accounts";
 
 /*
  * Trésorerie → Transactions (V70) : mouvements réels de chaque compte de trésorerie — règlements,
  * acomptes, remboursements (créés par les pièces), mouvements manuels (frais, intérêts…) et virements
  * internes, chacun avec sa pièce comptable BQ. Saisie manuelle : droit treasury.create_txn.
  */
-const TABS: [string, string][] = [["all", "Mouvements"], ["transfer", "Virements internes"], ["manual", "Mouvements manuels"]];
+const TABS: [string, string][] = [["all", "Mouvements"], ["transfer", "Virements internes"], ["manual", "Mouvements manuels"], ["forecast", "Prévisions"]];
 const fmt = (n: number) => Number(n || 0).toLocaleString("fr-FR", { maximumFractionDigits: 2 });
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -56,41 +62,31 @@ export default function TreasuryTransactions() {
   }));
 
   const chosen = sel.chosen;
+  const base = useBaseCurrency();
   const transferts = chosen.filter((m) => m.source === "transfer");
-  // Ordre de virement quand la sélection n'est faite que de virements entre comptes ; sinon bordereau des mouvements.
-  const slip = () => {
-    const ordre = transferts.length > 0 && transferts.length === chosen.length;
-    const entrees = chosen.reduce((t, m) => t + Math.max(0, Number(m.amount)), 0);
-    const sorties = chosen.reduce((t, m) => t + Math.max(0, -Number(m.amount)), 0);
-    return {
-      title: ordre ? "Ordre de virement entre comptes" : "Bordereau des mouvements de trésorerie",
-      fileName: `${ordre ? "ordre-de-virement" : "bordereau-tresorerie"}-${today()}`, amountInWords: false,
-      header: [["Mouvements", String(chosen.length)], ["Comptes", [...new Set(chosen.map((m) => byId.get(m.bank_account_id)?.name ?? "—"))].join(", ")],
-        ["Du", chosen.map((m) => m.transaction_date).sort()[0] ?? "—"], ["Au", chosen.map((m) => m.transaction_date).sort().at(-1) ?? "—"]] as [string, string][],
-      columns: [{ label: "Date" }, { label: "Compte" }, { label: "Origine" }, { label: "Libellé" }, { label: "Référence" }, { label: "Pièce" },
-        { label: "Entrée", align: "right" as const }, { label: "Sortie", align: "right" as const }],
-      rows: chosen.map((m) => [new Date(m.transaction_date).toLocaleDateString("fr-FR"), byId.get(m.bank_account_id)?.name ?? "", SOURCE_LABEL[m.source] ?? m.source,
-        m.description ?? "", m.reference ?? "", m.journal_entry?.piece_number ?? "", Number(m.amount) > 0 ? fmt(m.amount) : "", Number(m.amount) < 0 ? fmt(-m.amount) : ""]),
-      footer: [["Total des entrées", fmt(entrees)], ["Total des sorties", fmt(sorties)], ["Solde des mouvements", fmt(entrees - sorties), true]] as [string, string, boolean?][],
-      signatures: ordre ? ["Ordonnateur", "Signataire autorisé (banque)"] : ["Trésorier", "Contrôleur"],
-    };
-  };
+  // Ordre de virement quand la sélection n'est faite que de virements entre comptes ; sinon bordereau des mouvements
+  // (totaux par devise, banque et numéro de compte sur l'ordre : src/lib/treasury-print.ts).
+  const slip = () => treasurySlip(chosen.map((m) => ({ ...m, amount: Number(m.amount) })), byId as Map<string, PrintableTreasuryAccount>, SOURCE_LABEL, base);
 
   return (
     <PageShell>
       <Breadcrumb items={[{ label: "Comptabilité et finance" }, { label: "Trésorerie", href: "/treasury" }, { label: "Transactions" }]} />
+      <PageHeader title="Mouvements de trésorerie" />
       <GuidanceBanner title="Mouvements de trésorerie" description="Chaque règlement, acompte ou remboursement passé sur un compte de trésorerie y crée son mouvement. Les frais, intérêts et virements entre vos comptes se saisissent ici ; chacun est comptabilisé au journal de banque (BQ)." />
-      <div className="flex gap-1 border-b border-border" role="tablist">
+      <Tabs value={tab} onValueChange={(value) => setTab(value as typeof tab)} className="min-w-0 space-y-4">
+      <TabsList aria-label="Vues du module" className="flex gap-1 border-b border-border max-w-full overflow-x-auto" role="tablist">
         {TABS.map(([v, l]) => (
-          <button key={v} role="tab" aria-selected={tab === v} onClick={() => setTab(v)}
-            className={cn("px-3 py-2 text-xs border-b-2 -mb-px", tab === v ? "border-primary text-primary font-medium" : "border-transparent text-muted-foreground hover:text-foreground")}>{l}</button>
+          <TabsTrigger value={v} key={v}
+            className={cn("px-3 py-2 text-xs border-b-2 -mb-px", tab === v ? "border-primary text-primary font-medium" : "border-transparent text-muted-foreground hover:text-foreground")}>{l}</TabsTrigger>
         ))}
-      </div>
+      </TabsList>
+      <TabsContent value={tab} className="space-y-4">
+      {tab === "forecast" ? <CashForecastPanel /> : <>
 
       <div className="flex flex-wrap items-end gap-2">
-        <div className="relative w-56"><Search className="absolute left-2.5 top-2.5 w-3.5 h-3.5 text-muted-foreground" />
+        <div className="relative w-full sm:w-56"><Search className="absolute left-2.5 top-2.5 w-3.5 h-3.5 text-muted-foreground" />
           <Input aria-label="Rechercher un mouvement" placeholder="Libellé, référence, pièce…" className="pl-8 h-8 text-xs" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
-        <select aria-label="Compte de trésorerie" className="h-8 rounded-md border border-input bg-background px-2 text-xs" value={accountFilter} onChange={(e) => setAccountFilter(e.target.value)}>
+        <select aria-label="Compte de trésorerie" className="w-full min-w-0 sm:w-auto sm:max-w-xs h-8 rounded-md border border-input bg-background px-2 text-xs" value={accountFilter} onChange={(e) => setAccountFilter(e.target.value)}>
           <option value="">Tous les comptes</option>
           {accounts.map((a) => <option key={a.id} value={a.id}>{a.name} ({KIND_LABEL[a.account_type]})</option>)}
         </select>
@@ -118,7 +114,7 @@ export default function TreasuryTransactions() {
                 "mouvements-tresorerie-selection", "Mouvements de trésorerie")}>Exporter</ExportMenu>
             </BulkBar>
           )}
-          <table className="w-full text-xs" data-testid="treasury-movements">
+          <Table aria-label="Mouvements de trésorerie" className="w-full text-xs" data-testid="treasury-movements">
             <thead><tr className="bg-muted/30 text-muted-foreground">
               {canSensitive && canExport && <SelectAllHead sel={sel} pageIds={shown.map((m) => m.id)} label="Sélectionner tous les mouvements" />}
               <th className="text-left p-2">Date</th><th className="text-left">Compte</th><th className="text-left">Origine</th><th className="text-left">Libellé</th>
@@ -139,7 +135,7 @@ export default function TreasuryTransactions() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Table>
         </div>
       )}
 
@@ -150,6 +146,9 @@ export default function TreasuryTransactions() {
       </div>
       {dialog === "movement" && <MovementDialog onClose={() => setDialog(null)} />}
       {dialog === "transfer" && <TransferDialog onClose={() => setDialog(null)} />}
+      </>}
+      </TabsContent>
+      </Tabs>
     </PageShell>
   );
 }
@@ -169,8 +168,8 @@ function MovementDialog({ onClose }: { onClose: () => void }) {
       <DialogContent className="max-w-lg">
         <DialogHeader><DialogTitle className="text-sm">Mouvement de trésorerie</DialogTitle>
           <DialogDescription className="text-xs">Frais et agios, intérêts, apport… Comptabilisé au journal de banque entre le compte de trésorerie et la contrepartie choisie (ex. 631 frais bancaires).</DialogDescription></DialogHeader>
-        <div className="grid grid-cols-2 gap-3">
-          <div className="col-span-2 space-y-1.5"><Label className="text-xs" htmlFor="mv-account">Compte de trésorerie</Label>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="col-span-1 sm:col-span-2 space-y-1.5"><Label className="text-xs" htmlFor="mv-account">Compte de trésorerie</Label>
             <select id="mv-account" className="w-full h-8 rounded-md border border-input bg-background px-2 text-xs" value={f.account} onChange={(e) => setF({ ...f, account: e.target.value })}>
               {active.map((a) => <option key={a.id} value={a.id}>{a.name} ({KIND_LABEL[a.account_type]})</option>)}
             </select></div>
@@ -180,7 +179,7 @@ function MovementDialog({ onClose }: { onClose: () => void }) {
             </select></div>
           <div className="space-y-1.5"><Label className="text-xs" htmlFor="mv-amount">Montant</Label>
             <Input id="mv-amount" type="number" step="0.01" min="0" className="h-8 text-xs" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} /></div>
-          <div className="col-span-2 space-y-1.5"><Label className="text-xs" htmlFor="mv-counter">Contrepartie</Label>
+          <div className="col-span-1 sm:col-span-2 space-y-1.5"><Label className="text-xs" htmlFor="mv-counter">Contrepartie</Label>
             <select id="mv-counter" className="w-full h-8 rounded-md border border-input bg-background px-2 text-xs" value={f.counter} onChange={(e) => setF({ ...f, counter: e.target.value })}>
               <option value="">— compte général —</option>
               {counters.map((g) => <option key={g.id} value={g.id}>{g.code} — {g.name}</option>)}
@@ -189,7 +188,7 @@ function MovementDialog({ onClose }: { onClose: () => void }) {
             <Input id="mv-date" type="date" className="h-8 text-xs" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></div>
           <div className="space-y-1.5"><Label className="text-xs" htmlFor="mv-ref">Référence</Label>
             <Input id="mv-ref" className="h-8 text-xs" value={f.reference} onChange={(e) => setF({ ...f, reference: e.target.value })} /></div>
-          <div className="col-span-2 space-y-1.5"><Label className="text-xs" htmlFor="mv-label">Libellé</Label>
+          <div className="col-span-1 sm:col-span-2 space-y-1.5"><Label className="text-xs" htmlFor="mv-label">Libellé</Label>
             <Input id="mv-label" className="h-8 text-xs" value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} /></div>
         </div>
         <DialogFooter><Button variant="outline" size="sm" onClick={onClose}>Annuler</Button>
@@ -204,7 +203,12 @@ function TransferDialog({ onClose }: { onClose: () => void }) {
   const { data: accounts = [] } = useTreasuryAccounts();
   const transfer = useTransferTreasury();
   const active = accounts.filter((a) => a.is_active);
-  const [f, setF] = useState({ from: active[0]?.id ?? "", to: active[1]?.id ?? "", amount: "", date: today(), description: "", reference: "" });
+  // Par défaut : banque principale → caisse principale (approvisionnement de caisse, cas le plus courant).
+  const [f, setF] = useState(() => {
+    const d = defaultTransfer(active);
+    const toCash = active.find((x) => x.id === d.to)?.account_type === "cash";
+    return { ...d, amount: "", date: today(), description: toCash ? "Approvisionnement de caisse" : "Virement entre comptes", reference: "" };
+  });
   const a = active.find((x) => x.id === f.from), b = active.find((x) => x.id === f.to);
   const err = !a || !b ? "Choisir deux comptes." : a.id === b.id ? "Choisir deux comptes différents." : a.currency !== b.currency ? "Devises différentes : opération de change non prise en charge." : null;
   return (
@@ -212,7 +216,7 @@ function TransferDialog({ onClose }: { onClose: () => void }) {
       <DialogContent className="max-w-lg">
         <DialogHeader><DialogTitle className="text-sm">Virement entre comptes</DialogTitle>
           <DialogDescription className="text-xs">Banque → caisse, alimentation d'un compte mobile money… Une écriture BQ et un mouvement sur chacun des deux comptes.</DialogDescription></DialogHeader>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div className="space-y-1.5"><Label className="text-xs" htmlFor="tr-from">Compte débité</Label>
             <select id="tr-from" className="w-full h-8 rounded-md border border-input bg-background px-2 text-xs" value={f.from} onChange={(e) => setF({ ...f, from: e.target.value })}>
               {active.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></div>

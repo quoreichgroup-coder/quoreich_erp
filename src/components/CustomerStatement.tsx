@@ -4,6 +4,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { DocumentDetail, documentFileName } from "@/components/DocumentDetail";
+import { dateFr } from "@/lib/document-pdf";
 import { supabase } from "@/integrations/supabase/client";
 import { apiGet, isApiEnabled } from "@/api/client";
 import type { ApiSchemas } from "@/api";
@@ -123,7 +124,7 @@ export function CustomerStatementDialog({ open, onClose }: { open: boolean; onCl
         ) : (
           <DocumentDetail
             title={title} fileName={documentFileName(`releve-${client?.name ?? "client"}-${from}-${to}`)}
-            header={[["Client", client?.name], ["Période", `du ${from} au ${to}`], ["Solde d'ouverture", `${fmt(st.opening)} XOF`],
+            header={[["Client", client?.name], ["Période", `du ${dateFr(from)} au ${dateFr(to)}`], ["Solde d'ouverture", `${fmt(st.opening)} XOF`],
               ["Conditions de paiement", client ? `${client.payment_terms ?? 30} jours` : "—"]]}
             columns={[{ label: "Date" }, { label: "Pièce" }, { label: "Libellé" }, { label: "Débit", align: "right" }, { label: "Crédit", align: "right" }, { label: "Solde", align: "right" }]}
             rows={st.rows.map((r) => [r.date, r.piece, r.label, r.debit ? fmt(r.debit) : "", r.credit ? fmt(r.credit) : "", fmt(r.balance)])}

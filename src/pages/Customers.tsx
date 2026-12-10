@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/PageHeader";
 import { currencyChoices, useBaseCurrency, useExchangeRates } from "@/hooks/use-exchange-rates";
 import { Attachments } from "@/components/Attachments";
 import { useState } from "react";
@@ -102,17 +103,11 @@ const Customers = () => {
       <Breadcrumb items={[{ label: "Ventes et clients" }, { label: "Comptes clients", href: "/receivables" }, { label: "Données de base" }]} />
       <GuidanceBanner title="Clients" description="Fiches clients : coordonnées, identifiants fiscaux, limite de crédit, conditions de paiement, jeu de comptes et sections analytiques par défaut. Un client déjà utilisé ne se supprime pas : désactivez-le." />
           <div>
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-6 gap-4">
-              <div>
-                <h1 className="text-2xl font-bold text-foreground">Clients</h1>
-                <p className="text-sm text-muted-foreground">Fiches clients, limites de crédit et conditions</p>
-              </div>
-              <Button onClick={openCreate} className="bg-primary hover:bg-primary/90">
+            <PageHeader title="Clients" description={<p className="text-sm text-muted-foreground">Fiches clients, limites de crédit et conditions</p>} actions={<Button onClick={openCreate} className="bg-primary hover:bg-primary/90">
                 <Plus className="w-4 h-4 mr-2" /> Ajouter un client
-              </Button>
-            </div>
+              </Button>} />
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-6">
               <Card className="border border-border">
                 <CardContent className="p-4">
                   <p className="text-sm text-muted-foreground">Nombre de clients</p>
@@ -141,7 +136,7 @@ const Customers = () => {
                   </CardTitle>
                   <div className="relative w-full sm:w-72">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                    <Input placeholder="Rechercher un client..." value={search} onChange={e => setSearch(e.target.value)} className="pl-9" />
+                    <Input aria-label="Rechercher un client..." placeholder="Rechercher un client..." value={search} onChange={e => setSearch(e.target.value)} className="pl-9" />
                   </div>
                 </div>
               </CardHeader>
@@ -149,7 +144,7 @@ const Customers = () => {
                 {selected.size > 0 && (
                   <div className="flex flex-wrap items-center gap-2 px-4 py-2 border-b border-border bg-muted/30 text-xs" data-testid="customers-bulk-bar">
                     <span className="font-medium">{selected.size} fiche(s) sélectionnée(s)</span>
-                    <ExportMenu size="sm" variant="outline" className="h-7 text-xs" onPick={(f) => exportTable(f, 
+                    <ExportMenu size="sm" variant="outline" className="h-7 text-xs" onPick={(f) => exportTable(f,
                       customers.filter((c) => selected.has(c.id)).map((c) => ({ nom: c.name, email: c.email ?? "", telephone: c.phone ?? "",
                         identifiant_fiscal: c.tax_id ?? "", adresse: c.address ?? "", limite_credit: c.credit_limit ?? 0,
                         delai_paiement: c.payment_terms ?? "", statut: c.status })),
@@ -165,7 +160,7 @@ const Customers = () => {
                   </div>
                 )}
                 <div className="overflow-x-auto">
-                  <Table>
+                  <Table aria-label="Annuaire des clients">
                     <TableHeader>
                       <TableRow>
                         <TableHead className="w-10">
@@ -174,8 +169,8 @@ const Customers = () => {
                             onChange={(e) => setSelected(e.target.checked ? new Set(filtered.map((c) => c.id)) : new Set())} />
                         </TableHead>
                         <TableHead>Nom</TableHead>
-                        <TableHead className="hidden md:table-cell">Email</TableHead>
-                        <TableHead className="hidden lg:table-cell">Phone</TableHead>
+                        <TableHead className="hidden md:table-cell">Courriel</TableHead>
+                        <TableHead className="hidden lg:table-cell">Téléphone</TableHead>
                         <TableHead className="hidden lg:table-cell">Tax ID</TableHead>
                         <TableHead>Statut</TableHead>
                         <TableHead className="text-right">Limite de crédit</TableHead>
@@ -205,13 +200,13 @@ const Customers = () => {
                             <TableCell className="hidden lg:table-cell text-muted-foreground">{customer.phone}</TableCell>
                             <TableCell className="hidden lg:table-cell font-mono text-xs text-muted-foreground">{customer.tax_id}</TableCell>
                             <TableCell>
-                              <Badge variant={customer.status === "active" ? "default" : "secondary"} className={customer.status === "active" ? "bg-green-100 text-green-700 hover:bg-green-100" : ""}>
+                              <Badge variant={customer.status === "active" ? "default" : "secondary"} className={customer.status === "active" ? "bg-success/10 text-success hover:bg-success/10" : ""}>
                                 {customer.status}
                               </Badge>
                             </TableCell>
                             <TableCell className="text-right font-medium">{formatCurrency(customer.credit_limit || 0)}</TableCell>
                             <TableCell className="text-right">
-                              <div className="flex items-center justify-end gap-1">
+                              <div className="flex flex-wrap items-center justify-end gap-1">
                                 <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={`Modifier ${customer.name}`} onClick={() => openEdit(customer)}>
                                   <Pencil className="w-4 h-4 text-muted-foreground" />
                                 </Button>
@@ -237,33 +232,33 @@ const Customers = () => {
             <DialogTitle>{editingCustomer ? "Edit Customer" : "New Customer"}</DialogTitle>
           </DialogHeader>
           <div className="grid gap-4 py-2">
-            <div className="grid gap-1.5">
-              <Label>Nom du client *</Label>
+            <label className="grid gap-1.5">
+              <span>Nom du client *</span>
               <Input value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} placeholder="Raison sociale ou nom" />
-            </div>
+            </label>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="grid gap-1.5">
-                <Label>Email</Label>
+              <label className="grid gap-1.5">
+                <span>Courriel</span>
                 <Input type="email" value={form.email} onChange={e => setForm(f => ({ ...f, email: e.target.value }))} placeholder="email@example.com" />
-              </div>
-              <div className="grid gap-1.5">
-                <Label>Phone</Label>
+              </label>
+              <label className="grid gap-1.5">
+                <span>Téléphone</span>
                 <Input value={form.phone} onChange={e => setForm(f => ({ ...f, phone: e.target.value }))} placeholder="+225 07 00 00 00" />
-              </div>
+              </label>
             </div>
-            <div className="grid gap-1.5">
-              <Label>Address</Label>
-              <Input value={form.address} onChange={e => setForm(f => ({ ...f, address: e.target.value }))} placeholder="City, Country" />
-            </div>
+            <label className="grid gap-1.5">
+              <span>Adresse</span>
+              <Input value={form.address} onChange={e => setForm(f => ({ ...f, address: e.target.value }))} placeholder="Ville, pays" />
+            </label>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="grid gap-1.5">
-                <Label>Tax ID</Label>
+              <label className="grid gap-1.5">
+                <span>IFU / NIF</span>
                 <Input value={form.tax_id} onChange={e => setForm(f => ({ ...f, tax_id: e.target.value }))} placeholder="XX-2024-000" />
-              </div>
-              <div className="grid gap-1.5">
-                <Label>Limite de crédit (XOF)</Label>
+              </label>
+              <label className="grid gap-1.5">
+                <span>Limite de crédit (XOF)</span>
                 <Input type="number" value={form.credit_limit} onChange={e => setForm(f => ({ ...f, credit_limit: Number(e.target.value) }))} />
-              </div>
+              </label>
             </div>
             <div className="grid gap-1.5">
               <Label htmlFor="customer-currency">Devise du client</Label>
@@ -281,7 +276,7 @@ const Customers = () => {
           <DialogFooter>
             <Button variant="outline" onClick={() => setDialogOpen(false)}>Annuler</Button>
             <Button onClick={handleSave} disabled={!form.name.trim() || createCustomer.isPending || updateCustomer.isPending} className="bg-primary hover:bg-primary/90">
-              {(createCustomer.isPending || updateCustomer.isPending) ? <Loader2 className="w-4 h-4 animate-spin" /> : editingCustomer ? "Update" : "Create"}
+              {(createCustomer.isPending || updateCustomer.isPending) ? <Loader2 className="w-4 h-4 animate-spin" /> : editingCustomer ? "Enregistrer" : "Créer le client"}
             </Button>
           </DialogFooter>
         </DialogContent>

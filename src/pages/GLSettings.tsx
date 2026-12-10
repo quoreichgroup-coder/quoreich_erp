@@ -1,17 +1,22 @@
+import { GlTransferModulePanel } from "@/components/GlTransferPanel";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Table } from "@/components/ui/table";
+import { PageHeader } from "@/components/PageHeader";
 import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useSearchParams, Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { PageShell } from "@/components/PageShell";
 import { Breadcrumb } from "@/components/Breadcrumb";
 import { GuidanceBanner } from "@/components/GuidanceBanner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { BookOpen, Calendar, FileText, Globe, Landmark, Loader2, ShieldCheck } from "lucide-react";
+import { BookOpen, Calendar, FileText, Globe, Landmark, Loader2, ShieldCheck, Printer } from "lucide-react";
 import { ModulePostingSettings } from "@/components/AccountSets";
 import { FiscalCalendarPanel } from "@/components/FiscalCalendarPanel";
 import { supabase } from "@/integrations/supabase/client";
 import { useTenantId } from "@/hooks/use-tenant";
 import { useMyAccess } from "@/hooks/use-my-access";
+import { GLDocumentSettingsPanel } from "@/components/GLBooks";
 import { DISABLEABLE_CHECKS, useGlControlSettings, useSaveGlControlSettings, type GlControlSettings } from "@/hooks/use-gl-controls";
 import { cn } from "@/lib/utils";
 import { apiGet, isApiEnabled } from "@/api/client";
@@ -27,6 +32,7 @@ const tabs = [
   { id: "journals", label: "Journaux et numérotation", icon: BookOpen },
   { id: "fiscal", label: "Calendrier fiscal", icon: Calendar },
   { id: "currency", label: "Devise", icon: Globe },
+  { id: "print", label: "Impression", icon: Printer },
 ] as const;
 type Tab = (typeof tabs)[number]["id"];
 const db = supabase as any;
@@ -46,16 +52,16 @@ function ControlsSettings() {
       <h3 className="text-sm font-semibold">Contrôles du grand livre</h3>
       <p className="text-xs text-muted-foreground">Aucun seuil n'est imposé : un champ vide désactive le contrôle correspondant. Les écritures déséquilibrées ou sans ligne sont toujours signalées.</p>
       <div className="grid sm:grid-cols-2 gap-4">
-        <div className="space-y-1"><label htmlFor="ctl-large" className="text-xs font-medium">Signaler les écritures à partir de (montant)</label>
+        <div className="space-y-1"><label htmlFor="ctl-large" className="block text-xs font-medium">Signaler les écritures à partir de (montant)</label>
           <Input id="ctl-large" inputMode="decimal" className="h-8 text-xs" disabled={!can} value={f.large_entry_threshold ?? ""} placeholder="vide = désactivé"
             onChange={(e) => setF({ ...f, large_entry_threshold: n(e.target.value) })} /></div>
-        <div className="space-y-1"><label htmlFor="ctl-dup" className="text-xs font-medium">Fenêtre de recherche des doublons (jours)</label>
+        <div className="space-y-1"><label htmlFor="ctl-dup" className="block text-xs font-medium">Fenêtre de recherche des doublons (jours)</label>
           <Input id="ctl-dup" type="number" min={0} max={60} className="h-8 text-xs" disabled={!can} value={f.duplicate_window_days}
             onChange={(e) => setF({ ...f, duplicate_window_days: Number(e.target.value || 0) })} /></div>
-        <div className="space-y-1"><label htmlFor="ctl-back" className="text-xs font-medium">Écart maximal date de pièce → comptabilisation (jours)</label>
+        <div className="space-y-1"><label htmlFor="ctl-back" className="block text-xs font-medium">Écart maximal date de pièce → comptabilisation (jours)</label>
           <Input id="ctl-back" type="number" min={1} max={366} className="h-8 text-xs" disabled={!can} value={f.backdating_days ?? ""} placeholder="vide = désactivé"
             onChange={(e) => setF({ ...f, backdating_days: n(e.target.value) })} /></div>
-        <div className="space-y-1"><label htmlFor="ctl-tol" className="text-xs font-medium">Tolérance de concordance des livres (montant)</label>
+        <div className="space-y-1"><label htmlFor="ctl-tol" className="block text-xs font-medium">Tolérance de concordance des livres (montant)</label>
           <Input id="ctl-tol" inputMode="decimal" className="h-8 text-xs" disabled={!can} value={f.subledger_tolerance}
             onChange={(e) => setF({ ...f, subledger_tolerance: n(e.target.value) ?? 0 })} /></div>
       </div>
@@ -97,7 +103,7 @@ function JournalsAndNumbering() {
         <h3 className="text-sm font-semibold">Journaux et numérotation des pièces</h3>
         <p className="text-xs text-muted-foreground">Journaux auxiliaires SYSCOHADA. Chaque écriture reçoit son journal d'après son origine et un numéro de pièce continu par journal et par année (format JOURNAL-AAAA-NNNNNN), attribué par la base : il ne se saisit pas.</p>
       </div>
-      <table className="w-full text-xs">
+      <Table aria-label="Journaux et numérotation des pièces" className="w-full text-xs">
         <thead><tr className="bg-muted/30 text-muted-foreground"><th className="px-3 py-2 text-left">Code</th><th className="text-left">Journal</th><th className="text-right">Dernière pièce {year}</th><th className="text-left pl-3">Prochaine pièce</th></tr></thead>
         <tbody>
           {q.data!.journals.map((j) => {
@@ -110,7 +116,7 @@ function JournalsAndNumbering() {
             );
           })}
         </tbody>
-      </table>
+      </Table>
     </section>
   );
 }
@@ -130,7 +136,7 @@ function Currency() {
     <section className="bg-card border border-border rounded-lg p-5 space-y-2 max-w-2xl" data-testid="gl-currency">
       <h3 className="text-sm font-semibold">Devise fonctionnelle</h3>
       <p className="text-sm"><span className="font-mono font-semibold">{q.data ?? "—"}</span> : devise de tenue de la comptabilité de la société.</p>
-      <p className="text-xs text-muted-foreground">Les pièces en devise étrangère et les cours (BCEAO) arrivent avec le lot des achats internationaux ; aucun cours n'est fixé aujourd'hui.</p>
+      <p className="text-xs text-muted-foreground">Les pièces en devise étrangère sont converties au cours du jour de la pièce. Cours publiés par la BCEAO, cours propres à la société et réévaluation de fin de période : <Link className="text-primary underline" to="/settings?tab=currency">Paramètres → Devises et cours</Link>.</p>
     </section>
   );
 }
@@ -144,22 +150,27 @@ export default function GLSettings() {
   return (
     <PageShell>
       <Breadcrumb items={[{ label: "Comptabilité et finance" }, { label: "Grand livre", href: "/journal" }, { label: "Paramètres" }]} />
-      <GuidanceBanner title="Paramètres du grand livre" description="Comptabilisation par rôle et par jeu de comptes, contrôles, journaux et numérotation, calendrier fiscal et devise de la société." />
-      <div className="flex gap-1 border-b border-border overflow-x-auto" role="tablist">
+      <PageHeader title="Paramètres du grand livre" />
+      <GuidanceBanner title="Paramètres du grand livre" description="Comptabilisation par rôle et par jeu de comptes, contrôles, journaux et numérotation, calendrier fiscal, devise et impression des pièces comptables." />
+      <Tabs value={activeTab} onValueChange={(value) => setTab(value as Tab)} className="min-w-0 space-y-4">
+      <TabsList aria-label="Vues du module" className="flex gap-1 border-b border-border overflow-x-auto max-w-full" role="tablist">
         {tabs.map((t) => (
-          <button key={t.id} role="tab" aria-selected={activeTab === t.id} onClick={() => setTab(t.id)}
+          <TabsTrigger value={t.id} key={t.id}
             className={cn("flex items-center gap-1.5 px-3 py-2 text-xs font-medium border-b-2 whitespace-nowrap",
               activeTab === t.id ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground")}>
             <t.icon className="w-3.5 h-3.5" />{t.label}
-          </button>
+          </TabsTrigger>
         ))}
-      </div>
-      {activeTab === "posting" && <ModulePostingSettings kinds={["customer", "supplier", "item"]} lock />}
-      {activeTab === "controls" && <ControlsSettings />}
-      {activeTab === "journals" && <JournalsAndNumbering />}
-      {activeTab === "fiscal" && <div className="max-w-5xl"><FiscalCalendarPanel /></div>}
-      {activeTab === "currency" && <Currency />}
+      </TabsList>
+      <TabsContent value="posting">{activeTab === "posting" && <div className="flex flex-col gap-4"><ModulePostingSettings kinds={["customer", "supplier", "item"]} lock /><GlTransferModulePanel /></div>}</TabsContent>
+      <TabsContent value="controls">{activeTab === "controls" && <ControlsSettings />}</TabsContent>
+      <TabsContent value="journals">{activeTab === "journals" && <JournalsAndNumbering />}</TabsContent>
+      <TabsContent value="fiscal">{activeTab === "fiscal" && <div className="max-w-5xl"><FiscalCalendarPanel /></div>}</TabsContent>
+      <TabsContent value="currency">{activeTab === "currency" && <Currency />}</TabsContent>
+      <TabsContent value="print">{activeTab === "print" && <GLDocumentSettingsPanel />}</TabsContent>
       <p className="text-[11px] text-muted-foreground flex items-center gap-1"><FileText className="w-3 h-3" /> Ces réglages valent pour toute la société.</p>
+
+      </Tabs>
     </PageShell>
   );
 }

@@ -1,4 +1,7 @@
+import { Table } from "@/components/ui/table";
+import { PageHeader } from "@/components/PageHeader";
 import { useState, useMemo } from "react";
+import { useBaseCurrency } from "@/hooks/use-exchange-rates";
 import { PageShell } from "@/components/PageShell";
 import { Breadcrumb } from "@/components/Breadcrumb";
 import { StatusBadge } from "@/components/StatusBadge";
@@ -8,7 +11,6 @@ import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianG
 import { useAPInvoices } from "@/hooks/use-ap-data";
 
 const fmt = (n: number) => n.toLocaleString("fr-FR");
-const fmtCurrency = (n: number) => `${fmt(n)} XOF`;
 
 function priorityFromDueDate(dueDate: string, amount: number): "Critical" | "High" | "Normal" | "Low" {
   const days = Math.ceil((new Date(dueDate).getTime() - Date.now()) / 86400000);
@@ -26,6 +28,8 @@ function priorityColor(p: string) {
 }
 
 export default function APPaymentPlanning() {
+  const base = useBaseCurrency();
+  const fmtCurrency = (n: number) => `${fmt(n)} ${base}`;
   const { data: invoices = [], isLoading } = useAPInvoices();
   const [draggedId, setDraggedId] = useState<string | null>(null);
 
@@ -75,17 +79,17 @@ export default function APPaymentPlanning() {
   return (
     <PageShell>
       <Breadcrumb items={[{ label: "Finance", href: "/" }, { label: "Comptes fournisseurs", href: "/payables" }, { label: "Planification des paiements" }]} />
-      <h1 className="text-xl font-semibold text-foreground">Planification des paiements</h1>
+      <PageHeader title="Planification des paiements" />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {[
           { label: "À payer cette semaine", value: fmtCurrency(thisWeekTotal), icon: Calendar, color: "text-destructive" },
-          { label: "À payer ce mois", value: fmtCurrency(thisMonthTotal), icon: TrendingDown, color: "text-amber-600" },
+          { label: "À payer ce mois", value: fmtCurrency(thisMonthTotal), icon: TrendingDown, color: "text-warning" },
           { label: "Trésorerie disponible", value: fmtCurrency(availableCash), icon: Wallet, color: "text-success" },
-          { label: "Liquidity Buffer", value: fmtCurrency(liquidityBuffer), icon: Shield, color: liquidityBuffer > 0 ? "text-success" : "text-destructive" },
+          { label: "Marge de trésorerie", value: fmtCurrency(liquidityBuffer), icon: Shield, color: liquidityBuffer > 0 ? "text-success" : "text-destructive" },
         ].map(card => (
           <div key={card.label} className="card-elevated p-4">
-            <div className="flex items-center justify-between mb-2">
+            <div className="flex flex-wrap items-center justify-between mb-2">
               <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium">{card.label}</p>
               <card.icon className={cn("w-4 h-4", card.color)} />
             </div>
@@ -104,7 +108,7 @@ export default function APPaymentPlanning() {
               <p className="text-[10px] text-muted-foreground mt-0.5">{payments.length} factures en attente de paiement</p>
             </div>
             <div className="overflow-x-auto">
-              <table className="data-table">
+              <Table aria-label="APPayment Planning" className="data-table">
                 <thead>
                   <tr>
                     <th className="w-8"></th>
@@ -131,7 +135,7 @@ export default function APPaymentPlanning() {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </Table>
             </div>
           </div>
 

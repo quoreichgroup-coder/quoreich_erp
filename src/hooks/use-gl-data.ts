@@ -38,29 +38,25 @@ export function useGLAccounts() {
   });
 }
 
-/** Fetch account balances from journal_lines (only posted entries) */
+/** Totaux débit / crédit cumulés par compte (écritures validées et contre-passées). */
 export function useAccountBalances() {
   return useQuery({
     queryKey: ["account-balances"],
     queryFn: async () => {
-      // Get all journal lines from posted entries
       if (isApiEnabled()) {
         const rows = await apiGet<{ account_id: string; debit: number; credit: number }[]>("/api/v1/gl/account-balances");
         return Object.fromEntries(rows.map((r) => [r.account_id, { debit: Number(r.debit) || 0, credit: Number(r.credit) || 0 }])) as Record<string, { debit: number; credit: number }>;
       }
-      const { data, error } = await supabase
-        .from("journal_lines")
-        .select("account_id, debit, credit, entry_id, entry:journal_entries!inner(status)");
-      if (error) throw error;
-
+      // Vue gl_trial_balance (V157) : écritures validées ET contre-passées. Une écriture contre-passée
+      // garde ses lignes ; l'exclure en gardant sa contre-passation doublait l'inverse. Une ligne par
+      // compte, toutes les pages lues (plus de troncature à 1 000 lignes d'écriture).
       const balances: Record<string, { debit: number; credit: number }> = {};
-      for (const line of data || []) {
-        // Only count posted entries
-        const entry = line.entry as any;
-        if (entry?.status !== "posted") continue;
-        if (!balances[line.account_id]) balances[line.account_id] = { debit: 0, credit: 0 };
-        balances[line.account_id].debit += Number(line.debit) || 0;
-        balances[line.account_id].credit += Number(line.credit) || 0;
+      for (let from = 0; ; from += 1000) {
+        const { data, error } = await (supabase as any).from("gl_trial_balance")
+          .select("account_id, total_debit, total_credit").order("code").range(from, from + 999);
+        if (error) throw error;
+        for (const r of data ?? []) balances[r.account_id] = { debit: Number(r.total_debit) || 0, credit: Number(r.total_credit) || 0 };
+        if (!data || data.length < 1000) break;
       }
       return balances;
     },

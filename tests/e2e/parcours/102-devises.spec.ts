@@ -66,7 +66,7 @@ test("cours de change, facture fournisseur et facture client en USD, encaissemen
   const client = `Client USD ${RUN}`;
   await creerClient(page, client);
   await page.goto("/receivables/transactions");
-  await page.getByRole("button", { name: /Créer facture/ }).click();
+  await page.getByRole("button", { name: /Nouvelle facture client/ }).click();
   const v = page.getByRole("dialog");
   await v.locator("select").first().selectOption({ label: client });
   await v.getByLabel("Devise", { exact: true }).selectOption("USD");
@@ -80,8 +80,8 @@ test("cours de change, facture fournisseur et facture client en USD, encaissemen
   obs.etape("encaissement de 100 USD au cours de la banque (écart de change)");
   await ligne(page, client).click();
   const panneau = page.getByRole("dialog", { name: /^Facture / });
-  await expect(panneau.getByText("Total TTC en USD")).toBeVisible();
-  await panneau.getByRole("button", { name: /Enregistrer paiement/ }).click();
+  await expect(panneau.getByText("Total TTC (USD)", { exact: true })).toBeVisible();
+  await panneau.getByRole("button", { name: /Enregistrer un encaissement/ }).click();
   const enc = page.getByRole("dialog", { name: "Encaissement client" });
   await expect(enc.getByLabel(`Montant imputé ${numeroV}`)).toHaveValue("100");
   await enc.getByLabel("Cours du paiement (1 USD en XOF)").fill(String(cours + 10));
@@ -89,7 +89,7 @@ test("cours de change, facture fournisseur et facture client en USD, encaissemen
   await enc.getByLabel("Référence").fill(`ENC-${RUN}-USD`);
   await enc.getByRole("button", { name: "Enregistrer le règlement" }).click();
   await expect(enc).toBeHidden();
-  await expect(panneau.getByRole("button", { name: /Enregistrer paiement/ }), "facture soldée en devise").toHaveCount(0);
+  await expect(panneau.getByRole("button", { name: /Enregistrer un encaissement/ }), "facture soldée en devise").toHaveCount(0);
 
   obs.etape("client en EUR par défaut : le devis le rappelle");
   const clientEur = `Client EUR ${RUN}`;
@@ -98,7 +98,7 @@ test("cours de change, facture fournisseur et facture client en USD, encaissemen
   const fc = page.getByRole("dialog");
   await fc.getByPlaceholder("Raison sociale ou nom").fill(clientEur);
   await fc.getByLabel("Devise du client").selectOption("EUR");
-  await fc.getByRole("button", { name: "Create" }).click();
+  await fc.getByRole("button", { name: "Créer le client" }).click();
   await expect(fc).toBeHidden();
   await page.goto("/sales/transactions");
   await page.getByRole("button", { name: "Nouveau devis" }).click();

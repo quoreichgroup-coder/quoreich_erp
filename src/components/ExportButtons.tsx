@@ -1,3 +1,4 @@
+import { LEGACY_LOCALE } from "@/lib/locale-format";
 import { FileSpreadsheet, FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { exportToCSV } from "@/lib/csv-export";
@@ -20,16 +21,16 @@ export function ExportButtons<T extends Record<string, unknown>>({ label, rows, 
 }) {
   const off = disabled || rows.length === 0;
   return (
-    <span className="inline-flex" role="group" aria-label={label}>
-      <Button size="sm" variant="outline" className="h-8 text-xs gap-1.5 rounded-r-none" disabled={off}
+    <span className="inline-flex min-w-0 max-w-full flex-wrap gap-1" role="group" aria-label={label}>
+      <Button size="sm" variant="outline" className="h-8 max-w-full text-xs gap-1.5" disabled={off}
         onClick={() => exportToXLSX(rows, columns, filename, sheetName ?? label)}><FileSpreadsheet className="w-3.5 h-3.5" /> {label} (Excel)</Button>
-      <Button size="sm" variant="outline" className={`h-8 text-xs border-l-0 ${pdf ? "rounded-none" : "rounded-l-none"}`} disabled={off} aria-label={`${label} (CSV)`}
+      <Button size="sm" variant="outline" className="h-8 text-xs" disabled={off} aria-label={`${label} (CSV)`}
         onClick={() => exportToCSV(rows, columns, filename)}>CSV</Button>
       {pdf && (
-      <Button size="sm" variant="outline" className="h-8 text-xs gap-1 rounded-l-none border-l-0" disabled={off} aria-label={`${label} (PDF)`}
-        onClick={() => void exportToPDF({ filename, title: pdfTitle ?? label, subtitle: pdfSubtitle ?? `${rows.length} ligne(s) · édité le ${new Date().toLocaleDateString("fr-FR")}`,
+      <Button size="sm" variant="outline" className="h-8 text-xs gap-1" disabled={off} aria-label={`${label} (PDF)`}
+        onClick={() => void exportToPDF({ filename, title: pdfTitle ?? label, subtitle: pdfSubtitle ?? `${rows.length} ligne(s) · édité le ${new Date().toLocaleDateString(LEGACY_LOCALE)}`,
           columns: columns.map((c) => ({ key: c.key as string, header: c.header,
-            format: (r: T) => { const v = r[c.key]; return typeof v === "number" ? v.toLocaleString("fr-FR", { maximumFractionDigits: 2 }) : v == null ? "" : String(v); } })),
+            format: (r: T) => { const v = r[c.key]; return typeof v === "number" ? v.toLocaleString(LEGACY_LOCALE, { maximumFractionDigits: 2 }) : v == null ? "" : String(v); } })),
           rows })}><FileText className="w-3 h-3" /> PDF</Button>
       )}
     </span>

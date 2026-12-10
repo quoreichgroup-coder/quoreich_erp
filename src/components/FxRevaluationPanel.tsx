@@ -1,3 +1,4 @@
+import { Table } from "@/components/ui/table";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
@@ -89,7 +90,7 @@ export function FxRevaluationPanel() {
       {done && <p className="text-xs text-muted-foreground">Une réévaluation existe déjà à cette date.</p>}
       {items.isLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : items.error ? <p className="text-xs text-destructive">{(items.error as Error).message}</p> : (
         <div className="overflow-x-auto">
-          <table className="w-full text-xs" data-testid="fx-revaluation-items">
+          <Table aria-label="Réévaluation de clôture des créances et dettes en devise" className="w-full text-xs" data-testid="fx-revaluation-items">
             <thead><tr className="bg-muted/30 text-muted-foreground"><th className="text-left p-2">Pièce</th><th className="text-left">Tiers</th><th className="text-right">Reste dû</th>
               <th className="text-right">Cours d'origine</th><th className="text-right">Cours de clôture</th><th className="text-right">Valeur comptable</th>
               <th className="text-right">Valeur à la clôture</th><th className="text-right pr-2">Écart</th></tr></thead>
@@ -107,7 +108,7 @@ export function FxRevaluationPanel() {
             </tbody>
             {rows.length > 0 && <tfoot><tr className="border-t-2 border-border font-medium"><td className="p-2" colSpan={7}>Gains latents (479) / pertes latentes (478, provisionnées)</td>
               <td className="text-right pr-2 tabular-nums" data-testid="fx-revaluation-totals">{fmt(gains)} / {fmt(losses)}</td></tr></tfoot>}
-          </table>
+          </Table>
         </div>
       )}
       {(runs.data ?? []).length > 0 && (

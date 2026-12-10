@@ -1,12 +1,13 @@
 import { Suspense, lazy } from "react";
-import { Toaster } from "@/components/ui/toaster";
+import { AppDecisionDialogs } from "@/components/AppDecisionDialogs";
+import { FocusRecovery } from "@/components/FocusRecovery";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { AuthProvider } from "@/contexts/AuthContext";
+import { LanguageProvider } from "@/i18n/LanguageProvider";
 import { AppearanceProvider } from "@/contexts/AppearanceContext";
-import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { queryClient } from "@/lib/query-client";
 import Login from "./pages/Login";
 
@@ -16,8 +17,8 @@ import Login from "./pages/Login";
 // `Login` reste en eager : c'est le premier écran d'un utilisateur non connecté,
 // le charger dynamiquement ajouterait un aller-retour inutile.
 const ResetPassword = lazy(() => import("./pages/ResetPassword"));
+const ProtectedRoute = lazy(() => import("./components/ProtectedRoute").then(module => ({ default: module.ProtectedRoute })));
 const Onboarding = lazy(() => import("./pages/Onboarding"));
-const Index = lazy(() => import("./pages/Index"));
 const JournalEntries = lazy(() => import("./pages/JournalEntries"));
 const Treasury = lazy(() => import("./pages/Treasury"));
 const Reports = lazy(() => import("./pages/Reports"));
@@ -131,6 +132,7 @@ const Alerts = lazy(() => import("./pages/Alerts"));
 const P = ({ children }: { children: React.ReactNode }) => (
   <ProtectedRoute>{children}</ProtectedRoute>
 );
+const CompanyHome = lazy(() => import("./pages/CompanyHome"));
 
 const PageFallback = () => (
   <div
@@ -146,10 +148,12 @@ const App = () => (
   <AppearanceProvider>
   <QueryClientProvider client={queryClient}>
     <TooltipProvider>
-      <Toaster />
       <Sonner />
       <BrowserRouter>
+        <FocusRecovery />
+        <AppDecisionDialogs />
         <AuthProvider>
+          <LanguageProvider>
           <Suspense fallback={<PageFallback />}>
             <Routes>
               {/* Public routes */}
@@ -157,7 +161,7 @@ const App = () => (
               <Route path="/reset-password" element={<ResetPassword />} />
               <Route path="/onboarding" element={<P><Onboarding /></P>} />
               {/* Protected routes */}
-              <Route path="/" element={<P><Index /></P>} />
+              <Route path="/" element={<P><CompanyHome /></P>} />
               {/* AR */}
               <Route path="/receivables" element={<P><AccountsReceivable /></P>} />
               <Route path="/receivables/transactions" element={<P><ARTransactions /></P>} />
@@ -289,6 +293,7 @@ const App = () => (
               <Route path="*" element={<NotFound />} />
             </Routes>
           </Suspense>
+          </LanguageProvider>
         </AuthProvider>
       </BrowserRouter>
     </TooltipProvider>

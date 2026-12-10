@@ -1,3 +1,7 @@
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { appPrompt } from "@/lib/app-dialogs";
+import { Table } from "@/components/ui/table";
+import { PageHeader } from "@/components/PageHeader";
 import { useMemo, useState } from "react";
 import { BulkBar, BulkButton, SelectAllHead, SelectCell, check, useBulkRun, useSelection, type Selection } from "@/components/BulkSelection";
 import { ExportMenu } from "@/components/ExportMenu";
@@ -18,6 +22,13 @@ import { isApiEnabled } from "@/api/client";
 import { exportToCSV } from "@/lib/csv-export";
 import { cn } from "@/lib/utils";
 import { apiGet, apiPost } from "@/api/client";
+import { journalLabel, sourceLabel, statusLabel } from "@/lib/gl-labels";
+import { useAccountingJournals } from "@/hooks/use-accounting-journals";
+import { useGlDocumentSettings } from "@/hooks/use-gl-books";
+import { printSignatures } from "@/lib/gl-books";
+import { dateFr } from "@/lib/document-pdf";
+import { useTenantCurrency } from "@/hooks/use-tenant-currency";
+import { GlTransferOrigins } from "@/components/GlTransferOrigins";
 
 /*
  * Grand livre → Transactions : les écritures RÉELLES, telles que comptabilisées (V38 : journal,
@@ -31,14 +42,6 @@ type Entry = {
   id: string; entry_number: string; piece_number: string | null; journal_code: string | null; entry_date: string;
   description: string | null; source: string; status: string; batch: { batch_number: string } | null; lines: Line[];
 };
-
-const ORIGINES: Record<string, string> = {
-  ar_invoice: "Facture client", ar_credit_note: "Avoir client", ar_receipt: "Encaissement client",
-  ap_invoice: "Facture fournisseur", ap_payment: "Paiement fournisseur", stock_movement: "Mouvement de stock",
-  payroll: "Paie", treasury: "Trésorerie", manual: "Saisie manuelle", reversal: "Contre-passation",
-};
-const JOURNAUX: Record<string, string> = { VT: "Ventes", AC: "Achats", BQ: "Banque", PA: "Paie", OD: "Opérations diverses" };
-const STATUTS: Record<string, string> = { posted: "Comptabilisée", draft: "Brouillon", reversed: "Contre-passée", cancelled: "Annulée" };
 
 const tabs = [
   { id: "auto", label: "Livres auxiliaires", icon: RefreshCcw },
@@ -81,6 +84,8 @@ const entryId = (e: Entry) => e.id;
 // comptabilisées (une écriture issue d'un livre auxiliaire s'annule par sa pièce : avoir, annulation de règlement…).
 function GLBulkBar({ sel }: { sel: Selection<Entry> }) {
   const bulk = useBulkRun();
+  const currency = useTenantCurrency();
+  const { data: settings } = useGlDocumentSettings();
   const docs = sel.chosen;
   const reversibles = docs.filter((e) => e.source === "manual" && e.status === "posted").map((e) => e.id);
   const debit = docs.reduce((t, e) => t + sum(e, "debit"), 0);
@@ -89,7 +94,8 @@ function GLBulkBar({ sel }: { sel: Selection<Entry> }) {
     <BulkBar count={docs.length} onClear={sel.clear} testId="bulk-bar-gl">
       <DocumentPrintButtons testId="gl-bulk-print" build={() => ({
         title: "Brouillard des écritures", fileName: `brouillard-${new Date().toISOString().slice(0, 10)}`, amountInWords: false,
-        subtitle: `${docs.length} pièce(s)`, orientation: "landscape",
+        subtitle: `${docs.length} pièce(s) — montants en ${currency}`, currency, orientation: "landscape",
+        draft: docs.some((e) => e.status === "draft"),
         header: [["Pièces", String(docs.length)], ["Du", docs.map((e) => e.entry_date).sort()[0] ?? "—"],
           ["Au", docs.map((e) => e.entry_date).sort().at(-1) ?? "—"], ["Journaux", [...new Set(docs.map((e) => e.journal_code ?? "—"))].join(", ")]],
         columns: [{ label: "Pièce" }, { label: "Date" }, { label: "Journal" }, { label: "Compte" }, { label: "Intitulé" }, { label: "Libellé" },
@@ -98,11 +104,11 @@ function GLBulkBar({ sel }: { sel: Selection<Entry> }) {
           e.piece_number ?? e.entry_number, e.entry_date, e.journal_code ?? "", l.account?.code ?? "", l.account?.name ?? "", l.description ?? e.description ?? "",
           Number(l.debit) ? fmt(Number(l.debit)) : "", Number(l.credit) ? fmt(Number(l.credit)) : ""])),
         footer: [["Total débit", fmt(debit)], ["Total crédit", fmt(credit)], ["Écart", fmt(debit - credit), true]],
-        signatures: ["Établi par", "Validé par"],
+        signatures: printSignatures(settings, "entry"),
       })} />
       <BulkButton count={reversibles.length} label="Contre-passer" danger disabled={bulk.isPending}
-        onClick={() => {
-          const r = window.prompt(`Motif de la contre-passation de ${reversibles.length} écriture(s) manuelle(s)`);
+        onClick={async () => {
+          const r = (await appPrompt(`Motif de la contre-passation de ${reversibles.length} écriture(s) manuelle(s)`));
           if (r && r.trim()) bulk.mutate({ ids: reversibles, done: "écriture(s) contre-passée(s)",
             invalidate: ["gl-transactions", "journal-entries", "gl-trial-balance", "account-balances"],
             run: async (id) => { if (isApiEnabled()) { await apiPost(`/api/v1/gl/journal-entries/${id}/reverse`, { reverse_date: new Date().toISOString().slice(0, 10), reason: r.trim() }); return; }
@@ -114,6 +120,9 @@ function GLBulkBar({ sel }: { sel: Selection<Entry> }) {
 }
 
 function EntryDialog({ entry, onClose }: { entry: Entry | null; onClose: () => void }) {
+  const currency = useTenantCurrency();
+  const { data: journals = [] } = useAccountingJournals();
+  const { data: settings } = useGlDocumentSettings();
   if (!entry) return null;
   const title = `Écriture ${entry.piece_number ?? entry.entry_number}`;
   return (
@@ -121,12 +130,12 @@ function EntryDialog({ entry, onClose }: { entry: Entry | null; onClose: () => v
       <DialogContent className="max-w-3xl">
         <DialogHeader><DialogTitle className="text-sm">{title}</DialogTitle></DialogHeader>
         <DocumentDetail
-          title={title} fileName={documentFileName(title)} print={{ amountInWords: false, signatures: ["Établi par", "Validé par"] }}
+          title={title} fileName={documentFileName(title)} print={{ amountInWords: false, currency, subtitle: `Montants en ${currency}`, draft: entry.status === "draft", signatures: printSignatures(settings, "entry") }}
           attachments={{ docType: "journal_entry", docId: entry.id }}
           header={[
-            ["Journal", entry.journal_code ? `${entry.journal_code} — ${JOURNAUX[entry.journal_code] ?? ""}` : "—"],
-            ["Date", entry.entry_date], ["Origine", ORIGINES[entry.source] ?? entry.source],
-            ["Statut", STATUTS[entry.status] ?? entry.status], ["Lot", entry.batch?.batch_number ?? "—"],
+            ["Journal", journalLabel(entry.journal_code, journals)],
+            ["Date", entry.entry_date], ["Origine", sourceLabel(entry.source)],
+            ["Statut", statusLabel(entry.status)], ["Lot", entry.batch?.batch_number ?? "—"],
             ["Libellé", entry.description ?? "—"],
           ]}
           columns={[{ label: "Compte" }, { label: "Intitulé" }, { label: "Libellé" }, { label: "Débit", align: "right" }, { label: "Crédit", align: "right" }]}
@@ -135,12 +144,16 @@ function EntryDialog({ entry, onClose }: { entry: Entry | null; onClose: () => v
           footer={[["Total débit", fmt(sum(entry, "debit"))], ["Total crédit", fmt(sum(entry, "credit"))],
             ["Écart", fmt(sum(entry, "debit") - sum(entry, "credit")), true]]}
         />
+        <GlTransferOrigins entryId={entry.id} />
       </DialogContent>
     </Dialog>
   );
 }
 
 export default function GLTransactions() {
+  const currency = useTenantCurrency();
+  const { data: settings } = useGlDocumentSettings();
+  const { data: journals = [] } = useAccountingJournals();
   const [activeTab, setActiveTab] = useState<(typeof tabs)[number]["id"]>("auto");
   const [search, setSearch] = useState("");
   const [journal, setJournal] = useState("");
@@ -153,7 +166,7 @@ export default function GLTransactions() {
   const rows = useMemo(() => entries.filter((e) => inTab(e)
     && (!journal || e.journal_code === journal)
     && (!period || e.entry_date.startsWith(period))
-    && (!search || `${e.piece_number ?? ""} ${e.entry_number} ${e.description ?? ""} ${ORIGINES[e.source] ?? ""}`.toLowerCase().includes(search.toLowerCase()))),
+    && (!search || `${e.piece_number ?? ""} ${e.entry_number} ${e.description ?? ""} ${sourceLabel(e.source)}`.toLowerCase().includes(search.toLowerCase()))),
   // eslint-disable-next-line react-hooks/exhaustive-deps
   [entries, activeTab, journal, period, search]);
   const sel = useSelection<Entry>(rows, entryId);
@@ -161,8 +174,8 @@ export default function GLTransactions() {
     t.id === "manual" ? e.source === "manual" : t.id === "reversal" ? e.source === "reversal" : !["manual", "reversal"].includes(e.source)).length])), [entries]);
 
   const exporter = (f: ExportFormat = "csv") => exportTable(f, rows.map((e) => ({
-    piece: e.piece_number ?? e.entry_number, date: e.entry_date, journal: e.journal_code ?? "", origine: ORIGINES[e.source] ?? e.source,
-    libelle: e.description ?? "", debit: sum(e, "debit"), credit: sum(e, "credit"), statut: STATUTS[e.status] ?? e.status, lot: e.batch?.batch_number ?? "",
+    piece: e.piece_number ?? e.entry_number, date: e.entry_date, journal: e.journal_code ?? "", origine: sourceLabel(e.source),
+    libelle: e.description ?? "", debit: sum(e, "debit"), credit: sum(e, "credit"), statut: statusLabel(e.status), lot: e.batch?.batch_number ?? "",
   })), [{ key: "piece", header: "N° pièce" }, { key: "date", header: "Date" }, { key: "journal", header: "Journal" },
     { key: "origine", header: "Origine" }, { key: "libelle", header: "Libellé" }, { key: "debit", header: "Débit" },
     { key: "credit", header: "Crédit" }, { key: "statut", header: "Statut" }, { key: "lot", header: "Lot" }], "ecritures-grand-livre");
@@ -170,20 +183,21 @@ export default function GLTransactions() {
   return (
     <PageShell>
       <Breadcrumb items={[{ label: "Finance" }, { label: "Grand livre", href: "/journal" }, { label: "Transactions" }]} />
+      <PageHeader title="Transactions du grand livre" />
       <GuidanceBanner title="Transactions du grand livre"
         description="Écritures comptabilisées depuis les livres auxiliaires (ventes, achats, banque, paie, stock), écritures manuelles et contre-passations, avec leur journal, leur numéro de pièce et leur lot. Cliquez une écriture pour voir ses lignes." />
 
       {(
-        <>
-          <div className="flex gap-1 border-b border-border mt-4">
+        <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as typeof activeTab)} className="min-w-0">
+          <TabsList aria-label="Origines des écritures" className="max-w-full overflow-x-auto">
             {tabs.map((t) => (
-              <button key={t.id} onClick={() => setActiveTab(t.id)}
+              <TabsTrigger value={t.id} key={t.id}
                 className={cn("flex items-center gap-1.5 px-3 py-2 text-xs font-medium border-b-2 transition-colors",
                   activeTab === t.id ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground")}>
                 <t.icon className="w-3.5 h-3.5" />{t.label} <span className="text-muted-foreground">({counts[t.id] ?? 0})</span>
-              </button>
+              </TabsTrigger>
             ))}
-          </div>
+          </TabsList><TabsContent value={activeTab} className="space-y-3">
           <div className="flex flex-wrap items-center gap-2 mt-3">
             <div className="relative">
               <Search className="w-3.5 h-3.5 absolute left-2 top-2 text-muted-foreground" />
@@ -191,16 +205,36 @@ export default function GLTransactions() {
             </div>
             <select aria-label="Journal" className="h-8 px-2 rounded-md border border-input bg-background text-xs" value={journal} onChange={(e) => setJournal(e.target.value)}>
               <option value="">Tous les journaux</option>
-              {Object.entries(JOURNAUX).map(([c, l]) => <option key={c} value={c}>{c} — {l}</option>)}
+              {journals.map((j) => <option key={j.code} value={j.code}>{j.code} — {j.label}</option>)}
             </select>
             <Input aria-label="Période" type="month" className="h-8 text-xs w-40" value={period} onChange={(e) => setPeriod(e.target.value)} />
+            <DocumentPrintButtons testId="gl-journal-print" disabled={rows.length === 0} build={() => {
+              const docs = [...rows].sort((a, b) => a.entry_date.localeCompare(b.entry_date) || (a.piece_number ?? "").localeCompare(b.piece_number ?? ""));
+              const debit = docs.reduce((t, e) => t + sum(e, "debit"), 0);
+              const credit = docs.reduce((t, e) => t + sum(e, "credit"), 0);
+              const titre = journal ? `Journal ${journalLabel(journal, journals)}` : "Livre-journal";
+              return {
+                title: titre, fileName: `journal-${journal || "general"}-${period || "toutes-periodes"}`, currency, amountInWords: false, orientation: "landscape",
+                subtitle: `${period ? `Période ${period}` : "Toutes périodes"} — ${docs.length} pièce(s) — montants en ${currency}`,
+                draft: docs.some((e) => e.status === "draft"),
+                header: [["Journal", journal ? journalLabel(journal, journals) : "Tous les journaux"], ["Période", period || "Toutes"],
+                  ["Du", dateFr(docs[0]?.entry_date ?? "") || "—"], ["Au", dateFr(docs.at(-1)?.entry_date ?? "") || "—"]],
+                columns: [{ label: "Date" }, { label: "Pièce" }, { label: "Jl" }, { label: "Compte" }, { label: "Libellé" },
+                  { label: "Débit", align: "right" }, { label: "Crédit", align: "right" }],
+                rows: docs.flatMap((e) => e.lines.map((l) => [e.entry_date, e.piece_number ?? e.entry_number, e.journal_code ?? "",
+                  `${l.account?.code ?? ""} ${l.account?.name ?? ""}`.trim(), l.description ?? e.description ?? "",
+                  Number(l.debit) ? fmt(Number(l.debit)) : "", Number(l.credit) ? fmt(Number(l.credit)) : ""])),
+                footer: [["Total débit", fmt(debit)], ["Total crédit", fmt(credit)], ["Écart", fmt(debit - credit), true]],
+                signatures: printSignatures(settings, "entry"),
+              };
+            }} />
             <ExportMenu variant="outline" size="sm" className="h-8 text-xs gap-1 ml-auto" data-testid="btn-export-csv" onPick={(f) => void exporter(f)}>
               <Download className="w-3.5 h-3.5" /> Exporter
             </ExportMenu>
           </div>
           <div className="mt-3 rounded-md border border-border overflow-x-auto">
             <GLBulkBar sel={sel} />
-            <table className="w-full text-xs">
+            <Table aria-label="Écritures du grand livre" className="w-full text-xs">
               <thead className="bg-muted/30 text-muted-foreground">
                 <tr>
                   <SelectAllHead sel={sel} pageIds={rows.map((e) => e.id)} label="Sélectionner toutes les écritures" />
@@ -219,22 +253,22 @@ export default function GLTransactions() {
                 ) : rows.map((e) => (
                   <tr key={e.id} data-testid="gl-entry-row" className="border-t border-border cursor-pointer hover:bg-muted/40" onClick={() => setSelected(e)}>
                     <SelectCell sel={sel} id={e.id} label={`Sélectionner ${e.piece_number ?? e.entry_number}`} />
-                    <td className="p-2 font-mono text-primary">{e.piece_number ?? e.entry_number}</td>
+                    <td className="p-2 font-mono text-primary"><Button type="button" variant="link" className="h-auto min-h-11 max-w-full justify-start whitespace-normal p-0 text-left md:min-h-0 md:whitespace-nowrap" onClick={(event) => { event.stopPropagation(); setSelected(e); }}>{e.piece_number ?? e.entry_number}</Button></td>
                     <td className="p-2 tabular-nums">{e.entry_date}</td>
                     <td className="p-2">{e.journal_code ?? "—"}</td>
-                    <td className="p-2">{ORIGINES[e.source] ?? e.source}</td>
+                    <td className="p-2">{sourceLabel(e.source)}</td>
                     <td className="p-2 truncate max-w-[22rem]">{e.description}</td>
                     <td className="p-2 text-right tabular-nums">{fmt(sum(e, "debit"))}</td>
                     <td className="p-2 text-right tabular-nums">{fmt(sum(e, "credit"))}</td>
-                    <td className="p-2"><StatusBadge status={e.status === "posted" ? "success" : e.status === "reversed" ? "warning" : "info"} label={STATUTS[e.status] ?? e.status} /></td>
+                    <td className="p-2"><StatusBadge status={e.status === "posted" ? "success" : e.status === "reversed" ? "warning" : "info"} label={statusLabel(e.status)} /></td>
                     <td className="p-2 font-mono text-muted-foreground">{e.batch?.batch_number ?? "—"}</td>
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </Table>
           </div>
           <p className="text-[11px] text-muted-foreground mt-2">Écritures récurrentes : non disponibles à ce jour (aucun modèle n'est géré par la base).</p>
-        </>
+        </TabsContent></Tabs>
       )}
       <EntryDialog entry={selected} onClose={() => setSelected(null)} />
     </PageShell>

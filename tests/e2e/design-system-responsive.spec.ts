@@ -93,7 +93,7 @@ test("les listes d'onglets repliables gardent leur hauteur intrinsèque sur tabl
   expect(geometry.contentHeight).toBeLessThanOrEqual(geometry.height + 1);
 });
 
-test("la densité compacte des lignes reste stable entre téléphone et bureau", async ({ page }) => {
+test("les lignes gardent une cible tactile sur téléphone et une densité compacte au bureau", async ({ page }) => {
   await page.goto("/procurement/transactions");
   await page.getByRole("button", { name: "Nouvelle demande", exact: true }).click();
   const button = page.getByTestId("btn-add-doc-line");
@@ -103,9 +103,9 @@ test("la densité compacte des lignes reste stable entre téléphone et bureau",
     // La hauteur de mise en page n'est pas affectée par le zoom d'entrée du dialogue.
     heights.push(await button.evaluate(element => (element as HTMLElement).offsetHeight));
   }
-  expect(heights[0]).toBeGreaterThanOrEqual(24);
-  expect(heights[0]).toBeLessThanOrEqual(32);
-  expect(heights[1]).toBe(heights[0]);
+  expect(heights[0]).toBeGreaterThanOrEqual(44);
+  expect(heights[1]).toBeGreaterThanOrEqual(24);
+  expect(heights[1]).toBeLessThanOrEqual(32);
 });
 
 test("le menu réduit retire ses commandes invisibles de la tabulation au bureau", async ({ page }) => {

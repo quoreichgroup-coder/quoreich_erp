@@ -20,7 +20,7 @@ test("Treasury close — Enter key on invalid period blocks the RPC", async ({ p
   });
 
   await page.goto(`${BASE}/treasury/control`, { waitUntil: "domcontentloaded" });
-  await page.getByRole("button", { name: /Clôture de période/i }).click();
+  await page.getByRole("tab", { name: /Clôture de période/i }).click();
 
   const input = page.getByTestId("treasury-close-period");
   await input.fill("2025-13");

@@ -25,6 +25,7 @@ describe("catalogue des articles", () => {
         eq: (column: string, value: string) => { where(column, value); return query; },
         order: () => query,
         limit: () => query,
+        retry: () => query,
         gt: (column: string, value: string) => { after(column, value); return query; },
         abortSignal: () => Promise.resolve({ data: result, error: null }),
       };

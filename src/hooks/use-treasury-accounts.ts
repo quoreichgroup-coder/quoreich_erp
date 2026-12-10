@@ -51,6 +51,14 @@ export function useSaveTreasuryAccount() {
   });
 }
 
+/** Activation / désactivation d'un compte (action groupée) ; la base garde ses contrôles (droit, compte utilisé). */
+export async function setTreasuryAccountActive(id: string, active: boolean): Promise<void> {
+  if (isApiEnabled()) { await apiPatch(`/api/v1/treasury/accounts/${id}`, { is_active: active }); return; }
+  const { data, error } = await db.from("bank_accounts").update({ is_active: active }).eq("id", id).select("id");
+  if (error) throw error;
+  if (!data?.length) throw new Error("Refusé : droit « Gérer les comptes de trésorerie » requis.");
+}
+
 const rpc = async (name: string, args: Record<string, unknown>) => {
   if (isApiEnabled()) return apiPost<any>(`/api/v1/treasury/actions/${name}`, args);
   const { data, error } = await db.rpc(name, args);

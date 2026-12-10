@@ -1,0 +1,121 @@
+import { useId, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { useTenantId } from "@/hooks/use-tenant";
+import { useMyAccess } from "@/hooks/use-my-access";
+import { useTenantCurrency } from "@/hooks/use-tenant-currency";
+import { useGlTransferWorkflow, type TransferModule, type TransferPreview, type TransferSettings } from "@/hooks/use-gl-transfer";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+
+const message = (error: unknown) => error && typeof error === "object" && "message" in error && typeof error.message === "string" ? error.message : String(error);
+
+export function GlTransferModulePanel() {
+  const { t } = useTranslation(["modules", "common"]);
+  const [module, setModule] = useState<TransferModule>("AP");
+  const modules: [TransferModule, string][] = [["AP", "AP"], ["AR", "AR"], ["PURCHASING", "Procurement"], ["INVENTORY", "Inventory"], ["TREASURY", "Treasury"], ["EXPENSES", "Expenses"], ["PAYROLL", "HR"], ["ASSETS", "FixedAssets"]];
+  return <div className="flex min-w-0 flex-col gap-3">
+    <Select value={module} onValueChange={(value) => setModule(value as TransferModule)}>
+      <SelectTrigger aria-label={t("common:glTransfer.module")} className="sm:max-w-sm"><SelectValue /></SelectTrigger>
+      <SelectContent><SelectGroup>{modules.map(([code, key]) => <SelectItem key={code} value={code}>{t(`modules:catalog.${key}.label`)}</SelectItem>)}</SelectGroup></SelectContent>
+    </Select>
+    <GlTransferPanel module={module} />
+  </div>;
+}
+
+/** Tenant key resets drafts, errors and simulations immediately on company/module change. */
+export function GlTransferPanel({ module }: { module: TransferModule }) {
+  const { data: tenantId } = useTenantId();
+  return <TransferContent key={`${tenantId}:${module}`} module={module} />;
+}
+
+function TransferContent({ module }: { module: TransferModule }) {
+  const { t, i18n } = useTranslation("common");
+  const workflow = useGlTransferWorkflow(module);
+  const { data: access } = useMyAccess();
+  const currency = useTenantCurrency();
+  const [to, setTo] = useState(() => new Date().toISOString().slice(0, 10));
+  const [preview, setPreview] = useState<TransferPreview | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<string | null>(null);
+  const trigger = useRef<HTMLButtonElement | null>(null);
+  const inFlight = useRef(false);
+  const dateId = useId();
+  const fmt = (n: number) => Number(n).toLocaleString(i18n.language, { maximumFractionDigits: 2 });
+  const busy = workflow.simulate.isPending || workflow.transfer.isPending || workflow.save.isPending;
+  const run = async (action: () => Promise<void>) => {
+    if (inFlight.current) return;
+    inFlight.current = true; setError(null); setResult(null);
+    try { await action(); } catch (err) { setError(message(err)); } finally { inFlight.current = false; }
+  };
+  if (!access?.permissions.includes("accounting.transfer")) return <p className="text-sm text-muted-foreground">{t("glTransfer.denied")}</p>;
+  return <Card data-testid={`gl-transfer-${module}`}>
+    <CardHeader><CardTitle>{t("glTransfer.title")}</CardTitle><CardDescription>{t("glTransfer.description")}</CardDescription></CardHeader>
+    <CardContent className="flex min-w-0 flex-col gap-4">
+      {workflow.settings.error ? <Alert variant="destructive"><AlertDescription>{message(workflow.settings.error)} <Button variant="outline" onClick={() => void workflow.settings.refetch()}>{t("glTransfer.retry")}</Button></AlertDescription></Alert>
+        : workflow.settings.data ? <SettingsForm key={JSON.stringify(workflow.settings.data)} values={workflow.settings.data} disabled={busy}
+          onSave={(values) => void run(async () => { await workflow.save.mutateAsync(values); setPreview(null); setResult(t("glTransfer.saved")); })} />
+          : <p role="status">{t("glTransfer.loading")}</p>}
+      {workflow.settings.data && <div className="flex flex-wrap items-end gap-3">
+        <div className="flex min-w-0 flex-col gap-2"><Label htmlFor={dateId}>{t("glTransfer.until")}</Label><Input id={dateId} type="date" value={to} disabled={busy} onChange={(event) => { setTo(event.target.value); setPreview(null); }} /></div>
+        <Button ref={trigger} variant="outline" disabled={busy || !/^\d{4}-\d{2}-\d{2}$/.test(to)} onClick={() => void run(async () => { setPreview(await workflow.simulate.mutateAsync(to)); })}>{t("glTransfer.simulate")}</Button>
+      </div>}
+      {error && !preview && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
+      {result && <p role="status">{result}</p>}
+      <Dialog open={Boolean(preview)} onOpenChange={(open) => { if (!open && !busy) { setPreview(null); setError(null); } }}>
+        <DialogContent returnFocusRef={trigger} className="sm:max-w-4xl" onEscapeKeyDown={(event) => { if (busy) event.preventDefault(); }} onPointerDownOutside={(event) => { if (busy) event.preventDefault(); }}>
+          <DialogHeader><DialogTitle>{t("glTransfer.previewTitle")}</DialogTitle><DialogDescription>{t("glTransfer.previewDescription", { count: preview?.entry_count ?? 0, currency, date: preview?.to })}</DialogDescription></DialogHeader>
+          {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
+          <div className="max-h-[55vh] min-w-0 overflow-auto">
+            <Table aria-label={t("glTransfer.previewTitle")} mobileColumns={[
+              { label: t("glTransfer.period") }, { label: t("glTransfer.journal") },
+              { label: t("glTransfer.account"), kind: "primary", wide: true }, { label: t("glTransfer.analytics"), wide: true },
+              { label: t("glTransfer.debit") }, { label: t("glTransfer.credit") },
+            ]}><TableHeader><TableRow>
+              {["period", "journal", "account", "analytics", "debit", "credit"].map((key) => <TableHead key={key} className="p-2">{t(`glTransfer.${key}`)}</TableHead>)}
+            </TableRow></TableHeader><TableBody>{preview?.rows.map((row, index) => <TableRow key={index}>
+              <TableCell className="p-2">{row.period}</TableCell><TableCell className="p-2">{row.journal_code}</TableCell><TableCell className="p-2">{row.account_code} · {row.account_name}</TableCell>
+              <TableCell className="p-2">{[row.cost_center, row.department, row.project, ...(row.analytics ?? []).map((a) => `${a.axis_label}: ${a.value_label}`)].filter(Boolean).join(" · ") || "—"}</TableCell>
+              <TableCell className="p-2 tabular-nums">{fmt(row.debit)}</TableCell><TableCell className="p-2 tabular-nums">{fmt(row.credit)}</TableCell>
+            </TableRow>)}</TableBody><TableFooter><TableRow><TableHead className="p-2" colSpan={4}>{t("glTransfer.total")}</TableHead>
+              <TableCell className="p-2 tabular-nums"><span className="md:sr-only">{t("glTransfer.debit")} : </span>{fmt(preview?.rows.reduce((s, r) => s + Number(r.debit), 0) ?? 0)}</TableCell>
+              <TableCell className="p-2 tabular-nums"><span className="md:sr-only">{t("glTransfer.credit")} : </span>{fmt(preview?.rows.reduce((s, r) => s + Number(r.credit), 0) ?? 0)}</TableCell></TableRow></TableFooter></Table>
+            {preview?.entry_count === 0 && <p className="p-3">{t("glTransfer.empty")}</p>}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" disabled={busy} onClick={() => { setPreview(null); setError(null); }}>{t("glTransfer.cancel")}</Button>
+            {error && <Button variant="outline" disabled={busy} onClick={() => void run(async () => setPreview(await workflow.simulate.mutateAsync(to)))}>{t("glTransfer.resimulate")}</Button>}
+            <Button disabled={busy || !preview?.entry_count || Boolean(error)} onClick={() => void run(async () => {
+              if (!preview) return;
+              const posted = await workflow.transfer.mutateAsync({ to: preview.to, token: preview.token });
+              setPreview(null); setResult(t("glTransfer.completed", { count: posted.posted + posted.grouped }));
+            })}>{t("glTransfer.confirm")}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </CardContent>
+  </Card>;
+}
+
+function SettingsForm({ values, disabled, onSave }: { values: TransferSettings; disabled: boolean; onSave: (values: TransferSettings) => void }) {
+  const { t } = useTranslation("common");
+  const [draft, setDraft] = useState(values);
+  const id = useId();
+  return <form className="flex flex-col gap-3" onSubmit={(event) => { event.preventDefault(); onSave(draft); }}>
+    <div className="grid min-w-0 gap-3 sm:grid-cols-3">
+      {([ ["timing", ["on_post", "on_request"]], ["batch_mode", ["append", "new"]], ["consolidation", ["none", "account_period", "account_period_source"]] ] as const).map(([field, choices]) =>
+        <div key={field} className="flex min-w-0 flex-col gap-2"><Label htmlFor={`${id}-${field}`}>{t(`glTransfer.${field}`)}</Label>
+          <Select disabled={disabled} value={draft[field]} onValueChange={(value) => setDraft((previous) => ({ ...previous, [field]: value }))}>
+            <SelectTrigger id={`${id}-${field}`}><SelectValue /></SelectTrigger><SelectContent><SelectGroup>{choices.map((value) => <SelectItem key={value} value={value}>{t(`glTransfer.${value}`)}</SelectItem>)}</SelectGroup></SelectContent>
+          </Select>
+        </div>)}
+    </div>
+    <p className="text-sm text-muted-foreground">{t("glTransfer.openItems")}</p>
+    <Button type="submit" variant="outline" disabled={disabled || JSON.stringify(values) === JSON.stringify(draft)} className="self-start">{t("glTransfer.save")}</Button>
+  </form>;
+}

@@ -84,6 +84,36 @@ public class HrQuery {
     }
   }
 
+  /** La base annule elle-même les enregistrements simulés ; seule la ligne du journal est conservée. */
+  @Transactional
+  @SuppressWarnings("unchecked")
+  public Map<String, Object> simulateEmployeeImport(List<Map<String, Object>> rows, String fileName) {
+    try {
+      String result = jdbc.queryForObject("SELECT public.simulate_hr_employee_import(?::jsonb, ?)::text", String.class,
+          JSON.writeValueAsString(rows), fileName);
+      return JSON.readValue(result, Map.class);
+    } catch (Exception e) {
+      if (e instanceof RuntimeException runtime) throw runtime;
+      throw new IllegalArgumentException("Simulation d'import des salariés invalide", e);
+    }
+  }
+
+  /** RLS : la société de l'appelant et un droit RH de consultation ou de gestion des salariés. */
+  @Transactional(readOnly = true)
+  @SuppressWarnings("unchecked")
+  public List<Map<String, Object>> employeeImportRuns() {
+    try {
+      String result = jdbc.queryForObject("""
+          SELECT COALESCE(jsonb_agg(to_jsonb(r) ORDER BY r.created_at DESC), '[]'::jsonb)::text FROM (
+            SELECT id, kind, file_name, row_count, ok_count, error_count, report, created_by, created_at
+              FROM public.hr_import_runs ORDER BY created_at DESC LIMIT 50) r""", String.class);
+      return JSON.readValue(result, List.class);
+    } catch (Exception e) {
+      if (e instanceof RuntimeException runtime) throw runtime;
+      throw new IllegalStateException("Journal des imports illisible", e);
+    }
+  }
+
   @Transactional
   public Map<String, Object> createEmployeeMovementsBulk(Map<String, Object> input) {
     try {
@@ -102,6 +132,20 @@ public class HrQuery {
   public List<Map<String, Object>> employeeMovements(UUID employeeId) {
     requirePermission("view_employee_history");
     return jdbc.query("SELECT * FROM public.list_employee_movements(?)", ROW, employeeId);
+  }
+
+  @Transactional(readOnly = true)
+  public List<Map<String, Object>> employeeAnalytics(UUID employeeId) {
+    return jdbc.query("SELECT axis_id, value_id FROM public.get_employee_analytics(?)", ROW, employeeId);
+  }
+
+  /** V175 : remplace la ventilation ; la base contrôle le droit, la société, une section active par axe. */
+  @Transactional
+  public List<Map<String, Object>> setEmployeeAnalytics(UUID employeeId, List<UUID> valueIds) {
+    // Littéral de tableau : les UUID sont déjà typés par Spring, aucune chaîne libre n'entre dans le SQL.
+    String values = "{" + String.join(",", (valueIds == null ? List.<UUID>of() : valueIds).stream().map(UUID::toString).toList()) + "}";
+    jdbc.query("SELECT public.set_employee_analytics(?, ?::uuid[])", rs -> {}, employeeId, values);
+    return employeeAnalytics(employeeId);
   }
 
   @Transactional(readOnly = true)
@@ -126,6 +170,40 @@ public class HrQuery {
   @Transactional(readOnly = true)
   public List<Map<String, Object>> payrollComponents(boolean includeInactive) {
     return jdbc.query("SELECT * FROM public.list_hr_payroll_components(?)", ROW, includeInactive);
+  }
+
+  /** V184 : déclaration sociale et fiscale d'une période AAAA-MM. */
+  @Transactional(readOnly = true)
+  public String payrollDeclaration(String period) {
+    return jdbc.queryForObject("SELECT public.payroll_declaration(?)::text", String.class, period);
+  }
+
+  /** V183 : solde du net à payer par salarié à une date. */
+  @Transactional(readOnly = true)
+  public String payrollEmployeePayableBalances(java.time.LocalDate asOf) {
+    return jdbc.queryForObject("SELECT COALESCE(jsonb_agg(to_jsonb(b)), '[]'::jsonb)::text FROM public.payroll_employee_payable_balances(?) b",
+        String.class, asOf == null ? null : java.sql.Date.valueOf(asOf));
+  }
+
+  /** V182 : mois de départ des cumuls annuels (1 = année civile). */
+  @Transactional
+  public int setPayrollYtdStartMonth(int month) {
+    Integer result = jdbc.queryForObject("SELECT public.set_payroll_ytd_start_month(?)", Integer.class, month);
+    return result == null ? month : result;
+  }
+
+  /** V181 : cumuls de l'année civile du salarié jusqu'à la période du cycle (cycles approuvés / comptabilisés + ce cycle). */
+  @Transactional(readOnly = true)
+  public String payrollEmployeeYearToDate(UUID runId, UUID employeeId) {
+    return jdbc.queryForObject("SELECT public.payroll_employee_year_to_date(?, ?)::text", String.class, runId, employeeId);
+  }
+
+  /** V179 : modifications d'une rubrique, champ par champ, la plus récente d'abord (RLS : société et droit paie). */
+  @Transactional(readOnly = true)
+  public String payrollComponentHistory(UUID componentId) {
+    return jdbc.queryForObject("""
+        SELECT COALESCE(jsonb_agg(to_jsonb(h) ORDER BY h.seq DESC), '[]'::jsonb)::text
+          FROM public.hr_payroll_component_history h WHERE h.component_id = ?""", String.class, componentId);
   }
 
   @Transactional
@@ -183,7 +261,7 @@ public class HrQuery {
     List<Map<String, Object>> rows = jdbc.query(
         "SELECT tenant_id, country_code, currency_code, employee_contribution_pct, employee_contribution_cap,"
             + " employer_contribution_pct, employer_contribution_cap, income_tax_bands::text AS income_tax_bands, rules_effective_from,"
-            + " rules_reference, rules_validated_at, rules_validated_by, proration_method"
+            + " rules_reference, rules_validated_at, rules_validated_by, proration_method, ytd_start_month"
             + " FROM public.hr_payroll_settings WHERE tenant_id = public.get_user_tenant_id(auth.uid())", ROW);
     return rows.isEmpty() ? Map.of() : rows.getFirst();
   }
@@ -265,9 +343,12 @@ public class HrQuery {
     requirePermission("view_payroll");
     return jdbc.query("SELECT l.id, l.tenant_id, l.run_id, l.employee_id, l.gross, l.deductions, l.taxes,"
         + " l.net, l.employer_charges, l.department_snapshot,"
-        + " jsonb_build_object('matricule', e.matricule, 'first_name', e.first_name, 'last_name', e.last_name)::text AS employee"
+        + " jsonb_build_object('matricule', e.matricule, 'first_name', e.first_name, 'last_name', e.last_name,"
+        + " 'job_title', COALESCE(jt.job_title, e.job_title), 'hire_date', e.hire_date)::text AS employee"
         + " FROM public.payroll_lines l JOIN public.employees e ON e.id = l.employee_id"
-        + " WHERE l.run_id = ? ORDER BY l.id", ROW, runId);
+        // V185 : emploi en vigueur à la fin de la période (mouvements RH approuvés), pas la valeur du jour.
+        + " LEFT JOIN public.payroll_run_job_titles(?) jt ON jt.employee_id = l.employee_id"
+        + " WHERE l.run_id = ? ORDER BY l.id", ROW, runId, runId);
   }
 
   @Transactional

@@ -1,3 +1,5 @@
+import { Table, TableHeader, TableBody, TableHead, TableRow, TableCell } from "@/components/ui/table";
+import { PageHeader } from "@/components/PageHeader";
 import { useMemo, useState } from "react";
 import { TransactionTabsBar } from "@/components/TransactionTabsBar";
 import { PageShell } from "@/components/PageShell";
@@ -25,10 +27,11 @@ import { ExportButtons } from "@/components/ExportButtons";
 import { exportToPDF } from "@/lib/pdf-export";
 import { PayrollRunDialog } from "@/components/PayrollRunDialog";
 import { validatePayrollRunInput } from "@/lib/hr-periods";
+import { dateFr } from "@/lib/document-pdf";
 
 const STATUS_STYLES: Record<string, string> = {
   draft:    "bg-muted text-muted-foreground border-muted",
-  approved: "bg-blue-500/15 text-blue-700 border-blue-500/20",
+  approved: "bg-primary/15 text-primary border-primary/20",
   posted:   "bg-success/15 text-success border-success/20",
   reversed: "bg-destructive/10 text-destructive border-destructive/20",
 };
@@ -120,17 +123,17 @@ export default function PayrollRuns() {
       />
 
       {kpis.isError && (
-        <div role="alert" className="mb-4 flex items-center justify-between gap-3 rounded-md border border-destructive/30 bg-destructive/5 p-3 text-xs">
+        <div role="alert" className="mb-4 flex items-center justify-between gap-3 rounded-md border border-destructive/30 bg-destructive/5 p-3 text-xs flex-wrap">
           <span className="text-destructive">Les données de paie ne sont pas disponibles. Aucun total ne peut être confirmé.</span>
           <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => void kpis.refetch()}>Réessayer</Button>
         </div>
       )}
 
-      <div className="flex items-center justify-between mb-4 gap-2">
-        <h1 className="text-lg font-semibold flex items-center gap-2">
+      <div className="flex items-center justify-between mb-4 gap-2 flex-wrap">
+        <PageHeader title={<span className="inline-flex flex-wrap items-center gap-2">
           <Wallet className="w-4 h-4 text-primary" /> Cycles de paie
-        </h1>
-        <div className="flex items-center gap-2">
+        </span>} />
+        <div className="flex items-center gap-2 flex-wrap">
           <CreateRunButton open={createOpen} onOpenChange={setCreateOpen} disabled={!canCreate} tip={createTip} />
           <ExportButtons pdf={false} label="Cycles" rows={exportRows} columns={[...exportColumns]} filename={`cycles-paie-${new Date().toISOString().slice(0, 10)}`} sheetName="Cycles de paie" disabled={!canExport || kpis.isError} />
           <Button variant="outline" size="sm" className="h-8 text-xs gap-1" disabled={!canExport || filtered.length === 0 || kpis.isError} aria-label={exportTip} title={exportTip} onClick={handleExportPdf}>
@@ -158,19 +161,19 @@ export default function PayrollRuns() {
               <h2 className="text-sm font-semibold mr-auto">Cycles récents</h2>
               <div className="relative">
                 <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-3 h-3 text-muted-foreground" />
-                <Input
+                <Input aria-label="Rechercher (période, date)…"
                   value={q} onChange={(e) => setQ(e.target.value)}
                   placeholder="Rechercher (période, date)…"
-                  className="h-8 text-xs pl-7 w-56"
+                  className="h-8 text-xs pl-7 w-56 max-w-full"
                 />
               </div>
-              <Input
+              <Input aria-label="Année/mois (AAAA ou AAAA-MM)"
                 value={periodFilter} onChange={(e) => setPeriodFilter(e.target.value)}
                 placeholder="Année/mois (AAAA ou AAAA-MM)"
-                className="h-8 text-xs w-44"
+                className="h-8 text-xs w-44 max-w-full"
               />
               <Select value={status} onValueChange={setStatus}>
-                <SelectTrigger className="h-8 text-xs w-36"><SelectValue /></SelectTrigger>
+                <SelectTrigger aria-label="Filtrer les cycles de paie par statut" className="h-8 text-xs w-36 max-w-full"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">Tous statuts</SelectItem>
                   <SelectItem value="draft">Brouillon</SelectItem>
@@ -188,9 +191,9 @@ export default function PayrollRuns() {
               {filtered.length} / {kpis.runs.length} cycle(s)
             </div>
             <div className="overflow-auto">
-              <table className="w-full text-xs">
-                <thead>
-                  <tr className="border-b border-border bg-muted/30">
+              <Table aria-label="Cycles de paie" mobileColumns={[{ label: "Période", kind: "primary", sortable: true }, { label: "Date de paie", sortable: true }, { label: "Employés", sortable: true }, { label: "Brut", sortable: true }, { label: "Net", sortable: true }, { label: "Statut", sortable: true }, { label: "Actions", kind: "actions" }]} className="w-full text-xs md:min-w-[40rem]">
+                <TableHeader>
+                  <TableRow className="border-b border-border bg-muted/30">
                     <SortTh active={sortKey === "period"} dir={sortDir} onClick={() => toggleSort("period")}>Période</SortTh>
                     <SortTh active={sortKey === "pay_date"} dir={sortDir} onClick={() => toggleSort("pay_date")}>Date paie</SortTh>
                     <SortTh active={sortKey === "employee_count"} dir={sortDir} onClick={() => toggleSort("employee_count")}>Employés</SortTh>
@@ -198,35 +201,35 @@ export default function PayrollRuns() {
                     <SortTh active={sortKey === "net_total"} dir={sortDir} onClick={() => toggleSort("net_total")} className="text-right">Net</SortTh>
                     <SortTh active={sortKey === "status"} dir={sortDir} onClick={() => toggleSort("status")}>Statut</SortTh>
                     <Th></Th>
-                  </tr>
-                </thead>
-                <tbody>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {filtered.length === 0 && (
-                    <tr><td colSpan={7} className="px-3 py-6 text-center text-muted-foreground">
+                    <TableRow><TableCell colSpan={7} className="px-3 py-6 text-center text-muted-foreground">
                       {kpis.runs.length === 0 ? "Aucun cycle enregistré" : "Aucun cycle ne correspond aux filtres"}
-                    </td></tr>
+                    </TableCell></TableRow>
                   )}
                   {filtered.map((r) => (
-                    <tr key={r.id} className="border-b border-border/50 hover:bg-muted/20">
-                      <td className="px-3 py-2 font-mono text-primary">{r.period}{r.run_kind === "regularization" && <span className="ml-1 font-sans text-[10px] text-muted-foreground">régularisation</span>}</td>
-                      <td className="px-3 py-2 font-mono text-[11px]">{r.pay_date}</td>
-                      <td className="px-3 py-2">{r.employee_count}</td>
-                      <td className="px-3 py-2 text-right font-mono">{maskAmount(perms, Number(r.gross_total))}</td>
-                      <td className="px-3 py-2 text-right font-mono">{maskAmount(perms, Number(r.net_total))}</td>
-                      <td className="px-3 py-2">
+                    <TableRow key={r.id} className="border-b border-border/50 hover:bg-muted/20">
+                      <TableCell className="px-3 py-2 font-mono text-primary">{r.period}{r.run_kind === "regularization" && <span className="ml-1 font-sans text-[10px] text-muted-foreground">régularisation</span>}</TableCell>
+                      <TableCell className="px-3 py-2 font-mono text-[11px]">{dateFr(r.pay_date ?? "")}</TableCell>
+                      <TableCell className="px-3 py-2">{r.employee_count}</TableCell>
+                      <TableCell className="px-3 py-2 text-right font-mono">{maskAmount(perms, Number(r.gross_total))}</TableCell>
+                      <TableCell className="px-3 py-2 text-right font-mono">{maskAmount(perms, Number(r.net_total))}</TableCell>
+                      <TableCell className="px-3 py-2">
                         <Badge variant="outline" className={`text-[10px] ${STATUS_STYLES[r.status] ?? STATUS_STYLES.draft}`}>
                           {STATUS_LABEL[r.status] ?? r.status}
                         </Badge>
-                      </td>
-                      <td className="px-3 py-2 text-right">
+                      </TableCell>
+                      <TableCell className="px-3 py-2 text-right">
                         <Button size="sm" variant="ghost" className="h-7 text-[11px] gap-1" onClick={() => setOpenRun(r)}>
                           <ExternalLink className="w-3 h-3" /> Ouvrir
                         </Button>
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
           </CardContent>
         </Card>
@@ -246,7 +249,7 @@ export default function PayrollRuns() {
                 <div key={r.id} className="flex items-center justify-between border border-border rounded-md px-3 py-2">
                   <div>
                     <div className="text-xs font-medium">{r.period}{r.run_kind === "regularization" ? " · régularisation" : ""}</div>
-                    <div className="text-[11px] text-muted-foreground font-mono">{r.pay_date}</div>
+                    <div className="text-[11px] text-muted-foreground font-mono">{dateFr(r.pay_date ?? "")}</div>
                   </div>
                   <Badge variant="outline" className={`text-[10px] ${STATUS_STYLES[r.status] ?? STATUS_STYLES.draft}`}>
                     {STATUS_LABEL[r.status] ?? r.status}
@@ -334,22 +337,22 @@ function Kpi({
 }
 
 function Th({ children, className = "" }: { children?: React.ReactNode; className?: string }) {
-  return <th className={`text-left px-3 py-2 font-medium text-muted-foreground uppercase tracking-wider ${className}`}>{children}</th>;
+  return <TableHead className={`h-auto text-left px-3 py-2 font-medium text-muted-foreground uppercase tracking-wider ${className}`}>{children}</TableHead>;
 }
 
 function SortTh({
   children, active, dir, onClick, className = "",
 }: { children: React.ReactNode; active: boolean; dir: "asc" | "desc"; onClick: () => void; className?: string }) {
   return (
-    <th className={`px-3 py-2 font-medium text-muted-foreground uppercase tracking-wider ${className}`}>
-      <button
+    <TableHead aria-sort={active ? (dir === "asc" ? "ascending" : "descending") : "none"} className={`h-auto px-3 py-2 font-medium text-muted-foreground uppercase tracking-wider ${className}`}>
+      <Button variant="ghost" size="sm"
         type="button" onClick={onClick}
         className={`inline-flex items-center gap-1 hover:text-foreground ${active ? "text-foreground" : ""}`}
       >
         {children}
         <ArrowUpDown className={`w-3 h-3 ${active ? "opacity-100" : "opacity-40"}`} />
         {active && <span className="text-[9px]">{dir === "asc" ? "↑" : "↓"}</span>}
-      </button>
-    </th>
+      </Button>
+    </TableHead>
   );
 }

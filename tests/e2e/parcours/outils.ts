@@ -117,3 +117,25 @@ export async function dernierToast(page: Page, attente = 8_000): Promise<string>
 }
 
 export const aujourdhui = () => new Date().toISOString().slice(0, 10);
+
+/**
+ * Confirmation demandée par l'application (`appConfirm`, boîte « Confirmer l’action ») : depuis le design system,
+ * les écrans n'ouvrent plus la fenêtre native du navigateur, donc `page.once("dialog", …)` ne voit rien.
+ * Sans boîte dans le délai (aucune confirmation nécessaire), ne fait rien.
+ */
+export async function confirmerAction(page: Page, attente = 3_000) {
+  const boite = page.getByRole("alertdialog", { name: "Confirmer l’action" });
+  if (await boite.waitFor({ state: "visible", timeout: attente }).then(() => true, () => false)) {
+    await boite.getByRole("button", { name: "Confirmer", exact: true }).click();
+    await expect(boite).toBeHidden();
+  }
+}
+
+/** Motif demandé par l'application (`appPrompt`, boîte « Compléter l’action ») : saisit la réponse et valide. */
+export async function repondreAction(page: Page, reponse: string) {
+  const boite = page.getByRole("dialog", { name: "Compléter l’action" });
+  await expect(boite).toBeVisible();
+  await boite.getByRole("textbox").fill(reponse);
+  await boite.getByRole("button", { name: "Confirmer", exact: true }).click();
+  await expect(boite).toBeHidden();
+}

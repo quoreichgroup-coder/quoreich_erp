@@ -1,3 +1,7 @@
+import { appPrompt } from "@/lib/app-dialogs";
+import { Button } from "@/components/ui/button";
+import { Table } from "@/components/ui/table";
+import { PageHeader } from "@/components/PageHeader";
 import { useEffect, useState, useMemo } from "react";
 import { PageShell } from "@/components/PageShell";
 import { exportTable, type ExportFormat } from "@/lib/table-export";
@@ -227,8 +231,8 @@ export default function ARReporting() {
     );
   };
 
-  const handleSaveTemplate = () => {
-    const name = window.prompt("Nom du modèle ?");
+  const handleSaveTemplate = async () => {
+    const name = (await appPrompt("Nom du modèle ?"));
     if (!name) return;
     saveTemplate.mutate({
       module: "ar",
@@ -267,11 +271,8 @@ export default function ARReporting() {
       />
       <GuidanceBanner message="Moteur de reporting dynamique AR — construisez des rapports personnalisés avec sélection de colonnes, filtres avancés, groupement dynamique et export PDF/Excel. Sauvegardez vos configurations en modèles réutilisables." />
 
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-lg font-semibold text-foreground">Reporting — Comptes Clients</h1>
-          <FiscalYearLabel prefix="Rapports clients" />
-        </div>
+      <div className="flex flex-wrap items-center justify-between">
+        <PageHeader title="Reporting — Comptes Clients" description={<FiscalYearLabel prefix="Rapports clients" />} />
       </div>
 
       <div className="flex flex-col lg:flex-row gap-5">
@@ -279,7 +280,7 @@ export default function ARReporting() {
         <div className="lg:w-48 shrink-0">
           <nav className="space-y-0.5">
             {navSections.map((item) => (
-              <button
+              <Button aria-pressed={activeSection === item.id} variant="ghost" type="button"
                 key={item.id}
                 onClick={() => setActiveSection(item.id)}
                 className={cn(
@@ -291,7 +292,7 @@ export default function ARReporting() {
               >
                 <item.icon className="w-3.5 h-3.5" />
                 {item.label}
-              </button>
+              </Button>
             ))}
           </nav>
         </div>
@@ -313,7 +314,7 @@ export default function ARReporting() {
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {dataSources.map((src) => (
-                    <button
+                    <Button aria-pressed={selectedSource === src.id} variant="ghost" type="button"
                       key={src.id}
                       onClick={() => setSelectedSource(src.id)}
                       className={cn(
@@ -325,7 +326,7 @@ export default function ARReporting() {
                     >
                       {src.label}
                       <span className="ml-1.5 text-[10px] text-muted-foreground">({src.fields.length} champs)</span>
-                    </button>
+                    </Button>
                   ))}
                 </div>
               </div>
@@ -339,7 +340,7 @@ export default function ARReporting() {
                     <HelpIcon text="Sélectionnez les colonnes à inclure. Les dimensions (texte) et mesures (numériques) sont différenciées par couleur." />
                   </p>
                 </div>
-                <div className="grid grid-cols-2 lg:grid-cols-3 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
                   {availableColumns.map((col) => (
                     <label
                       key={col.id}
@@ -379,9 +380,9 @@ export default function ARReporting() {
                     <HelpIcon text="Appliquez des filtres pour restreindre les données du rapport. Combinez plusieurs critères." />
                   </p>
                 </div>
-                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-                  <div>
-                    <label className="text-[11px] font-medium text-foreground block mb-1">Statut</label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                  <label>
+                    <span className="text-[11px] font-medium text-foreground block mb-1">Statut</span>
                     <select
                       value={filterStatus}
                       onChange={(e) => setFilterStatus(e.target.value)}
@@ -393,9 +394,9 @@ export default function ARReporting() {
                       <option value="overdue">Échu</option>
                       <option value="draft">Brouillon</option>
                     </select>
-                  </div>
-                  <div>
-                    <label className="text-[11px] font-medium text-foreground block mb-1">Client</label>
+                  </label>
+                  <label>
+                    <span className="text-[11px] font-medium text-foreground block mb-1">Client</span>
                     <select
                       value={filterClient}
                       onChange={(e) => setFilterClient(e.target.value)}
@@ -406,27 +407,27 @@ export default function ARReporting() {
                         <option key={c}>{c}</option>
                       ))}
                     </select>
-                  </div>
-                  <div>
-                    <label className="text-[11px] font-medium text-foreground block mb-1">Période du</label>
+                  </label>
+                  <label>
+                    <span className="text-[11px] font-medium text-foreground block mb-1">Période du</span>
                     <input
                       type="date"
                       value={filterPeriodFrom}
                       onChange={(e) => setFilterPeriodFrom(e.target.value)}
                       className="w-full h-8 px-2 rounded-md border border-input bg-background text-xs"
                     />
-                  </div>
-                  <div>
-                    <label className="text-[11px] font-medium text-foreground block mb-1">Période au</label>
+                  </label>
+                  <label>
+                    <span className="text-[11px] font-medium text-foreground block mb-1">Période au</span>
                     <input
                       type="date"
                       value={filterPeriodTo}
                       onChange={(e) => setFilterPeriodTo(e.target.value)}
                       className="w-full h-8 px-2 rounded-md border border-input bg-background text-xs"
                     />
-                  </div>
-                  <div>
-                    <label className="text-[11px] font-medium text-foreground block mb-1">Montant min</label>
+                  </label>
+                  <label>
+                    <span className="text-[11px] font-medium text-foreground block mb-1">Montant min</span>
                     <input
                       type="number"
                       placeholder="0"
@@ -434,9 +435,9 @@ export default function ARReporting() {
                       onChange={(e) => setFilterAmountMin(e.target.value)}
                       className="w-full h-8 px-2 rounded-md border border-input bg-background text-xs tabular-nums"
                     />
-                  </div>
-                  <div>
-                    <label className="text-[11px] font-medium text-foreground block mb-1">Montant max</label>
+                  </label>
+                  <label>
+                    <span className="text-[11px] font-medium text-foreground block mb-1">Montant max</span>
                     <input
                       type="number"
                       placeholder="∞"
@@ -444,21 +445,21 @@ export default function ARReporting() {
                       onChange={(e) => setFilterAmountMax(e.target.value)}
                       className="w-full h-8 px-2 rounded-md border border-input bg-background text-xs tabular-nums"
                     />
-                  </div>
-                  <div>
-                    <label className="text-[11px] font-medium text-foreground block mb-1">Devise</label>
+                  </label>
+                  <label>
+                    <span className="text-[11px] font-medium text-foreground block mb-1">Devise</span>
                     <select aria-label="Devise" value={filterCurrency} onChange={(e) => setFilterCurrency(e.target.value)} className="w-full h-8 px-2 rounded-md border border-input bg-background text-xs">
                       <option>Toutes</option>
                       {currencyOptions.map((c) => <option key={c}>{c}</option>)}
                     </select>
-                  </div>
-                  <div>
-                    <label className="text-[11px] font-medium text-foreground block mb-1">Tranche d'âge</label>
+                  </label>
+                  <label>
+                    <span className="text-[11px] font-medium text-foreground block mb-1">Tranche d'âge</span>
                     <select aria-label="Tranche d'âge" value={filterBucket} onChange={(e) => setFilterBucket(e.target.value)} className="w-full h-8 px-2 rounded-md border border-input bg-background text-xs">
                       <option>Toutes</option>
                       {AGING_BUCKETS.map((b) => <option key={b}>{b}</option>)}
                     </select>
-                  </div>
+                  </label>
                 </div>
               </div>
 
@@ -473,7 +474,7 @@ export default function ARReporting() {
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {groupingOptions.map((g) => (
-                    <button
+                    <Button aria-pressed={groupBy === g.id} variant="ghost" type="button"
                       key={g.id}
                       onClick={() => setGroupBy(g.id)}
                       className={cn(
@@ -484,31 +485,31 @@ export default function ARReporting() {
                       )}
                     >
                       {g.label}
-                    </button>
+                    </Button>
                   ))}
                 </div>
               </div>
 
               {/* Actions Bar */}
               <div className="flex items-center gap-2 flex-wrap">
-                <button onClick={handleSaveTemplate} disabled={saveTemplate.isPending} className="btn-outline h-8 px-3 text-xs flex items-center gap-1.5">
+                <Button variant="outline" type="button" onClick={handleSaveTemplate} disabled={saveTemplate.isPending} className="h-8 px-3 text-xs flex items-center gap-1.5">
                   <Save className="w-3.5 h-3.5" /> Sauvegarder modèle
-                </button>
-                <button onClick={() => exportPreview("pdf")} disabled={previewRows.length === 0} className="btn-outline h-8 px-3 text-xs flex items-center gap-1.5">
+                </Button>
+                <Button variant="outline" type="button" onClick={() => exportPreview("pdf")} disabled={previewRows.length === 0} className="h-8 px-3 text-xs flex items-center gap-1.5">
                   <Download className="w-3.5 h-3.5" /> Exporter (PDF)
-                </button>
-                <button onClick={() => exportPreview("xlsx")} disabled={previewRows.length === 0} className="btn-outline h-8 px-3 text-xs flex items-center gap-1.5">
+                </Button>
+                <Button variant="outline" type="button" onClick={() => exportPreview("xlsx")} disabled={previewRows.length === 0} className="h-8 px-3 text-xs flex items-center gap-1.5">
                   <Download className="w-3.5 h-3.5" /> Exporter (Excel)
-                </button>
-                <button onClick={() => exportPreview("csv")} disabled={previewRows.length === 0} className="btn-outline h-8 px-3 text-xs flex items-center gap-1.5">
+                </Button>
+                <Button variant="outline" type="button" onClick={() => exportPreview("csv")} disabled={previewRows.length === 0} className="h-8 px-3 text-xs flex items-center gap-1.5">
                   <Printer className="w-3.5 h-3.5" /> Exporter (CSV)
-                </button>
+                </Button>
               </div>
 
               {/* Preview Table */}
               {showPreview && (
                 <div className="card-elevated overflow-hidden">
-                  <div className="px-4 py-3 border-b border-border flex items-center justify-between">
+                  <div className="px-4 py-3 border-b border-border flex flex-wrap items-center justify-between">
                     <div>
                       <p className="text-xs font-medium text-foreground">Aperçu du rapport</p>
                       <p className="text-[10px] text-muted-foreground">
@@ -518,7 +519,7 @@ export default function ARReporting() {
                     <span className="text-[10px] text-muted-foreground">{previewRows.length} lignes</span>
                   </div>
                   <div className="overflow-x-auto">
-                    <table className="data-table">
+                    <Table aria-label="ARReporting" className="data-table">
                       <thead>
                         <tr>
                           {selectedColumns.includes("client") && <th>Client</th>}
@@ -569,7 +570,7 @@ export default function ARReporting() {
                           {selectedColumns.includes("aging_bucket") && <td />}
                         </tr>
                       </tfoot>
-                    </table>
+                    </Table>
                   </div>
                 </div>
               )}
@@ -649,15 +650,15 @@ export default function ARReporting() {
           {/* ════════════ TEMPLATES ════════════ */}
           {activeSection === "templates" && (
             <div className="card-elevated overflow-hidden">
-              <div className="px-4 py-3 border-b border-border flex items-center justify-between">
+              <div className="px-4 py-3 border-b border-border flex flex-wrap items-center justify-between">
                 <div className="flex items-center gap-1.5">
                   <h3 className="text-sm font-medium text-foreground">Modèles de rapports sauvegardés</h3>
                   <HelpIcon text="Modèles réutilisables. Cliquez pour charger un modèle dans le Report Builder." />
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <div className="relative">
                     <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
-                    <input
+                    <input aria-label="Rechercher..."
                       type="text"
                       placeholder="Rechercher..."
                       value={searchTemplates}
@@ -665,13 +666,13 @@ export default function ARReporting() {
                       className="h-8 pl-8 pr-3 w-48 rounded-md border border-input bg-background text-xs focus:outline-none focus:ring-1 focus:ring-ring"
                     />
                   </div>
-                  <button onClick={() => setActiveSection("builder")} className="btn-primary h-7 px-3 text-[11px] flex items-center gap-1">
+                  <Button variant="default" type="button" onClick={() => setActiveSection("builder")} className="h-7 px-3 text-[11px] flex items-center gap-1">
                     <Plus className="w-3 h-3" /> Nouveau modèle
-                  </button>
+                  </Button>
                 </div>
               </div>
               <div className="overflow-x-auto">
-                <table className="data-table">
+                <Table aria-label="Modèles de rapports sauvegardés" className="data-table">
                   <thead>
                     <tr>
                       <th>Nom du modèle</th>
@@ -699,12 +700,12 @@ export default function ARReporting() {
                             <span className="text-[10px] px-2 py-0.5 rounded bg-muted text-muted-foreground">{t.permission ?? "—"}</span>
                           </td>
                           <td className="text-right">
-                            <button onClick={() => handleLoadTemplate(t)} className="p-1.5 rounded hover:bg-muted transition-colors" title="Charger">
+                            <Button aria-label="Charger" variant="ghost" type="button" onClick={() => handleLoadTemplate(t)} className="p-1.5 rounded hover:bg-muted transition-colors" title="Charger">
                               <Eye className="w-3.5 h-3.5 text-muted-foreground" />
-                            </button>
-                            <button onClick={() => deleteTemplate.mutate(t.id)} className="p-1.5 rounded hover:bg-muted transition-colors" title="Supprimer">
+                            </Button>
+                            <Button aria-label="Supprimer" variant="ghost" type="button" onClick={() => deleteTemplate.mutate(t.id)} className="p-1.5 rounded hover:bg-muted transition-colors" title="Supprimer">
                               <Trash2 className="w-3.5 h-3.5 text-muted-foreground" />
-                            </button>
+                            </Button>
                           </td>
                         </tr>
                       ))}
@@ -712,7 +713,7 @@ export default function ARReporting() {
                       <tr><td colSpan={8} className="text-center text-xs text-muted-foreground py-6">Aucun modèle sauvegardé</td></tr>
                     )}
                   </tbody>
-                </table>
+                </Table>
               </div>
             </div>
           )}
@@ -721,12 +722,12 @@ export default function ARReporting() {
           {/* ════════════ PERMISSIONS ════════════ */}
           {activeSection === "permissions" && (
             <div className="card-elevated overflow-hidden">
-              <div className="px-4 py-3 border-b border-border flex items-center gap-1.5">
+              <div className="px-4 py-3 border-b border-border flex flex-wrap items-center gap-1.5">
                 <h3 className="text-sm font-medium text-foreground">Matrice des permissions — Reporting AR</h3>
                 <HelpIcon text="Contrôlez l'accès aux rapports par rôle. Les permissions déterminent qui peut voir, créer, exporter, planifier et administrer les rapports." />
               </div>
               <div className="overflow-x-auto">
-                <table className="data-table">
+                <Table aria-label="Matrice des permissions — Reporting AR" className="data-table">
                   <thead>
                     <tr>
                       <th>Rôle</th>
@@ -744,7 +745,7 @@ export default function ARReporting() {
                       {" "}<a className="text-primary hover:underline" href="/settings?tab=roles">Paramètres → Rôles et autorisations</a>.
                     </td></tr>
                   </tbody>
-                </table>
+                </Table>
               </div>
               <div className="p-3 border-t border-border">
                 <p className="text-[10px] text-muted-foreground">

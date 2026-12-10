@@ -44,13 +44,14 @@ export type PdfExportOptions<T> = {
  */
 export async function exportToPDF<T extends Record<string, unknown>>(
   opts: PdfExportOptions<T>,
-  { throwOnError = false }: { throwOnError?: boolean } = {},
+  { throwOnError = false, signal }: { throwOnError?: boolean; signal?: AbortSignal } = {},
 ): Promise<boolean> {
   try {
-    await renderPdf(opts);
+    await renderPdf(opts, signal);
     return true;
   } catch (e) {
     if (throwOnError) throw e;
+    if (signal?.aborted) return false;
     toast.error("Impossible de générer le PDF", {
       description: e instanceof Error && e.message ? e.message : "Erreur inattendue — réessayez.",
     });
@@ -58,11 +59,14 @@ export async function exportToPDF<T extends Record<string, unknown>>(
   }
 }
 
-async function renderPdf<T extends Record<string, unknown>>(opts: PdfExportOptions<T>): Promise<void> {
+async function renderPdf<T extends Record<string, unknown>>(opts: PdfExportOptions<T>, signal?: AbortSignal): Promise<void> {
+  const stopIfAborted = () => { if (signal?.aborted) throw new Error("Export annulé"); };
+  stopIfAborted();
   const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([
     import("jspdf"),
     import("jspdf-autotable"),
   ]);
+  stopIfAborted();
 
   const doc = new jsPDF({ orientation: opts.orientation ?? "landscape", unit: "pt", format: "a4" });
   const margin = 32;
@@ -114,5 +118,6 @@ async function renderPdf<T extends Record<string, unknown>>(opts: PdfExportOptio
   }
 
   const name = opts.filename.endsWith(".pdf") ? opts.filename : `${opts.filename}.pdf`;
+  stopIfAborted();
   doc.save(name);
 }

@@ -1,3 +1,7 @@
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { appConfirm } from "@/lib/app-dialogs";
+import { Table } from "@/components/ui/table";
+import { PageHeader } from "@/components/PageHeader";
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Loader2, Plus } from "lucide-react";
@@ -45,13 +49,17 @@ export default function BudgetTransactions() {
     <PageShell>
       <Breadcrumb items={[{ label: "Comptabilité et finance" }, { label: "Budget et prévisions", href: "/budget" }, { label: "Transactions" }]} />
       <GuidanceBanner title="Budgets et contrôle budgétaire" description="Le budget approuvé de l'exercice sert au contrôle : chaque demande d'achat soumise le pré-engage, chaque commande approuvée l'engage, chaque écriture le consomme. Le disponible = budget − pré-engagé − engagé − réalisé, par compte et, si la ligne en porte une, par section analytique ; selon les paramètres, une pièce au-delà est signalée ou bloquée." />
-      <div className="flex gap-1 border-b border-border" role="tablist">
+      <PageHeader title="Budgets — Transactions" />
+      <Tabs value={tab} onValueChange={(value) => setParams({ tab: value as typeof tab })}>
+        <TabsList aria-label="Transactions budgétaires" className="mb-3">
         {([["budgets", "Budgets"], ["availability", "Engagé et disponible"]] as const).map(([v, l]) => (
-          <button key={v} role="tab" aria-selected={tab === v} onClick={() => setParams({ tab: v })}
-            className={cn("px-3 py-2 text-xs border-b-2 -mb-px", tab === v ? "border-primary text-primary font-medium" : "border-transparent text-muted-foreground hover:text-foreground")}>{l}</button>
+          <TabsTrigger key={v} value={v} className="gap-1.5">{l}</TabsTrigger>
         ))}
-      </div>
+      </TabsList>
+        <TabsContent value={tab}>
       {tab === "budgets" ? <BudgetsTab /> : <AvailabilityTab />}
+      </TabsContent>
+      </Tabs>
     </PageShell>
   );
 }
@@ -71,22 +79,22 @@ function BudgetsTab() {
   if (isPending) return <div className="flex justify-center py-10"><Loader2 className="w-5 h-5 animate-spin text-muted-foreground" /></div>;
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between flex-wrap">
         <p className="text-xs text-muted-foreground">{budgets.length} budget(s)</p>
         {can.manage && <Button size="sm" className="h-8 text-xs gap-1.5" onClick={() => setCreating(true)}><Plus className="w-3.5 h-3.5" /> Nouveau budget</Button>}
       </div>
       <div className="card-elevated overflow-x-auto">
-        <table className="w-full text-xs" data-testid="budgets">
+        <Table aria-label="Budgets" className="w-full text-xs min-w-[28rem]" data-testid="budgets">
           <thead><tr className="bg-muted/30 text-muted-foreground"><th className="text-left p-2">Budget</th><th className="text-left">Exercice</th><th className="text-left">Scénario</th><th className="text-right">Total</th><th className="text-left pl-3">État</th></tr></thead>
           <tbody>
             {budgets.length === 0 && <tr><td colSpan={5} className="p-4 text-center text-muted-foreground">Aucun budget : créez celui de l'exercice.</td></tr>}
             {budgets.map((b) => (
               <tr key={b.id} data-testid="budget-row" onClick={() => setSelected(b.id)} className={cn("border-t border-border/50 cursor-pointer hover:bg-muted/30", budget?.id === b.id && "bg-primary/5")}>
-                <td className="p-2 font-medium">{b.name}</td><td>{b.fiscal_year}</td><td>{scenarioName.get(b.scenario) ?? b.scenario}</td><td className="text-right tabular-nums">{fmt(b.total_amount)}</td>
+                <td className="p-2 font-medium"><Button type="button" variant="link" size="sm" className="h-auto justify-start whitespace-normal p-0 text-left" aria-pressed={budget?.id === b.id} onClick={(event) => { event.stopPropagation(); setSelected(b.id); }}>{b.name}</Button></td><td>{b.fiscal_year}</td><td>{scenarioName.get(b.scenario) ?? b.scenario}</td><td className="text-right tabular-nums">{fmt(b.total_amount)}</td>
                 <td className="pl-3 space-x-1"><StatusBadge status={STATUS[b.status][0]} label={STATUS[b.status][1]} />{b.is_control && <StatusBadge status="info" label="Contrôle" />}</td>
               </tr>))}
           </tbody>
-        </table>
+        </Table>
       </div>
       {budget && <BudgetDetail budget={budget} can={can} userId={user?.id ?? ""} />}
       {creating && <CreateBudgetDialog onClose={() => setCreating(false)} onCreated={(id) => { setSelected(id); setCreating(false); }} />}
@@ -104,7 +112,7 @@ function CreateBudgetDialog({ onClose, onCreated }: { onClose: () => void; onCre
       <DialogContent className="max-w-md">
         <DialogHeader><DialogTitle className="text-sm">Nouveau budget</DialogTitle><DialogDescription className="text-xs">Créé en brouillon ; saisissez ses lignes puis soumettez-le.</DialogDescription></DialogHeader>
         <div className="grid grid-cols-3 gap-3">
-          <div className="col-span-2 space-y-1.5"><Label className="text-xs" htmlFor="bg-name">Nom du budget</Label><Input id="bg-name" className="h-8 text-xs" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></div>
+          <div className="col-span-1 sm:col-span-2 space-y-1.5"><Label className="text-xs" htmlFor="bg-name">Nom du budget</Label><Input id="bg-name" className="h-8 text-xs" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></div>
           <div className="space-y-1.5"><Label className="text-xs" htmlFor="bg-year">Exercice</Label><Input id="bg-year" className="h-8 text-xs" maxLength={4} value={f.fiscal_year} onChange={(e) => setF({ ...f, fiscal_year: e.target.value })} /></div>
           <div className="col-span-3 space-y-1.5"><Label className="text-xs" htmlFor="bg-scenario">Scénario</Label>
             <select id="bg-scenario" className="w-full h-8 rounded-md border border-input bg-background px-2 text-xs" value={f.scenario} onChange={(e) => setF({ ...f, scenario: e.target.value })}>
@@ -168,7 +176,7 @@ function BudgetDetail({ budget, can, userId }: { budget: Budget; can: { manage: 
       const r = budgetImportRows(t.records, t.headers, budget.fiscal_year, true);
       if (r.missing.length) { toast.error(`Colonne(s) introuvable(s) : ${r.missing.join(", ")}. Partir du modèle de budget.`); return; }
       if (!r.rows.length) { toast.error("Aucune ligne avec un montant dans le fichier"); return; }
-      if (lines.length && !window.confirm(`Les ${lines.length} ligne(s) du budget seront remplacées par les ${r.rows.length} ligne(s) du fichier. Continuer ?`)) return;
+      if (lines.length && !(await appConfirm(`Les ${lines.length} ligne(s) du budget seront remplacées par les ${r.rows.length} ligne(s) du fichier. Continuer ?`))) return;
       importLines.mutate({ budget: budget.id, rows: r.rows });
     } catch (e) { toast.error((e as Error).message); }
   };
@@ -199,11 +207,11 @@ function BudgetDetail({ budget, can, userId }: { budget: Budget; can: { manage: 
               { key: "periode", header: "Période", width: 12 }, { key: "montant", header: "Montant", width: 16 }]} />}
           {draft && can.manage && <>
             <Button size="sm" variant="outline" className="h-8 text-xs" onClick={modele}>Modèle de budget (Excel)</Button>
-            <label className="inline-flex items-center h-8 px-3 rounded-md border border-input bg-background text-xs cursor-pointer hover:bg-muted/50">
+            <Button asChild variant="outline" size="sm"><label className="relative cursor-pointer focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2">
               {importLines.isPending ? "Import…" : "Importer le budget"}
               <input type="file" className="sr-only" accept={TABLE_FILE_ACCEPT} aria-label="Importer le budget (Excel ou CSV)"
                 onChange={(e) => { void importer(e.target.files?.[0]); e.target.value = ""; }} />
-            </label></>}
+            </label></Button></>}
           {draft && can.manage && <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => setEdit("new")}>Ajouter une ligne</Button>}
           {draft && can.manage && <Button size="sm" className="h-8 text-xs" disabled={submit.isPending || lines.length === 0} onClick={() => submit.mutate(budget.id)}>Soumettre</Button>}
           {budget.status === "submitted" && can.approve && !own && <>
@@ -212,7 +220,7 @@ function BudgetDetail({ budget, can, userId }: { budget: Budget; can: { manage: 
           {budget.status === "approved" && can.approve && <Button size="sm" variant="ghost" className="h-8 text-xs" disabled={close.isPending} onClick={() => close.mutate(budget.id)}>Clore</Button>}
         </div>
       </div>
-      <table className="w-full text-xs" data-testid="budget-lines">
+      <Table aria-label="Lignes du budget" className="w-full text-xs min-w-[28rem]" data-testid="budget-lines">
         <thead><tr className="text-muted-foreground border-b border-border"><th className="text-left p-1">Compte</th><th className="text-left">Section</th><th className="text-left">Période</th><th className="text-right">Montant</th><th /></tr></thead>
         <tbody>
           {lines.length === 0 && <tr><td colSpan={5} className="p-3 text-center text-muted-foreground">Aucune ligne.</td></tr>}
@@ -237,7 +245,7 @@ function BudgetDetail({ budget, can, userId }: { budget: Budget; can: { manage: 
               </td>
             </tr>))}
         </tbody>
-      </table>
+      </Table>
       {edit && <LineDialog budget={budget} line={edit === "new" ? null : edit} gl={gl as any[]} onClose={() => setEdit(null)} />}
       {revise && <ReviseDialog line={revise} label={byId.get(revise.gl_account_id)?.code ?? ""} onClose={() => setRevise(null)} />}
       {refusing && <ReasonDialog title="Refuser la demande de révision" action="Refuser" onClose={() => setRefusing(null)}
@@ -272,7 +280,7 @@ function LineDialog({ budget, line, gl, onClose }: { budget: Budget; line: Budge
               {axes.map((a) => <optgroup key={a.id} label={a.name}>{a.values.filter((v) => v.active).map((v) => <option key={v.id} value={v.id}>{v.code} — {v.name}</option>)}</optgroup>)}
             </select>
             <p className="text-[10px] text-muted-foreground">Une section couvre ses sous-sections ; la pièce doit tenir dans le budget général et dans celui de sa section.</p></div>}
-          <div className="col-span-2 space-y-1.5"><Label className="text-xs" htmlFor="bl-period">Période</Label>
+          <div className="col-span-1 sm:col-span-2 space-y-1.5"><Label className="text-xs" htmlFor="bl-period">Période</Label>
             <select id="bl-period" className="w-full h-8 rounded-md border border-input bg-background px-2 text-xs" value={f.period} onChange={(e) => setF({ ...f, period: e.target.value })}>
               <option value={budget.fiscal_year}>Année {budget.fiscal_year}</option>
               {MONTHS.map((m, i) => <option key={m} value={`${budget.fiscal_year}-${String(i + 1).padStart(2, "0")}`}>{m} {budget.fiscal_year}</option>)}</select></div>
@@ -297,7 +305,7 @@ function ReviseDialog({ line, label, onClose }: { line: BudgetLine; label: strin
           <DialogDescription className="text-xs">Complément ou restitution de budget : l'ancien et le nouveau montant sont conservés avec le motif.</DialogDescription></DialogHeader>
         <div className="grid grid-cols-3 gap-3">
           <div className="space-y-1.5"><Label className="text-xs" htmlFor="rv-amount">Nouveau montant</Label><Input id="rv-amount" inputMode="decimal" className="h-8 text-xs text-right" value={amount} onChange={(e) => setAmount(e.target.value)} /></div>
-          <div className="col-span-2 space-y-1.5"><Label className="text-xs" htmlFor="rv-reason">Motif</Label><Input id="rv-reason" className="h-8 text-xs" value={reason} onChange={(e) => setReason(e.target.value)} /></div>
+          <div className="col-span-1 sm:col-span-2 space-y-1.5"><Label className="text-xs" htmlFor="rv-reason">Motif</Label><Input id="rv-reason" className="h-8 text-xs" value={reason} onChange={(e) => setReason(e.target.value)} /></div>
         </div>
         <DialogFooter><Button variant="outline" size="sm" onClick={onClose}>Annuler</Button>
           <Button size="sm" disabled={!reason.trim() || revise.isPending} onClick={() => revise.mutate({ line: line.id, amount: Number(amount.replace(",", ".")), reason }, { onSuccess: onClose })}>Réviser</Button></DialogFooter>
@@ -327,8 +335,8 @@ function AvailabilityTab() {
   const total = totals(rows);
   return (
     <div className="space-y-3">
-      <div className="flex items-end gap-2">
-        <div className="space-y-1"><Label className="text-xs" htmlFor="av-year">Exercice</Label><Input id="av-year" className="h-8 text-xs w-24" maxLength={4} value={fy} onChange={(e) => setFy(e.target.value)} /></div>
+      <div className="flex items-end gap-2 flex-wrap">
+        <div className="space-y-1"><Label className="text-xs" htmlFor="av-year">Exercice</Label><Input id="av-year" className="h-8 text-xs w-24 max-w-full" maxLength={4} value={fy} onChange={(e) => setFy(e.target.value)} /></div>
         {canExport && <ExportButtons label="Exporter le suivi" filename={`suivi-budgetaire-${fy}`} sheetName="Suivi budgétaire"
           rows={rows.map((r) => ({ compte: r.account_code, intitule: r.account_name, section: r.analytic_code ? `${r.analytic_code} ${r.analytic_name}` : "Toutes", periode: periodLabel(r.period),
             budget: r.planned, preengage: r.precommitted, engage: r.committed, realise: r.actual, disponible: r.available }))}
@@ -339,7 +347,7 @@ function AvailabilityTab() {
       {error && <p className="text-xs text-destructive" role="alert">{(error as Error).message}</p>}
       {isFetching ? <Loader2 className="w-4 h-4 animate-spin" /> : (
         <div className="card-elevated overflow-x-auto">
-          <table className="w-full text-xs" data-testid="budget-availability">
+          <Table aria-label="Engagements et disponible budgétaire" className="w-full text-xs min-w-[56rem]" data-testid="budget-availability">
             <thead><tr className="bg-muted/30 text-muted-foreground"><th className="text-left p-2">Compte</th><th className="text-left">Section</th><th className="text-left">Période</th><th className="text-right">Budget</th>
               <th className="text-right">Pré-engagé</th><th className="text-right">Engagé</th><th className="text-right">Réalisé</th><th className="text-right">Disponible</th><th className="text-right pr-2">Consommé</th></tr></thead>
             <tbody>
@@ -361,7 +369,7 @@ function AvailabilityTab() {
                 <td className="text-right tabular-nums">{fmt(total.committed)}</td><td className="text-right tabular-nums">{fmt(total.actual)}</td>
                 <td className="text-right tabular-nums">{fmt(total.available)}</td><td /></tr>}
             </tbody>
-          </table>
+          </Table>
         </div>
       )}
     </div>

@@ -27,6 +27,9 @@ export class ApiHttpError extends Error {
     message: string,
     /** SQLSTATE du refus de la base, quand l'API le transmet (ex. « QG007 », « 23505 »). */
     public readonly code?: string,
+    /** Clé de traduction et paramètres publics du refus (V155), à valider par `publicError`. */
+    public readonly key?: string,
+    public readonly params?: unknown,
   ) {
     super(message);
     this.name = "ApiHttpError";
@@ -57,9 +60,13 @@ async function authorizedFetch(path: string, init: RequestInit = {}): Promise<Re
     // arrivent sans corps) : dire à l'utilisateur quoi faire, pas seulement le code.
     let message = defaultMessage(response.status);
     let code: string | undefined;
+    let key: string | undefined;
+    let params: unknown;
     try {
-      const body = (await response.json()) as { error?: string; status?: number; path?: string; code?: string };
+      const body = (await response.json()) as { error?: string; status?: number; path?: string; code?: string; key?: string; params?: unknown };
       code = body.code;
+      key = typeof body.key === "string" ? body.key : undefined;
+      params = body.params;
       // Seuls les refus rédigés par l'API ({"error": "…"}) sont affichés tels quels. Le corps
       // d'erreur par défaut de Spring ({"status", "error": "Not Found", "path"}) n'est qu'un
       // libellé HTTP en anglais : on garde le message par défaut, qui dit quoi faire.
@@ -72,13 +79,13 @@ async function authorizedFetch(path: string, init: RequestInit = {}): Promise<Re
     } catch {
       /* corps absent ou non JSON : on garde le message par défaut */
     }
-    throw new ApiHttpError(response.status, message, code);
+    throw new ApiHttpError(response.status, message, code, key, params);
   }
   return response;
 }
 
-export async function apiGet<T>(path: string): Promise<T> {
-  return (await authorizedFetch(path)).json() as Promise<T>;
+export async function apiGet<T>(path: string, options: Pick<RequestInit, "signal"> = {}): Promise<T> {
+  return (await authorizedFetch(path, options)).json() as Promise<T>;
 }
 
 export async function apiPost<T>(path: string, body: unknown): Promise<T> {
@@ -102,6 +109,11 @@ export async function apiDelete<T>(path: string): Promise<T> {
 /** Télécharge un fichier servi par l'API (un simple lien ne porte pas le jeton de session). */
 export async function apiDownloadFile(path: string, filename: string): Promise<void> {
   saveFileBlob(await (await authorizedFetch(path)).blob(), filename);
+}
+
+/** Réponse authentifiée pour lire un fichier en flux et vérifier sa taille et son intégrité. */
+export function apiGetFileResponse(path: string): Promise<Response> {
+  return authorizedFetch(path);
 }
 
 export function saveFileBlob(blob: Blob, filename: string): void {

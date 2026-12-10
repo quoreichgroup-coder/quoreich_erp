@@ -7,8 +7,8 @@ import { inventoryCampaignControl, parseInventoryCount, saveInventoryCampaignCou
   type CampaignCountEntry, type InventoryCampaignRecount } from "@/lib/inventory-campaign";
 import { InventoryCampaignSheet } from "@/components/InventoryCampaignSheet";
 
-export function InventoryCampaignRecount({ tenantId, campaignId, reference }: {
-  tenantId: string; campaignId: string; reference: string | null;
+export function InventoryCampaignRecount({ tenantId, campaignId, reference, warehouseLabel }: {
+  tenantId: string; campaignId: string; reference: string | null; warehouseLabel?: string;
 }) {
   const client = useQueryClient();
   const key = ["inventory-campaign-recount", tenantId, campaignId];
@@ -46,15 +46,15 @@ export function InventoryCampaignRecount({ tenantId, campaignId, reference }: {
     {save.isError && <p role="alert" className="text-destructive">{save.error.message}</p>}
     {save.isSuccess && <p role="status">Recomptage enregistré.</p>}
     {tasks.isSuccess && !tasks.data.lines.length && <p className="text-sm text-muted-foreground">Aucun article à recompter pour vous.</p>}
-    {!!tasks.data?.lines.length && <InventoryCampaignSheet campaignId={campaignId} reference={reference} stage="recount" items={tasks.data.lines}
+    {!!tasks.data?.lines.length && <InventoryCampaignSheet campaignId={campaignId} reference={reference} stage="recount" items={tasks.data.lines} warehouseLabel={warehouseLabel}
       disabled={tasks.isFetching || save.isPending} onImport={async (counts) => { await save.mutateAsync(counts); }} />}
     <ul className="divide-y">
       {tasks.data?.lines.map((line) => {
         const value = draft[line.item_id] ?? "";
         const quantity = parseInventoryCount(value);
-        return <li className="flex flex-wrap items-center gap-2 py-2" key={line.item_id}>
+        return <li className="grid grid-cols-1 items-center gap-2 py-2 sm:flex sm:flex-wrap" key={line.item_id}>
           <Label htmlFor={`recount-${line.item_id}`}>{line.code} — {line.name} ({line.unit})</Label>
-          <Input id={`recount-${line.item_id}`} className="w-28" inputMode="decimal" value={value}
+          <Input id={`recount-${line.item_id}`} className="w-full sm:w-28" inputMode="decimal" value={value}
             disabled={save.isPending} onChange={(event) => setDraft({ ...draft, [line.item_id]: event.target.value })} />
           <Button size="sm" variant="outline" disabled={tasks.isFetching || save.isPending || quantity === null}
             onClick={() => { if (quantity !== null) save.mutate([{ item_id: line.item_id, quantity }]); }}>

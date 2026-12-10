@@ -52,11 +52,18 @@ public final class PostgresFixture {
   public static final String ALPHA_USER = "aaaaaaaa-0000-0000-0000-000000000001";
   public static final String BETA_USER = "bbbbbbbb-0000-0000-0000-000000000002";
 
-  private static final PostgreSQLContainer CONTAINER;
+  private static final boolean EXTERNAL_TEST_FIXTURE =
+      "true".equals(System.getenv("QERP_IT_EXTERNAL_TEST_POSTGRES"));
+  private static final String FIXTURE_BASE = "jdbc:postgresql://qerp-catalog-pg-20261130:5432/";
+  private static final String BOOTSTRAP_URL;
+  private static final String RUN_ID = java.util.UUID.randomUUID().toString().substring(0, 8);
   private static final Set<String> LOADED_DATABASES = new HashSet<>();
 
   static {
-    PostgreSQLContainer container =
+    if (EXTERNAL_TEST_FIXTURE) {
+      BOOTSTRAP_URL = FIXTURE_BASE + "qerp_bootstrap";
+    } else {
+      PostgreSQLContainer container =
         new PostgreSQLContainer(DockerImageName.parse("postgres:18.6-alpine"))
             .withDatabaseName("qerp_bootstrap")
             .withUsername(ADMIN_USER)
@@ -64,9 +71,10 @@ public final class PostgresFixture {
             // Marge au-delà des 100 connexions par défaut : chaque classe d'IT garde son
             // contexte Spring en cache, donc son pool, jusqu'à la fin du lancement.
             .withCommand("postgres", "-c", "max_connections=200");
-    container.start();
-    Runtime.getRuntime().addShutdownHook(new Thread(container::stop, "qerp-postgres-stop"));
-    CONTAINER = container;
+      container.start();
+      Runtime.getRuntime().addShutdownHook(new Thread(container::stop, "qerp-postgres-stop"));
+      BOOTSTRAP_URL = container.getJdbcUrl();
+    }
     provisionApiRole();
   }
 
@@ -102,10 +110,10 @@ public final class PostgresFixture {
   }
 
   public static String urlOf(String databaseName) {
-    String base = CONTAINER.getJdbcUrl();
+    String base = BOOTSTRAP_URL;
     int query = base.indexOf('?');
     String withoutQuery = query < 0 ? base : base.substring(0, query);
-    String url = withoutQuery.substring(0, withoutQuery.lastIndexOf('/') + 1) + databaseName;
+    String url = withoutQuery.substring(0, withoutQuery.lastIndexOf('/') + 1) + fixtureName(databaseName);
     return query < 0 ? url : url + base.substring(query);
   }
 
@@ -136,6 +144,18 @@ public final class PostgresFixture {
             ON CONFLICT (user_id, role_id) DO NOTHING
           $$;
           """);
+      completeCompanyFixture(databaseName, ALPHA_TENANT, BETA_TENANT);
+    }
+  }
+
+  /** Existing business fixtures represent companies already configured before their scenario. */
+  public static void completeCompanyFixture(String databaseName, String... tenants) {
+    for (String tenant : tenants) {
+      java.util.UUID.fromString(tenant);
+      execute(urlOf(databaseName), "UPDATE public.company_setup SET status='complete',step=4 WHERE tenant_id='" + tenant + "';"
+          + "INSERT INTO public.tenant_modules(tenant_id,module_name,status,activated_at)"
+          + " SELECT '" + tenant + "',c.key,'active',now() FROM jsonb_each(public.company_module_catalog()) c"
+          + " ON CONFLICT(tenant_id,module_name) DO UPDATE SET status='active',activated_at=coalesce(tenant_modules.activated_at,now())");
     }
   }
 
@@ -195,6 +215,10 @@ public final class PostgresFixture {
   }
 
   public static void execute(String url, String sql) {
+    if (EXTERNAL_TEST_FIXTURE && !url.equals(BOOTSTRAP_URL)
+        && !url.matches(java.util.regex.Pattern.quote(FIXTURE_BASE) + "qerp_it_[a-z0-9_]+_" + RUN_ID)) {
+      throw new IllegalArgumentException("URL hors de la fixture de test");
+    }
     try (Connection connection = DriverManager.getConnection(url, ADMIN_USER, ADMIN_PASSWORD);
         Statement statement = connection.createStatement()) {
       statement.execute(sql);
@@ -206,7 +230,23 @@ public final class PostgresFixture {
   private static void createDatabase(String databaseName) {
     // Le nom vient d'une constante de test, jamais d'une entrée externe : il
     // n'est pas paramétrable (CREATE DATABASE n'accepte pas de paramètre lié).
-    execute(CONTAINER.getJdbcUrl(), "CREATE DATABASE " + databaseName);
+    execute(BOOTSTRAP_URL, "CREATE DATABASE " + fixtureName(databaseName));
+    if (EXTERNAL_TEST_FIXTURE) {
+      execute(urlOf(databaseName), """
+          DO $$ BEGIN
+            IF EXISTS (SELECT FROM pg_database WHERE datname=current_database()
+                        AND pg_has_role('qerp_api',datdba,'MEMBER')) THEN
+              RAISE EXCEPTION 'Le rôle applicatif ne doit pas posséder la base de test';
+            END IF;
+          END $$;
+          """);
+    }
+  }
+
+  private static String fixtureName(String databaseName) {
+    if (!EXTERNAL_TEST_FIXTURE) return databaseName;
+    if (!databaseName.matches("qerp_it_[a-z0-9_]{1,46}")) throw new IllegalArgumentException("Nom de base de test invalide");
+    return databaseName + "_" + RUN_ID;
   }
 
   /**
@@ -221,12 +261,15 @@ public final class PostgresFixture {
    */
   private static void provisionApiRole() {
     execute(
-        CONTAINER.getJdbcUrl(),
+        BOOTSTRAP_URL,
         """
         DO $$
         BEGIN
           IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'qerp_api') THEN
             CREATE ROLE qerp_api NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE;
+          END IF;
+          IF EXISTS (SELECT FROM pg_roles WHERE rolname='qerp_api' AND (rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb)) THEN
+            RAISE EXCEPTION 'Le rôle applicatif de test possède des privilèges incompatibles avec la RLS';
           END IF;
         END $$;
         ALTER ROLE qerp_api LOGIN PASSWORD '"""

@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { Table } from "@/components/ui/table";
+import { useId, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -23,6 +24,7 @@ import { exportToPDF } from "@/lib/pdf-export";
 const PAGE_SIZE = 15;
 
 export function BudgetRolesPanel() {
+  const designFieldId = useId();
   const { data: users = [] } = useTenantProfiles();
   const { data: rolesByUser } = useTenantBudgetRoles();
   const { data: audit = [] } = useBudgetRoleAudit();
@@ -100,7 +102,7 @@ export function BudgetRolesPanel() {
           </span>
         </div>
         <div className="overflow-auto">
-          <table className="w-full text-xs">
+          <Table aria-label="Matrice des rôles Budget" className="w-full text-xs">
             <thead>
               <tr className="border-b border-border bg-muted/50">
                 <th className="text-left px-3 py-2 font-medium text-muted-foreground uppercase tracking-wider">Action</th>
@@ -128,13 +130,13 @@ export function BudgetRolesPanel() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Table>
         </div>
       </div>
 
       {/* Assignment */}
       <div className="bg-card rounded-lg border border-border overflow-hidden">
-        <div className="px-4 py-3 border-b border-border flex items-center justify-between">
+        <div className="px-4 py-3 border-b border-border flex items-center justify-between flex-wrap">
           <div className="flex items-center gap-2">
             <Wallet className="w-4 h-4 text-primary" />
             <h3 className="text-sm font-medium text-foreground">Attribution des rôles Budget</h3>
@@ -144,7 +146,7 @@ export function BudgetRolesPanel() {
           </Button>
         </div>
 
-        <table className="w-full text-xs">
+        <Table aria-label="Attributions des rôles Budget" className="w-full text-xs">
           <thead>
             <tr className="border-b border-border bg-muted/50">
               <th className="text-left px-4 py-2 font-medium text-muted-foreground uppercase tracking-wider">Utilisateur</th>
@@ -173,7 +175,7 @@ export function BudgetRolesPanel() {
                         return (
                           <Badge key={r} variant="secondary" className={`text-[10px] gap-1 ${thisPending ? "animate-pulse" : ""}`}>
                             {ROLE_LABELS[r as BudgetRole] ?? r}
-                            <button
+                            <Button type="button" variant="ghost" size="sm"
                               disabled={isRowPending}
                               onClick={() => setPending({
                                 target_user: u.id, role: r as BudgetRole, action: "revoke",
@@ -181,7 +183,7 @@ export function BudgetRolesPanel() {
                               })}
                               className="hover:text-destructive disabled:opacity-50"
                               aria-label={`Révoquer ${ROLE_LABELS[r as BudgetRole] ?? r}`}
-                            ><X className="w-2.5 h-2.5" /></button>
+                            ><X className="w-2.5 h-2.5" /></Button>
                           </Badge>
                         );
                       })}
@@ -192,7 +194,7 @@ export function BudgetRolesPanel() {
                   </td>
                   <td className="px-4 py-2.5">
                     {available.length > 0 && (
-                      <select
+                      <select aria-label={`Attribuer un rôle à ${u.full_name || u.id}`}
                         className="h-7 text-xs rounded border border-input bg-background px-2 disabled:opacity-50"
                         defaultValue=""
                         disabled={isRowPending}
@@ -215,7 +217,7 @@ export function BudgetRolesPanel() {
               );
             })}
           </tbody>
-        </table>
+        </Table>
       </div>
 
       <Dialog open={!!pending} onOpenChange={(o) => { if (!o) { setPending(null); setComment(""); } }}>
@@ -226,8 +228,8 @@ export function BudgetRolesPanel() {
           <div className="space-y-3 text-xs">
             <p><strong>{pending?.roleLabel}</strong> → <strong>{pending?.userName || "utilisateur"}</strong></p>
             <div>
-              <Label className="text-xs">Commentaire {pending?.action === "revoke" && <span className="text-destructive">*</span>}</Label>
-              <Input value={comment} onChange={(e) => setComment(e.target.value)} placeholder="Motif / contexte (audit)" className="h-8 text-xs" />
+              <Label htmlFor={`${designFieldId}-0`} className="text-xs">Commentaire {pending?.action === "revoke" && <span className="text-destructive">*</span>}</Label>
+              <Input id={`${designFieldId}-0`} value={comment} onChange={(e) => setComment(e.target.value)} placeholder="Motif / contexte (audit)" className="h-8 text-xs" />
             </div>
             <p className="text-[11px] text-muted-foreground">
               SoD : Planificateur et Approbateur sont mutuellement exclusifs.
@@ -245,9 +247,9 @@ export function BudgetRolesPanel() {
           <DialogHeader><DialogTitle>Audit — Rôles Budget</DialogTitle></DialogHeader>
           <div className="flex flex-wrap items-end gap-2 pb-2 border-b border-border">
             <div className="space-y-1">
-              <Label className="text-[10px] uppercase text-muted-foreground">Utilisateur</Label>
+              <Label htmlFor={`${designFieldId}-1`} className="text-[10px] uppercase text-muted-foreground">Utilisateur</Label>
               <Select value={fUser} onValueChange={(v) => { setFUser(v); setPage(0); }}>
-                <SelectTrigger className="h-8 text-xs w-[180px]"><SelectValue /></SelectTrigger>
+                <SelectTrigger id={`${designFieldId}-1`} className="h-8 text-xs w-[180px] max-w-full"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">Tous</SelectItem>
                   {users.map((u) => <SelectItem key={u.id} value={u.id}>{u.full_name || u.id.slice(0, 8)}</SelectItem>)}
@@ -255,9 +257,9 @@ export function BudgetRolesPanel() {
               </Select>
             </div>
             <div className="space-y-1">
-              <Label className="text-[10px] uppercase text-muted-foreground">Action</Label>
+              <Label htmlFor={`${designFieldId}-2`} className="text-[10px] uppercase text-muted-foreground">Action</Label>
               <Select value={fAction} onValueChange={(v) => { setFAction(v); setPage(0); }}>
-                <SelectTrigger className="h-8 text-xs w-[140px]"><SelectValue /></SelectTrigger>
+                <SelectTrigger id={`${designFieldId}-2`} className="h-8 text-xs w-[140px] max-w-full"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">Toutes</SelectItem>
                   <SelectItem value="assign">Attribution</SelectItem>
@@ -266,12 +268,12 @@ export function BudgetRolesPanel() {
               </Select>
             </div>
             <div className="space-y-1">
-              <Label className="text-[10px] uppercase text-muted-foreground">Du</Label>
-              <Input type="date" value={fFrom} onChange={(e) => { setFFrom(e.target.value); setPage(0); }} className="h-8 text-xs w-[140px]" />
+              <Label htmlFor={`${designFieldId}-3`} className="text-[10px] uppercase text-muted-foreground">Du</Label>
+              <Input id={`${designFieldId}-3`} type="date" value={fFrom} onChange={(e) => { setFFrom(e.target.value); setPage(0); }} className="h-8 text-xs w-[140px] max-w-full" />
             </div>
             <div className="space-y-1">
-              <Label className="text-[10px] uppercase text-muted-foreground">Au</Label>
-              <Input type="date" value={fTo} onChange={(e) => { setFTo(e.target.value); setPage(0); }} className="h-8 text-xs w-[140px]" />
+              <Label htmlFor={`${designFieldId}-4`} className="text-[10px] uppercase text-muted-foreground">Au</Label>
+              <Input id={`${designFieldId}-4`} type="date" value={fTo} onChange={(e) => { setFTo(e.target.value); setPage(0); }} className="h-8 text-xs w-[140px] max-w-full" />
             </div>
             {activeCount > 0 && (
               <Button variant="ghost" size="sm" className="h-8 text-xs gap-1" onClick={resetFilters}>
@@ -312,7 +314,7 @@ export function BudgetRolesPanel() {
             </Button>
           </div>
           <div className="max-h-[55vh] overflow-auto">
-            <table className="w-full text-xs">
+            <Table aria-label="Historique des rôles Budget" className="w-full text-xs min-w-[28rem]">
               <thead>
                 <tr className="border-b border-border bg-muted/50">
                   <th className="text-left px-3 py-2">Date</th>
@@ -345,19 +347,19 @@ export function BudgetRolesPanel() {
                   );
                 })}
               </tbody>
-            </table>
+            </Table>
           </div>
           {filteredAudit.length > PAGE_SIZE && (
-            <div className="flex items-center justify-between pt-2 border-t border-border text-xs">
+            <div className="flex items-center justify-between pt-2 border-t border-border text-xs flex-wrap">
               <span className="text-muted-foreground">
                 {safePage * PAGE_SIZE + 1}–{Math.min((safePage + 1) * PAGE_SIZE, filteredAudit.length)} sur {filteredAudit.length}
               </span>
-              <div className="flex items-center gap-1">
-                <Button variant="ghost" size="icon" className="h-7 w-7" disabled={safePage === 0} onClick={() => setPage(safePage - 1)}>
+              <div className="flex items-center gap-1 flex-wrap">
+                <Button aria-label="Page précédente" variant="ghost" size="icon" className="h-7 w-7" disabled={safePage === 0} onClick={() => setPage(safePage - 1)}>
                   <ChevronLeft className="w-3.5 h-3.5" />
                 </Button>
                 <span className="px-2 tabular-nums">{safePage + 1} / {totalPages}</span>
-                <Button variant="ghost" size="icon" className="h-7 w-7" disabled={safePage >= totalPages - 1} onClick={() => setPage(safePage + 1)}>
+                <Button aria-label="Page suivante" variant="ghost" size="icon" className="h-7 w-7" disabled={safePage >= totalPages - 1} onClick={() => setPage(safePage + 1)}>
                   <ChevronRight className="w-3.5 h-3.5" />
                 </Button>
               </div>

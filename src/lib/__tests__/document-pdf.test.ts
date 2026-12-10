@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { montantEnLettres } from "@/lib/document-pdf";
+import { arreteEnLettres, montantEnLettres } from "@/lib/document-pdf";
 
 describe("montant arrêté en lettres", () => {
   it.each([
@@ -20,5 +20,24 @@ describe("montant arrêté en lettres", () => {
     [2000000, "deux millions"],
   ])("%d → %s", (n, attendu) => {
     expect(montantEnLettres(n)).toBe(attendu);
+  });
+});
+
+describe("montant arrêté dans la devise du document", () => {
+  it("« vingt » reste invariable devant mille", () => {
+    expect(montantEnLettres(80_000)).toBe("quatre-vingt mille");
+    expect(montantEnLettres(280_000)).toBe("deux cent quatre-vingt mille");
+  });
+  it.each([
+    [1_457_000, "XOF", "un million quatre cent cinquante-sept mille francs CFA"],
+    [1_456.49, "USD", "mille quatre cent cinquante-six dollars des États-Unis et quarante-neuf cents"],
+    [1_456.49, "EUR", "mille quatre cent cinquante-six euros et quarante-neuf centimes"],
+    [1_000, "EUR", "mille euros"],
+    [2_000_000, "XOF", "deux millions de francs CFA"],
+    [0.5, "EUR", "zéro euro et cinquante centimes"],
+    [1, "USD", "un dollar des États-Unis"],
+    [12.3, "GBP", "douze livres sterling et trente pence"],
+  ])("%d %s → %s", (n, devise, attendu) => {
+    expect(arreteEnLettres(n, devise)).toBe(attendu);
   });
 });

@@ -51,12 +51,12 @@ test("jeu de comptes client : facture sur le compte du jeu, changement refusé t
   const select = d.getByLabel("Jeu de comptes");
   await expect(select.locator("option", { hasText: code })).toHaveCount(1);
   await select.selectOption({ label: `${code} — Clients du groupe ${n}` });
-  await d.getByRole("button", { name: "Create" }).click();
+  await d.getByRole("button", { name: "Créer le client" }).click();
   await expect(d).toBeHidden();
 
   obs.etape("facture émise : créance sur le compte du jeu");
   await page.goto("/receivables/transactions");
-  await page.getByRole("button", { name: /Créer facture/ }).click();
+  await page.getByRole("button", { name: /Nouvelle facture client/ }).click();
   const fd = page.getByRole("dialog");
   await fd.locator("select").first().selectOption({ label: client });
   await fd.getByLabel("Libellé ligne 1").fill("Prestation groupe");
@@ -72,7 +72,7 @@ test("jeu de comptes client : facture sur le compte du jeu, changement refusé t
   const ecriture = detail.getByTestId("journal-entry-preview");
   await expect(ecriture, "créance au compte du jeu").toContainText(compte);
   await expect(ecriture).not.toContainText(/\b411\b/);
-  await detail.getByRole("button", { name: "Fermer", exact: true }).click();
+  await detail.getByRole("button", { name: /^Fermer( la fenêtre)?$/ }).first().click();
 
   obs.etape("jeu du client verrouillé tant que la facture est ouverte");
   obs.refusAttendu(/postes ouverts/);
@@ -81,7 +81,7 @@ test("jeu de comptes client : facture sur le compte du jeu, changement refusé t
   await page.getByRole("button", { name: `Modifier ${client}` }).click();
   const e = page.getByRole("dialog");
   await e.getByLabel("Jeu de comptes").selectOption({ label: "Comptes par défaut de la société" });
-  await e.getByRole("button", { name: "Update" }).click();
+  await e.getByRole("button", { name: "Enregistrer", exact: true }).click();
   await expect(page.locator("[data-sonner-toast]").filter({ hasText: "postes ouverts" })).toBeVisible();
 
   await obs.joindre(testInfo);

@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { Table, TableHeader, TableBody, TableHead, TableRow, TableCell } from "@/components/ui/table";
+import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -10,6 +11,8 @@ import {
   useSaveHrPayrollComponent, type HrPayrollBase, type HrPayrollComponent,
 } from "@/hooks/use-hr-data";
 import { hrErrorMessage } from "@/lib/hr-error-message";
+import { dateFr } from "@/lib/document-pdf";
+import { PayrollComponentHistoryDialog } from "@/components/PayrollComponentHistoryDialog";
 
 type Form = Omit<HrPayrollComponent, "id" | "tenant_id">;
 type Method = Form["calculation_method"];
@@ -35,6 +38,7 @@ const FORMULA_HELP = "Variables : BASE (salaire de base du mois), GROSS (gains d
   + "Exemple : ROUND(BASE / 173.33 * 1.25 * QTY, 0).";
 
 export function HrPayrollComponentsCard() {
+  const designFieldId = useId();
   const { data: access } = useMyAccess();
   const canEdit = (access?.permissions ?? []).includes("hr.manage_payroll_components");
   const { data = [], isLoading, isError, error, refetch } = useHrPayrollComponents();
@@ -44,6 +48,7 @@ export function HrPayrollComponentsCard() {
   const save = useSaveHrPayrollComponent();
   const [form, setForm] = useState<Form>(blank);
   const [editing, setEditing] = useState<string | null>(null);
+  const [historyOf, setHistoryOf] = useState<HrPayrollComponent | null>(null);
   const [trial, setTrial] = useState<string>("");
   const set = <K extends keyof Form>(key: K, value: Form[K]) => setForm((old) => ({ ...old, [key]: value }));
   const edit = (row: HrPayrollComponent) => {
@@ -99,7 +104,7 @@ export function HrPayrollComponentsCard() {
       <h2 className="text-sm font-semibold">Rubriques et éléments de rémunération</h2>
       <p className="mt-1 text-xs text-muted-foreground">Définissez les gains, retenues et charges, leur méthode de calcul, leur ordre de calcul, leurs dates d’effet et leurs comptes. Une rubrique n’utilise que des rubriques calculées avant elle (ordre plus petit). Aucune rubrique ni règle légale n’est préremplie.</p>
     </div>
-    {isError && <div role="alert" className="flex items-center justify-between rounded border border-destructive/30 p-3 text-xs text-destructive">
+    {isError && <div role="alert" className="flex items-center justify-between rounded border border-destructive/30 p-3 text-xs text-destructive flex-wrap">
       <span>Impossible de charger les rubriques{hrErrorMessage(error) ? ` : ${hrErrorMessage(error)}` : "."}</span>
       <Button size="sm" variant="outline" onClick={() => void refetch()}>Réessayer</Button>
     </div>}
@@ -124,7 +129,7 @@ export function HrPayrollComponentsCard() {
           onChange={(e) => { set("formula", e.target.value); setTrial(""); }}
           className="w-full rounded-md border border-input bg-background px-2 py-1 font-mono text-xs" />
         <p className="text-[11px] text-muted-foreground">{FORMULA_HELP}</p>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
           <Button type="button" size="sm" variant="outline" className="h-7 text-xs" disabled={!form.formula?.trim()} onClick={() => void runTrial()}>Tester la formule</Button>
           {trial && <span role="status" className="text-xs">{trial}</span>}
         </div>
@@ -136,7 +141,7 @@ export function HrPayrollComponentsCard() {
             options={[["", "Choisir…"], ["amount", "Montant"], ["percent", "% de la base"]]} />
           <Button type="button" size="sm" variant="outline" className="h-8 text-xs" onClick={() => set("scale", [...(form.scale ?? []), { up_to: null, value: 0 }])}>Ajouter une tranche</Button>
         </div>
-        {(form.scale ?? []).map((row, i) => <div key={i} className="grid max-w-xl grid-cols-[1fr_1fr_auto] items-end gap-2">
+        {(form.scale ?? []).map((row, i) => <div key={i} className="grid max-w-xl grid-cols-1 sm:grid-cols-[1fr_1fr_auto] items-end gap-2">
           <Field label={`Jusqu’à (tranche ${i + 1}, vide = au-delà)`} type="number" value={row.up_to == null ? "" : String(row.up_to)}
             onChange={(v) => set("scale", (form.scale ?? []).map((r, j) => (j === i ? { ...r, up_to: v === "" ? null : Number(v) } : r)))} />
           <Field label={form.scale_mode === "percent" ? "Taux (%)" : "Montant"} type="number" value={String(row.value)}
@@ -145,29 +150,30 @@ export function HrPayrollComponentsCard() {
         </div>)}
       </div>}
 
-      <div className="flex items-center gap-2 pt-5"><Switch checked={form.printable} onCheckedChange={(v) => set("printable", v)} disabled={isError} /><Label className="text-xs">Afficher sur bulletin</Label></div>
-      <div className="flex items-center gap-2 pt-5"><Switch checked={form.active} onCheckedChange={(v) => set("active", v)} disabled={isError} /><Label className="text-xs">Actif</Label></div>
-      <div className="flex items-center gap-2"><Switch checked={form.taxable} onCheckedChange={(v) => set("taxable", v)} disabled={isError} /><Label className="text-xs">Inclus dans la base imposable</Label></div>
-      <div className="flex items-center gap-2"><Switch checked={form.subject_employee_social} onCheckedChange={(v) => set("subject_employee_social", v)} disabled={isError} /><Label className="text-xs">Soumis à cotisation salariale</Label></div>
-      <div className="flex items-center gap-2"><Switch checked={form.subject_employer_social} onCheckedChange={(v) => set("subject_employer_social", v)} disabled={isError} /><Label className="text-xs">Soumis à cotisation employeur</Label></div>
+      <div className="flex items-center gap-2 pt-5"><Switch id={`${designFieldId}-0`} checked={form.printable} onCheckedChange={(v) => set("printable", v)} disabled={isError} /><Label htmlFor={`${designFieldId}-0`} className="text-xs">Afficher sur bulletin</Label></div>
+      <div className="flex items-center gap-2 pt-5"><Switch id={`${designFieldId}-1`} checked={form.active} onCheckedChange={(v) => set("active", v)} disabled={isError} /><Label htmlFor={`${designFieldId}-1`} className="text-xs">Actif</Label></div>
+      <div className="flex items-center gap-2"><Switch id={`${designFieldId}-2`} checked={form.taxable} onCheckedChange={(v) => set("taxable", v)} disabled={isError} /><Label htmlFor={`${designFieldId}-2`} className="text-xs">Inclus dans la base imposable</Label></div>
+      <div className="flex items-center gap-2"><Switch id={`${designFieldId}-3`} checked={form.subject_employee_social} onCheckedChange={(v) => set("subject_employee_social", v)} disabled={isError} /><Label htmlFor={`${designFieldId}-3`} className="text-xs">Soumis à cotisation salariale</Label></div>
+      <div className="flex items-center gap-2"><Switch id={`${designFieldId}-4`} checked={form.subject_employer_social} onCheckedChange={(v) => set("subject_employer_social", v)} disabled={isError} /><Label htmlFor={`${designFieldId}-4`} className="text-xs">Soumis à cotisation employeur</Label></div>
       {form.kind === "earning" && form.taxable && <>
         <Field label="Exonération : % du salaire de base (facultatif)" value={form.tax_exempt_pct == null ? "" : String(form.tax_exempt_pct)} type="number" disabled={isError} onChange={(v) => set("tax_exempt_pct", v ? Number(v) : null)} />
         <Field label="Exonération : plafond (facultatif)" value={form.tax_exempt_cap == null ? "" : String(form.tax_exempt_cap)} type="number" disabled={isError} onChange={(v) => set("tax_exempt_cap", v ? Number(v) : null)} />
       </>}
-      {method === "fixed" && <div className="flex items-center gap-2"><Switch aria-label="Proratiser selon les jours de présence" checked={!!form.prorated} onCheckedChange={(v) => set("prorated", v)} disabled={isError} /><Label className="text-xs">Proratiser selon les jours de présence</Label></div>}
-      <div className="flex gap-2 sm:col-span-2 lg:col-span-4">
+      {method === "fixed" && <div className="flex items-center gap-2"><Switch id={`${designFieldId}-5`} aria-label="Proratiser selon les jours de présence" checked={!!form.prorated} onCheckedChange={(v) => set("prorated", v)} disabled={isError} /><Label htmlFor={`${designFieldId}-5`} className="text-xs">Proratiser selon les jours de présence</Label></div>}
+      <div className="flex gap-2 sm:col-span-2 lg:col-span-4 flex-wrap">
         <Button size="sm" disabled={isError || save.isPending || !valid} onClick={submit}>{editing ? "Enregistrer" : "Ajouter la rubrique"}</Button>
         {editing && <Button size="sm" variant="outline" onClick={() => { setEditing(null); setForm(blank); setTrial(""); }}>Annuler</Button>}
       </div>
     </div>}
     {isLoading ? <p className="text-xs text-muted-foreground">Chargement…</p> : !isError && <div className="overflow-x-auto">
-      <table className="w-full text-left text-xs"><thead><tr className="border-b text-muted-foreground"><th className="p-2">Ordre</th><th className="p-2">Code / libellé</th><th className="p-2">Nature</th><th className="p-2">Calcul</th><th className="p-2">Dates d’effet</th><th className="p-2">Statut</th>{canEdit && <th className="p-2">Action</th>}</tr></thead>
-        <tbody>{[...data].sort((a, b) => (a.priority ?? 100) - (b.priority ?? 100) || a.code.localeCompare(b.code)).map((row) => <tr key={row.id} className="border-b border-border/60"><td className="p-2">{row.priority ?? 100}</td><td className="p-2"><strong>{row.code}</strong><div>{row.label}</div></td><td className="p-2">{row.kind === "earning" ? "Gain" : row.kind === "deduction" ? "Retenue" : "Charge employeur"}<div className="text-[10px] text-muted-foreground">{[row.taxable && "Imposable", row.subject_employee_social && "Cotisation salariale", row.subject_employer_social && "Cotisation employeur"].filter(Boolean).join(" · ") || "Aucune assiette"}</div></td><td className="p-2 max-w-[320px] break-words">{describe(row)}{row.cap == null ? "" : ` · plafond ${row.cap.toLocaleString("fr-FR")} ${currency}`}{row.prorated ? " · proratisé" : ""}</td><td className="p-2">{row.effective_from}{row.effective_to ? ` → ${row.effective_to}` : " → sans fin"}</td><td className="p-2"><Badge variant={row.active ? "default" : "outline"}>{row.active ? "Active" : "Inactive"}</Badge></td>{canEdit && <td className="p-2"><Button size="sm" variant="outline" onClick={() => edit(row)}>Modifier</Button></td>}</tr>)}
-          {!data.length && <tr><td colSpan={canEdit ? 7 : 6} className="p-4 text-center text-muted-foreground">Aucune rubrique configurée pour cette société.</td></tr>}
-        </tbody></table>
+      <Table aria-label="Rubriques de paie" mobileColumns={[{ label: "Ordre" }, { label: "Code / libellé", kind: "primary" }, { label: "Nature" }, { label: "Calcul", wide: true }, { label: "Dates d’effet" }, { label: "Statut" }, { label: "Action", kind: "actions" }]} className="w-full text-left text-xs md:min-w-[40rem]"><TableHeader><TableRow className="border-b text-muted-foreground"><TableHead className="h-auto p-2">Ordre</TableHead><TableHead className="h-auto p-2">Code / libellé</TableHead><TableHead className="h-auto p-2">Nature</TableHead><TableHead className="h-auto p-2">Calcul</TableHead><TableHead className="h-auto p-2">Dates d’effet</TableHead><TableHead className="h-auto p-2">Statut</TableHead><TableHead className="h-auto p-2">Action</TableHead></TableRow></TableHeader>
+        <TableBody>{[...data].sort((a, b) => (a.priority ?? 100) - (b.priority ?? 100) || a.code.localeCompare(b.code)).map((row) => <TableRow key={row.id} className="border-b border-border/60"><TableCell className="p-2">{row.priority ?? 100}</TableCell><TableCell className="p-2"><strong>{row.code}</strong><div>{row.label}</div></TableCell><TableCell className="p-2">{row.kind === "earning" ? "Gain" : row.kind === "deduction" ? "Retenue" : "Charge employeur"}<div className="text-[10px] text-muted-foreground">{[row.taxable && "Imposable", row.subject_employee_social && "Cotisation salariale", row.subject_employer_social && "Cotisation employeur"].filter(Boolean).join(" · ") || "Aucune assiette"}</div></TableCell><TableCell className="p-2 max-w-[320px] break-words">{describe(row)}{row.cap == null ? "" : ` · plafond ${row.cap.toLocaleString("fr-FR")} ${currency}`}{row.prorated ? " · proratisé" : ""}</TableCell><TableCell className="p-2">{dateFr(row.effective_from)}{row.effective_to ? ` → ${dateFr(row.effective_to)}` : " → sans fin"}</TableCell><TableCell className="p-2"><Badge variant={row.active ? "default" : "outline"}>{row.active ? "Active" : "Inactive"}</Badge></TableCell><TableCell className="p-2"><div className="flex flex-wrap gap-1">{canEdit && <Button size="sm" variant="outline" onClick={() => edit(row)}>Modifier</Button>}<Button size="sm" variant="ghost" aria-label={`Historique de la rubrique ${row.code}`} onClick={() => setHistoryOf(row)}>Historique</Button></div></TableCell></TableRow>)}
+          {!data.length && <TableRow><TableCell colSpan={canEdit ? 7 : 6} className="p-4 text-center text-muted-foreground">Aucune rubrique configurée pour cette société.</TableCell></TableRow>}
+        </TableBody></Table>
     </div>}
     {!canEdit && <p className="text-[11px] text-muted-foreground">Lecture seule : le droit « Configurer les rubriques de paie » est requis pour modifier.</p>}
     {!isError && <PayrollBasesSection canEdit={canEdit} components={data} bases={bases} />}
+    <PayrollComponentHistoryDialog component={historyOf} onClose={() => setHistoryOf(null)} />
   </section>;
 }
 
@@ -180,19 +186,19 @@ function PayrollBasesSection({ canEdit, components, bases }: { canEdit: boolean;
   return <div className="space-y-2 border-t border-border pt-4">
     <h3 className="text-xs font-semibold">Bases de calcul</h3>
     <p className="text-[11px] text-muted-foreground">Une base additionne le salaire de base (si coché) et les rubriques choisies (ex. « brut cotisable »). Une rubrique en % ou par barème peut s’appliquer à une base, et une formule peut la citer : [code].</p>
-    <table className="w-full text-left text-xs"><thead><tr className="border-b text-muted-foreground"><th className="p-2">Code</th><th className="p-2">Libellé</th><th className="p-2">Composition</th>{canEdit && <th className="p-2">Action</th>}</tr></thead>
-      <tbody>{bases.map((b) => <tr key={b.id ?? b.code} className="border-b border-border/60"><td className="p-2 font-mono">{b.code}</td><td className="p-2">{b.label}{b.active ? "" : " (inactive)"}</td>
-        <td className="p-2">{[b.include_base_salary && "Salaire de base", ...b.component_codes].filter(Boolean).join(" + ") || "—"}</td>
-        {canEdit && <td className="p-2"><Button size="sm" variant="outline" onClick={() => setForm({ ...b })}>Modifier</Button></td>}</tr>)}
-        {!bases.length && <tr><td colSpan={canEdit ? 4 : 3} className="p-3 text-center text-muted-foreground">Aucune base définie.</td></tr>}
-      </tbody></table>
+    <Table aria-label="Modèles de paie" mobileColumns={[{ label: "Code" }, { label: "Libellé", kind: "primary" }, { label: "Composition", wide: true }, { label: "Action", kind: "actions" }]} className="w-full text-left text-xs md:min-w-[28rem]"><TableHeader><TableRow className="border-b text-muted-foreground"><TableHead className="h-auto p-2">Code</TableHead><TableHead className="h-auto p-2">Libellé</TableHead><TableHead className="h-auto p-2">Composition</TableHead>{canEdit && <TableHead className="h-auto p-2">Action</TableHead>}</TableRow></TableHeader>
+      <TableBody>{bases.map((b) => <TableRow key={b.id ?? b.code} className="border-b border-border/60"><TableCell className="p-2 font-mono">{b.code}</TableCell><TableCell className="p-2">{b.label}{b.active ? "" : " (inactive)"}</TableCell>
+        <TableCell className="p-2">{[b.include_base_salary && "Salaire de base", ...b.component_codes].filter(Boolean).join(" + ") || "—"}</TableCell>
+        {canEdit && <TableCell className="p-2"><Button size="sm" variant="outline" onClick={() => setForm({ ...b })}>Modifier</Button></TableCell>}</TableRow>)}
+        {!bases.length && <TableRow><TableCell colSpan={canEdit ? 4 : 3} className="p-3 text-center text-muted-foreground">Aucune base définie.</TableCell></TableRow>}
+      </TableBody></Table>
     {canEdit && <div className="grid gap-2 rounded-md border border-border p-3 sm:grid-cols-3">
       <Field label="Code de la base" value={form.code} onChange={(v) => setForm((f) => ({ ...f, code: v.toLowerCase().replace(/[^a-z0-9._-]/g, "") }))} />
       <Field label="Libellé de la base" value={form.label} onChange={(v) => setForm((f) => ({ ...f, label: v }))} />
-      <label className="flex items-center gap-2 pt-5 text-xs"><input type="checkbox" checked={form.include_base_salary} onChange={(e) => setForm((f) => ({ ...f, include_base_salary: e.target.checked }))} />Inclure le salaire de base</label>
-      <div className="flex flex-wrap gap-3 sm:col-span-3">{components.map((c) => <label key={c.id} className="flex items-center gap-1 text-xs">
+      <label className="flex items-center gap-2 pt-5 text-xs min-h-11"><input type="checkbox" checked={form.include_base_salary} onChange={(e) => setForm((f) => ({ ...f, include_base_salary: e.target.checked }))} />Inclure le salaire de base</label>
+      <div className="flex flex-wrap gap-3 sm:col-span-3">{components.map((c) => <label key={c.id} className="flex items-center gap-1 text-xs min-h-11">
         <input type="checkbox" checked={form.component_codes.includes(c.code)} onChange={() => toggle(c.code)} />{c.code}</label>)}</div>
-      <div className="flex gap-2 sm:col-span-3">
+      <div className="flex gap-2 sm:col-span-3 flex-wrap">
         <Button size="sm" disabled={save.isPending || !form.code || !form.label.trim()} onClick={() => save.mutate(form, { onSuccess: () => setForm(empty) })}>{form.id ? "Enregistrer la base" : "Ajouter la base"}</Button>
         {form.id && <Button size="sm" variant="outline" onClick={() => setForm(empty)}>Annuler</Button>}
       </div>
@@ -201,9 +207,11 @@ function PayrollBasesSection({ canEdit, components, bases }: { canEdit: boolean;
 }
 
 function Field({ label, value, onChange, type = "text", disabled = false }: { label: string; value: string; onChange: (v: string) => void; type?: string; disabled?: boolean }) {
-  return <div className="space-y-1"><Label className="text-xs">{label}</Label><Input aria-label={label} type={type} value={value} disabled={disabled} step={type === "number" ? "0.01" : undefined} onChange={(event) => onChange(event.target.value)} className="h-8 text-xs" /></div>;
+  const designFieldId1 = useId();
+  return <div className="space-y-1"><Label htmlFor={`${designFieldId1}-6`} className="text-xs">{label}</Label><Input id={`${designFieldId1}-6`} aria-label={label} type={type} value={value} disabled={disabled} step={type === "number" ? "0.01" : undefined} onChange={(event) => onChange(event.target.value)} className="h-8 text-xs" /></div>;
 }
 
 function SelectField({ label, value, onChange, options, disabled = false }: { label: string; value: string; onChange: (v: string) => void; options: [string, string][]; disabled?: boolean }) {
-  return <div className="space-y-1"><Label className="text-xs">{label}</Label><select aria-label={label} value={value} disabled={disabled} onChange={(event) => onChange(event.target.value)} className="h-8 w-full rounded-md border border-input bg-background px-2 text-xs">{options.map(([key, text]) => <option key={key} value={key}>{text}</option>)}</select></div>;
+  const designFieldId2 = useId();
+  return <div className="space-y-1"><Label htmlFor={`${designFieldId2}-7`} className="text-xs">{label}</Label><select id={`${designFieldId2}-7`} aria-label={label} value={value} disabled={disabled} onChange={(event) => onChange(event.target.value)} className="h-8 w-full rounded-md border border-input bg-background px-2 text-xs">{options.map(([key, text]) => <option key={key} value={key}>{text}</option>)}</select></div>;
 }

@@ -1,3 +1,5 @@
+import { PageHeader } from "@/components/PageHeader";
+import { Table } from "@/components/ui/table";
 import { useState, useMemo } from "react";
 import { useRealtimeInvalidation } from "@/hooks/use-realtime-invalidation";
 import { PageShell } from "@/components/PageShell";
@@ -76,15 +78,15 @@ function GLPostingOverview() {
   return (
     <>
       <div className="bg-card rounded-lg border border-border overflow-hidden">
-        <div className="px-4 py-3 border-b border-border flex items-center justify-between">
+        <div className="px-4 py-3 border-b border-border flex items-center justify-between flex-wrap gap-3">
           <div className="flex items-center gap-2">
             <BookOpen className="w-4 h-4 text-primary" />
             <h3 className="text-sm font-medium text-foreground">Comptabilisation — vue d'ensemble</h3>
           </div>
           <div className="flex items-center gap-3">
             <div className="flex items-center gap-1.5">
-              <Clock className="w-3 h-3 text-amber-600" />
-              <span className="text-[10px] font-medium text-amber-600">{pending.length} pending</span>
+              <Clock className="w-3 h-3 text-warning" />
+              <span className="text-[10px] font-medium text-warning">{pending.length} pending</span>
             </div>
             <div className="flex items-center gap-1.5">
               <CheckCircle className="w-3 h-3 text-primary" />
@@ -96,17 +98,17 @@ function GLPostingOverview() {
                 <span className="text-[10px] font-medium text-destructive">{rejected.length} rejected</span>
               </div>
             )}
-            <Button 
-              size="sm" 
-              variant="outline" 
+            <Button
+              size="sm"
+              variant="outline"
               className="h-7 text-[10px] gap-1"
               onClick={() => setShowAudit(!showAudit)}
             >
               <History className="w-3 h-3" /> {showAudit ? "Hide Audit" : "Audit Trail"}
             </Button>
             {(pending.length + validated.length) > 0 && (
-              <Button 
-                size="sm" 
+              <Button
+                size="sm"
                 className="h-7 text-[10px] gap-1 bg-success hover:bg-success"
                 onClick={() => setPostAllConfirm(true)}
               >
@@ -116,7 +118,7 @@ function GLPostingOverview() {
           </div>
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full text-xs">
+          <Table aria-label="Tableau de bord" className="w-full text-xs">
             <thead>
               <tr className="border-b border-border bg-muted/50">
                 <th className="text-left px-4 py-2 font-medium text-muted-foreground uppercase tracking-wider">Module</th>
@@ -131,7 +133,7 @@ function GLPostingOverview() {
                   <td className="px-4 py-2 font-medium text-foreground">{m.module}</td>
                   <td className="px-4 py-2 text-center">
                     {m.pending > 0 ? (
-                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-600 font-medium">{m.pending}</span>
+                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-warning/10 text-warning font-medium">{m.pending}</span>
                     ) : <span className="text-muted-foreground">0</span>}
                   </td>
                   <td className="px-4 py-2 text-center">
@@ -143,7 +145,7 @@ function GLPostingOverview() {
               <tr className="bg-muted/30 font-medium">
                 <td className="px-4 py-2 text-foreground">Total</td>
                 <td className="px-4 py-2 text-center">
-                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-600 font-medium">{pending.length}</span>
+                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-warning/10 text-warning font-medium">{pending.length}</span>
                 </td>
                 <td className="px-4 py-2 text-center">
                   <span className="text-[10px] px-1.5 py-0.5 rounded bg-success/10 text-success font-medium">
@@ -155,14 +157,14 @@ function GLPostingOverview() {
                 </td>
               </tr>
             </tbody>
-          </table>
+          </Table>
         </div>
       </div>
 
       {/* Audit Trail Section */}
       {showAudit && (
-        <GLAuditHistory 
-          batches={allBatches} 
+        <GLAuditHistory
+          batches={allBatches}
           auditTrail={auditTrail}
           onRollback={handleRollback}
         />
@@ -179,15 +181,15 @@ function GLPostingOverview() {
             <AlertDialogDescription className="text-xs space-y-2">
               <p>Vous allez comptabiliser <span className="font-medium text-foreground">{pending.length + validated.length} batches</span> au grand livre :</p>
               <div className="bg-muted/50 rounded p-3 space-y-1.5">
-                <div className="flex justify-between">
+                <div className="flex justify-between flex-wrap gap-3">
                   <span className="text-muted-foreground">Lots en attente :</span>
                   <span className="font-medium text-foreground">{pending.length} — {fmt(pendingTotal)} XOF</span>
                 </div>
-                <div className="flex justify-between">
+                <div className="flex justify-between flex-wrap gap-3">
                   <span className="text-muted-foreground">Lots validés :</span>
                   <span className="font-medium text-foreground">{validated.length} — {fmt(validatedTotal)} XOF</span>
                 </div>
-                <div className="flex justify-between border-t border-border pt-1.5 mt-1.5">
+                <div className="flex justify-between border-t border-border pt-1.5 mt-1.5 flex-wrap gap-3">
                   <span className="font-medium text-foreground">Total:</span>
                   <span className="font-semibold text-success">{fmt(pendingTotal + validatedTotal)} XOF</span>
                 </div>
@@ -197,7 +199,7 @@ function GLPostingOverview() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel className="text-xs">Annuler</AlertDialogCancel>
-            <AlertDialogAction 
+            <AlertDialogAction
               className="text-xs bg-success hover:bg-success"
               onClick={handlePostAll}
             >
@@ -270,7 +272,7 @@ const Index = () => {
     <PageShell>
             {/* Header */}
             <div>
-              <h1 className="text-lg font-semibold text-foreground">Tableau de bord</h1>
+              <PageHeader className="mb-4" title={<>Tableau de bord</>} />
               <p className="text-xs text-muted-foreground">
                 {fiscalYear ? `Exercice ${fiscalYear.code} (${fiscalYear.start_date} → ${fiscalYear.end_date})` : "Aucun exercice en cours : définissez-le dans Paramètres → Exercices et périodes"}
               </p>
@@ -280,7 +282,7 @@ const Index = () => {
             <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3">
               {consolidatedKpis.map((kpi) => (
                 <div key={kpi.title} className="bg-card rounded-lg border border-border p-3.5">
-                  <div className="flex items-center justify-between mb-1">
+                  <div className="flex items-center justify-between mb-1 flex-wrap gap-3">
                     <span className="text-[10px] text-muted-foreground font-medium uppercase tracking-wider">{kpi.title}</span>
                     <kpi.icon className="w-3.5 h-3.5 text-muted-foreground" />
                   </div>
@@ -296,7 +298,7 @@ const Index = () => {
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
               {/* Cash Trend Chart */}
               <div className="lg:col-span-2 bg-card rounded-lg border border-border p-4">
-                <div className="flex items-center justify-between mb-3">
+                <div className="flex items-center justify-between mb-3 flex-wrap gap-3">
                   <div>
                     <h3 className="text-sm font-medium text-foreground">Trésorerie nette cumulée — 12 mois et année précédente</h3>
                     <p className="text-[11px] text-muted-foreground">Encaissements clients − paiements fournisseurs, en milliers de XOF (société courante)</p>
@@ -342,22 +344,22 @@ const Index = () => {
                     </div>
                   ))}
                 </div>
-                <button onClick={() => navigate("/alerts")} className="w-full px-4 py-2 border-t border-border text-[11px] text-primary font-medium flex items-center justify-center gap-1 hover:underline">
+                <Button variant="ghost" onClick={() => navigate("/alerts")} className="w-full px-4 py-2 border-t border-border text-[11px] text-primary font-medium flex items-center justify-center gap-1 hover:underline">
                   Toutes les alertes <ArrowRight className="w-3 h-3" />
-                </button>
+                </Button>
               </div>
             </div>
 
             {/* Sociétés accessibles */}
             <div className="bg-card rounded-lg border border-border overflow-hidden" data-testid="dashboard-entities">
-              <div className="px-4 py-3 border-b border-border flex items-center justify-between">
+              <div className="px-4 py-3 border-b border-border flex items-center justify-between flex-wrap gap-3">
                 <h3 className="text-sm font-medium text-foreground">Sociétés accessibles</h3>
-                <button onClick={() => navigate("/cockpit/consolidated")} className="text-[11px] text-primary font-medium flex items-center gap-1 hover:underline">
+                <Button variant="ghost" onClick={() => navigate("/cockpit/consolidated")} className="text-[11px] text-primary font-medium flex items-center gap-1 hover:underline">
                   Cockpit consolidé <ArrowRight className="w-3 h-3" />
-                </button>
+                </Button>
               </div>
               <div className="overflow-x-auto">
-                <table className="w-full text-xs">
+                <Table aria-label="Tableau de bord — 2" className="w-full text-xs">
                   <thead><tr className="border-b border-border bg-muted/50">
                     <th className="text-left px-4 py-2 font-medium text-muted-foreground">Société</th>
                     <th className="text-right px-4 py-2 font-medium text-muted-foreground">Trésorerie</th>
@@ -379,7 +381,7 @@ const Index = () => {
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </Table>
               </div>
             </div>
 

@@ -3,6 +3,7 @@ package com.quoreich.qerp.modules.payable;
 import static com.quoreich.qerp.platform.Sql.args;
 
 import com.quoreich.qerp.platform.Sql;
+import com.quoreich.qerp.platform.ExactJsonPayload;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
@@ -34,12 +35,16 @@ public class PayableController {
 
   static final Set<String> SUPPLIER = Set.of("name", "email", "phone", "address", "tax_id", "payment_terms", "status", "legal_name", "rccm",
       "tax_regime", "category", "contact_name", "city", "country", "currency", "default_incoterm", "lead_time_days", "bank_name", "bank_account",
-      "bank_swift", "notes", "account_set_id", "withholding_rate_id", "withholding_exempt_until", "withholding_exempt_ref");
+      "bank_swift", "notes", "account_set_id", "withholding_rate_id", "withholding_exempt_until", "withholding_exempt_ref",
+      "default_forwarder_id", "default_transport_mode");
   static final Set<String> INVOICE = Set.of("invoice_number", "supplier_id", "invoice_date", "due_date", "subtotal", "tax_amount", "total", "po_id",
       "control_total", "currency", "exchange_rate", "fx_subtotal", "fx_tax_amount", "withholding_rate_id");
   static final Set<String> PAYMENT = Set.of("ap_invoice_id", "amount", "payment_date", "payment_method", "reference", "bank_account_id");
   static final Set<String> GENERAL = Set.of("default_currency", "default_payment_method", "po_required", "three_way_match",
-      "early_payment_discount_pct", "discount_window_days");
+      "early_payment_discount_pct", "discount_window_days",
+      // V160 — impression des pièces fournisseurs.
+      "print_payment_advice_terms", "print_credit_note_terms", "print_signatures", "invoice_signatures", "payment_advice_signatures",
+      "advance_signatures", "credit_note_signatures");
   static final Set<String> SERIES = Set.of("prefix", "format", "next_number", "reset_frequency");
   static final Set<String> METHOD = Set.of("code", "label", "is_default", "is_active");
   static final Set<String> WITHHOLDING = Set.of("category", "rate_pct", "gl_account", "is_active", "base", "min_base", "valid_from", "valid_to");
@@ -98,7 +103,8 @@ public class PayableController {
   @GetMapping("/invoices")
   @Operation(operationId = "listApInvoices", summary = "Factures fournisseurs, avec le fournisseur")
   public JsonNode invoices() {
-    return sql.list("SELECT i.*, (SELECT to_jsonb(s) FROM (SELECT id, name, payment_terms, legal_name, address, city, country, tax_id, rccm"
+    return sql.list("SELECT i.*, i.control_total::text AS control_total_text, i.subtotal::text AS subtotal_text,"
+        + " (SELECT to_jsonb(s) FROM (SELECT id, name, payment_terms, legal_name, address, city, country, tax_id, rccm"
         + " FROM public.suppliers WHERE id = i.supplier_id) s) AS supplier FROM public.ap_invoices i ORDER BY i.created_at DESC");
   }
 
@@ -144,20 +150,21 @@ public class PayableController {
   @PostMapping("/invoices/with-lines")
   @ResponseStatus(HttpStatus.CREATED)
   @Operation(operationId = "createApInvoiceWithLines", summary = "Créer une facture à lignes (en-tête, lignes, sections) en une transaction")
-  public JsonNode createWithLines(@RequestBody Map<String, Object> body) {
+  public JsonNode createWithLines(@RequestBody ExactJsonPayload body) {
     return sql.one("SELECT id FROM public.ap_invoices WHERE id = ?::uuid", invoices.save(null, body).toString());
   }
 
   @PutMapping("/invoices/{id}/with-lines")
   @Operation(operationId = "updateApInvoiceWithLines", summary = "Remplacer l'en-tête et les lignes d'une facture modifiable")
-  public JsonNode updateWithLines(@PathVariable UUID id, @RequestBody Map<String, Object> body) {
+  public JsonNode updateWithLines(@PathVariable UUID id, @RequestBody ExactJsonPayload body) {
     return sql.one("SELECT id FROM public.ap_invoices WHERE id = ?::uuid", invoices.save(id, body).toString());
   }
 
   @GetMapping("/invoices/{id}/lines")
   @Operation(operationId = "listApInvoiceLines", summary = "Lignes d'une facture fournisseur")
   public JsonNode lines(@PathVariable UUID id) {
-    return sql.list("SELECT * FROM public.ap_invoice_lines WHERE invoice_id = ?::uuid ORDER BY line_no", id.toString());
+    return sql.list("SELECT l.*, l.unit_price::text AS base_price_text, l.fx_unit_price::text AS currency_price_text,"
+        + " l.quantity::text AS quantity_text FROM public.ap_invoice_lines l WHERE l.invoice_id = ?::uuid ORDER BY l.line_no", id.toString());
   }
 
   @GetMapping("/purchase-orders/{po}/lines-to-invoice")

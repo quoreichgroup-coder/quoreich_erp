@@ -1,3 +1,4 @@
+import { appConfirm } from "@/lib/app-dialogs";
 import { useState, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -17,6 +18,7 @@ import {
   useUpsertOpportunity, useCreateActivity, useDeleteOpportunity,
   useMyCrmRoles, useConvertOpportunityToQuote, useConvertQuoteToSo, useQuoteForOpportunity, useLogCrmExport,
 } from "@/hooks/use-crm-data";
+import { CrmConversionLinkReview } from "@/components/CrmConversionLinkReview";
 import { useMySalesRoles } from "@/hooks/use-sales-data";
 import { useTenantId } from "@/hooks/use-tenant";
 import { toast } from "sonner";
@@ -74,7 +76,7 @@ export default function OpportunityDetailDialog({ opportunityId, open, onClose }
 
   const convertSo = useConvertQuoteToSo();
   const logExport = useLogCrmExport();
-  const { data: quoteBundle } = useQuoteForOpportunity(opp?.converted_quotation_id ? opp.id : null);
+  const { data: quoteBundle } = useQuoteForOpportunity(opp?.conversion_link_verified ? opp.id : null);
 
   const current = { ...opp, ...draft } as NonNullable<typeof opp>;
 
@@ -101,9 +103,9 @@ export default function OpportunityDetailDialog({ opportunityId, open, onClose }
     });
   }
 
-  function handleDelete() {
+  async function handleDelete() {
     if (!opp || !perms.canDelete) return;
-    if (!confirm("Supprimer définitivement cette opportunité ?")) return;
+    if (!(await appConfirm("Supprimer définitivement cette opportunité ?"))) return;
     del.mutate(opp.id, { onSuccess: onClose });
   }
 
@@ -117,12 +119,12 @@ export default function OpportunityDetailDialog({ opportunityId, open, onClose }
             {opp.name}
             <Badge variant="outline" className="text-[10px]">{STAGE_LABELS[opp.stage as CrmStage] ?? opp.stage}</Badge>
             <Badge variant="secondary" className="text-[10px]">{maskAmount(perms, Number(opp.amount))} {opp.currency}</Badge>
-            {opp.converted_quotation_id && <Badge className="text-[10px] bg-success">Devis ✓</Badge>}
+            {opp.conversion_link_verified && <Badge className="text-[10px] bg-success">Devis ✓</Badge>}
 
           </DialogTitle>
         </DialogHeader>
 
-        <Tabs value={tab} onValueChange={setTab}>
+        <Tabs value={tab} onValueChange={(value) => setTab(value as typeof tab)}>
           <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1">
             <TabsTrigger value="details" className="text-xs">Détails</TabsTrigger>
             <TabsTrigger value="activities" className="text-xs">Activités &amp; timeline</TabsTrigger>
@@ -204,7 +206,7 @@ export default function OpportunityDetailDialog({ opportunityId, open, onClose }
               <Label className="text-[11px]">Nouvelle activité</Label>
               <div className="flex flex-col gap-2 sm:flex-row">
                 <Select value={newActivity.type} onValueChange={(v) => setNewActivity((a) => ({ ...a, type: v }))}>
-                  <SelectTrigger className="h-8 text-xs w-32"><SelectValue /></SelectTrigger>
+                  <SelectTrigger aria-label="Type de la nouvelle activité" className="h-8 text-xs w-32"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="task">Tâche</SelectItem>
                     <SelectItem value="call">Appel</SelectItem>
@@ -213,7 +215,7 @@ export default function OpportunityDetailDialog({ opportunityId, open, onClose }
                     <SelectItem value="note">Note</SelectItem>
                   </SelectContent>
                 </Select>
-                <Input
+                <Input aria-label="Sujet…"
                   placeholder="Sujet…"
                   value={newActivity.subject}
                   onChange={(e) => setNewActivity((a) => ({ ...a, subject: e.target.value }))}
@@ -232,7 +234,7 @@ export default function OpportunityDetailDialog({ opportunityId, open, onClose }
                   disabled={!perms.canCreate}
                 />
               </Field>
-              <Textarea
+              <Textarea aria-label="Notes (optionnel)…"
                 placeholder="Notes (optionnel)…"
                 value={newActivity.notes}
                 onChange={(e) => setNewActivity((a) => ({ ...a, notes: e.target.value }))}
@@ -247,7 +249,7 @@ export default function OpportunityDetailDialog({ opportunityId, open, onClose }
               ) : activities.map((a) => (
                 <div key={a.id} className="border-l-2 border-primary/40 pl-2 py-1">
                   <div className="flex items-center gap-2 text-[11px]">
-                    {a.type === "stage_change" ? <CalendarClock className="w-3 h-3 text-amber-600" /> : <MessageSquare className="w-3 h-3 text-muted-foreground" />}
+                    {a.type === "stage_change" ? <CalendarClock className="w-3 h-3 text-warning" /> : <MessageSquare className="w-3 h-3 text-muted-foreground" />}
                     <span className="font-medium">{a.subject}</span>
                     <Badge variant="outline" className="text-[9px]">{a.type}</Badge>
                     <span className="ml-auto text-muted-foreground text-[10px]">{new Date(a.created_at).toLocaleString("fr-FR")}</span>
@@ -279,9 +281,11 @@ export default function OpportunityDetailDialog({ opportunityId, open, onClose }
               <div className="flex items-center gap-2">
                 <Badge variant="outline" className="text-[10px]">Étape 1</Badge>
                 <span className="font-medium">Opportunité → Devis</span>
-                {opp.converted_quotation_id && <CheckCircle2 className="w-3.5 h-3.5 text-success" />}
+                {opp.conversion_link_verified && <CheckCircle2 className="w-3.5 h-3.5 text-success" />}
               </div>
-              {opp.converted_quotation_id ? (
+              {opp.converted_quotation_id && !opp.conversion_link_verified ? (
+                <CrmConversionLinkReview opportunityId={opp.id} quoteId={opp.converted_quotation_id} />
+              ) : opp.conversion_link_verified ? (
                 <p className="text-[11px] text-muted-foreground">
                   Devis créé {quoteBundle?.quote ? <strong>{quoteBundle.quote.quote_number}</strong> : null} — statut <strong>{quoteBundle?.quote?.status ?? "—"}</strong>.
                 </p>
@@ -290,7 +294,7 @@ export default function OpportunityDetailDialog({ opportunityId, open, onClose }
                   Disponible au stade <strong>Gagnée</strong>. Actuel : {STAGE_LABELS[opp.stage as CrmStage]}.
                 </p>
               ) : !perms.canConvert ? (
-                <p className="text-[11px] text-amber-600">Droit CRM « convertir » requis.</p>
+                <p className="text-[11px] text-warning">Droit CRM « convertir » requis.</p>
               ) : (
                 <>
                   <Field label="Client cible">
@@ -321,7 +325,7 @@ export default function OpportunityDetailDialog({ opportunityId, open, onClose }
                 <span className="font-medium">Devis → Bon de commande</span>
                 {quoteBundle?.salesOrder && <CheckCircle2 className="w-3.5 h-3.5 text-success" />}
               </div>
-              {!opp.converted_quotation_id ? (
+              {opp.converted_quotation_id && !opp.conversion_link_verified ? null : !opp.converted_quotation_id ? (
                 <p className="text-[11px] text-muted-foreground">Convertissez d'abord en devis.</p>
               ) : quoteBundle?.salesOrder ? (
                 <p className="text-[11px] text-muted-foreground">
@@ -330,13 +334,13 @@ export default function OpportunityDetailDialog({ opportunityId, open, onClose }
               ) : salesPerms.isLoading ? (
                 <p className="text-[11px] text-muted-foreground">Vérification des droits ventes…</p>
               ) : !salesPerms.data?.canConfirm ? (
-                <p className="text-[11px] text-amber-600">Droit ventes `confirm` requis pour convertir le devis en commande.</p>
+                <p className="text-[11px] text-warning">Droit ventes `confirm` requis pour convertir le devis en commande.</p>
               ) : (
                 <Button
                   size="sm"
                   className="h-8 text-xs"
                   onClick={() => convertSo.mutate(opp.converted_quotation_id!)}
-                  disabled={convertSo.isPending}
+                  disabled={!quoteBundle?.quote || convertSo.isPending}
                 >
                   <ArrowRight className="w-3.5 h-3.5 mr-1" />
                   {convertSo.isPending ? "Conversion…" : "Convertir en bon de commande"}
@@ -345,18 +349,18 @@ export default function OpportunityDetailDialog({ opportunityId, open, onClose }
             </section>
 
             {/* Exports */}
-            {opp.converted_quotation_id && quoteBundle?.quote && (
+            {opp.conversion_link_verified && quoteBundle?.quote && (
               <section className="border rounded p-3 space-y-2">
                 <div className="flex items-center gap-2">
                   <Badge variant="outline" className="text-[10px]">Exports</Badge>
                   <span className="font-medium">Devis {quoteBundle.quote.quote_number}</span>
                 </div>
                 {!perms.canExport ? (
-                  <div className="rounded border border-amber-300 bg-amber-50 dark:bg-amber-950/30 p-2 text-[11px] text-amber-800 dark:text-amber-200">
+                  <div className="rounded border border-warning bg-warning/10 p-2 text-[11px] text-warning ">
                     🔒 Export bloqué — permission CRM <code>export</code> requise (rôles Manager / Auditeur / Admin).
                   </div>
                 ) : (
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
                     {(["csv", "pdf"] as const).map((fmt) => (
                       <Button
                         key={fmt}
@@ -404,7 +408,7 @@ export default function OpportunityDetailDialog({ opportunityId, open, onClose }
                   </div>
                 )}
                 {perms.canExport && !perms.canViewSensitive && (
-                  <div className="rounded border border-amber-300 bg-amber-50 dark:bg-amber-950/30 p-2 text-[10px] text-amber-800 dark:text-amber-200">
+                  <div className="rounded border border-warning bg-warning/10 p-2 text-[10px] text-warning ">
                     ⚠ Données sensibles masquées : permission <code>view_sensitive</code> requise pour afficher les montants en clair.
                   </div>
                 )}
@@ -435,9 +439,9 @@ export default function OpportunityDetailDialog({ opportunityId, open, onClose }
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="space-y-1">
-      <Label className="text-[11px]">{label}</Label>
+    <label className="block space-y-1">
+      <span className="text-[11px]">{label}</span>
       {children}
-    </div>
+    </label>
   );
 }

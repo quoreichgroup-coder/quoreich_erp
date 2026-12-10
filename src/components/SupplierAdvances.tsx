@@ -12,6 +12,10 @@ import { supabase } from "@/integrations/supabase/client";
 import { apiGet, apiPost, isApiEnabled } from "@/api/client";
 import { useTenantId } from "@/hooks/use-tenant";
 import { currencyChoices, useBaseCurrency, useExchangeRates } from "@/hooks/use-exchange-rates";
+import { documentFileName, exportDocument } from "@/components/DocumentDetail";
+import { dateFr } from "@/lib/document-pdf";
+import { useAPGeneralSettings } from "@/hooks/use-ap-data";
+import { printNotes, printSignatures } from "@/lib/purchase-print";
 
 /*
  * Avances et acomptes versés aux fournisseurs (V127) : versement (débit 4091 / crédit trésorerie, droit ap.pay, mêmes
@@ -40,6 +44,25 @@ export function useSupplierAdvances() {
       return (data ?? []).map((a: any) => ({ ...a, supplier_name: a.supplier?.name, available: Number(a.amount) - Number(a.amount_applied) }));
     },
   });
+}
+
+const METHOD_LABEL: Record<string, string> = Object.fromEntries(METHODS);
+
+/** Pièce de l'avance versée : en-tête (fournisseur, date, mode), ligne du versement, pied versé / imputé / disponible. */
+export function supplierAdvanceDocument(a: SupplierAdvance & { payment_method?: string | null }, base: string, settings: Record<string, unknown> | null = null) {
+  const title = `Avance fournisseur ${a.advance_number}`;
+  const foreign = !!a.currency && a.currency !== base;
+  return {
+    title, fileName: documentFileName(title),
+    header: [["Fournisseur", a.supplier_name ?? "—"], ["Date de versement", dateFr(a.paid_date)],
+      ["Mode de règlement", a.payment_method ? METHOD_LABEL[a.payment_method] ?? a.payment_method : "—"], ["Référence", a.reference || "—"],
+      ...(foreign ? [["Devise", `${a.currency} · ${fmt(Number(a.fx_amount))} ${a.currency}`] as [string, string]] : [])] as [string, string][],
+    columns: [{ label: "Libellé" }, { label: `Montant (${base})`, align: "right" as const }],
+    rows: [["Avance versée au fournisseur, à imputer sur ses factures", fmt(a.amount)]],
+    footer: [["Versé", `${fmt(a.amount)} ${base}`], ["Imputé sur factures", `${fmt(a.amount_applied)} ${base}`],
+      ["Disponible", `${fmt(a.available)} ${base}`, true]] as [string, string, boolean?][],
+    currency: base, amountInWords: false, bankDetails: false, signatures: printSignatures(settings, "advance"),
+  };
 }
 
 function invalidate(qc: ReturnType<typeof useQueryClient>) {
@@ -138,9 +161,11 @@ export function SupplierAdvanceDialog({ open, onClose, suppliers, returnFocusRef
 /** Registre des avances : versé, imputé, disponible. */
 export function SupplierAdvancesList() {
   const { data = [], isLoading } = useSupplierAdvances();
+  const base = useBaseCurrency();
+  const { data: apSettings } = useAPGeneralSettings();
   const columns: MobileTableColumn[] = [
     { label: "N°", kind: "primary" }, { label: "Fournisseur", wide: true }, { label: "Date" },
-    { label: "Versé" }, { label: "Imputé" }, { label: "Disponible" },
+    { label: "Versé" }, { label: "Imputé" }, { label: "Disponible" }, { label: "Pièce", kind: "actions" },
   ];
   if (isLoading) return <Loader2 className="w-4 h-4 animate-spin" />;
   return (
@@ -148,16 +173,18 @@ export function SupplierAdvancesList() {
       <Table className="text-xs" mobileColumns={columns} aria-label="Avances fournisseurs">
         <TableHeader className="bg-muted/30"><TableRow>
           <TableHead>N°</TableHead><TableHead>Fournisseur</TableHead><TableHead>Date</TableHead>
-          <TableHead className="text-right">Versé</TableHead><TableHead className="text-right">Imputé</TableHead><TableHead className="text-right">Disponible</TableHead></TableRow></TableHeader>
+          <TableHead className="text-right">Versé</TableHead><TableHead className="text-right">Imputé</TableHead><TableHead className="text-right">Disponible</TableHead><TableHead>Pièce</TableHead></TableRow></TableHeader>
         <TableBody>
-          {data.length === 0 && <TableRow><TableCell colSpan={6} className="p-3 text-muted-foreground">Aucune avance fournisseur.</TableCell></TableRow>}
+          {data.length === 0 && <TableRow><TableCell colSpan={7} className="p-3 text-muted-foreground">Aucune avance fournisseur.</TableCell></TableRow>}
           {data.map((a) => (
             <TableRow key={a.id} data-testid="supplier-advance-row">
               <TableCell className="px-3 py-2 font-mono md:whitespace-nowrap">{a.advance_number}</TableCell>
               <TableCell className="px-3 py-2"><span className="block md:max-w-64 md:truncate" title={a.supplier_name}>{a.supplier_name}</span></TableCell><TableCell className="px-3 py-2 md:whitespace-nowrap">{a.paid_date}</TableCell>
-              <TableCell className="px-3 py-2 text-right tabular-nums md:whitespace-nowrap">{fmt(a.amount)} XOF{a.currency ? ` (${fmt(Number(a.fx_amount))} ${a.currency})` : ""}</TableCell>
+              <TableCell className="px-3 py-2 text-right tabular-nums md:whitespace-nowrap">{fmt(a.amount)} {base}{a.currency ? ` (${fmt(Number(a.fx_amount))} ${a.currency})` : ""}</TableCell>
               <TableCell className="px-3 py-2 text-right tabular-nums md:whitespace-nowrap">{fmt(a.amount_applied)}</TableCell>
               <TableCell className="px-3 py-2 text-right tabular-nums font-medium md:whitespace-nowrap">{fmt(a.available)}</TableCell>
+              <TableCell className="px-3 py-2"><Button size="sm" variant="outline" className="h-11 text-xs md:h-7" data-testid="supplier-advance-print"
+                aria-label={`Imprimer l'avance ${a.advance_number}`} onClick={() => void exportDocument("pdf", supplierAdvanceDocument(a, base, apSettings))}>Imprimer</Button></TableCell>
             </TableRow>
           ))}
         </TableBody>
@@ -170,6 +197,7 @@ export function SupplierAdvancesList() {
 export function InvoiceSupplierAdvances({ invoice, canApply }: { invoice: { id: string; supplier_id: string; total: number; amount_paid: number; approval_status: string; status: string }; canApply: boolean }) {
   const { data = [] } = useSupplierAdvances();
   const apply = useApplySupplierAdvance();
+  const base = useBaseCurrency();
   const outstanding = Math.round((Number(invoice.total) - Number(invoice.amount_paid)) * 100) / 100;
   const open = data.filter((a) => a.supplier_id === invoice.supplier_id && Number(a.available) > 0);
   if (open.length === 0 || invoice.approval_status !== "approved" || invoice.status === "paid") return null;
@@ -180,9 +208,9 @@ export function InvoiceSupplierAdvances({ invoice, canApply }: { invoice: { id: 
         const proposed = Math.min(Number(a.available), outstanding);
         return (
           <div key={a.id} className="flex min-w-0 flex-wrap items-center justify-between gap-2 text-xs">
-            <span className="min-w-0 break-words">{a.advance_number} · {a.paid_date} · disponible {fmt(a.available)} XOF</span>
+            <span className="min-w-0 break-words">{a.advance_number} · {a.paid_date} · disponible {fmt(a.available)} {base}</span>
             {canApply && <Button size="sm" variant="outline" className="text-xs" disabled={apply.isPending || proposed <= 0}
-              onClick={() => apply.mutate({ advance_id: a.id, invoice_id: invoice.id, amount: proposed })}>Imputer {fmt(proposed)} XOF</Button>}
+              onClick={() => apply.mutate({ advance_id: a.id, invoice_id: invoice.id, amount: proposed })}>Imputer {fmt(proposed)} {base}</Button>}
           </div>
         );
       })}

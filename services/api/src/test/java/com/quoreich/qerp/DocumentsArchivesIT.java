@@ -100,7 +100,9 @@ class DocumentsArchivesIT {
     assertThat(user(ADMIN, "SELECT request_document_edition('" + INVOICE + "')->>'id'")).isEqualTo(edition);
 
     String html = apiWorker(ADMIN, "SELECT " + claim + "->>'html'");
-    assertThat(html).contains("&lt;script x=&quot;a&quot;&gt; &amp; Client &lt;img&gt;", "Prestation &lt;iframe&gt;", "1000.00", "EUR")
+    // V156 : montants au format de la langue, contre-valeur en monnaie de la société, somme en lettres.
+    assertThat(html).contains("&lt;script x=&quot;a&quot;&gt; &amp; Client &lt;img&gt;", "Prestation &lt;iframe&gt;", "1\u00a0000,00", "EUR",
+            "Contre-valeur", "Arrêtée la présente facture à la somme de mille euros.", "Taux de TVA")
         .doesNotContain("<script", "<img>", "<iframe>", "Autre client", "Version deux", "655957");
     assertThat(worker("SELECT " + claim)).isNull();
     String completion = "SELECT complete_document_edition('" + edition + "', '" + ADMIN + "', '%s', '%s', 'Gotenberg', '9.2')->>'status'";
@@ -145,6 +147,7 @@ class DocumentsArchivesIT {
         INSERT INTO ar_invoice_lines (tenant_id, invoice_id, line_no, description, quantity, unit_price, fx_unit_price, discount_pct)
           VALUES ('%s', '%s', 1, 'Prestation <iframe>', 2, 0, 500.2500, 0.05);
         """.formatted(TENANT, ADMIN, READER, ADMIN, TENANT, READER, TENANT, CUSTOMER, TENANT, INVOICE, TENANT, CUSTOMER, ADMIN, TENANT, INVOICE));
+    PostgresFixture.completeCompanyFixture(DATABASE, TENANT);
     PostgresFixture.applySyscohada(DATABASE, TENANT);
     PostgresFixture.grantRoles(DATABASE, ADMIN, "admin", TENANT, OTHER, "admin", PostgresFixture.BETA_TENANT);
   }

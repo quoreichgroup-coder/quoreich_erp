@@ -1,3 +1,4 @@
+import { INVENTORY_QUERY_KEYS } from "@/lib/inventory-cache";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -26,7 +27,7 @@ export type APCreditNote = {
   amount_allocated: number; return_number: string | null;
 };
 
-const INVALIDER = ["supplier-returns", "goods-receipts", "purchase-orders", "items", "ap-invoices", "ap-payments",
+const INVALIDER = [...INVENTORY_QUERY_KEYS, "supplier-returns", "goods-receipts", "purchase-orders", "items", "ap-invoices", "ap-payments",
   "ap-credit-notes", "journal-entries", "procurement-kpis", "gl-batches"];
 
 export function useSupplierReturns() {

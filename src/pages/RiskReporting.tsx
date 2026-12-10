@@ -1,3 +1,5 @@
+import { Table } from "@/components/ui/table";
+import { PageHeader } from "@/components/PageHeader";
 import { PageShell } from "@/components/PageShell";
 import { Breadcrumb } from "@/components/Breadcrumb";
 import { GuidanceBanner } from "@/components/GuidanceBanner";
@@ -22,7 +24,7 @@ export default function RiskReporting() {
       <Breadcrumb items={[{ label: "Gouvernance" }, { label: "Risques", href: "/risk" }, { label: "Rapports" }]} />
       <GuidanceBanner title="Rapports des risques" description="Registre exportable et répartition des risques ouverts par catégorie et criticité (score retenu : résiduel s'il est évalué)." />
       <div className="flex items-center justify-between gap-2 flex-wrap">
-        <h1 className="text-lg font-semibold">Risques — Rapports</h1>
+        <PageHeader title={<span className="inline-flex flex-wrap items-center gap-2">Risques — Rapports</span>} />
         {perms.risksExport && <ExportButtons label="Exporter le registre" rows={rows} filename="registre-des-risques"
           columns={[{ key: "code", header: "Code" }, { key: "intitule", header: "Intitulé" }, { key: "categorie", header: "Catégorie" }, { key: "responsable", header: "Responsable" },
             { key: "probabilite", header: "Probabilité" }, { key: "impact", header: "Impact" }, { key: "inherent", header: "Score inhérent" }, { key: "residuel", header: "Score résiduel" },
@@ -31,7 +33,7 @@ export default function RiskReporting() {
       </div>
       {isLoading || !s ? <div className="flex justify-center py-12"><Loader2 className="w-5 h-5 animate-spin" /></div> : (
         <div className="card-elevated overflow-x-auto">
-          <table className="w-full text-xs" data-testid="risk-report">
+          <Table aria-label="Répartition des risques par catégorie" className="w-full text-xs" data-testid="risk-report">
             <thead><tr className="bg-muted/30 text-muted-foreground"><th className="text-left p-2">Catégorie</th>{levels.map((l) => <th key={l} className="text-right">{RISK_LEVEL[l][1]}</th>)}<th className="text-right pr-3">Total</th></tr></thead>
             <tbody>
               {cats.length === 0 && <tr><td colSpan={6} className="p-6 text-center text-muted-foreground">Aucun risque ouvert.</td></tr>}
@@ -44,7 +46,7 @@ export default function RiskReporting() {
                 );
               })}
             </tbody>
-          </table>
+          </Table>
         </div>
       )}
     </PageShell>

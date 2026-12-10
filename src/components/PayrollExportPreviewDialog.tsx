@@ -1,3 +1,4 @@
+import { Table, TableHeader, TableBody, TableHead, TableRow, TableCell } from "@/components/ui/table";
 import {
   Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
@@ -22,6 +23,7 @@ export function PayrollExportPreviewDialog({
   balanced,
   totalDebit,
   totalCredit,
+  missingRoles = [],
   onConfirm,
 }: {
   open: boolean;
@@ -35,6 +37,8 @@ export function PayrollExportPreviewDialog({
   balanced?: boolean;
   totalDebit?: number;
   totalCredit?: number;
+  /** Rôles comptables sans compte : l'écriture est alors refusée même si débit = crédit. */
+  missingRoles?: string[];
   onConfirm: () => void;
 }) {
   const allowed = canDo(perms, "export");
@@ -62,7 +66,16 @@ export function PayrollExportPreviewDialog({
           </Alert>
         )}
 
-        {balanced === false && (
+        {balanced === false && missingRoles.length > 0 && (
+          <Alert variant="destructive">
+            <XCircle className="w-4 h-4" />
+            <AlertTitle className="text-xs">Paramétrage comptable incomplet</AlertTitle>
+            <AlertDescription className="text-[11px]">
+              Rôles sans compte : {missingRoles.join(", ")} — l'export reflète l'état actuel ; la comptabilisation sera refusée.
+            </AlertDescription>
+          </Alert>
+        )}
+        {balanced === false && missingRoles.length === 0 && (
           <Alert variant="destructive">
             <XCircle className="w-4 h-4" />
             <AlertTitle className="text-xs">Écriture SYSCOHADA déséquilibrée</AlertTitle>
@@ -82,28 +95,28 @@ export function PayrollExportPreviewDialog({
         )}
 
         <div className="border border-border rounded-md overflow-auto max-h-[40vh]">
-          <table className="w-full text-xs">
-            <thead className="bg-muted/30">
-              <tr className="border-b border-border">
+          <Table aria-label="Prévisualisation de l’export de paie" mobileColumns={columns.map((col, index) => ({ label: col.header, kind: index === 0 ? "primary" as const : undefined }))} className="w-full text-xs md:min-w-[40rem]">
+            <TableHeader className="bg-muted/30">
+              <TableRow className="border-b border-border">
                 {columns.map((c) => (
-                  <th key={c.key} className="text-left px-3 py-2 text-muted-foreground uppercase tracking-wider text-[10px]">
+                  <TableHead key={c.key} className="text-left px-3 py-2 text-muted-foreground uppercase tracking-wider text-[10px]">
                     {c.header}
-                  </th>
+                  </TableHead>
                 ))}
-              </tr>
-            </thead>
-            <tbody>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {preview.length === 0 ? (
-                <tr><td colSpan={columns.length} className="px-3 py-6 text-center text-muted-foreground">Aucune ligne à exporter.</td></tr>
+                <TableRow><TableCell colSpan={columns.length} className="px-3 py-6 text-center text-muted-foreground">Aucune ligne à exporter.</TableCell></TableRow>
               ) : preview.map((r, i) => (
-                <tr key={i} className="border-b border-border/50">
+                <TableRow key={i} className="border-b border-border/50">
                   {columns.map((c) => (
-                    <td key={c.key} className="px-3 py-1.5 font-mono">{String(r[c.key] ?? "")}</td>
+                    <TableCell key={c.key} className="px-3 py-1.5 font-mono">{String(r[c.key] ?? "")}</TableCell>
                   ))}
-                </tr>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
         {rows.length > preview.length && (
           <p className="text-[11px] text-muted-foreground">

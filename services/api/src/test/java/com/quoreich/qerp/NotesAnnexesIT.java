@@ -116,6 +116,7 @@ class NotesAnnexesIT {
     owner("INSERT INTO tenants (id, name) VALUES ('" + T + "', 'Société annexes V123') ON CONFLICT DO NOTHING;"
         + "INSERT INTO auth.users (id) VALUES ('" + U + "'), ('" + V + "') ON CONFLICT DO NOTHING;"
         + "INSERT INTO profiles (id, tenant_id, full_name) VALUES ('" + U + "', '" + T + "', 'Comptable V123'), ('" + V + "', '" + T + "', 'Lecteur V123') ON CONFLICT (id) DO NOTHING");
+    PostgresFixture.completeCompanyFixture(DATABASE, T);
     PostgresFixture.applySyscohada(DATABASE, T);
     PostgresFixture.grantRoles(DATABASE, U, "admin", T);
     PostgresFixture.grantRoles(DATABASE, V, "viewer", T);

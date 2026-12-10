@@ -1,3 +1,4 @@
+import { Table } from "@/components/ui/table";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -92,7 +93,7 @@ export function GLAccountFormDialog({ open, onClose, account, accounts, mode, on
           <DialogTitle className="text-sm">{mode === "create" ? "Nouveau compte" : `Compte ${account?.code}`}</DialogTitle>
           <DialogDescription className="text-xs">{used ? "Compte mouvementé : son code et son type sont figés (l'historique en dépend)." : "Tous les attributs sont paramétrables."}</DialogDescription>
         </DialogHeader>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div className="space-y-1.5"><Label className="text-xs" htmlFor="acc-code">Code *</Label>
             <Input id="acc-code" className="h-8 text-xs font-mono" value={f.code} disabled={mode === "edit"} onChange={(e) => set("code", e.target.value)} placeholder="ex. 5211" /></div>
           <div className="space-y-1.5"><Label className="text-xs" htmlFor="acc-name">Intitulé *</Label>
@@ -128,13 +129,13 @@ export function GLAccountFormDialog({ open, onClose, account, accounts, mode, on
             <select id="acc-currency" className={sel} value={f.currency_mode} onChange={(e) => set("currency_mode", e.target.value)}>
               <option value="local">Devise de la société seulement</option><option value="any">Toutes devises</option>
             </select></div>
-          <div className="flex items-center gap-4 col-span-2 flex-wrap">
+          <div className="flex items-center gap-4 col-span-1 sm:col-span-2 flex-wrap">
             <label className="flex items-center gap-2 text-xs"><Switch checked={!!f.reconcilable} onCheckedChange={(v) => set("reconcilable", v)} aria-label="Lettrable" />Lettrable</label>
             <label className="flex items-center gap-2 text-xs"><Switch checked={!!f.is_header} disabled={used} onCheckedChange={(v) => set("is_header", v)} aria-label="Compte de regroupement" />Compte de regroupement (non imputable)</label>
             {mode === "edit" && <label className="flex items-center gap-2 text-xs"><Switch checked={!!f.is_active} onCheckedChange={(v) => set("is_active", v)} aria-label="Actif" />Actif</label>}
           </div>
           {active.length > 0 && (
-            <fieldset className="col-span-2 grid grid-cols-2 gap-3 border border-border rounded p-3">
+            <fieldset className="col-span-1 sm:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-3 border border-border rounded p-3">
               <legend className="text-xs font-medium px-1">Attributs personnalisés</legend>
               {active.map((d) => {
                 const v = (f.custom_attributes ?? {})[d.key];
@@ -196,7 +197,7 @@ export function AttributeDefinitionsDialog({ open, onClose }: { open: boolean; o
           <DialogTitle className="text-sm">Attributs personnalisés des comptes</DialogTitle>
           <DialogDescription className="text-xs">Champs propres à la société (texte, nombre, date, oui/non, liste), obligatoires ou non ; contrôlés par la base à chaque saisie.</DialogDescription>
         </DialogHeader>
-        <table className="w-full text-xs">
+        <Table aria-label="Attributs personnalisés des comptes" className="w-full text-xs">
           <thead><tr className="text-muted-foreground border-b border-border"><th className="text-left py-1">Clé</th><th className="text-left">Libellé</th><th className="text-left">Type</th><th className="text-left">Obligatoire</th><th className="text-left">Actif</th></tr></thead>
           <tbody>
             {defs.map((d) => (
@@ -208,9 +209,9 @@ export function AttributeDefinitionsDialog({ open, onClose }: { open: boolean; o
             ))}
             {defs.length === 0 && <tr><td colSpan={5} className="py-3 text-center text-muted-foreground">Aucun attribut.</td></tr>}
           </tbody>
-        </table>
+        </Table>
         {canAdmin && (
-          <div className="grid grid-cols-2 gap-3 border-t border-border pt-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 border-t border-border pt-3">
             <div className="space-y-1.5"><Label className="text-xs" htmlFor="def-key">Clé (minuscules)</Label><Input id="def-key" className="h-8 text-xs font-mono" value={n.key} onChange={(e) => setN({ ...n, key: e.target.value })} /></div>
             <div className="space-y-1.5"><Label className="text-xs" htmlFor="def-label">Libellé</Label><Input id="def-label" className="h-8 text-xs" value={n.label} onChange={(e) => setN({ ...n, label: e.target.value })} /></div>
             <div className="space-y-1.5"><Label className="text-xs" htmlFor="def-type">Type</Label>
@@ -219,7 +220,7 @@ export function AttributeDefinitionsDialog({ open, onClose }: { open: boolean; o
               </select></div>
             <div className="space-y-1.5"><Label className="text-xs" htmlFor="def-options">Valeurs (liste, séparées par des virgules)</Label>
               <Input id="def-options" className="h-8 text-xs" disabled={n.data_type !== "list"} value={n.options} onChange={(e) => setN({ ...n, options: e.target.value })} /></div>
-            <label className="flex items-center gap-2 text-xs col-span-2"><Switch checked={n.required} onCheckedChange={(v) => setN({ ...n, required: v })} aria-label="Obligatoire" />Obligatoire</label>
+            <label className="flex items-center gap-2 text-xs col-span-1 sm:col-span-2"><Switch checked={n.required} onCheckedChange={(v) => setN({ ...n, required: v })} aria-label="Obligatoire" />Obligatoire</label>
           </div>
         )}
         <DialogFooter>

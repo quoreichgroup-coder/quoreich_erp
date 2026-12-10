@@ -1,3 +1,4 @@
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -228,32 +229,32 @@ export function AgingDrilldownDialog({
         >
           <div className="space-y-1">
             <Label className="text-xs" id="aging-kind-label">Type</Label>
-            <div
-              className="flex rounded-md border overflow-hidden"
-              role="radiogroup"
+            <ToggleGroup
+              className="flex flex-wrap rounded-md border overflow-hidden"
+              type="single" value={kind} onValueChange={(value) => { if (value) setKind(value as AgingKind); }}
               aria-labelledby="aging-kind-label"
             >
-              <button
-                type="button"
-                role="radio"
-                aria-checked={kind === "ar"}
-                onClick={() => setKind("ar")}
+              <ToggleGroupItem value="ar"
+
+
+
+
                 className={`px-3 py-1.5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${kind === "ar" ? "bg-primary text-primary-foreground" : "bg-background"}`}
                 data-testid="aging-filter-ar"
               >
                 Créances (AR)
-              </button>
-              <button
-                type="button"
-                role="radio"
-                aria-checked={kind === "ap"}
-                onClick={() => setKind("ap")}
+              </ToggleGroupItem>
+              <ToggleGroupItem value="ap"
+
+
+
+
                 className={`px-3 py-1.5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${kind === "ap" ? "bg-primary text-primary-foreground" : "bg-background"}`}
                 data-testid="aging-filter-ap"
               >
                 Dettes (AP)
-              </button>
-            </div>
+              </ToggleGroupItem>
+            </ToggleGroup>
           </div>
           <div className="space-y-1">
             <Label htmlFor="aging-from" className="text-xs">Échéance du</Label>
@@ -337,24 +338,24 @@ export function AgingDrilldownDialog({
                   <TableRow>
                     <TableHead scope="col">N° facture</TableHead>
                     <TableHead scope="col" aria-sort={ariaSort("due_date")}>
-                      <button
+                      <Button variant="ghost"
                         type="button"
                         onClick={() => toggleSort("due_date")}
                         className="inline-flex items-center gap-1 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded px-1"
                         aria-label={`Trier par échéance (${ariaSort("due_date")})`}
                       >
                         Échéance {sortIcon("due_date")}
-                      </button>
+                      </Button>
                     </TableHead>
                     <TableHead scope="col" className="text-right" aria-sort={ariaSort("days")}>
-                      <button
+                      <Button variant="ghost"
                         type="button"
                         onClick={() => toggleSort("days")}
                         className="inline-flex items-center gap-1 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded px-1"
                         aria-label={`Trier par jours en retard (${ariaSort("days")})`}
                       >
                         Jours en retard {sortIcon("days")}
-                      </button>
+                      </Button>
                     </TableHead>
                     <TableHead scope="col" className="text-right">Restant dû</TableHead>
                     <TableHead scope="col">Statut</TableHead>
@@ -384,13 +385,13 @@ export function AgingDrilldownDialog({
 
             {/* Pagination */}
             <nav
-              className="flex items-center justify-between pt-2 text-sm"
+              className="flex flex-wrap items-center justify-between pt-2 text-sm"
               aria-label="Pagination des échéances"
             >
               <span className="text-muted-foreground" aria-live="polite">
                 Page {safePage + 1} / {totalPages} — {totalCount} ligne(s)
               </span>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <Button
                   variant="outline"
                   size="sm"

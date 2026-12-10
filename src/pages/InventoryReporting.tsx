@@ -1,3 +1,9 @@
+import { useTenantInfo } from "@/hooks/use-tenant-currency";
+import { inventoryClosePrintSnapshot, formatInventoryNumber } from "@/lib/inventory-print";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { appConfirm } from "@/lib/app-dialogs";
+import { Table } from "@/components/ui/table";
+import { PageHeader } from "@/components/PageHeader";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { PageShell } from "@/components/PageShell";
@@ -18,7 +24,7 @@ import {
   useValuationByCategory, useInventoryTurnover, useStockAging, useMyInventoryRoles,
   useSlowMovingItems,
   useInventoryCloseAudit, useInventoryPeriodLocks,
-  useInventoryPeriodClosesPaged, fetchAllInventoryCloses,
+  useInventoryPeriodCloses, fetchAllInventoryCloses,
   logInventoryExportAudit,
   type InventoryPeriodClose,
 } from "@/hooks/use-inventory-data";
@@ -30,7 +36,7 @@ import { exportToPDF } from "@/lib/pdf-export";
 import InventoryCloseDetailDialog from "@/components/InventoryCloseDetailDialog";
 import { InventoryCycleAnalysisCard } from "@/components/InventoryCycleAnalysisCard";
 import {
-  isValidPeriod, URL_PARAM_MAP,
+  isValidPeriod, URL_PARAM_MAP, filterCloseHistory, sortCloseHistory, paginate,
   parseFiltersFromSearchParams, applyFilterChange, toggleSort,
   type HistoryFilters, type SortKey,
 } from "@/lib/inventory-close-history";
@@ -47,12 +53,12 @@ import { toast } from "sonner";
 const CLOSE_ACTION_LABEL: Record<string, { label: string; cls: string }> = {
   period_close:             { label: "Clôture",                  cls: "bg-success/15 text-success" },
   period_close_idempotent:  { label: "Re-clôture (idempotent)",  cls: "bg-muted text-muted-foreground" },
-  period_close_attempt:     { label: "Tentative",                cls: "bg-amber-500/15 text-amber-700" },
+  period_close_attempt:     { label: "Tentative",                cls: "bg-warning/15 text-warning" },
   period_close_failed:      { label: "Échec",                    cls: "bg-destructive/15 text-destructive" },
 };
 
 
-const fmt = (n: number | null | undefined) => Math.round(Number(n || 0)).toLocaleString("fr-FR");
+const fmt = formatInventoryNumber;
 
 const AGE_ORDER = ["0-30 jours", "31-60 jours", "61-90 jours", "90+ jours"];
 const REPORT_TABS = [
@@ -65,20 +71,34 @@ const REPORT_TABS = [
 const CLOSE_FILTER_PARAMS = Object.values(URL_PARAM_MAP);
 
 export default function InventoryReporting() {
-  const { data: valuation = [], isLoading: vLoading } = useValuationByCategory();
-  const { data: turnover = [], isLoading: tLoading } = useInventoryTurnover();
-  const { data: aging = [], isLoading: aLoading } = useStockAging();
-  const { data: slow = [], isLoading: slowLoading } = useSlowMovingItems();
-  const { data: closeAudit = [], isLoading: auditLoading } = useInventoryCloseAudit();
-  const { data: periodLocks = [], isLoading: locksLoading } = useInventoryPeriodLocks();
+  const { data: tenantId } = useTenantId();
+  return <InventoryReportingContent key={tenantId} />;
+}
+function InventoryReportingContent() {
+  const valuationQuery = useValuationByCategory();
+  const { data: valuation = [], isLoading: vLoading } = valuationQuery;
+  const turnoverQuery = useInventoryTurnover();
+  const { data: turnover = [], isLoading: tLoading } = turnoverQuery;
+  const agingQuery = useStockAging();
+  const { data: aging = [], isLoading: aLoading } = agingQuery;
+  const slowQuery = useSlowMovingItems();
+  const { data: slow = [], isLoading: slowLoading } = slowQuery;
+  const closeAuditQuery = useInventoryCloseAudit();
+  const { data: closeAudit = [], isLoading: auditLoading } = closeAuditQuery;
+  const periodLocksQuery = useInventoryPeriodLocks();
+  const { data: periodLocks = [], isLoading: locksLoading } = periodLocksQuery;
   const { data: perms } = useMyInventoryRoles();
   const canExport = canDo(perms, "export");
   const { user } = useAuth();
   const { data: tenantId } = useTenantId();
+  const company = useTenantInfo();
+  const currency = company.data?.currency ?? "Devise indisponible";
 
   const [detail, setDetail] = useState<InventoryPeriodClose | null>(null);
+  const detailTrigger = useRef<HTMLElement | null>(null);
   const [exporting, setExporting] = useState<null | "csv" | "pdf">(null);
   const abortRef = useRef<AbortController | null>(null);
+  useEffect(() => () => abortRef.current?.abort(), []);
   const pendingExport = useRef<{ kind: "csv" | "pdf"; search: string; tenantId: string | undefined } | null>(null);
 
   /* ── URL-persisted filters (shared helpers, tested) ────── */
@@ -107,7 +127,7 @@ export default function InventoryReporting() {
     setSp(next, { replace: true });
   };
 
-  /* ── Server-side paged + sorted closes ─────────────────── */
+  /* ── Complete history, filters before pagination ─────────────────── */
   const serverQueryParams = {
     page: filters.page,
     pageSize: filters.pageSize,
@@ -117,13 +137,10 @@ export default function InventoryReporting() {
     to: filters.to || undefined,
     periodSearch: filters.search || undefined,
   };
-  const {
-    data: paged, isLoading: closesLoading, isFetching: closesFetching,
-    isError: closesError, error: closesErrObj, refetch: refetchCloses,
-    isPlaceholderData: closesPlaceholder,
-  } = useInventoryPeriodClosesPaged(serverQueryParams);
-  const serverRows = paged?.rows ?? [];
-  const serverTotal = paged?.count ?? 0;
+  const closesQuery = useInventoryPeriodCloses();
+  const { data: serverRows = [], isLoading: closesLoading, isFetching: closesFetching,
+    isError: closesError, error: closesErrObj, refetch: refetchCloses } = closesQuery;
+  const closesPlaceholder = false;
 
   // Toast once per error transition so we don't spam the user on retries.
   const lastErrorRef = useRef<string | null>(null);
@@ -162,12 +179,15 @@ export default function InventoryReporting() {
   }, [closeAudit]);
 
   type Row = InventoryPeriodClose & {
-    status_label: string; error_message: string; closed_at_fmt: string; attempts: number;
+    status_label: string; error_message: string; closed_at_fmt: string; attempts: number; currency: string; basis: string; as_of: string;
   };
   const augment = useCallback((rows: InventoryPeriodClose[]): Row[] => rows.map((c) => {
     const s = closeStatus.get(c.period);
     return {
       ...c,
+      currency: inventoryClosePrintSnapshot(c.snapshot).currency ?? "Devise non figée",
+      basis: inventoryClosePrintSnapshot(c.snapshot).basis ?? "Historique non vérifié",
+      as_of: inventoryClosePrintSnapshot(c.snapshot).asOf ?? "",
       status_label: s?.status === "failed" ? "Échec" : "Terminée",
       error_message: s?.error ?? "",
       attempts: s?.attempts ?? 0,
@@ -175,20 +195,9 @@ export default function InventoryReporting() {
     };
   }), [closeStatus]);
 
-  const augmented = useMemo(() => augment(serverRows), [serverRows, augment]);
-  const q = filters.search.trim().toLowerCase();
-  const pageRows = augmented.filter((r) => {
-    if (filters.status === "ok" && r.status_label !== "Terminée") return false;
-    if (filters.status === "failed" && r.status_label !== "Échec") return false;
-    if (filters.invalidOnly && isValidPeriod(r.period) && !r.error_message) return false;
-    if (q) {
-      const hay = `${r.period} ${r.closed_by ?? ""} ${r.error_message}`.toLowerCase();
-      if (!hay.includes(q)) return false;
-    }
-    return true;
-  });
-
-  const totalPages = Math.max(1, Math.ceil(serverTotal / filters.pageSize));
+  const filteredHistory = useMemo(() => sortCloseHistory(filterCloseHistory(augment(serverRows), filters), filters.sortKey, filters.sortDir), [serverRows, augment, filters]);
+  const serverTotal = filteredHistory.length;
+  const { rows: pageRows, totalPages } = paginate(filteredHistory, filters.page, filters.pageSize);
 
   // Reset page if out of range when total shrinks.
   useEffect(() => {
@@ -201,9 +210,7 @@ export default function InventoryReporting() {
     if (!canExport) { toast.error("Export non autorisé"); return; }
     if (serverTotal === 0) { toast.error("Rien à exporter"); return; }
     const CONFIRM_THRESHOLD = 500;
-    if (serverTotal > CONFIRM_THRESHOLD && !window.confirm(
-      `Confirmer l'export ${kind.toUpperCase()} de ${serverTotal.toLocaleString("fr-FR")} clôtures correspondant aux filtres ? Cette opération peut prendre du temps.`,
-    )) return;
+    if (serverTotal > CONFIRM_THRESHOLD && !(await appConfirm(`Confirmer l'export ${kind.toUpperCase()} de ${serverTotal.toLocaleString("fr-FR")} clôtures correspondant aux filtres ? Cette opération peut prendre du temps.`))) return;
 
     const auditFilters = {
       search: filters.search || null,
@@ -211,7 +218,7 @@ export default function InventoryReporting() {
       from: filters.from || null,
       to: filters.to || null,
       invalidOnly: filters.invalidOnly,
-      sortKey: serverQueryParams.sortKey,
+      sortKey: filters.sortKey,
       sortDir: filters.sortDir,
     };
 
@@ -224,16 +231,14 @@ export default function InventoryReporting() {
     });
     let loadedCount = 0;
     try {
-      const all = augment(await fetchAllInventoryCloses(
+      const fresh = augment(await fetchAllInventoryCloses(
         {
           sortKey: serverQueryParams.sortKey,
           sortDir: filters.sortDir,
-          from: filters.from || undefined,
-          to: filters.to || undefined,
-          periodSearch: filters.search || undefined,
+
         },
         {
-          signal: ctrl.signal,
+          signal: ctrl.signal, tenantId,
           onProgress: (loaded, total) => {
             loadedCount = loaded;
             toast.loading(
@@ -243,6 +248,8 @@ export default function InventoryReporting() {
           },
         },
       ));
+      if (ctrl.signal.aborted) throw new Error("Export annulé");
+      const all = sortCloseHistory(filterCloseHistory(fresh, filters), filters.sortKey, filters.sortDir);
       if (kind === "csv") {
         exportToCSV(
           all as unknown as Record<string, unknown>[],
@@ -252,8 +259,9 @@ export default function InventoryReporting() {
             { key: "closed_by",     header: "Par" },
             { key: "status_label",  header: "Statut" },
             { key: "items_count",   header: "Articles" },
-            { key: "total_qty",     header: "Quantité" },
-            { key: "total_value",   header: "Valeur (XOF)" },
+            { key: "total_value",   header: "Valeur" },
+            { key: "currency", header: "Devise figée" },
+            { key: "basis", header: "Base" },
             { key: "error_message", header: "Erreur" },
             { key: "attempts",      header: "Tentatives" },
           ],
@@ -271,14 +279,15 @@ export default function InventoryReporting() {
             { key: "closed_at_fmt", header: "Clôturée le" },
             { key: "status_label",  header: "Statut" },
             { key: "items_count",   header: "Articles" },
-            { key: "total_qty",     header: "Quantité" },
-            { key: "total_value",   header: "Valeur (XOF)" },
+            { key: "total_value", header: "Valeur", format: (row) => fmt(row.total_value) },
+            { key: "currency", header: "Devise figée" },
+            { key: "basis", header: "Base" },
             { key: "error_message", header: "Erreur" },
             { key: "attempts",      header: "Tentatives" },
           ],
           rows: all,
           orientation: "landscape",
-        }, { throwOnError: true });
+        }, { throwOnError: true, signal: ctrl.signal });
       }
       toast.success(`Export ${kind.toUpperCase()} terminé — ${all.length.toLocaleString("fr-FR")} ligne(s)`, { id: toastId });
       if (tenantId && user?.id) {
@@ -315,7 +324,8 @@ export default function InventoryReporting() {
   };
 
   /* ── Recent CSV/PDF export audit + "Retenter" handler ───── */
-  const { data: exportAudit = [], isLoading: exportAuditLoading } = useInventoryExportAudit(25);
+  const exportAuditQuery = useInventoryExportAudit(25);
+  const { data: exportAudit = [], isLoading: exportAuditLoading } = exportAuditQuery;
   const retryExportFromAudit = useCallback((row: ParsedExportAudit) => {
     if (!row.kind) { toast.error("Type d'export inconnu — impossible de retenter"); return; }
     const next = filtersToSearchParams(row.filters);
@@ -350,7 +360,6 @@ export default function InventoryReporting() {
 
   const totals = useMemo(() => ({
     items: valuation.reduce((s, r) => s + Number(r.items_count || 0), 0),
-    qty:   valuation.reduce((s, r) => s + Number(r.total_qty || 0), 0),
     fifo:  valuation.reduce((s, r) => s + Number(r.fifo_value || 0), 0),
     avg:   valuation.reduce((s, r) => s + Number(r.avg_cost_value || 0), 0),
     var_:  valuation.reduce((s, r) => s + Number(r.variance || 0), 0),
@@ -359,11 +368,10 @@ export default function InventoryReporting() {
   const exportValuation = () => {
     if (!canExport) { toast.error("Export non autorisé"); return; }
     exportToCSV(
-      valuation as unknown as Record<string, unknown>[],
+      valuation.map((row) => ({ ...row, currency })) as unknown as Record<string, unknown>[],
       [
         { key: "category", header: "Catégorie" },
         { key: "items_count", header: "Articles" },
-        { key: "total_qty", header: "Qté" },
         { key: "fifo_value", header: "Valeur FIFO" },
         { key: "avg_cost_value", header: "Valeur CMP" },
         { key: "variance", header: "Écart" },
@@ -374,7 +382,7 @@ export default function InventoryReporting() {
   const exportTurnover = () => {
     if (!canExport) { toast.error("Export non autorisé"); return; }
     exportToCSV(
-      turnover as unknown as Record<string, unknown>[],
+      turnover.map((row) => ({ ...row, currency })) as unknown as Record<string, unknown>[],
       [
         { key: "category", header: "Catégorie" },
         { key: "inv_value", header: "Valeur stock" },
@@ -388,11 +396,10 @@ export default function InventoryReporting() {
   const exportAging = () => {
     if (!canExport) { toast.error("Export non autorisé"); return; }
     exportToCSV(
-      agingSorted as unknown as Record<string, unknown>[],
+      agingSorted.map((row) => ({ ...row, currency })) as unknown as Record<string, unknown>[],
       [
-        { key: "age_bucket", header: "Tranche" },
+        { key: "age_bucket", header: "Tranche" }, { key: "currency", header: "Devise" },
         { key: "stock_value", header: "Valeur" },
-        { key: "qty_remaining", header: "Quantité" },
         { key: "items_count", header: "Articles" },
       ],
       "vieillissement-stock",
@@ -411,15 +418,19 @@ export default function InventoryReporting() {
     </Button>
   );
 
+  const currentQueries = tab === "valorisation" ? [valuationQuery, company] : tab === "rotation" ? [turnoverQuery, agingQuery, slowQuery, company]
+    : tab === "clotures" ? [closesQuery, closeAuditQuery, periodLocksQuery] : tab === "exports" ? [exportAuditQuery] : [];
+  const failedQueries = currentQueries.filter((query) => query.isError);
+  const currencyMissing = ["valorisation", "rotation"].includes(tab) && !company.isPending && !company.data?.currency;
   return (
     <PageShell>
-      <Breadcrumb items={[{ label: "Finance" }, { label: "Stock", href: "/inventory" }, { label: "Rapports" }]} />
+      <Breadcrumb items={[{ label: "Stocks" }, { label: "Gestion des stocks", href: "/inventory" }, { label: "Rapports" }]} />
       <GuidanceBanner
         title="Rapports de stock"
         description="Consultez la valorisation, la rotation, le classement ABC et l’historique des clôtures et des exports."
       />
 
-      <h1 className="text-lg font-semibold text-foreground">Rapports Stock</h1>
+      <PageHeader title="Rapports Stock" />
 
       <Tabs value={tab} onValueChange={changeTab} activationMode="manual" className="flex min-w-0 flex-col gap-2">
         <TabsList aria-label="Sections des rapports Stock"
@@ -430,6 +441,10 @@ export default function InventoryReporting() {
           </TabsTrigger>)}
         </TabsList>
 
+      {failedQueries.length || currencyMissing ? <Alert variant="destructive"><AlertDescription>
+        {failedQueries[0]?.error?.message ?? "La devise de la société est indisponible."}
+        <Button variant="outline" onClick={() => void Promise.all((failedQueries.length ? failedQueries : [company]).map((query) => query.refetch()))}>Réessayer</Button>
+      </AlertDescription></Alert> : <>
       <TabsContent value="valorisation">
       {/* Valuation by category */}
       <Card className="border-border">
@@ -443,9 +458,9 @@ export default function InventoryReporting() {
           ) : valuation.length === 0 ? (
             <div className="p-6 text-center text-xs text-muted-foreground">Aucune donnée de valorisation</div>
           ) : (
-            <table className="w-full text-xs">
+            <Table aria-label="Valorisation par catégorie" className="w-full text-xs">
               <thead><tr className="border-b border-border bg-muted/30">
-                {["Catégorie", "Articles", "Qté totale", "Valeur FIFO (XOF)", "Valeur CMP (XOF)", "Écart"].map((h) => (
+                {["Catégorie", "Articles", `Valeur FIFO (${currency})`, `Valeur CMP (${currency})`, "Écart"].map((h) => (
                   <th key={h} className="px-3 py-2 text-left font-medium text-muted-foreground">{h}</th>
                 ))}
               </tr></thead>
@@ -454,7 +469,6 @@ export default function InventoryReporting() {
                   <tr key={r.category} className="border-b border-border hover:bg-muted/20">
                     <td className="px-3 py-2 font-medium">{r.category}</td>
                     <td className="px-3 py-2 text-right font-mono">{r.items_count}</td>
-                    <td className="px-3 py-2 text-right font-mono">{fmt(r.total_qty)}</td>
                     <td className="px-3 py-2 text-right font-mono">{fmt(r.fifo_value)}</td>
                     <td className="px-3 py-2 text-right font-mono">{fmt(r.avg_cost_value)}</td>
                     <td className={`px-3 py-2 text-right font-mono font-medium ${Number(r.variance) >= 0 ? "text-success" : "text-destructive"}`}>
@@ -465,13 +479,12 @@ export default function InventoryReporting() {
                 <tr className="bg-muted/30 font-medium">
                   <td className="px-3 py-2">Total</td>
                   <td className="px-3 py-2 text-right font-mono">{totals.items}</td>
-                  <td className="px-3 py-2 text-right font-mono">{fmt(totals.qty)}</td>
                   <td className="px-3 py-2 text-right font-mono">{fmt(totals.fifo)}</td>
                   <td className="px-3 py-2 text-right font-mono">{fmt(totals.avg)}</td>
                   <td className={`px-3 py-2 text-right font-mono ${totals.var_ >= 0 ? "text-success" : "text-destructive"}`}>{fmt(totals.var_)}</td>
                 </tr>
               </tbody>
-            </table>
+            </Table>
           )}
         </CardContent>
       </Card>
@@ -539,7 +552,7 @@ export default function InventoryReporting() {
                       <div key={a.age_bucket} className="space-y-1">
                         <div className="flex items-center justify-between text-xs">
                           <span className="font-medium">{a.age_bucket}</span>
-                          <span className="font-mono">{fmt(a.stock_value)} XOF ({pct.toFixed(0)}%)</span>
+                          <span className="font-mono">{fmt(a.stock_value)} {currency} ({pct.toFixed(0)}%)</span>
                         </div>
                         <div className="h-2 bg-muted rounded-full overflow-hidden">
                           <div className={`h-full rounded-full ${a.age_bucket === "90+ jours" ? "bg-destructive" : "bg-primary"}`} style={{ width: `${pct}%` }} />
@@ -551,11 +564,11 @@ export default function InventoryReporting() {
                 <div className="mt-4 p-3 rounded-lg bg-muted/30 border border-border">
                   <div className="flex items-center justify-between text-xs">
                     <span className="font-medium text-foreground">Valeur totale (FIFO)</span>
-                    <span className="font-mono font-semibold">{fmt(totalAging)} XOF</span>
+                    <span className="font-mono font-semibold">{fmt(totalAging)} {currency}</span>
                   </div>
                   <div className="flex items-center justify-between text-xs mt-1">
                     <span className="text-muted-foreground">Stock dormant (90+ jours)</span>
-                    <Badge variant="destructive" className="text-[10px]">{fmt(slowMoving)} XOF</Badge>
+                    <Badge variant="destructive" className="text-[10px]">{fmt(slowMoving)} {currency}</Badge>
                   </div>
                 </div>
               </>
@@ -573,7 +586,7 @@ export default function InventoryReporting() {
               <div className="p-6 text-center text-xs text-muted-foreground">Aucun article en stock</div>
             ) : (
               <>
-                <div className="grid grid-cols-4 border-b border-border">
+                <div className="grid grid-cols-2 sm:grid-cols-4 border-b border-border">
                   {(["Actif", "Lent", "Mort", "Dormant"] as const).map((c) => {
                     const rows = slow.filter((r) => r.movement_class === c);
                     const value = rows.reduce((s, r) => s + Number(r.stock_value || 0), 0);
@@ -581,12 +594,12 @@ export default function InventoryReporting() {
                       <div key={c} className="p-3 border-r border-border last:border-r-0">
                         <div className="text-[10px] uppercase text-muted-foreground">{c}</div>
                         <div className="text-base font-semibold tabular-nums">{rows.length}</div>
-                        <div className="text-[11px] text-muted-foreground">{fmt(value)} XOF</div>
+                        <div className="text-[11px] text-muted-foreground">{fmt(value)} {currency}</div>
                       </div>
                     );
                   })}
                 </div>
-                <table className="w-full text-xs">
+                <Table aria-label="Stock lent, mort et dormant" className="w-full text-xs">
                   <thead><tr className="border-b border-border bg-muted/30">
                     {["Code", "Article", "Qté", "Valeur", "Dernière sortie", "Classe"].map((h) =>
                       <th key={h} className="px-3 py-2 text-left font-medium text-muted-foreground">{h}</th>)}
@@ -599,13 +612,13 @@ export default function InventoryReporting() {
                       <td className="px-3 py-2 text-right font-mono">{fmt(r.stock_value)}</td>
                       <td className="px-3 py-2 text-muted-foreground">{r.last_outbound_date ?? "—"}</td>
                       <td className="px-3 py-2">
-                        <Badge variant="outline" className={`text-[10px] ${r.movement_class === "Mort" ? "bg-destructive/15 text-destructive" : r.movement_class === "Dormant" ? "bg-muted text-muted-foreground" : "bg-amber-500/15 text-amber-700"}`}>
+                        <Badge variant="outline" className={`text-[10px] ${r.movement_class === "Mort" ? "bg-destructive/15 text-destructive" : r.movement_class === "Dormant" ? "bg-muted text-muted-foreground" : "bg-warning/15 text-warning"}`}>
                           {r.movement_class}
                         </Badge>
                       </td>
                     </tr>
                   ))}</tbody>
-                </table>
+                </Table>
               </>
             )}
           </CardContent>
@@ -628,7 +641,7 @@ export default function InventoryReporting() {
               </span>
             )}
           </CardTitle>
-          <div className="flex gap-2">
+          <div className="flex gap-2 flex-wrap">
             {exporting !== null && (
               <Button
                 size="sm" variant="destructive" className="h-7 text-[11px] gap-1"
@@ -741,15 +754,14 @@ export default function InventoryReporting() {
             <div className="p-6 text-center text-xs text-muted-foreground">Aucune clôture ne correspond aux filtres</div>
           ) : (
             <>
-              <table className="w-full text-xs" data-testid="close-history-table">
+              <Table aria-label="Historique des clôtures" className="w-full text-xs" data-testid="close-history-table">
                 <thead><tr className="border-b border-border bg-muted/30">
                   {([
                     { k: "period", h: "Période", sort: true },
                     { k: "closed_at", h: "Clôturée le", sort: true },
                     { k: null, h: "Statut" },
                     { k: null, h: "Articles" },
-                    { k: null, h: "Qté" },
-                    { k: null, h: "Valeur (XOF)" },
+                    { k: null, h: "Valeur / devise figée" },
                     { k: null, h: "Contexte / Erreur" },
                     { k: null, h: "Action" },
                   ] as Array<{ k: SortKey | null; h: string; sort?: boolean }>).map(({ k, h, sort }) => {
@@ -762,7 +774,7 @@ export default function InventoryReporting() {
                         className={`px-3 py-2 text-left font-medium text-muted-foreground ${sort ? "cursor-pointer select-none" : ""}`}
                       >
                         {sort && k ? (
-                          <button
+                          <Button variant="ghost"
                             type="button"
                             className="inline-flex items-center gap-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
                             onClick={() => onToggleSort(k)}
@@ -770,7 +782,7 @@ export default function InventoryReporting() {
                           >
                             {h}
                             {active && (filters.sortDir === "asc" ? <ArrowUp className="w-3 h-3" /> : <ArrowDown className="w-3 h-3" />)}
-                          </button>
+                          </Button>
                         ) : (
                           <span className="inline-flex items-center gap-1">{h}</span>
                         )}
@@ -782,11 +794,11 @@ export default function InventoryReporting() {
                   const failed = c.status_label === "Échec";
                   const invalid = !isValidPeriod(c.period);
                   const showContext = failed || invalid || c.attempts > 0;
-                  const openDetail = () => setDetail(c);
+                  const openDetail = (initiator: HTMLElement) => { detailTrigger.current = initiator; setDetail(c); };
                   const onRowKey = (e: React.KeyboardEvent<HTMLTableRowElement>) => {
                     if (e.key === "Enter" || e.key === " " || e.key === "Spacebar") {
                       e.preventDefault();
-                      openDetail();
+                      openDetail(e.currentTarget);
                     }
                   };
                   return (
@@ -797,13 +809,13 @@ export default function InventoryReporting() {
                       data-testid={`close-row-${c.id}`}
                       aria-label={`Ouvrir le détail de la clôture de la période ${c.period}, statut ${c.status_label}`}
                       className="border-b border-border hover:bg-muted/20 cursor-pointer focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary focus-visible:bg-muted/20"
-                      onClick={openDetail}
+                      onClick={event => openDetail(event.currentTarget)}
                       onKeyDown={onRowKey}
                       title="Voir le détail du snapshot"
                     >
                       <td className="px-3 py-2 font-mono font-medium">
                         {c.period}
-                        {invalid && <Badge variant="outline" className="ml-2 text-[9px] bg-amber-500/15 text-amber-700">invalide</Badge>}
+                        {invalid && <Badge variant="outline" className="ml-2 text-[9px] bg-warning/15 text-warning">invalide</Badge>}
                       </td>
                       <td className="px-3 py-2 text-muted-foreground">{c.closed_at_fmt}</td>
                       <td className="px-3 py-2">
@@ -812,8 +824,7 @@ export default function InventoryReporting() {
                         </Badge>
                       </td>
                       <td className="px-3 py-2 text-right font-mono">{c.items_count}</td>
-                      <td className="px-3 py-2 text-right font-mono">{Math.round(Number(c.total_qty || 0)).toLocaleString("fr-FR")}</td>
-                      <td className="px-3 py-2 text-right font-mono font-medium">{Math.round(Number(c.total_value || 0)).toLocaleString("fr-FR")}</td>
+                      <td className="px-3 py-2 text-right font-mono font-medium">{fmt(c.total_value)} {inventoryClosePrintSnapshot(c.snapshot).currency ?? "(devise non figée)"}</td>
                       <td className="px-3 py-2 text-[10px] max-w-[260px]">
                         {showContext ? (
                           <div className="space-y-0.5">
@@ -830,23 +841,21 @@ export default function InventoryReporting() {
                         ) : "—"}
                       </td>
                       <td className="px-3 py-2" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
-                        <Button size="sm" variant="ghost" className="h-6 text-[10px] gap-1" onClick={openDetail} aria-label={`Voir le détail de ${c.period}`}>
+                        <Button size="sm" variant="ghost" className="h-6 text-[10px] gap-1" onClick={event => openDetail(event.currentTarget)} aria-label={`Voir le détail de ${c.period}`}>
                           <Eye className="w-3 h-3" /> Détail
                         </Button>
                       </td>
                     </tr>
                   );
                 })}</tbody>
-              </table>
+              </Table>
 
               <div className="px-4 py-2 border-t border-border flex items-center justify-between text-[11px] text-muted-foreground">
                 <div>
                   {serverTotal} résultat(s) — page {filters.page} / {totalPages}
-                  {pageRows.length !== augmented.length && (
-                    <span className="ml-1 opacity-70">· {pageRows.length}/{augmented.length} après filtres de page</span>
-                  )}
+
                 </div>
-                <div className="flex gap-1">
+                <div className="flex gap-1 flex-wrap">
                   <Button size="sm" variant="outline" className="h-7 text-[11px]" disabled={filters.page <= 1} onClick={() => setF("page", filters.page - 1)}>Précédent</Button>
                   <Button size="sm" variant="outline" className="h-7 text-[11px]" disabled={filters.page >= totalPages} onClick={() => setF("page", filters.page + 1)}>Suivant</Button>
                 </div>
@@ -876,7 +885,7 @@ export default function InventoryReporting() {
               ) : closeAudit.length === 0 ? (
                 <div className="p-4 text-xs text-muted-foreground">Aucune clôture exécutée</div>
               ) : (
-                <table className="w-full text-xs">
+                <Table aria-label="Déclencheurs de clôture" className="w-full text-xs">
                   <thead><tr className="border-b border-border bg-muted/30">
                     {["Quand", "Action", "Période", "Par"].map((h) =>
                       <th key={h} className="px-3 py-2 text-left font-medium text-muted-foreground">{h}</th>)}
@@ -895,7 +904,7 @@ export default function InventoryReporting() {
                       <td className="px-3 py-2 font-mono text-[10px] text-muted-foreground">{a.performed_by?.slice(0, 8) ?? "—"}</td>
                     </tr>
                   ))}</tbody>
-                </table>
+                </Table>
               )}
             </div>
             <div>
@@ -907,7 +916,7 @@ export default function InventoryReporting() {
               ) : periodLocks.length === 0 ? (
                 <div className="p-4 text-xs text-muted-foreground">Aucun verrouillage actif</div>
               ) : (
-                <table className="w-full text-xs">
+                <Table aria-label="Verrouillages de période" className="w-full text-xs">
                   <thead><tr className="border-b border-border bg-muted/30">
                     {["Période", "Verrouillée le", "Par", "Statut"].map((h) =>
                       <th key={h} className="px-3 py-2 text-left font-medium text-muted-foreground">{h}</th>)}
@@ -917,10 +926,10 @@ export default function InventoryReporting() {
                       <td className="px-3 py-2 font-mono font-medium">{l.period}</td>
                       <td className="px-3 py-2 text-muted-foreground">{new Date(l.locked_at).toLocaleString("fr-FR")}</td>
                       <td className="px-3 py-2 font-mono text-[10px] text-muted-foreground">{l.locked_by?.slice(0, 8) ?? "—"}</td>
-                      <td className="px-3 py-2"><Badge variant="outline" className="bg-amber-500/15 text-amber-700 text-[10px] gap-1"><Lock className="w-2.5 h-2.5" />Verrouillée</Badge></td>
+                      <td className="px-3 py-2"><Badge variant="outline" className="bg-warning/15 text-warning text-[10px] gap-1"><Lock className="w-2.5 h-2.5" />Verrouillée</Badge></td>
                     </tr>
                   ))}</tbody>
-                </table>
+                </Table>
               )}
             </div>
           </div>
@@ -947,7 +956,7 @@ export default function InventoryReporting() {
           ) : exportAudit.length === 0 ? (
             <div className="p-6 text-center text-xs text-muted-foreground">Aucun export récent</div>
           ) : (
-            <table className="w-full text-xs" data-testid="export-history-table">
+            <Table aria-label="Historique des exports" className="w-full text-xs" data-testid="export-history-table">
               <thead><tr className="border-b border-border bg-muted/30">
                 {["Quand", "Utilisateur", "Type", "Lignes", "Statut", "Action"].map((h) => (
                   <th key={h} className="px-3 py-2 text-left font-medium text-muted-foreground">{h}</th>
@@ -957,7 +966,7 @@ export default function InventoryReporting() {
                 {exportAudit.map((r) => {
                   const cls =
                     r.status_label === "Échec"  ? "bg-destructive/15 text-destructive" :
-                    r.status_label === "Annulé" ? "bg-amber-500/15 text-amber-700"     :
+                    r.status_label === "Annulé" ? "bg-warning/15 text-warning"     :
                                                   "bg-success/15 text-success";
                   return (
                     <tr key={r.id} className="border-b border-border hover:bg-muted/20" data-testid={`export-audit-${r.id}`}>
@@ -989,11 +998,12 @@ export default function InventoryReporting() {
                   );
                 })}
               </tbody>
-            </table>
+            </Table>
           )}
         </CardContent>
       </Card>
       </TabsContent>
+      </>}
       </Tabs>
 
       <InventoryCloseDetailDialog
@@ -1001,6 +1011,7 @@ export default function InventoryReporting() {
         onClose={() => setDetail(null)}
         row={detail}
         canExport={canExport}
+        returnFocusRef={detailTrigger}
       />
     </PageShell>
 

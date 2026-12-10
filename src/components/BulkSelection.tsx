@@ -29,11 +29,18 @@ export function useSelection<T>(rows: T[], idOf: (r: T) => string) {
 
 export type Selection<T> = ReturnType<typeof useSelection<T>>;
 
+export function countSelectedOnPage(selected: ReadonlySet<string>, pageIds: readonly string[]) {
+  return pageIds.filter((id) => selected.has(id)).length;
+}
+
 export function SelectAllHead<T>({ sel, pageIds, label }: { sel: Selection<T>; pageIds: string[]; label: string }) {
-  const all = pageIds.length > 0 && pageIds.every((id) => sel.has(id));
+  const selected = countSelectedOnPage(sel.selected, pageIds);
+  const all = selected > 0 && selected === pageIds.length;
+  const mixed = selected > 0 && selected < pageIds.length;
   return (
     <TableHead className="w-8">
-      <input type="checkbox" aria-label={label} className="rounded border-input" checked={all} disabled={pageIds.length === 0}
+      <input type="checkbox" aria-label={label} aria-checked={mixed ? "mixed" : undefined}
+        ref={(input) => { if (input) input.indeterminate = mixed; }} className="rounded border-input" checked={all} disabled={pageIds.length === 0}
         onChange={(e) => sel.setAll(pageIds, e.target.checked)} />
     </TableHead>
   );
@@ -50,7 +57,7 @@ export function SelectCell<T>({ sel, id, label }: { sel: Selection<T>; id: strin
 export function BulkBar({ count, onClear, children, testId = "bulk-bar" }: { count: number; onClear: () => void; children: ReactNode; testId?: string }) {
   if (count === 0) return null;
   return (
-    <div className="flex flex-wrap items-center gap-2 px-3 py-2 border-b border-border bg-muted/30 text-xs" data-testid={testId}>
+    <div className="flex flex-wrap items-center gap-2 px-3 py-2 border-b border-border bg-muted/30 text-xs max-md:[&_button]:min-h-11 max-md:[&_button]:min-w-11" data-testid={testId}>
       <span className="font-medium">{count} sélectionnée(s)</span>
       {children}
       <Button size="sm" variant="ghost" className="h-7 text-xs ml-auto" onClick={onClear}>Effacer la sélection</Button>

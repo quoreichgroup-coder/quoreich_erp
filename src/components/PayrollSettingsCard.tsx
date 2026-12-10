@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 import { useTenantId } from "@/hooks/use-tenant";
 import { useMyAccess } from "@/hooks/use-my-access";
-import { useHrPayrollSettings } from "@/hooks/use-hr-data";
+import { useHrPayrollSettings, useSetPayrollYtdStartMonth } from "@/hooks/use-hr-data";
 import { validatePayrollRules, type PayrollRules } from "@/lib/payroll-engine";
 import { apiPost, apiPut, isApiEnabled } from "@/api/client";
 
@@ -147,17 +147,17 @@ export function PayrollSettingsCard() {
 
   return (
     <section aria-label="Barèmes de paie par pays" className="bg-card border border-border rounded-lg p-4 space-y-4">
-      <div className="flex items-center justify-between gap-3">
-        <div>
+      <div className="flex min-w-0 flex-col items-start justify-between gap-3 sm:flex-row">
+        <div className="min-w-0">
           <h2 className="text-sm font-semibold">Règles actuelles (format initial)</h2>
           <p className="text-xs text-muted-foreground mt-1">Utilisées tant qu’aucune version datée n’est validée ci-dessus. Chaque cycle conserve une photographie des règles appliquées.</p>
         </div>
         {ready
-          ? <Badge className="bg-success/10 text-success">Confirmés · {data?.country_code}</Badge>
-          : <Badge variant="outline">À configurer ou confirmer</Badge>}
+          ? <Badge className="shrink-0 bg-success/10 text-success">Confirmés · {data?.country_code}</Badge>
+          : <Badge className="shrink-0" variant="outline">À configurer ou confirmer</Badge>}
       </div>
 
-      {isError && <div role="alert" className="flex items-center justify-between gap-3 rounded-md border border-destructive/30 bg-destructive/5 p-3 text-xs">
+      {isError && <div role="alert" className="flex items-center justify-between gap-3 rounded-md border border-destructive/30 bg-destructive/5 p-3 text-xs flex-wrap">
         <span className="text-destructive">Les paramètres de paie n’ont pas pu être chargés{error instanceof Error ? ` : ${error.message}` : "."} Enregistrement bloqué pour éviter d’écraser des règles existantes.</span>
         <Button type="button" size="sm" variant="outline" className="h-7 text-xs" onClick={() => void refetch()}>Réessayer</Button>
       </div>}
@@ -186,7 +186,7 @@ export function PayrollSettingsCard() {
       </div>
 
       <div className="space-y-2">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between flex-wrap">
           <div>
             <h3 className="text-xs font-medium">Impôt progressif sur le salaire imposable</h3>
             <p className="text-[11px] text-muted-foreground">Saisissez les limites supérieures dans l’ordre. Laissez vide la limite de la dernière tranche.</p>
@@ -195,7 +195,7 @@ export function PayrollSettingsCard() {
         </div>
         <div className="space-y-2">
           {bands.map((band, index) => (
-            <div key={index} className="grid grid-cols-[1fr_1fr_auto] gap-2 items-end max-w-xl">
+            <div key={index} className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-2 items-end max-w-xl">
               <Field id={`pay-band-up-to-${index}`} label={`Limite supérieure ${index + 1} (vide = sans limite)`} value={band.upTo} disabled={!canEdit || isError} onChange={(v) => setBands((rows) => rows.map((row, i) => i === index ? { ...row, upTo: v } : row))} type="number" />
               <Field id={`pay-band-rate-${index}`} label="Taux marginal (%)" value={band.ratePct} disabled={!canEdit || isError} onChange={(v) => setBands((rows) => rows.map((row, i) => i === index ? { ...row, ratePct: v } : row))} type="number" />
               {canEdit && bands.length > 1 && <Button type="button" size="sm" variant="ghost" className="h-8 text-xs" aria-label={`Supprimer la tranche ${index + 1}`} onClick={() => setBands((rows) => rows.filter((_, i) => i !== index))}>Retirer</Button>}
@@ -204,7 +204,7 @@ export function PayrollSettingsCard() {
         </div>
       </div>
 
-      <div className="rounded-md border border-amber-500/30 bg-amber-500/5 p-3 text-[11px] text-muted-foreground">
+      <div className="rounded-md border border-warning/30 bg-warning/5 p-3 text-[11px] text-muted-foreground">
         Aucun taux légal n’est prérempli. La personne responsable doit saisir les règles applicables et vérifier la source officielle avant de les confirmer. Toute modification retire la confirmation ; les cycles existants conservent leurs règles d’origine.
       </div>
 
@@ -214,8 +214,32 @@ export function PayrollSettingsCard() {
       </div>}
       {!canEdit && <p className="text-[11px] text-muted-foreground">Lecture seule : le droit « Modifier les paramètres de paie » est requis.</p>}
       {data?.rules_validated_at && <p className="text-[11px] text-muted-foreground">Confirmés le {new Date(data.rules_validated_at).toLocaleString("fr-FR")} · référence enregistrée sur chaque cycle calculé.</p>}
+      <PayrollYtdStartMonth current={data?.ytd_start_month ?? 1} canEdit={canEdit && !!data && !isError} />
     </section>
   );
+}
+
+const MONTH_NAMES = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+
+/** V182 : réglage séparé des barèmes ; le modifier ne retire pas leur confirmation. */
+function PayrollYtdStartMonth({ current, canEdit }: { current: number; canEdit: boolean }) {
+  const [month, setMonth] = useState(current);
+  useEffect(() => setMonth(current), [current]);
+  const save = useSetPayrollYtdStartMonth();
+  return <div className="rounded-md border p-3 space-y-2">
+    <Label htmlFor="pay-ytd-start-month" className="text-xs">Mois de départ des cumuls annuels du bulletin</Label>
+    <div className="flex flex-wrap items-center gap-2">
+      <select id="pay-ytd-start-month" value={month} disabled={!canEdit || save.isPending}
+        onChange={(e) => setMonth(Number(e.target.value))} className="h-8 rounded-md border bg-background px-2 text-xs">
+        {MONTH_NAMES.map((name, i) => <option key={name} value={i + 1}>{name}{i === 0 ? " (année civile)" : ""}</option>)}
+      </select>
+      {canEdit && <Button type="button" size="sm" variant="outline" className="h-8 text-xs" disabled={month === current || save.isPending}
+        onClick={() => save.mutate(month, { onSuccess: () => toast.success("Mois de départ des cumuls enregistré."), onError: (e: Error) => toast.error(e.message) })}>
+        Enregistrer le mois de départ
+      </Button>}
+    </div>
+    <p className="text-[11px] text-muted-foreground">Les cumuls du bulletin partent de ce mois. Ce réglage ne modifie pas les barèmes et n’annule pas leur confirmation.</p>
+  </div>;
 }
 
 function Field({ id, label, value, onChange, disabled, type = "text", placeholder }: {

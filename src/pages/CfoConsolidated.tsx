@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/PageHeader";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { PageShell } from "@/components/PageShell";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -136,10 +137,7 @@ export default function CfoConsolidated() {
 
   return (
     <PageShell>
-      <div className="mb-4">
-        <h1 className="text-2xl font-semibold">Cockpit CFO consolidé</h1>
-        <p className="text-sm text-muted-foreground">Vue multi-sociétés des KPIs financiers</p>
-      </div>
+      <PageHeader title="Cockpit CFO consolidé" description={<p className="text-sm text-muted-foreground">Vue multi-sociétés des KPIs financiers</p>} />
       <div className="space-y-4">
         <Card>
           <CardHeader className="pb-3">
@@ -153,7 +151,7 @@ export default function CfoConsolidated() {
                 {Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-6" />)}
               </div>
             ) : tenants.isError ? (
-              <div className="text-sm text-destructive flex items-center gap-2">
+              <div className="text-sm text-destructive flex flex-wrap items-center gap-2">
                 <AlertCircle className="h-4 w-4" /> Impossible de charger les sociétés.
                 <Button size="sm" variant="ghost" onClick={() => tenants.refetch()}>
                   <RefreshCw className="h-3 w-3 mr-1" /> Réessayer
@@ -164,7 +162,7 @@ export default function CfoConsolidated() {
                 Aucune société accessible. Demandez à un administrateur de vous attribuer un rôle.
               </p>
             ) : (
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-3 md:grid-cols-4 gap-2">
                 {(tenants.data ?? []).map((t) => (
                   <label key={t.id} className="flex items-center gap-2 text-sm">
                     <Checkbox
@@ -181,9 +179,9 @@ export default function CfoConsolidated() {
         </Card>
 
         <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-3">
+          <CardHeader className="flex flex-wrap flex-row items-center justify-between pb-3">
             <CardTitle className="text-base">KPIs par société</CardTitle>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Button size="sm" variant="outline" onClick={() => kpis.refetch()} disabled={kpis.isFetching}>
                 <RefreshCw className="h-3 w-3 mr-1" /> Actualiser
               </Button>
@@ -200,7 +198,7 @@ export default function CfoConsolidated() {
                 {Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-8" />)}
               </div>
             ) : kpis.isError ? (
-              <div className="text-sm text-destructive flex items-center gap-2">
+              <div className="text-sm text-destructive flex flex-wrap items-center gap-2">
                 <AlertCircle className="h-4 w-4" /> Erreur de chargement des KPIs.
                 <Button size="sm" variant="ghost" onClick={() => kpis.refetch()}>
                   <RefreshCw className="h-3 w-3 mr-1" /> Réessayer
@@ -208,7 +206,7 @@ export default function CfoConsolidated() {
               </div>
             ) : (
               <div className="overflow-x-auto">
-                <Table>
+                <Table aria-label="KPIs par société">
                   <TableHeader>
                     <TableRow>
                       <TableHead>Société</TableHead>
@@ -271,7 +269,7 @@ export default function CfoConsolidated() {
           onMonthsChange={setTrendMonths}
         />
 
-        <div className="flex justify-end">
+        <div className="flex flex-wrap justify-end">
           <Button size="sm" variant="outline" onClick={exportTrendsCsv} disabled={!trends.data?.length}>
             <Download className="h-3 w-3 mr-1" /> CSV tendances ({trendMonths}m)
           </Button>

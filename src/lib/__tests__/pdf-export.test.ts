@@ -46,6 +46,19 @@ beforeEach(() => {
 });
 
 describe("exportToPDF", () => {
+  it("n’enregistre aucun fichier si l’export est annulé avant le rendu", async () => {
+    const controller = new AbortController(); controller.abort();
+    await expect(exportToPDF(opts, { throwOnError: true, signal: controller.signal })).rejects.toThrow(/annul/i);
+    expect(mocks.save).not.toHaveBeenCalled(); expect(mocks.error).not.toHaveBeenCalled();
+  });
+
+  it("vérifie encore l’annulation juste avant le téléchargement", async () => {
+    const controller = new AbortController();
+    mocks.autoTable.mockImplementation(() => controller.abort());
+    await expect(exportToPDF(opts, { throwOnError: true, signal: controller.signal })).rejects.toThrow(/annul/i);
+    expect(mocks.save).not.toHaveBeenCalled();
+  });
+
   it("enregistre le fichier et renvoie true", async () => {
     await expect(exportToPDF(opts)).resolves.toBe(true);
     expect(mocks.save).toHaveBeenCalledWith("rapport.pdf");

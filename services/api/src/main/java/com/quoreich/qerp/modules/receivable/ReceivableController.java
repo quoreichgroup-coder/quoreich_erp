@@ -39,7 +39,8 @@ public class ReceivableController {
   static final Set<String> DUNNING = Set.of("level", "days_overdue", "action", "fee_amount", "template", "is_active");
   static final Set<String> NOTIFICATION = Set.of("trigger_condition", "channel", "recipients", "is_active");
   static final Set<String> GENERAL = Set.of("default_payment_term_code", "default_currency", "default_credit_limit", "auto_numbering",
-      "late_payment_interest_pct", "grace_period_days", "auto_lettering", "updated_at");
+      "late_payment_interest_pct", "grace_period_days", "auto_lettering", "updated_at", "print_invoice_terms",
+      "print_credit_note_terms");
   static final Set<String> TEMPLATE = Set.of("module", "name", "data_source", "columns", "filters", "group_by", "status", "permission");
   private static final Map<String, String> SETTING_TABLES = Map.of("payment-terms", "ar_payment_terms", "dunning-rules", "ar_dunning_rules",
       "notification-rules", "ar_notification_rules");
@@ -56,6 +57,12 @@ public class ReceivableController {
   public JsonNode action(@PathVariable String function, @RequestBody(required = false) Map<String, Object> a) {
     if (!ACTIONS.contains(function)) throw new ApiRefusal(404, "Opération inconnue : " + function);
     return sql.call(function, a == null ? Map.of() : a);
+  }
+
+  @GetMapping("/api/v1/ar/customers/{id}/advance-orders")
+  @Operation(operationId = "listArAdvanceOrderOptions", summary = "Commandes du client disponibles pour un acompte")
+  public JsonNode advanceOrders(@PathVariable UUID id) {
+    return sql.list("SELECT id,so_number FROM public.ar_advance_order_options(?::uuid)", id.toString());
   }
 
   // ─── Paramètres AR ───

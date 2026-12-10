@@ -1,3 +1,5 @@
+import { Table } from "@/components/ui/table";
+import { PageHeader } from "@/components/PageHeader";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Loader2 } from "lucide-react";
@@ -55,7 +57,7 @@ export default function BudgetControl() {
         description="Lignes du budget de contrôle en dépassement ou proches de leur limite, demandes et commandes passées malgré un dépassement (mode avertissement, ou dérogation motivée par un habilité), et révisions de l'exercice." />
       <div className="flex flex-wrap items-end justify-between gap-3 mb-4">
         <div>
-          <h1 className="text-lg font-semibold text-foreground">Contrôle budgétaire {validYear ? year : ""}</h1>
+          <PageHeader title={<span className="inline-flex flex-wrap items-center gap-2">Contrôle budgétaire {validYear ? year : ""}</span>} />
           <p className="text-xs text-muted-foreground" data-testid="budget-control-mode">
             Contrôle {MODE[settings?.control_mode ?? "off"]}, {settings?.control_level === "month" ? "mensuel" : "annuel"}
             {settings?.precommit_requisitions === false ? ", sans pré-engagement des demandes" : ", demandes d'achat pré-engagées"}
@@ -64,7 +66,7 @@ export default function BudgetControl() {
           </p>
         </div>
         <div className="space-y-1"><Label className="text-xs" htmlFor="bc-year">Exercice</Label>
-          <Input id="bc-year" className="h-8 w-24 text-xs" maxLength={4} value={year} onChange={(e) => setYear(e.target.value.trim())} /></div>
+          <Input id="bc-year" className="h-8 w-24 text-xs max-w-full" maxLength={4} value={year} onChange={(e) => setYear(e.target.value.trim())} /></div>
       </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
@@ -75,7 +77,7 @@ export default function BudgetControl() {
       </div>
 
       <Card className="border-border mb-4">
-        <CardHeader className="p-4 pb-2 flex flex-row items-center justify-between gap-2">
+        <CardHeader className="p-4 pb-2 flex flex-row items-center justify-between gap-2 flex-wrap">
           <CardTitle className="text-sm">Lignes en alerte</CardTitle>
           {canExport && <ExportButtons label="Exporter" filename={`alertes-budgetaires-${year}`} sheetName="Alertes"
             rows={alerts.map((a) => ({ compte: a.row.account_code, intitule: a.row.account_name, section: a.row.analytic_code ? `${a.row.analytic_code} ${a.row.analytic_name}` : "Toutes",
@@ -88,7 +90,7 @@ export default function BudgetControl() {
         <CardContent className="p-0 overflow-x-auto">
           {status.error && <p className="text-xs text-destructive p-3" role="alert">{(status.error as Error).message}</p>}
           {status.isPending && validYear ? <Loader2 className="w-4 h-4 animate-spin m-3" /> : (
-            <table className="w-full text-xs" data-testid="budget-alerts">
+            <Table aria-label="Alertes budgétaires" className="w-full text-xs min-w-[56rem]" data-testid="budget-alerts">
               <thead><tr className="bg-muted/30 text-muted-foreground"><th className="text-left p-2">Compte</th><th className="text-left">Section</th><th className="text-left">Période</th>
                 <th className="text-right">Budget</th><th className="text-right">Pré-engagé</th><th className="text-right">Engagé</th><th className="text-right">Réalisé</th>
                 <th className="text-right">Disponible</th><th className="text-right">Taux</th><th className="text-left pl-3 pr-2">Alerte</th></tr></thead>
@@ -105,7 +107,7 @@ export default function BudgetControl() {
                     <td className={cn("pl-3 pr-2 whitespace-nowrap", level === "over" ? "text-destructive" : "text-warning")}>{level === "over" ? "Dépassement" : "Seuil atteint"}</td>
                   </tr>))}
               </tbody>
-            </table>)}
+            </Table>)}
         </CardContent>
       </Card>
 
@@ -114,7 +116,7 @@ export default function BudgetControl() {
           <CardHeader className="p-4 pb-2"><CardTitle className="text-sm">Demandes et commandes passées en dépassement</CardTitle></CardHeader>
           <CardContent className="p-0 overflow-x-auto">
             {docs.error && <p className="text-xs text-destructive p-3" role="alert">{(docs.error as Error).message}</p>}
-            <table className="w-full text-xs" data-testid="budget-alert-documents">
+            <Table aria-label="Pièces concernées par les alertes budgétaires" className="w-full text-xs min-w-[28rem]" data-testid="budget-alert-documents">
               <thead><tr className="bg-muted/30 text-muted-foreground"><th className="text-left p-2">Pièce</th><th className="text-left">Date</th><th className="text-right">Montant</th>
                 <th className="text-left pl-3">État</th><th className="text-left pr-2">Dérogation</th></tr></thead>
               <tbody>
@@ -128,7 +130,7 @@ export default function BudgetControl() {
                     <td className="pr-2">{d.overrideReason ? `« ${d.overrideReason} »` : "Mode avertissement"}</td>
                   </tr>))}
               </tbody>
-            </table>
+            </Table>
           </CardContent>
         </Card>
 
@@ -136,7 +138,7 @@ export default function BudgetControl() {
           <CardHeader className="p-4 pb-2"><CardTitle className="text-sm">Révisions de l'exercice</CardTitle></CardHeader>
           <CardContent className="p-0 overflow-x-auto">
             {revisions.error && <p className="text-xs text-destructive p-3" role="alert">{(revisions.error as Error).message}</p>}
-            <table className="w-full text-xs" data-testid="budget-revisions">
+            <Table aria-label="Révisions budgétaires" className="w-full text-xs min-w-[40rem]" data-testid="budget-revisions">
               <thead><tr className="bg-muted/30 text-muted-foreground"><th className="text-left p-2">Date</th><th className="text-left">Ligne</th><th className="text-right">Avant</th>
                 <th className="text-right">Après</th><th className="text-left pl-3">État</th><th className="text-left pl-3 pr-2">Motif</th></tr></thead>
               <tbody>
@@ -150,7 +152,7 @@ export default function BudgetControl() {
                     <td className="pl-3 pr-2">{r.reason}{r.decision_comment ? ` — décision : ${r.decision_comment}` : ""}</td>
                   </tr>))}
               </tbody>
-            </table>
+            </Table>
           </CardContent>
         </Card>
       </div>

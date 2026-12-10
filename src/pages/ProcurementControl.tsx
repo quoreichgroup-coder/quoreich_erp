@@ -1,4 +1,6 @@
+import { PageHeader } from "@/components/PageHeader";
 import { useState } from "react";
+import { useBaseCurrency } from "@/hooks/use-exchange-rates";
 import { PageShell } from "@/components/PageShell";
 import { Breadcrumb } from "@/components/Breadcrumb";
 import { GuidanceBanner } from "@/components/GuidanceBanner";
@@ -23,7 +25,7 @@ import { Input } from "@/components/ui/input";
 const fmt = (n: number) => new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 }).format(n ?? 0);
 
 const statusBadge = (s: string) => {
-  if (s === "matched") return <Badge className="bg-success text-success-foreground"><CheckCircle2 className="w-3 h-3 mr-1" />Match</Badge>;
+  if (s === "matched") return <Badge className="bg-success text-success-foreground"><CheckCircle2 className="w-3 h-3 mr-1" />Rapproché</Badge>;
   if (s === "discrepancy") return <Badge variant="destructive"><AlertTriangle className="w-3 h-3 mr-1" />Écart</Badge>;
   return <Badge variant="outline"><Clock className="w-3 h-3 mr-1" />En attente</Badge>;
 };
@@ -46,7 +48,7 @@ function MatchDecisionDialog({ po, decision, onClose }: { po: any | null; decisi
           <div>GR Valeur: <span className="font-mono">{fmt(po.gr_value)}</span></div>
           <div>AP Valeur: <span className="font-mono">{fmt(po.ap_value)}</span></div>
           <Label className="text-xs mt-2 block">Motif {decision === "accepted" ? "(obligatoire)" : "(détails)"}</Label>
-          <Textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={4} placeholder="Justification..." />
+          <Textarea aria-label="Motif de la décision" value={reason} onChange={(e) => setReason(e.target.value)} rows={4} placeholder="Justification..." />
         </div>
         <DialogFooter>
           <Button size="sm" variant="outline" onClick={onClose}>Annuler</Button>
@@ -62,6 +64,7 @@ function MatchDecisionDialog({ po, decision, onClose }: { po: any | null; decisi
 
 // ── Approval Decision Dialog ──
 function ApprovalDialog({ row, action, onClose }: { row: any | null; action: "approve" | "reject"; onClose: () => void }) {
+  const base = useBaseCurrency();
   const [comment, setComment] = useState("");
   const approve = useApproveStep();
   const reject = useRejectStep();
@@ -74,9 +77,9 @@ function ApprovalDialog({ row, action, onClose }: { row: any | null; action: "ap
           <DialogTitle>{isReject ? "Rejeter" : "Approuver"} {row.doc_type} — {row.level_label}</DialogTitle>
         </DialogHeader>
         <div className="space-y-2 text-xs">
-          <div>Montant: <span className="font-mono">{fmt(row.amount)} XOF</span></div>
+          <div>Montant: <span className="font-mono">{fmt(row.amount)} {base}</span></div>
           <Label className="text-xs">Commentaire {isReject ? "(obligatoire)" : "(optionnel)"}</Label>
-          <Textarea rows={3} value={comment} onChange={(e) => setComment(e.target.value)} />
+          <Textarea aria-label="Commentaire de la décision" rows={3} value={comment} onChange={(e) => setComment(e.target.value)} />
         </div>
         <DialogFooter>
           <Button size="sm" variant="outline" onClick={onClose}>Annuler</Button>
@@ -152,11 +155,11 @@ export default function ProcurementControl() {
     <PageShell>
       <Breadcrumb items={[{ label: "Finance" }, { label: "Approvisionnement", href: "/procurement" }, { label: "Contrôle" }]} />
       <GuidanceBanner title="Contrôle des achats"
-        description="3-Way Match, file d'approbation PR/PO multi-niveaux, SLA cycle PR→PO→GR→AP." />
+        description="Rapprochement à trois, file d'approbation des demandes et commandes, délais du cycle demande → commande → réception → facture." />
 
-      <h1 className="text-lg font-semibold text-foreground mb-4">Contrôle des achats</h1>
+      <PageHeader title="Contrôle des achats" />
 
-      <div className="grid grid-cols-4 gap-3 mb-4">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
         <Card className="border-border"><CardContent className="p-4">
           <div className="text-xs text-muted-foreground mb-1">PR ouvertes</div>
           <div className="text-xl font-bold">{kpis?.pr_open ?? 0}</div>
@@ -167,7 +170,7 @@ export default function ProcurementControl() {
         </CardContent></Card>
         <Card className="border-border"><CardContent className="p-4">
           <div className="text-xs text-muted-foreground mb-1">À approuver</div>
-          <div className="text-xl font-bold text-amber-600">{approvals?.length ?? 0}</div>
+          <div className="text-xl font-bold text-warning">{approvals?.length ?? 0}</div>
         </CardContent></Card>
         <Card className="border-border"><CardContent className="p-4">
           <div className="text-xs text-muted-foreground mb-1">Écarts 3WM</div>
@@ -175,11 +178,11 @@ export default function ProcurementControl() {
         </CardContent></Card>
       </div>
 
-      <Tabs defaultValue="threeway">
+      <Tabs defaultValue="threeway" className="min-w-0 max-w-full">
         <TabsList>
-          <TabsTrigger value="threeway">3-Way Match</TabsTrigger>
+          <TabsTrigger value="threeway">Rapprochement à trois</TabsTrigger>
           <TabsTrigger value="approvals">Approbations ({approvals?.length ?? 0})</TabsTrigger>
-          <TabsTrigger value="sla">SLA Cycle</TabsTrigger>
+          <TabsTrigger value="sla">Délais du cycle</TabsTrigger>
           <TabsTrigger value="audit"><History className="w-3 h-3 mr-1" />Audit</TabsTrigger>
         </TabsList>
 
@@ -187,13 +190,13 @@ export default function ProcurementControl() {
         {/* 3-Way Match Tab */}
         <TabsContent value="threeway">
           <Card className="border-border">
-            <CardHeader className="p-4 pb-2 flex flex-row items-center justify-between">
+            <CardHeader className="min-w-0 p-4 pb-2 items-start justify-between gap-3 space-y-0 sm:flex-row sm:flex-wrap sm:items-center">
               <CardTitle className="text-sm">PO ↔ GR ↔ AP — tolérance {settings?.three_way_tolerance_pct ?? 2}%</CardTitle>
-              <Tabs value={filter} onValueChange={(v) => setFilter(v as any)}>
+              <Tabs value={filter} onValueChange={(v) => setFilter(v as any)} className="min-w-0 w-full max-w-full sm:w-auto">
                 <TabsList>
                   <TabsTrigger value="all">Tous</TabsTrigger>
                   <TabsTrigger value="discrepancy">Écarts</TabsTrigger>
-                  <TabsTrigger value="matched">Matchés</TabsTrigger>
+                  <TabsTrigger value="matched">Rapprochés</TabsTrigger>
                   <TabsTrigger value="pending">En attente</TabsTrigger>
                 </TabsList>
               </Tabs>
@@ -204,7 +207,7 @@ export default function ProcurementControl() {
               ) : !rows || rows.length === 0 ? (
                 <div className="text-center text-sm text-muted-foreground py-8">Aucune ligne</div>
               ) : (
-                <Table>
+                <Table aria-label="Rapprochement commandes, réceptions et factures">
                   <TableHeader><TableRow>
                     <TableHead>PO</TableHead><TableHead>Fournisseur</TableHead>
                     <TableHead className="text-right">PO</TableHead><TableHead className="text-right">GR</TableHead>
@@ -224,12 +227,12 @@ export default function ProcurementControl() {
                         <TableCell>
                           {r.match_status === "discrepancy" && (
                             perms?.can3WM ? (
-                              <div className="flex gap-1">
+                              <div className="flex gap-1 flex-wrap">
                                 <Button size="sm" variant="ghost" className="h-6 text-[10px] text-success"
                                   onClick={() => setMatchAction({ po: r, decision: "accepted" })}>
                                   <ThumbsUp className="w-3 h-3 mr-1" />Accepter
                                 </Button>
-                                <Button size="sm" variant="ghost" className="h-6 text-[10px] text-amber-600"
+                                <Button size="sm" variant="ghost" className="h-6 text-[10px] text-warning"
                                   onClick={() => setMatchAction({ po: r, decision: "revision_requested" })}>
                                   <MessageSquare className="w-3 h-3 mr-1" />Révision
                                 </Button>
@@ -261,7 +264,7 @@ export default function ProcurementControl() {
               ) : !approvals || approvals.length === 0 ? (
                 <div className="text-center text-sm text-muted-foreground py-8">Aucune approbation en attente</div>
               ) : (
-                <Table>
+                <Table aria-label="File d’approbation des achats">
                   <TableHeader><TableRow>
                     <TableHead>Type</TableHead><TableHead>Niveau</TableHead><TableHead>Approbateur</TableHead>
                     <TableHead className="text-right">Montant</TableHead><TableHead>SLA</TableHead>
@@ -281,7 +284,7 @@ export default function ProcurementControl() {
                           </TableCell>
                           <TableCell>
                             {canApproveLevel(a.level_order) ? (
-                              <div className="flex gap-1">
+                              <div className="flex gap-1 flex-wrap">
                                 <Button size="sm" variant="ghost" className="h-6 text-[10px] text-success"
                                   onClick={() => setApprovalAction({ row: a, action: "approve" })}>
                                   <ThumbsUp className="w-3 h-3 mr-1" />Approuver
@@ -311,14 +314,14 @@ export default function ProcurementControl() {
         {/* SLA Tab */}
         <TabsContent value="sla">
           <Card className="border-border">
-            <CardHeader className="p-4 pb-2 flex flex-row items-start justify-between">
+            <CardHeader className="min-w-0 p-4 pb-2 items-start justify-between gap-3 space-y-0 sm:flex-row sm:flex-wrap">
               <div>
                 <CardTitle className="text-sm">Cycle time PR → PO → GR → AP</CardTitle>
                 <p className="text-[11px] text-muted-foreground">
                   Seuils : PR {SLA_PR_HOURS}h · PR→PO {SLA_PO_HOURS}h · PO→GR {SLA_GR_DAYS}j · GR→AP {SLA_AP_DAYS}j
                 </p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex min-w-0 max-w-full items-center gap-2 flex-wrap">
                 <Button asChild size="sm" variant="ghost" className="h-7 text-[11px]">
                   <a href="/procurement/settings">Configurer SLA…</a>
                 </Button>
@@ -335,7 +338,7 @@ export default function ProcurementControl() {
               ) : !sla || sla.length === 0 ? (
                 <div className="text-center text-sm text-muted-foreground py-8">Aucune donnée</div>
               ) : (
-                <Table>
+                <Table aria-label="Délais du cycle des achats">
                   <TableHeader><TableRow>
                     <TableHead>PR</TableHead><TableHead>PO</TableHead>
                     <TableHead className="text-right">PR cycle (h)</TableHead>
@@ -381,25 +384,25 @@ export default function ProcurementControl() {
         {/* Audit Trail Tab */}
         <TabsContent value="audit">
           <Card className="border-border">
-            <CardHeader className="p-4 pb-2 flex flex-row items-start justify-between gap-3">
+            <CardHeader className="min-w-0 p-4 pb-2 items-start justify-between gap-3 space-y-0 sm:flex-row sm:flex-wrap">
               <div>
                 <CardTitle className="text-sm">Journal d'audit — actions d'achat</CardTitle>
-                <p className="text-[11px] text-muted-foreground">Approbations, rejets, conversions PR→PO, décisions 3-Way Match.</p>
+                <p className="text-[11px] text-muted-foreground">Approbations, rejets, conversions demande → commande, décisions de rapprochement à trois.</p>
               </div>
-              <div className="flex gap-2 items-end">
+              <div className="grid w-full min-w-0 grid-cols-1 gap-3 sm:flex sm:w-auto sm:flex-wrap sm:items-end">
                 <div>
                   <Label className="text-[10px]">Du</Label>
-                  <Input type="date" className="h-7 text-xs" value={auditFilters.dateFrom ?? ""}
+                  <Input aria-label="Du" type="date" className="h-7 text-xs" value={auditFilters.dateFrom ?? ""}
                     onChange={(e) => setAuditFilters((f) => ({ ...f, dateFrom: e.target.value || undefined }))} />
                 </div>
                 <div>
                   <Label className="text-[10px]">Au</Label>
-                  <Input type="date" className="h-7 text-xs" value={auditFilters.dateTo ?? ""}
+                  <Input aria-label="Au" type="date" className="h-7 text-xs" value={auditFilters.dateTo ?? ""}
                     onChange={(e) => setAuditFilters((f) => ({ ...f, dateTo: e.target.value || undefined }))} />
                 </div>
                 <div>
                   <Label className="text-[10px]">Événement</Label>
-                  <select className="h-7 text-xs border rounded px-2 bg-background"
+                  <select aria-label="Événement" className="min-w-0 max-w-full w-full h-7 text-xs border rounded px-2 bg-background sm:w-auto"
                     value={auditFilters.eventType ?? "all"}
                     onChange={(e) => setAuditFilters((f) => ({ ...f, eventType: e.target.value }))}>
                     <option value="all">Tous</option>
@@ -419,7 +422,7 @@ export default function ProcurementControl() {
               ) : !audit || audit.length === 0 ? (
                 <div className="text-center text-sm text-muted-foreground py-8">Aucun événement</div>
               ) : (
-                <Table>
+                <Table aria-label="Journal d’audit des achats">
                   <TableHeader><TableRow>
                     <TableHead>Date</TableHead><TableHead>Événement</TableHead><TableHead>Document</TableHead>
                     <TableHead>Niveau</TableHead><TableHead className="text-right">Montant</TableHead>

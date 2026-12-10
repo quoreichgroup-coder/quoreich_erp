@@ -1,149 +1,137 @@
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { useAuth } from "@/contexts/AuthContext";
+﻿import { useRef, useState, type FormEvent } from "react";
+import { Navigate, useNavigate } from "react-router-dom";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
+import { BarChart3, Building2, Loader2, Users } from "lucide-react";
+import { toast } from "sonner";
+import { apiGet, apiPost, isApiEnabled } from "@/api/client";
 import { supabase } from "@/integrations/supabase/client";
-import { apiPost, isApiEnabled } from "@/api/client";
-import { useQueryClient } from "@tanstack/react-query";
+import { useAuth } from "@/contexts/AuthContext";
+import { useCompanySetup } from "@/hooks/use-company-setup";
+import { useTenantId } from "@/hooks/use-tenant";
+import { CompanySetupWizard } from "@/components/CompanySetupWizard";
+import { PageHeader } from "@/components/PageHeader";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Building2, Users, Loader2, BarChart3 } from "lucide-react";
-import { toast } from "sonner";
+import { cn } from "@/lib/utils";
 
 export default function Onboarding() {
+  const { t } = useTranslation("setup");
   const navigate = useNavigate();
-  const { user } = useAuth();
-  const qc = useQueryClient();
+  const { user, signOut } = useAuth();
+  const client = useQueryClient();
+  const tenant = useTenantId();
+  const setup = useCompanySetup();
   const [mode, setMode] = useState<"choose" | "create" | "join">("choose");
-  const [companyName, setCompanyName] = useState("");
   const [joinCode, setJoinCode] = useState("");
   const [loading, setLoading] = useState(false);
+  const [created, setCreated] = useState(false);
+  const [error, setError] = useState("");
+  const joinLock = useRef(false);
+  const profile = useQuery({
+    queryKey: ["profile", user?.id],
+    queryFn: async () => {
+      if (isApiEnabled()) return apiGet<{ tenant_id: string | null } | null>("/api/v1/me");
+      const { data, error: readError } = await supabase.from("profiles").select("tenant_id").eq("id", user!.id).single();
+      if (readError) throw readError;
+      return data;
+    },
+    enabled: Boolean(user),
+    retry: false,
+  });
+  const hasTenant = Boolean(profile.data?.tenant_id || tenant.data || setup.data);
 
-  const handleCreateCompany = async () => {
-    if (!companyName.trim() || !user) return;
+  async function refreshProfile() {
+    await Promise.all([
+      client.invalidateQueries({ queryKey: ["tenant-id"] }),
+      client.invalidateQueries({ queryKey: ["profile"] }),
+    ]);
+  }
+
+  async function createCompany(name: string) {
+    if (!user || loading || created) return;
     setLoading(true);
     try {
-      if (isApiEnabled()) await apiPost("/api/v1/admin/onboarding/create", { value: companyName.trim() });
+      if (isApiEnabled()) await apiPost("/api/v1/admin/onboarding/create", { value: name });
       else {
-        const { error } = await supabase.rpc("create_tenant_for_user", { _tenant_name: companyName.trim() });
-        if (error) throw error;
+        const { error: createError } = await supabase.rpc("create_tenant_for_user", { _tenant_name: name });
+        if (createError) throw createError;
       }
-      await qc.invalidateQueries({ queryKey: ["tenant-id"] });
-      await qc.invalidateQueries({ queryKey: ["profile"] });
-      toast.success(`Entreprise "${companyName}" créée !`);
-      navigate("/");
-    } catch (err: any) {
-      toast.error(err.message);
+      setCreated(true);
     } finally {
-      setLoading(false);
+      // A transport failure can arrive after the company was committed.
+      // Re-read assignment before offering another creation attempt.
+      try { await refreshProfile(); }
+      finally { setLoading(false); }
     }
-  };
+  }
 
-  const handleJoinCompany = async () => {
-    if (!joinCode.trim() || !user) return;
-    setLoading(true);
+  async function joinCompany(event: FormEvent) {
+    event.preventDefault();
+    if (!joinCode.trim() || !user || joinLock.current) return;
+    joinLock.current = true; setLoading(true); setError("");
     try {
       if (isApiEnabled()) await apiPost("/api/v1/admin/onboarding/join", { value: joinCode.trim() });
       else {
-        const { error } = await supabase.rpc("join_tenant", { _tenant_name: joinCode.trim() });
-        if (error) throw error;
+        const { error: joinError } = await supabase.rpc("join_tenant", { _tenant_name: joinCode.trim() });
+        if (joinError) throw joinError;
       }
-      await qc.invalidateQueries({ queryKey: ["tenant-id"] });
-      await qc.invalidateQueries({ queryKey: ["profile"] });
-      toast.success(`Entreprise rejointe !`);
-      navigate("/");
-    } catch (err: any) {
-      toast.error(err.message);
-    } finally {
-      setLoading(false);
-    }
-  };
+      await refreshProfile();
+      toast.success(t("join_success"));
+      navigate("/", { replace: true });
+    } catch { setError(t("errors.join")); }
+    finally { joinLock.current = false; setLoading(false); }
+  }
 
-  return (
-    <div className="min-h-screen flex items-center justify-center bg-background p-6">
-      <div className="w-full max-w-lg">
-        <div className="text-center mb-8">
-          <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mx-auto mb-4">
-            <BarChart3 className="w-7 h-7 text-primary-foreground" />
-          </div>
-          <h1 className="text-2xl font-bold text-foreground">Bienvenue sur ComptaFlow</h1>
-          <p className="text-muted-foreground mt-1">Configurez votre espace de travail pour commencer</p>
-        </div>
+  if (setup.data?.status === "complete") return <Navigate to="/" replace />;
 
-        {mode === "choose" && (
-          <div className="grid gap-4">
-            <Card className="cursor-pointer hover:border-primary transition-colors" onClick={() => setMode("create")}>
-              <CardHeader className="flex flex-row items-center gap-4 pb-2">
-                <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center">
-                  <Building2 className="w-5 h-5 text-primary" />
-                </div>
-                <div>
-                  <CardTitle className="text-base">Créer une entreprise</CardTitle>
-                  <CardDescription className="text-xs">Nouvelle organisation avec vous en tant qu'administrateur</CardDescription>
-                </div>
-              </CardHeader>
-            </Card>
-            <Card className="cursor-pointer hover:border-primary transition-colors" onClick={() => setMode("join")}>
-              <CardHeader className="flex flex-row items-center gap-4 pb-2">
-                <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center">
-                  <Users className="w-5 h-5 text-primary" />
-                </div>
-                <div>
-                  <CardTitle className="text-base">Rejoindre une entreprise</CardTitle>
-                  <CardDescription className="text-xs">Rejoignez une organisation existante avec un code d'invitation</CardDescription>
-                </div>
-              </CardHeader>
-            </Card>
-          </div>
-        )}
+  const waitingForSetup = hasTenant && !setup.data;
+  const readFailure = (profile.isError && !profile.data && !setup.data)
+    || (hasTenant && !setup.data && (setup.isError || tenant.isError));
+  const backgroundFailure = Boolean(setup.data && (setup.isError || profile.isError || tenant.isError));
+  const showWizard = hasTenant || mode === "create" || created;
 
-        {mode === "create" && (
-          <Card>
-            <CardHeader>
-              <CardTitle>Créer votre entreprise</CardTitle>
-              <CardDescription>Vous serez l'administrateur de cette organisation</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="space-y-1.5">
-                <Label>Nom de l'entreprise *</Label>
-                <Input value={companyName} onChange={e => setCompanyName(e.target.value)} placeholder="Ex: QUOREICH CI" autoFocus />
-              </div>
-              <div className="flex gap-2">
-                <Button variant="outline" onClick={() => setMode("choose")} className="flex-1">Retour</Button>
-                <Button onClick={handleCreateCompany} disabled={!companyName.trim() || loading} className="flex-1">
-                  {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : "Créer"}
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-        )}
+  return <main className="flex min-h-screen items-center justify-center bg-background p-4 sm:p-6">
+    <div className={cn("flex w-full flex-col gap-6", showWizard ? "max-w-3xl" : "max-w-lg")}>
+      <header className="text-center">
+        <div className="mx-auto mb-4 flex size-12 items-center justify-center rounded-xl bg-primary"><BarChart3 className="size-7 text-primary-foreground" aria-hidden="true" /></div>
+        <PageHeader title={t("welcome")} />
+        <p className="mt-1 text-muted-foreground">{t("welcome_description")}</p>
+      </header>
 
-        {mode === "join" && (
-          <Card>
-            <CardHeader>
-              <CardTitle>Rejoindre une entreprise</CardTitle>
-              <CardDescription>Entrez le code d'invitation transmis par l'administrateur de l'entreprise</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="space-y-1.5">
-                <Label htmlFor="join-code">Code d'invitation *</Label>
-                <Input id="join-code" value={joinCode} onChange={e => setJoinCode(e.target.value)} placeholder="XXXX-XXXX-XXXX-XXXX"
-                  autoComplete="off" spellCheck={false} className="font-mono tracking-wider" autoFocus />
-                <p className="text-xs text-muted-foreground">
-                  L'administrateur crée ce code dans Paramètres → Rôles et autorisations → Invitations. Il sert une seule fois.
-                </p>
-              </div>
-              <div className="flex gap-2">
-                <Button variant="outline" onClick={() => setMode("choose")} className="flex-1">Retour</Button>
-                <Button onClick={handleJoinCompany} disabled={!joinCode.trim() || loading} className="flex-1">
-                  {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : "Rejoindre"}
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-        )}
-      </div>
+      {backgroundFailure && <Alert variant="destructive"><AlertDescription className="flex flex-col gap-3">
+        {t("errors.load")}<Button type="button" variant="outline" onClick={() => void setup.refetch()}>{t("actions.retry")}</Button>
+      </AlertDescription></Alert>}
+      {readFailure ? <Alert variant="destructive"><AlertDescription className="flex flex-col gap-3">
+        {t("errors.load")}
+        <Button type="button" variant="outline" onClick={() => { void profile.refetch(); if (hasTenant) { void tenant.refetch(); void setup.refetch(); } }}>{t("actions.retry")}</Button>
+      </AlertDescription></Alert> : (profile.isLoading && !setup.data) || waitingForSetup ? <p className="text-center text-muted-foreground" role="status">{t("loading")}</p>
+        : showWizard ? <>
+          <CompanySetupWizard setup={setup.data} onCreate={createCompany} creating={loading} onComplete={() => navigate("/", { replace: true })} onBack={!hasTenant && !created ? () => setMode("choose") : undefined} />
+          {setup.data && !setup.data.is_admin && <div className="flex flex-col gap-3 sm:flex-row">
+            <Button type="button" variant="outline" onClick={() => void setup.refetch()}>{t("actions.retry")}</Button>
+            <Button type="button" variant="ghost" onClick={() => void signOut()}>{t("common:workspace.signOut")}</Button>
+          </div>}
+        </>
+          : mode === "choose" ? <div className="grid gap-4">
+            <Card><CardHeader><CardTitle className="flex items-center gap-3"><Building2 aria-hidden="true" />{t("create_company")}</CardTitle><CardDescription>{t("create_description")}</CardDescription></CardHeader><CardFooter><Button type="button" className="w-full" onClick={() => setMode("create")}>{t("create_company")}</Button></CardFooter></Card>
+            <Card><CardHeader><CardTitle className="flex items-center gap-3"><Users aria-hidden="true" />{t("join_company")}</CardTitle><CardDescription>{t("join_description")}</CardDescription></CardHeader><CardFooter><Button type="button" variant="outline" className="w-full" onClick={() => setMode("join")}>{t("join_company")}</Button></CardFooter></Card>
+          </div> : <Card>
+            <CardHeader><CardTitle>{t("join_company")}</CardTitle><CardDescription>{t("join_description")}</CardDescription></CardHeader>
+            <form onSubmit={joinCompany}>
+              <CardContent className="flex flex-col gap-4">
+                {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
+                <div className="flex flex-col gap-2"><Label htmlFor="join-code">{t("join_code")} *</Label><Input id="join-code" value={joinCode} onChange={event => setJoinCode(event.target.value)} autoComplete="off" spellCheck={false} disabled={loading} autoFocus aria-describedby="join-help" /><p id="join-help" className="text-sm text-muted-foreground">{t("join_help")}</p></div>
+              </CardContent>
+              <CardFooter className="flex flex-col-reverse items-stretch gap-3 sm:flex-row">
+                <Button type="button" variant="outline" onClick={() => { setMode("choose"); setError(""); }} disabled={loading} className="flex-1">{t("actions.back")}</Button>
+                <Button type="submit" disabled={!joinCode.trim() || loading} className="flex-1">{loading && <Loader2 className="animate-spin" data-icon="inline-start" aria-hidden="true" />}{t("actions.join")}</Button>
+              </CardFooter>
+            </form>
+          </Card>}
     </div>
-  );
+  </main>;
 }
