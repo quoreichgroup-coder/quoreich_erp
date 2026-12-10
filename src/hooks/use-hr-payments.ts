@@ -120,7 +120,7 @@ export function usePayrollSalaryAdvanceSettings() {
   });
 }
 
-function salaryAdvanceMutation<A>(run: (args: A) => Promise<unknown>, success: string) {
+function useSalaryAdvanceMutation<A>(run: (args: A) => Promise<unknown>, success: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: run,
@@ -136,29 +136,29 @@ function salaryAdvanceMutation<A>(run: (args: A) => Promise<unknown>, success: s
   });
 }
 
-export const useRequestPayrollSalaryAdvance = () => salaryAdvanceMutation((a: { employee_id: string; amount: number; purpose: string }) =>
+export const useRequestPayrollSalaryAdvance = () => useSalaryAdvanceMutation((a: { employee_id: string; amount: number; purpose: string }) =>
   isApiEnabled() ? apiPost("/api/v1/hr/payments/advances", a) : rpc("request_payroll_salary_advance", { _employee: a.employee_id, _amount: a.amount, _purpose: a.purpose }),
   "Demande d’avance enregistrée pour approbation.");
 
-export const useDecidePayrollSalaryAdvance = () => salaryAdvanceMutation((a: { id: string; approve: boolean; reason?: string }) =>
+export const useDecidePayrollSalaryAdvance = () => useSalaryAdvanceMutation((a: { id: string; approve: boolean; reason?: string }) =>
   isApiEnabled() ? apiPost(`/api/v1/hr/payments/advances/${encodeURIComponent(a.id)}/decision`, { approve: a.approve, reason: a.reason })
     : rpc("decide_payroll_salary_advance", { _advance: a.id, _approve: a.approve, _reason: a.reason ?? null }), "Décision enregistrée.");
 
-export const useCancelPayrollSalaryAdvance = () => salaryAdvanceMutation((a: { id: string; reason: string }) =>
+export const useCancelPayrollSalaryAdvance = () => useSalaryAdvanceMutation((a: { id: string; reason: string }) =>
   isApiEnabled() ? apiPost(`/api/v1/hr/payments/advances/${encodeURIComponent(a.id)}/cancel`, { reason: a.reason })
     : rpc("cancel_payroll_salary_advance", { _advance: a.id, _reason: a.reason }), "Demande annulée.");
 
-export const usePayPayrollSalaryAdvance = () => salaryAdvanceMutation((a: { id: string; payment_date: string; payment_method: string; treasury_account_id: string; reference?: string }) =>
+export const usePayPayrollSalaryAdvance = () => useSalaryAdvanceMutation((a: { id: string; payment_date: string; payment_method: string; treasury_account_id: string; reference?: string }) =>
   isApiEnabled() ? apiPost(`/api/v1/hr/payments/advances/${encodeURIComponent(a.id)}/pay`, a)
     : rpc("payroll_salary_advance_pay", { _advance: a.id, _date: a.payment_date, _method: a.payment_method, _treasury_account: a.treasury_account_id, _reference: a.reference ?? null }),
   "Paiement comptabilisé et lié à la trésorerie.");
 
-export const useProposePayrollSalaryAdvanceRecovery = () => salaryAdvanceMutation((a: { advance_id: string; run_id: string; amount: number; reason: string }) =>
+export const useProposePayrollSalaryAdvanceRecovery = () => useSalaryAdvanceMutation((a: { advance_id: string; run_id: string; amount: number; reason: string }) =>
   isApiEnabled() ? apiPost(`/api/v1/hr/payroll/runs/${encodeURIComponent(a.run_id)}/salary-advances/${encodeURIComponent(a.advance_id)}/recovery`, a)
     : rpc("propose_payroll_salary_advance_recovery", { _advance: a.advance_id, _run: a.run_id, _amount: a.amount, _reason: a.reason }),
   "Retenue proposée dans le cycle; elle reste soumise à approbation.");
 
-export const useSetPayrollSalaryAdvanceSettings = () => salaryAdvanceMutation((componentId: string) =>
+export const useSetPayrollSalaryAdvanceSettings = () => useSalaryAdvanceMutation((componentId: string) =>
   isApiEnabled() ? apiPut("/api/v1/hr/payroll/settings/salary-advance", { deduction_component_id: componentId })
     : rpc("set_payroll_salary_advance_component", { _component: componentId }), "Rubrique de récupération enregistrée.");
 

@@ -362,12 +362,12 @@ class CompanySetupIT {
         + " AND (SELECT count(*) FROM pg_policies p WHERE p.schemaname='public' AND p.tablename=c.relname"
         + " AND p.policyname IN ('company_module_read','company_module_insert','company_module_update','company_module_delete') AND p.permissive='RESTRICTIVE')<>4"))
         .isZero();
-    assertThat(PostgresFixture.countAsAdmin(DATABASE, "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace"
+    String unmappedRelations = PostgresFixture.textAsAdmin(DATABASE, "SELECT coalesce(string_agg(c.relname, ', ' ORDER BY c.relname),'') FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace"
         + " WHERE n.nspname='public' AND c.relkind IN ('r','p') AND c.relrowsecurity AND public.company_resource_module(c.relname) IS NULL"
         + " AND c.relname NOT IN ('company_setup','erp_alerts','erp_authorization_audit','erp_permission_catalog','erp_permissions',"
         + " 'erp_role_permissions','erp_roles','erp_system_role_permissions','erp_system_roles','languages','licenses',"
-        + " 'notification_preferences','profiles','supported_locales','tenant_invitations','tenant_languages','tenant_modules','tenants','user_role_assignments')"))
-        .as("every non-business exemption is an explicit bootstrap or authorization table").isZero();
+        + " 'notification_preferences','profiles','supported_locales','tenant_invitations','tenant_languages','tenant_modules','tenants','user_role_assignments')");
+    assertThat(unmappedRelations).as("unmapped RLS business tables require a company module: " + unmappedRelations).isEmpty();
     assertThat(PostgresFixture.textAsAdmin(DATABASE,
         "SELECT has_schema_privilege('authenticated','qerp_module_internal','USAGE')::text")).isEqualTo("false");
     assertThat(PostgresFixture.countAsAdmin(DATABASE, "SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace"

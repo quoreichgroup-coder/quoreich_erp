@@ -54,6 +54,9 @@ class HrApiIT {
             ALPHA_HR_ADMIN, PostgresFixture.ALPHA_TENANT));
     PostgresFixture.grantRoles(DATABASE, ALPHA_APPROVER, "hr_approver", PostgresFixture.ALPHA_TENANT);
     PostgresFixture.grantRoles(DATABASE, ALPHA_HR_ADMIN, "hr_admin", PostgresFixture.ALPHA_TENANT);
+    PostgresFixture.execute(PostgresFixture.urlOf(DATABASE), "INSERT INTO erp_role_permissions(role_id, permission_code)"
+        + " SELECT id, 'hr.view_sensitive' FROM erp_roles WHERE tenant_id='" + PostgresFixture.ALPHA_TENANT + "' AND code='hr_admin'"
+        + " ON CONFLICT DO NOTHING");
     // V102 : contrat, service et poste viennent des référentiels de la société.
     PostgresFixture.execute(PostgresFixture.urlOf(DATABASE), """
         INSERT INTO hr_payroll_settings (tenant_id, currency_code, employer_contribution_pct) VALUES ('%s', 'XOF', 0)
@@ -200,10 +203,15 @@ class HrApiIT {
         {"c1810000-0000-0000-0000-000000000006", "2041-05", "posted", "9000"}};
     StringBuilder sql = new StringBuilder();
     for (String[] r : runs) {
-      sql.append("INSERT INTO payroll_runs (id, tenant_id, period, pay_date, status, created_by) VALUES ('%s', '%s', '%s', '%s-28', '%s', '%s');"
-          .formatted(r[0], a, r[1], r[1], r[2], ALPHA_HR_ADMIN));
+      sql.append("INSERT INTO payroll_runs (id, tenant_id, period, pay_date, status, created_by) VALUES ('%s', '%s', '%s', '%s-28', 'draft', '%s');"
+          .formatted(r[0], a, r[1], r[1], ALPHA_HR_ADMIN));
       sql.append("INSERT INTO payroll_lines (tenant_id, run_id, employee_id, gross, deductions, taxes, net, employer_charges) VALUES ('%s', '%s', '%s', %s, 10, 5, %s - 15, 20);"
           .formatted(a, r[0], EMPLOYEE_ID, r[3], r[3]));
+    }
+    for (String[] run : runs) {
+      if (!run[2].equals("draft")) {
+        sql.append("UPDATE payroll_runs SET status = '%s' WHERE id = '%s';".formatted(run[2], run[0]));
+      }
     }
     PostgresFixture.execute(PostgresFixture.urlOf(DATABASE), sql.toString());
     mockMvc.perform(get("/api/v1/hr/payroll/runs/c1810000-0000-0000-0000-000000000005/employees/" + EMPLOYEE_ID + "/year-to-date")
