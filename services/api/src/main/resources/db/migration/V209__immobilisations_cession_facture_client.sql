@@ -268,3 +268,340 @@ REVOKE ALL ON FUNCTION public.list_asset_sale_invoice_sources(),public.dispose_a
 GRANT EXECUTE ON FUNCTION public.list_asset_sale_invoice_sources(),public.dispose_asset_from_ar_line(uuid,uuid,text,uuid) TO authenticated;
 SELECT public.install_tenant_isolation_triggers() AS tables_protegees;
 NOTIFY pgrst,'reload schema';
+
+
+-- Activation du module Immobilisations (V161 / V163) : asset_acquisition_events (V201) et asset_movement_events
+-- (V207) n'avaient pas les politiques restrictives ; une société ayant désactivé le module pouvait encore les lire
+-- et les écrire (garde de CompanySetupIT).
+DO $$
+DECLARE t text;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['asset_acquisition_events','asset_movement_events'] LOOP
+    EXECUTE format('DROP POLICY IF EXISTS company_module_read ON public.%I', t);
+    EXECUTE format('DROP POLICY IF EXISTS company_module_insert ON public.%I', t);
+    EXECUTE format('DROP POLICY IF EXISTS company_module_update ON public.%I', t);
+    EXECUTE format('DROP POLICY IF EXISTS company_module_delete ON public.%I', t);
+    EXECUTE format('CREATE POLICY company_module_read ON public.%I AS RESTRICTIVE FOR SELECT TO authenticated USING ((SELECT public.company_module_active(''FixedAssets'')))', t);
+    EXECUTE format('CREATE POLICY company_module_insert ON public.%I AS RESTRICTIVE FOR INSERT TO authenticated WITH CHECK ((SELECT public.company_module_active(''FixedAssets'')))', t);
+    EXECUTE format('CREATE POLICY company_module_update ON public.%I AS RESTRICTIVE FOR UPDATE TO authenticated USING ((SELECT public.company_module_active(''FixedAssets''))) WITH CHECK ((SELECT public.company_module_active(''FixedAssets'')))', t);
+    EXECUTE format('CREATE POLICY company_module_delete ON public.%I AS RESTRICTIVE FOR DELETE TO authenticated USING ((SELECT public.company_module_active(''FixedAssets'')))', t);
+  END LOOP;
+END $$;
+
+
+-- Vues de lecture masquées (V206, V207, V209) : elles s'exécutaient avec les droits du propriétaire
+-- (security_invoker = false), ce que la garde de CompanySetupIT interdit pour toute vue publique. Le masquage
+-- des montants et le filtre société + module passent dans une fonction SECURITY DEFINER par vue, comme les
+-- lectures de paie (V210) ; la vue garde son nom et ses colonnes et s'exécute avec les droits de l'appelant.
+CREATE FUNCTION public.asset_depreciation_entries_read_view_rows() RETURNS TABLE(id uuid, tenant_id uuid, asset_id uuid, period_date date, amount numeric, accumulated numeric, net_book_value numeric, kind text, journal_entry_id uuid, asset jsonb, entry jsonb)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $body$
+/* company_module_guard : lecture filtrée par company_module_active('FixedAssets') ci-dessous ; module inactif = aucune ligne */
+ SELECT d.id,
+    d.tenant_id,
+    d.asset_id,
+    d.period_date,
+        CASE
+            WHEN has_permission(auth.uid(), 'assets.view_sensitive'::text) THEN d.amount
+            ELSE NULL::numeric
+        END AS amount,
+        CASE
+            WHEN has_permission(auth.uid(), 'assets.view_sensitive'::text) THEN d.accumulated
+            ELSE NULL::numeric
+        END AS accumulated,
+        CASE
+            WHEN has_permission(auth.uid(), 'assets.view_sensitive'::text) THEN d.net_book_value
+            ELSE NULL::numeric
+        END AS net_book_value,
+    d.kind,
+    d.journal_entry_id,
+    jsonb_build_object('name', a.name, 'asset_code', a.asset_code, 'depreciation_method', a.depreciation_method) AS asset,
+        CASE
+            WHEN j.id IS NULL THEN NULL::jsonb
+            ELSE jsonb_build_object('piece_number', j.piece_number, 'status', j.status)
+        END AS entry
+   FROM depreciation_entries d
+     JOIN assets a ON a.id = d.asset_id AND a.tenant_id = d.tenant_id
+     LEFT JOIN journal_entries j ON j.id = d.journal_entry_id AND j.tenant_id = d.tenant_id
+  WHERE d.tenant_id = get_user_tenant_id(auth.uid()) AND company_module_active('FixedAssets'::text) IS TRUE
+$body$;
+REVOKE ALL ON FUNCTION public.asset_depreciation_entries_read_view_rows() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.asset_depreciation_entries_read_view_rows() TO authenticated, service_role;
+CREATE OR REPLACE VIEW public.asset_depreciation_entries_read_view WITH (security_barrier = true, security_invoker = true) AS
+SELECT * FROM public.asset_depreciation_entries_read_view_rows();
+
+CREATE FUNCTION public.asset_depreciation_runs_read_view_rows() RETURNS TABLE(id uuid, tenant_id uuid, period text, journal_entry_id uuid, assets_count integer, total numeric, status text, reversal_reason text, created_by uuid, created_at timestamp with time zone)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $body$
+/* company_module_guard : lecture filtrée par company_module_active('FixedAssets') ci-dessous ; module inactif = aucune ligne */
+ SELECT id,
+    tenant_id,
+    period,
+    journal_entry_id,
+    assets_count,
+        CASE
+            WHEN has_permission(auth.uid(), 'assets.view_sensitive'::text) THEN total
+            ELSE NULL::numeric
+        END AS total,
+    status,
+    reversal_reason,
+    created_by,
+    created_at
+   FROM depreciation_runs r
+  WHERE tenant_id = get_user_tenant_id(auth.uid()) AND company_module_active('FixedAssets'::text) IS TRUE
+$body$;
+REVOKE ALL ON FUNCTION public.asset_depreciation_runs_read_view_rows() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.asset_depreciation_runs_read_view_rows() TO authenticated, service_role;
+CREATE OR REPLACE VIEW public.asset_depreciation_runs_read_view WITH (security_barrier = true, security_invoker = true) AS
+SELECT * FROM public.asset_depreciation_runs_read_view_rows();
+
+CREATE FUNCTION public.asset_disposals_read_view_rows() RETURNS TABLE(id uuid, tenant_id uuid, asset_id uuid, disposal_date date, disposal_type text, sale_price numeric, net_book_value_at_disposal numeric, gain_loss numeric, notes text, journal_entry_id uuid, created_by uuid, created_at timestamp with time zone, entry jsonb, source_sale jsonb)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $body$
+/* company_module_guard : lecture filtrée par company_module_active('FixedAssets') ci-dessous ; module inactif = aucune ligne */
+ SELECT d.id,
+    d.tenant_id,
+    d.asset_id,
+    d.disposal_date,
+    d.disposal_type,
+        CASE
+            WHEN has_permission(auth.uid(), 'assets.view_sensitive'::text) THEN d.sale_price
+            ELSE NULL::numeric
+        END AS sale_price,
+        CASE
+            WHEN has_permission(auth.uid(), 'assets.view_sensitive'::text) THEN d.net_book_value_at_disposal
+            ELSE NULL::numeric
+        END AS net_book_value_at_disposal,
+        CASE
+            WHEN has_permission(auth.uid(), 'assets.view_sensitive'::text) THEN d.gain_loss
+            ELSE NULL::numeric
+        END AS gain_loss,
+    d.notes,
+    d.journal_entry_id,
+    d.created_by,
+    d.created_at,
+        CASE
+            WHEN j.id IS NULL THEN NULL::jsonb
+            ELSE jsonb_build_object('piece_number', j.piece_number, 'status', j.status)
+        END AS entry,
+        CASE
+            WHEN i.id IS NOT NULL AND can_access_alert_module('AR'::text) THEN jsonb_build_object('invoice_id', i.id, 'line_id', l.id, 'invoice_number', i.invoice_number, 'invoice_date', i.invoice_date, 'line_no', l.line_no)
+            ELSE NULL::jsonb
+        END AS source_sale
+   FROM asset_disposals d
+     LEFT JOIN journal_entries j ON j.id = d.journal_entry_id AND j.tenant_id = d.tenant_id
+     LEFT JOIN ar_invoices i ON i.id = d.source_ar_invoice_id AND i.tenant_id = d.tenant_id
+     LEFT JOIN ar_invoice_lines l ON l.id = d.source_ar_invoice_line_id AND l.tenant_id = d.tenant_id
+  WHERE d.tenant_id = get_user_tenant_id(auth.uid()) AND company_module_active('FixedAssets'::text) IS TRUE
+$body$;
+REVOKE ALL ON FUNCTION public.asset_disposals_read_view_rows() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.asset_disposals_read_view_rows() TO authenticated, service_role;
+CREATE OR REPLACE VIEW public.asset_disposals_read_view WITH (security_barrier = true, security_invoker = true) AS
+SELECT * FROM public.asset_disposals_read_view_rows();
+
+CREATE FUNCTION public.asset_kpis_view_rows() RETURNS TABLE(tenant_id uuid, active_count bigint, disposed_count bigint, gross_value numeric, accumulated numeric, net_book_value numeric, depreciation_ytd numeric)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $body$
+/* company_module_guard : lecture filtrée par company_module_active('FixedAssets') ci-dessous ; module inactif = aucune ligne */
+ SELECT tenant_id,
+    count(*) FILTER (WHERE status = ANY (ARRAY['active'::text, 'fully_depreciated'::text])) AS active_count,
+    count(*) FILTER (WHERE status = 'disposed'::text) AS disposed_count,
+        CASE
+            WHEN has_permission(auth.uid(), 'assets.view_sensitive'::text) THEN COALESCE(sum(acquisition_cost) FILTER (WHERE status = ANY (ARRAY['active'::text, 'fully_depreciated'::text])), 0::numeric)
+            ELSE NULL::numeric
+        END AS gross_value,
+        CASE
+            WHEN has_permission(auth.uid(), 'assets.view_sensitive'::text) THEN COALESCE(sum(accumulated_depreciation) FILTER (WHERE status = ANY (ARRAY['active'::text, 'fully_depreciated'::text])), 0::numeric)
+            ELSE NULL::numeric
+        END AS accumulated,
+        CASE
+            WHEN has_permission(auth.uid(), 'assets.view_sensitive'::text) THEN COALESCE(sum(net_book_value) FILTER (WHERE status = ANY (ARRAY['active'::text, 'fully_depreciated'::text])), 0::numeric)
+            ELSE NULL::numeric
+        END AS net_book_value,
+        CASE
+            WHEN has_permission(auth.uid(), 'assets.view_sensitive'::text) THEN COALESCE(( SELECT sum(d.amount) AS sum
+               FROM depreciation_entries d
+              WHERE d.tenant_id = a.tenant_id AND d.period_date >= date_trunc('year'::text, CURRENT_DATE::timestamp with time zone)::date AND d.period_date <= CURRENT_DATE), 0::numeric)
+            ELSE NULL::numeric
+        END AS depreciation_ytd
+   FROM assets a
+  WHERE tenant_id = get_user_tenant_id(auth.uid()) AND company_module_active('FixedAssets'::text) IS TRUE
+  GROUP BY tenant_id
+$body$;
+REVOKE ALL ON FUNCTION public.asset_kpis_view_rows() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.asset_kpis_view_rows() TO authenticated, service_role;
+CREATE OR REPLACE VIEW public.asset_kpis_view WITH (security_barrier = true, security_invoker = true) AS
+SELECT * FROM public.asset_kpis_view_rows();
+
+CREATE FUNCTION public.asset_movement_events_read_view_rows() RETURNS TABLE(id uuid, tenant_id uuid, asset_id uuid, asset_code text, asset_name text, movement_date date, movement_type text, from_location text, to_location text, from_assigned_to text, to_assigned_to text, reason text, created_by uuid, created_at timestamp with time zone)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $body$
+/* company_module_guard : lecture filtrée par company_module_active('FixedAssets') ci-dessous ; module inactif = aucune ligne */
+ SELECT e.id,
+    e.tenant_id,
+    e.asset_id,
+    a.asset_code,
+    a.name AS asset_name,
+    e.movement_date,
+    e.movement_type,
+    e.from_location,
+    e.to_location,
+    e.from_assigned_to,
+    e.to_assigned_to,
+    e.reason,
+    e.created_by,
+    e.created_at
+   FROM asset_movement_events e
+     JOIN assets a ON a.id = e.asset_id AND a.tenant_id = e.tenant_id
+  WHERE e.tenant_id = get_user_tenant_id(auth.uid()) AND company_module_active('FixedAssets'::text) IS TRUE
+$body$;
+REVOKE ALL ON FUNCTION public.asset_movement_events_read_view_rows() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.asset_movement_events_read_view_rows() TO authenticated, service_role;
+CREATE OR REPLACE VIEW public.asset_movement_events_read_view WITH (security_barrier = true, security_invoker = true) AS
+SELECT * FROM public.asset_movement_events_read_view_rows();
+
+CREATE FUNCTION public.asset_read_view_rows() RETURNS TABLE(id uuid, tenant_id uuid, asset_code text, name text, category_id uuid, category jsonb, acquisition_date date, acquisition_cost numeric, accumulated_depreciation numeric, net_book_value numeric, salvage_value numeric, useful_life_months integer, depreciation_method text, status text, in_service_date date, opening_accumulated numeric, opening_date date, location text, assigned_to text, warranty_expiry date, next_maintenance date, source_ap_invoice_line_id uuid, source_ap_journal_entry_id uuid, source_posting jsonb)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $body$
+/* company_module_guard : lecture filtrée par company_module_active('FixedAssets') ci-dessous ; module inactif = aucune ligne */
+ SELECT a.id,
+    a.tenant_id,
+    a.asset_code,
+    a.name,
+    a.category_id,
+        CASE
+            WHEN c.id IS NULL THEN NULL::jsonb
+            ELSE jsonb_build_object('name', c.name)
+        END AS category,
+    a.acquisition_date,
+        CASE
+            WHEN has_permission(auth.uid(), 'assets.view_sensitive'::text) THEN a.acquisition_cost
+            ELSE NULL::numeric
+        END AS acquisition_cost,
+        CASE
+            WHEN has_permission(auth.uid(), 'assets.view_sensitive'::text) THEN a.accumulated_depreciation
+            ELSE NULL::numeric
+        END AS accumulated_depreciation,
+        CASE
+            WHEN has_permission(auth.uid(), 'assets.view_sensitive'::text) THEN a.net_book_value
+            ELSE NULL::numeric
+        END AS net_book_value,
+        CASE
+            WHEN has_permission(auth.uid(), 'assets.view_sensitive'::text) THEN a.salvage_value
+            ELSE NULL::numeric
+        END AS salvage_value,
+    a.useful_life_months,
+    a.depreciation_method,
+    a.status,
+    a.in_service_date,
+        CASE
+            WHEN has_permission(auth.uid(), 'assets.view_sensitive'::text) THEN a.opening_accumulated
+            ELSE NULL::numeric
+        END AS opening_accumulated,
+    a.opening_date,
+    a.location,
+    a.assigned_to,
+    a.warranty_expiry,
+    a.next_maintenance,
+    a.source_ap_invoice_line_id,
+    a.source_ap_journal_entry_id,
+    asset_source_posting(a.*) AS source_posting
+   FROM assets a
+     LEFT JOIN asset_categories c ON c.id = a.category_id AND c.tenant_id = a.tenant_id
+  WHERE a.tenant_id = get_user_tenant_id(auth.uid()) AND company_module_active('FixedAssets'::text) IS TRUE
+$body$;
+REVOKE ALL ON FUNCTION public.asset_read_view_rows() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.asset_read_view_rows() TO authenticated, service_role;
+CREATE OR REPLACE VIEW public.asset_read_view WITH (security_barrier = true, security_invoker = true) AS
+SELECT * FROM public.asset_read_view_rows();
+
+CREATE FUNCTION public.fixed_assets_register_view_rows() RETURNS TABLE(tenant_id uuid, asset_id uuid, asset_code text, name text, category_name text, acquisition_date date, acquisition_cost numeric, accumulated_depreciation numeric, net_book_value numeric, salvage_value numeric, depreciation_method text, useful_life_months integer, status text, location text, assigned_to text)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $body$
+/* company_module_guard : lecture filtrée par company_module_active('FixedAssets') ci-dessous ; module inactif = aucune ligne */
+ SELECT a.tenant_id,
+    a.id AS asset_id,
+    a.asset_code,
+    a.name,
+    c.name AS category_name,
+    a.acquisition_date,
+        CASE
+            WHEN has_permission(auth.uid(), 'assets.view_sensitive'::text) THEN a.acquisition_cost
+            ELSE NULL::numeric
+        END AS acquisition_cost,
+        CASE
+            WHEN has_permission(auth.uid(), 'assets.view_sensitive'::text) THEN a.accumulated_depreciation
+            ELSE NULL::numeric
+        END AS accumulated_depreciation,
+        CASE
+            WHEN has_permission(auth.uid(), 'assets.view_sensitive'::text) THEN a.net_book_value
+            ELSE NULL::numeric
+        END AS net_book_value,
+        CASE
+            WHEN has_permission(auth.uid(), 'assets.view_sensitive'::text) THEN a.salvage_value
+            ELSE NULL::numeric
+        END AS salvage_value,
+    a.depreciation_method,
+    a.useful_life_months,
+    a.status,
+    a.location,
+    a.assigned_to
+   FROM assets a
+     LEFT JOIN asset_categories c ON c.id = a.category_id AND c.tenant_id = a.tenant_id
+  WHERE a.tenant_id = get_user_tenant_id(auth.uid()) AND company_module_active('FixedAssets'::text) IS TRUE
+$body$;
+REVOKE ALL ON FUNCTION public.fixed_assets_register_view_rows() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.fixed_assets_register_view_rows() TO authenticated, service_role;
+CREATE OR REPLACE VIEW public.fixed_assets_register_view WITH (security_barrier = true, security_invoker = true) AS
+SELECT * FROM public.fixed_assets_register_view_rows();
+
+
+
+
+
+-- Garde commune des modules (V161 / V163) : les fonctions RPC des immobilisations ajoutées par V200-V209
+-- (create_asset, run_depreciation, dispose_asset...) étaient appelables par une société ayant désactivé le module.
+-- Même enveloppe que V163, restreinte au module FixedAssets : le corps passe dans qerp_module_internal et la
+-- fonction publique appelle require_company_module avant de le déléguer.
+-- Les corps déplacés prennent le suffixe _public_body : run_depreciation a déjà son corps d'origine dans
+-- qerp_module_internal.run_depreciation (V163), appelé par run_depreciation_internal ; le même nom l'aurait écrasé.
+DO $migration$
+DECLARE _fn record; _definition text; _module text; _call text; _body text; _guard text; _out text;
+BEGIN
+ FOR _fn IN SELECT p.*,pg_get_functiondef(p.oid) AS definition,pg_get_function_arguments(p.oid) AS arguments,
+     pg_get_function_result(p.oid) AS result
+   FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid=p.pronamespace
+   WHERE n.nspname='public' AND p.prokind='f' AND p.prosecdef AND p.prorettype NOT IN ('trigger'::regtype,'event_trigger'::regtype)
+     AND has_function_privilege('authenticated',p.oid,'EXECUTE')
+     AND p.prosrc NOT LIKE '%company_module_guard%'
+     AND public.company_resource_module(p.proname) = 'FixedAssets'
+     AND p.proname NOT LIKE 'company_%'
+     AND p.proname NOT LIKE 'has_%' AND p.proname NOT LIKE 'legacy_has_%'
+     AND p.proname NOT IN ('get_user_tenant_id','get_accessible_tenants','is_tenant_admin','my_access','tenant_has_any_role',
+       'set_erp_role_permissions',
+       'module_role_held','module_role_tenant','module_role_set','caller_tenant_matches','language_allowed',
+       'create_tenant_for_user','join_tenant','create_tenant_invitation','revoke_tenant_invitation',
+       'set_company_identity','set_company_language_settings','set_my_language_preferences','my_language_context',
+       'save_company_setup_step','finish_company_setup','preview_module_activation','activate_module_group','deactivate_company_module',
+       'canonical_company_module','require_company_module','can_access_alert_module','mark_all_erp_alerts_read','resolve_all_erp_alerts','resolve_erp_alert')
+   ORDER BY p.oid
+ LOOP
+   _module:=coalesce(public.company_resource_module(_fn.proname),'GL');
+   _guard:=format('PERFORM public.require_company_module(%L);',_module);
+   IF _fn.proname IN ('register_attachment','attachment_doc_in_my_tenant') THEN
+     _guard:='PERFORM public.require_company_module(public.company_resource_module($1));';
+   ELSIF _fn.proname='delete_attachment' THEN
+     _guard:='PERFORM public.require_company_module((SELECT public.company_resource_module(a.doc_type) FROM public.document_attachments a WHERE a.id=$1 AND a.tenant_id=public.get_user_tenant_id(auth.uid())));';
+   END IF;
+   _definition:=regexp_replace(_fn.definition,'^CREATE OR REPLACE FUNCTION public\.'||_fn.proname||'\(','CREATE OR REPLACE FUNCTION qerp_module_internal.'||_fn.proname||'_public_body(');
+   EXECUTE _definition;
+   SELECT string_agg('$'||x.i,',' ORDER BY x.i) INTO _call FROM generate_series(1,_fn.pronargs) x(i);
+   _call:=format('qerp_module_internal.%I(%s)',_fn.proname||'_public_body',coalesce(_call,''));
+   IF _fn.proretset THEN _body:='RETURN QUERY SELECT * FROM '||_call||';';
+   ELSIF _fn.prorettype='void'::regtype THEN _body:='PERFORM '||_call||'; RETURN;';
+   ELSIF _fn.proargmodes IS NOT NULL AND EXISTS (SELECT 1 FROM unnest(_fn.proargmodes) m WHERE m IN ('o','b')) THEN
+     SELECT string_agg(quote_ident(_fn.proargnames[i]),',' ORDER BY i) INTO _out
+       FROM generate_subscripts(_fn.proargmodes,1) i WHERE _fn.proargmodes[i] IN ('o','b');
+     _body:='SELECT * INTO '||_out||' FROM '||_call||'; RETURN;';
+   ELSE _body:='RETURN '||_call||';'; END IF;
+   EXECUTE format('CREATE OR REPLACE FUNCTION public.%I(%s) RETURNS %s LANGUAGE plpgsql %s SECURITY DEFINER %s PARALLEL UNSAFE SET search_path=pg_catalog,public AS %L',
+     _fn.proname,_fn.arguments,_fn.result,CASE WHEN _fn.provolatile='v' THEN 'VOLATILE' ELSE 'STABLE' END,
+     CASE WHEN _fn.proisstrict THEN 'STRICT' ELSE 'CALLED ON NULL INPUT' END,
+     'BEGIN /* company_module_guard */ '||_guard||' '||_body||' END;');
+ END LOOP;
+END $migration$;
+
+REVOKE ALL ON ALL FUNCTIONS IN SCHEMA qerp_module_internal FROM PUBLIC,anon,authenticated,service_role;

@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "226";
+  private static final String DERNIERE_MIGRATION = "209";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -762,7 +762,10 @@ class SchemaMigrationIT {
           "po_supply_type", "default_po_supply_type", "open_import_file_for_po", "auto_import_file_on_po_approval",
           // V205 — catégorie TEC par article ou catégorie.
           "item_customs_tec", "import_file_tec_suggestion", "po_customs_tec", "set_customs_tec",
-          // V206–V209 puis V223–V226 — immobilisations.
+          // V200–V209 — immobilisations (V209 : lectures masquées par fonctions SECURITY DEFINER).
+          "asset_read_view_rows", "fixed_assets_register_view_rows", "asset_kpis_view_rows",
+          "asset_depreciation_entries_read_view_rows", "asset_disposals_read_view_rows",
+          "asset_depreciation_runs_read_view_rows", "asset_movement_events_read_view_rows",
           "prepare_asset_insert", "guard_asset_acquisition",
           "guard_asset_acquisition_category", "guard_asset_acquisition_invoice_line",
           "require_asset_acquisition_access", "asset_acquisition_candidates", "create_asset_from_ap_line",
