@@ -1,4 +1,6 @@
-import { useMemo, useState } from "react";
+import { Table } from "@/components/ui/table";
+import { PageHeader } from "@/components/PageHeader";
+import { useId, useMemo, useState } from "react";
 import { PageShell } from "@/components/PageShell";
 import { Breadcrumb } from "@/components/Breadcrumb";
 import { GuidanceBanner } from "@/components/GuidanceBanner";
@@ -17,6 +19,7 @@ import { exportToPDF } from "@/lib/pdf-export";
 const PAGE_SIZE = 25;
 
 export default function AuditProjects() {
+  const designFieldId = useId();
   const perms = useMyProjectRoles();
   const canView = canDo(perms, "view_sensitive");
   const canExport = canDo(perms, "export");
@@ -120,12 +123,12 @@ export default function AuditProjects() {
         description="Journal complet des attributions et révocations de rôles project_*, par tenant et utilisateur."
       />
 
-      <div className="flex items-center justify-between mb-4">
-        <h1 className="text-lg font-semibold text-foreground flex items-center gap-2">
+      <div className="flex items-center justify-between mb-4 flex-wrap">
+        <PageHeader title={<span className="inline-flex flex-wrap items-center gap-2">
           <History className="w-4 h-4 text-primary" />
           Historique — Rôles Projets
-        </h1>
-        <div className="flex gap-2">
+        </span>} />
+        <div className="flex gap-2 flex-wrap">
           <Button
             variant="outline" size="sm" className="h-8 text-xs gap-1"
             disabled={!canExport || filtered.length === 0}
@@ -147,9 +150,9 @@ export default function AuditProjects() {
 
       <div className="bg-card rounded-lg border border-border p-3 mb-3 flex flex-wrap items-end gap-2">
         <div className="space-y-1">
-          <Label className="text-[10px] uppercase text-muted-foreground">Utilisateur cible</Label>
+          <Label htmlFor={`${designFieldId}-0`} className="text-[10px] uppercase text-muted-foreground">Utilisateur cible</Label>
           <Select value={fUser} onValueChange={(v) => { setFUser(v); setPage(0); }}>
-            <SelectTrigger className="h-8 text-xs w-[180px]"><SelectValue /></SelectTrigger>
+            <SelectTrigger id={`${designFieldId}-0`} className="h-8 text-xs w-[180px] max-w-full"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">Tous</SelectItem>
               {users.map((u) => <SelectItem key={u.id} value={u.id}>{u.full_name || u.id.slice(0, 8)}</SelectItem>)}
@@ -157,9 +160,9 @@ export default function AuditProjects() {
           </Select>
         </div>
         <div className="space-y-1">
-          <Label className="text-[10px] uppercase text-muted-foreground">Acteur</Label>
+          <Label htmlFor={`${designFieldId}-1`} className="text-[10px] uppercase text-muted-foreground">Acteur</Label>
           <Select value={fActor} onValueChange={(v) => { setFActor(v); setPage(0); }}>
-            <SelectTrigger className="h-8 text-xs w-[180px]"><SelectValue /></SelectTrigger>
+            <SelectTrigger id={`${designFieldId}-1`} className="h-8 text-xs w-[180px] max-w-full"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">Tous</SelectItem>
               {users.map((u) => <SelectItem key={u.id} value={u.id}>{u.full_name || u.id.slice(0, 8)}</SelectItem>)}
@@ -167,9 +170,9 @@ export default function AuditProjects() {
           </Select>
         </div>
         <div className="space-y-1">
-          <Label className="text-[10px] uppercase text-muted-foreground">Action</Label>
+          <Label htmlFor={`${designFieldId}-2`} className="text-[10px] uppercase text-muted-foreground">Action</Label>
           <Select value={fAction} onValueChange={(v) => { setFAction(v); setPage(0); }}>
-            <SelectTrigger className="h-8 text-xs w-[140px]"><SelectValue /></SelectTrigger>
+            <SelectTrigger id={`${designFieldId}-2`} className="h-8 text-xs w-[140px] max-w-full"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">Toutes</SelectItem>
               <SelectItem value="grant">Attribution</SelectItem>
@@ -178,9 +181,9 @@ export default function AuditProjects() {
           </Select>
         </div>
         <div className="space-y-1">
-          <Label className="text-[10px] uppercase text-muted-foreground">Rôle</Label>
+          <Label htmlFor={`${designFieldId}-3`} className="text-[10px] uppercase text-muted-foreground">Rôle</Label>
           <Select value={fRole} onValueChange={(v) => { setFRole(v); setPage(0); }}>
-            <SelectTrigger className="h-8 text-xs w-[180px]"><SelectValue /></SelectTrigger>
+            <SelectTrigger id={`${designFieldId}-3`} className="h-8 text-xs w-[180px] max-w-full"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">Tous</SelectItem>
               {(Object.keys(ROLE_LABELS) as ProjectRole[]).map((r) => (
@@ -190,12 +193,12 @@ export default function AuditProjects() {
           </Select>
         </div>
         <div className="space-y-1">
-          <Label className="text-[10px] uppercase text-muted-foreground">Du</Label>
-          <Input type="date" value={fFrom} onChange={(e) => { setFFrom(e.target.value); setPage(0); }} className="h-8 text-xs w-[140px]" />
+          <Label htmlFor={`${designFieldId}-4`} className="text-[10px] uppercase text-muted-foreground">Du</Label>
+          <Input id={`${designFieldId}-4`} type="date" value={fFrom} onChange={(e) => { setFFrom(e.target.value); setPage(0); }} className="h-8 text-xs w-[140px] max-w-full" />
         </div>
         <div className="space-y-1">
-          <Label className="text-[10px] uppercase text-muted-foreground">Au</Label>
-          <Input type="date" value={fTo} onChange={(e) => { setFTo(e.target.value); setPage(0); }} className="h-8 text-xs w-[140px]" />
+          <Label htmlFor={`${designFieldId}-5`} className="text-[10px] uppercase text-muted-foreground">Au</Label>
+          <Input id={`${designFieldId}-5`} type="date" value={fTo} onChange={(e) => { setFTo(e.target.value); setPage(0); }} className="h-8 text-xs w-[140px] max-w-full" />
         </div>
         {activeCount > 0 && (
           <Button variant="ghost" size="sm" className="h-8 text-xs gap-1" onClick={resetFilters}>
@@ -209,7 +212,7 @@ export default function AuditProjects() {
 
       <div className="bg-card rounded-lg border border-border overflow-hidden">
         <div className="overflow-auto">
-          <table className="w-full text-xs">
+          <Table aria-label="Historique des rôles Projets" className="w-full text-xs min-w-[40rem]">
             <thead>
               <tr className="border-b border-border bg-muted/50">
                 <th className="text-left px-3 py-2 font-medium text-muted-foreground uppercase tracking-wider">Date</th>
@@ -244,14 +247,14 @@ export default function AuditProjects() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Table>
         </div>
         {totalPages > 1 && (
-          <div className="flex items-center justify-between px-3 py-2 border-t border-border text-xs">
+          <div className="flex items-center justify-between px-3 py-2 border-t border-border text-xs flex-wrap">
             <span className="text-muted-foreground">
               Page {safePage + 1} / {totalPages}
             </span>
-            <div className="flex gap-1">
+            <div className="flex gap-1 flex-wrap">
               <Button variant="outline" size="sm" className="h-7 text-xs" disabled={safePage === 0} onClick={() => setPage(safePage - 1)}>Précédent</Button>
               <Button variant="outline" size="sm" className="h-7 text-xs" disabled={safePage >= totalPages - 1} onClick={() => setPage(safePage + 1)}>Suivant</Button>
             </div>

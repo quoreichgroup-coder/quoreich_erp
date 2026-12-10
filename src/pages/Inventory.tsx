@@ -1,192 +1,116 @@
 import { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+import { Package, AlertTriangle, TrendingUp, ArrowDownLeft, ArrowUpRight, ClipboardCheck, ArrowLeftRight, ClipboardEdit } from "lucide-react";
+import { ResponsiveContainer, Tooltip, PieChart, Pie, Cell } from "recharts";
+import { PageHeader } from "@/components/PageHeader";
 import { PageShell } from "@/components/PageShell";
 import { Breadcrumb } from "@/components/Breadcrumb";
 import { GuidanceBanner } from "@/components/GuidanceBanner";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Label } from "@/components/ui/label";
-import {
-  Package, AlertTriangle, TrendingUp, ArrowDownLeft, ArrowUpRight, ClipboardCheck,
-  ArrowLeftRight, ClipboardEdit,
-} from "lucide-react";
-import {
-  ResponsiveContainer, Tooltip, PieChart, Pie, Cell,
-} from "recharts";
-import {
-  useInventoryKpisView,
-  useStockValuation,
-  useLowStockAlerts,
-  useStockMovements,
-  useWarehouses,
-  useInventoryCounts,
-} from "@/hooks/use-inventory-data";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { useStockValuation, useStockMovements, useWarehouses, useInventoryCounts, useItems } from "@/hooks/use-inventory-data";
+import { useTenantId } from "@/hooks/use-tenant";
+import { useTenantInfo } from "@/hooks/use-tenant-currency";
+import { useMyAccess } from "@/hooks/use-my-access";
+import { inventoryDashboard } from "@/lib/inventory-dashboard";
 
-const fmt = (n: number) => Math.round(n).toLocaleString("fr-FR");
-// Palette du thème (tokens --chart-*), clair et sombre.
-const COLORS = ["hsl(var(--chart-1))", "hsl(var(--chart-2))", "hsl(var(--chart-3))", "hsl(var(--chart-4))", "hsl(var(--chart-5))", "hsl(var(--primary))"];
+const fmt = (n: number) => n.toLocaleString("fr-FR", { maximumFractionDigits: 4 });
+const COLORS = ["hsl(var(--chart-1))", "hsl(var(--chart-2))", "hsl(var(--chart-3))", "hsl(var(--chart-4))", "hsl(var(--chart-5))"];
 
 export default function Inventory() {
-  const [warehouseId, setWarehouseId] = useState<string>("");
-
-  const { data: kpis } = useInventoryKpisView();
-  const { data: valuation = [] } = useStockValuation();
-  const { data: lowStock = [] } = useLowStockAlerts();
-  const { data: warehouses = [] } = useWarehouses();
-  const { data: movements = [] } = useStockMovements(
-    warehouseId ? { warehouseId } : undefined,
-  );
-  const { data: counts = [] } = useInventoryCounts();
-
-  // Warehouse filtered valuation (view returns rows per warehouse)
-  const filteredValuation = useMemo(
-    () => (warehouseId
-      ? valuation.filter((v) => {
-          const wh = warehouses.find((w) => w.id === warehouseId);
-          return wh ? v.warehouse_code === wh.code : true;
-        })
-      : valuation),
-    [valuation, warehouseId, warehouses],
-  );
-
-  const totalValue = filteredValuation.reduce((s, r) => s + Number(r.stock_value || 0), 0);
-  const activeItems = kpis?.active_items ?? 0;
-  const lowStockCount = warehouseId
-    ? lowStock.filter((l) => filteredValuation.some((v) => v.item_id === l.item_id)).length
-    : (kpis?.low_stock_items ?? lowStock.length);
-  const outOfStockCount = kpis?.out_of_stock_items ?? lowStock.filter((l) => Number(l.quantity_on_hand) === 0).length;
-
-  // MTD inbound / outbound from real movements
-  const now = new Date();
-  const monthStart = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-01`;
-  type Mvt = { movement_date: string; movement_type: string; quantity: number };
-  const mtd = (movements as Mvt[]).filter((m) => m.movement_date >= monthStart);
-  const isTransfer = (t: string) => t === "transfer_in" || t === "transfer_out" || t === "transfer";
-  const isAdjust = (t: string) => t.startsWith("adjust");
-  const inbound = mtd.filter((m) => Number(m.quantity) > 0 && !isTransfer(m.movement_type) && !isAdjust(m.movement_type));
-  const outbound = mtd.filter((m) => Number(m.quantity) < 0 && !isTransfer(m.movement_type) && !isAdjust(m.movement_type));
-  const transfers = mtd.filter((m) => isTransfer(m.movement_type));
-  const adjustments = mtd.filter((m) => isAdjust(m.movement_type));
-  const inboundUnits = inbound.reduce((s, m) => s + Math.abs(Number(m.quantity)), 0);
-  const outboundUnits = outbound.reduce((s, m) => s + Math.abs(Number(m.quantity)), 0);
-  const transferUnits = transfers.reduce((s, m) => s + Math.abs(Number(m.quantity)), 0);
-  const adjustNetUnits = adjustments.reduce((s, m) => s + Number(m.quantity), 0);
-
-  const openCounts = (counts as Array<{ status: string }>).filter((c) => c.status !== "posted").length;
-
-  const kpiCards = [
-    { label: "Articles actifs", value: String(activeItems), icon: Package, color: "text-primary", change: `${kpis?.active_items ?? 0} référencés` },
-    { label: "Valeur stock", value: fmt(totalValue), sub: "XOF", icon: TrendingUp, color: "text-success", change: warehouseId ? "filtré entrepôt" : "tous entrepôts" },
-    { label: "Alertes stock bas", value: String(lowStockCount), icon: AlertTriangle, color: "text-destructive", change: `${outOfStockCount} en rupture` },
-    { label: "Entrées (MTD)", value: String(inbound.length), icon: ArrowDownLeft, color: "text-primary", change: `${fmt(inboundUnits)} unités` },
-    { label: "Sorties (MTD)", value: String(outbound.length), icon: ArrowUpRight, color: "text-success", change: `${fmt(outboundUnits)} unités` },
-    { label: "Transferts (MTD)", value: String(transfers.length), icon: ArrowLeftRight, color: "text-sky-600", change: `${fmt(transferUnits)} unités` },
-    { label: "Ajustements (MTD)", value: String(adjustments.length), icon: ClipboardEdit, color: "text-violet-600", change: `${adjustNetUnits >= 0 ? "+" : ""}${fmt(adjustNetUnits)} net` },
-    { label: "Inventaires ouverts", value: String(openCounts), icon: ClipboardCheck, color: "text-amber-600", change: `${counts.length} au total` },
-  ];
-
-  // Stock value by warehouse (from valuation view)
+  const { data: tenantId } = useTenantId();
+  return <InventoryPosition key={tenantId} />;
+}
+function InventoryPosition() {
+  const [warehouseId, setWarehouseId] = useState("");
+  const today = new Date().toISOString().slice(0, 10);
+  const items = useItems();
+  const valuation = useStockValuation();
+  const warehouses = useWarehouses();
+  const movements = useStockMovements({ from: `${today.slice(0, 7)}-01`, to: today, ...(warehouseId ? { warehouseId } : {}) });
+  const counts = useInventoryCounts();
+  const company = useTenantInfo();
+  const { data: access } = useMyAccess();
+  const currency = company.data?.currency;
+  const queries = [items, valuation, warehouses, movements, counts, company];
+  const failed = queries.filter((query) => query.isError);
+  const loading = queries.some((query) => query.isPending);
+  const data = useMemo(() => inventoryDashboard({
+    warehouseId, today, valuation: valuation.data ?? [], movements: movements.data ?? [],
+    counts: (counts.data ?? []).map((row) => ({ status: String(row.status), warehouse_id: row.warehouse_id as string | null })),
+    alerts: (items.data ?? []).filter((row) => row.status === "active" && (row.item_type ?? "stock") === "stock").map((row) => ({
+      item_id: row.id, code: row.code, name: row.name, unit: row.unit,
+      quantity_on_hand: Number(row.quantity_on_hand), threshold: Number(row.safety_stock || row.reorder_level || 0),
+    })),
+  }), [warehouseId, today, valuation.data, movements.data, counts.data, items.data]);
   const byWarehouse = useMemo(() => {
-    const map = new Map<string, number>();
-    for (const v of filteredValuation) {
-      const key = v.warehouse_code || v.warehouse_name || "—";
-      map.set(key, (map.get(key) ?? 0) + Number(v.stock_value || 0));
+    const values = new Map<string, number>();
+    for (const row of data.position) {
+      const key = row.warehouse_code || row.warehouse_name || "Non affecté";
+      values.set(key, (values.get(key) ?? 0) + Number(row.stock_value));
     }
-    return Array.from(map.entries()).map(([name, value], i) => ({ name, value, fill: COLORS[i % COLORS.length] }));
-  }, [filteredValuation]);
-
-  return (
-    <PageShell>
-      <Breadcrumb items={[{ label: "Finance" }, { label: "Stock" }]} />
-      <GuidanceBanner
-        title="Tableau de bord Stock"
-        description="Indicateurs temps réel (valorisation CMP, alertes seuil, mouvements, inventaires) consolidés depuis la base."
-      />
-
-      <div className="flex items-end justify-between mb-4 gap-4">
-        <h1 className="text-lg font-semibold text-foreground">Vue d'ensemble Stock</h1>
-        <div className="space-y-1">
-          <Label className="text-[10px] uppercase tracking-wider text-muted-foreground">Entrepôt</Label>
-          <select
-            className="h-8 rounded-md border border-input bg-background px-2 text-xs"
-            value={warehouseId}
-            onChange={(e) => setWarehouseId(e.target.value)}
-          >
-            <option value="">Tous les entrepôts</option>
-            {warehouses.map((w) => <option key={w.id} value={w.id}>{w.code} — {w.name}</option>)}
-          </select>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-2 lg:grid-cols-6 gap-3 mb-4">
-        {kpiCards.map((k) => (
-          <Card key={k.label} className="border-border">
-            <CardContent className="p-3.5">
-              <div className="flex items-center justify-between mb-1">
-                <span className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium">{k.label}</span>
-                <k.icon className={`w-3.5 h-3.5 ${k.color}`} />
-              </div>
-              <p className="text-lg font-semibold text-foreground tabular-nums">
-                {k.value}{" "}
-                {k.sub && <span className="text-[10px] font-normal text-muted-foreground">{k.sub}</span>}
-              </p>
-              <p className="text-[11px] text-muted-foreground">{k.change}</p>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <Card className="border-border">
-          <CardHeader className="p-4 pb-2"><CardTitle className="text-sm">Valeur stock par entrepôt</CardTitle></CardHeader>
-          <CardContent className="p-4 pt-2">
-            {byWarehouse.length === 0 ? (
-              <div className="flex items-center justify-center h-48 text-xs text-muted-foreground">Aucune valorisation</div>
-            ) : (
-              <div className="h-48">
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Pie data={byWarehouse} dataKey="value" cx="50%" cy="50%" outerRadius={70}
-                      label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`} labelLine={false}>
-                      {byWarehouse.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
-                    </Pie>
-                    <Tooltip formatter={(v: number) => `${fmt(v)} XOF`} />
-                  </PieChart>
-                </ResponsiveContainer>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card className="border-border">
-          <CardHeader className="p-4 pb-2"><CardTitle className="text-sm">Articles sous seuil</CardTitle></CardHeader>
-          <CardContent className="p-0">
-            {lowStock.length === 0 ? (
-              <div className="flex items-center justify-center py-12 text-xs text-muted-foreground">Tous les articles sont au-dessus du seuil</div>
-            ) : (
-              <table className="w-full text-xs">
-                <thead><tr className="border-b border-border bg-muted/30">
-                  <th className="px-3 py-2 text-left font-medium text-muted-foreground">Article</th>
-                  <th className="px-3 py-2 text-right font-medium text-muted-foreground">Dispo</th>
-                  <th className="px-3 py-2 text-right font-medium text-muted-foreground">Seuil</th>
-                  <th className="px-3 py-2 text-center font-medium text-muted-foreground">État</th>
-                </tr></thead>
-                <tbody>{lowStock.slice(0, 10).map((i) => (
-                  <tr key={i.item_id} className="border-b border-border hover:bg-muted/20">
-                    <td className="px-3 py-2 font-medium">{i.code} — {i.name}</td>
-                    <td className="px-3 py-2 text-right font-mono">{fmt(Number(i.quantity_on_hand))}</td>
-                    <td className="px-3 py-2 text-right font-mono text-muted-foreground">{fmt(Number(i.threshold))}</td>
-                    <td className="px-3 py-2 text-center">
-                      <Badge variant="outline" className={`text-[10px] ${Number(i.quantity_on_hand) === 0 ? "bg-destructive/15 text-destructive" : "bg-amber-500/15 text-amber-700"}`}>
-                        {Number(i.quantity_on_hand) === 0 ? "Rupture" : "Bas"}
-                      </Badge>
-                    </td>
-                  </tr>
-                ))}</tbody>
-              </table>
-            )}
-          </CardContent>
-        </Card>
-      </div>
-    </PageShell>
-  );
+    return [...values].map(([name, value]) => ({ name, value }));
+  }, [data.position]);
+  const cards = [
+    { label: "Articles suivis", value: data.items, icon: Package, detail: warehouseId ? "dans ce dépôt" : "articles stockés actifs" },
+    { label: "Valeur du stock", value: fmt(data.value), icon: TrendingUp, detail: currency },
+    { label: "Alertes stock bas", value: data.alerts.length, icon: AlertTriangle, detail: `${data.outOfStock} en rupture` },
+    { label: "Entrées du mois", value: data.inbound, icon: ArrowDownLeft, detail: "mouvements à ce jour" },
+    { label: "Sorties du mois", value: data.outbound, icon: ArrowUpRight, detail: "mouvements à ce jour" },
+    { label: "Transferts du mois", value: data.transfers, icon: ArrowLeftRight, detail: data.unlinkedTransferMovements ? `${data.unlinkedTransferMovements} mouvement(s) ancien(s) non rapproché(s)` : "transferts identifiés" },
+    { label: "Ajustements du mois", value: data.adjustments, icon: ClipboardEdit, detail: "ajustements et écarts" },
+    { label: "Comptages historiques ouverts", value: data.openCounts, icon: ClipboardCheck, detail: "campagnes : voir Transactions" },
+  ];
+  return <PageShell>
+    <Breadcrumb items={[{ label: "Stocks" }, { label: "Vue d’ensemble" }]} />
+    <PageHeader title="Vue d’ensemble des stocks" actions={<div className="flex flex-wrap gap-2">
+      <Button variant="outline" asChild><Link to="/inventory/master-data">Articles et dépôts</Link></Button>
+      <Button asChild><Link to="/inventory/transactions">Mouvements</Link></Button>
+      {access?.permissions.includes("inventory.count") && <Button variant="outline" asChild><Link to="/inventory/transactions?tab=campaigns">Inventorier</Link></Button>}
+    </div>} />
+    <GuidanceBanner title="Suivre le stock" description="Préparez les articles et dépôts, puis enregistrez les réceptions et livraisons depuis leurs pièces. Les ajustements sont motivés ; les campagnes d’inventaire se préparent et se valident dans Transactions." />
+    <div className="flex max-w-sm flex-col gap-2"><Label htmlFor="stock-depot">Dépôt</Label>
+      <Select value={warehouseId || "all"} onValueChange={(value) => setWarehouseId(value === "all" ? "" : value)}>
+        <SelectTrigger id="stock-depot"><SelectValue /></SelectTrigger><SelectContent><SelectGroup>
+          <SelectItem value="all">Tous les dépôts</SelectItem>
+          {(warehouses.data ?? []).map((warehouse) => <SelectItem key={warehouse.id} value={warehouse.id}>{warehouse.code} · {warehouse.name}</SelectItem>)}
+        </SelectGroup></SelectContent>
+      </Select>
+    </div>
+    {failed.length ? <Alert variant="destructive"><AlertDescription>Les indicateurs ne peuvent pas être calculés : {failed[0].error?.message} <Button variant="outline" onClick={() => void Promise.all(failed.map((query) => query.refetch()))}>Réessayer</Button></AlertDescription></Alert>
+      : loading ? <div role="status" aria-label="Chargement des stocks" className="grid grid-cols-2 gap-3 lg:grid-cols-4">{cards.map((card) => <Skeleton key={card.label} className="h-28" />)}</div>
+        : !currency ? <Alert variant="destructive"><AlertDescription>La devise de la société est indisponible. <Button variant="outline" onClick={() => void company.refetch()}>Réessayer</Button></AlertDescription></Alert>
+          : <>
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{cards.map((card) => <Card key={card.label} className="min-w-0"><CardContent className="flex flex-col gap-2 p-4">
+              <div className="flex items-start justify-between gap-2"><span className="text-sm text-muted-foreground">{card.label}</span><card.icon className="size-4 shrink-0 text-primary" /></div>
+              <p className="break-words text-xl font-semibold tabular-nums">{card.value}</p><p className="text-xs text-muted-foreground">{card.detail}</p>
+            </CardContent></Card>)}</div>
+            <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+              <Card className="min-w-0"><CardHeader><CardTitle className="text-base">Valeur par dépôt ({currency})</CardTitle></CardHeader><CardContent>
+                {!byWarehouse.length ? <p className="text-sm text-muted-foreground">Aucune position de stock.</p>
+                  : byWarehouse.some((row) => row.value < 0) ? <ul className="flex flex-col gap-2">{byWarehouse.map((row) => <li key={row.name}>{row.name} : {fmt(row.value)} {currency}</li>)}</ul>
+                    : <div className="h-56"><ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={byWarehouse} dataKey="value" nameKey="name" outerRadius={75} labelLine={false}>
+                      {byWarehouse.map((_, index) => <Cell key={index} fill={COLORS[index % COLORS.length]} />)}
+                    </Pie><Tooltip formatter={(value: number) => `${fmt(value)} ${currency}`} /></PieChart></ResponsiveContainer></div>}
+              </CardContent></Card>
+              <Card className="min-w-0"><CardHeader><CardTitle className="text-base">Articles sous leur seuil</CardTitle></CardHeader><CardContent className="p-0">
+                {!data.alerts.length ? <p className="p-4 text-sm text-muted-foreground">Aucun article sous son seuil pour ce périmètre.</p>
+                  : <Table aria-label="Articles sous le seuil" mobileColumns={[{ label: "Article", kind: "primary", wide: true }, { label: "Disponible" }, { label: "Seuil article" }, { label: "État" }]}>
+                    <TableHeader><TableRow>{["Article", "Disponible", "Seuil article", "État"].map((label) => <TableHead key={label}>{label}</TableHead>)}</TableRow></TableHeader>
+                    <TableBody>{data.alerts.slice(0, 10).map((row) => <TableRow key={row.item_id}>
+                      <TableCell>{row.code} · {row.name}</TableCell><TableCell>{fmt(row.quantity_on_hand)} {row.unit}</TableCell><TableCell>{fmt(row.threshold)} {row.unit}</TableCell>
+                      <TableCell><Badge variant="outline">{row.quantity_on_hand <= 0 ? "Rupture" : "Bas"}</Badge></TableCell>
+                    </TableRow>)}</TableBody>
+                  </Table>}
+                {data.alerts.length > 10 && <p className="p-3 text-xs text-muted-foreground">10 articles affichés sur {data.alerts.length}.</p>}
+              </CardContent></Card>
+            </div>
+          </>}
+  </PageShell>;
 }

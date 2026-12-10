@@ -82,11 +82,11 @@ test("demande → approuvée par un tiers → commande → réception, tout par 
   await page.reload();
   const da = ligne(page, objet);
   await expect(da).toContainText("Approuvée");
-  await da.getByRole("button", { name: /Convertir/ }).click();
+  await da.getByRole("button", { name: "Créer la commande fournisseur" }).click();
   const c = page.getByRole("dialog");
   await c.getByRole("combobox").click();
   await page.getByRole("option", { name: fournisseur }).click();
-  await c.getByRole("button", { name: "Convertir" }).click();
+  await c.getByRole("button", { name: "Créer la commande fournisseur" }).click();
   await expect(c).toBeHidden();
   await expect(da).toContainText(/Convertie/);
 
@@ -125,7 +125,8 @@ test("demande → approuvée par un tiers → commande → réception, tout par 
   const m = await dernierToast(page);
   await expect(r, `réception : ${m}`).toBeHidden();
   await page.getByRole("tab", { name: /Commandes fournisseurs/ }).click();
-  await expect(ligne(page, fournisseur).locator("td").nth(4)).toHaveText("Reçue partiellement");
+  // La cellule porte aussi son étiquette mobile (« Statut »), masquée sur grand écran mais présente dans le texte.
+  await expect(ligne(page, fournisseur).locator("td").nth(4)).toHaveText(/^(Statut)?Reçue partiellement$/);
 
   expect(nuage, `accès du périmètre partis vers Supabase : ${nuage.join(", ")}`).toEqual([]);
   await obs.joindre(testInfo);

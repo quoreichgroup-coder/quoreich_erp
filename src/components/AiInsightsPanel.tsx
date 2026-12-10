@@ -15,7 +15,7 @@ import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
 import { useCashflowForecast, useGLAnomalyDetection, type GLAnomaly } from "@/hooks/use-ai-insights";
-import { useToast } from "@/hooks/use-toast";
+import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
 import {
@@ -38,7 +38,6 @@ const fmt = (n: number, currency = "XOF") =>
 type PeriodMode = "preset" | "custom";
 
 export function AiInsightsPanel() {
-  const { toast } = useToast();
   const cashflow = useCashflowForecast();
   const anomalies = useGLAnomalyDetection();
 
@@ -57,13 +56,13 @@ export function AiInsightsPanel() {
         ? { from: format(range.from, "yyyy-MM-dd"), to: format(range.to, "yyyy-MM-dd") }
         : { horizons: [30, 60, 90] };
     cashflow.mutate(params, {
-      onError: (e) => toast({ title: "Prévision impossible", description: e.message, variant: "destructive" }),
+      onError: (e) => toast.error("Prévision impossible", { description: e.message }),
     });
   };
 
   const handleRunAnomalies = () =>
     anomalies.mutate({ days: Number(anomalyDays) }, {
-      onError: (e) => toast({ title: "Analyse impossible", description: e.message, variant: "destructive" }),
+      onError: (e) => toast.error("Analyse impossible", { description: e.message }),
     });
 
   const currency = (cashflow.data?.inputs?.currency as string) ?? "XOF";
@@ -104,7 +103,7 @@ export function AiInsightsPanel() {
           <TabsContent value="cashflow" className="space-y-4 mt-4">
             <div className="flex items-end gap-2 flex-wrap">
               <Select value={mode} onValueChange={(v) => setMode(v as PeriodMode)}>
-                <SelectTrigger className="w-[170px]">
+                <SelectTrigger aria-label="Mode de prévision de trésorerie" className="w-[170px]">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -115,7 +114,7 @@ export function AiInsightsPanel() {
 
               {mode === "preset" ? (
                 <Select value={preset} onValueChange={setPreset}>
-                  <SelectTrigger className="w-[200px]">
+                  <SelectTrigger aria-label="Horizons de prévision" className="w-[200px]">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -294,7 +293,7 @@ function AnomalyCard({ anomaly, currency }: { anomaly: GLAnomaly; currency: stri
             </Button>
           </CollapsibleTrigger>
           <CollapsibleContent className="mt-2">
-            <Table>
+            <Table aria-label="Analyses et recommandations">
               <TableHeader>
                 <TableRow>
                   <TableHead className="h-8 text-xs">Compte</TableHead>

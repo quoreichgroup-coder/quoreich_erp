@@ -33,6 +33,7 @@ export type CrmOpportunity = {
   contact_id: string | null;
   customer_id: string | null;
   converted_quotation_id: string | null;
+  conversion_link_verified: boolean;
   name: string;
   stage: CrmStage;
   amount: number;
@@ -598,6 +599,20 @@ export function useLogCrmExport() {
 }
 
 // ───── Lecture devis liés à une opportunité ─────
+export function useConvertedQuotationIds(quoteIds: string[]) {
+  const { data: tenantId } = useTenantId();
+  return useQuery({
+    queryKey: ["crm-opp-so-ids", tenantId, [...quoteIds].sort().join(",")],
+    enabled: Boolean(tenantId && quoteIds.length > 0),
+    queryFn: async () => {
+      const { data, error } = isApiEnabled() ? { data: await apiGet<{ quotation_id: string }[]>("/api/v1/crm/converted-quotations"), error: null } : await (supabase as any)
+        .rpc("crm_converted_quotations").in("quotation_id", quoteIds);
+      if (error) throw error;
+      return new Set((data ?? []).map((r: { quotation_id: string }) => r.quotation_id));
+    },
+  });
+}
+
 export function useQuoteForOpportunity(opportunityId: string | null) {
   const { data: tenantId } = useTenantId();
   return useQuery({
@@ -605,34 +620,9 @@ export function useQuoteForOpportunity(opportunityId: string | null) {
     queryKey: ["crm-opp-quote", tenantId, opportunityId],
     queryFn: async () => {
       if (isApiEnabled()) return apiGet<any>(`/api/v1/crm/opportunities/${opportunityId}/quote`);
-      const { data: opp, error: e1 } = await supabase
-        .from("crm_opportunities" as never)
-        .select("converted_quotation_id")
-        .eq("tenant_id", tenantId!)
-        .eq("id", opportunityId!)
-        .maybeSingle();
-      if (e1) throw e1;
-      const qid = (opp as { converted_quotation_id: string | null } | null)?.converted_quotation_id;
-      if (!qid) return null;
-      const { data: quote, error: e2 } = await supabase
-        .from("quotations")
-        .select("id, quote_number, customer_id, quote_date, valid_until, total, status")
-        .eq("tenant_id", tenantId!)
-        .eq("id", qid)
-        .maybeSingle();
-      if (e2) throw e2;
-      if (!quote) return null;
-      const { data: lines, error: e3 } = await supabase
-        .from("quote_lines")
-        .select("id, description, quantity, unit_price, total")
-        .eq("quotation_id", qid);
-      if (e3) throw e3;
-      const { data: so } = await supabase
-        .from("sales_orders")
-        .select("id, so_number, status")
-        .eq("quotation_id", qid)
-        .maybeSingle();
-      return { quote, lines: lines ?? [], salesOrder: so ?? null };
+      const { data, error } = await supabase.rpc("crm_opportunity_quote" as never, { _opportunity_id: opportunityId } as never);
+      if (error) throw error;
+      return data;
     },
   });
 }

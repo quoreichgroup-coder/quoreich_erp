@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { Table, TableHeader, TableBody, TableHead, TableRow, TableCell } from "@/components/ui/table";
+import { useId, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,6 +11,8 @@ import {
   useValidatePayrollRuleVersion, type PayrollContribution, type PayrollRuleVersion,
 } from "@/hooks/use-payroll-rules";
 import { hrErrorMessage } from "@/lib/hr-error-message";
+import { payrollRuleDraftIssues } from "@/lib/payroll-rule-draft";
+import { dateFr } from "@/lib/document-pdf";
 
 const STATUS: Record<string, [string, "default" | "outline" | "secondary"]> = {
   draft: ["Brouillon", "outline"], validated: ["Validée", "default"], archived: ["Archivée", "secondary"],
@@ -92,17 +95,17 @@ export function PayrollRuleVersionsPanel() {
             Aucune valeur légale n’est préremplie ; chaque version cite sa source officielle.
           </p>
         </div>
-        {canEdit && !draft && <div className="flex gap-2">
+        {canEdit && !draft && <div className="flex gap-2 flex-wrap">
           {!hasValidated && legacy.data?.country_code && <Button size="sm" variant="outline" onClick={() => setDraft(fromLegacy())}>Reprendre les règles actuelles</Button>}
           <Button size="sm" onClick={() => setDraft(blankVersion())}>Nouvelle version</Button>
         </div>}
       </div>
 
-      {!hasValidated && !versions.isLoading && <p className="rounded-md border border-amber-500/30 bg-amber-500/5 p-2 text-[11px] text-muted-foreground">
+      {!hasValidated && !versions.isLoading && <p className="rounded-md border border-warning/30 bg-warning/5 p-2 text-[11px] text-muted-foreground">
         Aucune version validée : les cycles utilisent encore les « Règles actuelles » ci-dessous (une seule cotisation). Dès qu’une
         version est validée, elle les remplace pour les périodes à partir de sa date d’effet.
       </p>}
-      {versions.isError && <div role="alert" className="flex items-center justify-between gap-2 rounded border border-destructive/30 p-2 text-xs text-destructive">
+      {versions.isError && <div role="alert" className="flex items-center justify-between gap-2 rounded border border-destructive/30 p-2 text-xs text-destructive flex-wrap">
         <span>Impossible de charger les versions{hrErrorMessage(versions.error) ? ` : ${hrErrorMessage(versions.error)}` : "."}</span>
         <Button size="sm" variant="outline" onClick={() => void versions.refetch()}>Réessayer</Button>
       </div>}
@@ -112,32 +115,32 @@ export function PayrollRuleVersionsPanel() {
         onSave={() => save.mutate(draft, { onSuccess: () => setDraft(null) })} />}
 
       {!versions.isLoading && !versions.isError && <div className="overflow-x-auto">
-        <table className="w-full text-left text-xs">
-          <thead><tr className="border-b text-muted-foreground"><th className="p-2">Date d’effet</th><th className="p-2">Pays / devise</th><th className="p-2">Cotisations</th><th className="p-2">Source</th><th className="p-2">État</th><th className="p-2">Actions</th></tr></thead>
-          <tbody>
-            {rows.map((v) => <tr key={v.id} className="border-b border-border/60 align-top">
-              <td className="p-2 font-medium">{v.effective_from}</td>
-              <td className="p-2">{v.country_code} · {v.currency_code}</td>
-              <td className="p-2">{v.contributions.map((c) => `${c.code} ${Number(c.employee_rate_pct)} % / ${Number(c.employer_rate_pct)} %`).join(" · ") || "Aucune"}</td>
-              <td className="p-2 max-w-[260px]">{v.reference || "—"}{v.archive_reason ? <div className="text-muted-foreground">Archivée : {v.archive_reason}</div> : null}
-                {v.status === "draft" && (v.issues ?? []).length > 0 && <ul className="mt-1 list-disc pl-4 text-destructive">{(v.issues ?? []).map((i) => <li key={i}>{i}</li>)}</ul>}</td>
-              <td className="p-2"><Badge variant={STATUS[v.status ?? "draft"][1]}>{STATUS[v.status ?? "draft"][0]}</Badge></td>
-              <td className="p-2"><div className="flex flex-wrap gap-1">
+        <Table aria-label="Versions des règles de paie" mobileColumns={[{ label: "Date d’effet", kind: "primary" }, { label: "Pays / devise" }, { label: "Cotisations", wide: true }, { label: "Source" }, { label: "État" }, { label: "Actions", kind: "actions" }]} className="w-full text-left text-xs md:min-w-[40rem]">
+          <TableHeader><TableRow className="border-b text-muted-foreground"><TableHead className="h-auto p-2">Date d’effet</TableHead><TableHead className="h-auto p-2">Pays / devise</TableHead><TableHead className="h-auto p-2">Cotisations</TableHead><TableHead className="h-auto p-2">Source</TableHead><TableHead className="h-auto p-2">État</TableHead><TableHead className="h-auto p-2">Actions</TableHead></TableRow></TableHeader>
+          <TableBody>
+            {rows.map((v) => <TableRow key={v.id} className="border-b border-border/60 align-top">
+              <TableCell className="p-2 font-medium">{dateFr(v.effective_from)}</TableCell>
+              <TableCell className="p-2">{v.country_code} · {v.currency_code}</TableCell>
+              <TableCell className="p-2">{v.contributions.map((c) => `${c.code} ${Number(c.employee_rate_pct)} % / ${Number(c.employer_rate_pct)} %`).join(" · ") || "Aucune"}</TableCell>
+              <TableCell className="p-2 max-w-[260px]">{v.reference || "—"}{v.archive_reason ? <div className="text-muted-foreground">Archivée : {v.archive_reason}</div> : null}
+                {v.status === "draft" && (v.issues ?? []).length > 0 && <ul className="mt-1 list-disc pl-4 text-destructive">{(v.issues ?? []).map((i) => <li key={i}>{i}</li>)}</ul>}</TableCell>
+              <TableCell className="p-2"><Badge variant={STATUS[v.status ?? "draft"][1]}>{STATUS[v.status ?? "draft"][0]}</Badge></TableCell>
+              <TableCell className="p-2"><div className="flex flex-wrap gap-1">
                 {canEdit && v.status === "draft" && <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setDraft({ ...v })}>Modifier</Button>}
                 {canValidate && v.status === "draft" && <Button size="sm" className="h-7 text-xs" disabled={validate.isPending || (v.issues ?? []).length > 0} onClick={() => validate.mutate(v.id!)}>Valider</Button>}
                 {canEdit && v.status === "draft" && <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => remove.mutate(v.id!)}>Supprimer</Button>}
                 {canEdit && <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setDraft(copyOf(v))}>Copier en nouvelle version</Button>}
-                {canValidate && v.status === "validated" && <span className="flex gap-1">
-                  <Input aria-label={`Motif d’archivage ${v.effective_from}`} placeholder="Motif d’archivage" className="h-7 w-40 text-xs"
+                {canValidate && v.status === "validated" && <span className="flex gap-1 flex-wrap">
+                  <Input aria-label={`Motif d’archivage ${v.effective_from}`} placeholder="Motif d’archivage" className="h-7 w-40 text-xs max-w-full"
                     value={archiveReason[v.id!] ?? ""} onChange={(e) => setArchiveReason((r) => ({ ...r, [v.id!]: e.target.value }))} />
                   <Button size="sm" variant="outline" className="h-7 text-xs" disabled={(archiveReason[v.id!] ?? "").trim().length < 3}
                     onClick={() => archive.mutate({ id: v.id!, reason: archiveReason[v.id!] })}>Archiver</Button>
                 </span>}
-              </div></td>
-            </tr>)}
-            {!rows.length && <tr><td colSpan={6} className="p-4 text-center text-muted-foreground">Aucune version de règles enregistrée.</td></tr>}
-          </tbody>
-        </table>
+              </div></TableCell>
+            </TableRow>)}
+            {!rows.length && <TableRow><TableCell colSpan={6} className="p-4 text-center text-muted-foreground">Aucune version de règles enregistrée.</TableCell></TableRow>}
+          </TableBody>
+        </Table>
       </div>}
       {!canValidate && <p className="text-[11px] text-muted-foreground">La validation demande le droit « Valider les règles légales de paie ».</p>}
     </section>
@@ -154,6 +157,7 @@ function VersionEditor({ draft, set, categories, saving, onSave, onCancel }: {
     set(key, draft[key].map((row, i) => (i === index ? { ...row, ...patch } : row)) as PayrollRuleVersion[K]);
   const removeRow = <K extends "income_tax_bands" | "tax_abatements" | "family_reductions" | "contributions">(key: K, index: number) =>
     set(key, draft[key].filter((_, i) => i !== index) as PayrollRuleVersion[K]);
+  const issues = payrollRuleDraftIssues(draft);
 
   return (
     <div className="space-y-4 rounded-md border border-primary/30 p-3">
@@ -188,13 +192,13 @@ function VersionEditor({ draft, set, categories, saving, onSave, onCancel }: {
           <F label="Plafond part patronale" type="number" value={txt(c.employer_ceiling)} onChange={(v) => updateRow("contributions", i, { employer_ceiling: num(v) })} />
           <F label="Compte de l’organisme (facultatif)" value={c.payable_account_code ?? ""} onChange={(v) => updateRow("contributions", i, { payable_account_code: v || null })} />
           <F label="Compte de charge patronale (facultatif)" value={c.employer_account_code ?? ""} onChange={(v) => updateRow("contributions", i, { employer_account_code: v || null })} />
-          <label className="flex items-center gap-2 pt-5 text-xs"><input type="checkbox" checked={c.deductible_from_tax} onChange={(e) => updateRow("contributions", i, { deductible_from_tax: e.target.checked })} />Déductible de la base imposable</label>
+          <label className="flex items-center gap-2 pt-5 text-xs min-h-11"><input type="checkbox" checked={c.deductible_from_tax} onChange={(e) => updateRow("contributions", i, { deductible_from_tax: e.target.checked })} />Déductible de la base imposable</label>
           <div className="pt-4"><Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => removeRow("contributions", i)}>Retirer</Button></div>
         </div>)}
       </Block>
 
       <Block title="Barème progressif de l’impôt (mensuel)" onAdd={() => set("income_tax_bands", [...draft.income_tax_bands, { up_to: null, rate_pct: 0 }])} addLabel="Ajouter une tranche">
-        {draft.income_tax_bands.map((b, i) => <div key={i} className="grid max-w-xl grid-cols-[1fr_1fr_auto] items-end gap-2">
+        {draft.income_tax_bands.map((b, i) => <div key={i} className="grid max-w-xl grid-cols-1 sm:grid-cols-[1fr_1fr_auto] items-end gap-2">
           <F label={`Limite supérieure ${i + 1} (vide = sans limite)`} type="number" value={txt(b.up_to)} onChange={(v) => updateRow("income_tax_bands", i, { up_to: num(v) })} />
           <F label="Taux marginal (%)" type="number" value={txt(b.rate_pct)} onChange={(v) => updateRow("income_tax_bands", i, { rate_pct: num(v) ?? 0 })} />
           <Button size="sm" variant="ghost" className="h-8 text-xs" onClick={() => removeRow("income_tax_bands", i)}>Retirer</Button>
@@ -221,15 +225,18 @@ function VersionEditor({ draft, set, categories, saving, onSave, onCancel }: {
 
       <Block title="Réduction d’impôt pour charges de famille" onAdd={() => set("family_reductions", [...draft.family_reductions, { dependents: draft.family_reductions.length + 1, reduction_pct: 0 }])} addLabel="Ajouter un palier">
         <div className="max-w-xs"><F label="Nombre maximal de charges retenues (facultatif)" type="number" value={txt(draft.family_max_dependents)} onChange={(v) => set("family_max_dependents", num(v))} /></div>
-        {draft.family_reductions.map((f, i) => <div key={i} className="grid max-w-xl grid-cols-[1fr_1fr_auto] items-end gap-2">
+        {draft.family_reductions.map((f, i) => <div key={i} className="grid max-w-xl grid-cols-1 sm:grid-cols-[1fr_1fr_auto] items-end gap-2">
           <F label={`À partir de (charges) ${i + 1}`} type="number" value={txt(f.dependents)} onChange={(v) => updateRow("family_reductions", i, { dependents: num(v) ?? 1 })} />
           <F label="Réduction de l’impôt (%)" type="number" value={txt(f.reduction_pct)} onChange={(v) => updateRow("family_reductions", i, { reduction_pct: num(v) ?? 0 })} />
           <Button size="sm" variant="ghost" className="h-8 text-xs" onClick={() => removeRow("family_reductions", i)}>Retirer</Button>
         </div>)}
       </Block>
 
-      <div className="flex gap-2">
-        <Button size="sm" disabled={saving || !draft.country_code || !draft.currency_code || !draft.effective_from} onClick={onSave}>{saving ? "Enregistrement…" : "Enregistrer le brouillon"}</Button>
+      {issues.length > 0 && <div role="status" aria-label="À compléter avant l’enregistrement" className="rounded border border-destructive/40 p-2 text-xs">
+        <p className="font-medium">À compléter avant l’enregistrement :</p>
+        <ul className="mt-1 list-disc pl-4 text-destructive">{issues.map((issue) => <li key={issue}>{issue}</li>)}</ul></div>}
+      <div className="flex gap-2 flex-wrap">
+        <Button size="sm" disabled={saving || issues.length > 0} onClick={onSave}>{saving ? "Enregistrement…" : "Enregistrer le brouillon"}</Button>
         <Button size="sm" variant="outline" onClick={onCancel}>Annuler</Button>
       </div>
     </div>
@@ -238,13 +245,14 @@ function VersionEditor({ draft, set, categories, saving, onSave, onCancel }: {
 
 function Block({ title, children, onAdd, addLabel }: { title: string; children: React.ReactNode; onAdd: () => void; addLabel: string }) {
   return <div className="space-y-2">
-    <div className="flex items-center justify-between"><h4 className="text-xs font-medium">{title}</h4>
+    <div className="flex items-center justify-between flex-wrap"><h4 className="text-xs font-medium">{title}</h4>
       <Button type="button" size="sm" variant="outline" className="h-7 text-xs" onClick={onAdd}>{addLabel}</Button></div>
     {children}
   </div>;
 }
 
 function F({ label, value, onChange, type = "text" }: { label: string; value: string; onChange: (v: string) => void; type?: string }) {
-  return <div className="space-y-1"><Label className="text-xs">{label}</Label>
-    <Input aria-label={label} type={type} step={type === "number" ? "any" : undefined} value={value} onChange={(e) => onChange(e.target.value)} className="h-8 text-xs" /></div>;
+  const designFieldId = useId();
+  return <div className="space-y-1"><Label htmlFor={`${designFieldId}-0`} className="text-xs">{label}</Label>
+    <Input id={`${designFieldId}-0`} aria-label={label} type={type} step={type === "number" ? "any" : undefined} value={value} onChange={(e) => onChange(e.target.value)} className="h-8 text-xs" /></div>;
 }

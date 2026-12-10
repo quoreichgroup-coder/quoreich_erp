@@ -139,7 +139,7 @@ test("les détails d'avoir s'ouvrent au clavier, s'exportent et rendent le focus
       const last = lines.locator("tbody td").last();
       expect((await last.boundingBox())!.x + (await last.boundingBox())!.width).toBeLessThanOrEqual((await lines.boundingBox())!.x + (await lines.boundingBox())!.width + 1);
     }
-    const pending = page.waitForEvent("download"); await dialog.getByTestId("btn-document-csv").click();
+    const pending = page.waitForEvent("download"); await dialog.getByRole("button", { name: "Exporter", exact: true }).click(); await page.getByTestId("btn-document-csv").click();
     const csv = await readFile((await (await pending).path())!, "utf8");
     expect(csv).toContain(reason); expect(csv.replace(/\s/g, "")).toContain("11800");
     await dialog.screenshot({ path: info.outputPath(`${path.startsWith("/receivables") ? "ar" : "ap"}-credit-detail-320.png`) });

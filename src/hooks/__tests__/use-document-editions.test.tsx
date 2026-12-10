@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { canRetryDocumentEdition, downloadDocumentEdition, useDocumentEditions, useDocumentTemplates, useInstallPurchaseOrderTemplates, useRequestDocumentEdition, useSaveDocumentTemplate, type IssuedDocument } from "@/hooks/use-document-editions";
+import { canRetryDocumentEdition, downloadDocumentEdition, fetchDocumentEditionPDF, useDocumentEditions, useDocumentTemplates, useInstallPurchaseOrderTemplates, useRequestDocumentEdition, useSaveDocumentTemplate, type IssuedDocument } from "@/hooks/use-document-editions";
 
 const calls = vi.hoisted(() => ({ apiMode: false, tenantId: "tenant-a", get: vi.fn(), post: vi.fn(), dbFrom: vi.fn(), rpc: vi.fn(), invoke: vi.fn(), from: vi.fn(), sign: vi.fn(), download: vi.fn() }));
 vi.mock("@/api/client", () => ({
@@ -11,6 +11,7 @@ vi.mock("@/api/client", () => ({
   apiGet: calls.get,
   apiPost: calls.post,
   apiDownloadFile: vi.fn(),
+  apiGetFileResponse: calls.get,
   saveFileBlob: calls.download,
 }));
 vi.mock("@/hooks/use-tenant", () => ({ useTenantId: () => ({ data: calls.tenantId }) }));
@@ -56,6 +57,33 @@ it("rejects altered PDF bytes and never offers them as the archived file", async
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(pdf.replace("original", "altéré"))));
   await expect(downloadDocumentEdition(edition)).rejects.toThrow(/intégrité/i);
   expect(calls.download).not.toHaveBeenCalled();
+});
+
+it("previews verified storage bytes without saving or requesting another edition", async () => {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(pdf)));
+  const blob = await fetchDocumentEditionPDF(edition);
+  expect(blob.type).toBe("application/pdf");
+  expect(blob.size).toBe(new TextEncoder().encode(pdf).length);
+  expect(calls.download).not.toHaveBeenCalled();
+  expect(calls.post).not.toHaveBeenCalled();
+  expect(calls.invoke).not.toHaveBeenCalled();
+});
+
+it("previews API archives through the authorized response and verifies their fingerprint", async () => {
+  calls.apiMode = true;
+  calls.get.mockResolvedValue(new Response(pdf));
+  await expect(fetchDocumentEditionPDF(edition)).resolves.toHaveProperty("type", "application/pdf");
+  expect(calls.get).toHaveBeenCalledWith("/api/v1/document-editions/edition-a/download");
+  calls.get.mockResolvedValue(new Response(pdf.replace("original", "tampered")));
+  await expect(fetchDocumentEditionPDF(edition)).rejects.toThrow(/intégrité/i);
+  expect(calls.sign).not.toHaveBeenCalled();
+  expect(calls.download).not.toHaveBeenCalled();
+});
+
+it("does not fetch an archive that is not ready", async () => {
+  await expect(fetchDocumentEditionPDF({ ...edition, status: "queued" })).rejects.toThrow(/prêt/i);
+  expect(calls.get).not.toHaveBeenCalled();
+  expect(calls.sign).not.toHaveBeenCalled();
 });
 
 it("rejects a streamed storage response over 25 MiB even without a declared content length", async () => {

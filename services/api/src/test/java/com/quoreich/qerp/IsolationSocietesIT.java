@@ -105,7 +105,8 @@ class IsolationSocietesIT {
       "budget_account_ok", "caller_tenant_matches", "chart_framework", "quality_rule_severity", "replenishment_target_ok", "seed_ap_defaults", // V101
       "get_consolidated_cfo_kpis", "get_consolidated_cfo_trends", // intersection avec get_accessible_tenants
       "inventory_campaign_catalog", "inventory_campaign_numbering", "inventory_campaign_policy", "inventory_campaign_preview",
-      "inventory_campaign_timeline", "inventory_cycle_analysis", "inventory_cycle_policy", "inventory_cycle_prepare"); // société déduite côté serveur
+      "inventory_campaign_timeline", "inventory_cycle_analysis", "inventory_cycle_policy", "inventory_cycle_prepare", // société déduite côté serveur
+      "document_item_page"); // V180 : société de l'appelant, la société affichée n'est qu'une assertion (refus si différente)
 
   @Test
   @DisplayName("V101 : aucune fonction SECURITY DEFINER exposée ne prend une société sans contrôle revu")

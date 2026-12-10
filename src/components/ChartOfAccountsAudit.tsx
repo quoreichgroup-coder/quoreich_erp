@@ -1,3 +1,4 @@
+import { Table } from "@/components/ui/table";
 import { useState } from "react";
 import { ExportMenu } from "@/components/ExportMenu";
 import { exportTable } from "@/lib/table-export";
@@ -91,7 +92,7 @@ export function ChartOfAccountsAudit() {
       </div>
       {issues.length > 0 && (
         <div className="overflow-x-auto rounded-md border border-border max-h-96 overflow-y-auto">
-          <table className="w-full text-xs">
+          <Table aria-label="Contrôle  du plan comptable" className="w-full text-xs">
             <thead className="sticky top-0 bg-card"><tr className="text-muted-foreground border-b border-border">
               <th className="text-left p-2">Compte</th><th className="text-left">Gravité</th><th className="text-left">Anomalie</th>
               <th className="text-left">Correction proposée</th><th className="text-right">Lignes</th><th />
@@ -109,7 +110,7 @@ export function ChartOfAccountsAudit() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Table>
         </div>
       )}
 
@@ -123,12 +124,12 @@ export function ChartOfAccountsAudit() {
                 conservé, désactivé et relié à son remplaçant. {replace.lines > 0 ? `Il porte ${replace.lines} ligne(s) d'écriture : leur solde pourra être reclassé ensuite par une écriture OD.` : "Il n'a aucune écriture."}
               </DialogDescription>
             </DialogHeader>
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div className="space-y-1.5"><Label className="text-xs" htmlFor="repl-code">Code {label}</Label>
                 <Input id="repl-code" className="h-8 text-xs font-mono" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value.trim() })} /></div>
-              <div className="col-span-2 space-y-1.5"><Label className="text-xs" htmlFor="repl-name">Intitulé</Label>
+              <div className="col-span-1 sm:col-span-2 space-y-1.5"><Label className="text-xs" htmlFor="repl-name">Intitulé</Label>
                 <Input id="repl-name" className="h-8 text-xs" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
-              <div className="col-span-3 space-y-1.5"><Label className="text-xs" htmlFor="repl-type">Type</Label>
+              <div className="col-span-1 sm:col-span-3 space-y-1.5"><Label className="text-xs" htmlFor="repl-type">Type</Label>
                 <select id="repl-type" className="w-full h-8 rounded-md border border-input bg-background px-2 text-xs" value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })}>
                   {TYPES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                 </select></div>

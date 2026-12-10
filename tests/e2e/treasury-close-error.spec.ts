@@ -34,7 +34,7 @@ test("Treasury close — RPC failure surfaces error toast, audit row, UI resets"
   });
 
   await page.goto(`${BASE}/treasury/control`, { waitUntil: "domcontentloaded" });
-  await page.getByRole("button", { name: /Clôture de période/i }).click();
+  await page.getByRole("tab", { name: /Clôture de période/i }).click();
 
   const periodInput = page.getByTestId("treasury-close-period");
   await periodInput.fill(PERIOD);
@@ -67,7 +67,7 @@ test("Treasury close — invalid period format blocks RPC entirely", async ({ pa
   });
 
   await page.goto(`${BASE}/treasury/control`, { waitUntil: "domcontentloaded" });
-  await page.getByRole("button", { name: /Clôture de période/i }).click();
+  await page.getByRole("tab", { name: /Clôture de période/i }).click();
 
   const periodInput = page.getByTestId("treasury-close-period");
   await periodInput.fill("2025-13"); // invalid month

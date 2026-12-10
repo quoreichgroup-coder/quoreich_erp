@@ -95,7 +95,7 @@ test("la sélection survit au redimensionnement et le CSV suit la recherche affi
 });
 
 test("les panneaux de facture contiennent le focus et passent correctement au règlement", async ({ page }) => {
-  for (const [path, code, action] of [["/receivables/transactions", "AR", "Enregistrer paiement"], ["/payables/transactions", "AP", "Payer"]]) {
+  for (const [path, code, action] of [["/receivables/transactions", "AR", "Enregistrer un encaissement"], ["/payables/transactions", "AP", "Enregistrer un règlement"]]) {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(path);
     const reference = page.getByRole("button", { name: `${code}-MOBILE-001`, exact: true });
@@ -128,7 +128,7 @@ test("les panneaux de facture contiennent le focus et passent correctement au r�
 });
 
 test("les nouvelles factures et l’annulation d’un paiement conservent la saisie et rendent le focus", async ({ page }) => {
-  for (const [path, name] of [["/receivables/transactions", "Créer facture"], ["/payables/transactions", "Nouvelle facture fournisseur"]]) {
+  for (const [path, name] of [["/receivables/transactions", "Nouvelle facture client"], ["/payables/transactions", "Nouvelle facture fournisseur"]]) {
     await page.setViewportSize({ width: 390, height: 600 });
     await page.goto(path);
     const trigger = page.getByRole("button", { name, exact: true });
@@ -160,7 +160,7 @@ test("le lecteur garde la consultation et ne reçoit pas les actions de paiement
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/receivables/transactions");
   await expect(table(page).locator("tbody tr")).toHaveCount(2);
-  await expect(page.getByRole("button", { name: "Créer facture", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Nouvelle facture client", exact: true })).toHaveCount(0);
   await page.goto("/payables/transactions?tab=payments");
   await expect(table(page).locator("tbody tr")).toHaveCount(1);
   await expect(table(page).getByRole("button", { name: "Annuler", exact: true })).toHaveCount(0);
@@ -205,7 +205,7 @@ test("la modification et le rejet rendent le focus à leur action sur la carte",
 });
 
 test("les champs de devise restent empilés et conservent leur cours sur téléphone", async ({ page }, info) => {
-  for (const [path, kind, name] of [["/receivables/transactions", "ar", "Créer facture"], ["/payables/transactions", "ap", "Nouvelle facture fournisseur"]]) {
+  for (const [path, kind, name] of [["/receivables/transactions", "ar", "Nouvelle facture client"], ["/payables/transactions", "ap", "Nouvelle facture fournisseur"]]) {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(path);
     await page.getByRole("button", { name, exact: true }).click();

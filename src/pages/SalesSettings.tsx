@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/PageHeader";
 import { useState, useEffect } from "react";
 import { PageShell } from "@/components/PageShell";
 import { Breadcrumb } from "@/components/Breadcrumb";
@@ -5,6 +6,7 @@ import { GuidanceBanner } from "@/components/GuidanceBanner";
 import { ModulePostingSettings, PostingPendingNotice } from "@/components/AccountSets";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -21,6 +23,10 @@ export default function SalesSettings() {
     auto_invoice_on_delivery: true,
     credit_control_mode: "block",
     block_expired_quotations: true,
+    print_signatures: true,
+    print_quote_terms: "" as string,
+    print_order_terms: "" as string,
+    print_delivery_terms: "" as string,
     sla_quote_hours: 48,
     sla_quote_to_so_hours: 72,
     sla_so_to_dn_days: 7,
@@ -38,6 +44,10 @@ export default function SalesSettings() {
         auto_invoice_on_delivery: settings.auto_invoice_on_delivery,
         credit_control_mode: (settings as any).credit_control_mode ?? "block",
         block_expired_quotations: (settings as any).block_expired_quotations ?? true,
+        print_signatures: (settings as any).print_signatures ?? true,
+        print_quote_terms: (settings as any).print_quote_terms ?? "",
+        print_order_terms: (settings as any).print_order_terms ?? "",
+        print_delivery_terms: (settings as any).print_delivery_terms ?? "",
         sla_quote_hours: settings.sla_quote_hours,
         sla_quote_to_so_hours: settings.sla_quote_to_so_hours,
         sla_so_to_dn_days: settings.sla_so_to_dn_days,
@@ -51,7 +61,9 @@ export default function SalesSettings() {
     }
   }, [settings]);
 
-  const save = () => update.mutate(form);
+  // Un texte vide est enregistré NULL : rien n'est imprimé.
+  const save = () => update.mutate({ ...form, print_quote_terms: form.print_quote_terms.trim() || null,
+    print_order_terms: form.print_order_terms.trim() || null, print_delivery_terms: form.print_delivery_terms.trim() || null });
 
   return (
     <PageShell>
@@ -61,7 +73,7 @@ export default function SalesSettings() {
         description="Workflow d'auto-facturation, seuils SLA, mapping GL et règles de posting."
       />
 
-      <h1 className="text-lg font-semibold text-foreground">Paramètres des ventes</h1>
+      <PageHeader title="Paramètres des ventes" />
 
       <Tabs defaultValue="general">
         <TabsList className="mb-3">
@@ -103,7 +115,7 @@ export default function SalesSettings() {
                         Génère automatiquement la facture client à la validation du BL.
                       </p>
                     </div>
-                    <Switch
+                    <Switch aria-label="Auto-facturation sur livraison"
                       checked={form.auto_invoice_on_delivery}
                       disabled={!canManage}
                       onCheckedChange={(v) =>
@@ -116,7 +128,7 @@ export default function SalesSettings() {
                       <Label htmlFor="sales-credit-mode" className="text-xs font-medium">Contrôle de la limite de crédit</Label>
                       <p className="text-[11px] text-muted-foreground">À la confirmation d'une commande : encours ouvert + commande comparés à la limite du client.</p>
                     </div>
-                    <select id="sales-credit-mode" className="h-8 rounded-md border border-input bg-background px-2 text-xs" disabled={!canManage}
+                    <select id="sales-credit-mode" className="min-w-0 max-w-full h-8 rounded-md border border-input bg-background px-2 text-xs" disabled={!canManage}
                       value={form.credit_control_mode} onChange={(e) => setForm((f) => ({ ...f, credit_control_mode: e.target.value }))}>
                       <option value="block">Bloquer (dépassement motivé par un utilisateur habilité)</option>
                       <option value="warn">Avertir seulement</option>
@@ -131,6 +143,26 @@ export default function SalesSettings() {
                     <Switch id="sales-block-expired" aria-label="Refuser de commander un devis expiré" checked={form.block_expired_quotations} disabled={!canManage}
                       onCheckedChange={(v) => setForm((f) => ({ ...f, block_expired_quotations: v }))} />
                   </div>
+                  <fieldset className="space-y-3 border-t border-border pt-4">
+                    <legend className="text-xs font-semibold">Impression des pièces</legend>
+                    <div className="flex items-center justify-between gap-3">
+                      <div>
+                        <Label htmlFor="sales-print-signatures" className="text-xs font-medium">Cadres de signature</Label>
+                        <p className="text-[11px] text-muted-foreground">Bon pour accord sur le devis, signatures sur la commande, le bon de livraison et le retour.</p>
+                      </div>
+                      <Switch id="sales-print-signatures" aria-label="Cadres de signature" checked={form.print_signatures} disabled={!canManage}
+                        onCheckedChange={(v) => setForm((f) => ({ ...f, print_signatures: v }))} />
+                    </div>
+                    {([["print_quote_terms", "Mentions des devis", "sales-print-quote"], ["print_order_terms", "Mentions des commandes", "sales-print-order"],
+                      ["print_delivery_terms", "Mentions des bons de livraison", "sales-print-delivery"]] as const).map(([key, label, id]) => (
+                      <div key={key} className="space-y-1.5">
+                        <Label htmlFor={id} className="text-xs">{label}</Label>
+                        <Textarea id={id} maxLength={2000} rows={2} className="text-xs" disabled={!canManage} value={form[key]}
+                          onChange={(e) => setForm((f) => ({ ...f, [key]: e.target.value }))} />
+                      </div>
+                    ))}
+                    <p className="text-[11px] text-muted-foreground">Texte libre imprimé sous les totaux ; laissez vide pour ne rien imprimer. Aucune mention n'est imposée.</p>
+                  </fieldset>
                   <p className="rounded-md border border-border bg-muted/40 p-3 text-[11px] text-muted-foreground">
                     Les stocks ne sont pas réservés à la confirmation. Leur mouvement est enregistré à la livraison.
                   </p>
@@ -152,7 +184,7 @@ export default function SalesSettings() {
               </p>
             </CardHeader>
             <CardContent className="p-4 pt-2 space-y-4">
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
                 <Field
                   label="Devis (h)"
                   value={form.sla_quote_hours}
@@ -178,7 +210,7 @@ export default function SalesSettings() {
                   disabled={!canManage}
                 />
               </div>
-              <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-3">
                 <Field
                   label="% Warning"
                   value={form.sla_warning_pct}
@@ -294,7 +326,7 @@ function SeriesRow({
       </div>
       <div className="flex flex-col gap-1.5">
         <Label htmlFor={`${item.doc_type}-reset`} className="text-xs">Remise à zéro</Label>
-        <select id={`${item.doc_type}-reset`} value={resetFrequency} onChange={(event) => setResetFrequency(event.target.value as SalesNumberingSeries["reset_frequency"])} className="h-8 rounded-md border border-input bg-background px-2 text-xs" disabled={!canManage}>
+        <select id={`${item.doc_type}-reset`} value={resetFrequency} onChange={(event) => setResetFrequency(event.target.value as SalesNumberingSeries["reset_frequency"])} className="min-w-0 max-w-full h-8 rounded-md border border-input bg-background px-2 text-xs" disabled={!canManage}>
           <option value="yearly">Annuelle</option>
           <option value="never">Jamais</option>
         </select>
@@ -320,7 +352,7 @@ function Field({
   return (
     <div className="space-y-1.5">
       <Label className="text-xs">{label}</Label>
-      <Input
+      <Input aria-label={label}
         type="number"
         className="h-8 text-xs"
         value={value}
@@ -346,14 +378,14 @@ function ColorField({
     <div className="space-y-1.5">
       <Label className="text-xs">{label}</Label>
       <div className="flex items-center gap-2">
-        <input
+        <input aria-label={label}
           type="color"
           disabled={disabled}
           value={value}
           onChange={(e) => onChange(e.target.value)}
           className="h-8 w-10 rounded border border-input bg-background"
         />
-        <Input
+        <Input aria-label={`${label} — code couleur`}
           className="h-8 text-xs font-mono"
           value={value}
           disabled={disabled}

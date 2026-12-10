@@ -1,3 +1,4 @@
+import { Table } from "@/components/ui/table";
 import { useEffect, useMemo, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -5,6 +6,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { DocumentPrintButtons } from "@/components/DocumentDetail";
+import { useFiscalStartMonth, useGlDocumentSettings } from "@/hooks/use-gl-books";
+import { fiscalStart, printSignatures } from "@/lib/gl-books";
+import { dateFr } from "@/lib/document-pdf";
+import { useTenantCurrency } from "@/hooks/use-tenant-currency";
 import { cn } from "@/lib/utils";
 import { useMyAccess } from "@/hooks/use-my-access";
 import { groupAnnexLines, useAnnexNoteLines, useAnnexNotes, useAnnexNoteTexts, type AnnexNote } from "@/hooks/use-annex-notes";
@@ -15,12 +20,19 @@ import { shiftStatementDate } from "@/lib/financial-statement-period";
  * commentaire rédigé par la société pour la date d'arrêté. Référentiel à valider par l'expert-comptable.
  */
 const fmt = (n: number) => Number(n || 0).toLocaleString("fr-FR", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
-const year = new Date().getFullYear();
 
 export function AnnexNotesPanel() {
   const notes = useAnnexNotes();
-  const [from, setFrom] = useState(`${year}-01-01`);
-  const [to, setTo] = useState(`${year}-12-31`);
+  // Exercice en cours selon le mois d'ouverture de la société (tenants.fiscal_year_start).
+  const { data: startMonth } = useFiscalStartMonth();
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  useEffect(() => {
+    if (!startMonth || from) return;
+    const start = fiscalStart(new Date().toISOString().slice(0, 10), startMonth);
+    const end = new Date(Date.UTC(Number(start.slice(0, 4)) + 1, Number(start.slice(5, 7)) - 1, 0)).toISOString().slice(0, 10);
+    setFrom(start); setTo(end);
+  }, [startMonth, from]);
   const [selected, setSelected] = useState<string | null>(null);
   useEffect(() => { if (!selected && notes.data?.length) setSelected(notes.data[0].code); }, [notes.data, selected]);
   const note = notes.data?.find((n) => n.code === selected) ?? null;
@@ -37,11 +49,11 @@ export function AnnexNotesPanel() {
         <div className="grid gap-3 md:grid-cols-[220px_1fr]">
           <nav className="bg-card border border-border rounded-lg p-2 space-y-0.5" aria-label="Liste des notes">
             {(notes.data ?? []).map((n) => (
-              <button key={n.code} type="button" onClick={() => setSelected(n.code)} data-testid={`annex-note-${n.code}`}
+              <Button variant="ghost" key={n.code} type="button" onClick={() => setSelected(n.code)} data-testid={`annex-note-${n.code}`}
                 aria-current={n.code === selected ? "true" : undefined}
                 className={cn("w-full text-left text-xs px-2 py-1.5 rounded", n.code === selected ? "bg-primary/10 text-primary font-medium" : "hover:bg-muted")}>
                 Note {n.code} — {n.title}
-              </button>
+              </Button>
             ))}
           </nav>
           {note && <NoteDetail key={note.code} note={note} from={from} to={to} />}
@@ -52,6 +64,8 @@ export function AnnexNotesPanel() {
 }
 
 function NoteDetail({ note, from, to }: { note: AnnexNote; from: string; to: string }) {
+  const currency = useTenantCurrency();
+  const { data: settings } = useGlDocumentSettings();
   const lines = useAnnexNoteLines(note.kind === "text" ? null : note.code, from, to);
   const prior = useAnnexNoteLines(note.kind === "flow" ? note.code : null, shiftStatementDate(from, -1), shiftStatementDate(to, -1));
   const { query: texts, save } = useAnnexNoteTexts(to);
@@ -67,9 +81,10 @@ function NoteDetail({ note, from, to }: { note: AnnexNote; from: string; to: str
   const title = `Note ${note.code} — ${note.title}`;
 
   const printable = () => ({
-    title, fileName: `note-annexe-${note.code.toLowerCase()}`, amountInWords: false,
-    subtitle: `Période du ${new Date(from).toLocaleDateString("fr-FR")} au ${new Date(to).toLocaleDateString("fr-FR")}`,
-    header: [["Note", note.code], ["Arrêté au", new Date(to).toLocaleDateString("fr-FR")]] as [string, string][],
+    title, fileName: `note-annexe-${note.code.toLowerCase()}`, amountInWords: false, currency,
+    subtitle: `Période du ${dateFr(from)} au ${dateFr(to)} — montants en ${currency}`,
+    header: [["Note", note.code], ["Arrêté au", dateFr(to)], ["Devise", currency]] as [string, string][],
+    signatures: printSignatures(settings, "report"),
     columns: isBalance
       ? [{ label: "Rubrique" }, { label: "Ouverture", align: "right" as const }, { label: "Augmentations", align: "right" as const }, { label: "Diminutions", align: "right" as const }, { label: "Clôture", align: "right" as const }]
       : note.kind === "flow" ? [{ label: "Rubrique" }, { label: "Exercice", align: "right" as const }, { label: "N-1", align: "right" as const }] : [{ label: "Note" }],
@@ -81,9 +96,9 @@ function NoteDetail({ note, from, to }: { note: AnnexNote; from: string; to: str
   });
 
   return (
-    <div className="bg-card border border-border rounded-lg p-3 space-y-3" data-testid={`annex-detail-${note.code}`}>
+    <div className="min-w-0 bg-card border border-border rounded-lg p-3 space-y-3" data-testid={`annex-detail-${note.code}`}>
       <div className="flex flex-wrap items-center gap-2">
-        <h3 className="text-sm font-semibold flex-1">{title}</h3>
+        <h3 className="text-sm font-semibold flex-1 min-w-0 break-words">{title}</h3>
         <DocumentPrintButtons testId={`annex-print-${note.code}`} build={printable} />
       </div>
       {note.guidance && <p className="text-[11px] text-muted-foreground">{note.guidance}</p>}
@@ -91,7 +106,7 @@ function NoteDetail({ note, from, to }: { note: AnnexNote; from: string; to: str
         ? <p className="text-xs text-destructive" role="alert">{(lines.error as Error).message}</p>
         : groups.length === 0 ? <p className="text-xs text-muted-foreground" data-testid="annex-empty">Aucun mouvement ni solde sur les comptes de cette note pour la période.</p> : (
         <div className="overflow-x-auto">
-          <table className="w-full text-xs" data-testid="annex-table">
+          <Table aria-label="Notes annexes" className="w-full text-xs" data-testid="annex-table">
             <thead><tr className="text-muted-foreground bg-muted/30">
               <th className="text-left p-2">Rubrique / compte</th>
               {isBalance ? <><th className="text-right pr-2">Ouverture</th><th className="text-right pr-2">Augmentations</th><th className="text-right pr-2">Diminutions</th><th className="text-right pr-2">Clôture</th></>
@@ -108,7 +123,7 @@ function NoteDetail({ note, from, to }: { note: AnnexNote; from: string; to: str
                   : <><td className="text-right pr-2 tabular-nums">{fmt(total.closing)}</td><td className="text-right pr-2 tabular-nums">{fmt(priorTotal)}</td></>}
               </tr>
             </tbody>
-          </table>
+          </Table>
         </div>
       ))}
       <div className="space-y-1">

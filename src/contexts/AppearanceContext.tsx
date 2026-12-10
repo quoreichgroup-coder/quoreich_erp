@@ -26,7 +26,10 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
     window.addEventListener("storage", syncLayout);
     return () => window.removeEventListener("storage", syncLayout);
   }, []);
-  return <ThemeProvider attribute="class" storageKey="qerp-theme" defaultTheme="system" enableSystem disableTransitionOnChange>
+  // Application monopage : le script anti-flash de next-themes n'est jamais exécuté côté client, mais React 19
+  // signale toute balise <script> rendue. Un type non JavaScript en fait un bloc de données, sans avertissement.
+  return <ThemeProvider attribute="class" storageKey="qerp-theme" defaultTheme="system" enableSystem disableTransitionOnChange
+    scriptProps={{ type: "application/json" }}>
     <AppearanceContext.Provider value={{ authLayout, setAuthLayout }}>{children}</AppearanceContext.Provider>
   </ThemeProvider>;
 }

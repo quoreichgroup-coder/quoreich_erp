@@ -79,6 +79,7 @@ class DevisesVentesIT {
         + "INSERT INTO auth.users (id) VALUES ('" + U + "') ON CONFLICT DO NOTHING;"
         + "INSERT INTO profiles (id, tenant_id, full_name) VALUES ('" + U + "', '" + T + "', 'Comptable V125') ON CONFLICT (id) DO NOTHING;"
         + "INSERT INTO customers (id, tenant_id, name) VALUES ('" + C + "', '" + T + "', 'Client export V125') ON CONFLICT (id) DO NOTHING");
+    PostgresFixture.completeCompanyFixture(DATABASE, T);
     PostgresFixture.applySyscohada(DATABASE, T);
     PostgresFixture.grantRoles(DATABASE, U, "admin", T);
     owner("INSERT INTO exchange_rates (tenant_id, base_currency, currency, rate_date, rate, source) VALUES ('" + T + "', 'XOF', 'USD', '2031-05-01', 600, 'BCEAO')");

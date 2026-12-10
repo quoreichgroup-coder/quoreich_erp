@@ -1,9 +1,10 @@
+import { PageHeader } from "@/components/PageHeader";
 import { exportToCSV } from "@/lib/csv-export";
 import { supabase } from "@/integrations/supabase/client";
 import { useQuery } from "@tanstack/react-query";
 import { ExportMenu } from "@/components/ExportMenu";
 import { exportTable } from "@/lib/table-export";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ProcurementLifecycleActions } from "@/components/ProcurementLifecycleActions";
 import { PageShell } from "@/components/PageShell";
 import { Breadcrumb } from "@/components/Breadcrumb";
@@ -26,6 +27,7 @@ import {
 import { useSuppliers } from "@/hooks/use-ap-data";
 import { useAuth } from "@/contexts/AuthContext";
 import { Link, useNavigate } from "react-router-dom";
+import { useBaseCurrency } from "@/hooks/use-exchange-rates";
 import { apiGet, isApiEnabled } from "@/api/client";
 
 const fmt = (n: number) => n.toLocaleString("fr-FR");
@@ -35,9 +37,10 @@ const statusBadge = (s: string) => {
   switch (s) {
     case "approved": case "converted": case "completed": case "received": return "bg-success/15 text-success border-success/20";
     case "draft": case "pending": return "bg-muted text-muted-foreground";
-    default: return "bg-amber-500/15 text-amber-700 border-amber-500/20";
+    default: return "bg-warning/15 text-warning border-warning/20";
   }
 };
+const statusLabel: Record<string, string> = { draft: "Brouillon", pending: "En attente", pending_approval: "En approbation", approved: "Approuvée", rejected: "Rejetée", cancelled: "Annulée", converted: "Convertie", ordered: "Commandée", partially_received: "Partiellement reçue", received: "Reçue", completed: "Terminée", closed: "Clôturée" };
 
 
 export default function Procurement() {
@@ -61,8 +64,10 @@ export default function Procurement() {
     },
   });
   const editer = () => navigate("/procurement/transactions");
+  const base = useBaseCurrency();
 
   const [selectedPR, setSelectedPR] = useState<any | null>(null);
+  const detailTrigger = useRef<HTMLButtonElement | null>(null);
 
   const prs = requisitions || [];
   const pos = purchaseOrders || [];
@@ -90,11 +95,11 @@ export default function Procurement() {
       <Breadcrumb items={[{ label: "Finance" }, { label: "Approvisionnement", href: "/procurement" }]} />
       <GuidanceBanner title="Approvisionnement" description="Purchase requisitions, PO tracking, multi-level approvals, supplier performance, and spend analytics — all from live data." />
 
-      <div className="flex items-center justify-between mb-4">
-        <h1 className="text-lg font-semibold text-foreground">Approvisionnement</h1>
-        <div className="flex gap-2">
+      <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
+        <PageHeader title="Approvisionnement" />
+        <div className="flex gap-2 flex-wrap">
           <Button size="sm" className="gap-1.5" onClick={() => navigate("/procurement/transactions")}><Plus className="w-3.5 h-3.5" />Nouvelle demande</Button>
-          <ExportMenu size="sm" variant="outline" className="gap-1.5" data-testid="btn-export-csv" onPick={(f) => exportTable(f, 
+          <ExportMenu size="sm" variant="outline" className="gap-1.5" data-testid="btn-export-csv" onPick={(f) => exportTable(f,
             (purchaseOrders ?? []).map((p: any) => ({ numero: p.po_number, fournisseur: p.supplier?.name ?? "", date: p.order_date, total: p.total, statut: p.status })),
             [{ key: "numero", header: "N° commande" }, { key: "fournisseur", header: "Fournisseur" }, { key: "date", header: "Date" }, { key: "total", header: "Total" }, { key: "statut", header: "Statut" }], "commandes")}><Download className="w-3.5 h-3.5" />Exporter</ExportMenu>
         </div>
@@ -110,12 +115,12 @@ export default function Procurement() {
         <Card className="border-border"><CardContent className="p-4">
           <div className="flex items-center gap-2 text-muted-foreground text-xs mb-1"><FileText className="w-3.5 h-3.5" />Valeur de la demande</div>
           <div className="text-xl font-bold text-foreground">{fmt(totalPRValue)}</div>
-          <div className="text-[11px] text-muted-foreground mt-1">XOF</div>
+          <div className="text-[11px] text-muted-foreground mt-1">{base}</div>
         </CardContent></Card>
         <Card className="border-border"><CardContent className="p-4">
           <div className="flex items-center gap-2 text-muted-foreground text-xs mb-1"><Package className="w-3.5 h-3.5" />Commandes fournisseurs</div>
           <div className="text-xl font-bold text-foreground">{pos.length}</div>
-          <div className="text-[11px] text-muted-foreground mt-1">{fmt(totalPOValue)} XOF</div>
+          <div className="text-[11px] text-muted-foreground mt-1">{fmt(totalPOValue)} {base}</div>
         </CardContent></Card>
         <Card className="border-border"><CardContent className="p-4">
           <div className="flex items-center gap-2 text-muted-foreground text-xs mb-1"><Truck className="w-3.5 h-3.5" />Réceptions</div>
@@ -129,7 +134,7 @@ export default function Procurement() {
         </CardContent></Card>
         <Card className="border-border"><CardContent className="p-4">
           <div className="flex items-center gap-2 text-muted-foreground text-xs mb-1"><AlertTriangle className="w-3.5 h-3.5" />En approbation</div>
-          <div className={cn("text-xl font-bold", (draftPRs + draftPOs) > 0 ? "text-amber-600" : "text-foreground")}>{draftPRs + draftPOs}</div>
+          <div className={cn("text-xl font-bold", (draftPRs + draftPOs) > 0 ? "text-warning" : "text-foreground")}>{draftPRs + draftPOs}</div>
           <div className="text-[11px] text-muted-foreground mt-1">across PR & PO</div>
         </CardContent></Card>
       </div>
@@ -148,7 +153,7 @@ export default function Procurement() {
           {/* Requisitions */}
           <TabsContent value="requisitions">
             <Card className="border-border"><CardContent className="p-0">
-              <Table><TableHeader><TableRow className="bg-muted/30">
+              <Table aria-label="Demandes d’achat récentes"><TableHeader><TableRow className="bg-muted/30">
                 <TableHead className="text-xs">PR #</TableHead>
                 <TableHead className="text-xs">Description</TableHead>
                 <TableHead className="text-xs text-right">Est. Total</TableHead>
@@ -161,11 +166,11 @@ export default function Procurement() {
                 {prs.length === 0 ? (
                   <TableRow><TableCell colSpan={7} className="text-center text-xs text-muted-foreground py-8">Aucune demande d'achat</TableCell></TableRow>
                 ) : prs.map((pr: any) => (
-                  <TableRow key={pr.id} className="text-xs cursor-pointer hover:bg-muted/20" onClick={() => setSelectedPR(pr)}>
-                    <TableCell className="font-mono text-primary">{pr.pr_number}</TableCell>
+                  <TableRow key={pr.id} className="text-xs cursor-pointer hover:bg-muted/20" onClick={event => { detailTrigger.current = event.currentTarget.querySelector("button"); setSelectedPR(pr); }}>
+                    <TableCell className="font-mono text-primary"><Button variant="link" size="sm" className="h-auto whitespace-normal px-0 text-left" onClick={event => { event.stopPropagation(); detailTrigger.current = event.currentTarget; setSelectedPR(pr); }}>{pr.pr_number}</Button></TableCell>
                     <TableCell className="font-medium max-w-[200px] truncate">{pr.description}</TableCell>
                     <TableCell className="text-right font-mono">{fmt(pr.estimated_total)}</TableCell>
-                    <TableCell><Badge className={`text-[10px] ${statusBadge(pr.status)}`} variant="outline">{pr.status}</Badge></TableCell>
+                    <TableCell><Badge className={`text-[10px] ${statusBadge(pr.status)}`} variant="outline">{statusLabel[pr.status] ?? pr.status}</Badge></TableCell>
                     <TableCell className="font-mono text-[10px]">{pr.po_id ? "→ PO" : "—"}</TableCell>
                     <TableCell>{pr.request_date}</TableCell>
                     <TableCell>
@@ -182,7 +187,7 @@ export default function Procurement() {
           {/* Purchase Orders */}
           <TabsContent value="po">
             <Card className="border-border"><CardContent className="p-0">
-              <Table><TableHeader><TableRow className="bg-muted/30">
+              <Table aria-label="Commandes d’achat récentes"><TableHeader><TableRow className="bg-muted/30">
                 <TableHead className="text-xs">PO #</TableHead>
                 <TableHead className="text-xs">Fournisseur</TableHead>
                 <TableHead className="text-xs text-right">Total</TableHead>
@@ -199,7 +204,7 @@ export default function Procurement() {
                     <TableCell className="font-mono text-primary">{po.po_number}</TableCell>
                     <TableCell className="font-medium">{(po.supplier as any)?.name || "—"}</TableCell>
                     <TableCell className="text-right font-mono">{fmt(po.total)}</TableCell>
-                    <TableCell><Badge className={`text-[10px] ${statusBadge(po.status)}`} variant="outline">{po.status}</Badge></TableCell>
+                    <TableCell><Badge className={`text-[10px] ${statusBadge(po.status)}`} variant="outline">{statusLabel[po.status] ?? po.status}</Badge></TableCell>
                     <TableCell className="text-[10px]">{po.lines?.length || 0} items</TableCell>
                     <TableCell>{po.order_date}</TableCell>
                     <TableCell>
@@ -224,12 +229,12 @@ export default function Procurement() {
                       <div className="w-12 h-10 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-[11px]">{w.doc_type === "PR" ? "DA" : "BC"}</div>
                       <div className="flex-1">
                         <div className="text-sm font-medium text-foreground">{w.level}</div>
-                        <div className="text-xs text-muted-foreground">{w.approver} · {w.max_amount == null ? "sans plafond" : `jusqu'à ${fmt(Number(w.max_amount))} XOF`}</div>
+                        <div className="text-xs text-muted-foreground">{w.approver} · {w.max_amount == null ? "sans plafond" : `jusqu'à ${fmt(Number(w.max_amount))} ${base}`}</div>
                       </div>
                       <div className="text-xs font-medium text-foreground">Délai cible : {w.sla_hours} h</div>
                     </div>
                   ))}
-                  <Link to="/procurement/settings" className="text-xs text-primary underline">Modifier les niveaux dans les paramètres</Link>
+                  <Link to="/procurement/settings" className="inline-flex min-h-11 items-center text-xs text-primary underline md:min-h-0">Modifier les niveaux dans les paramètres</Link>
                 </CardContent>
               </Card>
 
@@ -237,13 +242,13 @@ export default function Procurement() {
                 <CardHeader className="p-4 pb-2"><CardTitle className="text-sm">Demandes en Attente</CardTitle></CardHeader>
                 <CardContent className="p-4 pt-0 space-y-2">
                   {prs.filter((r: any) => r.status === "draft").map((r: any) => (
-                    <div key={r.id} className="flex items-center gap-3 p-3 rounded-lg border border-border">
-                      <div className="flex-1">
+                    <div key={r.id} className="flex flex-wrap items-center gap-3 p-3 rounded-lg border border-border">
+                      <div className="min-w-0 flex-1 break-words">
                         <div className="text-xs font-medium">{r.description}</div>
                         <div className="text-[10px] text-muted-foreground">{r.pr_number}</div>
                       </div>
-                      <div className="text-xs font-mono font-medium">{fmt(r.estimated_total)} XOF</div>
-                      <div className="flex gap-1">
+                      <div className="text-xs font-mono font-medium">{fmt(r.estimated_total)} {base}</div>
+                      <div className="flex flex-wrap gap-1">
                         <ProcurementLifecycleActions docType="PR" doc={r} approvals={approvals} onEdit={editer} />
                       </div>
                     </div>
@@ -270,7 +275,7 @@ export default function Procurement() {
                           labelLine={{ stroke: "hsl(var(--muted-foreground))" }}>
                           {spendPieData.map((_, i) => <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]} />)}
                         </Pie>
-                        <Tooltip formatter={(v: number) => `${fmt(v)} XOF`} contentStyle={{ fontSize: 11, background: "hsl(var(--popover))", border: "1px solid hsl(var(--border))", borderRadius: 6 }} />
+                        <Tooltip formatter={(v: number) => `${fmt(v)} ${base}`} contentStyle={{ fontSize: 11, background: "hsl(var(--popover))", border: "1px solid hsl(var(--border))", borderRadius: 6 }} />
                       </PieChart>
                     </ResponsiveContainer>
                   ) : (
@@ -288,7 +293,7 @@ export default function Procurement() {
                         <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
                         <XAxis type="number" tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
                         <YAxis dataKey="name" type="category" tick={{ fontSize: 10 }} stroke="hsl(var(--muted-foreground))" width={130} />
-                        <Tooltip formatter={(v: number) => `${fmt(v)} XOF`} contentStyle={{ fontSize: 11, background: "hsl(var(--popover))", border: "1px solid hsl(var(--border))", borderRadius: 6 }} />
+                        <Tooltip formatter={(v: number) => `${fmt(v)} ${base}`} contentStyle={{ fontSize: 11, background: "hsl(var(--popover))", border: "1px solid hsl(var(--border))", borderRadius: 6 }} />
                         <Bar dataKey="amount" name="PO Value" fill="hsl(var(--chart-2))" radius={[0, 4, 4, 0]} />
                       </BarChart>
                     </ResponsiveContainer>
@@ -304,7 +309,7 @@ export default function Procurement() {
 
       {/* Side Panel */}
       <Sheet open={!!selectedPR} onOpenChange={() => setSelectedPR(null)}>
-        <SheetContent className="w-[400px] sm:w-[480px]">
+        <SheetContent className="w-full max-w-[calc(100vw-1rem)] overflow-y-auto sm:w-[480px] sm:max-w-lg" onCloseAutoFocus={event => { event.preventDefault(); detailTrigger.current?.focus(); }}>
           {selectedPR && (
             <>
               <SheetHeader>
@@ -312,9 +317,9 @@ export default function Procurement() {
               </SheetHeader>
               <div className="mt-4 space-y-4">
                 <div><div className="text-xs text-muted-foreground">Description</div><div className="text-sm font-medium">{selectedPR.description}</div></div>
-                <div className="grid grid-cols-2 gap-3 text-xs">
-                  <div><span className="text-muted-foreground">Statut :</span> <Badge className={`text-[10px] ${statusBadge(selectedPR.status)}`} variant="outline">{selectedPR.status}</Badge></div>
-                  <div><span className="text-muted-foreground">Total:</span> {fmt(selectedPR.estimated_total)} XOF</div>
+                <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-2">
+                  <div><span className="text-muted-foreground">Statut :</span> <Badge className={`text-[10px] ${statusBadge(selectedPR.status)}`} variant="outline">{statusLabel[selectedPR.status] ?? selectedPR.status}</Badge></div>
+                  <div><span className="text-muted-foreground">Total:</span> {fmt(selectedPR.estimated_total)} {base}</div>
                   <div><span className="text-muted-foreground">Date:</span> {selectedPR.request_date}</div>
                   <div><span className="text-muted-foreground">Lignes :</span> {selectedPR.lines?.length || 0}</div>
                 </div>
@@ -323,7 +328,7 @@ export default function Procurement() {
                     <div className="text-xs font-medium mb-2">Lignes</div>
                     <div className="space-y-1.5">
                       {selectedPR.lines.map((l: any) => (
-                        <div key={l.id} className="flex justify-between text-xs p-2 bg-muted/30 rounded">
+                        <div key={l.id} className="flex flex-wrap justify-between gap-2 text-xs p-2 bg-muted/30 rounded">
                           <span>{l.description}</span>
                           <span className="font-mono">{l.quantity} × {fmt(l.estimated_unit_cost)}</span>
                         </div>

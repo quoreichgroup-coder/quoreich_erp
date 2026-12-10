@@ -39,6 +39,7 @@ public class LedgerController {
       "reconcilable", "analytic_policy", "default_tax_code_id", "currency_mode", "custom_attributes", "chart_id");
   static final Set<String> CONTROL_SETTINGS = Set.of("large_entry_threshold", "duplicate_window_days", "backdating_days", "subledger_tolerance",
       "disabled_checks", "updated_at");
+  static final Set<String> DOCUMENT_SETTINGS = Set.of("show_signatures", "entry_signatures", "report_signatures", "report_note", "updated_at");
   static final Set<String> ATTRIBUTE = Set.of("key", "label", "data_type", "options", "required", "is_active", "sort_order");
   private static final ObjectMapper JSON = new ObjectMapper();
 
@@ -51,6 +52,30 @@ public class LedgerController {
   }
 
   // ─── Plan de comptes ───
+
+  @GetMapping("/transfers/{module}/settings")
+  @Operation(operationId = "getGlTransferSettings", summary = "Réglages effectifs de passage au grand livre (droit accounting.transfer)")
+  public JsonNode transferSettings(@PathVariable String module) {
+    return sql.call("gl_transfer_configuration", args("_module", module));
+  }
+
+  @PutMapping("/transfers/{module}/settings")
+  @Operation(operationId = "saveGlTransferSettings", summary = "Enregistrer le mode de passage au grand livre du module")
+  public JsonNode saveTransferSettings(@PathVariable String module, @RequestBody Map<String, Object> body) {
+    return sql.call("save_gl_transfer_configuration", args("_module", module, "_values", body));
+  }
+
+  @GetMapping("/transfers/{module}/preview")
+  @Operation(operationId = "previewGlTransfer", summary = "Simuler toutes les écritures et lignes du futur transfert")
+  public JsonNode previewTransfer(@PathVariable String module, @RequestParam java.time.LocalDate to) {
+    return sql.call("gl_transfer_snapshot", args("_module", module, "_to", to.toString()));
+  }
+
+  @PostMapping("/transfers/{module}/post")
+  @Operation(operationId = "postGlTransfer", summary = "Transférer les écritures après vérification de la simulation")
+  public JsonNode postTransfer(@PathVariable String module, @RequestBody Map<String, Object> body) {
+    return sql.call("transfer_gl_snapshot", args("_module", module, "_to", body.get("to"), "_token", body.get("token")));
+  }
 
   @GetMapping("/accounts")
   @Operation(operationId = "listGlAccounts", summary = "Plan de comptes (activeOnly pour les comptes imputables)")
@@ -79,10 +104,38 @@ public class LedgerController {
   }
 
   @GetMapping("/account-balances")
-  @Operation(operationId = "listGlAccountBalances", summary = "Totaux débit / crédit par compte (écritures comptabilisées)")
+  @Operation(operationId = "listGlAccountBalances", summary = "Totaux débit / crédit par compte (écritures comptabilisées, contre-passées comprises)")
   public JsonNode balances() {
+    // Une écriture contre-passée garde ses lignes : l'exclure en gardant sa contre-passation doublerait l'inverse (V157).
     return sql.list("SELECT l.account_id, sum(l.debit) AS debit, sum(l.credit) AS credit FROM public.journal_lines l"
-        + " JOIN public.journal_entries e ON e.id = l.entry_id WHERE e.status = 'posted' GROUP BY l.account_id");
+        + " JOIN public.journal_entries e ON e.id = l.entry_id WHERE e.status IN ('posted', 'reversed') GROUP BY l.account_id");
+  }
+
+  @GetMapping("/balance")
+  @Operation(operationId = "getGlBalance", summary = "Balance générale à six colonnes sur une période (V157)")
+  public JsonNode balance(@RequestParam String from, @RequestParam String to, @RequestParam(defaultValue = "false") boolean withClosing) {
+    return sql.list("SELECT * FROM public.gl_balance(?::date, ?::date, ?)", from, to, withClosing);
+  }
+
+  @GetMapping("/general-ledger")
+  @Operation(operationId = "getGlGeneralLedger", summary = "Grand livre par compte et par période, report à nouveau et solde progressif (V157)")
+  public JsonNode generalLedger(@RequestParam String from, @RequestParam String to, @RequestParam(required = false) UUID accountId,
+      @RequestParam(defaultValue = "false") boolean withClosing) {
+    return sql.list("SELECT * FROM public.gl_ledger(?::date, ?::date, ?::uuid, ?)", from, to, accountId == null ? null : accountId.toString(), withClosing);
+  }
+
+  @GetMapping("/document-settings")
+  @Operation(operationId = "getGlDocumentSettings", summary = "Réglages d'impression des pièces et états comptables (V157)")
+  public JsonNode documentSettings() {
+    return sql.one("SELECT * FROM public.gl_document_setting()");
+  }
+
+  @PutMapping("/document-settings")
+  @Operation(operationId = "saveGlDocumentSettings", summary = "Enregistrer les réglages d'impression (droit accounting.documents)")
+  public JsonNode saveDocumentSettings(@RequestBody Map<String, Object> body) {
+    Map<String, Object> b = new LinkedHashMap<>(body);
+    b.put("updated_at", java.time.OffsetDateTime.now().toString());
+    return sql.upsertWith("gl_document_settings", b, DOCUMENT_SETTINGS, List.of("tenant_id"), Map.of("updated_by", "auth.uid()"));
   }
 
   @GetMapping("/attribute-definitions")
@@ -130,6 +183,12 @@ public class LedgerController {
         + " coalesce((SELECT jsonb_agg(to_jsonb(x)) FROM (SELECT l.debit, l.credit, l.description, (SELECT to_jsonb(a) FROM (SELECT code, name FROM public.gl_accounts"
         + " WHERE id = l.account_id) a) AS account FROM public.journal_lines l WHERE l.entry_id = e.id) x), '[]'::jsonb) AS lines"
         + " FROM public.journal_entries e ORDER BY e.entry_date DESC, e.piece_number DESC");
+  }
+
+  @GetMapping("/journal-entries/{id}/origins")
+  @Operation(operationId = "getGlTransferOrigins", summary = "Explorer les écritures d'origine d'un regroupement dans la société courante")
+  public JsonNode transferOrigins(@PathVariable UUID id) {
+    return sql.call("gl_transfer_origins", args("_entry_id", id));
   }
 
   @PostMapping("/journal-entries/{id}/reverse")

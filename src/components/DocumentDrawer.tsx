@@ -2,17 +2,18 @@ import type { ReactNode, RefObject } from "react";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 
 /** Enveloppe commune de consultation ; le contenu métier reste fourni par chaque module. */
-export function DocumentDrawer({ title, description, status, children, footer, onClose, returnFocusRef }: {
+export function DocumentDrawer({ title, description, status, children, footer, onClose, returnFocusRef, fullWidthOnMobile }: {
   title: string;
   description?: ReactNode;
   status?: ReactNode;
   children: ReactNode;
   footer?: ReactNode;
+  fullWidthOnMobile?: boolean;
   onClose: () => void;
   returnFocusRef: RefObject<HTMLButtonElement | null>;
 }) {
   return <Sheet open onOpenChange={open => { if (!open) onClose(); }}>
-    <SheetContent className="flex h-dvh w-full flex-col gap-0 p-0 sm:max-w-2xl"
+    <SheetContent className={`flex h-dvh w-full flex-col gap-0 p-0 ${fullWidthOnMobile ? "max-w-none sm:max-w-none md:max-w-2xl" : "sm:max-w-2xl"}`}
       onCloseAutoFocus={event => {
         // Un appelant peut vider cette référence avant de passer à un autre dialogue.
         event.preventDefault();

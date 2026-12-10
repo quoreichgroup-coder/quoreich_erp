@@ -20,7 +20,10 @@ public record ArCreditNoteView(
     @Schema(requiredMode = Schema.RequiredMode.REQUIRED) BigDecimal taxAmount,
     @Schema(requiredMode = Schema.RequiredMode.REQUIRED) BigDecimal total,
     @Schema(requiredMode = Schema.RequiredMode.REQUIRED) BigDecimal amountAllocated,
-    @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<NoteLine> lines) {
+    @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<NoteLine> lines,
+    // Identité du client imprimée sur l'avoir (CGI art. 562 / 564).
+    @Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED) String customerAddress,
+    @Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED) String customerTaxId) {
 
   public record NoteLine(
       @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int lineNo,
@@ -30,5 +33,6 @@ public record ArCreditNoteView(
       @Schema(requiredMode = Schema.RequiredMode.REQUIRED) BigDecimal discountPct,
       @Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED) String taxCode,
       @Schema(requiredMode = Schema.RequiredMode.REQUIRED) BigDecimal netAmount,
-      @Schema(requiredMode = Schema.RequiredMode.REQUIRED) BigDecimal taxAmount) {}
+      @Schema(requiredMode = Schema.RequiredMode.REQUIRED) BigDecimal taxAmount,
+      @Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED) BigDecimal taxRate) {}
 }

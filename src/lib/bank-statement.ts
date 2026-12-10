@@ -5,16 +5,20 @@ import { detectMapping } from "@/lib/chart-import";
  * leurs noms usuels, montant unique signé ou colonnes Débit / Crédit, montants « 1 234,50 », dates
  * jj/mm/aaaa, aaaa-mm-jj ou numéro de série Excel. Les contrôles comptables sont faits par la base.
  */
-export const STATEMENT_COLUMNS: Record<"date" | "label" | "amount" | "debit" | "credit" | "reference", string[]> = {
+export const STATEMENT_COLUMNS: Record<"date" | "label" | "amount" | "debit" | "credit" | "reference" | "balance", string[]> = {
   date: ["Date", "Date opération", "Date d'opération", "Date comptable", "Date de valeur", "Date valeur", "Booking date", "Value date"],
   label: ["Libellé", "Libellé opération", "Libellé de l'opération", "Description", "Opération", "Détail", "Label", "Narrative"],
   amount: ["Montant", "Montant (XOF)", "Amount", "Mouvement"],
   debit: ["Débit", "Débit (XOF)", "Debit", "Retrait", "Sortie"],
   credit: ["Crédit", "Crédit (XOF)", "Credit", "Versement", "Entrée"],
   reference: ["Référence", "Réf.", "Ref", "Reference", "N° pièce", "Numéro de chèque", "Chèque"],
+  // Solde courant après chaque opération (facultatif) : permet de lire les soldes initial et final au lieu de les saisir.
+  balance: ["Solde", "Solde (XOF)", "Solde après opération", "Solde progressif", "Balance", "Running balance"],
 };
 export type StatementMapping = Partial<Record<keyof typeof STATEMENT_COLUMNS, string>>;
 export type StatementLine = { date: string; label: string; amount: number; reference: string };
+/** Soldes trouvés dans le fichier ; absents s'il n'en donne pas (rien n'est inventé). */
+export type StatementBalances = { opening?: number; closing?: number };
 
 export function detectStatementColumns(headers: string[]): StatementMapping {
   return detectMapping(headers, STATEMENT_COLUMNS) as StatementMapping;
@@ -59,23 +63,47 @@ export function parseDate(raw: string | undefined | null): string | null {
   return null;
 }
 
-export function readStatementLines(records: Record<string, string>[], m: StatementMapping): { lines: StatementLine[]; errors: string[] } {
+export function readStatementLines(records: Record<string, string>[], m: StatementMapping): { lines: StatementLine[]; errors: string[]; balances: StatementBalances } {
   const lines: StatementLine[] = [];
   const errors: string[] = [];
+  const running: { date: string; amount: number; balance: number }[] = [];
+  const summary: StatementBalances = {};
+  let seenDated = false;
   records.forEach((r, i) => {
     const get = (k: keyof StatementMapping) => (m[k] ? String(r[m[k]!] ?? "").trim() : "");
     if (Object.values(r).every((v) => String(v ?? "").trim() === "")) return;
     const date = parseDate(get("date"));
     const amount = m.amount ? parseAmount(get("amount")) : parseAmount(get("credit")) - Math.abs(parseAmount(get("debit")));
     const label = get("label");
-    // Ligne de solde (« Solde au… ») ou de total sans date : ignorée.
-    if (!date && /solde|total|report/i.test(label + " " + Object.values(r).join(" "))) return;
+    // Ligne de solde (« Ancien solde », « Nouveau solde au… ») ou de total sans date : pas une opération, mais
+    // son montant est le solde initial ou final du relevé.
+    if (!date && /solde|total|report/i.test(label + " " + Object.values(r).join(" "))) {
+      const text = `${label} ${Object.values(r).join(" ")}`;
+      const value = m.balance && get("balance") ? parseAmount(get("balance")) : amount;
+      if (/solde/i.test(text) && Number.isFinite(value)) {
+        const opening = /(ancien|initial|report|d[ée]but|pr[ée]c[ée]dent)/i.test(text) || (!/(nouveau|final|fin|cl[ôo]ture|actuel)/i.test(text) && !seenDated);
+        summary[opening ? "opening" : "closing"] = Math.round(value * 100) / 100;
+      }
+      return;
+    }
     if (!date) { errors.push(`ligne ${i + 2} : date illisible (« ${get("date")} »)`); return; }
     if (!Number.isFinite(amount)) { errors.push(`ligne ${i + 2} : montant illisible`); return; }
+    seenDated = true;
+    if (m.balance && get("balance")) {
+      const b = parseAmount(get("balance"));
+      if (Number.isFinite(b)) running.push({ date, amount, balance: b });
+    }
     if (amount === 0) return;
     lines.push({ date, label, amount: Math.round(amount * 100) / 100, reference: get("reference") });
   });
-  return { lines, errors };
+  // Colonne de solde courant : ordre chronologique, que la banque trie du plus ancien ou du plus récent.
+  const balances: StatementBalances = {};
+  if (running.length) {
+    const chrono = running[0].date > running[running.length - 1].date ? [...running].reverse() : running;
+    balances.opening = Math.round((chrono[0].balance - chrono[0].amount) * 100) / 100;
+    balances.closing = Math.round(chrono[chrono.length - 1].balance * 100) / 100;
+  }
+  return { lines, errors, balances: { ...balances, ...summary } };
 }
 
 export function statementSummary(lines: StatementLine[]) {

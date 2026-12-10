@@ -44,3 +44,22 @@ export function validateTreasuryAccount(f: { name: string; account_type: Treasur
     return `Compte comptable ${f.gl_code} : un compte ${KIND_LABEL[f.account_type].toLowerCase()} attend un compte ${KIND_HINT[f.account_type]}.`;
   return null;
 }
+
+/**
+ * Compte comptable proposé pour un nouveau compte de trésorerie : le premier compte du bon type (par code) qui n'est
+ * encore rattaché à aucun autre compte de trésorerie — un sous-compte par banque, caisse ou portefeuille.
+ * Rien n'est proposé si tous sont pris : l'utilisateur crée alors un sous-compte dans le plan.
+ */
+export function suggestTreasuryGl(choices: { id: string; code: string }[], usedGlIds: Iterable<string | null | undefined>): string {
+  const used = new Set([...usedGlIds].filter(Boolean));
+  return [...choices].sort((a, b) => a.code.localeCompare(b.code)).find((g) => !used.has(g.id))?.id ?? "";
+}
+
+/** Virement proposé par défaut : de la banque principale vers la caisse principale (approvisionnement de caisse). */
+export function defaultTransfer(accounts: { id: string; account_type: TreasuryKind; is_default?: boolean | null; is_active?: boolean | null }[]) {
+  const active = accounts.filter((a) => a.is_active !== false);
+  const pick = (kind: TreasuryKind) => active.find((a) => a.account_type === kind && a.is_default) ?? active.find((a) => a.account_type === kind);
+  const from = pick("bank") ?? active[0];
+  const to = pick("cash") ?? active.find((a) => a.id !== from?.id);
+  return { from: from?.id ?? "", to: to && to.id !== from?.id ? to.id : "" };
+}

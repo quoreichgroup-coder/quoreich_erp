@@ -78,6 +78,11 @@ describe("treasury-roles", () => {
     expect(maskAmount(controller, 1000)).toMatch(/1[\s\u202f]?000/);
   });
 
+  it("conserve les centimes avec le formateur choisi et masque avant tout formatage", () => {
+    expect(maskAmount(clerk, 12.25, n => n.toFixed(2).replace(".", ","))).toBe("12,25");
+    expect(maskAmount(outsider, 12.25, () => { throw new Error("montant masqué"); })).toBe("•••••");
+  });
+
   it("close_period/audit gated correctement", () => {
     expect(canDo(clerk, "close_period")).toBe(false);
     expect(canDo(clerk, "audit")).toBe(false);

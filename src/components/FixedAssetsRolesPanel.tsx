@@ -1,8 +1,9 @@
+import { Table } from "@/components/ui/table";
 import { AuthorizationsPanel } from "@/components/AuthorizationsPanel";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+
 import { Badge } from "@/components/ui/badge";
 import {
   Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle,
@@ -94,7 +95,7 @@ export function FixedAssetsRolesPanel() {
       <AuthorizationsPanel permissionsOnly />
 
       <div className="bg-card rounded-lg border border-border overflow-hidden">
-        <div className="px-4 py-3 border-b border-border flex items-center justify-between">
+        <div className="px-4 py-3 border-b border-border flex flex-wrap items-center justify-between">
           <div className="flex items-center gap-2">
             <Landmark className="w-4 h-4 text-primary" />
             <h3 className="text-sm font-medium text-foreground">Attribution des rôles</h3>
@@ -106,7 +107,7 @@ export function FixedAssetsRolesPanel() {
 
 
 
-      <table className="w-full text-xs">
+      <Table aria-label="Attribution des rôles" className="w-full text-xs">
         <thead>
           <tr className="border-b border-border bg-muted/50">
             <th className="text-left px-4 py-2 font-medium text-muted-foreground uppercase tracking-wider">Utilisateur</th>
@@ -132,13 +133,13 @@ export function FixedAssetsRolesPanel() {
                       return (
                         <Badge key={r} variant="secondary" className="text-[10px] gap-1">
                           {def?.label.split(" — ")[0] ?? r}
-                          <button
+                          <Button aria-label={`Révoquer ${def?.label ?? r} pour ${u.full_name || "cet utilisateur"}`} variant="ghost" type="button"
                             onClick={() => setPending({
                               target_user: u.id, role: r as FixedAssetRole, action: "revoke",
                               userName: u.full_name || "", roleLabel: def?.label ?? r,
                             })}
                             className="hover:text-destructive"
-                          ><X className="w-2.5 h-2.5" /></button>
+                          ><X className="w-2.5 h-2.5" /></Button>
                         </Badge>
                       );
                     })}
@@ -146,7 +147,7 @@ export function FixedAssetsRolesPanel() {
                 </td>
                 <td className="px-4 py-2.5">
                   {available.length > 0 && (
-                    <select
+                    <select aria-label="Ajouter un rôle"
                       className="h-7 text-xs rounded border border-input bg-background px-2"
                       defaultValue=""
                       onChange={(e) => {
@@ -169,7 +170,7 @@ export function FixedAssetsRolesPanel() {
             );
           })}
         </tbody>
-      </table>
+      </Table>
 
       <Dialog open={!!pending} onOpenChange={(o) => { if (!o) { setPending(null); setComment(""); } }}>
         <DialogContent>
@@ -178,10 +179,10 @@ export function FixedAssetsRolesPanel() {
           </DialogHeader>
           <div className="space-y-3 text-xs">
             <p><strong>{pending?.roleLabel}</strong> → <strong>{pending?.userName || "utilisateur"}</strong></p>
-            <div>
-              <Label className="text-xs">Commentaire {pending?.action === "revoke" && <span className="text-destructive">*</span>}</Label>
+            <label>
+              <span className="text-xs">Commentaire {pending?.action === "revoke" && <span className="text-destructive">*</span>}</span>
               <Input value={comment} onChange={(e) => setComment(e.target.value)} placeholder="Motif / contexte (audit)" className="h-8 text-xs" />
-            </div>
+            </label>
           </div>
           <DialogFooter>
             <Button variant="outline" size="sm" onClick={() => { setPending(null); setComment(""); }}>Annuler</Button>
@@ -194,8 +195,8 @@ export function FixedAssetsRolesPanel() {
         <DialogContent className="max-w-3xl">
           <DialogHeader><DialogTitle>Audit — Rôles Immobilisations</DialogTitle></DialogHeader>
           <div className="flex flex-wrap items-end gap-2 pb-2 border-b border-border">
-            <div className="space-y-1">
-              <Label className="text-[10px] uppercase text-muted-foreground">Utilisateur</Label>
+            <label className="block space-y-1">
+              <span className="text-[10px] uppercase text-muted-foreground">Utilisateur</span>
               <Select value={fUser} onValueChange={(v) => { setFUser(v); setPage(0); }}>
                 <SelectTrigger className="h-8 text-xs w-[180px]"><SelectValue /></SelectTrigger>
                 <SelectContent>
@@ -203,9 +204,9 @@ export function FixedAssetsRolesPanel() {
                   {users.map((u) => <SelectItem key={u.id} value={u.id}>{u.full_name || u.id.slice(0, 8)}</SelectItem>)}
                 </SelectContent>
               </Select>
-            </div>
-            <div className="space-y-1">
-              <Label className="text-[10px] uppercase text-muted-foreground">Action</Label>
+            </label>
+            <label className="block space-y-1">
+              <span className="text-[10px] uppercase text-muted-foreground">Action</span>
               <Select value={fAction} onValueChange={(v) => { setFAction(v); setPage(0); }}>
                 <SelectTrigger className="h-8 text-xs w-[140px]"><SelectValue /></SelectTrigger>
                 <SelectContent>
@@ -214,15 +215,15 @@ export function FixedAssetsRolesPanel() {
                   <SelectItem value="revoke">Révocation</SelectItem>
                 </SelectContent>
               </Select>
-            </div>
-            <div className="space-y-1">
-              <Label className="text-[10px] uppercase text-muted-foreground">Du</Label>
+            </label>
+            <label className="block space-y-1">
+              <span className="text-[10px] uppercase text-muted-foreground">Du</span>
               <Input type="date" value={fFrom} onChange={(e) => { setFFrom(e.target.value); setPage(0); }} className="h-8 text-xs w-[140px]" />
-            </div>
-            <div className="space-y-1">
-              <Label className="text-[10px] uppercase text-muted-foreground">Au</Label>
+            </label>
+            <label className="block space-y-1">
+              <span className="text-[10px] uppercase text-muted-foreground">Au</span>
               <Input type="date" value={fTo} onChange={(e) => { setFTo(e.target.value); setPage(0); }} className="h-8 text-xs w-[140px]" />
-            </div>
+            </label>
             {activeCount > 0 && (
               <Button variant="ghost" size="sm" className="h-8 text-xs gap-1" onClick={resetFilters}>
                 <X className="w-3 h-3" /> Effacer ({activeCount})
@@ -262,7 +263,7 @@ export function FixedAssetsRolesPanel() {
             </Button>
           </div>
           <div className="max-h-[55vh] overflow-auto">
-            <table className="w-full text-xs">
+            <Table aria-label="Audit — Rôles Immobilisations" className="w-full text-xs">
               <thead>
                 <tr className="border-b border-border bg-muted/50">
                   <th className="text-left px-3 py-2">Date</th>
@@ -295,19 +296,19 @@ export function FixedAssetsRolesPanel() {
                   );
                 })}
               </tbody>
-            </table>
+            </Table>
           </div>
           {filteredAudit.length > PAGE_SIZE && (
-            <div className="flex items-center justify-between pt-2 border-t border-border text-xs">
+            <div className="flex flex-wrap items-center justify-between pt-2 border-t border-border text-xs">
               <span className="text-muted-foreground">
                 {safePage * PAGE_SIZE + 1}–{Math.min((safePage + 1) * PAGE_SIZE, filteredAudit.length)} sur {filteredAudit.length}
               </span>
-              <div className="flex items-center gap-1">
-                <Button variant="ghost" size="icon" className="h-7 w-7" disabled={safePage === 0} onClick={() => setPage(safePage - 1)}>
+              <div className="flex flex-wrap items-center gap-1">
+                <Button aria-label="Page précédente" variant="ghost" size="icon" className="h-7 w-7" disabled={safePage === 0} onClick={() => setPage(safePage - 1)}>
                   <ChevronLeft className="w-3.5 h-3.5" />
                 </Button>
                 <span className="px-2 tabular-nums">{safePage + 1} / {totalPages}</span>
-                <Button variant="ghost" size="icon" className="h-7 w-7" disabled={safePage >= totalPages - 1} onClick={() => setPage(safePage + 1)}>
+                <Button aria-label="Page suivante" variant="ghost" size="icon" className="h-7 w-7" disabled={safePage >= totalPages - 1} onClick={() => setPage(safePage + 1)}>
                   <ChevronRight className="w-3.5 h-3.5" />
                 </Button>
               </div>

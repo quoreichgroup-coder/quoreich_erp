@@ -1,67 +1,50 @@
-import { useMemo } from "react";
+import { useMemo, type RefObject } from "react";
 import {
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
+  Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Download, FileDown } from "lucide-react";
+import { Download } from "lucide-react";
 import { exportToCSV } from "@/lib/csv-export";
-import { exportToPDF } from "@/lib/pdf-export";
-import { SNAPSHOT_EXPORT_COLUMNS } from "@/lib/inventory-close-history";
+import { DocumentPrintButtons } from "@/components/DocumentDetail";
+import { formatInventoryNumber as fmt, inventoryCloseDocument, inventoryClosePrintSnapshot } from "@/lib/inventory-print";
 import type { InventoryPeriodClose } from "@/hooks/use-inventory-data";
-
-
-const fmt = (n: number | null | undefined) =>
-  Math.round(Number(n || 0)).toLocaleString("fr-FR");
-
-type SnapshotLine = {
-  item_id: string;
-  code: string;
-  name: string;
-  category: string | null;
-  qty: number;
-  unit_cost: number;
-  value: number;
-};
 
 type Props = {
   open: boolean;
   onClose: () => void;
   row: InventoryPeriodClose | null;
   canExport: boolean;
+  returnFocusRef: RefObject<HTMLElement | null>;
 };
 
-export default function InventoryCloseDetailDialog({ open, onClose, row, canExport }: Props) {
-  const lines = useMemo<SnapshotLine[]>(() => {
-    const snap = row?.snapshot;
-    return Array.isArray(snap) ? (snap as SnapshotLine[]) : [];
-  }, [row]);
+export default function InventoryCloseDetailDialog({ open, onClose, row, canExport, returnFocusRef }: Props) {
+  const snapshot = useMemo(() => inventoryClosePrintSnapshot(row?.snapshot), [row]);
+  const lines = snapshot.lines;
 
   if (!row) return null;
   const fileBase = `cloture-stock-${row.period}`;
-
-  const csvCols = SNAPSHOT_EXPORT_COLUMNS.map((c) => ({ key: c.key, header: c.header }));
-
-  const onCsv = () =>
-    exportToCSV(lines as unknown as Record<string, unknown>[], csvCols, fileBase);
-
-  const onPdf = () =>
-    exportToPDF<SnapshotLine>({
-      filename: fileBase,
-      title: `Snapshot de clôture — Période ${row.period}`,
-      subtitle: `Articles : ${row.items_count} · Qté : ${fmt(row.total_qty)} · Valeur : ${fmt(row.total_value)} XOF`,
-      columns: csvCols.map((c) => ({ key: c.key as string, header: c.header })),
-      rows: lines,
-      orientation: "landscape",
-    });
-
+  const document = inventoryCloseDocument(row);
+  const currencyLabel = snapshot.currency ?? "devise non figée";
+  const csvCols = [
+    { key: "period", header: "Période" }, { key: "currency", header: "Devise figée" },
+    { key: "basis", header: "Base de valorisation" }, { key: "as_of", header: "Situation au" },
+    { key: "code", header: "Code" }, { key: "name", header: "Article" }, { key: "category", header: "Catégorie" },
+    { key: "unit", header: "Unité" }, { key: "qty", header: "Quantité" },
+    { key: "unit_cost", header: `Coût unitaire (${currencyLabel})` }, { key: "value", header: `Valeur (${currencyLabel})` },
+  ];
+  const onCsv = () => {
+    if (!canExport) return;
+    exportToCSV<Record<string, unknown>>(lines.map((line) => ({ ...line, period: row.period, currency: snapshot.currency,
+      basis: snapshot.basis, as_of: snapshot.asOf })), csvCols, fileBase);
+  };
 
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
       <DialogContent
         className="max-w-5xl focus:outline-none"
+        returnFocusRef={returnFocusRef}
         onEscapeKeyDown={(e) => { e.preventDefault(); onClose(); }}
         aria-modal="true"
         role="dialog"
@@ -70,13 +53,15 @@ export default function InventoryCloseDetailDialog({ open, onClose, row, canExpo
           <DialogTitle className="text-sm">
             Détail clôture — Période {row.period}
           </DialogTitle>
+          <DialogDescription className="text-xs">
+            {snapshot.historical ? "Instantané historique : devise ou base de valorisation non figée. Les valeurs enregistrées sont conservées."
+              : `Situation au ${snapshot.asOf} · devise figée ${snapshot.currency}.`}
+          </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-3 text-xs">
           <div className="flex items-center gap-2 flex-wrap">
             <Badge variant="outline" className="text-[11px]">{row.items_count} article(s)</Badge>
-            <Badge variant="outline" className="text-[11px]">Qté {fmt(row.total_qty)}</Badge>
-            <Badge variant="outline" className="text-[11px]">Valeur {fmt(row.total_value)} XOF</Badge>
             <Badge variant="outline" className="text-[11px]">
               Clôturée le {new Date(row.closed_at).toLocaleString("fr-FR")}
             </Badge>
@@ -87,12 +72,12 @@ export default function InventoryCloseDetailDialog({ open, onClose, row, canExpo
               Snapshot vide — aucun article au moment de la clôture.
             </div>
           ) : (
-            <ScrollArea className="h-96 border rounded">
-              <Table>
+            <div className="max-h-96 overflow-y-auto border rounded">
+              <Table aria-label="Détail de la clôture de stock">
                 <TableHeader>
                   <TableRow>
-                    {csvCols.map((c) => (
-                      <TableHead key={c.key} className="text-[10px]">{c.header}</TableHead>
+                    {document.columns.map((column) => (
+                      <TableHead key={column.label} className="text-[10px]">{column.label}</TableHead>
                     ))}
                   </TableRow>
                 </TableHeader>
@@ -102,6 +87,7 @@ export default function InventoryCloseDetailDialog({ open, onClose, row, canExpo
                       <TableCell className="font-mono text-[10px] text-primary">{l.code}</TableCell>
                       <TableCell className="text-[10px]">{l.name}</TableCell>
                       <TableCell className="text-[10px] text-muted-foreground">{l.category ?? "—"}</TableCell>
+                      <TableCell className="text-[10px]">{l.unit || "Non renseignée"}</TableCell>
                       <TableCell className="text-[10px] text-right font-mono">{fmt(l.qty)}</TableCell>
                       <TableCell className="text-[10px] text-right font-mono">{fmt(l.unit_cost)}</TableCell>
                       <TableCell className="text-[10px] text-right font-mono font-medium">{fmt(l.value)}</TableCell>
@@ -109,8 +95,11 @@ export default function InventoryCloseDetailDialog({ open, onClose, row, canExpo
                   ))}
                 </TableBody>
               </Table>
-            </ScrollArea>
+            </div>
           )}
+          <div className="flex flex-wrap items-center gap-2">
+            {document.footer.map(([label, value]) => <Badge key={label} variant="outline" className="text-[11px]">{label} : {value}</Badge>)}
+          </div>
         </div>
 
         <DialogFooter>
@@ -132,14 +121,8 @@ export default function InventoryCloseDetailDialog({ open, onClose, row, canExpo
           >
             <Download className="w-3 h-3 mr-1" /> CSV
           </Button>
-          <Button
-            size="sm"
-            disabled={!canExport || lines.length === 0}
-            onClick={onPdf}
-            className="focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1"
-          >
-            <FileDown className="w-3 h-3 mr-1" /> PDF
-          </Button>
+          <DocumentPrintButtons testId="stock-close-print" excel={false} disabled={!canExport || lines.length === 0}
+            build={() => inventoryCloseDocument(row)} />
         </DialogFooter>
       </DialogContent>
     </Dialog>

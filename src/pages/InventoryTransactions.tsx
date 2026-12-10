@@ -1,5 +1,8 @@
 import { useMemo, useRef, useState } from "react";
 import { BulkBar, SelectAllHead, SelectCell, useSelection } from "@/components/BulkSelection";
+import { DocumentDrawer } from "@/components/DocumentDrawer";
+import { storedDecimal } from "@/lib/decimal-text";
+import { CatalogueFacts, CatalogueReadState } from "@/components/inventory-catalog/CatalogueControls";
 import { DocumentPrintButtons } from "@/components/DocumentDetail";
 import { ExportMenu } from "@/components/ExportMenu";
 import { exportTable, type ExportFormat } from "@/lib/table-export";
@@ -13,13 +16,15 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useTranslation } from "react-i18next";
+import { InventoryEquipmentRegistry } from "@/components/InventoryEquipmentRegistry";
 import { Table, TableBody, TableCell, TableHeader, TableRow, type MobileTableColumn } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ArrowLeftRight, BookOpen, ClipboardEdit, Download, Loader2 } from "lucide-react";
 import { useTableFeatures } from "@/hooks/use-table-features";
 import { SortableHead, FilterBar, PaginationBar } from "@/components/DataTableControls";
 import { GLPostingKPIsLive, GLBatchHistoryLive } from "@/hooks/use-gl-batches";
-import { useAllStockMovements, useCreateStockAdjustment, useInventorySettings, useItems, useTransferStock, useWarehouses } from "@/hooks/use-inventory-data";
+import { useAllStockMovements, useCreateStockAdjustment, useInventorySettings, useItemLocations, useItems, useTransferStock, useWarehouses } from "@/hooks/use-inventory-data";
 import { useMyAccess } from "@/hooks/use-my-access";
 import { useTenantId } from "@/hooks/use-tenant";
 import { InventoryCampaignPanel } from "@/components/InventoryCampaignPanel";
@@ -29,6 +34,9 @@ import { InventoryCyclePlanner } from "@/components/InventoryCyclePlanner";
 import { INVENTORY_CAMPAIGN_REFERENCE, movementLabel, movementsOfTab, validateAdjustment, type MovementTab } from "@/lib/stock-movements";
 import { exportToCSV } from "@/lib/csv-export";
 import { campaignTabTarget } from "@/lib/inventory-campaign";
+import { useTenantInfo } from "@/hooks/use-tenant-currency";
+import { stockMovementDocument, formatInventoryNumber } from "@/lib/inventory-print";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { cn } from "@/lib/utils";
 
 /*
@@ -37,13 +45,15 @@ import { cn } from "@/lib/utils";
  * saisissent pas dans la table (V53) : ils naissent des pièces ou des deux fonctions habilitées
  * ci-dessous (ajustement motivé, transfert entre dépôts).
  */
-const fmt = (n: number) => n.toLocaleString("fr-FR", { maximumFractionDigits: 2 });
+const fmt = formatInventoryNumber;
 const today = () => new Date().toISOString().split("T")[0];
 const num = (s: string) => Number(String(s).replace(",", "."));
 
 type Row = {
   id: string; date: string; type: string; libelle: string; article: string; code: string; depot: string;
   quantite: number; cout: number; valeur: number; piece: string; motif: string; campaignId: string;
+  recordedAt: string | null; storedQuantity: string | null; storedCost: string | null; storedValue: string | null;
+  unit: string | null; itemId: string; warehouseId: string | null; referenceType: string | null; referenceId: string | null; journalEntryId: string | null;
 };
 
 const rowId = (r: Row) => r.id;
@@ -62,44 +72,41 @@ const movementColumns = [
 ] satisfies MobileTableColumn[];
 
 /** Bon de mouvements de stock (ajustement, transfert, ou sélection mixte) : article, dépôt, quantités, valeurs, motif. */
-function movementSlip(rows: Row[]) {
-  const types = [...new Set(rows.map((r) => r.libelle))];
-  const titre = types.length === 1 && /transfert/i.test(types[0]) ? "Bon de transfert de stock"
-    : types.length === 1 && /ajustement/i.test(types[0]) ? "Bon d'ajustement de stock" : "Bon de mouvements de stock";
-  const dates = rows.map((r) => r.date).sort();
-  const valeur = rows.reduce((t, r) => t + r.valeur, 0);
-  return {
-    title: titre, fileName: `${titre.toLowerCase().replace(/[^a-z0-9]+/gi, "-")}-${dates.at(-1) ?? ""}`, amountInWords: false, orientation: "landscape" as const,
-    header: [["Mouvements", String(rows.length)], ["Période", dates.length ? `${dates[0]} → ${dates.at(-1)}` : "—"],
-      ["Types", types.join(", ")], ["Dépôts", [...new Set(rows.map((r) => r.depot || "—"))].join(", ")]] as [string, string][],
-    columns: [{ label: "Date" }, { label: "Type" }, { label: "Code" }, { label: "Article" }, { label: "Dépôt" },
-      { label: "Quantité", align: "right" as const }, { label: "Coût unitaire", align: "right" as const }, { label: "Valeur", align: "right" as const },
-      { label: "Pièce comptable" }, { label: "Motif" }],
-    rows: rows.map((r) => [r.date, r.libelle, r.code, r.article, r.depot, fmt(r.quantite), fmt(r.cout), fmt(r.valeur), r.piece, r.motif]),
-    footer: [["Quantité nette", fmt(rows.reduce((t, r) => t + r.quantite, 0))], ["Valeur nette", fmt(valeur), true]] as [string, string, boolean?][],
-    signatures: ["Magasinier", "Contrôleur de stock"],
-  };
+function movementSlip(rows: Row[], currency: string | null) {
+  return stockMovementDocument(rows.map((r) => ({ id: r.id, date: r.date, type: r.type, label: r.libelle,
+    itemId: r.itemId, code: r.code, name: r.article, unit: r.unit, warehouseId: r.warehouseId, warehouse: r.depot,
+    quantity: r.quantite, unitCost: r.cout, value: r.valeur, referenceType: r.referenceType,
+    referenceId: r.referenceId, journalEntryId: r.journalEntryId, journalPieceNumber: r.piece, reason: r.motif })), currency);
 }
 
-function MovementsTable({ rows, empty, canReview }: { rows: Row[]; empty: string; canReview: boolean }) {
-  const sel = useSelection<Row>(rows, rowId);
+function MovementsTable({ rows, empty, canReview, canExport, currency, pending, error, retry }: {
+  rows: Row[]; empty: string; canReview: boolean; canExport: boolean; currency: string | null;
+  pending: boolean; error?: unknown; retry: () => void;
+}) {
+  const { t: i18n } = useTranslation("common", { keyPrefix: "inventoryCatalogue" });
+  const [detailId, setDetailId] = useState<string | null>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const detail = rows.find((row) => row.id === detailId);
   const t = useTableFeatures({
     data: rows, pageSize: 15, searchableKeys: ["article", "code", "depot", "piece", "motif", "libelle", "campaignId"],
     filterConfigs: [{ key: "libelle", label: "Type", options: Array.from(new Set(rows.map((r) => r.libelle))).sort() }],
   });
+  const sel = useSelection<Row>(t.processedData, rowId);
   return (
     <Card className="border-border"><CardContent className="p-0">
-      <FilterBar search={t.search} onSearch={t.setSearch} filters={t.filters} onFilter={t.setFilter} onClear={t.clearFilters}
+      <FilterBar search={t.search} onSearch={(value) => { sel.clear(); t.setSearch(value); t.setPage(0); }}
+        filters={t.filters} onFilter={(key, value) => { sel.clear(); t.setFilter(key, value); }}
+        onClear={() => { sel.clear(); t.clearFilters(); }}
         filterConfigs={t.filterConfigs} activeCount={t.activeFilterCount} searchPlaceholder="Article, dépôt, pièce, motif…" />
+      <CatalogueReadState pending={pending} error={error} onRetry={retry} />
       <BulkBar count={sel.chosen.length} onClear={sel.clear} testId="bulk-bar-stock">
-        <DocumentPrintButtons testId="stock-slip-print" build={() => movementSlip(sel.chosen)} />
-        <ExportMenu size="sm" variant="outline" className="h-7 text-xs" onPick={(f) => exportTable(f, sel.chosen, [
+        {canExport && currency && <DocumentPrintButtons testId="stock-slip-print" build={() => movementSlip(sel.chosen, currency)} />}
+        {canExport && currency && <ExportMenu size="sm" variant="outline" onPick={(f) => exportTable(f, sel.chosen.map((r) => ({ ...r, currency })), [
           { key: "date", header: "Date" }, { key: "libelle", header: "Type" }, { key: "code", header: "Code article" }, { key: "article", header: "Article" },
-          { key: "depot", header: "Dépôt" }, { key: "quantite", header: "Quantité" }, { key: "cout", header: "Coût unitaire" }, { key: "valeur", header: "Valeur" },
-          { key: "piece", header: "Pièce comptable" }, { key: "motif", header: "Motif" }], "mouvements-selection", "Mouvements de stock")}>Exporter</ExportMenu>
+          { key: "depot", header: "Dépôt" }, { key: "quantite", header: "Quantité" }, { key: "unit", header: "Unité" }, { key: "currency", header: "Devise" }, { key: "referenceId", header: "Référence source" }, { key: "cout", header: "Coût unitaire" }, { key: "valeur", header: "Valeur" },
+          { key: "piece", header: "Pièce comptable" }, { key: "motif", header: "Motif" }], "mouvements-selection", "Mouvements de stock")}>Exporter les lignes</ExportMenu>}
       </BulkBar>
-      <div className="overflow-x-auto">
-        <Table mobileColumns={movementColumns} aria-label="Mouvements de stock"><TableHeader><TableRow className="bg-muted/30">
+      {!pending && !error && <Table mobileColumns={movementColumns} aria-label="Mouvements de stock"><TableHeader><TableRow className="bg-muted/30">
           <SelectAllHead sel={sel} pageIds={t.pagedData.map((r) => r.id)} label="Sélectionner les mouvements de la page" />
           <SortableHead label="Date" sortKey="date" sort={t.sort} onSort={t.toggleSort} />
           <SortableHead label="Type" sortKey="libelle" sort={t.sort} onSort={t.toggleSort} />
@@ -115,15 +122,23 @@ function MovementsTable({ rows, empty, canReview }: { rows: Row[]; empty: string
           {t.pagedData.length === 0 ? (
             <TableRow><TableCell colSpan={10} className="text-center text-xs text-muted-foreground py-8">{empty}</TableCell></TableRow>
           ) : t.pagedData.map((r) => (
-            <TableRow key={r.id} className="text-xs" data-testid="stock-movement-row">
+            <TableRow key={r.id} className="cursor-pointer text-xs" data-testid="stock-movement-row" onClick={(event) => {
+              if ((event.target as Element).closest("button, input, label, a")) return;
+              trigger.current = event.currentTarget.querySelector("[data-movement-opener]");
+              setDetailId(r.id);
+            }}>
               <SelectCell sel={sel} id={r.id} label={`Sélectionner le mouvement du ${r.date} (${r.article})`} />
               <TableCell className="tabular-nums md:whitespace-nowrap">{r.date}</TableCell>
               <TableCell className="md:whitespace-nowrap">{r.libelle}</TableCell>
-              <TableCell><span className="block md:max-w-64 md:truncate" title={`${r.code} — ${r.article}`}><span className="font-mono text-muted-foreground mr-1">{r.code}</span>{r.article}</span></TableCell>
+              <TableCell><Button variant="link" size="sm" data-movement-opener
+                className="h-auto min-h-11 max-w-full whitespace-normal p-0 text-left [overflow-wrap:anywhere] md:min-h-9 md:max-w-64"
+                aria-label={i18n("openMovement", { code: r.code || r.id, date: r.date })} onClick={(event) => {
+                  event.stopPropagation(); trigger.current = event.currentTarget; setDetailId(r.id);
+                }}>{[r.code, r.article].filter(Boolean).join(" · ") || r.libelle}</Button></TableCell>
               <TableCell><span className="block md:max-w-48 md:truncate" title={r.depot || undefined}>{r.depot || "—"}</span></TableCell>
-              <TableCell className={cn("text-right tabular-nums", r.quantite < 0 && "text-destructive")}>{fmt(r.quantite)}</TableCell>
-              <TableCell className="text-right tabular-nums">{fmt(r.cout)}</TableCell>
-              <TableCell className="text-right tabular-nums">{fmt(r.valeur)}</TableCell>
+              <TableCell className={cn("text-right tabular-nums", r.quantite < 0 && "text-destructive")}>{fmt(r.quantite)} {r.unit ?? ""}</TableCell>
+              <TableCell className="text-right tabular-nums">{fmt(r.cout)} {currency ?? ""}</TableCell>
+              <TableCell className="text-right tabular-nums">{fmt(r.valeur)} {currency ?? ""}</TableCell>
               <TableCell>
                 <span className="font-mono">{r.piece || "—"}</span>
                 {r.campaignId && canReview && <Link className="block text-primary underline"
@@ -132,16 +147,36 @@ function MovementsTable({ rows, empty, canReview }: { rows: Row[]; empty: string
               <TableCell className="truncate max-w-[14rem]" title={r.motif || undefined}>{r.motif || "—"}</TableCell>
             </TableRow>
           ))}
-        </TableBody></Table>
-      </div>
+        </TableBody></Table>}
       <PaginationBar page={t.page} totalPages={t.totalPages} totalItems={t.totalItems} pageSize={t.pageSize} onPageChange={t.setPage} />
+      {detailId && <DocumentDrawer fullWidthOnMobile title={detail?.article || i18n("movementDetail")} description={i18n("movementDetail")}
+        returnFocusRef={trigger} onClose={() => setDetailId(null)}>
+        <CatalogueReadState pending={pending} error={error} onRetry={retry} />
+        {!pending && !error && (detail ? <CatalogueFacts facts={[
+          [i18n("movementDate"), detail.date], [i18n("type"), detail.libelle],
+          [i18n("items"), detail.itemId && detail.code ? <Link className="inline-flex min-h-11 items-center text-primary underline"
+            to={`/inventory/master-data?item=${encodeURIComponent(detail.itemId)}`}>{detail.code} · {detail.article}</Link> : detail.article || "—"],
+          [i18n("depot"), detail.warehouseId && detail.depot ? <Link className="inline-flex min-h-11 items-center text-primary underline"
+            to={`/inventory/master-data?tab=warehouses&depot=${encodeURIComponent(detail.warehouseId)}`}>{detail.depot}</Link> : detail.depot || "—"],
+          [i18n("quantity"), detail.storedQuantity == null ? null : [detail.storedQuantity, detail.unit].filter(Boolean).join(" ")],
+          [i18n("unitMovementCost"), detail.storedCost == null ? null : [detail.storedCost, currency].filter(Boolean).join(" ")],
+          [i18n("value"), detail.storedValue == null ? null : [detail.storedValue, currency].filter(Boolean).join(" ")],
+          [i18n("journalPiece"), detail.piece || detail.journalEntryId], [i18n("sourceType"), detail.referenceType],
+          [i18n("sourceId"), detail.referenceId], [i18n("recordedAt"), detail.recordedAt],
+          [i18n("movementId"), detail.id], [i18n("reason"), detail.motif || "—"],
+          ...(detail.campaignId && canReview ? [[i18n("campaign"), <Link key="campaign" className="inline-flex min-h-11 items-center text-primary underline"
+            to={`?tab=campaign-control&campaign=${encodeURIComponent(detail.campaignId)}`}>{i18n("openCampaign")}</Link>] as [string, React.ReactNode]] : []),
+        ]} /> : <p role="status">{i18n("notFound")}</p>)}
+      </DocumentDrawer>}
     </CardContent></Card>
   );
 }
 
 function AdjustmentDialog({ open, onClose, returnFocusRef }: { open: boolean; onClose: () => void; returnFocusRef: React.RefObject<HTMLButtonElement | null> }) {
-  const { data: items = [] } = useItems();
-  const { data: warehouses = [] } = useWarehouses();
+  const itemsQuery = useItems();
+  const { data: items = [] } = itemsQuery;
+  const warehousesQuery = useWarehouses();
+  const { data: warehouses = [] } = warehousesQuery;
   const create = useCreateStockAdjustment();
   const { data: stockSettings } = useInventorySettings();
   const reasonRequired = (stockSettings as any)?.adjustment_reason_required ?? true;
@@ -152,8 +187,14 @@ function AdjustmentDialog({ open, onClose, returnFocusRef }: { open: boolean; on
   const [date, setDate] = useState(today());
   const [reason, setReason] = useState("");
   const item: any = items.find((i: any) => i.id === itemId);
+  const locations = useItemLocations(itemId);
   const q = num(qty);
-  const error = validateAdjustment({ itemId, quantity: q, reason }, Number(item?.quantity_on_hand ?? 0), reasonRequired);
+  const available = warehouseId ? Number(locations.data?.find((l) => l.warehouse_id === warehouseId)?.quantity_on_hand ?? 0)
+    : Number(item?.quantity_on_hand ?? 0) - (locations.data ?? []).reduce((sum, l) => sum + Number(l.quantity_on_hand ?? 0), 0);
+  const error = validateAdjustment({ itemId, quantity: q, reason }, available, reasonRequired, Boolean(stockSettings?.negative_stock_allowed))
+    || (cost && (!Number.isFinite(num(cost)) || num(cost) < 0) ? "Le coût doit être un nombre positif ou nul." : null)
+    || (!date ? "Indiquez la date du mouvement." : null)
+    || (itemId && !locations.isSuccess ? "Le stock du dépôt doit être chargé avant l’ajustement." : null);
   const close = () => { setItemId(""); setQty(""); setCost(""); setReason(""); onClose(); };
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o) close(); }}>
@@ -161,24 +202,26 @@ function AdjustmentDialog({ open, onClose, returnFocusRef }: { open: boolean; on
         <DialogHeader>
           <DialogTitle className="text-sm">Ajustement de stock</DialogTitle>
           <DialogDescription className="text-xs">
-            Quantité positive pour un excédent, négative pour un manquant. Un manquant se valorise au coût moyen ; l'écriture
-            Stocks / Variation des stocks est passée automatiquement en inventaire permanent.
+            Quantité positive pour un excédent, négative pour un manquant. Les sorties comptables sont valorisées au coût moyen. En inventaire permanent, l’écriture suit le réglage de passage au Grand livre.
           </DialogDescription>
         </DialogHeader>
+        {(itemsQuery.isError || warehousesQuery.isError) && <Alert variant="destructive"><AlertDescription>
+          Impossible de charger les articles ou les dépôts.<Button variant="outline" onClick={() => { void itemsQuery.refetch(); void warehousesQuery.refetch(); }}>Réessayer</Button>
+        </AlertDescription></Alert>}
         <div className="space-y-3">
           <div className="space-y-1.5">
             <Label className="text-xs" htmlFor="adj-item">Article</Label>
-            <select id="adj-item" className="w-full h-11 sm:h-8 rounded-md border border-input bg-background px-2 text-base sm:text-xs" value={itemId} onChange={(e) => setItemId(e.target.value)}>
+            <select id="adj-item" className="min-w-0 max-w-full w-full h-11 sm:h-8 rounded-md border border-input bg-background px-2 text-base sm:text-xs" value={itemId} onChange={(e) => setItemId(e.target.value)}>
               <option value="">Choisir…</option>
-              {items.filter((i: any) => (i.item_type ?? "stock") === "stock").map((i: any) => <option key={i.id} value={i.id}>{i.code} — {i.name} (stock {fmt(Number(i.quantity_on_hand ?? 0))})</option>)}
+              {items.filter((i: any) => (i.item_type ?? "stock") === "stock" && i.status === "active").map((i: any) => <option key={i.id} value={i.id}>{i.code} — {i.name} (stock {fmt(Number(i.quantity_on_hand ?? 0))})</option>)}
             </select>
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label className="text-xs" htmlFor="adj-warehouse">Dépôt</Label>
-              <select id="adj-warehouse" className="w-full h-11 sm:h-8 rounded-md border border-input bg-background px-2 text-base sm:text-xs" value={warehouseId} onChange={(e) => setWarehouseId(e.target.value)}>
-                <option value="">—</option>
-                {warehouses.map((w) => <option key={w.id} value={w.id}>{w.code} — {w.name}</option>)}
+              <select id="adj-warehouse" className="min-w-0 max-w-full w-full h-11 sm:h-8 rounded-md border border-input bg-background px-2 text-base sm:text-xs" value={warehouseId} onChange={(e) => setWarehouseId(e.target.value)}>
+                <option value="">Stock sans dépôt affecté</option>
+                {warehouses.filter((w) => w.status === "active").map((w) => <option key={w.id} value={w.id}>{w.code} — {w.name}</option>)}
               </select>
             </div>
             <div className="space-y-1.5">
@@ -199,11 +242,13 @@ function AdjustmentDialog({ open, onClose, returnFocusRef }: { open: boolean; on
             <Label className="text-xs" htmlFor="adj-reason">{reasonRequired ? "Motif (obligatoire)" : "Motif"}</Label>
             <Input id="adj-reason" className="h-11 sm:h-8 text-base sm:text-xs" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Casse, péremption, erreur de saisie…" />
           </div>
+          {itemId && <p className="text-xs text-muted-foreground">Disponible dans ce périmètre : {fmt(available)} {item?.unit ?? ""}.</p>}
+          {locations.isError && <Button variant="outline" onClick={() => void locations.refetch()}>Recharger le stock du dépôt</Button>}
           {error && (itemId || qty || reason) && <p className="text-xs text-destructive" role="alert">{error}</p>}
         </div>
         <DialogFooter>
           <Button variant="outline" size="sm" onClick={close}>Annuler</Button>
-          <Button size="sm" disabled={!!error || create.isPending}
+          <Button size="sm" disabled={!!error || create.isPending || itemsQuery.isError || warehousesQuery.isError}
             onClick={() => create.mutate({ item_id: itemId, warehouse_id: warehouseId || null, quantity: q, unit_cost: num(cost) || 0, date, reason: reason.trim() },
               { onSuccess: close })}>
             {create.isPending && <Loader2 className="w-3.5 h-3.5 animate-spin mr-1" />}Enregistrer l'ajustement
@@ -215,41 +260,49 @@ function AdjustmentDialog({ open, onClose, returnFocusRef }: { open: boolean; on
 }
 
 function TransferDialog({ open, onClose, returnFocusRef }: { open: boolean; onClose: () => void; returnFocusRef: React.RefObject<HTMLButtonElement | null> }) {
-  const { data: items = [] } = useItems();
-  const { data: warehouses = [] } = useWarehouses();
+  const itemsQuery = useItems();
+  const { data: items = [] } = itemsQuery;
+  const warehousesQuery = useWarehouses();
+  const { data: warehouses = [] } = warehousesQuery;
   const transfer = useTransferStock();
   const [itemId, setItemId] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [qty, setQty] = useState("");
   const [notes, setNotes] = useState("");
+  const locations = useItemLocations(itemId);
+  const available = Number(locations.data?.find((l) => l.warehouse_id === from)?.quantity_on_hand ?? 0);
   const q = num(qty);
   const error = !itemId ? "Choisissez l'article." : !from || !to || from === to ? "Choisissez deux dépôts différents."
-    : !(q > 0) ? "La quantité transférée doit être positive." : null;
+    : !Number.isFinite(q) || !(q > 0) ? "La quantité transférée doit être positive."
+    : !locations.isSuccess ? "Chargez le stock du dépôt de départ." : q > available ? `Stock insuffisant dans le dépôt de départ (${fmt(available)}).` : null;
   const close = () => { setItemId(""); setQty(""); setNotes(""); onClose(); };
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o) close(); }}>
       <DialogContent returnFocusRef={returnFocusRef} className="max-w-lg">
         <DialogHeader>
           <DialogTitle className="text-sm">Transfert entre dépôts</DialogTitle>
-          <DialogDescription className="text-xs">Deux mouvements (sortie puis entrée) au coût moyen ; aucune écriture comptable (même compte de stock).</DialogDescription>
+          <DialogDescription className="text-xs">La sortie et l’entrée conservent le coût et l’ancienneté du stock. Un changement de compte entre dépôts crée une écriture de reclassement selon le réglage comptable.</DialogDescription>
         </DialogHeader>
+        {(itemsQuery.isError || warehousesQuery.isError) && <Alert variant="destructive"><AlertDescription>
+          Impossible de charger les articles ou les dépôts.<Button variant="outline" onClick={() => { void itemsQuery.refetch(); void warehousesQuery.refetch(); }}>Réessayer</Button>
+        </AlertDescription></Alert>}
         <div className="space-y-3">
           <div className="space-y-1.5">
             <Label className="text-xs" htmlFor="tr-item">Article</Label>
-            <select id="tr-item" className="w-full h-11 sm:h-8 rounded-md border border-input bg-background px-2 text-base sm:text-xs" value={itemId} onChange={(e) => setItemId(e.target.value)}>
+            <select id="tr-item" className="min-w-0 max-w-full w-full h-11 sm:h-8 rounded-md border border-input bg-background px-2 text-base sm:text-xs" value={itemId} onChange={(e) => setItemId(e.target.value)}>
               <option value="">Choisir…</option>
-              {items.filter((i: any) => (i.item_type ?? "stock") === "stock").map((i: any) => <option key={i.id} value={i.id}>{i.code} — {i.name}</option>)}
+              {items.filter((i: any) => (i.item_type ?? "stock") === "stock" && i.status === "active").map((i: any) => <option key={i.id} value={i.id}>{i.code} — {i.name}</option>)}
             </select>
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {[["tr-from", "Dépôt de départ", from, setFrom], ["tr-to", "Dépôt d'arrivée", to, setTo]].map(([id, label, value, set]) => (
               <div key={id as string} className="space-y-1.5">
                 <Label className="text-xs" htmlFor={id as string}>{label as string}</Label>
-                <select id={id as string} className="w-full h-11 sm:h-8 rounded-md border border-input bg-background px-2 text-base sm:text-xs" value={value as string}
+                <select id={id as string} className="min-w-0 max-w-full w-full h-11 sm:h-8 rounded-md border border-input bg-background px-2 text-base sm:text-xs" value={value as string}
                   onChange={(e) => (set as (v: string) => void)(e.target.value)}>
                   <option value="">Choisir…</option>
-                  {warehouses.map((w) => <option key={w.id} value={w.id}>{w.code} — {w.name}</option>)}
+                  {warehouses.filter((w) => w.status === "active").map((w) => <option key={w.id} value={w.id}>{w.code} — {w.name}</option>)}
                 </select>
               </div>
             ))}
@@ -262,11 +315,13 @@ function TransferDialog({ open, onClose, returnFocusRef }: { open: boolean; onCl
               <Input id="tr-notes" className="h-11 sm:h-8 text-base sm:text-xs" value={notes} onChange={(e) => setNotes(e.target.value)} />
             </div>
           </div>
+          {from && <p className="text-xs text-muted-foreground">Disponible au départ : {fmt(available)}.</p>}
+          {locations.isError && <Button variant="outline" onClick={() => void locations.refetch()}>Recharger le stock du dépôt</Button>}
           {error && (itemId || qty) && <p className="text-xs text-destructive" role="alert">{error}</p>}
         </div>
         <DialogFooter>
           <Button variant="outline" size="sm" onClick={close}>Annuler</Button>
-          <Button size="sm" disabled={!!error || transfer.isPending}
+          <Button size="sm" disabled={!!error || transfer.isPending || itemsQuery.isError || warehousesQuery.isError}
             onClick={() => transfer.mutate({ item_id: itemId, from_wh: from, to_wh: to, qty: q, notes: notes.trim() || undefined }, { onSuccess: close })}>
             Transférer
           </Button>
@@ -277,9 +332,18 @@ function TransferDialog({ open, onClose, returnFocusRef }: { open: boolean; onCl
 }
 
 export default function InventoryTransactions() {
+  const { data: tenantId } = useTenantId();
+  return <InventoryTransactionsContent key={tenantId ?? "no-company"} />;
+}
+
+function InventoryTransactionsContent() {
+  const { t } = useTranslation("common");
   const adjustmentTrigger = useRef<HTMLButtonElement | null>(null);
   const transferTrigger = useRef<HTMLButtonElement | null>(null);
-  const { data: movements = [], isLoading } = useAllStockMovements();
+  const movementsQuery = useAllStockMovements();
+  const { data: movements = [], isLoading } = movementsQuery;
+  const currencyQuery = useTenantInfo();
+  const currency = currencyQuery.data?.currency ?? null;
   const { data: access } = useMyAccess();
   const { data: tenantId } = useTenantId();
   const { data: stockSettings } = useInventorySettings();
@@ -290,7 +354,7 @@ export default function InventoryTransactions() {
   const canReview = Boolean(tenantId) && perms.has("inventory.post_count");
   const canExport = perms.has("inventory.export");
   const canCatalog = Boolean(tenantId) && (canCount || canReview || canExport);
-  const TABS = ["movements", "transfers", "adjustments", "posting", ...(canCount ? ["campaigns", "inventory-cycle"] : []),
+  const TABS = ["movements", "transfers", "adjustments", "posting", "equipment", ...(canCount ? ["campaigns", "inventory-cycle"] : []),
     ...(canReview ? ["campaign-control"] : []), ...(canCatalog ? ["campaign-catalog"] : [])];
   const tab = TABS.includes(searchParams.get("tab") ?? "") ? searchParams.get("tab")! : "movements";
   const campaignId = searchParams.get("campaign") ?? undefined;
@@ -298,20 +362,26 @@ export default function InventoryTransactions() {
   const [adjOpen, setAdjOpen] = useState(false);
   const [trOpen, setTrOpen] = useState(false);
 
-  const rows: Row[] = useMemo(() => movements.map((m: any) => ({
+  const rows: Row[] = useMemo(() => movements.map((m) => ({
     id: m.id, date: m.movement_date, type: m.movement_type, libelle: movementLabel(m.movement_type, m.reference_type),
     article: m.item?.name ?? "", code: m.item?.code ?? "", depot: m.warehouse ? `${m.warehouse.code} — ${m.warehouse.name}` : "",
     quantite: Number(m.quantity), cout: Number(m.unit_cost ?? 0), valeur: Number(m.total_value ?? 0) * (Number(m.quantity) < 0 ? -1 : 1),
+    unit: m.item?.unit ?? null, itemId: m.item_id, warehouseId: m.warehouse_id, referenceType: m.reference_type, referenceId: m.reference_id, journalEntryId: m.journal_entry_id,
     piece: m.entry?.piece_number ?? "", motif: m.reason ?? "",
+    recordedAt: m.created_at ?? null,
+    storedQuantity: storedDecimal(m.quantity_exact, m.quantity),
+    storedCost: storedDecimal(m.unit_cost_exact, m.unit_cost),
+    storedValue: storedDecimal(m.total_value_exact, m.total_value),
     campaignId: m.reference_type === INVENTORY_CAMPAIGN_REFERENCE ? m.reference_id ?? "" : "",
   })), [movements]);
   const shown = (t: MovementTab) => movementsOfTab(rows.map((r) => ({ ...r, movement_type: r.type })), t);
 
   const exporter = (f: ExportFormat = "csv") => {
+    if (!canExport || !currency || movementsQuery.isError) return;
     const t = (tab === "posting" ? "movements" : tab) as MovementTab;
-    exportTable(f, shown(t), [
+    exportTable(f, shown(t).map((r) => ({ ...r, currency })), [
       { key: "date", header: "Date" }, { key: "libelle", header: "Type" }, { key: "code", header: "Code article" },
-      { key: "article", header: "Article" }, { key: "depot", header: "Dépôt" }, { key: "quantite", header: "Quantité" },
+      { key: "article", header: "Article" }, { key: "depot", header: "Dépôt" }, { key: "quantite", header: "Quantité" }, { key: "unit", header: "Unité" }, { key: "currency", header: "Devise" }, { key: "referenceId", header: "Référence source" },
       { key: "cout", header: "Coût unitaire" }, { key: "valeur", header: "Valeur" }, { key: "piece", header: "Pièce comptable" },
       { key: "motif", header: "Motif" },
       { key: "campaignId", header: "Référence campagne" },
@@ -321,20 +391,21 @@ export default function InventoryTransactions() {
   return (
     <PageShell>
       <Breadcrumb items={[{ label: "Stocks" }, { label: "Gestion des stocks", href: "/inventory" }, { label: "Transactions" }]} />
-      <GuidanceBanner title="Mouvements de stock"
-        description="Réceptions, livraisons, retours, transferts et ajustements réels de la société, avec leur pièce comptable. Un mouvement naît d'une pièce : il ne se saisit ni ne se modifie directement." />
+      {tab !== "equipment" && <GuidanceBanner title="Mouvements de stock"
+        description="Réceptions, livraisons, retours, transferts et ajustements réels de la société, avec leur pièce comptable. Un mouvement naît d'une pièce : il ne se saisit ni ne se modifie directement." />}
 
       <PageHeader className="mb-4" title="Stocks — Transactions" actions={<>
-          {perms.has("inventory.adjust") && (
+          {tab !== "equipment" && perms.has("inventory.adjust") && (
             <Button size="sm" className="gap-1.5" ref={adjustmentTrigger} onClick={() => setAdjOpen(true)}><ClipboardEdit className="w-3.5 h-3.5" />Ajustement de stock</Button>
           )}
-          {perms.has("inventory.transfer") && (
+          {tab !== "equipment" && perms.has("inventory.transfer") && (
             <Button size="sm" variant="outline" className="gap-1.5" ref={transferTrigger} onClick={() => setTrOpen(true)}><ArrowLeftRight className="w-3.5 h-3.5" />Transfert</Button>
           )}
-          {["movements", "transfers", "adjustments", "posting"].includes(tab) &&
+          {canExport && currency && !movementsQuery.isError && ["movements", "transfers", "adjustments", "posting"].includes(tab) &&
             <ExportMenu size="sm" variant="outline" className="gap-1.5" data-testid="btn-export-csv" onPick={(f) => void exporter(f)}><Download className="w-3.5 h-3.5" />Exporter</ExportMenu>}
         </>} />
 
+      {tab !== "equipment" && !currency && <Alert><AlertDescription>La devise de la société doit être chargée avant un export.<Button variant="outline" onClick={() => void currencyQuery.refetch()}>Recharger la devise</Button></AlertDescription></Alert>}
       <Tabs value={tab} onValueChange={(v) => setSearchParams((sp) => {
         sp.set("tab", v);
         sp.delete("campaign");
@@ -349,15 +420,14 @@ export default function InventoryTransactions() {
           {canCount && <TabsTrigger value="campaigns">Inventaires physiques</TabsTrigger>}
           {canCount && <TabsTrigger value="inventory-cycle">Tournant ABC</TabsTrigger>}
           {canReview && <TabsTrigger value="campaign-control">Contrôle des inventaires</TabsTrigger>}
+          <TabsTrigger value="equipment">{t("equipment.title")}</TabsTrigger>
           <TabsTrigger value="posting">Comptabilisation</TabsTrigger>
         </TabsList>
         {(["movements", "transfers", "adjustments"] as MovementTab[]).map((t) => (
           <TabsContent key={t} value={t}>
-            {isLoading ? (
-              <div className="flex items-center justify-center py-12"><Loader2 className="w-5 h-5 animate-spin text-muted-foreground" /></div>
-            ) : (
-              <MovementsTable rows={shown(t)} canReview={canReview} empty={t === "movements" ? "Aucun mouvement de stock." : "Aucun mouvement de ce type."} />
-            )}
+            <MovementsTable rows={shown(t)} currency={currency} canExport={canExport && !movementsQuery.isError && !isLoading} canReview={canReview}
+              pending={!!isLoading} error={movementsQuery.error} retry={() => void movementsQuery.refetch()}
+              empty={t === "movements" ? "Aucun mouvement de stock." : "Aucun mouvement de ce type."} />
           </TabsContent>
         ))}
         {canCount && tenantId && <TabsContent value="campaigns">
@@ -375,6 +445,10 @@ export default function InventoryTransactions() {
         {canCount && tenantId && <TabsContent value="inventory-cycle">
           <InventoryCyclePlanner key={tenantId} tenantId={tenantId} defaultWarehouseId={defaultWarehouseId} />
         </TabsContent>}
+        <TabsContent value="equipment">
+          {tenantId ? <InventoryEquipmentRegistry key={tenantId} tenantId={tenantId} />
+            : <p className="text-sm text-muted-foreground">{t("equipment.notLoaded")}</p>}
+        </TabsContent>
         <TabsContent value="posting" className="space-y-4">
           <div className="flex items-center gap-2">
             <BookOpen className="w-4 h-4 text-primary" />

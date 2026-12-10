@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/PageHeader";
 import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import { PageShell } from "@/components/PageShell";
@@ -11,6 +12,7 @@ import { Users, Wallet, CalendarClock, AlertTriangle, FileText, ArrowRight } fro
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 import { useEmployees, usePayrollKpis, useMyHrRoles } from "@/hooks/use-hr-data";
 import { canDo, maskAmount } from "@/lib/hr-roles";
+import { dateFr } from "@/lib/document-pdf";
 
 const fmt = (n: number) => Math.round(n).toLocaleString("fr-FR");
 
@@ -47,9 +49,10 @@ export default function HrDashboard() {
           title="Tableau de bord RH & Paie"
           description="Vue d'ensemble : effectif, masse salariale, cycles à traiter, alertes opérationnelles."
         />
+      <PageHeader title="RH / Paie — Tableau de bord" />
 
         {kpis.isError && (
-          <div role="alert" className="flex items-center justify-between gap-3 rounded-md border border-destructive/30 bg-destructive/5 p-3 text-xs">
+          <div role="alert" className="flex items-center justify-between gap-3 rounded-md border border-destructive/30 bg-destructive/5 p-3 text-xs flex-wrap">
             <span className="text-destructive">Certaines données RH/Paie n’ont pas pu être chargées. Les indicateurs peuvent être incomplets.</span>
             <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => void kpis.refetch()}>Réessayer</Button>
           </div>
@@ -63,9 +66,9 @@ export default function HrDashboard() {
         </div>
 
         {alerts.length > 0 && (
-          <Card className="border-amber-500/40 bg-amber-50/40 dark:bg-amber-950/10">
-            <CardContent className="py-2 flex items-center gap-2 text-xs">
-              <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
+          <Card className="border-warning/40 bg-warning/10">
+            <CardContent className="py-2 flex items-center gap-2 text-xs flex-wrap">
+              <AlertTriangle className="w-3.5 h-3.5 text-warning" />
               {alerts.join(" · ")}
               <Button asChild size="sm" variant="ghost" className="ml-auto h-6 text-[11px]">
                 <Link to="/hr/transactions">Traiter <ArrowRight className="w-3 h-3 ml-1" /></Link>
@@ -109,7 +112,7 @@ export default function HrDashboard() {
                 <div key={r.id} className="flex items-center justify-between text-[11px] border-b pb-1">
                   <span className="font-mono">{r.period}</span>
                   <Badge variant="outline" className="text-[10px]">{r.status}</Badge>
-                  <span className="text-muted-foreground">{r.pay_date}</span>
+                  <span className="text-muted-foreground">{dateFr(r.pay_date ?? "")}</span>
                 </div>
               ))}
               <Button asChild size="sm" variant="outline" className="w-full h-7 text-[11px] mt-2">

@@ -1,3 +1,4 @@
+import { Table } from "@/components/ui/table";
 import { riskLevel, type RiskSettings } from "@/lib/grc";
 
 /* Éléments partagés des écrans risques et conformité. */
@@ -26,7 +27,7 @@ export function HeatMap({ matrix, settings, title, testId }: { matrix: number[][
       <div className="flex gap-2">
         <div className="flex flex-col justify-around text-[10px] text-muted-foreground [writing-mode:vertical-rl] rotate-180">Impact</div>
         <div className="flex-1">
-          <table className="w-full text-xs border-separate border-spacing-1">
+          <Table aria-label={title} className="w-full text-xs border-separate border-spacing-1">
             <tbody>
               {matrix.map((row, i) => (
                 <tr key={i}>
@@ -40,7 +41,7 @@ export function HeatMap({ matrix, settings, title, testId }: { matrix: number[][
               ))}
               <tr><th />{matrix.map((_, j) => <th key={j} className="text-[10px] text-muted-foreground font-normal">{j + 1}</th>)}</tr>
             </tbody>
-          </table>
+          </Table>
           <div className="text-center text-[10px] text-muted-foreground">Probabilité</div>
         </div>
       </div>

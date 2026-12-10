@@ -1,3 +1,6 @@
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Table } from "@/components/ui/table";
+import { PageHeader } from "@/components/PageHeader";
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
@@ -35,7 +38,7 @@ type Col<T> = { key: keyof T & string; header: string; width?: number; num?: boo
 function ReportActions<T extends Record<string, unknown>>({ canExport, title, filename, rows, columns }: { canExport: boolean; title: string; filename: string; rows: T[]; columns: Col<T>[] }) {
   if (!canExport) return null;
   return (
-    <div className="flex gap-2">
+    <div className="flex gap-2 flex-wrap">
       <ExportButtons pdf={false} label="Exporter" filename={filename} sheetName={title.slice(0, 30)} rows={rows} columns={columns.map((c) => ({ key: c.key, header: c.header, width: c.width }))} />
       <Button size="sm" variant="outline" className="h-8 text-xs gap-1.5" disabled={rows.length === 0}
         onClick={() => void exportToPDF({ filename, title, orientation: "landscape", rows,
@@ -61,22 +64,23 @@ export default function BudgetReporting() {
       <Breadcrumb items={[{ label: "Comptabilité et finance" }, { label: "Budget et prévisions", href: "/budget" }, { label: "Rapports" }]} />
       <GuidanceBanner title="Rapports budgétaires" description="Budget de contrôle approuvé comparé au réalisé comptable, par ligne, par section analytique et par mois ; comparaison de deux budgets ou versions de prévision. Charges (plafond) et produits (objectif) séparés." />
       <div className="flex flex-wrap items-end justify-between gap-3 mb-3">
-        <h1 className="text-lg font-semibold text-foreground">Rapports budgétaires</h1>
-        <div className="flex items-end gap-2">
+        <PageHeader title={<span className="inline-flex flex-wrap items-center gap-2">Rapports budgétaires</span>} />
+        <div className="flex items-end gap-2 flex-wrap">
           {tab !== "compare" && natures.length > 1 && (
-            <div className="flex gap-1" role="tablist" aria-label="Nature">
-              {natures.map((n) => <button key={n} role="tab" aria-selected={nature === n} onClick={() => setNature(n)}
-                className={cn("px-3 py-1.5 text-xs rounded-md border", nature === n ? "border-primary text-primary bg-primary/5 font-medium" : "border-border text-muted-foreground")}>{NATURE_LABEL[n]}</button>)}
+            <div className="flex gap-1 flex-wrap" role="group" aria-label="Nature">
+              {natures.map((n) => <Button type="button" variant="ghost" size="sm" key={n}  aria-pressed={nature === n} onClick={() => setNature(n)}
+                className={cn("px-3 py-1.5 text-xs rounded-md border", nature === n ? "border-primary text-primary bg-primary/5 font-medium" : "border-border text-muted-foreground")}>{NATURE_LABEL[n]}</Button>)}
             </div>)}
           <div className="space-y-1"><Label className="text-xs" htmlFor="br-year">Exercice</Label>
-            <Input id="br-year" className="h-8 w-24 text-xs" maxLength={4} value={year} onChange={(e) => setYear(e.target.value.trim())} /></div>
+            <Input id="br-year" className="h-8 w-24 text-xs max-w-full" maxLength={4} value={year} onChange={(e) => setYear(e.target.value.trim())} /></div>
         </div>
       </div>
-      <div className="flex gap-1 border-b border-border mb-4 overflow-x-auto" role="tablist">
+      <Tabs value={tab} onValueChange={(value) => setParams({ tab: value as typeof tab })}>
+        <TabsList aria-label="Rapports budgétaires" className="mb-3">
         {TABS.map(([v, l]) => (
-          <button key={v} role="tab" aria-selected={tab === v} onClick={() => setParams({ tab: v })}
-            className={cn("px-3 py-2 text-xs border-b-2 -mb-px whitespace-nowrap", tab === v ? "border-primary text-primary font-medium" : "border-transparent text-muted-foreground hover:text-foreground")}>{l}</button>))}
-      </div>
+          <TabsTrigger key={v} value={v} className="gap-1.5">{l}</TabsTrigger>))}
+      </TabsList>
+        <TabsContent value={tab}>
       {status.error && <p className="text-xs text-destructive mb-3" role="alert">{(status.error as Error).message}</p>}
       {tab === "compare" ? <CompareReport year={year} canExport={canExport} />
         : status.isPending && validYear ? <Loader2 className="w-4 h-4 animate-spin" />
@@ -84,6 +88,8 @@ export default function BudgetReporting() {
         : tab === "lines" ? <LinesReport rows={rows} nature={nature} year={year} canExport={canExport} />
         : tab === "sections" ? <SectionsReport rows={rows} nature={nature} year={year} canExport={canExport} />
         : <MonthlyReport rows={rows} nature={nature} year={year} canExport={canExport} />}
+      </TabsContent>
+      </Tabs>
     </PageShell>
   );
 }
@@ -104,7 +110,7 @@ function LinesReport({ rows, nature, year, canExport }: { rows: BudgetStatusRow[
     <div className="space-y-3">
       <div className="flex justify-end"><ReportActions canExport={canExport} title={`Budget / réalisé ${year} — ${NATURE_LABEL[nature]}`} filename={`budget-realise-${year}-${nature}`} rows={data} columns={cols} /></div>
       <div className="card-elevated overflow-x-auto">
-        <table className="w-full text-xs" data-testid="report-lines">
+        <Table aria-label="Budget et réalisé par ligne" className="w-full text-xs min-w-[40rem]" data-testid="report-lines">
           <thead><tr className="bg-muted/30 text-muted-foreground">{cols.map((c) => <th key={c.key} className={cn("p-2", c.num || c.key === "taux" ? "text-right" : "text-left")}>{c.header}</th>)}</tr></thead>
           <tbody>
             {shown.map((r, i) => (
@@ -117,7 +123,7 @@ function LinesReport({ rows, nature, year, canExport }: { rows: BudgetStatusRow[
               {!rev && <><td className="p-2 text-right tabular-nums">{fmt(t.precommitted)}</td><td className="p-2 text-right tabular-nums">{fmt(t.committed)}</td></>}
               <td className="p-2 text-right tabular-nums">{fmt(t.actual)}</td><td className="p-2 text-right tabular-nums">{fmt(rev ? t.actual - t.planned : t.available)}</td><td /></tr>
           </tbody>
-        </table>
+        </Table>
       </div>
       <p className="text-[11px] text-muted-foreground">Lignes en gris : couvertes par une ligne plus large (compte parent ou budget général), hors du total.</p>
     </div>
@@ -135,7 +141,7 @@ function SectionsReport({ rows, nature, year, canExport }: { rows: BudgetStatusR
     <div className="space-y-3">
       <div className="flex justify-end"><ReportActions canExport={canExport} title={`Budget par section ${year} — ${NATURE_LABEL[nature]}`} filename={`budget-sections-${year}-${nature}`} rows={data} columns={cols} /></div>
       <div className="card-elevated overflow-x-auto">
-        <table className="w-full text-xs" data-testid="report-sections">
+        <Table aria-label="Budget et réalisé par section" className="w-full text-xs min-w-[40rem]" data-testid="report-sections">
           <thead><tr className="bg-muted/30 text-muted-foreground">{cols.map((c) => <th key={c.key} className={cn("p-2", c.key === "section" ? "text-left" : "text-right")}>{c.header}</th>)}</tr></thead>
           <tbody>
             {data.length === 0 && <tr><td colSpan={cols.length} className="p-4 text-center text-muted-foreground">Aucune ligne de budget sur une section analytique.</td></tr>}
@@ -145,7 +151,7 @@ function SectionsReport({ rows, nature, year, canExport }: { rows: BudgetStatusR
                   {c.num ? fmt(Number(d[c.key])) : c.key === "taux" ? (d.taux === "" ? "—" : `${d.taux} %`) : String(d[c.key])}</td>)}
               </tr>))}
           </tbody>
-        </table>
+        </Table>
       </div>
     </div>
   );
@@ -184,14 +190,14 @@ function MonthlyReport({ rows, nature, year, canExport }: { rows: BudgetStatusRo
         </ResponsiveContainer>
       </div>
       <div className="card-elevated overflow-x-auto">
-        <table className="w-full text-xs" data-testid="report-monthly">
+        <Table aria-label="Suivi budgétaire mensuel" className="w-full text-xs min-w-[40rem]" data-testid="report-monthly">
           <thead><tr className="bg-muted/30 text-muted-foreground">{cols.map((c) => <th key={c.key} className={cn("p-2", c.num ? "text-right" : "text-left")}>{c.header}</th>)}</tr></thead>
           <tbody>{data.map((d, i) => (
             <tr key={d.mois} data-testid="report-month" className="border-t border-border/50">
               {cols.map((c) => <td key={c.key} className={cn("p-2", c.num && "text-right tabular-nums", c.key === "ecart" && d.ecart < 0 && "text-destructive")}>
                 {c.num ? (series[i].actual == null && (c.key === "realise" || c.key === "ecart" || c.key === "cumulRealise") ? "—" : fmt(Number(d[c.key]))) : String(d[c.key])}</td>)}
             </tr>))}</tbody>
-        </table>
+        </Table>
       </div>
     </div>
   );
@@ -228,7 +234,7 @@ function CompareReport({ year, canExport }: { year: string; canExport: boolean }
       {q.error && <p className="text-xs text-destructive" role="alert">{(q.error as Error).message}</p>}
       {!a || !b ? <p className="text-xs text-muted-foreground">Choisissez deux sources.</p> : q.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : (
         <div className="card-elevated overflow-x-auto">
-          <table className="w-full text-xs" data-testid="report-compare">
+          <Table aria-label="Comparaison des budgets et prévisions" className="w-full text-xs min-w-[40rem]" data-testid="report-compare">
             <thead><tr className="bg-muted/30 text-muted-foreground">{cols.map((c) => <th key={c.key} className={cn("p-2", c.num || c.key === "pct" ? "text-right" : "text-left")}>{c.header}</th>)}</tr></thead>
             <tbody>
               {data.length === 0 && <tr><td colSpan={cols.length} className="p-4 text-center text-muted-foreground">Aucune ligne.</td></tr>}
@@ -238,7 +244,7 @@ function CompareReport({ year, canExport }: { year: string; canExport: boolean }
                     {c.num ? fmt(Number(d[c.key])) : c.key === "pct" ? (d.pct === "" ? "—" : `${d.pct} %`) : String(d[c.key])}</td>)}
                 </tr>))}
             </tbody>
-          </table>
+          </Table>
         </div>)}
     </div>
   );

@@ -1,3 +1,6 @@
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Table } from "@/components/ui/table";
+import { PageHeader } from "@/components/PageHeader";
 import { useSearchParams } from "react-router-dom";
 import { Loader2 } from "lucide-react";
 import { PageShell } from "@/components/PageShell";
@@ -34,17 +37,17 @@ export default function ChartFrameworks() {
     <PageShell>
       <Breadcrumb items={[{ label: "Comptabilité", href: "/journal" }, { label: "Grand livre", href: "/journal" }, { label: "Plans et référentiels" }]} />
       <GuidanceBanner message="Référentiels comptables applicables (SYSCOHADA, PCG…) et règles de qualité du plan comptable de la société. Les référentiels sont fournis par la plateforme ; la société choisit quelles règles s'appliquent et avec quelle gravité." />
-      <div>
-        <h1 className="text-lg font-semibold text-foreground">Plans et référentiels</h1>
-        <p className="text-xs text-muted-foreground">Référentiel du plan opérationnel, versions, règles de contrôle</p>
-      </div>
-      <div className="flex gap-1 border-b border-border" role="tablist">
+      <PageHeader title="Plans et référentiels" description={<p className="text-xs text-muted-foreground">Référentiel du plan opérationnel, versions, règles de contrôle</p>} />
+      <Tabs value={tab} onValueChange={(value) => setParams({ tab: value })} className="min-w-0 space-y-4">
+      <TabsList aria-label="Vues du module" className="flex gap-1 border-b border-border max-w-full overflow-x-auto" role="tablist">
         {TABS.map(([v, l]) => (
-          <button key={v} role="tab" aria-selected={tab === v} onClick={() => setParams({ tab: v })}
-            className={cn("px-3 py-2 text-xs border-b-2 -mb-px", tab === v ? "border-primary text-primary font-medium" : "border-transparent text-muted-foreground hover:text-foreground")}>{l}</button>
+          <TabsTrigger value={v} key={v}
+            className={cn("px-3 py-2 text-xs border-b-2 -mb-px", tab === v ? "border-primary text-primary font-medium" : "border-transparent text-muted-foreground hover:text-foreground")}>{l}</TabsTrigger>
         ))}
-      </div>
-      {tab === "frameworks" ? <FrameworksTab /> : tab === "rules" ? <RulesTab /> : tab === "import" ? <ChartImport /> : tab === "mappings" ? <ChartMappings /> : <ChartMigration />}
+      </TabsList>
+      <TabsContent value={tab}>{tab === "frameworks" ? <FrameworksTab /> : tab === "rules" ? <RulesTab /> : tab === "import" ? <ChartImport /> : tab === "mappings" ? <ChartMappings /> : <ChartMigration />}</TabsContent>
+
+      </Tabs>
     </PageShell>
   );
 }
@@ -64,7 +67,7 @@ function FrameworksTab() {
         <p className="text-muted-foreground">Changer de référentiel est une migration comptable (correspondances validées, reclassement par OD), pas un paramètre.</p>
       </div>
       <div className="card-elevated overflow-x-auto">
-        <table className="w-full text-xs" data-testid="frameworks-table">
+        <Table aria-label="Chart Frameworks" className="w-full text-xs" data-testid="frameworks-table">
           <thead><tr className="bg-muted/30 text-muted-foreground">
             <th className="text-left p-2">Référentiel</th><th className="text-left">Nature</th><th className="text-left">Pays / zone</th>
             <th className="text-left">Versions</th><th className="text-right">Comptes de référence</th><th className="text-left pl-3">Validation</th>
@@ -86,7 +89,7 @@ function FrameworksTab() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </Table>
       </div>
     </div>
   );
@@ -105,7 +108,7 @@ function RulesTab() {
     <div className="space-y-2">
       {!canEdit && <p className="text-[11px] text-muted-foreground">Lecture seule : le droit « Administrer les plans comptables et les attributs de compte » est requis.</p>}
       <div className="card-elevated overflow-x-auto">
-        <table className="w-full text-xs" data-testid="quality-rules">
+        <Table aria-label="Chart Frameworks" className="w-full text-xs" data-testid="quality-rules">
           <thead><tr className="bg-muted/30 text-muted-foreground">
             <th className="text-left p-2">Règle</th><th className="text-left">Gravité du référentiel</th><th className="text-left">Actif</th>
             <th className="text-left">Gravité pour la société</th><th />
@@ -132,7 +135,7 @@ function RulesTab() {
               );
             })}
           </tbody>
-        </table>
+        </Table>
       </div>
       <p className="text-[11px] text-muted-foreground">Une règle désactivée n'est plus contrôlée dans « Contrôle du plan comptable ». Le format des codes n'est imposé à la saisie que s'il est actif en gravité « Erreur ».</p>
     </div>

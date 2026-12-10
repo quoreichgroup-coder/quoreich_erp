@@ -1,6 +1,7 @@
+import { downloadDocumentPreview } from "../fixtures/document-preview";
 import { test, expect, type Download } from "@playwright/test";
 import { readFile } from "node:fs/promises";
-import { identifiants, RUN, surveiller, dernierToast } from "./outils";
+import { identifiants, RUN, surveiller, dernierToast, confirmerAction } from "./outils";
 import { creerClient, assurerPlanComptable } from "./actions";
 import { ligne } from "./champs";
 
@@ -107,14 +108,14 @@ test("CRM et ventes : opportunité, devis, commande, références et exports", a
   obs.etape("détail du devis : lignes, pied, export et impression");
   await quoteRow.click();
   const vue = page.getByRole("dialog", { name: `Devis ${numeroDevis}` });
-  await expect(vue.getByRole("region", { name: "Lignes" }), "modification enregistrée").toContainText("Frais de dossier et déplacement");
-  await expect(vue.getByRole("region", { name: "Lignes" })).toContainText("10 %");
-  await expect(vue.getByRole("region", { name: "Pied" })).toContainText("125 000");
+  await expect(vue.getByRole("region", { name: "Lignes", exact: true }), "modification enregistrée").toContainText("Frais de dossier et déplacement");
+  await expect(vue.getByRole("region", { name: "Lignes", exact: true })).toContainText("10 %");
+  await expect(vue.getByRole("region", { name: "Pied", exact: true })).toContainText("125 000");
   const devisCsv = page.waitForEvent("download");
-  await vue.getByTestId("btn-document-csv").click();
+  await vue.getByRole("button", { name: "Exporter", exact: true }).click();
+  await page.getByTestId("btn-document-csv").click();
   expect((await devisCsv).suggestedFilename()).toMatch(/^devis-.*\.csv$/);
-  const devisPdf = page.waitForEvent("download");
-  await vue.getByTestId("btn-document-pdf").click();
+  const devisPdf = downloadDocumentPreview(page, vue.getByTestId("btn-document-pdf")); // fichier du lien « Télécharger le PDF », pas celui du cadre d\'aperçu
   await verifierPdf(await devisPdf, /^devis-.*\.pdf$/);
   await page.keyboard.press("Escape");
   await expect(vue).toBeHidden();
@@ -133,7 +134,7 @@ test("CRM et ventes : opportunité, devis, commande, références et exports", a
   await expect(dialog.getByLabel("Quantité à commander ligne 1")).toHaveValue("2");
   await dialog.getByRole("button", { name: "Créer" }).click();
   await expect(dialog).toBeHidden();
-  await page.getByRole("tab", { name: /Sales Orders/ }).click();
+  await page.getByRole("tab", { name: /^Commandes/ }).click();
   const orderRow = page.getByRole("row").filter({ hasText: client });
   await expect(orderRow).toContainText(/SO-(?:\d{4}-)?\d{4,5}/);
   obs.etape("confirmer la commande de vente");
@@ -142,7 +143,7 @@ test("CRM et ventes : opportunité, devis, commande, références et exports", a
   await page.getByRole("alertdialog").getByRole("button", { name: "Confirmer", exact: true }).click();
   const confirmResult = await confirmResponse;
   expect(confirmResult.ok(), await confirmResult.text()).toBeTruthy();
-  await expect(orderRow, JSON.stringify(obs.incidents, null, 1)).toContainText("confirmed");
+  await expect(orderRow, JSON.stringify(obs.incidents, null, 1)).toContainText("Confirmée");
   const orderCsv = page.waitForEvent("download");
   await page.getByRole("button", { name: /Exporter l'onglet orders en CSV/ }).click();
   await verifierCsv(await orderCsv, /orders-.*\.csv/, client);
@@ -152,14 +153,15 @@ test("CRM et ventes : opportunité, devis, commande, références et exports", a
   await orderRow.getByRole("button", { name: "Livrer" }).click();
   dialog = page.getByRole("dialog");
   // Commande issue du devis : deux lignes ; la livraison propose le reste à livrer de chacune.
-  await expect(dialog.locator('input[type="number"]')).toHaveCount(2);
+  await expect(dialog.locator('input[id^="deliver-qty-"]')).toHaveCount(2);
   await dialog.getByRole("button", { name: "Livrer" }).click();
   await expect(dialog).toBeHidden();
-  await page.getByRole("tab", { name: /Deliveries/ }).click();
+  await page.getByRole("tab", { name: /^Livraisons/ }).click();
   const deliveryRow = page.getByRole("row").filter({ hasText: client });
   await expect(deliveryRow).toContainText(client);
-  await expect(deliveryRow).toContainText("completed");
-  await expect(deliveryRow).toContainText("Facturé");
+  await expect(deliveryRow).toContainText("Terminée");
+  // Livraison facturée : un lien mène à sa facture (pièces chaînées, bandeau « Prochaine étape »).
+  await expect(deliveryRow.getByRole("link", { name: "Ouvrir la facture" })).toBeVisible();
   const deliveryCsv = page.waitForEvent("download");
   await page.getByRole("button", { name: /Exporter l'onglet deliveries en CSV/ }).click();
   await verifierCsv(await deliveryCsv, /deliveries-.*\.csv/, client);
@@ -177,12 +179,12 @@ test("CRM et ventes : opportunité, devis, commande, références et exports", a
   await expect(brouillon).toContainText("125");
   await brouillon.click();
   const panneau = page.getByRole("dialog", { name: /^Facture BROUILLON-/ });
-  const zone = panneau.getByRole("region", { name: "Brouillon" });
+  const zone = panneau.getByRole("region", { name: "Brouillon", exact: true });
   await expect(zone.getByLabel("Code TVA ligne 1")).toBeVisible();
-  await expect(panneau.getByRole("region", { name: "Lignes" }), "lignes reprises avec leur remise").toContainText("10 %");
-  await expect(panneau.getByRole("region", { name: "Pied" })).toContainText("125 000");
-  page.once("dialog", (d) => d.accept());
-  await zone.getByRole("button", { name: "Émettre" }).click();
+  await expect(panneau.getByRole("region", { name: "Lignes", exact: true }), "lignes reprises avec leur remise").toContainText("10 %");
+  await expect(panneau.getByRole("region", { name: "Pied", exact: true })).toContainText("125 000");
+  await zone.getByRole("button", { name: "Émettre la facture" }).click();
+  await confirmerAction(page);
   testInfo.annotations.push({ type: "émission", description: await dernierToast(page) });
   await expect(panneau).toBeHidden();
   await expect(ligne(page, client)).toContainText("Émise");
@@ -193,7 +195,7 @@ test("CRM et ventes : opportunité, devis, commande, références et exports", a
   // V50 : retour client sur la livraison facturée → avoir lié, imputé sur la facture.
   obs.etape("retour client sur la livraison : avoir lié");
   await page.goto("/sales/transactions");
-  await page.getByRole("tab", { name: /Deliveries/ }).click();
+  await page.getByRole("tab", { name: /^Livraisons/ }).click();
   await page.getByRole("row").filter({ hasText: client }).getByRole("button", { name: "Retour" }).click();
   const retour = page.getByRole("dialog", { name: /Retour client sur la livraison/ });
   await retour.getByLabel("Motif (obligatoire)").fill("Prestation partiellement refusée");
@@ -208,9 +210,8 @@ test("CRM et ventes : opportunité, devis, commande, références et exports", a
   await expect(ligneRetour, "numéro de l'avoir lié").toContainText(/(CN|AV)-\d{4}-\d{4}/);
   await ligneRetour.click();
   const vueRetour = page.getByRole("dialog", { name: /^Retour RET-/ });
-  await expect(vueRetour.getByRole("region", { name: "Lignes" })).not.toContainText("Aucune ligne");
-  const retourPdf = page.waitForEvent("download");
-  await vueRetour.getByTestId("btn-document-pdf").click();
+  await expect(vueRetour.getByRole("region", { name: "Lignes", exact: true })).not.toContainText("Aucune ligne");
+  const retourPdf = downloadDocumentPreview(page, vueRetour.getByTestId("btn-document-pdf")); // fichier du lien « Télécharger le PDF », pas celui du cadre d\'aperçu
   await verifierPdf(await retourPdf, /^retour-.*\.pdf$/);
   await page.keyboard.press("Escape");
 

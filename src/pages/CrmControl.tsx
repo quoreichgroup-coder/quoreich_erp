@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/PageHeader";
 import { useState } from "react";
 import { PageShell } from "@/components/PageShell";
 import { Breadcrumb } from "@/components/Breadcrumb";
@@ -28,7 +29,7 @@ export default function CrmControl() {
         <div className="space-y-3">
           <Breadcrumb items={[{ label: "CRM", href: "/crm" }, { label: "Contrôle" }]} />
           <Card><CardContent className="py-6 text-center text-xs text-muted-foreground">
-            <ShieldAlert className="w-5 h-5 mx-auto mb-2 text-amber-500" />
+            <ShieldAlert className="w-5 h-5 mx-auto mb-2 text-warning" />
             Accès réservé aux rôles « Auditeur CRM » et « Administrateur CRM ».
           </CardContent></Card>
         </div>
@@ -153,7 +154,8 @@ export default function CrmControl() {
     <PageShell>
       <div className="space-y-3">
         <Breadcrumb items={[{ label: "CRM", href: "/crm" }, { label: "Contrôle" }]} />
-        <GuidanceBanner
+        <PageHeader title="Contrôle & Audit CRM" />
+      <GuidanceBanner
           title="Contrôle & Audit CRM"
           description="Historique des attributions de rôles, changements d'étape et assignations. Exports CSV/PDF gated par export + view_sensitive."
         />
@@ -172,7 +174,7 @@ export default function CrmControl() {
               </CardHeader>
               <CardContent>
                 <div className="overflow-x-auto">
-                <Table className="min-w-[640px]">
+                <Table aria-label="Journal d'audit des rôles CRM" className="min-w-[640px]">
                   <TableHeader>
                     <TableRow>
                       <TableHead className="text-[11px]">Date</TableHead>
@@ -217,7 +219,7 @@ export default function CrmControl() {
               </CardHeader>
               <CardContent>
                 <div className="overflow-x-auto">
-                <Table className="min-w-[640px]">
+                <Table aria-label="Changements d'étape et assignations" className="min-w-[640px]">
                   <TableHeader>
                     <TableRow>
                       <TableHead className="text-[11px]">Date</TableHead>

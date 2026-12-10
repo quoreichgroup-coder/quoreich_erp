@@ -1,3 +1,5 @@
+import { Table } from "@/components/ui/table";
+import { PageHeader } from "@/components/PageHeader";
 import { useMemo } from "react";
 import { PageShell } from "@/components/PageShell";
 import { Breadcrumb } from "@/components/Breadcrumb";
@@ -20,8 +22,8 @@ const BUCKET_LABEL: Record<string, string> = {
 function bucketColor(bucket: string, amount: number) {
   if (amount === 0) return "";
   if (bucket === "current") return "bg-success/10 text-success";
-  if (bucket === "1-30") return "bg-amber-50 text-amber-700";
-  if (bucket === "31-60") return "bg-amber-100 text-amber-800";
+  if (bucket === "1-30") return "bg-warning/10 text-warning";
+  if (bucket === "31-60") return "bg-warning/10 text-warning";
   if (bucket === "61-90") return "bg-destructive/10 text-destructive";
   return "bg-destructive/20 text-destructive font-semibold";
 }
@@ -61,7 +63,7 @@ export default function ARAgingAnalysis() {
   const cards = [
     { label: "Total créances ouvertes", value: fmtCurrency(grandTotal), icon: TrendingUp, color: "text-primary" },
     { label: "Créances en retard", value: fmtCurrency(overdueTotal), icon: AlertTriangle, color: "text-destructive" },
-    { label: "Retard moyen", value: `${avgDaysOverdue} j`, icon: Clock, color: "text-amber-600" },
+    { label: "Retard moyen", value: `${avgDaysOverdue} j`, icon: Clock, color: "text-warning" },
     { label: "Taux non échu", value: `${collectionRate}%`, icon: CheckCircle, color: "text-success" },
   ];
 
@@ -69,17 +71,14 @@ export default function ARAgingAnalysis() {
     <PageShell>
       <Breadcrumb items={[{ label: "Finance", href: "/" }, { label: "Comptes clients", href: "/receivables" }, { label: "Balance âgée" }]} />
 
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-semibold text-foreground">Balance âgée clients</h1>
-          <p className="text-xs text-muted-foreground mt-0.5">Balance âgée client (calcul DB en temps réel)</p>
-        </div>
+      <div className="flex flex-wrap items-center justify-between">
+        <PageHeader title="Balance âgée clients" description={<p className="text-xs text-muted-foreground mt-0.5">Balance âgée client (calcul DB en temps réel)</p>} />
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {cards.map(card => (
           <div key={card.label} className="card-elevated p-4">
-            <div className="flex items-center justify-between mb-2">
+            <div className="flex flex-wrap items-center justify-between mb-2">
               <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium">{card.label}</p>
               <card.icon className={cn("w-4 h-4", card.color)} />
             </div>
@@ -90,7 +89,7 @@ export default function ARAgingAnalysis() {
 
       <div className="card-elevated overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="data-table">
+          <Table aria-label="ARAging Analysis" className="data-table">
             <thead>
               <tr>
                 <th>Client</th>
@@ -128,7 +127,7 @@ export default function ARAgingAnalysis() {
                 </tr>
               </tfoot>
             )}
-          </table>
+          </Table>
         </div>
       </div>
     </PageShell>

@@ -1,14 +1,17 @@
-import { useState, useMemo, useCallback } from "react";
+import { PageHeader } from "@/components/PageHeader";
+import { useState, useMemo, useCallback, useRef } from "react";
+import { InventoryItemsImportDialog } from "@/components/InventoryItemsImportDialog";
 import Papa from "papaparse";
 import { PageShell } from "@/components/PageShell";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Progress } from "@/components/ui/progress";
-import { useToast } from "@/hooks/use-toast";
+import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { apiPost, isApiEnabled } from "@/api/client";
 import { IMPORT_TEMPLATES, buildCsvTemplate, type ImportEntity } from "@/lib/import-templates";
@@ -16,6 +19,7 @@ import { Upload, Download, CheckCircle2, AlertTriangle, FileSpreadsheet, ArrowRi
 
 type Step = 1 | 2 | 3;
 type Row = Record<string, string>;
+type NumberFormat = "fr" | "en";
 
 interface ImportResult {
   success: boolean;
@@ -26,15 +30,17 @@ interface ImportResult {
 }
 
 export default function DataImport() {
-  const { toast } = useToast();
   const [step, setStep] = useState<Step>(1);
   const [entity, setEntity] = useState<ImportEntity>("customers");
+  const [numberFormat, setNumberFormat] = useState<NumberFormat>("fr");
   const [fileName, setFileName] = useState<string>("");
   const [rows, setRows] = useState<Row[]>([]);
   const [headers, setHeaders] = useState<string[]>([]);
   const [mapping, setMapping] = useState<Record<string, string>>({});
   const [importing, setImporting] = useState(false);
   const [result, setResult] = useState<ImportResult | null>(null);
+  const importArticlesTrigger = useRef<HTMLButtonElement>(null);
+  const [importArticles, setImportArticles] = useState<"unused" | "open" | "closed">("unused");
 
   const template = IMPORT_TEMPLATES[entity];
   const targetFields = useMemo(() => [...template.required, ...template.optional], [template]);
@@ -52,6 +58,7 @@ export default function DataImport() {
 
   const handleFile = useCallback(
     (file: File) => {
+      if (entity === "items") return;
       setFileName(file.name);
       Papa.parse<Row>(file, {
         header: true,
@@ -71,15 +78,11 @@ export default function DataImport() {
           setStep(2);
         },
         error: (err) => {
-          toast({
-            title: "Erreur de lecture du fichier",
-            description: err.message,
-            variant: "destructive",
-          });
+          toast.error("Erreur de lecture du fichier", { description: err.message });
         },
       });
     },
-    [targetFields, toast],
+    [entity, targetFields, toast],
   );
 
   const onDrop = (e: React.DragEvent) => {
@@ -102,12 +105,9 @@ export default function DataImport() {
   const missingRequired = template.required.filter((f) => !mapping[f]);
 
   const handleImport = async () => {
+    if (entity === "items") return;
     if (missingRequired.length) {
-      toast({
-        title: "Mapping incomplet",
-        description: `Champs requis manquants: ${missingRequired.join(", ")}`,
-        variant: "destructive",
-      });
+      toast.error("Mapping incomplet", { description: `Champs requis manquants: ${missingRequired.join(", ")}` });
       return;
     }
     setImporting(true);
@@ -121,22 +121,16 @@ export default function DataImport() {
         return out;
       });
 
+      const payload = { entity, rows: payloadRows, number_format: numberFormat };
       const { data, error } = isApiEnabled()
-        ? { data: await apiPost<ImportResult>("/api/v1/import", { entity, rows: payloadRows }), error: null }
-        : await supabase.functions.invoke("import-data", { body: { entity, rows: payloadRows } });
+        ? { data: await apiPost<ImportResult>("/api/v1/import", payload), error: null }
+        : await supabase.functions.invoke("import-data", { body: payload });
       if (error) throw error;
       setResult(data as ImportResult);
       setStep(3);
-      toast({
-        title: "Import terminé",
-        description: `${(data as ImportResult).inserted} ligne(s) insérée(s)`,
-      });
+      toast.success("Import terminé", { description: `${(data as ImportResult).inserted} ligne(s) insérée(s)` });
     } catch (e) {
-      toast({
-        title: "Erreur d'import",
-        description: (e as Error).message,
-        variant: "destructive",
-      });
+      toast.error("Erreur d'import", { description: (e as Error).message });
     } finally {
       setImporting(false);
     }
@@ -148,19 +142,20 @@ export default function DataImport() {
     setRows([]);
     setHeaders([]);
     setMapping({});
+    setNumberFormat("fr");
     setResult(null);
   };
 
   return (
     <PageShell>
       <div className="space-y-1">
-        <h1 className="text-2xl font-semibold">Import de données</h1>
+        <PageHeader className="mb-4" title={<>Import de données</>} />
         <p className="text-sm text-muted-foreground">
           Migrez vos données depuis Excel/CSV en 3 étapes simples.
         </p>
       </div>
       {/* Stepper */}
-      <div className="flex items-center justify-center gap-4 mb-6">
+      <div className="mb-6 flex flex-wrap items-center justify-center gap-3" aria-label="Étapes d’importation">
         {[1, 2, 3].map((s) => (
           <div key={s} className="flex items-center gap-2">
             <div
@@ -184,14 +179,14 @@ export default function DataImport() {
           <CardHeader>
             <CardTitle>Étape 1 — Sélection et upload</CardTitle>
             <CardDescription>
-              Choisissez le type de données puis téléchargez le modèle ou déposez votre fichier CSV.
+              Choisissez le type de données pour ouvrir le parcours correspondant.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="grid gap-2 max-w-sm">
-              <label className="text-sm font-medium">Type de données</label>
+              <label htmlFor="import-entity" className="text-sm font-medium">Type de données</label>
               <Select value={entity} onValueChange={(v) => setEntity(v as ImportEntity)}>
-                <SelectTrigger>
+                <SelectTrigger id="import-entity">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -205,43 +200,51 @@ export default function DataImport() {
               <p className="text-xs text-muted-foreground">{template.description}</p>
             </div>
 
-            <div className="flex flex-wrap gap-2">
-              <Button variant="outline" onClick={handleDownloadTemplate}>
-                <Download className="w-4 h-4 mr-2" />
-                Télécharger le modèle CSV
+            {entity === "items" ? (
+              <Button ref={importArticlesTrigger} onClick={() => setImportArticles("open")}>
+                <Upload className="mr-2 size-4" aria-hidden /> Importer des articles
               </Button>
-              <div className="flex flex-wrap gap-1">
-                {template.required.map((f) => (
-                  <Badge key={f} variant="secondary">
-                    {f} *
-                  </Badge>
-                ))}
+            ) : <>
+              <div className="flex flex-wrap gap-2">
+                <Button variant="outline" onClick={handleDownloadTemplate}>
+                  <Download className="w-4 h-4 mr-2" />
+                  Télécharger le modèle CSV
+                </Button>
+                <div className="flex flex-wrap gap-1">
+                  {template.required.map((f) => (
+                    <Badge key={f} variant="secondary">
+                      {f} *
+                    </Badge>
+                  ))}
+                </div>
               </div>
-            </div>
 
-            <div
-              onDrop={onDrop}
-              onDragOver={(e) => e.preventDefault()}
-              className="border-2 border-dashed border-border rounded-lg p-10 text-center hover:border-primary transition-colors cursor-pointer"
-              onClick={() => document.getElementById("file-input")?.click()}
-            >
-              <FileSpreadsheet className="w-12 h-12 mx-auto text-muted-foreground mb-3" />
-              <p className="font-medium mb-1">Glissez-déposez votre fichier CSV ici</p>
-              <p className="text-sm text-muted-foreground">ou cliquez pour parcourir</p>
-              <input
-                id="file-input"
-                type="file"
-                accept=".csv,text/csv"
-                className="hidden"
-                onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  if (f) handleFile(f);
-                }}
-              />
-            </div>
+              <div
+                onDrop={onDrop}
+                onDragOver={(e) => e.preventDefault()}
+                className="border-2 border-dashed border-border rounded-lg p-10 text-center hover:border-primary transition-colors cursor-pointer"
+                onClick={() => document.getElementById("file-input")?.click()}
+              >
+                <FileSpreadsheet className="w-12 h-12 mx-auto text-muted-foreground mb-3" />
+                <p className="font-medium mb-1">Glissez-déposez votre fichier CSV ici</p>
+                <p className="text-sm text-muted-foreground">ou cliquez pour parcourir</p>
+                <input
+                  id="file-input"
+                  type="file"
+                  accept=".csv,text/csv"
+                  className="hidden"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) handleFile(f);
+                  }}
+                />
+              </div>
+            </>}
           </CardContent>
         </Card>
       )}
+      {importArticles !== "unused" && <InventoryItemsImportDialog open={importArticles === "open"}
+        onClose={() => setImportArticles("closed")} returnFocusRef={importArticlesTrigger} />}
 
       {/* STEP 2 */}
       {step === 2 && (
@@ -254,6 +257,18 @@ export default function DataImport() {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-6">
+            <div className="grid max-w-sm gap-2">
+              <Label htmlFor="import-number-format">Format des nombres</Label>
+              <Select value={numberFormat} onValueChange={(value) => setNumberFormat(value as NumberFormat)} disabled={importing}>
+                <SelectTrigger id="import-number-format">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="fr">Français (1 234,50)</SelectItem>
+                  <SelectItem value="en">Anglais (1,234.50)</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
             {missingRequired.length > 0 && (
               <Alert variant="destructive">
                 <AlertTriangle className="w-4 h-4" />
@@ -286,7 +301,7 @@ export default function DataImport() {
                         })
                       }
                     >
-                      <SelectTrigger className="flex-1">
+                      <SelectTrigger aria-label={`Colonne source pour ${tf}`} className="flex-1">
                         <SelectValue placeholder="— Ignorer —" />
                       </SelectTrigger>
                       <SelectContent>
@@ -306,7 +321,7 @@ export default function DataImport() {
             <div>
               <h4 className="text-sm font-semibold mb-2">Aperçu (5 premières lignes)</h4>
               <div className="border rounded-lg overflow-x-auto">
-                <Table>
+                <Table aria-label="Aperçu des données à importer">
                   <TableHeader>
                     <TableRow>
                       {targetFields.map((tf) => (
@@ -329,7 +344,7 @@ export default function DataImport() {
               </div>
             </div>
 
-            <div className="flex justify-between">
+            <div className="flex justify-between flex-wrap gap-3">
               <Button variant="outline" onClick={reset}>
                 <ArrowLeft className="w-4 h-4 mr-2" />
                 Recommencer
@@ -371,7 +386,7 @@ export default function DataImport() {
               <div>
                 <h4 className="text-sm font-semibold mb-2">Erreurs détaillées</h4>
                 <div className="border rounded-lg max-h-64 overflow-y-auto">
-                  <Table>
+                  <Table aria-label="Résultats de l’import">
                     <TableHeader>
                       <TableRow>
                         <TableHead className="w-20">Ligne</TableHead>

@@ -6,20 +6,23 @@ test.skip(!identifiants() || !identifiants("approbateur"), "identifiants des com
 
 test("service : commande liée au catalogue, modification, réception à 30 % puis 100 % sans stock", async ({ page, browser }, testInfo) => {
   const obs = surveiller(page);
-  const code = `SVC-${RUN}`, name = `Maintenance ${RUN}`, supplier = `Prestataire ${RUN}`;
+  const name = `Maintenance ${RUN}`, supplier = `Prestataire ${RUN}`;
   obs.etape("service au catalogue");
   await page.goto("/inventory/master-data");
   await verifierSocieteE2E(page);
   await page.getByRole("button", { name: "Nouvel article" }).click();
   let d = page.getByRole("dialog");
-  await d.getByLabel("Code article").fill(code);
   await d.getByLabel("Libellé").fill(name);
-  await d.getByLabel("Type d'article").selectOption("service");
+  await d.getByLabel(/^Type d.article$/).selectOption("service");
+  // L'unité est obligatoire depuis le catalogue Stocks : la première unité de la société suffit.
+  const unite = d.getByLabel("Unité", { exact: true });
+  await expect(unite.locator("option")).not.toHaveCount(1);
+  await unite.selectOption({ index: 1 });
   await expect(d.getByLabel("Seuil de réapprovisionnement")).toHaveCount(0);
   await d.getByRole("button", { name: "Enregistrer" }).click();
   await expect(d).toBeHidden();
-  await page.getByPlaceholder("Code, libellé, catégorie…").fill(code);
-  await expect(page.getByTestId("item-row").filter({ hasText: code })).toContainText("Service");
+  await page.getByPlaceholder("Code, libellé, catégorie…").fill(name);
+  await expect(page.getByTestId("item-row").filter({ hasText: name })).toContainText("Service");
 
   obs.etape("commande et référence conservée après modification");
   await creerFournisseur(page, supplier);
@@ -28,7 +31,7 @@ test("service : commande liée au catalogue, modification, réception à 30 % pu
   await page.getByRole("button", { name: /Nouvelle commande/i }).click();
   d = page.getByRole("dialog");
   await d.getByLabel("Fournisseur").selectOption({ label: supplier });
-  const item = await d.getByLabel("Article ligne 1").locator("option").filter({ hasText: code }).getAttribute("value");
+  const item = await d.getByLabel("Article ligne 1").locator("option").filter({ hasText: name }).getAttribute("value");
   await d.getByLabel("Article ligne 1").selectOption(item!);
   await expect(d.getByLabel("Libellé ligne 1")).toHaveValue(name);
   await d.getByLabel("Prix unitaire ligne 1").fill("1200000");
@@ -57,7 +60,7 @@ test("service : commande liée au catalogue, modification, réception à 30 % pu
 
     obs.etape("service fait par un tiers");
     await page.goto("/procurement/settings");
-    await page.getByRole("button", { name: "Contrôles et suivi" }).click();
+    await page.getByRole("tab", { name: "Contrôles et suivi" }).click();
     const setting = page.getByRole("switch", { name: "Service fait attesté par une autre personne" });
     await expect(setting).toBeVisible();
     previousSecond = (await setting.getAttribute("aria-checked")) === "true";
@@ -81,16 +84,16 @@ test("service : commande liée au catalogue, modification, réception à 30 % pu
 
     obs.etape("aucun mouvement ni ajustement possible pour le service");
     await page.goto("/inventory/transactions");
-    await expect(page.locator("table")).not.toContainText(code);
+    await expect(page.locator("table")).not.toContainText(name);
     await page.getByRole("button", { name: "Ajustement de stock" }).click();
-    await expect(page.getByRole("dialog").getByLabel("Article").locator("option").filter({ hasText: code })).toHaveCount(0);
+    await expect(page.getByRole("dialog").getByLabel("Article").locator("option").filter({ hasText: name })).toHaveCount(0);
     await page.keyboard.press("Escape");
     await obsOther.joindre(testInfo);
     expect(obsOther.inattendus(), JSON.stringify(obsOther.inattendus())).toEqual([]);
   } finally {
     await ctx.close();
     await page.goto("/procurement/settings");
-    await page.getByRole("button", { name: "Contrôles et suivi" }).click();
+    await page.getByRole("tab", { name: "Contrôles et suivi" }).click();
     const setting = page.getByRole("switch", { name: "Service fait attesté par une autre personne" });
     if ((await setting.getAttribute("aria-checked")) !== String(previousSecond)) await setting.click();
     await page.getByRole("button", { name: "Enregistrer", exact: true }).last().click();

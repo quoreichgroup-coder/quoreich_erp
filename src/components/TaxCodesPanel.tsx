@@ -1,3 +1,4 @@
+import { Table } from "@/components/ui/table";
 import { useState } from "react";
 import { Loader2, Plus, Receipt, ShieldAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -47,7 +48,7 @@ export function TaxCodesPanel() {
       </div>
 
       <div className="overflow-x-auto">
-        <table className="w-full text-xs">
+        <Table aria-label="Codes TVA" className="w-full text-xs">
           <thead>
             <tr className="border-b border-border text-left text-muted-foreground">
               <th className="py-2 pr-3 font-medium">Code</th>
@@ -82,7 +83,7 @@ export function TaxCodesPanel() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </Table>
       </div>
 
       {canEdit ? <NewTaxCodeForm existing={list.map((t) => t.code)} /> : (
@@ -107,11 +108,11 @@ function NewTaxCodeForm({ existing }: { existing: string[] }) {
         e.preventDefault();
         if (ok) create.mutate({ code, name, rate: rateNum }, { onSuccess: () => { setCode(""); setName(""); setRate(""); } });
       }}>
-      <label className="text-xs space-y-1"><span className="text-muted-foreground">Code</span>
+      <label className="block text-xs space-y-1"><span className="text-muted-foreground">Code</span>
         <Input id="new-tax-code" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="TVA18" className="h-8 w-28 font-mono text-xs" /></label>
-      <label className="text-xs space-y-1"><span className="text-muted-foreground">Libellé</span>
+      <label className="block text-xs space-y-1"><span className="text-muted-foreground">Libellé</span>
         <Input id="new-tax-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="TVA 18 %" className="h-8 w-44 text-xs" /></label>
-      <label className="text-xs space-y-1"><span className="text-muted-foreground">Taux (%)</span>
+      <label className="block text-xs space-y-1"><span className="text-muted-foreground">Taux (%)</span>
         <Input id="new-tax-rate" value={rate} onChange={(e) => setRate(e.target.value)} placeholder="18" inputMode="decimal" className="h-8 w-24 text-xs text-right" /></label>
       <Button type="submit" size="sm" className="text-xs gap-1" disabled={!ok || create.isPending} data-testid="btn-create-tax-code">
         <Plus className="w-3.5 h-3.5" /> Créer le code

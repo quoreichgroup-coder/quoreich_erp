@@ -1,5 +1,6 @@
+import { appPrompt, appConfirm } from "@/lib/app-dialogs";
 import { useBudgetControlSettings, useBudgetOverrideDocument } from "@/hooks/use-budget-control";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
@@ -17,12 +18,13 @@ import {
  * tiers habilité Approuver / Rejeter ; approuvée → Annuler (tant que rien n'est reçu ou converti).
  * L'écran ne fait que proposer : la base applique les seuils, l'ordre et la séparation des tâches.
  */
-export function ProcurementLifecycleActions({ docType, doc, approvals, onEdit, extra }: {
+export function ProcurementLifecycleActions({ docType, doc, approvals, onEdit, extra, guidance = false }: {
   docType: ProcurementDocType;
   doc: any;
   approvals: any[];
-  onEdit: () => void;
+  onEdit: (trigger: HTMLButtonElement) => void;
   extra?: React.ReactNode;
+  guidance?: boolean;
 }) {
   const { user } = useAuth();
   const { data: access } = useMyAccess();
@@ -33,6 +35,7 @@ export function ProcurementLifecycleActions({ docType, doc, approvals, onEdit, e
   const remove = useDeleteProcurementDraft();
   const [reason, setReason] = useState<null | "reject" | "cancel">(null);
   const [text, setText] = useState("");
+  const reasonTrigger = useRef<HTMLButtonElement | null>(null);
 
   const creator = docType === "PR" ? doc.requested_by : doc.created_by;
   const isCreator = !!user && user.id === creator;
@@ -55,17 +58,17 @@ export function ProcurementLifecycleActions({ docType, doc, approvals, onEdit, e
       {doc.budget_warning && (
         <span className="text-[10px] text-warning" data-testid="budget-warning" title={doc.budget_warning}>Budget dépassé{doc.budget_override_reason ? " (autorisé)" : ""}</span>
       )}
-      {canOverride && (
+      {canOverride && !guidance && (
         <Button size="sm" variant="ghost" className={btn} disabled={overrideBudget.isPending}
-          onClick={() => { const r = window.prompt("Motif de l'autorisation de dépassement de budget"); if (r && r.trim()) overrideBudget.mutate({ docType, id: doc.id, reason: r.trim() }); }}>Autoriser le dépassement</Button>
+          onClick={async () => { const r = (await appPrompt("Motif de l'autorisation de dépassement de budget")); if (r && r.trim()) overrideBudget.mutate({ docType, id: doc.id, reason: r.trim() }); }}>Autoriser le dépassement</Button>
       )}
       {(s === "draft" || s === "rejected") && (
         <>
-          <Button size="sm" variant="ghost" className={btn} onClick={onEdit}>Modifier</Button>
-          <Button size="sm" variant="ghost" className={`${btn} text-primary`} disabled={submit.isPending}
-            onClick={() => submit.mutate({ docType, id: doc.id })}>Soumettre</Button>
-          <Button size="sm" variant="ghost" className={`${btn} text-destructive`} disabled={remove.isPending}
-            onClick={() => { if (window.confirm("Supprimer cette pièce ?")) remove.mutate({ docType, id: doc.id }); }}>Supprimer</Button>
+          {(!guidance || s === "rejected") && <Button size="sm" variant={guidance ? "default" : "ghost"} className={btn} onClick={event => onEdit(event.currentTarget)}>{guidance ? "Corriger la pièce" : "Modifier"}</Button>}
+          {(!guidance || s === "draft") && <Button size="sm" variant={guidance ? "default" : "ghost"} className={guidance ? btn : `${btn} text-primary`} disabled={submit.isPending}
+            onClick={() => submit.mutate({ docType, id: doc.id })}>{guidance ? "Soumettre à l'approbation" : "Soumettre"}</Button>}
+          {!guidance && <Button size="sm" variant="ghost" className={`${btn} text-destructive`} disabled={remove.isPending}
+            onClick={async () => { if ((await appConfirm("Supprimer cette pièce ?"))) remove.mutate({ docType, id: doc.id }); }}>Supprimer</Button>}
         </>
       )}
       {s === "pending_approval" && pending && (
@@ -75,21 +78,21 @@ export function ProcurementLifecycleActions({ docType, doc, approvals, onEdit, e
           </span>
           {canDecide && (
             <>
-              <Button size="sm" variant="ghost" className={`${btn} text-success`} disabled={approve.isPending}
+              <Button size="sm" variant={guidance ? "default" : "ghost"} className={guidance ? btn : `${btn} text-success`} disabled={approve.isPending}
                 onClick={() => approve.mutate({ id: pending.id })}>Approuver</Button>
-              <Button size="sm" variant="ghost" className={`${btn} text-destructive`}
-                onClick={() => { setText(""); setReason("reject"); }}>Rejeter</Button>
+              {!guidance && <Button size="sm" variant="ghost" className={`${btn} text-destructive`}
+                onClick={event => { reasonTrigger.current = event.currentTarget; setText(""); setReason("reject"); }}>Rejeter</Button>}
             </>
           )}
         </>
       )}
-      {(s === "approved" || s === "ordered" || s === "pending_approval") && !(docType === "PR" && doc.po_id) && (
-        <Button size="sm" variant="ghost" className={btn} onClick={() => { setText(""); setReason("cancel"); }}>Annuler</Button>
+      {!guidance && (s === "approved" || s === "ordered" || s === "pending_approval") && !(docType === "PR" && doc.po_id) && (
+        <Button size="sm" variant="ghost" className={btn} onClick={event => { reasonTrigger.current = event.currentTarget; setText(""); setReason("cancel"); }}>Annuler</Button>
       )}
       {extra}
 
       <Dialog open={reason !== null} onOpenChange={(o) => { if (!o) setReason(null); }}>
-        <DialogContent className="max-w-md">
+        <DialogContent className="max-w-md" returnFocusRef={reasonTrigger}>
           <DialogHeader>
             <DialogTitle className="text-sm">{reason === "reject" ? "Rejeter la pièce" : "Annuler la pièce"}</DialogTitle>
           </DialogHeader>

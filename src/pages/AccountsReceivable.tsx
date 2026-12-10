@@ -1,3 +1,5 @@
+import { Button } from "@/components/ui/button";
+import { PageHeader } from "@/components/PageHeader";
 import { useNavigate } from "react-router-dom";
 import { useState, useMemo } from "react";
 import { PageShell } from "@/components/PageShell";
@@ -168,6 +170,7 @@ export default function AccountsReceivable() {
   return (
     <PageShell>
       <Breadcrumb items={[{ label: "Finance", href: "/" }, { label: "AR", href: "/receivables" }, { label: "Tableau de bord" }]} />
+      <PageHeader title="Comptes clients" />
       <GuidanceBanner message="Tableau de bord du module Comptes Clients — suivez les créances ouvertes, l'analyse d'antériorité et les actions prioritaires pour optimiser le recouvrement." />
 
       {/* ── Global Filters ── */}
@@ -198,7 +201,7 @@ export default function AccountsReceivable() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {/* Aging */}
         <div className="card-elevated p-4">
-          <div className="flex items-center justify-between mb-4">
+          <div className="flex flex-wrap items-center justify-between mb-4">
             <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Analyse d'antériorité<HelpIcon text="Répartition des créances par tranche d'âge." /></p>
             <span className="text-[10px] text-muted-foreground">(en milliers XOF)</span>
           </div>
@@ -213,7 +216,7 @@ export default function AccountsReceivable() {
               </BarChart>
             </ResponsiveContainer>
           </div>
-          <div className="grid grid-cols-4 gap-2 mt-3 pt-3 border-t border-border">
+          <div className="grid grid-cols-1 sm:grid-cols-4 gap-2 mt-3 pt-3 border-t border-border">
             {agingData.map((d) => (
               <div key={d.bucket} className="text-center">
                 <p className="text-[10px] text-muted-foreground">{d.bucket}</p>
@@ -225,7 +228,7 @@ export default function AccountsReceivable() {
 
         {/* Collections */}
         <div className="card-elevated p-4">
-          <div className="flex items-center justify-between mb-4">
+          <div className="flex flex-wrap items-center justify-between mb-4">
             <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Encaissements — 12 derniers mois<HelpIcon text="Encaissements réels par mois." /></p>
             <span className="text-[10px] text-muted-foreground">(en milliers XOF)</span>
           </div>
@@ -248,7 +251,7 @@ export default function AccountsReceivable() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {/* Unvalidated */}
         <div className="card-elevated">
-          <div className="p-3 border-b border-border flex items-center gap-2">
+          <div className="p-3 border-b border-border flex flex-wrap items-center gap-2">
             <FileWarning className="w-4 h-4 text-destructive/70" />
             <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Factures non validées</p>
             <span className="ml-auto text-[10px] font-semibold bg-destructive/10 text-destructive px-1.5 py-0.5 rounded">{unvalidatedInvoices.length}</span>
@@ -256,20 +259,20 @@ export default function AccountsReceivable() {
           <div className="divide-y divide-border">
             {unvalidatedInvoices.length === 0 && <p className="p-3 text-xs text-muted-foreground text-center">Aucune facture en brouillon</p>}
             {unvalidatedInvoices.map((inv) => (
-              <div key={inv.id} className="px-3 py-2.5 flex items-center justify-between hover:bg-muted/30 transition-colors cursor-pointer">
+              <div key={inv.id} className="px-3 py-2.5 flex flex-wrap items-center justify-between hover:bg-muted/30 transition-colors cursor-pointer">
                 <div><p className="text-sm font-medium text-foreground tabular-nums">{inv.id}</p><p className="text-xs text-muted-foreground">{inv.customer}</p></div>
                 <div className="text-right"><p className="text-sm font-medium tabular-nums">{fmt(inv.amount)}</p><p className="text-[10px] text-muted-foreground">{inv.date}</p></div>
               </div>
             ))}
           </div>
           <div className="p-2 border-t border-border">
-            <button onClick={() => navigate("/receivables/transactions")} className="w-full text-xs text-primary font-medium flex items-center justify-center gap-1 py-1.5 hover:bg-muted/30 rounded transition-colors">Voir toutes les factures <ChevronRight className="w-3 h-3" /></button>
+            <Button variant="ghost" type="button" onClick={() => navigate("/receivables/transactions")} className="w-full text-xs text-primary font-medium flex items-center justify-center gap-1 py-1.5 hover:bg-muted/30 rounded transition-colors">Voir toutes les factures <ChevronRight className="w-3 h-3" /></Button>
           </div>
         </div>
 
         {/* Credit Limit Breaches */}
         <div className="card-elevated">
-          <div className="p-3 border-b border-border flex items-center gap-2">
+          <div className="p-3 border-b border-border flex flex-wrap items-center gap-2">
             <AlertTriangle className="w-4 h-4 text-destructive" />
             <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Dépassement limite crédit</p>
             <span className="ml-auto text-[10px] font-semibold bg-destructive/10 text-destructive px-1.5 py-0.5 rounded">{creditLimitBreaches.length}</span>
@@ -278,7 +281,7 @@ export default function AccountsReceivable() {
             {creditLimitBreaches.length === 0 && <p className="p-3 text-xs text-muted-foreground text-center">Aucun dépassement</p>}
             {creditLimitBreaches.map((c) => (
               <div key={c.customer} className="px-3 py-2.5 hover:bg-muted/30 transition-colors cursor-pointer">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between">
                   <p className="text-sm font-medium text-foreground">{c.customer}</p>
                   <span className="text-[10px] font-semibold text-destructive tabular-nums">+{fmt(c.excess)} XOF</span>
                 </div>
@@ -293,13 +296,13 @@ export default function AccountsReceivable() {
             ))}
           </div>
           <div className="p-2 border-t border-border">
-            <button onClick={() => navigate("/customers")} className="w-full text-xs text-primary font-medium flex items-center justify-center gap-1 py-1.5 hover:bg-muted/30 rounded transition-colors">Gérer les limites <ChevronRight className="w-3 h-3" /></button>
+            <Button variant="ghost" type="button" onClick={() => navigate("/customers")} className="w-full text-xs text-primary font-medium flex items-center justify-center gap-1 py-1.5 hover:bg-muted/30 rounded transition-colors">Gérer les limites <ChevronRight className="w-3 h-3" /></Button>
           </div>
         </div>
 
         {/* >60 days */}
         <div className="card-elevated">
-          <div className="p-3 border-b border-border flex items-center gap-2">
+          <div className="p-3 border-b border-border flex flex-wrap items-center gap-2">
             <Clock className="w-4 h-4 text-destructive" />
             <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Factures &gt; 60 jours</p>
             <span className="ml-auto text-[10px] font-semibold bg-destructive/10 text-destructive px-1.5 py-0.5 rounded">{aged60Plus.length}</span>
@@ -307,7 +310,7 @@ export default function AccountsReceivable() {
           <div className="divide-y divide-border">
             {aged60Plus.length === 0 && <p className="p-3 text-xs text-muted-foreground text-center">Aucune facture en retard &gt; 60j</p>}
             {aged60Plus.map((inv) => (
-              <div key={inv.id} className="px-3 py-2.5 flex items-center justify-between hover:bg-muted/30 transition-colors cursor-pointer">
+              <div key={inv.id} className="px-3 py-2.5 flex flex-wrap items-center justify-between hover:bg-muted/30 transition-colors cursor-pointer">
                 <div><p className="text-sm font-medium text-foreground tabular-nums">{inv.id}</p><p className="text-xs text-muted-foreground">{inv.customer}</p></div>
                 <div className="text-right flex items-center gap-3">
                   <div><p className="text-sm font-medium tabular-nums">{fmt(inv.amount)}</p><p className="text-[10px] text-destructive font-medium">{inv.daysOverdue} jours</p></div>
@@ -317,7 +320,7 @@ export default function AccountsReceivable() {
             ))}
           </div>
           <div className="p-2 border-t border-border">
-            <button onClick={() => navigate("/receivables/aging")} className="w-full text-xs text-primary font-medium flex items-center justify-center gap-1 py-1.5 hover:bg-muted/30 rounded transition-colors">Voir le rapport d'antériorité <ChevronRight className="w-3 h-3" /></button>
+            <Button variant="ghost" type="button" onClick={() => navigate("/receivables/aging")} className="w-full text-xs text-primary font-medium flex items-center justify-center gap-1 py-1.5 hover:bg-muted/30 rounded transition-colors">Voir le rapport d'antériorité <ChevronRight className="w-3 h-3" /></Button>
           </div>
         </div>
       </div>

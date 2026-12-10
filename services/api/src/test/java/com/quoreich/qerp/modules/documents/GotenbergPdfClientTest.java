@@ -47,6 +47,20 @@ class GotenbergPdfClientTest {
   }
 
   @Test
+  void explicitlyPrintsBackgroundsWithCssPageSizingLikeCloudRenderer() throws Exception {
+    var requestBody = new AtomicReference<String>();
+    serve(exchange -> {
+      requestBody.set(new String(exchange.getRequestBody().readAllBytes(), UTF_8));
+      respond(exchange, "0", PDF);
+    });
+
+    assertThat(client(Duration.ofSeconds(3)).render(HTML)).isEqualTo(PDF);
+    assertThat(requestBody.get()).contains(
+        "Content-Disposition: form-data; name=\"printBackground\"\r\n\r\ntrue\r\n",
+        "Content-Disposition: form-data; name=\"preferCssPageSize\"\r\n\r\ntrue\r\n");
+  }
+
+  @Test
   void refusesPdfWithoutAConfirmedConformance() {
     serve(exchange -> respond(exchange, "1", PDF));
 

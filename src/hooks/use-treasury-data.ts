@@ -2,13 +2,14 @@ import { useMemo } from "react";
 import { treasuryPermsFromCodes } from "@/lib/treasury-roles";
 import { moduleCan, useMyAccess } from "@/hooks/use-my-access";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useBaseCurrency } from "@/hooks/use-exchange-rates";
 import { supabase } from "@/integrations/supabase/client";
 import { useTenantId } from "@/hooks/use-tenant";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { computeTreasuryPerms, permsCacheKey, type TreasuryPerms, type TreasuryRole } from "@/lib/treasury-roles";
 import { useTenantRoleMembers } from "@/hooks/use-role-members";
-import { apiGet, apiPatch, apiPost, apiPut, isApiEnabled } from "@/api/client";
+import { apiDelete, apiGet, apiPatch, apiPost, apiPut, isApiEnabled } from "@/api/client";
 
 export function useBankAccounts() {
   const { data: tenantId } = useTenantId();
@@ -19,7 +20,7 @@ export function useBankAccounts() {
     queryFn: async () => {
       if (isApiEnabled()) return apiGet<any[]>("/api/v1/treasury/accounts");
       if (!tenantId) throw new Error("Aucune société sélectionnée");
-      const { data, error } = await supabase.from("bank_accounts").select("*").eq("tenant_id", tenantId).order("name");
+      const { data, error } = await supabase.from("bank_accounts").select("*").retry(false).eq("tenant_id", tenantId).order("name");
       if (error) throw error;
       return data || [];
     },
@@ -36,7 +37,7 @@ export function useBankTransactions(accountId?: string) {
       if (isApiEnabled()) return apiGet<any[]>(`/api/v1/treasury/transactions${accountId ? `?accountId=${accountId}` : ""}`);
       if (!tenantId) throw new Error("Aucune société sélectionnée");
       const fetchPage = async (offset: number) => {
-        let q = supabase.from("bank_transactions").select("*, bank_account:bank_accounts(name)").eq("tenant_id", tenantId);
+        let q = supabase.from("bank_transactions").select("*, bank_account:bank_accounts(name)").retry(false).eq("tenant_id", tenantId);
         if (accountId) q = q.eq("bank_account_id", accountId);
         const { data, error } = await q.order("transaction_date", { ascending: false }).order("id", { ascending: false }).range(offset, offset + 499);
         if (error) throw error;
@@ -69,13 +70,16 @@ export function useCreateBankAccount() {
 }
 
 export function useCashPosition() {
+  const { data: tenantId } = useTenantId();
   return useQuery({
-    queryKey: ["treasury-cash-position"],
+    queryKey: ["treasury-cash-position", tenantId],
+    enabled: !!tenantId,
+    retry: false,
     queryFn: async () => {
       if (isApiEnabled()) return apiGet<any[]>("/api/v1/treasury/views/cash-position");
       const { data, error } = await supabase
         .from("treasury_cash_position_view" as never)
-        .select("*");
+        .select("*").retry(false).eq("tenant_id", tenantId!);
       if (error) throw error;
       return (data ?? []) as Array<{
         bank_account_id: string; name: string; bank_name: string | null; currency: string;
@@ -86,13 +90,16 @@ export function useCashPosition() {
 }
 
 export function useReconciliationStatus() {
+  const { data: tenantId } = useTenantId();
   return useQuery({
-    queryKey: ["treasury-recon-status"],
+    queryKey: ["treasury-recon-status", tenantId],
+    enabled: !!tenantId,
+    retry: false,
     queryFn: async () => {
       if (isApiEnabled()) return apiGet<any[]>("/api/v1/treasury/views/reconciliation-status");
       const { data, error } = await supabase
         .from("treasury_reconciliation_status_view" as never)
-        .select("*");
+        .select("*").retry(false).eq("tenant_id", tenantId!);
       if (error) throw error;
       return (data ?? []) as Array<{
         bank_account_id: string; name: string; unreconciled_count: number; total_count: number;
@@ -103,13 +110,16 @@ export function useReconciliationStatus() {
 }
 
 export function useCashflowForecast13w() {
+  const { data: tenantId } = useTenantId();
   return useQuery({
-    queryKey: ["treasury-13w-forecast"],
+    queryKey: ["treasury-13w-forecast", tenantId],
+    enabled: !!tenantId,
+    retry: false,
     queryFn: async () => {
       if (isApiEnabled()) return apiGet<any[]>("/api/v1/treasury/views/forecast-13w");
       const { data, error } = await supabase
         .from("treasury_13w_forecast_view" as never)
-        .select("*")
+        .select("*").retry(false).eq("tenant_id", tenantId!)
         .order("week_index");
       if (error) throw error;
       return (data ?? []) as Array<{
@@ -121,11 +131,14 @@ export function useCashflowForecast13w() {
 }
 
 export function useBankStatements(accountId?: string) {
+  const { data: tenantId } = useTenantId();
   return useQuery({
-    queryKey: ["bank-statements", accountId],
+    queryKey: ["bank-statements", tenantId, accountId],
+    enabled: !!tenantId,
+    retry: false,
     queryFn: async () => {
       if (isApiEnabled()) return apiGet<any[]>(`/api/v1/treasury/statements${accountId ? `?accountId=${accountId}` : ""}`);
-      let q = supabase.from("bank_statements" as never).select("*");
+      let q = supabase.from("bank_statements" as never).select("*").retry(false).eq("tenant_id", tenantId!);
       if (accountId) q = (q as any).eq("bank_account_id", accountId);
       const { data, error } = await (q as any).order("statement_date", { ascending: false });
       if (error) throw error;
@@ -138,14 +151,16 @@ export function useBankStatements(accountId?: string) {
 }
 
 export function useStatementLines(statementId: string | null) {
+  const { data: tenantId } = useTenantId();
   return useQuery({
-    queryKey: ["statement-lines", statementId],
-    enabled: !!statementId,
+    queryKey: ["statement-lines", tenantId, statementId],
+    retry: false,
+    enabled: !!tenantId && !!statementId,
     queryFn: async () => {
       if (isApiEnabled()) return apiGet<any[]>(`/api/v1/treasury/statements/${statementId}/lines`);
       const { data, error } = await supabase
         .from("bank_statement_lines" as never)
-        .select("*")
+        .select("*").retry(false).eq("tenant_id", tenantId!)
         .eq("statement_id", statementId!)
         .order("line_date");
       if (error) throw error;
@@ -179,9 +194,11 @@ export function useMatchLine() {
 }
 
 export function useSuggestMatches(lineId: string | null) {
+  const { data: tenantId } = useTenantId();
   return useQuery({
-    queryKey: ["suggest-matches", lineId],
-    enabled: !!lineId,
+    queryKey: ["suggest-matches", tenantId, lineId],
+    retry: false,
+    enabled: !!tenantId && !!lineId,
     queryFn: async () => {
       if (isApiEnabled()) return apiPost<any>(`/api/v1/treasury/actions/suggest_bank_matches`, { p_line_id: lineId });
       const { data, error } = await supabase.rpc("suggest_bank_matches" as never, { p_line_id: lineId } as never);
@@ -194,13 +211,16 @@ export function useSuggestMatches(lineId: string | null) {
 }
 
 export function useReconciliations() {
+  const { data: tenantId } = useTenantId();
   return useQuery({
-    queryKey: ["bank-reconciliations"],
+    queryKey: ["bank-reconciliations", tenantId],
+    enabled: !!tenantId,
+    retry: false,
     queryFn: async () => {
       if (isApiEnabled()) return apiGet<any[]>("/api/v1/treasury/reconciliations");
       const { data, error } = await supabase
         .from("bank_reconciliations" as never)
-        .select("*")
+        .select("*").retry(false).eq("tenant_id", tenantId!)
         .order("period_end", { ascending: false });
       if (error) throw error;
       return (data ?? []) as Array<{
@@ -212,20 +232,29 @@ export function useReconciliations() {
   });
 }
 
+export type CashflowForecastRow = {
+  id: string; week_start: string; bank_account_id: string | null; category: string;
+  direction: "inflow" | "outflow"; amount_forecast: number; amount_actual: number | null; source: string; notes: string | null;
+};
+
 export function useCashflowForecastRows() {
+  const { data: tenantId } = useTenantId();
   return useQuery({
-    queryKey: ["cashflow-forecasts"],
-    queryFn: async () => {
-      if (isApiEnabled()) return apiGet<any[]>("/api/v1/treasury/forecasts");
-      const { data, error } = await supabase
-        .from("cashflow_forecasts" as never)
-        .select("*")
-        .order("week_start");
-      if (error) throw error;
-      return (data ?? []) as Array<{
-        id: string; week_start: string; bank_account_id: string | null; category: string;
-        direction: "inflow" | "outflow"; amount_forecast: number; amount_actual: number; source: string; notes: string | null;
-      }>;
+    queryKey: ["cashflow-forecasts", tenantId],
+    enabled: !!tenantId,
+    retry: false,
+    queryFn: async (): Promise<CashflowForecastRow[]> => {
+      if (!tenantId) throw new Error("Aucune société sélectionnée");
+      if (isApiEnabled()) return apiGet<CashflowForecastRow[]>("/api/v1/treasury/forecasts");
+      const rows: CashflowForecastRow[] = [];
+      for (;;) {
+        const { data, error } = await supabase.from("cashflow_forecasts" as never).select("*").retry(false)
+          .eq("tenant_id", tenantId).order("week_start").order("id").range(rows.length, rows.length + 499);
+        if (error) throw error;
+        const page = (data ?? []) as CashflowForecastRow[];
+        rows.push(...page);
+        if (page.length < 500) return rows;
+      }
     },
   });
 }
@@ -238,16 +267,15 @@ export function useUpsertCashflowForecast() {
       id?: string; week_start: string; category: string; direction: "inflow" | "outflow";
       amount_forecast: number; bank_account_id?: string | null; source?: string; notes?: string | null;
     }) => {
+      if (!tenantId) throw new Error("Aucune société sélectionnée");
       if (isApiEnabled()) { const { id, ...row } = input; await (id ? apiPatch(`/api/v1/treasury/forecasts/${id}`, row) : apiPost("/api/v1/treasury/forecasts", row)); return; }
-      const payload = { ...input, tenant_id: tenantId! };
+      const { id, ...row } = input;
+      const payload = { ...row, tenant_id: tenantId };
       const table = supabase.from("cashflow_forecasts" as never) as any;
-      if (input.id) {
-        const { error } = await table.update(payload).eq("id", input.id);
-        if (error) throw error;
-      } else {
-        const { error } = await table.insert(payload);
-        if (error) throw error;
-      }
+      const request = id ? table.update(payload).eq("id", id).eq("tenant_id", tenantId) : table.insert(payload);
+      const { data, error } = await request.select("id");
+      if (error) throw error;
+      if (!data?.length) throw new Error("Prévision introuvable ou modification refusée.");
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["cashflow-forecasts"] });
@@ -256,6 +284,23 @@ export function useUpsertCashflowForecast() {
     },
     onError: (e: Error) => toast.error(e.message),
   });
+}
+
+/** Suppression d'une prévision (droit treasury.edit_forecast) ; une ligne non touchée = refus RLS signalé. */
+export async function deleteCashflowForecast(id: string, tenantId: string): Promise<void> {
+  if (isApiEnabled()) { await apiDelete(`/api/v1/treasury/forecasts/${id}`); return; }
+  const { data, error } = await (supabase.from("cashflow_forecasts" as never) as any).delete().eq("id", id).eq("tenant_id", tenantId).select("id");
+  if (error) throw error;
+  if (!data?.length) throw new Error("Prévision introuvable ou suppression refusée.");
+}
+
+/** Création d'une prévision importée (même contrôle serveur que la saisie). */
+export async function insertCashflowForecast(tenantId: string, row: { week_start: string; category: string; direction: "inflow" | "outflow"; amount_forecast: number; notes: string | null }): Promise<void> {
+  const payload = { ...row, bank_account_id: null, source: "import" };
+  if (isApiEnabled()) { await apiPost("/api/v1/treasury/forecasts", payload); return; }
+  const { data, error } = await (supabase.from("cashflow_forecasts" as never) as any).insert({ ...payload, tenant_id: tenantId }).select("id");
+  if (error) throw error;
+  if (!data?.length) throw new Error("Création refusée : droit « Modifier les prévisions » requis.");
 }
 
 /* ===== Treasury RBAC ===== */
@@ -301,13 +346,16 @@ export function useAssignTreasuryRole() {
 }
 
 export function useTreasuryRoleAudit() {
+  const { data: tenantId } = useTenantId();
   return useQuery({
-    queryKey: ["treasury-role-audit"],
+    queryKey: ["treasury-role-audit", tenantId],
+    enabled: !!tenantId,
+    retry: false,
     queryFn: async () => {
       if (isApiEnabled()) return apiGet<any[]>("/api/v1/treasury/role-audit");
       const { data, error } = await supabase
         .from("treasury_role_audit" as never)
-        .select("*")
+        .select("*").retry(false).eq("tenant_id", tenantId!)
         .order("created_at", { ascending: false })
         .limit(500);
       if (error) throw error;
@@ -322,19 +370,33 @@ export function useTreasuryRoleAudit() {
 /* ===== KPIs ===== */
 
 export function useTreasuryKpis() {
-  const { data: accounts = [] } = useBankAccounts();
-  const { data: txns = [] } = useBankTransactions();
-  const { data: position = [] } = useCashPosition();
-  const { data: forecast = [] } = useCashflowForecast13w();
+  const accountsQuery = useBankAccounts();
+  const transactionsQuery = useBankTransactions();
+  const positionQuery = useCashPosition();
+  const forecastQuery = useCashflowForecast13w();
+  const accounts = accountsQuery.data ?? [];
+  const txns = transactionsQuery.data ?? [];
+  const position = positionQuery.data ?? [];
+  const forecast = forecastQuery.data ?? [];
+  const queries = [accountsQuery, transactionsQuery, positionQuery, forecastQuery];
+  const error = queries.find(q => q.error)?.error;
+  const isPending = queries.some(q => q.isPending);
+  const refresh = () => Promise.allSettled(queries.map(q => q.refetch()));
 
-  const totalCash = accounts.reduce((s, a) => s + Number(a.balance), 0);
+  // Position dans la devise de la société, comptes actifs seulement ; les comptes en devise sont comptés à part
+  // (aucune conversion implicite : la réévaluation relève du module Devises).
+  const base = useBaseCurrency();
+  const inBase = (c?: string | null) => (c || base) === base;
+  const totalCash = accounts.filter(a => a.is_active && inBase(a.currency)).reduce((s, a) => s + Number(a.balance), 0);
+  const foreignAccounts = accounts.filter(a => a.is_active && !inBase(a.currency)).length;
   const activeAccounts = accounts.filter(a => a.is_active).length;
   const unreconciledCount = txns.filter(t => !t.is_reconciled).length;
-  const net30d = position.reduce((s, p) => s + Number(p.net_30d || 0), 0);
-  const net7d = position.reduce((s, p) => s + Number(p.net_7d || 0), 0);
+  const activeIds = new Set(accounts.filter(a => a.is_active && inBase(a.currency)).map(a => a.id));
+  const net30d = position.filter((p: any) => activeIds.has(p.bank_account_id)).reduce((s, p) => s + Number(p.net_30d || 0), 0);
+  const net7d = position.filter((p: any) => activeIds.has(p.bank_account_id)).reduce((s, p) => s + Number(p.net_7d || 0), 0);
   const burnRate30 = net30d < 0 ? Math.abs(net30d) : 0;
   const runwayWeeks = burnRate30 > 0 ? Math.round((totalCash / (burnRate30 / 4)) * 10) / 10 : null;
   const forecastNet13w = forecast.reduce((s, w) => s + Number(w.net_flow || 0), 0);
 
-  return { accounts, txns, totalCash, activeAccounts, unreconciledCount, net7d, net30d, burnRate30, runwayWeeks, forecastNet13w };
+  return { error, isPending, refresh, accounts, txns, totalCash, activeAccounts, foreignAccounts, base, unreconciledCount, net7d, net30d, burnRate30, runwayWeeks, forecastNet13w };
 }

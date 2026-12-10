@@ -1,3 +1,5 @@
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { PageHeader } from "@/components/PageHeader";
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { PageShell } from "@/components/PageShell";
@@ -5,7 +7,7 @@ import { Breadcrumb } from "@/components/Breadcrumb";
 import { GuidanceBanner } from "@/components/GuidanceBanner";
 import { ProjectRolesPanel } from "@/components/ProjectRolesPanel";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+
 import { useMyAccess } from "@/hooks/use-my-access";
 import { useAnalyticsSetup } from "@/hooks/use-analytics-setup";
 import { useProjectSettings, useSaveProjectSettings } from "@/hooks/use-projects";
@@ -37,7 +39,7 @@ function General() {
         <p className="text-[11px] text-muted-foreground">Chaque projet crée sa section sur cet axe. Les demandes, commandes, factures, notes de frais et écritures imputées à la section alimentent le projet.
           {axes.length === 0 && <> Aucun axe : en créer un dans <Link className="text-primary underline" to="/settings?tab=analytics">Paramètres → Analytique</Link>.</>}</p>
       </div>
-      <label className="flex items-center gap-2 text-xs"><input type="checkbox" disabled={!can} checked={pr} onChange={(e) => setPr(e.target.checked)} />
+      <label htmlFor="project-include-requisitions" className="flex items-center gap-2 text-xs min-h-11"><input id="project-include-requisitions" type="checkbox" disabled={!can} checked={pr} onChange={(e) => setPr(e.target.checked)} />
         Compter dans l'engagé les demandes d'achat approuvées non encore commandées</label>
       {can ? <Button size="sm" disabled={!axis || save.isPending} onClick={() => save.mutate({ project_axis_id: axis, include_requisitions_in_commitments: pr })}>Enregistrer</Button>
         : <p className="text-[11px] text-muted-foreground">Modification réservée au droit « projects.settings ».</p>}
@@ -53,12 +55,14 @@ export default function ProjectSettings() {
     <PageShell>
       <Breadcrumb items={[{ label: "Comptabilité et finance" }, { label: "Projets", href: "/projects" }, { label: "Paramètres" }]} />
       <GuidanceBanner title="Paramètres des projets" description="Axe analytique des projets, calcul de l'engagé et rôles du module." />
-      <div className="flex gap-1 border-b border-border" role="tablist">
+      <PageHeader title="Projets — Paramètres" />
+      <Tabs value={tab} onValueChange={(value) => setParams((p) => { p.set("tab", value as typeof tab); return p; }, { replace: true })}>
+        <TabsList aria-label="Paramètres des projets" className="mb-3">
         {tabs.map(([k, l]) => (
-          <button key={k} role="tab" aria-selected={tab === k} onClick={() => setParams((p) => { p.set("tab", k); return p; }, { replace: true })}
-            className={cn("px-3 py-2 text-xs border-b-2 -mb-px", tab === k ? "border-primary text-primary font-medium" : "border-transparent text-muted-foreground hover:text-foreground")}>{l}</button>
+          <TabsTrigger key={k} value={k} className="gap-1.5">{l}</TabsTrigger>
         ))}
-      </div>
+      </TabsList>
+        <TabsContent value={tab}>
       {tab === "general" && <General />}
       {tab === "posting" && (
         <section className="bg-card border border-border rounded-lg p-5 text-xs text-muted-foreground max-w-2xl space-y-2">
@@ -67,6 +71,8 @@ export default function ProjectSettings() {
         </section>
       )}
       {tab === "roles" && <div className="max-w-4xl"><ProjectRolesPanel /></div>}
+      </TabsContent>
+      </Tabs>
     </PageShell>
   );
 }

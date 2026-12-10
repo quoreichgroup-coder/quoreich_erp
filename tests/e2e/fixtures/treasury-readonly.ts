@@ -10,7 +10,7 @@ export async function loginLecture(page: Page, base: string, email: string, pass
   verifierIdentiteE2E(email);
   await page.goto(`${base}/login`);
   await page.getByPlaceholder("vous@entreprise.com").fill(email);
-  await page.getByPlaceholder("••••••••").fill(password);
+  await page.getByLabel("Mot de passe", { exact: true }).fill(password);
   await page.locator("button[type=submit]").click();
   await page.waitForURL((u) => !u.pathname.startsWith("/login"), { timeout: 60_000 });
   await verifierSocieteE2E(page, 75_000);
@@ -36,7 +36,7 @@ export async function ouvrirAudit(page: Page, base: string, role: "auteur" | "ap
   await lireEcran(page, `${base}/treasury/settings`, role);
   const [response] = await Promise.all([
     page.waitForResponse((r) => new URL(r.url()).pathname.endsWith("/rest/v1/treasury_role_audit")),
-    page.getByRole("button", { name: "Rôles", exact: true }).click(),
+    page.getByRole("tab", { name: "Rôles", exact: true }).click(),
   ]);
   expect(response.ok(), "Lecture de l'audit Trésorerie").toBe(true);
   const actions = await response.json() as unknown[];

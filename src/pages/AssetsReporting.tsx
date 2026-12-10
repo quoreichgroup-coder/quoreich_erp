@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/PageHeader";
 import { useMemo } from "react";
 import { PageShell } from "@/components/PageShell";
 import { Breadcrumb } from "@/components/Breadcrumb";
@@ -133,11 +134,9 @@ export default function AssetsReporting() {
       <Breadcrumb items={[{ label: "Finance" }, { label: "Immobilisations", href: "/assets" }, { label: "Rapports" }]} />
       <GuidanceBanner title="Rapports des immobilisations" description="Dotations SYSCOHADA, VNC, amortissements cumulés par catégorie et localisation." />
 
-      <div className="flex items-center justify-between mb-4 gap-2 flex-wrap">
-        <h1 className="text-lg font-semibold text-foreground">Rapports</h1>
-        <div className="flex items-center gap-2">
-          <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="h-8 w-[140px] text-xs" />
-          <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="h-8 w-[140px] text-xs" />
+      <PageHeader title="Rapports" actions={<div className="flex flex-wrap items-center gap-2">
+          <Input aria-label="Période du" type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="h-8 w-[140px] text-xs" />
+          <Input aria-label="Période au" type="date" value={to} onChange={(e) => setTo(e.target.value)} className="h-8 w-[140px] text-xs" />
           <Button size="sm" variant="outline" className="gap-1.5"
             disabled={!canDo(perms, "export") || monthly.length === 0}
             onClick={handleExport}
@@ -152,11 +151,10 @@ export default function AssetsReporting() {
             {canDo(perms, "export") ? <FileText className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
             Export PDF
           </Button>
-        </div>
-      </div>
+        </div>} />
 
       {(isLoading || ls) ? (
-        <div className="grid grid-cols-2 gap-4 mb-4">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-4">
           <Skeleton className="h-[320px]" /><Skeleton className="h-[320px]" />
         </div>
       ) : monthly.length === 0 ? (
@@ -164,7 +162,7 @@ export default function AssetsReporting() {
           Aucune dotation enregistrée pour la période {from} → {to}.
         </CardContent></Card>
       ) : (
-        <div className="grid grid-cols-2 gap-4 mb-4">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-4">
           <Card className="border-border">
             <CardHeader className="p-4 pb-2"><CardTitle className="text-sm">Dotations mensuelles (XOF)</CardTitle></CardHeader>
             <CardContent className="p-4 pt-0">
@@ -201,7 +199,7 @@ export default function AssetsReporting() {
         </div>
       )}
 
-      <div className="grid grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         <Card className="border-border">
           <CardHeader className="p-4 pb-2"><CardTitle className="text-sm">Répartition par catégorie</CardTitle></CardHeader>
           <CardContent className="p-4 pt-0">
@@ -219,7 +217,7 @@ export default function AssetsReporting() {
                 </ResponsiveContainer>
                 <div className="space-y-2 mt-2">
                   {categoryBreakdown.map((c) => (
-                    <div key={c.name} className="flex items-center justify-between text-xs">
+                    <div key={c.name} className="flex flex-wrap items-center justify-between text-xs">
                       <div className="flex items-center gap-2"><div className="w-2.5 h-2.5 rounded-full" style={{ background: c.color }} /><span className="text-muted-foreground">{c.name}</span></div>
                       <span className="font-mono font-medium">{maskAmount(perms, c.value)}</span>
                     </div>
@@ -230,13 +228,13 @@ export default function AssetsReporting() {
           </CardContent>
         </Card>
 
-        <Card className="border-border col-span-2">
+        <Card className="border-border col-span-1 lg:col-span-2">
           <CardHeader className="p-4 pb-2"><CardTitle className="text-sm">Synthèse par localisation</CardTitle></CardHeader>
           <CardContent className="p-4 pt-0">
             {locationBreakdown.length === 0 ? (
               <div className="text-xs text-muted-foreground py-8 text-center">Aucune donnée.</div>
             ) : (
-              <Table>
+              <Table aria-label="Synthèse par localisation">
                 <TableHeader>
                   <TableRow className="bg-muted/30">
                     <TableHead className="text-[11px] font-semibold">Localisation</TableHead>

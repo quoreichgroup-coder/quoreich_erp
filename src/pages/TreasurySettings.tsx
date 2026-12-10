@@ -1,3 +1,7 @@
+import { StatementRulesPanel } from "@/components/StatementRulesPanel";
+import { useBaseCurrency } from "@/hooks/use-exchange-rates";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { PageHeader } from "@/components/PageHeader";
 import { useState } from "react";
 import { PageShell } from "@/components/PageShell";
 import { Breadcrumb } from "@/components/Breadcrumb";
@@ -26,35 +30,39 @@ export default function TreasurySettings() {
   return (
     <PageShell>
       <Breadcrumb items={[
-        { label: "Finance" },
+        { label: "Comptabilité et finance" },
         { label: "Trésorerie", href: "/treasury" },
         { label: "Paramètres" },
       ]} />
 
+      <PageHeader title="Paramètres de trésorerie" />
       <GuidanceBanner title="Paramètres de trésorerie" description="Règlements, comptabilisation, rapprochement bancaire et alertes. Les limites (solde minimum, maximum, découvert) se fixent par compte dans Trésorerie → Données de base." />
 
-      <div className="flex gap-1 border-b border-border">
+      <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as typeof activeTab)} className="min-w-0 space-y-4">
+      <TabsList aria-label="Vues du module" className="flex gap-1 border-b border-border max-w-full overflow-x-auto">
         {tabs.map(t => (
-          <button key={t.id} onClick={() => setActiveTab(t.id)}
+          <TabsTrigger value={t.id} key={t.id}
             className={cn("flex items-center gap-1.5 px-3 py-2 text-xs font-medium border-b-2 transition-colors",
               activeTab === t.id ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground")}>
             <t.icon className="w-3.5 h-3.5" />{t.label}
-          </button>
+          </TabsTrigger>
         ))}
-      </div>
+      </TabsList>
 
-      {activeTab === "general" && <TreasuryGeneralSettings />}
+      <TabsContent value="general">{activeTab === "general" && <TreasuryGeneralSettings />}</TabsContent>
 
-      {activeTab === "glposting" && (
+      <TabsContent value="glposting">{activeTab === "glposting" && (
         <div className="max-w-3xl space-y-2">
           <p className="text-xs text-muted-foreground">Comptes utilisés quand un règlement ne cite aucun compte de trésorerie (sinon : le compte comptable du compte de trésorerie, Données de base).</p>
           <PostingAccountsPanel modules={["TRE"]} />
         </div>
-      )}
+      )}</TabsContent>
 
-      {activeTab === "reconciliation" && <TreasuryReconciliationSettings />}
+      <TabsContent value="reconciliation">{activeTab === "reconciliation" && <TreasuryReconciliationSettings />}</TabsContent>
 
-      {activeTab === "roles" && <TreasuryRolesPanel />}
+      <TabsContent value="roles">{activeTab === "roles" && <TreasuryRolesPanel />}</TabsContent>
+
+      </Tabs>
     </PageShell>
   );
 }
@@ -77,8 +85,11 @@ function TreasuryGeneralSettings() {
   );
 }
 
+const BOOLEAN_SETTINGS = new Set(["statement_continuity_check", "auto_apply_statement_rules"]);
+
 /* Rapprochement bancaire et alertes (V70, V71) : réglages enregistrés dans treasury_settings, appliqués par la base. */
 function TreasuryReconciliationSettings() {
+  const base = useBaseCurrency();
   const { data: access } = useMyAccess();
   const canEdit = (access?.permissions ?? []).includes("treasury.settings");
   const { query, save } = useTreasurySettingsRow();
@@ -86,12 +97,13 @@ function TreasuryReconciliationSettings() {
   const row = query.data ?? {};
   const val = (k: string) => draft[k] ?? (row[k] == null ? "" : String(row[k]));
   const fields: { key: string; label: string; help: string }[] = [
-    { key: "match_amount_tolerance", label: "Tolérance de montant au rapprochement (XOF)", help: "Écart accepté entre une ligne de relevé et un mouvement" },
+    { key: "match_amount_tolerance", label: `Tolérance de montant au rapprochement (${base})`, help: "Écart accepté entre une ligne de relevé et un mouvement" },
     { key: "match_date_window_days", label: "Fenêtre de dates au rapprochement (jours)", help: "Écart de dates accepté" },
     { key: "unreconciled_alert_days", label: "Alerte sur mouvement non rapproché après (jours)", help: "Vide = pas d'alerte" },
-    { key: "low_cash_threshold", label: "Seuil global de trésorerie basse (XOF)", help: "Vide = pas de seuil global ; les seuils par compte restent dans les données de base" },
+    { key: "low_cash_threshold", label: `Seuil global de trésorerie basse (${base})`, help: "Vide = pas de seuil global ; les seuils par compte restent dans les données de base" },
   ];
   return (
+    <>
     <section aria-label="Rapprochement et alertes" className="bg-card border border-border rounded-lg p-5 space-y-4 max-w-2xl">
       <h3 className="text-sm font-semibold text-foreground">Rapprochement et alertes</h3>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -109,11 +121,19 @@ function TreasuryReconciliationSettings() {
           onCheckedChange={(v) => setDraft((d) => ({ ...d, statement_continuity_check: String(v) }))} />
         <span>Contrôle de continuité des relevés<span className="block text-muted-foreground">Le solde d'ouverture d'un relevé doit égaler la clôture du précédent.</span></span>
       </label>
+      <label className="flex items-start gap-3 text-xs">
+        <Switch aria-label="Comptabiliser à l'import les lignes reconnues" disabled={!canEdit}
+          checked={draft.auto_apply_statement_rules != null ? draft.auto_apply_statement_rules === "true" : row.auto_apply_statement_rules === true}
+          onCheckedChange={(v) => setDraft((d) => ({ ...d, auto_apply_statement_rules: String(v) }))} />
+        <span>Comptabiliser à l'import les lignes reconnues<span className="block text-muted-foreground">Frais, agios et intérêts reconnus par les règles ci-dessous sont comptabilisés et rapprochés dès l'import du relevé. Désactivé : un bouton le propose sur le relevé.</span></span>
+      </label>
       <Button size="sm" className="text-xs" disabled={!canEdit || save.isPending || Object.keys(draft).length === 0}
-        onClick={() => save.mutate(Object.fromEntries(Object.entries(draft).map(([k, v]) => [k, k === "statement_continuity_check" ? v === "true" : v === "" ? null : Number(v)])), { onSuccess: () => setDraft({}) })}>
+        onClick={() => save.mutate(Object.fromEntries(Object.entries(draft).map(([k, v]) => [k, BOOLEAN_SETTINGS.has(k) ? v === "true" : v === "" ? null : Number(v)])), { onSuccess: () => setDraft({}) })}>
         Enregistrer
       </Button>
       {!canEdit && <p className="text-[11px] text-muted-foreground">Lecture seule : le droit « Modifier les paramètres de trésorerie » est requis.</p>}
     </section>
+    <StatementRulesPanel canEdit={canEdit} />
+    </>
   );
 }

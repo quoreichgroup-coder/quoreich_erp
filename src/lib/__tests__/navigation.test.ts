@@ -58,12 +58,14 @@ describe("navigation principale", () => {
     expect(allUrls).toContain("/settings?tab=roles");
   });
 
-  it("modules visibles : tous sans configuration ; sinon les modules activés, plus ceux sans clé", () => {
+  it("modules visibles : uniquement les activations confirmées de la société", () => {
     const finance = NAV_SECTIONS.find((s) => s.id === "finance")!.modules;
-    expect(visibleModules(finance, undefined)).toHaveLength(5);
+    expect(visibleModules(finance, undefined)).toHaveLength(0);
+    expect(visibleModules(finance, [])).toHaveLength(0);
     expect(visibleModules(finance, ["Treasury"]).map((m) => m.title)).toEqual(["Trésorerie"]);
     const rh = NAV_SECTIONS.find((s) => s.id === "rh")!.modules;
-    expect(visibleModules(rh, ["Treasury"])).toHaveLength(1);
+    expect(visibleModules(rh, ["Treasury"])).toHaveLength(0);
+    expect(visibleModules(rh, ["HR"])).toHaveLength(1);
   });
 
   it("lien actif : un onglet de /settings n'allume que son lien", () => {

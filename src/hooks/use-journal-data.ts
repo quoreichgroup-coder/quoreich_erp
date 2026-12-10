@@ -1,7 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
-import { fetchTenantId } from "@/hooks/use-tenant";
+import { fetchTenantId, useTenantId } from "@/hooks/use-tenant";
 import { toast } from "sonner";
 import { apiGet, apiPost, isApiEnabled } from "@/api/client";
 
@@ -37,16 +37,29 @@ export interface JournalLine {
 }
 
 export function useJournalEntries() {
+  const { data: tenantId } = useTenantId();
   return useQuery({
-    queryKey: ["journal-entries"],
+    // La société est dans la clé : l'invalidation par préfixe ["journal-entries"] reste valable.
+    queryKey: ["journal-entries", tenantId],
+    enabled: !!tenantId,
     queryFn: async () => {
       if (isApiEnabled()) return apiGet<JournalEntry[]>("/api/v1/gl/journal-entries");
-      const { data, error } = await supabase
-        .from("journal_entries")
-        .select("*, lines:journal_lines(*, account:gl_accounts(id, code, name))")
-        .order("entry_date", { ascending: false });
-      if (error) throw error;
-      return (data || []) as JournalEntry[];
+      // Toutes les pages : PostgREST plafonne une réponse à 1 000 lignes, et les KPI, filtres
+      // et exports de l'écran portent sur l'ensemble des écritures.
+      const all: JournalEntry[] = [];
+      for (let from = 0; ; from += 1000) {
+        const { data, error } = await supabase
+          .from("journal_entries")
+          .select("*, lines:journal_lines(*, account:gl_accounts(id, code, name))")
+          .eq("tenant_id", tenantId!)
+          .order("entry_date", { ascending: false })
+          .order("id")
+          .range(from, from + 999);
+        if (error) throw error;
+        all.push(...((data || []) as JournalEntry[]));
+        if (!data || data.length < 1000) break;
+      }
+      return all;
     },
   });
 }

@@ -1,3 +1,5 @@
+import { appConfirm } from "@/lib/app-dialogs";
+import { Table } from "@/components/ui/table";
 import { useId, useState } from "react";
 import { Link } from "react-router-dom";
 import { Loader2, Lock, Plus } from "lucide-react";
@@ -62,11 +64,11 @@ export function AccountSetsPanel({ kind }: { kind: AccountSetKind }) {
       {canManage && (
         <div className="flex flex-wrap items-end gap-2">
           <div className="space-y-1">
-            <label htmlFor={codeId} className="text-[11px] text-muted-foreground">Code du jeu</label>
+            <label htmlFor={codeId} className="block text-[11px] text-muted-foreground">Code du jeu</label>
             <Input id={codeId} className="h-8 w-36 text-xs" value={code} onChange={(e) => setCode(e.target.value)} placeholder="GROUPE" />
           </div>
           <div className="space-y-1">
-            <label htmlFor={nameId} className="text-[11px] text-muted-foreground">Libellé du jeu</label>
+            <label htmlFor={nameId} className="block text-[11px] text-muted-foreground">Libellé du jeu</label>
             <Input id={nameId} className="h-8 w-64 text-xs" value={name} onChange={(e) => setName(e.target.value)} placeholder="Clients du groupe" />
           </div>
           <Button size="sm" className="h-8 text-xs gap-1" disabled={!normalized || !name.trim() || create.isPending}
@@ -88,16 +90,16 @@ export function AccountSetsPanel({ kind }: { kind: AccountSetKind }) {
               <StatusBadge status={s.is_active ? "success" : "neutral"} label={s.is_active ? "Actif" : "Inactif"} />
               <span className="text-[11px] text-muted-foreground">{s.members} fiche(s)</span>
               {canManage && (
-                <span className="ml-auto flex gap-1">
+                <span className="ml-auto flex flex-wrap gap-1">
                   <Button size="sm" variant="ghost" className="h-7 text-xs" disabled={update.isPending}
                     onClick={() => update.mutate({ id: s.id, is_active: !s.is_active })}>{s.is_active ? "Désactiver" : "Activer"}</Button>
                   <Button size="sm" variant="ghost" className="h-7 text-xs text-destructive" disabled={remove.isPending || s.members > 0}
                     title={s.members > 0 ? "Jeu utilisé par des fiches" : undefined}
-                    onClick={() => { if (window.confirm(`Supprimer le jeu ${s.code} ?`)) remove.mutate(s.id); }}>Supprimer</Button>
+                    onClick={async () => { if ((await appConfirm(`Supprimer le jeu ${s.code} ?`))) remove.mutate(s.id); }}>Supprimer</Button>
                 </span>
               )}
             </div>
-            <table className="w-full text-xs">
+            <Table aria-label="Account Sets" className="w-full text-xs">
               <thead><tr className="text-muted-foreground"><th className="text-left py-1">Rôle</th><th className="text-left">Compte du jeu</th><th className="text-left">Par défaut</th></tr></thead>
               <tbody>
                 {roles.map((r) => {
@@ -119,7 +121,7 @@ export function AccountSetsPanel({ kind }: { kind: AccountSetKind }) {
                   );
                 })}
               </tbody>
-            </table>
+            </Table>
           </div>
         ))}
     </section>
@@ -135,7 +137,7 @@ export function AccountSetSelect({ kind, value, onChange, disabled, id }: {
   const actifs = (sets.data ?? []).filter((s) => s.is_active || s.id === value);
   return (
     <div className="space-y-1">
-      <label htmlFor={id ?? own} className="text-xs font-medium">Jeu de comptes</label>
+      <label htmlFor={id ?? own} className="block text-xs font-medium">Jeu de comptes</label>
       <select id={id ?? own} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" disabled={disabled}
         value={value ?? ""} onChange={(e) => onChange(e.target.value || null)}>
         <option value="">Comptes par défaut de la société</option>
@@ -152,10 +154,10 @@ export function PostingLockSetting() {
   const canManage = useCanManage();
   const id = useId();
   return (
-    <div className="bg-card border border-border rounded-lg p-4 flex items-start gap-3" data-testid="posting-lock-setting">
+    <div className="bg-card border border-border rounded-lg p-4 flex flex-wrap items-start gap-3" data-testid="posting-lock-setting">
       <Switch id={id} checked={lock.data ?? true} disabled={!canManage || lock.isLoading || save.isPending} onCheckedChange={(v) => save.mutate(v)} />
       <div className="space-y-1">
-        <label htmlFor={id} className="text-sm font-medium">Verrouiller les comptes de bilan tant que des postes sont ouverts</label>
+        <label htmlFor={id} className="block text-sm font-medium">Verrouiller les comptes de bilan tant que des postes sont ouverts</label>
         <p className="text-xs text-muted-foreground max-w-2xl">
           Recommandé (règle SAP / Sage) : on ne change ni le jeu d'une fiche qui a des factures, acomptes ou avoirs ouverts (ou du stock),
           ni le compte clients, fournisseurs, acomptes, factures non parvenues ou stock qu'elle utilise — sinon l'encaissement ou le
@@ -174,7 +176,7 @@ export function ModulePostingSettings({ modules, kinds = [], extra, lock = false
   modules?: string[]; kinds?: AccountSetKind[]; extra?: React.ReactNode; lock?: boolean;
 }) {
   return (
-    <div className="max-w-5xl space-y-4" data-testid="module-posting-settings">
+    <div className="min-w-0 w-full max-w-5xl space-y-4" data-testid="module-posting-settings">
       <PostingAccountsPanel modules={modules} />
       {extra}
       {kinds.map((k) => <AccountSetsPanel key={k} kind={k} />)}
