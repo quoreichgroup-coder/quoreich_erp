@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "205";
+  private static final String DERNIERE_MIGRATION = "230";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -161,6 +161,8 @@ class SchemaMigrationIT {
   /** V18 — paramétrage comptable : référentiels et comptes de comptabilisation par société. */
   private static final Set<String> TABLES_AJOUTEES =
       Set.of(
+          // V230 — maintenance (EAM) : socle et maintenance corrective.
+          "eam_settings", "eam_functional_locations", "eam_technical_objects", "eam_references", "eam_notifications", "eam_work_orders", "eam_work_order_operations", "eam_work_order_materials", "eam_work_order_issues", "eam_confirmations", "eam_events",
           // V175 — ventilation analytique de la paie par salarié.
           "employee_analytics", "hr_import_runs", "hr_payroll_component_history",
           // V176 — règles d'affectation des lignes de relevé (préconfigurées par référentiel).
@@ -330,6 +332,8 @@ class SchemaMigrationIT {
 
   private static final Set<String> FONCTIONS_AJOUTEES =
       Set.of(
+          // V230 — point d'entrée unique de la maintenance (les outils sont dans qerp_module_internal).
+          "maintenance",
           // V175 — ventilation analytique du salarié (lecture, remplacement).
           "get_employee_analytics", "set_employee_analytics", "simulate_hr_employee_import", "log_hr_payroll_component_change", "payroll_employee_year_to_date", "set_payroll_ytd_start_month", "payroll_employee_payable_balances", "payroll_declaration", "payroll_run_job_titles",
           // V176 — règles d'affectation des lignes de relevé.
@@ -761,6 +765,8 @@ class SchemaMigrationIT {
 
   private static final Set<String> POLITIQUES_AJOUTEES =
       Set.of(
+          // V230 — lecture par la société ; aucune écriture directe.
+          "eam_settings/Lecture société", "eam_functional_locations/Lecture société", "eam_technical_objects/Lecture société", "eam_references/Lecture société", "eam_notifications/Lecture société", "eam_work_orders/Lecture société", "eam_work_order_operations/Lecture société", "eam_work_order_materials/Lecture société", "eam_work_order_issues/Lecture société", "eam_confirmations/Lecture société", "eam_events/Lecture société",
           // V175 — ventilation analytique du salarié (lecture société).
           "employee_analytics/Lecture société", "hr_import_runs/Lecture RH", "hr_payroll_component_history/Lecture paie",
           // V174 — pièces jointes du dossier salarié lues seulement avec un droit RH (politique restrictive).

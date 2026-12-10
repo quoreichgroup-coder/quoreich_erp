@@ -100,6 +100,9 @@
     "name" : "Plans comptables",
     "description" : "Référentiels, qualité, import, correspondances, migration, audit du plan, jeux de comptes"
   }, {
+    "name" : "Maintenance",
+    "description" : "Équipements, notifications et ordres de travail de maintenance corrective"
+  }, {
     "name" : "Identité",
     "description" : "Connexion, renouvellement, déconnexion, compte (protocole compatible supabase-js)"
   }, {
@@ -9393,62 +9396,6 @@
         }
       }
     },
-    "/api/v1/procurement/customs-tec" : {
-      "post" : {
-        "tags" : [ "Approvisionnement" ],
-        "summary" : "Classer une catégorie d'articles ou un article dans une catégorie TEC (vide = hériter)",
-        "operationId" : "setCustomsTec",
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "type" : "object",
-                "additionalProperties" : { }
-              }
-            }
-          },
-          "required" : true
-        },
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/JsonNode"
-                }
-              }
-            }
-          },
-          "401" : {
-            "description" : "Jeton absent, expiré ou invalide.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "properties" : {
-                    "error" : { }
-                  },
-                  "required" : [ "error" ]
-                }
-              }
-            }
-          },
-          "403" : {
-            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "properties" : {
-                    "error" : { }
-                  },
-                  "required" : [ "error" ]
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/procurement/approvals/{id}/reject" : {
       "post" : {
         "tags" : [ "Approvisionnement" ],
@@ -9597,6 +9544,68 @@
               "schema" : {
                 "type" : "object",
                 "additionalProperties" : { }
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JsonNode"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/maintenance/actions/{function}" : {
+      "post" : {
+        "tags" : [ "Maintenance" ],
+        "summary" : "Opération de maintenance (fonction de la liste autorisée, arguments nommés)",
+        "operationId" : "runMaintenanceAction",
+        "parameters" : [ {
+          "name" : "function",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ExactJsonPayload"
               }
             }
           }
@@ -25912,60 +25921,6 @@
         }
       }
     },
-    "/api/v1/procurement/import-files/{id}/tec-suggestion" : {
-      "get" : {
-        "tags" : [ "Approvisionnement" ],
-        "summary" : "Valeur des marchandises du dossier par catégorie TEC des articles (vide = non classé)",
-        "operationId" : "listImportTecSuggestion",
-        "parameters" : [ {
-          "name" : "id",
-          "in" : "path",
-          "required" : true,
-          "schema" : {
-            "type" : "string",
-            "format" : "uuid"
-          }
-        } ],
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/JsonNode"
-                }
-              }
-            }
-          },
-          "401" : {
-            "description" : "Jeton absent, expiré ou invalide.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "properties" : {
-                    "error" : { }
-                  },
-                  "required" : [ "error" ]
-                }
-              }
-            }
-          },
-          "403" : {
-            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "properties" : {
-                    "error" : { }
-                  },
-                  "required" : [ "error" ]
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/procurement/import-files/{id}/received-lines" : {
       "get" : {
         "tags" : [ "Approvisionnement" ],
@@ -26317,51 +26272,6 @@
             "type" : "number"
           }
         } ],
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/JsonNode"
-                }
-              }
-            }
-          },
-          "401" : {
-            "description" : "Jeton absent, expiré ou invalide.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "properties" : {
-                    "error" : { }
-                  },
-                  "required" : [ "error" ]
-                }
-              }
-            }
-          },
-          "403" : {
-            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "properties" : {
-                    "error" : { }
-                  },
-                  "required" : [ "error" ]
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/procurement/customs-classification" : {
-      "get" : {
-        "tags" : [ "Approvisionnement" ],
-        "summary" : "Catégories d'articles et articles avec leur catégorie TEC",
-        "operationId" : "listCustomsClassification",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -35125,42 +35035,10 @@
           "missingNode" : {
             "type" : "boolean"
           },
-          "floatingPointNumber" : {
-            "type" : "boolean"
-          },
-          "valueNode" : {
-            "type" : "boolean"
-          },
-          "nodeType" : {
-            "type" : "string",
-            "enum" : [ "ARRAY", "BINARY", "BOOLEAN", "MISSING", "NULL", "NUMBER", "OBJECT", "POJO", "STRING" ]
-          },
-          "bigInteger" : {
-            "type" : "boolean"
-          },
-          "integralNumber" : {
-            "type" : "boolean"
-          },
-          "bigDecimal" : {
-            "type" : "boolean"
-          },
-          "double" : {
-            "type" : "boolean"
-          },
           "string" : {
             "type" : "boolean"
           },
           "long" : {
-            "type" : "boolean"
-          },
-          "textual" : {
-            "type" : "boolean",
-            "deprecated" : true
-          },
-          "pojo" : {
-            "type" : "boolean"
-          },
-          "boolean" : {
             "type" : "boolean"
           },
           "int" : {
@@ -35169,11 +35047,43 @@
           "binary" : {
             "type" : "boolean"
           },
-          "short" : {
+          "double" : {
             "type" : "boolean"
+          },
+          "boolean" : {
+            "type" : "boolean"
+          },
+          "pojo" : {
+            "type" : "boolean"
+          },
+          "textual" : {
+            "type" : "boolean",
+            "deprecated" : true
           },
           "number" : {
             "type" : "boolean"
+          },
+          "short" : {
+            "type" : "boolean"
+          },
+          "valueNode" : {
+            "type" : "boolean"
+          },
+          "bigDecimal" : {
+            "type" : "boolean"
+          },
+          "floatingPointNumber" : {
+            "type" : "boolean"
+          },
+          "integralNumber" : {
+            "type" : "boolean"
+          },
+          "bigInteger" : {
+            "type" : "boolean"
+          },
+          "nodeType" : {
+            "type" : "string",
+            "enum" : [ "ARRAY", "BINARY", "BOOLEAN", "MISSING", "NULL", "NUMBER", "OBJECT", "POJO", "STRING" ]
           },
           "embeddedValue" : {
             "type" : "boolean"

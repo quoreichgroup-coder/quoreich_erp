@@ -10,6 +10,7 @@
   {"web":["/projects","/audit/projects"],"api":["/api/v1/projects"],"permissions":["projects."]},
   {"web":["/procurement"],"api":["/api/v1/procurement"],"permissions":["procurement."]},
   {"web":["/inventory"],"api":["/api/v1/inventory"],"permissions":["inventory."]},
+  {"web":["/maintenance"],"api":["/api/v1/maintenance"],"permissions":["maintenance."]},
   {"web":["/sales"],"api":["/api/v1/sales"],"permissions":["sales."]},
   {"web":["/expenses"],"api":["/api/v1/expenses"],"permissions":["expenses."]},
   {"web":["/hr","/payroll","/audit/hr"],"api":["/api/v1/hr"],"permissions":["hr."]},

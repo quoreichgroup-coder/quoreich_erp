@@ -1,0 +1,487 @@
+import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Textarea } from "@/components/ui/textarea";
+import { Badge } from "@/components/ui/badge";
+import { useAuth } from "@/contexts/AuthContext";
+import { FieldSelect, MaintenancePage, formatDate, formatHours, formatMoment, formatMoney } from "@/components/maintenance/MaintenanceCommon";
+import {
+  maintenanceErrorMessage, useMaintenanceMutation, useMaintenanceNotifications, useMaintenanceOrder, useMaintenanceOrders,
+} from "@/hooks/use-maintenance";
+import {
+  CONDITION_LABEL, NOTIFICATION_STATUS_LABEL, ORDER_STATUS_LABEL, PRIORITY_LABEL, orderActions, parsePositive, returnable,
+  reversibleConfirmations,
+  type EquipmentCondition, type MaintenanceNotification, type MaintenanceOrder, type MaintenancePriority, type MaintenanceSetup,
+  type MaintenanceWriteAction,
+} from "@/lib/maintenance";
+
+const PRIORITIES = Object.entries(PRIORITY_LABEL).map(([value, label]) => ({ value, label }));
+type Run = (action: MaintenanceWriteAction, data: Record<string, unknown>, done?: string) => Promise<boolean>;
+
+function useRun(tenantId: string): { run: Run; busy: boolean } {
+  const mutation = useMaintenanceMutation(tenantId);
+  const run: Run = async (action, data, done) => {
+    try {
+      await mutation.mutateAsync({ action, data });
+      if (done) toast.success(done);
+      return true;
+    } catch (error) {
+      toast.error(maintenanceErrorMessage(error));
+      return false;
+    }
+  };
+  return { run, busy: mutation.isPending };
+}
+
+export default function MaintenanceTransactions() {
+  const [params, setParams] = useSearchParams();
+  const tab = params.get("tab") === "orders" ? "orders" : "notifications";
+  return <MaintenancePage title="Transactions de maintenance"
+    description="Déclarez une anomalie sur un équipement, qualifiez-la, puis traitez-la par un ordre de travail : pièces sorties du stock, temps réels, clôture technique.">
+    {({ tenantId, setup }) => <Tabs value={tab} onValueChange={(value) => setParams({ tab: value }, { replace: true })}>
+      <TabsList>
+        <TabsTrigger value="notifications">Notifications</TabsTrigger>
+        <TabsTrigger value="orders">Ordres de travail</TabsTrigger>
+      </TabsList>
+      <TabsContent value="notifications"><Notifications tenantId={tenantId} setup={setup}
+        onOrder={(id) => setParams({ tab: "orders", order: id })} /></TabsContent>
+      <TabsContent value="orders"><Orders tenantId={tenantId} setup={setup} selected={params.get("order")}
+        onSelect={(id) => setParams(id ? { tab: "orders", order: id } : { tab: "orders" })} /></TabsContent>
+    </Tabs>}
+  </MaintenancePage>;
+}
+
+// ─── Notifications ───
+
+function Notifications({ tenantId, setup, onOrder }: { tenantId: string; setup: MaintenanceSetup; onOrder: (id: string) => void }) {
+  const list = useMaintenanceNotifications(tenantId);
+  const { run, busy } = useRun(tenantId);
+  const [creating, setCreating] = useState(false);
+  const [rejecting, setRejecting] = useState<MaintenanceNotification | null>(null);
+  const can = (code: string) => setup.permissions[`maintenance.${code}`] === true;
+
+  const createOrder = async (n: MaintenanceNotification) => {
+    const mutationOk = await run("create_order", { notification_id: n.id, expected_version: n.version }, "Ordre de travail créé");
+    if (mutationOk) onOrder("");
+  };
+
+  return <Card>
+    <CardHeader className="flex flex-row items-center justify-between gap-2">
+      <CardTitle>Notifications de maintenance</CardTitle>
+      <Button disabled={!can("notify") || setup.equipment.length === 0} onClick={() => setCreating(true)}>Déclarer une anomalie</Button>
+    </CardHeader>
+    <CardContent className="overflow-x-auto">
+      {setup.equipment.length === 0 && <p className="mb-3 text-sm text-muted-foreground">
+        Aucun équipement : enregistrez d'abord les équipements dans Stocks → Données de base → Matériel.</p>}
+      {list.error && <p role="alert" className="text-sm text-destructive">{list.error.message}</p>}
+      <Table>
+        <TableHeader><TableRow>
+          <TableHead>N°</TableHead><TableHead>Équipement</TableHead><TableHead>Objet</TableHead><TableHead>Priorité</TableHead>
+          <TableHead>Statut</TableHead><TableHead>Déclarée par</TableHead><TableHead className="text-right">Actions</TableHead>
+        </TableRow></TableHeader>
+        <TableBody>
+          {(list.data ?? []).map((n) => <TableRow key={n.id}>
+            <TableCell className="font-mono text-xs">{n.number}</TableCell>
+            <TableCell>{n.equipment_code} — {n.equipment_name}</TableCell>
+            <TableCell>{n.title}{n.rejection_reason && <div className="text-xs text-muted-foreground">Refus : {n.rejection_reason}</div>}</TableCell>
+            <TableCell>{PRIORITY_LABEL[n.priority]}</TableCell>
+            <TableCell><Badge variant="outline">{NOTIFICATION_STATUS_LABEL[n.status]}</Badge>
+              {n.work_order_number && <div className="text-xs text-muted-foreground">{n.work_order_number}</div>}</TableCell>
+            <TableCell>{n.reported_by_name}<div className="text-xs text-muted-foreground">{formatDate(n.reported_at)}</div></TableCell>
+            <TableCell className="space-x-1 text-right whitespace-nowrap">
+              {n.status === "new" && <Button size="sm" variant="outline" disabled={busy || !can("plan")}
+                onClick={() => run("qualify_notification", { id: n.id, expected_version: n.version }, "Notification qualifiée")}>Qualifier</Button>}
+              {(n.status === "new" || n.status === "qualified") && <>
+                <Button size="sm" disabled={busy || !can("plan")} onClick={() => createOrder(n)}>Créer l'ordre</Button>
+                <Button size="sm" variant="ghost" disabled={busy || !can("plan")} onClick={() => setRejecting(n)}>Refuser</Button>
+              </>}
+            </TableCell>
+          </TableRow>)}
+          {list.data?.length === 0 && <TableRow><TableCell colSpan={7} className="text-center text-muted-foreground">Aucune notification.</TableCell></TableRow>}
+        </TableBody>
+      </Table>
+    </CardContent>
+    {creating && <NotifyDialog setup={setup} busy={busy} onClose={() => setCreating(false)}
+      onSubmit={async (data) => { if (await run("notify", data, "Anomalie déclarée")) setCreating(false); }} />}
+    {rejecting && <RejectDialog setup={setup} busy={busy} notification={rejecting} onClose={() => setRejecting(null)}
+      onSubmit={async (data) => { if (await run("reject_notification", data, "Notification refusée")) setRejecting(null); }} />}
+  </Card>;
+}
+
+function NotifyDialog({ setup, busy, onClose, onSubmit }: {
+  setup: MaintenanceSetup; busy: boolean; onClose: () => void; onSubmit: (data: Record<string, unknown>) => void;
+}) {
+  const [equipment, setEquipment] = useState("");
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [priority, setPriority] = useState<MaintenancePriority>("medium");
+  const [symptom, setSymptom] = useState("");
+  const symptoms = setup.references.filter((r) => r.kind === "symptom" && r.active);
+  return <Dialog open onOpenChange={(open) => !open && onClose()}>
+    <DialogContent>
+      <DialogHeader><DialogTitle>Déclarer une anomalie</DialogTitle></DialogHeader>
+      <div className="space-y-3">
+        <FieldSelect id="eam-notify-equipment" label="Équipement *" value={equipment} onChange={setEquipment} placeholder="Choisir…"
+          options={setup.equipment.map((e) => ({ value: e.id, label: `${e.code} — ${e.name}` }))} />
+        <div className="space-y-1"><Label htmlFor="eam-notify-title">Objet *</Label>
+          <Input id="eam-notify-title" value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} /></div>
+        <div className="space-y-1"><Label htmlFor="eam-notify-description">Description</Label>
+          <Textarea id="eam-notify-description" value={description} maxLength={4000} onChange={(e) => setDescription(e.target.value)} /></div>
+        <FieldSelect id="eam-notify-priority" label="Priorité" value={priority}
+          onChange={(v) => setPriority(v as MaintenancePriority)} options={PRIORITIES} />
+        {symptoms.length > 0 && <FieldSelect id="eam-notify-symptom" label="Symptôme" value={symptom} onChange={setSymptom}
+          placeholder="—" options={symptoms.map((s) => ({ value: s.id, label: s.label }))} />}
+      </div>
+      <DialogFooter>
+        <Button variant="outline" onClick={onClose}>Annuler</Button>
+        <Button disabled={busy || !equipment || !title.trim()} onClick={() => onSubmit({
+          equipment_id: equipment, title, description: description || null, priority, symptom_id: symptom || null,
+        })}>Déclarer</Button>
+      </DialogFooter>
+    </DialogContent>
+  </Dialog>;
+}
+
+function RejectDialog({ setup, busy, notification, onClose, onSubmit }: {
+  setup: MaintenanceSetup; busy: boolean; notification: MaintenanceNotification; onClose: () => void;
+  onSubmit: (data: Record<string, unknown>) => void;
+}) {
+  const [reasonId, setReasonId] = useState("");
+  const [reason, setReason] = useState("");
+  const reasons = setup.references.filter((r) => r.kind === "rejection_reason" && r.active);
+  return <Dialog open onOpenChange={(open) => !open && onClose()}>
+    <DialogContent>
+      <DialogHeader><DialogTitle>Refuser la notification {notification.number}</DialogTitle></DialogHeader>
+      {reasons.length > 0 && <FieldSelect id="eam-reject-reason-id" label="Motif" value={reasonId} onChange={setReasonId}
+        placeholder="—" options={reasons.map((r) => ({ value: r.id, label: r.label }))} />}
+      <div className="space-y-1"><Label htmlFor="eam-reject-reason">Commentaire du refus</Label>
+        <Textarea id="eam-reject-reason" value={reason} maxLength={1000} onChange={(e) => setReason(e.target.value)} /></div>
+      <DialogFooter>
+        <Button variant="outline" onClick={onClose}>Annuler</Button>
+        <Button disabled={busy || (!reasonId && !reason.trim())} onClick={() => onSubmit({
+          id: notification.id, expected_version: notification.version, reason_id: reasonId || null, reason: reason || null,
+        })}>Refuser</Button>
+      </DialogFooter>
+    </DialogContent>
+  </Dialog>;
+}
+
+// ─── Ordres de travail ───
+
+function Orders({ tenantId, setup, selected, onSelect }: {
+  tenantId: string; setup: MaintenanceSetup; selected: string | null; onSelect: (id: string | null) => void;
+}) {
+  const list = useMaintenanceOrders(tenantId);
+  return <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
+    <Card>
+      <CardHeader><CardTitle>Ordres de travail</CardTitle></CardHeader>
+      <CardContent className="overflow-x-auto">
+        {list.error && <p role="alert" className="text-sm text-destructive">{list.error.message}</p>}
+        <Table>
+          <TableHeader><TableRow>
+            <TableHead>N°</TableHead><TableHead>Équipement</TableHead><TableHead>Statut</TableHead>
+            <TableHead className="text-right">Heures</TableHead><TableHead className="text-right">Pièces</TableHead>
+          </TableRow></TableHeader>
+          <TableBody>
+            {(list.data ?? []).map((o) => <TableRow key={o.id} data-state={o.id === selected ? "selected" : undefined}
+              className="cursor-pointer" onClick={() => onSelect(o.id)}>
+              <TableCell className="font-mono text-xs">{o.number}<div className="font-sans text-muted-foreground">{o.title}</div></TableCell>
+              <TableCell>{o.equipment_code}</TableCell>
+              <TableCell><Badge variant="outline">{ORDER_STATUS_LABEL[o.status]}</Badge></TableCell>
+              <TableCell className="text-right">{formatHours(o.actual_hours)}</TableCell>
+              <TableCell className="text-right">{formatMoney(o.parts_value)}</TableCell>
+            </TableRow>)}
+            {list.data?.length === 0 && <TableRow><TableCell colSpan={5} className="text-center text-muted-foreground">
+              Aucun ordre : créez-en un depuis une notification.</TableCell></TableRow>}
+          </TableBody>
+        </Table>
+      </CardContent>
+    </Card>
+    {selected
+      ? <OrderPanel tenantId={tenantId} setup={setup} id={selected} onClose={() => onSelect(null)} />
+      : <Card><CardContent className="pt-6 text-sm text-muted-foreground">Sélectionnez un ordre pour le traiter.</CardContent></Card>}
+  </div>;
+}
+
+function OrderPanel({ tenantId, setup, id, onClose }: { tenantId: string; setup: MaintenanceSetup; id: string; onClose: () => void }) {
+  const { user } = useAuth();
+  const order = useMaintenanceOrder(tenantId, id);
+  const { run, busy } = useRun(tenantId);
+  const [dialog, setDialog] = useState<null | "edit" | "issue" | "return" | "confirm" | "close" | "cancel" | "reverse">(null);
+  if (order.isPending) return <Card><CardContent className="pt-6 text-sm text-muted-foreground">Chargement…</CardContent></Card>;
+  if (order.error || !order.data) return <Card><CardContent className="pt-6 text-sm text-destructive">{order.error?.message}</CardContent></Card>;
+  const o = order.data;
+  const actions = orderActions(o, user?.id, setup.permissions, setup.settings.release_second_person);
+  const base = { id: o.id, expected_version: o.version };
+  const close = () => setDialog(null);
+  const submit = async (action: MaintenanceWriteAction, data: Record<string, unknown>, done: string) => {
+    if (await run(action, { ...base, ...data }, done)) close();
+  };
+
+  return <Card>
+    <CardHeader className="flex flex-row items-start justify-between gap-2">
+      <div>
+        <CardTitle>{o.number} — {o.title}</CardTitle>
+        <p className="text-sm text-muted-foreground">{o.equipment_code} {o.equipment_name} · {ORDER_STATUS_LABEL[o.status]} ·
+          priorité {PRIORITY_LABEL[o.priority].toLowerCase()}{o.notification_number ? ` · notification ${o.notification_number}` : ""}</p>
+      </div>
+      <Button variant="ghost" size="sm" onClick={onClose}>Fermer</Button>
+    </CardHeader>
+    <CardContent className="space-y-4">
+      <div className="flex flex-wrap gap-2">
+        {actions.edit && <Button size="sm" variant="outline" onClick={() => setDialog("edit")}>Préparer</Button>}
+        {o.status === "draft" && <Button size="sm" disabled={busy || !actions.release}
+          title={actions.releaseBlockedBySod ? "Séparation des tâches : une autre personne doit libérer l'ordre que vous avez créé" : undefined}
+          onClick={() => run("release_order", base, "Ordre libéré")}>Libérer</Button>}
+        {actions.issue && o.materials.length > 0 && <Button size="sm" variant="outline" onClick={() => setDialog("issue")}>Sortir des pièces</Button>}
+        {actions.returnParts && o.materials.some((m) => returnable(m) > 0) &&
+          <Button size="sm" variant="outline" onClick={() => setDialog("return")}>Retourner des pièces</Button>}
+        {actions.confirm && <Button size="sm" variant="outline" onClick={() => setDialog("confirm")}>Saisir du temps</Button>}
+        {o.status === "in_progress" && reversibleConfirmations(o.confirmations).length > 0 && actions.confirm &&
+          <Button size="sm" variant="ghost" onClick={() => setDialog("reverse")}>Contre-passer un temps</Button>}
+        {o.status === "in_progress" && <Button size="sm" disabled={!actions.close}
+          title={actions.close ? undefined : "Une confirmation finale et le droit de clôture sont requis"}
+          onClick={() => setDialog("close")}>Clôture technique</Button>}
+        {actions.cancel && <Button size="sm" variant="ghost" onClick={() => setDialog("cancel")}>Annuler l'ordre</Button>}
+      </div>
+      {actions.releaseBlockedBySod && <p className="text-xs text-muted-foreground">
+        Vous avez créé cet ordre : la libération revient à une autre personne (Paramètres → séparation des tâches).</p>}
+
+      <Section title="Opérations">
+        {o.operations.map((op) => <li key={op.id}>{op.seq}. {op.description} — prévu {formatHours(op.planned_hours)}, réel {formatHours(op.actual_hours)}</li>)}
+        {o.operations.length === 0 && <li className="text-muted-foreground">Aucune opération : préparez l'ordre.</li>}
+      </Section>
+      <Section title="Pièces">
+        {o.materials.map((m) => <li key={m.id}>{m.item_code} {m.item_name} ({m.warehouse_name}) — prévu {m.planned_quantity},
+          sorti {m.issued_quantity}, retourné {m.returned_quantity}, disponible {m.available}</li>)}
+        {o.materials.length === 0 && <li className="text-muted-foreground">Aucune pièce prévue.</li>}
+      </Section>
+      <Section title="Temps saisis">
+        {o.confirmations.map((c) => <li key={c.id}>{formatDate(c.work_date)} · {c.technician_name} · {formatHours(c.hours)}
+          {c.is_final ? " · finale" : ""}{c.notes ? ` · ${c.notes}` : ""}</li>)}
+        {o.confirmations.length === 0 && <li className="text-muted-foreground">Aucun temps saisi.</li>}
+      </Section>
+      {o.status === "technically_closed" && <p className="text-sm">Clôture : {o.closing_notes} ·
+        {o.equipment_condition ? ` ${CONDITION_LABEL[o.equipment_condition]}` : ""}</p>}
+      {o.status === "cancelled" && <p className="text-sm">Annulé : {o.cancel_reason}</p>}
+      <Section title="Historique">
+        {o.events.map((e) => <li key={e.seq}>{formatMoment(e.occurred_at)} · {e.actor_name} · {e.action}</li>)}
+      </Section>
+    </CardContent>
+
+    {dialog === "edit" && <PrepareDialog setup={setup} order={o} busy={busy} onClose={close}
+      onSubmit={(data) => submit("save_order", data, "Ordre préparé")} />}
+    {(dialog === "issue" || dialog === "return") && <PartsDialog order={o} mode={dialog} busy={busy} onClose={close}
+      onSubmit={(data) => submit(dialog === "issue" ? "issue_parts" : "return_parts", data,
+        dialog === "issue" ? "Pièces sorties du stock" : "Pièces retournées au stock")} />}
+    {dialog === "confirm" && <ConfirmDialog order={o} busy={busy} onClose={close}
+      onSubmit={(data) => submit("confirm", data, "Temps enregistré")} />}
+    {dialog === "reverse" && <ReverseDialog order={o} busy={busy} onClose={close}
+      onSubmit={(data) => submit("reverse_confirmation", data, "Temps contre-passé")} />}
+    {dialog === "close" && <CloseDialog setup={setup} busy={busy} onClose={close}
+      onSubmit={(data) => submit("close_technical", data, "Ordre clôturé techniquement")} />}
+    {dialog === "cancel" && <ReasonDialog title={`Annuler l'ordre ${o.number}`} busy={busy} onClose={close}
+      onSubmit={(reason) => submit("cancel_order", { reason }, "Ordre annulé")} />}
+  </Card>;
+}
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return <div><h3 className="mb-1 text-sm font-semibold">{title}</h3><ul className="space-y-0.5 text-sm">{children}</ul></div>;
+}
+
+function PrepareDialog({ setup, order, busy, onClose, onSubmit }: {
+  setup: MaintenanceSetup; order: MaintenanceOrder; busy: boolean; onClose: () => void; onSubmit: (data: Record<string, unknown>) => void;
+}) {
+  const [title, setTitle] = useState(order.title);
+  const [priority, setPriority] = useState<MaintenancePriority>(order.priority);
+  const [plannedStart, setPlannedStart] = useState(order.planned_start ?? "");
+  const [operations, setOperations] = useState(order.operations.map((op) => ({ description: op.description, hours: String(op.planned_hours) })));
+  const [materials, setMaterials] = useState(order.materials.map((m) => ({ item: m.item_id, warehouse: m.warehouse_id, quantity: String(m.planned_quantity) })));
+  const opsValid = operations.every((op) => op.description.trim() && (op.hours.trim() === "" || parsePositive(op.hours) !== null || op.hours.trim() === "0"));
+  const matsValid = materials.every((m) => m.item && m.warehouse && parsePositive(m.quantity) !== null);
+  return <Dialog open onOpenChange={(open) => !open && onClose()}>
+    <DialogContent className="max-w-2xl">
+      <DialogHeader><DialogTitle>Préparer l'ordre {order.number}</DialogTitle></DialogHeader>
+      <div className="max-h-[70vh] space-y-3 overflow-y-auto">
+        <div className="space-y-1"><Label htmlFor="eam-order-title">Objet</Label>
+          <Input id="eam-order-title" value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} /></div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <FieldSelect id="eam-order-priority" label="Priorité" value={priority} onChange={(v) => setPriority(v as MaintenancePriority)} options={PRIORITIES} />
+          <div className="space-y-1"><Label htmlFor="eam-order-start">Début prévu</Label>
+            <Input id="eam-order-start" type="date" value={plannedStart} onChange={(e) => setPlannedStart(e.target.value)} /></div>
+        </div>
+        <h3 className="text-sm font-semibold">Opérations</h3>
+        {operations.map((op, i) => <div key={i} className="grid gap-2 sm:grid-cols-[1fr_7rem_auto]">
+          <Input aria-label={`Opération ${i + 1}`} value={op.description} maxLength={500}
+            onChange={(e) => setOperations(operations.map((x, j) => (j === i ? { ...x, description: e.target.value } : x)))} />
+          <Input aria-label={`Heures prévues ${i + 1}`} inputMode="decimal" value={op.hours}
+            onChange={(e) => setOperations(operations.map((x, j) => (j === i ? { ...x, hours: e.target.value } : x)))} />
+          <Button variant="ghost" size="sm" onClick={() => setOperations(operations.filter((_, j) => j !== i))}>Retirer</Button>
+        </div>)}
+        <Button variant="outline" size="sm" onClick={() => setOperations([...operations, { description: "", hours: "" }])}>Ajouter une opération</Button>
+        <h3 className="text-sm font-semibold">Pièces prévues</h3>
+        {materials.map((m, i) => <div key={i} className="grid gap-2 sm:grid-cols-[1fr_1fr_6rem_auto]">
+          <FieldSelect id={`eam-mat-item-${i}`} label={`Article ${i + 1}`} value={m.item} placeholder="Choisir…"
+            onChange={(v) => setMaterials(materials.map((x, j) => (j === i ? { ...x, item: v } : x)))}
+            options={setup.items.map((it) => ({ value: it.id, label: `${it.code} — ${it.name}` }))} />
+          <FieldSelect id={`eam-mat-wh-${i}`} label="Dépôt" value={m.warehouse} placeholder="Choisir…"
+            onChange={(v) => setMaterials(materials.map((x, j) => (j === i ? { ...x, warehouse: v } : x)))}
+            options={setup.warehouses.map((w) => ({ value: w.id, label: w.name }))} />
+          <div className="space-y-1"><Label htmlFor={`eam-mat-qty-${i}`}>Quantité</Label>
+            <Input id={`eam-mat-qty-${i}`} inputMode="decimal" value={m.quantity}
+              onChange={(e) => setMaterials(materials.map((x, j) => (j === i ? { ...x, quantity: e.target.value } : x)))} /></div>
+          <Button className="self-end" variant="ghost" size="sm" onClick={() => setMaterials(materials.filter((_, j) => j !== i))}>Retirer</Button>
+        </div>)}
+        <Button variant="outline" size="sm" onClick={() => setMaterials([...materials, { item: "", warehouse: "", quantity: "" }])}>Ajouter une pièce</Button>
+      </div>
+      <DialogFooter>
+        <Button variant="outline" onClick={onClose}>Annuler</Button>
+        <Button disabled={busy || !title.trim() || !opsValid || !matsValid} onClick={() => onSubmit({
+          title, priority, planned_start: plannedStart || null,
+          operations: operations.map((op) => ({ description: op.description, planned_hours: parsePositive(op.hours) ?? 0 })),
+          materials: materials.map((m) => ({ item_id: m.item, warehouse_id: m.warehouse, planned_quantity: parsePositive(m.quantity) })),
+        })}>Enregistrer</Button>
+      </DialogFooter>
+    </DialogContent>
+  </Dialog>;
+}
+
+function PartsDialog({ order, mode, busy, onClose, onSubmit }: {
+  order: MaintenanceOrder; mode: "issue" | "return"; busy: boolean; onClose: () => void; onSubmit: (data: Record<string, unknown>) => void;
+}) {
+  const [quantities, setQuantities] = useState<Record<string, string>>({});
+  const lines = Object.entries(quantities).filter(([, q]) => q.trim() !== "").map(([material_id, q]) => ({ material_id, quantity: parsePositive(q) }));
+  const valid = lines.length > 0 && lines.every((l) => l.quantity !== null);
+  const rows = mode === "issue" ? order.materials : order.materials.filter((m) => returnable(m) > 0);
+  return <Dialog open onOpenChange={(open) => !open && onClose()}>
+    <DialogContent>
+      <DialogHeader><DialogTitle>{mode === "issue" ? "Sortir des pièces du stock" : "Retourner des pièces au stock"}</DialogTitle></DialogHeader>
+      <div className="space-y-2">
+        {rows.map((m) => <div key={m.id} className="grid grid-cols-[1fr_6rem] items-end gap-2">
+          <Label htmlFor={`eam-parts-${m.id}`}>{m.item_code} {m.item_name} ({m.warehouse_name}) ·
+            {mode === "issue" ? ` disponible ${m.available}` : ` retournable ${returnable(m)}`}</Label>
+          <Input id={`eam-parts-${m.id}`} inputMode="decimal" value={quantities[m.id] ?? ""}
+            onChange={(e) => setQuantities({ ...quantities, [m.id]: e.target.value })} />
+        </div>)}
+      </div>
+      <DialogFooter>
+        <Button variant="outline" onClick={onClose}>Annuler</Button>
+        <Button disabled={busy || !valid} onClick={() => onSubmit({ lines })}>{mode === "issue" ? "Sortir" : "Retourner"}</Button>
+      </DialogFooter>
+    </DialogContent>
+  </Dialog>;
+}
+
+function ConfirmDialog({ order, busy, onClose, onSubmit }: {
+  order: MaintenanceOrder; busy: boolean; onClose: () => void; onSubmit: (data: Record<string, unknown>) => void;
+}) {
+  const [operation, setOperation] = useState("");
+  const [hours, setHours] = useState("");
+  const [technician, setTechnician] = useState("");
+  const [workDate, setWorkDate] = useState("");
+  const [final, setFinal] = useState(false);
+  const [notes, setNotes] = useState("");
+  const parsed = parsePositive(hours);
+  return <Dialog open onOpenChange={(open) => !open && onClose()}>
+    <DialogContent>
+      <DialogHeader><DialogTitle>Saisir du temps réel</DialogTitle></DialogHeader>
+      <div className="space-y-3">
+        <FieldSelect id="eam-confirm-op" label="Opération" value={operation} onChange={setOperation} placeholder="Ordre entier"
+          options={order.operations.map((op) => ({ value: op.id, label: `${op.seq}. ${op.description}` }))} />
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="space-y-1"><Label htmlFor="eam-confirm-hours">Durée réelle (heures) *</Label>
+            <Input id="eam-confirm-hours" inputMode="decimal" value={hours} onChange={(e) => setHours(e.target.value)} /></div>
+          <div className="space-y-1"><Label htmlFor="eam-confirm-date">Date des travaux</Label>
+            <Input id="eam-confirm-date" type="date" value={workDate} onChange={(e) => setWorkDate(e.target.value)} /></div>
+        </div>
+        <div className="space-y-1"><Label htmlFor="eam-confirm-tech">Technicien</Label>
+          <Input id="eam-confirm-tech" value={technician} maxLength={200} placeholder="Vous, par défaut" onChange={(e) => setTechnician(e.target.value)} /></div>
+        <div className="space-y-1"><Label htmlFor="eam-confirm-notes">Notes</Label>
+          <Textarea id="eam-confirm-notes" value={notes} maxLength={2000} onChange={(e) => setNotes(e.target.value)} /></div>
+        <div className="flex items-center gap-2"><Switch id="eam-confirm-final" checked={final} onCheckedChange={setFinal} />
+          <Label htmlFor="eam-confirm-final">Travaux terminés (confirmation finale)</Label></div>
+      </div>
+      <DialogFooter>
+        <Button variant="outline" onClick={onClose}>Annuler</Button>
+        <Button disabled={busy || parsed === null || parsed > 24} onClick={() => onSubmit({
+          operation_id: operation || null, hours: parsed, technician_name: technician || null, work_date: workDate || null,
+          final, notes: notes || null,
+        })}>Enregistrer</Button>
+      </DialogFooter>
+    </DialogContent>
+  </Dialog>;
+}
+
+function ReverseDialog({ order, busy, onClose, onSubmit }: {
+  order: MaintenanceOrder; busy: boolean; onClose: () => void; onSubmit: (data: Record<string, unknown>) => void;
+}) {
+  const options = reversibleConfirmations(order.confirmations);
+  const [confirmation, setConfirmation] = useState("");
+  const [reason, setReason] = useState("");
+  return <Dialog open onOpenChange={(open) => !open && onClose()}>
+    <DialogContent>
+      <DialogHeader><DialogTitle>Contre-passer un temps saisi</DialogTitle></DialogHeader>
+      <FieldSelect id="eam-reverse-confirmation" label="Temps à contre-passer" value={confirmation} onChange={setConfirmation} placeholder="Choisir…"
+        options={options.map((c) => ({ value: c.id, label: `${formatDate(c.work_date)} · ${c.technician_name} · ${formatHours(c.hours)}` }))} />
+      <div className="space-y-1"><Label htmlFor="eam-reverse-reason">Motif *</Label>
+        <Textarea id="eam-reverse-reason" value={reason} maxLength={1000} onChange={(e) => setReason(e.target.value)} /></div>
+      <DialogFooter>
+        <Button variant="outline" onClick={onClose}>Annuler</Button>
+        <Button disabled={busy || !confirmation || !reason.trim()} onClick={() => onSubmit({ confirmation_id: confirmation, reason })}>Contre-passer</Button>
+      </DialogFooter>
+    </DialogContent>
+  </Dialog>;
+}
+
+function CloseDialog({ setup, busy, onClose, onSubmit }: {
+  setup: MaintenanceSetup; busy: boolean; onClose: () => void; onSubmit: (data: Record<string, unknown>) => void;
+}) {
+  const [notes, setNotes] = useState("");
+  const [condition, setCondition] = useState<EquipmentCondition | "">("");
+  const [cause, setCause] = useState("");
+  const causes = setup.references.filter((r) => r.kind === "cause" && r.active);
+  return <Dialog open onOpenChange={(open) => !open && onClose()}>
+    <DialogContent>
+      <DialogHeader><DialogTitle>Clôture technique</DialogTitle></DialogHeader>
+      <div className="space-y-3">
+        <div className="space-y-1"><Label htmlFor="eam-close-notes">Compte rendu *</Label>
+          <Textarea id="eam-close-notes" value={notes} maxLength={4000} onChange={(e) => setNotes(e.target.value)} /></div>
+        <FieldSelect id="eam-close-condition" label="État de l'équipement *" value={condition} placeholder="Choisir…"
+          onChange={(v) => setCondition(v as EquipmentCondition)}
+          options={Object.entries(CONDITION_LABEL).map(([value, label]) => ({ value, label }))} />
+        {causes.length > 0 && <FieldSelect id="eam-close-cause" label="Cause" value={cause} onChange={setCause} placeholder="—"
+          options={causes.map((c) => ({ value: c.id, label: c.label }))} />}
+        <p className="text-xs text-muted-foreground">La clôture technique ne modifie ni la garde de l'équipement ni la comptabilité.</p>
+      </div>
+      <DialogFooter>
+        <Button variant="outline" onClick={onClose}>Annuler</Button>
+        <Button disabled={busy || !notes.trim() || !condition} onClick={() => onSubmit({
+          closing_notes: notes, equipment_condition: condition, ...(cause ? { cause_id: cause } : {}),
+        })}>Clôturer</Button>
+      </DialogFooter>
+    </DialogContent>
+  </Dialog>;
+}
+
+function ReasonDialog({ title, busy, onClose, onSubmit }: { title: string; busy: boolean; onClose: () => void; onSubmit: (reason: string) => void }) {
+  const [reason, setReason] = useState("");
+  return <Dialog open onOpenChange={(open) => !open && onClose()}>
+    <DialogContent>
+      <DialogHeader><DialogTitle>{title}</DialogTitle></DialogHeader>
+      <div className="space-y-1"><Label htmlFor="eam-reason">Motif *</Label>
+        <Textarea id="eam-reason" value={reason} maxLength={1000} onChange={(e) => setReason(e.target.value)} /></div>
+      <DialogFooter>
+        <Button variant="outline" onClick={onClose}>Retour</Button>
+        <Button disabled={busy || !reason.trim()} onClick={() => onSubmit(reason)}>Confirmer</Button>
+      </DialogFooter>
+    </DialogContent>
+  </Dialog>;
+}

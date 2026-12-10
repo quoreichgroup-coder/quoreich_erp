@@ -1,0 +1,51 @@
+import type { ReactNode } from "react";
+import { Badge } from "@/components/ui/badge";
+import { Breadcrumb } from "@/components/Breadcrumb";
+import { GuidanceBanner } from "@/components/GuidanceBanner";
+import { PageHeader } from "@/components/PageHeader";
+import { PageShell } from "@/components/PageShell";
+import { useTenantId } from "@/hooks/use-tenant";
+import { useMaintenanceSetup } from "@/hooks/use-maintenance";
+import type { MaintenanceSetup } from "@/lib/maintenance";
+import { formatDate as formatLocaleDate, formatDateTime, formatNumber } from "@/lib/locale-format";
+
+/** Cadre commun des pages Maintenance : fil d'Ariane, bandeau « en développement », société et paramétrage chargés. */
+export function MaintenancePage({ title, description, children, actions }: {
+  title: string; description: string; actions?: ReactNode;
+  children: (ctx: { tenantId: string; setup: MaintenanceSetup }) => ReactNode;
+}) {
+  const tenant = useTenantId();
+  const setup = useMaintenanceSetup(tenant.data);
+  return <PageShell>
+    <Breadcrumb items={[{ label: "Stocks" }, { label: "Maintenance", href: "/maintenance" }, { label: title }]} />
+    <GuidanceBanner title={title} description={description} />
+    <PageHeader title={title} actions={<div className="flex items-center gap-2">
+      <Badge variant="outline">En développement</Badge>{actions}
+    </div>} />
+    {tenant.isPending || setup.isPending
+      ? <p className="text-sm text-muted-foreground">Chargement…</p>
+      : setup.error
+        ? <p role="alert" className="text-sm text-destructive">{setup.error.message}</p>
+        : setup.data && tenant.data ? children({ tenantId: tenant.data, setup: setup.data }) : null}
+  </PageShell>;
+}
+
+export function FieldSelect({ id, label, value, onChange, options, placeholder, disabled }: {
+  id: string; label: string; value: string; onChange: (value: string) => void;
+  options: { value: string; label: string }[]; placeholder?: string; disabled?: boolean;
+}) {
+  return <div className="space-y-1">
+    <label htmlFor={id} className="text-sm font-medium">{label}</label>
+    <select id={id} value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)}
+      className="flex h-9 w-full rounded-md border border-input bg-background px-3 text-sm">
+      {placeholder !== undefined && <option value="">{placeholder}</option>}
+      {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+    </select>
+  </div>;
+}
+
+export const formatHours = (n: number) => `${formatNumber(Number(n), { maximumFractionDigits: 2 })} h`;
+export const formatMoney = (n: number) =>
+  formatNumber(Number(n), { maximumFractionDigits: 0 });
+export const formatDate = (iso: string | null | undefined) => (iso ? formatLocaleDate(iso) : "—");
+export const formatMoment = (iso: string) => formatDateTime(iso);
