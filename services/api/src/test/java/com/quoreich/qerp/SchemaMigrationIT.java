@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "230";
+  private static final String DERNIERE_MIGRATION = "234";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -163,6 +163,8 @@ class SchemaMigrationIT {
       Set.of(
           // V230 — maintenance (EAM) : socle et maintenance corrective.
           "eam_settings", "eam_functional_locations", "eam_technical_objects", "eam_references", "eam_notifications", "eam_work_orders", "eam_work_order_operations", "eam_work_order_materials", "eam_work_order_issues", "eam_confirmations", "eam_events",
+          // V231–V234 — maintenance : objets, gammes, préventif, planification, coûts.
+          "eam_alerts", "eam_baseline_items", "eam_baselines", "eam_calendar_days", "eam_calendars", "eam_characteristics", "eam_class_characteristics", "eam_classes", "eam_equipment_bom", "eam_installations", "eam_maintenance_plans", "eam_measurements", "eam_measuring_points", "eam_object_values", "eam_order_requisitions", "eam_order_reschedules", "eam_plan_calls", "eam_plan_cycles", "eam_shutdowns", "eam_strategies", "eam_strategy_packages", "eam_task_list_checks", "eam_task_list_materials", "eam_task_list_operations", "eam_task_lists", "eam_work_centers", "eam_work_order_checks", "eam_work_order_services",
           // V175 — ventilation analytique de la paie par salarié.
           "employee_analytics", "hr_import_runs", "hr_payroll_component_history",
           // V176 — règles d'affectation des lignes de relevé (préconfigurées par référentiel).
@@ -767,6 +769,8 @@ class SchemaMigrationIT {
       Set.of(
           // V230 — lecture par la société ; aucune écriture directe.
           "eam_settings/Lecture société", "eam_functional_locations/Lecture société", "eam_technical_objects/Lecture société", "eam_references/Lecture société", "eam_notifications/Lecture société", "eam_work_orders/Lecture société", "eam_work_order_operations/Lecture société", "eam_work_order_materials/Lecture société", "eam_work_order_issues/Lecture société", "eam_confirmations/Lecture société", "eam_events/Lecture société",
+          // V231–V234 — maintenance (lecture société) ; V231 : pièces jointes maintenance réservées au module et au droit.
+          "document_attachments/Pièces jointes maintenance : module et droit", "eam_alerts/Lecture société", "eam_baseline_items/Lecture société", "eam_baselines/Lecture société", "eam_calendar_days/Lecture société", "eam_calendars/Lecture société", "eam_characteristics/Lecture société", "eam_class_characteristics/Lecture société", "eam_classes/Lecture société", "eam_equipment_bom/Lecture société", "eam_installations/Lecture société", "eam_maintenance_plans/Lecture société", "eam_measurements/Lecture société", "eam_measuring_points/Lecture société", "eam_object_values/Lecture société", "eam_order_requisitions/Lecture société", "eam_order_reschedules/Lecture société", "eam_plan_calls/Lecture société", "eam_plan_cycles/Lecture société", "eam_shutdowns/Lecture société", "eam_strategies/Lecture société", "eam_strategy_packages/Lecture société", "eam_task_list_checks/Lecture société", "eam_task_list_materials/Lecture société", "eam_task_list_operations/Lecture société", "eam_task_lists/Lecture société", "eam_work_centers/Lecture société", "eam_work_order_checks/Lecture société", "eam_work_order_services/Lecture société",
           // V175 — ventilation analytique du salarié (lecture société).
           "employee_analytics/Lecture société", "hr_import_runs/Lecture RH", "hr_payroll_component_history/Lecture paie",
           // V174 — pièces jointes du dossier salarié lues seulement avec un droit RH (politique restrictive).
@@ -1091,6 +1095,8 @@ class SchemaMigrationIT {
   /** V19 — contrôle analytique à la comptabilisation et gardes des imputations. */
   private static final Set<String> DECLENCHEURS_AJOUTES =
       Set.of(
+          // V231–V234 — maintenance : équipement actif, contrôles finaux, appels du préventif, clôture financière, pièces jointes.
+          "document_attachments/trg_eam_attachment_guard", "eam_confirmations/trg_eam_closed_confirmations", "eam_confirmations/trg_eam_final_requires_checks", "eam_notifications/trg_eam_notification_active_equipment", "eam_work_order_issues/trg_eam_closed_issues", "eam_work_order_materials/trg_eam_closed_materials", "eam_work_order_services/trg_eam_closed_services", "eam_work_orders/trg_eam_call_follow_order", "eam_work_orders/trg_eam_guard_financial_close", "eam_work_orders/trg_eam_order_active_equipment",
           "bank_statement_rules/trg_guard_bank_statement_rule",
           // V167 — intégrité du catalogue et des liens article.
           "tenants/aa_seed_inventory_catalog", "items/inventory_catalog_prices", "items/trg_inventory_catalog_item",
