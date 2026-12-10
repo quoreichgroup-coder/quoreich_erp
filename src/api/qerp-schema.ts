@@ -1963,6 +1963,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/procurement/customs-tec": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Classer une catégorie d'articles ou un article dans une catégorie TEC (vide = hériter) */
+        post: operations["setCustomsTec"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/procurement/approvals/{id}/reject": {
         parameters: {
             query?: never;
@@ -6074,6 +6091,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/procurement/import-files/{id}/tec-suggestion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Valeur des marchandises du dossier par catégorie TEC des articles (vide = non classé) */
+        get: operations["listImportTecSuggestion"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/procurement/import-files/{id}/received-lines": {
         parameters: {
             query?: never;
@@ -6185,6 +6219,23 @@ export interface paths {
         };
         /** Droits et taxes à l'importation estimés (taux UEMOA du pays, catégorie TEC) */
         get: operations["estimateCustoms"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement/customs-classification": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Catégories d'articles et articles avec leur catégorie TEC */
+        get: operations["listCustomsClassification"];
         put?: never;
         post?: never;
         delete?: never;
@@ -9017,23 +9068,23 @@ export interface components {
             container?: boolean;
             missingNode?: boolean;
             string?: boolean;
-            long?: boolean;
-            int?: boolean;
-            binary?: boolean;
-            double?: boolean;
-            boolean?: boolean;
-            pojo?: boolean;
-            /** @deprecated */
-            textual?: boolean;
             number?: boolean;
             short?: boolean;
-            valueNode?: boolean;
-            bigDecimal?: boolean;
-            floatingPointNumber?: boolean;
-            integralNumber?: boolean;
-            bigInteger?: boolean;
+            pojo?: boolean;
+            int?: boolean;
+            long?: boolean;
+            double?: boolean;
+            /** @deprecated */
+            textual?: boolean;
+            binary?: boolean;
+            boolean?: boolean;
             /** @enum {string} */
             nodeType?: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
+            bigInteger?: boolean;
+            bigDecimal?: boolean;
+            floatingPointNumber?: boolean;
+            valueNode?: boolean;
+            integralNumber?: boolean;
             embeddedValue?: boolean;
         };
         ExactJsonPayload: {
@@ -17339,6 +17390,54 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["PriceRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JsonNode"];
+                };
+            };
+            /** @description Jeton absent, expiré ou invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: unknown;
+                    };
+                };
+            };
+            /** @description Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: unknown;
+                    };
+                };
+            };
+        };
+    };
+    setCustomsTec: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
             };
         };
         responses: {
@@ -31140,6 +31239,50 @@ export interface operations {
             };
         };
     };
+    listImportTecSuggestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JsonNode"];
+                };
+            };
+            /** @description Jeton absent, expiré ou invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: unknown;
+                    };
+                };
+            };
+            /** @description Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: unknown;
+                    };
+                };
+            };
+        };
+    };
     listImportFileReceivedLines: {
         parameters: {
             query?: never;
@@ -31411,6 +31554,48 @@ export interface operations {
                 category?: number;
                 cif: number;
             };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JsonNode"];
+                };
+            };
+            /** @description Jeton absent, expiré ou invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: unknown;
+                    };
+                };
+            };
+            /** @description Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: unknown;
+                    };
+                };
+            };
+        };
+    };
+    listCustomsClassification: {
+        parameters: {
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
