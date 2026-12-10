@@ -257,3 +257,7 @@ Le compte auteur a tenté l’approbation : le serveur a répondu « Droit RH in
 Preuve locale : `output/playwright/rh-movement-import-approved.png`. La consultation finale de la console navigateur n'a relevé aucun message de niveau error. Ce test n'a utilisé aucune donnée ROXGOLD SANGO et n'a déclenché aucun déploiement métier.
 
 MVP-11 est désormais couvert par ce scénario navigateur complémentaire, en plus des tests d’intégration V218. Restent la recette navigateur complète des avances MVP-13, la validation des pièces/règles du cas de sortie MVP-15, les visas réglementaires et deux cycles approuvés par les personnes habilitées (MVP-17). La réception globale du MVP reste ouverte.
+
+## Mise à jour MVP-13 — 10 décembre 2026
+
+V221 corrige le montant récupéré affiché; la recette SQL ciblée passe (PayrollSalaryAdvanceIT 4/4, SchemaMigrationIT 7/7; 180 jumelles V16–V221 synchronisées). L’E2E navigateur synthétique confirme demande → approbation distincte → paiement journalisé et mouvement de trésorerie → proposition de retenue liée au cycle. Un défaut JDBC de cast UUID découvert par le navigateur a été corrigé et validé par rebuild/rejeu sur le seul staging local. La retenue demeure pending, volontairement non comptabilisée tant que l’approbateur distinct n’a pas terminé le circuit. Les détails et limites figurent dans `docs/audit-erp/43-rh-mvp13-avances-salariales.md`. Le MVP global reste ouvert.

@@ -55,6 +55,9 @@ class PayrollSalaryAdvanceIT {
         + "',100000,'Besoin ponctuel')::text");
     assertThat(ownerText("SELECT status || '|' || (request_number LIKE 'AVP-%')::text FROM payroll_salary_advances WHERE id='" + id + "'"))
         .isEqualTo("pending|true");
+    assertThat(user("SELECT ((x->>'recovered_amount')::numeric(18,0))::text || '|' || ((x->>'remaining_amount')::numeric(18,0))::text "
+        + "FROM jsonb_array_elements(public.payroll_salary_advance_list()) x WHERE x->>'id'='" + id + "'"))
+        .isEqualTo("0|100000");
     assertThatThrownBy(() -> user("SELECT public.payroll_salary_advance_pay('" + id
         + "',CURRENT_DATE,'cash',NULL,NULL)::text"))
         .hasMessageContaining("approuv");

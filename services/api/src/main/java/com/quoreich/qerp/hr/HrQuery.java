@@ -600,7 +600,7 @@ public class HrQuery {
 
   @Transactional
   public UUID payPayrollSalaryAdvance(UUID id, Map<String, Object> input) {
-    return jdbc.queryForObject("SELECT public.payroll_salary_advance_pay(?,?::date,?,?,?)", UUID.class,id,
+    return jdbc.queryForObject("SELECT public.payroll_salary_advance_pay(?,?::date,?,?::uuid,?)", UUID.class,id,
         input.get("payment_date"),input.getOrDefault("payment_method","bank_transfer"),
         input.get("treasury_account_id"),input.get("reference"));
   }
