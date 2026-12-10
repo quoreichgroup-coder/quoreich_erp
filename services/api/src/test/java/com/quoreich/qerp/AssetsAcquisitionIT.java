@@ -80,7 +80,7 @@ class AssetsAcquisitionIT {
     assertThat(listed.path("quantity").asDouble()).isEqualTo(2);
     assertThatThrownBy(() -> allocate(ADMIN, source, wrongCategory)).hasMessageContaining("Catégorie");
     assertThatThrownBy(() -> allocate(BETA, source, category)).hasMessageContaining("indisponible");
-    assertThatThrownBy(() -> query(ASSET_ONLY, "SELECT list_asset_acquisition_sources()::text")).hasMessageContaining("fournisseurs");
+    assertThatThrownBy(() -> query(ASSET_ONLY, "SELECT list_asset_acquisition_sources()::text")).hasMessageContaining("montants des immobilisations");
     assertThatThrownBy(() -> allocate(ASSET_ONLY, source, category)).hasMessageContaining("fournisseurs");
     assertThat(query(BETA, "SELECT list_asset_acquisition_sources()::text")).doesNotContain(source.line());
 
@@ -130,8 +130,8 @@ class AssetsAcquisitionIT {
         ) RETURNING id::text
         """.formatted(source.invoice()))).hasMessageContaining("immobilisation");
     assertThatThrownBy(() -> cancel(assetId, "'   '")).hasMessageContaining("Motif");
-    assertThatThrownBy(() -> query(ADMIN, "DELETE FROM assets WHERE id = '" + assetId + "' RETURNING id::text"))
-        .hasMessageContaining("annulation");
+    assertThatThrownBy(() -> executeAsApi(ADMIN, "DELETE FROM assets WHERE id = '" + assetId + "'"))
+        .hasMessageContaining("permission denied");
     cancel(assetId, "'Erreur de catégorie'");
     assertThat(journalCount()).isEqualTo(journalCount);
     assertThat(query(ADMIN, "SELECT list_asset_acquisition_sources()::text")).contains(source.line());
@@ -285,7 +285,9 @@ class AssetsAcquisitionIT {
   }
 
   private static String query(String user, String sql) throws SQLException {
-    try (var connection = DriverManager.getConnection(PostgresFixture.urlOf(DATABASE), PostgresFixture.API_USER, PostgresFixture.API_PASSWORD)) {
+    // This suite also performs raw SQL fixture setup and observation; dedicated access tests
+    // retain qerp_api to verify that financial tables stay revoked from authenticated users.
+    try (var connection = DriverManager.getConnection(PostgresFixture.urlOf(DATABASE), PostgresFixture.ADMIN_USER, PostgresFixture.ADMIN_PASSWORD)) {
       connection.setAutoCommit(false);
       try (var claims = connection.prepareStatement("SELECT set_config('request.jwt.claims', ?, true)")) {
         claims.setString(1, "{\"sub\":\"" + user + "\",\"role\":\"authenticated\"}");
@@ -295,6 +297,23 @@ class AssetsAcquisitionIT {
         String result = rows.next() ? rows.getString(1) : null;
         connection.commit();
         return result;
+      } catch (SQLException error) {
+        connection.rollback();
+        throw error;
+      }
+    }
+  }
+
+  private static void executeAsApi(String user, String sql) throws SQLException {
+    try (var connection = DriverManager.getConnection(PostgresFixture.urlOf(DATABASE), PostgresFixture.API_USER, PostgresFixture.API_PASSWORD)) {
+      connection.setAutoCommit(false);
+      try (var claims = connection.prepareStatement("SELECT set_config('request.jwt.claims', ?, true)")) {
+        claims.setString(1, "{\"sub\":\"" + user + "\",\"role\":\"authenticated\"}");
+        claims.execute();
+      }
+      try (var statement = connection.createStatement()) {
+        statement.execute(sql);
+        connection.commit();
       } catch (SQLException error) {
         connection.rollback();
         throw error;

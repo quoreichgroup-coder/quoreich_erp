@@ -1,4 +1,4 @@
--- V206 — Les droits d'opération ne donnent pas implicitement accès aux montants.
+-- V223 — Les droits d'opération ne donnent pas implicitement accès aux montants.
 -- Adaptation des workflows ERPNext : droits dédiés et rapports/lectures sécurisés,
 -- tout en conservant les vues de registre non financières pour les utilisateurs autorisés.
 

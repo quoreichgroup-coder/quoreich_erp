@@ -1,6 +1,17 @@
 # Audit final et état d’implémentation — Fixed Assets / Immobilisations
 
-État arrêté au 10 décembre 2026. Branche : `module/immobilisations`, rebasée sur `origin/main` (`3685b5a`).
+## Update PR #30 - 10 December 2026
+
+- Rebased locally on `origin/main` at `2ba2e959934bbd0652345c388052da209026e0e9`, through V205. PR #30 remains open and unmerged.
+- Asset migration numbering: former V200-V203 are now V206-V209; former Assets V206-V209 are now V223-V226. RH V210-V222 and their twins are untouched.
+- Supabase twins are chronological and avoid RH timestamps. `npm run db:check-twins` passes: 181 pairs, V16 through V226.
+- The two requested Playwright specs pass: 11/11. The fixtures now paginate secure Assets views and empty the current secure view names.
+- Java 25 targeted integration checks pass against disposable PostgreSQL 18.6: `AssetsPlanIT` 9/9, `AssetsAcquisitionIT` 7/7, `AuthorizationsApiIT` 6/6, `IsolationSocietesIT` 4/4, `StocksCrmAssetsApiIT` 3/3, `SchemaMigrationIT` 7/7, `OpenApiContractIT` 4/4 and `ImmobilisationsIT` 1/1; 55 unit tests pass. This is targeted verification, not a full Maven suite run.
+- Flyway validated and applied 196 migrations through V226 on disposable PostgreSQL 18.6. `npm run db:check-twins` passes (181 pairs); regenerated OpenAPI and `qerp-schema.ts` pass `npm run api:check`. The two requested Playwright specs pass 11/11.
+- The qualified Assets changes are pushed to PR #30; GitHub reports it mergeable and CI is running on the latest head. No merge or on-site/cloud deployment has been performed.
+- No merge or on-site/cloud deployment is included in this local correction.
+
+Etat arrete le 10 decembre 2026. Branche `module/immobilisations`, baseline `origin/main` `2ba2e95`.
 
 ## Résumé d’état
 

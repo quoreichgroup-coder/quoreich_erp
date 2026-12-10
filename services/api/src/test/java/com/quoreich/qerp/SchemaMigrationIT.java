@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "209";
+  private static final String DERNIERE_MIGRATION = "226";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -157,7 +157,7 @@ class SchemaMigrationIT {
   private static final Set<String> CLES_AUTH_AJOUTEES = Set.of("hr_payroll_settings/hr_payroll_settings_rules_validated_by_fkey",
       // V153 — compte du salarié (libre-service) et approbateur désigné.
       "employees/employees_user_id_fkey", "employees/employees_time_approver_user_id_fkey",
-      // V207 — auteur des mouvements d'immobilisations.
+      // V224 — auteur des mouvements d'immobilisations.
       "asset_movement_events/asset_movement_events_created_by_fkey");
 
   /** V18 — paramétrage comptable : référentiels et comptes de comptabilisation par société. */
@@ -327,7 +327,7 @@ class SchemaMigrationIT {
           "project_settings", "project_budget_lines",
           // V112 — barèmes et avances des notes de frais.
           "expense_rates", "expense_advances", "expense_advance_movements",
-          // V201, V207 — acquisitions et historique des mouvements d'immobilisations.
+          // V207, V224 — acquisitions et historique des mouvements d'immobilisations.
           "asset_acquisition_events", "asset_movement_events",
           // V113 — conformité et risques.
           "risk_settings", "risk_categories", "risk_actions", "risk_control_links", "compliance_settings", "compliance_issues");
@@ -762,7 +762,7 @@ class SchemaMigrationIT {
           "po_supply_type", "default_po_supply_type", "open_import_file_for_po", "auto_import_file_on_po_approval",
           // V205 — catégorie TEC par article ou catégorie.
           "item_customs_tec", "import_file_tec_suggestion", "po_customs_tec", "set_customs_tec",
-          // V200–V203, V206–V209 — immobilisations.
+          // V206–V209 puis V223–V226 — immobilisations.
           "prepare_asset_insert", "guard_asset_acquisition",
           "guard_asset_acquisition_category", "guard_asset_acquisition_invoice_line",
           "require_asset_acquisition_access", "asset_acquisition_candidates", "create_asset_from_ap_line",
@@ -1095,7 +1095,7 @@ class SchemaMigrationIT {
           "compliance_frameworks/Lecture société", "compliance_frameworks/Gestion habilitée", "compliance_controls/Lecture société",
           "compliance_controls/Gestion habilitée", "compliance_test_logs/Lecture société", "compliance_issues/Lecture société",
           "compliance_settings/Lecture société", "compliance_settings/Paramétrage habilité",
-          // V201, V206–V207 — acquisitions, montants habilités et mouvements d'immobilisations.
+          // V207, V223–V224 — acquisitions, montants habilités et mouvements d'immobilisations.
           "asset_acquisition_events/asset_acquisition_events_read",
           "assets/Lecture montants habilitée", "assets/Création habilitée", "assets/Modification habilitée", "assets/Suppression habilitée",
           "depreciation_entries/Lecture montants habilitée", "depreciation_runs/Lecture montants habilitée",
@@ -1321,14 +1321,14 @@ class SchemaMigrationIT {
           "risk_register/trg_guard_risk", "compliance_controls/trg_sync_framework_counts", "compliance_controls/trg_guard_compliance_control",
           // V188 — nature de la commande et dossier d'import automatique.
           "purchase_orders/trg_ab_default_po_supply_type", "purchase_orders/trg_auto_import_file_on_po_approval",
-          // V201, V203, V207 — gardes et audit des immobilisations.
+          // V207, V209, V224 — gardes et audit des immobilisations.
           "assets/trg_asset_prepare_insert", "assets/trg_asset_guard_acquisition",
           "asset_categories/trg_asset_acquisition_category", "ap_invoice_lines/trg_asset_acquisition_invoice_line",
           "document_attachments/trg_lock_asset_attachment_target",
           "depreciation_entries/trg_record_asset_acquisition_depreciation",
           "journal_entries/trg_asset_acquisition_journal", "gl_transfer_links/trg_asset_acquisition_transfer_reversal",
           "assets/trg_asset_location_guard", "assets/trg_asset_movement_audit",
-          // V209 — protections de cession depuis une facture client et du matériel lié.
+          // V226 — protections de cession depuis une facture client et du matériel lié.
           "ar_credit_notes/trg_asset_sale_credit_note", "ar_invoice_lines/trg_asset_sale_invoice_line",
           "ar_invoices/trg_asset_sale_invoice", "asset_disposals/trg_asset_sale_disposal",
           "assets/trg_asset_disposal_equipment", "gl_transfer_links/trg_asset_sale_transfer_reversal",
@@ -1339,7 +1339,7 @@ class SchemaMigrationIT {
       "stock_projection_by_warehouse_view", "replenishment_rule_scope_view", "journal_batch_summary", "shipment_tracking_status", "consolidation_stock", "import_file_cost_comparison", "import_file_cost_report", "rfq_comparison", "stock_projection_view", "purchase_order_followup_view",
       // V107 — limites et piste d'audit de la trésorerie.
       "treasury_limit_status", "treasury_audit_trail",
-      // V206–V207 — vues de lecture à montants filtrés et historique des mouvements.
+      // V223–V224 — vues de lecture à montants filtrés et historique des mouvements.
       "asset_read_view",
       "asset_depreciation_entries_read_view", "asset_disposals_read_view",
       "asset_depreciation_runs_read_view", "asset_movement_events_read_view");

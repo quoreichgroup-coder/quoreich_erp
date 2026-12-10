@@ -31,7 +31,7 @@ import tools.jackson.databind.JsonNode;
 @Tag(name = "Immobilisations", description = "Catégories, fiches, amortissements, cessions et paramètres")
 public class AssetsController {
 
-  static final Set<String> ACTIONS = Set.of("create_asset", "import_asset_opening_balances", "run_depreciation", "reverse_last_depreciation", "dispose_asset", "assign_fixed_asset_role", "create_asset_from_ap_line", "cancel_asset_acquisition", "set_asset_location", "record_asset_movement");
+  static final Set<String> ACTIONS = Set.of("create_asset", "import_asset_opening_balances", "run_depreciation", "reverse_last_depreciation", "dispose_asset", "dispose_asset_from_ar_line", "assign_fixed_asset_role", "create_asset_from_ap_line", "cancel_asset_acquisition", "set_asset_location", "record_asset_movement");
   static final Set<String> CATEGORY = Set.of("name", "depreciation_method", "useful_life_years", "gl_asset_account_id", "gl_depreciation_account_id", "gl_expense_account_id");
   static final Set<String> SETTINGS = Set.of("declining_coef_short", "declining_coef_mid", "declining_coef_long", "first_month_prorata", "updated_at");
 
@@ -120,6 +120,12 @@ public class AssetsController {
   @Operation(operationId = "listAssetAcquisitionSources", summary = "Lignes de factures fournisseurs comptabilisées éligibles à une fiche sans ressaisie")
   public JsonNode acquisitionSources() {
     return sql.call("list_asset_acquisition_sources", Map.of());
+  }
+
+  @GetMapping("/sale-invoice-sources")
+  @Operation(operationId = "listAssetSaleInvoiceSources", summary = "Lignes de factures clients comptabilisées éligibles à une cession d’immobilisation")
+  public JsonNode saleInvoiceSources() {
+    return sql.call("list_asset_sale_invoice_sources", Map.of());
   }
 
   @GetMapping("/disposals")

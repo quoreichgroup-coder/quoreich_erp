@@ -95,7 +95,8 @@ class AssetsPlanIT {
     assertThat(query("""
         SELECT string_agg(e.net_book_value::text, ', ' ORDER BY e.period_date)
         FROM public.depreciation_entries e WHERE e.asset_id = '%s'
-        """.formatted(asset))).isEqualTo("800.00, 900.00");
+        """.formatted(asset))).as("instantanés conservés lors du calcul initial de février, projection chronologique recalculée ci-dessus")
+        .isEqualTo("800.00, 1100.00");
   }
 
   @Test
@@ -195,7 +196,9 @@ class AssetsPlanIT {
   }
 
   private static String query(String sql) throws SQLException {
-    try (var connection = DriverManager.getConnection(PostgresFixture.urlOf(DATABASE), PostgresFixture.API_USER, PostgresFixture.API_PASSWORD)) {
+    // These legacy scenarios issue direct fixture DML/observations against finance tables.
+    // Privileged SQL observation is covered separately by AssetSensitiveReadsIT using qerp_api.
+    try (var connection = DriverManager.getConnection(PostgresFixture.urlOf(DATABASE), PostgresFixture.ADMIN_USER, PostgresFixture.ADMIN_PASSWORD)) {
       connection.setAutoCommit(false);
       try (var claims = connection.prepareStatement("SELECT set_config('request.jwt.claims', ?, true)")) {
         claims.setString(1, "{\"sub\":\"" + ADMIN + "\",\"role\":\"authenticated\"}");
