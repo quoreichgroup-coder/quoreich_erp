@@ -1,3 +1,4 @@
+import { Table } from "@/components/ui/table";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -59,7 +60,7 @@ export function AttachmentSettingsPanel() {
       <div className="bg-card border border-border rounded-lg p-4 space-y-2">
         <h3 className="text-sm font-semibold">Catégories</h3>
         <p className="text-muted-foreground">« Exigée avant » : la pièce ne peut être soumise (ou le dossier dédouané) sans une pièce jointe de cette catégorie. Rien n'est exigé par défaut.</p>
-        <table className="w-full">
+        <Table aria-label="Catégories" className="w-full">
           <thead className="text-muted-foreground"><tr><th className="text-left">Catégorie</th><th className="text-left">Pièces concernées</th><th className="text-left">Exigée avant la soumission de</th><th className="text-left">Active</th></tr></thead>
           <tbody>{(cats.data ?? []).map((c: any) => (
             <tr key={c.id} className="border-t border-border/50 align-top" data-testid="attachment-category-row">
@@ -76,7 +77,7 @@ export function AttachmentSettingsPanel() {
                   {t === "import_file" ? "Dossier d'importation (dédouanement)" : DOC_TYPE_LABELS[t]}</label>))}</td>
               <td><input type="checkbox" aria-label={`${c.label} active`} checked={Boolean(c.is_active)} disabled={!canEdit} onChange={(e) => saveCat.mutate({ id: c.id, is_active: e.target.checked })} /></td>
             </tr>))}</tbody>
-        </table>
+        </Table>
         {canEdit && (
           <div className="flex flex-wrap items-end gap-2 pt-2">
             <div className="space-y-1"><Label className="text-xs" htmlFor="att-cat-code">Code</Label>

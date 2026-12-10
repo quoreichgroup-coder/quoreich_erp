@@ -1,3 +1,6 @@
+import { Table } from "@/components/ui/table";
+import { Button } from "@/components/ui/button";
+import { PageHeader } from "@/components/PageHeader";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Loader2 } from "lucide-react";
@@ -70,10 +73,10 @@ export default function BudgetForecast() {
       <GuidanceBanner title="Budget et prévisions"
         description={`Budget de contrôle approuvé de l'exercice, consommé (demandes d'achat pré-engagées, commandes engagées, écritures réalisées) et atterrissage de fin d'exercice. Méthode : ${FORECAST_METHOD_LABELS[method]} ; lignes annuelles réparties ${ANNUAL_SPREAD_LABELS[spread].toLowerCase()} (Paramètres du budget).`} />
       <div className="flex flex-wrap items-end justify-between gap-3 mb-4">
-        <h1 className="text-lg font-semibold text-foreground">Budget et prévisions {validYear ? year : ""}</h1>
-        <div className="flex items-end gap-2">
+        <PageHeader title={<span className="inline-flex flex-wrap items-center gap-2">Budget et prévisions {validYear ? year : ""}</span>} />
+        <div className="flex items-end gap-2 flex-wrap">
           <div className="space-y-1"><Label className="text-xs" htmlFor="bf-year">Exercice</Label>
-            <Input id="bf-year" className="h-8 w-24 text-xs" maxLength={4} value={year} onChange={(e) => setYear(e.target.value.trim())} /></div>
+            <Input id="bf-year" className="h-8 w-24 text-xs max-w-full" maxLength={4} value={year} onChange={(e) => setYear(e.target.value.trim())} /></div>
           {canExport && <ExportButtons label="Exporter les prévisions" filename={`previsions-budgetaires-${year}`} sheetName="Prévisions"
             rows={allForecast.map((f) => ({ nature: NATURE_LABEL[f.nature], compte: f.account_code, intitule: f.account_name, section: f.section ?? "Toutes", budget: f.planned, realise: f.actual, engage: f.committed,
               preengage: f.precommitted, connu: f.known, rythme: f.runRate ?? "", atterrissage: f.landing, ecart: f.variance, etat: STATUS[f.nature][f.status][0] }))}
@@ -92,10 +95,10 @@ export default function BudgetForecast() {
       ) : (
         <>
           {natures.length > 1 && (
-            <div className="flex gap-1 mb-3" role="tablist" aria-label="Nature">
+            <div className="flex gap-1 mb-3 flex-wrap" role="group" aria-label="Nature">
               {natures.map((n) => (
-                <button key={n} role="tab" aria-selected={nature === n} onClick={() => setNature(n)}
-                  className={cn("px-3 py-1.5 text-xs rounded-md border", nature === n ? "border-primary text-primary bg-primary/5 font-medium" : "border-border text-muted-foreground")}>{NATURE_LABEL[n]}</button>))}
+                <Button type="button" variant="ghost" size="sm" key={n}  aria-pressed={nature === n} onClick={() => setNature(n)}
+                  className={cn("px-3 py-1.5 text-xs rounded-md border", nature === n ? "border-primary text-primary bg-primary/5 font-medium" : "border-border text-muted-foreground")}>{NATURE_LABEL[n]}</Button>))}
             </div>)}
           <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-4">
             <Kpi id="planned" label={rev ? "Objectif de produits" : "Budget de charges"} value={fmt(t.planned)} hint="Lignes racines, sans double compte" />
@@ -104,7 +107,7 @@ export default function BudgetForecast() {
             <Kpi id="available" label={rev ? "Reste à réaliser" : "Disponible"} value={fmt(t.available)} tone={!rev && t.available < 0 ? "text-destructive" : undefined} />
             <Kpi id="landing" label="Atterrissage prévu" value={fmt(landing)} hint={m === 0 ? "Exercice non commencé : engagements connus" : `${m} mois écoulé(s) sur 12`} />
             <Kpi id="variance" label="Écart prévu" value={fmt(t.planned - landing)}
-              tone={(rev ? landing - t.planned : t.planned - landing) < 0 ? "text-destructive" : "text-success"} hint={rev ? "Objectif − atterrissage" : "Budget − atterrissage"} /> 
+              tone={(rev ? landing - t.planned : t.planned - landing) < 0 ? "text-destructive" : "text-success"} hint={rev ? "Objectif − atterrissage" : "Budget − atterrissage"} />
           </div>
 
           <Card className="border-border mb-4">
@@ -129,7 +132,7 @@ export default function BudgetForecast() {
           <Card className="border-border">
             <CardHeader className="p-4 pb-2"><CardTitle className="text-sm">Atterrissage par compte et section</CardTitle></CardHeader>
             <CardContent className="p-0 overflow-x-auto">
-              <table className="w-full text-xs" data-testid="budget-forecast">
+              <Table aria-label="Atterrissage budgétaire par compte et section" className="w-full text-xs min-w-[56rem]" data-testid="budget-forecast">
                 <thead><tr className="bg-muted/30 text-muted-foreground">
                   <th className="text-left p-2">Compte</th><th className="text-left">Section</th><th className="text-right">Budget</th><th className="text-right">Réalisé</th>
                   <th className="text-right">Engagé</th><th className="text-right">Pré-engagé</th><th className="text-right">Acquis et réservé</th><th className="text-right">Rythme actuel</th>
@@ -146,7 +149,7 @@ export default function BudgetForecast() {
                       <td className={cn("pl-3 pr-2 whitespace-nowrap", STATUS[f.nature][f.status][1])}>{STATUS[f.nature][f.status][0]}</td>
                     </tr>))}
                 </tbody>
-              </table>
+              </Table>
             </CardContent>
           </Card>
         </>

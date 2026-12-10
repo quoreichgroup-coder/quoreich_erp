@@ -1,23 +1,38 @@
+import { priceSnapshot, type PriceSnapshot } from "@/lib/document-item-price";
+import { useInventoryRows } from "@/hooks/use-inventory-read";
+import { useTenantId } from "@/hooks/use-tenant";
+import { INVENTORY_QUERY_KEYS } from "@/lib/inventory-cache";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { moduleCan, useMyAccess } from "@/hooks/use-my-access";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { saveDocumentAnalytics, saveLineAnalytics, type LineAnalytics } from "@/hooks/use-document-analytics";
+import { saveDocumentDraft } from "@/lib/document-draft";
+import { type LineAnalytics } from "@/hooks/use-document-analytics";
 import { useTenantRoleMembers } from "@/hooks/use-role-members";
 import { apiDelete, apiGet, apiPatch, apiPost, apiPut, isApiEnabled } from "@/api/client";
 
 const P = "/api/v1/procurement";
 
+export function useProcurementWarehouses() {
+  return useInventoryRows<{ id: string; code: string; name: string; kind: string }>({
+    key: "procurement-warehouses", table: "warehouses", endpoint: P + "/warehouses",
+    select: "id,code,name,kind", filters: [["status", "eq", "active"], ["purpose", "eq", "stock"]],
+    order: [["code"], ["id"]],
+  });
+}
+
 // ── Requisitions ──────────────────────────────────────────────────────────
 
 export function useRequisitions() {
+  const { data: tenant } = useTenantId();
   return useQuery({
-    queryKey: ["purchase-requisitions"],
+    queryKey: ["purchase-requisitions", tenant], enabled: !!tenant,
     queryFn: async () => {
       if (isApiEnabled()) return apiGet<any[]>(`${P}/requisitions`);
       const { data, error } = await supabase
         .from("purchase_requisitions")
-        .select("*, lines:requisition_lines(*)")
+        .select("*, lines:requisition_lines(*, base_price_text:estimated_unit_cost::text, quantity_text:quantity::text)")
+        .eq("tenant_id", tenant!)
         .order("created_at", { ascending: false });
       if (error) throw error;
       return data;
@@ -32,50 +47,21 @@ export function useCreateRequisition() {
       pr_number: string;
       description: string;
       request_date?: string;
-      estimated_total: number;
+      warehouse_id?: string | null;
+      required_date?: string | null;
+      estimated_total: number | string;
       tenant_id: string;
       requested_by: string;
-      lines: { description: string; quantity: number; estimated_unit_cost: number; item_id?: string; analytics?: LineAnalytics }[];
+      lines: (PriceSnapshot & { description: string; quantity: number | string; estimated_unit_cost: string | number; requisition_line_id?: string | null; analytics?: LineAnalytics })[];
       analytics?: Record<string, string>;
     }) => {
       const { lines, analytics, ...header } = input;
-      if (isApiEnabled()) return apiPost<any>(`${P}/documents/PR`, { ...header, analytics: analytics ?? null, lines: lines.map((l) => ({
-        description: l.description, quantity: l.quantity, estimated_unit_cost: l.estimated_unit_cost, item_id: l.item_id || null, analytics: l.analytics ?? null })) });
-      const { data, error } = await supabase
-        .from("purchase_requisitions")
-        .insert(header)
-        .select()
-        .single();
-      if (error) throw error;
-
-      if (lines.length > 0) {
-        const lineRows = lines.map((l) => ({
-          requisition_id: data.id,
-          description: l.description,
-          quantity: l.quantity,
-          estimated_unit_cost: l.estimated_unit_cost,
-          // total : colonne calculée par la base (quantité × coût), jamais envoyée.
-          item_id: l.item_id || null,
-        }));
-        const { data: inserted, error: lineErr } = await (supabase as any).from("requisition_lines").insert(lineRows).select("id");
-        if (lineErr) {
-          // En-tête puis lignes : sans ses lignes, la demande n'existe pas.
-          await supabase.from("purchase_requisitions").delete().eq("id", data.id);
-          throw lineErr;
-        }
-        try { await saveLineAnalytics("PR", (inserted ?? []).map((r: { id: string }) => r.id), lines.map((l) => l.analytics)); } catch (e) {
-          await supabase.from("purchase_requisitions").delete().eq("id", data.id);
-          throw e;
-        }
-      }
-      try { await saveDocumentAnalytics("PR", data.id, analytics); } catch (e) {
-        await supabase.from("purchase_requisitions").delete().eq("id", data.id);
-        throw e;
-      }
-      return data;
+      if (isApiEnabled()) return apiPost<any>(P + "/documents/PR", { ...header, analytics: analytics ?? null, lines });
+      return saveDocumentDraft("PR", null, header.tenant_id, header, lines, analytics);
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["purchase-requisitions"] });
+      invalidateStockPlanning(qc);
       toast.success("Demande d'achat créée");
     },
     onError: (e: any) => toast.error(e.message),
@@ -86,13 +72,15 @@ export function useCreateRequisition() {
 // ── Purchase Orders ──────────────────────────────────────────────────────
 
 export function usePurchaseOrders() {
+  const { data: tenant } = useTenantId();
   return useQuery({
-    queryKey: ["purchase-orders"],
+    queryKey: ["purchase-orders", tenant], enabled: !!tenant,
     queryFn: async () => {
       if (isApiEnabled()) return apiGet<any[]>(`${P}/purchase-orders`);
       const { data, error } = await supabase
         .from("purchase_orders")
-        .select("*, supplier:suppliers(name), lines:po_lines(*)")
+        .select("*, supplier:suppliers(name), lines:po_lines(*, base_price_text:unit_cost::text, currency_price_text:fx_unit_cost::text, quantity_text:quantity::text), import_file_orders(import_file:import_files(id, file_number, status, eta))")
+        .eq("tenant_id", tenant!)
         .order("created_at", { ascending: false });
       if (error) throw error;
       return data;
@@ -108,59 +96,28 @@ export function useCreatePurchaseOrder() {
       supplier_id: string;
       order_date?: string;
       expected_date?: string | null;
+      warehouse_id?: string | null;
+      required_date?: string | null;
       incoterm?: string | null;
       /** Devise de la commande (V126) ; vide = devise de la société. Les coûts des lignes sont alors en devise. */
       currency?: string | null;
       exchange_rate?: number | null;
-      total: number;
+      /** Nature (V188) : vide = proposée par la base (pays du fournisseur, devise). */
+      supply_type?: "local" | "import" | null;
+      total: number | string;
       tenant_id: string;
       created_by: string;
-      lines: { description: string; quantity: number; unit_cost: number; item_id?: string; analytics?: LineAnalytics }[];
+      lines: (PriceSnapshot & { description: string; quantity: number | string; unit_cost: string | number; requisition_line_id?: string | null; analytics?: LineAnalytics })[];
       analytics?: Record<string, string>;
     }) => {
-      // En-tête puis lignes ; le total d'en-tête est recalculé par la base (recompute_po_total).
       const { lines, analytics, ...header } = input;
-      if (isApiEnabled()) return apiPost<any>(`${P}/documents/PO`, { ...header, analytics: analytics ?? null, lines: lines.map((l) => ({
-        description: l.description, quantity: l.quantity, unit_cost: l.unit_cost, item_id: l.item_id || null, analytics: l.analytics ?? null })) });
-      const { data, error } = await (supabase as any)
-        .from("purchase_orders")
-        .insert(header)
-        .select()
-        .single();
-      if (error) throw error;
-
-      if (lines.length > 0) {
-        const lineRows = lines.map((l) => ({
-          po_id: data.id,
-          description: l.description,
-          quantity: l.quantity,
-          unit_cost: l.unit_cost,
-          // total : colonne calculée par la base, jamais envoyée.
-          item_id: l.item_id || null,
-        }));
-        const { data: inserted, error: lineErr } = await (supabase as any).from("po_lines").insert(lineRows).select("id");
-        if (lineErr) {
-          await supabase.from("purchase_orders").delete().eq("id", data.id);
-          throw lineErr;
-        }
-        try { await saveLineAnalytics("PO", (inserted ?? []).map((r: { id: string }) => r.id), lines.map((l) => l.analytics)); } catch (e) {
-          await supabase.from("purchase_orders").delete().eq("id", data.id);
-          throw e;
-        }
-      }
-      try { await saveDocumentAnalytics("PO", data.id, analytics); } catch (e) {
-        await supabase.from("purchase_orders").delete().eq("id", data.id);
-        throw e;
-      }
-
-      // Une demande devient commande par convert_pr_to_po (V35 : approbation vérifiée, lignes
-      // reprises, une seule conversion) — plus de rattachement après coup depuis ce formulaire.
-
-      return data;
+      if (isApiEnabled()) return apiPost<any>(P + "/documents/PO", { ...header, analytics: analytics ?? null, lines });
+      return saveDocumentDraft("PO", null, header.tenant_id, header, lines, analytics);
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["purchase-orders"] });
       qc.invalidateQueries({ queryKey: ["purchase-requisitions"] });
+      invalidateStockPlanning(qc);
       toast.success("Commande créée");
     },
     onError: (e: any) => toast.error(e.message),
@@ -239,7 +196,7 @@ export function useCreateGoodsReceipt() {
       qc.invalidateQueries({ queryKey: ["goods-receipts"] });
       qc.invalidateQueries({ queryKey: ["purchase-orders"] });
       qc.invalidateQueries({ queryKey: ["items"] });
-      qc.invalidateQueries({ queryKey: ["stock-movements"] });
+      for (const key of INVENTORY_QUERY_KEYS) qc.invalidateQueries({ queryKey: [key] });
       toast.success("Réception enregistrée");
     },
     onError: (e: any) => toast.error(e.message),
@@ -263,7 +220,7 @@ export function useCompleteGoodsReceipt() {
       qc.invalidateQueries({ queryKey: ["goods-receipts"] });
       qc.invalidateQueries({ queryKey: ["purchase-orders"] });
       qc.invalidateQueries({ queryKey: ["items"] });
-      qc.invalidateQueries({ queryKey: ["stock-movements"] });
+      for (const key of INVENTORY_QUERY_KEYS) qc.invalidateQueries({ queryKey: [key] });
       toast.success("Réception validée : stock mis à jour, statut de la commande recalculé");
     },
     onError: (e: any) => toast.error(e.message),
@@ -344,6 +301,7 @@ export function useUpdateProcurementSettings() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["procurement-settings"] });
+      invalidateStockPlanning(qc);
       qc.invalidateQueries({ queryKey: ["three-way-match"] });
       toast.success("Paramètres mis à jour");
     },
@@ -394,6 +352,7 @@ export function useApproveStep() {
       qc.invalidateQueries({ queryKey: ["procurement-approvals"] });
       qc.invalidateQueries({ queryKey: ["purchase-requisitions"] });
       qc.invalidateQueries({ queryKey: ["purchase-orders"] });
+      invalidateStockPlanning(qc);
       toast.success("Étape approuvée");
     },
     onError: (e: any) => toast.error(e.message),
@@ -412,6 +371,7 @@ export function useRejectStep() {
       qc.invalidateQueries({ queryKey: ["procurement-approvals"] });
       qc.invalidateQueries({ queryKey: ["purchase-requisitions"] });
       qc.invalidateQueries({ queryKey: ["purchase-orders"] });
+      invalidateStockPlanning(qc);
       toast.success("Étape rejetée");
     },
     onError: (e: any) => toast.error(e.message),
@@ -432,6 +392,7 @@ export function useConvertPRToPO() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["purchase-requisitions"] });
       qc.invalidateQueries({ queryKey: ["purchase-orders"] });
+      invalidateStockPlanning(qc);
       toast.success("PR convertie en PO");
     },
     onError: (e: any) => toast.error(e.message),
@@ -536,7 +497,7 @@ export const PROCUREMENT_ROLES = [
   { value: "procurement_l2", label: "L2 — Approbateur niveau 2" },
   { value: "procurement_l3", label: "L3 — Approbateur niveau 3" },
   { value: "procurement_controller", label: "Contrôleur Procurement" },
-  { value: "procurement_3wm_approver", label: "Approbateur 3-Way Match" },
+  { value: "procurement_3wm_approver", label: "Approbateur du rapprochement à trois" },
 ] as const;
 
 export function useTenantProcurementRoles() {
@@ -593,7 +554,13 @@ export function useProcurementRoleAudit() {
 export type ProcurementDocType = "PR" | "PO";
 const TABLE: Record<ProcurementDocType, string> = { PR: "purchase_requisitions", PO: "purchase_orders" };
 
+function invalidateStockPlanning(qc: ReturnType<typeof useQueryClient>) {
+  qc.invalidateQueries({ queryKey: ["stock-projection"] });
+  qc.invalidateQueries({ queryKey: ["replenishment-rule-scope"] });
+}
+
 function invalidateProcurement(qc: ReturnType<typeof useQueryClient>) {
+  invalidateStockPlanning(qc);
   qc.invalidateQueries({ queryKey: ["procurement-approvals"] });
   qc.invalidateQueries({ queryKey: ["purchase-requisitions"] });
   qc.invalidateQueries({ queryKey: ["purchase-orders"] });
@@ -649,33 +616,22 @@ export function useDeleteProcurementDraft() {
 /** Modification d'un brouillon ou d'une pièce rejetée : en-tête puis lignes remplacées. */
 export function useUpdateProcurementDraft() {
   const qc = useQueryClient();
+  const { data: tenant } = useTenantId();
   return useMutation({
     mutationFn: async (input: {
       docType: ProcurementDocType; id: string; header: Record<string, unknown>;
-      lines: { description: string; quantity: number; unitPrice: number; item_id?: string; analytics?: LineAnalytics }[];
+      lines: (PriceSnapshot & { id?: string; description: string; quantity: number | string; unitPrice: string | number; requisition_line_id?: string | null; analytics?: LineAnalytics })[];
       analytics?: Record<string, string>;
     }) => {
-      const db = supabase as any;
+      const lines = input.lines.map((l) => ({
+        ...priceSnapshot(l), description: l.description, quantity: l.quantity, analytics: l.analytics,
+        ...(input.docType === "PR" ? { id: l.id, estimated_unit_cost: l.unitPrice } : { unit_cost: l.unitPrice, requisition_line_id: l.requisition_line_id }),
+      }));
       if (isApiEnabled()) {
-        await apiPut(`${P}/documents/${input.docType}/${input.id}`, { ...input.header, analytics: input.analytics ?? null, lines: input.lines.map((l) => input.docType === "PR"
-          ? { description: l.description, item_id: l.item_id || null, quantity: l.quantity, estimated_unit_cost: l.unitPrice, analytics: l.analytics ?? null }
-          : { description: l.description, item_id: l.item_id || null, quantity: l.quantity, unit_cost: l.unitPrice, analytics: l.analytics ?? null }) });
+        await apiPut(P + "/documents/" + input.docType + "/" + input.id, { ...input.header, tenant_id: tenant, analytics: input.analytics ?? null, lines });
         return;
       }
-      const { data, error } = await db.from(TABLE[input.docType]).update(input.header).eq("id", input.id).select("id");
-      if (error) throw error;
-      if (!data || data.length === 0) throw new Error("Pièce introuvable ou non modifiable.");
-      const lineTable = input.docType === "PR" ? "requisition_lines" : "po_lines";
-      const parent = input.docType === "PR" ? "requisition_id" : "po_id";
-      const { error: delErr } = await db.from(lineTable).delete().eq(parent, input.id);
-      if (delErr) throw delErr;
-      const rows = input.lines.map((l) => input.docType === "PR"
-        ? { requisition_id: input.id, description: l.description, item_id: l.item_id || null, quantity: l.quantity, estimated_unit_cost: l.unitPrice }
-        : { po_id: input.id, description: l.description, item_id: l.item_id || null, quantity: l.quantity, unit_cost: l.unitPrice });
-      const { data: inserted, error: insErr } = await db.from(lineTable).insert(rows).select("id");
-      if (insErr) throw insErr;
-      await saveDocumentAnalytics(input.docType, input.id, input.analytics);
-      await saveLineAnalytics(input.docType, (inserted ?? []).map((r: { id: string }) => r.id), input.lines.map((l) => l.analytics));
+      await saveDocumentDraft(input.docType, input.id, tenant, input.header, lines, input.analytics);
     },
     onSuccess: () => { invalidateProcurement(qc); toast.success("Pièce modifiée"); },
     onError: (e: any) => toast.error(e.message),

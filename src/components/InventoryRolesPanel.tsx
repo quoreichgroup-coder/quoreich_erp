@@ -1,4 +1,6 @@
-import { useMemo, useState } from "react";
+import { Table } from "@/components/ui/table";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -26,7 +28,10 @@ const PAGE_SIZE = 15;
 export function InventoryRolesPanel() {
   const { data: users = [] } = useTenantProfiles();
   const { data: rolesByUser } = useTenantInventoryRoles();
-  const { data: audit = [] } = useInventoryRoleAudit();
+  const auditQuery = useInventoryRoleAudit();
+  const { data: audit = [] } = auditQuery;
+  const auditTrigger = useRef<HTMLButtonElement | null>(null);
+  const assignmentTrigger = useRef<HTMLElement | null>(null);
   const assign = useAssignInventoryRole();
 
   const [pending, setPending] = useState<{
@@ -84,17 +89,17 @@ export function InventoryRolesPanel() {
 
   return (
     <div className="bg-card rounded-lg border border-border overflow-hidden">
-      <div className="px-4 py-3 border-b border-border flex items-center justify-between">
+      <div className="px-4 py-3 border-b border-border flex items-center justify-between flex-wrap gap-2">
         <div className="flex items-center gap-2">
           <Warehouse className="w-4 h-4 text-primary" />
           <h3 className="text-sm font-medium text-foreground">Rôles Stock (RBAC)</h3>
         </div>
-        <Button variant="outline" size="sm" className="h-7 text-[11px] gap-1" onClick={() => setShowAudit(true)}>
+        <Button variant="outline" size="sm" ref={auditTrigger} className="gap-1" onClick={() => setShowAudit(true)}>
           <History className="w-3 h-3" /> Audit ({audit.length})
         </Button>
       </div>
 
-      <table className="w-full text-xs">
+      <Table aria-label="Rôles Stock par utilisateur" className="w-full text-xs">
         <thead>
           <tr className="border-b border-border bg-muted/50">
             <th className="text-left px-4 py-2 font-medium text-muted-foreground uppercase tracking-wider">Utilisateur</th>
@@ -120,13 +125,13 @@ export function InventoryRolesPanel() {
                       return (
                         <Badge key={r} variant="secondary" className="text-[10px] gap-1">
                           {def?.label.split(" — ")[0] ?? r}
-                          <button
-                            onClick={() => setPending({
+                          <Button variant="ghost" size="icon" aria-label={`Révoquer ${def?.label ?? r} pour ${u.full_name || "cet utilisateur"}`}
+                            onClick={(event) => { assignmentTrigger.current = event.currentTarget; setPending({
                               target_user: u.id, role: r as InventoryRole, action: "revoke",
                               userName: u.full_name || "", roleLabel: def?.label ?? r,
-                            })}
+                            }); }}
                             className="hover:text-destructive"
-                          ><X className="w-2.5 h-2.5" /></button>
+                          ><X className="w-2.5 h-2.5" /></Button>
                         </Badge>
                       );
                     })}
@@ -134,12 +139,13 @@ export function InventoryRolesPanel() {
                 </td>
                 <td className="px-4 py-2.5">
                   {available.length > 0 && (
-                    <select
-                      className="h-7 text-xs rounded border border-input bg-background px-2"
+                    <select aria-label={`Attribuer un rôle Stock à ${u.full_name || "cet utilisateur"}`}
+                      className="min-w-0 max-w-full h-11 sm:h-9 text-base sm:text-sm rounded border border-input bg-background px-2"
                       defaultValue=""
                       onChange={(e) => {
                         if (e.target.value) {
                           const def = INVENTORY_ROLE_LABELS.find((d) => d.value === e.target.value);
+                          assignmentTrigger.current = e.currentTarget;
                           setPending({
                             target_user: u.id, role: e.target.value as InventoryRole, action: "assign",
                             userName: u.full_name || "", roleLabel: def?.label ?? e.target.value,
@@ -157,10 +163,10 @@ export function InventoryRolesPanel() {
             );
           })}
         </tbody>
-      </table>
+      </Table>
 
       <Dialog open={!!pending} onOpenChange={(o) => { if (!o) { setPending(null); setComment(""); } }}>
-        <DialogContent>
+        <DialogContent returnFocusRef={assignmentTrigger}>
           <DialogHeader>
             <DialogTitle>{pending?.action === "assign" ? "Attribuer le rôle" : "Révoquer le rôle"}</DialogTitle>
           </DialogHeader>
@@ -168,7 +174,7 @@ export function InventoryRolesPanel() {
             <p><strong>{pending?.roleLabel}</strong> → <strong>{pending?.userName || "utilisateur"}</strong></p>
             <div>
               <Label className="text-xs">Commentaire {pending?.action === "revoke" && <span className="text-destructive">*</span>}</Label>
-              <Input value={comment} onChange={(e) => setComment(e.target.value)} placeholder="Motif / contexte (audit)" className="h-8 text-xs" />
+              <Input aria-label="Commentaire" value={comment} onChange={(e) => setComment(e.target.value)} placeholder="Motif / contexte (audit)" className="h-8 text-xs" />
             </div>
           </div>
           <DialogFooter>
@@ -179,7 +185,8 @@ export function InventoryRolesPanel() {
       </Dialog>
 
       <Dialog open={showAudit} onOpenChange={(o) => { setShowAudit(o); if (!o) setPage(0); }}>
-        <DialogContent className="max-w-3xl">
+        <DialogContent returnFocusRef={auditTrigger} className="max-w-3xl">
+          {auditQuery.isError && <Alert variant="destructive"><AlertDescription>Impossible de charger l’audit.<Button variant="outline" onClick={() => void auditQuery.refetch()}>Réessayer</Button></AlertDescription></Alert>}
           <DialogHeader><DialogTitle>Audit — Rôles Stock</DialogTitle></DialogHeader>
 
           <div className="flex flex-wrap items-end gap-2 pb-2 border-b border-border">
@@ -206,11 +213,11 @@ export function InventoryRolesPanel() {
             </div>
             <div className="space-y-1">
               <Label className="text-[10px] uppercase text-muted-foreground">Du</Label>
-              <Input type="date" value={fFrom} onChange={(e) => { setFFrom(e.target.value); setPage(0); }} className="h-8 text-xs w-[140px]" />
+              <Input aria-label="Du" type="date" value={fFrom} onChange={(e) => { setFFrom(e.target.value); setPage(0); }} className="h-8 text-xs w-[140px]" />
             </div>
             <div className="space-y-1">
               <Label className="text-[10px] uppercase text-muted-foreground">Au</Label>
-              <Input type="date" value={fTo} onChange={(e) => { setFTo(e.target.value); setPage(0); }} className="h-8 text-xs w-[140px]" />
+              <Input aria-label="Au" type="date" value={fTo} onChange={(e) => { setFTo(e.target.value); setPage(0); }} className="h-8 text-xs w-[140px]" />
             </div>
             {activeCount > 0 && (
               <Button variant="ghost" size="sm" className="h-8 text-xs gap-1" onClick={resetFilters}>
@@ -220,7 +227,7 @@ export function InventoryRolesPanel() {
           </div>
 
           <div className="max-h-[55vh] overflow-auto">
-            <table className="w-full text-xs">
+            <Table aria-label="Audit des rôles Stock" className="w-full text-xs">
               <thead>
                 <tr className="border-b border-border bg-muted/50">
                   <th className="text-left px-3 py-2">Date</th>
@@ -253,7 +260,7 @@ export function InventoryRolesPanel() {
                   );
                 })}
               </tbody>
-            </table>
+            </Table>
           </div>
 
           {filteredAudit.length > PAGE_SIZE && (
@@ -261,12 +268,12 @@ export function InventoryRolesPanel() {
               <span className="text-muted-foreground">
                 {safePage * PAGE_SIZE + 1}–{Math.min((safePage + 1) * PAGE_SIZE, filteredAudit.length)} sur {filteredAudit.length}
               </span>
-              <div className="flex items-center gap-1">
-                <Button variant="ghost" size="icon" className="h-7 w-7" disabled={safePage === 0} onClick={() => setPage(safePage - 1)}>
+              <div className="flex items-center gap-1 flex-wrap">
+                <Button variant="ghost" size="icon" aria-label="Page précédente de l'audit" className="h-7 w-7" disabled={safePage === 0} onClick={() => setPage(safePage - 1)}>
                   <ChevronLeft className="w-3.5 h-3.5" />
                 </Button>
-                <span className="px-2 tabular-nums">{safePage + 1} / {totalPages}</span>
-                <Button variant="ghost" size="icon" className="h-7 w-7" disabled={safePage >= totalPages - 1} onClick={() => setPage(safePage + 1)}>
+                <span className="px-2 tabular-nums" role="status" aria-live="polite">{safePage + 1} / {totalPages}</span>
+                <Button variant="ghost" size="icon" aria-label="Page suivante de l'audit" className="h-7 w-7" disabled={safePage >= totalPages - 1} onClick={() => setPage(safePage + 1)}>
                   <ChevronRight className="w-3.5 h-3.5" />
                 </Button>
               </div>

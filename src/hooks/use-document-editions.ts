@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { apiDownloadFile, apiGet, apiPost, isApiEnabled, saveFileBlob } from "@/api/client";
+import { apiDownloadFile, apiGetFileResponse, apiGet, apiPost, isApiEnabled, saveFileBlob } from "@/api/client";
 import { useTenantId } from "@/hooks/use-tenant";
 import { supabase } from "@/integrations/supabase/client";
 import { safeFileName, sha256Hex } from "@/lib/attachments";
@@ -49,6 +49,8 @@ type TemplateIdentity = {
   name: string;
   current_version_id: string | null;
   is_default: boolean;
+  /** Langue du gabarit (V155), fixée à la création du modèle. */
+  language?: string;
   created_at: string;
   created_by: string;
 };
@@ -76,16 +78,20 @@ export type IssuedDocument = {
   error: string | null;
   replaces_id: string | null;
   replacement_reason: string | null;
+  /** Langue et format figés à l'émission (V155) ; null = édition antérieure (française). */
+  language?: string | null;
+  locale?: string | null;
 };
 
 type SaveTemplate = { id?: string; name: string; layout: DocumentLayout; reason: string };
 type SavedTemplate = { template: TemplateIdentity; version: DocumentTemplateVersion };
 type RequestEdition = ({ invoice_id: string; po_id?: never } | { po_id: string; invoice_id?: never })
-  & { template_id?: string; replace_id?: string; reason?: string };
+  & { template_id?: string; replace_id?: string; reason?: string; language?: string };
 
 async function readResult<T>(request: PromiseLike<{ data: T; error: { message: string } | null }>): Promise<T> {
   const { data, error } = await request;
-  if (error) throw new Error(error.message);
+  // L'erreur d'origine (code, hint, details) est gardée : errorText() en tire la clé de traduction.
+  if (error) throw Object.assign(new Error(error.message), error);
   return data;
 }
 
@@ -203,7 +209,9 @@ async function invokeDocumentRender(body: RequestEdition | { id: string }) {
   if (error) {
     const response: unknown = "context" in error ? error.context : null;
     const payload = response instanceof Response ? await response.json().catch(() => null) : null;
-    throw new Error(typeof payload?.error === "string" ? payload.error : error.message);
+    throw Object.assign(new Error(typeof payload?.error === "string" ? payload.error : error.message), {
+      code: payload?.code, key: payload?.key, params: payload?.params,
+    });
   }
   if (!data) throw new Error("Le serveur n’a renvoyé aucune édition.");
   return data;
@@ -227,19 +235,28 @@ export function useRequestDocumentEdition(sourceId: string, docType: DocumentTyp
 export async function downloadDocumentEdition(edition: IssuedDocument) {
   const filename = `${safeFileName(edition.reference)}.pdf`;
   if (isApiEnabled()) return apiDownloadFile(`${EDITIONS}/${edition.id}/download`, filename);
-  if (!edition.storage_path) throw new Error("Le chemin du PDF archivé est manquant.");
+  saveFileBlob(await fetchDocumentEditionPDF(edition), filename);
+}
+
+/** Lecture des octets archivés uniquement : aucun rendu, remplacement ou téléchargement automatique. */
+export async function fetchDocumentEditionPDF(edition: IssuedDocument): Promise<Blob> {
+  if (edition.status !== "ready") throw new Error("Le PDF archivé n’est pas prêt.");
   if (!edition.pdf_sha256) throw new Error("L’empreinte du PDF archivé est manquante.");
-  const data = await readResult(supabase.storage.from("issued-documents")
-    .createSignedUrl(edition.storage_path, 60));
-  if (!data?.signedUrl) throw new Error("Le lien de téléchargement du PDF archivé est indisponible.");
-  const response = await fetch(data.signedUrl, { cache: "no-store" });
+  let response: Response;
+  if (isApiEnabled()) response = await apiGetFileResponse(`${EDITIONS}/${edition.id}/download`);
+  else {
+    if (!edition.storage_path) throw new Error("Le chemin du PDF archivé est manquant.");
+    const data = await readResult(supabase.storage.from("issued-documents").createSignedUrl(edition.storage_path, 60));
+    if (!data?.signedUrl) throw new Error("Le lien de téléchargement du PDF archivé est indisponible.");
+    response = await fetch(data.signedUrl, { cache: "no-store" });
+  }
   if (!response.ok || !response.body) throw new Error("Le PDF archivé est indisponible.");
   const bytes = await readArchivedPdf(response);
   const header = new TextDecoder().decode(bytes.subarray(0, 5));
   if (header !== "%PDF-" || await sha256Hex(bytes.buffer) !== edition.pdf_sha256.toLowerCase()) {
     throw new Error("Le contrôle d’intégrité du PDF archivé a échoué.");
   }
-  saveFileBlob(new Blob([bytes], { type: "application/pdf" }), filename);
+  return new Blob([bytes], { type: "application/pdf" });
 }
 
 async function readArchivedPdf(response: Response): Promise<Uint8Array<ArrayBuffer>> {

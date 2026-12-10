@@ -1,0 +1,68 @@
+{
+  "welcome": "Bienvenue sur QERP",
+  "welcome_description": "Préparez votre entreprise pour commencer.",
+  "create_company": "Créer une entreprise",
+  "create_description": "Une nouvelle organisation dont vous serez administrateur.",
+  "join_company": "Rejoindre une entreprise",
+  "join_description": "Utilisez le code d’invitation de votre administrateur.",
+  "join_help": "L’administrateur crée ce code dans Paramètres → Rôles et autorisations → Invitations. Il sert une seule fois.",
+  "join_code": "Code d’invitation",
+  "join_success": "Entreprise rejointe !",
+  "loading": "Chargement de la configuration…",
+  "progress": "Étape {{step}} sur {{total}}",
+  "steps_label": "Étapes de configuration de l’entreprise",
+  "steps": {
+    "1": { "label": "Entreprise", "title": "Créer votre entreprise", "description": "Choisissez son nom et confirmez votre rôle d’administrateur." },
+    "2": { "label": "Identité", "title": "Identité de l’entreprise", "description": "Renseignez les informations utiles à vos documents. Les champs marqués d’un astérisque sont obligatoires." },
+    "3": { "label": "Préférences", "title": "Préférences régionales", "description": "Choisissez la devise de base et les formats de votre entreprise." },
+    "4": { "label": "Vérification", "title": "Vérifier et terminer", "description": "Vérifiez les informations enregistrées avant d’ouvrir votre espace de travail." }
+  },
+  "fields": {
+    "name": "Nom de l’entreprise",
+    "legal_name": "Raison sociale",
+    "address": "Adresse",
+    "phone": "Téléphone",
+    "email": "Email",
+    "rccm": "RCCM / immatriculation",
+    "tax_id": "Identifiant fiscal",
+    "bank_details": "Coordonnées bancaires",
+    "currency": "Devise de base",
+    "language": "Langue par défaut",
+    "locale": "Formats régionaux",
+    "timezone": "Fuseau horaire",
+    "languages": "Langues disponibles dans l’entreprise"
+  },
+  "admin_confirmation": "Je confirme être administrateur de cette entreprise.",
+  "company_name": "Entreprise : {{name}}",
+  "optional_details": "Le téléphone, l’email, l’immatriculation, l’identifiant fiscal et les coordonnées bancaires sont facultatifs et pourront être complétés dans les paramètres.",
+  "regional_help": "La devise de base est indépendante de la langue et des formats. Utilisez un fuseau IANA, par exemple Africa/Ouagadougou ou UTC.",
+  "minimal_core": "La comptabilité, la fiscalité, la paie et le stock ne sont pas activés automatiquement. Leur configuration métier se poursuit dans les modules concernés.",
+  "not_provided": "Non renseigné",
+  "waiting": { "title": "Configuration en cours", "description": "Attendez qu’un administrateur termine la configuration de votre entreprise pour accéder à l’espace de travail." },
+  "actions": {
+    "back": "Retour", "choose": "Choisir", "create": "Créer et continuer", "save": "Enregistrer et continuer",
+    "complete": "Terminer la configuration", "join": "Rejoindre", "retry": "Réessayer",
+    "edit_company": "Modifier l’entreprise", "edit_identity": "Modifier l’identité", "edit_regional": "Modifier les préférences",
+    "back_summary": "Retour au récapitulatif"
+  },
+  "validation": {
+    "name": "Le nom de l’entreprise est obligatoire.",
+    "confirmation": "Confirmez votre rôle d’administrateur pour continuer.",
+    "legal_name": "La raison sociale est obligatoire.",
+    "address": "L’adresse est obligatoire.",
+    "email": "Saisissez une adresse email valide.",
+    "currency": "Choisissez une devise de base valide.",
+    "language": "Choisissez une langue disponible pour cette entreprise.",
+    "locale": "Choisissez des formats régionaux pris en charge.",
+    "timezone": "Choisissez un fuseau horaire IANA valide.",
+    "languages": "Les langues choisies doivent être autorisées et inclure la langue par défaut."
+  },
+  "errors": {
+    "load": "Impossible de charger la configuration. Réessayez.",
+    "save": "L’enregistrement a échoué. Vos saisies sont conservées : réessayez.",
+    "complete": "La configuration n’a pas pu être terminée. Réessayez.",
+    "create": "La création de l’entreprise a échoué. Réessayez.",
+    "join": "Impossible de rejoindre l’entreprise. Vérifiez le code et réessayez.",
+    "references": "Les préférences disponibles n’ont pas pu être chargées. Réessayez."
+  }
+}

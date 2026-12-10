@@ -1,10 +1,11 @@
+import { Table } from "@/components/ui/table";
 import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
+
+
 import { StatusBadge } from "@/components/StatusBadge";
 import { BookOpen, Clock, Users, AlertTriangle, Settings, CheckCircle, XCircle, Pause, Play, RotateCcw, History, Eye, Undo2, FileText, Shield, Hash } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -84,14 +85,15 @@ export function GLBatchHistory({ batches, onPost, onCancel, readOnly = false }: 
   return (
     <Card className="border-border">
       <CardHeader className="p-4 pb-2">
-        <div className="flex items-center justify-between">
-          <CardTitle className="text-sm flex items-center gap-2">
-            <BookOpen className="w-4 h-4 text-primary" />
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <CardTitle className="flex min-w-0 items-center gap-2 text-sm">
+            <BookOpen className="size-4 shrink-0 text-primary" />
             Lots comptables
           </CardTitle>
-          <div className="flex items-center gap-2">
+          <div className="flex max-w-full flex-wrap items-center gap-2">
             <select
-              className="h-7 px-2 rounded border border-input bg-background text-[10px]"
+              aria-label="Filtrer les lots comptables par statut"
+              className="h-11 max-w-full rounded border border-input bg-background px-3 text-base sm:h-7 sm:px-2 sm:text-[10px]"
               value={filter}
               onChange={e => setFilter(e.target.value)}
             >
@@ -108,7 +110,7 @@ export function GLBatchHistory({ batches, onPost, onCancel, readOnly = false }: 
       </CardHeader>
       <CardContent className="p-0">
         <div className="overflow-x-auto">
-          <table className="w-full text-xs">
+          <Table aria-label="Lots comptables" className="w-full text-xs">
             <thead>
               <tr className="border-b border-border bg-muted/30">
                 {["Batch ID", "Date", "Type", "Entries", "Total Debit", "Total Credit", "Journal", "Created By", "Approved By", "Status", "Actions"].map(h => (
@@ -131,7 +133,7 @@ export function GLBatchHistory({ batches, onPost, onCancel, readOnly = false }: 
                   <td className="px-3 py-2"><StatusBadge status={statusBadge(b.status)} label={b.status} /></td>
                   <td className="px-3 py-2">
                     {readOnly ? <span className="text-[10px] text-muted-foreground">{b.approvedBy ? "clôturé" : "ouvert"}</span> : (
-                    <div className="flex items-center gap-1">
+                    <div className="flex flex-wrap items-center gap-1">
                       {b.status === "Validated" && (
                         <Button size="sm" variant="ghost" className="h-6 text-[10px] gap-1" onClick={() => onPost?.(b.id)}>
                           <Play className="w-3 h-3" /> Comptabiliser
@@ -151,7 +153,7 @@ export function GLBatchHistory({ batches, onPost, onCancel, readOnly = false }: 
                 <tr><td colSpan={11} className="text-center py-6 text-muted-foreground">Aucun lot</td></tr>
               )}
             </tbody>
-          </table>
+          </Table>
         </div>
       </CardContent>
     </Card>
@@ -161,11 +163,11 @@ export function GLBatchHistory({ batches, onPost, onCancel, readOnly = false }: 
 /* ─── No more mock audit trail — data comes from gl_audit_logs table ─── */
 
 /* ─── GL Audit History Component ─── */
-export function GLAuditHistory({ 
-  batches, 
+export function GLAuditHistory({
+  batches,
   auditTrail = [],
-  onRollback 
-}: { 
+  onRollback
+}: {
   batches: GLBatch[];
   auditTrail?: GLAuditEntry[];
   onRollback?: (batchId: string) => void;
@@ -174,7 +176,7 @@ export function GLAuditHistory({
   const [viewDetail, setViewDetail] = useState<GLAuditEntry | null>(null);
   const [rollbackConfirm, setRollbackConfirm] = useState<string | null>(null);
 
-  const batchAudit = selectedBatch 
+  const batchAudit = selectedBatch
     ? auditTrail.filter(a => a.batchId === selectedBatch).sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime())
     : auditTrail.slice(0, 15);
 
@@ -183,12 +185,12 @@ export function GLAuditHistory({
   const actionIcon = (action: GLAuditEntry["action"]) => {
     switch (action) {
       case "Created": return <FileText className="w-3 h-3 text-muted-foreground" />;
-      case "Submitted": return <Clock className="w-3 h-3 text-amber-600" />;
+      case "Submitted": return <Clock className="w-3 h-3 text-warning" />;
       case "Approved": return <CheckCircle className="w-3 h-3 text-primary" />;
       case "Rejected": return <XCircle className="w-3 h-3 text-destructive" />;
       case "Posted": return <BookOpen className="w-3 h-3 text-success" />;
       case "Cancelled": return <XCircle className="w-3 h-3 text-destructive" />;
-      case "Reversed": return <RotateCcw className="w-3 h-3 text-amber-600" />;
+      case "Reversed": return <RotateCcw className="w-3 h-3 text-warning" />;
       case "Rollback": return <Undo2 className="w-3 h-3 text-destructive" />;
       default: return <History className="w-3 h-3" />;
     }
@@ -203,13 +205,13 @@ export function GLAuditHistory({
     <>
       <Card className="border-border">
         <CardHeader className="p-4 pb-2">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between">
             <CardTitle className="text-sm flex items-center gap-2">
               <History className="w-4 h-4 text-primary" />
               Piste d'audit des lots comptables
             </CardTitle>
             <div className="flex items-center gap-2">
-              <select
+              <select aria-label="Lot de comptabilisation"
                 className="h-7 px-2 rounded border border-input bg-background text-[10px]"
                 value={selectedBatch || ""}
                 onChange={e => setSelectedBatch(e.target.value || null)}
@@ -227,7 +229,7 @@ export function GLAuditHistory({
         </CardHeader>
         <CardContent className="p-0">
           <div className="overflow-x-auto max-h-[400px]">
-            <table className="w-full text-xs">
+            <Table aria-label="Piste d'audit des lots comptables" className="w-full text-xs">
               <thead className="sticky top-0 bg-card z-10">
                 <tr className="border-b border-border bg-muted/30">
                   {["Timestamp", "Batch ID", "Action", "User", "Details", "Hash Chain", "Actions"].map(h => (
@@ -246,7 +248,7 @@ export function GLAuditHistory({
                         <span className={cn("font-medium",
                           entry.action === "Posted" && "text-success",
                           entry.action === "Rejected" && "text-destructive",
-                          entry.action === "Reversed" && "text-amber-600"
+                          entry.action === "Reversed" && "text-warning"
                         )}>{entry.action}</span>
                       </div>
                     </td>
@@ -260,15 +262,15 @@ export function GLAuditHistory({
                       </div>
                     </td>
                     <td className="px-3 py-2">
-                      <div className="flex items-center gap-1">
-                        <Button size="sm" variant="ghost" className="h-5 text-[9px] px-1.5" onClick={() => setViewDetail(entry)}>
+                      <div className="flex flex-wrap items-center gap-1">
+                        <Button aria-label="Voir le détail" size="sm" variant="ghost" className="h-5 text-[9px] px-1.5" onClick={() => setViewDetail(entry)}>
                           <Eye className="w-2.5 h-2.5" />
                         </Button>
                         {entry.action === "Posted" && (
-                          <Button 
-                            size="sm" 
-                            variant="ghost" 
-                            className="h-5 text-[9px] px-1.5 text-amber-600 hover:text-amber-700" 
+                          <Button aria-label="Contre-passer le lot"
+                            size="sm"
+                            variant="ghost"
+                            className="h-5 text-[9px] px-1.5 text-warning hover:text-warning"
                             onClick={() => setRollbackConfirm(entry.batchId)}
                           >
                             <Undo2 className="w-2.5 h-2.5" />
@@ -282,7 +284,7 @@ export function GLAuditHistory({
                   <tr><td colSpan={7} className="text-center py-6 text-muted-foreground">Aucune entrée d'audit</td></tr>
                 )}
               </tbody>
-            </table>
+            </Table>
           </div>
         </CardContent>
       </Card>
@@ -301,7 +303,7 @@ export function GLAuditHistory({
           </DialogHeader>
           {viewDetail && (
             <div className="space-y-3 text-xs">
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <Label className="text-[10px] text-muted-foreground">Identifiant</Label>
                   <div className="font-mono">{viewDetail.id}</div>
@@ -358,18 +360,18 @@ export function GLAuditHistory({
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle className="text-sm flex items-center gap-2">
-              <Undo2 className="w-4 h-4 text-amber-600" />
+              <Undo2 className="w-4 h-4 text-warning" />
               Confirmer l'annulation du lot
             </AlertDialogTitle>
             <AlertDialogDescription className="text-xs">
-              Cette action contrepasse toutes les écritures du lot <span className="font-mono font-medium text-foreground">{rollbackConfirm}</span> and 
+              Cette action contrepasse toutes les écritures du lot <span className="font-mono font-medium text-foreground">{rollbackConfirm}</span> and
               create compensating entries. This action is audited and cannot be undone without a new posting.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel className="text-xs">Annuler</AlertDialogCancel>
-            <AlertDialogAction 
-              className="text-xs bg-amber-600 hover:bg-amber-700"
+            <AlertDialogAction
+              className="text-xs bg-warning text-warning-foreground hover:bg-warning/90"
               onClick={() => rollbackConfirm && handleRollback(rollbackConfirm)}
             >
               <RotateCcw className="w-3 h-3 mr-1" /> Confirmer l'annulation
@@ -392,14 +394,14 @@ export function GLPostingKPIs({ batches }: { batches: GLBatch[] }) {
   return (
     <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
       {[
-        { label: "Lots en attente", value: pending, icon: Clock, color: "text-amber-600" },
+        { label: "Lots en attente", value: pending, icon: Clock, color: "text-warning" },
         { label: "Validated", value: validated, icon: CheckCircle, color: "text-primary" },
         { label: "Comptabilisés", value: posted, icon: BookOpen, color: "text-success" },
         { label: "Rejeté", value: rejected, icon: XCircle, color: "text-destructive" },
         { label: "Total comptabilisé (XOF)", value: fmt(totalPosted), icon: BookOpen, color: "text-foreground" },
       ].map(kpi => (
         <div key={kpi.label} className="bg-card rounded-lg border border-border p-3">
-          <div className="flex items-center justify-between mb-1">
+          <div className="flex flex-wrap items-center justify-between mb-1">
             <span className="text-[10px] text-muted-foreground font-medium uppercase tracking-wider">{kpi.label}</span>
             <kpi.icon className={cn("w-3.5 h-3.5", kpi.color)} />
           </div>

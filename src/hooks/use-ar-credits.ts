@@ -23,6 +23,20 @@ export interface CustomerCredit {
   label: string;
 }
 
+export function useAdvanceOrderOptions(customerId: string) {
+  const { data: tenantId } = useTenantId();
+  return useQuery({
+    queryKey: ["ar-advance-orders", tenantId, customerId],
+    enabled: !!tenantId && !!customerId,
+    queryFn: async (): Promise<{ id: string; so_number: string }[]> => {
+      if (isApiEnabled()) return apiGet(`/api/v1/ar/customers/${customerId}/advance-orders`);
+      const { data, error } = await sb.rpc("ar_advance_order_options", { _customer_id: customerId });
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+}
+
 export function useCustomerCredits(customerId?: string) {
   const { data: tenantId } = useTenantId();
   return useQuery({

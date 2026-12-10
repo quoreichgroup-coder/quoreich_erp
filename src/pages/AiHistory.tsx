@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/PageHeader";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { PageShell } from "@/components/PageShell";
@@ -28,7 +29,7 @@ import {
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import { cn } from "@/lib/utils";
-import { toast } from "@/hooks/use-toast";
+import { toast } from "sonner";
 import {
   ArrowLeft, History, Sparkles, Eye, Clock, Bot, User,
   CalendarIcon, RotateCw, X, Loader2, ChevronDown,
@@ -95,16 +96,9 @@ export default function AiHistory() {
       } else {
         await anomalies.mutateAsync(row.params as { days?: number });
       }
-      toast({
-        title: "Analyse relancée",
-        description: `${TYPE_LABEL[row.analysis_type]} exécutée avec les mêmes paramètres.`,
-      });
+      toast.success("Analyse relancée", { description: `${TYPE_LABEL[row.analysis_type]} exécutée avec les mêmes paramètres.` });
     } catch (e) {
-      toast({
-        title: "Échec de la relance",
-        description: e instanceof Error ? e.message : "Erreur inconnue",
-        variant: "destructive",
-      });
+      toast.error("Échec de la relance", { description: e instanceof Error ? e.message : "Erreur inconnue" });
     } finally {
       setRerunningId(null);
       setConfirmRow(null);
@@ -133,7 +127,7 @@ export default function AiHistory() {
             </Button>
             <div className="flex items-center gap-2">
               <History className="w-6 h-6 text-primary" />
-              <h1 className="text-2xl font-semibold">Historique des analyses IA</h1>
+              <PageHeader className="mb-4" title={<>Historique des analyses IA</>} />
             </div>
             <p className="text-sm text-muted-foreground mt-1">
               Consultez toutes les exécutions manuelles et planifiées des analyses IA.
@@ -209,7 +203,7 @@ export default function AiHistory() {
             </div>
           </CardHeader>
           <CardContent>
-            <Table>
+            <Table aria-label="Historique des analyses IA">
               <TableHeader>
                 <TableRow>
                   <TableHead>Date</TableHead>

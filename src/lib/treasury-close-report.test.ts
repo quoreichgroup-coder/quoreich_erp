@@ -1,5 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
-import { safeExportTreasuryCloseReport } from "./treasury-close-report";
+import { exportTreasuryCloseReport, safeExportTreasuryCloseReport } from "./treasury-close-report";
+import { exportToPDF } from "./pdf-export";
+vi.mock("./pdf-export", () => ({ exportToPDF: vi.fn().mockResolvedValue(undefined) }));
 import type { TreasuryCloseHistoryRow } from "@/hooks/use-treasury-close";
 
 const row: TreasuryCloseHistoryRow = {
@@ -16,6 +18,21 @@ const row: TreasuryCloseHistoryRow = {
 };
 
 describe("safeExportTreasuryCloseReport", () => {
+  it("signale l'ancien total sans lui inventer une devise", async () => {
+    await exportTreasuryCloseReport({ ...row, total_balance: 123456 });
+    const report = vi.mocked(exportToPDF).mock.calls.at(-1)![0];
+    expect(JSON.stringify(report.rows)).toMatch(/historique non vérifié/);
+    expect(JSON.stringify(report.rows)).not.toContain("123456");
+  });
+
+  it("utilise la devise figée et conserve les centimes et les totaux distincts", async () => {
+    await exportTreasuryCloseReport({ ...row, total_balance: 12.25, balance_currency: "EUR", balance_basis: "book_at_period_end", balance_as_of: "2025-04-30", currency_totals: { EUR: 12.25, XOF: 1000 } });
+    const report = vi.mocked(exportToPDF).mock.calls.at(-1)![0];
+    expect(JSON.stringify(report.rows)).toContain("12,25");
+    expect(JSON.stringify(report.rows)).toContain("EUR");
+    expect(JSON.stringify(report.rows)).toContain("XOF");
+    expect(JSON.stringify(report.rows)).toContain("2025-04-30");
+  });
   it("renvoie true et appelle l'impl quand la génération réussit", async () => {
     const impl = vi.fn();
     const onError = vi.fn();

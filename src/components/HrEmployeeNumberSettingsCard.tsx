@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useId, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -6,6 +6,7 @@ import { useHrEmployeeNumberSettings, useSaveHrEmployeeNumberSettings } from "@/
 import { hrErrorMessage } from "@/lib/hr-error-message";
 
 export function HrEmployeeNumberSettingsCard({ canManage }: { canManage: boolean }) {
+  const designFieldId = useId();
   const query = useHrEmployeeNumberSettings();
   const save = useSaveHrEmployeeNumberSettings();
   const [prefix, setPrefix] = useState("EMP");
@@ -32,12 +33,12 @@ export function HrEmployeeNumberSettingsCard({ canManage }: { canManage: boolean
     {query.isError && <p role="alert" className="text-xs text-destructive">Impossible de charger les réglages de numérotation{hrErrorMessage(query.error) ? ` : ${hrErrorMessage(query.error)}` : "."}</p>}
     {query.isLoading ? <p className="text-xs text-muted-foreground">Chargement…</p> : <>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        <div className="space-y-1"><Label>Préfixe</Label><Input value={prefix} maxLength={24} disabled={!canManage} onChange={(e) => setPrefix(e.target.value)} /></div>
-        <div className="space-y-1"><Label>Séparateur</Label><Input value={separator} maxLength={5} disabled={!canManage} onChange={(e) => setSeparator(e.target.value)} /></div>
-        <div className="space-y-1"><Label>Chiffres minimum</Label><Input type="number" min="1" max="12" value={width} disabled={!canManage} onChange={(e) => setWidth(e.target.value)} /></div>
-        <div className="space-y-1"><Label>Prochain numéro</Label><Input type="number" min="1" value={nextNumber} disabled={!canManage} onChange={(e) => setNextNumber(e.target.value)} /></div>
-        <div className="space-y-1"><Label>Statut par défaut</Label><Input value={defaultStatus} maxLength={80} disabled={!canManage} onChange={(e) => setDefaultStatus(e.target.value)} /></div>
-        <label className="flex items-center gap-2 pt-6 text-sm"><input type="checkbox" checked={includeYear} disabled={!canManage} onChange={(e) => setIncludeYear(e.target.checked)} />Inclure l’année courante</label>
+        <div className="space-y-1"><Label htmlFor={`${designFieldId}-0`}>Préfixe</Label><Input id={`${designFieldId}-0`} value={prefix} maxLength={24} disabled={!canManage} onChange={(e) => setPrefix(e.target.value)} /></div>
+        <div className="space-y-1"><Label htmlFor={`${designFieldId}-1`}>Séparateur</Label><Input id={`${designFieldId}-1`} value={separator} maxLength={5} disabled={!canManage} onChange={(e) => setSeparator(e.target.value)} /></div>
+        <div className="space-y-1"><Label htmlFor={`${designFieldId}-2`}>Chiffres minimum</Label><Input id={`${designFieldId}-2`} type="number" min="1" max="12" value={width} disabled={!canManage} onChange={(e) => setWidth(e.target.value)} /></div>
+        <div className="space-y-1"><Label htmlFor={`${designFieldId}-3`}>Prochain numéro</Label><Input id={`${designFieldId}-3`} type="number" min="1" value={nextNumber} disabled={!canManage} onChange={(e) => setNextNumber(e.target.value)} /></div>
+        <div className="space-y-1"><Label htmlFor={`${designFieldId}-4`}>Statut par défaut</Label><Input id={`${designFieldId}-4`} value={defaultStatus} maxLength={80} disabled={!canManage} onChange={(e) => setDefaultStatus(e.target.value)} /></div>
+        <label className="flex items-center gap-2 pt-6 text-sm min-h-11"><input type="checkbox" checked={includeYear} disabled={!canManage} onChange={(e) => setIncludeYear(e.target.checked)} />Inclure l’année courante</label>
       </div>
       <p className="text-xs text-muted-foreground">Aperçu du prochain matricule : <strong className="font-mono text-foreground">{sample}</strong></p>
       {!canManage && <p className="text-xs text-muted-foreground">La modification exige le droit central de configuration des matricules RH.</p>}

@@ -6,7 +6,7 @@ import { CAMPAIGN_SCOPE_LABEL, CAMPAIGN_STATUS_LABEL, parseInventoryCount, type 
 const stageName: Record<CampaignStage, string> = { first: "Comptage initial", recount: "Recomptage" };
 type CountSheetRow = {
   campaign: string; reference: string; stage: string; item: string; code: string; name: string; unit: string;
-  quantity: number | null;
+  quantity: number | null; warehouse: string;
 };
 const campaignHeader = "Identifiant campagne";
 const stageHeader = "Étape";
@@ -17,6 +17,7 @@ const quantityHeader = "Quantité comptée";
 
 export const countSheetColumns: XlsxColumn<CountSheetRow>[] = [
   { key: "reference", header: "Référence campagne", width: 24 },
+  { key: "warehouse", header: "Dépôt", width: 30 },
   { key: "code", header: codeHeader, width: 18 },
   { key: "name", header: "Désignation", width: 35 },
   { key: "unit", header: unitHeader, width: 12 },
@@ -26,10 +27,10 @@ export const countSheetColumns: XlsxColumn<CountSheetRow>[] = [
   { key: "item", header: itemHeader, width: 40 },
 ];
 
-export function countSheetRows(campaign: string, reference: string | null, stage: CampaignStage, items: InventoryCampaignItem[]): CountSheetRow[] {
+export function countSheetRows(campaign: string, reference: string | null, stage: CampaignStage, items: InventoryCampaignItem[], warehouseLabel = ""): CountSheetRow[] {
   return items.map((item) => ({
     campaign, reference: reference ?? campaign, stage: stageName[stage], item: item.item_id,
-    code: item.code, name: item.name, unit: item.unit, quantity: null,
+    code: item.code, name: item.name, unit: item.unit, quantity: null, warehouse: warehouseLabel,
   }));
 }
 

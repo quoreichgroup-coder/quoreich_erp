@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/PageHeader";
 import { useMemo, useState } from "react";
 import { Attachments } from "@/components/Attachments";
 import { useQuery } from "@tanstack/react-query";
@@ -113,7 +114,7 @@ export default function AssetsMasterData() {
 
   const handleExport = (f: ExportFormat = "csv") => {
     if (!canDo(perms, "export")) return;
-    exportTable(f, 
+    exportTable(f,
       enriched.map((a) => ({
         Code: a.asset_code, Nom: a.name, Catégorie: a.categoryName, Localisation: a.location || "",
         Méthode: a.depreciation_method, Acquisition: a.acquisition_date,
@@ -159,9 +160,7 @@ export default function AssetsMasterData() {
       <Breadcrumb items={[{ label: "Finance" }, { label: "Immobilisations", href: "/assets" }, { label: "Données de base" }]} />
       <GuidanceBanner title="Registre des Immobilisations" description="Fiches actifs SYSCOHADA — catégorie, méthode, durée d'usage, VNC live." />
 
-      <div className="flex items-center justify-between mb-4">
-        <h1 className="text-lg font-semibold text-foreground">Registre</h1>
-        <div className="flex gap-2">
+      <PageHeader title="Registre" actions={<div className="flex flex-wrap gap-2">
           <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
             <DialogTrigger asChild>
               <Button size="sm" className="gap-1.5"
@@ -173,10 +172,10 @@ export default function AssetsMasterData() {
             </DialogTrigger>
             <DialogContent className="max-w-lg">
               <DialogHeader><DialogTitle>Créer une immobilisation</DialogTitle></DialogHeader>
-              <div className="grid grid-cols-2 gap-3 text-sm">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
                 <div><Label className="text-xs" htmlFor="as-code">Code *</Label><Input id="as-code" value={form.asset_code} onChange={(e) => setForm({ ...form, asset_code: e.target.value })} /></div>
                 <div><Label className="text-xs" htmlFor="as-name">Nom *</Label><Input id="as-name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
-                <div className="col-span-2">
+                <div className="col-span-1 sm:col-span-2">
                   <Label className="text-xs" htmlFor="as-category">Catégorie</Label>
                   <Select value={form.category_id} onValueChange={(v) => setForm({ ...form, category_id: v })}>
                     <SelectTrigger id="as-category"><SelectValue placeholder="Choisir…" /></SelectTrigger>
@@ -189,7 +188,7 @@ export default function AssetsMasterData() {
                 <div><Label className="text-xs" htmlFor="as-cost">Coût (XOF) *</Label><Input id="as-cost" type="number" value={form.acquisition_cost} onChange={(e) => setForm({ ...form, acquisition_cost: e.target.value })} /></div>
                 <div><Label className="text-xs" htmlFor="as-salvage">Valeur résiduelle</Label><Input id="as-salvage" type="number" value={form.salvage_value} onChange={(e) => setForm({ ...form, salvage_value: e.target.value })} /></div>
                 <div><Label className="text-xs" htmlFor="as-life">Durée (mois)</Label><Input id="as-life" type="number" value={form.useful_life_months} onChange={(e) => setForm({ ...form, useful_life_months: e.target.value })} /></div>
-                <div className="col-span-2">
+                <div className="col-span-1 sm:col-span-2">
                   <Label className="text-xs" htmlFor="as-method">Méthode</Label>
                   <Select value={form.depreciation_method} onValueChange={(v) => setForm({ ...form, depreciation_method: v })}>
                     <SelectTrigger id="as-method"><SelectValue /></SelectTrigger>
@@ -201,8 +200,8 @@ export default function AssetsMasterData() {
                 </div>
                 <div><Label className="text-xs" htmlFor="as-in-service">Mise en service</Label><Input id="as-in-service" type="date" value={form.in_service_date ?? ""} onChange={(e) => setForm({ ...form, in_service_date: e.target.value })} /></div>
                 <div><Label className="text-xs" htmlFor="as-opening">Amortissements déjà pratiqués</Label><Input id="as-opening" type="number" value={form.opening_accumulated ?? ""} placeholder="0" onChange={(e) => setForm({ ...form, opening_accumulated: e.target.value })} /></div>
-                <div className="col-span-2"><Label className="text-xs" htmlFor="as-opening-date">…arrêtés au (reprise d'un registre existant)</Label><Input id="as-opening-date" type="date" value={form.opening_date ?? ""} onChange={(e) => setForm({ ...form, opening_date: e.target.value })} /></div>
-                <div className="col-span-2"><Label className="text-xs" htmlFor="as-location">Localisation</Label><Input id="as-location" value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} /></div>
+                <div className="col-span-1 sm:col-span-2"><Label className="text-xs" htmlFor="as-opening-date">…arrêtés au (reprise d'un registre existant)</Label><Input id="as-opening-date" type="date" value={form.opening_date ?? ""} onChange={(e) => setForm({ ...form, opening_date: e.target.value })} /></div>
+                <div className="col-span-1 sm:col-span-2"><Label className="text-xs" htmlFor="as-location">Localisation</Label><Input id="as-location" value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} /></div>
               </div>
               <DialogFooter>
                 <Button variant="outline" onClick={() => setDialogOpen(false)}>Annuler</Button>
@@ -217,15 +216,14 @@ export default function AssetsMasterData() {
             {canDo(perms, "export") ? <Download className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
             Export CSV
           </ExportMenu>
-        </div>
-      </div>
+        </div>} />
 
       {isLoading ? (
         <div className="space-y-2">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-10 w-full" />)}</div>
       ) : (
         <Card className="border-border"><CardContent className="p-0">
           <FilterBar search={table.search} onSearch={table.setSearch} filters={table.filters} onFilter={table.setFilter} onClear={table.clearFilters} filterConfigs={table.filterConfigs} activeCount={table.activeFilterCount} searchPlaceholder="Rechercher un actif…" />
-          <Table>
+          <Table aria-label="Créer une immobilisation">
             <TableHeader>
               <TableRow className="bg-muted/30">
                 <SortableHead label="Code" sortKey="asset_code" sort={table.sort} onSort={table.toggleSort} />
@@ -243,7 +241,7 @@ export default function AssetsMasterData() {
                 <TableRow><TableCell colSpan={8} className="text-center py-8 text-muted-foreground text-sm">Aucun actif trouvé.</TableCell></TableRow>
               ) : table.pagedData.map((a) => (
                 <TableRow key={a.id} data-testid="asset-row" className="text-xs cursor-pointer hover:bg-muted/20" onClick={() => setSelected(a)}>
-                  <TableCell className="font-mono text-primary">{a.asset_code}</TableCell>
+                  <TableCell className="font-mono text-primary"><Button type="button" variant="link" className="h-auto min-h-11 max-w-full justify-start whitespace-normal p-0 text-left md:min-h-0 md:whitespace-nowrap" onClick={(event) => { event.stopPropagation(); setSelected(a); }}>{a.asset_code}</Button></TableCell>
                   <TableCell className="font-medium max-w-[180px] truncate">{a.name}</TableCell>
                   <TableCell className="text-muted-foreground">{a.categoryName}</TableCell>
                   <TableCell className="text-muted-foreground">{a.location || "—"}</TableCell>

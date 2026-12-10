@@ -1,13 +1,15 @@
-import { useMemo, useState } from "react";
+import { PageHeader } from "@/components/PageHeader";
+import { useId, useMemo, useState } from "react";
 import { PageShell } from "@/components/PageShell";
 import { Breadcrumb } from "@/components/Breadcrumb";
 import { GuidanceBanner } from "@/components/GuidanceBanner";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { ExportButtons } from "@/components/ExportButtons";
+import { PayrollDeclarations } from "@/components/PayrollDeclarations";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Table, TableHeader, TableBody, TableHead, TableRow, TableCell } from "@/components/ui/table";
 import { FileText, Lock, Printer } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from "recharts";
 import { usePayrollRegister, usePayrollRuns, useTenantFiscalYearStart, useMyHrRoles, type PayrollRegisterRow } from "@/hooks/use-hr-data";
@@ -20,6 +22,7 @@ const fmt = (n: number) => Math.round(n).toLocaleString("fr-FR");
 const EMPTY_REGISTER_ROWS: PayrollRegisterRow[] = [];
 
 export default function HrReporting() {
+  const designFieldId = useId();
   const perms = useMyHrRoles();
   const canExport = canDo(perms, "export");
   const canViewAmounts = canDo(perms, "view_sensitive");
@@ -201,16 +204,17 @@ export default function HrReporting() {
           title="Reporting paie"
           description="Cycles comptabilisés et lignes réelles par période et devise; l’affectation analytique est figée lors du calcul."
         />
+      <PageHeader title="RH / Paie — Rapports" />
 
         <Card>
           <CardContent className="py-2 flex flex-wrap items-end gap-2">
             <div>
-              <label className="text-[10px] text-muted-foreground uppercase">De</label>
-              <Input type="month" value={reportFrom} onChange={(e) => setFrom(e.target.value)} className="h-7 text-xs w-36" />
+              <label htmlFor={`${designFieldId}-0`} className="text-[10px] text-muted-foreground uppercase">De</label>
+              <Input id={`${designFieldId}-0`} type="month" value={reportFrom} onChange={(e) => setFrom(e.target.value)} className="h-7 text-xs w-36 max-w-full" />
             </div>
             <div>
-              <label className="text-[10px] text-muted-foreground uppercase">À</label>
-              <Input type="month" value={reportTo} onChange={(e) => setTo(e.target.value)} className="h-7 text-xs w-36" />
+              <label htmlFor={`${designFieldId}-1`} className="text-[10px] text-muted-foreground uppercase">À</label>
+              <Input id={`${designFieldId}-1`} type="month" value={reportTo} onChange={(e) => setTo(e.target.value)} className="h-7 text-xs w-36 max-w-full" />
             </div>
             <div className="ml-auto flex flex-wrap gap-2">
               <ExportButtons pdf={false} label="Registre" rows={monthlyExportRows} columns={[...monthlyExportColumns]} filename={`hr-register-${reportFrom}-to-${reportTo}`} sheetName="Registre paie" disabled={!canExport || !!rangeError || hasDataError || lr || register.isLoading} />
@@ -225,7 +229,7 @@ export default function HrReporting() {
         </Card>
         {rangeError && <p role="alert" className="text-xs text-destructive">{rangeError}</p>}
         {(runsError || register.isError || fiscalStart.isError) && (
-          <div role="alert" className="flex items-center justify-between gap-3 rounded-md border border-destructive/30 bg-destructive/5 p-3 text-xs">
+          <div role="alert" className="flex items-center justify-between gap-3 rounded-md border border-destructive/30 bg-destructive/5 p-3 text-xs flex-wrap">
             <span className="text-destructive">Le rapport n’a pas pu charger toutes ses données{runsErrorInfo instanceof Error ? ` : ${runsErrorInfo.message}` : "."}</span>
             <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => { void refetchRuns(); void register.refetch(); void fiscalStart.refetch(); }}>Réessayer</Button>
           </div>
@@ -270,13 +274,13 @@ export default function HrReporting() {
         <Card>
           <CardHeader className="py-2"><CardTitle className="text-xs">Registre par période et devise</CardTitle></CardHeader>
           <CardContent>
-            <Table>
+            <Table aria-label="Cycles comptabilisés par période et devise" mobileColumns={[{ label: "Période", kind: "primary" }, { label: "Devise" }, { label: "Cycles" }, { label: "Brut" }, { label: "Net" }]}>
               <TableHeader><TableRow>
-                <TableHead className="text-[11px]">Période</TableHead>
-                <TableHead className="text-[11px]">Devise</TableHead>
-                <TableHead className="text-[11px] text-right">Cycles</TableHead>
-                <TableHead className="text-[11px] text-right">Brut</TableHead>
-                <TableHead className="text-[11px] text-right">Net</TableHead>
+                <TableHead className="h-auto text-[11px]">Période</TableHead>
+                <TableHead className="h-auto text-[11px]">Devise</TableHead>
+                <TableHead className="h-auto text-[11px] text-right">Cycles</TableHead>
+                <TableHead className="h-auto text-[11px] text-right">Brut</TableHead>
+                <TableHead className="h-auto text-[11px] text-right">Net</TableHead>
               </TableRow></TableHeader>
               <TableBody>
                 {monthly.map((row) => <TableRow key={row.label}>
@@ -295,7 +299,7 @@ export default function HrReporting() {
         <Card>
           <CardHeader className="py-2 flex flex-row flex-wrap items-center justify-between gap-2">
             <CardTitle className="text-xs">Brut comptabilisé par département et devise</CardTitle>
-            <div className="flex gap-2">
+            <div className="flex gap-2 flex-wrap">
               <ExportButtons pdf={false} label="Départements" rows={departmentExportRows} columns={[...departmentExportColumns]} filename={`hr-departments-${reportFrom}-to-${reportTo}`} sheetName="Départements" disabled={!canExport || !canViewAmounts || !!rangeError || hasDataError || register.isLoading} />
               <Button size="sm" variant="outline" className="h-8 text-xs gap-1" disabled={!canExport || !canViewAmounts || !!rangeError || hasDataError || departmentExportRows.length === 0 || register.isLoading} title={exportTip} onClick={onExportDepartmentPdf}>
                 {canExport ? <FileText className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />} PDF
@@ -306,12 +310,12 @@ export default function HrReporting() {
             {register.isLoading ? <Skeleton className="h-32 w-full" /> : !canViewAmounts ? (
               <p className="py-5 text-center text-xs text-muted-foreground">Le droit de consultation des montants est requis pour ce détail.</p>
             ) : (
-              <Table>
+              <Table aria-label="Paie par département" mobileColumns={[{ label: "Département", kind: "primary" }, { label: "Devise" }, { label: "Effectif distinct" }, { label: "Brut comptabilisé" }]}>
                 <TableHeader><TableRow>
-                  <TableHead className="text-[11px]">Département</TableHead>
-                  <TableHead className="text-[11px]">Devise</TableHead>
-                  <TableHead className="text-[11px] text-right">Effectif distinct</TableHead>
-                  <TableHead className="text-[11px] text-right">Brut comptabilisé</TableHead>
+                  <TableHead className="h-auto text-[11px]">Département</TableHead>
+                  <TableHead className="h-auto text-[11px]">Devise</TableHead>
+                  <TableHead className="h-auto text-[11px] text-right">Effectif distinct</TableHead>
+                  <TableHead className="h-auto text-[11px] text-right">Brut comptabilisé</TableHead>
                 </TableRow></TableHeader>
                 <TableBody>
                   {byDept.map((row) => <TableRow key={`${row.dept}-${row.currency}`}>
@@ -326,6 +330,7 @@ export default function HrReporting() {
             )}
           </CardContent>
         </Card>
+        {canViewAmounts && <PayrollDeclarations canExport={canExport} />}
       </div>
     </PageShell>
   );

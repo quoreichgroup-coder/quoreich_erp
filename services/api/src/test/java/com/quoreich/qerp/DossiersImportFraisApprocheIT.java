@@ -78,6 +78,7 @@ class DossiersImportFraisApprocheIT {
         + "INSERT INTO auth.users (id) VALUES ('" + U + "') ON CONFLICT DO NOTHING;"
         + "INSERT INTO profiles (id, tenant_id, full_name) VALUES ('" + U + "', '" + T + "', 'Acheteur V129') ON CONFLICT (id) DO NOTHING;"
         + "INSERT INTO suppliers (id, tenant_id, name) VALUES ('" + F + "', '" + T + "', 'Fournisseur Chine V129') ON CONFLICT (id) DO NOTHING");
+    PostgresFixture.completeCompanyFixture(DATABASE, T);
     PostgresFixture.applySyscohada(DATABASE, T);
     PostgresFixture.grantRoles(DATABASE, U, "admin", T);
     owner("INSERT INTO inventory_settings (tenant_id, auto_je_on_movement) VALUES ('" + T + "', true)"

@@ -1,5 +1,6 @@
 import { Link, useSearchParams } from "react-router-dom";
 import { PageShell } from "@/components/PageShell";
+import { PageHeader } from "@/components/PageHeader";
 import { Breadcrumb } from "@/components/Breadcrumb";
 import { GuidanceBanner } from "@/components/GuidanceBanner";
 import { Card, CardContent } from "@/components/ui/card";
@@ -19,7 +20,7 @@ export default function ProcurementMasterData() {
       <Breadcrumb items={[{ label: "Achats et fournisseurs" }, { label: "Approvisionnement", href: "/procurement" }, { label: "Données de base" }]} />
       <GuidanceBanner title="Catalogue fournisseurs"
         description="Quel fournisseur livre quel article, à quel prix, dans quel délai, avec quel minimum et quel multiple de commande. Le réapprovisionnement s'en sert pour proposer les commandes." />
-      <h1 className="text-lg font-semibold text-foreground mb-4">Approvisionnement — Données de base</h1>
+      <PageHeader className="mb-4" title="Approvisionnement — Données de base" />
       <Tabs value={tab} onValueChange={(v) => setSearchParams((sp) => { sp.set("tab", v); return sp; }, { replace: true })}>
         <TabsList className="mb-4">
           <TabsTrigger value="catalog">Catalogue fournisseurs</TabsTrigger>

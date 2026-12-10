@@ -79,6 +79,7 @@ class DemandesDePrixIT {
         + "INSERT INTO purchase_requisitions (id, tenant_id, pr_number, description, status, requested_by) VALUES ('" + PR + "', '" + T + "', 'PR-139', 'Ordinateurs', 'approved', '" + U + "');"
         + "INSERT INTO requisition_lines (requisition_id, description, quantity, estimated_unit_cost) VALUES ('" + PR + "', 'Ordinateur portable', 10, 400000), ('" + PR + "', 'Écran', 10, 100000);"
         + "INSERT INTO exchange_rates (tenant_id, currency, base_currency, rate, rate_date, source) VALUES ('" + T + "', 'EUR', 'XOF', 655.957, CURRENT_DATE - 1, 'BCEAO')");
+    PostgresFixture.completeCompanyFixture(DATABASE, T);
     PostgresFixture.grantRoles(DATABASE, U, "procurement_l1", T);
     PostgresFixture.grantRoles(DATABASE, U2, "admin", T);
 

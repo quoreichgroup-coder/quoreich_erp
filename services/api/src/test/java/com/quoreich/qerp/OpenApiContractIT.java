@@ -13,6 +13,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeSet;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -142,23 +143,54 @@ class OpenApiContractIT {
         .as("un contrat sans aucun chemin ne prouverait rien")
         .isFalse();
 
-    // Invariant d'isolation : le périmètre société est résolu côté serveur. Un
-    // paramètre de société dans le contrat signifierait que le client choisit son
-    // périmètre, ce qui est exactement ce que la RLS empêche.
+    // La pagination des articles vérifie la société attendue, résolue au préalable
+    // depuis le profil. Ces quatre paramètres ne déterminent jamais le périmètre.
+    Set<String> gardesDePagination = Set.of("/api/v1/sales/document-items", "/api/v1/procurement/document-items",
+        "/api/v1/ar/document-items", "/api/v1/ap/document-items");
+    Set<String> gardesPublies = new TreeSet<>();
     List<String> parametresDeSociete = new ArrayList<>();
     for (Map.Entry<String, JsonNode> chemin : document.path("paths").properties()) {
       for (Map.Entry<String, JsonNode> operation : chemin.getValue().properties()) {
         for (JsonNode parametre : operation.getValue().path("parameters")) {
           String nom = parametre.path("name").asText();
-          if (nom.contains("tenant") || nom.contains("societe")) {
+          if (nom.equals("tenant") && operation.getKey().equals("get") && gardesDePagination.contains(chemin.getKey())) {
+            assertThat(parametre.path("description").asText()).contains("société active du profil est refusé");
+            assertThat(parametre.path("required").asBoolean()).isTrue();
+            gardesPublies.add(chemin.getKey());
+          } else if (nom.toLowerCase(java.util.Locale.ROOT).contains("tenant") || nom.contains("societe")) {
             parametresDeSociete.add(chemin.getKey() + " " + operation.getKey() + " " + nom);
           }
         }
       }
     }
+    assertThat(gardesPublies).containsExactlyInAnyOrderElementsOf(gardesDePagination);
     assertThat(parametresDeSociete)
         .as("un paramètre de société laisserait le client choisir son périmètre")
         .isEmpty();
+  }
+
+  @Test
+  @DisplayName("les brouillons reçoivent des objets JSON et les décimales typées acceptent texte et nombre")
+  void declareLesObjetsEtDecimalsExacts() throws Exception {
+    JsonNode document = documentServi();
+    for (String chemin : List.of("/api/v1/inventory/actions/{function}", "/api/v1/inventory/items",
+        "/api/v1/procurement/documents/{docType}", "/api/v1/sales/actions/{function}", "/api/v1/ap/invoices/with-lines")) {
+      var schema = document.path("paths").path(chemin).path("post").path("requestBody")
+          .path("content").path("application/json").path("schema");
+      var ref = schema.path("$ref").asText();
+      assertThat(ref).as(chemin).startsWith("#/components/schemas/");
+      var body = document.at(ref.substring(1));
+      assertThat(body.path("type").asText()).as(chemin).isEqualTo("object");
+      assertThat(body.path("additionalProperties")).as(chemin).isEqualTo(JSON.readTree("true"));
+      assertThat(body.path("properties").isMissingNode()).as(chemin).isTrue();
+    }
+    assertThat(document.at("/components/schemas/ReplenishmentPrice/required").valueStream().map(JsonNode::asText).toList())
+        .containsExactlyInAnyOrder("amount", "currency");
+    for (String champ : List.of("PriceRequest/quantity", "ReplenishmentPrice/amount", "InvoiceLine/quantity", "InvoiceLine/unitPrice")) {
+      String[] parts = champ.split("/");
+      var type = document.at("/components/schemas/" + parts[0] + "/properties/" + parts[1] + "/type");
+      assertThat(type.valueStream().map(JsonNode::asText).toList()).as(champ).containsExactlyInAnyOrder("string", "number");
+    }
   }
 
   private JsonNode documentServi() throws Exception {

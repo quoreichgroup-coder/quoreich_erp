@@ -42,8 +42,8 @@ Deno.test("normalizeRow drops fields outside the ar_invoices allowlist", () => {
   });
 
   assertEquals(out.invoice_number, "INV-001");
-  assertEquals(out.total, 1500.75);
-  assertEquals(out.subtotal, 1500.75); // defaulted from total
+  assertEquals(out.total, "1500.75");
+  assertEquals(out.subtotal, "1500.75"); // defaulted from total
   assert(!("amount_paid" in out));
   assert(!("payment_status" in out));
   assert(!("approval_status" in out));
@@ -72,20 +72,6 @@ Deno.test("allowedFields never grants write access to immutable columns", () => 
   }
 });
 
-Deno.test("normalizeRow keeps all whitelisted fields for items", () => {
-  const out = normalizeRow("items", {
-    code: "SKU-1",
-    name: "Widget",
-    unit_cost: "12.5",
-    selling_price: "20",
-    quantity_on_hand: "100",
-    reorder_level: "5",
-    foo: "bar", // not allowed
-  });
-  assertEquals(out.code, "SKU-1");
-  assertEquals(out.unit_cost, 12.5);
-  assertEquals(out.selling_price, 20);
-  assertEquals(out.quantity_on_hand, 100);
-  assertEquals(out.reorder_level, 5);
-  assert(!("foo" in out));
+Deno.test("catalogue items are absent from direct insert allowlists", () => {
+  assertEquals(Object.hasOwn(allowedFields, "items"), false);
 });

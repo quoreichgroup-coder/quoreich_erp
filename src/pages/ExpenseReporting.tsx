@@ -1,3 +1,5 @@
+import { PageHeader } from "@/components/PageHeader";
+import { Table } from "@/components/ui/table";
 import { useMemo, useState } from "react";
 import { PageShell } from "@/components/PageShell";
 import { Breadcrumb } from "@/components/Breadcrumb";
@@ -39,9 +41,9 @@ export default function ExpenseReporting() {
         <ExportButtons label={title} rows={rows.map((x) => ({ libelle: x.label, depenses: x.count, ttc: x.amount }))}
           columns={[{ key: "libelle", header: head }, { key: "depenses", header: "Dépenses" }, { key: "ttc", header: "Montant TTC" }]} filename={`${file}-${year}`} /></CardHeader>
       <CardContent className="p-0">
-        <table className="w-full text-xs"><thead><tr className="bg-muted/30 text-muted-foreground"><th className="px-3 py-2 text-left">{head}</th><th className="text-right">Dépenses</th><th className="text-right pr-3">TTC</th></tr></thead>
+        <Table aria-label="Répartition des dépenses" className="w-full text-xs"><thead><tr className="bg-muted/30 text-muted-foreground"><th className="px-3 py-2 text-left">{head}</th><th className="text-right">Dépenses</th><th className="text-right pr-3">TTC</th></tr></thead>
           <tbody>{rows.length === 0 ? <tr><td colSpan={3} className="p-6 text-center text-muted-foreground">Aucune dépense approuvée.</td></tr>
-            : rows.map((x) => <tr key={x.label} className="border-t border-border/50"><td className="px-3 py-1.5">{x.label}</td><td className="text-right tabular-nums">{x.count}</td><td className="text-right tabular-nums pr-3">{fmt(x.amount)}</td></tr>)}</tbody></table>
+            : rows.map((x) => <tr key={x.label} className="border-t border-border/50"><td className="px-3 py-1.5">{x.label}</td><td className="text-right tabular-nums">{x.count}</td><td className="text-right tabular-nums pr-3">{fmt(x.amount)}</td></tr>)}</tbody></Table>
       </CardContent>
     </Card>
   );
@@ -50,9 +52,9 @@ export default function ExpenseReporting() {
       <Breadcrumb items={[{ label: "Achats et fournisseurs" }, { label: "Notes de frais", href: "/expenses" }, { label: "Rapports" }]} />
       <GuidanceBanner title="Rapports des notes de frais" description="Dépenses approuvées de l'exercice par catégorie, par salarié et par mois ; montants HT, TVA récupérable et TTC." />
       <div className="flex items-center justify-between gap-2 flex-wrap">
-        <h1 className="text-lg font-semibold">Notes de frais — Rapports</h1>
+        <PageHeader title={<span className="inline-flex flex-wrap items-center gap-2">Notes de frais — Rapports</span>} />
         <div className="flex items-center gap-2"><label htmlFor="exp-year" className="text-xs text-muted-foreground">Exercice</label>
-          <Input id="exp-year" className="h-8 w-24 text-xs" value={year} onChange={(e) => setYear(e.target.value.replace(/\D/g, "").slice(0, 4))} /></div>
+          <Input id="exp-year" className="h-8 w-24 text-xs max-w-full" value={year} onChange={(e) => setYear(e.target.value.replace(/\D/g, "").slice(0, 4))} /></div>
       </div>
       {isLoading ? <div className="flex justify-center py-12"><Loader2 className="w-5 h-5 animate-spin" /></div> : (
         <>
@@ -61,7 +63,7 @@ export default function ExpenseReporting() {
               <div key={l as string} className="bg-card border border-border rounded-lg p-3"><div className="text-[10px] uppercase tracking-wider text-muted-foreground">{l}</div><div className="text-lg font-semibold">{fmt(v as number)}</div></div>
             ))}
           </div>
-          <div className="grid lg:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             {table("Par catégorie", r.byCategory, "Catégorie", "frais-par-categorie")}
             {table("Par salarié", r.byEmployee, "Salarié", "frais-par-salarie")}
           </div>

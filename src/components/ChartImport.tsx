@@ -1,3 +1,4 @@
+import { Table } from "@/components/ui/table";
 import { useEffect, useMemo, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
@@ -47,7 +48,7 @@ export function ChartImport() {
       <ImportSettingsCard canEdit={canAdmin} />
       {canImport && <NewImport onPrepared={(id) => setSelected(id)} />}
       <section aria-label="Imports du plan comptable" className="card-elevated overflow-x-auto">
-        <table className="w-full text-xs" data-testid="import-runs">
+        <Table aria-label="Chart Import" className="w-full text-xs" data-testid="import-runs">
           <thead><tr className="bg-muted/30 text-muted-foreground">
             <th className="text-left p-2">Date</th><th className="text-left">Fichier</th><th className="text-left">État</th><th className="text-left">Bilan</th>
           </tr></thead>
@@ -57,13 +58,13 @@ export function ChartImport() {
             {runs.map((r) => (
               <tr key={r.id} data-testid="import-run-row" onClick={() => setSelected(r.id)}
                 className={cn("border-t border-border/50 cursor-pointer hover:bg-muted/30", r.id === selected && "bg-primary/5")}>
-                <td className="p-2">{new Date(r.created_at).toLocaleString("fr-FR")}</td><td>{r.file_name}</td>
+                <td className="p-2">{new Date(r.created_at).toLocaleString("fr-FR")}</td><td><Button type="button" variant="link" className="h-auto min-h-11 max-w-full justify-start whitespace-normal p-0 text-left md:min-h-0 md:whitespace-nowrap" onClick={(event) => { event.stopPropagation(); setSelected(r.id); }}>{r.file_name}</Button></td>
                 <td><StatusBadge status={RUN_STATUS[r.status][0]} label={RUN_STATUS[r.status][1]} /></td>
                 <td>{summaryText(r)}</td>
               </tr>
             ))}
           </tbody>
-        </table>
+        </Table>
       </section>
       {run && <RunDetail run={run} canImport={canImport} canValidate={canValidate} />}
     </div>
@@ -137,9 +138,9 @@ function NewImport({ onPrepared }: { onPrepared: (id: string) => void }) {
         <>
           <p className="text-xs text-muted-foreground" data-testid="import-file-summary">{file.name} · {rows.length} ligne(s) lue(s) · colonnes reconnues : {recognised.join(", ") || "aucune"}
             {missing.length > 0 && <span className="text-destructive"> · à indiquer : {missing.join(", ")}</span>}
-            {" "}<button type="button" className="underline" onClick={() => setShowColumns(!showColumns)}>{showColumns ? "Masquer les colonnes" : "Modifier les colonnes"}</button></p>
+            {" "}<Button variant="link" type="button" className="underline" onClick={() => setShowColumns(!showColumns)}>{showColumns ? "Masquer les colonnes" : "Modifier les colonnes"}</Button></p>
           {showColumns && (
-            <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
               {IMPORT_FIELDS.map((f) => (
                 <div key={f.key} className="space-y-1"><Label className="text-xs" htmlFor={`imp-col-${f.key}`}>Colonne « {f.label} »{f.required ? " *" : ""}</Label>
                   <select id={`imp-col-${f.key}`} className="w-full h-8 rounded-md border border-input bg-background px-2 text-xs" value={mapping[f.key] ?? ""}
@@ -194,13 +195,13 @@ function RunDetail({ run, canImport, canValidate }: { run: ImportRun; canImport:
             onClick={() => validate.mutate(run.id)}>Valider l'import</Button>}
         </div>
       </div>
-      <div className="flex gap-1 text-xs" role="group" aria-label="Filtrer les lignes">
+      <div className="flex flex-wrap gap-1 text-xs" role="group" aria-label="Filtrer les lignes">
         {([["all", "Toutes"], ["error", "Erreurs"], ["warning", "À vérifier"]] as const).map(([v, l]) => (
           <Button key={v} size="sm" variant={filter === v ? "default" : "outline"} className="h-7 text-[11px]" onClick={() => setFilter(v)}>{l}</Button>))}
       </div>
       {isLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : (
         <div className="overflow-x-auto max-h-[28rem] overflow-y-auto rounded-md border border-border">
-          <table className="w-full text-xs" data-testid="import-rows">
+          <Table aria-label="Nouvel import" className="w-full text-xs" data-testid="import-rows">
             <thead className="sticky top-0 bg-card"><tr className="text-muted-foreground border-b border-border">
               <th className="text-left p-2">Ligne</th><th className="text-left">Code</th><th className="text-left">Intitulé</th><th className="text-left">Type</th>
               <th className="text-left">Parent</th><th className="text-left">Action</th><th className="text-left">État</th><th className="text-left">Messages</th><th />
@@ -216,7 +217,7 @@ function RunDetail({ run, canImport, canValidate }: { run: ImportRun; canImport:
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Table>
         </div>
       )}
       {edit && <EditRowDialog row={edit} onClose={() => setEdit(null)} />}
@@ -235,10 +236,10 @@ function EditRowDialog({ row, onClose }: { row: ImportRunRow; onClose: () => voi
           <DialogTitle className="text-sm">Corriger la ligne {row.line_no}</DialogTitle>
           <DialogDescription className="text-xs">{row.messages.join(" ; ") || "Ligne conforme."}</DialogDescription>
         </DialogHeader>
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div className="space-y-1.5"><Label className="text-xs" htmlFor="imp-edit-code">Code</Label>
             <Input id="imp-edit-code" className="h-8 text-xs font-mono" value={f.code} onChange={(e) => setF({ ...f, code: e.target.value })} /></div>
-          <div className="col-span-2 space-y-1.5"><Label className="text-xs" htmlFor="imp-edit-name">Intitulé</Label>
+          <div className="col-span-1 sm:col-span-2 space-y-1.5"><Label className="text-xs" htmlFor="imp-edit-name">Intitulé</Label>
             <Input id="imp-edit-name" className="h-8 text-xs" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></div>
           <div className="space-y-1.5"><Label className="text-xs" htmlFor="imp-edit-type">Type</Label>
             <select id="imp-edit-type" className="w-full h-8 rounded-md border border-input bg-background px-2 text-xs" value={f.type} onChange={(e) => setF({ ...f, type: e.target.value })}>

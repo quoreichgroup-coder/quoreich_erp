@@ -77,6 +77,7 @@ class AvancesEtReevaluationDevisesIT {
         + "INSERT INTO profiles (id, tenant_id, full_name) VALUES ('" + U + "', '" + T + "', 'Comptable V127') ON CONFLICT (id) DO NOTHING;"
         + "INSERT INTO suppliers (id, tenant_id, name) VALUES ('" + F + "', '" + T + "', 'Fournisseur V127') ON CONFLICT (id) DO NOTHING;"
         + "INSERT INTO customers (id, tenant_id, name) VALUES ('" + C + "', '" + T + "', 'Client V127') ON CONFLICT (id) DO NOTHING");
+    PostgresFixture.completeCompanyFixture(DATABASE, T);
     PostgresFixture.applySyscohada(DATABASE, T);
     PostgresFixture.grantRoles(DATABASE, U, "admin", T);
     owner("INSERT INTO exchange_rates (tenant_id, base_currency, currency, rate_date, rate, source) VALUES"

@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/PageHeader";
 import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import { PageShell } from "@/components/PageShell";
@@ -34,7 +35,8 @@ export default function CrmDashboard() {
     <PageShell>
       <div className="space-y-3">
         <Breadcrumb items={[{ label: "CRM", href: "/crm" }, { label: "Tableau de bord" }]} />
-        <GuidanceBanner
+        <PageHeader title="Tableau de bord CRM" />
+      <GuidanceBanner
           title="Tableau de bord CRM"
           description="Vue d'ensemble : contacts, pipeline, valeur pondérée, taux de conversion."
         />
@@ -66,7 +68,7 @@ export default function CrmDashboard() {
             <CardHeader className="py-2"><CardTitle className="text-xs">Répartition</CardTitle></CardHeader>
             <CardContent className="space-y-1.5">
               {byStage.map((s) => (
-                <div key={s.stage} className="flex items-center justify-between text-[11px] border-b pb-1">
+                <div key={s.stage} className="flex flex-wrap items-center justify-between text-[11px] border-b pb-1">
                   <span>{s.stage}</span>
                   <Badge variant="outline" className="text-[10px]">{s.count}</Badge>
                 </div>

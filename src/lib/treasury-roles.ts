@@ -62,9 +62,9 @@ export function canDo(perms: TreasuryPerms | undefined, action: TreasuryAction):
   }
 }
 
-export function maskAmount(perms: TreasuryPerms | undefined, value: number | string): string {
+export function maskAmount(perms: TreasuryPerms | undefined, value: number | string, format?: (amount: number) => string): string {
   if (canDo(perms, "view_sensitive")) {
-    return typeof value === "number" ? Math.round(value).toLocaleString("fr-FR") : String(value);
+    return typeof value === "number" ? (format ? format(value) : Math.round(value).toLocaleString("fr-FR")) : String(value);
   }
   return "•••••";
 }

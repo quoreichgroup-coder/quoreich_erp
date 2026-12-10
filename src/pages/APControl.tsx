@@ -1,4 +1,8 @@
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Table } from "@/components/ui/table";
+import { PageHeader } from "@/components/PageHeader";
 import { useState, useMemo } from "react";
+import { useBaseCurrency } from "@/hooks/use-exchange-rates";
 import { useTenantId } from "@/hooks/use-tenant";
 import { supabase } from "@/integrations/supabase/client";
 import { Link } from "react-router-dom";
@@ -31,6 +35,7 @@ const tabs = [
 const fmt = (n: number) => Number(n || 0).toLocaleString("fr-FR");
 
 export default function APControl() {
+  const base = useBaseCurrency();
   const [activeTab, setActiveTab] = useState("validation");
   const [search, setSearch] = useState("");
 
@@ -57,16 +62,17 @@ export default function APControl() {
   return (
     <PageShell>
       <Breadcrumb items={[{ label: "Finance" }, { label: "Comptes Fournisseurs", href: "/payables" }, { label: "Contrôle & Validation" }]} />
-      <GuidanceBanner title="Contrôle AP" description="File d'approbation multi-niveaux, alertes budget, piste d'audit et seuils SLA — 100% pilotés par la base." />
+      <PageHeader title="Contrôle AP" />
+      <GuidanceBanner title="Contrôle AP" description="File d'approbation multi-niveaux, alertes budget, piste d'audit et délais cibles, lus dans la base." />
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {[
-          { label: "En attente", value: String(pendingCount), icon: Clock, color: "text-amber-600" },
-          { label: "Dépassements SLA", value: String(slaBreaches), icon: AlertTriangle, color: slaBreaches > 0 ? "text-destructive" : "text-success" },
+          { label: "En attente", value: String(pendingCount), icon: Clock, color: "text-warning" },
+          { label: "Délais dépassés", value: String(slaBreaches), icon: AlertTriangle, color: slaBreaches > 0 ? "text-destructive" : "text-success" },
           { label: "Alertes budget", value: String(criticalBudgets), icon: Wallet, color: criticalBudgets > 0 ? "text-destructive" : "text-success" },
           { label: "Audit (24h)", value: String(audit.filter((a: any) => Date.now() - new Date(a.created_at).getTime() < 86400000).length), icon: CheckCircle, color: "text-success" },
         ].map((kpi) => (
-          <div key={kpi.label} className="bg-card border border-border rounded-lg p-3 flex items-center gap-2.5">
+          <div key={kpi.label} className="bg-card border border-border rounded-lg p-3 flex flex-wrap items-center gap-2.5">
             <kpi.icon className={cn("w-4 h-4", kpi.color)} />
             <div>
               <div className="text-[10px] text-muted-foreground uppercase tracking-wider">{kpi.label}</div>
@@ -76,21 +82,22 @@ export default function APControl() {
         ))}
       </div>
 
-      <div className="flex gap-1 border-b border-border overflow-x-auto">
+      <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as typeof activeTab)} className="min-w-0 space-y-4">
+      <TabsList aria-label="Vues du module" className="flex gap-1 border-b border-border overflow-x-auto max-w-full">
         {tabs.map((t) => (
-          <button key={t.id} onClick={() => setActiveTab(t.id)}
+          <TabsTrigger value={t.id} key={t.id}
             className={cn("flex items-center gap-1.5 px-3 py-2 text-xs font-medium border-b-2 transition-colors whitespace-nowrap",
               activeTab === t.id ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground")}>
             <t.icon className="w-3.5 h-3.5" />{t.label}
-          </button>
+          </TabsTrigger>
         ))}
-      </div>
+      </TabsList>
 
-      {activeTab === "validation" && (
+      <TabsContent value="validation">{activeTab === "validation" && (
         <div className="bg-card border border-border rounded-lg" data-testid="ap-validation-queue">
           <div className="p-3 border-b border-border flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-sm font-semibold text-foreground">Factures en attente d'approbation</h3>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <div className="relative w-52">
                 <Search className="absolute left-2.5 top-2.5 w-3.5 h-3.5 text-muted-foreground" />
                 <Input placeholder="N° de facture, fournisseur…" aria-label="Rechercher une facture" className="pl-8 h-8 text-xs" value={search} onChange={(e) => setSearch(e.target.value)} />
@@ -98,7 +105,7 @@ export default function APControl() {
               <Button asChild size="sm" variant="outline" className="h-8 text-xs"><Link to="/payables/transactions?tab=approvals">Approuver ou rejeter</Link></Button>
             </div>
           </div>
-          <table className="w-full text-xs">
+          <Table aria-label="Factures en attente d'approbation" className="w-full text-xs">
             <thead><tr className="border-b border-border bg-muted/30">
               {["Facture", "Fournisseur", "Montant", "Niveau en cours", "Approbateur", "Soumise le", "Délai", "État"].map(h => (
                 <th key={h} className="px-3 py-2 text-left font-medium text-muted-foreground">{h}</th>
@@ -132,19 +139,19 @@ export default function APControl() {
                 <tr><td colSpan={8} className="text-center text-muted-foreground py-6">Aucune facture en attente d'approbation</td></tr>
               )}
             </tbody>
-          </table>
+          </Table>
         </div>
-      )}
+      )}</TabsContent>
 
-      {activeTab === "budget" && (
+      <TabsContent value="budget">{activeTab === "budget" && (
         <div className="bg-card border border-border rounded-lg">
           <div className="p-3 border-b border-border">
             <h3 className="text-sm font-semibold text-foreground">Utilisation du budget par poste</h3>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-xs">
+            <Table aria-label="Utilisation du budget par poste" className="w-full text-xs">
               <thead><tr className="border-b border-border bg-muted/30">
-                {["Ligne de budget", "Budget (XOF)", "Consommé (XOF)", "Utilisation", "Disponible", "État"].map(h => (
+                {["Ligne de budget", `Budget (${base})`, `Consommé (${base})`, "Utilisation", "Disponible", "État"].map(h => (
                   <th key={h} className="px-3 py-2 text-left font-medium text-muted-foreground">{h}</th>
                 ))}
               </tr></thead>
@@ -168,15 +175,15 @@ export default function APControl() {
                   <tr><td colSpan={6} className="text-center text-muted-foreground py-6">Aucun budget de contrôle approuvé pour l'exercice en cours</td></tr>
                 )}
               </tbody>
-            </table>
+            </Table>
           </div>
         </div>
-      )}
+      )}</TabsContent>
 
-      {activeTab === "audit" && (
+      <TabsContent value="audit">{activeTab === "audit" && (
         <div className="bg-card border border-border rounded-lg">
           <div className="p-3 border-b border-border"><h3 className="text-sm font-semibold text-foreground">Piste d'audit AP</h3></div>
-          <table className="w-full text-xs">
+          <Table aria-label="Piste d'audit AP" className="w-full text-xs">
             <thead><tr className="border-b border-border bg-muted/30">
               {["Horodatage", "Utilisateur", "Action", "Document", "Détail"].map(h => (
                 <th key={h} className="px-3 py-2 text-left font-medium text-muted-foreground">{h}</th>
@@ -196,11 +203,13 @@ export default function APControl() {
                 <tr><td colSpan={5} className="text-center text-muted-foreground py-6">Aucune entrée d'audit</td></tr>
               )}
             </tbody>
-          </table>
+          </Table>
         </div>
-      )}
+      )}</TabsContent>
 
-      {activeTab === "thresholds" && <ApprovalThresholdsEditor kind="ap" />}
+      <TabsContent value="thresholds">{activeTab === "thresholds" && <ApprovalThresholdsEditor kind="ap" />}</TabsContent>
+
+      </Tabs>
     </PageShell>
   );
 }

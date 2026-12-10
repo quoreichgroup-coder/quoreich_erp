@@ -1,3 +1,5 @@
+import { Table } from "@/components/ui/table";
+import { PageHeader } from "@/components/PageHeader";
 import { PageShell } from "@/components/PageShell";
 import { Breadcrumb } from "@/components/Breadcrumb";
 import { GuidanceBanner } from "@/components/GuidanceBanner";
@@ -20,7 +22,7 @@ export default function ProjectReporting() {
       <Breadcrumb items={[{ label: "Comptabilité et finance" }, { label: "Projets", href: "/projects" }, { label: "Rapports" }]} />
       <GuidanceBanner title="Rapports des projets" description="Budget contre réalisé et engagé, produits et marge de chaque projet, calculés sur les écritures et commandes de la société." />
       <div className="flex items-center justify-between gap-2 flex-wrap">
-        <h1 className="text-lg font-semibold">Projets — Rapports</h1>
+        <PageHeader title={<span className="inline-flex flex-wrap items-center gap-2">Projets — Rapports</span>} />
         <ExportButtons label="Exporter le rapport" rows={rows.map(({ p: _p, ...r }) => r)} filename="rapport-projets"
           columns={[{ key: "code", header: "Code" }, { key: "intitule", header: "Intitulé" }, { key: "client", header: "Client" }, { key: "statut", header: "Statut" },
             { key: "budget", header: "Budget charges" }, { key: "realise", header: "Réalisé" }, { key: "engage", header: "Engagé" }, { key: "disponible", header: "Disponible" },
@@ -29,7 +31,7 @@ export default function ProjectReporting() {
       </div>
       {isLoading ? <div className="flex justify-center py-12"><Loader2 className="w-5 h-5 animate-spin" /></div> : (
         <div className="card-elevated overflow-x-auto">
-          <table className="w-full text-xs" data-testid="project-report">
+          <Table aria-label="Indicateurs des projets" className="w-full text-xs min-w-[56rem]" data-testid="project-report">
             <thead><tr className="bg-muted/30 text-muted-foreground"><th className="text-left p-2">Projet</th><th className="text-left">Statut</th><th className="text-right">Budget</th><th className="text-right">Réalisé</th>
               <th className="text-right">Engagé</th><th className="text-right">Disponible</th><th className="text-right">Produits</th><th className="text-right">Marge</th><th className="text-right pr-3">Marge budgétée</th></tr></thead>
             <tbody>
@@ -43,7 +45,7 @@ export default function ProjectReporting() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Table>
         </div>
       )}
     </PageShell>

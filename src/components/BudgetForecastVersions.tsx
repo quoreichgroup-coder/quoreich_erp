@@ -1,3 +1,5 @@
+import { appConfirm } from "@/lib/app-dialogs";
+import { Table } from "@/components/ui/table";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -83,7 +85,7 @@ export function BudgetForecastVersions({ year, status, forecast, canForecast, ca
       const r = budgetImportRows(t.records, t.headers, year, false);
       if (r.missing.length) { toast.error(`Colonne(s) introuvable(s) : ${r.missing.join(", ")}. Partir du modèle de prévision.`); return; }
       if (!r.rows.length) { toast.error("Aucune ligne avec un montant dans le fichier"); return; }
-      if (lines.length && !window.confirm(`Les ${lines.length} ligne(s) de la version seront remplacées par les ${r.rows.length} ligne(s) du fichier. Continuer ?`)) return;
+      if (lines.length && !(await appConfirm(`Les ${lines.length} ligne(s) de la version seront remplacées par les ${r.rows.length} ligne(s) du fichier. Continuer ?`))) return;
       importer.mutate({ forecast: current.id, rows: r.rows });
     } catch (e) { toast.error((e as Error).message); }
   };
@@ -121,17 +123,17 @@ export function BudgetForecastVersions({ year, status, forecast, canForecast, ca
               <span data-testid="forecast-version-status">{current.name} · {current.status === "published" ? `publiée le ${new Date(current.published_at!).toLocaleDateString("fr-FR")}` : "brouillon"} · total {fmt(total)}</span>
               {draft && <>
                 <Button size="sm" variant="outline" className="h-7 text-xs" onClick={modele}>Modèle de prévision (Excel)</Button>
-                <label className="inline-flex items-center h-7 px-3 rounded-md border border-input bg-background text-xs cursor-pointer hover:bg-muted/50">
+                <Button asChild variant="outline" size="sm"><label className="relative cursor-pointer focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2">
                   {importer.isPending ? "Import…" : "Importer la prévision"}
                   <input type="file" className="sr-only" accept={TABLE_FILE_ACCEPT} aria-label="Importer la prévision (Excel ou CSV)"
                     onChange={(e) => { void importFile(e.target.files?.[0]); e.target.value = ""; }} />
-                </label>
+                </label></Button>
                 <Button size="sm" className="h-7 text-xs" disabled={publish.isPending || save.isPending || lines.length === 0} onClick={() => publish.mutate(current.id)}>Publier</Button>
-                <Button size="sm" variant="ghost" className="h-7 text-xs text-destructive" onClick={() => { if (window.confirm("Supprimer cette version ?")) remove.mutate(current.id, { onSuccess: () => setPicked(null) }); }}>Supprimer</Button>
+                <Button size="sm" variant="ghost" className="h-7 text-xs text-destructive" onClick={async () => { if ((await appConfirm("Supprimer cette version ?"))) remove.mutate(current.id, { onSuccess: () => setPicked(null) }); }}>Supprimer</Button>
               </>}
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full text-xs" data-testid="forecast-version-lines">
+              <Table aria-label="Lignes de la version de prévision" className="w-full text-xs min-w-[40rem]" data-testid="forecast-version-lines">
                 <thead><tr className="bg-muted/30 text-muted-foreground"><th className="text-left p-2">Compte</th><th className="text-left">Section</th><th className="text-right">Prévision</th>
                   <th className="text-right">Budget</th><th className="text-right">Écart</th><th className="text-right">Atterrissage calculé</th><th className="text-left pl-3">Commentaire</th><th /></tr></thead>
                 <tbody>
@@ -144,7 +146,7 @@ export function BudgetForecastVersions({ year, status, forecast, canForecast, ca
                         <td>{l.analytic_value_id ? sectionName.get(l.analytic_value_id) ?? "—" : "Toutes"}</td>
                         <td className="text-right">{draft
                           ? <Input aria-label={`Prévision ${accById.get(l.gl_account_id)?.code ?? ""}${l.analytic_value_id ? " " + (sectionCode.get(l.analytic_value_id) ?? "") : ""}`}
-                              className="h-7 w-28 text-xs text-right ml-auto" defaultValue={String(l.amount)} inputMode="decimal"
+                              className="h-7 w-28 text-xs text-right ml-auto max-w-full" defaultValue={String(l.amount)} inputMode="decimal"
                               onBlur={(e) => { const n = Number(e.target.value.replace(/\s/g, "").replace(",", ".")); if (Number.isFinite(n) && n >= 0 && n !== l.amount) save.mutate({ ...l, amount: n }); }} />
                           : <span className="tabular-nums">{fmt(l.amount)}</span>}</td>
                         <td className="text-right tabular-nums">{b == null ? "—" : fmt(b)}</td>
@@ -155,22 +157,22 @@ export function BudgetForecastVersions({ year, status, forecast, canForecast, ca
                       </tr>);
                   })}
                 </tbody>
-              </table>
+              </Table>
             </div>
             {draft && (
               <div className="flex flex-wrap items-end gap-2 border-t border-border pt-2" data-testid="forecast-add-line">
                 <div className="space-y-1"><Label className="text-xs" htmlFor="fv-account">Compte</Label>
-                  <select id="fv-account" className="h-8 w-56 rounded-md border border-input bg-background px-2 text-xs" value={adding.account} onChange={(e) => setAdding({ ...adding, account: e.target.value })}>
+                  <select id="fv-account" className="h-8 w-56 rounded-md border border-input bg-background px-2 text-xs max-w-full" value={adding.account} onChange={(e) => setAdding({ ...adding, account: e.target.value })}>
                     <option value="">— choisir —</option>
                     {(gl as any[]).filter((g) => g.is_active && budgetableTypes.includes(g.account_type)).sort((a, b) => a.code.localeCompare(b.code))
                       .map((g) => <option key={g.id} value={g.id}>{g.code} — {g.name}</option>)}
                   </select></div>
                 {values.length > 0 && <div className="space-y-1"><Label className="text-xs" htmlFor="fv-section">Section</Label>
-                  <select id="fv-section" className="h-8 w-44 rounded-md border border-input bg-background px-2 text-xs" value={adding.section} onChange={(e) => setAdding({ ...adding, section: e.target.value })}>
+                  <select id="fv-section" className="h-8 w-44 rounded-md border border-input bg-background px-2 text-xs max-w-full" value={adding.section} onChange={(e) => setAdding({ ...adding, section: e.target.value })}>
                     <option value="">Toutes</option>{values.filter((v) => v.active).map((v) => <option key={v.id} value={v.id}>{v.code} — {v.name}</option>)}
                   </select></div>}
                 <div className="space-y-1"><Label className="text-xs" htmlFor="fv-amount">Montant</Label>
-                  <Input id="fv-amount" className="h-8 w-28 text-xs text-right" inputMode="decimal" value={adding.amount} onChange={(e) => setAdding({ ...adding, amount: e.target.value })} /></div>
+                  <Input id="fv-amount" className="h-8 w-28 text-xs text-right max-w-full" inputMode="decimal" value={adding.amount} onChange={(e) => setAdding({ ...adding, amount: e.target.value })} /></div>
                 <Button size="sm" className="h-8 text-xs" disabled={!adding.account || adding.amount === "" || save.isPending}
                   onClick={() => save.mutate({ forecast_id: current.id, gl_account_id: adding.account, analytic_value_id: adding.section || null,
                     amount: Number(adding.amount.replace(/\s/g, "").replace(",", ".")) }, { onSuccess: () => setAdding({ account: "", section: "", amount: "" }) })}>Ajouter la ligne</Button>

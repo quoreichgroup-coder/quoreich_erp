@@ -48,7 +48,7 @@ function Kpi({
           : "text-foreground";
   const inner = (
     <Card className="hover:shadow-md transition-shadow">
-      <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+      <CardHeader className="flex flex-wrap flex-row items-center justify-between space-y-0 pb-2">
         <CardTitle className="text-sm font-medium text-muted-foreground">{label}</CardTitle>
         <Icon className="h-4 w-4 text-muted-foreground" />
       </CardHeader>
@@ -156,14 +156,14 @@ export default function CfoCockpit() {
               Échus / Aging
             </h2>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-              <button
+              <Button variant="ghost"
                 type="button"
                 onClick={() => setDrill("ar")}
                 data-testid="aging-ar-card"
-                className="text-left"
+                className="block h-auto whitespace-normal p-0 text-left hover:bg-transparent"
               >
                 <Card className="hover:shadow-md transition-shadow">
-                  <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                  <CardHeader className="flex flex-wrap flex-row items-center justify-between space-y-0 pb-2">
                     <CardTitle className="text-sm font-medium text-muted-foreground">
                       Créances en retard
                     </CardTitle>
@@ -172,7 +172,7 @@ export default function CfoCockpit() {
                   <CardContent>
                     <div className="flex items-baseline gap-2">
                       <span
-                        className={`text-2xl font-semibold ${data.arOverdue > 0 ? "text-amber-600" : "text-foreground"}`}
+                        className={`text-2xl font-semibold ${data.arOverdue > 0 ? "text-warning" : "text-foreground"}`}
                       >
                         {fmt(data.arOverdue)}
                       </span>
@@ -185,15 +185,15 @@ export default function CfoCockpit() {
                     </p>
                   </CardContent>
                 </Card>
-              </button>
-              <button
+              </Button>
+              <Button variant="ghost"
                 type="button"
                 onClick={() => setDrill("ap")}
                 data-testid="aging-ap-card"
-                className="text-left"
+                className="block h-auto whitespace-normal p-0 text-left hover:bg-transparent"
               >
                 <Card className="hover:shadow-md transition-shadow">
-                  <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                  <CardHeader className="flex flex-wrap flex-row items-center justify-between space-y-0 pb-2">
                     <CardTitle className="text-sm font-medium text-muted-foreground">
                       Dettes en retard
                     </CardTitle>
@@ -202,7 +202,7 @@ export default function CfoCockpit() {
                   <CardContent>
                     <div className="flex items-baseline gap-2">
                       <span
-                        className={`text-2xl font-semibold ${data.apOverdue > 0 ? "text-rose-600" : "text-foreground"}`}
+                        className={`text-2xl font-semibold ${data.apOverdue > 0 ? "text-destructive" : "text-foreground"}`}
                       >
                         {fmt(data.apOverdue)}
                       </span>
@@ -215,7 +215,7 @@ export default function CfoCockpit() {
                     </p>
                   </CardContent>
                 </Card>
-              </button>
+              </Button>
             </div>
           </section>
 
@@ -244,20 +244,20 @@ export default function CfoCockpit() {
                 to="/hr/payroll"
               />
               <Card>
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardHeader className="flex flex-wrap flex-row items-center justify-between space-y-0 pb-2">
                   <CardTitle className="text-sm font-medium text-muted-foreground">
                     Dernière clôture
                   </CardTitle>
                   <Lock className="h-4 w-4 text-muted-foreground" />
                 </CardHeader>
                 <CardContent className="space-y-1.5">
-                  <div className="flex items-center justify-between text-sm">
+                  <div className="flex flex-wrap items-center justify-between text-sm">
                     <span className="text-muted-foreground">Trésorerie</span>
                     <Badge variant={data.treasuryClosedPeriod ? "default" : "outline"}>
                       {data.treasuryClosedPeriod ?? "—"}
                     </Badge>
                   </div>
-                  <div className="flex items-center justify-between text-sm">
+                  <div className="flex flex-wrap items-center justify-between text-sm">
                     <span className="text-muted-foreground">Stock</span>
                     <Badge variant={data.inventoryClosedPeriod ? "default" : "outline"}>
                       {data.inventoryClosedPeriod ?? "—"}

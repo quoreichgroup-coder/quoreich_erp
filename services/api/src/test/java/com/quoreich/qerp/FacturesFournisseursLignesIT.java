@@ -113,6 +113,8 @@ class FacturesFournisseursLignesIT {
     assertThatThrownBy(() -> asUser(AUTEUR, "SELECT ap_invoice_submit('" + f + "')::text")).hasMessageContaining("9.0000 facturé pour 8");
 
     asUser(AUTEUR, "UPDATE ap_invoice_lines SET quantity = 8, unit_price = 1050 WHERE invoice_id = '" + f + "' AND line_no = 1 RETURNING id::text");
+    assertThat(texte("SELECT price_source || ' ' || price_amount FROM ap_invoice_lines WHERE invoice_id = '" + f + "' AND line_no = 1"))
+        .as("V180 : un prix corrigé sur le brouillon devient manuel, il ne reste pas celui de la commande").isEqualTo("manual 1050");
     assertThatThrownBy(() -> asUser(AUTEUR, "SELECT ap_invoice_submit('" + f + "')::text")).hasMessageContaining("au-dessus du prix commandé");
     asUser(AUTEUR, "UPDATE ap_invoice_lines SET unit_price = 1000 WHERE invoice_id = '" + f + "' AND line_no = 1 RETURNING id::text");
     asUser(AUTEUR, "UPDATE ap_invoices SET control_total = 20000 WHERE id = '" + f + "' RETURNING id::text");

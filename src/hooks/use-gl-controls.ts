@@ -16,7 +16,7 @@ export interface GlFinding {
   entry_date: string; amount: number; detail: string; reviewed: boolean; review_comment: string | null;
 }
 export interface GlIntegrityCheck { check_code: string; label: string; status: "pass" | "warning" | "fail"; issues: number; detail: string }
-export interface GlReconciliation { area: string; label: string; subledger: number; ledger: number; difference: number; status: "pass" | "warning"; detail: string }
+export interface GlReconciliation { area: string; label: string; subledger: number; ledger: number; difference: number; status: "pass" | "warning" | "pending"; detail: string }
 export interface GlControlSettings {
   large_entry_threshold: number | null; duplicate_window_days: number; backdating_days: number | null;
   subledger_tolerance: number; disabled_checks: string[];

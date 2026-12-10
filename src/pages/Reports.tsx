@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/PageHeader";
 import { Link } from "react-router-dom";
 import { ArrowRight, BarChart3 } from "lucide-react";
 import { PageShell } from "@/components/PageShell";
@@ -54,7 +55,7 @@ export default function Reports() {
     <PageShell>
       <Breadcrumb items={[{ label: "Pilotage" }, { label: "Centre de rapports" }]} />
       <GuidanceBanner message="Chaque rapport est calculé à partir des données de la société et s'exporte en Excel, CSV ou PDF depuis son écran." />
-      <h1 className="text-lg font-semibold text-foreground flex items-center gap-2"><BarChart3 className="w-5 h-5" /> Centre de rapports</h1>
+      <PageHeader title={<span className="inline-flex flex-wrap items-center gap-2"><BarChart3 className="w-5 h-5" /> Centre de rapports</span>} />
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4" data-testid="reports-hub">
         {GROUPS.map((g) => (
           <div key={g.title} className="bg-card rounded-lg border border-border overflow-hidden">

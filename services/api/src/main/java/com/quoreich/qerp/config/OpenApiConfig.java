@@ -1,11 +1,13 @@
 package com.quoreich.qerp.config;
 
+import com.quoreich.qerp.platform.ExactJsonPayload;
 import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Info;
 import io.swagger.v3.oas.models.info.License;
 import io.swagger.v3.oas.models.media.Content;
 import io.swagger.v3.oas.models.media.MediaType;
+import io.swagger.v3.oas.models.media.ObjectSchema;
 import io.swagger.v3.oas.models.media.Schema;
 import io.swagger.v3.oas.models.responses.ApiResponse;
 import io.swagger.v3.oas.models.security.SecurityRequirement;
@@ -108,6 +110,13 @@ public class OpenApiConfig {
                                           "Jeton authentifié mais inexploitable : le porteur n'a pas"
                                               + " d'identifiant utilisable."));
                             }));
+  }
+
+  /** Décrit les clés du JSON accepté, sans publier les accesseurs hérités de Map. */
+  @Bean
+  OpenApiCustomizer objetJsonExact() {
+    return openApi -> openApi.getComponents()
+        .addSchemas(ExactJsonPayload.class.getSimpleName(), new ObjectSchema().additionalProperties(true));
   }
 
   private ApiResponse erreur(String description) {

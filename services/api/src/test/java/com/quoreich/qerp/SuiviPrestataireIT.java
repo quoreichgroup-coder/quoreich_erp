@@ -79,6 +79,7 @@ class SuiviPrestataireIT {
         + "INSERT INTO auth.users (id) VALUES ('" + U + "') ON CONFLICT DO NOTHING;"
         + "INSERT INTO profiles (id, tenant_id, full_name) VALUES ('" + U + "', '" + T + "', 'Acheteur V134') ON CONFLICT (id) DO NOTHING;"
         + "INSERT INTO suppliers (id, tenant_id, name) VALUES ('" + F + "', '" + T + "', 'Usine V134') ON CONFLICT (id) DO NOTHING");
+    PostgresFixture.completeCompanyFixture(DATABASE, T);
     PostgresFixture.grantRoles(DATABASE, U, "admin", T);
     String file = asUser("INSERT INTO import_files (tenant_id, supplier_id, bill_of_lading, containers) VALUES ('" + T + "', '" + F + "', 'MEDU1234', 'MSCU1234567') RETURNING id::text");
 

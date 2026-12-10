@@ -84,8 +84,8 @@ class EcrituresReserveesIT {
   @Test
   @DisplayName("prévisions, modèles, circuits, ancienne matrice : lecture seule sans droit ; historique IA : ajout signé seulement")
   void tablesDeParametrage() throws SQLException {
-    assertThatThrownBy(() -> asUser(LECTEUR, "INSERT INTO cashflow_forecasts (tenant_id, week_start, category, direction) VALUES (" + TENANT
-        + ", CURRENT_DATE, 'Test', 'inflow') RETURNING 1")).hasMessageContaining("row-level security");
+    assertThatThrownBy(() -> asUser(LECTEUR, "INSERT INTO cashflow_forecasts (tenant_id, week_start, category, direction, amount_forecast) VALUES (" + TENANT
+        + ", CURRENT_DATE, 'Test', 'inflow', 100) RETURNING 1")).hasMessageContaining("row-level security");
     assertThatThrownBy(() -> asUser(LECTEUR, "INSERT INTO report_templates (tenant_id, module, name, data_source) VALUES (" + TENANT
         + ", 'gl', 'Modèle', 'gl') RETURNING 1")).hasMessageContaining("row-level security");
     assertThatThrownBy(() -> asUser(LECTEUR, "INSERT INTO workflow_rules (tenant_id, name, module, event_type) VALUES (" + TENANT

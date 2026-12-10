@@ -24,7 +24,8 @@ export type PaymentLine = {
 };
 export type PaymentBatch = {
   id: string; batch_number: string; run_id: string; period: string; bank_account_id: string; bank_account_name: string;
-  profile_id: string; profile_label: string; payment_date: string; currency: string;
+  profile_id: string | null; profile_label: string | null; payment_date: string; currency: string;
+  payment_method?: "bank_transfer" | "cheque" | "cash" | "mobile_money";
   status: "draft" | "approved" | "sent" | "closed" | "cancelled"; total_amount: number; line_count: number; reference: string | null;
   created_by: string; approved_by: string | null; sent_at: string | null; file_name: string | null; file_sha256: string | null;
   cancelled_reason: string | null; lines: PaymentLine[];
@@ -79,7 +80,7 @@ function usePaymentMutation<A, R>(run: (args: A) => Promise<R>, success: string 
 export const useSaveBankFileProfile = () => usePaymentMutation((p: BankFileProfile) =>
   (isApiEnabled() ? apiPost("/api/v1/hr/payments/profiles", p) : rpc("save_payroll_bank_file_profile", { _input: p })), "Format enregistré.");
 
-export const useCreatePaymentBatch = () => usePaymentMutation((a: { run_id: string; bank_account_id: string; profile_id: string; payment_date: string; reference: string | null }) =>
+export const useCreatePaymentBatch = () => usePaymentMutation((a: { run_id: string; bank_account_id: string; profile_id: string | null; payment_date: string; reference: string | null }) =>
   (isApiEnabled() ? apiPost("/api/v1/hr/payments/batches", a)
     : rpc("create_payroll_payment_batch", { _run_id: a.run_id, _bank_account_id: a.bank_account_id, _profile_id: a.profile_id,
       _payment_date: a.payment_date, _reference: a.reference })), "Lot préparé : il doit être approuvé par une autre personne.");

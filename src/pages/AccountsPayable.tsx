@@ -1,3 +1,5 @@
+import { Button } from "@/components/ui/button";
+import { PageHeader } from "@/components/PageHeader";
 import { useMemo } from "react";
 import { PageShell } from "@/components/PageShell";
 import { FiscalYearLabel, useCurrentFiscalYear } from "@/components/FiscalYearLabel";
@@ -151,6 +153,7 @@ export default function AccountsPayable() {
   return (
     <PageShell>
       <Breadcrumb items={[{ label: "Finance", href: "/" }, { label: "AP", href: "/payables" }, { label: "Tableau de bord" }]} />
+      <PageHeader title="Comptes fournisseurs" />
       <GuidanceBanner message="Tableau de bord du module Comptes Fournisseurs — suivez les dettes ouvertes, les échéances de paiement et la prévision de décaissement pour optimiser la trésorerie." />
 
       {/* Global Filters */}
@@ -166,7 +169,7 @@ export default function AccountsPayable() {
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
         {kpis.map((k) => (
           <div key={k.label} className="card-elevated p-4">
-            <div className="flex items-start justify-between">
+            <div className="flex flex-wrap items-start justify-between">
               <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium leading-tight">
                 {k.label}
                 <HelpIcon text={k.help} />
@@ -193,7 +196,7 @@ export default function AccountsPayable() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {/* Aging */}
         <div className="card-elevated p-4">
-          <div className="flex items-center justify-between mb-4">
+          <div className="flex flex-wrap items-center justify-between mb-4">
             <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
               Antériorité des dettes
               <HelpIcon text="Répartition des factures fournisseurs ouvertes par tranche d'âge." />
@@ -214,7 +217,7 @@ export default function AccountsPayable() {
               </BarChart>
             </ResponsiveContainer>
           </div>
-          <div className="grid grid-cols-4 gap-2 mt-3 pt-3 border-t border-border">
+          <div className="grid grid-cols-1 sm:grid-cols-4 gap-2 mt-3 pt-3 border-t border-border">
             {agingData.map((d) => (
               <div key={d.bucket} className="text-center">
                 <p className="text-[10px] text-muted-foreground">{d.bucket}</p>
@@ -226,7 +229,7 @@ export default function AccountsPayable() {
 
         {/* Payment History */}
         <div className="card-elevated p-4">
-          <div className="flex items-center justify-between mb-4">
+          <div className="flex flex-wrap items-center justify-between mb-4">
             <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
               Historique paiements — 6 derniers mois
               <HelpIcon text="Comparaison des paiements effectués vs les montants dus." />
@@ -256,7 +259,7 @@ export default function AccountsPayable() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {/* Unvalidated Bills */}
         <div className="card-elevated">
-          <div className="p-3 border-b border-border flex items-center gap-2">
+          <div className="p-3 border-b border-border flex flex-wrap items-center gap-2">
             <FileWarning className="w-4 h-4 text-destructive/70" />
             <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Factures non validées</p>
             <span className="ml-auto text-[10px] font-semibold bg-destructive/10 text-destructive px-1.5 py-0.5 rounded">{unvalidated.length}</span>
@@ -265,7 +268,7 @@ export default function AccountsPayable() {
             {unvalidated.length === 0 ? (
               <div className="px-3 py-4 text-center text-xs text-muted-foreground">Aucune facture en attente</div>
             ) : unvalidated.map((b) => (
-              <div key={b.id} className="px-3 py-2.5 flex items-center justify-between hover:bg-muted/30 transition-colors cursor-pointer">
+              <div key={b.id} className="px-3 py-2.5 flex flex-wrap items-center justify-between hover:bg-muted/30 transition-colors cursor-pointer">
                 <div>
                   <p className="text-sm font-medium text-foreground tabular-nums">{b.invoice_number}</p>
                   <p className="text-xs text-muted-foreground">{b.supplier?.name || "—"}</p>
@@ -278,15 +281,15 @@ export default function AccountsPayable() {
             ))}
           </div>
           <div className="p-2 border-t border-border">
-            <button onClick={() => navigate("/payables/transactions")} className="w-full text-xs text-primary font-medium flex items-center justify-center gap-1 py-1.5 hover:bg-muted/30 rounded transition-colors">
+            <Button variant="ghost" type="button" onClick={() => navigate("/payables/transactions")} className="w-full text-xs text-primary font-medium flex items-center justify-center gap-1 py-1.5 hover:bg-muted/30 rounded transition-colors">
               Voir toutes les factures <ChevronRight className="w-3 h-3" />
-            </button>
+            </Button>
           </div>
         </div>
 
         {/* Upcoming Payments */}
         <div className="card-elevated">
-          <div className="p-3 border-b border-border flex items-center gap-2">
+          <div className="p-3 border-b border-border flex flex-wrap items-center gap-2">
             <CalendarClock className="w-4 h-4 text-primary/70" />
             <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Échéances à venir</p>
             <span className="ml-auto text-[10px] font-semibold bg-primary/10 text-primary px-1.5 py-0.5 rounded">{upcoming.length}</span>
@@ -295,7 +298,7 @@ export default function AccountsPayable() {
             {upcoming.length === 0 ? (
               <div className="px-3 py-4 text-center text-xs text-muted-foreground">Aucune échéance</div>
             ) : upcoming.map((p) => (
-              <div key={p.id} className="px-3 py-2.5 flex items-center justify-between hover:bg-muted/30 transition-colors cursor-pointer">
+              <div key={p.id} className="px-3 py-2.5 flex flex-wrap items-center justify-between hover:bg-muted/30 transition-colors cursor-pointer">
                 <div>
                   <p className="text-sm font-medium text-foreground tabular-nums">{p.invoice_number}</p>
                   <p className="text-xs text-muted-foreground">{p.supplier?.name || "—"}</p>
@@ -311,15 +314,15 @@ export default function AccountsPayable() {
             ))}
           </div>
           <div className="p-2 border-t border-border">
-            <button onClick={() => navigate("/payables/payment-planning")} className="w-full text-xs text-primary font-medium flex items-center justify-center gap-1 py-1.5 hover:bg-muted/30 rounded transition-colors">
+            <Button variant="ghost" type="button" onClick={() => navigate("/payables/payment-planning")} className="w-full text-xs text-primary font-medium flex items-center justify-center gap-1 py-1.5 hover:bg-muted/30 rounded transition-colors">
               Planifier les paiements <ChevronRight className="w-3 h-3" />
-            </button>
+            </Button>
           </div>
         </div>
 
         {/* Overdue Suppliers */}
         <div className="card-elevated">
-          <div className="p-3 border-b border-border flex items-center gap-2">
+          <div className="p-3 border-b border-border flex flex-wrap items-center gap-2">
             <AlertTriangle className="w-4 h-4 text-destructive" />
             <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Fournisseurs en retard</p>
             <span className="ml-auto text-[10px] font-semibold bg-destructive/10 text-destructive px-1.5 py-0.5 rounded">{overdueSuppliers.length}</span>
@@ -329,7 +332,7 @@ export default function AccountsPayable() {
               <div className="px-3 py-4 text-center text-xs text-muted-foreground">Aucun retard</div>
             ) : overdueSuppliers.map((s) => (
               <div key={s.supplier} className="px-3 py-2.5 hover:bg-muted/30 transition-colors cursor-pointer">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between">
                   <p className="text-sm font-medium text-foreground">{s.supplier}</p>
                   <span className="text-[10px] font-semibold text-destructive tabular-nums">{s.daysOverdue} jours</span>
                 </div>
@@ -344,9 +347,9 @@ export default function AccountsPayable() {
             ))}
           </div>
           <div className="p-2 border-t border-border">
-            <button onClick={() => navigate("/payables/reporting")} className="w-full text-xs text-primary font-medium flex items-center justify-center gap-1 py-1.5 hover:bg-muted/30 rounded transition-colors">
+            <Button variant="ghost" type="button" onClick={() => navigate("/payables/reporting")} className="w-full text-xs text-primary font-medium flex items-center justify-center gap-1 py-1.5 hover:bg-muted/30 rounded transition-colors">
               Voir le rapport d'antériorité <ChevronRight className="w-3 h-3" />
-            </button>
+            </Button>
           </div>
         </div>
       </div>

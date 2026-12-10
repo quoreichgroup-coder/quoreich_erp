@@ -10,9 +10,15 @@ test.skip(!identifiants(), "identifiants du compte de test absents");
 
 test("paramètres des achats : contrôles et suivi modifiables, conservés, rétablis", async ({ page }, testInfo) => {
   const obs = surveiller(page);
+  // Interrupteur posé dans un état connu (un passage interrompu peut l'avoir laissé dans l'autre état).
+  const reservations = async (on: boolean) => {
+    const sw = page.getByLabel("Stock prévisionnel : déduire les commandes clients non livrées");
+    if ((await sw.getAttribute("aria-checked")) !== String(on)) await sw.click();
+    await expect(sw).toHaveAttribute("aria-checked", String(on));
+  };
   const onglet = async () => {
     await page.goto("/procurement/settings");
-    await page.getByRole("button", { name: "Contrôles et suivi" }).click();
+    await page.getByRole("tab", { name: "Contrôles et suivi" }).click();
   };
 
   obs.etape("modification");
@@ -22,7 +28,7 @@ test("paramètres des achats : contrôles et suivi modifiables, conservés, rét
   await expect(page.getByRole("alert")).toContainText("365");
   await page.getByLabel("Tolérance avant « en retard » (jours)").fill("3");
   await page.getByLabel("Chèque").check();
-  await page.getByLabel("Stock prévisionnel : déduire les commandes clients non livrées").click();
+  await reservations(false);
   await page.getByRole("button", { name: "Enregistrer" }).click();
   testInfo.annotations.push({ type: "enregistrement", description: await dernierToast(page) });
 
@@ -35,7 +41,7 @@ test("paramètres des achats : contrôles et suivi modifiables, conservés, rét
   obs.etape("valeurs par défaut rétablies");
   await page.getByLabel("Tolérance avant « en retard » (jours)").fill("0");
   await page.getByLabel("Chèque").uncheck();
-  await page.getByLabel("Stock prévisionnel : déduire les commandes clients non livrées").click();
+  await reservations(true);
   await page.getByRole("button", { name: "Enregistrer" }).click();
   await dernierToast(page);
   await onglet();
@@ -76,17 +82,60 @@ test("paramètres des ventes et des comptes clients : contrôle de crédit, devi
   const lettrage = page.getByLabel("Lettrage automatique des factures soldées");
   await expect(lettrage).toHaveValue("1");
   await lettrage.selectOption("0");
-  await page.getByRole("button", { name: "Save Changes" }).click();
+  await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
   await dernierToast(page);
   await page.reload();
   await page.waitForLoadState("networkidle");
   await expect(lettrage).toHaveValue("0");
   await lettrage.selectOption("1");
-  await page.getByRole("button", { name: "Save Changes" }).click();
+  await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
   await dernierToast(page);
   await page.reload();
   await page.waitForLoadState("networkidle");
   await expect(lettrage).toHaveValue("1");
+
+  await obs.joindre(testInfo);
+  expect(obs.inattendus(), JSON.stringify(obs.inattendus(), null, 1)).toEqual([]);
+});
+
+test("impression des pièces d'achat et fournisseurs (V160) : mentions et signatures conservées, rétablies", async ({ page }, testInfo) => {
+  const obs = surveiller(page);
+  const panneau = async (route: string, scope: "procurement" | "ap") => {
+    await page.goto(route);
+    await page.getByRole("tab", { name: "Impression" }).click();
+    return page.getByTestId(`purchase-print-settings-${scope}`);
+  };
+
+  obs.etape("achats : mention et signatures du bon de commande");
+  let p = await panneau("/procurement/settings", "procurement");
+  await p.getByLabel("Mentions — Bon de commande").fill("Livraison au magasin central (parcours E2E).");
+  await p.getByLabel("Signatures — Bon de commande, case 2").fill("Directeur général");
+  await page.getByTestId("purchase-print-save-procurement").click();
+  testInfo.annotations.push({ type: "achats", description: await dernierToast(page) });
+  p = await panneau("/procurement/settings", "procurement");
+  await expect(p.getByLabel("Mentions — Bon de commande")).toHaveValue("Livraison au magasin central (parcours E2E).");
+  await expect(p.getByLabel("Signatures — Bon de commande, case 2")).toHaveValue("Directeur général");
+
+  obs.etape("fournisseurs : mention de l'avis de paiement");
+  let a = await panneau("/payables/settings", "ap");
+  await a.getByLabel("Mentions — Avis de paiement").fill("Paiement par virement uniquement (parcours E2E).");
+  await page.getByTestId("purchase-print-save-ap").click();
+  testInfo.annotations.push({ type: "fournisseurs", description: await dernierToast(page) });
+  a = await panneau("/payables/settings", "ap");
+  await expect(a.getByLabel("Mentions — Avis de paiement")).toHaveValue("Paiement par virement uniquement (parcours E2E).");
+
+  obs.etape("valeurs par défaut rétablies");
+  await a.getByLabel("Mentions — Avis de paiement").fill("");
+  await page.getByTestId("purchase-print-save-ap").click();
+  await dernierToast(page);
+  p = await panneau("/procurement/settings", "procurement");
+  await p.getByLabel("Mentions — Bon de commande").fill("");
+  await p.getByLabel("Signatures — Bon de commande, case 2").fill("Approuvé par");
+  await page.getByTestId("purchase-print-save-procurement").click();
+  await dernierToast(page);
+  p = await panneau("/procurement/settings", "procurement");
+  await expect(p.getByLabel("Mentions — Bon de commande")).toHaveValue("");
+  await expect(p.getByLabel("Signatures — Bon de commande, case 2")).toHaveValue("Approuvé par");
 
   await obs.joindre(testInfo);
   expect(obs.inattendus(), JSON.stringify(obs.inattendus(), null, 1)).toEqual([]);

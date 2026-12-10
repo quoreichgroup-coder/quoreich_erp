@@ -1,3 +1,5 @@
+import { LEGACY_LOCALE } from "@/lib/locale-format";
+import { PageHeader } from "@/components/PageHeader";
 import { useEffect, useMemo, useState } from "react";
 import { PageShell } from "@/components/PageShell";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -91,9 +93,9 @@ export default function Alerts() {
 
   return (
     <PageShell>
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Alertes & Notifications</h1>
+          <PageHeader className="mb-4" title={<>Alertes & Notifications</>} />
           <p className="text-sm text-muted-foreground">
             Centre de notifications temps réel — AR/AP, Trésorerie, Procurement, HR, Compliance.
           </p>
@@ -208,37 +210,34 @@ export default function Alerts() {
             </div>
           ) : (
 
-            <Table>
+            <Table aria-label="Alertes">
               <TableHeader>
                 <TableRow>
-                  <TableHead>
-                    <button
+                  <TableHead aria-sort={sortBy === "severity" ? (sortDir === "asc" ? "ascending" : "descending") : "none"}>
+                    <Button variant="ghost"
                       className="inline-flex items-center gap-1 hover:text-foreground"
                       onClick={() => toggleSort("severity")}
-                      aria-sort={sortBy === "severity" ? (sortDir === "asc" ? "ascending" : "descending") : "none"}
                     >
                       Sévérité <ArrowUpDown className="h-3 w-3" />
-                    </button>
+                    </Button>
                   </TableHead>
-                  <TableHead>
-                    <button
+                  <TableHead aria-sort={sortBy === "module" ? (sortDir === "asc" ? "ascending" : "descending") : "none"}>
+                    <Button variant="ghost"
                       className="inline-flex items-center gap-1 hover:text-foreground"
                       onClick={() => toggleSort("module")}
-                      aria-sort={sortBy === "module" ? (sortDir === "asc" ? "ascending" : "descending") : "none"}
                     >
                       Module <ArrowUpDown className="h-3 w-3" />
-                    </button>
+                    </Button>
                   </TableHead>
                   <TableHead>Titre</TableHead>
                   <TableHead>Message</TableHead>
-                  <TableHead>
-                    <button
+                  <TableHead aria-sort={sortBy === "created_at" ? (sortDir === "asc" ? "ascending" : "descending") : "none"}>
+                    <Button variant="ghost"
                       className="inline-flex items-center gap-1 hover:text-foreground"
                       onClick={() => toggleSort("created_at")}
-                      aria-sort={sortBy === "created_at" ? (sortDir === "asc" ? "ascending" : "descending") : "none"}
                     >
                       Date <ArrowUpDown className="h-3 w-3" />
-                    </button>
+                    </Button>
                   </TableHead>
                   <TableHead>Statut</TableHead>
                   <TableHead className="text-right">Action</TableHead>
@@ -259,7 +258,7 @@ export default function Alerts() {
                       {a.message}
                     </TableCell>
                     <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
-                      {new Date(a.created_at).toLocaleString("fr-FR")}
+                      {new Date(a.created_at).toLocaleString(LEGACY_LOCALE)}
                     </TableCell>
                     <TableCell>
                       {a.is_resolved ? (
@@ -291,7 +290,7 @@ export default function Alerts() {
 
           {/* Pagination */}
           {total > 0 && (
-            <div className="flex items-center justify-between px-4 py-3 border-t text-xs text-muted-foreground">
+            <div className="flex items-center justify-between px-4 py-3 border-t text-xs text-muted-foreground flex-wrap gap-3">
               <span>
                 Page {page + 1} / {pageCount} — {total} résultat{total > 1 ? "s" : ""}
                 {isFetching ? " (chargement…)" : ""}

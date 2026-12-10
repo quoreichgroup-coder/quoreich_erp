@@ -51,7 +51,7 @@ test("les six listes deviennent des cartes sous 768 px sans perdre leurs lignes"
   test.setTimeout(90_000);
   for (const [path, tabs] of [
     ["/procurement/transactions", ["Demandes d'achat", "Commandes fournisseurs", "Réceptions"]],
-    ["/sales/transactions", ["Quotations", "Sales Orders", "Deliveries"]],
+    ["/sales/transactions", ["Devis", "Commandes", "Livraisons"]],
   ] as const) {
     await page.goto(path);
     for (const tab of tabs) {

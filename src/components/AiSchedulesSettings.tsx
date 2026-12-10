@@ -6,7 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { useAiSchedules, useUpsertAiSchedule, type AiScheduleRow } from "@/hooks/use-ai-insights";
-import { useToast } from "@/hooks/use-toast";
+import { toast } from "sonner";
 import { Bot, Calendar, Save, Sparkles } from "lucide-react";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
@@ -24,7 +24,6 @@ interface FormState {
 export function AiSchedulesSettings() {
   const { data: schedules = [], isLoading } = useAiSchedules();
   const upsert = useUpsertAiSchedule();
-  const { toast } = useToast();
   const [forms, setForms] = useState<Record<string, FormState>>({});
 
   useEffect(() => {
@@ -48,9 +47,9 @@ export function AiSchedulesSettings() {
         frequency: f.frequency,
         enabled: f.enabled,
       });
-      toast({ title: "Planification enregistrée", description: TYPES.find((t) => t.key === type)?.label });
+      toast.success("Planification enregistrée", { description: TYPES.find((t) => t.key === type)?.label });
     } catch (e) {
-      toast({ title: "Erreur", description: (e as Error).message, variant: "destructive" });
+      toast.error("Erreur", { description: (e as Error).message });
     }
   };
 

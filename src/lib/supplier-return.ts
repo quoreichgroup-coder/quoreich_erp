@@ -4,6 +4,8 @@
  * quantité ≤ reçu − déjà retourné, motif obligatoire, au moins une quantité.
  */
 
+import { round2 } from "./invoice-lines";
+
 export type GrLine = { id: string; po_line_id: string | null; quantity_received: number };
 export type PoLineRef = { id: string; description?: string | null; unit_cost: number };
 export type ReturnedLine = { gr_line_id: string; po_line_id: string; quantity: number; replacement_expected: boolean };
@@ -14,8 +16,6 @@ export type ReturnableLine = GrLine & {
   returned: number;
   returnable: number;
 };
-
-const round2 = (n: number) => Math.round(n * 100) / 100;
 
 export function returnableLines(grLines: GrLine[], poLines: PoLineRef[], returns: ReturnedLine[]): ReturnableLine[] {
   const done = new Map<string, number>();

@@ -1,4 +1,5 @@
 import { useRef, useState, type RefObject } from "react";
+import { dateFr } from "@/lib/document-pdf";
 import { Loader2 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -6,8 +7,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, type MobileTableColumn } from "@/components/ui/table";
 import { DocumentDetail, documentFileName } from "@/components/DocumentDetail";
-import { useAPInvoices, type APInvoice } from "@/hooks/use-ap-data";
+import { useAPGeneralSettings, useAPInvoices, type APInvoice } from "@/hooks/use-ap-data";
+import { useProcurementSettings } from "@/hooks/use-procurement-data";
+import { printNotes, printSignatures } from "@/lib/purchase-print";
 import { useMyAccess } from "@/hooks/use-my-access";
+import { useBaseCurrency } from "@/hooks/use-exchange-rates";
 import {
   useAPCreditNotes, useCreateAPCreditNote, useCreateSupplierReturn, useCreditSupplierReturn, useSupplierReturns,
   type APCreditNote, type SupplierReturn,
@@ -32,11 +36,12 @@ function useCreditableInvoices(poId: string | undefined): APInvoice[] {
 function InvoicePicker({ id, invoices, value, onChange, allowNone }: {
   id: string; invoices: APInvoice[]; value: string; onChange: (v: string) => void; allowNone: boolean;
 }) {
+  const base = useBaseCurrency();
   return (
     <select id={id} className="h-11 w-full min-w-0 rounded-md border border-input bg-background px-3 text-base sm:h-8 sm:text-xs" value={value} onChange={(e) => onChange(e.target.value)}>
       {allowNone && <option value="">Aucune — avoir à recevoir plus tard</option>}
       {!allowNone && <option value="">Choisir la facture…</option>}
-      {invoices.map((i) => <option key={i.id} value={i.id}>{i.invoice_number} — {fmt(i.total)} XOF</option>)}
+      {invoices.map((i) => <option key={i.id} value={i.id}>{i.invoice_number} — {fmt(i.total)} {base}</option>)}
     </select>
   );
 }
@@ -45,6 +50,7 @@ export function SupplierReturnDialog({ gr, poLines, open, onClose, returnFocusRe
   gr: { id: string; gr_number: string; po_id: string; receipt_date: string; lines?: any[] | null; po?: any };
   poLines: PoLineRef[]; open: boolean; onClose: () => void; returnFocusRef?: RefObject<HTMLButtonElement | null>;
 }) {
+  const base = useBaseCurrency();
   const { data: returns = [] } = useSupplierReturns();
   const invoices = useCreditableInvoices(gr.po_id);
   const create = useCreateSupplierReturn();
@@ -88,8 +94,8 @@ export function SupplierReturnDialog({ gr, poLines, open, onClose, returnFocusRe
               <Input id="return-date" type="date" className="h-11 text-base sm:h-8 sm:text-xs" min={gr.receipt_date} value={date} onChange={(e) => setDate(e.target.value)} />
             </div>
           </div>
-          <div role="region" aria-label="Lignes à retourner" tabIndex={0} className="overflow-x-auto rounded-md border border-border focus-visible:outline-2 focus-visible:outline-ring">
-          <table className="w-full min-w-[40rem] text-xs">
+          <div role="region" aria-label="Lignes à retourner" tabIndex={0} className="relative overflow-x-auto rounded-md border border-border focus-visible:outline-2 focus-visible:outline-ring">
+          <Table scrollContainer={false} aria-label="Quantités à retourner au fournisseur" className="w-full min-w-[40rem] text-xs">
             <thead><tr className="text-muted-foreground border-b border-border">
               <th className="text-left py-1">Article</th><th className="text-right">Reçu</th><th className="text-right">Déjà retourné</th>
               <th className="text-right">Retournable</th><th className="text-right">Coût unitaire</th><th className="text-right w-28">À retourner</th>
@@ -112,8 +118,8 @@ export function SupplierReturnDialog({ gr, poLines, open, onClose, returnFocusRe
               ))}
             </tbody>
             <tfoot><tr className="font-medium"><td colSpan={5} className="text-right py-1">Valeur du retour (HT)</td>
-              <td className="text-right tabular-nums" data-testid="return-value">{fmt(value)} XOF</td></tr></tfoot>
-          </table>
+              <td className="text-right tabular-nums" data-testid="return-value">{fmt(value)} {base}</td></tr></tfoot>
+          </Table>
           </div>
           <label className="flex min-h-11 items-start gap-3 rounded-md border border-border bg-card px-3 py-2 text-sm">
             <input type="checkbox" className="mt-0.5 size-5 shrink-0" checked={replacement} onChange={(e) => setReplacement(e.target.checked)} />
@@ -149,6 +155,7 @@ export function SupplierReturnDialog({ gr, poLines, open, onClose, returnFocusRe
 
 function CreditReturnDialog({ ret, onClose, returnFocusRef, completedFocusRef }: { ret: SupplierReturn | null; onClose: () => void; returnFocusRef?: RefObject<HTMLElement | null>; completedFocusRef?: RefObject<HTMLButtonElement | null> }) {
   const invoices = useCreditableInvoices(ret?.po_id);
+  const base = useBaseCurrency();
   const credit = useCreditSupplierReturn();
   const [invoiceId, setInvoiceId] = useState("");
   const [reference, setReference] = useState("");
@@ -160,7 +167,7 @@ function CreditReturnDialog({ ret, onClose, returnFocusRef, completedFocusRef }:
       <DialogContent returnFocusRef={returnFocusRef} className="max-w-lg">
         <DialogHeader>
           <DialogTitle className="text-sm">Avoir du retour {ret.return_number}</DialogTitle>
-          <DialogDescription className="text-xs">Valeur retournée : {fmt(ret.total_value)} XOF HT, TVA au taux de la facture choisie.</DialogDescription>
+          <DialogDescription className="text-xs">Valeur retournée : {fmt(ret.total_value)} {base} HT, TVA au taux de la facture choisie.</DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
           <div className="space-y-1.5">
@@ -178,16 +185,19 @@ function CreditReturnDialog({ ret, onClose, returnFocusRef, completedFocusRef }:
               <Input id="credit-return-date" type="date" className="h-11 text-base sm:h-8 sm:text-xs" value={date} onChange={(e) => setDate(e.target.value)} />
             </div>
           </div>
-          {invoice && <p className="text-xs text-muted-foreground">TTC : {fmt(ret.total_value + creditTax(ret.total_value, invoice))} XOF</p>}
+          {invoice && <p className="text-xs text-muted-foreground">TTC : {fmt(ret.total_value + creditTax(ret.total_value, invoice))} {base}</p>}
         </div>
         <DialogFooter>
           <Button variant="outline" size="sm" onClick={onClose}>Annuler</Button>
-          <Button size="sm" disabled={!invoiceId || credit.isPending}
-            onClick={() => credit.mutate({ returnId: ret.id, invoiceId, supplierReference: reference.trim(), date }, { onSuccess: () => {
+          <Button size="sm" disabled={!invoice || credit.isPending}
+            onClick={() => {
+              if (!invoice) return;
+              credit.mutate({ returnId: ret.id, invoiceId: invoice.id, supplierReference: reference.trim(), date }, { onSuccess: () => {
               // Le bouton d'avoir disparaît au succès ; la référence du retour reste.
               if (returnFocusRef && completedFocusRef?.current?.isConnected) returnFocusRef.current = completedFocusRef.current;
               onClose();
-            } })}>
+              } });
+            }}>
             Comptabiliser l'avoir
           </Button>
         </DialogFooter>
@@ -197,6 +207,8 @@ function CreditReturnDialog({ ret, onClose, returnFocusRef, completedFocusRef }:
 }
 
 function SupplierReturnView({ ret, onClose, returnFocusRef }: { ret: SupplierReturn | null; onClose: () => void; returnFocusRef?: RefObject<HTMLButtonElement | null> }) {
+  const base = useBaseCurrency();
+  const { data: printSettings } = useProcurementSettings();
   if (!ret) return null;
   const title = `Retour fournisseur ${ret.return_number}`;
   return (
@@ -205,12 +217,13 @@ function SupplierReturnView({ ret, onClose, returnFocusRef }: { ret: SupplierRet
         <DialogHeader><DialogTitle className="text-sm">{title}</DialogTitle></DialogHeader>
         <DocumentDetail
           title={title} fileName={documentFileName(title)} attachments={{ docType: "supplier_return", docId: ret.id }}
-          header={[["Fournisseur", ret.supplier_name], ["Réception", ret.gr_number], ["Commande", ret.po_number], ["Date", ret.return_date],
+          print={{ amountInWords: false, bankDetails: false, notes: printNotes(printSettings, "return"), signatures: printSignatures(printSettings, "return") }}
+          header={[["Fournisseur", ret.supplier_name], ["Réception", ret.gr_number], ["Commande", ret.po_number], ["Date du retour", dateFr(ret.return_date)],
             ["Motif", ret.reason], ["Remplacement attendu", ret.replacement_expected ? "Oui" : "Non"],
             ["Avoir fournisseur", ret.credit_note_number ?? "À recevoir"]]}
           columns={[{ label: "Article" }, { label: "Quantité", align: "right" }, { label: "Coût unitaire", align: "right" }, { label: "Valeur", align: "right" }]}
           rows={ret.lines.map((l) => [l.description ?? "Ligne", fmt(l.quantity), fmt(l.unit_cost), fmt(Math.round(l.quantity * l.unit_cost * 100) / 100)])}
-          footer={[["Valeur du retour (HT)", `${fmt(ret.total_value)} XOF`, true]]}
+          footer={[["Valeur du retour (HT)", `${fmt(ret.total_value)} ${base}`, true]]}
         />
       </DialogContent>
     </Dialog>
@@ -245,7 +258,7 @@ export function SupplierReturnsList() {
           <TableBody>
             {returns.map((r) => (
               <TableRow key={r.id} data-testid="supplier-return-row" className="cursor-pointer" onClick={event => { viewTrigger.current = event.currentTarget.querySelector<HTMLButtonElement>("button"); setView(r); }}>
-                <TableCell className="px-3 py-2 font-mono"><Button type="button" variant="link" className="h-auto min-h-11 max-w-full whitespace-normal break-words p-0 text-left font-mono md:min-h-0 md:whitespace-nowrap" onClick={event => { event.stopPropagation(); viewTrigger.current = event.currentTarget; setView(r); }}>{r.return_number}</Button></TableCell>
+                <TableCell className="px-3 py-2 font-mono"><Button type="button" variant="link" className="h-auto min-h-11 max-w-full whitespace-normal p-0 text-left font-mono md:min-h-0 md:whitespace-nowrap" onClick={event => { event.stopPropagation(); viewTrigger.current = event.currentTarget; setView(r); }}><span className="min-w-0 break-words">{r.return_number}</span></Button></TableCell>
                 <TableCell className="px-3 py-2 md:whitespace-nowrap">{r.return_date}</TableCell>
                 <TableCell className="px-3 py-2 font-mono md:whitespace-nowrap">{r.gr_number}</TableCell>
                 <TableCell className="px-3 py-2 font-mono md:whitespace-nowrap">{r.po_number}</TableCell>
@@ -267,7 +280,7 @@ export function SupplierReturnsList() {
         </Table>
       )}
       <SupplierReturnView ret={view} onClose={() => setView(null)} returnFocusRef={viewTrigger} />
-      <CreditReturnDialog ret={credit} onClose={() => setCredit(null)} returnFocusRef={creditTrigger} completedFocusRef={creditedReturnTrigger} />
+      {credit && <CreditReturnDialog ret={credit} onClose={() => setCredit(null)} returnFocusRef={creditTrigger} completedFocusRef={creditedReturnTrigger} />}
     </section>
   );
 }
@@ -275,6 +288,7 @@ export function SupplierReturnsList() {
 /** Avoir fournisseur saisi sur une facture approuvée (remise, erreur de prix, retour hors réception…). */
 export function APCreditNoteDialog({ inv, open, onClose, returnFocusRef }: { inv: APInvoice; open: boolean; onClose: () => void; returnFocusRef?: RefObject<HTMLButtonElement | null> }) {
   const { data: notes = [] } = useAPCreditNotes(open ? inv.id : undefined);
+  const base = useBaseCurrency();
   const create = useCreateAPCreditNote();
   const room = creditNoteRoom(inv, notes);
   const [reason, setReason] = useState("");
@@ -321,7 +335,7 @@ export function APCreditNoteDialog({ inv, open, onClose, returnFocusRef }: { inv
               <Input id="ap-credit-date" type="date" className="h-8 text-xs" value={date} onChange={(e) => setDate(e.target.value)} />
             </div>
           </div>
-          <p className="text-xs font-medium">Total TTC : {fmt(s + t)} XOF</p>
+          <p className="text-xs font-medium">Total TTC : {fmt(s + t)} {base}</p>
           {error && (reason || sub) && <p className="text-xs text-destructive" role="alert">{error}</p>}
         </div>
         <DialogFooter>
@@ -338,6 +352,8 @@ export function APCreditNoteDialog({ inv, open, onClose, returnFocusRef }: { inv
 }
 
 function APCreditNoteView({ note, onClose, returnFocusRef }: { note: APCreditNote | null; onClose: () => void; returnFocusRef?: RefObject<HTMLButtonElement | null> }) {
+  const base = useBaseCurrency();
+  const { data: apSettings } = useAPGeneralSettings();
   if (!note) return null;
   const title = `Avoir fournisseur ${note.credit_note_number}`;
   return (
@@ -346,12 +362,13 @@ function APCreditNoteView({ note, onClose, returnFocusRef }: { note: APCreditNot
         <DialogHeader><DialogTitle className="text-sm">{title}</DialogTitle></DialogHeader>
         <DocumentDetail
           title={title} fileName={documentFileName(title)} attachments={{ docType: "ap_credit_note", docId: note.id }}
-          header={[["Fournisseur", note.supplier_name], ["Facture d'origine", note.invoice_number], ["Date", note.credit_date],
+          print={{ amountInWords: false, bankDetails: false, notes: printNotes(apSettings, "credit_note"), signatures: printSignatures(apSettings, "credit_note") }}
+          header={[["Fournisseur", note.supplier_name], ["Facture d'origine", note.invoice_number], ["Date de l'avoir", dateFr(note.credit_date)],
             ["Réf. fournisseur", note.supplier_reference ?? "—"], ["Retour", note.return_number ?? "—"], ["Motif", note.reason]]}
           columns={[{ label: "Libellé" }, { label: "Montant", align: "right" }]}
           rows={[["Achats (HT)", fmt(note.subtotal)], ["TVA récupérable", fmt(note.tax_amount)]]}
-          footer={[["Total TTC", `${fmt(note.total)} XOF`, true], ["Imputé sur la facture", `${fmt(note.amount_allocated)} XOF`],
-            ["Crédit fournisseur non imputé", `${fmt(note.total - note.amount_allocated)} XOF`]]}
+          footer={[["Total TTC", `${fmt(note.total)} ${base}`, true], ["Imputé sur la facture", `${fmt(note.amount_allocated)} ${base}`],
+            ["Crédit fournisseur non imputé", `${fmt(note.total - note.amount_allocated)} ${base}`]]}
         />
       </DialogContent>
     </Dialog>

@@ -35,13 +35,22 @@ test("journal des écritures et états comptables : affichage et exports", async
 
   obs.etape("balance de vérification");
   await page.goto("/journal/reporting");
-  await expect(page.getByRole("heading", { name: "Balance de Vérification" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^Balance générale/ })).toBeVisible();
   await expect(page.getByText("411").first()).toBeVisible();
   telechargement = page.waitForEvent("download");
   await page.getByTestId("btn-export-gl-0").click();
   const fichier = await telechargement;
-  expect(fichier.suggestedFilename()).toMatch(/^balance-de-verification.*\.csv$/);
+  expect(fichier.suggestedFilename()).toMatch(/^balance-generale.*\.csv$/);
   testInfo.annotations.push({ type: "export", description: fichier.suggestedFilename() });
+  // V157 : balance à six colonnes équilibrée, grand livre par compte, réglages d'impression en base.
+  await expect(page.locator("tfoot").filter({ hasText: "Total" }).first()).not.toContainText("déséquilibrée");
+  await page.getByRole("tab", { name: "Grand livre" }).click();
+  await expect(page.getByTestId("gl-ledger-account").first()).toBeVisible();
+  await page.goto("/journal/settings?tab=print");
+  const impression = page.getByTestId("gl-document-settings");
+  await expect(impression.getByLabel("Pièces comptables (écriture, brouillard, journal), case 1")).not.toHaveValue("");
+  await impression.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(page.locator("[data-sonner-toast]").filter({ hasText: "Réglages d'impression enregistrés" })).toBeVisible();
 
   await obs.joindre(testInfo);
   expect(obs.incidents, JSON.stringify(obs.incidents, null, 1)).toEqual([]);
@@ -100,7 +109,7 @@ test("plan comptable : attributs de compte, historique ; bilan SYSCOHADA équili
 
   obs.etape("états par rubriques : bilan équilibré");
   await page.goto("/journal/reporting");
-  await page.getByRole("button", { name: "États SYSCOHADA (rubriques)" }).click();
+  await page.getByRole("tab", { name: "États SYSCOHADA (rubriques)" }).click();
   await page.getByLabel("État", { exact: true }).selectOption("BILAN_SYSCOHADA");
   const montant = async (ref: string) => (await page.getByTestId("statement-line").filter({ hasText: new RegExp(`^${ref}`) }).locator("td").nth(2).innerText()).trim();
   await expect(page.getByTestId("statement-line").filter({ hasText: /^BZ/ })).toBeVisible();
@@ -116,7 +125,7 @@ test("plan comptable : attributs de compte, historique ; bilan SYSCOHADA équili
   testInfo.annotations.push({ type: "tft", description: `ZH ${await montant("ZH")} / bilan ${await montant("ZK")} / écart ${await montant("ZX")}` });
 
   obs.etape("notes annexes : tableau des immobilisations et commentaire");
-  await page.getByRole("button", { name: "Notes annexes" }).click();
+  await page.getByRole("tab", { name: "Notes annexes" }).click();
   await page.getByTestId("annex-note-3A").click();
   await expect(page.getByTestId("annex-detail-3A")).toBeVisible();
   await expect(page.getByTestId("annex-table").or(page.getByTestId("annex-empty"))).toBeVisible();

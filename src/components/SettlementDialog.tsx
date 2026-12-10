@@ -1,4 +1,6 @@
+import { Table } from "@/components/ui/table";
 import { useEffect, useMemo, useState } from "react";
+import { useBaseCurrency } from "@/hooks/use-exchange-rates";
 import { Loader2 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -29,6 +31,7 @@ export function SettlementDialog({ kind, open, onClose, parties, invoices, initi
   initialInvoiceId?: string;
   returnFocusRef?: React.RefObject<HTMLButtonElement | null>;
 }) {
+  const base = useBaseCurrency();
   const record = useRecordSettlement(kind);
   const tiers = kind === "ar" ? "Client" : "Fournisseur";
   const [partyId, setPartyId] = useState("");
@@ -47,7 +50,7 @@ export function SettlementDialog({ kind, open, onClose, parties, invoices, initi
   // Un règlement porte une seule devise : la liste ne montre que les pièces de la devise choisie (V124).
   const items = useMemo(() => allItems.filter((i) => i.docCurrency === currency), [allItems, currency]);
   useEffect(() => { if (currencies.length && !currencies.includes(currency)) setCurrency(currencies[0]); }, [currencies, currency]);
-  const unit = currency ?? "XOF";
+  const unit = currency ?? base;
 
   // Ouverture : tiers (et facture) présélectionnés depuis la ligne ou le panneau d'une facture.
   useEffect(() => {
@@ -127,7 +130,7 @@ export function SettlementDialog({ kind, open, onClose, parties, invoices, initi
           </div>
           <div className="space-y-1.5">
             <Label className="text-xs" htmlFor="st-amount">Montant du règlement ({unit})</Label>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <Input id="st-amount" inputMode="decimal" className="h-8 text-xs text-right tabular-nums" value={amount}
                 onChange={(e) => setAmount(e.target.value)} disabled={!partyId} />
               <Button type="button" variant="outline" size="sm" className="h-8 text-xs" onClick={repartir}
@@ -142,12 +145,12 @@ export function SettlementDialog({ kind, open, onClose, parties, invoices, initi
               <Label className="text-xs" htmlFor="st-currency">Devise du règlement</Label>
               <select id="st-currency" className="w-full h-8 px-2 rounded-md border border-input bg-background text-xs"
                 value={currency ?? ""} onChange={(e) => chooseCurrency(e.target.value || null)}>
-                {currencies.map((c) => <option key={c ?? ""} value={c ?? ""}>{c ?? "XOF (devise de la société)"}</option>)}
+                {currencies.map((c) => <option key={c ?? ""} value={c ?? ""}>{c ?? `${base} (devise de la société)`}</option>)}
               </select>
             </div>
             {currency && (
               <div className="space-y-1.5">
-                <Label className="text-xs" htmlFor="st-rate">Cours du paiement (1 {currency} en XOF)</Label>
+                <Label className="text-xs" htmlFor="st-rate">Cours du paiement (1 {currency} en {base})</Label>
                 <Input id="st-rate" inputMode="decimal" className="h-8 text-xs text-right tabular-nums" value={rate} onChange={(e) => setRate(e.target.value)}
                   placeholder="vide = cours enregistré du jour" />
               </div>
@@ -158,7 +161,7 @@ export function SettlementDialog({ kind, open, onClose, parties, invoices, initi
 
         {partyId && (
           <div className="border border-border rounded-md overflow-hidden">
-            <table className="w-full text-xs">
+            <Table aria-label="Settlement Dialog" className="w-full text-xs">
               <thead className="bg-muted/30 text-muted-foreground">
                 <tr>
                   <th className="text-left p-2">Facture</th><th className="text-left p-2">Échéance</th>
@@ -201,7 +204,7 @@ export function SettlementDialog({ kind, open, onClose, parties, invoices, initi
                   </tr>
                 )}
               </tfoot>
-            </table>
+            </Table>
           </div>
         )}
         {error && <p role="alert" className="text-xs text-destructive">{error}</p>}

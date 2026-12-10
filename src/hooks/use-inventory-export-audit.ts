@@ -3,6 +3,7 @@
  * `logInventoryExportAudit` and exposes a parser that recovers
  * the filters used at export time (so the UI can replay them).
  */
+import { useTenantId } from "@/hooks/use-tenant";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { apiGet, isApiEnabled } from "@/api/client";
@@ -69,15 +70,18 @@ export function parseExportAuditRow(row: ExportAuditRow): ParsedExportAudit {
 }
 
 export function useInventoryExportAudit(limit = 25) {
+  const { data: tenantId } = useTenantId();
   return useQuery({
-    queryKey: ["inventory-export-audit", limit],
-    queryFn: async () => {
-      const { data, error } = isApiEnabled() ? { data: await apiGet<any[]>(`/api/v1/inventory/role-audit?actions=export_csv,export_pdf,export_aborted,export_failed&limit=${limit}`), error: null } : await supabase
+    enabled: Boolean(tenantId), retry: false,
+    queryKey: ["inventory-export-audit", tenantId, isApiEnabled() ? "api" : "supabase", limit],
+    queryFn: async ({ signal }) => {
+      const { data, error } = isApiEnabled() ? { data: await apiGet<any[]>(`/api/v1/inventory/role-audit?actions=export_csv,export_pdf,export_aborted,export_failed&limit=${limit}`, { signal }), error: null } : await supabase
         .from("inventory_role_audit" as never)
         .select("id, action, performed_by, comment, created_at")
+        .eq("tenant_id", tenantId!)
         .in("action", ["export_csv", "export_pdf", "export_aborted", "export_failed"])
         .order("created_at", { ascending: false })
-        .limit(limit);
+        .limit(limit).retry(false).abortSignal(signal);
       if (error) throw error;
       return ((data as unknown as ExportAuditRow[]) || []).map(parseExportAuditRow);
     },

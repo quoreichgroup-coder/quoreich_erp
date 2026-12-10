@@ -38,8 +38,8 @@ describe("Lot 1 — reporting réel", () => {
     expect(mocks.rpc).toHaveBeenCalledTimes(2);
   });
   it("charge 501 transactions et applique le tenant à chaque page, sans limite à 200", async () => {
-    const query = { select: vi.fn(), eq: vi.fn(), order: vi.fn(), range: vi.fn() };
-    query.select.mockReturnValue(query); query.eq.mockReturnValue(query); query.order.mockReturnValue(query);
+    const query = { select: vi.fn(), retry: vi.fn(), eq: vi.fn(), order: vi.fn(), range: vi.fn() };
+    query.select.mockReturnValue(query); query.retry.mockReturnValue(query); query.eq.mockReturnValue(query); query.order.mockReturnValue(query);
     query.range.mockResolvedValueOnce({ data: Array.from({ length: 500 }, (_, id) => ({ id })), error: null })
       .mockResolvedValueOnce({ data: [{ id: 500 }], error: null });
     mocks.from.mockReturnValue(query);
@@ -47,6 +47,7 @@ describe("Lot 1 — reporting réel", () => {
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(result.current.data).toHaveLength(501);
     expect(query.range.mock.calls).toEqual([[0, 499], [500, 999]]);
+    expect(query.retry.mock.calls).toEqual([[false], [false]]);
     expect(query.eq.mock.calls).toEqual([["tenant_id", "company-a"], ["tenant_id", "company-a"]]);
   });
   it("ne charge aucun compte ni transaction sans tenant", () => {

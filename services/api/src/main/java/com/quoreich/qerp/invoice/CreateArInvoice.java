@@ -34,12 +34,17 @@ public record CreateArInvoice(
   /** Ligne de facture. Montants calculés par la base : quantité × prix × (1 − remise). */
   public record InvoiceLine(
       @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String description,
-      @Schema(requiredMode = Schema.RequiredMode.REQUIRED) BigDecimal quantity,
-      @Schema(requiredMode = Schema.RequiredMode.REQUIRED) BigDecimal unitPrice,
+      @Schema(types = {"string", "number"}, requiredMode = Schema.RequiredMode.REQUIRED) BigDecimal quantity,
+      @Schema(types = {"string", "number"}, requiredMode = Schema.RequiredMode.REQUIRED) BigDecimal unitPrice,
       @Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, description = "Remise en %, 0 par défaut") BigDecimal discountPct,
       @Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED) UUID taxCodeId,
       @Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, description = "Compte de vente propre ; sinon le rôle Ventes")
-          UUID revenueAccountId) {}
+          UUID revenueAccountId,
+      UUID itemId, String priceUnit, String priceCurrency, String priceSource, UUID supplierItemId) {
+    public InvoiceLine(String description, BigDecimal quantity, BigDecimal unitPrice, BigDecimal discountPct, UUID taxCodeId, UUID revenueAccountId) {
+      this(description, quantity, unitPrice, discountPct, taxCodeId, revenueAccountId, null, null, null, null, null);
+    }
+  }
 
   public List<InvoiceLine> linesOrEmpty() {
     return lines == null ? List.of() : lines;

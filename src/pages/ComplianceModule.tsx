@@ -1,3 +1,5 @@
+import { Table } from "@/components/ui/table";
+import { PageHeader } from "@/components/PageHeader";
 import { Link } from "react-router-dom";
 import { PageShell } from "@/components/PageShell";
 import { Breadcrumb } from "@/components/Breadcrumb";
@@ -24,7 +26,7 @@ export default function ComplianceModule() {
       <Breadcrumb items={[{ label: "Gouvernance" }, { label: "Conformité" }]} />
       <GuidanceBanner title="Conformité et contrôle interne" description="Référentiels de la société, contrôles testés périodiquement ; un test non concluant ouvre un constat suivi jusqu'à sa remédiation." />
       <div className="flex items-center justify-between gap-2 flex-wrap">
-        <h1 className="text-lg font-semibold">Conformité — Tableau de bord</h1>
+        <PageHeader title={<span className="inline-flex flex-wrap items-center gap-2">Conformité — Tableau de bord</span>} />
         <Button asChild size="sm"><Link to="/compliance/transactions">Tests et constats</Link></Button>
       </div>
       {isLoading ? <div className="flex justify-center py-12"><Loader2 className="w-5 h-5 animate-spin" /></div> : (
@@ -37,7 +39,7 @@ export default function ComplianceModule() {
             ["Constats ouverts", openIssues.length, openIssues.length > 0],
           ]} />
           <div className="card-elevated overflow-x-auto">
-            <table className="w-full text-xs" data-testid="compliance-frameworks-summary">
+            <Table aria-label="Synthèse des référentiels de conformité" className="w-full text-xs" data-testid="compliance-frameworks-summary">
               <thead><tr className="bg-muted/30 text-muted-foreground"><th className="text-left p-2">Référentiel</th>{statuses.map((s) => <th key={s} className="text-right">{CONTROL_STATUS[s][1]}</th>)}
                 <th className="text-right pr-3">Conformité</th></tr></thead>
               <tbody>
@@ -52,7 +54,7 @@ export default function ComplianceModule() {
                   );
                 })}
               </tbody>
-            </table>
+            </Table>
           </div>
         </>
       )}

@@ -2,16 +2,30 @@
 import { exportToPDF, type PdfColumn } from "./pdf-export";
 import type { TreasuryCloseHistoryRow } from "@/hooks/use-treasury-close";
 
-type ReportRow = { label: string; value: string };
+import { money } from "./ar-invoice-print";
 
+export function treasuryCloseBalance(row: TreasuryCloseHistoryRow): string {
+  if (row.balance_basis !== "book_at_period_end" || !row.balance_currency || !row.balance_as_of) return "Total historique non vérifié";
+  if (row.total_balance == null || !Number.isFinite(Number(row.total_balance))) return "Solde indisponible";
+  return `${money(Number(row.total_balance), row.balance_currency)} ${row.balance_currency}`;
+}
+
+type ReportRow = { label: string; value: string };
+export const treasuryCloseStatus = { pending: "En cours", completed: "Clôturée", failed: "Échec" } as const;
+
+/** Use immutable snapshot metadata; never relabel legacy totals with today's company currency. */
 export async function exportTreasuryCloseReport(row: TreasuryCloseHistoryRow): Promise<void> {
-  const fmt = (n: number) => Math.round(n).toLocaleString("fr-FR");
   const closedAt = row.closed_at ? new Date(row.closed_at).toLocaleString("fr-FR") : "—";
 
   const rows: ReportRow[] = [
     { label: "Période",                value: row.period },
-    { label: "Statut",                 value: row.status },
-    { label: "Solde total (XOF)",      value: fmt(Number(row.total_balance ?? 0)) },
+    { label: "Statut",                 value: treasuryCloseStatus[row.status] },
+    { label: "Solde des comptes actifs à la clôture", value: treasuryCloseBalance(row) },
+    { label: "Date du solde comptable", value: row.balance_as_of ?? "Non documentée dans cet ancien instantané" },
+    ...Object.entries(row.currency_totals ?? {}).sort(([a], [b]) => a.localeCompare(b)).map(([currency, value]) => ({
+      label: `Total ${currency} (tous comptes ouverts à cette date)`,
+      value: Number.isFinite(Number(value)) ? `${money(Number(value), currency)} ${currency}` : "Indisponible",
+    })),
     { label: "Nombre de comptes",      value: String(row.accounts_count ?? 0) },
     { label: "Rapprochements inclus",  value: String(row.reconciliations_count ?? 0) },
     { label: "Clôturée le",            value: closedAt },
@@ -27,7 +41,7 @@ export async function exportTreasuryCloseReport(row: TreasuryCloseHistoryRow): P
   await exportToPDF<ReportRow>({
     filename: `treasury-close-${row.period}.pdf`,
     title: `Clôture Trésorerie — ${row.period}`,
-    subtitle: `Statut : ${row.status} · Généré depuis l'historique des clôtures`,
+    subtitle: `Statut : ${treasuryCloseStatus[row.status]} · Généré depuis l'historique des clôtures`,
     columns,
     rows,
     orientation: "portrait",

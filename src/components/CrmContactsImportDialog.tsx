@@ -118,7 +118,7 @@ export default function CrmContactsImportDialog({ open, onClose, canCreate }: Pr
               )}
 
               <ScrollArea className="h-72 border rounded">
-                <Table>
+                <Table aria-label="Contacts à importer">
                   <TableHeader>
                     <TableRow>
                       <TableHead className="text-[10px] w-12">Ligne</TableHead>

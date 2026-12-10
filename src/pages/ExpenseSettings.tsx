@@ -1,3 +1,5 @@
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { PageHeader } from "@/components/PageHeader";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { PageShell } from "@/components/PageShell";
@@ -9,7 +11,7 @@ import { ExpenseRolesPanel } from "@/components/ExpenseRolesPanel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Loader2 } from "lucide-react";
-import { cn } from "@/lib/utils";
+
 import { useMyAccess } from "@/hooks/use-my-access";
 import { useExpenseSettings, useSaveExpenseSettings } from "@/hooks/use-expenses";
 
@@ -57,17 +59,21 @@ export default function ExpenseSettings() {
     <PageShell>
       <Breadcrumb items={[{ label: "Achats et fournisseurs" }, { label: "Notes de frais", href: "/expenses" }, { label: "Paramètres" }]} />
       <GuidanceBanner title="Paramètres des notes de frais" description="Règles de soumission, niveaux d'approbation, comptabilisation et rôles du module." />
-      <div className="flex gap-1 border-b border-border" role="tablist">
+      <PageHeader title="Notes de frais — Paramètres" />
+      <Tabs value={tab} onValueChange={(value) => setParams((p) => { p.set("tab", value as typeof tab); return p; }, { replace: true })}>
+        <TabsList aria-label="Paramètres des notes de frais" className="mb-3">
         {tabs.map(([k, l]) => (
-          <button key={k} role="tab" aria-selected={tab === k} onClick={() => setParams((p) => { p.set("tab", k); return p; }, { replace: true })}
-            className={cn("px-3 py-2 text-xs border-b-2 -mb-px", tab === k ? "border-primary text-primary font-medium" : "border-transparent text-muted-foreground hover:text-foreground")}>{l}</button>
+          <TabsTrigger key={k} value={k} className="gap-1.5">{l}</TabsTrigger>
         ))}
-      </div>
+      </TabsList>
+        <TabsContent value={tab}>
       {tab === "rules" && <Rules />}
       {tab === "approval" && <ApprovalThresholdsEditor kind="expense" />}
       {tab === "posting" && <ModulePostingSettings modules={["EXP"]} extra={
         <p className="text-xs text-muted-foreground">Comptes de charge : sur chaque catégorie de frais (Données de base). TVA récupérable : compte du code TVA, sinon rôle « TVA récupérable ».</p>} />}
       {tab === "roles" && <div className="max-w-4xl"><ExpenseRolesPanel /></div>}
+      </TabsContent>
+      </Tabs>
     </PageShell>
   );
 }

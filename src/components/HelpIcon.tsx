@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { HelpCircle } from "lucide-react";
 import {
   Tooltip,
@@ -11,9 +12,9 @@ export function HelpIcon({ text }: { text: string }) {
     <TooltipProvider delayDuration={200}>
       <Tooltip>
         <TooltipTrigger asChild>
-          <button type="button" className="inline-flex ml-1.5 text-muted-foreground hover:text-foreground transition-colors">
+          <Button variant="ghost" type="button" aria-label={text} className="inline-flex ml-1.5 text-muted-foreground hover:text-foreground transition-colors">
             <HelpCircle className="w-3.5 h-3.5" />
-          </button>
+          </Button>
         </TooltipTrigger>
         <TooltipContent side="top" className="max-w-[240px] text-xs">
           {text}

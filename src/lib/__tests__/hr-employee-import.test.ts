@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  markUnknownHrReferences, missingHrReferences, payrollCurrencyOf,
   markDuplicateHrEmployeeIdentifiers,
   normalizeHrEmployeeRow,
-  summarizeHrEmployeeRows,
+  summarizeHrEmployeeRows, simulationKey, simulationVerdicts,
 } from "@/lib/hr-employee-import";
 
 describe("employee CSV import", () => {
@@ -61,5 +62,84 @@ describe("employee CSV import", () => {
     ]);
 
     expect(summary).toMatchObject({ total: 2, validCount: 1, invalidCount: 1, canImport: true });
+  });
+});
+
+describe("référentiels RH de l'import", () => {
+  const refs = [
+    { kind: "contract_type", code: "cdi", label: "CDI", active: true },
+    { kind: "contract_type", code: "cdd", label: "Contrat à durée déterminée", active: false },
+    { kind: "department", code: "fin", label: "Finance", active: true },
+    { kind: "job_title", code: "compta", label: "Comptable", active: true },
+  ];
+  const row = (contract: string, department = "", job = "") =>
+    normalizeHrEmployeeRow({ prenom: "Awa", nom: "Diallo", contrat: contract, service: department, poste: job }, 2);
+
+  it("accepte un code ou un libellé actif, sans tenir compte de la casse ni des espaces", () => {
+    const [checked] = markUnknownHrReferences([row(" cdi ", "FINANCE", "Comptable")], refs);
+    expect(checked.errors).toEqual([]);
+  });
+
+  it("refuse une valeur absente ou inactive en nommant le champ et la valeur", () => {
+    const [checked] = markUnknownHrReferences([row("CDD", "Achats", "Caissier")], refs);
+    expect(checked.errors).toEqual([
+      "Contrat « CDD » absent du référentiel de la société (Paramètres RH → Référentiels)",
+      "Service « Achats » absent du référentiel de la société (Paramètres RH → Référentiels)",
+      "Poste « Caissier » absent du référentiel de la société (Paramètres RH → Référentiels)",
+    ]);
+  });
+
+  it("laisse vides le service et le poste facultatifs", () => {
+    const [checked] = markUnknownHrReferences([row("CDI")], refs);
+    expect(checked.errors).toEqual([]);
+  });
+});
+
+describe("devise de paie de l'import", () => {
+  it("prend la dernière version validée, sinon l'ancien paramétrage", () => {
+    const versions = [
+      { status: "validated", currency_code: "XOF", effective_from: "2026-10-01" },
+      { status: "validated", currency_code: "xaf", effective_from: "2027-01-01" },
+      { status: "draft", currency_code: "EUR", effective_from: "2028-01-01" },
+    ];
+    expect(payrollCurrencyOf(versions, null)).toBe("XAF");
+    expect(payrollCurrencyOf([{ status: "draft", currency_code: "EUR", effective_from: "2028-01-01" }], "xof")).toBe("XOF");
+    expect(payrollCurrencyOf([], null)).toBeNull();
+  });
+});
+
+describe("références manquantes de l'import", () => {
+  it("liste chaque valeur absente une seule fois, avec un code libre accepté par la base", () => {
+    const refs = [
+      { kind: "contract_type", code: "cdi", label: "CDI", active: true },
+      { kind: "department", code: "direction-generale", label: "Direction générale", active: true },
+      { kind: "job_title", code: "comptable", label: "Ancien libellé", active: false },
+    ];
+    const rows = [
+      normalizeHrEmployeeRow({ prenom: "A", nom: "B", contrat: "CDI", service: "Direction générale", poste: "Comptable" }, 2),
+      normalizeHrEmployeeRow({ prenom: "C", nom: "D", contrat: "cdd", service: "Finance et comptabilité", poste: "comptable" }, 3),
+      normalizeHrEmployeeRow({ prenom: "E", nom: "F", contrat: "CDD", service: "Direction generale", poste: "Opératrice de production" }, 4),
+    ];
+    expect(missingHrReferences(rows, refs)).toEqual([
+      { kind: "contract_type", code: "cdd", label: "cdd" },
+      { kind: "department", code: "finance-et-comptabilite", label: "Finance et comptabilité" },
+      { kind: "department", code: "direction-generale-2", label: "Direction generale" },
+      { kind: "job_title", code: "comptable-2", label: "Comptable" },
+      { kind: "job_title", code: "operatrice-de-production", label: "Opératrice de production" },
+    ]);
+  });
+});
+
+describe("V178 : verdicts de la simulation", () => {
+  const sent = [normalizeHrEmployeeRow({ prenom: "Awa", nom: "Diallo", contrat: "CDI" }, 2), normalizeHrEmployeeRow({ prenom: "Issa", nom: "Kaboré", contrat: "CDI" }, 5)];
+  it("rattache chaque rang du compte rendu à sa ligne du fichier", () => {
+    const verdicts = simulationVerdicts(sent, [{ line: 1, status: "ok" }, { line: 2, status: "error", message: "Refus" }]);
+    expect(verdicts.get(2)).toEqual({ ok: true, message: "Accepté par la base" });
+    expect(verdicts.get(5)).toEqual({ ok: false, message: "Refus" });
+  });
+  it("change de clé dès qu'une ligne simulée change", () => {
+    const edited = [sent[0], { ...sent[1], row: { ...sent[1].row, last_name: "Autre" } }];
+    expect(simulationKey(sent)).not.toEqual(simulationKey(edited));
+    expect(simulationKey(sent)).toEqual(simulationKey([...sent]));
   });
 });

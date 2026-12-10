@@ -1,3 +1,4 @@
+import { Table } from "@/components/ui/table";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -57,7 +58,7 @@ export function SalesRolesPanel() {
 
   return (
     <div className="bg-card rounded-lg border border-border overflow-hidden">
-      <div className="px-4 py-3 border-b border-border flex items-center justify-between">
+      <div className="px-4 py-3 border-b border-border flex items-center justify-between flex-wrap gap-2">
         <div className="flex items-center gap-2">
           <ShoppingBag className="w-4 h-4 text-primary" />
           <h3 className="text-sm font-medium text-foreground">Rôles Ventes (RBAC)</h3>
@@ -72,7 +73,7 @@ export function SalesRolesPanel() {
         </Button>
       </div>
 
-      <table className="w-full text-xs">
+      <Table aria-label="Rôles Ventes par utilisateur" className="w-full text-xs">
         <thead>
           <tr className="border-b border-border bg-muted/50">
             <th className="text-left px-4 py-2 font-medium text-muted-foreground uppercase tracking-wider">
@@ -112,7 +113,7 @@ export function SalesRolesPanel() {
                       return (
                         <Badge key={r} variant="secondary" className="text-[10px] gap-1">
                           {def?.label.split(" — ")[0] ?? r}
-                          <button
+                          <Button variant="ghost" size="icon" aria-label={`Révoquer ${def?.label ?? r} pour ${u.full_name || "cet utilisateur"}`}
                             onClick={() =>
                               setPending({
                                 target_user: u.id,
@@ -125,7 +126,7 @@ export function SalesRolesPanel() {
                             className="hover:text-destructive"
                           >
                             <X className="w-2.5 h-2.5" />
-                          </button>
+                          </Button>
                         </Badge>
                       );
                     })}
@@ -133,8 +134,8 @@ export function SalesRolesPanel() {
                 </td>
                 <td className="px-4 py-2.5">
                   {available.length > 0 && (
-                    <select
-                      className="h-7 text-xs rounded border border-input bg-background px-2"
+                    <select aria-label={`Attribuer un rôle Ventes à ${u.full_name || "cet utilisateur"}`}
+                      className="min-w-0 max-w-full h-7 text-xs rounded border border-input bg-background px-2"
                       defaultValue=""
                       onChange={(e) => {
                         if (e.target.value) {
@@ -163,7 +164,7 @@ export function SalesRolesPanel() {
             );
           })}
         </tbody>
-      </table>
+      </Table>
 
       <Dialog
         open={!!pending}
@@ -190,7 +191,7 @@ export function SalesRolesPanel() {
                 Commentaire{" "}
                 {pending?.action === "revoke" && <span className="text-destructive">*</span>}
               </Label>
-              <Input
+              <Input aria-label="Commentaire"
                 value={comment}
                 onChange={(e) => setComment(e.target.value)}
                 placeholder="Motif / contexte (audit)"
@@ -228,7 +229,7 @@ export function SalesRolesPanel() {
             <DialogTitle>Audit — Rôles Ventes</DialogTitle>
           </DialogHeader>
           <div className="max-h-[60vh] overflow-auto">
-            <table className="w-full text-xs">
+            <Table aria-label="Audit des rôles Ventes" className="w-full text-xs">
               <thead>
                 <tr className="border-b border-border bg-muted/50">
                   <th className="text-left px-3 py-2">Date</th>
@@ -270,7 +271,7 @@ export function SalesRolesPanel() {
                   );
                 })}
               </tbody>
-            </table>
+            </Table>
           </div>
         </DialogContent>
       </Dialog>

@@ -1,4 +1,6 @@
-import { useMemo, useState } from "react";
+import { Table } from "@/components/ui/table";
+import { PageHeader } from "@/components/PageHeader";
+import { useId, useMemo, useState } from "react";
 import { PageShell } from "@/components/PageShell";
 import { Breadcrumb } from "@/components/Breadcrumb";
 import { GuidanceBanner } from "@/components/GuidanceBanner";
@@ -29,6 +31,7 @@ const ALL_COLS: { key: ColKey; header: string }[] = [
 const PAGE_SIZE = 25;
 
 export default function AuditHr() {
+  const designFieldId = useId();
   const perms = useMyHrRoles();
   const canView = canDo(perms, "view_sensitive");
   const canExport = canDo(perms, "export");
@@ -125,7 +128,6 @@ export default function AuditHr() {
     });
   };
 
-
   if (!canView) {
     return (
       <PageShell>
@@ -147,11 +149,11 @@ export default function AuditHr() {
         description="Journal complet des attributions et révocations de rôles hr_*, par tenant et utilisateur."
       />
 
-      <div className="flex items-center justify-between mb-4">
-        <h1 className="text-lg font-semibold flex items-center gap-2">
+      <div className="flex items-center justify-between mb-4 flex-wrap">
+        <PageHeader title={<span className="inline-flex flex-wrap items-center gap-2">
           <History className="w-4 h-4 text-primary" /> Historique — Rôles RH / Paie
-        </h1>
-        <div className="flex gap-2">
+        </span>} />
+        <div className="flex gap-2 flex-wrap">
           <Popover>
             <PopoverTrigger asChild>
               <Button
@@ -177,7 +179,7 @@ export default function AuditHr() {
                   {c.header}
                 </label>
               ))}
-              <div className="flex justify-between pt-2 border-t border-border mt-1">
+              <div className="flex justify-between pt-2 border-t border-border mt-1 flex-wrap">
                 <Button variant="ghost" size="sm" className="h-6 text-[11px]"
                   onClick={() => setSelectedCols(new Set(ALL_COLS.map((c) => c.key)))}>
                   Tout
@@ -227,12 +229,12 @@ export default function AuditHr() {
           ))}
         </FilterSelect>
         <div className="space-y-1">
-          <Label className="text-[10px] uppercase text-muted-foreground">Du</Label>
-          <Input type="date" value={fFrom} onChange={(e) => { setFFrom(e.target.value); setPage(0); }} className="h-8 text-xs w-[140px]" />
+          <Label htmlFor={`${designFieldId}-0`} className="text-[10px] uppercase text-muted-foreground">Du</Label>
+          <Input id={`${designFieldId}-0`} type="date" value={fFrom} onChange={(e) => { setFFrom(e.target.value); setPage(0); }} className="h-8 text-xs w-[140px] max-w-full" />
         </div>
         <div className="space-y-1">
-          <Label className="text-[10px] uppercase text-muted-foreground">Au</Label>
-          <Input type="date" value={fTo} onChange={(e) => { setFTo(e.target.value); setPage(0); }} className="h-8 text-xs w-[140px]" />
+          <Label htmlFor={`${designFieldId}-1`} className="text-[10px] uppercase text-muted-foreground">Au</Label>
+          <Input id={`${designFieldId}-1`} type="date" value={fTo} onChange={(e) => { setFTo(e.target.value); setPage(0); }} className="h-8 text-xs w-[140px] max-w-full" />
         </div>
         {activeCount > 0 && (
           <Button variant="ghost" size="sm" className="h-8 text-xs gap-1" onClick={resetFilters}>
@@ -246,7 +248,7 @@ export default function AuditHr() {
 
       <div className="bg-card rounded-lg border border-border overflow-hidden">
         <div className="overflow-auto">
-          <table className="w-full text-xs">
+          <Table aria-label="Historique des rôles RH et paie" className="w-full text-xs min-w-[40rem]">
             <thead>
               <tr className="border-b border-border bg-muted/50">
                 <Th>Date</Th><Th>Action</Th><Th>Rôle</Th>
@@ -275,12 +277,12 @@ export default function AuditHr() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Table>
         </div>
         {totalPages > 1 && (
-          <div className="flex items-center justify-between px-3 py-2 border-t border-border text-xs">
+          <div className="flex items-center justify-between px-3 py-2 border-t border-border text-xs flex-wrap">
             <span className="text-muted-foreground">Page {safePage + 1} / {totalPages}</span>
-            <div className="flex gap-1">
+            <div className="flex gap-1 flex-wrap">
               <Button variant="outline" size="sm" className="h-7 text-xs" disabled={safePage === 0} onClick={() => setPage(safePage - 1)}>Précédent</Button>
               <Button variant="outline" size="sm" className="h-7 text-xs" disabled={safePage >= totalPages - 1} onClick={() => setPage(safePage + 1)}>Suivant</Button>
             </div>
@@ -298,11 +300,12 @@ function Th({ children }: { children?: React.ReactNode }) {
 function FilterSelect({
   label, value, onChange, children, width = 180,
 }: { label: string; value: string; onChange: (v: string) => void; children: React.ReactNode; width?: number }) {
+  const designFieldId1 = useId();
   return (
     <div className="space-y-1">
-      <Label className="text-[10px] uppercase text-muted-foreground">{label}</Label>
+      <Label htmlFor={`${designFieldId1}-2`} className="text-[10px] uppercase text-muted-foreground">{label}</Label>
       <Select value={value} onValueChange={onChange}>
-        <SelectTrigger className="h-8 text-xs" style={{ width }}><SelectValue /></SelectTrigger>
+        <SelectTrigger id={`${designFieldId1}-2`} className="h-8 text-xs" style={{ width }}><SelectValue /></SelectTrigger>
         <SelectContent>{children}</SelectContent>
       </Select>
     </div>

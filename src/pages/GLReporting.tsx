@@ -1,21 +1,27 @@
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Table } from "@/components/ui/table";
+import { PageHeader } from "@/components/PageHeader";
 import { useState, useMemo } from "react";
 import { ExportMenu } from "@/components/ExportMenu";
 import { exportTable } from "@/lib/table-export";
 import { FinancialStatementPanel } from "@/components/FinancialStatementPanel";
 import { AnnexNotesPanel } from "@/components/AnnexNotesPanel";
+import { GeneralBalancePanel, GeneralLedgerPanel } from "@/components/GLBooks";
 import { PageShell } from "@/components/PageShell";
 import { Breadcrumb } from "@/components/Breadcrumb";
 import { GuidanceBanner } from "@/components/GuidanceBanner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+
 import { exportToCSV } from "@/lib/csv-export";
-import { TrendingUp, Download, Scale, Layers, Loader2, Activity, FileText } from "lucide-react";
+import { TrendingUp, Download, Scale, Layers, Loader2, Activity, FileText, BookOpen } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useGLAccounts, useAccountBalances, useGLSig } from "@/hooks/use-gl-data";
+import { useTenantCurrency } from "@/hooks/use-tenant-currency";
 
 const tabs = [
-  { id: "trial", label: "Balance de Vérification", icon: Scale },
+  { id: "trial", label: "Balance générale", icon: Scale },
+  { id: "ledger", label: "Grand livre", icon: BookOpen },
   { id: "pnl", label: "Compte de Résultat", icon: TrendingUp },
   { id: "balance", label: "Bilan", icon: Layers },
   { id: "sig", label: "SIG (SYSCOHADA)", icon: Activity },
@@ -31,6 +37,8 @@ export default function GLReporting() {
   const { data: accounts = [], isLoading: loadingAccounts } = useGLAccounts();
   const { data: balances = {}, isLoading: loadingBalances } = useAccountBalances();
   const [activeTab, setActiveTab] = useState("trial");
+  const currency = useTenantCurrency();
+  const editedOn = new Date().toLocaleDateString("fr-FR");
 
   // Period filter (YYYY-MM)
   const currentMonth = new Date().toISOString().slice(0, 7);
@@ -70,76 +78,41 @@ export default function GLReporting() {
   return (
     <PageShell>
       <Breadcrumb items={[{ label: "Finance" }, { label: "Grand livre", href: "/journal" }, { label: "Rapports" }]} />
-      <GuidanceBanner title="Rapports du grand livre" description="États financiers calculés à partir des écritures postées : Balance, Compte de Résultat, Bilan et SIG (SYSCOHADA). Filtrez par période (YYYY-MM) pour le SIG." />
+      <PageHeader title="Rapports du grand livre" />
+      <GuidanceBanner title="Rapports du grand livre" description="Éditions légales (balance générale à six colonnes, grand livre) et états calculés sur les écritures validées, contre-passations comprises. Compte de résultat et bilan par comptes : soldes cumulés à ce jour ; SIG filtré par mois." />
 
       <div className="flex flex-wrap items-end gap-3 bg-card border border-border rounded-lg p-3">
-        <div className="space-y-1">
-          <Label className="text-[10px] uppercase tracking-wider text-muted-foreground">Période début</Label>
+        <label className="block space-y-1">
+          <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Période début</span>
           <Input type="month" value={fromPeriod} onChange={(e) => setFromPeriod(e.target.value)} className="h-8 text-xs w-36" />
-        </div>
-        <div className="space-y-1">
-          <Label className="text-[10px] uppercase tracking-wider text-muted-foreground">Période fin</Label>
+        </label>
+        <label className="block space-y-1">
+          <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Période fin</span>
           <Input type="month" value={toPeriod} onChange={(e) => setToPeriod(e.target.value)} className="h-8 text-xs w-36" />
-        </div>
+        </label>
         <Button size="sm" variant="ghost" className="h-8 text-xs" onClick={() => { setFromPeriod(""); setToPeriod(""); }}>Réinitialiser</Button>
         <span className="text-[10px] text-muted-foreground ml-auto">Filtre actif uniquement sur l'onglet SIG</span>
       </div>
 
-      <div className="flex gap-1 border-b border-border overflow-x-auto">
+      <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as typeof activeTab)} className="min-w-0 space-y-4">
+      <TabsList aria-label="Vues du module" className="flex gap-1 border-b border-border overflow-x-auto max-w-full">
         {tabs.map(t => (
-          <button key={t.id} onClick={() => setActiveTab(t.id)}
+          <TabsTrigger value={t.id} key={t.id}
             className={cn("flex items-center gap-1.5 px-3 py-2 text-xs font-medium border-b-2 transition-colors whitespace-nowrap",
               activeTab === t.id ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground")}>
             <t.icon className="w-3.5 h-3.5" />{t.label}
-          </button>
+          </TabsTrigger>
         ))}
-      </div>
+      </TabsList>
 
-      {activeTab === "statements" && <FinancialStatementPanel />}
-      {activeTab === "annex" && <AnnexNotesPanel />}
+      <TabsContent value="statements">{activeTab === "statements" && <FinancialStatementPanel />}</TabsContent>
+      <TabsContent value="annex">{activeTab === "annex" && <AnnexNotesPanel />}</TabsContent>
 
-      {/* ═══ TRIAL BALANCE ═══ */}
-      {activeTab === "trial" && (
-        <div className="bg-card border border-border rounded-lg">
-          <div className="p-3 border-b border-border flex justify-between">
-            <h3 className="text-sm font-semibold text-foreground">Balance de Vérification</h3>
-            <ExportMenu size="sm" variant="outline" className="h-7 text-xs gap-1" data-testid="btn-export-gl-0" onPick={(f) => exportTable(f, rows.filter(r => r.debit > 0 || r.credit > 0).map(r => ({ ...r })), [{ key: "code", header: "Compte" }, { key: "name", header: "Nom" }, { key: "debit", header: "Débit (XOF)" }, { key: "credit", header: "Crédit (XOF)" }], "balance-de-verification")}><Download className="w-3 h-3" />Exporter</ExportMenu>
-          </div>
-          <table className="w-full text-xs">
-            <thead><tr className="border-b border-border bg-muted/30">
-              {["Compte", "Nom", "Débit (XOF)", "Crédit (XOF)"].map(h => (
-                <th key={h} className="px-3 py-2 text-left font-medium text-muted-foreground">{h}</th>
-              ))}
-            </tr></thead>
-            <tbody>
-              {rows.filter(r => r.debit > 0 || r.credit > 0).map(r => (
-                <tr key={r.code} className="border-b border-border hover:bg-muted/20">
-                  <td className="px-3 py-2 font-mono font-medium">{r.code}</td>
-                  <td className="px-3 py-2">{r.name}</td>
-                  <td className="px-3 py-2 text-right font-mono">{r.debit ? fmt(r.debit) : "—"}</td>
-                  <td className="px-3 py-2 text-right font-mono">{r.credit ? fmt(r.credit) : "—"}</td>
-                </tr>
-              ))}
-              {rows.filter(r => r.debit > 0 || r.credit > 0).length === 0 && (
-                <tr><td colSpan={4} className="px-3 py-8 text-center text-muted-foreground">Aucune écriture validée</td></tr>
-              )}
-            </tbody>
-            <tfoot>
-              <tr className="bg-muted/30 font-semibold">
-                <td className="px-3 py-2" colSpan={2}>Total</td>
-                <td className="px-3 py-2 text-right font-mono">{fmt(totalDebit)}</td>
-                <td className="px-3 py-2 text-right font-mono">{fmt(totalCredit)}</td>
-              </tr>
-              <tr className={cn("font-semibold", totalDebit === totalCredit ? "text-success" : "text-destructive")}>
-                <td className="px-3 py-2" colSpan={4}>{totalDebit === totalCredit ? "✓ Équilibrée" : `✗ Déséquilibrée — Écart : ${fmt(Math.abs(totalDebit - totalCredit))}`}</td>
-              </tr>
-            </tfoot>
-          </table>
-        </div>
-      )}
+      <TabsContent value="trial">{activeTab === "trial" && <GeneralBalancePanel />}</TabsContent>
+      <TabsContent value="ledger">{activeTab === "ledger" && <GeneralLedgerPanel />}</TabsContent>
 
       {/* ═══ P&L ═══ */}
-      {activeTab === "pnl" && (
+      <TabsContent value="pnl">{activeTab === "pnl" && (
         <div className="space-y-4">
           <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
             {[
@@ -149,18 +122,18 @@ export default function GLReporting() {
             ].map(k => (
               <div key={k.label} className="bg-card border border-border rounded-lg p-3">
                 <div className="text-[10px] text-muted-foreground uppercase tracking-wider">{k.label}</div>
-                <div className={cn("text-lg font-semibold tabular-nums mt-1", k.positive ? "text-success" : "text-foreground")}>{fmt(k.value)} <span className="text-xs font-normal text-muted-foreground">XOF</span></div>
+                <div className={cn("text-lg font-semibold tabular-nums mt-1", k.positive ? "text-success" : "text-foreground")}>{fmt(k.value)} <span className="text-xs font-normal text-muted-foreground">{currency}</span></div>
               </div>
             ))}
           </div>
           <div className="bg-card border border-border rounded-lg">
-            <div className="p-3 border-b border-border flex justify-between">
+            <div className="p-3 border-b border-border flex flex-wrap justify-between">
               <h3 className="text-sm font-semibold text-foreground">Compte de Résultat</h3>
-              <ExportMenu size="sm" variant="outline" className="h-7 text-xs gap-1" data-testid="btn-export-gl-1" onPick={(f) => exportTable(f, [...revenueRows.filter(r => r.credit - r.debit !== 0).map(r => ({ section: "Produits", code: r.code, name: r.name, montant: r.credit - r.debit })), ...expenseRows.filter(r => r.debit - r.credit !== 0).map(r => ({ section: "Charges", code: r.code, name: r.name, montant: r.debit - r.credit })), { section: "Résultat net", code: "", name: "", montant: netIncome }], [{ key: "section", header: "Rubrique" }, { key: "code", header: "Compte" }, { key: "name", header: "Libellé" }, { key: "montant", header: "Montant (XOF)" }], "compte-de-resultat")}><Download className="w-3 h-3" />Exporter</ExportMenu>
+              <ExportMenu size="sm" variant="outline" className="h-7 text-xs gap-1" data-testid="btn-export-gl-1" onPick={(f) => exportTable(f, [...revenueRows.filter(r => r.credit - r.debit !== 0).map(r => ({ section: "Produits", code: r.code, name: r.name, montant: r.credit - r.debit })), ...expenseRows.filter(r => r.debit - r.credit !== 0).map(r => ({ section: "Charges", code: r.code, name: r.name, montant: r.debit - r.credit })), { section: "Résultat net", code: "", name: "", montant: netIncome }], [{ key: "section", header: "Rubrique" }, { key: "code", header: "Compte" }, { key: "name", header: "Libellé" }, { key: "montant", header: `Montant (${currency})` }], "compte-de-resultat-par-comptes", `Compte de résultat par comptes au ${editedOn}`)}><Download className="w-3 h-3" />Exporter</ExportMenu>
             </div>
-            <table className="w-full text-xs">
+            <Table aria-label="Compte de Résultat" className="w-full text-xs">
               <thead><tr className="border-b border-border bg-muted/30">
-                {["Compte", "Libellé", "Montant (XOF)"].map(h => (
+                {["Compte", "Libellé", `Montant (${currency})`].map(h => (
                   <th key={h} className="px-3 py-2 text-left font-medium text-muted-foreground">{h}</th>
                 ))}
               </tr></thead>
@@ -196,15 +169,15 @@ export default function GLReporting() {
                   <td className={cn("px-3 py-2.5 text-right font-mono", netIncome >= 0 ? "text-success" : "text-destructive")}>{fmt(netIncome)}</td>
                 </tr>
               </tbody>
-            </table>
+            </Table>
           </div>
         </div>
-      )}
+      )}</TabsContent>
 
       {/* ═══ BALANCE SHEET ═══ */}
-      {activeTab === "balance" && (
+      <TabsContent value="balance">{activeTab === "balance" && (
         <div className="space-y-4">
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             {[
               { label: "Total Actif", value: totalAssets },
               { label: "Total Passif", value: totalLiabilities },
@@ -212,18 +185,18 @@ export default function GLReporting() {
             ].map(k => (
               <div key={k.label} className="bg-card border border-border rounded-lg p-3">
                 <div className="text-[10px] text-muted-foreground uppercase tracking-wider">{k.label}</div>
-                <div className="text-lg font-semibold tabular-nums mt-1">{fmt(k.value)} <span className="text-xs font-normal text-muted-foreground">XOF</span></div>
+                <div className="text-lg font-semibold tabular-nums mt-1">{fmt(k.value)} <span className="text-xs font-normal text-muted-foreground">{currency}</span></div>
               </div>
             ))}
           </div>
           <div className="bg-card border border-border rounded-lg">
-            <div className="p-3 border-b border-border flex justify-between">
+            <div className="p-3 border-b border-border flex flex-wrap justify-between">
               <h3 className="text-sm font-semibold text-foreground">Bilan</h3>
-              <ExportMenu size="sm" variant="outline" className="h-7 text-xs gap-1" data-testid="btn-export-gl-2" onPick={(f) => exportTable(f, [...assetRows.filter(r => r.balance !== 0).map(r => ({ section: "Actif", code: r.code, name: r.name, solde: r.debit - r.credit })), ...liabilityRows.filter(r => r.balance !== 0).map(r => ({ section: "Passif", code: r.code, name: r.name, solde: r.credit - r.debit })), ...equityRows.filter(r => r.balance !== 0).map(r => ({ section: "Capitaux propres", code: r.code, name: r.name, solde: r.credit - r.debit }))], [{ key: "section", header: "Rubrique" }, { key: "code", header: "Compte" }, { key: "name", header: "Libellé" }, { key: "solde", header: "Solde (XOF)" }], "bilan")}><Download className="w-3 h-3" />Exporter</ExportMenu>
+              <ExportMenu size="sm" variant="outline" className="h-7 text-xs gap-1" data-testid="btn-export-gl-2" onPick={(f) => exportTable(f, [...assetRows.filter(r => r.balance !== 0).map(r => ({ section: "Actif", code: r.code, name: r.name, solde: r.debit - r.credit })), ...liabilityRows.filter(r => r.balance !== 0).map(r => ({ section: "Passif", code: r.code, name: r.name, solde: r.credit - r.debit })), ...equityRows.filter(r => r.balance !== 0).map(r => ({ section: "Capitaux propres", code: r.code, name: r.name, solde: r.credit - r.debit }))], [{ key: "section", header: "Rubrique" }, { key: "code", header: "Compte" }, { key: "name", header: "Libellé" }, { key: "solde", header: `Solde (${currency})` }], "bilan-par-comptes", `Bilan par comptes au ${editedOn}`)}><Download className="w-3 h-3" />Exporter</ExportMenu>
             </div>
-            <table className="w-full text-xs">
+            <Table aria-label="Bilan" className="w-full text-xs">
               <thead><tr className="border-b border-border bg-muted/30">
-                {["Compte", "Libellé", "Solde (XOF)"].map(h => (
+                {["Compte", "Libellé", `Solde (${currency})`].map(h => (
                   <th key={h} className="px-3 py-2 text-left font-medium text-muted-foreground">{h}</th>
                 ))}
               </tr></thead>
@@ -266,13 +239,13 @@ export default function GLReporting() {
                   </td>
                 </tr>
               </tbody>
-            </table>
+            </Table>
           </div>
         </div>
-      )}
+      )}</TabsContent>
 
       {/* ═══ SIG (SYSCOHADA) ═══ */}
-      {activeTab === "sig" && (
+      <TabsContent value="sig">{activeTab === "sig" && (
         <div className="space-y-4">
           {loadingSig ? (
             <div className="flex items-center justify-center py-12"><Loader2 className="w-5 h-5 animate-spin text-primary" /></div>
@@ -322,20 +295,20 @@ export default function GLReporting() {
                     <div key={k.label} className="bg-card border border-border rounded-lg p-3">
                       <div className="text-[10px] text-muted-foreground uppercase tracking-wider">{k.label}</div>
                       <div className={cn("text-lg font-semibold tabular-nums mt-1", k.pos === false && "text-destructive", k.pos === true && "text-success")}>
-                        {fmt(k.v)} <span className="text-xs font-normal text-muted-foreground">XOF</span>
+                        {fmt(k.v)} <span className="text-xs font-normal text-muted-foreground">{currency}</span>
                       </div>
                     </div>
                   ))}
                 </div>
 
                 <div className="bg-card border border-border rounded-lg">
-                  <div className="p-3 border-b border-border flex justify-between">
+                  <div className="p-3 border-b border-border flex flex-wrap justify-between">
                     <h3 className="text-sm font-semibold text-foreground">
                       Soldes Intermédiaires de Gestion {fromPeriod || toPeriod ? `(${fromPeriod || "—"} → ${toPeriod || "—"})` : "(toutes périodes)"}
                     </h3>
-                    <ExportMenu size="sm" variant="outline" className="h-7 text-xs gap-1" data-testid="btn-export-gl-3" onPick={(f) => exportTable(f, sigRows.map(r => ({ ...r })), [{ key: "period", header: "Période" }, { key: "chiffre_affaires", header: "CA" }, { key: "marge_commerciale", header: "Marge" }, { key: "valeur_ajoutee", header: "VA" }, { key: "ebe", header: "EBE" }, { key: "resultat_exploitation", header: "Résultat Expl." }, { key: "resultat_net", header: "Résultat Net" }], "soldes-intermediaires-de-gestion")}><Download className="w-3 h-3" />Exporter</ExportMenu>
+                    <ExportMenu size="sm" variant="outline" className="h-7 text-xs gap-1" data-testid="btn-export-gl-3" onPick={(f) => exportTable(f, sigRows.map(r => ({ ...r })), [{ key: "period", header: "Période" }, { key: "chiffre_affaires", header: `Chiffre d'affaires (${currency})` }, { key: "marge_commerciale", header: "Marge commerciale" }, { key: "valeur_ajoutee", header: "Valeur ajoutée" }, { key: "ebe", header: "Excédent brut d'exploitation" }, { key: "resultat_exploitation", header: "Résultat d'exploitation" }, { key: "resultat_net", header: "Résultat net" }], "soldes-intermediaires-de-gestion", `Soldes intermédiaires de gestion (${currency})`)}><Download className="w-3 h-3" />Exporter</ExportMenu>
                   </div>
-                  <table className="w-full text-xs">
+                  <Table aria-label="Soldes Intermédiaires de Gestion" className="w-full text-xs">
                     <tbody>
                       {sigLines.map((row, i) => (
                         <tr key={i} className={cn("border-b border-border", row.highlight && "bg-primary/5 font-bold", row.sub && "bg-muted/30 font-semibold")}>
@@ -347,14 +320,14 @@ export default function GLReporting() {
                         </tr>
                       ))}
                     </tbody>
-                  </table>
+                  </Table>
                 </div>
 
                 {sigRows.length > 1 && (
                   <div className="bg-card border border-border rounded-lg">
                     <div className="p-3 border-b border-border"><h3 className="text-sm font-semibold text-foreground">Détail mensuel</h3></div>
                     <div className="overflow-x-auto">
-                      <table className="w-full text-xs">
+                      <Table aria-label="Détail mensuel" className="w-full text-xs">
                         <thead><tr className="border-b border-border bg-muted/30">
                           {["Période", "CA", "Marge", "VA", "EBE", "Résultat Expl.", "Résultat Net"].map(h => (
                             <th key={h} className="px-3 py-2 text-left font-medium text-muted-foreground">{h}</th>
@@ -373,7 +346,7 @@ export default function GLReporting() {
                             </tr>
                           ))}
                         </tbody>
-                      </table>
+                      </Table>
                     </div>
                   </div>
                 )}
@@ -387,7 +360,9 @@ export default function GLReporting() {
             );
           })()}
         </div>
-      )}
+      )}</TabsContent>
+
+      </Tabs>
     </PageShell>
   );
 }

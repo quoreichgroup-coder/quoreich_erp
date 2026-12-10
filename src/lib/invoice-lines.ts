@@ -4,51 +4,58 @@
  * La base fait foi (compute_ar_invoice_line) : HT = ROUND(quantité × prix × (1 − remise/100), 2),
  * TVA = ROUND(HT × taux/100, 2), arrondis à la ligne, en-tête = somme des lignes. Ce module
  * reproduit exactement ce calcul pour que l'aperçu affiché avant envoi soit celui que la base
- * enregistrera. Le calcul se fait en centièmes entiers pour éviter les erreurs de virgule
- * flottante (0,1 + 0,2), et l'arrondi suit celui de PostgreSQL sur numeric : moitié vers le haut
- * (en valeur absolue).
+ * enregistrera. Les calculs conservent les décimales et suivent l'arrondi numeric de PostgreSQL
+ * (moitié loin de zéro). Les champs numériques historiques restent disponibles aux appelants.
  */
 import type { ApiSchemas } from "@/api";
 
 export type TaxCode = ApiSchemas["TaxCodeView"];
 
-export interface DraftLine {
-  description: string;
-  quantity: string;
-  unitPrice: string;
+import { multiplyDecimalText, numberDecimalText, sumDecimalText } from "./decimal-text";
+import { decimalPrice, isForeignPrice, type DocumentPriceLine, type PriceContext } from "./document-item-price";
+
+export interface DraftLine extends DocumentPriceLine {
   discountPct: string;
   taxCodeId: string;
 }
 
-/** Arrondi à 2 décimales comme ROUND(numeric, 2) : moitié loin de zéro, sans dérive flottante. */
+/** Arrondi des montants numériques déjà calculés, à mi-chemin loin de zéro. */
 export function round2(x: number): number {
-  const scaled = Math.abs(x) * 100;
-  // Corrige les représentations flottantes juste sous la moitié (1.005 × 100 = 100.49999…).
-  const rounded = Math.round(Number(scaled.toPrecision(15)));
-  return (Math.sign(x) * rounded) / 100;
+  if (!Number.isFinite(x)) return x;
+  const amount = Math.abs(x);
+  // Conserve la correction historique des demi-centimes sans tronquer les grands montants.
+  const cents = Number((amount * 100).toPrecision(15));
+  if (cents % 1 === 0.5) return Math.sign(x) * (Math.round(cents) / 100);
+  return Math.sign(x) * Number(multiplyDecimalText(numberDecimalText(amount), "1", 2));
 }
 
-const num = (s: string) => {
-  const n = Number(String(s).replace(",", "."));
-  return Number.isFinite(n) ? n : NaN;
-};
-
-export function lineAmounts(line: DraftLine, taxCodes: TaxCode[]): { net: number; tax: number; valid: boolean } {
-  const qty = num(line.quantity);
-  const price = num(line.unitPrice);
-  const disc = line.discountPct === "" ? 0 : num(line.discountPct);
-  const valid = line.description.trim().length > 0 && qty > 0 && price >= 0 && disc >= 0 && disc <= 100;
-  if (!valid) return { net: 0, tax: 0, valid: false };
-  const net = round2(qty * price * (1 - disc / 100));
-  const rate = taxCodes.find((t) => t.id === line.taxCodeId)?.rate ?? 0;
-  return { net, tax: round2((net * rate) / 100), valid: true };
+export function lineAmounts(line: DraftLine, taxCodes: TaxCode[], context?: PriceContext) {
+  const quantity = decimalPrice(line.quantity);
+  const unitPrice = decimalPrice(line.unitPrice);
+  const discount = line.discountPct.trim() === "" ? "0" : decimalPrice(line.discountPct);
+  // V21/V72 store invoice quantities on four decimals. V124–V126 do the same for FX unit prices.
+  const invoice = context?.module === "ap" || context?.module === "ar";
+  const qty = invoice ? multiplyDecimalText(quantity, "1", 4) : quantity;
+  const price = isForeignPrice(context) ? multiplyDecimalText(unitPrice, "1", 4) : unitPrice;
+  const discountValid = discount && (Number(discount.split(".")[0]) < 100 || discount === "100");
+  const valid = Boolean(line.description.trim() && /[1-9]/.test(qty) && price && discountValid);
+  if (!valid) return { net: 0, tax: 0, netText: "0.00", taxText: "0.00", valid: false };
+  // V21/V43/V72 store discounts on two decimals before multiplying a line.
+  const roundedDiscount = multiplyDecimalText(discount, "1", 2);
+  const percentage = sumDecimalText(["100", `-${roundedDiscount}`], 2);
+  const netText = multiplyDecimalText(qty, price, 2, percentage, "0.01");
+  const rate = String(taxCodes.find((t) => t.id === line.taxCodeId)?.rate ?? 0);
+  const taxText = multiplyDecimalText(netText, rate, 2, "0.01");
+  return { net: Number(netText), tax: Number(taxText), netText, taxText, valid: true };
 }
 
-export function invoiceTotals(lines: DraftLine[], taxCodes: TaxCode[]) {
-  const amounts = lines.map((l) => lineAmounts(l, taxCodes));
-  const subtotal = round2(amounts.reduce((s, a) => s + a.net, 0));
-  const tax = round2(amounts.reduce((s, a) => s + a.tax, 0));
-  return { amounts, subtotal, tax, total: round2(subtotal + tax), allValid: amounts.length > 0 && amounts.every((a) => a.valid) };
+export function invoiceTotals(lines: DraftLine[], taxCodes: TaxCode[], context?: PriceContext) {
+  const amounts = lines.map((l) => lineAmounts(l, taxCodes, context));
+  const subtotalText = sumDecimalText(amounts.map((a) => a.netText), 2);
+  const taxText = sumDecimalText(amounts.map((a) => a.taxText), 2);
+  const totalText = sumDecimalText([subtotalText, taxText], 2);
+  return { amounts, subtotalText, taxText, totalText, subtotal: Number(subtotalText), tax: Number(taxText),
+    total: Number(totalText), allValid: amounts.length > 0 && amounts.every((a) => a.valid) };
 }
 
 export const emptyLine = (taxCodeId = ""): DraftLine => ({ description: "", quantity: "1", unitPrice: "", discountPct: "", taxCodeId });

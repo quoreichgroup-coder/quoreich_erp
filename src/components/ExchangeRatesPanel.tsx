@@ -1,3 +1,4 @@
+import { Table } from "@/components/ui/table";
 import { useState } from "react";
 import { Loader2, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -52,7 +53,7 @@ export function ExchangeRatesPanel() {
               <option value="mid">Milieu (moyenne achat / vente)</option><option value="buy">Achat</option><option value="sell">Vente</option>
             </select></div>
           {canEdit && <div className="space-y-1"><Label className="text-xs" htmlFor="fx-bceao-date">Reprendre les cours du</Label>
-            <div className="flex gap-2"><Input id="fx-bceao-date" type="date" className="h-8 text-xs w-40" value={bceaoDate} onChange={(e) => setBceaoDate(e.target.value)} />
+            <div className="flex flex-wrap gap-2"><Input id="fx-bceao-date" type="date" className="h-8 text-xs w-40" value={bceaoDate} onChange={(e) => setBceaoDate(e.target.value)} />
               <Button size="sm" variant="outline" className="h-8 text-xs" disabled={bceao.isPending || !bceaoDate} data-testid="bceao-import"
                 onClick={() => bceao.mutate(bceaoDate)}>{bceao.isPending && <Loader2 className="w-3 h-3 mr-1 animate-spin" />}Reprendre les cours BCEAO</Button></div></div>}
         </div>
@@ -76,7 +77,7 @@ export function ExchangeRatesPanel() {
       )}
       <div className="bg-card border border-border rounded-lg overflow-x-auto">
         {rates.isLoading ? <div className="p-4"><Loader2 className="w-4 h-4 animate-spin" /></div> : (
-          <table className="w-full text-xs" data-testid="exchange-rates">
+          <Table aria-label="Devises et cours de change" className="w-full text-xs" data-testid="exchange-rates">
             <thead><tr className="bg-muted/30 text-muted-foreground"><th className="text-left p-2">Devise</th><th className="text-left">Date</th>
               <th className="text-right pr-3">Cours ({base})</th><th className="text-right pr-3">Achat / vente</th><th className="text-left">Source</th><th className="text-left">Origine</th><th /></tr></thead>
             <tbody>
@@ -98,7 +99,7 @@ export function ExchangeRatesPanel() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Table>
         )}
       </div>
       <FxRevaluationPanel />

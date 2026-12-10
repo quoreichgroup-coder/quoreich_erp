@@ -73,6 +73,7 @@ class DevisesPiecesCommercialesIT {
         + "INSERT INTO customers (id, tenant_id, name, currency, credit_limit) VALUES ('" + C + "', '" + T + "', 'Client USD V126', 'USD', 100000000),"
         + " ('" + C2 + "', '" + T + "', 'Client local V126', NULL, 100000000) ON CONFLICT (id) DO NOTHING;"
         + "INSERT INTO suppliers (id, tenant_id, name, currency) VALUES ('" + F + "', '" + T + "', 'Fournisseur EUR V126', 'EUR') ON CONFLICT (id) DO NOTHING");
+    PostgresFixture.completeCompanyFixture(DATABASE, T);
     PostgresFixture.applySyscohada(DATABASE, T);
     PostgresFixture.grantRoles(DATABASE, U, "admin", T);
     owner("INSERT INTO exchange_rates (tenant_id, base_currency, currency, rate_date, rate, source) VALUES ('" + T + "', 'XOF', 'USD', '2020-01-01', 600, 'BCEAO')");
