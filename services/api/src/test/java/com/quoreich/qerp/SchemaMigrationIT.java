@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "185";
+  private static final String DERNIERE_MIGRATION = "205";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -753,7 +753,11 @@ class SchemaMigrationIT {
           "expense_advance_pay", "expense_advance_refund", "guard_expense_report_advance",
           // V113
           "risk_setting", "guard_risk", "risk_assess", "risk_set_status", "sync_framework_counts", "guard_compliance_control",
-          "compliance_record_test", "compliance_issue_update");
+          "compliance_record_test", "compliance_issue_update",
+          // V188 — commandes locales / import, dossier ouvert à l'approbation.
+          "po_supply_type", "default_po_supply_type", "open_import_file_for_po", "auto_import_file_on_po_approval",
+          // V205 — catégorie TEC par article ou catégorie.
+          "item_customs_tec", "import_file_tec_suggestion", "po_customs_tec", "set_customs_tec");
 
   private static final Set<String> POLITIQUES_AJOUTEES =
       Set.of(
@@ -1294,7 +1298,9 @@ class SchemaMigrationIT {
           // V112
           "expense_reports/trg_guard_expense_report_advance",
           // V113
-          "risk_register/trg_guard_risk", "compliance_controls/trg_sync_framework_counts", "compliance_controls/trg_guard_compliance_control");
+          "risk_register/trg_guard_risk", "compliance_controls/trg_sync_framework_counts", "compliance_controls/trg_guard_compliance_control",
+          // V188 — nature de la commande et dossier d'import automatique.
+          "purchase_orders/trg_ab_default_po_supply_type", "purchase_orders/trg_auto_import_file_on_po_approval");
 
   /** V38 — synthèse des lots du grand livre. */
   private static final Set<String> VUES_AJOUTEES = Set.of(

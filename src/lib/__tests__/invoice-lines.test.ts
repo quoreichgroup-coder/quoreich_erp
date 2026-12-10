@@ -100,6 +100,8 @@ it("serializes a quantity that cannot round-trip through Number as decimal text"
   expect(toLines([line({ quantity: "12,125" })])[0].quantity).toBe(12.125);
   expect(toLines([line({ quantity: "0.0000001" })])[0].quantity).toBe(1e-7);
   expect(storedDocumentQuantity({ quantity: 1e-7 })).toBe("0.0000001");
+  expect(storedDocumentQuantity({ quantity_text: "7.0000" })).toBe("7");
+  expect(storedDocumentQuantity({ quantity: "0.3000" })).toBe("0.3");
 });
 
 it("applies quantity and FX price scales only where the database columns impose them", () => {

@@ -11,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Progress } from "@/components/ui/progress";
-import { useToast } from "@/hooks/use-toast";
+import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { apiPost, isApiEnabled } from "@/api/client";
 import { IMPORT_TEMPLATES, buildCsvTemplate, type ImportEntity } from "@/lib/import-templates";
@@ -30,7 +30,6 @@ interface ImportResult {
 }
 
 export default function DataImport() {
-  const { toast } = useToast();
   const [step, setStep] = useState<Step>(1);
   const [entity, setEntity] = useState<ImportEntity>("customers");
   const [numberFormat, setNumberFormat] = useState<NumberFormat>("fr");
@@ -79,11 +78,7 @@ export default function DataImport() {
           setStep(2);
         },
         error: (err) => {
-          toast({
-            title: "Erreur de lecture du fichier",
-            description: err.message,
-            variant: "destructive",
-          });
+          toast.error("Erreur de lecture du fichier", { description: err.message });
         },
       });
     },
@@ -112,11 +107,7 @@ export default function DataImport() {
   const handleImport = async () => {
     if (entity === "items") return;
     if (missingRequired.length) {
-      toast({
-        title: "Mapping incomplet",
-        description: `Champs requis manquants: ${missingRequired.join(", ")}`,
-        variant: "destructive",
-      });
+      toast.error("Mapping incomplet", { description: `Champs requis manquants: ${missingRequired.join(", ")}` });
       return;
     }
     setImporting(true);
@@ -137,16 +128,9 @@ export default function DataImport() {
       if (error) throw error;
       setResult(data as ImportResult);
       setStep(3);
-      toast({
-        title: "Import terminé",
-        description: `${(data as ImportResult).inserted} ligne(s) insérée(s)`,
-      });
+      toast.success("Import terminé", { description: `${(data as ImportResult).inserted} ligne(s) insérée(s)` });
     } catch (e) {
-      toast({
-        title: "Erreur d'import",
-        description: (e as Error).message,
-        variant: "destructive",
-      });
+      toast.error("Erreur d'import", { description: (e as Error).message });
     } finally {
       setImporting(false);
     }
