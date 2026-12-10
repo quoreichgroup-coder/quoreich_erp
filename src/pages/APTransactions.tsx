@@ -44,6 +44,7 @@ import { formatDecimalText } from "@/lib/locale-format";
 import { AnalyticSelectors } from "@/components/AnalyticSelectors";
 import { useDocumentAnalytics, useLineAnalytics, type LineAnalytics } from "@/hooks/use-document-analytics";
 import { LineAnalyticsEditor } from "@/components/LineAnalyticsEditor";
+import { LineAccountEditor } from "@/components/LineAccountEditor";
 import { emptyLine, invoiceTotals, type DraftLine } from "@/lib/invoice-lines";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -191,7 +192,7 @@ function approvalType(s: string) {
 /* ──────── CREATE INVOICE DIALOG ──────── */
 // Facture à lignes (V72) : lignes libres ou reprises de la commande (reçu non facturé, au prix commandé),
 // pied calculé, montant TTC de contrôle (celui de la facture papier) vérifié à la soumission.
-type APDraftLine = DraftLine & { poLineId: string | null; analytics?: LineAnalytics };
+type APDraftLine = DraftLine & { poLineId: string | null; analytics?: LineAnalytics; accountId?: string | null };
 const orderDraftLines = (rows: POLineToInvoice[], context: PriceContext): APDraftLine[] => rows.filter(line => line.remaining > 0).map(line => ({
   ...invoicePriceFromOrder(line, context), description: line.description, quantity: String(line.remaining),
   discountPct: "", taxCodeId: "", poLineId: line.po_line_id,
@@ -240,7 +241,7 @@ function CreateInvoiceDialog({ open, onClose, edit, returnFocusRef }: { open: bo
       return { ...restorePriceSnapshot(l, { module: "ap", date: edit.invoice_date, supplierId: edit.supplier_id,
         currency: edit.currency || "" }, quantity), description: l.description, quantity,
         unitPrice: String(l.price_amount ?? l.currency_price_text ?? l.base_price_text ?? l.fx_unit_price ?? l.unit_price),
-        discountPct: l.discount_pct ? String(l.discount_pct) : "", taxCodeId: l.tax_code_id ?? "", poLineId: l.po_line_id };
+        discountPct: l.discount_pct ? String(l.discount_pct) : "", taxCodeId: l.tax_code_id ?? "", poLineId: l.po_line_id, accountId: l.expense_account_id ?? null };
     })
       // Facture saisie en en-tête seul avant V72 : reprise en une ligne.
       : [{ description: "Montant facturé", quantity: "1", unitPrice: String(edit.subtotal_text ?? edit.subtotal), discountPct: "", taxCodeId: "", poLineId: null }]);
@@ -290,7 +291,7 @@ function CreateInvoiceDialog({ open, onClose, edit, returnFocusRef }: { open: bo
           due_date: dueDate, control_total: control, currency: foreign ? form.currency : null, exchange_rate: foreign ? rateN : null,
           withholding_rate_id: form.withholding_rate_id || null },
         lines: toSalesLines(lines).map((l, index) => ({ ...l,
-          fx_unit_price: foreign ? l.unit_price : null, po_line_id: form.po_id ? lines[index].poLineId : null, analytics: lines[index].analytics })),
+          fx_unit_price: foreign ? l.unit_price : null, po_line_id: form.po_id ? lines[index].poLineId : null, expense_account_id: lines[index].accountId ?? null, analytics: lines[index].analytics })),
         analytics: analyticsTouched ? analytics : undefined,
       });
       onClose();
@@ -388,13 +389,14 @@ function CreateInvoiceDialog({ open, onClose, edit, returnFocusRef }: { open: bo
               </>}
             </div>
           )}
-          <div className="min-w-0 max-w-full"><CommercialLinesEditor priceContext={priceContext} lines={lines} onChange={(ls) => setLines(ls.map((l) => ({ ...l, poLineId: (l as APDraftLine).poLineId ?? null, analytics: (l as APDraftLine).analytics })))}
+          <div className="min-w-0 max-w-full"><CommercialLinesEditor priceContext={priceContext} lines={lines} onChange={(ls) => setLines(ls.map((l) => ({ ...l, poLineId: (l as APDraftLine).poLineId ?? null, analytics: (l as APDraftLine).analytics, accountId: (l as APDraftLine).accountId ?? null })))}
             taxCodes={taxCodes} testId="ap-invoice-lines" linePrefix="ap-invoice-line" /></div>
           <CommercialTotals priceContext={priceContext} lines={lines} taxCodes={taxCodes} />
           <AnalyticSelectors date={form.invoice_date} value={analytics} idPrefix="ap-invoice"
             onChange={(axis, value) => { setAnalyticsTouched(true); setAnalytics((a) => ({ ...a, [axis]: value })); }} />
           {form.po_id && !analyticsTouched && !edit && <p className="text-[11px] text-muted-foreground">Sans choix, les sections analytiques de la commande (en-tête et lignes) sont reprises.</p>}
           <LineAnalyticsEditor lines={lines} onChange={setLines} date={form.invoice_date} idPrefix="ap-invoice" />
+          <LineAccountEditor lines={lines} onChange={setLines} idPrefix="ap-invoice" />
           {!controlOk && <p className="text-xs text-destructive" role="alert">Le total des lignes ({formatDecimalText(totals.totalText, "fr-FR")} {foreign ? form.currency : baseCurrency}) diffère du montant TTC de la facture ({formatDecimalText(roundedControl, "fr-FR")} {foreign ? form.currency : baseCurrency}).</p>}
         </div>
         <DialogFooter>
