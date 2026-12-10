@@ -248,3 +248,12 @@ La recette navigateur du cycle `2026-11` comptabilisé a révélé que le hook a
 Après remplacement du JAR sur le seul staging local, le même cycle affiche « Écriture équilibrée », débit 170 000 XOF, crédit 170 000 XOF, avec comptes 661, 4211 et 422. Console navigateur : zéro erreur. Captures : `output/playwright/rh-posting-preview-balanced.png`. Le texte d'aide a été corrigé pour ne plus prétendre que l'aperçu est un miroir calculé côté client.
 
 La base est une copie de fixtures synthétiques conservée pour recette. Aucun site métier n'a été déployé. Le visa comptable local et la recette sur la société réelle restent requis.
+## Recette navigateur MVP-11 — mouvement CSV avec approbateur distinct (10 décembre 2026)
+
+Dans le staging local isolé « Société Alpha (recette) », import du mouvement pour le salarié synthétique `EMP-00001` : simulation d’un changement salarial daté du 10/12/2026, de 250 000 à 300 000 XOF, avec type et motif issus des références configurées. La confirmation a créé le mouvement en attente; l’annuaire affichait toujours 250 000 XOF.
+
+Le compte auteur a tenté l’approbation : le serveur a répondu « Droit RH insuffisant dans la société courante » et le mouvement est resté en attente. Après déconnexion, le compte approbateur distinct a retrouvé le même mouvement, l’a approuvé, puis l’annuaire a affiché 300 000 XOF et l’historique « Approuvé ». Le test confirme la simulation sans effet prématuré, la séparation auteur/approbateur et l’application uniquement après approbation. La donnée synthétique reste conservée dans le staging.
+
+Preuve locale : `output/playwright/rh-movement-import-approved.png`. La consultation finale de la console navigateur n'a relevé aucun message de niveau error. Ce test n'a utilisé aucune donnée ROXGOLD SANGO et n'a déclenché aucun déploiement métier.
+
+MVP-11 est désormais couvert par ce scénario navigateur complémentaire, en plus des tests d’intégration V218. Restent la recette navigateur complète des avances MVP-13, la validation des pièces/règles du cas de sortie MVP-15, les visas réglementaires et deux cycles approuvés par les personnes habilitées (MVP-17). La réception globale du MVP reste ouverte.
