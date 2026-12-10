@@ -1,0 +1,181 @@
+﻿decision_id,original_id,original_text,status,source
+D-SGF-015-A01,QBMG-RT001,"Inventorier les dépôts QERP, leurs branches et leurs protections existantes.",ACCEPTED_OPEN,conversation visible
+D-SGF-015-A01,QBMG-RT002,Vérifier les possibilités de protection offertes par l'hébergement Git utilisé.,ACCEPTED_OPEN,conversation visible
+D-SGF-015-A01,QBMG-RT003,"Définir les responsables de revue, le nombre d'approbations et les règles CODEOWNERS.",ACCEPTED_OPEN,conversation visible
+D-SGF-015-A01,QBMG-RT004,"Qualifier les stratégies de merge, de synchronisation, de correction urgente et de coordination multidépôts.",ACCEPTED_OPEN,conversation visible
+D-SGF-015-A01,QBMG-RT005,"La validation de cet addendum n'autorise aucune création de branche distante, modification des protections ou ouverture des Gates.",ACCEPTED_OPEN,conversation visible
+D-SGF-016,SGF-16-RT001,Les textes originaux des 16 chantiers doivent être intégralement récupérés.,ACCEPTED_OPEN,conversation visible
+D-SGF-016,SGF-16-RT002,Les preuves d'approbation doivent être archivées.,ACCEPTED_OPEN,conversation visible
+D-SGF-016,SGF-16-RT003,Les décomptes historiques doivent être vérifiés.,ACCEPTED_OPEN,conversation visible
+D-SGF-016,SGF-16-RT004,Les conditions non récupérées doivent être signalées.,ACCEPTED_OPEN,conversation visible
+D-SGF-016,SGF-16-RT005,Les réserves historiques doivent être intégralement préservées.,ACCEPTED_OPEN,conversation visible
+D-SGF-016,SGF-16-RT006,La déduplication canonique doit être vérifiée.,ACCEPTED_OPEN,conversation visible
+D-SGF-016,SGF-16-RT007,Les contradictions doivent être soumises à arbitrage.,ACCEPTED_OPEN,conversation visible
+D-SGF-016,SGF-16-RT008,La réconciliation MASTER demeure partielle.,ACCEPTED_OPEN,conversation visible
+D-SGF-016,SGF-16-RT009,La vision stratégique doit être réconciliée dans sa version applicable.,ACCEPTED_OPEN,conversation visible
+D-SGF-016,SGF-16-RT010,Le programme Production doit être intégralement réconcilié.,ACCEPTED_OPEN,conversation visible
+D-SGF-016,SGF-16-RT011,Les 800 conditions annoncées du programme EAM doivent être vérifiées contre le registre complet.,ACCEPTED_OPEN,conversation visible
+D-SGF-016,SGF-16-RT012,Le programme Downtime doit être réconcilié.,ACCEPTED_OPEN,conversation visible
+D-SGF-016,SGF-16-RT013,Les travaux RH & Paie doivent être réconciliés.,ACCEPTED_OPEN,conversation visible
+D-SGF-016,SGF-16-RT014,L'archive originale du framework doit être préservée.,ACCEPTED_OPEN,conversation visible
+D-SGF-016,SGF-16-RT015,Les tests du framework source restent à exécuter dans un périmètre autorisé.,ACCEPTED_OPEN,conversation visible
+D-SGF-016,SGF-16-RT016,Les dépôts applicatifs actuels restent à auditer selon les autorisations applicables.,ACCEPTED_OPEN,conversation visible
+D-SGF-016,SGF-16-RT017,La topologie Git réelle doit être confirmée.,ACCEPTED_OPEN,conversation visible
+D-SGF-016,SGF-16-RT018,Les protections Git réelles doivent être vérifiées.,ACCEPTED_OPEN,conversation visible
+D-SGF-016,SGF-16-RT019,Les responsables d'approbation doivent être confirmés.,ACCEPTED_OPEN,conversation visible
+D-SGF-016,SGF-16-RT020,Les schémas définitifs doivent être qualifiés.,ACCEPTED_OPEN,conversation visible
+D-SGF-016,SGF-16-RT021,Les commandes CLI doivent être implémentées et testées.,ACCEPTED_OPEN,conversation visible
+D-SGF-016,SGF-16-RT022,Les adaptateurs Claude Code et Codex doivent être qualifiés.,ACCEPTED_OPEN,conversation visible
+D-SGF-016,SGF-16-RT023,Les contrôles CI/CD doivent être vérifiés indépendamment.,ACCEPTED_OPEN,conversation visible
+D-SGF-016,SGF-16-RT024,Les mécanismes de sécurité et de stockage des preuves doivent être qualifiés.,ACCEPTED_OPEN,conversation visible
+D-SGF-016,SGF-16-RT025,Les performances du Governance Engine restent à mesurer.,ACCEPTED_OPEN,conversation visible
+D-SGF-016,SGF-16-RT026,Le périmètre MVP technique doit être confronté à l'existant.,ACCEPTED_OPEN,conversation visible
+D-SGF-016,SGF-16-RT027,La baseline d'exécution reste à établir et approuver.,ACCEPTED_OPEN,conversation visible
+D-SGF-016,SGF-16-RT028,Les autorisations MASTER applicables restent à vérifier.,ACCEPTED_OPEN,conversation visible
+D-SGF-016,SGF-16-RT029,Le package ne pourra être déclaré complet qu'après vérification des sources et registres.,ACCEPTED_OPEN,conversation visible
+D-SGF-016,SGF-16-RT030,"La validation de D-SGF-016 n'autorise aucune ouverture de Gate, implémentation, fusion Git ou mise en production.",ACCEPTED_OPEN,conversation visible
+D-SGF-011,SGF-11-RT001,Les sources MASTER originales restent partiellement récupérées.,ACCEPTED_OPEN,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-RT002,Les 341 conditions stratégiques MASTER doivent être vérifiées contre les originaux.,ACCEPTED_OPEN,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-RT003,Les formulations manquantes parmi les 420 conditions MASTER recensées doivent être recherchées.,ACCEPTED_OPEN,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-RT004,Le nombre distinct de conditions MASTER-02 reste à établir.,ACCEPTED_OPEN,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-RT005,L'écart de comptage MASTER-10 reste à vérifier.,ACCEPTED_OPEN,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-RT006,Le conflit DRC-ADDENDUM-005 reste à arbitrer.,ACCEPTED_OPEN,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-RT007,Les sources intégrales de la Strategic Vision restent à récupérer.,ACCEPTED_OPEN,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-RT008,Le package Production intégral reste à récupérer.,ACCEPTED_OPEN,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-RT009,Les 1 435 conditions Production restent à certifier.,ACCEPTED_OPEN,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-RT010,La divergence REC-PRD-011 reste à vérifier contre sa source originale.,ACCEPTED_OPEN,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-RT011,La fidélité intégrale des 800 conditions EAM reste à certifier.,ACCEPTED_OPEN,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-RT012,Les sources originales Downtime restent à récupérer.,ACCEPTED_OPEN,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-RT013,Les décisions RH & Paie et leurs versions restent à inventorier exhaustivement.,ACCEPTED_OPEN,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-RT014,Le statut des arbitrages HRP doit être vérifié.,ACCEPTED_OPEN,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-RT015,Les mises à jour APP MANAGEMENTS restent à récupérer intégralement.,ACCEPTED_OPEN,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-RT016,Les décisions I18N et l'autorisation limitée du POC doivent être vérifiées.,ACCEPTED_OPEN,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-RT017,Les documents QMRC originaux restent à réconcilier.,ACCEPTED_OPEN,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-RT018,Les autres programmes existants restent à identifier.,ACCEPTED_OPEN,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-RT019,Les propriétaires réels des ressources documentaires doivent être confirmés.,ACCEPTED_OPEN,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-RT020,Les correspondances entre exigences communes restent à valider.,ACCEPTED_OPEN,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-RT021,L'état courant des dépôts applicatifs n'a pas été vérifié dans ce chantier.,ACCEPTED_OPEN,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-RT022,La stratégie définitive de migration documentaire reste à consolider.,ACCEPTED_OPEN,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-RT023,Les schémas des registres de réconciliation doivent être alignés sur SGF-06.,ACCEPTED_OPEN,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-RT024,Le Reconciliation Engine reste à implémenter et tester après autorisation.,ACCEPTED_OPEN,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-RT025,La validation de D-SGF-011 ne clôture pas EXEC-000 et n'ouvre ni Gate A ni Gate B.,ACCEPTED_OPEN,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-012,SGF-12-RT001,L'inventaire exhaustif des modules QERP reste à établir.,ACCEPTED_OPEN,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-RT002,Les identifiants historiques des modules restent à récupérer.,ACCEPTED_OPEN,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-RT003,Les frontières exactes entre modules et sous-modules restent à vérifier.,ACCEPTED_OPEN,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-RT004,La taxonomie définitive doit être alignée sur SGF-06.,ACCEPTED_OPEN,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-RT005,La topologie réelle des dépôts reste à vérifier.,ACCEPTED_OPEN,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-RT006,Les chemins techniques des composants restent à inventorier.,ACCEPTED_OPEN,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-RT007,Les propriétaires métier doivent être confirmés.,ACCEPTED_OPEN,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-RT008,Les propriétaires techniques doivent être confirmés.,ACCEPTED_OPEN,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-RT009,Les mécanismes actuels d'enregistrement applicatif restent à inspecter.,ACCEPTED_OPEN,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-RT010,Les mécanismes existants de licences et d'activation restent à réconcilier.,ACCEPTED_OPEN,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-RT011,Les contrats entre QDMR et le registre applicatif restent à définir.,ACCEPTED_OPEN,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-RT012,Les schémas définitifs des manifests restent à consolider.,ACCEPTED_OPEN,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-RT013,Les adaptateurs de découverte restent à concevoir et qualifier.,ACCEPTED_OPEN,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-RT014,Les règles de résolution des identités restent à tester.,ACCEPTED_OPEN,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-RT015,Les niveaux de preuve E0–E5 restent à harmoniser avec SGF-09.,ACCEPTED_OPEN,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-RT016,Les graphes réels de dépendances restent à établir.,ACCEPTED_OPEN,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-RT017,Les mécanismes de concurrence et d'intégrité restent à qualifier.,ACCEPTED_OPEN,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-RT018,Les contrôles de sécurité du Discovery Engine restent à tester.,ACCEPTED_OPEN,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-RT019,Le protocole d'enregistrement des nouveaux modules dépend de SGF-13.,ACCEPTED_OPEN,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-RT020,Le registre des capacités dépend de SGF-14.,ACCEPTED_OPEN,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-RT021,Les règles définitives de versionnement dépendent de SGF-15.,ACCEPTED_OPEN,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-RT022,Les performances sur des catalogues de grande taille ne sont pas mesurées.,ACCEPTED_OPEN,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-RT023,Les commandes proposées ne sont pas implémentées.,ACCEPTED_OPEN,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-RT024,La migration du framework source vers QDMR reste à réaliser après autorisation.,ACCEPTED_OPEN,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-RT025,"La validation de D-SGF-012 n'autorise ni audit EXEC-000, ni implémentation EXEC-001, ni ouverture des Gates.",ACCEPTED_OPEN,"conversation originale SGF-12, 2026-12-09"
+D-SGF-013,SGF-13-RT001,Les étapes QMOP doivent être réconciliées avec les phases MASTER originales.,ACCEPTED_OPEN,conversation visible
+D-SGF-013,SGF-13-RT002,Les correspondances avec les cycles de vie SGF-05 doivent être formalisées.,ACCEPTED_OPEN,conversation visible
+D-SGF-013,SGF-13-RT003,Les profils définitifs doivent être harmonisés avec SGF-06.,ACCEPTED_OPEN,conversation visible
+D-SGF-013,SGF-13-RT004,Les règles d'applicabilité conditionnelle des étapes restent à définir.,ACCEPTED_OPEN,conversation visible
+D-SGF-013,SGF-13-RT005,Les autorités responsables de chaque validation doivent être confirmées.,ACCEPTED_OPEN,conversation visible
+D-SGF-013,SGF-13-RT006,Les critères de complexité et de risque restent à calibrer.,ACCEPTED_OPEN,conversation visible
+D-SGF-013,SGF-13-RT007,Les templates de découverte métier restent à qualifier.,ACCEPTED_OPEN,conversation visible
+D-SGF-013,SGF-13-RT008,Les méthodes de benchmark doivent être adaptées à chaque domaine.,ACCEPTED_OPEN,conversation visible
+D-SGF-013,SGF-13-RT009,Les sources ERP externes devront être vérifiées lors des benchmarks effectifs.,ACCEPTED_OPEN,conversation visible
+D-SGF-013,SGF-13-RT010,L'inventaire réel des capacités QERP reste incomplet.,ACCEPTED_OPEN,conversation visible
+D-SGF-013,SGF-13-RT011,Le registre de capacités dépend de SGF-14.,ACCEPTED_OPEN,conversation visible
+D-SGF-013,SGF-13-RT012,Les mécanismes de recherche des capacités restent à implémenter.,ACCEPTED_OPEN,conversation visible
+D-SGF-013,SGF-13-RT013,Les matrices d'impact intermodules restent à qualifier.,ACCEPTED_OPEN,conversation visible
+D-SGF-013,SGF-13-RT014,Les identités historiques des modules doivent être réconciliées.,ACCEPTED_OPEN,conversation visible
+D-SGF-013,SGF-13-RT015,Les programmes Production et EAM doivent servir de cas de validation documentaire.,ACCEPTED_OPEN,conversation visible
+D-SGF-013,SGF-13-RT016,Les sources Downtime originales restent à récupérer.,ACCEPTED_OPEN,conversation visible
+D-SGF-013,SGF-13-RT017,Le profil d'amélioration RH & Paie doit être validé sur les sources existantes.,ACCEPTED_OPEN,conversation visible
+D-SGF-013,SGF-13-RT018,Les dossiers Gate A doivent être alignés sur les exigences MASTER originales.,ACCEPTED_OPEN,conversation visible
+D-SGF-013,SGF-13-RT019,Les dossiers Gate B doivent être alignés sur les exigences MASTER originales.,ACCEPTED_OPEN,conversation visible
+D-SGF-013,SGF-13-RT020,Les critères de clôture d'EXEC-000 doivent être confirmés.,ACCEPTED_OPEN,conversation visible
+D-SGF-013,SGF-13-RT021,Les formats des baselines techniques doivent être consolidés.,ACCEPTED_OPEN,conversation visible
+D-SGF-013,SGF-13-RT022,Les mécanismes de génération documentaire restent à implémenter.,ACCEPTED_OPEN,conversation visible
+D-SGF-013,SGF-13-RT023,Les commandes CLI proposées restent à développer et tester.,ACCEPTED_OPEN,conversation visible
+D-SGF-013,SGF-13-RT024,La continuité entre Claude Code et Codex reste à qualifier techniquement.,ACCEPTED_OPEN,conversation visible
+D-SGF-013,SGF-13-RT025,Les contrôles de concurrence entre chantiers restent à tester.,ACCEPTED_OPEN,conversation visible
+D-SGF-013,SGF-13-RT026,Les correspondances avec QMRC restent à vérifier intégralement.,ACCEPTED_OPEN,conversation visible
+D-SGF-013,SGF-13-RT027,Les procédures accélérées et d'urgence doivent préserver les autorisations MASTER.,ACCEPTED_OPEN,conversation visible
+D-SGF-013,SGF-13-RT028,Les règles d'évolution du protocole dépendent de SGF-15.,ACCEPTED_OPEN,conversation visible
+D-SGF-013,SGF-13-RT029,Le protocole doit être testé sur des modules existants et des modules fictifs.,ACCEPTED_OPEN,conversation visible
+D-SGF-013,SGF-13-RT030,"La validation de D-SGF-013 n'autorise ni EXEC-000, ni EXEC-001, ni ouverture des Gates.",ACCEPTED_OPEN,conversation visible
+D-SGF-014,SGF-14-RT001,L'inventaire exhaustif des capacités QERP reste à établir.,ACCEPTED_OPEN,conversation visible
+D-SGF-014,SGF-14-RT002,Les identifiants historiques doivent être récupérés.,ACCEPTED_OPEN,conversation visible
+D-SGF-014,SGF-14-RT003,La taxonomie doit être réconciliée avec SGF-06.,ACCEPTED_OPEN,conversation visible
+D-SGF-014,SGF-14-RT004,Les frontières exactes du Protected Core doivent être confirmées.,ACCEPTED_OPEN,conversation visible
+D-SGF-014,SGF-14-RT005,Les propriétaires métier doivent être confirmés.,ACCEPTED_OPEN,conversation visible
+D-SGF-014,SGF-14-RT006,Les propriétaires techniques doivent être confirmés.,ACCEPTED_OPEN,conversation visible
+D-SGF-014,SGF-14-RT007,Les propriétaires des données doivent être confirmés.,ACCEPTED_OPEN,conversation visible
+D-SGF-014,SGF-14-RT008,Les implémentations de référence restent à identifier.,ACCEPTED_OPEN,conversation visible
+D-SGF-014,SGF-14-RT009,Les consommateurs effectifs restent à inventorier.,ACCEPTED_OPEN,conversation visible
+D-SGF-014,SGF-14-RT010,Les contrats applicatifs réels restent à vérifier.,ACCEPTED_OPEN,conversation visible
+D-SGF-014,SGF-14-RT011,Les capacités financières doivent être réconciliées avec MASTER.,ACCEPTED_OPEN,conversation visible
+D-SGF-014,SGF-14-RT012,Les référentiels industriels doivent être réconciliés avec EAM.,ACCEPTED_OPEN,conversation visible
+D-SGF-014,SGF-14-RT013,Les capacités Production doivent être réconciliées avec leur programme original.,ACCEPTED_OPEN,conversation visible
+D-SGF-014,SGF-14-RT014,Les capacités Downtime doivent être réconciliées avec leurs sources originales.,ACCEPTED_OPEN,conversation visible
+D-SGF-014,SGF-14-RT015,Les capacités RH & Paie doivent être vérifiées sur les sources disponibles.,ACCEPTED_OPEN,conversation visible
+D-SGF-014,SGF-14-RT016,Les capacités AI Core doivent être réconciliées avec les ADR applicables.,ACCEPTED_OPEN,conversation visible
+D-SGF-014,SGF-14-RT017,Les pondérations d'évaluation de réutilisation restent à calibrer.,ACCEPTED_OPEN,conversation visible
+D-SGF-014,SGF-14-RT018,Les seuils de recommandation restent à qualifier.,ACCEPTED_OPEN,conversation visible
+D-SGF-014,SGF-14-RT019,Les niveaux de maturité doivent être harmonisés avec QMRC.,ACCEPTED_OPEN,conversation visible
+D-SGF-014,SGF-14-RT020,Les mécanismes de détection des duplications restent à tester.,ACCEPTED_OPEN,conversation visible
+D-SGF-014,SGF-14-RT021,Les mécanismes de recherche sémantique restent à qualifier.,ACCEPTED_OPEN,conversation visible
+D-SGF-014,SGF-14-RT022,Les règles de composition des capacités restent à formaliser.,ACCEPTED_OPEN,conversation visible
+D-SGF-014,SGF-14-RT023,Les règles de compatibilité définitives dépendent de SGF-15.,ACCEPTED_OPEN,conversation visible
+D-SGF-014,SGF-14-RT024,Les procédures de dépréciation doivent être harmonisées avec SGF-15.,ACCEPTED_OPEN,conversation visible
+D-SGF-014,SGF-14-RT025,Les schémas définitifs doivent être consolidés.,ACCEPTED_OPEN,conversation visible
+D-SGF-014,SGF-14-RT026,Les commandes CLI proposées restent à implémenter.,ACCEPTED_OPEN,conversation visible
+D-SGF-014,SGF-14-RT027,Les performances du catalogue restent à mesurer.,ACCEPTED_OPEN,conversation visible
+D-SGF-014,SGF-14-RT028,Les contrôles de sécurité et de concurrence restent à qualifier.,ACCEPTED_OPEN,conversation visible
+D-SGF-014,SGF-14-RT029,QERC doit être testé sur des modules existants et futurs simulés.,ACCEPTED_OPEN,conversation visible
+D-SGF-014,SGF-14-RT030,"La validation de D-SGF-014 n'autorise ni EXEC-000, ni EXEC-001, ni ouverture des Gates.",ACCEPTED_OPEN,conversation visible
+D-SGF-015,SGF-15-RT001,Les conventions historiques de versionnement QERP doivent être inventoriées.,ACCEPTED_OPEN,conversation visible
+D-SGF-015,SGF-15-RT002,Les niveaux de versionnement doivent être réconciliés avec SGF-06.,ACCEPTED_OPEN,conversation visible
+D-SGF-015,SGF-15-RT003,Les contrats publics réellement exposés doivent être identifiés.,ACCEPTED_OPEN,conversation visible
+D-SGF-015,SGF-15-RT004,Les exceptions au versionnement sémantique doivent être documentées.,ACCEPTED_OPEN,conversation visible
+D-SGF-015,SGF-15-RT005,Les critères de compatibilité doivent être calibrés.,ACCEPTED_OPEN,conversation visible
+D-SGF-015,SGF-15-RT006,Les mécanismes de comparaison des contrats restent à qualifier.,ACCEPTED_OPEN,conversation visible
+D-SGF-015,SGF-15-RT007,Les frontières exactes du Protected Core doivent être confirmées.,ACCEPTED_OPEN,conversation visible
+D-SGF-015,SGF-15-RT008,Les points d'extension réellement disponibles doivent être inventoriés.,ACCEPTED_OPEN,conversation visible
+D-SGF-015,SGF-15-RT009,Les mécanismes techniques d'extension restent à sélectionner.,ACCEPTED_OPEN,conversation visible
+D-SGF-015,SGF-15-RT010,Les Sector Packages doivent être réconciliés avec la stratégie commerciale.,ACCEPTED_OPEN,conversation visible
+D-SGF-015,SGF-15-RT011,Les Country Packages doivent être réconciliés avec les programmes réglementaires.,ACCEPTED_OPEN,conversation visible
+D-SGF-015,SGF-15-RT012,Les obligations nationales doivent être vérifiées auprès de sources compétentes.,ACCEPTED_OPEN,conversation visible
+D-SGF-015,SGF-15-RT013,Les mécanismes de versionnement des règles métier doivent être qualifiés.,ACCEPTED_OPEN,conversation visible
+D-SGF-015,SGF-15-RT014,Les règles historiques Finance et Paie doivent être préservées et vérifiées.,ACCEPTED_OPEN,conversation visible
+D-SGF-015,SGF-15-RT015,"Les contrats Production, EAM et Downtime doivent être réconciliés intégralement.",ACCEPTED_OPEN,conversation visible
+D-SGF-015,SGF-15-RT016,Les migrations documentaires historiques doivent être inventoriées.,ACCEPTED_OPEN,conversation visible
+D-SGF-015,SGF-15-RT017,Les migrations Flyway existantes doivent être vérifiées dans un audit autorisé.,ACCEPTED_OPEN,conversation visible
+D-SGF-015,SGF-15-RT018,Les contraintes PostgreSQL réelles doivent être confirmées.,ACCEPTED_OPEN,conversation visible
+D-SGF-015,SGF-15-RT019,Les stratégies de coexistence doivent être testées.,ACCEPTED_OPEN,conversation visible
+D-SGF-015,SGF-15-RT020,Les mécanismes de sauvegarde et restauration doivent être qualifiés.,ACCEPTED_OPEN,conversation visible
+D-SGF-015,SGF-15-RT021,Les stratégies de récupération des migrations irréversibles restent à formaliser.,ACCEPTED_OPEN,conversation visible
+D-SGF-015,SGF-15-RT022,Les durées de dépréciation restent à arbitrer.,ACCEPTED_OPEN,conversation visible
+D-SGF-015,SGF-15-RT023,Les durées de support et politiques LTS restent à arbitrer.,ACCEPTED_OPEN,conversation visible
+D-SGF-015,SGF-15-RT024,Les engagements contractuels clients doivent être pris en compte.,ACCEPTED_OPEN,conversation visible
+D-SGF-015,SGF-15-RT025,Les mécanismes de composition des releases restent à qualifier.,ACCEPTED_OPEN,conversation visible
+D-SGF-015,SGF-15-RT026,Les Feature Flags existants doivent être inventoriés.,ACCEPTED_OPEN,conversation visible
+D-SGF-015,SGF-15-RT027,Les relations entre décisions doivent être harmonisées avec SGF-06.,ACCEPTED_OPEN,conversation visible
+D-SGF-015,SGF-15-RT028,Les règles de réévaluation des Gates doivent être réconciliées avec MASTER.,ACCEPTED_OPEN,conversation visible
+D-SGF-015,SGF-15-RT029,Les mécanismes de migration du Governance Engine restent à développer.,ACCEPTED_OPEN,conversation visible
+D-SGF-015,SGF-15-RT030,Les schémas définitifs doivent être consolidés dans SGF-16.,ACCEPTED_OPEN,conversation visible
+D-SGF-015,SGF-15-RT031,Les commandes CLI proposées restent à implémenter et tester.,ACCEPTED_OPEN,conversation visible
+D-SGF-015,SGF-15-RT032,Les évolutions des adaptateurs Claude Code et Codex restent à qualifier.,ACCEPTED_OPEN,conversation visible
+D-SGF-015,SGF-15-RT033,Les performances des contrôles de compatibilité restent à mesurer.,ACCEPTED_OPEN,conversation visible
+D-SGF-015,SGF-15-RT034,"QEEG doit être testé sur des évolutions compatibles, incompatibles et des migrations représentatives.",ACCEPTED_OPEN,conversation visible
+D-SGF-015,SGF-15-RT035,"La validation de D-SGF-015 n'autorise ni EXEC-000, ni EXEC-001, ni ouverture des Gates.",ACCEPTED_OPEN,conversation visible

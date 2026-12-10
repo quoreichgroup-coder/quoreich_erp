@@ -26,6 +26,10 @@ Légende utilisée dans tous les livrables :
 
 ## Livrables
 
+Dernière revue Immobilisations : [fiabilité, acquisitions et localisations sans ressaisie, suivi et responsive, V200–V203](40-immobilisations-fiabilite-et-acquisitions.md), déployés et vérifiés le 5 décembre 2026 sur site et sur Supabase.
+
+Dernière revue Comptes fournisseurs : [41 — échéances et lignes sans ressaisie](41-comptes-fournisseurs-sans-ressaisie.md), livrée le 5 décembre 2026 sur les interfaces locales sur site et connectée à Supabase ; schéma V203 inchangé. Le manuel intégré `/docs` et le [guide utilisateur Markdown](../../public/docs/user-guide.md) sont actualisés pour ces deux modules.
+
 Dernière revue Stocks : [39 — catalogue, parcours et références](39-stocks-catalogue-parcours-et-references.md), le 30 novembre 2026. V166 est déployée localement ; des écarts fonctionnels supplémentaires restent à corriger avant déclaration de stabilité. Les constats et résultats des livrables antérieurs restent datés de leurs propres revues.
 
 | # | Fichier | Contenu |
@@ -60,6 +64,8 @@ Dernière revue Stocks : [39 — catalogue, parcours et références](39-stocks-
 | 28 | [28-bilan-lots-et-ecarts.md](28-bilan-lots-et-ecarts.md) | Bilan vérifié : lots du plan, écarts G-01 à G-51, standard des modules ; ordre de la suite |
 | 38 | [38-stocks-stabilisation.md](38-stocks-stabilisation.md) | V166 : intégrité des stocks, coûts, clôtures historiques, preuves techniques et déploiement local |
 | 39 | [39-stocks-catalogue-parcours-et-references.md](39-stocks-catalogue-parcours-et-references.md) | Audit complémentaire Stocks : écarts du catalogue/import/ventes, références SAP/Sage/Odoo, prix MVP retenus, cible CRUD/panneaux/actions groupées/mobile et recette à exécuter |
+| 40 | [40-immobilisations-fiabilite-et-acquisitions.md](40-immobilisations-fiabilite-et-acquisitions.md) | Immobilisations V200–V203 : sources AP, comptes, localisations, suivi mensuel/annuel, responsive, preuves et limites |
+| 41 | [41-comptes-fournisseurs-sans-ressaisie.md](41-comptes-fournisseurs-sans-ressaisie.md) | Comptes fournisseurs : échéance héritée, reprise des lignes reçues, saisies conservées, recette et déploiement sans migration |
 
 ## Synthèse pour la direction
 

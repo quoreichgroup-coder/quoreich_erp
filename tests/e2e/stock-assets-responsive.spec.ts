@@ -27,12 +27,12 @@ test.beforeEach(async ({ page }) => {
   }))));
   await page.route("**/rest/v1/items?*", paged([{ id: "item-1", code: "ART-001", name: article, quantity_on_hand: 20, average_cost: 100, item_type: "stock" }]));
   await page.route("**/rest/v1/warehouses?*", paged([1, 2].map(i => ({ id: `wh-${i}`, code: `DP-0${i}`, name: `Dépôt ${i}` }))));
-  await page.route("**/rest/v1/assets?*", r => r.fulfill({ json: Array.from({ length: 17 }, (_, i) => ({
+  await page.route("**/rest/v1/assets?*", paged(Array.from({ length: 17 }, (_, i) => ({
     id: `asset-${i + 1}`, asset_code: `FA-MOBILE-${String(i + 1).padStart(3, "0")}`, name: `${article} ${i + 1}`,
     acquisition_date: today(), acquisition_cost: 987654 + i,
-  })) }));
-  await page.route("**/rest/v1/depreciation_entries?*", r => r.fulfill({ json: [{ id: "DEP00001-1", period_date: today(), amount: 12345, journal_entry_id: "entry-1", asset: { name: article } }] }));
-  await page.route("**/rest/v1/asset_disposals?*", r => r.fulfill({ json: [{ id: "DIS00001-1", asset_id: "asset-1", disposal_date: today(), sale_price: 100000, journal_entry_id: "entry-2" }] }));
+  }))));
+  await page.route("**/rest/v1/depreciation_entries?*", paged([{ id: "DEP00001-1", period_date: today(), amount: 12345, journal_entry_id: "entry-1", asset: { name: article } }]));
+  await page.route("**/rest/v1/asset_disposals?*", paged([{ id: "DIS00001-1", asset_id: "asset-1", disposal_date: today(), sale_price: 100000, journal_entry_id: "entry-2" }]));
 });
 
 const table = (page: Page) => page.getByRole("tabpanel").locator("table").first();
@@ -175,6 +175,39 @@ test("la contre-passation demande un motif, permet de corriger une erreur et res
   await expect(dialog).toBeHidden();
   await expect(trigger).toBeFocused();
   expect(reasons).toEqual(["Correction du calcul validée", "Correction du calcul validée"]);
+});
+
+test("la création depuis une facture reprend les valeurs sans ressaisie sur mobile", async ({ page }, info) => {
+  const writes: unknown[] = [];
+  await page.route("**/rest/v1/assets?*", paged([]));
+  await page.route("**/rest/v1/asset_categories?*", paged([{
+    id: "category-source", name: "Matériel informatique", useful_life_years: 4,
+    depreciation_method: "declining_balance", gl_asset_account_id: "account-2441",
+  }]));
+  await page.route("**/rest/v1/rpc/list_asset_acquisition_sources", r => r.fulfill({ json: [{
+    line_id: "line-source", invoice_id: "invoice-source", invoice_number: "FF-2026-0123",
+    invoice_date: today(), supplier_name: "Fournisseur de démonstration", line_no: 1,
+    description: "Ordinateurs de bureau", quantity: 2, account_id: "account-2441", account_code: "2441",
+    acquisition_cost: 54000.25, currency: "XOF",
+  }] }));
+  await page.route("**/rest/v1/rpc/create_asset_from_ap_line", r => {
+    writes.push(r.request().postDataJSON());
+    return r.fulfill({ json: { id: "asset-created", asset_code: "IMM-000001" } });
+  });
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.goto("/assets/master-data");
+  await page.getByRole("button", { name: "Depuis une facture fournisseur" }).click();
+  const dialog = page.getByRole("dialog", { name: "Créer depuis une facture fournisseur" });
+  await dialog.getByLabel("Ligne de facture").selectOption("line-source");
+  await expect(dialog.getByLabel("Catégorie", { exact: true })).toHaveValue("category-source");
+  await expect(dialog.getByText(/54\s*000,25\s*XOF/)).toBeVisible();
+  await expect(dialog.getByLabel("Date de mise en service")).toHaveValue(today());
+  expect(await dialog.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
+  await page.screenshot({ path: info.outputPath("acquisition-depuis-facture-mobile.png"), fullPage: true });
+  await dialog.getByRole("button", { name: "Créer l’immobilisation", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText("Immobilisation IMM-000001 créée", { exact: true })).toBeVisible();
+  expect(writes).toEqual([{ _line: "line-source", _category: "category-source", _in_service_date: today() }]);
 });
 
 test("les listes vides n’affichent aucune fausse sélection de ligne", async ({ page }) => {

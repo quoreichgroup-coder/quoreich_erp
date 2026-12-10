@@ -141,6 +141,18 @@ class StocksCrmAssetsApiIT {
     assertThat(a.get("net_book_value").asDouble()).as("VNC calculée par la base").isEqualTo(600000.0);
     mvc.perform(get("/api/v1/assets").with(as(ADMIN))).andExpect(status().isOk()).andExpect(jsonPath("$[?(@.asset_code == 'IMM-API')].category.name").value("Matériel API"));
     mvc.perform(get("/api/v1/assets/register").with(as(ADMIN))).andExpect(status().isOk());
+    envoyer("/api/v1/assets/actions/set_asset_location", "{\"_asset\":\"" + a.get("id").asString()
+        + "\",\"_location\":\"Atelier API\",\"_expected_tenant\":\"" + A + "\"}", 200);
+    mvc.perform(get("/api/v1/assets/locations").with(as(ADMIN))).andExpect(status().isOk())
+        .andExpect(jsonPath("$.tenant_id").value(A)).andExpect(jsonPath("$.locations").isArray());
+    mvc.perform(get("/api/v1/assets/kpis").with(as(ADMIN))).andExpect(status().isOk())
+        .andExpect(jsonPath("$.active_count").value(1)).andExpect(jsonPath("$.net_book_value").value(600000));
+    mvc.perform(get("/api/v1/assets/" + a.get("id").asString() + "/depreciation-plan").with(as(ADMIN)))
+        .andExpect(status().isOk()).andExpect(jsonPath("$[0].origin").value("forecast"));
+    mvc.perform(get("/api/v1/assets/" + a.get("id").asString() + "/depreciation-plan").with(as(PostgresFixture.BETA_USER)))
+        .andExpect(status().isForbidden());
+    mvc.perform(get("/api/v1/assets/reporting?from=2040-01-01&to=2040-01-31").with(as(ADMIN)))
+        .andExpect(status().isOk()).andExpect(jsonPath("$[0].month").value("2040-01"));
     mvc.perform(put("/api/v1/assets/settings").with(as(ADMIN)).contentType(MediaType.APPLICATION_JSON).content("{\"first_month_prorata\":false}"))
         .andExpect(status().isOk()).andExpect(jsonPath("$.first_month_prorata").value(false));
   }

@@ -1,5 +1,7 @@
 # 28 — Bilan : lots du plan, écarts de l'analyse ERP, standard des modules
 
+Compléments vérifiés le 5 décembre 2026 : [Immobilisations V200–V203](40-immobilisations-fiabilite-et-acquisitions.md) et [Comptes fournisseurs sans ressaisie](41-comptes-fournisseurs-sans-ressaisie.md), livrés sur les deux interfaces locales, dont celle connectée à Supabase. Ils actualisent ces périmètres ; les tableaux ci-dessous restent le bilan daté du 20 novembre, sans nouvelle clôture des autres modules ni déploiement VPS annoncé.
+
 Actualisation au 20 novembre 2026 : état des implémentations vérifié dans le code et les migrations ; nuage vérifié à V140
 (124 empreintes, parcours 104–106). Les constats historiques des autres rapports ne valent pas un nouvel état de recette.
 Références : `docs/PLAN-BASCULE-JAVA.md` §6 (lots), `02-analyse-des-ecarts.md` (G-01 à G-51),

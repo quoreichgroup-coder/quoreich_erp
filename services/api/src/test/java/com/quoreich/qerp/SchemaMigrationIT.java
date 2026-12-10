@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "180";
+  private static final String DERNIERE_MIGRATION = "203";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -291,6 +291,7 @@ class SchemaMigrationIT {
           "budget_revisions",
           // V75 — immobilisations.
           "asset_settings",
+          "asset_acquisition_events",
           "depreciation_runs",
           // V77 — imputation analytique des pièces d'achat.
           "purchase_requisition_analytics",
@@ -656,6 +657,25 @@ class SchemaMigrationIT {
           "guard_asset",
           "refresh_asset_depreciation",
           "asset_depreciation_amount",
+          "get_asset_depreciation_plan",
+          "get_asset_reporting",
+          "prepare_asset_insert",
+          "guard_asset_acquisition",
+          "guard_asset_acquisition_category",
+          "require_asset_acquisition_access",
+          "asset_acquisition_candidates",
+          "list_asset_acquisition_sources",
+          "list_asset_locations",
+          "set_asset_location",
+          "guard_asset_location",
+          "create_asset_from_ap_line",
+          "cancel_asset_acquisition",
+          "guard_asset_acquisition_journal",
+          "guard_asset_acquisition_transfer_reversal",
+          "record_asset_acquisition_depreciation",
+          "guard_asset_acquisition_invoice_line",
+          "lock_asset_attachment_target",
+          "asset_source_posting",
           "run_depreciation",
           "reverse_last_depreciation",
           "dispose_asset",
@@ -932,6 +952,7 @@ class SchemaMigrationIT {
           "depreciation_runs/Lecture société",
           "depreciation_entries/Lecture société",
           "asset_disposals/Lecture société",
+          "asset_acquisition_events/asset_acquisition_events_read",
           // V77 — imputation analytique des pièces d'achat.
           "purchase_requisition_analytics/Lecture société",
           "purchase_requisition_analytics/Écriture avec la pièce",
@@ -1143,6 +1164,15 @@ class SchemaMigrationIT {
           // V75 — immobilisations.
           "asset_categories/trg_guard_asset_category",
           "assets/trg_guard_asset",
+          "assets/trg_asset_prepare_insert",
+          "assets/trg_asset_guard_acquisition",
+          "assets/trg_asset_location_guard",
+          "asset_categories/trg_asset_acquisition_category",
+          "journal_entries/trg_asset_acquisition_journal",
+          "gl_transfer_links/trg_asset_acquisition_transfer_reversal",
+          "depreciation_entries/trg_record_asset_acquisition_depreciation",
+          "ap_invoice_lines/trg_asset_acquisition_invoice_line",
+          "document_attachments/trg_lock_asset_attachment_target",
           // V77.
           "purchase_requisition_analytics/trg_guard_document_analytics",
           "purchase_order_analytics/trg_guard_document_analytics",
@@ -1468,6 +1498,20 @@ class SchemaMigrationIT {
 
     assertThat(jdbc.queryForObject("SELECT current_user", String.class))
         .isEqualTo(PostgresFixture.API_USER);
+  }
+
+  /** Relation nécessaire à l'imbrication PostgREST de la pièce d'une cession. */
+  @Test
+  @DisplayName("la lecture REST des cessions retrouve leur pièce comptable")
+  void lesCessionsExposentUneRelationComptableValidee() {
+    assertThat(compter("""
+        SELECT count(*) FROM pg_constraint c
+        JOIN pg_attribute a ON a.attrelid=c.conrelid AND a.attnum=ANY(c.conkey)
+        WHERE c.contype='f' AND c.convalidated
+          AND c.conrelid='public.asset_disposals'::regclass
+          AND c.confrelid='public.journal_entries'::regclass
+          AND a.attname='journal_entry_id'
+        """)).isEqualTo(1);
   }
 
   /** Liste de noms, dans l'ordre du serveur, pour que l'écart affiché soit lisible. */

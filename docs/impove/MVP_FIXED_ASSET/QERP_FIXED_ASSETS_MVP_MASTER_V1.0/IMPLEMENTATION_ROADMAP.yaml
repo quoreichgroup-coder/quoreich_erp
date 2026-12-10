@@ -1,0 +1,101 @@
+- wave: W0
+  name: Audit & baseline
+  lots:
+  - FA-BL-001
+  - FA-BL-002
+  - FA-BL-003
+  - FA-BL-004
+  - FA-BL-005
+  - FA-BL-006
+  - FA-BL-007
+  - FA-BL-008
+  entry: Autorisations MASTER applicables et dépendances vérifiées
+  exit: Preuves revues et acceptées
+- wave: W1
+  name: Core & sécurité
+  lots:
+  - FA-BL-009
+  - FA-BL-010
+  - FA-BL-011
+  - FA-BL-012
+  - FA-BL-013
+  - FA-BL-014
+  - FA-BL-015
+  entry: Autorisations MASTER applicables et dépendances vérifiées
+  exit: Preuves revues et acceptées
+- wave: W2
+  name: Acquisition reprise AUC
+  lots:
+  - FA-BL-016
+  - FA-BL-017
+  - FA-BL-018
+  - FA-BL-019
+  - FA-BL-020
+  - FA-BL-021
+  - FA-BL-022
+  - FA-BL-023
+  entry: Autorisations MASTER applicables et dépendances vérifiées
+  exit: Preuves revues et acceptées
+- wave: W3
+  name: Amortissement valorisation
+  lots:
+  - FA-BL-024
+  - FA-BL-025
+  - FA-BL-026
+  - FA-BL-027
+  - FA-BL-028
+  - FA-BL-029
+  - FA-BL-030
+  entry: Autorisations MASTER applicables et dépendances vérifiées
+  exit: Preuves revues et acceptées
+- wave: W4
+  name: Inventaire sorties
+  lots:
+  - FA-BL-031
+  - FA-BL-032
+  - FA-BL-033
+  - FA-BL-034
+  - FA-BL-035
+  - FA-BL-036
+  - FA-BL-037
+  entry: Autorisations MASTER applicables et dépendances vérifiées
+  exit: Preuves revues et acceptées
+- wave: W5
+  name: Comptabilité intégrations
+  lots:
+  - FA-BL-038
+  - FA-BL-039
+  - FA-BL-040
+  - FA-BL-041
+  - FA-BL-042
+  - FA-BL-043
+  - FA-BL-044
+  entry: Autorisations MASTER applicables et dépendances vérifiées
+  exit: Preuves revues et acceptées
+- wave: W6
+  name: UI performance
+  lots:
+  - FA-BL-045
+  - FA-BL-046
+  - FA-BL-047
+  - FA-BL-048
+  - FA-BL-049
+  - FA-BL-050
+  - FA-BL-051
+  entry: Autorisations MASTER applicables et dépendances vérifiées
+  exit: Preuves revues et acceptées
+- wave: W7
+  name: Qualification
+  lots:
+  - FA-BL-052
+  - FA-BL-053
+  - FA-BL-054
+  - FA-BL-055
+  - FA-BL-056
+  - FA-BL-057
+  - FA-BL-058
+  - FA-BL-059
+  - FA-BL-060
+  entry: Autorisations MASTER applicables et dépendances vérifiées
+  exit: Preuves revues et acceptées
+

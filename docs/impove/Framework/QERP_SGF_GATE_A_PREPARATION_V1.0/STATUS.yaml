@@ -1,0 +1,8 @@
+gateA: PENDING
+gateB: NOT_ASSESSED
+exec000: NOT_AUTHORIZED
+exec001: NOT_AUTHORIZED
+merge: NOT_AUTHORIZED
+production: NOT_AUTHORIZED
+submission: DRAFT
+repository_audit: NOT_RUN

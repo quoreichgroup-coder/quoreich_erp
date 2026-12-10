@@ -1,0 +1,229 @@
+# D-SGF-011 — Option C approuvée
+
+09 décembre 2026, observations : Aucune.
+
+- SGF-11-C001 : Préserver tous les programmes QERP existants identifiés.
+- SGF-11-C002 : Préserver leurs noms et versions historiques.
+- SGF-11-C003 : Préserver les archives originales.
+- SGF-11-C004 : Préserver les décisions approuvées.
+- SGF-11-C005 : Préserver les formulations originales des conditions.
+- SGF-11-C006 : Préserver les réserves et observations.
+- SGF-11-C007 : Préserver les références documentaires.
+- SGF-11-C008 : Préserver les historiques de validation.
+- SGF-11-C009 : Interdire les remplacements silencieux.
+- SGF-11-C010 : Vérifier l'intégrité des sources conservées.
+- SGF-11-C011 : Constituer un registre global des programmes.
+- SGF-11-C012 : Inventorier les fichiers disponibles.
+- SGF-11-C013 : Identifier les archives associées.
+- SGF-11-C014 : Identifier les sources conversationnelles pertinentes.
+- SGF-11-C015 : Identifier les références aux dépôts.
+- SGF-11-C016 : Distinguer originaux, synthèses et documents dérivés.
+- SGF-11-C017 : Identifier les sources manquantes.
+- SGF-11-C018 : Documenter la provenance de chaque source.
+- SGF-11-C019 : Vérifier les versions disponibles.
+- SGF-11-C020 : Interdire la reconstruction fictive des documents absents.
+- SGF-11-C021 : Appliquer les décisions de D-SGF-002.
+- SGF-11-C022 : Préserver MASTER-01 à MASTER-14.
+- SGF-11-C023 : Préserver les décisions stratégiques historiques.
+- SGF-11-C024 : Vérifier les conditions MASTER originales.
+- SGF-11-C025 : Préserver EXEC-000 et EXEC-001.
+- SGF-11-C026 : Préserver les références aux epics MASTER.
+- SGF-11-C027 : Réconcilier les backlogs historiques.
+- SGF-11-C028 : Identifier les écarts de comptage documentaire.
+- SGF-11-C029 : Maintenir l'autorité normative MASTER applicable.
+- SGF-11-C030 : Soumettre les contradictions MASTER à arbitrage.
+- SGF-11-C031 : Récupérer les versions originales de la Strategic Vision.
+- SGF-11-C032 : Préserver les décisions D-VIS approuvées.
+- SGF-11-C033 : Identifier les arbitrages encore ouverts.
+- SGF-11-C034 : Réconcilier les horizons stratégiques.
+- SGF-11-C035 : Distinguer objectifs et engagements validés.
+- SGF-11-C036 : Réconcilier les orientations AI-Ready.
+- SGF-11-C037 : Réconcilier les offres et éditions QERP.
+- SGF-11-C038 : Préserver les conditions de développement commercial.
+- SGF-11-C039 : Réconcilier la roadmap avec MASTER.
+- SGF-11-C040 : Interdire de déclarer la vision définitivement clôturée sans preuve.
+- SGF-11-C041 : Récupérer le package Production original.
+- SGF-11-C042 : Préserver STR-PRD-01 à STR-PRD-16.
+- SGF-11-C043 : Vérifier les 1 435 conditions recensées.
+- SGF-11-C044 : Préserver les réserves Production.
+- SGF-11-C045 : Réconcilier le Production Blueprint.
+- SGF-11-C046 : Préserver les arbitrages MVP approuvés.
+- SGF-11-C047 : Réconcilier Production avec EP-056.
+- SGF-11-C048 : Réconcilier ses capacités industrielles partagées.
+- SGF-11-C049 : Vérifier la divergence historique REC-PRD-011.
+- SGF-11-C050 : Interdire toute autorisation d'implémentation déduite de la clôture stratégique.
+- SGF-11-C051 : Préserver le package EAM V2.0.
+- SGF-11-C052 : Préserver D-EAM-001 à D-EAM-014.
+- SGF-11-C053 : Vérifier les 800 conditions recensées.
+- SGF-11-C054 : Préserver les réserves techniques EAM.
+- SGF-11-C055 : Préserver les dossiers EAM-EXEC existants.
+- SGF-11-C056 : Réconcilier les dossiers de préparation Gate A.
+- SGF-11-C057 : Réconcilier EAM avec EP-054.
+- SGF-11-C058 : Préserver les propositions MVP sans modifier leur statut.
+- SGF-11-C059 : Vérifier les preuves d'audit historiques.
+- SGF-11-C060 : Interdire de présenter le package préparatoire comme baseline d'exécution autorisée.
+- SGF-11-C061 : Récupérer les documents Downtime originaux.
+- SGF-11-C062 : Identifier les décisions Downtime approuvées.
+- SGF-11-C063 : Préserver leurs identifiants.
+- SGF-11-C064 : Vérifier les définitions métier des arrêts.
+- SGF-11-C065 : Réconcilier les classifications temporelles.
+- SGF-11-C066 : Réconcilier les indicateurs industriels applicables.
+- SGF-11-C067 : Préserver la propriété métier des arrêts réels.
+- SGF-11-C068 : Réconcilier Downtime avec EP-055.
+- SGF-11-C069 : Vérifier les intégrations EAM et Production.
+- SGF-11-C070 : Interdire l'invention des décisions Downtime manquantes.
+- SGF-11-C071 : Récupérer les spécifications RH & Paie historiques.
+- SGF-11-C072 : Préserver les décisions fonctionnelles approuvées.
+- SGF-11-C073 : Identifier les arbitrages HRP encore ouverts.
+- SGF-11-C074 : Préserver l'orientation d'amélioration de l'existant.
+- SGF-11-C075 : Réconcilier les constats d'audit avec les preuves disponibles.
+- SGF-11-C076 : Réconcilier le moteur de calcul existant.
+- SGF-11-C077 : Préserver les exigences réglementaires applicables.
+- SGF-11-C078 : Distinguer références Sage et exigences QERP approuvées.
+- SGF-11-C079 : Réconcilier le périmètre MVP RH & Paie.
+- SGF-11-C080 : Interdire les refontes non justifiées et non autorisées.
+- SGF-11-C081 : Réconcilier les décisions DRC.
+- SGF-11-C082 : Réconcilier les décisions I18N.
+- SGF-11-C083 : Réconcilier les exigences QMRC.
+- SGF-11-C084 : Récupérer les mises à jour APP MANAGEMENTS.
+- SGF-11-C085 : Réconcilier le Design System QERP.
+- SGF-11-C086 : Réconcilier Configurable UX.
+- SGF-11-C087 : Réconcilier Protected Core.
+- SGF-11-C088 : Réconcilier IAM et les politiques de sécurité.
+- SGF-11-C089 : Réconcilier QERP-IM et la gestion des exigences.
+- SGF-11-C090 : Identifier les autres programmes transversaux sur preuves.
+- SGF-11-C091 : Préserver les identifiants de programmes.
+- SGF-11-C092 : Préserver les identifiants de décisions.
+- SGF-11-C093 : Préserver les identifiants de conditions.
+- SGF-11-C094 : Préserver les identifiants de réserves.
+- SGF-11-C095 : Préserver les références aux epics.
+- SGF-11-C096 : Préserver les références aux backlogs.
+- SGF-11-C097 : Détecter les collisions d'identifiants.
+- SGF-11-C098 : Utiliser des références qualifiées par programme si nécessaire.
+- SGF-11-C099 : Maintenir les alias historiques approuvés.
+- SGF-11-C100 : Interdire la renumérotation destructive des ressources existantes.
+- SGF-11-C101 : Appliquer l'architecture documentaire de D-SGF-003.
+- SGF-11-C102 : Appliquer le métamodèle de D-SGF-006.
+- SGF-11-C103 : Normaliser les métadonnées sans altérer les sources.
+- SGF-11-C104 : Préserver les formats originaux.
+- SGF-11-C105 : Identifier les documents normatifs.
+- SGF-11-C106 : Identifier les documents informatifs.
+- SGF-11-C107 : Identifier les documents candidats.
+- SGF-11-C108 : Identifier les documents obsolètes.
+- SGF-11-C109 : Préserver les liens entre versions.
+- SGF-11-C110 : Générer des index reproductibles.
+- SGF-11-C111 : Appliquer une déduplication non destructive.
+- SGF-11-C112 : Identifier les doublons exacts.
+- SGF-11-C113 : Identifier les équivalences sémantiques candidates.
+- SGF-11-C114 : Identifier les recouvrements partiels.
+- SGF-11-C115 : Identifier les spécialisations métier.
+- SGF-11-C116 : Identifier les extensions de périmètre.
+- SGF-11-C117 : Préserver toutes les références sources.
+- SGF-11-C118 : Soumettre les correspondances ambiguës à revue.
+- SGF-11-C119 : Distinguer conditions originales et exigences opérationnelles uniques.
+- SGF-11-C120 : Interdire la suppression d'une condition approuvée au motif de sa redondance.
+- SGF-11-C121 : Constituer un registre global des contradictions.
+- SGF-11-C122 : Identifier les sources contradictoires.
+- SGF-11-C123 : Identifier leurs versions et autorités.
+- SGF-11-C124 : Classifier la nature du conflit.
+- SGF-11-C125 : Évaluer son impact documentaire et opérationnel.
+- SGF-11-C126 : Identifier les décisions nécessaires.
+- SGF-11-C127 : Préserver les formulations contradictoires originales.
+- SGF-11-C128 : Bloquer les opérations dépendant de conflits critiques non résolus.
+- SGF-11-C129 : Enregistrer les arbitrages humains et leurs preuves.
+- SGF-11-C130 : Interdire la résolution silencieuse des contradictions par un agent IA.
+- SGF-11-C131 : Réconcilier les frontières Production, EAM et Downtime.
+- SGF-11-C132 : Réconcilier le référentiel industriel commun EP-053.
+- SGF-11-C133 : Identifier les propriétaires des données.
+- SGF-11-C134 : Réconcilier les contrats intermodules.
+- SGF-11-C135 : Réconcilier les calendriers et capacités.
+- SGF-11-C136 : Réconcilier les capacités de planification IPW.
+- SGF-11-C137 : Réconcilier les dépendances avec le Core ERP.
+- SGF-11-C138 : Identifier les duplications transactionnelles potentielles.
+- SGF-11-C139 : Préserver les moteurs métier spécialisés.
+- SGF-11-C140 : Appliquer les principes Reuse First approuvés.
+- SGF-11-C141 : Identifier les périmètres MVP historiques.
+- SGF-11-C142 : Préserver leurs décisions de validation.
+- SGF-11-C143 : Distinguer priorités locales et globales.
+- SGF-11-C144 : Réconcilier les dépendances entre MVP.
+- SGF-11-C145 : Identifier les fonctionnalités différées.
+- SGF-11-C146 : Préserver les justifications de report.
+- SGF-11-C147 : Identifier les prérequis transversaux.
+- SGF-11-C148 : Réconcilier les jalons avec la roadmap MASTER.
+- SGF-11-C149 : Distinguer estimations et engagements approuvés.
+- SGF-11-C150 : Interdire la transformation automatique d'une priorité en tâche autorisée.
+- SGF-11-C151 : Préserver les définitions originales de Gate A et Gate B.
+- SGF-11-C152 : Préserver leurs statuts historiques.
+- SGF-11-C153 : Vérifier les autorisations courantes sur preuves.
+- SGF-11-C154 : Identifier les périmètres associés.
+- SGF-11-C155 : Identifier les versions de baselines associées.
+- SGF-11-C156 : Préserver les autorisations limitées distinctes.
+- SGF-11-C157 : Vérifier les divergences entre registres d'autorisation.
+- SGF-11-C158 : Interdire le transfert implicite d'autorisations entre programmes.
+- SGF-11-C159 : Interdire l'ouverture des Gates par réconciliation documentaire.
+- SGF-11-C160 : Maintenir les restrictions EXEC-000, EXEC-001, release et déploiement.
+- SGF-11-C161 : Inventorier les baselines historiques.
+- SGF-11-C162 : Préserver leurs versions et empreintes disponibles.
+- SGF-11-C163 : Distinguer baselines candidates et autorisées.
+- SGF-11-C164 : Identifier les preuves associées.
+- SGF-11-C165 : Vérifier la provenance des preuves.
+- SGF-11-C166 : Identifier les preuves manquantes.
+- SGF-11-C167 : Identifier les preuves devenues obsolètes.
+- SGF-11-C168 : Préserver les références aux révisions de code.
+- SGF-11-C169 : Distinguer constats historiques et état courant vérifié.
+- SGF-11-C170 : Interdire les déclarations de conformité non démontrées.
+- SGF-11-C171 : Utiliser le Reconciliation Engine de D-SGF-009.
+- SGF-11-C172 : Permettre les imports reproductibles.
+- SGF-11-C173 : Prévenir les doublons lors des réimports.
+- SGF-11-C174 : Vérifier les empreintes des sources.
+- SGF-11-C175 : Générer les matrices de correspondance.
+- SGF-11-C176 : Générer les rapports de couverture documentaire.
+- SGF-11-C177 : Signaler les conflits et lacunes.
+- SGF-11-C178 : Prévoir une simulation avant intégration.
+- SGF-11-C179 : Soumettre les modifications normatives aux contrôles SGF-10.
+- SGF-11-C180 : Interdire la validation autonome des rapprochements ambigus.
+- SGF-11-C181 : Définir une matrice de migration par programme.
+- SGF-11-C182 : Préserver les archives avant migration.
+- SGF-11-C183 : Identifier les emplacements documentaires cibles.
+- SGF-11-C184 : Maintenir les correspondances entre anciens et nouveaux chemins.
+- SGF-11-C185 : Préserver les références canoniques existantes.
+- SGF-11-C186 : Vérifier les liens après migration.
+- SGF-11-C187 : Vérifier la conservation des décisions et conditions.
+- SGF-11-C188 : Prévoir un mécanisme de retour arrière documentaire.
+- SGF-11-C189 : Soumettre les intégrations normatives à validation.
+- SGF-11-C190 : Interdire les migrations non couvertes par les autorisations applicables.
+- SGF-11-C191 : Définir des critères de réconciliation par programme.
+- SGF-11-C192 : Vérifier les comptages contre les sources disponibles.
+- SGF-11-C193 : Vérifier la fidélité des formulations récupérées.
+- SGF-11-C194 : Vérifier les correspondances canoniques.
+- SGF-11-C195 : Identifier les lacunes résiduelles.
+- SGF-11-C196 : Préserver les travaux en cours sans réinitialisation systématique.
+- SGF-11-C197 : Prévoir la réconciliation continue des nouveaux arbitrages.
+- SGF-11-C198 : Soumettre les packages consolidés à revue indépendante.
+- SGF-11-C199 : Produire un rapport global de réconciliation vérifiable.
+- SGF-11-C200 : Interdire toute déclaration de réconciliation exhaustive ou d'autorisation d'exécution sans preuves suffisantes.
+- SGF-11-RT001 : Les sources MASTER originales restent partiellement récupérées.
+- SGF-11-RT002 : Les 341 conditions stratégiques MASTER doivent être vérifiées contre les originaux.
+- SGF-11-RT003 : Les formulations manquantes parmi les 420 conditions MASTER recensées doivent être recherchées.
+- SGF-11-RT004 : Le nombre distinct de conditions MASTER-02 reste à établir.
+- SGF-11-RT005 : L'écart de comptage MASTER-10 reste à vérifier.
+- SGF-11-RT006 : Le conflit DRC-ADDENDUM-005 reste à arbitrer.
+- SGF-11-RT007 : Les sources intégrales de la Strategic Vision restent à récupérer.
+- SGF-11-RT008 : Le package Production intégral reste à récupérer.
+- SGF-11-RT009 : Les 1 435 conditions Production restent à certifier.
+- SGF-11-RT010 : La divergence REC-PRD-011 reste à vérifier contre sa source originale.
+- SGF-11-RT011 : La fidélité intégrale des 800 conditions EAM reste à certifier.
+- SGF-11-RT012 : Les sources originales Downtime restent à récupérer.
+- SGF-11-RT013 : Les décisions RH & Paie et leurs versions restent à inventorier exhaustivement.
+- SGF-11-RT014 : Le statut des arbitrages HRP doit être vérifié.
+- SGF-11-RT015 : Les mises à jour APP MANAGEMENTS restent à récupérer intégralement.
+- SGF-11-RT016 : Les décisions I18N et l'autorisation limitée du POC doivent être vérifiées.
+- SGF-11-RT017 : Les documents QMRC originaux restent à réconcilier.
+- SGF-11-RT018 : Les autres programmes existants restent à identifier.
+- SGF-11-RT019 : Les propriétaires réels des ressources documentaires doivent être confirmés.
+- SGF-11-RT020 : Les correspondances entre exigences communes restent à valider.
+- SGF-11-RT021 : L'état courant des dépôts applicatifs n'a pas été vérifié dans ce chantier.
+- SGF-11-RT022 : La stratégie définitive de migration documentaire reste à consolider.
+- SGF-11-RT023 : Les schémas des registres de réconciliation doivent être alignés sur SGF-06.
+- SGF-11-RT024 : Le Reconciliation Engine reste à implémenter et tester après autorisation.
+- SGF-11-RT025 : La validation de D-SGF-011 ne clôture pas EXEC-000 et n'ouvre ni Gate A ni Gate B.
