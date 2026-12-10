@@ -20,7 +20,7 @@ export type MaintenanceWriteAction =
   | "commission" | "decommission" | "install" | "dismantle" | "cancel_measurement"
   // V231 / V232 : gammes et contrôles de fin d'intervention.
   | "save_task_list" | "release_task_list" | "new_task_list_revision" | "apply_task_list" | "record_checks"
-  | "save_class" | "save_characteristic" | "save_shutdown" | "group_shutdown" | "save_calendar";
+  | "save_class" | "save_characteristic" | "save_shutdown" | "group_shutdown" | "save_calendar" | "create_baseline";
 
 /** Valeur d'un champ date-heure local (« 2026-12-10T08:30 ») pour un instant ISO ; vide si absent. */
 export function toLocalInput(iso: string | null | undefined): string {
@@ -31,7 +31,7 @@ export function toLocalInput(iso: string | null | undefined): string {
 }
 export type MaintenanceReadAction = "read_setup" | "read_notifications" | "read_orders" | "read_order" | "read_equipment"
   | "read_engineering" | "read_preventive" | "read_simulation" | "read_planning" | "read_costs" | "read_reliability" | "read_kpis"
-  | "read_equipment_detail" | "read_measurements";
+  | "read_equipment_detail" | "read_measurements" | "read_baseline";
 
 export interface MaintenanceLocation { id: string; code: string; name: string; parent_id: string | null; active: boolean; version: number }
 export interface MaintenanceReference { id: string; kind: ReferenceKind; code: string; label: string; active: boolean; version: number }
@@ -311,7 +311,25 @@ export interface MaintenanceConflict {
 export interface MaintenancePlanning {
   from: string; to: string; orders: MaintenancePlanningOrder[]; conflicts: MaintenanceConflict[];
   work_centers: { work_center_id: string; code: string; name: string; days: { day: string; capacity: number; load: number }[] }[];
-  shutdowns?: MaintenanceShutdown[]; calendars?: MaintenanceCalendar[];
+  shutdowns?: MaintenanceShutdown[]; calendars?: MaintenanceCalendar[]; baselines?: MaintenanceBaseline[];
+}
+export interface MaintenanceBaseline {
+  id: string; name: string; period_from: string; period_to: string; created_by_name: string; created_at: string; orders: number;
+}
+export interface MaintenanceBaselineItem {
+  work_order_id: string; number: string; baseline_start: string | null; baseline_end: string | null; baseline_hours: number;
+  current_start: string | null; current_end: string | null; current_status: OrderStatus; shift_days: number | null;
+}
+export interface MaintenanceBaselineDetail {
+  baseline: Omit<MaintenanceBaseline, "orders">; items: MaintenanceBaselineItem[]; added: { number: string; planned_start: string }[];
+}
+
+/** Écart d'un ordre à la référence : « +3 j », « −2 j », « à l'heure », ou l'état qui l'a sorti du planning. */
+export function baselineShift(item: MaintenanceBaselineItem): string {
+  if (item.current_status === "cancelled") return "annulé";
+  if (item.current_start === null || item.shift_days === null) return "retiré du planning";
+  if (item.shift_days === 0) return "à la date";
+  return `${item.shift_days > 0 ? "+" : "−"}${Math.abs(item.shift_days)} j`;
 }
 
 export interface MaintenanceCosts {

@@ -1,0 +1,95 @@
+import { test, expect, type Page } from "@playwright/test";
+import { identifiants, RUN, SUR_SITE, surveiller, verifierSocieteE2E } from "./outils";
+
+/*
+ * Maintenance V233 (module « en développement ») : référence de planning figée, ordre replanifié avec un motif, puis
+ * comparaison (écart de +3 jours sur l'ordre, ordre ajouté après la référence).
+ * Parcours sur site seulement (V233 n'est pas déployée dans le nuage).
+ */
+test.skip(!identifiants(), "identifiants du compte de test absents");
+test.skip(!SUR_SITE, "V233 n'est pas déployée dans le nuage : parcours sur site seulement");
+
+const toast = (page: Page, text: string | RegExp) => page.locator("[data-sonner-toast]").filter({ hasText: text });
+const jour = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+
+test("maintenance : référence de planning et écarts", async ({ page }, testInfo) => {
+  const obs = surveiller(page);
+  const equipement = `Compresseur à vis ${RUN}`, objet = `Révision compresseur ${RUN}`, ajout = `Fuite d'air ${RUN}`;
+  const motif = `Atelier occupé ${RUN}`, reference = `Planning du mois ${RUN}`;
+
+  obs.etape("équipement et motif de report");
+  await page.goto("/");
+  await verifierSocieteE2E(page);
+  await page.goto("/inventory/transactions?tab=equipment");
+  await page.getByRole("tab", { name: "Équipements" }).click();
+  await page.getByRole("button", { name: "Nouvel équipement" }).click();
+  let d = page.getByRole("dialog");
+  await d.getByLabel("Désignation").fill(equipement);
+  await d.getByLabel("Origine").click();
+  await page.getByRole("option", { name: "Parc administratif" }).click();
+  await d.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(d).toBeHidden();
+  await page.goto("/maintenance/master-data");
+  await page.locator("tr").filter({ hasText: equipement }).getByRole("button", { name: "Décrire" }).click();
+  d = page.getByRole("dialog");
+  await d.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(d).toBeHidden();
+  await page.goto("/maintenance/settings");
+  await page.getByLabel("Type").selectOption("postponement_reason");
+  await page.getByLabel("Code", { exact: true }).fill(`RR${RUN}`.slice(0, 30));
+  await page.getByLabel("Libellé", { exact: true }).fill(motif);
+  await page.getByRole("button", { name: "Ajouter" }).click();
+  await expect(toast(page, "Référence ajoutée")).toHaveCount(1);
+
+  const creerOrdre = async (titre: string) => {
+    await page.goto("/maintenance/transactions");
+    await page.getByRole("button", { name: "Déclarer une anomalie" }).click();
+    const f = page.getByRole("dialog");
+    await f.getByLabel("Équipement *").selectOption({ label: await f.getByLabel("Équipement *").locator("option", { hasText: equipement }).innerText() });
+    await f.getByLabel("Objet *").fill(titre);
+    await f.getByRole("button", { name: "Déclarer" }).click();
+    await expect(f).toBeHidden();
+    await page.locator("tr").filter({ hasText: titre }).getByRole("button", { name: "Créer l'ordre" }).click();
+    await expect(page.locator("tr").filter({ hasText: titre })).toContainText(/OTM-\d{4}-\d{4}/);
+    return (await page.locator("tr").filter({ hasText: titre }).innerText()).match(/OTM-\d{4}-\d{4}/)![0];
+  };
+  const planifier = async (titre: string, debut: string, avecMotif: boolean) => {
+    await page.goto("/maintenance/transactions?tab=planning");
+    await page.getByLabel("Fenêtre").selectOption("13");
+    await page.getByRole("tabpanel", { name: "Planification" }).locator("tr").filter({ hasText: titre }).getByRole("button", { name: "Planifier" }).click();
+    const f = page.getByRole("dialog");
+    await f.getByLabel("Début").fill(debut);
+    await f.getByLabel("Fin").fill(debut);
+    if (avecMotif) await f.getByLabel("Motif de report *").selectOption({ label: motif });
+    await f.getByRole("button", { name: "Enregistrer" }).click();
+    await expect(f).toBeHidden();
+    await expect(toast(page, "Ordre planifié").last()).toBeVisible();
+  };
+
+  obs.etape("ordre planifié puis planning figé");
+  const numero = await creerOrdre(objet);
+  await planifier(objet, jour(60), false);
+  const panneau = page.getByRole("tabpanel", { name: "Planification" });
+  await panneau.getByRole("button", { name: "Figer le planning" }).click();
+  d = page.getByRole("dialog");
+  await d.getByLabel("Nom *").fill(reference);
+  await d.getByLabel("Du *").fill(jour(59));
+  await d.getByLabel("Au *").fill(jour(66));
+  await d.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(d).toBeHidden();
+  await expect(toast(page, "Planning figé")).toBeVisible();
+
+  obs.etape("replanification motivée et ordre ajouté");
+  await planifier(objet, jour(63), true);
+  const numeroAjout = await creerOrdre(ajout);
+  await planifier(ajout, jour(65), false);
+
+  obs.etape("comparaison à la référence");
+  await panneau.locator("tr").filter({ hasText: reference }).getByRole("button", { name: "Comparer" }).click();
+  d = page.getByRole("dialog");
+  await expect(d.getByTestId("eam-baseline-items").locator("tr").filter({ hasText: numero })).toContainText("+3 j");
+  await expect(d.getByTestId("eam-baseline-added")).toContainText(numeroAjout);
+
+  await obs.joindre(testInfo);
+  expect(obs.inattendus(), JSON.stringify(obs.inattendus(), null, 2)).toEqual([]);
+});

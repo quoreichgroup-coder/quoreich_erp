@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applicableTaskLists, characteristicInput, characteristicText, conflictText, groupableOrders, lifecycleActions, orNa, parseAmount, pendingChecks, workingDaysText, type MaintenanceOperation, type MaintenancePlanningOrder, type MaintenanceTaskList } from "@/lib/maintenance";
+import { applicableTaskLists, baselineShift, characteristicInput, characteristicText, conflictText, groupableOrders, lifecycleActions, orNa, parseAmount, pendingChecks, workingDaysText, type MaintenanceBaselineItem, type MaintenanceOperation, type MaintenancePlanningOrder, type MaintenanceTaskList } from "@/lib/maintenance";
 
 describe("maintenance V231–V234 : présentation", () => {
   it("décrit chaque conflit de planification avec les seules valeurs reçues", () => {
@@ -83,5 +83,18 @@ describe("workingDaysText", () => {
     expect(workingDaysText([1, 2, 3, 4, 5])).toBe("Lun–Ven");
     expect(workingDaysText([6, 1, 2, 3, 4, 5])).toBe("Lun–Sam");
     expect(workingDaysText([1, 3, 5])).toBe("Lun, Mer, Ven");
+  });
+});
+
+describe("baselineShift", () => {
+  const i = (current_start: string | null, shift_days: number | null, current_status = "released") =>
+    ({ work_order_id: "x", number: "OTM", baseline_start: "2026-12-14", baseline_end: null, baseline_hours: 1,
+      current_start, current_end: null, current_status, shift_days }) as MaintenanceBaselineItem;
+  it("décrit le décalage depuis la référence", () => {
+    expect(baselineShift(i("2026-12-17", 3))).toBe("+3 j");
+    expect(baselineShift(i("2026-12-12", -2))).toBe("−2 j");
+    expect(baselineShift(i("2026-12-14", 0))).toBe("à la date");
+    expect(baselineShift(i(null, null))).toBe("retiré du planning");
+    expect(baselineShift(i("2026-12-14", 0, "cancelled"))).toBe("annulé");
   });
 });

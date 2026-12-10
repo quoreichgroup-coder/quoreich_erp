@@ -9,6 +9,7 @@ import { FieldSelect, formatDate, formatHours } from "@/components/maintenance/M
 import { FormDialog, TextField } from "@/components/maintenance/MaintenanceForms";
 import { useMaintenanceRun } from "@/hooks/use-maintenance";
 import { ShutdownsCard } from "@/components/maintenance/MaintenanceShutdowns";
+import { BaselinesCard } from "@/components/maintenance/MaintenanceBaselines";
 import { useMaintenanceRead } from "@/hooks/use-maintenance";
 import {
   CONFLICT_LABEL, ORDER_STATUS_LABEL, PRIORITY_LABEL, conflictText,
@@ -83,6 +84,7 @@ export function MaintenancePlanning({ tenantId, setup, onOpenOrder }: {
             </Table>
           </CardContent>
         </Card>
+        <BaselinesCard tenantId={tenantId} baselines={planning.data.baselines ?? []} from={from} to={to} canPlan={canPlan} busy={busy} run={run} />
         <Card>
           <CardHeader><CardTitle>Charge des postes de travail (heures prévues / capacité)</CardTitle></CardHeader>
           <CardContent className="overflow-x-auto">
