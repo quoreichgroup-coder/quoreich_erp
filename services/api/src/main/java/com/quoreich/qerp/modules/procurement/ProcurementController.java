@@ -82,7 +82,11 @@ public class ProcurementController {
   public JsonNode purchaseOrders() {
     return sql.list("SELECT o.*, (SELECT to_jsonb(x) FROM (SELECT name FROM public.suppliers WHERE id = o.supplier_id) x) AS supplier,"
         + " coalesce((SELECT jsonb_agg(to_jsonb(l) || jsonb_build_object('base_price_text',l.unit_cost::text,'currency_price_text',l.fx_unit_cost::text,'quantity_text',l.quantity::text))"
-        + " FROM public.po_lines l WHERE l.po_id = o.id), '[]'::jsonb) AS lines"
+        + " FROM public.po_lines l WHERE l.po_id = o.id), '[]'::jsonb) AS lines,"
+        // V188 : dossier d'import de la commande, pour la vue « Commandes import ».
+        + " coalesce((SELECT jsonb_agg(jsonb_build_object('import_file', jsonb_build_object('id', f.id, 'file_number', f.file_number,"
+        + " 'status', f.status, 'eta', f.eta))) FROM public.import_file_orders io JOIN public.import_files f ON f.id = io.import_file_id"
+        + " WHERE io.po_id = o.id), '[]'::jsonb) AS import_file_orders"
         + " FROM public.purchase_orders o ORDER BY o.created_at DESC");
   }
 
@@ -376,13 +380,36 @@ public class ProcurementController {
     return sql.list("SELECT * FROM public.customs_estimate(?, ?, ?)", country, category, cif);
   }
 
+  // ─── Catégorie TEC par article ou catégorie d'article (V205) ───
+  @GetMapping("/import-files/{id}/tec-suggestion")
+  @Operation(operationId = "listImportTecSuggestion", summary = "Valeur des marchandises du dossier par catégorie TEC des articles (vide = non classé)")
+  public JsonNode importTecSuggestion(@PathVariable UUID id) {
+    return sql.list("SELECT * FROM public.import_file_tec_suggestion(?)", id);
+  }
+
+  @GetMapping("/customs-classification")
+  @Operation(operationId = "listCustomsClassification", summary = "Catégories d'articles et articles avec leur catégorie TEC")
+  public JsonNode customsClassification() {
+    return sql.list("SELECT 'category' AS kind, c.id, c.code, c.name, NULL::uuid AS category_id, c.customs_tec"
+        + " FROM public.inventory_categories c WHERE c.active"
+        + " UNION ALL SELECT 'item', i.id, i.code, i.name, i.category_id, i.customs_tec"
+        + " FROM public.items i WHERE i.status = 'active' ORDER BY 1, 3");
+  }
+
+  @PostMapping("/customs-tec")
+  @Operation(operationId = "setCustomsTec", summary = "Classer une catégorie d'articles ou un article dans une catégorie TEC (vide = hériter)")
+  public JsonNode setCustomsTec(@RequestBody Map<String, Object> b) {
+    return sql.call("set_customs_tec", args("_kind", b.get("kind"), "_id", b.get("id"), "_tec", b.get("tec")));
+  }
+
   // ─── Suivi des commandes et des expéditions (V131) ───
   static final Set<String> SHIPMENT_EVENT = Set.of("import_file_id", "po_id", "event_code", "event_class", "event_at", "location", "vessel", "voyage",
       "container_number", "notes");
 
   // ─── Processus d'importation sans fichier Excel (V132) ───
   static final Set<String> IMPORT_SETTINGS = Set.of("number_format", "mode_codes", "auto_transit_transfers", "default_consolidation_warehouse_id",
-      "default_transit_warehouse_id", "default_destination_warehouse_id", "updated_at", "updated_by");
+      "default_transit_warehouse_id", "default_destination_warehouse_id", "updated_at", "updated_by",
+      "home_country", "auto_detect_import", "uemoa_as_local", "auto_create_file");
   static final Set<String> COST_RULE = Set.of("cost_type_id", "transport_mode", "supplier_id", "method", "value", "is_active");
 
   @GetMapping("/import-files/{id}/cost-comparison")

@@ -30,6 +30,8 @@ export interface Supplier {
   country?: string | null;
   currency?: string;
   default_incoterm?: string | null;
+  default_forwarder_id?: string | null;
+  default_transport_mode?: string | null;
   lead_time_days?: number;
   bank_name?: string | null;
   bank_account?: string | null;

@@ -1,3 +1,4 @@
+import { CustomsClassification } from "@/components/CustomsClassification";
 import { INVENTORY_QUERY_KEYS } from "@/lib/inventory-cache";
 import { appConfirm } from "@/lib/app-dialogs";
 import { Table } from "@/components/ui/table";
@@ -209,14 +210,16 @@ function TrackingConnection({ canSettings }: { canSettings: boolean }) {
 }
 
 /** Paramètres des dossiers : format du numéro d'expédition, dépôts par défaut, transferts automatiques, règles de frais. */
-export function ImportSettingsPanel() {
+/** Paramètres de l'import : sous Paramètres → « Achats internationaux » (V188), ouverts d'emblée. */
+export function ImportSettingsPanel({ embedded = false }: { embedded?: boolean } = {}) {
   const base = useBaseCurrency();
   const access = useMyAccess();
   const canSettings = access.data?.permissions.includes("procurement.settings") ?? false;
   const canRules = access.data?.permissions.includes("procurement.import") ?? false;
   const { data: tenantId } = useTenantId();
   const { data: warehouses = [] } = useWarehouses();
-  const [open, setOpen] = useState(false);
+  const [openState, setOpen] = useState(false);
+  const open = embedded || openState;
   const settings = useQuery({
     queryKey: ["import-settings", tenantId],
     enabled: Boolean(tenantId) && open,
@@ -235,13 +238,30 @@ export function ImportSettingsPanel() {
   const delRule = useRun(async (rid: string) => isApiEnabled() ? apiDelete(`${P}/landed-cost-rules/${rid}`) : check(db.from("landed_cost_rules").delete().eq("id", rid).select("id")),
     () => "Règle retirée");
   const [rule, setRule] = useState({ type: "", mode: "", method: "percent", value: "" });
-  const s = settings.data ?? { number_format: "IMP-{YYYY}-{SEQ4}", auto_transit_transfers: false };
+  const s = settings.data ?? { number_format: "IMP-{YYYY}-{SEQ4}", auto_transit_transfers: false, auto_detect_import: true, uemoa_as_local: false, auto_create_file: true };
+  const [country, setCountry] = useState<string | null>(null);
   const typeLabel = new Map((types.data ?? []).map((t: any) => [t.id, t.label]));
   return (
     <div className="bg-card border border-border rounded-lg p-3 text-xs space-y-3" data-testid="import-settings">
-      <Button variant="ghost" type="button" className="font-medium" onClick={() => setOpen(!open)} aria-expanded={open}>{open ? "▾" : "▸"} Paramètres des dossiers d'importation</Button>
+      {!embedded && <Button variant="ghost" type="button" className="font-medium" onClick={() => setOpen(!open)} aria-expanded={open}>{open ? "▾" : "▸"} Paramètres des dossiers d'importation</Button>}
       {open && (
         <>
+          <fieldset className="space-y-2" data-testid="import-classification">
+            <legend className="font-medium">Commandes import</legend>
+            <div className="grid grid-cols-1 sm:flex sm:flex-wrap sm:items-end gap-3">
+              <div className="space-y-1"><Label className="text-xs" htmlFor="imp-home-country">Pays de la société (code ISO, ex. BF)</Label>
+                <Input id="imp-home-country" maxLength={2} className="h-11 sm:h-8 text-base sm:text-xs w-full sm:w-24 uppercase" disabled={!canSettings}
+                  value={country ?? s.home_country ?? ""} onChange={(e) => setCountry(e.target.value.toUpperCase())}
+                  onBlur={() => { if (country != null && country !== (s.home_country ?? "") && (country === "" || /^[A-Z]{2}$/.test(country))) save.mutate({ home_country: country || null }); }} /></div>
+              <label className="min-h-11 flex items-center gap-2"><input type="checkbox" checked={s.auto_detect_import !== false} disabled={!canSettings}
+                onChange={(e) => save.mutate({ auto_detect_import: e.target.checked })} />Classer automatiquement en « Import » une commande à un fournisseur étranger</label>
+              <label className="min-h-11 flex items-center gap-2"><input type="checkbox" checked={Boolean(s.uemoa_as_local)} disabled={!canSettings}
+                onChange={(e) => save.mutate({ uemoa_as_local: e.target.checked })} />Traiter un fournisseur de la zone UEMOA comme local</label>
+              <label className="min-h-11 flex items-center gap-2"><input type="checkbox" checked={s.auto_create_file !== false} disabled={!canSettings}
+                onChange={(e) => save.mutate({ auto_create_file: e.target.checked })} />Ouvrir le dossier d'import à l'approbation de la commande</label>
+            </div>
+            {!s.home_country && <p className="text-[11px] text-muted-foreground">Sans pays de la société, seule une devise étrangère fait classer une commande en « Import ».</p>}
+          </fieldset>
           <div className="grid grid-cols-1 sm:flex sm:flex-wrap sm:items-end gap-3">
             <div className="space-y-1"><Label className="text-xs" htmlFor="imp-format">Numéro d'expédition</Label>
               <select id="imp-format" className="min-w-0 max-w-full h-8 px-2 rounded-md border border-input bg-background text-xs w-full sm:w-auto" value={s.number_format} disabled={!canSettings}
@@ -258,6 +278,7 @@ export function ImportSettingsPanel() {
             <label className="min-h-11 flex items-center gap-2"><input type="checkbox" checked={Boolean(s.auto_transit_transfers)} disabled={!canSettings}
               onChange={(e) => save.mutate({ auto_transit_transfers: e.target.checked })} />Transferts automatiques au départ et à la livraison (événements réels)</label>
           </div>
+          <CustomsClassification canEdit={canSettings} />
           <TrackingConnection canSettings={canSettings} />
           <div className="space-y-1">
             <p className="font-medium">Règles de frais estimés</p>
