@@ -50,13 +50,11 @@ const tocData: TocItem[] = [
     ]
   },
   {
-    id: "comptes-fournisseurs-ap", title: "Comptes Fournisseurs (AP)", level: 1, children: [
-      { id: "ap-dashboard", title: "Dashboard", level: 2 },
-      { id: "ap-transactions", title: "Transactions", level: 2 },
-      { id: "ap-payment-planning", title: "Payment Planning", level: 2 },
-      { id: "ap-reporting", title: "Reporting", level: 2 },
-      { id: "ap-control", title: "Control", level: 2 },
-      { id: "ap-settings", title: "Settings", level: 2 },
+    id: "comptes-fournisseurs-ap", title: "Comptes fournisseurs", level: 1, children: [
+      { id: "ap-fournisseurs", title: "Fiche fournisseur", level: 2 },
+      { id: "ap-factures", title: "Factures fournisseurs", level: 2 },
+      { id: "ap-reglements", title: "Règlements, avances et avoirs", level: 2 },
+      { id: "ap-parametres", title: "Paramètres et contrôle", level: 2 },
     ]
   },
   {
@@ -110,13 +108,24 @@ const tocData: TocItem[] = [
     ]
   },
   {
-    id: "achats-procurement", title: "Achats (Procurement)", level: 1, children: [
-      { id: "procurement-dashboard", title: "Dashboard", level: 2 },
-      { id: "procurement-transactions", title: "Transactions & Workflow", level: 2 },
-      { id: "procurement-master-data", title: "Master Data", level: 2 },
-      { id: "procurement-reporting", title: "Reporting", level: 2 },
-      { id: "procurement-control", title: "Control", level: 2 },
-      { id: "procurement-settings", title: "Settings", level: 2 },
+    id: "achats-procurement", title: "Approvisionnement", level: 1, children: [
+      { id: "procurement-cycle", title: "Du besoin à la commande", level: 2 },
+      { id: "procurement-commande", title: "Commande fournisseur", level: 2 },
+      { id: "procurement-reception", title: "Réception et retours", level: 2 },
+      { id: "procurement-import", title: "Achats internationaux", level: 2 },
+      { id: "procurement-settings", title: "Paramètres", level: 2 },
+    ]
+  },
+  {
+    id: "stocks", title: "Stocks", level: 1, children: [
+      { id: "stock-articles", title: "Articles et catalogue", level: 2 },
+      { id: "stock-import", title: "Import des articles", level: 2 },
+      { id: "stock-mouvements", title: "Mouvements et ajustements", level: 2 },
+      { id: "stock-inventaires", title: "Inventaires physiques", level: 2 },
+      { id: "stock-reappro", title: "Réapprovisionnement", level: 2 },
+      { id: "stock-equipements", title: "Équipements", level: 2 },
+      { id: "stock-prix", title: "Articles dans les pièces", level: 2 },
+      { id: "stock-parametres", title: "Comptabilisation et paramètres", level: 2 },
     ]
   },
   {
@@ -406,40 +415,40 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
     )
   },
   {
-    id: "comptes-fournisseurs-ap", title: "5. Comptes Fournisseurs (AP)",
+    id: "comptes-fournisseurs-ap", title: "5. Comptes fournisseurs",
     content: (
       <div className="space-y-6">
-        <div id="ap-dashboard"><h3 className="text-lg font-semibold mb-2">5.1 Dashboard</h3><p className="text-muted-foreground">KPIs : Total Payable, Overdue, DPO, prévision de décaissement.</p></div>
-        <div id="ap-transactions">
-          <h3 className="text-lg font-semibold mb-3">5.2 Transactions</h3>
-          <div className="rounded-lg border overflow-hidden">
-            <Table aria-label="Documentation — 7" className="w-full text-sm">
-              <thead><tr className="bg-muted/50"><th className="text-left p-3 font-medium">Type</th><th className="text-left p-3 font-medium">Valeurs</th></tr></thead>
-              <tbody className="divide-y">
-                <tr><td className="p-3">Statut de paiement</td><td className="p-3 text-muted-foreground">Pending, Partial, Paid</td></tr>
-                <tr><td className="p-3">Statut d'approbation</td><td className="p-3 text-muted-foreground">Pending Approval, Approved, Blocked</td></tr>
-              </tbody>
-            </Table>
-          </div>
+        <SubPageTable routes={[
+          { path: "/payables", name: "Tableau de bord", desc: "Dettes fournisseurs, échéances, factures en approbation" },
+          { path: "/payables/transactions", name: "Transactions", desc: "Factures, règlements, approbations, avoirs, comptabilisation" },
+          { path: "/suppliers", name: "Données de base", desc: "Fiches fournisseurs, coordonnées bancaires, retenue à la source" },
+          { path: "/payables/reporting", name: "Rapports", desc: "Balance âgée, analyse par poste, performance fournisseurs, prévision des paiements, retenues à la source" },
+          { path: "/payables/control", name: "Contrôle", desc: "File de validation, seuils d'approbation, dépassements, alertes budget, piste d'audit" },
+          { path: "/payables/payment-planning", name: "Planification des paiements", desc: "Échéances à payer cette semaine et ce mois, trésorerie disponible" },
+          { path: "/payables/settings", name: "Paramètres", desc: "Général, approbation, numérotation, modes de paiement, devises, retenue à la source, impression, comptabilisation" },
+        ]} />
+        <div id="ap-fournisseurs">
+          <h3 className="text-lg font-semibold mb-2">5.1 Fiche fournisseur</h3>
+          <p className="text-muted-foreground">La fiche porte l'identité légale (raison sociale, IFU / NIF, RCCM), la devise, l'Incoterm et le délai par défaut, le jeu de comptes et la catégorie de retenue à la source. Une modification des coordonnées bancaires les marque « non vérifiées ». Une autre personne que l'auteur de la modification doit les vérifier avant tout virement.</p>
         </div>
-        <div id="ap-payment-planning">
-          <h3 className="text-lg font-semibold mb-3">5.3 Payment Planning</h3>
-          <div className="grid grid-cols-2 gap-2">
-            {[{ p: "Critical", d: "Paiement urgent", c: "border-destructive/30 bg-destructive/5" },
-              { p: "High", d: "Échéance proche", c: "border-warning/30 bg-warning/5" },
-              { p: "Normal", d: "Échéance standard", c: "border-info/30 bg-info/5" },
-              { p: "Low", d: "Reportable", c: "border-muted bg-muted/30" },
-            ].map(x => (
-              <div key={x.p} className={cn("rounded-lg border p-3", x.c)}>
-                <span className="font-medium text-sm">{x.p}</span>
-                <p className="text-xs text-muted-foreground mt-0.5">{x.d}</p>
-              </div>
-            ))}
-          </div>
+        <div id="ap-factures">
+          <h3 className="text-lg font-semibold mb-2">5.2 Factures fournisseurs</h3>
+          <ul className="list-disc list-inside text-muted-foreground space-y-1 ml-2">
+            <li>Saisissez la facture par lignes, ou reprenez les lignes reçues non facturées de la commande.</li>
+            <li>Le total de contrôle (TTC du papier) doit égaler le total calculé au moment de la soumission.</li>
+            <li>Selon les paramètres, la soumission vérifie la commande, la réception et le rapprochement à trois (quantités et prix, avec tolérance).</li>
+            <li>Les niveaux d'approbation suivent les seuils de la société. L'auteur ne peut pas approuver sa propre facture.</li>
+            <li>L'approbation passe l'écriture au journal des achats (AC) avec les comptes du paramétrage comptable.</li>
+          </ul>
         </div>
-        <div id="ap-reporting"><h3 className="text-lg font-semibold mb-2">5.4 Reporting</h3><p className="text-muted-foreground">Analytique AP : aging fournisseurs, performance de paiement, tendances.</p></div>
-        <div id="ap-control"><h3 className="text-lg font-semibold mb-2">5.5 Control</h3><p className="text-muted-foreground">Workflows d'approbation multi-niveaux, règles de validation.</p></div>
-        <div id="ap-settings"><h3 className="text-lg font-semibold mb-2">5.6 Settings</h3><p className="text-muted-foreground">Conditions de paiement, configuration fiscale.</p></div>
+        <div id="ap-reglements">
+          <h3 className="text-lg font-semibold mb-2">5.3 Règlements, avances et avoirs</h3>
+          <p className="text-muted-foreground">« Règlement fournisseur » : choisissez d'abord le fournisseur, puis répartissez le montant sur ses factures ouvertes. Le compte de trésorerie, la devise et la retenue à la source estimée sont affichés. Une avance fournisseur s'impute plus tard sur une facture. Un avoir réduit le reste à payer. Un règlement erroné s'annule avec un motif : rien n'est supprimé.</p>
+        </div>
+        <div id="ap-parametres">
+          <h3 className="text-lg font-semibold mb-2">5.4 Paramètres et contrôle</h3>
+          <p className="text-muted-foreground">Chaque règle se paramètre par société et peut être désactivée : commande obligatoire, réception avant facture, rapprochement à trois et tolérances, seuils d'approbation, numérotation, retenue à la source (taux datés, seuil, arrondi). L'écran Contrôle montre la file de validation réelle et la piste d'audit.</p>
+        </div>
       </div>
     )
   },
@@ -637,37 +646,42 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
     )
   },
   {
-    id: "achats-procurement", title: "11. Achats (Procurement)",
+    id: "achats-procurement", title: "11. Approvisionnement",
     content: (
       <div className="space-y-6">
         <SubPageTable routes={[
-          { path: "/procurement", name: "Dashboard", desc: "KPIs spend/PO/SLA, spend analytics" },
-          { path: "/procurement/transactions", name: "Transactions", desc: "Réquisitions + POs, workflow L1-L4" },
-          { path: "/procurement/master-data", name: "Master Data", desc: "Fournisseurs, contrats, SLA monitoring" },
-          { path: "/procurement/reporting", name: "Reporting", desc: "Top fournisseurs, coût par catégorie, délais" },
-          { path: "/procurement/control", name: "Control", desc: "Alertes budget, retards, conformité, audit" },
-          { path: "/procurement/settings", name: "Settings", desc: "Niveaux approbation, seuils, mapping GL" },
+          { path: "/procurement", name: "Tableau de bord", desc: "Demandes et commandes en cours, approbations à traiter" },
+          { path: "/procurement/transactions", name: "Transactions", desc: "Demandes d'achat, demandes de prix, commandes, réceptions, retours, réapprovisionnement, suivi des livraisons, dossiers d'import, circuit d'approbation" },
+          { path: "/procurement/master-data", name: "Données de base", desc: "Fournisseurs et catalogue fournisseurs (références, prix, délais)" },
+          { path: "/procurement/reporting", name: "Rapports", desc: "Dépenses par fournisseur et par catégorie, commandes par mois, délais, taux de livraison à l'heure" },
+          { path: "/procurement/control", name: "Contrôle", desc: "Approbations, rapprochement à trois, écarts, délais de traitement" },
+          { path: "/procurement/settings", name: "Paramètres", desc: "Général, niveaux d'approbation, contrôles et suivi, rapprochement à trois, délais cibles, impression, comptabilisation" },
         ]} />
-        <div id="procurement-dashboard"><h3 className="text-lg font-semibold mb-2">11.1 Dashboard</h3><p className="text-muted-foreground">KPIs : Total Spend, Open POs, SLA Compliance, Contract Utilization.</p></div>
-        <div id="procurement-transactions">
-          <h3 className="text-lg font-semibold mb-3">11.2 Transactions & Workflow</h3>
-          <p className="text-muted-foreground mb-3">Workflow d'approbation L1-L4 :</p>
-          <div className="rounded-lg border overflow-hidden">
-            <Table aria-label="Documentation — 11" className="w-full text-sm">
-              <thead><tr className="bg-muted/50"><th className="text-left p-3 font-medium">Niveau</th><th className="text-left p-3 font-medium">Seuil</th><th className="text-left p-3 font-medium">Approbateur</th></tr></thead>
-              <tbody className="divide-y">
-                <tr><td className="p-3 font-medium">L1</td><td className="p-3 text-muted-foreground">&lt; 5 000</td><td className="p-3 text-muted-foreground">Chef de département</td></tr>
-                <tr><td className="p-3 font-medium">L2</td><td className="p-3 text-muted-foreground">5 000 – 25 000</td><td className="p-3 text-muted-foreground">Responsable financier</td></tr>
-                <tr><td className="p-3 font-medium">L3</td><td className="p-3 text-muted-foreground">25 000 – 100 000</td><td className="p-3 text-muted-foreground">CFO</td></tr>
-                <tr><td className="p-3 font-medium">L4</td><td className="p-3 text-muted-foreground">&gt; 100 000</td><td className="p-3 text-muted-foreground">Comité de direction</td></tr>
-              </tbody>
-            </Table>
-          </div>
+        <div id="procurement-cycle">
+          <h3 className="text-lg font-semibold mb-2">11.1 Du besoin à la commande</h3>
+          <ul className="list-disc list-inside text-muted-foreground space-y-1 ml-2">
+            <li>La demande d'achat est saisie par lignes, avec l'article du catalogue ou une ligne libre.</li>
+            <li>Soumise, elle suit les niveaux d'approbation de la société, dans l'ordre. L'auteur ne peut jamais approuver sa propre pièce. Un refus demande un motif et rend la pièce modifiable.</li>
+            <li>Une demande approuvée devient une commande (conversion), ou passe d'abord par une demande de prix.</li>
+            <li>Demande de prix : consultez plusieurs fournisseurs, saisissez leurs offres, comparez-les, puis attribuez chaque ligne. Choisir une offre plus chère demande un motif.</li>
+          </ul>
         </div>
-        <div id="procurement-master-data"><h3 className="text-lg font-semibold mb-2">11.3 Master Data</h3><p className="text-muted-foreground">Répertoire fournisseurs, contrats avec suivi d'utilisation, SLA monitoring.</p></div>
-        <div id="procurement-reporting"><h3 className="text-lg font-semibold mb-2">11.4 Reporting</h3><p className="text-muted-foreground">Top fournisseurs par dépense, coût par catégorie, délais moyens.</p></div>
-        <div id="procurement-control"><h3 className="text-lg font-semibold mb-2">11.5 Control</h3><p className="text-muted-foreground">Alertes budget, retards livraison, contrôles de conformité, piste d'audit.</p></div>
-        <div id="procurement-settings"><h3 className="text-lg font-semibold mb-2">11.6 Settings</h3><p className="text-muted-foreground">Niveaux d'approbation, seuils, catégories, mapping GL.</p></div>
+        <div id="procurement-commande">
+          <h3 className="text-lg font-semibold mb-2">11.2 Commande fournisseur</h3>
+          <p className="text-muted-foreground">La commande porte la devise, l'Incoterm et la date de livraison prévue, proposés depuis la fiche fournisseur. Le prix d'un article vient du tarif fournisseur et doit être accepté explicitement. Une fois approuvée, la commande s'imprime et peut être archivée en PDF officiel, réimprimé à l'identique. L'accusé de réception du fournisseur et tout report de date sont tracés dans « Suivi des livraisons ».</p>
+        </div>
+        <div id="procurement-reception">
+          <h3 className="text-lg font-semibold mb-2">11.3 Réception et retours</h3>
+          <p className="text-muted-foreground">« Nouvelle réception » : choisissez le fournisseur, puis sa commande. Une quantité supérieure au reste à recevoir est refusée. Pour un service, saisissez l'avancement (0,3 sur 1 = 30 %). La réception validée crée les mouvements de stock. Un retour fournisseur se crée depuis une réception validée, avec ou sans remplacement attendu.</p>
+        </div>
+        <div id="procurement-import">
+          <h3 className="text-lg font-semibold mb-2">11.4 Achats internationaux</h3>
+          <p className="text-muted-foreground">Une commande est « locale » ou « import ». La nature est proposée automatiquement : un fournisseur d'un autre pays que la société (zone UEMOA comprise, sauf paramètre) donne une commande import. Dans « Commandes fournisseurs », choisissez la vue Toutes, Locales ou Import ; la vue Import montre la devise, l'Incoterm, le dossier et l'arrivée prévue. À l'approbation d'une commande import, le dossier d'import s'ouvre seul, rempli depuis la commande et la fiche fournisseur (transitaire et transport par défaut). Le dossier regroupe les commandes d'une expédition, ses frais (fret, assurance, transit, douane) estimés puis réels, et le suivi de l'expédition. Les frais sont répartis sur les articles reçus pour calculer le coût de revient. La catégorie douanière (TEC) vient des articles : classez les catégories d'articles, ou un article à part, dans Paramètres → Achats internationaux ; elle reste modifiable dans le dossier, et les droits ne sont estimés qu'avec un pays et une catégorie. Les autres réglages sont au même endroit ; le stock en consolidation est dans Rapports.</p>
+        </div>
+        <div id="procurement-settings">
+          <h3 className="text-lg font-semibold mb-2">11.5 Paramètres</h3>
+          <p className="text-muted-foreground">Chaque règle est un paramètre de la société, désactivable : demande obligatoire avant commande, seuils et niveaux d'approbation, double contrôle des coordonnées bancaires, délai de grâce du suivi, réception de service par une autre personne, rapprochement à trois, mentions et signatures imprimées.</p>
+        </div>
       </div>
     )
   },

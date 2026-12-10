@@ -25,7 +25,7 @@ import { Input } from "@/components/ui/input";
 const fmt = (n: number) => new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 }).format(n ?? 0);
 
 const statusBadge = (s: string) => {
-  if (s === "matched") return <Badge className="bg-success text-success-foreground"><CheckCircle2 className="w-3 h-3 mr-1" />Match</Badge>;
+  if (s === "matched") return <Badge className="bg-success text-success-foreground"><CheckCircle2 className="w-3 h-3 mr-1" />Rapproché</Badge>;
   if (s === "discrepancy") return <Badge variant="destructive"><AlertTriangle className="w-3 h-3 mr-1" />Écart</Badge>;
   return <Badge variant="outline"><Clock className="w-3 h-3 mr-1" />En attente</Badge>;
 };
@@ -155,7 +155,7 @@ export default function ProcurementControl() {
     <PageShell>
       <Breadcrumb items={[{ label: "Finance" }, { label: "Approvisionnement", href: "/procurement" }, { label: "Contrôle" }]} />
       <GuidanceBanner title="Contrôle des achats"
-        description="3-Way Match, file d'approbation PR/PO multi-niveaux, SLA cycle PR→PO→GR→AP." />
+        description="Rapprochement à trois, file d'approbation des demandes et commandes, délais du cycle demande → commande → réception → facture." />
 
       <PageHeader title="Contrôle des achats" />
 
@@ -180,9 +180,9 @@ export default function ProcurementControl() {
 
       <Tabs defaultValue="threeway" className="min-w-0 max-w-full">
         <TabsList>
-          <TabsTrigger value="threeway">3-Way Match</TabsTrigger>
+          <TabsTrigger value="threeway">Rapprochement à trois</TabsTrigger>
           <TabsTrigger value="approvals">Approbations ({approvals?.length ?? 0})</TabsTrigger>
-          <TabsTrigger value="sla">SLA Cycle</TabsTrigger>
+          <TabsTrigger value="sla">Délais du cycle</TabsTrigger>
           <TabsTrigger value="audit"><History className="w-3 h-3 mr-1" />Audit</TabsTrigger>
         </TabsList>
 
@@ -196,7 +196,7 @@ export default function ProcurementControl() {
                 <TabsList>
                   <TabsTrigger value="all">Tous</TabsTrigger>
                   <TabsTrigger value="discrepancy">Écarts</TabsTrigger>
-                  <TabsTrigger value="matched">Matchés</TabsTrigger>
+                  <TabsTrigger value="matched">Rapprochés</TabsTrigger>
                   <TabsTrigger value="pending">En attente</TabsTrigger>
                 </TabsList>
               </Tabs>
@@ -387,7 +387,7 @@ export default function ProcurementControl() {
             <CardHeader className="min-w-0 p-4 pb-2 items-start justify-between gap-3 space-y-0 sm:flex-row sm:flex-wrap">
               <div>
                 <CardTitle className="text-sm">Journal d'audit — actions d'achat</CardTitle>
-                <p className="text-[11px] text-muted-foreground">Approbations, rejets, conversions PR→PO, décisions 3-Way Match.</p>
+                <p className="text-[11px] text-muted-foreground">Approbations, rejets, conversions demande → commande, décisions de rapprochement à trois.</p>
               </div>
               <div className="grid w-full min-w-0 grid-cols-1 gap-3 sm:flex sm:w-auto sm:flex-wrap sm:items-end">
                 <div>

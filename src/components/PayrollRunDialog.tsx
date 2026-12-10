@@ -1,4 +1,4 @@
-import { Table } from "@/components/ui/table";
+import { Table, TableHeader, TableBody, TableHead, TableRow, TableCell } from "@/components/ui/table";
 import { useMemo, useRef, useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -34,6 +34,7 @@ import {
   usePostPayrollRun,
   usePayrollRunAudit,
   usePayrollPostingAccounts,
+  useHrMovementReferences,
   useReversePayrollRun,
   useCreatePayrollRegularization,
   type PayrollRun,
@@ -53,6 +54,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useMyAccess } from "@/hooks/use-my-access";
 import { useTransferHrTimeToPayroll } from "@/hooks/use-hr-time";
+import { dateFr } from "@/lib/document-pdf";
 
 const STATUS_META: Record<string, { label: string; cls: string }> = {
   draft:    { label: "Brouillon",                cls: "bg-muted text-muted-foreground border-muted" },
@@ -94,6 +96,10 @@ export function PayrollRunDialog({
   const run = selectedRun ? payrollRuns.data?.find((item) => item.id === selectedRun.id) ?? selectedRun : null;
   const { data: lines = [], isLoading: linesLoading, isError: linesError, error: linesErrorInfo, refetch: refetchLines } = usePayrollLines(run?.id ?? null);
   const postingAccounts = usePayrollPostingAccounts();
+  // Le poste est stocké en code (V102) ; le bulletin imprime son libellé, y compris pour un poste désactivé depuis.
+  const hrReferences = useHrMovementReferences(true);
+  const jobTitleLabel = (code: string | null | undefined) =>
+    code ? (hrReferences.data ?? []).find((r) => r.kind === "job_title" && r.code === code)?.label ?? code : null;
   const generate = useGeneratePayrollLines();
   const approve = useApprovePayrollRun();
   const precheck = usePrecheckPayrollRun();
@@ -135,6 +141,7 @@ export function PayrollRunDialog({
   const [previewOpen, setPreviewOpen] = useState<null | "csv" | "xlsx" | "pdf">(null);
   const [componentEmployee, setComponentEmployee] = useState<{
     id: string; name: string; gross: number; deductions: number; taxes: number; net: number; employerCharges: number;
+    matricule: string | null; jobTitle: string | null; department: string | null; hireDate: string | null;
   } | null>(null);
   const componentDetailTrigger = useRef<HTMLButtonElement>(null);
 
@@ -184,17 +191,17 @@ export function PayrollRunDialog({
         </DialogHeader>
 
         {/* Timeline */}
-        <div className="flex items-center gap-2 text-[11px] py-2 border-y border-border">
+        <div className="flex flex-col gap-1.5 text-[11px] py-2 border-y border-border sm:flex-row sm:items-center sm:gap-2">
           {TIMELINE.map((t, idx) => {
             const reached = idx + 1 <= currentStep;
             const Icon = t.icon;
             return (
-              <div key={t.key} className="flex-1 flex items-center gap-1.5">
-                <div className={`w-6 h-6 rounded-full grid place-items-center border ${reached ? "bg-primary text-primary-foreground border-primary" : "bg-muted text-muted-foreground border-muted"}`}>
+              <div key={t.key} className="flex min-w-0 items-center gap-1.5 sm:flex-1">
+                <div className={`w-6 h-6 shrink-0 rounded-full grid place-items-center border ${reached ? "bg-primary text-primary-foreground border-primary" : "bg-muted text-muted-foreground border-muted"}`}>
                   <Icon className="w-3 h-3" />
                 </div>
-                <span className={reached ? "font-medium" : "text-muted-foreground"}>{t.label}</span>
-                {idx < TIMELINE.length - 1 && <div className={`flex-1 h-px ${idx + 1 < currentStep ? "bg-primary" : "bg-border"}`} />}
+                <span className={`min-w-0 break-words ${reached ? "font-medium" : "text-muted-foreground"}`}>{t.label}</span>
+                {idx < TIMELINE.length - 1 && <div className={`hidden sm:block flex-1 h-px ${idx + 1 < currentStep ? "bg-primary" : "bg-border"}`} />}
               </div>
             );
           })}
@@ -222,7 +229,7 @@ export function PayrollRunDialog({
           <TabsContent value="details" className="space-y-3 mt-3">
             <div className="grid grid-cols-2 gap-3 text-xs">
               <Info label="Période" value={run.period} mono />
-              <Info label="Date de paie" value={run.pay_date} mono />
+              <Info label="Date de paie" value={dateFr(run.pay_date ?? "")} mono />
               <Info label="Effectif" value={String(run.employee_count)} />
               <Info label="Pays / règles" value={run.payroll_country_code ? `${run.payroll_country_code} · photographie enregistrée` : "Non configuré"} />
               <Info label="Brut" value={`${maskAmount(perms, +run.gross_total)} ${run.payroll_currency_code ?? "—"}`} />
@@ -405,9 +412,9 @@ export function PayrollRunDialog({
               </Alert>
             ) : (
               <div className="overflow-auto max-h-[40vh] border border-border rounded-md">
-                <Table aria-label="Lignes du cycle de paie" className="w-full text-xs min-w-[40rem]">
-                  <thead className="bg-muted/30 sticky top-0">
-                    <tr className="border-b border-border">
+                <Table aria-label="Lignes du cycle de paie" mobileColumns={[{ label: "Employé", kind: "primary" }, { label: "Brut" }, { label: "Cotisations salariales" }, { label: "Impôt sur salaire" }, { label: "Net" }, { label: "Cotisations patronales" }, { label: "Détail", kind: "actions" }]} className="w-full text-xs md:min-w-[40rem]">
+                  <TableHeader className="bg-muted/30 sticky top-0">
+                    <TableRow className="border-b border-border">
                       <Th>Employé</Th>
                       <Th className="text-right">Brut</Th>
                       <Th className="text-right">Cotisations salariales</Th>
@@ -415,21 +422,21 @@ export function PayrollRunDialog({
                       <Th className="text-right">Net</Th>
                       <Th className="text-right">Cotisations patronales</Th>
                       {perms.canViewSensitive && <Th>Détail</Th>}
-                    </tr>
-                  </thead>
-                  <tbody>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
                     {lines.map((l) => (
-                      <tr key={l.id} className="border-b border-border/50">
-                        <td className="px-3 py-1.5 text-[11px]">{l.employee ? `${l.employee.first_name} ${l.employee.last_name} · ${l.employee.matricule}` : l.employee_id.slice(0, 8)}</td>
-                        <td className="px-3 py-1.5 text-right font-mono">{maskAmount(perms, +l.gross)}</td>
-                        <td className="px-3 py-1.5 text-right font-mono">{maskAmount(perms, +l.deductions)}</td>
-                        <td className="px-3 py-1.5 text-right font-mono">{maskAmount(perms, +l.taxes)}</td>
-                        <td className="px-3 py-1.5 text-right font-mono font-semibold">{maskAmount(perms, +l.net)}</td>
-                        <td className="px-3 py-1.5 text-right font-mono">{maskAmount(perms, +l.employer_charges)}</td>
-                        {perms.canViewSensitive && <td className="px-3 py-1.5"><Button size="sm" variant="outline" className="h-6 text-[10px]" onClick={(event) => { componentDetailTrigger.current = event.currentTarget; setComponentEmployee({ id: l.employee_id, name: l.employee ? `${l.employee.first_name} ${l.employee.last_name} · ${l.employee.matricule}` : l.employee_id.slice(0, 8), gross: Number(l.gross), deductions: Number(l.deductions), taxes: Number(l.taxes), net: Number(l.net), employerCharges: Number(l.employer_charges) }); }}>Bulletin</Button></td>}
-                      </tr>
+                      <TableRow key={l.id} className="border-b border-border/50">
+                        <TableCell className="px-3 py-1.5 text-[11px]">{l.employee ? `${l.employee.first_name} ${l.employee.last_name} · ${l.employee.matricule}` : l.employee_id.slice(0, 8)}</TableCell>
+                        <TableCell className="px-3 py-1.5 text-right font-mono">{maskAmount(perms, +l.gross)}</TableCell>
+                        <TableCell className="px-3 py-1.5 text-right font-mono">{maskAmount(perms, +l.deductions)}</TableCell>
+                        <TableCell className="px-3 py-1.5 text-right font-mono">{maskAmount(perms, +l.taxes)}</TableCell>
+                        <TableCell className="px-3 py-1.5 text-right font-mono font-semibold">{maskAmount(perms, +l.net)}</TableCell>
+                        <TableCell className="px-3 py-1.5 text-right font-mono">{maskAmount(perms, +l.employer_charges)}</TableCell>
+                        {perms.canViewSensitive && <TableCell className="px-3 py-1.5"><Button size="sm" variant="outline" className="h-6 text-[10px]" onClick={(event) => { componentDetailTrigger.current = event.currentTarget; setComponentEmployee({ id: l.employee_id, name: l.employee ? `${l.employee.first_name} ${l.employee.last_name} · ${l.employee.matricule}` : l.employee_id.slice(0, 8), gross: Number(l.gross), deductions: Number(l.deductions), taxes: Number(l.taxes), net: Number(l.net), employerCharges: Number(l.employer_charges), matricule: l.employee?.matricule ?? null, jobTitle: jobTitleLabel(l.employee?.job_title), department: l.department_snapshot ?? null, hireDate: l.employee?.hire_date ?? null }); }}>Bulletin</Button></TableCell>}
+                      </TableRow>
                     ))}
-                  </tbody>
+                  </TableBody>
                 </Table>
               </div>
             )}
@@ -461,28 +468,28 @@ export function PayrollRunDialog({
                 </Alert>
 
                 <div className="border border-border rounded-md overflow-hidden">
-                  <Table aria-label="Écriture comptable de paie" className="w-full text-xs min-w-[28rem]">
-                    <thead className="bg-muted/30">
-                      <tr className="border-b border-border">
+                  <Table aria-label="Écriture comptable de paie" mobileColumns={[{ label: "Compte", kind: "primary" }, { label: "Libellé", wide: true }, { label: "Débit" }, { label: "Crédit" }]} className="w-full text-xs md:min-w-[28rem]">
+                    <TableHeader className="bg-muted/30">
+                      <TableRow className="border-b border-border">
                         <Th>Compte</Th><Th>Libellé</Th>
                         <Th className="text-right">Débit</Th><Th className="text-right">Crédit</Th>
-                      </tr>
-                    </thead>
-                    <tbody>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
                       {je.lines.map((l, i) => (
-                        <tr key={i} className="border-b border-border/50">
-                          <td className="px-3 py-1.5 font-mono text-primary">{l.account}</td>
-                          <td className="px-3 py-1.5">{l.label}</td>
-                          <td className="px-3 py-1.5 text-right font-mono">{l.debit ? maskAmount(perms, l.debit) : "—"}</td>
-                          <td className="px-3 py-1.5 text-right font-mono">{l.credit ? maskAmount(perms, l.credit) : "—"}</td>
-                        </tr>
+                        <TableRow key={i} className="border-b border-border/50">
+                          <TableCell className="px-3 py-1.5 font-mono text-primary">{l.account}</TableCell>
+                          <TableCell className="px-3 py-1.5">{l.label}</TableCell>
+                          <TableCell className="px-3 py-1.5 text-right font-mono">{l.debit ? maskAmount(perms, l.debit) : "—"}</TableCell>
+                          <TableCell className="px-3 py-1.5 text-right font-mono">{l.credit ? maskAmount(perms, l.credit) : "—"}</TableCell>
+                        </TableRow>
                       ))}
-                      <tr className="bg-muted/40 font-semibold">
-                        <td colSpan={2} className="px-3 py-2 text-right">Totaux</td>
-                        <td className="px-3 py-2 text-right font-mono">{maskAmount(perms, je.totalDebit)}</td>
-                        <td className="px-3 py-2 text-right font-mono">{maskAmount(perms, je.totalCredit)}</td>
-                      </tr>
-                    </tbody>
+                      <TableRow className="bg-muted/40 font-semibold">
+                        <TableCell colSpan={2} className="px-3 py-2 text-right">Totaux</TableCell>
+                        <TableCell className="px-3 py-2 text-right font-mono">{maskAmount(perms, je.totalDebit)}</TableCell>
+                        <TableCell className="px-3 py-2 text-right font-mono">{maskAmount(perms, je.totalCredit)}</TableCell>
+                      </TableRow>
+                    </TableBody>
                   </Table>
                 </div>
 
@@ -585,6 +592,7 @@ export function PayrollRunDialog({
         balanced={lines.length === 0 ? undefined : je.balanced}
         totalDebit={je.totalDebit}
         totalCredit={je.totalCredit}
+        missingRoles={je.missingRoles}
         columns={[
           { key: "employee", header: "Employé" },
           { key: "currency", header: "Devise" },
@@ -633,7 +641,7 @@ export function PayrollRunDialog({
             exportToPDF<PayrollLine>({
               filename: `payroll-${run.period}-lines`,
               title: `Lignes de paie — ${run.period}`,
-              subtitle: `Date paie ${run.pay_date} · Devise ${run.payroll_currency_code ?? "inconnue"} · Statut ${meta.label} · ${lines.length} ligne(s)`,
+              subtitle: `Date paie ${dateFr(run.pay_date ?? "")} · Devise ${run.payroll_currency_code ?? "inconnue"} · Statut ${meta.label} · ${lines.length} ligne(s)`,
               columns: [
                 { key: "employee", header: "Employé", format: (r) => r.employee ? `${r.employee.first_name} ${r.employee.last_name} · ${r.employee.matricule}` : "Salarié historique introuvable" },
                 { key: "currency", header: "Devise", format: () => run.payroll_currency_code ?? "Devise non enregistrée" },
@@ -662,7 +670,7 @@ function Info({ label, value, mono }: { label: string; value: string; mono?: boo
 }
 
 function Th({ children, className = "" }: { children?: React.ReactNode; className?: string }) {
-  return <th className={`text-left px-3 py-2 font-medium text-muted-foreground uppercase tracking-wider ${className}`}>{children}</th>;
+  return <TableHead className={`h-auto text-left px-3 py-2 font-medium text-muted-foreground uppercase tracking-wider ${className}`}>{children}</TableHead>;
 }
 
 function ConfirmButton({

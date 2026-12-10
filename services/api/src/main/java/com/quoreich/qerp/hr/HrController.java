@@ -70,6 +70,23 @@ public class HrController {
     return ResponseEntity.status(HttpStatus.CREATED).body(query.importEmployees((List<Map<String, Object>>) list));
   }
 
+  /** V178 : contrôle chaque ligne par les règles de la base sans rien créer, et journalise la simulation. */
+  @PostMapping("/employees/import/simulation")
+  @Operation(operationId = "simulateHrEmployeeImport", summary = "Simuler l'import des salariés : compte rendu par ligne, rien n'est créé")
+  @SuppressWarnings("unchecked")
+  public Map<String, Object> simulateEmployeeImport(@RequestBody Map<String, Object> payload) {
+    Object rows = payload.get("rows");
+    if (!(rows instanceof List<?> list)) throw new HrRefusal(HttpStatus.BAD_REQUEST, "La liste des salariés est obligatoire");
+    Object fileName = payload.get("file_name");
+    return query.simulateEmployeeImport((List<Map<String, Object>>) list, fileName == null ? null : fileName.toString());
+  }
+
+  @GetMapping("/employees/import/runs")
+  @Operation(operationId = "listHrEmployeeImportRuns", summary = "Journal des simulations et imports de salariés (50 derniers)")
+  public List<Map<String, Object>> employeeImportRuns() {
+    return query.employeeImportRuns();
+  }
+
   @PostMapping("/employees/bulk-movements")
   @Operation(operationId = "createHrEmployeeMovementsBulk", summary = "Soumettre un mouvement RH paramétré pour plusieurs salariés")
   public ResponseEntity<Map<String, Object>> createEmployeeMovementsBulk(@RequestBody Map<String, Object> input) {
@@ -86,6 +103,18 @@ public class HrController {
   @Operation(operationId = "saveHrEmployeeNumberSettings", summary = "Configurer la numérotation des salariés")
   public Map<String, Object> saveEmployeeNumberSettings(@RequestBody Map<String, Object> input) {
     return query.saveEmployeeNumberSettings(input);
+  }
+
+  @GetMapping("/employees/{employeeId}/analytics")
+  @Operation(operationId = "getEmployeeAnalytics", summary = "Lire la ventilation analytique d'un salarié")
+  public List<Map<String, Object>> employeeAnalytics(@PathVariable UUID employeeId) {
+    return query.employeeAnalytics(employeeId);
+  }
+
+  @PutMapping("/employees/{employeeId}/analytics")
+  @Operation(operationId = "setEmployeeAnalytics", summary = "Remplacer la ventilation analytique d'un salarié (une section par axe)")
+  public List<Map<String, Object>> setEmployeeAnalytics(@PathVariable UUID employeeId, @RequestBody List<UUID> valueIds) {
+    return query.setEmployeeAnalytics(employeeId, valueIds);
   }
 
   @GetMapping("/employees/{employeeId}/movements")
@@ -146,6 +175,29 @@ public class HrController {
   @Operation(operationId = "saveHrPayrollSettings", summary = "Modifier les barèmes de paie de la société")
   public Map<String, Object> savePayrollSettings(@RequestBody Map<String, Object> input) {
     return query.savePayrollSettings(input);
+  }
+
+  @GetMapping(value = "/payroll/declarations/{period}", produces = "application/json")
+  @Operation(operationId = "getHrPayrollDeclaration", summary = "Déclaration sociale (par organisme) et fiscale d'une période AAAA-MM")
+  public String payrollDeclaration(@PathVariable String period) {
+    return query.payrollDeclaration(period);
+  }
+
+  @GetMapping(value = "/payroll/payable-balances", produces = "application/json")
+  @Operation(operationId = "listHrPayrollPayableBalances", summary = "Solde du net à payer par salarié à une date")
+  public String payrollPayableBalances(
+      @RequestParam(required = false) @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate asOf) {
+    return query.payrollEmployeePayableBalances(asOf);
+  }
+
+  @PutMapping("/payroll/settings/ytd-start-month")
+  @Operation(operationId = "setHrPayrollYtdStartMonth", summary = "Choisir le mois de départ des cumuls annuels du bulletin")
+  public Map<String, Object> setPayrollYtdStartMonth(@RequestBody Map<String, Object> input) {
+    Object month = input.get("ytd_start_month");
+    if (!(month instanceof Number number)) {
+      throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "ytd_start_month attendu");
+    }
+    return Map.of("ytd_start_month", query.setPayrollYtdStartMonth(number.intValue()));
   }
 
   @PostMapping("/payroll/settings/confirm")
@@ -234,6 +286,12 @@ public class HrController {
   @Operation(operationId = "generateHrPayrollLines", summary = "Calculer les lignes d'un cycle brouillon")
   public Map<String, Integer> generate(@PathVariable UUID id) {
     return Map.of("count", query.generatePayrollLines(id));
+  }
+
+  @GetMapping(value = "/payroll/runs/{id}/employees/{employeeId}/year-to-date", produces = "application/json")
+  @Operation(operationId = "getHrPayrollEmployeeYearToDate", summary = "Cumuls annuels du salarié jusqu'à la période du cycle")
+  public String payrollEmployeeYearToDate(@PathVariable UUID id, @PathVariable UUID employeeId) {
+    return query.payrollEmployeeYearToDate(id, employeeId);
   }
 
   @GetMapping("/payroll/runs/{id}/component-lines")
@@ -501,6 +559,12 @@ public class HrController {
     return query.payrollComponents(includeInactive);
   }
 
+  @GetMapping(value = "/payroll/components/{componentId}/history", produces = "application/json")
+  @Operation(operationId = "listHrPayrollComponentHistory", summary = "Historique avant / après d'une rubrique de paie")
+  public String payrollComponentHistory(@PathVariable UUID componentId) {
+    return query.payrollComponentHistory(componentId);
+  }
+
   @PostMapping("/payroll/components")
   @Operation(operationId = "saveHrPayrollComponent", summary = "Créer ou modifier une rubrique de paie")
   public ResponseEntity<Map<String, UUID>> savePayrollComponent(@RequestBody Map<String, Object> input) {
@@ -530,8 +594,12 @@ public class HrController {
   @ExceptionHandler(DataAccessException.class)
   public ResponseEntity<Map<String, String>> database(DataAccessException error) {
     String state = null;
+    String serverMessage = null;
     for (Throwable cause = error; cause != null && state == null; cause = cause.getCause()) {
-      if (cause instanceof SQLException sql) state = sql.getSQLState();
+      if (cause instanceof SQLException sql) {
+        state = sql.getSQLState();
+        serverMessage = firstServerLine(sql.getMessage());
+      }
     }
     HttpStatus status = switch (state == null ? "" : state) {
       case "42501" -> HttpStatus.FORBIDDEN;
@@ -540,11 +608,23 @@ public class HrController {
       default -> HttpStatus.CONFLICT;
     };
     LOG.warn("Opération RH/Paie refusée par la base (SQLSTATE {})", state);
+    // A business refusal (QG028 / 22023) carries the schema's own French reason, e.g. « Contrat « X » absent du
+    // référentiel… »: return it like the other modules do, so the user knows what to correct. The log stays
+    // limited to the SQLSTATE, because the reason can quote values typed for an employee.
     String message = status == HttpStatus.FORBIDDEN
         ? "Droit RH insuffisant dans la société courante"
         : status == HttpStatus.UNPROCESSABLE_ENTITY
-            ? "Les données ne respectent pas les règles RH/Paie configurées"
+            ? (serverMessage != null ? serverMessage : "Les données ne respectent pas les règles RH/Paie configurées")
             : "Opération RH/Paie impossible dans l'état actuel";
     return ResponseEntity.status(status).body(Map.of("error", message));
+  }
+
+  /** First line of a PostgreSQL error without its severity prefix (« ERROR: ») or its context lines. */
+  static String firstServerLine(String raw) {
+    if (raw == null || raw.isBlank()) return null;
+    String first = raw.lines().findFirst().orElse("").trim();
+    int colon = first.indexOf(": ");
+    if (colon > 0 && first.substring(0, colon).matches("[A-ZÉ]+")) first = first.substring(colon + 2);
+    return first.isBlank() ? null : first;
   }
 }

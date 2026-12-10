@@ -89,7 +89,20 @@ Ces correspondances viennent de la connaissance des produits, pas d'une relectur
 officielle dans cette passe. Aucune règle OHADA n'impose de mentions sur un bon de commande ; les mentions de
 la facture fournisseur relèvent de la facture du fournisseur, pas de l'ERP de l'acheteur.
 
+## Suite du 4 décembre 2026
+
+- **Bon de commande officiel archivé revu (V186).** Le PDF archivé (V143) imprimait les valeurs brutes de la base : `2026-12-03`, `135000.00`, `25000`. V186 redéfinit `document_purchase_order_snapshot` avec les fonctions de V156 (`document_format_date`, `document_format_amount`, `document_format_quantity`) : `03/12/2026`, `135 000`, `25 000`. L'unité vient du catalogue (`inventory_units.code`), sinon de l'ancienne unité libre de l'article. Les éditions déjà archivées gardent leurs octets.
+- Parcours sur site `110-editions-bons-de-commande` (nouveau) : modèles installés et publiés, édition prête, PDF téléchargé dont le SHA-256 égale celui de la base, demande répétée = même édition, remplacement sans motif refusé, remplacement motivé avec le modèle paysage, original inchangé octet pour octet, instantané au format de lecture.
+- `DocumentPrintButtons` : les boutons `size="sm"` font déjà 2,75 rem (44 px) sous 640 px. Rien à changer. `suppliers.currency` n'a plus de valeur par défaut `XOF`.
+- Libellés anglais retirés des écrans Achats et Comptes fournisseurs (« 3-Way Match », « SLA Cycle », « Matchés », « Liquidity Buffer », « Dépassements SLA »).
+- Manuel `/docs` : sections 5 (Comptes fournisseurs) et 11 (Approvisionnement) réécrites d'après les écrans réels.
+
+- **Champs vides masqués (V187).** Chaque champ facultatif des deux gabarits est un bloc `.f` dont la valeur `.v` est masquée par `.f:has(.v:empty)` ; la ligne « Total - Taxe » disparaît (l'instantané ne porte plus « Non calculées ») ; pied « numéro » accentué. Les versions publiées restent intactes : « Installer les modèles par défaut » publie une nouvelle version des deux modèles fournis quand leur gabarit est antérieur (motif tracé), sans toucher les modèles créés par la société. PDF relu : plus de « Tél. : », « RCCM : », « Contact : », « Incoterms », « Remarques » vides.
+- Facture fournisseur en modification : la quantité s'affichait « 7.0000 » (échelle SQL) ; `storedDocumentQuantity` retire les zéros de l'échelle.
+- Parcours 106 adapté au catalogue Stocks : code article attribué à l'enregistrement, unité obligatoire.
+- Parcours sur site 10, 20, 25, 30, 103, 105, 106 (+ connexions) : verts sur build figé, API de la branche.
+- Parcours nuage 00, 01, 10, 20, 25, 30, 103, 105, 106 : 16/16 verts (11,5 min) sur un build figé de la branche (aperçu dédié sur 8089).
+
 ## Reste à faire
 
-- Bon de commande officiel archivé (V143, `PurchaseOrderEditions`) non revu ici.
-- `DocumentPrintButtons` (partagé, session Ventes) a des boutons de 28 px : à 44 px sur téléphone si un écran d'achat l'emploie.
+- Déploiement nuage de V186 et V187 : à faire seulement avec l'accord du propriétaire.

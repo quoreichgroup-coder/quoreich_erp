@@ -1,4 +1,5 @@
-import { Table } from "@/components/ui/table";
+import { dateFr } from "@/lib/document-pdf";
+import { Table, TableHeader, TableBody, TableHead, TableRow, TableCell } from "@/components/ui/table";
 import { PageHeader } from "@/components/PageHeader";
 import { useId, useState } from "react";
 import { PageShell } from "@/components/PageShell";
@@ -19,6 +20,9 @@ import { EmployeeMovementDialog } from "@/components/EmployeeMovementDialog";
 import { EmployeePayrollComponentsDialog } from "@/components/EmployeePayrollComponentsDialog";
 import { HrEmployeeImportDialog } from "@/components/HrEmployeeImportDialog";
 import { HrEmployeeBulkMovementDialog } from "@/components/HrEmployeeBulkMovementDialog";
+import { Attachments } from "@/components/Attachments";
+import { EmployeeAnalytics } from "@/components/EmployeeAnalytics";
+import { PAYMENT_METHODS, PAYMENT_METHOD_LABELS, type PaymentMethod } from "@/lib/payroll-payment";
 
 export default function Employees() {
   const designFieldId = useId();
@@ -48,22 +52,21 @@ export default function Employees() {
   const [bulkOpen, setBulkOpen] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
-  const filtered = employees.filter((e) => {
-    if (!q.trim()) return true;
-    const s = q.toLowerCase();
-    return (
-      e.matricule.toLowerCase().includes(s) ||
-      e.first_name.toLowerCase().includes(s) ||
-      e.last_name.toLowerCase().includes(s) ||
-      (labelOf("department", e.department) ?? "").toLowerCase().includes(s)
-    );
-  });
-
+  // Déclarés avant le filtre de recherche, qui affiche le libellé du service.
   // Référentiels RH (Paramètres RH → Référentiels) : listes de la fiche et libellés affichés à la place des codes.
   const hrRefs = useHrMovementReferences(true);
   const refsOf = (kind: HrMovementReference["kind"]) => (hrRefs.data ?? []).filter((r) => r.kind === kind);
   const labelOf = (kind: HrMovementReference["kind"], code: string | null | undefined) =>
     code ? (hrRefs.data ?? []).find((r) => r.kind === kind && r.code === code)?.label ?? code : null;
+
+  const filtered = employees.filter((e) => {
+    const s = q.trim().toLowerCase().replace(/\s+/g, " ");
+    if (!s) return true;
+    // The full name is searched in both orders: the list and the other HR screens display « Prénom Nom ».
+    return [e.matricule, `${e.first_name} ${e.last_name}`, `${e.last_name} ${e.first_name}`, labelOf("department", e.department) ?? ""]
+      .some((text) => text.toLowerCase().includes(s));
+  });
+
   const startCreate = () => {
     if (!canCreate) return;
     setEditing({
@@ -101,7 +104,7 @@ export default function Employees() {
     embauche: e.hire_date,
     devise: e.currency ?? "Non enregistrée",
     salaire: canDo(perms, "view_sensitive") ? Number(e.base_salary) : "Masqué",
-    statut: e.status,
+    statut: STATUS_LABELS[e.status ?? ""] ?? e.status,
   }));
   const exportColumns = [
     { key: "matricule", header: "Matricule", width: 16 },
@@ -196,8 +199,24 @@ export default function Employees() {
                     disabled={!perms.canManageBankDetails}
                     onChange={(v) => setEditing({ ...editing, bank_account: v })}
                   />
+                  {(perms.canViewSensitive || perms.canManageBankDetails) && <div className="space-y-1">
+                    <Label htmlFor="emp-payment-method" className="text-[10px] uppercase text-muted-foreground">Mode de règlement</Label>
+                    <select id="emp-payment-method" aria-label="Mode de règlement" disabled={!perms.canManageBankDetails}
+                      className="h-8 w-full rounded-md border border-input bg-background px-2 text-xs"
+                      value={editing.payment_method ?? "bank_transfer"}
+                      onChange={(e) => setEditing({ ...editing, payment_method: e.target.value as PaymentMethod })}>
+                      {PAYMENT_METHODS.map((m) => <option key={m} value={m}>{PAYMENT_METHOD_LABELS[m]}</option>)}
+                    </select>
+                    <span className="text-[10px] text-muted-foreground">{(editing.payment_method ?? "bank_transfer") === "bank_transfer" ? "Compte bancaire obligatoire pour le lot de virement."
+                      : editing.payment_method === "mobile_money" ? "Le numéro de téléphone sert au paiement mobile money." : "Payé hors fichier bancaire, dans un lot du même mode."}</span>
+                  </div>}
                 </div>
               )}
+              {editing?.id && <EmployeeAnalytics employeeId={editing.id} canEdit={canEdit} />}
+              {editing?.id && <section aria-label="Dossier du salarié" className="space-y-1">
+                <h3 className="text-xs font-medium">Dossier du salarié (contrat, pièces d’identité, diplômes…)</h3>
+                <Attachments docType="employee" docId={editing.id} compact />
+              </section>}
               <DialogFooter>
                 <Button variant="outline" size="sm" onClick={() => setOpen(false)}>Annuler</Button>
                 <Button size="sm" onClick={save} disabled={upsert.isPending || !editing || !editing.currency || !editing.contract_type?.trim() || !editing.first_name?.trim() || !editing.last_name?.trim()}>
@@ -216,40 +235,40 @@ export default function Employees() {
 
       <div className="bg-card rounded-lg border border-border overflow-hidden">
         <div className="overflow-auto">
-          <Table aria-label="Employés" className="w-full text-xs min-w-[56rem]">
-            <thead>
-              <tr className="border-b border-border bg-muted/50">
+          <Table aria-label="Employés" mobileColumns={[{ label: "Sélection", kind: "selection" }, { label: "Matricule" }, { label: "Nom", kind: "primary" }, { label: "Poste" }, { label: "Département" }, { label: "Contrat" }, { label: "Embauche" }, { label: "Salaire de base" }, { label: "Devise" }, { label: "Banque" }, { label: "Statut" }, { label: "Actions", kind: "actions" }]} className="w-full text-xs md:min-w-[56rem]">
+            <TableHeader>
+              <TableRow className="border-b border-border bg-muted/50">
                 <Th><input aria-label="Sélectionner tous les salariés filtrés" type="checkbox" checked={filtered.length > 0 && filtered.every((e) => selectedIds.includes(e.id))} onChange={(event) => setSelectedIds(event.target.checked ? Array.from(new Set([...selectedIds, ...filtered.map((e) => e.id)])) : selectedIds.filter((id) => !filtered.some((e) => e.id === id)))} /></Th><Th>Matricule</Th><Th>Nom</Th><Th>Poste</Th><Th>Département</Th>
                 <Th>Contrat</Th><Th>Embauche</Th>
                 <Th className="text-right">Salaire base</Th>
                 <Th>Devise</Th>
                 <Th>Banque</Th><Th>Statut</Th><Th></Th>
-              </tr>
-            </thead>
-            <tbody>
-              {isLoading && <tr><td colSpan={12} className="px-3 py-6 text-center text-muted-foreground">Chargement…</td></tr>}
-              {!isLoading && isError && <tr><td colSpan={12} className="px-3 py-6 text-center text-destructive">Données indisponibles.</td></tr>}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {isLoading && <TableRow><TableCell colSpan={12} className="px-3 py-6 text-center text-muted-foreground">Chargement…</TableCell></TableRow>}
+              {!isLoading && isError && <TableRow><TableCell colSpan={12} className="px-3 py-6 text-center text-destructive">Données indisponibles.</TableCell></TableRow>}
               {!isLoading && !isError && filtered.length === 0 && (
-                <tr><td colSpan={12} className="px-3 py-6 text-center text-muted-foreground">Aucun employé</td></tr>
+                <TableRow><TableCell colSpan={12} className="px-3 py-6 text-center text-muted-foreground">Aucun employé</TableCell></TableRow>
               )}
               {filtered.map((e) => (
-                <tr key={e.id} className="border-b border-border/50 hover:bg-muted/20">
-                  <td className="px-3 py-2"><input type="checkbox" aria-label={`Sélectionner ${e.first_name} ${e.last_name}`} checked={selectedIds.includes(e.id)} onChange={(event) => setSelectedIds(event.target.checked ? [...selectedIds, e.id] : selectedIds.filter((id) => id !== e.id))} /></td>
-                  <td className="px-3 py-2 font-mono text-primary">{e.matricule}</td>
-                  <td className="px-3 py-2 font-medium">{e.first_name} {e.last_name}</td>
-                  <td className="px-3 py-2">{labelOf("job_title", e.job_title) ?? "—"}</td>
-                  <td className="px-3 py-2">{labelOf("department", e.department) ?? "—"}</td>
-                  <td className="px-3 py-2"><Badge variant="outline" className="text-[10px]">{labelOf("contract_type", e.contract_type)}</Badge></td>
-                  <td className="px-3 py-2 font-mono text-[11px]">{e.hire_date}</td>
-                  <td className="px-3 py-2 text-right font-mono">{maskAmount(perms, Number(e.base_salary))}</td>
-                  <td className="px-3 py-2">{e.currency ?? "—"}</td>
-                  <td className="px-3 py-2 font-mono text-[11px]">{maskAmount(perms, e.bank_account ?? "—")}</td>
-                  <td className="px-3 py-2">
+                <TableRow key={e.id} className="border-b border-border/50 hover:bg-muted/20">
+                  <TableCell className="px-3 py-2"><input type="checkbox" aria-label={`Sélectionner ${e.first_name} ${e.last_name}`} checked={selectedIds.includes(e.id)} onChange={(event) => setSelectedIds(event.target.checked ? [...selectedIds, e.id] : selectedIds.filter((id) => id !== e.id))} /></TableCell>
+                  <TableCell className="px-3 py-2 font-mono text-primary">{e.matricule}</TableCell>
+                  <TableCell className="px-3 py-2 font-medium">{e.first_name} {e.last_name}</TableCell>
+                  <TableCell className="px-3 py-2">{labelOf("job_title", e.job_title) ?? "—"}</TableCell>
+                  <TableCell className="px-3 py-2">{labelOf("department", e.department) ?? "—"}</TableCell>
+                  <TableCell className="px-3 py-2"><Badge variant="outline" className="text-[10px]">{labelOf("contract_type", e.contract_type)}</Badge></TableCell>
+                  <TableCell className="px-3 py-2 font-mono text-[11px]">{e.hire_date ? dateFr(e.hire_date) : "—"}</TableCell>
+                  <TableCell className="px-3 py-2 text-right font-mono max-md:text-left">{maskAmount(perms, Number(e.base_salary))}</TableCell>
+                  <TableCell className="px-3 py-2">{e.currency ?? "—"}</TableCell>
+                  <TableCell className="px-3 py-2 font-mono text-[11px]">{maskAmount(perms, e.bank_account ?? "—")}</TableCell>
+                  <TableCell className="px-3 py-2">
                     <Badge className={`text-[10px] ${e.status === "active" ? "bg-success/15 text-success border-success/20" : "bg-muted text-muted-foreground"}`} variant="outline">
-                      {e.status}
+                      {STATUS_LABELS[e.status ?? ""] ?? e.status}
                     </Badge>
-                  </td>
-                  <td className="px-3 py-2 text-right">
+                  </TableCell>
+                  <TableCell className="px-3 py-2 text-right">
                     {canManagePayrollComponents && <Button
                       variant="ghost" size="sm" className="h-7 text-xs"
                       aria-label={`Rubriques de paie de ${e.first_name} ${e.last_name}`}
@@ -267,10 +286,10 @@ export default function Employees() {
                     >
                       {canEdit ? "Modifier" : <Lock className="w-3 h-3" />}
                     </Button>
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               ))}
-            </tbody>
+            </TableBody>
           </Table>
         </div>
       </div>
@@ -295,7 +314,7 @@ export default function Employees() {
 }
 
 function Th({ children, className = "" }: { children?: React.ReactNode; className?: string }) {
-  return <th className={`text-left px-3 py-2 font-medium text-muted-foreground uppercase tracking-wider ${className}`}>{children}</th>;
+  return <TableHead className={`h-auto text-left px-3 py-2 font-medium text-muted-foreground uppercase tracking-wider ${className}`}>{children}</TableHead>;
 }
 
 const STATUS_LABELS: Record<string, string> = { active: "Actif", inactive: "Inactif", suspended: "Suspendu", terminated: "Sorti" };

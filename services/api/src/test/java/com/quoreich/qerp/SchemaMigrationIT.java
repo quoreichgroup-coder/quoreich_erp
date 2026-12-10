@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "180";
+  private static final String DERNIERE_MIGRATION = "240";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -161,6 +161,8 @@ class SchemaMigrationIT {
   /** V18 — paramétrage comptable : référentiels et comptes de comptabilisation par société. */
   private static final Set<String> TABLES_AJOUTEES =
       Set.of(
+          // V175 — ventilation analytique de la paie par salarié.
+          "employee_analytics", "hr_import_runs", "hr_payroll_component_history",
           // V176 — règles d'affectation des lignes de relevé (préconfigurées par référentiel).
           "bank_statement_rule_defaults", "bank_statement_rules",
           // V167–V171 — référentiels du catalogue, import guidé et garde du matériel.
@@ -328,6 +330,8 @@ class SchemaMigrationIT {
 
   private static final Set<String> FONCTIONS_AJOUTEES =
       Set.of(
+          // V175 — ventilation analytique du salarié (lecture, remplacement).
+          "get_employee_analytics", "set_employee_analytics", "simulate_hr_employee_import", "log_hr_payroll_component_change", "payroll_employee_year_to_date", "set_payroll_ytd_start_month", "payroll_employee_payable_balances", "payroll_declaration", "payroll_run_job_titles",
           // V176 — règles d'affectation des lignes de relevé.
           "guard_bank_statement_rule", "bank_rule_text", "ensure_bank_statement_rules", "bank_statement_rule_matches", "apply_bank_statement_rules",
           // V167 — catalogue.
@@ -749,10 +753,20 @@ class SchemaMigrationIT {
           "expense_advance_pay", "expense_advance_refund", "guard_expense_report_advance",
           // V113
           "risk_setting", "guard_risk", "risk_assess", "risk_set_status", "sync_framework_counts", "guard_compliance_control",
-          "compliance_record_test", "compliance_issue_update");
+          "compliance_record_test", "compliance_issue_update",
+          // V188 — commandes locales / import, dossier ouvert à l'approbation.
+          "po_supply_type", "default_po_supply_type", "open_import_file_for_po", "auto_import_file_on_po_approval",
+          // V205 — catégorie TEC par article ou catégorie.
+          "item_customs_tec", "import_file_tec_suggestion", "po_customs_tec", "set_customs_tec",
+          // V240 — balance âgée fournisseurs à date et solde des comptes fournisseurs à date.
+          "ap_aging_at", "ap_payable_ledger_at");
 
   private static final Set<String> POLITIQUES_AJOUTEES =
       Set.of(
+          // V175 — ventilation analytique du salarié (lecture société).
+          "employee_analytics/Lecture société", "hr_import_runs/Lecture RH", "hr_payroll_component_history/Lecture paie",
+          // V174 — pièces jointes du dossier salarié lues seulement avec un droit RH (politique restrictive).
+          "document_attachments/Pièces jointes RH : droit RH",
           // V176
           "bank_statement_rule_defaults/Lecture", "bank_statement_rules/Lecture société", "bank_statement_rules/Paramétrage habilité",
           // V167 — lecture des référentiels et accès au catalogue depuis les modules habilités.
@@ -1168,7 +1182,7 @@ class SchemaMigrationIT {
           "payroll_lines/trg_guard_payroll_line_direct_write",
           "hr_payroll_settings/trg_guard_payroll_rules_confirmation",
           // V80.
-          "payroll_runs/trg_audit_payroll_run_change",
+          "payroll_runs/trg_audit_payroll_run_change", "hr_payroll_components/trg_log_hr_payroll_component_change",
           "depreciation_entries/trg_refresh_asset_depreciation",
           // V73 — contrôle budgétaire.
           "budgets/trg_guard_budget",
@@ -1286,7 +1300,9 @@ class SchemaMigrationIT {
           // V112
           "expense_reports/trg_guard_expense_report_advance",
           // V113
-          "risk_register/trg_guard_risk", "compliance_controls/trg_sync_framework_counts", "compliance_controls/trg_guard_compliance_control");
+          "risk_register/trg_guard_risk", "compliance_controls/trg_sync_framework_counts", "compliance_controls/trg_guard_compliance_control",
+          // V188 — nature de la commande et dossier d'import automatique.
+          "purchase_orders/trg_ab_default_po_supply_type", "purchase_orders/trg_auto_import_file_on_po_approval");
 
   /** V38 — synthèse des lots du grand livre. */
   private static final Set<String> VUES_AJOUTEES = Set.of(

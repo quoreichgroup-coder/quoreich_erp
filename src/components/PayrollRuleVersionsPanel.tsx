@@ -1,4 +1,4 @@
-import { Table } from "@/components/ui/table";
+import { Table, TableHeader, TableBody, TableHead, TableRow, TableCell } from "@/components/ui/table";
 import { useId, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,8 @@ import {
   useValidatePayrollRuleVersion, type PayrollContribution, type PayrollRuleVersion,
 } from "@/hooks/use-payroll-rules";
 import { hrErrorMessage } from "@/lib/hr-error-message";
+import { payrollRuleDraftIssues } from "@/lib/payroll-rule-draft";
+import { dateFr } from "@/lib/document-pdf";
 
 const STATUS: Record<string, [string, "default" | "outline" | "secondary"]> = {
   draft: ["Brouillon", "outline"], validated: ["Validée", "default"], archived: ["Archivée", "secondary"],
@@ -113,17 +115,17 @@ export function PayrollRuleVersionsPanel() {
         onSave={() => save.mutate(draft, { onSuccess: () => setDraft(null) })} />}
 
       {!versions.isLoading && !versions.isError && <div className="overflow-x-auto">
-        <Table aria-label="Versions des règles de paie" className="w-full text-left text-xs min-w-[40rem]">
-          <thead><tr className="border-b text-muted-foreground"><th className="p-2">Date d’effet</th><th className="p-2">Pays / devise</th><th className="p-2">Cotisations</th><th className="p-2">Source</th><th className="p-2">État</th><th className="p-2">Actions</th></tr></thead>
-          <tbody>
-            {rows.map((v) => <tr key={v.id} className="border-b border-border/60 align-top">
-              <td className="p-2 font-medium">{v.effective_from}</td>
-              <td className="p-2">{v.country_code} · {v.currency_code}</td>
-              <td className="p-2">{v.contributions.map((c) => `${c.code} ${Number(c.employee_rate_pct)} % / ${Number(c.employer_rate_pct)} %`).join(" · ") || "Aucune"}</td>
-              <td className="p-2 max-w-[260px]">{v.reference || "—"}{v.archive_reason ? <div className="text-muted-foreground">Archivée : {v.archive_reason}</div> : null}
-                {v.status === "draft" && (v.issues ?? []).length > 0 && <ul className="mt-1 list-disc pl-4 text-destructive">{(v.issues ?? []).map((i) => <li key={i}>{i}</li>)}</ul>}</td>
-              <td className="p-2"><Badge variant={STATUS[v.status ?? "draft"][1]}>{STATUS[v.status ?? "draft"][0]}</Badge></td>
-              <td className="p-2"><div className="flex flex-wrap gap-1">
+        <Table aria-label="Versions des règles de paie" mobileColumns={[{ label: "Date d’effet", kind: "primary" }, { label: "Pays / devise" }, { label: "Cotisations", wide: true }, { label: "Source" }, { label: "État" }, { label: "Actions", kind: "actions" }]} className="w-full text-left text-xs md:min-w-[40rem]">
+          <TableHeader><TableRow className="border-b text-muted-foreground"><TableHead className="h-auto p-2">Date d’effet</TableHead><TableHead className="h-auto p-2">Pays / devise</TableHead><TableHead className="h-auto p-2">Cotisations</TableHead><TableHead className="h-auto p-2">Source</TableHead><TableHead className="h-auto p-2">État</TableHead><TableHead className="h-auto p-2">Actions</TableHead></TableRow></TableHeader>
+          <TableBody>
+            {rows.map((v) => <TableRow key={v.id} className="border-b border-border/60 align-top">
+              <TableCell className="p-2 font-medium">{dateFr(v.effective_from)}</TableCell>
+              <TableCell className="p-2">{v.country_code} · {v.currency_code}</TableCell>
+              <TableCell className="p-2">{v.contributions.map((c) => `${c.code} ${Number(c.employee_rate_pct)} % / ${Number(c.employer_rate_pct)} %`).join(" · ") || "Aucune"}</TableCell>
+              <TableCell className="p-2 max-w-[260px]">{v.reference || "—"}{v.archive_reason ? <div className="text-muted-foreground">Archivée : {v.archive_reason}</div> : null}
+                {v.status === "draft" && (v.issues ?? []).length > 0 && <ul className="mt-1 list-disc pl-4 text-destructive">{(v.issues ?? []).map((i) => <li key={i}>{i}</li>)}</ul>}</TableCell>
+              <TableCell className="p-2"><Badge variant={STATUS[v.status ?? "draft"][1]}>{STATUS[v.status ?? "draft"][0]}</Badge></TableCell>
+              <TableCell className="p-2"><div className="flex flex-wrap gap-1">
                 {canEdit && v.status === "draft" && <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setDraft({ ...v })}>Modifier</Button>}
                 {canValidate && v.status === "draft" && <Button size="sm" className="h-7 text-xs" disabled={validate.isPending || (v.issues ?? []).length > 0} onClick={() => validate.mutate(v.id!)}>Valider</Button>}
                 {canEdit && v.status === "draft" && <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => remove.mutate(v.id!)}>Supprimer</Button>}
@@ -134,10 +136,10 @@ export function PayrollRuleVersionsPanel() {
                   <Button size="sm" variant="outline" className="h-7 text-xs" disabled={(archiveReason[v.id!] ?? "").trim().length < 3}
                     onClick={() => archive.mutate({ id: v.id!, reason: archiveReason[v.id!] })}>Archiver</Button>
                 </span>}
-              </div></td>
-            </tr>)}
-            {!rows.length && <tr><td colSpan={6} className="p-4 text-center text-muted-foreground">Aucune version de règles enregistrée.</td></tr>}
-          </tbody>
+              </div></TableCell>
+            </TableRow>)}
+            {!rows.length && <TableRow><TableCell colSpan={6} className="p-4 text-center text-muted-foreground">Aucune version de règles enregistrée.</TableCell></TableRow>}
+          </TableBody>
         </Table>
       </div>}
       {!canValidate && <p className="text-[11px] text-muted-foreground">La validation demande le droit « Valider les règles légales de paie ».</p>}
@@ -155,6 +157,7 @@ function VersionEditor({ draft, set, categories, saving, onSave, onCancel }: {
     set(key, draft[key].map((row, i) => (i === index ? { ...row, ...patch } : row)) as PayrollRuleVersion[K]);
   const removeRow = <K extends "income_tax_bands" | "tax_abatements" | "family_reductions" | "contributions">(key: K, index: number) =>
     set(key, draft[key].filter((_, i) => i !== index) as PayrollRuleVersion[K]);
+  const issues = payrollRuleDraftIssues(draft);
 
   return (
     <div className="space-y-4 rounded-md border border-primary/30 p-3">
@@ -229,8 +232,11 @@ function VersionEditor({ draft, set, categories, saving, onSave, onCancel }: {
         </div>)}
       </Block>
 
+      {issues.length > 0 && <div role="status" aria-label="À compléter avant l’enregistrement" className="rounded border border-destructive/40 p-2 text-xs">
+        <p className="font-medium">À compléter avant l’enregistrement :</p>
+        <ul className="mt-1 list-disc pl-4 text-destructive">{issues.map((issue) => <li key={issue}>{issue}</li>)}</ul></div>}
       <div className="flex gap-2 flex-wrap">
-        <Button size="sm" disabled={saving || !draft.country_code || !draft.currency_code || !draft.effective_from} onClick={onSave}>{saving ? "Enregistrement…" : "Enregistrer le brouillon"}</Button>
+        <Button size="sm" disabled={saving || issues.length > 0} onClick={onSave}>{saving ? "Enregistrement…" : "Enregistrer le brouillon"}</Button>
         <Button size="sm" variant="outline" onClick={onCancel}>Annuler</Button>
       </div>
     </div>

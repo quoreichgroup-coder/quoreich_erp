@@ -1,5 +1,5 @@
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { Table } from "@/components/ui/table";
+import { Table, TableHeader, TableBody, TableHead, TableRow, TableCell } from "@/components/ui/table";
 import { PageHeader } from "@/components/PageHeader";
 import { useId, useState } from "react";
 import { PageShell } from "@/components/PageShell";
@@ -12,12 +12,15 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useMyAccess } from "@/hooks/use-my-access";
 import { usePayrollRuns } from "@/hooks/use-hr-data";
+import { PayrollPayableBalances } from "@/components/PayrollPayableBalances";
 import { useTreasuryAccounts } from "@/hooks/use-treasury-accounts";
 import {
   FILE_FIELDS, useApprovePaymentBatch, useBankFileProfiles, useCancelPaymentBatch, useCreatePaymentBatch, usePaymentBatches, usePaymentFile,
   useRecordPaymentResults, useSaveBankFileProfile, type BankFileProfile, type PaymentBatch,
 } from "@/hooks/use-hr-payments";
 import { hrErrorMessage } from "@/lib/hr-error-message";
+import { dateFr } from "@/lib/document-pdf";
+import { batchPaymentMethod, canRecordSettlement, paymentMethodLabel } from "@/lib/payroll-payment";
 
 const STATUS: Record<string, [string, "default" | "outline" | "secondary" | "destructive"]> = {
   draft: ["En préparation", "outline"], approved: ["Approuvé", "secondary"], sent: ["Émis à la banque", "default"], closed: ["Clôturé", "default"],
@@ -28,22 +31,23 @@ const money = (v: number, c: string) => `${Number(v).toLocaleString("fr-FR")} ${
 export default function HrPayments() {
   const { data: access } = useMyAccess();
   const can = (p: string) => (access?.permissions ?? []).includes(p);
-  const [tab, setTab] = useState<"batches" | "formats">("batches");
+  const [tab, setTab] = useState<"batches" | "balances" | "formats">("batches");
   return (
     <PageShell>
       <div className="space-y-3">
         <Breadcrumb items={[{ label: "RH et paie", href: "/hr" }, { label: "Transactions" }, { label: "Paiement des salaires" }]} />
         <TransactionTabsBar module="/hr" />
         <GuidanceBanner title="Paiement des salaires"
-          description="Préparez un lot de virement à partir d’un cycle comptabilisé, faites-le approuver par une autre personne, téléchargez le fichier au format de votre banque, puis saisissez les retours : les paiements confirmés soldent le compte des rémunérations dues ; un rejet se repaie dans un nouveau lot." />
+          description="Préparez un lot par mode de règlement (virement, chèque, espèces, mobile money) à partir d’un cycle comptabilisé et faites-le approuver par une autre personne. Un virement produit le fichier au format de votre banque, puis vous saisissez ses retours ; les autres modes se soldent dès l’approbation. Les paiements confirmés soldent le compte des rémunérations dues ; un rejet se repaie dans un nouveau lot." />
       <PageHeader title="Paiement des salaires" />
         <Tabs value={tab} onValueChange={(value) => setTab(value as typeof tab)}>
         <TabsList aria-label="Paiement des salaires" className="mb-3">
-          {([["batches", "Lots de virement"], ["formats", "Formats de fichier bancaire"]] as const).map(([id, label]) =>
+          {([["batches", "Lots de paiement"], ...(can("hr.view_payroll") ? [["balances", "Soldes dus par salarié"]] as const : []), ["formats", "Formats de fichier bancaire"]] as const).map(([id, label]) =>
             <TabsTrigger key={id} value={id} className="gap-1.5">{label}</TabsTrigger>)}
         </TabsList>
         <TabsContent value={tab}>
         {tab === "batches" && <BatchesTab canPrepare={can("hr.payroll_payment")} canApprove={can("hr.payroll_payment_approve")} />}
+        {tab === "balances" && <PayrollPayableBalances />}
         {tab === "formats" && <FormatsTab canManage={can("hr.payroll_settings")} />}
         </TabsContent>
       </Tabs>
@@ -61,24 +65,30 @@ function BatchesTab({ canPrepare, canApprove }: { canPrepare: boolean; canApprov
   const today = new Date().toISOString().slice(0, 10);
   const [form, setForm] = useState({ run_id: "", bank_account_id: "", profile_id: "", payment_date: today, reference: "" });
   const posted = runs.filter((r) => r.status === "posted");
+  const payers = (accounts as { id: string; name: string; currency: string; account_type: string; is_active: boolean }[])
+    .filter((a) => a.is_active && ["bank", "cash", "mobile_money"].includes(a.account_type));
+  const payer = payers.find((a) => a.id === form.bank_account_id);
+  const isBank = (payer?.account_type ?? "bank") === "bank";
+  // Le compte choisi fixe le mode du lot : seul un compte bancaire avec un format produit un fichier de virement.
+  const method = payer ? batchPaymentMethod(payer.account_type, isBank && !!form.profile_id) : null;
   return <section className="space-y-3">
     {canPrepare && <div className="grid gap-3 rounded-md border border-border bg-card p-3 sm:grid-cols-3 lg:grid-cols-6">
       <Select label="Cycle comptabilisé" value={form.run_id} onChange={(v) => setForm({ ...form, run_id: v })}
         options={posted.map((r) => [r.id, `${r.period}${r.run_kind === "regularization" ? " (régularisation)" : ""} · net ${money(r.net_total, r.payroll_currency_code ?? "")}`])} />
-      <Select label="Compte bancaire payeur" value={form.bank_account_id} onChange={(v) => setForm({ ...form, bank_account_id: v })}
-        options={(accounts as { id: string; name: string; currency: string; account_type: string; is_active: boolean }[])
-          .filter((a) => a.account_type === "bank" && a.is_active).map((a) => [a.id, `${a.name} (${a.currency})`])} />
-      <Select label="Format de fichier" value={form.profile_id} onChange={(v) => setForm({ ...form, profile_id: v })}
-        options={profiles.filter((p) => p.active).map((p) => [p.id!, `${p.label}${p.bank_name ? ` · ${p.bank_name}` : ""}`])} />
+      <Select label="Compte de trésorerie payeur" value={form.bank_account_id} onChange={(v) => setForm({ ...form, bank_account_id: v })}
+        options={payers.map((a) => [a.id, `${a.name} (${a.currency}) · ${a.account_type === "cash" ? "caisse" : a.account_type === "mobile_money" ? "mobile money" : "banque"}`])} />
+      {isBank && <Select label="Format de fichier" value={form.profile_id} onChange={(v) => setForm({ ...form, profile_id: v })} empty="Aucun : paiement par chèques"
+        options={profiles.filter((p) => p.active).map((p) => [p.id!, `${p.label}${p.bank_name ? ` · ${p.bank_name}` : ""}`])} />}
       <Field label="Date de paiement" type="date" value={form.payment_date} onChange={(v) => setForm({ ...form, payment_date: v })} />
       <Field label="Référence (facultative)" value={form.reference} onChange={(v) => setForm({ ...form, reference: v })} />
-      <div className="pt-5"><Button size="sm" disabled={!form.run_id || !form.bank_account_id || !form.profile_id || !form.payment_date || create.isPending}
-        onClick={() => create.mutate({ ...form, reference: form.reference || null })}>Préparer le lot</Button></div>
-      {!profiles.length && <p className="text-[11px] text-muted-foreground sm:col-span-3 lg:col-span-6">Décrivez d’abord le format de fichier de votre banque (onglet « Formats de fichier bancaire »).</p>}
+      <div className="pt-5"><Button size="sm" disabled={!form.run_id || !method || !form.payment_date || create.isPending}
+        onClick={() => create.mutate({ ...form, profile_id: method === "bank_transfer" ? form.profile_id : null, reference: form.reference || null })}>Préparer le lot</Button></div>
+      {method && <p className="text-[11px] text-muted-foreground sm:col-span-3 lg:col-span-6">Lot « {paymentMethodLabel(method)} » : seuls les salariés réglés par ce mode y entrent{method === "bank_transfer" ? " ; le fichier de la banque se télécharge après approbation." : " ; les règlements se saisissent dès l’approbation, sans fichier."}</p>}
+      {isBank && !profiles.length && <p className="text-[11px] text-muted-foreground sm:col-span-3 lg:col-span-6">Pour un fichier de virement, décrivez d’abord le format de votre banque (onglet « Formats de fichier bancaire »).</p>}
     </div>}
     {batches.isError && <p role="alert" className="text-xs text-destructive">Chargement impossible{hrErrorMessage(batches.error) ? ` : ${hrErrorMessage(batches.error)}` : "."}</p>}
     {(batches.data ?? []).map((b) => <BatchCard key={b.id} batch={b} canPrepare={canPrepare} canApprove={canApprove} />)}
-    {!batches.isLoading && !(batches.data ?? []).length && <p className="text-xs text-muted-foreground">Aucun lot de virement.</p>}
+    {!batches.isLoading && !(batches.data ?? []).length && <p className="text-xs text-muted-foreground">Aucun lot de paiement.</p>}
   </section>;
 }
 
@@ -92,41 +102,43 @@ function BatchCard({ batch: b, canPrepare, canApprove }: { batch: PaymentBatch; 
   const [decisions, setDecisions] = useState<Record<string, { status: "paid" | "rejected" | ""; reason: string }>>({});
   const pending = b.lines.filter((l) => l.status === "pending");
   const chosen = Object.entries(decisions).filter(([, d]) => d.status);
+  const transfer = (b.payment_method ?? "bank_transfer") === "bank_transfer";
+  const settle = canPrepare && canRecordSettlement(b.status, b.payment_method);
   const valid = chosen.length > 0 && chosen.every(([, d]) => d.status === "paid" || d.reason.trim().length >= 3);
   return <article className="space-y-2 rounded-md border border-border bg-card p-3 text-xs">
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <div><strong className="font-mono">{b.batch_number}</strong> · paie {b.period} · {b.bank_account_name} · {b.profile_label} · paiement le {b.payment_date}
+      <div><strong className="font-mono">{b.batch_number}</strong> · paie {b.period} · {b.bank_account_name} · {paymentMethodLabel(b.payment_method)}{b.profile_label ? ` · ${b.profile_label}` : ""} · paiement le {dateFr(b.payment_date)}
         <div className="text-muted-foreground">{b.line_count} ligne(s) · {money(b.total_amount, b.currency)}{b.file_sha256 ? ` · fichier ${b.file_name} (SHA-256 ${b.file_sha256.slice(0, 12)}…)` : ""}{b.cancelled_reason ? ` · annulé : ${b.cancelled_reason}` : ""}</div></div>
       <Badge variant={STATUS[b.status][1]}>{STATUS[b.status][0]}</Badge>
     </div>
     <div className="flex flex-wrap gap-2">
       {canApprove && b.status === "draft" && <Button size="sm" className="h-7 text-xs" disabled={approve.isPending} onClick={() => approve.mutate(b.id)}>Approuver le lot</Button>}
-      {canPrepare && (b.status === "approved" || b.status === "sent" || b.status === "closed") &&
+      {canPrepare && transfer && (b.status === "approved" || b.status === "sent" || b.status === "closed") &&
         <Button size="sm" variant="outline" className="h-7 text-xs" disabled={file.isPending} onClick={() => file.mutate(b.id)}>
           {b.file_sha256 ? "Rééditer le fichier" : "Générer et télécharger le fichier"}</Button>}
       {canPrepare && (b.status === "draft" || b.status === "approved") && <>
         <Input aria-label={`Motif d’annulation ${b.batch_number}`} placeholder="Motif d’annulation" className="h-7 w-44 text-xs max-w-full" value={reason} onChange={(e) => setReason(e.target.value)} />
         <Button size="sm" variant="ghost" className="h-7 text-xs" disabled={reason.trim().length < 3 || cancel.isPending} onClick={() => cancel.mutate({ id: b.id, reason })}>Annuler le lot</Button></>}
     </div>
-    <Table aria-label="Lignes du lot de virement" className="w-full text-left min-w-[40rem]"><thead><tr className="border-b text-muted-foreground"><th className="p-1">N°</th><th className="p-1">Salarié</th><th className="p-1">Compte</th><th className="p-1 text-right">Montant</th><th className="p-1">État</th>{canPrepare && b.status === "sent" && <th className="p-1">Retour de la banque</th>}</tr></thead>
-      <tbody>{b.lines.map((l) => <tr key={l.id} className="border-b border-border/60">
-        <td className="p-1">{l.line_number}</td><td className="p-1">{l.matricule} · {l.beneficiary_name}</td><td className="p-1 font-mono">{l.bank_account}</td>
-        <td className="p-1 text-right">{money(l.amount, b.currency)}</td>
-        <td className="p-1"><Badge variant={STATUS[l.status][1]}>{STATUS[l.status][0]}</Badge>{l.rejection_reason ? <div className="text-muted-foreground">{l.rejection_reason}</div> : null}</td>
-        {canPrepare && b.status === "sent" && <td className="p-1">{l.status === "pending" && <span className="flex gap-1">
+    <Table aria-label="Lignes du lot de paiement" mobileColumns={[{ label: "N°" }, { label: "Salarié", kind: "primary" }, { label: "Compte" }, { label: "Montant" }, { label: "État", wide: true }, { label: transfer ? "Retour de la banque" : "Règlement", kind: "actions" }]} className="w-full text-left md:min-w-[40rem]"><TableHeader><TableRow className="border-b text-muted-foreground"><TableHead className="h-auto p-1">N°</TableHead><TableHead className="h-auto p-1">Salarié</TableHead><TableHead className="h-auto p-1">Compte</TableHead><TableHead className="h-auto p-1 text-right">Montant</TableHead><TableHead className="h-auto p-1">État</TableHead>{settle && <TableHead className="h-auto p-1">{transfer ? "Retour de la banque" : "Règlement"}</TableHead>}</TableRow></TableHeader>
+      <TableBody>{b.lines.map((l) => <TableRow key={l.id} className="border-b border-border/60">
+        <TableCell className="p-1">{l.line_number}</TableCell><TableCell className="p-1">{l.matricule} · {l.beneficiary_name}</TableCell><TableCell className="p-1 font-mono">{l.bank_account}</TableCell>
+        <TableCell className="p-1 text-right">{money(l.amount, b.currency)}</TableCell>
+        <TableCell className="p-1"><Badge variant={STATUS[l.status][1]}>{STATUS[l.status][0]}</Badge>{l.rejection_reason ? <div className="text-muted-foreground">{l.rejection_reason}</div> : null}</TableCell>
+        {settle && <TableCell className="p-1">{l.status === "pending" && <span className="flex gap-1">
           <select aria-label={`Retour ligne ${l.line_number}`} className="h-7 rounded-md border border-input bg-background px-1 text-xs" value={decisions[l.id]?.status ?? ""}
             onChange={(e) => setDecisions((d) => ({ ...d, [l.id]: { status: e.target.value as "paid" | "rejected" | "", reason: d[l.id]?.reason ?? "" } }))}>
             <option value="">—</option><option value="paid">Payé</option><option value="rejected">Rejeté</option></select>
           {decisions[l.id]?.status === "rejected" && <Input aria-label={`Motif du rejet ligne ${l.line_number}`} placeholder="Motif du rejet" className="h-7 w-36 text-xs max-w-full"
             value={decisions[l.id]?.reason ?? ""} onChange={(e) => setDecisions((d) => ({ ...d, [l.id]: { status: "rejected", reason: e.target.value } }))} />}
-        </span>}</td>}
-      </tr>)}</tbody></Table>
-    {canPrepare && b.status === "sent" && pending.length > 0 && <div className="flex flex-wrap items-end gap-2">
-      <Field label="Date du retour bancaire" type="date" value={resultDate} onChange={setResultDate} />
+        </span>}</TableCell>}
+      </TableRow>)}</TableBody></Table>
+    {settle && pending.length > 0 && <div className="flex flex-wrap items-end gap-2">
+      <Field label={transfer ? "Date du retour bancaire" : "Date du règlement"} type="date" value={resultDate} onChange={setResultDate} />
       <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => setDecisions(Object.fromEntries(pending.map((l) => [l.id, { status: "paid" as const, reason: "" }])))}>Tout marquer payé</Button>
       <Button size="sm" className="h-8 text-xs" disabled={!valid || results.isPending}
         onClick={() => results.mutate({ id: b.id, result_date: resultDate, results: chosen.map(([id, d]) => ({ line_id: id, status: d.status as "paid" | "rejected", reason: d.reason || undefined })) },
-          { onSuccess: () => setDecisions({}) })}>Enregistrer les retours</Button>
+          { onSuccess: () => setDecisions({}) })}>{transfer ? "Enregistrer les retours" : "Enregistrer les règlements"}</Button>
     </div>}
   </article>;
 }
@@ -174,15 +186,15 @@ function FormatsTab({ canManage }: { canManage: boolean }) {
       <div className="flex gap-2 flex-wrap"><Button size="sm" disabled={!form.code || !form.label.trim() || save.isPending} onClick={() => save.mutate(form, { onSuccess: () => setForm(empty) })}>{form.id ? "Enregistrer le format" : "Ajouter le format"}</Button>
         {form.id && <Button size="sm" variant="outline" onClick={() => setForm(empty)}>Annuler</Button>}</div>
     </div>}
-    <div className="overflow-x-auto rounded-md border border-border bg-card"><Table aria-label="Formats de fichier bancaire" className="w-full text-left text-xs min-w-[28rem]">
-      <thead><tr className="border-b text-muted-foreground"><th className="p-2">Format</th><th className="p-2">Banque</th><th className="p-2">Paramètres</th><th className="p-2">Colonnes</th>{canManage && <th className="p-2">Action</th>}</tr></thead>
-      <tbody>{profiles.map((p) => <tr key={p.id} className="border-b border-border/60">
-        <td className="p-2"><strong>{p.code}</strong><div>{p.label}</div></td><td className="p-2">{p.bank_name ?? "—"}{p.format_version ? ` · v${p.format_version}` : ""}</td>
-        <td className="p-2">{p.separator === "TAB" ? "Tabulation" : `« ${p.separator} »`} · {p.encoding} · {p.date_format} · décimale « {p.decimal_separator} » × {p.amount_decimals}</td>
-        <td className="p-2">{p.columns.map((c) => c.header).join(" | ")}</td>
-        {canManage && <td className="p-2"><Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setForm({ ...p })}>Modifier</Button></td>}
-      </tr>)}
-        {!profiles.length && <tr><td colSpan={canManage ? 5 : 4} className="p-4 text-center text-muted-foreground">Aucun format défini.</td></tr>}</tbody>
+    <div className="overflow-x-auto rounded-md border border-border bg-card"><Table aria-label="Formats de fichier bancaire" mobileColumns={[{ label: "Format", kind: "primary" }, { label: "Banque" }, { label: "Paramètres", wide: true }, { label: "Colonnes", wide: true }, { label: "Action", kind: "actions" }]} className="w-full text-left text-xs md:min-w-[28rem]">
+      <TableHeader><TableRow className="border-b text-muted-foreground"><TableHead className="h-auto p-2">Format</TableHead><TableHead className="h-auto p-2">Banque</TableHead><TableHead className="h-auto p-2">Paramètres</TableHead><TableHead className="h-auto p-2">Colonnes</TableHead>{canManage && <TableHead className="h-auto p-2">Action</TableHead>}</TableRow></TableHeader>
+      <TableBody>{profiles.map((p) => <TableRow key={p.id} className="border-b border-border/60">
+        <TableCell className="p-2"><strong>{p.code}</strong><div>{p.label}</div></TableCell><TableCell className="p-2">{p.bank_name ?? "—"}{p.format_version ? ` · v${p.format_version}` : ""}</TableCell>
+        <TableCell className="p-2">{p.separator === "TAB" ? "Tabulation" : `« ${p.separator} »`} · {p.encoding} · {p.date_format} · décimale « {p.decimal_separator} » × {p.amount_decimals}</TableCell>
+        <TableCell className="p-2">{p.columns.map((c) => c.header).join(" | ")}</TableCell>
+        {canManage && <TableCell className="p-2"><Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setForm({ ...p })}>Modifier</Button></TableCell>}
+      </TableRow>)}
+        {!profiles.length && <TableRow><TableCell colSpan={canManage ? 5 : 4} className="p-4 text-center text-muted-foreground">Aucun format défini.</TableCell></TableRow>}</TableBody>
     </Table></div>
   </section>;
 }
@@ -192,9 +204,9 @@ function Field({ label, value, onChange, type = "text" }: { label: string; value
   return <div className="space-y-1"><Label htmlFor={`${designFieldId}-0`} className="text-xs">{label}</Label><Input id={`${designFieldId}-0`} aria-label={label} type={type} value={value} onChange={(e) => onChange(e.target.value)} className="h-8 text-xs" /></div>;
 }
 
-function Select({ label, value, onChange, options }: { label: string; value: string; onChange: (v: string) => void; options: [string, string][] }) {
+function Select({ label, value, onChange, options, empty = "Choisir…" }: { label: string; value: string; onChange: (v: string) => void; options: [string, string][]; empty?: string }) {
   const designFieldId1 = useId();
   return <div className="space-y-1"><Label htmlFor={`${designFieldId1}-1`} className="text-xs">{label}</Label><select id={`${designFieldId1}-1`} aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}
-    className="h-8 w-full rounded-md border border-input bg-background px-2 text-xs"><option value="">Choisir…</option>
+    className="h-8 w-full rounded-md border border-input bg-background px-2 text-xs"><option value="">{empty}</option>
     {options.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></div>;
 }

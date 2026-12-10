@@ -35,7 +35,8 @@ public class PayableController {
 
   static final Set<String> SUPPLIER = Set.of("name", "email", "phone", "address", "tax_id", "payment_terms", "status", "legal_name", "rccm",
       "tax_regime", "category", "contact_name", "city", "country", "currency", "default_incoterm", "lead_time_days", "bank_name", "bank_account",
-      "bank_swift", "notes", "account_set_id", "withholding_rate_id", "withholding_exempt_until", "withholding_exempt_ref");
+      "bank_swift", "notes", "account_set_id", "withholding_rate_id", "withholding_exempt_until", "withholding_exempt_ref",
+      "default_forwarder_id", "default_transport_mode");
   static final Set<String> INVOICE = Set.of("invoice_number", "supplier_id", "invoice_date", "due_date", "subtotal", "tax_amount", "total", "po_id",
       "control_total", "currency", "exchange_rate", "fx_subtotal", "fx_tax_amount", "withholding_rate_id");
   static final Set<String> PAYMENT = Set.of("ap_invoice_id", "amount", "payment_date", "payment_method", "reference", "bank_account_id");
@@ -239,9 +240,16 @@ public class PayableController {
   }
 
   @GetMapping("/aging")
-  @Operation(operationId = "listApAging", summary = "Balance âgée fournisseurs")
-  public JsonNode aging() {
-    return sql.list("SELECT * FROM public.ap_aging_view ORDER BY days_overdue DESC");
+  @Operation(operationId = "listApAging", summary = "Balance âgée fournisseurs à date : factures approuvées et avoirs non imputés (V240)")
+  public JsonNode aging(@RequestParam(required = false) java.time.LocalDate asOf) {
+    return sql.list("SELECT * FROM public.ap_aging_at(?) ORDER BY supplier_name, due_date, document_number",
+        asOf == null ? java.time.LocalDate.now() : asOf);
+  }
+
+  @GetMapping("/aging/ledger")
+  @Operation(operationId = "getApPayableLedger", summary = "Solde créditeur des comptes fournisseurs à date (rôle AP_PAYABLE, V240)")
+  public JsonNode agingLedger(@RequestParam(required = false) java.time.LocalDate asOf) {
+    return sql.one("SELECT public.ap_payable_ledger_at(?) AS ledger", asOf == null ? java.time.LocalDate.now() : asOf);
   }
 
   @GetMapping("/audit-trail")

@@ -29,7 +29,7 @@ import {
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import { cn } from "@/lib/utils";
-import { toast } from "@/hooks/use-toast";
+import { toast } from "sonner";
 import {
   ArrowLeft, History, Sparkles, Eye, Clock, Bot, User,
   CalendarIcon, RotateCw, X, Loader2, ChevronDown,
@@ -96,16 +96,9 @@ export default function AiHistory() {
       } else {
         await anomalies.mutateAsync(row.params as { days?: number });
       }
-      toast({
-        title: "Analyse relancée",
-        description: `${TYPE_LABEL[row.analysis_type]} exécutée avec les mêmes paramètres.`,
-      });
+      toast.success("Analyse relancée", { description: `${TYPE_LABEL[row.analysis_type]} exécutée avec les mêmes paramètres.` });
     } catch (e) {
-      toast({
-        title: "Échec de la relance",
-        description: e instanceof Error ? e.message : "Erreur inconnue",
-        variant: "destructive",
-      });
+      toast.error("Échec de la relance", { description: e instanceof Error ? e.message : "Erreur inconnue" });
     } finally {
       setRerunningId(null);
       setConfirmRow(null);

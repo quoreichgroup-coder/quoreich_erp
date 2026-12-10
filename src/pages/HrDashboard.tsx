@@ -12,6 +12,7 @@ import { Users, Wallet, CalendarClock, AlertTriangle, FileText, ArrowRight } fro
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 import { useEmployees, usePayrollKpis, useMyHrRoles } from "@/hooks/use-hr-data";
 import { canDo, maskAmount } from "@/lib/hr-roles";
+import { dateFr } from "@/lib/document-pdf";
 
 const fmt = (n: number) => Math.round(n).toLocaleString("fr-FR");
 
@@ -111,7 +112,7 @@ export default function HrDashboard() {
                 <div key={r.id} className="flex items-center justify-between text-[11px] border-b pb-1">
                   <span className="font-mono">{r.period}</span>
                   <Badge variant="outline" className="text-[10px]">{r.status}</Badge>
-                  <span className="text-muted-foreground">{r.pay_date}</span>
+                  <span className="text-muted-foreground">{dateFr(r.pay_date ?? "")}</span>
                 </div>
               ))}
               <Button asChild size="sm" variant="outline" className="w-full h-7 text-[11px] mt-2">

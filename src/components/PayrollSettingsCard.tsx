@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 import { useTenantId } from "@/hooks/use-tenant";
 import { useMyAccess } from "@/hooks/use-my-access";
-import { useHrPayrollSettings } from "@/hooks/use-hr-data";
+import { useHrPayrollSettings, useSetPayrollYtdStartMonth } from "@/hooks/use-hr-data";
 import { validatePayrollRules, type PayrollRules } from "@/lib/payroll-engine";
 import { apiPost, apiPut, isApiEnabled } from "@/api/client";
 
@@ -214,8 +214,32 @@ export function PayrollSettingsCard() {
       </div>}
       {!canEdit && <p className="text-[11px] text-muted-foreground">Lecture seule : le droit « Modifier les paramètres de paie » est requis.</p>}
       {data?.rules_validated_at && <p className="text-[11px] text-muted-foreground">Confirmés le {new Date(data.rules_validated_at).toLocaleString("fr-FR")} · référence enregistrée sur chaque cycle calculé.</p>}
+      <PayrollYtdStartMonth current={data?.ytd_start_month ?? 1} canEdit={canEdit && !!data && !isError} />
     </section>
   );
+}
+
+const MONTH_NAMES = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+
+/** V182 : réglage séparé des barèmes ; le modifier ne retire pas leur confirmation. */
+function PayrollYtdStartMonth({ current, canEdit }: { current: number; canEdit: boolean }) {
+  const [month, setMonth] = useState(current);
+  useEffect(() => setMonth(current), [current]);
+  const save = useSetPayrollYtdStartMonth();
+  return <div className="rounded-md border p-3 space-y-2">
+    <Label htmlFor="pay-ytd-start-month" className="text-xs">Mois de départ des cumuls annuels du bulletin</Label>
+    <div className="flex flex-wrap items-center gap-2">
+      <select id="pay-ytd-start-month" value={month} disabled={!canEdit || save.isPending}
+        onChange={(e) => setMonth(Number(e.target.value))} className="h-8 rounded-md border bg-background px-2 text-xs">
+        {MONTH_NAMES.map((name, i) => <option key={name} value={i + 1}>{name}{i === 0 ? " (année civile)" : ""}</option>)}
+      </select>
+      {canEdit && <Button type="button" size="sm" variant="outline" className="h-8 text-xs" disabled={month === current || save.isPending}
+        onClick={() => save.mutate(month, { onSuccess: () => toast.success("Mois de départ des cumuls enregistré."), onError: (e: Error) => toast.error(e.message) })}>
+        Enregistrer le mois de départ
+      </Button>}
+    </div>
+    <p className="text-[11px] text-muted-foreground">Les cumuls du bulletin partent de ce mois. Ce réglage ne modifie pas les barèmes et n’annule pas leur confirmation.</p>
+  </div>;
 }
 
 function Field({ id, label, value, onChange, disabled, type = "text", placeholder }: {

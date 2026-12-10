@@ -5,7 +5,7 @@
 export type AttachmentDocType =
   | "purchase_requisition" | "purchase_order" | "goods_receipt" | "ap_invoice" | "ap_credit_note" | "supplier_return" | "import_file"
   | "supplier" | "customer" | "quotation" | "sales_order" | "delivery_note" | "ar_invoice" | "ar_credit_note" | "customer_return"
-  | "payment" | "bank_statement" | "journal_entry" | "asset" | "project";
+  | "payment" | "bank_statement" | "journal_entry" | "asset" | "project" | "employee" | "employee_movement";
 
 export const DOC_TYPE_LABELS: Record<AttachmentDocType, string> = {
   purchase_requisition: "Demande d'achat", purchase_order: "Commande fournisseur", goods_receipt: "Réception", ap_invoice: "Facture fournisseur",
@@ -13,7 +13,21 @@ export const DOC_TYPE_LABELS: Record<AttachmentDocType, string> = {
   customer: "Client", quotation: "Devis", sales_order: "Commande client", delivery_note: "Bon de livraison", ar_invoice: "Facture client",
   ar_credit_note: "Avoir client", customer_return: "Retour client", payment: "Règlement", bank_statement: "Relevé bancaire",
   journal_entry: "Écriture comptable", asset: "Immobilisation", project: "Projet",
+  employee: "Dossier salarié", employee_movement: "Mouvement RH",
 };
+
+/**
+ * V174 — droit métier exigé en plus de documents.attach pour déposer ou retirer (dossier du personnel : données
+ * personnelles). Miroir de register_attachment / delete_attachment.
+ */
+export const EXTRA_ATTACH_RIGHT: Partial<Record<AttachmentDocType, string>> = {
+  employee: "hr.manage_employees", employee_movement: "hr.create_employee_movement",
+};
+
+export function canAttachTo(permissions: readonly string[], docType: AttachmentDocType): boolean {
+  const extra = EXTRA_ATTACH_RIGHT[docType];
+  return permissions.includes("documents.attach") && (!extra || permissions.includes(extra));
+}
 
 /** Pièces dont la soumission (ou le dédouanement) peut exiger une pièce jointe. */
 export const REQUIRABLE: AttachmentDocType[] = ["ap_invoice", "purchase_requisition", "purchase_order", "import_file"];

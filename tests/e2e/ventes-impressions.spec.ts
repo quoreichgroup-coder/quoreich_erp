@@ -63,6 +63,8 @@ for (const width of [375, 1280]) {
     await trigger.click();
     const preview = page.getByRole("dialog").filter({ has: page.getByRole("link", { name: "Télécharger le PDF", exact: true }) });
     await expect(preview.getByTitle(/^Aperçu PDF/)).toBeVisible();
+    // L'animation d'ouverture (zoom et glissement) décale la fenêtre : on mesure la position finale.
+    await preview.evaluate(async element => { await Promise.all(element.getAnimations().map(animation => animation.finished.catch(() => {}))); });
     const bounds = await preview.boundingBox();
     expect(bounds!.x).toBeGreaterThanOrEqual(0);
     expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(width);
