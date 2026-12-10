@@ -1,5 +1,11 @@
 # QERP — Audit actualisé et MVP incrémental RH & Paie
 
+## Situation opérationnelle actualisée — 10 décembre 2026
+
+Les sections datées du 8 décembre ci-dessous sont le cadrage et l’audit de départ; les addenda de décembre font foi pour les travaux récents. MVP-13 est parcouru de bout en bout dans Alpha synthétique, jusqu’au remboursement de l’avance par une retenue approuvée et postée. MVP-14 registre documentaire testé dans le navigateur synthétique. MVP-15 circuit du dernier salaire et paiement testé par `PayrollExitSettlementIT` (montants fictifs, aucune indemnité réglementaire calculée). MVP-16 ventilation simple revalidée 1/1.
+
+Le MVP global n’est pas reçu. Restent le visa des règles locales et bulletins témoins, la vérification habilitée des documents/indemnités et congés non pris au départ, puis deux cycles de paie complets sur la société cible. ROXGOLD SANGO n’a pas été utilisé dans ces essais; aucun site métier déployé. Ne pas confondre test synthétique avec validation légale ou métier.
+
 **QUOREICH GROUP — 8 décembre 2026**
 **Statut : proposition de cadrage à valider — aucune refonte**
 

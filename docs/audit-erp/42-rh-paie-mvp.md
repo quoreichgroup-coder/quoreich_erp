@@ -1,5 +1,11 @@
 # RH et Paie : matrice de réception du MVP
 
+## État actualisé — 10 décembre 2026
+
+Le tableau d’inventaire qui suit est le point de départ du 8 décembre; les résultats postérieurs ci-dessous le mettent à jour. Sur la branche `module/rh-paie`, MVP-13 a passé le parcours navigateur synthétique complet jusqu’au solde récupéré nul. MVP-15 a passé un témoin d’intégration synthétique de départ/dernier cycle/paiement, sans calcul d’indemnité légale. MVP-16 (ventilation analytique simple) est revalidé 1/1. MVP-14 a son registre et son E2E documentaire sur Alpha de recette. Ces essais techniques ne sont pas une réception métier de ROXGOLD SANGO.
+
+**Encore requis pour la réception globale :** visa par personnes habilitées des barèmes et bulletins témoins, vérification des documents/indemnités/congés non pris du départ, et deux cycles complets sur la société cible. Aucun site métier n’a été déployé. Derniers commits poussés : `a9a287b`, `d356e73`, `d6f39a2`, `809d350`.
+
 Inventaire du 8 décembre 2026 sur `main` au commit `7cbcd13b609d2bfc8388f6062c8fbdadfbccb800`.
 Exécution isolée dans `module/rh-paie-mvp` ; aucun déploiement métier. Le cadrage de référence est
 `docs/impove/QERP_Audit_RH_Paie_MVP.md`.

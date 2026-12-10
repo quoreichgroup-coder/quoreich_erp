@@ -1,5 +1,7 @@
 # RH / Paie — suivi MVP-13 avances sur salaire
 
+**Situation au 10 décembre : parcours navigateur complet réussi** sur le tenant Alpha synthétique persistant. Demande, approbation distincte, paiement comptabilisé, retenue proposée/approuvée, recalcul et cycle comptabilisé; solde final récupéré 10 000 XOF, restant 0. Le bloc d’état initial du 9 décembre est une photographie antérieure; les compléments ci-dessous la remplacent. Aucune réception métier ni réglementaire déduite.
+
 **Date : 9 décembre 2026 — branche locale `module/rh-paie-mvp`, migration V219.**
 
 ## État
