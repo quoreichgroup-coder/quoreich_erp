@@ -15,8 +15,9 @@ import { useMaintenanceRead } from "@/hooks/use-maintenance";
 import {
   ALERT_STATUS_LABEL, CYCLE_UNIT_LABEL, PRIORITY_LABEL,
   type CycleUnit, type MaintenanceAlert, type MaintenanceMeasurement, type MaintenanceDue, type MaintenancePlan, type MaintenancePoint,
-  type MaintenancePreventive as Preventive, type MaintenanceSetup,
+  type MaintenancePreventive as Preventive, type MaintenanceSetup, type MaintenanceStrategy, compatibleStrategies,
 } from "@/lib/maintenance";
+import { StrategiesCard } from "@/components/maintenance/MaintenanceStrategies";
 import { formatNumber } from "@/lib/locale-format";
 
 const PLAN_STATUS_LABEL: Record<string, string> = { active: "Actif", inactive: "Inactif", draft: "Brouillon" };
@@ -67,6 +68,9 @@ export function MaintenancePreventive({ tenantId, setup }: { tenantId: string; s
         </Table>
       </CardContent>
     </Card>
+
+    <StrategiesCard strategies={data.data.strategies ?? []} canEdit={can("preventive")} busy={busy}
+      onSave={(d) => run("save_strategy", d, "Stratégie enregistrée")} />
 
     <Card>
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
@@ -137,7 +141,7 @@ export function MaintenancePreventive({ tenantId, setup }: { tenantId: string; s
 
     {dialog === "point" && <PointDialog setup={setup} busy={busy} onClose={close}
       onSubmit={async (d) => { if (await run("save_measuring_point", d, "Point de mesure créé")) close(); }} />}
-    {dialog === "plan" && <PlanDialog setup={setup} points={points} busy={busy} onClose={close}
+    {dialog === "plan" && <PlanDialog setup={setup} points={points} strategies={data.data.strategies ?? []} busy={busy} onClose={close}
       onSubmit={async (d) => { if (await run("save_plan", d, "Plan enregistré")) close(); }} />}
     {dialog && typeof dialog === "object" && "reading" in dialog && <ReadingDialog point={dialog.reading} busy={busy} onClose={close}
       onSubmit={async (d) => {
@@ -228,8 +232,8 @@ function ReadingDialog({ point, busy, onClose, onSubmit }: {
   </FormDialog>;
 }
 
-function PlanDialog({ setup, points, busy, onClose, onSubmit }: {
-  setup: MaintenanceSetup; points: MaintenancePoint[]; busy: boolean; onClose: () => void;
+function PlanDialog({ setup, points, strategies, busy, onClose, onSubmit }: {
+  setup: MaintenanceSetup; points: MaintenancePoint[]; strategies: MaintenanceStrategy[]; busy: boolean; onClose: () => void;
   onSubmit: (data: Record<string, unknown>) => void;
 }) {
   const [equipment, setEquipment] = useState(setup.equipment[0]?.id ?? "");
@@ -245,30 +249,39 @@ function PlanDialog({ setup, points, busy, onClose, onSubmit }: {
   const [priority, setPriority] = useState("medium");
   const counters = points.filter((p) => p.kind === "counter" && p.equipment_id === equipment && p.active);
   const value = parseAmount(interval);
+  const [strategy, setStrategy] = useState("");
+  const usable = compatibleStrategies(strategies, kind);
+  const chosen = usable.find((s) => s.id === strategy);
   return <FormDialog title="Nouveau plan de maintenance" busy={busy} onClose={onClose}
-    canSubmit={Boolean(equipment && code.trim() && name.trim() && value && value > 0 && (kind === "time" || point))}
+    canSubmit={Boolean(equipment && code.trim() && name.trim() && (chosen || (value && value > 0)) && (kind === "time" || point))}
     onSubmit={() => onSubmit({
       code, name, equipment_id: equipment, kind, scheduling, priority,
       ...(kind === "time" ? { start_date: start } : { point_id: point, start_counter: parseAmount(startCounter) ?? 0 }),
-      cycles: [{ interval_value: value, unit: kind === "counter" ? "counter" : unit }],
+      ...(chosen ? { strategy_id: chosen.id } : { cycles: [{ interval_value: value, unit: kind === "counter" ? "counter" : unit }] }),
     })}>
     <FieldSelect id="eam-plan-equipment" label="Équipement" value={equipment} onChange={(v) => { setEquipment(v); setPoint(""); }}
       options={setup.equipment.map((e) => ({ value: e.id, label: `${e.code} — ${e.name}` }))} />
     <TextField id="eam-plan-code" label="Code" value={code} onChange={setCode} required />
     <TextField id="eam-plan-name" label="Nom" value={name} onChange={setName} required />
-    <FieldSelect id="eam-plan-kind" label="Déclenchement" value={kind} onChange={(v) => setKind(v as "time" | "counter")}
+    <FieldSelect id="eam-plan-kind" label="Déclenchement" value={kind} onChange={(v) => { setKind(v as "time" | "counter"); setStrategy(""); }}
       options={[{ value: "time", label: "Calendaire" }, { value: "counter", label: "Compteur" }]} />
+    <FieldSelect id="eam-plan-strategy" label="Stratégie" value={strategy} onChange={setStrategy} placeholder="— Cycle unique saisi ci-dessous —"
+      options={usable.map((s) => ({ value: s.id, label: `${s.code} — ${s.name}` }))} />
+    {chosen && <p className="text-xs text-muted-foreground">Cycles copiés de la stratégie : {chosen.packages
+      .map((p) => `${p.label} tous les ${formatNumber(Number(p.interval_value))} ${CYCLE_UNIT_LABEL[chosen.unit]}`).join(" ; ")}</p>}
     {kind === "counter" ? <>
       <FieldSelect id="eam-plan-point" label="Compteur" value={point} onChange={setPoint} placeholder="—"
         options={counters.map((p) => ({ value: p.id, label: `${p.code} — ${p.label} (${p.unit})` }))} />
       {counters.length === 0 && <p className="text-xs text-muted-foreground">Créez d'abord un point de type compteur sur cet équipement.</p>}
       <TextField id="eam-plan-start-counter" label="Compteur de départ" value={startCounter} onChange={setStartCounter} />
-      <TextField id="eam-plan-interval" label="Intervalle (unités du compteur)" value={interval} onChange={setInterval} required />
+      {!chosen && <TextField id="eam-plan-interval" label="Intervalle (unités du compteur)" value={interval} onChange={setInterval} required />}
     </> : <>
       <TextField id="eam-plan-start" label="Début" type="date" value={start} onChange={setStart} required />
-      <TextField id="eam-plan-interval" label="Intervalle" value={interval} onChange={setInterval} required />
-      <FieldSelect id="eam-plan-unit" label="Unité" value={unit} onChange={(v) => setUnit(v as CycleUnit)}
-        options={(["day", "week", "month"] as const).map((u) => ({ value: u, label: CYCLE_UNIT_LABEL[u] }))} />
+      {!chosen && <>
+        <TextField id="eam-plan-interval" label="Intervalle" value={interval} onChange={setInterval} required />
+        <FieldSelect id="eam-plan-unit" label="Unité" value={unit} onChange={(v) => setUnit(v as CycleUnit)}
+          options={(["day", "week", "month"] as const).map((u) => ({ value: u, label: CYCLE_UNIT_LABEL[u] }))} />
+      </>}
     </>}
     <FieldSelect id="eam-plan-scheduling" label="Échéance suivante calculée" value={scheduling} onChange={setScheduling}
       options={[{ value: "fixed", label: "Sur un rythme fixe" }, { value: "from_completion", label: "Depuis la réalisation précédente" }]} />

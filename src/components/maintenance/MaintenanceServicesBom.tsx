@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { FieldSelect } from "@/components/maintenance/MaintenanceCommon";
 import { FormDialog, TextField } from "@/components/maintenance/MaintenanceForms";
 import { useSuppliers } from "@/hooks/use-ap-data";
+import { useAnalyticsSetup } from "@/hooks/use-analytics-setup";
 import { parseAmount, type MaintenanceBomLine, type MaintenanceOrderService, type MaintenanceSetup } from "@/lib/maintenance";
 
 /**
@@ -56,5 +57,28 @@ export function BomDialog({ setup, lines, busy, onClose, onSubmit }: {
     {rows.length === 0 && <p className="text-sm text-muted-foreground">Aucune pièce.</p>}
     <Button size="sm" variant="outline" disabled={setup.items.length === 0}
       onClick={() => setRows([...rows, { item: "", quantity: "1", note: "" }])}>Ajouter une pièce</Button>
+  </FormDialog>;
+}
+
+/**
+ * Section analytique d'un ordre (V234) : une valeur active, sur n'importe quel axe ; vide = aucune. La clôture
+ * financière impute la main-d'œuvre sur cette section.
+ */
+export function OrderAnalyticsDialog({ current, busy, onClose, onSubmit }: {
+  current: { code: string | null; name: string | null }; busy: boolean; onClose: () => void; onSubmit: (d: Record<string, unknown>) => void;
+}) {
+  const setup = useAnalyticsSetup();
+  // Le détail d'ordre donne le code et le nom de la section, pas son identifiant : on la retrouve par les deux.
+  const values = (setup.data?.axes ?? []).filter((a) => a.active).flatMap((a) => a.values.map((v) => ({ axis: a.code, ...v })));
+  const currentId = values.find((v) => v.code === current.code && v.name === current.name)?.id ?? "";
+  const [picked, setPicked] = useState<string | null>(null);
+  const value = picked ?? currentId;
+  const setValue = (v: string) => setPicked(v);
+  const options = values.filter((v) => v.active || v.id === currentId).map((v) => ({ value: v.id, label: `${v.axis} / ${v.code} — ${v.name}` }));
+  return <FormDialog title="Section analytique de l'ordre" busy={busy} canSubmit={!setup.isPending} onClose={onClose}
+    onSubmit={() => onSubmit({ analytic_value_id: value || null })}>
+    <FieldSelect id="eam-order-analytic" label="Section analytique" value={value} onChange={setValue} placeholder="— Aucune —" options={options} />
+    {!setup.isPending && options.length === 0 && <p className="text-xs text-muted-foreground">
+      Aucune section active : créez des axes et des valeurs dans Paramètres → Analytique.</p>}
   </FormDialog>;
 }

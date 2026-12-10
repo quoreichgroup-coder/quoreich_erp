@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applicableTaskLists, baselineShift, characteristicInput, characteristicText, conflictText, groupableOrders, lifecycleActions, orNa, parseAmount, pendingChecks, workingDaysText, type MaintenanceBaselineItem, type MaintenanceOperation, type MaintenancePlanningOrder, type MaintenanceTaskList } from "@/lib/maintenance";
+import { applicableTaskLists, baselineShift, characteristicInput, characteristicText, compatibleStrategies, conflictText, groupableOrders, lifecycleActions, orNa, parseAmount, pendingChecks, workingDaysText, type CycleUnit, type MaintenanceBaselineItem, type MaintenanceStrategy, type MaintenanceOperation, type MaintenancePlanningOrder, type MaintenanceTaskList } from "@/lib/maintenance";
 
 describe("maintenance V231–V234 : présentation", () => {
   it("décrit chaque conflit de planification avec les seules valeurs reçues", () => {
@@ -96,5 +96,16 @@ describe("baselineShift", () => {
     expect(baselineShift(i("2026-12-14", 0))).toBe("à la date");
     expect(baselineShift(i(null, null))).toBe("retiré du planning");
     expect(baselineShift(i("2026-12-14", 0, "cancelled"))).toBe("annulé");
+  });
+});
+
+describe("compatibleStrategies", () => {
+  const s = (id: string, unit: CycleUnit, active = true, packages = 1) =>
+    ({ id, code: id, name: id, unit, active, version: 1,
+      packages: Array.from({ length: packages }, (_, i) => ({ code: `P${i}`, label: "x", interval_value: 1 })) }) as MaintenanceStrategy;
+  it("garde les stratégies actives, avec packages, de la bonne famille d'unité", () => {
+    const list = [s("m", "month"), s("c", "counter"), s("off", "week", false), s("vide", "day", true, 0)];
+    expect(compatibleStrategies(list, "time").map((x) => x.id)).toEqual(["m"]);
+    expect(compatibleStrategies(list, "counter").map((x) => x.id)).toEqual(["c"]);
   });
 });

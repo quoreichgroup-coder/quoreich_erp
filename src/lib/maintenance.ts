@@ -20,7 +20,7 @@ export type MaintenanceWriteAction =
   | "commission" | "decommission" | "install" | "dismantle" | "cancel_measurement"
   // V231 / V232 : gammes et contrôles de fin d'intervention.
   | "save_task_list" | "release_task_list" | "new_task_list_revision" | "apply_task_list" | "record_checks"
-  | "save_class" | "save_characteristic" | "save_shutdown" | "group_shutdown" | "save_calendar" | "create_baseline" | "save_bom" | "save_services";
+  | "save_class" | "save_characteristic" | "save_shutdown" | "group_shutdown" | "save_calendar" | "create_baseline" | "save_bom" | "save_services" | "save_strategy" | "set_order_analytics";
 
 /** Valeur d'un champ date-heure local (« 2026-12-10T08:30 ») pour un instant ISO ; vide si absent. */
 export function toLocalInput(iso: string | null | undefined): string {
@@ -103,6 +103,7 @@ export interface MaintenanceOrderExtra {
   services?: MaintenanceOrderService[];
   availability: { material_id: string; item_code: string; shortage: number; requested: number; residual: number }[];
   costs: MaintenanceCosts; analytic_code: string | null; labour_entry_piece: string | null;
+  analytic_name?: string | null;
 }
 
 export interface MaintenanceOrderService {
@@ -287,7 +288,17 @@ export interface MaintenancePlan {
   cycles: { id: string; label: string; interval_value: number; unit: CycleUnit }[];
   calls: MaintenancePlanCall[];
 }
-export interface MaintenancePreventive { plans: MaintenancePlan[]; points: MaintenancePoint[]; alerts: MaintenanceAlert[] }
+export interface MaintenanceStrategy {
+  id: string; code: string; name: string; unit: CycleUnit; active: boolean; version: number;
+  packages: { code: string; label: string; interval_value: number }[];
+}
+export interface MaintenancePreventive {
+  plans: MaintenancePlan[]; points: MaintenancePoint[]; alerts: MaintenanceAlert[]; strategies?: MaintenanceStrategy[];
+}
+/** Stratégies utilisables par un plan : actives, compteur pour un plan par compteur, unité de temps sinon. */
+export function compatibleStrategies(strategies: MaintenanceStrategy[], kind: "time" | "counter") {
+  return strategies.filter((s) => s.active && (s.unit === "counter") === (kind === "counter") && s.packages.length > 0);
+}
 export interface MaintenanceDue { plan_code: string; plan_name: string; cycle: string | null; due_date: string | null; due_counter?: number; estimated: boolean }
 
 export interface MaintenancePlanningOrder {

@@ -10,7 +10,7 @@ import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { MaintenancePlanning } from "@/components/maintenance/MaintenancePlanning";
-import { ServicesDialog } from "@/components/maintenance/MaintenanceServicesBom";
+import { OrderAnalyticsDialog, ServicesDialog } from "@/components/maintenance/MaintenanceServicesBom";
 import { MaintenancePreventive } from "@/components/maintenance/MaintenancePreventive";
 import { ApplyTaskListDialog, ChecksDialog } from "@/components/maintenance/MaintenanceTaskLists";
 import { Textarea } from "@/components/ui/textarea";
@@ -276,7 +276,7 @@ function OrderPanel({ tenantId, setup, id, onClose }: { tenantId: string; setup:
   const { user } = useAuth();
   const order = useMaintenanceOrder(tenantId, id);
   const { run, busy } = useRun(tenantId);
-  const [dialog, setDialog] = useState<null | "edit" | "issue" | "return" | "confirm" | "close" | "cancel" | "reverse" | "apply" | "checks" | "services">(null);
+  const [dialog, setDialog] = useState<null | "edit" | "issue" | "return" | "confirm" | "close" | "cancel" | "reverse" | "apply" | "checks" | "services" | "analytics">(null);
   if (order.isPending) return <Card><CardContent className="pt-6 text-sm text-muted-foreground">Chargement…</CardContent></Card>;
   if (order.error || !order.data) return <Card><CardContent className="pt-6 text-sm text-destructive">{order.error?.message}</CardContent></Card>;
   const o = order.data;
@@ -310,6 +310,9 @@ function OrderPanel({ tenantId, setup, id, onClose }: { tenantId: string; setup:
             onClick={() => setDialog("checks")}>Saisir les contrôles</Button>}
         {(o.status === "draft" || o.status === "released" || o.status === "in_progress") && <Button size="sm" variant="outline"
           disabled={busy || setup.permissions["maintenance.plan"] !== true} onClick={() => setDialog("services")}>Prestations</Button>}
+        {["draft", "released", "in_progress", "technically_closed"].includes(o.status) && !o.financially_closed_at &&
+          <Button size="sm" variant="outline" disabled={busy || setup.permissions["maintenance.plan"] !== true}
+            onClick={() => setDialog("analytics")}>Section analytique</Button>}
         {actions.issue && o.materials.length > 0 && <Button size="sm" variant="outline" onClick={() => setDialog("issue")}>Sortir des pièces</Button>}
         {actions.returnParts && o.materials.some((m) => returnable(m) > 0) &&
           <Button size="sm" variant="outline" onClick={() => setDialog("return")}>Retourner des pièces</Button>}
@@ -373,6 +376,8 @@ function OrderPanel({ tenantId, setup, id, onClose }: { tenantId: string; setup:
       </Section>
     </CardContent>
 
+    {dialog === "analytics" && <OrderAnalyticsDialog current={{ code: o.extra?.analytic_code ?? null, name: o.extra?.analytic_name ?? null }} busy={busy} onClose={close}
+      onSubmit={(data) => submit("set_order_analytics", data, "Section analytique enregistrée")} />}
     {dialog === "services" && <ServicesDialog services={o.extra?.services ?? []} busy={busy} onClose={close}
       onSubmit={(data) => submit("save_services", data, "Prestations enregistrées")} />}
     {dialog === "edit" && <PrepareDialog setup={setup} order={o} busy={busy} onClose={close}
