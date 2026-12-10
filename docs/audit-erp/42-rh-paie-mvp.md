@@ -72,3 +72,6 @@ Complément MVP-13 : la retenue de 10 000 XOF a été approuvée par un second a
 ### MVP-15 — témoin technique synthétique (10 décembre 2026)
 
 `PayrollExitSettlementIT` passe 1/1 (55 tests unitaires, BUILD SUCCESS; Java25/PostgreSQL18.6 jetable). Le scénario couvre congé approuvé pris avant départ, mouvement de sortie daté approuvé par un tiers, calcul du dernier cycle (prorata + variables approuvées), précontrôle et approbation distincts, écriture équilibrée, lot cash approuvé, règlement et solde nominatif nul; un nouveau lot en double est refusé. Paramètres et prime/retenue explicitement fictifs à taux d’impôt/cotisations nuls; aucun montant d’indemnité légale ou congé non pris n’est évalué. Détails : `docs/audit-erp/44-rh-mvp15-sortie-temoin.md`. MVP-15 demeure en attente du cas témoin et visa métier de la société cible.
+### MVP-16 — revalidation analytique (10 décembre 2026)
+
+`PaieReglesVersionneesIT#ventilationAnalytique` : 1/1, 55 tests unitaires, `BUILD SUCCESS` sous Java25/PostgreSQL18.6 jetable (`tmp/rh-mvp16-analytics.log`). Cela revalide la ventilation analytique simple existante et son intégration à la paie; pas de ventilation multi-axes pondérée/date-effective ni visa métier ROXGOLD.
