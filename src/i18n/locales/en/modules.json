@@ -54,6 +54,7 @@
     "Sales": { "label": "Sales Orders", "description": "Quotes, orders, deliveries and sales invoicing." },
     "Expenses": { "label": "Expense Management", "description": "Employee expenses, reimbursements and expense policies." },
     "HR": { "label": "HR and Payroll", "description": "Employees, time, leave and payroll processing." },
-    "CRM": { "label": "CRM", "description": "Contacts, sales opportunities and customer activities." }
+    "CRM": { "label": "CRM", "description": "Contacts, sales opportunities and customer activities." },
+    "Maintenance": { "label": "Maintenance (in development)", "description": "Equipment, failure reports and corrective maintenance work orders." }
   }
 }

@@ -54,6 +54,7 @@
     "Sales": { "label": "Commandes de vente", "description": "Devis, commandes, livraisons et facturation des ventes." },
     "Expenses": { "label": "Notes de frais", "description": "Dépenses des collaborateurs, remboursements et règles de frais." },
     "HR": { "label": "RH et paie", "description": "Collaborateurs, temps, absences et traitement de la paie." },
-    "CRM": { "label": "CRM", "description": "Contacts, opportunités commerciales et activités clients." }
+    "CRM": { "label": "CRM", "description": "Contacts, opportunités commerciales et activités clients." },
+    "Maintenance": { "label": "Maintenance (en développement)", "description": "Équipements, anomalies et ordres de travail de maintenance corrective." }
   }
 }
