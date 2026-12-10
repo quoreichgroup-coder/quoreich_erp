@@ -176,12 +176,21 @@ export function useAPInvoices() {
     queryKey: ["ap-invoices"],
     queryFn: async () => {
       if (isApiEnabled()) return apiGet<APInvoice[]>(`${AP}/invoices`);
-      const { data, error } = await supabase
-        .from("ap_invoices")
-        .select("*, control_total_text:control_total::text, subtotal_text:subtotal::text, supplier:suppliers(id, name, payment_terms, legal_name, address, city, country, tax_id, rccm)")
-        .order("created_at", { ascending: false });
-      if (error) throw error;
-      return (data || []) as unknown as APInvoice[];
+      // Toutes les pages (GAP-013) : PostgREST plafonne une réponse, et la planification, les relevés et les
+      // contrôles additionnent cette liste. Ordre total (date puis id) pour que les pages ne se chevauchent pas.
+      const PAGE = 1000;
+      const rows: APInvoice[] = [];
+      for (let from = 0; ; from += PAGE) {
+        const { data, error } = await supabase
+          .from("ap_invoices")
+          .select("*, control_total_text:control_total::text, subtotal_text:subtotal::text, supplier:suppliers(id, name, payment_terms, legal_name, address, city, country, tax_id, rccm)")
+          .order("created_at", { ascending: false }).order("id", { ascending: true })
+          .range(from, from + PAGE - 1);
+        if (error) throw error;
+        rows.push(...((data || []) as unknown as APInvoice[]));
+        if (!data || data.length < PAGE) break;
+      }
+      return rows;
     },
   });
 }
@@ -332,9 +341,10 @@ export function useUpdateAPNumberingSeries() {
 }
 
 // Payment methods
-export function useAPPaymentMethods() {
+export function useAPPaymentMethods(enabled = true) {
   return useQuery({
     queryKey: ["ap-payment-methods"],
+    enabled,
     queryFn: async () => {
       if (isApiEnabled()) return apiGet<any[]>(`${AP}/settings/payment-methods`);
       await ensureAPSeed();
@@ -441,26 +451,47 @@ export function useAPAuditTrail(limit = 100) {
   });
 }
 
+// Balance âgée fournisseurs à date (V240) : factures approuvées et avoirs non imputés, solde compté avec les
+// seuls règlements datés jusqu'au jour demandé. Les tranches sont choisies par l'écran (`agingBuckets`).
 export interface APAgingRow {
+  kind: "invoice" | "credit_note";
+  document_id: string;
+  document_number: string;
   supplier_id: string;
-  supplier_name: string;
-  total_outstanding: number;
-  bucket_0_30: number;
-  bucket_31_60: number;
-  bucket_61_90: number;
-  bucket_90_plus: number;
-  invoice_count: number;
+  supplier_name: string | null;
+  document_date: string;
+  due_date: string;
+  total: number;
+  settled: number;
+  outstanding: number;
   days_overdue: number;
+  currency: string | null;
+  fx_total: number | null;
 }
-export function useAPAging() {
+export function useAPAging(asOf: string) {
   return useQuery({
-    queryKey: ["ap-aging"],
+    queryKey: ["ap-aging", asOf],
     queryFn: async () => {
-      if (isApiEnabled()) return apiGet<APAgingRow[]>(`${AP}/aging`);
-      const { data, error } = await sb.from("ap_aging_view").select("*").order("days_overdue", { ascending: false });
+      if (isApiEnabled()) return apiGet<APAgingRow[]>(`${AP}/aging?asOf=${encodeURIComponent(asOf)}`);
+      const { data, error } = await sb.rpc("ap_aging_at", { _as_of: asOf });
       if (error) throw error;
       return (data || []) as APAgingRow[];
     },
+    retry: false,
+  });
+}
+
+/** Solde créditeur des comptes du rôle « Compte fournisseurs » à la même date (V240). */
+export function useAPPayableLedger(asOf: string) {
+  return useQuery({
+    queryKey: ["ap-payable-ledger", asOf],
+    queryFn: async () => {
+      if (isApiEnabled()) return Number((await apiGet<{ ledger: number }>(`${AP}/aging/ledger?asOf=${encodeURIComponent(asOf)}`))?.ledger ?? 0);
+      const { data, error } = await sb.rpc("ap_payable_ledger_at", { _as_of: asOf });
+      if (error) throw error;
+      return Number(data ?? 0);
+    },
+    retry: false,
   });
 }
 

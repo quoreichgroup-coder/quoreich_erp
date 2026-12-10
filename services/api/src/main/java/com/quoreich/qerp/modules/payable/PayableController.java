@@ -240,9 +240,16 @@ public class PayableController {
   }
 
   @GetMapping("/aging")
-  @Operation(operationId = "listApAging", summary = "Balance âgée fournisseurs")
-  public JsonNode aging() {
-    return sql.list("SELECT * FROM public.ap_aging_view ORDER BY days_overdue DESC");
+  @Operation(operationId = "listApAging", summary = "Balance âgée fournisseurs à date : factures approuvées et avoirs non imputés (V240)")
+  public JsonNode aging(@RequestParam(required = false) java.time.LocalDate asOf) {
+    return sql.list("SELECT * FROM public.ap_aging_at(?) ORDER BY supplier_name, due_date, document_number",
+        asOf == null ? java.time.LocalDate.now() : asOf);
+  }
+
+  @GetMapping("/aging/ledger")
+  @Operation(operationId = "getApPayableLedger", summary = "Solde créditeur des comptes fournisseurs à date (rôle AP_PAYABLE, V240)")
+  public JsonNode agingLedger(@RequestParam(required = false) java.time.LocalDate asOf) {
+    return sql.one("SELECT public.ap_payable_ledger_at(?) AS ledger", asOf == null ? java.time.LocalDate.now() : asOf);
   }
 
   @GetMapping("/audit-trail")

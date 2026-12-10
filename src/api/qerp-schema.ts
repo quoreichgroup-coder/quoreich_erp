@@ -8611,8 +8611,25 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Balance âgée fournisseurs */
+        /** Balance âgée fournisseurs à date : factures approuvées et avoirs non imputés (V240) */
         get: operations["listApAging"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ap/aging/ledger": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Solde créditeur des comptes fournisseurs à date (rôle AP_PAYABLE, V240) */
+        get: operations["getApPayableLedger"];
         put?: never;
         post?: never;
         delete?: never;
@@ -9050,24 +9067,24 @@ export interface components {
             float?: boolean;
             container?: boolean;
             missingNode?: boolean;
-            floatingPointNumber?: boolean;
-            valueNode?: boolean;
+            bigDecimal?: boolean;
             /** @enum {string} */
             nodeType?: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
-            bigInteger?: boolean;
             integralNumber?: boolean;
-            bigDecimal?: boolean;
-            double?: boolean;
-            string?: boolean;
-            long?: boolean;
+            bigInteger?: boolean;
+            valueNode?: boolean;
+            floatingPointNumber?: boolean;
+            boolean?: boolean;
             /** @deprecated */
             textual?: boolean;
-            pojo?: boolean;
-            boolean?: boolean;
-            int?: boolean;
-            binary?: boolean;
             short?: boolean;
+            binary?: boolean;
             number?: boolean;
+            pojo?: boolean;
+            string?: boolean;
+            int?: boolean;
+            long?: boolean;
+            double?: boolean;
             embeddedValue?: boolean;
         };
         ExactJsonPayload: {
@@ -37640,7 +37657,53 @@ export interface operations {
     };
     listApAging: {
         parameters: {
-            query?: never;
+            query?: {
+                asOf?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JsonNode"];
+                };
+            };
+            /** @description Jeton absent, expiré ou invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: unknown;
+                    };
+                };
+            };
+            /** @description Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: unknown;
+                    };
+                };
+            };
+        };
+    };
+    getApPayableLedger: {
+        parameters: {
+            query?: {
+                asOf?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
