@@ -10,6 +10,7 @@ import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { MaintenancePlanning } from "@/components/maintenance/MaintenancePlanning";
+import { ServicesDialog } from "@/components/maintenance/MaintenanceServicesBom";
 import { MaintenancePreventive } from "@/components/maintenance/MaintenancePreventive";
 import { ApplyTaskListDialog, ChecksDialog } from "@/components/maintenance/MaintenanceTaskLists";
 import { Textarea } from "@/components/ui/textarea";
@@ -275,7 +276,7 @@ function OrderPanel({ tenantId, setup, id, onClose }: { tenantId: string; setup:
   const { user } = useAuth();
   const order = useMaintenanceOrder(tenantId, id);
   const { run, busy } = useRun(tenantId);
-  const [dialog, setDialog] = useState<null | "edit" | "issue" | "return" | "confirm" | "close" | "cancel" | "reverse" | "apply" | "checks">(null);
+  const [dialog, setDialog] = useState<null | "edit" | "issue" | "return" | "confirm" | "close" | "cancel" | "reverse" | "apply" | "checks" | "services">(null);
   if (order.isPending) return <Card><CardContent className="pt-6 text-sm text-muted-foreground">Chargement…</CardContent></Card>;
   if (order.error || !order.data) return <Card><CardContent className="pt-6 text-sm text-destructive">{order.error?.message}</CardContent></Card>;
   const o = order.data;
@@ -307,6 +308,8 @@ function OrderPanel({ tenantId, setup, id, onClose }: { tenantId: string; setup:
         {(o.status === "released" || o.status === "in_progress") && o.operations.some((op) => (op.checks ?? []).length > 0) &&
           <Button size="sm" variant="outline" disabled={busy || setup.permissions["maintenance.execute"] !== true}
             onClick={() => setDialog("checks")}>Saisir les contrôles</Button>}
+        {(o.status === "draft" || o.status === "released" || o.status === "in_progress") && <Button size="sm" variant="outline"
+          disabled={busy || setup.permissions["maintenance.plan"] !== true} onClick={() => setDialog("services")}>Prestations</Button>}
         {actions.issue && o.materials.length > 0 && <Button size="sm" variant="outline" onClick={() => setDialog("issue")}>Sortir des pièces</Button>}
         {actions.returnParts && o.materials.some((m) => returnable(m) > 0) &&
           <Button size="sm" variant="outline" onClick={() => setDialog("return")}>Retourner des pièces</Button>}
@@ -317,10 +320,10 @@ function OrderPanel({ tenantId, setup, id, onClose }: { tenantId: string; setup:
           title={actions.close ? undefined : "Une confirmation finale et le droit de clôture sont requis"}
           onClick={() => setDialog("close")}>Clôture technique</Button>}
         {actions.cancel && <Button size="sm" variant="ghost" onClick={() => setDialog("cancel")}>Annuler l'ordre</Button>}
-        {(o.status === "draft" || o.status === "released" || o.status === "in_progress") && residual > 0 &&
+        {(o.status === "draft" || o.status === "released" || o.status === "in_progress") && (residual > 0 || (o.extra?.services ?? []).length > 0) &&
           <Button size="sm" variant="outline" disabled={busy || setup.permissions["maintenance.plan"] !== true}
-            title="Crée une demande d'achat brouillon pour les pièces manquantes (module Achats actif et droit de demande d'achat requis)"
-            onClick={() => run("request_purchase", base, "Demande d'achat créée")}>Demander l'achat des pièces manquantes</Button>}
+            title="Crée une demande d'achat brouillon pour les pièces manquantes et les prestations pas encore demandées (module Achats actif et droit de demande d'achat requis)"
+            onClick={() => run("request_purchase", base, "Demande d'achat créée")}>Demander l'achat</Button>}
         {o.status === "technically_closed" && !o.financially_closed_at &&
           <Button size="sm" variant="outline" disabled={busy || setup.permissions["maintenance.financial_close"] !== true}
             onClick={() => run("financial_close", base, "Ordre clôturé financièrement")}>Clôture financière</Button>}
@@ -342,6 +345,11 @@ function OrderPanel({ tenantId, setup, id, onClose }: { tenantId: string; setup:
         {o.materials.map((m) => <li key={m.id}>{m.item_code} {m.item_name} ({m.warehouse_name}) — prévu {m.planned_quantity},
           sorti {m.issued_quantity}, retourné {m.returned_quantity}, disponible {m.available}</li>)}
         {o.materials.length === 0 && <li className="text-muted-foreground">Aucune pièce prévue.</li>}
+      </Section>
+      <Section title="Prestations externes">
+        {(o.extra?.services ?? []).map((v) => <li key={v.id}>{v.description}{v.supplier_name ? ` — ${v.supplier_name}` : ""} ·{" "}
+          {v.quantity} × {formatMoney(v.estimated_unit_cost)} XOF</li>)}
+        {(o.extra?.services ?? []).length === 0 && <li className="text-muted-foreground">Aucune prestation.</li>}
       </Section>
       {o.extra && <Section title="Approvisionnement et coûts">
         {o.extra.availability.filter((a) => Number(a.shortage) > 0).map((a) => <li key={a.material_id}>{a.item_code} : manque {a.shortage},
@@ -365,6 +373,8 @@ function OrderPanel({ tenantId, setup, id, onClose }: { tenantId: string; setup:
       </Section>
     </CardContent>
 
+    {dialog === "services" && <ServicesDialog services={o.extra?.services ?? []} busy={busy} onClose={close}
+      onSubmit={(data) => submit("save_services", data, "Prestations enregistrées")} />}
     {dialog === "edit" && <PrepareDialog setup={setup} order={o} busy={busy} onClose={close}
       onSubmit={(data) => submit("save_order", data, "Ordre préparé")} />}
     {(dialog === "issue" || dialog === "return") && <PartsDialog order={o} mode={dialog} busy={busy} onClose={close}

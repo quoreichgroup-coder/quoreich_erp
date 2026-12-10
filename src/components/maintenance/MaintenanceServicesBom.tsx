@@ -1,0 +1,60 @@
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { FieldSelect } from "@/components/maintenance/MaintenanceCommon";
+import { FormDialog, TextField } from "@/components/maintenance/MaintenanceForms";
+import { useSuppliers } from "@/hooks/use-ap-data";
+import { parseAmount, type MaintenanceBomLine, type MaintenanceOrderService, type MaintenanceSetup } from "@/lib/maintenance";
+
+/**
+ * Prestations externes d'un ordre (V233) : description, fournisseur facultatif, quantité, coût unitaire estimé. Une
+ * prestation déjà demandée à l'achat est figée par la base (elle est renvoyée telle quelle et ne peut pas être retirée).
+ */
+export function ServicesDialog({ services, busy, onClose, onSubmit }: {
+  services: MaintenanceOrderService[]; busy: boolean; onClose: () => void; onSubmit: (d: Record<string, unknown>) => void;
+}) {
+  const suppliers = useSuppliers();
+  const [rows, setRows] = useState(services.map((s) => ({ id: s.id as string | undefined, description: s.description,
+    supplier: s.supplier_id ?? "", quantity: String(s.quantity), cost: String(s.estimated_unit_cost) })));
+  const set = (i: number, patch: Partial<(typeof rows)[number]>) => setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  const valid = rows.every((r) => r.description.trim() && (parseAmount(r.quantity) ?? 0) > 0 && (parseAmount(r.cost) ?? -1) >= 0);
+  return <FormDialog title="Prestations externes" busy={busy} canSubmit={valid} onClose={onClose}
+    onSubmit={() => onSubmit({ services: rows.map((r) => ({ ...(r.id ? { id: r.id } : {}), description: r.description.trim(),
+      supplier_id: r.supplier || null, quantity: parseAmount(r.quantity), estimated_unit_cost: parseAmount(r.cost) })) })}>
+    {rows.map((r, i) => <div key={i} className="space-y-2 rounded-md border p-3">
+      <TextField id={`eam-svc-desc-${i}`} label={`Prestation ${i + 1} *`} value={r.description} onChange={(v) => set(i, { description: v })} />
+      <FieldSelect id={`eam-svc-supplier-${i}`} label="Fournisseur" value={r.supplier} onChange={(v) => set(i, { supplier: v })} placeholder="—"
+        options={(suppliers.data ?? []).map((s) => ({ value: s.id, label: s.name }))} />
+      <div className="grid gap-2 sm:grid-cols-[6rem_10rem_auto] sm:items-end">
+        <TextField id={`eam-svc-qty-${i}`} label="Quantité" value={r.quantity} onChange={(v) => set(i, { quantity: v })} />
+        <TextField id={`eam-svc-cost-${i}`} label="Coût unitaire estimé (XOF)" value={r.cost} onChange={(v) => set(i, { cost: v })} />
+        <Button size="sm" variant="ghost" onClick={() => setRows(rows.filter((_, j) => j !== i))}>Retirer</Button>
+      </div>
+    </div>)}
+    {rows.length === 0 && <p className="text-sm text-muted-foreground">Aucune prestation.</p>}
+    <Button size="sm" variant="outline" onClick={() => setRows([...rows, { id: undefined, description: "", supplier: "", quantity: "1", cost: "0" }])}>
+      Ajouter une prestation</Button>
+    <p className="text-xs text-muted-foreground">Une prestation déjà demandée à l'achat ne peut plus être modifiée ni retirée.</p>
+  </FormDialog>;
+}
+
+/** Nomenclature d'un équipement (V231) : pièces de rechange et quantités montées ; la liste enregistrée remplace l'ancienne. */
+export function BomDialog({ setup, lines, busy, onClose, onSubmit }: {
+  setup: MaintenanceSetup; lines: MaintenanceBomLine[]; busy: boolean; onClose: () => void; onSubmit: (d: Record<string, unknown>) => void;
+}) {
+  const [rows, setRows] = useState(lines.map((l) => ({ item: l.item_id, quantity: String(l.quantity), note: l.note ?? "" })));
+  const set = (i: number, patch: Partial<(typeof rows)[number]>) => setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  const valid = rows.every((r) => r.item && (parseAmount(r.quantity) ?? 0) > 0) && new Set(rows.map((r) => r.item)).size === rows.length;
+  return <FormDialog title="Nomenclature" busy={busy} canSubmit={valid} onClose={onClose}
+    onSubmit={() => onSubmit({ lines: rows.map((r) => ({ item_id: r.item, quantity: parseAmount(r.quantity), note: r.note.trim() || null })) })}>
+    {rows.map((r, i) => <div key={i} className="grid gap-2 sm:grid-cols-[1fr_6rem_auto] sm:items-end">
+      <FieldSelect id={`eam-bom-item-${i}`} label={`Pièce ${i + 1} *`} value={r.item} onChange={(v) => set(i, { item: v })} placeholder="— Choisir —"
+        options={setup.items.map((it) => ({ value: it.id, label: `${it.code} — ${it.name}` }))} />
+      <TextField id={`eam-bom-qty-${i}`} label="Quantité" value={r.quantity} onChange={(v) => set(i, { quantity: v })} />
+      <Button size="sm" variant="ghost" onClick={() => setRows(rows.filter((_, j) => j !== i))}>Retirer</Button>
+      <div className="sm:col-span-3"><TextField id={`eam-bom-note-${i}`} label="Note" value={r.note} onChange={(v) => set(i, { note: v })} /></div>
+    </div>)}
+    {rows.length === 0 && <p className="text-sm text-muted-foreground">Aucune pièce.</p>}
+    <Button size="sm" variant="outline" disabled={setup.items.length === 0}
+      onClick={() => setRows([...rows, { item: "", quantity: "1", note: "" }])}>Ajouter une pièce</Button>
+  </FormDialog>;
+}

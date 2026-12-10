@@ -9,6 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { FieldSelect, formatDate, formatMoment } from "@/components/maintenance/MaintenanceCommon";
 import { FormDialog } from "@/components/maintenance/MaintenanceForms";
 import { useMaintenanceRead, useMaintenanceRun } from "@/hooks/use-maintenance";
+import { BomDialog } from "@/components/maintenance/MaintenanceServicesBom";
 import {
   NOTIFICATION_STATUS_LABEL, ORDER_STATUS_LABEL, TECHNICAL_STATUS_LABEL, lifecycleActions, toLocalInput,
   type MaintenanceEquipmentDetail, type MaintenanceSetup,
@@ -30,6 +31,8 @@ export function EquipmentSheet({ tenantId, setup, id, onClose }: {
   const detail = useMaintenanceRead<MaintenanceEquipmentDetail>(tenantId, "read_equipment_detail", { id });
   const { run, busy } = useMaintenanceRun(tenantId);
   const [step, setStep] = useState<Step | null>(null);
+  const [bom, setBom] = useState(false);
+  const canEngineer = setup.permissions["maintenance.engineering"] === true;
   const canEdit = setup.permissions["maintenance.master_data"] === true;
   const d = detail.data;
   const current = d?.installations.find((i) => !i.removed_at) ?? null;
@@ -60,6 +63,11 @@ export function EquipmentSheet({ tenantId, setup, id, onClose }: {
           </div>
           {d!.children.length > 0 && <div><h3 className="font-semibold">Sous-équipements installés</h3>
             <ul>{d!.children.map((c) => <li key={c.id}>{c.code} — {c.name}</li>)}</ul></div>}
+          <div><div className="flex items-center justify-between gap-2"><h3 className="font-semibold">Nomenclature</h3>
+              <Button size="sm" variant="outline" disabled={!canEngineer || busy} onClick={() => setBom(true)}>Modifier la nomenclature</Button></div>
+            <ul data-testid="eam-equipment-bom">{(d!.bom ?? []).map((b) => <li key={b.item_id}>{b.item_code} — {b.item_name} : {b.quantity}
+              {b.unit ? ` ${b.unit}` : ""}{b.note ? ` (${b.note})` : ""}</li>)}
+              {(d!.bom ?? []).length === 0 && <li className="text-muted-foreground">Aucune pièce.</li>}</ul></div>
           <div><h3 className="font-semibold">Installations</h3>
             <Table><TableHeader><TableRow><TableHead>Où</TableHead><TableHead>Installé</TableHead><TableHead>Démonté</TableHead>
               <TableHead>Motif</TableHead></TableRow></TableHeader>
@@ -80,6 +88,8 @@ export function EquipmentSheet({ tenantId, setup, id, onClose }: {
           <div><h3 className="font-semibold">Journal</h3>
             <ul>{d!.events.map((e) => <li key={e.seq}>{formatMoment(e.occurred_at)} · {e.action} · {e.actor_name}</li>)}</ul></div>
         </div>}
+      {bom && d && <BomDialog setup={setup} lines={d.bom ?? []} busy={busy} onClose={() => setBom(false)}
+        onSubmit={async (data) => { if (await run("save_bom", { equipment_id: d.equipment.id, ...data }, "Nomenclature enregistrée")) setBom(false); }} />}
       {step && d?.object && <StepDialog step={step} setup={setup} equipmentId={d.equipment.id}
         version={d.object.version} busy={busy} onClose={() => setStep(null)}
         onSubmit={async (data) => { if (await run(step, data, `${STEP_TITLE[step]} : enregistré`)) setStep(null); }} />}

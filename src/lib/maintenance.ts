@@ -20,7 +20,7 @@ export type MaintenanceWriteAction =
   | "commission" | "decommission" | "install" | "dismantle" | "cancel_measurement"
   // V231 / V232 : gammes et contrôles de fin d'intervention.
   | "save_task_list" | "release_task_list" | "new_task_list_revision" | "apply_task_list" | "record_checks"
-  | "save_class" | "save_characteristic" | "save_shutdown" | "group_shutdown" | "save_calendar" | "create_baseline";
+  | "save_class" | "save_characteristic" | "save_shutdown" | "group_shutdown" | "save_calendar" | "create_baseline" | "save_bom" | "save_services";
 
 /** Valeur d'un champ date-heure local (« 2026-12-10T08:30 ») pour un instant ISO ; vide si absent. */
 export function toLocalInput(iso: string | null | undefined): string {
@@ -100,9 +100,15 @@ export interface MaintenanceOrder extends Omit<MaintenanceOrderSummary, "planned
 export interface MaintenanceOrderExtra {
   planned_end: string | null; requires_shutdown: boolean; shutdown_code: string | null;
   requisitions: { id: string; pr_number: string; status: string }[];
+  services?: MaintenanceOrderService[];
   availability: { material_id: string; item_code: string; shortage: number; requested: number; residual: number }[];
   costs: MaintenanceCosts; analytic_code: string | null; labour_entry_piece: string | null;
 }
+
+export interface MaintenanceOrderService {
+  id: string; description: string; supplier_id: string | null; supplier_name: string | null; quantity: number; estimated_unit_cost: number;
+}
+export interface MaintenanceBomLine { item_id: string; item_code: string; item_name: string; unit: string | null; quantity: number; note: string | null }
 
 export const PRIORITY_LABEL: Record<MaintenancePriority, string> = { low: "Basse", medium: "Normale", high: "Haute", urgent: "Urgente" };
 export const NOTIFICATION_STATUS_LABEL: Record<NotificationStatus, string> = {
@@ -405,6 +411,7 @@ export interface MaintenanceEquipmentDetail {
     decommission_reason: string | null; class_id: string | null; class_code: string | null; class_name: string | null;
     is_mobile: boolean } | null;
   characteristics: { characteristic_id: string; code: string; label: string; unit: string | null; data_type: CharacteristicType; value: unknown }[];
+  bom?: MaintenanceBomLine[];
   installations: MaintenanceInstallation[];
   children: { id: string; code: string; name: string }[];
   orders: MaintenanceOrderSummary[];
