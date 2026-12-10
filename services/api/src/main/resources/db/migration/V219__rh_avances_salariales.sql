@@ -10,9 +10,9 @@ RETURNS text LANGUAGE sql IMMUTABLE AS $function$
     WHEN 'ar_invoice' THEN 'VT' WHEN 'ar_credit_note' THEN 'VT' WHEN 'ap_invoice' THEN 'AC'
     WHEN 'ap_credit_note' THEN 'AC' WHEN 'goods_receipt' THEN 'AC' WHEN 'grni_return' THEN 'AC'
     WHEN 'ar_receipt' THEN 'BQ' WHEN 'ar_advance' THEN 'BQ' WHEN 'ar_refund' THEN 'BQ'
-    WHEN 'ap_payment' THEN 'BQ' WHEN 'treasury' THEN 'BQ' WHEN 'expense_payment' THEN 'BQ'
+    WHEN 'ap_payment' THEN 'BQ' WHEN 'ap_advance' THEN 'BQ' WHEN 'treasury' THEN 'BQ' WHEN 'expense_payment' THEN 'BQ'
     WHEN 'expense_advance' THEN 'BQ' WHEN 'expense_advance_refund' THEN 'BQ'
-    WHEN 'payroll_advance' THEN 'BQ' WHEN 'payroll' THEN 'PA' ELSE 'OD' END
+    WHEN 'payroll_payment' THEN 'BQ' WHEN 'payroll_advance' THEN 'BQ' WHEN 'payroll' THEN 'PA' ELSE 'OD' END
 $function$;
 
 ALTER TABLE public.employees ADD CONSTRAINT payroll_salary_advance_employee_tenant UNIQUE(id,tenant_id);

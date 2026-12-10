@@ -106,6 +106,16 @@ class PayrollSalaryAdvanceIT {
     assertThat(ownerText("SELECT gl_account_code FROM hr_payroll_components WHERE id='"+COMPONENT+"'")).isEqualTo("4211");
   }
 
+  /** Redefining journal_for_source must keep every bank source: V219 had dropped supplier advances and salary payments. */
+  @Test
+  void bankSourcesKeepTheirBankJournal() throws Exception {
+    assertThat(ownerText("SELECT string_agg(s || '=' || public.journal_for_source(s), ',' ORDER BY s) FROM unnest(ARRAY["
+        + "'ap_advance','ap_payment','ar_advance','ar_receipt','ar_refund','expense_advance','expense_payment',"
+        + "'payroll_advance','payroll_payment','treasury']) s"))
+        .isEqualTo("ap_advance=BQ,ap_payment=BQ,ar_advance=BQ,ar_receipt=BQ,ar_refund=BQ,expense_advance=BQ,"
+            + "expense_payment=BQ,payroll_advance=BQ,payroll_payment=BQ,treasury=BQ");
+  }
+
   private static void owner(String sql) {
     PostgresFixture.execute(PostgresFixture.urlOf(DB), sql);
   }
