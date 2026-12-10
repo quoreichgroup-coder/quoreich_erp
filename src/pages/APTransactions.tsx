@@ -33,9 +33,11 @@ import { JournalEntryPreview } from "@/components/JournalEntryPreview";
 import { APCreditNoteDialog, APCreditNotesList } from "@/components/SupplierReturns";
 import { usePurchaseOrders } from "@/hooks/use-procurement-data";
 import { printNotes, printSignatures } from "@/lib/purchase-print";
-import { useAPInvoiceLines, usePOLinesToInvoice, useSaveAPInvoiceWithLines } from "@/hooks/use-ap-invoice-lines";
+import { useAPInvoiceLines, usePOLinesToInvoice, useSaveAPInvoiceWithLines, type POLineToInvoice } from "@/hooks/use-ap-invoice-lines";
 import { useTaxCodes } from "@/hooks/use-tax-codes";
-import { decimalPrice, decimalWireValue, documentPricesReady, invoicePriceFromOrder, restorePriceSnapshot, storedDocumentQuantity } from "@/lib/document-item-price";
+import { decimalPrice, decimalWireValue, documentPricesReady, invoicePriceFromOrder, restorePriceSnapshot, storedDocumentQuantity, type PriceContext } from "@/lib/document-item-price";
+import { apDueDate, isPristineAPLines } from "@/lib/ap-invoice-defaults";
+import { useTenantId } from "@/hooks/use-tenant";
 import { CommercialLinesEditor, CommercialTotals, toSalesLines } from "@/components/CommercialLinesEditor";
 import { multiplyDecimalText } from "@/lib/decimal-text";
 import { formatDecimalText } from "@/lib/locale-format";
@@ -190,8 +192,13 @@ function approvalType(s: string) {
 // Facture à lignes (V72) : lignes libres ou reprises de la commande (reçu non facturé, au prix commandé),
 // pied calculé, montant TTC de contrôle (celui de la facture papier) vérifié à la soumission.
 type APDraftLine = DraftLine & { poLineId: string | null; analytics?: LineAnalytics };
+const orderDraftLines = (rows: POLineToInvoice[], context: PriceContext): APDraftLine[] => rows.filter(line => line.remaining > 0).map(line => ({
+  ...invoicePriceFromOrder(line, context), description: line.description, quantity: String(line.remaining),
+  discountPct: "", taxCodeId: "", poLineId: line.po_line_id,
+}));
 function CreateInvoiceDialog({ open, onClose, edit, returnFocusRef }: { open: boolean; onClose: () => void; edit?: APInvoice; returnFocusRef?: React.RefObject<HTMLButtonElement | null> }) {
-  const { data: suppliers = [] } = useSuppliers();
+  const suppliersQuery = useSuppliers();
+  const { data: suppliers = [] } = suppliersQuery;
   const { data: purchaseOrders = [] } = usePurchaseOrders();
   const { data: taxCodes = [] } = useTaxCodes();
   const { data: editLines = [], isFetched: linesLoaded } = useAPInvoiceLines(edit?.id ?? null);
@@ -205,12 +212,15 @@ function CreateInvoiceDialog({ open, onClose, edit, returnFocusRef }: { open: bo
     po_id: (edit as any)?.po_id ?? "",
     invoice_number: edit?.invoice_number ?? `BILL-${Date.now().toString(36).toUpperCase()}`,
     invoice_date: edit?.invoice_date ?? new Date().toISOString().split("T")[0],
-    due_date: edit?.due_date ?? new Date(Date.now() + 30 * 86400000).toISOString().split("T")[0],
     control_total: String(edit?.control_total_text ?? (edit as any)?.control_total ?? ""),
     withholding_rate_id: (edit as any)?.withholding_rate_id ?? "",
   });
+  const [dueDateOverride, setDueDateOverride] = useState<string | null>(edit?.due_date ?? null);
+  const supplier = suppliers.find(value => value.id === form.supplier_id);
+  const dueDate = dueDateOverride ?? apDueDate(form.invoice_date, supplier?.payment_terms);
   const priceContext = useDocumentPriceContext("ap", form.invoice_date, form.currency, form.supplier_id);
   const [lines, setLines] = useState<APDraftLine[]>([{ ...emptyLine(), poLineId: null }]);
+  const [importRequest, setImportRequest] = useState<{ poId: string; supplierId: string } | null>(null);
   const [loaded, setLoaded] = useState(!edit);
   // Sections analytiques : envoyées seulement si l'utilisateur en choisit (sinon reprise de la commande par la base).
   const [analytics, setAnalytics] = useState<Record<string, string>>({});
@@ -236,7 +246,16 @@ function CreateInvoiceDialog({ open, onClose, edit, returnFocusRef }: { open: bo
       : [{ description: "Montant facturé", quantity: "1", unitPrice: String(edit.subtotal_text ?? edit.subtotal), discountPct: "", taxCodeId: "", poLineId: null }]);
     setLoaded(true);
   }, [edit, linesLoaded, editLines, loaded]);
-  const { data: toInvoice = [], isFetching: loadingPO } = usePOLinesToInvoice(form.po_id || null, edit?.id ?? null);
+  const poLinesQuery = usePOLinesToInvoice(form.po_id || null, edit?.id ?? null);
+  const { data: toInvoice = [], isFetching: loadingPO } = poLinesQuery;
+  useEffect(() => {
+    if (!importRequest || importRequest.poId !== form.po_id || importRequest.supplierId !== form.supplier_id
+      || loadingPO || !poLinesQuery.isSuccess || poLinesQuery.isError || !priceContext.currency) return;
+    setImportRequest(null);
+    if (!isPristineAPLines(lines)) return;
+    const inherited = orderDraftLines(toInvoice, priceContext);
+    if (inherited.length) setLines(inherited);
+  }, [importRequest, form.po_id, form.supplier_id, loadingPO, poLinesQuery.isSuccess, poLinesQuery.isError, toInvoice, lines, priceContext]);
   const totals = invoiceTotals(lines, taxCodes, priceContext);
   // Facture en devise (V124) : lignes et montant de contrôle dans la devise ; la base convertit au cours.
   const foreign = Boolean(form.currency) && form.currency !== baseCurrency;
@@ -256,10 +275,8 @@ function CreateInvoiceDialog({ open, onClose, edit, returnFocusRef }: { open: bo
     const open = toInvoice.filter((l) => l.remaining > 0);
     if (!open.length) { toast.error("Aucune quantité reçue non facturée sur cette commande"); return; }
     // Commande et facture dans la même devise (V126) : coût en devise repris, sinon coût converti de la commande.
-    setLines(open.map((l) => ({
-      ...invoicePriceFromOrder(l, priceContext), description: l.description, quantity: String(l.remaining),
-      discountPct: "", taxCodeId: "", poLineId: l.po_line_id,
-    })));
+    setImportRequest(null);
+    setLines(orderDraftLines(open, priceContext));
   };
 
   const handleCreate = async () => {
@@ -270,7 +287,7 @@ function CreateInvoiceDialog({ open, onClose, edit, returnFocusRef }: { open: bo
       await save.mutateAsync({
         id: edit?.id,
         header: { supplier_id: form.supplier_id, po_id: form.po_id || null, invoice_number: form.invoice_number, invoice_date: form.invoice_date,
-          due_date: form.due_date, control_total: control, currency: foreign ? form.currency : null, exchange_rate: foreign ? rateN : null,
+          due_date: dueDate, control_total: control, currency: foreign ? form.currency : null, exchange_rate: foreign ? rateN : null,
           withholding_rate_id: form.withholding_rate_id || null },
         lines: toSalesLines(lines).map((l, index) => ({ ...l,
           fx_unit_price: foreign ? l.unit_price : null, po_line_id: form.po_id ? lines[index].poLineId : null, analytics: lines[index].analytics })),
@@ -292,9 +309,10 @@ function CreateInvoiceDialog({ open, onClose, edit, returnFocusRef }: { open: bo
           <div className="max-w-full min-w-0 grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="max-w-full min-w-0 space-y-1.5">
               <Label htmlFor="ap-invoice-field-1" className="text-xs">Fournisseur *</Label>
-              <select id="ap-invoice-field-1" className="max-w-full min-w-0 w-full h-11 sm:h-9 px-3 rounded-md border border-input bg-background text-sm" value={form.supplier_id} onChange={e => {
+              <select id="ap-invoice-field-1" disabled={suppliersQuery.isLoading || suppliersQuery.isError} className="max-w-full min-w-0 w-full h-11 sm:h-9 px-3 rounded-md border border-input bg-background text-sm" value={form.supplier_id} onChange={e => {
                 const sup = (suppliers as any[]).find((s) => s.id === e.target.value);
                 const cur = sup?.currency ?? "";
+                setImportRequest(null);
                 setLines((ls) => ls.map((l) => ({ ...l, poLineId: null })));
                 setForm(f => ({ ...f, supplier_id: e.target.value, po_id: "", currency: edit ? f.currency : (cur && cur !== baseCurrency ? cur : ""),
                   withholding_rate_id: edit ? f.withholding_rate_id : (sup?.withholding_rate_id ?? "") }));
@@ -302,12 +320,15 @@ function CreateInvoiceDialog({ open, onClose, edit, returnFocusRef }: { open: bo
                 <option value="">— Sélectionner —</option>
                 {suppliers.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
               </select>
+              {suppliersQuery.isError && <div role="alert" className="space-y-1 text-xs text-destructive">Fournisseurs indisponibles.
+                <Button type="button" size="sm" variant="outline" disabled={suppliersQuery.isFetching} onClick={() => void suppliersQuery.refetch()}>Réessayer</Button></div>}
             </div>
             <div className="max-w-full min-w-0 space-y-1.5">
               <Label className="text-xs" htmlFor="ap-po">Commande d'origine</Label>
               <select id="ap-po" className="max-w-full min-w-0 w-full h-11 sm:h-9 px-3 rounded-md border border-input bg-background text-sm" value={form.po_id}
                 onChange={e => {
                   const po = supplierOrders.find((p: any) => p.id === e.target.value);
+                  setImportRequest(po && isPristineAPLines(lines) ? { poId: po.id, supplierId: form.supplier_id } : null);
                   setForm(f => ({ ...f, po_id: e.target.value, ...(po && !edit ? { currency: po.currency ?? "", exchange_rate: "" } : {}) }));
                   setLines((ls) => ls.map((l) => ({ ...l, poLineId: null })));
                 }} disabled={!form.supplier_id}>
@@ -327,7 +348,9 @@ function CreateInvoiceDialog({ open, onClose, edit, returnFocusRef }: { open: bo
             </div>
             <div className="max-w-full min-w-0 space-y-1.5">
               <Label htmlFor="ap-invoice-field-4" className="text-xs">Échéance</Label>
-              <Input id="ap-invoice-field-4" type="date" className="h-11 sm:h-8 text-base sm:text-xs" value={form.due_date} onChange={e => setForm(f => ({ ...f, due_date: e.target.value }))} />
+              <Input id="ap-invoice-field-4" type="date" className="h-11 sm:h-8 text-base sm:text-xs" value={dueDate} onChange={e => setDueDateOverride(e.target.value)} />
+              <p className="text-[11px] text-muted-foreground">{dueDateOverride === null ? `Date de facture + ${supplier?.payment_terms ?? 30} jour(s), selon le fournisseur.` : "Échéance personnalisée conservée."}</p>
+              {dueDateOverride !== null && <Button type="button" size="sm" variant="link" className="h-auto whitespace-normal px-0 text-xs" onClick={() => setDueDateOverride(null)}>Reprendre le délai fournisseur</Button>}
             </div>
             <div className="max-w-full min-w-0 space-y-1.5">
               <Label className="text-xs" htmlFor="ap-control">Montant TTC de la facture</Label>
@@ -356,9 +379,13 @@ function CreateInvoiceDialog({ open, onClose, edit, returnFocusRef }: { open: bo
             )}
           </div>
           {form.po_id && (
-            <div className="max-w-full min-w-0 flex flex-wrap items-center justify-between gap-2 text-xs bg-muted/30 rounded p-2">
-              <span className="text-muted-foreground">Commande : {toInvoice.map((l) => `${l.description} ${fmt(l.remaining)} à facturer`).join(" · ") || "—"}</span>
-              <Button type="button" size="sm" variant="outline" className="h-7 text-xs" disabled={loadingPO} onClick={reprendre}>Reprendre les lignes reçues non facturées</Button>
+            <div className="max-w-full min-w-0 space-y-2 text-xs bg-muted/30 rounded p-2">
+              {poLinesQuery.isError ? <div role="alert" className="space-y-1 text-destructive">Lignes de commande indisponibles.
+                <Button type="button" size="sm" variant="outline" disabled={loadingPO} onClick={() => void poLinesQuery.refetch()}>Réessayer</Button></div> : <>
+                <p className="text-muted-foreground">{loadingPO ? "Chargement des lignes reçues…" : `Commande : ${toInvoice.map((l) => `${l.description} ${fmt(l.remaining)} à facturer`).join(" · ") || "Aucune quantité reçue non facturée."}`}</p>
+                <p className="text-muted-foreground">Une facture vide reprend automatiquement les quantités reçues non facturées et leurs prix. Les lignes déjà modifiées sont conservées. Vérifiez la TVA et la référence de la facture fournisseur.</p>
+                <Button type="button" size="sm" variant="outline" className="h-auto min-h-9 whitespace-normal text-xs" disabled={loadingPO} onClick={reprendre}>Reprendre les lignes reçues non facturées</Button>
+              </>}
             </div>
           )}
           <div className="min-w-0 max-w-full"><CommercialLinesEditor priceContext={priceContext} lines={lines} onChange={(ls) => setLines(ls.map((l) => ({ ...l, poLineId: (l as APDraftLine).poLineId ?? null, analytics: (l as APDraftLine).analytics })))}
@@ -372,7 +399,7 @@ function CreateInvoiceDialog({ open, onClose, edit, returnFocusRef }: { open: bo
         </div>
         <DialogFooter>
           <Button variant="outline" size="sm" className="text-xs" onClick={onClose}>Annuler</Button>
-          <Button size="sm" className="text-xs" onClick={handleCreate} disabled={save.isPending || !loaded}>
+          <Button size="sm" className="text-xs" onClick={handleCreate} disabled={save.isPending || !loaded || suppliersQuery.isError || !!(form.po_id && (loadingPO || poLinesQuery.isError))}>
             {save.isPending ? <Loader2 className="w-3 h-3 animate-spin" /> : edit ? "Enregistrer" : "Créer"}
           </Button>
         </DialogFooter>
@@ -752,6 +779,11 @@ function ApprovalsTab({ invoices, approvals, onOpenInvoice, onEdit }: {
 }
 
 export default function APTransactions() {
+  const { data: tenantId } = useTenantId();
+  return <APTransactionsContent key={tenantId ?? "pending"} />;
+}
+
+function APTransactionsContent() {
   const base = useBaseCurrency();
   const fmtCurrency = (n: number) => `${fmt(n)} ${base}`;
   const editTrigger = useRef<HTMLButtonElement | null>(null);

@@ -1,7 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
-import { fetchTenantId } from "@/hooks/use-tenant";
+import { fetchTenantId, useTenantId } from "@/hooks/use-tenant";
 import { toast } from "sonner";
 import { apiDelete, apiGet, apiPatch, apiPost, apiPut, isApiEnabled } from "@/api/client";
 
@@ -68,14 +68,17 @@ export interface APInvoice {
 
 // ─── Suppliers ───
 export function useSuppliers() {
+  const { data: tenantId } = useTenantId();
   return useQuery({
-    queryKey: ["suppliers"],
+    queryKey: ["suppliers", tenantId, isApiEnabled() ? "api" : "supabase"],
+    enabled: !!tenantId, retry: false, retryOnMount: false, refetchOnWindowFocus: false, refetchOnReconnect: false,
     queryFn: async () => {
       if (isApiEnabled()) return apiGet<Supplier[]>(`${AP}/suppliers`);
       const { data, error } = await supabase
         .from("suppliers")
         .select("*")
-        .order("name");
+        .eq("tenant_id", tenantId!)
+        .order("name").retry(false);
       if (error) throw error;
       return (data || []) as Supplier[];
     },
