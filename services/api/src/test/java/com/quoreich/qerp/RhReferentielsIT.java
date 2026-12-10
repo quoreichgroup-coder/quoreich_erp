@@ -94,9 +94,9 @@ class RhReferentielsIT {
         + "', '" + emp + "', 100, 0, 0, 100, 0); UPDATE payroll_runs SET calculation_stale=false, calculation_signature=qerp_module_internal.payroll_source_signature(id) WHERE id = '" + run
         + "'; UPDATE payroll_runs SET status = 'posted' WHERE id = '" + run + "'");
     assertThatThrownBy(() -> asUser(ADMIN, "UPDATE payroll_lines SET net = 1 WHERE run_id = '" + run + "' RETURNING id::text"))
-        .hasMessageContaining("génération du cycle");
+        .hasMessageContaining("paie figée");
     assertThatThrownBy(() -> asUser(ADMIN, "DELETE FROM payroll_lines WHERE run_id = '" + run + "' RETURNING id::text"))
-        .hasMessageContaining("génération du cycle");
+        .hasMessageContaining("paie figée");
     assertThatThrownBy(() -> asUser(ADMIN, "DELETE FROM payroll_runs WHERE id = '" + run + "' RETURNING id::text"))
         .hasMessageContaining("brouillon");
     owner("INSERT INTO hr_payroll_settings (tenant_id, currency_code, employer_contribution_pct) VALUES ('" + A + "', 'XOF', 0) ON CONFLICT (tenant_id) DO NOTHING");

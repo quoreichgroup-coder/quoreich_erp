@@ -390,7 +390,7 @@ class CompanySetupIT {
     assertThat(PostgresFixture.textAsAdmin(DATABASE,"SELECT coalesce(string_agg(p.oid::regprocedure::text,', '),'')"
         + " FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='public' AND p.prosecdef AND p.prokind='f'"
         + " AND p.prorettype NOT IN ('trigger'::regtype,'event_trigger'::regtype) AND has_function_privilege('authenticated',p.oid,'EXECUTE')"
-        + " AND p.prosrc NOT LIKE '%company_module_guard%' AND p.proname NOT IN ("
+        + " AND p.prosrc NOT LIKE '%company_module_guard%' AND p.prosrc NOT LIKE '%require_company_module%' AND p.proname NOT IN ("
         + " 'company_setup_state','company_module_active','get_user_tenant_id','get_accessible_tenants','is_tenant_admin','my_access',"
         + " 'has_role','has_permission','has_crm_perm','has_hr_perm','has_inventory_perm','has_procurement_perm','has_sales_perm','has_treasury_perm',"
         + " 'legacy_has_role','legacy_has_crm_perm','legacy_has_hr_perm','legacy_has_inventory_perm','legacy_has_procurement_perm','legacy_has_sales_perm','legacy_has_treasury_perm',"

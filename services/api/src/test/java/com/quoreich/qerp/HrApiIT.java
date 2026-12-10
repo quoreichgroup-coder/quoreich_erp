@@ -31,6 +31,7 @@ class HrApiIT {
   private static final String EMPLOYEE_ID = "e0000001-0000-0000-0000-000000000001";
   private static final String ALPHA_APPROVER = "aaaaaaaa-0000-0000-0000-000000000003";
   private static final String ALPHA_HR_ADMIN = "aaaaaaaa-0000-0000-0000-000000000004";
+  private static final String BETA_APPROVER = "bbbbbbbb-0000-0000-0000-000000000003";
 
   @DynamicPropertySource
   static void properties(DynamicPropertyRegistry registry) {
@@ -45,15 +46,18 @@ class HrApiIT {
     PostgresFixture.grantRoles(DATABASE, PostgresFixture.ALPHA_USER, "hr_clerk", PostgresFixture.ALPHA_TENANT);
     PostgresFixture.grantRoles(DATABASE, PostgresFixture.BETA_USER, "hr_clerk", PostgresFixture.BETA_TENANT);
     PostgresFixture.execute(PostgresFixture.urlOf(DATABASE), """
-        INSERT INTO auth.users (id) VALUES ('%s'), ('%s') ON CONFLICT (id) DO NOTHING;
+        INSERT INTO auth.users (id) VALUES ('%s'), ('%s'), ('%s') ON CONFLICT (id) DO NOTHING;
         INSERT INTO profiles (id, tenant_id, full_name) VALUES ('%s', '%s', 'Approbateur Alpha')
         ON CONFLICT (id) DO NOTHING;
         INSERT INTO profiles (id, tenant_id, full_name) VALUES ('%s', '%s', 'Administrateur RH Alpha')
         ON CONFLICT (id) DO NOTHING;
-        """.formatted(ALPHA_APPROVER, ALPHA_HR_ADMIN, ALPHA_APPROVER, PostgresFixture.ALPHA_TENANT,
-            ALPHA_HR_ADMIN, PostgresFixture.ALPHA_TENANT));
+        INSERT INTO profiles (id, tenant_id, full_name) VALUES ('%s', '%s', 'Approbateur Beta')
+        ON CONFLICT (id) DO NOTHING;
+        """.formatted(ALPHA_APPROVER, ALPHA_HR_ADMIN, BETA_APPROVER, ALPHA_APPROVER, PostgresFixture.ALPHA_TENANT,
+            ALPHA_HR_ADMIN, PostgresFixture.ALPHA_TENANT, BETA_APPROVER, PostgresFixture.BETA_TENANT));
     PostgresFixture.grantRoles(DATABASE, ALPHA_APPROVER, "hr_approver", PostgresFixture.ALPHA_TENANT);
     PostgresFixture.grantRoles(DATABASE, ALPHA_HR_ADMIN, "hr_admin", PostgresFixture.ALPHA_TENANT);
+    PostgresFixture.grantRoles(DATABASE, BETA_APPROVER, "hr_approver", PostgresFixture.BETA_TENANT);
     PostgresFixture.execute(PostgresFixture.urlOf(DATABASE), "SELECT set_config('qerp.system_roles_seed','on',false); INSERT INTO erp_role_permissions(role_id, permission_code)"
         + " SELECT id, 'hr.view_sensitive' FROM erp_roles WHERE tenant_id='" + PostgresFixture.ALPHA_TENANT + "' AND code='hr_admin'"
         + " ON CONFLICT DO NOTHING; SELECT set_config('qerp.system_roles_seed','off',false)");
@@ -267,7 +271,7 @@ class HrApiIT {
             .content(body.replace("{", "{\"id\":\"" + id + "\",").replace("15000", "20000")))
         .andExpect(status().isCreated());
     mockMvc.perform(get("/api/v1/hr/payroll/components/" + id + "/history")
-            .with(jwt().jwt(b -> b.subject(ALPHA_HR_ADMIN))))
+            .with(jwt().jwt(b -> b.subject(ALPHA_APPROVER))))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.length()").value(2))
         .andExpect(jsonPath("$[0].action").value("updated"))
@@ -278,7 +282,7 @@ class HrApiIT {
         .andExpect(jsonPath("$[1].action").value("created"))
         .andExpect(jsonPath("$[1].changes.label.after").value("Prime V179"));
     mockMvc.perform(get("/api/v1/hr/payroll/components/" + id + "/history")
-            .with(jwt().jwt(b -> b.subject(PostgresFixture.BETA_USER))))
+            .with(jwt().jwt(b -> b.subject(BETA_APPROVER))))
         .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
   }
 
