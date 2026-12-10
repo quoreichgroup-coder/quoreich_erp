@@ -9,12 +9,13 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { FieldSelect, MaintenancePage } from "@/components/maintenance/MaintenanceCommon";
+import { MaintenanceAdvancedSettings } from "@/components/maintenance/MaintenanceAdvancedSettings";
 import { maintenanceErrorMessage, useMaintenanceMutation } from "@/hooks/use-maintenance";
 import { REFERENCE_KIND_LABEL, type MaintenanceSetup, type ReferenceKind } from "@/lib/maintenance";
 
 export default function MaintenanceSettings() {
   return <MaintenancePage title="Paramètres de maintenance"
-    description="Séparation des tâches à la libération des ordres et référentiels de la société (symptômes, causes, motifs de refus). Les droits « maintenance.* » s'attribuent dans Paramètres → Rôles et autorisations.">
+    description="Séparation des tâches, contrôles avant clôture, préventif, comptabilisation de la main-d'œuvre et référentiels de la société. Les droits « maintenance.* » s'attribuent dans Paramètres → Rôles et autorisations.">
     {({ tenantId, setup }) => <Settings tenantId={tenantId} setup={setup} />}
   </MaintenancePage>;
 }
@@ -83,5 +84,6 @@ function Settings({ tenantId, setup }: { tenantId: string; setup: MaintenanceSet
         </Table>
       </CardContent>
     </Card>
+    <MaintenanceAdvancedSettings tenantId={tenantId} setup={setup} />
   </div>;
 }

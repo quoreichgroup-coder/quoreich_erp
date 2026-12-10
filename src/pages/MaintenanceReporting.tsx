@@ -1,14 +1,20 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ExportButtons } from "@/components/ExportButtons";
+import { MaintenanceIndicators } from "@/components/maintenance/MaintenanceIndicators";
 import { MaintenancePage, formatHours, formatMoney } from "@/components/maintenance/MaintenanceCommon";
 import { useMaintenanceOrders } from "@/hooks/use-maintenance";
 import { ORDER_STATUS_LABEL, PRIORITY_LABEL } from "@/lib/maintenance";
 
 export default function MaintenanceReporting() {
   return <MaintenancePage title="Rapports de maintenance"
-    description="Ordres de travail avec leurs heures prévues et réelles et la valeur des pièces consommées (coût moyen du stock, retours déduits).">
-    {({ tenantId, setup }) => <Report tenantId={tenantId} canExport={setup.permissions["maintenance.export"] === true} />}
+    description="Indicateurs (carnet, respect du préventif, MTTR, MTBF, disponibilité), coûts prévus et réels par ordre, fiabilité et Pareto des défaillances, puis la liste des ordres.">
+    {({ tenantId, setup }) => <div className="space-y-4">
+      {setup.permissions["maintenance.reports"] === true
+        ? <MaintenanceIndicators tenantId={tenantId} canExport={setup.permissions["maintenance.export"] === true} />
+        : <p className="text-sm text-muted-foreground">Indicateurs, coûts et fiabilité : droit « maintenance.reports » requis.</p>}
+      <Report tenantId={tenantId} canExport={setup.permissions["maintenance.export"] === true} />
+    </div>}
   </MaintenancePage>;
 }
 

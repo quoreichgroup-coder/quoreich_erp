@@ -10,27 +10,40 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { FieldSelect, MaintenancePage, formatDate, formatHours } from "@/components/maintenance/MaintenanceCommon";
-import { maintenanceErrorMessage, useMaintenanceEquipment, useMaintenanceMutation } from "@/hooks/use-maintenance";
+import { EquipmentSheet } from "@/components/maintenance/MaintenanceEquipmentSheet";
+import { TaskListsTab } from "@/components/maintenance/MaintenanceTaskLists";
+import { ClassesTab, ObjectClassFields } from "@/components/maintenance/MaintenanceClasses";
+import { FieldSelect, MaintenancePage, formatDate, formatHours, formatMoney } from "@/components/maintenance/MaintenanceCommon";
+import { maintenanceErrorMessage, useMaintenanceEquipment, useMaintenanceMutation, useMaintenanceRead } from "@/hooks/use-maintenance";
+import { FormDialog, TextField } from "@/components/maintenance/MaintenanceForms";
+import { parseAmount } from "@/lib/maintenance";
+import { useMaintenanceRun } from "@/hooks/use-maintenance";
 import {
-  CRITICALITY_LABEL, NOTIFICATION_STATUS_LABEL, ORDER_STATUS_LABEL,
-  type MaintenanceEquipment, type MaintenanceLocation, type MaintenanceSetup,
+  CRITICALITY_LABEL, NOTIFICATION_STATUS_LABEL, ORDER_STATUS_LABEL, TECHNICAL_STATUS_LABEL, characteristicInput, characteristicText,
+  type MaintenanceEngineering, type MaintenanceEquipment, type MaintenanceEquipmentDetail, type MaintenanceLocation, type MaintenanceSetup, type MaintenanceWorkCenter,
 } from "@/lib/maintenance";
 
-const STATUS_LABEL: Record<string, string> = { in_service: "En service", out_of_service: "Hors service", decommissioned: "Réformé" };
+const STATUS_LABEL = TECHNICAL_STATUS_LABEL;
 
 export default function MaintenanceMasterData() {
   const [params, setParams] = useSearchParams();
-  const tab = params.get("tab") === "locations" ? "locations" : "equipment";
+  const requested = params.get("tab");
+  const tab = ["locations", "work-centers", "task-lists", "classes"].includes(requested ?? "") ? requested! : "equipment";
   return <MaintenancePage title="Données de base de maintenance"
     description="Les équipements viennent du registre Stocks → Matériel. Ici, rattachez-les à un emplacement fonctionnel, donnez leur criticité et consultez leur historique de maintenance.">
     {({ tenantId, setup }) => <Tabs value={tab} onValueChange={(value) => setParams({ tab: value }, { replace: true })}>
       <TabsList>
         <TabsTrigger value="equipment">Équipements</TabsTrigger>
         <TabsTrigger value="locations">Emplacements fonctionnels</TabsTrigger>
+        <TabsTrigger value="work-centers">Postes de travail</TabsTrigger>
+        <TabsTrigger value="task-lists">Gammes</TabsTrigger>
+        <TabsTrigger value="classes">Classes</TabsTrigger>
       </TabsList>
       <TabsContent value="equipment"><EquipmentTab tenantId={tenantId} setup={setup} /></TabsContent>
       <TabsContent value="locations"><LocationsTab tenantId={tenantId} setup={setup} /></TabsContent>
+      <TabsContent value="work-centers"><WorkCentersTab tenantId={tenantId} setup={setup} /></TabsContent>
+      <TabsContent value="task-lists"><TaskListsTab tenantId={tenantId} setup={setup} /></TabsContent>
+      <TabsContent value="classes"><ClassesTab tenantId={tenantId} setup={setup} /></TabsContent>
     </Tabs>}
   </MaintenancePage>;
 }
@@ -55,6 +68,7 @@ function useSave(tenantId: string) {
 function EquipmentTab({ tenantId, setup }: { tenantId: string; setup: MaintenanceSetup }) {
   const [editing, setEditing] = useState<MaintenanceEquipment | null>(null);
   const [history, setHistory] = useState<string | null>(null);
+  const [sheet, setSheet] = useState<string | null>(null);
   const { save, busy } = useSave(tenantId);
   const canEdit = setup.permissions["maintenance.master_data"] === true;
   const locationName = (id: string | null) => setup.locations.find((l) => l.id === id)?.name ?? "—";
@@ -75,6 +89,7 @@ function EquipmentTab({ tenantId, setup }: { tenantId: string; setup: Maintenanc
             <TableCell>{e.technical_status ? STATUS_LABEL[e.technical_status] : "Non décrit"}</TableCell>
             <TableCell className="space-x-1 whitespace-nowrap text-right">
               <Button size="sm" variant="outline" disabled={!canEdit} onClick={() => setEditing(e)}>Décrire</Button>
+              <Button size="sm" variant="outline" disabled={e.object_version === 0} onClick={() => setSheet(e.id)}>Fiche</Button>
               <Button size="sm" variant="ghost" onClick={() => setHistory(e.id)}>Historique</Button>
             </TableCell>
           </TableRow>)}
@@ -83,16 +98,32 @@ function EquipmentTab({ tenantId, setup }: { tenantId: string; setup: Maintenanc
         </TableBody>
       </Table>
     </CardContent>
-    {editing && <ObjectDialog setup={setup} equipment={editing} busy={busy} onClose={() => setEditing(null)}
+    {editing && <ObjectDialogLoader tenantId={tenantId} setup={setup} equipment={editing} busy={busy} onClose={() => setEditing(null)}
       onSubmit={async (data) => { if (await save("save_object", data, "Équipement décrit")) setEditing(null); }} />}
+    {sheet && <EquipmentSheet tenantId={tenantId} setup={setup} id={sheet} onClose={() => setSheet(null)} />}
     {history && <HistoryDialog tenantId={tenantId} id={history} onClose={() => setHistory(null)} />}
   </Card>;
 }
 
-function ObjectDialog({ setup, equipment, busy, onClose, onSubmit }: {
+/** Attend la fiche (classe et valeurs actuelles) avant d'ouvrir « Décrire » : le formulaire part de l'état enregistré. */
+function ObjectDialogLoader(props: { tenantId: string; setup: MaintenanceSetup; equipment: MaintenanceEquipment; busy: boolean;
+  onClose: () => void; onSubmit: (data: Record<string, unknown>) => void }) {
+  const described = props.equipment.object_version > 0;
+  const detail = useMaintenanceRead<MaintenanceEquipmentDetail>(props.tenantId, "read_equipment_detail", { id: props.equipment.id }, described);
+  const engineering = useMaintenanceRead<MaintenanceEngineering>(props.tenantId, "read_engineering");
+  if ((described && detail.isPending) || engineering.isPending) return null;
+  return <ObjectDialog {...props} engineering={engineering.data} detail={described ? detail.data : undefined} />;
+}
+
+function ObjectDialog({ setup, equipment, busy, onClose, onSubmit, engineering, detail }: {
   setup: MaintenanceSetup; equipment: MaintenanceEquipment; busy: boolean; onClose: () => void;
-  onSubmit: (data: Record<string, unknown>) => void;
+  onSubmit: (data: Record<string, unknown>) => void; engineering?: MaintenanceEngineering; detail?: MaintenanceEquipmentDetail;
 }) {
+  const [classId, setClassId] = useState(detail?.object?.class_id ?? "");
+  const [values, setValues] = useState<Record<string, string>>(() =>
+    Object.fromEntries((detail?.characteristics ?? []).map((c) => [c.code, characteristicText(c.value)])));
+  const classCodes = new Set((engineering?.classes ?? []).find((c) => c.id === classId)?.characteristics
+    .map((x) => (engineering?.characteristics ?? []).find((c) => c.id === x.characteristic_id)?.code).filter(Boolean) as string[]);
   const [location, setLocation] = useState(equipment.functional_location_id ?? "");
   const [parent, setParent] = useState(equipment.parent_equipment_id ?? "");
   const [criticality, setCriticality] = useState<string>(equipment.criticality ?? "medium");
@@ -106,16 +137,22 @@ function ObjectDialog({ setup, equipment, busy, onClose, onSubmit }: {
           options={setup.locations.filter((l) => l.active).map((l) => ({ value: l.id, label: `${l.code} — ${l.name}` }))} />
         <FieldSelect id="eam-object-parent" label="Équipement parent" value={parent} onChange={setParent} placeholder="—"
           options={parents.map((e) => ({ value: e.id, label: `${e.code} — ${e.name}` }))} />
+        <ObjectClassFields engineering={engineering} classId={classId} onClassChange={setClassId} values={values} onValuesChange={setValues} />
         <FieldSelect id="eam-object-criticality" label="Criticité" value={criticality} onChange={setCriticality}
           options={Object.entries(CRITICALITY_LABEL).map(([value, label]) => ({ value, label }))} />
         <FieldSelect id="eam-object-status" label="Statut technique" value={status} onChange={setStatus}
-          options={Object.entries(STATUS_LABEL).map(([value, label]) => ({ value, label }))} />
+          disabled={status === "planned" || status === "decommissioned"}
+          options={Object.entries(STATUS_LABEL).filter(([value]) => equipment.object_version === 0
+            ? value !== "decommissioned" : value === status || value === "in_service" || value === "out_of_service")
+            .map(([value, label]) => ({ value, label }))} />
+        <p className="text-xs text-muted-foreground">Mise en service, installation, démontage et déclassement : bouton « Fiche ».</p>
       </div>
       <DialogFooter>
         <Button variant="outline" onClick={onClose}>Annuler</Button>
         <Button disabled={busy} onClick={() => onSubmit({
           equipment_id: equipment.id, expected_version: equipment.object_version, functional_location_id: location || null,
-          parent_equipment_id: parent || null, criticality, technical_status: status,
+          parent_equipment_id: parent || null, criticality, technical_status: status, class_id: classId || null,
+          ...(classId ? { characteristics: Object.fromEntries([...classCodes].map((code) => [code, characteristicInput(values[code] ?? "")])) } : {}),
         })}>Enregistrer</Button>
       </DialogFooter>
     </DialogContent>
@@ -202,4 +239,64 @@ function LocationDialog({ setup, location, busy, onClose, onSubmit }: {
       </DialogFooter>
     </DialogContent>
   </Dialog>;
+}
+
+/** Postes de travail (V231) : capacité journalière et taux horaire, qui valorise la main-d'œuvre des ordres. */
+function WorkCentersTab({ tenantId, setup }: { tenantId: string; setup: MaintenanceSetup }) {
+  const data = useMaintenanceRead<MaintenanceEngineering>(tenantId, "read_engineering");
+  const { run, busy } = useMaintenanceRun(tenantId);
+  const [editing, setEditing] = useState<MaintenanceWorkCenter | "new" | null>(null);
+  const canEdit = setup.permissions["maintenance.engineering"] === true || setup.permissions["maintenance.master_data"] === true;
+  const centers = data.data?.work_centers ?? [];
+  return <Card>
+    <CardHeader className="flex flex-row items-center justify-between">
+      <CardTitle>Postes de travail</CardTitle>
+      <Button disabled={!canEdit} onClick={() => setEditing("new")}>Nouveau poste</Button>
+    </CardHeader>
+    <CardContent className="overflow-x-auto">
+      {data.error && <p role="alert" className="text-sm text-destructive">{data.error.message}</p>}
+      <Table>
+        <TableHeader><TableRow><TableHead>Code</TableHead><TableHead>Nom</TableHead><TableHead className="text-right">Heures par jour</TableHead>
+          <TableHead className="text-right">Effectif</TableHead><TableHead className="text-right">Taux horaire</TableHead><TableHead>État</TableHead>
+          <TableHead className="text-right">Actions</TableHead></TableRow></TableHeader>
+        <TableBody>
+          {centers.map((c) => <TableRow key={c.id}>
+            <TableCell className="font-mono text-xs">{c.code}</TableCell><TableCell>{c.name}</TableCell>
+            <TableCell className="text-right">{formatHours(c.hours_per_day)}</TableCell><TableCell className="text-right">{c.headcount}</TableCell>
+            <TableCell className="text-right">{c.hourly_rate === null ? "—" : formatMoney(c.hourly_rate)}</TableCell>
+            <TableCell><Badge variant="outline">{c.active ? "Actif" : "Inactif"}</Badge></TableCell>
+            <TableCell className="text-right"><Button size="sm" variant="outline" disabled={!canEdit} onClick={() => setEditing(c)}>Modifier</Button></TableCell>
+          </TableRow>)}
+          {data.data && centers.length === 0 && <TableRow><TableCell colSpan={7} className="text-center text-muted-foreground">Aucun poste de travail.</TableCell></TableRow>}
+        </TableBody>
+      </Table>
+    </CardContent>
+    {editing && <WorkCenterDialog center={editing === "new" ? null : editing} busy={busy} onClose={() => setEditing(null)}
+      onSubmit={async (d) => { if (await run("save_work_center", d, "Poste de travail enregistré")) setEditing(null); }} />}
+  </Card>;
+}
+
+function WorkCenterDialog({ center, busy, onClose, onSubmit }: {
+  center: MaintenanceWorkCenter | null; busy: boolean; onClose: () => void; onSubmit: (data: Record<string, unknown>) => void;
+}) {
+  const [code, setCode] = useState(center?.code ?? "");
+  const [name, setName] = useState(center?.name ?? "");
+  const [hours, setHours] = useState(String(center?.hours_per_day ?? 8));
+  const [headcount, setHeadcount] = useState(String(center?.headcount ?? 1));
+  const [rate, setRate] = useState(center?.hourly_rate === null || center?.hourly_rate === undefined ? "" : String(center.hourly_rate));
+  const [active, setActive] = useState(center?.active ?? true);
+  return <FormDialog title={center ? `Poste ${center.code}` : "Nouveau poste de travail"} busy={busy} onClose={onClose}
+    canSubmit={Boolean(code.trim() && name.trim() && parseAmount(hours) && parseAmount(headcount))}
+    onSubmit={() => onSubmit({
+      ...(center ? { id: center.id, expected_version: center.version } : { code }),
+      name, hours_per_day: parseAmount(hours), headcount: parseAmount(headcount), hourly_rate: parseAmount(rate), active,
+    })}>
+    <TextField id="eam-center-code" label="Code" value={code} onChange={setCode} required disabled={Boolean(center)} />
+    <TextField id="eam-center-name" label="Nom" value={name} onChange={setName} required />
+    <TextField id="eam-center-hours" label="Heures par jour" value={hours} onChange={setHours} required />
+    <TextField id="eam-center-headcount" label="Effectif" value={headcount} onChange={setHeadcount} required />
+    <TextField id="eam-center-rate" label="Taux horaire (XOF)" value={rate} onChange={setRate} />
+    <div className="flex items-center gap-2"><Switch id="eam-center-active" checked={active} onCheckedChange={setActive} />
+      <Label htmlFor="eam-center-active">Actif</Label></div>
+  </FormDialog>;
 }

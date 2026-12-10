@@ -1,0 +1,79 @@
+import { describe, expect, it } from "vitest";
+import { applicableTaskLists, characteristicInput, characteristicText, conflictText, groupableOrders, lifecycleActions, orNa, parseAmount, pendingChecks, type MaintenanceOperation, type MaintenancePlanningOrder, type MaintenanceTaskList } from "@/lib/maintenance";
+
+describe("maintenance V231–V234 : présentation", () => {
+  it("décrit chaque conflit de planification avec les seules valeurs reçues", () => {
+    expect(conflictText({ kind: "overload", work_center_code: "ELEC", day: "2026-12-14", load: 10, capacity: 8 }))
+      .toBe("ELEC le 2026-12-14 : charge 10 h pour 8 h disponibles");
+    expect(conflictText({ kind: "material_shortage", order_number: "OTM-1", item_code: "FILTRE", shortage: 3 }))
+      .toBe("Ordre OTM-1 : il manque 3 FILTRE");
+    expect(conflictText({ kind: "shutdown_missing", order_number: "OTM-2" })).toContain("rattachez-le à un arrêt");
+  });
+
+  it("lit les nombres saisis à la française, vide = null", () => {
+    expect(parseAmount("7,5")).toBe(7.5);
+    expect(parseAmount("1 250")).toBe(1250);
+    expect(parseAmount("")).toBeNull();
+    expect(parseAmount("abc")).toBeNull();
+  });
+
+  it("n'affiche jamais 0 pour un indicateur sans donnée", () => {
+    expect(orNa(null, String)).toBe("Non disponible");
+    expect(orNa(undefined, String)).toBe("Non disponible");
+    expect(orNa(0, String)).toBe("0");
+  });
+});
+
+describe("lifecycleActions", () => {
+  it("propose la mise en service seulement pour un équipement prévu ou hors service", () => {
+    expect(lifecycleActions("planned", false).commission).toBe(true);
+    expect(lifecycleActions("out_of_service", false).commission).toBe(true);
+    expect(lifecycleActions("in_service", false).commission).toBe(false);
+  });
+  it("exige le démontage avant le déclassement et n'installe pas un équipement déjà installé", () => {
+    expect(lifecycleActions("in_service", true)).toEqual({ commission: false, install: false, dismantle: true, decommission: false });
+    expect(lifecycleActions("in_service", false)).toEqual({ commission: false, install: true, dismantle: false, decommission: true });
+  });
+  it("ne propose plus rien pour un équipement déclassé", () => {
+    expect(lifecycleActions("decommissioned", false)).toEqual({ commission: false, install: false, dismantle: false, decommission: false });
+  });
+});
+
+describe("gammes et contrôles", () => {
+  const liste = (id: string, status: "draft" | "released" | "obsolete", kind: "generic" | "specific", equipment_id: string | null) =>
+    ({ id, status, kind, equipment_id }) as unknown as MaintenanceTaskList;
+  it("propose seulement les versions libérées, génériques ou propres à l'équipement", () => {
+    const listes = [liste("a", "released", "generic", null), liste("b", "draft", "generic", null),
+      liste("c", "released", "specific", "eq1"), liste("d", "released", "specific", "eq2"), liste("e", "obsolete", "generic", null)];
+    expect(applicableTaskLists(listes, "eq1").map((t) => t.id)).toEqual(["a", "c"]);
+  });
+  it("compte les contrôles encore sans résultat", () => {
+    const ops = [{ checks: [{ result: "pass" }, { result: null }] }, { checks: [{ result: null }] }, {}] as unknown as MaintenanceOperation[];
+    expect(pendingChecks(ops)).toBe(2);
+  });
+});
+
+describe("caractéristiques", () => {
+  it("envoie null pour un champ vide et garde le texte saisi sinon", () => {
+    expect(characteristicInput("  ")).toBeNull();
+    expect(characteristicInput(" 7,5 ")).toBe("7,5");
+  });
+  it("affiche oui / non pour un booléen et vide pour une valeur absente", () => {
+    expect(characteristicText(true)).toBe("oui");
+    expect(characteristicText(false)).toBe("non");
+    expect(characteristicText(null)).toBe("");
+    expect(characteristicText(7.5)).toBe("7.5");
+  });
+});
+
+describe("groupableOrders", () => {
+  const o = (id: string, status: string, start: string | null, end: string | null = null, shutdown_id: string | null = null) =>
+    ({ id, number: id, title: id, status, priority: "medium", equipment_code: "E", planned_start: start, planned_end: end,
+      planned_hours: 0, version: 1, requires_shutdown: true, shutdown_id }) as MaintenancePlanningOrder;
+  it("garde les brouillons et libérés sans arrêt, dans la fenêtre ou sans date", () => {
+    const s = { start_date: "2026-12-14", end_date: "2026-12-18" };
+    const list = [o("a", "draft", null), o("b", "released", "2026-12-15", "2026-12-16"), o("c", "draft", "2026-12-17", "2026-12-20"),
+      o("d", "in_progress", "2026-12-15"), o("e", "draft", "2026-12-15", null, "x")];
+    expect(groupableOrders(list, s).map((x) => x.id)).toEqual(["a", "b"]);
+  });
+});

@@ -1,0 +1,30 @@
+import type { ReactNode } from "react";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+
+export function TextField({ id, label, value, onChange, type = "text", required, disabled, min, step }: {
+  id: string; label: string; value: string; onChange: (value: string) => void; type?: string; required?: boolean;
+  disabled?: boolean; min?: string; step?: string;
+}) {
+  return <div className="space-y-1">
+    <Label htmlFor={id}>{label}{required ? " *" : ""}</Label>
+    <Input id={id} type={type} value={value} disabled={disabled} min={min} step={step} onChange={(e) => onChange(e.target.value)} />
+  </div>;
+}
+
+export function FormDialog({ title, busy, canSubmit, onClose, onSubmit, children, submitLabel = "Enregistrer" }: {
+  title: string; busy: boolean; canSubmit: boolean; onClose: () => void; onSubmit: () => void; children: ReactNode; submitLabel?: string;
+}) {
+  return <Dialog open onOpenChange={(open) => !open && onClose()}>
+    <DialogContent className="max-h-[90vh] overflow-y-auto">
+      <DialogHeader><DialogTitle>{title}</DialogTitle></DialogHeader>
+      <div className="space-y-3">{children}</div>
+      <DialogFooter>
+        <Button variant="outline" onClick={onClose}>Annuler</Button>
+        <Button disabled={busy || !canSubmit} onClick={onSubmit}>{submitLabel}</Button>
+      </DialogFooter>
+    </DialogContent>
+  </Dialog>;
+}

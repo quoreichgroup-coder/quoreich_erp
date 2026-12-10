@@ -9,6 +9,9 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { MaintenancePlanning } from "@/components/maintenance/MaintenancePlanning";
+import { MaintenancePreventive } from "@/components/maintenance/MaintenancePreventive";
+import { ApplyTaskListDialog, ChecksDialog } from "@/components/maintenance/MaintenanceTaskLists";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/contexts/AuthContext";
@@ -18,7 +21,7 @@ import {
 } from "@/hooks/use-maintenance";
 import {
   CONDITION_LABEL, NOTIFICATION_STATUS_LABEL, ORDER_STATUS_LABEL, PRIORITY_LABEL, orderActions, parsePositive, returnable,
-  reversibleConfirmations,
+  pendingChecks, reversibleConfirmations, toLocalInput,
   type EquipmentCondition, type MaintenanceNotification, type MaintenanceOrder, type MaintenancePriority, type MaintenanceSetup,
   type MaintenanceWriteAction,
 } from "@/lib/maintenance";
@@ -43,18 +46,24 @@ function useRun(tenantId: string): { run: Run; busy: boolean } {
 
 export default function MaintenanceTransactions() {
   const [params, setParams] = useSearchParams();
-  const tab = params.get("tab") === "orders" ? "orders" : "notifications";
+  const requested = params.get("tab");
+  const tab = requested === "orders" || requested === "preventive" || requested === "planning" ? requested : "notifications";
   return <MaintenancePage title="Transactions de maintenance"
     description="Déclarez une anomalie sur un équipement, qualifiez-la, puis traitez-la par un ordre de travail : pièces sorties du stock, temps réels, clôture technique.">
     {({ tenantId, setup }) => <Tabs value={tab} onValueChange={(value) => setParams({ tab: value }, { replace: true })}>
       <TabsList>
         <TabsTrigger value="notifications">Notifications</TabsTrigger>
         <TabsTrigger value="orders">Ordres de travail</TabsTrigger>
+        <TabsTrigger value="preventive">Préventif</TabsTrigger>
+        <TabsTrigger value="planning">Planification</TabsTrigger>
       </TabsList>
       <TabsContent value="notifications"><Notifications tenantId={tenantId} setup={setup}
         onOrder={(id) => setParams({ tab: "orders", order: id })} /></TabsContent>
       <TabsContent value="orders"><Orders tenantId={tenantId} setup={setup} selected={params.get("order")}
         onSelect={(id) => setParams(id ? { tab: "orders", order: id } : { tab: "orders" })} /></TabsContent>
+      <TabsContent value="preventive"><MaintenancePreventive tenantId={tenantId} setup={setup} /></TabsContent>
+      <TabsContent value="planning"><MaintenancePlanning tenantId={tenantId} setup={setup}
+        onOpenOrder={(id) => setParams({ tab: "orders", order: id })} /></TabsContent>
     </Tabs>}
   </MaintenancePage>;
 }
@@ -66,6 +75,7 @@ function Notifications({ tenantId, setup, onOrder }: { tenantId: string; setup: 
   const { run, busy } = useRun(tenantId);
   const [creating, setCreating] = useState(false);
   const [rejecting, setRejecting] = useState<MaintenanceNotification | null>(null);
+  const [qualifying, setQualifying] = useState<MaintenanceNotification | null>(null);
   const can = (code: string) => setup.permissions[`maintenance.${code}`] === true;
 
   const createOrder = async (n: MaintenanceNotification) => {
@@ -94,6 +104,7 @@ function Notifications({ tenantId, setup, onOrder }: { tenantId: string; setup: 
             <TableCell>{n.title}{n.rejection_reason && <div className="text-xs text-muted-foreground">Refus : {n.rejection_reason}</div>}</TableCell>
             <TableCell>{PRIORITY_LABEL[n.priority]}</TableCell>
             <TableCell><Badge variant="outline">{NOTIFICATION_STATUS_LABEL[n.status]}</Badge>
+              {n.breakdown && <div className="text-xs text-destructive">Panne{n.breakdown_end ? "" : " en cours"}</div>}
               {n.work_order_number && <div className="text-xs text-muted-foreground">{n.work_order_number}</div>}</TableCell>
             <TableCell>{n.reported_by_name}<div className="text-xs text-muted-foreground">{formatDate(n.reported_at)}</div></TableCell>
             <TableCell className="space-x-1 text-right whitespace-nowrap">
@@ -103,17 +114,66 @@ function Notifications({ tenantId, setup, onOrder }: { tenantId: string; setup: 
                 <Button size="sm" disabled={busy || !can("plan")} onClick={() => createOrder(n)}>Créer l'ordre</Button>
                 <Button size="sm" variant="ghost" disabled={busy || !can("plan")} onClick={() => setRejecting(n)}>Refuser</Button>
               </>}
+              {n.status !== "rejected" && <Button size="sm" variant="ghost" disabled={busy || (!can("execute") && !can("plan"))}
+                onClick={() => setQualifying(n)}>Défaillance</Button>}
             </TableCell>
           </TableRow>)}
           {list.data?.length === 0 && <TableRow><TableCell colSpan={7} className="text-center text-muted-foreground">Aucune notification.</TableCell></TableRow>}
         </TableBody>
       </Table>
     </CardContent>
+    {qualifying && <FailureDialog setup={setup} notification={qualifying} busy={busy} onClose={() => setQualifying(null)}
+      onSubmit={async (data) => {
+        if (await run("qualify_failure", { id: qualifying.id, expected_version: qualifying.version, ...data }, "Défaillance qualifiée")) setQualifying(null);
+      }} />}
     {creating && <NotifyDialog setup={setup} busy={busy} onClose={() => setCreating(false)}
       onSubmit={async (data) => { if (await run("notify", data, "Anomalie déclarée")) setCreating(false); }} />}
     {rejecting && <RejectDialog setup={setup} busy={busy} notification={rejecting} onClose={() => setRejecting(null)}
       onSubmit={async (data) => { if (await run("reject_notification", data, "Notification refusée")) setRejecting(null); }} />}
   </Card>;
+}
+
+/** Qualification d'une défaillance (V234) : dommage, partie touchée, cause et période d'arrêt de l'équipement. */
+function FailureDialog({ setup, notification, busy, onClose, onSubmit }: {
+  setup: MaintenanceSetup; notification: MaintenanceNotification; busy: boolean; onClose: () => void;
+  onSubmit: (data: Record<string, unknown>) => void;
+}) {
+  const refs = (kind: string) => setup.references.filter((r) => r.kind === kind && r.active).map((r) => ({ value: r.id, label: r.label }));
+  const [damage, setDamage] = useState(notification.damage_id ?? "");
+  const [part, setPart] = useState(notification.object_part_id ?? "");
+  const [cause, setCause] = useState(notification.cause_id ?? "");
+  const [breakdown, setBreakdown] = useState(notification.breakdown ?? false);
+  const [start, setStart] = useState(toLocalInput(notification.breakdown_start ?? notification.observed_at));
+  const [end, setEnd] = useState(toLocalInput(notification.breakdown_end));
+  const valid = !breakdown || (Boolean(start) && (!end || end >= start));
+  return <Dialog open onOpenChange={(open) => !open && onClose()}>
+    <DialogContent>
+      <DialogHeader><DialogTitle>Défaillance — {notification.number}</DialogTitle></DialogHeader>
+      <div className="space-y-3">
+        <FieldSelect id="eam-failure-damage" label="Dommage" value={damage} onChange={setDamage} placeholder="—" options={refs("damage")} />
+        <FieldSelect id="eam-failure-part" label="Partie de l'équipement" value={part} onChange={setPart} placeholder="—" options={refs("object_part")} />
+        <FieldSelect id="eam-failure-cause" label="Cause" value={cause} onChange={setCause} placeholder="—" options={refs("cause")} />
+        {refs("damage").length + refs("object_part").length === 0 && <p className="text-xs text-muted-foreground">
+          Dommages et parties d'équipement se définissent dans Paramètres → Référentiels.</p>}
+        <div className="flex items-center gap-2"><Switch id="eam-failure-breakdown" checked={breakdown} onCheckedChange={setBreakdown} />
+          <Label htmlFor="eam-failure-breakdown">L'équipement est tombé en panne (arrêt)</Label></div>
+        {breakdown && <>
+          <div className="space-y-1"><Label htmlFor="eam-failure-start">Début de l'arrêt *</Label>
+            <Input id="eam-failure-start" type="datetime-local" value={start} onChange={(e) => setStart(e.target.value)} /></div>
+          <div className="space-y-1"><Label htmlFor="eam-failure-end">Remise en service</Label>
+            <Input id="eam-failure-end" type="datetime-local" value={end} onChange={(e) => setEnd(e.target.value)} /></div>
+        </>}
+      </div>
+      <DialogFooter>
+        <Button variant="outline" onClick={onClose}>Annuler</Button>
+        <Button disabled={busy || !valid} onClick={() => onSubmit({
+          damage_id: damage || null, object_part_id: part || null, cause_id: cause || null, breakdown,
+          breakdown_start: breakdown && start ? new Date(start).toISOString() : null,
+          breakdown_end: breakdown && end ? new Date(end).toISOString() : null,
+        })}>Enregistrer</Button>
+      </DialogFooter>
+    </DialogContent>
+  </Dialog>;
 }
 
 function NotifyDialog({ setup, busy, onClose, onSubmit }: {
@@ -215,12 +275,13 @@ function OrderPanel({ tenantId, setup, id, onClose }: { tenantId: string; setup:
   const { user } = useAuth();
   const order = useMaintenanceOrder(tenantId, id);
   const { run, busy } = useRun(tenantId);
-  const [dialog, setDialog] = useState<null | "edit" | "issue" | "return" | "confirm" | "close" | "cancel" | "reverse">(null);
+  const [dialog, setDialog] = useState<null | "edit" | "issue" | "return" | "confirm" | "close" | "cancel" | "reverse" | "apply" | "checks">(null);
   if (order.isPending) return <Card><CardContent className="pt-6 text-sm text-muted-foreground">Chargement…</CardContent></Card>;
   if (order.error || !order.data) return <Card><CardContent className="pt-6 text-sm text-destructive">{order.error?.message}</CardContent></Card>;
   const o = order.data;
   const actions = orderActions(o, user?.id, setup.permissions, setup.settings.release_second_person);
   const base = { id: o.id, expected_version: o.version };
+  const residual = (o.extra?.availability ?? []).reduce((sum, a) => sum + Number(a.residual), 0);
   const close = () => setDialog(null);
   const submit = async (action: MaintenanceWriteAction, data: Record<string, unknown>, done: string) => {
     if (await run(action, { ...base, ...data }, done)) close();
@@ -241,6 +302,11 @@ function OrderPanel({ tenantId, setup, id, onClose }: { tenantId: string; setup:
         {o.status === "draft" && <Button size="sm" disabled={busy || !actions.release}
           title={actions.releaseBlockedBySod ? "Séparation des tâches : une autre personne doit libérer l'ordre que vous avez créé" : undefined}
           onClick={() => run("release_order", base, "Ordre libéré")}>Libérer</Button>}
+        {(o.status === "draft" || o.status === "released") && <Button size="sm" variant="outline"
+          disabled={busy || setup.permissions["maintenance.plan"] !== true} onClick={() => setDialog("apply")}>Appliquer une gamme</Button>}
+        {(o.status === "released" || o.status === "in_progress") && o.operations.some((op) => (op.checks ?? []).length > 0) &&
+          <Button size="sm" variant="outline" disabled={busy || setup.permissions["maintenance.execute"] !== true}
+            onClick={() => setDialog("checks")}>Saisir les contrôles</Button>}
         {actions.issue && o.materials.length > 0 && <Button size="sm" variant="outline" onClick={() => setDialog("issue")}>Sortir des pièces</Button>}
         {actions.returnParts && o.materials.some((m) => returnable(m) > 0) &&
           <Button size="sm" variant="outline" onClick={() => setDialog("return")}>Retourner des pièces</Button>}
@@ -251,12 +317,25 @@ function OrderPanel({ tenantId, setup, id, onClose }: { tenantId: string; setup:
           title={actions.close ? undefined : "Une confirmation finale et le droit de clôture sont requis"}
           onClick={() => setDialog("close")}>Clôture technique</Button>}
         {actions.cancel && <Button size="sm" variant="ghost" onClick={() => setDialog("cancel")}>Annuler l'ordre</Button>}
+        {(o.status === "draft" || o.status === "released" || o.status === "in_progress") && residual > 0 &&
+          <Button size="sm" variant="outline" disabled={busy || setup.permissions["maintenance.plan"] !== true}
+            title="Crée une demande d'achat brouillon pour les pièces manquantes (module Achats actif et droit de demande d'achat requis)"
+            onClick={() => run("request_purchase", base, "Demande d'achat créée")}>Demander l'achat des pièces manquantes</Button>}
+        {o.status === "technically_closed" && !o.financially_closed_at &&
+          <Button size="sm" variant="outline" disabled={busy || setup.permissions["maintenance.financial_close"] !== true}
+            onClick={() => run("financial_close", base, "Ordre clôturé financièrement")}>Clôture financière</Button>}
       </div>
+      {pendingChecks(o.operations) > 0 && <p className="text-xs text-muted-foreground">
+        {pendingChecks(o.operations)} contrôle(s) à saisir avant la confirmation finale (si le paramètre de la société l'exige).</p>}
       {actions.releaseBlockedBySod && <p className="text-xs text-muted-foreground">
         Vous avez créé cet ordre : la libération revient à une autre personne (Paramètres → séparation des tâches).</p>}
 
       <Section title="Opérations">
-        {o.operations.map((op) => <li key={op.id}>{op.seq}. {op.description} — prévu {formatHours(op.planned_hours)}, réel {formatHours(op.actual_hours)}</li>)}
+        {o.operations.map((op) => <li key={op.id}>{op.seq}. {op.description} — prévu {formatHours(op.planned_hours)}, réel {formatHours(op.actual_hours)}
+          {op.work_center_code && <span className="text-muted-foreground"> · poste {op.work_center_code}</span>}
+          {(op.checks ?? []).length > 0 && <ul className="ml-4 text-xs" data-testid="eam-order-checks">{op.checks!.map((k) => <li key={k.id}>
+            {k.label} : {k.result === "pass" ? "conforme" : k.result === "fail" ? `non conforme (${k.notes ?? ""})` : "à saisir"}
+            {k.measured_value != null && ` — ${k.measured_value}${k.unit ? ` ${k.unit}` : ""}`}</li>)}</ul>}</li>)}
         {o.operations.length === 0 && <li className="text-muted-foreground">Aucune opération : préparez l'ordre.</li>}
       </Section>
       <Section title="Pièces">
@@ -264,6 +343,15 @@ function OrderPanel({ tenantId, setup, id, onClose }: { tenantId: string; setup:
           sorti {m.issued_quantity}, retourné {m.returned_quantity}, disponible {m.available}</li>)}
         {o.materials.length === 0 && <li className="text-muted-foreground">Aucune pièce prévue.</li>}
       </Section>
+      {o.extra && <Section title="Approvisionnement et coûts">
+        {o.extra.availability.filter((a) => Number(a.shortage) > 0).map((a) => <li key={a.material_id}>{a.item_code} : manque {a.shortage},
+          déjà demandé {a.requested}, reste à demander {a.residual}</li>)}
+        {o.extra.requisitions.map((r) => <li key={r.id}>Demande d'achat {r.pr_number} ({r.status})</li>)}
+        <li>Prévu {formatMoney(o.extra.costs.planned_total)} · réel {formatMoney(o.extra.costs.actual_total)} ·
+          écart {formatMoney(o.extra.costs.variance)}{o.extra.analytic_code ? ` · section ${o.extra.analytic_code}` : ""}</li>
+        {o.financially_closed_at && <li>Clôture financière le {formatDate(o.financially_closed_at)}
+          {o.extra.labour_entry_piece ? ` · écriture ${o.extra.labour_entry_piece}` : ""}</li>}
+      </Section>}
       <Section title="Temps saisis">
         {o.confirmations.map((c) => <li key={c.id}>{formatDate(c.work_date)} · {c.technician_name} · {formatHours(c.hours)}
           {c.is_final ? " · finale" : ""}{c.notes ? ` · ${c.notes}` : ""}</li>)}
@@ -286,6 +374,10 @@ function OrderPanel({ tenantId, setup, id, onClose }: { tenantId: string; setup:
       onSubmit={(data) => submit("confirm", data, "Temps enregistré")} />}
     {dialog === "reverse" && <ReverseDialog order={o} busy={busy} onClose={close}
       onSubmit={(data) => submit("reverse_confirmation", data, "Temps contre-passé")} />}
+    {dialog === "apply" && <ApplyTaskListDialog tenantId={tenantId} setup={setup} order={o} busy={busy} onClose={close}
+      onSubmit={(d) => submit("apply_task_list", d, "Gamme appliquée")} />}
+    {dialog === "checks" && <ChecksDialog order={o} busy={busy} onClose={close}
+      onSubmit={(d) => submit("record_checks", d, "Contrôles enregistrés")} />}
     {dialog === "close" && <CloseDialog setup={setup} busy={busy} onClose={close}
       onSubmit={(data) => submit("close_technical", data, "Ordre clôturé techniquement")} />}
     {dialog === "cancel" && <ReasonDialog title={`Annuler l'ordre ${o.number}`} busy={busy} onClose={close}
@@ -303,7 +395,12 @@ function PrepareDialog({ setup, order, busy, onClose, onSubmit }: {
   const [title, setTitle] = useState(order.title);
   const [priority, setPriority] = useState<MaintenancePriority>(order.priority);
   const [plannedStart, setPlannedStart] = useState(order.planned_start ?? "");
-  const [operations, setOperations] = useState(order.operations.map((op) => ({ description: op.description, hours: String(op.planned_hours) })));
+  // L'identifiant et les champs venus d'une gamme repartent tels quels : sans id, la base recrée l'opération et perd ses
+  // contrôles, ses instructions et son poste de travail.
+  const [operations, setOperations] = useState<{ id?: string; description: string; hours: string; instructions?: string | null;
+    work_center_id?: string | null; checks: number }[]>(order.operations.map((op) => ({ id: op.id, description: op.description,
+    hours: String(op.planned_hours), instructions: op.instructions ?? null, work_center_id: op.work_center_id ?? null,
+    checks: op.checks?.length ?? 0 })));
   const [materials, setMaterials] = useState(order.materials.map((m) => ({ item: m.item_id, warehouse: m.warehouse_id, quantity: String(m.planned_quantity) })));
   const opsValid = operations.every((op) => op.description.trim() && (op.hours.trim() === "" || parsePositive(op.hours) !== null || op.hours.trim() === "0"));
   const matsValid = materials.every((m) => m.item && m.warehouse && parsePositive(m.quantity) !== null);
@@ -326,7 +423,9 @@ function PrepareDialog({ setup, order, busy, onClose, onSubmit }: {
             onChange={(e) => setOperations(operations.map((x, j) => (j === i ? { ...x, hours: e.target.value } : x)))} />
           <Button variant="ghost" size="sm" onClick={() => setOperations(operations.filter((_, j) => j !== i))}>Retirer</Button>
         </div>)}
-        <Button variant="outline" size="sm" onClick={() => setOperations([...operations, { description: "", hours: "" }])}>Ajouter une opération</Button>
+        <Button variant="outline" size="sm" onClick={() => setOperations([...operations, { description: "", hours: "", checks: 0 }])}>Ajouter une opération</Button>
+        {operations.some((op) => op.checks > 0) && <p className="text-xs text-muted-foreground">
+          Retirer une opération supprime aussi ses contrôles de fin d'intervention.</p>}
         <h3 className="text-sm font-semibold">Pièces prévues</h3>
         {materials.map((m, i) => <div key={i} className="grid gap-2 sm:grid-cols-[1fr_1fr_6rem_auto]">
           <FieldSelect id={`eam-mat-item-${i}`} label={`Article ${i + 1}`} value={m.item} placeholder="Choisir…"
@@ -346,7 +445,8 @@ function PrepareDialog({ setup, order, busy, onClose, onSubmit }: {
         <Button variant="outline" onClick={onClose}>Annuler</Button>
         <Button disabled={busy || !title.trim() || !opsValid || !matsValid} onClick={() => onSubmit({
           title, priority, planned_start: plannedStart || null,
-          operations: operations.map((op) => ({ description: op.description, planned_hours: parsePositive(op.hours) ?? 0 })),
+          operations: operations.map((op) => ({ ...(op.id ? { id: op.id } : {}), description: op.description,
+            planned_hours: parsePositive(op.hours) ?? 0, instructions: op.instructions ?? null, work_center_id: op.work_center_id ?? null })),
           materials: materials.map((m) => ({ item_id: m.item, warehouse_id: m.warehouse, planned_quantity: parsePositive(m.quantity) })),
         })}>Enregistrer</Button>
       </DialogFooter>

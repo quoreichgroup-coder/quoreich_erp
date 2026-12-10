@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { moduleRpc } from "@/api/rpc";
 import type {
   MaintenanceNotification, MaintenanceOrder, MaintenanceOrderSummary, MaintenanceReadAction, MaintenanceSetup,
@@ -75,6 +76,17 @@ export function useMaintenanceEquipment(tenantId: string | undefined, id: string
   });
 }
 
+/** Lecture V231–V234 ; la clé suit l'action et ses paramètres, et toute écriture du module la rafraîchit. */
+export function useMaintenanceRead<T>(tenantId: string | undefined, action: MaintenanceReadAction, data: Record<string, unknown> = {},
+  enabled = true) {
+  return useQuery({
+    queryKey: [...key(tenantId ?? ""), action, JSON.stringify(data)],
+    queryFn: () => call<T>(tenantId!, action, data),
+    enabled: Boolean(tenantId) && enabled,
+    retry: false,
+  });
+}
+
 /** Chaque écriture porte un request_id neuf : rejouée à l'identique, la base rend la même réponse sans refaire l'action. */
 export function useMaintenanceMutation(tenantId: string | undefined) {
   const client = useQueryClient();
@@ -100,4 +112,22 @@ export function maintenanceErrorMessage(error: unknown): string {
     return "Donnée modifiée entre-temps par un autre utilisateur : la liste a été rechargée, recommencez.";
   }
   return error instanceof Error ? error.message : String(error);
+}
+
+/** Écriture avec message de réussite ; un refus de la base est affiché tel quel. Rend la réponse, ou null en cas de refus. */
+export function useMaintenanceRun(tenantId: string) {
+  const mutation = useMaintenanceMutation(tenantId);
+  return {
+    busy: mutation.isPending,
+    run: async (action: MaintenanceWriteAction, data: Record<string, unknown>, done?: string) => {
+      try {
+        const reply = await mutation.mutateAsync({ action, data });
+        if (done) toast.success(done);
+        return reply;
+      } catch (error) {
+        toast.error(maintenanceErrorMessage(error));
+        return null;
+      }
+    },
+  };
 }
