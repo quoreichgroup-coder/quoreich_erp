@@ -48,3 +48,6 @@ Conserver les données et les références des cycles de recette conformément �
 - Réception du cycle 1 : en attente.
 - Réception du cycle 2 : en attente.
 - Autorisation de généralisation : en attente de la décision du responsable habilité.
+## Preuve automatisée MVP-15 (distincte du visa de réception)
+
+Le témoin synthétique décrit dans [l’audit MVP-15](../audit-erp/44-rh-mvp15-sortie-temoin.md) vérifie départ approuvé, dernier cycle, paiement et solde. Il ne renseigne aucune case de réception réelle : paramètres fiscaux fictifs, indemnités/congés non pris non calculés, personne habilitée et société cible encore attendues.
