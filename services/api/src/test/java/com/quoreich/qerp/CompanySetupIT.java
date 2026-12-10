@@ -356,12 +356,12 @@ class CompanySetupIT {
               + " AND policyname IN ('company_module_read','company_module_insert','company_module_update','company_module_delete') AND permissive='RESTRICTIVE'"))
           .as(table).isEqualTo(4);
     }
-    assertThat(PostgresFixture.countAsAdmin(DATABASE, "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace"
+    String moduleTablesWithoutPolicies = PostgresFixture.textAsAdmin(DATABASE, "SELECT coalesce(string_agg(c.relname, ', ' ORDER BY c.relname),'') FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace"
         + " WHERE n.nspname='public' AND c.relkind IN ('r','p') AND c.relrowsecurity"
         + " AND public.company_resource_module(c.relname) IS NOT NULL AND public.company_resource_module(c.relname)<>'Admin'"
         + " AND (SELECT count(*) FROM pg_policies p WHERE p.schemaname='public' AND p.tablename=c.relname"
-        + " AND p.policyname IN ('company_module_read','company_module_insert','company_module_update','company_module_delete') AND p.permissive='RESTRICTIVE')<>4"))
-        .isZero();
+        + " AND p.policyname IN ('company_module_read','company_module_insert','company_module_update','company_module_delete') AND p.permissive='RESTRICTIVE')<>4");
+    assertThat(moduleTablesWithoutPolicies).as("module tables missing restrictive activation policies").isEmpty();
     String unmappedRelations = PostgresFixture.textAsAdmin(DATABASE, "SELECT coalesce(string_agg(c.relname, ', ' ORDER BY c.relname),'') FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace"
         + " WHERE n.nspname='public' AND c.relkind IN ('r','p') AND c.relrowsecurity AND public.company_resource_module(c.relname) IS NULL"
         + " AND c.relname NOT IN ('company_setup','erp_alerts','erp_authorization_audit','erp_permission_catalog','erp_permissions',"

@@ -39,6 +39,17 @@ CREATE POLICY hr_payroll_templates_read ON public.hr_payroll_templates FOR SELEC
 CREATE POLICY hr_payroll_template_revisions_read ON public.hr_payroll_template_revisions FOR SELECT TO authenticated
  USING (tenant_id=public.get_user_tenant_id(auth.uid()) AND (public.has_hr_perm(auth.uid(),'view_payroll') OR public.has_hr_perm(auth.uid(),'manage_payroll_components')));
 
+DO $company_module_policies$
+DECLARE _table text;
+BEGIN
+  FOREACH _table IN ARRAY ARRAY['hr_payroll_templates','hr_payroll_template_revisions'] LOOP
+    EXECUTE format('CREATE POLICY company_module_read ON public.%I AS RESTRICTIVE FOR SELECT TO authenticated USING ((SELECT public.company_module_active(''HR'')))',_table);
+    EXECUTE format('CREATE POLICY company_module_insert ON public.%I AS RESTRICTIVE FOR INSERT TO authenticated WITH CHECK ((SELECT public.company_module_active(''HR'')))',_table);
+    EXECUTE format('CREATE POLICY company_module_update ON public.%I AS RESTRICTIVE FOR UPDATE TO authenticated USING ((SELECT public.company_module_active(''HR''))) WITH CHECK ((SELECT public.company_module_active(''HR'')))',_table);
+    EXECUTE format('CREATE POLICY company_module_delete ON public.%I AS RESTRICTIVE FOR DELETE TO authenticated USING ((SELECT public.company_module_active(''HR'')))',_table);
+  END LOOP;
+END $company_module_policies$;
+
 CREATE FUNCTION public.list_hr_payroll_templates() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public AS $$
 DECLARE t uuid:=public.get_user_tenant_id(auth.uid());

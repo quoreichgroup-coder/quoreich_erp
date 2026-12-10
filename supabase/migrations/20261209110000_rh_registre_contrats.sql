@@ -33,6 +33,16 @@ CREATE POLICY hr_contracts_read ON public.hr_employee_contracts FOR SELECT TO au
  USING(tenant_id=public.get_user_tenant_id(auth.uid()) AND public.has_hr_perm(auth.uid(),'view_sensitive') AND public.has_hr_perm(auth.uid(),'view_employees'));
 CREATE POLICY hr_contract_settings_read ON public.hr_contract_settings FOR SELECT TO authenticated
  USING(tenant_id=public.get_user_tenant_id(auth.uid()) AND public.has_hr_perm(auth.uid(),'view_employees'));
+DO $company_module_policies$
+DECLARE _table text;
+BEGIN
+ FOREACH _table IN ARRAY ARRAY['hr_contract_settings','hr_employee_contracts'] LOOP
+  EXECUTE format('CREATE POLICY company_module_read ON public.%I AS RESTRICTIVE FOR SELECT TO authenticated USING ((SELECT public.company_module_active(''HR'')))',_table);
+  EXECUTE format('CREATE POLICY company_module_insert ON public.%I AS RESTRICTIVE FOR INSERT TO authenticated WITH CHECK ((SELECT public.company_module_active(''HR'')))',_table);
+  EXECUTE format('CREATE POLICY company_module_update ON public.%I AS RESTRICTIVE FOR UPDATE TO authenticated USING ((SELECT public.company_module_active(''HR''))) WITH CHECK ((SELECT public.company_module_active(''HR'')))',_table);
+  EXECUTE format('CREATE POLICY company_module_delete ON public.%I AS RESTRICTIVE FOR DELETE TO authenticated USING ((SELECT public.company_module_active(''HR'')))',_table);
+ END LOOP;
+END $company_module_policies$;
 CREATE FUNCTION qerp_module_internal.guard_hr_contract_history()
 RETURNS trigger LANGUAGE plpgsql SET search_path=public AS $$
 BEGIN RAISE EXCEPTION 'Historique contractuel immuable : enregistrer une revision' USING ERRCODE='QG028'; END $$;

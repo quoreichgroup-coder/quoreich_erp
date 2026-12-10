@@ -91,7 +91,8 @@ class RhReferentielsIT {
     owner("INSERT INTO hr_movement_references (tenant_id, kind, code, label) VALUES ('" + A + "', 'contract_type', 'cdi', 'CDI') ON CONFLICT (tenant_id, kind, code) DO NOTHING;"
         + "INSERT INTO employees (id, tenant_id, matricule, first_name, last_name, contract_type, currency) VALUES ('" + emp + "', '" + A + "', 'V104-1', 'Awa', 'Test', 'cdi', 'XOF')");
     owner("INSERT INTO payroll_lines (tenant_id, run_id, employee_id, gross, deductions, taxes, net, employer_charges) VALUES ('" + A + "', '" + run
-        + "', '" + emp + "', 100, 0, 0, 100, 0); UPDATE payroll_runs SET status = 'posted' WHERE id = '" + run + "'");
+        + "', '" + emp + "', 100, 0, 0, 100, 0); UPDATE payroll_runs SET calculation_stale=false, calculation_signature=qerp_module_internal.payroll_source_signature(id) WHERE id = '" + run
+        + "'; UPDATE payroll_runs SET status = 'posted' WHERE id = '" + run + "'");
     assertThatThrownBy(() -> asUser(ADMIN, "UPDATE payroll_lines SET net = 1 WHERE run_id = '" + run + "' RETURNING id::text"))
         .hasMessageContaining("génération du cycle");
     assertThatThrownBy(() -> asUser(ADMIN, "DELETE FROM payroll_lines WHERE run_id = '" + run + "' RETURNING id::text"))

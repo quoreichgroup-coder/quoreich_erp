@@ -131,6 +131,17 @@ CREATE POLICY payroll_salary_advance_recoveries_read ON public.payroll_salary_ad
   FOR SELECT TO authenticated USING(tenant_id=public.get_user_tenant_id(auth.uid())
     AND public.has_hr_perm(auth.uid(),'view_sensitive'));
 
+DO $company_module_policies$
+DECLARE _table text;
+BEGIN
+  FOREACH _table IN ARRAY ARRAY['payroll_salary_advance_settings','payroll_salary_advances','payroll_salary_advance_recoveries'] LOOP
+    EXECUTE format('CREATE POLICY company_module_read ON public.%I AS RESTRICTIVE FOR SELECT TO authenticated USING ((SELECT public.company_module_active(''HR'')))',_table);
+    EXECUTE format('CREATE POLICY company_module_insert ON public.%I AS RESTRICTIVE FOR INSERT TO authenticated WITH CHECK ((SELECT public.company_module_active(''HR'')))',_table);
+    EXECUTE format('CREATE POLICY company_module_update ON public.%I AS RESTRICTIVE FOR UPDATE TO authenticated USING ((SELECT public.company_module_active(''HR''))) WITH CHECK ((SELECT public.company_module_active(''HR'')))',_table);
+    EXECUTE format('CREATE POLICY company_module_delete ON public.%I AS RESTRICTIVE FOR DELETE TO authenticated USING ((SELECT public.company_module_active(''HR'')))',_table);
+  END LOOP;
+END $company_module_policies$;
+
 CREATE OR REPLACE FUNCTION public.set_payroll_salary_advance_component(_component uuid)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$
 DECLARE _tenant uuid:=public.get_user_tenant_id(auth.uid()); _account uuid; _code text;

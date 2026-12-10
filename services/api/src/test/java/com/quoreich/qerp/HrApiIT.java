@@ -54,9 +54,9 @@ class HrApiIT {
             ALPHA_HR_ADMIN, PostgresFixture.ALPHA_TENANT));
     PostgresFixture.grantRoles(DATABASE, ALPHA_APPROVER, "hr_approver", PostgresFixture.ALPHA_TENANT);
     PostgresFixture.grantRoles(DATABASE, ALPHA_HR_ADMIN, "hr_admin", PostgresFixture.ALPHA_TENANT);
-    PostgresFixture.execute(PostgresFixture.urlOf(DATABASE), "INSERT INTO erp_role_permissions(role_id, permission_code)"
+    PostgresFixture.execute(PostgresFixture.urlOf(DATABASE), "SELECT set_config('qerp.system_roles_seed','on',false); INSERT INTO erp_role_permissions(role_id, permission_code)"
         + " SELECT id, 'hr.view_sensitive' FROM erp_roles WHERE tenant_id='" + PostgresFixture.ALPHA_TENANT + "' AND code='hr_admin'"
-        + " ON CONFLICT DO NOTHING");
+        + " ON CONFLICT DO NOTHING; SELECT set_config('qerp.system_roles_seed','off',false)");
     // V102 : contrat, service et poste viennent des référentiels de la société.
     PostgresFixture.execute(PostgresFixture.urlOf(DATABASE), """
         INSERT INTO hr_payroll_settings (tenant_id, currency_code, employer_contribution_pct) VALUES ('%s', 'XOF', 0)
@@ -210,6 +210,8 @@ class HrApiIT {
     }
     for (String[] run : runs) {
       if (!run[2].equals("draft")) {
+        sql.append("UPDATE payroll_runs SET calculation_stale=false, calculation_signature=qerp_module_internal.payroll_source_signature(id) WHERE id = '%s';"
+            .formatted(run[0]));
         sql.append("UPDATE payroll_runs SET status = '%s' WHERE id = '%s';".formatted(run[2], run[0]));
       }
     }
@@ -420,7 +422,7 @@ class HrApiIT {
         .andExpect(status().isCreated()).andReturn();
     String variableRunId = read(variableRun.getResponse().getContentAsString(), "$.id");
     var variable = mockMvc.perform(post("/api/v1/hr/payroll/runs/" + variableRunId + "/variables")
-            .with(jwt().jwt(b -> b.subject(PostgresFixture.ALPHA_USER)))
+            .with(jwt().jwt(b -> b.subject(ALPHA_HR_ADMIN)))
             .contentType(APPLICATION_JSON)
             .content("{\"employee_id\":\"" + EMPLOYEE_ID + "\",\"component_id\":\"" + componentId
                 + "\",\"amount\":7000,\"source_key\":\"prime-feb-1\",\"reason\":\"Prime approuvée de recette\"}"))
@@ -430,7 +432,7 @@ class HrApiIT {
             .with(jwt().jwt(b -> b.subject(PostgresFixture.ALPHA_USER))))
         .andExpect(status().isUnprocessableEntity());
     mockMvc.perform(post("/api/v1/hr/payroll/variables/" + variableId + "/approve")
-            .with(jwt().jwt(b -> b.subject(ALPHA_HR_ADMIN))).contentType(APPLICATION_JSON).content("{}"))
+            .with(jwt().jwt(b -> b.subject(ALPHA_APPROVER))).contentType(APPLICATION_JSON).content("{}"))
         .andExpect(status().isOk());
     var selfVariable = mockMvc.perform(post("/api/v1/hr/payroll/runs/" + variableRunId + "/variables")
             .with(jwt().jwt(b -> b.subject(ALPHA_HR_ADMIN)))
