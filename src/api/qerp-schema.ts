@@ -9042,34 +9042,7 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        JsonNode: {
-            empty?: boolean;
-            array?: boolean;
-            null?: boolean;
-            object?: boolean;
-            float?: boolean;
-            container?: boolean;
-            missingNode?: boolean;
-            floatingPointNumber?: boolean;
-            valueNode?: boolean;
-            /** @enum {string} */
-            nodeType?: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
-            bigInteger?: boolean;
-            integralNumber?: boolean;
-            bigDecimal?: boolean;
-            double?: boolean;
-            string?: boolean;
-            long?: boolean;
-            /** @deprecated */
-            textual?: boolean;
-            pojo?: boolean;
-            boolean?: boolean;
-            int?: boolean;
-            binary?: boolean;
-            short?: boolean;
-            number?: boolean;
-            embeddedValue?: boolean;
-        };
+        JsonNode: unknown;
         ExactJsonPayload: {
             [key: string]: unknown;
         };
