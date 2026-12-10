@@ -1,6 +1,6 @@
 # Audit final et état d’implémentation — Fixed Assets / Immobilisations
 
-État arrêté au 9 décembre 2026. Branche : `module/immobilisations`. Etat au 9 decembre 2026 : commit branche avant rebase `3a4fe9b11057a048361f55950802e2ad49055026`.
+État arrêté au 10 décembre 2026. Branche : `module/immobilisations`, rebasée sur `origin/main` (`3685b5a`).
 
 ## Résumé d’état
 
@@ -34,6 +34,7 @@ Les parcours officiels ERPNext de [vente d’un bien](https://docs.frappe.io/erp
 - Après ajout de l’assertion GET `/api/v1/assets/sale-invoice-sources`, les 3 tests `StocksCrmAssetsApiIT` réussissent.
 - `npm run build`, 2 tests Vitest de `AssetsTransactions`, `api:check` et `db:check-twins` : réussis; 165 paires Flyway/Supabase synchronisées jusqu’à V209.
 - `verify-assets-remaining.sql` et `verify-assets-sale-invoice.sql` ont été exécutés sur des bases synthétiques jetables. Le dernier vérifie notamment l’absence de double produit/créance, l’équilibre, l’idempotence, l’isolation tenant, les avoirs et contre-passations refusés; les fixtures sont annulées.
+- Après le rebase, les snapshots `qerp-api.json` et `qerp-schema.ts` ont été régénérés; `api:check` confirme leur cohérence. `SchemaMigrationIT` passe 7/7 sous Java 25 sur PostgreSQL 18.6 avec 196 migrations jusqu’à V209.
 
 Les conteneurs de recette ont été supprimés par les scripts. Docker Desktop reste lancé après la recette; son démarrage a aussi réactivé les conteneurs configurés pour démarrer avec lui. Aucun déploiement métier n’a été effectué dans le cadre de cette reprise. La base locale consultée reste en V203 avec deux immobilisations; elle n’inclut donc pas V206–V209.
 
@@ -57,7 +58,7 @@ La vente exige une ligne de quantité un, un compte explicite de produit de cess
 
 | Élément | État au dernier contrôle |
 |---|---|
-| Commit et push | Réalisés : `3a4fe9b`, branche `module/immobilisations`. |
+| Commit et push | Le rebase et les fichiers régénérés sont prêts pour publication dans la PR Immobilisations vers `main`. |
 | Sauvegardes locales | Base PostgreSQL, JAR, identité API, rôles et deux interfaces sauvegardés. |
 | Paquet API V209 | Construit à partir du JAR installé; seul le contrôleur Immobilisations change, avec ajout de V206–V209. |
 | Répétition sur copie restaurée | Réussie : Flyway applique exactement quatre migrations de V203 à V209; les deux immobilisations restent présentes. Ce décompte ne prouve pas à lui seul la conservation de chaque colonne métier. |
