@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "209";
+  private static final String DERNIERE_MIGRATION = "240";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -779,7 +779,9 @@ class SchemaMigrationIT {
           "guard_asset_sale_disposal", "guard_asset_sale_invoice", "guard_asset_sale_invoice_line",
           "guard_asset_sale_journal", "guard_asset_sale_transfer_reversal", "guard_equipment_disposed_asset",
           "list_asset_acquisition_sources", "list_asset_acquisition_sources_internal",
-          "list_asset_sale_invoice_sources", "require_asset_sale_invoice_access", "run_depreciation_internal");
+          "list_asset_sale_invoice_sources", "require_asset_sale_invoice_access", "run_depreciation_internal",
+          // V240 — balance âgée fournisseurs à date et solde des comptes fournisseurs à date.
+          "ap_aging_at", "ap_payable_ledger_at");
 
   private static final Set<String> POLITIQUES_AJOUTEES =
       Set.of(
