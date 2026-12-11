@@ -51,8 +51,8 @@ test("maintenance : calendrier industriel et capacité d'un poste", async ({ pag
 
   obs.etape("capacité de la semaine : 6 jours ouvrés moins le jour chômé");
   await page.goto("/maintenance/transactions?tab=planning");
-  await page.getByLabel("Du").fill(iso(lundi));
-  await page.getByLabel("Fenêtre").selectOption("1");
+  await page.getByLabel("Du", { exact: true }).fill(iso(lundi));
+  await page.getByLabel("Fenêtre", { exact: true }).selectOption("1");
   const charge = page.getByRole("tabpanel", { name: "Planification" }).locator("tr").filter({ hasText: poste });
   await expect(charge.locator("td").nth(1)).toHaveText("40 h");
 

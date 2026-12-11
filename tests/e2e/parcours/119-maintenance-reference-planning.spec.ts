@@ -55,7 +55,7 @@ test("maintenance : référence de planning et écarts", async ({ page }, testIn
   };
   const planifier = async (titre: string, debut: string, avecMotif: boolean) => {
     await page.goto("/maintenance/transactions?tab=planning");
-    await page.getByLabel("Fenêtre").selectOption("13");
+    await page.getByLabel("Fenêtre", { exact: true }).selectOption("13");
     await page.getByRole("tabpanel", { name: "Planification" }).locator("tr").filter({ hasText: titre }).getByRole("button", { name: "Planifier" }).click();
     const f = page.getByRole("dialog");
     await f.getByLabel("Début").fill(debut);

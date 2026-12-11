@@ -10,6 +10,7 @@ import { FormDialog, TextField } from "@/components/maintenance/MaintenanceForms
 import { useMaintenanceRun } from "@/hooks/use-maintenance";
 import { ShutdownsCard } from "@/components/maintenance/MaintenanceShutdowns";
 import { BaselinesCard } from "@/components/maintenance/MaintenanceBaselines";
+import { GanttCard } from "@/components/maintenance/MaintenanceGantt";
 import { useMaintenanceRead } from "@/hooks/use-maintenance";
 import {
   CONFLICT_LABEL, ORDER_STATUS_LABEL, PRIORITY_LABEL, conflictText,
@@ -55,6 +56,7 @@ export function MaintenancePlanning({ tenantId, setup, onOpenOrder }: {
             </ul>
           </CardContent>
         </Card>
+        <GanttCard from={from} to={to} orders={planning.data.orders} shutdowns={planning.data.shutdowns ?? []} onOpenOrder={onOpenOrder} />
         <ShutdownsCard setup={setup} shutdowns={planning.data.shutdowns ?? []} orders={planning.data.orders} canPlan={canPlan} busy={busy} run={run} />
         <Card>
           <CardHeader><CardTitle>Ordres ouverts</CardTitle></CardHeader>

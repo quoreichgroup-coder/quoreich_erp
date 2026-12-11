@@ -321,6 +321,27 @@ export function groupableOrders(orders: MaintenancePlanningOrder[], s: Pick<Main
   return orders.filter((o) => (o.status === "draft" || o.status === "released") && !o.shutdown_id
     && (!o.planned_start || (o.planned_start >= s.start_date && (o.planned_end ?? o.planned_start) <= s.end_date)));
 }
+const dayIndex = (s: string) => Math.round(Date.parse(`${s}T00:00:00Z`) / 86_400_000);
+/** Nombre de jours de la fenêtre, bornes comprises. */
+export const windowDays = (from: string, to: string) => dayIndex(to) - dayIndex(from) + 1;
+
+export interface GanttBar {
+  /** Premier jour affiché (0 = début de fenêtre) et nombre de jours affichés, après coupe à la fenêtre. */
+  offset: number; span: number;
+  /** La barre commence avant ou finit après la fenêtre : le bord est coupé. */
+  clippedStart: boolean; clippedEnd: boolean;
+}
+/**
+ * Position d'une période [début, fin] dans la fenêtre [from, to], en jours. Null si elle est hors fenêtre ou sans date.
+ * Une fin absente ou antérieure au début vaut le début (un ordre d'un jour).
+ */
+export function ganttBar(start: string | null, end: string | null, from: string, to: string): GanttBar | null {
+  if (!start) return null;
+  const s = dayIndex(start), e = Math.max(s, end ? dayIndex(end) : s), f = dayIndex(from), t = dayIndex(to);
+  if (e < f || s > t) return null;
+  const a = Math.max(s, f), b = Math.min(e, t);
+  return { offset: a - f, span: b - a + 1, clippedStart: s < f, clippedEnd: e > t };
+}
 export interface MaintenanceConflict {
   kind: "overload" | "outside_window" | "equipment_overlap" | "shutdown_missing" | "material_shortage";
   work_center_code?: string; day?: string; capacity?: number; load?: number; order_number?: string; other_number?: string;

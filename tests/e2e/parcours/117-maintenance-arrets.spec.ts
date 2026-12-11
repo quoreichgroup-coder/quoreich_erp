@@ -61,6 +61,11 @@ test("maintenance : arrêt planifié et regroupement des ordres", async ({ page 
   await expect(ligne).toContainText("à rattacher");
   await expect(page.getByTestId("eam-planning-conflicts")).toContainText(`Ordre ${numero} : il exige un arrêt`);
 
+  obs.etape("diagramme de Gantt : barre de l'ordre");
+  const barre = page.getByTestId("eam-gantt").getByRole("button", { name: new RegExp(`^${numero} `) });
+  await expect(barre).toHaveText(objet);
+  await expect(barre).toHaveAccessibleName(/\d{2}\/\d{2}\/\d{4} → \d{2}\/\d{2}\/\d{4}$/);
+
   obs.etape("arrêt planifié et regroupement");
   await panneau.getByRole("button", { name: "Nouvel arrêt" }).click();
   d = page.getByRole("dialog");
@@ -98,6 +103,11 @@ test("maintenance : arrêt planifié et regroupement des ordres", async ({ page 
   await expect(d).toBeHidden();
   await expect(ligneArret).toContainText("Annulé");
   await expect(ligne).toContainText("à rattacher");
+
+  obs.etape("Gantt : la barre ouvre l'ordre");
+  await barre.click();
+  await expect(page.getByRole("tab", { name: "Ordres de travail" })).toHaveAttribute("data-state", "active");
+  await expect(page.locator("tr[data-state=selected]")).toContainText(numero);
 
   await obs.joindre(testInfo);
   expect(obs.inattendus(), JSON.stringify(obs.inattendus(), null, 2)).toEqual([]);

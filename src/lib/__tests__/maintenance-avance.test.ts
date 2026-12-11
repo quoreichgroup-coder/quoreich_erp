@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applicableTaskLists, baselineShift, characteristicInput, characteristicText, compatibleStrategies, conflictText, groupableOrders, lifecycleActions, orNa, parseAmount, pendingChecks, workingDaysText, type CycleUnit, type MaintenanceBaselineItem, type MaintenanceStrategy, type MaintenanceOperation, type MaintenancePlanningOrder, type MaintenanceTaskList } from "@/lib/maintenance";
+import { applicableTaskLists, baselineShift, ganttBar, windowDays, characteristicInput, characteristicText, compatibleStrategies, conflictText, groupableOrders, lifecycleActions, orNa, parseAmount, pendingChecks, workingDaysText, type CycleUnit, type MaintenanceBaselineItem, type MaintenanceStrategy, type MaintenanceOperation, type MaintenancePlanningOrder, type MaintenanceTaskList } from "@/lib/maintenance";
 
 describe("maintenance V231–V234 : présentation", () => {
   it("décrit chaque conflit de planification avec les seules valeurs reçues", () => {
@@ -107,5 +107,23 @@ describe("compatibleStrategies", () => {
     const list = [s("m", "month"), s("c", "counter"), s("off", "week", false), s("vide", "day", true, 0)];
     expect(compatibleStrategies(list, "time").map((x) => x.id)).toEqual(["m"]);
     expect(compatibleStrategies(list, "counter").map((x) => x.id)).toEqual(["c"]);
+  });
+});
+
+describe("ganttBar", () => {
+  it("place la période dans la fenêtre et coupe les bords qui dépassent", () => {
+    expect(windowDays("2026-12-01", "2026-12-28")).toBe(28);
+    expect(ganttBar("2026-12-03", "2026-12-05", "2026-12-01", "2026-12-28"))
+      .toEqual({ offset: 2, span: 3, clippedStart: false, clippedEnd: false });
+    expect(ganttBar("2026-11-28", "2026-12-02", "2026-12-01", "2026-12-28"))
+      .toEqual({ offset: 0, span: 2, clippedStart: true, clippedEnd: false });
+    expect(ganttBar("2026-12-27", "2027-01-04", "2026-12-01", "2026-12-28"))
+      .toEqual({ offset: 26, span: 2, clippedStart: false, clippedEnd: true });
+  });
+  it("vaut un jour sans fin, null hors fenêtre ou sans date", () => {
+    expect(ganttBar("2026-12-10", null, "2026-12-01", "2026-12-28")?.span).toBe(1);
+    expect(ganttBar("2026-12-10", "2026-12-08", "2026-12-01", "2026-12-28")?.span).toBe(1);
+    expect(ganttBar(null, null, "2026-12-01", "2026-12-28")).toBeNull();
+    expect(ganttBar("2027-01-10", null, "2026-12-01", "2026-12-28")).toBeNull();
   });
 });
