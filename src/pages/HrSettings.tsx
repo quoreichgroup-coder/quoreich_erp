@@ -1,3 +1,4 @@
+import { HrContractSettingsCard } from "@/components/HrContractSettingsCard";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { PageHeader } from "@/components/PageHeader";
 import { useState } from "react";
@@ -8,6 +9,8 @@ import { PayrollSettingsCard } from "@/components/PayrollSettingsCard";
 import { PayrollRuleVersionsPanel } from "@/components/PayrollRuleVersionsPanel";
 import { HrMovementSettingsCard } from "@/components/HrMovementSettingsCard";
 import { HrPayrollComponentsCard } from "@/components/HrPayrollComponentsCard";
+import { PayrollTemplatesPanel } from "@/components/PayrollTemplatesPanel";
+import { PayrollSalaryAdvanceSettingsCard } from "@/components/PayrollSalaryAdvanceSettingsCard";
 import { HrEmployeeNumberSettingsCard } from "@/components/HrEmployeeNumberSettingsCard";
 import { useMyHrRoles } from "@/hooks/use-hr-data";
 import { useMyAccess } from "@/hooks/use-my-access";
@@ -23,7 +26,9 @@ export default function HrSettings() {
   const tabs = [
     { id: "payroll", label: "Règles de paie", icon: Settings2 },
     { id: "components", label: "Rubriques", icon: Coins },
+    { id: "salary-advances", label: "Avances sur salaire", icon: Coins },
     { id: "posting", label: "Comptabilisation", icon: Coins },
+    { id: "contracts", label: "Contrats et échéances", icon: UsersRound },
     { id: "numbering", label: "Matricules", icon: BadgeCheck },
     { id: "movements", label: "Référentiels et mouvements", icon: UsersRound },
     { id: "rights", label: "Droits et rôles", icon: ShieldCheck },
@@ -48,9 +53,11 @@ export default function HrSettings() {
         <TabsContent value={activeTab}>
       <div  className="mt-4 space-y-4">
         {activeTab === "payroll" && <><PayrollRuleVersionsPanel /><PayrollSettingsCard /></>}
-        {activeTab === "components" && <HrPayrollComponentsCard />}
+        {activeTab === "components" && <><HrPayrollComponentsCard /><PayrollTemplatesPanel /></>}
+        {activeTab === "salary-advances" && <PayrollSalaryAdvanceSettingsCard />}
         {activeTab === "posting" && <ModulePostingSettings modules={["PAY"]} extra={
           <p className="text-xs text-muted-foreground">Un compte propre à une rubrique (prime, retenue…) se règle sur la rubrique, onglet « Rubriques » ; sinon le rôle ci-dessus s'applique.</p>} />}
+        {activeTab === "contracts" && <HrContractSettingsCard />}
         {activeTab === "numbering" && <HrEmployeeNumberSettingsCard canManage={(access?.permissions ?? []).includes("hr.manage_employee_number_settings")} />}
         {activeTab === "movements" && <HrMovementSettingsCard canManage={!!perms.canManageMovementSettings} />}
         {activeTab === "rights" && <section className="rounded-lg border border-border bg-card p-4 flex flex-wrap items-center justify-between gap-3">

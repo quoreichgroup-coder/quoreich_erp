@@ -31,6 +31,7 @@ class HrApiIT {
   private static final String EMPLOYEE_ID = "e0000001-0000-0000-0000-000000000001";
   private static final String ALPHA_APPROVER = "aaaaaaaa-0000-0000-0000-000000000003";
   private static final String ALPHA_HR_ADMIN = "aaaaaaaa-0000-0000-0000-000000000004";
+  private static final String BETA_APPROVER = "bbbbbbbb-0000-0000-0000-000000000003";
 
   @DynamicPropertySource
   static void properties(DynamicPropertyRegistry registry) {
@@ -45,15 +46,21 @@ class HrApiIT {
     PostgresFixture.grantRoles(DATABASE, PostgresFixture.ALPHA_USER, "hr_clerk", PostgresFixture.ALPHA_TENANT);
     PostgresFixture.grantRoles(DATABASE, PostgresFixture.BETA_USER, "hr_clerk", PostgresFixture.BETA_TENANT);
     PostgresFixture.execute(PostgresFixture.urlOf(DATABASE), """
-        INSERT INTO auth.users (id) VALUES ('%s'), ('%s') ON CONFLICT (id) DO NOTHING;
+        INSERT INTO auth.users (id) VALUES ('%s'), ('%s'), ('%s') ON CONFLICT (id) DO NOTHING;
         INSERT INTO profiles (id, tenant_id, full_name) VALUES ('%s', '%s', 'Approbateur Alpha')
         ON CONFLICT (id) DO NOTHING;
         INSERT INTO profiles (id, tenant_id, full_name) VALUES ('%s', '%s', 'Administrateur RH Alpha')
         ON CONFLICT (id) DO NOTHING;
-        """.formatted(ALPHA_APPROVER, ALPHA_HR_ADMIN, ALPHA_APPROVER, PostgresFixture.ALPHA_TENANT,
-            ALPHA_HR_ADMIN, PostgresFixture.ALPHA_TENANT));
+        INSERT INTO profiles (id, tenant_id, full_name) VALUES ('%s', '%s', 'Approbateur Beta')
+        ON CONFLICT (id) DO NOTHING;
+        """.formatted(ALPHA_APPROVER, ALPHA_HR_ADMIN, BETA_APPROVER, ALPHA_APPROVER, PostgresFixture.ALPHA_TENANT,
+            ALPHA_HR_ADMIN, PostgresFixture.ALPHA_TENANT, BETA_APPROVER, PostgresFixture.BETA_TENANT));
     PostgresFixture.grantRoles(DATABASE, ALPHA_APPROVER, "hr_approver", PostgresFixture.ALPHA_TENANT);
     PostgresFixture.grantRoles(DATABASE, ALPHA_HR_ADMIN, "hr_admin", PostgresFixture.ALPHA_TENANT);
+    PostgresFixture.grantRoles(DATABASE, BETA_APPROVER, "hr_approver", PostgresFixture.BETA_TENANT);
+    PostgresFixture.execute(PostgresFixture.urlOf(DATABASE), "SELECT set_config('qerp.system_roles_seed','on',false); INSERT INTO erp_role_permissions(role_id, permission_code)"
+        + " SELECT id, 'hr.view_sensitive' FROM erp_roles WHERE tenant_id='" + PostgresFixture.ALPHA_TENANT + "' AND code='hr_admin'"
+        + " ON CONFLICT DO NOTHING; SELECT set_config('qerp.system_roles_seed','off',false)");
     // V102 : contrat, service et poste viennent des référentiels de la société.
     PostgresFixture.execute(PostgresFixture.urlOf(DATABASE), """
         INSERT INTO hr_payroll_settings (tenant_id, currency_code, employer_contribution_pct) VALUES ('%s', 'XOF', 0)
@@ -200,10 +207,17 @@ class HrApiIT {
         {"c1810000-0000-0000-0000-000000000006", "2041-05", "posted", "9000"}};
     StringBuilder sql = new StringBuilder();
     for (String[] r : runs) {
-      sql.append("INSERT INTO payroll_runs (id, tenant_id, period, pay_date, status, created_by) VALUES ('%s', '%s', '%s', '%s-28', '%s', '%s');"
-          .formatted(r[0], a, r[1], r[1], r[2], ALPHA_HR_ADMIN));
+      sql.append("INSERT INTO payroll_runs (id, tenant_id, period, pay_date, status, created_by) VALUES ('%s', '%s', '%s', '%s-28', 'draft', '%s');"
+          .formatted(r[0], a, r[1], r[1], ALPHA_HR_ADMIN));
       sql.append("INSERT INTO payroll_lines (tenant_id, run_id, employee_id, gross, deductions, taxes, net, employer_charges) VALUES ('%s', '%s', '%s', %s, 10, 5, %s - 15, 20);"
           .formatted(a, r[0], EMPLOYEE_ID, r[3], r[3]));
+    }
+    for (String[] run : runs) {
+      if (!run[2].equals("draft")) {
+        sql.append("UPDATE payroll_runs SET calculation_stale=false, calculation_signature=qerp_module_internal.payroll_source_signature(id) WHERE id = '%s';"
+            .formatted(run[0]));
+        sql.append("UPDATE payroll_runs SET status = '%s' WHERE id = '%s';".formatted(run[2], run[0]));
+      }
     }
     PostgresFixture.execute(PostgresFixture.urlOf(DATABASE), sql.toString());
     mockMvc.perform(get("/api/v1/hr/payroll/runs/c1810000-0000-0000-0000-000000000005/employees/" + EMPLOYEE_ID + "/year-to-date")
@@ -257,7 +271,7 @@ class HrApiIT {
             .content(body.replace("{", "{\"id\":\"" + id + "\",").replace("15000", "20000")))
         .andExpect(status().isCreated());
     mockMvc.perform(get("/api/v1/hr/payroll/components/" + id + "/history")
-            .with(jwt().jwt(b -> b.subject(ALPHA_HR_ADMIN))))
+            .with(jwt().jwt(b -> b.subject(ALPHA_APPROVER))))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.length()").value(2))
         .andExpect(jsonPath("$[0].action").value("updated"))
@@ -268,7 +282,7 @@ class HrApiIT {
         .andExpect(jsonPath("$[1].action").value("created"))
         .andExpect(jsonPath("$[1].changes.label.after").value("Prime V179"));
     mockMvc.perform(get("/api/v1/hr/payroll/components/" + id + "/history")
-            .with(jwt().jwt(b -> b.subject(PostgresFixture.BETA_USER))))
+            .with(jwt().jwt(b -> b.subject(BETA_APPROVER))))
         .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
   }
 
@@ -412,7 +426,7 @@ class HrApiIT {
         .andExpect(status().isCreated()).andReturn();
     String variableRunId = read(variableRun.getResponse().getContentAsString(), "$.id");
     var variable = mockMvc.perform(post("/api/v1/hr/payroll/runs/" + variableRunId + "/variables")
-            .with(jwt().jwt(b -> b.subject(PostgresFixture.ALPHA_USER)))
+            .with(jwt().jwt(b -> b.subject(ALPHA_HR_ADMIN)))
             .contentType(APPLICATION_JSON)
             .content("{\"employee_id\":\"" + EMPLOYEE_ID + "\",\"component_id\":\"" + componentId
                 + "\",\"amount\":7000,\"source_key\":\"prime-feb-1\",\"reason\":\"Prime approuvée de recette\"}"))
@@ -422,7 +436,7 @@ class HrApiIT {
             .with(jwt().jwt(b -> b.subject(PostgresFixture.ALPHA_USER))))
         .andExpect(status().isUnprocessableEntity());
     mockMvc.perform(post("/api/v1/hr/payroll/variables/" + variableId + "/approve")
-            .with(jwt().jwt(b -> b.subject(ALPHA_HR_ADMIN))).contentType(APPLICATION_JSON).content("{}"))
+            .with(jwt().jwt(b -> b.subject(ALPHA_APPROVER))).contentType(APPLICATION_JSON).content("{}"))
         .andExpect(status().isOk());
     var selfVariable = mockMvc.perform(post("/api/v1/hr/payroll/runs/" + variableRunId + "/variables")
             .with(jwt().jwt(b -> b.subject(ALPHA_HR_ADMIN)))

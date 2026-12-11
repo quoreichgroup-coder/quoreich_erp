@@ -13,7 +13,7 @@ const paged = (rows: unknown[]) => (route: Route) => {
 };
 test.beforeEach(async ({ page }) => {
   await page.route("**/rest/v1/rpc/my_access", r => r.fulfill({ json: { roles: ["admin"], permissions: [
-    ...ALL_PERMISSIONS, "assets.manage", "assets.depreciate", "assets.dispose", "assets.view",
+    ...ALL_PERMISSIONS, "assets.manage", "assets.depreciate", "assets.dispose", "assets.view", "assets.view_sensitive",
   ] } }));
   // Devise de la société : sans elle, l’export des mouvements est volontairement masqué.
   await page.route("**/rest/v1/tenants?*", r => r.fulfill({ json: { name: "Société de démonstration", currency: "XOF" } }));
@@ -27,12 +27,12 @@ test.beforeEach(async ({ page }) => {
   }))));
   await page.route("**/rest/v1/items?*", paged([{ id: "item-1", code: "ART-001", name: article, quantity_on_hand: 20, average_cost: 100, item_type: "stock" }]));
   await page.route("**/rest/v1/warehouses?*", paged([1, 2].map(i => ({ id: `wh-${i}`, code: `DP-0${i}`, name: `Dépôt ${i}` }))));
-  await page.route("**/rest/v1/assets?*", r => r.fulfill({ json: Array.from({ length: 17 }, (_, i) => ({
+  await page.route("**/rest/v1/asset_read_view?*", paged(Array.from({ length: 17 }, (_, i) => ({
     id: `asset-${i + 1}`, asset_code: `FA-MOBILE-${String(i + 1).padStart(3, "0")}`, name: `${article} ${i + 1}`,
     acquisition_date: today(), acquisition_cost: 987654 + i,
-  })) }));
-  await page.route("**/rest/v1/depreciation_entries?*", r => r.fulfill({ json: [{ id: "DEP00001-1", period_date: today(), amount: 12345, journal_entry_id: "entry-1", asset: { name: article } }] }));
-  await page.route("**/rest/v1/asset_disposals?*", r => r.fulfill({ json: [{ id: "DIS00001-1", asset_id: "asset-1", disposal_date: today(), sale_price: 100000, journal_entry_id: "entry-2" }] }));
+  }))));
+  await page.route("**/rest/v1/asset_depreciation_entries_read_view?*", paged([{ id: "DEP00001-1", period_date: today(), amount: 12345, journal_entry_id: "entry-1", asset: { name: article } }]));
+  await page.route("**/rest/v1/asset_disposals_read_view?*", paged([{ id: "DIS00001-1", asset_id: "asset-1", disposal_date: today(), sale_price: 100000, journal_entry_id: "entry-2" }]));
 });
 
 const table = (page: Page) => page.getByRole("tabpanel").locator("table").first();
@@ -178,7 +178,7 @@ test("la contre-passation demande un motif, permet de corriger une erreur et res
 });
 
 test("les listes vides n’affichent aucune fausse sélection de ligne", async ({ page }) => {
-  await page.route(/\/rest\/v1\/(stock_movements|assets|depreciation_entries|asset_disposals)\?/, r => r.fulfill({ json: [] }));
+  await page.route(/\/rest\/v1\/(stock_movements|asset_read_view|asset_depreciation_entries_read_view|asset_disposals_read_view)\?/, r => r.fulfill({ json: [] }));
   await page.setViewportSize({ width: 320, height: 640 });
   for (const path of ["/inventory/transactions", "/assets/transactions"]) {
     await page.goto(path);

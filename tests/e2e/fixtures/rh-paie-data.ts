@@ -48,6 +48,7 @@ const batch = { id: "b1", batch_number: "VIR-PAIE-2026-0001", run_id: "run2", pe
 const rpcs: Record<string, unknown> = {
   list_hr_employees: employees, list_hr_movement_references: references, list_hr_time_requests: timeRequests, list_hr_leave_balances: balances,
   list_hr_time_types: timeTypes, list_payroll_payment_batches: [batch], list_hr_payroll_components: [], list_payroll_bases: [],
+  list_payroll_runs: runs, list_payroll_lines: lines, list_payroll_run_variables: [],
   list_hr_employee_number_settings: { prefix: "EMP", include_year: true, separator: "-", number_width: 5, next_number: 5, default_status: "active" },
   my_hr_self_service: { employee: { id: "e0", matricule: "EMP-2026-00001", name: longName, approver_name: "Responsable RH" }, types: timeTypes, requests: timeRequests.map((r) => ({ ...r, decision_reason: null, transferred: false })), balances,
     to_approve: timeRequests.slice(0, 1) },

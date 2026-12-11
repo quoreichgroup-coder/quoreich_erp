@@ -11,12 +11,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useMyAccess } from "@/hooks/use-my-access";
-import { usePayrollRuns } from "@/hooks/use-hr-data";
+import { useEmployees, useHrPayrollSettings, usePayrollRuns } from "@/hooks/use-hr-data";
 import { PayrollPayableBalances } from "@/components/PayrollPayableBalances";
 import { useTreasuryAccounts } from "@/hooks/use-treasury-accounts";
 import {
   FILE_FIELDS, useApprovePaymentBatch, useBankFileProfiles, useCancelPaymentBatch, useCreatePaymentBatch, usePaymentBatches, usePaymentFile,
   useRecordPaymentResults, useSaveBankFileProfile, type BankFileProfile, type PaymentBatch,
+  useCancelPayrollSalaryAdvance, useDecidePayrollSalaryAdvance, usePayPayrollSalaryAdvance, usePayrollSalaryAdvances,
+  useProposePayrollSalaryAdvanceRecovery, useRequestPayrollSalaryAdvance,
 } from "@/hooks/use-hr-payments";
 import { hrErrorMessage } from "@/lib/hr-error-message";
 import { dateFr } from "@/lib/document-pdf";
@@ -31,7 +33,7 @@ const money = (v: number, c: string) => `${Number(v).toLocaleString("fr-FR")} ${
 export default function HrPayments() {
   const { data: access } = useMyAccess();
   const can = (p: string) => (access?.permissions ?? []).includes(p);
-  const [tab, setTab] = useState<"batches" | "balances" | "formats">("batches");
+  const [tab, setTab] = useState<"batches" | "balances" | "formats" | "advances">("batches");
   return (
     <PageShell>
       <div className="space-y-3">
@@ -44,16 +46,68 @@ export default function HrPayments() {
         <TabsList aria-label="Paiement des salaires" className="mb-3">
           {([["batches", "Lots de paiement"], ...(can("hr.view_payroll") ? [["balances", "Soldes dus par salarié"]] as const : []), ["formats", "Formats de fichier bancaire"]] as const).map(([id, label]) =>
             <TabsTrigger key={id} value={id} className="gap-1.5">{label}</TabsTrigger>)}
+          {can("hr.view_sensitive") && <TabsTrigger value="advances" className="gap-1.5">Avances sur salaire</TabsTrigger>}
         </TabsList>
         <TabsContent value={tab}>
         {tab === "batches" && <BatchesTab canPrepare={can("hr.payroll_payment")} canApprove={can("hr.payroll_payment_approve")} />}
         {tab === "balances" && <PayrollPayableBalances />}
         {tab === "formats" && <FormatsTab canManage={can("hr.payroll_settings")} />}
+        {tab === "advances" && <SalaryAdvancesTab canRequest={can("hr.payroll_payment")} canApprove={can("hr.payroll_payment_approve")} canPay={can("hr.payroll_payment")} canRecover={can("hr.create_payroll_run")} />}
         </TabsContent>
       </Tabs>
     </div>
     </PageShell>
   );
+}
+
+function SalaryAdvancesTab({canRequest,canApprove,canPay,canRecover}:{canRequest:boolean;canApprove:boolean;canPay:boolean;canRecover:boolean}) {
+  const {data:employees=[]}=useEmployees(); const {data:runs=[]}=usePayrollRuns(); const {data:accounts=[]}=useTreasuryAccounts();
+  const {data:payrollSettings}=useHrPayrollSettings(); const currency=payrollSettings?.currency_code?.trim()??"";
+  const advances=usePayrollSalaryAdvances(); const request=useRequestPayrollSalaryAdvance(); const decide=useDecidePayrollSalaryAdvance();
+  const cancel=useCancelPayrollSalaryAdvance(); const pay=usePayPayrollSalaryAdvance(); const recover=useProposePayrollSalaryAdvanceRecovery();
+  const [form,setForm]=useState({employee_id:"",amount:"",purpose:""}); const [treasury,setTreasury]=useState("");
+  const [date,setDate]=useState(new Date().toISOString().slice(0,10)); const [runId,setRunId]=useState("");
+  const [recoveryAmounts,setRecoveryAmounts]=useState<Record<string,string>>({});
+  const eligibleEmployees=employees.filter((e)=>e.status==="active");
+  const treasuryAccounts=(accounts as {id:string;name:string;account_type:string;is_active:boolean}[]).filter((a)=>a.is_active&&["bank","cash","mobile_money"].includes(a.account_type));
+  const drafts=runs.filter((r)=>r.status==="draft");
+  return <section className="space-y-3">
+    {canRequest&&<div className="grid gap-3 rounded-md border border-border bg-card p-3 sm:grid-cols-2 lg:grid-cols-4">
+      <Select label="Salarie" value={form.employee_id} onChange={(v)=>setForm({...form,employee_id:v})} options={eligibleEmployees.map((e)=>[e.id,`${e.matricule} · ${e.first_name} ${e.last_name}`])}/>
+      <Field label="Montant demande" type="number" value={form.amount} onChange={(v)=>setForm({...form,amount:v})}/>
+      <Field label="Motif" value={form.purpose} onChange={(v)=>setForm({...form,purpose:v})}/>
+      <div className="pt-5"><Button size="sm" disabled={!form.employee_id||Number(form.amount)<=0||!form.purpose.trim()||request.isPending}
+        onClick={()=>request.mutate({employee_id:form.employee_id,amount:Number(form.amount),purpose:form.purpose},{onSuccess:()=>setForm({employee_id:"",amount:"",purpose:""})})}>Creer la demande</Button></div>
+    </div>}
+    {canPay&&<div className="flex flex-wrap items-end gap-2 rounded-md border border-border bg-card p-3">
+      <Select label="Compte de tresorerie" value={treasury} onChange={setTreasury} options={treasuryAccounts.map((a)=>[a.id,`${a.name} · ${a.account_type}`])}/>
+      <Field label="Date de paiement" type="date" value={date} onChange={setDate}/>
+      <p className="text-xs text-muted-foreground">Le paiement confirme cree ensemble l'ecriture et le mouvement de tresorerie.</p>
+    </div>}
+    {advances.isError&&<p role="alert" className="text-xs text-destructive">Chargement des avances impossible.</p>}
+    {(advances.data??[]).map((a)=>{
+      const amount=Number(recoveryAmounts[a.id]??a.remaining_amount);
+      return <article key={a.id} className="space-y-2 rounded-md border border-border bg-card p-3">
+        <div className="flex flex-wrap items-start justify-between gap-2"><div><h3 className="text-sm font-semibold">{a.request_number} · {a.matricule} · {a.first_name} {a.last_name}</h3>
+          <p className="text-xs text-muted-foreground">{a.purpose} · avance {money(a.amount,currency)} · récupéré {money(a.recovered_amount,currency)} · disponible {money(a.remaining_amount,currency)}</p></div>
+          <Badge variant={a.status==="rejected"||a.status==="cancelled"?"destructive":a.status==="paid"?"default":"secondary"}>{a.status}</Badge></div>
+        <div className="flex flex-wrap items-end gap-2">
+          {a.status==="pending"&&canApprove&&<><Button size="sm" onClick={()=>decide.mutate({id:a.id,approve:true})}>Approuver</Button>
+            <Button size="sm" variant="outline" onClick={()=>{const reason=window.prompt("Motif du rejet");if(reason?.trim())decide.mutate({id:a.id,approve:false,reason})}}>Rejeter</Button></>}
+          {canRequest&&["pending","approved","rejected"].includes(a.status)&&<Button size="sm" variant="outline" onClick={()=>{const reason=window.prompt("Motif de l'annulation");if(reason?.trim())cancel.mutate({id:a.id,reason})}}>Annuler</Button>}
+          {a.status==="approved"&&canPay&&<Button size="sm" disabled={!treasury||!date||pay.isPending} onClick={()=>{const account=treasuryAccounts.find((x)=>x.id===treasury);if(account)pay.mutate({id:a.id,payment_date:date,payment_method:account.account_type==="bank"?"bank_transfer":account.account_type,treasury_account_id:treasury})}}>Payer</Button>}
+          {a.status==="paid"&&canRecover&&a.remaining_amount>0&&<>
+            <Select label="Cycle brouillon" value={runId} onChange={setRunId} options={drafts.map((r)=>[r.id,r.period])}/>
+            <Field label="Retenue proposee" type="number" value={String(recoveryAmounts[a.id]??a.remaining_amount)} onChange={(v)=>setRecoveryAmounts({...recoveryAmounts,[a.id]:v})}/>
+            <Button size="sm" variant="outline" disabled={!runId||amount<=0||amount>a.remaining_amount||recover.isPending}
+              onClick={()=>recover.mutate({advance_id:a.id,run_id:runId,amount,reason:`Recuperation ${a.request_number}`})}>Proposer la retenue</Button>
+          </>}
+          {a.status==="paid"&&a.journal_entry_id&&<p className="w-full text-[11px] text-muted-foreground">Paye le {a.paid_at} · ecriture {a.journal_entry_id}</p>}
+        </div>
+      </article>;
+    })}
+    {!advances.isLoading&&!(advances.data??[]).length&&<p className="text-xs text-muted-foreground">Aucune avance sur salaire.</p>}
+  </section>;
 }
 
 function BatchesTab({ canPrepare, canApprove }: { canPrepare: boolean; canApprove: boolean }) {

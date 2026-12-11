@@ -356,18 +356,18 @@ class CompanySetupIT {
               + " AND policyname IN ('company_module_read','company_module_insert','company_module_update','company_module_delete') AND permissive='RESTRICTIVE'"))
           .as(table).isEqualTo(4);
     }
-    assertThat(PostgresFixture.countAsAdmin(DATABASE, "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace"
+    String moduleTablesWithoutPolicies = PostgresFixture.textAsAdmin(DATABASE, "SELECT coalesce(string_agg(c.relname, ', ' ORDER BY c.relname),'') FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace"
         + " WHERE n.nspname='public' AND c.relkind IN ('r','p') AND c.relrowsecurity"
         + " AND public.company_resource_module(c.relname) IS NOT NULL AND public.company_resource_module(c.relname)<>'Admin'"
         + " AND (SELECT count(*) FROM pg_policies p WHERE p.schemaname='public' AND p.tablename=c.relname"
-        + " AND p.policyname IN ('company_module_read','company_module_insert','company_module_update','company_module_delete') AND p.permissive='RESTRICTIVE')<>4"))
-        .isZero();
-    assertThat(PostgresFixture.countAsAdmin(DATABASE, "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace"
+        + " AND p.policyname IN ('company_module_read','company_module_insert','company_module_update','company_module_delete') AND p.permissive='RESTRICTIVE')<>4");
+    assertThat(moduleTablesWithoutPolicies).as("module tables missing restrictive activation policies").isEmpty();
+    String unmappedRelations = PostgresFixture.textAsAdmin(DATABASE, "SELECT coalesce(string_agg(c.relname, ', ' ORDER BY c.relname),'') FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace"
         + " WHERE n.nspname='public' AND c.relkind IN ('r','p') AND c.relrowsecurity AND public.company_resource_module(c.relname) IS NULL"
         + " AND c.relname NOT IN ('company_setup','erp_alerts','erp_authorization_audit','erp_permission_catalog','erp_permissions',"
         + " 'erp_role_permissions','erp_roles','erp_system_role_permissions','erp_system_roles','languages','licenses',"
-        + " 'notification_preferences','profiles','supported_locales','tenant_invitations','tenant_languages','tenant_modules','tenants','user_role_assignments')"))
-        .as("every non-business exemption is an explicit bootstrap or authorization table").isZero();
+        + " 'notification_preferences','profiles','supported_locales','tenant_invitations','tenant_languages','tenant_modules','tenants','user_role_assignments')");
+    assertThat(unmappedRelations).as("unmapped RLS business tables require a company module: " + unmappedRelations).isEmpty();
     assertThat(PostgresFixture.textAsAdmin(DATABASE,
         "SELECT has_schema_privilege('authenticated','qerp_module_internal','USAGE')::text")).isEqualTo("false");
     assertThat(PostgresFixture.countAsAdmin(DATABASE, "SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace"
@@ -390,7 +390,7 @@ class CompanySetupIT {
     assertThat(PostgresFixture.textAsAdmin(DATABASE,"SELECT coalesce(string_agg(p.oid::regprocedure::text,', '),'')"
         + " FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='public' AND p.prosecdef AND p.prokind='f'"
         + " AND p.prorettype NOT IN ('trigger'::regtype,'event_trigger'::regtype) AND has_function_privilege('authenticated',p.oid,'EXECUTE')"
-        + " AND p.prosrc NOT LIKE '%company_module_guard%' AND p.proname NOT IN ("
+        + " AND p.prosrc NOT LIKE '%company_module_guard%' AND p.prosrc NOT LIKE '%require_company_module%' AND p.proname NOT IN ("
         + " 'company_setup_state','company_module_active','get_user_tenant_id','get_accessible_tenants','is_tenant_admin','my_access',"
         + " 'has_role','has_permission','has_crm_perm','has_hr_perm','has_inventory_perm','has_procurement_perm','has_sales_perm','has_treasury_perm',"
         + " 'legacy_has_role','legacy_has_crm_perm','legacy_has_hr_perm','legacy_has_inventory_perm','legacy_has_procurement_perm','legacy_has_sales_perm','legacy_has_treasury_perm',"
