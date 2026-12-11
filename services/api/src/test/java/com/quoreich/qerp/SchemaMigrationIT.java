@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "262";
+  private static final String DERNIERE_MIGRATION = "264";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -342,6 +342,8 @@ class SchemaMigrationIT {
       Set.of(
           // V210-V220: payroll MVP objects reviewed against the additive migrations.
           "cancel_payroll_salary_advance", "decide_payroll_salary_advance", "get_hr_contract_settings", "get_hr_payroll_settings", "get_payroll_salary_advance_settings", "import_hr_employee_updates", "list_hr_employee_contracts", "list_hr_payroll_templates", "list_payroll_lines", "list_payroll_register", "list_payroll_run_variables", "list_payroll_runs", "payroll_calculation_is_stale", "payroll_preparation", "payroll_run_identity_snapshots", "payroll_salary_advance_list", "payroll_salary_advance_pay", "payroll_variable_applies", "prepare_hr_payroll_template", "prepare_payroll_variables", "preview_payroll_posting", "propose_payroll_salary_advance_recovery", "record_hr_employee_contract", "request_payroll_salary_advance", "save_hr_payroll_template", "save_payroll_rule_version_with_source", "set_hr_contract_reminder_days", "set_payroll_salary_advance_component", "simulate_hr_employee_updates",
+          // V264 — import du plan : codes complétés de zéros, rattachement des rôles, correction groupée.
+          "account_code_root", "account_code_is_ancestor", "gl_account_referenced", "chart_import_remap_roles", "update_chart_import_rows",
           // V262 — plafond et annulation des avances sur salaire.
           "set_payroll_salary_advance_limit", "reverse_payroll_salary_advance", "payroll_salary_advance_exposure", "assert_payroll_salary_advance_cap",
 
