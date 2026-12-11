@@ -116,6 +116,11 @@ export function maintenanceErrorMessage(error: unknown): string {
 }
 
 /** Écriture avec message de réussite ; un refus de la base est affiché tel quel. Rend la réponse, ou null en cas de refus. */
+/** Lecture ponctuelle (identification par code) : le refus remonte avec son message lisible. */
+export async function maintenanceRead<T>(tenantId: string, action: MaintenanceReadAction, data: Record<string, unknown>) {
+  try { return await call<T>(tenantId, action, data); } catch (error) { throw new Error(maintenanceErrorMessage(error)); }
+}
+
 /** Écriture hors mutation (actions groupées), avec son request_id neuf ; le refus remonte avec son message lisible. */
 export async function maintenanceAction(tenantId: string, action: MaintenanceWriteAction, data: Record<string, unknown>) {
   try { return await call<unknown>(tenantId, action, { ...data, request_id: crypto.randomUUID() }); } catch (error) { throw new Error(maintenanceErrorMessage(error)); }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applicableTaskLists, baselineShift, bulkOrderTargets, ganttBar, windowDays, characteristicInput, characteristicText, compatibleStrategies, conflictText, groupableOrders, lifecycleActions, orNa, parseAmount, pendingChecks, workingDaysText, type CycleUnit, type MaintenanceBaselineItem, type MaintenanceStrategy, type MaintenanceOperation, type MaintenancePlanningOrder, type MaintenanceTaskList } from "@/lib/maintenance";
+import { applicableTaskLists, baselineShift, bulkOrderTargets, codeFromScan, ganttBar, windowDays, characteristicInput, characteristicText, compatibleStrategies, conflictText, groupableOrders, lifecycleActions, orNa, parseAmount, pendingChecks, workingDaysText, type CycleUnit, type MaintenanceBaselineItem, type MaintenanceStrategy, type MaintenanceOperation, type MaintenancePlanningOrder, type MaintenanceTaskList } from "@/lib/maintenance";
 
 describe("maintenance V231–V234 : présentation", () => {
   it("décrit chaque conflit de planification avec les seules valeurs reçues", () => {
@@ -138,5 +138,13 @@ describe("bulkOrderTargets", () => {
   it("respecte la deuxième personne et les droits", () => {
     expect(bulkOrderTargets([o("a", "draft", "moi")], "moi", all, true).release).toEqual([]);
     expect(bulkOrderTargets([o("a", "draft")], "moi", {}, false)).toEqual({ release: [], cancel: [] });
+  });
+});
+
+describe("codeFromScan", () => {
+  it("lit le code seul ou le lien d'étiquette", () => {
+    expect(codeFromScan("  EQ-0042\r\n")).toBe("EQ-0042");
+    expect(codeFromScan("https://erp.example/maintenance/master-data?code=EQ-0042")).toBe("EQ-0042");
+    expect(codeFromScan("https://erp.example/maintenance/master-data")).toBe("");
   });
 });

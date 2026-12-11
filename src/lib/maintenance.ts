@@ -441,6 +441,18 @@ export const TECHNICAL_STATUS_LABEL: Record<string, string> = {
   planned: "Prévu", in_service: "En service", out_of_service: "Hors service", decommissioned: "Déclassé",
 };
 
+/**
+ * Code d'équipement lu par un scanner ou une caméra : le code seul, ou un lien d'étiquette portant ?code=…
+ * (l'appareil photo du téléphone ouvre alors directement la fiche). Espaces et retours de lecture retirés.
+ */
+export function codeFromScan(raw: string): string {
+  const text = raw.trim();
+  if (/^https?:\/\//i.test(text)) {
+    try { return (new URL(text).searchParams.get("code") ?? "").trim(); } catch { return ""; }
+  }
+  return text;
+}
+
 /** Fiche d'équipement (V231, `read_equipment_detail`). */
 export interface MaintenanceInstallation {
   id: string; functional_location_id: string | null; parent_equipment_id: string | null; installed_at: string;

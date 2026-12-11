@@ -11,6 +11,7 @@ import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EquipmentSheet } from "@/components/maintenance/MaintenanceEquipmentSheet";
+import { IdentifyEquipmentDialog } from "@/components/maintenance/MaintenanceIdentify";
 import { TaskListsTab } from "@/components/maintenance/MaintenanceTaskLists";
 import { ClassesTab, ObjectClassFields } from "@/components/maintenance/MaintenanceClasses";
 import { CalendarsTab } from "@/components/maintenance/MaintenanceCalendars";
@@ -75,12 +76,24 @@ function EquipmentTab({ tenantId, setup }: { tenantId: string; setup: Maintenanc
   const [history, setHistory] = useState<string | null>(null);
   const [sheet, setSheet] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
+  const [params, setParams] = useSearchParams();
+  const linkedCode = params.get("code");
+  const [identifying, setIdentifying] = useState(Boolean(linkedCode));
+  const closeIdentify = () => {
+    setIdentifying(false);
+    if (linkedCode) { const next = new URLSearchParams(params); next.delete("code"); setParams(next, { replace: true }); }
+  };
   const { save, busy } = useSave(tenantId);
   const canEdit = setup.permissions["maintenance.master_data"] === true;
   const locationName = (id: string | null) => setup.locations.find((l) => l.id === id)?.name ?? "—";
   return <Card>
     <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2"><CardTitle>Équipements</CardTitle>
-      <Button variant="outline" disabled={!canEdit} onClick={() => setImporting(true)}>Importer</Button></CardHeader>
+      <div className="flex flex-wrap gap-2">
+        <Button variant="outline" onClick={() => setIdentifying(true)}>Identifier</Button>
+        <Button variant="outline" disabled={!canEdit} onClick={() => setImporting(true)}>Importer</Button>
+      </div></CardHeader>
+    {identifying && <IdentifyEquipmentDialog tenantId={tenantId} initialCode={linkedCode ?? undefined} onClose={closeIdentify}
+      onFound={(id) => { closeIdentify(); setSheet(id); }} />}
     {importing && <MasterDataImportDialog tenantId={tenantId} onClose={() => setImporting(false)} />}
     <CardContent className="overflow-x-auto">
       <Table>
