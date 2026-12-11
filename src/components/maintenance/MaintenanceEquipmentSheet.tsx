@@ -8,10 +8,10 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { FieldSelect, formatDate, formatMoment } from "@/components/maintenance/MaintenanceCommon";
 import { FormDialog } from "@/components/maintenance/MaintenanceForms";
-import { useMaintenanceRead, useMaintenanceRun } from "@/hooks/use-maintenance";
+import { useMaintenanceCalendars, useMaintenanceRead, useMaintenanceRun } from "@/hooks/use-maintenance";
 import { BomDialog } from "@/components/maintenance/MaintenanceServicesBom";
 import {
-  NOTIFICATION_STATUS_LABEL, ORDER_STATUS_LABEL, TECHNICAL_STATUS_LABEL, lifecycleActions, toLocalInput,
+  NOTIFICATION_STATUS_LABEL, ORDER_STATUS_LABEL, TECHNICAL_STATUS_LABEL, hoursPerDay, lifecycleActions, toLocalInput,
   type MaintenanceEquipmentDetail, type MaintenanceSetup,
 } from "@/lib/maintenance";
 
@@ -63,6 +63,7 @@ export function EquipmentSheet({ tenantId, setup, id, onClose }: {
           </div>
           {d!.children.length > 0 && <div><h3 className="font-semibold">Sous-équipements installés</h3>
             <ul>{d!.children.map((c) => <li key={c.id}>{c.code} — {c.name}</li>)}</ul></div>}
+          <TimeModelSection key={d!.object.version} tenantId={tenantId} equipmentId={id} object={d!.object} canEdit={canEdit} />
           <div><div className="flex items-center justify-between gap-2"><h3 className="font-semibold">Nomenclature</h3>
               <Button size="sm" variant="outline" disabled={!canEngineer || busy} onClick={() => setBom(true)}>Modifier la nomenclature</Button></div>
             <ul data-testid="eam-equipment-bom">{(d!.bom ?? []).map((b) => <li key={b.item_id}>{b.item_code} — {b.item_name} : {b.quantity}
@@ -95,6 +96,38 @@ export function EquipmentSheet({ tenantId, setup, id, onClose }: {
         onSubmit={async (data) => { if (await run(step, data, `${STEP_TITLE[step]} : enregistré`)) setStep(null); }} />}
     </DialogContent>
   </Dialog>;
+}
+
+/**
+ * Modèle de temps propre à l'équipement (V235) : vide = celui de la société (Paramètres). Sert à la disponibilité et au
+ * MTBF ; n'a d'effet que si la société mesure l'ouverture selon un calendrier.
+ */
+function TimeModelSection({ tenantId, equipmentId, object, canEdit }: {
+  tenantId: string; equipmentId: string; canEdit: boolean;
+  object: NonNullable<MaintenanceEquipmentDetail["object"]>;
+}) {
+  const { run, busy } = useMaintenanceRun(tenantId);
+  const { calendars } = useMaintenanceCalendars(tenantId);
+  const [calendar, setCalendar] = useState(object.operating_calendar_id ?? "");
+  const [hours, setHours] = useState(object.operating_hours_per_day == null ? "" : String(object.operating_hours_per_day).replace(".", ","));
+  const hpd = hours.trim() === "" ? null : hoursPerDay(hours);
+  const invalid = hours.trim() !== "" && hpd === null;
+  const options = calendars.filter((c) => c.active || c.id === calendar).map((c) => ({ value: c.id, label: `${c.code} — ${c.name}` }));
+  return <div data-testid="eam-equipment-time-model">
+    <h3 className="font-semibold">Temps d'ouverture</h3>
+    <p className="text-xs text-muted-foreground">Vide : le modèle de la société s'applique (Paramètres → Disponibilité).</p>
+    <div className="mt-2 grid gap-2 sm:grid-cols-[1fr_12rem_auto] sm:items-end">
+      <FieldSelect id="eam-object-calendar" label="Calendrier propre" value={calendar} onChange={setCalendar}
+        placeholder="Celui de la société" options={options} disabled={!canEdit} />
+      <div className="space-y-1"><Label htmlFor="eam-object-hours">Heures par jour ouvré</Label>
+        <Input id="eam-object-hours" value={hours} onChange={(e) => setHours(e.target.value)} placeholder="Celles de la société"
+          disabled={!canEdit} /></div>
+      <Button size="sm" disabled={!canEdit || busy || invalid} onClick={() => run("set_object_time_model", {
+        equipment_id: equipmentId, expected_version: object.version, operating_calendar_id: calendar || null, operating_hours_per_day: hpd,
+      }, "Temps d'ouverture enregistré")}>Enregistrer</Button>
+    </div>
+    {invalid && <p className="text-xs text-destructive">Plus de 0 et au plus 24 heures.</p>}
+  </div>;
 }
 
 function StepDialog({ step, setup, equipmentId, version, busy, onClose, onSubmit }: {

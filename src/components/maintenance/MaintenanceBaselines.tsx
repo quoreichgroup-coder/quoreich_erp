@@ -1,26 +1,32 @@
 import { useState } from "react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatDate, formatHours } from "@/components/maintenance/MaintenanceCommon";
 import { FormDialog, TextField } from "@/components/maintenance/MaintenanceForms";
+import { useAuth } from "@/contexts/AuthContext";
 import { useMaintenanceRead } from "@/hooks/use-maintenance";
 import {
-  ORDER_STATUS_LABEL, baselineShift,
+  BASELINE_STATUS_LABEL, ORDER_STATUS_LABEL, baselineDecision, baselineShift,
   type MaintenanceBaseline, type MaintenanceBaselineDetail,
 } from "@/lib/maintenance";
 
-type Run = (action: "create_baseline", data: Record<string, unknown>, done: string) => Promise<unknown>;
+type Run = (action: "create_baseline" | "decide_baseline", data: Record<string, unknown>, done: string) => Promise<unknown>;
 
 /**
  * Références de planning (V233) : photographie immuable des ordres planifiés sur une période (dates et charge). La
- * comparaison montre, ordre par ordre, le décalage depuis la référence et les ordres ajoutés depuis.
+ * comparaison montre, ordre par ordre, le décalage depuis la référence et les ordres ajoutés depuis. Depuis V235, quand
+ * la société l'exige, une référence attend d'être approuvée (ou refusée avec motif) par un détenteur du droit.
  */
-export function BaselinesCard({ tenantId, baselines, from, to, canPlan, busy, run }: {
+export function BaselinesCard({ tenantId, baselines, from, to, canPlan, busy, run, permissions, secondPerson }: {
   tenantId: string; baselines: MaintenanceBaseline[]; from: string; to: string; canPlan: boolean; busy: boolean; run: Run;
+  permissions: Record<string, boolean>; secondPerson: boolean;
 }) {
+  const { user } = useAuth();
   const [creating, setCreating] = useState(false);
+  const [rejecting, setRejecting] = useState<MaintenanceBaseline | null>(null);
   const [comparing, setComparing] = useState<MaintenanceBaseline | null>(null);
   return <Card>
     <CardHeader className="flex flex-row items-center justify-between gap-2">
@@ -30,23 +36,62 @@ export function BaselinesCard({ tenantId, baselines, from, to, canPlan, busy, ru
     <CardContent className="overflow-x-auto">
       <Table>
         <TableHeader><TableRow><TableHead>Nom</TableHead><TableHead>Période</TableHead><TableHead className="text-right">Ordres</TableHead>
-          <TableHead>Figée par</TableHead><TableHead className="text-right">Actions</TableHead></TableRow></TableHeader>
+          <TableHead>Figée par</TableHead><TableHead>État</TableHead><TableHead className="text-right">Actions</TableHead></TableRow></TableHeader>
         <TableBody>
           {baselines.map((b) => <TableRow key={b.id}>
             <TableCell>{b.name}</TableCell><TableCell>{formatDate(b.period_from)} → {formatDate(b.period_to)}</TableCell>
             <TableCell className="text-right">{b.orders}</TableCell>
             <TableCell>{b.created_by_name}, {formatDate(b.created_at)}</TableCell>
-            <TableCell className="text-right"><Button size="sm" variant="outline" onClick={() => setComparing(b)}>Comparer</Button></TableCell>
+            <TableCell><DecisionState b={b} /></TableCell>
+            <TableCell className="text-right"><div className="flex flex-wrap justify-end gap-2">
+              <DecisionButtons b={b} decision={baselineDecision(b, user?.id, permissions, secondPerson)} busy={busy}
+                onApprove={() => run("decide_baseline", { id: b.id, approve: true }, "Planning figé approuvé")}
+                onReject={() => setRejecting(b)} />
+              <Button size="sm" variant="outline" onClick={() => setComparing(b)}>Comparer</Button></div></TableCell>
           </TableRow>)}
-          {baselines.length === 0 && <TableRow><TableCell colSpan={5} className="text-center text-muted-foreground">
+          {baselines.length === 0 && <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground">
             Aucune référence : figez le planning pour suivre ses écarts.</TableCell></TableRow>}
         </TableBody>
       </Table>
     </CardContent>
     {creating && <CreateDialog from={from} to={to} busy={busy} onClose={() => setCreating(false)}
       onSubmit={async (d) => { if (await run("create_baseline", d, "Planning figé")) setCreating(false); }} />}
+    {rejecting && <RejectDialog name={rejecting.name} busy={busy} onClose={() => setRejecting(null)}
+      onSubmit={async (comment) => {
+        if (await run("decide_baseline", { id: rejecting.id, approve: false, comment }, "Planning figé refusé")) setRejecting(null);
+      }} />}
     {comparing && <CompareDialog tenantId={tenantId} baseline={comparing} onClose={() => setComparing(null)} />}
   </Card>;
+}
+
+function DecisionState({ b }: { b: MaintenanceBaseline }) {
+  const status = b.status ?? "approved";
+  return <div>
+    <Badge variant={status === "rejected" ? "destructive" : status === "pending" ? "outline" : "secondary"}>{BASELINE_STATUS_LABEL[status]}</Badge>
+    {b.decided_by_name && status !== "pending" && <div className="text-xs text-muted-foreground">
+      {b.decided_by_name}{b.decided_at ? `, ${formatDate(b.decided_at)}` : ""}</div>}
+    {b.decision_comment && <div className="text-xs text-muted-foreground">Motif : {b.decision_comment}</div>}
+  </div>;
+}
+
+function DecisionButtons({ b, decision, busy, onApprove, onReject }: {
+  b: MaintenanceBaseline; decision: { allowed: boolean; reason: string | null }; busy: boolean;
+  onApprove: () => void; onReject: () => void;
+}) {
+  if ((b.status ?? "approved") !== "pending") return null;
+  if (!decision.allowed) return <span className="self-center text-xs text-muted-foreground">{decision.reason}</span>;
+  return <>
+    <Button size="sm" disabled={busy} onClick={onApprove}>Approuver</Button>
+    <Button size="sm" variant="outline" disabled={busy} onClick={onReject}>Refuser</Button>
+  </>;
+}
+
+function RejectDialog({ name, busy, onClose, onSubmit }: { name: string; busy: boolean; onClose: () => void; onSubmit: (c: string) => void }) {
+  const [comment, setComment] = useState("");
+  return <FormDialog title={`Refuser « ${name} »`} busy={busy} canSubmit={Boolean(comment.trim())} onClose={onClose}
+    onSubmit={() => onSubmit(comment.trim())}>
+    <TextField id="eam-baseline-reject" label="Motif du refus *" value={comment} onChange={setComment} />
+  </FormDialog>;
 }
 
 function CreateDialog({ from, to, busy, onClose, onSubmit }: {

@@ -21,7 +21,9 @@ export type MaintenanceWriteAction =
   // V231 / V232 : gammes et contrôles de fin d'intervention.
   | "save_task_list" | "release_task_list" | "new_task_list_revision" | "apply_task_list" | "record_checks"
   | "save_class" | "save_characteristic" | "save_shutdown" | "group_shutdown" | "save_calendar" | "create_baseline" | "save_bom" | "save_services" | "save_strategy" | "set_order_analytics"
-  | "import_master_data";
+  | "import_master_data"
+  // V235 : modèle de temps propre à l'équipement, décision sur un planning figé.
+  | "set_object_time_model" | "decide_baseline";
 
 /** Valeur d'un champ date-heure local (« 2026-12-10T08:30 ») pour un instant ISO ; vide si absent. */
 export function toLocalInput(iso: string | null | undefined): string {
@@ -48,6 +50,9 @@ export interface MaintenanceSetup {
     // V232 / V234 : absents d'une réponse V230.
     checks_required_for_final?: boolean; default_call_horizon_days?: number; preventive_tolerance_days?: number;
     post_labour_cost?: boolean; labour_expense_account_id?: string | null; labour_absorption_account_id?: string | null;
+    // V235 : modèle de temps de la disponibilité, approbation du planning figé.
+    availability_basis?: AvailabilityBasis; availability_calendar_id?: string | null; availability_hours_per_day?: number;
+    baseline_approval?: boolean; baseline_second_person?: boolean;
   };
   permissions: Record<string, boolean>;
   locations: MaintenanceLocation[]; references: MaintenanceReference[]; equipment: MaintenanceEquipment[];
@@ -369,8 +374,44 @@ export interface MaintenancePlanning {
   work_centers: { work_center_id: string; code: string; name: string; days: { day: string; capacity: number; load: number }[] }[];
   shutdowns?: MaintenanceShutdown[]; calendars?: MaintenanceCalendar[]; baselines?: MaintenanceBaseline[];
 }
+export type BaselineStatus = "pending" | "approved" | "rejected";
+export const BASELINE_STATUS_LABEL: Record<BaselineStatus, string> = {
+  pending: "En attente d'approbation", approved: "Approuvée", rejected: "Refusée",
+};
 export interface MaintenanceBaseline {
   id: string; name: string; period_from: string; period_to: string; created_by_name: string; created_at: string; orders: number;
+  // V235 : absents d'une réponse V233 (référence alors approuvée d'office).
+  created_by?: string | null; status?: BaselineStatus; decided_by_name?: string | null; decided_at?: string | null;
+  decision_comment?: string | null;
+}
+
+/**
+ * Décision possible sur un planning figé (V235) : en attente, droit « maintenance.approve_baseline », et pas l'auteur
+ * quand la société exige une deuxième personne. La base refait ces contrôles ; l'écran ne fait qu'expliquer.
+ */
+export function baselineDecision(b: MaintenanceBaseline, me: string | undefined, permissions: Record<string, boolean>,
+  secondPerson: boolean): { allowed: boolean; reason: string | null } {
+  if ((b.status ?? "approved") !== "pending") return { allowed: false, reason: null };
+  if (permissions["maintenance.approve_baseline"] !== true) {
+    return { allowed: false, reason: "Le droit « Approuver un planning figé » est requis." };
+  }
+  if (secondPerson && me && b.created_by === me) return { allowed: false, reason: "Vous êtes l'auteur : une autre personne approuve." };
+  return { allowed: true, reason: null };
+}
+
+/** Heures par jour acceptées par la base : plus de 0 et au plus 24 (virgule décimale admise). */
+export function hoursPerDay(value: string): number | null {
+  const n = Number(value.replace(",", "."));
+  return value.trim() !== "" && Number.isFinite(n) && n > 0 && n <= 24 ? n : null;
+}
+
+export type AvailabilityBasis = "continuous" | "calendar";
+/** Libellé du modèle de temps : « Continu (24 h sur 24) » ou « Calendrier PROD, 8 h par jour ouvré ». */
+export function timeModelText(basis: AvailabilityBasis | undefined, calendarCode: string | null | undefined,
+  hoursPerDay: number | null | undefined): string {
+  if ((basis ?? "continuous") === "continuous") return "Continu (24 h sur 24)";
+  const h = `${String(hoursPerDay ?? 24).replace(".", ",")} h`;
+  return calendarCode ? `Calendrier ${calendarCode}, ${h} par jour ouvré` : `${h} par jour, tous les jours`;
 }
 export interface MaintenanceBaselineItem {
   work_order_id: string; number: string; baseline_start: string | null; baseline_end: string | null; baseline_hours: number;
@@ -399,7 +440,9 @@ export interface MaintenanceCostRow extends MaintenanceCosts {
 export interface MaintenanceParetoRow { code: string; label: string; events: number; hours: number; cumulative_pct: number }
 export interface MaintenanceReliability {
   period_hours: number;
+  time_model?: { basis: AvailabilityBasis; calendar_code: string | null; hours_per_day: number };
   equipment: { equipment_id: string; equipment_code: string; equipment_name: string; criticality: string | null; failures: number;
+    operating_hours?: number | null; operating_downtime_hours?: number | null; time_model?: "company" | "equipment";
     downtime_hours: number; mttr_hours: number | null; mtbf_hours: number | null; availability_pct: number | null; risk_score: number | null }[];
   pareto: { cause: MaintenanceParetoRow[]; damage: MaintenanceParetoRow[]; symptom: MaintenanceParetoRow[]; object_part: MaintenanceParetoRow[];
     unqualified: number };
@@ -471,7 +514,7 @@ export interface MaintenanceEquipmentDetail {
   equipment: MaintenanceEquipment & { commissioned_on: string | null; decommissioned_on: string | null; manufacturer_serial: string | null };
   object: { version: number; technical_status: string; commissioned_on: string | null; decommissioned_on: string | null;
     decommission_reason: string | null; class_id: string | null; class_code: string | null; class_name: string | null;
-    is_mobile: boolean } | null;
+    is_mobile: boolean; operating_calendar_id?: string | null; operating_hours_per_day?: number | null } | null;
   characteristics: { characteristic_id: string; code: string; label: string; unit: string | null; data_type: CharacteristicType; value: unknown }[];
   bom?: MaintenanceBomLine[];
   installations: MaintenanceInstallation[];

@@ -304,6 +304,69 @@ class MaintenanceEamCompletIT {
 
   // ─── Outils ───
 
+  @Test
+  @DisplayName("V235 : disponibilité selon le modèle de temps paramétré, approbation paramétrable du planning figé")
+  void modeleDeTempsEtApprobationDuPlanning() throws Exception {
+    LocalDate monday = LocalDate.now().minusWeeks(1).with(java.time.DayOfWeek.MONDAY);
+    JsonNode notification = rpc(planner, "notify", request().put("equipment_id", equipment).put("title", "Arrêt moteur")).path("notification");
+    rpc(planner, "qualify_failure", versioned(notification).put("breakdown", true)
+        .put("breakdown_start", monday + "T08:00:00Z").put("breakdown_end", monday + "T14:00:00Z"));
+    ObjectNode week = JSON.createObjectNode().put("from", monday.toString()).put("to", monday.plusDays(6).toString());
+
+    // Par défaut : temps continu, 168 h sur la semaine, 6 h de panne.
+    JsonNode row = equipmentRow(rpc(planner, "read_reliability", week));
+    assertThat(row.path("operating_hours").decimalValue()).isEqualByComparingTo("168");
+    assertThat(row.path("availability_pct").decimalValue()).isEqualByComparingTo("96.43");
+
+    // Calendrier de la société : lundi à vendredi, 8 h par jour ouvré → 40 h.
+    ArrayNode days = JSON.createArrayNode().add(1).add(2).add(3).add(4).add(5);
+    ObjectNode cal = request().put("code", "PROD").put("name", "Production");
+    cal.set("working_days", days);
+    String calendar = rpc(planner, "save_calendar", cal).path("calendar").path("id").asString();
+    int version = rpc(planner, "read_setup", scope()).path("settings").path("version").asInt();
+    assertRefusal("QG050", () -> rpc(planner, "save_settings", request().put("expected_version", version)
+        .put("availability_basis", "calendar").put("availability_hours_per_day", 25)));
+    JsonNode settings = rpc(planner, "save_settings", request().put("expected_version", version).put("availability_basis", "calendar")
+        .put("availability_calendar_id", calendar).put("availability_hours_per_day", 8).put("baseline_approval", true)).path("settings");
+    assertThat(settings.path("availability_basis").asString()).isEqualTo("calendar");
+    JsonNode reliability = rpc(planner, "read_reliability", week);
+    assertThat(reliability.path("time_model").path("calendar_code").asString()).isEqualTo("PROD");
+    row = equipmentRow(reliability);
+    assertThat(row.path("operating_hours").decimalValue()).isEqualByComparingTo("40");
+    assertThat(row.path("availability_pct").decimalValue()).isEqualByComparingTo("85");
+    assertThat(row.path("time_model").asString()).isEqualTo("company");
+
+    // Équipement à 4 h par jour : 20 h d'ouverture, panne plafonnée à 4 h le lundi.
+    int objectVersion = rpc(planner, "read_equipment_detail", scope().put("id", equipment)).path("object").path("version").asInt();
+    assertRefusal("QG050", () -> rpc(planner, "set_object_time_model", request().put("equipment_id", equipment)
+        .put("expected_version", objectVersion).put("operating_calendar_id", uuid())));
+    rpc(planner, "set_object_time_model", request().put("equipment_id", equipment).put("expected_version", objectVersion)
+        .put("operating_hours_per_day", 4));
+    row = equipmentRow(rpc(planner, "read_reliability", week));
+    assertThat(row.path("operating_hours").decimalValue()).isEqualByComparingTo("20");
+    assertThat(row.path("operating_downtime_hours").decimalValue()).isEqualByComparingTo("4");
+    assertThat(row.path("availability_pct").decimalValue()).isEqualByComparingTo("80");
+    assertThat(row.path("time_model").asString()).isEqualTo("equipment");
+
+    // Planning figé en attente : ni l'auteur, ni un refus sans motif ; l'approbateur décide.
+    JsonNode order = newOrder("Graissage");
+    rpc(planner, "schedule_order", versioned(order).put("planned_start", LocalDate.now().plusDays(3).toString()));
+    String baseline = rpc(planner, "create_baseline", request().put("name", "Semaine").put("period_from", LocalDate.now().toString())
+        .put("period_to", LocalDate.now().plusDays(10).toString())).path("baseline").path("id").asString();
+    assertThat(observe("SELECT status FROM eam_baselines WHERE id='" + baseline + "'")).isEqualTo("pending");
+    assertRefusal("QG050", () -> rpc(planner, "decide_baseline", request().put("id", baseline).put("approve", true)));
+    assertRefusal("QG050", () -> rpc(approver, "decide_baseline", request().put("id", baseline).put("approve", false)));
+    JsonNode decided = rpc(approver, "decide_baseline", request().put("id", baseline).put("approve", true)).path("baseline");
+    assertThat(decided.path("status").asString()).isEqualTo("approved");
+    assertThat(decided.path("decided_by_name").asString()).isEqualTo("Approbateur");
+    assertRefusal("QG050", () -> rpc(approver, "decide_baseline", request().put("id", baseline).put("approve", true)));
+  }
+
+  private JsonNode equipmentRow(JsonNode reliability) {
+    for (JsonNode r : reliability.path("equipment")) if (r.path("equipment_id").asString().equals(equipment)) return r;
+    throw new AssertionError("équipement absent de la fiabilité");
+  }
+
   private ObjectNode taskList(String code, String center) {
     ObjectNode list = request().put("code", code).put("name", "Vidange").put("kind", "generic");
     ObjectNode op = JSON.createObjectNode().put("description", "Vidanger").put("planned_hours", 1).put("work_center_id", center);

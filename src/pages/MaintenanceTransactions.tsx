@@ -22,6 +22,7 @@ import { ExportMenu } from "@/components/ExportMenu";
 import { exportTable, type ExportFormat } from "@/lib/table-export";
 import {
   maintenanceAction, maintenanceErrorMessage, useMaintenanceMutation, useMaintenanceNotifications, useMaintenanceOrder, useMaintenanceOrders,
+  useMaintenanceRun,
 } from "@/hooks/use-maintenance";
 import {
   CONDITION_LABEL, NOTIFICATION_STATUS_LABEL, ORDER_STATUS_LABEL, PRIORITY_LABEL, bulkOrderTargets, orderActions, parsePositive, returnable,
@@ -76,15 +77,19 @@ export default function MaintenanceTransactions() {
 
 function Notifications({ tenantId, setup, onOrder }: { tenantId: string; setup: MaintenanceSetup; onOrder: (id: string) => void }) {
   const list = useMaintenanceNotifications(tenantId);
-  const { run, busy } = useRun(tenantId);
+  const { run, busy: running } = useRun(tenantId);
+  const { run: runWithReply, busy: creatingOrder } = useMaintenanceRun(tenantId);
+  const busy = running || creatingOrder;
   const [creating, setCreating] = useState(false);
   const [rejecting, setRejecting] = useState<MaintenanceNotification | null>(null);
   const [qualifying, setQualifying] = useState<MaintenanceNotification | null>(null);
   const can = (code: string) => setup.permissions[`maintenance.${code}`] === true;
 
   const createOrder = async (n: MaintenanceNotification) => {
-    const mutationOk = await run("create_order", { notification_id: n.id, expected_version: n.version }, "Ordre de travail créé");
-    if (mutationOk) onOrder("");
+    const reply = await runWithReply("create_order", { notification_id: n.id, expected_version: n.version }, "Ordre de travail créé") as
+      { order?: { id?: string } } | null;
+    // L'ordre créé s'ouvre aussitôt : on le prépare dans la foulée.
+    if (reply) onOrder(reply.order?.id ?? "");
   };
 
   return <Card>

@@ -87,7 +87,8 @@ export function MaintenancePlanning({ tenantId, setup, onOpenOrder }: {
             </Table>
           </CardContent>
         </Card>
-        <BaselinesCard tenantId={tenantId} baselines={planning.data.baselines ?? []} from={from} to={to} canPlan={canPlan} busy={busy} run={run} />
+        <BaselinesCard tenantId={tenantId} baselines={planning.data.baselines ?? []} from={from} to={to} canPlan={canPlan} busy={busy} run={run}
+          permissions={setup.permissions} secondPerson={setup.settings.baseline_second_person ?? true} />
         <Card>
           <CardHeader><CardTitle>Charge des postes de travail (heures prévues / capacité)</CardTitle></CardHeader>
           <CardContent className="overflow-x-auto">

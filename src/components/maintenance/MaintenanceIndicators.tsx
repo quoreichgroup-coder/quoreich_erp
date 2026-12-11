@@ -4,7 +4,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { ExportButtons } from "@/components/ExportButtons";
 import { FieldSelect, formatDate, formatHours, formatMoney } from "@/components/maintenance/MaintenanceCommon";
 import { TextField } from "@/components/maintenance/MaintenanceForms";
-import { orNa } from "@/lib/maintenance";
+import { orNa, timeModelText } from "@/lib/maintenance";
 import { useMaintenanceRead } from "@/hooks/use-maintenance";
 import {
   ORDER_STATUS_LABEL, type MaintenanceCostRow, type MaintenancePeriodKpis, type MaintenanceParetoRow, type MaintenanceReliability,
@@ -96,8 +96,12 @@ export function MaintenanceIndicators({ tenantId, canExport }: { tenantId: strin
       <CardHeader><CardTitle>Fiabilité par équipement</CardTitle></CardHeader>
       <CardContent className="overflow-x-auto">
         {reliability.error && <p role="alert" className="text-sm text-destructive">{reliability.error.message}</p>}
+        {reliability.data?.time_model && <p className="mb-2 text-xs text-muted-foreground" data-testid="eam-reliability-time-model">
+          Disponibilité et MTBF rapportés au temps d'ouverture : {timeModelText(reliability.data.time_model.basis,
+            reliability.data.time_model.calendar_code, reliability.data.time_model.hours_per_day)} (« propre » = modèle de l'équipement).</p>}
         <Table>
           <TableHeader><TableRow><TableHead>Équipement</TableHead><TableHead className="text-right">Pannes</TableHead>
+            <TableHead className="text-right">Ouverture</TableHead>
             <TableHead className="text-right">Arrêt</TableHead><TableHead className="text-right">MTTR</TableHead>
             <TableHead className="text-right">MTBF</TableHead><TableHead className="text-right">Disponibilité</TableHead>
             <TableHead className="text-right">Risque</TableHead></TableRow></TableHeader>
@@ -105,13 +109,15 @@ export function MaintenanceIndicators({ tenantId, canExport }: { tenantId: strin
             {(reliability.data?.equipment ?? []).map((e) => <TableRow key={e.equipment_id}>
               <TableCell>{e.equipment_code} — {e.equipment_name}</TableCell>
               <TableCell className="text-right">{e.failures}</TableCell>
+              <TableCell className="text-right">{orNa(e.operating_hours ?? null, formatHours)}
+                {e.time_model === "equipment" && <span className="ml-1 text-xs text-muted-foreground">(propre)</span>}</TableCell>
               <TableCell className="text-right">{formatHours(e.downtime_hours)}</TableCell>
               <TableCell className="text-right">{orNa(e.mttr_hours, formatHours)}</TableCell>
               <TableCell className="text-right">{orNa(e.mtbf_hours, formatHours)}</TableCell>
               <TableCell className="text-right">{orNa(e.availability_pct, pct)}</TableCell>
               <TableCell className="text-right">{e.risk_score ?? "—"}</TableCell>
             </TableRow>)}
-            {reliability.data?.equipment.length === 0 && <TableRow><TableCell colSpan={7} className="text-center text-muted-foreground">
+            {reliability.data?.equipment.length === 0 && <TableRow><TableCell colSpan={8} className="text-center text-muted-foreground">
               Aucun équipement décrit en maintenance.</TableCell></TableRow>}
           </TableBody>
         </Table>
