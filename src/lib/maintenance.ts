@@ -1,5 +1,5 @@
 /**
- * Maintenance (EAM, V230) : types des réponses de public.maintenance(action, données) et règles d'affichage.
+ * Maintenance (EAM, V250) : types des réponses de public.maintenance(action, données) et règles d'affichage.
  * Les contrôles font foi en base ; ce module ne fait que présenter et préparer les requêtes.
  */
 
@@ -13,16 +13,16 @@ export type MaintenanceWriteAction =
   | "save_settings" | "save_location" | "save_object" | "save_reference" | "notify" | "qualify_notification"
   | "reject_notification" | "create_order" | "save_order" | "release_order" | "issue_parts" | "return_parts"
   | "confirm" | "reverse_confirmation" | "close_technical" | "cancel_order"
-  // V231–V234 : postes de travail, préventif, planification, approvisionnement, coûts.
+  // V231–V254 : postes de travail, préventif, planification, approvisionnement, coûts.
   | "save_work_center" | "save_measuring_point" | "record_measurement" | "handle_alert" | "save_plan" | "run_scheduling"
   | "skip_call" | "schedule_order" | "request_purchase" | "financial_close" | "qualify_failure"
-  // V231 : cycle de vie de l'équipement et annulation d'un relevé.
+  // V251 : cycle de vie de l'équipement et annulation d'un relevé.
   | "commission" | "decommission" | "install" | "dismantle" | "cancel_measurement"
-  // V231 / V232 : gammes et contrôles de fin d'intervention.
+  // V251 / V252 : gammes et contrôles de fin d'intervention.
   | "save_task_list" | "release_task_list" | "new_task_list_revision" | "apply_task_list" | "record_checks"
   | "save_class" | "save_characteristic" | "save_shutdown" | "group_shutdown" | "save_calendar" | "create_baseline" | "save_bom" | "save_services" | "save_strategy" | "set_order_analytics"
   | "import_master_data"
-  // V235 : modèle de temps propre à l'équipement, décision sur un planning figé.
+  // V255 : modèle de temps propre à l'équipement, décision sur un planning figé.
   | "set_object_time_model" | "decide_baseline";
 
 /** Valeur d'un champ date-heure local (« 2026-12-10T08:30 ») pour un instant ISO ; vide si absent. */
@@ -47,10 +47,10 @@ export interface MaintenanceSetup {
   tenant_id: string; today: string;
   settings: {
     release_second_person: boolean; version: number;
-    // V232 / V234 : absents d'une réponse V230.
+    // V252 / V254 : absents d'une réponse V250.
     checks_required_for_final?: boolean; default_call_horizon_days?: number; preventive_tolerance_days?: number;
     post_labour_cost?: boolean; labour_expense_account_id?: string | null; labour_absorption_account_id?: string | null;
-    // V235 : modèle de temps de la disponibilité, approbation du planning figé.
+    // V255 : modèle de temps de la disponibilité, approbation du planning figé.
     availability_basis?: AvailabilityBasis; availability_calendar_id?: string | null; availability_hours_per_day?: number;
     baseline_approval?: boolean; baseline_second_person?: boolean;
   };
@@ -64,7 +64,7 @@ export interface MaintenanceNotification {
   description: string | null; priority: MaintenancePriority; status: NotificationStatus; rejection_reason: string | null;
   reported_by_name: string; reported_at: string; observed_at: string; symptom_id: string | null; cause_id: string | null;
   work_order_id: string | null; work_order_number: string | null; version: number;
-  /** V234 : qualification de la défaillance (alimente MTTR, disponibilité et Pareto). */
+  /** V254 : qualification de la défaillance (alimente MTTR, disponibilité et Pareto). */
   damage_id?: string | null; object_part_id?: string | null; breakdown?: boolean;
   breakdown_start?: string | null; breakdown_end?: string | null;
 }
@@ -76,7 +76,7 @@ export interface MaintenanceOrderSummary {
 }
 export interface MaintenanceOperation {
   id: string; seq: number; description: string; planned_hours: number; actual_hours: number;
-  // V231 : opérations venues d'une gamme (instructions, poste de travail, contrôles de fin d'intervention).
+  // V251 : opérations venues d'une gamme (instructions, poste de travail, contrôles de fin d'intervention).
   instructions?: string | null; work_center_id?: string | null; work_center_code?: string | null; checks?: MaintenanceOrderCheck[];
 }
 export interface MaintenanceOrderCheck {
@@ -98,9 +98,9 @@ export interface MaintenanceOrder extends Omit<MaintenanceOrderSummary, "planned
   description: string | null; closing_notes: string | null; equipment_condition: EquipmentCondition | null;
   cancel_reason: string | null; operations: MaintenanceOperation[]; materials: MaintenanceMaterial[];
   confirmations: MaintenanceConfirmation[]; events: MaintenanceEvent[];
-  /** V234 : date de clôture financière ; null tant que l'ordre est ouvert en coûts. */
+  /** V254 : date de clôture financière ; null tant que l'ordre est ouvert en coûts. */
   financially_closed_at?: string | null;
-  /** V233–V234 : planification, demandes d'achat, disponibilité des pièces et coûts. Absent avant V233. */
+  /** V233–V254 : planification, demandes d'achat, disponibilité des pièces et coûts. Absent avant V253. */
   extra?: MaintenanceOrderExtra;
 }
 export interface MaintenanceOrderExtra {
@@ -210,7 +210,7 @@ export function hourVariances(orders: MaintenanceOrderSummary[]) {
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
-// ── V231–V234 : réponses des lectures avancées (seuls les champs affichés sont typés). ──
+// ── V231–V254 : réponses des lectures avancées (seuls les champs affichés sont typés). ──
 
 export interface MaintenanceWorkCenter {
   id: string; code: string; name: string; hours_per_day: number; headcount: number; hourly_rate: number | null; active: boolean; version: number;
@@ -380,13 +380,13 @@ export const BASELINE_STATUS_LABEL: Record<BaselineStatus, string> = {
 };
 export interface MaintenanceBaseline {
   id: string; name: string; period_from: string; period_to: string; created_by_name: string; created_at: string; orders: number;
-  // V235 : absents d'une réponse V233 (référence alors approuvée d'office).
+  // V255 : absents d'une réponse V253 (référence alors approuvée d'office).
   created_by?: string | null; status?: BaselineStatus; decided_by_name?: string | null; decided_at?: string | null;
   decision_comment?: string | null;
 }
 
 /**
- * Décision possible sur un planning figé (V235) : en attente, droit « maintenance.approve_baseline », et pas l'auteur
+ * Décision possible sur un planning figé (V255) : en attente, droit « maintenance.approve_baseline », et pas l'auteur
  * quand la société exige une deuxième personne. La base refait ces contrôles ; l'écran ne fait qu'expliquer.
  */
 export function baselineDecision(b: MaintenanceBaseline, me: string | undefined, permissions: Record<string, boolean>,
@@ -503,7 +503,7 @@ export function codeFromScan(raw: string): string {
   return text;
 }
 
-/** Fiche d'équipement (V231, `read_equipment_detail`). */
+/** Fiche d'équipement (V251, `read_equipment_detail`). */
 export interface MaintenanceInstallation {
   id: string; functional_location_id: string | null; parent_equipment_id: string | null; installed_at: string;
   removed_at: string | null; install_reason: string | null; removal_reason: string | null; installed_by_name: string;

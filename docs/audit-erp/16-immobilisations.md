@@ -1,5 +1,7 @@
 # 16 — Immobilisations : amortissements et cessions (lot F1, V75)
 
+Actualisation du 5 décembre : [V200–V203 — fiabilité, acquisitions et localisations sans ressaisie, suivi individuel et responsive, déployés sur les deux environnements](40-immobilisations-fiabilite-et-acquisitions.md). Les constats ci-dessous restent l'historique du lot V75.
+
 Audit de l'existant du 15 nov. 2026, comparé à SAP, Sage et au SYSCOHADA révisé, puis livraison. Écarts
 traités : **G-11** (fonctions exécutables par tout utilisateur sur la société passée en paramètre) et **G-20**
 (amortissements et cessions impossibles). Étape 5 de la priorité P1 de la feuille de route (09).
@@ -41,7 +43,11 @@ Aucune immobilisation n'existait (copie réelle et nuage).
 
 **V76** : un compte de référence « mixte » porte ses types admis (`allowed_types`) ; la classe 8 SYSCOHADA (HAO) admet charges et produits, la classe 1 capitaux propres et dettes. Le contrôle du plan ne signale plus à tort le regroupement « 8 ».
 
-## 4. Restant
+## 4. Compléments V200–V203 déployés
 
-* Création de la fiche depuis une ligne de facture fournisseur (compte 2x) ; amortissements dérogatoires et fiscaux.
-* Écrans encore partiellement fictifs du module (Contrôle, Rapports).
+* Création depuis une ligne de facture fournisseur comptabilisée, reprise des libellé/coût/date et paramètres de catégorie, code automatique et trace de la source.
+* Lectures réelles et propres à la société pour Contrôle, Rapports, registre et plans ; relation de cession validée pour les deux modes d'accès.
+* Comptes éligibles et diagnostic des familles absentes ; réutilisation des localisations existantes et entrepôts, garde des équipements suivis dans le matériel ; suivi individuel mensuel/annuel civil et fiches responsive.
+* Sauvegardes, répétition et déploiement sur site et Supabase vérifiés le 5 décembre. Détails et limites de recette : [audit 40](40-immobilisations-fiabilite-et-acquisitions.md).
+
+Restent hors périmètre livré : amortissements dérogatoires et fiscaux ; nouvelle fréquence de comptabilisation annuelle (la synthèse annuelle actuelle concerne la consultation).

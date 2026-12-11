@@ -288,7 +288,7 @@ function LocationDialog({ setup, location, busy, onClose, onSubmit }: {
   </Dialog>;
 }
 
-/** Postes de travail (V231) : capacité journalière et taux horaire, qui valorise la main-d'œuvre des ordres. */
+/** Postes de travail (V251) : capacité journalière et taux horaire, qui valorise la main-d'œuvre des ordres. */
 function WorkCentersTab({ tenantId, setup }: { tenantId: string; setup: MaintenanceSetup }) {
   const data = useMaintenanceRead<MaintenanceEngineering>(tenantId, "read_engineering");
   const { run, busy } = useMaintenanceRun(tenantId);

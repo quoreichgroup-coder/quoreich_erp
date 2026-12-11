@@ -2,12 +2,12 @@ import { test, expect, type Page } from "@playwright/test";
 import { identifiants, RUN, SUR_SITE, surveiller, verifierSocieteE2E } from "./outils";
 
 /*
- * Maintenance V233 (module « en développement ») : un ordre qui exige l'arrêt de l'équipement crée un conflit tant qu'il
+ * Maintenance V253 (module « en développement ») : un ordre qui exige l'arrêt de l'équipement crée un conflit tant qu'il
  * n'est pas rattaché ; il est regroupé dans une fenêtre d'arrêt planifiée, puis détaché quand l'arrêt est annulé.
- * Parcours sur site seulement (V233 n'est pas déployée dans le nuage).
+ * Parcours sur site seulement (V253 n'est pas déployée dans le nuage).
  */
 test.skip(!identifiants(), "identifiants du compte de test absents");
-test.skip(!SUR_SITE, "V233 n'est pas déployée dans le nuage : parcours sur site seulement");
+test.skip(!SUR_SITE, "V253 n'est pas déployée dans le nuage : parcours sur site seulement");
 
 const toast = (page: Page, text: string | RegExp) => page.locator("[data-sonner-toast]").filter({ hasText: text });
 const jour = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };

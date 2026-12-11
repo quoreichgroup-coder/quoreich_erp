@@ -11,7 +11,7 @@ import { CYCLE_UNIT_LABEL, parseAmount, type CycleUnit, type MaintenanceStrategy
 import { formatNumber } from "@/lib/locale-format";
 
 /**
- * Stratégies de maintenance (V232) : une unité (jour, semaine, mois ou compteur) et des packages (A tous les 3 mois,
+ * Stratégies de maintenance (V252) : une unité (jour, semaine, mois ou compteur) et des packages (A tous les 3 mois,
  * B tous les 12…). Un plan qui cite la stratégie reçoit ses packages comme cycles ; code et unité ne changent plus.
  */
 export function StrategiesCard({ strategies, canEdit, busy, onSave }: {

@@ -2,13 +2,13 @@ import { test, expect, type Page } from "@playwright/test";
 import { identifiants, RUN, SUR_SITE, surveiller, verifierSocieteE2E } from "./outils";
 
 /*
- * Maintenance V231 (module « en développement ») : import en masse des emplacements et des équipements.
+ * Maintenance V251 (module « en développement ») : import en masse des emplacements et des équipements.
  * Un import avec un équipement inconnu est refusé en entier (l'emplacement du même fichier n'est pas créé) ;
  * le même fichier corrigé crée les emplacements et décrit l'équipement.
- * Parcours sur site seulement (V231–V234 ne sont pas déployées dans le nuage).
+ * Parcours sur site seulement (V231–V254 ne sont pas déployées dans le nuage).
  */
 test.skip(!identifiants(), "identifiants du compte de test absents");
-test.skip(!SUR_SITE, "V231–V234 ne sont pas déployées dans le nuage : parcours sur site seulement");
+test.skip(!SUR_SITE, "V231–V254 ne sont pas déployées dans le nuage : parcours sur site seulement");
 
 const toast = (page: Page, text: string | RegExp) => page.locator("[data-sonner-toast]").filter({ hasText: text });
 const csv = (name: string, lines: string[]) => ({ name, mimeType: "text/csv", buffer: Buffer.from(lines.join("\r\n"), "utf-8") });

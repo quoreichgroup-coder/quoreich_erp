@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 import tools.jackson.databind.JsonNode;
 
 /**
- * Maintenance (EAM, V230) : un seul point d'entrée en base, {@code public.maintenance(_action, _data)}, qui contrôle
+ * Maintenance (EAM, V250) : un seul point d'entrée en base, {@code public.maintenance(_action, _data)}, qui contrôle
  * module, droits, société, version et idempotence. L'API ne fait que le relayer, comme le nuage (rpc PostgREST).
  */
 @RestController

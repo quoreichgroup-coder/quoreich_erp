@@ -6,7 +6,7 @@ export type AttachmentDocType =
   | "purchase_requisition" | "purchase_order" | "goods_receipt" | "ap_invoice" | "ap_credit_note" | "supplier_return" | "import_file"
   | "supplier" | "customer" | "quotation" | "sales_order" | "delivery_note" | "ar_invoice" | "ar_credit_note" | "customer_return"
   | "payment" | "bank_statement" | "journal_entry" | "asset" | "project" | "employee" | "employee_movement"
-  // V231 : documents techniques de maintenance (lecture et dépôt réservés au module Maintenance et à ses droits).
+  // V251 : documents techniques de maintenance (lecture et dépôt réservés au module Maintenance et à ses droits).
   | "eam_equipment" | "eam_notification" | "eam_work_order" | "eam_task_list";
 
 export const DOC_TYPE_LABELS: Record<AttachmentDocType, string> = {

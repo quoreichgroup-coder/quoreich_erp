@@ -14,6 +14,7 @@ import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
 
 /** Requêtes RH/Paie on-premise. Les contrôles de société et d'action restent dans PostgreSQL. */
 @Repository
@@ -98,6 +99,33 @@ public class HrQuery {
     }
   }
 
+  /** V217 : simuler une mise à jour d'identité, avec empreinte tenant et compte rendu consommable une fois. */
+  @Transactional
+  @SuppressWarnings("unchecked")
+  public Map<String, Object> simulateEmployeeUpdates(List<Map<String, Object>> rows, String fileName) {
+    try {
+      String result = jdbc.queryForObject("SELECT public.simulate_hr_employee_updates(?::jsonb, ?)::text", String.class,
+          JSON.writeValueAsString(rows), fileName);
+      return JSON.readValue(result, Map.class);
+    } catch (Exception e) {
+      if (e instanceof RuntimeException runtime) throw runtime;
+      throw new IllegalArgumentException("Simulation de mise à jour RH invalide", e);
+    }
+  }
+
+  @Transactional
+  @SuppressWarnings("unchecked")
+  public Map<String, Object> importEmployeeUpdates(List<Map<String, Object>> rows, UUID simulationId) {
+    try {
+      String result = jdbc.queryForObject("SELECT public.import_hr_employee_updates(?::jsonb, ?)::text", String.class,
+          JSON.writeValueAsString(rows), simulationId);
+      return JSON.readValue(result, Map.class);
+    } catch (Exception e) {
+      if (e instanceof RuntimeException runtime) throw runtime;
+      throw new IllegalArgumentException("Mise à jour des salariés invalide", e);
+    }
+  }
+
   /** RLS : la société de l'appelant et un droit RH de consultation ou de gestion des salariés. */
   @Transactional(readOnly = true)
   @SuppressWarnings("unchecked")
@@ -175,12 +203,14 @@ public class HrQuery {
   /** V184 : déclaration sociale et fiscale d'une période AAAA-MM. */
   @Transactional(readOnly = true)
   public String payrollDeclaration(String period) {
+    requirePermission("view_sensitive");
     return jdbc.queryForObject("SELECT public.payroll_declaration(?)::text", String.class, period);
   }
 
   /** V183 : solde du net à payer par salarié à une date. */
   @Transactional(readOnly = true)
   public String payrollEmployeePayableBalances(java.time.LocalDate asOf) {
+    requirePermission("view_sensitive");
     return jdbc.queryForObject("SELECT COALESCE(jsonb_agg(to_jsonb(b)), '[]'::jsonb)::text FROM public.payroll_employee_payable_balances(?) b",
         String.class, asOf == null ? null : java.sql.Date.valueOf(asOf));
   }
@@ -195,12 +225,14 @@ public class HrQuery {
   /** V181 : cumuls de l'année civile du salarié jusqu'à la période du cycle (cycles approuvés / comptabilisés + ce cycle). */
   @Transactional(readOnly = true)
   public String payrollEmployeeYearToDate(UUID runId, UUID employeeId) {
+    requirePermission("view_sensitive");
     return jdbc.queryForObject("SELECT public.payroll_employee_year_to_date(?, ?)::text", String.class, runId, employeeId);
   }
 
   /** V179 : modifications d'une rubrique, champ par champ, la plus récente d'abord (RLS : société et droit paie). */
   @Transactional(readOnly = true)
   public String payrollComponentHistory(UUID componentId) {
+    requirePermission("view_sensitive");
     return jdbc.queryForObject("""
         SELECT COALESCE(jsonb_agg(to_jsonb(h) ORDER BY h.seq DESC), '[]'::jsonb)::text
           FROM public.hr_payroll_component_history h WHERE h.component_id = ?""", String.class, componentId);
@@ -233,6 +265,24 @@ public class HrQuery {
     }
   }
 
+  @Transactional(readOnly = true)
+  public JsonNode payrollTemplates() {
+    try { return JSON.readTree(jdbc.queryForObject("SELECT public.list_hr_payroll_templates()::text", String.class)); }
+    catch (Exception e) { throw new IllegalStateException("Lecture des modèles de paie impossible", e); }
+  }
+
+  @Transactional
+  public JsonNode savePayrollTemplate(Map<String, Object> input) {
+    try { return JSON.readTree(jdbc.queryForObject("SELECT public.save_hr_payroll_template(?::jsonb)::text", String.class, JSON.writeValueAsString(input))); }
+    catch (Exception e) { if (e instanceof RuntimeException runtime) throw runtime; throw new IllegalArgumentException("Modèle de paie invalide", e); }
+  }
+
+  @Transactional
+  public JsonNode preparePayrollTemplate(UUID templateId, Map<String, Object> input, boolean confirm) {
+    try { return JSON.readTree(jdbc.queryForObject("SELECT public.prepare_hr_payroll_template(?, ?::jsonb, ?)::text", String.class, templateId, JSON.writeValueAsString(input), confirm)); }
+    catch (Exception e) { if (e instanceof RuntimeException runtime) throw runtime; throw new IllegalArgumentException("Application de modèle invalide", e); }
+  }
+
   @Transactional
   public UUID createEmployeeMovement(UUID employeeId, Map<String, Object> input) {
     try {
@@ -262,7 +312,7 @@ public class HrQuery {
         "SELECT tenant_id, country_code, currency_code, employee_contribution_pct, employee_contribution_cap,"
             + " employer_contribution_pct, employer_contribution_cap, income_tax_bands::text AS income_tax_bands, rules_effective_from,"
             + " rules_reference, rules_validated_at, rules_validated_by, proration_method, ytd_start_month"
-            + " FROM public.hr_payroll_settings WHERE tenant_id = public.get_user_tenant_id(auth.uid())", ROW);
+            + " FROM jsonb_populate_record(NULL::public.hr_payroll_settings, public.get_hr_payroll_settings()) WHERE tenant_id = public.get_user_tenant_id(auth.uid())", ROW);
     return rows.isEmpty() ? Map.of() : rows.getFirst();
   }
 
@@ -306,7 +356,7 @@ public class HrQuery {
         + " approved_at, executed_at, notes, payroll_country_code, payroll_currency_code,"
         + " payroll_rules_snapshot::text AS payroll_rules_snapshot, created_at, updated_at,"
         + " run_kind, regularizes_run_id, journal_entry_id, reversed_at, reversed_by, reversal_reason, reversal_entry_id"
-        + " FROM public.payroll_runs ORDER BY pay_date DESC, id", ROW);
+        + " FROM jsonb_populate_recordset(NULL::public.payroll_runs, public.list_payroll_runs()) ORDER BY pay_date DESC, id", ROW);
   }
 
   /** V151 — contrepassation d'un cycle comptabilisé ; renvoie l'écriture de contrepassation. */
@@ -328,9 +378,9 @@ public class HrQuery {
     if (from == null || to == null || !from.matches("\\d{4}-\\d{2}") || !to.matches("\\d{4}-\\d{2}") || from.compareTo(to) > 0) {
       throw new HrRefusal(org.springframework.http.HttpStatus.BAD_REQUEST, "Période de rapport invalide");
     }
-    return jdbc.query("SELECT tenant_id, period, status, matricule, department, gross, net"
-        + " FROM public.payroll_register_view WHERE status = 'posted' AND period BETWEEN ? AND ?"
-        + " ORDER BY period, matricule", ROW, from, to);
+    return jdbc.query("SELECT * FROM jsonb_to_recordset(public.list_payroll_register(?, ?))"
+        + " AS r(tenant_id uuid, period text, status text, matricule text, department text, gross numeric, net numeric)",
+        ROW, from, to);
   }
 
   @Transactional
@@ -341,14 +391,15 @@ public class HrQuery {
   @Transactional(readOnly = true)
   public List<Map<String, Object>> payrollLines(UUID runId) {
     requirePermission("view_payroll");
-    return jdbc.query("SELECT l.id, l.tenant_id, l.run_id, l.employee_id, l.gross, l.deductions, l.taxes,"
-        + " l.net, l.employer_charges, l.department_snapshot,"
-        + " jsonb_build_object('matricule', e.matricule, 'first_name', e.first_name, 'last_name', e.last_name,"
-        + " 'job_title', COALESCE(jt.job_title, e.job_title), 'hire_date', e.hire_date)::text AS employee"
-        + " FROM public.payroll_lines l JOIN public.employees e ON e.id = l.employee_id"
-        // V185 : emploi en vigueur à la fin de la période (mouvements RH approuvés), pas la valeur du jour.
-        + " LEFT JOIN public.payroll_run_job_titles(?) jt ON jt.employee_id = l.employee_id"
-        + " WHERE l.run_id = ? ORDER BY l.id", ROW, runId, runId);
+    // PostgreSQL keeps the exact numeric values and the V185 effective job title in both adapters.
+    return jdbc.query("SELECT * FROM jsonb_to_recordset(public.list_payroll_lines(?))"
+        + " AS l(id uuid, tenant_id uuid, run_id uuid, employee_id uuid, gross numeric, deductions numeric,"
+        + " taxes numeric, net numeric, employer_charges numeric, department_snapshot text, employee jsonb)", ROW, runId);
+  }
+
+  @Transactional(readOnly = true)
+  public Object payrollPostingPreview(UUID runId) {
+    return jsonResult("SELECT public.preview_payroll_posting(?)::text", runId);
   }
 
   @Transactional
@@ -369,9 +420,11 @@ public class HrQuery {
   @Transactional(readOnly = true)
   public List<Map<String, Object>> payrollRunVariables(UUID runId) {
     requirePermission("view_payroll");
-    return jdbc.query("SELECT id, tenant_id, run_id, employee_id, component_id, source_key, amount, reason,"
-        + " status, created_by, created_at, decided_by, decided_at, decision_reason"
-        + " FROM public.payroll_run_variables WHERE run_id = ? ORDER BY created_at, id", ROW, runId);
+    return jdbc.query("SELECT v.id, v.tenant_id, v.run_id, v.employee_id, v.component_id, v.source_key,"
+        + " to_jsonb(v)->>'value_kind' AS value_kind, v.amount, v.reason, v.status, v.created_by, v.created_at,"
+        + " v.decided_by, v.decided_at, v.decision_reason"
+        + " FROM jsonb_populate_recordset(NULL::public.payroll_run_variables, public.list_payroll_run_variables(?)) v"
+        + " ORDER BY v.created_at, v.id", ROW, runId);
   }
 
   @Transactional
@@ -404,6 +457,7 @@ public class HrQuery {
 
   @Transactional(readOnly = true)
   public List<Map<String, Object>> payrollRunPrechecks(UUID runId) {
+    requirePermission("view_sensitive");
     requirePermission("view_payroll");
     return jdbc.query("SELECT id, tenant_id, run_id, passed, findings::text AS findings, checked_by, checked_at"
         + " FROM public.payroll_run_prechecks WHERE run_id = ? ORDER BY checked_at DESC, id DESC", ROW, runId);
@@ -512,6 +566,62 @@ public class HrQuery {
     return jsonResult("SELECT public.payroll_run_payment_status(?)::text", runId);
   }
 
+  /** V219 — registre d'avances sur salaire, séparé des avances sur frais. */
+  @Transactional(readOnly = true)
+  public Object payrollSalaryAdvances() {
+    return jsonResult("SELECT public.payroll_salary_advance_list()::text");
+  }
+
+  @Transactional(readOnly = true)
+  public Object payrollSalaryAdvanceSettings() {
+    return jsonResult("SELECT public.get_payroll_salary_advance_settings()::text");
+  }
+
+  @Transactional
+  public Object setPayrollSalaryAdvanceComponent(UUID componentId) {
+    return jsonResult("SELECT public.set_payroll_salary_advance_component(?)::text", componentId);
+  }
+
+  @Transactional
+  public UUID requestPayrollSalaryAdvance(Map<String, Object> input) {
+    return jdbc.queryForObject("SELECT public.request_payroll_salary_advance(?::uuid,?::numeric,?)", UUID.class,
+        input.get("employee_id"), input.get("amount"), input.get("purpose"));
+  }
+
+  @Transactional
+  public String decidePayrollSalaryAdvance(UUID id, boolean approve, String reason) {
+    return jdbc.queryForObject("SELECT public.decide_payroll_salary_advance(?,?,?)", String.class,id,approve,reason);
+  }
+
+  @Transactional
+  public String cancelPayrollSalaryAdvance(UUID id, String reason) {
+    return jdbc.queryForObject("SELECT public.cancel_payroll_salary_advance(?,?)", String.class,id,reason);
+  }
+
+  @Transactional
+  public UUID payPayrollSalaryAdvance(UUID id, Map<String, Object> input) {
+    return jdbc.queryForObject("SELECT public.payroll_salary_advance_pay(?,?::date,?,?::uuid,?)", UUID.class,id,
+        input.get("payment_date"),input.getOrDefault("payment_method","bank_transfer"),
+        input.get("treasury_account_id"),input.get("reference"));
+  }
+
+  @Transactional
+  public Object setPayrollSalaryAdvanceLimit(Object maxPctOfBase) {
+    return jsonResult("SELECT public.set_payroll_salary_advance_limit(?::numeric)::text", maxPctOfBase);
+  }
+
+  @Transactional
+  public UUID reversePayrollSalaryAdvance(UUID id, Map<String, Object> input) {
+    return jdbc.queryForObject("SELECT public.reverse_payroll_salary_advance(?,?,COALESCE(?::date,CURRENT_DATE))", UUID.class,
+        id, input.get("reason"), input.get("reversal_date"));
+  }
+
+  @Transactional
+  public UUID proposePayrollSalaryAdvanceRecovery(UUID advanceId, UUID runId, Map<String, Object> input) {
+    return jdbc.queryForObject("SELECT public.propose_payroll_salary_advance_recovery(?,?,?::numeric,?)", UUID.class,
+        advanceId,runId,input.get("amount"),input.get("reason"));
+  }
+
   /** V153 — calendrier des jours fériés de la société. */
   @Transactional(readOnly = true)
   public Object publicHolidays(Integer year) {
@@ -602,6 +712,7 @@ public class HrQuery {
   /** V149 — versions datées des règles légales de paie (cotisations comprises). */
   @Transactional(readOnly = true)
   public Object payrollRuleVersions() {
+    requirePermission("view_sensitive");
     String result = jdbc.queryForObject("SELECT public.list_payroll_rule_versions()::text", String.class);
     try {
       return JSON.readTree(result == null ? "[]" : result);
@@ -612,7 +723,7 @@ public class HrQuery {
 
   @Transactional
   public UUID savePayrollRuleVersion(Map<String, Object> input) {
-    return jdbc.queryForObject("SELECT public.save_payroll_rule_version(?::jsonb)", UUID.class, json(input));
+    return jdbc.queryForObject("SELECT public.save_payroll_rule_version_with_source(?::jsonb)", UUID.class, json(input));
   }
 
   @Transactional
@@ -632,6 +743,7 @@ public class HrQuery {
 
   @Transactional(readOnly = true)
   public Map<String, Object> payrollRunAudit(UUID runId, String eventType, int page, int pageSize) {
+    requirePermission("view_sensitive");
     requirePermission("audit_payroll");
     int safePage = Math.max(1, page);
     int safeSize = Math.min(100, Math.max(1, pageSize));
@@ -701,8 +813,25 @@ public class HrQuery {
           value = json;
         }
       }
+      // SQL DATE is a calendar date, not a timestamp at UTC midnight.
+      if (value instanceof java.sql.Date date) value = date.toLocalDate().toString();
       values.put(label, value);
     }
     return values;
+  }
+
+  @Transactional(readOnly = true)
+  public Object employeeContracts(UUID employeeId) {
+    return jsonResult("SELECT public.list_hr_employee_contracts(?)::text",employeeId);
+  }
+  @Transactional
+  public UUID recordEmployeeContract(Map<String,Object> input) {
+    return jdbc.queryForObject("SELECT public.record_hr_employee_contract(?::jsonb)",UUID.class,json(input));
+  }
+  @Transactional(readOnly = true)
+  public Object contractSettings() { return jsonResult("SELECT public.get_hr_contract_settings()::text"); }
+  @Transactional
+  public Object saveContractSettings(Integer days) {
+    return jsonResult("SELECT public.set_hr_contract_reminder_days(?)::text",days);
   }
 }

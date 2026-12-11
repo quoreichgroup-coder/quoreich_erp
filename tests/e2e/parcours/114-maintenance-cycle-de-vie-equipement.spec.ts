@@ -2,12 +2,12 @@ import { test, expect, type Locator, type Page } from "@playwright/test";
 import { identifiants, RUN, SUR_SITE, surveiller, verifierSocieteE2E } from "./outils";
 
 /*
- * Maintenance V231 (module « en développement ») : fiche équipement et cycle de vie — prévu → mise en service →
+ * Maintenance V251 (module « en développement ») : fiche équipement et cycle de vie — prévu → mise en service →
  * installation sur un emplacement → démontage → déclassement — puis historique des relevés et annulation du dernier.
- * V231 n'est pas déployée dans le nuage : parcours sur site seulement. Le module est activé par le parcours 111 ou 113.
+ * V251 n'est pas déployée dans le nuage : parcours sur site seulement. Le module est activé par le parcours 111 ou 113.
  */
 test.skip(!identifiants(), "identifiants du compte de test absents");
-test.skip(!SUR_SITE, "V231 n'est pas déployée dans le nuage : parcours sur site seulement");
+test.skip(!SUR_SITE, "V251 n'est pas déployée dans le nuage : parcours sur site seulement");
 
 const toast = (page: Page, text: string | RegExp) => page.locator("[data-sonner-toast]").filter({ hasText: text });
 

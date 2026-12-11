@@ -19,7 +19,7 @@ import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * V231–V234 — périmètre EAM P0 : objets et cycle de vie, gammes, préventif et conditionnel, planification, arrêts,
+ * V231–V254 — périmètre EAM P0 : objets et cycle de vie, gammes, préventif et conditionnel, planification, arrêts,
  * approvisionnement, coûts, clôture financière, fiabilité et indicateurs.
  */
 class MaintenanceEamCompletIT {
@@ -305,7 +305,7 @@ class MaintenanceEamCompletIT {
   // ─── Outils ───
 
   @Test
-  @DisplayName("V235 : disponibilité selon le modèle de temps paramétré, approbation paramétrable du planning figé")
+  @DisplayName("V255 : disponibilité selon le modèle de temps paramétré, approbation paramétrable du planning figé")
   void modeleDeTempsEtApprobationDuPlanning() throws Exception {
     LocalDate monday = LocalDate.now().minusWeeks(1).with(java.time.DayOfWeek.MONDAY);
     JsonNode notification = rpc(planner, "notify", request().put("equipment_id", equipment).put("title", "Arrêt moteur")).path("notification");

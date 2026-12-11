@@ -7,7 +7,7 @@ import { useAnalyticsSetup } from "@/hooks/use-analytics-setup";
 import { parseAmount, type MaintenanceBomLine, type MaintenanceOrderService, type MaintenanceSetup } from "@/lib/maintenance";
 
 /**
- * Prestations externes d'un ordre (V233) : description, fournisseur facultatif, quantité, coût unitaire estimé. Une
+ * Prestations externes d'un ordre (V253) : description, fournisseur facultatif, quantité, coût unitaire estimé. Une
  * prestation déjà demandée à l'achat est figée par la base (elle est renvoyée telle quelle et ne peut pas être retirée).
  */
 export function ServicesDialog({ services, busy, onClose, onSubmit }: {
@@ -38,7 +38,7 @@ export function ServicesDialog({ services, busy, onClose, onSubmit }: {
   </FormDialog>;
 }
 
-/** Nomenclature d'un équipement (V231) : pièces de rechange et quantités montées ; la liste enregistrée remplace l'ancienne. */
+/** Nomenclature d'un équipement (V251) : pièces de rechange et quantités montées ; la liste enregistrée remplace l'ancienne. */
 export function BomDialog({ setup, lines, busy, onClose, onSubmit }: {
   setup: MaintenanceSetup; lines: MaintenanceBomLine[]; busy: boolean; onClose: () => void; onSubmit: (d: Record<string, unknown>) => void;
 }) {
@@ -61,7 +61,7 @@ export function BomDialog({ setup, lines, busy, onClose, onSubmit }: {
 }
 
 /**
- * Section analytique d'un ordre (V234) : une valeur active, sur n'importe quel axe ; vide = aucune. La clôture
+ * Section analytique d'un ordre (V254) : une valeur active, sur n'importe quel axe ; vide = aucune. La clôture
  * financière impute la main-d'œuvre sur cette section.
  */
 export function OrderAnalyticsDialog({ current, busy, onClose, onSubmit }: {

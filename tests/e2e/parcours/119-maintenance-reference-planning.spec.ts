@@ -2,12 +2,12 @@ import { test, expect, type Page } from "@playwright/test";
 import { identifiants, RUN, SUR_SITE, surveiller, verifierSocieteE2E } from "./outils";
 
 /*
- * Maintenance V233 (module « en développement ») : référence de planning figée, ordre replanifié avec un motif, puis
+ * Maintenance V253 (module « en développement ») : référence de planning figée, ordre replanifié avec un motif, puis
  * comparaison (écart de +3 jours sur l'ordre, ordre ajouté après la référence).
- * Parcours sur site seulement (V233 n'est pas déployée dans le nuage).
+ * Parcours sur site seulement (V253 n'est pas déployée dans le nuage).
  */
 test.skip(!identifiants(), "identifiants du compte de test absents");
-test.skip(!SUR_SITE, "V233 n'est pas déployée dans le nuage : parcours sur site seulement");
+test.skip(!SUR_SITE, "V253 n'est pas déployée dans le nuage : parcours sur site seulement");
 
 const toast = (page: Page, text: string | RegExp) => page.locator("[data-sonner-toast]").filter({ hasText: text });
 const jour = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };

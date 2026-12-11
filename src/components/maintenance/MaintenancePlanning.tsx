@@ -21,7 +21,7 @@ const iso = (d: Date) => d.toISOString().slice(0, 10);
 const addDays = (s: string, n: number) => { const d = new Date(`${s}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return iso(d); };
 
 /**
- * Planification (V233) : carnet d'ordres ouverts, charge par poste de travail et conflits calculés par la base sur la
+ * Planification (V253) : carnet d'ordres ouverts, charge par poste de travail et conflits calculés par la base sur la
  * fenêtre choisie. Replanifier une date déjà fixée exige un motif de report (référence « Motif de report »).
  */
 export function MaintenancePlanning({ tenantId, setup, onOpenOrder }: {

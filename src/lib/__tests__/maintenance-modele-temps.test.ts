@@ -6,7 +6,7 @@ const base: MaintenanceBaseline = {
   orders: 2, created_by: "u-auteur", status: "pending",
 };
 
-describe("maintenance V235 : modèle de temps et approbation du planning figé", () => {
+describe("maintenance V255 : modèle de temps et approbation du planning figé", () => {
   it("décrit le modèle de temps sans inventer de calendrier", () => {
     expect(timeModelText(undefined, null, null)).toBe("Continu (24 h sur 24)");
     expect(timeModelText("continuous", "PROD", 8)).toBe("Continu (24 h sur 24)");
@@ -31,7 +31,7 @@ describe("maintenance V235 : modèle de temps et approbation du planning figé",
     expect(baselineDecision(base, "u-auteur", right, false).allowed).toBe(true);
     expect(baselineDecision(base, "u-autre", {}, true).reason).toContain("Approuver un planning figé");
     expect(baselineDecision({ ...base, status: "approved" }, "u-autre", right, true)).toEqual({ allowed: false, reason: null });
-    // Réponse V233 sans statut : référence approuvée d'office.
+    // Réponse V253 sans statut : référence approuvée d'office.
     expect(baselineDecision({ ...base, status: undefined }, "u-autre", right, true).allowed).toBe(false);
   });
 });

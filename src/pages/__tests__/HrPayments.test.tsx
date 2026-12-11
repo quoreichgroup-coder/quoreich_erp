@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, renderHook, screen, waitFor, act } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 
-const mocks = vi.hoisted(() => ({ rpc: vi.fn(), batches: [] as unknown[] }));
+const mocks = vi.hoisted(() => ({ rpc: vi.fn(), batches: [] as unknown[], advances: [] as unknown[], userId: "u1", permissions: ["hr.payroll_payment"] as string[] }));
 
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
@@ -13,10 +13,14 @@ vi.mock("@/integrations/supabase/client", () => ({
       columns: [{ header: "RIB", field: "bank_account" }, { header: "Montant", field: "amount" }] }], error: null }) }) }) }),
   },
 }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: mocks.userId } }) }));
 vi.mock("@/hooks/use-tenant", () => ({ useTenantId: () => ({ data: "tenant-1" }) }));
-vi.mock("@/hooks/use-my-access", () => ({ useMyAccess: () => ({ data: { permissions: ["hr.payroll_payment"] } }) }));
+vi.mock("@/hooks/use-my-access", () => ({ useMyAccess: () => ({ data: { permissions: mocks.permissions } }) }));
 vi.mock("@/hooks/use-hr-data", () => ({
-  usePayrollRuns: () => ({ data: [{ id: "run1", period: "2041-01", status: "posted", net_total: 135000, payroll_currency_code: "XOF" }] }),
+  useEmployees: () => ({ data: [{ id: "emp1", matricule: "M1", first_name: "Awa", last_name: "Test", status: "active" }] }),
+  useHrPayrollSettings: () => ({ data: { currency_code: "XOF" } }),
+  usePayrollRuns: () => ({ data: [{ id: "run1", period: "2041-01", status: "posted", net_total: 135000, payroll_currency_code: "XOF" },
+    { id: "runDraft", period: "2041-02", status: "draft", net_total: 0, payroll_currency_code: "XOF" }] }),
 }));
 vi.mock("@/hooks/use-treasury-accounts", () => ({
   useTreasuryAccounts: () => ({ data: [{ id: "b1", name: "Banque paie", currency: "XOF", account_type: "bank", is_active: true },
@@ -27,7 +31,7 @@ vi.mock("@/components/TransactionTabsBar", () => ({ TransactionTabsBar: () => nu
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 import HrPayments from "@/pages/HrPayments";
-import { encodePaymentFile } from "@/hooks/use-hr-payments";
+import { usePayrollSalaryAdvances, useProposePayrollSalaryAdvanceRecovery, encodePaymentFile } from "@/hooks/use-hr-payments";
 
 const sent = {
   id: "lot1", batch_number: "VIR-2041-01-01", run_id: "run1", period: "2041-01", bank_account_id: "b1", bank_account_name: "Banque paie",
@@ -42,7 +46,11 @@ const sent = {
 afterEach(cleanup);
 beforeEach(() => {
   mocks.batches = [sent];
-  mocks.rpc.mockReset().mockImplementation(async (name: string) => ({ data: name === "list_payroll_payment_batches" ? mocks.batches : "id", error: null }));
+  mocks.advances = [];
+  mocks.userId = "u1";
+  mocks.permissions = ["hr.payroll_payment"];
+  mocks.rpc.mockReset().mockImplementation(async (name: string) => ({ data: name === "list_payroll_payment_batches" ? mocks.batches
+    : name === "payroll_salary_advance_list" ? mocks.advances : name === "get_hr_payroll_settings" ? { currency_code: "XOF" } : "id", error: null }));
 });
 
 function renderPage() {
@@ -60,6 +68,19 @@ describe("encodePaymentFile", () => {
 });
 
 describe("HrPayments", () => {
+  it("creates a salary advance request through its own register", async () => {
+    mocks.permissions = ["hr.payroll_payment", "hr.view_sensitive"];
+    renderPage();
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "Avances sur salaire" }), { button: 0, ctrlKey: false });
+    fireEvent.change(await screen.findByLabelText("Salarie"), { target: { value: "emp1" } });
+    fireEvent.change(screen.getByLabelText("Montant demande"), { target: { value: "25000" } });
+    fireEvent.change(screen.getByLabelText("Motif"), { target: { value: "Besoin ponctuel" } });
+    fireEvent.click(screen.getByRole("button", { name: "Creer la demande" }));
+    await waitFor(() => expect(mocks.rpc).toHaveBeenCalledWith("request_payroll_salary_advance", {
+      _employee: "emp1", _amount: 25000, _purpose: "Besoin ponctuel",
+    }));
+  });
+
   it("prepares a batch from a posted cycle with the chosen bank account and file format", async () => {
     renderPage();
     await screen.findByText("VIR-2041-01-01");
@@ -109,5 +130,95 @@ describe("HrPayments", () => {
       _batch_id: "lot1",
       _results: [{ line_id: "l1", status: "paid", reason: undefined }, { line_id: "l2", status: "rejected", reason: "RIB invalide" }],
     })));
+  });
+});
+
+describe("salary advance lifecycle actions", () => {
+  const advance = { id:"adv1", request_number:"AVP-2041-0001", employee_id:"emp1", matricule:"M1",
+    first_name:"Awa", last_name:"Test", purpose:"Besoin ponctuel", amount:100000, remaining_amount:60000, recovered_amount:40000,
+    requested_by:"requester", requested_at:"2041-01-01", journal_entry_id:"entry1" };
+  async function open(status:string,permissions:string[]) {
+    mocks.permissions=permissions;
+    mocks.advances=[{...advance,status}];
+    renderPage();
+    fireEvent.mouseDown(screen.getByRole("tab",{name:"Avances sur salaire"}),{button:0,ctrlKey:false});
+    await screen.findByText(/AVP-2041-0001/);
+  }
+  it("offers approval for pending requests, without payment or recovery",async()=>{
+    await open("pending",["hr.view_sensitive","hr.payroll_payment_approve"]);
+    expect(screen.queryByRole("button",{name:"Payer"})).toBeNull();
+    expect(screen.queryByRole("button",{name:"Proposer la retenue"})).toBeNull();
+    fireEvent.click(screen.getByRole("button",{name:"Approuver"}));
+    await waitFor(()=>expect(mocks.rpc).toHaveBeenCalledWith("decide_payroll_salary_advance",{_advance:"adv1",_approve:true,_reason:null}));
+  });
+  it("requires an explicit treasury account before paying an approved request",async()=>{
+    await open("approved",["hr.view_sensitive","hr.payroll_payment"]);
+    expect(screen.getByRole("button",{name:"Payer"})).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("Compte de tresorerie"),{target:{value:"c1"}});
+    fireEvent.change(screen.getByLabelText("Date de paiement"),{target:{value:"2041-01-31"}});
+    fireEvent.click(screen.getByRole("button",{name:"Payer"}));
+    await waitFor(()=>expect(mocks.rpc).toHaveBeenCalledWith("payroll_salary_advance_pay",{
+      _advance:"adv1",_date:"2041-01-31",_method:"cash",_treasury_account:"c1",_reference:null}));
+  });
+  it("proposes a bounded recovery only in a draft run, preserving the advance reference",async()=>{
+    await open("paid",["hr.view_sensitive","hr.create_payroll_run"]);
+    const run=screen.getByLabelText("Cycle brouillon");
+    expect(run.querySelector('option[value="run1"]')).toBeNull();
+    fireEvent.change(run,{target:{value:"runDraft"}});
+    fireEvent.change(screen.getByLabelText("Retenue proposee"),{target:{value:"60001"}});
+    expect(screen.getByRole("button",{name:"Proposer la retenue"})).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("Retenue proposee"),{target:{value:"40000"}});
+    fireEvent.click(screen.getByRole("button",{name:"Proposer la retenue"}));
+    await waitFor(()=>expect(mocks.rpc).toHaveBeenCalledWith("propose_payroll_salary_advance_recovery",{
+      _advance:"adv1",_run:"runDraft",_amount:40000,_reason:"Recuperation AVP-2041-0001"}));
+  });
+  it("reverses a paid advance with a reason, only before any recovery",async()=>{
+    const prompt=vi.spyOn(window,"prompt").mockReturnValue("Paiement en double");
+    mocks.permissions=["hr.view_sensitive","hr.payroll_payment_approve"];
+    mocks.advances=[{...advance,status:"paid",recovered_amount:0,remaining_amount:advance.amount}];
+    renderPage();
+    fireEvent.mouseDown(screen.getByRole("tab",{name:"Avances sur salaire"}),{button:0,ctrlKey:false});
+    fireEvent.click(await screen.findByRole("button",{name:"Annuler le paiement"}));
+    await waitFor(()=>expect(mocks.rpc).toHaveBeenCalledWith("reverse_payroll_salary_advance",
+      expect.objectContaining({_advance:"adv1",_reason:"Paiement en double"})));
+    prompt.mockRestore();
+  });
+  it("hides the reversal once a payroll deduction targets the advance",async()=>{
+    mocks.permissions=["hr.view_sensitive","hr.payroll_payment_approve"];
+    mocks.advances=[{...advance,status:"paid",recovered_amount:0,remaining_amount:advance.amount-1000}];
+    renderPage();
+    fireEvent.mouseDown(screen.getByRole("tab",{name:"Avances sur salaire"}),{button:0,ctrlKey:false});
+    await screen.findByText(/AVP-2041-0001/);
+    expect(screen.queryByRole("button",{name:"Annuler le paiement"})).toBeNull();
+  });
+  it("keeps a sensitive reader in consultation, including cancellation",async()=>{
+    await open("approved",["hr.view_sensitive"]);
+    for(const name of ["Annuler","Payer","Approuver","Proposer la retenue"])
+      expect(screen.queryByRole("button",{name})).toBeNull();
+  });
+});
+
+describe("salary advance cache boundaries",()=>{
+  it("never reuses another user salary advance cache in the same company",async()=>{
+    mocks.permissions=["hr.view_sensitive"];
+    const client=new QueryClient({defaultOptions:{queries:{retry:false,staleTime:Infinity}}});
+    const wrapper=({children}:{children:React.ReactNode})=><QueryClientProvider client={client}>{children}</QueryClientProvider>;
+    mocks.advances=[{id:"visible-to-u1"}];
+    const first=renderHook(()=>usePayrollSalaryAdvances(),{wrapper});
+    await waitFor(()=>expect(first.result.current.data).toEqual([{id:"visible-to-u1"}]));
+    first.unmount();
+    mocks.userId="u2";mocks.advances=[];
+    const second=renderHook(()=>usePayrollSalaryAdvances(),{wrapper});
+    await waitFor(()=>expect(second.result.current.data).toEqual([]));
+    expect(mocks.rpc.mock.calls.filter(([name])=>name==="payroll_salary_advance_list")).toHaveLength(2);
+  });
+  it("refreshes the run variables after a recovery has been proposed",async()=>{
+    const client=new QueryClient({defaultOptions:{queries:{retry:false}}});
+    const key=["hr-payroll-variables","tenant-1","supabase","u1","runDraft"];
+    client.setQueryData(key,[]);
+    const wrapper=({children}:{children:React.ReactNode})=><QueryClientProvider client={client}>{children}</QueryClientProvider>;
+    const hook=renderHook(()=>useProposePayrollSalaryAdvanceRecovery(),{wrapper});
+    await act(async()=>{await hook.result.current.mutateAsync({advance_id:"adv1",run_id:"runDraft",amount:40000,reason:"test"});});
+    expect(client.getQueryState(key)?.isInvalidated).toBe(true);
   });
 });

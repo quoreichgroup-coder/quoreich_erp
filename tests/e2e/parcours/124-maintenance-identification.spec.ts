@@ -3,13 +3,13 @@ import { test, expect, type Page } from "@playwright/test";
 import { identifiants, RUN, SUR_SITE, surveiller, verifierSocieteE2E } from "./outils";
 
 /*
- * Maintenance V231 (module « en développement ») : identification d'un équipement par son code, comme le ferait une
+ * Maintenance V251 (module « en développement ») : identification d'un équipement par son code, comme le ferait une
  * douchette ou le lien d'une étiquette QR. Code inconnu et équipement non décrit sont expliqués ; le code saisi
  * (casse indifférente) et le lien ?code=… ouvrent la fiche ; la planche d'étiquettes QR se télécharge.
- * Parcours sur site seulement (V231–V234 ne sont pas déployées dans le nuage).
+ * Parcours sur site seulement (V231–V254 ne sont pas déployées dans le nuage).
  */
 test.skip(!identifiants(), "identifiants du compte de test absents");
-test.skip(!SUR_SITE, "V231–V234 ne sont pas déployées dans le nuage : parcours sur site seulement");
+test.skip(!SUR_SITE, "V231–V254 ne sont pas déployées dans le nuage : parcours sur site seulement");
 
 async function nouvelEquipement(page: Page, nom: string) {
   await page.goto("/inventory/transactions?tab=equipment");

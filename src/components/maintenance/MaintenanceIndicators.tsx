@@ -15,7 +15,7 @@ const pct = (n: number) => `${formatNumber(n, { maximumFractionDigits: 1 })} %`;
 const PARETO_LABEL = { damage: "Dommages", cause: "Causes", symptom: "Symptômes", object_part: "Parties d'objet" } as const;
 
 /**
- * Indicateurs, coûts et fiabilité (V234) sur une période. Un indicateur sans donnée s'affiche « Non disponible »,
+ * Indicateurs, coûts et fiabilité (V254) sur une période. Un indicateur sans donnée s'affiche « Non disponible »,
  * jamais 0 : la base rend null quand elle n'a rien pour le calculer.
  */
 export function MaintenanceIndicators({ tenantId, canExport }: { tenantId: string; canExport: boolean }) {

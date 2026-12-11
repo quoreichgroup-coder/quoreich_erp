@@ -77,7 +77,7 @@ export function useMaintenanceEquipment(tenantId: string | undefined, id: string
   });
 }
 
-/** Lecture V231–V234 ; la clé suit l'action et ses paramètres, et toute écriture du module la rafraîchit. */
+/** Lecture V231–V254 ; la clé suit l'action et ses paramètres, et toute écriture du module la rafraîchit. */
 export function useMaintenanceRead<T>(tenantId: string | undefined, action: MaintenanceReadAction, data: Record<string, unknown> = {},
   enabled = true) {
   return useQuery({
