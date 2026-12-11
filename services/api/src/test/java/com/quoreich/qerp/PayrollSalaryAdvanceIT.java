@@ -106,6 +106,66 @@ class PayrollSalaryAdvanceIT {
     assertThat(ownerText("SELECT gl_account_code FROM hr_payroll_components WHERE id='"+COMPONENT+"'")).isEqualTo("4211");
   }
 
+  @Test
+  void capLimitsTheOutstandingAtRequestAndAtPayment() throws Exception {
+    String employee = employee("aaaaaaaa-0262-0000-0000-000000000001", 100000);
+    try {
+      user("SELECT public.set_payroll_salary_advance_limit(30)::text");
+      assertThat(user("SELECT public.get_payroll_salary_advance_settings()->>'max_pct_of_base'")).isEqualTo("30.00");
+      String first = user("SELECT public.request_payroll_salary_advance('" + employee + "',20000,'Loyer')::text");
+      assertThatThrownBy(() -> user("SELECT public.request_payroll_salary_advance('" + employee + "',15000,'Encore')::text"))
+          .as("les demandes en attente comptent dans l'encours").hasMessageContaining("Plafond des avances");
+      user("SELECT public.request_payroll_salary_advance('" + employee + "',10000,'Complément')::text");
+      userAs(APPROVER, "SELECT public.decide_payroll_salary_advance('" + first + "',true,NULL)");
+      user("SELECT public.set_payroll_salary_advance_limit(10)::text");
+      assertThatThrownBy(() -> user("SELECT public.payroll_salary_advance_pay('" + first + "',CURRENT_DATE,'cash','" + CASH + "',NULL)::text"))
+          .as("le plafond est revérifié au paiement").hasMessageContaining("Plafond des avances");
+      user("SELECT public.set_payroll_salary_advance_limit(NULL)::text");
+      user("SELECT public.payroll_salary_advance_pay('" + first + "',CURRENT_DATE,'cash','" + CASH + "',NULL)::text");
+      assertThatThrownBy(() -> user("SELECT public.set_payroll_salary_advance_limit(150)::text")).hasMessageContaining("entre 0 et 100");
+      assertThatThrownBy(() -> userAs(APPROVER, "SELECT public.set_payroll_salary_advance_limit(50)::text")).hasMessageContaining("Droit");
+    } finally {
+      owner("DELETE FROM payroll_salary_advance_limits WHERE tenant_id='" + T + "'");
+    }
+  }
+
+  @Test
+  void aPaymentMadeByMistakeIsReversedOnlyBeforeAnyPayrollDeduction() throws Exception {
+    String employee = employee("aaaaaaaa-0262-0000-0000-000000000002", 300000);
+    user("SELECT public.set_payroll_salary_advance_component('" + COMPONENT + "')::text");
+    String id = user("SELECT public.request_payroll_salary_advance('" + employee + "',30000,'Erreur de saisie')::text");
+    userAs(APPROVER, "SELECT public.decide_payroll_salary_advance('" + id + "',true,NULL)");
+    String payment = user("SELECT public.payroll_salary_advance_pay('" + id + "',CURRENT_DATE,'cash','" + CASH + "',NULL)::text");
+    String run = user("SELECT COALESCE((SELECT id FROM payroll_runs WHERE tenant_id='" + T + "' AND status='draft' ORDER BY created_at LIMIT 1),"
+        + " public.create_payroll_run(to_char(CURRENT_DATE,'YYYY-MM'),CURRENT_DATE))::text");
+    String variable = user("SELECT public.propose_payroll_salary_advance_recovery('" + id + "','" + run + "',10000,'Retenue')::text");
+    assertThatThrownBy(() -> user("SELECT public.reverse_payroll_salary_advance('" + id + "','Doublon',CURRENT_DATE)::text"))
+        .hasMessageContaining("retenue de paie");
+    userAs(APPROVER, "SELECT public.decide_payroll_run_variable('" + variable + "',false,'Avance annulée')::text");
+    assertThatThrownBy(() -> user("SELECT public.reverse_payroll_salary_advance('" + id + "','  ',CURRENT_DATE)::text"))
+        .hasMessageContaining("Motif");
+
+    String reversal = user("SELECT public.reverse_payroll_salary_advance('" + id + "','Paiement en double',CURRENT_DATE)::text");
+    assertThat(ownerText("SELECT status||'|'||reversal_entry_id::text||'|'||reversal_reason FROM payroll_salary_advances WHERE id='" + id + "'"))
+        .isEqualTo("reversed|" + reversal + "|Paiement en double");
+    assertThat(ownerText("SELECT status FROM journal_entries WHERE id='" + payment + "'")).isEqualTo("reversed");
+    assertThat(ownerText("SELECT sum(amount)::numeric(18,0)::text FROM bank_transactions WHERE journal_entry_id IN ('" + payment + "','" + reversal + "')"))
+        .isEqualTo("0");
+    assertThat(user("SELECT (x->>'remaining_amount')::numeric(18,0)::text FROM jsonb_array_elements(public.payroll_salary_advance_list()) x WHERE x->>'id'='" + id + "'"))
+        .isEqualTo("0");
+    assertThatThrownBy(() -> user("SELECT public.reverse_payroll_salary_advance('" + id + "','Encore',CURRENT_DATE)::text"))
+        .hasMessageContaining("Seule une avance payée");
+    assertThatThrownBy(() -> user("SELECT public.propose_payroll_salary_advance_recovery('" + id + "','" + run + "',1000,'Après annulation')::text"))
+        .hasMessageContaining("avance payée");
+  }
+
+  private static String employee(String id, int baseSalary) {
+    owner("INSERT INTO employees(id,tenant_id,matricule,first_name,last_name,contract_type,hire_date,base_salary,currency,status) VALUES ('"
+        + id + "','" + T + "','ADV-" + id.substring(0, 8) + id.substring(id.length() - 4) + "','Plafond','Test','CDI','2020-01-01'," + baseSalary
+        + ",'XOF','active') ON CONFLICT (id) DO NOTHING");
+    return id;
+  }
+
   /** Redefining journal_for_source must keep every bank source: V219 had dropped supplier advances and salary payments. */
   @Test
   void bankSourcesKeepTheirBankJournal() throws Exception {

@@ -35,12 +35,13 @@ export type PaymentBatch = {
 
 export type PayrollSalaryAdvance = {
   id: string; request_number: string; employee_id: string; matricule: string; first_name: string; last_name: string;
-  amount: number; recovered_amount: number; remaining_amount: number; purpose: string; status: "pending"|"approved"|"rejected"|"cancelled"|"paid";
+  amount: number; recovered_amount: number; remaining_amount: number; purpose: string; status: "pending"|"approved"|"rejected"|"cancelled"|"paid"|"reversed";
   requested_by: string; requested_at: string; decided_by: string|null; decision_reason: string|null;
   paid_at: string|null; payment_method: string|null; treasury_account_id: string|null; journal_entry_id: string|null;
+  reversed_at?: string|null; reversal_reason?: string|null; reversal_entry_id?: string|null;
 };
 export type PayrollSalaryAdvanceSettings = { deduction_component_id: string; component_code: string; component_label: string;
-  component_account_code: string|null; receivable_account_id: string };
+  component_account_code: string|null; receivable_account_id: string; max_pct_of_base?: number|null };
 
 async function rpc<T>(name: string, args: Record<string, unknown> = {}): Promise<T> {
   const { data, error } = await (supabase as any).rpc(name, args);
@@ -115,7 +116,7 @@ export function usePayrollSalaryAdvanceSettings() {
     queryFn: async (): Promise<PayrollSalaryAdvanceSettings|null> => {
       const value = (isApiEnabled() ? await apiGet<PayrollSalaryAdvanceSettings>("/api/v1/hr/payroll/settings/salary-advance")
         : await rpc<PayrollSalaryAdvanceSettings>("get_payroll_salary_advance_settings")) as PayrollSalaryAdvanceSettings;
-      return value?.deduction_component_id ? value : null;
+      return value?.deduction_component_id || value?.max_pct_of_base != null ? value : null;
     },
   });
 }
@@ -216,3 +217,11 @@ function downloadPaymentFile(file: PaymentFile) {
   a.click();
   URL.revokeObjectURL(url);
 }
+
+export const useReversePayrollSalaryAdvance = () => useSalaryAdvanceMutation((a: { id: string; reason: string; reversal_date: string }) =>
+  isApiEnabled() ? apiPost(`/api/v1/hr/payments/advances/${encodeURIComponent(a.id)}/reversal`, { reason: a.reason, reversal_date: a.reversal_date })
+    : rpc("reverse_payroll_salary_advance", { _advance: a.id, _reason: a.reason, _date: a.reversal_date }), "Paiement de l'avance annulé.");
+
+export const useSetPayrollSalaryAdvanceLimit = () => useSalaryAdvanceMutation((pct: number | null) =>
+  isApiEnabled() ? apiPut("/api/v1/hr/payroll/settings/salary-advance/limit", { max_pct_of_base: pct })
+    : rpc("set_payroll_salary_advance_limit", { _max_pct_of_base: pct }), "Plafond des avances enregistré.");
