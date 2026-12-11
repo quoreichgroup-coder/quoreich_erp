@@ -79,8 +79,37 @@ test("maintenance : référence de planning et écarts", async ({ page }, testIn
   await expect(d).toBeHidden();
   await expect(toast(page, "Planning figé")).toBeVisible();
 
-  obs.etape("replanification motivée et ordre ajouté");
-  await planifier(objet, jour(63), true);
+  obs.etape("replanification motivée en glissant la barre du Gantt de 3 jours");
+  await page.goto("/maintenance/transactions?tab=planning");
+  await page.getByLabel("Fenêtre", { exact: true }).selectOption("13");
+  const barre = page.getByTestId("eam-gantt").getByRole("button", { name: new RegExp(`^${numero} `) });
+  await barre.scrollIntoViewIfNeeded();
+  await expect(barre).toBeVisible();
+  const piste = (await barre.locator("..").boundingBox())!, b = (await barre.boundingBox())!;
+  const x = b.x + b.width / 2, y = b.y + b.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + (piste.width * 3) / 91, y, { steps: 6 });
+  await page.mouse.up();
+  d = page.getByRole("dialog", { name: `Planifier ${numero}` });
+  await expect(d.getByLabel("Début")).toHaveValue(jour(63));
+  await expect(d.getByLabel("Fin")).toHaveValue(jour(63));
+  await expect(d.getByRole("button", { name: "Enregistrer" })).toBeDisabled();
+  await d.getByLabel("Motif de report *").selectOption({ label: motif });
+  await d.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(d).toBeHidden();
+  await expect(toast(page, "Ordre planifié").last()).toBeVisible();
+  await expect(barre).toHaveAccessibleName(new RegExp(`${jour(63).split("-").reverse().join("/")} → `));
+
+  obs.etape("Gantt au clavier : flèche gauche propose la veille, abandon");
+  await barre.focus();
+  await page.keyboard.press("ArrowLeft");
+  d = page.getByRole("dialog", { name: `Planifier ${numero}` });
+  await expect(d.getByLabel("Début")).toHaveValue(jour(62));
+  await page.keyboard.press("Escape");
+  await expect(d).toBeHidden();
+
+  obs.etape("ordre ajouté");
   const numeroAjout = await creerOrdre(ajout);
   await planifier(ajout, jour(65), false);
 

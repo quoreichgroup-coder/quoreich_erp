@@ -1,7 +1,9 @@
+import { useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatDate } from "@/components/maintenance/MaintenanceCommon";
 import {
-  ORDER_STATUS_LABEL, PRIORITY_LABEL, ganttBar, windowDays,
+  ORDER_STATUS_LABEL, PRIORITY_LABEL, dragDays, ganttBar, windowDays,
+  type GanttBar,
   type MaintenancePlanningOrder, type MaintenancePriority, type MaintenanceShutdown,
 } from "@/lib/maintenance";
 
@@ -22,10 +24,13 @@ const addDays = (s: string, n: number) => {
  * Diagramme de Gantt de la fenêtre de planification : une ligne par ordre daté, couleur selon la priorité, arrêts en
  * bandes de fond. Les dates viennent de read_planning ; rien n'est recalculé côté navigateur hormis la position.
  */
-export function GanttCard({ from, to, orders, shutdowns, onOpenOrder }: {
+export function GanttCard({ from, to, orders, shutdowns, onOpenOrder, onMove }: {
   from: string; to: string; orders: MaintenancePlanningOrder[]; shutdowns: MaintenanceShutdown[];
   onOpenOrder: (id: string) => void;
+  /** Édition simple : la barre glissée (ou flèches gauche / droite) propose de décaler l'ordre de n jours. */
+  onMove?: (order: MaintenancePlanningOrder, days: number) => void;
 }) {
+  const canMove = Boolean(onMove);
   const total = windowDays(from, to);
   const rows = orders
     .map((o) => ({ o, bar: ganttBar(o.planned_start, o.planned_end, from, to) }))
@@ -66,18 +71,52 @@ export function GanttCard({ from, to, orders, shutdowns, onOpenOrder }: {
                   style={{ left: pct(b!.offset, total), width: pct(b!.span, total) }} />)}
                 {weeks.map((d) => <span key={d} aria-hidden className="absolute inset-y-0 border-l border-border/60" style={{ left: pct(d, total) }} />)}
                 {today && <span aria-hidden className="absolute inset-y-0 border-l-2 border-destructive/70" style={{ left: pct(today.offset, total) }} />}
-                <button type="button" onClick={() => onOpenOrder(o.id)}
-                  className={`absolute top-1 h-5 truncate px-1 text-left text-[11px] leading-5 hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring ${BAR_CLASS[o.priority]} ${bar.clippedStart ? "" : "rounded-l"} ${bar.clippedEnd ? "" : "rounded-r"}`}
-                  style={{ left: pct(bar.offset, total), width: pct(bar.span, total) }}
-                  aria-label={`${o.number} ${o.title}, ${ORDER_STATUS_LABEL[o.status]}, ${formatDate(o.planned_start)} → ${formatDate(o.planned_end ?? o.planned_start)}`}
-                  title={`${o.number} ${o.title} — ${formatDate(o.planned_start)} → ${formatDate(o.planned_end ?? o.planned_start)}`}>
-                  {o.title}
-                </button>
+                <GanttBarButton order={o} bar={bar} total={total} canMove={canMove} onOpen={() => onOpenOrder(o.id)}
+                  onMove={(days) => onMove?.(o, days)} />
               </div>
             </div>)}
           </div>
         </div>}
+      {canMove && rows.length > 0 && <p className="text-xs text-muted-foreground">
+        Glissez une barre (ou flèches gauche / droite sur la barre) pour la décaler ; la planification s'ouvre pour confirmer.</p>}
       {undated > 0 && <p className="text-xs text-muted-foreground">{undated} ordre(s) sans date : planifiez-les depuis la liste des ordres ouverts.</p>}
     </CardContent>
   </Card>;
+}
+
+function GanttBarButton({ order: o, bar, total, canMove, onOpen, onMove }: {
+  order: MaintenancePlanningOrder; bar: GanttBar; total: number; canMove: boolean; onOpen: () => void; onMove: (days: number) => void;
+}) {
+  const drag = useRef<{ x: number; width: number } | null>(null);
+  const moved = useRef(false);
+  const [dx, setDx] = useState(0);
+  const down = (e: ReactPointerEvent<HTMLButtonElement>) => {
+    if (!canMove || e.button !== 0) return;
+    e.preventDefault(); // pas de sélection de texte pendant le glissement
+    drag.current = { x: e.clientX, width: e.currentTarget.parentElement?.clientWidth ?? 0 };
+    moved.current = false;
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+  };
+  const move = (e: ReactPointerEvent<HTMLButtonElement>) => { if (drag.current) setDx(e.clientX - drag.current.x); };
+  const up = (e: ReactPointerEvent<HTMLButtonElement>) => {
+    if (!drag.current) return;
+    const days = dragDays(e.clientX - drag.current.x, drag.current.width, total);
+    drag.current = null; setDx(0);
+    if (days !== 0) { moved.current = true; onMove(days); }
+  };
+  const dates = `${formatDate(o.planned_start)} → ${formatDate(o.planned_end ?? o.planned_start)}`;
+  return <button type="button"
+    onClick={() => { if (moved.current) { moved.current = false; return; } onOpen(); }}
+    onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { drag.current = null; setDx(0); }}
+    onKeyDown={(e) => {
+      if (!canMove || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
+      e.preventDefault(); onMove(e.key === "ArrowRight" ? 1 : -1);
+    }}
+    aria-keyshortcuts={canMove ? "ArrowLeft ArrowRight" : undefined}
+    className={`absolute top-1 h-5 truncate px-1 text-left text-[11px] leading-5 hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring ${canMove ? "cursor-grab touch-none select-none active:cursor-grabbing" : ""} ${BAR_CLASS[o.priority]} ${bar.clippedStart ? "" : "rounded-l"} ${bar.clippedEnd ? "" : "rounded-r"}`}
+    style={{ left: pct(bar.offset, total), width: pct(bar.span, total), transform: dx ? `translateX(${dx}px)` : undefined }}
+    aria-label={`${o.number} ${o.title}, ${ORDER_STATUS_LABEL[o.status]}, ${dates}`}
+    title={`${o.number} ${o.title} — ${dates}`}>
+    {o.title}
+  </button>;
 }

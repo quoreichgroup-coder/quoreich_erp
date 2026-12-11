@@ -13,7 +13,7 @@ import { BaselinesCard } from "@/components/maintenance/MaintenanceBaselines";
 import { GanttCard } from "@/components/maintenance/MaintenanceGantt";
 import { useMaintenanceRead } from "@/hooks/use-maintenance";
 import {
-  CONFLICT_LABEL, ORDER_STATUS_LABEL, PRIORITY_LABEL, conflictText,
+  CONFLICT_LABEL, ORDER_STATUS_LABEL, PRIORITY_LABEL, conflictText, shiftDates,
   type MaintenancePlanning as Planning, type MaintenancePlanningOrder, type MaintenanceSetup,
 } from "@/lib/maintenance";
 
@@ -32,7 +32,7 @@ export function MaintenancePlanning({ tenantId, setup, onOpenOrder }: {
   const to = addDays(from, Number(weeks) * 7 - 1);
   const planning = useMaintenanceRead<Planning>(tenantId, "read_planning", { from, to });
   const { run, busy } = useMaintenanceRun(tenantId);
-  const [editing, setEditing] = useState<MaintenancePlanningOrder | null>(null);
+  const [editing, setEditing] = useState<{ order: MaintenancePlanningOrder; start?: string; end?: string | null } | null>(null);
   const canPlan = setup.permissions["maintenance.plan"] === true;
 
   return <div className="space-y-4">
@@ -56,7 +56,8 @@ export function MaintenancePlanning({ tenantId, setup, onOpenOrder }: {
             </ul>
           </CardContent>
         </Card>
-        <GanttCard from={from} to={to} orders={planning.data.orders} shutdowns={planning.data.shutdowns ?? []} onOpenOrder={onOpenOrder} />
+        <GanttCard from={from} to={to} orders={planning.data.orders} shutdowns={planning.data.shutdowns ?? []} onOpenOrder={onOpenOrder}
+          onMove={canPlan ? (o, days) => o.planned_start && setEditing({ order: o, ...shiftDates(o.planned_start, o.planned_end, days) }) : undefined} />
         <ShutdownsCard setup={setup} shutdowns={planning.data.shutdowns ?? []} orders={planning.data.orders} canPlan={canPlan} busy={busy} run={run} />
         <Card>
           <CardHeader><CardTitle>Ordres ouverts</CardTitle></CardHeader>
@@ -76,7 +77,7 @@ export function MaintenancePlanning({ tenantId, setup, onOpenOrder }: {
                     ?? (o.requires_shutdown ? <span className="text-destructive">à rattacher</span> : "—")}</TableCell>
                   <TableCell className="text-right">{formatHours(o.planned_hours)}</TableCell>
                   <TableCell className="space-x-1 whitespace-nowrap text-right">
-                    <Button size="sm" variant="outline" disabled={!canPlan} onClick={() => setEditing(o)}>Planifier</Button>
+                    <Button size="sm" variant="outline" disabled={!canPlan} onClick={() => setEditing({ order: o })}>Planifier</Button>
                     <Button size="sm" variant="ghost" onClick={() => onOpenOrder(o.id)}>Ouvrir</Button>
                   </TableCell>
                 </TableRow>)}
@@ -112,17 +113,19 @@ export function MaintenancePlanning({ tenantId, setup, onOpenOrder }: {
           </CardContent>
         </Card>
       </>}
-    {editing && <ScheduleDialog setup={setup} order={editing} busy={busy} onClose={() => setEditing(null)}
-      onSubmit={async (d) => { if (await run("schedule_order", { id: editing.id, expected_version: editing.version, ...d }, "Ordre planifié")) setEditing(null); }} />}
+    {editing && <ScheduleDialog setup={setup} order={editing.order} start={editing.start} end={editing.end} busy={busy} onClose={() => setEditing(null)}
+      onSubmit={async (d) => { if (await run("schedule_order", { id: editing.order.id, expected_version: editing.order.version, ...d }, "Ordre planifié")) setEditing(null); }} />}
   </div>;
 }
 
-function ScheduleDialog({ setup, order, busy, onClose, onSubmit }: {
+function ScheduleDialog({ setup, order, start: proposedStart, end: proposedEnd, busy, onClose, onSubmit }: {
   setup: MaintenanceSetup; order: MaintenancePlanningOrder; busy: boolean; onClose: () => void;
+  /** Dates proposées par un glissement dans le Gantt ; sinon les dates actuelles. */
+  start?: string; end?: string | null;
   onSubmit: (data: Record<string, unknown>) => void;
 }) {
-  const [start, setStart] = useState(order.planned_start ?? "");
-  const [end, setEnd] = useState(order.planned_end ?? "");
+  const [start, setStart] = useState(proposedStart ?? order.planned_start ?? "");
+  const [end, setEnd] = useState((proposedStart ? proposedEnd : order.planned_end) ?? "");
   const [shutdown, setShutdown] = useState(order.requires_shutdown);
   const [reason, setReason] = useState("");
   const [comment, setComment] = useState("");

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applicableTaskLists, baselineShift, bulkOrderTargets, codeFromScan, ganttBar, windowDays, characteristicInput, characteristicText, compatibleStrategies, conflictText, groupableOrders, lifecycleActions, orNa, parseAmount, pendingChecks, workingDaysText, type CycleUnit, type MaintenanceBaselineItem, type MaintenanceStrategy, type MaintenanceOperation, type MaintenancePlanningOrder, type MaintenanceTaskList } from "@/lib/maintenance";
+import { applicableTaskLists, baselineShift, bulkOrderTargets, codeFromScan, dragDays, shiftDates, ganttBar, windowDays, characteristicInput, characteristicText, compatibleStrategies, conflictText, groupableOrders, lifecycleActions, orNa, parseAmount, pendingChecks, workingDaysText, type CycleUnit, type MaintenanceBaselineItem, type MaintenanceStrategy, type MaintenanceOperation, type MaintenancePlanningOrder, type MaintenanceTaskList } from "@/lib/maintenance";
 
 describe("maintenance V231–V234 : présentation", () => {
   it("décrit chaque conflit de planification avec les seules valeurs reçues", () => {
@@ -146,5 +146,18 @@ describe("codeFromScan", () => {
     expect(codeFromScan("  EQ-0042\r\n")).toBe("EQ-0042");
     expect(codeFromScan("https://erp.example/maintenance/master-data?code=EQ-0042")).toBe("EQ-0042");
     expect(codeFromScan("https://erp.example/maintenance/master-data")).toBe("");
+  });
+});
+
+describe("édition du Gantt", () => {
+  it("décale les deux dates du même nombre de jours, à travers les mois", () => {
+    expect(shiftDates("2026-12-30", "2027-01-02", 3)).toEqual({ start: "2027-01-02", end: "2027-01-05" });
+    expect(shiftDates("2026-12-03", null, -2)).toEqual({ start: "2026-12-01", end: null });
+  });
+  it("convertit un glissement en jours entiers", () => {
+    expect(dragDays(100, 280, 28)).toBe(10);
+    expect(dragDays(4, 280, 28)).toBe(0);
+    expect(dragDays(-16, 280, 28)).toBe(-2);
+    expect(dragDays(50, 0, 28)).toBe(0);
   });
 });

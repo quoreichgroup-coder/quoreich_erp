@@ -352,6 +352,13 @@ export function ganttBar(start: string | null, end: string | null, from: string,
   const a = Math.max(s, f), b = Math.min(e, t);
   return { offset: a - f, span: b - a + 1, clippedStart: s < f, clippedEnd: e > t };
 }
+/** Décale début et fin d'un même nombre de jours (glisser une barre du Gantt). Fin absente : reste absente. */
+export function shiftDates(start: string, end: string | null, days: number): { start: string; end: string | null } {
+  const move = (s: string) => new Date((dayIndex(s) + days) * 86_400_000).toISOString().slice(0, 10);
+  return { start: move(start), end: end ? move(end) : null };
+}
+/** Déplacement horizontal en pixels → jours entiers de la fenêtre (arrondi au plus proche). */
+export const dragDays = (dx: number, width: number, total: number) => (width > 0 ? Math.round((dx / width) * total) : 0) || 0;
 export interface MaintenanceConflict {
   kind: "overload" | "outside_window" | "equipment_overlap" | "shutdown_missing" | "material_shortage";
   work_center_code?: string; day?: string; capacity?: number; load?: number; order_number?: string; other_number?: string;
