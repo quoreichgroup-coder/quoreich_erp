@@ -172,6 +172,25 @@ describe("salary advance lifecycle actions", () => {
     await waitFor(()=>expect(mocks.rpc).toHaveBeenCalledWith("propose_payroll_salary_advance_recovery",{
       _advance:"adv1",_run:"runDraft",_amount:40000,_reason:"Recuperation AVP-2041-0001"}));
   });
+  it("reverses a paid advance with a reason, only before any recovery",async()=>{
+    const prompt=vi.spyOn(window,"prompt").mockReturnValue("Paiement en double");
+    mocks.permissions=["hr.view_sensitive","hr.payroll_payment_approve"];
+    mocks.advances=[{...advance,status:"paid",recovered_amount:0,remaining_amount:advance.amount}];
+    renderPage();
+    fireEvent.mouseDown(screen.getByRole("tab",{name:"Avances sur salaire"}),{button:0,ctrlKey:false});
+    fireEvent.click(await screen.findByRole("button",{name:"Annuler le paiement"}));
+    await waitFor(()=>expect(mocks.rpc).toHaveBeenCalledWith("reverse_payroll_salary_advance",
+      expect.objectContaining({_advance:"adv1",_reason:"Paiement en double"})));
+    prompt.mockRestore();
+  });
+  it("hides the reversal once a payroll deduction targets the advance",async()=>{
+    mocks.permissions=["hr.view_sensitive","hr.payroll_payment_approve"];
+    mocks.advances=[{...advance,status:"paid",recovered_amount:0,remaining_amount:advance.amount-1000}];
+    renderPage();
+    fireEvent.mouseDown(screen.getByRole("tab",{name:"Avances sur salaire"}),{button:0,ctrlKey:false});
+    await screen.findByText(/AVP-2041-0001/);
+    expect(screen.queryByRole("button",{name:"Annuler le paiement"})).toBeNull();
+  });
   it("keeps a sensitive reader in consultation, including cancellation",async()=>{
     await open("approved",["hr.view_sensitive"]);
     for(const name of ["Annuler","Payer","Approuver","Proposer la retenue"])

@@ -582,6 +582,18 @@ public class HrController {
     return Map.of("journal_entry_id",query.payPayrollSalaryAdvance(id,input));
   }
 
+  @PostMapping("/payments/advances/{id}/reversal")
+  @Operation(operationId = "reverseHrSalaryAdvance", summary = "Annuler une avance payée par erreur (avant toute retenue de paie)")
+  public Map<String, UUID> reverseSalaryAdvance(@PathVariable UUID id,@RequestBody Map<String, Object> input) {
+    return Map.of("reversal_entry_id",query.reversePayrollSalaryAdvance(id,input));
+  }
+
+  @PutMapping("/payroll/settings/salary-advance/limit")
+  @Operation(operationId = "setHrSalaryAdvanceLimit", summary = "Plafonner les avances en % du salaire de base (vide = aucun plafond)")
+  public Object setSalaryAdvanceLimit(@RequestBody Map<String, Object> input) {
+    return query.setPayrollSalaryAdvanceLimit(input.get("max_pct_of_base"));
+  }
+
   @PostMapping("/payroll/runs/{runId}/salary-advances/{advanceId}/recovery")
   @Operation(operationId = "proposeHrSalaryAdvanceRecovery", summary = "Proposer la retenue liée à une avance payée")
   public Map<String, UUID> proposeSalaryAdvanceRecovery(@PathVariable UUID runId,@PathVariable UUID advanceId,
