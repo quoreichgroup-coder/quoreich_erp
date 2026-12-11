@@ -159,7 +159,9 @@ class SchemaMigrationIT {
           "hr_employee_contracts/hr_employee_contracts_recorded_by_fkey",
 "hr_payroll_settings/hr_payroll_settings_rules_validated_by_fkey",
       // V153 — compte du salarié (libre-service) et approbateur désigné.
-      "employees/employees_user_id_fkey", "employees/employees_time_approver_user_id_fkey");
+      "employees/employees_user_id_fkey", "employees/employees_time_approver_user_id_fkey",
+      // V224 — auteur des mouvements d'immobilisations.
+      "asset_movement_events/asset_movement_events_created_by_fkey");
 
   /** V18 — paramétrage comptable : référentiels et comptes de comptabilisation par société. */
   private static final Set<String> TABLES_AJOUTEES =
@@ -331,6 +333,8 @@ class SchemaMigrationIT {
           "project_settings", "project_budget_lines",
           // V112 — barèmes et avances des notes de frais.
           "expense_rates", "expense_advances", "expense_advance_movements",
+          // V207, V224 — acquisitions et historique des mouvements d'immobilisations.
+          "asset_acquisition_events", "asset_movement_events",
           // V113 — conformité et risques.
           "risk_settings", "risk_categories", "risk_actions", "risk_control_links", "compliance_settings", "compliance_issues");
 
@@ -767,6 +771,24 @@ class SchemaMigrationIT {
           "po_supply_type", "default_po_supply_type", "open_import_file_for_po", "auto_import_file_on_po_approval",
           // V205 — catégorie TEC par article ou catégorie.
           "item_customs_tec", "import_file_tec_suggestion", "po_customs_tec", "set_customs_tec",
+          // V200–V209 — immobilisations (V209 : lectures masquées par fonctions SECURITY DEFINER).
+          "asset_read_view_rows", "fixed_assets_register_view_rows", "asset_kpis_view_rows",
+          "asset_depreciation_entries_read_view_rows", "asset_disposals_read_view_rows",
+          "asset_depreciation_runs_read_view_rows", "asset_movement_events_read_view_rows",
+          "prepare_asset_insert", "guard_asset_acquisition",
+          "guard_asset_acquisition_category", "guard_asset_acquisition_invoice_line",
+          "require_asset_acquisition_access", "asset_acquisition_candidates", "create_asset_from_ap_line",
+          "cancel_asset_acquisition", "lock_asset_attachment_target", "record_asset_acquisition_depreciation",
+          "guard_asset_acquisition_journal", "guard_asset_acquisition_transfer_reversal", "asset_source_posting",
+          "list_asset_locations", "set_asset_location", "guard_asset_location",
+          "record_asset_movement", "audit_asset_movement_update", "import_asset_opening_balances",
+          "asset_sale_invoice_candidates", "create_asset", "dispose_asset_from_ar_line", "dispose_asset_internal",
+          "get_asset_depreciation_plan", "get_asset_depreciation_plan_internal", "get_asset_reporting",
+          "get_asset_reporting_internal", "guard_asset_disposal_equipment", "guard_asset_sale_credit_note",
+          "guard_asset_sale_disposal", "guard_asset_sale_invoice", "guard_asset_sale_invoice_line",
+          "guard_asset_sale_journal", "guard_asset_sale_transfer_reversal", "guard_equipment_disposed_asset",
+          "list_asset_acquisition_sources", "list_asset_acquisition_sources_internal",
+          "list_asset_sale_invoice_sources", "require_asset_sale_invoice_access", "run_depreciation_internal",
           // V240 — balance âgée fournisseurs à date et solde des comptes fournisseurs à date.
           "ap_aging_at", "ap_payable_ledger_at");
 
@@ -953,11 +975,6 @@ class SchemaMigrationIT {
           "asset_settings/Paramétrage habilité",
           "asset_categories/Lecture société",
           "asset_categories/Paramétrage habilité",
-          "assets/Lecture société",
-          "assets/Gestion habilitée",
-          "depreciation_runs/Lecture société",
-          "depreciation_entries/Lecture société",
-          "asset_disposals/Lecture société",
           // V77 — imputation analytique des pièces d'achat.
           "purchase_requisition_analytics/Lecture société",
           "purchase_requisition_analytics/Écriture avec la pièce",
@@ -1094,7 +1111,13 @@ class SchemaMigrationIT {
           "risk_categories/Paramétrage habilité", "risk_settings/Lecture société", "risk_settings/Paramétrage habilité",
           "compliance_frameworks/Lecture société", "compliance_frameworks/Gestion habilitée", "compliance_controls/Lecture société",
           "compliance_controls/Gestion habilitée", "compliance_test_logs/Lecture société", "compliance_issues/Lecture société",
-          "compliance_settings/Lecture société", "compliance_settings/Paramétrage habilité");
+          "compliance_settings/Lecture société", "compliance_settings/Paramétrage habilité",
+          // V207, V223–V224 — acquisitions, montants habilités et mouvements d'immobilisations.
+          "asset_acquisition_events/asset_acquisition_events_read",
+          "assets/Lecture montants habilitée", "assets/Création habilitée", "assets/Modification habilitée", "assets/Suppression habilitée",
+          "depreciation_entries/Lecture montants habilitée", "depreciation_runs/Lecture montants habilitée",
+          "asset_disposals/Lecture montants habilitée", "asset_acquisition_events/asset_acquisition_amounts_read",
+          "asset_movement_events/asset_movement_events_read", "asset_movement_events/asset_movement_events_manage");
 
   /** V19 — contrôle analytique à la comptabilisation et gardes des imputations. */
   private static final Set<String> DECLENCHEURS_AJOUTES =
@@ -1317,13 +1340,29 @@ class SchemaMigrationIT {
           // V113
           "risk_register/trg_guard_risk", "compliance_controls/trg_sync_framework_counts", "compliance_controls/trg_guard_compliance_control",
           // V188 — nature de la commande et dossier d'import automatique.
-          "purchase_orders/trg_ab_default_po_supply_type", "purchase_orders/trg_auto_import_file_on_po_approval");
+          "purchase_orders/trg_ab_default_po_supply_type", "purchase_orders/trg_auto_import_file_on_po_approval",
+          // V207, V209, V224 — gardes et audit des immobilisations.
+          "assets/trg_asset_prepare_insert", "assets/trg_asset_guard_acquisition",
+          "asset_categories/trg_asset_acquisition_category", "ap_invoice_lines/trg_asset_acquisition_invoice_line",
+          "document_attachments/trg_lock_asset_attachment_target",
+          "depreciation_entries/trg_record_asset_acquisition_depreciation",
+          "journal_entries/trg_asset_acquisition_journal", "gl_transfer_links/trg_asset_acquisition_transfer_reversal",
+          "assets/trg_asset_location_guard", "assets/trg_asset_movement_audit",
+          // V226 — protections de cession depuis une facture client et du matériel lié.
+          "ar_credit_notes/trg_asset_sale_credit_note", "ar_invoice_lines/trg_asset_sale_invoice_line",
+          "ar_invoices/trg_asset_sale_invoice", "asset_disposals/trg_asset_sale_disposal",
+          "assets/trg_asset_disposal_equipment", "gl_transfer_links/trg_asset_sale_transfer_reversal",
+          "inventory_equipment/trg_equipment_disposed_asset", "journal_entries/trg_asset_sale_journal");
 
   /** V38 — synthèse des lots du grand livre. */
   private static final Set<String> VUES_AJOUTEES = Set.of(
       "stock_projection_by_warehouse_view", "replenishment_rule_scope_view", "journal_batch_summary", "shipment_tracking_status", "consolidation_stock", "import_file_cost_comparison", "import_file_cost_report", "rfq_comparison", "stock_projection_view", "purchase_order_followup_view",
       // V107 — limites et piste d'audit de la trésorerie.
-      "treasury_limit_status", "treasury_audit_trail");
+      "treasury_limit_status", "treasury_audit_trail",
+      // V223–V224 — vues de lecture à montants filtrés et historique des mouvements.
+      "asset_read_view",
+      "asset_depreciation_entries_read_view", "asset_disposals_read_view",
+      "asset_depreciation_runs_read_view", "asset_movement_events_read_view");
 
   /** Référence moins les retraits déclarés, chacun devant exister dans la référence. */
   private static Set<String> sans(Set<String> reference, Set<String> retraits) {

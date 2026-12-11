@@ -138,9 +138,12 @@ class StocksCrmAssetsApiIT {
         + "\",\"gl_expense_account_id\":\"" + compte("6813") + "\"}", 422);
     JsonNode a = envoyer("/api/v1/assets", "{\"asset_code\":\"IMM-API\",\"name\":\"Ordinateur\",\"category_id\":\"" + cat + "\",\"acquisition_date\":\"2026-01-10\","
         + "\"acquisition_cost\":600000,\"useful_life_months\":36,\"depreciation_method\":\"straight_line\",\"net_book_value\":1}", 201);
-    assertThat(a.get("net_book_value").asDouble()).as("VNC calculée par la base").isEqualTo(600000.0);
-    mvc.perform(get("/api/v1/assets").with(as(ADMIN))).andExpect(status().isOk()).andExpect(jsonPath("$[?(@.asset_code == 'IMM-API')].category.name").value("Matériel API"));
+    assertThat(a.path("id").asString()).isNotBlank();
+    mvc.perform(get("/api/v1/assets").with(as(ADMIN))).andExpect(status().isOk())
+        .andExpect(jsonPath("$[?(@.asset_code == 'IMM-API')].net_book_value").value(600000))
+        .andExpect(jsonPath("$[?(@.asset_code == 'IMM-API')].category.name").value("Matériel API"));
     mvc.perform(get("/api/v1/assets/register").with(as(ADMIN))).andExpect(status().isOk());
+    mvc.perform(get("/api/v1/assets/sale-invoice-sources").with(as(ADMIN))).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
     mvc.perform(put("/api/v1/assets/settings").with(as(ADMIN)).contentType(MediaType.APPLICATION_JSON).content("{\"first_month_prorata\":false}"))
         .andExpect(status().isOk()).andExpect(jsonPath("$.first_month_prorata").value(false));
   }
