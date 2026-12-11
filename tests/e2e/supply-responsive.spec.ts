@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { test, expect, ALL_PERMISSIONS, type Page, type Locator } from "./fixtures/test";
+import type { Route } from "@playwright/test";
 
 const article = "Matériel de contrôle et de maintenance avec une désignation professionnelle très longue";
 const supplier = "Fournisseur international de matériels et de services pour les entreprises";
@@ -11,9 +12,12 @@ const catalog = [{ id: "c1", supplier_id: "s1", item_id: "i1", supplier: supplie
   { id: "c2", supplier_id: "s2", item_id: "i2", supplier: suppliers[1], item: items[1], supplier_ref: "AUTRE-REF", unit_price: 500, currency: "XOF", lead_time_days: 2, min_order_qty: 1, order_multiple: 1, is_preferred: false }];
 const rules = [{ id: "r1", item_id: "i1", warehouse_id: "w1", item: items[0], warehouse: warehouses[0], method: "min_max", reorder_point: 10, safety_stock: 2, max_qty: 20, order_qty: 0, active: true },
   { id: "r2", item_id: "i2", warehouse_id: null, item: items[1], warehouse: null, method: "reorder_point", reorder_point: 5, safety_stock: 1, max_qty: 0, order_qty: 8, active: false }];
-const projection = [{ item_id: "i1", on_hand: 4, on_order: 3, reserved: 2, projected: 5 }, { item_id: "i2", on_hand: 12, on_order: 0, reserved: 0, projected: 12 }];
+// Prévision par règle (V170, `replenishment_rule_scope_view`) : la règle active r1 est sous son point de commande.
+const scope = { available_scope: true, scope_conflict: false, overdue_on_order: 0, procurement_mode: "purchased", item_status: "active" };
+const projection = [{ ...scope, rule_id: "r1", item_id: "i1", warehouse_id: "w1", on_hand: 4, available_on_hand: 4, on_order: 3, reserved: 2, projected: 5 },
+  { ...scope, rule_id: "r2", item_id: "i2", warehouse_id: null, on_hand: 12, available_on_hand: 12, on_order: 0, reserved: 0, projected: 12 }];
 const proposals = ["proposed", "proposed", "converted", "dismissed"].map((status, index) => ({ id: `p${index + 1}`, item_id: "i1", item: { ...items[0], code: `PROP-${index + 1}` }, warehouse: warehouses[0], supplier: suppliers[0], status,
-  projected: 5, reorder_point: 10, quantity: 15, unit_price: 125.5, currency: "EUR", needed_by: "2026-12-10", requisition: status === "converted" ? { pr_number: "PR-CREEE-001" } : null }));
+  projected: 5, reorder_point: 10, quantity: 15, unit_price: 125.5, price_amount: status === "proposed" ? "125.5" : null, currency: "EUR", needed_by: "2026-12-10", requisition: status === "converted" ? { pr_number: "PR-CREEE-001" } : null }));
 const followup = [{ po_id: "po1", po_number: "PO-SUIVI-001", supplier_name: supplier, incoterm: "CIP", order_date: "2026-11-01", promised_date: "2026-11-20", supplier_confirmed_date: null, days_late: 7, grace_days: 2, value_remaining: 12500.5, supplier_reference: "REFERENCE-CONFIRMEE", followup_state: "late" },
   { po_id: "po2", po_number: "PO-SUIVI-002", supplier_name: "Autre fournisseur", incoterm: null, order_date: "2026-11-02", promised_date: null, days_late: 0, value_remaining: 400, supplier_reference: null, followup_state: "unconfirmed" }];
 
@@ -37,21 +41,29 @@ test.beforeEach(async ({ page }) => {
   const data: [string, string, unknown][] = [
     ["items", "inventory/items", items], ["warehouses", "inventory/warehouses", warehouses], ["suppliers", "ap/suppliers", suppliers],
     ["supplier_items", "procurement/supplier-items", catalog], ["item_replenishment_rules", "procurement/replenishment-rules", rules],
-    ["stock_projection_view", "procurement/stock-projection", projection], ["replenishment_proposals", "procurement/replenishment-proposals", proposals],
+    ["replenishment_rule_scope_view", "procurement/replenishment-rule-scope", projection], ["replenishment_proposals", "procurement/replenishment-proposals", proposals],
     ["purchase_order_followup_view", "procurement/followup", followup],
   ];
   for (const [table, api, rows] of data) {
-    // Comme PostgREST : `offset` au-delà des lignes = page vide, et le total dans `content-range` (lectures paginées).
-    await page.route(`**/rest/v1/${table}?*`, route => {
-      const list = rows as unknown[];
-      const offset = Number(new URL(route.request().url()).searchParams.get("offset") ?? 0);
-      const slice = list.slice(offset);
-      return route.fulfill({ json: slice, headers: { "content-range": `${offset}-${offset + slice.length - 1}/${list.length}`,
-        "access-control-expose-headers": "content-range" } });
-    });
+    await page.route(`**/rest/v1/${table}?*`, route => postgrest(route, rows as unknown[]));
     await page.route(`**/api/v1/${api}`, route => route.fulfill({ json: rows }));
   }
 });
+
+// Comme PostgREST : `offset` au-delà des lignes = page vide, total dans `content-range` (lectures paginées), et les
+// projections `alias:colonne::text` de `select` (lectures exactes des prix et quantités) calculées sur la ligne.
+function postgrest(route: Route, list: unknown[]) {
+  const url = new URL(route.request().url());
+  const offset = Number(url.searchParams.get("offset") ?? 0);
+  const casts = [...(url.searchParams.get("select") ?? "").matchAll(/([a-z_]+):([a-z_]+)::text/g)];
+  const slice = list.slice(offset).map(row => {
+    const out = { ...(row as Record<string, unknown>) };
+    for (const [, alias, column] of casts) if (!(alias in out)) out[alias] = out[column] == null ? null : String(out[column]);
+    return out;
+  });
+  return route.fulfill({ json: slice, headers: { "content-range": `${offset}-${offset + slice.length - 1}/${list.length}`,
+    "access-control-expose-headers": "content-range" } });
+}
 
 async function open(page: Page, kind: "followup" | "catalog" | "rules" | "proposals") {
   if (kind === "catalog") await page.goto("/procurement/master-data");
@@ -115,17 +127,17 @@ for (const kind of ["ack", "reschedule"] as const) test(`le suivi ${kind} conser
 
 test("la création catalogue reste tactile et conserve le prix, la devise et le fournisseur préféré", async ({ page }, info) => {
   const calls: Record<string, unknown>[] = [];
-  await page.route("**/rest/v1/supplier_items?*", route => { if (route.request().method() !== "POST") return route.fulfill({ json: catalog }); calls.push(route.request().postDataJSON()); return calls.length === 1 ? route.fulfill({ status: 400, json: { message: "Catalogue indisponible" } }) : route.fulfill({ json: [{ id: "c-new" }] }); });
+  await page.route("**/rest/v1/supplier_items?*", route => { if (route.request().method() !== "POST") return postgrest(route, catalog); calls.push(route.request().postDataJSON()); return calls.length === 1 ? route.fulfill({ status: 400, json: { message: "Catalogue indisponible" } }) : route.fulfill({ json: [{ id: "c-new" }] }); });
   await page.setViewportSize({ width: 320, height: 720 }); const panel = await open(page, "catalog"); const trigger = panel.getByRole("button", { name: "Nouvelle ligne de catalogue", exact: true }); await trigger.click(); const dialog = page.getByRole("dialog"); await touch(dialog, [dialog.locator("#si-supplier"), dialog.locator("#si-item"), dialog.locator("#si-unit_price")]);
-  await dialog.locator("#si-supplier").selectOption("s1"); await dialog.locator("#si-item").selectOption("i1"); await dialog.locator("#si-supplier_ref").fill("REF-TEST"); await dialog.locator("#si-unit_price").fill("12,5"); await dialog.locator("#si-currency").fill("eur"); await dialog.locator("#si-lead_time_days").fill("2,6"); await dialog.locator("#si-min_order_qty").fill("2"); await dialog.locator("#si-order_multiple").fill("3"); await dialog.getByRole("checkbox").check();
+  await dialog.locator("#si-supplier").selectOption("s1"); await dialog.locator("#si-item").selectOption("i1"); await dialog.locator("#si-supplier_ref").fill("REF-TEST"); await dialog.locator("#si-unit_price").fill("12,5"); await dialog.locator("#si-currency").fill("eur"); await dialog.locator("#si-lead_time_days").fill("2,6"); await expect(dialog.getByRole("alert")).toHaveText("Délai : saisissez un nombre entier de jours positif ou nul."); await expect(dialog.getByRole("button", { name: "Enregistrer", exact: true })).toBeDisabled(); await dialog.locator("#si-lead_time_days").fill("3"); await dialog.locator("#si-min_order_qty").fill("2"); await dialog.locator("#si-order_multiple").fill("3"); await dialog.getByRole("checkbox").check();
   expect((await dialog.getByRole("checkbox").locator("..").boundingBox())!.height).toBeGreaterThanOrEqual(44); await page.setViewportSize({ width: 1440, height: 900 }); await page.setViewportSize({ width: 390, height: 720 }); await contained(page, dialog); await dialog.screenshot({ path: info.outputPath("catalogue-390.png") });
   await dialog.getByRole("button", { name: "Enregistrer", exact: true }).click(); await expect(page.getByText("Catalogue indisponible", { exact: true })).toBeVisible(); await expect(dialog.locator("#si-unit_price")).toHaveValue("12,5"); await dialog.getByRole("button", { name: "Enregistrer", exact: true }).click(); await expect(dialog).toHaveCount(0); await expect(trigger).toBeFocused();
-  expect(calls).toEqual([1, 2].map(() => ({ tenant_id: "t-1", supplier_id: "s1", item_id: "i1", supplier_ref: "REF-TEST", unit_price: 12.5, currency: "EUR", lead_time_days: 3, min_order_qty: 2, order_multiple: 3, is_preferred: true })));
+  expect(calls).toEqual([1, 2].map(() => ({ tenant_id: "t-1", supplier_id: "s1", item_id: "i1", supplier_ref: "REF-TEST", unit_price: "12.5", currency: "EUR", lead_time_days: 3, min_order_qty: "2", order_multiple: "3", is_preferred: true })));
 });
 
 test("les règles respectent les deux méthodes et gardent les valeurs après erreur", async ({ page }) => {
   const calls: Record<string, unknown>[] = [];
-  await page.route("**/rest/v1/item_replenishment_rules?*", route => { if (route.request().method() !== "POST") return route.fulfill({ json: rules }); calls.push(route.request().postDataJSON()); return calls.length === 1 ? route.fulfill({ status: 400, json: { message: "Règle indisponible" } }) : route.fulfill({ json: [{ id: "r-new" }] }); });
+  await page.route("**/rest/v1/item_replenishment_rules?*", route => { if (route.request().method() !== "POST") return postgrest(route, rules); calls.push(route.request().postDataJSON()); return calls.length === 1 ? route.fulfill({ status: 400, json: { message: "Règle indisponible" } }) : route.fulfill({ json: [{ id: "r-new" }] }); });
   await page.setViewportSize({ width: 320, height: 720 }); const panel = await open(page, "rules"); const trigger = panel.getByRole("button", { name: "Nouvelle règle", exact: true }); await trigger.click(); const dialog = page.getByRole("dialog"); await touch(dialog, [dialog.locator("#rule-item"), dialog.locator("#rule-warehouse"), dialog.locator("#rule-method"), dialog.locator("#rule-reorder_point")]); await expect(dialog.locator("#rule-item option[value=service]")).toHaveCount(0);
   await dialog.locator("#rule-item").selectOption("i1"); await dialog.locator("#rule-reorder_point").fill("10"); await dialog.locator("#rule-safety_stock").fill("11"); await dialog.locator("#rule-max_qty").fill("20"); await expect(dialog.getByRole("button", { name: "Enregistrer", exact: true })).toBeDisabled(); await dialog.locator("#rule-safety_stock").fill("2");
   await dialog.locator("#rule-method").selectOption("reorder_point"); await dialog.locator("#rule-order_qty").fill("8,5"); await page.setViewportSize({ width: 1440, height: 900 }); await page.setViewportSize({ width: 390, height: 720 }); await contained(page, dialog); await expect(dialog.locator("#rule-order_qty")).toHaveValue("8,5");
@@ -135,7 +147,7 @@ test("les règles respectent les deux méthodes et gardent les valeurs après er
 
 for (const kind of ["catalog", "rules"] as const) test(`la suppression ${kind} demande confirmation et conserve le dialogue après erreur`, async ({ page }) => {
   let removed = false; let calls = 0; const table = kind === "catalog" ? "supplier_items" : "item_replenishment_rules"; const data = kind === "catalog" ? catalog : rules;
-  await page.route(`**/rest/v1/${table}?*`, route => { if (route.request().method() !== "DELETE") return route.fulfill({ json: removed ? data.slice(1) : data }); calls++; if (calls === 1) return route.fulfill({ status: 400, json: { message: "Suppression indisponible" } }); removed = true; return route.fulfill({ json: [{ id: data[0].id }] }); });
+  await page.route(`**/rest/v1/${table}?*`, route => { if (route.request().method() !== "DELETE") return postgrest(route, removed ? data.slice(1) : data); calls++; if (calls === 1) return route.fulfill({ status: 400, json: { message: "Suppression indisponible" } }); removed = true; return route.fulfill({ json: [{ id: data[0].id }] }); });
   await page.setViewportSize({ width: 320, height: 720 }); const panel = await open(page, kind); const trigger = panel.getByRole("button", { name: kind === "catalog" ? "Supprimer la ligne" : "Supprimer la règle", exact: true }).first(); await trigger.click(); const dialog = page.getByRole("alertdialog"); await expect(dialog).toBeVisible(); expect(calls).toBe(0); await dialog.getByRole("button", { name: "Annuler", exact: true }).click(); await expect(trigger).toBeFocused(); await trigger.click();
   await dialog.getByRole("button", { name: "Supprimer", exact: true }).click(); await expect(page.getByText("Suppression indisponible", { exact: true })).toBeVisible(); await expect(dialog).toBeVisible(); await dialog.getByRole("button", { name: "Supprimer", exact: true }).click(); await expect(dialog).toHaveCount(0); await expect(panel.getByRole("heading", { name: kind === "catalog" ? "Catalogue fournisseurs" : "Règles de réapprovisionnement", exact: true })).toBeFocused(); expect(calls).toBe(2);
 });
@@ -150,7 +162,7 @@ test("les modifications sont accessibles au clavier et changent de ligne sans br
 test("la conversion ignore une proposition écartée et conserve la sélection au redimensionnement", async ({ page }) => {
   let dismissed = false; const conversions: unknown[] = []; const rejections: unknown[] = [];
   let release!: () => void; const refreshGate = new Promise<void>(resolve => { release = resolve; });
-  await page.route("**/rest/v1/replenishment_proposals?*", async route => { if (dismissed) await refreshGate; await route.fulfill({ json: proposals.map(r => r.id === "p1" && dismissed ? { ...r, status: "dismissed" } : r) }); });
+  await page.route("**/rest/v1/replenishment_proposals?*", async route => { if (dismissed) await refreshGate; await postgrest(route, proposals.map(r => r.id === "p1" && dismissed ? { ...r, status: "dismissed" } : r)); });
   await page.route("**/rest/v1/rpc/dismiss_replenishment_proposal", route => { rejections.push(route.request().postDataJSON()); if (rejections.length === 1) return route.fulfill({ status: 400, json: { message: "Rejet indisponible" } }); dismissed = true; return route.fulfill({ json: null }); });
   await page.route("**/rest/v1/rpc/convert_replenishment_proposals", route => { conversions.push(route.request().postDataJSON()); return route.fulfill({ json: 1 }); });
   await page.setViewportSize({ width: 320, height: 720 }); const panel = await open(page, "proposals"); await panel.getByRole("checkbox", { name: "Sélectionner PROP-1", exact: true }).check(); await panel.getByRole("checkbox", { name: "Sélectionner PROP-2", exact: true }).check(); await page.setViewportSize({ width: 1440, height: 900 }); await page.setViewportSize({ width: 390, height: 720 }); await expect(panel.getByRole("checkbox", { name: "Sélectionner PROP-2", exact: true })).toBeChecked();
@@ -161,7 +173,7 @@ test("la conversion ignore une proposition écartée et conserve la sélection a
 });
 
 test("une prévision en chargement ne ressemble pas à un stock nul", async ({ page }) => {
-  let release!: () => void; const gate = new Promise<void>(resolve => { release = resolve; }); await page.route("**/rest/v1/stock_projection_view?*", async route => { await gate; await route.fulfill({ json: projection }); });
+  let release!: () => void; const gate = new Promise<void>(resolve => { release = resolve; }); await page.route("**/rest/v1/replenishment_rule_scope_view?*", async route => { await gate; await postgrest(route, projection); });
   const panel = await open(page, "rules"); const row = panel.getByTestId("replenishment-rule-row").first(); await expect(row).toContainText("Prévision indisponible"); await expect(row).not.toContainText("Couvert"); release(); await expect(row).toContainText("À commander");
 });
 
@@ -177,6 +189,6 @@ test("les erreurs de lecture ont une récupération et les états vides restent 
   let available = false;
   await page.route("**/rest/v1/purchase_order_followup_view?*", route => available ? route.fulfill({ json: [] }) : route.fulfill({ status: 500, json: { message: "Lecture du suivi indisponible" } }));
   await page.setViewportSize({ width: 320, height: 720 }); const panel = await open(page, "followup"); await expect(panel.getByRole("alert")).toContainText("Lecture du suivi indisponible", { timeout: 20000 }); await expect(panel).not.toContainText("Aucune commande ouverte."); available = true; await panel.getByRole("button", { name: "Réessayer le chargement du suivi", exact: true }).click(); await expect(panel).toContainText("Aucune commande ouverte."); await contained(page);
-  for (const table of ["supplier_items", "item_replenishment_rules", "replenishment_proposals"]) await page.route(`**/rest/v1/${table}?*`, route => route.fulfill({ json: [] }));
+  for (const table of ["supplier_items", "item_replenishment_rules", "replenishment_proposals"]) await page.route(`**/rest/v1/${table}?*`, route => postgrest(route, []));
   for (const theme of ["light", "dark"] as const) { await page.emulateMedia({ colorScheme: theme }); for (const kind of ["catalog", "rules", "proposals"] as const) { await open(page, kind); await contained(page); } }
 });

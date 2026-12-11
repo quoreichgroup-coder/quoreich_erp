@@ -1,5 +1,6 @@
 package com.quoreich.qerp.platform;
 
+import jakarta.servlet.http.HttpServletRequest;
 import java.sql.SQLException;
 import java.util.Map;
 import java.util.Set;
@@ -11,6 +12,7 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.servlet.HandlerMapping;
 
 /**
  * Traduction commune des refus de la base pour les modules portés (lots 3 à 5).
@@ -35,7 +37,7 @@ public class DatabaseRefusalAdvice {
   }
 
   @ExceptionHandler(DataAccessException.class)
-  public ResponseEntity<Map<String, ?>> database(DataAccessException error) {
+  public ResponseEntity<Map<String, ?>> database(DataAccessException error, HttpServletRequest request) {
     String state = null;
     String message = null;
     SQLException source = null;
@@ -47,7 +49,8 @@ public class DatabaseRefusalAdvice {
       }
     }
     String s = state == null ? "" : state;
-    int status = s.equals("42501") ? 403 : s.startsWith("QG") || UNPROCESSABLE.contains(s) ? 422 : CONFLICT.contains(s) ? 409 : 500;
+    boolean conflict = CONFLICT.contains(s) || ("55000".equals(s) && isEquipmentAction(request));
+    int status = s.equals("42501") ? 403 : s.startsWith("QG") || UNPROCESSABLE.contains(s) ? 422 : conflict ? 409 : 500;
     if (status == 500 || message == null) {
       LOG.warn("Erreur de base non traduite (SQLSTATE {})", s, error);
       return ResponseEntity.status(status == 500 ? 500 : status)
@@ -58,6 +61,12 @@ public class DatabaseRefusalAdvice {
     // Une clé de traduction et ses paramètres publics s'y ajoutent quand le refus en porte (V155) ;
     // « error » reste le message français d'origine, compris par tous les écrans existants.
     return ResponseEntity.status(status).body(PublicErrorDetails.body(s, message, source));
+  }
+
+  private static boolean isEquipmentAction(HttpServletRequest request) {
+    return "/api/v1/inventory/actions/{function}".equals(request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE))
+        && request.getAttribute(HandlerMapping.URI_TEMPLATE_VARIABLES_ATTRIBUTE) instanceof Map<?, ?> variables
+        && "inventory_equipment".equals(variables.get("function"));
   }
 
   /** Message du serveur sans le préfixe de gravité ni les lignes de contexte (Where, Detail…). */

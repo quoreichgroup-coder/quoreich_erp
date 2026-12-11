@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import {
-  formatDate, formatDateTime, formatMoney, formatMonth, formatNumber, formatPreferencesVersion,
+  formatDate, formatDateTime, formatDecimalText, formatMoney, formatMonth, formatNumber, formatPreferencesVersion,
   getFormatLocale, getTimeZone, subscribeFormatPreferences,
 } from "@/lib/locale-format";
 
@@ -18,6 +18,7 @@ export function useLocaleFormat() {
     locale,
     timeZone,
     number: (value: number, options?: Intl.NumberFormatOptions) => formatNumber(value, options, locale),
+    decimal: (value: string) => formatDecimalText(value, locale),
     money: (amount: number, currency: string) => formatMoney(amount, currency, locale),
     date: (value: string | null | undefined) => formatDate(value, locale),
     dateTime: (value: string | Date | null | undefined) => formatDateTime(value, locale, timeZone),

@@ -84,6 +84,8 @@ import {
 import { useCustomers } from "@/hooks/use-ar-data";
 import { useTaxCodes } from "@/hooks/use-tax-codes";
 import { emptyLine, invoiceTotals, type DraftLine } from "@/lib/invoice-lines";
+import { documentPricesReady, restorePriceSnapshot, storedDocumentQuantity } from "@/lib/document-item-price";
+import { useDocumentPriceContext } from "@/hooks/use-document-item-price";
 import { CommercialLinesEditor, CommercialTotals, toSalesLines } from "@/components/CommercialLinesEditor";
 import { useMyAccess } from "@/hooks/use-my-access";
 import { DocumentDetail, documentFileName } from "@/components/DocumentDetail";
@@ -442,15 +444,21 @@ function EditSalesDocDialog({ target, onClose }: { target: EditTarget; onClose: 
   }, [target]);
   useEffect(() => {
     if (target && source && lines === null) {
-      setLines(source.map((l) => ({
-        description: l.description, quantity: String(l.quantity), unitPrice: String((l as any).fx_unit_price ?? l.unit_price),
-        discountPct: Number(l.discount_pct) ? String(Number(l.discount_pct)) : "", taxCodeId: l.tax_code_id ?? "",
-      })));
+      setLines(source.map((l) => {
+        const quantity = storedDocumentQuantity(l);
+        return {
+          ...restorePriceSnapshot(l, { module: "sales", date: target.kind === "qt" ? target.doc.quote_date : target.doc.order_date,
+            currency: target.doc.currency || "" }, quantity),
+          description: l.description, quantity, unitPrice: String(l.price_amount ?? l.currency_price_text ?? l.base_price_text ?? (l as any).fx_unit_price ?? l.unit_price),
+          discountPct: Number(l.discount_pct) ? String(Number(l.discount_pct)) : "", taxCodeId: l.tax_code_id ?? "",
+        };
+      }));
     }
   }, [target, source, lines]);
+  const priceContext = useDocumentPriceContext("sales", form.date, target?.doc.currency);
   if (!target) return null;
   const current = lines ?? [];
-  const { allValid } = invoiceTotals(current, taxCodes);
+  const allValid = invoiceTotals(current, taxCodes, priceContext).allValid && documentPricesReady(current, priceContext);
   const pending = updQ.isPending || updO.isPending;
   const title = target.kind === "qt" ? `Modifier le devis ${target.doc.quote_number}` : `Modifier la commande ${target.doc.so_number}`;
   const save = async () => {
@@ -493,8 +501,8 @@ function EditSalesDocDialog({ target, onClose }: { target: EditTarget; onClose: 
             <p className="text-xs text-muted-foreground">Chargement des lignes…</p>
           ) : (
             <>
-              <CommercialLinesEditor lines={current} onChange={setLines} taxCodes={taxCodes} testId="sales-lines" linePrefix="sales-line" />
-              <CommercialTotals lines={current} taxCodes={taxCodes} testId="sales-totals" />
+              <CommercialLinesEditor priceContext={priceContext} lines={current} onChange={setLines} taxCodes={taxCodes} testId="sales-lines" linePrefix="sales-line" />
+              <CommercialTotals priceContext={priceContext} lines={current} taxCodes={taxCodes} testId="sales-totals" />
             </>
           )}
         </div>
@@ -509,7 +517,7 @@ function EditSalesDocDialog({ target, onClose }: { target: EditTarget; onClose: 
   );
 }
 
-function CreateQuotationDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function CreateQuotationDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { data: customers = [] } = useCustomers();
   const create = useCreateQuotation();
   const [form, setForm] = useState({
@@ -519,7 +527,9 @@ function CreateQuotationDialog({ open, onClose }: { open: boolean; onClose: () =
   });
   const { data: taxCodes = [] } = useTaxCodes();
   const [lines, setLines] = useState<DraftLine[]>([emptyLine()]);
-  const { allValid } = invoiceTotals(lines, taxCodes);
+  const customerCurrency = (customers.find(c => c.id === form.customer_id) as { currency?: string } | undefined)?.currency;
+  const priceContext = useDocumentPriceContext("sales", form.quote_date, customerCurrency);
+  const allValid = invoiceTotals(lines, taxCodes, priceContext).allValid && documentPricesReady(lines, priceContext);
 
   const handleCreate = async () => {
     if (!form.customer_id || !allValid) {
@@ -590,8 +600,8 @@ function CreateQuotationDialog({ open, onClose }: { open: boolean; onClose: () =
               />
             </div>
           </div>
-          <CommercialLinesEditor lines={lines} onChange={setLines} taxCodes={taxCodes} testId="sales-lines" linePrefix="sales-line" />
-          <CommercialTotals lines={lines} taxCodes={taxCodes} testId="sales-totals" />
+          <CommercialLinesEditor priceContext={priceContext} lines={lines} onChange={setLines} taxCodes={taxCodes} testId="sales-lines" linePrefix="sales-line" />
+          <CommercialTotals priceContext={priceContext} lines={lines} taxCodes={taxCodes} testId="sales-totals" />
         </div>
         <DialogFooter>
           <Button variant="outline" size="sm" className="text-xs" onClick={onClose}>
@@ -619,7 +629,9 @@ function CreateOrderDialog({ open, onClose }: { open: boolean; onClose: () => vo
   });
   const { data: taxCodes = [] } = useTaxCodes();
   const [lines, setLines] = useState<DraftLine[]>([emptyLine()]);
-  const { allValid } = invoiceTotals(lines, taxCodes);
+  const customerCurrency = (customers.find(c => c.id === form.customer_id) as { currency?: string } | undefined)?.currency;
+  const priceContext = useDocumentPriceContext("sales", form.order_date, customerCurrency);
+  const allValid = invoiceTotals(lines, taxCodes, priceContext).allValid && documentPricesReady(lines, priceContext);
 
   const handleCreate = async () => {
     if (quoteId) {
@@ -708,8 +720,8 @@ function CreateOrderDialog({ open, onClose }: { open: boolean; onClose: () => vo
             <QuoteLinesPicker quoteId={quoteId} qtys={qtys} onChange={setQtys} />
           ) : (
             <>
-              <CommercialLinesEditor lines={lines} onChange={setLines} taxCodes={taxCodes} testId="sales-lines" linePrefix="sales-line" />
-              <CommercialTotals lines={lines} taxCodes={taxCodes} testId="sales-totals" />
+              <CommercialLinesEditor priceContext={priceContext} lines={lines} onChange={setLines} taxCodes={taxCodes} testId="sales-lines" linePrefix="sales-line" />
+              <CommercialTotals priceContext={priceContext} lines={lines} taxCodes={taxCodes} testId="sales-totals" />
             </>
           )}
         </div>

@@ -1,6 +1,7 @@
 package com.quoreich.qerp.modules.inventory;
 
 import com.quoreich.qerp.platform.ApiRefusal;
+import com.quoreich.qerp.platform.ExactJsonPayload;
 import com.quoreich.qerp.platform.Sql;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -34,15 +35,18 @@ public class InventoryController {
   static final Set<String> ACTIONS = Set.of("create_stock_adjustment", "transfer_stock", "post_inventory_count", "close_inventory_period",
       "assign_inventory_role", "inventory_campaign", "inventory_campaign_control", "inventory_campaign_policy", "inventory_campaign_numbering",
       "inventory_campaign_catalog", "inventory_campaign_preview", "inventory_campaign_timeline", "inventory_campaign_save_counts",
-      "inventory_cycle_policy", "inventory_cycle_prepare", "inventory_cycle_analysis");
+      "inventory_cycle_policy", "inventory_cycle_prepare", "inventory_cycle_analysis", "inventory_catalog", "inventory_import", "inventory_equipment");
   static final Set<String> ITEM = Set.of("code", "name", "category", "unit", "unit_cost", "selling_price", "reorder_level", "status", "valuation_method", "item_type",
-      "default_warehouse_id", "safety_stock", "max_stock", "abc_class", "account_set_id");
-  static final Set<String> WAREHOUSE = Set.of("code", "name", "address", "is_default", "status", "kind", "country");
+      "default_warehouse_id", "safety_stock", "max_stock", "abc_class", "account_set_id", "category_id", "unit_id", "series_id",
+      "external_id", "sales_price_currency", "procurement_mode", "usage_tags");
+  static final Set<String> WAREHOUSE = Set.of("code", "name", "address", "is_default", "status", "kind", "purpose", "country");
   static final Set<String> SETTINGS = Set.of("valuation_method", "negative_stock_allowed", "auto_je_on_movement", "low_stock_alerts_enabled",
       "adjustment_reason_required", "campaign_tolerance_percent", "campaign_tolerance_value", "default_warehouse_id", "campaign_item_scope",
       "campaign_document_prefix", "campaign_document_width", "updated_at");
   private static final Map<String, String> VIEWS = Map.ofEntries(
-      Map.entry("valuation", "SELECT * FROM public.stock_valuation_view ORDER BY stock_value DESC"),
+      Map.entry("valuation", "SELECT v.*, v.quantity_on_hand::text AS quantity_on_hand_exact,"
+          + " v.average_cost::text AS average_cost_exact, v.stock_value::text AS stock_value_exact"
+          + " FROM public.stock_valuation_view v ORDER BY v.stock_value DESC"),
       Map.entry("low-stock", "SELECT * FROM public.low_stock_alerts_view ORDER BY gap DESC"),
       Map.entry("slow-moving", "SELECT * FROM public.inventory_slow_moving_view ORDER BY stock_value DESC"),
       Map.entry("variance", "SELECT * FROM public.inventory_variance_view ORDER BY count_date DESC, count_id"),
@@ -60,7 +64,7 @@ public class InventoryController {
 
   @PostMapping("/actions/{function}")
   @Operation(operationId = "runInventoryAction", summary = "Opération de stock (fonction de la liste autorisée, arguments nommés)")
-  public JsonNode action(@PathVariable String function, @RequestBody(required = false) Map<String, Object> a) {
+  public JsonNode action(@PathVariable String function, @RequestBody(required = false) ExactJsonPayload a) {
     if (!ACTIONS.contains(function)) throw new ApiRefusal(404, "Opération inconnue : " + function);
     return sql.call(function, a == null ? Map.of() : a);
   }
@@ -70,20 +74,35 @@ public class InventoryController {
   @GetMapping("/items")
   @Operation(operationId = "listItems", summary = "Articles de la société (tous)")
   public JsonNode items() {
-    return sql.list("SELECT * FROM public.items ORDER BY code, id");
+    return sql.list("SELECT i.*, i.unit_cost::text AS unit_cost_exact, i.selling_price::text AS selling_price_exact,"
+        + " i.quantity_on_hand::text AS quantity_on_hand_exact, i.average_cost::text AS average_cost_exact,"
+        + " i.reorder_level::text AS reorder_level_exact, i.safety_stock::text AS safety_stock_exact, i.max_stock::text AS max_stock_exact"
+        + " FROM public.items i ORDER BY i.code, i.id");
   }
 
   @PostMapping("/items")
   @ResponseStatus(HttpStatus.CREATED)
-  @Operation(operationId = "createItem", summary = "Créer un article (droit inventory.move ; stock et coût moyen tenus par la base)")
-  public JsonNode createItem(@RequestBody Map<String, Object> body) {
-    return sql.insert("items", body, ITEM);
+  @Operation(operationId = "createItem", summary = "Créer un article (droit inventory.manage_catalog et code automatique si omis)")
+  public JsonNode createItem(@RequestBody ExactJsonPayload body) {
+    return saveItem(null, body);
   }
 
   @PatchMapping("/items/{id}")
   @Operation(operationId = "updateItem", summary = "Modifier un article")
-  public JsonNode updateItem(@PathVariable UUID id, @RequestBody Map<String, Object> body) {
-    return sql.update("items", id, body, ITEM);
+  public JsonNode updateItem(@PathVariable UUID id, @RequestBody ExactJsonPayload body) {
+    return saveItem(id, body);
+  }
+
+  private JsonNode saveItem(UUID id, Map<String, Object> body) {
+    // Keep the historical route's field allowlist; the catalogue owns validation,
+    // reference resolution, exact prices, permissions and numbering in both modes.
+    Map<String, Object> data = new LinkedHashMap<>(body);
+    data.keySet().retainAll(ITEM);
+    if (id != null) {
+      if (data.isEmpty()) throw new ApiRefusal(422, "Aucun champ article modifiable");
+      data.put("id", id);
+    }
+    return sql.call("inventory_catalog", Map.of("_action", "save_item", "_data", data));
   }
 
   @GetMapping("/items/{id}/locations")
@@ -96,7 +115,7 @@ public class InventoryController {
   @GetMapping("/warehouses")
   @Operation(operationId = "listWarehouses", summary = "Entrepôts")
   public JsonNode warehouses() {
-    return sql.list("SELECT id, code, name, is_default, status, address, kind, country FROM public.warehouses ORDER BY code, id");
+    return sql.list("SELECT id, code, name, is_default, status, address, kind, purpose, country FROM public.warehouses ORDER BY code, id");
   }
 
   @PostMapping("/warehouses")
@@ -119,7 +138,8 @@ public class InventoryController {
   public JsonNode movements(@RequestParam(required = false) String from, @RequestParam(required = false) String to,
       @RequestParam(required = false) UUID itemId, @RequestParam(required = false) UUID warehouseId, @RequestParam(defaultValue = "false") boolean all) {
     String i = itemId == null ? null : itemId.toString(), w = warehouseId == null ? null : warehouseId.toString();
-    return sql.list("SELECT m.*, (SELECT to_jsonb(x) FROM (SELECT name, code, unit FROM public.items WHERE id = m.item_id) x) AS item,"
+    return sql.list("SELECT m.*, m.quantity::text AS quantity_exact, m.unit_cost::text AS unit_cost_exact,"
+        + " m.total_value::text AS total_value_exact, (SELECT to_jsonb(x) FROM (SELECT name, code, unit FROM public.items WHERE id = m.item_id) x) AS item,"
         + " (SELECT to_jsonb(x) FROM (SELECT code, name FROM public.warehouses WHERE id = m.warehouse_id) x) AS warehouse,"
         + " (SELECT to_jsonb(x) FROM (SELECT piece_number FROM public.journal_entries WHERE id = m.journal_entry_id) x) AS entry"
         + " FROM public.stock_movements m WHERE (?::date IS NULL OR m.movement_date >= ?::date) AND (?::date IS NULL OR m.movement_date <= ?::date)"

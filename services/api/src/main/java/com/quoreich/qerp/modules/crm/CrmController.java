@@ -25,7 +25,6 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.node.ObjectNode;
 
 /** CRM (lot 5) : contacts, opportunités, activités et relances, conversion en devis, rôles et journal. */
 @RestController
@@ -33,7 +32,7 @@ import tools.jackson.databind.node.ObjectNode;
 @Tag(name = "CRM", description = "Contacts, opportunités, activités, relances et conversion en devis")
 public class CrmController {
 
-  static final Set<String> ACTIONS = Set.of("convert_opportunity_to_quote", "convert_quote_to_so", "log_crm_export", "assign_crm_role");
+  static final Set<String> ACTIONS = Set.of("convert_opportunity_to_quote", "convert_quote_to_so", "review_crm_conversion_link", "log_crm_export", "assign_crm_role");
   static final Set<String> CONTACT = Set.of("full_name", "email", "phone", "company", "position", "owner_id", "status", "source", "tags", "notes");
   static final Set<String> OPPORTUNITY = Set.of("contact_id", "name", "stage", "amount", "currency", "probability", "expected_close_date", "owner_id", "status",
       "notes", "customer_id");
@@ -144,21 +143,13 @@ public class CrmController {
   @GetMapping("/opportunities/{id}/quote")
   @Operation(operationId = "getCrmOpportunityQuote", summary = "Devis issu d'une opportunité, ses lignes et sa commande")
   public JsonNode quote(@PathVariable UUID id) {
-    String qid = sql.value(String.class, "SELECT converted_quotation_id::text FROM public.crm_opportunities WHERE id = ?::uuid", id.toString());
-    if (qid == null) return tools.jackson.databind.node.NullNode.getInstance();
-    JsonNode quote = sql.one("SELECT id, quote_number, customer_id, quote_date, valid_until, total, status FROM public.quotations WHERE id = ?::uuid", qid);
-    if (quote.isNull()) return quote;
-    ObjectNode out = JSON.createObjectNode();
-    out.set("quote", quote);
-    out.set("lines", sql.list("SELECT id, description, quantity, unit_price, total FROM public.quote_lines WHERE quotation_id = ?::uuid", qid));
-    out.set("salesOrder", sql.one("SELECT id, so_number, status FROM public.sales_orders WHERE quotation_id = ?::uuid", qid));
-    return out;
+    return sql.call("crm_opportunity_quote", Map.of("_opportunity_id", id.toString()));
   }
 
   @GetMapping("/converted-quotations")
   @Operation(operationId = "listConvertedQuotationIds", summary = "Devis déjà commandés (identifiants)")
   public JsonNode converted() {
-    return sql.list("SELECT quotation_id FROM public.sales_orders WHERE quotation_id IS NOT NULL");
+    return sql.list("SELECT quotation_id FROM public.crm_converted_quotations()");
   }
 
   @GetMapping("/customers")

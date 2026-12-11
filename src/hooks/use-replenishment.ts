@@ -1,8 +1,11 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useTenantId } from "@/hooks/use-tenant";
-import { apiDelete, apiGet, apiPatch, apiPost, isApiEnabled } from "@/api/client";
+import { apiDelete, apiPatch, apiPost, isApiEnabled } from "@/api/client";
+
+import { invalidateDocumentPrices } from "@/lib/inventory-cache";
+import { useInventoryRows } from "@/hooks/use-inventory-read";
 
 const P = "/api/v1/procurement";
 
@@ -11,7 +14,7 @@ const P = "/api/v1/procurement";
  * procurement.replenish contrôlé par la RLS), propositions (lecture seule, fonctions dédiées).
  */
 const db = supabase as any;
-const KEYS = ["supplier-items", "replenishment-rules", "replenishment-proposals", "stock-projection", "purchase-requisitions", "procurement-kpis"];
+const KEYS = ["supplier-items", "replenishment-rules", "replenishment-proposals", "stock-projection", "replenishment-rule-scope", "purchase-requisitions", "procurement-kpis"];
 const invalidate = (qc: ReturnType<typeof useQueryClient>) => { for (const k of KEYS) qc.invalidateQueries({ queryKey: [k] }); };
 /** Une écriture filtrée par la RLS ne renvoie pas d'erreur : la signaler. */
 const touched = (data: unknown[] | null) => {
@@ -19,17 +22,10 @@ const touched = (data: unknown[] | null) => {
 };
 
 export function useSupplierItems() {
-  const { data: tenantId } = useTenantId();
-  return useQuery({
-    queryKey: ["supplier-items", tenantId],
-    enabled: !!tenantId,
-    queryFn: async () => {
-      if (isApiEnabled()) return apiGet<any[]>(`${P}/supplier-items`);
-      const { data, error } = await db.from("supplier_items")
-        .select("*, supplier:suppliers(name), item:items(code, name, unit)").eq("tenant_id", tenantId).order("created_at");
-      if (error) throw error;
-      return (data ?? []) as any[];
-    },
+  return useInventoryRows<any>({
+    key: "supplier-items", table: "supplier_items", endpoint: P + "/supplier-items",
+    select: "*, unit_price_text:unit_price::text, min_order_qty_text:min_order_qty::text, order_multiple_text:order_multiple::text, supplier:suppliers(name), item:items(code, name, unit)",
+    order: [["created_at"], ["id"]],
   });
 }
 
@@ -45,7 +41,7 @@ export function useSaveSupplierItem() {
       if (error) throw error;
       touched(data);
     },
-    onSuccess: () => { invalidate(qc); toast.success("Catalogue fournisseur enregistré"); },
+    onSuccess: () => { void invalidateDocumentPrices(qc); invalidate(qc); toast.success("Catalogue fournisseur enregistré"); },
     onError: (e: Error) => toast.error(e.message),
   });
 }
@@ -59,23 +55,16 @@ export function useDeleteSupplierItem() {
       if (error) throw error;
       touched(data);
     },
-    onSuccess: () => { invalidate(qc); toast.success("Ligne de catalogue supprimée"); },
+    onSuccess: () => { void invalidateDocumentPrices(qc); invalidate(qc); toast.success("Ligne de catalogue supprimée"); },
     onError: (e: Error) => toast.error(e.message),
   });
 }
 
 export function useReplenishmentRules() {
-  const { data: tenantId } = useTenantId();
-  return useQuery({
-    queryKey: ["replenishment-rules", tenantId],
-    enabled: !!tenantId,
-    queryFn: async () => {
-      if (isApiEnabled()) return apiGet<any[]>(`${P}/replenishment-rules`);
-      const { data, error } = await db.from("item_replenishment_rules")
-        .select("*, item:items(code, name, unit), warehouse:warehouses(code, name)").eq("tenant_id", tenantId).order("created_at");
-      if (error) throw error;
-      return (data ?? []) as any[];
-    },
+  return useInventoryRows<any>({
+    key: "replenishment-rules", table: "item_replenishment_rules", endpoint: P + "/replenishment-rules",
+    select: "*, item:items(code, name, unit), warehouse:warehouses(code, name)",
+    order: [["created_at"], ["id"]],
   });
 }
 
@@ -110,33 +99,41 @@ export function useDeleteReplenishmentRule() {
   });
 }
 
+type RuleProjection = {
+  rule_id: string; item_id: string; warehouse_id: string | null;
+  on_hand: number; available_on_hand: number; on_order: number; reserved: number; projected: number;
+  available_scope: boolean; scope_conflict: boolean; overdue_on_order: number;
+  procurement_mode: "purchased" | "manufactured" | "mixed"; item_status: string;
+};
+
 export function useStockProjection() {
-  const { data: tenantId } = useTenantId();
-  return useQuery({
-    queryKey: ["stock-projection", tenantId],
-    enabled: !!tenantId,
-    queryFn: async () => {
-      if (isApiEnabled()) return apiGet<{ item_id: string; on_hand: number; on_order: number; reserved: number; projected: number }[]>(`${P}/stock-projection`);
-      const { data, error } = await db.from("stock_projection_view").select("*").eq("tenant_id", tenantId);
-      if (error) throw error;
-      return (data ?? []) as { item_id: string; on_hand: number; on_order: number; reserved: number; projected: number }[];
-    },
+  return useInventoryRows<RuleProjection>({
+    key: "replenishment-rule-scope", table: "replenishment_rule_scope_view",
+    endpoint: P + "/replenishment-rule-scope", order: [["rule_id"]],
   });
 }
 
 export function useReplenishmentProposals() {
-  const { data: tenantId } = useTenantId();
-  return useQuery({
-    queryKey: ["replenishment-proposals", tenantId],
-    enabled: !!tenantId,
-    queryFn: async () => {
-      if (isApiEnabled()) return apiGet<any[]>(`${P}/replenishment-proposals`);
-      const { data, error } = await db.from("replenishment_proposals")
-        .select("*, item:items(code, name, unit), warehouse:warehouses(code, name), supplier:suppliers(name), requisition:purchase_requisitions(pr_number)")
-        .eq("tenant_id", tenantId).order("created_at", { ascending: false }).limit(1000);
+  return useInventoryRows<any>({
+    key: "replenishment-proposals", table: "replenishment_proposals", endpoint: P + "/replenishment-proposals",
+    select: "*, unit_price_text:unit_price::text, item:items(code, name, unit), warehouse:warehouses(code, name), supplier:suppliers(name), requisition:purchase_requisitions(pr_number)",
+    order: [["created_at", false], ["id"]],
+  });
+}
+
+export function useResolveReplenishmentPrice() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, amount, currency }: { id: string; amount: string; currency: string }) => {
+      if (isApiEnabled()) {
+        await apiPost(P + "/replenishment-proposals/" + id + "/price", { amount, currency });
+        return;
+      }
+      const { error } = await db.rpc("resolve_replenishment_proposal_price", { _id: id, _amount: amount, _currency: currency });
       if (error) throw error;
-      return (data ?? []) as any[];
     },
+    onSuccess: () => { invalidate(qc); toast.success("Estimation confirmée"); },
+    onError: (e: Error) => toast.error(e.message),
   });
 }
 
@@ -149,7 +146,7 @@ export function useGenerateReplenishment() {
       if (error) throw error;
       return Number(data ?? 0);
     },
-    onSuccess: (n) => { invalidate(qc); toast.success(n === 0 ? "Aucun besoin : tous les articles suivis sont au-dessus de leur seuil" : `${n} proposition(s) de réapprovisionnement`); },
+    onSuccess: (n) => { invalidate(qc); toast.success(n === 0 ? "Aucune proposition d’achat à créer" : `${n} proposition(s) de réapprovisionnement`); },
     onError: (e: Error) => toast.error(e.message),
   });
 }

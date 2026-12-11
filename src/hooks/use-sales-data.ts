@@ -1,3 +1,4 @@
+import type { PriceSnapshot } from "@/lib/document-item-price";
 import { INVENTORY_QUERY_KEYS } from "@/lib/inventory-cache";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { moduleCan, useMyAccess } from "@/hooks/use-my-access";
@@ -11,7 +12,7 @@ import { useInventoryRows } from "@/hooks/use-inventory-read";
 /** Sales reads its own delivery lookup; no Inventory module permission is needed. */
 export function useSalesDeliveryWarehouses() {
   return useInventoryRows<{ id: string; code: string; name: string }>({ key: "sales-delivery-warehouses", table: "warehouses",
-    endpoint: "/api/v1/sales/warehouses", select: "id, code, name", filters: [["status", "eq", "active"]], order: [["code"], ["id"]] });
+    endpoint: "/api/v1/sales/warehouses", select: "id, code, name", filters: [["status", "eq", "active"], ["purpose", "eq", "stock"]], order: [["code"], ["id"]] });
 }
 
 // ===== Types =====
@@ -114,9 +115,10 @@ export function useSalesOrders() {
 }
 
 export function useSoLines(soId?: string) {
+  const { data: tenant } = useTenantId();
   return useQuery({
-    queryKey: ["so-lines", soId],
-    enabled: !!soId,
+    queryKey: ["so-lines", soId, tenant],
+    enabled: !!tenant && !!soId,
     queryFn: async () => {
       const { data, error } = isApiEnabled() ? { data: await apiGet<any[]>(`/api/v1/sales/orders/${soId}/lines`), error: null } : await (supabase as any).from("so_lines").select(LINE_SELECT).eq("so_id", soId!).order("created_at");
       if (error) throw error;
@@ -126,7 +128,10 @@ export function useSoLines(soId?: string) {
 }
 
 /** Ligne d'une pièce de vente (devis, commande, livraison) — V43 / V44. */
-export interface SalesLine {
+export interface SalesLine extends PriceSnapshot {
+  base_price_text?: string;
+  currency_price_text?: string;
+  quantity_text?: string;
   id: string;
   description: string;
   quantity: number;
@@ -141,12 +146,13 @@ export interface SalesLine {
   tax_code?: { code: string } | null;
 }
 
-const LINE_SELECT = "*, tax_code:tax_codes(code, rate)";
+const LINE_SELECT = "*, base_price_text:unit_price::text, currency_price_text:fx_unit_price::text, quantity_text:quantity::text, tax_code:tax_codes(code, rate)";
 
 export function useQuoteLines(quoteId?: string) {
+  const { data: tenant } = useTenantId();
   return useQuery({
-    queryKey: ["quote-lines", quoteId],
-    enabled: !!quoteId,
+    queryKey: ["quote-lines", quoteId, tenant],
+    enabled: !!tenant && !!quoteId,
     queryFn: async () => {
       const { data, error } = isApiEnabled() ? { data: await apiGet<any[]>(`/api/v1/sales/quotations/${quoteId}/lines`), error: null } : await (supabase as any).from("quote_lines").select(LINE_SELECT)
         .eq("quotation_id", quoteId!).order("created_at");
@@ -157,11 +163,12 @@ export function useQuoteLines(quoteId?: string) {
 }
 
 export function useDnLines(dnId?: string) {
+  const { data: tenant } = useTenantId();
   return useQuery({
-    queryKey: ["dn-lines", dnId],
-    enabled: !!dnId,
+    queryKey: ["dn-lines", dnId, tenant],
+    enabled: !!tenant && !!dnId,
     queryFn: async () => {
-      const { data, error } = isApiEnabled() ? { data: await apiGet<any[]>(`/api/v1/sales/deliveries/${dnId}/lines`), error: null } : await (supabase as any).from("dn_lines").select(LINE_SELECT)
+      const { data, error } = isApiEnabled() ? { data: await apiGet<any[]>(`/api/v1/sales/deliveries/${dnId}/lines`), error: null } : await (supabase as any).from("dn_lines").select("*, base_price_text:unit_price::text, tax_code:tax_codes(code, rate)")
         .eq("dn_id", dnId!).order("created_at");
       if (error) throw error;
       return (data || []) as SalesLine[];
@@ -367,7 +374,7 @@ export function useCreateQuotation() {
       customer_id: string;
       quote_date: string;
       valid_until: string;
-      lines: Array<{ description: string; quantity: number; unit_price: number; discount_pct?: number; tax_code_id?: string | null }>;
+      lines: SalesLineInput[];
     }) => {
       const { error } = await salesRpc("create_sales_quotation", {
         _customer_id: input.customer_id,
@@ -391,7 +398,7 @@ export function useCreateSalesOrder() {
     mutationFn: async (input: {
       customer_id: string;
       order_date: string;
-      lines: Array<{ description: string; quantity: number; unit_price: number; discount_pct?: number; tax_code_id?: string | null }>;
+      lines: SalesLineInput[];
     }) => {
       const { error } = await salesRpc("create_sales_order", {
         _customer_id: input.customer_id,
@@ -430,7 +437,7 @@ export function useCreateOrderFromQuote() {
 }
 
 /** V46 : modifier / supprimer un devis ou une commande tant qu'ils ne sont pas engagés. */
-type SalesLineInput = { description: string; quantity: number; unit_price: number; discount_pct?: number; tax_code_id?: string | null };
+type SalesLineInput = PriceSnapshot & { description: string; quantity: number | string; unit_price: number | string; discount_pct?: number | string; tax_code_id?: string | null };
 
 function salesMutation<T>(fn: (input: T) => Promise<void>, success: string, keys: string[]) {
   return function useIt() {
@@ -470,8 +477,8 @@ export const useDeleteSalesOrder = salesMutation(
  */
 const BULK = {
   deleteQuotes: { rpc: "delete_sales_quotation", arg: "_quote_id", done: "devis supprimé(s)", keys: ["quotations"] },
-  confirmOrders: { rpc: "confirm_so", arg: "_so_id", done: "commande(s) confirmée(s)", keys: ["sales-orders"] },
-  deleteOrders: { rpc: "delete_sales_order", arg: "_so_id", done: "commande(s) supprimée(s)", keys: ["sales-orders", "quotations", "quote-lines"] },
+  confirmOrders: { rpc: "confirm_so", arg: "_so_id", done: "commande(s) confirmée(s)", keys: ["sales-orders", "stock-projection", "replenishment-rule-scope"] },
+  deleteOrders: { rpc: "delete_sales_order", arg: "_so_id", done: "commande(s) supprimée(s)", keys: ["sales-orders", "quotations", "quote-lines", "stock-projection", "replenishment-rule-scope"] },
   invoiceDeliveries: { rpc: "invoice_from_delivery", arg: "_dn_id", done: "facture(s) brouillon préparée(s)", keys: ["delivery-notes", "ar-invoices"] },
 } as const;
 
@@ -588,6 +595,8 @@ export function useConfirmSO() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["sales-orders"] });
+      qc.invalidateQueries({ queryKey: ["stock-projection"] });
+      qc.invalidateQueries({ queryKey: ["replenishment-rule-scope"] });
       toast.success("Commande confirmée");
     },
     onError: (e: Error) => toast.error(e.message),

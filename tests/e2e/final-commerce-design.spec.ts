@@ -106,7 +106,7 @@ test("les rapports et contrôles des achats restent contenus à 320 px", async (
   await page.goto("/procurement/control");
   await expect(page.getByRole("heading", { name: "Contrôle des achats", exact: true })).toBeVisible();
   await contained();
-  for (const tab of ["SLA Cycle", "Audit"]) {
+  for (const tab of ["Délais du cycle", "Audit"]) {
     await page.getByRole("tab", { name: tab, exact: true }).click();
     await expect(page.getByRole("tabpanel", { name: tab, exact: true })).toBeVisible();
     await contained();

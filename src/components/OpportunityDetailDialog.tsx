@@ -18,6 +18,7 @@ import {
   useUpsertOpportunity, useCreateActivity, useDeleteOpportunity,
   useMyCrmRoles, useConvertOpportunityToQuote, useConvertQuoteToSo, useQuoteForOpportunity, useLogCrmExport,
 } from "@/hooks/use-crm-data";
+import { CrmConversionLinkReview } from "@/components/CrmConversionLinkReview";
 import { useMySalesRoles } from "@/hooks/use-sales-data";
 import { useTenantId } from "@/hooks/use-tenant";
 import { toast } from "sonner";
@@ -75,7 +76,7 @@ export default function OpportunityDetailDialog({ opportunityId, open, onClose }
 
   const convertSo = useConvertQuoteToSo();
   const logExport = useLogCrmExport();
-  const { data: quoteBundle } = useQuoteForOpportunity(opp?.converted_quotation_id ? opp.id : null);
+  const { data: quoteBundle } = useQuoteForOpportunity(opp?.conversion_link_verified ? opp.id : null);
 
   const current = { ...opp, ...draft } as NonNullable<typeof opp>;
 
@@ -118,7 +119,7 @@ export default function OpportunityDetailDialog({ opportunityId, open, onClose }
             {opp.name}
             <Badge variant="outline" className="text-[10px]">{STAGE_LABELS[opp.stage as CrmStage] ?? opp.stage}</Badge>
             <Badge variant="secondary" className="text-[10px]">{maskAmount(perms, Number(opp.amount))} {opp.currency}</Badge>
-            {opp.converted_quotation_id && <Badge className="text-[10px] bg-success">Devis ✓</Badge>}
+            {opp.conversion_link_verified && <Badge className="text-[10px] bg-success">Devis ✓</Badge>}
 
           </DialogTitle>
         </DialogHeader>
@@ -280,9 +281,11 @@ export default function OpportunityDetailDialog({ opportunityId, open, onClose }
               <div className="flex items-center gap-2">
                 <Badge variant="outline" className="text-[10px]">Étape 1</Badge>
                 <span className="font-medium">Opportunité → Devis</span>
-                {opp.converted_quotation_id && <CheckCircle2 className="w-3.5 h-3.5 text-success" />}
+                {opp.conversion_link_verified && <CheckCircle2 className="w-3.5 h-3.5 text-success" />}
               </div>
-              {opp.converted_quotation_id ? (
+              {opp.converted_quotation_id && !opp.conversion_link_verified ? (
+                <CrmConversionLinkReview opportunityId={opp.id} quoteId={opp.converted_quotation_id} />
+              ) : opp.conversion_link_verified ? (
                 <p className="text-[11px] text-muted-foreground">
                   Devis créé {quoteBundle?.quote ? <strong>{quoteBundle.quote.quote_number}</strong> : null} — statut <strong>{quoteBundle?.quote?.status ?? "—"}</strong>.
                 </p>
@@ -322,7 +325,7 @@ export default function OpportunityDetailDialog({ opportunityId, open, onClose }
                 <span className="font-medium">Devis → Bon de commande</span>
                 {quoteBundle?.salesOrder && <CheckCircle2 className="w-3.5 h-3.5 text-success" />}
               </div>
-              {!opp.converted_quotation_id ? (
+              {opp.converted_quotation_id && !opp.conversion_link_verified ? null : !opp.converted_quotation_id ? (
                 <p className="text-[11px] text-muted-foreground">Convertissez d'abord en devis.</p>
               ) : quoteBundle?.salesOrder ? (
                 <p className="text-[11px] text-muted-foreground">
@@ -337,7 +340,7 @@ export default function OpportunityDetailDialog({ opportunityId, open, onClose }
                   size="sm"
                   className="h-8 text-xs"
                   onClick={() => convertSo.mutate(opp.converted_quotation_id!)}
-                  disabled={convertSo.isPending}
+                  disabled={!quoteBundle?.quote || convertSo.isPending}
                 >
                   <ArrowRight className="w-3.5 h-3.5 mr-1" />
                   {convertSo.isPending ? "Conversion…" : "Convertir en bon de commande"}
@@ -346,7 +349,7 @@ export default function OpportunityDetailDialog({ opportunityId, open, onClose }
             </section>
 
             {/* Exports */}
-            {opp.converted_quotation_id && quoteBundle?.quote && (
+            {opp.conversion_link_verified && quoteBundle?.quote && (
               <section className="border rounded p-3 space-y-2">
                 <div className="flex items-center gap-2">
                   <Badge variant="outline" className="text-[10px]">Exports</Badge>

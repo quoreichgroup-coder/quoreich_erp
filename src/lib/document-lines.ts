@@ -4,26 +4,41 @@
  * principe transversal) ; la base recalcule de même (colonnes calculées, recompute_po_total).
  */
 
-export type DraftDocLine = { description: string; quantity: string; unitPrice: string; item_id?: string | null };
+import { multiplyDecimalText, sumDecimalText } from "./decimal-text";
+import { decimalPrice, decimalWireValue, priceSnapshot, type DocumentPriceLine } from "./document-item-price";
+
+export type DraftDocLine = DocumentPriceLine & { requisition_line_id?: string | null };
 
 export const emptyDocLine = (): DraftDocLine => ({ description: "", quantity: "1", unitPrice: "" });
 
-const num = (s: string) => Number(String(s).replace(/\s/g, "").replace(",", "."));
-const cents = (n: number) => Math.round(n * 100) / 100;
-
 export function lineAmount(l: DraftDocLine): number {
-  const q = num(l.quantity), p = num(l.unitPrice);
-  return Number.isFinite(q) && Number.isFinite(p) ? cents(q * p) : 0;
+  return Number(lineAmountText(l));
+}
+
+function lineProduct(l: DraftDocLine, foreign: boolean) {
+  const unitPrice = decimalPrice(l.unitPrice);
+  // A foreign PO stores its transaction-currency unit cost on four decimals (V126).
+  const price = foreign ? multiplyDecimalText(unitPrice, "1", 4) : unitPrice;
+  return multiplyDecimalText(decimalPrice(l.quantity), price, foreign ? 2 : undefined);
+}
+
+export function lineAmountText(l: DraftDocLine, foreign = false) {
+  return multiplyDecimalText(lineProduct(l, foreign), "1", 2);
 }
 
 export type DocFooter = { lineCount: number; totalQuantity: number; total: number };
 
-export function documentFooter(lines: DraftDocLine[]): DocFooter {
+export function documentFooter(lines: DraftDocLine[], foreign = false): DocFooter & { totalQuantityText: string; totalText: string } {
   const used = lines.filter((l) => l.description.trim() !== "");
+  const totalQuantityText = sumDecimalText(used.map((l) => decimalPrice(l.quantity) || "0"), 2);
+  // Base PR/PO totals sum generated, unrounded products. Foreign PO totals sum rounded FX lines.
+  const totalText = sumDecimalText(used.map((l) => lineProduct(l, foreign) || "0"), 2);
   return {
     lineCount: used.length,
-    totalQuantity: cents(used.reduce((s, l) => s + (Number.isFinite(num(l.quantity)) ? num(l.quantity) : 0), 0)),
-    total: cents(used.reduce((s, l) => s + lineAmount(l), 0)),
+    totalQuantity: Number(totalQuantityText),
+    total: Number(totalText),
+    totalQuantityText,
+    totalText,
   };
 }
 
@@ -33,17 +48,16 @@ export function validateDocLines(lines: DraftDocLine[]): string | null {
   if (used.length === 0) return "Ajoutez au moins une ligne.";
   for (const [i, l] of used.entries()) {
     if (l.description.trim() === "") return `Ligne ${i + 1} : libellé manquant.`;
-    const q = num(l.quantity), p = num(l.unitPrice);
-    if (!Number.isFinite(q) || q <= 0) return `Ligne ${i + 1} : quantité positive requise.`;
-    if (!Number.isFinite(p) || p < 0 || l.unitPrice.trim() === "") return `Ligne ${i + 1} : prix unitaire requis.`;
+    if (!/[1-9]/.test(decimalPrice(l.quantity))) return `Ligne ${i + 1} : quantité positive requise.`;
+    if (!decimalPrice(l.unitPrice)) return `Ligne ${i + 1} : prix unitaire requis.`;
   }
   return null;
 }
 
-/** Lignes prêtes à enregistrer (libellé, quantité, prix numériques). */
+/** Lignes prêtes à enregistrer, avec les décimales nécessaires conservées en texte. */
 export function toLines(lines: DraftDocLine[]) {
   return lines
     .filter((l) => l.description.trim() !== "")
-    .map((l) => ({ description: l.description.trim(), quantity: num(l.quantity), unitPrice: num(l.unitPrice),
-      ...(l.item_id ? { item_id: l.item_id } : {}) }));
+    .map((l) => ({ description: l.description.trim(), quantity: decimalWireValue(l.quantity), unitPrice: decimalPrice(l.unitPrice),
+      ...priceSnapshot(l), requisition_line_id: l.requisition_line_id }));
 }

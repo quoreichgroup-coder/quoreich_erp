@@ -10,13 +10,13 @@ export type ImportProfile = { id: string; tenant_id: string | null; code: string
 export type ImportRun = {
   id: string; file_name: string; status: "prepared" | "validated" | "cancelled"; created_by: string; created_at: string;
   validated_by: string | null; validated_at: string | null; cancel_reason: string | null; profile_id: string | null;
-  summary: { lignes?: number; erreurs?: number; avertissements?: number; a_creer?: number; a_mettre_a_jour?: number; ignorees?: number; crees?: number; mis_a_jour?: number; rattaches?: number };
+  summary: { lignes?: number; erreurs?: number; avertissements?: number; a_creer?: number; a_mettre_a_jour?: number; ignorees?: number; crees?: number; mis_a_jour?: number; rattaches?: number; roles_rattaches?: number };
 };
 export type ImportRunRow = {
   id: string; line_no: number; code: string | null; name: string | null; raw_type: string | null; account_type: string | null; parent_code: string | null;
   is_header: boolean; action: "create" | "update" | "skip"; status: "ok" | "warning" | "error"; messages: string[];
 };
-export type ImportSettings = { require_second_person: boolean; allow_label_updates: boolean; mapping_second_person: boolean; migration_second_person: boolean };
+export type ImportSettings = { require_second_person: boolean; allow_label_updates: boolean; mapping_second_person: boolean; migration_second_person: boolean; remap_posting_roles: boolean };
 
 const db = supabase as any;
 const KEYS = ["chart-import-runs", "chart-import-rows", "gl-accounts", "gl-accounts-full", "chart-issues"];
@@ -72,10 +72,10 @@ export function useImportSettings() {
     enabled: !!tenantId,
     queryFn: async () => {
       if (isApiEnabled()) return ((await apiGet<ImportSettings | null>("/api/v1/gl/charts/import/settings"))
-        ?? { require_second_person: true, allow_label_updates: true, mapping_second_person: true, migration_second_person: true }) as ImportSettings;
-      const { data, error } = await db.from("chart_import_settings").select("require_second_person, allow_label_updates, mapping_second_person, migration_second_person").eq("tenant_id", tenantId).maybeSingle();
+        ?? { require_second_person: true, allow_label_updates: true, mapping_second_person: true, migration_second_person: true, remap_posting_roles: true }) as ImportSettings;
+      const { data, error } = await db.from("chart_import_settings").select("require_second_person, allow_label_updates, mapping_second_person, migration_second_person, remap_posting_roles").eq("tenant_id", tenantId).maybeSingle();
       if (error) throw error;
-      return (data ?? { require_second_person: true, allow_label_updates: true, mapping_second_person: true, migration_second_person: true }) as ImportSettings;
+      return (data ?? { require_second_person: true, allow_label_updates: true, mapping_second_person: true, migration_second_person: true, remap_posting_roles: true }) as ImportSettings;
     },
   });
 }
@@ -99,8 +99,12 @@ export const usePrepareImport = () => useRpc((v: { profileId: string | null; fil
   call("prepare_chart_import", { _profile_id: v.profileId, _file_name: v.fileName, _rows: v.rows }), "Import préparé : lignes contrôlées");
 export const useUpdateImportRow = () => useRpc((v: { id: string; code: string; name: string; type: string | null; parent: string | null; header: boolean; skip: boolean }) =>
   call("update_chart_import_row", { _row_id: v.id, _code: v.code, _name: v.name, _type: v.type, _parent: v.parent, _header: v.header, _skip: v.skip }), "Ligne corrigée et recontrôlée");
+/* Correction groupée (V264) : un seul contrôle pour tout le lot (type imposé ou ligne ignorée). */
+export type ImportRowChange = { id: string; type?: string | null; skip?: boolean };
+export const useUpdateImportRows = () => useRpc((v: { runId: string; changes: ImportRowChange[] }) =>
+  call("update_chart_import_rows", { _run: v.runId, _changes: v.changes }), (d) => `${d?.corrigees ?? 0} ligne(s) corrigée(s) et recontrôlée(s)`);
 export const useValidateImport = () => useRpc((runId: string) => call("validate_chart_import", { _run: runId }),
-  (d) => `Import validé : ${d?.crees ?? 0} compte(s) créé(s), ${d?.mis_a_jour ?? 0} mis à jour`);
+  (d) => `Import validé : ${d?.crees ?? 0} compte(s) créé(s), ${d?.mis_a_jour ?? 0} mis à jour, ${d?.roles_rattaches ?? 0} rôle(s) rattaché(s)`);
 export const useCancelImport = () => useRpc((v: { runId: string; reason: string }) => call("cancel_chart_import", { _run: v.runId, _reason: v.reason }), "Import annulé");
 
 export function useSaveImportSettings() {

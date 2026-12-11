@@ -4,7 +4,7 @@
 
 Le dépôt contient une application React et deux chemins de déploiement : **Supabase dans le nuage**, ou **API Java/Spring Boot et PostgreSQL sur site**. Le même front choisit son chemin par configuration. L'identité locale, le stockage de fichiers et le temps réel disposent d'implémentations sur site.
 
-Ce README décrit le code et les configurations présents au **28 novembre 2026**. La présence d'une fonctionnalité ou d'une migration dans le dépôt ne prouve pas son déploiement dans un environnement. Le [bilan des lots](docs/audit-erp/28-bilan-lots-et-ecarts.md), les recettes et les rapports spécialisés précisent les preuves et les limites. Les versions techniques des manifestes ne constituent pas un numéro de version commerciale de QERP.
+Ce README présente l’état général du **28 novembre 2026** et le lot Catalogue Stocks V167–V172 et V180 du **3 décembre 2026**. La présence d'une fonctionnalité ou d'une migration dans le dépôt ne prouve pas son déploiement dans un environnement. Le [bilan des lots](docs/audit-erp/28-bilan-lots-et-ecarts.md), les recettes et les rapports spécialisés précisent les preuves et les limites. Les versions techniques des manifestes ne constituent pas un numéro de version commerciale de QERP.
 
 ## Sommaire
 
@@ -234,7 +234,7 @@ Ce tableau décrit les capacités présentes, sans attribuer de statut global «
 | Achats | Demandes, consultations et offres fournisseurs, commandes, réceptions, rapprochement à trois voies et approbations. |
 | Achats internationaux | Dossiers d'import, expéditions, transit, frais d'approche, douane et coûts de revient ; connecteur de suivi à configurer. |
 | Ventes et CRM | Contacts, opportunités, activités, devis, commandes, livraisons, retours et conversion vers les pièces suivantes. |
-| Stocks | Articles stockés, non stockés et services, dépôts, mouvements, transferts, réapprovisionnement et campagnes d'inventaire. [V166 déployée localement](docs/audit-erp/38-stocks-stabilisation.md) : quantités par dépôt, coûts et clôtures historiques corrigés. [Audit complémentaire du catalogue et des parcours](docs/audit-erp/39-stocks-catalogue-parcours-et-references.md) : **stabilisation fonctionnelle requise** pour l'import, les liens article des ventes, l'archivage, la codification, les référentiels, les prix et la consultation. Sorties comptables au CMP ; FIFO pour états et clôtures. |
+| Stocks | Catalogue par société avec unités, catégories, séries, import contrôlé et consultation des articles, dépôts et mouvements. Les pièces Achats/Ventes reprennent les articles et leurs tarifs. Le réapprovisionnement tient compte des dépôts et des dates. Le registre suit l’état, les affectations et la garde du matériel. [Lot V167–V172 et V180, recette](docs/audit-erp/39-stocks-catalogue-parcours-et-references.md), [intégrité et valorisation V166](docs/audit-erp/38-stocks-stabilisation.md). |
 | Trésorerie | Comptes banque/caisse, mouvements, virements, règlements reliés, relevés, rapprochement, prévisions et clôtures. [Revue finale](docs/audit-erp/37-tresorerie-achevement.md) : prévisions, flux par devise et clôtures au mois corrigés ; V164 déployée localement, recette métier à effectuer. |
 | Immobilisations | Registre, catégories, acquisitions, amortissements, cessions et paramétrage comptable. |
 | Budget | Budgets, sections, engagements, réalisé, révisions, scénarios, prévisions et contrôles. |
@@ -409,6 +409,15 @@ npm run db:deploy-supabase
 Le contrat Java est dans [qerp-api.json](services/api/openapi/qerp-api.json), les types générés dans `src/api/qerp-schema.ts`. Après une modification d'API, suivre les tests de contrat côté Java, puis `npm run api:types` et `npm run api:check`. Ne pas éditer ces types à la main. Les types Supabase constituent une autre source générée ; leur régénération suit l'état du schéma nuage.
 
 La parité du socle avec le dump original dispose de `scripts/schema/verify-lot0.sh`. Ce contrôle exige une sauvegarde conservée **hors dépôt**, contenant potentiellement des données personnelles ; il n'est pas reproductible à partir d'un clone seul.
+
+### Catalogue Stocks et reprise V172
+
+1. Dans la société active, activer Stocks et accorder les droits de consultation, de gestion du catalogue, de gestion des prix et d’import selon le rôle. Dans **Stocks → Paramètres → Catalogue**, vérifier les unités, catégories, séries et valeurs de catégorie.
+2. Dans **Stocks → Données de base**, utiliser **Nouvel article** ou **Importer**. Choisir le format des nombres et prévisualiser les lots avant de les appliquer. La quantité d’ouverture se saisit par une pièce de stock autorisée. Le prix du fournisseur se règle dans le catalogue Achats et le prix de vente dans la fiche article, avec devise et unité.
+3. Dans **Stocks → Données de base → Réapprovisionnement**, régler les seuils et la destination. Dans **Achats → Transactions → Réapprovisionnement**, examiner les dates et confirmer un prix si nécessaire avant de générer une demande brouillon. Le registre **Stocks → Transactions → Équipements** suit le matériel et ses opérations de garde.
+4. Après V172, les liens de conversion CRM antérieurs restent en attente, faute de preuve historique fiable. Dans l’onglet **Conversion** de l’opportunité, un administrateur de la société active confronte les pièces et confirme le rapprochement, ou retire le lien erroné. Le retrait conserve le devis et les commandes existantes.
+
+Mettre à niveau le schéma avant de servir le front correspondant. Sur site, utiliser Flyway et l’API Java 25 du même lot. Dans le nuage, appliquer les [jumelles V167–V172 et V180](services/api/src/main/resources/db/migration/README.md#v167v172--catalogue-flux-documentaires-et-garde-du-matériel) avec le registre habituel. La recette utilise des fixtures PostgreSQL, les routes Spring MVC, PostgREST sur réseau privé et un navigateur aux réponses simulées. Voir la [fiche 39](docs/audit-erp/39-stocks-catalogue-parcours-et-references.md) pour la portée et les limites.
 
 <a id="exploitation"></a>
 

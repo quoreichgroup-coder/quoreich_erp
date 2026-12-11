@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { attachmentPath, categoriesFor, formatSize, safeFileName, sha256Hex } from "../attachments";
+import { attachmentPath, canAttachTo, categoriesFor, formatSize, safeFileName, sha256Hex } from "../attachments";
 
 describe("pièces jointes", () => {
   it("construit le chemin exigé par register_attachment, nom assaini", () => {
@@ -16,5 +16,14 @@ describe("pièces jointes", () => {
     expect(categoriesFor(cats, "import_file").map((c) => c.c)).toEqual(["DOUANE", "AUTRE"]);
     expect(formatSize(512)).toBe("512 o");
     expect(formatSize(2.5 * 1024 * 1024)).toBe("2,5 Mo");
+  });
+
+  it("exige le droit RH en plus de documents.attach pour le dossier salarié et les mouvements (V174)", () => {
+    expect(canAttachTo(["documents.attach"], "ap_invoice")).toBe(true);
+    expect(canAttachTo(["documents.attach"], "employee")).toBe(false);
+    expect(canAttachTo(["documents.attach", "hr.manage_employees"], "employee")).toBe(true);
+    expect(canAttachTo(["documents.attach", "hr.manage_employees"], "employee_movement")).toBe(false);
+    expect(canAttachTo(["documents.attach", "hr.create_employee_movement"], "employee_movement")).toBe(true);
+    expect(canAttachTo(["hr.manage_employees"], "employee")).toBe(false);
   });
 });

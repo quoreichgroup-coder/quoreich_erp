@@ -1,3 +1,4 @@
+import { priceSnapshot, type PriceSnapshot } from "@/lib/document-item-price";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -478,13 +479,13 @@ export function useCreateARInvoice() {
       customer_id: string;
       invoice_date: string;
       due_date: string;
-      subtotal: number;
-      tax_amount: number;
-      total: number;
+      subtotal: number | string;
+      tax_amount: number | string;
+      total: number | string;
       /** Section choisie par axe ({ axisId: valueId }) ; l'emporte sur le défaut du client. */
       analytics?: Record<string, string>;
       /** Lignes (V21) : la base calcule HT et TVA ; l'en-tête devient leur somme. */
-      lines?: { description: string; quantity: number; unit_price: number; discount_pct: number; tax_code_id?: string }[];
+      lines?: (PriceSnapshot & { description: string; quantity: number | string; unit_price: number | string; discount_pct: number | string; tax_code_id?: string })[];
       /** Devise (V125) : prix saisis dans cette devise ; vide = devise de la société. Cours vide = cours du jour. */
       currency?: string | null;
       exchange_rate?: number | null;
@@ -511,6 +512,7 @@ export function useCreateARInvoice() {
           analytics: analytics.map(([axisId, valueId]) => ({ axisId, valueId })),
           ...(lines.length > 0 ? {
             lines: lines.map((l) => ({
+              itemId: l.item_id, priceCurrency: l.price_currency, priceUnit: l.price_unit, priceSource: l.price_source, supplierItemId: l.supplier_item_id,
               description: l.description, quantity: l.quantity, unitPrice: l.unit_price,
               discountPct: l.discount_pct, taxCodeId: l.tax_code_id || null,
             })),
@@ -533,7 +535,7 @@ export function useCreateARInvoice() {
         const db = supabase as any;
         const { error: lineError } = lines.length > 0
           ? await db.from("ar_invoice_lines").insert(lines.map((l, i) => ({
-              tenant_id, invoice_id: draft.id, line_no: i + 1, description: l.description, quantity: l.quantity,
+              ...priceSnapshot(l), tenant_id, invoice_id: draft.id, line_no: i + 1, description: l.description, quantity: l.quantity,
               unit_price: l.unit_price, discount_pct: l.discount_pct, tax_code_id: l.tax_code_id || null,
               ...(currency ? { fx_unit_price: l.unit_price } : {}),
             })))
@@ -1016,7 +1018,7 @@ export function useARAging() {
 }
 
 // ── Lignes d'une facture client (vue de détail : en-tête, lignes, pied) ──
-export type ARInvoiceLineRow = {
+export type ARInvoiceLineRow = PriceSnapshot & {
   /** Taux du code TVA (%) et, pour une facture en devise, prix et montant HT dans cette devise. */
   tax_rate?: number | null;
   fx_unit_price?: number | null;
@@ -1037,13 +1039,15 @@ export type ARInvoiceLineRow = {
 };
 
 export function useARInvoiceLines(invoiceId: string | undefined) {
+  const { data: tenant } = useTenantId();
   return useQuery({
-    queryKey: ["ar-invoice-lines", invoiceId, isApiEnabled() ? "api" : "supabase"],
-    enabled: !!invoiceId,
+    queryKey: ["ar-invoice-lines", invoiceId, tenant, isApiEnabled() ? "api" : "supabase"],
+    enabled: !!tenant && !!invoiceId,
     queryFn: async (): Promise<ARInvoiceLineRow[]> => {
       if (isApiEnabled()) {
-        const rows = await apiGet<ApiSchemas["ArInvoiceLineView"][]>(`/api/v1/ar/invoices/${invoiceId}/lines`);
+        const rows = await apiGet<(ApiSchemas["ArInvoiceLineView"] & { itemId?: string; priceAmount?: string; priceUnit?: string; priceCurrency?: string; priceSource?: string; supplierItemId?: string })[]>(`/api/v1/ar/invoices/${invoiceId}/lines`);
         return rows.map((r) => ({
+          item_id: r.itemId, price_amount: r.priceAmount, price_unit: r.priceUnit, price_currency: r.priceCurrency, price_source: r.priceSource, supplier_item_id: r.supplierItemId,
           id: r.id, credited_quantity: Number(r.creditedQuantity ?? 0),
           line_no: Number(r.lineNo), description: r.description, quantity: Number(r.quantity),
           unit_price: Number(r.unitPrice), discount_pct: Number(r.discountPct ?? 0), tax_code: r.taxCode ?? null,
@@ -1053,7 +1057,7 @@ export function useARInvoiceLines(invoiceId: string | undefined) {
       }
       const { data, error } = await (supabase as any)
         .from("ar_invoice_lines")
-        .select("id, tax_code_id, line_no, description, quantity, unit_price, fx_unit_price, fx_net_amount, discount_pct, net_amount, tax_amount, tax_code:tax_codes(code, rate)")
+        .select("id, item_id, price_amount, price_unit, price_currency, price_source, supplier_item_id, tax_code_id, line_no, description, quantity, unit_price, fx_unit_price, fx_net_amount, discount_pct, net_amount, tax_amount, tax_code:tax_codes(code, rate)")
         .eq("invoice_id", invoiceId)
         .order("line_no");
       if (error) throw error;
@@ -1066,7 +1070,7 @@ export function useARInvoiceLines(invoiceId: string | undefined) {
         for (const c of cl ?? []) credited.set(c.invoice_line_id, (credited.get(c.invoice_line_id) ?? 0) + Number(c.quantity));
       }
       return (data ?? []).map((r: any) => ({
-        id: r.id, tax_code_id: r.tax_code_id ?? null, credited_quantity: credited.get(r.id) ?? 0,
+        ...priceSnapshot(r), id: r.id, tax_code_id: r.tax_code_id ?? null, credited_quantity: credited.get(r.id) ?? 0,
         line_no: r.line_no, description: r.description, quantity: Number(r.quantity), unit_price: Number(r.unit_price),
         discount_pct: Number(r.discount_pct ?? 0), tax_code: r.tax_code?.code ?? null,
         net_amount: Number(r.net_amount), tax_amount: Number(r.tax_amount),

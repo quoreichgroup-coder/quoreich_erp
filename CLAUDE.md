@@ -125,16 +125,32 @@ nothing else going on rather than editing code.
 
 ### Development environment (`infra/compose.dev.yml`)
 
-PostgreSQL 18.6 plus the API, both bound to `127.0.0.1`. The ports are **not** the conventional
-ones, deliberately: on this workstation 5432 is held by `sms_postgres`, 8080 by a Frappe
-container and 8081 by the Vite dev server, so a default `up` on the usual ports fails. Published
-ports are 55433 and 8090; override with `QERP_DEV_DB_PORT` / `QERP_API_PORT`.
+The whole local project runs in Docker with one command: PostgreSQL 18.6 (`postgres`), the API
+(`api`), the PDF renderer (`gotenberg`, hardening reused from `infra/pdf/compose.yml` through
+`extends`, on the internal network `renderer` with no Internet access) and the web client
+(`web`: Vite dev server in `node:26.13.0-bookworm-slim`, repository bind-mounted, HMR by polling
+via `VITE_WATCH_POLLING`, Linux `node_modules` in its own volume, `npm ci` re-run only when
+`package-lock.json` changes). The web client runs in **on-prem mode** (`VITE_QERP_API_URL` =
+the local API, placeholder publishable value): sign-in and data go through the Java API, never
+Supabase. Everything is bound to `127.0.0.1`. The ports are **not** the conventional ones,
+deliberately: on this workstation 5432 is held by `sms_postgres` and 8080 by a Frappe container.
+Published ports are web 8081, API 8090, database 55433; override with `QERP_WEB_PORT` /
+`QERP_API_PORT` / `QERP_DEV_DB_PORT`; `QERP_DEV_DB_NAME=qerp_reel` points the API at the
+real-data copy. The API's `/app/data` (identity signing key, attachments) is the volume
+`api-donnees`: before it existed, every API rebuild rotated the key (all sessions dropped) and
+lost uploaded files. Start order is enforced by health checks: `postgres` and `gotenberg` healthy → `api` healthy (its image HEALTHCHECK, Flyway done) → `web` healthy; `QERP_API_CORS_ALLOWED_ORIGINS` follows `QERP_WEB_PORT`. `up -d --build --wait` returns once all four are healthy. Cloud mode (`npm run dev:cloud`) and the Playwright suites still run on the
+host.
 
 ```bash
-docker compose -f infra/compose.dev.yml up -d --build
-docker compose -f infra/compose.dev.yml logs -f api
-docker compose -f infra/compose.dev.yml down -v    # -v wipes the data volume
+docker compose -f infra/compose.dev.yml up -d --build   # then http://localhost:8081
+docker compose -f infra/compose.dev.yml logs -f api web
+docker compose -f infra/compose.dev.yml down -v    # -v wipes the data volumes (DB, key, files)
 ```
+
+A fresh database has no account: sign up on `/login` (identity signup is enabled in dev) or copy
+accounts with `scripts/identite/reprendre-comptes.sh`. To run a second stack beside the first
+(an agent's worktree), use `-p <name>`, other ports, and an override renaming the four fixed
+`container_name`s.
 
 - The volume mounts at **`/var/lib/postgresql`**, not `/var/lib/postgresql/data`: PostgreSQL 18
   moved `PGDATA` to `/var/lib/postgresql/18/docker`. Mounting the old path silently loses data on
@@ -322,6 +338,10 @@ The backend is moving to Java 25 / Spring Boot 4.1 on a single VPS; the PostgreS
 
 - **Services and non-stock items since V140 (G-30).** `items.item_type`: `stock` (default), `non_stock`, `service`. Purchase requisition / PO lines can select an article from the tenant catalogue; `item_id` survives create/edit. Receipt quantities express partial progress (0,3 out of 1 = 30%; French decimal comma accepted). `aa_non_stock_item` runs before the inventory-campaign freeze: receipt/delivery/return rows for non-stock items create no stock movement; manual stock actions and direct location writes are refused (QG037). No replenishment thresholds/rules; type changes require zero global and depot balances. Stock campaigns, projection, valuation, closure snapshots and KPIs exclude non-stock items. `procurement_settings.service_acceptance_second_person` (default false), editable in Controls and follow-up, requires another authorised person than the PO creator to attest service completion; PO/item locks serialize this check with concurrent item-type changes. GRNI and receipt/PO status processing remain active. Tests: `ArticlesNonStockesIT` (including a non-admin receiver and concurrent classification), journey `106-services-non-stockes`. Cloud deployment requires the owner's explicit approval.
 
+- **Archived purchase order formats since V186.** `document_purchase_order_snapshot` formats dates (JJ/MM/AAAA), amounts and quantities with V156's `document_format_*` (fr) and takes the unit from `inventory_units.code` (else `items.unit`); issued PDFs keep their bytes. Journey `tests/e2e/sur-site/110-editions-bons-de-commande.spec.ts` (API only: templates, issue, SHA-256 download, idempotent repeat, reasoned replacement). V187 hides empty optional fields in both presets (`.f:has(.v:empty)`, marker `data-po-gabarit="2"`); `install_purchase_order_templates` publishes a new version of the two shipped templates when their current version predates it.
+
+- **Local and import purchase orders separated since V188; module guard restored by V204 (`docs/audit-erp/35`).** `purchase_orders.supply_type` (`local` | `import`, NOT NULL) is proposed by `trg_ab_default_po_supply_type` / `po_supply_type` (supplier country ≠ `import_settings.home_country`, UEMOA included unless `uemoa_as_local`; without a known country, a foreign currency) and follows a draft's supplier / currency until chosen; NULL = back to automatic; `save_document_draft` accepts the key. `import_settings.auto_detect_import` / `auto_create_file` (both default true): approving an import PO opens its file (`trg_auto_import_file_on_po_approval` → `open_import_file_for_po`, also used by `create_import_file_from_po`) from the PO and the supplier's new `default_forwarder_id` / `default_transport_mode`, then applies the cost rules. Screens: PO views Toutes / Locales / Import (`po-scope`), « Nature de la commande », import settings moved to Paramètres → « Achats internationaux » (`?tab=international`), consolidation stock in Rapports, manual file folded under « Dossier sans commande ». V204: V187's `CREATE OR REPLACE` had replaced the `company_module_guard` wrapper of `install_purchase_order_templates`; **a migration redefining a guarded public function must write the body to `qerp_module_internal` and keep the wrapper** (`CompanySetupIT` fails otherwise). V204 also makes `default_po_supply_type()` SECURITY DEFINER: it calls `po_supply_type`, revoked from users, so in V188 every PO insert by a user failed with 42501. `CommandesImportIT`, journey 103. Not deployed to the cloud.
+- **Customs category (TEC) on items since V205 (`docs/audit-erp/35` §7).** `items.customs_tec` overrides `inventory_categories.customs_tec` (`item_customs_tec`); written only by `set_customs_tec('item'|'category', id, tec)` (right `procurement.settings`, guarded wrapper). Opening an import file copies the category when every PO line has the same one (`po_customs_tec`), else leaves it empty and `import_file_tec_suggestion(file)` gives the goods value per category. The file detail edits country and category; duties are not estimated while either is missing (never assume BF / 0 %). UI `CustomsClassification.tsx`, logic `src/lib/customs-tec.ts`. Migration numbers: V189–V199 are unused (V200–V203 = fixed assets, applied to the local `qerp` first); Flyway refuses a number below the last applied one, so check `flyway_schema_history` as well as the branches before taking a number.
 - **Client dunning email (G-32), V142 + cloud tranche V145.** `ar_dunning_events` freezes tenant, invoice, customer, recipient, subject, message, balance, currency and overdue days with one unique event per tenant/invoice/rule; direct user writes are revoked. The SQL candidates RPC selects due positive-balance invoices and the next active email rule. V145 adds actor-scoped `service_role` RPCs; `supabase/functions/ar-dunning` validates the end-user JWT, checks `ar.invoice`, supports preview/history/status/manual send, and uses implicit TLS on SMTP 465 (hosted Supabase blocks 25 and 587). Its “Tester SMTP” probe authenticates and quits without sending. Local Spring API also exposes `/probe`. Secrets are not stored in the repo. V144 and V145 migrations, the Edge Function and SMTP secrets remain undeployed; no real email was sent. Cloud SMTP authentication and the repeat-send IT remain unverified.
 
 - **Cloud rollout, 21 Nov 2026.** Owner Supabase project `ymomubgdhufwtbsqqnas` is at V145: 129 post-baseline migrations match their local fingerprints; V144–V145 were applied in separate transactions after a rollback validation. The private `documents` bucket and cloud journeys 104–106 were previously verified. Edge functions `document-render` / `ar-dunning` still require deployment; SMTP secrets and a public HTTPS Gotenberg host are not configured. The local Supabase CLI was not authenticated in this session.

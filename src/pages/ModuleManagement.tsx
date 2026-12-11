@@ -153,8 +153,8 @@ export default function ModuleManagement() {
               {module.dependencies.length > 0 && <p className="text-xs text-muted-foreground">{t("dependencies.label")} {module.dependencies.map(label).join(", ")}</p>}
               {enabled && <div className="space-y-2">
                 <p className="text-xs text-muted-foreground">{t("configuration.guidance")}</p>
-                <div className="flex flex-wrap gap-2"><Button asChild variant="outline" size="sm"><Link to={module.settingsPath}><Settings className="mr-2 size-3.5" />{t("actions.settings")}</Link></Button>
-                  {controlPath && <Button asChild variant="outline" size="sm"><Link to={controlPath}><CheckCircle2 className="mr-2 size-3.5" />{t("configuration.checklist")}</Link></Button>}
+                <div className="flex flex-wrap gap-2"><Button asChild variant="outline" size="sm" className="h-auto min-h-9 max-w-full whitespace-normal text-left"><Link to={module.settingsPath}><Settings className="mr-2 size-3.5" />{t("actions.settings")}</Link></Button>
+                  {controlPath && <Button asChild variant="outline" size="sm" className="h-auto min-h-9 max-w-full whitespace-normal text-left"><Link to={controlPath}><CheckCircle2 className="mr-2 size-3.5" />{t("configuration.checklist")}</Link></Button>}
                 </div>
               </div>}
               {core ? <p className="text-xs text-muted-foreground">{t("coreExplanation")}</p> : <Button variant={enabled ? "outline" : "default"} disabled={!known || saving} aria-label={t(enabled ? "actions.deactivateNamed" : "actions.activateNamed", { module: label(module.code) })} onClick={(event) => openDialog(module.code, enabled ? "deactivate" : "activate", event.currentTarget)}>

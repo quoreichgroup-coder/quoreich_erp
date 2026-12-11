@@ -36,6 +36,8 @@ export interface DocumentPdf {
   title: string;
   fileName: string;
   company?: CompanyIdentity | null;
+  /** Les pièces internes peuvent omettre le bloc d'identification fiscale de l'émetteur. */
+  issuerTaxDetails?: boolean;
   /** Ligne sous le titre (période, filtres, statut). */
   subtitle?: string;
   header: [string, string][];
@@ -205,7 +207,7 @@ export function documentXlsxBytes(d: DocumentPdf): Uint8Array {
   const grid: XlsxCell[][] = [];
   grid.push(pad([{ v: c?.legal_name || c?.name || "Société", style: 3 }]));
   for (const line of [c?.address, [c?.phone, c?.email].filter(Boolean).join(" · "),
-    `RCCM : ${ou(c?.rccm)} · IFU / NIF : ${ou(c?.tax_id)}`]) if (line) grid.push(pad([{ v: line }]));
+    d.issuerTaxDetails === false ? null : `RCCM : ${ou(c?.rccm)} · IFU / NIF : ${ou(c?.tax_id)}`]) if (line) grid.push(pad([{ v: line }]));
   grid.push(pad([]));
   grid.push(pad([{ v: d.draft ? `${d.title.toUpperCase()} — BROUILLON, SANS VALEUR` : d.title.toUpperCase(), style: 5 }]));
   if (d.subtitle) grid.push(pad([{ v: d.subtitle }]));

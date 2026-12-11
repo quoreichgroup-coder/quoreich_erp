@@ -1,3 +1,4 @@
+import { useDocumentPriceContext } from "@/hooks/use-document-item-price";
 import { appConfirm } from "@/lib/app-dialogs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, type MobileTableColumn } from "@/components/ui/table";
 import { PageHeader } from "@/components/PageHeader";
@@ -53,7 +54,8 @@ import { useAccountingSetup } from "@/hooks/use-accounting-setup";
 import { requiredAxisIds } from "@/lib/analytics-setup";
 import { useTaxCodes } from "@/hooks/use-tax-codes";
 import { emptyLine, invoiceTotals, type DraftLine } from "@/lib/invoice-lines";
-import { CommercialLinesEditor, CommercialTotals } from "@/components/CommercialLinesEditor";
+import { decimalWireValue, documentPricesReady } from "@/lib/document-item-price";
+import { CommercialLinesEditor, CommercialTotals, toSalesLines } from "@/components/CommercialLinesEditor";
 
 
 const financeMobileColumns = {
@@ -164,8 +166,9 @@ function CreateInvoiceDialog({ open, onClose, returnFocusRef }: { open: boolean;
 
   // Lignes (V21) : l'aperçu reproduit le calcul de la base, qui fait foi.
   const { data: taxCodes = [] } = useTaxCodes();
+  const priceContext = useDocumentPriceContext("ar", form.invoice_date, form.currency);
   const [lines, setLines] = useState<DraftLine[]>([emptyLine()]);
-  const { subtotal, tax, total, allValid } = invoiceTotals(lines, taxCodes);
+  const { subtotalText, taxText, totalText, allValid } = invoiceTotals(lines, taxCodes, priceContext);
 
   // Analytique : sections par défaut du client, puis choix de l'utilisateur (prioritaire).
   const analyticsSetup = useAnalyticsSetup();
@@ -187,8 +190,8 @@ function CreateInvoiceDialog({ open, onClose, returnFocusRef }: { open: boolean;
 
   const handleCreate = async () => {
     if (!form.customer_id) { toast.error("Choisissez un client"); return; }
-    if (!allValid) { toast.error("Chaque ligne doit avoir un libellé, une quantité positive, un prix et une remise entre 0 et 100 %"); return; }
-    if (total <= 0) { toast.error("Le total de la facture doit être positif"); return; }
+    if (!allValid || !documentPricesReady(lines, priceContext)) { toast.error("Chaque ligne doit avoir un libellé, une quantité positive, un prix et une remise entre 0 et 100 %"); return; }
+    if (totalText === "0.00") { toast.error("Le total de la facture doit être positif"); return; }
     const foreign = Boolean(form.currency) && form.currency !== baseCurrency;
     const rateN = form.exchange_rate === "" ? null : Number(form.exchange_rate.replace(",", "."));
     if (foreign && rateN != null && (!Number.isFinite(rateN) || rateN <= 0)) { toast.error("Cours de la facture invalide"); return; }
@@ -200,14 +203,9 @@ function CreateInvoiceDialog({ open, onClose, returnFocusRef }: { open: boolean;
     try {
       const { currency: _c, exchange_rate: _r, ...header } = form;
       await createInvoice.mutateAsync({
-        ...header, subtotal, tax_amount: tax, total, analytics,
+        ...header, subtotal: decimalWireValue(subtotalText), tax_amount: decimalWireValue(taxText), total: decimalWireValue(totalText), analytics,
         currency: foreign ? form.currency : null, exchange_rate: foreign ? rateN : null,
-        lines: lines.map((l) => ({
-          description: l.description.trim(), quantity: Number(l.quantity.replace(",", ".")),
-          unit_price: Number(l.unitPrice.replace(",", ".")),
-          discount_pct: l.discountPct === "" ? 0 : Number(l.discountPct.replace(",", ".")),
-          tax_code_id: l.taxCodeId || undefined,
-        })),
+        lines: toSalesLines(lines).map((l) => ({ ...l, tax_code_id: l.tax_code_id ?? undefined })),
       });
       onClose();
     } catch {
@@ -271,7 +269,7 @@ function CreateInvoiceDialog({ open, onClose, returnFocusRef }: { open: boolean;
               </>
             )}
           </div>
-          <div className="min-w-0 max-w-full"><CommercialLinesEditor lines={lines} onChange={setLines} taxCodes={taxCodes} /></div>
+          <div className="min-w-0 max-w-full"><CommercialLinesEditor priceContext={priceContext} lines={lines} onChange={setLines} taxCodes={taxCodes} /></div>
           <AnalyticSelectors
             date={form.invoice_date}
             value={analytics}
@@ -282,7 +280,7 @@ function CreateInvoiceDialog({ open, onClose, returnFocusRef }: { open: boolean;
               setAnalytics((a) => ({ ...a, [axisId]: valueId }));
             }}
           />
-          <CommercialTotals lines={lines} taxCodes={taxCodes} />
+          <CommercialTotals priceContext={priceContext} lines={lines} taxCodes={taxCodes} />
         </div>
         <DialogFooter>
           <Button variant="outline" size="sm" className="text-xs" onClick={onClose}>Annuler</Button>

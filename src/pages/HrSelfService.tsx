@@ -1,4 +1,4 @@
-import { Table } from "@/components/ui/table";
+import { Table, TableHeader, TableBody, TableHead, TableRow, TableCell } from "@/components/ui/table";
 import { PageHeader } from "@/components/PageHeader";
 import { useId, useState } from "react";
 import { PageShell } from "@/components/PageShell";
@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useCancelMyTimeRequest, useDecideHrTimeRequest, useHrSelfService, useSubmitMyTimeRequest } from "@/hooks/use-hr-time";
 import { hrErrorMessage } from "@/lib/hr-error-message";
+import { dateFr } from "@/lib/document-pdf";
 
 const STATUS: Record<string, [string, "default" | "outline" | "secondary" | "destructive"]> = {
   pending: ["En attente", "outline"], approved: ["Approuvée", "default"], rejected: ["Rejetée", "destructive"], cancelled: ["Annulée", "secondary"],
@@ -55,30 +56,30 @@ export default function HrSelfService() {
             <Field label={type?.unit === "hour" ? "Nombre d’heures" : "Nombre de jours (vide = décompte automatique)"} type="number" value={form.quantity}
               onChange={(v) => setForm({ ...form, quantity: v })} />
             <Field label="Motif" value={form.reason} onChange={(v) => setForm({ ...form, reason: v })} />
-            <div className="pt-5"><Button size="sm" disabled={!valid || submit.isPending}
+            <div className="min-w-0 pt-5"><Button size="sm" className="h-auto min-h-8 w-full whitespace-normal" disabled={!valid || submit.isPending}
               onClick={() => submit.mutate({ ...form, quantity: form.quantity ? Number(form.quantity) : null }, { onSuccess: () => setForm({ ...form, quantity: "", reason: "" }) })}>
               Envoyer la demande</Button></div>
           </div> : <p className="text-xs text-muted-foreground">Aucun type n’est ouvert au libre-service par les RH.</p>}
-          <Table aria-label="Mes demandes de temps et absences" className="w-full text-left text-xs min-w-[28rem]"><thead><tr className="border-b text-muted-foreground"><th className="p-2">Type</th><th className="p-2">Période</th><th className="p-2">Quantité</th><th className="p-2">État</th><th className="p-2">Action</th></tr></thead>
-            <tbody>{data.requests.map((r) => <tr key={r.id} className="border-b border-border/60">
-              <td className="p-2">{r.type_label}<div className="text-muted-foreground">{r.reason}{r.decision_reason ? ` · ${r.decision_reason}` : ""}</div></td>
-              <td className="p-2">{r.start_date}{r.end_date !== r.start_date ? ` → ${r.end_date}` : ""}</td>
-              <td className="p-2">{Number(r.quantity).toLocaleString("fr-FR")} {unitLabel(r.unit)}</td>
-              <td className="p-2"><Badge variant={STATUS[r.status][1]}>{STATUS[r.status][0]}</Badge>{r.transferred ? <div className="text-[10px] text-muted-foreground">transmise à la paie</div> : null}</td>
-              <td className="p-2">{(r.status === "pending" || r.status === "approved") && !r.transferred && <div className="flex gap-1 flex-wrap">
+          <Table aria-label="Mes demandes de temps et absences" mobileColumns={[{ label: "Type", kind: "primary" }, { label: "Période" }, { label: "Quantité" }, { label: "État" }, { label: "Action", kind: "actions" }]} className="w-full text-left text-xs md:min-w-[28rem]"><TableHeader><TableRow className="border-b text-muted-foreground"><TableHead className="h-auto p-2">Type</TableHead><TableHead className="h-auto p-2">Période</TableHead><TableHead className="h-auto p-2">Quantité</TableHead><TableHead className="h-auto p-2">État</TableHead><TableHead className="h-auto p-2">Action</TableHead></TableRow></TableHeader>
+            <TableBody>{data.requests.map((r) => <TableRow key={r.id} className="border-b border-border/60">
+              <TableCell className="p-2">{r.type_label}<div className="text-muted-foreground">{r.reason}{r.decision_reason ? ` · ${r.decision_reason}` : ""}</div></TableCell>
+              <TableCell className="p-2">{dateFr(r.start_date)}{r.end_date !== r.start_date ? ` → ${dateFr(r.end_date)}` : ""}</TableCell>
+              <TableCell className="p-2">{Number(r.quantity).toLocaleString("fr-FR")} {unitLabel(r.unit)}</TableCell>
+              <TableCell className="p-2"><Badge variant={STATUS[r.status][1]}>{STATUS[r.status][0]}</Badge>{r.transferred ? <div className="text-[10px] text-muted-foreground">transmise à la paie</div> : null}</TableCell>
+              <TableCell className="p-2">{(r.status === "pending" || r.status === "approved") && !r.transferred && <div className="flex gap-1 flex-wrap">
                 <Input aria-label={`Motif d’annulation ${r.id}`} placeholder="Motif" className="h-7 w-32 text-xs max-w-full" value={motifs[r.id] ?? ""}
                   onChange={(e) => setMotifs((m) => ({ ...m, [r.id]: e.target.value }))} />
                 <Button size="sm" variant="outline" className="h-7 text-xs" disabled={cancel.isPending || (motifs[r.id] ?? "").trim().length < 3}
-                  onClick={() => cancel.mutate({ id: r.id, reason: motifs[r.id] })}>Annuler</Button></div>}</td>
-            </tr>)}
-              {!data.requests.length && <tr><td colSpan={5} className="p-3 text-center text-muted-foreground">Aucune demande.</td></tr>}
-            </tbody></Table>
+                  onClick={() => cancel.mutate({ id: r.id, reason: motifs[r.id] })}>Annuler</Button></div>}</TableCell>
+            </TableRow>)}
+              {!data.requests.length && <TableRow><TableCell colSpan={5} className="p-3 text-center text-muted-foreground">Aucune demande.</TableCell></TableRow>}
+            </TableBody></Table>
         </section>}
 
         {data && data.to_approve.length > 0 && <section className="space-y-2 rounded-md border border-border bg-card p-3">
           <h2 className="text-sm font-semibold">À approuver ({data.to_approve.length})</h2>
           {data.to_approve.map((r) => <div key={r.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-2 text-xs">
-            <span>{r.matricule} · {r.employee_name} — {r.type_label} du {r.start_date} au {r.end_date} ({Number(r.quantity).toLocaleString("fr-FR")} {unitLabel(r.unit)}) · {r.reason}</span>
+            <span>{r.matricule} · {r.employee_name} — {r.type_label} du {dateFr(r.start_date)} au {dateFr(r.end_date)} ({Number(r.quantity).toLocaleString("fr-FR")} {unitLabel(r.unit)}) · {r.reason}</span>
             <span className="flex gap-1 flex-wrap">
               <Input aria-label={`Motif de décision ${r.id}`} placeholder="Motif (rejet)" className="h-7 w-36 text-xs max-w-full" value={motifs[r.id] ?? ""}
                 onChange={(e) => setMotifs((m) => ({ ...m, [r.id]: e.target.value }))} />

@@ -80,7 +80,10 @@ test("comptes : désactivation et réactivation groupées, export de la sélecti
   await bar.getByRole("button", { name: "Réactiver (1)" }).click();
   await expect.poll(() => patches).toEqual([{ id: "eq.a3", body: { is_active: true } }]);
 
+  // L'action groupée efface la sélection après le rechargement : attendre cet effacement avant de resélectionner.
+  await expect(bar).toBeHidden();
   await page.getByLabel("Sélectionner le compte Caisse annexe").check();
+  await expect(bar).toContainText("1 sélectionnée(s)");
   const [download] = await Promise.all([page.waitForEvent("download"), page.getByTestId("bulk-bar-treasury-accounts").getByRole("button", { name: "Exporter" }).click()]);
   const csv = (await readFile(await download.path(), "utf8")).replace(/^\uFEFF/, "").split(/\r?\n/).filter(Boolean);
   expect(csv).toHaveLength(2);

@@ -159,14 +159,18 @@ class ArticlesNonStockesIT {
     String item = "00000000-0000-0000-0000-0000000a4140";
     String po = "00000000-0000-0000-0000-00000000d240";
     String gr = "00000000-0000-0000-0000-0000000e4140";
-    owner("INSERT INTO items (id, tenant_id, code, name) VALUES ('" + item + "', '" + T + "', 'RACE', 'Service a classifier');"
+    owner("INSERT INTO items (id, tenant_id, code, name,item_type) VALUES ('" + item + "', '" + T + "', 'RACE', 'Service classé','service');"
         + "INSERT INTO purchase_orders (id, tenant_id, po_number, supplier_id, order_date, status, created_by) VALUES ('" + po + "', '" + T + "', 'PO-RACE', '" + F + "', CURRENT_DATE, 'approved', '" + U + "');"
         + "INSERT INTO po_lines (po_id, item_id, description, quantity, unit_cost) VALUES ('" + po + "', '" + item + "', 'Prestation', 1, 1000);"
         + "INSERT INTO goods_receipts (id, tenant_id, gr_number, po_id, receipt_date, received_by, status) VALUES ('" + gr + "', '" + T + "', 'GR-RACE', '" + po + "', CURRENT_DATE, '" + U + "', 'pending');"
         + "INSERT INTO gr_lines (gr_id, po_line_id, item_id, quantity_received) SELECT '" + gr + "', id, item_id, 1 FROM po_lines WHERE po_id = '" + po + "'");
     try (Connection c = DriverManager.getConnection(PostgresFixture.urlOf(DATABASE), PostgresFixture.ADMIN_USER, PostgresFixture.ADMIN_PASSWORD)) {
       c.setAutoCommit(false);
-      c.createStatement().executeUpdate("UPDATE items SET item_type = 'service' WHERE id = '" + item + "'");
+      c.createStatement().execute("SELECT id FROM items WHERE id = '" + item + "' FOR UPDATE");
+      var checkpoint = c.setSavepoint();
+      assertThatThrownBy(() -> c.createStatement().executeUpdate("UPDATE items SET item_type='stock' WHERE id='" + item + "'"))
+          .hasMessageContaining("utilisé");
+      c.rollback(checkpoint);
       CompletableFuture<String> result = CompletableFuture.supplyAsync(() -> {
         try {
           return asUser(U, "UPDATE goods_receipts SET status = 'completed' WHERE id = '" + gr + "' RETURNING status");
@@ -181,8 +185,8 @@ class ArticlesNonStockesIT {
         if (!waiting) Thread.sleep(25);
       } while (!waiting && System.nanoTime() < deadline);
       c.commit();
-      assertThat(waiting).as("validation bloquee pendant le changement de type concurrent").isTrue();
-      assertThat(result.get(10, TimeUnit.SECONDS)).as("la nouvelle nature service exige le second intervenant").isEqualTo("QG037");
+      assertThat(waiting).as("validation bloquée pendant la vérification concurrente de la fiche").isTrue();
+      assertThat(result.get(10, TimeUnit.SECONDS)).as("le service conserve le contrôle du second intervenant").isEqualTo("QG037");
       assertThat(texte("SELECT status FROM goods_receipts WHERE id = '" + gr + "'")).isEqualTo("pending");
     }
   }

@@ -59,6 +59,12 @@ public class ReceivableController {
     return sql.call(function, a == null ? Map.of() : a);
   }
 
+  @GetMapping("/api/v1/ar/customers/{id}/advance-orders")
+  @Operation(operationId = "listArAdvanceOrderOptions", summary = "Commandes du client disponibles pour un acompte")
+  public JsonNode advanceOrders(@PathVariable UUID id) {
+    return sql.list("SELECT id,so_number FROM public.ar_advance_order_options(?::uuid)", id.toString());
+  }
+
   // ─── Paramètres AR ───
 
   private static String settingTable(String kind) {
