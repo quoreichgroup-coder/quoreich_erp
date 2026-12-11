@@ -7,6 +7,7 @@ describe("libellés du grand livre", () => {
   it("traduit les origines connues et signale les autres", () => {
     expect(sourceLabel("ap_credit_note")).toBe("Avoir fournisseur");
     expect(sourceLabel("year_end_result")).toBe("Détermination du résultat");
+    expect(sourceLabel("payroll_advance")).toBe("Avance sur salaire");
     expect(sourceLabel("inconnue")).toBe("Autre origine (inconnue)");
     expect(sourceLabel(null)).toBe("—");
   });

@@ -15,6 +15,9 @@ export type ParsedHrEmployeeRow = {
   errors: string[];
 };
 
+export type HrEmployeeUpdateMovement = { movement_type: string; effective_date: string; reason_code: string; reason: string; after_values: Record<string, string | number> };
+export type HrEmployeeUpdate = { line: number; matricule: string; fields: Partial<Pick<ParsedHrEmployeeRow["row"], "first_name" | "last_name" | "email" | "phone">>; movement?: HrEmployeeUpdateMovement; errors: string[] };
+
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function keyOf(value: string) {
@@ -67,6 +70,86 @@ export function normalizeHrEmployeeRow(raw: Record<string, string>, line: number
       department: department || null, hire_date,
     },
   };
+}
+
+/** Updates are matched by matricule and only include identity columns present in the CSV header. */
+export function normalizeHrEmployeeUpdateRow(
+  raw: Record<string, string>, line: number, existing: Array<{ matricule: string }>, references: HrReferenceRow[] = [],
+): HrEmployeeUpdate {
+  const normalized = Object.fromEntries(Object.entries(raw).map(([key, value]) => [keyOf(key), String(value ?? "").trim()]));
+  const get = (...keys: string[]) => keys.map(keyOf).map((key) => normalized[key]).find((value) => value !== undefined);
+  const matricule = get("matricule", "employee_number", "employee_id")?.trim() ?? "";
+  const aliases = {
+    first_name: ["first_name", "prenom", "given_name"], last_name: ["last_name", "nom", "surname"],
+    email: ["email", "courriel"], phone: ["phone", "telephone", "tel"],
+  } as const;
+  const fields: HrEmployeeUpdate["fields"] = {};
+  for (const [field, names] of Object.entries(aliases) as [keyof HrEmployeeUpdate["fields"], readonly string[]][]) {
+    const supplied = get(...names);
+    if (supplied !== undefined) fields[field] = field === "email" ? supplied.toLocaleLowerCase() || null : supplied || null;
+  }
+  const allowedHeaders = new Set(["matricule", "employee_number", "employee_id", ...Object.values(aliases).flat().map(keyOf)]);
+  const movementColumns = ["movement_type", "effective_date", "reason_code", "reason", "base_salary", "department", "job_title", "contract_type", "end_date", "payroll_category", "tax_dependents"];
+  // Historical identity-only callers keep rejecting employment columns unless references are supplied.
+  if (references.length) movementColumns.forEach((column) => allowedHeaders.add(column));
+  let movement: HrEmployeeUpdateMovement | undefined;
+  const errors: string[] = [];
+  if (references.length && movementColumns.some((column) => normalized[column])) {
+    const resolve = (kind: string, value: string) => references.find((ref) => ref.active && ref.kind === kind
+      && (ref.code.toLowerCase() === value.toLowerCase() || ref.label.toLowerCase() === value.toLowerCase()))?.code;
+    const movement_type = resolve("movement_type", get("movement_type") ?? "");
+    const reason_code = resolve("reason_code", get("reason_code") ?? "");
+    const effective_date = dateIso(get("effective_date") ?? "");
+    const reason = get("reason") ?? "";
+    if (!movement_type) errors.push("Type de mouvement absent du référentiel actif");
+    if (!reason_code) errors.push("Motif absent du référentiel actif");
+    if (!effective_date) errors.push("Date d'effet du mouvement invalide");
+    if (reason.length < 3) errors.push("Motif détaillé du mouvement obligatoire");
+    const after_values: Record<string, string | number> = {};
+    for (const field of ["base_salary", "tax_dependents"] as const) {
+      const value = get(field);
+      if (!value) continue;
+      const number = Number(value.replace(/\s/g, "").replace(",", "."));
+      if (!Number.isFinite(number) || number < 0 || (field === "tax_dependents" && !Number.isInteger(number))) errors.push(`Valeur invalide : ${field}`);
+      else after_values[field] = number;
+    }
+    for (const field of ["department", "job_title", "contract_type", "payroll_category"] as const) {
+      const value = get(field);
+      if (!value) continue;
+      const code = resolve(field, value);
+      if (!code) errors.push(`Référence active inconnue : ${field}`); else after_values[field] = code;
+    }
+    if (get("end_date")) {
+      const end_date = dateIso(get("end_date")!);
+      if (!end_date) errors.push("Date de fin invalide"); else after_values.end_date = end_date;
+    }
+    if (!Object.keys(after_values).length) errors.push("Aucun changement fourni pour le mouvement");
+    movement = { movement_type: movement_type ?? "", reason_code: reason_code ?? "", effective_date: effective_date ?? "", reason, after_values };
+  }
+  if (!matricule) errors.push("Matricule obligatoire pour une mise à jour");
+  else if (!existing.some((employee) => employee.matricule.trim().toLocaleLowerCase() === matricule.toLocaleLowerCase())) errors.push("Matricule inconnu dans cette société");
+  if (Object.keys(fields).length === 0 && !movement) errors.push("Aucun champ d'identité fourni");
+  for (const header of Object.keys(raw)) {
+    if (!allowedHeaders.has(keyOf(header))) errors.push(`Colonne non prise en charge : ${header}`);
+  }
+  for (const field of ["first_name", "last_name"] as const) {
+    const value = fields[field];
+    if (value === null) errors.push(`${field === "first_name" ? "Prénom" : "Nom"} ne peut pas être vide`);
+    if (typeof value === "string" && value.length > 120) errors.push(`${field === "first_name" ? "Prénom" : "Nom"} trop long`);
+  }
+  if (typeof fields.email === "string" && fields.email && !EMAIL_RE.test(fields.email)) errors.push("Email invalide");
+  if (typeof fields.phone === "string" && fields.phone.length > 80) errors.push("Téléphone trop long");
+  return { line, matricule, fields, ...(movement ? { movement } : {}), errors };
+}
+
+export function markDuplicateHrEmployeeUpdates(rows: HrEmployeeUpdate[]): HrEmployeeUpdate[] {
+  const counts = new Map<string, number>();
+  for (const row of rows) {
+    const key = row.matricule.trim().toLocaleLowerCase();
+    if (key) counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  return rows.map((row) => ({ ...row, errors: counts.get(row.matricule.trim().toLocaleLowerCase())! > 1
+    ? [...row.errors, "Matricule présent plusieurs fois dans le fichier"] : row.errors }));
 }
 
 export function markDuplicateHrEmployeeIdentifiers(

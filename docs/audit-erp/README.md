@@ -60,6 +60,7 @@ Dernière revue Stocks : [39 — catalogue, parcours et références](39-stocks-
 | 28 | [28-bilan-lots-et-ecarts.md](28-bilan-lots-et-ecarts.md) | Bilan vérifié : lots du plan, écarts G-01 à G-51, standard des modules ; ordre de la suite |
 | 38 | [38-stocks-stabilisation.md](38-stocks-stabilisation.md) | V166 : intégrité des stocks, coûts, clôtures historiques, preuves techniques et déploiement local |
 | 39 | [39-stocks-catalogue-parcours-et-references.md](39-stocks-catalogue-parcours-et-references.md) | Audit complémentaire Stocks : écarts du catalogue/import/ventes, références SAP/Sage/Odoo, prix MVP retenus, cible CRUD/panneaux/actions groupées/mobile et recette à exécuter |
+| 42 | [42-reprise-fixe-immobilisations.md](42-reprise-fixe-immobilisations.md) | Reprise Immobilisations : confidentialité serveur, mouvements, import initial, preuves de validation et dépendances restantes avant livraison |
 
 ## Synthèse pour la direction
 

@@ -1,3 +1,4 @@
+import { HrContractsPanel } from "@/components/HrContractsPanel";
 import { dateFr } from "@/lib/document-pdf";
 import { Table, TableHeader, TableBody, TableHead, TableRow, TableCell } from "@/components/ui/table";
 import { PageHeader } from "@/components/PageHeader";
@@ -19,6 +20,7 @@ import { exportToPDF } from "@/lib/pdf-export";
 import { EmployeeMovementDialog } from "@/components/EmployeeMovementDialog";
 import { EmployeePayrollComponentsDialog } from "@/components/EmployeePayrollComponentsDialog";
 import { HrEmployeeImportDialog } from "@/components/HrEmployeeImportDialog";
+import { HrEmployeeUpdateDialog } from "@/components/HrEmployeeUpdateDialog";
 import { HrEmployeeBulkMovementDialog } from "@/components/HrEmployeeBulkMovementDialog";
 import { Attachments } from "@/components/Attachments";
 import { EmployeeAnalytics } from "@/components/EmployeeAnalytics";
@@ -43,12 +45,14 @@ export default function Employees() {
   const payrollCurrency = payrollSettings?.currency_code?.trim().toUpperCase() || tenantCurrency || "";
   const upsert = useUpsertEmployee();
 
+  const [contractsOpen, setContractsOpen] = useState(false);
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Partial<Employee> | null>(null);
   const [movementEmployee, setMovementEmployee] = useState<Employee | null>(null);
   const [payrollComponentsEmployee, setPayrollComponentsEmployee] = useState<Employee | null>(null);
   const [q, setQ] = useState("");
   const [importOpen, setImportOpen] = useState(false);
+  const [updateImportOpen, setUpdateImportOpen] = useState(false);
   const [bulkOpen, setBulkOpen] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
@@ -102,6 +106,7 @@ export default function Employees() {
     departement: labelOf("department", e.department) ?? "",
     contrat: labelOf("contract_type", e.contract_type) ?? "",
     embauche: e.hire_date,
+    sortie: e.end_date ?? "",
     devise: e.currency ?? "Non enregistrée",
     salaire: canDo(perms, "view_sensitive") ? Number(e.base_salary) : "Masqué",
     statut: STATUS_LABELS[e.status ?? ""] ?? e.status,
@@ -114,6 +119,7 @@ export default function Employees() {
     { key: "departement", header: "Département", width: 22 },
     { key: "contrat", header: "Contrat", width: 16 },
     { key: "embauche", header: "Date d’embauche", width: 18 },
+    { key: "sortie", header: "Date de sortie", width: 18 },
     { key: "devise", header: "Devise", width: 12 },
     { key: "salaire", header: "Salaire de base", width: 20 },
     { key: "statut", header: "Statut", width: 14 },
@@ -143,12 +149,14 @@ export default function Employees() {
           <Users className="w-4 h-4 text-primary" /> Employés
         </span>} />
         <div className="flex gap-2 flex-wrap">
+          {canDo(perms,"view_sensitive") && <Dialog open={contractsOpen} onOpenChange={setContractsOpen}><DialogTrigger asChild><Button size="sm" variant="outline">Contrats et échéances</Button></DialogTrigger><DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto"><DialogHeader><DialogTitle>Contrats et échéances</DialogTitle></DialogHeader>{contractsOpen&&<HrContractsPanel employees={employees} canExport={canExport}/>}</DialogContent></Dialog>}
           <Input aria-label="Rechercher…"
             placeholder="Rechercher…" value={q} onChange={(e) => setQ(e.target.value)}
             className="h-8 text-xs w-[220px] max-w-full"
           />
         <ExportButtons pdf={false} label="Salariés" rows={exportRows} columns={[...exportColumns]} filename={`annuaire-salaries-${new Date().toISOString().slice(0, 10)}`} sheetName="Annuaire RH" disabled={!canExport || isError} />
           {canCreate && <Button size="sm" variant="outline" className="h-8 text-xs gap-1" onClick={() => setImportOpen(true)}><Upload className="w-3 h-3" />Importer CSV</Button>}
+          {canCreate && <Button size="sm" variant="outline" className="h-8 text-xs gap-1" onClick={() => setUpdateImportOpen(true)}>Mise à jour CSV</Button>}
           {perms.canCreateEmployeeMovement && selectedIds.length > 0 && <Button size="sm" variant="outline" className="h-8 text-xs gap-1" onClick={() => setBulkOpen(true)}><Layers className="w-3 h-3" />Mouvement ({selectedIds.length})</Button>}
           <Button size="sm" variant="outline" className="h-8 text-xs gap-1" disabled={!canExport || filtered.length === 0 || isError} aria-label={exportTip} title={exportTip} onClick={handleExportPdf}>
             {canExport ? <FileText className="w-3 h-3" /> : <Lock className="w-3 h-3" />} PDF
@@ -235,21 +243,21 @@ export default function Employees() {
 
       <div className="bg-card rounded-lg border border-border overflow-hidden">
         <div className="overflow-auto">
-          <Table aria-label="Employés" mobileColumns={[{ label: "Sélection", kind: "selection" }, { label: "Matricule" }, { label: "Nom", kind: "primary" }, { label: "Poste" }, { label: "Département" }, { label: "Contrat" }, { label: "Embauche" }, { label: "Salaire de base" }, { label: "Devise" }, { label: "Banque" }, { label: "Statut" }, { label: "Actions", kind: "actions" }]} className="w-full text-xs md:min-w-[56rem]">
+          <Table aria-label="Employés" mobileColumns={[{ label: "Sélection", kind: "selection" }, { label: "Matricule" }, { label: "Nom", kind: "primary" }, { label: "Poste" }, { label: "Département" }, { label: "Contrat" }, { label: "Embauche" }, { label: "Date de sortie" }, { label: "Salaire de base" }, { label: "Devise" }, { label: "Banque" }, { label: "Statut" }, { label: "Actions", kind: "actions" }]} className="w-full text-xs md:min-w-[56rem]">
             <TableHeader>
               <TableRow className="border-b border-border bg-muted/50">
                 <Th><input aria-label="Sélectionner tous les salariés filtrés" type="checkbox" checked={filtered.length > 0 && filtered.every((e) => selectedIds.includes(e.id))} onChange={(event) => setSelectedIds(event.target.checked ? Array.from(new Set([...selectedIds, ...filtered.map((e) => e.id)])) : selectedIds.filter((id) => !filtered.some((e) => e.id === id)))} /></Th><Th>Matricule</Th><Th>Nom</Th><Th>Poste</Th><Th>Département</Th>
-                <Th>Contrat</Th><Th>Embauche</Th>
+                <Th>Contrat</Th><Th>Embauche</Th><Th>Date de sortie</Th>
                 <Th className="text-right">Salaire base</Th>
                 <Th>Devise</Th>
                 <Th>Banque</Th><Th>Statut</Th><Th></Th>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {isLoading && <TableRow><TableCell colSpan={12} className="px-3 py-6 text-center text-muted-foreground">Chargement…</TableCell></TableRow>}
-              {!isLoading && isError && <TableRow><TableCell colSpan={12} className="px-3 py-6 text-center text-destructive">Données indisponibles.</TableCell></TableRow>}
+              {isLoading && <TableRow><TableCell colSpan={13} className="px-3 py-6 text-center text-muted-foreground">Chargement…</TableCell></TableRow>}
+              {!isLoading && isError && <TableRow><TableCell colSpan={13} className="px-3 py-6 text-center text-destructive">Données indisponibles.</TableCell></TableRow>}
               {!isLoading && !isError && filtered.length === 0 && (
-                <TableRow><TableCell colSpan={12} className="px-3 py-6 text-center text-muted-foreground">Aucun employé</TableCell></TableRow>
+                <TableRow><TableCell colSpan={13} className="px-3 py-6 text-center text-muted-foreground">Aucun employé</TableCell></TableRow>
               )}
               {filtered.map((e) => (
                 <TableRow key={e.id} className="border-b border-border/50 hover:bg-muted/20">
@@ -260,6 +268,7 @@ export default function Employees() {
                   <TableCell className="px-3 py-2">{labelOf("department", e.department) ?? "—"}</TableCell>
                   <TableCell className="px-3 py-2"><Badge variant="outline" className="text-[10px]">{labelOf("contract_type", e.contract_type)}</Badge></TableCell>
                   <TableCell className="px-3 py-2 font-mono text-[11px]">{e.hire_date ? dateFr(e.hire_date) : "—"}</TableCell>
+                  <TableCell className="px-3 py-2 font-mono text-[11px]">{e.end_date ? dateFr(e.end_date) : "—"}</TableCell>
                   <TableCell className="px-3 py-2 text-right font-mono max-md:text-left">{maskAmount(perms, Number(e.base_salary))}</TableCell>
                   <TableCell className="px-3 py-2">{e.currency ?? "—"}</TableCell>
                   <TableCell className="px-3 py-2 font-mono text-[11px]">{maskAmount(perms, e.bank_account ?? "—")}</TableCell>
@@ -308,6 +317,7 @@ export default function Employees() {
         canManage={canManagePayrollComponents}
       />
       <HrEmployeeImportDialog open={importOpen} onOpenChange={setImportOpen} canCreate={canCreate} />
+      <HrEmployeeUpdateDialog open={updateImportOpen} onOpenChange={setUpdateImportOpen} canUpdate={canCreate} />
       <HrEmployeeBulkMovementDialog open={bulkOpen} onOpenChange={(next) => { setBulkOpen(next); if (!next) setSelectedIds([]); }} employeeIds={selectedIds} />
     </PageShell>
   );

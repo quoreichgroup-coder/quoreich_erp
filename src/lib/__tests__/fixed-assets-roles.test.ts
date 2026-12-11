@@ -9,6 +9,7 @@ import {
   maskAmount,
   missingRoleHint,
   actionTooltip,
+  fixedAssetPermsFromPermissions,
   type FixedAssetAction,
   type FixedAssetRole,
   type FixedAssetPerms,
@@ -127,6 +128,19 @@ describe("maskAmount", () => {
   it("passes through strings when authorised", () => {
     const p = permsFor(["asset_admin"]);
     expect(maskAmount(p, "N/A")).toBe("N/A");
+  });
+});
+
+describe("droits financiers côté Immobilisations", () => {
+  it("n'accorde pas la lecture des montants au seul droit de gestion", () => {
+    const perms = fixedAssetPermsFromPermissions(["assets.manage"]);
+    expect(perms.canCreate).toBe(true);
+    expect(perms.canViewSensitive).toBe(false);
+  });
+
+  it("accorde la lecture des montants uniquement avec le droit dédié", () => {
+    expect(fixedAssetPermsFromPermissions(["assets.view_sensitive"]).canViewSensitive).toBe(true);
+    expect(fixedAssetPermsFromPermissions([]).canViewSensitive).toBe(false);
   });
 });
 

@@ -154,13 +154,21 @@ class SchemaMigrationIT {
       // V109 — le salarié d'une note de frais est une fiche du personnel, plus un compte utilisateur.
       "expense_reports/expense_reports_employee_id_fkey");
   /** V80 — référence au validateur qui a confirmé les paramètres de paie. */
-  private static final Set<String> CLES_AUTH_AJOUTEES = Set.of("hr_payroll_settings/hr_payroll_settings_rules_validated_by_fkey",
+  private static final Set<String> CLES_AUTH_AJOUTEES = Set.of(
+          // V210-V220: payroll MVP objects reviewed against the additive migrations.
+          "hr_employee_contracts/hr_employee_contracts_recorded_by_fkey",
+"hr_payroll_settings/hr_payroll_settings_rules_validated_by_fkey",
       // V153 — compte du salarié (libre-service) et approbateur désigné.
-      "employees/employees_user_id_fkey", "employees/employees_time_approver_user_id_fkey");
+      "employees/employees_user_id_fkey", "employees/employees_time_approver_user_id_fkey",
+      // V224 — auteur des mouvements d'immobilisations.
+      "asset_movement_events/asset_movement_events_created_by_fkey");
 
   /** V18 — paramétrage comptable : référentiels et comptes de comptabilisation par société. */
   private static final Set<String> TABLES_AJOUTEES =
       Set.of(
+          // V210-V220: payroll MVP objects reviewed against the additive migrations.
+          "hr_payroll_templates", "hr_payroll_template_revisions", "payroll_salary_advance_settings", "payroll_salary_advances", "payroll_salary_advance_recoveries", "hr_contract_settings", "hr_employee_contracts",
+
           // V175 — ventilation analytique de la paie par salarié.
           "employee_analytics", "hr_import_runs", "hr_payroll_component_history",
           // V176 — règles d'affectation des lignes de relevé (préconfigurées par référentiel).
@@ -325,11 +333,16 @@ class SchemaMigrationIT {
           "project_settings", "project_budget_lines",
           // V112 — barèmes et avances des notes de frais.
           "expense_rates", "expense_advances", "expense_advance_movements",
+          // V207, V224 — acquisitions et historique des mouvements d'immobilisations.
+          "asset_acquisition_events", "asset_movement_events",
           // V113 — conformité et risques.
           "risk_settings", "risk_categories", "risk_actions", "risk_control_links", "compliance_settings", "compliance_issues");
 
   private static final Set<String> FONCTIONS_AJOUTEES =
       Set.of(
+          // V210-V220: payroll MVP objects reviewed against the additive migrations.
+          "cancel_payroll_salary_advance", "decide_payroll_salary_advance", "get_hr_contract_settings", "get_hr_payroll_settings", "get_payroll_salary_advance_settings", "import_hr_employee_updates", "list_hr_employee_contracts", "list_hr_payroll_templates", "list_payroll_lines", "list_payroll_register", "list_payroll_run_variables", "list_payroll_runs", "payroll_calculation_is_stale", "payroll_preparation", "payroll_run_identity_snapshots", "payroll_salary_advance_list", "payroll_salary_advance_pay", "payroll_variable_applies", "prepare_hr_payroll_template", "prepare_payroll_variables", "preview_payroll_posting", "propose_payroll_salary_advance_recovery", "record_hr_employee_contract", "request_payroll_salary_advance", "save_hr_payroll_template", "save_payroll_rule_version_with_source", "set_hr_contract_reminder_days", "set_payroll_salary_advance_component", "simulate_hr_employee_updates",
+
           // V175 — ventilation analytique du salarié (lecture, remplacement).
           "get_employee_analytics", "set_employee_analytics", "simulate_hr_employee_import", "log_hr_payroll_component_change", "payroll_employee_year_to_date", "set_payroll_ytd_start_month", "payroll_employee_payable_balances", "payroll_declaration", "payroll_run_job_titles",
           // V176 — règles d'affectation des lignes de relevé.
@@ -758,11 +771,32 @@ class SchemaMigrationIT {
           "po_supply_type", "default_po_supply_type", "open_import_file_for_po", "auto_import_file_on_po_approval",
           // V205 — catégorie TEC par article ou catégorie.
           "item_customs_tec", "import_file_tec_suggestion", "po_customs_tec", "set_customs_tec",
+          // V200–V209 — immobilisations (V209 : lectures masquées par fonctions SECURITY DEFINER).
+          "asset_read_view_rows", "fixed_assets_register_view_rows", "asset_kpis_view_rows",
+          "asset_depreciation_entries_read_view_rows", "asset_disposals_read_view_rows",
+          "asset_depreciation_runs_read_view_rows", "asset_movement_events_read_view_rows",
+          "prepare_asset_insert", "guard_asset_acquisition",
+          "guard_asset_acquisition_category", "guard_asset_acquisition_invoice_line",
+          "require_asset_acquisition_access", "asset_acquisition_candidates", "create_asset_from_ap_line",
+          "cancel_asset_acquisition", "lock_asset_attachment_target", "record_asset_acquisition_depreciation",
+          "guard_asset_acquisition_journal", "guard_asset_acquisition_transfer_reversal", "asset_source_posting",
+          "list_asset_locations", "set_asset_location", "guard_asset_location",
+          "record_asset_movement", "audit_asset_movement_update", "import_asset_opening_balances",
+          "asset_sale_invoice_candidates", "create_asset", "dispose_asset_from_ar_line", "dispose_asset_internal",
+          "get_asset_depreciation_plan", "get_asset_depreciation_plan_internal", "get_asset_reporting",
+          "get_asset_reporting_internal", "guard_asset_disposal_equipment", "guard_asset_sale_credit_note",
+          "guard_asset_sale_disposal", "guard_asset_sale_invoice", "guard_asset_sale_invoice_line",
+          "guard_asset_sale_journal", "guard_asset_sale_transfer_reversal", "guard_equipment_disposed_asset",
+          "list_asset_acquisition_sources", "list_asset_acquisition_sources_internal",
+          "list_asset_sale_invoice_sources", "require_asset_sale_invoice_access", "run_depreciation_internal",
           // V240 — balance âgée fournisseurs à date et solde des comptes fournisseurs à date.
           "ap_aging_at", "ap_payable_ledger_at");
 
   private static final Set<String> POLITIQUES_AJOUTEES =
       Set.of(
+          // V210-V220: payroll MVP objects reviewed against the additive migrations.
+          "payroll_runs/payroll_sensitive_read", "payroll_lines/payroll_sensitive_read", "payroll_run_variables/payroll_sensitive_read", "payroll_component_lines/payroll_sensitive_read", "hr_payroll_components/payroll_sensitive_read", "hr_employee_payroll_components/payroll_sensitive_read", "hr_payroll_component_history/payroll_sensitive_read", "hr_payroll_settings/payroll_sensitive_read", "payroll_rule_versions/payroll_sensitive_read", "payroll_contributions/payroll_sensitive_read", "payroll_run_audit/payroll_sensitive_read", "payroll_run_prechecks/payroll_sensitive_read", "hr_payroll_templates/hr_payroll_templates_read", "hr_payroll_template_revisions/hr_payroll_template_revisions_read", "payroll_salary_advance_settings/payroll_salary_advance_settings_read", "payroll_salary_advances/payroll_salary_advances_read", "payroll_salary_advance_recoveries/payroll_salary_advance_recoveries_read", "hr_employee_contracts/hr_contracts_read", "hr_contract_settings/hr_contract_settings_read",
+
           // V175 — ventilation analytique du salarié (lecture société).
           "employee_analytics/Lecture société", "hr_import_runs/Lecture RH", "hr_payroll_component_history/Lecture paie",
           // V174 — pièces jointes du dossier salarié lues seulement avec un droit RH (politique restrictive).
@@ -941,11 +975,6 @@ class SchemaMigrationIT {
           "asset_settings/Paramétrage habilité",
           "asset_categories/Lecture société",
           "asset_categories/Paramétrage habilité",
-          "assets/Lecture société",
-          "assets/Gestion habilitée",
-          "depreciation_runs/Lecture société",
-          "depreciation_entries/Lecture société",
-          "asset_disposals/Lecture société",
           // V77 — imputation analytique des pièces d'achat.
           "purchase_requisition_analytics/Lecture société",
           "purchase_requisition_analytics/Écriture avec la pièce",
@@ -1082,11 +1111,20 @@ class SchemaMigrationIT {
           "risk_categories/Paramétrage habilité", "risk_settings/Lecture société", "risk_settings/Paramétrage habilité",
           "compliance_frameworks/Lecture société", "compliance_frameworks/Gestion habilitée", "compliance_controls/Lecture société",
           "compliance_controls/Gestion habilitée", "compliance_test_logs/Lecture société", "compliance_issues/Lecture société",
-          "compliance_settings/Lecture société", "compliance_settings/Paramétrage habilité");
+          "compliance_settings/Lecture société", "compliance_settings/Paramétrage habilité",
+          // V207, V223–V224 — acquisitions, montants habilités et mouvements d'immobilisations.
+          "asset_acquisition_events/asset_acquisition_events_read",
+          "assets/Lecture montants habilitée", "assets/Création habilitée", "assets/Modification habilitée", "assets/Suppression habilitée",
+          "depreciation_entries/Lecture montants habilitée", "depreciation_runs/Lecture montants habilitée",
+          "asset_disposals/Lecture montants habilitée", "asset_acquisition_events/asset_acquisition_amounts_read",
+          "asset_movement_events/asset_movement_events_read", "asset_movement_events/asset_movement_events_manage");
 
   /** V19 — contrôle analytique à la comptabilisation et gardes des imputations. */
   private static final Set<String> DECLENCHEURS_AJOUTES =
       Set.of(
+          // V210-V220: payroll MVP objects reviewed against the additive migrations.
+          "employees/aa_payroll_source_lock", "employees/zz_payroll_source_changed", "employee_movements/aa_payroll_source_lock", "employee_movements/zz_payroll_source_changed", "hr_employee_payroll_components/aa_payroll_source_lock", "hr_employee_payroll_components/zz_payroll_source_changed", "hr_payroll_components/aa_payroll_source_lock", "hr_payroll_components/zz_payroll_source_changed", "payroll_run_variables/aa_payroll_source_lock", "payroll_run_variables/zz_payroll_source_changed", "hr_time_requests/aa_payroll_source_lock", "hr_time_requests/zz_payroll_source_changed", "hr_time_types/aa_payroll_source_lock", "hr_time_types/zz_payroll_source_changed", "hr_payroll_settings/aa_payroll_source_lock", "hr_payroll_settings/zz_payroll_source_changed", "payroll_rule_versions/aa_payroll_source_lock", "payroll_rule_versions/zz_payroll_source_changed", "payroll_contributions/aa_payroll_source_lock", "payroll_contributions/zz_payroll_source_changed", "payroll_bases/aa_payroll_source_lock", "payroll_bases/zz_payroll_source_changed", "payroll_run_prechecks/aa_payroll_precheck_revision", "payroll_runs/aa_payroll_calculation_gate", "payroll_runs/aa_payroll_history", "payroll_lines/aa_payroll_history", "payroll_component_lines/aa_payroll_history", "tenant_posting_accounts/payroll_salary_advance_account_mapping_guard", "hr_payroll_components/payroll_salary_advance_component_guard", "hr_employee_contracts/hr_contract_history_guard", "document_attachments/hr_contract_attachment_guard",
+
           "bank_statement_rules/trg_guard_bank_statement_rule",
           // V167 — intégrité du catalogue et des liens article.
           "tenants/aa_seed_inventory_catalog", "items/inventory_catalog_prices", "items/trg_inventory_catalog_item",
@@ -1302,13 +1340,29 @@ class SchemaMigrationIT {
           // V113
           "risk_register/trg_guard_risk", "compliance_controls/trg_sync_framework_counts", "compliance_controls/trg_guard_compliance_control",
           // V188 — nature de la commande et dossier d'import automatique.
-          "purchase_orders/trg_ab_default_po_supply_type", "purchase_orders/trg_auto_import_file_on_po_approval");
+          "purchase_orders/trg_ab_default_po_supply_type", "purchase_orders/trg_auto_import_file_on_po_approval",
+          // V207, V209, V224 — gardes et audit des immobilisations.
+          "assets/trg_asset_prepare_insert", "assets/trg_asset_guard_acquisition",
+          "asset_categories/trg_asset_acquisition_category", "ap_invoice_lines/trg_asset_acquisition_invoice_line",
+          "document_attachments/trg_lock_asset_attachment_target",
+          "depreciation_entries/trg_record_asset_acquisition_depreciation",
+          "journal_entries/trg_asset_acquisition_journal", "gl_transfer_links/trg_asset_acquisition_transfer_reversal",
+          "assets/trg_asset_location_guard", "assets/trg_asset_movement_audit",
+          // V226 — protections de cession depuis une facture client et du matériel lié.
+          "ar_credit_notes/trg_asset_sale_credit_note", "ar_invoice_lines/trg_asset_sale_invoice_line",
+          "ar_invoices/trg_asset_sale_invoice", "asset_disposals/trg_asset_sale_disposal",
+          "assets/trg_asset_disposal_equipment", "gl_transfer_links/trg_asset_sale_transfer_reversal",
+          "inventory_equipment/trg_equipment_disposed_asset", "journal_entries/trg_asset_sale_journal");
 
   /** V38 — synthèse des lots du grand livre. */
   private static final Set<String> VUES_AJOUTEES = Set.of(
       "stock_projection_by_warehouse_view", "replenishment_rule_scope_view", "journal_batch_summary", "shipment_tracking_status", "consolidation_stock", "import_file_cost_comparison", "import_file_cost_report", "rfq_comparison", "stock_projection_view", "purchase_order_followup_view",
       // V107 — limites et piste d'audit de la trésorerie.
-      "treasury_limit_status", "treasury_audit_trail");
+      "treasury_limit_status", "treasury_audit_trail",
+      // V223–V224 — vues de lecture à montants filtrés et historique des mouvements.
+      "asset_read_view",
+      "asset_depreciation_entries_read_view", "asset_disposals_read_view",
+      "asset_depreciation_runs_read_view", "asset_movement_events_read_view");
 
   /** Référence moins les retraits déclarés, chacun devant exister dans la référence. */
   private static Set<String> sans(Set<String> reference, Set<String> retraits) {
@@ -1351,6 +1405,8 @@ class SchemaMigrationIT {
   @DisplayName("aucune fonction n'est branchée deux fois sur la même table")
   void aucuneFonctionDeclencheeEnDouble() {
     // Le dump en contenait trois (paiements ×3, réceptions ×2, audit ×2) : chaque
+    // V211 deliberately uses the same helper BEFORE (lock) and AFTER (invalidate).
+    // Only duplicate registrations for identical trigger timing/events are forbidden.
     // branchement réexécute la fonction, d'où des écritures et des mouvements de
     // stock en double. Ce garde-fou empêche qu'une migration en réintroduise un.
     assertThat(noms("""
@@ -1360,7 +1416,7 @@ class SchemaMigrationIT {
         JOIN pg_namespace n ON n.oid = c.relnamespace
         JOIN pg_proc p ON p.oid = t.tgfoid
         WHERE n.nspname = 'public' AND NOT t.tgisinternal
-        GROUP BY c.relname, p.proname
+        GROUP BY c.relname, p.proname, t.tgtype
         HAVING count(*) > 1
         """))
         .as("fonctions déclenchées plusieurs fois sur la même table")
