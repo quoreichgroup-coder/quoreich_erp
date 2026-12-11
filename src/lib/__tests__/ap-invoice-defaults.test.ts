@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { apDueDate, isPristineAPLines } from "../ap-invoice-defaults";
+import { apDueDate, isPristineAPLines, lineAccountChoices } from "../ap-invoice-defaults";
 
 describe("Échéance héritée du fournisseur", () => {
   it.each([[0, "2026-12-05"], [30, "2027-01-04"], [45, "2027-01-19"], [60, "2027-02-03"]])("reprend %s jours depuis la date de facture", (terms, expected) => {
@@ -23,5 +23,18 @@ describe("Protection de la saisie lors de la reprise de commande", () => {
     expect(isPristineAPLines([{ ...empty, taxCodeId: "vat" }])).toBe(false);
     expect(isPristineAPLines([{ ...empty, item_id: "item" }])).toBe(false);
     expect(isPristineAPLines([empty, empty])).toBe(false);
+  });
+});
+
+describe("lineAccountChoices", () => {
+  const acc = (code: string, extra: Record<string, unknown> = {}) => ({ id: code, code, name: `Compte ${code}`, is_active: true, ...extra });
+  it("propose les charges et les immobilisations saisissables, sans amortissements ni titres", () => {
+    const groups = lineAccountChoices([acc("6011"), acc("2441"), acc("2844"), acc("2911"), acc("401"),
+      acc("60", { is_header: true }), acc("6052", { is_active: false }), acc("6053", { posting_mode: "blocked" })]);
+    expect(groups.map(g => [g.label, g.accounts.map(a => a.code)])).toEqual([
+      ["Charges (classe 6)", ["6011"]], ["Immobilisations (classe 2)", ["2441"]]]);
+  });
+  it("n'affiche pas de groupe vide", () => {
+    expect(lineAccountChoices([acc("6011")]).map(g => g.label)).toEqual(["Charges (classe 6)"]);
   });
 });
