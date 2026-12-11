@@ -36,7 +36,7 @@ function Report({ tenantId, canExport }: { tenantId: string; canExport: boolean 
     </CardHeader>
     <CardContent className="overflow-x-auto">
       {orders.error && <p role="alert" className="text-sm text-destructive">{orders.error.message}</p>}
-      <Table>
+      <Table aria-label="Ordres de travail">
         <TableHeader><TableRow><TableHead>N°</TableHead><TableHead>Équipement</TableHead><TableHead>Statut</TableHead>
           <TableHead className="text-right">Prévu</TableHead><TableHead className="text-right">Réel</TableHead>
           <TableHead className="text-right">Pièces (XOF)</TableHead></TableRow></TableHeader>

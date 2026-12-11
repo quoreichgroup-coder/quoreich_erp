@@ -29,7 +29,7 @@ export function CalendarsTab({ tenantId, setup }: { tenantId: string; setup: Mai
     </CardHeader>
     <CardContent className="overflow-x-auto">
       {error && <p role="alert" className="text-sm text-destructive">{error.message}</p>}
-      <Table>
+      <Table aria-label="Calendriers">
         <TableHeader><TableRow><TableHead>Code</TableHead><TableHead>Nom</TableHead><TableHead>Jours ouvrés</TableHead>
           <TableHead>Exceptions</TableHead><TableHead>État</TableHead><TableHead className="text-right">Actions</TableHead></TableRow></TableHeader>
         <TableBody>

@@ -115,7 +115,7 @@ function EquipmentTab({ tenantId, setup }: { tenantId: string; setup: Maintenanc
       <BulkButton count={sel.chosen.length} label="Étiquettes QR" disabled={printing} onClick={printLabels} />
     </BulkBar>
     <CardContent className="overflow-x-auto">
-      <Table>
+      <Table aria-label="Équipements">
         <TableHeader><TableRow>
           <SelectAllHead sel={sel} pageIds={setup.equipment.map((e) => e.id)} label="Sélectionner tous les équipements" />
           <TableHead>Code</TableHead><TableHead>Désignation</TableHead><TableHead>Emplacement fonctionnel</TableHead>
@@ -238,7 +238,7 @@ function LocationsTab({ tenantId, setup }: { tenantId: string; setup: Maintenanc
     </CardHeader>
     {importing && <MasterDataImportDialog tenantId={tenantId} onClose={() => setImporting(false)} />}
     <CardContent className="overflow-x-auto">
-      <Table>
+      <Table aria-label="Emplacements fonctionnels">
         <TableHeader><TableRow><TableHead>Code</TableHead><TableHead>Nom</TableHead><TableHead>Parent</TableHead>
           <TableHead>État</TableHead><TableHead className="text-right">Actions</TableHead></TableRow></TableHeader>
         <TableBody>
@@ -303,7 +303,7 @@ function WorkCentersTab({ tenantId, setup }: { tenantId: string; setup: Maintena
     </CardHeader>
     <CardContent className="overflow-x-auto">
       {data.error && <p role="alert" className="text-sm text-destructive">{data.error.message}</p>}
-      <Table>
+      <Table aria-label="Postes de travail">
         <TableHeader><TableRow><TableHead>Code</TableHead><TableHead>Nom</TableHead><TableHead className="text-right">Heures par jour</TableHead>
           <TableHead className="text-right">Effectif</TableHead><TableHead className="text-right">Taux horaire</TableHead><TableHead>Calendrier</TableHead><TableHead>État</TableHead>
           <TableHead className="text-right">Actions</TableHead></TableRow></TableHeader>

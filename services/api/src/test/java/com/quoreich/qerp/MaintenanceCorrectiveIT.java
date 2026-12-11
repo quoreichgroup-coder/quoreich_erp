@@ -213,6 +213,28 @@ class MaintenanceCorrectiveIT {
     assertThat(observeAs(planner, "SELECT count(*) FROM eam_notifications")).isEqualTo("0");
   }
 
+  @Test
+  @DisplayName("idempotence et concurrence : requête rejouée sans doublon, requête modifiée ou d'un autre refusée, version périmée refusée")
+  void idempotenceEtConcurrence() throws Exception {
+    ObjectNode request = request().put("equipment_id", equipment).put("title", "Bruit au roulement");
+    JsonNode first = rpc(planner, "notify", request.deepCopy());
+    // Même request_id rejoué (double clic, réseau coupé) : même réponse, une seule notification.
+    assertThat(rpc(planner, "notify", request.deepCopy())).isEqualTo(first);
+    assertThat(observe("SELECT count(*) FROM eam_notifications WHERE tenant_id='" + tenant + "' AND title='Bruit au roulement'"))
+        .isEqualTo("1");
+    // Même request_id avec un autre contenu, ou présenté par une autre personne : refusé, rien n'est créé.
+    assertRefusal("22023", () -> rpc(planner, "notify", request.deepCopy().put("title", "Autre titre")));
+    assertRefusal("42501", () -> rpc(approver, "notify", request.deepCopy()));
+    assertThat(observe("SELECT count(*) FROM eam_notifications WHERE tenant_id='" + tenant + "'")).isEqualTo("1");
+
+    // Deux personnes modifient la même version : la seconde est refusée, la première n'est pas écrasée.
+    JsonNode notification = first.path("notification");
+    rpc(planner, "qualify_notification", versioned(notification).put("priority", "high"));
+    assertRefusal("40001", () -> rpc(approver, "qualify_notification", versioned(notification).put("priority", "low")));
+    assertThat(observe("SELECT priority FROM eam_notifications WHERE id='" + notification.path("id").asString() + "'"))
+        .isEqualTo("high");
+  }
+
   // ─── Outils ───
 
   private String equipment(String actor, String company, String name) throws Exception {

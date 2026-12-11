@@ -34,7 +34,7 @@ export function ClassesTab({ tenantId, setup }: { tenantId: string; setup: Maint
       </CardHeader>
       <CardContent className="overflow-x-auto">
         {engineering.error && <p role="alert" className="text-sm text-destructive">{engineering.error.message}</p>}
-        <Table>
+        <Table aria-label="Caractéristiques">
           <TableHeader><TableRow><TableHead>Code</TableHead><TableHead>Libellé</TableHead><TableHead>Type</TableHead>
             <TableHead className="text-right">Actions</TableHead></TableRow></TableHeader>
           <TableBody>
@@ -57,7 +57,7 @@ export function ClassesTab({ tenantId, setup }: { tenantId: string; setup: Maint
         <Button disabled={!canEdit} onClick={() => setCls("new")}>Nouvelle classe</Button>
       </CardHeader>
       <CardContent className="overflow-x-auto">
-        <Table>
+        <Table aria-label="Classes d'équipement">
           <TableHeader><TableRow><TableHead>Code</TableHead><TableHead>Nom</TableHead><TableHead>Caractéristiques</TableHead>
             <TableHead className="text-right">Actions</TableHead></TableRow></TableHeader>
           <TableBody>

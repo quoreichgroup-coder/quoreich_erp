@@ -24,7 +24,7 @@ export function StrategiesCard({ strategies, canEdit, busy, onSave }: {
       <Button variant="outline" disabled={!canEdit} onClick={() => setEditing("new")}>Nouvelle stratégie</Button>
     </CardHeader>
     <CardContent className="overflow-x-auto">
-      <Table>
+      <Table aria-label="Stratégies">
         <TableHeader><TableRow><TableHead>Code</TableHead><TableHead>Nom</TableHead><TableHead>Packages</TableHead>
           <TableHead>État</TableHead><TableHead className="text-right">Actions</TableHead></TableRow></TableHeader>
         <TableBody>

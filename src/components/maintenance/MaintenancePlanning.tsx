@@ -62,7 +62,7 @@ export function MaintenancePlanning({ tenantId, setup, onOpenOrder }: {
         <Card>
           <CardHeader><CardTitle>Ordres ouverts</CardTitle></CardHeader>
           <CardContent className="overflow-x-auto">
-            <Table>
+            <Table aria-label="Ordres ouverts">
               <TableHeader><TableRow><TableHead>N°</TableHead><TableHead>Objet</TableHead><TableHead>Équipement</TableHead>
                 <TableHead>Statut</TableHead><TableHead>Priorité</TableHead><TableHead>Début</TableHead><TableHead>Fin</TableHead><TableHead>Arrêt</TableHead>
                 <TableHead className="text-right">Charge</TableHead><TableHead className="text-right">Actions</TableHead></TableRow></TableHeader>
@@ -94,7 +94,7 @@ export function MaintenancePlanning({ tenantId, setup, onOpenOrder }: {
           <CardContent className="overflow-x-auto">
             {planning.data.work_centers.length === 0 ? <p className="text-sm text-muted-foreground">
               Aucun poste de travail actif : créez-les dans Données de base → Postes de travail.</p>
-              : <Table>
+              : <Table aria-label="Charge des postes de travail">
                 <TableHeader><TableRow><TableHead>Poste</TableHead><TableHead className="text-right">Capacité</TableHead>
                   <TableHead className="text-right">Charge</TableHead><TableHead className="text-right">Jours surchargés</TableHead></TableRow></TableHeader>
                 <TableBody>

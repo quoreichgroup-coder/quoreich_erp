@@ -71,7 +71,7 @@ export function EquipmentSheet({ tenantId, setup, id, onClose }: {
               {b.unit ? ` ${b.unit}` : ""}{b.note ? ` (${b.note})` : ""}</li>)}
               {(d!.bom ?? []).length === 0 && <li className="text-muted-foreground">Aucune pièce.</li>}</ul></div>
           <div><h3 className="font-semibold">Installations</h3>
-            <Table><TableHeader><TableRow><TableHead>Où</TableHead><TableHead>Installé</TableHead><TableHead>Démonté</TableHead>
+            <Table aria-label="Installations"><TableHeader><TableRow><TableHead>Où</TableHead><TableHead>Installé</TableHead><TableHead>Démonté</TableHead>
               <TableHead>Motif</TableHead></TableRow></TableHeader>
               <TableBody>{d!.installations.map((i) => <TableRow key={i.id}>
                 <TableCell>{where(i)}</TableCell>

@@ -72,7 +72,7 @@ export function MaintenanceIndicators({ tenantId, canExport }: { tenantId: strin
       </CardHeader>
       <CardContent className="overflow-x-auto">
         {costs.error && <p role="alert" className="text-sm text-destructive">{costs.error.message}</p>}
-        <Table>
+        <Table aria-label="Coûts par ordre">
           <TableHeader><TableRow><TableHead>N°</TableHead><TableHead>Équipement</TableHead><TableHead>Statut</TableHead>
             <TableHead className="text-right">Prévu</TableHead><TableHead className="text-right">Réel</TableHead>
             <TableHead className="text-right">Écart</TableHead><TableHead>Clôture financière</TableHead></TableRow></TableHeader>
@@ -99,7 +99,7 @@ export function MaintenanceIndicators({ tenantId, canExport }: { tenantId: strin
         {reliability.data?.time_model && <p className="mb-2 text-xs text-muted-foreground" data-testid="eam-reliability-time-model">
           Disponibilité et MTBF rapportés au temps d'ouverture : {timeModelText(reliability.data.time_model.basis,
             reliability.data.time_model.calendar_code, reliability.data.time_model.hours_per_day)} (« propre » = modèle de l'équipement).</p>}
-        <Table>
+        <Table aria-label="Fiabilité par équipement">
           <TableHeader><TableRow><TableHead>Équipement</TableHead><TableHead className="text-right">Pannes</TableHead>
             <TableHead className="text-right">Ouverture</TableHead>
             <TableHead className="text-right">Arrêt</TableHead><TableHead className="text-right">MTTR</TableHead>
@@ -149,7 +149,7 @@ function Kpi({ label, value, hint }: { label: string; value: string; hint?: stri
 }
 
 function ParetoTable({ rows }: { rows: MaintenanceParetoRow[] }) {
-  return <Table>
+  return <Table aria-label="Pareto des défaillances">
     <TableHeader><TableRow><TableHead>Code</TableHead><TableHead>Libellé</TableHead><TableHead className="text-right">Événements</TableHead>
       <TableHead className="text-right">Heures d'arrêt</TableHead><TableHead className="text-right">Cumul</TableHead></TableRow></TableHeader>
     <TableBody>

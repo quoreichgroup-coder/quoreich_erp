@@ -102,7 +102,7 @@ function Notifications({ tenantId, setup, onOrder }: { tenantId: string; setup: 
       {setup.equipment.length === 0 && <p className="mb-3 text-sm text-muted-foreground">
         Aucun équipement : enregistrez d'abord les équipements dans Stocks → Données de base → Matériel.</p>}
       {list.error && <p role="alert" className="text-sm text-destructive">{list.error.message}</p>}
-      <Table>
+      <Table aria-label="Notifications de maintenance">
         <TableHeader><TableRow>
           <TableHead>N°</TableHead><TableHead>Équipement</TableHead><TableHead>Objet</TableHead><TableHead>Priorité</TableHead>
           <TableHead>Statut</TableHead><TableHead>Déclarée par</TableHead><TableHead className="text-right">Actions</TableHead>
@@ -282,7 +282,7 @@ function Orders({ tenantId, setup, selected, onSelect }: {
           <BulkButton count={targets.cancel.length} label="Annuler" danger disabled={bulk.isPending} onClick={() => setCancelling(true)} />
           <ExportMenu size="sm" variant="outline" className="h-7 text-xs" onPick={exportRows}>Exporter</ExportMenu>
         </BulkBar>
-        <Table>
+        <Table aria-label="Ordres de travail">
           <TableHeader><TableRow>
             <SelectAllHead sel={sel} pageIds={rows.map(orderId)} label="Sélectionner tous les ordres" />
             <TableHead>N°</TableHead><TableHead>Équipement</TableHead><TableHead>Statut</TableHead>

@@ -1,4 +1,5 @@
 import { useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatDate } from "@/components/maintenance/MaintenanceCommon";
 import {
@@ -105,7 +106,7 @@ function GanttBarButton({ order: o, bar, total, canMove, onOpen, onMove }: {
     if (days !== 0) { moved.current = true; onMove(days); }
   };
   const dates = `${formatDate(o.planned_start)} → ${formatDate(o.planned_end ?? o.planned_start)}`;
-  return <button type="button"
+  return <Button type="button" variant={null} size={null}
     onClick={() => { if (moved.current) { moved.current = false; return; } onOpen(); }}
     onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { drag.current = null; setDx(0); }}
     onKeyDown={(e) => {
@@ -113,10 +114,10 @@ function GanttBarButton({ order: o, bar, total, canMove, onOpen, onMove }: {
       e.preventDefault(); onMove(e.key === "ArrowRight" ? 1 : -1);
     }}
     aria-keyshortcuts={canMove ? "ArrowLeft ArrowRight" : undefined}
-    className={`absolute top-1 h-5 truncate px-1 text-left text-[11px] leading-5 hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring ${canMove ? "cursor-grab touch-none select-none active:cursor-grabbing" : ""} ${BAR_CLASS[o.priority]} ${bar.clippedStart ? "" : "rounded-l"} ${bar.clippedEnd ? "" : "rounded-r"}`}
+    className={`absolute top-1 block h-5 truncate rounded-none px-1 font-normal text-left text-[11px] leading-5 hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring ${canMove ? "cursor-grab touch-none select-none active:cursor-grabbing" : ""} ${BAR_CLASS[o.priority]} ${bar.clippedStart ? "" : "rounded-l"} ${bar.clippedEnd ? "" : "rounded-r"}`}
     style={{ left: pct(bar.offset, total), width: pct(bar.span, total), transform: dx ? `translateX(${dx}px)` : undefined }}
     aria-label={`${o.number} ${o.title}, ${ORDER_STATUS_LABEL[o.status]}, ${dates}`}
     title={`${o.number} ${o.title} — ${dates}`}>
     {o.title}
-  </button>;
+  </Button>;
 }

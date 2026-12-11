@@ -67,7 +67,7 @@ function Settings({ tenantId, setup }: { tenantId: string; setup: MaintenanceSet
             if (await run("save_reference", { kind, code, label }, "Référence ajoutée")) { setCode(""); setLabel(""); }
           }}>Ajouter</Button>
         </div>
-        <Table>
+        <Table aria-label="Référentiels">
           <TableHeader><TableRow><TableHead>Type</TableHead><TableHead>Code</TableHead><TableHead>Libellé</TableHead>
             <TableHead className="text-right">État</TableHead></TableRow></TableHeader>
           <TableBody>

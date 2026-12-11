@@ -29,7 +29,7 @@ export function ShutdownsCard({ setup, shutdowns, orders, canPlan, busy, run }: 
       <Button disabled={!canPlan} onClick={() => setEditing("new")}>Nouvel arrêt</Button>
     </CardHeader>
     <CardContent className="overflow-x-auto">
-      <Table>
+      <Table aria-label="Arrêts planifiés">
         <TableHeader><TableRow><TableHead>Code</TableHead><TableHead>Nom</TableHead><TableHead>Du</TableHead><TableHead>Au</TableHead>
           <TableHead>Statut</TableHead><TableHead className="text-right">Ordres</TableHead><TableHead className="text-right">Actions</TableHead></TableRow></TableHeader>
         <TableBody>

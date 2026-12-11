@@ -33,7 +33,7 @@ export function TaskListsTab({ tenantId, setup }: { tenantId: string; setup: Mai
     </CardHeader>
     <CardContent className="overflow-x-auto">
       {engineering.error && <p role="alert" className="text-sm text-destructive">{engineering.error.message}</p>}
-      <Table>
+      <Table aria-label="Gammes d'entretien">
         <TableHeader><TableRow>
           <TableHead>Code</TableHead><TableHead>Nom</TableHead><TableHead>Portée</TableHead><TableHead>Opérations</TableHead>
           <TableHead>État</TableHead><TableHead className="text-right">Actions</TableHead>

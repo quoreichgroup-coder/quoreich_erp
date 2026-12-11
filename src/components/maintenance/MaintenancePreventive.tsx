@@ -57,7 +57,7 @@ export function MaintenancePreventive({ tenantId, setup }: { tenantId: string; s
         </div>
       </CardHeader>
       <CardContent className="overflow-x-auto">
-        <Table>
+        <Table aria-label="Plans de maintenance">
           <TableHeader><TableRow><TableHead>Code</TableHead><TableHead>Plan</TableHead><TableHead>Équipement</TableHead>
             <TableHead>Cycle</TableHead><TableHead>Statut</TableHead><TableHead>Derniers appels</TableHead></TableRow></TableHeader>
           <TableBody>
@@ -79,7 +79,7 @@ export function MaintenancePreventive({ tenantId, setup }: { tenantId: string; s
           Nouveau point</Button>
       </CardHeader>
       <CardContent className="overflow-x-auto">
-        <Table>
+        <Table aria-label="Points de mesure et compteurs">
           <TableHeader><TableRow><TableHead>Équipement</TableHead><TableHead>Point</TableHead><TableHead>Type</TableHead>
             <TableHead>Seuils</TableHead><TableHead>Dernier relevé</TableHead><TableHead className="text-right">Actions</TableHead></TableRow></TableHeader>
           <TableBody>
@@ -102,7 +102,7 @@ export function MaintenancePreventive({ tenantId, setup }: { tenantId: string; s
     <Card>
       <CardHeader><CardTitle>Alertes de seuil ({openAlerts.length} à traiter)</CardTitle></CardHeader>
       <CardContent className="overflow-x-auto">
-        <Table>
+        <Table aria-label="Alertes de seuil">
           <TableHeader><TableRow><TableHead>Relevé</TableHead><TableHead>Équipement</TableHead><TableHead>Point</TableHead>
             <TableHead>Valeur</TableHead><TableHead>Statut</TableHead><TableHead className="text-right">Actions</TableHead></TableRow></TableHeader>
           <TableBody>
@@ -124,7 +124,7 @@ export function MaintenancePreventive({ tenantId, setup }: { tenantId: string; s
       <CardHeader><CardTitle>Échéancier des 90 prochains jours</CardTitle></CardHeader>
       <CardContent className="overflow-x-auto">
         {simulation.error && <p role="alert" className="text-sm text-destructive">{simulation.error.message}</p>}
-        <Table>
+        <Table aria-label="Échéancier des 90 prochains jours">
           <TableHeader><TableRow><TableHead>Échéance</TableHead><TableHead>Plan</TableHead><TableHead>Cycle</TableHead></TableRow></TableHeader>
           <TableBody>
             {(simulation.data?.dues ?? []).map((d, i) => <TableRow key={i}>
@@ -322,7 +322,7 @@ function ReadingsDialog({ tenantId, point, canCancel, onClose }: {
     <DialogHeader><DialogTitle>Relevés {point.code} — {point.label}</DialogTitle></DialogHeader>
     {list.error && <p role="alert" className="text-sm text-destructive">{list.error.message}</p>}
     <div className="max-h-[50vh] overflow-y-auto">
-      <Table>
+      <Table aria-label="Relevés du point de mesure">
         <TableHeader><TableRow><TableHead>Date</TableHead><TableHead>Valeur</TableHead><TableHead>Saisi par</TableHead>
           <TableHead className="text-right">État</TableHead></TableRow></TableHeader>
         <TableBody>

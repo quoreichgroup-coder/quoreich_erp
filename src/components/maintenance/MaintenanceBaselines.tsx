@@ -34,7 +34,7 @@ export function BaselinesCard({ tenantId, baselines, from, to, canPlan, busy, ru
       <Button variant="outline" disabled={!canPlan} onClick={() => setCreating(true)}>Figer le planning</Button>
     </CardHeader>
     <CardContent className="overflow-x-auto">
-      <Table>
+      <Table aria-label="Références de planning">
         <TableHeader><TableRow><TableHead>Nom</TableHead><TableHead>Période</TableHead><TableHead className="text-right">Ordres</TableHead>
           <TableHead>Figée par</TableHead><TableHead>État</TableHead><TableHead className="text-right">Actions</TableHead></TableRow></TableHeader>
         <TableBody>
@@ -117,7 +117,7 @@ function CompareDialog({ tenantId, baseline, onClose }: { tenantId: string; base
       {detail.isPending ? <p className="text-sm text-muted-foreground">Chargement…</p>
         : detail.error || !detail.data ? <p role="alert" className="text-sm text-destructive">{detail.error?.message}</p>
         : <div className="space-y-4">
-          <div className="overflow-x-auto"><Table data-testid="eam-baseline-items">
+          <div className="overflow-x-auto"><Table aria-label="Écarts à la référence" data-testid="eam-baseline-items">
             <TableHeader><TableRow><TableHead>Ordre</TableHead><TableHead>Prévu (référence)</TableHead><TableHead>Prévu (actuel)</TableHead>
               <TableHead>Écart</TableHead><TableHead>Statut</TableHead><TableHead className="text-right">Charge figée</TableHead></TableRow></TableHeader>
             <TableBody>
