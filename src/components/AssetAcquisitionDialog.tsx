@@ -15,7 +15,7 @@ const selectClass = "h-10 w-full rounded-md border border-input bg-background px
 export function AssetAcquisitionDialog({ disabled = false, primary = false }: { disabled?: boolean; primary?: boolean } = {}) {
   const id = useId();
   const [open, setOpen] = useState(false);
-  const [choice, setChoice] = useState({ tenantId: undefined as string | undefined, lineId: "", categoryId: "", date: "" });
+  const [choice, setChoice] = useState({ tenantId: undefined as string | undefined, lineId: "", categoryId: "", date: "", split: "" as "" | "unit" | "line" });
   const sources = useAssetAcquisitionSources(open);
   const categories = useAssetCategoriesV75();
   const create = useCreateAssetFromInvoice();
@@ -28,12 +28,17 @@ export function AssetAcquisitionDialog({ disabled = false, primary = false }: { 
     ? choice.categoryId : matchingCategories.length === 1 ? matchingCategories[0].id : "";
   const category = matchingCategories.find(row => row.id === categoryId);
   const date = choice.date || line?.invoice_date || "";
+  const quantity = Number(line?.quantity ?? 0);
+  // Plusieurs unités entières : une fiche par unité est proposée par défaut (suivi, cession unité par unité).
+  const splittable = Number.isInteger(quantity) && quantity > 1;
+  const perUnit = splittable && (choice.split || "unit") === "unit";
+  const reclassed = Number(line?.grni_cleared ?? 0);
 
   return (
     <Dialog open={open} onOpenChange={next => {
       if (create.isPending) return;
       if (next) {
-        setChoice({ tenantId: sources.tenantId, lineId: "", categoryId: "", date: "" });
+        setChoice({ tenantId: sources.tenantId, lineId: "", categoryId: "", date: "", split: "" });
         create.reset();
       }
       setOpen(next);
@@ -65,9 +70,12 @@ export function AssetAcquisitionDialog({ disabled = false, primary = false }: { 
           <form className="grid gap-4" onSubmit={event => {
             event.preventDefault();
             if (!line || !category || date < line.invoice_date || create.isPending) return;
-            create.mutate({ _line: line.line_id, _category: category.id, _in_service_date: date }, {
-              onSuccess: ({ asset_code }) => {
-                toast.success(`Immobilisation ${asset_code} créée`);
+            create.mutate({ _line: line.line_id, _category: category.id, _in_service_date: date, _per_unit: perUnit }, {
+              onSuccess: ({ asset_code, assets }) => {
+                const count = assets?.length ?? 1;
+                toast.success(count > 1
+                  ? `${count} immobilisations créées (${asset_code} à ${assets![count - 1].asset_code})`
+                  : `Immobilisation ${asset_code} créée`);
                 setOpen(false);
               },
             });
@@ -76,7 +84,7 @@ export function AssetAcquisitionDialog({ disabled = false, primary = false }: { 
               <Label htmlFor={`${id}-source`}>Ligne de facture</Label>
               <select id={`${id}-source`} className={selectClass} value={line?.line_id ?? ""} required disabled={create.isPending}
                 onChange={event => {
-                  setChoice({ tenantId: sources.tenantId, lineId: event.target.value, categoryId: "", date: "" });
+                  setChoice({ tenantId: sources.tenantId, lineId: event.target.value, categoryId: "", date: "", split: "" });
                   create.reset();
                 }}>
                 <option value="">Sélectionner une ligne</option>
@@ -95,6 +103,28 @@ export function AssetAcquisitionDialog({ disabled = false, primary = false }: { 
                   <div><dt className="text-muted-foreground">Compte</dt><dd>{line.account_code}</dd></div>
                   <div><dt className="text-muted-foreground">Quantité de la ligne</dt><dd>{formatNumber(Number(line.quantity), { maximumFractionDigits: 4 })}</dd></div>
                 </dl>
+                {reclassed > 0 && (
+                  <p className="text-sm text-muted-foreground">
+                    Réception avec factures non parvenues : {formatNumber(reclassed, { maximumFractionDigits: 2 })} {line.currency} passés
+                    en achats à la réception seront reclassés sur le compte {line.account_code} (écriture OD à la date de la facture).
+                  </p>
+                )}
+                {splittable && (
+                  <fieldset className="grid gap-2">
+                    <legend className="mb-1 text-sm font-medium">Fiches à créer</legend>
+                    <label className="flex items-start gap-2 text-sm">
+                      <input type="radio" name={`${id}-split`} className="mt-1" checked={perUnit} disabled={create.isPending}
+                        onChange={() => { setChoice(current => ({ ...current, split: "unit" })); create.reset(); }} />
+                      <span>Une immobilisation par unité ({formatNumber(quantity)} fiches de{" "}
+                        {formatNumber(Math.round(Number(line.acquisition_cost) / quantity * 100) / 100, { maximumFractionDigits: 2 })} {line.currency} environ)</span>
+                    </label>
+                    <label className="flex items-start gap-2 text-sm">
+                      <input type="radio" name={`${id}-split`} className="mt-1" checked={!perUnit} disabled={create.isPending}
+                        onChange={() => { setChoice(current => ({ ...current, split: "line" })); create.reset(); }} />
+                      <span>Une seule immobilisation pour la ligne</span>
+                    </label>
+                  </fieldset>
+                )}
                 {matchingCategories.length === 0 ? (
                   <p className="text-sm text-destructive" role="alert">Configurez une catégorie sur le compte {line.account_code} pour utiliser cette ligne.</p>
                 ) : (
@@ -121,7 +151,7 @@ export function AssetAcquisitionDialog({ disabled = false, primary = false }: { 
             <DialogFooter>
               <DialogClose asChild><Button type="button" variant="outline" disabled={create.isPending}>Fermer</Button></DialogClose>
               <Button type="submit" disabled={!line || !category || date < line.invoice_date || create.isPending}>
-                {create.isPending ? "Création…" : "Créer l’immobilisation"}
+                {create.isPending ? "Création…" : perUnit ? `Créer ${formatNumber(quantity)} immobilisations` : "Créer l’immobilisation"}
               </Button>
             </DialogFooter>
           </form>
@@ -154,7 +184,7 @@ export function AssetAcquisitionCancellation({ asset, onDone, disabled = false }
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Annuler la création de l’immobilisation</DialogTitle>
-          <DialogDescription>Si la fiche est encore inutilisée, cette opération la retire du registre et rend la ligne de facture disponible.</DialogDescription>
+          <DialogDescription>Si les fiches sont encore inutilisées, cette opération retire du registre toutes les immobilisations créées depuis la même ligne de facture, contre-passe un éventuel reclassement et rend la ligne disponible.</DialogDescription>
         </DialogHeader>
         <form className="grid gap-4" onSubmit={event => {
           event.preventDefault();
