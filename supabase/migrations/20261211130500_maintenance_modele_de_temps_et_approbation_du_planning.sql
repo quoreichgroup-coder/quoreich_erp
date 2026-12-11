@@ -1,6 +1,6 @@
--- V255 : Maintenance (EAM) — disponibilité selon un modèle de temps paramétrable (FC-12-P0-08) et approbation
+-- V270 : Maintenance (EAM) — disponibilité selon un modèle de temps paramétrable (FC-12-P0-08) et approbation
 -- paramétrable du planning figé (FC-07-P0-08). Rien n'est imposé : par défaut le temps d'ouverture reste continu
--- (24 h sur 24, comportement de V254) et un planning figé est approuvé dès sa création (comportement de V253).
+-- (24 h sur 24, comportement de V269) et un planning figé est approuvé dès sa création (comportement de V268).
 -- La société choisit son modèle (calendrier industriel + heures par jour ouvré) ; un équipement peut avoir le sien.
 
 INSERT INTO public.erp_permission_catalog(code,module,action,label) VALUES
@@ -179,7 +179,7 @@ LANGUAGE sql STABLE SET search_path=pg_catalog,public AS $$
   SELECT round(coalesce(sum(dn.hours),0),2),round(coalesce(sum(least(greatest(dn.down,0),dn.hours)),0),2) FROM dn
 $$;
 
--- Fiabilité : disponibilité et MTBF rapportés au temps d'ouverture du modèle choisi ; le reste est inchangé (V254).
+-- Fiabilité : disponibilité et MTBF rapportés au temps d'ouverture du modèle choisi ; le reste est inchangé (V269).
 CREATE OR REPLACE FUNCTION qerp_module_internal.eam_read_reliability(_tenant uuid,_data jsonb) RETURNS jsonb
 LANGUAGE plpgsql STABLE SET search_path=pg_catalog,public AS $$
 DECLARE _p daterange; _start timestamptz; _end timestamptz; _hours numeric; _set jsonb:=qerp_module_internal.eam_settings_of(_tenant);

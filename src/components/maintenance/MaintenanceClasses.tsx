@@ -14,7 +14,7 @@ import {
 } from "@/lib/maintenance";
 
 /**
- * Classes et caractéristiques (V251) : une caractéristique a un code et un type figés ; une classe regroupe des
+ * Classes et caractéristiques (V266) : une caractéristique a un code et un type figés ; une classe regroupe des
  * caractéristiques, certaines obligatoires, avec une valeur par défaut. Un équipement classé porte leurs valeurs.
  */
 export function ClassesTab({ tenantId, setup }: { tenantId: string; setup: MaintenanceSetup }) {

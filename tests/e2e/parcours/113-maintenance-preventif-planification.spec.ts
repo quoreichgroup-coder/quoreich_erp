@@ -2,12 +2,12 @@ import { test, expect, type Locator, type Page } from "@playwright/test";
 import { identifiants, RUN, SUR_SITE, surveiller, verifierSocieteE2E } from "./outils";
 
 /*
- * Maintenance V231–V254 (module « en développement ») : poste de travail, point de compteur et plan préventif,
+ * Maintenance V231–V269 (module « en développement ») : poste de travail, point de compteur et plan préventif,
  * relevé qui déclenche un ordre préventif, seuil franchi converti en notification, planification de l'ordre,
- * indicateurs de la période. V231–V254 ne sont pas déployées dans le nuage : parcours sur site seulement.
+ * indicateurs de la période. V231–V269 ne sont pas déployées dans le nuage : parcours sur site seulement.
  */
 test.skip(!identifiants(), "identifiants du compte de test absents");
-test.skip(!SUR_SITE, "V231–V254 ne sont pas déployées dans le nuage : parcours sur site seulement");
+test.skip(!SUR_SITE, "V231–V269 ne sont pas déployées dans le nuage : parcours sur site seulement");
 
 const toast = (page: Page, text: string | RegExp) => page.locator("[data-sonner-toast]").filter({ hasText: text });
 

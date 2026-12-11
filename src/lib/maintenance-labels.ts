@@ -1,7 +1,7 @@
 import { pdfSafe } from "@/lib/pdf-export";
 
 /**
- * Étiquettes QR des équipements (V251, FC-02). Le QR porte le lien de la fiche (`/maintenance/master-data?code=…`) :
+ * Étiquettes QR des équipements (V266, FC-02). Le QR porte le lien de la fiche (`/maintenance/master-data?code=…`) :
  * un téléphone l'ouvre directement, et la douchette ou la caméra de l'écran « Identifier » en extrait le code
  * (`codeFromScan`). Planche A4 portrait de 3 × 8 étiquettes de 70 × 37 mm, format courant des planches adhésives.
  */

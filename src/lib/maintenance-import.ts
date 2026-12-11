@@ -1,7 +1,7 @@
 import type { TableFile } from "@/lib/table-file";
 
 /*
- * Import des données de base de maintenance (V251, action import_master_data) : un fichier d'emplacements et un
+ * Import des données de base de maintenance (V266, action import_master_data) : un fichier d'emplacements et un
  * fichier d'équipements, colonnes reconnues automatiquement (français, anglais, avec ou sans accents). La base
  * applique tout ou rien ; ici on ne fait que traduire les colonnes et les valeurs usuelles.
  */

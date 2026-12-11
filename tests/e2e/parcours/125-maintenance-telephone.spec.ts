@@ -5,10 +5,10 @@ import { identifiants, RUN, SUR_SITE, surveiller, verifierSocieteE2E } from "./o
  * Maintenance (module « en développement ») à la largeur d'un téléphone (390 px) : aucune page ni aucun onglet ne
  * fait défiler la page horizontalement ; les tableaux larges défilent dans leur propre cadre (lecture seule). Puis le
  * travail de terrain au téléphone (UAT-EAM-03 et 14) : déclarer une anomalie, saisir les contrôles, joindre une photo.
- * Parcours sur site seulement (V231–V254 ne sont pas déployées dans le nuage).
+ * Parcours sur site seulement (V231–V269 ne sont pas déployées dans le nuage).
  */
 test.skip(!identifiants(), "identifiants du compte de test absents");
-test.skip(!SUR_SITE, "V231–V254 ne sont pas déployées dans le nuage : parcours sur site seulement");
+test.skip(!SUR_SITE, "V231–V269 ne sont pas déployées dans le nuage : parcours sur site seulement");
 
 const LARGEUR = 390;
 const PAGES = [

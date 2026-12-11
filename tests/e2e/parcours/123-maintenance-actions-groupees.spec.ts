@@ -6,10 +6,10 @@ import { identifiants, RUN, SUR_SITE, surveiller, verifierSocieteE2E } from "./o
  * Maintenance (module « en développement ») : actions groupées sur la liste des ordres de travail. Deux ordres en
  * brouillon sont sélectionnés ; la libération groupée n'est pas proposée à leur auteur (deuxième personne) ; la
  * sélection s'exporte, puis les deux ordres sont annulés avec un seul motif.
- * Parcours sur site seulement (V231–V254 ne sont pas déployées dans le nuage).
+ * Parcours sur site seulement (V231–V269 ne sont pas déployées dans le nuage).
  */
 test.skip(!identifiants(), "identifiants du compte de test absents");
-test.skip(!SUR_SITE, "V231–V254 ne sont pas déployées dans le nuage : parcours sur site seulement");
+test.skip(!SUR_SITE, "V231–V269 ne sont pas déployées dans le nuage : parcours sur site seulement");
 
 const toast = (page: Page, text: string | RegExp) => page.locator("[data-sonner-toast]").filter({ hasText: text });
 

@@ -2,12 +2,12 @@ import { test, expect, type Page } from "@playwright/test";
 import { identifiants, RUN, SUR_SITE, surveiller, verifierSocieteE2E } from "./outils";
 
 /*
- * Maintenance V231–V252 (module « en développement ») : gamme avec contrôles, libération, application à un ordre,
+ * Maintenance V231–V267 (module « en développement ») : gamme avec contrôles, libération, application à un ordre,
  * préparation de l'ordre sans perdre les contrôles, saisie des contrôles (valeur hors plage → constat obligatoire),
- * nouvelle version de la gamme. Parcours sur site seulement (V231–V252 ne sont pas déployées dans le nuage).
+ * nouvelle version de la gamme. Parcours sur site seulement (V231–V267 ne sont pas déployées dans le nuage).
  */
 test.skip(!identifiants(), "identifiants du compte de test absents");
-test.skip(!SUR_SITE, "V231–V252 ne sont pas déployées dans le nuage : parcours sur site seulement");
+test.skip(!SUR_SITE, "V231–V267 ne sont pas déployées dans le nuage : parcours sur site seulement");
 
 const toast = (page: Page, text: string | RegExp) => page.locator("[data-sonner-toast]").filter({ hasText: text });
 

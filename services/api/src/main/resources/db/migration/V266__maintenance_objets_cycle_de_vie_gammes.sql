@@ -1,4 +1,4 @@
--- V251 : Maintenance (EAM) — objets techniques, cycle de vie et ingénierie de maintenance (FC-01, FC-02, FC-03).
+-- V266 : Maintenance (EAM) — objets techniques, cycle de vie et ingénierie de maintenance (FC-01, FC-02, FC-03).
 -- Classes et caractéristiques dynamiques, import des données techniques, documents, installation / démontage datés
 -- sans chevauchement, mise en service et déclassement contrôlé, équipements mobiles, postes de travail, gammes
 -- génériques et spécifiques versionnées (opérations, instructions, contrôles, pièces), nomenclatures techniques et
@@ -228,7 +228,7 @@ ALTER TABLE public.eam_work_order_operations
   ADD FOREIGN KEY (tenant_id,work_center_id) REFERENCES public.eam_work_centers(tenant_id,id),
   ADD FOREIGN KEY (tenant_id,task_list_operation_id) REFERENCES public.eam_task_list_operations(tenant_id,id);
 
--- Contrôles d'un ordre, copiés de la gamme ; le résultat est saisi à l'exécution (V252).
+-- Contrôles d'un ordre, copiés de la gamme ; le résultat est saisi à l'exécution (V267).
 CREATE TABLE public.eam_work_order_checks (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   tenant_id uuid NOT NULL REFERENCES public.tenants(id) ON DELETE CASCADE,
@@ -495,7 +495,7 @@ BEGIN
   RETURN jsonb_build_object('work_center',to_jsonb(_row)-'tenant_id');
 END $$;
 
--- Objet technique : remplace la version V250 (classe, caractéristiques, mobilité). Le statut technique ne passe plus
+-- Objet technique : remplace la version V265 (classe, caractéristiques, mobilité). Le statut technique ne passe plus
 -- à « déclassé » ni n'en sort ici : le déclassement a son action contrôlée. L'emplacement et le parent se changent par
 -- installation / démontage dès qu'une installation est ouverte.
 CREATE OR REPLACE FUNCTION qerp_module_internal.eam_save_object(_tenant uuid,_data jsonb) RETURNS jsonb
@@ -705,7 +705,7 @@ BEGIN
   RETURN qerp_module_internal.eam_equipment_detail(_tenant,_o.equipment_id);
 END $$;
 
--- Point d'extension : les plans préventifs (V252) y ajoutent leur contrôle.
+-- Point d'extension : les plans préventifs (V267) y ajoutent leur contrôle.
 CREATE FUNCTION qerp_module_internal.eam_before_decommission(_tenant uuid,_equipment uuid) RETURNS void
 LANGUAGE plpgsql SET search_path=pg_catalog,public AS $$ BEGIN RETURN; END $$;
 
@@ -1050,7 +1050,7 @@ BEGIN
   RETURN jsonb_build_object('order',qerp_module_internal.eam_order_detail(_tenant,_w.id));
 END $$;
 
--- Préparation d'un ordre : remplace V250 pour garder instructions, poste de travail et contrôles des opérations.
+-- Préparation d'un ordre : remplace V265 pour garder instructions, poste de travail et contrôles des opérations.
 -- Une opération déjà connue (id fourni) garde ses contrôles ; une opération retirée les perd avec elle.
 CREATE OR REPLACE FUNCTION qerp_module_internal.eam_save_order(_tenant uuid,_data jsonb) RETURNS jsonb
 LANGUAGE plpgsql SET search_path=pg_catalog,public AS $$
@@ -1329,7 +1329,7 @@ CREATE POLICY "Pièces jointes maintenance : module et droit" ON public.document
          OR ((SELECT public.company_module_active('Maintenance')) AND (SELECT public.can_access_alert_module('Maintenance'))));
 
 -- ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
--- 11. Point d'entrée : actions V250 inchangées, actions suivantes par le registre.
+-- 11. Point d'entrée : actions V265 inchangées, actions suivantes par le registre.
 -- ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
 INSERT INTO qerp_module_internal.eam_handlers(action,handler,is_read) VALUES
  ('read_engineering','eam_read_engineering',true),

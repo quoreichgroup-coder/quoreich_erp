@@ -1,10 +1,10 @@
--- V253 : Maintenance (EAM) — planification, arrêts, approvisionnement (FC-07, FC-08, FC-11).
+-- V268 : Maintenance (EAM) — planification, arrêts, approvisionnement (FC-07, FC-08, FC-11).
 -- Calendriers et capacité des postes, carnet et ordonnancement des ordres, conflits calculés (jamais masqués),
 -- report motivé (motif catalogué, commentaire selon le motif), référence de planning figée, fenêtres d'arrêt et
 -- regroupement, réservations de pièces visibles du Stock, disponibilité, demandes d'achat sans doublon, prestations.
 
 -- ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
--- 1. Motifs catalogués : report, et (pour V254) dommage et partie d'objet. Commentaire exigé selon le motif.
+-- 1. Motifs catalogués : report, et (pour V269) dommage et partie d'objet. Commentaire exigé selon le motif.
 -- ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
 ALTER TABLE public.eam_references DROP CONSTRAINT eam_references_kind_check;
 ALTER TABLE public.eam_references ADD CONSTRAINT eam_references_kind_check

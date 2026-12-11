@@ -16,7 +16,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
 
-/** V250 — maintenance corrective : notification, ordre, pièces, temps, clôture technique. */
+/** V265 — maintenance corrective : notification, ordre, pièces, temps, clôture technique. */
 class MaintenanceCorrectiveIT {
   private static final String DB = "qerp_it_maintenance";
   private static final ObjectMapper JSON = new ObjectMapper();

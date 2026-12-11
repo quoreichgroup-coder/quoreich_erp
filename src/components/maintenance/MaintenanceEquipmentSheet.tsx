@@ -22,7 +22,7 @@ const STEP_TITLE: Record<Step, string> = {
 };
 
 /**
- * Fiche d'équipement (V251) : statut technique, installation en cours, sous-équipements, cycle de vie et historique.
+ * Fiche d'équipement (V266) : statut technique, installation en cours, sous-équipements, cycle de vie et historique.
  * Mise en service, installation, démontage et déclassement passent par leur action dédiée ; la base vérifie l'ordre
  * des étapes (ordres ou anomalies encore ouverts, sous-équipements installés, dates futures refusées).
  */
@@ -101,7 +101,7 @@ export function EquipmentSheet({ tenantId, setup, id, onClose }: {
 }
 
 /**
- * Modèle de temps propre à l'équipement (V255) : vide = celui de la société (Paramètres). Sert à la disponibilité et au
+ * Modèle de temps propre à l'équipement (V270) : vide = celui de la société (Paramètres). Sert à la disponibilité et au
  * MTBF ; n'a d'effet que si la société mesure l'ouverture selon un calendrier.
  */
 function TimeModelSection({ tenantId, equipmentId, object, canEdit }: {

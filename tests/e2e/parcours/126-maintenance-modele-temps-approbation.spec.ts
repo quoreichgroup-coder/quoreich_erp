@@ -2,14 +2,14 @@ import { test, expect, type Page } from "@playwright/test";
 import { identifiants, RUN, SUR_SITE, surveiller, verifierSocieteE2E } from "./outils";
 
 /*
- * Maintenance V255 (module « en développement ») : modèle de temps de la disponibilité et approbation du planning figé,
+ * Maintenance V270 (module « en développement ») : modèle de temps de la disponibilité et approbation du planning figé,
  * tous deux paramétrables. Le parcours passe la société en « 8 h par jour », donne 4 h à un équipement dans sa fiche,
  * exige l'approbation du planning figé (l'auteur ne peut pas décider tant que la deuxième personne est exigée), refuse
  * une référence avec motif, en approuve une autre, puis remet les paramètres par défaut (les autres parcours en dépendent).
- * Parcours sur site seulement (V255 n'est pas déployée dans le nuage).
+ * Parcours sur site seulement (V270 n'est pas déployée dans le nuage).
  */
 test.skip(!identifiants(), "identifiants du compte de test absents");
-test.skip(!SUR_SITE, "V255 n'est pas déployée dans le nuage : parcours sur site seulement");
+test.skip(!SUR_SITE, "V270 n'est pas déployée dans le nuage : parcours sur site seulement");
 
 const toast = (page: Page, text: string | RegExp) => page.locator("[data-sonner-toast]").filter({ hasText: text });
 const jour = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };

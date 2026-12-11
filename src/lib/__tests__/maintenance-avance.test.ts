@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { applicableTaskLists, baselineShift, bulkOrderTargets, codeFromScan, dragDays, shiftDates, ganttBar, windowDays, characteristicInput, characteristicText, compatibleStrategies, conflictText, groupableOrders, lifecycleActions, orNa, parseAmount, pendingChecks, workingDaysText, type CycleUnit, type MaintenanceBaselineItem, type MaintenanceStrategy, type MaintenanceOperation, type MaintenancePlanningOrder, type MaintenanceTaskList } from "@/lib/maintenance";
 
-describe("maintenance V231–V254 : présentation", () => {
+describe("maintenance V231–V269 : présentation", () => {
   it("décrit chaque conflit de planification avec les seules valeurs reçues", () => {
     expect(conflictText({ kind: "overload", work_center_code: "ELEC", day: "2026-12-14", load: 10, capacity: 8 }))
       .toBe("ELEC le 2026-12-14 : charge 10 h pour 8 h disponibles");

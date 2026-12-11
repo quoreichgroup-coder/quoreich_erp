@@ -24,7 +24,7 @@ const PLAN_STATUS_LABEL: Record<string, string> = { active: "Actif", inactive: "
 const CALL_STATUS_LABEL: Record<string, string> = { called: "Appelé", completed: "Réalisé", skipped: "Sauté" };
 
 /**
- * Préventif et conditionnel (V252) : points de mesure et relevés, plans calendaires ou par compteur, lancement de la
+ * Préventif et conditionnel (V267) : points de mesure et relevés, plans calendaires ou par compteur, lancement de la
  * planification (appels → ordres préventifs), alertes de seuil à qualifier, échéancier simulé.
  */
 export function MaintenancePreventive({ tenantId, setup }: { tenantId: string; setup: MaintenanceSetup }) {
@@ -308,7 +308,7 @@ function AlertDialog({ alert, busy, onClose, onSubmit }: {
   </FormDialog>;
 }
 
-/** Historique des relevés d'un point ; seul le dernier relevé valide d'un compteur s'annule (motif obligatoire, V252). */
+/** Historique des relevés d'un point ; seul le dernier relevé valide d'un compteur s'annule (motif obligatoire, V267). */
 function ReadingsDialog({ tenantId, point, canCancel, onClose }: {
   tenantId: string; point: MaintenancePoint; canCancel: boolean; onClose: () => void;
 }) {

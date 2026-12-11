@@ -10,7 +10,7 @@ import { useMaintenanceRun } from "@/hooks/use-maintenance";
 import type { MaintenanceSetup } from "@/lib/maintenance";
 
 /**
- * Paramètres V252 / V254 : contrôles avant clôture, horizon d'appel et tolérance du préventif, comptabilisation du coût de
+ * Paramètres V267 / V269 : contrôles avant clôture, horizon d'appel et tolérance du préventif, comptabilisation du coût de
  * main-d'œuvre (deux comptes distincts ; la base exige aussi le droit « accounting.chart » pour l'activer).
  */
 export function MaintenanceAdvancedSettings({ tenantId, setup }: { tenantId: string; setup: MaintenanceSetup }) {

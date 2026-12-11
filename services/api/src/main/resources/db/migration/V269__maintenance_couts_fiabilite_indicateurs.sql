@@ -1,4 +1,4 @@
--- V254 : Maintenance (EAM) — coûts, clôture financière, fiabilité, indicateurs (FC-09, FC-10, FC-12).
+-- V269 : Maintenance (EAM) — coûts, clôture financière, fiabilité, indicateurs (FC-09, FC-10, FC-12).
 -- Coût prévu / engagé / réel par ordre (main-d'œuvre au taux du poste, pièces au coût des sorties, prestations par
 -- les achats), écart, imputation analytique, clôture financière distincte de la clôture technique (comptabilisation
 -- de la main-d'œuvre optionnelle, désactivée par défaut). Qualification progressive des pannes (dommage, partie,

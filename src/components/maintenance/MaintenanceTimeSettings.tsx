@@ -9,7 +9,7 @@ import { useMaintenanceCalendars, useMaintenanceRun } from "@/hooks/use-maintena
 import { hoursPerDay, timeModelText, type AvailabilityBasis, type MaintenanceSetup } from "@/lib/maintenance";
 
 /**
- * Paramètres V255 : temps d'ouverture servant à la disponibilité et au MTBF (continu par défaut, ou calendrier
+ * Paramètres V270 : temps d'ouverture servant à la disponibilité et au MTBF (continu par défaut, ou calendrier
  * industriel + heures par jour ouvré ; un équipement peut avoir le sien dans sa fiche) et approbation du planning figé
  * (désactivée par défaut ; deuxième personne exigée par défaut quand elle est active).
  */

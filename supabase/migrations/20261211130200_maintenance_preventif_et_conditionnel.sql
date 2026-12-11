@@ -1,4 +1,4 @@
--- V252 : Maintenance (EAM) — maintenance préventive et conditionnelle (FC-05, FC-06).
+-- V267 : Maintenance (EAM) — maintenance préventive et conditionnelle (FC-05, FC-06).
 -- Points de mesure et compteurs cumulatifs, documents de mesure non modifiables (annulation tracée), seuils et alertes
 -- qualifiables (une alerte n'est jamais une panne inventée), checklists des ordres, stratégies et packages, plans
 -- calendaires ou compteur, calcul des échéances, génération des appels et des ordres sans doublon, simulation.

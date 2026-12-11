@@ -15,7 +15,7 @@ import {
 } from "@/lib/maintenance";
 
 /**
- * Gammes (V251) : une gamme en préparation se modifie, se libère (la version libérée précédente devient obsolète), puis
+ * Gammes (V266) : une gamme en préparation se modifie, se libère (la version libérée précédente devient obsolète), puis
  * ne change plus — on en crée une nouvelle version. Un ordre reçoit la version libérée : opérations, contrôles et pièces.
  */
 export function TaskListsTab({ tenantId, setup }: { tenantId: string; setup: MaintenanceSetup }) {

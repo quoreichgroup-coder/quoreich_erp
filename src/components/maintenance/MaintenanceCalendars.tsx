@@ -14,7 +14,7 @@ import {
 } from "@/lib/maintenance";
 
 /**
- * Calendriers industriels (V253) : jours ouvrés de la semaine et exceptions datées (heures du jour, 0 = chômé). Un poste
+ * Calendriers industriels (V268) : jours ouvrés de la semaine et exceptions datées (heures du jour, 0 = chômé). Un poste
  * de travail rattaché à un calendrier voit sa capacité journalière calculée par la base à partir de ces règles.
  */
 export function CalendarsTab({ tenantId, setup }: { tenantId: string; setup: MaintenanceSetup }) {

@@ -143,7 +143,7 @@ function Notifications({ tenantId, setup, onOrder }: { tenantId: string; setup: 
   </Card>;
 }
 
-/** Qualification d'une défaillance (V254) : dommage, partie touchée, cause et période d'arrêt de l'équipement. */
+/** Qualification d'une défaillance (V269) : dommage, partie touchée, cause et période d'arrêt de l'équipement. */
 function FailureDialog({ setup, notification, busy, onClose, onSubmit }: {
   setup: MaintenanceSetup; notification: MaintenanceNotification; busy: boolean; onClose: () => void;
   onSubmit: (data: Record<string, unknown>) => void;

@@ -13,7 +13,7 @@ import {
 type Run = (action: "save_shutdown" | "group_shutdown", data: Record<string, unknown>, done: string) => Promise<unknown>;
 
 /**
- * Arrêts planifiés (V253) : fenêtres datées, éventuellement sur un emplacement, où l'on regroupe les ordres qui exigent
+ * Arrêts planifiés (V268) : fenêtres datées, éventuellement sur un emplacement, où l'on regroupe les ordres qui exigent
  * l'arrêt de l'équipement. La base refuse un ordre prévu hors de la fenêtre (le report reste motivé) et une fenêtre
  * raccourcie qui laisserait un ordre dehors ; annuler l'arrêt détache ses ordres ouverts.
  */

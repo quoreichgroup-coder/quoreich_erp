@@ -1,4 +1,4 @@
--- V250 : Maintenance (EAM) — socle et première tranche de maintenance corrective.
+-- V265 : Maintenance (EAM) — socle et première tranche de maintenance corrective.
 -- Équipement existant (inventory_equipment, V171) → notification → ordre de travail → opérations et pièces →
 -- libération (séparation des tâches paramétrable) → sorties / retours de pièces (mouvements Stocks) → temps réels →
 -- clôture technique. Module « Maintenance » activable par société, affiché « en développement ».

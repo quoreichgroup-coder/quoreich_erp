@@ -13,7 +13,7 @@ type Parsed = { name: string; rows: Record<string, unknown>[]; issues: string[];
 const TITLE: Record<ImportKind, string> = { locations: "emplacements", objects: "équipements" };
 
 /**
- * Import en masse (V251) : emplacements fonctionnels (le parent avant l'enfant) et équipements déjà créés dans Stocks.
+ * Import en masse (V266) : emplacements fonctionnels (le parent avant l'enfant) et équipements déjà créés dans Stocks.
  * La base refuse tout l'import à la première ligne fausse ; son message liste les lignes en cause.
  */
 export function MasterDataImportDialog({ tenantId, onClose }: { tenantId: string; onClose: () => void }) {

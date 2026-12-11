@@ -16,8 +16,8 @@ import {
 type Run = (action: "create_baseline" | "decide_baseline", data: Record<string, unknown>, done: string) => Promise<unknown>;
 
 /**
- * Références de planning (V253) : photographie immuable des ordres planifiés sur une période (dates et charge). La
- * comparaison montre, ordre par ordre, le décalage depuis la référence et les ordres ajoutés depuis. Depuis V255, quand
+ * Références de planning (V268) : photographie immuable des ordres planifiés sur une période (dates et charge). La
+ * comparaison montre, ordre par ordre, le décalage depuis la référence et les ordres ajoutés depuis. Depuis V270, quand
  * la société l'exige, une référence attend d'être approuvée (ou refusée avec motif) par un détenteur du droit.
  */
 export function BaselinesCard({ tenantId, baselines, from, to, canPlan, busy, run, permissions, secondPerson }: {
