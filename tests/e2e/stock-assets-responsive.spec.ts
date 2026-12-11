@@ -188,3 +188,39 @@ test("les listes vides n’affichent aucune fausse sélection de ligne", async (
     await contained(page);
   }
 });
+
+// Repris du WIP du 10/12 et adapté : la catégorie unique du compte et la date de facture sont reprises,
+// deux unités entières proposent une fiche par unité ; rien n'est ressaisi sur un écran de 320 px.
+test("la création depuis une facture reprend les valeurs sans ressaisie sur mobile", async ({ page }, info) => {
+  const writes: unknown[] = [];
+  await page.route("**/rest/v1/assets?*", paged([]));
+  await page.route("**/rest/v1/asset_categories?*", paged([{
+    id: "category-source", name: "Matériel informatique", useful_life_years: 4,
+    depreciation_method: "declining_balance", gl_asset_account_id: "account-2441",
+  }]));
+  await page.route("**/rest/v1/rpc/list_asset_acquisition_sources", r => r.fulfill({ json: [{
+    line_id: "line-source", invoice_id: "invoice-source", invoice_number: "FF-2026-0123",
+    invoice_date: today(), supplier_name: "Fournisseur de démonstration", line_no: 1,
+    description: "Ordinateurs de bureau", quantity: 2, account_id: "account-2441", account_code: "2441",
+    acquisition_cost: 54000.25, currency: "XOF",
+  }] }));
+  await page.route("**/rest/v1/rpc/create_asset_from_ap_line", r => {
+    writes.push(r.request().postDataJSON());
+    return r.fulfill({ json: { id: "asset-created", asset_code: "IMM-000001",
+      assets: [{ id: "asset-created", asset_code: "IMM-000001" }, { id: "asset-created-2", asset_code: "IMM-000002" }] } });
+  });
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.goto("/assets/master-data");
+  await page.getByRole("button", { name: "Depuis une facture fournisseur" }).click();
+  const dialog = page.getByRole("dialog", { name: "Créer depuis une facture fournisseur" });
+  await dialog.getByLabel("Ligne de facture").selectOption("line-source");
+  await expect(dialog.getByLabel("Catégorie", { exact: true })).toHaveValue("category-source");
+  await expect(dialog.getByText(/54\s*000,25\s*XOF/)).toBeVisible();
+  await expect(dialog.getByLabel("Date de mise en service")).toHaveValue(today());
+  expect(await dialog.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
+  await page.screenshot({ path: info.outputPath("acquisition-depuis-facture-mobile.png"), fullPage: true });
+  await dialog.getByRole("button", { name: "Créer 2 immobilisations", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.locator("[data-sonner-toast]").getByText("2 immobilisations créées (IMM-000001 à IMM-000002)")).toBeVisible();
+  expect(writes).toEqual([{ _line: "line-source", _category: "category-source", _in_service_date: today(), _per_unit: true }]);
+});

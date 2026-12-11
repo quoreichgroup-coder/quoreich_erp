@@ -36,6 +36,11 @@ import { exportToCSV } from "@/lib/csv-export";
 import { restoreFocus } from "@/lib/focus-return";
 import { canDo, actionTooltip, maskAmount } from "@/lib/fixed-assets-roles";
 
+const METHOD_LABELS: Record<string, string> = { straight_line: "Linéaire", declining_balance: "Dégressif" };
+const STATUS_LABELS: Record<string, string> = { active: "Actif", fully_depreciated: "Totalement amorti", disposed: "Sorti", under_maintenance: "En maintenance" };
+// Dates ISO (AAAA-MM-JJ) affichées JJ/MM/AAAA, sans décalage de fuseau.
+const dateFr = (iso: string | null | undefined) => (iso ? iso.slice(0, 10).split("-").reverse().join("/") : "—");
+
 /* ─── Helpers ─── */
 function statusVariant(s: string) {
   switch (s) {
@@ -131,20 +136,20 @@ function FixedAssetsContent() {
       if (a.next_maintenance) {
         const maint = new Date(a.next_maintenance);
         const daysUntil = Math.ceil((maint.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
-        if (daysUntil <= 0) result.push({ assetCode: a.asset_code, type: "maintenance", message: `Maintenance overdue for ${a.name}`, severity: "critical", dueDate: a.next_maintenance });
-        else if (daysUntil <= 14) result.push({ assetCode: a.asset_code, type: "maintenance", message: `Maintenance due in ${daysUntil} days for ${a.name}`, severity: "warning", dueDate: a.next_maintenance });
+        if (daysUntil <= 0) result.push({ assetCode: a.asset_code, type: "maintenance", message: `Maintenance dépassée : ${a.name}`, severity: "critical", dueDate: a.next_maintenance });
+        else if (daysUntil <= 14) result.push({ assetCode: a.asset_code, type: "maintenance", message: `Maintenance dans ${daysUntil} jour(s) : ${a.name}`, severity: "warning", dueDate: a.next_maintenance });
       }
       if (a.warranty_expiry) {
         const warr = new Date(a.warranty_expiry);
         const daysUntil = Math.ceil((warr.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
-        if (daysUntil <= 0) result.push({ assetCode: a.asset_code, type: "warranty", message: `Warranty expired for ${a.name}`, severity: "info", dueDate: a.warranty_expiry });
-        else if (daysUntil <= 90) result.push({ assetCode: a.asset_code, type: "warranty", message: `Warranty expires in ${daysUntil} days`, severity: "warning", dueDate: a.warranty_expiry });
+        if (daysUntil <= 0) result.push({ assetCode: a.asset_code, type: "warranty", message: `Garantie expirée : ${a.name}`, severity: "info", dueDate: a.warranty_expiry });
+        else if (daysUntil <= 90) result.push({ assetCode: a.asset_code, type: "warranty", message: `Garantie expirant dans ${daysUntil} jour(s) : ${a.name}`, severity: "warning", dueDate: a.warranty_expiry });
       }
       if (a.status === "active") {
         const elapsed = (now.getTime() - new Date(a.acquisition_date).getTime()) / (1000 * 60 * 60 * 24 * 30);
         const remaining = a.useful_life_months - elapsed;
-        if (remaining <= 0) result.push({ assetCode: a.asset_code, type: "end_of_life", message: `${a.name} has exceeded useful life`, severity: "critical", dueDate: a.acquisition_date });
-        else if (remaining <= 12) result.push({ assetCode: a.asset_code, type: "end_of_life", message: `${a.name} nearing end of life`, severity: "warning", dueDate: a.acquisition_date });
+        if (remaining <= 0) result.push({ assetCode: a.asset_code, type: "end_of_life", message: `Durée d'utilité dépassée : ${a.name}`, severity: "critical", dueDate: a.acquisition_date });
+        else if (remaining <= 12) result.push({ assetCode: a.asset_code, type: "end_of_life", message: `Fin de durée d'utilité dans moins de 12 mois : ${a.name}`, severity: "warning", dueDate: a.acquisition_date });
       }
     });
     const severityOrder = { critical: 0, warning: 1, info: 2 };
@@ -260,9 +265,9 @@ function FixedAssetsContent() {
                       <SelectContent>
                         <SelectItem value="all">Tous les statuts</SelectItem>
                         <SelectItem value="active">Actif</SelectItem>
-                        <SelectItem value="fully_depreciated">Fully Depreciated</SelectItem>
-                        <SelectItem value="disposed">Disposed</SelectItem>
-                        <SelectItem value="under_maintenance">Under Maintenance</SelectItem>
+                        <SelectItem value="fully_depreciated">Totalement amorti</SelectItem>
+                        <SelectItem value="disposed">Sorti</SelectItem>
+                        <SelectItem value="under_maintenance">En maintenance</SelectItem>
                       </SelectContent>
                     </Select>
                   </label>
@@ -321,12 +326,12 @@ function FixedAssetsContent() {
                           <TableCell className="font-medium max-w-[180px] truncate">{asset.name}</TableCell>
                           <TableCell className="text-muted-foreground">{asset.category?.name || "—"}</TableCell>
                           <TableCell>
-                            <Badge variant="outline" className="text-[10px] capitalize">{asset.depreciation_method === "straight_line" ? "Linear" : "Declining"}</Badge>
+                            <Badge variant="outline" className="text-[10px] capitalize">{METHOD_LABELS[asset.depreciation_method] ?? asset.depreciation_method}</Badge>
                           </TableCell>
                           <TableCell className="text-right font-mono">{maskAmount(permissions, asset.acquisition_cost)}</TableCell>
                           <TableCell className="text-right font-mono font-medium">{maskAmount(permissions, asset.net_book_value)}</TableCell>
                           <TableCell>
-                            <Badge variant={statusVariant(asset.status)} className="text-[10px] capitalize">{asset.status.replace(/_/g, " ")}</Badge>
+                            <Badge variant={statusVariant(asset.status)} className="text-[10px]">{STATUS_LABELS[asset.status] ?? asset.status}</Badge>
                           </TableCell>
                         </TableRow>
                       ))}
@@ -380,7 +385,7 @@ function FixedAssetsContent() {
                         return (
                           <TableRow key={asset.id} className="text-xs">
                             <TableCell className="font-medium">{asset.name}</TableCell>
-                            <TableCell><Badge variant="outline" className="text-[10px] capitalize">{asset.depreciation_method === "straight_line" ? "Linear" : "Declining"}</Badge></TableCell>
+                            <TableCell><Badge variant="outline" className="text-[10px] capitalize">{METHOD_LABELS[asset.depreciation_method] ?? asset.depreciation_method}</Badge></TableCell>
                             <TableCell className="text-right font-mono">{maskAmount(permissions, asset.acquisition_cost)}</TableCell>
                             <TableCell className="text-right font-mono">{maskAmount(permissions, asset.net_book_value)}</TableCell>
                             <TableCell className="w-32">
@@ -440,7 +445,7 @@ function FixedAssetsContent() {
                   ) : assets.filter(a => a.status === "fully_depreciated").map((a) => (
                     <div key={a.id} className="flex items-start gap-2 p-2 bg-destructive/5 border border-destructive/20 rounded text-xs">
                       <AlertTriangle className="w-3 h-3 text-destructive mt-0.5 shrink-0" />
-                      <div><span className="font-medium">{a.asset_code}</span> — Fully depreciated. Review for disposal.</div>
+                      <div><span className="font-medium">{a.asset_code}</span> — Totalement amorti : à examiner pour une sortie.</div>
                     </div>
                   ))}
                 </CardContent>
@@ -543,7 +548,7 @@ function FixedAssetsContent() {
             <>
               <SheetHeader>
                 <SheetTitle className="pr-6 break-words text-base flex flex-wrap items-center gap-2">
-                  <Badge variant={statusVariant(selectedAsset.status)} className="text-[10px] capitalize">{selectedAsset.status.replace(/_/g, " ")}</Badge>
+                  <Badge variant={statusVariant(selectedAsset.status)} className="text-[10px]">{STATUS_LABELS[selectedAsset.status] ?? selectedAsset.status}</Badge>
                   <span className="min-w-0 break-words">{selectedAsset.asset_code} — {selectedAsset.name}</span>
                 </SheetTitle>
                 <SheetDescription>Valeurs comptables et plan d’amortissement de l’immobilisation.</SheetDescription>
@@ -558,13 +563,13 @@ function FixedAssetsContent() {
                 <TabsContent value="summary" className="mt-4 space-y-4">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs [&>div]:min-w-0 [&>div]:break-words">
                     {[
-                      ["Category", selectedAsset.category?.name || "—"],
-                      ["Method", selectedAsset.depreciation_method],
-                      ["Useful Life", `${selectedAsset.useful_life_months} months`],
-                      ["Acquisition Date", selectedAsset.acquisition_date],
-                      ["Warranty End", selectedAsset.warranty_expiry || "—"],
-                      ["Next Maintenance", selectedAsset.next_maintenance || "—"],
-                      ["Assigned To", selectedAsset.assigned_to || "—"],
+                      ["Catégorie", selectedAsset.category?.name || "—"],
+                      ["Méthode", METHOD_LABELS[selectedAsset.depreciation_method] ?? selectedAsset.depreciation_method],
+                      ["Durée d'utilité", `${selectedAsset.useful_life_months} mois`],
+                      ["Date d'acquisition", dateFr(selectedAsset.acquisition_date)],
+                      ["Fin de garantie", dateFr(selectedAsset.warranty_expiry)],
+                      ["Prochaine maintenance", dateFr(selectedAsset.next_maintenance)],
+                      ["Affectée à", selectedAsset.assigned_to || "—"],
                     ].map(([label, value]) => (
                       <div key={label}>
                         <div className="text-muted-foreground">{label}</div>
@@ -590,7 +595,7 @@ function FixedAssetsContent() {
                       return (
                         <>
                           <Progress value={pct} className="h-2" />
-                          <div className="text-[11px] text-muted-foreground text-center">{Math.round(pct)}% depreciated · {selectedAsset.depreciation_method} · {selectedAsset.useful_life_months} months</div>
+                          <div className="text-[11px] text-muted-foreground text-center">{Math.round(pct)} % amorti · {METHOD_LABELS[selectedAsset.depreciation_method] ?? selectedAsset.depreciation_method} · {selectedAsset.useful_life_months} mois</div>
                         </>
                       );
                     })()}

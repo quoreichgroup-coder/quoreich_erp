@@ -60,6 +60,16 @@ describe("Immobilisations : actions et chiffres réels", () => {
       expect(screen.getByRole("tabpanel")).toHaveTextContent(/montants protégés/i);
     }
   });
+  it("affiche la fiche en français, méthode et dates comprises", () => {
+    page();
+    fireEvent.click(screen.getByRole("button", { name: "IMM-0" }));
+    const fiche = screen.getByRole("dialog");
+    expect(fiche).toHaveTextContent("Méthode");
+    expect(fiche).toHaveTextContent("Dégressif");
+    expect(fiche).toHaveTextContent("60 mois");
+    expect(fiche).toHaveTextContent("01/01/2040");
+    expect(fiche).not.toHaveTextContent(/Useful Life|Warranty|Assigned To|declining_balance/);
+  });
   it("propose la création depuis une facture pour reprendre les données existantes", () => {
     page();
     expect(screen.getByRole("button", { name: "Depuis une facture fournisseur" })).toBeEnabled();
