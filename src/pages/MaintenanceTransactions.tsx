@@ -17,13 +17,16 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/contexts/AuthContext";
 import { FieldSelect, MaintenancePage, formatDate, formatHours, formatMoment, formatMoney } from "@/components/maintenance/MaintenanceCommon";
+import { BulkBar, BulkButton, SelectAllHead, SelectCell, useBulkRun, useSelection } from "@/components/BulkSelection";
+import { ExportMenu } from "@/components/ExportMenu";
+import { exportTable, type ExportFormat } from "@/lib/table-export";
 import {
-  maintenanceErrorMessage, useMaintenanceMutation, useMaintenanceNotifications, useMaintenanceOrder, useMaintenanceOrders,
+  maintenanceAction, maintenanceErrorMessage, useMaintenanceMutation, useMaintenanceNotifications, useMaintenanceOrder, useMaintenanceOrders,
 } from "@/hooks/use-maintenance";
 import {
-  CONDITION_LABEL, NOTIFICATION_STATUS_LABEL, ORDER_STATUS_LABEL, PRIORITY_LABEL, orderActions, parsePositive, returnable,
+  CONDITION_LABEL, NOTIFICATION_STATUS_LABEL, ORDER_STATUS_LABEL, PRIORITY_LABEL, bulkOrderTargets, orderActions, parsePositive, returnable,
   pendingChecks, reversibleConfirmations, toLocalInput,
-  type EquipmentCondition, type MaintenanceNotification, type MaintenanceOrder, type MaintenancePriority, type MaintenanceSetup,
+  type EquipmentCondition, type MaintenanceNotification, type MaintenanceOrder, type MaintenanceOrderSummary, type MaintenancePriority, type MaintenanceSetup,
   type MaintenanceWriteAction,
 } from "@/lib/maintenance";
 
@@ -237,30 +240,59 @@ function RejectDialog({ setup, busy, notification, onClose, onSubmit }: {
 
 // ─── Ordres de travail ───
 
+const orderId = (o: MaintenanceOrderSummary) => o.id;
+const ORDER_EXPORT_COLUMNS: { key: keyof MaintenanceOrderSummary; header: string }[] = [
+  { key: "number", header: "N°" }, { key: "title", header: "Objet" }, { key: "equipment_code", header: "Équipement" },
+  { key: "status", header: "Statut" }, { key: "priority", header: "Priorité" }, { key: "planned_start", header: "Début prévu" },
+  { key: "planned_hours", header: "Heures prévues" }, { key: "actual_hours", header: "Heures réelles" }, { key: "parts_value", header: "Pièces (XOF)" },
+];
+
 function Orders({ tenantId, setup, selected, onSelect }: {
   tenantId: string; setup: MaintenanceSetup; selected: string | null; onSelect: (id: string | null) => void;
 }) {
+  const { user } = useAuth();
   const list = useMaintenanceOrders(tenantId);
+  const rows = list.data ?? [];
+  const sel = useSelection(rows, orderId);
+  const bulk = useBulkRun();
+  const [cancelling, setCancelling] = useState(false);
+  const targets = bulkOrderTargets(sel.chosen, user?.id, setup.permissions, setup.settings.release_second_person);
+  const versionOf = (id: string) => rows.find((o) => o.id === id)?.version;
+  const runBulk = (ids: string[], action: MaintenanceWriteAction, extra: Record<string, unknown>, done: string) =>
+    bulk.mutateAsync({ ids, done, invalidate: ["maintenance"],
+      run: async (id) => { await maintenanceAction(tenantId, action, { id, expected_version: versionOf(id), ...extra }); } })
+      .then(() => sel.clear());
+  const exportRows = (format: ExportFormat) => exportTable(format,
+    sel.chosen.map((o) => ({ ...o, status: ORDER_STATUS_LABEL[o.status], priority: PRIORITY_LABEL[o.priority] })),
+    ORDER_EXPORT_COLUMNS, "ordres-de-travail", "Ordres de travail");
   return <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
     <Card>
       <CardHeader><CardTitle>Ordres de travail</CardTitle></CardHeader>
-      <CardContent className="overflow-x-auto">
-        {list.error && <p role="alert" className="text-sm text-destructive">{list.error.message}</p>}
+      <CardContent className="overflow-x-auto p-0 pb-4">
+        {list.error && <p role="alert" className="px-6 text-sm text-destructive">{list.error.message}</p>}
+        <BulkBar count={sel.chosen.length} onClear={sel.clear} testId="eam-orders-bulk">
+          <BulkButton count={targets.release.length} label="Libérer" disabled={bulk.isPending}
+            onClick={() => runBulk(targets.release, "release_order", {}, "ordre(s) libéré(s)")} />
+          <BulkButton count={targets.cancel.length} label="Annuler" danger disabled={bulk.isPending} onClick={() => setCancelling(true)} />
+          <ExportMenu size="sm" variant="outline" className="h-7 text-xs" onPick={exportRows}>Exporter</ExportMenu>
+        </BulkBar>
         <Table>
           <TableHeader><TableRow>
+            <SelectAllHead sel={sel} pageIds={rows.map(orderId)} label="Sélectionner tous les ordres" />
             <TableHead>N°</TableHead><TableHead>Équipement</TableHead><TableHead>Statut</TableHead>
             <TableHead className="text-right">Heures</TableHead><TableHead className="text-right">Pièces</TableHead>
           </TableRow></TableHeader>
           <TableBody>
-            {(list.data ?? []).map((o) => <TableRow key={o.id} data-state={o.id === selected ? "selected" : undefined}
+            {rows.map((o) => <TableRow key={o.id} data-state={o.id === selected ? "selected" : undefined}
               className="cursor-pointer" onClick={() => onSelect(o.id)}>
+              <SelectCell sel={sel} id={o.id} label={`Sélectionner l'ordre ${o.number}`} />
               <TableCell className="font-mono text-xs">{o.number}<div className="font-sans text-muted-foreground">{o.title}</div></TableCell>
               <TableCell>{o.equipment_code}</TableCell>
               <TableCell><Badge variant="outline">{ORDER_STATUS_LABEL[o.status]}</Badge></TableCell>
               <TableCell className="text-right">{formatHours(o.actual_hours)}</TableCell>
               <TableCell className="text-right">{formatMoney(o.parts_value)}</TableCell>
             </TableRow>)}
-            {list.data?.length === 0 && <TableRow><TableCell colSpan={5} className="text-center text-muted-foreground">
+            {list.data?.length === 0 && <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground">
               Aucun ordre : créez-en un depuis une notification.</TableCell></TableRow>}
           </TableBody>
         </Table>
@@ -269,6 +301,8 @@ function Orders({ tenantId, setup, selected, onSelect }: {
     {selected
       ? <OrderPanel tenantId={tenantId} setup={setup} id={selected} onClose={() => onSelect(null)} />
       : <Card><CardContent className="pt-6 text-sm text-muted-foreground">Sélectionnez un ordre pour le traiter.</CardContent></Card>}
+    {cancelling && <ReasonDialog title={`Annuler ${targets.cancel.length} ordre(s)`} busy={bulk.isPending} onClose={() => setCancelling(false)}
+      onSubmit={(reason) => runBulk(targets.cancel, "cancel_order", { reason }, "ordre(s) annulé(s)").then(() => setCancelling(false))} />}
   </div>;
 }
 

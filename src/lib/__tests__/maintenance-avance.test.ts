@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applicableTaskLists, baselineShift, ganttBar, windowDays, characteristicInput, characteristicText, compatibleStrategies, conflictText, groupableOrders, lifecycleActions, orNa, parseAmount, pendingChecks, workingDaysText, type CycleUnit, type MaintenanceBaselineItem, type MaintenanceStrategy, type MaintenanceOperation, type MaintenancePlanningOrder, type MaintenanceTaskList } from "@/lib/maintenance";
+import { applicableTaskLists, baselineShift, bulkOrderTargets, ganttBar, windowDays, characteristicInput, characteristicText, compatibleStrategies, conflictText, groupableOrders, lifecycleActions, orNa, parseAmount, pendingChecks, workingDaysText, type CycleUnit, type MaintenanceBaselineItem, type MaintenanceStrategy, type MaintenanceOperation, type MaintenancePlanningOrder, type MaintenanceTaskList } from "@/lib/maintenance";
 
 describe("maintenance V231–V234 : présentation", () => {
   it("décrit chaque conflit de planification avec les seules valeurs reçues", () => {
@@ -125,5 +125,18 @@ describe("ganttBar", () => {
     expect(ganttBar("2026-12-10", "2026-12-08", "2026-12-01", "2026-12-28")?.span).toBe(1);
     expect(ganttBar(null, null, "2026-12-01", "2026-12-28")).toBeNull();
     expect(ganttBar("2027-01-10", null, "2026-12-01", "2026-12-28")).toBeNull();
+  });
+});
+
+describe("bulkOrderTargets", () => {
+  const o = (id: string, status: "draft" | "released" | "in_progress", created_by = "autre") => ({ id, status, created_by });
+  const all = { "maintenance.release": true, "maintenance.plan": true };
+  it("libère les brouillons, annule brouillons et libérés", () => {
+    const list = [o("a", "draft"), o("b", "released"), o("c", "in_progress")];
+    expect(bulkOrderTargets(list, "moi", all, false)).toEqual({ release: ["a"], cancel: ["a", "b"] });
+  });
+  it("respecte la deuxième personne et les droits", () => {
+    expect(bulkOrderTargets([o("a", "draft", "moi")], "moi", all, true).release).toEqual([]);
+    expect(bulkOrderTargets([o("a", "draft")], "moi", {}, false)).toEqual({ release: [], cancel: [] });
   });
 });

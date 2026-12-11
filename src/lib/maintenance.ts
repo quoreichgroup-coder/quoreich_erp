@@ -145,6 +145,16 @@ export function orderActions(order: Pick<MaintenanceOrder, "status" | "created_b
   };
 }
 
+/**
+ * Ordres de la sélection qui admettent chaque action groupée, avec les mêmes règles que les boutons de l'ordre
+ * (statut, droit, deuxième personne pour la libération). La base contrôle de nouveau chaque ordre.
+ */
+export function bulkOrderTargets(orders: Pick<MaintenanceOrderSummary, "id" | "status" | "created_by">[], me: string | undefined,
+  permissions: Record<string, boolean>, secondPerson: boolean) {
+  const actions = orders.map((o) => ({ id: o.id, a: orderActions({ ...o, confirmations: [] }, me, permissions, secondPerson) }));
+  return { release: actions.filter((x) => x.a.release).map((x) => x.id), cancel: actions.filter((x) => x.a.cancel).map((x) => x.id) };
+}
+
 /** Une confirmation finale compte tant qu'elle n'a pas été contre-passée. */
 export function hasLiveFinalConfirmation(confirmations: MaintenanceConfirmation[]): boolean {
   const reversed = new Set(confirmations.filter((c) => c.reversal_of).map((c) => c.reversal_of));
