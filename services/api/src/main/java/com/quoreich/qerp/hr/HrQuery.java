@@ -606,6 +606,17 @@ public class HrQuery {
   }
 
   @Transactional
+  public Object setPayrollSalaryAdvanceLimit(Object maxPctOfBase) {
+    return jsonResult("SELECT public.set_payroll_salary_advance_limit(?::numeric)::text", maxPctOfBase);
+  }
+
+  @Transactional
+  public UUID reversePayrollSalaryAdvance(UUID id, Map<String, Object> input) {
+    return jdbc.queryForObject("SELECT public.reverse_payroll_salary_advance(?,?,COALESCE(?::date,CURRENT_DATE))", UUID.class,
+        id, input.get("reason"), input.get("reversal_date"));
+  }
+
+  @Transactional
   public UUID proposePayrollSalaryAdvanceRecovery(UUID advanceId, UUID runId, Map<String, Object> input) {
     return jdbc.queryForObject("SELECT public.propose_payroll_salary_advance_recovery(?,?,?::numeric,?)", UUID.class,
         advanceId,runId,input.get("amount"),input.get("reason"));

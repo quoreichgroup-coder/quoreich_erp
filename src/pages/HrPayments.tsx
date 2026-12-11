@@ -18,7 +18,7 @@ import {
   FILE_FIELDS, useApprovePaymentBatch, useBankFileProfiles, useCancelPaymentBatch, useCreatePaymentBatch, usePaymentBatches, usePaymentFile,
   useRecordPaymentResults, useSaveBankFileProfile, type BankFileProfile, type PaymentBatch,
   useCancelPayrollSalaryAdvance, useDecidePayrollSalaryAdvance, usePayPayrollSalaryAdvance, usePayrollSalaryAdvances,
-  useProposePayrollSalaryAdvanceRecovery, useRequestPayrollSalaryAdvance,
+  useProposePayrollSalaryAdvanceRecovery, useRequestPayrollSalaryAdvance, useReversePayrollSalaryAdvance,
 } from "@/hooks/use-hr-payments";
 import { hrErrorMessage } from "@/lib/hr-error-message";
 import { dateFr } from "@/lib/document-pdf";
@@ -52,7 +52,7 @@ export default function HrPayments() {
         {tab === "batches" && <BatchesTab canPrepare={can("hr.payroll_payment")} canApprove={can("hr.payroll_payment_approve")} />}
         {tab === "balances" && <PayrollPayableBalances />}
         {tab === "formats" && <FormatsTab canManage={can("hr.payroll_settings")} />}
-        {tab === "advances" && <SalaryAdvancesTab canRequest={can("hr.payroll_payment")} canApprove={can("hr.payroll_payment_approve")} canPay={can("hr.payroll_payment")} canRecover={can("hr.create_payroll_run")} />}
+        {tab === "advances" && <SalaryAdvancesTab canRequest={can("hr.payroll_payment")} canApprove={can("hr.payroll_payment_approve")} canReverse={can("hr.payroll_payment_approve")} canPay={can("hr.payroll_payment")} canRecover={can("hr.create_payroll_run")} />}
         </TabsContent>
       </Tabs>
     </div>
@@ -60,11 +60,13 @@ export default function HrPayments() {
   );
 }
 
-function SalaryAdvancesTab({canRequest,canApprove,canPay,canRecover}:{canRequest:boolean;canApprove:boolean;canPay:boolean;canRecover:boolean}) {
+const ADVANCE_STATUS:Record<string,string>={pending:"En attente",approved:"Approuvée",rejected:"Rejetée",cancelled:"Annulée",paid:"Payée",reversed:"Paiement annulé"};
+
+function SalaryAdvancesTab({canRequest,canApprove,canReverse,canPay,canRecover}:{canRequest:boolean;canApprove:boolean;canReverse:boolean;canPay:boolean;canRecover:boolean}) {
   const {data:employees=[]}=useEmployees(); const {data:runs=[]}=usePayrollRuns(); const {data:accounts=[]}=useTreasuryAccounts();
   const {data:payrollSettings}=useHrPayrollSettings(); const currency=payrollSettings?.currency_code?.trim()??"";
   const advances=usePayrollSalaryAdvances(); const request=useRequestPayrollSalaryAdvance(); const decide=useDecidePayrollSalaryAdvance();
-  const cancel=useCancelPayrollSalaryAdvance(); const pay=usePayPayrollSalaryAdvance(); const recover=useProposePayrollSalaryAdvanceRecovery();
+  const cancel=useCancelPayrollSalaryAdvance(); const pay=usePayPayrollSalaryAdvance(); const recover=useProposePayrollSalaryAdvanceRecovery(); const reverse=useReversePayrollSalaryAdvance();
   const [form,setForm]=useState({employee_id:"",amount:"",purpose:""}); const [treasury,setTreasury]=useState("");
   const [date,setDate]=useState(new Date().toISOString().slice(0,10)); const [runId,setRunId]=useState("");
   const [recoveryAmounts,setRecoveryAmounts]=useState<Record<string,string>>({});
@@ -90,7 +92,7 @@ function SalaryAdvancesTab({canRequest,canApprove,canPay,canRecover}:{canRequest
       return <article key={a.id} className="space-y-2 rounded-md border border-border bg-card p-3">
         <div className="flex flex-wrap items-start justify-between gap-2"><div><h3 className="text-sm font-semibold">{a.request_number} · {a.matricule} · {a.first_name} {a.last_name}</h3>
           <p className="text-xs text-muted-foreground">{a.purpose} · avance {money(a.amount,currency)} · récupéré {money(a.recovered_amount,currency)} · disponible {money(a.remaining_amount,currency)}</p></div>
-          <Badge variant={a.status==="rejected"||a.status==="cancelled"?"destructive":a.status==="paid"?"default":"secondary"}>{a.status}</Badge></div>
+          <Badge variant={a.status==="rejected"||a.status==="cancelled"||a.status==="reversed"?"destructive":a.status==="paid"?"default":"secondary"}>{ADVANCE_STATUS[a.status]??a.status}</Badge></div>
         <div className="flex flex-wrap items-end gap-2">
           {a.status==="pending"&&canApprove&&<><Button size="sm" onClick={()=>decide.mutate({id:a.id,approve:true})}>Approuver</Button>
             <Button size="sm" variant="outline" onClick={()=>{const reason=window.prompt("Motif du rejet");if(reason?.trim())decide.mutate({id:a.id,approve:false,reason})}}>Rejeter</Button></>}
@@ -102,6 +104,9 @@ function SalaryAdvancesTab({canRequest,canApprove,canPay,canRecover}:{canRequest
             <Button size="sm" variant="outline" disabled={!runId||amount<=0||amount>a.remaining_amount||recover.isPending}
               onClick={()=>recover.mutate({advance_id:a.id,run_id:runId,amount,reason:`Recuperation ${a.request_number}`})}>Proposer la retenue</Button>
           </>}
+          {a.status==="paid"&&canReverse&&a.recovered_amount===0&&a.remaining_amount===a.amount&&<Button size="sm" variant="outline" disabled={reverse.isPending}
+            onClick={()=>{const reason=window.prompt("Motif de l'annulation du paiement (contre-passation de l'écriture)");if(reason?.trim())reverse.mutate({id:a.id,reason:reason.trim(),reversal_date:date})}}>Annuler le paiement</Button>}
+          {a.status==="reversed"&&<p className="w-full text-[11px] text-muted-foreground">Paiement annulé le {a.reversed_at} · motif : {a.reversal_reason}</p>}
           {a.status==="paid"&&a.journal_entry_id&&<p className="w-full text-[11px] text-muted-foreground">Paye le {a.paid_at} · ecriture {a.journal_entry_id}</p>}
         </div>
       </article>;

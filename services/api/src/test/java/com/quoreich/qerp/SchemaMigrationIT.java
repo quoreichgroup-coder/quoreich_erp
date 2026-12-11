@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "240";
+  private static final String DERNIERE_MIGRATION = "262";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -167,7 +167,7 @@ class SchemaMigrationIT {
   private static final Set<String> TABLES_AJOUTEES =
       Set.of(
           // V210-V220: payroll MVP objects reviewed against the additive migrations.
-          "hr_payroll_templates", "hr_payroll_template_revisions", "payroll_salary_advance_settings", "payroll_salary_advances", "payroll_salary_advance_recoveries", "hr_contract_settings", "hr_employee_contracts",
+          "hr_payroll_templates", "hr_payroll_template_revisions", "payroll_salary_advance_settings", "payroll_salary_advances", "payroll_salary_advance_recoveries", "payroll_salary_advance_limits", "hr_contract_settings", "hr_employee_contracts",
 
           // V175 — ventilation analytique de la paie par salarié.
           "employee_analytics", "hr_import_runs", "hr_payroll_component_history",
@@ -342,6 +342,8 @@ class SchemaMigrationIT {
       Set.of(
           // V210-V220: payroll MVP objects reviewed against the additive migrations.
           "cancel_payroll_salary_advance", "decide_payroll_salary_advance", "get_hr_contract_settings", "get_hr_payroll_settings", "get_payroll_salary_advance_settings", "import_hr_employee_updates", "list_hr_employee_contracts", "list_hr_payroll_templates", "list_payroll_lines", "list_payroll_register", "list_payroll_run_variables", "list_payroll_runs", "payroll_calculation_is_stale", "payroll_preparation", "payroll_run_identity_snapshots", "payroll_salary_advance_list", "payroll_salary_advance_pay", "payroll_variable_applies", "prepare_hr_payroll_template", "prepare_payroll_variables", "preview_payroll_posting", "propose_payroll_salary_advance_recovery", "record_hr_employee_contract", "request_payroll_salary_advance", "save_hr_payroll_template", "save_payroll_rule_version_with_source", "set_hr_contract_reminder_days", "set_payroll_salary_advance_component", "simulate_hr_employee_updates",
+          // V262 — plafond et annulation des avances sur salaire.
+          "set_payroll_salary_advance_limit", "reverse_payroll_salary_advance", "payroll_salary_advance_exposure", "assert_payroll_salary_advance_cap",
 
           // V175 — ventilation analytique du salarié (lecture, remplacement).
           "get_employee_analytics", "set_employee_analytics", "simulate_hr_employee_import", "log_hr_payroll_component_change", "payroll_employee_year_to_date", "set_payroll_ytd_start_month", "payroll_employee_payable_balances", "payroll_declaration", "payroll_run_job_titles",
@@ -795,7 +797,7 @@ class SchemaMigrationIT {
   private static final Set<String> POLITIQUES_AJOUTEES =
       Set.of(
           // V210-V220: payroll MVP objects reviewed against the additive migrations.
-          "payroll_runs/payroll_sensitive_read", "payroll_lines/payroll_sensitive_read", "payroll_run_variables/payroll_sensitive_read", "payroll_component_lines/payroll_sensitive_read", "hr_payroll_components/payroll_sensitive_read", "hr_employee_payroll_components/payroll_sensitive_read", "hr_payroll_component_history/payroll_sensitive_read", "hr_payroll_settings/payroll_sensitive_read", "payroll_rule_versions/payroll_sensitive_read", "payroll_contributions/payroll_sensitive_read", "payroll_run_audit/payroll_sensitive_read", "payroll_run_prechecks/payroll_sensitive_read", "hr_payroll_templates/hr_payroll_templates_read", "hr_payroll_template_revisions/hr_payroll_template_revisions_read", "payroll_salary_advance_settings/payroll_salary_advance_settings_read", "payroll_salary_advances/payroll_salary_advances_read", "payroll_salary_advance_recoveries/payroll_salary_advance_recoveries_read", "hr_employee_contracts/hr_contracts_read", "hr_contract_settings/hr_contract_settings_read",
+          "payroll_runs/payroll_sensitive_read", "payroll_lines/payroll_sensitive_read", "payroll_run_variables/payroll_sensitive_read", "payroll_component_lines/payroll_sensitive_read", "hr_payroll_components/payroll_sensitive_read", "hr_employee_payroll_components/payroll_sensitive_read", "hr_payroll_component_history/payroll_sensitive_read", "hr_payroll_settings/payroll_sensitive_read", "payroll_rule_versions/payroll_sensitive_read", "payroll_contributions/payroll_sensitive_read", "payroll_run_audit/payroll_sensitive_read", "payroll_run_prechecks/payroll_sensitive_read", "hr_payroll_templates/hr_payroll_templates_read", "hr_payroll_template_revisions/hr_payroll_template_revisions_read", "payroll_salary_advance_settings/payroll_salary_advance_settings_read", "payroll_salary_advances/payroll_salary_advances_read", "payroll_salary_advance_recoveries/payroll_salary_advance_recoveries_read", "payroll_salary_advance_limits/payroll_salary_advance_limits_read", "hr_employee_contracts/hr_contracts_read", "hr_contract_settings/hr_contract_settings_read",
 
           // V175 — ventilation analytique du salarié (lecture société).
           "employee_analytics/Lecture société", "hr_import_runs/Lecture RH", "hr_payroll_component_history/Lecture paie",
