@@ -14,6 +14,7 @@ import { EquipmentSheet } from "@/components/maintenance/MaintenanceEquipmentShe
 import { TaskListsTab } from "@/components/maintenance/MaintenanceTaskLists";
 import { ClassesTab, ObjectClassFields } from "@/components/maintenance/MaintenanceClasses";
 import { CalendarsTab } from "@/components/maintenance/MaintenanceCalendars";
+import { MasterDataImportDialog } from "@/components/maintenance/MaintenanceImport";
 import { useMaintenanceCalendars } from "@/hooks/use-maintenance";
 import { FieldSelect, MaintenancePage, formatDate, formatHours, formatMoney } from "@/components/maintenance/MaintenanceCommon";
 import { maintenanceErrorMessage, useMaintenanceEquipment, useMaintenanceMutation, useMaintenanceRead } from "@/hooks/use-maintenance";
@@ -73,11 +74,14 @@ function EquipmentTab({ tenantId, setup }: { tenantId: string; setup: Maintenanc
   const [editing, setEditing] = useState<MaintenanceEquipment | null>(null);
   const [history, setHistory] = useState<string | null>(null);
   const [sheet, setSheet] = useState<string | null>(null);
+  const [importing, setImporting] = useState(false);
   const { save, busy } = useSave(tenantId);
   const canEdit = setup.permissions["maintenance.master_data"] === true;
   const locationName = (id: string | null) => setup.locations.find((l) => l.id === id)?.name ?? "—";
   return <Card>
-    <CardHeader><CardTitle>Équipements</CardTitle></CardHeader>
+    <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2"><CardTitle>Équipements</CardTitle>
+      <Button variant="outline" disabled={!canEdit} onClick={() => setImporting(true)}>Importer</Button></CardHeader>
+    {importing && <MasterDataImportDialog tenantId={tenantId} onClose={() => setImporting(false)} />}
     <CardContent className="overflow-x-auto">
       <Table>
         <TableHeader><TableRow>
@@ -187,13 +191,18 @@ function HistoryDialog({ tenantId, id, onClose }: { tenantId: string; id: string
 
 function LocationsTab({ tenantId, setup }: { tenantId: string; setup: MaintenanceSetup }) {
   const [editing, setEditing] = useState<MaintenanceLocation | "new" | null>(null);
+  const [importing, setImporting] = useState(false);
   const { save, busy } = useSave(tenantId);
   const canEdit = setup.permissions["maintenance.master_data"] === true;
   return <Card>
-    <CardHeader className="flex flex-row items-center justify-between">
+    <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
       <CardTitle>Emplacements fonctionnels</CardTitle>
-      <Button disabled={!canEdit} onClick={() => setEditing("new")}>Nouvel emplacement</Button>
+      <div className="flex flex-wrap gap-2">
+        <Button variant="outline" disabled={!canEdit} onClick={() => setImporting(true)}>Importer</Button>
+        <Button disabled={!canEdit} onClick={() => setEditing("new")}>Nouvel emplacement</Button>
+      </div>
     </CardHeader>
+    {importing && <MasterDataImportDialog tenantId={tenantId} onClose={() => setImporting(false)} />}
     <CardContent className="overflow-x-auto">
       <Table>
         <TableHeader><TableRow><TableHead>Code</TableHead><TableHead>Nom</TableHead><TableHead>Parent</TableHead>

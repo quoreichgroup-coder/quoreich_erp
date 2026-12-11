@@ -20,7 +20,8 @@ export type MaintenanceWriteAction =
   | "commission" | "decommission" | "install" | "dismantle" | "cancel_measurement"
   // V231 / V232 : gammes et contrôles de fin d'intervention.
   | "save_task_list" | "release_task_list" | "new_task_list_revision" | "apply_task_list" | "record_checks"
-  | "save_class" | "save_characteristic" | "save_shutdown" | "group_shutdown" | "save_calendar" | "create_baseline" | "save_bom" | "save_services" | "save_strategy" | "set_order_analytics";
+  | "save_class" | "save_characteristic" | "save_shutdown" | "group_shutdown" | "save_calendar" | "create_baseline" | "save_bom" | "save_services" | "save_strategy" | "set_order_analytics"
+  | "import_master_data";
 
 /** Valeur d'un champ date-heure local (« 2026-12-10T08:30 ») pour un instant ISO ; vide si absent. */
 export function toLocalInput(iso: string | null | undefined): string {
