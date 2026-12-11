@@ -6,8 +6,8 @@
 --     DR compte d'immobilisation / CR achats (jeu de comptes du fournisseur), datée de la facture, avec la
 --     ventilation analytique de la ligne. L'annulation de la création contre-passe cette écriture.
 --     Un article stocké est refusé : sa réception est déjà entrée en stock (311).
--- F2. Une ligne de plusieurs unités peut donner une immobilisation par unité (choix de l'utilisateur ; par
---     défaut quand la quantité est un entier supérieur à 1). Coût réparti à parts égales, l'arrondi sur la
+-- F2. Une ligne de plusieurs unités peut donner une immobilisation par unité (choix de l'utilisateur, que l'écran
+--     propose par défaut quand la quantité est un entier supérieur à 1 ; une ligne = une immobilisation sinon). Coût réparti à parts égales, l'arrondi sur la
 --     dernière unité. L'annulation retire ensemble toutes les unités de la ligne.
 
 ALTER TABLE public.assets
@@ -121,7 +121,7 @@ END $$;
 
 DROP FUNCTION public.create_asset_from_ap_line(uuid, uuid, date);
 CREATE FUNCTION public.create_asset_from_ap_line(
-  _line uuid, _category uuid, _in_service_date date DEFAULT NULL, _per_unit boolean DEFAULT NULL
+  _line uuid, _category uuid, _in_service_date date DEFAULT NULL, _per_unit boolean DEFAULT false
 ) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE
@@ -171,7 +171,7 @@ BEGIN
   IF _per_unit AND NOT _whole THEN
     RAISE EXCEPTION 'Une immobilisation par unité exige une quantité entière supérieure à 1 (quantité : %).', _src.quantity USING ERRCODE = 'QG025';
   END IF;
-  _units := CASE WHEN COALESCE(_per_unit, _whole) THEN _src.quantity::integer ELSE 1 END;
+  _units := CASE WHEN _per_unit THEN _src.quantity::integer ELSE 1 END;
   IF _units > 500 THEN
     RAISE EXCEPTION 'Au plus 500 immobilisations par ligne de facture.' USING ERRCODE = 'QG025';
   END IF;
