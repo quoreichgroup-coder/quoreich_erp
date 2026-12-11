@@ -129,6 +129,18 @@ const tocData: TocItem[] = [
     ]
   },
   {
+    id: "stocks", title: "Stocks", level: 1, children: [
+      { id: "stock-articles", title: "Articles et catalogue", level: 2 },
+      { id: "stock-import", title: "Import des articles", level: 2 },
+      { id: "stock-mouvements", title: "Mouvements et ajustements", level: 2 },
+      { id: "stock-inventaires", title: "Inventaires physiques", level: 2 },
+      { id: "stock-reappro", title: "Réapprovisionnement", level: 2 },
+      { id: "stock-equipements", title: "Équipements", level: 2 },
+      { id: "stock-prix", title: "Articles dans les pièces", level: 2 },
+      { id: "stock-parametres", title: "Comptabilisation et paramètres", level: 2 },
+    ]
+  },
+  {
     id: "gestion-risques", title: "Gestion des Risques", level: 1, children: [
       { id: "risk-dashboard", title: "Dashboard", level: 2 },
       { id: "risk-transactions", title: "Transactions", level: 2 },
