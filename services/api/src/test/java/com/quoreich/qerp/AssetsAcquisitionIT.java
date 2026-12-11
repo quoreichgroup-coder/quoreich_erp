@@ -147,6 +147,85 @@ class AssetsAcquisitionIT {
   }
 
   @Test
+  void reclassesTheReceiptAccrualWhenTheLineWasReceivedWithGrni() throws Exception {
+    String po = UUID.randomUUID().toString();
+    String poLine = UUID.randomUUID().toString();
+    String receipt = UUID.randomUUID().toString();
+    owner("""
+        INSERT INTO procurement_settings (tenant_id, grni_on_receipt) VALUES ('%1$s', true)
+        ON CONFLICT (tenant_id) DO UPDATE SET grni_on_receipt = true;
+        INSERT INTO purchase_orders (id, tenant_id, supplier_id, status, created_by)
+        VALUES ('%2$s', '%1$s', '%3$s', 'approved', '%4$s');
+        INSERT INTO po_lines (id, po_id, description, quantity, unit_cost) VALUES ('%5$s', '%2$s', 'Groupe électrogène', 1, 50000);
+        INSERT INTO goods_receipts (id, tenant_id, gr_number, po_id, receipt_date, received_by)
+        VALUES ('%6$s', '%1$s', 'REC-V260-%7$s', '%2$s', '2042-06-05', '%4$s');
+        INSERT INTO gr_lines (gr_id, po_line_id, quantity_received) VALUES ('%6$s', '%5$s', 1);
+        UPDATE goods_receipts SET status = 'completed' WHERE id = '%6$s';
+        """.formatted(TENANT, po, SUPPLIER, ADMIN, poLine, receipt, receipt.substring(0, 6)));
+    try {
+      Source source = invoice("2441", false, "1", "50000", "0", po, poLine);
+      String category = category("2441");
+      approve(source);
+      assertThat(query(ADMIN, "SELECT grni_cleared::text FROM ap_invoice_lines WHERE id = '" + source.line() + "'"))
+          .as("la facture solde le 408 : la classe 2 n'est pas débitée").isEqualTo("50000.00");
+      var listed = JSON.readTree(query(ADMIN, "SELECT list_asset_acquisition_sources()::text")).valueStream()
+          .filter(row -> row.path("line_id").asString().equals(source.line())).findFirst().orElseThrow();
+      assertThat(listed.path("grni_cleared").asDouble()).isEqualTo(50000);
+
+      String asset = allocate(ADMIN, source, category);
+      String reclass = query(ADMIN, "SELECT source_reclass_entry_id::text FROM assets WHERE id = '" + asset + "'");
+      assertThat(reclass).isNotNull();
+      assertThat(query(ADMIN, """
+          SELECT string_agg(g.code || ':' || jl.debit || '/' || jl.credit, ' ' ORDER BY jl.debit DESC)
+          FROM journal_lines jl JOIN gl_accounts g ON g.id = jl.account_id WHERE jl.entry_id = '%s'
+          """.formatted(reclass))).isEqualTo("2441:50000.00/0.00 601:0.00/50000.00");
+      assertThat(query(ADMIN, "SELECT entry_date || ' ' || status FROM journal_entries WHERE id = '" + reclass + "'"))
+          .isEqualTo("2042-06-07 posted");
+      assertThat(query(ADMIN, "SELECT acquisition_cost::text FROM assets WHERE id = '" + asset + "'")).isEqualTo("50000.00");
+      assertThatThrownBy(() -> query(ADMIN, "SELECT reverse_journal_entry('" + reclass + "', '2042-06-09', 'Hors circuit')::text"))
+          .hasMessageContaining("immobilisation");
+
+      cancel(asset, "'Erreur de compte'");
+      assertThat(query(ADMIN, "SELECT status FROM journal_entries WHERE id = '" + reclass + "'")).isEqualTo("reversed");
+      assertThat(query(ADMIN, "SELECT count(*)::text FROM assets WHERE source_ap_invoice_line_id = '" + source.line() + "'")).isEqualTo("0");
+    } finally {
+      owner("UPDATE procurement_settings SET grni_on_receipt = false WHERE tenant_id = '" + TENANT + "'");
+    }
+  }
+
+  @Test
+  void createsOneAssetPerUnitOnRequestAndCancelsThemTogether() throws Exception {
+    Source source = invoice("2441", false, "3", "33.335", "0", null, null);
+    String category = category("2441");
+    approve(source);
+    String net = query(ADMIN, "SELECT net_amount::text FROM ap_invoice_lines WHERE id = '" + source.line() + "'");
+
+    var created = JSON.readTree(query(ADMIN, "SELECT create_asset_from_ap_line('" + source.line() + "', '" + category
+        + "', NULL, true)::text"));
+    assertThat(created.path("assets").size()).isEqualTo(3);
+    assertThat(query(ADMIN, """
+        SELECT string_agg(a.name, ' | ' ORDER BY a.source_unit_no) || ' = ' || sum(a.acquisition_cost)
+        FROM assets a WHERE a.source_ap_invoice_line_id = '%s'
+        """.formatted(source.line()))).isEqualTo(
+        "Équipement de bureau (1/3) | Équipement de bureau (2/3) | Équipement de bureau (3/3) = " + net);
+    assertThat(query(ADMIN, "SELECT count(*)::text FROM assets WHERE source_ap_invoice_line_id = '" + source.line()
+        + "' AND source_reclass_entry_id IS NOT NULL")).as("pas de FNP, pas de reclassement").isEqualTo("0");
+    assertThat(query(ADMIN, "SELECT create_asset_from_ap_line('" + source.line() + "', '" + category + "', NULL, true)->>'id'"))
+        .as("rejouer la même demande renvoie les unités créées").isEqualTo(created.path("id").asString());
+    assertThatThrownBy(() -> allocate(ADMIN, source, category)).hasMessageContaining("déjà utilisée");
+
+    cancel(created.path("assets").get(1).path("id").asString(), "'Saisie en double'");
+    assertThat(query(ADMIN, "SELECT count(*)::text FROM assets WHERE source_ap_invoice_line_id = '" + source.line() + "'")).isEqualTo("0");
+    assertThat(query(ADMIN, "SELECT count(*)::text FROM asset_acquisition_events WHERE source_ap_invoice_line_id = '"
+        + source.line() + "' AND event_type = 'cancelled'")).isEqualTo("3");
+
+    Source single = invoice("2441", false, "1", "500", "0", null, null);
+    approve(single);
+    assertThatThrownBy(() -> query(ADMIN, "SELECT create_asset_from_ap_line('" + single.line() + "', '" + category
+        + "', NULL, true)::text")).hasMessageContaining("quantité entière");
+  }
+
+  @Test
   void refusesCancellationAfterDepreciation() throws Exception {
     Source source = invoice("2441", false);
     approve(source);
@@ -242,18 +321,24 @@ class AssetsAcquisitionIT {
   }
 
   private static Source invoice(String account, boolean fx) throws SQLException {
+    return invoice(account, fx, "2", "60", "10", null, null);
+  }
+
+  private static Source invoice(String account, boolean fx, String quantity, String price, String discount,
+      String po, String poLine) throws SQLException {
     String invoice = query(ADMIN, """
-        INSERT INTO ap_invoices (tenant_id, invoice_number, supplier_id, invoice_date, due_date, approval_status,
+        INSERT INTO ap_invoices (tenant_id, invoice_number, supplier_id, po_id, invoice_date, due_date, approval_status,
           currency, exchange_rate, created_by)
-        VALUES ('%s', 'V182-%s', '%s', '2042-06-07', '2042-07-07', 'draft', %s, %s, auth.uid())
+        VALUES ('%s', 'V182-%s', '%s', %s, '2042-06-07', '2042-07-07', 'draft', %s, %s, auth.uid())
         RETURNING id::text
-        """.formatted(TENANT, UUID.randomUUID(), SUPPLIER, fx ? "'EUR'" : "NULL", fx ? "500" : "NULL"));
+        """.formatted(TENANT, UUID.randomUUID(), SUPPLIER, po == null ? "NULL" : "'" + po + "'",
+            fx ? "'EUR'" : "NULL", fx ? "500" : "NULL"));
     String line = query(ADMIN, """
-        INSERT INTO ap_invoice_lines (tenant_id, invoice_id, line_no, description, quantity, unit_price, discount_pct, expense_account_id)
-        VALUES ('%1$s', '%2$s', 1, 'Équipement de bureau', 2, 60, 10,
+        INSERT INTO ap_invoice_lines (tenant_id, invoice_id, line_no, po_line_id, description, quantity, unit_price, discount_pct, expense_account_id)
+        VALUES ('%1$s', '%2$s', 1, %4$s, 'Équipement de bureau', %5$s, %6$s, %7$s,
           (SELECT g.id FROM gl_accounts g WHERE g.tenant_id = '%1$s' AND g.code = '%3$s'))
         RETURNING id::text
-        """.formatted(TENANT, invoice, account));
+        """.formatted(TENANT, invoice, account, poLine == null ? "NULL" : "'" + poLine + "'", quantity, price, discount));
     return new Source(invoice, line);
   }
 
