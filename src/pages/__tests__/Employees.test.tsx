@@ -20,6 +20,7 @@ vi.mock("@/components/PageShell", () => ({ PageShell: ({ children }: { children:
 vi.mock("@/components/EmployeeMovementDialog", () => ({ EmployeeMovementDialog: () => null }));
 vi.mock("@/components/EmployeePayrollComponentsDialog", () => ({ EmployeePayrollComponentsDialog: () => null }));
 vi.mock("@/components/ExportButtons", () => ({ ExportButtons: () => null }));
+vi.mock("@/components/HrEmployeeUpdateDialog", () => ({ HrEmployeeUpdateDialog: () => null }));
 vi.mock("@/components/HrEmployeeImportDialog", () => ({ HrEmployeeImportDialog: () => null }));
 vi.mock("@/components/HrEmployeeBulkMovementDialog", () => ({ HrEmployeeBulkMovementDialog: () => null }));
 vi.mock("@/components/EmployeeAnalytics", () => ({ EmployeeAnalytics: ({ employeeId }: { employeeId: string }) => <p>{`ventilation ${employeeId}`}</p> }));
@@ -47,11 +48,12 @@ describe("Employees page", () => {
 
   it("affiche le statut et la date d'embauche en français, pas leur code", () => {
     state.employees = [{ id: "e1", matricule: "EMP-00001", first_name: "Awa", last_name: "Diallo", job_title: null, department: null,
-      contract_type: "cdi", hire_date: "2021-03-15", base_salary: 250000, currency: "XOF", bank_account: null, status: "suspended" }];
+      contract_type: "cdi", hire_date: "2021-03-15", base_salary: 250000, currency: "XOF", bank_account: null, status: "suspended", end_date: "2041-04-30" }];
     render(<Employees />);
     expect(screen.getByText("Suspendu")).toBeInTheDocument();
     expect(screen.queryByText("suspended")).not.toBeInTheDocument();
     expect(screen.getByText("15/03/2021")).toBeInTheDocument();
+    expect(screen.getByText("30/04/2041")).toBeInTheDocument();
     state.employees = [];
   });
 
