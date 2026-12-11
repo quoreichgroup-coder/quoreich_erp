@@ -20,18 +20,24 @@ export function MasterDataImportDialog({ tenantId, onClose }: { tenantId: string
   const { run, busy } = useMaintenanceRun(tenantId);
   const [files, setFiles] = useState<Partial<Record<ImportKind, Parsed>>>({});
   const [refusal, setRefusal] = useState<string | null>(null);
+  // Fichiers en cours de lecture : l'import attend qu'ils soient tous lus, sinon il partirait sans l'un d'eux
+  // (emplacements créés, équipements ignorés) alors que l'utilisateur a choisi les deux.
+  const [reading, setReading] = useState<Partial<Record<ImportKind, boolean>>>({});
   const load = async (kind: ImportKind, file: File | undefined) => {
     setRefusal(null);
     if (!file) { setFiles((f) => ({ ...f, [kind]: undefined })); return; }
+    setReading((r) => ({ ...r, [kind]: true }));
     try {
       const table = await readTableFile(file);
       setFiles((f) => ({ ...f, [kind]: { name: file.name, ...importRows(kind, table) } }));
     } catch (e) {
       setFiles((f) => ({ ...f, [kind]: { name: file.name, rows: [], issues: [(e as Error).message], missing: [] } }));
+    } finally {
+      setReading((r) => ({ ...r, [kind]: false }));
     }
   };
   const parsed = Object.values(files).filter(Boolean) as Parsed[];
-  const ready = parsed.length > 0 && parsed.every((p) => p.missing.length === 0 && p.issues.length === 0)
+  const ready = !Object.values(reading).some(Boolean) && parsed.length > 0 && parsed.every((p) => p.missing.length === 0 && p.issues.length === 0)
     && parsed.some((p) => p.rows.length > 0);
   const template = (kind: ImportKind) => exportToXLSX(IMPORT_EXAMPLES[kind],
     IMPORT_FIELDS[kind].map((f) => ({ key: f.label, header: f.label, width: 22 })), `modele-maintenance-${TITLE[kind]}`, TITLE[kind]);

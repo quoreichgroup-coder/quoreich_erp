@@ -64,6 +64,7 @@ test("maintenance : import des emplacements et des équipements, tout ou rien", 
   await dialog.getByLabel("Fichier des équipements").setInputFiles(csv("equipements.csv",
     ["Code équipement;Emplacement;Criticité;Mobile", `${code};${ligne};Élevée;Non`]));
   await expect(dialog.getByTestId("eam-import-locations-result")).toContainText("2 ligne(s) reconnue(s)");
+  await expect(dialog.getByTestId("eam-import-objects-result")).toContainText("1 ligne(s) reconnue(s)");
   await dialog.getByRole("button", { name: "Importer" }).click();
   await expect(dialog).toBeHidden();
   await expect(toast(page, "2 emplacement(s) créé(s), 0 mis à jour, 1 équipement(s) décrit(s)")).toBeVisible();
