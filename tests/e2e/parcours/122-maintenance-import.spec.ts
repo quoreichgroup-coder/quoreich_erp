@@ -34,7 +34,7 @@ test("maintenance : import des emplacements et des équipements, tout ou rien", 
   await page.goto("/maintenance/master-data");
   const ligneEquipement = page.locator("tr").filter({ hasText: equipement });
   await expect(ligneEquipement).toContainText("Non décrit");
-  const code = (await ligneEquipement.locator("td").first().innerText()).trim();
+  const code = (await ligneEquipement.locator("td").nth(1).innerText()).trim();
   expect(code).not.toBe("");
 
   const emplacements = (avecLigne: boolean) => csv("emplacements.csv", [

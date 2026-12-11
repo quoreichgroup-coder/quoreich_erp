@@ -16,6 +16,8 @@ import { TaskListsTab } from "@/components/maintenance/MaintenanceTaskLists";
 import { ClassesTab, ObjectClassFields } from "@/components/maintenance/MaintenanceClasses";
 import { CalendarsTab } from "@/components/maintenance/MaintenanceCalendars";
 import { MasterDataImportDialog } from "@/components/maintenance/MaintenanceImport";
+import { BulkBar, BulkButton, SelectAllHead, SelectCell, useSelection } from "@/components/BulkSelection";
+import { printEquipmentLabels } from "@/lib/maintenance-labels";
 import { useMaintenanceCalendars } from "@/hooks/use-maintenance";
 import { FieldSelect, MaintenancePage, formatDate, formatHours, formatMoney } from "@/components/maintenance/MaintenanceCommon";
 import { maintenanceErrorMessage, useMaintenanceEquipment, useMaintenanceMutation, useMaintenanceRead } from "@/hooks/use-maintenance";
@@ -71,6 +73,8 @@ function useSave(tenantId: string) {
   };
 }
 
+const equipmentId = (e: MaintenanceEquipment) => e.id;
+
 function EquipmentTab({ tenantId, setup }: { tenantId: string; setup: MaintenanceSetup }) {
   const [editing, setEditing] = useState<MaintenanceEquipment | null>(null);
   const [history, setHistory] = useState<string | null>(null);
@@ -86,6 +90,18 @@ function EquipmentTab({ tenantId, setup }: { tenantId: string; setup: Maintenanc
   const { save, busy } = useSave(tenantId);
   const canEdit = setup.permissions["maintenance.master_data"] === true;
   const locationName = (id: string | null) => setup.locations.find((l) => l.id === id)?.name ?? "—";
+  const sel = useSelection(setup.equipment, equipmentId);
+  const [printing, setPrinting] = useState(false);
+  const printLabels = async () => {
+    setPrinting(true);
+    try {
+      await printEquipmentLabels(sel.chosen.map((e) => ({ code: e.code, name: e.name,
+        location: e.functional_location_id ? locationName(e.functional_location_id) : e.location })), window.location.origin);
+      toast.success(`${sel.chosen.length} étiquette(s) générée(s)`);
+    } catch (error) {
+      toast.error("Impossible de générer les étiquettes", { description: error instanceof Error ? error.message : undefined });
+    } finally { setPrinting(false); }
+  };
   return <Card>
     <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2"><CardTitle>Équipements</CardTitle>
       <div className="flex flex-wrap gap-2">
@@ -95,14 +111,19 @@ function EquipmentTab({ tenantId, setup }: { tenantId: string; setup: Maintenanc
     {identifying && <IdentifyEquipmentDialog tenantId={tenantId} initialCode={linkedCode ?? undefined} onClose={closeIdentify}
       onFound={(id) => { closeIdentify(); setSheet(id); }} />}
     {importing && <MasterDataImportDialog tenantId={tenantId} onClose={() => setImporting(false)} />}
+    <BulkBar count={sel.chosen.length} onClear={sel.clear} testId="eam-equipment-bulk">
+      <BulkButton count={sel.chosen.length} label="Étiquettes QR" disabled={printing} onClick={printLabels} />
+    </BulkBar>
     <CardContent className="overflow-x-auto">
       <Table>
         <TableHeader><TableRow>
+          <SelectAllHead sel={sel} pageIds={setup.equipment.map((e) => e.id)} label="Sélectionner tous les équipements" />
           <TableHead>Code</TableHead><TableHead>Désignation</TableHead><TableHead>Emplacement fonctionnel</TableHead>
           <TableHead>Criticité</TableHead><TableHead>Statut technique</TableHead><TableHead className="text-right">Actions</TableHead>
         </TableRow></TableHeader>
         <TableBody>
           {setup.equipment.map((e) => <TableRow key={e.id}>
+            <SelectCell sel={sel} id={e.id} label={`Sélectionner l'équipement ${e.code}`} />
             <TableCell className="font-mono text-xs">{e.code}</TableCell>
             <TableCell>{e.name}{e.asset_code && <div className="text-xs text-muted-foreground">Immobilisation {e.asset_code}</div>}</TableCell>
             <TableCell>{locationName(e.functional_location_id)}</TableCell>
@@ -114,7 +135,7 @@ function EquipmentTab({ tenantId, setup }: { tenantId: string; setup: Maintenanc
               <Button size="sm" variant="ghost" onClick={() => setHistory(e.id)}>Historique</Button>
             </TableCell>
           </TableRow>)}
-          {setup.equipment.length === 0 && <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground">
+          {setup.equipment.length === 0 && <TableRow><TableCell colSpan={7} className="text-center text-muted-foreground">
             Aucun équipement : enregistrez-les dans Stocks → Données de base → Matériel.</TableCell></TableRow>}
         </TableBody>
       </Table>

@@ -1,10 +1,11 @@
+import { promises as fs } from "node:fs";
 import { test, expect, type Page } from "@playwright/test";
 import { identifiants, RUN, SUR_SITE, surveiller, verifierSocieteE2E } from "./outils";
 
 /*
  * Maintenance V231 (module « en développement ») : identification d'un équipement par son code, comme le ferait une
  * douchette ou le lien d'une étiquette QR. Code inconnu et équipement non décrit sont expliqués ; le code saisi
- * (casse indifférente) et le lien ?code=… ouvrent la fiche.
+ * (casse indifférente) et le lien ?code=… ouvrent la fiche ; la planche d'étiquettes QR se télécharge.
  * Parcours sur site seulement (V231–V234 ne sont pas déployées dans le nuage).
  */
 test.skip(!identifiants(), "identifiants du compte de test absents");
@@ -37,8 +38,8 @@ test("maintenance : identification d'un équipement par son code", async ({ page
   let d = page.getByRole("dialog");
   await d.getByRole("button", { name: "Enregistrer" }).click();
   await expect(d).toBeHidden();
-  const code = (await ligne.locator("td").first().innerText()).trim();
-  const codeBrut = (await page.locator("tr").filter({ hasText: brut }).locator("td").first().innerText()).trim();
+  const code = (await ligne.locator("td").nth(1).innerText()).trim();
+  const codeBrut = (await page.locator("tr").filter({ hasText: brut }).locator("td").nth(1).innerText()).trim();
 
   obs.etape("code inconnu, puis équipement non décrit");
   obs.refusAttendu(/introuvable dans la société active/);
@@ -64,6 +65,22 @@ test("maintenance : identification d'un équipement par son code", async ({ page
   await page.goto(`/maintenance/master-data?code=${encodeURIComponent(code)}`);
   await expect(page.getByRole("dialog", { name: `Fiche équipement ${code} — ${decrit}` }).getByTestId("eam-equipment-sheet")).toBeVisible();
   await expect(page).not.toHaveURL(/code=/);
+
+  obs.etape("étiquettes QR des deux équipements : planche PDF");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.locator("tr").filter({ hasText: decrit }).getByRole("checkbox").check();
+  await page.locator("tr").filter({ hasText: brut }).getByRole("checkbox").check();
+  const telechargement = page.waitForEvent("download");
+  await page.getByTestId("eam-equipment-bulk").getByRole("button", { name: "Étiquettes QR (2)" }).click();
+  const fichier = await telechargement;
+  expect(fichier.suggestedFilename()).toBe("etiquettes-equipements.pdf");
+  const contenu = await fs.readFile((await fichier.path())!);
+  expect(contenu.subarray(0, 4).toString()).toBe("%PDF");
+  // Gardée dans le dossier de sortie du test pour juger la mise en page.
+  await fs.writeFile(testInfo.outputPath("etiquettes-equipements.pdf"), contenu);
+  await testInfo.attach("etiquettes-equipements.pdf", { body: contenu, contentType: "application/pdf" });
+  await expect(page.locator("[data-sonner-toast]").filter({ hasText: "2 étiquette(s) générée(s)" })).toBeVisible();
 
   await obs.joindre(testInfo);
   expect(obs.inattendus(), JSON.stringify(obs.inattendus(), null, 2)).toEqual([]);
