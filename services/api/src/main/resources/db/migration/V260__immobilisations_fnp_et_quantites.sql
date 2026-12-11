@@ -140,6 +140,7 @@ DECLARE
   _created jsonb := '[]'::jsonb;
   _i integer;
 BEGIN
+  /* company_module_guard */ PERFORM public.require_company_module('FixedAssets');
   IF _line IS NULL THEN RAISE EXCEPTION 'Sélectionnez une ligne de facture.' USING ERRCODE = '22023'; END IF;
   -- Même verrou que la contre-passation et le transfert V165, avant toute vérification de la pièce.
   PERFORM pg_advisory_xact_lock(hashtextextended('qerp.gl_transfer:' || _tenant::text, 0));
@@ -239,6 +240,7 @@ DECLARE
   _reclass uuid;
   _codes jsonb := '[]'::jsonb;
 BEGIN
+  /* company_module_guard */ PERFORM public.require_company_module('FixedAssets');
   IF _reason_text IS NULL OR _reason_text = '' THEN
     RAISE EXCEPTION 'Motif d''annulation obligatoire.' USING ERRCODE = '22023';
   END IF;
