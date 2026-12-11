@@ -66,6 +66,14 @@ test("maintenance : identification d'un équipement par son code", async ({ page
   await expect(page.getByRole("dialog", { name: `Fiche équipement ${code} — ${decrit}` }).getByTestId("eam-equipment-sheet")).toBeVisible();
   await expect(page).not.toHaveURL(/code=/);
 
+  obs.etape("notice du constructeur jointe à la fiche (document technique)");
+  const pj = page.getByRole("dialog").getByTestId("attachments");
+  await pj.getByTestId("attachment-file").setInputFiles({ name: `notice-${RUN}.pdf`, mimeType: "application/pdf",
+    buffer: Buffer.from("%PDF-1.4\n% notice constructeur E2E\n") });
+  await pj.getByTestId("attachment-category").selectOption({ label: "Autre document" });
+  await pj.getByTestId("attachment-upload").click();
+  await expect(pj.getByTestId("attachment-row").filter({ hasText: `notice-${RUN}.pdf` })).toBeVisible();
+
   obs.etape("étiquettes QR des deux équipements : planche PDF");
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);

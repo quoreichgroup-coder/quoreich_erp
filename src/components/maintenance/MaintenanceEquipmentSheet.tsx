@@ -10,6 +10,7 @@ import { FieldSelect, formatDate, formatMoment } from "@/components/maintenance/
 import { FormDialog } from "@/components/maintenance/MaintenanceForms";
 import { useMaintenanceCalendars, useMaintenanceRead, useMaintenanceRun } from "@/hooks/use-maintenance";
 import { BomDialog } from "@/components/maintenance/MaintenanceServicesBom";
+import { Attachments } from "@/components/Attachments";
 import {
   NOTIFICATION_STATUS_LABEL, ORDER_STATUS_LABEL, TECHNICAL_STATUS_LABEL, hoursPerDay, lifecycleActions, toLocalInput,
   type MaintenanceEquipmentDetail, type MaintenanceSetup,
@@ -86,6 +87,7 @@ export function EquipmentSheet({ tenantId, setup, id, onClose }: {
           <div><h3 className="font-semibold">Notifications</h3>
             <ul>{d!.notifications.map((n) => <li key={n.id}>{n.number} · {n.title} · {NOTIFICATION_STATUS_LABEL[n.status]}</li>)}
               {d!.notifications.length === 0 && <li className="text-muted-foreground">Aucune.</li>}</ul></div>
+          <Attachments docType="eam_equipment" docId={d!.equipment.id} />
           <div><h3 className="font-semibold">Journal</h3>
             <ul>{d!.events.map((e) => <li key={e.seq}>{formatMoment(e.occurred_at)} · {e.action} · {e.actor_name}</li>)}</ul></div>
         </div>}

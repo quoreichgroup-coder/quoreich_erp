@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Attachments } from "@/components/Attachments";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -146,6 +147,7 @@ function TaskListDialog({ setup, centers, list, busy, onClose, onSubmit }: {
       <Button size="sm" variant="ghost" onClick={() => setMats(mats.filter((_, j) => j !== i))}>Retirer</Button>
     </div>)}
     <Button size="sm" variant="outline" onClick={() => setMats([...mats, { item: "", quantity: "" }])}>Ajouter une pièce</Button>
+    {list && <Attachments docType="eam_task_list" docId={list.id} />}
   </FormDialog>;
 }
 

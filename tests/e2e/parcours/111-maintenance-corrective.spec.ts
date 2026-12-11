@@ -100,6 +100,16 @@ test("maintenance corrective : anomalie, ordre, pièces, temps, clôture techniq
   const ligneOrdre = page.locator("tr").filter({ hasText: `Fuite ${RUN}` });
   await expect(ligneOrdre).toContainText(/OTM-\d{4}-\d{4}/);
   await ligneOrdre.click();
+
+  obs.etape("photo de la fuite jointe à l'ordre (document technique)");
+  const pjOrdre = page.getByTestId("attachments");
+  await pjOrdre.getByTestId("attachment-file").setInputFiles({ name: `fuite-${RUN}.pdf`, mimeType: "application/pdf",
+    buffer: Buffer.from("%PDF-1.4\n% constat de fuite E2E\n") });
+  await pjOrdre.getByTestId("attachment-category").selectOption({ label: "Autre document" });
+  await pjOrdre.getByTestId("attachment-upload").click();
+  await expect(page.locator("[data-sonner-toast]").filter({ hasText: "Pièce jointe ajoutée" }).first()).toBeVisible();
+  await expect(pjOrdre.getByTestId("attachment-row").filter({ hasText: `fuite-${RUN}.pdf` })).toBeVisible();
+
   await page.getByRole("button", { name: "Préparer" }).click();
   d = page.getByRole("dialog");
   await d.getByRole("button", { name: "Ajouter une opération" }).click();

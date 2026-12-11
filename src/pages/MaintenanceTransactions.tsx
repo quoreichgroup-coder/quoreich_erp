@@ -19,6 +19,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { FieldSelect, MaintenancePage, formatDate, formatHours, formatMoment, formatMoney } from "@/components/maintenance/MaintenanceCommon";
 import { BulkBar, BulkButton, SelectAllHead, SelectCell, useBulkRun, useSelection } from "@/components/BulkSelection";
 import { ExportMenu } from "@/components/ExportMenu";
+import { Attachments } from "@/components/Attachments";
 import { exportTable, type ExportFormat } from "@/lib/table-export";
 import {
   maintenanceAction, maintenanceErrorMessage, useMaintenanceMutation, useMaintenanceNotifications, useMaintenanceOrder, useMaintenanceOrders,
@@ -410,6 +411,7 @@ function OrderPanel({ tenantId, setup, id, onClose }: { tenantId: string; setup:
       {o.status === "technically_closed" && <p className="text-sm">Clôture : {o.closing_notes} ·
         {o.equipment_condition ? ` ${CONDITION_LABEL[o.equipment_condition]}` : ""}</p>}
       {o.status === "cancelled" && <p className="text-sm">Annulé : {o.cancel_reason}</p>}
+      <Attachments docType="eam_work_order" docId={o.id} />
       <Section title="Historique">
         {o.events.map((e) => <li key={e.seq}>{formatMoment(e.occurred_at)} · {e.actor_name} · {e.action}</li>)}
       </Section>
