@@ -1,0 +1,540 @@
+/**
+ * Maintenance (EAM, V265) : types des réponses de public.maintenance(action, données) et règles d'affichage.
+ * Les contrôles font foi en base ; ce module ne fait que présenter et préparer les requêtes.
+ */
+
+export type MaintenancePriority = "low" | "medium" | "high" | "urgent";
+export type NotificationStatus = "new" | "qualified" | "rejected" | "converted";
+export type OrderStatus = "draft" | "released" | "in_progress" | "technically_closed" | "cancelled";
+export type EquipmentCondition = "serviceable" | "degraded" | "unserviceable";
+export type ReferenceKind = "symptom" | "cause" | "rejection_reason" | "postponement_reason" | "damage" | "object_part";
+
+export type MaintenanceWriteAction =
+  | "save_settings" | "save_location" | "save_object" | "save_reference" | "notify" | "qualify_notification"
+  | "reject_notification" | "create_order" | "save_order" | "release_order" | "issue_parts" | "return_parts"
+  | "confirm" | "reverse_confirmation" | "close_technical" | "cancel_order"
+  // V231–V269 : postes de travail, préventif, planification, approvisionnement, coûts.
+  | "save_work_center" | "save_measuring_point" | "record_measurement" | "handle_alert" | "save_plan" | "run_scheduling"
+  | "skip_call" | "schedule_order" | "request_purchase" | "financial_close" | "qualify_failure"
+  // V266 : cycle de vie de l'équipement et annulation d'un relevé.
+  | "commission" | "decommission" | "install" | "dismantle" | "cancel_measurement"
+  // V266 / V267 : gammes et contrôles de fin d'intervention.
+  | "save_task_list" | "release_task_list" | "new_task_list_revision" | "apply_task_list" | "record_checks"
+  | "save_class" | "save_characteristic" | "save_shutdown" | "group_shutdown" | "save_calendar" | "create_baseline" | "save_bom" | "save_services" | "save_strategy" | "set_order_analytics"
+  | "import_master_data"
+  // V270 : modèle de temps propre à l'équipement, décision sur un planning figé.
+  | "set_object_time_model" | "decide_baseline";
+
+/** Valeur d'un champ date-heure local (« 2026-12-10T08:30 ») pour un instant ISO ; vide si absent. */
+export function toLocalInput(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+export type MaintenanceReadAction = "read_setup" | "read_notifications" | "read_orders" | "read_order" | "read_equipment"
+  | "read_engineering" | "read_preventive" | "read_simulation" | "read_planning" | "read_costs" | "read_reliability" | "read_kpis"
+  | "read_equipment_detail" | "read_measurements" | "read_baseline";
+
+export interface MaintenanceLocation { id: string; code: string; name: string; parent_id: string | null; active: boolean; version: number }
+export interface MaintenanceReference { id: string; kind: ReferenceKind; code: string; label: string; active: boolean; version: number }
+export interface MaintenanceEquipment {
+  id: string; code: string; name: string; model: string | null; asset_code: string | null; location: string | null;
+  condition: string | null; functional_location_id: string | null; parent_equipment_id: string | null;
+  criticality: "low" | "medium" | "high" | null; technical_status: string | null; object_version: number;
+}
+export interface MaintenanceSetup {
+  tenant_id: string; today: string;
+  settings: {
+    release_second_person: boolean; version: number;
+    // V267 / V269 : absents d'une réponse V265.
+    checks_required_for_final?: boolean; default_call_horizon_days?: number; preventive_tolerance_days?: number;
+    post_labour_cost?: boolean; labour_expense_account_id?: string | null; labour_absorption_account_id?: string | null;
+    // V270 : modèle de temps de la disponibilité, approbation du planning figé.
+    availability_basis?: AvailabilityBasis; availability_calendar_id?: string | null; availability_hours_per_day?: number;
+    baseline_approval?: boolean; baseline_second_person?: boolean;
+  };
+  permissions: Record<string, boolean>;
+  locations: MaintenanceLocation[]; references: MaintenanceReference[]; equipment: MaintenanceEquipment[];
+  items: { id: string; code: string; name: string; unit: string | null }[];
+  warehouses: { id: string; name: string }[];
+}
+export interface MaintenanceNotification {
+  id: string; number: string; equipment_id: string; equipment_code: string; equipment_name: string; title: string;
+  description: string | null; priority: MaintenancePriority; status: NotificationStatus; rejection_reason: string | null;
+  reported_by_name: string; reported_at: string; observed_at: string; symptom_id: string | null; cause_id: string | null;
+  work_order_id: string | null; work_order_number: string | null; version: number;
+  /** V269 : qualification de la défaillance (alimente MTTR, disponibilité et Pareto). */
+  damage_id?: string | null; object_part_id?: string | null; breakdown?: boolean;
+  breakdown_start?: string | null; breakdown_end?: string | null;
+}
+export interface MaintenanceOrderSummary {
+  id: string; number: string; title: string; status: OrderStatus; priority: MaintenancePriority; equipment_id: string;
+  equipment_code: string; equipment_name: string; notification_number: string | null; planned_start: string | null;
+  created_by: string; created_by_name: string; created_at: string; closed_at: string | null; version: number;
+  planned_hours: number; actual_hours: number; parts_value: number;
+}
+export interface MaintenanceOperation {
+  id: string; seq: number; description: string; planned_hours: number; actual_hours: number;
+  // V266 : opérations venues d'une gamme (instructions, poste de travail, contrôles de fin d'intervention).
+  instructions?: string | null; work_center_id?: string | null; work_center_code?: string | null; checks?: MaintenanceOrderCheck[];
+}
+export interface MaintenanceOrderCheck {
+  id: string; seq: number; label: string; kind: "pass_fail" | "value"; unit: string | null;
+  min_value: number | null; max_value: number | null; result: "pass" | "fail" | null; measured_value: number | null;
+  out_of_range: boolean | null; notes: string | null; recorded_by_name: string | null;
+}
+export interface MaintenanceMaterial {
+  id: string; item_id: string; item_code: string; item_name: string; unit: string | null; warehouse_id: string;
+  warehouse_name: string; planned_quantity: number; issued_quantity: number; returned_quantity: number;
+  issued_value: number; returned_value: number; available: number;
+}
+export interface MaintenanceConfirmation {
+  id: string; operation_id: string | null; work_date: string; hours: number; is_final: boolean; technician_name: string;
+  notes: string | null; reversal_of: string | null; created_at: string;
+}
+export interface MaintenanceEvent { seq: number; action: string; actor_name: string; occurred_at: string; data: Record<string, unknown> }
+export interface MaintenanceOrder extends Omit<MaintenanceOrderSummary, "planned_hours" | "actual_hours" | "parts_value"> {
+  description: string | null; closing_notes: string | null; equipment_condition: EquipmentCondition | null;
+  cancel_reason: string | null; operations: MaintenanceOperation[]; materials: MaintenanceMaterial[];
+  confirmations: MaintenanceConfirmation[]; events: MaintenanceEvent[];
+  /** V269 : date de clôture financière ; null tant que l'ordre est ouvert en coûts. */
+  financially_closed_at?: string | null;
+  /** V233–V269 : planification, demandes d'achat, disponibilité des pièces et coûts. Absent avant V268. */
+  extra?: MaintenanceOrderExtra;
+}
+export interface MaintenanceOrderExtra {
+  planned_end: string | null; requires_shutdown: boolean; shutdown_code: string | null;
+  requisitions: { id: string; pr_number: string; status: string }[];
+  services?: MaintenanceOrderService[];
+  availability: { material_id: string; item_code: string; shortage: number; requested: number; residual: number }[];
+  costs: MaintenanceCosts; analytic_code: string | null; labour_entry_piece: string | null;
+  analytic_name?: string | null;
+}
+
+export interface MaintenanceOrderService {
+  id: string; description: string; supplier_id: string | null; supplier_name: string | null; quantity: number; estimated_unit_cost: number;
+}
+export interface MaintenanceBomLine { item_id: string; item_code: string; item_name: string; unit: string | null; quantity: number; note: string | null }
+
+export const PRIORITY_LABEL: Record<MaintenancePriority, string> = { low: "Basse", medium: "Normale", high: "Haute", urgent: "Urgente" };
+export const NOTIFICATION_STATUS_LABEL: Record<NotificationStatus, string> = {
+  new: "Nouvelle", qualified: "Qualifiée", rejected: "Refusée", converted: "Ordre créé",
+};
+export const ORDER_STATUS_LABEL: Record<OrderStatus, string> = {
+  draft: "Brouillon", released: "Libéré", in_progress: "En cours", technically_closed: "Clôturé techniquement", cancelled: "Annulé",
+};
+export const CONDITION_LABEL: Record<EquipmentCondition, string> = {
+  serviceable: "En état de marche", degraded: "Dégradé", unserviceable: "Hors d'usage",
+};
+export const REFERENCE_KIND_LABEL: Record<ReferenceKind, string> = {
+  symptom: "Symptôme", cause: "Cause", rejection_reason: "Motif de refus",
+  postponement_reason: "Motif de report", damage: "Dommage", object_part: "Partie d'objet",
+};
+export const CRITICALITY_LABEL = { low: "Faible", medium: "Moyenne", high: "Élevée" } as const;
+
+/** Ce que l'écran propose pour un ordre ; la base refuse de toute façon ce qui n'est pas permis. */
+export function orderActions(order: Pick<MaintenanceOrder, "status" | "created_by" | "confirmations">, me: string | undefined,
+  permissions: Record<string, boolean>, secondPerson: boolean) {
+  const can = (code: string) => permissions[`maintenance.${code}`] === true;
+  const open = order.status === "released" || order.status === "in_progress";
+  return {
+    edit: order.status === "draft" && can("plan"),
+    release: order.status === "draft" && can("release") && !(secondPerson && order.created_by === me),
+    releaseBlockedBySod: order.status === "draft" && secondPerson && order.created_by === me,
+    issue: open && can("execute"),
+    returnParts: order.status === "in_progress" && can("execute"),
+    confirm: open && can("execute"),
+    close: order.status === "in_progress" && can("close") && hasLiveFinalConfirmation(order.confirmations),
+    cancel: (order.status === "draft" || order.status === "released") && can("plan"),
+  };
+}
+
+/**
+ * Ordres de la sélection qui admettent chaque action groupée, avec les mêmes règles que les boutons de l'ordre
+ * (statut, droit, deuxième personne pour la libération). La base contrôle de nouveau chaque ordre.
+ */
+export function bulkOrderTargets(orders: Pick<MaintenanceOrderSummary, "id" | "status" | "created_by">[], me: string | undefined,
+  permissions: Record<string, boolean>, secondPerson: boolean) {
+  const actions = orders.map((o) => ({ id: o.id, a: orderActions({ ...o, confirmations: [] }, me, permissions, secondPerson) }));
+  return { release: actions.filter((x) => x.a.release).map((x) => x.id), cancel: actions.filter((x) => x.a.cancel).map((x) => x.id) };
+}
+
+/** Une confirmation finale compte tant qu'elle n'a pas été contre-passée. */
+export function hasLiveFinalConfirmation(confirmations: MaintenanceConfirmation[]): boolean {
+  const reversed = new Set(confirmations.filter((c) => c.reversal_of).map((c) => c.reversal_of));
+  return confirmations.some((c) => c.is_final && !c.reversal_of && !reversed.has(c.id));
+}
+
+export function reversibleConfirmations(confirmations: MaintenanceConfirmation[]): MaintenanceConfirmation[] {
+  const reversed = new Set(confirmations.filter((c) => c.reversal_of).map((c) => c.reversal_of));
+  return confirmations.filter((c) => !c.reversal_of && !reversed.has(c.id));
+}
+
+/** Quantité encore retournable d'une pièce sortie. */
+export const returnable = (m: Pick<MaintenanceMaterial, "issued_quantity" | "returned_quantity">) =>
+  Math.max(0, Number(m.issued_quantity) - Number(m.returned_quantity));
+
+/** Lit une quantité ou une durée saisie à la française (« 1,5 »). Rend null si la saisie n'est pas un nombre positif. */
+export function parsePositive(input: string): number | null {
+  const text = input.trim().replace(/\s/g, "").replace(",", ".");
+  if (!/^\d+(\.\d{1,2})?$/.test(text)) return null;
+  const value = Number(text);
+  return value > 0 ? value : null;
+}
+
+export interface MaintenanceKpis { open: number; inProgress: number; closed: number; hours: number; partsValue: number; newNotifications: number }
+export function maintenanceKpis(orders: MaintenanceOrderSummary[], notifications: MaintenanceNotification[]): MaintenanceKpis {
+  return {
+    open: orders.filter((o) => o.status === "draft" || o.status === "released").length,
+    inProgress: orders.filter((o) => o.status === "in_progress").length,
+    closed: orders.filter((o) => o.status === "technically_closed").length,
+    hours: round2(orders.reduce((s, o) => s + Number(o.actual_hours), 0)),
+    partsValue: round2(orders.reduce((s, o) => s + Number(o.parts_value), 0)),
+    newNotifications: notifications.filter((n) => n.status === "new").length,
+  };
+}
+
+/** Ordres en retard : date de début prévue passée et ordre ni clôturé ni annulé. */
+export function overdueOrders(orders: MaintenanceOrderSummary[], today: string): MaintenanceOrderSummary[] {
+  return orders.filter((o) => o.planned_start !== null && o.planned_start < today
+    && (o.status === "draft" || o.status === "released" || o.status === "in_progress"));
+}
+
+/** Écarts heures réelles / prévues des ordres clôturés, du plus grand dépassement au plus petit. */
+export function hourVariances(orders: MaintenanceOrderSummary[]) {
+  return orders.filter((o) => o.status === "technically_closed")
+    .map((o) => ({ ...o, variance: round2(Number(o.actual_hours) - Number(o.planned_hours)) }))
+    .sort((a, b) => b.variance - a.variance);
+}
+
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
+// ── V231–V269 : réponses des lectures avancées (seuls les champs affichés sont typés). ──
+
+export interface MaintenanceWorkCenter {
+  id: string; code: string; name: string; hours_per_day: number; headcount: number; hourly_rate: number | null; active: boolean; version: number;
+  calendar_id?: string | null;
+}
+export interface MaintenanceCalendar {
+  id: string; code: string; name: string; working_days: number[]; active: boolean; version: number;
+  exceptions: { day: string; hours: number; label: string | null }[];
+}
+export const WEEKDAY_LABEL = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"];
+/** Jours ouvrés (1 = lundi … 7 = dimanche) en abrégé : « Lun–Ven », sinon la liste. */
+export function workingDaysText(days: number[]): string {
+  const d = [...days].sort((a, b) => a - b);
+  const short = (n: number) => WEEKDAY_LABEL[n - 1].slice(0, 3);
+  const contiguous = d.length > 2 && d.every((n, i) => i === 0 || n === d[i - 1] + 1);
+  return contiguous ? `${short(d[0])}–${short(d[d.length - 1])}` : d.map(short).join(", ");
+}
+export interface MaintenanceTaskListCheck {
+  label: string; kind: "pass_fail" | "value"; unit: string | null; min_value: number | null; max_value: number | null;
+}
+export interface MaintenanceTaskList {
+  id: string; code: string; revision: number; name: string; kind: "generic" | "specific"; status: "draft" | "released" | "obsolete";
+  equipment_id: string | null; equipment_code: string | null; equipment_name: string | null; class_id: string | null;
+  class_code: string | null; planned_hours: number; version: number;
+  operations: { seq: number; description: string; instructions: string | null; planned_hours: number;
+    work_center_id: string | null; work_center_code: string | null; checks: MaintenanceTaskListCheck[] }[];
+  materials: { item_id: string; item_code: string; item_name: string; unit: string | null; quantity: number }[];
+}
+export type CharacteristicType = "number" | "text" | "choice" | "boolean" | "date";
+export interface MaintenanceCharacteristic {
+  id: string; code: string; label: string; data_type: CharacteristicType; unit: string | null; choices: string[] | null;
+  active: boolean; version: number;
+}
+export interface MaintenanceClass {
+  id: string; code: string; name: string; active: boolean; version: number;
+  characteristics: { characteristic_id: string; required: boolean; default_value: unknown }[];
+}
+export interface MaintenanceEngineering {
+  work_centers: MaintenanceWorkCenter[]; task_lists?: MaintenanceTaskList[];
+  classes?: MaintenanceClass[]; characteristics?: MaintenanceCharacteristic[];
+}
+export const CHARACTERISTIC_TYPE_LABEL: Record<CharacteristicType, string> = {
+  number: "Nombre", text: "Texte", choice: "Liste de valeurs", boolean: "Oui / non", date: "Date",
+};
+
+/** Valeur saisie → valeur envoyée (vide = null ; la base convertit nombre, oui/non et date, et contrôle la liste). */
+export function characteristicInput(raw: string): string | null {
+  const v = raw.trim();
+  return v === "" ? null : v;
+}
+
+/** Valeur stockée → texte du champ (« oui » / « non » pour un booléen). */
+export function characteristicText(value: unknown): string {
+  if (value === null || value === undefined) return "";
+  if (typeof value === "boolean") return value ? "oui" : "non";
+  return String(value);
+}
+
+export const TASK_LIST_STATUS_LABEL: Record<MaintenanceTaskList["status"], string> = {
+  draft: "En préparation", released: "Libérée", obsolete: "Obsolète",
+};
+
+/** Gammes proposées pour un ordre : version libérée, générique ou propre à l'équipement (la base vérifie aussi la classe). */
+export function applicableTaskLists(lists: MaintenanceTaskList[], equipmentId: string): MaintenanceTaskList[] {
+  return lists.filter((t) => t.status === "released" && (t.kind === "generic" || t.equipment_id === equipmentId));
+}
+
+/** Contrôles encore sans résultat sur l'ordre (bloquent la confirmation finale si le paramètre l'exige). */
+export function pendingChecks(operations: MaintenanceOperation[]): number {
+  return operations.reduce((n, op) => n + (op.checks ?? []).filter((k) => !k.result).length, 0);
+}
+
+export interface MaintenancePoint {
+  id: string; code: string; label: string; kind: "measurement" | "counter"; unit: string; equipment_id: string;
+  equipment_code: string; equipment_name: string; lower_limit: number | null; upper_limit: number | null;
+  annual_estimate: number | null; active: boolean; version: number;
+  last: { value: number; total_value: number | null; reading_at: string } | null;
+}
+export interface MaintenanceAlert {
+  id: string; status: "open" | "acknowledged" | "converted" | "dismissed"; version: number; point_code: string; point_label: string;
+  unit: string; equipment_code: string; equipment_name: string; reading_at: string; value: number; limit_value: number;
+  direction: "above" | "below"; comment: string | null;
+}
+export interface MaintenancePlanCall {
+  id: string; due_date: string | null; due_counter: number | null; status: string; order_number: string | null;
+}
+export interface MaintenancePlan {
+  id: string; code: string; name: string; kind: "time" | "counter"; status: string; scheduling: "fixed" | "from_completion";
+  equipment_code: string; equipment_name: string; point_code: string | null; point_unit: string | null;
+  current_counter: number | null; version: number;
+  cycles: { id: string; label: string; interval_value: number; unit: CycleUnit }[];
+  calls: MaintenancePlanCall[];
+}
+export interface MaintenanceStrategy {
+  id: string; code: string; name: string; unit: CycleUnit; active: boolean; version: number;
+  packages: { code: string; label: string; interval_value: number }[];
+}
+export interface MaintenancePreventive {
+  plans: MaintenancePlan[]; points: MaintenancePoint[]; alerts: MaintenanceAlert[]; strategies?: MaintenanceStrategy[];
+}
+/** Stratégies utilisables par un plan : actives, compteur pour un plan par compteur, unité de temps sinon. */
+export function compatibleStrategies(strategies: MaintenanceStrategy[], kind: "time" | "counter") {
+  return strategies.filter((s) => s.active && (s.unit === "counter") === (kind === "counter") && s.packages.length > 0);
+}
+export interface MaintenanceDue { plan_code: string; plan_name: string; cycle: string | null; due_date: string | null; due_counter?: number; estimated: boolean }
+
+export interface MaintenancePlanningOrder {
+  id: string; number: string; title: string; status: OrderStatus; priority: MaintenancePriority; equipment_code: string;
+  planned_start: string | null; planned_end: string | null; planned_hours: number; version: number; requires_shutdown: boolean;
+  shutdown_id?: string | null;
+}
+export type ShutdownStatus = "planned" | "in_progress" | "completed" | "cancelled";
+export interface MaintenanceShutdown {
+  id: string; code: string; name: string; functional_location_id: string | null; start_date: string; end_date: string;
+  status: ShutdownStatus; notes: string | null; version: number; orders: number;
+}
+export const SHUTDOWN_STATUS_LABEL: Record<ShutdownStatus, string> = {
+  planned: "Planifié", in_progress: "En cours", completed: "Terminé", cancelled: "Annulé",
+};
+
+/** Ordres que l'on peut regrouper dans un arrêt : brouillon ou libéré, pas déjà rattachés, dans la fenêtre ou sans date. */
+export function groupableOrders(orders: MaintenancePlanningOrder[], s: Pick<MaintenanceShutdown, "start_date" | "end_date">) {
+  return orders.filter((o) => (o.status === "draft" || o.status === "released") && !o.shutdown_id
+    && (!o.planned_start || (o.planned_start >= s.start_date && (o.planned_end ?? o.planned_start) <= s.end_date)));
+}
+const dayIndex = (s: string) => Math.round(Date.parse(`${s}T00:00:00Z`) / 86_400_000);
+/** Nombre de jours de la fenêtre, bornes comprises. */
+export const windowDays = (from: string, to: string) => dayIndex(to) - dayIndex(from) + 1;
+
+export interface GanttBar {
+  /** Premier jour affiché (0 = début de fenêtre) et nombre de jours affichés, après coupe à la fenêtre. */
+  offset: number; span: number;
+  /** La barre commence avant ou finit après la fenêtre : le bord est coupé. */
+  clippedStart: boolean; clippedEnd: boolean;
+}
+/**
+ * Position d'une période [début, fin] dans la fenêtre [from, to], en jours. Null si elle est hors fenêtre ou sans date.
+ * Une fin absente ou antérieure au début vaut le début (un ordre d'un jour).
+ */
+export function ganttBar(start: string | null, end: string | null, from: string, to: string): GanttBar | null {
+  if (!start) return null;
+  const s = dayIndex(start), e = Math.max(s, end ? dayIndex(end) : s), f = dayIndex(from), t = dayIndex(to);
+  if (e < f || s > t) return null;
+  const a = Math.max(s, f), b = Math.min(e, t);
+  return { offset: a - f, span: b - a + 1, clippedStart: s < f, clippedEnd: e > t };
+}
+/** Décale début et fin d'un même nombre de jours (glisser une barre du Gantt). Fin absente : reste absente. */
+export function shiftDates(start: string, end: string | null, days: number): { start: string; end: string | null } {
+  const move = (s: string) => new Date((dayIndex(s) + days) * 86_400_000).toISOString().slice(0, 10);
+  return { start: move(start), end: end ? move(end) : null };
+}
+/** Déplacement horizontal en pixels → jours entiers de la fenêtre (arrondi au plus proche). */
+export const dragDays = (dx: number, width: number, total: number) => (width > 0 ? Math.round((dx / width) * total) : 0) || 0;
+export interface MaintenanceConflict {
+  kind: "overload" | "outside_window" | "equipment_overlap" | "shutdown_missing" | "material_shortage";
+  work_center_code?: string; day?: string; capacity?: number; load?: number; order_number?: string; other_number?: string;
+  equipment_code?: string; item_code?: string; shortage?: number;
+}
+export interface MaintenancePlanning {
+  from: string; to: string; orders: MaintenancePlanningOrder[]; conflicts: MaintenanceConflict[];
+  work_centers: { work_center_id: string; code: string; name: string; days: { day: string; capacity: number; load: number }[] }[];
+  shutdowns?: MaintenanceShutdown[]; calendars?: MaintenanceCalendar[]; baselines?: MaintenanceBaseline[];
+}
+export type BaselineStatus = "pending" | "approved" | "rejected";
+export const BASELINE_STATUS_LABEL: Record<BaselineStatus, string> = {
+  pending: "En attente d'approbation", approved: "Approuvée", rejected: "Refusée",
+};
+export interface MaintenanceBaseline {
+  id: string; name: string; period_from: string; period_to: string; created_by_name: string; created_at: string; orders: number;
+  // V270 : absents d'une réponse V268 (référence alors approuvée d'office).
+  created_by?: string | null; status?: BaselineStatus; decided_by_name?: string | null; decided_at?: string | null;
+  decision_comment?: string | null;
+}
+
+/**
+ * Décision possible sur un planning figé (V270) : en attente, droit « maintenance.approve_baseline », et pas l'auteur
+ * quand la société exige une deuxième personne. La base refait ces contrôles ; l'écran ne fait qu'expliquer.
+ */
+export function baselineDecision(b: MaintenanceBaseline, me: string | undefined, permissions: Record<string, boolean>,
+  secondPerson: boolean): { allowed: boolean; reason: string | null } {
+  if ((b.status ?? "approved") !== "pending") return { allowed: false, reason: null };
+  if (permissions["maintenance.approve_baseline"] !== true) {
+    return { allowed: false, reason: "Le droit « Approuver un planning figé » est requis." };
+  }
+  if (secondPerson && me && b.created_by === me) return { allowed: false, reason: "Vous êtes l'auteur : une autre personne approuve." };
+  return { allowed: true, reason: null };
+}
+
+/** Heures par jour acceptées par la base : plus de 0 et au plus 24 (virgule décimale admise). */
+export function hoursPerDay(value: string): number | null {
+  const n = Number(value.replace(",", "."));
+  return value.trim() !== "" && Number.isFinite(n) && n > 0 && n <= 24 ? n : null;
+}
+
+export type AvailabilityBasis = "continuous" | "calendar";
+/** Libellé du modèle de temps : « Continu (24 h sur 24) » ou « Calendrier PROD, 8 h par jour ouvré ». */
+export function timeModelText(basis: AvailabilityBasis | undefined, calendarCode: string | null | undefined,
+  hoursPerDay: number | null | undefined): string {
+  if ((basis ?? "continuous") === "continuous") return "Continu (24 h sur 24)";
+  const h = `${String(hoursPerDay ?? 24).replace(".", ",")} h`;
+  return calendarCode ? `Calendrier ${calendarCode}, ${h} par jour ouvré` : `${h} par jour, tous les jours`;
+}
+export interface MaintenanceBaselineItem {
+  work_order_id: string; number: string; baseline_start: string | null; baseline_end: string | null; baseline_hours: number;
+  current_start: string | null; current_end: string | null; current_status: OrderStatus; shift_days: number | null;
+}
+export interface MaintenanceBaselineDetail {
+  baseline: Omit<MaintenanceBaseline, "orders">; items: MaintenanceBaselineItem[]; added: { number: string; planned_start: string }[];
+}
+
+/** Écart d'un ordre à la référence : « +3 j », « −2 j », « à l'heure », ou l'état qui l'a sorti du planning. */
+export function baselineShift(item: MaintenanceBaselineItem): string {
+  if (item.current_status === "cancelled") return "annulé";
+  if (item.current_start === null || item.shift_days === null) return "retiré du planning";
+  if (item.shift_days === 0) return "à la date";
+  return `${item.shift_days > 0 ? "+" : "−"}${Math.abs(item.shift_days)} j`;
+}
+
+export interface MaintenanceCosts {
+  planned: { labour: number; parts: number; services: number }; actual: { labour: number; parts: number; services: number };
+  planned_total: number; actual_total: number; variance: number; committed?: number;
+}
+export interface MaintenanceCostRow extends MaintenanceCosts {
+  id: string; number: string; title: string; order_type: string; status: OrderStatus; equipment_code: string; equipment_name: string;
+  analytic_code: string | null; financially_closed_at: string | null;
+}
+export interface MaintenanceParetoRow { code: string; label: string; events: number; hours: number; cumulative_pct: number }
+export interface MaintenanceReliability {
+  period_hours: number;
+  time_model?: { basis: AvailabilityBasis; calendar_code: string | null; hours_per_day: number };
+  equipment: { equipment_id: string; equipment_code: string; equipment_name: string; criticality: string | null; failures: number;
+    operating_hours?: number | null; operating_downtime_hours?: number | null; time_model?: "company" | "equipment";
+    downtime_hours: number; mttr_hours: number | null; mtbf_hours: number | null; availability_pct: number | null; risk_score: number | null }[];
+  pareto: { cause: MaintenanceParetoRow[]; damage: MaintenanceParetoRow[]; symptom: MaintenanceParetoRow[]; object_part: MaintenanceParetoRow[];
+    unqualified: number };
+}
+export interface MaintenancePeriodKpis {
+  backlog: { orders: number; hours: number; overdue: number }; open_notifications: number; open_alerts: number;
+  preventive_compliance_pct: number | null; preventive_due: number; preventive_on_time: number;
+  preventive_share_pct: number | null; failures: number; mttr_hours: number | null; mtbf_hours: number | null;
+  availability_pct: number | null; costs: { planned: number; actual: number; committed: number };
+}
+
+export type CycleUnit = "day" | "week" | "month" | "counter";
+export const CYCLE_UNIT_LABEL: Record<CycleUnit, string> = { day: "jour(s)", week: "semaine(s)", month: "mois", counter: "unités du compteur" };
+export const ALERT_STATUS_LABEL: Record<MaintenanceAlert["status"], string> = {
+  open: "Ouverte", acknowledged: "Prise en compte", converted: "Convertie en notification", dismissed: "Écartée",
+};
+export const CONFLICT_LABEL: Record<MaintenanceConflict["kind"], string> = {
+  overload: "Surcharge de poste", outside_window: "Opération hors des dates de l'ordre", equipment_overlap: "Ordres simultanés sur un équipement",
+  shutdown_missing: "Arrêt requis non rattaché", material_shortage: "Pièces manquantes",
+};
+
+/** Texte d'un conflit de planification, sans valeur inventée : les champs absents ne sont pas affichés. */
+export function conflictText(c: MaintenanceConflict): string {
+  switch (c.kind) {
+    case "overload": return `${c.work_center_code} le ${c.day} : charge ${c.load} h pour ${c.capacity} h disponibles`;
+    case "outside_window": return `Ordre ${c.order_number} : une opération est planifiée le ${c.day}, hors des dates de l'ordre`;
+    case "equipment_overlap": return `${c.equipment_code} : ordres ${c.order_number} et ${c.other_number} sur la même période`;
+    case "shutdown_missing": return `Ordre ${c.order_number} : il exige un arrêt, rattachez-le à un arrêt planifié`;
+    case "material_shortage": return `Ordre ${c.order_number} : il manque ${c.shortage} ${c.item_code}`;
+  }
+}
+
+/** Nombre saisi à la française (virgule acceptée) ; vide = null, jamais 0 par défaut. */
+export function parseAmount(text: string): number | null {
+  const cleaned = text.replace(/\s/g, "").replace(",", ".");
+  if (cleaned === "") return null;
+  const value = Number(cleaned);
+  return Number.isFinite(value) ? value : null;
+}
+
+/** Valeur absente affichée « non disponible » : un indicateur sans donnée n'est jamais montré à 0. */
+export const orNa = (value: number | null | undefined, format: (n: number) => string) =>
+  value === null || value === undefined ? "Non disponible" : format(Number(value));
+
+export const TECHNICAL_STATUS_LABEL: Record<string, string> = {
+  planned: "Prévu", in_service: "En service", out_of_service: "Hors service", decommissioned: "Déclassé",
+};
+
+/**
+ * Code d'équipement lu par un scanner ou une caméra : le code seul, ou un lien d'étiquette portant ?code=…
+ * (l'appareil photo du téléphone ouvre alors directement la fiche). Espaces et retours de lecture retirés.
+ */
+export function codeFromScan(raw: string): string {
+  const text = raw.trim();
+  if (/^https?:\/\//i.test(text)) {
+    try { return (new URL(text).searchParams.get("code") ?? "").trim(); } catch { return ""; }
+  }
+  return text;
+}
+
+/** Fiche d'équipement (V266, `read_equipment_detail`). */
+export interface MaintenanceInstallation {
+  id: string; functional_location_id: string | null; parent_equipment_id: string | null; installed_at: string;
+  removed_at: string | null; install_reason: string | null; removal_reason: string | null; installed_by_name: string;
+  removed_by_name: string | null; location_code: string | null; location_name: string | null;
+  parent_code: string | null; parent_name: string | null;
+}
+export interface MaintenanceEquipmentDetail {
+  equipment: MaintenanceEquipment & { commissioned_on: string | null; decommissioned_on: string | null; manufacturer_serial: string | null };
+  object: { version: number; technical_status: string; commissioned_on: string | null; decommissioned_on: string | null;
+    decommission_reason: string | null; class_id: string | null; class_code: string | null; class_name: string | null;
+    is_mobile: boolean; operating_calendar_id?: string | null; operating_hours_per_day?: number | null } | null;
+  characteristics: { characteristic_id: string; code: string; label: string; unit: string | null; data_type: CharacteristicType; value: unknown }[];
+  bom?: MaintenanceBomLine[];
+  installations: MaintenanceInstallation[];
+  children: { id: string; code: string; name: string }[];
+  orders: MaintenanceOrderSummary[];
+  notifications: MaintenanceNotification[];
+  events: { seq: number; action: string; actor_name: string; occurred_at: string }[];
+}
+export interface MaintenanceMeasurement {
+  id: string; reading_at: string; value: number; total_value: number | null; counter_replaced: boolean;
+  created_by_name: string; notes: string | null; cancelled_at: string | null; cancel_reason: string | null;
+}
+
+/** Actions de cycle de vie possibles selon le statut technique et l'installation en cours (la base reste juge). */
+export function lifecycleActions(status: string | null | undefined, installed: boolean) {
+  const s = status ?? "in_service";
+  return {
+    commission: s === "planned" || s === "out_of_service",
+    install: s !== "decommissioned" && !installed,
+    dismantle: installed,
+    decommission: s !== "decommissioned" && !installed,
+  };
+}

@@ -88,6 +88,22 @@ class ModuleAccessIT {
   }
 
   @Test
+  void maintenanceRouteRelaysTheSingleDatabaseEntryPoint() throws Exception {
+    String readSetup = "{\"_action\":\"read_setup\",\"_data\":{\"expected_tenant_id\":\"" + A + "\"}}";
+    mvc.perform(post("/api/v1/maintenance/actions/maintenance").with(jwt().jwt(b -> b.subject(PostgresFixture.ALPHA_USER)))
+        .contentType("application/json").content(readSetup))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.tenant_id").value(A));
+    mvc.perform(post("/api/v1/maintenance/actions/maintenance").with(jwt().jwt(b -> b.subject(ACCOUNTANT)))
+        .contentType("application/json").content(readSetup)).andExpect(status().isForbidden());
+    mvc.perform(post("/api/v1/maintenance/actions/inventory_equipment").with(jwt().jwt(b -> b.subject(PostgresFixture.ALPHA_USER)))
+        .contentType("application/json").content("{}")).andExpect(status().isNotFound());
+    String stale = "{\"_action\":\"save_settings\",\"_data\":{\"expected_tenant_id\":\"" + A
+        + "\",\"request_id\":\"aaaaaaaa-0000-0000-0000-0000000000a1\",\"expected_version\":7}}";
+    mvc.perform(post("/api/v1/maintenance/actions/maintenance").with(jwt().jwt(b -> b.subject(PostgresFixture.ALPHA_USER)))
+        .contentType("application/json").content(stale)).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("40001"));
+  }
+
+  @Test
   void customRoleAndRevocationFollowCurrentDatabasePermissions() throws Exception {
     owner("INSERT INTO erp_roles(id,tenant_id,name,is_system,needs_review) VALUES ('" + CUSTOM_ROLE + "','" + A + "','Export stocks',false,false);"
         + "INSERT INTO erp_role_permissions(role_id,permission_code) VALUES ('" + CUSTOM_ROLE + "','inventory.export');"

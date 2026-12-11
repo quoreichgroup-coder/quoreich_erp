@@ -1,0 +1,181 @@
+import { test, expect, type Page } from "@playwright/test";
+import { identifiants, RUN, SUR_SITE, surveiller, verifierSocieteE2E } from "./outils";
+
+/*
+ * Maintenance corrective (V265, module « en développement ») : activation du module, équipement du registre
+ * Stocks, anomalie, ordre de travail, séparation des tâches à la libération, pièce sortie puis retournée
+ * (mouvements de stock), temps réel, clôture technique, historique de l'équipement.
+ * V265 n'est pas déployée dans le nuage (aucun déploiement autorisé) : le parcours ne tourne que sur site.
+ */
+test.skip(!identifiants(), "identifiants du compte de test absents");
+test.skip(!SUR_SITE, "V265 n'est pas déployée dans le nuage : parcours sur site seulement");
+
+async function activerMaintenance(page: Page) {
+  await page.goto("/admin/modules");
+  const activer = page.getByRole("button", { name: /^Activer Maintenance/ });
+  const desactiver = page.getByRole("button", { name: /^Désactiver Maintenance/ });
+  await expect(activer.or(desactiver)).toBeVisible();
+  if (await desactiver.isVisible()) return;
+  await activer.click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: /Confirmer/ }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(desactiver).toBeVisible();
+}
+
+async function separationDesTaches(page: Page, active: boolean) {
+  await page.goto("/maintenance/settings");
+  const sod = page.getByRole("switch", { name: /ne peut pas le libérer/ });
+  await expect(sod).toBeVisible();
+  if ((await sod.getAttribute("aria-checked")) === String(active)) return;
+  await sod.click();
+  await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
+  await expect(page.locator("[data-sonner-toast]").filter({ hasText: "Paramètres enregistrés" })).toBeVisible();
+}
+
+test("maintenance corrective : anomalie, ordre, pièces, temps, clôture technique", async ({ page }, testInfo) => {
+  const obs = surveiller(page);
+  const piece = `JOINT-${RUN}`, depot = `MNT-${RUN}`, equipement = `Compresseur ${RUN}`;
+
+  obs.etape("activation du module");
+  await page.goto("/");
+  await verifierSocieteE2E(page);
+  await activerMaintenance(page);
+
+  obs.etape("dépôt et pièce en stock");
+  await page.goto("/inventory/master-data?tab=warehouses");
+  await page.getByRole("button", { name: "Nouveau dépôt" }).click();
+  let d = page.getByRole("dialog");
+  await d.getByLabel("Code").fill(depot);
+  await d.getByLabel("Libellé").fill(`Magasin ${depot}`);
+  await d.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(d).toBeHidden();
+  await page.getByRole("tab", { name: /Articles/ }).click();
+  await page.getByRole("button", { name: "Nouvel article" }).click();
+  d = page.getByRole("dialog");
+  // Code attribué par la série de numérotation : l'article est retrouvé par son libellé.
+  await d.getByLabel("Libellé", { exact: true }).fill(piece);
+  await d.getByLabel("Unité", { exact: true }).selectOption({ index: 1 });
+  await d.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(d).toBeHidden();
+  await page.goto("/inventory/transactions");
+  await page.getByRole("button", { name: "Ajustement de stock" }).click();
+  d = page.getByRole("dialog");
+  await d.getByLabel("Article").selectOption({ label: await d.getByLabel("Article").locator("option", { hasText: piece }).innerText() });
+  await d.getByLabel("Dépôt").selectOption({ label: `${depot} — Magasin ${depot}` });
+  await d.getByLabel("Quantité (±)").fill("10");
+  await d.getByLabel("Coût unitaire (excédent)").fill("2500");
+  await d.getByLabel("Motif (obligatoire)").fill(`Stock maintenance ${RUN}`);
+  await d.getByRole("button", { name: "Enregistrer l'ajustement" }).click();
+  await expect(d).toBeHidden();
+
+  obs.etape("équipement du registre Stocks");
+  await page.goto("/inventory/transactions?tab=equipment");
+  await page.getByRole("tab", { name: "Équipements" }).click();
+  await page.getByRole("button", { name: "Nouvel équipement" }).click();
+  d = page.getByRole("dialog");
+  await d.getByLabel("Désignation").fill(equipement);
+  await d.getByLabel("Origine").click();
+  await page.getByRole("option", { name: "Parc administratif" }).click();
+  await d.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(d).toBeHidden();
+
+  obs.etape("anomalie déclarée et qualifiée");
+  await page.goto("/maintenance/transactions");
+  await page.getByRole("button", { name: "Déclarer une anomalie" }).click();
+  d = page.getByRole("dialog");
+  await d.getByLabel("Équipement *").selectOption({ label: await d.getByLabel("Équipement *").locator("option", { hasText: equipement }).innerText() });
+  await d.getByLabel("Objet *").fill(`Fuite ${RUN}`);
+  await d.getByLabel("Priorité").selectOption("high");
+  await d.getByRole("button", { name: "Déclarer" }).click();
+  await expect(d).toBeHidden();
+  const notification = page.locator("tr").filter({ hasText: `Fuite ${RUN}` });
+  await expect(notification).toContainText(/AVM-\d{4}-\d{4}/);
+  await notification.getByRole("button", { name: "Qualifier" }).click();
+  await expect(notification).toContainText("Qualifiée");
+
+  obs.etape("ordre de travail préparé");
+  await notification.getByRole("button", { name: "Créer l'ordre" }).click();
+  await expect(page.getByRole("tab", { name: "Ordres de travail" })).toHaveAttribute("data-state", "active");
+  const ligneOrdre = page.locator("tr").filter({ hasText: `Fuite ${RUN}` });
+  await expect(ligneOrdre).toContainText(/OTM-\d{4}-\d{4}/);
+  await ligneOrdre.click();
+
+  obs.etape("photo de la fuite jointe à l'ordre (document technique)");
+  const pjOrdre = page.getByTestId("attachments");
+  await pjOrdre.getByTestId("attachment-file").setInputFiles({ name: `fuite-${RUN}.pdf`, mimeType: "application/pdf",
+    buffer: Buffer.from("%PDF-1.4\n% constat de fuite E2E\n") });
+  await pjOrdre.getByTestId("attachment-category").selectOption({ label: "Autre document" });
+  await pjOrdre.getByTestId("attachment-upload").click();
+  await expect(page.locator("[data-sonner-toast]").filter({ hasText: "Pièce jointe ajoutée" }).first()).toBeVisible();
+  await expect(pjOrdre.getByTestId("attachment-row").filter({ hasText: `fuite-${RUN}.pdf` })).toBeVisible();
+
+  await page.getByRole("button", { name: "Préparer" }).click();
+  d = page.getByRole("dialog");
+  await d.getByRole("button", { name: "Ajouter une opération" }).click();
+  await d.getByLabel("Opération 1").fill("Remplacer le joint");
+  await d.getByLabel("Heures prévues 1").fill("2");
+  await d.getByRole("button", { name: "Ajouter une pièce" }).click();
+  await d.getByLabel("Article 1").selectOption({ label: await d.getByLabel("Article 1").locator("option", { hasText: piece }).innerText() });
+  await d.getByLabel("Dépôt").selectOption({ label: `Magasin ${depot}` });
+  await d.getByLabel("Quantité").fill("3");
+  await d.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(d).toBeHidden();
+
+  obs.etape("séparation des tâches puis libération");
+  await expect(page.getByRole("button", { name: "Libérer" })).toBeDisabled();
+  await expect(page.getByText(/la libération revient à une autre personne/)).toBeVisible();
+  await separationDesTaches(page, false);
+  try {
+    await page.goto("/maintenance/transactions?tab=orders");
+    await page.locator("tr").filter({ hasText: `Fuite ${RUN}` }).click();
+    await page.getByRole("button", { name: "Libérer" }).click();
+    await expect(page.locator("[data-sonner-toast]").filter({ hasText: "Ordre libéré" })).toBeVisible();
+
+    obs.etape("pièces sorties puis une retournée");
+    await page.getByRole("button", { name: "Sortir des pièces" }).click();
+    d = page.getByRole("dialog");
+    await d.getByLabel(new RegExp(`${piece}.*disponible 10`)).fill("2");
+    await d.getByRole("button", { name: "Sortir" }).click();
+    await expect(d).toBeHidden();
+    await expect(page.getByText(/sorti 2, retourné 0, disponible 8/)).toBeVisible();
+    await page.getByRole("button", { name: "Retourner des pièces" }).click();
+    d = page.getByRole("dialog");
+    await d.getByLabel(new RegExp(`${piece}.*retournable 2`)).fill("1");
+    await d.getByRole("button", { name: "Retourner" }).click();
+    await expect(d).toBeHidden();
+    await expect(page.getByText(/sorti 2, retourné 1, disponible 9/)).toBeVisible();
+
+    obs.etape("temps réel et clôture technique");
+    await page.getByRole("button", { name: "Saisir du temps" }).click();
+    d = page.getByRole("dialog");
+    await d.getByLabel("Durée réelle (heures) *").fill("1,5");
+    await d.getByRole("switch", { name: /Travaux terminés/ }).click();
+    await d.getByRole("button", { name: "Enregistrer" }).click();
+    await expect(d).toBeHidden();
+    await page.getByRole("button", { name: "Clôture technique" }).click();
+    d = page.getByRole("dialog");
+    await d.getByLabel("Compte rendu *").fill(`Joint remplacé, essai concluant ${RUN}`);
+    await d.getByLabel("État de l'équipement *").selectOption("serviceable");
+    await d.getByRole("button", { name: "Clôturer" }).click();
+    await expect(d).toBeHidden();
+    await expect(page.getByText(/Clôturé techniquement/).first()).toBeVisible();
+  } finally {
+    await separationDesTaches(page, true);
+  }
+
+  obs.etape("historique de l'équipement et rapport");
+  await page.goto("/maintenance/master-data");
+  await page.locator("tr").filter({ hasText: equipement }).getByRole("button", { name: "Historique" }).click();
+  d = page.getByRole("dialog");
+  await expect(d).toContainText(`Fuite ${RUN}`);
+  await expect(d).toContainText("Clôturé techniquement");
+  await page.keyboard.press("Escape");
+  await page.goto("/maintenance/reporting");
+  await expect(page.locator("tr").filter({ hasText: /OTM-/ }).first()).toBeVisible();
+  await page.goto("/inventory/transactions");
+  await expect(page.getByTestId("stock-movement-row").filter({ hasText: piece }).first()).toBeVisible();
+
+  await obs.joindre(testInfo);
+  expect(obs.inattendus(), JSON.stringify(obs.inattendus(), null, 2)).toEqual([]);
+});

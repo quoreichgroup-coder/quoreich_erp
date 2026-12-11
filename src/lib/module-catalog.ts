@@ -3,7 +3,7 @@ import catalog from "../../services/api/src/main/resources/module-catalog.json";
 export type ModuleName =
   | "GL" | "AR" | "AP" | "Treasury" | "FixedAssets" | "Reporting" | "Admin"
   | "Budget" | "Compliance" | "ProjectAccounting" | "RiskManagement" | "Procurement"
-  | "Inventory" | "Sales" | "Expenses" | "HR" | "CRM";
+  | "Inventory" | "Sales" | "Expenses" | "HR" | "CRM" | "Maintenance";
 
 export interface ModuleDefinition {
   code: ModuleName;

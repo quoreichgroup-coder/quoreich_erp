@@ -100,6 +100,9 @@
     "name" : "Plans comptables",
     "description" : "Référentiels, qualité, import, correspondances, migration, audit du plan, jeux de comptes"
   }, {
+    "name" : "Maintenance",
+    "description" : "Équipements, notifications et ordres de travail de maintenance corrective"
+  }, {
     "name" : "Identité",
     "description" : "Connexion, renouvellement, déconnexion, compte (protocole compatible supabase-js)"
   }, {
@@ -9851,6 +9854,68 @@
               "schema" : {
                 "type" : "object",
                 "additionalProperties" : { }
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JsonNode"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/maintenance/actions/{function}" : {
+      "post" : {
+        "tags" : [ "Maintenance" ],
+        "summary" : "Opération de maintenance (fonction de la liste autorisée, arguments nommés)",
+        "operationId" : "runMaintenanceAction",
+        "parameters" : [ {
+          "name" : "function",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ExactJsonPayload"
               }
             }
           }

@@ -165,7 +165,10 @@ jobs:
     # schéma dans le conteneur jetable. Le plafond est volontairement large : un
     # dépassement par manque de marge rougit une construction saine et apprend à
     # relancer sans lire, ce qui coûte plus cher que quelques minutes de plafond.
-    timeout-minutes: 40
+    # 11/12/2026 : ~132 classes d'intégration, chacune reconstruit sa base (≈ 14 s
+    # de migrations) ; main prend 35 min, module/maintenance a été coupé deux fois
+    # à 40 min sans aucun test en échec. Plafond porté à 60 min.
+    timeout-minutes: 60
     defaults:
       run:
         working-directory: services/api

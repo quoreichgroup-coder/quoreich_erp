@@ -3,7 +3,7 @@ import { useState } from "react";
 import {
   AlertTriangle, ArrowDownLeft, ArrowUpRight, BarChart3, Bell, Blocks, BookOpen, Building2, CalendarDays,
   ChevronDown, ClipboardList, FolderKanban, Gauge, Handshake, HelpCircle, History, Landmark, LayoutDashboard,
-  Package, Receipt, Settings, Shield, ShoppingBag, ShoppingCart, Target, Upload, UserCog, UsersRound, Wallet,
+  Package, Receipt, Settings, Shield, ShoppingBag, ShoppingCart, Target, Upload, UserCog, UsersRound, Wallet, Wrench,
 } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import { NavLink } from "@/components/NavLink";
@@ -25,7 +25,7 @@ import { navItemKey, navModuleKey, navSectionKey } from "@/i18n/nav-keys";
 const ICONS: Record<string, React.ElementType> = {
   AlertTriangle, ArrowDownLeft, ArrowUpRight, BarChart3, Bell, Blocks, BookOpen, Building2, CalendarDays,
   ClipboardList, FolderKanban, Gauge, Handshake, HelpCircle, History, Landmark, LayoutDashboard, Package,
-  Receipt, Settings, Shield, ShoppingBag, ShoppingCart, Target, Upload, UserCog, UsersRound, Wallet,
+  Receipt, Settings, Shield, ShoppingBag, ShoppingCart, Target, Upload, UserCog, UsersRound, Wallet, Wrench,
 };
 const iconOf = (name: string) => ICONS[name] ?? LayoutDashboard;
 
