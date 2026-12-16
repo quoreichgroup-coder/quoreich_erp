@@ -196,7 +196,21 @@ jobs:
       # Le Maven Wrapper est utilisé tel quel — la version de Maven est donc
       # celle du dépôt, et la CI n'emprunte pas un chemin différent du poste.
       - name: Tests unitaires et d'intégration
-        run: ./mvnw -B -ntp verify
+        # Le journal est aussi écrit dans un fichier pour l'étape suivante. `shell: bash`
+        # explicite = bash -eo pipefail : le code de sortie reste celui de Maven (sans
+        # shell explicite, GitHub lance bash -e, sans pipefail, et tee masquerait l'échec).
+        shell: bash
+        run: ./mvnw -B -ntp verify 2>&1 | tee verify.log
+
+      # Les premières erreurs deviennent des annotations : elles se lisent par l'API
+      # (check-runs/…/annotations) même quand le journal complet ne se télécharge pas.
+      - name: Premières erreurs en annotations
+        if: failure()
+        shell: bash
+        run: |
+          grep -E '\[ERROR\]|Exception|Caused by|Tests run:.*(Failures: [1-9]|Errors: [1-9])' verify.log \
+            | grep -v '^\[ERROR\] *$' | head -n 20 | cut -c1-400 \
+            | sed -e 's/%/%25/g' | while IFS= read -r ligne; do echo "::error title=API Java::$ligne"; done || true
 
       - name: Rapports de tests
         if: failure()

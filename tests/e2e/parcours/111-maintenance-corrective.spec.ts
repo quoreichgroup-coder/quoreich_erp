@@ -1,14 +1,13 @@
 import { test, expect, type Page } from "@playwright/test";
-import { identifiants, RUN, SUR_SITE, surveiller, verifierSocieteE2E } from "./outils";
+import { identifiants, RUN, surveiller, verifierSocieteE2E } from "./outils";
 
 /*
  * Maintenance corrective (V265, module « en développement ») : activation du module, équipement du registre
  * Stocks, anomalie, ordre de travail, séparation des tâches à la libération, pièce sortie puis retournée
  * (mouvements de stock), temps réel, clôture technique, historique de l'équipement.
- * V265 n'est pas déployée dans le nuage (aucun déploiement autorisé) : le parcours ne tourne que sur site.
+ * Joué dans le nuage et sur site (V265–V270 déployées le 11/12/2026).
  */
 test.skip(!identifiants(), "identifiants du compte de test absents");
-test.skip(!SUR_SITE, "V265 n'est pas déployée dans le nuage : parcours sur site seulement");
 
 async function activerMaintenance(page: Page) {
   await page.goto("/admin/modules");

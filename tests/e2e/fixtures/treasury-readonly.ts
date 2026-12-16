@@ -49,7 +49,7 @@ export async function ouvrirAudit(page: Page, base: string, role: "auteur" | "ap
 }
 
 export const EXPORT_AUDIT = "Exporter l'audit CSV";
-export const EXPORT_MOUVEMENTS = "Exporter les mouvements (CSV)";
+export const EXPORT_MOUVEMENTS = "Exporter les mouvements en CSV";
 export const AUDIT_HEADER = "\uFEFFDate;Action;Rôle;Utilisateur cible;Commentaire";
 
 export async function lireCsv(download: Download) {

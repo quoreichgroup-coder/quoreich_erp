@@ -1,13 +1,12 @@
 import { test, expect, type Page } from "@playwright/test";
-import { identifiants, RUN, SUR_SITE, surveiller, verifierSocieteE2E } from "./outils";
+import { identifiants, RUN, surveiller, verifierSocieteE2E } from "./outils";
 
 /*
  * Maintenance V266 (module « en développement ») : caractéristiques (nombre, liste de valeurs), classe avec une
  * caractéristique obligatoire, équipement classé et valeurs relues à la réouverture de « Décrire ».
- * Parcours sur site seulement (V266 n'est pas déployée dans le nuage).
+ * Joué dans le nuage et sur site (V265–V270 déployées le 11/12/2026).
  */
 test.skip(!identifiants(), "identifiants du compte de test absents");
-test.skip(!SUR_SITE, "V266 n'est pas déployée dans le nuage : parcours sur site seulement");
 
 const toast = (page: Page, text: string | RegExp) => page.locator("[data-sonner-toast]").filter({ hasText: text });
 

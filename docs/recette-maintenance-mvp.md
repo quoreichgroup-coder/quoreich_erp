@@ -1,8 +1,9 @@
 # Recette du MVP Maintenance (EAM) — traçabilité des 25 UAT
 
-Mandat : `docs/impove/MVP_EAM/QERP_EAM_MVP_START.md` §8. Branche `module/maintenance` (PR #38), migrations V250–V255.
-État au 11/12/2026. Environnement : poste local, API Java + PostgreSQL 18.6 (sur site). **Rien n'est déployé dans le
-nuage** : aucune preuve nuage n'existe.
+Mandat : `docs/impove/MVP_EAM/QERP_EAM_MVP_START.md` §8. PR #38 (fusionnée le 11/12/2026), migrations V265–V270 ;
+finition sur `module/maintenance-finition`. État au 16/12/2026. Environnements : poste local, API Java + PostgreSQL 18.6
+(sur site) ; projet nuage du propriétaire `ymomubgdhufwtbsqqnas` (V265–V270 appliquées le 11/12/2026, société de test
+« E2E QUOREICH (société de test) »). Matrice des 80 capacités P0 : `docs/maintenance-matrice-p0.md`.
 
 Légende :
 - **Couvert** : un test automatisé exécuté et vert prouve le résultat attendu.
@@ -28,27 +29,25 @@ Preuves :
 | UAT-EAM-10 | Dépassement seuil | `EamIT` « … alerte qualifiable » | Couvert |
 | UAT-EAM-11 | Conflit Production–EAM | `EamIT` « planification : capacité, conflits » (conflits internes à la maintenance) | Non testé : le module Production n'existe pas. |
 | UAT-EAM-12 | Replanification | `EamIT` « … report motivé » ; P113, P119 | Couvert |
-| UAT-EAM-13 | Baseline | `EamIT` « … référence figée » et « V255 : … approbation » ; P119, P126 | Couvert |
+| UAT-EAM-13 | Baseline | `EamIT` « … référence figée » et « V270 : … approbation » ; P119, P126 | Couvert |
 | UAT-EAM-14 | Exécution mobile | `EamIT` « … checklist exigée » ; P111 ; P125 (contrôles saisis et photo jointe à 390 px, sans débordement) | Couvert |
 | UAT-EAM-15 | Confirmation partielle / finale | `CorrIT` « parcours corrigé », « contre-passation des temps » | Couvert |
 | UAT-EAM-16 | Clôtures | `EamIT` « coûts, clôture financière distincte » ; P111 | Couvert |
 | UAT-EAM-17 | Coûts | `EamIT` « coûts… » (pièces et temps repris des transactions) | Couvert |
-| UAT-EAM-18 | Downtime | `EamIT` « V255 » (indisponibilité plafonnée par jour au temps d'ouverture) | Partiel : pas de module Arrêts ; pannes déclarées à la main. |
+| UAT-EAM-18 | Downtime | `EamIT` « V270 » (indisponibilité plafonnée par jour au temps d'ouverture) | Partiel : pas de module Arrêts ; pannes déclarées à la main. |
 | UAT-EAM-19 | KPI | `EamIT` « … indicateurs « non disponible » » | Couvert |
 | UAT-EAM-20 | Multisociété | `CorrIT` « isolation, droits et module » ; `EamIT` « isolation et droits » ; `IsolationSocietesIT` | Couvert |
-| UAT-EAM-21 | SoD | `CorrIT` « libération par un tiers » ; `EamIT` « V255 » (auteur du planning figé refusé) | Couvert |
+| UAT-EAM-21 | SoD | `CorrIT` « libération par un tiers » ; `EamIT` « V270 » (auteur du planning figé refusé) | Couvert |
 | UAT-EAM-22 | Concurrence / idempotence | `CorrIT` « idempotence et concurrence » | Couvert |
-| UAT-EAM-23 | Responsive / accessibilité | P125 (390 px, aucun débordement) ; Gantt déplaçable au clavier ; `npm run design:check` sans défaut maintenance | Partiel : pas d'audit WCAG 2.2 AA outillé. |
-| UAT-EAM-24 | Cloud / On-Premise | Parcours sur site 111 à 126 | Non testé côté nuage : V250–V255 non déployées. |
+| UAT-EAM-23 | Responsive / accessibilité | P125 (390 px, aucun débordement) ; Gantt déplaçable au clavier ; P127 : audit axe-core (WCAG 2.0 / 2.1 / 2.2, A et AA) des 14 pages et onglets du module, 0 violation le 16/12/2026 après correction du contraste de `--muted-foreground` et des noms accessibles des boutons d'export | Couvert (contrôle automatique ; pas de test avec lecteur d'écran). |
+| UAT-EAM-24 | Cloud / On-Premise | Parcours 111 à 126 sur site ; les mêmes 16 parcours dans le nuage le 16/12/2026 : 17/18 au premier passage, l'échec (122, onglet changé en différé sous le dialogue) corrigé dans le test puis 4/4 | Couvert. |
 | UAT-EAM-25 | Non-régression | `npm test` 1297/1297 ; IT Java 42/42 ; `design:check`, `i18n:check`, `security:check`, `db:check-twins` ; CI de la PR #38 | Couvert localement ; CI à confirmer. |
 
-Bilan : 21 couverts (dont UAT-25 localement), 2 partiels, 2 non testés.
+Bilan : 23 couverts (dont UAT-25 localement), 1 partiel (UAT-18), 1 non testé (UAT-11).
 
 Les cibles de performance de NFR.yaml (p95 300 ms, etc.) n'ont pas été mesurées.
 
 ## Ce qui reste pour clore la recette
 
-1. Déployer V250–V255 dans le nuage (accord du propriétaire), puis rejouer les parcours en mode nuage (UAT-24).
-2. Audit d'accessibilité outillé (UAT-23).
-3. UAT-11 et UAT-18 dépendent des modules Production et Arrêts, hors de ce lot.
-4. Recette métier par le propriétaire.
+1. UAT-11 et UAT-18 dépendent des modules Production et Arrêts, hors de ce lot.
+2. Recette métier par le propriétaire.

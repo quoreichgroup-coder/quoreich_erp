@@ -1,15 +1,14 @@
 import { promises as fs } from "node:fs";
 import { test, expect, type Page } from "@playwright/test";
-import { identifiants, RUN, SUR_SITE, surveiller, verifierSocieteE2E } from "./outils";
+import { identifiants, RUN, surveiller, verifierSocieteE2E } from "./outils";
 
 /*
  * Maintenance V266 (module « en développement ») : identification d'un équipement par son code, comme le ferait une
  * douchette ou le lien d'une étiquette QR. Code inconnu et équipement non décrit sont expliqués ; le code saisi
  * (casse indifférente) et le lien ?code=… ouvrent la fiche ; la planche d'étiquettes QR se télécharge.
- * Parcours sur site seulement (V231–V269 ne sont pas déployées dans le nuage).
+ * Joué dans le nuage et sur site (V265–V270 déployées le 11/12/2026).
  */
 test.skip(!identifiants(), "identifiants du compte de test absents");
-test.skip(!SUR_SITE, "V231–V269 ne sont pas déployées dans le nuage : parcours sur site seulement");
 
 async function nouvelEquipement(page: Page, nom: string) {
   await page.goto("/inventory/transactions?tab=equipment");

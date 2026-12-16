@@ -1,13 +1,12 @@
 import { test, expect, type Page } from "@playwright/test";
-import { identifiants, RUN, SUR_SITE, surveiller, verifierSocieteE2E } from "./outils";
+import { identifiants, RUN, surveiller, verifierSocieteE2E } from "./outils";
 
 /*
  * Maintenance V267 / V269 (module « en développement ») : stratégie préventive à deux packages, plan qui la cite (cycles
  * copiés), puis section analytique imputée à un ordre et relue à la réouverture.
- * Parcours sur site seulement (V232–V269 ne sont pas déployées dans le nuage).
+ * Joué dans le nuage et sur site (V265–V270 déployées le 11/12/2026).
  */
 test.skip(!identifiants(), "identifiants du compte de test absents");
-test.skip(!SUR_SITE, "V232–V269 ne sont pas déployées dans le nuage : parcours sur site seulement");
 
 const toast = (page: Page, text: string | RegExp) => page.locator("[data-sonner-toast]").filter({ hasText: text });
 const AXE = "E2EMNT";
