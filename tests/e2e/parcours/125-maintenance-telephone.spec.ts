@@ -1,14 +1,13 @@
 import { test, expect, type Page } from "@playwright/test";
-import { identifiants, RUN, SUR_SITE, surveiller, verifierSocieteE2E } from "./outils";
+import { identifiants, RUN, surveiller, verifierSocieteE2E } from "./outils";
 
 /*
  * Maintenance (module « en développement ») à la largeur d'un téléphone (390 px) : aucune page ni aucun onglet ne
  * fait défiler la page horizontalement ; les tableaux larges défilent dans leur propre cadre (lecture seule). Puis le
  * travail de terrain au téléphone (UAT-EAM-03 et 14) : déclarer une anomalie, saisir les contrôles, joindre une photo.
- * Parcours sur site seulement (V231–V269 ne sont pas déployées dans le nuage).
+ * Joué dans le nuage et sur site (V265–V270 déployées le 11/12/2026).
  */
 test.skip(!identifiants(), "identifiants du compte de test absents");
-test.skip(!SUR_SITE, "V231–V269 ne sont pas déployées dans le nuage : parcours sur site seulement");
 
 const LARGEUR = 390;
 const PAGES = [

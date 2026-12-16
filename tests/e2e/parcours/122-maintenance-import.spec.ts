@@ -1,14 +1,13 @@
 import { test, expect, type Page } from "@playwright/test";
-import { identifiants, RUN, SUR_SITE, surveiller, verifierSocieteE2E } from "./outils";
+import { identifiants, RUN, surveiller, verifierSocieteE2E } from "./outils";
 
 /*
  * Maintenance V266 (module « en développement ») : import en masse des emplacements et des équipements.
  * Un import avec un équipement inconnu est refusé en entier (l'emplacement du même fichier n'est pas créé) ;
  * le même fichier corrigé crée les emplacements et décrit l'équipement.
- * Parcours sur site seulement (V231–V269 ne sont pas déployées dans le nuage).
+ * Joué dans le nuage et sur site (V265–V270 déployées le 11/12/2026).
  */
 test.skip(!identifiants(), "identifiants du compte de test absents");
-test.skip(!SUR_SITE, "V231–V269 ne sont pas déployées dans le nuage : parcours sur site seulement");
 
 const toast = (page: Page, text: string | RegExp) => page.locator("[data-sonner-toast]").filter({ hasText: text });
 const csv = (name: string, lines: string[]) => ({ name, mimeType: "text/csv", buffer: Buffer.from(lines.join("\r\n"), "utf-8") });
@@ -55,6 +54,10 @@ test("maintenance : import des emplacements et des équipements, tout ou rien", 
   await expect(dialog.getByRole("alert")).toContainText("rien n'a été enregistré");
   await dialog.getByRole("button", { name: "Annuler" }).click();
   await page.getByRole("tab", { name: "Emplacements fonctionnels" }).click();
+  // Le changement d'onglet passe par l'URL et peut s'appliquer en différé : attendre qu'il soit visible, sinon
+  // « Importer » ouvrirait le dialogue de l'onglet Équipements, démonté (et refermé) quand l'onglet change.
+  await expect(page.getByRole("tab", { name: "Emplacements fonctionnels" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tabpanel", { name: "Emplacements fonctionnels" })).toBeVisible();
   await expect(page.locator("tr").filter({ hasText: site })).toHaveCount(0);
 
   obs.etape("import corrigé");

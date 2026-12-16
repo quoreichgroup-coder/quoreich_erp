@@ -7,7 +7,7 @@ import { ORDER_STATUS_LABEL, maintenanceKpis, overdueOrders } from "@/lib/mainte
 
 export default function Maintenance() {
   return <MaintenancePage title="Maintenance"
-    description="Module en développement : maintenance corrective des équipements enregistrés dans Stocks. La maintenance préventive, les arrêts et les coûts viendront dans les tranches suivantes."
+    description="Module en développement : maintenance corrective et préventive des équipements enregistrés dans Stocks, planification, arrêts planifiés, coûts et indicateurs."
     actions={<Button asChild><Link to="/maintenance/transactions">Ouvrir les transactions</Link></Button>}>
     {({ tenantId, setup }) => <Dashboard tenantId={tenantId} today={setup.today} />}
   </MaintenancePage>;

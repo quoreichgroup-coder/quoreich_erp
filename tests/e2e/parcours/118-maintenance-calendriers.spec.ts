@@ -1,13 +1,12 @@
 import { test, expect, type Page } from "@playwright/test";
-import { identifiants, RUN, SUR_SITE, surveiller, verifierSocieteE2E } from "./outils";
+import { identifiants, RUN, surveiller, verifierSocieteE2E } from "./outils";
 
 /*
  * Maintenance V268 (module « en développement ») : calendrier industriel (lundi à samedi, jour chômé daté) rattaché à un
  * poste de travail ; la capacité d'une semaine affichée en planification en tient compte (5 jours × 8 h × 1 personne).
- * Parcours sur site seulement (V268 n'est pas déployée dans le nuage).
+ * Joué dans le nuage et sur site (V265–V270 déployées le 11/12/2026).
  */
 test.skip(!identifiants(), "identifiants du compte de test absents");
-test.skip(!SUR_SITE, "V268 n'est pas déployée dans le nuage : parcours sur site seulement");
 
 const toast = (page: Page, text: string | RegExp) => page.locator("[data-sonner-toast]").filter({ hasText: text });
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;

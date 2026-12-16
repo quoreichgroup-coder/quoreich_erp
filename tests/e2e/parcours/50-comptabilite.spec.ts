@@ -213,7 +213,7 @@ test("plan comptable : import guidé, correction, validation, export", async ({ 
 
   obs.etape("export du plan");
   await page.goto("/journal/master-data");
-  const [telechargement] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Exporter le plan (CSV)" }).click()]);
+  const [telechargement] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Exporter le plan en CSV" }).click()]);
   const contenu = await (await import("node:fs/promises")).readFile(await telechargement.path(), "utf-8");
   expect(contenu).toContain(`${base}1;Petit outillage E2E;Charges;${base};non`);
 

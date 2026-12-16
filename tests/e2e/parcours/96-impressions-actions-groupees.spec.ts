@@ -99,7 +99,7 @@ test("impression des pièces et actions groupées dans les modules", async ({ pa
 
   obs.etape("listes : export PDF à côté d'Excel et CSV");
   await page.goto("/treasury/transactions");
-  expect(await signature(await telecharger(page, page.getByRole("button", { name: "Exporter les mouvements (PDF)" }), /\.pdf$/))).toBe("%PDF");
+  expect(await signature(await telecharger(page, page.getByRole("button", { name: "Exporter les mouvements en PDF" }), /\.pdf$/))).toBe("%PDF");
 
   await obs.joindre(testInfo);
   expect(obs.inattendus(), JSON.stringify(obs.inattendus(), null, 1)).toEqual([]);

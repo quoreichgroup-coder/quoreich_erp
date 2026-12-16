@@ -1,15 +1,14 @@
 import { test, expect, type Page } from "@playwright/test";
 import { readFile } from "node:fs/promises";
-import { identifiants, RUN, SUR_SITE, surveiller, verifierSocieteE2E } from "./outils";
+import { identifiants, RUN, surveiller, verifierSocieteE2E } from "./outils";
 
 /*
  * Maintenance (module « en développement ») : actions groupées sur la liste des ordres de travail. Deux ordres en
  * brouillon sont sélectionnés ; la libération groupée n'est pas proposée à leur auteur (deuxième personne) ; la
  * sélection s'exporte, puis les deux ordres sont annulés avec un seul motif.
- * Parcours sur site seulement (V231–V269 ne sont pas déployées dans le nuage).
+ * Joué dans le nuage et sur site (V265–V270 déployées le 11/12/2026).
  */
 test.skip(!identifiants(), "identifiants du compte de test absents");
-test.skip(!SUR_SITE, "V231–V269 ne sont pas déployées dans le nuage : parcours sur site seulement");
 
 const toast = (page: Page, text: string | RegExp) => page.locator("[data-sonner-toast]").filter({ hasText: text });
 
