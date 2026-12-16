@@ -10,8 +10,9 @@ import { downloadDocumentPreview } from "../fixtures/document-preview";
  */
 test.skip(!identifiants(), "identifiants du compte de test absents");
 
-async function telecharger(page: Page, bouton: Locator, extension: RegExp) {
-  if (extension.source.includes("pdf")) {
+// Une pièce s'imprime par l'aperçu PDF ; un export de liste (exportTable, ExportButtons) se télécharge directement.
+async function telecharger(page: Page, bouton: Locator, extension: RegExp, apercu = true) {
+  if (apercu && extension.source.includes("pdf")) {
     const f = await downloadDocumentPreview(page, bouton);
     expect(f.suggestedFilename()).toMatch(extension);
     return f;
@@ -71,7 +72,7 @@ test("impression des pièces et actions groupées dans les modules", async ({ pa
   await toutes.check();
   const barreAP = page.getByTestId("bulk-bar-ap");
   await expect(barreAP).toBeVisible();
-  expect(await signature(await telecharger(page, barreAP.getByRole("button", { name: "PDF", exact: true }), /\.pdf$/))).toBe("%PDF");
+  expect(await signature(await telecharger(page, barreAP.getByRole("button", { name: "PDF", exact: true }), /\.pdf$/, false))).toBe("%PDF");
 
   obs.etape("grand livre : brouillard des écritures sélectionnées");
   await page.goto("/journal/transactions");
@@ -81,7 +82,9 @@ test("impression des pièces et actions groupées dans les modules", async ({ pa
   if (await ecritures.count() > 1) await ecritures.nth(1).getByRole("checkbox").check();
   const brouillard = page.getByTestId("gl-bulk-print");
   expect(await signature(await telecharger(page, brouillard.getByRole("button", { name: "Aperçu et impression" }), /^brouillard-.*\.pdf$/))).toBe("%PDF");
-  expect(await signature(await telecharger(page, brouillard.getByRole("button", { name: "Excel" }), /^brouillard-.*\.xlsx$/))).toBe("PK\u0003\u0004");
+  // L'Excel est dans le menu « Exporter » à côté de l'aperçu (DocumentExportActions).
+  await brouillard.getByRole("button", { name: "Exporter" }).click();
+  expect(await signature(await telecharger(page, page.getByTestId("btn-document-xlsx"), /^brouillard-.*\.xlsx$/))).toBe("PK\u0003\u0004");
 
   obs.etape("stocks : bon de mouvements de la sélection");
   await page.goto("/inventory/transactions");
@@ -99,7 +102,7 @@ test("impression des pièces et actions groupées dans les modules", async ({ pa
 
   obs.etape("listes : export PDF à côté d'Excel et CSV");
   await page.goto("/treasury/transactions");
-  expect(await signature(await telecharger(page, page.getByRole("button", { name: "Exporter les mouvements en PDF" }), /\.pdf$/))).toBe("%PDF");
+  expect(await signature(await telecharger(page, page.getByRole("button", { name: "Exporter les mouvements en PDF" }), /\.pdf$/, false))).toBe("%PDF");
 
   await obs.joindre(testInfo);
   expect(obs.inattendus(), JSON.stringify(obs.inattendus(), null, 1)).toEqual([]);
