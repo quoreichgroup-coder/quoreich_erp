@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "270";
+  private static final String DERNIERE_MIGRATION = "325";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -1136,6 +1136,8 @@ class SchemaMigrationIT {
   /** V19 — contrôle analytique à la comptabilisation et gardes des imputations. */
   private static final Set<String> DECLENCHEURS_AJOUTES =
       Set.of(
+          // V325 — une commande ne cite plus une ligne de demande annulée ou rejetée.
+          "po_lines/trg_po_line_requisition_status",
           // V266–V269 (ex-V231–V234) — maintenance : équipement actif, contrôles finaux, appels du préventif, clôture financière, pièces jointes.
           "document_attachments/trg_eam_attachment_guard", "eam_confirmations/trg_eam_closed_confirmations", "eam_confirmations/trg_eam_final_requires_checks", "eam_notifications/trg_eam_notification_active_equipment", "eam_work_order_issues/trg_eam_closed_issues", "eam_work_order_materials/trg_eam_closed_materials", "eam_work_order_services/trg_eam_closed_services", "eam_work_orders/trg_eam_call_follow_order", "eam_work_orders/trg_eam_guard_financial_close", "eam_work_orders/trg_eam_order_active_equipment",
           // V210-V220: payroll MVP objects reviewed against the additive migrations.
