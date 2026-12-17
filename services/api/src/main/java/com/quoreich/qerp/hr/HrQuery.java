@@ -605,6 +605,42 @@ public class HrQuery {
         input.get("treasury_account_id"),input.get("reference"));
   }
 
+  @Transactional(readOnly = true)
+  public Object exitSettings() {
+    return jsonResult("SELECT public.get_hr_exit_settings()::text");
+  }
+
+  @Transactional
+  public Object saveExitSettings(Map<String, Object> input) {
+    return jsonResult("SELECT public.set_hr_exit_settings(?::jsonb)::text", JSON.writeValueAsString(input));
+  }
+
+  @Transactional
+  public Object confirmExitSettings() {
+    return jsonResult("SELECT public.confirm_hr_exit_settings()::text");
+  }
+
+  @Transactional(readOnly = true)
+  public Object exitSettlementPreview(UUID runId, UUID employeeId) {
+    return jsonResult("SELECT public.hr_exit_settlement_preview(?,?)::text", employeeId, runId);
+  }
+
+  @Transactional
+  public UUID prepareExitSettlement(UUID runId, Map<String, Object> input) {
+    return jdbc.queryForObject("SELECT public.prepare_hr_exit_settlement(?::uuid,?,?::numeric,?)", UUID.class,
+        input.get("employee_id"), runId, input.get("severance_amount"), input.get("reason"));
+  }
+
+  @Transactional
+  public UUID cancelExitSettlement(UUID id, String reason) {
+    return jdbc.queryForObject("SELECT public.cancel_hr_exit_settlement(?,?)", UUID.class, id, reason);
+  }
+
+  @Transactional(readOnly = true)
+  public Object exitSettlements(UUID runId) {
+    return jsonResult("SELECT public.list_hr_exit_settlements(?::uuid)::text", runId);
+  }
+
   @Transactional
   public Object setPayrollSalaryAdvanceLimit(Object maxPctOfBase) {
     return jsonResult("SELECT public.set_payroll_salary_advance_limit(?::numeric)::text", maxPctOfBase);

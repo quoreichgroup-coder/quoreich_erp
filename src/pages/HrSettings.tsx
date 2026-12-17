@@ -11,6 +11,7 @@ import { HrMovementSettingsCard } from "@/components/HrMovementSettingsCard";
 import { HrPayrollComponentsCard } from "@/components/HrPayrollComponentsCard";
 import { PayrollTemplatesPanel } from "@/components/PayrollTemplatesPanel";
 import { PayrollSalaryAdvanceSettingsCard } from "@/components/PayrollSalaryAdvanceSettingsCard";
+import { HrExitSettingsCard } from "@/components/HrExitSettingsCard";
 import { HrEmployeeNumberSettingsCard } from "@/components/HrEmployeeNumberSettingsCard";
 import { useMyHrRoles } from "@/hooks/use-hr-data";
 import { useMyAccess } from "@/hooks/use-my-access";
@@ -27,6 +28,7 @@ export default function HrSettings() {
     { id: "payroll", label: "Règles de paie", icon: Settings2 },
     { id: "components", label: "Rubriques", icon: Coins },
     { id: "salary-advances", label: "Avances sur salaire", icon: Coins },
+    { id: "exit", label: "Sortie des salariés", icon: UsersRound },
     { id: "posting", label: "Comptabilisation", icon: Coins },
     { id: "contracts", label: "Contrats et échéances", icon: UsersRound },
     { id: "numbering", label: "Matricules", icon: BadgeCheck },
@@ -55,6 +57,7 @@ export default function HrSettings() {
         {activeTab === "payroll" && <><PayrollRuleVersionsPanel /><PayrollSettingsCard /></>}
         {activeTab === "components" && <><HrPayrollComponentsCard /><PayrollTemplatesPanel /></>}
         {activeTab === "salary-advances" && <PayrollSalaryAdvanceSettingsCard />}
+        {activeTab === "exit" && <HrExitSettingsCard />}
         {activeTab === "posting" && <ModulePostingSettings modules={["PAY"]} extra={
           <p className="text-xs text-muted-foreground">Un compte propre à une rubrique (prime, retenue…) se règle sur la rubrique, onglet « Rubriques » ; sinon le rôle ci-dessus s'applique.</p>} />}
         {activeTab === "contracts" && <HrContractSettingsCard />}
