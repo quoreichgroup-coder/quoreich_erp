@@ -1,0 +1,118 @@
+/*
+ * Reprise des dettes fournisseurs (V330, BL-PRC-11) : lots, factures reprises, reprise d'un fichier, annulation.
+ * Nuage = fonctions Supabase ; sur site = routes /api/v1/ap/opening-batches de l'API Java (même résultat).
+ */
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { apiGet, apiPost, isApiEnabled } from "@/api/client";
+import { useTenantId } from "@/hooks/use-tenant";
+import type { APOpeningRow } from "@/lib/ap-opening";
+
+const sb = supabase as any;
+const AP = "/api/v1/ap";
+
+export interface APOpeningBatch {
+  id: string;
+  batch_number: string;
+  cutoff_date: string;
+  file_name: string | null;
+  status: "imported" | "cancelled";
+  item_count: number;
+  total_amount: number;
+  outstanding: number;
+  created_at: string;
+  cancelled_at: string | null;
+  cancel_reason: string | null;
+}
+
+export interface APOpeningInvoice {
+  id: string;
+  invoice_number: string;
+  invoice_date: string;
+  due_date: string;
+  total: number;
+  amount_paid: number;
+  status: string;
+  opening_original_total: number | null;
+  supplier_name: string;
+}
+
+export interface APOpeningResult {
+  ok: boolean;
+  batch_id: string | null;
+  created: number;
+  skipped: number;
+  total?: number;
+  anomalies: { line: number; message: string }[];
+}
+
+export function useAPOpeningBatches() {
+  const { data: tenantId } = useTenantId();
+  return useQuery({
+    queryKey: ["ap-opening-batches", tenantId],
+    enabled: Boolean(tenantId),
+    retry: false,
+    queryFn: async (): Promise<APOpeningBatch[]> => {
+      if (isApiEnabled()) return apiGet<APOpeningBatch[]>(`${AP}/opening-batches`);
+      const { data, error } = await sb.from("ap_opening_batches").select("*").order("created_at", { ascending: false });
+      if (error) throw error;
+      const batches = (data || []) as Omit<APOpeningBatch, "outstanding">[];
+      if (!batches.length) return [];
+      const { data: inv, error: e2 } = await sb.from("ap_invoices").select("opening_batch_id, total, amount_paid")
+        .in("opening_batch_id", batches.map((b) => b.id));
+      if (e2) throw e2;
+      const open = new Map<string, number>();
+      for (const i of inv || []) open.set(i.opening_batch_id, (open.get(i.opening_batch_id) ?? 0) + Number(i.total) - Number(i.amount_paid));
+      return batches.map((b) => ({ ...b, outstanding: Math.round((open.get(b.id) ?? 0) * 100) / 100 }));
+    },
+  });
+}
+
+export function useAPOpeningBatchInvoices(batchId: string | null) {
+  return useQuery({
+    queryKey: ["ap-opening-batch-invoices", batchId],
+    enabled: Boolean(batchId),
+    retry: false,
+    queryFn: async (): Promise<APOpeningInvoice[]> => {
+      if (isApiEnabled()) return apiGet<APOpeningInvoice[]>(`${AP}/opening-batches/${batchId}/invoices`);
+      const { data, error } = await sb.from("ap_invoices")
+        .select("id, invoice_number, invoice_date, due_date, total, amount_paid, status, opening_original_total, suppliers(name)")
+        .eq("opening_batch_id", batchId).order("due_date");
+      if (error) throw error;
+      return (data || []).map((r: any) => ({ ...r, supplier_name: r.suppliers?.name ?? "" }))
+        .sort((a: APOpeningInvoice, b: APOpeningInvoice) => a.supplier_name.localeCompare(b.supplier_name, "fr"));
+    },
+  });
+}
+
+function invalidate(qc: ReturnType<typeof useQueryClient>) {
+  for (const key of ["ap-opening-batches", "ap-opening-batch-invoices", "ap-invoices", "ap-aging", "ap-payable-ledger"]) {
+    qc.invalidateQueries({ queryKey: [key] });
+  }
+}
+
+export function useImportAPOpening() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { cutoffDate: string; fileName: string; rows: APOpeningRow[] }): Promise<APOpeningResult> => {
+      if (isApiEnabled()) return apiPost<APOpeningResult>(`${AP}/opening-batches`, { cutoff_date: v.cutoffDate, file_name: v.fileName, rows: v.rows });
+      const { data, error } = await sb.rpc("import_ap_opening_balances", { _cutoff: v.cutoffDate, _file_name: v.fileName, _rows: v.rows });
+      if (error) throw error;
+      return data as APOpeningResult;
+    },
+    onSuccess: (r) => { if (r.ok && r.created > 0) invalidate(qc); },
+  });
+}
+
+export function useCancelAPOpeningBatch() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { batchId: string; reason: string }) => {
+      if (isApiEnabled()) return apiPost(`${AP}/opening-batches/${v.batchId}/cancellation`, { reason: v.reason });
+      const { data, error } = await sb.rpc("cancel_ap_opening_batch", { _batch_id: v.batchId, _reason: v.reason });
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: () => invalidate(qc),
+  });
+}

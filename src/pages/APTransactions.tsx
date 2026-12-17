@@ -6,6 +6,7 @@ import { DocumentDrawer } from "@/components/DocumentDrawer";
 import { BusinessProcessGuide } from "@/components/BusinessProcessGuide";
 import { InvoiceSupplierAdvances, SupplierAdvanceDialog, SupplierAdvancesList } from "@/components/SupplierAdvances";
 import { WithholdingSelect } from "@/components/Withholding";
+import { APOpeningBalances } from "@/components/APOpeningBalances";
 import { currencyChoices, useBaseCurrency, useExchangeRates } from "@/hooks/use-exchange-rates";
 import { exportToCSV } from "@/lib/csv-export";
 import { BulkBar, BulkButton, SelectAllHead, SelectCell, check, useBulkRun, useSelection, type Selection } from "@/components/BulkSelection";
@@ -807,7 +808,7 @@ function APTransactionsContent() {
   const [showCreateInvoice, setShowCreateInvoice] = useState(false);
   const [editInv, setEditInv] = useState<APInvoice | null>(null);
   const [searchParams, setSearchParams] = useSearchParams();
-  const TABS = ["invoices", "payments", "credit-notes", "approvals", "posting"];
+  const TABS = ["invoices", "payments", "credit-notes", "approvals", "opening", "posting"];
   const tab = TABS.includes(searchParams.get("tab") ?? "") ? searchParams.get("tab")! : "invoices";
   const { data: approvals = [] } = useAPInvoiceApprovals();
   const { data: myAccess } = useMyAccess();
@@ -868,6 +869,7 @@ function APTransactionsContent() {
           <TabsTrigger value="payments">Règlements</TabsTrigger>
           <TabsTrigger value="credit-notes">Avoirs</TabsTrigger>
           <TabsTrigger value="approvals">Approbations ({invoices.filter((i) => i.approval_status === "submitted").length})</TabsTrigger>
+          <TabsTrigger value="opening">Reprise des dettes</TabsTrigger>
           <TabsTrigger value="posting">Comptabilisation</TabsTrigger>
         </TabsList>
 
@@ -976,6 +978,10 @@ function APTransactionsContent() {
 
         <TabsContent value="approvals">
           <ApprovalsTab invoices={invoices} approvals={approvals} onOpenInvoice={openInvoice} onEdit={openEditInvoice} />
+        </TabsContent>
+
+        <TabsContent value="opening">
+          <APOpeningBalances />
         </TabsContent>
 
         <TabsContent value="posting" className="space-y-4">
