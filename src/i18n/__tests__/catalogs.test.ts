@@ -43,5 +43,8 @@ describe("catalogues (AC01)", () => {
     expect(isI18nReady("/settings", "?tab=languages")).toBe(true);
     expect(isI18nReady("/settings", "?tab=fiscal")).toBe(false);
     expect(isI18nReady("/sales/transactions")).toBe(false);
+    // Module RH / Paie : toute la route, tous onglets compris.
+    expect(isI18nReady("/hr/settings", "?tab=exit")).toBe(true);
+    expect(isI18nReady("/hr/payments")).toBe(true);
   });
 });

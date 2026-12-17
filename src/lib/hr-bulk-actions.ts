@@ -1,3 +1,4 @@
+import { tr } from "@/i18n";
 export type HrBulkActionOption = { value: string; label: string };
 export type HrBulkActionReference = {
   id: string;
@@ -19,22 +20,22 @@ export function parseBulkActionOptions(text: string) {
     const value = separator < 0 ? "" : rawLine.slice(0, separator).trim();
     const label = separator < 0 ? "" : rawLine.slice(separator + 1).trim();
     if (!value || !label) {
-      errors.push(`Ligne ${index + 1} : valeur et libellé sont obligatoires`);
+      errors.push(tr("hr:hr_bulk_actions.ligne_v_valeur_et_libelle_sont", { v: index + 1 }));
       continue;
     }
     const key = value.toLocaleLowerCase();
     if (values.has(key)) {
-      errors.push(`Ligne ${index + 1} : valeur déjà utilisée`);
+      errors.push(tr("hr:hr_bulk_actions.ligne_v_valeur_deja_utilisee", { v: index + 1 }));
       continue;
     }
     if (value.length > 120 || label.length > 120) {
-      errors.push(`Ligne ${index + 1} : valeur ou libellé supérieur à 120 caractères`);
+      errors.push(tr("hr:hr_bulk_actions.ligne_v_valeur_ou_libelle_superieur", { v: index + 1 }));
       continue;
     }
     values.add(key);
     options.push({ value, label });
   }
-  if (options.length > 200) errors.push("La limite de 200 valeurs est dépassée");
+  if (options.length > 200) errors.push(tr("hr:hr_bulk_actions.la_limite_de_200_valeurs_est"));
   return { options: options.length > 200 ? [] : options, errors };
 }
 

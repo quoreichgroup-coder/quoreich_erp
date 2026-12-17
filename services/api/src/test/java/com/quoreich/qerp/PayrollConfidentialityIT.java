@@ -123,6 +123,21 @@ class PayrollConfidentialityIT {
       .satisfies(e -> assertThat(((SQLException)e).getSQLState()).isEqualTo("42501"));
   }
 
+  /** V329 : la saisie de paie (hr.create_payroll_run) crée un brouillon par la fonction et par la table ; un autre droit ne suffit pas. */
+  @Test void payrollClerkCreatesADraftRunOthersCannot() throws Exception {
+    assertThat(sql(READER,"SELECT public.create_payroll_run('2031-07','2031-07-31')::text")).isNotBlank();
+    assertThat(sql(READER,"WITH i AS (INSERT INTO payroll_runs(tenant_id,period,pay_date,status) VALUES ('"
+        +PostgresFixture.ALPHA_TENANT+"','2031-09','2031-09-30','draft')) SELECT 'ok'")).isEqualTo("ok");
+    for (String q : new String[] {"SELECT public.create_payroll_run('2031-08','2031-08-31')::text",
+        "WITH i AS (INSERT INTO payroll_runs(tenant_id,period,pay_date,status) VALUES ('"+PostgresFixture.ALPHA_TENANT
+          +"','2031-08','2031-08-31','draft')) SELECT 'ok'"}) {
+      assertThatThrownBy(() -> sql(PAYMENT_ONLY,q)).isInstanceOf(SQLException.class)
+        .satisfies(e -> assertThat(((SQLException)e).getSQLState()).isEqualTo("42501"));
+    }
+    assertThat(PostgresFixture.countAsAdmin(DB,"SELECT count(*) FROM erp_system_role_permissions"
+        +" WHERE role_code='payroll_officer' AND permission_code='hr.payroll_payment'")).isEqualTo(1);
+  }
+
   @Test void readerRetainsRunMetadataButNoMoneyThroughRest() throws Exception {
     mvc.perform(get("/api/v1/hr/payroll/runs").with(jwt().jwt(b->b.subject(READER))))
       .andExpect(status().isOk()).andExpect(jsonPath("$[0].period").value("2026-12"))

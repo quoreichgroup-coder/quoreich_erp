@@ -4,6 +4,7 @@ import { apiGet, apiPost, isApiEnabled } from "@/api/client";
 import { useTenantId } from "@/hooks/use-tenant";
 import type { PayrollPreparation, PayrollVariableInput, PayrollVariableBatchResult } from "@/lib/payroll-preparation";
 
+import { tr } from "@/i18n";
 async function rpc<T>(name: string, args: Record<string, unknown>): Promise<T> {
   const { data, error } = await supabase.rpc(name as never, args as never);
   if (error) throw error;
@@ -22,7 +23,7 @@ function useVariableBatch(confirm: boolean) {
   const qc = useQueryClient();
   return useMutation({ retry: false,
     mutationFn: ({ runId, rows }: { runId: string; rows: PayrollVariableInput[] }) => {
-      if (!tenantId) throw new Error("Aucune société active.");
+      if (!tenantId) throw new Error(tr("hr:use_payroll_preparation.aucune_societe_active"));
       return isApiEnabled()
         ? apiPost<PayrollVariableBatchResult>(`/api/v1/hr/payroll/runs/${encodeURIComponent(runId)}/variables/${confirm ? "batch" : "preview"}`, { rows })
         : rpc<PayrollVariableBatchResult>("prepare_payroll_variables", { _run: runId, _rows: rows, _confirm: confirm });

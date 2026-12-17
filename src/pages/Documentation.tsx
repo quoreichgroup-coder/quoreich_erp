@@ -129,15 +129,14 @@ const tocData: TocItem[] = [
     ]
   },
   {
-    id: "stocks", title: "Stocks", level: 1, children: [
-      { id: "stock-articles", title: "Articles et catalogue", level: 2 },
-      { id: "stock-import", title: "Import des articles", level: 2 },
-      { id: "stock-mouvements", title: "Mouvements et ajustements", level: 2 },
-      { id: "stock-inventaires", title: "Inventaires physiques", level: 2 },
-      { id: "stock-reappro", title: "Réapprovisionnement", level: 2 },
-      { id: "stock-equipements", title: "Équipements", level: 2 },
-      { id: "stock-prix", title: "Articles dans les pièces", level: 2 },
-      { id: "stock-parametres", title: "Comptabilisation et paramètres", level: 2 },
+    id: "rh-paie", title: "RH et paie", level: 1, children: [
+      { id: "rh-roles", title: "Rôles et droits", level: 2 },
+      { id: "rh-parametres", title: "Paramétrer la société", level: 2 },
+      { id: "rh-salaries", title: "Salariés et mouvements", level: 2 },
+      { id: "rh-conges", title: "Congés et absences", level: 2 },
+      { id: "rh-cycle", title: "Cycle de paie", level: 2 },
+      { id: "rh-paiement", title: "Paiement des salaires", level: 2 },
+      { id: "rh-sortie", title: "Sortie d'un salarié", level: 2 },
     ]
   },
   {
@@ -745,7 +744,83 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
     )
   },
   {
-    id: "gestion-risques", title: "13. Gestion des Risques",
+    id: "rh-paie", title: "13. RH et paie",
+    content: (
+      <div className="space-y-6">
+        <SubPageTable routes={[
+          { path: "/hr", name: "Tableau de bord", desc: "Effectif, masse salariale, cycles à traiter, alertes" },
+          { path: "/hr/transactions", name: "Saisie de paie", desc: "Créer un cycle de paie et suivre les cycles en cours" },
+          { path: "/hr/payroll", name: "Cycles de paie", desc: "Liste des cycles, filtres, export, ouverture d'un cycle" },
+          { path: "/hr/time", name: "Temps et absences", desc: "Congés, absences, heures supplémentaires, soldes, jours fériés" },
+          { path: "/hr/payments", name: "Paiement des salaires", desc: "Lots de paiement, fichier bancaire, retours, avances" },
+          { path: "/hr/employees", name: "Données de base", desc: "Salariés, import, mouvements, contrats" },
+          { path: "/hr/reporting", name: "Rapports", desc: "Registre de paie, paie par département, exports" },
+          { path: "/hr/control", name: "Contrôle", desc: "Équilibre des écritures de paie" },
+          { path: "/hr/me", name: "Mon espace RH", desc: "Le salarié demande ses congés et voit ses soldes" },
+          { path: "/hr/settings", name: "Paramètres", desc: "Règles de paie, rubriques, sorties, comptabilisation, référentiels" },
+        ]} />
+        <p className="text-muted-foreground">Aucun taux légal n'est préenregistré : cotisations, tranches d'impôt, jours fériés et indemnités de sortie sont saisis par la société avec leur source officielle, puis validés par une autre personne. Sans validation, aucun calcul n'est possible. Guide complet : <code>docs/guides/guide-utilisateur-rh-paie.md</code> (anglais : <code>user-guide-hr-payroll.en.md</code>).</p>
+        <div id="rh-roles">
+          <h3 className="text-lg font-semibold mb-2">13.1 Rôles et droits</h3>
+          <ul className="list-disc list-inside text-muted-foreground space-y-1 ml-2">
+            <li><strong className="text-foreground">Gestionnaire RH</strong> : salariés, mouvements, congés, création d'un cycle. Ne voit pas les montants.</li>
+            <li><strong className="text-foreground">Approbateur RH</strong> : approuve mouvements, congés, cycles et lots de paiement.</li>
+            <li><strong className="text-foreground">Gestionnaire de paie</strong> : exécute la paie, gère rémunérations et banques, prépare les lots de paiement.</li>
+            <li><strong className="text-foreground">Auditeur RH</strong> : consulte tout, sans rien modifier. <strong className="text-foreground">Administrateur RH</strong> : tous les droits RH.</li>
+            <li>Séparation des tâches : l'auteur d'un cycle, d'une variable, d'un mouvement, d'un congé ou d'une règle ne peut pas l'approuver.</li>
+            <li>Les droits se donnent dans Paramètres → Rôles et autorisations ; un rôle sur mesure se construit à partir du catalogue.</li>
+          </ul>
+        </div>
+        <div id="rh-parametres">
+          <h3 className="text-lg font-semibold mb-2">13.2 Paramétrer la société</h3>
+          <ul className="list-disc list-inside text-muted-foreground space-y-1 ml-2">
+            <li>Référentiels et mouvements : types de contrat, services, postes, catégories, types et motifs de mouvement.</li>
+            <li>Règles de paie : pays, devise, cotisations et plafonds, tranches d'impôt, prorata, date d'effet, source ; puis « Confirmer les barèmes » par une autre personne.</li>
+            <li>Rubriques : gains, retenues, charges employeur ; montant fixe, % d'une base, quantité × taux, barème ou formule (bouton « Tester la formule »).</li>
+            <li>Comptabilisation : comptes de salaires, charges, rémunérations dues, organismes sociaux, impôt. Un compte manquant bloque la comptabilisation.</li>
+            <li>Matricules, avances sur salaire, contrats et échéances, règles de sortie : chacun dans son onglet.</li>
+          </ul>
+        </div>
+        <div id="rh-salaries">
+          <h3 className="text-lg font-semibold mb-2">13.3 Salariés et mouvements</h3>
+          <p className="text-muted-foreground">Créez le salarié (contrat, service, poste, devise, salaire, mode de règlement) ou importez un fichier : l'import est simulé et les erreurs sont listées avant confirmation. Tout changement (salaire, poste, suspension, départ) passe par un mouvement daté, soumis puis approuvé par une autre personne. La paie d'un mois utilise l'état valable ce mois-là.</p>
+        </div>
+        <div id="rh-conges">
+          <h3 className="text-lg font-semibold mb-2">13.4 Congés et absences</h3>
+          <ul className="list-disc list-inside text-muted-foreground space-y-1 ml-2">
+            <li>Créez les types (jour ou heure, ouvrés ou calendaires, solde, acquisition mensuelle, rubrique de paie, libre-service, mode d'approbation) et les jours fériés.</li>
+            <li>Le salarié demande dans « Mon espace RH » ; les RH peuvent saisir pour lui. Une demande porte sur un seul mois.</li>
+            <li>Soldes : « Acquérir les congés du mois » et « Ajuster le solde » avec un motif.</li>
+            <li>Dans le cycle, « Reprendre les temps approuvés » fait passer les demandes approuvées en paie.</li>
+          </ul>
+        </div>
+        <div id="rh-cycle">
+          <h3 className="text-lg font-semibold mb-2">13.5 Cycle de paie</h3>
+          <ul className="list-disc list-inside text-muted-foreground space-y-1 ml-2">
+            <li>Nouveau cycle (période, date de paie), puis reprise des temps et saisie des variables du mois ; chaque variable est approuvée par une autre personne.</li>
+            <li>« Générer les lignes » calcule chaque salarié actif ; contrôlez les lignes, le bulletin PDF et l'aperçu de l'écriture (débit = crédit).</li>
+            <li>Le précontrôle est obligatoire ; il bloque si une donnée a changé depuis le calcul.</li>
+            <li>Approbation par une autre personne, puis comptabilisation au journal de paie. Une erreur se corrige par contrepassation ou par un cycle de régularisation.</li>
+          </ul>
+        </div>
+        <div id="rh-paiement">
+          <h3 className="text-lg font-semibold mb-2">13.6 Paiement des salaires</h3>
+          <ul className="list-disc list-inside text-muted-foreground space-y-1 ml-2">
+            <li>Une fois : décrivez le format de fichier de votre banque (colonnes, séparateur, encodage, dates, décimales).</li>
+            <li>Préparez le lot (cycle comptabilisé, mode de règlement, compte payeur), faites-le approuver, générez le fichier, puis saisissez les retours de la banque (payé / rejeté).</li>
+            <li>Un règlement confirmé passe l'écriture et la trésorerie ; une ligne rejetée reste due et se paie dans un nouveau lot.</li>
+            <li>Avances : demande, approbation, paiement, puis « Proposer la retenue » dans un cycle brouillon.</li>
+          </ul>
+        </div>
+        <div id="rh-sortie">
+          <h3 className="text-lg font-semibold mb-2">13.7 Sortie d'un salarié</h3>
+          <p className="text-muted-foreground">Paramétrez une fois les règles de sortie (indemnité de congés non pris, jours par mois, indemnité de départ par tranches d'ancienneté, motifs, source) et faites-les valider par une autre personne. Au départ : mouvement approuvé, puis panneau « Solde de tout compte » dans le cycle du dernier mois ; les montants deviennent des variables à approuver, puis le cycle suit son circuit normal.</p>
+        </div>
+      </div>
+    )
+  },
+  {
+    id: "gestion-risques", title: "14. Gestion des Risques",
     content: (
       <div className="space-y-6">
         <SubPageTable routes={[
@@ -781,7 +856,7 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
     )
   },
   {
-    id: "conformite-audit", title: "14. Conformité & Audit Interne",
+    id: "conformite-audit", title: "15. Conformité & Audit Interne",
     content: (
       <div className="space-y-6">
         <SubPageTable routes={[
@@ -811,7 +886,7 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
     )
   },
   {
-    id: "centre-de-reporting", title: "15. Centre de Reporting",
+    id: "centre-de-reporting", title: "16. Centre de Reporting",
     content: (
       <div className="space-y-6">
         <p className="text-muted-foreground">Accès : <code className="bg-muted px-1.5 py-0.5 rounded text-xs font-mono">/reports</code></p>
@@ -833,7 +908,7 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
     )
   },
   {
-    id: "administration", title: "16. Administration",
+    id: "administration", title: "17. Administration",
     content: (
       <div className="space-y-6">
         <p className="text-muted-foreground">Accès : <code className="bg-muted px-1.5 py-0.5 rounded text-xs font-mono">/settings</code></p>
@@ -872,7 +947,7 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
     )
   },
   {
-    id: "module-manager", title: "17. Gestionnaire de Modules",
+    id: "module-manager", title: "18. Gestionnaire de Modules",
     content: (
       <div className="space-y-6">
         <p className="text-muted-foreground">Accès : <code className="bg-muted px-1.5 py-0.5 rounded text-xs font-mono">/admin/modules</code></p>
@@ -916,7 +991,7 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
     )
   },
   {
-    id: "faq", title: "18. FAQ",
+    id: "faq", title: "19. FAQ",
     content: (
       <div className="space-y-4">
         {[
