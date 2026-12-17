@@ -174,6 +174,108 @@ stratégies de rangement et de prélèvement viennent après.
 4. **Lots et numéros de série** : dans le MVP (pièces de rechange sérialisées pour la maintenance) ou après ?
 5. **Unités de conversion** : dans le MVP ?
 
+## 6 bis. Recherche SAP (17/12/2026) et recommandations
+
+Recherche menée à la demande du propriétaire sur la documentation SAP (SAP Help, SAP Learning, articles de la
+base de connaissances SAP, communauté SAP). Une partie de l'aide SAP citée date des versions 4.6C à ECC 6 ; les
+principes sont restés les mêmes en S/4HANA, mais les noms d'écrans peuvent différer.
+
+### Numérotation (décisions 1 et 2)
+
+- **Pièces comptables** : une plage de numéros par type de pièce et par société, **par exercice** ou valable
+  pour tous les exercices (année « 9999 ») ; au changement d'exercice la numérotation repart du bas de
+  l'intervalle. [Aide SAP — validité de l'intervalle](https://help.sap.com/saphelp_46c/helpdata/en/96/8b3d5e43ce11d189ee0000e81ddfac/content.htm)
+- **Pièces de stock** (documents article) : identifiées par **numéro + exercice** ; plages par groupe
+  d'opérations (réceptions, sorties et transferts, inventaire), pas par type de mouvement.
+  [SAP Learning — documents article](https://learning.sap.com/courses/cross-functional-customizing-in-sap-s-4hana-materials-management/adjusting-settings-for-material-and-accounting-documents)
+- **Articles** : une plage **interne** (attribuée par le système, numérique) et une plage **externe** (saisie,
+  alphanumérique possible) par type d'article. [Communauté SAP — plages d'articles](https://community.sap.com/t5/enterprise-resource-planning-blog-posts-by-members/material-number-ranges-mmnr/ba-p/13415700)
+- **Équipements** : plage interne et externe **par catégorie d'équipement** ; SAP recommande l'attribution
+  interne. [Aide SAP — numérotation des équipements](https://help.sap.com/saphelp_46c/helpdata/en/72/69ec6eb435d1118b3f0060b03ca329/content.htm)
+- SAP ne met **pas de préfixe en lettres** : le type de pièce et la plage portent le sens (par exemple les
+  commandes dans une plage dédiée).
+
+**Recommandation.** Registre unique (5.1) avec, comme SAP, une série par type de pièce, par société, annuelle
+ou permanente, attribuée par la base sans trou, et pour les articles et équipements le choix **interne
+(automatique) ou externe (saisi, contrôlé par un format)** par catégorie. Préfixes lisibles **conservés et
+paramétrables** (les utilisateurs francophones lisent `BC-2026-00012` plus facilement qu'un numéro nu) ; par
+défaut, les préfixes français pour les nouvelles pièces, les numéros déjà émis inchangés.
+
+### Postes techniques (décision 3)
+
+- La codification est pilotée par un **indicateur de structure** : un **masque d'édition** (au plus 40
+  caractères ; N = chiffre, A = lettre, X = les deux ; séparateurs `-` `.` `/` `_` `=` `+` `;` `:`) et des
+  **niveaux de hiérarchie** qui disent où chaque niveau se termine dans le code. Le poste supérieur est
+  **déduit du code**. Une société peut avoir **plusieurs** indicateurs de structure.
+  [Aide SAP — indicateur de structure](https://help.sap.com/saphelp_46C/helpdata/EN/01/d543a54ab311d189740000e8322d00/content.htm),
+  [SAP Learning — structurer les postes techniques](https://learning.sap.com/courses/managing-technical-objects-in-sap-s-4hana-asset-management/structuring-functional-locations)
+- **Le masque ne peut plus être modifié** dès qu'un poste technique l'utilise.
+- Retour d'expérience SAP : prévoir le masque complet jusqu'au dernier niveau pour pouvoir étendre la
+  hiérarchie sans casser la cohérence des codes.
+  [Communauté SAP — leçons sur la hiérarchie des postes techniques](https://blogs.sap.com/2021/09/19/lessons-learned-from-eam-enterprise-structure-and-master-data-functional-location-hierarchy/)
+
+**Recommandation.** Reprendre ce modèle tel quel : **plusieurs structures par société** (par exemple une par
+type de site), chacune avec son masque N / A / X et ses niveaux nommés ; masque **figé dès le premier usage** ;
+parent proposé à partir du code. L'exemple Site 4 / Zone 3 / Ligne 3 / Poste 3 devient une **proposition à
+l'écran**, pas une valeur imposée.
+
+### Emplacements (ordre des lots)
+
+- En entrepôt SAP (EWM), un emplacement appartient à un **type de magasin** (et à une section). Son nom est
+  défini par un **modèle** (N chiffre, A lettre, C constante) et une **structure** qui découpe les parties
+  variables (allée, pile, niveau, subdivision, profondeur) ; les emplacements sont **générés en masse** à
+  partir du modèle (valeur de début, de fin, pas) ; le nom est unique dans l'entrepôt.
+  [SAP Learning — création des emplacements](https://learning.sap.com/courses/basic-customizing-in-sap-s-4hana-ewm/creating-storage-bins),
+  [Aide SAP — emplacement](https://help.sap.com/doc/9f3cbf53d25ab64ce10000000a174cb4/3.6/en-US/fa8abd534f22b44ce10000000a174cb4.html)
+- Le stock porte aussi un **type de stock** : libre, en contrôle qualité, bloqué ; passer de l'un à l'autre
+  est un mouvement à part entière.
+
+**Recommandation.** Emplacements avec **modèle de code et génération en masse** (allée 01 à 20, niveau 1 à 4…),
+emplacement porté par chaque mouvement, et le **type de stock** (libre / contrôle / bloqué) ajouté avec les
+lots.
+
+### Lots et numéros de série (décision 4)
+
+- Lot : activé **article par article** ; le **niveau de lot** dit où le numéro est unique (dépôt, article,
+  société), le niveau le plus courant étant l'article ; changement de niveau irréversible vers le haut.
+  Date de péremption (DLC / DLUO) calculée à la réception à partir de la durée de conservation de l'article,
+  sélection des lots par date de péremption à la sortie.
+  [Aide SAP — numérotation des lots](https://help.sap.com/saphelp_470/helpdata/en/25/2838bf4f7811d18a150000e816ae6e/content.htm),
+  [Aide SAP — péremption](https://help.sap.com/saphelp_erp60_sp/helpdata/en/c7/63bd534f22b44ce10000000a174cb4/content.htm)
+- Numéro de série : un **profil de n° de série** par article ; pour chaque opération (commande, mouvements de
+  stock, livraison, retour) la saisie est **facultative, obligatoire ou automatique** ; un article sérialisé
+  peut devenir **équipement** (le n° de série + l'article identifient l'équipement en maintenance).
+  [Aide SAP — profil de numéro de série](https://help.sap.com/saphelp_46C/helpdata/EN/3c/abc171413911d1893d0000e8323c4f/content.htm),
+  [SAP Learning — numéros de série en maintenance](https://learning.sap.com/courses/managing-technical-objects-in-sap-s-4hana-asset-management/working-with-serial-numbers)
+
+**Recommandation.** **Dans le MVP**, pour deux raisons propres à QERP : la maintenance (pièces de rechange
+sérialisées qui deviennent des équipements installés sur un poste technique) et l'international (lots et
+péremption à la réception des marchandises importées). Périmètre : suivi par article (aucun / lot / série),
+lot unique par article, péremption facultative, profil de série avec saisie obligatoire ou facultative par
+opération ; la sélection automatique FEFO vient ensuite.
+
+### Unités de conversion (décision 5)
+
+- Le stock est **toujours tenu dans l'unité de base** ; toute autre unité est une **unité alternative** avec un
+  facteur (numérateur / dénominateur) ; l'**unité de commande** de l'article est proposée à l'achat ; un
+  changement de facteur ne modifie ni les articles déjà créés ni les commandes passées.
+  [Aide SAP — unités de mesure](https://help.sap.com/saphelp_me60/helpdata/en/a0/7cbd534f22b44ce10000000a174cb4/content.htm),
+  [Aide SAP — saisie des unités alternatives](https://help.sap.com/saphelp_46c/helpdata/en/c6/8b3756987e11d194f600a0c930e0da/content.htm)
+
+**Recommandation.** **Dans le MVP** : peu de code (facteurs par article, conversion à la saisie, stock
+inchangé en unité de base), bénéfice immédiat pour les achats en carton ou en sac. Le facteur est **figé sur
+chaque ligne** au moment de la saisie, comme SAP.
+
+### Synthèse des réponses proposées
+
+| Décision | Réponse recommandée |
+|---|---|
+| 1. Ordre | CODIF-1 (registre) → CODIF-2 (masques, postes techniques, équipements) → STK-EMP (emplacements) → STK-LOT (lots, séries, types de stock) ; STK-UOM (unités) en parallèle, sans dépendance |
+| 2. Préfixes | Paramétrables ; français par défaut pour les nouvelles pièces ; numéros émis inchangés |
+| 3. Masque des postes techniques | Modèle SAP : plusieurs structures par société, masque N/A/X + niveaux nommés, figé dès le premier usage |
+| 4. Lots et séries | Dans le MVP, périmètre ci-dessus (FEFO automatique ensuite) |
+| 5. Unités | Dans le MVP |
+
 ## 7. Lots proposés (après décision)
 
 | Lot | Contenu | Prérequis |
