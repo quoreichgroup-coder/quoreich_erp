@@ -16,17 +16,21 @@ import { canDo, actionTooltip, maskAmount } from "@/lib/hr-roles";
 import { PayrollRunDialog } from "@/components/PayrollRunDialog";
 import { validatePayrollRunInput } from "@/lib/hr-periods";
 
+import { tr } from "@/i18n";
+import { useTranslation } from "react-i18next";
 const STATUS_META: Record<string, { label: string; cls: string }> = {
-  draft:     { label: "Brouillon",   cls: "bg-muted text-muted-foreground" },
-  approved:  { label: "Approuvé",    cls: "bg-primary/10 text-primary" },
-  posted:    { label: "Comptabilisé",cls: "bg-success/10 text-success" },
+  draft:     { get label() { return tr("hr:hr_transactions.brouillon"); },   cls: "bg-muted text-muted-foreground" },
+  approved:  { get label() { return tr("hr:hr_transactions.approuve"); },    cls: "bg-primary/10 text-primary" },
+  posted:    { get label() { return tr("hr:hr_transactions.comptabilise"); },cls: "bg-success/10 text-success" },
 };
 
 export default function HrTransactions() {
+  // Charge le catalogue RH (suspend jusqu'au chargement) et rerend la page au changement de langue.
+  useTranslation("hr");
   const designFieldId = useId();
   const perms = useMyHrRoles();
   const canCreate = canDo(perms, "create_payroll_run");
-  const createTip = actionTooltip(perms, "create_payroll_run", "Créer un cycle de paie");
+  const createTip = actionTooltip(perms, "create_payroll_run", tr("hr:hr_transactions.creer_un_cycle_de_paie"));
 
   const { data: runs = [], isLoading, isError, error, refetch } = usePayrollRuns();
   const create = useCreatePayrollRun();
@@ -44,40 +48,40 @@ export default function HrTransactions() {
   return (
     <PageShell>
       <div className="space-y-3">
-        <Breadcrumb items={[{ label: "RH et paie", href: "/hr" }, { label: "Transactions" }, { label: "Saisie de paie" }]} />
+        <Breadcrumb items={[{ label: tr("hr:hr_transactions.rh_et_paie"), href: "/hr" }, { label: tr("hr:hr_transactions.transactions") }, { label: tr("hr:hr_transactions.saisie_de_paie") }]} />
         <TransactionTabsBar module="/hr" />
         <GuidanceBanner
-          title="Saisie de la paie"
-          description="Créer un cycle mensuel, générer les lignes par employé, soumettre à approbation puis à comptabilisation."
+          title={tr("hr:hr_transactions.saisie_de_la_paie")}
+          description={tr("hr:hr_transactions.creer_un_cycle_mensuel_generer_les")}
         />
-      <PageHeader title="RH / Paie — Transactions" />
+      <PageHeader title={tr("hr:hr_transactions.rh_paie_transactions")} />
 
         <div className="flex items-center justify-between flex-wrap">
           <div className="text-xs text-muted-foreground">
-            {drafts.length} brouillon(s) · {approved.length} en attente d'exécution
+            {drafts.length}{" "}{tr("hr:hr_transactions.brouillon_s")}{" "}{approved.length}{" "}{tr("hr:hr_transactions.en_attente_d_execution")}
           </div>
           <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
               <Button size="sm" disabled={!canCreate || isError} title={createTip} className="h-8 text-xs gap-1.5">
                 {canCreate ? <Plus className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
-                Nouveau cycle
+                {tr("hr:hr_transactions.nouveau_cycle")}
               </Button>
             </DialogTrigger>
             <DialogContent className="max-w-md">
-              <DialogHeader><DialogTitle className="text-sm">Créer un cycle de paie</DialogTitle></DialogHeader>
+              <DialogHeader><DialogTitle className="text-sm">{tr("hr:hr_transactions.creer_un_cycle_de_paie")}</DialogTitle></DialogHeader>
               <div className="space-y-2">
                 <div>
-                  <Label htmlFor={`${designFieldId}-0`} className="text-xs">Période (YYYY-MM)</Label>
+                  <Label htmlFor={`${designFieldId}-0`} className="text-xs">{tr("hr:hr_transactions.periode_yyyy_mm")}</Label>
                   <Input id={`${designFieldId}-0`} type="month" value={period} onChange={(e) => setPeriod(e.target.value)} className="h-8 text-xs" />
                 </div>
                 <div>
-                  <Label htmlFor={`${designFieldId}-1`} className="text-xs">Date de paie</Label>
+                  <Label htmlFor={`${designFieldId}-1`} className="text-xs">{tr("hr:hr_transactions.date_de_paie")}</Label>
                   <Input id={`${designFieldId}-1`} type="date" value={payDate} onChange={(e) => setPayDate(e.target.value)} className="h-8 text-xs" />
                 </div>
               </div>
               {runInputError && <p role="alert" className="text-xs text-destructive">{runInputError}</p>}
               <DialogFooter>
-                <Button size="sm" variant="ghost" onClick={() => setOpen(false)}>Annuler</Button>
+                <Button size="sm" variant="ghost" onClick={() => setOpen(false)}>{tr("hr:hr_transactions.annuler")}</Button>
                 <Button
                   size="sm"
                   disabled={create.isPending || !!runInputError}
@@ -85,26 +89,26 @@ export default function HrTransactions() {
                     await create.mutateAsync({ period, pay_date: payDate });
                     setOpen(false);
                   }}
-                >Créer</Button>
+                >{tr("hr:hr_transactions.creer")}</Button>
               </DialogFooter>
             </DialogContent>
           </Dialog>
         </div>
 
         {isError && <div role="alert" className="flex items-center justify-between gap-3 rounded-md border border-destructive/30 bg-destructive/5 p-3 text-xs flex-wrap">
-          <span className="text-destructive">Les cycles de paie n’ont pas pu être chargés{error instanceof Error ? ` : ${error.message}` : "."}</span>
-          <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => void refetch()}>Réessayer</Button>
+          <span className="text-destructive">{tr("hr:hr_transactions.les_cycles_de_paie_n_ont")}{error instanceof Error ? ` : ${error.message}` : "."}</span>
+          <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => void refetch()}>{tr("hr:hr_transactions.reessayer")}</Button>
         </div>}
 
         <Card>
-          <CardHeader className="py-2"><CardTitle className="text-xs">Cycles en cours</CardTitle></CardHeader>
+          <CardHeader className="py-2"><CardTitle className="text-xs">{tr("hr:hr_transactions.cycles_en_cours")}</CardTitle></CardHeader>
           <CardContent className="space-y-1">
             {isLoading ? (
-              <p className="text-xs text-muted-foreground py-4 text-center">Chargement…</p>
+              <p className="text-xs text-muted-foreground py-4 text-center">{tr("hr:hr_transactions.chargement")}</p>
             ) : isError ? (
-              <p className="text-xs text-destructive py-4 text-center">La liste est indisponible. Réessayez avant de saisir un nouveau cycle.</p>
+              <p className="text-xs text-destructive py-4 text-center">{tr("hr:hr_transactions.la_liste_est_indisponible_reessayez_avan")}</p>
             ) : runs.length === 0 ? (
-              <p className="text-xs text-muted-foreground py-4 text-center">Aucun cycle. Créez-en un.</p>
+              <p className="text-xs text-muted-foreground py-4 text-center">{tr("hr:hr_transactions.aucun_cycle_creez_en_un")}</p>
             ) : runs.map((r) => {
               const meta = STATUS_META[r.status] ?? STATUS_META.draft;
               return (
@@ -115,7 +119,7 @@ export default function HrTransactions() {
                 >
                   <span className="font-mono">{r.period}</span>
                   <Badge variant="outline" className={`text-[10px] ${meta.cls}`}>{meta.label}</Badge>
-                  <span className="text-muted-foreground">{r.employee_count} empl.</span>
+                  <span className="text-muted-foreground">{r.employee_count}{" "}{tr("hr:hr_transactions.empl")}</span>
                   <span className="font-mono ml-auto">{maskAmount(perms, r.gross_total)}</span>
                   <PlayCircle className="w-3.5 h-3.5 text-muted-foreground" />
                 </Button>

@@ -29,7 +29,7 @@ export const REQUIRED_ROLES: Record<HrAction, HrRole[]> = {
   audit_payroll:       ["hr_auditor", "hr_admin"],
   manage_settings:     ["hr_admin"],
   export:              ["hr_approver", "payroll_officer", "hr_auditor", "hr_admin"],
-  view_sensitive:      ["hr_clerk", "hr_approver", "payroll_officer", "hr_auditor", "hr_admin"],
+  view_sensitive:      ["hr_approver", "payroll_officer", "hr_auditor", "hr_admin"],
 };
 
 export const ACTION_LABELS: Record<HrAction, string> = {

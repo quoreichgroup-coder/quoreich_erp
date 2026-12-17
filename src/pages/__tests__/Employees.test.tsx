@@ -75,7 +75,7 @@ describe("Employees page", () => {
 
   it("survit au premier rendu du dialogue avant l'initialisation du dossier", async () => {
     render(<Employees />);
-    fireEvent.click(screen.getByRole("button", { name: "Créer un employé" }));
+    fireEvent.click(screen.getByRole("button", { name: "Nouvel employé" }));
     const save = await screen.findByRole("button", { name: "Enregistrer" });
     expect(save).toBeDisabled();
   });

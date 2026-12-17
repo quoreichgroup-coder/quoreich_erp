@@ -6,6 +6,7 @@ import { useTenantId } from "@/hooks/use-tenant";
 import { useMyAccess } from "@/hooks/use-my-access";
 import type { HrExitPreview, HrExitSettings, HrExitSettlement } from "@/lib/hr-exit";
 
+import { tr } from "@/i18n";
 /** MVP-15 (V326) : solde de tout compte. Nuage = fonctions SQL, sur site = API Java (mêmes fonctions). */
 async function rpc<T>(name: string, args: Record<string, unknown> = {}): Promise<T> {
   const { data, error } = await (supabase as any).rpc(name, args);
@@ -62,25 +63,25 @@ function useExitMutation<A, R>(run: (args: A) => Promise<R>, success: string) {
         .map((key) => qc.invalidateQueries({ queryKey: [key] })));
       toast.success(success);
     },
-    onError: (error: unknown) => toast.error(error instanceof Error ? error.message : String((error as { message?: string })?.message ?? "Opération refusée.")),
+    onError: (error: unknown) => toast.error(error instanceof Error ? error.message : String((error as { message?: string })?.message ?? tr("hr:use_hr_exit.operation_refusee"))),
   });
 }
 
 export const useSaveHrExitSettings = () => useExitMutation((input: HrExitSettings) =>
   isApiEnabled() ? apiPut("/api/v1/hr/payroll/settings/exit", input) : rpc("set_hr_exit_settings", { _input: input }),
-"Paramétrage de sortie enregistré.");
+tr("hr:use_hr_exit.parametrage_de_sortie_enregistre"));
 
 export const useConfirmHrExitSettings = () => useExitMutation(() =>
   isApiEnabled() ? apiPost("/api/v1/hr/payroll/settings/exit/confirm", {}) : rpc("confirm_hr_exit_settings"),
-"Règles de sortie validées.");
+tr("hr:use_hr_exit.regles_de_sortie_validees"));
 
 export const usePrepareHrExitSettlement = () => useExitMutation(
   (a: { run_id: string; employee_id: string; severance_amount: number | null; reason: string }) => isApiEnabled()
     ? apiPost(`/api/v1/hr/payroll/runs/${encodeURIComponent(a.run_id)}/exit-settlements`, a)
     : rpc("prepare_hr_exit_settlement", { _employee: a.employee_id, _run: a.run_id, _severance_amount: a.severance_amount, _reason: a.reason }),
-  "Solde de tout compte préparé : variables à faire approuver.");
+  tr("hr:use_hr_exit.solde_de_tout_compte_prepare_variables"));
 
 export const useCancelHrExitSettlement = () => useExitMutation((a: { id: string; reason: string }) => isApiEnabled()
   ? apiPost(`/api/v1/hr/payroll/exit-settlements/${encodeURIComponent(a.id)}/cancel`, { reason: a.reason })
   : rpc("cancel_hr_exit_settlement", { _id: a.id, _reason: a.reason }),
-"Solde de tout compte annulé.");
+tr("hr:use_hr_exit.solde_de_tout_compte_annule"));
