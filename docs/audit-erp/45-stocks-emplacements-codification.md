@@ -276,6 +276,11 @@ chaque ligne** au moment de la saisie, comme SAP.
 | 4. Lots et séries | Dans le MVP, périmètre ci-dessus (FEFO automatique ensuite) |
 | 5. Unités | Dans le MVP |
 
+### Décision du propriétaire (17/12/2026)
+
+SAP retenu comme référence : les cinq réponses de la synthèse ci-dessus sont **adoptées**. Migrations réservées :
+V340–V349 (jumeaux Supabase à partir de 20261219100000).
+
 ## 7. Lots proposés (après décision)
 
 | Lot | Contenu | Prérequis |

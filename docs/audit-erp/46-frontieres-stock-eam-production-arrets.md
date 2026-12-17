@@ -90,5 +90,17 @@ Trois règles en découlent :
 - **D5. Registre des numérotations et masques dans Administration** (transverse), chaque module ne déclarant que
   ses types de pièces et d'objets.
 
-Aucun développement n'est engagé avant ces réponses. Les lots CODIF-1 / CODIF-2 / STK-EMP / STK-LOT / STK-UOM
+### Décision du propriétaire (17/12/2026)
+
+« Je préfère que tu prennes SAP comme une bonne référence. » Les cinq points sont donc tranchés selon SAP :
+
+| Décision | Retenu |
+|---|---|
+| D1 | Lots, séries, unités, emplacements, types de stock dans **Stocks** (données transverses), utilisés par Production et Maintenance |
+| D2 | **Poste de travail partagé avec un type** production / maintenance ; la migration de `eam_work_centers` vers cet objet se fait **avec Codex** (propriétaire de la Production), pas dans les lots Stocks |
+| D3 | **Arrêts de production** (codes motif, TRS) séparés de la Maintenance ; une panne peut ouvrir un arrêt, sans copie ; module à confier (non attribué) |
+| D4 | Disponibilité : **un seul calcul** qui fusionne les intervalles qui se chevauchent |
+| D5 | Registre des numérotations et masques de structure **transverses (Administration)** ; chaque module déclare ses types |
+
+Les lots Stocks (CODIF-1, CODIF-2, STK-EMP, STK-LOT, STK-UOM) peuvent commencer ; D2 et D3 restent hors de leur périmètre. Les lots CODIF-1 / CODIF-2 / STK-EMP / STK-LOT / STK-UOM
 de l'audit 45 restent valables ; seule leur appartenance de module est précisée ici.
