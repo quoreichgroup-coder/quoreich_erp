@@ -293,3 +293,39 @@ V340–V349 (jumeaux Supabase à partir de 20261219100000).
 
 Chaque lot suit la méthode habituelle : migration jumelle Flyway / Supabase, tests d'intégration PostgreSQL,
 parcours nuage et sur site, aucune règle codée en dur.
+
+## 8. Conception du lot CODIF-1 (17/12/2026)
+
+**Constat complémentaire.** Le registre existe déjà de fait : `ar_numbering_series` (série par société et type de
+pièce : préfixe, format `PREFIX-YYYY-####`, remise à zéro) + `document_counters` (compteur par période, verrouillé
+en transaction) + `next_document_number`. Treize types de pièces de sept modules l'utilisent (factures, avoirs
+clients et fournisseurs, retours clients et fournisseurs, demandes de prix, acomptes clients et fournisseurs,
+notes de frais et avances, contrats et avances sur salaire, avis et ordres de maintenance). Deux défauts le
+cantonnent au module Comptes clients :
+
+- la règle d'appartenance des tables (`company_resource_module`) le classe en **AR** à cause du préfixe `ar_` :
+  une société sans le module Comptes clients ne lit ni ne paramètre la numérotation de ses ordres de maintenance,
+  de ses notes de frais ou de ses retours fournisseurs ; l'écriture exige le droit `ar.settings` ;
+- chaque fonction crée sa série « à la volée » avec son propre format par défaut, et le message d'erreur renvoie
+  aux « paramètres AR → Numérotation ».
+
+**Conception retenue (modèle SAP : une plage par type de pièce, paramétrée au même endroit).** On garde les
+tables et la fonction (aucun numéro déjà émis ne change) et on les rend transverses :
+
+1. **Catalogue des types de pièces** `numbering_document_types` (référence globale, lecture seule) : code, module
+   propriétaire, libellé, préfixe, format et remise à zéro par défaut. Il reprend les types existants et ajoute
+   `stock_transfer` (`BT-YYYY-#####`) et `stock_adjustment` (`AJ-YYYY-#####`).
+2. **Registre transverse** : `ar_numbering_series` passe en Administration (politiques régénérées), lecture par
+   tout membre de la société, écriture avec un nouveau droit **`numbering.settings`** (administrateur par défaut ;
+   `ar.settings` reste accepté pour ne rien retirer) ; une série ne peut cibler qu'un type du catalogue.
+3. **Création à la première utilisation** depuis le catalogue dans `next_document_number` (les créations
+   « à la volée » dispersées deviennent inutiles mais restent compatibles) ; remise à zéro **mensuelle** ajoutée ;
+   message d'erreur neutre.
+4. **Pièces de stock numérotées par la base** : `stock_movements.document_number` ; un transfert reçoit **un seul**
+   numéro pour ses deux lignes ; un ajustement reçoit le sien. Les mouvements antérieurs restent sans numéro
+   (jamais renumérotés).
+5. **Écran unique** Paramètres → « Numérotation des pièces » : tous les types, groupés par module, aperçu du
+   prochain numéro ; API Java `/api/v1/numbering/series` pour le sur site.
+
+Hors CODIF-1 : réceptions, demandes, commandes d'achat et lots de reprise `REPF` (après fusion de la PR #53,
+voir `QERP-audits/FRONTIERES-MODULES.md`), masques de structure (CODIF-2).
