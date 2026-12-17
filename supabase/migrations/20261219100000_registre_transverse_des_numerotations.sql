@@ -59,6 +59,14 @@ ALTER TABLE public.ar_numbering_series
     REFERENCES public.numbering_document_types(code) NOT VALID,
   ADD CONSTRAINT ar_numbering_series_reset_frequency_check
     CHECK (reset_frequency IN ('never','yearly','monthly')) NOT VALID;
+-- Une remise à zéro sans l'année (ou le mois) dans le format redonnerait le même numéro l'exercice suivant.
+ALTER TABLE public.ar_numbering_series
+  ADD CONSTRAINT ar_numbering_series_period_in_format CHECK (
+    reset_frequency NOT IN ('yearly','monthly') OR format ~ 'YY')
+    NOT VALID,
+  ADD CONSTRAINT ar_numbering_series_month_in_format CHECK (
+    reset_frequency <> 'monthly' OR format ~ 'MM')
+    NOT VALID;
 COMMENT ON TABLE public.ar_numbering_series IS
   'Registre transverse des numérotations (nom historique) : une série par société et type de pièce.';
 
@@ -117,6 +125,29 @@ AS $function$
  WHEN _name IN ('issued_documents','document_attachments') THEN 'Reporting'
  ELSE NULL END
 $function$;
+
+-- Vue unique du registre pour l'écran Paramètres → Numérotation des pièces (nuage et sur site) : chaque type du
+-- catalogue, la série de la société (ou le défaut du catalogue si elle n'existe pas encore) et le prochain
+-- numéro de la période en cours. Sous les droits de l'appelant (RLS du registre et des compteurs).
+CREATE VIEW public.numbering_registry WITH (security_invoker = true) AS
+SELECT t.code AS doc_type, t.module, t.label, t.sort_order,
+       s.id AS series_id, (s.id IS NOT NULL) AS configured,
+       coalesce(s.prefix, t.default_prefix) AS prefix,
+       coalesce(s.format, t.default_format) AS format,
+       coalesce(s.reset_frequency, t.default_reset) AS reset_frequency,
+       coalesce(
+         (SELECT c.next_number FROM public.document_counters c
+           WHERE c.tenant_id = public.get_user_tenant_id(auth.uid()) AND c.doc_type = t.code
+             AND c.period = CASE coalesce(s.reset_frequency, t.default_reset)
+                              WHEN 'yearly' THEN to_char(CURRENT_DATE, 'YYYY')
+                              WHEN 'monthly' THEN to_char(CURRENT_DATE, 'YYYY-MM') ELSE 'ALL' END),
+         CASE WHEN EXISTS (SELECT 1 FROM public.document_counters c
+                            WHERE c.tenant_id = public.get_user_tenant_id(auth.uid()) AND c.doc_type = t.code)
+              THEN 1 ELSE coalesce(s.next_number, 1) END) AS next_number
+  FROM public.numbering_document_types t
+  LEFT JOIN public.ar_numbering_series s
+    ON s.doc_type = t.code AND s.tenant_id = public.get_user_tenant_id(auth.uid());
+GRANT SELECT ON public.numbering_registry TO authenticated;
 
 -- ─── 3. Attribution : série créée à la première utilisation, remise à zéro mensuelle ──────────────────────
 CREATE OR REPLACE FUNCTION public.next_document_number(_tenant uuid, _doc_type text, _date date)

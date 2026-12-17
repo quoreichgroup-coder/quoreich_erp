@@ -65,11 +65,17 @@ class NumerotationTransverseIT {
       assertThat(asUser(ADMIN, "WITH u AS (UPDATE ar_numbering_series SET prefix = 'OM-', format = 'OM-YYYY-#####' WHERE tenant_id = '"
               + A + "' AND doc_type = 'eam_work_order' RETURNING 1) SELECT count(*)::text FROM u"))
           .as("administrateur (numbering.settings) : modification sans le module AR").isEqualTo("1");
+      assertThat(asUser(LECTEUR, "SELECT count(*)::text || ' ' || bool_or(doc_type = 'stock_transfer' AND prefix = 'BT-')::text"
+              + " FROM numbering_registry"))
+          .as("la vue du registre montre chaque type du catalogue, configuré ou non").isEqualTo("18 true");
+      assertThatThrownBy(() -> asUser(ADMIN, "UPDATE ar_numbering_series SET reset_frequency = 'monthly' WHERE tenant_id = '" + A
+              + "' AND doc_type = 'eam_work_order' RETURNING id::text"))
+          .as("remise à zéro mensuelle sans mois dans le format : doublons évités").hasMessageContaining("ar_numbering_series_month_in_format");
     } finally {
       owner("UPDATE tenant_modules SET status = 'active' WHERE tenant_id = '" + A + "' AND module_name = 'AR'");
     }
     assertThatThrownBy(() -> asUser(ADMIN, "INSERT INTO ar_numbering_series (tenant_id, doc_type, prefix, format) VALUES ('" + A
-            + "', 'type_inconnu', 'Z-', 'Z-####') RETURNING id::text"))
+            + "', 'type_inconnu', 'Z-', 'Z-YYYY-####') RETURNING id::text"))
         .as("une série ne vise qu'un type du catalogue").hasMessageContaining("ar_numbering_series_doc_type_catalog");
     assertThatThrownBy(() -> asUser(ADMIN, "UPDATE numbering_document_types SET default_prefix = 'X-' RETURNING code"))
         .as("catalogue en lecture seule").hasMessageContaining("permission denied");
