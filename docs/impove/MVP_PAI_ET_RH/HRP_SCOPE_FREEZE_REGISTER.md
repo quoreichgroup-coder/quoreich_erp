@@ -1,7 +1,7 @@
 # QERP — RH & Paie : registre de gel du périmètre (Scope Freeze)
 
 **Référence : HRP-FREEZE-001 | Version 1.0 | 17 décembre 2026**
-**Statut : proposé — en attente de validation par le propriétaire.** Le gel prend effet à cette validation. Il ne vaut ni réception métier ni autorisation de production.
+**Statut : validé par le propriétaire le 17 décembre 2026 — le périmètre est gelé.** Le gel ne vaut ni réception métier ni autorisation de production.
 
 Documents réconciliés : `docs/impove/QERP_Audit_RH_Paie_MVP.md` (baseline des 17 actions, version suivie du 10/12), `QERP_HR_PAYROLL_FINAL_SCOPE_FREEZE.md` (HRP-CLOSE-001), `QERP_HR_PAYROLL_UAT_HANDOVER.md`, `docs/audit-erp/44-rh-mvp-reception-technique.md`, `docs/guides/rh-mvp-reception-metier.md`.
 
@@ -56,7 +56,7 @@ Seules ces corrections sont autorisées après le gel. Chacune réutilise un éc
 |---|---|---|
 | HRP-UI-01 Rubrique « Quantité × taux » ou « Formule » (Saisie de paie / Paramètres → Rubriques) | Le formulaire existe (`HrPayrollComponentsCard`) ; le parcours 111 ne l'ouvre pas en mode édition | **Inclus** : corriger alignement, champs conditionnels, unités ; ajouter le formulaire au parcours 111 |
 | HRP-UI-02 Temps et absences → « Comptes libre-service » | Confirmé : les listes de cet écran (demandes, soldes, types, comptes libre-service) n'ont aucune pagination | **Inclus** : composant standard `useTableFeatures` / `PaginationBar`, filtres avant pagination, export du périmètre filtré |
-| HRP-UI-03 Données de base → Employé : panneau latéral au clic | Absent : le clic sur une ligne n'ouvre rien ; les actions passent par des boutons | **À arbitrer** (D-01) : nouvelle interaction, pas une correction |
+| HRP-UI-03 Données de base → Employé : panneau latéral au clic | Absent : le clic sur une ligne n'ouvre rien ; les actions passent par des boutons | **Inclus (D-01)** : vue « Détails du salarié » en lecture seule depuis la liste (identité, emploi, contrat, statut, dates ; montants selon `hr.view_sensitive`). Le panneau latéral complet avec édition reste Post-MVP |
 | HRP-UI-04 Rapports : pas de résultat, sélecteur de dates inactif | Non reproduit dans le code : les champs mois sont actifs ; le registre ne lit que les cycles comptabilisés | **Inclus** : reproduire avec le propriétaire (société, période), puis corriger ou expliquer à l'écran |
 | HRP-UI-05 Paramètres → Référentiels et mouvements | Écran fonctionnel, présentation hétérogène | **Inclus** : harmoniser tableaux, formulaires et actions, sans changer les données |
 | HRP-UI-06 Mon espace RH | Rattachement compte ↔ salarié par « Comptes libre-service » ; le parcours 110 crée le congé depuis l'écran RH, pas depuis Mon espace RH ; le parcours 109 ouvre seulement la page `/hr/me`, sans demande ni approbation | **Inclus** : parcours salarié automatisé (demande, approbation, solde, bulletin) et documentation du parcours réel |
@@ -70,7 +70,7 @@ Seules ces corrections sont autorisées après le gel. Chacune réutilise un éc
 | Encodage (`BÃ©nÃ©ficiaire`) | Non reproduit ; les CSV QERP sont en UTF-8 avec BOM et `;` | **Inclus** : reproduire sur le fichier signalé (virement, registre ou import) et corriger la source |
 | Rôles et séparation des fonctions | Matrice des droits dans le guide ; V329 en place sur les deux bases | **Inclus** : fichier `HRP_RBAC_SOD_MATRIX.csv` tiré du catalogue réel, tests positifs et négatifs |
 | Paie → grand livre → trésorerie | Aperçu = écriture (MVP-03), lots de paiement V154, solde par salarié V183 | **Inclus** : rapport de rapprochement sur un cycle témoin |
-| Bulletin de paie | Contient : identité employeur, salarié, période, date de paiement, devise, lignes, brut, retenues, impôt, net, charges patronales, cumuls de l'année, signatures | **Inclus** : pagination X/Y, référence et version, mention de confidentialité. **À arbitrer** (D-02) : logo, temps travaillé, soldes de congés, mode de règlement |
+| Bulletin de paie | Contient : identité employeur, salarié, période, date de paiement, devise, lignes, brut, retenues, impôt, net, charges patronales, cumuls de l'année, signatures | **Inclus** : pagination X/Y, référence et version, mention de confidentialité. **Inclus (D-02)** : logo employeur et mode de règlement. Temps travaillé et soldes de congés : Post-MVP |
 | Catalogue des documents | Bulletin, registre, aperçu d'écriture, déclarations, cumuls, soldes dus, lots de paiement, contrats, documents de sortie | **Inclus** : `HRP_DOCUMENT_CATALOG.csv` avec contrôle visuel de chaque PDF |
 | Dossier de recette | Guide utilisateur FR/EN et fiche de réception existants | **Inclus** : dossier UAT réduit (D-03) |
 
@@ -91,36 +91,36 @@ Toute demande nouvelle rejoint ce backlog, sauf arbitrage écrit du propriétair
 
 | Écart | Proposition |
 |---|---|
-| Panneau latéral employé (HRP-UI-03) : capacité nouvelle | D-01 |
-| Bulletin « maximal » (§9) : plusieurs zones absentes aujourd'hui | Inclure la présentation (pagination, référence, confidentialité) ; arbitrer les nouvelles données (D-02) |
+| Panneau latéral employé (HRP-UI-03) : capacité nouvelle | D-01 : vue de détail en lecture seule incluse ; panneau d'édition Post-MVP |
+| Bulletin « maximal » (§9) : plusieurs zones absentes aujourd'hui | Inclure la présentation (pagination, référence, confidentialité) ; logo et mode de règlement inclus, temps et congés Post-MVP (D-02) |
 | Cinq guides séparés (§4) | Garder un guide FR/EN unique, chapitres par rôle ; ajouter un démarrage rapide et un guide salarié |
-| Dossier UAT de 14 éléments (UAT-HANDOVER §8) | D-03 |
+| Dossier UAT de 14 éléments (UAT-HANDOVER §8) | D-03 : dossier réduit |
 | Largeurs 360 / 1 024 / 1 440 px | Ajoutées au parcours 111 (HRP-UI-07) |
 
-## 6. Décisions attendues du propriétaire
+## 6. Décisions du propriétaire (17 décembre 2026)
 
-| ID | Décision | Recommandation |
+| ID | Question | Décision |
 |---|---|---|
-| D-00 | Valider ce registre ; le gel prend effet à cette date | — |
-| D-01 | Panneau latéral au clic sur un salarié : inclus ou Post-MVP | Post-MVP : les boutons existants couvrent le besoin |
-| D-02 | Données nouvelles du bulletin : logo employeur, temps travaillé, soldes de congés, mode de règlement | Inclure le logo et le mode de règlement (données existantes) ; temps et congés en Post-MVP |
-| D-03 | Dossier UAT : complet (14 éléments) ou réduit | Réduit : tutoriel FR/EN, données de test, registre d'exécution, rapprochement GL, anomalies connues, Go/No-Go |
-| D-04 | Formule légale de l'indemnité de départ (MVP-15) | Décision de la société, avec un expert habilité |
-| D-05 | Nombre de jours par mois de la société (prorata, MVP-15) | Idem |
-| D-06 | Validateur habilité des règles Burkina Faso (MVP-17) | Nommer la personne et la source datée |
+| D-00 | Valider ce registre | Validé ; le gel prend effet le 17/12/2026 |
+| D-01 | Panneau latéral au clic sur un salarié | Panneau d'édition en Post-MVP ; une vue des détails du salarié est exigée dans le lot de clôture |
+| D-02 | Données nouvelles du bulletin | Logo employeur et mode de règlement inclus ; temps travaillé et soldes de congés en Post-MVP |
+| D-03 | Dossier de recette | Réduit : tutoriel FR/EN, données de test, registre d'exécution, rapprochement GL, anomalies connues, Go/No-Go |
+| D-04 | Formule de l'indemnité de départ (MVP-15) | Arrêtée par le propriétaire après consultation de SAP et de Sage Paie & RH ; saisie dans les règles de sortie de la société (V326) |
+| D-05 | Jours par mois de la société (prorata, MVP-15) | Idem D-04 ; saisi dans les paramètres de paie de la société |
+| D-06 | Validateur des règles Burkina Faso (MVP-17) | Le propriétaire, sur la même base ; chaque taux saisi garde sa source et sa date d'effet |
 
-D-04 à D-06 ne bloquent pas la clôture technique. Elles bloquent la réception métier et la production.
+Ces décisions n'introduisent aucune valeur dans le code : formule, jours par mois et taux restent des paramètres de la société. La réception métier exige encore les bulletins témoins et deux cycles réceptionnés (MVP-17).
 
 ## 7. Règles pendant le gel
 
 1. Aucune capacité nouvelle hors §3 sans arbitrage écrit.
 2. Chaque correction : branche `module/rh-paie`, migrations jumelles si besoin, parcours nuage et sur site verts avant la PR.
 3. Aucun déploiement sur une base métier sans accord distinct du propriétaire.
-4. Aucun taux légal saisi sans source datée et validateur (D-06).
+4. Aucun taux légal saisi sans source datée ; le validateur est le propriétaire (D-06).
 5. Un test non exécuté reste « non exécuté », jamais « réussi ».
 
 ## 8. Sortie du gel
 
 - **Prêt pour la recette (READY FOR UAT)** : §3 traité, parcours nuage et sur site verts, aucune anomalie bloquante en sécurité, calcul, grand livre ou confidentialité.
 - **Réception** : décision du propriétaire après sa recette (fiche `rh-mvp-reception-metier.md`).
-- **Production** : décision distincte, après D-04 à D-06 et deux cycles réceptionnés (MVP-17).
+- **Production** : décision distincte, après saisie des paramètres D-04 à D-06, bulletins témoins et deux cycles réceptionnés (MVP-17).
