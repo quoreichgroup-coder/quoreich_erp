@@ -23,9 +23,9 @@ describe("contrôles du format (mêmes contraintes que la base)", () => {
     expect(seriesIssue("BT-#####", "never")).toBeNull();
   });
   it("refuse l'année absente, le mois absent et le format sans #", () => {
-    expect(seriesIssue("BT-#####", "yearly")).toMatch(/année/);
-    expect(seriesIssue("BT-YYYY-#####", "monthly")).toMatch(/mois/);
-    expect(seriesIssue("BT-YYYY", "yearly")).toMatch(/#/);
+    expect(seriesIssue("BT-#####", "yearly")).toBe("year");
+    expect(seriesIssue("BT-YYYY-#####", "monthly")).toBe("month");
+    expect(seriesIssue("BT-YYYY", "yearly")).toBe("hash");
   });
 });
 

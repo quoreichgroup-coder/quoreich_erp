@@ -329,3 +329,24 @@ tables et la fonction (aucun numéro déjà émis ne change) et on les rend tran
 
 Hors CODIF-1 : réceptions, demandes, commandes d'achat et lots de reprise `REPF` (après fusion de la PR #53,
 voir `QERP-audits/FRONTIERES-MODULES.md`), masques de structure (CODIF-2).
+
+### État du lot CODIF-1 (17/12/2026) — livré sur `module/stocks-recette`, non déployé
+
+| Élément | Livré | Preuve |
+|---|---|---|
+| V340 + jumeau Supabase `20261219100000` : catalogue `numbering_document_types` (18 types), registre rangé en Administration, droit `numbering.settings`, création à la première utilisation, remise à zéro mensuelle, garde-fou année / mois dans le format, vue `numbering_registry` | ✅ | `NumerotationTransverseIT` 3/3, `SchemaMigrationIT` 7/7, `IsolationSocietesIT` 4/4, `StocksSecurisationIT` 5/5, `AuthorizationsApiIT` 6/6 (catalogue 176) |
+| Numéro des bons de transfert (`BT-AAAA-#####`, un numéro pour les deux lignes) et des ajustements (`AJ-AAAA-#####`) | ✅ | idem ; affichage et export dans Stocks → Transactions |
+| API sur site `GET /api/v1/numbering/series`, `PUT /api/v1/numbering/series/{docType}` | ✅ | `NumberingApiIT` 1/1, `OpenApiContractIT` 4/4 |
+| Écran Paramètres → Numérotation des pièces (FR / EN, fichier entièrement traduit) | ✅ | tests unitaires `numbering.test.ts`, `i18n:check`, parcours sur site `tests/e2e/sur-site/120-numerotation-des-pieces.spec.ts` 3/3 |
+
+**Rôles et séparation des tâches.** Comme dans SAP, la maintenance des plages de numéros est un acte de paramétrage :
+`numbering.settings` est donné au seul administrateur par défaut, attribuable à un rôle sur mesure depuis
+« Rôles et autorisations » (groupe « Numérotation des pièces »), jamais aux rôles opérationnels. `ar.settings` reste
+accepté pour ne rien retirer aux paramétreurs actuels. Le risque de manipulation est borné par la base : un numéro
+émis ne change jamais, le compteur est sans trou et une remise à zéro sans année / mois dans le format est refusée.
+Écart restant : les modifications de série ne sont pas encore historisées (SAP garde des documents de modification) ;
+à ajouter si le propriétaire le souhaite.
+
+**Restent hors CODIF-1** : bascule des réceptions, demandes, commandes d'achat et lots `REPF` (après fusion de la
+PR #53), table `ap_numbering_series` (Paiement, Facture fournisseur, Avoir : à vérifier, ne semble numéroter aucune
+pièce), séries des ventes `sales_numbering_series` (à rapprocher du registre), masques de structure (CODIF-2).

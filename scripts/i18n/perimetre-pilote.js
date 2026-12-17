@@ -18,4 +18,5 @@ export const FICHIERS_PILOTES = [
   "src/pages/Sales.tsx",
   "src/components/CommercialLinesEditor.tsx",
   "src/components/DocumentEditions.tsx",
+  "src/components/NumberingRegistryPanel.tsx",
 ];

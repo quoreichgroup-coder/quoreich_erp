@@ -23,7 +23,8 @@
     "workflow": "Circuits d'approbation",
     "roles": "Rôles et autorisations",
     "audit": "Audit et journaux",
-    "ai": "Planification IA"
+    "ai": "Planification IA",
+    "numbering": "Numérotation des pièces"
   },
   "languages": {
     "mine_title": "Mes préférences",
@@ -50,5 +51,57 @@
     "fallback_note": "Votre langue préférée n’est plus autorisée par la société : la langue de la société s’applique.",
     "loading": "Chargement des préférences…",
     "load_error": "Impossible de charger les préférences de langue."
+  },
+  "numbering": {
+    "loading": "Chargement de la numérotation…",
+    "unavailable": "Numérotation indisponible : {{message}}",
+    "intro": "Chaque type de pièce a sa série, attribuée par la base, sans trou. Jetons du format : PREFIX, YYYY ou YY (année), MM (mois), # (chiffres du numéro). Une modification vaut pour les prochaines pièces ; les numéros déjà émis ne changent pas.",
+    "readonly": "Consultation seule : le droit « Paramétrer la numérotation des pièces » est requis pour modifier.",
+    "configured": "Série de la société",
+    "default": "Format par défaut (créé à la première pièce)",
+    "columns": {
+      "document": "Pièce",
+      "prefix": "Préfixe",
+      "format": "Format",
+      "reset": "Remise à zéro",
+      "next": "Prochain numéro"
+    },
+    "fieldPrefix": "Préfixe — {{label}}",
+    "fieldFormat": "Format — {{label}}",
+    "fieldReset": "Remise à zéro — {{label}}",
+    "save": "Enregistrer",
+    "saved": "Numérotation enregistrée",
+    "rightRequired": "Droit « Paramétrer la numérotation des pièces » requis.",
+    "reset": {
+      "never": "Jamais (numérotation continue)",
+      "yearly": "Chaque année",
+      "monthly": "Chaque mois"
+    },
+    "issues": {
+      "required": "Le format est obligatoire.",
+      "hash": "Le format doit contenir au moins un # pour le numéro (ex. BT-YYYY-#####).",
+      "year": "Une remise à zéro annuelle ou mensuelle exige l'année (YYYY ou YY) dans le format, sinon le même numéro reviendrait.",
+      "month": "Une remise à zéro mensuelle exige le mois (MM) dans le format."
+    },
+    "types": {
+      "invoice": "Facture client",
+      "credit_note": "Avoir client",
+      "receipt": "Encaissement client",
+      "adjustment": "Ajustement de compte client",
+      "advance": "Acompte client",
+      "customer_return": "Retour client",
+      "rfq": "Demande de prix",
+      "supplier_return": "Retour fournisseur",
+      "ap_credit_note": "Avoir fournisseur",
+      "supplier_advance": "Avance fournisseur",
+      "stock_transfer": "Bon de transfert de stock",
+      "stock_adjustment": "Ajustement de stock",
+      "expense_report": "Note de frais",
+      "expense_advance": "Avance sur frais",
+      "hr_employee_contract": "Contrat de travail",
+      "payroll_salary_advance": "Avance sur salaire",
+      "eam_notification": "Avis de maintenance",
+      "eam_work_order": "Ordre de maintenance"
+    }
   }
 }

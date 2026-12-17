@@ -23,7 +23,8 @@
     "workflow": "Approval workflows",
     "roles": "Roles and permissions",
     "audit": "Audit and logs",
-    "ai": "AI scheduling"
+    "ai": "AI scheduling",
+    "numbering": "Document numbering"
   },
   "languages": {
     "mine_title": "My preferences",
@@ -50,5 +51,57 @@
     "fallback_note": "Your preferred language is no longer allowed by the company: the company language applies.",
     "loading": "Loading preferences…",
     "load_error": "Language preferences could not be loaded."
+  },
+  "numbering": {
+    "loading": "Loading document numbering…",
+    "unavailable": "Document numbering unavailable: {{message}}",
+    "intro": "Each document type has its own series, assigned by the database with no gaps. Format tokens: PREFIX, YYYY or YY (year), MM (month), # (number digits). A change applies to the next documents; numbers already issued never change.",
+    "readonly": "Read only: the “Configure document numbering” permission is required to make changes.",
+    "configured": "Company series",
+    "default": "Default format (created with the first document)",
+    "columns": {
+      "document": "Document",
+      "prefix": "Prefix",
+      "format": "Format",
+      "reset": "Restart numbering",
+      "next": "Next number"
+    },
+    "fieldPrefix": "Prefix — {{label}}",
+    "fieldFormat": "Format — {{label}}",
+    "fieldReset": "Restart numbering — {{label}}",
+    "save": "Save",
+    "saved": "Numbering saved",
+    "rightRequired": "The “Configure document numbering” permission is required.",
+    "reset": {
+      "never": "Never (continuous numbering)",
+      "yearly": "Every year",
+      "monthly": "Every month"
+    },
+    "issues": {
+      "required": "The format is required.",
+      "hash": "The format must contain at least one # for the number (e.g. BT-YYYY-#####).",
+      "year": "Restarting every year or month requires the year (YYYY or YY) in the format, otherwise the same number would come back.",
+      "month": "Restarting every month requires the month (MM) in the format."
+    },
+    "types": {
+      "invoice": "Customer invoice",
+      "credit_note": "Customer credit note",
+      "receipt": "Customer receipt",
+      "adjustment": "Customer account adjustment",
+      "advance": "Customer advance",
+      "customer_return": "Customer return",
+      "rfq": "Request for quotation",
+      "supplier_return": "Supplier return",
+      "ap_credit_note": "Supplier credit note",
+      "supplier_advance": "Supplier advance",
+      "stock_transfer": "Stock transfer note",
+      "stock_adjustment": "Stock adjustment",
+      "expense_report": "Expense report",
+      "expense_advance": "Expense advance",
+      "hr_employee_contract": "Employment contract",
+      "payroll_salary_advance": "Salary advance",
+      "eam_notification": "Maintenance notification",
+      "eam_work_order": "Maintenance work order"
+    }
   }
 }

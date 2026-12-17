@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { apiGet, apiPut, isApiEnabled } from "@/api/client";
 import { fetchTenantId, useTenantId } from "@/hooks/use-tenant";
+import { tr } from "@/i18n";
 import type { NumberingSeries, ResetFrequency } from "@/lib/numbering";
 
 /*
@@ -41,9 +42,9 @@ export function useSaveNumberingSeries() {
         .select("id");
       if (error) throw error;
       // La politique filtre sans erreur : aucune ligne écrite = droit manquant.
-      if (!data?.length) throw new Error("Droit « Paramétrer la numérotation des pièces » requis.");
+      if (!data?.length) throw new Error(tr("settings:numbering.rightRequired"));
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["numbering-registry"] }); toast.success("Numérotation enregistrée"); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["numbering-registry"] }); toast.success(tr("settings:numbering.saved")); },
     onError: (e: Error) => toast.error(e.message),
   });
 }
