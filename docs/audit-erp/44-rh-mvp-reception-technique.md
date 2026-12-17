@@ -18,8 +18,8 @@
 | MVP-12 Préparation | Anomalies et actions dans le cycle ; PayrollPreparationIT | Revue du gestionnaire |
 | MVP-13 Avances | Versement, GL/trésorerie et retenue liée ; PayrollSalaryAdvanceIT et tests UI | Paiement/récupération E2E réel et visa |
 | MVP-14 Contrats | Registre documentaire, révisions, justificatifs et rappels configurables ; HrContractsIT | Contrats réels et recette utilisateur |
-| MVP-15 Sortie | Témoin technique départ/congés/variables/paie/paiement ; PayrollExitSettlementIT | Indemnités et droits restants, cas métier et documents approuvés |
-| MVP-16 Analytique | Ventilation des charges par salarié/axes, équilibre ; PaieReglesVersionneesIT | Visa des axes et centres réels |
+| MVP-15 Sortie | Départ/congés/variables/paie/paiement ; règles de sortie validées par un tiers, indemnité de congés (maintien ou dixième), indemnité de départ par barème d'ancienneté, reçu et certificat (V326) ; PayrollExitSettlementIT, PayrollExitPayoutIT | Barème, assiette, jours par mois et motifs de la société validés ; cas témoin réel |
+| MVP-16 Analytique | Ventilation des charges par salarié/axes, équilibre, total ventilé = brut + charges patronales ; PaieReglesVersionneesIT | Visa des axes et centres réels |
 | MVP-17 Réglementaire | Fiche de réception préparée | Non clôturé : règles validées, bulletins témoins, deux cycles réceptionnés |
 
 Le scénario de sortie utilise des montants et taux fictifs et ne liquide pas automatiquement des congés non pris. Ce périmètre doit être complété/validé selon les règles retenues par le gestionnaire habilité. Les contrats documentaires ne modifient pas l'emploi ni la paie.

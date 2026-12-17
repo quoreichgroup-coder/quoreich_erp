@@ -42,8 +42,15 @@ test("RH : congé à solde décompté en jours ouvrés, approuvé par un tiers, 
   await expect(page.getByRole("table", { name: "Types de temps et absences" }).getByRole("row").filter({ hasText: libelle })).toHaveCount(1);
 
   obs.etape("solde ajusté de 5 jours");
+  // The adjustment list also shows employees who have left (a balance can still be corrected after an exit);
+  // the request list shows active employees only. Pick an employee that is in both lists.
+  await page.getByRole("tab", { name: "Demandes" }).click();
+  const actifs = await page.getByLabel("Salarié", { exact: true }).locator("option")
+    .evaluateAll((os) => os.map((o) => ((o as HTMLOptionElement).value ? o.textContent ?? "" : "")).filter(Boolean));
+  const cible = actifs.find((t) => /Awa Paie/.test(t)) ?? actifs[0];
+  expect(cible, "aucun salarié actif pour la demande de congé").toBeTruthy();
   await page.getByRole("tab", { name: "Soldes de congés" }).click();
-  const salarie = await choisir(page.getByLabel("Salarié (ajustement)"), /Awa Paie/);
+  const salarie = await choisir(page.getByLabel("Salarié (ajustement)"), new RegExp(`^${cible!.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`));
   const nom = salarie.split(" · ")[1];
   await page.getByLabel("Type à solde").selectOption({ label: libelle });
   await page.getByLabel("Quantité (+ ou −)").fill("5");

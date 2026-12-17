@@ -48,6 +48,7 @@ import { exportToPDF } from "@/lib/pdf-export";
 import { exportToXLSX } from "@/lib/xlsx";
 import { exportPayrollRunRecapPDF } from "@/lib/payroll-recap-pdf";
 import { PayrollExportPreviewDialog } from "@/components/PayrollExportPreviewDialog";
+import { PayrollExitSettlementPanel } from "@/components/PayrollExitSettlementPanel";
 import { PayrollVariablesPanel } from "@/components/PayrollVariablesPanel";
 import { PayrollComponentLinesDialog } from "@/components/PayrollComponentLinesDialog";
 import { Input } from "@/components/ui/input";
@@ -447,6 +448,7 @@ export function PayrollRunDialog({
 
           <TabsContent value="variables" className="mt-3">
             <PayrollVariablesPanel runId={run.id} status={status} />
+            <PayrollExitSettlementPanel runId={run.id} status={status} />
           </TabsContent>
 
           {/* JE PREVIEW */}

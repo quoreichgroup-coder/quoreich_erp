@@ -531,6 +531,12 @@ class PaieReglesVersionneesIT {
     assertThat(texte("SELECT count(*) FROM journal_lines l JOIN gl_accounts g ON g.id = l.account_id WHERE l.entry_id = '" + entry + "' AND g.code = '422'"))
         .as("V183 : une ligne de net par salarié, jamais par section").isEqualTo("2");
     assertThat(texte("SELECT (sum(debit) = sum(credit))::text FROM journal_lines WHERE entry_id = '" + entry + "'")).isEqualTo("true");
+    // MVP-16 : la ventilation par centre de coût redonne exactement le coût de la paie (brut + charges patronales).
+    assertThat(texte("SELECT COALESCE(sum(l.debit - l.credit), 0)::numeric(18,2)::text FROM journal_lines l"
+        + " JOIN journal_line_analytics a ON a.line_id = l.id JOIN analytic_values v ON v.id = a.value_id"
+        + " WHERE l.entry_id = '" + entry + "' AND v.axis_id = '" + axe + "'"))
+        .as("total ventilé sur l'axe = coût de la paie")
+        .isEqualTo(texte("SELECT sum(gross + employer_charges)::numeric(18,2)::text FROM payroll_lines WHERE run_id = '" + run + "'"));
   }
 
   // ─── Outils ───
