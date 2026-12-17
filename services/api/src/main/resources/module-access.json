@@ -37,6 +37,7 @@
   {"web":["/settings?tab=workflow"],"api":["/api/v1/admin/workflow-rules"],"permissions":["workflow."]},
   {"web":[],"api":[],"exactApi":["/api/v1/customers","/api/v1/customers/account-sets"],"methods":["GET"],"permissions":["sales.","projects."]},
   {"web":[],"api":[],"exactApi":["/api/v1/ap/suppliers","/api/v1/inventory/items","/api/v1/inventory/warehouses"],"methods":["GET"],"permissions":["procurement."]},
+  {"web":[],"api":[],"exactApi":["/api/v1/budget/settings"],"methods":["GET"],"permissions":["procurement.","ap."]},
   {"web":[],"api":[],"exactApi":["/api/v1/gl/accounts"],"methods":["GET"],"permissions":["budget.","projects.","expenses.","treasury.","assets."]},
   {"web":[],"api":[],"exactApi":["/api/v1/accounting/tax-codes"],"methods":["GET"],"permissions":["ar.","ap.","sales.","expenses."]},
   {"web":[],"api":[],"exactApi":["/api/v1/analytics"],"methods":["GET"],"permissions":["ar.","ap.","procurement.","budget.","projects."]},

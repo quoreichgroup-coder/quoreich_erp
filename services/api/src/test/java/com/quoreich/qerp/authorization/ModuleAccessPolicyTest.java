@@ -27,6 +27,16 @@ class ModuleAccessPolicyTest {
   }
 
   @Test
+  void purchasingReadsTheBudgetControlModeButCannotChangeItOrReadBudgets() {
+    // Twin of the cloud policy « Lecture société » on budget_settings: a purchasing approver's screens
+    // read the control mode (warn / block / override). Writing it, or reading budgets, stays budget-only.
+    assertThat(allowed("/api/v1/budget/settings", "/api/v1/budget/settings", "GET", "procurement.approve_l3")).isTrue();
+    assertThat(allowed("/api/v1/budget/settings", "/api/v1/budget/settings", "GET", "ap.approve_l1")).isTrue();
+    assertThat(allowed("/api/v1/budget/settings", "/api/v1/budget/settings", "PUT", "procurement.approve_l3")).isFalse();
+    assertThat(allowed("/api/v1/budget/budgets", "/api/v1/budget/budgets", "GET", "procurement.approve_l3")).isFalse();
+  }
+
+  @Test
   void dynamicReferencesStayConstrainedToTheExplicitKind() {
     assertThat(allowed("/api/v1/ar/settings/payment-terms", "/api/v1/ar/settings/{kind}", "GET", "sales.create_order")).isTrue();
     assertThat(allowed("/api/v1/ar/settings/general", "/api/v1/ar/settings/{kind}", "GET", "sales.create_order")).isFalse();
