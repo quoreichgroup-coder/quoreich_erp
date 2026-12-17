@@ -31,6 +31,7 @@
   {"web":["/settings?tab=payment"],"api":[],"permissions":["ar.settings","ap.settings"]},
   {"web":["/settings?tab=currency"],"api":[],"permissions":["currency."]},
   {"web":["/settings?tab=attachments"],"api":[],"permissions":["documents."]},
+  {"web":["/settings?tab=numbering"],"api":[],"permissions":["numbering.","ar.settings"]},
   {"web":["/settings?tab=document-templates"],"api":[],"permissions":["reports.templates"]},
   {"web":["/settings?tab=languages"],"api":[],"permissions":[""]},
   {"web":[],"api":["/api/v1/languages"],"permissions":["languages."]},
