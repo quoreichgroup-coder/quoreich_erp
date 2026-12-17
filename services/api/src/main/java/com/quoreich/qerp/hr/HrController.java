@@ -611,6 +611,44 @@ public class HrController {
     return query.setPayrollSalaryAdvanceComponent(UUID.fromString(text(input.get("deduction_component_id"))));
   }
 
+  @GetMapping("/payroll/settings/exit")
+  @Operation(operationId = "getHrExitSettings", summary = "Lire le paramétrage du solde de tout compte")
+  public Object exitSettings() { return query.exitSettings(); }
+
+  @PutMapping("/payroll/settings/exit")
+  @Operation(operationId = "setHrExitSettings", summary = "Paramétrer les règles de sortie (indemnité de congés, barème d'ancienneté, texte de référence)")
+  public Object setExitSettings(@RequestBody Map<String, Object> input) { return query.saveExitSettings(input); }
+
+  @PostMapping("/payroll/settings/exit/confirm")
+  @Operation(operationId = "confirmHrExitSettings", summary = "Valider les règles de sortie (seconde personne habilitée à approuver la paie)")
+  public Object confirmExitSettings() { return query.confirmExitSettings(); }
+
+  @GetMapping("/payroll/runs/{id}/exit-settlements")
+  @Operation(operationId = "listHrExitSettlements", summary = "Lister les soldes de tout compte d'un cycle")
+  public Object exitSettlements(@PathVariable UUID id) { return query.exitSettlements(id); }
+
+  @GetMapping("/payroll/exit-settlements")
+  @Operation(operationId = "listAllHrExitSettlements", summary = "Lister les soldes de tout compte de la société")
+  public Object allExitSettlements() { return query.exitSettlements(null); }
+
+  @GetMapping("/payroll/runs/{id}/exit-settlements/preview")
+  @Operation(operationId = "previewHrExitSettlement", summary = "Calculer l'aperçu du solde de tout compte d'un salarié")
+  public Object previewExitSettlement(@PathVariable UUID id, @RequestParam UUID employeeId) {
+    return query.exitSettlementPreview(id, employeeId);
+  }
+
+  @PostMapping("/payroll/runs/{id}/exit-settlements")
+  @Operation(operationId = "prepareHrExitSettlement", summary = "Préparer le solde de tout compte (variables à approuver)")
+  public ResponseEntity<Map<String, UUID>> prepareExitSettlement(@PathVariable UUID id, @RequestBody Map<String, Object> input) {
+    return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("id", query.prepareExitSettlement(id, input)));
+  }
+
+  @PostMapping("/payroll/exit-settlements/{id}/cancel")
+  @Operation(operationId = "cancelHrExitSettlement", summary = "Annuler un solde de tout compte préparé")
+  public Map<String, UUID> cancelExitSettlement(@PathVariable UUID id, @RequestBody Map<String, Object> input) {
+    return Map.of("id", query.cancelExitSettlement(id, text(input.get("reason"))));
+  }
+
   @GetMapping("/payroll/runs/{id}/payment-status")
   @Operation(operationId = "getHrRunPaymentStatus", summary = "Net du cycle, payé, en cours, rejets à repayer")
   public Object runPaymentStatus(@PathVariable UUID id) {
