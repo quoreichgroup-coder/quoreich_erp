@@ -89,4 +89,14 @@ describe("changement de langue à chaud (AC02)", () => {
     view("/sales");
     expect(screen.queryByTestId("untranslated-notice")).toBeNull();
   });
+
+  it("recognizes the implemented Production views and tabs as translated, without accepting future routes", async () => {
+    const { isI18nReady } = await import("@/i18n/ready-routes");
+    for (const [path, tab] of [["master-data", "boms"], ["master-data", "resources"], ["master-data", "routings"],
+      ["reporting", "routing-times"], ["control", "routing-history"], ["control", "resource-history"], ["settings", "rules"]]) {
+      expect(isI18nReady(`/production/${path}`, `?tab=${tab}&retained=x`)).toBe(true);
+    }
+    expect(isI18nReady("/production/planning")).toBe(false);
+    expect(isI18nReady("/production/master-data", "?tab=future")).toBe(false);
+  });
 });

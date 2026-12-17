@@ -1,4 +1,5 @@
 {
+  "breadcrumb": "Fil d’Ariane",
   "inventoryCatalogue": {
     "categoryDefaultsTitle": "Valeurs de la catégorie",
     "accountDefaultUnavailable": "Jeu de comptes indisponible",
@@ -303,6 +304,9 @@
     "signOut": "Se déconnecter",
     "setupError": "Configuration de l’entreprise indisponible",
     "setupErrorHint": "Réessayez pour vérifier votre espace de travail.",
+    "sessionExpired": "Votre session n’est plus reconnue par le serveur",
+    "sessionExpiredHint": "Reconnectez-vous pour accéder à votre espace de travail.",
+    "reconnect": "Se reconnecter",
     "waiting": "Configuration en cours",
     "waitingHint": "L’administrateur termine la configuration de votre entreprise.",
     "welcome": "Votre entreprise est créée",

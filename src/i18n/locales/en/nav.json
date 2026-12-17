@@ -1,5 +1,6 @@
 {
   "item": {
+    "production": "Dashboard",
     "admin__import": "Data import",
     "admin__modules": "Module management",
     "ai__history": "AI history",
@@ -111,7 +112,12 @@
     "treasury__master_data": "Master data",
     "treasury__reporting": "Reports",
     "treasury__settings": "Settings",
-    "treasury__transactions": "Transactions"
+    "treasury__transactions": "Transactions",
+    "production__transactions": "Transactions",
+    "production__master_data": "Master data",
+    "production__reporting": "Reports",
+    "production__control": "Control",
+    "production__settings": "Settings"
   },
   "module": {
     "assets": "Fixed assets",
@@ -128,7 +134,8 @@
     "receivables": "Accounts receivable",
     "risk": "Risks",
     "sales": "Sales orders",
-    "treasury": "Treasury"
+    "treasury": "Treasury",
+    "production": "Production"
   },
   "section": {
     "achats": "Purchasing and suppliers",
@@ -138,6 +145,7 @@
     "pilotage": "Performance",
     "rh": "Human resources",
     "stocks": "Inventory",
-    "ventes": "Sales and customers"
+    "ventes": "Sales and customers",
+    "production": "Production"
   }
 }

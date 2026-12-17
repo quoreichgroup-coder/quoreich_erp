@@ -112,6 +112,9 @@ export function usePreviewModuleActivation() {
       if (!tenantId) throw new Error(tr("modules:errors.noTenant"));
       if (isApiEnabled()) return checkedPreview(await apiPost<ModuleActivationPreview>(`/api/v1/admin/modules/${code}/preview`, {}), code);
       const { data, error } = await db.rpc("preview_module_activation", { _module: code });
+      if (error?.code === "22023" && /inconnu|unknown/i.test(error.message ?? "")) {
+        throw new Error(tr("modules:errors.backendModuleUnavailable", { module: code }));
+      }
       if (error) throw error;
       return checkedPreview(data, code);
     },

@@ -1,0 +1,210 @@
+﻿Code;Intitulé;Type proposé;Motif
+440000;État et collectivités publiques;Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+442000;État, autres impôts et taxes;Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+442100;Impôts et taxes d'Etat;Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+442200;Impôts et taxes pour les collectivités publiques;Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+442300;Impôts et taxes recouvrables sur des obligataires;Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+442400;Impôts et taxes recouvrables sur des associés;Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+442600;Droits de douane;Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+442800;Autres impôts et taxes;Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+444000;État, t.v.a. due ou crédit de t.v.a.;Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+444100;État, T.V.A. due;Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+444900;État, crédit de T.V.A. à reporter;Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+446000;État, autres taxes sur le chiffre d'affaires;Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+448000;État, charges à payer et produits à recevoir;Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+448600;Charges à payer;Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+448700;Produits à recevoir;Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+449000;État, créances et dettes diverses;Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+449100;État, obligations cautionnées;Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+449200;État, avances et acomptes versés sur impôts;Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+449300;État, fonds de dotation à recevoir;Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+449400;État, subventions investissement à recevoir;Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+449500;État, subventions d'exploitation à recevoir;Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+449600;État, subventions d'équilibre à recevoir;Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+449700;État avances sur subventions;Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+449900;État, fonds réglementés provisionnés;Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+450000;Organismes internationaux;Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+451000;Opérations avec les organismes africains;Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+452000;Opérations avec les autres organismes internationaux;Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+458000;Organismes internationaux, fonds de dotation et subventions à recevoir;Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+458100;Organismes internationaux, fonds de dotation à recevoir;Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+458200;Organismes internationaux, subventions à recevoir;Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+460000;Apporteurs, associés et groupe;Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+461000;Apporteurs, opérations sur le capital;Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+461100;Apporteurs, apports en nature;Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+461200;Apporteurs, apports en numéraire;Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+461300;Apporteurs, capital appelé, non versé;Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+461400;Apporteurs, compte d'apport, opérations de restructuration (fusion...);Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+461500;Apporteurs, versements reçus sur augmentation de capital;Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+461600;Apporteurs, versements anticipés;Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+461700;Apporteurs défaillants;Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+461800;Apporteurs autres apports;Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+461900;Apporteurs, capital à rembourser;Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+462000;Associés, comptes courants;Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+462100;Principal;Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+462600;Intérêts courus;Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+463000;Associés, opérations faites en commun et gie;Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+463100;Opérations courantes;Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+463600;Intérêts courus;Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+465000;Associés, dividendes à payer;Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+466000;Groupe, comptes courants;Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+467000;Apporteurs restant dû sur capital appelé;Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+470000;Débiteurs et créditeurs divers;Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+471000;Debiteurs et crediteurs divers;Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+471100;Débiteurs divers;Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+471200;Créditeurs divers;Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+471300;Obligataires;Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+471500;Rémunérations d'administrateurs;Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+471600;Rémunérations du factor;Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+471700;Débiteurs divers - retenues de garantie;Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+471800;Apport, compte de fusion et opérations assimilées;Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+471900;Bons de souscription d'actions et d'obligations;Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+472000;Creances et dettes sur titres de placement;Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+472100;Créances sur cessions de titres de placement;Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+472600;Versements restant à effectuer sur titres de placement non libérés;Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+473000;Intermédiaires - operations faites pour compte de tiers;Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+473100;Mandants;Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+473200;Mandataires;Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+473300;Commettants;Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+473400;Commissionnaires;Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+473900;Etat, Collectivités publiques, fonds global d'allocation;Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+474000;Compte de répartition periodique des charges et des produits;Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+474600;Compte de répartition périodique des charges;Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+474700;Compte de répartition périodique des produits;Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+475000;Compte transitoire, ajustement special lie a la revision du syscohada;Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+475100;Compte actif;Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+475200;Compte passif;Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+480000;Créances et dettes hors activités ordinaires (hao);Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+481000;Fournisseurs d'investissements;Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+481100;Fournisseurs d'investissements – Immobilisations incorporelles;Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+481200;Fournisseurs d'investissements – Immobilisations corporelles;Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+481300;Fournisseurs d'investissements – Versements restant à effectuer sur titres de participation et titres immobilisés non libérés;Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+481600;Réserve de propriété;Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+481700;Fournisseurs d'investissements – Retenues de garantie;Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+481800;Fournisseurs d'investissements – Factures non parvenues;Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+482000;Fournisseurs d'investissements, effets à payer;Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+482100;Fournisseurs d'investissements, effets à payer – Immobilisations incorporelles;Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+482200;Fournisseurs d'investissements, effets à payer – Immobilisations corporelles;Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+484000;Autres dettes hors activites ordinaires (h.a.o.);Passif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+488000;Autres creances hors activités ordinaires (h.a.o.);Actif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+490000;Dépréciations des comptes fournisseurs;Actif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+490009;Dépréciations et provisions pour risques a court terme (tiers) (rubrique 49);Actif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+491000;Dépréciations des comptes clients;Actif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+491100;Créances litigieuses;Actif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+491200;Créances douteuses;Actif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+492000;Dépréciations des comptes personnel;Actif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+493000;Dépréciations des comptes organismes sociaux;Actif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+494000;Dépréciations des comptes état et collectivités publiques;Actif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+495000;Dépréciations des comptes organismes internationaux;Actif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+496000;Dépréciations des comptes apporteurs associés et groupe;Actif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+496200;Associés, comptes courants;Actif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+496300;Associés, opérations faites en commun;Actif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+496600;Groupe, comptes courants;Actif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+497000;Dépréciations des comptes débiteurs divers;Actif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+498000;Dépréciations des comptes de créances h.a.o.;Actif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+498100;Dépréciation des créances sur cession d'immobilisation;Actif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+498200;Dépréciation des créances sur cession des titres de placement;Actif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+498300;Dépréciation des autres créances HAO;Actif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+498500;Créances sur cessions d'immobilisations;Actif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+498600;Créances sur cessions de titres de placement;Actif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+498800;Autres créances H.A.O.;Actif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+499000;Provisions pour risques à court terme;Actif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+499100;sur opérations d'exploitation;Actif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+499700;sur opérations financières;Actif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+499800;sur opérations H.A.O.;Actif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+590000;Dépréciations des titres de placement;Actif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+590009;Dépréciations et provisions pour risque a court terme (rubrique 59);Actif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+591000;Dépréciations des titres et valeurs à encaisser;Actif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+592000;Dépréciations des comptes banques;Actif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+593000;Dépréciations des comptes établissements financiers et assimilés;Actif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+594000;Dépréciations des comptes d'instruments de trésorerie;Actif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+599000;Provisions pour risque a court terme à caractère financier;Actif;Type non déduit par le référentiel : décision de l'import à valider par le comptable
+900000;Engagements obtenus et engagements accordés;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+901000;Engagements de financement obtenus;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+901100;Crédits confirmés obtenus;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+901200;Emprunts restant à encaisser;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+901300;Facilités de financement renouvelables;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+901400;Facilités d'émission;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+901800;Autres engagements de financement obtenus;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+902000;Engagements de garantie obtenus;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+902100;Avals obtenus;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+902200;Cautions, garanties obtenues;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+902300;Hypothèques obtenues;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+902400;Effets endossés par des tiers;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+902800;Autres garanties obtenues;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+903000;Engagements réciproques;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+903100;Achats de marchandises à terme;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+903200;Achats à terme de devises;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+903300;Commandes fermes des clients;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+903800;Autres engagements réciproques;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+904000;Autres engagements obtenus;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+904100;Abandons de créances conditionnels;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+904300;Ventes avec clause de réserve de propriété;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+904800;Divers engagements obtenus;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+905000;Engagements de financement accordés;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+905100;Crédits accordés non décaissés;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+905800;Autres engagements de financement accordés;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+906000;Engagements de garantie accordés;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+906100;Avals accordés;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+906200;Cautions, garanties accordées;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+906300;Hypothèques accordées;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+906400;Effets endossés par l'entité;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+906800;Autres garanties accordées;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+907000;Engagements réciproques;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+907100;Ventes de marchandises à terme;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+907200;Ventes à terme de devises;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+907300;Commandes fermes aux fournisseurs;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+907800;Autres engagements réciproques;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+908000;Autres engagements accordés;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+908100;Annulations conditionnelles de dettes;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+908200;Engagements de retraite;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+908300;Achats avec clause de réserve de propriété;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+908800;Divers engagements accordés;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+910000;Contreparties des engagements;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+911000;Contrepartie du compte 901 – Engagements de financement obtenus;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+911100;Contrepartie du compte 9011 – Crédits confirmés obtenus;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+911200;Contrepartie du compte 9012 – Emprunts restant à encaisser;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+911300;Contrepartie du compte 9013 – Facilités de financement renouvelables;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+911400;Contrepartie du compte 9014 – Facilités d'émission;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+911800;Contrepartie du compte 9018 – Autres engagements de financement obtenus;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+912000;Contrepartie du compte 902 – Engagements de garantie obtenus;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+912100;Contrepartie du compte 9021 – Avals obtenus;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+912200;Contrepartie du compte 9022 – Cautions, garanties obtenues;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+912300;Contrepartie du compte 9023 – Hypothèques obtenues;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+912400;Contrepartie du compte 9024 – Effets endossés par des tiers;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+912800;Contrepartie du compte 9028 – Autres garanties obtenues;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+913000;Contrepartie du compte 903 – Engagements réciproques;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+913100;Contrepartie du compte 9031 – Achats de marchandises à terme;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+913200;Contrepartie du compte 9032 – Achats à terme de devises;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+913300;Contrepartie du compte 9033 – Commandes fermes des clients;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+913800;Contrepartie du compte 9038 – Autres engagements réciproques;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+914000;Contrepartie du compte 904 – Autres engagements obtenus;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+914100;Contrepartie du compte 9041 – Abandons de créances conditionnels;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+914300;Contrepartie du compte 9043 – Ventes avec clause de réserve de propriété;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+914800;Contrepartie du compte 9048 – Divers engagements obtenus;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+915000;Contrepartie du compte 905 – Engagements de financement accordés;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+915100;Contrepartie du compte 9051 – Crédits accordés non décaissés;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+915800;Contrepartie du compte 9058 – Autres engagements de financement accordés;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+916000;Contrepartie du compte 906 – Engagements de garantie accordés;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+916100;Contrepartie du compte 9061 – Avals accordés;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+916200;Contrepartie du compte 9062 – Cautions, garanties accordées;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+916300;Contrepartie du compte 9063 – Hypothèques accordées;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+916400;Contrepartie du compte 9064 – Effets endossés par l'entité;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+916800;Contrepartie du compte 9068 – Autres garanties accordées;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+917000;Contrepartie du compte 907 – Engagements réciproques;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+917100;Contrepartie du compte 9071 – Ventes de marchandises à terme;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+917200;Contrepartie du compte 9072 – Ventes à terme de devises;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+917300;Contrepartie du compte 9073 – Commandes fermes aux fournisseurs;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+917800;Contrepartie du compte 9078 – Autres engagements réciproques;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+918000;Contrepartie du compte 908 – Autres engagements accordés;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+918100;Contrepartie du compte 9081 – Annulations conditionnelles de dettes;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+918300;Contrepartie du compte 9083 – Achats avec clause de réserve de propriété;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+918800;Contrepartie du compte 9088 – Divers engagements accordés;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+920000;Comptes reflechis;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+930000;Comptes de reclassements;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+940000;Comptes de coûts;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+950000;Comptes de stocks;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+960000;Comptes d'ecarts sur couts preetablis;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+970000;Comptes de differences de traitement comptable;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+980000;Comptes de resultats;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import
+990000;Comptes de liaisons internes;;Classe 9 (engagements hors bilan / analytique) : hors plan du référentiel — écarté du fichier d'import

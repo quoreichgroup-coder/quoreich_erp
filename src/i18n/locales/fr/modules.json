@@ -33,11 +33,14 @@
   },
   "feedback": { "activated": "Module {{module}} activé", "deactivated": "Module {{module}} désactivé" },
   "errors": {
+    "backendModuleUnavailable": "Le module {{module}} est absent du catalogue du serveur. Les migrations du module doivent être appliquées avant son activation.",
     "load": "Impossible de charger les activations. Réessayez pour connaître l’état des modules.",
     "preview": "Impossible de vérifier les dépendances.", "activation": "L’opération a échoué. Réessayez.",
     "unknownModule": "Module inconnu.", "invalidPreview": "Le groupe d’activation est invalide. Rechargez son aperçu.", "noTenant": "Aucune société sélectionnée."
   },
   "catalog": {
+    "Maintenance": {"label": "Maintenance", "description": "Gestion des équipements et des interventions de maintenance."},
+    "Production": {"label": "Production", "description": "Nomenclatures de fabrication et préparation de la production."},
     "GL": { "label": "Grand livre", "description": "Comptabilité générale, plans de comptes et écritures comptables." },
     "AR": { "label": "Comptes clients", "description": "Facturation clients, encaissements et suivi des créances." },
     "AP": { "label": "Comptes fournisseurs", "description": "Factures fournisseurs, règlements et suivi des dettes." },

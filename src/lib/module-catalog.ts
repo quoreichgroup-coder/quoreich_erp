@@ -3,7 +3,7 @@ import catalog from "../../services/api/src/main/resources/module-catalog.json";
 export type ModuleName =
   | "GL" | "AR" | "AP" | "Treasury" | "FixedAssets" | "Reporting" | "Admin"
   | "Budget" | "Compliance" | "ProjectAccounting" | "RiskManagement" | "Procurement"
-  | "Inventory" | "Sales" | "Expenses" | "HR" | "CRM";
+  | "Inventory" | "Sales" | "Expenses" | "HR" | "CRM" | "Production" | "Maintenance";
 
 export interface ModuleDefinition {
   code: ModuleName;
@@ -68,6 +68,7 @@ export function modulesForPage(url: string): ModuleName[] {
   if (matches("/suppliers")) return ["AP", "Procurement"];
   if (matches("/admin/import")) return ["GL", "Procurement"];
   const pages: [string, ModuleName][] = [
+    ["/production", "Production"], ["/maintenance", "Maintenance"],
     ["/receivables", "AR"], ["/invoices", "AR"], ["/payables", "AP"],
     ["/journal", "GL"], ["/gl", "GL"], ["/treasury", "Treasury"], ["/assets", "FixedAssets"],
     ["/budget", "Budget"], ["/projects", "ProjectAccounting"], ["/audit/projects", "ProjectAccounting"],

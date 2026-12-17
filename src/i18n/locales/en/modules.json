@@ -33,11 +33,14 @@
   },
   "feedback": { "activated": "{{module}} module activated", "deactivated": "{{module}} module deactivated" },
   "errors": {
+    "backendModuleUnavailable": "Module {{module}} is missing from the server catalog. Apply its database migrations before activating it.",
     "load": "Unable to load activations. Retry to see the module statuses.",
     "preview": "Unable to check dependencies.", "activation": "The operation failed. Please retry.",
     "unknownModule": "Unknown module.", "invalidPreview": "The activation group is invalid. Reload its preview.", "noTenant": "No company selected."
   },
   "catalog": {
+    "Maintenance": {"label": "Maintenance", "description": "Equipment and maintenance work management."},
+    "Production": {"label": "Production", "description": "Manufacturing bills of materials and production preparation."},
     "GL": { "label": "General Ledger", "description": "General accounting, charts of accounts and journal entries." },
     "AR": { "label": "Accounts Receivable", "description": "Customer invoicing, receipts and receivables tracking." },
     "AP": { "label": "Accounts Payable", "description": "Supplier invoices, payments and payables tracking." },

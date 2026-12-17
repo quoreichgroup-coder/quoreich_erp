@@ -107,6 +107,13 @@ export const NAV_SECTIONS: NavSection[] = [
     id: "stocks", label: "Stocks",
     modules: [
       { title: "Gestion des stocks", icon: "Package", basePath: "/inventory", moduleKey: "Inventory", items: standard("/inventory") },
+      { title: "Maintenance", icon: "Wrench", basePath: "/maintenance", moduleKey: "Maintenance", items: standard("/maintenance") },
+    ],
+  },
+  {
+    id: "production", label: "Production",
+    modules: [
+      { title: "Production", icon: "Blocks", basePath: "/production", moduleKey: "Production", items: standard("/production") },
     ],
   },
   {

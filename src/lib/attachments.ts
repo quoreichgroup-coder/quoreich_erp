@@ -5,7 +5,8 @@
 export type AttachmentDocType =
   | "purchase_requisition" | "purchase_order" | "goods_receipt" | "ap_invoice" | "ap_credit_note" | "supplier_return" | "import_file"
   | "supplier" | "customer" | "quotation" | "sales_order" | "delivery_note" | "ar_invoice" | "ar_credit_note" | "customer_return"
-  | "payment" | "bank_statement" | "journal_entry" | "asset" | "project";
+  | "payment" | "bank_statement" | "journal_entry" | "asset" | "project"
+  | "eam_equipment" | "eam_notification" | "eam_work_order" | "eam_task_list";
 
 export const DOC_TYPE_LABELS: Record<AttachmentDocType, string> = {
   purchase_requisition: "Demande d'achat", purchase_order: "Commande fournisseur", goods_receipt: "Réception", ap_invoice: "Facture fournisseur",
@@ -13,6 +14,8 @@ export const DOC_TYPE_LABELS: Record<AttachmentDocType, string> = {
   customer: "Client", quotation: "Devis", sales_order: "Commande client", delivery_note: "Bon de livraison", ar_invoice: "Facture client",
   ar_credit_note: "Avoir client", customer_return: "Retour client", payment: "Règlement", bank_statement: "Relevé bancaire",
   journal_entry: "Écriture comptable", asset: "Immobilisation", project: "Projet",
+  eam_equipment: "Équipement (maintenance)", eam_notification: "Notification de maintenance",
+  eam_work_order: "Ordre de travail", eam_task_list: "Gamme de maintenance",
 };
 
 /** Pièces dont la soumission (ou le dédouanement) peut exiger une pièce jointe. */
