@@ -7,6 +7,7 @@ import { useHrMovementReferences, useHrPayrollComponents } from "@/hooks/use-hr-
 import { useHrTimeTypes } from "@/hooks/use-hr-time";
 import { useConfirmHrExitSettings, useHrExitSettings, useSaveHrExitSettings } from "@/hooks/use-hr-exit";
 import { EMPTY_EXIT_SETTINGS, settingsIssue, type HrExitBand, type HrExitSettings } from "@/lib/hr-exit";
+import { formatDate } from "@/lib/locale-format";
 
 const toNumber = (text: string): number | null => {
   const cleaned = text.replace(/\s/g, "").replace(",", ".");
@@ -155,7 +156,7 @@ export function HrExitSettingsCard() {
         onClick={() => save.mutate(candidate, { onSuccess: reset })}>Enregistrer</Button>}
       {canEdit && dirty && <Button size="sm" variant="ghost" onClick={reset}>Annuler les modifications</Button>}
       {hasRules && !dirty && (current.data?.validated_at
-        ? <span className="text-xs text-success" data-testid="exit-rules-state">Règles validées le {new Date(current.data.validated_at).toLocaleDateString("fr-FR")}</span>
+        ? <span className="text-xs text-success" data-testid="exit-rules-state">Règles validées le {formatDate(current.data.validated_at)}</span>
         : <span className="text-xs text-warning" data-testid="exit-rules-state">Règles non validées : aucun solde ne peut être calculé.</span>)}
       {hasRules && !dirty && !current.data?.validated_at && canValidate && <Button size="sm" variant="outline"
         disabled={confirm.isPending || isAuthor}

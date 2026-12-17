@@ -1,5 +1,6 @@
 import type { DocumentPdf } from "@/lib/document-pdf";
 import { dateFr } from "@/lib/document-pdf";
+import { formatNumber } from "@/lib/locale-format";
 
 /** MVP-15 (V326) : paramétrage et soldes de tout compte, tels que renvoyés par la base. */
 export type HrExitBand = { from_years: number; to_years: number | null; rate_pct: number };
@@ -123,8 +124,8 @@ export function settlementState(s: HrExitSettlement): { label: string; final: bo
 }
 
 const money = (amount: number, currency: string | null) =>
-  `${Number(amount).toLocaleString("fr-FR", { minimumFractionDigits: 0, maximumFractionDigits: 2 })} ${currency ?? ""}`.trim();
-const days = (n: number) => `${Number(n).toLocaleString("fr-FR", { maximumFractionDigits: 3 })} j`;
+  `${formatNumber(Number(amount), { minimumFractionDigits: 0, maximumFractionDigits: 2 })} ${currency ?? ""}`.trim();
+const days = (n: number) => `${formatNumber(Number(n), { maximumFractionDigits: 3 })} j`;
 
 /** Reçu pour solde de tout compte : rubriques de sortie de la dernière paie, signé par les deux parties. */
 export function settlementDocument(s: HrExitSettlement): Omit<DocumentPdf, "company"> {
@@ -143,8 +144,8 @@ export function settlementDocument(s: HrExitSettlement): Omit<DocumentPdf, "comp
       rows.push([s.severance_overridden ? "Indemnité de départ (montant arrêté, différent du calcul)" : "Indemnité de départ", "", "", money(s.severance_amount, s.currency)]);
     } else {
       for (const b of s.severance_detail) rows.push([
-        `Indemnité de départ · ancienneté ${b.from_years} à ${b.to_years ?? "+"} an(s), ${Number(b.rate_pct).toLocaleString("fr-FR")} % de l'assiette`,
-        `${Number(b.years).toLocaleString("fr-FR", { maximumFractionDigits: 2 })} an(s)`, "", money(b.amount, s.currency)]);
+        `Indemnité de départ · ancienneté ${b.from_years} à ${b.to_years ?? "+"} an(s), ${formatNumber(Number(b.rate_pct))} % de l'assiette`,
+        `${formatNumber(Number(b.years), { maximumFractionDigits: 2 })} an(s)`, "", money(b.amount, s.currency)]);
     }
   }
   return {

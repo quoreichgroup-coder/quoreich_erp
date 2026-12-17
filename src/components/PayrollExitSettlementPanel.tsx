@@ -10,9 +10,10 @@ import { useMyAccess } from "@/hooks/use-my-access";
 import { useEmployees, useHrCompanyContext } from "@/hooks/use-hr-data";
 import { useCancelHrExitSettlement, useHrExitPreview, useHrExitSettlements, usePrepareHrExitSettlement } from "@/hooks/use-hr-exit";
 import { blockingIssue, parseAmount, settlementDocument, settlementState, settlementTotal, workCertificateDocument } from "@/lib/hr-exit";
+import { formatNumber } from "@/lib/locale-format";
 
 const money = (n: number | null | undefined, currency?: string | null) =>
-  n == null ? "—" : `${Number(n).toLocaleString("fr-FR", { maximumFractionDigits: 2 })} ${currency ?? ""}`.trim();
+  n == null ? "—" : `${formatNumber(Number(n), { maximumFractionDigits: 2 })} ${currency ?? ""}`.trim();
 
 /** MVP-15 : solde de tout compte d'un salarié sorti, préparé dans la dernière paie (cycle brouillon). */
 export function PayrollExitSettlementPanel({ runId, status }: { runId: string; status: string }) {
@@ -65,7 +66,7 @@ export function PayrollExitSettlementPanel({ runId, status }: { runId: string; s
       <p>Indemnité de congés non pris : <strong>{money(preview.data.leave_amount, preview.data.currency)}</strong>
         {preview.data.leave_method === "best_of_tenth" && <> · maintien {money(preview.data.leave_daily_amount, preview.data.currency)}, dixième {money(preview.data.leave_tenth_amount, preview.data.currency)}
           {" "}(retenu : {preview.data.leave_method_used === "tenth" ? "dixième" : "maintien"})</>}</p>
-      {preview.data.severance_years != null && <p>Ancienneté : {Number(preview.data.severance_years).toLocaleString("fr-FR", { maximumFractionDigits: 2 })} an(s)
+      {preview.data.severance_years != null && <p>Ancienneté : {formatNumber(Number(preview.data.severance_years), { maximumFractionDigits: 2 })} an(s)
         · Assiette : {money(preview.data.severance_base, preview.data.currency)}
         {preview.data.severance_detail.map((b, i) => <span key={i}> · {b.from_years}–{b.to_years ?? "+"} ans à {b.rate_pct} % : {money(b.amount, preview.data.currency)}</span>)}</p>}
       <p>Indemnité de départ calculée : <strong>{money(computedSeverance, preview.data.currency)}</strong> · Total des éléments de sortie : <strong>{money(total, preview.data.currency)}</strong></p>
