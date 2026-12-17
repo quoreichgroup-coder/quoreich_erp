@@ -18,7 +18,7 @@ $startedRest = $false
 $savedSecret = $env:QERP_STOCK_TEST_JWT_SECRET
 
 function Send-Sql([string]$sql) {
-    $sql | docker exec -i -e 'PGOPTIONS=-c client_min_messages=warning' $database psql -Xq -U postgres -v ON_ERROR_STOP=1 -f - | Out-Null
+    $sql | docker exec -i -e 'PGOPTIONS=-c client_min_messages=error' $database psql -Xq -1 -U postgres -v ON_ERROR_STOP=1 -f - | Out-Null
     if ($LASTEXITCODE) { throw 'SQL failure in the isolated stock database.' }
 }
 

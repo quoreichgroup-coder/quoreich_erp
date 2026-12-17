@@ -4,7 +4,8 @@ import { creerClient, creerFournisseur, demandeObligatoire, pageApprobateur } fr
 
 /*
  * Recette Stocks (fiche 38, « Recette client restant à faire »), rejouée de bout en bout sur un même article.
- * Étape 2 : réception dans un dépôt, transfert d'une partie vers un second dépôt, livraison depuis le dépôt choisi ;
+ * Étapes 2 et 3 : réception dans un dépôt, transfert d'une partie vers un second dépôt, livraison depuis le dépôt choisi,
+ * retour fournisseur partiel depuis le dépôt de réception ;
  * le disponible de chaque dépôt et les pièces comptables des mouvements sont vérifiés à l'écran.
  * Les étapes 1 (paramétrage du pilote) et 6 (éditions aux vraies mentions, profils) restent manuelles.
  */
@@ -127,7 +128,18 @@ test("recette stocks : réception, transfert entre dépôts, livraison depuis le
   testInfo.annotations.push({ type: "livraison", description: await dernierToast(page) });
   await expect(d).toBeHidden();
 
-  obs.etape("disponible par dépôt : 6 dans le premier, 1 dans le second ; pièces comptables des mouvements");
+  obs.etape("retour fournisseur de 2 sur la réception : sortie du dépôt de réception");
+  await page.goto("/procurement/transactions");
+  await page.getByRole("tab", { name: /^Réceptions/ }).click();
+  await page.getByRole("row").filter({ hasText: fournisseur }).first().getByRole("button", { name: "Retour", exact: true }).click();
+  d = page.getByRole("dialog");
+  await d.getByLabel("Motif (obligatoire)").fill(`Recette retour ${RUN}`);
+  await d.getByLabel("Quantité à retourner ligne 1").fill("2");
+  await d.getByRole("button", { name: "Enregistrer le retour" }).click();
+  testInfo.annotations.push({ type: "retour", description: await dernierToast(page) });
+  await expect(d).toBeHidden();
+
+  obs.etape("disponible par dépôt : 10 − 4 − 2 = 4 dans le premier, 4 − 3 = 1 dans le second ; mouvements");
   await page.goto("/inventory/transactions");
   await page.getByRole("button", { name: "Transfert" }).click();
   d = page.getByRole("dialog");
@@ -138,11 +150,11 @@ test("recette stocks : réception, transfert entre dépôts, livraison depuis le
   await expect(d.getByText("Stock insuffisant dans le dépôt de départ (1)."), "disponible du dépôt 2 = 4 − 3").toBeVisible();
   await d.getByLabel("Dépôt de départ").selectOption(await option(page, "Dépôt de départ", d1));
   await d.getByLabel("Dépôt d'arrivée").selectOption(await option(page, "Dépôt d'arrivée", d2));
-  await d.getByLabel("Quantité").fill("7");
-  await expect(d.getByText("Stock insuffisant dans le dépôt de départ (6)."), "disponible du dépôt 1 = 10 − 4").toBeVisible();
+  await d.getByLabel("Quantité").fill("5");
+  await expect(d.getByText("Stock insuffisant dans le dépôt de départ (4)."), "disponible du dépôt 1 = 10 − 4 − 2").toBeVisible();
   await page.keyboard.press("Escape");
   const mouvements = page.getByTestId("stock-movement-row").filter({ hasText: article });
-  await expect(mouvements).toHaveCount(4);
+  await expect(mouvements).toHaveCount(5);
   testInfo.annotations.push({ type: "mouvements", description: (await mouvements.allInnerTexts()).join(" | ") });
 
   await obs.joindre(testInfo);

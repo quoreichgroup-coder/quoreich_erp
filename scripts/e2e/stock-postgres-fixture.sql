@@ -1,5 +1,13 @@
 -- Identités et articles fictifs, chargés uniquement après les migrations dans PostgreSQL jetable.
 BEGIN;
+-- Sociétés déjà paramétrées, modules actifs : même préparation que PostgresFixture.completeCompanyFixture.
+UPDATE public.company_setup SET status='complete', step=4
+ WHERE tenant_id IN ('11111111-1111-1111-1111-111111111111','22222222-2222-2222-2222-222222222222');
+INSERT INTO public.tenant_modules(tenant_id,module_name,status,activated_at)
+SELECT t.id, c.key, 'active', now()
+  FROM (VALUES ('11111111-1111-1111-1111-111111111111'::uuid), ('22222222-2222-2222-2222-222222222222'::uuid)) t(id)
+ CROSS JOIN jsonb_each(public.company_module_catalog()) c
+ON CONFLICT(tenant_id,module_name) DO UPDATE SET status='active', activated_at=coalesce(tenant_modules.activated_at, now());
 INSERT INTO auth.users (id) VALUES
  ('aaaaaaaa-0000-0000-0000-000000009101'), ('aaaaaaaa-0000-0000-0000-000000009102'),
  ('bbbbbbbb-0000-0000-0000-000000009101');
