@@ -125,7 +125,7 @@
   "moduleTitle": "Production",
   "forecastSales": {
     "publish": "Enregistrer dans le programme directeur",
-    "published": "Besoin enregistrÃ© · version {{version}}",
+    "published": "Besoin enregistré · version {{version}}",
 
     "title": "Rapprocher les commandes",
     "hint": "Vous pouvez ne sélectionner aucune commande : toute la prévision reste alors le besoin et le module Ventes n’est pas requis. Sinon, sélectionnez les lignes à affecter à ce site et à cette date pour la simulation.",

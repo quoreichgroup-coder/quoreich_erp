@@ -1,9 +1,3 @@
-const Maintenance = lazy(() => import("./pages/Maintenance"));
-const MaintenanceTransactions = lazy(() => import("./pages/MaintenanceTransactions"));
-const MaintenanceMasterData = lazy(() => import("./pages/MaintenanceMasterData"));
-const MaintenanceReporting = lazy(() => import("./pages/MaintenanceReporting"));
-const MaintenanceControl = lazy(() => import("./pages/MaintenanceControl"));
-const MaintenanceSettings = lazy(() => import("./pages/MaintenanceSettings"));
 import { Suspense, lazy } from "react";
 import { AppDecisionDialogs } from "@/components/AppDecisionDialogs";
 import { FocusRecovery } from "@/components/FocusRecovery";
@@ -269,12 +263,6 @@ const App = () => (
               <Route path="/inventory/reporting" element={<P><InventoryReporting /></P>} />
               <Route path="/inventory/control" element={<P><InventoryControl /></P>} />
               <Route path="/inventory/settings" element={<P><InventorySettings /></P>} />
-              <Route path="/maintenance" element={<P><Maintenance /></P>} />
-              <Route path="/maintenance/transactions" element={<P><MaintenanceTransactions /></P>} />
-              <Route path="/maintenance/master-data" element={<P><MaintenanceMasterData /></P>} />
-              <Route path="/maintenance/reporting" element={<P><MaintenanceReporting /></P>} />
-              <Route path="/maintenance/control" element={<P><MaintenanceControl /></P>} />
-              <Route path="/maintenance/settings" element={<P><MaintenanceSettings /></P>} />
               {/* Sales */}
               <Route path="/sales" element={<P><Sales /></P>} />
               <Route path="/sales/transactions" element={<P><SalesTransactions /></P>} />

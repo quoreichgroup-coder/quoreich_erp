@@ -10,8 +10,7 @@ describe("exact production quantities", () => {
     expect(normalizeProductionQuantity("0.000000001")).toBe("0.000000001");
     expect(normalizeProductionQuantity(" 12,50 ")).toBe("12.50");
   });
-  it.each(["0", "0.000000000", "-1", "1e3", "NaN", "Infinity", "1.0000000001", "1000000000000000000", "1 000", "1,2.3"])
-    ("refuses invalid or unsupported input %s", input => expect(normalizeProductionQuantity(input)).toBeNull());
+  it.each(["0", "0.000000000", "-1", "1e3", "NaN", "Infinity", "1.0000000001", "1000000000000000000", "1 000", "1,2.3"])("refuses invalid or unsupported input %s", input => expect(normalizeProductionQuantity(input)).toBeNull());
   it("shows exact fractions without a rounded decimal approximation", () => {
     setFormatPreferences("en-GB");
     expect(formatProductionFraction("9007199254740993", "7")).toBe("9,007,199,254,740,993 / 7");

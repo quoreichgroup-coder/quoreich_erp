@@ -100,8 +100,9 @@ it("simulates only explicitly selected order balances for the open forecast buck
   await userEvent.click(await screen.findByRole("button", { name: "Version 3 · plan.csv" }));
   await userEvent.click(await screen.findByRole("button", { name: "Rapprocher les commandes" }));
   const box = await screen.findByRole("checkbox", { name: /SO-1/ });
-  const simulate = screen.getByRole("button", { name: "Simuler le rapprochement" });
-  expect(simulate).toBeDisabled();
+  const simulate = screen.getByRole("button", { name: "Simuler le besoin" });
+  // Sans commande cochée, la simulation porte sur la seule prévision (simulate_forecast).
+  expect(simulate).toBeEnabled();
   await userEvent.click(box);
   await userEvent.click(simulate);
   expect(await screen.findByText("Prévision résiduelle · 40 pièce")).toBeVisible();
