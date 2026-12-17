@@ -1,6 +1,7 @@
 import { PageHeader } from "@/components/PageHeader";
 import { ExchangeRatesPanel } from "@/components/ExchangeRatesPanel";
 import { AttachmentSettingsPanel } from "@/components/AttachmentSettingsPanel";
+import { NumberingRegistryPanel } from "@/components/NumberingRegistryPanel";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { PageShell } from "@/components/PageShell";
@@ -47,6 +48,7 @@ const tabs = [
   { id: "tax", label: "Codes TVA", icon: Receipt },
   { id: "currency", label: "Devises et cours", icon: Coins },
   { id: "attachments", label: "Pièces jointes", icon: Paperclip },
+  { id: "numbering", label: "Numérotation des pièces", icon: Hash },
   { id: "document-templates", label: "Modèles de documents", icon: FileText },
   { id: "languages", label: "Langues et formats", icon: Languages },
   { id: "payment", label: "Conditions de paiement", icon: CreditCard },
@@ -117,6 +119,7 @@ const Settings = () => {
           {activeTab === "fiscal" && <div className="max-w-6xl"><FiscalCalendarPanel /></div>}
           {activeTab === "currency" && <div className="max-w-5xl"><ExchangeRatesPanel /></div>}
           {activeTab === "attachments" && <div className="max-w-5xl"><AttachmentSettingsPanel /></div>}
+          {activeTab === "numbering" && <div className="max-w-6xl"><NumberingRegistryPanel /></div>}
           {activeTab === "document-templates" && <DocumentTemplatesPanel />}
           {activeTab === "languages" && <div className="max-w-4xl"><LanguageSettingsPanel /></div>}
 

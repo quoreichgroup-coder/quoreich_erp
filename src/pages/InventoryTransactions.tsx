@@ -51,7 +51,7 @@ const num = (s: string) => Number(String(s).replace(",", "."));
 
 type Row = {
   id: string; date: string; type: string; libelle: string; article: string; code: string; depot: string;
-  quantite: number; cout: number; valeur: number; piece: string; motif: string; campaignId: string;
+  quantite: number; cout: number; valeur: number; piece: string; motif: string; campaignId: string; numero: string;
   recordedAt: string | null; storedQuantity: string | null; storedCost: string | null; storedValue: string | null;
   unit: string | null; itemId: string; warehouseId: string | null; referenceType: string | null; referenceId: string | null; journalEntryId: string | null;
 };
@@ -102,7 +102,7 @@ function MovementsTable({ rows, empty, canReview, canExport, currency, pending, 
       <BulkBar count={sel.chosen.length} onClear={sel.clear} testId="bulk-bar-stock">
         {canExport && currency && <DocumentPrintButtons testId="stock-slip-print" build={() => movementSlip(sel.chosen, currency)} />}
         {canExport && currency && <ExportMenu size="sm" variant="outline" onPick={(f) => exportTable(f, sel.chosen.map((r) => ({ ...r, currency })), [
-          { key: "date", header: "Date" }, { key: "libelle", header: "Type" }, { key: "code", header: "Code article" }, { key: "article", header: "Article" },
+          { key: "date", header: "Date" }, { key: "libelle", header: "Type" }, { key: "numero", header: "N° de pièce" }, { key: "code", header: "Code article" }, { key: "article", header: "Article" },
           { key: "depot", header: "Dépôt" }, { key: "quantite", header: "Quantité" }, { key: "unit", header: "Unité" }, { key: "currency", header: "Devise" }, { key: "referenceId", header: "Référence source" }, { key: "cout", header: "Coût unitaire" }, { key: "valeur", header: "Valeur" },
           { key: "piece", header: "Pièce comptable" }, { key: "motif", header: "Motif" }], "mouvements-selection", "Mouvements de stock")}>Exporter les lignes</ExportMenu>}
       </BulkBar>
@@ -129,7 +129,7 @@ function MovementsTable({ rows, empty, canReview, canExport, currency, pending, 
             }}>
               <SelectCell sel={sel} id={r.id} label={`Sélectionner le mouvement du ${r.date} (${r.article})`} />
               <TableCell className="tabular-nums md:whitespace-nowrap">{r.date}</TableCell>
-              <TableCell className="md:whitespace-nowrap">{r.libelle}</TableCell>
+              <TableCell className="md:whitespace-nowrap">{r.libelle}{r.numero && <span className="block font-mono text-muted-foreground" data-testid="stock-document-number">{r.numero}</span>}</TableCell>
               <TableCell><Button variant="link" size="sm" data-movement-opener
                 className="h-auto min-h-11 max-w-full whitespace-normal p-0 text-left [overflow-wrap:anywhere] md:min-h-9 md:max-w-64"
                 aria-label={i18n("openMovement", { code: r.code || r.id, date: r.date })} onClick={(event) => {
@@ -367,7 +367,7 @@ function InventoryTransactionsContent() {
     article: m.item?.name ?? "", code: m.item?.code ?? "", depot: m.warehouse ? `${m.warehouse.code} — ${m.warehouse.name}` : "",
     quantite: Number(m.quantity), cout: Number(m.unit_cost ?? 0), valeur: Number(m.total_value ?? 0) * (Number(m.quantity) < 0 ? -1 : 1),
     unit: m.item?.unit ?? null, itemId: m.item_id, warehouseId: m.warehouse_id, referenceType: m.reference_type, referenceId: m.reference_id, journalEntryId: m.journal_entry_id,
-    piece: m.entry?.piece_number ?? "", motif: m.reason ?? "",
+    piece: m.entry?.piece_number ?? "", motif: m.reason ?? "", numero: m.document_number ?? "",
     recordedAt: m.created_at ?? null,
     storedQuantity: storedDecimal(m.quantity_exact, m.quantity),
     storedCost: storedDecimal(m.unit_cost_exact, m.unit_cost),
@@ -380,7 +380,7 @@ function InventoryTransactionsContent() {
     if (!canExport || !currency || movementsQuery.isError) return;
     const t = (tab === "posting" ? "movements" : tab) as MovementTab;
     exportTable(f, shown(t).map((r) => ({ ...r, currency })), [
-      { key: "date", header: "Date" }, { key: "libelle", header: "Type" }, { key: "code", header: "Code article" },
+      { key: "date", header: "Date" }, { key: "libelle", header: "Type" }, { key: "numero", header: "N° de pièce" }, { key: "code", header: "Code article" },
       { key: "article", header: "Article" }, { key: "depot", header: "Dépôt" }, { key: "quantite", header: "Quantité" }, { key: "unit", header: "Unité" }, { key: "currency", header: "Devise" }, { key: "referenceId", header: "Référence source" },
       { key: "cout", header: "Coût unitaire" }, { key: "valeur", header: "Valeur" }, { key: "piece", header: "Pièce comptable" },
       { key: "motif", header: "Motif" },

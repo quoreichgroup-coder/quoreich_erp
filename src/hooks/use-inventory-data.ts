@@ -148,6 +148,8 @@ export function useItemLocations(itemId?: string) {
  * Stock movements (live + audit view)
  * ============================================================ */
 export type InventoryMovement = Tables<"stock_movements"> & {
+  /** V340 : numéro de la pièce de stock (bon de transfert, ajustement), attribué par la base. */
+  document_number?: string | null;
   reason?: string | null;
   quantity_exact?: string | null; unit_cost_exact?: string | null; total_value_exact?: string | null;
   item?: Pick<InventoryCatalogueItem, "name" | "code" | "unit"> | null;
