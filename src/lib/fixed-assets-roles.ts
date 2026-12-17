@@ -60,6 +60,24 @@ export type FixedAssetPerms = {
   canViewSensitive: boolean;
 };
 
+/** Convertit exactement le catalogue serveur en droits UI; aucune capability voisine n'implique l'accès financier. */
+export function fixedAssetPermsFromPermissions(permissions: readonly string[] | undefined): FixedAssetPerms {
+  const has = new Set(permissions ?? []);
+  const manage = has.has("assets.manage");
+  const depreciate = has.has("assets.depreciate");
+  const dispose = has.has("assets.dispose");
+  return {
+    canCreate: manage,
+    canEdit: manage,
+    canPutInService: manage,
+    canRunDepreciation: depreciate,
+    canDispose: dispose,
+    canManageCategories: has.has("assets.settings"),
+    canExport: depreciate || dispose,
+    canViewSensitive: has.has("assets.view_sensitive"),
+  };
+}
+
 export function canDo(perms: FixedAssetPerms | undefined, action: FixedAssetAction): boolean {
   if (!perms) return false;
   switch (action) {
@@ -78,7 +96,7 @@ export function missingRoleHint(action: FixedAssetAction): string {
   const rights: Record<FixedAssetAction, string> = {
     create_asset: "assets.manage", edit_asset: "assets.manage", put_in_service: "assets.manage",
     run_depreciation: "assets.depreciate", dispose: "assets.dispose", manage_categories: "assets.settings",
-    export: "assets.depreciate ou assets.dispose", view_sensitive: "un droit du module Immobilisations",
+    export: "assets.depreciate ou assets.dispose", view_sensitive: "assets.view_sensitive",
   };
   return `Action verrouillée — droit requis : ${rights[action]}. Contactez l'administrateur de la société pour adapter vos accès.`;
 }
@@ -91,8 +109,9 @@ export function actionTooltip(
   return canDo(perms, action) ? (enabledLabel ?? "") : missingRoleHint(action);
 }
 
-export function maskAmount(perms: FixedAssetPerms | undefined, value: number | string): string {
+export function maskAmount(perms: FixedAssetPerms | undefined, value: number | string | null | undefined): string {
   if (canDo(perms, "view_sensitive")) {
+    if (value == null) return "—";
     return typeof value === "number" ? Math.round(value).toLocaleString("fr-FR") : String(value);
   }
   return "•••••";

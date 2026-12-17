@@ -35,8 +35,10 @@ export function decimalWireValue(input: string): number | string {
   return value === numberDecimalText(number) ? number : value;
 }
 
+/** Quantité enregistrée, sans les zéros de l'échelle SQL : `numeric` rend « 7.0000 », la saisie attend « 7 ». */
 export function storedDocumentQuantity(line: { quantity_text?: string | null; quantity?: number | string | null }): string {
-  return line.quantity_text ?? (typeof line.quantity === "number" ? numberDecimalText(line.quantity) : line.quantity ?? "");
+  const raw = line.quantity_text ?? (typeof line.quantity === "number" ? numberDecimalText(line.quantity) : line.quantity ?? "");
+  return decimalPrice(raw) || raw;
 }
 
 export function isForeignPrice(context?: PriceContext) {

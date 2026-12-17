@@ -26,7 +26,7 @@ vi.mock("@/hooks/use-asset-locations", () => ({
 }));
 vi.mock("@/lib/csv-export", () => ({ exportToCSV: mocks.csv }));
 vi.mock("@/components/PageShell", () => ({ PageShell: ({ children }: { children: React.ReactNode }) => <main>{children}</main> }));
-vi.mock("@/components/GuidanceBanner", () => ({ GuidanceBanner: ({ title, description }: { title: string; description: string }) => <p>{title} {description}</p> }));
+vi.mock("@/components/GuidanceBanner", () => ({ GuidanceBanner: () => null }));
 vi.mock("@/components/AssetAcquisitionDialog", () => ({ AssetAcquisitionDialog: ({ disabled }: { disabled?: boolean }) => <button disabled={disabled}>Depuis une facture fournisseur</button>, AssetAcquisitionCancellation: () => null }));
 vi.mock("recharts", () => ({
   ...Object.fromEntries("BarChart Bar LineChart Line PieChart Pie Cell XAxis YAxis CartesianGrid Tooltip ResponsiveContainer Legend AreaChart Area".split(" ").map(name => [name, ({ children }: { children?: React.ReactNode }) => <div>{children}</div>])),
@@ -39,12 +39,6 @@ function page() { return render(<MemoryRouter initialEntries={["/assets"]}><Fixe
 afterEach(cleanup);
 beforeEach(() => { vi.clearAllMocks(); mocks.error = false; mocks.tenant = "a"; mocks.canViewAmounts = true; });
 describe("Immobilisations : actions et chiffres réels", () => {
-  it("décrit les rappels de maintenance sans prétendre gérer les interventions", () => {
-    page();
-    expect(screen.getByText(/rappels de date de maintenance/i)).toBeInTheDocument();
-    expect(screen.queryByText(/maintenance tracking/i)).not.toBeInTheDocument();
-  });
-
   it("masque les montants du registre, des indicateurs et de la fiche sans droit financier", () => {
     mocks.canViewAmounts = false;
     page();
@@ -65,6 +59,16 @@ describe("Immobilisations : actions et chiffres réels", () => {
       expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
       expect(screen.getByRole("tabpanel")).toHaveTextContent(/montants protégés/i);
     }
+  });
+  it("affiche la fiche en français, méthode et dates comprises", () => {
+    page();
+    fireEvent.click(screen.getByRole("button", { name: "IMM-0" }));
+    const fiche = screen.getByRole("dialog");
+    expect(fiche).toHaveTextContent("Méthode");
+    expect(fiche).toHaveTextContent("Dégressif");
+    expect(fiche).toHaveTextContent("60 mois");
+    expect(fiche).toHaveTextContent("01/01/2040");
+    expect(fiche).not.toHaveTextContent(/Useful Life|Warranty|Assigned To|declining_balance/);
   });
   it("propose la création depuis une facture pour reprendre les données existantes", () => {
     page();

@@ -51,7 +51,8 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: {
     let selector = "";
     const query = {
       select(value: string) { selector = value; return query; },
-      eq: () => query, order: () => query, limit: () => query, in: () => query, is: () => query,
+      eq: () => query, order: () => query, limit: () => query, range: () => query, in: () => query, is: () => query,
+      retry: () => query,
       maybeSingle: async () => ({ data: null, error: null }),
       then(resolve: (value: unknown) => void) {
         const exact = selector.includes("quantity_text:quantity::text");

@@ -31,7 +31,8 @@ import { INCOTERMS, SUPPLIER_FIELD_LABELS, bankStatus, validateSupplier } from "
  */
 type Form = Record<string, string>;
 const FIELDS = ["name", "legal_name", "rccm", "tax_id", "tax_regime", "category", "contact_name", "email", "phone", "address", "city",
-  "country", "currency", "default_incoterm", "lead_time_days", "payment_terms", "bank_name", "bank_account", "bank_swift", "notes", "status", "account_set_id", "withholding_rate_id", "withholding_exempt_until", "withholding_exempt_ref"] as const;
+  "country", "currency", "default_incoterm", "lead_time_days", "payment_terms", "bank_name", "bank_account", "bank_swift", "notes", "status", "account_set_id", "withholding_rate_id", "withholding_exempt_until", "withholding_exempt_ref",
+  "default_forwarder_id", "default_transport_mode"] as const;
 const emptyForm: Form = Object.fromEntries(FIELDS.map((f) => [f, ""])) as Form;
 Object.assign(emptyForm, { currency: "", payment_terms: "30", lead_time_days: "0", status: "active" });
 
@@ -49,6 +50,7 @@ function toRow(f: Form, base: string) {
     bank_name: nul(f.bank_name), bank_account: nul(f.bank_account), bank_swift: nul(f.bank_swift.toUpperCase()), notes: nul(f.notes),
     status: f.status || "active", account_set_id: nul(f.account_set_id), withholding_rate_id: nul(f.withholding_rate_id),
     withholding_exempt_until: nul(f.withholding_exempt_until), withholding_exempt_ref: nul(f.withholding_exempt_ref),
+    default_forwarder_id: nul(f.default_forwarder_id), default_transport_mode: nul(f.default_transport_mode),
   };
 }
 
@@ -220,6 +222,21 @@ const Suppliers = () => {
                 <Label htmlFor="sup-incoterm" className="text-xs">Incoterm par défaut</Label>
                 <select id="sup-incoterm" className="h-8 rounded-md border border-input bg-background px-2 text-xs" value={form.default_incoterm} onChange={(e) => set("default_incoterm")(e.target.value)}>
                   <option value="">—</option>{INCOTERMS.map((i) => <option key={i.code} value={i.code}>{i.code} — {i.label}</option>)}
+                </select>
+              </div>
+              {/* V188 : repris par le dossier d'import ouvert à l'approbation d'une commande import. */}
+              <div className="grid gap-1.5">
+                <Label htmlFor="sup-forwarder" className="text-xs">Transitaire par défaut</Label>
+                <select id="sup-forwarder" className="h-8 rounded-md border border-input bg-background px-2 text-xs" value={form.default_forwarder_id} onChange={(e) => set("default_forwarder_id")(e.target.value)}>
+                  <option value="">—</option>
+                  {suppliers.filter((x) => x.id !== editing?.id && x.status !== "inactive").map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                </select>
+              </div>
+              <div className="grid gap-1.5">
+                <Label htmlFor="sup-transport" className="text-xs">Transport par défaut</Label>
+                <select id="sup-transport" className="h-8 rounded-md border border-input bg-background px-2 text-xs" value={form.default_transport_mode} onChange={(e) => set("default_transport_mode")(e.target.value)}>
+                  <option value="">—</option><option value="sea">Maritime</option><option value="air">Aérien</option>
+                  <option value="road">Routier</option><option value="rail">Ferroviaire</option><option value="multimodal">Multimodal</option>
                 </select>
               </div>
               <div className="sm:col-span-2"><AccountSetSelect kind="supplier" value={form.account_set_id} onChange={(v) => set("account_set_id")(v ?? "")} /></div>

@@ -1,8 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { apiGet, apiPost, isApiEnabled } from "@/api/client";
+import { apiGet, apiPost, apiPut, isApiEnabled } from "@/api/client";
+import { useAuth } from "@/contexts/AuthContext";
 import { useTenantId } from "@/hooks/use-tenant";
+import { useMyAccess } from "@/hooks/use-my-access";
 
 /** V154 — format de fichier de virement décrit par la société (gabarit fourni par sa banque). */
 export type BankFileColumn = { header: string; field?: string; value?: string };
@@ -24,11 +26,22 @@ export type PaymentLine = {
 };
 export type PaymentBatch = {
   id: string; batch_number: string; run_id: string; period: string; bank_account_id: string; bank_account_name: string;
-  profile_id: string; profile_label: string; payment_date: string; currency: string;
+  profile_id: string | null; profile_label: string | null; payment_date: string; currency: string;
+  payment_method?: "bank_transfer" | "cheque" | "cash" | "mobile_money";
   status: "draft" | "approved" | "sent" | "closed" | "cancelled"; total_amount: number; line_count: number; reference: string | null;
   created_by: string; approved_by: string | null; sent_at: string | null; file_name: string | null; file_sha256: string | null;
   cancelled_reason: string | null; lines: PaymentLine[];
 };
+
+export type PayrollSalaryAdvance = {
+  id: string; request_number: string; employee_id: string; matricule: string; first_name: string; last_name: string;
+  amount: number; recovered_amount: number; remaining_amount: number; purpose: string; status: "pending"|"approved"|"rejected"|"cancelled"|"paid"|"reversed";
+  requested_by: string; requested_at: string; decided_by: string|null; decision_reason: string|null;
+  paid_at: string|null; payment_method: string|null; treasury_account_id: string|null; journal_entry_id: string|null;
+  reversed_at?: string|null; reversal_reason?: string|null; reversal_entry_id?: string|null;
+};
+export type PayrollSalaryAdvanceSettings = { deduction_component_id: string; component_code: string; component_label: string;
+  component_account_code: string|null; receivable_account_id: string; max_pct_of_base?: number|null };
 
 async function rpc<T>(name: string, args: Record<string, unknown> = {}): Promise<T> {
   const { data, error } = await (supabase as any).rpc(name, args);
@@ -67,7 +80,7 @@ function usePaymentMutation<A, R>(run: (args: A) => Promise<R>, success: string 
   return useMutation({
     mutationFn: run,
     onSuccess: (result) => {
-      for (const key of ["hr-payment-batches", "hr-bank-file-profiles", "journal-entries", "treasury-movements", "bank-accounts"]) {
+      for (const key of ["hr-payment-batches", "hr-bank-file-profiles", "hr-salary-advances", "hr-salary-advance-settings", "journal-entries", "treasury-movements", "bank-accounts"]) {
         qc.invalidateQueries({ queryKey: [key] });
       }
       toast.success(typeof success === "function" ? success(result) : success);
@@ -76,10 +89,84 @@ function usePaymentMutation<A, R>(run: (args: A) => Promise<R>, success: string 
   });
 }
 
+export function usePayrollSalaryAdvances() {
+  const { user } = useAuth();
+  const { data: access } = useMyAccess();
+  const { data: tenantId } = useTenantId();
+  const source = isApiEnabled() ? "api" : "supabase";
+  return useQuery({
+    queryKey: ["hr-salary-advances", tenantId, source, user?.id],
+    enabled: !!tenantId && !!user?.id && (access?.permissions ?? []).includes("hr.view_sensitive"),
+    retry: false,
+    queryFn: async (): Promise<PayrollSalaryAdvance[]> => isApiEnabled()
+      ? apiGet<PayrollSalaryAdvance[]>("/api/v1/hr/payments/advances")
+      : rpc<PayrollSalaryAdvance[]>("payroll_salary_advance_list"),
+  });
+}
+
+export function usePayrollSalaryAdvanceSettings() {
+  const { user } = useAuth();
+  const { data: tenantId } = useTenantId();
+  const { data: access } = useMyAccess();
+  const source = isApiEnabled() ? "api" : "supabase";
+  return useQuery({
+    queryKey: ["hr-salary-advance-settings", tenantId, source, user?.id],
+    retry: false,
+    enabled: !!tenantId && !!user?.id && (access?.permissions ?? []).includes("hr.payroll_settings"),
+    queryFn: async (): Promise<PayrollSalaryAdvanceSettings|null> => {
+      const value = (isApiEnabled() ? await apiGet<PayrollSalaryAdvanceSettings>("/api/v1/hr/payroll/settings/salary-advance")
+        : await rpc<PayrollSalaryAdvanceSettings>("get_payroll_salary_advance_settings")) as PayrollSalaryAdvanceSettings;
+      return value?.deduction_component_id || value?.max_pct_of_base != null ? value : null;
+    },
+  });
+}
+
+function useSalaryAdvanceMutation<A>(run: (args: A) => Promise<unknown>, success: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: run,
+    onSuccess: async () => {
+      await Promise.all([qc.invalidateQueries({ queryKey: ["hr-salary-advances"] }),
+        qc.invalidateQueries({ queryKey: ["hr-salary-advance-settings"] }),
+        qc.invalidateQueries({ queryKey: ["hr-payroll-runs"] }),
+        qc.invalidateQueries({ queryKey: ["hr-payroll-variables"] }),
+        qc.invalidateQueries({ queryKey: ["journal-entries"] }), qc.invalidateQueries({ queryKey: ["treasury-movements"] })]);
+      toast.success(success);
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+}
+
+export const useRequestPayrollSalaryAdvance = () => useSalaryAdvanceMutation((a: { employee_id: string; amount: number; purpose: string }) =>
+  isApiEnabled() ? apiPost("/api/v1/hr/payments/advances", a) : rpc("request_payroll_salary_advance", { _employee: a.employee_id, _amount: a.amount, _purpose: a.purpose }),
+  "Demande d’avance enregistrée pour approbation.");
+
+export const useDecidePayrollSalaryAdvance = () => useSalaryAdvanceMutation((a: { id: string; approve: boolean; reason?: string }) =>
+  isApiEnabled() ? apiPost(`/api/v1/hr/payments/advances/${encodeURIComponent(a.id)}/decision`, { approve: a.approve, reason: a.reason })
+    : rpc("decide_payroll_salary_advance", { _advance: a.id, _approve: a.approve, _reason: a.reason ?? null }), "Décision enregistrée.");
+
+export const useCancelPayrollSalaryAdvance = () => useSalaryAdvanceMutation((a: { id: string; reason: string }) =>
+  isApiEnabled() ? apiPost(`/api/v1/hr/payments/advances/${encodeURIComponent(a.id)}/cancel`, { reason: a.reason })
+    : rpc("cancel_payroll_salary_advance", { _advance: a.id, _reason: a.reason }), "Demande annulée.");
+
+export const usePayPayrollSalaryAdvance = () => useSalaryAdvanceMutation((a: { id: string; payment_date: string; payment_method: string; treasury_account_id: string; reference?: string }) =>
+  isApiEnabled() ? apiPost(`/api/v1/hr/payments/advances/${encodeURIComponent(a.id)}/pay`, a)
+    : rpc("payroll_salary_advance_pay", { _advance: a.id, _date: a.payment_date, _method: a.payment_method, _treasury_account: a.treasury_account_id, _reference: a.reference ?? null }),
+  "Paiement comptabilisé et lié à la trésorerie.");
+
+export const useProposePayrollSalaryAdvanceRecovery = () => useSalaryAdvanceMutation((a: { advance_id: string; run_id: string; amount: number; reason: string }) =>
+  isApiEnabled() ? apiPost(`/api/v1/hr/payroll/runs/${encodeURIComponent(a.run_id)}/salary-advances/${encodeURIComponent(a.advance_id)}/recovery`, a)
+    : rpc("propose_payroll_salary_advance_recovery", { _advance: a.advance_id, _run: a.run_id, _amount: a.amount, _reason: a.reason }),
+  "Retenue proposée dans le cycle; elle reste soumise à approbation.");
+
+export const useSetPayrollSalaryAdvanceSettings = () => useSalaryAdvanceMutation((componentId: string) =>
+  isApiEnabled() ? apiPut("/api/v1/hr/payroll/settings/salary-advance", { deduction_component_id: componentId })
+    : rpc("set_payroll_salary_advance_component", { _component: componentId }), "Rubrique de récupération enregistrée.");
+
 export const useSaveBankFileProfile = () => usePaymentMutation((p: BankFileProfile) =>
   (isApiEnabled() ? apiPost("/api/v1/hr/payments/profiles", p) : rpc("save_payroll_bank_file_profile", { _input: p })), "Format enregistré.");
 
-export const useCreatePaymentBatch = () => usePaymentMutation((a: { run_id: string; bank_account_id: string; profile_id: string; payment_date: string; reference: string | null }) =>
+export const useCreatePaymentBatch = () => usePaymentMutation((a: { run_id: string; bank_account_id: string; profile_id: string | null; payment_date: string; reference: string | null }) =>
   (isApiEnabled() ? apiPost("/api/v1/hr/payments/batches", a)
     : rpc("create_payroll_payment_batch", { _run_id: a.run_id, _bank_account_id: a.bank_account_id, _profile_id: a.profile_id,
       _payment_date: a.payment_date, _reference: a.reference })), "Lot préparé : il doit être approuvé par une autre personne.");
@@ -130,3 +217,11 @@ function downloadPaymentFile(file: PaymentFile) {
   a.click();
   URL.revokeObjectURL(url);
 }
+
+export const useReversePayrollSalaryAdvance = () => useSalaryAdvanceMutation((a: { id: string; reason: string; reversal_date: string }) =>
+  isApiEnabled() ? apiPost(`/api/v1/hr/payments/advances/${encodeURIComponent(a.id)}/reversal`, { reason: a.reason, reversal_date: a.reversal_date })
+    : rpc("reverse_payroll_salary_advance", { _advance: a.id, _reason: a.reason, _date: a.reversal_date }), "Paiement de l'avance annulé.");
+
+export const useSetPayrollSalaryAdvanceLimit = () => useSalaryAdvanceMutation((pct: number | null) =>
+  isApiEnabled() ? apiPut("/api/v1/hr/payroll/settings/salary-advance/limit", { max_pct_of_base: pct })
+    : rpc("set_payroll_salary_advance_limit", { _max_pct_of_base: pct }), "Plafond des avances enregistré.");

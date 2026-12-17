@@ -70,6 +70,36 @@ import { apiDelete, apiGet, apiPost, isApiEnabled } from "@/api/client";
 
 const fmt = (n: number) => n.toLocaleString("fr-FR");
 
+type PoScope = "all" | "local" | "import";
+const PO_SCOPE_KEY = "qerp.procurement.po-scope";
+function readPoScope(): PoScope {
+  try { const v = localStorage.getItem(PO_SCOPE_KEY); return v === "local" || v === "import" ? v : "all"; } catch { return "all"; }
+}
+const IMPORT_FILE_STATUS: Record<string, string> = { open: "Ouvert", in_transit: "En transit", arrived: "Arrivé", cleared: "Dédouané", allocated: "Coûts répartis", closed: "Clos" };
+
+/** Vue des commandes : toutes, locales ou import (V188). */
+function PoScopeSwitch({ value, counts, onChange }: { value: PoScope; counts: Record<PoScope, number>; onChange: (v: PoScope) => void }) {
+  const options: Array<[PoScope, string]> = [["all", "Toutes"], ["local", "Locales"], ["import", "Import"]];
+  return (
+    <div role="radiogroup" aria-label="Nature des commandes" className="flex flex-wrap gap-1 p-2 border-b border-border" data-testid="po-scope">
+      {options.map(([key, label]) => (
+        <Button key={key} type="button" size="sm" role="radio" aria-checked={value === key} variant={value === key ? "default" : "outline"}
+          className="text-xs" onClick={() => onChange(key)}>{label} ({counts[key]})</Button>
+      ))}
+    </div>
+  );
+}
+
+function ImportOrderCells({ po }: { po: any }) {
+  const file = po.import_file_orders?.[0]?.import_file;
+  return <>
+    <TableCell className="whitespace-nowrap">{po.currency ?? "—"}{po.incoterm ? ` · ${po.incoterm}` : ""}</TableCell>
+    <TableCell className="whitespace-nowrap">{file ? <span><span className="font-mono">{file.file_number}</span> · {IMPORT_FILE_STATUS[file.status] ?? file.status}</span>
+      : <span className="text-muted-foreground">Créé à l'approbation</span>}</TableCell>
+    <TableCell className="whitespace-nowrap">{file?.eta ?? po.expected_date ?? "—"}</TableCell>
+  </>;
+}
+
 const mobileColumns = {
   requisitions: [
     { label: "Sélection", kind: "selection" }, { label: "N° demande", kind: "primary" },
@@ -80,6 +110,12 @@ const mobileColumns = {
     { label: "Sélection", kind: "selection" }, { label: "N° commande", kind: "primary" },
     { label: "Fournisseur", wide: true }, { label: "Total" }, { label: "Statut" },
     { label: "Lignes" }, { label: "Date" }, { label: "Actions", kind: "actions" },
+  ],
+  ordersImport: [
+    { label: "Sélection", kind: "selection" }, { label: "N° commande", kind: "primary" },
+    { label: "Fournisseur", wide: true }, { label: "Total" }, { label: "Statut" },
+    { label: "Lignes" }, { label: "Date" }, { label: "Devise et Incoterm" }, { label: "Dossier d'import" }, { label: "Arrivée prévue" },
+    { label: "Actions", kind: "actions" },
   ],
   receipts: [
     { label: "N° réception", kind: "primary" }, { label: "Commande" },
@@ -253,6 +289,8 @@ function CreatePODialog({ open, onOpenChange, edit, returnFocusRef }: { open: bo
   const [requiredDate, setRequiredDate] = useState(edit?.required_date ?? "");
   const scope = { warehouse_id: warehouseId || null, required_date: requiredDate || null };
   const [incoterm, setIncoterm] = useState<string>(edit?.incoterm ?? "");
+  // V188 : vide = la base propose « import » si le pays (ou la devise) du fournisseur est étranger.
+  const [supplyType, setSupplyType] = useState<"" | "local" | "import">(edit?.supply_type ?? "");
   // Devise (V126) : celle du fournisseur est proposée ; les coûts saisis sont alors en devise, convertis par la base.
   const baseCurrency = useBaseCurrency();
   const { data: rates = [] } = useExchangeRates();
@@ -279,7 +317,7 @@ function CreatePODialog({ open, onOpenChange, edit, returnFocusRef }: { open: bo
     if (foreign && rateN != null && (!Number.isFinite(rateN) || rateN <= 0)) { setError("Cours de la commande invalide."); return; }
     if (edit) {
       updateDraft.mutate(
-        { docType: "PO", id: edit.id, header: { ...scope, supplier_id: supplierId, order_date: orderDate, expected_date: expectedDate || null, incoterm: incoterm || null, ...fx }, lines: withAnalytics(lines), analytics },
+        { docType: "PO", id: edit.id, header: { ...scope, supplier_id: supplierId, order_date: orderDate, expected_date: expectedDate || null, incoterm: incoterm || null, supply_type: supplyType || null, ...fx }, lines: withAnalytics(lines), analytics },
         { onSuccess: () => onOpenChange(false) });
       return;
     }
@@ -290,6 +328,7 @@ function CreatePODialog({ open, onOpenChange, edit, returnFocusRef }: { open: bo
       expected_date: expectedDate || null,
       ...scope,
       incoterm: incoterm || null,
+      supply_type: supplyType || null,
       ...fx,
       total: decimalWireValue(documentFooter(lines, foreign).totalText),
       tenant_id: tenantId,
@@ -337,6 +376,15 @@ function CreatePODialog({ open, onOpenChange, edit, returnFocusRef }: { open: bo
             {foreign && <div><Label className="text-xs" htmlFor="po-rate">Cours (1 {currency} en {baseCurrency})</Label>
               <Input id="po-rate" inputMode="decimal" className="text-right" placeholder="vide = cours du jour" value={rate} onChange={(e) => setRate(e.target.value)} /></div>}
             {foreign && <p className="text-[11px] text-muted-foreground self-end sm:col-span-2">Coûts saisis en {currency} ; la réception est valorisée au coût converti au cours de la commande.</p>}
+            <div><Label className="text-xs" htmlFor="po-supply-type">Nature de la commande</Label>
+              <select id="po-supply-type" className="min-w-0 max-w-full w-full h-9 px-3 rounded-md border border-input bg-background text-sm"
+                value={supplyType} onChange={(e) => setSupplyType(e.target.value as "" | "local" | "import")}>
+                <option value="">Automatique (pays du fournisseur)</option>
+                <option value="local">Locale</option>
+                <option value="import">Import</option>
+              </select>
+              {supplyType === "import" || (!supplyType && supplier?.country && edit?.supply_type === "import")
+                ? <p className="text-[10px] text-muted-foreground mt-0.5">Dossier d'import ouvert à l'approbation (selon les paramètres).</p> : null}</div>
           </div>
           <DocumentLinesEditor priceContext={priceContext} lines={lines} onChange={setLines} foreign={foreign} />
           <AnalyticSelectors date={orderDate} value={analytics} idPrefix="po"
@@ -714,9 +762,12 @@ export default function ProcurementTransactions() {
     setShowCreateGR(true);
   };
   const [tab, setTab] = useState("requisitions");
+  // V188 : commandes locales et commandes import séparées ; la vue choisie est mémorisée sur le poste.
+  const [poScope, setPoScopeState] = useState<PoScope>(() => readPoScope());
+  const setPoScope = (scope: PoScope) => { setPoScopeState(scope); try { localStorage.setItem(PO_SCOPE_KEY, scope); } catch { /* stockage indisponible */ } };
   // Export de l'onglet affiché, avec les mêmes lignes que l'écran.
   const exportTab = (f: ExportFormat = "csv") => {
-    if (tab === "po") exportTable(f, pos.map((p: any) => ({ numero: p.po_number, fournisseur: p.supplier?.name ?? "", date: p.order_date, total: p.total, statut: p.status, lignes: p.lines?.length ?? 0 })),
+    if (tab === "po") exportTable(f, scopedPos.map((p: any) => ({ numero: p.po_number, fournisseur: p.supplier?.name ?? "", date: p.order_date, total: p.total, statut: p.status, lignes: p.lines?.length ?? 0 })),
       [{ key: "numero", header: "N° commande" }, { key: "fournisseur", header: "Fournisseur" }, { key: "date", header: "Date" }, { key: "total", header: "Total" }, { key: "statut", header: "Statut" }, { key: "lignes", header: "Lignes" }], "commandes");
     else if (tab === "gr") exportTable(f, grs.map((g: any) => ({ numero: g.gr_number, commande: g.po?.po_number ?? "", fournisseur: g.po?.supplier?.name ?? "", date: g.receipt_date, statut: g.status, lignes: g.lines?.length ?? 0 })),
       [{ key: "numero", header: "N° réception" }, { key: "commande", header: "Commande" }, { key: "fournisseur", header: "Fournisseur" }, { key: "date", header: "Date" }, { key: "statut", header: "Statut" }, { key: "lignes", header: "Lignes" }], "receptions");
@@ -741,6 +792,8 @@ export default function ProcurementTransactions() {
 
   const prs = requisitions || [];
   const pos = purchaseOrders || [];
+  const scopedPos = poScope === "all" ? pos : pos.filter((p: any) => (p.supply_type ?? "local") === poScope);
+  const poCounts = { all: pos.length, local: pos.filter((p: any) => p.supply_type !== "import").length, import: pos.filter((p: any) => p.supply_type === "import").length };
   const selPR = useSelection<any>(prs, rowId);
   const selPO = useSelection<any>(pos, rowId);
   const grs = goodsReceipts || [];
@@ -890,29 +943,36 @@ export default function ProcurementTransactions() {
               <div className="flex items-center justify-center py-12"><Loader2 className="w-5 h-5 animate-spin text-muted-foreground" /></div>
             ) : (
               <>
+              <PoScopeSwitch value={poScope} counts={poCounts} onChange={setPoScope} />
               <ProcurementBulkBar docType="PO" sel={selPO} approvals={approvals} />
-              <Table mobileColumns={mobileColumns.orders} aria-label="Commandes d'achat"><TableHeader><TableRow className="bg-muted/30">
-                <SelectAllHead sel={selPO} pageIds={pos.map((r: any) => r.id)} label="Sélectionner toutes les commandes" />
+              <Table mobileColumns={poScope === "import" ? mobileColumns.ordersImport : mobileColumns.orders} aria-label="Commandes d'achat"><TableHeader><TableRow className="bg-muted/30">
+                <SelectAllHead sel={selPO} pageIds={scopedPos.map((r: any) => r.id)} label="Sélectionner toutes les commandes" />
                 <TableHead className="text-xs">N° commande</TableHead>
                 <TableHead className="text-xs">Fournisseur</TableHead>
                 <TableHead className="text-xs text-right">Total</TableHead>
                 <TableHead className="text-xs">Statut</TableHead>
                 <TableHead className="text-xs">Lignes</TableHead>
                 <TableHead className="text-xs">Date</TableHead>
+                {poScope === "import" && <>
+                  <TableHead className="text-xs">Devise et Incoterm</TableHead>
+                  <TableHead className="text-xs">Dossier d'import</TableHead>
+                  <TableHead className="text-xs">Arrivée prévue</TableHead>
+                </>}
                 <TableHead className="text-xs">Actions</TableHead>
               </TableRow></TableHeader>
               <TableBody>
-                {pos.length === 0 ? (
-                  <TableRow><TableCell colSpan={8} className="text-center text-xs text-muted-foreground py-8">Aucune commande d'achat</TableCell></TableRow>
-                ) : pos.map((po: any) => (
+                {scopedPos.length === 0 ? (
+                  <TableRow><TableCell colSpan={poScope === "import" ? 11 : 8} className="text-center text-xs text-muted-foreground py-8">{poScope === "import" ? "Aucune commande import" : poScope === "local" ? "Aucune commande locale" : "Aucune commande d'achat"}</TableCell></TableRow>
+                ) : scopedPos.map((po: any) => (
                   <TableRow key={po.id} className="text-xs">
                     <SelectCell sel={selPO} id={po.id} label={`Sélectionner ${po.po_number}`} />
                     <TableCell className="font-mono text-primary">{po.po_number}</TableCell>
-                    <TableCell className="font-medium">{(po.supplier as any)?.name || "—"}</TableCell>
+                    <TableCell className="font-medium">{(po.supplier as any)?.name || "—"}{po.supply_type === "import" && poScope !== "import" && <Badge variant="outline" className="ml-1.5 text-[10px] border-info/40 text-info">Import</Badge>}</TableCell>
                     <TableCell className="text-right font-mono">{fmt(po.total)}</TableCell>
                     <TableCell><Badge className={`text-[10px] ${statusBadge(po.status)}`} variant="outline">{statutAchat(po.status)}</Badge></TableCell>
                     <TableCell className="text-[10px]">{po.lines?.length || 0} ligne(s)</TableCell>
                     <TableCell>{po.order_date}</TableCell>
+                    {poScope === "import" && <ImportOrderCells po={po} />}
                     <TableCell className="space-x-1">
                       <Button size="sm" variant="ghost" className="h-6 text-[10px]" onClick={event => openDoc({ kind: "po", doc: po }, event.currentTarget)}>Voir</Button>
                       <ProcurementLifecycleActions docType="PO" doc={po} approvals={approvals} onEdit={trigger => { editTrigger.current = trigger; setEditPO(po); }} />

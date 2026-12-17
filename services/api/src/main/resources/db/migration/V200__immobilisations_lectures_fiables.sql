@@ -1,4 +1,4 @@
--- V200 — Indicateurs, historique et projection : même moteur que la comptabilisation.
+-- V206 — Indicateurs, historique et projection : même moteur que la comptabilisation.
 CREATE OR REPLACE VIEW public.asset_kpis_view WITH (security_invoker = true) AS
 SELECT a.tenant_id,
        count(*) FILTER (WHERE a.status IN ('active', 'fully_depreciated')) AS active_count,

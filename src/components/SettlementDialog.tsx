@@ -7,14 +7,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { TreasuryAccountSelect } from "@/components/TreasuryAccountSelect";
+import { useAPPaymentMethods } from "@/hooks/use-ap-data";
+import { methodOptions } from "@/lib/ap-payment-planning";
 import { useRecordSettlement } from "@/hooks/use-settlements";
 import { autoAllocate, checkAllocations, itemCurrencies, openItems, withholdingEstimate, type OpenItemSource, type SettlementKind } from "@/lib/settlement";
 
 const fmt = (n: number) => n.toLocaleString("fr-FR", { maximumFractionDigits: 2 });
 const today = () => new Date().toISOString().slice(0, 10);
-const METHODS = [
-  ["bank_transfer", "Virement"], ["check", "Chèque"], ["cash", "Espèces"], ["mobile_money", "Mobile money"],
-] as const;
 
 /**
  * Règlement par tiers — en-tête (tiers, date, mode, référence, montant), lignes (SES pièces
@@ -36,7 +35,12 @@ export function SettlementDialog({ kind, open, onClose, parties, invoices, initi
   const tiers = kind === "ar" ? "Client" : "Fournisseur";
   const [partyId, setPartyId] = useState("");
   const [date, setDate] = useState(today());
-  const [method, setMethod] = useState("bank_transfer");
+  // Fournisseurs : modes actifs des paramètres AP (le mode par défaut en tête) ; clients : les modes de la base.
+  const apMethods = useAPPaymentMethods(kind === "ap" && open);
+  const options = useMemo(() => methodOptions(kind === "ap" ? apMethods.data : undefined), [kind, apMethods.data]);
+  const [methodValue, setMethodValue] = useState("");
+  const chosen = options.find((o) => o.value === methodValue) ?? options[0];
+  const method = chosen?.method ?? "bank_transfer";
   const [reference, setReference] = useState("");
   const [bankAccount, setBankAccount] = useState("");
   const [amount, setAmount] = useState("");
@@ -56,7 +60,7 @@ export function SettlementDialog({ kind, open, onClose, parties, invoices, initi
   useEffect(() => {
     if (!open) return;
     setPartyId(initialPartyId ?? "");
-    setDate(today()); setMethod("bank_transfer"); setReference(""); setError(null);
+    setDate(today()); setMethodValue(""); setReference(""); setError(null);
     const pre = initialPartyId && initialInvoiceId
       ? openItems(kind, invoices, initialPartyId).find((i) => i.id === initialInvoiceId) : undefined;
     setAmount(pre ? String(pre.outstanding) : "");
@@ -118,8 +122,8 @@ export function SettlementDialog({ kind, open, onClose, parties, invoices, initi
           <div className="space-y-1.5">
             <Label className="text-xs" htmlFor="st-method">Mode de règlement</Label>
             <select id="st-method" className="w-full h-8 px-2 rounded-md border border-input bg-background text-xs"
-              value={method} onChange={(e) => setMethod(e.target.value)}>
-              {METHODS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+              value={chosen?.value ?? ""} onChange={(e) => setMethodValue(e.target.value)}>
+              {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
             </select>
           </div>
           <TreasuryAccountSelect id="st-treasury" method={method} value={bankAccount} onChange={setBankAccount} />

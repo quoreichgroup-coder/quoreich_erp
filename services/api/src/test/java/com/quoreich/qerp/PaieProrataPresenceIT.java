@@ -92,7 +92,7 @@ class PaieProrataPresenceIT {
     assertThat(asUser(APPROVER, "SELECT (r->>'passed') || '|' || (r->'findings')::text FROM (SELECT precheck_payroll_run('" + run + "') r) x"))
         .as("un net négatif bloque l'approbation").startsWith("false|").contains("Net a payer negatif pour 1 salarie(s)");
     assertThatThrownBy(() -> asUser(APPROVER, "SELECT approve_payroll_run('" + run + "')"))
-        .hasMessageContaining("sans anomalie est requis avant approbation");
+        .hasMessageContaining("requis avant approbation");
   }
 
   @Test

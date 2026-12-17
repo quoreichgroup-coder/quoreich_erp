@@ -10,6 +10,7 @@ import { useTenantRoleMembers } from "@/hooks/use-role-members";
 import { validatePayrollRunInput } from "@/lib/hr-periods";
 import { sumPostedPayrollGrossForFiscalYear } from "@/lib/payroll-summary";
 import { apiGet, apiPost, apiPut, isApiEnabled } from "@/api/client";
+import type { PayrollComponentHistoryRow } from "@/lib/payroll-component-history";
 
 export type Employee = {
   id: string;
@@ -33,6 +34,8 @@ export type Employee = {
   /** V149 — catégorie de paie (référentiel) et charges de famille, datées par mouvement. */
   payroll_category?: string | null;
   tax_dependents?: number | null;
+  /** V173 — mode de règlement du salaire (même droit que les coordonnées bancaires). */
+  payment_method?: "bank_transfer" | "cheque" | "cash" | "mobile_money";
 };
 
 export type EmployeeMovement = {
@@ -90,6 +93,39 @@ export function useHrEmployeeNumberSettings() {
   });
 }
 
+export type EmployeeAnalytic = { axis_id: string; value_id: string };
+
+/** V175 : sections analytiques du salarié (une par axe), sur lesquelles l'écriture de paie ventile ses charges. */
+export function useEmployeeAnalytics(employeeId: string | undefined) {
+  const { data: tenantId } = useTenantId();
+  const source = isApiEnabled() ? "api" : "supabase";
+  return useQuery({
+    queryKey: ["hr-employee-analytics", tenantId, employeeId, source],
+    enabled: !!tenantId && !!employeeId,
+    queryFn: async () => {
+      if (isApiEnabled()) return apiGet<EmployeeAnalytic[]>(`/api/v1/hr/employees/${employeeId}/analytics`);
+      const { data, error } = await (supabase as any).rpc("get_employee_analytics", { _employee_id: employeeId });
+      if (error) throw error;
+      return (data ?? []) as EmployeeAnalytic[];
+    },
+  });
+}
+
+/** Remplace toute la ventilation du salarié ; la base refuse deux sections du même axe ou une section inactive. */
+export function useSetEmployeeAnalytics() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ employeeId, valueIds }: { employeeId: string; valueIds: string[] }) => {
+      if (isApiEnabled()) return apiPut<EmployeeAnalytic[]>(`/api/v1/hr/employees/${employeeId}/analytics`, valueIds);
+      const { error } = await (supabase as any).rpc("set_employee_analytics", { _employee_id: employeeId, _values: valueIds });
+      if (error) throw error;
+      return null;
+    },
+    onSuccess: async () => { await qc.invalidateQueries({ queryKey: ["hr-employee-analytics"] }); toast.success("Ventilation analytique enregistrée."); },
+    onError: (error: Error) => toast.error(error.message),
+  });
+}
+
 export function useSaveHrEmployeeNumberSettings() {
   const qc = useQueryClient();
   const { data: tenantId } = useTenantId();
@@ -117,8 +153,88 @@ export function useImportHrEmployees() {
       if (error) throw error;
       return data as { created_count: number; employees: { id: string; matricule: string }[] };
     },
-    onSuccess: async () => { await qc.invalidateQueries({ queryKey: ["hr-employees"] }); toast.success("Import des salariés terminé."); },
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: ["hr-employees"] }); await qc.invalidateQueries({ queryKey: ["hr-import-runs"] });
+      toast.success("Import des salariés terminé.");
+    },
     onError: (error: Error) => toast.error(error.message),
+  });
+}
+
+export type HrImportReportLine = { line: number; status: "ok" | "error"; matricule?: string | null; code?: string; message?: string };
+export type HrImportSimulation = { run_id: string; row_count: number; ok_count: number; error_count: number; rows: HrImportReportLine[] };
+export type HrImportRun = {
+  id: string; kind: "simulation" | "import"; file_name: string | null; row_count: number; ok_count: number;
+  error_count: number; report: HrImportReportLine[]; created_by: string | null; created_at: string;
+};
+
+/** V178 : la base contrôle chaque ligne avec les règles de l'import réel, puis annule tout ; seul le journal reste. */
+export function useSimulateHrEmployeeImport() {
+  const qc = useQueryClient();
+  const { data: tenantId } = useTenantId();
+  return useMutation({
+    mutationFn: async (input: { rows: Record<string, unknown>[]; file_name: string | null }) => {
+      if (isApiEnabled()) return apiPost<HrImportSimulation>("/api/v1/hr/employees/import/simulation", input);
+      const { data, error } = await (supabase as any).rpc("simulate_hr_employee_import", { _rows: input.rows, _file_name: input.file_name });
+      if (error) throw error;
+      return data as HrImportSimulation;
+    },
+    onSuccess: async () => { await qc.invalidateQueries({ queryKey: ["hr-import-runs", tenantId] }); },
+    onError: (error: Error) => toast.error(error.message),
+  });
+}
+
+export type HrEmployeeUpdateRow = { matricule: string; fields: Record<string, string | null>; movement?: import("@/lib/hr-employee-import").HrEmployeeUpdateMovement };
+export type HrEmployeeUpdateSimulation = HrImportSimulation;
+
+export function useSimulateHrEmployeeUpdates() {
+  const qc = useQueryClient();
+  const { data: tenantId } = useTenantId();
+  return useMutation({
+    mutationFn: async (input: { rows: HrEmployeeUpdateRow[]; file_name: string | null }) => {
+      if (isApiEnabled()) return apiPost<HrEmployeeUpdateSimulation>("/api/v1/hr/employees/import/updates/simulation", input);
+      const { data, error } = await (supabase as any).rpc("simulate_hr_employee_updates", { _rows: input.rows, _file_name: input.file_name });
+      if (error) throw error;
+      return data as HrEmployeeUpdateSimulation;
+    },
+    onSuccess: async () => { await qc.invalidateQueries({ queryKey: ["hr-import-runs", tenantId] }); },
+    onError: (error: Error) => toast.error(error.message),
+  });
+}
+
+export function useImportHrEmployeeUpdates() {
+  const qc = useQueryClient();
+  const { data: tenantId } = useTenantId();
+  return useMutation({
+    mutationFn: async (input: { rows: HrEmployeeUpdateRow[]; simulation_id: string }) => {
+      if (isApiEnabled()) return apiPost<{ updated_count: number }>("/api/v1/hr/employees/import/updates", input);
+      const { data, error } = await (supabase as any).rpc("import_hr_employee_updates", { _rows: input.rows, _simulation_id: input.simulation_id });
+      if (error) throw error;
+      return data as { updated_count: number };
+    },
+    onSuccess: async (result) => {
+      await qc.invalidateQueries({ queryKey: ["hr-employees", tenantId] });
+      await qc.invalidateQueries({ queryKey: ["hr-import-runs", tenantId] });
+      toast.success(`${result.updated_count} fiche(s) salarié mise(s) à jour.`);
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
+}
+
+export function useHrImportRuns(enabled = true) {
+  const { data: tenantId } = useTenantId();
+  const source = isApiEnabled() ? "api" : "supabase";
+  return useQuery({
+    queryKey: ["hr-import-runs", tenantId, source],
+    enabled: !!tenantId && enabled,
+    queryFn: async () => {
+      if (isApiEnabled()) return apiGet<HrImportRun[]>("/api/v1/hr/employees/import/runs");
+      const { data, error } = await (supabase as any).from("hr_import_runs")
+        .select("id, kind, file_name, row_count, ok_count, error_count, report, created_by, created_at")
+        .order("created_at", { ascending: false }).limit(50);
+      if (error) throw error;
+      return (data ?? []) as HrImportRun[];
+    },
   });
 }
 
@@ -145,11 +261,11 @@ export type PayrollRun = {
   period: string;
   pay_date: string;
   status: string;
-  gross_total: number;
-  net_total: number;
-  deductions_total: number;
-  taxes_total: number;
-  employer_charges_total: number;
+  gross_total: number | null;
+  net_total: number | null;
+  deductions_total: number | null;
+  taxes_total: number | null;
+  employer_charges_total: number | null;
   employee_count: number;
   created_by: string | null;
   approved_by: string | null;
@@ -191,6 +307,8 @@ export type HrPayrollSettings = {
   rules_validated_by: string | null;
   /** V148 — décompte des jours de présence : jours calendaires ou mois de 30 jours. */
   proration_method?: "calendar_days" | "thirty_days" | null;
+  /** V182 : mois de départ des cumuls annuels du bulletin (1 = janvier, année civile). */
+  ytd_start_month?: number | null;
 };
 
 export type HrPayrollComponent = {
@@ -200,7 +318,7 @@ export type HrPayrollComponent = {
   label: string;
   kind: "earning" | "deduction" | "employer_charge";
   calculation_method: "fixed" | "percent_base" | "quantity_rate" | "scale" | "formula";
-  amount: number;
+  amount: number | null;
   cap: number | null;
   effective_from: string;
   effective_to: string | null;
@@ -280,10 +398,11 @@ export async function tryPayrollFormula(formula: string, variables: Record<strin
 
 export function useHrPayrollComponents(includeInactive = true) {
   const { data: tenantId } = useTenantId();
+  const { user } = useAuth();
   const source = isApiEnabled() ? "api" : "supabase";
   return useQuery({
-    queryKey: ["hr-payroll-components", tenantId, source, includeInactive],
-    enabled: !!tenantId,
+    queryKey: ["hr-payroll-components", tenantId, source, user?.id, includeInactive],
+    enabled: !!user?.id && !!tenantId,
     queryFn: async () => {
       if (isApiEnabled()) return apiGet<HrPayrollComponent[]>(`/api/v1/hr/payroll/components?includeInactive=${includeInactive}`);
       const { data, error } = await (supabase as any).rpc("list_hr_payroll_components", { _include_inactive: includeInactive });
@@ -306,25 +425,46 @@ export function useSaveHrPayrollComponent() {
     },
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: ["hr-payroll-components", tenantId] });
+      await qc.invalidateQueries({ queryKey: ["hr-payroll-component-history", tenantId] });
       toast.success("Rubrique de paie enregistrée.");
     },
     onError: (error: Error) => toast.error(error.message),
   });
 }
 
+/** V179 : historique avant / après d'une rubrique (écrit par un déclencheur, lecture seule). */
+export function useHrPayrollComponentHistory(componentId: string | null) {
+  const { data: tenantId } = useTenantId();
+  const { user } = useAuth();
+  const source = isApiEnabled() ? "api" : "supabase";
+  return useQuery({
+    queryKey: ["hr-payroll-component-history", tenantId, componentId, source, user?.id],
+    enabled: !!user?.id && !!tenantId && !!componentId,
+    queryFn: async () => {
+      if (isApiEnabled()) return apiGet<PayrollComponentHistoryRow[]>(`/api/v1/hr/payroll/components/${componentId}/history`);
+      const { data, error } = await (supabase as any).from("hr_payroll_component_history")
+        .select("seq, component_id, component_code, action, changes, changed_by, changed_at")
+        .eq("component_id", componentId).order("seq", { ascending: false });
+      if (error) throw error;
+      return (data ?? []) as PayrollComponentHistoryRow[];
+    },
+  });
+}
+
 export type HrEmployeePayrollComponent = Pick<HrPayrollComponent,
   "id" | "tenant_id" | "code" | "label" | "kind" | "calculation_method" | "cap" | "effective_from" | "effective_to" | "active"> & {
-    employee_id: string; component_id: string; amount: number; amount_override: number | null;
+    employee_id: string; component_id: string; amount: number | null; amount_override: number | null;
     /** V150 — quantité mensuelle (rubriques quantité × taux ou formule). */
     quantity?: number | null;
   };
 
 export function useHrEmployeePayrollComponents(employeeId: string | null, enabled = true) {
   const { data: tenantId } = useTenantId();
+  const { user } = useAuth();
   const source = isApiEnabled() ? "api" : "supabase";
   return useQuery({
-    queryKey: ["hr-employee-payroll-components", tenantId, source, employeeId],
-    enabled: !!tenantId && !!employeeId && enabled,
+    queryKey: ["hr-employee-payroll-components", tenantId, source, user?.id, employeeId],
+    enabled: !!user?.id && !!tenantId && !!employeeId && enabled,
     queryFn: async () => {
       if (isApiEnabled()) return apiGet<HrEmployeePayrollComponent[]>(`/api/v1/hr/employees/${encodeURIComponent(employeeId!)}/payroll-components`);
       const { data, error } = await (supabase as any).rpc("list_hr_employee_payroll_components", { _employee: employeeId });
@@ -359,10 +499,11 @@ export function useSaveHrEmployeePayrollComponent() {
 
 export function useEmployees() {
   const { data: tenantId } = useTenantId();
+  const { user } = useAuth();
   const source = isApiEnabled() ? "api" : "supabase";
   return useQuery({
-    queryKey: ["hr-employees", tenantId, source],
-    enabled: !!tenantId,
+    queryKey: ["hr-employees", tenantId, source, user?.id],
+    enabled: !!user?.id && !!tenantId,
     queryFn: async () => {
       if (isApiEnabled()) return apiGet<Employee[]>("/api/v1/hr/employees");
       const { data, error } = await supabase.rpc("list_hr_employees" as never);
@@ -375,15 +516,14 @@ export function useEmployees() {
 
 export function useHrPayrollSettings() {
   const { data: tenantId } = useTenantId();
+  const { user } = useAuth();
   const source = isApiEnabled() ? "api" : "supabase";
   return useQuery({
-    queryKey: ["hr-payroll-settings", tenantId, source],
-    enabled: !!tenantId,
+    queryKey: ["hr-payroll-settings", tenantId, source, user?.id],
+    enabled: !!user?.id && !!tenantId,
     queryFn: async () => {
       if (isApiEnabled()) return apiGet<HrPayrollSettings | null>("/api/v1/hr/payroll/settings");
-      const { data, error } = await (supabase as any).from("hr_payroll_settings")
-        .select("country_code, currency_code, employee_contribution_pct, employee_contribution_cap, employer_contribution_pct, employer_contribution_cap, income_tax_bands, rules_effective_from, rules_reference, rules_validated_at, rules_validated_by, proration_method")
-        .eq("tenant_id", tenantId).maybeSingle();
+      const { data, error } = await (supabase as any).rpc("get_hr_payroll_settings");
       if (error) throw error;
       return data as HrPayrollSettings | null;
     },
@@ -467,25 +607,16 @@ export type PayrollRegisterRow = {
 
 export function usePayrollRegister(from: string, to: string, enabled: boolean) {
   const { data: tenantId } = useTenantId();
+  const { user } = useAuth();
   const source = isApiEnabled() ? "api" : "supabase";
   return useQuery({
-    queryKey: ["hr-payroll-register", tenantId, source, from, to],
-    enabled: !!tenantId && enabled,
+    queryKey: ["hr-payroll-register", tenantId, source, user?.id, from, to],
+    enabled: !!user?.id && !!tenantId && enabled,
     queryFn: async () => {
       if (isApiEnabled()) return apiGet<PayrollRegisterRow[]>(`/api/v1/hr/payroll/register?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`);
-      const rows: PayrollRegisterRow[] = [];
-      for (let offset = 0; ; offset += 500) {
-        const { data, error } = await supabase.from("payroll_register_view")
-          .select("tenant_id, period, status, matricule, department, gross, net")
-          .eq("tenant_id", tenantId!).eq("status", "posted")
-          .gte("period", from).lte("period", to)
-          .order("period", { ascending: true }).order("matricule", { ascending: true })
-          .range(offset, offset + 499);
-        if (error) throw error;
-        const page = (data ?? []) as PayrollRegisterRow[];
-        rows.push(...page);
-        if (page.length < 500) return rows;
-      }
+      const { data, error } = await (supabase as any).rpc("list_payroll_register", { _from: from, _to: to });
+      if (error) throw error;
+      return (data ?? []) as PayrollRegisterRow[];
     },
   });
 }
@@ -500,7 +631,7 @@ export function useUpsertEmployee() {
     mutationFn: async (input: Partial<Employee> & { matricule: string; first_name: string; last_name: string; base_salary: number }) => {
       const submitted: Record<string, unknown> = { ...input };
       if (!canManageCompensation) delete submitted.base_salary;
-      if (!canManageBankDetails) delete submitted.bank_account;
+      if (!canManageBankDetails) { delete submitted.bank_account; delete submitted.payment_method; }
       if (isApiEnabled()) {
         const payload: Record<string, unknown> = { ...submitted };
         const id = typeof payload.id === "string" ? payload.id : null;
@@ -530,10 +661,11 @@ export function useUpsertEmployee() {
 
 export function useEmployeeMovements(employeeId: string | null, canRead = true) {
   const { data: tenantId } = useTenantId();
+  const { user } = useAuth();
   const source = isApiEnabled() ? "api" : "supabase";
   return useQuery({
-    queryKey: ["hr-employee-movements", tenantId, source, employeeId],
-    enabled: !!tenantId && !!employeeId && canRead,
+    queryKey: ["hr-employee-movements", tenantId, source, user?.id, employeeId],
+    enabled: !!user?.id && !!tenantId && !!employeeId && canRead,
     queryFn: async (): Promise<EmployeeMovement[]> => {
       if (isApiEnabled()) return apiGet<EmployeeMovement[]>(`/api/v1/hr/employees/${encodeURIComponent(employeeId!)}/movements`);
       const { data, error } = await supabase.rpc("list_employee_movements" as never, { _employee_id: employeeId! } as never);
@@ -558,18 +690,48 @@ export function useHrMovementReferences(includeInactive = false) {
   });
 }
 
+type HrReferenceInput = Pick<HrMovementReference, "kind" | "code" | "label" | "active" | "sort_order" | "bulk_action_field" | "bulk_action_options">;
+
+async function saveHrReference(input: HrReferenceInput): Promise<{ id: string }> {
+  if (isApiEnabled()) return apiPost<{ id: string }>("/api/v1/hr/movement-references", input);
+  const { data, error } = await supabase.rpc("save_hr_movement_reference" as never, {
+    _kind: input.kind, _code: input.code, _label: input.label, _active: input.active, _sort_order: input.sort_order,
+    _bulk_action_field: input.bulk_action_field, _bulk_action_options: input.bulk_action_options,
+  } as never);
+  if (error) throw error;
+  return { id: data as string };
+}
+
+/**
+ * Creates the references an import file needs, one controlled call each (the database checks the right and the
+ * code). Stops at the first refusal and reports how many were created before it.
+ */
+export function useCreateHrReferences() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (list: { kind: HrMovementReference["kind"]; code: string; label: string }[]) => {
+      let created = 0;
+      try {
+        for (const ref of list) {
+          await saveHrReference({ ...ref, active: true, sort_order: 0, bulk_action_field: null, bulk_action_options: [] });
+          created++;
+        }
+      } catch (e) {
+        throw new Error(`${created} référence(s) créée(s), puis refus : ${e instanceof Error ? e.message : String(e)}`);
+      } finally {
+        if (created > 0) await qc.invalidateQueries({ queryKey: ["hr-movement-references"] });
+      }
+      return created;
+    },
+    onSuccess: (created) => toast.success(`${created} référence(s) RH créée(s)`),
+    onError: (e: Error) => toast.error(e.message),
+  });
+}
+
 export function useSaveHrMovementReference() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (input: Pick<HrMovementReference, "kind" | "code" | "label" | "active" | "sort_order" | "bulk_action_field" | "bulk_action_options">) => {
-      if (isApiEnabled()) return apiPost<{ id: string }>("/api/v1/hr/movement-references", input);
-      const { data, error } = await supabase.rpc("save_hr_movement_reference" as never, {
-        _kind: input.kind, _code: input.code, _label: input.label, _active: input.active, _sort_order: input.sort_order,
-        _bulk_action_field: input.bulk_action_field, _bulk_action_options: input.bulk_action_options,
-      } as never);
-      if (error) throw error;
-      return { id: data as string };
-    },
+    mutationFn: (input: HrReferenceInput) => saveHrReference(input),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["hr-movement-references"] });
       toast.success("Référentiel RH enregistré");
@@ -636,12 +798,14 @@ export type PayrollLine = {
   tenant_id: string;
   run_id: string;
   employee_id: string;
-  gross: number;
-  deductions: number;
-  taxes: number;
-  net: number;
-  employer_charges: number;
-  employee?: { matricule: string; first_name: string; last_name: string } | null;
+  gross: number | null;
+  deductions: number | null;
+  taxes: number | null;
+  net: number | null;
+  employer_charges: number | null;
+  /** Libellé du service photographié à la génération (V102). */
+  department_snapshot?: string | null;
+  employee?: { matricule: string; first_name: string; last_name: string; job_title?: string | null; hire_date?: string | null } | null;
 };
 
 export type PayrollComponentLine = {
@@ -654,17 +818,116 @@ export type PayrollComponentLine = {
 
 export type PayrollRunVariable = {
   id: string; tenant_id: string; run_id: string; employee_id: string; component_id: string;
-  source_key: string; amount: number; reason: string; status: "pending" | "approved" | "rejected";
+  source_key: string; value_kind?: "amount" | "quantity" | null; amount: number | null; reason: string | null; status: "pending" | "approved" | "rejected";
   created_by: string; created_at: string; decided_by: string | null; decided_at: string | null;
   decision_reason: string | null;
 };
 
-export function usePayrollComponentLines(runId: string | null, employeeId?: string | null) {
+export type PayrollDeclarationSocial = {
+  organism: string | null; code: string; label: string; employees: number;
+  employee_base: number; employee_amount: number; employer_base: number; employer_amount: number; total: number;
+};
+export type PayrollDeclarationSocialLine = {
+  employee_id: string; matricule: string | null; employee_name: string; organism: string | null; code: string;
+  employee_base: number; employee_amount: number; employer_base: number; employer_amount: number;
+};
+export type PayrollDeclarationTaxLine = { employee_id: string; matricule: string | null; employee_name: string; gross: number; tax: number };
+export type PayrollDeclaration = {
+  period: string; runs_count: number; currency: string | null;
+  social: PayrollDeclarationSocial[]; social_lines: PayrollDeclarationSocialLine[];
+  tax_lines: PayrollDeclarationTaxLine[]; tax_total: number; gross_total: number;
+};
+
+/** V184 : déclaration de la période, construite à partir des cotisations paramétrées par la société. */
+export function usePayrollDeclaration(period: string | null, enabled = true) {
   const { data: tenantId } = useTenantId();
+  const { user } = useAuth();
   const source = isApiEnabled() ? "api" : "supabase";
   return useQuery({
-    queryKey: ["hr-payroll-component-lines", tenantId, source, runId, employeeId ?? null],
-    enabled: !!tenantId && !!runId,
+    queryKey: ["hr-payroll-declaration", tenantId, source, user?.id, period],
+    enabled: !!user?.id && enabled && !!tenantId && !!period && /^\d{4}-(0[1-9]|1[0-2])$/.test(period),
+    queryFn: async () => {
+      if (isApiEnabled()) return apiGet<PayrollDeclaration>(`/api/v1/hr/payroll/declarations/${encodeURIComponent(period!)}`);
+      const { data, error } = await (supabase as any).rpc("payroll_declaration", { _period: period });
+      if (error) throw error;
+      return data as PayrollDeclaration;
+    },
+  });
+}
+
+export type PayrollPayableBalance = {
+  employee_id: string | null; matricule: string | null; employee_name: string;
+  credited: number; debited: number; balance: number;
+};
+
+/** V183 : solde du net à payer (compte collectif 422) par salarié à une date ; « non ventilé » = écritures antérieures. */
+export function usePayrollPayableBalances(asOf: string | null, enabled = true) {
+  const { data: tenantId } = useTenantId();
+  const { user } = useAuth();
+  const source = isApiEnabled() ? "api" : "supabase";
+  return useQuery({
+    queryKey: ["hr-payroll-payable-balances", tenantId, source, user?.id, asOf],
+    enabled: !!user?.id && enabled && !!tenantId,
+    queryFn: async () => {
+      if (isApiEnabled()) {
+        const q = asOf ? `?asOf=${encodeURIComponent(asOf)}` : "";
+        return apiGet<PayrollPayableBalance[]>(`/api/v1/hr/payroll/payable-balances${q}`);
+      }
+      const { data, error } = await (supabase as any).rpc("payroll_employee_payable_balances", { _as_of: asOf });
+      if (error) throw error;
+      return (data ?? []) as PayrollPayableBalance[];
+    },
+  });
+}
+
+/** V182 : mois de départ des cumuls ; distinct des barèmes, il n'annule pas leur confirmation. */
+export function useSetPayrollYtdStartMonth() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (month: number) => {
+      if (isApiEnabled()) return apiPut<{ ytd_start_month: number }>("/api/v1/hr/payroll/settings/ytd-start-month", { ytd_start_month: month });
+      const { data, error } = await (supabase as any).rpc("set_payroll_ytd_start_month", { _month: month });
+      if (error) throw error;
+      return { ytd_start_month: Number(data) };
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["hr-payroll-settings"] });
+      qc.invalidateQueries({ queryKey: ["hr-payroll-year-to-date"] });
+    },
+  });
+}
+
+export type PayrollYearToDate = {
+  year: string; start_month?: number; from_period: string; to_period: string; runs_count: number;
+  gross: number; deductions: number; taxes: number; net: number; employer_charges: number;
+};
+
+/** V181 : cumuls de l'année civile du salarié jusqu'à la période du cycle (cycles approuvés / comptabilisés + ce cycle). */
+export function usePayrollYearToDate(runId: string | null, employeeId: string | null) {
+  const { data: tenantId } = useTenantId();
+  const { user } = useAuth();
+  const source = isApiEnabled() ? "api" : "supabase";
+  return useQuery({
+    queryKey: ["hr-payroll-year-to-date", tenantId, source, user?.id, runId, employeeId],
+    enabled: !!user?.id && !!tenantId && !!runId && !!employeeId,
+    queryFn: async () => {
+      if (isApiEnabled()) {
+        return apiGet<PayrollYearToDate>(`/api/v1/hr/payroll/runs/${encodeURIComponent(runId!)}/employees/${encodeURIComponent(employeeId!)}/year-to-date`);
+      }
+      const { data, error } = await (supabase as any).rpc("payroll_employee_year_to_date", { _run_id: runId, _employee_id: employeeId });
+      if (error) throw error;
+      return data as PayrollYearToDate;
+    },
+  });
+}
+
+export function usePayrollComponentLines(runId: string | null, employeeId?: string | null) {
+  const { data: tenantId } = useTenantId();
+  const { user } = useAuth();
+  const source = isApiEnabled() ? "api" : "supabase";
+  return useQuery({
+    queryKey: ["hr-payroll-component-lines", tenantId, source, user?.id, runId, employeeId ?? null],
+    enabled: !!user?.id && !!tenantId && !!runId,
     queryFn: async () => {
       if (isApiEnabled()) {
         const suffix = employeeId ? `?employeeId=${encodeURIComponent(employeeId)}` : "";
@@ -681,14 +944,15 @@ export function usePayrollComponentLines(runId: string | null, employeeId?: stri
 
 export function usePayrollRunVariables(runId: string | null) {
   const { data: tenantId } = useTenantId();
+  const { user } = useAuth();
   const source = isApiEnabled() ? "api" : "supabase";
   return useQuery({
-    queryKey: ["hr-payroll-variables", tenantId, source, runId],
-    enabled: !!tenantId && !!runId,
+    queryKey: ["hr-payroll-variables", tenantId, source, user?.id, runId],
+    enabled: !!user?.id && !!tenantId && !!runId,
     queryFn: async () => {
       if (isApiEnabled()) return apiGet<PayrollRunVariable[]>(`/api/v1/hr/payroll/runs/${encodeURIComponent(runId!)}/variables`);
-      const { data, error } = await (supabase as any).from("payroll_run_variables").select("*")
-        .eq("tenant_id", tenantId).eq("run_id", runId).order("created_at").order("id");
+      // Scalar JSON RPC: the server applies confidentiality and returns the complete scoped list.
+      const { data, error } = await (supabase as any).rpc("list_payroll_run_variables", { _run_id: runId });
       if (error) throw error;
       return (data ?? []) as PayrollRunVariable[];
     },
@@ -759,45 +1023,34 @@ export function usePayrollPostingAccounts() {
 
 export function usePayrollRuns() {
   const { data: tenantId } = useTenantId();
+  const { user } = useAuth();
   const source = isApiEnabled() ? "api" : "supabase";
   return useQuery({
-    queryKey: ["hr-payroll-runs", tenantId, source],
-    enabled: !!tenantId,
+    queryKey: ["hr-payroll-runs", tenantId, source, user?.id],
+    enabled: !!user?.id && !!tenantId,
     queryFn: async () => {
       if (isApiEnabled()) return apiGet<PayrollRun[]>("/api/v1/hr/payroll/runs");
-      const rows: PayrollRun[] = [];
-      for (let from = 0; ; from += 500) {
-        const { data, error } = await supabase.from("payroll_runs" as never).select("*")
-          .eq("tenant_id", tenantId!).order("pay_date", { ascending: false }).order("id", { ascending: true })
-          .range(from, from + 499);
-        if (error) throw error;
-        const page = (data ?? []) as unknown as PayrollRun[];
-        rows.push(...page);
-        if (page.length < 500) return rows;
-      }
+      // Scalar JSON RPC: the server applies confidentiality and returns the complete scoped list.
+      const { data, error } = await (supabase as any).rpc("list_payroll_runs");
+      if (error) throw error;
+      return (data ?? []) as PayrollRun[];
     },
   });
 }
 
 export function usePayrollLines(runId: string | null) {
   const { data: tenantId } = useTenantId();
+  const { user } = useAuth();
   const source = isApiEnabled() ? "api" : "supabase";
   return useQuery({
-    queryKey: ["hr-payroll-lines", tenantId, source, runId],
-    enabled: !!tenantId && !!runId,
+    queryKey: ["hr-payroll-lines", tenantId, source, user?.id, runId],
+    enabled: !!user?.id && !!tenantId && !!runId,
     queryFn: async () => {
       if (isApiEnabled()) return apiGet<PayrollLine[]>(`/api/v1/hr/payroll/runs/${encodeURIComponent(runId!)}/lines`);
-      const rows: PayrollLine[] = [];
-      for (let from = 0; ; from += 500) {
-        const { data, error } = await supabase.from("payroll_lines" as never)
-          .select("*, employee:employees(matricule, first_name, last_name)")
-          .eq("tenant_id", tenantId!).eq("run_id", runId!).order("id", { ascending: true })
-          .range(from, from + 499);
-        if (error) throw error;
-        const page = (data ?? []) as unknown as PayrollLine[];
-        rows.push(...page);
-        if (page.length < 500) return rows;
-      }
+      // Scalar JSON RPC: the server applies confidentiality and returns the complete scoped list.
+      const { data, error } = await (supabase as any).rpc("list_payroll_lines", { _run_id: runId });
+      if (error) throw error;
+      return (data ?? []) as PayrollLine[];
     },
   });
 }

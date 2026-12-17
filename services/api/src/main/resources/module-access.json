@@ -141,6 +141,17 @@
   },
   {
     "web": [
+      "/maintenance"
+    ],
+    "api": [
+      "/api/v1/maintenance"
+    ],
+    "permissions": [
+      "maintenance."
+    ]
+  },
+  {
+    "web": [
       "/sales"
     ],
     "api": [
@@ -258,7 +269,8 @@
       "crm.",
       "compliance.",
       "risk.",
-      "risks."
+      "risks.",
+      "production."
     ]
   },
   {
@@ -566,17 +578,6 @@
       "suppliers.",
       "procurement.",
       "currency."
-    ]
-  },
-  {
-    "web": [
-      "/maintenance"
-    ],
-    "api": [
-      "/api/v1/maintenance"
-    ],
-    "permissions": [
-      "maintenance."
     ]
   }
 ]

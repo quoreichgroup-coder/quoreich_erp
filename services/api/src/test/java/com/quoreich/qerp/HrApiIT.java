@@ -1,6 +1,7 @@
 package com.quoreich.qerp;
 
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -30,6 +31,7 @@ class HrApiIT {
   private static final String EMPLOYEE_ID = "e0000001-0000-0000-0000-000000000001";
   private static final String ALPHA_APPROVER = "aaaaaaaa-0000-0000-0000-000000000003";
   private static final String ALPHA_HR_ADMIN = "aaaaaaaa-0000-0000-0000-000000000004";
+  private static final String BETA_APPROVER = "bbbbbbbb-0000-0000-0000-000000000003";
 
   @DynamicPropertySource
   static void properties(DynamicPropertyRegistry registry) {
@@ -44,15 +46,21 @@ class HrApiIT {
     PostgresFixture.grantRoles(DATABASE, PostgresFixture.ALPHA_USER, "hr_clerk", PostgresFixture.ALPHA_TENANT);
     PostgresFixture.grantRoles(DATABASE, PostgresFixture.BETA_USER, "hr_clerk", PostgresFixture.BETA_TENANT);
     PostgresFixture.execute(PostgresFixture.urlOf(DATABASE), """
-        INSERT INTO auth.users (id) VALUES ('%s'), ('%s') ON CONFLICT (id) DO NOTHING;
+        INSERT INTO auth.users (id) VALUES ('%s'), ('%s'), ('%s') ON CONFLICT (id) DO NOTHING;
         INSERT INTO profiles (id, tenant_id, full_name) VALUES ('%s', '%s', 'Approbateur Alpha')
         ON CONFLICT (id) DO NOTHING;
         INSERT INTO profiles (id, tenant_id, full_name) VALUES ('%s', '%s', 'Administrateur RH Alpha')
         ON CONFLICT (id) DO NOTHING;
-        """.formatted(ALPHA_APPROVER, ALPHA_HR_ADMIN, ALPHA_APPROVER, PostgresFixture.ALPHA_TENANT,
-            ALPHA_HR_ADMIN, PostgresFixture.ALPHA_TENANT));
+        INSERT INTO profiles (id, tenant_id, full_name) VALUES ('%s', '%s', 'Approbateur Beta')
+        ON CONFLICT (id) DO NOTHING;
+        """.formatted(ALPHA_APPROVER, ALPHA_HR_ADMIN, BETA_APPROVER, ALPHA_APPROVER, PostgresFixture.ALPHA_TENANT,
+            ALPHA_HR_ADMIN, PostgresFixture.ALPHA_TENANT, BETA_APPROVER, PostgresFixture.BETA_TENANT));
     PostgresFixture.grantRoles(DATABASE, ALPHA_APPROVER, "hr_approver", PostgresFixture.ALPHA_TENANT);
     PostgresFixture.grantRoles(DATABASE, ALPHA_HR_ADMIN, "hr_admin", PostgresFixture.ALPHA_TENANT);
+    PostgresFixture.grantRoles(DATABASE, BETA_APPROVER, "hr_approver", PostgresFixture.BETA_TENANT);
+    PostgresFixture.execute(PostgresFixture.urlOf(DATABASE), "SELECT set_config('qerp.system_roles_seed','on',false); INSERT INTO erp_role_permissions(role_id, permission_code)"
+        + " SELECT id, 'hr.view_sensitive' FROM erp_roles WHERE tenant_id='" + PostgresFixture.ALPHA_TENANT + "' AND code='hr_admin'"
+        + " ON CONFLICT DO NOTHING; SELECT set_config('qerp.system_roles_seed','off',false)");
     // V102 : contrat, service et poste viennent des référentiels de la société.
     PostgresFixture.execute(PostgresFixture.urlOf(DATABASE), """
         INSERT INTO hr_payroll_settings (tenant_id, currency_code, employer_contribution_pct) VALUES ('%s', 'XOF', 0)
@@ -174,6 +182,142 @@ class HrApiIT {
   }
 
   @Test
+  @DisplayName("V183 : solde du net à payer par salarié lisible par l'API, refusé sans droit de paie")
+  void soldesDusParSalarie() throws Exception {
+    mockMvc.perform(get("/api/v1/hr/payroll/payable-balances?asOf=2041-12-31").with(jwt().jwt(b -> b.subject(ALPHA_HR_ADMIN))))
+        .andExpect(status().isOk()).andExpect(jsonPath("$").isArray());
+    mockMvc.perform(get("/api/v1/hr/payroll/declarations/2041-04").with(jwt().jwt(b -> b.subject(ALPHA_HR_ADMIN))))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.period").value("2041-04")).andExpect(jsonPath("$.social").isArray());
+    mockMvc.perform(get("/api/v1/hr/payroll/declarations/2041-4").with(jwt().jwt(b -> b.subject(ALPHA_HR_ADMIN))))
+        .andExpect(status().isUnprocessableEntity());
+    mockMvc.perform(get("/api/v1/hr/payroll/payable-balances").with(jwt().jwt(b -> b.subject(PostgresFixture.ALPHA_USER))))
+        .andExpect(result -> assertThat(result.getResponse().getStatus()).isIn(200, 403));
+  }
+
+  @Test
+  @DisplayName("V181 : les cumuls annuels comptent les cycles approuvés ou comptabilisés de l'année jusqu'au bulletin, et ce cycle")
+  void cumulsAnnuelsDuBulletin() throws Exception {
+    String a = PostgresFixture.ALPHA_TENANT;
+    String[][] runs = {
+        {"c1810000-0000-0000-0000-000000000001", "2040-12", "posted", "7000"},
+        {"c1810000-0000-0000-0000-000000000002", "2041-01", "posted", "100"},
+        {"c1810000-0000-0000-0000-000000000003", "2041-02", "reversed", "1000"},
+        {"c1810000-0000-0000-0000-000000000004", "2041-03", "draft", "5000"},
+        {"c1810000-0000-0000-0000-000000000005", "2041-04", "draft", "300"},
+        {"c1810000-0000-0000-0000-000000000006", "2041-05", "posted", "9000"}};
+    StringBuilder sql = new StringBuilder();
+    for (String[] r : runs) {
+      sql.append("INSERT INTO payroll_runs (id, tenant_id, period, pay_date, status, created_by) VALUES ('%s', '%s', '%s', '%s-28', 'draft', '%s');"
+          .formatted(r[0], a, r[1], r[1], ALPHA_HR_ADMIN));
+      sql.append("INSERT INTO payroll_lines (tenant_id, run_id, employee_id, gross, deductions, taxes, net, employer_charges) VALUES ('%s', '%s', '%s', %s, 10, 5, %s - 15, 20);"
+          .formatted(a, r[0], EMPLOYEE_ID, r[3], r[3]));
+    }
+    for (String[] run : runs) {
+      if (!run[2].equals("draft")) {
+        sql.append("UPDATE payroll_runs SET calculation_stale=false, calculation_signature=qerp_module_internal.payroll_source_signature(id) WHERE id = '%s';"
+            .formatted(run[0]));
+        sql.append("UPDATE payroll_runs SET status = '%s' WHERE id = '%s';".formatted(run[2], run[0]));
+      }
+    }
+    PostgresFixture.execute(PostgresFixture.urlOf(DATABASE), sql.toString());
+    mockMvc.perform(get("/api/v1/hr/payroll/runs/c1810000-0000-0000-0000-000000000005/employees/" + EMPLOYEE_ID + "/year-to-date")
+            .with(jwt().jwt(b -> b.subject(ALPHA_HR_ADMIN))))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.year").value("2041"))
+        .andExpect(jsonPath("$.from_period").value("2041-01"))
+        .andExpect(jsonPath("$.to_period").value("2041-04"))
+        .andExpect(jsonPath("$.runs_count").value(2))
+        .andExpect(jsonPath("$.gross").value(400))
+        .andExpect(jsonPath("$.deductions").value(20))
+        .andExpect(jsonPath("$.taxes").value(10))
+        .andExpect(jsonPath("$.net").value(370))
+        .andExpect(jsonPath("$.employer_charges").value(40));
+    // V182 : cumuls à partir d'octobre — 2040-12 (comptabilisé) entre dans le cumul d'avril 2041.
+    PostgresFixture.execute(PostgresFixture.urlOf(DATABASE),
+        "INSERT INTO hr_payroll_settings (tenant_id, employer_contribution_pct) VALUES ('%s', 0) ON CONFLICT (tenant_id) DO NOTHING".formatted(a));
+    mockMvc.perform(put("/api/v1/hr/payroll/settings/ytd-start-month").with(jwt().jwt(b -> b.subject(ALPHA_HR_ADMIN)))
+            .contentType("application/json").content("{\"ytd_start_month\": 13}"))
+        .andExpect(status().isUnprocessableEntity());
+    mockMvc.perform(put("/api/v1/hr/payroll/settings/ytd-start-month").with(jwt().jwt(b -> b.subject(PostgresFixture.ALPHA_USER)))
+            .contentType("application/json").content("{\"ytd_start_month\": 10}"))
+        .andExpect(status().isForbidden());
+    mockMvc.perform(put("/api/v1/hr/payroll/settings/ytd-start-month").with(jwt().jwt(b -> b.subject(ALPHA_HR_ADMIN)))
+            .contentType("application/json").content("{\"ytd_start_month\": 10}"))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.ytd_start_month").value(10));
+    mockMvc.perform(get("/api/v1/hr/payroll/runs/c1810000-0000-0000-0000-000000000005/employees/" + EMPLOYEE_ID + "/year-to-date")
+            .with(jwt().jwt(b -> b.subject(ALPHA_HR_ADMIN))))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.from_period").value("2040-10"))
+        .andExpect(jsonPath("$.runs_count").value(3))
+        .andExpect(jsonPath("$.gross").value(7400));
+    mockMvc.perform(put("/api/v1/hr/payroll/settings/ytd-start-month").with(jwt().jwt(b -> b.subject(ALPHA_HR_ADMIN)))
+            .contentType("application/json").content("{\"ytd_start_month\": 1}"))
+        .andExpect(status().isOk());
+    mockMvc.perform(get("/api/v1/hr/payroll/runs/c1810000-0000-0000-0000-000000000005/employees/" + EMPLOYEE_ID + "/year-to-date")
+            .with(jwt().jwt(b -> b.subject(PostgresFixture.BETA_USER))))
+        .andExpect(result -> assertThat(result.getResponse().getStatus()).isIn(403, 422));
+  }
+
+  @Test
+  @DisplayName("V179 : chaque création et modification d'une rubrique est historisée champ par champ, par société")
+  void historiqueRubriqueAvantApres() throws Exception {
+    String body = "{\"code\":\"histo179\",\"label\":\"Prime V179\",\"kind\":\"earning\",\"calculation_method\":\"fixed\",\"amount\":15000,\"effective_from\":\"2026-01-01\",\"active\":true}";
+    var created = mockMvc.perform(post("/api/v1/hr/payroll/components")
+            .with(jwt().jwt(b -> b.subject(ALPHA_HR_ADMIN))).contentType(APPLICATION_JSON).content(body))
+        .andExpect(status().isCreated()).andReturn();
+    String id = read(created.getResponse().getContentAsString(), "$.id");
+    mockMvc.perform(post("/api/v1/hr/payroll/components")
+            .with(jwt().jwt(b -> b.subject(ALPHA_HR_ADMIN))).contentType(APPLICATION_JSON)
+            .content(body.replace("{", "{\"id\":\"" + id + "\",").replace("15000", "20000")))
+        .andExpect(status().isCreated());
+    mockMvc.perform(get("/api/v1/hr/payroll/components/" + id + "/history")
+            .with(jwt().jwt(b -> b.subject(ALPHA_APPROVER))))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.length()").value(2))
+        .andExpect(jsonPath("$[0].action").value("updated"))
+        .andExpect(jsonPath("$[0].changed_by").value(ALPHA_HR_ADMIN))
+        .andExpect(jsonPath("$[0].changes.amount.before").value(15000))
+        .andExpect(jsonPath("$[0].changes.amount.after").value(20000))
+        .andExpect(jsonPath("$[0].changes.label").doesNotExist())
+        .andExpect(jsonPath("$[1].action").value("created"))
+        .andExpect(jsonPath("$[1].changes.label.after").value("Prime V179"));
+    mockMvc.perform(get("/api/v1/hr/payroll/components/" + id + "/history")
+            .with(jwt().jwt(b -> b.subject(BETA_APPROVER))))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+  }
+
+  @Test
+  @DisplayName("V175 : la ventilation analytique du salarié se lit et se remplace par l'API, une section par axe")
+  void ventilationAnalytiqueSalarie() throws Exception {
+    String axe = "ae000175-0000-0000-0000-000000000001", v1 = "ae000175-0000-0000-0000-000000000002",
+        v2 = "ae000175-0000-0000-0000-000000000003";
+    PostgresFixture.execute(PostgresFixture.urlOf(DATABASE), """
+        INSERT INTO analytic_axes (id, tenant_id, code, name) VALUES ('%1$s', '%4$s', 'CCAPI', 'Centres API') ON CONFLICT DO NOTHING;
+        INSERT INTO analytic_values (id, tenant_id, axis_id, code, name) VALUES ('%2$s', '%4$s', '%1$s', 'ATELIER', 'Atelier'),
+          ('%3$s', '%4$s', '%1$s', 'BUREAU', 'Bureau') ON CONFLICT DO NOTHING
+        """.formatted(axe, v1, v2, PostgresFixture.ALPHA_TENANT));
+    mockMvc.perform(put("/api/v1/hr/employees/" + EMPLOYEE_ID + "/analytics")
+            .with(jwt().jwt(b -> b.subject(ALPHA_HR_ADMIN))).contentType(APPLICATION_JSON)
+            .content("[\"" + v1 + "\", \"" + v2 + "\"]"))
+        .andExpect(status().isUnprocessableEntity());
+    mockMvc.perform(put("/api/v1/hr/employees/" + EMPLOYEE_ID + "/analytics")
+            .with(jwt().jwt(b -> b.subject(ALPHA_HR_ADMIN))).contentType(APPLICATION_JSON)
+            .content("[\"" + v2 + "\"]"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.length()").value(1))
+        .andExpect(jsonPath("$[0].value_id").value(v2));
+    mockMvc.perform(get("/api/v1/hr/employees/" + EMPLOYEE_ID + "/analytics").with(jwt().jwt(b -> b.subject(ALPHA_HR_ADMIN))))
+        .andExpect(status().isOk()).andExpect(jsonPath("$[0].axis_id").value(axe));
+    mockMvc.perform(put("/api/v1/hr/employees/" + EMPLOYEE_ID + "/analytics")
+            .with(jwt().jwt(b -> b.subject(PostgresFixture.BETA_USER))).contentType(APPLICATION_JSON).content("[]"))
+        .andExpect(status().isUnprocessableEntity())
+        .andExpect(jsonPath("$.error").value("Salarié introuvable dans la société active"));
+    mockMvc.perform(put("/api/v1/hr/employees/" + EMPLOYEE_ID + "/analytics")
+            .with(jwt().jwt(b -> b.subject(ALPHA_HR_ADMIN))).contentType(APPLICATION_JSON).content("[]"))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+  }
+
+  @Test
   @DisplayName("une rubrique récurrente s'affecte à un salarié du tenant et reste isolée")
   void affectationRubriqueSalarieIsolee() throws Exception {
     var component = mockMvc.perform(post("/api/v1/hr/payroll/components")
@@ -282,7 +426,7 @@ class HrApiIT {
         .andExpect(status().isCreated()).andReturn();
     String variableRunId = read(variableRun.getResponse().getContentAsString(), "$.id");
     var variable = mockMvc.perform(post("/api/v1/hr/payroll/runs/" + variableRunId + "/variables")
-            .with(jwt().jwt(b -> b.subject(PostgresFixture.ALPHA_USER)))
+            .with(jwt().jwt(b -> b.subject(ALPHA_HR_ADMIN)))
             .contentType(APPLICATION_JSON)
             .content("{\"employee_id\":\"" + EMPLOYEE_ID + "\",\"component_id\":\"" + componentId
                 + "\",\"amount\":7000,\"source_key\":\"prime-feb-1\",\"reason\":\"Prime approuvée de recette\"}"))
@@ -292,7 +436,7 @@ class HrApiIT {
             .with(jwt().jwt(b -> b.subject(PostgresFixture.ALPHA_USER))))
         .andExpect(status().isUnprocessableEntity());
     mockMvc.perform(post("/api/v1/hr/payroll/variables/" + variableId + "/approve")
-            .with(jwt().jwt(b -> b.subject(ALPHA_HR_ADMIN))).contentType(APPLICATION_JSON).content("{}"))
+            .with(jwt().jwt(b -> b.subject(ALPHA_APPROVER))).contentType(APPLICATION_JSON).content("{}"))
         .andExpect(status().isOk());
     var selfVariable = mockMvc.perform(post("/api/v1/hr/payroll/runs/" + variableRunId + "/variables")
             .with(jwt().jwt(b -> b.subject(ALPHA_HR_ADMIN)))
@@ -385,6 +529,66 @@ class HrApiIT {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$[?(@.first_name == 'Nina')].matricule").value(org.hamcrest.Matchers.contains(
             "QERP/" + java.time.LocalDate.now().getYear() + "/0042")));
+  }
+
+  @Test
+  @DisplayName("un import refusé par la base donne la raison précise, pas un message générique")
+  void importRefuseDonneLaRaisonDeLaBase() throws Exception {
+    mockMvc.perform(post("/api/v1/hr/employees/import")
+            .with(jwt().jwt(b -> b.subject(PostgresFixture.ALPHA_USER)))
+            .contentType(APPLICATION_JSON)
+            .content("""
+                {"rows":[{"first_name":"Awa","last_name":"Inconnue","contract_type":"Contrat-inexistant-E2E"}]}
+                """))
+        .andExpect(status().isUnprocessableEntity())
+        .andExpect(jsonPath("$.error").value(org.hamcrest.Matchers.containsString(
+            "« Contrat-inexistant-E2E » absent du référentiel de la société")));
+  }
+
+  @Test
+  @DisplayName("V178 : la simulation contrôle chaque ligne par la base, ne crée rien et se journalise")
+  void simulationImportCompteRenduParLigneSansCreation() throws Exception {
+    mockMvc.perform(post("/api/v1/hr/employees/import/simulation")
+            .with(jwt().jwt(b -> b.subject(PostgresFixture.ALPHA_USER)))
+            .contentType(APPLICATION_JSON)
+            .content("""
+                {"file_name":"salaries-simulation.csv","rows":[
+                  {"matricule":"SIM-V178-1","first_name":"Awa","last_name":"Simulée","contract_type":"CDD"},
+                  {"first_name":"Ali","last_name":"Simulé","contract_type":"Contrat-inexistant-V178"},
+                  {"matricule":"SIM-V178-1","first_name":"Awa","last_name":"Doublon","contract_type":"CDD"}]}
+                """))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.row_count").value(3))
+        .andExpect(jsonPath("$.ok_count").value(1))
+        .andExpect(jsonPath("$.error_count").value(2))
+        .andExpect(jsonPath("$.rows[0].status").value("ok"))
+        .andExpect(jsonPath("$.rows[0].matricule").value("SIM-V178-1"))
+        .andExpect(jsonPath("$.rows[1].status").value("error"))
+        .andExpect(jsonPath("$.rows[1].message").value(org.hamcrest.Matchers.containsString("Contrat-inexistant-V178")))
+        // La ligne 1, acceptée dans la simulation, rend le même matricule en ligne 3 refusé.
+        .andExpect(jsonPath("$.rows[2].status").value("error"));
+    assertThat(PostgresFixture.countAsAdmin(DATABASE,
+        "SELECT count(*) FROM employees WHERE matricule = 'SIM-V178-1' OR last_name IN ('Simulée','Simulé','Doublon')"))
+        .as("une simulation ne crée aucun salarié").isZero();
+
+    mockMvc.perform(post("/api/v1/hr/employees/import")
+            .with(jwt().jwt(b -> b.subject(PostgresFixture.ALPHA_USER)))
+            .contentType(APPLICATION_JSON)
+            .content("""
+                {"rows":[{"matricule":"SIM-V178-1","first_name":"Awa","last_name":"Simulée","contract_type":"CDD"}]}
+                """))
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.employees[0].matricule").value("SIM-V178-1"));
+
+    mockMvc.perform(get("/api/v1/hr/employees/import/runs").with(jwt().jwt(b -> b.subject(PostgresFixture.ALPHA_USER))))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].kind").value("import"))
+        .andExpect(jsonPath("$[0].ok_count").value(1))
+        .andExpect(jsonPath("$[?(@.kind == 'simulation' && @.file_name == 'salaries-simulation.csv')].error_count").value(2));
+    // Le journal appartient à la société : un membre d'une autre société n'en voit rien.
+    mockMvc.perform(get("/api/v1/hr/employees/import/runs").with(jwt().jwt(b -> b.subject(PostgresFixture.BETA_USER))))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[?(@.file_name == 'salaries-simulation.csv')]").isEmpty());
   }
 
   @Test

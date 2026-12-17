@@ -23,17 +23,19 @@ it("propose une saisie uniquement pour une nouvelle localisation", () => {
   expect(screen.getByLabelText("Nouvelle localisation")).toHaveAttribute("maxlength", "160");
 });
 
-it("enregistre seulement la localisation choisie", () => {
-  render(<AssetLocationEditor asset={{ id: "asset", location: "Siège", status: "active" }} canEdit />);
+it("enregistre la localisation avec la date et le motif du mouvement", () => {
+  render(<AssetLocationEditor asset={{ id: "asset", location: "Siège", assigned_to: "Awa", status: "active" }} canEdit />);
   fireEvent.change(screen.getByLabelText("Localisation"), { target: { value: "Atelier" } });
-  fireEvent.click(screen.getByRole("button", { name: "Enregistrer la localisation" }));
-  expect(mocks.save).toHaveBeenCalledWith({ assetId: "asset", location: "Atelier" }, expect.anything());
+  fireEvent.change(screen.getByLabelText("Responsable"), { target: { value: "Moussa" } });
+  fireEvent.change(screen.getByLabelText("Motif"), { target: { value: "Transfert" } });
+  fireEvent.click(screen.getByRole("button", { name: "Enregistrer le mouvement" }));
+  expect(mocks.save).toHaveBeenCalledWith(expect.objectContaining({ assetId: "asset", location: "Atelier", assignedTo: "Moussa", reason: "Transfert" }), expect.anything());
 });
 
 it("dirige les équipements suivis en stock vers leur mouvement de matériel", () => {
   mocks.managed = ["asset"];
   render(<AssetLocationEditor asset={{ id: "asset", location: "Siège", status: "active" }} canEdit />);
-  expect(screen.queryByRole("button", { name: "Enregistrer la localisation" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Enregistrer le mouvement" })).not.toBeInTheDocument();
   expect(screen.getByRole("link", { name: /Gestion du matériel/ })).toHaveAttribute("href", "/inventory/transactions?tab=equipment");
 });
 
@@ -41,5 +43,5 @@ it("empêche une modification lorsque le contrôle de localisation est indisponi
   mocks.error = true;
   render(<AssetLocationEditor asset={{ id: "asset", location: "Siège", status: "active" }} canEdit />);
   expect(screen.getByRole("alert")).toHaveTextContent("Localisations indisponibles");
-  expect(screen.queryByRole("button", { name: "Enregistrer la localisation" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Enregistrer le mouvement" })).not.toBeInTheDocument();
 });

@@ -13,7 +13,7 @@ const paged = (rows: unknown[]) => (route: Route) => {
 };
 test.beforeEach(async ({ page }) => {
   await page.route("**/rest/v1/rpc/my_access", r => r.fulfill({ json: { roles: ["admin"], permissions: [
-    ...ALL_PERMISSIONS, "assets.manage", "assets.depreciate", "assets.dispose", "assets.view",
+    ...ALL_PERMISSIONS, "assets.manage", "assets.depreciate", "assets.dispose", "assets.view", "assets.view_sensitive",
   ] } }));
   // Devise de la société : sans elle, l’export des mouvements est volontairement masqué.
   await page.route("**/rest/v1/tenants?*", r => r.fulfill({ json: { name: "Société de démonstration", currency: "XOF" } }));
@@ -27,12 +27,12 @@ test.beforeEach(async ({ page }) => {
   }))));
   await page.route("**/rest/v1/items?*", paged([{ id: "item-1", code: "ART-001", name: article, quantity_on_hand: 20, average_cost: 100, item_type: "stock" }]));
   await page.route("**/rest/v1/warehouses?*", paged([1, 2].map(i => ({ id: `wh-${i}`, code: `DP-0${i}`, name: `Dépôt ${i}` }))));
-  await page.route("**/rest/v1/assets?*", paged(Array.from({ length: 17 }, (_, i) => ({
+  await page.route("**/rest/v1/asset_read_view?*", paged(Array.from({ length: 17 }, (_, i) => ({
     id: `asset-${i + 1}`, asset_code: `FA-MOBILE-${String(i + 1).padStart(3, "0")}`, name: `${article} ${i + 1}`,
     acquisition_date: today(), acquisition_cost: 987654 + i,
   }))));
-  await page.route("**/rest/v1/depreciation_entries?*", paged([{ id: "DEP00001-1", period_date: today(), amount: 12345, journal_entry_id: "entry-1", asset: { name: article } }]));
-  await page.route("**/rest/v1/asset_disposals?*", paged([{ id: "DIS00001-1", asset_id: "asset-1", disposal_date: today(), sale_price: 100000, journal_entry_id: "entry-2" }]));
+  await page.route("**/rest/v1/asset_depreciation_entries_read_view?*", paged([{ id: "DEP00001-1", period_date: today(), amount: 12345, journal_entry_id: "entry-1", asset: { name: article } }]));
+  await page.route("**/rest/v1/asset_disposals_read_view?*", paged([{ id: "DIS00001-1", asset_id: "asset-1", disposal_date: today(), sale_price: 100000, journal_entry_id: "entry-2" }]));
 });
 
 const table = (page: Page) => page.getByRole("tabpanel").locator("table").first();
@@ -177,6 +177,20 @@ test("la contre-passation demande un motif, permet de corriger une erreur et res
   expect(reasons).toEqual(["Correction du calcul validée", "Correction du calcul validée"]);
 });
 
+test("les listes vides n’affichent aucune fausse sélection de ligne", async ({ page }) => {
+  await page.route(/\/rest\/v1\/(stock_movements|asset_read_view|asset_depreciation_entries_read_view|asset_disposals_read_view)\?/, r => r.fulfill({ json: [] }));
+  await page.setViewportSize({ width: 320, height: 640 });
+  for (const path of ["/inventory/transactions", "/assets/transactions"]) {
+    await page.goto(path);
+    await expect(table(page).locator("tbody")).toContainText(/Aucun/);
+    await expect(table(page).locator("tbody").getByRole("cell")).toHaveCount(1);
+    await expect(table(page).locator("tbody").getByRole("checkbox")).toHaveCount(0);
+    await contained(page);
+  }
+});
+
+// Repris du WIP du 10/12 et adapté : la catégorie unique du compte et la date de facture sont reprises,
+// deux unités entières proposent une fiche par unité ; rien n'est ressaisi sur un écran de 320 px.
 test("la création depuis une facture reprend les valeurs sans ressaisie sur mobile", async ({ page }, info) => {
   const writes: unknown[] = [];
   await page.route("**/rest/v1/assets?*", paged([]));
@@ -192,7 +206,8 @@ test("la création depuis une facture reprend les valeurs sans ressaisie sur mob
   }] }));
   await page.route("**/rest/v1/rpc/create_asset_from_ap_line", r => {
     writes.push(r.request().postDataJSON());
-    return r.fulfill({ json: { id: "asset-created", asset_code: "IMM-000001" } });
+    return r.fulfill({ json: { id: "asset-created", asset_code: "IMM-000001",
+      assets: [{ id: "asset-created", asset_code: "IMM-000001" }, { id: "asset-created-2", asset_code: "IMM-000002" }] } });
   });
   await page.setViewportSize({ width: 320, height: 740 });
   await page.goto("/assets/master-data");
@@ -204,20 +219,8 @@ test("la création depuis une facture reprend les valeurs sans ressaisie sur mob
   await expect(dialog.getByLabel("Date de mise en service")).toHaveValue(today());
   expect(await dialog.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
   await page.screenshot({ path: info.outputPath("acquisition-depuis-facture-mobile.png"), fullPage: true });
-  await dialog.getByRole("button", { name: "Créer l’immobilisation", exact: true }).click();
+  await dialog.getByRole("button", { name: "Créer 2 immobilisations", exact: true }).click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByText("Immobilisation IMM-000001 créée", { exact: true })).toBeVisible();
-  expect(writes).toEqual([{ _line: "line-source", _category: "category-source", _in_service_date: today() }]);
-});
-
-test("les listes vides n’affichent aucune fausse sélection de ligne", async ({ page }) => {
-  await page.route(/\/rest\/v1\/(stock_movements|assets|depreciation_entries|asset_disposals)\?/, r => r.fulfill({ json: [] }));
-  await page.setViewportSize({ width: 320, height: 640 });
-  for (const path of ["/inventory/transactions", "/assets/transactions"]) {
-    await page.goto(path);
-    await expect(table(page).locator("tbody")).toContainText(/Aucun/);
-    await expect(table(page).locator("tbody").getByRole("cell")).toHaveCount(1);
-    await expect(table(page).locator("tbody").getByRole("checkbox")).toHaveCount(0);
-    await contained(page);
-  }
+  await expect(page.locator("[data-sonner-toast]").getByText("2 immobilisations créées (IMM-000001 à IMM-000002)")).toBeVisible();
+  expect(writes).toEqual([{ _line: "line-source", _category: "category-source", _in_service_date: today(), _per_unit: true }]);
 });

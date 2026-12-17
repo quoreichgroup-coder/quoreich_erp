@@ -93,6 +93,7 @@ public class ModuleAccessConfiguration implements WebMvcConfigurer {
       case "risk", "risks" -> "RiskManagement";
       case "compliance" -> "Compliance";
       case "inventory" -> "Inventory";
+      case "maintenance" -> "Maintenance";
       case "procurement" -> "Procurement";
       case "sales" -> "Sales";
       case "expenses" -> "Expenses";

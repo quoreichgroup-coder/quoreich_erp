@@ -7,7 +7,6 @@ const MaintenanceSettings = lazy(() => import("./pages/MaintenanceSettings"));
 import { Suspense, lazy } from "react";
 import { AppDecisionDialogs } from "@/components/AppDecisionDialogs";
 import { FocusRecovery } from "@/components/FocusRecovery";
-import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -101,6 +100,12 @@ const InventoryMasterData = lazy(() => import("./pages/InventoryMasterData"));
 const InventoryReporting = lazy(() => import("./pages/InventoryReporting"));
 const InventoryControl = lazy(() => import("./pages/InventoryControl"));
 const InventorySettings = lazy(() => import("./pages/InventorySettings"));
+const Maintenance = lazy(() => import("./pages/Maintenance"));
+const MaintenanceTransactions = lazy(() => import("./pages/MaintenanceTransactions"));
+const MaintenanceMasterData = lazy(() => import("./pages/MaintenanceMasterData"));
+const MaintenanceReporting = lazy(() => import("./pages/MaintenanceReporting"));
+const MaintenanceControl = lazy(() => import("./pages/MaintenanceControl"));
+const MaintenanceSettings = lazy(() => import("./pages/MaintenanceSettings"));
 const Sales = lazy(() => import("./pages/Sales"));
 const SalesTransactions = lazy(() => import("./pages/SalesTransactions"));
 const SalesMasterData = lazy(() => import("./pages/SalesMasterData"));
@@ -156,7 +161,6 @@ const App = () => (
   <AppearanceProvider>
   <QueryClientProvider client={queryClient}>
     <TooltipProvider>
-      <Toaster />
       <Sonner />
       <BrowserRouter>
         <FocusRecovery />
@@ -265,6 +269,12 @@ const App = () => (
               <Route path="/inventory/reporting" element={<P><InventoryReporting /></P>} />
               <Route path="/inventory/control" element={<P><InventoryControl /></P>} />
               <Route path="/inventory/settings" element={<P><InventorySettings /></P>} />
+              <Route path="/maintenance" element={<P><Maintenance /></P>} />
+              <Route path="/maintenance/transactions" element={<P><MaintenanceTransactions /></P>} />
+              <Route path="/maintenance/master-data" element={<P><MaintenanceMasterData /></P>} />
+              <Route path="/maintenance/reporting" element={<P><MaintenanceReporting /></P>} />
+              <Route path="/maintenance/control" element={<P><MaintenanceControl /></P>} />
+              <Route path="/maintenance/settings" element={<P><MaintenanceSettings /></P>} />
               {/* Sales */}
               <Route path="/sales" element={<P><Sales /></P>} />
               <Route path="/sales/transactions" element={<P><SalesTransactions /></P>} />

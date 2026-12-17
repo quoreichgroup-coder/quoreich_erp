@@ -92,7 +92,7 @@ class AccountingSetupApiIT {
         .andExpect(jsonPath("$.framework").doesNotExist())
         .andExpect(jsonPath("$.canEdit").value(true))
         .andExpect(jsonPath("$.complete").value(false))
-        .andExpect(jsonPath("$.roles.length()").value(34)) // 23 + devises, avances, réévaluation, transit, clôture (V121–V132)
+        .andExpect(jsonPath("$.roles.length()").value(35)) // includes salary advance receivable (V219/V222)
         .andExpect(jsonPath("$.roles[?(@.ready == true)]").isEmpty());
     mockMvc
         .perform(get("/api/v1/accounting/frameworks").with(admin()))
@@ -123,7 +123,7 @@ class AccountingSetupApiIT {
         .perform(post("/api/v1/accounting/frameworks/SYSCOHADA_REVISE/apply").with(admin()))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.accountsCreated").value(34))
-        .andExpect(jsonPath("$.rolesAssigned").value(34));
+        .andExpect(jsonPath("$.rolesAssigned").value(35));
     mockMvc
         .perform(post("/api/v1/accounting/frameworks/SYSCOHADA_REVISE/apply").with(admin()))
         .andExpect(jsonPath("$.accountsCreated").value(0))

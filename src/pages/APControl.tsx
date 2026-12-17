@@ -63,12 +63,12 @@ export default function APControl() {
     <PageShell>
       <Breadcrumb items={[{ label: "Finance" }, { label: "Comptes Fournisseurs", href: "/payables" }, { label: "Contrôle & Validation" }]} />
       <PageHeader title="Contrôle AP" />
-      <GuidanceBanner title="Contrôle AP" description="File d'approbation multi-niveaux, alertes budget, piste d'audit et seuils SLA — 100% pilotés par la base." />
+      <GuidanceBanner title="Contrôle AP" description="File d'approbation multi-niveaux, alertes budget, piste d'audit et délais cibles, lus dans la base." />
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {[
           { label: "En attente", value: String(pendingCount), icon: Clock, color: "text-warning" },
-          { label: "Dépassements SLA", value: String(slaBreaches), icon: AlertTriangle, color: slaBreaches > 0 ? "text-destructive" : "text-success" },
+          { label: "Délais dépassés", value: String(slaBreaches), icon: AlertTriangle, color: slaBreaches > 0 ? "text-destructive" : "text-success" },
           { label: "Alertes budget", value: String(criticalBudgets), icon: Wallet, color: criticalBudgets > 0 ? "text-destructive" : "text-success" },
           { label: "Audit (24h)", value: String(audit.filter((a: any) => Date.now() - new Date(a.created_at).getTime() < 86400000).length), icon: CheckCircle, color: "text-success" },
         ].map((kpi) => (

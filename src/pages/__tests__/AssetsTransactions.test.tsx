@@ -5,6 +5,7 @@ import AssetsTransactions from "@/pages/AssetsTransactions";
 
 vi.mock("@/hooks/use-tenant", () => ({ useTenantId: () => ({ data: "tenant-a" }) }));
 vi.mock("@/hooks/use-tenant-currency", () => ({ useTenantCurrency: () => "EUR" }));
+vi.mock("@/hooks/use-asset-locations", () => ({ useAssetMovements: () => ({ data: [], isLoading: false, isError: false }) }));
 vi.mock("@/hooks/use-asset-data", () => ({
   useAssets: () => ({ data: [
     { id: "asset", name: "Ordinateur", asset_code: "IM-001", acquisition_date: "2026-01-15", acquisition_cost: 2500 },

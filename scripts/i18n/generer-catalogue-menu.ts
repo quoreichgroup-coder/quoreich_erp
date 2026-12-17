@@ -16,7 +16,7 @@ export const NAV_EN: Record<string, string> = {
   "Commandes de vente": "Sales orders", "Comptes clients": "Accounts receivable", "Analyse d'âge": "Ageing analysis",
   "Achats et fournisseurs": "Purchasing and suppliers", "Approvisionnement": "Procurement",
   "Comptes fournisseurs": "Accounts payable", "Planification des paiements": "Payment planning",
-  "Notes de frais": "Expense reports", "Stocks": "Inventory", "Gestion des stocks": "Inventory management",
+  "Notes de frais": "Expense reports", "Stocks": "Inventory", "Gestion des stocks": "Inventory management", "Maintenance": "Equipment maintenance",
   "Comptabilité et finance": "Accounting and finance", "Grand livre": "General ledger",
   "Plans et référentiels": "Charts and frameworks", "Trésorerie": "Treasury", "Immobilisations": "Fixed assets",
   "Budget et prévisions": "Budget and forecasts", "Projets": "Projects", "Historique des rôles": "Role history",

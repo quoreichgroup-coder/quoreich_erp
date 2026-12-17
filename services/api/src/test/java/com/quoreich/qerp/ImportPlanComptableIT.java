@@ -112,6 +112,52 @@ class ImportPlanComptableIT {
     owner("UPDATE chart_import_settings SET require_second_person = true WHERE tenant_id = '" + A + "'");
   }
 
+  @Test
+  @DisplayName("V264 : codes complétés de zéros, type inconnu ignoré, classe 9, correction groupée, rôles rattachés")
+  void codesCompletesEtRoles() throws SQLException {
+    owner("INSERT INTO chart_import_settings (tenant_id, require_second_person) VALUES ('" + A + "', false)"
+        + " ON CONFLICT (tenant_id) DO UPDATE SET require_second_person = false, remap_posting_roles = true");
+    assertThat(texte("SELECT string_agg(public.account_code_is_ancestor(p, c)::text, ' ' ORDER BY n) FROM (VALUES"
+        + " (1, '101000', '101100'), (2, '100000', '110000'), (3, '411', '411000'), (4, '410000', '411000'), (5, '411000', '411000')) v(n, p, c)"))
+        .as("regroupement par racine significative").isEqualTo("true false true true false");
+
+    String run = preparer(PREPARATEUR, "[{\"code\":\"108000\",\"name\":\"Compte exploitant V264\",\"type\":\"GD\"},"
+        + "{\"code\":\"108100\",\"name\":\"Apports V264\",\"type\":\"GD\"},"
+        + "{\"code\":\"411000\",\"name\":\"Clients V264\",\"type\":\"GD\"},"
+        + "{\"code\":\"901000\",\"name\":\"Engagements donnés V264\",\"type\":\"GD\"}]");
+    assertThat(texte("SELECT string_agg(line_no || ':' || status, ' ' ORDER BY line_no) FROM chart_import_rows WHERE run_id = '" + run + "'"))
+        .as("type « GD » ignoré (avertissement), classe 9 en erreur").isEqualTo("1:warning 2:warning 3:warning 4:error");
+    assertThat(texte("SELECT messages::text FROM chart_import_rows WHERE run_id = '" + run + "' AND line_no = 1")).contains("non reconnu");
+    assertThat(texte("SELECT messages::text FROM chart_import_rows WHERE run_id = '" + run + "' AND line_no = 4")).contains("Classe 9");
+    assertThat(texte("SELECT account_type FROM chart_import_rows WHERE run_id = '" + run + "' AND line_no = 3")).isEqualTo("asset");
+
+    String ligne4 = texte("SELECT id::text FROM chart_import_rows WHERE run_id = '" + run + "' AND line_no = 4");
+    assertThatThrownBy(() -> asUser(LECTEUR, "SELECT update_chart_import_rows('" + run + "', '[{\"id\":\"" + ligne4 + "\",\"skip\":true}]')::text"))
+        .hasMessageContaining("Droit insuffisant");
+    assertThat(asUser(PREPARATEUR, "SELECT update_chart_import_rows('" + run + "', '[{\"id\":\"" + ligne4 + "\",\"skip\":true}]') ->> 'corrigees'"))
+        .as("correction groupée, un seul contrôle").isEqualTo("1");
+    assertThat(texte("SELECT action FROM chart_import_rows WHERE id = '" + ligne4 + "'")).isEqualTo("skip");
+
+    assertThat(texte("SELECT g.code FROM tenant_posting_accounts p JOIN gl_accounts g ON g.id = p.gl_account_id WHERE p.tenant_id = '" + A
+        + "' AND p.role_code = 'AR_RECEIVABLE'")).isEqualTo("411");
+    String resume = asUser(VALIDEUR, "SELECT validate_chart_import('" + run + "')::text");
+    assertThat(resume).contains("\"crees\": 3").contains("\"roles_rattaches\": 1");
+    assertThat(texte("SELECT g.code FROM tenant_posting_accounts p JOIN gl_accounts g ON g.id = p.gl_account_id WHERE p.tenant_id = '" + A
+        + "' AND p.role_code = 'AR_RECEIVABLE'")).as("rôle rattaché au compte importé").isEqualTo("411000");
+    assertThat(texte("SELECT is_active || ':' || (SELECT code FROM gl_accounts r WHERE r.id = g.replaced_by) FROM gl_accounts g WHERE g.tenant_id = '" + A
+        + "' AND g.code = '411'")).as("compte court sans usage désactivé").isEqualTo("false:411000");
+    assertThat(texte("SELECT string_agg(g.code || ':' || COALESCE(p.code, '-'), ' ' ORDER BY g.code) FROM gl_accounts g LEFT JOIN gl_accounts p ON p.id = g.parent_id"
+        + " WHERE g.tenant_id = '" + A + "' AND g.code = '108100'"))
+        .as("parent rattaché malgré les zéros").isEqualTo("108100:108000");
+
+    owner("UPDATE chart_import_settings SET remap_posting_roles = false WHERE tenant_id = '" + A + "'");
+    String run2 = preparer(PREPARATEUR, "[{\"code\":\"401000\",\"name\":\"Fournisseurs V264\"}]");
+    assertThat(asUser(VALIDEUR, "SELECT validate_chart_import('" + run2 + "') ->> 'roles_rattaches'")).isEqualTo("0");
+    assertThat(texte("SELECT g.code FROM tenant_posting_accounts p JOIN gl_accounts g ON g.id = p.gl_account_id WHERE p.tenant_id = '" + A
+        + "' AND p.role_code = 'AP_PAYABLE'")).as("paramètre désactivé : rôle inchangé").isEqualTo("401");
+    owner("UPDATE chart_import_settings SET require_second_person = true, remap_posting_roles = true WHERE tenant_id = '" + A + "'");
+  }
+
   // ─── Outils ───
 
   private static String asUser(String user, String sql) throws SQLException {

@@ -25,7 +25,8 @@
     --secondary-foreground: 220 20% 30%;
 
     --muted: 220 14% 94%;
-    --muted-foreground: 220 10% 46%;
+    /* 42 % et non 46 % : 4,9:1 sur --muted et les gris des onglets (WCAG AA 4,5:1) ; 46 % donnait 4,25:1 (axe, 16/12/2026). */
+    --muted-foreground: 220 10% 42%;
 
     --accent: 220 14% 90%;
     --accent-foreground: 220 30% 18%;

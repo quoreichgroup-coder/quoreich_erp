@@ -13,7 +13,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Settings, BookOpen, Users, Tag, Link, Scale, Timer, ShieldCheck, Printer } from "lucide-react";
+import { Settings, BookOpen, Users, Tag, Link, Scale, Timer, ShieldCheck, Printer, Ship } from "lucide-react";
+import { ImportSettingsPanel } from "@/components/ImportProcess";
 import { PurchasePrintSettings } from "@/components/PurchasePrintSettings";
 import { ProcurementControlSettings } from "@/components/ProcurementControlSettings";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -32,6 +33,7 @@ const tabs = [
   { id: "approval", label: "Niveaux d'approbation", icon: Users },
   { id: "glposting", label: "Comptabilisation", icon: BookOpen },
   { id: "printing", label: "Impression", icon: Printer },
+  { id: "international", label: "Achats internationaux", icon: Ship },
 ];
 
 
@@ -39,7 +41,11 @@ const tabs = [
 
 export default function ProcurementSettings() {
   const base = useBaseCurrency();
-  const [activeTab, setActiveTab] = useState("general");
+  // ?tab= honoré (lien « Paramètres → Achats internationaux » depuis les dossiers d'import).
+  const [activeTab, setActiveTab] = useState(() => {
+    const t = new URLSearchParams(window.location.search).get("tab");
+    return tabs.some((x) => x.id === t) ? t! : "general";
+  });
   const { data: settings } = useProcurementSettings();
   const update = useUpdateProcurementSettings();
   const { data: thresholds } = useProcurementThresholds();
@@ -116,13 +122,14 @@ export default function ProcurementSettings() {
   return (
     <PageShell>
       <Breadcrumb items={[{ label: "Finance" }, { label: "Approvisionnement", href: "/procurement" }, { label: "Paramètres" }]} />
-      <GuidanceBanner title="Paramètres des achats" description="Tolérances 3-Way Match, niveaux d'approbation PR/PO, catégories de dépenses." />
+      <GuidanceBanner title="Paramètres des achats" description="Tolérances du rapprochement à trois, niveaux d'approbation des demandes et commandes, catégories de dépenses." />
 
       <PageHeader title="Paramètres des achats" />
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="min-w-0 space-y-4"><TabsList aria-label="Sections des paramètres des achats" className="mb-4">{tabs.map(t => <TabsTrigger key={t.id} value={t.id} className="gap-1.5"><t.icon className="size-3.5" aria-hidden="true" />{t.label}</TabsTrigger>)}</TabsList>
 
       <TabsContent value="controls"><ProcurementControlSettings /></TabsContent>
+      <TabsContent value="international"><ImportSettingsPanel embedded /></TabsContent>
 
       <TabsContent value="general"><Card className="border-border max-w-2xl">
           <CardHeader className="p-4 pb-2"><CardTitle className="text-sm">Règles de contrôle</CardTitle></CardHeader>
@@ -146,7 +153,7 @@ export default function ProcurementSettings() {
         </Card></TabsContent>
 
       <TabsContent value="threeway"><Card className="border-border max-w-xl">
-          <CardHeader className="p-4 pb-2"><CardTitle className="text-sm">Tolérance 3-Way Match</CardTitle></CardHeader>
+          <CardHeader className="p-4 pb-2"><CardTitle className="text-sm">Tolérance du rapprochement à trois</CardTitle></CardHeader>
           <CardContent className="p-4 pt-0 space-y-3">
             <div>
               <Label className="text-xs">Tolérance (%)</Label>
@@ -187,12 +194,12 @@ export default function ProcurementSettings() {
               <p className="text-xs font-medium mb-2">Tolérances de coloration</p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <Label className="text-xs">Seuil warning (% du SLA)</Label>
-                  <Input aria-label="Seuil warning (% du SLA)" type="number" min={0} max={100} value={warnPct} onChange={(e) => setWarnPct(Number(e.target.value))} className="h-8 text-xs" />
+                  <Label className="text-xs">Seuil d'alerte (% du délai cible)</Label>
+                  <Input aria-label="Seuil d'alerte (% du délai cible)" type="number" min={0} max={100} value={warnPct} onChange={(e) => setWarnPct(Number(e.target.value))} className="h-8 text-xs" />
                 </div>
                 <div>
-                  <Label className="text-xs">Seuil critique (% du SLA)</Label>
-                  <Input aria-label="Seuil critique (% du SLA)" type="number" min={0} max={200} value={critPct} onChange={(e) => setCritPct(Number(e.target.value))} className="h-8 text-xs" />
+                  <Label className="text-xs">Seuil critique (% du délai cible)</Label>
+                  <Input aria-label="Seuil critique (% du délai cible)" type="number" min={0} max={200} value={critPct} onChange={(e) => setCritPct(Number(e.target.value))} className="h-8 text-xs" />
                 </div>
               </div>
               <p className="text-[11px] text-muted-foreground mt-1">

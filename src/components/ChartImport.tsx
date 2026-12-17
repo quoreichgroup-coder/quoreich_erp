@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { StatusBadge } from "@/components/StatusBadge";
 import { useAuth } from "@/contexts/AuthContext";
@@ -16,7 +17,7 @@ import { cn } from "@/lib/utils";
 import { IMPORT_FIELDS, STANDARD_COLUMNS, detectMapping, mapRows, missingRequired, type Mapping } from "@/lib/chart-import";
 import {
   useCancelImport, useImportProfiles, useImportRows, useImportRuns, useImportSettings, usePrepareImport, useSaveImportSettings,
-  useUpdateImportRow, useValidateImport, type ImportRun, type ImportRunRow,
+  useUpdateImportRow, useUpdateImportRows, useValidateImport, type ImportRun, type ImportRunRow,
 } from "@/hooks/use-chart-import";
 
 /*
@@ -73,7 +74,7 @@ export function ChartImport() {
 
 const summaryText = (r: ImportRun) => {
   const s = r.summary ?? {};
-  if (r.status === "validated") return `${s.crees ?? 0} créé(s), ${s.mis_a_jour ?? 0} mis à jour, ${s.rattaches ?? 0} rattaché(s)`;
+  if (r.status === "validated") return `${s.crees ?? 0} créé(s), ${s.mis_a_jour ?? 0} mis à jour, ${s.rattaches ?? 0} rattaché(s), ${s.roles_rattaches ?? 0} rôle(s) comptable(s) rattaché(s)`;
   return `${s.lignes ?? 0} ligne(s) · ${s.erreurs ?? 0} erreur(s) · ${s.avertissements ?? 0} à vérifier`;
 };
 
@@ -87,6 +88,8 @@ function ImportSettingsCard({ canEdit }: { canEdit: boolean }) {
         onCheckedChange={(v) => save.mutate({ ...data, require_second_person: v })} />Validation par une autre personne que l'auteur</label>
       <label className="flex items-center gap-2"><Switch aria-label="Mettre à jour les intitulés existants" checked={data.allow_label_updates} disabled={!canEdit || save.isPending}
         onCheckedChange={(v) => save.mutate({ ...data, allow_label_updates: v })} />Mettre à jour l'intitulé des comptes existants</label>
+      <label className="flex items-center gap-2"><Switch aria-label="Rattacher les rôles comptables aux comptes importés" checked={data.remap_posting_roles} disabled={!canEdit || save.isPending}
+        onCheckedChange={(v) => save.mutate({ ...data, remap_posting_roles: v })} />Rattacher les rôles comptables aux comptes importés (411 → 411000)</label>
     </section>
   );
 }
@@ -169,11 +172,20 @@ function RunDetail({ run, canImport, canValidate }: { run: ImportRun; canImport:
   const cancel = useCancelImport();
   const [filter, setFilter] = useState<"all" | "error" | "warning">("all");
   const [edit, setEdit] = useState<ImportRunRow | null>(null);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [bulkType, setBulkType] = useState("");
+  const bulk = useUpdateImportRows();
   const shown = rows.filter((r) => filter === "all" || r.status === filter);
   const errors = rows.filter((r) => r.status === "error").length;
   const own = run.created_by === user?.id;
   const open = run.status === "prepared";
   const blockedByOwner = own && (settings?.require_second_person ?? true);
+  const shownIds = shown.map((r) => r.id);
+  const allPicked = shownIds.length > 0 && shownIds.every((id) => picked.has(id));
+  const togglePick = (id: string, on: boolean) => setPicked((p) => { const n = new Set(p); if (on) n.add(id); else n.delete(id); return n; });
+  const applyBulk = (skip: boolean) => bulk.mutate(
+    { runId: run.id, changes: [...picked].map((id) => (skip ? { id, skip: true } : { id, type: bulkType })) },
+    { onSuccess: () => setPicked(new Set()) });
 
   return (
     <section aria-label="Détail de l'import" className="card-elevated p-4 space-y-3">
@@ -199,16 +211,31 @@ function RunDetail({ run, canImport, canValidate }: { run: ImportRun; canImport:
         {([["all", "Toutes"], ["error", "Erreurs"], ["warning", "À vérifier"]] as const).map(([v, l]) => (
           <Button key={v} size="sm" variant={filter === v ? "default" : "outline"} className="h-7 text-[11px]" onClick={() => setFilter(v)}>{l}</Button>))}
       </div>
+      {open && canImport && picked.size > 0 && (
+        <div className="flex flex-wrap items-center gap-2 rounded-md border border-border bg-muted/30 p-2 text-xs" role="group" aria-label="Correction groupée">
+          <span>{picked.size} ligne(s) sélectionnée(s)</span>
+          <select aria-label="Type à appliquer" className="h-8 rounded-md border border-input bg-background px-2 text-xs" value={bulkType} onChange={(e) => setBulkType(e.target.value)}>
+            <option value="">Choisir un type…</option>
+            {TYPES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+          </select>
+          <Button size="sm" className="h-8 text-xs" disabled={!bulkType || bulk.isPending} onClick={() => applyBulk(false)}>Appliquer le type</Button>
+          <Button size="sm" variant="outline" className="h-8 text-xs" disabled={bulk.isPending} onClick={() => applyBulk(true)}>Ignorer la sélection</Button>
+          <Button size="sm" variant="ghost" className="h-8 text-xs" onClick={() => setPicked(new Set())}>Désélectionner</Button>
+        </div>
+      )}
       {isLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : (
         <div className="overflow-x-auto max-h-[28rem] overflow-y-auto rounded-md border border-border">
           <Table aria-label="Nouvel import" className="w-full text-xs" data-testid="import-rows">
             <thead className="sticky top-0 bg-card"><tr className="text-muted-foreground border-b border-border">
+              {open && canImport && <th className="p-2 w-8"><Checkbox aria-label="Tout sélectionner" checked={allPicked} disabled={shownIds.length === 0}
+                onCheckedChange={(v) => setPicked(v ? new Set([...picked, ...shownIds]) : new Set([...picked].filter((id) => !shownIds.includes(id))))} /></th>}
               <th className="text-left p-2">Ligne</th><th className="text-left">Code</th><th className="text-left">Intitulé</th><th className="text-left">Type</th>
               <th className="text-left">Parent</th><th className="text-left">Action</th><th className="text-left">État</th><th className="text-left">Messages</th><th />
             </tr></thead>
             <tbody>
               {shown.map((r) => (
                 <tr key={r.id} data-testid="import-row" className="border-b border-border/50 align-top">
+                  {open && canImport && <td className="p-2"><Checkbox aria-label={`Sélectionner la ligne ${r.line_no}`} checked={picked.has(r.id)} onCheckedChange={(v) => togglePick(r.id, v === true)} /></td>}
                   <td className="p-2 tabular-nums">{r.line_no}</td><td className="font-mono">{r.code ?? "—"}</td><td>{r.name ?? "—"}{r.is_header ? " (regroupement)" : ""}</td>
                   <td>{typeLabel(r.account_type)}</td><td className="font-mono">{r.parent_code ?? ""}</td><td>{ACTION[r.action]}</td>
                   <td><StatusBadge status={STATUS[r.status][0]} label={STATUS[r.status][1]} /></td>

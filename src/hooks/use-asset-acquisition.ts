@@ -17,9 +17,11 @@ type AcquisitionSource = {
   account_code: string;
   acquisition_cost: number;
   currency: string;
+  /** Part reçue avec FNP et soldée par la facture : reclassée des achats vers l'immobilisation à la création. */
+  grni_cleared?: number;
 };
 
-type AcquisitionAsset = { id: string; asset_code: string };
+type AcquisitionAsset = { id: string; asset_code: string; assets?: { id: string; asset_code: string }[] };
 const db = supabase as SupabaseClient;
 const sourceKey = "asset-acquisition-sources";
 
@@ -61,7 +63,7 @@ function useAcquisitionAction<Arguments extends Record<string, unknown>>(action:
     },
     onMutate: () => tenantId,
     onSuccess: (_asset, _args, company) => {
-      for (const key of ["assets", "asset-kpis", "assets-register", "asset-depreciation-plan", "asset-reporting", "asset-locations", sourceKey]) {
+      for (const key of ["journal-entries", "assets", "asset-kpis", "assets-register", "asset-depreciation-plan", "asset-reporting", "asset-locations", sourceKey]) {
         void client.invalidateQueries({ queryKey: [key, company] });
       }
     },
@@ -69,7 +71,7 @@ function useAcquisitionAction<Arguments extends Record<string, unknown>>(action:
 }
 
 export function useCreateAssetFromInvoice() {
-  return useAcquisitionAction<{ _line: string; _category: string; _in_service_date: string }>("create_asset_from_ap_line");
+  return useAcquisitionAction<{ _line: string; _category: string; _in_service_date: string; _per_unit: boolean }>("create_asset_from_ap_line");
 }
 
 export function useCancelAssetAcquisition() {

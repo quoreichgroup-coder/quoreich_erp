@@ -25,6 +25,7 @@ export const MODULE_LABELS: Record<string, string> = {
   crm: "CRM",
   hr: "RH / Paie",
   inventory: "Stocks",
+  maintenance: "Maintenance",
   procurement: "Achats",
   sales: "Ventes",
   treasury: "Trésorerie",

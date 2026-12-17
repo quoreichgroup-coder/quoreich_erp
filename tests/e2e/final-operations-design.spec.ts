@@ -144,7 +144,7 @@ test("le registre de paie ne révèle pas les montants masqués dans le contenu 
   await page.route("**/rest/v1/rpc/my_access", route => route.fulfill({ json: {
     roles: ["admin"], permissions: ALL_PERMISSIONS.filter(permission => permission !== "hr.view_sensitive"),
   } }));
-  await page.route("**/rest/v1/payroll_runs?*", route => route.fulfill({ json: [{
+  await page.route("**/rest/v1/rpc/list_payroll_runs", route => route.fulfill({ json: [{
     id: "payroll-design-1", period: "2026-11", pay_date: "2026-11-30", status: "draft", employee_count: 1,
     gross_total: 971234567, net_total: 871234567, deductions_total: 100000000, taxes_total: 0,
     employer_charges_total: 0, payroll_currency_code: "XOF", created_at: "2026-11-01T08:00:00Z",

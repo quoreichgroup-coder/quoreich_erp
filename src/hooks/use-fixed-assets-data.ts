@@ -1,9 +1,9 @@
 import { useAssetRows } from "@/hooks/use-asset-read";
 export { useAssets, useAssetCategories, useAssetRegister, useAssetKpis, useAssetDisposals } from "@/hooks/use-asset-read";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { moduleCan, useMyAccess } from "@/hooks/use-my-access";
+import { useMyAccess } from "@/hooks/use-my-access";
 import { toast } from "sonner";
-import type { FixedAssetPerms, FixedAssetRole } from "@/lib/fixed-assets-roles";
+import { fixedAssetPermsFromPermissions, type FixedAssetRole } from "@/lib/fixed-assets-roles";
 import { useTenantRoleMembers } from "@/hooks/use-role-members";
 import { moduleRpc } from "@/api/rpc";
 
@@ -19,20 +19,9 @@ export { useRunDepreciation as useRunMonthlyDepreciation, useDisposeAsset as use
 
 /* ===== RBAC ===== */
 
-export function useMyFixedAssetRoles(): FixedAssetPerms {
-  // Même catalogue que les contrôles SQL V75, y compris pour un rôle standard personnalisé.
-  const can = moduleCan(useMyAccess().data, "assets");
-  const any = can("manage") || can("depreciate") || can("dispose") || can("settings");
-  return {
-    canCreate:           can("manage"),
-    canEdit:             can("manage"),
-    canPutInService:     can("manage"),
-    canRunDepreciation:  can("depreciate"),
-    canDispose:          can("dispose"),
-    canManageCategories: can("settings"),
-    canExport:           can("depreciate") || can("dispose"),
-    canViewSensitive:    any,
-  };
+export function useMyFixedAssetRoles() {
+  // Le droit de lecture financière est explicite; gérer ou comptabiliser un actif ne le confère pas implicitement.
+  return fixedAssetPermsFromPermissions(useMyAccess().data?.permissions);
 }
 
 export function useTenantFixedAssetRoles() {

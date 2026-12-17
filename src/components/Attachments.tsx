@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useMyAccess } from "@/hooks/use-my-access";
 import { openAttachment, useAttachmentCategories, useAttachments, useDeleteAttachment, useUploadAttachment } from "@/hooks/use-attachments";
-import { categoriesFor, formatSize, type AttachmentDocType } from "@/lib/attachments";
+import { canAttachTo, categoriesFor, formatSize, type AttachmentDocType } from "@/lib/attachments";
 
 /*
  * Pièces jointes d'une pièce (V138) : liste, dépôt (catégorie, commentaire), ouverture, suppression avec motif. Une pièce
@@ -19,7 +19,7 @@ export function Attachments({ docType, docId, compact = false }: { docType: Atta
   const cats = useAttachmentCategories();
   const access = useMyAccess();
   const perms = access.data?.permissions ?? [];
-  const canAttach = perms.includes("documents.attach");
+  const canAttach = canAttachTo(perms, docType);
   const upload = useUploadAttachment(docType, docId ?? "");
   const remove = useDeleteAttachment();
   const fileRef = useRef<HTMLInputElement>(null);

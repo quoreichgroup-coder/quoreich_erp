@@ -54,6 +54,9 @@ export type PayrollRuleVersion = {
   archived_at?: string | null;
   archive_reason?: string | null;
   issues?: string[];
+  source_kind?: "version" | "legacy_settings" | null;
+  source_version_id?: string | null;
+  source_snapshot?: { kind?: string; version_id?: string; captured_at?: string; definition?: Record<string, unknown> } | null;
 };
 
 const KEY = "payroll-rule-versions";
@@ -96,9 +99,9 @@ async function rpc(name: string, args: Record<string, unknown>) {
 
 export function useSavePayrollRuleVersion() {
   return useRuleMutation(async (version: PayrollRuleVersion) => {
-    const { status: _s, validated_at: _v, archived_at: _a, archive_reason: _r, issues: _i, ...input } = version;
+    const { status: _s, validated_at: _v, archived_at: _a, archive_reason: _r, issues: _i, source_snapshot: _snapshot, ...input } = version;
     if (isApiEnabled()) return apiPost<{ id: string }>("/api/v1/hr/payroll/rule-versions", input);
-    return rpc("save_payroll_rule_version", { _input: input });
+    return rpc("save_payroll_rule_version_with_source", { _input: input });
   }, "Version des règles enregistrée (brouillon).");
 }
 

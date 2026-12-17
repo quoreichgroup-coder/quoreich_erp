@@ -32,6 +32,7 @@ export const ENTRY_SOURCES: Record<string, string> = {
   expense_advance_refund: "Remboursement d'avance sur frais",
   expense_advance_application: "Imputation d'avance sur frais",
   payroll: "Paie",
+  payroll_advance: "Avance sur salaire",
   payroll_payment: "Paiement des salaires",
   depreciation: "Dotation aux amortissements",
   asset_disposal: "Cession d'immobilisation",

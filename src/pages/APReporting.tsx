@@ -16,7 +16,10 @@ import { Progress } from "@/components/ui/progress";
 import { BarChart3, FileText, Clock, Download, Calendar, Layers, Trash2, Eye } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from "recharts";
-import { useAPAging, useAPInvoices, useSuppliers } from "@/hooks/use-ap-data";
+import { useAPAging, useAPPayableLedger, useAPInvoices, useSuppliers } from "@/hooks/use-ap-data";
+import { Input } from "@/components/ui/input";
+import { payableInvoices } from "@/lib/ap-payment-planning";
+import { agingBySupplier, agingLabels, agingTotals, DEFAULT_AGING_LIMITS, parseAgingLimits } from "@/lib/ap-aging";
 import { useReportTemplates, useSaveReportTemplate, useDeleteReportTemplate } from "@/hooks/use-ar-data";
 
 const tabs = [
@@ -36,28 +39,24 @@ export default function APReporting() {
   const base = useBaseCurrency();
   const [activeTab, setActiveTab] = useState("aging");
 
-  const { data: aging = [] } = useAPAging();
+  const [asOf, setAsOf] = useState(() => new Date().toISOString().slice(0, 10));
+  const [limitsText, setLimitsText] = useState(DEFAULT_AGING_LIMITS.join(" "));
+  const limits = useMemo(() => parseAgingLimits(limitsText), [limitsText]);
+  const agingQuery = useAPAging(asOf);
+  const aging = agingQuery.data ?? [];
+  const ledgerQuery = useAPPayableLedger(asOf);
   const { data: invoices = [] } = useAPInvoices();
   const { data: suppliers = [] } = useSuppliers();
   const { data: templates = [] } = useReportTemplates("ap");
   const saveTemplate = useSaveReportTemplate();
   const deleteTemplate = useDeleteReportTemplate();
 
-  const agingData = useMemo(() => {
-    const sums = aging.reduce((a: any, r: any) => {
-      a.b1 += Number(r.bucket_0_30 || 0);
-      a.b2 += Number(r.bucket_31_60 || 0);
-      a.b3 += Number(r.bucket_61_90 || 0);
-      a.b4 += Number(r.bucket_90_plus || 0);
-      return a;
-    }, { b1: 0, b2: 0, b3: 0, b4: 0 });
-    return [
-      { bucket: "0-30j", amount: sums.b1 },
-      { bucket: "31-60j", amount: sums.b2 },
-      { bucket: "61-90j", amount: sums.b3 },
-      { bucket: "90+j", amount: sums.b4 },
-    ];
-  }, [aging]);
+  const agingRows = useMemo(() => agingBySupplier(aging, limits), [aging, limits]);
+  const agingSum = useMemo(() => agingTotals(agingRows, limits), [agingRows, limits]);
+  const labels = useMemo(() => agingLabels(limits), [limits]);
+  const agingData = useMemo(() => labels.map((bucket, i) => ({ bucket, amount: agingSum.buckets[i] })), [labels, agingSum]);
+  const ledger = ledgerQuery.data;
+  const ecart = ledger === undefined ? undefined : Math.round((agingSum.total - ledger) * 100) / 100;
 
   const supplierStats = useMemo(() => {
     const map = new Map<string, any>();
@@ -89,12 +88,12 @@ export default function APReporting() {
 
   const forecastData = useMemo(() => {
     const buckets: Record<string, number> = {};
-    (invoices as any[])
-      .filter((i) => Number(i.amount_paid || 0) < Number(i.total || 0))
+    // Factures approuvées restant dues seulement (un brouillon n'est pas une dette), par ordre d'échéance.
+    payableInvoices(invoices as any[])
       .forEach((i) => {
         const d = new Date(i.due_date);
         const key = `S${Math.ceil(d.getDate() / 7)} ${d.toLocaleString("fr-FR", { month: "short" })}`;
-        buckets[key] = (buckets[key] || 0) + (Number(i.total) - Number(i.amount_paid));
+        buckets[key] = (buckets[key] || 0) + i.outstanding;
       });
     let cum = 0;
     return Object.entries(buckets).map(([week, amount]) => {
@@ -128,6 +127,26 @@ export default function APReporting() {
 
       <TabsContent value="aging">{activeTab === "aging" && (
         <div className="grid lg:grid-cols-2 gap-4">
+          <div className="lg:col-span-2 bg-card border border-border rounded-lg p-3 flex flex-wrap items-end gap-4">
+            <label className="text-xs text-muted-foreground flex flex-col gap-1">Date de la balance
+              <Input type="date" value={asOf} onChange={(e) => e.target.value && setAsOf(e.target.value)} className="h-8 w-40" aria-label="Date de la balance" />
+            </label>
+            <label className="text-xs text-muted-foreground flex flex-col gap-1">Tranches de retard (jours)
+              <Input value={limitsText} onChange={(e) => setLimitsText(e.target.value)} className="h-8 w-40" aria-label="Tranches de retard (jours)" placeholder="30 60 90" />
+            </label>
+            <div className="text-xs flex flex-col gap-0.5 min-w-0" data-testid="ap-aging-reconciliation">
+              <span className="text-muted-foreground">Rapprochement avec les comptes fournisseurs (401) à la même date</span>
+              {ledgerQuery.isError ? (
+                <span className="text-destructive">Solde des comptes indisponible : {(ledgerQuery.error as Error)?.message}</span>
+              ) : ecart === undefined ? (
+                <span className="text-muted-foreground">Calcul…</span>
+              ) : (
+                <span className={cn("font-medium", ecart === 0 ? "text-success" : "text-destructive")}>
+                  Balance âgée {fmt(agingSum.total)} · Comptes {fmt(ledger ?? 0)} · Écart {fmt(ecart)} {base}{ecart === 0 ? " (concordant)" : ""}
+                </span>
+              )}
+            </div>
+          </div>
           <div className="bg-card border border-border rounded-lg p-4">
             <h3 className="text-sm font-semibold text-foreground mb-3">Distribution de la balance âgée</h3>
             <ResponsiveContainer width="100%" height={260}>
@@ -153,28 +172,44 @@ export default function APReporting() {
             </ResponsiveContainer>
           </div>
           <div className="lg:col-span-2 bg-card border border-border rounded-lg overflow-x-auto">
-            <Table aria-label="Répartition par tranche" className="w-full text-xs">
+            <div className="p-3 border-b border-border flex flex-wrap justify-between gap-2">
+              <h3 className="text-sm font-semibold text-foreground">Balance âgée par fournisseur au {asOf.split("-").reverse().join("/")}</h3>
+              <ExportMenu size="sm" variant="outline" className="h-7 text-xs gap-1" disabled={agingRows.length === 0}
+                onPick={(f) => exportTable(f, agingRows.map((r) => ({ supplier: r.supplier_name, ...Object.fromEntries(r.buckets.map((v, i) => [`b${i}`, v])), total: r.total, days: r.max_days_overdue })) as any[],
+                  [{ key: "supplier", header: "Fournisseur" }, ...labels.map((l, i) => ({ key: `b${i}`, header: l })), { key: "total", header: `Solde dû (${base})` }, { key: "days", header: "Retard max (jours)" }],
+                  `balance-agee-fournisseurs-${asOf}`, `Balance âgée fournisseurs au ${asOf}`)}><Download className="w-3 h-3" />Exporter</ExportMenu>
+            </div>
+            <Table aria-label="Balance âgée par fournisseur" className="w-full text-xs">
               <thead><tr className="border-b border-border bg-muted/30">
-                {["Fournisseur", "0-30j", "31-60j", "61-90j", "90+j", "Total dû", "Jours retard"].map((h) => (
-                  <th key={h} className="px-3 py-2 text-left font-medium text-muted-foreground">{h}</th>
+                {["Fournisseur", ...labels, `Solde dû (${base})`, "Retard max (j)"].map((h) => (
+                  <th key={h} className="px-3 py-2 text-left font-medium text-muted-foreground whitespace-nowrap">{h}</th>
                 ))}
               </tr></thead>
               <tbody>
-                {aging.map((r: any) => (
+                {agingRows.map((r) => (
                   <tr key={r.supplier_id} className="border-b border-border hover:bg-muted/20">
                     <td className="px-3 py-2 font-medium">{r.supplier_name}</td>
-                    <td className="px-3 py-2 font-mono text-right">{fmt(r.bucket_0_30)}</td>
-                    <td className="px-3 py-2 font-mono text-right">{fmt(r.bucket_31_60)}</td>
-                    <td className="px-3 py-2 font-mono text-right">{fmt(r.bucket_61_90)}</td>
-                    <td className="px-3 py-2 font-mono text-right text-destructive">{fmt(r.bucket_90_plus)}</td>
-                    <td className="px-3 py-2 font-mono text-right font-semibold">{fmt(r.total_outstanding)}</td>
-                    <td className="px-3 py-2 text-center">{r.days_overdue}</td>
+                    {r.buckets.map((v, i) => (
+                      <td key={i} className={cn("px-3 py-2 font-mono text-right", i === r.buckets.length - 1 && v > 0 && "text-destructive")}>{fmt(v)}</td>
+                    ))}
+                    <td className="px-3 py-2 font-mono text-right font-semibold">{fmt(r.total)}</td>
+                    <td className="px-3 py-2 text-center">{r.max_days_overdue}</td>
                   </tr>
                 ))}
-                {aging.length === 0 && (
-                  <tr><td colSpan={7} className="text-center text-muted-foreground py-6">Aucune dette ouverte</td></tr>
+                {agingRows.length === 0 && (
+                  <tr><td colSpan={labels.length + 3} className="text-center text-muted-foreground py-6">
+                    {agingQuery.isError ? `Balance âgée indisponible : ${(agingQuery.error as Error)?.message ?? "erreur"}` : agingQuery.isPending ? "Chargement…" : "Aucune dette ouverte à cette date"}
+                  </td></tr>
                 )}
               </tbody>
+              {agingRows.length > 0 && (
+                <tfoot><tr className="border-t-2 border-border font-semibold">
+                  <td className="px-3 py-2">Total</td>
+                  {agingSum.buckets.map((v, i) => <td key={i} className="px-3 py-2 font-mono text-right">{fmt(v)}</td>)}
+                  <td className="px-3 py-2 font-mono text-right" data-testid="ap-aging-total">{fmt(agingSum.total)}</td>
+                  <td />
+                </tr></tfoot>
+              )}
             </Table>
           </div>
         </div>

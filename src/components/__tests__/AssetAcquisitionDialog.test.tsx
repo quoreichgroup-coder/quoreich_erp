@@ -61,13 +61,36 @@ describe("Acquisition d'une immobilisation depuis une facture", () => {
     expect(within(dialog).getByText(/54\s*000\s*XOF/)).toBeInTheDocument();
     expect(within(dialog).getByLabelText("Date de mise en service")).toHaveValue("2026-11-18");
     expect(within(dialog).queryByLabelText("Code")).toBeNull();
+    // Deux unités entières : une fiche par unité est proposée par défaut, l'utilisateur peut garder une seule fiche.
+    expect(within(dialog).getByRole("radio", { name: /Une immobilisation par unité/ })).toBeChecked();
+    expect(within(dialog).getByRole("button", { name: "Créer 2 immobilisations" })).toBeEnabled();
+    fireEvent.click(within(dialog).getByRole("radio", { name: "Une seule immobilisation pour la ligne" }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Créer l’immobilisation" }));
 
     await waitFor(() => expect(mocks.post).toHaveBeenCalledWith(
       "/api/v1/assets/actions/create_asset_from_ap_line",
-      { _line: "line-1", _category: "cat-1", _in_service_date: "2026-11-18" },
+      { _line: "line-1", _category: "cat-1", _in_service_date: "2026-11-18", _per_unit: false },
     ));
     await waitFor(() => expect(trigger).toHaveFocus());
+  });
+
+  it("crée une fiche par unité par défaut et signale le reclassement d’une réception avec FNP", async () => {
+    const previous = mocks.get.getMockImplementation()!;
+    mocks.get.mockImplementation((path: string) => path === "/api/v1/assets/acquisition-sources"
+      ? Promise.resolve([{ ...line, grni_cleared: 54000 }]) : previous(path));
+    mocks.post.mockResolvedValue({ id: "asset-1", asset_code: "IMM-000001",
+      assets: [{ id: "asset-1", asset_code: "IMM-000001" }, { id: "asset-2", asset_code: "IMM-000002" }] });
+    renderWithQueries(<AssetAcquisitionDialog />);
+    fireEvent.click(screen.getByRole("button", { name: "Depuis une facture fournisseur" }));
+    const source = await screen.findByLabelText("Ligne de facture");
+    await screen.findByRole("option", { name: /FF-50.*Atelier/ });
+    fireEvent.change(source, { target: { value: "line-1" } });
+    expect(screen.getByText(/seront reclassés sur le compte 2441/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Créer 2 immobilisations" }));
+    await waitFor(() => expect(mocks.post).toHaveBeenCalledWith(
+      "/api/v1/assets/actions/create_asset_from_ap_line",
+      { _line: "line-1", _category: "cat-1", _in_service_date: "2026-11-18", _per_unit: true },
+    ));
   });
 
   it("affiche l’échec de lecture et permet une relance explicite", async () => {

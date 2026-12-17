@@ -52,10 +52,12 @@ class ImmobilisationsIT {
   }
 
   private static String immo(String categorie, String code, int cout, int mois, String methode, String miseEnService, int ouverture, String dateOuverture) throws SQLException {
-    return asUser(ADMIN, "INSERT INTO assets (tenant_id, asset_code, name, category_id, acquisition_date, in_service_date, acquisition_cost, salvage_value, useful_life_months,"
-        + " depreciation_method, opening_accumulated, opening_date, created_by) VALUES ('" + A + "', '" + code + "', 'Immobilisation " + code + "', '" + categorie + "', '"
-        + miseEnService + "', '" + miseEnService + "', " + cout + ", 0, " + mois + ", '" + methode + "', " + ouverture + ", " + (dateOuverture == null ? "NULL" : "'" + dateOuverture + "'")
-        + ", auth.uid()) RETURNING id::text");
+    String openingDate = dateOuverture == null ? "NULL" : "'" + dateOuverture + "'";
+    String input = "jsonb_build_object('asset_code','" + code + "','name','Immobilisation " + code
+        + "','category_id','" + categorie + "','acquisition_date','" + miseEnService + "','acquisition_cost'," + cout
+        + ",'salvage_value',0,'useful_life_months'," + mois + ",'depreciation_method','" + methode
+        + "','opening_accumulated'," + ouverture + ",'opening_date'," + openingDate + ")";
+    return asUser(ADMIN, "SELECT public.create_asset(" + input + ")->>'id'");
   }
 
   private static String dotation(String asset, String mois) {
@@ -69,7 +71,7 @@ class ImmobilisationsIT {
   @Test
   @DisplayName("amortissements (prorata, ouverture, dégressif), calcul idempotent et contre-passé, cession SYSCOHADA, fiche figée, droits")
   void cycleComplet() throws SQLException {
-    assertThatThrownBy(() -> asUser(ADMIN, "INSERT INTO asset_categories (tenant_id, name, depreciation_method, useful_life_years, gl_asset_account_id, gl_depreciation_account_id, gl_expense_account_id)"
+    assertThatThrownBy(() -> asAuthenticated(ADMIN, "INSERT INTO asset_categories (tenant_id, name, depreciation_method, useful_life_years, gl_asset_account_id, gl_depreciation_account_id, gl_expense_account_id)"
         + " VALUES ('" + A + "', 'Mauvaise', 'straight_line', 5, '" + compte("6813") + "', '" + compte("2844") + "', '" + compte("6813") + "') RETURNING id::text"))
         .hasMessageContaining("classe 2");
     String cat = asUser(ADMIN, "INSERT INTO asset_categories (tenant_id, name, depreciation_method, useful_life_years, gl_asset_account_id, gl_depreciation_account_id, gl_expense_account_id)"
@@ -77,7 +79,7 @@ class ImmobilisationsIT {
 
     String a = immo(cat, "IMM-A", 1200000, 60, "straight_line", "2040-01-16", 0, null);
     String c = immo(cat, "IMM-C", 1200000, 60, "straight_line", "2037-01-01", 600000, "2039-12-31");
-    assertThat(texte("SELECT accumulated_depreciation || ' ' || net_book_value FROM assets WHERE id = '" + c + "'")).as("reprise d'ouverture").isEqualTo("600000.00 600000.00");
+    assertThat(texte("SELECT accumulated_depreciation || ' ' || net_book_value FROM assets WHERE id = '" + c + "'")).as("reprise d'ouverture").isEqualTo("600000 600000");
     var json = new tools.jackson.databind.ObjectMapper();
     var kpis = json.readTree(asUser(ADMIN, "SELECT row_to_json(v)::text FROM asset_kpis_view v"));
     assertThat(kpis.get("active_count").asInt()).as("les statuts V75 sont inclus dans les indicateurs").isEqualTo(2);
@@ -122,8 +124,8 @@ class ImmobilisationsIT {
     asUser(ADMIN, "SELECT run_depreciation('2040-02')::text");
     assertThat(texte("SELECT accumulated_depreciation::text FROM assets WHERE id = '" + a + "'")).isEqualTo("30322.58");
 
-    assertThatThrownBy(() -> asUser(ADMIN, "UPDATE assets SET acquisition_cost = 1 WHERE id = '" + a + "' RETURNING id::text")).hasMessageContaining("figés");
-    assertThatThrownBy(() -> asUser(ADMIN, "UPDATE assets SET accumulated_depreciation = 0 WHERE id = '" + a + "' RETURNING id::text")).hasMessageContaining("calculés");
+    assertThatThrownBy(() -> asAuthenticated(ADMIN, "UPDATE assets SET acquisition_cost = 1 WHERE id = '" + a + "' RETURNING id::text")).hasMessageContaining("permission denied");
+    assertThatThrownBy(() -> asAuthenticated(ADMIN, "UPDATE assets SET accumulated_depreciation = 0 WHERE id = '" + a + "' RETURNING id::text")).hasMessageContaining("permission denied");
     assertThatThrownBy(() -> asUser(ADMIN, "SELECT dispose_asset('" + a + "', '2040-04-10', 'sale', 1000000)::text")).as("mars non amorti").hasMessageContaining("jusqu'au mois précédant");
 
     String cession = asUser(ADMIN, "SELECT dispose_asset('" + a + "', '2040-03-10', 'sale', 1000000, 'receivable', 'Vente au personnel')::text");
@@ -153,7 +155,7 @@ class ImmobilisationsIT {
 
   private static String asUser(String user, String sql) throws SQLException {
     try (Connection c = DriverManager.getConnection(
-            PostgresFixture.urlOf(DATABASE), PostgresFixture.API_USER, PostgresFixture.API_PASSWORD)) {
+            PostgresFixture.urlOf(DATABASE), PostgresFixture.ADMIN_USER, PostgresFixture.ADMIN_PASSWORD)) {
       c.setAutoCommit(false);
       try (PreparedStatement claims = c.prepareStatement("SELECT set_config('request.jwt.claims', ?, true)")) {
         claims.setString(1, "{\"sub\":\"" + user + "\",\"role\":\"authenticated\"}");
@@ -163,6 +165,28 @@ class ImmobilisationsIT {
         String r = rs.next() ? rs.getString(1) : null;
         c.commit();
         return r;
+      } catch (SQLException e) {
+        c.rollback();
+        throw e;
+      }
+    }
+  }
+
+  private static String asAuthenticated(String user, String sql) throws SQLException {
+    try (Connection c = DriverManager.getConnection(
+            PostgresFixture.urlOf(DATABASE), PostgresFixture.API_USER, PostgresFixture.API_PASSWORD)) {
+      c.setAutoCommit(false);
+      try (PreparedStatement claims = c.prepareStatement("SELECT set_config('request.jwt.claims', ?, true)")) {
+        claims.setString(1, "{\"sub\":\"" + user + "\",\"role\":\"authenticated\"}");
+        claims.execute();
+      }
+      try (Statement st = c.createStatement()) {
+        st.execute("SET LOCAL ROLE authenticated");
+        try (ResultSet rs = st.executeQuery(sql)) {
+          String result = rs.next() ? rs.getString(1) : null;
+          c.commit();
+          return result;
+        }
       } catch (SQLException e) {
         c.rollback();
         throw e;

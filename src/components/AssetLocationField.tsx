@@ -36,14 +36,17 @@ export function AssetLocationField({ id, value, onChange, disabled = false }: {
   </div>;
 }
 
-export function AssetLocationEditor({ asset, canEdit }: { asset: { id: string; location: string | null; status: string }; canEdit: boolean }) {
-  return <AssetLocationEditorBody key={`${asset.id}:${asset.location ?? ""}`} asset={asset} canEdit={canEdit} />;
+export function AssetLocationEditor({ asset, canEdit }: { asset: { id: string; location: string | null; assigned_to?: string | null; status: string }; canEdit: boolean }) {
+  return <AssetLocationEditorBody key={`${asset.id}:${asset.location ?? ""}:${asset.assigned_to ?? ""}`} asset={asset} canEdit={canEdit} />;
 }
 
-function AssetLocationEditorBody({ asset, canEdit }: { asset: { id: string; location: string | null; status: string }; canEdit: boolean }) {
+function AssetLocationEditorBody({ asset, canEdit }: { asset: { id: string; location: string | null; assigned_to?: string | null; status: string }; canEdit: boolean }) {
   const query = useAssetLocations();
   const save = useSetAssetLocation();
   const [location, setLocation] = useState(asset.location ?? "");
+  const [assignedTo, setAssignedTo] = useState(asset.assigned_to ?? "");
+  const [movementDate, setMovementDate] = useState(new Date().toISOString().slice(0, 10));
+  const [reason, setReason] = useState("");
   if (!canEdit || asset.status === "disposed") return <p className="text-xs break-words">Localisation : {asset.location || "Non renseignée"}</p>;
   if (query.isError) return <AssetReadError title="Localisations indisponibles" query={query} />;
   if (query.isLoading) return <Skeleton className="h-20" />;
@@ -54,9 +57,17 @@ function AssetLocationEditorBody({ asset, canEdit }: { asset: { id: string; loca
   </div>;
   return <section aria-label="Localisation de l’immobilisation" className="min-w-0 space-y-2 rounded-md border p-3">
     <AssetLocationField id={`asset-location-${asset.id}`} value={location} onChange={setLocation} disabled={save.isPending} />
-    <Button size="sm" className="h-auto min-h-9 whitespace-normal" disabled={save.isPending || location.trim() === (asset.location ?? "").trim() || location.trim().length > 160}
-      onClick={() => save.mutate({ assetId: asset.id, location }, { onSuccess: () => toast.success("Localisation enregistrée"), onError: (error: Error) => toast.error(error.message) })}>
-      Enregistrer la localisation
+    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+      <div className="space-y-1"><Label htmlFor={`asset-movement-date-${asset.id}`} className="text-xs">Date du mouvement</Label>
+        <Input id={`asset-movement-date-${asset.id}`} type="date" value={movementDate} disabled={save.isPending} onChange={event => setMovementDate(event.target.value)} /></div>
+      <div className="space-y-1"><Label htmlFor={`asset-movement-reason-${asset.id}`} className="text-xs">Motif</Label>
+        <Input id={`asset-movement-reason-${asset.id}`} maxLength={500} value={reason} disabled={save.isPending} onChange={event => setReason(event.target.value)} /></div>
+    </div>
+    <div className="space-y-1"><Label htmlFor={`asset-movement-assignee-${asset.id}`} className="text-xs">Responsable</Label>
+      <Input id={`asset-movement-assignee-${asset.id}`} maxLength={160} value={assignedTo} disabled={save.isPending} onChange={event => setAssignedTo(event.target.value)} /></div>
+    <Button size="sm" className="h-auto min-h-9 whitespace-normal" disabled={save.isPending || !movementDate || !reason.trim() || (location.trim() === (asset.location ?? "").trim() && assignedTo.trim() === (asset.assigned_to ?? "").trim()) || location.trim().length > 160 || assignedTo.trim().length > 160}
+      onClick={() => save.mutate({ assetId: asset.id, location, assignedTo, movementDate, reason }, { onSuccess: () => { toast.success("Mouvement enregistré"); setReason(""); }, onError: (error: Error) => toast.error(error.message) })}>
+      Enregistrer le mouvement
     </Button>
   </section>;
 }

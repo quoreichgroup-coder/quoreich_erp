@@ -37,13 +37,13 @@ public class ChartController {
 
   /** Fonctions de la base appelables par la route d'action (arguments nommés de la fonction). */
   static final Set<String> ACTIONS = Set.of(
-      "prepare_chart_import", "update_chart_import_row", "validate_chart_import", "cancel_chart_import",
+      "prepare_chart_import", "update_chart_import_row", "update_chart_import_rows", "validate_chart_import", "cancel_chart_import",
       "create_secondary_chart", "create_chart_mapping", "propose_chart_mapping", "set_chart_mapping_lines", "decide_chart_mapping_lines",
       "validate_chart_mapping", "archive_chart_mapping", "compare_chart_mapping", "mapped_trial_balance", "import_chart_mapping_lines",
       "simulate_chart_migration", "apply_chart_migration", "cancel_chart_migration",
       "chart_of_accounts_issues", "replace_gl_account", "reclassify_gl_account_balance", "create_syscohada_headings", "link_gl_account_parents",
       "apply_accounting_framework");
-  static final Set<String> IMPORT_SETTINGS = Set.of("require_second_person", "allow_label_updates", "mapping_second_person", "migration_second_person", "updated_at");
+  static final Set<String> IMPORT_SETTINGS = Set.of("require_second_person", "allow_label_updates", "mapping_second_person", "migration_second_person", "remap_posting_roles", "updated_at");
   static final Set<String> SET = Set.of("kind", "code", "name", "is_active");
   private static final Map<String, String> MEMBERS = Map.of("customer", "customers", "supplier", "suppliers", "item", "items");
   private static final ObjectMapper JSON = new ObjectMapper();

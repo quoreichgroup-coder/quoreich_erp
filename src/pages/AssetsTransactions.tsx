@@ -34,9 +34,10 @@ import {
 import { actionTooltip, canDo, maskAmount } from "@/lib/fixed-assets-roles";
 import { ENTRY_STATUSES } from "@/lib/gl-labels";
 import { useAssetDepreciationEntries, useReverseLastDepreciation } from "@/hooks/use-asset-accounting";
+import { useAssetMovements } from "@/hooks/use-asset-locations";
 
 
-const assetTypeLabel: Record<string, string> = { Acquisition: "Acquisition", Depreciation: "Dotation", Disposal: "Cession" };
+const assetTypeLabel: Record<string, string> = { Acquisition: "Acquisition", Depreciation: "Dotation", Disposal: "Cession", Movement: "Mouvement" };
 const movementStatusLabels: Record<string, string> = {
   registered: "Inscrite au registre",
   ...ENTRY_STATUSES,
@@ -66,9 +67,11 @@ function AssetsTransactionsContent() {
   const assetQuery = useAssets();
   const entryQuery = useAssetDepreciationEntries();
   const disposalQuery = useAssetDisposals();
+  const movementQuery = useAssetMovements();
   const { data: assets = [] } = assetQuery;
   const { data: depEntries = [] } = entryQuery;
   const { data: disposals = [] } = disposalQuery;
+  const { data: movements = [] } = movementQuery;
   const runDep = useRunMonthlyDepreciation();
   const reverseDep = useReverseLastDepreciation();
   const reverseTrigger = useRef<HTMLButtonElement | null>(null);
@@ -81,38 +84,47 @@ function AssetsTransactionsContent() {
   const [typeFilter, setTypeFilter] = usePersistentState<string>("fa-tx:type", "all");
   const statusFilter = status === "Posted" ? "posted" : status === "Pending" ? "unlinked" : status;
 
-  const sourceQueries = [assetQuery, entryQuery, disposalQuery];
+  const sourceQueries = [assetQuery, entryQuery, disposalQuery, movementQuery];
   const failedQuery = sourceQueries.find(query => query.isError);
   const isLoading = sourceQueries.some(query => query.isLoading);
 
   const rows = useMemo(() => {
     const acq = assets.map((a) => ({
-      id: a.id, ref: [a.asset_code, a.source_posting?.piece_number].filter(Boolean).join(" · "), date: a.acquisition_date, type: "Acquisition",
+      id: a.id, ref: [a.asset_code, a.source_posting?.piece_number].filter(Boolean).join(" · "), date: a.acquisition_date, type: "Acquisition", details: "",
       asset: a.name, amount: Number(a.acquisition_cost),
       status: a.source_ap_invoice_line_id ? (a.source_posting?.status || "unavailable") : "registered",
     }));
     const dep = depEntries.map((d) => ({
-      id: d.id, ref: d.entry?.piece_number ?? d.id.slice(0, 8).toUpperCase(), date: d.period_date, type: "Depreciation",
+      id: d.id, ref: d.entry?.piece_number ?? d.id.slice(0, 8).toUpperCase(), date: d.period_date, type: "Depreciation", details: "",
       asset: d.asset?.name || "—", amount: Number(d.amount),
       status: d.entry?.status || (d.journal_entry_id ? "unavailable" : "unlinked"),
     }));
     const assetsById = new Map(assets.map(asset => [asset.id, asset.name]));
     const dis = disposals.map((d) => ({
-      id: d.id, ref: d.entry?.piece_number ?? d.id.slice(0, 8).toUpperCase(), date: d.disposal_date, type: "Disposal",
+      id: d.id, ref: d.entry?.piece_number ?? d.id.slice(0, 8).toUpperCase(), date: d.disposal_date, type: "Disposal", details: "",
       asset: assetsById.get(d.asset_id) ?? d.asset_id, amount: Number(d.sale_price ?? 0),
       status: d.entry?.status || (d.journal_entry_id ? "unavailable" : "unlinked"),
     }));
-    return [...acq, ...dep, ...dis]
+    const moves = movements.map((m) => ({
+      id: m.id, ref: m.asset_code, date: m.movement_date, type: "Movement",
+      asset: m.asset_name, amount: null as number | null, status: "registered",
+      details: [
+        m.from_location !== m.to_location && `Localisation : ${m.from_location || "—"} → ${m.to_location || "—"}`,
+        m.from_assigned_to !== m.to_assigned_to && `Responsable : ${m.from_assigned_to || "—"} → ${m.to_assigned_to || "—"}`,
+        m.reason && `Motif : ${m.reason}`,
+      ].filter(Boolean).join(" · "),
+    }));
+    return [...acq, ...dep, ...dis, ...moves]
       .filter((r) => (typeFilter === "all" ? true : r.type === typeFilter))
       .filter((r) => (statusFilter === "all" ? true : r.status === statusFilter))
       .filter((r) => (dateFrom ? r.date >= dateFrom : true))
       .filter((r) => (dateTo ? r.date <= dateTo : true))
       .sort((a, b) => b.date.localeCompare(a.date));
-  }, [assets, depEntries, disposals, typeFilter, statusFilter, dateFrom, dateTo]);
+  }, [assets, depEntries, disposals, movements, typeFilter, statusFilter, dateFrom, dateTo]);
 
   const table = useTableFeatures({
     data: rows, pageSize: 15,
-    searchableKeys: ["ref", "asset", "type"],
+    searchableKeys: ["ref", "asset", "type", "details"],
     persistKey: "fa-tx:table",
   });
 
@@ -121,14 +133,15 @@ function AssetsTransactionsContent() {
     if (!canExport) return;
     exportTable(f, 
       table.processedData.map((r) => ({
-        Reference: r.ref, Date: r.date, Type: assetTypeLabel[r.type], Actif: r.asset,
-        Montant: r.amount, Statut: movementStatusLabels[r.status] ?? r.status,
+        Reference: r.ref, Date: r.date, Type: assetTypeLabel[r.type], Actif: r.asset, Détails: r.details,
+        Montant: perms.canViewSensitive ? r.amount : "•••••", Statut: movementStatusLabels[r.status] ?? r.status,
       })),
       [
         { key: "Reference", header: "Référence" },
         { key: "Date", header: "Date" },
         { key: "Type", header: "Type" },
         { key: "Actif", header: "Actif" },
+        { key: "Détails", header: "Détails" },
         { key: "Montant", header: `Montant (${currency})` },
         { key: "Statut", header: "Statut" },
       ],
@@ -191,6 +204,7 @@ function AssetsTransactionsContent() {
             <SelectItem value="Acquisition">Acquisition</SelectItem>
             <SelectItem value="Depreciation">Dotation</SelectItem>
             <SelectItem value="Disposal">Cession</SelectItem>
+            <SelectItem value="Movement">Mouvement</SelectItem>
           </SelectContent>
         </Select>
         <Select value={statusFilter} onValueChange={setStatus}>
@@ -235,9 +249,10 @@ function AssetsTransactionsContent() {
                     <TableCell className="font-mono text-muted-foreground md:whitespace-nowrap">{t.date}</TableCell>
                     <TableCell><Badge variant="outline" className="text-[10px]">{assetTypeLabel[t.type] ?? t.type}</Badge></TableCell>
                     <TableCell className="font-medium max-w-[200px] truncate" title={t.asset}>{t.asset}</TableCell>
-                    <TableCell className="text-right font-mono">{maskAmount(perms, t.amount)}</TableCell>
+                    <TableCell className="text-right font-mono">{t.type === "Movement" ? "—" : maskAmount(perms, t.amount)}</TableCell>
                     <TableCell>
                       <StatusBadge status={movementStatusStyles[t.status] ?? "info"} label={movementStatusLabels[t.status] ?? t.status} />
+                      {t.details && <p className="mt-1 max-w-[260px] whitespace-normal text-xs text-muted-foreground">{t.details}</p>}
                     </TableCell>
                   </TableRow>
                 ))}

@@ -202,7 +202,7 @@ class EtatsParRubriquesIT {
         + "', 'Awa', 'Ouédraogo', 'CDI', 200000)");
     PostgresFixture.grantRoles(DATABASE, lecteur, "viewer", A);
     assertThatThrownBy(() -> asUser(lecteur, "SELECT gross FROM public.compute_payroll_line('" + emp + "')"))
-        .hasMessageContaining("Permission refusée : consultation ou création de paie requise");
+        .hasMessageContaining("Droit insuffisant : hr.view_sensitive");
   }
 
   @Test
@@ -241,7 +241,7 @@ class EtatsParRubriquesIT {
     assertThat(asUser(APPROVER, "SELECT (result->>'passed') || '|' || ((result->'findings') @> '[\"Un compte configure sur une rubrique est absent, inactif ou non imputable.\"]'::jsonb)::text FROM (SELECT precheck_payroll_run('" + secondRun + "') AS result) checked"))
         .isEqualTo("false|true");
     assertThatThrownBy(() -> asUser(APPROVER, "SELECT approve_payroll_run('" + secondRun + "')"))
-        .hasMessageContaining("sans anomalie est requis avant approbation");
+        .hasMessageContaining("Un précontrôle sans anomalie après le dernier recalcul est requis avant approbation");
     assertThat(texte("SELECT status || '|' || (SELECT count(*) FROM journal_entries WHERE entry_number = 'JE-PAY-2033-06-" + secondRun.substring(0, 8) + "') FROM payroll_runs WHERE id = '" + secondRun + "'"))
         .isEqualTo("draft|0");
   }

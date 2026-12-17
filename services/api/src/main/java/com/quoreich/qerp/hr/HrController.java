@@ -2,6 +2,7 @@ package com.quoreich.qerp.hr;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import tools.jackson.databind.JsonNode;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.Map;
@@ -70,6 +71,46 @@ public class HrController {
     return ResponseEntity.status(HttpStatus.CREATED).body(query.importEmployees((List<Map<String, Object>>) list));
   }
 
+  /** V178 : contrôle chaque ligne par les règles de la base sans rien créer, et journalise la simulation. */
+  @PostMapping("/employees/import/simulation")
+  @Operation(operationId = "simulateHrEmployeeImport", summary = "Simuler l'import des salariés : compte rendu par ligne, rien n'est créé")
+  @SuppressWarnings("unchecked")
+  public Map<String, Object> simulateEmployeeImport(@RequestBody Map<String, Object> payload) {
+    Object rows = payload.get("rows");
+    if (!(rows instanceof List<?> list)) throw new HrRefusal(HttpStatus.BAD_REQUEST, "La liste des salariés est obligatoire");
+    Object fileName = payload.get("file_name");
+    return query.simulateEmployeeImport((List<Map<String, Object>>) list, fileName == null ? null : fileName.toString());
+  }
+
+  @PostMapping("/employees/import/updates/simulation")
+  @Operation(operationId = "simulateHrEmployeeUpdates", summary = "Simuler une mise à jour partielle des identités par matricule")
+  @SuppressWarnings("unchecked")
+  public Map<String, Object> simulateEmployeeUpdates(@RequestBody Map<String, Object> payload) {
+    Object rows = payload.get("rows");
+    if (!(rows instanceof List<?> list)) throw new HrRefusal(HttpStatus.BAD_REQUEST, "La liste des mises à jour est obligatoire");
+    Object fileName = payload.get("file_name");
+    return query.simulateEmployeeUpdates((List<Map<String, Object>>) list, fileName == null ? null : fileName.toString());
+  }
+
+  @PostMapping("/employees/import/updates")
+  @Operation(operationId = "importHrEmployeeUpdates", summary = "Appliquer une simulation partielle d'identité par matricule")
+  @SuppressWarnings("unchecked")
+  public ResponseEntity<Map<String, Object>> importEmployeeUpdates(@RequestBody Map<String, Object> payload) {
+    Object rows = payload.get("rows"), runId = payload.get("simulation_id");
+    if (!(rows instanceof List<?> list) || runId == null) throw new HrRefusal(HttpStatus.BAD_REQUEST, "Lignes et simulation sont obligatoires");
+    try {
+      return ResponseEntity.status(HttpStatus.CREATED).body(query.importEmployeeUpdates((List<Map<String, Object>>) list, UUID.fromString(runId.toString())));
+    } catch (IllegalArgumentException e) {
+      throw new HrRefusal(HttpStatus.BAD_REQUEST, "Identifiant de simulation invalide");
+    }
+  }
+
+  @GetMapping("/employees/import/runs")
+  @Operation(operationId = "listHrEmployeeImportRuns", summary = "Journal des simulations et imports de salariés (50 derniers)")
+  public List<Map<String, Object>> employeeImportRuns() {
+    return query.employeeImportRuns();
+  }
+
   @PostMapping("/employees/bulk-movements")
   @Operation(operationId = "createHrEmployeeMovementsBulk", summary = "Soumettre un mouvement RH paramétré pour plusieurs salariés")
   public ResponseEntity<Map<String, Object>> createEmployeeMovementsBulk(@RequestBody Map<String, Object> input) {
@@ -86,6 +127,18 @@ public class HrController {
   @Operation(operationId = "saveHrEmployeeNumberSettings", summary = "Configurer la numérotation des salariés")
   public Map<String, Object> saveEmployeeNumberSettings(@RequestBody Map<String, Object> input) {
     return query.saveEmployeeNumberSettings(input);
+  }
+
+  @GetMapping("/employees/{employeeId}/analytics")
+  @Operation(operationId = "getEmployeeAnalytics", summary = "Lire la ventilation analytique d'un salarié")
+  public List<Map<String, Object>> employeeAnalytics(@PathVariable UUID employeeId) {
+    return query.employeeAnalytics(employeeId);
+  }
+
+  @PutMapping("/employees/{employeeId}/analytics")
+  @Operation(operationId = "setEmployeeAnalytics", summary = "Remplacer la ventilation analytique d'un salarié (une section par axe)")
+  public List<Map<String, Object>> setEmployeeAnalytics(@PathVariable UUID employeeId, @RequestBody List<UUID> valueIds) {
+    return query.setEmployeeAnalytics(employeeId, valueIds);
   }
 
   @GetMapping("/employees/{employeeId}/movements")
@@ -146,6 +199,29 @@ public class HrController {
   @Operation(operationId = "saveHrPayrollSettings", summary = "Modifier les barèmes de paie de la société")
   public Map<String, Object> savePayrollSettings(@RequestBody Map<String, Object> input) {
     return query.savePayrollSettings(input);
+  }
+
+  @GetMapping(value = "/payroll/declarations/{period}", produces = "application/json")
+  @Operation(operationId = "getHrPayrollDeclaration", summary = "Déclaration sociale (par organisme) et fiscale d'une période AAAA-MM")
+  public String payrollDeclaration(@PathVariable String period) {
+    return query.payrollDeclaration(period);
+  }
+
+  @GetMapping(value = "/payroll/payable-balances", produces = "application/json")
+  @Operation(operationId = "listHrPayrollPayableBalances", summary = "Solde du net à payer par salarié à une date")
+  public String payrollPayableBalances(
+      @RequestParam(required = false) @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate asOf) {
+    return query.payrollEmployeePayableBalances(asOf);
+  }
+
+  @PutMapping("/payroll/settings/ytd-start-month")
+  @Operation(operationId = "setHrPayrollYtdStartMonth", summary = "Choisir le mois de départ des cumuls annuels du bulletin")
+  public Map<String, Object> setPayrollYtdStartMonth(@RequestBody Map<String, Object> input) {
+    Object month = input.get("ytd_start_month");
+    if (!(month instanceof Number number)) {
+      throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "ytd_start_month attendu");
+    }
+    return Map.of("ytd_start_month", query.setPayrollYtdStartMonth(number.intValue()));
   }
 
   @PostMapping("/payroll/settings/confirm")
@@ -230,10 +306,22 @@ public class HrController {
     return query.payrollLines(id);
   }
 
+  @GetMapping("/payroll/runs/{id}/posting-preview")
+  @Operation(operationId = "previewHrPayrollPosting", summary = "Prévisualiser les écritures comptables d'un cycle")
+  public Object payrollPostingPreview(@PathVariable UUID id) {
+    return query.payrollPostingPreview(id);
+  }
+
   @PostMapping("/payroll/runs/{id}/generate")
   @Operation(operationId = "generateHrPayrollLines", summary = "Calculer les lignes d'un cycle brouillon")
   public Map<String, Integer> generate(@PathVariable UUID id) {
     return Map.of("count", query.generatePayrollLines(id));
+  }
+
+  @GetMapping(value = "/payroll/runs/{id}/employees/{employeeId}/year-to-date", produces = "application/json")
+  @Operation(operationId = "getHrPayrollEmployeeYearToDate", summary = "Cumuls annuels du salarié jusqu'à la période du cycle")
+  public String payrollEmployeeYearToDate(@PathVariable UUID id, @PathVariable UUID employeeId) {
+    return query.payrollEmployeeYearToDate(id, employeeId);
   }
 
   @GetMapping("/payroll/runs/{id}/component-lines")
@@ -466,6 +554,63 @@ public class HrController {
     return query.paymentResults(id, input.get("results"), text(input.get("result_date")));
   }
 
+  @GetMapping("/payments/advances")
+  @Operation(operationId = "listHrSalaryAdvances", summary = "Lister les avances sur salaire")
+  public Object salaryAdvances() { return query.payrollSalaryAdvances(); }
+
+  @PostMapping("/payments/advances")
+  @Operation(operationId = "requestHrSalaryAdvance", summary = "Créer une demande d'avance sur salaire")
+  public ResponseEntity<Map<String, UUID>> requestSalaryAdvance(@RequestBody Map<String, Object> input) {
+    return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("id",query.requestPayrollSalaryAdvance(input)));
+  }
+
+  @PostMapping("/payments/advances/{id}/decision")
+  @Operation(operationId = "decideHrSalaryAdvance", summary = "Approuver ou rejeter une demande d'avance")
+  public Map<String, String> decideSalaryAdvance(@PathVariable UUID id,@RequestBody Map<String, Object> input) {
+    return Map.of("status",query.decidePayrollSalaryAdvance(id,Boolean.TRUE.equals(input.get("approve")),text(input.get("reason"))));
+  }
+
+  @PostMapping("/payments/advances/{id}/cancel")
+  @Operation(operationId = "cancelHrSalaryAdvance", summary = "Annuler une demande d'avance non payée")
+  public Map<String, String> cancelSalaryAdvance(@PathVariable UUID id,@RequestBody Map<String, Object> input) {
+    return Map.of("status",query.cancelPayrollSalaryAdvance(id,text(input.get("reason"))));
+  }
+
+  @PostMapping("/payments/advances/{id}/pay")
+  @Operation(operationId = "payHrSalaryAdvance", summary = "Décaisser une avance approuvée")
+  public Map<String, UUID> paySalaryAdvance(@PathVariable UUID id,@RequestBody Map<String, Object> input) {
+    return Map.of("journal_entry_id",query.payPayrollSalaryAdvance(id,input));
+  }
+
+  @PostMapping("/payments/advances/{id}/reversal")
+  @Operation(operationId = "reverseHrSalaryAdvance", summary = "Annuler une avance payée par erreur (avant toute retenue de paie)")
+  public Map<String, UUID> reverseSalaryAdvance(@PathVariable UUID id,@RequestBody Map<String, Object> input) {
+    return Map.of("reversal_entry_id",query.reversePayrollSalaryAdvance(id,input));
+  }
+
+  @PutMapping("/payroll/settings/salary-advance/limit")
+  @Operation(operationId = "setHrSalaryAdvanceLimit", summary = "Plafonner les avances en % du salaire de base (vide = aucun plafond)")
+  public Object setSalaryAdvanceLimit(@RequestBody Map<String, Object> input) {
+    return query.setPayrollSalaryAdvanceLimit(input.get("max_pct_of_base"));
+  }
+
+  @PostMapping("/payroll/runs/{runId}/salary-advances/{advanceId}/recovery")
+  @Operation(operationId = "proposeHrSalaryAdvanceRecovery", summary = "Proposer la retenue liée à une avance payée")
+  public Map<String, UUID> proposeSalaryAdvanceRecovery(@PathVariable UUID runId,@PathVariable UUID advanceId,
+      @RequestBody Map<String, Object> input) {
+    return Map.of("variable_id",query.proposePayrollSalaryAdvanceRecovery(advanceId,runId,input));
+  }
+
+  @GetMapping("/payroll/settings/salary-advance")
+  @Operation(operationId = "getHrSalaryAdvanceSettings", summary = "Lire la configuration de récupération des avances")
+  public Object salaryAdvanceSettings() { return query.payrollSalaryAdvanceSettings(); }
+
+  @PutMapping("/payroll/settings/salary-advance")
+  @Operation(operationId = "setHrSalaryAdvanceSettings", summary = "Configurer la rubrique de retenue des avances")
+  public Object setSalaryAdvanceSettings(@RequestBody Map<String, Object> input) {
+    return query.setPayrollSalaryAdvanceComponent(UUID.fromString(text(input.get("deduction_component_id"))));
+  }
+
   @GetMapping("/payroll/runs/{id}/payment-status")
   @Operation(operationId = "getHrRunPaymentStatus", summary = "Net du cycle, payé, en cours, rejets à repayer")
   public Object runPaymentStatus(@PathVariable UUID id) {
@@ -501,6 +646,12 @@ public class HrController {
     return query.payrollComponents(includeInactive);
   }
 
+  @GetMapping(value = "/payroll/components/{componentId}/history", produces = "application/json")
+  @Operation(operationId = "listHrPayrollComponentHistory", summary = "Historique avant / après d'une rubrique de paie")
+  public String payrollComponentHistory(@PathVariable UUID componentId) {
+    return query.payrollComponentHistory(componentId);
+  }
+
   @PostMapping("/payroll/components")
   @Operation(operationId = "saveHrPayrollComponent", summary = "Créer ou modifier une rubrique de paie")
   public ResponseEntity<Map<String, UUID>> savePayrollComponent(@RequestBody Map<String, Object> input) {
@@ -521,6 +672,26 @@ public class HrController {
         .body(Map.of("id", query.saveEmployeePayrollComponent(employeeId, input)));
   }
 
+  @GetMapping("/payroll/templates")
+  @Operation(operationId = "listHrPayrollTemplates", summary = "Lister les modèles de rubriques de paie")
+  public JsonNode payrollTemplates() { return query.payrollTemplates(); }
+
+  @PostMapping("/payroll/templates")
+  @Operation(operationId = "saveHrPayrollTemplate", summary = "Créer une révision de modèle de paie")
+  public JsonNode savePayrollTemplate(@RequestBody Map<String, Object> input) { return query.savePayrollTemplate(input); }
+
+  @PostMapping("/payroll/templates/{templateId}/preview")
+  @Operation(operationId = "previewHrPayrollTemplate", summary = "Simuler des affectations depuis un modèle")
+  public JsonNode previewPayrollTemplate(@PathVariable UUID templateId, @RequestBody Map<String, Object> input) {
+    return query.preparePayrollTemplate(templateId, input, false);
+  }
+
+  @PostMapping("/payroll/templates/{templateId}/apply")
+  @Operation(operationId = "applyHrPayrollTemplate", summary = "Ajouter les affectations manquantes d'un modèle")
+  public JsonNode applyPayrollTemplate(@PathVariable UUID templateId, @RequestBody Map<String, Object> input) {
+    return query.preparePayrollTemplate(templateId, input, true);
+  }
+
   @ExceptionHandler(HrRefusal.class)
   public ResponseEntity<Map<String, String>> refused(HrRefusal refusal) {
     return ResponseEntity.status(refusal.status()).body(Map.of("error", refusal.getMessage()));
@@ -530,8 +701,12 @@ public class HrController {
   @ExceptionHandler(DataAccessException.class)
   public ResponseEntity<Map<String, String>> database(DataAccessException error) {
     String state = null;
+    String serverMessage = null;
     for (Throwable cause = error; cause != null && state == null; cause = cause.getCause()) {
-      if (cause instanceof SQLException sql) state = sql.getSQLState();
+      if (cause instanceof SQLException sql) {
+        state = sql.getSQLState();
+        serverMessage = firstServerLine(sql.getMessage());
+      }
     }
     HttpStatus status = switch (state == null ? "" : state) {
       case "42501" -> HttpStatus.FORBIDDEN;
@@ -540,11 +715,41 @@ public class HrController {
       default -> HttpStatus.CONFLICT;
     };
     LOG.warn("Opération RH/Paie refusée par la base (SQLSTATE {})", state);
+    // A business refusal (QG028 / 22023) carries the schema's own French reason, e.g. « Contrat « X » absent du
+    // référentiel… »: return it like the other modules do, so the user knows what to correct. The log stays
+    // limited to the SQLSTATE, because the reason can quote values typed for an employee.
     String message = status == HttpStatus.FORBIDDEN
         ? "Droit RH insuffisant dans la société courante"
         : status == HttpStatus.UNPROCESSABLE_ENTITY
-            ? "Les données ne respectent pas les règles RH/Paie configurées"
+            ? (serverMessage != null ? serverMessage : "Les données ne respectent pas les règles RH/Paie configurées")
             : "Opération RH/Paie impossible dans l'état actuel";
     return ResponseEntity.status(status).body(Map.of("error", message));
+  }
+
+  /** First line of a PostgreSQL error without its severity prefix (« ERROR: ») or its context lines. */
+  static String firstServerLine(String raw) {
+    if (raw == null || raw.isBlank()) return null;
+    String first = raw.lines().findFirst().orElse("").trim();
+    int colon = first.indexOf(": ");
+    if (colon > 0 && first.substring(0, colon).matches("[A-ZÉ]+")) first = first.substring(colon + 2);
+    return first.isBlank() ? null : first;
+  }
+
+  @GetMapping("/contracts")
+  @Operation(operationId="listHrEmployeeContracts",summary="Registre documentaire des contrats et echeances")
+  public Object contracts(@RequestParam(required=false) UUID employeeId) { return query.employeeContracts(employeeId); }
+  @PostMapping("/contracts")
+  @Operation(operationId="recordHrEmployeeContract",summary="Enregistrer un contrat documentaire ou sa revision")
+  public Map<String,UUID> recordContract(@RequestBody Map<String,Object> input) {
+    return Map.of("id",query.recordEmployeeContract(input));
+  }
+  @GetMapping("/contracts/settings")
+  @Operation(operationId="getHrContractSettings",summary="Delai de rappel des contrats")
+  public Object contractSettings() { return query.contractSettings(); }
+  @PutMapping("/contracts/settings")
+  @Operation(operationId="saveHrContractSettings",summary="Configurer le delai de rappel des contrats")
+  public Object saveContractSettings(@RequestBody Map<String,Object> input) {
+    Object days=input.get("reminder_days");
+    return query.saveContractSettings(days==null ? null : new java.math.BigDecimal(days.toString()).intValueExact());
   }
 }

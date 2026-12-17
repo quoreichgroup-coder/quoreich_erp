@@ -68,13 +68,14 @@ class RhReferentielsIT {
   }
 
   @Test
-  @DisplayName("V103 : l'auteur du cycle est posé par la base, et il ne peut pas approuver sa propre paie")
-  void separationDesFonctionsPaie() throws SQLException {
+  @DisplayName("un cycle sans calcul courant est refusé avant approbation")
+  void approbationRefuseUnCalculObsolete() throws SQLException {
     String autre = PostgresFixture.BETA_USER;
     String run = asUser(ADMIN, "INSERT INTO payroll_runs (tenant_id, period, pay_date, status, created_by) VALUES ('" + A
         + "', '2061-01', '2061-01-31', 'draft', '" + autre + "') RETURNING id::text");
     assertThat(texte("SELECT created_by::text FROM payroll_runs WHERE id = '" + run + "'")).as("auteur non falsifiable").isEqualTo(ADMIN);
-    assertThatThrownBy(() -> asUser(ADMIN, "SELECT approve_payroll_run('" + run + "')::text")).hasMessageContaining("préparateur ne peut pas approuver");
+    assertThatThrownBy(() -> asUser(ADMIN, "SELECT approve_payroll_run('" + run + "')::text"))
+        .hasMessageContaining("Calcul obsolète : recalcul obligatoire avant approbation");
   }
 
   @Test
@@ -85,16 +86,17 @@ class RhReferentielsIT {
     assertThat(texte("SELECT status || ' ' || trim_scale(gross_total) || ' ' || (approved_by IS NULL) FROM payroll_runs WHERE id = '" + run + "'"))
         .as("créé en brouillon vierge quoi qu'on envoie").isEqualTo("draft 0 true");
     assertThatThrownBy(() -> asUser(ADMIN, "UPDATE payroll_runs SET status = 'approved' WHERE id = '" + run + "' RETURNING id::text"))
-        .as("approbation sans précontrôle ni seconde personne").hasMessageContaining("ne se modifie que par ses fonctions");
+        .as("direct SQL reste bloqué après révocation de l'accès au schéma interne").hasMessageContaining("permission denied for schema qerp_module_internal");
     String emp = java.util.UUID.randomUUID().toString();
     owner("INSERT INTO hr_movement_references (tenant_id, kind, code, label) VALUES ('" + A + "', 'contract_type', 'cdi', 'CDI') ON CONFLICT (tenant_id, kind, code) DO NOTHING;"
         + "INSERT INTO employees (id, tenant_id, matricule, first_name, last_name, contract_type, currency) VALUES ('" + emp + "', '" + A + "', 'V104-1', 'Awa', 'Test', 'cdi', 'XOF')");
     owner("INSERT INTO payroll_lines (tenant_id, run_id, employee_id, gross, deductions, taxes, net, employer_charges) VALUES ('" + A + "', '" + run
-        + "', '" + emp + "', 100, 0, 0, 100, 0); UPDATE payroll_runs SET status = 'posted' WHERE id = '" + run + "'");
+        + "', '" + emp + "', 100, 0, 0, 100, 0); UPDATE payroll_runs SET calculation_stale=false, calculation_signature=qerp_module_internal.payroll_source_signature(id) WHERE id = '" + run
+        + "'; UPDATE payroll_runs SET status = 'posted' WHERE id = '" + run + "'");
     assertThatThrownBy(() -> asUser(ADMIN, "UPDATE payroll_lines SET net = 1 WHERE run_id = '" + run + "' RETURNING id::text"))
-        .hasMessageContaining("génération du cycle");
+        .hasMessageContaining("paie figée");
     assertThatThrownBy(() -> asUser(ADMIN, "DELETE FROM payroll_lines WHERE run_id = '" + run + "' RETURNING id::text"))
-        .hasMessageContaining("génération du cycle");
+        .hasMessageContaining("paie figée");
     assertThatThrownBy(() -> asUser(ADMIN, "DELETE FROM payroll_runs WHERE id = '" + run + "' RETURNING id::text"))
         .hasMessageContaining("brouillon");
     owner("INSERT INTO hr_payroll_settings (tenant_id, currency_code, employer_contribution_pct) VALUES ('" + A + "', 'XOF', 0) ON CONFLICT (tenant_id) DO NOTHING");

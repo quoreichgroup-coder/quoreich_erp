@@ -130,3 +130,24 @@ test("un brouillon existant conserve son échéance et ses lignes", async ({ pag
   await expect(dialog.locator("#ap-invoice-field-4")).toHaveValue("2027-02-15");
   await expect(dialog.getByLabel("Libellé ligne 1")).toHaveValue("Service existant");
 });
+
+test("une ligne peut être imputée sur un compte d’immobilisation, transmis à l’enregistrement", async ({ page }) => {
+  let payload: any;
+  await page.route("**/rest/v1/gl_accounts?*", r => r.fulfill({ json: [
+    { id: "acc-6011", tenant_id: E2E_TENANT_ID, code: "6011", name: "Achats de marchandises", account_type: "expense", is_active: true },
+    { id: "acc-2441", tenant_id: E2E_TENANT_ID, code: "2441", name: "Matériel de bureau", account_type: "asset", is_active: true },
+    { id: "acc-2844", tenant_id: E2E_TENANT_ID, code: "2844", name: "Amortissements du matériel", account_type: "asset", is_active: true },
+  ] }));
+  await page.route("**/rest/v1/rpc/save_document_draft", r => { payload = r.request().postDataJSON(); return r.fulfill({ json: { id: "created" } }); });
+  const dialog = await create(page);
+  await dialog.getByLabel("Libellé ligne 1").fill("Ordinateur portable");
+  await dialog.getByLabel("Prix unitaire ligne 1").fill("750000");
+  await dialog.getByText("Imputer certaines lignes sur un autre compte").click();
+  const account = dialog.getByLabel("Compte d'imputation ligne 1");
+  await expect(account.locator("option", { hasText: "2844" })).toHaveCount(0);
+  await account.selectOption("acc-2441");
+  await dialog.getByLabel("Montant TTC de la facture").fill("750000");
+  await dialog.getByRole("button", { name: "Créer", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  expect(payload._lines[0]).toMatchObject({ description: "Ordinateur portable", expense_account_id: "acc-2441" });
+});

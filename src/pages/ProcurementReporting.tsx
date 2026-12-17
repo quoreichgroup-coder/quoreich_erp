@@ -15,6 +15,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useTenantId } from "@/hooks/use-tenant";
 import { deliveryPerformance, engagedOrders, ordersByMonth, spendBy, type ReportGR, type ReportPO } from "@/lib/procurement-reporting";
 import { apiGet, isApiEnabled } from "@/api/client";
+import { ConsolidationStock } from "@/components/ImportProcess";
 
 /*
  * Approvisionnement → Rapports : dépenses engagées (commandes approuvées et suivantes), par fournisseur et
@@ -167,6 +168,8 @@ export default function ProcurementReporting() {
             </Card>
           </>
         )}
+      {/* V188 : le stock en consolidation est un état (Rapports), plus un bloc des transactions. */}
+      <div className="mt-4"><ConsolidationStock /></div>
     </PageShell>
   );
 }

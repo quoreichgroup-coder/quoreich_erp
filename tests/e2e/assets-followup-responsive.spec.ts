@@ -7,9 +7,9 @@ const asset = { id: "asset-followup", tenant_id: E2E_TENANT_ID, asset_code: "IMM
 const rows = (items: unknown[]) => (route: Route) => route.fulfill({ json: items, headers: { "content-range": `0-${Math.max(0, items.length - 1)}/${items.length}`, "access-control-expose-headers": "content-range" } });
 
 test.beforeEach(async ({ page }) => {
-  await page.route("**/rest/v1/rpc/my_access", r => r.fulfill({ json: { roles: ["admin"], permissions: [...ALL_PERMISSIONS, "assets.manage", "assets.settings", "assets.depreciate", "assets.view"] } }));
+  await page.route("**/rest/v1/rpc/my_access", r => r.fulfill({ json: { roles: ["admin"], permissions: [...ALL_PERMISSIONS, "assets.manage", "assets.settings", "assets.depreciate", "assets.view", "assets.view_sensitive"] } }));
   await page.route("**/rest/v1/tenants?*", r => r.fulfill({ json: { name: "Société test", currency: "XOF" } }));
-  await page.route("**/rest/v1/assets?*", rows([asset]));
+  await page.route("**/rest/v1/asset_read_view?*", rows([asset]));
   await page.route("**/rest/v1/asset_categories?*", rows([{ id: "cat", name: "Matériel informatique", depreciation_method: "straight_line", useful_life_years: 1 }]));
   await page.route("**/rest/v1/gl_accounts?*", rows([
     { id: "header", code: "28", name: "Regroupement", is_active: true, is_header: true },

@@ -36,7 +36,7 @@ test("Trésorerie : l’auteur voit les montants et peut exporter les mouvements
   const table = page.getByTestId("treasury-movements");
   await expect(table.getByRole("columnheader", { name: "Entrée", exact: true })).toBeVisible();
   await expect(table.getByRole("columnheader", { name: "Sortie", exact: true })).toBeVisible();
-  const csv = page.getByRole("button", { name: "Exporter les mouvements (CSV)" });
+  const csv = page.getByRole("button", { name: "Exporter les mouvements en CSV" });
   if (await table.getByTestId("treasury-movement-row").count() === 0) {
     await expect(csv).toBeDisabled();
     await testInfo.attach("validation-mouvements", { body: "Droits validés ; aucun mouvement à exporter.", contentType: "text/plain" });
@@ -73,7 +73,7 @@ test("Trésorerie : montants et export masqués pour l’approbateur sans droit"
   await expect(table.getByRole("columnheader", { name: "Rapproché", exact: true })).toBeVisible();
   await expect(table.getByRole("columnheader", { name: "Entrée", exact: true })).toHaveCount(0);
   await expect(table.getByRole("columnheader", { name: "Sortie", exact: true })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Exporter les mouvements (CSV)" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Exporter les mouvements en CSV" })).toBeDisabled();
 });
 
 test("Trésorerie : audit en lecture seule, filtre Attribution et export", async ({ page }, testInfo) => {

@@ -32,6 +32,7 @@ vi.mock("@/integrations/supabase/client", () => ({
     rpc: mocks.rpc,
   },
 }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "test-user" } }) }));
 vi.mock("@/hooks/use-tenant", () => ({ useTenantId: () => ({ data: "tenant-1" }) }));
 vi.mock("@/hooks/use-my-access", () => ({
   useMyAccess: () => ({ data: { permissions: mocks.canEdit ? ["hr.payroll_settings"] : [] } }),
@@ -46,7 +47,8 @@ beforeEach(() => {
   mocks.settingsError = false;
   mocks.canEdit = true;
   mocks.upsert.mockReset();
-  mocks.rpc.mockReset().mockImplementation(async () => {
+  mocks.rpc.mockReset().mockImplementation(async (name: string) => {
+    if (name === "get_hr_payroll_settings") return { data: mocks.settingsError ? null : mocks.settings, error: mocks.settingsError ? new Error("offline") : null };
     if (mocks.settings) mocks.settings.rules_validated_at = "2032-01-01T00:00:00Z";
     return { error: null };
   });

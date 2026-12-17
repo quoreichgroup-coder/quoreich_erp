@@ -23,15 +23,45 @@ test("dossier d'importation : commande, frais, droits estimés, répartition dan
   const fournisseur = disponible ? (await recue.locator("td").nth(2).innerText()).trim() : "";
   testInfo.annotations.push({ type: "commande", description: disponible ? `${(await recue.locator("td").nth(1).innerText()).trim()} — ${fournisseur}` : "aucune" });
 
-  obs.etape("dossier d'importation ouvert");
-  await page.getByRole("tab", { name: "Dossiers d'import" }).click();
-  // Numéro d'expédition au format de la procédure Sage 300 (ANNÉE-TRANSITAIRE-MODE-NNN), séquence continue.
+  // V188 : commandes locales / import séparées (vue « Import » de la liste).
+  const vues = page.getByTestId("po-scope");
+  await vues.getByRole("radio", { name: /^Import \(\d+\)$/ }).click();
+  await expect(page.getByRole("table", { name: "Commandes d'achat" }).getByRole("columnheader", { name: "Dossier d'import" })).toBeVisible();
+  await vues.getByRole("radio", { name: /^Toutes \(\d+\)$/ }).click();
+
+  obs.etape("paramètres des achats internationaux");
+  // V188 : les réglages de l'import sont sous Paramètres → « Achats internationaux », plus dans les transactions.
+  await page.goto("/procurement/settings?tab=international");
   const reglages = page.getByTestId("import-settings");
-  await reglages.getByRole("button", { name: /Paramètres des dossiers/ }).click();
+  const pays = reglages.getByLabel(/Pays de la société/);
+  // Enregistré à la sortie du champ, seulement s'il change : on vérifie la valeur relue, pas le message.
+  await expect(reglages.getByLabel(/Ouvrir le dossier d'import à l'approbation/)).toBeEnabled();
+  await pays.fill("BF");
+  await pays.blur();
+  await page.waitForLoadState("networkidle");
+  await page.reload();
+  await expect(reglages.getByLabel(/Pays de la société/)).toHaveValue("BF");
+  await expect(reglages.getByLabel(/Ouvrir le dossier d'import à l'approbation/)).toBeChecked();
+  // Numéro d'expédition au format de la procédure Sage 300 (ANNÉE-TRANSITAIRE-MODE-NNN), séquence continue.
   const format = reglages.getByLabel("Numéro d'expédition");
   if ((await format.inputValue()) !== "{YYYY}-{FWD}-{MODE}-{SEQ3}") {
     await format.selectOption("{YYYY}-{FWD}-{MODE}-{SEQ3}");
     await expect(toast("Paramètres des dossiers enregistrés")).toBeVisible();
+  }
+  // V205 : catégorie TEC d'une catégorie d'articles, enregistrée et relue (remise à sa valeur d'origine ensuite).
+  const classement = reglages.getByTestId("customs-classification");
+  await expect(classement.getByRole("table", { name: "Catégorie TEC par catégorie d'articles" })).toBeVisible();
+  const choixTec = classement.getByTestId("customs-category-row").first().getByRole("combobox");
+  if (await choixTec.count()) {
+    const avant = await choixTec.inputValue();
+    const essai = avant === "20" ? "5" : "20";
+    for (const valeur of [essai, avant]) {
+      const ecriture = page.waitForResponse((r) => r.request().method() === "POST" && /customs-tec|set_customs_tec/.test(r.url()));
+      await choixTec.selectOption(valeur);
+      expect((await ecriture).ok()).toBe(true);
+      await page.reload();
+      await expect(choixTec).toHaveValue(valeur);
+    }
   }
   // Connecteur de suivi (V134) : adresse de réception propre à la société.
   const connexion = reglages.getByTestId("tracking-connection");
@@ -39,10 +69,17 @@ test("dossier d'importation : commande, frais, droits estimés, répartition dan
   await expect(toast("Connexion de suivi enregistrée")).toBeVisible();
   const adresse = (await connexion.getByTestId("tracking-webhook-url").locator("code").innerText()).trim();
   expect(adresse).toMatch(/tracking-webhook/);
+
+  obs.etape("dossier d'importation ouvert");
+  await page.goto("/procurement/transactions");
+  await page.getByRole("tab", { name: "Dossiers d'import" }).click();
+  await page.getByRole("button", { name: "Dossier sans commande" }).click();
   const form = page.getByTestId("import-file-form");
   const options = await form.getByLabel("Fournisseur *").locator("option").allTextContents();
   await form.getByLabel("Fournisseur *").selectOption({ label: disponible && options.includes(fournisseur) ? fournisseur : options[1] });
   await form.getByLabel("Transitaire").selectOption({ index: 1 });
+  // V188 : plus de transport « mer » imposé ; le fournisseur le propose s'il a un transport par défaut.
+  await form.getByLabel("Transport").selectOption("sea");
   await form.getByLabel("Connaissement / LTA").fill(`BL-${RUN}`);
   await form.getByLabel("Catégorie TEC").selectOption("10");
   await page.getByTestId("import-file-create").click();
@@ -51,6 +88,18 @@ test("dossier d'importation : commande, frais, droits estimés, répartition dan
   const detail = page.getByTestId("import-file-detail");
   await expect(detail).toBeVisible();
   await expect(detail).toContainText(`BL-${RUN}`);
+  // Frise des étapes : dossier ouvert = première étape en cours, action suivante proposée.
+  await expect(detail.getByTestId("import-steps").locator('[aria-current="step"]')).toContainText("Ouvert");
+  await expect(detail.getByTestId("import-next-step")).toContainText("connaissement");
+  // V205 : la catégorie TEC du dossier se corrige dans le détail.
+  const tecDossier = detail.getByLabel("Catégorie TEC du dossier");
+  await expect(tecDossier).toHaveValue("10");
+  for (const valeur of ["20", "10"]) {
+    await tecDossier.selectOption(valeur);
+    await expect(toast("Classement douanier du dossier enregistré")).toBeVisible();
+    await expect(tecDossier).toHaveValue(valeur);
+    await expect(tecDossier).toBeEnabled();
+  }
   await expect(page.getByTestId("import-file-row").first().locator("td").first()).toHaveText(/^\d{4}-[A-Z]{3}-MER-\d{3}$/);
 
   if (process.env.E2E_SUR_SITE) {
