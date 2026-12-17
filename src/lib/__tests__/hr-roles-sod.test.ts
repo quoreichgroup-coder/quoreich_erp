@@ -98,10 +98,11 @@ describe("HR / Payroll SoD", () => {
     expect(maskAmount(permsFromRoles([]), 1500)).toBe("•••••");
   });
 
-  it("masking: every hr_* role unlocks sensitive view", () => {
-    for (const role of ALL_HR_ROLES) {
+  it("masking: hr.view_sensitive roles unlock amounts; payroll entry (hr_clerk) stays masked like the database (V210)", () => {
+    for (const role of ALL_HR_ROLES.filter((r) => r !== "hr_clerk")) {
       expect(maskAmount(permsFromRoles([role]), 1500)).not.toBe("•••••");
     }
+    expect(maskAmount(permsFromRoles(["hr_clerk"]), 1500)).toBe("•••••");
   });
 
   it("recovery: accidental conflicting grant requires revoke-first", () => {

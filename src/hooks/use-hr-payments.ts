@@ -1,3 +1,4 @@
+import { lazyValue } from "@/i18n/lazy-value";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -6,6 +7,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useTenantId } from "@/hooks/use-tenant";
 import { useMyAccess } from "@/hooks/use-my-access";
 
+import { tr } from "@/i18n";
 /** V154 — format de fichier de virement décrit par la société (gabarit fourni par sa banque). */
 export type BankFileColumn = { header: string; field?: string; value?: string };
 export type BankFileProfile = {
@@ -14,11 +16,11 @@ export type BankFileProfile = {
   date_format: "DD/MM/YYYY" | "YYYY-MM-DD" | "DDMMYYYY" | "YYYYMMDD"; decimal_separator: "," | "."; amount_decimals: number;
   columns: BankFileColumn[]; notes: string | null; active: boolean;
 };
-export const FILE_FIELDS: [string, string][] = [
-  ["line_number", "N° de ligne"], ["matricule", "Matricule"], ["employee_name", "Nom du bénéficiaire"], ["bank_account", "RIB / compte du bénéficiaire"],
-  ["amount", "Montant"], ["currency", "Devise"], ["payment_date", "Date de paiement"], ["reference", "Référence du lot"], ["label", "Libellé (Salaire période)"],
-  ["company_name", "Raison sociale"], ["company_account", "Compte de la société"], ["period", "Période"],
-];
+export const FILE_FIELDS: [string, string][] = lazyValue(() => [
+  ["line_number", tr("hr:use_hr_payments.n_de_ligne")], ["matricule", tr("hr:use_hr_payments.matricule")], ["employee_name", tr("hr:use_hr_payments.nom_du_beneficiaire")], ["bank_account", tr("hr:use_hr_payments.rib_compte_du_beneficiaire")],
+  ["amount", tr("hr:use_hr_payments.montant")], ["currency", tr("hr:use_hr_payments.devise")], ["payment_date", tr("hr:use_hr_payments.date_de_paiement")], ["reference", tr("hr:use_hr_payments.reference_du_lot")], ["label", tr("hr:use_hr_payments.libelle_salaire_periode")],
+  ["company_name", tr("hr:use_hr_payments.raison_sociale")], ["company_account", tr("hr:use_hr_payments.compte_de_la_societe")], ["period", tr("hr:use_hr_payments.periode")],
+]);
 
 export type PaymentLine = {
   id: string; line_number: number; employee_id: string; matricule: string; beneficiary_name: string; amount: number;
@@ -139,45 +141,45 @@ function useSalaryAdvanceMutation<A>(run: (args: A) => Promise<unknown>, success
 
 export const useRequestPayrollSalaryAdvance = () => useSalaryAdvanceMutation((a: { employee_id: string; amount: number; purpose: string }) =>
   isApiEnabled() ? apiPost("/api/v1/hr/payments/advances", a) : rpc("request_payroll_salary_advance", { _employee: a.employee_id, _amount: a.amount, _purpose: a.purpose }),
-  "Demande d’avance enregistrée pour approbation.");
+  tr("hr:use_hr_payments.demande_d_avance_enregistree_pour_approb"));
 
 export const useDecidePayrollSalaryAdvance = () => useSalaryAdvanceMutation((a: { id: string; approve: boolean; reason?: string }) =>
   isApiEnabled() ? apiPost(`/api/v1/hr/payments/advances/${encodeURIComponent(a.id)}/decision`, { approve: a.approve, reason: a.reason })
-    : rpc("decide_payroll_salary_advance", { _advance: a.id, _approve: a.approve, _reason: a.reason ?? null }), "Décision enregistrée.");
+    : rpc("decide_payroll_salary_advance", { _advance: a.id, _approve: a.approve, _reason: a.reason ?? null }), tr("hr:use_hr_payments.decision_enregistree"));
 
 export const useCancelPayrollSalaryAdvance = () => useSalaryAdvanceMutation((a: { id: string; reason: string }) =>
   isApiEnabled() ? apiPost(`/api/v1/hr/payments/advances/${encodeURIComponent(a.id)}/cancel`, { reason: a.reason })
-    : rpc("cancel_payroll_salary_advance", { _advance: a.id, _reason: a.reason }), "Demande annulée.");
+    : rpc("cancel_payroll_salary_advance", { _advance: a.id, _reason: a.reason }), tr("hr:use_hr_payments.demande_annulee"));
 
 export const usePayPayrollSalaryAdvance = () => useSalaryAdvanceMutation((a: { id: string; payment_date: string; payment_method: string; treasury_account_id: string; reference?: string }) =>
   isApiEnabled() ? apiPost(`/api/v1/hr/payments/advances/${encodeURIComponent(a.id)}/pay`, a)
     : rpc("payroll_salary_advance_pay", { _advance: a.id, _date: a.payment_date, _method: a.payment_method, _treasury_account: a.treasury_account_id, _reference: a.reference ?? null }),
-  "Paiement comptabilisé et lié à la trésorerie.");
+  tr("hr:use_hr_payments.paiement_comptabilise_et_lie_a_la"));
 
 export const useProposePayrollSalaryAdvanceRecovery = () => useSalaryAdvanceMutation((a: { advance_id: string; run_id: string; amount: number; reason: string }) =>
   isApiEnabled() ? apiPost(`/api/v1/hr/payroll/runs/${encodeURIComponent(a.run_id)}/salary-advances/${encodeURIComponent(a.advance_id)}/recovery`, a)
     : rpc("propose_payroll_salary_advance_recovery", { _advance: a.advance_id, _run: a.run_id, _amount: a.amount, _reason: a.reason }),
-  "Retenue proposée dans le cycle; elle reste soumise à approbation.");
+  tr("hr:use_hr_payments.retenue_proposee_dans_le_cycle_elle"));
 
 export const useSetPayrollSalaryAdvanceSettings = () => useSalaryAdvanceMutation((componentId: string) =>
   isApiEnabled() ? apiPut("/api/v1/hr/payroll/settings/salary-advance", { deduction_component_id: componentId })
-    : rpc("set_payroll_salary_advance_component", { _component: componentId }), "Rubrique de récupération enregistrée.");
+    : rpc("set_payroll_salary_advance_component", { _component: componentId }), tr("hr:use_hr_payments.rubrique_de_recuperation_enregistree"));
 
 export const useSaveBankFileProfile = () => usePaymentMutation((p: BankFileProfile) =>
-  (isApiEnabled() ? apiPost("/api/v1/hr/payments/profiles", p) : rpc("save_payroll_bank_file_profile", { _input: p })), "Format enregistré.");
+  (isApiEnabled() ? apiPost("/api/v1/hr/payments/profiles", p) : rpc("save_payroll_bank_file_profile", { _input: p })), tr("hr:use_hr_payments.format_enregistre"));
 
 export const useCreatePaymentBatch = () => usePaymentMutation((a: { run_id: string; bank_account_id: string; profile_id: string | null; payment_date: string; reference: string | null }) =>
   (isApiEnabled() ? apiPost("/api/v1/hr/payments/batches", a)
     : rpc("create_payroll_payment_batch", { _run_id: a.run_id, _bank_account_id: a.bank_account_id, _profile_id: a.profile_id,
-      _payment_date: a.payment_date, _reference: a.reference })), "Lot préparé : il doit être approuvé par une autre personne.");
+      _payment_date: a.payment_date, _reference: a.reference })), tr("hr:use_hr_payments.lot_prepare_il_doit_etre_approuve"));
 
 export const useApprovePaymentBatch = () => usePaymentMutation((id: string) =>
   (isApiEnabled() ? apiPost(`/api/v1/hr/payments/batches/${encodeURIComponent(id)}/approve`, {}) : rpc("approve_payroll_payment_batch", { _batch_id: id })),
-  "Lot approuvé.");
+  tr("hr:use_hr_payments.lot_approuve"));
 
 export const useCancelPaymentBatch = () => usePaymentMutation((a: { id: string; reason: string }) =>
   (isApiEnabled() ? apiPost(`/api/v1/hr/payments/batches/${encodeURIComponent(a.id)}/cancel`, { reason: a.reason })
-    : rpc("cancel_payroll_payment_batch", { _batch_id: a.id, _reason: a.reason })), "Lot annulé.");
+    : rpc("cancel_payroll_payment_batch", { _batch_id: a.id, _reason: a.reason })), tr("hr:use_hr_payments.lot_annule"));
 
 export type PaymentFile = { file_name: string; encoding: string; content: string; sha256: string };
 export const usePaymentFile = () => usePaymentMutation(async (id: string) => {
@@ -185,12 +187,12 @@ export const usePaymentFile = () => usePaymentMutation(async (id: string) => {
     : await rpc<PaymentFile>("generate_payroll_payment_file", { _batch_id: id });
   downloadPaymentFile(file);
   return file;
-}, (f) => `Fichier ${f.file_name} téléchargé (empreinte ${f.sha256.slice(0, 12)}…).`);
+}, (f) => tr("hr:use_hr_payments.fichier_file_name_telecharge_empreinte_v", { file_name: f.file_name, v: f.sha256.slice(0, 12) }));
 
 export const useRecordPaymentResults = () => usePaymentMutation((a: { id: string; results: { line_id: string; status: "paid" | "rejected"; reason?: string }[]; result_date: string }) =>
   (isApiEnabled() ? apiPost(`/api/v1/hr/payments/batches/${encodeURIComponent(a.id)}/results`, { results: a.results, result_date: a.result_date })
     : rpc("record_payroll_payment_results", { _batch_id: a.id, _results: a.results, _result_date: a.result_date })),
-  "Retours enregistrés : les paiements confirmés sont comptabilisés.");
+  tr("hr:use_hr_payments.retours_enregistres_les_paiements_confir"));
 
 /** Fichier dans l'encodage du profil : UTF-8, ou octet par caractère pour ISO-8859-1 / Windows-1252 (refus si hors jeu). */
 export function encodePaymentFile(content: string, encoding: string): Uint8Array<ArrayBuffer> {
@@ -202,7 +204,7 @@ export function encodePaymentFile(content: string, encoding: string): Uint8Array
   for (let i = 0; i < content.length; i++) {
     const code = content.charCodeAt(i);
     const mapped = code <= 0xff ? code : encoding === "WINDOWS-1252" ? win1252[code] : undefined;
-    if (mapped === undefined) throw new Error(`Caractère « ${content[i]} » impossible à écrire en ${encoding}`);
+    if (mapped === undefined) throw new Error(tr("hr:use_hr_payments.caractere_v_impossible_a_ecrire_en", { v: content[i], encoding: encoding }));
     bytes[i] = mapped;
   }
   return bytes;
@@ -220,8 +222,8 @@ function downloadPaymentFile(file: PaymentFile) {
 
 export const useReversePayrollSalaryAdvance = () => useSalaryAdvanceMutation((a: { id: string; reason: string; reversal_date: string }) =>
   isApiEnabled() ? apiPost(`/api/v1/hr/payments/advances/${encodeURIComponent(a.id)}/reversal`, { reason: a.reason, reversal_date: a.reversal_date })
-    : rpc("reverse_payroll_salary_advance", { _advance: a.id, _reason: a.reason, _date: a.reversal_date }), "Paiement de l'avance annulé.");
+    : rpc("reverse_payroll_salary_advance", { _advance: a.id, _reason: a.reason, _date: a.reversal_date }), tr("hr:use_hr_payments.paiement_de_l_avance_annule"));
 
 export const useSetPayrollSalaryAdvanceLimit = () => useSalaryAdvanceMutation((pct: number | null) =>
   isApiEnabled() ? apiPut("/api/v1/hr/payroll/settings/salary-advance/limit", { max_pct_of_base: pct })
-    : rpc("set_payroll_salary_advance_limit", { _max_pct_of_base: pct }), "Plafond des avances enregistré.");
+    : rpc("set_payroll_salary_advance_limit", { _max_pct_of_base: pct }), tr("hr:use_hr_payments.plafond_des_avances_enregistre"));

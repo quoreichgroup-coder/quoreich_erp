@@ -1,5 +1,6 @@
 import type { PayrollRuleVersion } from "@/hooks/use-payroll-rules";
 
+import { tr } from "@/i18n";
 // Mirrors the CHECK constraints of payroll_rule_versions / payroll_contributions and the
 // checks of save_payroll_rule_version: the database stays the authority, this only names the
 // field before the round trip (the on-premise API used to answer with a generic message).
@@ -10,29 +11,29 @@ const positiveOrEmpty = (v: unknown) => v == null || (finite(v) && v > 0);
 
 export function payrollRuleDraftIssues(v: PayrollRuleVersion): string[] {
   const issues: string[] = [];
-  if (!/^[A-Z]{2}$/.test(v.country_code ?? "")) issues.push("Code pays : deux lettres (ex. BF)");
-  if (!/^[A-Z]{3}$/.test(v.currency_code ?? "")) issues.push("Devise : trois lettres (ex. XOF)");
-  if (!v.effective_from) issues.push("Date d’effet obligatoire");
-  if (!(finite(v.rounding_unit) && v.rounding_unit > 0)) issues.push("Arrondi des montants : doit être supérieur à 0");
-  if (!positiveOrEmpty(v.taxable_rounding_unit)) issues.push("Arrondi de la base imposable : supérieur à 0 ou vide");
+  if (!/^[A-Z]{2}$/.test(v.country_code ?? "")) issues.push(tr("hr:payroll_rule_draft.code_pays_deux_lettres_ex_bf"));
+  if (!/^[A-Z]{3}$/.test(v.currency_code ?? "")) issues.push(tr("hr:payroll_rule_draft.devise_trois_lettres_ex_xof"));
+  if (!v.effective_from) issues.push(tr("hr:payroll_rule_draft.date_d_effet_obligatoire"));
+  if (!(finite(v.rounding_unit) && v.rounding_unit > 0)) issues.push(tr("hr:payroll_rule_draft.arrondi_des_montants_doit_etre_superieur"));
+  if (!positiveOrEmpty(v.taxable_rounding_unit)) issues.push(tr("hr:payroll_rule_draft.arrondi_de_la_base_imposable_superieur"));
   const maxDependents = v.family_max_dependents;
   if (maxDependents != null && !(finite(maxDependents) && maxDependents >= 1 && maxDependents <= 30)) {
-    issues.push("Nombre maximal de charges : entre 1 et 30");
+    issues.push(tr("hr:payroll_rule_draft.nombre_maximal_de_charges_entre_1"));
   }
   const seen = new Set<string>();
   v.contributions.forEach((c, i) => {
-    const n = `Cotisation ${i + 1}`;
+    const n = tr("hr:payroll_rule_draft.cotisation_v", { v: i + 1 });
     const code = (c.code ?? "").trim().toUpperCase();
     if (!CODE.test(code)) issues.push(`${n} : code obligatoire (lettres, chiffres, . _ -, sans espace)`);
-    else if (seen.has(code)) issues.push(`${n} : code « ${code} » déjà utilisé dans la version`);
+    else if (seen.has(code)) issues.push(tr("hr:payroll_rule_draft.n_code_code_deja_utilise_dans", { n: n, code: code }));
     seen.add(code);
     const label = (c.label ?? "").trim();
-    if (label.length < 1 || label.length > 120) issues.push(`${n} : libellé obligatoire`);
-    if (!pct(c.employee_rate_pct)) issues.push(`${n} : taux salarié entre 0 et 100 %`);
+    if (label.length < 1 || label.length > 120) issues.push(tr("hr:payroll_rule_draft.n_libelle_obligatoire", { n: n }));
+    if (!pct(c.employee_rate_pct)) issues.push(tr("hr:payroll_rule_draft.n_taux_salarie_entre_0_et", { n: n }));
     if (!pct(c.employer_rate_pct)) issues.push(`${n} : taux employeur entre 0 et 100 %`);
     if (c.base_floor != null && !(finite(c.base_floor) && c.base_floor >= 0)) issues.push(`${n} : plancher de base positif ou vide`);
-    if (!positiveOrEmpty(c.employee_ceiling)) issues.push(`${n} : plafond part salariale supérieur à 0 ou vide`);
-    if (!positiveOrEmpty(c.employer_ceiling)) issues.push(`${n} : plafond part patronale supérieur à 0 ou vide`);
+    if (!positiveOrEmpty(c.employee_ceiling)) issues.push(tr("hr:payroll_rule_draft.n_plafond_part_salariale_superieur_a", { n: n }));
+    if (!positiveOrEmpty(c.employer_ceiling)) issues.push(tr("hr:payroll_rule_draft.n_plafond_part_patronale_superieur_a", { n: n }));
   });
   return issues;
 }

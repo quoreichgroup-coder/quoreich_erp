@@ -1,3 +1,4 @@
+import { tr } from "@/i18n";
 function validMonth(value: string): boolean {
   const match = /^(\d{4})-(\d{2})$/.exec(value);
   if (!match) return false;
@@ -14,13 +15,13 @@ function validDate(value: string): boolean {
 }
 
 export function validatePayrollRunInput(period: string, payDate: string): string | null {
-  if (!validMonth(period)) return "Période invalide (AAAA-MM).";
-  if (!validDate(payDate)) return "Date de paie invalide.";
+  if (!validMonth(period)) return tr("hr:hr_periods.periode_invalide_aaaa_mm");
+  if (!validDate(payDate)) return tr("hr:hr_periods.date_de_paie_invalide");
   return null;
 }
 
 export function validatePayrollReportRange(from: string, to: string): string | null {
-  if (!validMonth(from) || !validMonth(to)) return "Périodes invalides (AAAA-MM).";
-  if (from > to) return "La période de début doit précéder ou égaler la période de fin.";
+  if (!validMonth(from) || !validMonth(to)) return tr("hr:hr_periods.periodes_invalides_aaaa_mm");
+  if (from > to) return tr("hr:hr_periods.la_periode_de_debut_doit_preceder");
   return null;
 }
