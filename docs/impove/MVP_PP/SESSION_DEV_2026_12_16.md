@@ -32,3 +32,11 @@
 ## Limite de compilation locale
 
 Le controle final `npm run build` est bloque avant Vite par le cache natif SWC. Le binaire Windows manquant a ete restaure localement depuis le cache npm, sans changer `package.json` ni le lockfile. SWC refuse ensuite les emplacements de cache disponibles : son dossier de profil a un proprietaire different et les ancetres accessibles du cache temporaire autorisent un autre SID a le remplacer; les emplacements de repli sont interdits par le poste. `tsc --noEmit` et ESLint cible passent. Les permissions des dossiers parents n'ont pas ete modifiees.
+
+## Continuation du 17 decembre - integration PR 49
+
+- `main` a ete fusionne manuellement dans `wip/codex-2026-12-10` (commit `1643463`), puis les corrections frontend du commit `8d55c19` ont ete verifiees. La PR reste ouverte et GitHub la marque fusionnable; aucun statut CI n'etait publie au moment du controle.
+- Les conflits communs Immobilisations/Achats ont conserve les versions de `main`, notamment les vues de lecture et le masquage des montants. Les catalogues, droits, navigation et OpenAPI ont conserve Production. La generation du client OpenAPI correspond au contrat apres fusion.
+- La migration V325 de `main` etant deja appliquee sur site selon le responsable, `spring.flyway.out-of-order=true` est configure dans l'API sur site. Le renommage PP briserait l'ordre commun verifie avec les migrations Supabase datees. Le controle trouve 243 paires synchronisees de V16 a V325.
+- Controle local apres fusion : TypeScript, API OpenAPI, i18n, ESLint cible et compilation Java 25 passent. Les tests Vitest et le build Vite n'ont pas demarre : le binaire natif/cache SWC reste bloque par l'ACL du poste. Aucun serveur de test n'a ete relance (contrainte memoire signalee).
+- La liste des fichiers de la PR contient actuellement les migrations Production V271 a V308; V309 a V319 et la migration RH V320 ne sont pas dans ce checkout/PR. L'option Flyway hors ordre permettra leur application apres V325 quand leurs branches seront integrees. L'acceptation metier EAM reste a obtenir; elle n'est pas declaree.
