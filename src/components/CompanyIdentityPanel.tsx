@@ -9,7 +9,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useTenantId } from "@/hooks/use-tenant";
 import { useMyAccess } from "@/hooks/use-my-access";
 import { apiGet, apiPut, isApiEnabled } from "@/api/client";
-import { readLogoFile } from "@/lib/company-logo";
+import { CompanyLogoField } from "@/components/CompanyLogoField";
 
 /*
  * Identité légale de la société (V47), imprimée en tête de chaque pièce : raison sociale, adresse,
@@ -55,15 +55,6 @@ export function CompanyIdentityPanel() {
       setLogoChanged(false);
     }
   }, [data]);
-  const pickLogo = async (file: File | undefined) => {
-    if (!file) return;
-    try {
-      setLogo(await readLogoFile(file));
-      setLogoChanged(true);
-    } catch (e) {
-      toast.error((e as Error).message);
-    }
-  };
   const save = useMutation({
     mutationFn: async () => {
       const identity = logoChanged ? { ...form, logo: logo ?? "" } : form;
@@ -83,19 +74,7 @@ export function CompanyIdentityPanel() {
           Imprimée en tête des devis, commandes, livraisons, factures, avoirs et relevés. Une mention vide s'imprime « à renseigner ».
         </p>
       </div>
-      <div className="flex flex-wrap items-center gap-3 rounded-md border border-border p-3" data-testid="company-logo">
-        <div className="flex h-14 w-40 items-center justify-center rounded border border-dashed border-border bg-muted/30">
-          {logo ? <img src={logo} alt="Logo de la société" className="max-h-12 max-w-[9.5rem] object-contain" />
-            : <span className="text-[11px] text-muted-foreground">Aucun logo</span>}
-        </div>
-        <div className="min-w-0 flex-1 space-y-1">
-          <Label className="text-xs" htmlFor="company-logo-file">Logo (PNG ou JPEG, 290 Ko au plus)</Label>
-          <Input id="company-logo-file" type="file" accept="image/png,image/jpeg" className="h-8 text-xs" disabled={!isAdmin}
-            onChange={(e) => { void pickLogo(e.target.files?.[0]); e.target.value = ""; }} />
-          <p className="text-[11px] text-muted-foreground">Imprimé en tête de toutes les pièces, bulletins de paie compris.</p>
-        </div>
-        {isAdmin && logo && <Button type="button" size="sm" variant="outline" className="text-xs" onClick={() => { setLogo(null); setLogoChanged(true); }}>Retirer le logo</Button>}
-      </div>
+      <CompanyLogoField value={logo} disabled={!isAdmin} onChange={(v) => { setLogo(v); setLogoChanged(true); }} />
       <div className="grid grid-cols-2 gap-3">
         {FIELDS.map((f) => (
           <div key={f.key} className={f.wide ? "col-span-2 space-y-1.5" : "space-y-1.5"}>
