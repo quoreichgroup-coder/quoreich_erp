@@ -386,3 +386,44 @@ déduit du code ; masque figé dès le premier usage ; plusieurs structures poss
 Restent : type d'objet `warehouse_bin` (avec STK-EMP), écran listant les postes « hors structure » pour une reprise
 contrôlée (renommage avec motif), numérotation des équipements par classe (une série par classe, comme SAP par
 catégorie d'équipement) si le propriétaire le souhaite.
+
+## 10. Audit et conception du lot STK-EMP (18/12/2026) — emplacements dans les dépôts
+
+**Existant vérifié.** Le stock est tenu par dépôt (`item_locations`, `apply_stock_movement` de V166 : disponible
+par dépôt, couches de valorisation par dépôt). Neuf fonctions écrivent des mouvements : `on_gr_completed`
+(réception), `post_delivery` (livraison), `create_customer_return`, `create_supplier_return`,
+`create_stock_adjustment`, `inventory_transfer_pair` (transferts, y compris transit d'import), `eam_move_parts`
+(sorties et retours de pièces de maintenance), `post_inventory_count`, `inventory_campaign_control`. Aucune ne
+connaît d'emplacement ; `item_locations.bin_location` est un texte que rien n'utilise.
+
+**Référence SAP.** Deux niveaux distincts :
+- *Gestion des stocks (IM)* : magasin (= dépôt QERP) ; l'article peut porter un **emplacement indicatif** par
+  magasin (texte imprimé sur les bons), sans stock par emplacement.
+- *Entrepôt (WM / EWM)* : stock **par emplacement** ; une entrée va dans une **zone de réception** puis est rangée
+  (ordre de transfert) ; une sortie est prélevée selon une **stratégie de prélèvement** (FIFO, emplacement fixe…) ;
+  activé **entrepôt par entrepôt**.
+
+**Conception proposée (suit la décision « emplacement porté par chaque mouvement »).**
+1. `warehouse_bins` : emplacements d'un dépôt, codés avec une structure de codification (type `warehouse_bin`,
+   CODIF-2), générés en masse depuis le masque (allées 01 à 20, niveaux 1 à 4…), type réception / stockage /
+   préparation / quarantaine, actifs.
+2. `warehouses.bin_managed` : un dépôt est « géré par emplacement » ou non (par défaut non : rien ne change pour
+   les dépôts actuels). Emplacement de réception par dépôt ; emplacement fixe facultatif par article et dépôt.
+3. Stock par emplacement `item_bin_stock` et détail `stock_movement_bins` (un mouvement peut toucher plusieurs
+   emplacements) tenus par la base pour les seuls dépôts gérés par emplacement ; invariant : somme des
+   emplacements = stock du dépôt.
+4. Transfert entre emplacements d'un même dépôt (rangement, réapprovisionnement de la zone de préparation) ;
+   inventaire et campagnes par emplacement ; emplacement affiché et imprimé sur les bons.
+
+**Règles métier à trancher par le propriétaire** (aucune n'est inventée ici) :
+- **R1 — Entrée sans emplacement choisi** (réception d'achat, retour client, retour de pièces de maintenance) :
+  (a) zone de réception du dépôt, puis rangement par transfert (SAP WM / EWM) ; (b) emplacement fixe de l'article
+  s'il existe, sinon zone de réception.
+- **R2 — Sortie sans emplacement choisi** (livraison, sortie de pièces de maintenance, retour fournisseur) :
+  (a) prélèvement automatique : emplacement fixe de l'article, puis les autres dans l'ordre FIFO des entrées ;
+  (b) l'utilisateur doit choisir l'emplacement, sinon la sortie est refusée.
+- **R3 — Passage d'un dépôt existant en « géré par emplacement »** : tout son stock est placé dans
+  l'emplacement de réception, à ranger ensuite (SAP : reprise initiale) ; ou passage refusé tant que le dépôt a du stock.
+
+Recommandation : R1 (b), R2 (a), R3 première option — le comportement le plus proche de SAP sans bloquer les
+saisies existantes.
