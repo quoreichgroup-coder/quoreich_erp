@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "340";
+  private static final String DERNIERE_MIGRATION = "341";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -166,6 +166,8 @@ class SchemaMigrationIT {
   /** V18 — paramétrage comptable : référentiels et comptes de comptabilisation par société. */
   private static final Set<String> TABLES_AJOUTEES =
       Set.of(
+          // V341 — structures de codification des postes techniques.
+          "code_structures",
           // V340 — registre transverse des numérotations, pièces de stock numérotées.
           "numbering_document_types",
           // V265 (ex-V230) — maintenance (EAM) : socle et maintenance corrective.
@@ -346,6 +348,8 @@ class SchemaMigrationIT {
 
   private static final Set<String> FONCTIONS_AJOUTEES =
       Set.of(
+          // V341 — structures de codification des postes techniques.
+          "apply_location_structure", "code_mask_level", "guard_code_structure",
           // V340 — registre transverse des numérotations, pièces de stock numérotées.
           "assign_stock_document_number",
           // V265 (ex-V230) — point d'entrée unique de la maintenance (les outils sont dans qerp_module_internal).
@@ -808,6 +812,8 @@ class SchemaMigrationIT {
 
   private static final Set<String> POLITIQUES_AJOUTEES =
       Set.of(
+          // V341 — structures de codification des postes techniques.
+          "code_structures/Lecture société", "code_structures/Paramétrage habilité",
           // V340 — registre transverse des numérotations, pièces de stock numérotées.
           "numbering_document_types/Lecture du catalogue",
           // V265 (ex-V230) — lecture par la société ; aucune écriture directe.
@@ -1142,6 +1148,8 @@ class SchemaMigrationIT {
   /** V19 — contrôle analytique à la comptabilisation et gardes des imputations. */
   private static final Set<String> DECLENCHEURS_AJOUTES =
       Set.of(
+          // V341 — structures de codification des postes techniques.
+          "code_structures/trg_guard_code_structure", "eam_functional_locations/trg_apply_location_structure",
           // V340 — registre transverse des numérotations, pièces de stock numérotées.
           "stock_movements/trg_stock_mov_number",
           // V325 — une commande ne cite plus une ligne de demande annulée ou rejetée.

@@ -101,7 +101,8 @@
       "hr_employee_contract": "Contrat de travail",
       "payroll_salary_advance": "Avance sur salaire",
       "eam_notification": "Avis de maintenance",
-      "eam_work_order": "Ordre de maintenance"
+      "eam_work_order": "Ordre de maintenance",
+      "equipment": "Équipement"
     }
   }
 }

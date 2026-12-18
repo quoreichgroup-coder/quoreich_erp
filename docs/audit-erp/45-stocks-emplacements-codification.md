@@ -350,3 +350,27 @@ accepté pour ne rien retirer aux paramétreurs actuels. Le risque de manipulati
 **Restent hors CODIF-1** : bascule des réceptions, demandes, commandes d'achat et lots `REPF` (après fusion de la
 PR #53), table `ap_numbering_series` (Paiement, Facture fournisseur, Avoir : à vérifier, ne semble numéroter aucune
 pièce), séries des ventes `sales_numbering_series` (à rapprocher du registre), masques de structure (CODIF-2).
+
+## 9. Conception du lot CODIF-2 (18/12/2026) — masques de structure et numérotation des équipements
+
+Modèle SAP retenu (§6 bis) : **indicateur de structure** = masque d'édition + niveaux ; le poste supérieur est
+déduit du code ; masque figé dès le premier usage ; plusieurs structures possibles par société.
+
+1. **`code_structures`** (par société, type d'objet `functional_location` ; le type `warehouse_bin` viendra avec
+   STK-EMP) : code, libellé, masque (40 caractères au plus ; `N` chiffre, `A` lettre, `X` lettre ou chiffre ;
+   séparateurs `- . / _ = + ; :`), fins de niveau (positions croissantes, chacune suivie d'un séparateur ou en fin de
+   masque) et noms des niveaux, structure par défaut (une par type), active. Écriture avec `numbering.settings`
+   (même droit que la numérotation : c'est le paramétrage de la codification). Masque et niveaux **figés** dès qu'un
+   poste technique utilise la structure (QG051).
+2. **Postes techniques** : `eam_functional_locations.structure_id`. À la création, la structure par défaut s'applique
+   si aucune n'est choisie. Avec une structure, la base vérifie que le code respecte le masque et se termine à une fin
+   de niveau, puis **déduit le poste supérieur** (code tronqué au niveau précédent) : il doit exister et ne peut pas
+   être choisi autrement ; un niveau 1 n'a pas de supérieur. Les postes existants (sans structure) ne sont ni
+   contrôlés ni renommés ; l'écran les signale « hors structure ». L'enregistrement et l'import de postes passent
+   par les mêmes règles.
+3. **Équipements** : type `equipment` du registre (`EQ-######`, numérotation continue). Un code saisi reste accepté
+   (attribution externe au sens SAP) ; sans code, la base donne le numéro suivant au lieu de `EQ-` + 32 caractères
+   hexadécimaux. Le numéro est fixé avant la création, donc la réponse, l'instantané de l'événement et le transfert
+   de garde portent le même code.
+4. **Écrans** : Paramètres → Numérotation des pièces gagne « Structures de codification » (masque, niveaux, aperçu) ;
+   Maintenance → Données de base : choix de la structure, aide au code et poste supérieur proposé.
