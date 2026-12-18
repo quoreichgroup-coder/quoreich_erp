@@ -170,6 +170,8 @@ test("RH et paie : règles confirmées, référentiels, salarié, cycle approuv�
   await d.getByLabel("Compte bancaire").fill("BF042 01001 000123456789 25");
   await d.getByRole("button", { name: "Enregistrer" }).click();
   await expect(page.locator("[data-sonner-toast]").filter({ hasText: "Employé enregistré" }).first()).toBeVisible();
+  // L'annuaire est paginé par 15 (HRP-UI-02) : le nouveau salarié peut être sur une autre page.
+  await page.getByLabel("Rechercher…").fill(nom);
   const ligne = page.locator("tr").filter({ hasText: nom });
   await expect(ligne).toContainText("Finance E2E");
   await expect(ligne).toContainText("CDI");
@@ -201,6 +203,7 @@ test("RH et paie : règles confirmées, référentiels, salarié, cycle approuv�
   obs.etape("ventilation analytique du salarié (V175)");
   await assurerSection(page);
   await page.goto("/hr/employees");
+  await page.getByLabel("Rechercher…").fill(nom);
   await page.locator("tr").filter({ hasText: nom }).filter({ hasText: "Awa" }).getByRole("button", { name: "Modifier" }).click();
   const ventilation = page.getByRole("dialog").getByRole("region", { name: "Ventilation analytique du salarié" });
   const axe = ventilation.getByLabel("E2E Centre budgétaire");

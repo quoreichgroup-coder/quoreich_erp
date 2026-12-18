@@ -51,6 +51,10 @@ export default function HrReporting() {
     () => runs.filter((r) => r.status === "posted" && r.period >= reportFrom && r.period <= reportTo),
     [runs, reportFrom, reportTo],
   );
+  // HRP-UI-04 : le registre ne compte que les cycles comptabilisés ; quand il est vide, on dit pourquoi
+  // (cycles de la période encore en préparation, ou dernier mois comptabilisé hors de la période choisie).
+  const notPostedInRange = runs.filter((r) => r.status !== "posted" && r.status !== "reversed" && r.period >= reportFrom && r.period <= reportTo).length;
+  const lastPosted = runs.filter((r) => r.status === "posted").map((r) => r.period).sort().at(-1) ?? null;
 
   const monthly = useMemo(() => {
     const map = new Map<string, { period: string; label: string; currency: string | null; gross: number; deductions: number; taxes: number; employerCharges: number; net: number; runs: number }>();
@@ -257,7 +261,11 @@ export default function HrReporting() {
             {lr || register.isLoading ? <Skeleton className="h-full w-full" /> : !canViewAmounts ? (
               <p className="h-full flex items-center justify-center text-xs text-muted-foreground">{tr("hr:hr_reporting.les_montants_sont_masques_pour_votre")}</p>
             ) : monthly.length === 0 ? (
-              <p className="h-full flex items-center justify-center text-xs text-muted-foreground">{tr("hr:hr_reporting.aucun_cycle_comptabilise_sur_la_periode")}</p>
+              <div className="h-full flex flex-col items-center justify-center gap-1 px-4 text-center text-xs text-muted-foreground" data-testid="hr-report-empty">
+                <p>{tr("hr:hr_reporting.aucun_cycle_comptabilise_sur_la_periode")}</p>
+                {notPostedInRange > 0 && <p>{tr("hr:hr_reporting.cycles_non_comptabilises", { count: notPostedInRange })}</p>}
+                {lastPosted && <p>{tr("hr:hr_reporting.dernier_mois_comptabilise", { period: lastPosted })}</p>}
+              </div>
             ) : !chartComparable ? (
               <p className="h-full flex items-center justify-center text-xs text-muted-foreground">{tr("hr:hr_reporting.devises_mixtes_ou_historiques_inconnus_u")}</p>
             ) : (

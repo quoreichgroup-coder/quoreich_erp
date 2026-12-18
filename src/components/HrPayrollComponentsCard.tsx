@@ -33,7 +33,7 @@ const METHODS: [Method, string][] = lazyValue(() => [
   ["scale", tr("hr:hr_payroll_components_card.bareme_par_tranches")], ["formula", tr("hr:hr_payroll_components_card.formule")],
 ]);
 const usesAmount = (m: Method) => m === "fixed" || m === "percent_base" || m === "quantity_rate";
-const amountLabel = (m: Method) => (m === "percent_base" ? tr("hr:hr_payroll_components_card.taux") : m === "quantity_rate" ? tr("hr:hr_payroll_components_card.taux_unitaire_prix_d_une_unite") : tr("hr:hr_payroll_components_card.montant"));
+const amountLabel = (m: Method) => (m === "percent_base" ? tr("hr:hr_payroll_components_card.taux_en_pourcentage") : m === "quantity_rate" ? tr("hr:hr_payroll_components_card.taux_unitaire_prix_d_une_unite") : tr("hr:hr_payroll_components_card.montant"));
 
 
 
@@ -116,6 +116,8 @@ export function HrPayrollComponentsCard() {
       {usesAmount(method) && <Field label={amountLabel(method)} value={String(form.amount)} type="number" disabled={isError} onChange={(v) => set("amount", Number(v))} />}
       {(method === "percent_base" || method === "scale") && <SelectField label={tr("hr:hr_payroll_components_card.base_de_calcul")} value={form.base_code ?? ""} disabled={isError}
         onChange={(v) => set("base_code", v || null)} options={[["", tr("hr:hr_payroll_components_card.salaire_de_base")], ...bases.filter((b) => b.active).map((b) => [b.code, `${b.label} (${b.code})`] as [string, string])]} />}
+      {/* HRP-UI-01 : la quantité n'est pas saisie sur la rubrique ; elle vient de la paie du mois. */}
+      {method === "quantity_rate" && <p className="text-[11px] text-muted-foreground sm:col-span-2 lg:col-span-4">{tr("hr:hr_payroll_components_card.aide_quantite_taux")}</p>}
       <Field label={tr("hr:hr_payroll_components_card.ordre_de_calcul_1_en_premier")} value={String(form.priority ?? 100)} type="number" disabled={isError} onChange={(v) => set("priority", Number(v) || 100)} />
       <Field label={tr("hr:hr_payroll_components_card.plafond_facultatif")} value={form.cap == null ? "" : String(form.cap)} type="number" disabled={isError} onChange={(v) => set("cap", v ? Number(v) : null)} />
       <Field label={tr("hr:hr_payroll_components_card.date_d_effet")} value={form.effective_from} type="date" disabled={isError} onChange={(v) => set("effective_from", v)} />
@@ -138,7 +140,7 @@ export function HrPayrollComponentsCard() {
       {method === "scale" && <div className="space-y-2 sm:col-span-2 lg:col-span-4">
         <div className="flex flex-wrap items-end gap-2">
           <SelectField label={tr("hr:hr_payroll_components_card.resultat_de_la_tranche")} value={form.scale_mode ?? ""} disabled={isError} onChange={(v) => set("scale_mode", (v || null) as Form["scale_mode"])}
-            options={[["", tr("hr:hr_payroll_components_card.choisir")], ["amount", tr("hr:hr_payroll_components_card.montant")], ["percent", "% de la base"]]} />
+            options={[["", tr("hr:hr_payroll_components_card.choisir")], ["amount", tr("hr:hr_payroll_components_card.montant")], ["percent", tr("hr:hr_payroll_components_card.pourcentage_de_la_base")]]} />
           <Button type="button" size="sm" variant="outline" className="h-8 text-xs" onClick={() => set("scale", [...(form.scale ?? []), { up_to: null, value: 0 }])}>{tr("hr:hr_payroll_components_card.ajouter_une_tranche")}</Button>
         </div>
         {(form.scale ?? []).map((row, i) => <div key={i} className="grid max-w-xl grid-cols-1 sm:grid-cols-[1fr_1fr_auto] items-end gap-2">
@@ -150,8 +152,8 @@ export function HrPayrollComponentsCard() {
         </div>)}
       </div>}
 
-      <div className="flex items-center gap-2 pt-5"><Switch id={`${designFieldId}-0`} checked={form.printable} onCheckedChange={(v) => set("printable", v)} disabled={isError} /><Label htmlFor={`${designFieldId}-0`} className="text-xs">{tr("hr:hr_payroll_components_card.afficher_sur_bulletin")}</Label></div>
-      <div className="flex items-center gap-2 pt-5"><Switch id={`${designFieldId}-1`} checked={form.active} onCheckedChange={(v) => set("active", v)} disabled={isError} /><Label htmlFor={`${designFieldId}-1`} className="text-xs">{tr("hr:hr_payroll_components_card.actif")}</Label></div>
+      <div className="flex items-center gap-2 sm:pt-5"><Switch id={`${designFieldId}-0`} checked={form.printable} onCheckedChange={(v) => set("printable", v)} disabled={isError} /><Label htmlFor={`${designFieldId}-0`} className="text-xs">{tr("hr:hr_payroll_components_card.afficher_sur_bulletin")}</Label></div>
+      <div className="flex items-center gap-2 sm:pt-5"><Switch id={`${designFieldId}-1`} checked={form.active} onCheckedChange={(v) => set("active", v)} disabled={isError} /><Label htmlFor={`${designFieldId}-1`} className="text-xs">{tr("hr:hr_payroll_components_card.actif")}</Label></div>
       <div className="flex items-center gap-2"><Switch id={`${designFieldId}-2`} checked={form.taxable} onCheckedChange={(v) => set("taxable", v)} disabled={isError} /><Label htmlFor={`${designFieldId}-2`} className="text-xs">{tr("hr:hr_payroll_components_card.inclus_dans_la_base_imposable")}</Label></div>
       <div className="flex items-center gap-2"><Switch id={`${designFieldId}-3`} checked={form.subject_employee_social} onCheckedChange={(v) => set("subject_employee_social", v)} disabled={isError} /><Label htmlFor={`${designFieldId}-3`} className="text-xs">{tr("hr:hr_payroll_components_card.soumis_a_cotisation_salariale")}</Label></div>
       <div className="flex items-center gap-2"><Switch id={`${designFieldId}-4`} checked={form.subject_employer_social} onCheckedChange={(v) => set("subject_employer_social", v)} disabled={isError} /><Label htmlFor={`${designFieldId}-4`} className="text-xs">{tr("hr:hr_payroll_components_card.soumis_a_cotisation_employeur")}</Label></div>

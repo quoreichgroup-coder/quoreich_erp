@@ -329,6 +329,9 @@
     "date_de_fin": "End date"
   },
   "hr_payroll_components_card": {
+    "taux_en_pourcentage": "Rate (%)",
+    "aide_quantite_taux": "Amount = quantity × unit rate. The quantity comes from the month's payroll: an approved variable or time carried to payroll (example: 8 hours × 2,000 = 16,000).",
+    "pourcentage_de_la_base": "% of the base",
     "taux": "Rate (%)",
     "taux_unitaire_prix_d_une_unite": "Unit rate (price of one unit)",
     "montant": "Amount",
@@ -429,6 +432,31 @@
     "apres": "After",
     "valeur": "Value"
   },
+  "employee_details": {
+    "titre": "Employee details",
+    "description": "Read-only record. To change it, use « Edit » or a dated movement.",
+    "details": "Details",
+    "voir_les_details_de": "View details of {{first_name}} {{last_name}}",
+    "non_renseigne": "Not provided",
+    "identite": "Identity",
+    "matricule": "Employee ID",
+    "nom": "Name",
+    "email": "Email",
+    "telephone": "Phone",
+    "emploi": "Employment",
+    "poste": "Job title",
+    "departement": "Department",
+    "contrat": "Contract",
+    "embauche": "Hire date",
+    "sortie": "Exit date",
+    "categorie": "Payroll category",
+    "charges_famille": "Dependants",
+    "paie": "Pay",
+    "salaire_base": "Base salary",
+    "devise": "Currency",
+    "mode_reglement": "Payment method",
+    "banque": "Bank details"
+  },
   "payroll_component_lines_dialog": {
     "code": "Code",
     "rubrique": "Pay component",
@@ -466,6 +494,8 @@
     "charges_patronales_information": "Employer charges (information)",
     "brut_v_retenues_v2_impot_v3_2": "Gross {{v}} · Deductions {{v2}} · Tax {{v3}} · Net {{v4}}",
     "bulletin_a_conserver_sans_limitation_de": "Keep this payslip with no time limit.",
+    "mode_de_reglement": "Payment method",
+    "confidentiel": "Confidential document, for the employee and authorised persons only.",
     "l_employeur": "The employer",
     "le_salarie_pour_acquit": "The employee (received)",
     "echec_de_l_export_pdf": "PDF export failed.",
@@ -1507,6 +1537,9 @@
     "en_attente_du_retour": "Awaiting return"
   },
   "hr_reporting": {
+    "cycles_non_comptabilises_one": "{{count}} cycle in this period is not posted yet: the register counts posted cycles only.",
+    "cycles_non_comptabilises_other": "{{count}} cycles in this period are not posted yet: the register counts posted cycles only.",
+    "dernier_mois_comptabilise": "Last posted month: {{period}}. Widen the period to include it.",
     "exporter": "Export",
     "affectation_historique_inconnue": "Unknown historical assignment",
     "non_assigne_au_calcul": "Unassigned at calculation",
@@ -1735,7 +1768,8 @@
     "demandes": "Requests",
     "types_et_parametrage": "Types and setup",
     "jours_feries": "Public holidays",
-    "comptes_libre_service": "Self-service accounts"
+    "comptes_libre_service": "Self-service accounts",
+    "rechercher_matricule_nom_type": "Search (employee ID, name, type)…"
   },
   "hr_transactions": {
     "brouillon": "Draft",

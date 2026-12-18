@@ -2,16 +2,17 @@ import { test, expect, type Page } from "@playwright/test";
 import { identifiants } from "./outils";
 
 /*
- * Présentation adaptative du module RH / Paie : chaque écran et chaque onglet, sur téléphone (390 px), tablette
- * (768 px) et bureau (1280 px). Échoue si la page défile en largeur, si un bouton, un champ, une liste ou un titre
+ * Présentation adaptative du module RH / Paie : chaque écran et chaque onglet, sur téléphone (360 et 390 px), tablette
+ * (768 et 1024 px) et bureau (1280 et 1440 px), largeurs du gel HRP-UI-07. Échoue si la page défile en largeur, si un bouton, un champ, une liste ou un titre
  * sort de l'écran hors d'une zone défilante (tableau), ou si deux commandes se chevauchent. Lecture seule : la
  * société de test garde les données des parcours RH (95, 108-110).
  * RESPONSIVE_ECRANS=hr/time,hr/settings limite les écrans (sans « / » initial : Git Bash réécrit les chemins).
+ * RESPONSIVE_LARGEURS=390,1280 limite les largeurs.
  * RESPONSIVE_AUDIT=1 relève tous les écarts sans échouer (diagnostic).
  */
 test.skip(!identifiants(), "identifiants du compte de test absents");
 
-const LARGEURS = [390, 768, 1280];
+const LARGEURS = process.env.RESPONSIVE_LARGEURS ? process.env.RESPONSIVE_LARGEURS.split(",").map(Number) : [360, 390, 768, 1024, 1280, 1440];
 const ECRANS = process.env.RESPONSIVE_ECRANS ? process.env.RESPONSIVE_ECRANS.split(",").map((e) => `/${e.replace(/^\//, "")}`) : ["/hr", "/hr/transactions", "/hr/payroll", "/hr/time", "/hr/payments", "/hr/employees", "/hr/reporting",
   "/hr/control", "/hr/me", "/hr/settings"];
 
@@ -20,7 +21,7 @@ const DIALOGUES: Record<string, (string | RegExp)[]> = {
   "/hr/transactions": ["Nouveau cycle"],
   "/hr/payroll": ["Nouveau cycle", "Ouvrir"],
   "/hr/employees": ["Nouvel employé", "Importer CSV", "Mise à jour CSV", "Contrats et échéances",
-    /^Mouvements RH de /, /^Rubriques de paie de /],
+    /^Voir les détails de /, /^Mouvements RH de /, /^Rubriques de paie de /],
 };
 
 type Ecart = { type: string; quoi: string };
@@ -85,7 +86,7 @@ async function onglets(page: Page): Promise<string[]> {
 }
 
 test("RH / Paie : aucun débordement ni chevauchement sur téléphone, tablette et bureau", async ({ page }) => {
-  test.setTimeout(20 * 60_000);
+  test.setTimeout(45 * 60_000);
   const releve: string[] = [];
   for (const largeur of LARGEURS) {
     await page.setViewportSize({ width: largeur, height: largeur < 800 ? 900 : 860 });

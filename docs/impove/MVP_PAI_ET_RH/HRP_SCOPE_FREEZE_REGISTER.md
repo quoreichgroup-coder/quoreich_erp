@@ -124,3 +124,18 @@ Ces décisions n'introduisent aucune valeur dans le code : formule, jours par mo
 - **Prêt pour la recette (READY FOR UAT)** : §3 traité, parcours nuage et sur site verts, aucune anomalie bloquante en sécurité, calcul, grand livre ou confidentialité.
 - **Réception** : décision du propriétaire après sa recette (fiche `rh-mvp-reception-metier.md`).
 - **Production** : décision distincte, après saisie des paramètres D-04 à D-06, bulletins témoins et deux cycles réceptionnés (MVP-17).
+
+## 9. Avancement du lot de clôture (18 décembre 2026, branche `module/rh-paie`)
+
+| Élément | État | Preuve |
+|---|---|---|
+| HRP-UI-02 Pagination | **Fait** : demandes, soldes, types, comptes libre-service et annuaire des salariés paginés par 15 ; la recherche porte sur toute la liste et accepte plusieurs mots (« EMP-00012 congé ») | `HrTime.test.tsx`, `Employees.test.tsx` ; parcours 95, 110, 112 |
+| HRP-UI-03 Détails du salarié (D-01) | **Fait** : bouton « Détails » par ligne, vue en lecture seule (identité, emploi, paie) ; salaire, banque et mode de règlement masqués sans `hr.view_sensitive` | `Employees.test.tsx` ; boîte ajoutée au parcours 111 |
+| HRP-UI-04 Rapports | **Expliqué à l'écran** : quand le registre est vide, l'écran dit combien de cycles de la période ne sont pas comptabilisés et donne le dernier mois comptabilisé. Reproduction avec le propriétaire encore à faire | `HrReporting.tsx` |
+| HRP-UI-01 Rubrique | **En partie** : libellé « Taux (%) », aide « quantité × taux », espacement des interrupteurs sur téléphone. Le parcours 111 n'ouvre pas encore le formulaire en mode édition | `HrPayrollComponentsCard.tsx` |
+| HRP-UI-05 Référentiels | **Non commencé** | |
+| HRP-UI-06 Mon espace RH | **Fait** pour demande, approbation et solde : parcours 112 (le second membre rattaché à un salarié envoie sa demande, l'administrateur l'approuve, le solde passe de 5 à 3). Le bulletin n'est pas dans « Mon espace RH » au MVP | parcours 112 |
+| HRP-UI-07 Responsive | **Fait** pour les largeurs : 360, 390, 768, 1 024, 1 280 et 1 440 px verts. Clavier et zoom non vérifiés | parcours 111 |
+| Bulletin : mode de règlement, confidentialité (D-02) | **Fait** : mode de règlement de la fiche (« non renseigné » sans droit bancaire), mention de confidentialité | `PayrollComponentLinesDialog.test.tsx` |
+| Bulletin : logo employeur (D-02), pagination X/Y, référence et version | **Bloqué** : aucune société ne stocke de logo (il faut une migration, un stockage et l'envoi du fichier) et ces zones sont dans le moteur partagé `document-pdf.ts`, commun à toutes les pièces | décision du propriétaire attendue |
+| Parcours sur site | **Non exécutés** : aucune pile locale au niveau des migrations RH (V326, V329) avec la société de test | |
