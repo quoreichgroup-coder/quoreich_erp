@@ -374,3 +374,15 @@ déduit du code ; masque figé dès le premier usage ; plusieurs structures poss
    de garde portent le même code.
 4. **Écrans** : Paramètres → Numérotation des pièces gagne « Structures de codification » (masque, niveaux, aperçu) ;
    Maintenance → Données de base : choix de la structure, aide au code et poste supérieur proposé.
+
+### État du lot CODIF-2 (18/12/2026) — livré sur `module/stocks-recette`, non déployé
+
+| Élément | Preuve |
+|---|---|
+| V341 + jumeau `20261219110000` : `code_structures`, contrôle du masque, poste supérieur déduit, gel du masque, structure par défaut, `eam_save_location` accepte `structure_id`, numéros d'équipement `EQ-######` | `StructuresDeCodificationIT` 3/3, `SchemaMigrationIT` 7/7, `IsolationSocietesIT` 4/4, `MaintenanceCorrectiveIT` 5/5, `InventoryEquipmentDatabaseIT` 8/8 |
+| API `GET/POST/PUT /api/v1/numbering/structures` | `NumberingApiIT` 2/2, `OpenApiContractIT` 4/4 |
+| Écrans : structures (Paramètres, fr / en), saisie guidée des postes techniques (Maintenance) | `code-structures.test.ts` 6/6, parcours sur site `121-structures-de-codification` (et 120) 4/4 |
+
+Restent : type d'objet `warehouse_bin` (avec STK-EMP), écran listant les postes « hors structure » pour une reprise
+contrôlée (renommage avec motif), numérotation des équipements par classe (une série par classe, comme SAP par
+catégorie d'équipement) si le propriétaire le souhaite.
