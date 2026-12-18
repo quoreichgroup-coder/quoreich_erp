@@ -458,6 +458,7 @@
     "banque": "Coordonnées bancaires"
   },
   "payroll_component_lines_dialog": {
+    "reference_bulletin": "Référence du bulletin",
     "code": "Code",
     "rubrique": "Rubrique",
     "nature": "Nature",

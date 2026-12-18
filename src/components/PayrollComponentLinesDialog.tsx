@@ -48,6 +48,8 @@ export function PayrollComponentLinesDialog({ runId, run, employee, open, onOpen
     company.data?.rccm ? tr("hr:payroll_component_lines_dialog.rccm_rccm", { rccm: company.data.rccm }) : null,
     company.data?.tax_id ? tr("hr:payroll_component_lines_dialog.n_fiscal_tax_id", { tax_id: company.data.tax_id }) : null].filter(Boolean).join(" · ");
   const K = "hr:payroll_component_lines_dialog";
+  // Référence imprimée : période, matricule et cycle (le cycle distingue un bulletin de régularisation du même mois).
+  const reference = `BUL-${run.period}-${employee?.matricule || "?"}-${runId.slice(0, 8).toUpperCase()}`;
   const paymentMethod = employee?.paymentMethod ? paymentMethodLabel(employee.paymentMethod) : tr(`${K}.non_renseigne`);
   const money = (value: number) => `${formatNumber(value, { maximumFractionDigits: 2 })} ${currency}`;
   const summary = employee ? tr("hr:payroll_component_lines_dialog.brut_v_retenues_v2_impot_v3", { v: money(employee.gross), v2: money(employee.deductions), v3: money(employee.taxes), v4: money(employee.net), v5: money(employee.employerCharges) }) : "";
@@ -79,7 +81,7 @@ export function PayrollComponentLinesDialog({ runId, run, employee, open, onOpen
     header: [[tr("hr:payroll_component_lines_dialog.salarie"), employee?.name ?? "—"], [tr("hr:payroll_component_lines_dialog.matricule"), employee?.matricule || tr("hr:payroll_component_lines_dialog.non_renseigne")],
       [tr("hr:payroll_component_lines_dialog.emploi"), employee?.jobTitle || tr("hr:payroll_component_lines_dialog.non_renseigne")], [tr("hr:payroll_component_lines_dialog.service"), employee?.department || tr("hr:payroll_component_lines_dialog.non_renseigne")],
       [tr("hr:payroll_component_lines_dialog.date_d_entree"), employee?.hireDate ? dateFr(employee.hireDate) : tr("hr:payroll_component_lines_dialog.non_renseignee")],
-      [tr("hr:payroll_component_lines_dialog.periode"), run.period], [tr("hr:payroll_component_lines_dialog.date_de_paiement"), dateFr(run.pay_date)], [tr("hr:payroll_component_lines_dialog.devise"), currency], [tr(`${K}.mode_de_reglement`), paymentMethod]],
+      [tr("hr:payroll_component_lines_dialog.periode"), run.period], [tr("hr:payroll_component_lines_dialog.date_de_paiement"), dateFr(run.pay_date)], [tr("hr:payroll_component_lines_dialog.devise"), currency], [tr(`${K}.mode_de_reglement`), paymentMethod], [tr(`${K}.reference_bulletin`), reference]],
     columns: [{ label: tr("hr:payroll_component_lines_dialog.rubrique") }, { label: tr("hr:payroll_component_lines_dialog.libelle") }, { label: tr("hr:payroll_component_lines_dialog.nature") }, { label: tr("hr:payroll_component_lines_dialog.base"), align: "right" }, { label: tr("hr:payroll_component_lines_dialog.taux"), align: "right" }, { label: tr("hr:payroll_component_lines_dialog.montant"), align: "right" }],
     rows: rows.map((r) => [r.code, r.label, r.type, r.base === "" ? "" : formatNumber(Number(r.base), { maximumFractionDigits: 2 }),
       r.rate == null ? "" : `${formatNumber(Number(r.rate), { maximumFractionDigits: 4 })}`, formatNumber(Number(r.amount), { maximumFractionDigits: 2 })]),

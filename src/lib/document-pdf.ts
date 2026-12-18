@@ -30,6 +30,8 @@ export interface CompanyIdentity {
   tax_regime?: string | null;
   tax_office?: string | null;
   bank_details?: string | null;
+  /** Logo PNG ou JPEG en URL « data: » (V331), imprimé en tête de la première page. */
+  logo?: string | null;
 }
 
 export interface DocumentPdf {

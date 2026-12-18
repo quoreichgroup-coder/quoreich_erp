@@ -4,12 +4,14 @@ import * as documents from "@/lib/document-pdf";
 import type { DocumentPdf } from "@/lib/document-pdf";
 
 type TextRecord = { page: number; text: string; x: number; y: number; bottom: number; left: number; right: number };
-const rendered = vi.hoisted(() => ({ documents: [] as { pdf: jsPDF; text: TextRecord[]; saves: number }[] }));
+const rendered = vi.hoisted(() => ({ documents: [] as { pdf: jsPDF; text: TextRecord[]; saves: number; images: unknown[][] }[] }));
 vi.mock("jspdf", async importOriginal => {
   const actual = await importOriginal<typeof import("jspdf")>();
   function PDF(...args: ConstructorParameters<typeof actual.jsPDF>) {
     const pdf = new actual.jsPDF(...args);
-    const result = { pdf, text: [] as TextRecord[], saves: 0 };
+    const result = { pdf, text: [] as TextRecord[], saves: 0, images: [] as unknown[][] };
+    const addImage = pdf.addImage.bind(pdf);
+    pdf.addImage = ((...args: unknown[]) => { result.images.push(args); return (addImage as (...a: unknown[]) => jsPDF)(...args); }) as typeof pdf.addImage;
     const text = pdf.text.bind(pdf);
     pdf.text = ((...args: Parameters<typeof pdf.text>) => {
       const [content, x, y, options] = args;
@@ -93,5 +95,27 @@ describe("mise en page des documents réels", () => {
       expect(result.text.some(record => record.page === page && record.y < 90 && record.text.includes("FAC-TEST-0001")), `Référence en tête p${page}`).toBe(true);
     }
     expect(result.saves).toBe(1);
+  });
+
+  // V331 : logo PNG 1 × 1 pixel, imprimé en tête, l'identité passe dessous ; une image illisible n'empêche pas l'édition.
+  const LOGO = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+  it("imprime le logo de la société au-dessus de son identité", async () => {
+    const source = fixture("portrait");
+    source.company = { ...source.company!, logo: LOGO };
+    await documents.createDocumentPDFBlob(source);
+    const result = rendered.documents[0];
+    expect(result.images).toHaveLength(1);
+    const [, , x, y, , height] = result.images[0] as [string, string, number, number, number, number];
+    expect(x).toBe(40);
+    const name = result.text.find(record => record.page === 1 && record.text.includes("Société de distribution"));
+    expect(name!.y).toBeGreaterThan(y + height);
+  });
+
+  it("édite la pièce sans logo quand l'image est illisible", async () => {
+    const source = fixture("portrait");
+    source.company = { ...source.company!, logo: "data:image/png;base64,AAAA" };
+    const blob = await documents.createDocumentPDFBlob(source);
+    expect(blob.type).toBe("application/pdf");
+    expect(rendered.documents[0].images).toHaveLength(0);
   });
 });

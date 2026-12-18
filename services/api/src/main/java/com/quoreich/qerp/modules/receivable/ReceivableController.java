@@ -266,7 +266,7 @@ public class ReceivableController {
   @GetMapping("/api/v1/company/identity")
   @Operation(operationId = "getCompanyIdentity", summary = "Identité légale de la société (en-tête des documents)")
   public JsonNode identity() {
-    return sql.one("SELECT name, legal_name, address, phone, email, rccm, tax_id, tax_regime, tax_office, bank_details FROM public.tenants"
+    return sql.one("SELECT name, legal_name, address, phone, email, rccm, tax_id, tax_regime, tax_office, bank_details, logo FROM public.tenants"
         + " WHERE id = public.get_user_tenant_id(auth.uid())");
   }
 
