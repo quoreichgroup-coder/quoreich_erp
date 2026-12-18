@@ -89,7 +89,9 @@ export function useUpdateItem() {
 /* ============================================================
  * Warehouses
  * ============================================================ */
-export type InventoryWarehouse = { id: string; code: string; name: string; is_default: boolean; status: string; address: string | null; kind: string; purpose: "stock" | "equipment_custody"; country: string | null };
+export type InventoryWarehouse = { id: string; code: string; name: string; is_default: boolean; status: string; address: string | null; kind: string; purpose: "stock" | "equipment_custody"; country: string | null;
+  /** V342 : dépôt géré par emplacement et sa zone de réception. */
+  bin_managed?: boolean; receiving_bin_id?: string | null };
 type WarehouseWrite = Partial<Omit<InventoryWarehouse, "id">>;
 export function useWarehouses() {
   return useInventoryRows<InventoryWarehouse>({

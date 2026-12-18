@@ -166,7 +166,8 @@
       "unit": "Respectez la casse du code et du symbole, par exemple mW et MW.",
       "category": "Les valeurs proposées peuvent être appliquées depuis la fiche article.",
       "series": "Le serveur attribue le numéro à l’enregistrement de l’article."
-    }
+    },
+    "bins": "Emplacements"
   },
   "equipment": {
     "reload": "Recharger la fiche",
@@ -457,5 +458,60 @@
     "origins": "Écritures d’origine du regroupement",
     "originsError": "Impossible de lire les écritures d’origine.",
     "originReversed": "Cette écriture d’origine a été contre-passée. Son détail reste conservé."
+  },
+  "inventoryBins": {
+    "intro": "Un dépôt géré par emplacement suit son stock emplacement par emplacement. Sans emplacement choisi, une entrée va dans l'emplacement fixe de l'article, sinon dans la zone de réception ; une sortie prend d'abord l'emplacement fixe, puis le stock entré le plus tôt.",
+    "warehouse": "Dépôt",
+    "chooseWarehouse": "Choisir un dépôt",
+    "management": "Gestion par emplacement",
+    "managedYes": "Ce dépôt est géré par emplacement.",
+    "managedNo": "Ce dépôt n'est pas géré par emplacement : son stock est suivi au niveau du dépôt.",
+    "receivingBin": "Zone de réception",
+    "chooseBin": "Choisir un emplacement",
+    "managedSwitch": "Géré par emplacement",
+    "saveReceiving": "Enregistrer la zone de réception",
+    "r3": "Au passage en gestion par emplacement, tout le stock du dépôt est placé dans la zone de réception, à ranger ensuite par transferts.",
+    "bins": "Emplacements",
+    "generate": "Générer des emplacements",
+    "prefix": "Préfixe",
+    "aisleFrom": "Allée de",
+    "aisleTo": "Allée à",
+    "levelFrom": "Niveau de",
+    "levelTo": "Niveau à",
+    "type": "Type",
+    "types": {
+      "receiving": "Réception",
+      "storage": "Stockage",
+      "picking": "Préparation",
+      "quarantine": "Quarantaine"
+    },
+    "issues": {
+      "range": "Plages invalides : la fin doit être supérieure ou égale au début.",
+      "tooMany": "Entre 1 et 500 emplacements par génération.",
+      "code": "Codes invalides : lettres majuscules, chiffres et séparateurs - . / _ ; le premier caractère est une lettre ou un chiffre."
+    },
+    "preview": "{{count}} emplacements, de {{first}} à {{last}}.",
+    "create": "Créer {{count}} emplacements",
+    "created": "{{count}} emplacements créés",
+    "noBins": "Aucun emplacement dans ce dépôt.",
+    "inactive": "inactif",
+    "stock": "Stock par emplacement",
+    "noStock": "Aucun stock dans les emplacements.",
+    "bin": "Emplacement",
+    "item": "Article",
+    "quantity": "Quantité",
+    "fixedBin": "Emplacement fixe",
+    "fixedTitle": "Emplacement fixe d'un article",
+    "chooseItem": "Choisir un article",
+    "noFixedBin": "Aucun (retirer)",
+    "saveFixed": "Enregistrer",
+    "fixedSaved": "Emplacement fixe enregistré",
+    "transferTitle": "Transfert entre emplacements",
+    "from": "De",
+    "to": "Vers",
+    "reason": "Motif",
+    "transfer": "Transférer",
+    "transferred": "Transfert {{number}} enregistré",
+    "rightRequired": "Droit « Mouvements de stock » requis."
   }
 }

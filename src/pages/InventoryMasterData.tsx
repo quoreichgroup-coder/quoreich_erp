@@ -19,6 +19,7 @@ import { CatalogueReadState } from "@/components/inventory-catalog/CatalogueCont
 import { CatalogueDetail } from "@/components/inventory-catalog/CatalogueDetail";
 import { decimalValue, ItemCatalogueForm } from "@/components/inventory-catalog/ItemCatalogueForm";
 import { WarehouseCatalogueForm } from "@/components/inventory-catalog/WarehouseCatalogueForm";
+import { WarehouseBinsPanel } from "@/components/WarehouseBinsPanel";
 import { useInventoryItemCatalog, useWarehouses, type InventoryCatalogueItem, type InventoryWarehouse } from "@/hooks/use-inventory-data";
 import { useInventoryCatalogue } from "@/hooks/use-inventory-catalog";
 import { useMyAccess } from "@/hooks/use-my-access";
@@ -222,6 +223,7 @@ function InventoryMasterDataContent({ allowLink, pending, error, retry }: {
         <TabsTrigger value="items"><Package className="mr-1 size-4" aria-hidden />{t("items")} ({items.length})</TabsTrigger>
         <TabsTrigger value="warehouses"><Warehouse className="mr-1 size-4" aria-hidden />{t("depots")} ({warehouses.length})</TabsTrigger>
         <TabsTrigger value="replenishment">{t("replenishment")}</TabsTrigger>
+        <TabsTrigger value="bins">{t("bins")}</TabsTrigger>
       </TabsList>
       <TabsContent value="items" ref={itemSection}>
         <CatalogueReadState pending={itemsQuery.isPending} error={itemsQuery.error} onRetry={() => void itemsQuery.refetch()} />
@@ -302,6 +304,7 @@ function InventoryMasterDataContent({ allowLink, pending, error, retry }: {
         </CardContent></Card>
       </TabsContent>
       <TabsContent value="replenishment"><Card><CardContent className="p-4"><ReplenishmentRulesPanel /></CardContent></Card></TabsContent>
+      <TabsContent value="bins"><Card><CardContent className="p-4"><WarehouseBinsPanel /></CardContent></Card></TabsContent>
     </Tabs>
     {relevantDetail && <CatalogueDetail items={items} navigate={setDetail} detail={relevantDetail} item={item} warehouse={warehouse} catalogue={catalogue}
       warehouses={warehouses} pending={detailQuery.isPending} error={detailQuery.error} currency={currency} onRetry={() => void detailQuery.refetch()}

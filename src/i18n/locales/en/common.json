@@ -166,7 +166,8 @@
       "unit": "Codes and symbols are case-sensitive, for example mW and MW.",
       "category": "You can apply these defaults from the item form.",
       "series": "The server assigns the number when the item is saved."
-    }
+    },
+    "bins": "Bins"
   },
   "equipment": {
     "reload": "Reload equipment record",
@@ -457,5 +458,60 @@
     "origins": "Original entries in this consolidation",
     "originsError": "Unable to read the original entries.",
     "originReversed": "This original entry has been reversed. Its detail is retained."
+  },
+  "inventoryBins": {
+    "intro": "A bin-managed warehouse tracks its stock bin by bin. With no bin chosen, a receipt goes to the item's fixed bin, otherwise to the receiving area; an issue takes the fixed bin first, then the stock that came in first.",
+    "warehouse": "Warehouse",
+    "chooseWarehouse": "Choose a warehouse",
+    "management": "Bin management",
+    "managedYes": "This warehouse is bin-managed.",
+    "managedNo": "This warehouse is not bin-managed: its stock is tracked at warehouse level.",
+    "receivingBin": "Receiving area",
+    "chooseBin": "Choose a bin",
+    "managedSwitch": "Bin-managed",
+    "saveReceiving": "Save the receiving area",
+    "r3": "When bin management is switched on, all the warehouse's stock is placed in the receiving area, to be put away by transfers.",
+    "bins": "Bins",
+    "generate": "Generate bins",
+    "prefix": "Prefix",
+    "aisleFrom": "Aisle from",
+    "aisleTo": "Aisle to",
+    "levelFrom": "Level from",
+    "levelTo": "Level to",
+    "type": "Type",
+    "types": {
+      "receiving": "Receiving",
+      "storage": "Storage",
+      "picking": "Picking",
+      "quarantine": "Quarantine"
+    },
+    "issues": {
+      "range": "Invalid ranges: the end must be greater than or equal to the start.",
+      "tooMany": "Between 1 and 500 bins per generation.",
+      "code": "Invalid codes: capital letters, digits and separators - . / _ ; the first character is a letter or a digit."
+    },
+    "preview": "{{count}} bins, from {{first}} to {{last}}.",
+    "create": "Create {{count}} bins",
+    "created": "{{count}} bins created",
+    "noBins": "No bin in this warehouse.",
+    "inactive": "inactive",
+    "stock": "Stock by bin",
+    "noStock": "No stock in the bins.",
+    "bin": "Bin",
+    "item": "Item",
+    "quantity": "Quantity",
+    "fixedBin": "Fixed bin",
+    "fixedTitle": "Fixed bin of an item",
+    "chooseItem": "Choose an item",
+    "noFixedBin": "None (remove)",
+    "saveFixed": "Save",
+    "fixedSaved": "Fixed bin saved",
+    "transferTitle": "Transfer between bins",
+    "from": "From",
+    "to": "To",
+    "reason": "Reason",
+    "transfer": "Transfer",
+    "transferred": "Transfer {{number}} saved",
+    "rightRequired": "The “Stock movements” permission is required."
   }
 }
