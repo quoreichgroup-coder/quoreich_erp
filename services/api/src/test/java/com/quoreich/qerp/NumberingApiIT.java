@@ -58,7 +58,7 @@ class NumberingApiIT {
   private JsonNode transfert(String user) throws Exception {
     JsonNode liste = json.readTree(mvc.perform(get("/api/v1/numbering/series").with(as(user)))
         .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
-    assertThat(liste.size()).as("un élément par type du catalogue").isEqualTo(19);
+    assertThat(liste.size()).as("un élément par type du catalogue").isEqualTo(20);
     return liste.valueStream().filter(s -> "stock_transfer".equals(s.get("doc_type").asString())).findFirst().orElseThrow();
   }
 

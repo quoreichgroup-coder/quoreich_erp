@@ -39,7 +39,8 @@ public class InventoryController {
   static final Set<String> ITEM = Set.of("code", "name", "category", "unit", "unit_cost", "selling_price", "reorder_level", "status", "valuation_method", "item_type",
       "default_warehouse_id", "safety_stock", "max_stock", "abc_class", "account_set_id", "category_id", "unit_id", "series_id",
       "external_id", "sales_price_currency", "procurement_mode", "usage_tags");
-  static final Set<String> WAREHOUSE = Set.of("code", "name", "address", "is_default", "status", "kind", "purpose", "country");
+  static final Set<String> WAREHOUSE = Set.of("code", "name", "address", "is_default", "status", "kind", "purpose", "country",
+      "bin_managed", "receiving_bin_id");
   static final Set<String> SETTINGS = Set.of("valuation_method", "negative_stock_allowed", "auto_je_on_movement", "low_stock_alerts_enabled",
       "adjustment_reason_required", "campaign_tolerance_percent", "campaign_tolerance_value", "default_warehouse_id", "campaign_item_scope",
       "campaign_document_prefix", "campaign_document_width", "updated_at");
@@ -115,7 +116,8 @@ public class InventoryController {
   @GetMapping("/warehouses")
   @Operation(operationId = "listWarehouses", summary = "Entrepôts")
   public JsonNode warehouses() {
-    return sql.list("SELECT id, code, name, is_default, status, address, kind, purpose, country FROM public.warehouses ORDER BY code, id");
+    return sql.list("SELECT id, code, name, is_default, status, address, kind, purpose, country, bin_managed, receiving_bin_id"
+        + " FROM public.warehouses ORDER BY code, id");
   }
 
   @PostMapping("/warehouses")

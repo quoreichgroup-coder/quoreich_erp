@@ -427,3 +427,7 @@ connaît d'emplacement ; `item_locations.bin_location` est un texte que rien n'u
 
 Recommandation : R1 (b), R2 (a), R3 première option — le comportement le plus proche de SAP sans bloquer les
 saisies existantes.
+
+**Décisions du propriétaire (18/12/2026)** : R1 (b) emplacement fixe de l'article, sinon zone de réception ;
+R2 (a) prélèvement automatique, emplacement fixe d'abord puis FIFO des entrées ; R3 tout le stock existant va dans
+l'emplacement de réception lors du passage en « géré par emplacement ».

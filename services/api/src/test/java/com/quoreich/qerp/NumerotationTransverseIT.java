@@ -58,7 +58,7 @@ class NumerotationTransverseIT {
       assertThat(asUser(LECTEUR, "SELECT count(*)::text FROM ar_numbering_series WHERE doc_type = 'eam_work_order'"))
           .as("le registre ne dépend plus du module Comptes clients").isEqualTo("1");
       assertThat(asUser(LECTEUR, "SELECT count(*)::text FROM numbering_document_types WHERE module = 'Inventory'"))
-          .as("catalogue lisible par tout membre (transfert, ajustement, équipement)").isEqualTo("3");
+          .as("catalogue lisible par tout membre (transfert, ajustement, équipement, transfert entre emplacements)").isEqualTo("4");
       assertThat(asUser(LECTEUR, "WITH u AS (UPDATE ar_numbering_series SET prefix = 'X-' WHERE tenant_id = '" + A
               + "' RETURNING 1) SELECT count(*)::text FROM u"))
           .as("lecteur : aucune modification").isEqualTo("0");
@@ -67,7 +67,7 @@ class NumerotationTransverseIT {
           .as("administrateur (numbering.settings) : modification sans le module AR").isEqualTo("1");
       assertThat(asUser(LECTEUR, "SELECT count(*)::text || ' ' || bool_or(doc_type = 'stock_transfer' AND prefix = 'BT-')::text"
               + " FROM numbering_registry"))
-          .as("la vue du registre montre chaque type du catalogue, configuré ou non").isEqualTo("19 true");
+          .as("la vue du registre montre chaque type du catalogue, configuré ou non").isEqualTo("20 true");
       assertThatThrownBy(() -> asUser(ADMIN, "UPDATE ar_numbering_series SET reset_frequency = 'monthly' WHERE tenant_id = '" + A
               + "' AND doc_type = 'eam_work_order' RETURNING id::text"))
           .as("remise à zéro mensuelle sans mois dans le format : doublons évités").hasMessageContaining("ar_numbering_series_month_in_format");
