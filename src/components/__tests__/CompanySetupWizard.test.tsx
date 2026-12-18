@@ -56,6 +56,26 @@ describe("CompanySetupWizard", () => {
     expect(await screen.findByRole("heading", { name: "Préférences régionales" })).toBeInTheDocument();
   });
 
+  it("uploads the company logo from the profile step and saves it with the identity", async () => {
+    render(<CompanySetupWizard setup={state()} />);
+    fireEvent.change(screen.getByLabelText(/Raison sociale/), { target: { value: "Société Test" } });
+    fireEvent.change(screen.getByLabelText(/^Adresse/), { target: { value: "Ouagadougou" } });
+    const png = new File([new Uint8Array([137, 80, 78, 71])], "logo.png", { type: "image/png" });
+    fireEvent.change(screen.getByLabelText(/^Logo \(PNG ou JPEG/), { target: { files: [png] } });
+    expect(await screen.findByRole("img", { name: "Logo de la société" })).toHaveAttribute("src", expect.stringMatching(/^data:image\/png;base64,/));
+    fireEvent.click(screen.getByRole("button", { name: "Enregistrer et continuer" }));
+    await waitFor(() => expect(mocks.save).toHaveBeenCalledOnce());
+    expect(mocks.save.mock.calls[0][0].values.logo).toMatch(/^data:image\/png;base64,/);
+  });
+
+  it("refuses a logo that is not a PNG or JPEG image", async () => {
+    render(<CompanySetupWizard setup={state()} />);
+    const svg = new File(["<svg/>"], "logo.svg", { type: "image/svg+xml" });
+    fireEvent.change(screen.getByLabelText(/^Logo \(PNG ou JPEG/), { target: { files: [svg] } });
+    await waitFor(() => expect(screen.getByText("Aucun logo")).toBeInTheDocument());
+    expect(screen.queryByRole("img", { name: "Logo de la société" })).not.toBeInTheDocument();
+  });
+
   it("keeps unsaved fields when a background refresh changes saved values", () => {
     const initial = state();
     const view = render(<CompanySetupWizard setup={initial} />);

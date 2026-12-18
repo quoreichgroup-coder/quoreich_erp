@@ -15,6 +15,7 @@ import { useCompleteCompanySetup, useSaveCompanySetupStep, type CompanySetup, ty
 import { useLanguageContext } from "@/hooks/use-language";
 import { isSupportedLanguage } from "@/i18n";
 import { isSupportedLocale, validTimeZone } from "@/lib/locale-format";
+import { CompanyLogoField } from "@/components/CompanyLogoField";
 
 type SetupDraft = {
   name: string; legal_name: string; address: string; phone: string; email: string; rccm: string;
@@ -58,6 +59,10 @@ export function CompanySetupWizard({ setup, onCreate, onComplete, onBack, creati
   const [savedSetup, setSavedSetup] = useState(setup);
   const [editingSummary, setEditingSummary] = useState(false);
   const [busy, setBusy] = useState(false);
+  // Logo (V331) choisi dans cette session : envoyé avec l'étape 2 seulement s'il a changé ; sinon le logo
+  // déjà enregistré est conservé (save_company_setup_step part de la ligne tenants complète).
+  const [logo, setLogo] = useState<string | null>(null);
+  const [logoChanged, setLogoChanged] = useState(false);
   const [created, setCreated] = useState(false);
   const [error, setError] = useState("");
   const lock = useRef(false);
@@ -144,14 +149,18 @@ export function CompanySetupWizard({ setup, onCreate, onComplete, onBack, creati
       }
       let payload: Record<string, unknown>;
       if (step === 1) payload = { name: values.name.trim() };
-      else if (step === 2) payload = Object.fromEntries(
-        ["legal_name", "address", "phone", "email", "rccm", "tax_id", "bank_details"].map(key => [key, String(values[key as keyof SetupDraft]).trim()]),
-      );
+      else if (step === 2) payload = {
+        ...Object.fromEntries(
+          ["legal_name", "address", "phone", "email", "rccm", "tax_id", "bank_details"].map(key => [key, String(values[key as keyof SetupDraft]).trim()]),
+        ),
+        ...(logoChanged ? { logo: logo ?? "" } : {}),
+      };
       else payload = {
         currency: values.currency, language: values.language, locale: values.locale,
         timezone: values.timezone.trim(), languages: values.languages,
       };
       const saved = await save.mutateAsync({ step, values: payload });
+      if (step === 2) setLogoChanged(false);
       const savedValues = draftFrom(saved);
       if (step === 3 && savedValues.languages.length === 0) savedValues.languages = languageChoices.map(language => language.code);
       const committedFields: (keyof SetupDraft)[] = step === 1 ? ["name"] : step === 2
@@ -237,6 +246,7 @@ export function CompanySetupWizard({ setup, onCreate, onComplete, onBack, creati
               <p className="text-sm text-muted-foreground">{t("company_name", { name: setup?.company.name })}</p>
               <div className="grid gap-4 sm:grid-cols-2">{field("legal_name", { required: true })}{field("address", { required: true })}{field("phone")}{field("email")}{field("rccm")}{field("tax_id")}</div>
               {field("bank_details", { multiline: true })}
+              <CompanyLogoField value={logo} disabled={pending} onChange={(v) => { setLogo(v); setLogoChanged(true); }} />
               <p className="text-sm text-muted-foreground">{t("optional_details")}</p>
             </>}
             {step === 3 && <>

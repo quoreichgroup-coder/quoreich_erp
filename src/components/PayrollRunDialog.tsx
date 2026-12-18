@@ -40,7 +40,7 @@ import {
   type PayrollRun,
   type PayrollLine,
 } from "@/hooks/use-hr-data";
-import { useMyHrRoles } from "@/hooks/use-hr-data";
+import { useMyHrRoles, useEmployees } from "@/hooks/use-hr-data";
 import { actionTooltip, canDo, maskAmount } from "@/lib/hr-roles";
 import { usePayrollPosting } from "@/hooks/use-payroll-posting";
 import { exportToCSV } from "@/lib/csv-export";
@@ -103,6 +103,9 @@ export function PayrollRunDialog({
   const hrReferences = useHrMovementReferences(true);
   const jobTitleLabel = (code: string | null | undefined) =>
     code ? (hrReferences.data ?? []).find((r) => r.kind === "job_title" && r.code === code)?.label ?? code : null;
+  // Mode de règlement imprimé sur le bulletin (V173) : celui de la fiche salarié, masqué sans le droit bancaire.
+  const employees = useEmployees();
+  const paymentMethodOf = (employeeId: string) => employees.data?.find((e) => e.id === employeeId)?.payment_method ?? null;
   const generate = useGeneratePayrollLines();
   const approve = useApprovePayrollRun();
   const precheck = usePrecheckPayrollRun();
@@ -148,6 +151,7 @@ export function PayrollRunDialog({
   const [componentEmployee, setComponentEmployee] = useState<{
     id: string; name: string; gross: number; deductions: number; taxes: number; net: number; employerCharges: number;
     matricule: string | null; jobTitle: string | null; department: string | null; hireDate: string | null;
+    paymentMethod: string | null;
   } | null>(null);
   const componentDetailTrigger = useRef<HTMLButtonElement>(null);
 
@@ -439,7 +443,7 @@ export function PayrollRunDialog({
                         <TableCell className="px-3 py-1.5 text-right font-mono">{maskAmount(perms, +l.taxes)}</TableCell>
                         <TableCell className="px-3 py-1.5 text-right font-mono font-semibold">{maskAmount(perms, +l.net)}</TableCell>
                         <TableCell className="px-3 py-1.5 text-right font-mono">{maskAmount(perms, +l.employer_charges)}</TableCell>
-                        {perms.canViewSensitive && <TableCell className="px-3 py-1.5"><Button size="sm" variant="outline" className="h-6 text-[10px]" onClick={(event) => { componentDetailTrigger.current = event.currentTarget; setComponentEmployee({ id: l.employee_id, name: l.employee ? `${l.employee.first_name} ${l.employee.last_name} · ${l.employee.matricule}` : l.employee_id.slice(0, 8), gross: Number(l.gross), deductions: Number(l.deductions), taxes: Number(l.taxes), net: Number(l.net), employerCharges: Number(l.employer_charges), matricule: l.employee?.matricule ?? null, jobTitle: jobTitleLabel(l.employee?.job_title), department: l.department_snapshot ?? null, hireDate: l.employee?.hire_date ?? null }); }}>{tr("hr:payroll_run_dialog.bulletin")}</Button></TableCell>}
+                        {perms.canViewSensitive && <TableCell className="px-3 py-1.5"><Button size="sm" variant="outline" className="h-6 text-[10px]" onClick={(event) => { componentDetailTrigger.current = event.currentTarget; setComponentEmployee({ id: l.employee_id, name: l.employee ? `${l.employee.first_name} ${l.employee.last_name} · ${l.employee.matricule}` : l.employee_id.slice(0, 8), gross: Number(l.gross), deductions: Number(l.deductions), taxes: Number(l.taxes), net: Number(l.net), employerCharges: Number(l.employer_charges), matricule: l.employee?.matricule ?? null, jobTitle: jobTitleLabel(l.employee?.job_title), department: l.department_snapshot ?? null, hireDate: l.employee?.hire_date ?? null, paymentMethod: paymentMethodOf(l.employee_id) }); }}>{tr("hr:payroll_run_dialog.bulletin")}</Button></TableCell>}
                       </TableRow>
                     ))}
                   </TableBody>

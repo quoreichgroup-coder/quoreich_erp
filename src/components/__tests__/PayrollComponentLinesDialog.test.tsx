@@ -83,6 +83,21 @@ describe("bulletin individuel", () => {
     expect(header).toContainEqual(["Date d'entrée", "15/03/2021"]);
     expect(header).toContainEqual(["Date de paiement", "30/11/2026"]);
   });
+  it("D-02 : imprime le mode de règlement et la mention de confidentialité", async () => {
+    show(true, { ...identity, paymentMethod: "mobile_money" } as typeof identity);
+    fireEvent.click(screen.getByRole("button", { name: "PDF" }));
+    await waitFor(() => expect(mocks.doc).toHaveBeenCalledTimes(1));
+    const doc = mocks.doc.mock.calls[0][1];
+    expect(doc.header).toContainEqual(["Mode de règlement", "Mobile money"]);
+    expect(doc.notes).toContain("Document confidentiel");
+    expect(doc.header).toContainEqual(["Référence du bulletin", "BUL-2026-11-MAT-42-RUN-1"]);
+  });
+  it("D-02 : écrit « non renseigné » quand le mode de règlement n'est pas visible", async () => {
+    show();
+    fireEvent.click(screen.getByRole("button", { name: "PDF" }));
+    await waitFor(() => expect(mocks.doc).toHaveBeenCalledTimes(1));
+    expect(mocks.doc.mock.calls[0][1].header).toContainEqual(["Mode de règlement", "non renseigné"]);
+  });
   it("écrit « non renseigné » plutôt que d'omettre une information d'identité absente", async () => {
     show(true, {});
     fireEvent.click(screen.getByRole("button", { name: "PDF" }));

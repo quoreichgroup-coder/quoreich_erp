@@ -17,7 +17,8 @@ async function assurerReference(page: Page, kind: string, code: string, libelle:
   await page.goto("/hr/settings");
   await page.getByRole("tab", { name: "Référentiels et mouvements" }).click();
   await page.waitForLoadState("networkidle");
-  if (await page.getByText(`(${code}) ·`, { exact: false }).count()) return;
+  await page.getByPlaceholder("Rechercher (code, libellé)…").fill(code);
+  if (await page.getByRole("table", { name: "Valeurs des référentiels RH" }).getByRole("cell", { name: code, exact: true }).count()) return;
   await page.getByLabel("Référentiel", { exact: true }).selectOption(kind);
   await page.getByLabel("Code", { exact: true }).fill(code);
   await page.getByLabel("Libellé", { exact: true }).fill(libelle);
@@ -170,6 +171,8 @@ test("RH et paie : règles confirmées, référentiels, salarié, cycle approuv�
   await d.getByLabel("Compte bancaire").fill("BF042 01001 000123456789 25");
   await d.getByRole("button", { name: "Enregistrer" }).click();
   await expect(page.locator("[data-sonner-toast]").filter({ hasText: "Employé enregistré" }).first()).toBeVisible();
+  // L'annuaire est paginé par 15 (HRP-UI-02) : le nouveau salarié peut être sur une autre page.
+  await page.getByLabel("Rechercher…").fill(nom);
   const ligne = page.locator("tr").filter({ hasText: nom });
   await expect(ligne).toContainText("Finance E2E");
   await expect(ligne).toContainText("CDI");
@@ -201,6 +204,7 @@ test("RH et paie : règles confirmées, référentiels, salarié, cycle approuv�
   obs.etape("ventilation analytique du salarié (V175)");
   await assurerSection(page);
   await page.goto("/hr/employees");
+  await page.getByLabel("Rechercher…").fill(nom);
   await page.locator("tr").filter({ hasText: nom }).filter({ hasText: "Awa" }).getByRole("button", { name: "Modifier" }).click();
   const ventilation = page.getByRole("dialog").getByRole("region", { name: "Ventilation analytique du salarié" });
   const axe = ventilation.getByLabel("E2E Centre budgétaire");

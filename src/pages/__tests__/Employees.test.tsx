@@ -79,4 +79,36 @@ describe("Employees page", () => {
     const save = await screen.findByRole("button", { name: "Enregistrer" });
     expect(save).toBeDisabled();
   });
+
+  it("D-01 : ouvre la fiche du salarié en lecture seule depuis la liste", async () => {
+    state.employees = [{ id: "e1", matricule: "EMP-00001", first_name: "Awa", last_name: "Diallo", job_title: null, department: null,
+      email: "awa@exemple.test", phone: null, contract_type: "cdi", hire_date: "2021-03-15", end_date: null, base_salary: 250000,
+      currency: "XOF", bank_account: "BF00 1234", status: "active", payment_method: "cash" }];
+    render(<Employees />);
+    fireEvent.click(screen.getByRole("button", { name: "Voir les détails de Awa Diallo" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog).toHaveTextContent("Détails du salarié");
+    expect(dialog).toHaveTextContent("awa@exemple.test");
+    expect(dialog).toHaveTextContent("CDI");
+    expect(dialog).toHaveTextContent("Espèces");
+    expect(dialog).toHaveTextContent("BF00 1234");
+    expect(dialog).toHaveTextContent("Non renseigné");
+    expect(dialog.querySelector("input, select, textarea")).toBeNull();
+    state.employees = [];
+  });
+
+  it("HRP-UI-02 : pagine l'annuaire par 15 et revient à la première page quand on cherche", () => {
+    state.employees = Array.from({ length: 20 }, (_, i) => ({ id: `e${i}`, matricule: `EMP-${String(i + 1).padStart(5, "0")}`,
+      first_name: `Prénom${i + 1}`, last_name: `Nom${i + 1}`, job_title: null, department: null, contract_type: "cdi",
+      hire_date: "2021-03-15", base_salary: 1, currency: "XOF", bank_account: null, status: "active" }));
+    render(<Employees />);
+    expect(screen.getByText("EMP-00015")).toBeInTheDocument();
+    expect(screen.queryByText("EMP-00016")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Page 2" }));
+    expect(screen.getByText("EMP-00020")).toBeInTheDocument();
+    expect(screen.queryByText("EMP-00001")).toBeNull();
+    fireEvent.change(screen.getByPlaceholderText("Rechercher…"), { target: { value: "Nom1" } });
+    expect(screen.getByText("EMP-00001")).toBeInTheDocument();
+    state.employees = [];
+  });
 });

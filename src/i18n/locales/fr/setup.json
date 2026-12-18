@@ -64,5 +64,17 @@
     "create": "La création de l’entreprise a échoué. Réessayez.",
     "join": "Impossible de rejoindre l’entreprise. Vérifiez le code et réessayez.",
     "references": "Les préférences disponibles n’ont pas pu être chargées. Réessayez."
+  },
+  "logo": {
+    "label": "Logo (PNG ou JPEG, 290 Ko au plus)",
+    "help": "Imprimé en tête de toutes les pièces, bulletins de paie compris. Sans nouveau choix, le logo enregistré est conservé.",
+    "none": "Aucun logo",
+    "alt": "Logo de la société",
+    "remove": "Retirer le logo",
+    "errors": {
+      "format": "Logo refusé : choisissez une image PNG ou JPEG.",
+      "size": "Logo refusé : l’image dépasse 290 Ko.",
+      "read": "Lecture du logo impossible."
+    }
   }
 }
