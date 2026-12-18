@@ -50,7 +50,7 @@ export function ProductionResources({ tenant, readOnly = false }: { tenant: stri
   const source = c.work_centers.find(w => w.id === workCenterId);
   const existing = c.bindings.find(b => b.work_center_id === workCenterId);
   const refresh = <Button variant="outline" disabled={pending || query.isFetching} onClick={() => void query.refetch()}>{t("refresh")}</Button>;
-  return <section className="space-y-4" aria-label={t(readOnly ? "resources.historyTitle" : "resources.title")}>
+  return <section className="min-w-0 space-y-4" aria-label={t(readOnly ? "resources.historyTitle" : "resources.title")}>
     <p className="text-sm text-muted-foreground">{t(readOnly ? "resources.historyIntro" : "resources.intro")}</p>
     {!c.maintenance_active && <p role="alert">{t("resources.maintenanceRequired")}</p>}
     {error && <div role="alert"><p>{error}</p><p>{t("resources.reloadHint")}</p></div>}
@@ -62,11 +62,11 @@ export function ProductionResources({ tenant, readOnly = false }: { tenant: stri
           calendar_version: source.calendar_version, row_version: existing?.row_version ?? 0 });
       }}>
         <div className="grid gap-4 sm:grid-cols-2">
-          <label>{t("resources.source")}<select className="block w-full rounded border bg-background p-2" required disabled={pending || !c.maintenance_active} value={workCenterId}
+          <label className="block min-w-0">{t("resources.source")}<select className="block w-full min-w-0 rounded border bg-background p-2" required disabled={pending || !c.maintenance_active} value={workCenterId}
             onChange={event => { const id = event.target.value; setWorkCenter(id); setSite(c.bindings.find(b => b.work_center_id === id)?.site_id ?? ""); }}>
             <option value="">{t("resources.chooseSource")}</option>{c.work_centers.filter(w => w.active).map(w =>
               <option key={w.id} value={w.id}>{w.code} · {w.name} · {t("versionNumber", { number: w.version })}</option>)}</select></label>
-          <label>{t("site")}<select className="block w-full rounded border bg-background p-2" required disabled={pending || !c.maintenance_active} value={siteId} onChange={event => setSite(event.target.value)}>
+          <label className="block min-w-0">{t("site")}<select className="block w-full min-w-0 rounded border bg-background p-2" required disabled={pending || !c.maintenance_active} value={siteId} onChange={event => setSite(event.target.value)}>
             <option value="">{t("resources.chooseSite")}</option>{c.sites.filter(s => s.active).map(s => <option key={s.id} value={s.id}>{s.code} · {s.name}</option>)}</select></label>
         </div>
         {source && <div className="rounded border bg-muted p-3 text-sm space-y-2">

@@ -122,7 +122,7 @@ export function ProductionVersions({ tenant, mode = "prepare" }: { tenant: strin
     || !!review.events?.some(e => e.actor_id === user.id && ["create", "save", "submit"].includes(e.action)));
   const current = selected && selected !== "new" ? listing.data.find(v => v.id === selected.id) : undefined;
   const canCalculate = !!current?.check.selectable && current.row_version === (selected && selected !== "new" ? selected.row_version : -1);
-  return <section aria-label={t("versions.title")} className="space-y-4">
+  return <section aria-label={t("versions.title")} className="min-w-0 space-y-4">
     <p className="text-sm text-muted-foreground">{t(`versions.intro.${mode}`)}</p>
     {success && <p role="status">{success}</p>}
     {error && !review && <div role="alert"><p>{error}</p><Button variant="outline" disabled={pending} onClick={() => {
@@ -176,8 +176,8 @@ export function ProductionVersions({ tenant, mode = "prepare" }: { tenant: strin
       <p>{t("resources.unknownAvailability")}</p>
     </div>}
     {!selected && <>
-      {mode === "report" ? <fieldset className="flex flex-wrap gap-3"><legend>{t("versions.demandFilters")}</legend>
-        <label>{t("site")}<select className="block w-full rounded border bg-background p-2" value={demandSite} disabled={pending} onChange={e => {
+      {mode === "report" ? <fieldset className="flex min-w-0 flex-wrap gap-3"><legend>{t("versions.demandFilters")}</legend>
+        <label className="block min-w-0 flex-1">{t("site")}<select className="block w-full min-w-0 rounded border bg-background p-2" value={demandSite} disabled={pending} onChange={e => {
           const site = e.target.value;
           setDemandSite(site); setLimit(100);
           if (site && !versions.some(v => v.check.selectable && v.site_id === site && v.item_id === demandProduct)) setDemandProduct("");
@@ -186,14 +186,14 @@ export function ProductionVersions({ tenant, mode = "prepare" }: { tenant: strin
           {demandSite && !sites.has(demandSite) && <option value={demandSite} disabled>{t("unavailableItem")}</option>}
           {Array.from(sites, ([id, label]) => <option key={id} value={id}>{label}</option>)}
         </select></label>
-        <label>{t("product")}<select className="block w-full rounded border bg-background p-2" value={demandProduct} disabled={pending}
+        <label className="block min-w-0 flex-1">{t("product")}<select className="block w-full min-w-0 rounded border bg-background p-2" value={demandProduct} disabled={pending}
           onChange={e => { setDemandProduct(e.target.value); setLimit(100); }}>
           <option value="">{t("allProducts")}</option>
           {demandProduct && !products.has(demandProduct) && <option value={demandProduct} disabled>{t("unavailableItem")}</option>}
           {Array.from(products, ([id, label]) => <option key={id} value={id}>{label}</option>)}
         </select></label>
-        <label>{t("needDate")}<Input type="date" disabled={pending} value={demandDate} onChange={e => { setDemandDate(e.target.value); setLimit(100); }} /></label>
-        <label>{t("quantity")}<Input inputMode="decimal" disabled={pending} value={demandQuantity} onChange={e => { setDemandQuantity(e.target.value); setLimit(100); }} /></label>
+        <label className="block min-w-0 flex-1">{t("needDate")}<Input type="date" disabled={pending} value={demandDate} onChange={e => { setDemandDate(e.target.value); setLimit(100); }} /></label>
+        <label className="block min-w-0 flex-1">{t("quantity")}<Input inputMode="decimal" disabled={pending} value={demandQuantity} onChange={e => { setDemandQuantity(e.target.value); setLimit(100); }} /></label>
         {demandQuantity.trim() && !normalizeProductionQuantity(demandQuantity) && <p role="alert">{t("quantityHint")}</p>}
       </fieldset> : <label>{t("status")}<select className="ml-3 rounded border bg-background p-2" value={filter} disabled={pending} onChange={e => { setFilter(e.target.value); setLimit(100); }}>
         <option value="">{t("allStates")}</option>{["draft", "submitted", "approved", "rejected"].map(state => <option key={state} value={state}>{t(`state.${state}`)}</option>)}</select></label>}
@@ -275,10 +275,18 @@ function VersionEditor({ version: v, context: c, pending, onSave, onDirtyChange 
       lot_min: min ? normalizeProductionQuantity(min) : null, lot_max: max ? normalizeProductionQuantity(max) : null });
   }}>
     <h2 className="font-semibold">{v?.code ?? t("versions.create")}</h2>
-    <label className="block">{t("versions.bom")}<select className="block w-full rounded border bg-background p-2" required disabled={pending} value={bomId} onChange={e => {
-      setBom(e.target.value); setRouting(""); setFrom(""); setUntil(""); setObserved({ bom: c.boms.find(b => b.id === e.target.value)?.row_version, routing: undefined });
+      <label className="block min-w-0">{t("versions.bom")}<select className="block w-full min-w-0 rounded border bg-background p-2" required disabled={pending} value={bomId} onChange={e => {
+      const selectedBom = c.boms.find(b => b.id === e.target.value);
+      const candidates = c.routings.filter(r => selectedBom && r.item_id === selectedBom.item_id
+        && r.site_id === selectedBom.site_id && r.unit_id === selectedBom.unit_id);
+      const selectedRouting = candidates.length === 1 ? candidates[0] : undefined;
+      setBom(e.target.value); setRouting(selectedRouting?.id ?? "");
+      setFrom(selectedBom && selectedRouting ? [selectedBom.valid_from, selectedRouting.valid_from].sort().at(-1)! : "");
+      setUntil(selectedBom && selectedRouting ? [selectedBom.valid_until, selectedRouting.valid_until]
+        .filter((d): d is string => !!d).sort()[0] ?? "" : "");
+      setObserved({ bom: selectedBom?.row_version, routing: selectedRouting?.row_version });
     }}><option value="">{t("versions.choose")}</option>{c.boms.map(b => <option key={b.id} value={b.id}>{b.code} · {t("revision", { number: b.revision })} · {b.item_name} · {b.site_name}</option>)}</select></label>
-    <label className="block">{t("versions.routing")}<select className="block w-full rounded border bg-background p-2" required disabled={pending || !bom} value={routingId} onChange={e => {
+    <label className="block min-w-0">{t("versions.routing")}<select className="block w-full min-w-0 rounded border bg-background p-2" required disabled={pending || !bom} value={routingId} onChange={e => {
       const r = c.routings.find(r => r.id === e.target.value); setRouting(e.target.value); setObserved(old => ({ ...old, routing: r?.row_version }));
       if (bom && r) { setFrom([bom.valid_from, r.valid_from].sort().at(-1)!); setUntil([bom.valid_until, r.valid_until].filter((d): d is string => !!d).sort()[0] ?? ""); }
     }}><option value="">{t("versions.choose")}</option>{c.routings.filter(r => bom && r.item_id === bom.item_id && r.site_id === bom.site_id && r.unit_id === bom.unit_id).map(r => <option key={r.id} value={r.id}>{r.code} · {t("revision", { number: r.revision })} · {r.name}</option>)}</select></label>
@@ -287,11 +295,11 @@ function VersionEditor({ version: v, context: c, pending, onSave, onDirtyChange 
     {bom && <p>{t("versions.sourcePeriod", { code: bom.code, revision: bom.revision, from: formatDate(bom.valid_from), until: bom.valid_until ? formatDate(bom.valid_until) : t("indefinite") })}</p>}
     {routing && <p>{t("versions.sourcePeriod", { code: routing.code, revision: routing.revision, from: formatDate(routing.valid_from), until: routing.valid_until ? formatDate(routing.valid_until) : t("indefinite") })}</p>}
     {stale && <div role="alert"><p>{t("versions.staleSources")}</p><Button type="button" variant="outline" onClick={() => { setObserved({ bom: bom?.row_version, routing: routing?.row_version }); onDirtyChange(true); }}>{t("versions.acceptSources")}</Button></div>}
-    <label className="block">{t("versions.name")}<Input maxLength={160} value={name} disabled={pending} onChange={e => setName(e.target.value)} placeholder={routing && bom ? `${routing.name} · ${bom.code}` : ""} /></label>
-    <div className="grid gap-3 sm:grid-cols-2"><label>{t("validFrom")}<Input type="date" value={from} disabled={pending} onChange={e => setFrom(e.target.value)} /></label>
-      <label>{t("validUntil")}<Input type="date" value={until} disabled={pending} onChange={e => setUntil(e.target.value)} /></label>
-      <label>{t("versions.min")}<Input inputMode="decimal" value={min} disabled={pending} onChange={e => setMin(e.target.value)} /></label>
-      <label>{t("versions.max")}<Input inputMode="decimal" value={max} disabled={pending} onChange={e => setMax(e.target.value)} /></label></div>
+    <label className="block min-w-0">{t("versions.name")}<Input maxLength={160} value={name} disabled={pending} onChange={e => setName(e.target.value)} placeholder={routing && bom ? `${routing.name} · ${bom.code}` : ""} /></label>
+    <div className="grid min-w-0 gap-3 sm:grid-cols-2"><label className="block min-w-0">{t("validFrom")}<Input type="date" value={from} disabled={pending} onChange={e => setFrom(e.target.value)} /></label>
+      <label className="block min-w-0">{t("validUntil")}<Input type="date" value={until} disabled={pending} onChange={e => setUntil(e.target.value)} /></label>
+      <label className="block min-w-0">{t("versions.min")}<Input inputMode="decimal" value={min} disabled={pending} onChange={e => setMin(e.target.value)} /></label>
+      <label className="block min-w-0">{t("versions.max")}<Input inputMode="decimal" value={max} disabled={pending} onChange={e => setMax(e.target.value)} /></label></div>
     <p className="text-sm text-muted-foreground">{t("versions.defaults")}</p>
     {periodError && <p role="alert">{t("versions.periodError")}</p>}
     <Button disabled={pending || !compatible || stale || periodError || (!!min && !normalizeProductionQuantity(min)) || (!!max && !normalizeProductionQuantity(max))}>{t("saveDraft")}</Button>

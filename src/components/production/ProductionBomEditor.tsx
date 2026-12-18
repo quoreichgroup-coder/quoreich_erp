@@ -39,7 +39,7 @@ export function ProductionBomEditor({ bom, context, pending, onSave, onClose, on
     const value = context.items.find(candidate => candidate.id === id);
     return value ? `${value.code} · ${value.name}${eligible(id) ? "" : ` · ${t("unavailableItem")}`}` : id;
   };
-  return <form className="space-y-4 rounded-md border p-4" onSubmit={event => {
+  return <form className="min-w-0 space-y-4 rounded-md border p-4" onSubmit={event => {
     event.preventDefault();
     if (!editable || !valid) return;
     onSave({ ...(bom ? { id: bom.id, row_version: bom.row_version } : { site_id: site, item_id: item }),
@@ -58,18 +58,18 @@ export function ProductionBomEditor({ bom, context, pending, onSave, onClose, on
       {bom.valid_from && <div><dt className="text-muted-foreground">{t("validUntil")}</dt><dd>{bom.valid_until ? formatDate(bom.valid_until) : t("indefinite")}</dd></div>}
     </dl>}
     {bom?.is_latest === false && bom.state === "draft" && <p role="note" className="text-sm text-muted-foreground">{t("olderRevision")}</p>}
-    <div className="grid gap-3 sm:grid-cols-3">
-      <label>{t("site")}<select className="block w-full rounded border bg-background p-2" required value={site}
+    <div className="grid min-w-0 gap-3 sm:grid-cols-3">
+      <label className="block min-w-0">{t("site")}<select className="block w-full min-w-0 rounded border bg-background p-2" required value={site}
         disabled={Boolean(bom) || !editable} onChange={event => setSite(event.target.value)}>
         <option value="">{t("chooseSite")}</option>{context.sites.filter(value => value.active || value.id === site)
           .map(value => <option key={value.id} value={value.id}>{value.code} · {value.name}</option>)}
       </select></label>
-      <label>{t("product")}<select className="block w-full rounded border bg-background p-2" required value={item}
+      <label className="block min-w-0">{t("product")}<select className="block w-full min-w-0 rounded border bg-background p-2" required value={item}
         disabled={Boolean(bom) || !editable} onChange={event => setItem(event.target.value)}>
         <option value="">{t("chooseProduct")}</option>{shownItems.filter(value => ["manufactured", "mixed"].includes(value.procurement_mode) || value.id === item)
           .map(value => <option key={value.id} value={value.id} disabled={!eligible(value.id)}>{itemLabel(value.id)}</option>)}
       </select></label>
-      <label>{t("baseQuantity")} · {context.items.find(value => value.id === item)?.unit || t("noUnit")}
+      <label className="block min-w-0">{t("baseQuantity")} · {context.items.find(value => value.id === item)?.unit || t("noUnit")}
         <Input inputMode="decimal" value={base} disabled={!editable} aria-invalid={!normalizeProductionQuantity(base)}
           aria-describedby={hintId} onChange={event => setBase(event.target.value)} />
       </label>
@@ -78,15 +78,15 @@ export function ProductionBomEditor({ bom, context, pending, onSave, onClose, on
     <p id={hintId} className="text-xs text-muted-foreground">{t("quantityHint")}</p>
     {linked && context.can_manage && bom?.state === "draft" && bom.is_latest !== false && <p role="note" className="text-sm text-muted-foreground">{t("linkedLinesHint")}</p>}
     <fieldset disabled={!editable || linked} className="space-y-3"><legend className="font-medium">{t("components")}</legend>
-      {lines.map((line, index) => <div key={line.id ?? `new-${index}`} className="flex flex-wrap items-end gap-2">
-        <label className="min-w-48 flex-1">{t("component", { number: index + 1 })}
-          <select className="block w-full rounded border bg-background p-2" value={line.item_id}
+      {lines.map((line, index) => <div key={line.id ?? `new-${index}`} className="flex min-w-0 flex-wrap items-end gap-2">
+        <label className="block min-w-0 flex-1 basis-full sm:basis-48">{t("component", { number: index + 1 })}
+          <select className="block w-full min-w-0 rounded border bg-background p-2" value={line.item_id}
             onChange={event => setLines(lines.map((value, position) => position === index ? { ...value, item_id: event.target.value } : value))}>
             <option value="">{t("chooseItem")}</option>{shownItems.filter(value => value.id !== item)
               .map(value => <option key={value.id} value={value.id} disabled={!eligible(value.id)}>{itemLabel(value.id)}</option>)}
           </select>
         </label>
-        <label>{t("quantity")} · {context.items.find(value => value.id === line.item_id)?.unit || t("noUnit")}
+        <label className="block min-w-0 flex-1 basis-32">{t("quantity")} · {context.items.find(value => value.id === line.item_id)?.unit || t("noUnit")}
           <Input inputMode="decimal" value={line.quantity} aria-invalid={!normalizeProductionQuantity(line.quantity)} aria-describedby={hintId}
             onChange={event => setLines(lines.map((value, position) => position === index ? { ...value, quantity: event.target.value } : value))} />
         </label>

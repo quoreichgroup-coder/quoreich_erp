@@ -261,6 +261,7 @@
   },
   "allowed": "Allowed",
   "notAllowed": "Not allowed",
+  "accessGuidance": "These are the permissions effective for your account in this company. Use Manage roles to change them. Draft preparation and approval are separate responsibilities.",
   "manageRoles": "Manage roles",
   "manageModules": "Manage activations",
   "replacementPolicy": "Approved revisions retain their structure. Approval of a successor closes its source period with an audit history, subject to parent dependencies.",

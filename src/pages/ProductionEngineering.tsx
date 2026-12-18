@@ -61,8 +61,8 @@ export default function ProductionEngineering({ view = "master-data" }: { view?:
     <PageHeader title={t(`view.${view}.title`)} description={t(`view.${view}.description`)} />
     {tabs.length ? <Tabs value={tab} onValueChange={value => {
       const next = new URLSearchParams(params); next.set("tab", value); setParams(next, { replace: true });
-    }}><TabsList aria-label={t(`view.${view}.title`)}>{tabs.map(value => <TabsTrigger key={value} value={value}>{t(`tab.${value}`)}</TabsTrigger>)}</TabsList>
-      <TabsContent value={tab}>{content}</TabsContent>
+    }}><TabsList className="grid h-auto w-full grid-cols-2 overflow-visible sm:flex sm:w-fit sm:flex-wrap" aria-label={t(`view.${view}.title`)}>{tabs.map(value => <TabsTrigger className="h-auto min-w-0 whitespace-normal break-words px-2 py-2 text-center" key={value} value={value}>{t(`tab.${value}`)}</TabsTrigger>)}</TabsList>
+      <TabsContent className="min-w-0 break-words" value={tab}>{content}</TabsContent>
     </Tabs> : content}
   </PageShell>;
 }
@@ -158,11 +158,11 @@ function Workspace({ tenant, view, tab }: { tenant: string; view: ProductionView
     </div>}
   </>;
   const sitesPanel = (
-    <section className="space-y-3 rounded-md border p-4"><h2 className="font-semibold">{t("sites")}</h2>
+    <section className="min-w-0 space-y-3 rounded-md border p-4"><h2 className="font-semibold">{t("sites")}</h2>
       <ul>{c.sites.map(s => <li key={s.id}>{s.code} · {s.name}</li>)}</ul>
-      {c.can_manage_sites && <form className="flex flex-wrap items-end gap-3" onSubmit={e => { e.preventDefault(); void perform<ProductionSite>("site_create", { name: siteName.trim(), timezone: timezone ?? c.default_timezone ?? "UTC" }, () => setSiteName("")); }}>
-        <label className="space-y-1">{t("siteName")}<Input required maxLength={160} value={siteName} disabled={pending} onChange={e => setSiteName(e.target.value)} /></label>
-        <label className="space-y-1">{t("timezone")}<Input required value={timezone ?? c.default_timezone ?? "UTC"} disabled={pending} onChange={e => setTimezone(e.target.value)} /></label>
+      {c.can_manage_sites && <form className="flex min-w-0 flex-wrap items-end gap-3" onSubmit={e => { e.preventDefault(); void perform<ProductionSite>("site_create", { name: siteName.trim(), timezone: timezone ?? c.default_timezone ?? "UTC" }, () => setSiteName("")); }}>
+        <label className="block min-w-0 flex-1 space-y-1">{t("siteName")}<Input required maxLength={160} value={siteName} disabled={pending} onChange={e => setSiteName(e.target.value)} /></label>
+        <label className="block min-w-0 flex-1 space-y-1">{t("timezone")}<Input required value={timezone ?? c.default_timezone ?? "UTC"} disabled={pending} onChange={e => setTimezone(e.target.value)} /></label>
         <Button disabled={pending || !siteName.trim()}>{t("createSite")}</Button>
       </form>}
     </section>
@@ -176,15 +176,16 @@ function Workspace({ tenant, view, tab }: { tenant: string; view: ProductionView
       <p>{t("resources.intro")}</p><p>{t("routings.intro")}</p><p>{t("routings.timeRule")}</p><p>{t("resources.unknownAvailability")}</p>
       <div className="flex flex-wrap gap-2"><Button asChild variant="outline"><Link to="/production/master-data?tab=resources">{t("resources.title")}</Link></Button>
         <Button asChild variant="outline"><Link to="/production/master-data?tab=routings">{t("routings.title")}</Link></Button></div>
-    </CardContent></Card></> : <Card><CardHeader><CardTitle>{t("accessTitle")}</CardTitle></CardHeader><CardContent className="space-y-4">
+    </CardContent></Card></> : <Card><CardHeader><CardTitle>{t("accessTitle")}</CardTitle></CardHeader><CardContent className="min-w-0 space-y-4">
       <dl className="grid gap-3 sm:grid-cols-2">{([
         ["read", true], ["prepare", c.can_manage], ["approve", c.can_approve], ["sites", c.can_manage_sites],
         ["resources", access.data?.permissions.includes("production.resources_manage") ?? false],
-      ] as const).map(([permission, allowed]) => <div key={permission}><dt className="text-sm text-muted-foreground">{t(`permission.${permission}`)}</dt><dd>{t(allowed ? "allowed" : "notAllowed")}</dd></div>)}</dl>
+      ] as const).map(([permission, allowed]) => <div className="min-w-0" key={permission}><dt className="text-sm text-muted-foreground">{t(`permission.${permission}`)}</dt><dd>{t(allowed ? "allowed" : "notAllowed")}</dd></div>)}</dl>
+      <p className="text-sm text-muted-foreground">{t("accessGuidance")}</p>
       {canAccessPage("/settings?tab=roles", access.data) && <Button asChild variant="outline"><Link to="/settings?tab=roles">{t("manageRoles")}</Link></Button>}
       {canAccessPage("/admin/modules", access.data) && <Button asChild variant="outline"><Link to="/admin/modules">{t("manageModules")}</Link></Button>}
     </CardContent></Card>}</div>;
-  if (view === "dashboard") return <div className="space-y-4">{feedback}
+  if (view === "dashboard") return <div className="min-w-0 space-y-4 break-words">{feedback}
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{(["draft", "submitted", "approved", "rejected"] as const).map(state =>
       <Card key={state}><CardHeader><CardTitle className="text-sm">{t(`dashboard.${state}`)}</CardTitle></CardHeader>
         <CardContent className="text-2xl font-semibold tabular-nums">{listing.data.filter(bom => bom.state === state).length}</CardContent></Card>)}</div>
@@ -198,7 +199,7 @@ function Workspace({ tenant, view, tab }: { tenant: string; view: ProductionView
   const readOnlyContext = master ? c : { ...c, can_manage: false };
   const visibleBoms = listing.data.filter(b => (!siteFilter || b.site_id === siteFilter)
     && (!itemFilter || b.item_id === itemFilter) && (!filterState || b.state === filterState));
-  return <div className="space-y-6">
+  return <div className="min-w-0 space-y-6 break-words">
     {(master || view === "transactions") && <p className="text-sm text-muted-foreground">{t("preparationHint")}</p>}
     {feedback}
     {selected && selected !== "new" && view === "reporting" && <div className="flex flex-wrap items-center gap-3"><h2 className="font-semibold">{selected.code} · {t("revision", { number: selected.revision })}</h2><Button variant="outline" onClick={() => select(null)}>{t("backToList")}</Button></div>}

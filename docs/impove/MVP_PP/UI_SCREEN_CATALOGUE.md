@@ -1,5 +1,7 @@
 # Catalogue candidat des écrans PP
 
+Pour les parcours réellement disponibles, les autorisations et la configuration, voir le [Guide utilisateur Production](GUIDE_UTILISATEUR_PRODUCTION.md). Le tableau ci-dessous garde le périmètre candidat historique.
+
 ## État local au 14 décembre 2026
 
 Le tableau candidat ci-dessous est historique. Production possède six vues selon le standard QERP : tableau de bord, transactions de validation, données de base, rapports, contrôle et paramètres. Les données de base regroupent nomenclatures, sites, postes Maintenance rattachés et gammes en brouillon ; les rapports présentent les besoins composants et les temps des gammes ; Contrôle donne accès aux historiques des nomenclatures, gammes et postes. Voir [VS-01](LIVRAISON_VS01_ETAPE4.md) et [VS-02, étapes 1 et 2](LIVRAISON_VS02_ETAPES1_2.md). Les autres capacités restent candidates.

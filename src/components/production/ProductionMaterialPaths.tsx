@@ -17,7 +17,7 @@ export function ProductionMaterialPaths({ requirements }: { requirements: Produc
     }
     return grouped;
   }, [requirements.contributions]);
-  return <div><p>{t("versions.materials")}</p>
+  return <div className="min-w-0 break-words"><p>{t("versions.materials")}</p>
     <ul className="space-y-2">{requirements.totals.map(total => {
       const key = total.item_id + ":" + total.unit_id;
       const paths = groups.get(key) ?? [];

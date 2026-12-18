@@ -85,7 +85,7 @@ export function ProductionRoutings({ tenant, mode = "prepare" }: { tenant: strin
   const reviewEnabled = (mode === "prepare" || mode === "review") && typeof context.data.can_approve === "boolean";
   const stateFilter = ["draft", "submitted", "approved", "rejected"].includes(filter) ? filter : "";
   const rows = listing.data.filter(row => !stateFilter || row.state === stateFilter);
-  return <section className="space-y-4" aria-label={t(mode === "prepare" ? "routings.title" : `routings.${mode}Title`)}>
+  return <section className="min-w-0 space-y-4" aria-label={t(mode === "prepare" ? "routings.title" : `routings.${mode}Title`)}>
     <p className="text-sm text-muted-foreground">{t(mode === "prepare" ? "routings.intro" : `routings.${mode}Intro`)}</p>
     {error && !review && <div role="alert"><p>{error}</p>{selected && selected !== "new" &&
       <Button variant="outline" disabled={pending} onClick={() => void open(selected.id)}>{t("routings.reload")}</Button>}</div>}
@@ -116,7 +116,7 @@ export function ProductionRoutings({ tenant, mode = "prepare" }: { tenant: strin
       {mode === "prepare" && !c.sources.length && <p role="note">{t("routings.noSources")}</p>}
       {mode === "prepare" && !c.bindings.some(b => b.usable) && <p role="note">{t("routings.noResources")}</p>}
       {!listing.data.length && <p>{t("routings.empty")}</p>}
-      <label className="block max-w-xs">{t("status")}<select className="block w-full rounded border bg-background p-2" value={stateFilter} onChange={event => { setFilter(event.target.value); setLimit(100); }}>
+      <label className="block min-w-0 max-w-xs">{t("status")}<select className="block w-full min-w-0 rounded border bg-background p-2" value={stateFilter} onChange={event => { setFilter(event.target.value); setLimit(100); }}>
         <option value="">{t("allStates")}</option>{["draft", "submitted", "approved", "rejected"].map(state => <option key={state} value={state}>{t(`state.${state}`)}</option>)}</select></label>
       {!!listing.data.length && !rows.length && <p>{t("routings.noFiltered")}</p>}
       <ul className="space-y-2">{rows.slice(0, limit).map(row => <li key={row.id} className="flex flex-wrap items-center gap-3 rounded border p-3">
@@ -136,7 +136,7 @@ function RoutingTemplateForm({ routing, context, disabled, onCreate }: { routing
   const targets = context.sources.filter(b => b.site_id === routing.site_id && b.unit_id === routing.source_bom_snapshot.unit_id
     && b.base_quantity.replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "") === routing.base_quantity.replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, ""));
   const selected = targets.find(b => `${b.id}:${b.row_version}` === choice);
-  return <section className="space-y-2"><Button variant="outline" disabled={disabled} aria-expanded={expanded} onClick={() => {
+  return <section className="min-w-0 space-y-2"><Button variant="outline" disabled={disabled} aria-expanded={expanded} onClick={() => {
     if (!expanded) {
       const original = targets.find(b => b.id === routing.source_bom_id);
       setChoice(original ? `${original.id}:${original.row_version}` : "");
@@ -145,7 +145,7 @@ function RoutingTemplateForm({ routing, context, disabled, onCreate }: { routing
   }}>{t("template.open")}</Button>
     {expanded && <div className="space-y-3 rounded border p-3">
       <p>{t("template.description", { code: routing.code, revision: routing.revision, count: routing.operations.length })}</p>
-      <label className="block">{t("template.target")}<select disabled={disabled} value={selected ? choice : ""} className="block w-full rounded border bg-background p-2" onChange={e => setChoice(e.target.value)}>
+      <label className="block min-w-0">{t("template.target")}<select disabled={disabled} value={selected ? choice : ""} className="block w-full min-w-0 rounded border bg-background p-2" onChange={e => setChoice(e.target.value)}>
         <option value="">{t("routings.chooseSource")}</option>{targets.map(b => <option key={b.id} value={`${b.id}:${b.row_version}`}>{b.code} · {t("revision", { number: b.revision })} · {b.item_name} · {b.site_name}</option>)}</select></label>
       {!targets.length && <p>{t("template.empty")}</p>}
       <Button disabled={disabled || !selected || routing.operations.some(o => !o.resource_valid)} onClick={() => {
@@ -190,8 +190,8 @@ function RoutingEditor({ tenant, routing, context, pending, onSave, onClose, sho
   const editable = context.can_manage && (!routing || (routing.state === "draft" && routing.is_latest !== false));
   function changeOperation(index: number, patch: Partial<OperationInput>) { setOperations(operations.map((op, i) => i === index ? { ...op, ...patch } : op)); setResult(null); }
   function move(index: number, delta: number) { const next = [...operations]; [next[index], next[index + delta]] = [next[index + delta], next[index]]; setOperations(next); setResult(null); }
-  return <div className="space-y-4 rounded border p-4">
-    <div className="flex items-center justify-between gap-3"><h2 className="font-semibold">{routing ? `${routing.code} · ${t("revision", { number: routing.revision })}` : t("routings.new")}</h2>
+  return <div className="min-w-0 space-y-4 rounded border p-4">
+    <div className="flex min-w-0 flex-wrap items-center justify-between gap-3"><h2 className="min-w-0 break-words font-semibold">{routing ? `${routing.code} · ${t("revision", { number: routing.revision })}` : t("routings.new")}</h2>
       <Button variant="outline" disabled={disabled} onClick={onClose}>{t("backToList")}</Button></div>
     {routing && <dl className="flex flex-wrap gap-4 text-sm">
       <div><dt>{t("status")}</dt><dd>{t(`state.${routing.state}`)}</dd></div>
@@ -206,7 +206,7 @@ function RoutingEditor({ tenant, routing, context, pending, onSave, onClose, sho
       onSave({ ...(routing ? { id: routing.id, row_version: routing.row_version } : { source_bom_id: source!.id, source_bom_version: source!.row_version }), name: name.trim(),
         operations: operations.map(op => ({ ...op, name: op.name.trim(), setup_minutes: normalizeProductionMinutes(op.setup_minutes), run_minutes: normalizeProductionMinutes(op.run_minutes) })) });
     }}>
-      {!routing && <label className="block">{t("routings.source")}<select className="block w-full rounded border bg-background p-2" required disabled={disabled || !editable} value={sourceId}
+      {!routing && <label className="block min-w-0">{t("routings.source")}<select className="block w-full min-w-0 rounded border bg-background p-2" required disabled={disabled || !editable} value={sourceId}
         onChange={event => { const value = event.target.value; const selected = context.sources.find(s => s.id === value); setSource(value);
           setName(selected ? t("routings.defaultName", { product: selected.item_name }) : ""); setOperations([blankOperation()]); setResult(null); }}>
         <option value="">{t("routings.chooseSource")}</option>{context.sources.map(s => <option key={s.id} value={s.id}>{s.code} · {t("revision", { number: s.revision })} · {s.item_name} · {s.site_name}</option>)}</select></label>}
@@ -217,7 +217,7 @@ function RoutingEditor({ tenant, routing, context, pending, onSave, onClose, sho
         <p>{t("routings.sourcePeriod", { from: formatDate(provenance?.valid_from),
           until: provenance?.valid_until ? formatDate(provenance.valid_until) : t("indefinite") })}</p>
       </div>}
-      <label className="block">{t("routings.name")}<Input required maxLength={160} value={name} disabled={disabled || !editable} onChange={event => { setName(event.target.value); setResult(null); }} /></label>
+      <label className="block min-w-0">{t("routings.name")}<Input required maxLength={160} value={name} disabled={disabled || !editable} onChange={event => { setName(event.target.value); setResult(null); }} /></label>
       <p className="text-sm text-muted-foreground">{t("routings.timeRule")}</p>
       <ol className="space-y-4">{operations.map((op, index) => {
         const selected = context.bindings.find(b => b.id === op.binding_id);
@@ -225,15 +225,15 @@ function RoutingEditor({ tenant, routing, context, pending, onSave, onClose, sho
         const original = routing?.operations.find(value => value.binding_id === op.binding_id);
         return <li key={index}><fieldset className="space-y-3 rounded border p-3" disabled={disabled || !editable}>
           <legend>{t("routings.operation", { number: (index + 1) * 10 })}</legend>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <label>{t("routings.operationName")}<Input required maxLength={160} value={op.name} onChange={event => changeOperation(index, { name: event.target.value })} /></label>
-            <label>{t("routings.workCenter")}<select className="block w-full rounded border bg-background p-2" required value={op.binding_id} onChange={event => {
+          <div className="grid min-w-0 gap-3 sm:grid-cols-2">
+            <label className="block min-w-0">{t("routings.operationName")}<Input required maxLength={160} value={op.name} onChange={event => changeOperation(index, { name: event.target.value })} /></label>
+            <label className="block min-w-0">{t("routings.workCenter")}<select className="block w-full min-w-0 rounded border bg-background p-2" required value={op.binding_id} onChange={event => {
               const b = eligible.find(value => value.id === event.target.value); changeOperation(index, { binding_id: event.target.value, binding_version: b?.row_version ?? 0 });
             }}><option value="">{t("resources.chooseSource")}</option>
               {op.binding_id && !eligible.some(b => b.id === op.binding_id) && <option value={op.binding_id}>{original?.resource_snapshot.code ?? selected?.source_snapshot.code ?? t("routings.unavailableSource")}</option>}
               {eligible.map(b => <option key={b.id} value={b.id}>{b.source_snapshot.code} · {b.source_snapshot.name} · {t("versionNumber", { number: b.source_snapshot.version })}</option>)}</select></label>
-            <label>{t("routings.setup")}<Input inputMode="decimal" required value={op.setup_minutes} aria-invalid={normalizeProductionMinutes(op.setup_minutes) === null} onChange={event => changeOperation(index, { setup_minutes: event.target.value })} /></label>
-            <label>{t("routings.run")}<Input inputMode="decimal" required value={op.run_minutes} aria-invalid={normalizeProductionMinutes(op.run_minutes) === null} onChange={event => changeOperation(index, { run_minutes: event.target.value })} /></label>
+            <label className="block min-w-0">{t("routings.setup")}<Input inputMode="decimal" required value={op.setup_minutes} aria-invalid={normalizeProductionMinutes(op.setup_minutes) === null} onChange={event => changeOperation(index, { setup_minutes: event.target.value })} /></label>
+            <label className="block min-w-0">{t("routings.run")}<Input inputMode="decimal" required value={op.run_minutes} aria-invalid={normalizeProductionMinutes(op.run_minutes) === null} onChange={event => changeOperation(index, { run_minutes: event.target.value })} /></label>
           </div>
           {stale && <p role="alert">{t("routings.staleResource")}</p>}
           {stale && selected?.usable && selected.site_id === siteId && <Button type="button" variant="outline" onClick={() => changeOperation(index, { binding_version: selected.row_version })}>{t("routings.acceptResource")}</Button>}
@@ -263,7 +263,7 @@ function RoutingEditor({ tenant, routing, context, pending, onSave, onClose, sho
       {error && <p role="alert">{error}</p>}
       {result && <section aria-label={t("routings.total")} className="space-y-2">
         <p>{t("routings.calculationScope", { quantity: formatDecimalText(result.quantity), unit: routing.unit_name, code: routing.code, version: result.row_version })}</p>
-        <Table><TableHeader><TableRow><TableHead>{t("routings.operationName")}</TableHead><TableHead>{t("routings.minutes")}</TableHead></TableRow></TableHeader><TableBody>
+        <Table aria-label={t("routings.calculation")}><TableHeader><TableRow><TableHead>{t("routings.operationName")}</TableHead><TableHead>{t("routings.minutes")}</TableHead></TableRow></TableHeader><TableBody>
           {result.operations.map(op => <TableRow key={op.position}><TableCell>{op.position} · {op.name}</TableCell><TableCell>{formatProductionFraction(op.minutes.numerator, op.minutes.denominator)}</TableCell></TableRow>)}
         </TableBody></Table>
         <p role="status">{t("routings.total")} : {formatProductionFraction(result.total_minutes.numerator, result.total_minutes.denominator)} {t("routings.minutes")}</p>

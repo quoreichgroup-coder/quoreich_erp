@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { productionBomRequest, productionForecastRequest, productionKeys } from "@/api/production";
 import { Button } from "@/components/ui/button";
+import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatDate, formatDateTime, formatDecimalText } from "@/lib/locale-format";
 import type { ProductionContext } from "@/lib/production";
 
@@ -31,28 +32,32 @@ export function ProductionDemandPlans({ tenant }: { tenant: string }) {
   const refresh = <Button variant="outline" disabled={plans.isFetching} onClick={() => void plans.refetch()}>{t("refresh")}</Button>;
   if (plans.isPending) return <p role="status">{t("demandPlans.loading")}</p>;
   if (plans.isError) return <div role="alert" className="space-y-2"><p>{plans.error.message}</p>{refresh}</div>;
-  return <section aria-label={t("tab.demand-plans")} className="space-y-4">
+  return <section aria-label={t("tab.demand-plans")} className="min-w-0 space-y-4">
     <p className="text-sm text-muted-foreground">{t("demandPlans.scope")}</p>
     {refresh}
     <MpsSnapshots tenant={tenant} plans={rows} />
     {rows.length === 0 ? <div className="space-y-2"><p>{t("demandPlans.empty")}</p>
       <Button asChild variant="outline"><Link to="/production/reporting?tab=forecast-preview">{t("demandPlans.startForecast")}</Link></Button>
-    </div> : <div className="overflow-x-auto">
-      <table className="w-full text-left text-sm">
-        <caption className="pb-2 text-left font-medium">{t("demandPlans.title")}</caption>
-        <thead><tr>{["version", "date", "site", "product", "forecast", "sales", "demand", "sources"].map(key =>
-          <th scope="col" className="p-2" key={key}>{t(`demandPlans.columns.${key}`)}</th>)}</tr></thead>
-        <tbody>{rows.map(row => <tr key={row.id} className="border-t align-top">
-          <td className="p-2">{t("demandPlans.planVersion", { version: row.version })}<br />
-            <span className="text-xs text-muted-foreground">{t("demandPlans.forecastVersion", { version: row.forecast_version, file: row.forecast_filename })}</span></td>
-          <td className="p-2">{formatDate(row.date)}</td><td className="p-2">{row.site}</td><td className="p-2">{row.product}</td>
-          <td className="p-2 tabular-nums">{formatDecimalText(row.forecast_quantity)} {row.unit}</td>
-          <td className="p-2 tabular-nums">{formatDecimalText(row.sales_quantity)} {row.unit}</td>
-          <td className="p-2 font-medium tabular-nums">{formatDecimalText(row.demand_quantity)} {row.unit}</td>
-          <td className="p-2"><PlanSources tenant={tenant} plan={row} /></td>
-        </tr>)}</tbody>
-      </table>
-    </div>}
+    </div> : <Table aria-label={t("demandPlans.title")} mobileColumns={[
+      { label: t("demandPlans.columns.version"), kind: "primary", wide: true },
+      { label: t("demandPlans.columns.date") }, { label: t("demandPlans.columns.site") },
+      { label: t("demandPlans.columns.product") }, { label: t("demandPlans.columns.forecast") },
+      { label: t("demandPlans.columns.sales") }, { label: t("demandPlans.columns.demand") },
+      { label: t("demandPlans.columns.sources"), kind: "actions" },
+    ]}>
+      <TableCaption>{t("demandPlans.title")}</TableCaption>
+      <TableHeader><TableRow>{["version", "date", "site", "product", "forecast", "sales", "demand", "sources"].map(key =>
+        <TableHead key={key}>{t(`demandPlans.columns.${key}`)}</TableHead>)}</TableRow></TableHeader>
+      <TableBody>{rows.map(row => <TableRow key={row.id}>
+        <TableCell>{t("demandPlans.planVersion", { version: row.version })}<br />
+          <span className="text-xs text-muted-foreground">{t("demandPlans.forecastVersion", { version: row.forecast_version, file: row.forecast_filename })}</span></TableCell>
+        <TableCell>{formatDate(row.date)}</TableCell><TableCell>{row.site}</TableCell><TableCell>{row.product}</TableCell>
+        <TableCell className="tabular-nums">{formatDecimalText(row.forecast_quantity)} {row.unit}</TableCell>
+        <TableCell className="tabular-nums">{formatDecimalText(row.sales_quantity)} {row.unit}</TableCell>
+        <TableCell className="font-medium tabular-nums">{formatDecimalText(row.demand_quantity)} {row.unit}</TableCell>
+        <TableCell><PlanSources tenant={tenant} plan={row} /></TableCell>
+      </TableRow>)}</TableBody>
+    </Table>}
     {plans.hasNextPage && <Button variant="outline" disabled={plans.isFetchingNextPage} onClick={() => void plans.fetchNextPage()}>
       {plans.isFetchingNextPage ? t("demandPlans.loading") : t("forecast.more")}</Button>}
   </section>;
@@ -91,12 +96,12 @@ function MpsSnapshots({ tenant, plans }: { tenant: string; plans: DemandPlan[] }
     finally { setPending(false); }
   }
   const refresh = <Button variant="outline" disabled={releases.isFetching} onClick={() => void releases.refetch()}>{t("refresh")}</Button>;
-  return <section className="space-y-3 rounded-md border p-4" aria-label={t("demandPlans.mps.title")}>
+  return <section className="min-w-0 space-y-3 rounded-md border p-4" aria-label={t("demandPlans.mps.title")}>
     <h2 className="font-semibold">{t("demandPlans.mps.title")}</h2>
     <p className="text-sm text-muted-foreground">{t("demandPlans.mps.hint")}</p>
     <div className="flex flex-wrap items-end gap-2">
-      <label className="space-y-1 text-sm"><span>{t("demandPlans.mps.forecast")}</span>
-        <select className="block min-h-10 rounded-md border bg-background px-3" value={forecastId} disabled={pending || options.length === 0}
+      <label className="block min-w-0 flex-1 space-y-1 text-sm"><span>{t("demandPlans.mps.forecast")}</span>
+        <select className="block min-h-10 w-full min-w-0 rounded-md border bg-background px-3" value={forecastId} disabled={pending || options.length === 0}
           onChange={event => { setForecastId(event.target.value); setError(""); setMessage(""); }}>
           <option value="">{t("demandPlans.mps.choose")}</option>
           {options.map(plan => <option key={plan.forecast_id} value={plan.forecast_id}>{t("demandPlans.forecastVersion", { version: plan.forecast_version, file: plan.forecast_filename })}</option>)}

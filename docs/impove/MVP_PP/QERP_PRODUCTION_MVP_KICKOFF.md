@@ -4,6 +4,8 @@
 **Statut : cadrage de lancement, non autorisé à exécuter.**  
 Gate A = NOT_GRANTED ; Gate B = NOT_GRANTED.
 
+> Pour utiliser le périmètre PP effectivement livré, suivre le [Guide utilisateur Production](GUIDE_UTILISATEUR_PRODUCTION.md). Ce kickoff demeure le cadrage historique du périmètre candidat.
+
 ## 1. Mission de l'agent
 Tu es architecte et développeur QERP. Prépare l'extension Production Planning & Control du QERP existant, sans refonte ni duplication EAM/MES. Le résultat cible est un cycle Plan-to-Produce utilisable en pilote, incluant impérativement Planning. Ne commence pas à coder sur la seule base de ce prompt.
 

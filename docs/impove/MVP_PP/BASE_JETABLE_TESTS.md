@@ -22,7 +22,7 @@ Le stockage est en mémoire (`tmpfs`) : arrêter le conteneur efface ses donnée
 
 ## Schéma installé
 
-Le script lit une archive Git de `origin/main` sans changer de branche ni modifier `main`, puis ajoute les cinq migrations Production locales V271–V275. L'exécution initiale utilise le commit `3c2197fbb86141042e9f5cae07f43da2f9b3ef90` : 219 migrations de référence et 5 migrations PP, soit 224 fichiers appliqués dans l'ordre numérique.
+Le script lit une archive Git de `origin/main` sans changer de branche ni modifier `main`, puis y insère les migrations Production locales et applique l'ensemble par numéro croissant. Cette fusion de l'ordre est nécessaire depuis que le site a appliqué V325 avant les migrations PP V271–V308; l'API active Flyway hors ordre pour cette transition. Le constructeur vérifie l'unicité des numéros et refuse une collision. Le manifeste conserve le SHA de référence et l'empreinte de chaque fichier réellement appliqué.
 
 Le manifeste avec les empreintes est dans `.tmp_pp_test/manifest.json`. Les journaux sont dans `.tmp_pp_test/migrations.log` et `.tmp_pp_test/qualification.log`. Le script refuse une initialisation sur une base non vide et une qualification si les migrations PP ont changé depuis l'initialisation.
 
@@ -131,3 +131,21 @@ Les migrations PP jumelees atteignent V308 : 199 paires sont controlees. Les bas
 L'API de demo sur **8098** et le frontend sur **8088** restent demarres. L'API de qualification sur **8099** est arretee. Apercu : `http://localhost:8088/production/reporting?tab=demand-plans`. Apres connexion locale avec `preparateur@pp.test` / `DemoPP2026!`, aller d'abord dans `?tab=forecast-preview`, ouvrir la prevision demo, lancer la simulation sans cocher de commandes et enregistrer le bucket. Le resultat attendu pour le 1er mars 2027 est 100 unites de PP-A, zero vente selectionnee et 100 unites residuelles. Dans `?tab=demand-plans`, choisir cette version de prevision et creer l'instantane MPS; la couverture attendue est 1/1. L'instantane regroupe les buckets publies, conserve leurs references et ne lance aucun MRP ni ordre.
 
 Verification complementaire : `tsc --noEmit` et ESLint cible passent. `npm run build` reste bloque avant Vite par SWC natif : les caches disponibles ne satisfont pas le controle ACL du poste (profil SWC proprietaire different et ancetres du cache de workspace modifiables par un autre SID). Le binaire est present dans `node_modules` depuis le cache npm local; aucun fichier de dependances versionne n’a ete change pour ce diagnostic.
+
+## Recette finale UI et parcours local — 17 decembre 2026
+
+Le perimetre local utilise une base jetable sur `127.0.0.1:55438`, l'API Java 25 sur `127.0.0.1:8098` et l'aperçu web sur `http://localhost:8088/production`. Ces services sont isoles de la base principale. Comptes de demonstration : `preparateur@pp.test` et `approbateur@pp.test` ; mot de passe local : `DemoPP2026!`.
+
+Resultats verifies :
+
+- Reconstruction de 261 migrations depuis le snapshot de `main` et PP, avec tri numerique (V325 deja applique precede V326+), puis 234 assertions PostgreSQL PP reussies.
+- Seed et parcours HTTP de demonstration reussis : connexion, configuration entreprise, activation Production, workflow de nomenclature et calcul exact de 1400.
+- 58 tests UI/unitaires sur 8 fichiers reussis avec un seul worker et timeout augmente pour cette machine.
+- Build Vite de production et build en mode API locale reussis via la configuration temporaire sans SWC natif.
+- 49 controles navigateur precedents sur les routes FR/EN et largeurs 320, 390, 768 et 1280 px : aucun debordement horizontal du document ni erreur JavaScript.
+- Le formulaire de nomenclature a ete ouvert et mesure a 320, 390, 768 et 1280 px ; les champs et boutons restent dans le panneau, aucun debordement du document. La page des permissions affiche les 5 droits effectifs du preparateur et la separation preparation/approbation.
+- `i18n:check`, ESLint cible, `db:check-twins` (246 paires jusqu'a V328) et `git diff --check` reussis.
+
+Limites de cette recette : le build standard reste bloque par le cache/binaire SWC natif de l'environnement ; le build temporaire de production passe. La verification complete TypeScript n'a pas pu etre terminee dans le temps disponible apres le refactoring des tableaux. La page d'accueil hors module affiche encore un avis indiquant que cet ecran n'est pas traduit en anglais ; les pages Production verifiees sont traduites. La recette n'active ni ne migre le cloud.
+
+Pour la demonstration, ouvrir l'URL ci-dessus et se connecter avec le compte preparateur. Les donnees sont synthetiques. Le serveur local est laisse demarre pour la prise en main.

@@ -64,8 +64,10 @@ def main():
                     entries.append((int(match[1]), Path(name).name, snapshot.read(name).decode("utf-8")))
         for path in (ROOT / "services/api/src/main/resources/db/migration").glob("V*__production_*.sql"):
             version = int(re.match(r"V(\d+)__", path.name)[1])
-            if version <= max(v for v, _, _ in entries):
-                raise SystemExit("PP migration conflicts with base snapshot: " + path.name)
+            # The application enables Flyway out-of-order because the on-site
+            # baseline has already applied V325 while PP owns V271..V308.
+            # Build a clean schema in the same numeric order Flyway uses when
+            # those pending migrations are first applied.
             entries.append((version, path.name, path.read_text(encoding="utf-8")))
         entries.sort()
         versions = [v for v, _, _ in entries]
@@ -103,8 +105,8 @@ def main():
         raise SystemExit("New PP migrations are pending. Use --apply-pending-pp or rebuild the isolated database.")
     for path in pending:
         version = int(re.match(r"V(\d+)__", path.name)[1])
-        if version <= max(entry["version"] for entry in manifest["migrations"]):
-            raise SystemExit("Refusing a conflicting/out-of-order PP migration: " + path.name)
+        if any(entry["version"] == version for entry in manifest["migrations"]):
+            raise SystemExit("Refusing a duplicate migration version: " + path.name)
         sql = path.read_text(encoding="utf-8")
         applied = psql("BEGIN; SET LOCAL search_path TO public, extensions;\n" + sql + "\nCOMMIT;", args.database)
         (out / (path.stem + ".log")).write_text(applied.stdout + applied.stderr, encoding="utf-8")

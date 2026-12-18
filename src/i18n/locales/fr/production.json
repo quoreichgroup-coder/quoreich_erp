@@ -261,6 +261,7 @@
   },
   "allowed": "Autorisé",
   "notAllowed": "Non autorisé",
+  "accessGuidance": "Ces droits reflètent les autorisations effectives de votre compte dans cette société. Pour les modifier, utilisez Gérer les rôles. Préparer et approuver sont deux responsabilités distinctes.",
   "manageRoles": "Gérer les rôles",
   "manageModules": "Gérer les activations",
   "replacementPolicy": "Une révision approuvée conserve sa composition. L’approbation d’une remplaçante clôture sa période avec historique, sous réserve des dépendances parentes.",

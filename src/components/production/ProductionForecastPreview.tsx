@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { productionBomRequest, productionForecastRequest, productionKeys } from "@/api/production";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatDate, formatDecimalText } from "@/lib/locale-format";
 import type { ProductionContext } from "@/lib/production";
 import { forecastColumns, forecastMaxBytes, previewProductionForecast, type ForecastDemand } from "@/lib/production-forecast";
@@ -76,7 +77,7 @@ export function ProductionForecastPreview({ tenant }: { tenant: string }) {
   const demands = selectedId ? saved.data?.demands : result?.demands;
   if (catalog.isError) return <div role="alert"><p>{catalog.error.message}</p><Button onClick={() => void catalog.refetch()}>{t("retry")}</Button></div>;
   if (!catalog.data) return <p role="status">{t("forecast.loading")}</p>;
-  return <section aria-label={t("tab.forecast-preview")} className="space-y-4">
+  return <section aria-label={t("tab.forecast-preview")} className="min-w-0 space-y-4">
     <p>{t("forecast.hint")}</p>
     <Button asChild variant="outline"><a download="production-forecast.csv" href={`data:text/csv;charset=utf-8,${encodeURIComponent(forecastColumns.join(";") + "\r\n")}`}>{t("forecast.template")}</a></Button>
     <label className="block">{t("forecast.file")}<Input type="file" disabled={saving} accept=".csv,text/csv" onChange={e => {
@@ -101,15 +102,18 @@ export function ProductionForecastPreview({ tenant }: { tenant: string }) {
     {error && <p role="alert">{t(`forecast.errors.${error}`)}</p>}
     {!!result?.issues.length && <div role="alert"><ul>{result.issues.slice(0, limit).map((issue, index) =>
       <li key={index}>{issue.record && t("forecast.record", { number: issue.record })}{t(`forecast.errors.${issue.code}`)}</li>)}</ul></div>}
-    {!!demands?.length && <div className="overflow-x-auto"><table className="w-full text-left text-sm">
-      <caption className="pb-2 text-left font-medium">{t("forecast.totals")}</caption>
-      <thead><tr>{tableHeadings.map(key => <th scope="col" className="p-2" key={key}>{t(key)}</th>)}</tr></thead>
-      <tbody>{demands.slice(0, limit).map(d => <tr key={JSON.stringify([d.date, d.site, d.product])} className="border-t">
-        <td className="p-2">{formatDate(d.date)}</td><td className="p-2">{d.site}</td><td className="p-2">{d.product}</td>
-        <td className="p-2">{formatDecimalText(d.quantity)} {d.unit}</td><td className="p-2"><details><summary>{t("forecast.sources")} ({d.sources.length})</summary>
+    {!!demands?.length && <Table aria-label={t("forecast.totals")} mobileColumns={[
+      { label: t("needDate"), kind: "primary" }, { label: t("site") }, { label: t("product") },
+      { label: t("quantity") }, { label: t("forecast.sources"), kind: "actions" },
+    ]}>
+      <TableCaption>{t("forecast.totals")}</TableCaption>
+      <TableHeader><TableRow>{tableHeadings.map(key => <TableHead key={key}>{t(key)}</TableHead>)}</TableRow></TableHeader>
+      <TableBody>{demands.slice(0, limit).map(d => <TableRow key={JSON.stringify([d.date, d.site, d.product])}>
+        <TableCell>{formatDate(d.date)}</TableCell><TableCell>{d.site}</TableCell><TableCell>{d.product}</TableCell>
+        <TableCell>{formatDecimalText(d.quantity)} {d.unit}</TableCell><TableCell><details><summary>{t("forecast.sources")} ({d.sources.length})</summary>
           <ul>{d.sources.map(s => <li key={s.ref}>{s.ref} · {formatDecimalText(s.quantity)} {d.unit}</li>)}</ul>
-        </details>{selectedId && <Button variant="outline" size="sm" onClick={() => setSalesBucket(d)}>{t("forecastSales.title")}</Button>}</td></tr>)}</tbody>
-    </table></div>}
+        </details>{selectedId && <Button variant="outline" size="sm" onClick={() => setSalesBucket(d)}>{t("forecastSales.title")}</Button>}</TableCell></TableRow>)}</TableBody>
+    </Table>}
     {Math.max(result?.issues.length ?? 0, demands?.length ?? 0) > limit && <Button variant="outline" onClick={() => setLimit(limit + 50)}>{t("forecast.more")}</Button>}
     {selectedId && salesBucket && <ProductionForecastSales key={JSON.stringify([selectedId, salesBucket.site, salesBucket.product, salesBucket.date])}
       tenant={tenant} id={selectedId} bucket={salesBucket} />}

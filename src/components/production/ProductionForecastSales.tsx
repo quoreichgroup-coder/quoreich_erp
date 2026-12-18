@@ -55,14 +55,14 @@ export function ProductionForecastSales({ tenant, id, bucket }: { tenant: string
   const hasSelectedSales = Object.keys(selected).length > 0;
   const salesReady = !candidates.isFetching && !candidates.isError && !!candidates.data;
   const forecastOnlyReady = !!candidates.data || candidates.isError;
-  return <section className="space-y-3 rounded border p-4" aria-label={t("forecastSales.title")}>
+  return <section className="min-w-0 space-y-3 rounded border p-4" aria-label={t("forecastSales.title")}>
     <h3 className="font-medium">{bucket.site} · {bucket.product} · {formatDate(bucket.date)} · {amount(bucket.quantity)}</h3>
     <p>{t("forecastSales.hint")}</p>
     <Button variant="outline" disabled={pending || candidates.isFetching} onClick={refresh}>{t("refresh")}</Button>
     {candidates.isPending && <p role="status">{t("forecastSales.loading")}</p>}
     {(candidates.isError || error) && <p role="alert">{error || candidates.error?.message}</p>}
     {candidates.data?.pages[0].rows.length === 0 && <p>{t("forecastSales.empty")}</p>}
-    {candidates.data?.pages.map(page => page.rows.map(line => <label key={line.id} className="flex items-start gap-2">
+    {candidates.data?.pages.map(page => page.rows.map(line => <label key={line.id} className="flex min-w-0 items-start gap-2 break-words">
       <input type="checkbox" checked={selected[line.id] !== undefined} disabled={pending || candidates.isFetching} onChange={event => {
         const next = { ...selected };
         if (event.target.checked) next[line.id] = line.remaining; else delete next[line.id];

@@ -48,7 +48,7 @@ export function ProductionBomStructure({ tenant, bom, context, hasUnsavedChanges
     finally { working(false); }
   }
   const product = context.items.find(value => value.id === bom.item_id);
-  return <section className="space-y-3 rounded border p-4">
+  return <section className="min-w-0 space-y-3 rounded border p-4">
     <h2 className="font-semibold">{t("composition")}</h2>
     {(error || options.error) && <div role="alert" className="space-y-2 text-sm text-destructive">
       <p>{error?.message || options.error?.message}</p>
@@ -58,7 +58,7 @@ export function ProductionBomStructure({ tenant, bom, context, hasUnsavedChanges
     {hasUnsavedChanges && <p role="note" className="text-sm text-muted-foreground">{t("saveBeforeCalculation")}</p>}
     {bom.lines.map((line, index) => <label key={line.id ?? index} className="block text-sm">
       {context.items.find(value => value.id === line.item_id)?.name || t("unknownItem")}
-      <select className="block w-full rounded border bg-background p-2"
+      <select className="block w-full min-w-0 rounded border bg-background p-2"
         disabled={busy || hasUnsavedChanges || bom.state !== "draft" || bom.is_latest === false || !context.can_manage || !options.data}
         value={line.child_bom_id || ""} onChange={event => void link(line, event.target.value)}>
         <option value="">{t("terminalComponent")}</option>
@@ -95,7 +95,7 @@ export function ProductionBomStructure({ tenant, bom, context, hasUnsavedChanges
         quantity: formatDecimalText(result.quantity), unit: product?.unit || t("noUnit"),
         product: product?.name || bom.code, date: formatDate(result.date), revision: bom.revision,
       })}</p>
-      <Table><TableHeader><TableRow>
+      <Table aria-label={t("totalNeeds")}><TableHeader><TableRow>
         <TableHead>{t("item")}</TableHead><TableHead>{t("quantity")}</TableHead><TableHead>{t("unit")}</TableHead>
       </TableRow></TableHeader><TableBody>{result.totals.map(total => {
         const component = context.items.find(value => value.id === total.item_id);
