@@ -431,3 +431,15 @@ saisies existantes.
 **Décisions du propriétaire (18/12/2026)** : R1 (b) emplacement fixe de l'article, sinon zone de réception ;
 R2 (a) prélèvement automatique, emplacement fixe d'abord puis FIFO des entrées ; R3 tout le stock existant va dans
 l'emplacement de réception lors du passage en « géré par emplacement ».
+
+### État du lot STK-EMP (18/12/2026) — livré sur `module/stocks-recette`, non déployé
+
+| Élément | Preuve |
+|---|---|
+| V342 + jumeau `20261219120000` : emplacements, dépôt géré par emplacement, emplacement fixe, stock par emplacement (R1, R2, R3), transferts entre emplacements `TE-`, tables rattachées au module Stocks | `EmplacementsDepotsIT` 2/2, `CompanySetupIT` 17/17, `SchemaMigrationIT` 7/7 ; non-régression des 9 fonctions de mouvement (12 classes vertes) |
+| API `/api/v1/inventory/bins`, `bin-stock`, `fixed-bins`, `bin-transfers` ; dépôts avec `bin_managed` / `receiving_bin_id` | `WarehouseBinsApiIT` 1/1, `OpenApiContractIT` 4/4 |
+| Écran Stocks → Données de base → Emplacements (fr / en) | `warehouse-bins.test.ts` 3/3, parcours sur site `122-emplacements-des-depots` (avec 120 et 121) |
+
+Restent : choix de l'emplacement sur les écrans de réception, de livraison et d'inventaire (aujourd'hui la base
+applique R1 / R2), inventaire et campagnes par emplacement, impression de l'emplacement sur les bons, structures de
+codification de type `warehouse_bin` dans l'écran de génération.
