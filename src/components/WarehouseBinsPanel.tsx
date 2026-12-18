@@ -1,5 +1,6 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { useQueryClient } from "@tanstack/react-query";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -34,6 +35,9 @@ export function WarehouseBinsPanel() {
   const stock = useBinStock(warehouseId || undefined);
   const fixed = useFixedBins(warehouseId || undefined);
   const updateWarehouse = useUpdateWarehouse();
+  const qc = useQueryClient();
+  // Le passage R3 place le stock du dépôt en réception côté base : relire le stock et les emplacements.
+  const refreshBins = () => { for (const k of ["bin-stock", "warehouse-bins", "fixed-bins"]) qc.invalidateQueries({ queryKey: [k] }); };
   const createBins = useCreateBins();
   const setFixed = useSetFixedBin();
   const transfer = useBinTransfer();
@@ -78,12 +82,13 @@ export function WarehouseBinsPanel() {
               </Field>
               <div className="flex items-end gap-2 pb-1">
                 <Switch id="bins-managed" checked={Boolean(warehouse.bin_managed)} disabled={!canEdit || updateWarehouse.isPending || (!warehouse.bin_managed && !receivingChoice)}
-                  onCheckedChange={(on) => updateWarehouse.mutate({ id: warehouse.id, bin_managed: on, receiving_bin_id: receivingChoice || null })} />
+                  onCheckedChange={(on) => updateWarehouse.mutate({ id: warehouse.id, bin_managed: on, receiving_bin_id: receivingChoice || null },
+                    { onSuccess: refreshBins })} />
                 <Label htmlFor="bins-managed">{t("managedSwitch")}</Label>
               </div>
             </div>
             {warehouse.bin_managed && receiving && receiving !== warehouse.receiving_bin_id && canEdit &&
-              <Button size="sm" variant="outline" onClick={() => updateWarehouse.mutate({ id: warehouse.id, receiving_bin_id: receiving })}>{t("saveReceiving")}</Button>}
+              <Button size="sm" variant="outline" onClick={() => updateWarehouse.mutate({ id: warehouse.id, receiving_bin_id: receiving }, { onSuccess: refreshBins })}>{t("saveReceiving")}</Button>}
             {!warehouse.bin_managed && <p className="text-xs text-muted-foreground">{t("r3")}</p>}
           </CardContent>
         </Card>

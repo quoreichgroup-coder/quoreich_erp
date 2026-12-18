@@ -79,7 +79,7 @@ function InventoryMasterDataContent({ allowLink, pending, error, retry }: {
   const canExport = catalogue?.permissions["inventory.export"] === true;
   const canImport = canEdit && catalogue?.permissions["inventory.import"];
   const [searchParams, setSearchParams] = useSearchParams();
-  const tab = ["warehouses", "replenishment"].includes(searchParams.get("tab") ?? "") ? searchParams.get("tab")! : "items";
+  const tab = ["warehouses", "replenishment", "bins"].includes(searchParams.get("tab") ?? "") ? searchParams.get("tab")! : "items";
   const [detail, setDetail] = useState<OpenDetail | null>(null);
   const [form, setForm] = useState<OpenForm | null>(null);
   const [bulk, setBulk] = useState<InventoryCatalogueItem[] | null>(null);
@@ -206,7 +206,7 @@ function InventoryMasterDataContent({ allowLink, pending, error, retry }: {
       {canEdit && tab === "items" && <Button size="sm" disabled={!warehousesQuery.isSuccess} onClick={(event) => startForm(event.currentTarget, { kind: "item" })}><Plus aria-hidden />{t("newItem")}</Button>}
       {canImport && tab === "items" && <Button ref={importTrigger} size="sm" variant="outline" onClick={() => setImportState("open")}><Upload aria-hidden />{t("import")}</Button>}
       {canMove && tab === "warehouses" && <Button size="sm" onClick={(event) => startForm(event.currentTarget, { kind: "warehouse" })}><Plus aria-hidden />{t("newDepot")}</Button>}
-      {canExport && tab !== "replenishment" && (["csv", "xlsx", "pdf"] as const).map((format) => {
+      {canExport && tab !== "replenishment" && tab !== "bins" && (["csv", "xlsx", "pdf"] as const).map((format) => {
         const Icon = format === "csv" ? Download : FileSpreadsheet;
         return <Button key={format} size="sm" variant="outline" data-testid={format === "csv" ? "btn-export-csv" : undefined}
           disabled={exportDisabled} onClick={() => tab === "warehouses" ? exportDepots(format) : exportItems(format)}>
@@ -216,7 +216,7 @@ function InventoryMasterDataContent({ allowLink, pending, error, retry }: {
     </>} />
     {result && <p role="status" className="mb-3 text-sm text-muted-foreground">{result}</p>}
     <CatalogueReadState pending={pending} error={error} onRetry={retry} />
-    {tab !== "replenishment" && <CatalogueReadState pending={catalogueQuery.isPending && !pending} error={catalogueQuery.error}
+    {tab !== "replenishment" && tab !== "bins" && <CatalogueReadState pending={catalogueQuery.isPending && !pending} error={catalogueQuery.error}
       onRetry={() => void catalogueQuery.refetch()} />}
     <Tabs value={tab} onValueChange={go}>
       <TabsList ref={tabList} className="mb-4 h-auto max-w-full flex-wrap justify-start">
