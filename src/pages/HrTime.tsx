@@ -22,8 +22,7 @@ import { useTenantProfiles } from "@/hooks/use-rbac-data";
 import { hrErrorMessage } from "@/lib/hr-error-message";
 import { dateFr } from "@/lib/document-pdf";
 
-import { useTableFeatures } from "@/hooks/use-table-features";
-import { FilterBar, PaginationBar } from "@/components/DataTableControls";
+import { useHrList, HrListSearch, HrListPager } from "@/components/HrListControls";
 import { tr } from "@/i18n";
 import { formatNumber } from "@/lib/locale-format";
 import { useTranslation } from "react-i18next";
@@ -100,7 +99,7 @@ function RequestsTab({ canSubmit, canDecide }: { canSubmit: boolean; canDecide: 
         <span className="text-[11px] text-muted-foreground">{tr("hr:hr_time.une_demande_porte_sur_un_seul")}</span>
       </div>
     </div>}
-    <ListSearch table={reqTable} />
+    <HrListSearch placeholder={tr("hr:hr_time.rechercher_matricule_nom_type")} table={reqTable} />
     {requests.isError && <p role="alert" className="text-xs text-destructive">{tr("hr:hr_time.chargement_impossible")}{hrErrorMessage(requests.error) ? ` : ${hrErrorMessage(requests.error)}` : "."}</p>}
     <div className="overflow-x-auto rounded-md border border-border bg-card">
       <Table aria-label={tr("hr:hr_time.demandes_de_temps_et_absences")} mobileColumns={[{ label: tr("hr:hr_time.salarie"), kind: "primary" }, { label: tr("hr:hr_time.type") }, { label: tr("hr:hr_time.periode") }, { label: tr("hr:hr_time.quantite") }, { label: tr("hr:hr_time.motif"), wide: true }, { label: tr("hr:hr_time.etat") }, { label: tr("hr:hr_time.paie") }, { label: tr("hr:hr_time.actions"), kind: "actions" }]} className="w-full text-left text-xs md:min-w-[40rem]">
@@ -128,7 +127,7 @@ function RequestsTab({ canSubmit, canDecide }: { canSubmit: boolean; canDecide: 
           {!requests.isLoading && !reqTable.totalItems && <TableRow><TableCell colSpan={8} className="p-4 text-center text-muted-foreground">{tr("hr:hr_time.aucune_demande")}</TableCell></TableRow>}
         </TableBody>
       </Table>
-      <ListPager table={reqTable} />
+      <HrListPager table={reqTable} />
     </div>
   </section>;
 }
@@ -162,7 +161,7 @@ function BalancesTab({ canManage }: { canManage: boolean }) {
       <div className="sm:col-span-2 lg:col-span-4"><Button size="sm" variant="outline" disabled={!adj.employee_id || !adj.type_id || !Number(adj.quantity) || adj.note.trim().length < 3 || adjust.isPending}
         onClick={() => adjust.mutate({ ...adj, quantity: Number(adj.quantity) }, { onSuccess: () => setAdj({ ...adj, quantity: "", note: "" }) })}>{tr("hr:hr_time.ajuster_le_solde")}</Button></div>
     </div>}
-    <ListSearch table={balTable} />
+    <HrListSearch placeholder={tr("hr:hr_time.rechercher_matricule_nom_type")} table={balTable} />
     <div className="overflow-x-auto rounded-md border border-border bg-card">
       <Table aria-label={tr("hr:hr_time.soldes_de_conges")} mobileColumns={[{ label: tr("hr:hr_time.salarie"), kind: "primary" }, { label: tr("hr:hr_time.type") }, { label: tr("hr:hr_time.acquis") }, { label: tr("hr:hr_time.pris") }, { label: tr("hr:hr_time.solde") }]} className="w-full text-left text-xs md:min-w-[28rem]">
         <TableHeader><TableRow className="border-b text-muted-foreground"><TableHead className="h-auto p-2">{tr("hr:hr_time.salarie")}</TableHead><TableHead className="h-auto p-2">{tr("hr:hr_time.type")}</TableHead><TableHead className="h-auto p-2 text-right">{tr("hr:hr_time.acquis")}</TableHead><TableHead className="h-auto p-2 text-right">{tr("hr:hr_time.pris")}</TableHead><TableHead className="h-auto p-2 text-right">{tr("hr:hr_time.solde")}</TableHead></TableRow></TableHeader>
@@ -174,7 +173,7 @@ function BalancesTab({ canManage }: { canManage: boolean }) {
           {!balances.isLoading && !balTable.totalItems && <TableRow><TableCell colSpan={5} className="p-4 text-center text-muted-foreground">{tr("hr:hr_time.aucun_type_a_solde_ou_aucun")}</TableCell></TableRow>}
         </TableBody>
       </Table>
-      <ListPager table={balTable} />
+      <HrListPager table={balTable} />
     </div>
   </section>;
 }
@@ -219,7 +218,7 @@ function TypesTab({ canManage }: { canManage: boolean }) {
         {form.id && <Button size="sm" variant="outline" onClick={() => setForm(empty)}>{tr("hr:hr_time.annuler")}</Button>}
       </div>
     </div>}
-    <ListSearch table={typeTable} />
+    <HrListSearch placeholder={tr("hr:hr_time.rechercher_matricule_nom_type")} table={typeTable} />
     <div className="overflow-x-auto rounded-md border border-border bg-card">
       <Table aria-label={tr("hr:hr_time.types_de_temps_et_absences")} mobileColumns={[{ label: tr("hr:hr_time.type"), kind: "primary" }, { label: tr("hr:hr_time.nature") }, { label: tr("hr:hr_time.unite_decompte") }, { label: tr("hr:hr_time.rubrique_de_paie") }, { label: tr("hr:hr_time.solde") }, { label: tr("hr:hr_time.etat") }, { label: tr("hr:hr_time.action"), kind: "actions" }]} className="w-full text-left text-xs md:min-w-[40rem]">
         <TableHeader><TableRow className="border-b text-muted-foreground"><TableHead className="h-auto p-2">{tr("hr:hr_time.type")}</TableHead><TableHead className="h-auto p-2">{tr("hr:hr_time.nature")}</TableHead><TableHead className="h-auto p-2">{tr("hr:hr_time.unite_decompte")}</TableHead><TableHead className="h-auto p-2">{tr("hr:hr_time.rubrique_de_paie")}</TableHead><TableHead className="h-auto p-2">{tr("hr:hr_time.solde")}</TableHead><TableHead className="h-auto p-2">{tr("hr:hr_time.etat")}</TableHead>{canManage && <TableHead className="h-auto p-2">{tr("hr:hr_time.action")}</TableHead>}</TableRow></TableHeader>
@@ -235,7 +234,7 @@ function TypesTab({ canManage }: { canManage: boolean }) {
           {!typeTable.totalItems && <TableRow><TableCell colSpan={canManage ? 7 : 6} className="p-4 text-center text-muted-foreground">{tr("hr:hr_time.aucun_type_defini_creez_par_exemple")}</TableCell></TableRow>}
         </TableBody>
       </Table>
-      <ListPager table={typeTable} />
+      <HrListPager table={typeTable} />
     </div>
   </section>;
 }
@@ -290,7 +289,7 @@ function LinksTab({ canManage }: { canManage: boolean }) {
   const users = profiles.map((p) => [p.id, p.full_name || p.id.slice(0, 8)] as [string, string]);
   return <section className="space-y-2">
     <p className="text-[11px] text-muted-foreground">{tr("hr:hr_time.rattachez_le_compte_utilisateur_d_un")}</p>
-    <ListSearch table={linkTable} />
+    <HrListSearch placeholder={tr("hr:hr_time.rechercher_matricule_nom_type")} table={linkTable} />
     <div className="overflow-x-auto rounded-md border border-border bg-card"><Table aria-label={tr("hr:hr_time.liaisons_des_comptes_salaries")} mobileColumns={[{ label: tr("hr:hr_time.salarie"), kind: "primary" }, { label: tr("hr:hr_time.compte") }, { label: tr("hr:hr_time.approbateur") }, { label: tr("hr:hr_time.action"), kind: "actions" }]} className="w-full text-left text-xs md:min-w-[28rem]">
       <TableHeader><TableRow className="border-b text-muted-foreground"><TableHead className="h-auto p-2">{tr("hr:hr_time.salarie")}</TableHead><TableHead className="h-auto p-2">{tr("hr:hr_time.compte")}</TableHead><TableHead className="h-auto p-2">{tr("hr:hr_time.approbateur")}</TableHead><TableHead className="h-auto p-2">{tr("hr:hr_time.action")}</TableHead></TableRow></TableHeader>
       <TableBody>{linkTable.pagedData.map((l) => {
@@ -303,34 +302,8 @@ function LinksTab({ canManage }: { canManage: boolean }) {
             onClick={() => set.mutate({ employee_id: l.employee_id, user_id: d.user || null, approver_user_id: d.approver || null })}>{tr("hr:hr_time.enregistrer")}</Button></TableCell>
         </TableRow>;
       })}</TableBody>
-    </Table><ListPager table={linkTable} /></div>
+    </Table><HrListPager table={linkTable} /></div>
   </section>;
-}
-
-type HrList<T extends Record<string, any>> = ReturnType<typeof useHrList<T>>;
-
-/**
- * HRP-UI-02 : recherche avant pagination (15 lignes). Chaque mot doit figurer dans une des colonnes, si bien que
- * « EMP-00012 congé » trouve la ligne de ce salarié pour ce type, même si la liste compte un solde par salarié et type.
- */
-function useHrList<T extends Record<string, any>>(data: T[], keys: (keyof T)[]) {
-  const [search, setSearchState] = useState("");
-  const words = search.toLowerCase().split(/\s+/).filter(Boolean);
-  const rows = words.length ? data.filter((row) => words.every((w) => keys.some((k) => String(row[k] ?? "").toLowerCase().includes(w)))) : data;
-  const table = useTableFeatures<T>({ data: rows, pageSize: 15 });
-  const setSearch = (value: string) => { setSearchState(value); table.setPage(0); };
-  return { ...table, search, setSearch, clear: () => setSearch("") };
-}
-
-function ListSearch<T extends Record<string, any>>({ table }: { table: HrList<T> }) {
-  return <div className="overflow-hidden rounded-md border border-border bg-card">
-    <FilterBar search={table.search} onSearch={table.setSearch} filters={{}} onFilter={() => undefined} onClear={table.clear}
-      filterConfigs={[]} activeCount={table.search ? 1 : 0} searchPlaceholder={tr("hr:hr_time.rechercher_matricule_nom_type")} />
-  </div>;
-}
-
-function ListPager<T extends Record<string, any>>({ table }: { table: HrList<T> }) {
-  return <PaginationBar page={table.page} totalPages={table.totalPages} totalItems={table.totalItems} pageSize={table.pageSize} onPageChange={table.setPage} />;
 }
 
 function Field({ label, value, onChange, type = "text" }: { label: string; value: string; onChange: (v: string) => void; type?: string }) {

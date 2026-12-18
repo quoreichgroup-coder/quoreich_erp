@@ -104,7 +104,7 @@ export default function HrControl() {
             ) : balanceChecks.length === 0 ? (
               <p className="text-xs text-muted-foreground py-4 text-center">{tr("hr:hr_control.aucun_cycle")}</p>
             ) : balanceChecks.map(({ run, available, balanced, dr, cr }) => (
-              <div key={run.id} className="flex items-center gap-2 px-2 py-1.5 border rounded text-xs">
+              <div key={run.id} className="flex flex-wrap items-center gap-2 px-2 py-1.5 border rounded text-xs">
                 <span className="font-mono">{run.period}</span>
                 <Badge variant="outline" className="text-[10px]">{run.status}</Badge>
                 {available && <><span className="ml-auto text-muted-foreground">DR {maskAmount(perms, dr)}</span>

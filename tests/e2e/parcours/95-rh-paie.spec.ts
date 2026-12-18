@@ -17,7 +17,8 @@ async function assurerReference(page: Page, kind: string, code: string, libelle:
   await page.goto("/hr/settings");
   await page.getByRole("tab", { name: "Référentiels et mouvements" }).click();
   await page.waitForLoadState("networkidle");
-  if (await page.getByText(`(${code}) ·`, { exact: false }).count()) return;
+  await page.getByPlaceholder("Rechercher (code, libellé)…").fill(code);
+  if (await page.getByRole("table", { name: "Valeurs des référentiels RH" }).getByRole("cell", { name: code, exact: true }).count()) return;
   await page.getByLabel("Référentiel", { exact: true }).selectOption(kind);
   await page.getByLabel("Code", { exact: true }).fill(code);
   await page.getByLabel("Libellé", { exact: true }).fill(libelle);
