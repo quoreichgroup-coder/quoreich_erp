@@ -84,4 +84,28 @@ class NumberingApiIT {
     mvc.perform(put("/api/v1/numbering/series/type_inconnu").with(as(ADMIN)).contentType(MediaType.APPLICATION_JSON).content(corps))
         .andExpect(status().isConflict());
   }
+
+  @Test
+  @DisplayName("structures de codification : création par l'administrateur, niveaux contrôlés, lecteur refusé, liste avec usage")
+  void structures() throws Exception {
+    String corps = "{\"object_kind\":\"functional_location\",\"code\":\"API_SITE\",\"label\":\"Sites\",\"edit_mask\":\"XXXX-XXX\","
+        + "\"level_ends\":[4,8],\"level_names\":[\"Site\",\"Zone\"],\"is_default\":false}";
+    mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/v1/numbering/structures")
+            .with(as(LECTEUR)).contentType(MediaType.APPLICATION_JSON).content(corps))
+        .andExpect(status().isForbidden());
+    mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/v1/numbering/structures")
+            .with(as(ADMIN)).contentType(MediaType.APPLICATION_JSON).content(corps.replace("[4,8]", "[5,8]").replace("API_SITE", "API_KO")))
+        .andExpect(status().isUnprocessableContent());
+    String id = json.readTree(mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/v1/numbering/structures")
+            .with(as(ADMIN)).contentType(MediaType.APPLICATION_JSON).content(corps))
+        .andExpect(status().isOk()).andReturn().getResponse().getContentAsString()).get("id").asString();
+    JsonNode liste = json.readTree(mvc.perform(get("/api/v1/numbering/structures").with(as(LECTEUR)))
+        .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+    JsonNode s = liste.valueStream().filter(x -> id.equals(x.get("id").asString())).findFirst().orElseThrow();
+    assertThat(s.get("used").asBoolean()).isFalse();
+    assertThat(s.get("level_ends").get(1).asInt()).isEqualTo(8);
+    mvc.perform(put("/api/v1/numbering/structures/" + id).with(as(ADMIN)).contentType(MediaType.APPLICATION_JSON)
+            .content("{\"label\":\"Sites et zones\"}"))
+        .andExpect(status().isOk());
+  }
 }
