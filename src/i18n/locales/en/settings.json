@@ -104,5 +104,43 @@
       "eam_work_order": "Maintenance work order",
       "equipment": "Equipment"
     }
+  },
+  "structures": {
+    "title": "Coding structures",
+    "add": "New structure",
+    "edit": "Edit",
+    "cancel": "Cancel",
+    "saved": "Structure saved",
+    "intro": "Like SAP structure indicators: the edit mask sets the shape of functional location codes and their levels; the superior location is derived from the code. The mask and levels no longer change once a location uses the structure.",
+    "empty": "No structure: functional location codes are free.",
+    "newTitle": "New coding structure",
+    "editTitle": "Structure {{code}}",
+    "fields": {
+      "code": "Code",
+      "label": "Label",
+      "mask": "Edit mask",
+      "ends": "Level ends (positions)",
+      "names": "Level names",
+      "default": "Default structure",
+      "active": "Active"
+    },
+    "maskHint": "N = digit, A = letter, X = letter or digit; separators - . / _ = + ; : (40 characters at most).",
+    "endsHint": "Position of the last character of each level, separated by commas (e.g. 4, 8, 11).",
+    "namesHint": "One name per level, separated by commas (e.g. Site, Area, Position).",
+    "suggest": "Suggest",
+    "example": "Example of a full code: {{example}}",
+    "locked": "Structure already in use: the mask and levels are frozen. Create another structure for another format.",
+    "status": "Status",
+    "default": "Default",
+    "inactive": "Inactive",
+    "used": "In use",
+    "issues": {
+      "code": "Code: capital letters, digits or _ (20 characters at most).",
+      "mask": "Invalid mask: it starts with N, A or X and contains only N, A, X and the allowed separators.",
+      "levels": "Level ends: 1 to 10 increasing positions within the mask, one name for each.",
+      "levelEnd": "Each level must end on a code character followed by a separator or the end of the mask.",
+      "levelName": "Each level needs a name.",
+      "label": "The label is required."
+    }
   }
 }

@@ -36,7 +36,9 @@ export type MaintenanceReadAction = "read_setup" | "read_notifications" | "read_
   | "read_engineering" | "read_preventive" | "read_simulation" | "read_planning" | "read_costs" | "read_reliability" | "read_kpis"
   | "read_equipment_detail" | "read_measurements" | "read_baseline";
 
-export interface MaintenanceLocation { id: string; code: string; name: string; parent_id: string | null; active: boolean; version: number }
+export interface MaintenanceLocation { id: string; code: string; name: string; parent_id: string | null; active: boolean; version: number;
+  /** V341 : structure de codification (null = poste antérieur, code libre). */
+  structure_id?: string | null }
 export interface MaintenanceReference { id: string; kind: ReferenceKind; code: string; label: string; active: boolean; version: number }
 export interface MaintenanceEquipment {
   id: string; code: string; name: string; model: string | null; asset_code: string | null; location: string | null;

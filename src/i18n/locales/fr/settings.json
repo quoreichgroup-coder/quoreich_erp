@@ -104,5 +104,43 @@
       "eam_work_order": "Ordre de maintenance",
       "equipment": "Équipement"
     }
+  },
+  "structures": {
+    "title": "Structures de codification",
+    "add": "Nouvelle structure",
+    "edit": "Modifier",
+    "cancel": "Annuler",
+    "saved": "Structure enregistrée",
+    "intro": "Comme les indicateurs de structure SAP : le masque fixe la forme des codes des postes techniques et leurs niveaux ; le poste supérieur est déduit du code. Le masque et les niveaux ne changent plus dès qu'un poste utilise la structure.",
+    "empty": "Aucune structure : les codes des postes techniques sont libres.",
+    "newTitle": "Nouvelle structure de codification",
+    "editTitle": "Structure {{code}}",
+    "fields": {
+      "code": "Code",
+      "label": "Libellé",
+      "mask": "Masque",
+      "ends": "Fins de niveau (positions)",
+      "names": "Noms des niveaux",
+      "default": "Structure par défaut",
+      "active": "Active"
+    },
+    "maskHint": "N = chiffre, A = lettre, X = lettre ou chiffre ; séparateurs - . / _ = + ; : (40 caractères au plus).",
+    "endsHint": "Position du dernier caractère de chaque niveau, séparées par des virgules (ex. 4, 8, 11).",
+    "namesHint": "Un nom par niveau, séparés par des virgules (ex. Site, Zone, Poste).",
+    "suggest": "Proposer",
+    "example": "Exemple de code complet : {{example}}",
+    "locked": "Structure déjà utilisée : le masque et les niveaux sont figés. Créez une autre structure pour un autre format.",
+    "status": "État",
+    "default": "Par défaut",
+    "inactive": "Inactive",
+    "used": "Utilisée",
+    "issues": {
+      "code": "Code : lettres majuscules, chiffres ou _ (20 caractères au plus).",
+      "mask": "Masque invalide : il commence par N, A ou X et ne contient que N, A, X et les séparateurs admis.",
+      "levels": "Fins de niveau : de 1 à 10 positions croissantes dans le masque, un nom pour chacune.",
+      "levelEnd": "Chaque niveau doit finir sur un caractère du code suivi d'un séparateur ou de la fin du masque.",
+      "levelName": "Chaque niveau doit avoir un nom.",
+      "label": "Le libellé est obligatoire."
+    }
   }
 }

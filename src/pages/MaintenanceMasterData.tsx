@@ -23,6 +23,8 @@ import { FieldSelect, MaintenancePage, formatDate, formatHours, formatMoney } fr
 import { maintenanceErrorMessage, useMaintenanceEquipment, useMaintenanceMutation, useMaintenanceRead } from "@/hooks/use-maintenance";
 import { FormDialog, TextField } from "@/components/maintenance/MaintenanceForms";
 import { parseAmount } from "@/lib/maintenance";
+import { useCodeStructures } from "@/hooks/use-code-structures";
+import { levelsSummary, maskExample, maskLevel, parentCode } from "@/lib/code-structures";
 import { useMaintenanceRun } from "@/hooks/use-maintenance";
 import {
   CRITICALITY_LABEL, NOTIFICATION_STATUS_LABEL, ORDER_STATUS_LABEL, TECHNICAL_STATUS_LABEL, characteristicInput, characteristicText,
@@ -228,6 +230,7 @@ function LocationsTab({ tenantId, setup }: { tenantId: string; setup: Maintenanc
   const [importing, setImporting] = useState(false);
   const { save, busy } = useSave(tenantId);
   const canEdit = setup.permissions["maintenance.master_data"] === true;
+  const structures = useCodeStructures();
   return <Card>
     <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
       <CardTitle>Emplacements fonctionnels</CardTitle>
@@ -240,15 +243,17 @@ function LocationsTab({ tenantId, setup }: { tenantId: string; setup: Maintenanc
     <CardContent className="overflow-x-auto">
       <Table aria-label="Emplacements fonctionnels">
         <TableHeader><TableRow><TableHead>Code</TableHead><TableHead>Nom</TableHead><TableHead>Parent</TableHead>
-          <TableHead>État</TableHead><TableHead className="text-right">Actions</TableHead></TableRow></TableHeader>
+          <TableHead>Structure</TableHead><TableHead>État</TableHead><TableHead className="text-right">Actions</TableHead></TableRow></TableHeader>
         <TableBody>
           {setup.locations.map((l) => <TableRow key={l.id}>
             <TableCell className="font-mono text-xs">{l.code}</TableCell><TableCell>{l.name}</TableCell>
             <TableCell>{setup.locations.find((p) => p.id === l.parent_id)?.code ?? "—"}</TableCell>
+            <TableCell className="text-xs" data-testid="location-structure">{structures.data?.find((x) => x.id === l.structure_id)?.code
+              ?? ((structures.data?.length ?? 0) > 0 ? "Hors structure" : "—")}</TableCell>
             <TableCell><Badge variant="outline">{l.active ? "Actif" : "Inactif"}</Badge></TableCell>
             <TableCell className="text-right"><Button size="sm" variant="outline" disabled={!canEdit} onClick={() => setEditing(l)}>Modifier</Button></TableCell>
           </TableRow>)}
-          {setup.locations.length === 0 && <TableRow><TableCell colSpan={5} className="text-center text-muted-foreground">Aucun emplacement.</TableCell></TableRow>}
+          {setup.locations.length === 0 && <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground">Aucun emplacement.</TableCell></TableRow>}
         </TableBody>
       </Table>
     </CardContent>
@@ -261,28 +266,55 @@ function LocationDialog({ setup, location, busy, onClose, onSubmit }: {
   setup: MaintenanceSetup; location: MaintenanceLocation | null; busy: boolean; onClose: () => void;
   onSubmit: (data: Record<string, unknown>) => void;
 }) {
+  // V341 : une structure de codification (indicateur de structure SAP) fixe la forme du code et déduit le poste
+  // supérieur ; un poste existant sans structure garde son code libre.
+  const structures = useCodeStructures();
+  const usable = (structures.data ?? []).filter((s) => s.object_kind === "functional_location" && s.active);
+  const fallback = usable.find((s) => s.is_default)?.id ?? "";
+  const [structureId, setStructureId] = useState<string>(location ? location.structure_id ?? "" : "");
+  const chosen = location ? structureId : structureId || fallback;
+  const structure = usable.find((s) => s.id === chosen) ?? (structures.data ?? []).find((s) => s.id === chosen);
   const [code, setCode] = useState(location?.code ?? "");
   const [name, setName] = useState(location?.name ?? "");
   const [parent, setParent] = useState(location?.parent_id ?? "");
   const [active, setActive] = useState(location?.active ?? true);
+  const level = structure ? maskLevel(structure.edit_mask, structure.level_ends, code) : null;
+  const expectedParent = structure ? parentCode(structure.edit_mask, structure.level_ends, code) : null;
+  const derivedParent = expectedParent ? setup.locations.find((l) => l.code.toUpperCase() === expectedParent) : undefined;
+  const codeProblem = structure && code.trim() && !level
+    ? `Le code doit respecter le masque ${structure.edit_mask} et finir à un niveau (${levelsSummary(structure)}).`
+    : expectedParent && !derivedParent ? `Poste supérieur ${expectedParent} absent : créez-le d'abord.` : "";
+  const parentValue = structure ? derivedParent?.id ?? "" : parent;
   return <Dialog open onOpenChange={(open) => !open && onClose()}>
     <DialogContent>
       <DialogHeader><DialogTitle>{location ? `Emplacement ${location.code}` : "Nouvel emplacement fonctionnel"}</DialogTitle></DialogHeader>
       <div className="space-y-3">
+        {!location && usable.length > 0 && <FieldSelect id="eam-location-structure" label="Structure de codification" value={chosen}
+          onChange={setStructureId} placeholder={fallback ? undefined : "Aucune (code libre)"}
+          options={usable.map((s) => ({ value: s.id, label: `${s.code} — ${s.label} (${s.edit_mask})` }))} />}
+        {location && <p className="text-xs text-muted-foreground" data-testid="location-structure-info">
+          {structure ? `Structure ${structure.code} (${structure.edit_mask})` : "Poste hors structure : code libre, non contrôlé."}</p>}
         <div className="space-y-1"><Label htmlFor="eam-location-code">Code *</Label>
-          <Input id="eam-location-code" value={code} maxLength={40} disabled={Boolean(location)} onChange={(e) => setCode(e.target.value)} /></div>
+          <Input id="eam-location-code" value={code} maxLength={40} disabled={Boolean(location)} className="font-mono"
+            placeholder={structure ? maskExample(structure.edit_mask) : undefined}
+            onChange={(e) => setCode(structure ? e.target.value.toUpperCase() : e.target.value)} />
+          {structure && !location && <p className="text-xs text-muted-foreground">Niveaux : {levelsSummary(structure)}{level ? ` — niveau ${structure.level_names[level - 1]}` : ""}</p>}
+          {codeProblem && !location && <p role="alert" className="text-xs text-destructive">{codeProblem}</p>}
+        </div>
         <div className="space-y-1"><Label htmlFor="eam-location-name">Nom *</Label>
           <Input id="eam-location-name" value={name} maxLength={200} onChange={(e) => setName(e.target.value)} /></div>
-        <FieldSelect id="eam-location-parent" label="Emplacement parent" value={parent} onChange={setParent} placeholder="—"
+        <FieldSelect id="eam-location-parent" label="Emplacement parent" value={parentValue} onChange={setParent} placeholder="—"
+          disabled={Boolean(structure)}
           options={setup.locations.filter((l) => l.id !== location?.id).map((l) => ({ value: l.id, label: `${l.code} — ${l.name}` }))} />
+        {structure && <p className="text-xs text-muted-foreground">Le poste supérieur est déduit du code.</p>}
         <div className="flex items-center gap-2"><Switch id="eam-location-active" checked={active} onCheckedChange={setActive} />
           <Label htmlFor="eam-location-active">Actif</Label></div>
       </div>
       <DialogFooter>
         <Button variant="outline" onClick={onClose}>Annuler</Button>
-        <Button disabled={busy || !code.trim() || !name.trim()} onClick={() => onSubmit(location
-          ? { id: location.id, expected_version: location.version, name, parent_id: parent || null, active }
-          : { code, name, parent_id: parent || null, active })}>Enregistrer</Button>
+        <Button disabled={busy || !code.trim() || !name.trim() || (!location && Boolean(codeProblem))} onClick={() => onSubmit(location
+          ? { id: location.id, expected_version: location.version, name, parent_id: parentValue || null, active }
+          : { code, name, parent_id: parentValue || null, active, ...(chosen ? { structure_id: chosen } : {}) })}>Enregistrer</Button>
       </DialogFooter>
     </DialogContent>
   </Dialog>;
