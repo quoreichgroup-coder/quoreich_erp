@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "332";
+  private static final String DERNIERE_MIGRATION = "333";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -346,6 +346,8 @@ class SchemaMigrationIT {
 
   private static final Set<String> FONCTIONS_AJOUTEES =
       Set.of(
+          // V333 — part d'une ligne de demande reprise par des commandes (pré-engagement sans double compte).
+          "requisition_sourced_amount",
           // V330 — reprise des dettes fournisseurs, sans écriture.
           "guard_ap_opening_invoice", "import_ap_opening_balances", "cancel_ap_opening_batch",
           // V265 (ex-V230) — point d'entrée unique de la maintenance (les outils sont dans qerp_module_internal).
