@@ -3,10 +3,11 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { CompanySetupWizard } from "@/components/CompanySetupWizard";
 import type { CompanySetup } from "@/hooks/use-company-setup";
 
-const mocks = vi.hoisted(() => ({ save: vi.fn(), complete: vi.fn(), pending: false, allowedLanguages: ["fr", "en"] }));
+const mocks = vi.hoisted(() => ({ save: vi.fn(), complete: vi.fn(), pending: false, allowedLanguages: ["fr", "en"], savedLogo: null as string | null }));
 vi.mock("@/hooks/use-company-setup", () => ({
   useSaveCompanySetupStep: () => ({ mutateAsync: mocks.save, isPending: mocks.pending }),
   useCompleteCompanySetup: () => ({ mutateAsync: mocks.complete, isPending: false }),
+  useSavedCompanyLogo: () => mocks.savedLogo,
 }));
 vi.mock("@/hooks/use-language", () => ({ useLanguageContext: () => ({
   isLoading: false, isError: false,
@@ -24,6 +25,7 @@ beforeEach(() => {
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
   mocks.pending = false;
   mocks.allowedLanguages = ["fr", "en"];
+  mocks.savedLogo = null;
   mocks.save.mockReset().mockResolvedValue(state(3));
   mocks.complete.mockReset().mockResolvedValue({ ...state(4), status: "complete" });
 });
@@ -60,12 +62,23 @@ describe("CompanySetupWizard", () => {
     render(<CompanySetupWizard setup={state()} />);
     fireEvent.change(screen.getByLabelText(/Raison sociale/), { target: { value: "Société Test" } });
     fireEvent.change(screen.getByLabelText(/^Adresse/), { target: { value: "Ouagadougou" } });
-    const png = new File([new Uint8Array([137, 80, 78, 71])], "logo.png", { type: "image/png" });
+    const png = new File([new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])], "logo.png", { type: "image/png" });
     fireEvent.change(screen.getByLabelText(/^Logo \(PNG ou JPEG/), { target: { files: [png] } });
     expect(await screen.findByRole("img", { name: "Logo de la société" })).toHaveAttribute("src", expect.stringMatching(/^data:image\/png;base64,/));
     fireEvent.click(screen.getByRole("button", { name: "Enregistrer et continuer" }));
     await waitFor(() => expect(mocks.save).toHaveBeenCalledOnce());
     expect(mocks.save.mock.calls[0][0].values.logo).toMatch(/^data:image\/png;base64,/);
+  });
+
+  it("shows the saved logo on step two and keeps it unless the administrator changes it", async () => {
+    mocks.savedLogo = "data:image/png;base64,iVBORw0KGgo=";
+    render(<CompanySetupWizard setup={state()} />);
+    expect(await screen.findByRole("img", { name: "Logo de la société" })).toHaveAttribute("src", mocks.savedLogo);
+    fireEvent.change(screen.getByLabelText(/Raison sociale/), { target: { value: "Société Test" } });
+    fireEvent.change(screen.getByLabelText(/^Adresse/), { target: { value: "Ouagadougou" } });
+    fireEvent.click(screen.getByRole("button", { name: "Enregistrer et continuer" }));
+    await waitFor(() => expect(mocks.save).toHaveBeenCalledOnce());
+    expect(mocks.save.mock.calls[0][0].values).not.toHaveProperty("logo");
   });
 
   it("refuses a logo that is not a PNG or JPEG image", async () => {

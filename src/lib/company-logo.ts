@@ -14,10 +14,24 @@ export class LogoFileError extends Error {
 export function readLogoFile(file: File): Promise<string> {
   if (!["image/png", "image/jpeg"].includes(file.type)) return Promise.reject(new LogoFileError("format"));
   if (file.size > LOGO_MAX_BYTES) return Promise.reject(new LogoFileError("size"));
-  return new Promise((resolve, reject) => {
+  return new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result));
     reader.onerror = () => reject(new LogoFileError("read"));
     reader.readAsDataURL(file);
-  });
+  }).then(typedByContent);
+}
+
+/** Signatures en base64 : PNG (89 50 4E 47 0D 0A 1A 0A) et JPEG (FF D8 FF). */
+const SIGNATURES: [string, string][] = [["iVBORw0KGgo", "image/png"], ["/9j/", "image/jpeg"]];
+
+/**
+ * Le type annoncé par le navigateur suit l'extension du fichier : un fichier renommé passerait. Le contenu décide :
+ * un PNG ou un JPEG est retypé d'après sa signature, tout autre contenu est refusé.
+ */
+function typedByContent(dataUrl: string): string {
+  const payload = dataUrl.slice(dataUrl.indexOf(",") + 1);
+  const match = SIGNATURES.find(([signature]) => payload.startsWith(signature));
+  if (!match) throw new LogoFileError("format");
+  return `data:${match[1]};base64,${payload}`;
 }

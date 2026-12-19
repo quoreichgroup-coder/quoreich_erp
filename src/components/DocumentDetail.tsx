@@ -7,10 +7,8 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { DocumentPdfPreview, type PdfPreviewRequest } from "@/components/DocumentPdfPreview";
 import { exportToCSV } from "@/lib/csv-export";
-import { createDocumentPDFBlob, exportDocumentXLSX, printDocumentPDF, type DocumentPdf, type CompanyIdentity } from "@/lib/document-pdf";
-import { supabase } from "@/integrations/supabase/client";
-import { fetchTenantId } from "@/hooks/use-tenant";
-import { apiGet, isApiEnabled } from "@/api/client";
+import { createDocumentPDFBlob, exportDocumentXLSX, printDocumentPDF, type DocumentPdf } from "@/lib/document-pdf";
+import { companyIdentityForPrint } from "@/lib/company-identity";
 
 export type DetailColumn = { label: string; align?: "left" | "right" };
 
@@ -53,7 +51,7 @@ export async function exportDocument(kind: "pdf" | "xlsx" | "csv", d: Omit<Docum
     exportToCSV([...extra(d.header), ...data, ...extra(d.footer.map(([l, v]) => [l, v]))], keys.map((k, i) => ({ key: k, header: d.columns[i].label })), d.fileName);
     return;
   }
-  const full: DocumentPdf = { ...d, company: await companyIdentity() };
+  const full: DocumentPdf = { ...d, company: await companyIdentityForPrint() };
   if (kind === "xlsx") exportDocumentXLSX(full);
   else await printDocumentPDF(full);
 }
@@ -84,7 +82,7 @@ function DocumentExportActions({ build, disabled = false, testId, excel = true, 
       return;
     }
     setRequest({ id, title: snapshot.title, fileName: `${snapshot.fileName}.pdf`,
-      load: async () => createDocumentPDFBlob({ ...snapshot, company: await companyIdentity() }) });
+      load: async () => createDocumentPDFBlob({ ...snapshot, company: await companyIdentityForPrint() }) });
   }
   return <>
     <div className="flex flex-wrap items-center gap-2" data-testid={testId}>
@@ -105,19 +103,6 @@ function DocumentExportActions({ build, disabled = false, testId, excel = true, 
     </div>
     <DocumentPdfPreview request={request} onClose={() => setRequest(null)} returnFocusRef={initiator} />
   </>;
-}
-
-/** Identité légale de la société (V47) pour l'en-tête imprimé ; sans elle, mentions « à renseigner ». */
-async function companyIdentity(): Promise<CompanyIdentity | null> {
-  try {
-    if (isApiEnabled()) return await apiGet<CompanyIdentity | null>("/api/v1/company/identity");
-    const tenantId = await fetchTenantId();
-    const { data } = await (supabase as any).from("tenants")
-      .select("name, legal_name, address, phone, email, rccm, tax_id, tax_regime, tax_office, bank_details, logo").eq("id", tenantId).single();
-    return (data as CompanyIdentity) ?? null;
-  } catch {
-    return null;
-  }
 }
 
 export function DocumentDetail({ header, columns, rows, footer, emptyLines = "Aucune ligne.", title, fileName, print = {}, attachments }: {
