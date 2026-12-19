@@ -25,7 +25,7 @@ import org.springframework.test.context.DynamicPropertySource;
 @SpringBootTest
 class NumerotationTransverseIT {
 
-  private static final String DATABASE = "qerp_it_numerotation";
+  private static final String DATABASE = "qerp_it_numerotation_transverse";
   private static final String A = PostgresFixture.ALPHA_TENANT;
   private static final String B = PostgresFixture.BETA_TENANT;
   private static final String ADMIN = PostgresFixture.ALPHA_USER;
