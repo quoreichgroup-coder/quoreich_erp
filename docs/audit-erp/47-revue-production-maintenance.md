@@ -145,3 +145,39 @@ Gantt de production (VS-05), lots et généalogie au-delà du lot Stocks STK-LOT
    de la PR #49).
 5. **Compte des pièces de maintenance** (EAM-1) : rester en 6031 par défaut, ou un compte de charge d'entretien
    choisi par l'expert-comptable ?
+
+## 7. Décisions du propriétaire (19/12/2026) et suite
+
+| Question | Décision | Suite |
+|---|---|---|
+| 1. Périmètre MVP Production | « Vérifie comment SAP fonctionne » | Voir ci-dessous |
+| 2. MRP | **Sorti du MVP** | VS-04 reste en conception ; le PDP figé sert de programme |
+| 5. Compte des pièces de maintenance | **Sélectionnable lors de la configuration** | V350 (branche `module/maintenance-audit47`) |
+
+**Comment SAP organise l'exécution de la production.** SAP n'a pas un module par secteur mais trois modes
+d'exécution sur la même base (articles, nomenclatures, postes de travail ou ressources, stocks, coûts) :
+
+| Mode SAP | Pièce d'exécution | Usage | Équivalent QERP proposé |
+|---|---|---|---|
+| Fabrication discrète (PP-SFC) | Ordre de fabrication : libération, sortie des composants (mouvement 261), confirmation des opérations, entrée du produit fini (101), clôture | Assemblage, pièces | Bloc C à G de §4.2 |
+| Industrie de process (PP-PI) | Ordre de process, avec recette (au lieu de gamme) et ressources (au lieu de postes de travail) ; en production continue, l'ordre couvre une **période** et la ligne lui est entièrement affectée | Chimie, agroalimentaire, process continu | Même ordre que le discret, avec un **type** « process / continu » et une période |
+| Fabrication répétitive (REM) | Pas d'ordre : quantités confirmées par période sur une version de production | Flux constants | Confirmation par période sur une version (après le MVP) |
+
+Sources : [SAP Learning — types de production](https://learning.sap.com/courses/discovering-the-basics-of-s-4hana-manufacturing/outlining-production-types_be2a8a49-fa57-4e47-94f4-f1f4d2a8b8f2),
+[Aide SAP — ordres de process (PP-PI)](https://help.sap.com/saphelp_46C/helpdata/EN/89/a42c7a461e11d182b50000e829fbfe/content.htm),
+[Aide SAP — industrie de process et production continue](https://help.sap.com/saphelp_46c/helpdata/en/8a/1a1f674e4211d182be0000e829fbfe/content.htm),
+[SAP Learning — sorties pour ordre de fabrication](https://learning.sap.com/courses/exploring-business-processes-in-sap-s4-hana-discrete-shopfloor-control/posting-goods-issues-for-production-orders_f5cc56c2-9b3f-42e8-a745-a4cf185e612b),
+[TechTarget — différences entre types de production SAP](https://www.techtarget.com/searchsap/answer/Whats-the-difference-between-different-SAP-production-types).
+Pour la mine, SAP propose des fonctions « Mill Products / Mining » au-dessus de ce socle
+([Aide SAP](https://help.sap.com/saphelp_ewm70/helpdata/en/75/a22ed6785b4029b74e29daab479956/content.htm)) ;
+aucune source consultée ne décrit un bilan métallurgique dans le PP standard (non vérifié).
+
+**Recommandation qui en découle.** Le MVP Production garde **un seul moteur d'ordre** (comme le demande le lancement :
+« moteur commun configurable ») avec deux types : **discret** et **process / continu sur une période**. Le pilote minier
+est alors couvert par l'ordre continu (consommations et production confirmées par période), sans module à part ; le
+bilan métallurgique (teneurs, récupération) et le MES restent après le MVP. À transmettre à Codex avec PP-2 à PP-8.
+
+**EAM-4 revu.** Les coûts d'un ordre sont lus par tout utilisateur de la Maintenance dans la fiche de l'ordre
+(`read_order` renvoie `costs`, V269) : c'est le comportement voulu de l'écran, pas une fuite propre aux tables. Masquer la
+seule colonne `unit_cost` ne protégerait rien. Correction retirée ; si le propriétaire veut réserver les coûts au droit
+`maintenance.reports`, il faudra masquer `costs` dans la fiche **et** les colonnes de coût des tables.
