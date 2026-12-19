@@ -153,7 +153,7 @@ Plage de migrations demandée : **V360–V369** (jumeaux à partir de `202612211
 
 - Lot GL-1 (correctifs, P0) : G-01 rattacher les origines + garde de schéma ; G-03 RPC unique idempotente pour la
   saisie manuelle. G-04 sorti du lot (D9). **Réalisé, voir §9.**
-- Lot GL-2 (P0) : G-02 approbation et SoD des écritures manuelles (droits catalogue, niveaux, paramètre société).
+- Lot GL-2 (P0) : G-02 approbation et SoD des écritures manuelles (droit catalogue, paramètre société). **Réalisé, voir §10.**
 - Lot GL-3 (P0) : G-06 import d'écritures / soldes d'ouverture sur le modèle de l'import du plan.
 - Lot GL-4 (P0) : G-05 lettrage manuel / partiel / délettrage tracé.
 - Lot GL-5 (P0) : G-09 cockpit de clôture mensuelle sur les contrôles existants ; G-08 selon D2.
@@ -177,3 +177,25 @@ L'écran garde une clé par saisie (`useRef`), renouvelée après succès : un d
 crée pas de doublon. Avant V360, le nuage enchaînait 4 écritures navigateur et compensait par suppression.
 
 G-04 sorti du lot : décision D9 (§7).
+
+## 10. Lot GL-2 réalisé (19/12/2026, même branche, non poussée)
+
+Migration **V361** `grand_livre_approbation_des_ecritures_manuelles` + jumelle `20261222110000_…` (non déployée).
+Décision D1 appliquée par défaut : approbation **désactivée**, paramétrable par société.
+
+| Élément | Choix | Réutilisé |
+|---|---|---|
+| Paramètre | `gl_control_settings.manual_approval` (défaut false) + `manual_approval_threshold` (vide = toute écriture manuelle) ; écran Paramètres GL → Contrôles | table, RLS et droit `accounting.controls` (V106) |
+| Droit | `accounting.approve_entry` (admin, comptable par défaut, attribuable aux rôles personnalisés) | catalogue V23 |
+| Circuit | brouillon → `submit_journal_entry` → `decide_journal_entry` : approuver = comptabiliser (tous les contrôles de comptabilisation s'appliquent), rejeter = motif obligatoire, brouillon modifiable puis soumis à nouveau | statuts et contrôles existants ; modèle V39 / V41 |
+| SoD | l'auteur et le soumetteur ne décident jamais, administrateur compris (QG043) | — |
+| Garde | `guard_manual_entry_approval` / `guard_submitted_entry_lines` (rôles applicatifs) : pas de comptabilisation directe d'une écriture à approuver, pas d'écriture des colonnes d'approbation, écriture soumise et ses lignes / sections figées, pas de suppression | modèle des gardes `current_user` (V39) |
+| Saisie | `create_journal_entry` avec comptabilisation demandée soumet automatiquement une écriture à approuver (Automation First) | V360 |
+| Périmètre | écritures d'origine `manual` seulement ; les modules gardent leurs circuits (factures, achats, notes de frais) | — |
+
+Preuves : `ApprobationEcrituresManuellesIT` (6 : désactivée par défaut, soumission puis approbation par un tiers, auto-
+approbation refusée, lecteur refusé, aucun chemin direct, rejet motivé puis nouvelle soumission, seuil, écritures des
+modules non concernées) ; `LedgerApiIT.approbationDesEcritures` (API sur site, QG043 → 422) ; Vitest
+`JournalEntryApproval` (6). API : `POST /api/v1/gl/journal-entries/{id}/submit`, `…/decision`.
+Non fait dans ce lot : niveaux multiples (un seul niveau suffit à T06 ; à ajouter si le propriétaire le demande),
+notification de l'approbateur.

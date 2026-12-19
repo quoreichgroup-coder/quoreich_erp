@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "360";
+  private static final String DERNIERE_MIGRATION = "361";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -802,7 +802,9 @@ class SchemaMigrationIT {
           // V240 — balance âgée fournisseurs à date et solde des comptes fournisseurs à date.
           "ap_aging_at", "ap_payable_ledger_at",
           // V360 — écriture manuelle en un appel, clé de requête figée.
-          "create_journal_entry", "guard_journal_request_id");
+          "create_journal_entry", "guard_journal_request_id",
+          // V361 — approbation des écritures manuelles.
+          "manual_entry_needs_approval", "guard_manual_entry_approval", "guard_submitted_entry_lines", "submit_journal_entry", "decide_journal_entry");
 
   private static final Set<String> POLITIQUES_AJOUTEES =
       Set.of(
@@ -1140,6 +1142,8 @@ class SchemaMigrationIT {
       Set.of(
           // V360 — la clé de requête d'une écriture manuelle ne change plus.
           "journal_entries/trg_guard_journal_request_id",
+          // V361 — écriture soumise figée, comptabilisation sans approbation refusée.
+          "journal_entries/trg_guard_manual_entry_approval", "journal_lines/trg_guard_submitted_entry_lines", "journal_line_analytics/trg_guard_submitted_entry_lines",
           // V325 — une commande ne cite plus une ligne de demande annulée ou rejetée.
           "po_lines/trg_po_line_requisition_status",
           // V266–V269 (ex-V231–V234) — maintenance : équipement actif, contrôles finaux, appels du préventif, clôture financière, pièces jointes.

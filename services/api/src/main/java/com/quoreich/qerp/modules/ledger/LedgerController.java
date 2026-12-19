@@ -38,7 +38,7 @@ public class LedgerController {
   static final Set<String> ACCOUNT = Set.of("code", "name", "account_type", "parent_id", "is_active", "is_header", "normal_balance", "posting_mode",
       "reconcilable", "analytic_policy", "default_tax_code_id", "currency_mode", "custom_attributes", "chart_id");
   static final Set<String> CONTROL_SETTINGS = Set.of("large_entry_threshold", "duplicate_window_days", "backdating_days", "subledger_tolerance",
-      "disabled_checks", "updated_at");
+      "disabled_checks", "manual_approval", "manual_approval_threshold", "updated_at");
   static final Set<String> DOCUMENT_SETTINGS = Set.of("show_signatures", "entry_signatures", "report_signatures", "report_note", "updated_at");
   static final Set<String> ATTRIBUTE = Set.of("key", "label", "data_type", "options", "required", "is_active", "sort_order");
   private static final ObjectMapper JSON = new ObjectMapper();
@@ -189,6 +189,19 @@ public class LedgerController {
   @Operation(operationId = "getGlTransferOrigins", summary = "Explorer les écritures d'origine d'un regroupement dans la société courante")
   public JsonNode transferOrigins(@PathVariable UUID id) {
     return sql.call("gl_transfer_origins", args("_entry_id", id));
+  }
+
+  @PostMapping("/journal-entries/{id}/submit")
+  @Operation(operationId = "submitJournalEntry", summary = "Soumettre une écriture manuelle à approbation (V361)")
+  public JsonNode submit(@PathVariable UUID id) {
+    return sql.call("submit_journal_entry", args("_entry_id", id));
+  }
+
+  @PostMapping("/journal-entries/{id}/decision")
+  @Operation(operationId = "decideJournalEntry", summary = "Approuver (et comptabiliser) ou rejeter une écriture soumise (V361)")
+  public JsonNode decide(@PathVariable UUID id, @RequestBody Map<String, Object> body) {
+    return sql.call("decide_journal_entry", args("_entry_id", id, "_approve", Boolean.TRUE.equals(body.get("approve")),
+        "_comment", body.get("comment")));
   }
 
   @PostMapping("/journal-entries/{id}/reverse")

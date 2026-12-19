@@ -19,6 +19,11 @@ export interface JournalEntry {
   created_at: string;
   posted_at: string | null;
   posted_by: string | null;
+  /** V361 : circuit d'approbation des écritures manuelles (NULL = aucun). */
+  approval_status?: "submitted" | "approved" | "rejected" | null;
+  submitted_by?: string | null;
+  decided_by?: string | null;
+  approval_comment?: string | null;
   lines: JournalLine[];
 }
 
@@ -112,8 +117,42 @@ export function useCreateJournalEntry() {
     },
     onSuccess: (data: any) => {
       qc.invalidateQueries({ queryKey: ["journal-entries"] });
-      toast.success(data?.replayed ? `Écriture ${data.entry_number} déjà enregistrée : aucun doublon créé` : "Écriture comptable créée");
+      toast.success(data?.replayed ? `Écriture ${data.entry_number} déjà enregistrée : aucun doublon créé`
+        : data?.approval_status === "submitted" ? `Écriture ${data.entry_number} soumise à approbation` : "Écriture comptable créée");
     },
     onError: (err: any) => toast.error(err.message),
+  });
+}
+
+/** V361 : soumettre un brouillon d'écriture manuelle à approbation. */
+export function useSubmitJournalEntry() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (entryId: string) => {
+      if (isApiEnabled()) return apiPost<any>(`/api/v1/gl/journal-entries/${entryId}/submit`, {});
+      const { data, error } = await (supabase as any).rpc("submit_journal_entry", { _entry_id: entryId });
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["journal-entries"] }); toast.success("Écriture soumise à approbation"); },
+    onError: (e: any) => toast.error(e.message),
+  });
+}
+
+/** V361 : approuver (l'écriture est comptabilisée) ou rejeter avec motif ; jamais par l'auteur. */
+export function useDecideJournalEntry() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ entryId, approve, comment }: { entryId: string; approve: boolean; comment?: string }) => {
+      if (isApiEnabled()) return apiPost<any>(`/api/v1/gl/journal-entries/${entryId}/decision`, { approve, comment: comment ?? null });
+      const { data, error } = await (supabase as any).rpc("decide_journal_entry", { _entry_id: entryId, _approve: approve, _comment: comment ?? null });
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: (_d, v) => {
+      for (const k of ["journal-entries", "gl-trial-balance", "account-balances"]) qc.invalidateQueries({ queryKey: [k] });
+      toast.success(v.approve ? "Écriture approuvée et comptabilisée" : "Écriture rejetée");
+    },
+    onError: (e: any) => toast.error(e.message),
   });
 }

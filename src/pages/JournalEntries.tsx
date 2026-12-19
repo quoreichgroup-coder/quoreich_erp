@@ -3,7 +3,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { exportToCSV } from "@/lib/csv-export";
 import { ExportMenu } from "@/components/ExportMenu";
 import { exportTable } from "@/lib/table-export";
-import { useState, useMemo, useRef } from "react";
+import { useState, useMemo, useRef, useEffect } from "react";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import { DocumentPrintButtons } from "@/components/DocumentDetail";
@@ -11,7 +11,8 @@ import { dateFr } from "@/lib/document-pdf";
 import { useAccountingJournals, type AccountingJournal } from "@/hooks/use-accounting-journals";
 import { useGlDocumentSettings } from "@/hooks/use-gl-books";
 import { printSignatures, type GlDocumentSettings } from "@/lib/gl-books";
-import { journalLabel, sourceLabel as glSourceLabel, statusLabel as glStatusLabel } from "@/lib/gl-labels";
+import { entryStatusLabel, journalLabel, sourceLabel as glSourceLabel, statusLabel as glStatusLabel } from "@/lib/gl-labels";
+import { JournalEntryApproval } from "@/components/JournalEntryApproval";
 import { useTenantCurrency } from "@/hooks/use-tenant-currency";
 import { CalendarIcon, Plus, Trash2, Check, AlertCircle, X, Search, Download, Upload, RotateCcw, ChevronLeft, ChevronRight as ChevronRightIcon, ChevronsLeft, ChevronsRight, ArrowUpDown, Filter, Loader2 } from "lucide-react";
 import { PageShell } from "@/components/PageShell";
@@ -80,6 +81,12 @@ const JournalEntries = () => {
   const { data: settings } = useGlDocumentSettings();
 
   const [selectedEntry, setSelectedEntry] = useState<JournalEntry | null>(null);
+  // Le détail suit la liste relue (soumission, décision) au lieu de garder l'instantané du clic.
+  useEffect(() => {
+    if (!selectedEntry) return;
+    const fresh = entries.find((e) => e.id === selectedEntry.id);
+    if (fresh && fresh !== selectedEntry) setSelectedEntry(fresh);
+  }, [entries, selectedEntry]);
   const [search, setSearch] = useState("");
   const [filterStatus, setFilterStatus] = useState("all");
   const [filterSource, setFilterSource] = useState("all");
@@ -342,7 +349,7 @@ const JournalEntries = () => {
       {/* Header */}
       <PageHeader title="Écritures" description={<FiscalYearLabel prefix="Grand livre" />} actions={<div className="flex flex-wrap items-center gap-2">
           <ExportMenu variant="outline" size="sm" className="gap-1.5 text-xs h-8" data-testid="btn-export-csv" onPick={(f) => exportTable(f,
-            filtered.map((e: any) => ({ piece: e.piece_number ?? "", journal: e.journal_code ?? "", numero: e.entry_number, date: e.entry_date, libelle: e.description ?? "", source: sourceLabel(e.source), statut: statusLabel(e.status), debit: e.debitTotal, credit: e.creditTotal })),
+            filtered.map((e: any) => ({ piece: e.piece_number ?? "", journal: e.journal_code ?? "", numero: e.entry_number, date: e.entry_date, libelle: e.description ?? "", source: sourceLabel(e.source), statut: entryStatusLabel(e), debit: e.debitTotal, credit: e.creditTotal })),
             [{ key: "piece", header: "N° pièce" }, { key: "journal", header: "Journal" }, { key: "numero", header: "Référence interne" }, { key: "date", header: "Date" }, { key: "libelle", header: "Libellé" }, { key: "source", header: "Source" },
              { key: "statut", header: "Statut" }, { key: "debit", header: "Débit" }, { key: "credit", header: "Crédit" }], "ecritures-comptables")}><Download className="w-3.5 h-3.5" /> Exporter</ExportMenu>
           <Button size="sm" onClick={() => setShowNewEntry(true)} className="gap-1.5 text-xs h-8"><Plus className="w-3.5 h-3.5" /> Nouvelle écriture</Button>
@@ -434,7 +441,7 @@ const JournalEntries = () => {
                         </td>
                         <td className="text-right tabular-nums font-medium">{fmt(e.debitTotal)}</td>
                         <td className="text-right tabular-nums font-medium">{fmt(e.creditTotal)}</td>
-                        <td><StatusBadge status={statusLabel(e.status)} /></td>
+                        <td><StatusBadge status={entryStatusLabel(e)} /></td>
                       </tr>
                     ))}
                   </tbody>
@@ -492,9 +499,10 @@ const JournalEntries = () => {
                 <div><p className="text-[10px] uppercase tracking-wider text-muted-foreground">N° pièce · journal</p><p className="text-sm font-medium tabular-nums">{selectedEntry.piece_number ?? selectedEntry.entry_number} · {selectedEntry.journal_code ?? "—"}</p></div>
                 <div><p className="text-[10px] uppercase tracking-wider text-muted-foreground">Date</p><p className="text-sm tabular-nums">{dateFr(selectedEntry.entry_date)}</p></div>
                 <div><p className="text-[10px] uppercase tracking-wider text-muted-foreground">Origine</p><p className="text-sm"><span className={cn("text-[10px] px-2 py-0.5 rounded font-medium", sourceColors[selectedEntry.source])}>{sourceLabel(selectedEntry.source)}</span></p></div>
-                <div><p className="text-[10px] uppercase tracking-wider text-muted-foreground">Statut</p><StatusBadge status={statusLabel(selectedEntry.status)} /></div>
+                <div><p className="text-[10px] uppercase tracking-wider text-muted-foreground">Statut</p><StatusBadge status={entryStatusLabel(selectedEntry)} /></div>
                 <div className="col-span-1 sm:col-span-2"><p className="text-[10px] uppercase tracking-wider text-muted-foreground">Libellé</p><p className="text-sm">{selectedEntry.description || "—"}</p></div>
               </div>
+              <JournalEntryApproval entry={selectedEntry} />
 
               {/* Balanced indicator */}
               {(() => {

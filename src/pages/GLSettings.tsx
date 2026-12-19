@@ -65,6 +65,17 @@ function ControlsSettings() {
           <Input id="ctl-tol" inputMode="decimal" className="h-8 text-xs" disabled={!can} value={f.subledger_tolerance}
             onChange={(e) => setF({ ...f, subledger_tolerance: n(e.target.value) ?? 0 })} /></div>
       </div>
+      <fieldset className="space-y-2 border-t border-border pt-3" data-testid="gl-manual-approval">
+        <legend className="text-xs font-medium">Approbation des écritures manuelles</legend>
+        <label className="flex items-center gap-2 text-xs"><input id="ctl-approval" type="checkbox" disabled={!can} checked={f.manual_approval}
+          onChange={(e) => setF({ ...f, manual_approval: e.target.checked })} /> Une autre personne approuve les écritures manuelles avant leur comptabilisation</label>
+        {f.manual_approval && (
+          <div className="space-y-1 max-w-xs"><label htmlFor="ctl-approval-threshold" className="block text-xs font-medium">À partir du montant</label>
+            <Input id="ctl-approval-threshold" inputMode="decimal" className="h-8 text-xs" disabled={!can} value={f.manual_approval_threshold ?? ""}
+              placeholder="vide = toutes les écritures manuelles" onChange={(e) => setF({ ...f, manual_approval_threshold: n(e.target.value) })} /></div>
+        )}
+        <p className="text-[11px] text-muted-foreground">L'auteur soumet ; un titulaire du droit « accounting.approve_entry » autre que lui approuve (l'écriture est alors comptabilisée) ou rejette avec un motif.</p>
+      </fieldset>
       <fieldset className="space-y-1">
         <legend className="text-xs font-medium mb-1">Contrôles actifs</legend>
         <div className="grid sm:grid-cols-2 gap-1">

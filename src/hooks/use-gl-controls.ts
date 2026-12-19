@@ -20,6 +20,8 @@ export interface GlReconciliation { area: string; label: string; subledger: numb
 export interface GlControlSettings {
   large_entry_threshold: number | null; duplicate_window_days: number; backdating_days: number | null;
   subledger_tolerance: number; disabled_checks: string[];
+  /** V361 : approbation des écritures manuelles par une autre personne ; seuil vide = toute écriture manuelle. */
+  manual_approval: boolean; manual_approval_threshold: number | null;
 }
 
 export const CHECK_LABELS: Record<string, string> = {
@@ -98,6 +100,8 @@ export function useGlControlSettings() {
         backdating_days: data?.backdating_days ?? null,
         subledger_tolerance: Number(data?.subledger_tolerance ?? 0),
         disabled_checks: data?.disabled_checks ?? [],
+        manual_approval: Boolean(data?.manual_approval),
+        manual_approval_threshold: data?.manual_approval_threshold == null ? null : Number(data.manual_approval_threshold),
       };
     },
   });

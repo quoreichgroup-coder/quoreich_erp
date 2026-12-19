@@ -105,6 +105,32 @@ class LedgerApiIT {
   }
 
   @Test
+  @DisplayName("approbation des écritures manuelles (V361) : soumise au lieu d'être comptabilisée, l'auteur ne décide pas")
+  void approbationDesEcritures() throws Exception {
+    String banque = compte("521"), achats = compte("601");
+    mvc.perform(MockMvcRequestBuilders.put("/api/v1/gl/controls/settings").with(as(ADMIN)).contentType(MediaType.APPLICATION_JSON)
+        .content("{\"manual_approval\":true,\"manual_approval_threshold\":1000}")).andExpect(status().isOk());
+    try {
+      JsonNode petite = envoyer("/api/v1/gl/journal-entries", "{\"entry_number\":\"OD-APP-API-1\",\"entry_date\":\"" + java.time.LocalDate.now()
+          + "\",\"status\":\"posted\",\"lines\":[{\"account_id\":\"" + achats + "\",\"debit\":999,\"credit\":0},"
+          + "{\"account_id\":\"" + banque + "\",\"debit\":0,\"credit\":999}]}", 201);
+      assertThat(petite.get("status").asString()).as("sous le seuil : comptabilisée").isEqualTo("posted");
+
+      JsonNode grosse = envoyer("/api/v1/gl/journal-entries", "{\"entry_number\":\"OD-APP-API-2\",\"entry_date\":\"" + java.time.LocalDate.now()
+          + "\",\"status\":\"posted\",\"lines\":[{\"account_id\":\"" + achats + "\",\"debit\":5000,\"credit\":0},"
+          + "{\"account_id\":\"" + banque + "\",\"debit\":0,\"credit\":5000}]}", 201);
+      assertThat(grosse.get("status").asString()).isEqualTo("draft");
+      assertThat(grosse.get("approval_status").asString()).isEqualTo("submitted");
+
+      JsonNode refus = envoyer("/api/v1/gl/journal-entries/" + grosse.get("id").asString() + "/decision", "{\"approve\":true}", 422);
+      assertThat(refus.get("code").asString()).isEqualTo("QG043");
+    } finally {
+      mvc.perform(MockMvcRequestBuilders.put("/api/v1/gl/controls/settings").with(as(ADMIN)).contentType(MediaType.APPLICATION_JSON)
+          .content("{\"manual_approval\":false}")).andExpect(status().isOk());
+    }
+  }
+
+  @Test
   @DisplayName("plans comptables : route d'action limitée à sa liste, audit du plan, jeux de comptes, contrôles, états")
   void plansEtControles() throws Exception {
     envoyer("/api/v1/gl/charts/actions/delete_everything", "{}", 404);
