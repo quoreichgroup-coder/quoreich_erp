@@ -443,3 +443,24 @@ l'emplacement de réception lors du passage en « géré par emplacement ».
 Restent : choix de l'emplacement sur les écrans de réception, de livraison et d'inventaire (aujourd'hui la base
 applique R1 / R2), inventaire et campagnes par emplacement, impression de l'emplacement sur les bons, structures de
 codification de type `warehouse_bin` dans l'écran de génération.
+
+## 11. Consultation SAP après STK-EMP (19/12/2026) — écarts restants et lot suivant
+
+Sources : aide SAP (WM / EWM, IM, LO-MD-SN, gestion des lots), SAP Learning, base de connaissances SAP. Une partie
+de l'aide date d'ECC / EWM 9.x ; les principes sont stables en S/4HANA.
+
+| Sujet | SAP | QERP après V342 | Écart |
+|---|---|---|---|
+| Rangement (entrée) | Stratégies par type de magasin : emplacement fixe, **ajout au stock existant** (puis emplacement vide suivant), emplacement vide suivant ; séquence de recherche des types de magasin. [Ajout au stock existant](https://help.sap.com/doc/9f3cbf53d25ab64ce10000000a174cb4/3.6/en-US/ac90c95360267214e10000000a174cb4.html), [règles de rangement EWM](https://learning.sap.com/courses/basic-customizing-in-sap-s-4hana-ewm/applying-putaway-rules) | R1 : emplacement fixe, sinon zone de réception, puis rangement manuel (`TE-`) | « Ajout au stock existant » et « emplacement vide suivant » absents (décision R1 du propriétaire ; à proposer comme option par dépôt) |
+| Prélèvement (sortie) | FIFO, FIFO strict tous types de magasin, **quantités partielles d'abord**, **FEFO** (péremption la plus proche). [Stratégies de prélèvement EWM](https://learning.sap.com/courses/basic-customizing-in-sap-s-4hana-ewm/applying-the-stock-removal-strategies) | R2 : fixe puis FIFO des entrées par emplacement | FEFO dépend des lots (STK-LOT) ; « quantités partielles d'abord » absent |
+| Inventaire | Inventaire **par emplacement** (tout le contenu d'un emplacement) ou **par article** ; comptage tournant par article avec indicateur et intervalle ; blocage de l'emplacement ou de l'article pendant le comptage. [Procédures d'inventaire EWM](https://learning.sap.com/courses/basic-customizing-in-sap-s-4hana-ewm/setting-up-the-procedures-for-physical-inventory), [comptage tournant](https://answers.sap.com/t5/supply-chain-management-blogs-by-sap/ewm-cycle-counting-physical-inventory-procedure/ba-p/13580869) | Campagnes par dépôt (à l'aveugle, dépôt gelé, cycle ABC) | Pas d'inventaire ni de gel **par emplacement** |
+| Lots | Activés par article ; péremption saisie ou calculée à la réception ; **détermination des lots** à la sortie et à la livraison selon la péremption ; durée de vie résiduelle minimale exigée par le client. [Péremption](https://help.sap.com/saphelp_erp60_sp/helpdata/en/c7/63bd534f22b44ce10000000a174cb4/content.htm), [détermination des lots en livraison](https://help.sap.com/saphelp_erp60_sp/helpdata/en/55/feb753128eb44ce10000000a174cb4/content.htm) | Aucun | Lot STK-LOT |
+| Numéros de série | Historique et statut par numéro ; **création automatique de l'équipement à la réception** selon le profil ; un numéro de série = un équipement. [Numéros de série en gestion des stocks](https://help.sap.com/saphelp_46C/helpdata/EN/dd/f8c814b3f911d1896e0000e8284931/content.htm), [création automatique à la réception](https://help.sap.com/saphelp_46c/helpdata/en/cb/144338556111d39ac80000e8a529f3/content.htm), [numéros de série en maintenance](https://learning.sap.com/courses/managing-technical-objects-in-sap-s-4hana-asset-management/working-with-serial-numbers) | Registre des équipements (Stocks) avec n° de série fabricant, sans lien avec les réceptions | Lot STK-LOT ; lien réception sérialisée → équipement (registre existant) |
+| Types de stock | Libre, contrôle qualité, bloqué ; seul le libre se prélève ; passage de l'un à l'autre = mouvement ; réception en contrôle qualité selon le type de mouvement. [Types de stock](https://help.sap.com/doc/saphelp_470/4.7/en-US/12/085d9e470311d1894a0000e8323352/content.htm), [changements de statut](https://learning.sap.com/courses/experiencing-inbound-processes-in-sap-logistics-management/executing-posting-change-processes_ff7601f7-ad07-4098-986a-cb0ccd67052c) | Emplacement de type « quarantaine » seulement | Lot STK-LOT (statut de stock) |
+
+**Proposition pour STK-LOT (suit SAP)** : suivi par article (aucun / lot / série) ; lot unique par article (niveau
+« article » de SAP) ; péremption saisie à la réception ou calculée depuis la durée de vie de l'article ; prélèvement
+FEFO pour les articles à lots, FIFO sinon ; durée de vie résiduelle minimale facultative par client ; numéro de série
+saisi à la réception et à la sortie selon un profil (obligatoire / facultatif) ; option « créer l'équipement à la
+réception » pour un article sérialisé ; trois types de stock (libre, contrôle qualité, bloqué) avec mouvement de
+changement de statut ; inventaire par emplacement en option des campagnes.
