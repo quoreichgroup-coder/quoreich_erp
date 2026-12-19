@@ -464,3 +464,15 @@ FEFO pour les articles à lots, FIFO sinon ; durée de vie résiduelle minimale 
 saisi à la réception et à la sortie selon un profil (obligatoire / facultatif) ; option « créer l'équipement à la
 réception » pour un article sérialisé ; trois types de stock (libre, contrôle qualité, bloqué) avec mouvement de
 changement de statut ; inventaire par emplacement en option des campagnes.
+
+### État de STK-LOT étape 1 — lots et péremption (19/12/2026), livré sur `module/stocks-recette`, non déployé
+
+| Élément | Preuve |
+|---|---|
+| V343 + jumeau `20261219130000` : `items.tracking_mode` / `shelf_life_days` (fiche article), lots `stock_batches` (LOT- créé à l'entrée sans lot, péremption = date + durée de vie), stock par lot, sortie FEFO, `expired_batch_policy`, transfert qui garde ses lots | `LotsEtPeremptionIT` 2/2 ; non-régression des mouvements (emplacements, intégrité 24/24, équipements, isolation, articles non stockés, sécurité des stocks) |
+| API `/api/v1/inventory/batches`, `batch-stock` | `WarehouseBinsApiIT` 2/2, `OpenApiContractIT` 4/4 |
+| Écrans : fiche article (suivi, durée de vie), Stocks → Données de base → Lots, Paramètres Stock → lots périmés | parcours sur site `123-lots-et-peremption` (avec 120, 121, 122 : 6/6) |
+
+Étapes suivantes de STK-LOT : numéros de série (profil, saisie à la réception et à la sortie, création de
+l'équipement à la réception), types de stock (libre / contrôle qualité / bloqué), inventaire par emplacement ;
+puis choix du lot sur les écrans de réception et de livraison, durée de vie résiduelle minimale par client.
