@@ -104,7 +104,8 @@
       "eam_work_order": "Ordre de maintenance",
       "equipment": "Équipement",
       "bin_transfer": "Transfert entre emplacements",
-      "batch": "Lot"
+      "batch": "Lot",
+      "serial": "Numéro de série"
     }
   },
   "structures": {

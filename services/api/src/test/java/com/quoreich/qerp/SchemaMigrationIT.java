@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "343";
+  private static final String DERNIERE_MIGRATION = "344";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -166,6 +166,8 @@ class SchemaMigrationIT {
   /** V18 — paramétrage comptable : référentiels et comptes de comptabilisation par société. */
   private static final Set<String> TABLES_AJOUTEES =
       Set.of(
+          // V344 — numéros de série.
+          "stock_movement_serials", "stock_serials",
           // V343 — lots et péremption.
           "item_batch_stock", "stock_batches", "stock_movement_batches",
           // V342 — emplacements dans les dépôts.
@@ -352,6 +354,8 @@ class SchemaMigrationIT {
 
   private static final Set<String> FONCTIONS_AJOUTEES =
       Set.of(
+          // V344 — numéros de série.
+          "apply_stock_movement_serials", "serial_equipment_on_receipt",
           // V343 — lots et péremption.
           "apply_stock_movement_batches", "guard_item_tracking", "guard_stock_batch", "stock_batch_post",
           // V342 — emplacements dans les dépôts.
@@ -820,6 +824,8 @@ class SchemaMigrationIT {
 
   private static final Set<String> POLITIQUES_AJOUTEES =
       Set.of(
+          // V344 — numéros de série.
+          "stock_movement_serials/Lecture société", "stock_serials/Lecture société",
           // V343 — lots et péremption.
           "item_batch_stock/Lecture société", "stock_batches/Lecture société", "stock_movement_batches/Lecture société", "stock_batches/Paramétrage habilité",
           // V342 — emplacements dans les dépôts.
@@ -1160,6 +1166,8 @@ class SchemaMigrationIT {
   /** V19 — contrôle analytique à la comptabilisation et gardes des imputations. */
   private static final Set<String> DECLENCHEURS_AJOUTES =
       Set.of(
+          // V344 — numéros de série.
+          "stock_movements/trg_stock_mov_serials",
           // V343 — lots et péremption.
           "items/trg_guard_item_tracking", "stock_movements/trg_stock_mov_batches", "stock_batches/trg_guard_stock_batch",
           // V342 — emplacements dans les dépôts.
