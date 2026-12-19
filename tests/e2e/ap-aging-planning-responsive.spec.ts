@@ -10,7 +10,7 @@ const fournisseur = "Fournisseur international de pièces détachées avec une r
 test.beforeEach(async ({ page }) => {
   await page.route("**/rest/v1/rpc/my_access", r => r.fulfill({ json: { roles: ["admin"], permissions: [...ALL_PERMISSIONS, "ap.pay"] } }));
   await page.route("**/rest/v1/tenants?*", r => r.fulfill({ json: { name: "Société de démonstration", currency: "XOF" } }));
-  await page.route("**/rest/v1/rpc/ap_aging_at", async r => {
+  await page.route("**/rest/v1/rpc/ap_aging_at*", async r => {
     const asOf = JSON.parse(r.request().postData() ?? "{}")._as_of;
     const rows = asOf < "2010-01-01" ? [] : [
       { kind: "invoice", document_id: "i1", document_number: "FF-1", supplier_id: "s1", supplier_name: fournisseur, document_date: plus(-50), due_date: plus(-40), total: 118000, settled: 18000, outstanding: 100000, days_overdue: 40, currency: null, fx_total: null },
