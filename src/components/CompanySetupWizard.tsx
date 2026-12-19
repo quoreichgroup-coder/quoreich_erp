@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { useCompleteCompanySetup, useSaveCompanySetupStep, type CompanySetup, type CompanySetupStep } from "@/hooks/use-company-setup";
+import { useCompleteCompanySetup, useSaveCompanySetupStep, useSavedCompanyLogo, type CompanySetup, type CompanySetupStep } from "@/hooks/use-company-setup";
 import { useLanguageContext } from "@/hooks/use-language";
 import { isSupportedLanguage } from "@/i18n";
 import { isSupportedLocale, validTimeZone } from "@/lib/locale-format";
@@ -63,6 +63,9 @@ export function CompanySetupWizard({ setup, onCreate, onComplete, onBack, creati
   // déjà enregistré est conservé (save_company_setup_step part de la ligne tenants complète).
   const [logo, setLogo] = useState<string | null>(null);
   const [logoChanged, setLogoChanged] = useState(false);
+  // Le logo déjà enregistré s'affiche quand on revient à l'étape 2 ; il ne remplace jamais un choix en cours.
+  const savedLogo = useSavedCompanyLogo(setup?.tenant_id);
+  useEffect(() => { if (!logoChanged) setLogo(savedLogo); }, [savedLogo, logoChanged]);
   const [created, setCreated] = useState(false);
   const [error, setError] = useState("");
   const lock = useRef(false);
