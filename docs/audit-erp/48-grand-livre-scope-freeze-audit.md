@@ -158,7 +158,7 @@ Plage de migrations demandée : **V360–V369** (jumeaux à partir de `202612211
 - Lot GL-4 (P0) : G-05 lettrage manuel / partiel / délettrage tracé. **Réalisé, voir §12.**
 - Lot GL-5 (P0) : G-09 cockpit de clôture mensuelle sur les contrôles existants ; G-08 selon D2. Réalisé, voir §13.
 - Lot GL-6 (P0/P1) : G-07 abonnements et extourne ; G-10 journaux paramétrables ; G-11 statut de lot. G-07 réalisé (§14), G-10 réalisé et G-11 décidé par défaut (§15).
-- Lot GL-7 (P0) : G-12 forage et exports des états ; G-14 traduction des 7 écrans GL.
+- Lot GL-7 (P0) : G-12 forage et exports des états ; G-14 traduction des 7 écrans GL. G-12 réalisé (§16).
 - G-13 (TVA) : selon D6.
 
 Chaque lot : migration additive jumelle, API Java + OpenAPI, écran existant enrichi, tests positifs / négatifs /
@@ -329,3 +329,21 @@ des écritures manuelles (V361), report différé des modules par transfert à l
 lot par le verrou de période et sa porte de clôture (V364). L'import de lots est couvert par la reprise des soldes
 (V362) et les abonnements (V365). Si le propriétaire veut un statut de lot visible, il se calculera depuis ces sources
 (vue), sans nouvelle table.
+
+## 16. Lot GL-7, première partie : forage et exports des états financiers (G-12) (19/12/2026)
+
+Migration **V367** `grand_livre_forage_des_etats` + jumelle `20261222170000_…` (non déployée). Aucune table, aucun droit.
+
+| Niveau | Source | Réutilisé |
+|---|---|---|
+| Rubrique → comptes (compte de résultat, bilan) | `financial_statement_accounts(état, du, au, rubrique)` (SECURITY INVOKER) : comptes de la rubrique signés comme elle ; un total se déplie par sa formule, facteurs compris ; la somme des comptes est exactement le montant de la rubrique | règles de `report_compute` (V63, V121), `report_line_of_account` |
+| Rubrique → comptes (tableau des flux) | `cash_flow_details` filtré sur la rubrique, par compte et par sens (route `cash-flow-details?line=`) | V122 |
+| Compte → écritures | grand livre du compte sur la période, report à nouveau compris pour le bilan | `gl_ledger` / `useGlLedger` |
+| Écriture → pièce | lien `/journal/transactions?entry=<id>` qui ouvre la pièce (lignes, pièces jointes, impression) | `EntryDialog` |
+
+Exports : l'état passe de « CSV seul » à CSV / Excel / PDF (`ExportMenu`, même titre que l'impression) ; les comptes
+de la rubrique et les écritures du compte s'exportent aussi dans les trois formats. L'impression officielle de l'état
+est inchangée. API : `GET /api/v1/gl/financial-statement/accounts?layout&from&to&line`.
+Preuves : `ForageEtatsFinanciersIT` (chaque rubrique des deux états égale la somme de ses comptes ; résultat net
+déplié ; bilan cumulatif ; rubrique inconnue et tableau des flux refusés QG019), `LedgerApiIT.plansEtControles`
+(routes), Vitest `StatementDrilldown` (3).

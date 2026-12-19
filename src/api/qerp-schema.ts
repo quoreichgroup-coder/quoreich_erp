@@ -7785,6 +7785,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/gl/financial-statement/accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Comptes d'une rubrique du compte de résultat ou du bilan, signés comme la rubrique (V367) */
+        get: operations["listFinancialStatementAccounts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/gl/controls/reconciliation": {
         parameters: {
             query?: never;
@@ -8081,7 +8098,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Détail du tableau des flux : mouvements sans effet de trésorerie ou non classés, par compte et par sens (V122) */
+        /** Détail du tableau des flux par compte et par sens (V122) : contrôles ZN / ZU, ou la rubrique demandée (V367) */
         get: operations["listCashFlowDetails"];
         put?: never;
         post?: never;
@@ -37092,6 +37109,53 @@ export interface operations {
             };
         };
     };
+    listFinancialStatementAccounts: {
+        parameters: {
+            query: {
+                layout: string;
+                from?: string;
+                to: string;
+                line: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JsonNode"];
+                };
+            };
+            /** @description Jeton absent, expiré ou invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: unknown;
+                    };
+                };
+            };
+            /** @description Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: unknown;
+                    };
+                };
+            };
+        };
+    };
     listGlSubledgerReconciliation: {
         parameters: {
             query: {
@@ -37827,6 +37891,7 @@ export interface operations {
                 layout: string;
                 from: string;
                 to: string;
+                line?: string;
             };
             header?: never;
             path?: never;

@@ -4,7 +4,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { appPrompt } from "@/lib/app-dialogs";
 import { Table } from "@/components/ui/table";
 import { PageHeader } from "@/components/PageHeader";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { BulkBar, BulkButton, SelectAllHead, SelectCell, check, useBulkRun, useSelection, type Selection } from "@/components/BulkSelection";
 import { ExportMenu } from "@/components/ExportMenu";
@@ -170,6 +170,17 @@ export default function GLTransactions() {
   const [period, setPeriod] = useState("");
   const [selected, setSelected] = useState<Entry | null>(null);
   const { data: entries = [], isLoading, error } = useGLEntries();
+  // Lien direct vers une pièce (forage des états, V367) : /journal/transactions?entry=<id>.
+  const askedEntry = params.get("entry");
+  useEffect(() => {
+    if (!askedEntry || isLoading) return;
+    const found = entries.find((e) => e.id === askedEntry);
+    if (found) setSelected(found);
+  }, [askedEntry, entries, isLoading]);
+  const closeEntry = () => {
+    setSelected(null);
+    if (askedEntry) setParams((p) => { const n = new URLSearchParams(p); n.delete("entry"); return n; }, { replace: true });
+  };
 
   const inTab = (e: Entry) => activeTab === "manual" ? e.source === "manual"
     : activeTab === "reversal" ? e.source === "reversal" : !["manual", "reversal"].includes(e.source);
@@ -283,7 +294,7 @@ export default function GLTransactions() {
           <p className="text-[11px] text-muted-foreground mt-2">Écritures récurrentes : non disponibles à ce jour (aucun modèle n'est géré par la base).</p>
         </TabsContent>}</Tabs>
       )}
-      <EntryDialog entry={selected} onClose={() => setSelected(null)} />
+      <EntryDialog entry={selected} onClose={closeEntry} />
     </PageShell>
   );
 }

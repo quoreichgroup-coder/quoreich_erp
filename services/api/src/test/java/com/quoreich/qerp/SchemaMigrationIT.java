@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "366";
+  private static final String DERNIERE_MIGRATION = "367";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -816,7 +816,8 @@ class SchemaMigrationIT {
           "gl_close_checklist", "justify_gl_close_warnings", "gl_period_close_gate",
           "gl_recurring_step", "gl_recurring_day", "gl_recurring_first", "gl_recurring_after", "guard_gl_recurring_entry",
           "gl_recurring_record_run", "gl_recurring_reverse_run", "run_gl_recurring_entries",
-          "company_journal_exists", "gl_known_source", "check_company_journal_code", "guard_tenant_journal", "guard_gl_journal_source_rule");
+          "company_journal_exists", "gl_known_source", "check_company_journal_code", "guard_tenant_journal", "guard_gl_journal_source_rule",
+          "financial_statement_accounts");
 
   private static final Set<String> POLITIQUES_AJOUTEES =
       Set.of(

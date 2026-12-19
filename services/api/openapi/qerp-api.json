@@ -32113,6 +32113,80 @@
         }
       }
     },
+    "/api/v1/gl/financial-statement/accounts" : {
+      "get" : {
+        "tags" : [ "Grand livre" ],
+        "summary" : "Comptes d'une rubrique du compte de résultat ou du bilan, signés comme la rubrique (V367)",
+        "operationId" : "listFinancialStatementAccounts",
+        "parameters" : [ {
+          "name" : "layout",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "from",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "to",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "line",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JsonNode"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/gl/controls/reconciliation" : {
       "get" : {
         "tags" : [ "Grand livre" ],
@@ -32946,7 +33020,7 @@
     "/api/v1/gl/cash-flow-details" : {
       "get" : {
         "tags" : [ "Grand livre" ],
-        "summary" : "Détail du tableau des flux : mouvements sans effet de trésorerie ou non classés, par compte et par sens (V122)",
+        "summary" : "Détail du tableau des flux par compte et par sens (V122) : contrôles ZN / ZU, ou la rubrique demandée (V367)",
         "operationId" : "listCashFlowDetails",
         "parameters" : [ {
           "name" : "layout",
@@ -32966,6 +33040,13 @@
           "name" : "to",
           "in" : "query",
           "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "line",
+          "in" : "query",
+          "required" : false,
           "schema" : {
             "type" : "string"
           }

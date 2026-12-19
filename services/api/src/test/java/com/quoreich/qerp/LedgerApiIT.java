@@ -251,6 +251,13 @@ class LedgerApiIT {
         .andExpect(status().isOk()).andExpect(jsonPath("$.updated_by").value(ADMIN));
     mvc.perform(get("/api/v1/gl/financial-statement?layout=CR_SYSCOHADA&from=2026-01-01&to=2026-12-31").with(as(ADMIN))).andExpect(status().isOk())
         .andExpect(jsonPath("$").isArray());
+    // V367 : forage d'une rubrique (totaux compris) ; une rubrique inconnue est un refus métier 422.
+    mvc.perform(get("/api/v1/gl/financial-statement/accounts?layout=CR_SYSCOHADA&from=2026-01-01&to=2026-12-31&line=XI").with(as(ADMIN)))
+        .andExpect(status().isOk()).andExpect(jsonPath("$").isArray());
+    mvc.perform(get("/api/v1/gl/financial-statement/accounts?layout=CR_SYSCOHADA&from=2026-01-01&to=2026-12-31&line=ZZZ").with(as(ADMIN)))
+        .andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.code").value("QG019"));
+    mvc.perform(get("/api/v1/gl/cash-flow-details?layout=TFT_SYSCOHADA&from=2026-01-01&to=2026-12-31&line=ZB").with(as(ADMIN)))
+        .andExpect(status().isOk()).andExpect(jsonPath("$").isArray());
     mvc.perform(get("/api/v1/gl/journals").with(as(ADMIN))).andExpect(status().isOk()).andExpect(jsonPath("$.journals").isArray());
   }
 }

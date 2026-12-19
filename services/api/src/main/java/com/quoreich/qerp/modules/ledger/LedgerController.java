@@ -395,9 +395,20 @@ public class LedgerController {
   }
 
   @GetMapping("/cash-flow-details")
-  @Operation(operationId = "listCashFlowDetails", summary = "Détail du tableau des flux : mouvements sans effet de trésorerie ou non classés, par compte et par sens (V122)")
-  public JsonNode cashFlowDetails(@RequestParam String layout, @RequestParam String from, @RequestParam String to) {
+  @Operation(operationId = "listCashFlowDetails", summary = "Détail du tableau des flux par compte et par sens (V122) : contrôles ZN / ZU, ou la rubrique demandée (V367)")
+  public JsonNode cashFlowDetails(@RequestParam String layout, @RequestParam String from, @RequestParam String to,
+      @RequestParam(required = false) String line) {
+    if (line != null && !line.isBlank()) {
+      return sql.list("SELECT * FROM public.cash_flow_details(?, ?::date, ?::date) WHERE line_code = ?", layout, from, to, line);
+    }
     return sql.list("SELECT * FROM public.cash_flow_details(?, ?::date, ?::date) WHERE line_code IN ('ZN', 'ZU')", layout, from, to);
+  }
+
+  @GetMapping("/financial-statement/accounts")
+  @Operation(operationId = "listFinancialStatementAccounts", summary = "Comptes d'une rubrique du compte de résultat ou du bilan, signés comme la rubrique (V367)")
+  public JsonNode statementAccounts(@RequestParam String layout, @RequestParam(required = false) String from, @RequestParam String to,
+      @RequestParam String line) {
+    return sql.call("financial_statement_accounts", args("_layout", layout, "_from", from, "_to", to, "_line", line));
   }
 
   @GetMapping("/annex-notes")

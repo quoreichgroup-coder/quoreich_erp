@@ -6,7 +6,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
-import { exportToCSV } from "@/lib/csv-export";
+import { ExportMenu } from "@/components/ExportMenu";
+import { exportTable } from "@/lib/table-export";
+import { StatementDrilldown, type DrillLine } from "@/components/StatementDrilldown";
 import { DocumentPrintButtons } from "@/components/DocumentDetail";
 import { dateFr } from "@/lib/document-pdf";
 import { useGlDocumentSettings } from "@/hooks/use-gl-books";
@@ -38,6 +40,7 @@ export function FinancialStatementPanel() {
   const [from, setFrom] = useState(`${year}-01-01`);
   const [to, setTo] = useState(new Date().toISOString().slice(0, 10));
   const [defaultPeriodSet, setDefaultPeriodSet] = useState(false);
+  const [drill, setDrill] = useState<DrillLine | null>(null);
   const { data: tenantId } = useTenantId();
   const { data: settings } = useGlDocumentSettings();
   const { data: tenant } = useQuery({
@@ -126,8 +129,8 @@ export function FinancialStatementPanel() {
         <div className="space-y-1"><Label className="text-xs" htmlFor="fs-to">Au</Label>
           <Input id="fs-to" type="date" className="h-8 text-xs w-40" value={to} onChange={(e) => setTo(e.target.value)} /></div>
         <div className="ml-auto flex flex-wrap gap-2">
-          <Button size="sm" variant="outline" className="h-8 text-xs" disabled={rows.length === 0}
-            onClick={() => exportToCSV(rows, cols, FILE_NAMES[layout])}>Exporter CSV</Button>
+          <ExportMenu size="sm" variant="outline" className="h-8 text-xs" data-testid="btn-export-statement" disabled={rows.length === 0}
+            onPick={(f) => exportTable(f, rows, cols, FILE_NAMES[layout], title)}>Exporter</ExportMenu>
           <DocumentPrintButtons disabled={rows.length === 0} excel={false} testId="financial-statement-print"
             build={() => ({
               // État financier : pièce à en-tête de la société, pas une simple liste.
@@ -144,7 +147,9 @@ export function FinancialStatementPanel() {
         </div>
       </div>
       {isCashFlow && <p className="text-[11px] text-muted-foreground" data-testid="cash-flow-method">Tableau calculé sur le grand livre : la trésorerie (rubrique A) regroupe les comptes du périmètre de trésorerie ; chaque mouvement des autres comptes est rangé par compte et par sens (débit / crédit) dans une rubrique. Les virements entre comptes de trésorerie et l’écriture de détermination du résultat n’y figurent pas. Les lignes de contrôle doivent être nulles : un écart vient d’un mouvement non classé ou d’une opération sans effet de trésorerie dont une seule partie est neutralisée.</p>}
-      <p className="text-[11px] text-muted-foreground">Rubriques calculées sur les écritures validées ; N-1 compare la même période ou la même date d’arrêté. Sans historique comptable N-1, le comparatif reste indisponible. Les correspondances SYSCOHADA doivent être validées par l’expert-comptable.</p>
+      {drill && <StatementDrilldown layout={layout} layoutName={layoutName} line={drill} from={isBalance ? null : from} ledgerFrom={from}
+        to={to} currency={currency} onClose={() => setDrill(null)} />}
+      <p className="text-[11px] text-muted-foreground">Cliquez sur la référence d’une rubrique pour voir ses comptes, puis les écritures d’un compte et leur pièce. Rubriques calculées sur les écritures validées ; N-1 compare la même période ou la même date d’arrêté. Sans historique comptable N-1, le comparatif reste indisponible. Les correspondances SYSCOHADA doivent être validées par l’expert-comptable.</p>
       {error && <p className="text-xs text-destructive" role="alert">{(error as Error).message}</p>}
       {isLoading ? <div className="flex justify-center py-10"><Loader2 className="w-5 h-5 animate-spin text-muted-foreground" /></div> : (
         <div className="card-elevated overflow-x-auto">
@@ -154,7 +159,11 @@ export function FinancialStatementPanel() {
               {lines.map((l) => (
                 <tr key={l.line_code} data-testid="statement-line" className={cn("border-t border-border/50", (l.kind === "total" || l.kind === "cash_open") && "bg-muted/20 font-semibold",
                   isCashFlow && TFT_CONTROLS.includes(l.line_code) && "text-muted-foreground italic")}>
-                  <td className="p-2 font-mono">{l.line_code}</td><td>{l.label}</td>
+                  <td className="p-2 font-mono">
+                    {/* Forage (V367) : rubrique → comptes → écritures → pièce. */}
+                    <Button variant="link" className="h-auto p-0 font-mono text-xs" title={`Détail de la rubrique ${l.line_code}`}
+                      onClick={() => setDrill({ line_code: l.line_code, label: l.label, amount: Number(l.amount) })}>{l.line_code}</Button>
+                  </td><td>{l.label}</td>
                   <td className={cn("text-right pr-3 tabular-nums", Number(l.amount) < 0 && "text-destructive")}>{fmt(l.amount)} {currency}</td>
                   <td className={cn("text-right pr-3 tabular-nums", l.amount_prior != null && Number(l.amount_prior) < 0 && "text-destructive")}>{l.amount_prior == null ? "—" : `${fmt(l.amount_prior)} ${currency}`}</td>
                 </tr>
