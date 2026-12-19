@@ -1,6 +1,6 @@
 # RH / Paie : référence technique
 
-État au 19 décembre 2026, après les PR #50, #51, #54, #55 et #56. Ce document décrit le module tel qu'il est dans `main`. L'histoire des lots reste dans `docs/roadmap-paie-rh.md` et les comptes rendus de recette dans `42-rh-paie-mvp.md` et `44-rh-mvp-reception-technique.md`.
+État au 19 décembre 2026, après les PR #50, #51, #54, #55, #56 et #57. Ce document décrit le module tel qu'il est dans `main`. L'histoire des lots reste dans `docs/roadmap-paie-rh.md` et les comptes rendus de recette dans `42-rh-paie-mvp.md` et `44-rh-mvp-reception-technique.md`.
 
 Documentation fonctionnelle : [guide utilisateur](../guides/guide-utilisateur-rh-paie.md) ([English](../guides/user-guide-hr-payroll.en.md)). Périmètre gelé et décisions : `docs/impove/MVP_PAI_ET_RH/HRP_SCOPE_FREEZE_REGISTER.md`.
 
@@ -89,7 +89,7 @@ Supabase `ymomubgdhufwtbsqqnas` : V326, V329 et V331 appliquées (registre `qerp
 |---|---|
 | Intégration Java (base réelle, RLS) | `HrApiIT`, `HrContractsIT`, `HrDateSerializationIT`, `PaieMvpIntegrityIT`, `PaiePostingPreviewIT`, `PaieProrataPresenceIT`, `PaieReglesVersionneesIT`, `PayrollConfidentialityIT`, `PayrollEmployeeMovementImportIT`, `PayrollEmployeeUpdateIT`, `PayrollExitPayoutIT`, `PayrollExitSettlementIT`, `PayrollPreparationIT`, `PayrollSalaryAdvanceIT`, `PayrollTemplatesIT`, `RhReferentielsIT`, `CompanySetupIT` (logo) |
 | Vitest | `src/pages/__tests__/Employees.test.tsx`, `HrTime.test.tsx`, `src/components/__tests__/HrMovementSettingsCard.test.tsx`, `PayrollComponentLinesDialog.test.tsx`, `CompanySetupWizard.test.tsx`, `DocumentDetail.test.tsx`, `src/lib/__tests__/company-logo.test.ts`, `document-pdf-layout.test.ts` |
-| Parcours nuage et sur site | `95-rh-paie`, `96-impressions-actions-groupees`, `108-import-et-regles-paie`, `109-rh-tour-des-ecrans`, `110-rh-conges-et-virements`, `111-rh-responsive`, `129-rh-mon-espace` |
+| Parcours nuage et sur site | `95-rh-paie`, `96-impressions-actions-groupees`, `108-import-et-regles-paie`, `109-rh-tour-des-ecrans`, `110-rh-conges-et-virements`, `111-rh-responsive`, `129-rh-mon-espace`, `130-rh-recette-15-salaries` (PR #57 : fiche salarié enregistrable après un mouvement de salaire, `src/lib/hr-employee-payload.ts`) |
 
 Dernière exécution (18 décembre 2026) : parcours RH verts dans le nuage et sur une pile sur site jetable (V331). Détail et écarts hors périmètre : §9 du registre du gel.
 
