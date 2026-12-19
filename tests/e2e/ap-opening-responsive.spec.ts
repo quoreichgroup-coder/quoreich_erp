@@ -15,7 +15,7 @@ test.beforeEach(async ({ page }) => {
     { opening_batch_id: "b1", total: 150000, amount_paid: 0, invoice_number: "FR-1", supplier: { name: fournisseur } },
     { opening_batch_id: "b1", total: 40000.5, amount_paid: 0, invoice_number: "FR-2", supplier: { name: fournisseur } },
   ] }));
-  await page.route("**/rest/v1/rpc/ap_aging_at", r => r.fulfill({ json: [
+  await page.route("**/rest/v1/rpc/ap_aging_at*", r => r.fulfill({ json: [
     { kind: "invoice", document_id: "i1", document_number: "FR-1", supplier_id: "s1", supplier_name: fournisseur, document_date: "2026-10-15", due_date: "2026-11-14", total: 150000, settled: 0, outstanding: 150000, days_overdue: 32, currency: null, fx_total: null },
     { kind: "invoice", document_id: "i2", document_number: "FR-2", supplier_id: "s1", supplier_name: fournisseur, document_date: "2026-12-10", due_date: "2027-01-09", total: 40000.5, settled: 0, outstanding: 40000.5, days_overdue: 0, currency: null, fx_total: null },
   ] }));

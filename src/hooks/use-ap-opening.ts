@@ -46,6 +46,18 @@ export interface APOpeningResult {
   anomalies: { line: number; message: string }[];
 }
 
+// PostgREST plafonne une réponse (1 000 lignes sur Supabase) : un lot peut compter 5 000 factures.
+async function allPages<T>(build: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>): Promise<T[]> {
+  const size = 1000;
+  const out: T[] = [];
+  for (let from = 0; ; from += size) {
+    const { data, error } = await build(from, from + size - 1);
+    if (error) throw error;
+    out.push(...(data || []));
+    if (!data || data.length < size) return out;
+  }
+}
+
 export function useAPOpeningBatches() {
   const { data: tenantId } = useTenantId();
   return useQuery({
@@ -58,11 +70,10 @@ export function useAPOpeningBatches() {
       if (error) throw error;
       const batches = (data || []) as Omit<APOpeningBatch, "outstanding">[];
       if (!batches.length) return [];
-      const { data: inv, error: e2 } = await sb.from("ap_invoices").select("opening_batch_id, total, amount_paid")
-        .in("opening_batch_id", batches.map((b) => b.id));
-      if (e2) throw e2;
+      const inv = await allPages<any>((from, to) => sb.from("ap_invoices").select("id, opening_batch_id, total, amount_paid")
+        .in("opening_batch_id", batches.map((b) => b.id)).order("id").range(from, to));
       const open = new Map<string, number>();
-      for (const i of inv || []) open.set(i.opening_batch_id, (open.get(i.opening_batch_id) ?? 0) + Number(i.total) - Number(i.amount_paid));
+      for (const i of inv) open.set(i.opening_batch_id, (open.get(i.opening_batch_id) ?? 0) + Number(i.total) - Number(i.amount_paid));
       return batches.map((b) => ({ ...b, outstanding: Math.round((open.get(b.id) ?? 0) * 100) / 100 }));
     },
   });
@@ -75,11 +86,10 @@ export function useAPOpeningBatchInvoices(batchId: string | null) {
     retry: false,
     queryFn: async (): Promise<APOpeningInvoice[]> => {
       if (isApiEnabled()) return apiGet<APOpeningInvoice[]>(`${AP}/opening-batches/${batchId}/invoices`);
-      const { data, error } = await sb.from("ap_invoices")
+      const data = await allPages<any>((from, to) => sb.from("ap_invoices")
         .select("id, invoice_number, invoice_date, due_date, total, amount_paid, status, opening_original_total, suppliers(name)")
-        .eq("opening_batch_id", batchId).order("due_date");
-      if (error) throw error;
-      return (data || []).map((r: any) => ({ ...r, supplier_name: r.suppliers?.name ?? "" }))
+        .eq("opening_batch_id", batchId).order("due_date").order("id").range(from, to));
+      return data.map((r: any) => ({ ...r, supplier_name: r.suppliers?.name ?? "" }))
         .sort((a: APOpeningInvoice, b: APOpeningInvoice) => a.supplier_name.localeCompare(b.supplier_name, "fr"));
     },
   });

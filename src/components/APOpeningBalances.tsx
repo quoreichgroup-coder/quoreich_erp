@@ -20,7 +20,7 @@ import {
   type APOpeningBatch, type APOpeningResult,
 } from "@/hooks/use-ap-opening";
 import {
-  AP_OPENING_TEMPLATE_HEADERS, apOpeningRows, apOpeningSummary, detectAPOpeningColumns, missingAPOpeningColumns,
+  AP_OPENING_TEMPLATE_HEADERS, apOpeningFileIssues, apOpeningRows, apOpeningSummary, detectAPOpeningColumns, missingAPOpeningColumns,
   openingGap, type APOpeningRow,
 } from "@/lib/ap-opening";
 import { readTableFile, TABLE_FILE_ACCEPT } from "@/lib/table-file";
@@ -44,6 +44,7 @@ export function APOpeningBalances() {
   const [fileName, setFileName] = useState("");
   const [rows, setRows] = useState<APOpeningRow[]>([]);
   const [missing, setMissing] = useState<string[]>([]);
+  const [issues, setIssues] = useState<string[]>([]);
   const [result, setResult] = useState<APOpeningResult | null>(null);
   const [opened, setOpened] = useState<APOpeningBatch | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -70,6 +71,7 @@ export function APOpeningBalances() {
       const m = detectAPOpeningColumns(t.headers);
       setFileName(t.name);
       setMissing(missingAPOpeningColumns(m));
+      setIssues(apOpeningFileIssues(t.records, m));
       setRows(apOpeningRows(t.records, m));
     } catch {
       toast.error("Fichier illisible : utilisez le modèle Excel ou un CSV");
@@ -129,6 +131,10 @@ export function APOpeningBalances() {
             <p><span className="font-medium">{fileName}</span> : {summary.count} facture(s), {summary.suppliers} fournisseur(s), {money(summary.total)}</p>
             {missing.length > 0 ? (
               <p className="text-destructive text-xs">Colonnes non reconnues : {missing.join(", ")}. Reprenez les en-têtes du modèle.</p>
+            ) : issues.length > 0 ? (
+              <ul className="text-destructive text-xs list-disc pl-4 space-y-0.5" data-testid="ap-opening-file-issues">
+                {issues.map((x, i) => <li key={i}>{x}</li>)}
+              </ul>
             ) : (
               <Button size="sm" disabled={!canImport || importer.isPending || summary.count === 0} onClick={run}>
                 {importer.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : "Reprendre les factures"}

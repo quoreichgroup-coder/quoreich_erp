@@ -167,6 +167,52 @@ class RepriseDettesFournisseursIT {
     for (JsonNode b : autre) assertThat(b.get("id").asString()).isNotIn(batch, batch2);
   }
 
+  private long subledgerIssues() throws Exception {
+    for (JsonNode c : read(ADMIN, "/api/v1/gl/controls/integrity")) {
+      if ("SUBLEDGER_LINKS".equals(c.get("check_code").asString())) return c.get("issues").asLong();
+    }
+    throw new AssertionError("contrôle SUBLEDGER_LINKS absent");
+  }
+
+  @Test
+  @DisplayName("V332 : intégrité sans fausse alerte, nom quand l'IFU est inconnu, dates aaaa-mm-jj seulement, annulation bloquée par un dossier d'import")
+  void correctionsRevue() throws Exception {
+    LocalDate cutoff = LocalDate.now().minusDays(3);
+    String f = UUID.randomUUID().toString(), n = f.substring(0, 6);
+    owner("INSERT INTO suppliers (id, tenant_id, name, tax_id) VALUES ('" + f + "', '" + A + "', 'Corr " + n + "', NULL)");
+    long avant = subledgerIssues();
+
+    // IFU du fichier inconnu dans l'ERP : le nom prend le relais au lieu de refuser le fichier.
+    Map<String, Object> parNom = new java.util.HashMap<>(ligne(2, "Corr " + n, "C-" + n + "-1", cutoff.minusDays(1), cutoff, "1000"));
+    parNom.put("supplier_tax_id", "IFU-INCONNU-" + n);
+    // Une date hors aaaa-mm-jj est refusée, jamais lue selon DateStyle.
+    Map<String, Object> dateUs = new java.util.HashMap<>(ligne(3, "Corr " + n, "C-" + n + "-2", cutoff, cutoff, "1"));
+    dateUs.put("invoice_date", "03/04/2026");
+    JsonNode refus = send(ADMIN, "/api/v1/ap/opening-batches",
+        Map.of("cutoff_date", cutoff.toString(), "rows", List.of(parNom, dateUs)), status().isOk());
+    assertThat(refus.get("anomalies")).hasSize(1);
+    assertThat(refus.get("anomalies").get(0).get("message").asString()).contains("03/04/2026");
+
+    JsonNode ok = send(ADMIN, "/api/v1/ap/opening-batches",
+        Map.of("cutoff_date", cutoff.toString(), "rows", List.of(parNom)), status().isOk());
+    assertThat(ok.get("created").asInt()).isEqualTo(1);
+    String batch = ok.get("batch_id").asString();
+    assertThat(subledgerIssues()).as("une dette reprise n'a pas d'écriture par construction").isEqualTo(avant);
+
+    // Une facture reprise citée par les frais d'un dossier d'import : refus explicite, pas un conflit de clé.
+    String facture = PostgresFixture.textAsAdmin(DATABASE, "SELECT id::text FROM ap_invoices WHERE opening_batch_id = '" + batch + "'");
+    String dossier = UUID.randomUUID().toString(), type = UUID.randomUUID().toString();
+    owner("INSERT INTO landed_cost_types (id, tenant_id, code, label, category, allocation_basis, capitalize) VALUES ('" + type
+        + "', '" + A + "', 'R" + n.toUpperCase() + "', 'Fret', 'freight', 'value', true);"
+        + "INSERT INTO import_files (id, tenant_id, supplier_id, incoterm, transport_mode, destination_country, created_by) VALUES ('"
+        + dossier + "', '" + A + "', '" + f + "', 'FOB', 'sea', 'BF', '" + ADMIN + "');"
+        + "INSERT INTO import_file_costs (tenant_id, import_file_id, cost_type_id, amount, ap_invoice_id) VALUES ('" + A + "', '"
+        + dossier + "', '" + type + "', 1000, '" + facture + "')");
+    JsonNode bloque = send(ADMIN, "/api/v1/ap/opening-batches/" + batch + "/cancellation", Map.of("reason", "Erreur"),
+        status().isUnprocessableEntity());
+    assertThat(bloque.get("error").asString()).contains("dossier d'import");
+  }
+
   @Test
   @DisplayName("le rattachement à un lot est refusé hors de la reprise")
   void rattachementReserve() throws Exception {
