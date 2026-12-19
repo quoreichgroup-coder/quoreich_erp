@@ -94,7 +94,7 @@
   "noContributions": "Aucune contribution calculée.",
   "morePaths_one": "Afficher le chemin suivant",
   "morePaths_other": "Afficher les {{count}} chemins suivants",
-  "independentReviewHint": "L’approbation exige une personne habilitée qui n’a pas contribué à la préparation.",
+  "independentReviewHint": "Par défaut, l’approbation exige une personne habilitée qui n’a pas contribué à la préparation. Ce contrôle se règle dans « Séparation des tâches ».",
   "invalidValidity": "La date de fin doit être postérieure à la date de début.",
   "validityHint": "Les dates sont proposées selon le site et la version source. Vérifiez la période ; la date de fin est exclue.",
   "childValidityTitle": "Validité des versions enfants",
@@ -126,7 +126,6 @@
   "forecastSales": {
     "publish": "Enregistrer dans le programme directeur",
     "published": "Besoin enregistré · version {{version}}",
-
     "title": "Rapprocher les commandes",
     "hint": "Vous pouvez ne sélectionner aucune commande : toute la prévision reste alors le besoin et le module Ventes n’est pas requis. Sinon, sélectionnez les lignes à affecter à ce site et à cette date pour la simulation.",
     "loading": "Chargement des lignes de commande…",
@@ -170,7 +169,16 @@
       "loading": "Chargement des instantanés MPS…",
       "empty": "Aucun instantané MPS enregistré."
     },
-    "columns": { "version": "Version et origine", "date": "Date de besoin", "site": "Site", "product": "Produit", "forecast": "Prévision", "sales": "Commandes retenues", "demand": "Besoin publié", "sources": "Traçabilité" }
+    "columns": {
+      "version": "Version et origine",
+      "date": "Date de besoin",
+      "site": "Site",
+      "product": "Produit",
+      "forecast": "Prévision",
+      "sales": "Commandes retenues",
+      "demand": "Besoin publié",
+      "sources": "Traçabilité"
+    }
   },
   "forecast": {
     "hint": "Choisissez un CSV UTF-8 de prévisions (5 000 enregistrements maximum). Chaque ligne doit contenir une référence unique, un code site, un code produit, une date AAAA-MM-JJ et une quantité dans l’unité du produit. Contrôlez les totaux avant d’enregistrer une version.",
@@ -257,7 +265,9 @@
     "prepare": "Préparation des brouillons",
     "approve": "Approbation indépendante",
     "sites": "Gestion des sites",
-    "resources": "Rattachement des postes"
+    "resources": "Rattachement des postes",
+    "publish": "Publication du plan et du programme directeur",
+    "settings": "Paramétrage de la production"
   },
   "allowed": "Autorisé",
   "notAllowed": "Non autorisé",
@@ -482,5 +492,20 @@
       "reopen": "Reprise du brouillon",
       "deactivate": "Retrait motivé"
     }
+  },
+  "settingsCard": {
+    "title": "Séparation des tâches",
+    "loading": "Chargement des paramètres…",
+    "secondPerson": "Approbation par une autre personne que le préparateur",
+    "secondPersonOn": "Activée : une nomenclature, une gamme ou une version est approuvée par une personne habilitée qui n’a pas contribué à sa préparation.",
+    "secondPersonOff": "Désactivée : le préparateur peut approuver lui-même s’il a le droit d’approbation. Chaque décision reste tracée.",
+    "readOnly": "Seul un titulaire du droit « Paramétrer la production » peut modifier ce réglage.",
+    "reason": "Motif du changement",
+    "save": "Enregistrer",
+    "cancel": "Annuler",
+    "saved": "Paramètre enregistré.",
+    "history": "Historique des changements",
+    "turnedOn": "séparation activée",
+    "turnedOff": "séparation désactivée"
   }
 }

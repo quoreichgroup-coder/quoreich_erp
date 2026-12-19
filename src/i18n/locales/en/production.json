@@ -94,7 +94,7 @@
   "noContributions": "No calculated contributions.",
   "morePaths_one": "Show the next path",
   "morePaths_other": "Show the next {{count}} paths",
-  "independentReviewHint": "Approval requires an authorized person who did not contribute to preparation.",
+  "independentReviewHint": "By default, approval requires an authorized person who did not help prepare the document. This check is set under “Segregation of duties”.",
   "invalidValidity": "The end date must be later than the start date.",
   "validityHint": "Dates are suggested from the site and source revision. Check the period; the end date is exclusive.",
   "childValidityTitle": "Child revision validity",
@@ -126,7 +126,6 @@
   "forecastSales": {
     "publish": "Save to master production schedule",
     "published": "Demand saved · version {{version}}",
-
     "title": "Match sales orders",
     "hint": "You may leave all orders unchecked; the full forecast then remains as demand and Sales is not required. Otherwise, select sales lines to assign to this site and date.",
     "loading": "Loading sales order lines…",
@@ -170,7 +169,16 @@
       "loading": "Loading MPS snapshots…",
       "empty": "No MPS snapshots have been saved."
     },
-    "columns": { "version": "Version and source", "date": "Need date", "site": "Site", "product": "Product", "forecast": "Forecast", "sales": "Selected orders", "demand": "Published demand", "sources": "Traceability" }
+    "columns": {
+      "version": "Version and source",
+      "date": "Need date",
+      "site": "Site",
+      "product": "Product",
+      "forecast": "Forecast",
+      "sales": "Selected orders",
+      "demand": "Published demand",
+      "sources": "Traceability"
+    }
   },
   "forecast": {
     "hint": "Choose a UTF-8 forecast CSV (up to 5,000 records). Each record needs a unique reference, a site code, a product code, a YYYY-MM-DD date and a quantity in the product unit. Check the totals before saving a version.",
@@ -257,7 +265,9 @@
     "prepare": "Prepare drafts",
     "approve": "Independent approval",
     "sites": "Manage sites",
-    "resources": "Bind work centers"
+    "resources": "Bind work centers",
+    "publish": "Plan and master schedule publication",
+    "settings": "Production configuration"
   },
   "allowed": "Allowed",
   "notAllowed": "Not allowed",
@@ -482,5 +492,20 @@
       "reopen": "Draft reopened",
       "deactivate": "Reasoned withdrawal"
     }
+  },
+  "settingsCard": {
+    "title": "Segregation of duties",
+    "loading": "Loading settings…",
+    "secondPerson": "Approval by someone other than the preparer",
+    "secondPersonOn": "On: a bill of materials, routing or version is approved by an authorized person who did not help prepare it.",
+    "secondPersonOff": "Off: the preparer may approve their own work if they hold the approval right. Every decision is still recorded.",
+    "readOnly": "Only a holder of the “Configure production” right can change this setting.",
+    "reason": "Reason for the change",
+    "save": "Save",
+    "cancel": "Cancel",
+    "saved": "Setting saved.",
+    "history": "Change history",
+    "turnedOn": "segregation turned on",
+    "turnedOff": "segregation turned off"
   }
 }

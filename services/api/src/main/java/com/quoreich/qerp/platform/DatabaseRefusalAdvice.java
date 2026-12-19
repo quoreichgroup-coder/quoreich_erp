@@ -72,6 +72,7 @@ public class DatabaseRefusalAdvice {
   private static boolean isProductionAction(HttpServletRequest request) {
     Object pattern = request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE);
     return "/api/v1/production/forecasts/{action}".equals(pattern)
+        || "/api/v1/production/settings/{action}".equals(pattern)
         || "/api/v1/production/boms/{action}".equals(pattern)
         || "/api/v1/production/structure/{action}".equals(pattern)
         || "/api/v1/production/resources/{action}".equals(pattern)
