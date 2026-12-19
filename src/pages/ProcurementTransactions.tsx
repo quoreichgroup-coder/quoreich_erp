@@ -2,6 +2,7 @@ import { useDocumentPriceContext } from "@/hooks/use-document-item-price";
 import { appConfirm, appPrompt } from "@/lib/app-dialogs";
 import { decimalWireValue, documentPricesReady, priceSnapshot, restorePriceSnapshot, storedDocumentQuantity, type PriceContext } from "@/lib/document-item-price";
 import { useWarehouses } from "@/hooks/use-inventory-data";
+import { useWarehouseBins } from "@/hooks/use-warehouse-bins";
 import { RfqPanel } from "@/components/Rfqs";
 import { ImportFiles } from "@/components/ImportFiles";
 import { currencyChoices, useBaseCurrency, useExchangeRates } from "@/hooks/use-exchange-rates";
@@ -421,6 +422,13 @@ function CreateReceiptDialog({ open, onOpenChange, pos, grs, returns = [], refre
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [warehouseId, setWarehouseId] = useState("");
   const { data: receiptWarehouses = [] } = useProcurementWarehouses();
+  // ST-26 (V371) : dans un dépôt géré par emplacement, l'emplacement de rangement se choisit par ligne ;
+  // vide = emplacement fixe de l'article, sinon zone de réception du dépôt.
+  const { data: allWarehouses = [] } = useWarehouses();
+  const binManaged = !!allWarehouses.find((w) => w.id === warehouseId)?.bin_managed;
+  const { data: warehouseBins = [] } = useWarehouseBins(binManaged ? warehouseId : undefined);
+  const activeBins = binManaged ? warehouseBins.filter((b) => b.active) : [];
+  const [binOf, setBinOf] = useState<Record<string, string>>({});
   const [qty, setQty] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
 
@@ -438,12 +446,12 @@ function CreateReceiptDialog({ open, onOpenChange, pos, grs, returns = [], refre
   const qtyOf = (id: string) => { const n = parsedQtyOf(id); return Number.isFinite(n) && n > 0 ? n : 0; };
   const receivedNow = lines.reduce((s, l) => s + qtyOf(l.id), 0);
   const receivedValue = lines.reduce((s, l) => s + qtyOf(l.id) * Number(l.unit_cost || 0), 0);
-  const reset = () => { setSupplierId(""); setPoId(""); setWarehouseId(""); setQty({}); setError(null); };
-  const chooseSupplier = (id: string) => { setSupplierId(id); setPoId(""); setWarehouseId(""); setQty({}); setError(null); };
+  const reset = () => { setSupplierId(""); setPoId(""); setWarehouseId(""); setQty({}); setBinOf({}); setError(null); };
+  const chooseSupplier = (id: string) => { setSupplierId(id); setPoId(""); setWarehouseId(""); setQty({}); setBinOf({}); setError(null); };
   const choosePo = (id: string) => {
     setPoId(id);
     const p = receivable.find((x) => x.id === id);
-    setWarehouseId(p?.warehouse_id ?? "");
+    setWarehouseId(p?.warehouse_id ?? ""); setBinOf({});
     const l = p ? linesToReceive(p.id, p.lines ?? [], grs, returns) : [];
     setQty(Object.fromEntries(l.map((x) => [x.id, String(x.remaining)])));
     setError(null);
@@ -487,7 +495,8 @@ function CreateReceiptDialog({ open, onOpenChange, pos, grs, returns = [], refre
       receipt_date: date,
       warehouse_id: warehouseId || null,
       complete,
-      lines: entries.filter((e) => e.quantity > 0).map((e) => ({ po_line_id: e.po_line_id, item_id: e.item_id ?? undefined, quantity_received: e.quantity })),
+      lines: entries.filter((e) => e.quantity > 0).map((e) => ({ po_line_id: e.po_line_id, item_id: e.item_id ?? undefined, quantity_received: e.quantity,
+        ...(binManaged && binOf[e.po_line_id] ? { bin_id: binOf[e.po_line_id] } : {}) })),
     }, { onSuccess: () => { onOpenChange(false); reset(); } });
   };
 
@@ -516,7 +525,7 @@ function CreateReceiptDialog({ open, onOpenChange, pos, grs, returns = [], refre
             </div>
             <div>
               <Label className="text-xs" htmlFor="gr-warehouse">Dépôt de réception</Label>
-              <select id="gr-warehouse" className="min-w-0 max-w-full w-full h-9 px-3 rounded-md border border-input bg-background text-sm" value={warehouseId} onChange={(e) => setWarehouseId(e.target.value)}>
+              <select id="gr-warehouse" className="min-w-0 max-w-full w-full h-9 px-3 rounded-md border border-input bg-background text-sm" value={warehouseId} onChange={(e) => { setWarehouseId(e.target.value); setBinOf({}); }}>
                 <option value="">Non affecté</option>
                 {warehouseId && !receiptWarehouses.some(w => w.id === warehouseId) && <option value={warehouseId}>Dépôt indiqué sur la commande</option>}
                 {receiptWarehouses.map((w) => <option key={w.id} value={w.id}>{w.code} · {w.name}{w.kind === "consolidation" ? " (consolidation)" : w.kind === "transit" ? " (transit)" : ""}</option>)}
@@ -535,6 +544,7 @@ function CreateReceiptDialog({ open, onOpenChange, pos, grs, returns = [], refre
               <TableHead className="text-xs text-right">Déjà reçu</TableHead>
               <TableHead className="text-xs text-right">Restant</TableHead>
               <TableHead className="text-xs text-right">Reçu maintenant</TableHead>
+              {binManaged && <TableHead className="text-xs">Emplacement</TableHead>}
             </TableRow></TableHeader>
             <TableBody>
               {lines.map((l, i) => (
@@ -547,6 +557,13 @@ function CreateReceiptDialog({ open, onOpenChange, pos, grs, returns = [], refre
                     <Input aria-label={`Quantité reçue ligne ${i + 1}`} inputMode="decimal" className="h-8 w-24 ml-auto text-right text-xs"
                       value={qty[l.id] ?? ""} onChange={(e) => setQty((q) => ({ ...q, [l.id]: e.target.value }))} disabled={l.remaining === 0} />
                   </TableCell>
+                  {binManaged && <TableCell>
+                    <select aria-label={`Emplacement ligne ${i + 1}`} className="h-8 w-full min-w-24 rounded-md border border-input bg-background px-2 text-xs"
+                      value={binOf[l.id] ?? ""} onChange={(e) => setBinOf((b) => ({ ...b, [l.id]: e.target.value }))} disabled={l.remaining === 0}>
+                      <option value="">Automatique</option>
+                      {activeBins.map((b) => <option key={b.id} value={b.id}>{b.code}</option>)}
+                    </select>
+                  </TableCell>}
                 </TableRow>
               ))}
             </TableBody>
@@ -556,6 +573,7 @@ function CreateReceiptDialog({ open, onOpenChange, pos, grs, returns = [], refre
                 <TableCell className="text-right tabular-nums" data-testid="gr-footer">
                   {fmt(receivedNow)} · {fmt(receivedValue)} {cur}
                 </TableCell>
+                {binManaged && <TableCell />}
               </TableRow>
             </TableFooter></Table>
           )}

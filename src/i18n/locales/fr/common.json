@@ -182,7 +182,8 @@
     "serials": "Numéros de série",
     "qualityOnReceipt": "Réception en contrôle qualité",
     "qualityOnReceiptNo": "Non",
-    "qualityOnReceiptYes": "Oui"
+    "qualityOnReceiptYes": "Oui",
+    "sites": "Sites"
   },
   "equipment": {
     "reload": "Recharger la fiche",
@@ -668,5 +669,31 @@
     "cancelReason": "Motif d'annulation",
     "confirmIssue": "Enregistrer la sortie",
     "confirmCancel": "Annuler la réservation"
+  },
+  "inventorySites": {
+    "title": "Sites",
+    "hint": "Un site regroupe les dépôts d’un même lieu (usine, agence, entrepôt central). Facultatif : une société mono-site n’en crée pas.",
+    "new": "Nouveau site",
+    "edit": "Modifier le site",
+    "readOnly": "Lecture seule : le droit « Paramètres de stock » permet de créer et modifier les sites.",
+    "code": "Code",
+    "name": "Nom",
+    "country": "Pays (ISO)",
+    "city": "Ville",
+    "address": "Adresse",
+    "place": "Lieu",
+    "depots": "Dépôts",
+    "items": "Articles en stock",
+    "value": "Valeur du stock",
+    "status": "Statut",
+    "active": "Actif",
+    "inactive": "Inactif",
+    "save": "Enregistrer",
+    "cancel": "Annuler",
+    "none": "Aucun site. Les dépôts restent rattachés directement à la société.",
+    "open": "Modifier le site {{code}}",
+    "unassigned": "Dépôts sans site",
+    "siteField": "Site",
+    "noSite": "Aucun site"
   }
 }

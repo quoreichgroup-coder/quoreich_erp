@@ -608,7 +608,7 @@ export function usePostDelivery() {
   return useMutation({
     mutationFn: async (input: {
       so_id: string;
-      lines: Array<{ so_line_id: string; quantity: number; warehouse_id?: string | null }>;
+      lines: Array<{ so_line_id: string; quantity: number; warehouse_id?: string | null; bin_id?: string | null }>;
     }) => {
       const { data, error } = await salesRpc("post_delivery", {
         _so_id: input.so_id,

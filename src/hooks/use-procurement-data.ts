@@ -153,7 +153,7 @@ export function useCreateGoodsReceipt() {
       /** V132 : dépôt de réception (par ex. magasin de consolidation à l'étranger). */
       warehouse_id?: string | null;
       complete?: boolean;
-      lines: { po_line_id: string; item_id?: string; quantity_received: number; quantity_rejected?: number }[];
+      lines: { po_line_id: string; item_id?: string; quantity_received: number; quantity_rejected?: number; bin_id?: string | null }[];
     }) => {
       const { lines, complete, ...header } = input;
       if (lines.length === 0) throw new Error("Une réception comporte au moins une ligne.");

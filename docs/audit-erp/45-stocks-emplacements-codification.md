@@ -97,12 +97,12 @@ Ce que retiennent les trois références, et que QERP doit reprendre :
 | ST-23 | Registre de numérotation éclaté (6 mécanismes) | P1 | Paramétrage incohérent, impossible à expliquer au client |
 | ST-24 | Code des postes techniques sans structure ni lien au parent | **P1 (préalable FL)** | Hiérarchie illisible, doublons de sens, recherche par préfixe impossible |
 | ST-25 | Code des équipements libre, sans série | P1 | Doublons, pas de règle commune entre sites |
-| ST-26 | Emplacements dans le dépôt absents (colonne inutilisée) | P1 | Prélèvement, rangement, inventaire par emplacement impossibles |
+| ST-26 | Emplacements dans le dépôt absents (colonne inutilisée) | P1 | Prélèvement, rangement, inventaire par emplacement impossibles — **livré** (V342, V347, V371) |
 | ST-27 | Lots, numéros de série, péremption | P1 / P2 selon secteur | Traçabilité réglementaire (pharmacie, agroalimentaire), pièces de rechange sérialisées pour la maintenance |
 | ST-28 | Unités de conversion | P1 | Achat en carton / stock à l'unité : saisie fausse ou double article |
 | ST-29 | Statut qualité du stock (libre / contrôle / bloqué) | P2 | Réception sous contrôle, quarantaine |
 | ST-30 | Réservations fermes | P2 | Livré par V349 (contrôle de disponibilité, réservations manuelles) |
-| ST-31 | Hiérarchie site → dépôt | P2 | Multi-sites d'une même société |
+| ST-31 | Hiérarchie site → dépôt | P2 | Multi-sites d'une même société — **livré** (V372) |
 | ST-32 | Structure des codes articles (famille + séquence) | P2 | Déjà possible par série par catégorie ; segments à ajouter seulement si demandé |
 
 ## 5. Proposition de codification (à valider)
@@ -563,3 +563,31 @@ demandes et commandes, MATBELEG pour les documents article), jamais le client. S
 - L'écran et l'API n'envoient plus de numéro.
 - Tests : `NumerotationPiecesAchatIT` ; tests existants qui retrouvaient une pièce par un numéro fixe passés à l'identifiant.
 
+
+## État de ST-26 (fin) et ST-31 (19/12/2026)
+
+**ST-26 — emplacement sur les réceptions et les livraisons (V371).** Référence SAP : rangement et prélèvement par
+emplacement (WM / EWM), l'utilisateur peut imposer l'emplacement, sinon la stratégie s'applique.
+- `gr_lines.bin_id` et `dn_lines.bin_id` (facultatifs). Une ligne de réception n'accepte qu'un emplacement actif du
+  dépôt de la réception (`guard_gr_line_bin`, QG052) ; la réception validée crée un mouvement par ligne qui porte
+  l'emplacement choisi. `post_delivery` lit `bin_id` dans chaque ligne : l'emplacement fixe le dépôt de sortie et doit
+  être actif et cohérent avec le dépôt choisi (QG052) ; le stock y est pris (refus si insuffisant, V342).
+- Sans choix, R1 / R2 (V342) restent inchangées. Le mouvement ne recopie pas l'emplacement déterminé par R1 / R2 : le
+  détail reste dans `stock_movement_bins`.
+- Écrans : colonne « Emplacement » de la réception quand le dépôt est géré par emplacement ; « Emplacement de
+  prélèvement » par ligne de livraison, limité aux emplacements qui contiennent l'article, avec leur quantité.
+- Tests : `EmplacementsReceptionLivraisonIT`, `SalesDeliveryDialog.test.tsx` (2).
+- Reste : impression de l'emplacement sur les bons, structures de codification `warehouse_bin` dans l'écran de génération.
+
+**ST-31 — sites (V372).** Référence SAP : société → division → magasin → emplacement.
+- Table `sites` (code `^[A-Z0-9][A-Z0-9-_]{0,9}$`, nom, pays ISO, ville, adresse, actif), `warehouses.site_id`
+  facultatif (une société mono-site ne crée rien). Écriture avec `inventory.settings` ; lecture par la société.
+- Règles (QG059) : un dépôt ne se rattache qu'à un site actif de sa société ; un site qui a encore des dépôts actifs ne
+  se désactive pas ; un site rattaché ne se supprime pas (clé étrangère).
+- Vue `stock_by_site` (security_invoker) : quantité et valeur au coût moyen par site et article ; `NULL` = dépôts sans site.
+- API : `GET/POST /api/v1/inventory/sites`, `PATCH /sites/{id}`, `GET /stock-by-site` ; `site_id` sur les dépôts.
+- Écrans : Stocks → Données de base → Sites (dépôts, articles en stock, valeur par site ; ligne « Dépôts sans site ») ;
+  champ « Site » dans la fiche dépôt.
+- Tests : `SitesEtDepotsIT`, parcours sur site `131-sites-et-depots`.
+- Non fait, à décider : rattacher au site les autres objets (postes techniques EAM, centres de production, établissement
+  RH) ; aujourd'hui seul le Stock s'en sert.

@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "370";
+  private static final String DERNIERE_MIGRATION = "372";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -166,6 +166,8 @@ class SchemaMigrationIT {
   /** V18 — paramétrage comptable : référentiels et comptes de comptabilisation par société. */
   private static final Set<String> TABLES_AJOUTEES =
       Set.of(
+          // V372 — sites.
+          "sites",
           // V347 — inventaire par emplacement.
           "inventory_campaign_bin_adjustments", "inventory_campaign_bin_counts", "item_units",
           "stock_availability_warnings", "stock_reservations",
@@ -367,6 +369,10 @@ class SchemaMigrationIT {
           "check_availability_on_sales_order", "check_availability_on_work_order", "stock_reservation",
           // V370 — pièces d'achat numérotées par la base.
           "assign_purchase_document_number",
+          // V371 — emplacement sur réceptions et livraisons.
+          "guard_gr_line_bin",
+          // V372 — sites.
+          "guard_warehouse_site", "guard_site",
           // V346 — types de stock.
           "apply_stock_movement_types", "change_stock_type", "scrap_restricted_stock",
           // V344 — numéros de série.
@@ -841,6 +847,8 @@ class SchemaMigrationIT {
 
   private static final Set<String> POLITIQUES_AJOUTEES =
       Set.of(
+          // V372 — sites.
+          "sites/Lecture société", "sites/Paramétrage habilité",
           // V347 — inventaire par emplacement.
           "inventory_campaign_bin_adjustments/Lecture société", "inventory_campaign_bin_counts/Lecture société", "item_units/Lecture société",
           "stock_availability_warnings/Lecture société", "stock_reservations/Lecture société",
@@ -1194,7 +1202,8 @@ class SchemaMigrationIT {
           "inventory_campaigns/trg_campaign_bin_counts", "stock_movements/trg_stock_mov_entry_unit",
           "sales_orders/trg_so_availability_check", "eam_work_orders/trg_wo_availability_check",
           "purchase_requisitions/trg_a_purchase_requisition_number", "purchase_orders/trg_a_purchase_order_number",
-          "goods_receipts/trg_a_goods_receipt_number",
+          "goods_receipts/trg_a_goods_receipt_number", "gr_lines/trg_gr_line_bin",
+          "warehouses/trg_guard_warehouse_site", "sites/trg_guard_site",
           // V346 — types de stock.
           "stock_movements/trg_stock_mov_types",
           // V344 — numéros de série.
@@ -1447,6 +1456,8 @@ class SchemaMigrationIT {
 
   /** V38 — synthèse des lots du grand livre. */
   private static final Set<String> VUES_AJOUTEES = Set.of(
+      // V372 — stock par site.
+      "stock_by_site",
       // V340 — vue du registre transverse des numérotations.
       "numbering_registry",
       "stock_projection_by_warehouse_view", "replenishment_rule_scope_view", "journal_batch_summary", "shipment_tracking_status", "consolidation_stock", "import_file_cost_comparison", "import_file_cost_report", "rfq_comparison", "stock_projection_view", "purchase_order_followup_view",

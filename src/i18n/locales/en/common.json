@@ -182,7 +182,8 @@
     "serials": "Serial numbers",
     "qualityOnReceipt": "Receipt into quality inspection",
     "qualityOnReceiptNo": "No",
-    "qualityOnReceiptYes": "Yes"
+    "qualityOnReceiptYes": "Yes",
+    "sites": "Sites"
   },
   "equipment": {
     "reload": "Reload equipment record",
@@ -668,5 +669,31 @@
     "cancelReason": "Cancellation reason",
     "confirmIssue": "Save the issue",
     "confirmCancel": "Cancel the reservation"
+  },
+  "inventorySites": {
+    "title": "Sites",
+    "hint": "A site groups the depots of one place (plant, branch, central warehouse). Optional: a single-site company creates none.",
+    "new": "New site",
+    "edit": "Edit site",
+    "readOnly": "Read only: the “Stock settings” right lets you create and edit sites.",
+    "code": "Code",
+    "name": "Name",
+    "country": "Country (ISO)",
+    "city": "City",
+    "address": "Address",
+    "place": "Location",
+    "depots": "Depots",
+    "items": "Items in stock",
+    "value": "Stock value",
+    "status": "Status",
+    "active": "Active",
+    "inactive": "Inactive",
+    "save": "Save",
+    "cancel": "Cancel",
+    "none": "No site. Depots stay directly under the company.",
+    "open": "Edit site {{code}}",
+    "unassigned": "Depots without a site",
+    "siteField": "Site",
+    "noSite": "No site"
   }
 }
