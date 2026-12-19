@@ -158,7 +158,7 @@ Plage de migrations demandée : **V360–V369** (jumeaux à partir de `202612211
 - Lot GL-4 (P0) : G-05 lettrage manuel / partiel / délettrage tracé. **Réalisé, voir §12.**
 - Lot GL-5 (P0) : G-09 cockpit de clôture mensuelle sur les contrôles existants ; G-08 selon D2. Réalisé, voir §13.
 - Lot GL-6 (P0/P1) : G-07 abonnements et extourne ; G-10 journaux paramétrables ; G-11 statut de lot. G-07 réalisé (§14), G-10 réalisé et G-11 décidé par défaut (§15).
-- Lot GL-7 (P0) : G-12 forage et exports des états ; G-14 traduction des 7 écrans GL. G-12 réalisé (§16).
+- Lot GL-7 (P0) : G-12 forage et exports des états ; G-14 traduction des 7 écrans GL. G-12 réalisé (§16), G-14 réalisé (§18).
 - G-13 (TVA) : selon D6.
 
 Chaque lot : migration additive jumelle, API Java + OpenAPI, écran existant enrichi, tests positifs / négatifs /
@@ -355,3 +355,23 @@ déplié ; bilan cumulatif ; rubrique inconnue et tableau des flux refusés QG01
 | D8 — CI GitHub Actions | Levée : les exécutions reprennent (PR #65 verte à 19:52, `module/stocks-recette` à 20:25) | Les lots GL pourront passer par une PR conforme QBMG |
 | D9 — devise des lignes d'écriture | **Masquer l'attribut** | Le champ « Devises » (`currency_mode`) disparaît de la fiche de compte (`GLAccountForm.tsx`) ; la valeur stockée est conservée, aucun changement de schéma. La devise reste portée par les pièces, règlements et réévaluation (V124–V128). G-04 clos sans chantier WP-14. |
 | G-11 — cycle de vie des lots | **Pas de statut de lot** (défaut du §15 confirmé) | Rien à construire : approbation (V361), transfert différé (V162), porte de clôture (V364) portent déjà ces étapes. |
+
+## 18. Lot GL-7, seconde partie : français et anglais des écrans du grand livre (G-14) (19/12/2026)
+
+Aucune migration. Même méthode que RH / Paie et Maintenance : catalogue `gl` (`src/i18n/locales/fr|en/gl.json`,
+1 081 clés par langue, mêmes variables), déclaré dans `NAMESPACES`, chargé par `useTranslation("gl")` dans les sept pages
+et dans `GlTransferPanel` (aussi affiché dans les paramètres Achats, Stocks et Comptes fournisseurs).
+
+| Élément | Effet |
+|---|---|
+| Textes | 24 fichiers (7 pages, 17 composants GL) passent par `tr("gl:…")` ; les tables de libellés au niveau du module sont en `lazyValue` (elles suivent la langue à chaque lecture). |
+| Périmètre contrôlé | Les 24 fichiers entrent dans `FICHIERS_PILOTES` : ESLint refuse tout nouveau texte en dur, `i18n:check` toute locale codée en dur. |
+| Nombres et dates | `formatNumber` / `formatDate` / `formatDateTime` (`src/lib/locale-format.ts`) au lieu de `"fr-FR"` codé en dur ; les « fr-FR » de `src/` passent de 280 à 219. Le calendrier de saisie suit la langue. |
+| Routes | `/journal`, `/journal/transactions`, `/journal/master-data`, `/journal/charts`, `/journal/reporting`, `/journal/control`, `/journal/settings` déclarées traduites (`ready-routes.ts`), tous onglets. |
+| Inchangé exprès | En-têtes et exemples du modèle d'import du plan (reconnus à la réimportation) et colonnes de l'export du plan (`src/lib/chart-import.ts`). Identifiants internes (catégories Assets…, statuts de badge) restés des codes ; seul leur libellé est traduit. |
+| Corrigé au passage | Les noms de modules du transfert au grand livre étaient en anglais en français ; les statuts « Active / Inactive » du plan aussi. |
+
+Reste en français, comme pour RH / Maintenance : les panneaux partagés hors grand livre (`ModulePostingSettings`,
+`FiscalCalendarPanel`, `ExportMenu` / `ExportButtons`, sélection groupée, `DocumentDetail`) et les messages renvoyés par la
+base. Preuves : `gl-keys.test.ts` (chaque clé utilisée existe en fr et en en, libellés qui suivent la langue),
+`npm run i18n:check` (96 fichiers pilotes sans texte ni locale en dur), tests des composants GL inchangés.

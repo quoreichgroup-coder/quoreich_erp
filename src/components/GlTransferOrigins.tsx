@@ -6,13 +6,14 @@ import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { sourceLabel, statusLabel } from "@/lib/gl-labels";
 
+import { formatNumber } from "@/lib/locale-format";
 export function GlTransferOrigins({ entryId }: { entryId: string }) {
   const query = useGlTransferOrigins(entryId);
   const { t, i18n } = useTranslation("common");
   if (query.isPending) return <p role="status">{t("glTransfer.loading")}</p>;
   if (query.error) return <Alert variant="destructive"><AlertDescription>{t("glTransfer.originsError")} <Button variant="outline" onClick={() => void query.refetch()}>{t("glTransfer.retry")}</Button></AlertDescription></Alert>;
   if (!query.data?.length) return null;
-  const fmt = (n: number) => Number(n).toLocaleString(i18n.language, { maximumFractionDigits: 2 });
+  const fmt = (n: number) => formatNumber(Number(n), { maximumFractionDigits: 2 });
   return <section aria-label={t("glTransfer.origins")} className="flex min-w-0 flex-col gap-2">
     <h3 className="font-semibold">{t("glTransfer.origins")}</h3>
     <Accordion type="multiple">{query.data.map((origin) => <AccordionItem key={origin.id} value={origin.id}>

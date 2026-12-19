@@ -13,7 +13,9 @@ import { useGlLedger } from "@/hooks/use-gl-books";
 import { useGLAccounts } from "@/hooks/use-gl-data";
 import { cn } from "@/lib/utils";
 
-const fmt = (n: number) => Number(n || 0).toLocaleString("fr-FR", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+import { tr } from "@/i18n";
+import { formatNumber } from "@/lib/locale-format";
+const fmt = (n: number) => formatNumber(Number(n || 0), { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 
 export interface DrillLine { line_code: string; label: string; amount: number }
 
@@ -39,37 +41,37 @@ export function StatementDrilldown({ layout, layoutName, line, from, ledgerFrom,
       <DialogContent className="max-w-4xl max-h-[85vh] overflow-y-auto" data-testid="statement-drilldown">
         <DialogHeader>
           <DialogTitle>{account ? `${account.account_code} — ${account.account_name}` : `${line.line_code} — ${line.label}`}</DialogTitle>
-          <p className="text-xs text-muted-foreground">{layoutName}, {period}. Montant de la rubrique : <span className="font-semibold tabular-nums">{fmt(line.amount)} {currency}</span></p>
+          <p className="text-xs text-muted-foreground">{layoutName}, {period}{tr("gl:drilldown.montant_de_la_rubrique")} <span className="font-semibold tabular-nums">{fmt(line.amount)} {currency}</span></p>
         </DialogHeader>
         {account
           ? <AccountLedger account={account} accountId={accountId} from={ledgerFrom} to={to} currency={currency} base={base} onBack={() => setAccount(null)} />
           : (
-            <section aria-label="Comptes de la rubrique" className="space-y-2">
+            <section aria-label={tr("gl:drilldown.comptes_de_la_rubrique")} className="space-y-2">
               <div className="flex justify-end">
                 <ExportMenu size="sm" variant="outline" className="h-8 text-xs" data-testid="btn-export-drill-accounts" disabled={!accounts.data?.length}
                   onPick={(f) => exportTable(f, (accounts.data ?? []).map((a) => ({ compte: a.account_code, intitule: a.account_name,
-                    sens: a.side === "debit" ? "Débit" : a.side === "credit" ? "Crédit" : "", montant: a.amount })),
-                  [{ key: "compte", header: "Compte" }, { key: "intitule", header: "Intitulé" }, { key: "sens", header: "Sens" },
-                    { key: "montant", header: `Montant (${currency})` }], `${base}-comptes`, `${line.line_code} ${line.label} — ${period}`)}>Exporter</ExportMenu>
+                    sens: a.side === "debit" ? tr("gl:drilldown.debit") : a.side === "credit" ? tr("gl:drilldown.credit") : "", montant: a.amount })),
+                  [{ key: "compte", header: tr("gl:drilldown.compte") }, { key: "intitule", header: tr("gl:drilldown.intitule") }, { key: "sens", header: tr("gl:drilldown.sens") },
+                    { key: "montant", header: tr("gl:drilldown.montant_currency", { currency: currency }) }], `${base}-comptes`, `${line.line_code} ${line.label} — ${period}`)}>{tr("gl:drilldown.exporter")}</ExportMenu>
               </div>
               {accounts.isPending && <Loader2 className="w-4 h-4 animate-spin" />}
               {accounts.isError && <p className="text-xs text-destructive" role="alert">{(accounts.error as Error).message}</p>}
               {accounts.data && (
-                <Table aria-label="Comptes de la rubrique" className="w-full text-xs">
+                <Table aria-label={tr("gl:drilldown.comptes_de_la_rubrique")} className="w-full text-xs">
                   <thead><tr className="bg-muted/30 text-muted-foreground">
-                    <th className="px-3 py-2 text-left">Compte</th><th className="text-left">Intitulé</th><th className="text-left">Sens</th><th className="text-right pr-3">Montant ({currency})</th>
+                    <th className="px-3 py-2 text-left">{tr("gl:drilldown.compte")}</th><th className="text-left">{tr("gl:drilldown.intitule")}</th><th className="text-left">{tr("gl:drilldown.sens")}</th><th className="text-right pr-3">{tr("gl:drilldown.montant")}{currency})</th>
                   </tr></thead>
                   <tbody>
-                    {accounts.data.length === 0 && <tr><td colSpan={4} className="p-4 text-center text-muted-foreground">Aucun compte mouvementé dans cette rubrique.</td></tr>}
+                    {accounts.data.length === 0 && <tr><td colSpan={4} className="p-4 text-center text-muted-foreground">{tr("gl:drilldown.aucun_compte_mouvemente_dans_cette_rubrique")}</td></tr>}
                     {accounts.data.map((a) => (
                       <tr key={`${a.account_code}-${a.side ?? ""}`} className="border-t border-border/50" data-testid="drill-account">
                         <td className="px-3 py-1"><Button variant="link" className="h-auto p-0 font-mono text-xs" onClick={() => setAccount(a)}>{a.account_code}</Button></td>
-                        <td>{a.account_name}</td><td>{a.side === "debit" ? "Débit" : a.side === "credit" ? "Crédit" : ""}</td>
+                        <td>{a.account_name}</td><td>{a.side === "debit" ? tr("gl:drilldown.debit") : a.side === "credit" ? tr("gl:drilldown.credit") : ""}</td>
                         <td className={cn("text-right pr-3 tabular-nums", a.amount < 0 && "text-destructive")}>{fmt(a.amount)}</td>
                       </tr>
                     ))}
                   </tbody>
-                  <tfoot><tr className="font-semibold border-t border-border"><td className="px-3 py-2" colSpan={3}>Total des comptes</td>
+                  <tfoot><tr className="font-semibold border-t border-border"><td className="px-3 py-2" colSpan={3}>{tr("gl:drilldown.total_des_comptes")}</td>
                     <td className="text-right pr-3 tabular-nums" data-testid="drill-total">{fmt(total)}</td></tr></tfoot>
                 </Table>
               )}
@@ -86,33 +88,33 @@ function AccountLedger({ account, accountId, from, to, currency, base, onBack }:
   const q = useGlLedger(from, to, accountId, false);
   const rows = useMemo(() => q.data ?? [], [q.data]);
   return (
-    <section aria-label="Écritures du compte" className="space-y-2">
+    <section aria-label={tr("gl:drilldown.ecritures_du_compte")} className="space-y-2">
       <div className="flex flex-wrap justify-between gap-2">
-        <Button size="sm" variant="outline" className="h-8 text-xs" onClick={onBack}><ArrowLeft className="w-3.5 h-3.5 mr-1" /> Comptes de la rubrique</Button>
+        <Button size="sm" variant="outline" className="h-8 text-xs" onClick={onBack}><ArrowLeft className="w-3.5 h-3.5 mr-1" /> {tr("gl:drilldown.comptes_de_la_rubrique")}</Button>
         <ExportMenu size="sm" variant="outline" className="h-8 text-xs" data-testid="btn-export-drill-ledger" disabled={rows.length === 0}
           onPick={(f) => exportTable(f, rows.map((l) => ({ date: dateFr(l.entry_date), piece: l.piece_number ?? "", journal: l.journal_code ?? "",
-            libelle: l.line_kind === "opening" ? "Report à nouveau" : l.label ?? sourceLabel(l.source), debit: Number(l.debit), credit: Number(l.credit), solde: Number(l.balance) })),
-          [{ key: "date", header: "Date" }, { key: "piece", header: "Pièce" }, { key: "journal", header: "Journal" }, { key: "libelle", header: "Libellé" },
-            { key: "debit", header: `Débit (${currency})` }, { key: "credit", header: `Crédit (${currency})` }, { key: "solde", header: `Solde (${currency})` }],
-          `${base}-${account.account_code}`, `Compte ${account.account_code} ${account.account_name}`)}>Exporter</ExportMenu>
+            libelle: l.line_kind === "opening" ? tr("gl:drilldown.report_a_nouveau") : l.label ?? sourceLabel(l.source), debit: Number(l.debit), credit: Number(l.credit), solde: Number(l.balance) })),
+          [{ key: "date", header: tr("gl:drilldown.date") }, { key: "piece", header: tr("gl:drilldown.piece") }, { key: "journal", header: tr("gl:drilldown.journal") }, { key: "libelle", header: tr("gl:drilldown.libelle") },
+            { key: "debit", header: tr("gl:drilldown.debit_currency", { currency: currency }) }, { key: "credit", header: tr("gl:drilldown.credit_currency", { currency: currency }) }, { key: "solde", header: tr("gl:drilldown.solde_currency", { currency: currency }) }],
+          `${base}-${account.account_code}`, tr("gl:drilldown.compte_account_code_account_name", { account_code: account.account_code, account_name: account.account_name }))}>{tr("gl:drilldown.exporter")}</ExportMenu>
       </div>
-      {!accountId && <p className="text-xs text-destructive" role="alert">Compte {account.account_code} introuvable dans le plan de la société.</p>}
+      {!accountId && <p className="text-xs text-destructive" role="alert">{tr("gl:drilldown.compte")} {account.account_code} {tr("gl:drilldown.introuvable_dans_le_plan_de_la_societe")}</p>}
       {q.isLoading && <Loader2 className="w-4 h-4 animate-spin" />}
       {q.error && <p className="text-xs text-destructive" role="alert">{(q.error as Error).message}</p>}
       {accountId && !q.isLoading && (
-        <Table aria-label={`Écritures du compte ${account.account_code}`} className="w-full text-xs">
+        <Table aria-label={tr("gl:drilldown.ecritures_du_compte_account_code", { account_code: account.account_code })} className="w-full text-xs">
           <thead><tr className="bg-muted/30 text-muted-foreground">
-            {["Date", "Pièce", "Journal", "Libellé", "Débit", "Crédit", "Solde"].map((h, i) => <th key={h} className={cn("px-3 py-2", i >= 4 ? "text-right" : "text-left")}>{h}</th>)}
+            {[tr("gl:drilldown.date"), tr("gl:drilldown.piece"), tr("gl:drilldown.journal"), tr("gl:drilldown.libelle"), tr("gl:drilldown.debit"), tr("gl:drilldown.credit"), tr("gl:drilldown.solde")].map((h, i) => <th key={h} className={cn("px-3 py-2", i >= 4 ? "text-right" : "text-left")}>{h}</th>)}
           </tr></thead>
           <tbody>
-            {rows.length === 0 && <tr><td colSpan={7} className="p-4 text-center text-muted-foreground">Aucun mouvement sur la période.</td></tr>}
+            {rows.length === 0 && <tr><td colSpan={7} className="p-4 text-center text-muted-foreground">{tr("gl:drilldown.aucun_mouvement_sur_la_periode")}</td></tr>}
             {rows.map((l, i) => (
               <tr key={`${l.entry_id ?? "ouverture"}-${i}`} className={cn("border-t border-border/50", l.line_kind === "opening" && "italic")} data-testid="drill-ledger-line">
                 <td className="px-3 py-1 whitespace-nowrap">{dateFr(l.entry_date)}</td>
                 <td className="font-mono whitespace-nowrap">{l.entry_id
-                  ? <Link className="text-primary underline" to={`/journal/transactions?entry=${l.entry_id}`}>{l.piece_number ?? "Pièce"}</Link> : "—"}</td>
+                  ? <Link className="text-primary underline" to={`/journal/transactions?entry=${l.entry_id}`}>{l.piece_number ?? tr("gl:drilldown.piece")}</Link> : "—"}</td>
                 <td>{l.journal_code ?? ""}</td>
-                <td>{l.line_kind === "opening" ? "Report à nouveau" : l.label ?? sourceLabel(l.source)}</td>
+                <td>{l.line_kind === "opening" ? tr("gl:drilldown.report_a_nouveau") : l.label ?? sourceLabel(l.source)}</td>
                 <td className="text-right tabular-nums">{Number(l.debit) ? fmt(l.debit) : ""}</td>
                 <td className="text-right tabular-nums">{Number(l.credit) ? fmt(l.credit) : ""}</td>
                 <td className="text-right pr-3 tabular-nums">{fmt(l.balance)}</td>

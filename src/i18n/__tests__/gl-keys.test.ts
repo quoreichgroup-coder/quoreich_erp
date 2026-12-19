@@ -1,0 +1,41 @@
+import { describe, expect, it } from "vitest";
+import fr from "@/i18n/locales/fr/gl.json";
+import en from "@/i18n/locales/en/gl.json";
+import { i18n, tr } from "@/i18n";
+
+/**
+ * Grand livre (audit 48, G-14) : chaque clé « gl:… » appelée dans les écrans du grand livre existe en français et en
+ * anglais. Une clé absente s'afficherait telle quelle (« gl:control.x ») au lieu du texte.
+ */
+const sources = import.meta.glob<string>(
+  ["../../pages/JournalEntries.tsx", "../../pages/GL*.tsx", "../../pages/ChartFrameworks.tsx", "../../components/Gl*.tsx",
+    "../../components/GL*.tsx", "../../components/Chart*.tsx", "../../components/AnnexNotesPanel.tsx",
+    "../../components/FinancialStatementPanel.tsx", "../../components/JournalEntryApproval.tsx", "../../components/StatementDrilldown.tsx"],
+  { eager: true, query: "?raw", import: "default" },
+);
+
+const lookup = (catalog: unknown, key: string) =>
+  key.split(".").reduce<unknown>((node, part) => (node && typeof node === "object" ? (node as Record<string, unknown>)[part] : undefined), catalog);
+
+describe("catalogue Grand livre", () => {
+  const used = [...new Set(Object.values(sources).flatMap((src) => [...src.matchAll(/"gl:([\w.]+)"/g)].map((m) => m[1])))];
+
+  it("trouve les appels de traduction du module", () => {
+    expect(used.length).toBeGreaterThan(1000);
+  });
+
+  it.each([["fr", fr], ["en", en]])("chaque clé utilisée existe en %s", (_lang, catalog) => {
+    expect(used.filter((key) => typeof lookup(catalog, key) !== "string")).toEqual([]);
+  });
+
+  it("les libellés suivent la langue courante", async () => {
+    try {
+      await i18n.changeLanguage("en");
+      expect(tr("gl:master_data.category.assets")).toBe("Assets");
+      expect(tr("gl:books.balance_generale_period", { period: "2026" })).toBe("Trial balance 2026");
+    } finally {
+      await i18n.changeLanguage("fr");
+    }
+    expect(tr("gl:master_data.category.assets")).toBe("Actif");
+  });
+});

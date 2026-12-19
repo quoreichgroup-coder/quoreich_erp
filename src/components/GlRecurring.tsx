@@ -13,15 +13,18 @@ import {
 } from "@/hooks/use-gl-recurring";
 import { FREQUENCY_LABELS, lineIssues, reversalDate, upcomingDates, type Frequency, type RecurringLine } from "@/lib/gl-recurring";
 
-const fmt = (n: number) => n.toLocaleString("fr-FR", { maximumFractionDigits: 2 });
-const dateFr = (iso: string | null) => (iso ? iso.split("-").reverse().join("/") : "—");
+import { tr } from "@/i18n";
+import { formatDate, formatNumber } from "@/lib/locale-format";
+import { lazyValue } from "@/i18n/lazy-value";
+const fmt = (n: number) => formatNumber(n, { maximumFractionDigits: 2 });
+const dateFr = (iso: string | null) => formatDate(iso);
 const today = () => new Date().toISOString().slice(0, 10);
 const num = (s: string) => Number(String(s).replace(/\s/g, "").replace(",", ".")) || 0;
-const ACTION: Record<RecurringResult["action"], { status: string; label: string }> = {
-  generate: { status: "info", label: "Écriture" },
-  reverse: { status: "success", label: "Extourne" },
-  waiting: { status: "warning", label: "En attente" },
-};
+const ACTION: Record<RecurringResult["action"], { status: string; label: string }> = lazyValue(() => ({
+  generate: { status: "info", label: tr("gl:recurring.ecriture") },
+  reverse: { status: "success", label: tr("gl:recurring.extourne") },
+  waiting: { status: "warning", label: tr("gl:recurring.en_attente") },
+}));
 
 const blank = (): RecurringInput => ({
   code: "", description: "", frequency: "monthly", day_of_month: 31, start_date: today(), end_date: null,
@@ -49,27 +52,27 @@ export function GlRecurring() {
 
   return (
     <div className="space-y-4" data-testid="gl-recurring">
-      <section className="bg-card border border-border rounded-lg" aria-label="Exécution">
+      <section className="bg-card border border-border rounded-lg" aria-label={tr("gl:recurring.execution")}>
         <div className="p-3 border-b border-border flex flex-wrap items-end gap-2">
           <div className="space-y-1">
-            <label htmlFor="gl-recurring-upto" className="block text-xs font-medium">Écritures et extournes dues jusqu'au</label>
+            <label htmlFor="gl-recurring-upto" className="block text-xs font-medium">{tr("gl:recurring.ecritures_et_extournes_dues_jusqu_au")}</label>
             <Input id="gl-recurring-upto" type="date" className="h-8 text-xs w-40" value={upTo} onChange={(e) => setUpTo(e.target.value)} />
           </div>
           <Button size="sm" variant="outline" className="h-8 text-xs" disabled={!can || !upTo || run.isPending} onClick={simulate}>
-            <Search className="w-3.5 h-3.5 mr-1" /> Simuler
+            <Search className="w-3.5 h-3.5 mr-1" /> {tr("gl:recurring.simuler")}
           </Button>
           <Button size="sm" className="h-8 text-xs" disabled={!can || !simulated || run.isPending} onClick={generate}
-            title={simulated ? undefined : "Simulez d'abord à cette date"}>
-            {run.isPending ? <Loader2 className="w-3.5 h-3.5 mr-1 animate-spin" /> : <Play className="w-3.5 h-3.5 mr-1" />} Générer
+            title={simulated ? undefined : tr("gl:recurring.simulez_d_abord_a_cette_date")}>
+            {run.isPending ? <Loader2 className="w-3.5 h-3.5 mr-1 animate-spin" /> : <Play className="w-3.5 h-3.5 mr-1" />} {tr("gl:recurring.generer")}
           </Button>
         </div>
         {preview && (
-          <Table aria-label="Résultat" className="w-full text-xs">
+          <Table aria-label={tr("gl:recurring.resultat")} className="w-full text-xs">
             <thead><tr className="border-b border-border bg-muted/30 text-muted-foreground">
-              {["Modèle", "Date", "Action", "Pièce", "Montant", "Commentaire"].map((h) => <th key={h} className="px-3 py-2 text-left">{h}</th>)}
+              {[tr("gl:recurring.modele"), tr("gl:recurring.date"), tr("gl:recurring.action"), tr("gl:recurring.piece"), tr("gl:recurring.montant"), tr("gl:recurring.commentaire")].map((h) => <th key={h} className="px-3 py-2 text-left">{h}</th>)}
             </tr></thead>
             <tbody>
-              {preview.rows.length === 0 && <tr><td colSpan={6} className="p-4 text-center text-muted-foreground">Rien à générer ni à extourner à cette date.</td></tr>}
+              {preview.rows.length === 0 && <tr><td colSpan={6} className="p-4 text-center text-muted-foreground">{tr("gl:recurring.rien_a_generer_ni_a_extourner_a")}</td></tr>}
               {preview.rows.map((r, i) => (
                 <tr key={`${r.template_id}-${r.run_date}-${r.action}-${i}`} className="border-b border-border/50">
                   <td className="px-3 py-2 font-mono">{r.code}</td><td>{dateFr(r.run_date)}</td>
@@ -82,25 +85,25 @@ export function GlRecurring() {
         )}
       </section>
 
-      <section className="bg-card border border-border rounded-lg" aria-label="Modèles">
+      <section className="bg-card border border-border rounded-lg" aria-label={tr("gl:recurring.modeles")}>
         <div className="p-3 border-b border-border flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-sm font-semibold">Modèles d'abonnement</h3>
-          <Button size="sm" className="h-8 text-xs" disabled={!can} onClick={() => setEditing(blank())}><Plus className="w-3.5 h-3.5 mr-1" /> Nouveau modèle</Button>
+          <h3 className="text-sm font-semibold">{tr("gl:recurring.modeles_d_abonnement")}</h3>
+          <Button size="sm" className="h-8 text-xs" disabled={!can} onClick={() => setEditing(blank())}><Plus className="w-3.5 h-3.5 mr-1" /> {tr("gl:recurring.nouveau_modele")}</Button>
         </div>
-        <Table aria-label="Modèles d'abonnement" className="w-full text-xs">
+        <Table aria-label={tr("gl:recurring.modeles_d_abonnement")} className="w-full text-xs">
           <thead><tr className="border-b border-border bg-muted/30 text-muted-foreground">
-            {["Code", "Libellé", "Fréquence", "Prochaine échéance", "Extourne", "Montant", "État", ""].map((h) => <th key={h} className="px-3 py-2 text-left">{h}</th>)}
+            {[tr("gl:recurring.code"), tr("gl:recurring.libelle"), tr("gl:recurring.frequence"), tr("gl:recurring.prochaine_echeance"), tr("gl:recurring.extourne"), tr("gl:recurring.montant"), tr("gl:recurring.etat"), ""].map((h) => <th key={h} className="px-3 py-2 text-left">{h}</th>)}
           </tr></thead>
           <tbody>
-            {(templates.data ?? []).length === 0 && <tr><td colSpan={8} className="p-4 text-center text-muted-foreground">Aucun modèle. Créez-en un pour les loyers, abonnements, provisions ou factures non parvenues.</td></tr>}
+            {(templates.data ?? []).length === 0 && <tr><td colSpan={8} className="p-4 text-center text-muted-foreground">{tr("gl:recurring.aucun_modele_creez_en_un_pour_les")}</td></tr>}
             {(templates.data ?? []).map((t) => (
               <tr key={t.id} className="border-b border-border/50">
                 <td className="px-3 py-2 font-mono">{t.code}</td><td>{t.description}</td><td>{FREQUENCY_LABELS[t.frequency]}</td>
-                <td>{t.next_run_date ? dateFr(t.next_run_date) : "Terminé"}</td><td>{t.auto_reverse ? "Oui" : "Non"}</td>
+                <td>{t.next_run_date ? dateFr(t.next_run_date) : tr("gl:recurring.termine")}</td><td>{t.auto_reverse ? tr("gl:recurring.oui") : tr("gl:recurring.non")}</td>
                 <td className="tabular-nums">{fmt(t.lines.reduce((s, l) => s + Number(l.debit || 0), 0))}</td>
-                <td><StatusBadge status={t.active ? "success" : "info"} label={t.active ? "Actif" : "Suspendu"} /></td>
+                <td><StatusBadge status={t.active ? "success" : "info"} label={t.active ? tr("gl:recurring.actif") : tr("gl:recurring.suspendu")} /></td>
                 <td className="text-right pr-3">
-                  <Button size="sm" variant="ghost" className="h-7 text-xs" disabled={!can} aria-label={`Modifier ${t.code}`}
+                  <Button size="sm" variant="ghost" className="h-7 text-xs" disabled={!can} aria-label={tr("gl:recurring.modifier_code", { code: t.code })}
                     onClick={() => setEditing(fromEntry(t))}><Pencil className="w-3.5 h-3.5" /></Button>
                 </td>
               </tr>
@@ -109,18 +112,18 @@ export function GlRecurring() {
         </Table>
       </section>
 
-      <section className="bg-card border border-border rounded-lg" aria-label="Historique">
-        <h3 className="p-3 border-b border-border text-sm font-semibold">Écritures générées</h3>
-        <Table aria-label="Écritures générées" className="w-full text-xs">
+      <section className="bg-card border border-border rounded-lg" aria-label={tr("gl:recurring.historique")}>
+        <h3 className="p-3 border-b border-border text-sm font-semibold">{tr("gl:recurring.ecritures_generees")}</h3>
+        <Table aria-label={tr("gl:recurring.ecritures_generees")} className="w-full text-xs">
           <thead><tr className="border-b border-border bg-muted/30 text-muted-foreground">
-            {["Modèle", "Date", "Pièce", "Extourne prévue", "Pièce d'extourne"].map((h) => <th key={h} className="px-3 py-2 text-left">{h}</th>)}
+            {[tr("gl:recurring.modele"), tr("gl:recurring.date"), tr("gl:recurring.piece"), tr("gl:recurring.extourne_prevue"), tr("gl:recurring.piece_d_extourne")].map((h) => <th key={h} className="px-3 py-2 text-left">{h}</th>)}
           </tr></thead>
           <tbody>
-            {(runs.data ?? []).length === 0 && <tr><td colSpan={5} className="p-4 text-center text-muted-foreground">Aucune écriture générée.</td></tr>}
+            {(runs.data ?? []).length === 0 && <tr><td colSpan={5} className="p-4 text-center text-muted-foreground">{tr("gl:recurring.aucune_ecriture_generee")}</td></tr>}
             {(runs.data ?? []).map((r) => (
               <tr key={r.id} className="border-b border-border/50">
                 <td className="px-3 py-2 font-mono">{r.code}</td><td>{dateFr(r.run_date)}</td><td className="font-mono">{r.piece_number ?? "—"}</td>
-                <td>{dateFr(r.reverse_on)}</td><td className="font-mono">{r.reversal_piece_number ?? (r.reverse_on ? "À venir" : "—")}</td>
+                <td>{dateFr(r.reverse_on)}</td><td className="font-mono">{r.reversal_piece_number ?? (r.reverse_on ? tr("gl:recurring.a_venir") : "—")}</td>
               </tr>
             ))}
           </tbody>
@@ -151,67 +154,67 @@ function RecurringDialog({ value, onClose }: { value: RecurringInput & { id?: st
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
       <DialogContent className="max-w-3xl">
-        <DialogHeader><DialogTitle>{value.id ? `Modèle ${value.code}` : "Nouveau modèle d'abonnement"}</DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle>{value.id ? tr("gl:recurring.modele_code", { code: value.code }) : tr("gl:recurring.nouveau_modele_d_abonnement")}</DialogTitle></DialogHeader>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
-          <div className="space-y-1"><label htmlFor="rec-code" className="block font-medium">Code</label>
+          <div className="space-y-1"><label htmlFor="rec-code" className="block font-medium">{tr("gl:recurring.code")}</label>
             <Input id="rec-code" className="h-8 text-xs font-mono" value={f.code} onChange={(e) => setF({ ...f, code: e.target.value.toUpperCase() })} /></div>
-          <div className="space-y-1 sm:col-span-2"><label htmlFor="rec-description" className="block font-medium">Libellé</label>
+          <div className="space-y-1 sm:col-span-2"><label htmlFor="rec-description" className="block font-medium">{tr("gl:recurring.libelle")}</label>
             <Input id="rec-description" className="h-8 text-xs" value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} /></div>
-          <div className="space-y-1"><label htmlFor="rec-frequency" className="block font-medium">Fréquence</label>
+          <div className="space-y-1"><label htmlFor="rec-frequency" className="block font-medium">{tr("gl:recurring.frequence")}</label>
             <select id="rec-frequency" className="h-8 w-full rounded-md border border-input bg-background px-2" value={f.frequency}
               onChange={(e) => setF({ ...f, frequency: e.target.value as Frequency })}>
               {(Object.keys(FREQUENCY_LABELS) as Frequency[]).map((k) => <option key={k} value={k}>{FREQUENCY_LABELS[k]}</option>)}
             </select></div>
-          <div className="space-y-1"><label htmlFor="rec-day" className="block font-medium">Jour du mois (31 = fin de mois)</label>
+          <div className="space-y-1"><label htmlFor="rec-day" className="block font-medium">{tr("gl:recurring.jour_du_mois_31_fin_de_mois")}</label>
             <Input id="rec-day" type="number" min={1} max={31} className="h-8 text-xs" value={f.day_of_month}
               onChange={(e) => setF({ ...f, day_of_month: Math.min(31, Math.max(1, Number(e.target.value) || 1)) })} /></div>
-          <div className="space-y-1"><label htmlFor="rec-start" className="block font-medium">À partir du</label>
+          <div className="space-y-1"><label htmlFor="rec-start" className="block font-medium">{tr("gl:recurring.a_partir_du")}</label>
             <Input id="rec-start" type="date" className="h-8 text-xs" value={f.start_date} onChange={(e) => setF({ ...f, start_date: e.target.value })} /></div>
-          <div className="space-y-1"><label htmlFor="rec-end" className="block font-medium">Jusqu'au (facultatif)</label>
+          <div className="space-y-1"><label htmlFor="rec-end" className="block font-medium">{tr("gl:recurring.jusqu_au_facultatif")}</label>
             <Input id="rec-end" type="date" className="h-8 text-xs" value={f.end_date ?? ""} onChange={(e) => setF({ ...f, end_date: e.target.value || null })} /></div>
           <label className="flex items-center gap-2 sm:col-span-2 pt-5"><input id="rec-reverse" type="checkbox" checked={f.auto_reverse}
-            onChange={(e) => setF({ ...f, auto_reverse: e.target.checked })} /> Extourner automatiquement le premier jour du mois suivant</label>
+            onChange={(e) => setF({ ...f, auto_reverse: e.target.checked })} /> {tr("gl:recurring.extourner_automatiquement_le_premier_jour_du_moi")}</label>
           <label className="flex items-center gap-2"><input id="rec-active" type="checkbox" checked={f.active}
-            onChange={(e) => setF({ ...f, active: e.target.checked })} /> Actif</label>
+            onChange={(e) => setF({ ...f, active: e.target.checked })} /> {tr("gl:recurring.actif")}</label>
         </div>
 
-        <Table aria-label="Lignes du modèle" className="w-full text-xs">
+        <Table aria-label={tr("gl:recurring.lignes_du_modele")} className="w-full text-xs">
           <thead><tr className="border-b border-border text-muted-foreground">
-            {["Compte", "Libellé", "Débit", "Crédit", ""].map((h) => <th key={h} className="px-2 py-1 text-left">{h}</th>)}
+            {[tr("gl:recurring.compte"), tr("gl:recurring.libelle"), tr("gl:recurring.debit"), tr("gl:recurring.credit"), ""].map((h) => <th key={h} className="px-2 py-1 text-left">{h}</th>)}
           </tr></thead>
           <tbody>
             {f.lines.map((l, i) => (
               <tr key={i}>
-                <td className="px-1 py-1"><select aria-label={`Compte ligne ${i + 1}`} className="h-8 w-full rounded-md border border-input bg-background px-2"
+                <td className="px-1 py-1"><select aria-label={tr("gl:recurring.compte_ligne_v0", { v0: i + 1 })} className="h-8 w-full rounded-md border border-input bg-background px-2"
                   value={l.account_id} onChange={(e) => setLine(i, { account_id: e.target.value })}>
                   <option value="">—</option>
                   {options.map((a) => <option key={a.id} value={a.id}>{a.code} {a.name}</option>)}
                 </select></td>
-                <td className="px-1"><Input aria-label={`Libellé ligne ${i + 1}`} className="h-8 text-xs" value={l.description ?? ""} onChange={(e) => setLine(i, { description: e.target.value })} /></td>
-                <td className="px-1"><Input aria-label={`Débit ligne ${i + 1}`} inputMode="decimal" className="h-8 text-xs w-28" value={l.debit || ""}
+                <td className="px-1"><Input aria-label={tr("gl:recurring.libelle_ligne_v0", { v0: i + 1 })} className="h-8 text-xs" value={l.description ?? ""} onChange={(e) => setLine(i, { description: e.target.value })} /></td>
+                <td className="px-1"><Input aria-label={tr("gl:recurring.debit_ligne_v0", { v0: i + 1 })} inputMode="decimal" className="h-8 text-xs w-28" value={l.debit || ""}
                   onChange={(e) => setLine(i, { debit: num(e.target.value), credit: num(e.target.value) > 0 ? 0 : l.credit })} /></td>
-                <td className="px-1"><Input aria-label={`Crédit ligne ${i + 1}`} inputMode="decimal" className="h-8 text-xs w-28" value={l.credit || ""}
+                <td className="px-1"><Input aria-label={tr("gl:recurring.credit_ligne_v0", { v0: i + 1 })} inputMode="decimal" className="h-8 text-xs w-28" value={l.credit || ""}
                   onChange={(e) => setLine(i, { credit: num(e.target.value), debit: num(e.target.value) > 0 ? 0 : l.debit })} /></td>
-                <td><Button size="sm" variant="ghost" className="h-7" aria-label={`Supprimer la ligne ${i + 1}`} disabled={f.lines.length <= 2}
+                <td><Button size="sm" variant="ghost" className="h-7" aria-label={tr("gl:recurring.supprimer_la_ligne_v0", { v0: i + 1 })} disabled={f.lines.length <= 2}
                   onClick={() => setF({ ...f, lines: f.lines.filter((_, j) => j !== i) })}><Trash2 className="w-3.5 h-3.5" /></Button></td>
               </tr>
             ))}
           </tbody>
           <tfoot><tr className="font-medium"><td colSpan={2} className="px-2 py-1">
             <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setF({ ...f, lines: [...f.lines, { account_id: "", description: "", debit: 0, credit: 0 }] })}>
-              <Plus className="w-3.5 h-3.5 mr-1" /> Ligne</Button></td>
+              <Plus className="w-3.5 h-3.5 mr-1" /> {tr("gl:recurring.ligne")}</Button></td>
             <td className="tabular-nums px-2" data-testid="rec-total-debit">{fmt(total("debit"))}</td>
             <td className="tabular-nums px-2" data-testid="rec-total-credit">{fmt(total("credit"))}</td><td /></tr></tfoot>
         </Table>
 
         <div className="text-[11px] space-y-1" data-testid="rec-preview">
           {issues.map((m) => <p key={m} className="text-destructive">{m}</p>)}
-          {dates.length > 0 && <p className="text-muted-foreground">Prochaines écritures : {dates.map((d) =>
+          {dates.length > 0 && <p className="text-muted-foreground">{tr("gl:recurring.prochaines_ecritures")} {dates.map((d) =>
             f.auto_reverse ? `${dateFr(d)} (extourne ${dateFr(reversalDate(d))})` : dateFr(d)).join(" ; ")}</p>}
         </div>
         <DialogFooter>
-          <Button variant="outline" size="sm" onClick={onClose}>Annuler</Button>
-          <Button size="sm" disabled={!ready || save.isPending} onClick={() => save.mutate(f, { onSuccess: onClose })}>Enregistrer</Button>
+          <Button variant="outline" size="sm" onClick={onClose}>{tr("gl:recurring.annuler")}</Button>
+          <Button size="sm" disabled={!ready || save.isPending} onClick={() => save.mutate(f, { onSuccess: onClose })}>{tr("gl:recurring.enregistrer")}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

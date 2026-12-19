@@ -14,9 +14,12 @@ import { detectOpeningColumns, missingOpeningColumns, openingRowsFromFile, openi
 import { readTableFile, TABLE_FILE_ACCEPT } from "@/lib/table-file";
 import { exportToXLSX } from "@/lib/xlsx";
 
-const fmt = (n: number) => new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(Number(n) || 0);
-const dateFr = (d: string) => d.split("-").reverse().join("/");
-const STATUS: Record<GlOpeningImport["status"], string> = { prepared: "Préparée", validated: "Comptabilisée", cancelled: "Annulée" };
+import { tr } from "@/i18n";
+import { formatDate, formatNumber } from "@/lib/locale-format";
+import { lazyValue } from "@/i18n/lazy-value";
+const fmt = (n: number) => formatNumber(Number(n) || 0, { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+const dateFr = (d: string) => formatDate(d);
+const STATUS: Record<GlOpeningImport["status"], string> = lazyValue(() => ({ prepared: tr("gl:opening_import.preparee"), validated: tr("gl:opening_import.comptabilisee"), cancelled: tr("gl:opening_import.annulee") }));
 
 /**
  * V362 — reprise des soldes d'ouverture (lot GL-3). Balance Excel ou CSV, colonnes détectées sans profil :
@@ -47,66 +50,65 @@ export function GlOpeningImport() {
       const missing = missingOpeningColumns(detectOpeningColumns(t.headers));
       if (missing) { setFileError(missing); return; }
       const r = openingRowsFromFile(t);
-      if (r.length === 0) setFileError("Aucune ligne avec un montant dans ce fichier");
+      if (r.length === 0) setFileError(tr("gl:opening_import.aucune_ligne_avec_un_montant_dans_ce"));
       setRows(r);
     } catch (e: any) {
-      setFileError(e?.message ?? "Fichier illisible");
+      setFileError(e?.message ?? tr("gl:opening_import.fichier_illisible"));
     }
   }
 
   function template() {
     exportToXLSX(openingTemplateRows(accounts as any[]), [
-      { key: "compte", header: "Compte", width: 12 }, { key: "intitule", header: "Intitulé", width: 40 },
-      { key: "debit", header: "Débit", width: 16 }, { key: "credit", header: "Crédit", width: 16 },
-    ], "modele-soldes-ouverture.xlsx", "Soldes d'ouverture");
+      { key: "compte", header: tr("gl:opening_import.compte"), width: 12 }, { key: "intitule", header: tr("gl:opening_import.intitule"), width: 40 },
+      { key: "debit", header: tr("gl:opening_import.debit"), width: 16 }, { key: "credit", header: tr("gl:opening_import.credit"), width: 16 },
+    ], "modele-soldes-ouverture.xlsx", tr("gl:opening_import.soldes_d_ouverture"));
   }
 
   return (
     <div className="flex max-w-5xl flex-col gap-4" data-testid="gl-opening">
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Reprise des soldes d'ouverture</CardTitle>
+          <CardTitle className="text-base">{tr("gl:opening_import.reprise_des_soldes_d_ouverture")}</CardTitle>
           <CardDescription>
-            Balance de clôture de l'ancien logiciel, comptes de bilan seulement, à la veille du premier exercice ouvert dans QERP.
-            Une seule écriture d'ouverture est passée, après validation par une autre personne.
+            {tr("gl:opening_import.balance_de_cloture_de_l_ancien_logiciel")}
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-3">
           <div className="flex flex-wrap items-end gap-3">
             <div className="flex flex-col gap-1">
-              <Label htmlFor="opening-date">Date des soldes</Label>
+              <Label htmlFor="opening-date">{tr("gl:opening_import.date_des_soldes")}</Label>
               <Input id="opening-date" type="date" className="h-8 w-44 text-xs" value={balanceDate} onChange={(e) => setBalanceDate(e.target.value)} />
             </div>
             <div className="flex flex-col gap-1">
-              <Label htmlFor="opening-file">Fichier de balance (Excel ou CSV)</Label>
+              <Label htmlFor="opening-file">{tr("gl:opening_import.fichier_de_balance_excel_ou_csv")}</Label>
               <Input id="opening-file" type="file" accept={TABLE_FILE_ACCEPT} className="h-8 w-72 text-xs" disabled={!canPrepare}
                 onChange={(e) => { const f = e.target.files?.[0]; if (f) void read(f); }} />
             </div>
             <Button size="sm" variant="outline" onClick={template} data-testid="opening-template">
-              <Download className="mr-1 h-4 w-4" />Modèle (comptes de bilan)
+              <Download className="mr-1 h-4 w-4" />{tr("gl:opening_import.modele_comptes_de_bilan")}
             </Button>
             <Button size="sm" data-testid="opening-prepare" disabled={!canPrepare || !balanceDate || rows.length === 0 || prepare.isPending}
               onClick={() => prepare.mutate({ balanceDate, fileName, rows }, { onSuccess: (run) => { setSelected(run.id); setRows([]); } })}>
-              {prepare.isPending ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Upload className="mr-1 h-4 w-4" />}Préparer la reprise
+              {prepare.isPending ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Upload className="mr-1 h-4 w-4" />}{tr("gl:opening_import.preparer_la_reprise")}
             </Button>
           </div>
-          {!canPrepare && <p className="text-xs text-muted-foreground">Droit requis pour préparer : « accounting.import ».</p>}
+          {!canPrepare && <p className="text-xs text-muted-foreground">{tr("gl:opening_import.droit_requis_pour_preparer_accounting_import")}</p>}
           {fileError && <p className="text-xs text-destructive" role="alert">{fileError}</p>}
-          {rows.length > 0 && <p className="text-xs text-muted-foreground">{rows.length} ligne(s) lue(s) dans {fileName}.</p>}
+          {rows.length > 0 && <p className="text-xs text-muted-foreground">{rows.length} {tr("gl:opening_import.ligne_s_lue_s_dans")} {fileName}.</p>}
         </CardContent>
       </Card>
 
       <Card>
-        <CardHeader><CardTitle className="text-base">Reprises</CardTitle></CardHeader>
+        <CardHeader><CardTitle className="text-base">{tr("gl:opening_import.reprises")}</CardTitle></CardHeader>
         <CardContent className="flex flex-col gap-3">
           {isPending ? <Loader2 className="h-4 w-4 animate-spin" />
             : error ? <p className="text-xs text-destructive">{(error as Error).message}</p>
-            : runs.length === 0 ? <p className="text-xs text-muted-foreground">Aucune reprise.</p>
+            : runs.length === 0 ? <p className="text-xs text-muted-foreground">{tr("gl:opening_import.aucune_reprise")}</p>
             : (
               <Table>
                 <TableHeader><TableRow>
-                  <TableHead>Date des soldes</TableHead><TableHead>Fichier</TableHead><TableHead>État</TableHead>
-                  <TableHead className="text-right">Débit</TableHead><TableHead className="text-right">Crédit</TableHead><TableHead>Contrôle</TableHead><TableHead />
+                  <TableHead>{tr("gl:opening_import.date_des_soldes")}</TableHead><TableHead>{tr("gl:opening_import.fichier")}</TableHead><TableHead>{tr("gl:opening_import.etat")}</TableHead>
+                  <TableHead className="text-right">{tr("gl:opening_import.debit")}</TableHead><TableHead className="text-right">{tr("gl:opening_import.credit")}</TableHead><TableHead>{tr("gl:opening_import.controle")}</TableHead><TableHead />
                 </TableRow></TableHeader>
                 <TableBody>
                   {runs.map((r) => {
@@ -118,18 +120,18 @@ export function GlOpeningImport() {
                         <TableCell><Badge variant={r.status === "validated" ? "default" : "secondary"}>{STATUS[r.status]}</Badge></TableCell>
                         <TableCell className="text-right">{fmt(r.total_debit)}</TableCell>
                         <TableCell className="text-right">{fmt(r.total_credit)}</TableCell>
-                        <TableCell className="text-xs">{r.status === "prepared" ? (r.blocking ?? "Prête à valider") : ""}</TableCell>
+                        <TableCell className="text-xs">{r.status === "prepared" ? (r.blocking ?? tr("gl:opening_import.prete_a_valider")) : ""}</TableCell>
                         <TableCell className="flex justify-end gap-1">
                           {r.status === "prepared" && canValidate && !r.blocking && (
-                            <Button size="sm" data-testid="opening-validate" disabled={own || decide.isPending} title={own ? "Une autre personne valide la reprise" : undefined}
+                            <Button size="sm" data-testid="opening-validate" disabled={own || decide.isPending} title={own ? tr("gl:opening_import.une_autre_personne_valide_la_reprise") : undefined}
                               onClick={(e) => { e.stopPropagation(); decide.mutate({ id: r.id, action: "validate" }); }}>
-                              <Check className="mr-1 h-4 w-4" />Valider
+                              <Check className="mr-1 h-4 w-4" />{tr("gl:opening_import.valider")}
                             </Button>
                           )}
                           {r.status === "prepared" && (canPrepare || canValidate) && (
                             <Button size="sm" variant="outline" data-testid="opening-cancel" disabled={decide.isPending}
                               onClick={(e) => { e.stopPropagation(); decide.mutate({ id: r.id, action: "cancel" }); }}>
-                              <X className="mr-1 h-4 w-4" />Annuler
+                              <X className="mr-1 h-4 w-4" />{tr("gl:opening_import.annuler")}
                             </Button>
                           )}
                         </TableCell>
@@ -142,8 +144,8 @@ export function GlOpeningImport() {
           {current && lines.length > 0 && (
             <Table data-testid="opening-rows">
               <TableHeader><TableRow>
-                <TableHead>Ligne</TableHead><TableHead>Compte</TableHead><TableHead>Intitulé</TableHead>
-                <TableHead className="text-right">Débit</TableHead><TableHead className="text-right">Crédit</TableHead><TableHead>Contrôle</TableHead>
+                <TableHead>{tr("gl:opening_import.ligne")}</TableHead><TableHead>{tr("gl:opening_import.compte")}</TableHead><TableHead>{tr("gl:opening_import.intitule")}</TableHead>
+                <TableHead className="text-right">{tr("gl:opening_import.debit")}</TableHead><TableHead className="text-right">{tr("gl:opening_import.credit")}</TableHead><TableHead>{tr("gl:opening_import.controle")}</TableHead>
               </TableRow></TableHeader>
               <TableBody>
                 {lines.map((l) => (
