@@ -12,6 +12,17 @@ export const I18N_READY_PAGES = [
   // Module Maintenance : chaque écran, tous onglets compris.
   "/maintenance", "/maintenance/transactions", "/maintenance/master-data", "/maintenance/reporting",
   "/maintenance/control", "/maintenance/settings",
+  "/production", "/production/transactions", "/production/transactions?tab=reviews",
+  "/production/transactions?tab=routing-reviews",
+  "/production/transactions?tab=version-reviews",
+  "/production/reporting?tab=forecast-preview",
+  "/production/reporting?tab=demand-plans",
+  "/production/master-data?tab=versions", "/production/reporting?tab=version-requirements", "/production/control?tab=version-history",
+  "/production/master-data", "/production/master-data?tab=boms", "/production/master-data?tab=sites",
+  "/production/master-data?tab=resources", "/production/master-data?tab=routings",
+  "/production/reporting", "/production/reporting?tab=requirements", "/production/reporting?tab=routing-times",
+  "/production/control", "/production/control?tab=history", "/production/control?tab=routing-history", "/production/control?tab=resource-history",
+  "/production/settings", "/production/settings?tab=rules", "/production/settings?tab=access",
 ] as const;
 
 export function isI18nReady(pathname: string, search = ""): boolean {

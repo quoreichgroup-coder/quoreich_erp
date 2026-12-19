@@ -1,4 +1,5 @@
 {
+  "breadcrumb": "Breadcrumb",
   "inventoryCatalogue": {
     "categoryDefaultsTitle": "Category defaults",
     "accountDefaultUnavailable": "Account set unavailable",
@@ -303,6 +304,9 @@
     "signOut": "Sign out",
     "setupError": "Company setup is unavailable",
     "setupErrorHint": "Try again to check your workspace.",
+    "sessionExpired": "The server no longer recognizes your session",
+    "sessionExpiredHint": "Sign in again to access your workspace.",
+    "reconnect": "Sign in again",
     "waiting": "Setup in progress",
     "waitingHint": "The administrator is completing your company setup.",
     "welcome": "Your company has been created",

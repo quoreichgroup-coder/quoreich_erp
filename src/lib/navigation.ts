@@ -111,6 +111,12 @@ export const NAV_SECTIONS: NavSection[] = [
     ],
   },
   {
+    id: "production", label: "Production",
+    modules: [
+      { title: "Production", icon: "Blocks", basePath: "/production", moduleKey: "Production", items: standard("/production") },
+    ],
+  },
+  {
     id: "finance", label: "Comptabilité et finance",
     modules: [
       { title: "Grand livre", icon: "BookOpen", basePath: "/journal", moduleKey: "GL", items: standard("/journal", [{ title: "Plans et référentiels", url: "/journal/charts" }]) },

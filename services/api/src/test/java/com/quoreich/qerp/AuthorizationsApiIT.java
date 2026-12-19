@@ -92,7 +92,7 @@ class AuthorizationsApiIT {
     mockMvc.perform(get("/api/v1/authorizations").with(jwt().jwt(b -> b.subject(ADMIN))))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.canManage").value(true))
-        .andExpect(jsonPath("$.catalog.length()").value(176)); // V223 assets.view_sensitive ; V265–V270 maintenance.* (14) ; V330 ap.opening_import
+        .andExpect(jsonPath("$.catalog.length()").value(181)); // V223 assets.view_sensitive ; V265–V270 maintenance.* (14) ; V330 ap.opening_import ; V271–V286 production.read/manage/approve/resources_manage, core.sites_manage
     long systeme = 0;
     for (JsonNode r : view().get("roles")) if (r.get("system").asBoolean()) systeme++;
     assertThat(systeme).isEqualTo(50);
@@ -174,7 +174,7 @@ class AuthorizationsApiIT {
         .andExpect(jsonPath("$.permissions").value(org.hamcrest.Matchers.containsInAnyOrder("budget.manage", "budget.forecast", "documents.attach", "hr.self_service", "treasury.match"))); // budget_planner : budget.manage (V73), budget.forecast (V78), documents.attach (V138), hr.self_service (V153)
     mockMvc.perform(get("/api/v1/authorizations/me").with(jwt().jwt(b -> b.subject(ADMIN))))
         .andExpect(jsonPath("$.roles").value(org.hamcrest.Matchers.hasItem("admin")))
-        .andExpect(jsonPath("$.permissions.length()").value(176)); // V223 assets.view_sensitive ; V265–V270 maintenance.* (14) ; V330 ap.opening_import
+        .andExpect(jsonPath("$.permissions.length()").value(180)); // catalogue sauf production.approve, jamais accordé d'office à l'admin (V272)
   }
 
   @Test

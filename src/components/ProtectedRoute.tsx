@@ -1,10 +1,10 @@
 import { useAuth } from "@/contexts/AuthContext";
-import { Navigate, useLocation } from "react-router-dom";
+import { Link, Navigate, useLocation } from "react-router-dom";
 import { ModuleAccessGate } from "@/components/ModuleAccessGate";
 import { CompanySetupGate } from "@/components/CompanySetupGate";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { apiGet, isApiEnabled } from "@/api/client";
+import { ApiHttpError, apiGet, isApiEnabled } from "@/api/client";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 
@@ -17,13 +17,15 @@ export function ProtectedRoute({ children }: { children: React.ReactNode }) {
     queryKey: ["profile", user?.id],
     queryFn: async () => {
       if (isApiEnabled()) return apiGet<{ tenant_id: string | null } | null>("/api/v1/me");
-      const { data } = await supabase.from("profiles").select("tenant_id").eq("id", user!.id).single();
+      const { data, error } = await supabase.from("profiles").select("tenant_id").eq("id", user!.id).single();
+      if (error) throw error;
       return data;
     },
     enabled: !!user,
     retry: false,
   });
   const { data: profile, isLoading: profileLoading } = profileQuery;
+  const expired = profileQuery.error instanceof ApiHttpError && profileQuery.error.status === 401;
 
   if (loading || (user && profileLoading)) {
     return (
@@ -40,8 +42,9 @@ export function ProtectedRoute({ children }: { children: React.ReactNode }) {
     return <Navigate to="/login" replace />;
   }
   if (!profileQuery.isSuccess || !profile) return <main className="mx-auto max-w-xl space-y-3 p-6">
-    <p role="alert">{t("workspace.setupError")}</p>
-    <Button variant="outline" onClick={() => void profileQuery.refetch()}>{t("actions.retry")}</Button>
+    <p role="alert">{t(expired ? "workspace.sessionExpired" : "workspace.setupError")}</p>
+    {expired ? <Button asChild><Link to="/login">{t("workspace.reconnect")}</Link></Button>
+      : <Button variant="outline" onClick={() => void profileQuery.refetch()}>{t("actions.retry")}</Button>}
   </main>;
 
   // Redirect to onboarding if no tenant assigned

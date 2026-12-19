@@ -49,7 +49,7 @@ public class DatabaseRefusalAdvice {
       }
     }
     String s = state == null ? "" : state;
-    boolean conflict = CONFLICT.contains(s) || ("55000".equals(s) && isEquipmentAction(request));
+    boolean conflict = CONFLICT.contains(s) || ("55000".equals(s) && (isEquipmentAction(request) || isProductionAction(request)));
     int status = s.equals("42501") ? 403 : s.startsWith("QG") || UNPROCESSABLE.contains(s) ? 422 : conflict ? 409 : 500;
     if (status == 500 || message == null) {
       LOG.warn("Erreur de base non traduite (SQLSTATE {})", s, error);
@@ -67,6 +67,16 @@ public class DatabaseRefusalAdvice {
     return "/api/v1/inventory/actions/{function}".equals(request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE))
         && request.getAttribute(HandlerMapping.URI_TEMPLATE_VARIABLES_ATTRIBUTE) instanceof Map<?, ?> variables
         && "inventory_equipment".equals(variables.get("function"));
+  }
+
+  private static boolean isProductionAction(HttpServletRequest request) {
+    Object pattern = request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE);
+    return "/api/v1/production/forecasts/{action}".equals(pattern)
+        || "/api/v1/production/boms/{action}".equals(pattern)
+        || "/api/v1/production/structure/{action}".equals(pattern)
+        || "/api/v1/production/resources/{action}".equals(pattern)
+        || "/api/v1/production/routings/{action}".equals(pattern)
+        || "/api/v1/production/versions/{action}".equals(pattern);
   }
 
   /** Message du serveur sans le préfixe de gravité ni les lignes de contexte (Where, Detail…). */

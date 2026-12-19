@@ -54,7 +54,8 @@ public final class PostgresFixture {
 
   private static final boolean EXTERNAL_TEST_FIXTURE =
       "true".equals(System.getenv("QERP_IT_EXTERNAL_TEST_POSTGRES"));
-  private static final String FIXTURE_BASE = "jdbc:postgresql://qerp-catalog-pg-20261130:5432/";
+  private static final String FIXTURE_BASE = System.getenv().getOrDefault(
+      "QERP_IT_EXTERNAL_POSTGRES_BASE", "jdbc:postgresql://qerp-catalog-pg-20261130:5432/");
   private static final String BOOTSTRAP_URL;
   private static final String RUN_ID = java.util.UUID.randomUUID().toString().substring(0, 8);
   private static final Set<String> LOADED_DATABASES = new HashSet<>();

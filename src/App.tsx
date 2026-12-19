@@ -5,6 +5,7 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+const ProductionEngineering = lazy(() => import("./pages/ProductionEngineering"));
 import { AuthProvider } from "@/contexts/AuthContext";
 import { LanguageProvider } from "@/i18n/LanguageProvider";
 import { AppearanceProvider } from "@/contexts/AppearanceContext";
@@ -245,17 +246,23 @@ const App = () => (
               <Route path="/risk/settings" element={<P><RiskSettings /></P>} />
               {/* Inventory */}
               <Route path="/inventory" element={<P><Inventory /></P>} />
-              <Route path="/inventory/transactions" element={<P><InventoryTransactions /></P>} />
-              <Route path="/inventory/master-data" element={<P><InventoryMasterData /></P>} />
-              <Route path="/inventory/reporting" element={<P><InventoryReporting /></P>} />
-              <Route path="/inventory/control" element={<P><InventoryControl /></P>} />
-              <Route path="/inventory/settings" element={<P><InventorySettings /></P>} />
               <Route path="/maintenance" element={<P><Maintenance /></P>} />
               <Route path="/maintenance/transactions" element={<P><MaintenanceTransactions /></P>} />
               <Route path="/maintenance/master-data" element={<P><MaintenanceMasterData /></P>} />
               <Route path="/maintenance/reporting" element={<P><MaintenanceReporting /></P>} />
               <Route path="/maintenance/control" element={<P><MaintenanceControl /></P>} />
               <Route path="/maintenance/settings" element={<P><MaintenanceSettings /></P>} />
+              <Route path="/production" element={<P><ProductionEngineering view="dashboard" /></P>} />
+              <Route path="/production/transactions" element={<P><ProductionEngineering view="transactions" /></P>} />
+              <Route path="/production/master-data" element={<P><ProductionEngineering view="master-data" /></P>} />
+              <Route path="/production/reporting" element={<P><ProductionEngineering view="reporting" /></P>} />
+              <Route path="/production/control" element={<P><ProductionEngineering view="control" /></P>} />
+              <Route path="/production/settings" element={<P><ProductionEngineering view="settings" /></P>} />
+              <Route path="/inventory/transactions" element={<P><InventoryTransactions /></P>} />
+              <Route path="/inventory/master-data" element={<P><InventoryMasterData /></P>} />
+              <Route path="/inventory/reporting" element={<P><InventoryReporting /></P>} />
+              <Route path="/inventory/control" element={<P><InventoryControl /></P>} />
+              <Route path="/inventory/settings" element={<P><InventorySettings /></P>} />
               {/* Sales */}
               <Route path="/sales" element={<P><Sales /></P>} />
               <Route path="/sales/transactions" element={<P><SalesTransactions /></P>} />
