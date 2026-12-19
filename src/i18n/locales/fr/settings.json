@@ -105,7 +105,8 @@
       "equipment": "Équipement",
       "bin_transfer": "Transfert entre emplacements",
       "batch": "Lot",
-      "serial": "Numéro de série"
+      "serial": "Numéro de série",
+      "stock_type_change": "Changement de type de stock"
     }
   },
   "structures": {

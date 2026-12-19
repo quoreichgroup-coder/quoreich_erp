@@ -116,4 +116,30 @@ class WarehouseBinsApiIT {
     JsonNode stock = body(mvc.perform(get("/api/v1/inventory/batch-stock").param("itemId", article).with(as(ADMIN))));
     assertThat(stock.get(0).get("batch").get("batch_number").asString()).startsWith("LOT-");
   }
+
+  @Test
+  @DisplayName("types de stock : réception en contrôle, libération, rebut d'un bloqué, journal CS-")
+  void typesDeStock() throws Exception {
+    String depot = UUID.randomUUID().toString(), article = UUID.randomUUID().toString();
+    PostgresFixture.execute(PostgresFixture.urlOf(DATABASE), "INSERT INTO warehouses(id,tenant_id,code,name) VALUES ('" + depot + "','" + A
+        + "','TQ-" + depot.substring(0, 4) + "','Dépôt types');INSERT INTO items(id,tenant_id,code,name,receive_into_quality) VALUES ('"
+        + article + "','" + A + "','TQ-" + article.substring(0, 6) + "','Article contrôlé',true);"
+        + "INSERT INTO stock_movements(tenant_id,item_id,warehouse_id,movement_type,quantity,unit_cost,movement_date,reference_type,status,"
+        + "created_by) VALUES ('" + A + "','" + article + "','" + depot + "','receipt',5,10,CURRENT_DATE,'goods_receipt','posted','" + ADMIN + "')");
+    mvc.perform(post("/api/v1/inventory/stock-type-postings").with(as(ADMIN)).contentType(MediaType.APPLICATION_JSON)
+        .content("{\"item_id\":\"" + article + "\",\"warehouse_id\":\"" + depot + "\",\"quantity\":3,\"from_type\":\"quality\","
+            + "\"to_type\":\"unrestricted\",\"reason\":\"Conforme\"}")).andExpect(status().isOk());
+    mvc.perform(post("/api/v1/inventory/stock-type-postings").with(as(ADMIN)).contentType(MediaType.APPLICATION_JSON)
+        .content("{\"item_id\":\"" + article + "\",\"warehouse_id\":\"" + depot + "\",\"quantity\":2,\"from_type\":\"quality\","
+            + "\"to_type\":\"scrapped\",\"reason\":\"Non conforme\"}")).andExpect(status().isOk());
+    mvc.perform(post("/api/v1/inventory/stock-type-postings").with(as(ADMIN)).contentType(MediaType.APPLICATION_JSON)
+        .content("{\"item_id\":\"" + article + "\",\"warehouse_id\":\"" + depot + "\",\"quantity\":9,\"from_type\":\"unrestricted\","
+            + "\"to_type\":\"blocked\",\"reason\":\"Trop\"}")).andExpect(status().isUnprocessableContent());
+    JsonNode types = body(mvc.perform(get("/api/v1/inventory/stock-types").with(as(ADMIN))));
+    JsonNode ligne = types.valueStream().filter(t -> article.equals(t.get("item_id").asString())).findFirst().orElseThrow();
+    assertThat(ligne.get("unrestricted_qty").asString()).startsWith("3");
+    assertThat(ligne.get("quality_qty").asString()).startsWith("0");
+    JsonNode journal = body(mvc.perform(get("/api/v1/inventory/stock-type-postings").with(as(ADMIN))));
+    assertThat(journal.valueStream().filter(p -> article.equals(p.get("item_id").asString())).count()).isEqualTo(2);
+  }
 }

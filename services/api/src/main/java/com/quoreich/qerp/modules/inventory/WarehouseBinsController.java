@@ -95,4 +95,12 @@ public class WarehouseBinsController {
     return sql.call("transfer_between_bins", args("_item", b.get("item_id"), "_from_bin", b.get("from_bin_id"),
         "_to_bin", b.get("to_bin_id"), "_quantity", b.get("quantity"), "_reason", b.get("reason")));
   }
+
+  /** Détail compté par emplacement (V347) : la politique ne montre que le sien pendant le comptage. */
+  @GetMapping("/campaign-bin-counts")
+  public JsonNode campaignBinCounts(@RequestParam UUID campaignId, @RequestParam(required = false) UUID itemId) {
+    String i = itemId == null ? null : itemId.toString();
+    return sql.list("SELECT c.bin_id, c.item_id, c.quantity::text AS quantity, c.counted_at FROM public.inventory_campaign_bin_counts c"
+        + " WHERE c.campaign_id = ?::uuid AND (?::uuid IS NULL OR c.item_id = ?::uuid) ORDER BY c.counted_at", campaignId.toString(), i, i);
+  }
 }

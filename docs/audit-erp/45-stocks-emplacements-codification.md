@@ -476,3 +476,25 @@ changement de statut ; inventaire par emplacement en option des campagnes.
 Étapes suivantes de STK-LOT : numéros de série (profil, saisie à la réception et à la sortie, création de
 l'équipement à la réception), types de stock (libre / contrôle qualité / bloqué), inventaire par emplacement ;
 puis choix du lot sur les écrans de réception et de livraison, durée de vie résiduelle minimale par client.
+
+### État de STK-LOT étapes 2 et 3 — numéros de série et types de stock (19/12/2026), livré sur `module/stocks-recette`, non déployé
+
+| Élément | Preuve |
+|---|---|
+| V344 + V345 (jumeaux `20261219140000`, `20261219150000`) : article suivi « serial », un numéro par unité (SN- créé par la base ou indiqué dans `stock_movements.serial_numbers`), sortie des plus anciens ou des numéros indiqués, transfert qui déplace les mêmes numéros, retour d'un numéro sorti ; option « Équipement à la réception » : à l'entrée dans un dépôt parc, chaque numéro devient un équipement du registre V171 (hors parc, aucun : l'équipement réserverait le stock) ; code de l'équipement copié sur le numéro | `NumerosDeSerieIT` 2/2 |
+| V346 (jumeau `20261219160000`) : types de stock libre / contrôle qualité / bloqué par article et dépôt (`item_stock_types`) ; réception d'achat en contrôle pour les articles « réception en contrôle qualité » ; seul le libre sort, sauf retour fournisseur (bloqué puis contrôle), rebut d'un stock restreint (`scrap_restricted_stock`, ajustement valorisé) et écart d'inventaire (part restreinte ramenée au stock compté) ; `change_stock_type` avec motif, numéro CS- et journal ; droit `inventory.stock_status` (admin, inventory_manager, inventory_controller ; catalogue 177) | `TypesDeStockIT` 1/1, `WarehouseBinsApiIT` 3/3 |
+| Écrans : fiche article (suivi, équipement à la réception, réception en contrôle qualité), Stocks → Données de base → Numéros de série, Stocks → Transactions → Types de stock | parcours sur site 124 et 125 |
+
+Limites assumées : le stock restreint n'est pas rattaché à un lot, un numéro de série ou un emplacement précis (SAP le
+permet) ; la projection de réapprovisionnement compte encore le stock restreint comme disponible.
+
+### État de STK-LOT étape 4 — inventaire par emplacement (19/12/2026), livré sur `module/stocks-recette`, non déployé
+
+| Élément | Preuve |
+|---|---|
+| V347 (jumeau `20261219170000`) : dans une campagne d'inventaire d'un dépôt géré par emplacement, saisie d'un article emplacement par emplacement (`inventory_campaign_save_bin_counts`, droit `inventory.count`, mêmes règles que la saisie de campagne) ; le total devient la quantité comptée ; détail invisible des autres tant que la campagne n'est pas validée ou annulée (comptage à l'aveugle) ; à la validation (déclencheur différé en fin de transaction), stock des emplacements aligné sur le comptage, journal `inventory_campaign_bin_adjustments` ; détail non appliqué, et tracé, si un recomptage a changé le total | `InventaireParEmplacementIT` 1/1 ; campagnes non régressées (`StocksSecurisationIT` 5/5, `InventoryCatalogIT` 14/14, `ArticlesNonStockesIT`, `IsolationSocietesIT`) |
+| Écran : bouton « Par emplacement » sur chaque ligne de la campagne d'un dépôt géré | parcours sur site `126-inventaire-par-emplacement` |
+
+**STK-LOT est terminé** (étapes 1 à 4). Parcours sur site 120 à 126 : 9/9 le 19/12/2026. Restent hors lot :
+choix du lot / numéro / emplacement sur les écrans de réception et de livraison, durée de vie résiduelle minimale par
+client, rattachement du stock restreint à un lot ou un emplacement, conversions d'unités (STK-UOM).

@@ -179,7 +179,10 @@
     "equipmentOnReceipt": "Equipment on receipt",
     "equipmentOnReceiptNo": "No",
     "equipmentOnReceiptYes": "Yes, on entry into a park",
-    "serials": "Serial numbers"
+    "serials": "Serial numbers",
+    "qualityOnReceipt": "Receipt into quality inspection",
+    "qualityOnReceiptNo": "No",
+    "qualityOnReceiptYes": "Yes"
   },
   "equipment": {
     "reload": "Reload equipment record",
@@ -560,5 +563,42 @@
       "in_stock": "In stock",
       "issued": "Issued"
     }
+  },
+  "inventoryStockTypes": {
+    "title": "Stock types",
+    "intro": "Only unrestricted stock can be issued (delivery, transfer, adjustment). Receipts of items flagged « receipt into quality inspection » enter quality inspection; a supplier return takes blocked stock first, then quality inspection.",
+    "loading": "Loading stock types…",
+    "empty": "No stock.",
+    "item": "Item",
+    "warehouse": "Warehouse",
+    "change": "Change type",
+    "type": {
+      "unrestricted": "Unrestricted",
+      "quality": "Quality inspection",
+      "blocked": "Blocked",
+      "scrapped": "Scrapped"
+    },
+    "journal": "Stock type changes",
+    "journalEmpty": "No stock type change.",
+    "number": "Number",
+    "quantity": "Quantity",
+    "from": "From",
+    "to": "To",
+    "reason": "Reason",
+    "dialogTitle": "Change stock type",
+    "available": "Available: {{quantity}}",
+    "cancel": "Cancel",
+    "confirm": "Save",
+    "saved": "Stock type changed"
+  },
+  "inventoryBinCount": {
+    "open": "By bin",
+    "title": "Count by bin — {{item}}",
+    "intro": "Enter the quantity found in each bin; leave a bin empty when it holds none of this item. The total becomes the counted quantity; on validation, each bin's stock is aligned with this count.",
+    "loading": "Loading bins…",
+    "total": "Total counted: {{total}} {{unit}}",
+    "cancel": "Cancel",
+    "save": "Save the detail",
+    "saved": "Count by bin saved"
   }
 }

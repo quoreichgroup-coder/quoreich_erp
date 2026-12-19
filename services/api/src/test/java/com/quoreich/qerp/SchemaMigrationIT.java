@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "345";
+  private static final String DERNIERE_MIGRATION = "347";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -166,6 +166,10 @@ class SchemaMigrationIT {
   /** V18 — paramétrage comptable : référentiels et comptes de comptabilisation par société. */
   private static final Set<String> TABLES_AJOUTEES =
       Set.of(
+          // V347 — inventaire par emplacement.
+          "inventory_campaign_bin_adjustments", "inventory_campaign_bin_counts",
+          // V346 — types de stock.
+          "item_stock_types", "stock_type_postings",
           // V344 — numéros de série.
           "stock_movement_serials", "stock_serials",
           // V343 — lots et péremption.
@@ -354,6 +358,10 @@ class SchemaMigrationIT {
 
   private static final Set<String> FONCTIONS_AJOUTEES =
       Set.of(
+          // V347 — inventaire par emplacement.
+          "apply_campaign_bin_counts", "inventory_campaign_save_bin_counts",
+          // V346 — types de stock.
+          "apply_stock_movement_types", "change_stock_type", "scrap_restricted_stock",
           // V344 — numéros de série.
           "apply_stock_movement_serials", "serial_equipment_on_receipt",
           // V343 — lots et péremption.
@@ -824,6 +832,10 @@ class SchemaMigrationIT {
 
   private static final Set<String> POLITIQUES_AJOUTEES =
       Set.of(
+          // V347 — inventaire par emplacement.
+          "inventory_campaign_bin_adjustments/Lecture société", "inventory_campaign_bin_counts/Lecture société",
+          // V346 — types de stock.
+          "item_stock_types/Lecture société", "stock_type_postings/Lecture société",
           // V344 — numéros de série.
           "stock_movement_serials/Lecture société", "stock_serials/Lecture société",
           // V343 — lots et péremption.
@@ -1166,6 +1178,10 @@ class SchemaMigrationIT {
   /** V19 — contrôle analytique à la comptabilisation et gardes des imputations. */
   private static final Set<String> DECLENCHEURS_AJOUTES =
       Set.of(
+          // V347 — inventaire par emplacement.
+          "inventory_campaigns/trg_campaign_bin_counts",
+          // V346 — types de stock.
+          "stock_movements/trg_stock_mov_types",
           // V344 — numéros de série.
           "stock_movements/trg_stock_mov_serials",
           // V343 — lots et péremption.

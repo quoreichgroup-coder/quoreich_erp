@@ -22,6 +22,8 @@ export type InventoryCatalogueItem = DatabaseInventoryItem & {
   tracking_mode?: "none" | "batch" | "serial"; shelf_life_days?: number | null;
   /** V344 : créer l'équipement à la réception dans un parc. */
   serial_equipment_on_receipt?: boolean;
+  /** V346 : réceptions d'achat en contrôle qualité. */
+  receive_into_quality?: boolean;
 } & Partial<Record<`${InventoryItemDecimal}_exact`, string | null>>;
 
 const catalogueSelect = ["*", ...catalogueDecimals.map((column) => `${column}_exact:${column}::text`)].join(", ");

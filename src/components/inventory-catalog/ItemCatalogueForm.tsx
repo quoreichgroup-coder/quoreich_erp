@@ -29,6 +29,7 @@ const initialValues = (item: InventoryCatalogueItem | undefined) => ({
   default_warehouse_id: item?.default_warehouse_id ?? "", account_set_id: item?.account_set_id ?? "", status: item?.status ?? "active",
   tracking_mode: item?.tracking_mode ?? "none", shelf_life_days: item?.shelf_life_days ? String(item.shelf_life_days) : "",
   serial_equipment_on_receipt: item?.serial_equipment_on_receipt ? "true" : "false",
+  receive_into_quality: item?.receive_into_quality ? "true" : "false",
 });
 type ItemFields = ReturnType<typeof initialValues>;
 
@@ -86,7 +87,7 @@ export function ItemCatalogueForm({ item, catalogue, warehouses, companyCurrency
     for (const key of changedFields(form, initial) as (keyof ItemFields)[]) {
       if ((key === "code" && !item) || key === "selling_price" || key === "sales_price_currency") continue;
       if (key === "usage_tags") data[key] = text(key).split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
-      else if (key === "serial_equipment_on_receipt") data[key] = form[key] === "true";
+      else if (key === "serial_equipment_on_receipt" || key === "receive_into_quality") data[key] = form[key] === "true";
       else if (isDecimal(key)) {
         data[key] = text(key) ? text(key).replace(",", ".") : ["reorder_level", "max_stock"].includes(key) ? null : 0;
       } else data[key] = optionalFields.includes(key) ? text(key) || null : text(key);
@@ -125,6 +126,8 @@ export function ItemCatalogueForm({ item, catalogue, warehouses, companyCurrency
     {dropdown("procurement_mode", t("procurement"), procurementModes.map((value) => ({ value, label: t(`procurementValue.${value}`) })))}
     {form.item_type === "stock" && dropdown("tracking_mode", t("tracking"), trackingModes.map((value) => ({ value, label: t(`trackingValue.${value}`) })))}
     {form.item_type === "stock" && form.tracking_mode === "batch" && input("shelf_life_days", t("shelfLife"), { inputMode: "numeric" })}
+    {form.item_type === "stock" && dropdown("receive_into_quality", t("qualityOnReceipt"), [
+      { value: "false", label: t("qualityOnReceiptNo") }, { value: "true", label: t("qualityOnReceiptYes") }])}
     {form.item_type === "stock" && form.tracking_mode === "serial" && dropdown("serial_equipment_on_receipt", t("equipmentOnReceipt"), [
       { value: "false", label: t("equipmentOnReceiptNo") }, { value: "true", label: t("equipmentOnReceiptYes") }])}
     {dropdown("series_id", t("series"), choices(catalogue.series, form.series_id), item ? t("none") : t("assignedSeries"))}

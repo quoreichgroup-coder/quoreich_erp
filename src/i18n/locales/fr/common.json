@@ -179,7 +179,10 @@
     "equipmentOnReceipt": "Équipement à la réception",
     "equipmentOnReceiptNo": "Non",
     "equipmentOnReceiptYes": "Oui, à l'entrée dans un parc",
-    "serials": "Numéros de série"
+    "serials": "Numéros de série",
+    "qualityOnReceipt": "Réception en contrôle qualité",
+    "qualityOnReceiptNo": "Non",
+    "qualityOnReceiptYes": "Oui"
   },
   "equipment": {
     "reload": "Recharger la fiche",
@@ -560,5 +563,42 @@
       "in_stock": "En stock",
       "issued": "Sorti"
     }
+  },
+  "inventoryStockTypes": {
+    "title": "Types de stock",
+    "intro": "Seul le stock libre peut sortir (livraison, transfert, ajustement). Les réceptions des articles « réception en contrôle qualité » entrent en contrôle ; un retour fournisseur prend d'abord le stock bloqué, puis le contrôle.",
+    "loading": "Chargement des types de stock…",
+    "empty": "Aucun stock.",
+    "item": "Article",
+    "warehouse": "Dépôt",
+    "change": "Changer le type",
+    "type": {
+      "unrestricted": "Libre",
+      "quality": "Contrôle qualité",
+      "blocked": "Bloqué",
+      "scrapped": "Mis au rebut"
+    },
+    "journal": "Changements de type",
+    "journalEmpty": "Aucun changement de type.",
+    "number": "Numéro",
+    "quantity": "Quantité",
+    "from": "Depuis",
+    "to": "Vers",
+    "reason": "Motif",
+    "dialogTitle": "Changer le type de stock",
+    "available": "Disponible : {{quantity}}",
+    "cancel": "Annuler",
+    "confirm": "Enregistrer",
+    "saved": "Type de stock changé"
+  },
+  "inventoryBinCount": {
+    "open": "Par emplacement",
+    "title": "Comptage par emplacement — {{item}}",
+    "intro": "Saisissez la quantité trouvée dans chaque emplacement ; laissez vide un emplacement sans cet article. Le total devient la quantité comptée ; à la validation, le stock de chaque emplacement est aligné sur ce comptage.",
+    "loading": "Chargement des emplacements…",
+    "total": "Total compté : {{total}} {{unit}}",
+    "cancel": "Annuler",
+    "save": "Enregistrer le détail",
+    "saved": "Comptage par emplacement enregistré"
   }
 }
