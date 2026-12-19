@@ -10,8 +10,10 @@ import { PayrollDeclarations } from "@/components/PayrollDeclarations";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableHeader, TableBody, TableHead, TableRow, TableCell } from "@/components/ui/table";
-import { FileText, Lock, Printer } from "lucide-react";
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from "recharts";
+import { FileText, Lock, Printer, Wallet, CalendarDays, CalendarRange, Building2 } from "lucide-react";
+import { ComposedChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from "recharts";
+import { HrKpiCard, TrendBadge, compactAmount, monthLabel } from "@/components/HrKpi";
+import { percentChange } from "@/lib/payroll-trends";
 import { usePayrollRegister, usePayrollRuns, useTenantFiscalYearStart, useMyHrRoles, type PayrollRegisterRow } from "@/hooks/use-hr-data";
 import { canDo, actionTooltip, maskAmount } from "@/lib/hr-roles";
 import { exportToPDF } from "@/lib/pdf-export";
@@ -70,7 +72,15 @@ export default function HrReporting() {
       cur.runs += 1;
       map.set(key, cur);
     });
-    return Array.from(map.values()).sort((a, b) => a.period.localeCompare(b.period) || (a.currency ?? "").localeCompare(b.currency ?? ""));
+    const rows = Array.from(map.values()).sort((a, b) => a.period.localeCompare(b.period) || (a.currency ?? "").localeCompare(b.currency ?? ""));
+    // Variation du net contre le mois précédent de la même devise (jamais entre deux devises).
+    const lastNet = new Map<string, number>();
+    return rows.map((row) => {
+      const key = row.currency ?? "?";
+      const change = percentChange(row.net, lastNet.get(key));
+      lastNet.set(key, row.net);
+      return { ...row, employerCost: row.gross + row.employerCharges, netChange: change, chartLabel: monthLabel(row.period) };
+    });
   }, [filteredRuns]);
 
   const byDept = useMemo(() => {
@@ -91,6 +101,10 @@ export default function HrReporting() {
 
   const totalGross = sumReportAmounts(monthly.map((row) => ({ currency: row.currency, amount: row.gross })));
   const totalNet = sumReportAmounts(monthly.map((row) => ({ currency: row.currency, amount: row.net })));
+  const totalEmployerCost = sumReportAmounts(monthly.map((row) => ({ currency: row.currency, amount: row.employerCost })));
+  const totalEmployerCharges = sumReportAmounts(monthly.map((row) => ({ currency: row.currency, amount: row.employerCharges })));
+  const lastMonthRow = monthly.filter((row) => row.period === reportTo).at(-1);
+  const amount = (v: number | null) => v === null ? tr("hr:hr_reporting.non_comparable") : maskAmount(perms, v);
   const toDateTotals = postedPayrollToDateTotals(runs, reportTo, fiscalStart.data ?? 1);
   const { fiscalStartPeriod, mtdGross, mtdNet, ytdGross, ytdNet } = {
     fiscalStartPeriod: toDateTotals.yearStart, ...toDateTotals,
@@ -244,15 +258,17 @@ export default function HrReporting() {
           </div>
         )}
 
-        <div className="grid grid-cols-2 lg:grid-cols-4 xl:grid-cols-8 gap-2">
-          <Kpi label={tr("hr:hr_reporting.periodes")} value={fmt(monthly.length)} />
-          <Kpi label={tr("hr:hr_reporting.cycles")} value={fmt(filteredRuns.length)} />
-          <Kpi label={tr("hr:hr_reporting.brut_cumule_reportcurrency", { reportCurrency: reportCurrency })} value={totalGross === null ? "Non comparable" : maskAmount(perms, totalGross)} />
-          <Kpi label={tr("hr:hr_reporting.net_cumule_reportcurrency", { reportCurrency: reportCurrency })} value={totalNet === null ? "Non comparable" : maskAmount(perms, totalNet)} />
-          <Kpi label={tr("hr:hr_reporting.brut_mtd_reportto", { reportTo: reportTo })} value={mtdGross === null ? "Non comparable" : maskAmount(perms, mtdGross)} />
-          <Kpi label={tr("hr:hr_reporting.net_mtd_reportto", { reportTo: reportTo })} value={mtdNet === null ? "Non comparable" : maskAmount(perms, mtdNet)} />
-          <Kpi label={tr("hr:hr_reporting.brut_exercice_fiscalstartperiod_reportto", { fiscalStartPeriod: fiscalStartPeriod, reportTo: reportTo })} value={ytdGross === null ? "Non comparable" : maskAmount(perms, ytdGross)} />
-          <Kpi label={tr("hr:hr_reporting.net_exercice_fiscalstartperiod_reportto", { fiscalStartPeriod: fiscalStartPeriod, reportTo: reportTo })} value={ytdNet === null ? "Non comparable" : maskAmount(perms, ytdNet)} />
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
+          <HrKpiCard testId="hr-report-kpi-periode" icon={CalendarRange} label={tr("hr:hr_reporting.kpi_periode", { from: reportFrom, to: reportTo, currency: reportCurrency })}
+            value={`${tr("hr:hr_reporting.brut")} ${amount(totalGross)}`}
+            hint={`${tr("hr:hr_reporting.net")} ${amount(totalNet)} · ${tr("hr:hr_reporting.kpi_cycles_periodes", { cycles: fmt(filteredRuns.length), periodes: fmt(monthly.length) })}`} />
+          <HrKpiCard testId="hr-report-kpi-mois" icon={CalendarDays} label={tr("hr:hr_reporting.kpi_mois", { month: monthLabel(reportTo) })}
+            value={`${tr("hr:hr_reporting.brut")} ${amount(mtdGross)}`}
+            hint={<span className="inline-flex flex-wrap items-center gap-1">{`${tr("hr:hr_reporting.net")} ${amount(mtdNet)}`}{canViewAmounts && lastMonthRow && <TrendBadge change={lastMonthRow.netChange} />}</span>} />
+          <HrKpiCard testId="hr-report-kpi-exercice" icon={Wallet} label={tr("hr:hr_reporting.kpi_exercice", { from: fiscalStartPeriod, to: reportTo })}
+            value={`${tr("hr:hr_reporting.brut")} ${amount(ytdGross)}`} hint={`${tr("hr:hr_reporting.net")} ${amount(ytdNet)}`} />
+          <HrKpiCard testId="hr-report-kpi-cout" icon={Building2} label={tr("hr:hr_reporting.kpi_cout_employeur")}
+            value={amount(totalEmployerCost)} hint={tr("hr:hr_reporting.kpi_dont_charges", { v: amount(totalEmployerCharges) })} />
         </div>
 
         <Card>
@@ -270,15 +286,16 @@ export default function HrReporting() {
               <p className="h-full flex items-center justify-center text-xs text-muted-foreground">{tr("hr:hr_reporting.devises_mixtes_ou_historiques_inconnus_u")}</p>
             ) : (
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={monthly}>
-                  <CartesianGrid strokeDasharray="3 3" />
-                  <XAxis dataKey="label" tick={{ fontSize: 10 }} />
-                  <YAxis tick={{ fontSize: 10 }} />
+                <ComposedChart data={monthly} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                  <XAxis dataKey="chartLabel" tick={{ fontSize: 10 }} />
+                  <YAxis tick={{ fontSize: 10 }} tickFormatter={compactAmount} width={48} />
                   <Tooltip formatter={(v: number) => fmt(v)} />
                   <Legend wrapperStyle={{ fontSize: 10 }} />
-                  <Bar dataKey="gross" name="Brut" fill="hsl(var(--chart-1))" />
-                  <Bar dataKey="net" name="Net" fill="hsl(var(--chart-2))" />
-                </BarChart>
+                  <Bar isAnimationActive={false} dataKey="gross" name={tr("hr:hr_reporting.brut")} fill="hsl(var(--chart-1))" radius={[3, 3, 0, 0]} maxBarSize={36} />
+                  <Bar isAnimationActive={false} dataKey="net" name={tr("hr:hr_reporting.net")} fill="hsl(var(--chart-4))" radius={[3, 3, 0, 0]} maxBarSize={36} />
+                  <Line type="monotone" isAnimationActive={false} dataKey="employerCost" name={tr("hr:hr_reporting.cout_employeur")} stroke="hsl(var(--chart-2))" strokeWidth={2} dot={{ r: 3 }} />
+                </ComposedChart>
               </ResponsiveContainer>
             )}
           </CardContent>
@@ -287,13 +304,15 @@ export default function HrReporting() {
         <Card>
           <CardHeader className="py-2"><CardTitle className="text-xs">{tr("hr:hr_reporting.registre_par_periode_et_devise")}</CardTitle></CardHeader>
           <CardContent>
-            <Table aria-label={tr("hr:hr_reporting.cycles_comptabilises_par_periode_et_devi")} mobileColumns={[{ label: tr("hr:hr_reporting.periode"), kind: "primary" }, { label: tr("hr:hr_reporting.devise") }, { label: tr("hr:hr_reporting.cycles") }, { label: tr("hr:hr_reporting.brut") }, { label: tr("hr:hr_reporting.net") }]}>
+            <Table aria-label={tr("hr:hr_reporting.cycles_comptabilises_par_periode_et_devi")} mobileColumns={[{ label: tr("hr:hr_reporting.periode"), kind: "primary" }, { label: tr("hr:hr_reporting.devise") }, { label: tr("hr:hr_reporting.cycles") }, { label: tr("hr:hr_reporting.brut") }, { label: tr("hr:hr_reporting.net") }, { label: tr("hr:hr_reporting.charges_employeur") }, { label: tr("hr:hr_reporting.variation_net") }]}>
               <TableHeader><TableRow>
                 <TableHead className="h-auto text-[11px]">{tr("hr:hr_reporting.periode")}</TableHead>
                 <TableHead className="h-auto text-[11px]">{tr("hr:hr_reporting.devise")}</TableHead>
                 <TableHead className="h-auto text-[11px] text-right">{tr("hr:hr_reporting.cycles")}</TableHead>
                 <TableHead className="h-auto text-[11px] text-right">{tr("hr:hr_reporting.brut")}</TableHead>
                 <TableHead className="h-auto text-[11px] text-right">{tr("hr:hr_reporting.net")}</TableHead>
+                <TableHead className="h-auto text-[11px] text-right">{tr("hr:hr_reporting.charges_employeur")}</TableHead>
+                <TableHead className="h-auto text-[11px] text-right">{tr("hr:hr_reporting.variation_net")}</TableHead>
               </TableRow></TableHeader>
               <TableBody>
                 {monthly.map((row) => <TableRow key={row.label}>
@@ -302,8 +321,10 @@ export default function HrReporting() {
                   <TableCell className="text-xs text-right">{row.runs}</TableCell>
                   <TableCell className="text-xs text-right font-mono">{maskAmount(perms, row.gross)}</TableCell>
                   <TableCell className="text-xs text-right font-mono">{maskAmount(perms, row.net)}</TableCell>
+                  <TableCell className="text-xs text-right font-mono">{maskAmount(perms, row.employerCharges)}</TableCell>
+                  <TableCell className="text-xs text-right">{canViewAmounts && row.netChange != null ? <TrendBadge change={row.netChange} /> : "—"}</TableCell>
                 </TableRow>)}
-                {monthly.length === 0 && <TableRow><TableCell colSpan={5} className="py-5 text-center text-xs text-muted-foreground">{tr("hr:hr_reporting.aucun_cycle_comptabilise")}</TableCell></TableRow>}
+                {monthly.length === 0 && <TableRow><TableCell colSpan={7} className="py-5 text-center text-xs text-muted-foreground">{tr("hr:hr_reporting.aucun_cycle_comptabilise")}</TableCell></TableRow>}
               </TableBody>
             </Table>
           </CardContent>
@@ -349,13 +370,3 @@ export default function HrReporting() {
   );
 }
 
-function Kpi({ label, value }: { label: string; value: string }) {
-  return (
-    <Card>
-      <CardContent className="py-3">
-        <div className="text-[10px] uppercase tracking-wider text-muted-foreground">{label}</div>
-        <div className="text-lg font-semibold mt-1">{value}</div>
-      </CardContent>
-    </Card>
-  );
-}
