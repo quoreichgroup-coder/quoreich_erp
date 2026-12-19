@@ -21,12 +21,14 @@ describe("libellés du grand livre", () => {
   });
 
   it("couvre chaque origine que journal_for_source affecte à un journal", () => {
-    // La dernière définition de journal_for_source fait foi : toute origine qu'elle nomme doit avoir un libellé.
+    // La dernière définition de journal_for_source(_source) fait foi : toute origine qu'elle nomme doit avoir un libellé.
+    // V366 ajoute journal_for_source(_tenant, _source), qui lit les règles de la société puis retombe sur celle-ci.
+    const signature = "FUNCTION public.journal_for_source(_source text)";
     const dir = join(process.cwd(), "services/api/src/main/resources/db/migration");
     const files = readdirSync(dir).filter((f) => /^V\d+__.*\.sql$/.test(f))
       .sort((a, b) => Number(a.match(/^V(\d+)/)![1]) - Number(b.match(/^V(\d+)/)![1]));
-    const last = files.map((f) => readFileSync(join(dir, f), "utf8")).filter((s) => s.includes("FUNCTION public.journal_for_source")).at(-1)!;
-    const body = last.slice(last.indexOf("FUNCTION public.journal_for_source"));
+    const last = files.map((f) => readFileSync(join(dir, f), "utf8")).filter((s) => s.includes(signature)).at(-1)!;
+    const body = last.slice(last.indexOf(signature));
     const codes = [...body.slice(0, body.indexOf("END")).matchAll(/WHEN '([a-z_]+)'/g)].map((m) => m[1]);
     expect(codes.length).toBeGreaterThan(10);
     expect(codes.filter((c) => !ENTRY_SOURCES[c])).toEqual([]);
