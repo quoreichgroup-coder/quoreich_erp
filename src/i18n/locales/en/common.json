@@ -600,5 +600,28 @@
     "cancel": "Cancel",
     "save": "Save the detail",
     "saved": "Count by bin saved"
+  },
+  "inventoryItemUnits": {
+    "title": "Alternative units",
+    "edit": "Edit units",
+    "intro": "Stock is kept in {{base}} (base unit). An alternative unit can be entered on purchases, sales or stock documents; the quantity is converted to {{base}} and the factor is frozen on the document.",
+    "noBase": "Choose the item's base unit first (Edit button on the item sheet).",
+    "none": "No alternative unit.",
+    "unit": "Unit",
+    "factor": "Conversion",
+    "uses": "Proposed for",
+    "inactive": "inactive",
+    "purchaseDefault": "Purchase unit",
+    "salesDefault": "Sales unit",
+    "choose": "Choose…",
+    "numerator": "Quantity of {{base}}",
+    "denominator": "For (number of units)",
+    "active": "Active",
+    "remove": "Remove",
+    "perUnit": "{{value}} {{base}} per unit",
+    "add": "Add a unit",
+    "cancel": "Cancel",
+    "save": "Save units",
+    "saved": "Alternative units saved"
   }
 }

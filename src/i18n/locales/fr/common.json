@@ -600,5 +600,28 @@
     "cancel": "Annuler",
     "save": "Enregistrer le détail",
     "saved": "Comptage par emplacement enregistré"
+  },
+  "inventoryItemUnits": {
+    "title": "Unités alternatives",
+    "edit": "Modifier les unités",
+    "intro": "Le stock est tenu en {{base}} (unité de base). Une unité alternative se saisit à l'achat, à la vente ou sur les pièces de stock ; la quantité est convertie en {{base}} et le facteur est figé sur la pièce.",
+    "noBase": "Choisissez d'abord l'unité de base de l'article (bouton Modifier de la fiche).",
+    "none": "Aucune unité alternative.",
+    "unit": "Unité",
+    "factor": "Conversion",
+    "uses": "Proposée à",
+    "inactive": "inactive",
+    "purchaseDefault": "Unité d'achat",
+    "salesDefault": "Unité de vente",
+    "choose": "Choisir…",
+    "numerator": "Quantité de {{base}}",
+    "denominator": "Pour (nombre d'unités)",
+    "active": "Active",
+    "remove": "Retirer",
+    "perUnit": "{{value}} {{base}} par unité",
+    "add": "Ajouter une unité",
+    "cancel": "Annuler",
+    "save": "Enregistrer les unités",
+    "saved": "Unités alternatives enregistrées"
   }
 }

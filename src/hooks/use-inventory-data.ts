@@ -203,11 +203,17 @@ const STOCK_KEYS = [...INVENTORY_QUERY_KEYS, "journal-entries", "gl-batches"];
 export function useCreateStockAdjustment() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (input: { item_id: string; warehouse_id: string | null; quantity: number; unit_cost: number; date: string; reason: string }) => {
-      const { error } = await invRpc("create_stock_adjustment", {
-        _item_id: input.item_id, _warehouse_id: input.warehouse_id, _quantity: input.quantity, _unit_cost: input.unit_cost,
-        _movement_date: input.date, _reason: input.reason,
-      });
+    mutationFn: async (input: { item_id: string; warehouse_id: string | null; quantity: number; unit_cost: number; date: string; reason: string; unit_id?: string }) => {
+      // Saisie dans une unité alternative (V348) : la base convertit et fige l'unité saisie sur le mouvement.
+      const { error } = input.unit_id
+        ? await invRpc("create_stock_adjustment_in_unit", {
+          _item_id: input.item_id, _warehouse_id: input.warehouse_id, _quantity: input.quantity, _unit_id: input.unit_id,
+          _unit_cost: input.unit_cost, _movement_date: input.date, _reason: input.reason,
+        })
+        : await invRpc("create_stock_adjustment", {
+          _item_id: input.item_id, _warehouse_id: input.warehouse_id, _quantity: input.quantity, _unit_cost: input.unit_cost,
+          _movement_date: input.date, _reason: input.reason,
+        });
       if (error) throw error;
     },
     onSuccess: () => {
@@ -221,10 +227,14 @@ export function useCreateStockAdjustment() {
 export function useTransferStock() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (input: { item_id: string; from_wh: string; to_wh: string; qty: number; notes?: string }) => {
-      const { error } = await invRpc("transfer_stock", {
-        _item_id: input.item_id, _from_wh: input.from_wh, _to_wh: input.to_wh, _qty: input.qty, _notes: input.notes ?? null,
-      } as never);
+    mutationFn: async (input: { item_id: string; from_wh: string; to_wh: string; qty: number; notes?: string; unit_id?: string }) => {
+      const { error } = input.unit_id
+        ? await invRpc("transfer_stock_in_unit", {
+          _item_id: input.item_id, _from_wh: input.from_wh, _to_wh: input.to_wh, _qty: input.qty, _unit_id: input.unit_id, _notes: input.notes ?? null,
+        })
+        : await invRpc("transfer_stock", {
+          _item_id: input.item_id, _from_wh: input.from_wh, _to_wh: input.to_wh, _qty: input.qty, _notes: input.notes ?? null,
+        } as never);
       if (error) throw error;
     },
     onSuccess: () => {

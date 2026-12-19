@@ -54,4 +54,12 @@ public class StockTypesController {
     return sql.call("change_stock_type", args("_item", b.get("item_id"), "_warehouse", b.get("warehouse_id"),
         "_quantity", b.get("quantity"), "_from", b.get("from_type"), "_to", b.get("to_type"), "_reason", b.get("reason")));
   }
+
+  /** Unités alternatives d'un article (V348) avec le code de l'unité. */
+  @GetMapping("/item-units")
+  public JsonNode itemUnits(@org.springframework.web.bind.annotation.RequestParam java.util.UUID itemId) {
+    return sql.list("SELECT u.*, u.numerator::text AS numerator, u.denominator::text AS denominator,"
+        + " (SELECT to_jsonb(x) FROM (SELECT code, name, precision FROM public.inventory_units WHERE id = u.unit_id) x) AS unit"
+        + " FROM public.item_units u WHERE u.item_id = ?::uuid ORDER BY u.numerator / u.denominator", itemId.toString());
+  }
 }

@@ -498,3 +498,14 @@ permet) ; la projection de réapprovisionnement compte encore le stock restreint
 **STK-LOT est terminé** (étapes 1 à 4). Parcours sur site 120 à 126 : 9/9 le 19/12/2026. Restent hors lot :
 choix du lot / numéro / emplacement sur les écrans de réception et de livraison, durée de vie résiduelle minimale par
 client, rattachement du stock restreint à un lot ou un emplacement, conversions d'unités (STK-UOM).
+
+### État de STK-UOM — unités alternatives (19/12/2026), livré sur `module/stocks-recette`, non déployé
+
+| Élément | Preuve |
+|---|---|
+| V348 (jumeau `20261219180000`) : `item_units` (1 unité = numérateur / dénominateur unités de base, unité d'achat et de vente proposées, une seule de chaque par article), `item_units_save` (droit `inventory.manage_catalog`), `item_unit_to_base` (conversion exacte, refus `QG056` sinon), ajustement et transfert saisis dans une unité alternative (`create_stock_adjustment_in_unit`, `transfer_stock_in_unit` : coût ramené à l'unité de base, unité et quantité saisies figées sur le mouvement `entry_unit_id` / `entry_quantity`) | `UnitesAlternativesIT` 1/1 ; non-régression stocks 49/49 |
+| Écrans : « Unités alternatives » dans la fiche article, « Unité de saisie » dans l'ajustement et le transfert | parcours sur site `128-unites-alternatives` ; 120 à 128 : 10/10 sur une copie des données réelles |
+
+Pas fait par Stocks : saisie en unité alternative sur les lignes d'achat et de vente (tables d'Achats et de Ventes, PR #53
+ouverte) — contrat dans `QERP-audits/FRONTIERES-MODULES.md` §9. Affichage de l'unité saisie dans la liste des mouvements,
+comptage d'inventaire en unité alternative : non faits.
