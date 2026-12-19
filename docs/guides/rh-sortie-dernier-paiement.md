@@ -1,11 +1,11 @@
 # Sortie du salarié : recette du dernier paiement
 
-Ce guide décrit le parcours technique existant. Il ne calcule pas de droits légaux et ne constitue pas un solde de tout compte juridiquement validé. Les règles, indemnités, congés non pris et documents de sortie doivent être déterminés et validés par les personnes habilitées.
+Ce guide décrit le parcours technique existant. Le logiciel applique les règles saisies par la société ; il ne contient aucun barème légal et ne constitue pas un solde de tout compte juridiquement validé. Les règles, indemnités, congés non pris et documents de sortie doivent être déterminés et validés par les personnes habilitées.
 
 ## Préparer les données
 
 - Dans Paramètres RH → Référentiels et mouvements, configurer le type de départ, le motif et les statuts autorisés. Le formulaire individuel affiche ces libellés ; aucune valeur de statut n'est imposée par le client.
-- Contrôler les demandes de congé et leurs soldes. Une indemnité de congés non pris n'est pas créée automatiquement par ce parcours ; ne pas confondre un congé pris approuvé avec un paiement de droits restants.
+- Contrôler les demandes de congé et leurs soldes. Depuis V326, le panneau **Solde de tout compte** du cycle calcule l'indemnité de congés non pris et l'indemnité de départ à partir des règles de sortie validées de la société (Paramètres RH → Sortie des salariés, [guide §8](guide-utilisateur-rh-paie.md)). Ne pas confondre un congé pris approuvé avec un paiement de droits restants.
 - Configurer les rubriques applicables (prime, retenue, remboursement) et leur imputation comptable. Réutiliser celles déjà validées. Les exemples chiffrés ci-dessous sont exclusivement synthétiques.
 
 ## Parcours

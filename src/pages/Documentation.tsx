@@ -842,7 +842,8 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
         </DocSub>
         <DocSub id="rh-parametres" title={"14.2 Paramétrer la société"}>
           <ul className="list-disc list-inside text-muted-foreground space-y-1 ml-2">
-            <li>Référentiels et mouvements : types de contrat, services, postes, catégories, types et motifs de mouvement.</li>
+            <li>Avant de commencer : identité et logo de la société dans Paramètres → Société (PNG ou JPEG, 290 Ko au plus) ; le logo s'imprime sur les bulletins.</li>
+            <li>Référentiels et mouvements : types de contrat, services, postes, catégories, types et motifs de mouvement, dans un seul tableau filtrable (« Modifier », « Désactiver » ; le code ne change pas après création).</li>
             <li>Règles de paie : pays, devise, cotisations et plafonds, tranches d'impôt, prorata, date d'effet, source ; puis « Confirmer les barèmes » par une autre personne.</li>
             <li>Rubriques : gains, retenues, charges employeur ; montant fixe, % d'une base, quantité × taux, barème ou formule (bouton « Tester la formule »).</li>
             <li>Comptabilisation : comptes de salaires, charges, rémunérations dues, organismes sociaux, impôt. Un compte manquant bloque la comptabilisation.</li>
@@ -850,7 +851,7 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
           </ul>
         </DocSub>
         <DocSub id="rh-salaries" title={"14.3 Salariés et mouvements"}>
-          <p className="text-muted-foreground">Créez le salarié (contrat, service, poste, devise, salaire, mode de règlement) ou importez un fichier : l'import est simulé et les erreurs sont listées avant confirmation. Tout changement (salaire, poste, suspension, départ) passe par un mouvement daté, soumis puis approuvé par une autre personne. La paie d'un mois utilise l'état valable ce mois-là.</p>
+          <p className="text-muted-foreground">Créez le salarié (contrat, service, poste, devise, salaire, mode de règlement) ou importez un fichier : l'import est simulé et les erreurs sont listées avant confirmation. Tout changement (salaire, poste, suspension, départ) passe par un mouvement daté, soumis puis approuvé par une autre personne. La paie d'un mois utilise l'état valable ce mois-là. Le bouton « Détails » ouvre la fiche complète en lecture seule ; la liste se recherche et s'affiche par pages de 15.</p>
         </DocSub>
         <DocSub id="rh-conges" title={"14.4 Congés et absences"}>
           <ul className="list-disc list-inside text-muted-foreground space-y-1 ml-2">
@@ -864,6 +865,7 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
           <ul className="list-disc list-inside text-muted-foreground space-y-1 ml-2">
             <li>Nouveau cycle (période, date de paie), puis reprise des temps et saisie des variables du mois ; chaque variable est approuvée par une autre personne.</li>
             <li>« Générer les lignes » calcule chaque salarié actif ; contrôlez les lignes, le bulletin PDF et l'aperçu de l'écriture (débit = crédit).</li>
+            <li>Le bulletin PDF porte le logo de la société, le mode de règlement du salarié, une référence BUL-période-matricule-cycle et la pagination X / Y.</li>
             <li>Le précontrôle est obligatoire ; il bloque si une donnée a changé depuis le calcul.</li>
             <li>Approbation par une autre personne, puis comptabilisation au journal de paie. Une erreur se corrige par contrepassation ou par un cycle de régularisation.</li>
           </ul>
