@@ -1,7 +1,7 @@
 import { GlOpeningImport } from "@/components/GlOpeningImport";
+import { GlJournalSettings } from "@/components/GlJournalSettings";
 import { GlTransferModulePanel } from "@/components/GlTransferPanel";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { Table } from "@/components/ui/table";
 import { PageHeader } from "@/components/PageHeader";
 import { useEffect, useState } from "react";
 import { useSearchParams, Link } from "react-router-dom";
@@ -98,48 +98,6 @@ function ControlsSettings() {
   );
 }
 
-function JournalsAndNumbering() {
-  const { data: tenantId } = useTenantId();
-  const q = useQuery({
-    queryKey: ["gl-journals-numbering", tenantId],
-    enabled: Boolean(tenantId),
-    queryFn: async () => {
-      const [j, c] = await Promise.all([
-        isApiEnabled() ? apiGet<any>("/api/v1/gl/journals").then((r) => ({ data: r.journals, error: null })) : db.from("accounting_journals").select("code, label, sort_order").order("sort_order"),
-        isApiEnabled() ? apiGet<any>("/api/v1/gl/journals").then((r) => ({ data: r.counters, error: null })) : db.from("journal_piece_counters").select("journal_code, year, last_value").eq("tenant_id", tenantId).order("year", { ascending: false }),
-      ]);
-      if (j.error) throw j.error;
-      if (c.error) throw c.error;
-      return { journals: (j.data ?? []) as { code: string; label: string }[], counters: (c.data ?? []) as { journal_code: string; year: number; last_value: number }[] };
-    },
-  });
-  if (q.isLoading) return <div className="p-6"><Loader2 className="w-4 h-4 animate-spin" /></div>;
-  if (q.isError) return <p className="text-xs text-destructive" role="alert">{(q.error as Error).message}</p>;
-  const year = new Date().getFullYear();
-  return (
-    <section className="bg-card border border-border rounded-lg max-w-3xl" data-testid="gl-journals">
-      <div className="p-3 border-b border-border">
-        <h3 className="text-sm font-semibold">Journaux et numérotation des pièces</h3>
-        <p className="text-xs text-muted-foreground">Journaux auxiliaires SYSCOHADA. Chaque écriture reçoit son journal d'après son origine et un numéro de pièce continu par journal et par année (format JOURNAL-AAAA-NNNNNN), attribué par la base : il ne se saisit pas.</p>
-      </div>
-      <Table aria-label="Journaux et numérotation des pièces" className="w-full text-xs">
-        <thead><tr className="bg-muted/30 text-muted-foreground"><th className="px-3 py-2 text-left">Code</th><th className="text-left">Journal</th><th className="text-right">Dernière pièce {year}</th><th className="text-left pl-3">Prochaine pièce</th></tr></thead>
-        <tbody>
-          {q.data!.journals.map((j) => {
-            const c = q.data!.counters.find((x) => x.journal_code === j.code && x.year === year);
-            const next = (c?.last_value ?? 0) + 1;
-            return (
-              <tr key={j.code} className="border-t border-border/50"><td className="px-3 py-2 font-mono">{j.code}</td><td>{j.label}</td>
-                <td className="text-right tabular-nums">{c ? `${j.code}-${year}-${String(c.last_value).padStart(6, "0")}` : "—"}</td>
-                <td className="pl-3 font-mono">{`${j.code}-${year}-${String(next).padStart(6, "0")}`}</td></tr>
-            );
-          })}
-        </tbody>
-      </Table>
-    </section>
-  );
-}
-
 function Currency() {
   const { data: tenantId } = useTenantId();
   const q = useQuery({
@@ -183,7 +141,7 @@ export default function GLSettings() {
       </TabsList>
       <TabsContent value="posting">{activeTab === "posting" && <div className="flex flex-col gap-4"><ModulePostingSettings kinds={["customer", "supplier", "item"]} lock /><GlTransferModulePanel /></div>}</TabsContent>
       <TabsContent value="controls">{activeTab === "controls" && <ControlsSettings />}</TabsContent>
-      <TabsContent value="journals">{activeTab === "journals" && <JournalsAndNumbering />}</TabsContent>
+      <TabsContent value="journals">{activeTab === "journals" && <GlJournalSettings />}</TabsContent>
       <TabsContent value="opening">{activeTab === "opening" && <GlOpeningImport />}</TabsContent>
       <TabsContent value="fiscal">{activeTab === "fiscal" && <div className="max-w-5xl"><FiscalCalendarPanel /></div>}</TabsContent>
       <TabsContent value="currency">{activeTab === "currency" && <Currency />}</TabsContent>

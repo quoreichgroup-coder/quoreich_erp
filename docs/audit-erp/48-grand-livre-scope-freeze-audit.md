@@ -157,7 +157,7 @@ Plage de migrations demandée : **V360–V369** (jumeaux à partir de `202612211
 - Lot GL-3 (P0) : G-06 import d'écritures / soldes d'ouverture sur le modèle de l'import du plan. **Réalisé, voir §11.**
 - Lot GL-4 (P0) : G-05 lettrage manuel / partiel / délettrage tracé. **Réalisé, voir §12.**
 - Lot GL-5 (P0) : G-09 cockpit de clôture mensuelle sur les contrôles existants ; G-08 selon D2. Réalisé, voir §13.
-- Lot GL-6 (P0/P1) : G-07 abonnements et extourne ; G-10 journaux paramétrables ; G-11 statut de lot. G-07 réalisé, voir §14 ; G-10 et G-11 à suivre.
+- Lot GL-6 (P0/P1) : G-07 abonnements et extourne ; G-10 journaux paramétrables ; G-11 statut de lot. G-07 réalisé (§14), G-10 réalisé et G-11 décidé par défaut (§15).
 - Lot GL-7 (P0) : G-12 forage et exports des états ; G-14 traduction des 7 écrans GL.
 - G-13 (TVA) : selon D6.
 
@@ -301,3 +301,31 @@ modèles invalides et exécution forgée refusés ; approbation respectée et ex
 `LedgerApiIT.abonnements` ; Vitest `gl-recurring` (4) et `GlRecurring` (4).
 Limite : la génération se lance depuis l'écran (pas de planificateur) ; un planificateur sur site, sur le modèle de
 `AiScheduler`, est possible si le propriétaire le demande.
+
+## 15. Lot GL-6, seconde partie : journaux paramétrables (G-10) et cycle de vie des lots (G-11) (19/12/2026)
+
+Migration **V366** `grand_livre_journaux_parametrables` + jumelle `20261222160000_…` (non déployée).
+
+| Élément | Choix | Réutilisé |
+|---|---|---|
+| Journaux | `tenant_journals` : journaux propres à la société (code 2 à 6 caractères distinct des journaux de référence, libellé, nature ventes / achats / banque / caisse / paie / OD, actif) ; un journal utilisé se désactive, il ne se supprime ni ne se renomme ; un journal vers lequel une origine est orientée ne se désactive pas (QG048) | journaux de référence V38 inchangés |
+| Orientation | `gl_journal_source_rules` origine → journal, par société ; `journal_for_source(société, origine)` = règle (journal actif) sinon la correspondance de référence ; sans règle, rien ne change | `journal_for_source(origine)` V219, `assign_journal_batch` V165 |
+| Numérotation et lots | inchangées : chaque journal a sa suite `CODE-AAAA-NNNNNN` et ses lots `LOT-CODE-AAAA-MM` | `next_piece_number`, `period_batch`, transfert V162 |
+| Intégrité | les clés étrangères vers `accounting_journals` (écritures, lots, compteurs) sont remplacées par `check_company_journal_code` (journal de référence ou de la société) | |
+| Lecture | vues `company_journals` (référence + société) et `gl_journal_source_map` (origine, module, journal de référence, règle) ; `journal_batch_summary` prend le libellé du journal de la société | |
+| Droit | `accounting.chart_admin` réutilisé (structure comptable) : aucun code ajouté au catalogue | V62 |
+
+Écran : Grand livre → Paramètres → « Journaux et numérotation » (`GlJournalSettings`) : journaux avec dernière et
+prochaine pièce, « Nouveau journal », désactivation, et tableau « Journal de chaque origine » (liste lue dans la base).
+API : `GET /api/v1/gl/journals` (référence + société), `GET/POST /api/v1/gl/company-journals`, `PUT …/{id}`,
+`GET /api/v1/gl/journal-sources`, `PUT /api/v1/gl/journal-sources/{source}` (`journal_code` vide = règle retirée).
+Preuves : `JournauxParametrablesIT` (4 : orientation et numérotation propre, retour à la référence ; refus QG048 ;
+journal utilisé non supprimable ; lecteur refusé), `LedgerApiIT.journauxParametrables`, Vitest `GlJournalSettings` (4).
+
+**G-11, décidé par défaut (à confirmer par le propriétaire) : pas de cycle de vie propre aux lots.** Dans Sage 300, un
+lot passe « ouvert → prêt à reporter → reporté » parce que le report en grand livre est différé. Dans QUOREICH, ces
+étapes existent déjà, écriture par écriture, et un statut de lot les dupliquerait : approbation et séparation des tâches
+des écritures manuelles (V361), report différé des modules par transfert à la demande (V162), état ouvert / clôturé du
+lot par le verrou de période et sa porte de clôture (V364). L'import de lots est couvert par la reprise des soldes
+(V362) et les abonnements (V365). Si le propriétaire veut un statut de lot visible, il se calculera depuis ces sources
+(vue), sans nouvelle table.

@@ -39,6 +39,7 @@ public class LedgerController {
       "reconcilable", "analytic_policy", "default_tax_code_id", "currency_mode", "custom_attributes", "chart_id");
   static final Set<String> CONTROL_SETTINGS = Set.of("large_entry_threshold", "duplicate_window_days", "backdating_days", "subledger_tolerance",
       "disabled_checks", "manual_approval", "manual_approval_threshold", "close_checklist_blocking", "updated_at");
+  static final Set<String> TENANT_JOURNAL = Set.of("code", "label", "kind", "active", "sort_order");
   static final Set<String> RECURRING = Set.of("code", "description", "frequency", "day_of_month", "start_date", "end_date", "auto_reverse",
       "lines", "active");
   static final Set<String> DOCUMENT_SETTINGS = Set.of("show_signatures", "entry_signatures", "report_signatures", "report_note", "updated_at");
@@ -444,9 +445,49 @@ public class LedgerController {
   @Operation(operationId = "listAccountingJournals", summary = "Journaux et compteurs de pièces de la société")
   public JsonNode journals() {
     ObjectNode out = JSON.createObjectNode();
-    out.set("journals", sql.list("SELECT code, label, sort_order FROM public.accounting_journals ORDER BY sort_order"));
+    out.set("journals", sql.list("SELECT code, label, kind, sort_order, is_reference, active FROM public.company_journals ORDER BY sort_order, code"));
     out.set("counters", sql.list("SELECT journal_code, year, last_value FROM public.journal_piece_counters ORDER BY year DESC"));
     return out;
+  }
+
+  @GetMapping("/company-journals")
+  @Operation(operationId = "listTenantJournals", summary = "Journaux propres à la société (V366)")
+  public JsonNode tenantJournals() {
+    return sql.list("SELECT * FROM public.tenant_journals ORDER BY sort_order, code");
+  }
+
+  @PostMapping("/company-journals")
+  @ResponseStatus(HttpStatus.CREATED)
+  @Operation(operationId = "createTenantJournal", summary = "Créer un journal de la société (droit accounting.chart_admin)")
+  public JsonNode createTenantJournal(@RequestBody Map<String, Object> body) {
+    return sql.insert("tenant_journals", body, TENANT_JOURNAL, Map.of("created_by", "auth.uid()"));
+  }
+
+  @PutMapping("/company-journals/{id}")
+  @Operation(operationId = "updateTenantJournal", summary = "Modifier ou désactiver un journal de la société")
+  public JsonNode updateTenantJournal(@PathVariable UUID id, @RequestBody Map<String, Object> body) {
+    return sql.update("tenant_journals", id, body, TENANT_JOURNAL);
+  }
+
+  @GetMapping("/journal-sources")
+  @Operation(operationId = "listJournalSources", summary = "Origines d'écriture, journal de référence et règle de la société")
+  public JsonNode journalSources() {
+    return sql.list("SELECT * FROM public.gl_journal_source_map ORDER BY sort_order, source");
+  }
+
+  @PutMapping("/journal-sources/{source}")
+  @Operation(operationId = "setJournalSourceRule", summary = "Orienter une origine vers un journal ; journal vide = règle retirée")
+  public JsonNode setJournalSourceRule(@PathVariable String source, @RequestBody Map<String, Object> body) {
+    Object journal = body.get("journal_code");
+    if (journal == null || journal.toString().isBlank()) {
+      sql.deleteWhereAny("gl_journal_source_rules", "source = ?", source);
+      return JSON.createObjectNode().put("source", source);
+    }
+    Map<String, Object> row = new LinkedHashMap<>();
+    row.put("source", source);
+    row.put("journal_code", journal.toString());
+    return sql.upsertWith("gl_journal_source_rules", row, Set.of("source", "journal_code"), List.of("tenant_id", "source"),
+        Map.of("created_by", "auth.uid()"));
   }
 
   @GetMapping("/audit-logs")

@@ -195,6 +195,22 @@ class LedgerApiIT {
         + "{\"account_id\":\"" + banque + "\",\"debit\":0,\"credit\":40}]}", 422);
   }
 
+  @Test
+  @DisplayName("journaux de la société : création, règle d'origine posée puis retirée, refus QG048")
+  void journauxParametrables() throws Exception {
+    JsonNode journal = envoyer("/api/v1/gl/company-journals", "{\"code\":\"APIJ\",\"label\":\"Journal API\",\"kind\":\"misc\"}", 201);
+    assertThat(journal.get("active").asBoolean()).isTrue();
+    assertThat(lire("/api/v1/gl/journals").get("journals").findValuesAsString("code")).contains("APIJ", "VT");
+    mvc.perform(MockMvcRequestBuilders.put("/api/v1/gl/journal-sources/reclassification").with(as(ADMIN))
+        .contentType(MediaType.APPLICATION_JSON).content("{\"journal_code\":\"APIJ\"}")).andExpect(status().isOk());
+    assertThat(lire("/api/v1/gl/journal-sources").findValuesAsString("rule_journal")).contains("APIJ");
+    mvc.perform(MockMvcRequestBuilders.put("/api/v1/gl/journal-sources/reclassification").with(as(ADMIN))
+        .contentType(MediaType.APPLICATION_JSON).content("{\"journal_code\":\"\"}")).andExpect(status().isOk());
+    assertThat(lire("/api/v1/gl/journal-sources").findValuesAsString("rule_journal")).doesNotContain("APIJ");
+    JsonNode refus = envoyer("/api/v1/gl/company-journals", "{\"code\":\"VT\",\"label\":\"Ventes bis\",\"kind\":\"sales\"}", 422);
+    assertThat(refus.get("code").asString()).isEqualTo("QG048");
+  }
+
   private JsonNode lire(String path) throws Exception {
     return json.readTree(mvc.perform(MockMvcRequestBuilders.get(path).with(as(ADMIN))).andExpect(status().isOk())
         .andReturn().getResponse().getContentAsString());
