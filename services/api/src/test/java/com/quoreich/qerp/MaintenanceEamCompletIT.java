@@ -332,6 +332,47 @@ class MaintenanceEamCompletIT {
         .put("expected_version", current.path("version").asInt())));
   }
 
+  @Test
+  @DisplayName("V351 : un compte de maintenance remplacé dans le plan est suivi par le paramétrage")
+  void compteRemplaceSuiviParLeParametrage() throws Exception {
+    String labour = uuid(), absorption = uuid(), parts = uuid();
+    execute("INSERT INTO gl_accounts(id,tenant_id,code,name,account_type) VALUES ('" + labour + "','" + tenant
+        + "','6242','Main-d''œuvre de maintenance','expense'),('" + absorption + "','" + tenant
+        + "','7812','Transfert de charges de maintenance','revenue'),('" + parts + "','" + tenant
+        + "','6243','Pièces de maintenance','expense')");
+    JsonNode settings = rpc(planner, "read_setup", scope()).path("settings");
+    settings = rpc(planner, "save_settings", request().put("post_labour_cost", true).put("labour_expense_account_id", labour)
+        .put("labour_absorption_account_id", absorption).put("parts_consumption_account_id", parts)
+        .put("expected_version", settings.path("version").asInt())).path("settings");
+    int version = settings.path("version").asInt();
+
+    String newLabour = replaceAccount(labour, "6244", "Main-d''œuvre d''entretien");
+    String newParts = replaceAccount(parts, "6245", "Pièces d''entretien");
+
+    settings = rpc(planner, "read_setup", scope()).path("settings");
+    assertThat(settings.path("labour_expense_account_id").asString()).isEqualTo(newLabour);
+    assertThat(settings.path("parts_consumption_account_id").asString()).isEqualTo(newParts);
+    assertThat(settings.path("labour_absorption_account_id").asString()).isEqualTo(absorption);
+    assertThat(settings.path("version").asInt()).isEqualTo(version + 2);
+    assertThat(observe("SELECT count(*) FROM eam_events WHERE tenant_id='" + tenant + "' AND action='account_replaced'"))
+        .isEqualTo("2");
+  }
+
+  private String replaceAccount(String account, String code, String name) throws Exception {
+    try (Connection c = connection(planner);
+         var s = c.prepareStatement("SELECT replace_gl_account(?::uuid, ?, ?, 'expense')::text")) {
+      s.setString(1, account);
+      s.setString(2, code);
+      s.setString(3, name.replace("''", "'"));
+      try (var r = s.executeQuery()) {
+        assertThat(r.next()).isTrue();
+        String id = r.getString(1);
+        c.commit();
+        return id;
+      }
+    }
+  }
+
   /** Compte, débit, crédit et section de la ligne de charge (hors stock) du dernier mouvement de ce type et de cette quantité. */
   private String chargeLine(JsonNode order, String type, int quantity) {
     return observe("SELECT a.code||':'||l.debit||':'||l.credit||':'||coalesce(la.value_id::text,'-') FROM stock_movements m"
