@@ -96,6 +96,14 @@ Dernière exécution (18 décembre 2026) : parcours RH verts dans le nuage et su
 ## 8. Reste à faire
 
 - MVP-17 réglementaire : barèmes Burkina Faso sourcés, bulletins témoins, deux cycles réceptionnés (propriétaire).
-- HRP-UI-04 : reproduire avec le propriétaire le registre vide sur sa société et sa période.
+- HRP-UI-04 : rapport refait le 19/12/2026 (registre par période, tendances, parcours 131) ; à confirmer pendant la recette métier.
 - Recette métier de chaque action MVP (colonne « Réception restante » du registre).
-- CI GitHub : bloquée par la facturation du compte depuis le 17 décembre 2026.
+- MVP réceptionné avec réserves le 19/12/2026 : [HRP-ACCEPT-001](../impove/MVP_PAI_ET_RH/HRP_ACCEPTANCE_RECORD.md). Réserves suivies dans [HRP_POST_MVP_BACKLOG.md](../impove/MVP_PAI_ET_RH/HRP_POST_MVP_BACKLOG.md).
+- CI GitHub : de nouveau active ; la PR #58 a passé ses quatre contrôles le 19/12/2026.
+
+### Paramètres de sortie : ce que fait le calcul (V326)
+
+- **Aucune constante légale** : diviseur `hr_exit_settings.leave_daily_divisor` (0 à 31, vide par défaut), assiette `severance_base_months` (1 à 36), tranches `severance_bands` (taux par année en % de l'assiette), motifs `severance_reason_codes`. Le prorata des entrées et sorties est `hr_payroll_settings.proration_method` (`calendar_days` ou `thirty_days`, V148).
+- Assiette = moyenne du **brut** des paies comptabilisées sur les N mois précédant le mois de sortie, sinon salaire de base (alerte `severance_base_fallback`).
+- Ancienneté = (date de sortie − date d'entrée + 1) ÷ 365,25, au prorata exact ; chaque tranche reçoit la part d'ancienneté comprise entre ses bornes. La constante 365,25 convertit des jours en années ; ce n'est pas un taux légal.
+- Écarts connus avec la CCI de 1974 (art. 35) : pas de seuil d'ancienneté minimale (E-01) ni de règle de décompte des fractions d'année (E-02). Correction prévue en PMV-01 par deux paramètres société, avec migration jumelle.
