@@ -5,10 +5,14 @@ import { MaintenancePage, formatDate, formatHours, formatMoney } from "@/compone
 import { useMaintenanceNotifications, useMaintenanceOrders } from "@/hooks/use-maintenance";
 import { ORDER_STATUS_LABEL, maintenanceKpis, overdueOrders } from "@/lib/maintenance";
 
+import { tr } from "@/i18n";
+import { useTranslation } from "react-i18next";
 export default function Maintenance() {
-  return <MaintenancePage title="Maintenance"
-    description="Module en développement : maintenance corrective et préventive des équipements enregistrés dans Stocks, planification, arrêts planifiés, coûts et indicateurs."
-    actions={<Button asChild><Link to="/maintenance/transactions">Ouvrir les transactions</Link></Button>}>
+  // Charge le catalogue Maintenance (suspend jusqu'au chargement) et rerend la page au changement de langue.
+  useTranslation("maintenance");
+  return <MaintenancePage title={tr("maintenance:dashboard.maintenance")}
+    description={tr("maintenance:dashboard.module_en_developpement_maintenance_corrective")}
+    actions={<Button asChild><Link to="/maintenance/transactions">{tr("maintenance:dashboard.ouvrir_les_transactions")}</Link></Button>}>
     {({ tenantId, setup }) => <Dashboard tenantId={tenantId} today={setup.today} />}
   </MaintenancePage>;
 }
@@ -22,12 +26,12 @@ function Dashboard({ tenantId, today }: { tenantId: string; today: string }) {
   const kpis = maintenanceKpis(orders.data ?? [], notifications.data ?? []);
   const late = overdueOrders(orders.data ?? [], today);
   const tiles = [
-    { key: "new", label: "Notifications à traiter", value: String(kpis.newNotifications) },
-    { key: "open", label: "Ordres à exécuter", value: String(kpis.open) },
-    { key: "progress", label: "Ordres en cours", value: String(kpis.inProgress) },
-    { key: "closed", label: "Ordres clôturés", value: String(kpis.closed) },
-    { key: "hours", label: "Heures réelles", value: formatHours(kpis.hours) },
-    { key: "parts", label: "Pièces consommées (XOF)", value: formatMoney(kpis.partsValue) },
+    { key: "new", label: tr("maintenance:messages.notifications_a_traiter"), value: String(kpis.newNotifications) },
+    { key: "open", label: tr("maintenance:messages.ordres_a_executer"), value: String(kpis.open) },
+    { key: "progress", label: tr("maintenance:messages.ordres_en_cours"), value: String(kpis.inProgress) },
+    { key: "closed", label: tr("maintenance:messages.ordres_clotures"), value: String(kpis.closed) },
+    { key: "hours", label: tr("maintenance:messages.heures_reelles"), value: formatHours(kpis.hours) },
+    { key: "parts", label: tr("maintenance:messages.pieces_consommees_xof"), value: formatMoney(kpis.partsValue) },
   ];
   return <div className="space-y-4">
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -37,12 +41,12 @@ function Dashboard({ tenantId, today }: { tenantId: string; today: string }) {
       </Card>)}
     </div>
     <Card>
-      <CardHeader><CardTitle>Ordres en retard</CardTitle></CardHeader>
+      <CardHeader><CardTitle>{tr("maintenance:dashboard.ordres_en_retard")}</CardTitle></CardHeader>
       <CardContent>
-        {late.length === 0 ? <p className="text-sm text-muted-foreground">Aucun ordre dont le début prévu est dépassé.</p>
+        {late.length === 0 ? <p className="text-sm text-muted-foreground">{tr("maintenance:dashboard.aucun_ordre_dont_le_debut_prevu_est_depasse")}</p>
           : <ul className="space-y-1 text-sm">{late.map((o) => <li key={o.id}>
             <Link className="underline" to={`/maintenance/transactions?tab=orders&order=${o.id}`}>{o.number}</Link> · {o.equipment_code} ·
-            {` ${ORDER_STATUS_LABEL[o.status]}`} · début prévu {formatDate(o.planned_start)}</li>)}</ul>}
+            {` ${ORDER_STATUS_LABEL[o.status]}`} {tr("maintenance:dashboard.debut_prevu")} {formatDate(o.planned_start)}</li>)}</ul>}
       </CardContent>
     </Card>
   </div>;

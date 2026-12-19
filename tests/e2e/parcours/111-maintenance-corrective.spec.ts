@@ -13,7 +13,8 @@ async function activerMaintenance(page: Page) {
   await page.goto("/admin/modules");
   const activer = page.getByRole("button", { name: /^Activer Maintenance/ });
   const desactiver = page.getByRole("button", { name: /^Désactiver Maintenance/ });
-  await expect(activer.or(desactiver)).toBeVisible();
+  // Pendant le chargement des modules de la société, la page montre « Activer » désactivé : attendre un bouton actif.
+  await expect(activer.or(desactiver)).toBeEnabled();
   if (await desactiver.isVisible()) return;
   await activer.click();
   const dialog = page.getByRole("dialog");

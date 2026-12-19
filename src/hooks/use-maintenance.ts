@@ -7,6 +7,7 @@ import type {
   MaintenancePlanning,
 } from "@/lib/maintenance";
 
+import { tr } from "@/i18n";
 /** Refus de la base, avec son SQLSTATE (QG050 règle métier, 40001 version périmée, 42501 droit ou société). */
 export class MaintenanceError extends Error {
   constructor(message: string, readonly code?: string) {
@@ -32,7 +33,7 @@ export function useMaintenanceSetup(tenantId: string | undefined) {
     queryKey: [...key(tenantId ?? ""), "setup"],
     queryFn: async () => {
       const setup = await call<MaintenanceSetup>(tenantId!, "read_setup", {});
-      if (setup.tenant_id !== tenantId) throw new MaintenanceError("La société active a changé : rechargez la page.");
+      if (setup.tenant_id !== tenantId) throw new MaintenanceError(tr("maintenance:messages.la_societe_active_a_change_rechargez_la_page"));
       return setup;
     },
     enabled: Boolean(tenantId),
@@ -93,7 +94,7 @@ export function useMaintenanceMutation(tenantId: string | undefined) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: ({ action, data }: { action: MaintenanceWriteAction; data: Record<string, unknown> }) => {
-      if (!tenantId) throw new MaintenanceError("Société active requise");
+      if (!tenantId) throw new MaintenanceError(tr("maintenance:messages.societe_active_requise"));
       return call<Record<string, unknown>>(tenantId, action, { ...data, request_id: crypto.randomUUID() });
     },
     retry: false,
@@ -110,7 +111,7 @@ export function useMaintenanceMutation(tenantId: string | undefined) {
 /** Message lisible d'un refus ; une version périmée invite à recharger. */
 export function maintenanceErrorMessage(error: unknown): string {
   if (error instanceof MaintenanceError && error.code === "40001") {
-    return "Donnée modifiée entre-temps par un autre utilisateur : la liste a été rechargée, recommencez.";
+    return tr("maintenance:messages.donnee_modifiee_entre_temps_par_un_autre");
   }
   return error instanceof Error ? error.message : String(error);
 }

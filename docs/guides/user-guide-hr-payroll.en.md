@@ -278,6 +278,21 @@ A confirmed payment posts the entry and the treasury movement together, and clea
 
 > The number of days per month and the severance rates are **company decisions**, to be taken with your legal or social adviser. The software does not invent them.
 
+#### Legal references and procedure (Burkina Faso, checked on 19/12/2026)
+
+- **Labour Code**: law no. 013-2026/ALP of 6 May 2026, promulgated by decree no. 2026-0613/PF of 25 May 2026. It repeals law no. 028-2008/AN (art. 440) and keeps earlier collective agreements in force (art. 439).
+- **Severance pay**: the law refers to collective agreements (art. 81); no severance for gross misconduct. The interprofessional collective agreement of 9 July 1974 (art. 35) is reported to give 25 % of the average monthly gross pay per year for the first 5 years, 30 % from the 6th to the 10th, 40 % after that, after at least one year of service: **confirm against the official text** before entering it.
+- **Days per month**: no article read sets the divisor. Paid leave is counted in calendar days (2.5 days per month, art. 180).
+
+Procedure:
+1. The legal or social adviser confirms the applicable text (the company's collective agreement, sector or interprofessional).
+2. **Payroll rules** (§3.3): choose the proration (calendar days or 30-day month).
+3. **Employee exit**: enter the **days per month** following the same rule, the component and the base, then the bands. Example **to be validated**: 0 → 5 years: 25 %; 5 → 10: 30 %; 10 → (empty): 40 %.
+4. Tick the reasons that give entitlement (not gross misconduct or resignation). Enter the source, for example "Law 013-2026/ALP art. 81; CCI 09/07/1974 art. 35", and the effective date.
+5. Have another person validate, then check two sample settlements calculated by hand.
+
+A new law is handled by a new dated entry, never by a software change. Open points are tracked in the [post-MVP backlog](../impove/MVP_PAI_ET_RH/HRP_POST_MVP_BACKLOG.md).
+
 ### 8.2 The exit
 1. Exit **movement**: reason, effective date, exit date. Approval by another person.
 2. In the last month's run, **Final settlement** panel: choose the employee who left and the reason. The system shows seniority, base salary, daily rate, remaining leave days, the detail by band and the amounts, from the validated rules. The severance may be entered (empty = calculated amount).

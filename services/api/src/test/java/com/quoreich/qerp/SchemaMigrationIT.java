@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "335";
+  private static final String DERNIERE_MIGRATION = "351";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -1378,7 +1378,9 @@ class SchemaMigrationIT {
           "ar_credit_notes/trg_asset_sale_credit_note", "ar_invoice_lines/trg_asset_sale_invoice_line",
           "ar_invoices/trg_asset_sale_invoice", "asset_disposals/trg_asset_sale_disposal",
           "assets/trg_asset_disposal_equipment", "gl_transfer_links/trg_asset_sale_transfer_reversal",
-          "inventory_equipment/trg_equipment_disposed_asset", "journal_entries/trg_asset_sale_journal");
+          "inventory_equipment/trg_equipment_disposed_asset", "journal_entries/trg_asset_sale_journal",
+          // V351 — un compte de maintenance remplacé dans le plan est reporté dans le paramétrage de la maintenance.
+          "gl_accounts/trg_eam_follow_replaced_account");
 
   /** V38 — synthèse des lots du grand livre. */
   private static final Set<String> VUES_AJOUTEES = Set.of(
