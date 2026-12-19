@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "361";
+  private static final String DERNIERE_MIGRATION = "362";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -166,6 +166,8 @@ class SchemaMigrationIT {
   /** V18 — paramétrage comptable : référentiels et comptes de comptabilisation par société. */
   private static final Set<String> TABLES_AJOUTEES =
       Set.of(
+          // V362 — reprise des soldes d'ouverture du grand livre.
+          "gl_opening_imports", "gl_opening_import_rows",
           // V265 (ex-V230) — maintenance (EAM) : socle et maintenance corrective.
           "eam_settings", "eam_functional_locations", "eam_technical_objects", "eam_references", "eam_notifications", "eam_work_orders", "eam_work_order_operations", "eam_work_order_materials", "eam_work_order_issues", "eam_confirmations", "eam_events",
           // V266–V269 (ex-V231–V234) — maintenance : objets, gammes, préventif, planification, coûts.
@@ -804,10 +806,14 @@ class SchemaMigrationIT {
           // V360 — écriture manuelle en un appel, clé de requête figée.
           "create_journal_entry", "guard_journal_request_id",
           // V361 — approbation des écritures manuelles.
-          "manual_entry_needs_approval", "guard_manual_entry_approval", "guard_submitted_entry_lines", "submit_journal_entry", "decide_journal_entry");
+          "manual_entry_needs_approval", "guard_manual_entry_approval", "guard_submitted_entry_lines", "submit_journal_entry", "decide_journal_entry",
+          // V362 — reprise des soldes d'ouverture.
+          "gl_opening_amount", "gl_opening_assert_allowed", "prepare_gl_opening_import", "validate_gl_opening_import", "cancel_gl_opening_import");
 
   private static final Set<String> POLITIQUES_AJOUTEES =
       Set.of(
+          // V362 — reprises lisibles par les titulaires des droits d'import.
+          "gl_opening_imports/Lecture habilitée", "gl_opening_import_rows/Lecture habilitée",
           // V265 (ex-V230) — lecture par la société ; aucune écriture directe.
           "eam_settings/Lecture société", "eam_functional_locations/Lecture société", "eam_technical_objects/Lecture société", "eam_references/Lecture société", "eam_notifications/Lecture société", "eam_work_orders/Lecture société", "eam_work_order_operations/Lecture société", "eam_work_order_materials/Lecture société", "eam_work_order_issues/Lecture société", "eam_confirmations/Lecture société", "eam_events/Lecture société",
           // V266–V269 (ex-V231–V234) — maintenance (lecture société) ; V266 : pièces jointes maintenance réservées au module et au droit.

@@ -1,3 +1,4 @@
+import { GlOpeningImport } from "@/components/GlOpeningImport";
 import { GlTransferModulePanel } from "@/components/GlTransferPanel";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Table } from "@/components/ui/table";
@@ -10,7 +11,7 @@ import { Breadcrumb } from "@/components/Breadcrumb";
 import { GuidanceBanner } from "@/components/GuidanceBanner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { BookOpen, Calendar, FileText, Globe, Landmark, Loader2, ShieldCheck, Printer } from "lucide-react";
+import { BookOpen, Calendar, FileText, Globe, Landmark, Loader2, ShieldCheck, Printer, Upload } from "lucide-react";
 import { ModulePostingSettings } from "@/components/AccountSets";
 import { FiscalCalendarPanel } from "@/components/FiscalCalendarPanel";
 import { supabase } from "@/integrations/supabase/client";
@@ -31,6 +32,7 @@ const tabs = [
   { id: "controls", label: "Contrôles", icon: ShieldCheck },
   { id: "journals", label: "Journaux et numérotation", icon: BookOpen },
   { id: "fiscal", label: "Calendrier fiscal", icon: Calendar },
+  { id: "opening", label: "Reprise des soldes", icon: Upload },
   { id: "currency", label: "Devise", icon: Globe },
   { id: "print", label: "Impression", icon: Printer },
 ] as const;
@@ -176,6 +178,7 @@ export default function GLSettings() {
       <TabsContent value="posting">{activeTab === "posting" && <div className="flex flex-col gap-4"><ModulePostingSettings kinds={["customer", "supplier", "item"]} lock /><GlTransferModulePanel /></div>}</TabsContent>
       <TabsContent value="controls">{activeTab === "controls" && <ControlsSettings />}</TabsContent>
       <TabsContent value="journals">{activeTab === "journals" && <JournalsAndNumbering />}</TabsContent>
+      <TabsContent value="opening">{activeTab === "opening" && <GlOpeningImport />}</TabsContent>
       <TabsContent value="fiscal">{activeTab === "fiscal" && <div className="max-w-5xl"><FiscalCalendarPanel /></div>}</TabsContent>
       <TabsContent value="currency">{activeTab === "currency" && <Currency />}</TabsContent>
       <TabsContent value="print">{activeTab === "print" && <GLDocumentSettingsPanel />}</TabsContent>

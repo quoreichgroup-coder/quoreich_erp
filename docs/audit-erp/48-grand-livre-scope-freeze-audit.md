@@ -154,7 +154,7 @@ Plage de migrations demandée : **V360–V369** (jumeaux à partir de `202612211
 - Lot GL-1 (correctifs, P0) : G-01 rattacher les origines + garde de schéma ; G-03 RPC unique idempotente pour la
   saisie manuelle. G-04 sorti du lot (D9). **Réalisé, voir §9.**
 - Lot GL-2 (P0) : G-02 approbation et SoD des écritures manuelles (droit catalogue, paramètre société). **Réalisé, voir §10.**
-- Lot GL-3 (P0) : G-06 import d'écritures / soldes d'ouverture sur le modèle de l'import du plan.
+- Lot GL-3 (P0) : G-06 import d'écritures / soldes d'ouverture sur le modèle de l'import du plan. **Réalisé, voir §11.**
 - Lot GL-4 (P0) : G-05 lettrage manuel / partiel / délettrage tracé.
 - Lot GL-5 (P0) : G-09 cockpit de clôture mensuelle sur les contrôles existants ; G-08 selon D2.
 - Lot GL-6 (P0/P1) : G-07 abonnements et extourne ; G-10 journaux paramétrables ; G-11 statut de lot.
@@ -199,3 +199,29 @@ modules non concernées) ; `LedgerApiIT.approbationDesEcritures` (API sur site, 
 `JournalEntryApproval` (6). API : `POST /api/v1/gl/journal-entries/{id}/submit`, `…/decision`.
 Non fait dans ce lot : niveaux multiples (un seul niveau suffit à T06 ; à ajouter si le propriétaire le demande),
 notification de l'approbateur.
+
+## 11. Lot GL-3 réalisé (19/12/2026, même branche, non poussée)
+
+Migration **V362** `grand_livre_reprise_des_soldes_d_ouverture` + jumelle `20261222120000_…` (non déployée).
+Décision D4 appliquée par défaut : reprise par **écriture datée**, pas par soldes hors journal (depuis V121 les soldes de
+bilan sont le cumul des lignes ; un solde hors journal serait ignoré des états).
+
+| Élément | Choix | Réutilisé |
+|---|---|---|
+| Fichier | balance Excel ou CSV, colonnes détectées sans profil (Compte, Intitulé, Débit / Crédit ou Solde signé), modèle prérempli des comptes de bilan | `readTableFile`, règle « simplicité » (V68) |
+| Préparation | `prepare_gl_opening_import(date, fichier, lignes)` (droit `accounting.import`) : contrôle ligne par ligne (compte inconnu, inactif, regroupement, bloqué, compte de gestion, débit et crédit ensemble, montant illisible ou négatif), balance équilibrée ; rien n'est comptabilisé | droits et circuit de l'import du plan (V65) |
+| Validation | `validate_gl_opening_import` (droit `accounting.import_validate`) par une autre personne (`chart_import_settings.require_second_person`) : **une** écriture `opening_balance`, pièce `AN-AAAAMMJJ`, journal OD | contrôles de comptabilisation existants |
+| Date | la veille du début d'un exercice non clôturé ; aucune écriture antérieure ; une seule reprise comptabilisée (une erreur se contre-passe puis se refait) | calendrier fiscal (V33), passe-droit de clôture (V121) limité à la société, à la date et à la transaction |
+| États | l'écriture précède tout exercice : aucun flux de période ne la compte (compte de résultat, tableau des flux, budgets, contrôles) ; les soldes cumulés et la balance l'intègrent | V121 / V122 |
+| Lecture | `gl_opening_imports` / `gl_opening_import_rows` en lecture seule, réservées aux titulaires des droits d'import ; module GL requis | — |
+
+Erreurs : QG044. Écran : Paramètres GL → « Reprise des soldes » (`GlOpeningImport`). API : `GET/POST
+/api/v1/gl/opening-imports`, `GET …/{id}/rows`, `POST …/{id}/validate`, `…/cancel`.
+Preuves : `ReprisesSoldesOuvertureIT` (5 : préparation puis validation par un tiers, auto-validation refusée, seconde
+reprise refusée ; contrôle ligne par ligne et annulation ; balance déséquilibrée non validable ; date hors veille
+d'exercice refusée ; lecteur refusé et aucune écriture directe) ; `LedgerApiIT.repriseDesSoldes` (routes, QG044 → 422) ;
+Vitest `gl-opening` (4) et `GlOpeningImport` (4).
+Lien Achats : la reprise des dettes fournisseurs (V330) suppose le 401 repris ici ; son contrôle « balance âgée = 401 »
+devient vérifiable après la reprise.
+Non fait dans ce lot : reprise des écritures détaillées de l'exercice en cours (historique pièce par pièce) ; à ouvrir
+si le propriétaire le demande.

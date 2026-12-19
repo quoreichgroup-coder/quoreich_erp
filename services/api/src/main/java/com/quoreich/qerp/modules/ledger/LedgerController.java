@@ -191,6 +191,39 @@ public class LedgerController {
     return sql.call("gl_transfer_origins", args("_entry_id", id));
   }
 
+  // ─── V362 : reprise des soldes d'ouverture ───
+
+  @GetMapping("/opening-imports")
+  @Operation(operationId = "listGlOpeningImports", summary = "Reprises des soldes d'ouverture de la société")
+  public JsonNode openingImports() {
+    return sql.list("SELECT * FROM public.gl_opening_imports WHERE tenant_id = public.get_user_tenant_id(auth.uid()) ORDER BY created_at DESC");
+  }
+
+  @GetMapping("/opening-imports/{id}/rows")
+  @Operation(operationId = "listGlOpeningImportRows", summary = "Lignes contrôlées d'une reprise des soldes")
+  public JsonNode openingImportRows(@PathVariable UUID id) {
+    return sql.list("SELECT * FROM public.gl_opening_import_rows WHERE import_id = ? ORDER BY row_no", id);
+  }
+
+  @PostMapping("/opening-imports")
+  @Operation(operationId = "prepareGlOpeningImport", summary = "Préparer une reprise des soldes (contrôle ligne par ligne, rien n'est comptabilisé)")
+  public JsonNode prepareOpeningImport(@RequestBody Map<String, Object> body) {
+    return sql.call("prepare_gl_opening_import", args("_balance_date", body.get("balance_date"), "_file_name", body.get("file_name"),
+        "_rows", body.get("rows")));
+  }
+
+  @PostMapping("/opening-imports/{id}/validate")
+  @Operation(operationId = "validateGlOpeningImport", summary = "Valider une reprise (seconde personne) : une écriture d'ouverture")
+  public JsonNode validateOpeningImport(@PathVariable UUID id) {
+    return sql.call("validate_gl_opening_import", args("_import_id", id));
+  }
+
+  @PostMapping("/opening-imports/{id}/cancel")
+  @Operation(operationId = "cancelGlOpeningImport", summary = "Annuler une reprise préparée")
+  public JsonNode cancelOpeningImport(@PathVariable UUID id) {
+    return sql.call("cancel_gl_opening_import", args("_import_id", id));
+  }
+
   @PostMapping("/journal-entries/{id}/submit")
   @Operation(operationId = "submitJournalEntry", summary = "Soumettre une écriture manuelle à approbation (V361)")
   public JsonNode submit(@PathVariable UUID id) {

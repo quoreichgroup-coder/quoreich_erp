@@ -33,7 +33,7 @@ class OriginesEtSaisieGrandLivreIT {
    * Origines propres au grand livre : elles naissent dans le GL et passent toujours à la validation.
    * Une origine nouvelle doit être ajoutée ici (décision GL) ou dans gl_transfer_sources (module source).
    */
-  private static final Set<String> GL_NATIVE = Set.of("manual", "reversal", "reclassification", "year_end_result", "fx_revaluation");
+  private static final Set<String> GL_NATIVE = Set.of("manual", "reversal", "reclassification", "year_end_result", "fx_revaluation", "opening_balance");
 
   @DynamicPropertySource static void properties(DynamicPropertyRegistry r) { PostgresFixture.configureContext(DB, r); }
 

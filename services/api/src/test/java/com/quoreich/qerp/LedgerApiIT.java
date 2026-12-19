@@ -131,6 +131,19 @@ class LedgerApiIT {
   }
 
   @Test
+  @DisplayName("reprise des soldes d'ouverture : routes branchées, règle de date rendue en 422 avec son code")
+  void repriseDesSoldes() throws Exception {
+    JsonNode liste = mvc.perform(MockMvcRequestBuilders.get("/api/v1/gl/opening-imports").with(as(ADMIN)))
+        .andExpect(status().isOk()).andReturn().getResponse().getContentAsString().transform(json::readTree);
+    assertThat(liste.isArray()).isTrue();
+    // Aucun exercice ne commence le 01/01/2100 : la base refuse avant d'enregistrer quoi que ce soit.
+    JsonNode refus = envoyer("/api/v1/gl/opening-imports", "{\"balance_date\":\"2099-12-31\",\"file_name\":\"b.csv\","
+        + "\"rows\":[{\"code\":\"521\",\"debit\":1}]}", 422);
+    assertThat(refus.get("code").asString()).isEqualTo("QG044");
+    envoyer("/api/v1/gl/opening-imports/00000000-0000-0000-0000-000000000000/validate", "{}", 403);
+  }
+
+  @Test
   @DisplayName("plans comptables : route d'action limitée à sa liste, audit du plan, jeux de comptes, contrôles, états")
   void plansEtControles() throws Exception {
     envoyer("/api/v1/gl/charts/actions/delete_everything", "{}", 404);
