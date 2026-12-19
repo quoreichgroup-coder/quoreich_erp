@@ -288,6 +288,19 @@
     "lecture_du_parametrage_impossible": "Lecture du paramétrage impossible."
   },
   "hr_movement_settings_card": {
+    "nouvelle_valeur": "Nouvelle valeur",
+    "modifier_la_valeur": "Modifier « {{label}} »",
+    "annuler": "Annuler",
+    "referentiel_affiche": "Référentiel affiché",
+    "tous_les_referentiels": "Tous les référentiels",
+    "rechercher": "Rechercher (code, libellé)…",
+    "action_en_masse": "Action en masse",
+    "etat": "État",
+    "actions": "Actions",
+    "aucune_valeur_filtre": "Aucune valeur ne correspond à ce filtre.",
+    "code_verrouille": "Le code et le référentiel ne changent pas après création : désactivez la valeur et créez-en une autre.",
+    "valeurs_des_referentiels": "Valeurs des référentiels RH",
+    "n_valeurs": "{{field}} · {{n}} valeurs autorisées",
     "types_de_mouvement": "Types de mouvement",
     "motifs": "Motifs",
     "types_de_contrat": "Types de contrat",
@@ -329,6 +342,9 @@
     "date_de_fin": "Date de fin"
   },
   "hr_payroll_components_card": {
+    "taux_en_pourcentage": "Taux (%)",
+    "aide_quantite_taux": "Montant = quantité × taux unitaire. La quantité vient de la paie du mois : variable approuvée ou temps repris en paie (exemple : 8 heures × 2 000 = 16 000).",
+    "pourcentage_de_la_base": "% de la base",
     "taux": "Taux (%)",
     "taux_unitaire_prix_d_une_unite": "Taux unitaire (prix d’une unité)",
     "montant": "Montant",
@@ -429,7 +445,33 @@
     "apres": "Après",
     "valeur": "Valeur"
   },
+  "employee_details": {
+    "titre": "Détails du salarié",
+    "description": "Fiche en lecture seule. Pour modifier, utilisez « Modifier » ou un mouvement daté.",
+    "details": "Détails",
+    "voir_les_details_de": "Voir les détails de {{first_name}} {{last_name}}",
+    "non_renseigne": "Non renseigné",
+    "identite": "Identité",
+    "matricule": "Matricule",
+    "nom": "Nom",
+    "email": "E-mail",
+    "telephone": "Téléphone",
+    "emploi": "Emploi",
+    "poste": "Poste",
+    "departement": "Département",
+    "contrat": "Contrat",
+    "embauche": "Date d'embauche",
+    "sortie": "Date de sortie",
+    "categorie": "Catégorie de paie",
+    "charges_famille": "Charges de famille",
+    "paie": "Paie",
+    "salaire_base": "Salaire de base",
+    "devise": "Devise",
+    "mode_reglement": "Mode de règlement",
+    "banque": "Coordonnées bancaires"
+  },
   "payroll_component_lines_dialog": {
+    "reference_bulletin": "Référence du bulletin",
     "code": "Code",
     "rubrique": "Rubrique",
     "nature": "Nature",
@@ -466,6 +508,8 @@
     "charges_patronales_information": "Charges patronales (information)",
     "brut_v_retenues_v2_impot_v3_2": "Brut {{v}} · Retenues {{v2}} · Impôt {{v3}} · Net {{v4}}",
     "bulletin_a_conserver_sans_limitation_de": "Bulletin à conserver sans limitation de durée.",
+    "mode_de_reglement": "Mode de règlement",
+    "confidentiel": "Document confidentiel, réservé au salarié et aux personnes habilitées.",
     "l_employeur": "L'employeur",
     "le_salarie_pour_acquit": "Le salarié (pour acquit)",
     "echec_de_l_export_pdf": "Échec de l’export PDF.",
@@ -1507,6 +1551,9 @@
     "en_attente_du_retour": "En attente du retour"
   },
   "hr_reporting": {
+    "cycles_non_comptabilises_one": "{{count}} cycle de cette période n'est pas encore comptabilisé : le registre ne compte que les cycles comptabilisés.",
+    "cycles_non_comptabilises_other": "{{count}} cycles de cette période ne sont pas encore comptabilisés : le registre ne compte que les cycles comptabilisés.",
+    "dernier_mois_comptabilise": "Dernier mois comptabilisé : {{period}}. Élargissez la période pour l'inclure.",
     "exporter": "Exporter",
     "affectation_historique_inconnue": "Affectation historique inconnue",
     "non_assigne_au_calcul": "Non assigné au calcul",
@@ -1735,7 +1782,8 @@
     "demandes": "Demandes",
     "types_et_parametrage": "Types et paramétrage",
     "jours_feries": "Jours fériés",
-    "comptes_libre_service": "Comptes libre-service"
+    "comptes_libre_service": "Comptes libre-service",
+    "rechercher_matricule_nom_type": "Rechercher (matricule, nom, type)…"
   },
   "hr_transactions": {
     "brouillon": "Brouillon",

@@ -11,13 +11,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
-import { Plus, Lock, Users, FileText, History, Coins, Upload, Layers } from "lucide-react";
+import { Plus, Lock, Users, FileText, History, Coins, Upload, Layers, Eye } from "lucide-react";
 import { useEmployees, useUpsertEmployee, useMyHrRoles, useHrPayrollSettings, useHrEmployeeNumberSettings, useTenantHrCurrency, useHrMovementReferences, type Employee, type HrMovementReference } from "@/hooks/use-hr-data";
 import { useMyAccess } from "@/hooks/use-my-access";
 import { canDo, actionTooltip, maskAmount } from "@/lib/hr-roles";
 import { ExportButtons } from "@/components/ExportButtons";
 import { exportToPDF } from "@/lib/pdf-export";
 import { EmployeeMovementDialog } from "@/components/EmployeeMovementDialog";
+import { EmployeeDetailsDialog } from "@/components/EmployeeDetailsDialog";
 import { EmployeePayrollComponentsDialog } from "@/components/EmployeePayrollComponentsDialog";
 import { HrEmployeeImportDialog } from "@/components/HrEmployeeImportDialog";
 import { HrEmployeeUpdateDialog } from "@/components/HrEmployeeUpdateDialog";
@@ -26,6 +27,8 @@ import { Attachments } from "@/components/Attachments";
 import { EmployeeAnalytics } from "@/components/EmployeeAnalytics";
 import { PAYMENT_METHODS, PAYMENT_METHOD_LABELS, type PaymentMethod } from "@/lib/payroll-payment";
 
+import { useTableFeatures } from "@/hooks/use-table-features";
+import { PaginationBar } from "@/components/DataTableControls";
 import { tr } from "@/i18n";
 import { formatDate } from "@/lib/locale-format";
 import { useTranslation } from "react-i18next";
@@ -54,6 +57,7 @@ export default function Employees() {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Partial<Employee> | null>(null);
   const [movementEmployee, setMovementEmployee] = useState<Employee | null>(null);
+  const [detailsEmployee, setDetailsEmployee] = useState<Employee | null>(null);
   const [payrollComponentsEmployee, setPayrollComponentsEmployee] = useState<Employee | null>(null);
   const [q, setQ] = useState("");
   const [importOpen, setImportOpen] = useState(false);
@@ -75,6 +79,8 @@ export default function Employees() {
     return [e.matricule, `${e.first_name} ${e.last_name}`, `${e.last_name} ${e.first_name}`, labelOf("department", e.department) ?? ""]
       .some((text) => text.toLowerCase().includes(s));
   });
+  // HRP-UI-02 : 15 salariés par page ; la recherche ci-dessus et la sélection « tous » portent sur toute la liste filtrée.
+  const table = useTableFeatures({ data: filtered, pageSize: 15 });
 
   const startCreate = () => {
     if (!canCreate) return;
@@ -156,7 +162,7 @@ export default function Employees() {
         <div className="flex gap-2 flex-wrap">
           {canDo(perms,"view_sensitive") && <Dialog open={contractsOpen} onOpenChange={setContractsOpen}><DialogTrigger asChild><Button size="sm" variant="outline">{tr("hr:employees.contrats_et_echeances")}</Button></DialogTrigger><DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto"><DialogHeader><DialogTitle>{tr("hr:employees.contrats_et_echeances")}</DialogTitle></DialogHeader>{contractsOpen&&<HrContractsPanel employees={employees} canExport={canExport}/>}</DialogContent></Dialog>}
           <Input aria-label={tr("hr:employees.rechercher")}
-            placeholder={tr("hr:employees.rechercher")} value={q} onChange={(e) => setQ(e.target.value)}
+            placeholder={tr("hr:employees.rechercher")} value={q} onChange={(e) => { setQ(e.target.value); table.setPage(0); }}
             className="h-8 text-xs w-[220px] max-w-full"
           />
         <ExportButtons pdf={false} label={tr("hr:employees.salaries")} rows={exportRows} columns={[...exportColumns]} filename={`annuaire-salaries-${new Date().toISOString().slice(0, 10)}`} sheetName="Annuaire RH" disabled={!canExport || isError} />
@@ -264,7 +270,7 @@ export default function Employees() {
               {!isLoading && !isError && filtered.length === 0 && (
                 <TableRow><TableCell colSpan={13} className="px-3 py-6 text-center text-muted-foreground">{tr("hr:employees.aucun_employe")}</TableCell></TableRow>
               )}
-              {filtered.map((e) => (
+              {table.pagedData.map((e) => (
                 <TableRow key={e.id} className="border-b border-border/50 hover:bg-muted/20">
                   <TableCell className="px-3 py-2"><input type="checkbox" aria-label={tr("hr:employees.selectionner_first_name_last_name", { first_name: e.first_name, last_name: e.last_name })} checked={selectedIds.includes(e.id)} onChange={(event) => setSelectedIds(event.target.checked ? [...selectedIds, e.id] : selectedIds.filter((id) => id !== e.id))} /></TableCell>
                   <TableCell className="px-3 py-2 font-mono text-primary">{e.matricule}</TableCell>
@@ -283,6 +289,11 @@ export default function Employees() {
                     </Badge>
                   </TableCell>
                   <TableCell className="px-3 py-2 text-right">
+                    <Button
+                      variant="ghost" size="sm" className="h-7 text-xs"
+                      aria-label={tr("hr:employee_details.voir_les_details_de", { first_name: e.first_name, last_name: e.last_name })}
+                      onClick={() => setDetailsEmployee(e)}
+                    ><Eye className="mr-1 h-3 w-3" />{tr("hr:employee_details.details")}</Button>
                     {canManagePayrollComponents && <Button
                       variant="ghost" size="sm" className="h-7 text-xs"
                       aria-label={tr("hr:employees.rubriques_de_paie_de_first_name", { first_name: e.first_name, last_name: e.last_name })}
@@ -306,7 +317,10 @@ export default function Employees() {
             </TableBody>
           </Table>
         </div>
+        <PaginationBar page={table.page} totalPages={table.totalPages} totalItems={table.totalItems} pageSize={table.pageSize} onPageChange={table.setPage} />
       </div>
+      <EmployeeDetailsDialog employee={detailsEmployee} perms={perms} labelOf={labelOf}
+        statusLabel={(status) => STATUS_LABELS[status ?? ""] ?? status} onOpenChange={(open) => { if (!open) setDetailsEmployee(null); }} />
       <EmployeeMovementDialog
         employee={movementEmployee}
         open={!!movementEmployee}

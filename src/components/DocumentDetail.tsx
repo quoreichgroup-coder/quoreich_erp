@@ -113,7 +113,7 @@ async function companyIdentity(): Promise<CompanyIdentity | null> {
     if (isApiEnabled()) return await apiGet<CompanyIdentity | null>("/api/v1/company/identity");
     const tenantId = await fetchTenantId();
     const { data } = await (supabase as any).from("tenants")
-      .select("name, legal_name, address, phone, email, rccm, tax_id, tax_regime, tax_office, bank_details").eq("id", tenantId).single();
+      .select("name, legal_name, address, phone, email, rccm, tax_id, tax_regime, tax_office, bank_details, logo").eq("id", tenantId).single();
     return (data as CompanyIdentity) ?? null;
   } catch {
     return null;

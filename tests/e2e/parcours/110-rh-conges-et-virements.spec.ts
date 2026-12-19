@@ -1,4 +1,4 @@
-import { test, expect, type Locator } from "@playwright/test";
+import { test, expect, type Locator, type Page } from "@playwright/test";
 import { identifiants, RUN, surveiller } from "./outils";
 import { pageApprobateur } from "./actions";
 
@@ -10,6 +10,8 @@ import { pageApprobateur } from "./actions";
 test.skip(!identifiants(), "identifiants du compte de test absents");
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
+/** Les listes du temps sont paginées par 15 (HRP-UI-02) : on cherche la ligne au lieu de supposer la première page. */
+const chercher = (page: Page, texte: string) => page.getByPlaceholder("Rechercher (matricule, nom, type)…").fill(texte);
 
 /** Choisit la première option dont le libellé correspond, sinon la première option non vide. */
 async function choisir(select: Locator, motif?: RegExp) {
@@ -39,6 +41,7 @@ test("RH : congé à solde décompté en jours ouvrés, approuvé par un tiers, 
   await page.getByLabel("Suivre un solde").check();
   await expect(page.getByLabel("Approbation par une autre personne")).toBeChecked();
   await page.getByRole("button", { name: "Ajouter le type" }).click();
+  await chercher(page, libelle);
   await expect(page.getByRole("table", { name: "Types de temps et absences" }).getByRole("row").filter({ hasText: libelle })).toHaveCount(1);
 
   obs.etape("solde ajusté de 5 jours");
@@ -56,6 +59,8 @@ test("RH : congé à solde décompté en jours ouvrés, approuvé par un tiers, 
   await page.getByLabel("Quantité (+ ou −)").fill("5");
   await page.getByLabel("Motif de l’ajustement").fill("Reprise du solde E2E");
   await page.getByRole("button", { name: "Ajuster le solde" }).click();
+  const matricule = salarie.split(" · ")[0];
+  await chercher(page, `${matricule} ${libelle}`);
   const solde = page.getByRole("table", { name: "Soldes de congés" }).getByRole("row").filter({ hasText: nom }).filter({ hasText: libelle });
   await expect(solde).toContainText("5");
 
@@ -67,6 +72,7 @@ test("RH : congé à solde décompté en jours ouvrés, approuvé par un tiers, 
   await page.getByLabel("Au", { exact: true }).fill(iso(mardi));
   await page.getByLabel("Motif", { exact: true }).fill("Congé E2E");
   await page.getByRole("button", { name: "Enregistrer la demande" }).click();
+  await chercher(page, libelle);
   const demande = page.getByRole("table", { name: "Demandes de temps et absences" }).getByRole("row").filter({ hasText: libelle });
   await expect(demande).toContainText("En attente");
   await expect(demande).toContainText("2");
@@ -75,6 +81,7 @@ test("RH : congé à solde décompté en jours ouvrés, approuvé par un tiers, 
   {
     const { ctx, page: pa } = await pageApprobateur(browser, baseURL);
     await pa.goto("/hr/time");
+    await chercher(pa, libelle);
     const d = pa.getByRole("table", { name: "Demandes de temps et absences" }).getByRole("row").filter({ hasText: libelle });
     await d.getByRole("button", { name: "Approuver" }).click();
     await expect(d).toContainText("Approuvée");
@@ -82,6 +89,7 @@ test("RH : congé à solde décompté en jours ouvrés, approuvé par un tiers, 
   }
   await page.reload();
   await page.getByRole("tab", { name: "Soldes de congés" }).click();
+  await chercher(page, `${matricule} ${libelle}`);
   await expect(solde, "5 acquis − 2 pris").toContainText("3");
 
   await obs.joindre(testInfo);
