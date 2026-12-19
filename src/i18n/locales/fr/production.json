@@ -525,7 +525,13 @@
       "require_activity_rate": "Activé : un poste sans taux horaire bloque le lancement, le coût n'est jamais calculé à zéro par défaut.",
       "release_requires_availability": "Désactivé : le lancement signale les manques sans bloquer.",
       "over_receipt_pct": "0 : on n'entre jamais plus que la quantité de l'ordre."
-    }
+    },
+    "itemPolicyForm": "Régler un article",
+    "itemPolicyItem": "Article stocké",
+    "itemPolicyMode": "Composant",
+    "itemPolicyDefault": "selon le réglage de la société",
+    "itemPolicyApply": "Appliquer à l'article",
+    "itemPolicyReason": "Motif du réglage de l'article"
   },
   "orders": {
     "title": "Ordres de fabrication",

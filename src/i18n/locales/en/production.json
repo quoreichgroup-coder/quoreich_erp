@@ -525,7 +525,13 @@
       "require_activity_rate": "On: a work centre without an hourly rate blocks the release; cost is never assumed to be zero.",
       "release_requires_availability": "Off: the release reports shortages without blocking.",
       "over_receipt_pct": "0: never receive more than the order quantity."
-    }
+    },
+    "itemPolicyForm": "Set an item",
+    "itemPolicyItem": "Stocked item",
+    "itemPolicyMode": "Component",
+    "itemPolicyDefault": "company setting applies",
+    "itemPolicyApply": "Apply to item",
+    "itemPolicyReason": "Reason for the item setting"
   },
   "orders": {
     "title": "Production orders",

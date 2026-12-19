@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { productionKeys, productionSettingsRequest as rpc } from "@/api/production";
+import { useInventoryItemCatalog } from "@/hooks/use-inventory-data";
 
 type Flag = "approval_second_person" | "backflush_default" | "require_activity_rate" | "release_requires_availability";
 type Values = Record<Flag, boolean> & { over_receipt_pct: number | string };
@@ -85,6 +86,7 @@ export function ProductionSettingsCard({ tenant }: { tenant: string }) {
       </form>}
       {error && <p role="alert">{error}</p>}
       {success && <p role="status">{success}</p>}
+      {s.can_edit && <ItemPolicyForm tenant={tenant} onSaved={() => client.invalidateQueries({ queryKey: key })} />}
       {!!s.item_policies?.length && <div className="space-y-1">
         <h3 className="font-medium">{t("settingsCard.itemPolicies")}</h3>
         <ul className="space-y-1">{s.item_policies.map(p => <li key={p.item_id} className="text-muted-foreground">
@@ -97,4 +99,48 @@ export function ProductionSettingsCard({ tenant }: { tenant: string }) {
         </li>)}</ul>
       </div>}
     </CardContent></Card>;
+}
+
+const selectClass = "h-10 w-full rounded-md border border-input bg-background px-3 text-sm";
+
+/** Consommation automatique propre à un article : elle prime sur la valeur de la société ; « par défaut » la retire. */
+function ItemPolicyForm({ tenant, onSaved }: { tenant: string; onSaved: () => Promise<unknown> }) {
+  const { t } = useTranslation("production");
+  const catalog = useInventoryItemCatalog();
+  const [item, setItem] = useState("");
+  const [mode, setMode] = useState<"default" | "on" | "off">("on");
+  const [reason, setReason] = useState("");
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+  const [done, setDone] = useState("");
+  const items = (catalog.data ?? []).filter(i => ((i as { item_type?: string }).item_type ?? "stock") === "stock");
+  async function apply() {
+    setPending(true); setError(""); setDone("");
+    try {
+      await rpc(tenant, "item_policy", { item_id: item, backflush: mode === "default" ? null : mode === "on", reason: reason.trim() });
+      setReason(""); setDone(t("settingsCard.saved"));
+      await onSaved();
+    } catch (failure) { setError(failure instanceof Error ? failure.message : String(failure)); }
+    finally { setPending(false); }
+  }
+  return <form className="grid gap-2 rounded-md border p-3 sm:grid-cols-2" onSubmit={event => { event.preventDefault(); void apply(); }}>
+    <h3 className="font-medium sm:col-span-2">{t("settingsCard.itemPolicyForm")}</h3>
+    <label className="grid gap-1" htmlFor="production-policy-item">{t("settingsCard.itemPolicyItem")}
+      <select id="production-policy-item" className={selectClass} value={item} disabled={pending} onChange={e => setItem(e.target.value)}>
+        <option value="">{t("orders.choose")}</option>
+        {items.map(i => <option key={i.id} value={i.id}>{i.code} · {i.name}</option>)}
+      </select></label>
+    <label className="grid gap-1" htmlFor="production-policy-mode">{t("settingsCard.itemPolicyMode")}
+      <select id="production-policy-mode" className={selectClass} value={mode} disabled={pending} onChange={e => setMode(e.target.value as typeof mode)}>
+        <option value="on">{t("settingsCard.backflushOn")}</option>
+        <option value="off">{t("settingsCard.backflushOff")}</option>
+        <option value="default">{t("settingsCard.itemPolicyDefault")}</option>
+      </select></label>
+    <label className="grid gap-1 sm:col-span-2" htmlFor="production-policy-reason">{t("settingsCard.itemPolicyReason")}
+      <Input id="production-policy-reason" maxLength={500} value={reason} disabled={pending} onChange={e => setReason(e.target.value)} /></label>
+    {catalog.isError && <p role="alert" className="sm:col-span-2">{catalog.error.message}</p>}
+    {error && <p role="alert" className="sm:col-span-2">{error}</p>}
+    {done && <p role="status" className="sm:col-span-2">{done}</p>}
+    <div className="sm:col-span-2"><Button disabled={pending || !item || !reason.trim()}>{t("settingsCard.itemPolicyApply")}</Button></div>
+  </form>;
 }

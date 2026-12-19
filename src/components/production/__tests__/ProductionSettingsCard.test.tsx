@@ -5,6 +5,8 @@ import { ProductionSettingsCard, type ProductionSettings } from "../ProductionSe
 
 const backend = vi.hoisted(() => ({ request: vi.fn() }));
 vi.mock("@/api/production", async original => ({ ...await original<typeof import("@/api/production")>(), productionSettingsRequest: backend.request }));
+vi.mock("@/hooks/use-inventory-data", () => ({ useInventoryItemCatalog: () => ({ isError: false, data: [
+  { id: "c1", code: "C-1", name: "Flour", item_type: "stock" }, { id: "s1", code: "S-1", name: "Cleaning", item_type: "service" }] }) }));
 let settings: ProductionSettings;
 function show() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
@@ -15,6 +17,7 @@ beforeEach(() => {
     release_requires_availability: false, over_receipt_pct: 0, updated_at: null, can_edit: true, events: [] };
   backend.request.mockReset();
   backend.request.mockImplementation(async (_tenant, action, data) => {
+    if (action === "item_policy") settings = { ...settings, item_policies: [{ item_id: data.item_id, item_code: "C-1", item_name: "Flour", backflush: data.backflush }] };
     if (action === "save") settings = { ...settings, approval_second_person: data.approval_second_person,
       events: [{ seq: 1, before: { approval_second_person: true }, after: { approval_second_person: false }, reason: data.reason, occurred_at: "2026-12-19T10:00:00Z" }] };
     return settings;
@@ -38,4 +41,17 @@ it("is read-only without the production.settings right", async () => {
   show();
   expect(await screen.findByRole("switch", { name: /Approbation par une autre personne/ })).toBeDisabled();
   expect(screen.getByText(/Paramétrer la production/)).toBeInTheDocument();
+});
+
+it("sets automatic consumption for one stocked item with a reason", async () => {
+  show();
+  const item = await screen.findByLabelText("Article stocké");
+  expect(screen.queryByRole("option", { name: /S-1/ })).not.toBeInTheDocument();
+  fireEvent.change(item, { target: { value: "c1" } });
+  const apply = screen.getByRole("button", { name: "Appliquer à l'article" });
+  expect(apply).toBeDisabled();
+  fireEvent.change(screen.getByLabelText("Motif du réglage de l'article"), { target: { value: "Vrac" } });
+  fireEvent.click(apply);
+  await waitFor(() => expect(backend.request).toHaveBeenCalledWith("tenant", "item_policy", { item_id: "c1", backflush: true, reason: "Vrac" }));
+  expect(await screen.findByText(/C-1 · Flour · consommé automatiquement/)).toBeInTheDocument();
 });
