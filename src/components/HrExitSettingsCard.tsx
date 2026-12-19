@@ -6,7 +6,7 @@ import { useMyAccess } from "@/hooks/use-my-access";
 import { useHrMovementReferences, useHrPayrollComponents } from "@/hooks/use-hr-data";
 import { useHrTimeTypes } from "@/hooks/use-hr-time";
 import { useConfirmHrExitSettings, useHrExitSettings, useSaveHrExitSettings } from "@/hooks/use-hr-exit";
-import { EMPTY_EXIT_SETTINGS, settingsIssue, type HrExitBand, type HrExitSettings } from "@/lib/hr-exit";
+import { EMPTY_EXIT_SETTINGS, settingsIssue, type HrExitBand, type HrExitSettings, type HrExitYearCounting } from "@/lib/hr-exit";
 import { formatDate } from "@/lib/locale-format";
 
 import { tr } from "@/i18n";
@@ -50,6 +50,7 @@ export function HrExitSettingsCard() {
     leave_daily_divisor: toNumber(text("divisor", value.leave_daily_divisor)),
     leave_tenth_months: value.leave_method === "best_of_tenth" ? toNumber(text("tenth", value.leave_tenth_months)) : null,
     severance_base_months: toNumber(text("base-months", value.severance_base_months)),
+    severance_min_years: toNumber(text("min-years", value.severance_min_years)),
     severance_bands: bands,
   };
   const issue = settingsIssue(candidate);
@@ -119,7 +120,18 @@ export function HrExitSettingsCard() {
         <div className="space-y-1"><Label htmlFor="exit-severance-months">{tr("hr:hr_exit_settings_card.assiette_nombre_de_mois_de_paie")}</Label>
           <input id="exit-severance-months" inputMode="numeric" disabled={!canEdit} className={field} value={text("base-months", value.severance_base_months)}
             onChange={(e) => setText("base-months", e.target.value)} /></div>
+        <div className="space-y-1"><Label htmlFor="exit-severance-min-years">{tr("hr:hr_exit_settings_card.anciennete_minimale_ans")}</Label>
+          <input id="exit-severance-min-years" inputMode="decimal" disabled={!canEdit} className={field} value={text("min-years", value.severance_min_years)}
+            onChange={(e) => setText("min-years", e.target.value)} /></div>
+        <div className="space-y-1"><Label htmlFor="exit-severance-counting">{tr("hr:hr_exit_settings_card.decompte_des_annees")}</Label>
+          <select id="exit-severance-counting" disabled={!canEdit} className={field} value={value.severance_year_counting ?? "prorata"}
+            onChange={(e) => set({ severance_year_counting: e.target.value as HrExitYearCounting })}>
+            <option value="prorata">{tr("hr:hr_exit_settings_card.decompte_prorata")}</option>
+            <option value="completed_months">{tr("hr:hr_exit_settings_card.decompte_mois_complets")}</option>
+            <option value="completed_years">{tr("hr:hr_exit_settings_card.decompte_annees_completes")}</option>
+          </select></div>
       </div>
+      <p className="text-xs text-muted-foreground">{tr("hr:hr_exit_settings_card.aide_seuil_et_decompte")}</p>
       {bands.length > 0 && <div className="overflow-x-auto"><table className="w-full text-sm">
         <thead><tr className="text-left text-xs text-muted-foreground"><th className="py-1">{tr("hr:hr_exit_settings_card.anciennete")}</th><th>{tr("hr:hr_exit_settings_card.jusqu_a_ans_vide_au_dela")}</th><th>{tr("hr:hr_exit_settings_card.taux_par_annee_de_l_assiette")}</th><th /></tr></thead>
         <tbody>{bands.map((b, i) => <tr key={i}>

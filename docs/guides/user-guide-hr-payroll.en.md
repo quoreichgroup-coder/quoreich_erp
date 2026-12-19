@@ -271,7 +271,7 @@ A confirmed payment posts the entry and the treasury movement together, and clea
 ### 8.1 Once: the exit rules
 **Settings → Employee exits**:
 - **Unused leave indemnity**: component used (or "None"); **days per month** (divisor of the base salary); method: **salary maintenance** (daily rate) or **most favourable** of maintenance and one-tenth, with the one-tenth reference period (months); paid leave type at exit.
-- **Severance**: component; base (number of months of pay); **seniority bands** (from, up to, rate per year as % of the base).
+- **Severance**: component; base (number of months of pay); **seniority bands** (from, up to, rate per year as % of the base); **minimum seniority** for entitlement (empty = no threshold; below it, no severance, and the preview says so); **counting of years**: pro rata of days (default), in completed months, or in completed years only.
 - **Exit reasons** that give entitlement (none ticked = all).
 - **Source of the rules** (law, agreement, article) and applicable date.
 - **Validate the rules**: by someone other than the author. Without validation, no settlement is calculated.

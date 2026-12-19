@@ -6,6 +6,8 @@ import { tr } from "@/i18n";
 /** MVP-15 (V326) : paramétrage et soldes de tout compte, tels que renvoyés par la base. */
 export type HrExitBand = { from_years: number; to_years: number | null; rate_pct: number };
 export type HrExitLeaveMethod = "daily_rate" | "best_of_tenth";
+/** V335 : années retenues dans le barème (prorata = comportement de V326). */
+export type HrExitYearCounting = "prorata" | "completed_months" | "completed_years";
 export type HrExitSettings = {
   leave_component_id: string | null;
   leave_daily_divisor: number | null;
@@ -16,6 +18,8 @@ export type HrExitSettings = {
   severance_base_months: number | null;
   severance_bands: HrExitBand[];
   severance_reason_codes: string[];
+  severance_min_years: number | null;
+  severance_year_counting: HrExitYearCounting;
   rules_reference: string | null;
   rules_effective_from: string | null;
   updated_by?: string | null;
@@ -26,6 +30,7 @@ export type HrExitSettings = {
 export const EMPTY_EXIT_SETTINGS: HrExitSettings = {
   leave_component_id: null, leave_daily_divisor: null, leave_type_ids: [], leave_method: "daily_rate", leave_tenth_months: null,
   severance_component_id: null, severance_base_months: null, severance_bands: [], severance_reason_codes: [],
+  severance_min_years: null, severance_year_counting: "prorata",
   rules_reference: null, rules_effective_from: null,
 };
 export type HrExitBandDetail = HrExitBand & { years: number; amount: number };
@@ -40,6 +45,7 @@ export type HrExitPreview = {
   leave_method: HrExitLeaveMethod | null; leave_method_used: "daily_rate" | "tenth" | null;
   leave_daily_amount: number | null; leave_tenth_amount: number | null;
   severance_due: boolean; severance_base: number | null; severance_years: number | null;
+  severance_seniority?: number | null; severance_year_counting?: HrExitYearCounting; severance_min_years?: number | null;
   severance_detail: HrExitBandDetail[]; severance_amount: number;
   rules_reference: string | null; rules_validated_by: string | null;
   leave_component_id: string | null; severance_component_id: string | null;
@@ -102,6 +108,11 @@ export function settingsIssue(s: HrExitSettings): string | null {
     return tr("hr:hr_exit.methode_du_dixieme_indiquer_la_periode");
   const band = bandsIssue(s.severance_bands);
   if (band) return band;
+  const minYears = s.severance_min_years;
+  if (minYears != null && !(Number.isFinite(minYears) && minYears > 0 && minYears <= 50 && Math.round(minYears * 100) === minYears * 100))
+    return tr("hr:hr_exit.anciennete_minimale_invalide");
+  if (s.severance_bands.length === 0 && (minYears != null || (s.severance_year_counting ?? "prorata") !== "prorata"))
+    return tr("hr:hr_exit.seuil_et_decompte_sans_bareme");
   if (s.severance_bands.length > 0 && (!s.severance_component_id || s.severance_base_months == null || s.severance_base_months < 1 || s.severance_base_months > 36))
     return tr("hr:hr_exit.indemnite_de_depart_calculee_choisir_sa");
   if ((leave || s.severance_bands.length > 0) && ((s.rules_reference ?? "").trim().length < 3 || !s.rules_effective_from))

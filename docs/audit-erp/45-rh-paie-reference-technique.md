@@ -68,8 +68,9 @@ Chaque migration Flyway a sa jumelle Supabase (`npm run db:check-twins`).
 | Cumuls, déclarations, confidentialité | — | V181, V182, V184, V210 |
 | Droits cycle et paiement | — | V329 |
 | Logo de la société | `tenants.logo` | V331 |
+| Ancienneté minimale et décompte des années de l'indemnité de départ | `hr_exit_settings.severance_min_years`, `severance_year_counting` (`prorata` par défaut, `completed_months`, `completed_years`) | V335 |
 
-Supabase `ymomubgdhufwtbsqqnas` : V326, V329 et V331 appliquées (registre `qerp_deploy.applied_migrations`). Aucune nouvelle migration RH n'est en attente.
+Supabase `ymomubgdhufwtbsqqnas` : V326, V329 et V331 appliquées (registre `qerp_deploy.applied_migrations`). V335 (PMV-01) n'est pas déployée : elle attend l'accord du propriétaire.
 
 ## 5. Code front
 

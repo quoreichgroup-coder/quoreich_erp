@@ -285,7 +285,13 @@
     "regles_non_validees_aucun_solde_ne": "Rules not validated: no settlement can be calculated.",
     "vous_etes_l_auteur_de_ces": "You wrote these rules: another person must validate them.",
     "valider_les_regles": "Validate the rules",
-    "lecture_du_parametrage_impossible": "Unable to read the settings."
+    "lecture_du_parametrage_impossible": "Unable to read the settings.",
+    "anciennete_minimale_ans": "Minimum length of service for entitlement (years, empty = no threshold)",
+    "decompte_des_annees": "Counting of years of service",
+    "decompte_prorata": "Pro rata of days (a started year counts as a fraction)",
+    "decompte_mois_complets": "In completed months (each full month = 1/12 of a year)",
+    "decompte_annees_completes": "In completed years only",
+    "aide_seuil_et_decompte": "The threshold is compared with the actual length of service. Below it, no severance pay is calculated. The counting sets the years used in the scale."
   },
   "hr_movement_settings_card": {
     "nouvelle_valeur": "New value",
@@ -600,7 +606,8 @@
     "certificat_de_travail": "Certificate of employment",
     "motif_de_l_annulation_du_solde": "Reason for cancelling the final settlement",
     "annuler": "Cancel",
-    "tranche_detail": " · {{from}}–{{to}} years at {{rate}}%: {{amount}}"
+    "tranche_detail": " · {{from}}–{{to}} years at {{rate}}%: {{amount}}",
+    "anciennete_reelle": "(actual length of service: {{v}} year(s))"
   },
   "payroll_export_preview_dialog": {
     "apercu_export": "Export preview",
@@ -1178,7 +1185,9 @@
     "v_certifie_avoir_employe_employee_name": "{{v}} certifies that it employed {{employee_name}} from {{v2}} ",
     "en_qualite_de_job_title": ", as {{job_title}}",
     "ce_certificat_est_delivre_a_l": "This certificate is issued to the person concerned for all legal purposes. They are free of any commitment.",
-    "l_employeur_nom_qualite_cachet": "The employer (name, position, stamp)"
+    "l_employeur_nom_qualite_cachet": "The employer (name, position, stamp)",
+    "anciennete_minimale_invalide": "Minimum length of service: more than 0 and at most 50 years, or empty.",
+    "seuil_et_decompte_sans_bareme": "Minimum length of service and counting of years: define the severance scale first."
   },
   "hr_periods": {
     "periode_invalide_aaaa_mm": "Invalid period (YYYY-MM).",

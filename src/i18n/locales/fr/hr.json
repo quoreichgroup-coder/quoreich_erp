@@ -285,7 +285,13 @@
     "regles_non_validees_aucun_solde_ne": "Règles non validées : aucun solde ne peut être calculé.",
     "vous_etes_l_auteur_de_ces": "Vous êtes l'auteur de ces règles : une autre personne doit les valider.",
     "valider_les_regles": "Valider les règles",
-    "lecture_du_parametrage_impossible": "Lecture du paramétrage impossible."
+    "lecture_du_parametrage_impossible": "Lecture du paramétrage impossible.",
+    "anciennete_minimale_ans": "Ancienneté minimale ouvrant droit (ans, vide = aucun seuil)",
+    "decompte_des_annees": "Décompte des années d’ancienneté",
+    "decompte_prorata": "Au prorata des jours (année entamée comptée en fraction)",
+    "decompte_mois_complets": "En mois complets (chaque mois entier = 1/12 d’année)",
+    "decompte_annees_completes": "En années complètes seulement",
+    "aide_seuil_et_decompte": "Le seuil se compare à l’ancienneté réelle. En dessous, aucune indemnité n’est calculée. Le décompte fixe les années retenues dans le barème."
   },
   "hr_movement_settings_card": {
     "nouvelle_valeur": "Nouvelle valeur",
@@ -600,7 +606,8 @@
     "certificat_de_travail": "Certificat de travail",
     "motif_de_l_annulation_du_solde": "Motif de l’annulation du solde de tout compte",
     "annuler": "Annuler",
-    "tranche_detail": " · {{from}}–{{to}} ans à {{rate}} % : {{amount}}"
+    "tranche_detail": " · {{from}}–{{to}} ans à {{rate}} % : {{amount}}",
+    "anciennete_reelle": "(ancienneté réelle : {{v}} an(s))"
   },
   "payroll_export_preview_dialog": {
     "apercu_export": "Aperçu export",
@@ -1178,7 +1185,9 @@
     "v_certifie_avoir_employe_employee_name": "{{v}} certifie avoir employé {{employee_name}} du {{v2}} ",
     "en_qualite_de_job_title": ", en qualité de {{job_title}}",
     "ce_certificat_est_delivre_a_l": "Ce certificat est délivré à l'intéressé(e) pour servir et valoir ce que de droit. Il est libre de tout engagement.",
-    "l_employeur_nom_qualite_cachet": "L'employeur (nom, qualité, cachet)"
+    "l_employeur_nom_qualite_cachet": "L'employeur (nom, qualité, cachet)",
+    "anciennete_minimale_invalide": "Ancienneté minimale : plus de 0 et au plus 50 ans, ou vide.",
+    "seuil_et_decompte_sans_bareme": "Ancienneté minimale et décompte des années : définir d’abord le barème de l’indemnité de départ."
   },
   "hr_periods": {
     "periode_invalide_aaaa_mm": "Période invalide (AAAA-MM).",
