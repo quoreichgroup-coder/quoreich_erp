@@ -15,13 +15,13 @@ export const productionKeys = {
   scope: (tenant: string) => ["production", tenant, isApiEnabled() ? "api" : "supabase"] as const,
 };
 
-async function request<T>(tenant: string, domain: "boms" | "structure" | "resources" | "routings" | "versions" | "forecasts" | "settings", action: string, data: Record<string, unknown>): Promise<T> {
+async function request<T>(tenant: string, domain: "boms" | "structure" | "resources" | "routings" | "versions" | "forecasts" | "settings" | "orders", action: string, data: Record<string, unknown>): Promise<T> {
   const payload = { ...data, expected_tenant: tenant };
   let result: unknown;
   if (isApiEnabled()) {
     result = await apiPost<unknown>(`/api/v1/production/${domain}/${action}`, payload);
   } else {
-    const fn = { boms: "production_bom", structure: "production_bom_structure", resources: "production_resources", routings: "production_routing", versions: "production_version", forecasts: "production_forecast", settings: "production_settings" }[domain];
+    const fn = { boms: "production_bom", structure: "production_bom_structure", resources: "production_resources", routings: "production_routing", versions: "production_version", forecasts: "production_forecast", settings: "production_settings", orders: "production_order" }[domain];
     const response = await (supabase as SupabaseClient).rpc(fn,
       { _action: action, _data: payload }).retry(false);
     if (response.error) throw new ProductionRequestError(response.error.message, response.error.code);
@@ -47,3 +47,5 @@ export const productionForecastRequest = <T>(tenant: string, action: string, dat
   request<T>(tenant, "forecasts", action, data);
 export const productionSettingsRequest = <T>(tenant: string, action: string, data: Record<string, unknown> = {}) =>
   request<T>(tenant, "settings", action, data);
+export const productionOrderRequest = <T>(tenant: string, action: string, data: Record<string, unknown> = {}) =>
+  request<T>(tenant, "orders", action, data);

@@ -11,7 +11,8 @@ function show() {
   return render(<QueryClientProvider client={client}><ProductionSettingsCard tenant="tenant" /></QueryClientProvider>);
 }
 beforeEach(() => {
-  settings = { tenant_id: "tenant", approval_second_person: true, updated_at: null, can_edit: true, events: [] };
+  settings = { tenant_id: "tenant", approval_second_person: true, backflush_default: false, require_activity_rate: true,
+    release_requires_availability: false, over_receipt_pct: 0, updated_at: null, can_edit: true, events: [] };
   backend.request.mockReset();
   backend.request.mockImplementation(async (_tenant, action, data) => {
     if (action === "save") settings = { ...settings, approval_second_person: data.approval_second_person,

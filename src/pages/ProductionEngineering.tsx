@@ -24,13 +24,14 @@ import { ProductionRoutings } from "@/components/production/ProductionRoutings";
 import { ProductionVersions } from "@/components/production/ProductionVersions";
 import { ProductionForecastPreview } from "@/components/production/ProductionForecastPreview";
 import { ProductionDemandPlans } from "@/components/production/ProductionDemandPlans";
+import { ProductionOrders } from "@/components/production/ProductionOrders";
 import { ProductionSettingsCard } from "@/components/production/ProductionSettingsCard";
 import { productionBomRequest as rpc, productionKeys, productionErrorCode } from "@/api/production";
 import type { ProductionBom as Bom, ProductionBomSummary, ProductionContext as Context, ProductionSite } from "@/lib/production";
 
 export type ProductionView = "dashboard" | "transactions" | "master-data" | "reporting" | "control" | "settings";
 const VIEW_TABS: Record<ProductionView, string[]> = {
-  dashboard: [], transactions: ["reviews", "routing-reviews", "version-reviews"], "master-data": ["boms", "sites", "resources", "routings", "versions"], reporting: ["requirements", "routing-times", "version-requirements", "forecast-preview", "demand-plans"],
+  dashboard: [], transactions: ["orders", "reviews", "routing-reviews", "version-reviews"], "master-data": ["boms", "sites", "resources", "routings", "versions"], reporting: ["requirements", "routing-times", "version-requirements", "forecast-preview", "demand-plans"],
   control: ["history", "routing-history", "resource-history", "version-history"], settings: ["rules", "access"],
 };
 
@@ -47,6 +48,7 @@ export default function ProductionEngineering({ view = "master-data" }: { view?:
       ? <ProductionResources key={workspaceKey} tenant={tenant.data} />
       : view === "master-data" && tab === "routings" ? <ProductionRoutings key={workspaceKey} tenant={tenant.data} />
       : view === "master-data" && tab === "versions" ? <ProductionVersions key={workspaceKey} tenant={tenant.data} />
+      : view === "transactions" && tab === "orders" ? <ProductionOrders key={workspaceKey} tenant={tenant.data} />
       : view === "transactions" && tab === "version-reviews" ? <ProductionVersions key={workspaceKey} tenant={tenant.data} mode="review" />
       : view === "reporting" && tab === "version-requirements" ? <ProductionVersions key={workspaceKey} tenant={tenant.data} mode="report" />
       : view === "reporting" && tab === "forecast-preview" ? <ProductionForecastPreview key={workspaceKey} tenant={tenant.data} />

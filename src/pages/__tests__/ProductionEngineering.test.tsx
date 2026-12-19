@@ -128,8 +128,8 @@ it("uses URL-backed standard tabs and preserves the other query parameters", asy
   expect(screen.getByLabelText("Adresse")).toHaveTextContent("tab=boms");
 });
 
-it("keeps preparation in master data and starts Transactions with submitted documents", async () => {
-  show("transactions", "/production/transactions");
+it("keeps preparation in master data and reviews only submitted documents in Transactions", async () => {
+  show("transactions", "/production/transactions?tab=reviews");
   await screen.findByRole("button", { name: /BOM-SUBMITTED/ });
   expect(screen.queryByRole("button", { name: /BOM-DRAFT/ })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Nouvelle nomenclature" })).not.toBeInTheDocument();

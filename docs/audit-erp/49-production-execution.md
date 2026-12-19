@@ -1,0 +1,92 @@
+# 49 — Production : exécution des ordres de fabrication (lot PP-1, conception)
+
+Conception établie le 19/12/2026 avant le code, sur `module/production` (V380). Décisions du propriétaire du 19/12/2026
+(Gate B accordée sur ce périmètre) :
+
+| # | Décision |
+|---|---|
+| D-EX-1 | Périmètre **discret manuel** (VS-06 à VS-10). Hors MVP : campagnes minières (VS-12), bilan métallurgique (VS-13), MES (VS-14), ordonnancement fin (VS-05), MRP (VS-04). |
+| D-EX-2 | Produit fini au **coût réel de l'ordre** : matières sorties + temps confirmés × taux des ressources. |
+| D-EX-3 | SYSCOHADA : sorties et entrées comme des mouvements de stock ordinaires ; **en-cours (34) passés seulement à la clôture de période** pour les ordres ouverts, contre-passés le lendemain. Comptes par rôles de comptabilisation. |
+| D-EX-4 | Sorties de composants **paramétrables, manuelles par défaut** ; consommation automatique à la confirmation (backflush) activable par société et par article. |
+
+## 1. Référence SAP PP (ordre de fabrication discret)
+
+| Étape SAP | Transaction | Effet | Équivalent QERP |
+|---|---|---|---|
+| Création de l'ordre | CO01 | Nomenclature et gamme copiées dans l'ordre (version de fabrication), coût prévu | `create` : version approuvée valide à la date, composants et opérations figés |
+| Libération | CO02 | Statut REL : sorties et confirmations permises | `release` |
+| Sortie de composants | MIGO 261 | Sortie de stock imputée à l'ordre | `issue` → `stock_movements` « production_issue » |
+| Retour | MIGO 262 | Annulation de sortie | `return` → « production_return » |
+| Confirmation | CO11N | Quantités bonnes / rebutées, temps ; backflush possible | `confirm`, partielle ou finale ; `reverse_confirmation` |
+| Entrée du produit fini | MIGO 101 | Entrée en stock au coût de l'ordre | `receive` → « production_receipt » |
+| Fin technique | TECO | Plus de mouvement | `complete` |
+| En-cours | KKAX | En-cours des ordres ouverts en fin de période | `post_wip(date)` |
+| Règlement | KO88 | Écart réel − valeur entrée | `close` (clôture financière) |
+
+## 2. Briques existantes réutilisées
+
+- Version de fabrication approuvée (`production_versions`) = nomenclature + gamme + validité + lots min / max (V286).
+- Explosion exacte de la nomenclature (`production_bom_structure`, V278).
+- Poste de travail = `eam_work_centers` via `production_work_center_bindings` ; taux horaire `hourly_rate` (facultatif).
+- Mouvements de stock et leur comptabilisation par jeu de comptes d'article (`on_stock_movement_je`, V105) :
+  les composants utilisent leur jeu (32 / 6032 par exemple), le produit fini le sien (36 / 736). **Aucun nouveau
+  mécanisme de comptabilisation pour les sorties et entrées.**
+- Verrous de stock `lock_inventory_scope`, coût moyen `items.average_cost` (modifié seulement par le code de la base),
+  modèle des sorties / retours de la Maintenance (V265 : un retour revient au coût moyen de ses sorties).
+
+## 3. Modèle
+
+- `production_orders` : numéro serveur `OF-AAAA-####`, site, article, version (photo figée), quantité, unité, dates,
+  dépôts de sortie et d'entrée, statut `created → released → completed → closed` ou `cancelled`, coût prévu unitaire
+  figé à la libération, valeurs cumulées (sorti, retourné, activité, entré), version de ligne.
+- `production_order_components` : depuis l'explosion à la date de l'ordre ; quantité prévue, sortie, retournée,
+  valeurs ; `backflush` (paramètre de l'article, sinon de la société).
+- `production_order_operations` : depuis la gamme ; minutes prévues, minutes confirmées, taux photographié.
+- `production_order_confirmations` : opération, quantités bonnes / rebutées, minutes, finale, contre-passation.
+- `production_order_events` : journal de chaque action.
+- Paramètres (`production_settings`) : `backflush_default` (faux), `over_receipt_pct` (0), `require_activity_rate` (vrai).
+
+## 4. Règles
+
+1. Création : version **approuvée, active, valide à la date**, quantité dans les lots min / max.
+2. Libération : taux horaire présent sur chaque poste si `require_activity_rate` (valeur manquante = refus, jamais 0).
+   Coût prévu unitaire = (Σ composants × coût moyen + Σ minutes / 60 × taux) / quantité.
+3. Sortie : ordre libéré, quantité ≤ disponible, au coût moyen ; composant hors liste refusé (MVP).
+4. Retour : ≤ sorti − retourné, au coût moyen de ses sorties.
+5. Confirmation : minutes ≥ 0, quantités ≥ 0 ; backflush des composants concernés au prorata de la quantité bonne.
+6. Entrée : quantité ≤ commandée × (1 + `over_receipt_pct`) − déjà entrée, au coût prévu unitaire.
+7. Fin technique : plus de sortie, confirmation ni entrée.
+8. Clôture financière : coût réel = sorti − retourné + activité ; écart = réel − entré ; la part encore en stock
+   (min(stock / entré, 1)) corrige la valeur du stock et le coût moyen (DR / CR 36 contre 736) ; la part vendue n'appelle
+   aucune écriture (sortie et entrée sous-évaluées du même montant dans 736).
+9. En-cours : pour les ordres libérés non clôturés, en-cours = sorti − retourné + activité − entré (> 0) → OD DR 34
+   (rôle `PRODUCTION_WIP`) / CR 734 (rôle `PRODUCTION_WIP_VARIATION`), contre-passée le lendemain ; une passe par date.
+10. Droits : `production.order` (créer, libérer, annuler), `production.execute` (sortir, retourner, confirmer,
+    entrer), `production.close` (fin technique, clôture, en-cours). Aucun d'office sauf l'administrateur.
+
+## 5. Tranches
+
+| Migration | Contenu |
+|---|---|
+| V381 | Ordres, composants, opérations, création, libération, annulation, sorties, retours, confirmations, entrées, fin technique, clôture financière |
+| V382 | En-cours de fin de période et rôles `PRODUCTION_WIP` / `PRODUCTION_WIP_VARIATION` |
+
+Puis API Java, écrans (Transactions → « Ordres de fabrication »), tests `production-orders.sql` dans `ProductionIT`,
+parcours navigateur.
+
+## 6. État au 19/12/2026
+
+- **V381 livrée** sur `module/production` : ordres, composants, opérations, confirmations, mouvements, journal,
+  idempotence ; paramètres d'exécution (`backflush_default`, `over_receipt_pct`, `require_activity_rate`,
+  `release_requires_availability`) et consommation automatique par article (`production_item_policies`) ;
+  droits `production.order` / `execute` / `close` ; route `/api/v1/production/orders/{action}` ; onglet
+  Transactions → « Ordres de fabrication » ; carte des paramètres étendue.
+- **Vérifié** : `scripts/schema/tests/production-orders.sql` dans `ProductionIT` (coût prévu 2 100, sorties 500,
+  retours 100, activité 1 500, entrée 2 100, écart −200 porté au stock, coût moyen 316,6667, écriture équilibrée,
+  consommation automatique et sa contre-passation) ; SchemaMigrationIT, AuthorizationsApiIT (186 / 185),
+  CompanySetupIT, IsolationSocietesIT, OpenApiContractIT ; Vitest ordres, paramètres, page ; tsc ; i18n.
+- **Reste** : V382 (en-cours de fin de période, rôles 34 / 734) ; saisie de la consommation automatique par article à
+  l'écran (la base l'accepte, l'écran ne l'affiche qu'en lecture) ; parcours navigateur (PP-4).
+- Pour un produit fini, un **jeu de comptes d'article** « Produits finis » (36 / 736) donne la comptabilisation
+  SYSCOHADA attendue ; sans jeu, les rôles par défaut de la société s'appliquent (311 / 6031).

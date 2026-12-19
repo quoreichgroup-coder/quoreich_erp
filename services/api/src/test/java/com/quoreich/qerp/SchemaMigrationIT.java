@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "380";
+  private static final String DERNIERE_MIGRATION = "381";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -170,6 +170,9 @@ class SchemaMigrationIT {
           "ap_opening_batches",
           // V380 — paramètres de la production et leur journal (audit 47, PP-7).
           "production_settings", "production_settings_events",
+          // V381 : ordres de fabrication
+          "production_item_policies", "production_orders", "production_order_components", "production_order_operations",
+          "production_order_confirmations", "production_order_movements", "production_order_events", "production_order_requests",
           // V271–V308 — production (PP) : sites communs, nomenclatures, gammes, versions, ressources, prévisions, PDP ; module Production (V328).
           "core_sites", "core_site_events", "production_boms", "production_bom_lines", "production_bom_events", "production_bom_requests", "production_routings", "production_routing_operations", "production_routing_events", "production_routing_requests", "production_versions", "production_version_events", "production_version_requests", "production_resource_events", "production_resource_requests", "production_work_center_bindings", "production_forecasts", "production_forecast_lines", "production_demand_plans", "production_mps_releases", "production_mps_release_buckets",
           // V265 (ex-V230) — maintenance (EAM) : socle et maintenance corrective.
@@ -354,6 +357,7 @@ class SchemaMigrationIT {
           "guard_ap_opening_invoice", "import_ap_opening_balances", "cancel_ap_opening_batch",
           // V380 — point d'entrée des paramètres de la production.
           "production_settings",
+          "production_order", // V381
           // V271–V308 — points d'entrée de la production (PP) et déclencheurs de copie des liens.
           "production_bom", "production_bom_structure", "production_routing", "production_version", "production_resources", "production_forecast",
           "pp_copy_child_link", "pp_preserve_links", "pp_validate_children",
