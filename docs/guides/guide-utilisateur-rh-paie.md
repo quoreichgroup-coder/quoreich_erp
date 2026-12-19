@@ -278,6 +278,21 @@ Onglet **Avances sur salaire** : créer la demande (salarié, montant, motif), l
 
 > Le nombre de jours par mois et les taux d'indemnité de départ sont des **décisions de la société**, à prendre avec votre conseil juridique ou social. Le logiciel ne les invente pas.
 
+#### Références juridiques et procédure (Burkina Faso, vérifiées le 19/12/2026)
+
+- **Code du travail** : loi n° 013-2026/ALP du 6 mai 2026, promulguée par le décret n° 2026-0613/PF du 25 mai 2026. Elle abroge la loi n° 028-2008/AN (art. 440) et maintient les conventions collectives antérieures (art. 439).
+- **Indemnité de licenciement** : la loi renvoie aux conventions collectives (art. 81) ; pas d'indemnité en cas de faute lourde. La convention collective interprofessionnelle du 9 juillet 1974 (art. 35) prévoirait 25 % du salaire global mensuel moyen par année les 5 premières années, 30 % de la 6e à la 10e, 40 % ensuite, après au moins un an de service : **à confirmer sur le texte officiel** avant saisie.
+- **Jours par mois** : aucun article lu ne fixe le diviseur. Le congé payé se compte en jours calendaires (2,5 jours par mois, art. 180).
+
+Procédure :
+1. Le juriste ou le conseil social confirme le texte applicable (convention collective de la société, sectorielle ou interprofessionnelle).
+2. **Règles de paie** (§3.3) : choisissez le prorata (jours calendaires ou mois de 30 jours).
+3. **Sortie des salariés** : saisissez les **jours par mois** selon la même règle, la rubrique et l'assiette, puis les tranches. Exemple **à valider** : 0 → 5 ans : 25 % ; 5 → 10 : 30 % ; 10 → (vide) : 40 %.
+4. Cochez les motifs qui ouvrent droit (pas la faute lourde ni la démission). Renseignez la source, par exemple « Loi 013-2026/ALP art. 81 ; CCI 09/07/1974 art. 35 », et la date d'application.
+5. Faites valider par une autre personne, puis contrôlez deux soldes témoins calculés à la main.
+
+Une nouvelle loi se traite par une nouvelle saisie datée, jamais par une modification du logiciel. Le suivi des points encore ouverts est dans le [backlog Post-MVP](../impove/MVP_PAI_ET_RH/HRP_POST_MVP_BACKLOG.md).
+
 ### 8.2 Le départ
 1. **Mouvement** de départ : motif, date d'effet, date de sortie. Approbation par une autre personne.
 2. Dans le cycle du dernier mois, panneau **Solde de tout compte** : choisissez le salarié sorti et le motif. Le système affiche l'ancienneté, le salaire de base, le taux journalier, les jours de congé restants, le détail par tranche et les montants, à partir des règles validées. L'indemnité de départ peut être saisie (vide = montant calculé).
