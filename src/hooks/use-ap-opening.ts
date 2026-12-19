@@ -46,7 +46,7 @@ export interface APOpeningResult {
   anomalies: { line: number; message: string }[];
 }
 
-// PostgREST plafonne une réponse (1 000 lignes sur Supabase) : un lot peut compter 5 000 factures.
+// PostgREST plafonne une réponse (1 000 lignes sur Supabase) : un lot peut compter 2 000 factures.
 async function allPages<T>(build: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>): Promise<T[]> {
   const size = 1000;
   const out: T[] = [];
