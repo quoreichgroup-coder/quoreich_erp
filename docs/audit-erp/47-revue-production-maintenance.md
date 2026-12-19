@@ -181,3 +181,14 @@ bilan métallurgique (teneurs, récupération) et le MES restent après le MVP. 
 (`read_order` renvoie `costs`, V269) : c'est le comportement voulu de l'écran, pas une fuite propre aux tables. Masquer la
 seule colonne `unit_cost` ne protégerait rien. Correction retirée ; si le propriétaire veut réserver les coûts au droit
 `maintenance.reports`, il faudra masquer `costs` dans la fiche **et** les colonnes de coût des tables.
+
+## 8. Corrections Maintenance réalisées (19/12/2026, branche `module/maintenance-audit47`, non fusionnée, non déployée)
+
+| Écart | Correction | Preuve |
+|---|---|---|
+| EAM-1 | V350 : compte des pièces sélectionnable dans le paramétrage (vide = variation de stock) ; section analytique de l'ordre portée sur la charge | `MaintenanceEamCompletIT.piecesConsommeesCompteEtAnalytique` (rouge avant V350) |
+| EAM-2 | V351 : un compte remplacé (`replace_gl_account`, `apply_chart_migration`) est reporté dans le paramétrage, avec événement `account_replaced` | `MaintenanceEamCompletIT.compteRemplaceSuiviParLeParametrage` (rouge avant V351) |
+| EAM-3 | 24 fichiers dans le périmètre i18n contrôlé, catalogue `maintenance` fr / en (910 clés) | `src/i18n/__tests__/maintenance-keys.test.ts`, `npm run i18n:check` |
+| EAM-4 | Abandonné (voir §7) | — |
+
+Non vérifié : écrans en anglais dans un navigateur et parcours 111 à 127 sur une pile portant V350 / V351.
