@@ -174,6 +174,27 @@ class LedgerApiIT {
     assertThat(lire("/api/v1/gl/close/evidence?period=" + periode).findValuesAsString("id")).contains(preuve.get("id").asString());
   }
 
+  @Test
+  @DisplayName("abonnements : modèle créé, simulation sans écriture, génération unique, historique")
+  void abonnements() throws Exception {
+    String charge = compte("601"), banque = compte("521");
+    java.time.LocalDate jour = java.time.LocalDate.now();
+    String debut = jour.withDayOfMonth(1).toString();
+    JsonNode modele = envoyer("/api/v1/gl/recurring-entries", "{\"code\":\"API-ABO\",\"description\":\"Abonnement API\",\"frequency\":\"monthly\","
+        + "\"day_of_month\":1,\"start_date\":\"" + debut + "\",\"lines\":[{\"account_id\":\"" + charge + "\",\"debit\":50,\"credit\":0},"
+        + "{\"account_id\":\"" + banque + "\",\"debit\":0,\"credit\":50}]}", 201);
+    assertThat(modele.get("next_run_date").asString()).isEqualTo(debut);
+    JsonNode simulation = envoyer("/api/v1/gl/recurring-entries/run", "{\"up_to\":\"" + jour + "\",\"simulate\":true}", 200);
+    assertThat(simulation.findValuesAsString("action")).containsExactly("generate");
+    assertThat(lire("/api/v1/gl/recurring-runs").findValuesAsString("code")).doesNotContain("API-ABO");
+    envoyer("/api/v1/gl/recurring-entries/run", "{\"up_to\":\"" + jour + "\",\"simulate\":false}", 200);
+    assertThat(envoyer("/api/v1/gl/recurring-entries/run", "{\"up_to\":\"" + jour + "\",\"simulate\":false}", 200)).isEmpty();
+    assertThat(lire("/api/v1/gl/recurring-runs").findValuesAsString("code")).containsOnlyOnce("API-ABO");
+    envoyer("/api/v1/gl/recurring-entries", "{\"code\":\"API-KO\",\"description\":\"Déséquilibré\",\"frequency\":\"monthly\","
+        + "\"start_date\":\"" + debut + "\",\"lines\":[{\"account_id\":\"" + charge + "\",\"debit\":50,\"credit\":0},"
+        + "{\"account_id\":\"" + banque + "\",\"debit\":0,\"credit\":40}]}", 422);
+  }
+
   private JsonNode lire(String path) throws Exception {
     return json.readTree(mvc.perform(MockMvcRequestBuilders.get(path).with(as(ADMIN))).andExpect(status().isOk())
         .andReturn().getResponse().getContentAsString());

@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "364";
+  private static final String DERNIERE_MIGRATION = "365";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -169,7 +169,7 @@ class SchemaMigrationIT {
           // V362 — reprise des soldes d'ouverture du grand livre.
           "gl_opening_imports", "gl_opening_import_rows",
           // V363 — lettrage manuel du grand livre.
-          "gl_letterings", "gl_lettering_lines", "gl_close_evidence",
+          "gl_letterings", "gl_lettering_lines", "gl_close_evidence", "gl_recurring_entries", "gl_recurring_runs",
           // V265 (ex-V230) — maintenance (EAM) : socle et maintenance corrective.
           "eam_settings", "eam_functional_locations", "eam_technical_objects", "eam_references", "eam_notifications", "eam_work_orders", "eam_work_order_operations", "eam_work_order_materials", "eam_work_order_issues", "eam_confirmations", "eam_events",
           // V266–V269 (ex-V231–V234) — maintenance : objets, gammes, préventif, planification, coûts.
@@ -813,14 +813,16 @@ class SchemaMigrationIT {
           "gl_opening_amount", "gl_opening_assert_allowed", "prepare_gl_opening_import", "validate_gl_opening_import", "cancel_gl_opening_import",
           // V363 — lettrage manuel, partiel et délettrage.
           "gl_account_letterable", "gl_letterable_accounts", "letter_gl_lines", "unletter_gl", "gl_open_items", "gl_lettering_proposals",
-          "gl_close_checklist", "justify_gl_close_warnings", "gl_period_close_gate");
+          "gl_close_checklist", "justify_gl_close_warnings", "gl_period_close_gate",
+          "gl_recurring_step", "gl_recurring_day", "gl_recurring_first", "gl_recurring_after", "guard_gl_recurring_entry",
+          "gl_recurring_record_run", "gl_recurring_reverse_run", "run_gl_recurring_entries");
 
   private static final Set<String> POLITIQUES_AJOUTEES =
       Set.of(
           // V362 — reprises lisibles par les titulaires des droits d'import.
           "gl_opening_imports/Lecture habilitée", "gl_opening_import_rows/Lecture habilitée",
           // V363 — groupes de lettrage lisibles par la société.
-          "gl_letterings/Lecture société", "gl_lettering_lines/Lecture société", "gl_close_evidence/Lecture société",
+          "gl_letterings/Lecture société", "gl_lettering_lines/Lecture société", "gl_close_evidence/Lecture société", "gl_recurring_entries/Lecture société", "gl_recurring_entries/Modèles : droit accounting.recurring", "gl_recurring_runs/Lecture société",
           // V265 (ex-V230) — lecture par la société ; aucune écriture directe.
           "eam_settings/Lecture société", "eam_functional_locations/Lecture société", "eam_technical_objects/Lecture société", "eam_references/Lecture société", "eam_notifications/Lecture société", "eam_work_orders/Lecture société", "eam_work_order_operations/Lecture société", "eam_work_order_materials/Lecture société", "eam_work_order_issues/Lecture société", "eam_confirmations/Lecture société", "eam_events/Lecture société",
           // V266–V269 (ex-V231–V234) — maintenance (lecture société) ; V266 : pièces jointes maintenance réservées au module et au droit.
@@ -1156,7 +1158,7 @@ class SchemaMigrationIT {
           // V360 — la clé de requête d'une écriture manuelle ne change plus.
           "journal_entries/trg_guard_journal_request_id",
           // V361 — écriture soumise figée, comptabilisation sans approbation refusée.
-          "period_locks/trg_gl_period_close_gate", "journal_entries/trg_guard_manual_entry_approval", "journal_lines/trg_guard_submitted_entry_lines", "journal_line_analytics/trg_guard_submitted_entry_lines",
+          "period_locks/trg_gl_period_close_gate", "gl_recurring_entries/trg_guard_gl_recurring_entry", "journal_entries/trg_guard_manual_entry_approval", "journal_lines/trg_guard_submitted_entry_lines", "journal_line_analytics/trg_guard_submitted_entry_lines",
           // V325 — une commande ne cite plus une ligne de demande annulée ou rejetée.
           "po_lines/trg_po_line_requisition_status",
           // V266–V269 (ex-V231–V234) — maintenance : équipement actif, contrôles finaux, appels du préventif, clôture financière, pièces jointes.

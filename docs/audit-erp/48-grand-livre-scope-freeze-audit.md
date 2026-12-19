@@ -157,7 +157,7 @@ Plage de migrations demandée : **V360–V369** (jumeaux à partir de `202612211
 - Lot GL-3 (P0) : G-06 import d'écritures / soldes d'ouverture sur le modèle de l'import du plan. **Réalisé, voir §11.**
 - Lot GL-4 (P0) : G-05 lettrage manuel / partiel / délettrage tracé. **Réalisé, voir §12.**
 - Lot GL-5 (P0) : G-09 cockpit de clôture mensuelle sur les contrôles existants ; G-08 selon D2. Réalisé, voir §13.
-- Lot GL-6 (P0/P1) : G-07 abonnements et extourne ; G-10 journaux paramétrables ; G-11 statut de lot.
+- Lot GL-6 (P0/P1) : G-07 abonnements et extourne ; G-10 journaux paramétrables ; G-11 statut de lot. G-07 réalisé, voir §14 ; G-10 et G-11 à suivre.
 - Lot GL-7 (P0) : G-12 forage et exports des états ; G-14 traduction des 7 écrans GL.
 - G-13 (TVA) : selon D6.
 
@@ -278,3 +278,26 @@ brouillon bloquant ; paramètre désactivé ; lecteur refusé) ; `LedgerApiIT.co
 `GlCloseCockpit` (4). Limite : pas de liste de tâches manuelles avec dépendances (§18 « tâches dépendantes ») :
 les contrôles automatiques et l'ordre de clôture couvrent les dépendances vérifiables ; une liste de tâches libres
 serait de la saisie manuelle sans contrôle (Minimum Manual Entry), à décider par le propriétaire.
+
+## 14. Lot GL-6, première partie : abonnements et extournes (19/12/2026, même branche, non poussée)
+
+Migration **V365** `grand_livre_abonnements_et_extournes` + jumelle `20261222150000_…` (non déployée).
+Couvre G-07 et la part « récurrences, provisions, FNP, charges et produits constatés d'avance, contrepassations » de
+§17 : une provision, une FNP ou une charge constatée d'avance est un modèle **unique** avec extourne automatique.
+
+| Élément | Choix | Réutilisé |
+|---|---|---|
+| Modèle | `gl_recurring_entries` : code, libellé, fréquence (unique, mensuelle, trimestrielle, annuelle), jour (29 à 31 = fin des mois plus courts), début, fin facultative, extourne automatique, lignes ; écriture sous RLS avec le droit `accounting.recurring` (admin, comptable) ; `guard_gl_recurring_entry` refuse une ligne sans compte de la société, un compte inactif, de regroupement ou réservé aux écritures automatiques, une ligne débit et crédit, un modèle déséquilibré (QG047) ; prochaine échéance calculée, jamais saisie | règles de compte V62 |
+| Génération | `run_gl_recurring_entries(date, simuler)` (SECURITY INVOKER) : simulation sans écriture, puis génération de **toutes** les échéances dues jusqu'à la date, tout ou rien | `create_journal_entry` (V360/V361) : mêmes droits, approbation des écritures manuelles, période ouverte |
+| Idempotence | clé de requête = empreinte (modèle, date) ; une exécution par modèle et par date (`gl_recurring_runs`, lecture seule, écrite par `gl_recurring_record_run` qui exige l'écriture correspondante) | `client_request_id` (V360) |
+| Extourne | au premier jour du mois suivant, par `gl_recurring_reverse_run` seulement quand l'écriture est comptabilisée ; une écriture en attente d'approbation est signalée « en attente » et extournée au passage suivant | `reverse_journal_entry` (V162) |
+
+Écran : Grand livre → Transactions → onglet « Abonnements et extournes » (`GlRecurring`, `?tab=recurring`) :
+simulation obligatoire à la date avant « Générer », modèles avec aperçu des prochaines dates et extournes, historique
+des écritures générées. API : `GET/POST /api/v1/gl/recurring-entries`, `PUT …/{id}`, `POST …/run`
+`{up_to, simulate}`, `GET /api/v1/gl/recurring-runs`. Preuves : `AbonnementsEtExtournesIT` (5 : mensuel au 31 avec
+fins de mois, simulation sans écriture, génération et extournes datées, rejeu sans doublon ; FNP unique extournée ;
+modèles invalides et exécution forgée refusés ; approbation respectée et extourne en attente ; lecteur refusé) ;
+`LedgerApiIT.abonnements` ; Vitest `gl-recurring` (4) et `GlRecurring` (4).
+Limite : la génération se lance depuis l'écran (pas de planificateur) ; un planificateur sur site, sur le modèle de
+`AiScheduler`, est possible si le propriétaire le demande.

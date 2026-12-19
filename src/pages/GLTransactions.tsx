@@ -1,4 +1,5 @@
 import { GlLettering } from "@/components/GlLettering";
+import { GlRecurring } from "@/components/GlRecurring";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { appPrompt } from "@/lib/app-dialogs";
 import { Table } from "@/components/ui/table";
@@ -9,7 +10,7 @@ import { BulkBar, BulkButton, SelectAllHead, SelectCell, check, useBulkRun, useS
 import { ExportMenu } from "@/components/ExportMenu";
 import { exportTable, type ExportFormat } from "@/lib/table-export";
 import { useQuery } from "@tanstack/react-query";
-import { BookOpen, Download, FileText, Link2, Loader2, RefreshCcw, RotateCcw, Search } from "lucide-react";
+import { BookOpen, Download, FileText, Link2, Loader2, RefreshCcw, Repeat, RotateCcw, Search } from "lucide-react";
 import { PageShell } from "@/components/PageShell";
 import { Breadcrumb } from "@/components/Breadcrumb";
 import { GuidanceBanner } from "@/components/GuidanceBanner";
@@ -50,7 +51,10 @@ const tabs = [
   { id: "manual", label: "Écritures manuelles", icon: FileText },
   { id: "reversal", label: "Contre-passations", icon: RotateCcw },
   { id: "lettering", label: "Lettrage", icon: Link2 },
+  { id: "recurring", label: "Abonnements et extournes", icon: Repeat },
 ] as const;
+/** Onglets outils : ils ne listent pas d'écritures et n'ont pas de compteur. */
+const TOOL_TABS: readonly string[] = ["lettering", "recurring"];
 
 const fmt = (n: number) => n.toLocaleString("fr-FR", { maximumFractionDigits: 2 });
 const sum = (e: Entry, k: "debit" | "credit") => e.lines.reduce((s, l) => s + Number(l[k]), 0);
@@ -200,12 +204,13 @@ export default function GLTransactions() {
               <TabsTrigger value={t.id} key={t.id}
                 className={cn("flex items-center gap-1.5 px-3 py-2 text-xs font-medium border-b-2 transition-colors",
                   activeTab === t.id ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground")}>
-                <t.icon className="w-3.5 h-3.5" />{t.label} {t.id !== "lettering" && <span className="text-muted-foreground">({counts[t.id] ?? 0})</span>}
+                <t.icon className="w-3.5 h-3.5" />{t.label} {!TOOL_TABS.includes(t.id) && <span className="text-muted-foreground">({counts[t.id] ?? 0})</span>}
               </TabsTrigger>
             ))}
           </TabsList>
           <TabsContent value="lettering" className="mt-3">{activeTab === "lettering" && <GlLettering />}</TabsContent>
-          {activeTab !== "lettering" && <TabsContent value={activeTab} className="space-y-3">
+          <TabsContent value="recurring" className="mt-3">{activeTab === "recurring" && <GlRecurring />}</TabsContent>
+          {!TOOL_TABS.includes(activeTab) && <TabsContent value={activeTab} className="space-y-3">
           <div className="flex flex-wrap items-center gap-2 mt-3">
             <div className="relative">
               <Search className="w-3.5 h-3.5 absolute left-2 top-2 text-muted-foreground" />

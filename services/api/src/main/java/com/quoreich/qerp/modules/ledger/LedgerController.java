@@ -39,6 +39,8 @@ public class LedgerController {
       "reconcilable", "analytic_policy", "default_tax_code_id", "currency_mode", "custom_attributes", "chart_id");
   static final Set<String> CONTROL_SETTINGS = Set.of("large_entry_threshold", "duplicate_window_days", "backdating_days", "subledger_tolerance",
       "disabled_checks", "manual_approval", "manual_approval_threshold", "close_checklist_blocking", "updated_at");
+  static final Set<String> RECURRING = Set.of("code", "description", "frequency", "day_of_month", "start_date", "end_date", "auto_reverse",
+      "lines", "active");
   static final Set<String> DOCUMENT_SETTINGS = Set.of("show_signatures", "entry_signatures", "report_signatures", "report_note", "updated_at");
   static final Set<String> ATTRIBUTE = Set.of("key", "label", "data_type", "options", "required", "is_active", "sort_order");
   private static final ObjectMapper JSON = new ObjectMapper();
@@ -228,6 +230,41 @@ public class LedgerController {
   @Operation(operationId = "unletterGl", summary = "Délettrer un groupe, avec motif ; l'historique est conservé")
   public JsonNode unletter(@PathVariable UUID id, @RequestBody Map<String, Object> body) {
     return sql.call("unletter_gl", args("_lettering_id", id, "_reason", body.get("reason")));
+  }
+
+  // ─── V365 : écritures d'abonnement et extournes ───
+
+  @GetMapping("/recurring-entries")
+  @Operation(operationId = "listGlRecurringEntries", summary = "Modèles d'écritures d'abonnement")
+  public JsonNode recurringEntries() {
+    return sql.list("SELECT * FROM public.gl_recurring_entries ORDER BY code");
+  }
+
+  @PostMapping("/recurring-entries")
+  @ResponseStatus(HttpStatus.CREATED)
+  @Operation(operationId = "createGlRecurringEntry", summary = "Créer un modèle d'écriture d'abonnement")
+  public JsonNode createRecurringEntry(@RequestBody Map<String, Object> body) {
+    return sql.insert("gl_recurring_entries", body, RECURRING, Map.of("created_by", "auth.uid()"));
+  }
+
+  @PutMapping("/recurring-entries/{id}")
+  @Operation(operationId = "updateGlRecurringEntry", summary = "Modifier un modèle (les échéances futures suivent)")
+  public JsonNode updateRecurringEntry(@PathVariable UUID id, @RequestBody Map<String, Object> body) {
+    return sql.update("gl_recurring_entries", id, body, RECURRING);
+  }
+
+  @GetMapping("/recurring-runs")
+  @Operation(operationId = "listGlRecurringRuns", summary = "Exécutions des modèles, avec leur écriture et leur extourne")
+  public JsonNode recurringRuns() {
+    return sql.list("SELECT r.*, t.code, e.piece_number, x.piece_number AS reversal_piece_number FROM public.gl_recurring_runs r"
+        + " JOIN public.gl_recurring_entries t ON t.id = r.template_id JOIN public.journal_entries e ON e.id = r.entry_id"
+        + " LEFT JOIN public.journal_entries x ON x.id = r.reversal_entry_id ORDER BY r.run_date DESC, t.code LIMIT 500");
+  }
+
+  @PostMapping("/recurring-entries/run")
+  @Operation(operationId = "runGlRecurringEntries", summary = "Simuler ou générer les écritures dues et les extournes jusqu'à une date")
+  public JsonNode runRecurring(@RequestBody Map<String, Object> body) {
+    return sql.call("run_gl_recurring_entries", args("_up_to", body.get("up_to"), "_simulate", !Boolean.FALSE.equals(body.get("simulate"))));
   }
 
   // ─── V364 : cockpit de clôture mensuelle ───
