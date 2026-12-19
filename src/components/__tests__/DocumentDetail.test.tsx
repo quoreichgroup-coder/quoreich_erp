@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { DocumentDetail, DocumentPrintButtons } from "@/components/DocumentDetail";
 import type { PdfPreviewRequest } from "@/components/DocumentPdfPreview";
+import { queryClient } from "@/lib/query-client";
 
 const calls = vi.hoisted(() => ({ blob: vi.fn(), identity: vi.fn(), save: vi.fn(), xlsx: vi.fn() }));
 vi.mock("@/components/Attachments", () => ({ Attachments: () => null }));
@@ -10,10 +11,11 @@ vi.mock("@/components/DocumentPdfPreview", () => ({ DocumentPdfPreview: ({ reque
 vi.mock("@/lib/document-pdf", () => ({ createDocumentPDFBlob: calls.blob, printDocumentPDF: calls.save, exportDocumentXLSX: calls.xlsx }));
 vi.mock("@/api/client", () => ({ isApiEnabled: () => true, apiGet: calls.identity }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
-vi.mock("@/hooks/use-tenant", () => ({ fetchTenantId: vi.fn() }));
+vi.mock("@/hooks/use-tenant", () => ({ fetchTenantId: vi.fn(async () => "company-a") }));
 
 beforeEach(() => {
   vi.clearAllMocks();
+  queryClient.clear();
   calls.identity.mockResolvedValue({ name: "Société visible" });
   calls.blob.mockResolvedValue(new Blob(["%PDF-1.7"], { type: "application/pdf" }));
 });
@@ -44,4 +46,16 @@ it("builds a standalone document once when the preview is requested", async () =
   await waitFor(() => expect(calls.blob).toHaveBeenCalled());
   expect(build).toHaveBeenCalledTimes(1);
   expect(calls.save).not.toHaveBeenCalled();
+});
+
+it("reuses the cached company identity across successive prints", async () => {
+  render(<DocumentDetail title="Facture" fileName="facture" header={[]} columns={[{ label: "Libellé" }]} rows={[["A"]]} footer={[]} />);
+  for (let i = 0; i < 2; i += 1) {
+    fireEvent.click(screen.getByRole("button", { name: "Aperçu et impression" }));
+    fireEvent.click(screen.getByRole("button", { name: "Charger le PDF" }));
+    await waitFor(() => expect(calls.blob).toHaveBeenCalledTimes(i + 1));
+    fireEvent.click(screen.getByRole("button", { name: "Fermer aperçu" }));
+  }
+  expect(calls.identity).toHaveBeenCalledOnce();
+  expect(calls.blob).toHaveBeenLastCalledWith(expect.objectContaining({ company: { name: "Société visible" } }));
 });

@@ -1,3 +1,5 @@
+import { lazyValue } from "@/i18n/lazy-value";
+import { tr } from "@/i18n";
 export type ParsedHrEmployeeRow = {
   line: number;
   raw: Record<string, string>;
@@ -50,15 +52,15 @@ export function normalizeHrEmployeeRow(raw: Record<string, string>, line: number
   const hire_date = dateIso(hireDateInput);
   const errors: string[] = [];
 
-  if (!first_name) errors.push("Prénom manquant");
-  if (!last_name) errors.push("Nom manquant");
-  if (!contract_type) errors.push("Type de contrat manquant");
-  if (emailInput && !EMAIL_RE.test(emailInput)) errors.push("Email invalide");
-  if (hireDateInput && !hire_date) errors.push("Date d'embauche invalide");
-  if (matricule.length > 80) errors.push("Matricule supérieur à 80 caractères");
-  if (first_name.length > 120) errors.push("Prénom supérieur à 120 caractères");
-  if (last_name.length > 120) errors.push("Nom supérieur à 120 caractères");
-  if (contract_type.length > 80) errors.push("Type de contrat supérieur à 80 caractères");
+  if (!first_name) errors.push(tr("hr:hr_employee_import.prenom_manquant"));
+  if (!last_name) errors.push(tr("hr:hr_employee_import.nom_manquant"));
+  if (!contract_type) errors.push(tr("hr:hr_employee_import.type_de_contrat_manquant"));
+  if (emailInput && !EMAIL_RE.test(emailInput)) errors.push(tr("hr:hr_employee_import.email_invalide"));
+  if (hireDateInput && !hire_date) errors.push(tr("hr:hr_employee_import.date_d_embauche_invalide"));
+  if (matricule.length > 80) errors.push(tr("hr:hr_employee_import.matricule_superieur_a_80_caracteres"));
+  if (first_name.length > 120) errors.push(tr("hr:hr_employee_import.prenom_superieur_a_120_caracteres"));
+  if (last_name.length > 120) errors.push(tr("hr:hr_employee_import.nom_superieur_a_120_caracteres"));
+  if (contract_type.length > 80) errors.push(tr("hr:hr_employee_import.type_de_contrat_superieur_a_80"));
 
   return {
     line,
@@ -101,44 +103,44 @@ export function normalizeHrEmployeeUpdateRow(
     const reason_code = resolve("reason_code", get("reason_code") ?? "");
     const effective_date = dateIso(get("effective_date") ?? "");
     const reason = get("reason") ?? "";
-    if (!movement_type) errors.push("Type de mouvement absent du référentiel actif");
-    if (!reason_code) errors.push("Motif absent du référentiel actif");
-    if (!effective_date) errors.push("Date d'effet du mouvement invalide");
-    if (reason.length < 3) errors.push("Motif détaillé du mouvement obligatoire");
+    if (!movement_type) errors.push(tr("hr:hr_employee_import.type_de_mouvement_absent_du_referentiel"));
+    if (!reason_code) errors.push(tr("hr:hr_employee_import.motif_absent_du_referentiel_actif"));
+    if (!effective_date) errors.push(tr("hr:hr_employee_import.date_d_effet_du_mouvement_invalide"));
+    if (reason.length < 3) errors.push(tr("hr:hr_employee_import.motif_detaille_du_mouvement_obligatoire"));
     const after_values: Record<string, string | number> = {};
     for (const field of ["base_salary", "tax_dependents"] as const) {
       const value = get(field);
       if (!value) continue;
       const number = Number(value.replace(/\s/g, "").replace(",", "."));
-      if (!Number.isFinite(number) || number < 0 || (field === "tax_dependents" && !Number.isInteger(number))) errors.push(`Valeur invalide : ${field}`);
+      if (!Number.isFinite(number) || number < 0 || (field === "tax_dependents" && !Number.isInteger(number))) errors.push(tr("hr:hr_employee_import.valeur_invalide_field", { field: field }));
       else after_values[field] = number;
     }
     for (const field of ["department", "job_title", "contract_type", "payroll_category"] as const) {
       const value = get(field);
       if (!value) continue;
       const code = resolve(field, value);
-      if (!code) errors.push(`Référence active inconnue : ${field}`); else after_values[field] = code;
+      if (!code) errors.push(tr("hr:hr_employee_import.reference_active_inconnue_field", { field: field })); else after_values[field] = code;
     }
     if (get("end_date")) {
       const end_date = dateIso(get("end_date")!);
-      if (!end_date) errors.push("Date de fin invalide"); else after_values.end_date = end_date;
+      if (!end_date) errors.push(tr("hr:hr_employee_import.date_de_fin_invalide")); else after_values.end_date = end_date;
     }
-    if (!Object.keys(after_values).length) errors.push("Aucun changement fourni pour le mouvement");
+    if (!Object.keys(after_values).length) errors.push(tr("hr:hr_employee_import.aucun_changement_fourni_pour_le_mouvemen"));
     movement = { movement_type: movement_type ?? "", reason_code: reason_code ?? "", effective_date: effective_date ?? "", reason, after_values };
   }
-  if (!matricule) errors.push("Matricule obligatoire pour une mise à jour");
-  else if (!existing.some((employee) => employee.matricule.trim().toLocaleLowerCase() === matricule.toLocaleLowerCase())) errors.push("Matricule inconnu dans cette société");
-  if (Object.keys(fields).length === 0 && !movement) errors.push("Aucun champ d'identité fourni");
+  if (!matricule) errors.push(tr("hr:hr_employee_import.matricule_obligatoire_pour_une_mise_a"));
+  else if (!existing.some((employee) => employee.matricule.trim().toLocaleLowerCase() === matricule.toLocaleLowerCase())) errors.push(tr("hr:hr_employee_import.matricule_inconnu_dans_cette_societe"));
+  if (Object.keys(fields).length === 0 && !movement) errors.push(tr("hr:hr_employee_import.aucun_champ_d_identite_fourni"));
   for (const header of Object.keys(raw)) {
-    if (!allowedHeaders.has(keyOf(header))) errors.push(`Colonne non prise en charge : ${header}`);
+    if (!allowedHeaders.has(keyOf(header))) errors.push(tr("hr:hr_employee_import.colonne_non_prise_en_charge_header", { header: header }));
   }
   for (const field of ["first_name", "last_name"] as const) {
     const value = fields[field];
-    if (value === null) errors.push(`${field === "first_name" ? "Prénom" : "Nom"} ne peut pas être vide`);
-    if (typeof value === "string" && value.length > 120) errors.push(`${field === "first_name" ? "Prénom" : "Nom"} trop long`);
+    if (value === null) errors.push(tr("hr:hr_employee_import.v_ne_peut_pas_etre_vide", { v: field === "first_name" ? "Prénom" : "Nom" }));
+    if (typeof value === "string" && value.length > 120) errors.push(`${field === "first_name" ? tr("hr:hr_employee_import.prenom") : tr("hr:hr_employee_import.nom")} trop long`);
   }
-  if (typeof fields.email === "string" && fields.email && !EMAIL_RE.test(fields.email)) errors.push("Email invalide");
-  if (typeof fields.phone === "string" && fields.phone.length > 80) errors.push("Téléphone trop long");
+  if (typeof fields.email === "string" && fields.email && !EMAIL_RE.test(fields.email)) errors.push(tr("hr:hr_employee_import.email_invalide"));
+  if (typeof fields.phone === "string" && fields.phone.length > 80) errors.push(tr("hr:hr_employee_import.telephone_trop_long"));
   return { line, matricule, fields, ...(movement ? { movement } : {}), errors };
 }
 
@@ -149,7 +151,7 @@ export function markDuplicateHrEmployeeUpdates(rows: HrEmployeeUpdate[]): HrEmpl
     if (key) counts.set(key, (counts.get(key) ?? 0) + 1);
   }
   return rows.map((row) => ({ ...row, errors: counts.get(row.matricule.trim().toLocaleLowerCase())! > 1
-    ? [...row.errors, "Matricule présent plusieurs fois dans le fichier"] : row.errors }));
+    ? [...row.errors, tr("hr:hr_employee_import.matricule_present_plusieurs_fois_dans_le")] : row.errors }));
 }
 
 export function markDuplicateHrEmployeeIdentifiers(
@@ -172,10 +174,10 @@ export function markDuplicateHrEmployeeIdentifiers(
     const errors = [...parsed.errors];
     const matricule = parsed.row.matricule.trim().toLocaleLowerCase();
     const email = parsed.row.email?.trim().toLocaleLowerCase() ?? "";
-    if (matricule && (matricules.get(matricule) ?? 0) > 1) errors.push("Matricule présent plusieurs fois dans le fichier");
-    if (email && (emails.get(email) ?? 0) > 1) errors.push("Courriel présent plusieurs fois dans le fichier");
-    if (matricule && existingMatricules.has(matricule)) errors.push("Matricule déjà utilisé dans cette société");
-    if (email && existingEmails.has(email)) errors.push("Courriel déjà utilisé dans cette société");
+    if (matricule && (matricules.get(matricule) ?? 0) > 1) errors.push(tr("hr:hr_employee_import.matricule_present_plusieurs_fois_dans_le"));
+    if (email && (emails.get(email) ?? 0) > 1) errors.push(tr("hr:hr_employee_import.courriel_present_plusieurs_fois_dans_le"));
+    if (matricule && existingMatricules.has(matricule)) errors.push(tr("hr:hr_employee_import.matricule_deja_utilise_dans_cette_societ"));
+    if (email && existingEmails.has(email)) errors.push(tr("hr:hr_employee_import.courriel_deja_utilise_dans_cette_societe"));
     return { ...parsed, errors };
   });
 }
@@ -188,11 +190,11 @@ export function summarizeHrEmployeeRows(rows: ParsedHrEmployeeRow[]) {
 
 type HrReferenceRow = { kind: string; code: string; label: string; active: boolean };
 
-const REFERENCE_FIELDS = [
-  ["contract_type", "Contrat"],
-  ["department", "Service"],
-  ["job_title", "Poste"],
-] as const;
+const REFERENCE_FIELDS = lazyValue(() => [
+  ["contract_type", tr("hr:hr_employee_import.contrat")],
+  ["department", tr("hr:hr_employee_import.service")],
+  ["job_title", tr("hr:hr_employee_import.poste")],
+] as const);
 
 /**
  * Same rule as the database's `hr_resolve_reference`: an active reference of the company whose code equals the
@@ -210,7 +212,7 @@ export function markUnknownHrReferences(rows: ParsedHrEmployeeRow[], references:
     for (const [field, label] of REFERENCE_FIELDS) {
       const value = parsed.row[field]?.trim();
       if (value && !known(field, value)) {
-        errors.push(`${label} « ${value} » absent du référentiel de la société (Paramètres RH → Référentiels)`);
+        errors.push(tr("hr:hr_employee_import.label_value_absent_du_referentiel_de", { label: label, value: value }));
       }
     }
     return { ...parsed, errors };

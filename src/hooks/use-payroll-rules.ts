@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { apiGet, apiPost, isApiEnabled } from "@/api/client";
 import { useTenantId } from "@/hooks/use-tenant";
 
+import { tr } from "@/i18n";
 /** V149 — une cotisation (CNSS par branche, autre organisme…) d'une version de règles. */
 export type PayrollContribution = {
   id?: string;
@@ -102,26 +103,26 @@ export function useSavePayrollRuleVersion() {
     const { status: _s, validated_at: _v, archived_at: _a, archive_reason: _r, issues: _i, source_snapshot: _snapshot, ...input } = version;
     if (isApiEnabled()) return apiPost<{ id: string }>("/api/v1/hr/payroll/rule-versions", input);
     return rpc("save_payroll_rule_version_with_source", { _input: input });
-  }, "Version des règles enregistrée (brouillon).");
+  }, tr("hr:use_payroll_rules.version_des_regles_enregistree_brouillon"));
 }
 
 export function useValidatePayrollRuleVersion() {
   return useRuleMutation(async (id: string) => {
     if (isApiEnabled()) return apiPost(`/api/v1/hr/payroll/rule-versions/${encodeURIComponent(id)}/validate`, {});
     return rpc("validate_payroll_rule_version", { _id: id });
-  }, "Version validée : elle s'applique aux cycles à partir de sa date d'effet.");
+  }, tr("hr:use_payroll_rules.version_validee_elle_s_applique_aux"));
 }
 
 export function useArchivePayrollRuleVersion() {
   return useRuleMutation(async ({ id, reason }: { id: string; reason: string }) => {
     if (isApiEnabled()) return apiPost(`/api/v1/hr/payroll/rule-versions/${encodeURIComponent(id)}/archive`, { reason });
     return rpc("archive_payroll_rule_version", { _id: id, _reason: reason });
-  }, "Version archivée.");
+  }, tr("hr:use_payroll_rules.version_archivee"));
 }
 
 export function useDeletePayrollRuleVersion() {
   return useRuleMutation(async (id: string) => {
     if (isApiEnabled()) return apiPost(`/api/v1/hr/payroll/rule-versions/${encodeURIComponent(id)}/delete`, {});
     return rpc("delete_payroll_rule_version", { _id: id });
-  }, "Brouillon supprimé.");
+  }, tr("hr:use_payroll_rules.brouillon_supprime"));
 }

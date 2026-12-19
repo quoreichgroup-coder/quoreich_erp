@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { CheckCircle2, Download, Lock, XCircle } from "lucide-react";
 import { canDo, maskAmount, type HrPerms } from "@/lib/hr-roles";
 
+import { tr } from "@/i18n";
 export type PreviewColumn = { key: string; header: string };
 export type PreviewRow = Record<string, string | number>;
 
@@ -49,9 +50,9 @@ export function PayrollExportPreviewDialog({
       <DialogContent className="max-w-2xl">
         <DialogHeader>
           <DialogTitle className="text-sm flex items-center gap-2">
-            Aperçu export {format} — {title}
+            {tr("hr:payroll_export_preview_dialog.apercu_export")}{" "}{format} — {title}
             <Badge variant="outline" className="text-[10px]">
-              {rows.length} ligne(s) · {columns.length} colonne(s)
+              {rows.length}{" "}{tr("hr:payroll_export_preview_dialog.ligne_s")}{" "}{columns.length}{" "}{tr("hr:payroll_export_preview_dialog.colonne_s")}
             </Badge>
           </DialogTitle>
         </DialogHeader>
@@ -59,9 +60,9 @@ export function PayrollExportPreviewDialog({
         {!allowed && (
           <Alert variant="destructive">
             <Lock className="w-4 h-4" />
-            <AlertTitle className="text-xs">Export verrouillé</AlertTitle>
+            <AlertTitle className="text-xs">{tr("hr:payroll_export_preview_dialog.export_verrouille")}</AlertTitle>
             <AlertDescription className="text-[11px]">
-              Le droit « Exporter » doit être attribué à votre rôle dans Paramètres → Administration → Rôles et autorisations.
+              {tr("hr:payroll_export_preview_dialog.le_droit_exporter_doit_etre_attribue")}
             </AlertDescription>
           </Alert>
         )}
@@ -69,33 +70,33 @@ export function PayrollExportPreviewDialog({
         {balanced === false && missingRoles.length > 0 && (
           <Alert variant="destructive">
             <XCircle className="w-4 h-4" />
-            <AlertTitle className="text-xs">Paramétrage comptable incomplet</AlertTitle>
+            <AlertTitle className="text-xs">{tr("hr:payroll_export_preview_dialog.parametrage_comptable_incomplet")}</AlertTitle>
             <AlertDescription className="text-[11px]">
-              Rôles sans compte : {missingRoles.join(", ")} — l'export reflète l'état actuel ; la comptabilisation sera refusée.
+              {tr("hr:payroll_export_preview_dialog.roles_sans_compte")}{" "}{missingRoles.join(", ")}{" "}{tr("hr:payroll_export_preview_dialog.l_export_reflete_l_etat_actuel")}
             </AlertDescription>
           </Alert>
         )}
         {balanced === false && missingRoles.length === 0 && (
           <Alert variant="destructive">
             <XCircle className="w-4 h-4" />
-            <AlertTitle className="text-xs">Écriture SYSCOHADA déséquilibrée</AlertTitle>
+            <AlertTitle className="text-xs">{tr("hr:payroll_export_preview_dialog.ecriture_syscohada_desequilibree")}</AlertTitle>
             <AlertDescription className="text-[11px] font-mono">
-              D {maskAmount(perms, totalDebit ?? 0)} / C {maskAmount(perms, totalCredit ?? 0)} {currency?.trim() || "Devise non enregistrée"} — l'export reflète l'état actuel ; la comptabilisation sera refusée.
+              D {maskAmount(perms, totalDebit ?? 0)}{" "}{tr("hr:payroll_export_preview_dialog.c")}{" "}{maskAmount(perms, totalCredit ?? 0)} {currency?.trim() || tr("hr:payroll_export_preview_dialog.devise_non_enregistree")}{" "}{tr("hr:payroll_export_preview_dialog.l_export_reflete_l_etat_actuel")}
             </AlertDescription>
           </Alert>
         )}
         {balanced === true && (
           <Alert>
             <CheckCircle2 className="w-4 h-4" />
-            <AlertTitle className="text-xs">Écriture équilibrée</AlertTitle>
+            <AlertTitle className="text-xs">{tr("hr:payroll_export_preview_dialog.ecriture_equilibree")}</AlertTitle>
             <AlertDescription className="text-[11px] font-mono">
-              D {maskAmount(perms, totalDebit ?? 0)} = C {maskAmount(perms, totalCredit ?? 0)} {currency?.trim() || "Devise non enregistrée"}
+              D {maskAmount(perms, totalDebit ?? 0)}{" "}{tr("hr:payroll_export_preview_dialog.c_2")}{" "}{maskAmount(perms, totalCredit ?? 0)} {currency?.trim() || tr("hr:payroll_export_preview_dialog.devise_non_enregistree")}
             </AlertDescription>
           </Alert>
         )}
 
         <div className="border border-border rounded-md overflow-auto max-h-[40vh]">
-          <Table aria-label="Prévisualisation de l’export de paie" mobileColumns={columns.map((col, index) => ({ label: col.header, kind: index === 0 ? "primary" as const : undefined }))} className="w-full text-xs md:min-w-[40rem]">
+          <Table aria-label={tr("hr:payroll_export_preview_dialog.previsualisation_de_l_export_de_paie")} mobileColumns={columns.map((col, index) => ({ label: col.header, kind: index === 0 ? "primary" as const : undefined }))} className="w-full text-xs md:min-w-[40rem]">
             <TableHeader className="bg-muted/30">
               <TableRow className="border-b border-border">
                 {columns.map((c) => (
@@ -107,7 +108,7 @@ export function PayrollExportPreviewDialog({
             </TableHeader>
             <TableBody>
               {preview.length === 0 ? (
-                <TableRow><TableCell colSpan={columns.length} className="px-3 py-6 text-center text-muted-foreground">Aucune ligne à exporter.</TableCell></TableRow>
+                <TableRow><TableCell colSpan={columns.length} className="px-3 py-6 text-center text-muted-foreground">{tr("hr:payroll_export_preview_dialog.aucune_ligne_a_exporter")}</TableCell></TableRow>
               ) : preview.map((r, i) => (
                 <TableRow key={i} className="border-b border-border/50">
                   {columns.map((c) => (
@@ -120,18 +121,18 @@ export function PayrollExportPreviewDialog({
         </div>
         {rows.length > preview.length && (
           <p className="text-[11px] text-muted-foreground">
-            Aperçu des 5 premières lignes — le fichier en contiendra {rows.length}.
+            {tr("hr:payroll_export_preview_dialog.apercu_des_5_premieres_lignes_le")}{" "}{rows.length}.
           </p>
         )}
 
         <DialogFooter>
-          <Button variant="outline" size="sm" onClick={() => onOpenChange(false)}>Annuler</Button>
+          <Button variant="outline" size="sm" onClick={() => onOpenChange(false)}>{tr("hr:payroll_export_preview_dialog.annuler")}</Button>
           <Button
             size="sm" className="gap-1"
             disabled={!allowed || rows.length === 0}
             onClick={() => { onConfirm(); onOpenChange(false); }}
           >
-            <Download className="w-3 h-3" /> Télécharger {format}
+            <Download className="w-3 h-3" />{" "}{tr("hr:payroll_export_preview_dialog.telecharger")}{" "}{format}
           </Button>
         </DialogFooter>
       </DialogContent>

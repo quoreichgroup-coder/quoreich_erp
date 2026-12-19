@@ -9,6 +9,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useTenantId } from "@/hooks/use-tenant";
 import { useMyAccess } from "@/hooks/use-my-access";
 import { apiGet, apiPut, isApiEnabled } from "@/api/client";
+import { CompanyLogoField } from "@/components/CompanyLogoField";
 
 /*
  * Identité légale de la société (V47), imprimée en tête de chaque pièce : raison sociale, adresse,
@@ -38,18 +39,26 @@ export function CompanyIdentityPanel() {
     enabled: !!tenantId,
     queryFn: async () => {
       const { data, error } = isApiEnabled() ? { data: await apiGet<any>("/api/v1/company/identity"), error: null } : await (supabase as any).from("tenants")
-        .select("name, legal_name, address, phone, email, rccm, tax_id, tax_regime, tax_office, bank_details").eq("id", tenantId).single();
+        .select("name, legal_name, address, phone, email, rccm, tax_id, tax_regime, tax_office, bank_details, logo").eq("id", tenantId).single();
       if (error) throw error;
       return data as Record<string, string | null>;
     },
   });
   const [form, setForm] = useState<Record<string, string>>({});
+  // Le logo n'est envoyé que s'il a changé : la clé absente garde le logo enregistré (V331).
+  const [logo, setLogo] = useState<string | null>(null);
+  const [logoChanged, setLogoChanged] = useState(false);
   useEffect(() => {
-    if (data) setForm(Object.fromEntries(FIELDS.map((f) => [f.key, data[f.key] ?? ""])));
+    if (data) {
+      setForm(Object.fromEntries(FIELDS.map((f) => [f.key, data[f.key] ?? ""])));
+      setLogo(data.logo ?? null);
+      setLogoChanged(false);
+    }
   }, [data]);
   const save = useMutation({
     mutationFn: async () => {
-      const { error } = isApiEnabled() ? (await apiPut("/api/v1/company/identity", form), { error: null }) : await (supabase as any).rpc("set_company_identity", { _identity: form });
+      const identity = logoChanged ? { ...form, logo: logo ?? "" } : form;
+      const { error } = isApiEnabled() ? (await apiPut("/api/v1/company/identity", identity), { error: null }) : await (supabase as any).rpc("set_company_identity", { _identity: identity });
       if (error) throw error;
     },
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["company-identity"] }); toast.success("Identité de la société enregistrée"); },
@@ -65,6 +74,7 @@ export function CompanyIdentityPanel() {
           Imprimée en tête des devis, commandes, livraisons, factures, avoirs et relevés. Une mention vide s'imprime « à renseigner ».
         </p>
       </div>
+      <CompanyLogoField value={logo} disabled={!isAdmin} onChange={(v) => { setLogo(v); setLogoChanged(true); }} />
       <div className="grid grid-cols-2 gap-3">
         {FIELDS.map((f) => (
           <div key={f.key} className={f.wide ? "col-span-2 space-y-1.5" : "space-y-1.5"}>

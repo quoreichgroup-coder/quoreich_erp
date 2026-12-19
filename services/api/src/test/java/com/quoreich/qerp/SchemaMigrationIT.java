@@ -181,6 +181,8 @@ class SchemaMigrationIT {
           "code_structures",
           // V340 — registre transverse des numérotations, pièces de stock numérotées.
           "numbering_document_types",
+          // V330 — reprise des dettes fournisseurs (BL-PRC-11).
+          "ap_opening_batches",
           // V265 (ex-V230) — maintenance (EAM) : socle et maintenance corrective.
           "eam_settings", "eam_functional_locations", "eam_technical_objects", "eam_references", "eam_notifications", "eam_work_orders", "eam_work_order_operations", "eam_work_order_materials", "eam_work_order_issues", "eam_confirmations", "eam_events",
           // V266–V269 (ex-V231–V234) — maintenance : objets, gammes, préventif, planification, coûts.
@@ -375,6 +377,8 @@ class SchemaMigrationIT {
           "apply_location_structure", "code_mask_level", "guard_code_structure",
           // V340 — registre transverse des numérotations, pièces de stock numérotées.
           "assign_stock_document_number",
+          // V330 — reprise des dettes fournisseurs, sans écriture.
+          "guard_ap_opening_invoice", "import_ap_opening_balances", "cancel_ap_opening_batch",
           // V265 (ex-V230) — point d'entrée unique de la maintenance (les outils sont dans qerp_module_internal).
           "maintenance",
           // V210-V220: payroll MVP objects reviewed against the additive migrations.
@@ -850,6 +854,8 @@ class SchemaMigrationIT {
           "code_structures/Lecture société", "code_structures/Paramétrage habilité",
           // V340 — registre transverse des numérotations, pièces de stock numérotées.
           "numbering_document_types/Lecture du catalogue",
+          // V330 — lots de reprise : lecture société, module AP.
+          "ap_opening_batches/Lecture société",
           // V265 (ex-V230) — lecture par la société ; aucune écriture directe.
           "eam_settings/Lecture société", "eam_functional_locations/Lecture société", "eam_technical_objects/Lecture société", "eam_references/Lecture société", "eam_notifications/Lecture société", "eam_work_orders/Lecture société", "eam_work_order_operations/Lecture société", "eam_work_order_materials/Lecture société", "eam_work_order_issues/Lecture société", "eam_confirmations/Lecture société", "eam_events/Lecture société",
           // V266–V269 (ex-V231–V234) — maintenance (lecture société) ; V266 : pièces jointes maintenance réservées au module et au droit.
@@ -1197,6 +1203,8 @@ class SchemaMigrationIT {
           "code_structures/trg_guard_code_structure", "eam_functional_locations/trg_apply_location_structure",
           // V340 — registre transverse des numérotations, pièces de stock numérotées.
           "stock_movements/trg_stock_mov_number",
+          // V330 — seule la reprise rattache une facture fournisseur à un lot.
+          "ap_invoices/trg_guard_ap_opening_invoice",
           // V325 — une commande ne cite plus une ligne de demande annulée ou rejetée.
           "po_lines/trg_po_line_requisition_status",
           // V266–V269 (ex-V231–V234) — maintenance : équipement actif, contrôles finaux, appels du préventif, clôture financière, pièces jointes.

@@ -91,7 +91,9 @@ test("impression des pièces et actions groupées dans les modules", async ({ pa
   const mouvements = page.getByTestId("stock-movement-row");
   await expect(mouvements.first()).toBeVisible();
   await mouvements.first().getByRole("checkbox").check();
-  expect(await signature(await telecharger(page, page.getByTestId("stock-slip-print").getByRole("button", { name: "Aperçu et impression" }), /^bon-.*\.pdf$/))).toBe("%PDF");
+  // Le nom suit la nature du dernier mouvement de la société de test (inventory-print.ts) : bon de mouvements,
+  // bon de transfert, ou relevé quand la ligne est un seul côté d'un transfert.
+  expect(await signature(await telecharger(page, page.getByTestId("stock-slip-print").getByRole("button", { name: "Aperçu et impression" }), /^(bon|releve)-.*\.pdf$/))).toBe("%PDF");
 
   obs.etape("trésorerie : bordereau ou ordre de virement de la sélection");
   await page.goto("/treasury/transactions");

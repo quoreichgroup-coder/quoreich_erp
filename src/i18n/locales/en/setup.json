@@ -64,5 +64,17 @@
     "create": "Company creation failed. Try again.",
     "join": "The company could not be joined. Check the code and try again.",
     "references": "Available preferences could not be loaded. Try again."
+  },
+  "logo": {
+    "label": "Logo (PNG or JPEG, 290 KB max)",
+    "help": "Printed at the top of every document, payslips included. Without a new choice, the saved logo is kept.",
+    "none": "No logo",
+    "alt": "Company logo",
+    "remove": "Remove logo",
+    "errors": {
+      "format": "Logo rejected: choose a PNG or JPEG image.",
+      "size": "Logo rejected: the image exceeds 290 KB.",
+      "read": "The logo could not be read."
+    }
   }
 }

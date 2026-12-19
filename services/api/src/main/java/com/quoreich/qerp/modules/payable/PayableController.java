@@ -252,6 +252,34 @@ public class PayableController {
     return sql.one("SELECT public.ap_payable_ledger_at(?) AS ledger", asOf == null ? java.time.LocalDate.now() : asOf);
   }
 
+  @GetMapping("/opening-batches")
+  @Operation(operationId = "listApOpeningBatches", summary = "Lots de reprise des dettes fournisseurs (V330, BL-PRC-11)")
+  public JsonNode openingBatches() {
+    return sql.list("SELECT b.*, (SELECT coalesce(sum(i.total - i.amount_paid), 0) FROM public.ap_invoices i WHERE i.opening_batch_id = b.id)"
+        + " AS outstanding FROM public.ap_opening_batches b ORDER BY b.created_at DESC");
+  }
+
+  @GetMapping("/opening-batches/{id}/invoices")
+  @Operation(operationId = "listApOpeningBatchInvoices", summary = "Factures reprises d'un lot, avec leur reste dû")
+  public JsonNode openingBatchInvoices(@PathVariable UUID id) {
+    return sql.list("SELECT i.id, i.invoice_number, i.invoice_date, i.due_date, i.total, i.amount_paid, i.status, i.opening_original_total,"
+        + " s.name AS supplier_name FROM public.ap_invoices i JOIN public.suppliers s ON s.id = i.supplier_id"
+        + " WHERE i.opening_batch_id = ?::uuid ORDER BY s.name, i.due_date, i.invoice_number", id.toString());
+  }
+
+  @PostMapping("/opening-batches")
+  @Operation(operationId = "importApOpeningBalances",
+      summary = "Reprendre les factures fournisseurs non réglées : tout ou rien, sans écriture, rejouable (droit ap.opening_import)")
+  public JsonNode importOpeningBalances(@RequestBody Map<String, Object> b) {
+    return sql.call("import_ap_opening_balances", args("_cutoff", b.get("cutoff_date"), "_file_name", b.get("file_name"), "_rows", b.get("rows")));
+  }
+
+  @PostMapping("/opening-batches/{id}/cancellation")
+  @Operation(operationId = "cancelApOpeningBatch", summary = "Annuler un lot de reprise dont aucune facture n'est réglée (motif obligatoire)")
+  public JsonNode cancelOpeningBatch(@PathVariable UUID id, @RequestBody Map<String, Object> b) {
+    return sql.call("cancel_ap_opening_batch", args("_batch_id", id, "_reason", b.get("reason")));
+  }
+
   @GetMapping("/audit-trail")
   @Operation(operationId = "listApAuditTrail", summary = "Piste d'audit des lots AP")
   public JsonNode auditTrail(@RequestParam(defaultValue = "100") int limit) {

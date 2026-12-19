@@ -98,10 +98,15 @@ describe("HR / Payroll SoD", () => {
     expect(maskAmount(permsFromRoles([]), 1500)).toBe("•••••");
   });
 
-  it("masking: every hr_* role unlocks sensitive view", () => {
-    for (const role of ALL_HR_ROLES) {
+  it("masking: hr.view_sensitive roles unlock amounts; payroll entry (hr_clerk) stays masked like the database (V210)", () => {
+    for (const role of ALL_HR_ROLES.filter((r) => r !== "hr_clerk")) {
       expect(maskAmount(permsFromRoles([role]), 1500)).not.toBe("•••••");
     }
+    expect(maskAmount(permsFromRoles(["hr_clerk"]), 1500)).toBe("•••••");
+    // Un montant décimal garde toujours deux chiffres (« 174,10 », jamais « 174,1 ») ; un montant entier n'en a pas.
+    const admin = permsFromRoles([ALL_HR_ROLES.find((r) => r !== "hr_clerk")!]);
+    expect(maskAmount(admin, 5975174.1).replace(/\s/g, " ")).toBe("5 975 174,10");
+    expect(maskAmount(admin, 6190000).replace(/\s/g, " ")).toBe("6 190 000");
   });
 
   it("recovery: accidental conflicting grant requires revoke-first", () => {

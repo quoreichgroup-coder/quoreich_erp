@@ -264,6 +264,23 @@ class CompanySetupIT {
   }
 
   @Test
+  void profileStepSavesTheCompanyLogoAndKeepsItWhenResavedWithoutOne() throws Exception {
+    String logo = "data:image/png;base64,iVBORw0KGgo=";
+    mvc.perform(put("/api/v1/company/setup/steps/2").with(jwt().jwt(b -> b.subject(user))).contentType("application/json")
+        .content("{\"legal_name\":\"Company SARL\",\"address\":\"Ouagadougou\",\"logo\":\"data:image/gif;base64,R0lG\"}"))
+        .andExpect(status().isUnprocessableEntity());
+    mvc.perform(put("/api/v1/company/setup/steps/2").with(jwt().jwt(b -> b.subject(user))).contentType("application/json")
+        .content("{\"legal_name\":\"Company SARL\",\"address\":\"Ouagadougou\",\"logo\":\"" + logo + "\"}"))
+        .andExpect(status().isOk());
+    assertThat(PostgresFixture.textAsAdmin(DATABASE, "SELECT logo FROM tenants WHERE id = '" + tenant + "'")).isEqualTo(logo);
+    // The screen omits the key when the logo was not changed: the saved logo stays.
+    mvc.perform(put("/api/v1/company/setup/steps/2").with(jwt().jwt(b -> b.subject(user))).contentType("application/json")
+        .content("{\"legal_name\":\"Company SARL\",\"address\":\"Bobo-Dioulasso\"}"))
+        .andExpect(status().isOk());
+    assertThat(PostgresFixture.textAsAdmin(DATABASE, "SELECT logo FROM tenants WHERE id = '" + tenant + "'")).isEqualTo(logo);
+  }
+
+  @Test
   void finishedWizardCannotBeUsedToRewriteAnOperatingCompanyCurrency() throws Exception {
     completeSetup();
     mvc.perform(put("/api/v1/company/setup/steps/3").with(jwt().jwt(b -> b.subject(user)))

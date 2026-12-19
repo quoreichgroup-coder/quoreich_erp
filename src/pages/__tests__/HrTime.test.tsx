@@ -68,4 +68,24 @@ describe("HrTime", () => {
     await screen.findByText("Vacances");
     expect(screen.queryByRole("button", { name: "Approuver" })).toBeNull();
   });
+
+  it("HRP-UI-02 : cherche dans toute la liste puis pagine les demandes par 15", async () => {
+    const many = Array.from({ length: 20 }, (_, i) => ({ ...request, id: `r${i + 1}`, reason: `Motif ${i + 1}`,
+      matricule: `M${i + 1}`, employee_name: i === 19 ? "Éléonore Bénéficiaire" : `Salarié ${i + 1}` }));
+    mocks.rpc.mockImplementation(async (name: string) => ({
+      data: name === "list_hr_time_requests" ? many : name.startsWith("list_") ? [] : "new-id", error: null }));
+    renderPage();
+    await screen.findByText("Motif 15");
+    expect(screen.queryByText("Motif 16")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Page 2" }));
+    expect(await screen.findByText("Motif 20")).toBeInTheDocument();
+    fireEvent.change(screen.getAllByPlaceholderText("Rechercher (matricule, nom, type)…")[0], { target: { value: "éléonore" } });
+    expect(await screen.findByText("Motif 20")).toBeInTheDocument();
+    expect(screen.queryByText("Motif 1")).toBeNull();
+    // Chaque mot doit figurer dans une colonne : matricule + nom désignent une seule ligne.
+    fireEvent.change(screen.getAllByPlaceholderText("Rechercher (matricule, nom, type)…")[0], { target: { value: "M2 salarié" } });
+    expect(await screen.findByText("Motif 2")).toBeInTheDocument();
+    expect(screen.queryByText("Motif 20")).toBeNull();
+    expect(screen.queryByText("Motif 3")).toBeNull();
+  });
 });

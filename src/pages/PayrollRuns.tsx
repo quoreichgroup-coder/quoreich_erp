@@ -29,6 +29,9 @@ import { PayrollRunDialog } from "@/components/PayrollRunDialog";
 import { validatePayrollRunInput } from "@/lib/hr-periods";
 import { dateFr } from "@/lib/document-pdf";
 
+import { tr } from "@/i18n";
+import { formatDate } from "@/lib/locale-format";
+import { useTranslation } from "react-i18next";
 const STATUS_STYLES: Record<string, string> = {
   draft:    "bg-muted text-muted-foreground border-muted",
   approved: "bg-primary/15 text-primary border-primary/20",
@@ -36,17 +39,23 @@ const STATUS_STYLES: Record<string, string> = {
   reversed: "bg-destructive/10 text-destructive border-destructive/20",
 };
 const STATUS_LABEL: Record<string, string> = {
-  draft: "Brouillon", approved: "Approuvé", posted: "Comptabilisé", reversed: "Contrepassé",
+  get draft() { return tr("hr:payroll_runs.brouillon"); }, get approved() { return tr("hr:payroll_runs.approuve"); }, get posted() { return tr("hr:payroll_runs.comptabilise"); }, get reversed() { return tr("hr:payroll_runs.contrepasse"); },
 };
 
 type SortKey = "period" | "pay_date" | "status" | "gross_total" | "net_total" | "employee_count";
 
+// Flèches de tri : signes, pas du texte à traduire.
+const SORT_ASC = "\u2191";
+const SORT_DESC = "\u2193";
+
 export default function PayrollRuns() {
+  // Charge le catalogue RH (suspend jusqu'au chargement) et rerend la page au changement de langue.
+  useTranslation("hr");
   const perms = useMyHrRoles();
   const canExport = canDo(perms, "export");
   const canCreate = canDo(perms, "create_payroll_run");
-  const exportTip = actionTooltip(perms, "export", "Exporter les cycles");
-  const createTip = actionTooltip(perms, "create_payroll_run", "Créer un cycle");
+  const exportTip = actionTooltip(perms, "export", tr("hr:payroll_runs.exporter_les_cycles"));
+  const createTip = actionTooltip(perms, "create_payroll_run", tr("hr:payroll_runs.creer_un_cycle"));
   const kpis = usePayrollKpis();
   const [openRun, setOpenRun] = useState<PayrollRun | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
@@ -90,24 +99,24 @@ export default function PayrollRuns() {
     currency: r.payroll_currency_code ?? "Devise non enregistrée",
     status: STATUS_LABEL[r.status] ?? r.status,
     employees: r.employee_count,
-    gross: canDo(perms, "view_sensitive") ? Number(r.gross_total) : "Masqué",
-    net: canDo(perms, "view_sensitive") ? Number(r.net_total) : "Masqué",
+    gross: canDo(perms, "view_sensitive") ? Number(r.gross_total) : tr("hr:payroll_runs.masque"),
+    net: canDo(perms, "view_sensitive") ? Number(r.net_total) : tr("hr:payroll_runs.masque"),
   }));
   const exportColumns = [
-    { key: "period", header: "Période", width: 14 },
-    { key: "pay_date", header: "Date de paie", width: 16 },
-    { key: "currency", header: "Devise", width: 16 },
-    { key: "status", header: "Statut", width: 18 },
-    { key: "employees", header: "Effectif", width: 12 },
-    { key: "gross", header: "Brut", width: 18 },
-    { key: "net", header: "Net", width: 18 },
+    { key: "period", header: tr("hr:payroll_runs.periode"), width: 14 },
+    { key: "pay_date", header: tr("hr:payroll_runs.date_de_paie"), width: 16 },
+    { key: "currency", header: tr("hr:payroll_runs.devise"), width: 16 },
+    { key: "status", header: tr("hr:payroll_runs.statut"), width: 18 },
+    { key: "employees", header: tr("hr:payroll_runs.effectif"), width: 12 },
+    { key: "gross", header: tr("hr:payroll_runs.brut"), width: 18 },
+    { key: "net", header: tr("hr:payroll_runs.net"), width: 18 },
   ] as const;
   const handleExportPdf = () => {
     if (!canExport) return;
     void exportToPDF({
       filename: `cycles-paie-${new Date().toISOString().slice(0, 10)}`,
-      title: "Cycles de paie",
-      subtitle: `Filtres appliqués · ${filtered.length} cycle(s) · ${new Date().toLocaleDateString("fr-FR")}`,
+      title: tr("hr:payroll_runs.cycles_de_paie"),
+      subtitle: tr("hr:payroll_runs.filtres_appliques_length_cycle_s_v", { length: filtered.length, v: formatDate(new Date().toISOString().slice(0, 10)) }),
       columns: exportColumns.map((column) => ({ key: column.key, header: column.header })),
       rows: exportRows,
     });
@@ -115,27 +124,27 @@ export default function PayrollRuns() {
 
   return (
     <PageShell>
-      <Breadcrumb items={[{ label: "RH et paie", href: "/hr" }, { label: "Transactions" }, { label: "Cycles de paie" }]} />
+      <Breadcrumb items={[{ label: tr("hr:payroll_runs.rh_et_paie"), href: "/hr" }, { label: tr("hr:payroll_runs.transactions") }, { label: tr("hr:payroll_runs.cycles_de_paie") }]} />
         <TransactionTabsBar module="/hr" />
       <GuidanceBanner
-        title="Tableau de bord — Paie"
-        description="KPI, derniers cycles et prochaines échéances. Montants masqués sans rôle hr_*."
+        title={tr("hr:payroll_runs.tableau_de_bord_paie")}
+        description={tr("hr:payroll_runs.kpi_derniers_cycles_et_prochaines_echean")}
       />
 
       {kpis.isError && (
         <div role="alert" className="mb-4 flex items-center justify-between gap-3 rounded-md border border-destructive/30 bg-destructive/5 p-3 text-xs flex-wrap">
-          <span className="text-destructive">Les données de paie ne sont pas disponibles. Aucun total ne peut être confirmé.</span>
-          <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => void kpis.refetch()}>Réessayer</Button>
+          <span className="text-destructive">{tr("hr:payroll_runs.les_donnees_de_paie_ne_sont")}</span>
+          <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => void kpis.refetch()}>{tr("hr:payroll_runs.reessayer")}</Button>
         </div>
       )}
 
       <div className="flex items-center justify-between mb-4 gap-2 flex-wrap">
         <PageHeader title={<span className="inline-flex flex-wrap items-center gap-2">
-          <Wallet className="w-4 h-4 text-primary" /> Cycles de paie
+          <Wallet className="w-4 h-4 text-primary" />{" "}{tr("hr:payroll_runs.cycles_de_paie")}
         </span>} />
         <div className="flex items-center gap-2 flex-wrap">
           <CreateRunButton open={createOpen} onOpenChange={setCreateOpen} disabled={!canCreate} tip={createTip} />
-          <ExportButtons pdf={false} label="Cycles" rows={exportRows} columns={[...exportColumns]} filename={`cycles-paie-${new Date().toISOString().slice(0, 10)}`} sheetName="Cycles de paie" disabled={!canExport || kpis.isError} />
+          <ExportButtons pdf={false} label={tr("hr:payroll_runs.cycles")} rows={exportRows} columns={[...exportColumns]} filename={`cycles-paie-${new Date().toISOString().slice(0, 10)}`} sheetName="Cycles de paie" disabled={!canExport || kpis.isError} />
           <Button variant="outline" size="sm" className="h-8 text-xs gap-1" disabled={!canExport || filtered.length === 0 || kpis.isError} aria-label={exportTip} title={exportTip} onClick={handleExportPdf}>
             {canExport ? <FileText className="w-3 h-3" /> : <Lock className="w-3 h-3" />} PDF
           </Button>
@@ -143,13 +152,13 @@ export default function PayrollRuns() {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-4 gap-3 mb-4">
-        <Kpi label="Employés actifs" value={kpis.isError ? "—" : String(kpis.activeEmployees)} icon={Users} />
-        <Kpi label="Cycles enregistrés" value={kpis.isError ? "—" : String(kpis.runsCount)} icon={CalendarClock} />
-        <Kpi label="Brut exercice" value={kpis.isError ? "Indisponible" : kpis.ytdGross == null ? "Non comparable" : maskAmount(perms, kpis.ytdGross)} suffix={kpis.currency} icon={TrendingUp} />
+        <Kpi label={tr("hr:payroll_runs.employes_actifs")} value={kpis.isError ? "—" : String(kpis.activeEmployees)} icon={Users} />
+        <Kpi label={tr("hr:payroll_runs.cycles_enregistres")} value={kpis.isError ? "—" : String(kpis.runsCount)} icon={CalendarClock} />
+        <Kpi label={tr("hr:payroll_runs.brut_exercice")} value={kpis.isError ? "Indisponible" : kpis.ytdGross == null ? "Non comparable" : maskAmount(perms, kpis.ytdGross)} suffix={kpis.currency} icon={TrendingUp} />
         <Kpi
-          label="Dernier cycle"
+          label={tr("hr:payroll_runs.dernier_cycle")}
           value={kpis.isError ? "—" : kpis.lastRun ? kpis.lastRun.period : "—"}
-          sub={kpis.isError ? "Données indisponibles" : kpis.lastRun ? `Net ${maskAmount(perms, Number(kpis.lastRun.net_total))} ${kpis.lastRun.payroll_currency_code ?? "Devise non enregistrée"}` : ""}
+          sub={kpis.isError ? tr("hr:payroll_runs.donnees_indisponibles") : kpis.lastRun ? tr("hr:payroll_runs.net_perms_v", { perms: maskAmount(perms, Number(kpis.lastRun.net_total)), v: kpis.lastRun.payroll_currency_code ?? "Devise non enregistrée" }) : ""}
           icon={Wallet}
         />
       </div>
@@ -158,60 +167,60 @@ export default function PayrollRuns() {
         <Card className="border-border lg:col-span-2">
           <CardContent className="p-0">
             <div className="px-4 py-3 border-b border-border flex flex-wrap items-center gap-2">
-              <h2 className="text-sm font-semibold mr-auto">Cycles récents</h2>
+              <h2 className="text-sm font-semibold mr-auto">{tr("hr:payroll_runs.cycles_recents")}</h2>
               <div className="relative">
                 <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-3 h-3 text-muted-foreground" />
-                <Input aria-label="Rechercher (période, date)…"
+                <Input aria-label={tr("hr:payroll_runs.rechercher_periode_date")}
                   value={q} onChange={(e) => setQ(e.target.value)}
-                  placeholder="Rechercher (période, date)…"
+                  placeholder={tr("hr:payroll_runs.rechercher_periode_date")}
                   className="h-8 text-xs pl-7 w-56 max-w-full"
                 />
               </div>
-              <Input aria-label="Année/mois (AAAA ou AAAA-MM)"
+              <Input aria-label={tr("hr:payroll_runs.annee_mois_aaaa_ou_aaaa_mm")}
                 value={periodFilter} onChange={(e) => setPeriodFilter(e.target.value)}
-                placeholder="Année/mois (AAAA ou AAAA-MM)"
+                placeholder={tr("hr:payroll_runs.annee_mois_aaaa_ou_aaaa_mm")}
                 className="h-8 text-xs w-44 max-w-full"
               />
               <Select value={status} onValueChange={setStatus}>
-                <SelectTrigger aria-label="Filtrer les cycles de paie par statut" className="h-8 text-xs w-36 max-w-full"><SelectValue /></SelectTrigger>
+                <SelectTrigger aria-label={tr("hr:payroll_runs.filtrer_les_cycles_de_paie_par")} className="h-8 text-xs w-36 max-w-full"><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">Tous statuts</SelectItem>
-                  <SelectItem value="draft">Brouillon</SelectItem>
-                  <SelectItem value="approved">Approuvé</SelectItem>
-                  <SelectItem value="posted">Comptabilisé</SelectItem>
+                  <SelectItem value="all">{tr("hr:payroll_runs.tous_statuts")}</SelectItem>
+                  <SelectItem value="draft">{tr("hr:payroll_runs.brouillon")}</SelectItem>
+                  <SelectItem value="approved">{tr("hr:payroll_runs.approuve")}</SelectItem>
+                  <SelectItem value="posted">{tr("hr:payroll_runs.comptabilise")}</SelectItem>
                 </SelectContent>
               </Select>
               {(q || status !== "all" || periodFilter) && (
                 <Button variant="ghost" size="sm" className="h-8 px-2 text-xs" onClick={resetFilters}>
-                  <X className="w-3 h-3 mr-1" /> Réinitialiser
+                  <X className="w-3 h-3 mr-1" />{" "}{tr("hr:payroll_runs.reinitialiser")}
                 </Button>
               )}
             </div>
             <div className="px-4 py-1.5 text-[11px] text-muted-foreground border-b border-border/50">
-              {filtered.length} / {kpis.runs.length} cycle(s)
+              {filtered.length} / {kpis.runs.length}{" "}{tr("hr:payroll_runs.cycle_s")}
             </div>
             <div className="overflow-auto">
-              <Table aria-label="Cycles de paie" mobileColumns={[{ label: "Période", kind: "primary", sortable: true }, { label: "Date de paie", sortable: true }, { label: "Employés", sortable: true }, { label: "Brut", sortable: true }, { label: "Net", sortable: true }, { label: "Statut", sortable: true }, { label: "Actions", kind: "actions" }]} className="w-full text-xs md:min-w-[40rem]">
+              <Table aria-label={tr("hr:payroll_runs.cycles_de_paie")} mobileColumns={[{ label: tr("hr:payroll_runs.periode"), kind: "primary", sortable: true }, { label: tr("hr:payroll_runs.date_de_paie"), sortable: true }, { label: tr("hr:payroll_runs.employes"), sortable: true }, { label: tr("hr:payroll_runs.brut"), sortable: true }, { label: tr("hr:payroll_runs.net"), sortable: true }, { label: tr("hr:payroll_runs.statut"), sortable: true }, { label: tr("hr:payroll_runs.actions"), kind: "actions" }]} className="w-full text-xs md:min-w-[40rem]">
                 <TableHeader>
                   <TableRow className="border-b border-border bg-muted/30">
-                    <SortTh active={sortKey === "period"} dir={sortDir} onClick={() => toggleSort("period")}>Période</SortTh>
-                    <SortTh active={sortKey === "pay_date"} dir={sortDir} onClick={() => toggleSort("pay_date")}>Date paie</SortTh>
-                    <SortTh active={sortKey === "employee_count"} dir={sortDir} onClick={() => toggleSort("employee_count")}>Employés</SortTh>
-                    <SortTh active={sortKey === "gross_total"} dir={sortDir} onClick={() => toggleSort("gross_total")} className="text-right">Brut</SortTh>
-                    <SortTh active={sortKey === "net_total"} dir={sortDir} onClick={() => toggleSort("net_total")} className="text-right">Net</SortTh>
-                    <SortTh active={sortKey === "status"} dir={sortDir} onClick={() => toggleSort("status")}>Statut</SortTh>
+                    <SortTh active={sortKey === "period"} dir={sortDir} onClick={() => toggleSort("period")}>{tr("hr:payroll_runs.periode")}</SortTh>
+                    <SortTh active={sortKey === "pay_date"} dir={sortDir} onClick={() => toggleSort("pay_date")}>{tr("hr:payroll_runs.date_paie")}</SortTh>
+                    <SortTh active={sortKey === "employee_count"} dir={sortDir} onClick={() => toggleSort("employee_count")}>{tr("hr:payroll_runs.employes")}</SortTh>
+                    <SortTh active={sortKey === "gross_total"} dir={sortDir} onClick={() => toggleSort("gross_total")} className="text-right">{tr("hr:payroll_runs.brut")}</SortTh>
+                    <SortTh active={sortKey === "net_total"} dir={sortDir} onClick={() => toggleSort("net_total")} className="text-right">{tr("hr:payroll_runs.net")}</SortTh>
+                    <SortTh active={sortKey === "status"} dir={sortDir} onClick={() => toggleSort("status")}>{tr("hr:payroll_runs.statut")}</SortTh>
                     <Th></Th>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {filtered.length === 0 && (
                     <TableRow><TableCell colSpan={7} className="px-3 py-6 text-center text-muted-foreground">
-                      {kpis.runs.length === 0 ? "Aucun cycle enregistré" : "Aucun cycle ne correspond aux filtres"}
+                      {kpis.runs.length === 0 ? tr("hr:payroll_runs.aucun_cycle_enregistre") : tr("hr:payroll_runs.aucun_cycle_ne_correspond_aux_filtres")}
                     </TableCell></TableRow>
                   )}
                   {filtered.map((r) => (
                     <TableRow key={r.id} className="border-b border-border/50 hover:bg-muted/20">
-                      <TableCell className="px-3 py-2 font-mono text-primary">{r.period}{r.run_kind === "regularization" && <span className="ml-1 font-sans text-[10px] text-muted-foreground">régularisation</span>}</TableCell>
+                      <TableCell className="px-3 py-2 font-mono text-primary">{r.period}{r.run_kind === "regularization" && <span className="ml-1 font-sans text-[10px] text-muted-foreground">{tr("hr:payroll_runs.regularisation")}</span>}</TableCell>
                       <TableCell className="px-3 py-2 font-mono text-[11px]">{dateFr(r.pay_date ?? "")}</TableCell>
                       <TableCell className="px-3 py-2">{r.employee_count}</TableCell>
                       <TableCell className="px-3 py-2 text-right font-mono">{maskAmount(perms, Number(r.gross_total))}</TableCell>
@@ -223,7 +232,7 @@ export default function PayrollRuns() {
                       </TableCell>
                       <TableCell className="px-3 py-2 text-right">
                         <Button size="sm" variant="ghost" className="h-7 text-[11px] gap-1" onClick={() => setOpenRun(r)}>
-                          <ExternalLink className="w-3 h-3" /> Ouvrir
+                          <ExternalLink className="w-3 h-3" />{" "}{tr("hr:payroll_runs.ouvrir")}
                         </Button>
                       </TableCell>
                     </TableRow>
@@ -238,17 +247,17 @@ export default function PayrollRuns() {
           <CardContent className="p-0">
             <div className="px-4 py-3 border-b border-border">
               <h2 className="text-sm font-semibold flex items-center gap-2">
-                <CalendarClock className="w-3.5 h-3.5 text-primary" /> Prochaines échéances
+                <CalendarClock className="w-3.5 h-3.5 text-primary" />{" "}{tr("hr:payroll_runs.prochaines_echeances")}
               </h2>
             </div>
             <div className="p-3 space-y-2">
               {kpis.upcoming.length === 0 && (
-                <p className="text-xs text-muted-foreground text-center py-6">Aucune échéance à venir</p>
+                <p className="text-xs text-muted-foreground text-center py-6">{tr("hr:payroll_runs.aucune_echeance_a_venir")}</p>
               )}
               {kpis.upcoming.map((r) => (
                 <div key={r.id} className="flex items-center justify-between border border-border rounded-md px-3 py-2">
                   <div>
-                    <div className="text-xs font-medium">{r.period}{r.run_kind === "regularization" ? " · régularisation" : ""}</div>
+                    <div className="text-xs font-medium">{r.period}{r.run_kind === "regularization" ? tr("hr:payroll_runs.regularisation_2") : ""}</div>
                     <div className="text-[11px] text-muted-foreground font-mono">{dateFr(r.pay_date ?? "")}</div>
                   </div>
                   <Badge variant="outline" className={`text-[10px] ${STATUS_STYLES[r.status] ?? STATUS_STYLES.draft}`}>
@@ -280,25 +289,25 @@ function CreateRunButton({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogTrigger asChild>
         <Button size="sm" className="h-8 text-xs gap-1" disabled={disabled} title={tip}>
-          {disabled ? <Lock className="w-3 h-3" /> : <Plus className="w-3 h-3" />} Nouveau cycle
+          {disabled ? <Lock className="w-3 h-3" /> : <Plus className="w-3 h-3" />}{" "}{tr("hr:payroll_runs.nouveau_cycle")}
         </Button>
       </DialogTrigger>
       <DialogContent className="max-w-sm">
         <DialogHeader>
-          <DialogTitle className="text-sm">Nouveau cycle de paie</DialogTitle>
+          <DialogTitle className="text-sm">{tr("hr:payroll_runs.nouveau_cycle_de_paie")}</DialogTitle>
         </DialogHeader>
         <div className="space-y-3 text-xs">
           <div>
-            <label htmlFor="payroll-run-period" className="text-[11px] text-muted-foreground">Période (AAAA-MM)</label>
+            <label htmlFor="payroll-run-period" className="text-[11px] text-muted-foreground">{tr("hr:payroll_runs.periode_aaaa_mm")}</label>
             <Input id="payroll-run-period" type="month" value={period} onChange={(e) => setPeriod(e.target.value)} />
           </div>
           <div>
-            <label htmlFor="payroll-run-pay-date" className="text-[11px] text-muted-foreground">Date de paie</label>
+            <label htmlFor="payroll-run-pay-date" className="text-[11px] text-muted-foreground">{tr("hr:payroll_runs.date_de_paie")}</label>
             <Input id="payroll-run-pay-date" type="date" value={payDate} onChange={(e) => setPayDate(e.target.value)} />
           </div>
         </div>
         <DialogFooter>
-          <Button variant="outline" size="sm" onClick={() => onOpenChange(false)} disabled={create.isPending}>Annuler</Button>
+          <Button variant="outline" size="sm" onClick={() => onOpenChange(false)} disabled={create.isPending}>{tr("hr:payroll_runs.annuler")}</Button>
           <Button
             size="sm" disabled={create.isPending || !!inputError}
             onClick={async () => {
@@ -308,7 +317,7 @@ function CreateRunButton({
               } catch { /* toast handled in hook */ }
             }}
           >
-            {create.isPending ? "Création…" : "Créer"}
+            {create.isPending ? tr("hr:payroll_runs.creation") : tr("hr:payroll_runs.creer")}
           </Button>
         </DialogFooter>
         {inputError && <p role="alert" className="text-xs text-destructive">{inputError}</p>}
@@ -351,7 +360,7 @@ function SortTh({
       >
         {children}
         <ArrowUpDown className={`w-3 h-3 ${active ? "opacity-100" : "opacity-40"}`} />
-        {active && <span className="text-[9px]">{dir === "asc" ? "↑" : "↓"}</span>}
+        {active && <span className="text-[9px]">{dir === "asc" ? SORT_ASC : SORT_DESC}</span>}
       </Button>
     </TableHead>
   );

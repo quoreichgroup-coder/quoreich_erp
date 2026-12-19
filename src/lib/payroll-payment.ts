@@ -1,9 +1,10 @@
+import { tr } from "@/i18n";
 /** Modes de règlement des salaires (V173), identiques à la contrainte `employees_payment_method_check`. */
 export const PAYMENT_METHODS = ["bank_transfer", "cheque", "cash", "mobile_money"] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 
 export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
-  bank_transfer: "Virement bancaire", cheque: "Chèque", cash: "Espèces", mobile_money: "Mobile money",
+  get bank_transfer() { return tr("hr:payroll_payment.virement_bancaire"); }, get cheque() { return tr("hr:payroll_payment.cheque"); }, get cash() { return tr("hr:payroll_payment.especes"); }, get mobile_money() { return tr("hr:payroll_payment.mobile_money"); },
 };
 
 export const paymentMethodLabel = (m: string | null | undefined) =>
