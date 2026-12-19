@@ -1,10 +1,12 @@
 # User guide — HR and payroll
 
-This guide follows the real work, in order: set up the company, create employees, manage leave, prepare and pay payroll, handle an exit. Each step says **where to click**, **who can do it** and **what the system checks**. French version: [guide-utilisateur-rh-paie.md](guide-utilisateur-rh-paie.md).
+This guide follows the real work, in order: set up the company, create employees, manage leave, prepare and pay payroll, handle an exit. Each step says **where to click**, **who can do it** and **what the system checks**. French version: [guide-utilisateur-rh-paie.md](guide-utilisateur-rh-paie.md). Technical reference (IT team, in French): [45-rh-paie-reference-technique.md](../audit-erp/45-rh-paie-reference-technique.md).
 
 > **Remember.** QUOREICH contains no pre-filled legal rate. Contribution rates, tax bands, public holidays and exit indemnities are entered by the company, with their official source, then **validated by another person**. Until they are validated, no payroll or final settlement can be calculated.
 
 Choose the screen language in **Settings → Languages** (French or English). The whole HR and payroll module is translated.
+
+*Updated on 19 December 2026: read-only employee details, lists with search and pages, reference data in one table, company logo and payment method on the payslip.*
 
 ---
 
@@ -26,6 +28,8 @@ Menu **HR and payroll** (sidebar):
 | Settings | `/hr/settings` | All the company's rules (see section 3). |
 
 Amounts (salaries, bank details) are **hidden** for people without the "View sensitive HR data" right.
+
+The module's lists (employees, leave requests, balances, time types, self-service accounts, reference data) have a **search** box and show **15 rows per page**. Every screen works on a phone as on a large screen, and with the keyboard (Tab key).
 
 ---
 
@@ -89,8 +93,19 @@ The system enforces **segregation of duties**:
 
 Open **HR and payroll → Settings**. Do the tabs in this order.
 
+### 3.0 Before you start: company identity and logo
+The payslip carries the company's identity and logo. Open **Settings → Company** (`/settings?tab=company`); the company setup wizard offers the same field.
+- **Logo (PNG or JPEG, 290 KB max)**: printed at the top of every document, payslips included. "Remove logo" removes it; without a new choice, the saved logo is kept.
+- An empty identity field prints as « à renseigner » ("to be filled in").
+
 ### 3.1 Reference data and movements
-Create the company's lists: **contract types**, **departments**, **job titles**, **payroll categories**, **movement types** (hire, promotion, exit…) and **reasons**. The employee form only offers these values. An unused value is deactivated; it cannot be deleted once in use.
+Create the company's lists: **contract types**, **departments**, **job titles**, **payroll categories**, **movement types** (hire, promotion, exit…) and **reasons**. The employee form only offers these values.
+
+All values are in **one table**, "HR referential values": label, referential, code, order, bulk action, status.
+- **Displayed referential** filters the table on one list; the **Search (code, label)** box finds a value.
+- **New value**: choose the referential, then enter code, label and order.
+- **Edit** (on the row): label, order and bulk action can change. The code and referential cannot change after creation: deactivate the value and create another one.
+- **Deactivate** / **Reactivate**: an unused value is deactivated; it cannot be deleted once in use.
 
 ### 3.2 Employee numbers
 Choose the employee number format (prefix, number of digits). The system assigns the number when the employee is created.
@@ -109,7 +124,7 @@ In the same tab, the **starting month of annual totals** sets the start of the y
 ### 3.4 Pay components
 A pay component is a payslip item: bonus, allowance, deduction, employer charge.
 - **Kind**: earning, deduction or employer charge.
-- **Calculation**: fixed amount, % of a base, quantity × rate, banded scale, or formula.
+- **Calculation**: fixed amount, % of a base, quantity × rate, banded scale, or formula. For "quantity × rate": amount = quantity × unit rate. The quantity comes from the month's payroll (an approved variable or time carried to payroll); example: 8 hours × 2,000 = 16,000.
 - **Calculation base**: base salary, or a composite base ("Calculation bases" tab).
 - **Taxable**, **subject to employee / employer contribution**, **exemption** (% or ceiling), **prorated** by attendance.
 - **GL account**: optional. Empty, the posting role's account applies.
@@ -153,6 +168,9 @@ Number of days before a contract's end date to flag it "To watch". Empty = no re
 3. **CSV update**: changes several existing records at once.
 4. **Employee file**: attachments (contract, ID, diplomas).
 5. **Components** (row button): bonuses or deductions specific to this employee, with effective dates.
+6. **Details** (row button): the complete record, **read-only**, in three blocks: identity, employment, pay (base salary, currency, payment method, bank details). Salary and bank stay hidden without the "View sensitive HR data" right. To change it, use "Edit" or a dated movement.
+
+The employee list is searched by employee number, name or department and shows 15 per page.
 
 ### HR movements (dated changes)
 A promotion, a change of salary or department, a suspension, an exit or a reinstatement is done through a **movement** ("Movements" button):
@@ -205,6 +223,7 @@ Open the run (**Open** button in Payroll runs). Tabs: Details, Lines, Variables,
 
 ### 6.3 Check
 - **Lines** tab: gross, contributions, tax, net, employer charges per employee. The detail by component opens on each line; the payslip prints as PDF.
+- **The PDF payslip** carries the company's logo and identity, the period, the payment date, the currency, the employee's **payment method** ("not filled in" when missing), a **reference** `BUL-<period>-<employee number>-<run>` and page numbers "X / Y". A same-month adjustment payslip therefore has another reference.
 - **Entry preview** tab: the SYSCOHADA journal entry that will be posted. Debit = credit is required. An unconfigured account is flagged.
 - **Pre-check**: required before approval. It blocks if a source changed since the calculation (employee, component, variable, time). Recalculate then.
 - The analytic total per employee must equal gross + employer charges.
@@ -216,6 +235,8 @@ Open the run (**Open** button in Payroll runs). Tabs: Details, Lines, Variables,
 
 ### 6.5 Reports
 **Reports**: payroll register by period and currency, month and year-to-date totals, payroll by department, monthly trend. Excel, PDF and Print buttons. **Control**: debit / credit balance of every run.
+
+The register counts **posted** runs only. When it is empty, the screen says how many runs of the period are not posted yet: post them (6.4), then come back to the report.
 
 ---
 
@@ -276,6 +297,12 @@ A confirmed payment posts the entry and the treasury movement together, and clea
 **Amounts show "Hidden".** You lack the "View sensitive HR data" right.
 
 **A leave request does not appear in payroll.** It must be approved, in the run's month, of a type linked to a component; then click "Bring in approved time" in the run.
+
+**The payroll register is empty.** It counts posted runs only. The message under the table gives the number of runs of the period still waiting to be posted.
+
+**The logo does not appear on the payslip.** Load it in Settings → Company (PNG or JPEG, 290 KB max), then print the payslip again.
+
+**I want to correct the code of a reference value.** The code does not change after creation. Deactivate the value, create a new one and choose it on the records concerned.
 
 **Payroll calculates nothing.** Check that the payroll rules are confirmed (Settings → Payroll rules) and that employees are active with a salary and a currency.
 
