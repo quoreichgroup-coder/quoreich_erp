@@ -13,6 +13,7 @@ import {
   type MaintenanceBaseline, type MaintenanceBaselineDetail,
 } from "@/lib/maintenance";
 
+import { tr } from "@/i18n";
 type Run = (action: "create_baseline" | "decide_baseline", data: Record<string, unknown>, done: string) => Promise<unknown>;
 
 /**
@@ -30,13 +31,13 @@ export function BaselinesCard({ tenantId, baselines, from, to, canPlan, busy, ru
   const [comparing, setComparing] = useState<MaintenanceBaseline | null>(null);
   return <Card>
     <CardHeader className="flex flex-row items-center justify-between gap-2">
-      <CardTitle>Références de planning</CardTitle>
-      <Button variant="outline" disabled={!canPlan} onClick={() => setCreating(true)}>Figer le planning</Button>
+      <CardTitle>{tr("maintenance:baselines.references_de_planning")}</CardTitle>
+      <Button variant="outline" disabled={!canPlan} onClick={() => setCreating(true)}>{tr("maintenance:baselines.figer_le_planning")}</Button>
     </CardHeader>
     <CardContent className="overflow-x-auto">
-      <Table aria-label="Références de planning">
-        <TableHeader><TableRow><TableHead>Nom</TableHead><TableHead>Période</TableHead><TableHead className="text-right">Ordres</TableHead>
-          <TableHead>Figée par</TableHead><TableHead>État</TableHead><TableHead className="text-right">Actions</TableHead></TableRow></TableHeader>
+      <Table aria-label={tr("maintenance:baselines.references_de_planning")}>
+        <TableHeader><TableRow><TableHead>{tr("maintenance:baselines.nom_2")}</TableHead><TableHead>{tr("maintenance:baselines.periode")}</TableHead><TableHead className="text-right">{tr("maintenance:baselines.ordres")}</TableHead>
+          <TableHead>{tr("maintenance:baselines.figee_par")}</TableHead><TableHead>{tr("maintenance:baselines.etat")}</TableHead><TableHead className="text-right">{tr("maintenance:baselines.actions")}</TableHead></TableRow></TableHeader>
         <TableBody>
           {baselines.map((b) => <TableRow key={b.id}>
             <TableCell>{b.name}</TableCell><TableCell>{formatDate(b.period_from)} → {formatDate(b.period_to)}</TableCell>
@@ -45,20 +46,20 @@ export function BaselinesCard({ tenantId, baselines, from, to, canPlan, busy, ru
             <TableCell><DecisionState b={b} /></TableCell>
             <TableCell className="text-right"><div className="flex flex-wrap justify-end gap-2">
               <DecisionButtons b={b} decision={baselineDecision(b, user?.id, permissions, secondPerson)} busy={busy}
-                onApprove={() => run("decide_baseline", { id: b.id, approve: true }, "Planning figé approuvé")}
+                onApprove={() => run("decide_baseline", { id: b.id, approve: true }, tr("maintenance:messages.planning_fige_approuve"))}
                 onReject={() => setRejecting(b)} />
-              <Button size="sm" variant="outline" onClick={() => setComparing(b)}>Comparer</Button></div></TableCell>
+              <Button size="sm" variant="outline" onClick={() => setComparing(b)}>{tr("maintenance:baselines.comparer")}</Button></div></TableCell>
           </TableRow>)}
           {baselines.length === 0 && <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground">
-            Aucune référence : figez le planning pour suivre ses écarts.</TableCell></TableRow>}
+            {tr("maintenance:baselines.aucune_reference_figez_le_planning_pour_suivre")}</TableCell></TableRow>}
         </TableBody>
       </Table>
     </CardContent>
     {creating && <CreateDialog from={from} to={to} busy={busy} onClose={() => setCreating(false)}
-      onSubmit={async (d) => { if (await run("create_baseline", d, "Planning figé")) setCreating(false); }} />}
+      onSubmit={async (d) => { if (await run("create_baseline", d, tr("maintenance:messages.planning_fige"))) setCreating(false); }} />}
     {rejecting && <RejectDialog name={rejecting.name} busy={busy} onClose={() => setRejecting(null)}
       onSubmit={async (comment) => {
-        if (await run("decide_baseline", { id: rejecting.id, approve: false, comment }, "Planning figé refusé")) setRejecting(null);
+        if (await run("decide_baseline", { id: rejecting.id, approve: false, comment }, tr("maintenance:messages.planning_fige_refuse"))) setRejecting(null);
       }} />}
     {comparing && <CompareDialog tenantId={tenantId} baseline={comparing} onClose={() => setComparing(null)} />}
   </Card>;
@@ -70,7 +71,7 @@ function DecisionState({ b }: { b: MaintenanceBaseline }) {
     <Badge variant={status === "rejected" ? "destructive" : status === "pending" ? "outline" : "secondary"}>{BASELINE_STATUS_LABEL[status]}</Badge>
     {b.decided_by_name && status !== "pending" && <div className="text-xs text-muted-foreground">
       {b.decided_by_name}{b.decided_at ? `, ${formatDate(b.decided_at)}` : ""}</div>}
-    {b.decision_comment && <div className="text-xs text-muted-foreground">Motif : {b.decision_comment}</div>}
+    {b.decision_comment && <div className="text-xs text-muted-foreground">{tr("maintenance:baselines.motif")} {b.decision_comment}</div>}
   </div>;
 }
 
@@ -81,16 +82,16 @@ function DecisionButtons({ b, decision, busy, onApprove, onReject }: {
   if ((b.status ?? "approved") !== "pending") return null;
   if (!decision.allowed) return <span className="self-center text-xs text-muted-foreground">{decision.reason}</span>;
   return <>
-    <Button size="sm" disabled={busy} onClick={onApprove}>Approuver</Button>
-    <Button size="sm" variant="outline" disabled={busy} onClick={onReject}>Refuser</Button>
+    <Button size="sm" disabled={busy} onClick={onApprove}>{tr("maintenance:baselines.approuver")}</Button>
+    <Button size="sm" variant="outline" disabled={busy} onClick={onReject}>{tr("maintenance:baselines.refuser")}</Button>
   </>;
 }
 
 function RejectDialog({ name, busy, onClose, onSubmit }: { name: string; busy: boolean; onClose: () => void; onSubmit: (c: string) => void }) {
   const [comment, setComment] = useState("");
-  return <FormDialog title={`Refuser « ${name} »`} busy={busy} canSubmit={Boolean(comment.trim())} onClose={onClose}
+  return <FormDialog title={tr("maintenance:tpl.reject_named", { name })} busy={busy} canSubmit={Boolean(comment.trim())} onClose={onClose}
     onSubmit={() => onSubmit(comment.trim())}>
-    <TextField id="eam-baseline-reject" label="Motif du refus *" value={comment} onChange={setComment} />
+    <TextField id="eam-baseline-reject" label={tr("maintenance:baselines.motif_du_refus")} value={comment} onChange={setComment} />
   </FormDialog>;
 }
 
@@ -100,12 +101,12 @@ function CreateDialog({ from, to, busy, onClose, onSubmit }: {
   const [name, setName] = useState("");
   const [start, setStart] = useState(from);
   const [end, setEnd] = useState(to);
-  return <FormDialog title="Figer le planning" busy={busy} canSubmit={Boolean(name.trim() && start && end && end >= start)} onClose={onClose}
+  return <FormDialog title={tr("maintenance:baselines.figer_le_planning")} busy={busy} canSubmit={Boolean(name.trim() && start && end && end >= start)} onClose={onClose}
     onSubmit={() => onSubmit({ name, period_from: start, period_to: end })}>
-    <p className="text-sm text-muted-foreground">Les ordres dont le début tombe dans la période sont photographiés ; la référence ne change plus.</p>
-    <TextField id="eam-baseline-name" label="Nom *" value={name} onChange={setName} />
-    <TextField id="eam-baseline-from" label="Du *" type="date" value={start} onChange={setStart} />
-    <TextField id="eam-baseline-to" label="Au *" type="date" value={end} onChange={setEnd} />
+    <p className="text-sm text-muted-foreground">{tr("maintenance:baselines.les_ordres_dont_le_debut_tombe_dans_la_periode")}</p>
+    <TextField id="eam-baseline-name" label={tr("maintenance:baselines.nom")} value={name} onChange={setName} />
+    <TextField id="eam-baseline-from" label={tr("maintenance:baselines.du")} type="date" value={start} onChange={setStart} />
+    <TextField id="eam-baseline-to" label={tr("maintenance:baselines.au")} type="date" value={end} onChange={setEnd} />
   </FormDialog>;
 }
 
@@ -113,13 +114,13 @@ function CompareDialog({ tenantId, baseline, onClose }: { tenantId: string; base
   const detail = useMaintenanceRead<MaintenanceBaselineDetail>(tenantId, "read_baseline", { id: baseline.id });
   return <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
     <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
-      <DialogHeader><DialogTitle>Écarts à la référence « {baseline.name} »</DialogTitle></DialogHeader>
-      {detail.isPending ? <p className="text-sm text-muted-foreground">Chargement…</p>
+      <DialogHeader><DialogTitle>{tr("maintenance:baselines.ecarts_a_la_reference_2")} {baseline.name} {tr("maintenance:baselines.texte")}</DialogTitle></DialogHeader>
+      {detail.isPending ? <p className="text-sm text-muted-foreground">{tr("maintenance:baselines.chargement")}</p>
         : detail.error || !detail.data ? <p role="alert" className="text-sm text-destructive">{detail.error?.message}</p>
         : <div className="space-y-4">
-          <div className="overflow-x-auto"><Table aria-label="Écarts à la référence" data-testid="eam-baseline-items">
-            <TableHeader><TableRow><TableHead>Ordre</TableHead><TableHead>Prévu (référence)</TableHead><TableHead>Prévu (actuel)</TableHead>
-              <TableHead>Écart</TableHead><TableHead>Statut</TableHead><TableHead className="text-right">Charge figée</TableHead></TableRow></TableHeader>
+          <div className="overflow-x-auto"><Table aria-label={tr("maintenance:baselines.ecarts_a_la_reference")} data-testid="eam-baseline-items">
+            <TableHeader><TableRow><TableHead>{tr("maintenance:baselines.ordre")}</TableHead><TableHead>{tr("maintenance:baselines.prevu_reference")}</TableHead><TableHead>{tr("maintenance:baselines.prevu_actuel")}</TableHead>
+              <TableHead>{tr("maintenance:baselines.ecart")}</TableHead><TableHead>{tr("maintenance:baselines.statut")}</TableHead><TableHead className="text-right">{tr("maintenance:baselines.charge_figee")}</TableHead></TableRow></TableHeader>
             <TableBody>
               {detail.data.items.map((i) => <TableRow key={i.work_order_id}>
                 <TableCell className="font-mono text-xs">{i.number}</TableCell>
@@ -131,10 +132,10 @@ function CompareDialog({ tenantId, baseline, onClose }: { tenantId: string; base
             </TableBody>
           </Table></div>
           <div>
-            <h3 className="text-sm font-semibold">Ordres ajoutés depuis la référence</h3>
+            <h3 className="text-sm font-semibold">{tr("maintenance:baselines.ordres_ajoutes_depuis_la_reference")}</h3>
             <ul className="text-sm" data-testid="eam-baseline-added">
               {detail.data.added.map((a) => <li key={a.number}>{a.number} — {formatDate(a.planned_start)}</li>)}
-              {detail.data.added.length === 0 && <li className="text-muted-foreground">Aucun.</li>}
+              {detail.data.added.length === 0 && <li className="text-muted-foreground">{tr("maintenance:baselines.aucun")}</li>}
             </ul>
           </div>
         </div>}

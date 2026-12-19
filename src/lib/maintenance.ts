@@ -1,3 +1,5 @@
+import { tr } from "@/i18n";
+import { lazyValue } from "@/i18n/lazy-value";
 /**
  * Maintenance (EAM, V265) : types des réponses de public.maintenance(action, données) et règles d'affichage.
  * Les contrôles font foi en base ; ce module ne fait que présenter et préparer les requêtes.
@@ -119,21 +121,12 @@ export interface MaintenanceOrderService {
 }
 export interface MaintenanceBomLine { item_id: string; item_code: string; item_name: string; unit: string | null; quantity: number; note: string | null }
 
-export const PRIORITY_LABEL: Record<MaintenancePriority, string> = { low: "Basse", medium: "Normale", high: "Haute", urgent: "Urgente" };
-export const NOTIFICATION_STATUS_LABEL: Record<NotificationStatus, string> = {
-  new: "Nouvelle", qualified: "Qualifiée", rejected: "Refusée", converted: "Ordre créé",
-};
-export const ORDER_STATUS_LABEL: Record<OrderStatus, string> = {
-  draft: "Brouillon", released: "Libéré", in_progress: "En cours", technically_closed: "Clôturé techniquement", cancelled: "Annulé",
-};
-export const CONDITION_LABEL: Record<EquipmentCondition, string> = {
-  serviceable: "En état de marche", degraded: "Dégradé", unserviceable: "Hors d'usage",
-};
-export const REFERENCE_KIND_LABEL: Record<ReferenceKind, string> = {
-  symptom: "Symptôme", cause: "Cause", rejection_reason: "Motif de refus",
-  postponement_reason: "Motif de report", damage: "Dommage", object_part: "Partie d'objet",
-};
-export const CRITICALITY_LABEL = { low: "Faible", medium: "Moyenne", high: "Élevée" } as const;
+export const PRIORITY_LABEL: Record<MaintenancePriority, string> = lazyValue(() => ({ low: tr("maintenance:labels.priority.low"), medium: tr("maintenance:labels.priority.medium"), high: tr("maintenance:labels.priority.high"), urgent: tr("maintenance:labels.priority.urgent") }));
+export const NOTIFICATION_STATUS_LABEL: Record<NotificationStatus, string> = lazyValue(() => ({ new: tr("maintenance:labels.notification_status.new"), qualified: tr("maintenance:labels.notification_status.qualified"), rejected: tr("maintenance:labels.notification_status.rejected"), converted: tr("maintenance:labels.notification_status.converted") }));
+export const ORDER_STATUS_LABEL: Record<OrderStatus, string> = lazyValue(() => ({ draft: tr("maintenance:labels.order_status.draft"), released: tr("maintenance:labels.order_status.released"), in_progress: tr("maintenance:labels.order_status.in_progress"), technically_closed: tr("maintenance:labels.order_status.technically_closed"), cancelled: tr("maintenance:labels.order_status.cancelled") }));
+export const CONDITION_LABEL: Record<EquipmentCondition, string> = lazyValue(() => ({ serviceable: tr("maintenance:labels.condition.serviceable"), degraded: tr("maintenance:labels.condition.degraded"), unserviceable: tr("maintenance:labels.condition.unserviceable") }));
+export const REFERENCE_KIND_LABEL: Record<ReferenceKind, string> = lazyValue(() => ({ symptom: tr("maintenance:labels.reference_kind.symptom"), cause: tr("maintenance:labels.reference_kind.cause"), rejection_reason: tr("maintenance:labels.reference_kind.rejection_reason"), postponement_reason: tr("maintenance:labels.reference_kind.postponement_reason"), damage: tr("maintenance:labels.reference_kind.damage"), object_part: tr("maintenance:labels.reference_kind.object_part") }));
+export const CRITICALITY_LABEL = lazyValue(() => ({ low: tr("maintenance:labels.criticality.low"), medium: tr("maintenance:labels.criticality.medium"), high: tr("maintenance:labels.criticality.high") } as const));
 
 /** Ce que l'écran propose pour un ordre ; la base refuse de toute façon ce qui n'est pas permis. */
 export function orderActions(order: Pick<MaintenanceOrder, "status" | "created_by" | "confirmations">, me: string | undefined,
@@ -222,7 +215,7 @@ export interface MaintenanceCalendar {
   id: string; code: string; name: string; working_days: number[]; active: boolean; version: number;
   exceptions: { day: string; hours: number; label: string | null }[];
 }
-export const WEEKDAY_LABEL = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"];
+export const WEEKDAY_LABEL = lazyValue(() => ([tr("maintenance:labels.weekday.0"), tr("maintenance:labels.weekday.1"), tr("maintenance:labels.weekday.2"), tr("maintenance:labels.weekday.3"), tr("maintenance:labels.weekday.4"), tr("maintenance:labels.weekday.5"), tr("maintenance:labels.weekday.6")]));
 /** Jours ouvrés (1 = lundi … 7 = dimanche) en abrégé : « Lun–Ven », sinon la liste. */
 export function workingDaysText(days: number[]): string {
   const d = [...days].sort((a, b) => a - b);
@@ -254,9 +247,7 @@ export interface MaintenanceEngineering {
   work_centers: MaintenanceWorkCenter[]; task_lists?: MaintenanceTaskList[];
   classes?: MaintenanceClass[]; characteristics?: MaintenanceCharacteristic[];
 }
-export const CHARACTERISTIC_TYPE_LABEL: Record<CharacteristicType, string> = {
-  number: "Nombre", text: "Texte", choice: "Liste de valeurs", boolean: "Oui / non", date: "Date",
-};
+export const CHARACTERISTIC_TYPE_LABEL: Record<CharacteristicType, string> = lazyValue(() => ({ number: tr("maintenance:labels.characteristic_type.number"), text: tr("maintenance:labels.characteristic_type.text"), choice: tr("maintenance:labels.characteristic_type.choice"), boolean: tr("maintenance:labels.characteristic_type.boolean"), date: tr("maintenance:labels.characteristic_type.date") }));
 
 /** Valeur saisie → valeur envoyée (vide = null ; la base convertit nombre, oui/non et date, et contrôle la liste). */
 export function characteristicInput(raw: string): string | null {
@@ -267,13 +258,11 @@ export function characteristicInput(raw: string): string | null {
 /** Valeur stockée → texte du champ (« oui » / « non » pour un booléen). */
 export function characteristicText(value: unknown): string {
   if (value === null || value === undefined) return "";
-  if (typeof value === "boolean") return value ? "oui" : "non";
+  if (typeof value === "boolean") return value ? tr("maintenance:lib.yes") : tr("maintenance:lib.no");
   return String(value);
 }
 
-export const TASK_LIST_STATUS_LABEL: Record<MaintenanceTaskList["status"], string> = {
-  draft: "En préparation", released: "Libérée", obsolete: "Obsolète",
-};
+export const TASK_LIST_STATUS_LABEL: Record<MaintenanceTaskList["status"], string> = lazyValue(() => ({ draft: tr("maintenance:labels.task_list_status.draft"), released: tr("maintenance:labels.task_list_status.released"), obsolete: tr("maintenance:labels.task_list_status.obsolete") }));
 
 /** Gammes proposées pour un ordre : version libérée, générique ou propre à l'équipement (la base vérifie aussi la classe). */
 export function applicableTaskLists(lists: MaintenanceTaskList[], equipmentId: string): MaintenanceTaskList[] {
@@ -329,9 +318,7 @@ export interface MaintenanceShutdown {
   id: string; code: string; name: string; functional_location_id: string | null; start_date: string; end_date: string;
   status: ShutdownStatus; notes: string | null; version: number; orders: number;
 }
-export const SHUTDOWN_STATUS_LABEL: Record<ShutdownStatus, string> = {
-  planned: "Planifié", in_progress: "En cours", completed: "Terminé", cancelled: "Annulé",
-};
+export const SHUTDOWN_STATUS_LABEL: Record<ShutdownStatus, string> = lazyValue(() => ({ planned: tr("maintenance:labels.shutdown_status.planned"), in_progress: tr("maintenance:labels.shutdown_status.in_progress"), completed: tr("maintenance:labels.shutdown_status.completed"), cancelled: tr("maintenance:labels.shutdown_status.cancelled") }));
 
 /** Ordres que l'on peut regrouper dans un arrêt : brouillon ou libéré, pas déjà rattachés, dans la fenêtre ou sans date. */
 export function groupableOrders(orders: MaintenancePlanningOrder[], s: Pick<MaintenanceShutdown, "start_date" | "end_date">) {
@@ -377,9 +364,7 @@ export interface MaintenancePlanning {
   shutdowns?: MaintenanceShutdown[]; calendars?: MaintenanceCalendar[]; baselines?: MaintenanceBaseline[];
 }
 export type BaselineStatus = "pending" | "approved" | "rejected";
-export const BASELINE_STATUS_LABEL: Record<BaselineStatus, string> = {
-  pending: "En attente d'approbation", approved: "Approuvée", rejected: "Refusée",
-};
+export const BASELINE_STATUS_LABEL: Record<BaselineStatus, string> = lazyValue(() => ({ pending: tr("maintenance:labels.baseline_status.pending"), approved: tr("maintenance:labels.baseline_status.approved"), rejected: tr("maintenance:labels.baseline_status.rejected") }));
 export interface MaintenanceBaseline {
   id: string; name: string; period_from: string; period_to: string; created_by_name: string; created_at: string; orders: number;
   // V270 : absents d'une réponse V268 (référence alors approuvée d'office).
@@ -395,9 +380,9 @@ export function baselineDecision(b: MaintenanceBaseline, me: string | undefined,
   secondPerson: boolean): { allowed: boolean; reason: string | null } {
   if ((b.status ?? "approved") !== "pending") return { allowed: false, reason: null };
   if (permissions["maintenance.approve_baseline"] !== true) {
-    return { allowed: false, reason: "Le droit « Approuver un planning figé » est requis." };
+    return { allowed: false, reason: tr("maintenance:lib.baseline_right") };
   }
-  if (secondPerson && me && b.created_by === me) return { allowed: false, reason: "Vous êtes l'auteur : une autre personne approuve." };
+  if (secondPerson && me && b.created_by === me) return { allowed: false, reason: tr("maintenance:lib.baseline_author") };
   return { allowed: true, reason: null };
 }
 
@@ -411,9 +396,9 @@ export type AvailabilityBasis = "continuous" | "calendar";
 /** Libellé du modèle de temps : « Continu (24 h sur 24) » ou « Calendrier PROD, 8 h par jour ouvré ». */
 export function timeModelText(basis: AvailabilityBasis | undefined, calendarCode: string | null | undefined,
   hoursPerDay: number | null | undefined): string {
-  if ((basis ?? "continuous") === "continuous") return "Continu (24 h sur 24)";
+  if ((basis ?? "continuous") === "continuous") return tr("maintenance:lib.continuous");
   const h = `${String(hoursPerDay ?? 24).replace(".", ",")} h`;
-  return calendarCode ? `Calendrier ${calendarCode}, ${h} par jour ouvré` : `${h} par jour, tous les jours`;
+  return calendarCode ? tr("maintenance:lib.calendar_model", { code: calendarCode, hours: h }) : tr("maintenance:lib.daily_model", { hours: h });
 }
 export interface MaintenanceBaselineItem {
   work_order_id: string; number: string; baseline_start: string | null; baseline_end: string | null; baseline_hours: number;
@@ -425,10 +410,10 @@ export interface MaintenanceBaselineDetail {
 
 /** Écart d'un ordre à la référence : « +3 j », « −2 j », « à l'heure », ou l'état qui l'a sorti du planning. */
 export function baselineShift(item: MaintenanceBaselineItem): string {
-  if (item.current_status === "cancelled") return "annulé";
-  if (item.current_start === null || item.shift_days === null) return "retiré du planning";
-  if (item.shift_days === 0) return "à la date";
-  return `${item.shift_days > 0 ? "+" : "−"}${Math.abs(item.shift_days)} j`;
+  if (item.current_status === "cancelled") return tr("maintenance:lib.shift_cancelled");
+  if (item.current_start === null || item.shift_days === null) return tr("maintenance:lib.shift_removed");
+  if (item.shift_days === 0) return tr("maintenance:lib.shift_on_date");
+  return `${item.shift_days > 0 ? "+" : "−"}${Math.abs(item.shift_days)} ${tr("maintenance:lib.days_short")}`;
 }
 
 export interface MaintenanceCosts {
@@ -457,23 +442,18 @@ export interface MaintenancePeriodKpis {
 }
 
 export type CycleUnit = "day" | "week" | "month" | "counter";
-export const CYCLE_UNIT_LABEL: Record<CycleUnit, string> = { day: "jour(s)", week: "semaine(s)", month: "mois", counter: "unités du compteur" };
-export const ALERT_STATUS_LABEL: Record<MaintenanceAlert["status"], string> = {
-  open: "Ouverte", acknowledged: "Prise en compte", converted: "Convertie en notification", dismissed: "Écartée",
-};
-export const CONFLICT_LABEL: Record<MaintenanceConflict["kind"], string> = {
-  overload: "Surcharge de poste", outside_window: "Opération hors des dates de l'ordre", equipment_overlap: "Ordres simultanés sur un équipement",
-  shutdown_missing: "Arrêt requis non rattaché", material_shortage: "Pièces manquantes",
-};
+export const CYCLE_UNIT_LABEL: Record<CycleUnit, string> = lazyValue(() => ({ day: tr("maintenance:labels.cycle_unit.day"), week: tr("maintenance:labels.cycle_unit.week"), month: tr("maintenance:labels.cycle_unit.month"), counter: tr("maintenance:labels.cycle_unit.counter") }));
+export const ALERT_STATUS_LABEL: Record<MaintenanceAlert["status"], string> = lazyValue(() => ({ open: tr("maintenance:labels.alert_status.open"), acknowledged: tr("maintenance:labels.alert_status.acknowledged"), converted: tr("maintenance:labels.alert_status.converted"), dismissed: tr("maintenance:labels.alert_status.dismissed") }));
+export const CONFLICT_LABEL: Record<MaintenanceConflict["kind"], string> = lazyValue(() => ({ overload: tr("maintenance:labels.conflict.overload"), outside_window: tr("maintenance:labels.conflict.outside_window"), equipment_overlap: tr("maintenance:labels.conflict.equipment_overlap"), shutdown_missing: tr("maintenance:labels.conflict.shutdown_missing"), material_shortage: tr("maintenance:labels.conflict.material_shortage") }));
 
 /** Texte d'un conflit de planification, sans valeur inventée : les champs absents ne sont pas affichés. */
 export function conflictText(c: MaintenanceConflict): string {
   switch (c.kind) {
-    case "overload": return `${c.work_center_code} le ${c.day} : charge ${c.load} h pour ${c.capacity} h disponibles`;
-    case "outside_window": return `Ordre ${c.order_number} : une opération est planifiée le ${c.day}, hors des dates de l'ordre`;
-    case "equipment_overlap": return `${c.equipment_code} : ordres ${c.order_number} et ${c.other_number} sur la même période`;
-    case "shutdown_missing": return `Ordre ${c.order_number} : il exige un arrêt, rattachez-le à un arrêt planifié`;
-    case "material_shortage": return `Ordre ${c.order_number} : il manque ${c.shortage} ${c.item_code}`;
+    case "overload": return tr("maintenance:lib.conflict_overload", { center: c.work_center_code, day: c.day, load: c.load, capacity: c.capacity });
+    case "outside_window": return tr("maintenance:lib.conflict_outside_window", { order: c.order_number, day: c.day });
+    case "equipment_overlap": return tr("maintenance:lib.conflict_equipment_overlap", { equipment: c.equipment_code, order: c.order_number, other: c.other_number });
+    case "shutdown_missing": return tr("maintenance:lib.conflict_shutdown_missing", { order: c.order_number });
+    case "material_shortage": return tr("maintenance:lib.conflict_material_shortage", { order: c.order_number, shortage: c.shortage, item: c.item_code });
   }
 }
 
@@ -487,11 +467,9 @@ export function parseAmount(text: string): number | null {
 
 /** Valeur absente affichée « non disponible » : un indicateur sans donnée n'est jamais montré à 0. */
 export const orNa = (value: number | null | undefined, format: (n: number) => string) =>
-  value === null || value === undefined ? "Non disponible" : format(Number(value));
+  value === null || value === undefined ? tr("maintenance:lib.not_available") : format(Number(value));
 
-export const TECHNICAL_STATUS_LABEL: Record<string, string> = {
-  planned: "Prévu", in_service: "En service", out_of_service: "Hors service", decommissioned: "Déclassé",
-};
+export const TECHNICAL_STATUS_LABEL: Record<string, string> = lazyValue(() => ({ planned: tr("maintenance:labels.technical_status.planned"), in_service: tr("maintenance:labels.technical_status.in_service"), out_of_service: tr("maintenance:labels.technical_status.out_of_service"), decommissioned: tr("maintenance:labels.technical_status.decommissioned") }));
 
 /**
  * Code d'équipement lu par un scanner ou une caméra : le code seul, ou un lien d'étiquette portant ?code=…

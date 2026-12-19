@@ -9,6 +9,9 @@ export const I18N_READY_PAGES = [
   // Module RH / Paie : chaque écran, tous onglets compris.
   "/hr", "/hr/transactions", "/hr/time", "/hr/me", "/hr/payments", "/hr/employees", "/hr/payroll",
   "/hr/reporting", "/hr/control", "/hr/settings", "/payroll",
+  // Module Maintenance : chaque écran, tous onglets compris.
+  "/maintenance", "/maintenance/transactions", "/maintenance/master-data", "/maintenance/reporting",
+  "/maintenance/control", "/maintenance/settings",
 ] as const;
 
 export function isI18nReady(pathname: string, search = ""): boolean {
