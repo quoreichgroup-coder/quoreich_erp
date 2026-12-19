@@ -1,0 +1,60 @@
+package com.quoreich.qerp.modules.inventory;
+
+import com.quoreich.qerp.platform.Sql;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+import tools.jackson.databind.JsonNode;
+
+/**
+ * Lots (V343, STK-LOT étape 1) : liste des lots avec leur stock, création à l'avance (numéro du fournisseur),
+ * correction de la péremption. La base crée les lots des entrées sans lot et applique le FEFO.
+ */
+@RestController
+@RequestMapping("/api/v1/inventory")
+public class StockBatchesController {
+  static final Set<String> BATCH = Set.of("item_id", "batch_number", "production_date", "expiry_date");
+  static final Set<String> BATCH_UPDATE = Set.of("production_date", "expiry_date");
+
+  private final Sql sql;
+
+  public StockBatchesController(Sql sql) { this.sql = sql; }
+
+  @GetMapping("/batches")
+  public JsonNode batches(@RequestParam(required = false) UUID itemId) {
+    String i = itemId == null ? null : itemId.toString();
+    return sql.list("SELECT b.id, b.item_id, b.batch_number, b.production_date, b.expiry_date, b.created_at,"
+        + " coalesce((SELECT sum(s.quantity) FROM public.item_batch_stock s WHERE s.batch_id = b.id), 0)::text AS quantity,"
+        + " (SELECT to_jsonb(x) FROM (SELECT code, name, unit FROM public.items WHERE id = b.item_id) x) AS item"
+        + " FROM public.stock_batches b WHERE (?::uuid IS NULL OR b.item_id = ?::uuid)"
+        + " ORDER BY b.expiry_date NULLS LAST, b.created_at DESC LIMIT 2000", i, i);
+  }
+
+  @PostMapping("/batches")
+  public JsonNode createBatch(@RequestBody Map<String, Object> body) {
+    return sql.insert("stock_batches", body, BATCH);
+  }
+
+  @PatchMapping("/batches/{id}")
+  public JsonNode updateBatch(@PathVariable UUID id, @RequestBody Map<String, Object> body) {
+    return sql.update("stock_batches", id, body, BATCH_UPDATE);
+  }
+
+  @GetMapping("/batch-stock")
+  public JsonNode batchStock(@RequestParam(required = false) UUID warehouseId, @RequestParam(required = false) UUID itemId) {
+    String w = warehouseId == null ? null : warehouseId.toString(), i = itemId == null ? null : itemId.toString();
+    return sql.list("SELECT s.item_id, s.warehouse_id, s.batch_id, s.quantity::text AS quantity,"
+        + " (SELECT to_jsonb(x) FROM (SELECT batch_number, expiry_date FROM public.stock_batches WHERE id = s.batch_id) x) AS batch,"
+        + " (SELECT to_jsonb(x) FROM (SELECT code, name FROM public.warehouses WHERE id = s.warehouse_id) x) AS warehouse"
+        + " FROM public.item_batch_stock s WHERE s.quantity <> 0 AND (?::uuid IS NULL OR s.warehouse_id = ?::uuid)"
+        + " AND (?::uuid IS NULL OR s.item_id = ?::uuid) ORDER BY s.item_id, s.batch_id", w, w, i, i);
+  }
+}

@@ -17,7 +17,8 @@ export const decimalValue = (row: InventoryCatalogueItem, key: InventoryItemDeci
 
 const itemTypes = ["stock", "non_stock", "service"];
 const procurementModes = ["purchased", "manufactured", "mixed"];
-const optionalFields = ["category_id", "series_id", "external_id", "default_warehouse_id", "account_set_id", "sales_price_currency"];
+const trackingModes = ["none", "batch", "serial"];
+const optionalFields = ["category_id", "series_id", "external_id", "default_warehouse_id", "account_set_id", "sales_price_currency", "shelf_life_days"];
 const initialValues = (item: InventoryCatalogueItem | undefined) => ({
   code: item?.code ?? "", name: item?.name ?? "", category_id: item?.category_id ?? "", unit_id: item?.unit_id ?? "",
   series_id: item?.series_id ?? "", external_id: item?.external_id ?? "", procurement_mode: item?.procurement_mode ?? "purchased",
@@ -26,6 +27,7 @@ const initialValues = (item: InventoryCatalogueItem | undefined) => ({
   sales_price_currency: item?.sales_price_currency ?? "", reorder_level: item ? decimalValue(item, "reorder_level") : "",
   safety_stock: item ? decimalValue(item, "safety_stock") : "", max_stock: item ? decimalValue(item, "max_stock") : "",
   default_warehouse_id: item?.default_warehouse_id ?? "", account_set_id: item?.account_set_id ?? "", status: item?.status ?? "active",
+  tracking_mode: item?.tracking_mode ?? "none", shelf_life_days: item?.shelf_life_days ? String(item.shelf_life_days) : "",
 });
 type ItemFields = ReturnType<typeof initialValues>;
 
@@ -119,6 +121,8 @@ export function ItemCatalogueForm({ item, catalogue, warehouses, companyCurrency
     <div className="grid min-w-0 content-start gap-2">{dropdown("unit_id", t("unit"), choices(catalogue.units, form.unit_id), initial.unit_id ? undefined : item?.unit || t("choose"), !item || !!initial.unit_id)}{quickButton("unit")}</div>
     {dropdown("item_type", t("type"), itemTypes.map((value) => ({ value, label: t(`typeValue.${value}`) })))}
     {dropdown("procurement_mode", t("procurement"), procurementModes.map((value) => ({ value, label: t(`procurementValue.${value}`) })))}
+    {form.item_type === "stock" && dropdown("tracking_mode", t("tracking"), trackingModes.map((value) => ({ value, label: t(`trackingValue.${value}`) })))}
+    {form.item_type === "stock" && form.tracking_mode === "batch" && input("shelf_life_days", t("shelfLife"), { inputMode: "numeric" })}
     {dropdown("series_id", t("series"), choices(catalogue.series, form.series_id), item ? t("none") : t("assignedSeries"))}
     {input("external_id", t("external"))}
     {!item && effectiveSeries && <p className="text-sm text-muted-foreground sm:col-span-2">

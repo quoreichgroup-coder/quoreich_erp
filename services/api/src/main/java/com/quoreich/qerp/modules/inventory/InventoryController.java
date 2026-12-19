@@ -43,7 +43,7 @@ public class InventoryController {
       "bin_managed", "receiving_bin_id");
   static final Set<String> SETTINGS = Set.of("valuation_method", "negative_stock_allowed", "auto_je_on_movement", "low_stock_alerts_enabled",
       "adjustment_reason_required", "campaign_tolerance_percent", "campaign_tolerance_value", "default_warehouse_id", "campaign_item_scope",
-      "campaign_document_prefix", "campaign_document_width", "updated_at");
+      "campaign_document_prefix", "campaign_document_width", "updated_at", "expired_batch_policy");
   private static final Map<String, String> VIEWS = Map.ofEntries(
       Map.entry("valuation", "SELECT v.*, v.quantity_on_hand::text AS quantity_on_hand_exact,"
           + " v.average_cost::text AS average_cost_exact, v.stock_value::text AS stock_value_exact"

@@ -167,7 +167,15 @@
       "category": "Les valeurs proposées peuvent être appliquées depuis la fiche article.",
       "series": "Le serveur attribue le numéro à l’enregistrement de l’article."
     },
-    "bins": "Emplacements"
+    "bins": "Emplacements",
+    "tracking": "Suivi",
+    "trackingValue": {
+      "none": "Aucun",
+      "batch": "Par lot",
+      "serial": "Par numéro de série"
+    },
+    "shelfLife": "Durée de vie (jours)",
+    "batches": "Lots"
   },
   "equipment": {
     "reload": "Recharger la fiche",
@@ -513,5 +521,24 @@
     "transfer": "Transférer",
     "transferred": "Transfert {{number}} enregistré",
     "rightRequired": "Droit « Mouvements de stock » requis."
+  },
+  "inventoryBatches": {
+    "title": "Lots",
+    "intro": "Lots des articles suivis par lot. Une entrée sans lot crée un lot automatiquement (LOT-…), avec une péremption calculée depuis la durée de vie de l'article ; une sortie prend d'abord le lot dont la péremption est la plus proche (FEFO).",
+    "item": "Article",
+    "allItems": "Tous les articles suivis par lot",
+    "newTitle": "Créer un lot à l'avance (numéro du fournisseur)",
+    "chooseItem": "Choisir un article",
+    "number": "Numéro de lot",
+    "expiry": "Péremption",
+    "create": "Créer le lot",
+    "loading": "Chargement des lots…",
+    "empty": "Aucun lot.",
+    "quantity": "Stock",
+    "noExpiry": "sans péremption",
+    "expired": "périmé",
+    "save": "Enregistrer",
+    "editExpiry": "Modifier la péremption",
+    "saved": "Lot enregistré"
   }
 }

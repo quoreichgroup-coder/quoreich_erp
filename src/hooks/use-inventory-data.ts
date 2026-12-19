@@ -18,6 +18,8 @@ export type InventoryItemDecimal = typeof catalogueDecimals[number];
 export type InventoryCatalogueItem = DatabaseInventoryItem & {
   category_id?: string | null; unit_id?: string | null; series_id?: string | null; external_id?: string | null;
   account_set_id?: string | null; sales_price_currency?: string | null; procurement_mode?: string; usage_tags?: string[];
+  /** V343 : suivi (none / batch / serial) et durée de vie en jours. */
+  tracking_mode?: "none" | "batch" | "serial"; shelf_life_days?: number | null;
 } & Partial<Record<`${InventoryItemDecimal}_exact`, string | null>>;
 
 const catalogueSelect = ["*", ...catalogueDecimals.map((column) => `${column}_exact:${column}::text`)].join(", ");

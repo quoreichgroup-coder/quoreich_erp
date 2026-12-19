@@ -94,4 +94,26 @@ class WarehouseBinsApiIT {
     assertThat(liste.valueStream().filter(b -> "A01-1".equals(b.get("code").asString())).findFirst().orElseThrow()
         .get("quantity").asString()).startsWith("5");
   }
+
+  @Test
+  @DisplayName("lots : lot créé à l'avance, entrée sans lot qui crée LOT-, péremption corrigée, stock par lot")
+  void lots() throws Exception {
+    String depot = UUID.randomUUID().toString(), article = UUID.randomUUID().toString();
+    PostgresFixture.execute(PostgresFixture.urlOf(DATABASE), "INSERT INTO warehouses(id,tenant_id,code,name) VALUES ('" + depot + "','" + A
+        + "','LT-" + depot.substring(0, 4) + "','Dépôt lots');INSERT INTO items(id,tenant_id,code,name,tracking_mode,shelf_life_days) VALUES ('"
+        + article + "','" + A + "','LA-" + article.substring(0, 6) + "','Article à lots','batch',30)");
+    JsonNode avance = body(mvc.perform(post("/api/v1/inventory/batches").with(as(ADMIN)).contentType(MediaType.APPLICATION_JSON)
+        .content("{\"item_id\":\"" + article + "\",\"batch_number\":\"FRN-001\",\"expiry_date\":\"2041-05-01\"}")));
+    PostgresFixture.execute(PostgresFixture.urlOf(DATABASE), "INSERT INTO stock_movements(tenant_id,item_id,warehouse_id,movement_type,quantity,"
+        + "unit_cost,movement_date,reference_type,status,created_by) VALUES ('" + A + "','" + article + "','" + depot + "','adjustment',4,10,"
+        + "CURRENT_DATE,'adjustment','posted','" + ADMIN + "')");
+    JsonNode lots = body(mvc.perform(get("/api/v1/inventory/batches").param("itemId", article).with(as(ADMIN))));
+    assertThat(lots.size()).as("le lot créé à l'avance et le lot automatique").isEqualTo(2);
+    assertThat(lots.valueStream().anyMatch(l -> l.get("batch_number").asString().startsWith("LOT-") && l.get("quantity").asString().startsWith("4")))
+        .isTrue();
+    mvc.perform(patch("/api/v1/inventory/batches/" + avance.get("id").asString()).with(as(ADMIN)).contentType(MediaType.APPLICATION_JSON)
+        .content("{\"expiry_date\":\"2041-06-01\"}")).andExpect(status().isOk());
+    JsonNode stock = body(mvc.perform(get("/api/v1/inventory/batch-stock").param("itemId", article).with(as(ADMIN))));
+    assertThat(stock.get(0).get("batch").get("batch_number").asString()).startsWith("LOT-");
+  }
 }

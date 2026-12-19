@@ -167,7 +167,15 @@
       "category": "You can apply these defaults from the item form.",
       "series": "The server assigns the number when the item is saved."
     },
-    "bins": "Bins"
+    "bins": "Bins",
+    "tracking": "Tracking",
+    "trackingValue": {
+      "none": "None",
+      "batch": "By batch",
+      "serial": "By serial number"
+    },
+    "shelfLife": "Shelf life (days)",
+    "batches": "Batches"
   },
   "equipment": {
     "reload": "Reload equipment record",
@@ -513,5 +521,24 @@
     "transfer": "Transfer",
     "transferred": "Transfer {{number}} saved",
     "rightRequired": "The “Stock movements” permission is required."
+  },
+  "inventoryBatches": {
+    "title": "Batches",
+    "intro": "Batches of batch-managed items. A receipt without a batch creates one automatically (LOT-…), with an expiry date computed from the item's shelf life; an issue takes the batch with the nearest expiry date first (FEFO).",
+    "item": "Item",
+    "allItems": "All batch-managed items",
+    "newTitle": "Create a batch in advance (supplier number)",
+    "chooseItem": "Choose an item",
+    "number": "Batch number",
+    "expiry": "Expiry date",
+    "create": "Create batch",
+    "loading": "Loading batches…",
+    "empty": "No batch.",
+    "quantity": "Stock",
+    "noExpiry": "no expiry",
+    "expired": "expired",
+    "save": "Save",
+    "editExpiry": "Change expiry",
+    "saved": "Batch saved"
   }
 }

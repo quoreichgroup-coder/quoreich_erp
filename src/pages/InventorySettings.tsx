@@ -40,13 +40,15 @@ function InventorySettingsSections({ tenantId }: { tenantId?: string }) {
   const update = useUpdateInventorySettings();
   const { data: perms } = useMyInventoryRoles();
   const canEdit = Boolean(perms?.canSettings);
-  const [processing, setProcessing] = useState<{ negative_stock_allowed?: boolean; adjustment_reason_required?: boolean }>({});
+  const [processing, setProcessing] = useState<{ negative_stock_allowed?: boolean; adjustment_reason_required?: boolean; expired_batch_policy?: string }>({});
   const [depot, setDepot] = useState<string>();
   const [scope, setScope] = useState<CampaignSettingsItemScope>();
   const [permanent, setPermanent] = useState<boolean>();
   const formsDisabled = !canEdit || !settings.isSuccess || update.isPending;
   const negative = processing.negative_stock_allowed ?? Boolean(settings.data?.negative_stock_allowed ?? false);
   const reasonRequired = processing.adjustment_reason_required ?? Boolean(settings.data?.adjustment_reason_required ?? true);
+  // V343 : lots périmés exclus du prélèvement automatique (FEFO) des livraisons, de toutes les sorties, ou jamais.
+  const expiredPolicy = processing.expired_batch_policy ?? String((settings.data as { expired_batch_policy?: string } | undefined)?.expired_batch_policy ?? "block_deliveries");
   const defaultDepot = depot ?? String(settings.data?.default_warehouse_id ?? "");
   const itemScope = scope ?? (settings.data?.campaign_item_scope as CampaignSettingsItemScope | undefined) ?? "warehouse";
   const autoGl = permanent ?? Boolean(settings.data?.auto_je_on_movement ?? true);
@@ -87,6 +89,16 @@ function InventorySettingsSections({ tenantId }: { tenantId?: string }) {
                 onCheckedChange={(value) => setProcessing({ ...processing, adjustment_reason_required: value })} />
               <span className="text-sm text-muted-foreground">{reasonRequired ? "Obligatoire" : "Facultatif"}</span>
             </div>
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="inventory-expired-policy">Lots périmés au prélèvement automatique</Label>
+            <select id="inventory-expired-policy" className="flex h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+              value={expiredPolicy} disabled={formsDisabled} onChange={(e) => setProcessing({ ...processing, expired_batch_policy: e.target.value })}>
+              <option value="block_deliveries">Exclus des livraisons clients</option>
+              <option value="block_all">Exclus de toutes les sorties</option>
+              <option value="allow">Autorisés</option>
+            </select>
+            <p className="text-xs text-muted-foreground">Les sorties prennent d'abord le lot dont la péremption est la plus proche (FEFO).</p>
           </div>
           {readOnly}
           <Button size="sm" disabled={formsDisabled || !Object.keys(processing).length}
