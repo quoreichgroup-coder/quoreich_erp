@@ -19,7 +19,8 @@ DECLARE _def text := pg_get_functiondef('public.inventory_catalog_save(text,json
 BEGIN
   _new := replace(_def, $$'valuation_method','tracking_mode','shelf_life_days'];$$,
                          $$'valuation_method','tracking_mode','shelf_life_days','serial_equipment_on_receipt'];$$);
-  IF length(_new) - length(_def) <> length($$,'serial_equipment_on_receipt'$$) THEN
+  _new := replace(_new, $$ELSIF k IN ('active','is_default') THEN$$, $$ELSIF k IN ('active','is_default','serial_equipment_on_receipt') THEN$$);
+  IF length(_new) - length(_def) <> 2 * length($$,'serial_equipment_on_receipt'$$) THEN
     RAISE EXCEPTION 'V344 : inventory_catalog_save ne correspond pas à la définition attendue de V343';
   END IF;
   EXECUTE _new;

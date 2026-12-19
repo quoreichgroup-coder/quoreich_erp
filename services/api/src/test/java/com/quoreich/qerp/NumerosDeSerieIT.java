@@ -80,11 +80,13 @@ class NumerosDeSerieIT {
   @DisplayName("équipement créé à l'entrée dans un parc, pas dans un dépôt de vente")
   void equipementALaReception() throws Exception {
     adjust(outil, parc, 1);
-    assertThat(observe("SELECT e.code || ' ' || e.manufacturer_serial || ' ' || e.origin FROM stock_serials s JOIN inventory_equipment e"
-        + " ON e.id = s.equipment_id WHERE s.item_id = '" + outil + "'")).matches("EQ-\\d{6} SN-\\d{4}-00001 stock");
+    assertThat(observe("SELECT e.code || ' ' || e.manufacturer_serial || ' ' || e.origin || ' ' || (s.equipment_code = e.code) FROM stock_serials s"
+        + " JOIN inventory_equipment e ON e.id = s.equipment_id WHERE s.item_id = '" + outil + "'")).matches("EQ-\\d{6} SN-\\d{4}-00001 stock true");
     adjust(outil, depot, 1);
     assertThat(observe("SELECT count(*) FROM stock_serials WHERE item_id = '" + outil + "' AND equipment_id IS NULL"))
         .as("hors parc : pas d'équipement").isEqualTo("1");
+    asUser("SELECT public.inventory_catalog('save_item', jsonb_build_object('id','" + outil + "','serial_equipment_on_receipt', false))::text");
+    assertThat(observe("SELECT serial_equipment_on_receipt FROM items WHERE id = '" + outil + "'")).as("option enregistrée par la fiche").isEqualTo("f");
   }
 
   // ─── Outils ───

@@ -64,7 +64,8 @@ export function StockBatchesPanel() {
         </div>
       </div>}
 
-      {batches.isPending ? <p className="text-sm text-muted-foreground">{t("loading")}</p>
+      {batches.isError ? <p className="text-sm text-destructive" role="alert">{(batches.error as Error).message}</p>
+        : batches.isPending ? <p className="text-sm text-muted-foreground">{t("loading")}</p>
         : rows.length === 0 ? <p className="text-sm text-muted-foreground">{t("empty")}</p>
         : <div className="overflow-x-auto"><table className="w-full text-sm" aria-label={t("title")}>
           <thead className="text-left text-xs text-muted-foreground"><tr>

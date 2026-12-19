@@ -175,7 +175,11 @@
       "serial": "By serial number"
     },
     "shelfLife": "Shelf life (days)",
-    "batches": "Batches"
+    "batches": "Batches",
+    "equipmentOnReceipt": "Equipment on receipt",
+    "equipmentOnReceiptNo": "No",
+    "equipmentOnReceiptYes": "Yes, on entry into a park",
+    "serials": "Serial numbers"
   },
   "equipment": {
     "reload": "Reload equipment record",
@@ -540,5 +544,21 @@
     "save": "Save",
     "editExpiry": "Change expiry",
     "saved": "Batch saved"
+  },
+  "inventorySerials": {
+    "title": "Serial numbers",
+    "intro": "One number per unit of serial-managed items. A receipt without numbers creates them (SN-…); an issue without numbers takes the oldest in the warehouse; a transfer moves the same numbers. On entry into a park, the item can create its equipment.",
+    "item": "Item",
+    "allItems": "All serial-managed items",
+    "loading": "Loading serial numbers…",
+    "empty": "No serial number.",
+    "number": "Serial number",
+    "status": "Status",
+    "warehouse": "Warehouse",
+    "equipment": "Equipment",
+    "statusValue": {
+      "in_stock": "In stock",
+      "issued": "Issued"
+    }
   }
 }

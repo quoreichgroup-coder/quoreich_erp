@@ -175,7 +175,11 @@
       "serial": "Par numéro de série"
     },
     "shelfLife": "Durée de vie (jours)",
-    "batches": "Lots"
+    "batches": "Lots",
+    "equipmentOnReceipt": "Équipement à la réception",
+    "equipmentOnReceiptNo": "Non",
+    "equipmentOnReceiptYes": "Oui, à l'entrée dans un parc",
+    "serials": "Numéros de série"
   },
   "equipment": {
     "reload": "Recharger la fiche",
@@ -540,5 +544,21 @@
     "save": "Enregistrer",
     "editExpiry": "Modifier la péremption",
     "saved": "Lot enregistré"
+  },
+  "inventorySerials": {
+    "title": "Numéros de série",
+    "intro": "Un numéro par unité des articles suivis par numéro de série. Une entrée sans numéro en crée (SN-…) ; une sortie sans numéro prend les plus anciens du dépôt ; un transfert déplace les mêmes numéros. À l'entrée dans un parc, l'article peut créer son équipement.",
+    "item": "Article",
+    "allItems": "Tous les articles suivis par numéro de série",
+    "loading": "Chargement des numéros…",
+    "empty": "Aucun numéro de série.",
+    "number": "Numéro de série",
+    "status": "Statut",
+    "warehouse": "Dépôt",
+    "equipment": "Équipement",
+    "statusValue": {
+      "in_stock": "En stock",
+      "issued": "Sorti"
+    }
   }
 }

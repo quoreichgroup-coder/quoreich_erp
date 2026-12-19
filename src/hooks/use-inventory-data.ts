@@ -20,6 +20,8 @@ export type InventoryCatalogueItem = DatabaseInventoryItem & {
   account_set_id?: string | null; sales_price_currency?: string | null; procurement_mode?: string; usage_tags?: string[];
   /** V343 : suivi (none / batch / serial) et durée de vie en jours. */
   tracking_mode?: "none" | "batch" | "serial"; shelf_life_days?: number | null;
+  /** V344 : créer l'équipement à la réception dans un parc. */
+  serial_equipment_on_receipt?: boolean;
 } & Partial<Record<`${InventoryItemDecimal}_exact`, string | null>>;
 
 const catalogueSelect = ["*", ...catalogueDecimals.map((column) => `${column}_exact:${column}::text`)].join(", ");

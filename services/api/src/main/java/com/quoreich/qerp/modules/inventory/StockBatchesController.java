@@ -57,4 +57,15 @@ public class StockBatchesController {
         + " FROM public.item_batch_stock s WHERE s.quantity <> 0 AND (?::uuid IS NULL OR s.warehouse_id = ?::uuid)"
         + " AND (?::uuid IS NULL OR s.item_id = ?::uuid) ORDER BY s.item_id, s.batch_id", w, w, i, i);
   }
+
+  /** Numéros de série (V344) : statut, dépôt et équipement créé à la réception dans un parc. */
+  @GetMapping("/serials")
+  public JsonNode serials(@RequestParam(required = false) UUID itemId) {
+    String i = itemId == null ? null : itemId.toString();
+    return sql.list("SELECT s.id, s.item_id, s.serial_number, s.status, s.warehouse_id, s.equipment_id, s.received_at,"
+        + " (SELECT to_jsonb(x) FROM (SELECT code, name FROM public.items WHERE id = s.item_id) x) AS item,"
+        + " (SELECT to_jsonb(x) FROM (SELECT code, name FROM public.warehouses WHERE id = s.warehouse_id) x) AS warehouse,"
+        + " s.equipment_code"
+        + " FROM public.stock_serials s WHERE (?::uuid IS NULL OR s.item_id = ?::uuid) ORDER BY s.received_at DESC LIMIT 5000", i, i);
+  }
 }
