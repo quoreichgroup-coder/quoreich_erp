@@ -183,7 +183,18 @@
     "qualityOnReceipt": "Receipt into quality inspection",
     "qualityOnReceiptNo": "No",
     "qualityOnReceiptYes": "Yes",
-    "sites": "Sites"
+    "sites": "Sites",
+    "format": "Segmented format (optional)",
+    "formatHint": "Segments: {PREFIX} (prefix), {CAT} (category code), {SEQn} (number on n digits, only one), with characters A-Z 0-9 . _ / -. With {CAT}, each category has its own counter. Empty: prefix + number of digits.",
+    "formatExample": "Next code: {{example}}",
+    "formatExampleByCategory": "First code of a QUI category: {{example}}",
+    "byCategory": "counter per category",
+    "formatIssues": {
+      "syntax": "Invalid format: segments {PREFIX}, {CAT}, {SEQn} (n from 1 to 15) and characters A-Z 0-9 . _ / -.",
+      "sequence": "The format must contain exactly one {SEQn} segment."
+    },
+    "numberingFormat": "{{code}} series · format {{format}} · for example {{example}}",
+    "numberingNeedsCategory": "choose a category"
   },
   "equipment": {
     "reload": "Reload equipment record",

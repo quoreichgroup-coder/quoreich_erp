@@ -183,7 +183,18 @@
     "qualityOnReceipt": "Réception en contrôle qualité",
     "qualityOnReceiptNo": "Non",
     "qualityOnReceiptYes": "Oui",
-    "sites": "Sites"
+    "sites": "Sites",
+    "format": "Format à segments (facultatif)",
+    "formatHint": "Segments : {PREFIX} (préfixe), {CAT} (code de la catégorie), {SEQn} (numéro sur n chiffres, un seul), avec des caractères A-Z 0-9 . _ / -. Avec {CAT}, chaque catégorie a son propre compteur. Vide : préfixe + nombre de chiffres.",
+    "formatExample": "Prochain code : {{example}}",
+    "formatExampleByCategory": "Premier code d'une catégorie QUI : {{example}}",
+    "byCategory": "compteur par catégorie",
+    "formatIssues": {
+      "syntax": "Format invalide : segments {PREFIX}, {CAT}, {SEQn} (n de 1 à 15) et caractères A-Z 0-9 . _ / -.",
+      "sequence": "Le format doit contenir exactement un segment {SEQn}."
+    },
+    "numberingFormat": "Série {{code}} · format {{format}} · par exemple {{example}}",
+    "numberingNeedsCategory": "choisissez une catégorie"
   },
   "equipment": {
     "reload": "Recharger la fiche",

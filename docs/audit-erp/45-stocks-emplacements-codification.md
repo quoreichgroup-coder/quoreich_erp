@@ -103,7 +103,7 @@ Ce que retiennent les trois références, et que QERP doit reprendre :
 | ST-29 | Statut qualité du stock (libre / contrôle / bloqué) | P2 | Réception sous contrôle, quarantaine |
 | ST-30 | Réservations fermes | P2 | Livré par V349 (contrôle de disponibilité, réservations manuelles) |
 | ST-31 | Hiérarchie site → dépôt | P2 | Multi-sites d'une même société — **livré** (V372) |
-| ST-32 | Structure des codes articles (famille + séquence) | P2 | Déjà possible par série par catégorie ; segments à ajouter seulement si demandé |
+| ST-32 | Structure des codes articles (famille + séquence) | P2 | ✅ V374 : format à segments de la série (`{PREFIX}`, `{CAT}`, `{SEQn}`), compteur par catégorie |
 
 ## 5. Proposition de codification (à valider)
 
@@ -599,3 +599,17 @@ emplacement (WM / EWM), l'utilisateur peut imposer l'emplacement, sinon la strat
 - Tests : `SitesEtDepotsIT`, parcours sur site `131-sites-et-depots`.
 - Non fait, à décider : rattacher au site les autres objets (postes techniques EAM, centres de production, établissement
   RH) ; aujourd'hui seul le Stock s'en sert.
+
+## État de ST-32 (V374)
+
+Codes articles structurés, comme les compteurs à segments de Sage X3 (SAP recommande des numéros sans signification ;
+le format reste donc facultatif) :
+
+- `inventory_item_series.format` : segments `{PREFIX}` (préfixe de la série), `{CAT}` (code de la catégorie de
+  l'article), un seul `{SEQn}` (n de 1 à 15), caractères fixes A-Z 0-9 . _ / -. Vide : préfixe + largeur, comme avant.
+- Avec `{CAT}`, un compteur par catégorie (`category_next`, tenu par la base seule) : `{CAT}-{SEQ4}` donne QUI-0001,
+  QUI-0002, ELC-0001. Un article sans catégorie dans une telle série est refusé (QG015).
+- Les codes déjà attribués ne changent jamais ; un code saisi à la main reste accepté ; un numéro déjà pris est sauté.
+- Écran : Paramètres → Stock → Catalogue → séries, champ « Format à segments » avec aperçu et refus du format invalide ;
+  la fiche article montre le format et le premier code attendu.
+- Tests : `CodesArticlesStructuresIT`, `item-series.test.ts`, parcours sur site `133-codes-articles-structures`.

@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "373";
+  private static final String DERNIERE_MIGRATION = "374";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -373,6 +373,8 @@ class SchemaMigrationIT {
           "guard_gr_line_bin",
           // V372 — sites.
           "guard_warehouse_site", "guard_site",
+          // V374 — codes articles structurés.
+          "guard_item_series_format", "inventory_series_allocate",
           // V346 — types de stock.
           "apply_stock_movement_types", "change_stock_type", "scrap_restricted_stock",
           // V344 — numéros de série.
@@ -1204,6 +1206,7 @@ class SchemaMigrationIT {
           "purchase_requisitions/trg_a_purchase_requisition_number", "purchase_orders/trg_a_purchase_order_number",
           "goods_receipts/trg_a_goods_receipt_number", "gr_lines/trg_gr_line_bin",
           "warehouses/trg_guard_warehouse_site", "sites/trg_guard_site",
+          "inventory_item_series/trg_guard_item_series_format",
           // V346 — types de stock.
           "stock_movements/trg_stock_mov_types",
           // V344 — numéros de série.

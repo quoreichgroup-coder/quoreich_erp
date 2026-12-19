@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import type { InventoryCatalogueItem, InventoryItemDecimal, InventoryWarehouse } from "@/hooks/use-inventory-data";
 import { useCatalogueMutation, type InventoryCatalogue } from "@/hooks/use-inventory-catalog";
+import { formatByCategory, seriesCode } from "@/lib/item-series";
 import { CatalogueFacts, CatalogueField, CatalogueFormDialog, CatalogueInput, CatalogueSelect, changedFields, choices } from "./CatalogueControls";
 
 const decimalKeys = ["unit_cost", "selling_price", "reorder_level", "safety_stock", "max_stock"] as const;
@@ -133,7 +134,10 @@ export function ItemCatalogueForm({ item, catalogue, warehouses, companyCurrency
     {dropdown("series_id", t("series"), choices(catalogue.series, form.series_id), item ? t("none") : t("assignedSeries"))}
     {input("external_id", t("external"))}
     {!item && effectiveSeries && <p className="text-sm text-muted-foreground sm:col-span-2">
-      {t("numbering", { code: effectiveSeries.code, prefix: effectiveSeries.prefix, width: effectiveSeries.width })}
+      {effectiveSeries.format
+        ? t("numberingFormat", { code: effectiveSeries.code, format: effectiveSeries.format, example: formatByCategory(effectiveSeries.format)
+          ? (category ? seriesCode(effectiveSeries, 1, category.code) : t("numberingNeedsCategory")) : seriesCode(effectiveSeries, effectiveSeries.next_number) })
+        : t("numbering", { code: effectiveSeries.code, prefix: effectiveSeries.prefix, width: effectiveSeries.width })}
     </p>}
     {category && <section aria-label={t("categoryDefaultsTitle")} className="flex min-w-0 flex-col items-start gap-3 rounded-md border p-3 sm:col-span-2">
       <p className="text-sm text-muted-foreground">{t("categoryDefaults")}</p>
