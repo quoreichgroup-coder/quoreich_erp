@@ -35,7 +35,7 @@ export function ProductionDemandPlans({ tenant }: { tenant: string }) {
   return <section aria-label={t("tab.demand-plans")} className="min-w-0 space-y-4">
     <p className="text-sm text-muted-foreground">{t("demandPlans.scope")}</p>
     {refresh}
-    <MpsSnapshots tenant={tenant} plans={rows} />
+    <MpsSnapshots tenant={tenant} />
     {rows.length === 0 ? <div className="space-y-2"><p>{t("demandPlans.empty")}</p>
       <Button asChild variant="outline"><Link to="/production/reporting?tab=forecast-preview">{t("demandPlans.startForecast")}</Link></Button>
     </div> : <Table aria-label={t("demandPlans.title")} mobileColumns={[
@@ -63,7 +63,7 @@ export function ProductionDemandPlans({ tenant }: { tenant: string }) {
   </section>;
 }
 
-function MpsSnapshots({ tenant, plans }: { tenant: string; plans: DemandPlan[] }) {
+function MpsSnapshots({ tenant }: { tenant: string }) {
   const { t } = useTranslation("production");
   const [forecastId, setForecastId] = useState("");
   const [pending, setPending] = useState(false);
@@ -79,7 +79,20 @@ function MpsSnapshots({ tenant, plans }: { tenant: string; plans: DemandPlan[] }
     queryFn: ({ pageParam }) => productionForecastRequest<{ rows: MpsRelease[] }>(tenant, "list_mps", pageParam ? { after: pageParam } : {}),
     getNextPageParam: page => page.rows.length === 50 ? page.rows[page.rows.length - 1].version : undefined,
   });
-  const options = [...new Map(plans.map(plan => [plan.forecast_id, plan])).values()];
+  // Le choix couvre toutes les prévisions qui ont des plans de demande, pas seulement les pages affichées.
+  const forecasts = useQuery({
+    queryKey: [...productionKeys.scope(tenant), "demand-plans", "mps-forecast-options"], retry: false, refetchOnWindowFocus: false,
+    queryFn: async () => {
+      const all: DemandPlan[] = [];
+      for (let after: number | null = null; ;) {
+        const page: { rows: DemandPlan[] } = await productionForecastRequest<{ rows: DemandPlan[] }>(tenant, "list_plans", after ? { after } : {});
+        all.push(...page.rows);
+        if (page.rows.length < 50) return all;
+        after = page.rows[page.rows.length - 1].version;
+      }
+    },
+  });
+  const options = [...new Map((forecasts.data ?? []).map(plan => [plan.forecast_id, plan])).values()];
   async function publish() {
     if (!forecastId || pending) return;
     setPending(true); setError(""); setMessage("");
@@ -107,6 +120,8 @@ function MpsSnapshots({ tenant, plans }: { tenant: string; plans: DemandPlan[] }
           {options.map(plan => <option key={plan.forecast_id} value={plan.forecast_id}>{t("demandPlans.forecastVersion", { version: plan.forecast_version, file: plan.forecast_filename })}</option>)}
         </select>
       </label>
+      {forecasts.isError && <div role="alert" className="flex items-center gap-2"><p>{forecasts.error.message}</p>
+        <Button size="sm" variant="outline" onClick={() => void forecasts.refetch()}>{t("retry")}</Button></div>}
       {context.isError && <div role="alert" className="flex items-center gap-2"><p>{context.error.message}</p>
         <Button size="sm" variant="outline" onClick={() => void context.refetch()}>{t("retry")}</Button></div>}
       <Button disabled={pending || context.isPending || context.data?.can_manage !== true || !forecastId} onClick={() => void publish()}>{pending ? t("demandPlans.mps.publishing") : t("demandPlans.mps.publish")}</Button>
