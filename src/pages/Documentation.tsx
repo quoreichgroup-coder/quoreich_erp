@@ -129,6 +129,16 @@ const tocData: TocItem[] = [
     ]
   },
   {
+    id: "maintenance", title: "Maintenance", level: 1, children: [
+      { id: "maint-droits", title: "Droits", level: 2 },
+      { id: "maint-parametres", title: "Paramétrer le module", level: 2 },
+      { id: "maint-donnees", title: "Données de base", level: 2 },
+      { id: "maint-ordres", title: "Notifications et ordres", level: 2 },
+      { id: "maint-preventif", title: "Préventif et planification", level: 2 },
+      { id: "maint-suivi", title: "Rapports et contrôle", level: 2 },
+    ]
+  },
+  {
     id: "rh-paie", title: "RH et paie", level: 1, children: [
       { id: "rh-roles", title: "Rôles et droits", level: 2 },
       { id: "rh-parametres", title: "Paramétrer la société", level: 2 },
@@ -744,7 +754,71 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
     )
   },
   {
-    id: "rh-paie", title: "13. RH et paie",
+    id: "maintenance", title: "13. Maintenance",
+    content: (
+      <div className="space-y-6">
+        <SubPageTable routes={[
+          { path: "/maintenance", name: "Tableau de bord", desc: "Ordres dont le début prévu est dépassé" },
+          { path: "/maintenance/transactions", name: "Transactions", desc: "Onglets Notifications, Ordres de travail, Préventif, Planification" },
+          { path: "/maintenance/master-data", name: "Données de base", desc: "Emplacements fonctionnels, équipements, postes de travail, classes, gammes, calendriers" },
+          { path: "/maintenance/reporting", name: "Rapports", desc: "Indicateurs (MTTR, MTBF, disponibilité), coûts prévus et réels, Pareto des défaillances, export des ordres" },
+          { path: "/maintenance/control", name: "Contrôle", desc: "Ordres en retard, notifications non traitées, écarts d'heures, séparation des tâches" },
+          { path: "/maintenance/settings", name: "Paramètres", desc: "Libération, préventif, clôture, comptabilisation, temps d'ouverture, planning figé, référentiels" },
+        ]} />
+        <p className="text-muted-foreground">Le module doit être actif pour la société (Administration → Modules). Rien n'est prérempli : référentiels, calendriers, gammes et comptes sont saisis par la société. Les équipements viennent du registre Stocks → Données de base → Matériel ; la maintenance les décrit et en suit l'historique. Guide complet : <code>docs/guides/guide-utilisateur-maintenance.md</code> (anglais : <code>user-guide-maintenance.en.md</code>).</p>
+        <div id="maint-droits">
+          <h3 className="text-lg font-semibold mb-2">13.1 Droits</h3>
+          <ul className="list-disc list-inside text-muted-foreground space-y-1 ml-2">
+            <li>Par défaut, seul l'administrateur a les droits <code>maintenance.*</code> : créez des rôles sur mesure (technicien, préparateur, responsable) dans Paramètres → Rôles et autorisations.</li>
+            <li><strong className="text-foreground">Déclarer</strong> (notify), <strong className="text-foreground">préparer</strong> (plan), <strong className="text-foreground">libérer</strong> (release), <strong className="text-foreground">exécuter</strong> (execute : pièces et temps), <strong className="text-foreground">clôturer</strong> (close), <strong className="text-foreground">clôturer financièrement</strong> (financial_close).</li>
+            <li>Données de base (master_data), ingénierie (engineering : gammes, classes, postes, calendriers), préventif (preventive), relevés (measure), approbation du planning figé (approve_baseline), rapports (reports), export (export), paramètres (settings).</li>
+            <li>Séparation des tâches : l'auteur d'un ordre ne peut pas le libérer ; l'auteur d'un planning figé ne peut pas l'approuver si le paramètre l'exige.</li>
+          </ul>
+        </div>
+        <div id="maint-parametres">
+          <h3 className="text-lg font-semibold mb-2">13.2 Paramétrer le module</h3>
+          <ul className="list-disc list-inside text-muted-foreground space-y-1 ml-2">
+            <li>Libération des ordres : par une autre personne que l'auteur (activé par défaut).</li>
+            <li>Préventif et clôture : horizon d'appel, tolérance, contrôles de fin d'intervention obligatoires avant la clôture technique.</li>
+            <li>Comptabilisation : compte de charge et compte de contrepartie de la main-d'œuvre ; compte des pièces consommées (vide = variation de stock ; le changer exige aussi le droit sur le plan comptable). Si le plan remplace un de ces comptes, le paramétrage suit le nouveau compte.</li>
+            <li>Disponibilité : heures d'ouverture par jour ouvré, calendrier d'ouverture, approbation du planning figé par un tiers.</li>
+            <li>Référentiels : symptômes, causes, dommages, parties d'objet, motifs de refus et de report.</li>
+          </ul>
+        </div>
+        <div id="maint-donnees">
+          <h3 className="text-lg font-semibold mb-2">13.3 Données de base</h3>
+          <ul className="list-disc list-inside text-muted-foreground space-y-1 ml-2">
+            <li>Emplacements fonctionnels en arborescence, importables depuis Excel.</li>
+            <li>Équipements : « Décrire » (emplacement, parent, criticité, classe), « Fiche » (mise en service, installation, démontage, déclassement), « Historique », étiquettes QR et « Identifier » par code.</li>
+            <li>Postes de travail (effectif, heures par jour, taux horaire), classes et caractéristiques, gammes versionnées (seule une version libérée s'applique), calendriers et exceptions datées.</li>
+          </ul>
+        </div>
+        <div id="maint-ordres">
+          <h3 className="text-lg font-semibold mb-2">13.4 Notifications et ordres de travail</h3>
+          <ul className="list-disc list-inside text-muted-foreground space-y-1 ml-2">
+            <li>Une anomalie se déclare depuis un poste ou un téléphone ; le préparateur la qualifie, la refuse avec un motif ou crée l'ordre.</li>
+            <li>Ordre : Brouillon → Libéré → En cours → Clôturé techniquement, ou Annulé avec motif. Préparation : opérations, heures, pièces, prestations ; une gamme peut être appliquée.</li>
+            <li>« Demander l'achat » crée une demande d'achat brouillon pour les pièces manquantes et les prestations, sans doublon.</li>
+            <li>Exécution : sortie et retour de pièces (mouvement de stock et écriture avec la section analytique de l'ordre), temps réels et contre-passation, contrôles, pièces jointes, confirmation finale.</li>
+            <li>Clôture technique (compte rendu, cause, état de l'équipement), puis clôture financière : coûts figés et, si paramétré, main-d'œuvre comptabilisée.</li>
+          </ul>
+        </div>
+        <div id="maint-preventif">
+          <h3 className="text-lg font-semibold mb-2">13.5 Préventif et planification</h3>
+          <ul className="list-disc list-inside text-muted-foreground space-y-1 ml-2">
+            <li>Stratégies et plans calendaires ou au compteur, simulation des appels ; un relevé de compteur crée l'ordre dû une seule fois ; alertes de seuil.</li>
+            <li>Gantt des ordres (souris ou clavier), conflits de capacité et de calendrier, report motivé, arrêts planifiés, planning figé comparé au réalisé.</li>
+          </ul>
+        </div>
+        <div id="maint-suivi">
+          <h3 className="text-lg font-semibold mb-2">13.6 Rapports et contrôle</h3>
+          <p className="text-muted-foreground">Carnet d'ordres, respect du préventif, MTTR, MTBF, disponibilité rapportée au temps d'ouverture, coûts prévus et réels par ordre, Pareto des défaillances. Un indicateur sans données affiche « non disponible », jamais zéro. Le contrôle liste les ordres en retard, les notifications non traitées et les écarts d'heures des ordres clôturés.</p>
+        </div>
+      </div>
+    )
+  },
+  {
+    id: "rh-paie", title: "14. RH et paie",
     content: (
       <div className="space-y-6">
         <SubPageTable routes={[
@@ -761,7 +835,7 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
         ]} />
         <p className="text-muted-foreground">Aucun taux légal n'est préenregistré : cotisations, tranches d'impôt, jours fériés et indemnités de sortie sont saisis par la société avec leur source officielle, puis validés par une autre personne. Sans validation, aucun calcul n'est possible. Guide complet : <code>docs/guides/guide-utilisateur-rh-paie.md</code> (anglais : <code>user-guide-hr-payroll.en.md</code>).</p>
         <div id="rh-roles">
-          <h3 className="text-lg font-semibold mb-2">13.1 Rôles et droits</h3>
+          <h3 className="text-lg font-semibold mb-2">14.1 Rôles et droits</h3>
           <ul className="list-disc list-inside text-muted-foreground space-y-1 ml-2">
             <li><strong className="text-foreground">Gestionnaire RH</strong> : salariés, mouvements, congés, création d'un cycle. Ne voit pas les montants.</li>
             <li><strong className="text-foreground">Approbateur RH</strong> : approuve mouvements, congés, cycles et lots de paiement.</li>
@@ -772,7 +846,7 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
           </ul>
         </div>
         <div id="rh-parametres">
-          <h3 className="text-lg font-semibold mb-2">13.2 Paramétrer la société</h3>
+          <h3 className="text-lg font-semibold mb-2">14.2 Paramétrer la société</h3>
           <ul className="list-disc list-inside text-muted-foreground space-y-1 ml-2">
             <li>Référentiels et mouvements : types de contrat, services, postes, catégories, types et motifs de mouvement.</li>
             <li>Règles de paie : pays, devise, cotisations et plafonds, tranches d'impôt, prorata, date d'effet, source ; puis « Confirmer les barèmes » par une autre personne.</li>
@@ -782,11 +856,11 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
           </ul>
         </div>
         <div id="rh-salaries">
-          <h3 className="text-lg font-semibold mb-2">13.3 Salariés et mouvements</h3>
+          <h3 className="text-lg font-semibold mb-2">14.3 Salariés et mouvements</h3>
           <p className="text-muted-foreground">Créez le salarié (contrat, service, poste, devise, salaire, mode de règlement) ou importez un fichier : l'import est simulé et les erreurs sont listées avant confirmation. Tout changement (salaire, poste, suspension, départ) passe par un mouvement daté, soumis puis approuvé par une autre personne. La paie d'un mois utilise l'état valable ce mois-là.</p>
         </div>
         <div id="rh-conges">
-          <h3 className="text-lg font-semibold mb-2">13.4 Congés et absences</h3>
+          <h3 className="text-lg font-semibold mb-2">14.4 Congés et absences</h3>
           <ul className="list-disc list-inside text-muted-foreground space-y-1 ml-2">
             <li>Créez les types (jour ou heure, ouvrés ou calendaires, solde, acquisition mensuelle, rubrique de paie, libre-service, mode d'approbation) et les jours fériés.</li>
             <li>Le salarié demande dans « Mon espace RH » ; les RH peuvent saisir pour lui. Une demande porte sur un seul mois.</li>
@@ -795,7 +869,7 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
           </ul>
         </div>
         <div id="rh-cycle">
-          <h3 className="text-lg font-semibold mb-2">13.5 Cycle de paie</h3>
+          <h3 className="text-lg font-semibold mb-2">14.5 Cycle de paie</h3>
           <ul className="list-disc list-inside text-muted-foreground space-y-1 ml-2">
             <li>Nouveau cycle (période, date de paie), puis reprise des temps et saisie des variables du mois ; chaque variable est approuvée par une autre personne.</li>
             <li>« Générer les lignes » calcule chaque salarié actif ; contrôlez les lignes, le bulletin PDF et l'aperçu de l'écriture (débit = crédit).</li>
@@ -804,7 +878,7 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
           </ul>
         </div>
         <div id="rh-paiement">
-          <h3 className="text-lg font-semibold mb-2">13.6 Paiement des salaires</h3>
+          <h3 className="text-lg font-semibold mb-2">14.6 Paiement des salaires</h3>
           <ul className="list-disc list-inside text-muted-foreground space-y-1 ml-2">
             <li>Une fois : décrivez le format de fichier de votre banque (colonnes, séparateur, encodage, dates, décimales).</li>
             <li>Préparez le lot (cycle comptabilisé, mode de règlement, compte payeur), faites-le approuver, générez le fichier, puis saisissez les retours de la banque (payé / rejeté).</li>
@@ -813,14 +887,14 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
           </ul>
         </div>
         <div id="rh-sortie">
-          <h3 className="text-lg font-semibold mb-2">13.7 Sortie d'un salarié</h3>
+          <h3 className="text-lg font-semibold mb-2">14.7 Sortie d'un salarié</h3>
           <p className="text-muted-foreground">Paramétrez une fois les règles de sortie (indemnité de congés non pris, jours par mois, indemnité de départ par tranches d'ancienneté, motifs, source) et faites-les valider par une autre personne. Au départ : mouvement approuvé, puis panneau « Solde de tout compte » dans le cycle du dernier mois ; les montants deviennent des variables à approuver, puis le cycle suit son circuit normal.</p>
         </div>
       </div>
     )
   },
   {
-    id: "gestion-risques", title: "14. Gestion des Risques",
+    id: "gestion-risques", title: "15. Gestion des Risques",
     content: (
       <div className="space-y-6">
         <SubPageTable routes={[
@@ -831,10 +905,10 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
           { path: "/risk/control", name: "Control", desc: "Suivi mitigation, alertes SLA, escalades" },
           { path: "/risk/settings", name: "Settings", desc: "Matrices impact/probabilité, seuils, notifications" },
         ]} />
-        <div id="risk-dashboard"><h3 className="text-lg font-semibold mb-2">13.1 Dashboard</h3><p className="text-muted-foreground">KPIs : Risques Totaux, Critiques/Élevés, Score Moyen, % Mitigés. Radar chart et heat map.</p></div>
-        <div id="risk-transactions"><h3 className="text-lg font-semibold mb-2">13.2 Transactions</h3><p className="text-muted-foreground">Registre des événements de risque, incidents, actions correctives.</p></div>
+        <div id="risk-dashboard"><h3 className="text-lg font-semibold mb-2">15.1 Dashboard</h3><p className="text-muted-foreground">KPIs : Risques Totaux, Critiques/Élevés, Score Moyen, % Mitigés. Radar chart et heat map.</p></div>
+        <div id="risk-transactions"><h3 className="text-lg font-semibold mb-2">15.2 Transactions</h3><p className="text-muted-foreground">Registre des événements de risque, incidents, actions correctives.</p></div>
         <div id="risk-master-data">
-          <h3 className="text-lg font-semibold mb-3">13.3 Master Data</h3>
+          <h3 className="text-lg font-semibold mb-3">15.3 Master Data</h3>
           <div className="rounded-lg border overflow-hidden">
             <Table aria-label="Documentation — 13" className="w-full text-sm">
               <thead><tr className="bg-muted/50"><th className="text-left p-3 font-medium">Colonne</th><th className="text-left p-3 font-medium">Description</th></tr></thead>
@@ -849,14 +923,14 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
             </Table>
           </div>
         </div>
-        <div id="risk-reporting"><h3 className="text-lg font-semibold mb-2">13.4 Reporting</h3><p className="text-muted-foreground">Évolution des scores, stress testing, rapports par catégorie et entité.</p></div>
-        <div id="risk-control"><h3 className="text-lg font-semibold mb-2">13.5 Control</h3><p className="text-muted-foreground">Suivi des plans de mitigation, alertes SLA, gestion des escalades.</p></div>
-        <div id="risk-settings"><h3 className="text-lg font-semibold mb-2">13.6 Settings</h3><p className="text-muted-foreground">Matrices impact/probabilité, seuils, catégories, règles de notification.</p></div>
+        <div id="risk-reporting"><h3 className="text-lg font-semibold mb-2">15.4 Reporting</h3><p className="text-muted-foreground">Évolution des scores, stress testing, rapports par catégorie et entité.</p></div>
+        <div id="risk-control"><h3 className="text-lg font-semibold mb-2">15.5 Control</h3><p className="text-muted-foreground">Suivi des plans de mitigation, alertes SLA, gestion des escalades.</p></div>
+        <div id="risk-settings"><h3 className="text-lg font-semibold mb-2">15.6 Settings</h3><p className="text-muted-foreground">Matrices impact/probabilité, seuils, catégories, règles de notification.</p></div>
       </div>
     )
   },
   {
-    id: "conformite-audit", title: "15. Conformité & Audit Interne",
+    id: "conformite-audit", title: "16. Conformité & Audit Interne",
     content: (
       <div className="space-y-6">
         <SubPageTable routes={[
@@ -867,12 +941,12 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
           { path: "/compliance/control", name: "Control", desc: "Findings, remédiation, conflits SoD" },
           { path: "/compliance/settings", name: "Settings", desc: "Frameworks actifs, fréquences, seuils" },
         ]} />
-        <div id="compliance-dashboard"><h3 className="text-lg font-semibold mb-2">14.1 Dashboard</h3><p className="text-muted-foreground">KPIs : Efficacité des contrôles (%), Constats ouverts. Tendances de conformité.</p></div>
-        <div id="compliance-transactions"><h3 className="text-lg font-semibold mb-2">14.2 Transactions</h3><p className="text-muted-foreground">Log des exécutions de tests de contrôle, résultats, historique.</p></div>
-        <div id="compliance-master-data"><h3 className="text-lg font-semibold mb-2">14.3 Master Data</h3><p className="text-muted-foreground">Catalogue contrôles internes, référentiels (SOX, IFRS, ISO 27001), mapping responsables.</p></div>
-        <div id="compliance-reporting"><h3 className="text-lg font-semibold mb-2">14.4 Reporting</h3><p className="text-muted-foreground">Rapports d'audit, tendances conformité, gap analysis, progression des remédiations.</p></div>
+        <div id="compliance-dashboard"><h3 className="text-lg font-semibold mb-2">16.1 Dashboard</h3><p className="text-muted-foreground">KPIs : Efficacité des contrôles (%), Constats ouverts. Tendances de conformité.</p></div>
+        <div id="compliance-transactions"><h3 className="text-lg font-semibold mb-2">16.2 Transactions</h3><p className="text-muted-foreground">Log des exécutions de tests de contrôle, résultats, historique.</p></div>
+        <div id="compliance-master-data"><h3 className="text-lg font-semibold mb-2">16.3 Master Data</h3><p className="text-muted-foreground">Catalogue contrôles internes, référentiels (SOX, IFRS, ISO 27001), mapping responsables.</p></div>
+        <div id="compliance-reporting"><h3 className="text-lg font-semibold mb-2">16.4 Reporting</h3><p className="text-muted-foreground">Rapports d'audit, tendances conformité, gap analysis, progression des remédiations.</p></div>
         <div id="compliance-control">
-          <h3 className="text-lg font-semibold mb-3">14.5 Control</h3>
+          <h3 className="text-lg font-semibold mb-3">16.5 Control</h3>
           <p className="text-muted-foreground mb-3">Registre des constats d'audit avec suivi de remédiation et détection SoD.</p>
           <div className="grid grid-cols-2 gap-2">
             {[{ s: "Critical", c: "border-destructive/30 bg-destructive/5" }, { s: "High", c: "border-warning/30 bg-warning/5" },
@@ -881,12 +955,12 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
             ))}
           </div>
         </div>
-        <div id="compliance-settings"><h3 className="text-lg font-semibold mb-2">14.6 Settings</h3><p className="text-muted-foreground">Référentiels actifs, fréquences de test, seuils, notifications.</p></div>
+        <div id="compliance-settings"><h3 className="text-lg font-semibold mb-2">16.6 Settings</h3><p className="text-muted-foreground">Référentiels actifs, fréquences de test, seuils, notifications.</p></div>
       </div>
     )
   },
   {
-    id: "centre-de-reporting", title: "16. Centre de Reporting",
+    id: "centre-de-reporting", title: "17. Centre de Reporting",
     content: (
       <div className="space-y-6">
         <p className="text-muted-foreground">Accès : <code className="bg-muted px-1.5 py-0.5 rounded text-xs font-mono">/reports</code></p>
@@ -908,7 +982,7 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
     )
   },
   {
-    id: "administration", title: "17. Administration",
+    id: "administration", title: "18. Administration",
     content: (
       <div className="space-y-6">
         <p className="text-muted-foreground">Accès : <code className="bg-muted px-1.5 py-0.5 rounded text-xs font-mono">/settings</code></p>
@@ -947,7 +1021,7 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
     )
   },
   {
-    id: "module-manager", title: "18. Gestionnaire de Modules",
+    id: "module-manager", title: "19. Gestionnaire de Modules",
     content: (
       <div className="space-y-6">
         <p className="text-muted-foreground">Accès : <code className="bg-muted px-1.5 py-0.5 rounded text-xs font-mono">/admin/modules</code></p>
@@ -991,7 +1065,7 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
     )
   },
   {
-    id: "faq", title: "19. FAQ",
+    id: "faq", title: "20. FAQ",
     content: (
       <div className="space-y-4">
         {[

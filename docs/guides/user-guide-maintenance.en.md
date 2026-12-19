@@ -4,6 +4,8 @@ This guide follows the real work, in order: enable and configure the module, des
 
 > **Remember.** Nothing is pre-filled: references (symptoms, causes, reasons), calendars, task lists and accounts are entered by the company. Equipment is not created here: it comes from the register **Inventory → Master data → Equipment**. Maintenance describes it, maintains it and keeps its history.
 
+A summary of this guide is available in the application: **Documentation** page (`/docs`), section « 13. Maintenance » (in French).
+
 Choose the screen language in **Settings → Languages** (French or English). The whole Maintenance module is translated.
 
 ---

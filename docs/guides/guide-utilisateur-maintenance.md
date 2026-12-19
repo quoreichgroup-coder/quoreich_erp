@@ -4,6 +4,8 @@ Ce guide suit le travail réel, dans l'ordre : activer et paramétrer le module,
 
 > **À retenir.** Rien n'est prérempli : référentiels (symptômes, causes, motifs), calendriers, gammes et comptes sont saisis par la société. Les équipements ne se créent pas ici : ils viennent du registre **Stocks → Données de base → Matériel**. La maintenance les décrit, les entretient et en suit l'historique.
 
+Un résumé de ce guide est disponible dans l'application : menu **Documentation** (`/docs`), section « 13. Maintenance ».
+
 La langue de l'écran se choisit dans **Paramètres → Langues** (français ou anglais). Tout le module Maintenance est traduit.
 
 ---

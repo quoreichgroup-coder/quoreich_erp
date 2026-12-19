@@ -15,6 +15,8 @@ Le module suit le standard `standard("/maintenance")` de `src/lib/navigation.ts`
 | Contrôle | `/maintenance/control` | `MaintenanceControl.tsx` | — | — |
 | Paramètres | `/maintenance/settings` | `MaintenanceSettings.tsx` | — | `MaintenanceAdvancedSettings`, `MaintenanceTimeSettings` |
 
+Aide dans l'application : page **Documentation** (`/docs`, `src/pages/Documentation.tsx`), section « 13. Maintenance » (droits, paramétrage, données de base, ordres, préventif et planification, rapports et contrôle). Elle résume le guide utilisateur : à tenir à jour avec lui.
+
 Les pièces sont des onglets de Transactions ; aucune entrée de menu ne porte le nom d'une pièce. Les équipements ne sont pas une table de la maintenance : ils viennent du registre `inventory_equipment` (Stocks → Données de base → Matériel) et `eam_technical_objects` les décrit.
 
 ## 2. Migrations
