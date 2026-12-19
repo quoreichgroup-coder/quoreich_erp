@@ -143,8 +143,8 @@ Sage 100cloud Comptabilité : non documenté dans cette passe (`SOURCE_INCOMPLET
 - D5 — Lettrage manuel : périmètre MVP (401 + comptes d'attente proposé).
 - D6 — Déclaration TVA : dans le GL MVP ou lot Fiscalité séparé.
 - D7 — Cibles Automation First (95 / 98 / 90 %) : à valider après mesure de base.
-- D8 — Débloquer la facturation GitHub Actions : sans CI, aucune fusion conforme à QBMG.
-- D9 — Devise des lignes d'écriture (voir G-04) : masquer `currency_mode` ou porter la devise de transaction sur les lignes.
+- D8 — Débloquer la facturation GitHub Actions : sans CI, aucune fusion conforme à QBMG. **Levé le 19/12** (§17).
+- D9 — Devise des lignes d'écriture (voir G-04) : masquer `currency_mode` ou porter la devise de transaction sur les lignes. **Décidé le 19/12 : masquer** (§17).
 
 ## 8. Plan d'implémentation proposé (après Gate B uniquement)
 
@@ -347,3 +347,11 @@ est inchangée. API : `GET /api/v1/gl/financial-statement/accounts?layout&from&t
 Preuves : `ForageEtatsFinanciersIT` (chaque rubrique des deux états égale la somme de ses comptes ; résultat net
 déplié ; bilan cumulatif ; rubrique inconnue et tableau des flux refusés QG019), `LedgerApiIT.plansEtControles`
 (routes), Vitest `StatementDrilldown` (3).
+
+## 17. Décisions du propriétaire du 19/12/2026 : D8, D9, G-11
+
+| Décision | Choix | Effet |
+|---|---|---|
+| D8 — CI GitHub Actions | Levée : les exécutions reprennent (PR #65 verte à 19:52, `module/stocks-recette` à 20:25) | Les lots GL pourront passer par une PR conforme QBMG |
+| D9 — devise des lignes d'écriture | **Masquer l'attribut** | Le champ « Devises » (`currency_mode`) disparaît de la fiche de compte (`GLAccountForm.tsx`) ; la valeur stockée est conservée, aucun changement de schéma. La devise reste portée par les pièces, règlements et réévaluation (V124–V128). G-04 clos sans chantier WP-14. |
+| G-11 — cycle de vie des lots | **Pas de statut de lot** (défaut du §15 confirmé) | Rien à construire : approbation (V361), transfert différé (V162), porte de clôture (V364) portent déjà ces étapes. |

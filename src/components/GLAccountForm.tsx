@@ -125,10 +125,8 @@ export function GLAccountFormDialog({ open, onClose, account, accounts, mode, on
             <select id="acc-tax" className={sel} value={f.default_tax_code_id ?? ""} onChange={(e) => set("default_tax_code_id", e.target.value || null)}>
               <option value="">—</option>{(taxCodes as any[]).map((t) => <option key={t.id} value={t.id}>{t.code} — {t.name}</option>)}
             </select></div>
-          <div className="space-y-1.5"><Label className="text-xs" htmlFor="acc-currency">Devises</Label>
-            <select id="acc-currency" className={sel} value={f.currency_mode} onChange={(e) => set("currency_mode", e.target.value)}>
-              <option value="local">Devise de la société seulement</option><option value="any">Toutes devises</option>
-            </select></div>
+          {/* D9 (audit 48, 19/12/2026) : « Devises » est masqué. Les lignes d'écriture sont toutes en devise société ;
+              la devise vit dans les pièces (V124–V128). La valeur stockée est conservée telle quelle. */}
           <div className="flex items-center gap-4 col-span-1 sm:col-span-2 flex-wrap">
             <label className="flex items-center gap-2 text-xs"><Switch checked={!!f.reconcilable} onCheckedChange={(v) => set("reconcilable", v)} aria-label="Lettrable" />Lettrable</label>
             <label className="flex items-center gap-2 text-xs"><Switch checked={!!f.is_header} disabled={used} onCheckedChange={(v) => set("is_header", v)} aria-label="Compte de regroupement" />Compte de regroupement (non imputable)</label>
