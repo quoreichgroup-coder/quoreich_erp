@@ -11,8 +11,10 @@ import {
 } from "@/lib/maintenance";
 import { formatNumber } from "@/lib/locale-format";
 
+import { tr } from "@/i18n";
+import { lazyValue } from "@/i18n/lazy-value";
 const pct = (n: number) => `${formatNumber(n, { maximumFractionDigits: 1 })} %`;
-const PARETO_LABEL = { damage: "Dommages", cause: "Causes", symptom: "Symptômes", object_part: "Parties d'objet" } as const;
+const PARETO_LABEL = lazyValue(() => ({ damage: tr("maintenance:labels.pareto.damage"), cause: tr("maintenance:labels.pareto.cause"), symptom: tr("maintenance:labels.pareto.symptom"), object_part: tr("maintenance:labels.pareto.object_part") } as const));
 
 /**
  * Indicateurs, coûts et fiabilité (V269) sur une période. Un indicateur sans donnée s'affiche « Non disponible »,
@@ -40,42 +42,42 @@ export function MaintenanceIndicators({ tenantId, canExport }: { tenantId: strin
   return <div className="space-y-4">
     <Card>
       <CardContent className="flex flex-wrap items-end gap-3 pt-6">
-        <div className="w-44"><TextField id="eam-kpi-from" label="Du" type="date" value={from} onChange={(v) => v && setFrom(v)} /></div>
-        <div className="w-44"><TextField id="eam-kpi-to" label="Au" type="date" value={to} onChange={(v) => v && setTo(v)} /></div>
+        <div className="w-44"><TextField id="eam-kpi-from" label={tr("maintenance:indicators.du")} type="date" value={from} onChange={(v) => v && setFrom(v)} /></div>
+        <div className="w-44"><TextField id="eam-kpi-to" label={tr("maintenance:indicators.au")} type="date" value={to} onChange={(v) => v && setTo(v)} /></div>
       </CardContent>
     </Card>
     {kpis.error && <p role="alert" className="text-sm text-destructive">{kpis.error.message}</p>}
     {k && <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" data-testid="eam-kpis">
-      <Kpi label="Carnet d'ordres" value={`${k.backlog.orders} · ${formatHours(k.backlog.hours)}`} hint={`${k.backlog.overdue} en retard`} />
-      <Kpi label="Respect du préventif" value={orNa(k.preventive_compliance_pct, pct)} hint={`${k.preventive_on_time} à temps sur ${k.preventive_due}`} />
-      <Kpi label="Part du préventif (heures)" value={orNa(k.preventive_share_pct, pct)} />
-      <Kpi label="Disponibilité moyenne" value={orNa(k.availability_pct, pct)} hint={`${k.failures} panne(s)`} />
-      <Kpi label="MTTR" value={orNa(k.mttr_hours, formatHours)} hint="Durée moyenne de réparation" />
-      <Kpi label="MTBF" value={orNa(k.mtbf_hours, formatHours)} hint="Temps moyen entre pannes" />
-      <Kpi label="Notifications et alertes ouvertes" value={`${k.open_notifications} · ${k.open_alerts}`} />
-      <Kpi label="Coûts réels / prévus" value={`${formatMoney(k.costs.actual)} / ${formatMoney(k.costs.planned)}`}
-        hint={`Engagé : ${formatMoney(k.costs.committed)}`} />
+      <Kpi label={tr("maintenance:indicators.carnet_d_ordres")} value={`${k.backlog.orders} · ${formatHours(k.backlog.hours)}`} hint={tr("maintenance:tpl.overdue_n", { n: k.backlog.overdue })} />
+      <Kpi label={tr("maintenance:indicators.respect_du_preventif")} value={orNa(k.preventive_compliance_pct, pct)} hint={tr("maintenance:tpl.on_time_of", { done: k.preventive_on_time, due: k.preventive_due })} />
+      <Kpi label={tr("maintenance:indicators.part_du_preventif_heures")} value={orNa(k.preventive_share_pct, pct)} />
+      <Kpi label={tr("maintenance:indicators.disponibilite_moyenne")} value={orNa(k.availability_pct, pct)} hint={tr("maintenance:tpl.failures_n", { n: k.failures })} />
+      <Kpi label="MTTR" value={orNa(k.mttr_hours, formatHours)} hint={tr("maintenance:messages.duree_moyenne_de_reparation")} />
+      <Kpi label="MTBF" value={orNa(k.mtbf_hours, formatHours)} hint={tr("maintenance:messages.temps_moyen_entre_pannes")} />
+      <Kpi label={tr("maintenance:indicators.notifications_et_alertes_ouvertes")} value={`${k.open_notifications} · ${k.open_alerts}`} />
+      <Kpi label={tr("maintenance:indicators.couts_reels_prevus")} value={`${formatMoney(k.costs.actual)} / ${formatMoney(k.costs.planned)}`}
+        hint={tr("maintenance:tpl.committed", { amount: formatMoney(k.costs.committed) })} />
     </div>}
 
     <Card>
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
-        <CardTitle>Coûts par ordre</CardTitle>
-        <ExportButtons label="Exporter les coûts" rows={costRows} filename="couts-maintenance" disabled={!canExport} columns={[
-          { key: "numero", header: "N°" }, { key: "objet", header: "Objet" }, { key: "equipement", header: "Équipement" },
-          { key: "statut", header: "Statut" }, { key: "main_oeuvre_prevue", header: "Main-d'œuvre prévue" },
-          { key: "pieces_prevues", header: "Pièces prévues" }, { key: "services_prevus", header: "Services prévus" },
-          { key: "total_prevu", header: "Total prévu" }, { key: "main_oeuvre_reelle", header: "Main-d'œuvre réelle" },
-          { key: "pieces_reelles", header: "Pièces réelles" }, { key: "services_reels", header: "Services réels" },
-          { key: "total_reel", header: "Total réel" }, { key: "ecart", header: "Écart" }, { key: "section", header: "Section analytique" },
-          { key: "cloture_financiere", header: "Clôture financière" },
+        <CardTitle>{tr("maintenance:indicators.couts_par_ordre")}</CardTitle>
+        <ExportButtons label={tr("maintenance:indicators.exporter_les_couts")} rows={costRows} filename="couts-maintenance" disabled={!canExport} columns={[
+          { key: "numero", header: "N°" }, { key: "objet", header: tr("maintenance:messages.objet") }, { key: "equipement", header: tr("maintenance:messages.equipement") },
+          { key: "statut", header: tr("maintenance:messages.statut") }, { key: "main_oeuvre_prevue", header: tr("maintenance:messages.main_d_uvre_prevue") },
+          { key: "pieces_prevues", header: tr("maintenance:messages.pieces_prevues") }, { key: "services_prevus", header: tr("maintenance:messages.services_prevus") },
+          { key: "total_prevu", header: tr("maintenance:messages.total_prevu") }, { key: "main_oeuvre_reelle", header: tr("maintenance:messages.main_d_uvre_reelle") },
+          { key: "pieces_reelles", header: tr("maintenance:messages.pieces_reelles") }, { key: "services_reels", header: tr("maintenance:messages.services_reels") },
+          { key: "total_reel", header: tr("maintenance:messages.total_reel") }, { key: "ecart", header: tr("maintenance:messages.ecart") }, { key: "section", header: tr("maintenance:messages.section_analytique") },
+          { key: "cloture_financiere", header: tr("maintenance:messages.cloture_financiere") },
         ]} />
       </CardHeader>
       <CardContent className="overflow-x-auto">
         {costs.error && <p role="alert" className="text-sm text-destructive">{costs.error.message}</p>}
-        <Table aria-label="Coûts par ordre">
-          <TableHeader><TableRow><TableHead>N°</TableHead><TableHead>Équipement</TableHead><TableHead>Statut</TableHead>
-            <TableHead className="text-right">Prévu</TableHead><TableHead className="text-right">Réel</TableHead>
-            <TableHead className="text-right">Écart</TableHead><TableHead>Clôture financière</TableHead></TableRow></TableHeader>
+        <Table aria-label={tr("maintenance:indicators.couts_par_ordre")}>
+          <TableHeader><TableRow><TableHead>{tr("maintenance:indicators.n")}</TableHead><TableHead>{tr("maintenance:indicators.equipement")}</TableHead><TableHead>{tr("maintenance:indicators.statut")}</TableHead>
+            <TableHead className="text-right">{tr("maintenance:indicators.prevu")}</TableHead><TableHead className="text-right">{tr("maintenance:indicators.reel")}</TableHead>
+            <TableHead className="text-right">{tr("maintenance:indicators.ecart")}</TableHead><TableHead>{tr("maintenance:indicators.cloture_financiere")}</TableHead></TableRow></TableHeader>
           <TableBody>
             {(costs.data?.orders ?? []).map((o) => <TableRow key={o.id}>
               <TableCell className="font-mono text-xs">{o.number}</TableCell><TableCell>{o.equipment_code}</TableCell>
@@ -86,31 +88,31 @@ export function MaintenanceIndicators({ tenantId, canExport }: { tenantId: strin
               <TableCell>{o.financially_closed_at ? formatDate(o.financially_closed_at) : "—"}</TableCell>
             </TableRow>)}
             {costs.data?.orders.length === 0 && <TableRow><TableCell colSpan={7} className="text-center text-muted-foreground">
-              Aucun ordre sur la période.</TableCell></TableRow>}
+              {tr("maintenance:indicators.aucun_ordre_sur_la_periode")}</TableCell></TableRow>}
           </TableBody>
         </Table>
       </CardContent>
     </Card>
 
     <Card>
-      <CardHeader><CardTitle>Fiabilité par équipement</CardTitle></CardHeader>
+      <CardHeader><CardTitle>{tr("maintenance:indicators.fiabilite_par_equipement")}</CardTitle></CardHeader>
       <CardContent className="overflow-x-auto">
         {reliability.error && <p role="alert" className="text-sm text-destructive">{reliability.error.message}</p>}
         {reliability.data?.time_model && <p className="mb-2 text-xs text-muted-foreground" data-testid="eam-reliability-time-model">
-          Disponibilité et MTBF rapportés au temps d'ouverture : {timeModelText(reliability.data.time_model.basis,
-            reliability.data.time_model.calendar_code, reliability.data.time_model.hours_per_day)} (« propre » = modèle de l'équipement).</p>}
-        <Table aria-label="Fiabilité par équipement">
-          <TableHeader><TableRow><TableHead>Équipement</TableHead><TableHead className="text-right">Pannes</TableHead>
-            <TableHead className="text-right">Ouverture</TableHead>
-            <TableHead className="text-right">Arrêt</TableHead><TableHead className="text-right">MTTR</TableHead>
-            <TableHead className="text-right">MTBF</TableHead><TableHead className="text-right">Disponibilité</TableHead>
-            <TableHead className="text-right">Risque</TableHead></TableRow></TableHeader>
+          {tr("maintenance:indicators.disponibilite_et_mtbf_rapportes_au_temps_d")} {timeModelText(reliability.data.time_model.basis,
+            reliability.data.time_model.calendar_code, reliability.data.time_model.hours_per_day)} {tr("maintenance:indicators.propre_modele_de_l_equipement")}</p>}
+        <Table aria-label={tr("maintenance:indicators.fiabilite_par_equipement")}>
+          <TableHeader><TableRow><TableHead>{tr("maintenance:indicators.equipement")}</TableHead><TableHead className="text-right">{tr("maintenance:indicators.pannes")}</TableHead>
+            <TableHead className="text-right">{tr("maintenance:indicators.ouverture")}</TableHead>
+            <TableHead className="text-right">{tr("maintenance:indicators.arret")}</TableHead><TableHead className="text-right">MTTR</TableHead>
+            <TableHead className="text-right">MTBF</TableHead><TableHead className="text-right">{tr("maintenance:indicators.disponibilite")}</TableHead>
+            <TableHead className="text-right">{tr("maintenance:indicators.risque")}</TableHead></TableRow></TableHeader>
           <TableBody>
             {(reliability.data?.equipment ?? []).map((e) => <TableRow key={e.equipment_id}>
               <TableCell>{e.equipment_code} — {e.equipment_name}</TableCell>
               <TableCell className="text-right">{e.failures}</TableCell>
               <TableCell className="text-right">{orNa(e.operating_hours ?? null, formatHours)}
-                {e.time_model === "equipment" && <span className="ml-1 text-xs text-muted-foreground">(propre)</span>}</TableCell>
+                {e.time_model === "equipment" && <span className="ml-1 text-xs text-muted-foreground">{tr("maintenance:indicators.propre")}</span>}</TableCell>
               <TableCell className="text-right">{formatHours(e.downtime_hours)}</TableCell>
               <TableCell className="text-right">{orNa(e.mttr_hours, formatHours)}</TableCell>
               <TableCell className="text-right">{orNa(e.mtbf_hours, formatHours)}</TableCell>
@@ -118,7 +120,7 @@ export function MaintenanceIndicators({ tenantId, canExport }: { tenantId: strin
               <TableCell className="text-right">{e.risk_score ?? "—"}</TableCell>
             </TableRow>)}
             {reliability.data?.equipment.length === 0 && <TableRow><TableCell colSpan={8} className="text-center text-muted-foreground">
-              Aucun équipement décrit en maintenance.</TableCell></TableRow>}
+              {tr("maintenance:indicators.aucun_equipement_decrit_en_maintenance")}</TableCell></TableRow>}
           </TableBody>
         </Table>
       </CardContent>
@@ -126,15 +128,15 @@ export function MaintenanceIndicators({ tenantId, canExport }: { tenantId: strin
 
     {reliability.data && <Card>
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
-        <CardTitle>Pareto des défaillances</CardTitle>
-        <div className="w-48"><FieldSelect id="eam-pareto-kind" label="Classer par" value={pareto}
+        <CardTitle>{tr("maintenance:indicators.pareto_des_defaillances")}</CardTitle>
+        <div className="w-48"><FieldSelect id="eam-pareto-kind" label={tr("maintenance:indicators.classer_par")} value={pareto}
           onChange={(v) => setPareto(v as keyof typeof PARETO_LABEL)}
           options={Object.entries(PARETO_LABEL).map(([value, label]) => ({ value, label }))} /></div>
       </CardHeader>
       <CardContent className="overflow-x-auto">
         <ParetoTable rows={reliability.data.pareto[pareto]} />
         {reliability.data.pareto.unqualified > 0 && <p className="mt-2 text-xs text-muted-foreground">
-          {reliability.data.pareto.unqualified} notification(s) sans cause ni dommage ne sont pas classées.</p>}
+          {reliability.data.pareto.unqualified} {tr("maintenance:indicators.notification_s_sans_cause_ni_dommage_ne_sont")}</p>}
       </CardContent>
     </Card>}
   </div>;
@@ -149,16 +151,16 @@ function Kpi({ label, value, hint }: { label: string; value: string; hint?: stri
 }
 
 function ParetoTable({ rows }: { rows: MaintenanceParetoRow[] }) {
-  return <Table aria-label="Pareto des défaillances">
-    <TableHeader><TableRow><TableHead>Code</TableHead><TableHead>Libellé</TableHead><TableHead className="text-right">Événements</TableHead>
-      <TableHead className="text-right">Heures d'arrêt</TableHead><TableHead className="text-right">Cumul</TableHead></TableRow></TableHeader>
+  return <Table aria-label={tr("maintenance:indicators.pareto_des_defaillances")}>
+    <TableHeader><TableRow><TableHead>{tr("maintenance:indicators.code")}</TableHead><TableHead>{tr("maintenance:indicators.libelle")}</TableHead><TableHead className="text-right">{tr("maintenance:indicators.evenements")}</TableHead>
+      <TableHead className="text-right">{tr("maintenance:indicators.heures_d_arret")}</TableHead><TableHead className="text-right">{tr("maintenance:indicators.cumul")}</TableHead></TableRow></TableHeader>
     <TableBody>
       {rows.map((r) => <TableRow key={r.code}>
         <TableCell className="font-mono text-xs">{r.code}</TableCell><TableCell>{r.label}</TableCell>
         <TableCell className="text-right">{r.events}</TableCell><TableCell className="text-right">{formatHours(r.hours)}</TableCell>
         <TableCell className="text-right">{pct(Number(r.cumulative_pct))}</TableCell>
       </TableRow>)}
-      {rows.length === 0 && <TableRow><TableCell colSpan={5} className="text-center text-muted-foreground">Aucune défaillance qualifiée.</TableCell></TableRow>}
+      {rows.length === 0 && <TableRow><TableCell colSpan={5} className="text-center text-muted-foreground">{tr("maintenance:indicators.aucune_defaillance_qualifiee")}</TableCell></TableRow>}
     </TableBody>
   </Table>;
 }

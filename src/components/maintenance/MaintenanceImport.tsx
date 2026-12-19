@@ -9,8 +9,12 @@ import { IMPORT_EXAMPLES, IMPORT_FIELDS, importRows, type ImportKind } from "@/l
 import { TABLE_FILE_ACCEPT, readTableFile } from "@/lib/table-file";
 import { exportToXLSX } from "@/lib/xlsx";
 
+import { tr } from "@/i18n";
+import { lazyValue } from "@/i18n/lazy-value";
 type Parsed = { name: string; rows: Record<string, unknown>[]; issues: string[]; missing: string[] };
+// Nom du fichier modèle, stable quelle que soit la langue (le contenu du modèle reste les en-têtes reconnus).
 const TITLE: Record<ImportKind, string> = { locations: "emplacements", objects: "équipements" };
+const TITLE_TEXT: Record<ImportKind, string> = lazyValue(() => ({ locations: tr("maintenance:labels.import_kind.locations"), objects: tr("maintenance:labels.import_kind.objects") }));
 
 /**
  * Import en masse (V266) : emplacements fonctionnels (le parent avant l'enfant) et équipements déjà créés dans Stocks.
@@ -42,29 +46,28 @@ export function MasterDataImportDialog({ tenantId, onClose }: { tenantId: string
   const template = (kind: ImportKind) => exportToXLSX(IMPORT_EXAMPLES[kind],
     IMPORT_FIELDS[kind].map((f) => ({ key: f.label, header: f.label, width: 22 })), `modele-maintenance-${TITLE[kind]}`, TITLE[kind]);
 
-  return <FormDialog title="Importer les données de base" busy={busy} canSubmit={ready} submitLabel="Importer" onClose={onClose}
+  return <FormDialog title={tr("maintenance:import.importer_les_donnees_de_base")} busy={busy} canSubmit={ready} submitLabel={tr("maintenance:messages.importer")} onClose={onClose}
     onSubmit={async () => {
       setRefusal(null);
       const reply = await run("import_master_data", { locations: files.locations?.rows ?? [], objects: files.objects?.rows ?? [] });
-      if (!reply) { setRefusal("Import refusé : rien n'a été enregistré. Corrigez le fichier d'après le message, puis réessayez."); return; }
-      toast.success(`Import terminé : ${reply.locations_created} emplacement(s) créé(s), ${reply.locations_updated} mis à jour, ${reply.objects} équipement(s) décrit(s)`);
+      if (!reply) { setRefusal(tr("maintenance:messages.import_refuse_rien_n_a_ete_enregistre_corrigez")); return; }
+      toast.success(tr("maintenance:tpl.import_done", { created: reply.locations_created, updated: reply.locations_updated, objects: reply.objects }));
       onClose();
     }}>
-    <p className="text-sm text-muted-foreground">Excel ou CSV, une ligne d'en-têtes. Les équipements doivent déjà exister dans Stocks → Matériel.
-      Un code déjà connu est mis à jour.</p>
+    <p className="text-sm text-muted-foreground">{tr("maintenance:import.excel_ou_csv_une_ligne_d_en_tetes_les")}</p>
     {(["locations", "objects"] as const).map((kind) => {
       const p = files[kind];
       return <div key={kind} className="space-y-1 rounded-md border p-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <Label htmlFor={`eam-import-${kind}`}>Fichier des {TITLE[kind]}</Label>
-          <Button type="button" size="sm" variant="ghost" onClick={() => template(kind)}>Modèle des {TITLE[kind]} (Excel)</Button>
+          <Label htmlFor={`eam-import-${kind}`}>{tr("maintenance:import.fichier_des")} {TITLE_TEXT[kind]}</Label>
+          <Button type="button" size="sm" variant="ghost" onClick={() => template(kind)}>{tr("maintenance:import.modele_des")} {TITLE_TEXT[kind]} {tr("maintenance:import.excel")}</Button>
         </div>
         <Input id={`eam-import-${kind}`} type="file" accept={TABLE_FILE_ACCEPT} onChange={(e) => load(kind, e.target.files?.[0])} />
         {p && <div data-testid={`eam-import-${kind}-result`} className="text-xs">
-          {p.missing.length > 0 && <p className="text-destructive">Colonne(s) introuvable(s) : {p.missing.join(", ")}. Reprenez les en-têtes du modèle.</p>}
-          {p.missing.length === 0 && <p className="text-muted-foreground">{p.rows.length} ligne(s) reconnue(s).</p>}
+          {p.missing.length > 0 && <p className="text-destructive">{tr("maintenance:import.colonne_s_introuvable_s")} {p.missing.join(", ")}{tr("maintenance:import.reprenez_les_en_tetes_du_modele")}</p>}
+          {p.missing.length === 0 && <p className="text-muted-foreground">{p.rows.length} {tr("maintenance:import.ligne_s_reconnue_s")}</p>}
           {p.issues.slice(0, 10).map((m) => <p key={m} className="text-destructive">{m}</p>)}
-          {p.issues.length > 10 && <p className="text-destructive">… et {p.issues.length - 10} autre(s).</p>}
+          {p.issues.length > 10 && <p className="text-destructive">{tr("maintenance:import.et")} {p.issues.length - 10} {tr("maintenance:import.autre_s")}</p>}
         </div>}
       </div>;
     })}

@@ -8,6 +8,7 @@ import {
   type MaintenancePlanningOrder, type MaintenancePriority, type MaintenanceShutdown,
 } from "@/lib/maintenance";
 
+import { tr } from "@/i18n";
 const BAR_CLASS: Record<MaintenancePriority, string> = {
   urgent: "bg-destructive text-destructive-foreground",
   high: "bg-warning text-warning-foreground",
@@ -45,19 +46,19 @@ export function GanttCard({ from, to, orders, shutdowns, onOpenOrder, onMove }: 
   const today = ganttBar(new Date().toISOString().slice(0, 10), null, from, to);
 
   return <Card>
-    <CardHeader><CardTitle>Diagramme de Gantt</CardTitle></CardHeader>
+    <CardHeader><CardTitle>{tr("maintenance:gantt.diagramme_de_gantt")}</CardTitle></CardHeader>
     <CardContent className="space-y-3">
-      <ul className="flex flex-wrap gap-3 text-xs" aria-label="Légende">
+      <ul className="flex flex-wrap gap-3 text-xs" aria-label={tr("maintenance:gantt.legende")}>
         {PRIORITIES.map((p) => <li key={p} className="flex items-center gap-1">
           <span className={`inline-block h-3 w-3 rounded-sm ${BAR_CLASS[p]}`} aria-hidden />{PRIORITY_LABEL[p]}</li>)}
         {bands.length > 0 && <li className="flex items-center gap-1">
-          <span className="inline-block h-3 w-3 rounded-sm bg-brand-accent/30" aria-hidden />Arrêt</li>}
+          <span className="inline-block h-3 w-3 rounded-sm bg-brand-accent/30" aria-hidden />{tr("maintenance:gantt.arret")}</li>}
       </ul>
-      {rows.length === 0 ? <p className="text-sm text-muted-foreground">Aucun ordre daté sur la fenêtre.</p>
+      {rows.length === 0 ? <p className="text-sm text-muted-foreground">{tr("maintenance:gantt.aucun_ordre_date_sur_la_fenetre")}</p>
         : <div className="overflow-x-auto">
           <div className="min-w-[44rem]" data-testid="eam-gantt">
             <div className="flex border-b border-border text-xs text-muted-foreground">
-              <div className="w-40 shrink-0 py-1">Ordre</div>
+              <div className="w-40 shrink-0 py-1">{tr("maintenance:gantt.ordre")}</div>
               <div className="relative h-6 flex-1">
                 {weeks.map((d) => <span key={d} className="absolute top-1 border-l border-border pl-1"
                   style={{ left: pct(d, total) }}>{formatDate(addDays(from, d))}</span>)}
@@ -79,8 +80,8 @@ export function GanttCard({ from, to, orders, shutdowns, onOpenOrder, onMove }: 
           </div>
         </div>}
       {canMove && rows.length > 0 && <p className="text-xs text-muted-foreground">
-        Glissez une barre (ou flèches gauche / droite sur la barre) pour la décaler ; la planification s'ouvre pour confirmer.</p>}
-      {undated > 0 && <p className="text-xs text-muted-foreground">{undated} ordre(s) sans date : planifiez-les depuis la liste des ordres ouverts.</p>}
+        {tr("maintenance:gantt.glissez_une_barre_ou_fleches_gauche_droite_sur")}</p>}
+      {undated > 0 && <p className="text-xs text-muted-foreground">{undated} {tr("maintenance:gantt.ordre_s_sans_date_planifiez_les_depuis_la_liste")}</p>}
     </CardContent>
   </Card>;
 }
