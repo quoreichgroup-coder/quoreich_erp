@@ -285,7 +285,13 @@
     "regles_non_validees_aucun_solde_ne": "Rules not validated: no settlement can be calculated.",
     "vous_etes_l_auteur_de_ces": "You wrote these rules: another person must validate them.",
     "valider_les_regles": "Validate the rules",
-    "lecture_du_parametrage_impossible": "Unable to read the settings."
+    "lecture_du_parametrage_impossible": "Unable to read the settings.",
+    "anciennete_minimale_ans": "Minimum length of service for entitlement (years, empty = no threshold)",
+    "decompte_des_annees": "Counting of years of service",
+    "decompte_prorata": "Pro rata of days (a started year counts as a fraction)",
+    "decompte_mois_complets": "In completed months (each full month = 1/12 of a year)",
+    "decompte_annees_completes": "In completed years only",
+    "aide_seuil_et_decompte": "The threshold is compared with the actual length of service. Below it, no severance pay is calculated. The counting sets the years used in the scale."
   },
   "hr_movement_settings_card": {
     "nouvelle_valeur": "New value",
@@ -600,7 +606,8 @@
     "certificat_de_travail": "Certificate of employment",
     "motif_de_l_annulation_du_solde": "Reason for cancelling the final settlement",
     "annuler": "Cancel",
-    "tranche_detail": " · {{from}}–{{to}} years at {{rate}}%: {{amount}}"
+    "tranche_detail": " · {{from}}–{{to}} years at {{rate}}%: {{amount}}",
+    "anciennete_reelle": "(actual length of service: {{v}} year(s))"
   },
   "payroll_export_preview_dialog": {
     "apercu_export": "Export preview",
@@ -1178,7 +1185,9 @@
     "v_certifie_avoir_employe_employee_name": "{{v}} certifies that it employed {{employee_name}} from {{v2}} ",
     "en_qualite_de_job_title": ", as {{job_title}}",
     "ce_certificat_est_delivre_a_l": "This certificate is issued to the person concerned for all legal purposes. They are free of any commitment.",
-    "l_employeur_nom_qualite_cachet": "The employer (name, position, stamp)"
+    "l_employeur_nom_qualite_cachet": "The employer (name, position, stamp)",
+    "anciennete_minimale_invalide": "Minimum length of service: more than 0 and at most 50 years, or empty.",
+    "seuil_et_decompte_sans_bareme": "Minimum length of service and counting of years: define the severance scale first."
   },
   "hr_periods": {
     "periode_invalide_aaaa_mm": "Invalid period (YYYY-MM).",
@@ -1423,7 +1432,26 @@
     "prochains_cycles": "Next runs",
     "echeances_indisponibles": "Due dates unavailable.",
     "aucun_cycle_planifie": "No run planned.",
-    "tous_les_cycles": "All runs"
+    "tous_les_cycles": "All runs",
+    "cycles_brouillon_one": "{{count}} draft run waiting",
+    "cycles_brouillon_other": "{{count}} draft runs waiting",
+    "indisponible": "Unavailable",
+    "devises_a_verifier": "Check currencies",
+    "non_comparable": "Not comparable",
+    "salaires_de_base_des_actifs": "Base salaries of active employees",
+    "derniere_paie_nette": "Last posted net pay",
+    "aucun_cycle_comptabilise": "No posted run.",
+    "brut_comptabilise_exercice": "Gross posted since the start of the year",
+    "rapports": "Reports",
+    "evolution_paie_comptabilisee": "Posted payroll trend (last 6 months)",
+    "devises_mixtes": "Posted runs do not share one currency: the trend is not comparable.",
+    "cout_employeur": "Employer cost",
+    "brut": "Gross",
+    "net": "Net",
+    "effectif_paye": "Headcount paid per month",
+    "aucun_salarie_actif": "No active employee.",
+    "salaries": "employee(s)",
+    "salaires_de_base": "Base salaries"
   },
   "hr_payments": {
     "rh_et_paie": "HR and payroll",
@@ -1612,7 +1640,16 @@
     "departements": "Departments",
     "le_droit_de_consultation_des_montants": "The right to view amounts is required for this detail.",
     "paie_par_departement": "Payroll by department",
-    "aucune_ligne_comptabilisee": "No posted line."
+    "aucune_ligne_comptabilisee": "No posted line.",
+    "non_comparable": "Not comparable",
+    "kpi_periode": "Period {{from}} → {{to}} ({{currency}})",
+    "kpi_cycles_periodes": "{{cycles}} run(s), {{periodes}} month(s)",
+    "kpi_mois": "Month of {{month}}",
+    "kpi_exercice": "Year {{from}} → {{to}}",
+    "kpi_cout_employeur": "Employer cost for the period",
+    "kpi_dont_charges": "of which employer contributions {{v}}",
+    "cout_employeur": "Employer cost",
+    "variation_net": "Net change"
   },
   "hr_self_service": {
     "rh_et_paie": "HR and payroll",

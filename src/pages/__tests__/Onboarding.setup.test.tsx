@@ -17,6 +17,7 @@ vi.mock("@/hooks/use-company-setup", () => ({
   useCompanySetup: () => ({ data: mocks.setupVisible ? mocks.setup : undefined, isLoading: false, isError: mocks.setupError, refetch: mocks.refetch }),
   useSaveCompanySetupStep: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useCompleteCompanySetup: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useSavedCompanyLogo: () => null,
 }));
 vi.mock("@/hooks/use-language", () => ({ useLanguageContext: () => ({ data: undefined, isLoading: false, isError: false }) }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));

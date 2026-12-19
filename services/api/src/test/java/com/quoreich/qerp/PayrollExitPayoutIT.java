@@ -109,6 +109,40 @@ class PayrollExitPayoutIT {
       .add(years.subtract(BigDecimal.valueOf(5)).multiply(new BigDecimal("0.30")))).setScale(2,RoundingMode.HALF_UP);
     assertThat(new BigDecimal(as(ADMIN,"SELECT p->>'severance_amount' FROM "+preview.substring(7)+" p"))).isEqualByComparingTo(computed);
 
+    // PMV-01 (V335): minimum seniority and year counting are company settings; each change needs a new validation.
+    String rulesAndSource="{"+rules+","+source+","+bands;
+    assertThatThrownBy(()->as(ADMIN,"SELECT set_hr_exit_settings('"+rulesAndSource+",\"severance_year_counting\":\"weeks\"}'::jsonb)::text"))
+      .hasMessageContaining("Décompte");
+    assertThatThrownBy(()->as(ADMIN,"SELECT set_hr_exit_settings('"+rulesAndSource+",\"severance_min_years\":0}'::jsonb)::text"))
+      .hasMessageContaining("Ancienneté minimale");
+    assertThatThrownBy(()->as(ADMIN,"SELECT set_hr_exit_settings('{"+rules+","+source+",\"severance_min_years\":1}'::jsonb)::text"))
+      .hasMessageContaining("barème");
+    java.time.Period seniority=java.time.Period.between(java.time.LocalDate.parse("2020-01-01"),month.atDay(15).plusDays(1));
+    as(ADMIN,"SELECT set_hr_exit_settings('"+rulesAndSource+",\"severance_year_counting\":\"completed_years\",\"severance_min_years\":1}'::jsonb)::text");
+    assertThat(as(ADMIN,preview+"::text")).contains("exit_rules_not_validated");
+    as(APPROVER,"SELECT confirm_hr_exit_settings()::text");
+    assertThat(as(ADMIN,"SELECT (s->>'severance_year_counting')||'|'||(s->>'severance_min_years') FROM get_hr_exit_settings() s")).isEqualTo("completed_years|1.00");
+    BigDecimal whole=BigDecimal.valueOf(seniority.getYears());
+    assertThat(new BigDecimal(as(ADMIN,"SELECT p->>'severance_years' FROM "+preview.substring(7)+" p"))).isEqualByComparingTo(whole);
+    assertThat(new BigDecimal(as(ADMIN,"SELECT p->>'severance_seniority' FROM "+preview.substring(7)+" p"))).isEqualByComparingTo(years);
+    assertThat(new BigDecimal(as(ADMIN,"SELECT p->>'severance_amount' FROM "+preview.substring(7)+" p"))).isEqualByComparingTo(
+      BigDecimal.valueOf(base).multiply(BigDecimal.valueOf(5).multiply(new BigDecimal("0.25"))
+        .add(whole.subtract(BigDecimal.valueOf(5)).multiply(new BigDecimal("0.30")))).setScale(2,RoundingMode.HALF_UP));
+    as(ADMIN,"SELECT set_hr_exit_settings('"+rulesAndSource+",\"severance_year_counting\":\"completed_months\"}'::jsonb)::text");
+    as(APPROVER,"SELECT confirm_hr_exit_settings()::text");
+    assertThat(new BigDecimal(as(ADMIN,"SELECT p->>'severance_years' FROM "+preview.substring(7)+" p"))).isEqualByComparingTo(
+      BigDecimal.valueOf(seniority.getYears()*12L+seniority.getMonths()).divide(BigDecimal.valueOf(12),4,RoundingMode.HALF_UP));
+    // Below the minimum: nothing is due, and the preview says why.
+    as(ADMIN,"SELECT set_hr_exit_settings('"+rulesAndSource+",\"severance_min_years\":50}'::jsonb)::text");
+    as(APPROVER,"SELECT confirm_hr_exit_settings()::text");
+    assertThat(as(ADMIN,preview+"::text")).contains("severance_below_min_seniority");
+    assertThat(as(ADMIN,"SELECT (p->>'severance_due')||'|'||(p->>'severance_amount')||'|'||jsonb_array_length(p->'severance_detail') FROM "+preview.substring(7)+" p"))
+      .isEqualTo("false|0|0");
+    // Back to the V326 behaviour (prorata, no minimum) for the rest of the journey.
+    as(ADMIN,"SELECT set_hr_exit_settings('"+rulesAndSource+"}'::jsonb)::text");
+    as(APPROVER,"SELECT confirm_hr_exit_settings()::text");
+    assertThat(new BigDecimal(as(ADMIN,"SELECT p->>'severance_amount' FROM "+preview.substring(7)+" p"))).isEqualByComparingTo(computed);
+
     assertThatThrownBy(()->as(ADMIN,"SELECT prepare_hr_exit_settlement('"+employee+"','"+run+"',50000,'')::text")).hasMessageContaining("Motif");
     String first=as(ADMIN,"SELECT prepare_hr_exit_settlement('"+employee+"','"+run+"',50000,'Indemnite convenue (test)')::text");
     assertThat(ownerText("SELECT severance_overridden::text||'|'||severance_computed::text FROM hr_exit_settlements WHERE id='"+first+"'"))

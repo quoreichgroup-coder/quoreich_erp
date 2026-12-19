@@ -6,13 +6,17 @@ import { MaintenancePage, formatHours, formatMoney } from "@/components/maintena
 import { useMaintenanceOrders } from "@/hooks/use-maintenance";
 import { ORDER_STATUS_LABEL, PRIORITY_LABEL } from "@/lib/maintenance";
 
+import { tr } from "@/i18n";
+import { useTranslation } from "react-i18next";
 export default function MaintenanceReporting() {
-  return <MaintenancePage title="Rapports de maintenance"
-    description="Indicateurs (carnet, respect du préventif, MTTR, MTBF, disponibilité), coûts prévus et réels par ordre, fiabilité et Pareto des défaillances, puis la liste des ordres.">
+  // Charge le catalogue Maintenance (suspend jusqu'au chargement) et rerend la page au changement de langue.
+  useTranslation("maintenance");
+  return <MaintenancePage title={tr("maintenance:reporting.rapports_de_maintenance")}
+    description={tr("maintenance:reporting.indicateurs_carnet_respect_du_preventif_mttr")}>
     {({ tenantId, setup }) => <div className="space-y-4">
       {setup.permissions["maintenance.reports"] === true
         ? <MaintenanceIndicators tenantId={tenantId} canExport={setup.permissions["maintenance.export"] === true} />
-        : <p className="text-sm text-muted-foreground">Indicateurs, coûts et fiabilité : droit « maintenance.reports » requis.</p>}
+        : <p className="text-sm text-muted-foreground">{tr("maintenance:reporting.indicateurs_couts_et_fiabilite_droit")}</p>}
       <Report tenantId={tenantId} canExport={setup.permissions["maintenance.export"] === true} />
     </div>}
   </MaintenancePage>;
@@ -27,19 +31,19 @@ function Report({ tenantId, canExport }: { tenantId: string; canExport: boolean 
   }));
   return <Card>
     <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
-      <CardTitle>Ordres de travail</CardTitle>
-      <ExportButtons label="Exporter les ordres" rows={rows} filename="ordres-maintenance" disabled={!canExport} columns={[
-        { key: "numero", header: "N°" }, { key: "objet", header: "Objet" }, { key: "equipement", header: "Équipement" },
-        { key: "statut", header: "Statut" }, { key: "priorite", header: "Priorité" }, { key: "heures_prevues", header: "Heures prévues" },
-        { key: "heures_reelles", header: "Heures réelles" }, { key: "pieces_xof", header: "Pièces (XOF)" }, { key: "cree_par", header: "Créé par" },
+      <CardTitle>{tr("maintenance:reporting.ordres_de_travail")}</CardTitle>
+      <ExportButtons label={tr("maintenance:reporting.exporter_les_ordres")} rows={rows} filename="ordres-maintenance" disabled={!canExport} columns={[
+        { key: "numero", header: "N°" }, { key: "objet", header: tr("maintenance:messages.objet") }, { key: "equipement", header: tr("maintenance:messages.equipement") },
+        { key: "statut", header: tr("maintenance:messages.statut") }, { key: "priorite", header: tr("maintenance:messages.priorite") }, { key: "heures_prevues", header: tr("maintenance:messages.heures_prevues") },
+        { key: "heures_reelles", header: tr("maintenance:messages.heures_reelles") }, { key: "pieces_xof", header: tr("maintenance:messages.pieces_xof") }, { key: "cree_par", header: tr("maintenance:messages.cree_par") },
       ]} />
     </CardHeader>
     <CardContent className="overflow-x-auto">
       {orders.error && <p role="alert" className="text-sm text-destructive">{orders.error.message}</p>}
-      <Table aria-label="Ordres de travail">
-        <TableHeader><TableRow><TableHead>N°</TableHead><TableHead>Équipement</TableHead><TableHead>Statut</TableHead>
-          <TableHead className="text-right">Prévu</TableHead><TableHead className="text-right">Réel</TableHead>
-          <TableHead className="text-right">Pièces (XOF)</TableHead></TableRow></TableHeader>
+      <Table aria-label={tr("maintenance:reporting.ordres_de_travail")}>
+        <TableHeader><TableRow><TableHead>{tr("maintenance:reporting.n")}</TableHead><TableHead>{tr("maintenance:reporting.equipement")}</TableHead><TableHead>{tr("maintenance:reporting.statut")}</TableHead>
+          <TableHead className="text-right">{tr("maintenance:reporting.prevu")}</TableHead><TableHead className="text-right">{tr("maintenance:reporting.reel")}</TableHead>
+          <TableHead className="text-right">{tr("maintenance:reporting.pieces_xof")}</TableHead></TableRow></TableHeader>
         <TableBody>
           {(orders.data ?? []).map((o) => <TableRow key={o.id}>
             <TableCell className="font-mono text-xs">{o.number}</TableCell><TableCell>{o.equipment_code}</TableCell>
@@ -48,7 +52,7 @@ function Report({ tenantId, canExport }: { tenantId: string; canExport: boolean 
             <TableCell className="text-right">{formatHours(o.actual_hours)}</TableCell>
             <TableCell className="text-right">{formatMoney(o.parts_value)}</TableCell>
           </TableRow>)}
-          {orders.data?.length === 0 && <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground">Aucun ordre.</TableCell></TableRow>}
+          {orders.data?.length === 0 && <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground">{tr("maintenance:reporting.aucun_ordre")}</TableCell></TableRow>}
         </TableBody>
       </Table>
     </CardContent>

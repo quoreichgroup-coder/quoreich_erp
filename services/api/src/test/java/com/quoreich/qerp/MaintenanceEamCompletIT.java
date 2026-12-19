@@ -283,6 +283,106 @@ class MaintenanceEamCompletIT {
   }
 
   @Test
+  @DisplayName("V350 : pièces consommées au compte choisi dans le paramétrage, avec la section analytique de l'ordre")
+  void piecesConsommeesCompteEtAnalytique() throws Exception {
+    String axis = uuid(), section = uuid(), upkeep = uuid();
+    execute("INSERT INTO analytic_axes(id,tenant_id,code,name) VALUES ('" + axis + "','" + tenant + "','EQUIPEMENT','Équipement');"
+        + "INSERT INTO analytic_values(id,tenant_id,axis_id,code,name) VALUES ('" + section + "','" + tenant + "','" + axis
+        + "','P1','Pompe P1');"
+        + "INSERT INTO gl_accounts(id,tenant_id,code,name,account_type) VALUES ('" + upkeep + "','" + tenant
+        + "','6241','Entretien et réparations','expense')");
+    JsonNode notification = rpc(planner, "notify", request().put("equipment_id", equipment).put("title", "Fuite")).path("notification");
+    JsonNode order = rpc(planner, "create_order", request().put("notification_id", notification.path("id").asString())
+        .put("expected_version", notification.path("version").asInt())).path("order");
+    ObjectNode prep = versioned(order).put("title", "Fuite").put("priority", "high");
+    prep.putArray("operations").add(JSON.createObjectNode().put("description", "Remplacer").put("planned_hours", 1));
+    prep.putArray("materials").add(JSON.createObjectNode().put("item_id", item).put("warehouse_id", warehouse).put("planned_quantity", 3));
+    order = rpc(planner, "save_order", prep).path("order");
+    order = rpc(approver, "release_order", versioned(order)).path("order");
+    order = rpc(planner, "set_order_analytics", versioned(order).put("analytic_value_id", section)).path("order");
+    String material = order.path("materials").get(0).path("id").asString();
+
+    // Sans compte choisi : variation de stock, comme avant V350, mais la charge porte la section de l'ordre.
+    ObjectNode first = versioned(order);
+    first.putArray("lines").add(JSON.createObjectNode().put("material_id", material).put("quantity", 1));
+    order = rpc(planner, "issue_parts", first).path("order");
+    assertThat(chargeLine(order, "maintenance_issue", 1)).isEqualTo("6031:100.00:0.00:" + section);
+
+    // Compte choisi dans le paramétrage de la maintenance : la sortie et le retour l'utilisent.
+    JsonNode settings = rpc(planner, "read_setup", scope()).path("settings");
+    assertThat(settings.path("parts_consumption_account_id").isNull()).isTrue();
+    settings = rpc(planner, "save_settings", request().put("parts_consumption_account_id", upkeep)
+        .put("expected_version", settings.path("version").asInt())).path("settings");
+    assertThat(settings.path("parts_consumption_account_id").asString()).isEqualTo(upkeep);
+    ObjectNode second = versioned(order);
+    second.putArray("lines").add(JSON.createObjectNode().put("material_id", material).put("quantity", 2));
+    order = rpc(planner, "issue_parts", second).path("order");
+    assertThat(chargeLine(order, "maintenance_issue", 2)).isEqualTo("6241:200.00:0.00:" + section);
+    ObjectNode back = versioned(order);
+    back.putArray("lines").add(JSON.createObjectNode().put("material_id", material).put("quantity", 1));
+    order = rpc(planner, "return_parts", back).path("order");
+    assertThat(chargeLine(order, "maintenance_return", 1)).isEqualTo("6241:0.00:100.00:" + section);
+
+    // Un compte de regroupement ou inactif est refusé ; le droit Paramètres est exigé.
+    String header = uuid();
+    execute("INSERT INTO gl_accounts(id,tenant_id,code,name,account_type,is_header) VALUES ('" + header + "','" + tenant
+        + "','624','Entretien','expense',true)");
+    JsonNode current = settings;
+    assertRefusal("QG050", () -> rpc(planner, "save_settings", request().put("parts_consumption_account_id", header)
+        .put("expected_version", current.path("version").asInt())));
+  }
+
+  @Test
+  @DisplayName("V351 : un compte de maintenance remplacé dans le plan est suivi par le paramétrage")
+  void compteRemplaceSuiviParLeParametrage() throws Exception {
+    String labour = uuid(), absorption = uuid(), parts = uuid();
+    execute("INSERT INTO gl_accounts(id,tenant_id,code,name,account_type) VALUES ('" + labour + "','" + tenant
+        + "','6242','Main-d''œuvre de maintenance','expense'),('" + absorption + "','" + tenant
+        + "','7812','Transfert de charges de maintenance','revenue'),('" + parts + "','" + tenant
+        + "','6243','Pièces de maintenance','expense')");
+    JsonNode settings = rpc(planner, "read_setup", scope()).path("settings");
+    settings = rpc(planner, "save_settings", request().put("post_labour_cost", true).put("labour_expense_account_id", labour)
+        .put("labour_absorption_account_id", absorption).put("parts_consumption_account_id", parts)
+        .put("expected_version", settings.path("version").asInt())).path("settings");
+    int version = settings.path("version").asInt();
+
+    String newLabour = replaceAccount(labour, "6244", "Main-d''œuvre d''entretien");
+    String newParts = replaceAccount(parts, "6245", "Pièces d''entretien");
+
+    settings = rpc(planner, "read_setup", scope()).path("settings");
+    assertThat(settings.path("labour_expense_account_id").asString()).isEqualTo(newLabour);
+    assertThat(settings.path("parts_consumption_account_id").asString()).isEqualTo(newParts);
+    assertThat(settings.path("labour_absorption_account_id").asString()).isEqualTo(absorption);
+    assertThat(settings.path("version").asInt()).isEqualTo(version + 2);
+    assertThat(observe("SELECT count(*) FROM eam_events WHERE tenant_id='" + tenant + "' AND action='account_replaced'"))
+        .isEqualTo("2");
+  }
+
+  private String replaceAccount(String account, String code, String name) throws Exception {
+    try (Connection c = connection(planner);
+         var s = c.prepareStatement("SELECT replace_gl_account(?::uuid, ?, ?, 'expense')::text")) {
+      s.setString(1, account);
+      s.setString(2, code);
+      s.setString(3, name.replace("''", "'"));
+      try (var r = s.executeQuery()) {
+        assertThat(r.next()).isTrue();
+        String id = r.getString(1);
+        c.commit();
+        return id;
+      }
+    }
+  }
+
+  /** Compte, débit, crédit et section de la ligne de charge (hors stock) du dernier mouvement de ce type et de cette quantité. */
+  private String chargeLine(JsonNode order, String type, int quantity) {
+    return observe("SELECT a.code||':'||l.debit||':'||l.credit||':'||coalesce(la.value_id::text,'-') FROM stock_movements m"
+        + " JOIN journal_lines l ON l.entry_id=m.journal_entry_id JOIN gl_accounts a ON a.id=l.account_id"
+        + " LEFT JOIN journal_line_analytics la ON la.line_id=l.id"
+        + " WHERE m.reference_type='eam_work_order' AND m.reference_id='" + order.path("id").asString() + "' AND m.movement_type='"
+        + type + "' AND abs(m.quantity)=" + quantity + " AND a.code NOT LIKE '3%' ORDER BY m.created_at DESC LIMIT 1");
+  }
+
+  @Test
   @DisplayName("isolation et droits des nouvelles actions")
   void isolationEtDroits() throws Exception {
     String other = uuid(), outsider = uuid(), reader = uuid();

@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiGet, apiPost, apiPut, isApiEnabled } from "@/api/client";
 import { supabase } from "@/integrations/supabase/client";
 import { useTenantId } from "@/hooks/use-tenant";
+import { companyIdentityKey, loadCompanyIdentity } from "@/lib/company-identity";
 
 export type CompanySetupStep = 1 | 2 | 3 | 4;
 export type CompanySetup = {
@@ -81,10 +82,23 @@ export function useSaveCompanySetupStep() {
       isApiEnabled()
         ? apiPut<CompanySetup>(`/api/v1/company/setup/steps/${step}`, values)
         : setupRpc("save_company_setup_step", { _step: step, _values: values }),
-    onSuccess: (saved) => {
+    onSuccess: (saved, { step }) => {
       client.setQueryData(setupKey(saved.tenant_id), saved);
+      // L'étape 2 écrit l'identité et le logo : l'en-tête imprimé et l'assistant les relisent.
+      if (step === 2) void client.invalidateQueries({ queryKey: ["company-identity"] });
     },
   });
+}
+
+/** Logo déjà enregistré (V331), pour l'afficher quand l'assistant revient à l'étape 2 ; `null` si absent ou illisible. */
+export function useSavedCompanyLogo(tenantId: string | undefined): string | null {
+  const identity = useQuery({
+    queryKey: companyIdentityKey(tenantId),
+    queryFn: () => loadCompanyIdentity(tenantId!),
+    enabled: Boolean(tenantId),
+    retry: false,
+  });
+  return identity.data?.logo ?? null;
 }
 
 export function useCompleteCompanySetup() {

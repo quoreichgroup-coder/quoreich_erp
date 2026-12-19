@@ -476,9 +476,16 @@ export function useAPAging(asOf: string) {
     queryKey: ["ap-aging", asOf],
     queryFn: async () => {
       if (isApiEnabled()) return apiGet<APAgingRow[]>(`${AP}/aging?asOf=${encodeURIComponent(asOf)}`);
-      const { data, error } = await sb.rpc("ap_aging_at", { _as_of: asOf });
-      if (error) throw error;
-      return (data || []) as APAgingRow[];
+      // Réponse plafonnée par PostgREST (1 000 lignes sur Supabase) : on lit toutes les pages, sinon le total
+      // de la balance âgée est faux dès qu'une reprise dépasse ce nombre de pièces.
+      const out: APAgingRow[] = [];
+      for (let from = 0; ; from += 1000) {
+        const { data, error } = await sb.rpc("ap_aging_at", { _as_of: asOf })
+          .order("kind").order("document_id").range(from, from + 999);
+        if (error) throw error;
+        out.push(...((data || []) as APAgingRow[]));
+        if (!data || data.length < 1000) return out;
+      }
     },
     retry: false,
   });

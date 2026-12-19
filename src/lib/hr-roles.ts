@@ -108,8 +108,10 @@ export function actionTooltip(
 
 export function maskAmount(perms: HrPerms | undefined, value: number | string): string {
   if (canDo(perms, "view_sensitive")) {
-    // Jusqu'à deux décimales : une paie en EUR garde ses centimes, un montant XOF (entier) s'affiche sans décimale.
-    return typeof value === "number" ? value.toLocaleString("fr-FR", { maximumFractionDigits: 2 }) : String(value);
+    // Un montant entier (XOF) s'affiche sans décimale ; un montant décimal en a toujours deux (« 174,10 », pas « 174,1 »).
+    if (typeof value !== "number") return String(value);
+    const decimals = Math.round(value * 100) % 100 !== 0 ? 2 : 0;
+    return value.toLocaleString("fr-FR", { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
   }
   return "•••••";
 }

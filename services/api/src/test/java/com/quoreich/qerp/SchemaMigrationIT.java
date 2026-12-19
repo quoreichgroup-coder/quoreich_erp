@@ -170,6 +170,8 @@ class SchemaMigrationIT {
           "gl_opening_imports", "gl_opening_import_rows",
           // V363 — lettrage manuel du grand livre.
           "gl_letterings", "gl_lettering_lines", "gl_close_evidence", "gl_recurring_entries", "gl_recurring_runs", "tenant_journals", "gl_journal_source_rules",
+          // V330 — reprise des dettes fournisseurs (BL-PRC-11).
+          "ap_opening_batches",
           // V265 (ex-V230) — maintenance (EAM) : socle et maintenance corrective.
           "eam_settings", "eam_functional_locations", "eam_technical_objects", "eam_references", "eam_notifications", "eam_work_orders", "eam_work_order_operations", "eam_work_order_materials", "eam_work_order_issues", "eam_confirmations", "eam_events",
           // V266–V269 (ex-V231–V234) — maintenance : objets, gammes, préventif, planification, coûts.
@@ -348,6 +350,8 @@ class SchemaMigrationIT {
 
   private static final Set<String> FONCTIONS_AJOUTEES =
       Set.of(
+          // V330 — reprise des dettes fournisseurs, sans écriture.
+          "guard_ap_opening_invoice", "import_ap_opening_balances", "cancel_ap_opening_batch",
           // V265 (ex-V230) — point d'entrée unique de la maintenance (les outils sont dans qerp_module_internal).
           "maintenance",
           // V210-V220: payroll MVP objects reviewed against the additive migrations.
@@ -825,6 +829,8 @@ class SchemaMigrationIT {
           "gl_opening_imports/Lecture habilitée", "gl_opening_import_rows/Lecture habilitée",
           // V363 — groupes de lettrage lisibles par la société.
           "gl_letterings/Lecture société", "gl_lettering_lines/Lecture société", "gl_close_evidence/Lecture société", "gl_recurring_entries/Lecture société", "gl_recurring_entries/Modèles : droit accounting.recurring", "gl_recurring_runs/Lecture société", "tenant_journals/Lecture société", "tenant_journals/Journaux : droit accounting.chart_admin", "gl_journal_source_rules/Lecture société", "gl_journal_source_rules/Règles : droit accounting.chart_admin",
+          // V330 — lots de reprise : lecture société, module AP.
+          "ap_opening_batches/Lecture société",
           // V265 (ex-V230) — lecture par la société ; aucune écriture directe.
           "eam_settings/Lecture société", "eam_functional_locations/Lecture société", "eam_technical_objects/Lecture société", "eam_references/Lecture société", "eam_notifications/Lecture société", "eam_work_orders/Lecture société", "eam_work_order_operations/Lecture société", "eam_work_order_materials/Lecture société", "eam_work_order_issues/Lecture société", "eam_confirmations/Lecture société", "eam_events/Lecture société",
           // V266–V269 (ex-V231–V234) — maintenance (lecture société) ; V266 : pièces jointes maintenance réservées au module et au droit.
@@ -1161,6 +1167,8 @@ class SchemaMigrationIT {
           "journal_entries/trg_guard_journal_request_id",
           // V361 — écriture soumise figée, comptabilisation sans approbation refusée.
           "period_locks/trg_gl_period_close_gate", "gl_recurring_entries/trg_guard_gl_recurring_entry", "tenant_journals/trg_guard_tenant_journal", "gl_journal_source_rules/trg_guard_gl_journal_source_rule", "journal_batches/trg_check_company_journal_code", "journal_piece_counters/trg_check_company_journal_code", "journal_entries/trg_zy_check_company_journal_code", "journal_entries/trg_guard_manual_entry_approval", "journal_lines/trg_guard_submitted_entry_lines", "journal_line_analytics/trg_guard_submitted_entry_lines",
+          // V330 — seule la reprise rattache une facture fournisseur à un lot.
+          "ap_invoices/trg_guard_ap_opening_invoice",
           // V325 — une commande ne cite plus une ligne de demande annulée ou rejetée.
           "po_lines/trg_po_line_requisition_status",
           // V266–V269 (ex-V231–V234) — maintenance : équipement actif, contrôles finaux, appels du préventif, clôture financière, pièces jointes.
@@ -1395,7 +1403,9 @@ class SchemaMigrationIT {
           "ar_credit_notes/trg_asset_sale_credit_note", "ar_invoice_lines/trg_asset_sale_invoice_line",
           "ar_invoices/trg_asset_sale_invoice", "asset_disposals/trg_asset_sale_disposal",
           "assets/trg_asset_disposal_equipment", "gl_transfer_links/trg_asset_sale_transfer_reversal",
-          "inventory_equipment/trg_equipment_disposed_asset", "journal_entries/trg_asset_sale_journal");
+          "inventory_equipment/trg_equipment_disposed_asset", "journal_entries/trg_asset_sale_journal",
+          // V351 — un compte de maintenance remplacé dans le plan est reporté dans le paramétrage de la maintenance.
+          "gl_accounts/trg_eam_follow_replaced_account");
 
   /** V38 — synthèse des lots du grand livre. */
   private static final Set<String> VUES_AJOUTEES = Set.of(

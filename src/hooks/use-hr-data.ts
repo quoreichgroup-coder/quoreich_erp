@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useTenantId } from "@/hooks/use-tenant";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
+import { employeeSavePayload } from "@/lib/hr-employee-payload";
 import type { HrPerms, HrRole } from "@/lib/hr-roles";
 import { ALL_HR_ROLES } from "@/lib/hr-roles";
 import { useTenantRoleMembers } from "@/hooks/use-role-members";
@@ -630,25 +631,16 @@ export function useUpsertEmployee() {
   const canManageBankDetails = moduleCan(access, "hr")("manage_bank_details");
   return useMutation({
     mutationFn: async (input: Partial<Employee> & { matricule: string; first_name: string; last_name: string; base_salary: number }) => {
-      const submitted: Record<string, unknown> = { ...input };
-      if (!canManageCompensation) delete submitted.base_salary;
-      if (!canManageBankDetails) { delete submitted.bank_account; delete submitted.payment_method; }
+      const submitted = employeeSavePayload(input, { canManageCompensation, canManageBankDetails });
       if (isApiEnabled()) {
         const payload: Record<string, unknown> = { ...submitted };
         const id = typeof payload.id === "string" ? payload.id : null;
         delete payload.id;
-        delete payload.tenant_id;
-        delete payload.created_at;
-        delete payload.updated_at;
         return id
           ? apiPut(`/api/v1/hr/employees/${encodeURIComponent(id)}`, payload)
           : apiPost<{ id: string }>("/api/v1/hr/employees", payload);
       }
-      const payload: Record<string, unknown> = { ...submitted };
-      delete payload.tenant_id;
-      delete payload.created_at;
-      delete payload.updated_at;
-      const { data, error } = await supabase.rpc("save_hr_employee" as never, { _payload: payload } as never);
+      const { data, error } = await supabase.rpc("save_hr_employee" as never, { _payload: submitted } as never);
       if (error) throw error;
       return data;
     },
