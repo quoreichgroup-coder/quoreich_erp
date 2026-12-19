@@ -105,7 +105,7 @@ class DevisesPiecesCommercialesIT {
         + " ('00000000-0000-0000-0000-00000000a126', '" + T + "', 'PO-V126', '" + F + "', CURRENT_DATE, 'draft', '" + U + "', 'EUR');"
         + "INSERT INTO po_lines (po_id, description, quantity, unit_cost) VALUES ('00000000-0000-0000-0000-00000000a126', 'Pièces', 3, 10)");
     assertThat(texte("SELECT currency || ' ' || fx_total || ' ' || total || ' ' || (SELECT l.unit_cost FROM po_lines l WHERE l.po_id = purchase_orders.id) FROM purchase_orders"
-        + " WHERE po_number = 'PO-V126'")).isEqualTo("EUR 30.00 19678.71 6559.5700");
+        + " WHERE id = '00000000-0000-0000-0000-00000000a126'")).isEqualTo("EUR 30.00 19678.71 6559.5700");
     assertThat(asUser("SELECT currency || ' ' || fx_unit_cost FROM ap_po_lines_to_invoice('00000000-0000-0000-0000-00000000a126')")).isEqualTo("EUR 10.0000");
   }
 }

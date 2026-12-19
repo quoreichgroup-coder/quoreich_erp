@@ -68,6 +68,8 @@ test("réservations : réserver, sortir sur réservation, annuler le reste", asy
   await expect(ligne).toContainText("Annulée");
 
   await page.goto("/inventory/master-data");
+  // La liste est paginée : on cherche l'article plutôt que de supposer qu'il est en première page.
+  await page.getByRole("textbox", { name: /Code, libellé, catégorie/ }).fill(article);
   await expect(page.getByTestId("item-row").filter({ hasText: article }).first()).toContainText("7");
 
   expect(obs.inattendus(), JSON.stringify(obs.inattendus(), null, 1)).toEqual([]);

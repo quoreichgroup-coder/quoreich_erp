@@ -92,17 +92,19 @@ class ProcurementApiIT {
     PostgresFixture.execute(PostgresFixture.urlOf(DATABASE), "UPDATE purchase_orders SET status = 'approved' WHERE id = '" + poId + "'");
     String ligne = PostgresFixture.textAsAdmin(DATABASE, "SELECT id::text FROM po_lines WHERE po_id = '" + poId + "' AND description = 'Ramettes'");
 
-    envoyer("/api/v1/procurement/goods-receipts", "{\"gr_number\":\"GR-API-X\",\"po_id\":\"" + poId + "\",\"complete\":true,"
+    long avant = PostgresFixture.countAsAdmin(DATABASE, "SELECT count(*) FROM goods_receipts WHERE po_id = '" + poId + "'");
+    envoyer("/api/v1/procurement/goods-receipts", "{\"po_id\":\"" + poId + "\",\"complete\":true,"
         + "\"lines\":[{\"po_line_id\":\"" + ligne + "\",\"quantity_received\":99}]}", ACHETEUR, 422);
-    assertThat(PostgresFixture.countAsAdmin(DATABASE, "SELECT count(*) FROM goods_receipts WHERE gr_number = 'GR-API-X'"))
-        .as("sur-réception refusée : ni en-tête ni ligne").isEqualTo(0);
+    assertThat(PostgresFixture.countAsAdmin(DATABASE, "SELECT count(*) FROM goods_receipts WHERE po_id = '" + poId + "'"))
+        .as("sur-réception refusée : ni en-tête ni ligne").isEqualTo(avant);
 
-    JsonNode gr = envoyer("/api/v1/procurement/goods-receipts", "{\"gr_number\":\"GR-API-1\",\"po_id\":\"" + poId + "\",\"complete\":true,"
+    JsonNode gr = envoyer("/api/v1/procurement/goods-receipts", "{\"po_id\":\"" + poId + "\",\"complete\":true,"
         + "\"lines\":[{\"po_line_id\":\"" + ligne + "\",\"quantity_received\":4}]}", ACHETEUR, 201);
     assertThat(gr.get("status").asString()).isEqualTo("completed");
+    assertThat(gr.get("gr_number").asString()).as("numéro attribué par la base (V370)").matches("GR-\\d{4}-\\d{5}");
     assertThat(PostgresFixture.textAsAdmin(DATABASE, "SELECT status FROM purchase_orders WHERE id = '" + poId + "'")).isEqualTo("partially_received");
     mvc.perform(get("/api/v1/procurement/goods-receipts").with(as(ACHETEUR))).andExpect(status().isOk())
-        .andExpect(jsonPath("$[?(@.gr_number == 'GR-API-1')].po.supplier.name").value("Fournisseur achats API"));
+        .andExpect(jsonPath("$[?(@.id == '" + gr.get("id").asString() + "')].po.supplier.name").value("Fournisseur achats API"));
     mvc.perform(get("/api/v1/procurement/purchase-orders").with(as(PostgresFixture.BETA_USER))).andExpect(status().isOk())
         .andExpect(jsonPath("$[?(@.id == '" + poId + "')]").isEmpty());
     mvc.perform(get("/api/v1/procurement/settings").with(as(ACHETEUR))).andExpect(status().isOk());

@@ -91,8 +91,8 @@ Ce que retiennent les trois références, et que QERP doit reprendre :
 
 | Réf. | Écart | Priorité | Pourquoi |
 |---|---|---|---|
-| ST-20 | Numéro de réception construit par le navigateur | **P0** | Pièce comptable (GRNI, stock) sans numéro fiable ; collision possible |
-| ST-21 | Numéros d'achat (`PR-`, `PO-`) sur séquence commune aux sociétés | **P0** | Trous par société, rupture du principe de numérotation continue, contraire à l'isolation des sociétés |
+| ST-20 | Numéro de réception construit par le navigateur | **P0** | Livré par V370 (numéro attribué par la base) |
+| ST-21 | Numéros d'achat (`PR-`, `PO-`) sur séquence commune aux sociétés | **P0** | Livré par V370 (série par société dans le registre) |
 | ST-22 | Bons de transfert sans numéro | P1 | Pas de pièce imprimable ni de référence pour le transporteur / le compte 38 |
 | ST-23 | Registre de numérotation éclaté (6 mécanismes) | P1 | Paramétrage incohérent, impossible à expliquer au client |
 | ST-24 | Code des postes techniques sans structure ni lien au parent | **P1 (préalable FL)** | Hiérarchie illisible, doublons de sens, recherche par préfixe impossible |
@@ -541,4 +541,25 @@ bloquer), sans bloquer les sorties. Réservations manuelles par le magasinier. R
 maintenance continuent de consommer leurs lignes de matériel, pas une réservation manuelle. Production (PP, Codex) créera
 ses besoins de la même façon quand ses ordres existeront : son contrôle se branchera sur
 `qerp_module_internal.check_availability`.
+
+### État de ST-20 et ST-21 : pièces d'achat numérotées par la base (19/12/2026), livré sur `module/stocks-recette`, non déployé
+
+**Constat.** Le numéro de réception était construit par le navigateur (`GR-<année>-<6 derniers chiffres de l'horloge>`)
+ou, pour un dossier d'import, par `receive_import_file` (`GR-<dossier>-<commande>`). Les demandes et les commandes
+prenaient `PR-00012` / `PO-00012` dans deux séquences communes à toutes les sociétés. Aucune unicité par société.
+
+**Référence.** SAP attribue le numéro de chaque pièce d'achat par plage de numéros (SNRO, objet EINKBELEG pour les
+demandes et commandes, MATBELEG pour les documents article), jamais le client. Sage 300 et X3 : compteurs par société.
+
+**Livré (V370).**
+- Trois types du registre V340 : `purchase_requisition` (PR-AAAA-#####), `purchase_order` (PO-AAAA-#####),
+  `goods_receipt` (GR-AAAA-#####), remise à zéro annuelle, paramétrables dans Paramètres → Numérotation.
+- Déclencheur `assign_purchase_document_number` (SECURITY DEFINER : `next_document_number` est fermée aux
+  utilisateurs) sur les trois tables : à l'insertion, quel que soit le chemin (écran, API, conversion, demande de
+  prix, commande de transport, réapprovisionnement, maintenance, dossier d'import), le numéro suivant de la série de la
+  société, daté de la pièce ; un numéro envoyé est ignoré ; un numéro attribué ne change plus (QG058).
+- Défauts des séquences communes retirés ; index uniques (société, numéro) sur les trois tables. Aucun doublon dans la
+  copie des données réelles ni dans le nuage (vérifié le 19/12/2026). Les numéros existants sont gardés.
+- L'écran et l'API n'envoient plus de numéro.
+- Tests : `NumerotationPiecesAchatIT` ; tests existants qui retrouvaient une pièce par un numéro fixe passés à l'identifiant.
 

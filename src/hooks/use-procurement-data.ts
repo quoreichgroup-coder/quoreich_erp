@@ -44,7 +44,6 @@ export function useCreateRequisition() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: {
-      pr_number: string;
       description: string;
       request_date?: string;
       warehouse_id?: string | null;
@@ -92,7 +91,6 @@ export function useCreatePurchaseOrder() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: {
-      po_number: string;
       supplier_id: string;
       order_date?: string;
       expected_date?: string | null;
@@ -148,7 +146,6 @@ export function useCreateGoodsReceipt() {
     // En-tête puis lignes (V34) : la réception naît « en attente », reçoit ses lignes, puis se
     // valide si on le demande — la base refuse une réception créée d'emblée validée.
     mutationFn: async (input: {
-      gr_number: string;
       po_id: string;
       tenant_id: string;
       received_by: string;

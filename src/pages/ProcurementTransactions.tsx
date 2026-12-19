@@ -235,7 +235,6 @@ function CreateRequisitionDialog({ open, onOpenChange, edit, returnFocusRef }: {
       return;
     }
     createPR.mutate({
-      pr_number: `PR-${new Date().getFullYear()}-${String(Date.now()).slice(-6)}`,
       description: desc.trim(),
       request_date: reqDate,
       ...scope,
@@ -322,7 +321,6 @@ function CreatePODialog({ open, onOpenChange, edit, returnFocusRef }: { open: bo
       return;
     }
     createPO.mutate({
-      po_number: `PO-${new Date().getFullYear()}-${String(Date.now()).slice(-6)}`,
       supplier_id: supplierId,
       order_date: orderDate,
       expected_date: expectedDate || null,
@@ -483,7 +481,6 @@ function CreateReceiptDialog({ open, onOpenChange, pos, grs, returns = [], refre
     const problem = validateReceipt(entries);
     if (problem) { setError(problem); return; }
     createGR.mutate({
-      gr_number: `GR-${new Date().getFullYear()}-${String(Date.now()).slice(-6)}`,
       po_id: po.id,
       tenant_id: po.tenant_id,
       received_by: user.id,

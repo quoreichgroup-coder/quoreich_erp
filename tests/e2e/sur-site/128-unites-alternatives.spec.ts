@@ -22,6 +22,7 @@ test("unités alternatives : facteur sur la fiche, ajustement saisi dans l'unit�
   await expect(a).toBeHidden();
 
   obs.etape("unité alternative : 1 = 12 unités de base, unité d'achat");
+  await page.getByRole("textbox", { name: /Code, libellé, catégorie/ }).fill(article);
   await page.getByTestId("item-row").filter({ hasText: article }).first().click();
   const fiche = page.getByRole("dialog");
   await fiche.getByRole("button", { name: "Modifier les unités" }).click();
@@ -53,6 +54,8 @@ test("unités alternatives : facteur sur la fiche, ajustement saisi dans l'unit�
   await expect(d).toBeHidden();
 
   await page.goto("/inventory/master-data");
+  // La liste est paginée : on cherche l'article plutôt que de supposer qu'il est en première page.
+  await page.getByRole("textbox", { name: /Code, libellé, catégorie/ }).fill(article);
   await expect(page.getByTestId("item-row").filter({ hasText: article }).first()).toContainText("24");
 
   expect(obs.inattendus(), JSON.stringify(obs.inattendus(), null, 1)).toEqual([]);
