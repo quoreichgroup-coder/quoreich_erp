@@ -504,7 +504,8 @@
     "issues": {
       "range": "Plages invalides : la fin doit être supérieure ou égale au début.",
       "tooMany": "Entre 1 et 500 emplacements par génération.",
-      "code": "Codes invalides : lettres majuscules, chiffres et séparateurs - . / _ ; le premier caractère est une lettre ou un chiffre."
+      "code": "Codes invalides : lettres majuscules, chiffres et séparateurs - . / _ ; le premier caractère est une lettre ou un chiffre.",
+      "structure": "Le code {{code}} ne respecte pas la structure choisie (forme attendue : {{example}})."
     },
     "preview": "{{count}} emplacements, de {{first}} à {{last}}.",
     "create": "Créer {{count}} emplacements",
@@ -528,7 +529,9 @@
     "reason": "Motif",
     "transfer": "Transférer",
     "transferred": "Transfert {{number}} enregistré",
-    "rightRequired": "Droit « Mouvements de stock » requis."
+    "rightRequired": "Droit « Mouvements de stock » requis.",
+    "structure": "Structure de codification",
+    "noStructure": "Sans structure"
   },
   "inventoryBatches": {
     "title": "Lots",

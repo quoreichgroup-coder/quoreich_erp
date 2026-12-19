@@ -577,7 +577,15 @@ emplacement (WM / EWM), l'utilisateur peut imposer l'emplacement, sinon la strat
 - Écrans : colonne « Emplacement » de la réception quand le dépôt est géré par emplacement ; « Emplacement de
   prélèvement » par ligne de livraison, limité aux emplacements qui contiennent l'article, avec leur quantité.
 - Tests : `EmplacementsReceptionLivraisonIT`, `SalesDeliveryDialog.test.tsx` (2).
-- Reste : impression de l'emplacement sur les bons, structures de codification `warehouse_bin` dans l'écran de génération.
+- Impression : le bon de réception et le bon de livraison ont une colonne « Emplacement » dès qu'une ligne porte un
+  emplacement choisi (lecture Supabase et API) ; une ligne laissée en automatique affiche « — » (l'emplacement
+  déterminé par R1 / R2 se lit dans le stock par emplacement). Test : `sales-doc-print.test.ts`.
+- Structures de codification des emplacements : Paramètres → Numérotation → Structures propose l'objet « Emplacements
+  de dépôt » ; la génération des emplacements choisit la structure (la structure par défaut est proposée), refuse à
+  l'écran un code hors masque et l'envoie à la base, qui le vérifie aussi (V342). V373 : une structure se fige dès le
+  premier emplacement qui l'utilise (avant, seuls les postes techniques la figeaient). Tests :
+  `EmplacementsReceptionLivraisonIT.structureEmplacementsFigee`, parcours sur site `132-structure-des-emplacements`.
+- **ST-26 est terminé.**
 
 **ST-31 — sites (V372).** Référence SAP : société → division → magasin → emplacement.
 - Table `sites` (code `^[A-Z0-9][A-Z0-9-_]{0,9}$`, nom, pays ISO, ville, adresse, actif), `warehouses.site_id`

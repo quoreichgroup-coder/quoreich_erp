@@ -115,7 +115,7 @@
     "edit": "Edit",
     "cancel": "Cancel",
     "saved": "Structure saved",
-    "intro": "Like SAP structure indicators: the edit mask sets the shape of functional location codes and their levels; the superior location is derived from the code. The mask and levels no longer change once a location uses the structure.",
+    "intro": "Like SAP structure indicators: the mask sets the form of the codes (functional locations or warehouse bins) and their levels; for a functional location, the superior location is derived from the code. The mask and levels no longer change once an object uses the structure.",
     "empty": "No structure: functional location codes are free.",
     "newTitle": "New coding structure",
     "editTitle": "Structure {{code}}",
@@ -126,7 +126,8 @@
       "ends": "Level ends (positions)",
       "names": "Level names",
       "default": "Default structure",
-      "active": "Active"
+      "active": "Active",
+      "kind": "Coded object"
     },
     "maskHint": "N = digit, A = letter, X = letter or digit; separators - . / _ = + ; : (40 characters at most).",
     "endsHint": "Position of the last character of each level, separated by commas (e.g. 4, 8, 11).",
@@ -145,6 +146,10 @@
       "levelEnd": "Each level must end on a code character followed by a separator or the end of the mask.",
       "levelName": "Each level needs a name.",
       "label": "The label is required."
+    },
+    "kinds": {
+      "functional_location": "Functional locations",
+      "warehouse_bin": "Warehouse bins"
     }
   }
 }

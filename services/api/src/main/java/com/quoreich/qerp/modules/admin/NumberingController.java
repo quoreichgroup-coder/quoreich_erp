@@ -48,7 +48,8 @@ public class NumberingController {
   @GetMapping("/structures")
   public JsonNode structures() {
     return sql.list("SELECT s.*, EXISTS (SELECT 1 FROM public.eam_functional_locations l WHERE l.tenant_id = s.tenant_id"
-        + " AND l.structure_id = s.id) AS used FROM public.code_structures s ORDER BY s.object_kind, s.code");
+        + " AND l.structure_id = s.id) OR EXISTS (SELECT 1 FROM public.warehouse_bins b WHERE b.tenant_id = s.tenant_id"
+        + " AND b.structure_id = s.id) AS used FROM public.code_structures s ORDER BY s.object_kind, s.code");
   }
 
   @PostMapping("/structures")

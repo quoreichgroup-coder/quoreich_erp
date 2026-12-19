@@ -5,7 +5,8 @@
 
 export interface CodeStructure {
   id: string;
-  object_kind: "functional_location";
+  /** Objet codifié : postes techniques (EAM) ou emplacements de dépôt (V342). */
+  object_kind: "functional_location" | "warehouse_bin";
   code: string;
   label: string;
   edit_mask: string;

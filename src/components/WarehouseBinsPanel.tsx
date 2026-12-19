@@ -11,6 +11,8 @@ import { useMyAccess } from "@/hooks/use-my-access";
 import { useInventoryItemCatalog, useUpdateWarehouse, useWarehouses } from "@/hooks/use-inventory-data";
 import { useBinStock, useBinTransfer, useCreateBins, useFixedBins, useSetFixedBin, useWarehouseBins } from "@/hooks/use-warehouse-bins";
 import { BIN_TYPES, generateBinCodes, generationIssue, type BinGeneration, type BinType } from "@/lib/warehouse-bins";
+import { useCodeStructures } from "@/hooks/use-code-structures";
+import { maskExample, maskLevel } from "@/lib/code-structures";
 
 /*
  * Stocks → Données de base → Emplacements (V342, STK-EMP ; SAP EWM comme référence) : un dépôt peut être géré par
@@ -44,8 +46,17 @@ export function WarehouseBinsPanel() {
 
   const [gen, setGen] = useState<BinGeneration>({ prefix: "A", aisleFrom: 1, aisleTo: 5, aisleDigits: 2, levelFrom: 1, levelTo: 3, levelDigits: 1, separator: "-" });
   const [genType, setGenType] = useState<BinType>("storage");
-  const genIssue = generationIssue(gen);
-  const preview = useMemo(() => (genIssue ? [] : generateBinCodes(gen)), [gen, genIssue]);
+  // Structure de codification des emplacements (V341 / V342) : facultative ; choisie, chaque code doit la respecter
+  // (la base le vérifie aussi) et la structure se fige dès le premier emplacement créé (V373).
+  const structures = useCodeStructures();
+  const binStructures = (structures.data ?? []).filter((s) => s.object_kind === "warehouse_bin" && s.active);
+  const [structureChoice, setStructureChoice] = useState<string | null>(null);
+  const structureId = structureChoice ?? binStructures.find((s) => s.is_default)?.id ?? "";
+  const structure = binStructures.find((s) => s.id === structureId);
+  const baseIssue = generationIssue(gen);
+  const preview = useMemo(() => (baseIssue ? [] : generateBinCodes(gen)), [gen, baseIssue]);
+  const offMask = structure ? preview.find((c) => maskLevel(structure.edit_mask, structure.level_ends, c) === null) : undefined;
+  const genIssue = baseIssue ?? (offMask ? "structure" : null);
   const [receiving, setReceiving] = useState("");
   const [fixedItem, setFixedItem] = useState("");
   const [fixedBin, setFixedBin] = useState("");
@@ -109,11 +120,18 @@ export function WarehouseBinsPanel() {
                 </Field>
                 <Field id="gen-level-from" label={t("levelFrom")}><Input id="gen-level-from" inputMode="numeric" value={gen.levelFrom} onChange={(e) => setGen({ ...gen, levelFrom: Number(e.target.value) })} /></Field>
                 <Field id="gen-level-to" label={t("levelTo")}><Input id="gen-level-to" inputMode="numeric" value={gen.levelTo} onChange={(e) => setGen({ ...gen, levelTo: Number(e.target.value) })} /></Field>
+                {binStructures.length > 0 && <Field id="gen-structure" label={t("structure")}>
+                  <select id="gen-structure" className={selectClass} value={structureId} onChange={(e) => setStructureChoice(e.target.value)}>
+                    <option value="">{t("noStructure")}</option>
+                    {binStructures.map((s) => <option key={s.id} value={s.id}>{s.code} — {s.label} ({maskExample(s.edit_mask)})</option>)}
+                  </select>
+                </Field>}
               </div>
-              {genIssue ? <p role="alert" className="text-xs text-destructive">{t(`issues.${genIssue}`)}</p>
+              {genIssue ? <p role="alert" className="text-xs text-destructive">{t(`issues.${genIssue}`, { code: offMask, example: structure ? maskExample(structure.edit_mask) : "" })}</p>
                 : <p className="text-xs text-muted-foreground" data-testid="bins-preview">{t("preview", { count: preview.length, first: preview[0], last: preview[preview.length - 1] })}</p>}
               <Button size="sm" disabled={Boolean(genIssue) || createBins.isPending}
-                onClick={() => createBins.mutate(preview.map((code) => ({ warehouse_id: warehouse.id, code, bin_type: genType })))}>{t("create", { count: preview.length })}</Button>
+                onClick={() => createBins.mutate(preview.map((code) => ({ warehouse_id: warehouse.id, code, bin_type: genType,
+                  ...(structureId ? { structure_id: structureId } : {}) })))}>{t("create", { count: preview.length })}</Button>
             </div>}
             {(bins.data ?? []).length === 0 ? <p className="text-sm text-muted-foreground">{t("noBins")}</p> :
               <div className="flex flex-wrap gap-2">

@@ -714,10 +714,12 @@ function ProcurementDocDialog({ view, onClose, pos, grs, returns = [], suppliers
     header = [["Commande", doc.po?.po_number], ["Fournisseur", doc.po?.supplier?.name], ["Date de réception", d(doc.receipt_date)],
       ["Dépôt", wh ? `${wh.code ? `${wh.code} — ` : ""}${wh.name}` : "—"],
       ["Statut", doc.status === "completed" ? "Terminée" : doc.status === "pending" ? "En attente" : statutAchat(doc.status)]];
-    columns = [{ label: "Libellé" }, { label: "Quantité reçue", align: "right" }, { label: "Quantité refusée", align: "right" }, { label: "Valeur au coût de la commande", align: "right" }];
+    // V371 : colonne « Emplacement » seulement si une ligne a été rangée dans un emplacement choisi.
+    const binned = lines.some((l: any) => l.bin?.code);
+    columns = [{ label: "Libellé" }, ...(binned ? [{ label: "Emplacement" }] : []), { label: "Quantité reçue", align: "right" as const }, { label: "Quantité refusée", align: "right" as const }, { label: "Valeur au coût de la commande", align: "right" as const }];
     rows = lines.map((l: any) => {
       const pl: any = poLines.get(l.po_line_id);
-      return [pl?.description ?? l.description ?? "—", fmt(Number(l.quantity_received)), fmt(Number(l.quantity_rejected ?? 0)), fmt(Number(l.quantity_received) * Number(pl?.unit_cost ?? 0))];
+      return [pl?.description ?? l.description ?? "—", ...(binned ? [l.bin?.code ?? "—"] : []), fmt(Number(l.quantity_received)), fmt(Number(l.quantity_rejected ?? 0)), fmt(Number(l.quantity_received) * Number(pl?.unit_cost ?? 0))];
     });
     const qte = lines.reduce((s: number, l: any) => s + Number(l.quantity_received), 0);
     const valeur = lines.reduce((s: number, l: any) => s + Number(l.quantity_received) * Number((poLines.get(l.po_line_id) as any)?.unit_cost ?? 0), 0);

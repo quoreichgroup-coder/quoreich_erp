@@ -132,7 +132,7 @@ export function useGoodsReceipts() {
       if (isApiEnabled()) return apiGet<any[]>(`${P}/goods-receipts`);
       const { data, error } = await supabase
         .from("goods_receipts")
-        .select("*, po:purchase_orders(po_number, supplier:suppliers(name)), lines:gr_lines(*)")
+        .select("*, po:purchase_orders(po_number, supplier:suppliers(name)), lines:gr_lines(*, bin:warehouse_bins(code))")
         .order("created_at", { ascending: false });
       if (error) throw error;
       return data;

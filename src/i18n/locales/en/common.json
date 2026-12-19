@@ -504,7 +504,8 @@
     "issues": {
       "range": "Invalid ranges: the end must be greater than or equal to the start.",
       "tooMany": "Between 1 and 500 bins per generation.",
-      "code": "Invalid codes: capital letters, digits and separators - . / _ ; the first character is a letter or a digit."
+      "code": "Invalid codes: capital letters, digits and separators - . / _ ; the first character is a letter or a digit.",
+      "structure": "Code {{code}} does not match the chosen structure (expected form: {{example}})."
     },
     "preview": "{{count}} bins, from {{first}} to {{last}}.",
     "create": "Create {{count}} bins",
@@ -528,7 +529,9 @@
     "reason": "Reason",
     "transfer": "Transfer",
     "transferred": "Transfer {{number}} saved",
-    "rightRequired": "The “Stock movements” permission is required."
+    "rightRequired": "The “Stock movements” permission is required.",
+    "structure": "Coding structure",
+    "noStructure": "No structure"
   },
   "inventoryBatches": {
     "title": "Batches",

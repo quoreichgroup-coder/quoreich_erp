@@ -115,7 +115,7 @@
     "edit": "Modifier",
     "cancel": "Annuler",
     "saved": "Structure enregistrée",
-    "intro": "Comme les indicateurs de structure SAP : le masque fixe la forme des codes des postes techniques et leurs niveaux ; le poste supérieur est déduit du code. Le masque et les niveaux ne changent plus dès qu'un poste utilise la structure.",
+    "intro": "Comme les indicateurs de structure SAP : le masque fixe la forme des codes (postes techniques ou emplacements de dépôt) et leurs niveaux ; pour un poste technique, le poste supérieur est déduit du code. Le masque et les niveaux ne changent plus dès qu'un objet utilise la structure.",
     "empty": "Aucune structure : les codes des postes techniques sont libres.",
     "newTitle": "Nouvelle structure de codification",
     "editTitle": "Structure {{code}}",
@@ -126,7 +126,8 @@
       "ends": "Fins de niveau (positions)",
       "names": "Noms des niveaux",
       "default": "Structure par défaut",
-      "active": "Active"
+      "active": "Active",
+      "kind": "Objet codifié"
     },
     "maskHint": "N = chiffre, A = lettre, X = lettre ou chiffre ; séparateurs - . / _ = + ; : (40 caractères au plus).",
     "endsHint": "Position du dernier caractère de chaque niveau, séparées par des virgules (ex. 4, 8, 11).",
@@ -145,6 +146,10 @@
       "levelEnd": "Chaque niveau doit finir sur un caractère du code suivi d'un séparateur ou de la fin du masque.",
       "levelName": "Chaque niveau doit avoir un nom.",
       "label": "Le libellé est obligatoire."
+    },
+    "kinds": {
+      "functional_location": "Postes techniques",
+      "warehouse_bin": "Emplacements de dépôt"
     }
   }
 }

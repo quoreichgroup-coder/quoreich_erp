@@ -68,7 +68,7 @@ export function useFixedBins(warehouseId?: string) {
 export function useCreateBins() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (rows: { warehouse_id: string; code: string; bin_type: BinType }[]) => {
+    mutationFn: async (rows: { warehouse_id: string; code: string; bin_type: BinType; structure_id?: string }[]) => {
       if (isApiEnabled()) { await apiPost("/api/v1/inventory/bins", rows); return; }
       const tenantId = await fetchTenantId();
       const { data, error } = await db.from("warehouse_bins").insert(rows.map((r) => ({ ...r, tenant_id: tenantId }))).select("id");

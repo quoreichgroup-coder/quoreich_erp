@@ -19,13 +19,16 @@ export function useCodeStructures() {
     enabled: Boolean(tenantId),
     queryFn: async (): Promise<CodeStructure[]> => {
       if (isApiEnabled()) return apiGet<CodeStructure[]>("/api/v1/numbering/structures");
-      const [structures, usage] = await Promise.all([
+      const [structures, usage, bins] = await Promise.all([
         db.from("code_structures").select("*").order("object_kind").order("code"),
         db.from("eam_functional_locations").select("structure_id").not("structure_id", "is", null),
+        // V373 : une structure d'emplacements utilisée se fige aussi.
+        db.from("warehouse_bins").select("structure_id").not("structure_id", "is", null),
       ]);
       if (structures.error) throw structures.error;
       if (usage.error) throw usage.error;
-      const used = new Set((usage.data ?? []).map((r: { structure_id: string }) => r.structure_id));
+      if (bins.error) throw bins.error;
+      const used = new Set([...(usage.data ?? []), ...(bins.data ?? [])].map((r: { structure_id: string }) => r.structure_id));
       return (structures.data ?? []).map((s: CodeStructure) => ({ ...s, used: used.has(s.id) }));
     },
   });

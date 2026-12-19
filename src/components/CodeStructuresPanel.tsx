@@ -14,12 +14,12 @@ import { levelsSummary, maskExample, structureIssue, suggestLevelEnds, type Code
  * Paramètres → Numérotation des pièces → Structures de codification (V341, indicateur de structure SAP) : masque
  * N / A / X et niveaux des postes techniques ; masque et niveaux figés dès le premier usage.
  */
-type Draft = { id?: string; code: string; label: string; edit_mask: string; ends: string; names: string; is_default: boolean; active: boolean };
+type Draft = { id?: string; object_kind: CodeStructure["object_kind"]; code: string; label: string; edit_mask: string; ends: string; names: string; is_default: boolean; active: boolean };
 
 const toDraft = (s?: CodeStructure): Draft => s
-  ? { id: s.id, code: s.code, label: s.label, edit_mask: s.edit_mask, ends: s.level_ends.join(", "), names: s.level_names.join(", "),
+  ? { id: s.id, object_kind: s.object_kind, code: s.code, label: s.label, edit_mask: s.edit_mask, ends: s.level_ends.join(", "), names: s.level_names.join(", "),
       is_default: s.is_default, active: s.active }
-  : { code: "", label: "", edit_mask: "", ends: "", names: "", is_default: false, active: true };
+  : { object_kind: "functional_location", code: "", label: "", edit_mask: "", ends: "", names: "", is_default: false, active: true };
 
 const parseEnds = (v: string) => v.split(/[,;\s]+/).filter(Boolean).map(Number);
 const parseNames = (v: string) => v.split(",").map((n) => n.trim());
@@ -30,7 +30,7 @@ function StructureDialog({ structure, onClose }: { structure?: CodeStructure; on
   const [d, setD] = useState<Draft>(toDraft(structure));
   const locked = Boolean(structure?.used);
   const input: StructureInput = {
-    id: d.id, object_kind: "functional_location", code: d.code, label: d.label, edit_mask: d.edit_mask,
+    id: d.id, object_kind: d.object_kind, code: d.code, label: d.label, edit_mask: d.edit_mask,
     level_ends: parseEnds(d.ends), level_names: parseNames(d.names), is_default: d.is_default, active: d.active,
   };
   const issue = structureIssue(input) ?? (d.label.trim() ? null : "label");
@@ -47,6 +47,15 @@ function StructureDialog({ structure, onClose }: { structure?: CodeStructure; on
       <DialogContent className="max-w-lg">
         <DialogHeader><DialogTitle>{structure ? t("structures.editTitle", { code: structure.code }) : t("structures.newTitle")}</DialogTitle></DialogHeader>
         <div className="space-y-3">
+          <div className="space-y-1">
+            <Label htmlFor="structure-kind">{t("structures.fields.kind")}</Label>
+            <select id="structure-kind" className="flex h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+              value={d.object_kind} disabled={Boolean(structure) || save.isPending}
+              onChange={(e) => setD({ ...d, object_kind: e.target.value as CodeStructure["object_kind"] })}>
+              <option value="functional_location">{t("structures.kinds.functional_location")}</option>
+              <option value="warehouse_bin">{t("structures.kinds.warehouse_bin")}</option>
+            </select>
+          </div>
           {field("code", t("structures.fields.code"), { disabled: Boolean(structure) })}
           {field("label", t("structures.fields.label"))}
           {field("edit_mask", t("structures.fields.mask"), { disabled: locked, hint: t("structures.maskHint") })}
@@ -97,13 +106,14 @@ export function CodeStructuresPanel() {
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="text-left text-xs text-muted-foreground">
-                <tr><th className="px-3 py-2">{t("structures.fields.code")}</th><th className="px-3 py-2">{t("structures.fields.label")}</th>
+                <tr><th className="px-3 py-2">{t("structures.fields.kind")}</th><th className="px-3 py-2">{t("structures.fields.code")}</th><th className="px-3 py-2">{t("structures.fields.label")}</th>
                   <th className="px-3 py-2">{t("structures.fields.mask")}</th><th className="px-3 py-2">{t("structures.fields.names")}</th>
                   <th className="px-3 py-2">{t("structures.status")}</th><th className="px-3 py-2" /></tr>
               </thead>
               <tbody>
                 {structures.data?.map((s) => (
                   <tr key={s.id} className="border-t border-border/60" data-testid="code-structure-row">
+                    <td className="px-3 py-2">{t(`structures.kinds.${s.object_kind}`)}</td>
                     <td className="px-3 py-2 font-mono">{s.code}</td>
                     <td className="px-3 py-2">{s.label}</td>
                     <td className="px-3 py-2 font-mono">{s.edit_mask}</td>

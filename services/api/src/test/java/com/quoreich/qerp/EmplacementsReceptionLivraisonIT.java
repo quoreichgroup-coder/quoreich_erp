@@ -94,6 +94,23 @@ class EmplacementsReceptionLivraisonIT {
         .as("l'emplacement fixe le dépôt de sortie").isEqualTo(depot);
   }
 
+  @Test
+  @DisplayName("V373 : une structure d'emplacements vérifie les codes et se fige dès le premier emplacement")
+  void structureEmplacementsFigee() throws Exception {
+    String structure = asUser("INSERT INTO code_structures(tenant_id,object_kind,code,label,edit_mask,level_ends,level_names) VALUES ('"
+        + tenant + "','warehouse_bin','ALLEE','Allée et niveau','ANN-N','{3,5}','{Allée,Niveau}') RETURNING id::text");
+    // Pas encore utilisée : le masque se corrige librement.
+    asUser("UPDATE code_structures SET edit_mask = 'ANN-N' WHERE id = '" + structure + "' RETURNING id::text");
+    assertRefusal("QG051", () -> asUser("INSERT INTO warehouse_bins(tenant_id,warehouse_id,code,structure_id) VALUES ('" + tenant + "','"
+        + depot + "','B1','" + structure + "') RETURNING id::text"));
+    asUser("INSERT INTO warehouse_bins(tenant_id,warehouse_id,code,structure_id) VALUES ('" + tenant + "','" + depot + "','B03-2','"
+        + structure + "') RETURNING id::text");
+    assertRefusal("QG051", () -> asUser("UPDATE code_structures SET edit_mask = 'ANNN-N', level_ends = '{4,6}' WHERE id = '"
+        + structure + "' RETURNING id::text"));
+    assertThat(asUser("UPDATE code_structures SET label = 'Allée / niveau' WHERE id = '" + structure + "' RETURNING label"))
+        .as("le libellé reste modifiable").isEqualTo("Allée / niveau");
+  }
+
   // ─── Outils ───
 
   private void adjust(String item, String warehouse, int qty, int cost, String reason) throws SQLException {
