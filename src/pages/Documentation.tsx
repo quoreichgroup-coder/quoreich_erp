@@ -1,11 +1,12 @@
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Table } from "@/components/ui/table";
-import { useState, useEffect, useRef } from "react";
+import { createContext, useContext, useEffect, useId, useRef, useState } from "react";
 import { PageShell } from "@/components/PageShell";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
-import { Book, ChevronRight, Search, ExternalLink } from "lucide-react";
+import { Book, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Search } from "lucide-react";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Input } from "@/components/ui/input";
 
 /* ── Table of contents structure ── */
@@ -189,6 +190,34 @@ const tocData: TocItem[] = [
   { id: "faq", title: "FAQ", level: 1, children: [] },
 ];
 
+/* ── Sous-partie repliable : l'état ouvert est tenu par la page (sommaire, « Tout déplier ») ── */
+interface DocState { isOpen: (id: string) => boolean; toggle: (id: string) => void }
+const DocContext = createContext<DocState>({ isOpen: () => true, toggle: () => {} });
+
+const DocSub = ({ id, title, children }: { id: string; title: string; children: React.ReactNode }) => {
+  const { isOpen, toggle } = useContext(DocContext);
+  const open = isOpen(id);
+  const panelId = `${useId()}-panel`;
+  return (
+    <div id={id} className="scroll-mt-6 rounded-lg border bg-card">
+      <h3 className="text-base font-semibold">
+        <Button
+          type="button"
+          variant="ghost"
+          aria-expanded={open}
+          aria-controls={panelId}
+          onClick={() => toggle(id)}
+          className="flex h-auto w-full items-center justify-between gap-3 whitespace-normal rounded-lg px-4 py-3 text-left text-base font-semibold"
+        >
+          <span>{title}</span>
+          <ChevronDown className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} aria-hidden="true" />
+        </Button>
+      </h3>
+      {open && <div id={panelId} className="border-t px-4 py-3 space-y-3">{children}</div>}
+    </div>
+  );
+};
+
 /* ── Helper: sub-page table for standardized modules ── */
 const SubPageTable = ({ routes }: { routes: { path: string; name: string; desc: string }[] }) => (
   <div className="rounded-lg border overflow-hidden">
@@ -215,8 +244,7 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
           trésorerie, immobilisations, budgétisation, comptabilité de projet, achats, gestion des risques,
           conformité et reporting consolidé.
         </p>
-        <div id="architecture-standardisee">
-          <h3 className="text-lg font-semibold mb-3">Architecture standardisée</h3>
+        <DocSub id="architecture-standardisee" title={"Architecture standardisée"}>
           <p className="text-muted-foreground mb-3">Tous les 10 modules métier suivent une architecture à <strong className="text-foreground">6 sous-pages</strong> :</p>
           <div className="rounded-lg border overflow-hidden">
             <Table aria-label="Documentation — 2" className="w-full text-sm">
@@ -231,9 +259,8 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
               </tbody>
             </Table>
           </div>
-        </div>
-        <div id="profils-utilisateurs">
-          <h3 className="text-lg font-semibold mb-3">Profils utilisateurs</h3>
+        </DocSub>
+        <DocSub id="profils-utilisateurs" title={"Profils utilisateurs"}>
           <div className="rounded-lg border overflow-hidden">
             <Table aria-label="Documentation — 3" className="w-full text-sm">
               <thead><tr className="bg-muted/50"><th className="text-left p-3 font-medium">Rôle</th><th className="text-left p-3 font-medium">Modules principaux</th></tr></thead>
@@ -250,7 +277,7 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
               </tbody>
             </Table>
           </div>
-        </div>
+        </DocSub>
       </div>
     )
   },
@@ -258,8 +285,7 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
     id: "prise-en-main", title: "2. Prise en main",
     content: (
       <div className="space-y-6">
-        <div id="navigation">
-          <h3 className="text-lg font-semibold mb-3">Navigation</h3>
+        <DocSub id="navigation" title={"Navigation"}>
           <p className="text-muted-foreground leading-relaxed mb-3">
             L'application utilise une barre latérale (sidebar) à gauche, organisée en deux sections :
           </p>
@@ -270,9 +296,8 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
           <p className="text-muted-foreground mt-3">
             Chaque module dispose de <strong className="text-foreground">6 sous-menus</strong> : Dashboard, Transactions, Master Data, Reporting, Control, Settings.
           </p>
-        </div>
-        <div id="structure-des-ecrans">
-          <h3 className="text-lg font-semibold mb-3">Structure des écrans</h3>
+        </DocSub>
+        <DocSub id="structure-des-ecrans" title={"Structure des écrans"}>
           <div className="bg-muted/30 border rounded-lg p-4 font-mono text-xs leading-relaxed overflow-x-auto">
             <pre>{`┌──────────────────────────────────────────────────┐
 │ Breadcrumb : Finance > Module > Sous-page        │
@@ -290,9 +315,8 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
 │ Pagination                                        │
 └──────────────────────────────────────────────────┘`}</pre>
           </div>
-        </div>
-        <div id="actions-communes">
-          <h3 className="text-lg font-semibold mb-3">Actions communes sur les tableaux</h3>
+        </DocSub>
+        <DocSub id="actions-communes" title={"Actions communes sur les tableaux"}>
           <ul className="space-y-2 text-muted-foreground">
             <li className="flex items-start gap-2"><span className="text-primary font-bold">•</span><span><strong className="text-foreground">Tri par colonne</strong> : Cliquer sur l'en-tête pour trier (asc/desc).</span></li>
             <li className="flex items-start gap-2"><span className="text-primary font-bold">•</span><span><strong className="text-foreground">Recherche</strong> : Barre de recherche avec filtrage en temps réel.</span></li>
@@ -301,7 +325,7 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
             <li className="flex items-start gap-2"><span className="text-primary font-bold">•</span><span><strong className="text-foreground">Export</strong> : Bouton Export (CSV / PDF)</span></li>
             <li className="flex items-start gap-2"><span className="text-primary font-bold">•</span><span><strong className="text-foreground">Drill-down</strong> : Cliquer sur une ligne pour le panneau de détails</span></li>
           </ul>
-        </div>
+        </DocSub>
       </div>
     )
   },
@@ -310,8 +334,7 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
     content: (
       <div className="space-y-6">
         <p className="text-muted-foreground">Accès : <code className="bg-muted px-1.5 py-0.5 rounded text-xs font-mono">/</code></p>
-        <div id="vue-densemble">
-          <h3 className="text-lg font-semibold mb-3">Vue d'ensemble</h3>
+        <DocSub id="vue-densemble" title={"Vue d'ensemble"}>
           <div className="rounded-lg border overflow-hidden">
             <Table aria-label="Documentation — 4" className="w-full text-sm">
               <thead><tr className="bg-muted/50"><th className="text-left p-3 font-medium">KPI</th><th className="text-left p-3 font-medium">Signification</th><th className="text-left p-3 font-medium">Interprétation</th></tr></thead>
@@ -325,9 +348,8 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
               </tbody>
             </Table>
           </div>
-        </div>
-        <div id="score-de-risque">
-          <h3 className="text-lg font-semibold mb-3">Score de risque</h3>
+        </DocSub>
+        <DocSub id="score-de-risque" title={"Score de risque"}>
           <p className="text-muted-foreground mb-2">Le score global (0–100) est calculé à partir de :</p>
           <ul className="list-disc list-inside text-muted-foreground space-y-1 ml-2">
             <li>Niveau de liquidité</li><li>Vieillissement des créances</li><li>Conformité réglementaire</li><li>Tendance des flux de trésorerie</li>
@@ -337,9 +359,8 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
             <span className="inline-flex items-center gap-1.5 text-sm"><span className="w-3 h-3 rounded-full bg-warning" /> Modéré (31–60)</span>
             <span className="inline-flex items-center gap-1.5 text-sm"><span className="w-3 h-3 rounded-full bg-destructive" /> Élevé (61–100)</span>
           </div>
-        </div>
-        <div id="alertes-critiques">
-          <h3 className="text-lg font-semibold mb-3">Alertes critiques</h3>
+        </DocSub>
+        <DocSub id="alertes-critiques" title={"Alertes critiques"}>
           <div className="space-y-2">
             {[{ level: "Critical", color: "bg-destructive/10 border-destructive/30 text-destructive", desc: "Action immédiate requise" },
               { level: "Warning", color: "bg-warning/10 border-warning/30 text-warning", desc: "Surveillance nécessaire" },
@@ -350,9 +371,8 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
               </div>
             ))}
           </div>
-        </div>
-        <div id="gl-posting-engine-cfo">
-          <h3 className="text-lg font-semibold mb-3">GL Posting Engine — Vue consolidée</h3>
+        </DocSub>
+        <DocSub id="gl-posting-engine-cfo" title={"GL Posting Engine — Vue consolidée"}>
           <p className="text-muted-foreground mb-3">Le CFO Dashboard intègre un tableau consolidé du moteur de posting GL :</p>
           <div className="rounded-lg border overflow-hidden mb-3">
             <Table aria-label="Documentation — 5" className="w-full text-sm">
@@ -369,9 +389,8 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
             <p><strong className="text-foreground">Post All Pending</strong> — Bouton vert permettant de poster tous les lots en attente. Dialogue de confirmation avec montants détaillés.</p>
             <p><strong className="text-foreground">Audit Trail</strong> — Toggle pour afficher/masquer l'historique d'audit complet.</p>
           </div>
-        </div>
-        <div id="audit-trail-gl">
-          <h3 className="text-lg font-semibold mb-3">Audit Trail GL</h3>
+        </DocSub>
+        <DocSub id="audit-trail-gl" title={"Audit Trail GL"}>
           <p className="text-muted-foreground mb-3">Journal immutable sécurisé par <strong className="text-foreground">chaîne de hachage SHA-256</strong> :</p>
           <div className="rounded-lg border overflow-hidden mb-3">
             <Table aria-label="Documentation — 6" className="w-full text-sm">
@@ -388,7 +407,7 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
           <div className="rounded-lg border border-warning/30 bg-warning/5 px-4 py-3 text-sm">
             <strong className="text-foreground">Rollback</strong> — Les lots postés peuvent être annulés via le bouton ↩. Un dialogue de confirmation crée des écritures compensatoires au GL. L'action est elle-même auditée.
           </div>
-        </div>
+        </DocSub>
       </div>
     )
   },
@@ -396,9 +415,8 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
     id: "comptes-clients-ar", title: "4. Comptes Clients (AR)",
     content: (
       <div className="space-y-6">
-        <div id="ar-dashboard"><h3 className="text-lg font-semibold mb-2">4.1 Dashboard</h3><p className="text-muted-foreground">KPIs : Total Receivables, Overdue, DSO, Collection Effectiveness Index. Graphique d'aging par tranche.</p></div>
-        <div id="ar-transactions">
-          <h3 className="text-lg font-semibold mb-3">4.2 Transactions</h3>
+        <DocSub id="ar-dashboard" title={"4.1 Dashboard"}><p className="text-muted-foreground">KPIs : Total Receivables, Overdue, DSO, Collection Effectiveness Index. Graphique d'aging par tranche.</p></DocSub>
+        <DocSub id="ar-transactions" title={"4.2 Transactions"}>
           <p className="text-muted-foreground mb-3">Accès : <code className="bg-muted px-1.5 py-0.5 rounded text-xs font-mono">/receivables/transactions</code></p>
           <div className="grid grid-cols-2 gap-2">
             {[{ s: "Open", d: "En attente de paiement" }, { s: "Partially Paid", d: "Paiement partiel reçu" }, { s: "Paid", d: "Intégralement réglée" }, { s: "Overdue", d: "Échéance dépassée" }].map(x => (
@@ -408,18 +426,17 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
               </div>
             ))}
           </div>
-        </div>
-        <div id="ar-aging">
-          <h3 className="text-lg font-semibold mb-3">4.3 Aging Analysis</h3>
+        </DocSub>
+        <DocSub id="ar-aging" title={"4.3 Aging Analysis"}>
           <div className="flex flex-col gap-1.5 text-sm text-muted-foreground">
             <span className="flex items-center gap-2"><span className="w-3 h-3 rounded-full bg-success" /> Courant (dans les délais)</span>
             <span className="flex items-center gap-2"><span className="w-3 h-3 rounded-full bg-warning" /> Retard modéré (1–60 jours)</span>
             <span className="flex items-center gap-2"><span className="w-3 h-3 rounded-full bg-destructive" /> Retard critique (60+ jours)</span>
           </div>
-        </div>
-        <div id="ar-reporting"><h3 className="text-lg font-semibold mb-2">4.4 Reporting</h3><p className="text-muted-foreground">Rapports analytiques : aging détaillé, performance des collecteurs, tendances mensuelles.</p></div>
-        <div id="ar-control"><h3 className="text-lg font-semibold mb-2">4.5 Control</h3><p className="text-muted-foreground">Workflow d'approbation, gestion des limites de crédit, règles de validation.</p></div>
-        <div id="ar-settings"><h3 className="text-lg font-semibold mb-2">4.6 Settings</h3><p className="text-muted-foreground">Configuration du module : règles de relance, paramètres de dunning.</p></div>
+        </DocSub>
+        <DocSub id="ar-reporting" title={"4.4 Reporting"}><p className="text-muted-foreground">Rapports analytiques : aging détaillé, performance des collecteurs, tendances mensuelles.</p></DocSub>
+        <DocSub id="ar-control" title={"4.5 Control"}><p className="text-muted-foreground">Workflow d'approbation, gestion des limites de crédit, règles de validation.</p></DocSub>
+        <DocSub id="ar-settings" title={"4.6 Settings"}><p className="text-muted-foreground">Configuration du module : règles de relance, paramètres de dunning.</p></DocSub>
       </div>
     )
   },
@@ -436,12 +453,10 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
           { path: "/payables/payment-planning", name: "Planification des paiements", desc: "Échéances à payer cette semaine et ce mois, trésorerie disponible" },
           { path: "/payables/settings", name: "Paramètres", desc: "Général, approbation, numérotation, modes de paiement, devises, retenue à la source, impression, comptabilisation" },
         ]} />
-        <div id="ap-fournisseurs">
-          <h3 className="text-lg font-semibold mb-2">5.1 Fiche fournisseur</h3>
+        <DocSub id="ap-fournisseurs" title={"5.1 Fiche fournisseur"}>
           <p className="text-muted-foreground">La fiche porte l'identité légale (raison sociale, IFU / NIF, RCCM), la devise, l'Incoterm et le délai par défaut, le jeu de comptes et la catégorie de retenue à la source. Une modification des coordonnées bancaires les marque « non vérifiées ». Une autre personne que l'auteur de la modification doit les vérifier avant tout virement.</p>
-        </div>
-        <div id="ap-factures">
-          <h3 className="text-lg font-semibold mb-2">5.2 Factures fournisseurs</h3>
+        </DocSub>
+        <DocSub id="ap-factures" title={"5.2 Factures fournisseurs"}>
           <ul className="list-disc list-inside text-muted-foreground space-y-1 ml-2">
             <li>Saisissez la facture par lignes, ou reprenez les lignes reçues non facturées de la commande.</li>
             <li>Le total de contrôle (TTC du papier) doit égaler le total calculé au moment de la soumission.</li>
@@ -449,15 +464,13 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
             <li>Les niveaux d'approbation suivent les seuils de la société. L'auteur ne peut pas approuver sa propre facture.</li>
             <li>L'approbation passe l'écriture au journal des achats (AC) avec les comptes du paramétrage comptable.</li>
           </ul>
-        </div>
-        <div id="ap-reglements">
-          <h3 className="text-lg font-semibold mb-2">5.3 Règlements, avances et avoirs</h3>
+        </DocSub>
+        <DocSub id="ap-reglements" title={"5.3 Règlements, avances et avoirs"}>
           <p className="text-muted-foreground">« Règlement fournisseur » : choisissez d'abord le fournisseur, puis répartissez le montant sur ses factures ouvertes. Le compte de trésorerie, la devise et la retenue à la source estimée sont affichés. Une avance fournisseur s'impute plus tard sur une facture. Un avoir réduit le reste à payer. Un règlement erroné s'annule avec un motif : rien n'est supprimé.</p>
-        </div>
-        <div id="ap-parametres">
-          <h3 className="text-lg font-semibold mb-2">5.4 Paramètres et contrôle</h3>
+        </DocSub>
+        <DocSub id="ap-parametres" title={"5.4 Paramètres et contrôle"}>
           <p className="text-muted-foreground">Chaque règle se paramètre par société et peut être désactivée : commande obligatoire, réception avant facture, rapprochement à trois et tolérances, seuils d'approbation, numérotation, retenue à la source (taux datés, seuil, arrondi). L'écran Contrôle montre la file de validation réelle et la piste d'audit.</p>
-        </div>
+        </DocSub>
       </div>
     )
   },
@@ -465,17 +478,15 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
     id: "grand-livre-gl", title: "6. Grand Livre (GL)",
     content: (
       <div className="space-y-6">
-        <div id="gl-dashboard">
-          <h3 className="text-lg font-semibold mb-3">6.1 Dashboard / Écritures</h3>
+        <DocSub id="gl-dashboard" title={"6.1 Dashboard / Écritures"}>
           <p className="text-muted-foreground mb-3">Accès : <code className="bg-muted px-1.5 py-0.5 rounded text-xs font-mono">/journal</code></p>
           <div className="flex gap-3">
             <span className="inline-flex items-center gap-1.5 text-sm rounded-full px-3 py-1 bg-success/10 text-success dark:text-success border border-success/30">Balanced</span>
             <span className="inline-flex items-center gap-1.5 text-sm rounded-full px-3 py-1 bg-destructive/10 text-destructive border border-destructive/30">Unbalanced</span>
           </div>
-        </div>
-        <div id="gl-transactions"><h3 className="text-lg font-semibold mb-2">6.2 Transactions</h3><p className="text-muted-foreground">Écritures manuelles et automatiques avec validation en temps réel.</p></div>
-        <div id="gl-master-data">
-          <h3 className="text-lg font-semibold mb-3">6.3 Plan comptable (Master Data)</h3>
+        </DocSub>
+        <DocSub id="gl-transactions" title={"6.2 Transactions"}><p className="text-muted-foreground">Écritures manuelles et automatiques avec validation en temps réel.</p></DocSub>
+        <DocSub id="gl-master-data" title={"6.3 Plan comptable (Master Data)"}>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
             {[{ t: "Arbre hiérarchique", d: "Actifs, Passifs, Capitaux propres, Produits, Charges" },
               { t: "Tableau de détail", d: "Code, Nom, Type, Compte parent, Devise, Statut" },
@@ -487,10 +498,10 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
               </div>
             ))}
           </div>
-        </div>
-        <div id="gl-reporting"><h3 className="text-lg font-semibold mb-2">6.4 Reporting</h3><p className="text-muted-foreground">Balance générale, compte de résultat, bilan.</p></div>
-        <div id="gl-control"><h3 className="text-lg font-semibold mb-2">6.5 Control</h3><p className="text-muted-foreground">Gestion des périodes, clôture, piste d'audit.</p></div>
-        <div id="gl-settings"><h3 className="text-lg font-semibold mb-2">6.6 Settings</h3><p className="text-muted-foreground">Configuration GL, comptes par défaut.</p></div>
+        </DocSub>
+        <DocSub id="gl-reporting" title={"6.4 Reporting"}><p className="text-muted-foreground">Balance générale, compte de résultat, bilan.</p></DocSub>
+        <DocSub id="gl-control" title={"6.5 Control"}><p className="text-muted-foreground">Gestion des périodes, clôture, piste d'audit.</p></DocSub>
+        <DocSub id="gl-settings" title={"6.6 Settings"}><p className="text-muted-foreground">Configuration GL, comptes par défaut.</p></DocSub>
       </div>
     )
   },
@@ -498,30 +509,27 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
     id: "tresorerie", title: "7. Trésorerie",
     content: (
       <div className="space-y-6">
-        <div id="treasury-dashboard">
-          <h3 className="text-lg font-semibold mb-3">7.1 Dashboard</h3>
+        <DocSub id="treasury-dashboard" title={"7.1 Dashboard"}>
           <p className="text-muted-foreground">Position de trésorerie consolidée multi-banques, graphique 30 jours.</p>
-        </div>
-        <div id="treasury-transactions">
-          <h3 className="text-lg font-semibold mb-3">7.2 Transactions</h3>
+        </DocSub>
+        <DocSub id="treasury-transactions" title={"7.2 Transactions"}>
           <p className="text-muted-foreground mb-3">Rapprochement bancaire — interface à 3 colonnes :</p>
           <div className="grid grid-cols-3 gap-2">
             <div className="rounded-lg border p-3"><span className="font-medium text-sm">Gauche</span><p className="text-xs text-muted-foreground mt-0.5">Transactions GL</p></div>
             <div className="rounded-lg border p-3"><span className="font-medium text-sm">Centre</span><p className="text-xs text-muted-foreground mt-0.5">Suggestions (score de confiance)</p></div>
             <div className="rounded-lg border p-3"><span className="font-medium text-sm">Droite</span><p className="text-xs text-muted-foreground mt-0.5">Relevé bancaire</p></div>
           </div>
-        </div>
-        <div id="treasury-master-data"><h3 className="text-lg font-semibold mb-2">7.3 Master Data</h3><p className="text-muted-foreground">Comptes bancaires, contreparties, instruments.</p></div>
-        <div id="treasury-reporting">
-          <h3 className="text-lg font-semibold mb-3">7.4 Reporting</h3>
+        </DocSub>
+        <DocSub id="treasury-master-data" title={"7.3 Master Data"}><p className="text-muted-foreground">Comptes bancaires, contreparties, instruments.</p></DocSub>
+        <DocSub id="treasury-reporting" title={"7.4 Reporting"}>
           <ul className="list-disc list-inside text-muted-foreground space-y-1 ml-2">
             <li><strong className="text-foreground">4 scénarios</strong> : Optimiste, Base, Pessimiste, Stress</li>
             <li>Prévision 13 semaines avec stress testing</li>
             <li>Forecast vs Actual hebdomadaire</li>
           </ul>
-        </div>
-        <div id="treasury-control"><h3 className="text-lg font-semibold mb-2">7.5 Control</h3><p className="text-muted-foreground">Contrôles de rapprochement, scoring de confiance.</p></div>
-        <div id="treasury-settings"><h3 className="text-lg font-semibold mb-2">7.6 Settings</h3><p className="text-muted-foreground">Paramètres de trésorerie, connectivité bancaire.</p></div>
+        </DocSub>
+        <DocSub id="treasury-control" title={"7.5 Control"}><p className="text-muted-foreground">Contrôles de rapprochement, scoring de confiance.</p></DocSub>
+        <DocSub id="treasury-settings" title={"7.6 Settings"}><p className="text-muted-foreground">Paramètres de trésorerie, connectivité bancaire.</p></DocSub>
       </div>
     )
   },
@@ -537,10 +545,9 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
           { path: "/assets/control", name: "Control", desc: "Alertes fin de vie, intégrité, rapprochement GL" },
           { path: "/assets/settings", name: "Settings", desc: "Méthodes d'amortissement, catégories, mapping GL" },
         ]} />
-        <div id="assets-dashboard"><h3 className="text-lg font-semibold mb-2">8.1 Dashboard</h3><p className="text-muted-foreground">KPIs : Valeur Nette Comptable totale, charge d'amortissement, nombre d'actifs. Répartition par catégorie, évolution mensuelle.</p></div>
-        <div id="assets-transactions"><h3 className="text-lg font-semibold mb-2">8.2 Transactions</h3><p className="text-muted-foreground">Registre des acquisitions, cessions et réévaluations. Workflow de validation. Journal GL automatique.</p></div>
-        <div id="assets-master-data">
-          <h3 className="text-lg font-semibold mb-3">8.3 Master Data</h3>
+        <DocSub id="assets-dashboard" title={"8.1 Dashboard"}><p className="text-muted-foreground">KPIs : Valeur Nette Comptable totale, charge d'amortissement, nombre d'actifs. Répartition par catégorie, évolution mensuelle.</p></DocSub>
+        <DocSub id="assets-transactions" title={"8.2 Transactions"}><p className="text-muted-foreground">Registre des acquisitions, cessions et réévaluations. Workflow de validation. Journal GL automatique.</p></DocSub>
+        <DocSub id="assets-master-data" title={"8.3 Master Data"}>
           <div className="rounded-lg border overflow-hidden">
             <Table aria-label="Documentation — 8" className="w-full text-sm">
               <thead><tr className="bg-muted/50"><th className="text-left p-3 font-medium">Champ</th><th className="text-left p-3 font-medium">Description</th></tr></thead>
@@ -553,9 +560,8 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
               </tbody>
             </Table>
           </div>
-        </div>
-        <div id="assets-reporting">
-          <h3 className="text-lg font-semibold mb-3">8.4 Reporting</h3>
+        </DocSub>
+        <DocSub id="assets-reporting" title={"8.4 Reporting"}>
           <div className="space-y-3">
             <div className="rounded-lg border p-4 bg-muted/20">
               <h4 className="font-medium mb-1">Méthode linéaire</h4>
@@ -566,9 +572,9 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
               <code className="text-xs font-mono text-primary">Dotation = VNC × Taux dégressif (%)</code>
             </div>
           </div>
-        </div>
-        <div id="assets-control"><h3 className="text-lg font-semibold mb-2">8.5 Control</h3><p className="text-muted-foreground">Alertes fin de vie, maintenance, garantie. Vérifications d'intégrité. Rapprochement GL.</p></div>
-        <div id="assets-settings"><h3 className="text-lg font-semibold mb-2">8.6 Settings</h3><p className="text-muted-foreground">Méthodes d'amortissement, catégories, mapping comptes GL, cycles maintenance.</p></div>
+        </DocSub>
+        <DocSub id="assets-control" title={"8.5 Control"}><p className="text-muted-foreground">Alertes fin de vie, maintenance, garantie. Vérifications d'intégrité. Rapprochement GL.</p></DocSub>
+        <DocSub id="assets-settings" title={"8.6 Settings"}><p className="text-muted-foreground">Méthodes d'amortissement, catégories, mapping comptes GL, cycles maintenance.</p></DocSub>
       </div>
     )
   },
@@ -584,8 +590,7 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
           { path: "/budget/control", name: "Control", desc: "Alertes dépassement, blocage over-budget, cash flow" },
           { path: "/budget/settings", name: "Settings", desc: "Périodes fiscales, devises, seuils, approbation" },
         ]} />
-        <div id="budget-dashboard">
-          <h3 className="text-lg font-semibold mb-3">9.1 Dashboard</h3>
+        <DocSub id="budget-dashboard" title={"9.1 Dashboard"}>
           <div className="rounded-lg border overflow-hidden">
             <Table aria-label="Documentation — 9" className="w-full text-sm">
               <thead><tr className="bg-muted/50"><th className="text-left p-3 font-medium">KPI</th><th className="text-left p-3 font-medium">Description</th></tr></thead>
@@ -597,11 +602,10 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
               </tbody>
             </Table>
           </div>
-        </div>
-        <div id="budget-transactions"><h3 className="text-lg font-semibold mb-2">9.2 Transactions</h3><p className="text-muted-foreground">Écritures budgétaires, révisions, historique des modifications avec piste d'audit.</p></div>
-        <div id="budget-master-data"><h3 className="text-lg font-semibold mb-2">9.3 Master Data</h3><p className="text-muted-foreground">Lignes budgétaires par département et entité. Configuration des enveloppes. Règles d'allocation.</p></div>
-        <div id="budget-reporting">
-          <h3 className="text-lg font-semibold mb-3">9.4 Reporting & Scénarios</h3>
+        </DocSub>
+        <DocSub id="budget-transactions" title={"9.2 Transactions"}><p className="text-muted-foreground">Écritures budgétaires, révisions, historique des modifications avec piste d'audit.</p></DocSub>
+        <DocSub id="budget-master-data" title={"9.3 Master Data"}><p className="text-muted-foreground">Lignes budgétaires par département et entité. Configuration des enveloppes. Règles d'allocation.</p></DocSub>
+        <DocSub id="budget-reporting" title={"9.4 Reporting & Scénarios"}>
           <p className="text-muted-foreground mb-2">4 scénarios de prévision :</p>
           <div className="grid grid-cols-2 gap-2">
             {[{ s: "Optimistic", d: "Hypothèses favorables" }, { s: "Base", d: "Scénario central" }, { s: "Pessimistic", d: "Hypothèses défavorables" }, { s: "Stress Test", d: "Conditions extrêmes" }].map(x => (
@@ -611,9 +615,9 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
               </div>
             ))}
           </div>
-        </div>
-        <div id="budget-control"><h3 className="text-lg font-semibold mb-2">9.5 Control</h3><p className="text-muted-foreground">Alertes dépassement, contrôle des engagements, blocage automatique si over-budget.</p></div>
-        <div id="budget-settings"><h3 className="text-lg font-semibold mb-2">9.6 Settings</h3><p className="text-muted-foreground">Périodes fiscales, devises, seuils d'alerte, règles d'approbation.</p></div>
+        </DocSub>
+        <DocSub id="budget-control" title={"9.5 Control"}><p className="text-muted-foreground">Alertes dépassement, contrôle des engagements, blocage automatique si over-budget.</p></DocSub>
+        <DocSub id="budget-settings" title={"9.6 Settings"}><p className="text-muted-foreground">Périodes fiscales, devises, seuils d'alerte, règles d'approbation.</p></DocSub>
       </div>
     )
   },
@@ -629,10 +633,9 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
           { path: "/projects/control", name: "Control", desc: "Alertes budget, retards, rapprochement GL" },
           { path: "/projects/settings", name: "Settings", desc: "Catégories coûts, taux horaires, règles GL" },
         ]} />
-        <div id="project-dashboard"><h3 className="text-lg font-semibold mb-2">10.1 Dashboard</h3><p className="text-muted-foreground">KPIs : Projets Actifs, Revenu Total, Coûts Totaux, Marge Moyenne. Burndown budgétaire.</p></div>
-        <div id="project-transactions"><h3 className="text-lg font-semibold mb-2">10.2 Transactions</h3><p className="text-muted-foreground">Écritures de coûts et revenus par projet. Liens avec GL, AP et AR.</p></div>
-        <div id="project-master-data">
-          <h3 className="text-lg font-semibold mb-3">10.3 Master Data & Kanban</h3>
+        <DocSub id="project-dashboard" title={"10.1 Dashboard"}><p className="text-muted-foreground">KPIs : Projets Actifs, Revenu Total, Coûts Totaux, Marge Moyenne. Burndown budgétaire.</p></DocSub>
+        <DocSub id="project-transactions" title={"10.2 Transactions"}><p className="text-muted-foreground">Écritures de coûts et revenus par projet. Liens avec GL, AP et AR.</p></DocSub>
+        <DocSub id="project-master-data" title={"10.3 Master Data & Kanban"}>
           <p className="text-muted-foreground mb-3">Registre des projets avec Kanban board pour le suivi visuel.</p>
           <div className="rounded-lg border overflow-hidden">
             <Table aria-label="Documentation — 10" className="w-full text-sm">
@@ -647,10 +650,10 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
               </tbody>
             </Table>
           </div>
-        </div>
-        <div id="project-reporting"><h3 className="text-lg font-semibold mb-2">10.4 Reporting & Gantt</h3><p className="text-muted-foreground">P&L par projet, Gantt timeline, analyse Labor vs Materials vs Overhead.</p></div>
-        <div id="project-control"><h3 className="text-lg font-semibold mb-2">10.5 Control</h3><p className="text-muted-foreground">Alertes dépassement budget par projet, suivi des retards, rapprochement GL.</p></div>
-        <div id="project-settings"><h3 className="text-lg font-semibold mb-2">10.6 Settings</h3><p className="text-muted-foreground">Catégories de coûts, taux horaires, règles de comptabilisation GL.</p></div>
+        </DocSub>
+        <DocSub id="project-reporting" title={"10.4 Reporting & Gantt"}><p className="text-muted-foreground">P&L par projet, Gantt timeline, analyse Labor vs Materials vs Overhead.</p></DocSub>
+        <DocSub id="project-control" title={"10.5 Control"}><p className="text-muted-foreground">Alertes dépassement budget par projet, suivi des retards, rapprochement GL.</p></DocSub>
+        <DocSub id="project-settings" title={"10.6 Settings"}><p className="text-muted-foreground">Catégories de coûts, taux horaires, règles de comptabilisation GL.</p></DocSub>
       </div>
     )
   },
@@ -666,31 +669,26 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
           { path: "/procurement/control", name: "Contrôle", desc: "Approbations, rapprochement à trois, écarts, délais de traitement" },
           { path: "/procurement/settings", name: "Paramètres", desc: "Général, niveaux d'approbation, contrôles et suivi, rapprochement à trois, délais cibles, impression, comptabilisation" },
         ]} />
-        <div id="procurement-cycle">
-          <h3 className="text-lg font-semibold mb-2">11.1 Du besoin à la commande</h3>
+        <DocSub id="procurement-cycle" title={"11.1 Du besoin à la commande"}>
           <ul className="list-disc list-inside text-muted-foreground space-y-1 ml-2">
             <li>La demande d'achat est saisie par lignes, avec l'article du catalogue ou une ligne libre.</li>
             <li>Soumise, elle suit les niveaux d'approbation de la société, dans l'ordre. L'auteur ne peut jamais approuver sa propre pièce. Un refus demande un motif et rend la pièce modifiable.</li>
             <li>Une demande approuvée devient une commande (conversion), ou passe d'abord par une demande de prix.</li>
             <li>Demande de prix : consultez plusieurs fournisseurs, saisissez leurs offres, comparez-les, puis attribuez chaque ligne. Choisir une offre plus chère demande un motif.</li>
           </ul>
-        </div>
-        <div id="procurement-commande">
-          <h3 className="text-lg font-semibold mb-2">11.2 Commande fournisseur</h3>
+        </DocSub>
+        <DocSub id="procurement-commande" title={"11.2 Commande fournisseur"}>
           <p className="text-muted-foreground">La commande porte la devise, l'Incoterm et la date de livraison prévue, proposés depuis la fiche fournisseur. Le prix d'un article vient du tarif fournisseur et doit être accepté explicitement. Une fois approuvée, la commande s'imprime et peut être archivée en PDF officiel, réimprimé à l'identique. L'accusé de réception du fournisseur et tout report de date sont tracés dans « Suivi des livraisons ».</p>
-        </div>
-        <div id="procurement-reception">
-          <h3 className="text-lg font-semibold mb-2">11.3 Réception et retours</h3>
+        </DocSub>
+        <DocSub id="procurement-reception" title={"11.3 Réception et retours"}>
           <p className="text-muted-foreground">« Nouvelle réception » : choisissez le fournisseur, puis sa commande. Une quantité supérieure au reste à recevoir est refusée. Pour un service, saisissez l'avancement (0,3 sur 1 = 30 %). La réception validée crée les mouvements de stock. Un retour fournisseur se crée depuis une réception validée, avec ou sans remplacement attendu.</p>
-        </div>
-        <div id="procurement-import">
-          <h3 className="text-lg font-semibold mb-2">11.4 Achats internationaux</h3>
+        </DocSub>
+        <DocSub id="procurement-import" title={"11.4 Achats internationaux"}>
           <p className="text-muted-foreground">Une commande est « locale » ou « import ». La nature est proposée automatiquement : un fournisseur d'un autre pays que la société (zone UEMOA comprise, sauf paramètre) donne une commande import. Dans « Commandes fournisseurs », choisissez la vue Toutes, Locales ou Import ; la vue Import montre la devise, l'Incoterm, le dossier et l'arrivée prévue. À l'approbation d'une commande import, le dossier d'import s'ouvre seul, rempli depuis la commande et la fiche fournisseur (transitaire et transport par défaut). Le dossier regroupe les commandes d'une expédition, ses frais (fret, assurance, transit, douane) estimés puis réels, et le suivi de l'expédition. Les frais sont répartis sur les articles reçus pour calculer le coût de revient. La catégorie douanière (TEC) vient des articles : classez les catégories d'articles, ou un article à part, dans Paramètres → Achats internationaux ; elle reste modifiable dans le dossier, et les droits ne sont estimés qu'avec un pays et une catégorie. Les autres réglages sont au même endroit ; le stock en consolidation est dans Rapports.</p>
-        </div>
-        <div id="procurement-settings">
-          <h3 className="text-lg font-semibold mb-2">11.5 Paramètres</h3>
+        </DocSub>
+        <DocSub id="procurement-settings" title={"11.5 Paramètres"}>
           <p className="text-muted-foreground">Chaque règle est un paramètre de la société, désactivable : demande obligatoire avant commande, seuils et niveaux d'approbation, double contrôle des coordonnées bancaires, délai de grâce du suivi, réception de service par une autre personne, rapprochement à trois, mentions et signatures imprimées.</p>
-        </div>
+        </DocSub>
       </div>
     )
   },
@@ -706,8 +704,7 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
           { path: "/inventory/control", name: "Contrôle", desc: "Contrôle et clôture des périodes de stock" },
           { path: "/inventory/settings", name: "Paramètres", desc: "Traitement, catalogue, inventaires, documents, comptabilité, droits" },
         ]} />
-        <div id="stock-articles">
-          <h3 className="text-lg font-semibold mb-2">12.1 Articles et catalogue</h3>
+        <DocSub id="stock-articles" title={"12.1 Articles et catalogue"}>
           <ul className="list-disc list-inside text-muted-foreground space-y-1 ml-2">
             <li>Le code de l'article est attribué à l'enregistrement par la série de sa catégorie, ou par la série par défaut. Il n'est pas à inventer.</li>
             <li>La catégorie propose l'unité, le type, la série, le dépôt et le jeu de comptes. Vérifiez ces valeurs dans l'aperçu, puis cliquez sur « Appliquer les valeurs de la catégorie ».</li>
@@ -716,40 +713,33 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
             <li>La fiche porte un prix d'achat de référence et un prix de vente avec sa devise.</li>
             <li>Sélectionnez plusieurs articles pour les modifier en lot ou les exporter en CSV. Un lot est appliqué en entier, ou pas du tout si une fiche est invalide.</li>
           </ul>
-        </div>
-        <div id="stock-import">
-          <h3 className="text-lg font-semibold mb-2">12.2 Import des articles</h3>
+        </DocSub>
+        <DocSub id="stock-import" title={"12.2 Import des articles"}>
           <p className="text-muted-foreground">Dans Données de base, cliquez sur « Importer des articles ». Faites correspondre les colonnes du fichier, choisissez le format des nombres et contrôlez la devise. L'aperçu montre les erreurs avant l'application. Chaque lot compte au plus 500 lignes et s'applique en entier ou pas du tout. Les quantités en stock ne s'importent pas ici : passez par un ajustement de stock.</p>
-        </div>
-        <div id="stock-mouvements">
-          <h3 className="text-lg font-semibold mb-2">12.3 Mouvements, transferts et ajustements</h3>
+        </DocSub>
+        <DocSub id="stock-mouvements" title={"12.3 Mouvements, transferts et ajustements"}>
           <p className="text-muted-foreground">Les réceptions, livraisons et retours créent leurs mouvements automatiquement. Un ajustement de stock demande un motif si le paramètre l'exige. Un transfert déplace une quantité d'un dépôt à un autre de la même société. Cliquez sur un mouvement pour en consulter le détail.</p>
-        </div>
-        <div id="stock-inventaires">
-          <h3 className="text-lg font-semibold mb-2">12.4 Inventaires physiques</h3>
+        </DocSub>
+        <DocSub id="stock-inventaires" title={"12.4 Inventaires physiques"}>
           <p className="text-muted-foreground">Le comptage se fait à l'aveugle : le compteur ne voit pas la quantité attendue. Le dépôt est figé pendant la campagne. Une autre personne que le compteur contrôle les écarts. Les seuils de recomptage se définissent dans Paramètres. La validation enregistre les écarts comme mouvements de stock.</p>
-        </div>
-        <div id="stock-reappro">
-          <h3 className="text-lg font-semibold mb-2">12.5 Réapprovisionnement</h3>
+        </DocSub>
+        <DocSub id="stock-reappro" title={"12.5 Réapprovisionnement"}>
           <p className="text-muted-foreground">Définissez les règles par article et par dépôt dans Données de base. La projection tient compte du stock, des commandes en cours et des réservations. Calculez les propositions dans Approvisionnement, puis convertissez-les en demandes d'achat brouillon.</p>
-        </div>
-        <div id="stock-equipements">
-          <h3 className="text-lg font-semibold mb-2">12.6 Équipements</h3>
+        </DocSub>
+        <DocSub id="stock-equipements" title={"12.6 Équipements"}>
           <p className="text-muted-foreground">Le registre des équipements suit chaque matériel et son journal de garde : remise, restitution, changement de détenteur, inspection. Un matériel issu du stock est rangé dans un dépôt à usage « Parc de garde ». Un équipement peut être relié à une immobilisation existante.</p>
-        </div>
-        <div id="stock-prix">
-          <h3 className="text-lg font-semibold mb-2">12.7 Articles dans les achats et les ventes</h3>
+        </DocSub>
+        <DocSub id="stock-prix" title={"12.7 Articles dans les achats et les ventes"}>
           <p className="text-muted-foreground">Dans une demande d'achat, une commande, un devis ou une facture, choisissez l'article dans la ligne. QERP propose le tarif du fournisseur ou le prix de vente de base. Vous acceptez ce prix explicitement. Sans tarif applicable, le prix reste vide jusqu'à votre décision. Un prix modifié à la main est enregistré comme prix manuel.</p>
-        </div>
-        <div id="stock-parametres">
-          <h3 className="text-lg font-semibold mb-2">12.8 Comptabilisation et paramètres</h3>
+        </DocSub>
+        <DocSub id="stock-parametres" title={"12.8 Comptabilisation et paramètres"}>
           <ul className="list-disc list-inside text-muted-foreground space-y-1 ml-2">
             <li><strong className="text-foreground">Inventaire permanent</strong> : chaque mouvement passe une écriture stock / variation de stock (SYSCOHADA 311 / 6031).</li>
             <li><strong className="text-foreground">Inventaire intermittent</strong> : aucune écriture par mouvement.</li>
             <li>Le stock d'un dépôt de transit ou de consolidation reste en compte 381 jusqu'à son transfert vers un dépôt de la société.</li>
             <li>Les unités, catégories et séries de numérotation se gèrent dans Paramètres, onglet catalogue. Chaque action demande le droit correspondant du catalogue des droits.</li>
           </ul>
-        </div>
+        </DocSub>
       </div>
     )
   },
@@ -766,17 +756,15 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
           { path: "/maintenance/settings", name: "Paramètres", desc: "Libération, préventif, clôture, comptabilisation, temps d'ouverture, planning figé, référentiels" },
         ]} />
         <p className="text-muted-foreground">Le module doit être actif pour la société (Administration → Modules). Rien n'est prérempli : référentiels, calendriers, gammes et comptes sont saisis par la société. Les équipements viennent du registre Stocks → Données de base → Matériel ; la maintenance les décrit et en suit l'historique. Guide complet : <code>docs/guides/guide-utilisateur-maintenance.md</code> (anglais : <code>user-guide-maintenance.en.md</code>).</p>
-        <div id="maint-droits">
-          <h3 className="text-lg font-semibold mb-2">13.1 Droits</h3>
+        <DocSub id="maint-droits" title={"13.1 Droits"}>
           <ul className="list-disc list-inside text-muted-foreground space-y-1 ml-2">
             <li>Par défaut, seul l'administrateur a les droits <code>maintenance.*</code> : créez des rôles sur mesure (technicien, préparateur, responsable) dans Paramètres → Rôles et autorisations.</li>
             <li><strong className="text-foreground">Déclarer</strong> (notify), <strong className="text-foreground">préparer</strong> (plan), <strong className="text-foreground">libérer</strong> (release), <strong className="text-foreground">exécuter</strong> (execute : pièces et temps), <strong className="text-foreground">clôturer</strong> (close), <strong className="text-foreground">clôturer financièrement</strong> (financial_close).</li>
             <li>Données de base (master_data), ingénierie (engineering : gammes, classes, postes, calendriers), préventif (preventive), relevés (measure), approbation du planning figé (approve_baseline), rapports (reports), export (export), paramètres (settings).</li>
             <li>Séparation des tâches : l'auteur d'un ordre ne peut pas le libérer ; l'auteur d'un planning figé ne peut pas l'approuver si le paramètre l'exige.</li>
           </ul>
-        </div>
-        <div id="maint-parametres">
-          <h3 className="text-lg font-semibold mb-2">13.2 Paramétrer le module</h3>
+        </DocSub>
+        <DocSub id="maint-parametres" title={"13.2 Paramétrer le module"}>
           <ul className="list-disc list-inside text-muted-foreground space-y-1 ml-2">
             <li>Libération des ordres : par une autre personne que l'auteur (activé par défaut).</li>
             <li>Préventif et clôture : horizon d'appel, tolérance, contrôles de fin d'intervention obligatoires avant la clôture technique.</li>
@@ -784,17 +772,15 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
             <li>Disponibilité : heures d'ouverture par jour ouvré, calendrier d'ouverture, approbation du planning figé par un tiers.</li>
             <li>Référentiels : symptômes, causes, dommages, parties d'objet, motifs de refus et de report.</li>
           </ul>
-        </div>
-        <div id="maint-donnees">
-          <h3 className="text-lg font-semibold mb-2">13.3 Données de base</h3>
+        </DocSub>
+        <DocSub id="maint-donnees" title={"13.3 Données de base"}>
           <ul className="list-disc list-inside text-muted-foreground space-y-1 ml-2">
             <li>Emplacements fonctionnels en arborescence, importables depuis Excel.</li>
             <li>Équipements : « Décrire » (emplacement, parent, criticité, classe), « Fiche » (mise en service, installation, démontage, déclassement), « Historique », étiquettes QR et « Identifier » par code.</li>
             <li>Postes de travail (effectif, heures par jour, taux horaire), classes et caractéristiques, gammes versionnées (seule une version libérée s'applique), calendriers et exceptions datées.</li>
           </ul>
-        </div>
-        <div id="maint-ordres">
-          <h3 className="text-lg font-semibold mb-2">13.4 Notifications et ordres de travail</h3>
+        </DocSub>
+        <DocSub id="maint-ordres" title={"13.4 Notifications et ordres de travail"}>
           <ul className="list-disc list-inside text-muted-foreground space-y-1 ml-2">
             <li>Une anomalie se déclare depuis un poste ou un téléphone ; le préparateur la qualifie, la refuse avec un motif ou crée l'ordre.</li>
             <li>Ordre : Brouillon → Libéré → En cours → Clôturé techniquement, ou Annulé avec motif. Préparation : opérations, heures, pièces, prestations ; une gamme peut être appliquée.</li>
@@ -802,18 +788,16 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
             <li>Exécution : sortie et retour de pièces (mouvement de stock et écriture avec la section analytique de l'ordre), temps réels et contre-passation, contrôles, pièces jointes, confirmation finale.</li>
             <li>Clôture technique (compte rendu, cause, état de l'équipement), puis clôture financière : coûts figés et, si paramétré, main-d'œuvre comptabilisée.</li>
           </ul>
-        </div>
-        <div id="maint-preventif">
-          <h3 className="text-lg font-semibold mb-2">13.5 Préventif et planification</h3>
+        </DocSub>
+        <DocSub id="maint-preventif" title={"13.5 Préventif et planification"}>
           <ul className="list-disc list-inside text-muted-foreground space-y-1 ml-2">
             <li>Stratégies et plans calendaires ou au compteur, simulation des appels ; un relevé de compteur crée l'ordre dû une seule fois ; alertes de seuil.</li>
             <li>Gantt des ordres (souris ou clavier), conflits de capacité et de calendrier, report motivé, arrêts planifiés, planning figé comparé au réalisé.</li>
           </ul>
-        </div>
-        <div id="maint-suivi">
-          <h3 className="text-lg font-semibold mb-2">13.6 Rapports et contrôle</h3>
+        </DocSub>
+        <DocSub id="maint-suivi" title={"13.6 Rapports et contrôle"}>
           <p className="text-muted-foreground">Carnet d'ordres, respect du préventif, MTTR, MTBF, disponibilité rapportée au temps d'ouverture, coûts prévus et réels par ordre, Pareto des défaillances. Un indicateur sans données affiche « non disponible », jamais zéro. Le contrôle liste les ordres en retard, les notifications non traitées et les écarts d'heures des ordres clôturés.</p>
-        </div>
+        </DocSub>
       </div>
     )
   },
@@ -834,8 +818,7 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
           { path: "/hr/settings", name: "Paramètres", desc: "Règles de paie, rubriques, sorties, comptabilisation, référentiels" },
         ]} />
         <p className="text-muted-foreground">Aucun taux légal n'est préenregistré : cotisations, tranches d'impôt, jours fériés et indemnités de sortie sont saisis par la société avec leur source officielle, puis validés par une autre personne. Sans validation, aucun calcul n'est possible. Guide complet : <code>docs/guides/guide-utilisateur-rh-paie.md</code> (anglais : <code>user-guide-hr-payroll.en.md</code>).</p>
-        <div id="rh-roles">
-          <h3 className="text-lg font-semibold mb-2">14.1 Rôles et droits</h3>
+        <DocSub id="rh-roles" title={"14.1 Rôles et droits"}>
           <ul className="list-disc list-inside text-muted-foreground space-y-1 ml-2">
             <li><strong className="text-foreground">Gestionnaire RH</strong> : salariés, mouvements, congés, création d'un cycle. Ne voit pas les montants.</li>
             <li><strong className="text-foreground">Approbateur RH</strong> : approuve mouvements, congés, cycles et lots de paiement.</li>
@@ -844,9 +827,8 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
             <li>Séparation des tâches : l'auteur d'un cycle, d'une variable, d'un mouvement, d'un congé ou d'une règle ne peut pas l'approuver.</li>
             <li>Les droits se donnent dans Paramètres → Rôles et autorisations ; un rôle sur mesure se construit à partir du catalogue.</li>
           </ul>
-        </div>
-        <div id="rh-parametres">
-          <h3 className="text-lg font-semibold mb-2">14.2 Paramétrer la société</h3>
+        </DocSub>
+        <DocSub id="rh-parametres" title={"14.2 Paramétrer la société"}>
           <ul className="list-disc list-inside text-muted-foreground space-y-1 ml-2">
             <li>Référentiels et mouvements : types de contrat, services, postes, catégories, types et motifs de mouvement.</li>
             <li>Règles de paie : pays, devise, cotisations et plafonds, tranches d'impôt, prorata, date d'effet, source ; puis « Confirmer les barèmes » par une autre personne.</li>
@@ -854,42 +836,37 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
             <li>Comptabilisation : comptes de salaires, charges, rémunérations dues, organismes sociaux, impôt. Un compte manquant bloque la comptabilisation.</li>
             <li>Matricules, avances sur salaire, contrats et échéances, règles de sortie : chacun dans son onglet.</li>
           </ul>
-        </div>
-        <div id="rh-salaries">
-          <h3 className="text-lg font-semibold mb-2">14.3 Salariés et mouvements</h3>
+        </DocSub>
+        <DocSub id="rh-salaries" title={"14.3 Salariés et mouvements"}>
           <p className="text-muted-foreground">Créez le salarié (contrat, service, poste, devise, salaire, mode de règlement) ou importez un fichier : l'import est simulé et les erreurs sont listées avant confirmation. Tout changement (salaire, poste, suspension, départ) passe par un mouvement daté, soumis puis approuvé par une autre personne. La paie d'un mois utilise l'état valable ce mois-là.</p>
-        </div>
-        <div id="rh-conges">
-          <h3 className="text-lg font-semibold mb-2">14.4 Congés et absences</h3>
+        </DocSub>
+        <DocSub id="rh-conges" title={"14.4 Congés et absences"}>
           <ul className="list-disc list-inside text-muted-foreground space-y-1 ml-2">
             <li>Créez les types (jour ou heure, ouvrés ou calendaires, solde, acquisition mensuelle, rubrique de paie, libre-service, mode d'approbation) et les jours fériés.</li>
             <li>Le salarié demande dans « Mon espace RH » ; les RH peuvent saisir pour lui. Une demande porte sur un seul mois.</li>
             <li>Soldes : « Acquérir les congés du mois » et « Ajuster le solde » avec un motif.</li>
             <li>Dans le cycle, « Reprendre les temps approuvés » fait passer les demandes approuvées en paie.</li>
           </ul>
-        </div>
-        <div id="rh-cycle">
-          <h3 className="text-lg font-semibold mb-2">14.5 Cycle de paie</h3>
+        </DocSub>
+        <DocSub id="rh-cycle" title={"14.5 Cycle de paie"}>
           <ul className="list-disc list-inside text-muted-foreground space-y-1 ml-2">
             <li>Nouveau cycle (période, date de paie), puis reprise des temps et saisie des variables du mois ; chaque variable est approuvée par une autre personne.</li>
             <li>« Générer les lignes » calcule chaque salarié actif ; contrôlez les lignes, le bulletin PDF et l'aperçu de l'écriture (débit = crédit).</li>
             <li>Le précontrôle est obligatoire ; il bloque si une donnée a changé depuis le calcul.</li>
             <li>Approbation par une autre personne, puis comptabilisation au journal de paie. Une erreur se corrige par contrepassation ou par un cycle de régularisation.</li>
           </ul>
-        </div>
-        <div id="rh-paiement">
-          <h3 className="text-lg font-semibold mb-2">14.6 Paiement des salaires</h3>
+        </DocSub>
+        <DocSub id="rh-paiement" title={"14.6 Paiement des salaires"}>
           <ul className="list-disc list-inside text-muted-foreground space-y-1 ml-2">
             <li>Une fois : décrivez le format de fichier de votre banque (colonnes, séparateur, encodage, dates, décimales).</li>
             <li>Préparez le lot (cycle comptabilisé, mode de règlement, compte payeur), faites-le approuver, générez le fichier, puis saisissez les retours de la banque (payé / rejeté).</li>
             <li>Un règlement confirmé passe l'écriture et la trésorerie ; une ligne rejetée reste due et se paie dans un nouveau lot.</li>
             <li>Avances : demande, approbation, paiement, puis « Proposer la retenue » dans un cycle brouillon.</li>
           </ul>
-        </div>
-        <div id="rh-sortie">
-          <h3 className="text-lg font-semibold mb-2">14.7 Sortie d'un salarié</h3>
+        </DocSub>
+        <DocSub id="rh-sortie" title={"14.7 Sortie d'un salarié"}>
           <p className="text-muted-foreground">Paramétrez une fois les règles de sortie (indemnité de congés non pris, jours par mois, indemnité de départ par tranches d'ancienneté, motifs, source) et faites-les valider par une autre personne. Au départ : mouvement approuvé, puis panneau « Solde de tout compte » dans le cycle du dernier mois ; les montants deviennent des variables à approuver, puis le cycle suit son circuit normal.</p>
-        </div>
+        </DocSub>
       </div>
     )
   },
@@ -905,10 +882,9 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
           { path: "/risk/control", name: "Control", desc: "Suivi mitigation, alertes SLA, escalades" },
           { path: "/risk/settings", name: "Settings", desc: "Matrices impact/probabilité, seuils, notifications" },
         ]} />
-        <div id="risk-dashboard"><h3 className="text-lg font-semibold mb-2">15.1 Dashboard</h3><p className="text-muted-foreground">KPIs : Risques Totaux, Critiques/Élevés, Score Moyen, % Mitigés. Radar chart et heat map.</p></div>
-        <div id="risk-transactions"><h3 className="text-lg font-semibold mb-2">15.2 Transactions</h3><p className="text-muted-foreground">Registre des événements de risque, incidents, actions correctives.</p></div>
-        <div id="risk-master-data">
-          <h3 className="text-lg font-semibold mb-3">15.3 Master Data</h3>
+        <DocSub id="risk-dashboard" title={"15.1 Dashboard"}><p className="text-muted-foreground">KPIs : Risques Totaux, Critiques/Élevés, Score Moyen, % Mitigés. Radar chart et heat map.</p></DocSub>
+        <DocSub id="risk-transactions" title={"15.2 Transactions"}><p className="text-muted-foreground">Registre des événements de risque, incidents, actions correctives.</p></DocSub>
+        <DocSub id="risk-master-data" title={"15.3 Master Data"}>
           <div className="rounded-lg border overflow-hidden">
             <Table aria-label="Documentation — 13" className="w-full text-sm">
               <thead><tr className="bg-muted/50"><th className="text-left p-3 font-medium">Colonne</th><th className="text-left p-3 font-medium">Description</th></tr></thead>
@@ -922,10 +898,10 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
               </tbody>
             </Table>
           </div>
-        </div>
-        <div id="risk-reporting"><h3 className="text-lg font-semibold mb-2">15.4 Reporting</h3><p className="text-muted-foreground">Évolution des scores, stress testing, rapports par catégorie et entité.</p></div>
-        <div id="risk-control"><h3 className="text-lg font-semibold mb-2">15.5 Control</h3><p className="text-muted-foreground">Suivi des plans de mitigation, alertes SLA, gestion des escalades.</p></div>
-        <div id="risk-settings"><h3 className="text-lg font-semibold mb-2">15.6 Settings</h3><p className="text-muted-foreground">Matrices impact/probabilité, seuils, catégories, règles de notification.</p></div>
+        </DocSub>
+        <DocSub id="risk-reporting" title={"15.4 Reporting"}><p className="text-muted-foreground">Évolution des scores, stress testing, rapports par catégorie et entité.</p></DocSub>
+        <DocSub id="risk-control" title={"15.5 Control"}><p className="text-muted-foreground">Suivi des plans de mitigation, alertes SLA, gestion des escalades.</p></DocSub>
+        <DocSub id="risk-settings" title={"15.6 Settings"}><p className="text-muted-foreground">Matrices impact/probabilité, seuils, catégories, règles de notification.</p></DocSub>
       </div>
     )
   },
@@ -941,12 +917,11 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
           { path: "/compliance/control", name: "Control", desc: "Findings, remédiation, conflits SoD" },
           { path: "/compliance/settings", name: "Settings", desc: "Frameworks actifs, fréquences, seuils" },
         ]} />
-        <div id="compliance-dashboard"><h3 className="text-lg font-semibold mb-2">16.1 Dashboard</h3><p className="text-muted-foreground">KPIs : Efficacité des contrôles (%), Constats ouverts. Tendances de conformité.</p></div>
-        <div id="compliance-transactions"><h3 className="text-lg font-semibold mb-2">16.2 Transactions</h3><p className="text-muted-foreground">Log des exécutions de tests de contrôle, résultats, historique.</p></div>
-        <div id="compliance-master-data"><h3 className="text-lg font-semibold mb-2">16.3 Master Data</h3><p className="text-muted-foreground">Catalogue contrôles internes, référentiels (SOX, IFRS, ISO 27001), mapping responsables.</p></div>
-        <div id="compliance-reporting"><h3 className="text-lg font-semibold mb-2">16.4 Reporting</h3><p className="text-muted-foreground">Rapports d'audit, tendances conformité, gap analysis, progression des remédiations.</p></div>
-        <div id="compliance-control">
-          <h3 className="text-lg font-semibold mb-3">16.5 Control</h3>
+        <DocSub id="compliance-dashboard" title={"16.1 Dashboard"}><p className="text-muted-foreground">KPIs : Efficacité des contrôles (%), Constats ouverts. Tendances de conformité.</p></DocSub>
+        <DocSub id="compliance-transactions" title={"16.2 Transactions"}><p className="text-muted-foreground">Log des exécutions de tests de contrôle, résultats, historique.</p></DocSub>
+        <DocSub id="compliance-master-data" title={"16.3 Master Data"}><p className="text-muted-foreground">Catalogue contrôles internes, référentiels (SOX, IFRS, ISO 27001), mapping responsables.</p></DocSub>
+        <DocSub id="compliance-reporting" title={"16.4 Reporting"}><p className="text-muted-foreground">Rapports d'audit, tendances conformité, gap analysis, progression des remédiations.</p></DocSub>
+        <DocSub id="compliance-control" title={"16.5 Control"}>
           <p className="text-muted-foreground mb-3">Registre des constats d'audit avec suivi de remédiation et détection SoD.</p>
           <div className="grid grid-cols-2 gap-2">
             {[{ s: "Critical", c: "border-destructive/30 bg-destructive/5" }, { s: "High", c: "border-warning/30 bg-warning/5" },
@@ -954,8 +929,8 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
               <div key={x.s} className={cn("rounded-lg border p-2.5 text-center text-sm font-medium", x.c)}>{x.s}</div>
             ))}
           </div>
-        </div>
-        <div id="compliance-settings"><h3 className="text-lg font-semibold mb-2">16.6 Settings</h3><p className="text-muted-foreground">Référentiels actifs, fréquences de test, seuils, notifications.</p></div>
+        </DocSub>
+        <DocSub id="compliance-settings" title={"16.6 Settings"}><p className="text-muted-foreground">Référentiels actifs, fréquences de test, seuils, notifications.</p></DocSub>
       </div>
     )
   },
@@ -986,8 +961,7 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
     content: (
       <div className="space-y-6">
         <p className="text-muted-foreground">Accès : <code className="bg-muted px-1.5 py-0.5 rounded text-xs font-mono">/settings</code></p>
-        <div id="workflow-engine">
-          <h3 className="text-lg font-semibold mb-3">Moteur de workflow</h3>
+        <DocSub id="workflow-engine" title={"Moteur de workflow"}>
           <ul className="space-y-1.5 text-muted-foreground ml-2">
             <li className="flex items-start gap-2"><span className="text-primary">•</span>Conditions multi-variables (montant, devise, centre de coût, département)</li>
             <li className="flex items-start gap-2"><span className="text-primary">•</span>Combinateurs AND / OR pour logique complexe</li>
@@ -995,9 +969,8 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
             <li className="flex items-start gap-2"><span className="text-primary">•</span>Escalade conditionnelle selon SLA</li>
             <li className="flex items-start gap-2"><span className="text-primary">•</span>Simulation dry-run avant activation</li>
           </ul>
-        </div>
-        <div id="permissions">
-          <h3 className="text-lg font-semibold mb-3">Matrice de permissions (RBAC)</h3>
+        </DocSub>
+        <DocSub id="permissions" title={"Matrice de permissions (RBAC)"}>
           <div className="rounded-lg border overflow-hidden">
             <Table aria-label="Documentation — 15" className="w-full text-sm">
               <thead><tr className="bg-muted/50"><th className="text-left p-3 font-medium">Permission</th><th className="text-left p-3 font-medium">Description</th></tr></thead>
@@ -1012,11 +985,10 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
             </Table>
           </div>
           <p className="text-muted-foreground mt-2 text-sm"><strong className="text-foreground">Détection SoD</strong> : Identification automatique des conflits de séparation des tâches.</p>
-        </div>
-        <div id="audit-conformite">
-          <h3 className="text-lg font-semibold mb-3">Audit & Conformité</h3>
+        </DocSub>
+        <DocSub id="audit-conformite" title={"Audit & Conformité"}>
           <p className="text-muted-foreground">Journal d'audit inviolable avec horodatage, adresse IP, chaîne de hachage SHA-256.</p>
-        </div>
+        </DocSub>
       </div>
     )
   },
@@ -1025,12 +997,10 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
     content: (
       <div className="space-y-6">
         <p className="text-muted-foreground">Accès : <code className="bg-muted px-1.5 py-0.5 rounded text-xs font-mono">/admin/modules</code></p>
-        <div id="tenant-selector">
-          <h3 className="text-lg font-semibold mb-3">Sélecteur de tenant</h3>
+        <DocSub id="tenant-selector" title={"Sélecteur de tenant"}>
           <p className="text-muted-foreground">Basculer entre entités pour voir l'état des modules et licences.</p>
-        </div>
-        <div id="license-management">
-          <h3 className="text-lg font-semibold mb-3">Gestion des licences</h3>
+        </DocSub>
+        <DocSub id="license-management" title={"Gestion des licences"}>
           <div className="rounded-lg border overflow-hidden">
             <Table aria-label="Documentation — 16" className="w-full text-sm">
               <thead><tr className="bg-muted/50"><th className="text-left p-3 font-medium">Module</th><th className="text-left p-3 font-medium">Starter</th><th className="text-left p-3 font-medium">Professional</th><th className="text-left p-3 font-medium">Enterprise</th></tr></thead>
@@ -1048,9 +1018,8 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
               </tbody>
             </Table>
           </div>
-        </div>
-        <div id="module-dependencies">
-          <h3 className="text-lg font-semibold mb-3">Dépendances entre modules</h3>
+        </DocSub>
+        <DocSub id="module-dependencies" title={"Dépendances entre modules"}>
           <ul className="space-y-1.5 text-muted-foreground ml-2">
             <li><strong className="text-foreground">AR / AP</strong> → nécessite GL</li>
             <li><strong className="text-foreground">Trésorerie</strong> → nécessite GL</li>
@@ -1060,7 +1029,7 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
             <li><strong className="text-foreground">Achats</strong> → nécessite AP</li>
             <li><strong className="text-foreground">Risques / Conformité</strong> → autonomes</li>
           </ul>
-        </div>
+        </DocSub>
       </div>
     )
   },
@@ -1091,97 +1060,103 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
 ];
 
 /* ── Main component ── */
+const ALL_SECTIONS = tocData.map((item) => item.id);
+const ALL_SUBS = tocData.flatMap((item) => (item.children ?? []).map((child) => child.id));
+const sectionOf = (id: string) => tocData.find((item) => item.id === id || item.children?.some((c) => c.id === id))?.id;
+
 const Documentation = () => {
   const [activeSection, setActiveSection] = useState("introduction");
-  const [tocSearch, setTocSearch] = useState("");
+  const [search, setSearch] = useState("");
+  const [openSections, setOpenSections] = useState<string[]>(["introduction"]);
+  const [openSubs, setOpenSubs] = useState<Set<string>>(new Set());
   const sectionRefs = useRef<Map<string, HTMLElement>>(new Map());
+  const pendingScroll = useRef<string | null>(null);
 
   useEffect(() => {
     const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            setActiveSection(entry.target.id);
-          }
-        });
-      },
-      { rootMargin: "-20% 0px -60% 0px", threshold: 0.1 }
+      (entries) => entries.forEach((entry) => { if (entry.isIntersecting) setActiveSection(entry.target.id); }),
+      { rootMargin: "-20% 0px -60% 0px", threshold: 0.1 },
     );
-
-    sectionRefs.current.forEach((element) => {
-      observer.observe(element);
-    });
-
+    sectionRefs.current.forEach((element) => observer.observe(element));
     return () => observer.disconnect();
   }, []);
 
-  const scrollToSection = (id: string) => {
-    const element = sectionRefs.current.get(id);
-    if (element) {
-      element.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
+  // Le contenu d'une section repliée n'est pas rendu : on défile une fois la section (et la sous-partie) ouverte.
+  useEffect(() => {
+    const id = pendingScroll.current;
+    if (!id) return;
+    const frame = requestAnimationFrame(() => {
+      document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+      pendingScroll.current = null;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [openSections, openSubs]);
+
+  const goTo = (id: string) => {
+    const section = sectionOf(id);
+    if (!section) return;
+    pendingScroll.current = id;
+    setOpenSections((current) => (current.includes(section) ? [...current] : [...current, section]));
+    if (id !== section) setOpenSubs((current) => new Set(current).add(id));
   };
 
-  const filterToc = (items: TocItem[]): TocItem[] => {
-    if (!tocSearch) return items;
-    const lower = tocSearch.toLowerCase();
-    return items.filter(item => {
-      const matchSelf = item.title.toLowerCase().includes(lower);
-      const matchChild = item.children?.some(c => c.title.toLowerCase().includes(lower));
-      return matchSelf || matchChild;
-    });
+  const docState: DocState = {
+    isOpen: (id) => openSubs.has(id),
+    toggle: (id) => setOpenSubs((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    }),
   };
+
+  const expandAll = () => { setOpenSections(ALL_SECTIONS); setOpenSubs(new Set(ALL_SUBS)); };
+  const collapseAll = () => { setOpenSections([]); setOpenSubs(new Set()); };
+
+  const needle = search.trim().toLowerCase();
+  const matches = (item: TocItem) =>
+    !needle || item.title.toLowerCase().includes(needle) || item.children?.some((c) => c.title.toLowerCase().includes(needle));
+  const visibleToc = tocData.filter(matches);
+  const visibleIds = new Set(visibleToc.map((item) => item.id));
+  const shownSections = sections.filter((section) => visibleIds.has(section.id));
 
   return (
     <PageShell>
       <PageHeader title="Documentation QERP" description="Retrouvez les repères et les procédures de votre application." />
       <div className="flex gap-8 max-w-7xl mx-auto">
-        {/* ── Table of Contents (sticky sidebar) ── */}
-        <aside className="hidden lg:block w-72 flex-shrink-0">
+        {/* ── Sommaire (écrans larges) ── */}
+        <aside className="hidden lg:block w-72 flex-shrink-0" aria-label="Sommaire de la documentation">
           <div className="sticky top-6">
             <div className="flex items-center gap-2 mb-4">
-              <Book className="h-5 w-5 text-primary" />
-              <h2 className="font-semibold text-lg">Documentation</h2>
-            </div>
-            <div className="relative mb-3">
-              <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
-              <Input
-                aria-label="Rechercher dans la documentation"
-                placeholder="Rechercher…"
-                value={tocSearch}
-                onChange={(e) => setTocSearch(e.target.value)}
-                className="pl-8 h-8 text-xs"
-              />
+              <Book className="h-5 w-5 text-primary" aria-hidden="true" />
+              <h2 className="font-semibold text-lg">Sommaire</h2>
             </div>
             <ScrollArea className="h-[calc(100vh-12rem)]">
               <nav className="space-y-0.5 pr-2">
-                {filterToc(tocData).map((item) => (
+                {visibleToc.map((item) => (
                   <div key={item.id}>
                     <Button variant="ghost"
-                      onClick={() => scrollToSection(item.id)}
+                      onClick={() => goTo(item.id)}
                       className={cn(
-                        "w-full text-left text-sm px-3 py-1.5 rounded-md transition-colors flex items-center gap-1.5",
+                        "w-full justify-start text-left text-sm px-3 py-1.5 h-auto whitespace-normal rounded-md transition-colors flex items-center gap-1.5",
                         activeSection === item.id
                           ? "bg-primary/10 text-primary font-medium"
                           : "text-muted-foreground hover:text-foreground hover:bg-muted/50"
                       )}
                     >
-                      <ChevronRight className={cn("h-3 w-3 transition-transform", activeSection === item.id && "rotate-90")} />
+                      <ChevronRight className={cn("h-3 w-3 shrink-0 transition-transform", openSections.includes(item.id) && "rotate-90")} aria-hidden="true" />
                       {item.title}
                     </Button>
-                    {item.children && item.children.length > 0 && (
+                    {openSections.includes(item.id) && item.children && item.children.length > 0 && (
                       <div className="ml-5 space-y-0.5 mt-0.5">
                         {item.children
-                          .filter(c => !tocSearch || c.title.toLowerCase().includes(tocSearch.toLowerCase()))
+                          .filter((c) => !needle || item.title.toLowerCase().includes(needle) || c.title.toLowerCase().includes(needle))
                           .map((child) => (
                           <Button variant="ghost"
                             key={child.id}
-                            onClick={() => scrollToSection(child.id)}
+                            onClick={() => goTo(child.id)}
                             className={cn(
-                              "w-full text-left text-xs px-2.5 py-1 rounded transition-colors",
-                              activeSection === child.id
-                                ? "text-primary font-medium"
-                                : "text-muted-foreground hover:text-foreground"
+                              "w-full justify-start text-left text-xs px-2.5 py-1 h-auto whitespace-normal rounded transition-colors",
+                              openSubs.has(child.id) ? "text-primary font-medium" : "text-muted-foreground hover:text-foreground"
                             )}
                           >
                             {child.title}
@@ -1193,30 +1168,55 @@ const Documentation = () => {
                 ))}
               </nav>
             </ScrollArea>
-            <div className="mt-4 pt-4 border-t">
-              <a href="/docs" target="_blank" rel="noopener noreferrer" className="text-xs text-muted-foreground hover:text-primary flex items-center gap-1.5">
-                <ExternalLink className="h-3 w-3" /> Voir le Markdown source
-              </a>
-              <p className="text-xs text-muted-foreground mt-2">QERP · Guide d’utilisation</p>
-            </div>
+            <p className="text-xs text-muted-foreground mt-4 pt-4 border-t">QERP · Guide d’utilisation</p>
           </div>
         </aside>
 
-        {/* ── Content ── */}
-        <article className="flex-1 min-w-0">
-          <div className="space-y-12 pb-24">
-            {sections.map((section) => (
-              <section
-                key={section.id}
-                id={section.id}
-                ref={(el) => { if (el) sectionRefs.current.set(section.id, el); }}
-                className="scroll-mt-6"
-              >
-                <h2 className="text-2xl font-bold mb-6 pb-2 border-b">{section.title}</h2>
-                {section.content}
-              </section>
-            ))}
+        {/* ── Contenu : une section par module, repliable ── */}
+        <article className="flex-1 min-w-0 pb-24">
+          <div className="sticky top-0 z-10 -mx-1 mb-4 flex flex-wrap items-center gap-2 bg-background/95 px-1 py-2 backdrop-blur">
+            <div className="relative flex-1 min-w-[12rem]">
+              <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+              <Input
+                aria-label="Rechercher une section"
+                placeholder="Rechercher une section (ex. Maintenance, Paie)…"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="pl-8 h-9 text-sm"
+              />
+            </div>
+            <Button type="button" variant="outline" size="sm" onClick={expandAll}>
+              <ChevronsUpDown className="h-4 w-4 mr-1.5" aria-hidden="true" /> Tout déplier
+            </Button>
+            <Button type="button" variant="outline" size="sm" onClick={collapseAll}>
+              <ChevronsDownUp className="h-4 w-4 mr-1.5" aria-hidden="true" /> Tout replier
+            </Button>
           </div>
+
+          {shownSections.length === 0 && (
+            <p className="text-sm text-muted-foreground py-8 text-center">Aucune section ne correspond à « {search} ».</p>
+          )}
+
+          <DocContext.Provider value={docState}>
+            <Accordion type="multiple" value={openSections} onValueChange={setOpenSections} className="space-y-3">
+              {shownSections.map((section) => (
+                <AccordionItem
+                  key={section.id}
+                  value={section.id}
+                  id={section.id}
+                  ref={(el: HTMLDivElement | null) => { if (el) sectionRefs.current.set(section.id, el); }}
+                  className="scroll-mt-20 rounded-xl border bg-card px-4 shadow-sm"
+                >
+                  <AccordionTrigger className="text-left text-lg font-semibold hover:no-underline">
+                    {section.title}
+                  </AccordionTrigger>
+                  <AccordionContent className="space-y-4 text-sm">
+                    {section.content}
+                  </AccordionContent>
+                </AccordionItem>
+              ))}
+            </Accordion>
+          </DocContext.Provider>
         </article>
       </div>
     </PageShell>
