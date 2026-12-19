@@ -271,7 +271,7 @@ Onglet **Avances sur salaire** : créer la demande (salarié, montant, motif), l
 ### 8.1 Une fois : les règles de sortie
 **Paramètres → Sortie des salariés** :
 - **Indemnité de congés non pris** : rubrique utilisée (ou « Aucune ») ; **jours par mois** (diviseur du salaire de base) ; méthode : **maintien du salaire** (taux journalier) ou **le plus favorable** entre maintien et dixième, avec la période de référence du dixième (mois) ; type de congé payé à la sortie.
-- **Indemnité de départ** : rubrique ; assiette (nombre de mois de paie) ; **tranches d'ancienneté** (à partir de, jusqu'à, taux par année en % de l'assiette).
+- **Indemnité de départ** : rubrique ; assiette (nombre de mois de paie) ; **tranches d'ancienneté** (à partir de, jusqu'à, taux par année en % de l'assiette) ; **ancienneté minimale** ouvrant droit (vide = aucun seuil ; en dessous, aucune indemnité, et l'aperçu le signale) ; **décompte des années** : au prorata des jours (par défaut), en mois complets, ou en années complètes seulement.
 - **Motifs de sortie** qui ouvrent droit (aucun coché = tous).
 - **Source des règles** (loi, convention, accord, article) et date d'application.
 - **Valider les règles** : par une autre personne que l'auteur. Sans validation, aucun solde n'est calculé.
