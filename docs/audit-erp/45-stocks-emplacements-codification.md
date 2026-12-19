@@ -101,7 +101,7 @@ Ce que retiennent les trois références, et que QERP doit reprendre :
 | ST-27 | Lots, numéros de série, péremption | P1 / P2 selon secteur | Traçabilité réglementaire (pharmacie, agroalimentaire), pièces de rechange sérialisées pour la maintenance |
 | ST-28 | Unités de conversion | P1 | Achat en carton / stock à l'unité : saisie fausse ou double article |
 | ST-29 | Statut qualité du stock (libre / contrôle / bloqué) | P2 | Réception sous contrôle, quarantaine |
-| ST-30 | Réservations fermes | P2 | Allocation par lot / emplacement |
+| ST-30 | Réservations fermes | P2 | Livré par V349 (contrôle de disponibilité, réservations manuelles) |
 | ST-31 | Hiérarchie site → dépôt | P2 | Multi-sites d'une même société |
 | ST-32 | Structure des codes articles (famille + séquence) | P2 | Déjà possible par série par catégorie ; segments à ajouter seulement si demandé |
 
@@ -509,3 +509,36 @@ client, rattachement du stock restreint à un lot ou un emplacement, conversions
 Pas fait par Stocks : saisie en unité alternative sur les lignes d'achat et de vente (tables d'Achats et de Ventes, PR #53
 ouverte) — contrat dans `QERP-audits/FRONTIERES-MODULES.md` §9. Affichage de l'unité saisie dans la liste des mouvements,
 comptage d'inventaire en unité alternative : non faits.
+
+### État de ST-30 : réservations et contrôle de disponibilité (19/12/2026), livré sur `module/stocks-recette`, non déployé
+
+**Référence SAP.** Une réservation (table RESB, transactions MB21 / MB22) retient une quantité d'un article dans un magasin
+pour un besoin daté. Le contrôle de disponibilité (ATP) compare le besoin au stock libre moins ce qui est déjà réservé.
+Les ordres d'entretien et de fabrication créent leurs réservations à la libération. La sortie (mouvement 261 / 201)
+consomme la réservation. Sage X3 suit le même modèle : allocation globale ou détaillée, contrôle à la commande.
+
+**Décision du propriétaire (19/12/2026).** Contrôle de disponibilité à la SAP, réglable par société (arrêté / avertir /
+bloquer), sans bloquer les sorties. Réservations manuelles par le magasinier. Réservation par article et dépôt : le lot
+(FEFO, V343) et l'emplacement (fixe puis FIFO, V345) restent choisis à la sortie.
+
+**Livré (V349).**
+- Besoins réservés = commandes clients confirmées non livrées + pièces des ordres de maintenance libérés + réservations
+  manuelles ouvertes. Stock libre = en stock − contrôle qualité − bloqué (V346).
+- `inventory_settings.availability_check` (`off` par défaut, `warn`, `block`), écran Stocks → Paramètres.
+- Déclencheurs `trg_so_availability_check` (confirmation d'une commande client) et `trg_wo_availability_check`
+  (libération d'un ordre de maintenance) ; contrôle aussi à la création d'une réservation manuelle.
+  `warn` inscrit une ligne dans `stock_availability_warnings`. `block` refuse avec QG057.
+- `stock_reservations` (numéro RES-AAAA-#####, série `reservation` du registre V340) : article stocké, dépôt, quantité,
+  date de besoin, motif. Écriture par `stock_reservation(action, données)` seulement : `create` et `cancel` (motif
+  obligatoire) avec le droit `inventory.reserve` (admin, inventory_manager, inventory_controller, inventory_clerk) ;
+  `issue` = ajustement négatif ordinaire (droit `inventory.adjust`), la réservation passe à « soldée » quand tout est sorti.
+- Le réapprovisionnement (`stock_planning_reservations`) compte le reste des réservations manuelles ouvertes.
+- Écran Stocks → Transactions → « Réservations » (liste, nouvelle réservation, sortie, annulation, alertes).
+- API `GET /api/v1/inventory/reservations`, `GET /api/v1/inventory/availability-warnings`, action `stock_reservation`.
+- Tests : `ReservationsEtDisponibiliteIT` ; parcours sur site `130-reservations-de-stock`.
+
+**Hors périmètre.** Réservation d'un lot ou d'un emplacement précis (refusée par le propriétaire). Les sorties de
+maintenance continuent de consommer leurs lignes de matériel, pas une réservation manuelle. Production (PP, Codex) créera
+ses besoins de la même façon quand ses ordres existeront : son contrôle se branchera sur
+`qerp_module_internal.check_availability`.
+

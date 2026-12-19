@@ -40,7 +40,7 @@ function InventorySettingsSections({ tenantId }: { tenantId?: string }) {
   const update = useUpdateInventorySettings();
   const { data: perms } = useMyInventoryRoles();
   const canEdit = Boolean(perms?.canSettings);
-  const [processing, setProcessing] = useState<{ negative_stock_allowed?: boolean; adjustment_reason_required?: boolean; expired_batch_policy?: string }>({});
+  const [processing, setProcessing] = useState<{ negative_stock_allowed?: boolean; adjustment_reason_required?: boolean; expired_batch_policy?: string; availability_check?: string }>({});
   const [depot, setDepot] = useState<string>();
   const [scope, setScope] = useState<CampaignSettingsItemScope>();
   const [permanent, setPermanent] = useState<boolean>();
@@ -48,6 +48,7 @@ function InventorySettingsSections({ tenantId }: { tenantId?: string }) {
   const negative = processing.negative_stock_allowed ?? Boolean(settings.data?.negative_stock_allowed ?? false);
   const reasonRequired = processing.adjustment_reason_required ?? Boolean(settings.data?.adjustment_reason_required ?? true);
   // V343 : lots périmés exclus du prélèvement automatique (FEFO) des livraisons, de toutes les sorties, ou jamais.
+  const availabilityCheck = processing.availability_check ?? String((settings.data as { availability_check?: string } | undefined)?.availability_check ?? "off");
   const expiredPolicy = processing.expired_batch_policy ?? String((settings.data as { expired_batch_policy?: string } | undefined)?.expired_batch_policy ?? "block_deliveries");
   const defaultDepot = depot ?? String(settings.data?.default_warehouse_id ?? "");
   const itemScope = scope ?? (settings.data?.campaign_item_scope as CampaignSettingsItemScope | undefined) ?? "warehouse";
@@ -99,6 +100,16 @@ function InventorySettingsSections({ tenantId }: { tenantId?: string }) {
               <option value="allow">Autorisés</option>
             </select>
             <p className="text-xs text-muted-foreground">Les sorties prennent d'abord le lot dont la péremption est la plus proche (FEFO).</p>
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="inventory-availability-check">Contrôle de disponibilité</Label>
+            <select id="inventory-availability-check" className="flex h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+              value={availabilityCheck} disabled={formsDisabled} onChange={(e) => setProcessing({ ...processing, availability_check: e.target.value })}>
+              <option value="off">Arrêté</option>
+              <option value="warn">Avertir</option>
+              <option value="block">Bloquer</option>
+            </select>
+            <p className="text-xs text-muted-foreground">À la confirmation d'une commande client, à la libération d'un ordre de maintenance et à chaque réservation : les besoins réservés sont comparés au stock libre du dépôt. Les sorties ne sont jamais bloquées par ce contrôle.</p>
           </div>
           {readOnly}
           <Button size="sm" disabled={formsDisabled || !Object.keys(processing).length}

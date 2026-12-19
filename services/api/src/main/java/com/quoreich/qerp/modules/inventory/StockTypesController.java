@@ -62,4 +62,23 @@ public class StockTypesController {
         + " (SELECT to_jsonb(x) FROM (SELECT code, name, precision FROM public.inventory_units WHERE id = u.unit_id) x) AS unit"
         + " FROM public.item_units u WHERE u.item_id = ?::uuid ORDER BY u.numerator / u.denominator", itemId.toString());
   }
+
+  /** Réservations manuelles (V349), ouvertes d'abord. */
+  @GetMapping("/reservations")
+  public JsonNode reservations() {
+    return sql.list("SELECT r.*, r.quantity::text AS quantity, r.issued_quantity::text AS issued_quantity,"
+        + " (SELECT to_jsonb(x) FROM (SELECT code, name, unit FROM public.items WHERE id = r.item_id) x) AS item,"
+        + " (SELECT to_jsonb(x) FROM (SELECT code, name FROM public.warehouses WHERE id = r.warehouse_id) x) AS warehouse"
+        + " FROM public.stock_reservations r ORDER BY (r.status = 'open') DESC, r.needed_date, r.created_at DESC LIMIT 1000");
+  }
+
+  /** Alertes du contrôle de disponibilité en mode « avertir » (V349). */
+  @GetMapping("/availability-warnings")
+  public JsonNode availabilityWarnings() {
+    return sql.list("SELECT w.*, w.free_quantity::text AS free_quantity, w.reserved_quantity::text AS reserved_quantity,"
+        + " w.shortfall::text AS shortfall,"
+        + " (SELECT to_jsonb(x) FROM (SELECT code, name, unit FROM public.items WHERE id = w.item_id) x) AS item,"
+        + " (SELECT to_jsonb(x) FROM (SELECT code, name FROM public.warehouses WHERE id = w.warehouse_id) x) AS warehouse"
+        + " FROM public.stock_availability_warnings w ORDER BY w.created_at DESC LIMIT 500");
+  }
 }

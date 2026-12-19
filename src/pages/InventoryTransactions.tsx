@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import { useItemUnits } from "@/hooks/use-item-units";
+import { StockReservationsPanel } from "@/components/StockReservationsPanel";
 import { factorLabel, toBaseQuantity, unitFactor } from "@/lib/item-units";
 import { BulkBar, SelectAllHead, SelectCell, useSelection } from "@/components/BulkSelection";
 import { DocumentDrawer } from "@/components/DocumentDrawer";
@@ -393,7 +394,7 @@ function InventoryTransactionsContent() {
   const canReview = Boolean(tenantId) && perms.has("inventory.post_count");
   const canExport = perms.has("inventory.export");
   const canCatalog = Boolean(tenantId) && (canCount || canReview || canExport);
-  const TABS = ["movements", "transfers", "adjustments", "posting", "equipment", "stock-types", ...(canCount ? ["campaigns", "inventory-cycle"] : []),
+  const TABS = ["movements", "transfers", "adjustments", "posting", "equipment", "stock-types", "reservations", ...(canCount ? ["campaigns", "inventory-cycle"] : []),
     ...(canReview ? ["campaign-control"] : []), ...(canCatalog ? ["campaign-catalog"] : [])];
   const tab = TABS.includes(searchParams.get("tab") ?? "") ? searchParams.get("tab")! : "movements";
   const campaignId = searchParams.get("campaign") ?? undefined;
@@ -430,21 +431,21 @@ function InventoryTransactionsContent() {
   return (
     <PageShell>
       <Breadcrumb items={[{ label: "Stocks" }, { label: "Gestion des stocks", href: "/inventory" }, { label: "Transactions" }]} />
-      {!["equipment", "stock-types"].includes(tab) && <GuidanceBanner title="Mouvements de stock"
+      {!["equipment", "stock-types", "reservations"].includes(tab) && <GuidanceBanner title="Mouvements de stock"
         description="Réceptions, livraisons, retours, transferts et ajustements réels de la société, avec leur pièce comptable. Un mouvement naît d'une pièce : il ne se saisit ni ne se modifie directement." />}
 
       <PageHeader className="mb-4" title="Stocks — Transactions" actions={<>
-          {!["equipment", "stock-types"].includes(tab) && perms.has("inventory.adjust") && (
+          {!["equipment", "stock-types", "reservations"].includes(tab) && perms.has("inventory.adjust") && (
             <Button size="sm" className="gap-1.5" ref={adjustmentTrigger} onClick={() => setAdjOpen(true)}><ClipboardEdit className="w-3.5 h-3.5" />Ajustement de stock</Button>
           )}
-          {!["equipment", "stock-types"].includes(tab) && perms.has("inventory.transfer") && (
+          {!["equipment", "stock-types", "reservations"].includes(tab) && perms.has("inventory.transfer") && (
             <Button size="sm" variant="outline" className="gap-1.5" ref={transferTrigger} onClick={() => setTrOpen(true)}><ArrowLeftRight className="w-3.5 h-3.5" />Transfert</Button>
           )}
           {canExport && currency && !movementsQuery.isError && ["movements", "transfers", "adjustments", "posting"].includes(tab) &&
             <ExportMenu size="sm" variant="outline" className="gap-1.5" data-testid="btn-export-csv" onPick={(f) => void exporter(f)}><Download className="w-3.5 h-3.5" />Exporter</ExportMenu>}
         </>} />
 
-      {!["equipment", "stock-types"].includes(tab) && !currency && <Alert><AlertDescription>La devise de la société doit être chargée avant un export.<Button variant="outline" onClick={() => void currencyQuery.refetch()}>Recharger la devise</Button></AlertDescription></Alert>}
+      {!["equipment", "stock-types", "reservations"].includes(tab) && !currency && <Alert><AlertDescription>La devise de la société doit être chargée avant un export.<Button variant="outline" onClick={() => void currencyQuery.refetch()}>Recharger la devise</Button></AlertDescription></Alert>}
       <Tabs value={tab} onValueChange={(v) => setSearchParams((sp) => {
         sp.set("tab", v);
         sp.delete("campaign");
@@ -460,6 +461,7 @@ function InventoryTransactionsContent() {
           {canCount && <TabsTrigger value="inventory-cycle">Tournant ABC</TabsTrigger>}
           {canReview && <TabsTrigger value="campaign-control">Contrôle des inventaires</TabsTrigger>}
           <TabsTrigger value="stock-types">{t("inventoryStockTypes.title")}</TabsTrigger>
+          <TabsTrigger value="reservations">{t("inventoryReservations.title")}</TabsTrigger>
           <TabsTrigger value="equipment">{t("equipment.title")}</TabsTrigger>
           <TabsTrigger value="posting">Comptabilisation</TabsTrigger>
         </TabsList>
@@ -485,6 +487,7 @@ function InventoryTransactionsContent() {
         {canCount && tenantId && <TabsContent value="inventory-cycle">
           <InventoryCyclePlanner key={tenantId} tenantId={tenantId} defaultWarehouseId={defaultWarehouseId} />
         </TabsContent>}
+        <TabsContent value="reservations"><StockReservationsPanel /></TabsContent>
         <TabsContent value="stock-types"><Card><CardContent className="p-4"><StockTypesPanel /></CardContent></Card></TabsContent>
         <TabsContent value="equipment">
           {tenantId ? <InventoryEquipmentRegistry key={tenantId} tenantId={tenantId} />

@@ -623,5 +623,50 @@
     "cancel": "Annuler",
     "save": "Enregistrer les unités",
     "saved": "Unités alternatives enregistrées"
+  },
+  "inventoryReservations": {
+    "title": "Réservations",
+    "intro": "Stock mis de côté pour un besoin (chantier, intervention, client). Les commandes clients confirmées et les ordres de maintenance libérés réservent déjà leurs articles ; le contrôle de disponibilité se règle dans Stocks → Paramètres.",
+    "new": "Nouvelle réservation",
+    "loading": "Chargement des réservations…",
+    "empty": "Aucune réservation.",
+    "number": "Numéro",
+    "item": "Article",
+    "warehouse": "Dépôt",
+    "allWarehouses": "Tous dépôts",
+    "quantity": "Quantité",
+    "issued": "Sortie",
+    "neededDate": "Date de besoin",
+    "reason": "Motif",
+    "status": "État",
+    "statusValue": {
+      "open": "Ouverte",
+      "closed": "Soldée",
+      "cancelled": "Annulée"
+    },
+    "issue": "Sortir",
+    "cancel": "Annuler",
+    "warnings": "Alertes de disponibilité",
+    "warningsIntro": "Inscrites quand le contrôle de disponibilité est en mode « avertir » et que les besoins réservés dépassent le stock libre.",
+    "warningsEmpty": "Aucune alerte.",
+    "date": "Date",
+    "source": "Pièce",
+    "free": "Stock libre",
+    "reserved": "Réservé",
+    "shortfall": "Manque",
+    "sourceValue": {
+      "sales_order": "Commande client",
+      "work_order": "Ordre de maintenance",
+      "reservation": "Réservation"
+    },
+    "choose": "Choisir…",
+    "close": "Fermer",
+    "save": "Réserver",
+    "issueTitle": "Sortie sur la réservation {{number}}",
+    "cancelTitle": "Annuler la réservation {{number}}",
+    "issueQuantity": "Quantité à sortir (reste {{rest}})",
+    "cancelReason": "Motif d'annulation",
+    "confirmIssue": "Enregistrer la sortie",
+    "confirmCancel": "Annuler la réservation"
   }
 }

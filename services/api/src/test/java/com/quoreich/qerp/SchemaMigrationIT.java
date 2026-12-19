@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "348";
+  private static final String DERNIERE_MIGRATION = "349";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -168,6 +168,7 @@ class SchemaMigrationIT {
       Set.of(
           // V347 — inventaire par emplacement.
           "inventory_campaign_bin_adjustments", "inventory_campaign_bin_counts", "item_units",
+          "stock_availability_warnings", "stock_reservations",
           // V346 — types de stock.
           "item_stock_types", "stock_type_postings",
           // V344 — numéros de série.
@@ -361,6 +362,7 @@ class SchemaMigrationIT {
           // V347 — inventaire par emplacement.
           "apply_campaign_bin_counts", "inventory_campaign_save_bin_counts",
           "create_stock_adjustment_in_unit", "item_unit_to_base", "item_units_save", "stamp_stock_movement_entry_unit", "transfer_stock_in_unit",
+          "check_availability_on_sales_order", "check_availability_on_work_order", "stock_reservation",
           // V346 — types de stock.
           "apply_stock_movement_types", "change_stock_type", "scrap_restricted_stock",
           // V344 — numéros de série.
@@ -835,6 +837,7 @@ class SchemaMigrationIT {
       Set.of(
           // V347 — inventaire par emplacement.
           "inventory_campaign_bin_adjustments/Lecture société", "inventory_campaign_bin_counts/Lecture société", "item_units/Lecture société",
+          "stock_availability_warnings/Lecture société", "stock_reservations/Lecture société",
           // V346 — types de stock.
           "item_stock_types/Lecture société", "stock_type_postings/Lecture société",
           // V344 — numéros de série.
@@ -1181,6 +1184,7 @@ class SchemaMigrationIT {
       Set.of(
           // V347 — inventaire par emplacement.
           "inventory_campaigns/trg_campaign_bin_counts", "stock_movements/trg_stock_mov_entry_unit",
+          "sales_orders/trg_so_availability_check", "eam_work_orders/trg_wo_availability_check",
           // V346 — types de stock.
           "stock_movements/trg_stock_mov_types",
           // V344 — numéros de série.

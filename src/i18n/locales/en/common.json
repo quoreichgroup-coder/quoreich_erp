@@ -623,5 +623,50 @@
     "cancel": "Cancel",
     "save": "Save units",
     "saved": "Alternative units saved"
+  },
+  "inventoryReservations": {
+    "title": "Reservations",
+    "intro": "Stock set aside for a need (site, job, customer). Confirmed sales orders and released maintenance orders already reserve their items; the availability check is set in Inventory → Settings.",
+    "new": "New reservation",
+    "loading": "Loading reservations…",
+    "empty": "No reservation.",
+    "number": "Number",
+    "item": "Item",
+    "warehouse": "Warehouse",
+    "allWarehouses": "All warehouses",
+    "quantity": "Quantity",
+    "issued": "Issued",
+    "neededDate": "Needed by",
+    "reason": "Reason",
+    "status": "Status",
+    "statusValue": {
+      "open": "Open",
+      "closed": "Closed",
+      "cancelled": "Cancelled"
+    },
+    "issue": "Issue",
+    "cancel": "Cancel",
+    "warnings": "Availability warnings",
+    "warningsIntro": "Logged when the availability check is set to « warn » and reserved needs exceed free stock.",
+    "warningsEmpty": "No warning.",
+    "date": "Date",
+    "source": "Document",
+    "free": "Free stock",
+    "reserved": "Reserved",
+    "shortfall": "Shortfall",
+    "sourceValue": {
+      "sales_order": "Sales order",
+      "work_order": "Maintenance order",
+      "reservation": "Reservation"
+    },
+    "choose": "Choose…",
+    "close": "Close",
+    "save": "Reserve",
+    "issueTitle": "Issue against reservation {{number}}",
+    "cancelTitle": "Cancel reservation {{number}}",
+    "issueQuantity": "Quantity to issue (remaining {{rest}})",
+    "cancelReason": "Cancellation reason",
+    "confirmIssue": "Save the issue",
+    "confirmCancel": "Cancel the reservation"
   }
 }
