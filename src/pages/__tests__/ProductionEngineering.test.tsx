@@ -111,6 +111,22 @@ it("simulates only explicitly selected order balances for the open forecast buck
   await userEvent.click(box);
   expect(screen.queryByText("Besoin simulé · 100 pièce")).not.toBeInTheDocument();
 });
+it("explains an inactive Sales module instead of showing an error (V389)", async () => {
+  const doc = { id: "f", version: 3, filename: "plan.csv", demands: [{ site: "SITE", product: "P", date: "2027-03-01",
+    quantity: "100", unit: "pièce", sources: [{ ref: "F", quantity: "100" }] }] };
+  backend.forecasts.mockImplementation(async (_tenant, action) => {
+    if (action === "list") return { rows: [doc] };
+    if (action === "read") return doc;
+    if (action === "sales_candidates") return { rows: [], sales_module_active: false };
+    throw new Error(action);
+  });
+  show("reporting", "/production/reporting?tab=forecast-preview");
+  await userEvent.click(await screen.findByRole("button", { name: "Version 3 · plan.csv" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Rapprocher les commandes" }));
+  expect(await screen.findByText(/Le module Ventes n'est pas actif/)).toBeVisible();
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Simuler le besoin" })).toBeEnabled();
+});
 function show(view: ProductionView, path: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
   return render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[path]}>
