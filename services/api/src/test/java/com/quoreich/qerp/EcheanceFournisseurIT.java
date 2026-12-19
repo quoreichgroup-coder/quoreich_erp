@@ -31,6 +31,9 @@ class EcheanceFournisseurIT {
   private static final String PO = "00000000-0000-0000-0000-0000000a0390";
   private static final String POL = "00000000-0000-0000-0000-0000000b0390";
   private static final String GR = "00000000-0000-0000-0000-0000000c0390";
+  private static final String PO2 = "00000000-0000-0000-0000-0000000a0391";
+  private static final String POL2 = "00000000-0000-0000-0000-0000000b0391";
+  private static final String GR2 = "00000000-0000-0000-0000-0000000c0391";
 
   @DynamicPropertySource
   static void proprietes(DynamicPropertyRegistry registry) {
@@ -135,6 +138,25 @@ class EcheanceFournisseurIT {
 
     // Retard calculé à la date du jour : facture approuvée, non soldée, échéance future → pas en retard.
     assertThat(asUser("SELECT days_overdue || ' ' || is_overdue FROM ap_invoice_due_status WHERE invoice_number = 'A-2'")).isEqualTo("0 false");
+
+    // Revue : l'ancienne formule (facture + délai) envoyée par un appelant d'avant V390 n'est pas une saisie.
+    asUser("UPDATE ap_general_settings SET terms_date_basis = 'goods_received' WHERE tenant_id = '" + T + "' RETURNING tenant_id::text");
+    assertThat(facture("B-1", ", po_id, due_date", ", '" + PO + "', '2031-04-09'")).isEqualTo("goods_received 2031-03-25 | 2031-04-24 | false");
+    // Revue : un PATCH qui ne porte que l'échéance la garde comme saisie.
+    asUser("UPDATE ap_invoices SET due_date = '2031-08-31' WHERE tenant_id = '" + T + "' AND invoice_number = 'B-1' RETURNING id::text");
+    assertThat(etat("B-1")).isEqualTo("goods_received 2031-03-25 | 2031-08-31 | true");
+
+    // Revue : facture approuvée avant la réception ; la réception validée fixe l'échéance définitive.
+    owner("INSERT INTO purchase_orders (id, tenant_id, po_number, supplier_id, order_date, status, total, created_by)"
+        + " VALUES ('" + PO2 + "', '" + T + "', 'BC-V391', '" + F + "', '2031-03-01', 'approved', 1000, '" + U + "');"
+        + "INSERT INTO po_lines (id, po_id, description, quantity, unit_cost) VALUES ('" + POL2 + "', '" + PO2 + "', 'Service V391', 1, 1000)");
+    assertThat(facture("C-1", ", po_id", ", '" + PO2 + "'")).isEqualTo("goods_received 2031-03-10 | 2031-04-09 | false");
+    owner("UPDATE ap_invoices SET approval_status = 'approved', status = 'open' WHERE tenant_id = '" + T + "' AND invoice_number = 'C-1'");
+    owner("INSERT INTO goods_receipts (id, tenant_id, gr_number, po_id, receipt_date, received_by)"
+        + " VALUES ('" + GR2 + "', '" + T + "', 'REC-V391', '" + PO2 + "', '2031-03-28', '" + U + "');"
+        + "INSERT INTO gr_lines (gr_id, po_line_id, quantity_received) VALUES ('" + GR2 + "', '" + POL2 + "', 1);"
+        + "UPDATE goods_receipts SET status = 'completed' WHERE id = '" + GR2 + "'");
+    assertThat(etat("C-1")).isEqualTo("goods_received 2031-04-02 | 2031-05-02 | false");
 
     // Réglages et fonctions internes.
     assertThatThrownBy(() -> owner("UPDATE ap_general_settings SET receipt_acceptance_days = -1 WHERE tenant_id = '" + T + "'"))

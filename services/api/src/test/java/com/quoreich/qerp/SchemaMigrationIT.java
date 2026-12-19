@@ -806,7 +806,8 @@ class SchemaMigrationIT {
           // V240 — balance âgée fournisseurs à date et solde des comptes fournisseurs à date.
           "ap_aging_at", "ap_payable_ledger_at",
           // V390 — échéance depuis une date de base (modèle Oracle).
-          "ap_invoice_goods_received_date", "ap_invoice_terms_date", "ap_invoice_lines_terms_date");
+          "ap_invoice_goods_received_date", "ap_invoice_terms_date", "ap_invoice_lines_terms_date",
+          "ap_invoice_terms_date_on_receipt");
 
   private static final Set<String> POLITIQUES_AJOUTEES =
       Set.of(
@@ -1384,7 +1385,8 @@ class SchemaMigrationIT {
           // V351 — un compte de maintenance remplacé dans le plan est reporté dans le paramétrage de la maintenance.
           "gl_accounts/trg_eam_follow_replaced_account",
           // V390 — échéance recalculée depuis la date de base tant que la facture n'est pas approuvée.
-          "ap_invoices/trg_ap_invoice_terms_date", "ap_invoice_lines/trg_ap_invoice_lines_terms_date");
+          "ap_invoices/trg_ap_invoice_terms_date", "ap_invoice_lines/trg_ap_invoice_lines_terms_date",
+          "goods_receipts/trg_ap_invoice_terms_date_on_receipt");
 
   /** V38 — synthèse des lots du grand livre. */
   private static final Set<String> VUES_AJOUTEES = Set.of(

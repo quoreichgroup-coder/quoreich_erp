@@ -34,8 +34,12 @@ Décision du propriétaire, 19/12/2026 : « suit le modèle Oracle ».
 - Recalcul à chaque écriture tant que la facture n'est pas approuvée. Cela couvre la soumission et l'approbation, comme le
   recalcul d'Oracle à la validation. Une facture approuvée garde son échéance. Une facture reprise (`opening_batch_id`)
   garde l'échéance de son fichier.
+- Exception : une facture approuvée dont le départ est encore provisoire (réception attendue) prend son échéance
+  définitive quand une réception de sa commande est validée (`trg_ap_invoice_terms_date_on_receipt`), si elle n'est ni
+  soldée ni à échéance saisie.
 - `due_date_manual` : envoyé par l'écran. Sans indication (imports, anciens écrans), une échéance différente du calcul
-  est considérée comme saisie. Historique : `terms_date` = date de facture ; une échéance différente de date + délai est saisie.
+  et de l'ancienne formule (facture + délai) est considérée comme saisie. Une mise à jour qui change l'échéance sans
+  l'indicateur (PATCH partiel) la garde comme saisie. Historique : `terms_date` = date de facture ; une échéance différente de date + délai est saisie.
 - Vue `ap_invoice_due_status` (security_invoker) : `days_overdue`, `is_overdue`, `due_while_in_approval`. Le retard est
   calculé à la date du jour.
 - Écrans : choix dans Paramètres fournisseurs et sur la fiche fournisseur. Le formulaire de facture affiche le départ du délai

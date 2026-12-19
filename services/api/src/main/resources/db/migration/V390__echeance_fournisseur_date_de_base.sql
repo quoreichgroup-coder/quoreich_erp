@@ -66,15 +66,28 @@ CREATE FUNCTION public.ap_invoice_terms_date() RETURNS trigger
     AS $$
 DECLARE
   _settings record; _supplier record;
-  _basis text; _days integer; _accept integer; _computed date; _linked boolean;
+  _basis text; _days integer; _accept integer; _computed date; _legacy date; _linked boolean; _received date;
 BEGIN
   IF NEW.opening_batch_id IS NOT NULL THEN
     NEW.due_date_manual := true;
     RETURN NEW;
   END IF;
-  -- Une facture approuvée garde l'échéance calculée à son approbation.
+  -- Une facture approuvée garde l'échéance calculée à son approbation, sauf un départ encore provisoire
+  -- (réception des marchandises attendue) : la première réception validée fixe alors l'échéance.
   IF TG_OP = 'UPDATE' AND OLD.approval_status = 'approved' THEN
     NEW.due_date_manual := COALESCE(NEW.due_date_manual, OLD.due_date_manual, true);
+    IF OLD.terms_date_basis = 'goods_received' AND OLD.goods_received_date IS NULL AND NOT NEW.due_date_manual
+       AND NEW.status IN ('open', 'partially_paid', 'overdue') THEN
+      _received := public.ap_invoice_goods_received_date(NEW.id, NEW.tenant_id, NEW.po_id);
+      IF _received IS NOT NULL THEN
+        SELECT s.receipt_acceptance_days INTO _accept FROM public.ap_general_settings s WHERE s.tenant_id = NEW.tenant_id;
+        SELECT CASE WHEN s.payment_terms >= 0 THEN s.payment_terms ELSE 30 END INTO _days
+          FROM public.suppliers s WHERE s.id = NEW.supplier_id AND s.tenant_id = NEW.tenant_id;
+        NEW.goods_received_date := _received;
+        NEW.terms_date := GREATEST(NEW.invoice_date, _received + COALESCE(_accept, 0));
+        NEW.due_date := NEW.terms_date + COALESCE(_days, 30);
+      END IF;
+    END IF;
     RETURN NEW;
   END IF;
 
@@ -103,10 +116,20 @@ BEGIN
   END;
   NEW.terms_date_basis := _basis;
   _computed := NEW.terms_date + _days;
+  _legacy := NEW.invoice_date + _days;
 
-  -- Sans indication, une échéance fournie différente du calcul est une échéance saisie (imports, anciens écrans).
+  -- Sans indication, une échéance fournie différente du calcul est une échéance saisie (imports, anciens
+  -- écrans). L'ancienne formule (date de facture + délai), qu'envoient encore les appelants d'avant V390,
+  -- n'en est pas une.
   IF NEW.due_date_manual IS NULL THEN
-    NEW.due_date_manual := NEW.due_date IS NOT NULL AND NEW.due_date IS DISTINCT FROM _computed;
+    NEW.due_date_manual := NEW.due_date IS NOT NULL AND NEW.due_date IS DISTINCT FROM _computed
+                           AND NEW.due_date IS DISTINCT FROM _legacy;
+  END IF;
+  -- Mise à jour qui change l'échéance sans toucher à l'indicateur (PATCH partiel) : la date envoyée est saisie.
+  IF TG_OP = 'UPDATE' AND NEW.due_date_manual IS NOT DISTINCT FROM OLD.due_date_manual
+     AND NEW.due_date IS DISTINCT FROM OLD.due_date AND NEW.due_date IS NOT NULL
+     AND NEW.due_date IS DISTINCT FROM _computed AND NEW.due_date IS DISTINCT FROM _legacy THEN
+    NEW.due_date_manual := true;
   END IF;
   IF NOT NEW.due_date_manual OR NEW.due_date IS NULL THEN
     NEW.due_date := _computed;
@@ -118,6 +141,32 @@ REVOKE ALL ON FUNCTION public.ap_invoice_terms_date() FROM PUBLIC, anon, authent
 
 CREATE TRIGGER trg_ap_invoice_terms_date BEFORE INSERT OR UPDATE ON public.ap_invoices
   FOR EACH ROW EXECUTE FUNCTION public.ap_invoice_terms_date();
+
+-- Réception validée : les factures approuvées et non soldées de la commande dont le départ est encore
+-- provisoire prennent leur échéance définitive.
+CREATE FUNCTION public.ap_invoice_terms_date_on_receipt() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+BEGIN
+  UPDATE public.ap_invoices i SET terms_date = i.terms_date
+   WHERE i.tenant_id = NEW.tenant_id
+     AND i.approval_status = 'approved'
+     AND i.status IN ('open', 'partially_paid', 'overdue')
+     AND i.terms_date_basis = 'goods_received'
+     AND i.goods_received_date IS NULL
+     AND NOT i.due_date_manual
+     AND i.opening_batch_id IS NULL
+     AND (i.po_id = NEW.po_id OR EXISTS (
+           SELECT 1 FROM public.ap_invoice_lines l JOIN public.po_lines pl ON pl.id = l.po_line_id
+            WHERE l.invoice_id = i.id AND pl.po_id = NEW.po_id));
+  RETURN NULL;
+END $$;
+REVOKE ALL ON FUNCTION public.ap_invoice_terms_date_on_receipt() FROM PUBLIC, anon, authenticated;
+
+CREATE TRIGGER trg_ap_invoice_terms_date_on_receipt AFTER UPDATE OF status ON public.goods_receipts
+  FOR EACH ROW WHEN (NEW.status = 'completed' AND OLD.status IS DISTINCT FROM 'completed')
+  EXECUTE FUNCTION public.ap_invoice_terms_date_on_receipt();
 
 -- Les lignes s'enregistrent après l'en-tête : un changement de lien avec la commande relance le calcul.
 CREATE FUNCTION public.ap_invoice_lines_terms_date() RETURNS trigger
