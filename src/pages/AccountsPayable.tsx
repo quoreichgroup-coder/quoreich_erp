@@ -1,3 +1,4 @@
+import { apInvoiceDaysOverdue } from "@/lib/ap-invoice-defaults";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/PageHeader";
 import { useMemo } from "react";
@@ -55,7 +56,8 @@ export default function AccountsPayable() {
       const d = differenceInDays(parseISO(i.due_date), now);
       return d >= 0 && d <= 30;
     });
-    const overdue = open.filter(i => differenceInDays(parseISO(i.due_date), now) < 0);
+    const today = now.toISOString().slice(0, 10);
+    const overdue = invoices.filter(i => apInvoiceDaysOverdue(i, today) > 0);
     const overdueAmt = overdue.reduce((s, i) => s + (i.total - i.amount_paid), 0);
 
     return [
@@ -122,7 +124,8 @@ export default function AccountsPayable() {
 
   // ─── Overdue suppliers ───
   const overdueSuppliers = useMemo(() => {
-    const overdue = invoices.filter(i => i.status !== "paid" && differenceInDays(parseISO(i.due_date), now) < 0);
+    const today = now.toISOString().slice(0, 10);
+    const overdue = invoices.filter(i => apInvoiceDaysOverdue(i, today) > 0);
     const bySupplier = new Map<string, { supplier: string; amount: number; daysOverdue: number; count: number }>();
     overdue.forEach(i => {
       const name = i.supplier?.name || "Inconnu";

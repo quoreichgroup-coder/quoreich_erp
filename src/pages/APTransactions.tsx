@@ -37,7 +37,7 @@ import { printNotes, printSignatures } from "@/lib/purchase-print";
 import { useAPInvoiceLines, usePOLinesToInvoice, useSaveAPInvoiceWithLines, type POLineToInvoice } from "@/hooks/use-ap-invoice-lines";
 import { useTaxCodes } from "@/hooks/use-tax-codes";
 import { decimalPrice, decimalWireValue, documentPricesReady, invoicePriceFromOrder, restorePriceSnapshot, storedDocumentQuantity, type PriceContext } from "@/lib/document-item-price";
-import { apDueDate, isPristineAPLines } from "@/lib/ap-invoice-defaults";
+import { apDueDate, isPristineAPLines, apTermsDate, resolveTermsDateBasis, TERMS_DATE_BASIS_LABELS, apEffectiveStatus, apInvoiceDaysOverdue, isTermsDateBasis } from "@/lib/ap-invoice-defaults";
 import { useTenantId } from "@/hooks/use-tenant";
 import { CommercialLinesEditor, CommercialTotals, toSalesLines } from "@/components/CommercialLinesEditor";
 import { multiplyDecimalText } from "@/lib/decimal-text";
@@ -172,6 +172,7 @@ const financeMobileColumns = {
 } satisfies Record<string, MobileTableColumn[]>;
 
 const fmt = (n: number) => n.toLocaleString("fr-FR");
+const todayIso = () => new Date().toISOString().slice(0, 10);
 
 function statusLabel(s: string) {
   const map: Record<string, string> = { draft: "Brouillon", open: "À payer", partially_paid: "Partiellement réglée", paid: "Réglée", overdue: "En retard", cancelled: "Annulée" };
@@ -216,10 +217,24 @@ function CreateInvoiceDialog({ open, onClose, edit, returnFocusRef }: { open: bo
     invoice_date: edit?.invoice_date ?? new Date().toISOString().split("T")[0],
     control_total: String(edit?.control_total_text ?? (edit as any)?.control_total ?? ""),
     withholding_rate_id: (edit as any)?.withholding_rate_id ?? "",
+    invoice_received_date: (edit as any)?.invoice_received_date ?? "",
+    goods_received_date: (edit as any)?.goods_received_date ?? "",
   });
-  const [dueDateOverride, setDueDateOverride] = useState<string | null>(edit?.due_date ?? null);
+  // V390 : l'échéance se calcule depuis une date de base ; seule une échéance saisie est conservée telle quelle.
+  const [dueDateOverride, setDueDateOverride] = useState<string | null>((edit as any)?.due_date_manual ? edit?.due_date ?? null : null);
   const supplier = suppliers.find(value => value.id === form.supplier_id);
-  const dueDate = dueDateOverride ?? apDueDate(form.invoice_date, supplier?.payment_terms);
+  const { data: apSettings } = useAPGeneralSettings();
+  const termsBasis = resolveTermsDateBasis((supplier as any)?.terms_date_basis, apSettings?.terms_date_basis);
+  const acceptanceDays = Number(apSettings?.receipt_acceptance_days ?? 0);
+  const poLinked = Boolean(form.po_id);
+  const terms = apTermsDate(termsBasis, {
+    invoiceDate: form.invoice_date,
+    goodsReceivedDate: poLinked ? (edit as any)?.goods_received_date ?? null : form.goods_received_date || null,
+    invoiceReceivedDate: form.invoice_received_date || null,
+    entryDate: String((edit as any)?.created_at ?? new Date().toISOString()).slice(0, 10),
+    acceptanceDays,
+  });
+  const dueDate = dueDateOverride ?? apDueDate(terms.termsDate, supplier?.payment_terms);
   const priceContext = useDocumentPriceContext("ap", form.invoice_date, form.currency, form.supplier_id);
   const [lines, setLines] = useState<APDraftLine[]>([{ ...emptyLine(), poLineId: null }]);
   const [importRequest, setImportRequest] = useState<{ poId: string; supplierId: string } | null>(null);
@@ -290,7 +305,9 @@ function CreateInvoiceDialog({ open, onClose, edit, returnFocusRef }: { open: bo
         id: edit?.id,
         header: { supplier_id: form.supplier_id, po_id: form.po_id || null, invoice_number: form.invoice_number, invoice_date: form.invoice_date,
           due_date: dueDate, control_total: control, currency: foreign ? form.currency : null, exchange_rate: foreign ? rateN : null,
-          withholding_rate_id: form.withholding_rate_id || null },
+          withholding_rate_id: form.withholding_rate_id || null, due_date_manual: dueDateOverride !== null,
+          invoice_received_date: form.invoice_received_date || null,
+          ...(poLinked ? {} : { goods_received_date: form.goods_received_date || null }) },
         lines: toSalesLines(lines).map((l, index) => ({ ...l,
           fx_unit_price: foreign ? l.unit_price : null, po_line_id: form.po_id ? lines[index].poLineId : null, expense_account_id: lines[index].accountId ?? null, analytics: lines[index].analytics })),
         analytics: analyticsTouched ? analytics : undefined,
@@ -351,9 +368,23 @@ function CreateInvoiceDialog({ open, onClose, edit, returnFocusRef }: { open: bo
             <div className="max-w-full min-w-0 space-y-1.5">
               <Label htmlFor="ap-invoice-field-4" className="text-xs">Échéance</Label>
               <Input id="ap-invoice-field-4" type="date" className="h-11 sm:h-8 text-base sm:text-xs" value={dueDate} onChange={e => setDueDateOverride(e.target.value)} />
-              <p className="text-[11px] text-muted-foreground">{dueDateOverride === null ? `Date de facture + ${supplier?.payment_terms ?? 30} jour(s), selon le fournisseur.` : "Échéance personnalisée conservée."}</p>
+              <p className="text-[11px] text-muted-foreground" data-testid="ap-due-date-basis">{dueDateOverride === null
+                ? `${TERMS_DATE_BASIS_LABELS[termsBasis]}${termsBasis === "goods_received" && acceptanceDays > 0 ? ` + ${acceptanceDays} j d'acceptation` : ""} + ${supplier?.payment_terms ?? 30} jour(s).${terms.provisional ? (poLinked ? " Provisoire : la dernière réception validée des lignes facturées sera retenue à l'enregistrement." : " Aucune réception saisie : départ provisoire à la date de facture.") : ""}`
+                : "Échéance personnalisée conservée."}</p>
               {dueDateOverride !== null && <Button type="button" size="sm" variant="link" className="h-auto whitespace-normal px-0 text-xs" onClick={() => setDueDateOverride(null)}>Reprendre le délai fournisseur</Button>}
             </div>
+            {termsBasis === "invoice_received" && (
+              <div className="max-w-full min-w-0 space-y-1.5">
+                <Label htmlFor="ap-invoice-received" className="text-xs">Réception de la facture</Label>
+                <Input id="ap-invoice-received" type="date" className="h-11 sm:h-8 text-base sm:text-xs" value={form.invoice_received_date} onChange={e => setForm(f => ({ ...f, invoice_received_date: e.target.value }))} />
+              </div>
+            )}
+            {termsBasis === "goods_received" && !poLinked && (
+              <div className="max-w-full min-w-0 space-y-1.5">
+                <Label htmlFor="ap-goods-received" className="text-xs">Réception des marchandises</Label>
+                <Input id="ap-goods-received" type="date" className="h-11 sm:h-8 text-base sm:text-xs" value={form.goods_received_date} onChange={e => setForm(f => ({ ...f, goods_received_date: e.target.value }))} />
+              </div>
+            )}
             <div className="max-w-full min-w-0 space-y-1.5">
               <Label className="text-xs" htmlFor="ap-control">Montant TTC de la facture</Label>
               <Input id="ap-control" inputMode="decimal" className="h-11 sm:h-8 text-base sm:text-xs text-right" placeholder="contrôle" value={form.control_total} onChange={e => setForm(f => ({ ...f, control_total: e.target.value }))} />
@@ -451,10 +482,13 @@ function InvoicePanel({ inv, onClose, onCreatePayment, returnFocusRef, approvals
             fileName={documentFileName(`facture-fournisseur-${inv.invoice_number}`)}
             print={{ currency: (inv as any).currency ?? base, amountInWords: false, signatures: printSignatures(apSettings, "invoice") }}
             header={[
-              ["Fournisseur", (inv.supplier as any)?.legal_name || inv.supplier?.name], ["Statut", `${statusLabel(inv.status)} · ${approvalLabel(inv.approval_status)}`],
+              ["Fournisseur", (inv.supplier as any)?.legal_name || inv.supplier?.name], ["Statut", `${statusLabel(apEffectiveStatus(inv, todayIso()))} · ${approvalLabel(inv.approval_status)}`],
               ["Adresse", [(inv.supplier as any)?.address, (inv.supplier as any)?.city, (inv.supplier as any)?.country].filter(Boolean).join(", ") || "—"],
               ["IFU / NIF · RCCM", [(inv.supplier as any)?.tax_id, (inv.supplier as any)?.rccm].filter(Boolean).join(" · ") || "—"],
               ["Date facture", inv.invoice_date], ["Échéance", inv.due_date],
+              ["Départ du délai", (inv as any).due_date_manual ? "Échéance saisie"
+                : `${isTermsDateBasis((inv as any).terms_date_basis) ? TERMS_DATE_BASIS_LABELS[(inv as any).terms_date_basis as keyof typeof TERMS_DATE_BASIS_LABELS] : "Date de la facture"} : ${(inv as any).terms_date ?? inv.invoice_date}${(inv as any).terms_date_basis === "goods_received" && !(inv as any).goods_received_date ? " (provisoire, aucune réception)" : ""}`],
+              ...(apInvoiceDaysOverdue(inv, todayIso()) > 0 ? [["Retard", `${apInvoiceDaysOverdue(inv, todayIso())} jour(s)`] as [string, string]] : []),
               ...((inv as any).currency ? [["Devise et cours", `${(inv as any).currency} · 1 ${(inv as any).currency} = ${Number((inv as any).exchange_rate).toLocaleString("fr-FR", { maximumFractionDigits: 6 })} XOF`] as [string, string]] : []),
             ]}
             columns={(inv as any).currency
@@ -821,7 +855,7 @@ function APTransactionsContent() {
   const approvalOptions = ["all", "pending", "approved", "rejected"];
 
   const filtered = invoices.filter(inv => {
-    if (statusFilter !== "all" && inv.status !== statusFilter) return false;
+    if (statusFilter !== "all" && apEffectiveStatus(inv, todayIso()) !== statusFilter) return false;
     if (approvalFilter !== "all" && inv.approval_status !== approvalFilter) return false;
     if (search && !inv.invoice_number.toLowerCase().includes(search.toLowerCase()) && !(inv.supplier?.name || "").toLowerCase().includes(search.toLowerCase())) return false;
     return true;
@@ -941,7 +975,7 @@ function APTransactionsContent() {
                       <TableCell className="max-md:border-b-0 px-4 py-2.5 tabular-nums text-muted-foreground md:whitespace-nowrap">{inv.due_date}</TableCell>
                       <TableCell className="max-md:border-b-0 px-4 py-2.5 text-right tabular-nums font-medium">{fmt(inv.total)}</TableCell>
                       <TableCell className={cn("max-md:border-b-0 px-4 py-2.5", cn("text-right tabular-nums font-medium", outstanding === 0 ? "text-success" : "text-foreground"))}>{fmt(outstanding)}</TableCell>
-                      <TableCell className="max-md:border-b-0 px-4 py-2.5"><StatusBadge status={statusType(inv.status)} label={statusLabel(inv.status)} /></TableCell>
+                      <TableCell className="max-md:border-b-0 px-4 py-2.5"><StatusBadge status={statusType(apEffectiveStatus(inv, todayIso()))} label={statusLabel(apEffectiveStatus(inv, todayIso()))} /></TableCell>
                       <TableCell className="max-md:border-b-0 px-4 py-2.5"><StatusBadge status={approvalType(inv.approval_status)} label={approvalLabel(inv.approval_status)} /></TableCell>
                       <TableCell onClick={e => e.stopPropagation()} className="max-md:border-b-0 px-4 py-2.5">
                         <div className="flex flex-wrap items-center gap-1">
