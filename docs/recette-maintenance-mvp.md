@@ -62,4 +62,4 @@ Les cibles de performance de NFR.yaml (p95 300 ms, etc.) n'ont pas été mesuré
 
 Parcours 111 à 127 non rejoués sur une pile qui porte V350 et V351.
 
-Documentation : guide utilisateur [français](guides/guide-utilisateur-maintenance.md) et [anglais](guides/user-guide-maintenance.en.md), documentation technique [maintenance-technique.md](maintenance-technique.md).
+Documentation : guide utilisateur [français](guides/guide-utilisateur-maintenance.md) et [anglais](guides/user-guide-maintenance.en.md), documentation technique [maintenance-technique.md](maintenance-technique.md), fiche de réception métier [guides/maintenance-reception-metier.md](guides/maintenance-reception-metier.md).
