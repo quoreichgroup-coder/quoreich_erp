@@ -130,6 +130,7 @@
     "hint": "Vous pouvez ne sélectionner aucune commande : toute la prévision reste alors le besoin et le module Ventes n’est pas requis. Sinon, sélectionnez les lignes à affecter à ce site et à cette date pour la simulation.",
     "loading": "Chargement des lignes de commande…",
     "empty": "Aucune ligne de commande confirmée avec un solde à livrer pour ce produit.",
+    "salesInactive": "Le module Ventes n'est pas actif : la prévision s'utilise seule, sans commandes clients.",
     "selected": "Solde sélectionné · {{amount}}",
     "line": "Commande du {{date}} · commandé {{ordered}} · livré {{delivered}} · reste {{remaining}}",
     "calculate": "Simuler le besoin",

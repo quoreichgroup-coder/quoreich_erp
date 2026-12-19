@@ -130,6 +130,7 @@
     "hint": "You may leave all orders unchecked; the full forecast then remains as demand and Sales is not required. Otherwise, select sales lines to assign to this site and date.",
     "loading": "Loading sales order lines…",
     "empty": "No confirmed sales order lines have an outstanding quantity for this product.",
+    "salesInactive": "The Sales module is not active: the forecast is used on its own, without customer orders.",
     "selected": "Selected outstanding quantity · {{amount}}",
     "line": "Ordered on {{date}} · ordered {{ordered}} · delivered {{delivered}} · outstanding {{remaining}}",
     "calculate": "Simulate demand",

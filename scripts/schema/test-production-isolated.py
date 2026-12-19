@@ -123,7 +123,8 @@ def main():
                             ("pagination", "production-bom-pagination.sql"), ("resources", "production-resources.sql"),
                             ("routings", "production-routings.sql"), ("review-defaults", "production-bom-review-defaults.sql"),
                             ("routing-review", "production-routing-review.sql"), ("versions", "production-versions.sql"),
-                            ("forecasts", "production-forecasts.sql")):
+                            ("forecasts", "production-forecasts.sql"),
+                            ("routing-supersede", "production-routing-supersede.sql")):
         qualification = psql((ROOT / "scripts/schema/tests" / filename).read_text(encoding="utf-8"), args.database)
         log = qualification.stdout + qualification.stderr
         (out / (suite + ".log")).write_text(log, encoding="utf-8")
