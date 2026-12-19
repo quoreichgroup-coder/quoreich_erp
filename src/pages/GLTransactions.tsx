@@ -1,13 +1,15 @@
+import { GlLettering } from "@/components/GlLettering";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { appPrompt } from "@/lib/app-dialogs";
 import { Table } from "@/components/ui/table";
 import { PageHeader } from "@/components/PageHeader";
 import { useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { BulkBar, BulkButton, SelectAllHead, SelectCell, check, useBulkRun, useSelection, type Selection } from "@/components/BulkSelection";
 import { ExportMenu } from "@/components/ExportMenu";
 import { exportTable, type ExportFormat } from "@/lib/table-export";
 import { useQuery } from "@tanstack/react-query";
-import { BookOpen, Download, FileText, Loader2, RefreshCcw, RotateCcw, Search } from "lucide-react";
+import { BookOpen, Download, FileText, Link2, Loader2, RefreshCcw, RotateCcw, Search } from "lucide-react";
 import { PageShell } from "@/components/PageShell";
 import { Breadcrumb } from "@/components/Breadcrumb";
 import { GuidanceBanner } from "@/components/GuidanceBanner";
@@ -47,6 +49,7 @@ const tabs = [
   { id: "auto", label: "Livres auxiliaires", icon: RefreshCcw },
   { id: "manual", label: "Écritures manuelles", icon: FileText },
   { id: "reversal", label: "Contre-passations", icon: RotateCcw },
+  { id: "lettering", label: "Lettrage", icon: Link2 },
 ] as const;
 
 const fmt = (n: number) => n.toLocaleString("fr-FR", { maximumFractionDigits: 2 });
@@ -154,7 +157,10 @@ export default function GLTransactions() {
   const currency = useTenantCurrency();
   const { data: settings } = useGlDocumentSettings();
   const { data: journals = [] } = useAccountingJournals();
-  const [activeTab, setActiveTab] = useState<(typeof tabs)[number]["id"]>("auto");
+  const [params, setParams] = useSearchParams();
+  const asked = params.get("tab");
+  const activeTab: (typeof tabs)[number]["id"] = tabs.some((t) => t.id === asked) ? (asked as (typeof tabs)[number]["id"]) : "auto";
+  const setActiveTab = (id: string) => setParams((p) => { const n = new URLSearchParams(p); n.set("tab", id); return n; }, { replace: true });
   const [search, setSearch] = useState("");
   const [journal, setJournal] = useState("");
   const [period, setPeriod] = useState("");
@@ -194,10 +200,12 @@ export default function GLTransactions() {
               <TabsTrigger value={t.id} key={t.id}
                 className={cn("flex items-center gap-1.5 px-3 py-2 text-xs font-medium border-b-2 transition-colors",
                   activeTab === t.id ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground")}>
-                <t.icon className="w-3.5 h-3.5" />{t.label} <span className="text-muted-foreground">({counts[t.id] ?? 0})</span>
+                <t.icon className="w-3.5 h-3.5" />{t.label} {t.id !== "lettering" && <span className="text-muted-foreground">({counts[t.id] ?? 0})</span>}
               </TabsTrigger>
             ))}
-          </TabsList><TabsContent value={activeTab} className="space-y-3">
+          </TabsList>
+          <TabsContent value="lettering" className="mt-3">{activeTab === "lettering" && <GlLettering />}</TabsContent>
+          {activeTab !== "lettering" && <TabsContent value={activeTab} className="space-y-3">
           <div className="flex flex-wrap items-center gap-2 mt-3">
             <div className="relative">
               <Search className="w-3.5 h-3.5 absolute left-2 top-2 text-muted-foreground" />
@@ -268,7 +276,7 @@ export default function GLTransactions() {
             </Table>
           </div>
           <p className="text-[11px] text-muted-foreground mt-2">Écritures récurrentes : non disponibles à ce jour (aucun modèle n'est géré par la base).</p>
-        </TabsContent></Tabs>
+        </TabsContent>}</Tabs>
       )}
       <EntryDialog entry={selected} onClose={() => setSelected(null)} />
     </PageShell>

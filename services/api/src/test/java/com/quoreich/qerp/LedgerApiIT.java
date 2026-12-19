@@ -131,6 +131,43 @@ class LedgerApiIT {
   }
 
   @Test
+  @DisplayName("lettrage : comptes lettrables, proposition, lettrage complet, délettrage motivé")
+  void lettrage() throws Exception {
+    String fournisseurs = compte("401"), banque = compte("521"), achats = compte("601");
+    String jour = java.time.LocalDate.now().toString();
+    String facture = envoyer("/api/v1/gl/journal-entries", "{\"entry_number\":\"OD-LET-API-1\",\"entry_date\":\"" + jour
+        + "\",\"status\":\"posted\",\"lines\":[{\"account_id\":\"" + achats + "\",\"debit\":377.77,\"credit\":0},"
+        + "{\"account_id\":\"" + fournisseurs + "\",\"debit\":0,\"credit\":377.77}]}", 201).get("id").asString();
+    String reglement = envoyer("/api/v1/gl/journal-entries", "{\"entry_number\":\"OD-LET-API-2\",\"entry_date\":\"" + jour
+        + "\",\"status\":\"posted\",\"lines\":[{\"account_id\":\"" + fournisseurs + "\",\"debit\":377.77,\"credit\":0},"
+        + "{\"account_id\":\"" + banque + "\",\"debit\":0,\"credit\":377.77}]}", 201).get("id").asString();
+
+    JsonNode comptes = lire("/api/v1/gl/lettering/accounts");
+    assertThat(comptes.findValuesAsString("code")).contains("401").doesNotContain("521");
+    JsonNode propositions = lire("/api/v1/gl/lettering/proposals?accountId=" + fournisseurs);
+    assertThat(propositions.findValues("amount").stream().map(JsonNode::asDouble)).contains(377.77);
+
+    java.util.List<String> lignes = new java.util.ArrayList<>();
+    for (JsonNode l : lire("/api/v1/gl/lettering/open-items?accountId=" + fournisseurs)) {
+      String e = l.get("entry_id").asString();
+      if (e.equals(facture) || e.equals(reglement)) lignes.add("\"" + l.get("line_id").asString() + "\"");
+    }
+    assertThat(lignes).hasSize(2);
+    JsonNode groupe = envoyer("/api/v1/gl/letterings", "{\"line_ids\":" + lignes + "}", 200);
+    assertThat(groupe.get("kind").asString()).isEqualTo("full");
+    assertThat(lire("/api/v1/gl/letterings?accountId=" + fournisseurs).findValuesAsString("id")).contains(groupe.get("id").asString());
+
+    envoyer("/api/v1/gl/letterings/" + groupe.get("id").asString() + "/cancel", "{\"reason\":\" \"}", 422);
+    JsonNode annule = envoyer("/api/v1/gl/letterings/" + groupe.get("id").asString() + "/cancel", "{\"reason\":\"test API\"}", 200);
+    assertThat(annule.get("end_reason").asString()).isEqualTo("cancelled");
+  }
+
+  private JsonNode lire(String path) throws Exception {
+    return json.readTree(mvc.perform(MockMvcRequestBuilders.get(path).with(as(ADMIN))).andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString());
+  }
+
+  @Test
   @DisplayName("reprise des soldes d'ouverture : routes branchées, règle de date rendue en 422 avec son code")
   void repriseDesSoldes() throws Exception {
     JsonNode liste = mvc.perform(MockMvcRequestBuilders.get("/api/v1/gl/opening-imports").with(as(ADMIN)))

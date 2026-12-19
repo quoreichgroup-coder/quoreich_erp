@@ -191,6 +191,45 @@ public class LedgerController {
     return sql.call("gl_transfer_origins", args("_entry_id", id));
   }
 
+  // ─── V363 : lettrage manuel, partiel et délettrage ───
+
+  @GetMapping("/lettering/accounts")
+  @Operation(operationId = "listGlLetterableAccounts", summary = "Comptes lettrables de la société")
+  public JsonNode letterableAccounts() {
+    return sql.list("SELECT * FROM public.gl_letterable_accounts()");
+  }
+
+  @GetMapping("/lettering/open-items")
+  @Operation(operationId = "listGlOpenItems", summary = "Lignes non soldées d'un compte à une date, avec leur lettrage partiel")
+  public JsonNode openItems(@RequestParam UUID accountId, @RequestParam(required = false) java.time.LocalDate asOf) {
+    return sql.list("SELECT * FROM public.gl_open_items(?, COALESCE(?::date, current_date))", accountId, asOf);
+  }
+
+  @GetMapping("/lettering/proposals")
+  @Operation(operationId = "listGlLetteringProposals", summary = "Propositions de lettrage : débit et crédit de même montant")
+  public JsonNode letteringProposals(@RequestParam UUID accountId) {
+    return sql.list("SELECT * FROM public.gl_lettering_proposals(?)", accountId);
+  }
+
+  @GetMapping("/letterings")
+  @Operation(operationId = "listGlLetterings", summary = "Historique des lettrages d'un compte")
+  public JsonNode letterings(@RequestParam UUID accountId) {
+    return sql.list("SELECT * FROM public.gl_letterings WHERE account_id = ? ORDER BY created_at DESC", accountId);
+  }
+
+  @PostMapping("/letterings")
+  @Operation(operationId = "letterGlLines", summary = "Lettrer des lignes : complet si débit = crédit, sinon partiel")
+  public JsonNode letter(@RequestBody Map<String, Object> body) {
+    Object ids = body.get("line_ids");
+    return sql.call("letter_gl_lines", args("_line_ids", ids, "_note", body.get("note")));
+  }
+
+  @PostMapping("/letterings/{id}/cancel")
+  @Operation(operationId = "unletterGl", summary = "Délettrer un groupe, avec motif ; l'historique est conservé")
+  public JsonNode unletter(@PathVariable UUID id, @RequestBody Map<String, Object> body) {
+    return sql.call("unletter_gl", args("_lettering_id", id, "_reason", body.get("reason")));
+  }
+
   // ─── V362 : reprise des soldes d'ouverture ───
 
   @GetMapping("/opening-imports")

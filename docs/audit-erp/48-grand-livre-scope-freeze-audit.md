@@ -155,7 +155,7 @@ Plage de migrations demandée : **V360–V369** (jumeaux à partir de `202612211
   saisie manuelle. G-04 sorti du lot (D9). **Réalisé, voir §9.**
 - Lot GL-2 (P0) : G-02 approbation et SoD des écritures manuelles (droit catalogue, paramètre société). **Réalisé, voir §10.**
 - Lot GL-3 (P0) : G-06 import d'écritures / soldes d'ouverture sur le modèle de l'import du plan. **Réalisé, voir §11.**
-- Lot GL-4 (P0) : G-05 lettrage manuel / partiel / délettrage tracé.
+- Lot GL-4 (P0) : G-05 lettrage manuel / partiel / délettrage tracé. **Réalisé, voir §12.**
 - Lot GL-5 (P0) : G-09 cockpit de clôture mensuelle sur les contrôles existants ; G-08 selon D2.
 - Lot GL-6 (P0/P1) : G-07 abonnements et extourne ; G-10 journaux paramétrables ; G-11 statut de lot.
 - Lot GL-7 (P0) : G-12 forage et exports des états ; G-14 traduction des 7 écrans GL.
@@ -225,3 +225,27 @@ Lien Achats : la reprise des dettes fournisseurs (V330) suppose le 401 repris ic
 devient vérifiable après la reprise.
 Non fait dans ce lot : reprise des écritures détaillées de l'exercice en cours (historique pièce par pièce) ; à ouvrir
 si le propriétaire le demande.
+
+## 12. Lot GL-4 réalisé (19/12/2026, même branche, non poussée)
+
+Migration **V363** `grand_livre_lettrage_manuel_partiel_et_delettrage` + jumelle `20261222130000_…` (non déployée).
+Décision D5 appliquée par défaut, élargie : **tout compte lettrable**, pas seulement 401 et comptes d'attente.
+Un compte est lettrable s'il porte l'attribut « Lettrable » ou un rôle de comptabilisation à postes ouverts
+(clients, fournisseurs, avances, FNP, notes de frais, salaires) : c'est la règle de V165, réutilisée.
+
+| Élément | Choix | Réutilisé |
+|---|---|---|
+| Lettrage | `letter_gl_lines(lignes, note)` (droit `accounting.lettering`, admin et comptable) : un seul compte, écritures comptabilisées de la société, au moins un débit et un crédit ; **complet** si débit = crédit (code majuscule), sinon **partiel** (code minuscule, reste = débit − crédit) ; un groupe partiel n'entre dans un nouveau groupe qu'en entier, il est alors « repris » | `journal_lines.lettering_code`, suite de codes `ar_lettering_counters` / `lettering_code_of` (V49), convention Sage |
+| Délettrage | `unletter_gl(groupe, motif)` : motif obligatoire, auteur et date gardés, lignes rouvertes | — |
+| Historique | `gl_letterings` (date de lettrage = dernière ligne, date et cause de fin) + `gl_lettering_lines` (composition), jamais supprimés | — |
+| Situation à date | `gl_open_items(compte, date)` : lignes non soldées à la date, avec leur groupe partiel et son reste (T15) ; tient compte du lettrage automatique client (V49) depuis sa date | — |
+| Automatisation | `gl_lettering_proposals(compte)` : débit et crédit non lettrés de même montant, les plus anciens d'abord ; « Lettrer toutes les propositions » | — |
+| Protection | lignes : seul le code change, par la base (V49 / V165, QG040) ; groupes en lecture seule | gardes existantes |
+
+Erreurs : QG045. Écran : Grand livre → Transactions → onglet « Lettrage » (`GlLettering`, `?tab=lettering`).
+API : `GET /api/v1/gl/lettering/accounts|open-items|proposals`, `GET/POST /api/v1/gl/letterings`, `POST …/{id}/cancel`.
+Preuves : `LettrageManuelIT` (5 : partiel puis complet avec situation exacte au 15/01, 31/01 et 28/02 ; délettrage
+motivé et tracé ; contrôles ligne, sens, groupe partiel, compte non lettrable, écriture directe refusée ;
+propositions ; lecteur refusé) ; `LedgerApiIT.lettrage` ; Vitest `gl-lettering` (4) et `GlLettering` (4).
+Limite connue : les écritures ne portent pas leur tiers ; les propositions rapprochent des montants, le comptable
+vérifie le tiers avant de lettrer. Le délettrage d'un lettrage automatique client reste piloté par la facture (V49).
