@@ -663,7 +663,9 @@
     "structure_info": "Structure {{code}} ({{mask}})",
     "hors_structure_info": "Location outside any structure: free code, not checked.",
     "niveaux": "Levels: {{levels}}",
-    "niveau_atteint": " — level {{name}}"
+    "niveau_atteint": " — level {{name}}",
+    "parent_deduit": "The superior location is derived from the code.",
+    "code_hors_masque": "The code must follow the mask {{mask}} and end at a level ({{levels}})."
   },
   "reporting": {
     "aucun_ordre": "No order.",

@@ -663,7 +663,9 @@
     "structure_info": "Structure {{code}} ({{mask}})",
     "hors_structure_info": "Poste hors structure : code libre, non contrôlé.",
     "niveaux": "Niveaux : {{levels}}",
-    "niveau_atteint": " — niveau {{name}}"
+    "niveau_atteint": " — niveau {{name}}",
+    "parent_deduit": "Le poste supérieur est déduit du code.",
+    "code_hors_masque": "Le code doit respecter le masque {{mask}} et finir à un niveau ({{levels}})."
   },
   "reporting": {
     "aucun_ordre": "Aucun ordre.",

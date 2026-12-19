@@ -286,7 +286,7 @@ function LocationDialog({ setup, location, busy, onClose, onSubmit }: {
   const expectedParent = structure ? parentCode(structure.edit_mask, structure.level_ends, code) : null;
   const derivedParent = expectedParent ? setup.locations.find((l) => l.code.toUpperCase() === expectedParent) : undefined;
   const codeProblem = structure && code.trim() && !level
-    ? `Le code doit respecter le masque ${structure.edit_mask} et finir à un niveau (${levelsSummary(structure)}).`
+    ? tr("maintenance:master_data.code_hors_masque", { mask: structure.edit_mask, levels: levelsSummary(structure) })
     : expectedParent && !derivedParent ? `Poste supérieur ${expectedParent} absent : créez-le d'abord.` : "";
   const parentValue = structure ? derivedParent?.id ?? "" : parent;
   return <Dialog open onOpenChange={(open) => !open && onClose()}>
@@ -310,7 +310,7 @@ function LocationDialog({ setup, location, busy, onClose, onSubmit }: {
         <FieldSelect id="eam-location-parent" label={tr("maintenance:master_data.emplacement_parent")} value={parentValue} onChange={setParent} placeholder="—"
           disabled={Boolean(structure)}
           options={setup.locations.filter((l) => l.id !== location?.id).map((l) => ({ value: l.id, label: `${l.code} — ${l.name}` }))} />
-        {structure && <p className="text-xs text-muted-foreground">Le poste supérieur est déduit du code.</p>}
+        {structure && <p className="text-xs text-muted-foreground">{tr("maintenance:master_data.parent_deduit")}</p>}
         <div className="flex items-center gap-2"><Switch id="eam-location-active" checked={active} onCheckedChange={setActive} />
           <Label htmlFor="eam-location-active">{tr("maintenance:master_data.actif")}</Label></div>
       </div>
