@@ -156,7 +156,7 @@ Plage de migrations demandée : **V360–V369** (jumeaux à partir de `202612211
 - Lot GL-2 (P0) : G-02 approbation et SoD des écritures manuelles (droit catalogue, paramètre société). **Réalisé, voir §10.**
 - Lot GL-3 (P0) : G-06 import d'écritures / soldes d'ouverture sur le modèle de l'import du plan. **Réalisé, voir §11.**
 - Lot GL-4 (P0) : G-05 lettrage manuel / partiel / délettrage tracé. **Réalisé, voir §12.**
-- Lot GL-5 (P0) : G-09 cockpit de clôture mensuelle sur les contrôles existants ; G-08 selon D2.
+- Lot GL-5 (P0) : G-09 cockpit de clôture mensuelle sur les contrôles existants ; G-08 selon D2. Réalisé, voir §13.
 - Lot GL-6 (P0/P1) : G-07 abonnements et extourne ; G-10 journaux paramétrables ; G-11 statut de lot.
 - Lot GL-7 (P0) : G-12 forage et exports des états ; G-14 traduction des 7 écrans GL.
 - G-13 (TVA) : selon D6.
@@ -249,3 +249,32 @@ motivé et tracé ; contrôles ligne, sens, groupe partiel, compte non lettrable
 propositions ; lecteur refusé) ; `LedgerApiIT.lettrage` ; Vitest `gl-lettering` (4) et `GlLettering` (4).
 Limite connue : les écritures ne portent pas leur tiers ; les propositions rapprochent des montants, le comptable
 vérifie le tiers avant de lettrer. Le délettrage d'un lettrage automatique client reste piloté par la facture (V49).
+
+## 13. Lot GL-5 réalisé (19/12/2026, même branche, non poussée)
+
+Migration **V364** `grand_livre_cockpit_de_cloture_mensuelle` + jumelle `20261222140000_…` (non déployée).
+
+**Décision D2 appliquée par défaut** : aucun nouveau statut de période, pas de période 13. « Future saisissable »
+existe déjà (période ouverte d'un exercice ouvert), « définitivement fermée » = exercice clôturé (V33, irréversible),
+et l'ordre de clôture (auxiliaires puis grand livre, V33) joue le rôle de la fermeture souple : un module auxiliaire
+clôturé n'accepte plus rien pendant que le grand livre reste ouvert aux régularisations. Les écritures d'inventaire
+se datent du dernier jour de l'exercice. Ajouter des statuts aurait touché `assert_fiscal_period_open`, appelé par
+tous les modules (Protected Core), sans besoin démontré ; le propriétaire peut rouvrir D2.
+
+| Élément | Choix | Réutilisé |
+|---|---|---|
+| Contrôles | `gl_close_checklist(période)` (SECURITY INVOKER) : 7 contrôles calculés, jamais cochés — modules auxiliaires clôturés, passages au grand livre faits, aucun brouillon ni écriture à approuver, anomalies examinées, intégrité, concordance des auxiliaires à la fin du mois, balance de la période | V33, V162, V361, `gl_control_findings` (V106/V121), `gl_integrity_checks` (V120), `gl_subledger_reconciliation` (V162) |
+| Blocage | déclencheur `trg_gl_period_close_gate` sur `period_locks` quand la période GL passe à « clôturée » : refus QG046 sur un contrôle bloquant (anomalie critique, intégrité en échec, balance déséquilibrée) ; exception non critique (avertissement, concordance) à justifier avant | `close_gl_period` et `set_period_status` inchangés |
+| Justification | `justify_gl_close_warnings(période, texte)` (droit `periods.close`, texte obligatoire) : photographie les contrôles ; une justification sert à **une** clôture (une réouverture en demande une nouvelle) | — |
+| Preuve | `gl_close_evidence` (lecture seule) : photographie des contrôles à chaque clôture, avec la justification utilisée, l'auteur et l'heure | — |
+| Paramètre | `gl_control_settings.close_checklist_blocking` (défaut vrai, droit `accounting.controls`) : décoché, la clôture passe mais garde sa photographie ; brouillons, passages en attente et ordre de clôture restent bloquants | V106 |
+
+Erreurs : QG046. Écran : Grand livre → Contrôle → onglet « Clôture mensuelle » (`GlCloseCockpit`, `?tab=close`) ;
+paramètre dans Grand livre → Paramètres → Contrôles. API : `GET /api/v1/gl/close/checklist?period=`,
+`GET /api/v1/gl/close/evidence?period=`, `POST /api/v1/gl/close/justifications` ; la clôture reste
+`POST /api/v1/fiscal-calendar/period-status`. Preuves : `ClotureMensuelleIT` (5 : période propre clôturée avec preuve ;
+exception refusée sans justification, justification vide refusée, justification consommée par une clôture ;
+brouillon bloquant ; paramètre désactivé ; lecteur refusé) ; `LedgerApiIT.cockpitDeCloture` ; Vitest `gl-close` (4) et
+`GlCloseCockpit` (4). Limite : pas de liste de tâches manuelles avec dépendances (§18 « tâches dépendantes ») :
+les contrôles automatiques et l'ordre de clôture couvrent les dépendances vérifiables ; une liste de tâches libres
+serait de la saisie manuelle sans contrôle (Minimum Manual Entry), à décider par le propriétaire.

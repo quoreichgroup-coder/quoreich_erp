@@ -38,7 +38,7 @@ public class LedgerController {
   static final Set<String> ACCOUNT = Set.of("code", "name", "account_type", "parent_id", "is_active", "is_header", "normal_balance", "posting_mode",
       "reconcilable", "analytic_policy", "default_tax_code_id", "currency_mode", "custom_attributes", "chart_id");
   static final Set<String> CONTROL_SETTINGS = Set.of("large_entry_threshold", "duplicate_window_days", "backdating_days", "subledger_tolerance",
-      "disabled_checks", "manual_approval", "manual_approval_threshold", "updated_at");
+      "disabled_checks", "manual_approval", "manual_approval_threshold", "close_checklist_blocking", "updated_at");
   static final Set<String> DOCUMENT_SETTINGS = Set.of("show_signatures", "entry_signatures", "report_signatures", "report_note", "updated_at");
   static final Set<String> ATTRIBUTE = Set.of("key", "label", "data_type", "options", "required", "is_active", "sort_order");
   private static final ObjectMapper JSON = new ObjectMapper();
@@ -228,6 +228,26 @@ public class LedgerController {
   @Operation(operationId = "unletterGl", summary = "Délettrer un groupe, avec motif ; l'historique est conservé")
   public JsonNode unletter(@PathVariable UUID id, @RequestBody Map<String, Object> body) {
     return sql.call("unletter_gl", args("_lettering_id", id, "_reason", body.get("reason")));
+  }
+
+  // ─── V364 : cockpit de clôture mensuelle ───
+
+  @GetMapping("/close/checklist")
+  @Operation(operationId = "getGlCloseChecklist", summary = "Contrôles de clôture d'une période (AAAA-MM), calculés par la base")
+  public JsonNode closeChecklist(@RequestParam String period) {
+    return sql.list("SELECT * FROM public.gl_close_checklist(?) ORDER BY seq", period);
+  }
+
+  @GetMapping("/close/evidence")
+  @Operation(operationId = "listGlCloseEvidence", summary = "Justifications et photographies de clôture d'une période")
+  public JsonNode closeEvidence(@RequestParam String period) {
+    return sql.list("SELECT e.* FROM public.gl_close_evidence e WHERE e.period = ? ORDER BY e.created_at DESC", period);
+  }
+
+  @PostMapping("/close/justifications")
+  @Operation(operationId = "justifyGlCloseWarnings", summary = "Justifier les exceptions non critiques avant la clôture")
+  public JsonNode justifyClose(@RequestBody Map<String, Object> body) {
+    return sql.call("justify_gl_close_warnings", args("_period", body.get("period"), "_justification", body.get("justification")));
   }
 
   // ─── V362 : reprise des soldes d'ouverture ───

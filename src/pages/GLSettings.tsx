@@ -78,6 +78,12 @@ function ControlsSettings() {
         )}
         <p className="text-[11px] text-muted-foreground">L'auteur soumet ; un titulaire du droit « accounting.approve_entry » autre que lui approuve (l'écriture est alors comptabilisée) ou rejette avec un motif.</p>
       </fieldset>
+      <fieldset className="space-y-2 border-t border-border pt-3" data-testid="gl-close-blocking">
+        <legend className="text-xs font-medium">Clôture mensuelle</legend>
+        <label className="flex items-center gap-2 text-xs"><input id="ctl-close-blocking" type="checkbox" disabled={!can} checked={f.close_checklist_blocking}
+          onChange={(e) => setF({ ...f, close_checklist_blocking: e.target.checked })} /> Une anomalie critique bloque la clôture ; les exceptions non critiques doivent être justifiées</label>
+        <p className="text-[11px] text-muted-foreground">Décoché : la clôture passe et garde quand même la photographie des contrôles. Les brouillons, les passages au grand livre en attente et l'ordre de clôture restent bloquants.</p>
+      </fieldset>
       <fieldset className="space-y-1">
         <legend className="text-xs font-medium mb-1">Contrôles actifs</legend>
         <div className="grid sm:grid-cols-2 gap-1">

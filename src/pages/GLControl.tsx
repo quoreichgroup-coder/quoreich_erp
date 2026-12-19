@@ -2,7 +2,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Table } from "@/components/ui/table";
 import { PageHeader } from "@/components/PageHeader";
 import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { PageShell } from "@/components/PageShell";
 import { Breadcrumb } from "@/components/Breadcrumb";
 import { GuidanceBanner } from "@/components/GuidanceBanner";
@@ -13,7 +13,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { AlertTriangle, Calculator, CheckCircle, Clock, Eye, Loader2, Plus, Scale, Settings2, ShieldCheck, Trash2 } from "lucide-react";
+import { AlertTriangle, Calculator, CheckCircle, Clock, Eye, Loader2, Lock, Plus, Scale, Settings2, ShieldCheck, Trash2 } from "lucide-react";
+import { GlCloseCockpit } from "@/components/GlCloseCockpit";
 import { cn } from "@/lib/utils";
 import { useGLPeriods } from "@/hooks/use-gl-data";
 import { useGlAccountOptions } from "@/hooks/use-accounting-setup";
@@ -37,6 +38,7 @@ const tabs = [
   { id: "reconciliation", label: "Concordance des livres", icon: Scale },
   { id: "integrity", label: "Intégrité", icon: ShieldCheck },
   { id: "audit", label: "Piste d'audit", icon: Eye },
+  { id: "close", label: "Clôture mensuelle", icon: Lock },
   { id: "periods", label: "Périodes", icon: Clock },
   { id: "simulation", label: "Simulateur d'écriture", icon: Calculator },
 ] as const;
@@ -301,7 +303,9 @@ function Simulateur() {
 }
 
 export default function GLControl() {
-  const [activeTab, setActiveTab] = useState<(typeof tabs)[number]["id"]>("anomalies");
+  const [params] = useSearchParams();
+  const initial = tabs.find((t) => t.id === params.get("tab"))?.id ?? "anomalies";
+  const [activeTab, setActiveTab] = useState<(typeof tabs)[number]["id"]>(initial);
   const { data: access } = useMyAccess();
   const canReview = (access?.permissions ?? []).includes("accounting.controls");
   const findings = useGlFindings(yearStart(), today());
@@ -346,6 +350,7 @@ export default function GLControl() {
       <TabsContent value="reconciliation">{activeTab === "reconciliation" && <Concordance />}</TabsContent>
       <TabsContent value="integrity">{activeTab === "integrity" && <Integrite />}</TabsContent>
       <TabsContent value="audit">{activeTab === "audit" && <PisteAudit />}</TabsContent>
+      <TabsContent value="close">{activeTab === "close" && <GlCloseCockpit />}</TabsContent>
       <TabsContent value="periods">{activeTab === "periods" && <Periodes />}</TabsContent>
       <TabsContent value="simulation">{activeTab === "simulation" && <Simulateur />}</TabsContent>
       <p className="text-[11px] text-muted-foreground flex items-center gap-1"><CheckCircle className="w-3 h-3" /> Contrôles calculés par la base sur les données de la société ; un écart se justifie, il ne se corrige pas en silence.</p>

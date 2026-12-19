@@ -162,6 +162,18 @@ class LedgerApiIT {
     assertThat(annule.get("end_reason").asString()).isEqualTo("cancelled");
   }
 
+  @Test
+  @DisplayName("cockpit de clôture : contrôles calculés, justification obligatoire, preuves lisibles")
+  void cockpitDeCloture() throws Exception {
+    String periode = java.time.LocalDate.now().toString().substring(0, 7);
+    JsonNode controles = lire("/api/v1/gl/close/checklist?period=" + periode);
+    assertThat(controles.findValuesAsString("code")).contains("SUBLEDGERS", "GL_TRANSFER", "DRAFTS", "ANOMALIES", "INTEGRITY", "RECONCILIATION", "BALANCE");
+    envoyer("/api/v1/gl/close/justifications", "{\"period\":\"" + periode + "\",\"justification\":\" \"}", 422);
+    JsonNode preuve = envoyer("/api/v1/gl/close/justifications", "{\"period\":\"" + periode + "\",\"justification\":\"test API\"}", 200);
+    assertThat(preuve.get("kind").asString()).isEqualTo("justification");
+    assertThat(lire("/api/v1/gl/close/evidence?period=" + periode).findValuesAsString("id")).contains(preuve.get("id").asString());
+  }
+
   private JsonNode lire(String path) throws Exception {
     return json.readTree(mvc.perform(MockMvcRequestBuilders.get(path).with(as(ADMIN))).andExpect(status().isOk())
         .andReturn().getResponse().getContentAsString());
