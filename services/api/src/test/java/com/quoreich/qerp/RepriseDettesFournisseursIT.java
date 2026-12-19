@@ -214,6 +214,73 @@ class RepriseDettesFournisseursIT {
   }
 
   @Test
+  @DisplayName("V334 : chaque contrôle par ligne garde son message et sa priorité, dans l'ordre du fichier")
+  void messagesParLigne() throws Exception {
+    LocalDate cutoff = LocalDate.now().minusDays(2);
+    String f = UUID.randomUUID().toString(), n = f.substring(0, 6);
+    owner("INSERT INTO suppliers (id, tenant_id, name) VALUES ('" + f + "', '" + A + "', 'Msg " + n + "'),"
+        + " (gen_random_uuid(), '" + A + "', 'Double " + n + "'), (gen_random_uuid(), '" + A + "', 'double " + n + "');"
+        + "INSERT INTO ap_invoices (tenant_id, invoice_number, supplier_id, invoice_date, due_date, subtotal, tax_amount, status,"
+        + " approval_status, created_by) VALUES ('" + A + "', 'M-" + n + "-EX', '" + f + "', CURRENT_DATE, CURRENT_DATE, 10, 0,"
+        + " 'draft', 'draft', '" + ADMIN + "')");
+    String m = "Msg " + n;
+    JsonNode prealable = send(ADMIN, "/api/v1/ap/opening-batches", Map.of("cutoff_date", cutoff.toString(),
+        "rows", List.of(ligne(1, m, "M-" + n + "-R", cutoff.minusDays(3), cutoff, "100"))), status().isOk());
+    assertThat(prealable.get("created").asInt()).isEqualTo(1);
+
+    Map<String, Object> dateInvalide = new java.util.HashMap<>(ligne(2, m, "M-" + n + "-2", cutoff, cutoff, "10"));
+    dateInvalide.put("invoice_date", "2026-02-30");
+    Map<String, Object> origine = new java.util.HashMap<>(ligne(8, m, "M-" + n + "-8", cutoff, cutoff, "10"));
+    origine.put("original_total", "5");
+    List<Map<String, Object>> fichier = List.of(dateInvalide,
+        ligne(3, m, "M-" + n + "-3", cutoff, cutoff, "abc"),
+        ligne(4, m, " ", cutoff, cutoff, "10"),
+        ligne(5, "Absent " + n, "M-" + n + "-5", cutoff, cutoff, "10"),
+        ligne(6, "Double " + n, "M-" + n + "-6", cutoff, cutoff, "10"),
+        ligne(7, m, "M-" + n + "-7", cutoff, cutoff, "-5"),
+        origine,
+        ligne(9, m, "M-" + n + "-9", cutoff.plusDays(1), cutoff.plusDays(1), "10"),
+        ligne(10, m, "M-" + n + "-10", cutoff, cutoff.minusDays(1), "10"),
+        ligne(11, m, "M-" + n + "-11", cutoff, cutoff, "10"),
+        ligne(12, m, "m-" + n + "-11", cutoff, cutoff, "10"),
+        ligne(13, m, "M-" + n + "-EX", cutoff, cutoff, "10"),
+        ligne(14, m, "M-" + n + "-R", cutoff, cutoff, "200"),
+        ligne(15, m, "M-" + n + "-R", cutoff, cutoff, "100"));
+    JsonNode r = send(ADMIN, "/api/v1/ap/opening-batches", Map.of("cutoff_date", cutoff.toString(), "rows", fichier), status().isOk());
+    assertThat(r.get("ok").asBoolean()).isFalse();
+    List<String> attendus = List.of(
+        "2:Date « 2026-02-30 » illisible",
+        "3:Montant « abc » illisible",
+        "4:Fournisseur, n° de facture, date et reste dû sont obligatoires",
+        "5:Fournisseur « Absent " + n + " » inconnu dans la société",
+        "6:Fournisseur « Double " + n + " » ambigu (2 fiches)",
+        "7:Le reste dû doit être positif",
+        "8:Le montant d'origine est inférieur au reste dû",
+        "9:après la date de reprise",
+        "10:Échéance antérieure à la date de facture",
+        "12:Facture « m-" + n + "-11 » en double dans le fichier",
+        "13:Facture « M-" + n + "-EX » déjà saisie dans l'ERP (hors reprise)",
+        "14:Facture « M-" + n + "-R » déjà reprise pour 100",
+        "15:Facture « M-" + n + "-R » en double dans le fichier");
+    assertThat(r.get("anomalies")).hasSize(attendus.size());
+    for (int i = 0; i < attendus.size(); i++) {
+      String[] e = attendus.get(i).split(":", 2);
+      JsonNode a = r.get("anomalies").get(i);
+      assertThat(a.get("line").asInt()).isEqualTo(Integer.parseInt(e[0]));
+      assertThat(a.get("message").asString()).contains(e[1]);
+    }
+    assertThat(PostgresFixture.countAsAdmin(DATABASE, "SELECT count(*) FROM ap_invoices WHERE invoice_number = 'M-" + n + "-11'"))
+        .as("tout ou rien").isZero();
+
+    // V336 : au plus 2 000 lignes par fichier (délai d'une requête dans le nuage) ; un fichier plus grand se découpe.
+    List<Map<String, Object>> grand = new java.util.ArrayList<>();
+    for (int i = 0; i <= 2000; i++) grand.add(ligne(i + 2, m, "G-" + n + "-" + i, cutoff, cutoff, "1"));
+    JsonNode trop = send(ADMIN, "/api/v1/ap/opening-batches", Map.of("cutoff_date", cutoff.toString(), "rows", grand),
+        status().isUnprocessableEntity());
+    assertThat(trop.get("error").asString()).contains("Au plus 2 000 lignes");
+  }
+
+  @Test
   @DisplayName("le rattachement à un lot est refusé hors de la reprise")
   void rattachementReserve() throws Exception {
     String f = UUID.randomUUID().toString(), n = f.substring(0, 6);

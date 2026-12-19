@@ -9,6 +9,7 @@ import { useMaintenanceSetup } from "@/hooks/use-maintenance";
 import type { MaintenanceSetup } from "@/lib/maintenance";
 import { formatDate as formatLocaleDate, formatDateTime, formatNumber } from "@/lib/locale-format";
 
+import { tr } from "@/i18n";
 /** Cadre commun des pages Maintenance : fil d'Ariane, bandeau « en développement », société et paramétrage chargés. */
 export function MaintenancePage({ title, description, children, actions }: {
   title: string; description: string; actions?: ReactNode;
@@ -17,13 +18,13 @@ export function MaintenancePage({ title, description, children, actions }: {
   const tenant = useTenantId();
   const setup = useMaintenanceSetup(tenant.data);
   return <PageShell>
-    <Breadcrumb items={[{ label: "Stocks" }, { label: "Maintenance", href: "/maintenance" }, { label: title }]} />
+    <Breadcrumb items={[{ label: tr("maintenance:messages.stocks") }, { label: tr("maintenance:messages.maintenance"), href: "/maintenance" }, { label: title }]} />
     <GuidanceBanner title={title} description={description} />
     <PageHeader title={title} actions={<div className="flex items-center gap-2">
-      <Badge variant="outline">En développement</Badge>{actions}
+      <Badge variant="outline">{tr("maintenance:common.en_developpement")}</Badge>{actions}
     </div>} />
     {tenant.isPending || setup.isPending
-      ? <p className="text-sm text-muted-foreground">Chargement…</p>
+      ? <p className="text-sm text-muted-foreground">{tr("maintenance:common.chargement")}</p>
       : setup.error
         ? <p role="alert" className="text-sm text-destructive">{setup.error.message}</p>
         : setup.data && tenant.data ? children({ tenantId: tenant.data, setup: setup.data }) : null}

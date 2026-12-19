@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { apOpeningDateOrder, apOpeningFileIssues, apOpeningRows, apOpeningSummary, detectAPOpeningColumns, missingAPOpeningColumns, openingGap } from "@/lib/ap-opening";
+import { AP_OPENING_MAX_ROWS, apOpeningDateOrder, apOpeningFileIssues, apOpeningRows, apOpeningSummary, detectAPOpeningColumns, missingAPOpeningColumns, openingGap } from "@/lib/ap-opening";
 
 describe("reprise des dettes fournisseurs : lecture du fichier", () => {
   it("reconnaît les en-têtes du modèle, de Sage et de SAP, quel que soit l'ordre", () => {
@@ -56,6 +56,16 @@ describe("reprise des dettes fournisseurs : lecture du fichier", () => {
     expect(issues).toHaveLength(2);
     expect(issues[0]).toMatch(/^Ligne 2 : montant « 150,000 » ambigu/);
     expect(apOpeningRows(recs, m).map((r) => r.amount)).toEqual(["150,000", "1.500", 150000.5]);
+  });
+
+  it("refuse avant envoi un fichier de plus de 2 000 factures, sans compter les lignes vides", () => {
+    const m = detectAPOpeningColumns(["Fournisseur", "N° facture", "Date facture", "Échéance", "Reste dû"]);
+    const ligne = (i: number) => ({ "Fournisseur": "SOGEA", "N° facture": `F-${i}`, "Date facture": "2026-10-15", "Échéance": "2026-11-14", "Reste dû": "1000" });
+    const vide = { "Fournisseur": "", "N° facture": "", "Date facture": "", "Échéance": "", "Reste dû": "" };
+    const juste = [...Array.from({ length: AP_OPENING_MAX_ROWS }, (_, i) => ligne(i)), vide];
+    expect(apOpeningFileIssues(juste, m)).toEqual([]);
+    const trop = [...juste, ligne(AP_OPENING_MAX_ROWS)];
+    expect(apOpeningFileIssues(trop, m)[0]).toContain("2001 factures");
   });
 
   it("calcule l'écart entre balance âgée et compte fournisseurs", () => {

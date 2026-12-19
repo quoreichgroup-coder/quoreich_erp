@@ -1,7 +1,7 @@
 # QERP — RH & Paie : registre de gel du périmètre (Scope Freeze)
 
 **Référence : HRP-FREEZE-001 | Version 1.0 | 17 décembre 2026**
-**Statut : validé par le propriétaire le 17 décembre 2026 — le périmètre est gelé.** Le gel ne vaut ni réception métier ni autorisation de production.
+**Statut : clôturé le 19 décembre 2026.** Gel validé le 17 décembre 2026, MVP réceptionné avec réserves et gel clôturé le 19 décembre 2026 ([HRP-ACCEPT-001](HRP_ACCEPTANCE_RECORD.md)). La réception ne vaut pas autorisation de production.
 
 Documents réconciliés : `docs/impove/QERP_Audit_RH_Paie_MVP.md` (baseline des 17 actions, version suivie du 10/12), `QERP_HR_PAYROLL_FINAL_SCOPE_FREEZE.md` (HRP-CLOSE-001), `QERP_HR_PAYROLL_UAT_HANDOVER.md`, `docs/audit-erp/44-rh-mvp-reception-technique.md`, `docs/guides/rh-mvp-reception-metier.md`.
 
@@ -85,7 +85,7 @@ Repris de l'audit §11 et de HRP-CLOSE-001 :
 - Localisation d'autres pays que le Burkina Faso.
 - Formats bancaires ou déclaratifs non validés par la banque ou l'administration.
 
-Toute demande nouvelle rejoint ce backlog, sauf arbitrage écrit du propriétaire.
+Toute demande nouvelle rejoint ce backlog, sauf arbitrage écrit du propriétaire. Le backlog suivi après la clôture est [HRP_POST_MVP_BACKLOG.md](HRP_POST_MVP_BACKLOG.md).
 
 ## 5. Écarts entre HRP-CLOSE-001 et la baseline
 
@@ -139,3 +139,9 @@ Ces décisions n'introduisent aucune valeur dans le code : formule, jours par mo
 | Bulletin : mode de règlement, confidentialité (D-02) | **Fait** : mode de règlement de la fiche (« non renseigné » sans droit bancaire), mention de confidentialité | `PayrollComponentLinesDialog.test.tsx` |
 | Bulletin : logo employeur (D-02), pagination X/Y, référence et version | **Fait** (18/12, V331 appliquée sur Supabase le 18/12, registre 209) : logo PNG ou JPEG (290 Ko au plus) chargé dans Paramètres → Société par l'administrateur, gardé dans `tenants.logo`, imprimé en tête de toutes les pièces par le moteur commun ; une image illisible n'empêche pas l'édition. « Page X / Y » était déjà imprimé sur chaque page. Le bulletin porte la ligne « Référence du bulletin » (`BUL-<période>-<matricule>-<cycle>`). Tests : `VentesPiecesCompletesIT.logoDeLaSociete`, `document-pdf-layout.test.ts`, `PayrollComponentLinesDialog.test.tsx`. **À déployer** : V331 sur Supabase avant tout front qui lit `logo` Le logo se charge aussi à l'étape 2 (profil) de l'assistant de création de société (`CompanyLogoField`, commun aux deux écrans). |
 | Parcours sur site | **Exécutés** le 18/12 sur une pile jetable (PostgreSQL vide → V331 par Flyway, API de la branche, comptes de test repris du nuage, société sur site). RH verts : 95, 96, 108, 109, 110, 111 (dont clavier et zoom), 129. Suite complète : 73 réussis sur 80 parcours métier, 6 sur 9 éditions. Échecs hors périmètre de la branche (écrans non modifiés) : 61 CRM, 70 stocks, 91 immobilisations, 92 budget, 100 projets (libellés ou sélecteurs du parcours en décalage avec l'écran), 99 notes de frais (le parcours capte le téléchargement anonyme de l'aperçu au lieu du fichier nommé), 107 / 109 / 110 (pas de moteur PDF dans la pile jetable). 127 non chargé : `@axe-core/playwright` absent des dépendances installées | `test-results-sur-site` |
+
+## 10. Clôture du gel (19 décembre 2026)
+
+Le propriétaire a prononcé la réception formelle du MVP et la clôture du gel le 19 décembre 2026 : procès-verbal [HRP-ACCEPT-001](HRP_ACCEPTANCE_RECORD.md). Le lot de clôture est complet (PR #55 à #58). HRP-UI-04 : le rapport a été refait (registre par période, tendances, parcours 131) ; reste à le confirmer pendant la recette métier.
+
+Les décisions D-04 et D-05 restent des **paramètres de la société**. Leur saisie est suivie comme réserves PMV-01 et PMV-02 dans [HRP_POST_MVP_BACKLOG.md](HRP_POST_MVP_BACKLOG.md), avec les références de la loi n° 013-2026/ALP (Code du travail promulgué par le décret n° 2026-0613/PF du 25 mai 2026) et de la convention collective interprofessionnelle du 9 juillet 1974. Elles doivent être levées avant la production des traitements de sortie.

@@ -1,10 +1,12 @@
 # Guide utilisateur — RH et paie
 
-Ce guide suit le travail réel, dans l'ordre : paramétrer la société, créer les salariés, gérer les congés, préparer et payer la paie, traiter une sortie. Chaque étape dit **où cliquer**, **qui peut le faire** et **ce que le système vérifie**. English version: [user-guide-hr-payroll.en.md](user-guide-hr-payroll.en.md).
+Ce guide suit le travail réel, dans l'ordre : paramétrer la société, créer les salariés, gérer les congés, préparer et payer la paie, traiter une sortie. Chaque étape dit **où cliquer**, **qui peut le faire** et **ce que le système vérifie**. English version: [user-guide-hr-payroll.en.md](user-guide-hr-payroll.en.md). Référence technique (équipe informatique) : [45-rh-paie-reference-technique.md](../audit-erp/45-rh-paie-reference-technique.md).
 
 > **À retenir.** QUOREICH ne contient aucun taux légal préenregistré. Les taux de cotisation, les tranches d'impôt, les jours fériés, les indemnités de sortie sont saisis par la société, avec leur source officielle, puis **validés par une autre personne**. Tant qu'ils ne sont pas validés, aucun calcul de paie ou de solde de tout compte n'est possible.
 
 La langue de l'écran se choisit dans **Paramètres → Langues** (français ou anglais). Tout le module RH et paie est traduit.
+
+*Mise à jour du 19 décembre 2026 : détails du salarié en lecture seule, listes avec recherche et pages, référentiels en tableau, logo de la société et mode de règlement sur le bulletin.*
 
 ---
 
@@ -26,6 +28,8 @@ Menu **RH et paie** (barre latérale) :
 | Paramètres | `/hr/settings` | Toutes les règles de la société (voir section 3). |
 
 Les montants (salaires, coordonnées bancaires) sont **masqués** pour les personnes qui n'ont pas le droit « Voir les données RH sensibles ».
+
+Les listes du module (salariés, demandes de congés, soldes, types de temps, comptes du libre-service, référentiels) ont une zone de **recherche** et s'affichent par **pages de 15 lignes**. Tous les écrans s'utilisent sur téléphone comme sur grand écran, et au clavier (touche Tab).
 
 ---
 
@@ -89,8 +93,19 @@ Le système applique la **séparation des tâches** :
 
 Ouvrez **RH et paie → Paramètres**. Faites les onglets dans cet ordre.
 
+### 3.0 Avant de commencer : identité et logo de la société
+Le bulletin de paie reprend l'identité de la société et son logo. Ouvrez **Paramètres → Société** (`/settings?tab=company`) ; l'assistant de création de société propose le même champ.
+- **Logo (PNG ou JPEG, 290 Ko au plus)** : il est imprimé en tête de toutes les pièces, bulletins compris. « Retirer le logo » l'enlève ; sans nouveau choix, le logo enregistré est conservé.
+- Un champ d'identité vide s'imprime « à renseigner ».
+
 ### 3.1 Référentiels et mouvements
-Créez les listes de la société : **types de contrat**, **services**, **postes**, **catégories de paie**, **types de mouvement** (embauche, promotion, départ…) et **motifs**. Le formulaire du salarié ne propose que ces valeurs. Une valeur inutilisée se désactive ; elle ne se supprime pas si elle sert déjà.
+Créez les listes de la société : **types de contrat**, **services**, **postes**, **catégories de paie**, **types de mouvement** (embauche, promotion, départ…) et **motifs**. Le formulaire du salarié ne propose que ces valeurs.
+
+Toutes les valeurs sont dans **un seul tableau** « Valeurs des référentiels RH » : libellé, référentiel, code, ordre, action en masse, état.
+- **Référentiel affiché** filtre le tableau sur une liste ; la zone **Rechercher (code, libellé)** retrouve une valeur.
+- **Nouvelle valeur** : choisir le référentiel, puis saisir code, libellé et ordre.
+- **Modifier** (sur la ligne) : le libellé, l'ordre et l'action en masse changent. Le code et le référentiel ne changent pas après création : désactivez la valeur et créez-en une autre.
+- **Désactiver** / **Réactiver** : une valeur inutilisée se désactive ; elle ne se supprime pas si elle sert déjà.
 
 ### 3.2 Matricules
 Choisissez le format du matricule (préfixe, nombre de chiffres). Le numéro est attribué par le système à la création du salarié.
@@ -109,7 +124,7 @@ Dans le même onglet, le **mois de départ des cumuls annuels** fixe le début d
 ### 3.4 Rubriques
 Une rubrique est un élément du bulletin : prime, indemnité, retenue, charge employeur.
 - **Nature** : gain, retenue ou charge employeur.
-- **Calcul** : montant fixe, % d'une base, quantité × taux, barème par tranches, ou formule.
+- **Calcul** : montant fixe, % d'une base, quantité × taux, barème par tranches, ou formule. Pour « quantité × taux » : montant = quantité × taux unitaire. La quantité vient de la paie du mois (variable approuvée ou temps repris en paie) ; exemple : 8 heures × 2 000 = 16 000.
 - **Base de calcul** : salaire de base, ou une base composée (onglet « Bases de calcul »).
 - **Imposable**, **soumis à cotisation salariale / employeur**, **exonération** (% ou plafond), **proratisée** selon la présence.
 - **Compte comptable** : facultatif. Vide, le compte du rôle de comptabilisation s'applique.
@@ -153,6 +168,9 @@ Onglet **Jours fériés** : saisissez les fêtes à date fixe une fois (récurre
 3. **Mise à jour CSV** : modifie plusieurs fiches existantes en une fois.
 4. **Dossier du salarié** : pièces jointes (contrat, pièce d'identité, diplômes).
 5. **Rubriques** (bouton de la ligne) : primes ou retenues propres à ce salarié, avec dates d'effet.
+6. **Détails** (bouton de la ligne) : la fiche complète en **lecture seule**, en trois blocs : identité, emploi, paie (salaire de base, devise, mode de règlement, coordonnées bancaires). Le salaire et la banque restent masqués sans le droit « Voir les données RH sensibles ». Pour modifier, utilisez « Modifier » ou un mouvement daté.
+
+La liste des salariés se recherche par matricule, nom ou service et s'affiche par pages de 15.
 
 ### Mouvements RH (changements datés)
 Une promotion, un changement de salaire, de service, une suspension, un départ ou une réintégration se fait par un **mouvement** (bouton « Mouvements ») :
@@ -205,6 +223,7 @@ Ouvrez le cycle (bouton **Ouvrir** dans Cycles de paie). Onglets : Détails, Lig
 
 ### 6.3 Contrôler
 - Onglet **Lignes** : brut, cotisations, impôt, net, charges patronales par salarié. Le détail par rubrique s'ouvre sur chaque ligne ; le bulletin s'imprime en PDF.
+- **Le bulletin PDF** porte le logo et l'identité de la société, la période, la date de paiement, la devise, le **mode de règlement** du salarié (« non renseigné » s'il manque), une **référence** `BUL-<période>-<matricule>-<cycle>` et la numérotation des pages « X / Y ». Un bulletin de régularisation du même mois a donc une autre référence.
 - Onglet **Aperçu écriture** : l'écriture comptable SYSCOHADA qui sera passée. Débit = crédit obligatoire. Un compte non paramétré est signalé.
 - **Précontrôle** : obligatoire avant approbation. Il bloque si une source a changé depuis le calcul (salarié, rubrique, variable, temps). Il faut alors recalculer.
 - Le total analytique par salarié doit être égal au brut + charges patronales.
@@ -216,6 +235,8 @@ Ouvrez le cycle (bouton **Ouvrir** dans Cycles de paie). Onglets : Détails, Lig
 
 ### 6.5 Rapports
 **Rapports** : registre de paie par période et devise, cumuls du mois et de l'exercice, paie par département, évolution mensuelle. Boutons Excel, PDF et Imprimer. **Contrôle** : équilibre débit / crédit de tous les cycles.
+
+Le registre ne compte que les cycles **comptabilisés**. S'il est vide, l'écran indique combien de cycles de la période ne le sont pas encore : comptabilisez-les (6.4), puis revenez au rapport.
 
 ---
 
@@ -250,12 +271,27 @@ Onglet **Avances sur salaire** : créer la demande (salarié, montant, motif), l
 ### 8.1 Une fois : les règles de sortie
 **Paramètres → Sortie des salariés** :
 - **Indemnité de congés non pris** : rubrique utilisée (ou « Aucune ») ; **jours par mois** (diviseur du salaire de base) ; méthode : **maintien du salaire** (taux journalier) ou **le plus favorable** entre maintien et dixième, avec la période de référence du dixième (mois) ; type de congé payé à la sortie.
-- **Indemnité de départ** : rubrique ; assiette (nombre de mois de paie) ; **tranches d'ancienneté** (à partir de, jusqu'à, taux par année en % de l'assiette).
+- **Indemnité de départ** : rubrique ; assiette (nombre de mois de paie) ; **tranches d'ancienneté** (à partir de, jusqu'à, taux par année en % de l'assiette) ; **ancienneté minimale** ouvrant droit (vide = aucun seuil ; en dessous, aucune indemnité, et l'aperçu le signale) ; **décompte des années** : au prorata des jours (par défaut), en mois complets, ou en années complètes seulement.
 - **Motifs de sortie** qui ouvrent droit (aucun coché = tous).
 - **Source des règles** (loi, convention, accord, article) et date d'application.
 - **Valider les règles** : par une autre personne que l'auteur. Sans validation, aucun solde n'est calculé.
 
 > Le nombre de jours par mois et les taux d'indemnité de départ sont des **décisions de la société**, à prendre avec votre conseil juridique ou social. Le logiciel ne les invente pas.
+
+#### Références juridiques et procédure (Burkina Faso, vérifiées le 19/12/2026)
+
+- **Code du travail** : loi n° 013-2026/ALP du 6 mai 2026, promulguée par le décret n° 2026-0613/PF du 25 mai 2026. Elle abroge la loi n° 028-2008/AN (art. 440) et maintient les conventions collectives antérieures (art. 439).
+- **Indemnité de licenciement** : la loi renvoie aux conventions collectives (art. 81) ; pas d'indemnité en cas de faute lourde. La convention collective interprofessionnelle du 9 juillet 1974 (art. 35) prévoirait 25 % du salaire global mensuel moyen par année les 5 premières années, 30 % de la 6e à la 10e, 40 % ensuite, après au moins un an de service : **à confirmer sur le texte officiel** avant saisie.
+- **Jours par mois** : aucun article lu ne fixe le diviseur. Le congé payé se compte en jours calendaires (2,5 jours par mois, art. 180).
+
+Procédure :
+1. Le juriste ou le conseil social confirme le texte applicable (convention collective de la société, sectorielle ou interprofessionnelle).
+2. **Règles de paie** (§3.3) : choisissez le prorata (jours calendaires ou mois de 30 jours).
+3. **Sortie des salariés** : saisissez les **jours par mois** selon la même règle, la rubrique et l'assiette, puis les tranches. Exemple **à valider** : 0 → 5 ans : 25 % ; 5 → 10 : 30 % ; 10 → (vide) : 40 %.
+4. Cochez les motifs qui ouvrent droit (pas la faute lourde ni la démission). Renseignez la source, par exemple « Loi 013-2026/ALP art. 81 ; CCI 09/07/1974 art. 35 », et la date d'application.
+5. Faites valider par une autre personne, puis contrôlez deux soldes témoins calculés à la main.
+
+Une nouvelle loi se traite par une nouvelle saisie datée, jamais par une modification du logiciel. Le suivi des points encore ouverts est dans le [backlog Post-MVP](../impove/MVP_PAI_ET_RH/HRP_POST_MVP_BACKLOG.md).
 
 ### 8.2 Le départ
 1. **Mouvement** de départ : motif, date d'effet, date de sortie. Approbation par une autre personne.
@@ -276,6 +312,12 @@ Onglet **Avances sur salaire** : créer la demande (salarié, montant, motif), l
 **Les montants affichent « Masqué ».** Il vous manque le droit « Voir les données RH sensibles ».
 
 **Un congé n'apparaît pas dans la paie.** Il doit être approuvé, dans le mois du cycle, d'un type lié à une rubrique ; puis cliquez « Reprendre les temps approuvés » dans le cycle.
+
+**Le registre de paie est vide.** Il ne compte que les cycles comptabilisés. Le message sous le tableau donne le nombre de cycles de la période qui attendent la comptabilisation.
+
+**Le logo n'apparaît pas sur le bulletin.** Chargez-le dans Paramètres → Société (PNG ou JPEG, 290 Ko au plus), puis réimprimez le bulletin.
+
+**Je veux corriger le code d'une valeur de référentiel.** Le code ne change pas après création. Désactivez la valeur, créez-en une nouvelle et choisissez-la sur les fiches concernées.
 
 **La paie ne calcule rien.** Vérifiez que les règles de paie sont confirmées (Paramètres → Règles de paie) et que les salariés sont actifs avec un salaire et une devise.
 

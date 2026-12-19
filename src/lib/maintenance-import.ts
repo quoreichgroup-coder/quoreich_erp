@@ -1,5 +1,6 @@
 import type { TableFile } from "@/lib/table-file";
 
+import { tr } from "@/i18n";
 /*
  * Import des données de base de maintenance (V266, action import_master_data) : un fichier d'emplacements et un
  * fichier d'équipements, colonnes reconnues automatiquement (français, anglais, avec ou sans accents). La base
@@ -72,17 +73,17 @@ export function importRows(kind: ImportKind, file: Pick<TableFile, "headers" | "
       if (f.key === "criticality") {
         if (v === "") continue;
         const c = CRITICALITY[norm(v)];
-        if (!c) issues.push(`Ligne ${line} : criticité « ${v} » inconnue (Faible, Moyenne ou Élevée)`);
+        if (!c) issues.push(tr("maintenance:tpl.import_criticality", { line, value: v }));
         else row.criticality = c;
       } else if (f.key === "is_mobile") {
         const n = norm(v);
         if (YES.has(n)) row.is_mobile = true;
         else if (NO.has(n)) row.is_mobile = false;
-        else issues.push(`Ligne ${line} : « Mobile » attend Oui ou Non, pas « ${v} »`);
+        else issues.push(tr("maintenance:tpl.import_mobile", { line, value: v }));
       } else if (v !== "") row[f.key] = v;
     }
     if (IMPORT_FIELDS[kind].some((f) => f.required && row[f.key] === undefined)) {
-      issues.push(`Ligne ${line} : ${IMPORT_FIELDS[kind].filter((f) => f.required && row[f.key] === undefined).map((f) => f.label).join(", ")} manquant`);
+      issues.push(tr("maintenance:tpl.import_missing", { line, fields: IMPORT_FIELDS[kind].filter((f) => f.required && row[f.key] === undefined).map((f) => f.label).join(", ") }));
       return;
     }
     rows.push(row);
