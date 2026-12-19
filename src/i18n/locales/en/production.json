@@ -601,6 +601,17 @@
       "receipt": "Receipt"
     },
     "unitCost": "Unit cost",
-    "value": "Value"
+    "value": "Value",
+    "wip": {
+      "title": "Work in progress at period end",
+      "help": "Value of unfinished orders at the chosen date (issues − returns + activity − receipts). The entry is reversed the next day.",
+      "date": "Period end date",
+      "post": "Post work in progress",
+      "total": "Work in progress: {{total}}",
+      "alreadyPosted": "already posted for this date",
+      "value": "In progress",
+      "history": "Postings",
+      "runLine": "{{date}} · {{total}} · {{orders}} order(s) · entry {{entry}}, reversal {{reversal}} · {{actor}}"
+    }
   }
 }

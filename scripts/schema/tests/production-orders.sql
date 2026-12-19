@@ -166,6 +166,39 @@ BEGIN
  IF (o2->'components'->0->>'returned_quantity')::numeric<>7 THEN RAISE EXCEPTION 'Backflush not returned: %',o2; END IF;
  RAISE NOTICE 'PASS backflush issues 7 at confirmation and returns them when the confirmation is reversed';
 
+ -- V382 : en-cours au 04/03 = sorties 500 − retours 100 + activité 1 500, aucune entrée encore ; au 05/03 l'entrée
+ -- de 2 100 dépasse ce qui a été consommé, au 31/03 l'ordre est clôturé : aucun en-cours.
+ replay:=public.production_order('wip_preview',jsonb_build_object('expected_tenant',t,'date','2027-03-04'));
+ IF (replay->>'total')::numeric<>1900 OR jsonb_array_length(replay->'rows')<>1 OR (replay->>'posted')::boolean THEN
+  RAISE EXCEPTION 'Wrong WIP preview: %',replay; END IF;
+ IF (public.production_order('wip_preview',jsonb_build_object('expected_tenant',t,'date','2027-03-05'))->>'total')::numeric<>0
+ OR (public.production_order('wip_preview',jsonb_build_object('expected_tenant',t,'date','2027-03-31'))->>'total')::numeric<>0 THEN
+  RAISE EXCEPTION 'WIP must be zero once received or closed'; END IF;
+ PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',reader)::text,true);
+ PERFORM pg_temp.pp_order_refusal('reader cannot post WIP','wip_post',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),
+  'date','2027-03-04'),'42501');
+ PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',admin)::text,true);
+ key:=gen_random_uuid();
+ o2:=public.production_order('wip_post',jsonb_build_object('expected_tenant',t,'request_id',key,'date','2027-03-04'));
+ IF (o2->>'total')::numeric<>1900 OR o2->>'entry_id' IS NULL THEN RAISE EXCEPTION 'Wrong WIP post: %',o2; END IF;
+ IF public.production_order('wip_post',jsonb_build_object('expected_tenant',t,'request_id',key,'date','2027-03-04'))<>o2 THEN
+  RAISE EXCEPTION 'WIP post is not idempotent'; END IF;
+ PERFORM pg_temp.pp_order_refusal('WIP is posted once per date','wip_post',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),
+  'date','2027-03-04'),'23505');
+ IF jsonb_array_length(public.production_order('wip_runs',jsonb_build_object('expected_tenant',t))->'rows')<>1 THEN
+  RAISE EXCEPTION 'WIP run not listed'; END IF;
+ EXECUTE 'RESET ROLE';
+ SELECT sum(l.debit) INTO debit FROM public.journal_lines l JOIN public.journal_entries e ON e.id=l.entry_id
+  JOIN public.gl_accounts g ON g.id=l.account_id
+ WHERE e.id=(o2->>'entry_id')::uuid AND e.status='posted' AND e.entry_date='2027-03-04' AND g.code='341';
+ IF debit IS DISTINCT FROM 1900 THEN RAISE EXCEPTION 'Wrong WIP entry: %',debit; END IF;
+ SELECT sum(l.debit) INTO debit FROM public.journal_lines l JOIN public.journal_entries e ON e.id=l.entry_id
+  JOIN public.gl_accounts g ON g.id=l.account_id
+ WHERE e.id=(o2->>'reversal_entry_id')::uuid AND e.status='posted' AND e.entry_date='2027-03-05' AND g.code='734';
+ IF debit IS DISTINCT FROM 1900 THEN RAISE EXCEPTION 'Wrong WIP reversal: %',debit; END IF;
+ EXECUTE 'SET LOCAL ROLE authenticated';
+ RAISE NOTICE 'PASS WIP at 4 March: 1900 posted DR 341 / CR 734, reversed on 5 March, once per date, idempotent';
+
  PERFORM pg_temp.pp_order_refusal('order read refuses another company','read',jsonb_build_object('expected_tenant',gen_random_uuid(),'id',o->'id'),'42501');
  EXECUTE 'RESET ROLE';
 END $test$;

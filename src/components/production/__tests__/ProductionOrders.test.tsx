@@ -26,6 +26,8 @@ beforeEach(() => {
   backend.request.mockReset();
   backend.request.mockImplementation(async (_tenant: string, action: string, data: Record<string, unknown>) => {
     if (action === "context") return context;
+    if (action === "wip_preview") return { tenant_id: "tenant", date: "2027-02-28", rows: [], total: 0, posted: false };
+    if (action === "wip_runs") return { tenant_id: "tenant", rows: [] };
     if (action === "list") return { tenant_id: "tenant", rows: [order] };
     if (action === "create") return order;
     if (action === "release") { order = { ...order, status: "released", row_version: 2, planned_cost: 2100, planned_unit_cost: 350 }; return order; }
@@ -60,6 +62,8 @@ it("releases with the row version, then issues only the typed component quantiti
 it("shows the database refusal and keeps cancel disabled without a reason", async () => {
   backend.request.mockImplementation(async (_tenant: string, action: string) => {
     if (action === "context") return context;
+    if (action === "wip_preview") return { tenant_id: "tenant", date: "2027-02-28", rows: [], total: 0, posted: false };
+    if (action === "wip_runs") return { tenant_id: "tenant", rows: [] };
     if (action === "list") return { tenant_id: "tenant", rows: [order] };
     if (action === "read") return order;
     throw new Error("Taux horaire manquant pour le poste OVEN");

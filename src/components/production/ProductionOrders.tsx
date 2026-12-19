@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { productionKeys, productionOrderRequest as rpc } from "@/api/production";
+import { ProductionWip } from "./ProductionWip";
 
 type Num = number | string;
 export type OrderStatus = "created" | "released" | "completed" | "closed" | "cancelled";
@@ -84,6 +85,7 @@ export function ProductionOrders({ tenant }: { tenant: string }) {
       </CardContent>
     </Card>
     {selected && <OrderDetail key={selected} tenant={tenant} id={selected} context={c} />}
+    <ProductionWip tenant={tenant} canPost={c.can_close} />
   </div>;
 }
 

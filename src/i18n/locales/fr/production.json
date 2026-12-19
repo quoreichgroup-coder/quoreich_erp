@@ -601,6 +601,17 @@
       "receipt": "Entrée"
     },
     "unitCost": "Coût unitaire",
-    "value": "Valeur"
+    "value": "Valeur",
+    "wip": {
+      "title": "En-cours de fabrication en fin de période",
+      "help": "Valeur des ordres non terminés à la date choisie (sorties − retours + activité − entrées). L'écriture est contre-passée le lendemain.",
+      "date": "Date de fin de période",
+      "post": "Comptabiliser l'en-cours",
+      "total": "En-cours : {{total}}",
+      "alreadyPosted": "déjà comptabilisé à cette date",
+      "value": "En-cours",
+      "history": "Comptabilisations",
+      "runLine": "{{date}} · {{total}} · {{orders}} ordre(s) · pièce {{entry}}, contre-passation {{reversal}} · {{actor}}"
+    }
   }
 }

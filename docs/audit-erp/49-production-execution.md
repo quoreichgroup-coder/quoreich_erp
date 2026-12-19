@@ -86,7 +86,13 @@ parcours navigateur.
   retours 100, activité 1 500, entrée 2 100, écart −200 porté au stock, coût moyen 316,6667, écriture équilibrée,
   consommation automatique et sa contre-passation) ; SchemaMigrationIT, AuthorizationsApiIT (186 / 185),
   CompanySetupIT, IsolationSocietesIT, OpenApiContractIT ; Vitest ordres, paramètres, page ; tsc ; i18n.
-- **Reste** : V382 (en-cours de fin de période, rôles 34 / 734) ; saisie de la consommation automatique par article à
+- **V382 livrée** : rôles `PRODUCTION_WIP` (SYSCOHADA 341, PCG 331) et `PRODUCTION_WIP_VARIATION` (734 / 7133), résolus
+  par le jeu de comptes de l'article fabriqué ; `production_order('wip_preview' | 'wip_post' | 'wip_runs')` valorise
+  l'en-cours à une date avec les seuls faits datés jusqu'à elle (sorties − retours + activité − entrées, ordres lancés,
+  terminés ou clôturés après la date), passe une OD et sa contre-passation au lendemain, une fois par date
+  (`production_wip_runs`, droit `production.close`). Écran : carte « En-cours de fabrication en fin de période » sous la
+  liste des ordres. Scénario : en-cours 1 900 au 04/03, nul au 05/03 et au 31/03, refus lecteur, refus du doublon.
+- **Reste** : saisie de la consommation automatique par article à
   l'écran (la base l'accepte, l'écran ne l'affiche qu'en lecture) ; parcours navigateur (PP-4).
 - Pour un produit fini, un **jeu de comptes d'article** « Produits finis » (36 / 736) donne la comptabilisation
   SYSCOHADA attendue ; sans jeu, les rôles par défaut de la société s'appliquent (311 / 6031).

@@ -59,8 +59,8 @@ class ParametrageComptableIT {
   @DisplayName("l'administrateur applique SYSCOHADA : comptes et rôles créés ; rejouer ne change rien")
   void appliquerLeReferentielEstIdempotent() throws Exception {
     assertThat(asUser(BETA_ADMIN, "SELECT apply_accounting_framework('SYSCOHADA_REVISE')::text"))
-        .contains("\"comptes_crees\": 34") // 4211 is already part of SYSCOHADA; V222 adds its salary-advance role
-        .contains("\"roles_parametres\": 35");
+        .contains("\"comptes_crees\": 36") // V382 adds 341 and 734; 4211 is already part of SYSCOHADA; V222 adds its salary-advance role
+        .contains("\"roles_parametres\": 37");
 
     assertThat(rows("SELECT p.role_code || ' ' || g.code FROM tenant_posting_accounts p JOIN"
                 + " gl_accounts g ON g.id = p.gl_account_id WHERE p.tenant_id = ?::uuid ORDER BY 1", B))
@@ -94,7 +94,7 @@ class ParametrageComptableIT {
                   + " WHERE role_code = 'BANK'"))
           .isZero();
       // La lecture reste permise dans la société.
-      assertThat(asUser(user, "SELECT count(*)::text FROM tenant_posting_accounts")).isEqualTo("35"); // includes salary advance receivable (V222)
+      assertThat(asUser(user, "SELECT count(*)::text FROM tenant_posting_accounts")).isEqualTo("37"); // V382 production WIP; includes salary advance receivable (V222)
     }
     assertThat(update(ALPHA_ADMIN, "UPDATE tenant_posting_accounts SET updated_at = now()"
             + " WHERE role_code = 'BANK'"))
@@ -159,7 +159,7 @@ class ParametrageComptableIT {
   void referentielInconnuEtLectureSeule() throws Exception {
     assertThatThrownBy(() -> asUser(ALPHA_ADMIN, "SELECT apply_accounting_framework('INCONNU')::text"))
         .hasMessageContaining("Référentiel comptable inconnu");
-    assertThat(asUser(ALPHA_ADMIN, "SELECT count(*)::text FROM posting_roles")).isEqualTo("35"); // includes PAYROLL_ADVANCE_RECEIVABLE (V219)
+    assertThat(asUser(ALPHA_ADMIN, "SELECT count(*)::text FROM posting_roles")).isEqualTo("37"); // V382 production WIP; includes PAYROLL_ADVANCE_RECEIVABLE (V219)
     assertThatThrownBy(
             () -> asUser(ALPHA_ADMIN, "DELETE FROM accounting_frameworks RETURNING code"))
         .hasMessageContaining("permission denied");
