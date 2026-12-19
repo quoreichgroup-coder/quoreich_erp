@@ -58,7 +58,7 @@ Comptes de recette : administrateur `e2e-lot3@quoreich-e2e.invalid`, approbateur
 
 | Réserve | Élément du backlog | Bloque |
 |---|---|---|
-| Barème de l'indemnité de départ à saisir à partir du texte officiel (CCI 1974 art. 35 ou convention applicable) ; ancienneté minimale et décompte des fractions d'année à rendre paramétrables | PMV-01 (D-04) | Production du solde de tout compte |
+| Barème de l'indemnité de départ à saisir à partir du texte officiel (CCI 1974 art. 35 ou convention applicable)  ; ancienneté minimale et décompte des fractions d'année : paramétrables depuis V335 (PR #64, déployée le 19/12/2026), restent à saisir | PMV-01 (D-04) | Production du solde de tout compte |
 | Jours par mois de la société à fixer et à saisir dans les deux réglages | PMV-02 (D-05) | Production du prorata et de l'indemnité de congés |
 | Date de publication au JO et d'entrée en vigueur du Code du travail 2026 | PMV-03 | Production des sorties |
 | Convention collective de chaque société cliente | PMV-04 | Production des sorties |

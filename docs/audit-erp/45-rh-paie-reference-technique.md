@@ -70,7 +70,7 @@ Chaque migration Flyway a sa jumelle Supabase (`npm run db:check-twins`).
 | Logo de la société | `tenants.logo` | V331 |
 | Ancienneté minimale et décompte des années de l'indemnité de départ | `hr_exit_settings.severance_min_years`, `severance_year_counting` (`prorata` par défaut, `completed_months`, `completed_years`) | V335 |
 
-Supabase `ymomubgdhufwtbsqqnas` : V326, V329 et V331 appliquées (registre `qerp_deploy.applied_migrations`). V335 (PMV-01) n'est pas déployée : elle attend l'accord du propriétaire.
+Supabase `ymomubgdhufwtbsqqnas` : V326, V329 et V331 appliquées (registre `qerp_deploy.applied_migrations`). V335 (PMV-01) appliquée le 19/12/2026 avec l'accord du propriétaire.
 
 ## 5. Code front
 
@@ -106,5 +106,5 @@ Dernière exécution (18 décembre 2026) : parcours RH verts dans le nuage et su
 
 - **Aucune constante légale** : diviseur `hr_exit_settings.leave_daily_divisor` (0 à 31, vide par défaut), assiette `severance_base_months` (1 à 36), tranches `severance_bands` (taux par année en % de l'assiette), motifs `severance_reason_codes`. Le prorata des entrées et sorties est `hr_payroll_settings.proration_method` (`calendar_days` ou `thirty_days`, V148).
 - Assiette = moyenne du **brut** des paies comptabilisées sur les N mois précédant le mois de sortie, sinon salaire de base (alerte `severance_base_fallback`).
-- Ancienneté = (date de sortie − date d'entrée + 1) ÷ 365,25, au prorata exact ; chaque tranche reçoit la part d'ancienneté comprise entre ses bornes. La constante 365,25 convertit des jours en années ; ce n'est pas un taux légal.
-- Écarts connus avec la CCI de 1974 (art. 35) : pas de seuil d'ancienneté minimale (E-01) ni de règle de décompte des fractions d'année (E-02). Correction prévue en PMV-01 par deux paramètres société, avec migration jumelle.
+- Ancienneté réelle = (date de sortie − date d'entrée + 1) ÷ 365,25 ; les années retenues suivent `severance_year_counting` (prorata exact par défaut, mois complets ou années complètes, V335). Sous `severance_min_years`, aucune indemnité (anomalie `severance_below_min_seniority`) ; chaque tranche reçoit la part d'ancienneté comprise entre ses bornes. La constante 365,25 convertit des jours en années ; ce n'est pas un taux légal.
+- Écarts E-01 (seuil d'ancienneté minimale) et E-02 (décompte des fractions d'année) avec la CCI de 1974 (art. 35) : corrigés par V335 (PMV-01), deux paramètres société. E-03 (contenu de l'assiette) reste à confirmer.

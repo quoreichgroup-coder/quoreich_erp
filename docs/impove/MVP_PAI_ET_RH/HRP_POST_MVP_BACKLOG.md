@@ -39,14 +39,15 @@ Ce relevé n'est **pas un avis juridique**. Il indique les textes lus et ce qu'i
 3. **Tranches d'ancienneté** : « à partir de » (années), « jusqu'à » (vide pour la dernière), taux par année en % de l'assiette. Les tranches sont contiguës depuis 0 an. Exemple de saisie **à valider avant usage** si l'art. 35 est confirmé : 0 → 5 : 25 % ; 5 → 10 : 30 % ; 10 → (vide) : 40 %.
 4. **Motifs qui ouvrent droit** : cocher les licenciements, ne pas cocher la faute lourde ni la démission.
 5. **Source** : « Loi 013-2026/ALP art. 81 ; CCI 09/07/1974 art. 35 » et la date d'application.
-6. **Valider les règles** par une autre personne que l'auteur.
+6. **Ancienneté minimale** et **décompte des années** (V335) : à saisir selon le texte confirmé.
+7. **Valider les règles** par une autre personne que l'auteur.
 
 **Écarts à traiter avant production.** Ils viennent de la comparaison avec l'art. 35 tel que rapporté :
 
 | Écart | Situation actuelle | Proposition |
 |---|---|---|
-| E-01 Ancienneté minimale | Aucun seuil : un salarié de 8 mois touche le taux de la 1re tranche au prorata | Nouveau paramètre société « ancienneté minimale (années) », vide = aucun seuil, refus du droit en dessous |
-| E-02 Fraction d'année | Ancienneté au prorata exact : jours ÷ 365,25 (constante de conversion, pas un taux légal) | Paramètre « décompte de l'ancienneté » : prorata, mois entiers ou années entières, selon le texte confirmé |
+| E-01 Ancienneté minimale | Aucun seuil : un salarié de 8 mois touche le taux de la 1re tranche au prorata **Réalisé V335 (PR #64, déployée le 19/12/2026)** : paramètre « Ancienneté minimale ouvrant droit (ans) », vide = aucun seuil ; en dessous, aucune indemnité et l'aperçu le signale |
+| E-02 Fraction d'année | Ancienneté au prorata exact : jours ÷ 365,25 (constante de conversion, pas un taux légal) **Réalisé V335 (PR #64, déployée le 19/12/2026)** : paramètre « Décompte des années d'ancienneté » : prorata (défaut), mois complets ou années complètes |
 | E-03 Contenu de l'assiette | Moyenne du **brut** des paies comptabilisées | Faire confirmer que le brut couvre le « salaire global » (primes et avantages réguliers) ; sinon choisir les rubriques de l'assiette |
 | E-04 Indemnité de fin de CDD | Le motif de sortie doit être coché pour que le calcul s'applique | Prévoir un motif « fin de CDD » dans les référentiels et le cocher si la règle le prévoit |
 
