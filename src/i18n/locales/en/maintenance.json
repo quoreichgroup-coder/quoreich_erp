@@ -232,7 +232,8 @@
     "libelle_2": "Label"
   },
   "common": {
-    "chargement": "Loading…"
+    "chargement": "Loading…",
+    "en_developpement": "In development"
   },
   "forms": {
     "annuler": "Cancel"
@@ -576,7 +577,8 @@
     "aucun_ordre_dont_le_debut_prevu_est_depasse": "No order past its planned start.",
     "ordres_en_retard": "Late orders",
     "module_en_developpement_maintenance_corrective": "Module in development: corrective and preventive maintenance of equipment recorded in Inventory, planning, planned shutdowns, costs and indicators.",
-    "maintenance": "Maintenance"
+    "maintenance": "Maintenance",
+    "ouvrir_les_transactions": "Open transactions"
   },
   "control": {
     "aucun_ecart": "No variance.",

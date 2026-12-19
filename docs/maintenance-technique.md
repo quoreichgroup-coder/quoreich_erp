@@ -98,5 +98,5 @@ npm run i18n:check && npm run db:check-twins
 
 - MRP et module Production (PP) : hors MVP Maintenance (décision du propriétaire, audit 47 §7). Le conflit Production–Maintenance (UAT-EAM-11) reste non testé.
 - Arrêts de production déclarés à la main ; pas de module Arrêts (UAT-EAM-18 partiel).
-- Non vérifié pour V350 / V351 : écrans anglais dans un navigateur et parcours 111 à 127 sur une pile qui porte ces migrations.
+- Vérifié le 19/12/2026 sur site (API de la branche, copie de la base de test portée en V351) : parcours 111 et 113 à 126 verts, parcours `128-maintenance-anglais` vert (six écrans en anglais, captures relues). Le parcours 127 (accessibilité) n'a pas tourné sur ce poste, faute de `@axe-core/playwright` dans le `node_modules` partagé ; il tourne en CI.
 - Déploiement Supabase de V350 / V351 : en attente de l'accord du propriétaire.

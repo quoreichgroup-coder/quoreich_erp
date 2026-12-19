@@ -21,7 +21,7 @@ export function MaintenancePage({ title, description, children, actions }: {
     <Breadcrumb items={[{ label: tr("maintenance:messages.stocks") }, { label: tr("maintenance:messages.maintenance"), href: "/maintenance" }, { label: title }]} />
     <GuidanceBanner title={title} description={description} />
     <PageHeader title={title} actions={<div className="flex items-center gap-2">
-      <Badge variant="outline">En développement</Badge>{actions}
+      <Badge variant="outline">{tr("maintenance:common.en_developpement")}</Badge>{actions}
     </div>} />
     {tenant.isPending || setup.isPending
       ? <p className="text-sm text-muted-foreground">{tr("maintenance:common.chargement")}</p>

@@ -232,7 +232,8 @@
     "libelle_2": "Libellé"
   },
   "common": {
-    "chargement": "Chargement…"
+    "chargement": "Chargement…",
+    "en_developpement": "En développement"
   },
   "equipment_sheet": {
     "motif": "Motif",
@@ -576,7 +577,8 @@
     "aucun_ordre_dont_le_debut_prevu_est_depasse": "Aucun ordre dont le début prévu est dépassé.",
     "ordres_en_retard": "Ordres en retard",
     "module_en_developpement_maintenance_corrective": "Module en développement : maintenance corrective et préventive des équipements enregistrés dans Stocks, planification, arrêts planifiés, coûts et indicateurs.",
-    "maintenance": "Maintenance"
+    "maintenance": "Maintenance",
+    "ouvrir_les_transactions": "Ouvrir les transactions"
   },
   "control": {
     "aucun_ecart": "Aucun écart.",

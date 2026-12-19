@@ -58,7 +58,7 @@ Les cibles de performance de NFR.yaml (p95 300 ms, etc.) n'ont pas été mesuré
 |---|---|---|---|
 | EAM-1 | V350 : compte des pièces consommées choisi dans les paramètres ; section analytique de l'ordre sur la charge | `EamIT.piecesConsommeesCompteEtAnalytique` | Couvert (IT) |
 | EAM-2 | V351 : un compte remplacé dans le plan est reporté dans le paramétrage | `EamIT.compteRemplaceSuiviParLeParametrage` | Couvert (IT) |
-| EAM-3 | Module traduit en anglais (catalogue `maintenance`, 910 clés) | `maintenance-keys.test.ts`, `npm run i18n:check` | Couvert (Vitest) ; écrans anglais non vus en navigateur |
+| EAM-3 | Module traduit en anglais (catalogue `maintenance`, 910 clés) | `maintenance-keys.test.ts`, `npm run i18n:check` | Couvert : Vitest, et parcours `128-maintenance-anglais` sur site (six écrans, aucun texte non traduit ; « En développement » et « Ouvrir les transactions » corrigés) |
 
 Parcours 111 à 127 non rejoués sur une pile qui porte V350 et V351.
 

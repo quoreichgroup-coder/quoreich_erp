@@ -12,7 +12,7 @@ export default function Maintenance() {
   useTranslation("maintenance");
   return <MaintenancePage title={tr("maintenance:dashboard.maintenance")}
     description={tr("maintenance:dashboard.module_en_developpement_maintenance_corrective")}
-    actions={<Button asChild><Link to="/maintenance/transactions">Ouvrir les transactions</Link></Button>}>
+    actions={<Button asChild><Link to="/maintenance/transactions">{tr("maintenance:dashboard.ouvrir_les_transactions")}</Link></Button>}>
     {({ tenantId, setup }) => <Dashboard tenantId={tenantId} today={setup.today} />}
   </MaintenancePage>;
 }
