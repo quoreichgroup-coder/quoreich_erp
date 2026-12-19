@@ -12,6 +12,7 @@ import type { MaintenanceSetup } from "@/lib/maintenance";
 /**
  * Paramètres V267 / V269 : contrôles avant clôture, horizon d'appel et tolérance du préventif, comptabilisation du coût de
  * main-d'œuvre (deux comptes distincts ; la base exige aussi le droit « accounting.chart » pour l'activer).
+ * V350 : compte des pièces sorties pour un ordre (vide = variation de stock) ; la section de l'ordre suit la charge.
  */
 export function MaintenanceAdvancedSettings({ tenantId, setup }: { tenantId: string; setup: MaintenanceSetup }) {
   const { run, busy } = useMaintenanceRun(tenantId);
@@ -24,6 +25,7 @@ export function MaintenanceAdvancedSettings({ tenantId, setup }: { tenantId: str
   const [post, setPost] = useState(s.post_labour_cost ?? false);
   const [expense, setExpense] = useState(s.labour_expense_account_id ?? "");
   const [absorption, setAbsorption] = useState(s.labour_absorption_account_id ?? "");
+  const [parts, setParts] = useState(s.parts_consumption_account_id ?? "");
   const days = (v: string) => /^\d{1,3}$/.test(v) && Number(v) <= 365;
   const valid = days(horizon) && days(tolerance) && (!post || (expense && absorption && expense !== absorption));
   const options = (accounts.data ?? []).filter((a) => a.is_active)
@@ -54,13 +56,17 @@ export function MaintenanceAdvancedSettings({ tenantId, setup }: { tenantId: str
             value={absorption} onChange={setAbsorption} placeholder="— Choisir —" options={options} disabled={!canEdit} />
           {expense && expense === absorption && <p className="text-xs text-destructive">Les deux comptes doivent être distincts.</p>}
         </>}
+        <FieldSelect id="eam-settings-parts" label="Compte des pièces consommées par les ordres" value={parts} onChange={setParts}
+          placeholder="Variation de stock (par défaut)" options={options} disabled={!canEdit} />
+        <p className="text-xs text-muted-foreground">La section analytique de l'ordre est reportée sur la charge.</p>
       </div>
       <div className="md:col-span-2">
         {!canEdit && <p className="mb-2 text-sm text-muted-foreground">Le droit « Paramétrer la maintenance » est requis.</p>}
         <Button size="sm" disabled={!canEdit || busy || !valid} onClick={() => run("save_settings", {
           checks_required_for_final: checks, default_call_horizon_days: Number(horizon), preventive_tolerance_days: Number(tolerance),
           post_labour_cost: post, labour_expense_account_id: post ? expense : (s.labour_expense_account_id ?? null),
-          labour_absorption_account_id: post ? absorption : (s.labour_absorption_account_id ?? null), expected_version: s.version,
+          labour_absorption_account_id: post ? absorption : (s.labour_absorption_account_id ?? null),
+          parts_consumption_account_id: parts || null, expected_version: s.version,
         }, "Paramètres enregistrés")}>Enregistrer le préventif et la comptabilisation</Button>
       </div>
     </CardContent>
