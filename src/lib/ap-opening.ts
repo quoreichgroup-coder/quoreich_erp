@@ -91,8 +91,15 @@ const amountOrRaw = (raw: string) => {
 };
 
 /** Problèmes du fichier à corriger avant l'envoi (ordre des dates incohérent, montants ambigus). */
+/** Lignes par fichier : au-delà, la reprise dépasse le délai d'une requête Supabase (2 000 lignes : 3,7 s mesurées). */
+export const AP_OPENING_MAX_ROWS = 2000;
+
 export function apOpeningFileIssues(records: Record<string, string>[], m: APOpeningMapping): string[] {
   const out: string[] = [];
+  const count = apOpeningRows(records, m).length;
+  if (count > AP_OPENING_MAX_ROWS) {
+    out.push(`Le fichier compte ${count} factures : au plus ${AP_OPENING_MAX_ROWS} par fichier. Découpez-le en plusieurs fichiers ; chacun est repris en entier ou pas du tout, et une facture déjà reprise est ignorée.`);
+  }
   if (apOpeningDateOrder(records, m) === "conflict") {
     out.push("Dates à la fois en jj/mm/aaaa et en mm/jj/aaaa : écrivez toutes les dates dans le même ordre (de préférence aaaa-mm-jj).");
   }

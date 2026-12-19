@@ -271,6 +271,13 @@ class RepriseDettesFournisseursIT {
     }
     assertThat(PostgresFixture.countAsAdmin(DATABASE, "SELECT count(*) FROM ap_invoices WHERE invoice_number = 'M-" + n + "-11'"))
         .as("tout ou rien").isZero();
+
+    // V336 : au plus 2 000 lignes par fichier (délai d'une requête dans le nuage) ; un fichier plus grand se découpe.
+    List<Map<String, Object>> grand = new java.util.ArrayList<>();
+    for (int i = 0; i <= 2000; i++) grand.add(ligne(i + 2, m, "G-" + n + "-" + i, cutoff, cutoff, "1"));
+    JsonNode trop = send(ADMIN, "/api/v1/ap/opening-batches", Map.of("cutoff_date", cutoff.toString(), "rows", grand),
+        status().isUnprocessableEntity());
+    assertThat(trop.get("error").asString()).contains("Au plus 2 000 lignes");
   }
 
   @Test
