@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "342";
+  private static final String DERNIERE_MIGRATION = "343";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -166,6 +166,8 @@ class SchemaMigrationIT {
   /** V18 — paramétrage comptable : référentiels et comptes de comptabilisation par société. */
   private static final Set<String> TABLES_AJOUTEES =
       Set.of(
+          // V343 — lots et péremption.
+          "item_batch_stock", "stock_batches", "stock_movement_batches",
           // V342 — emplacements dans les dépôts.
           "bin_transfers", "item_bin_stock", "item_fixed_bins", "stock_movement_bins", "warehouse_bins",
           // V341 — structures de codification des postes techniques.
@@ -350,6 +352,8 @@ class SchemaMigrationIT {
 
   private static final Set<String> FONCTIONS_AJOUTEES =
       Set.of(
+          // V343 — lots et péremption.
+          "apply_stock_movement_batches", "guard_item_tracking", "guard_stock_batch", "stock_batch_post",
           // V342 — emplacements dans les dépôts.
           "apply_stock_movement_bins", "guard_warehouse_bin", "guard_warehouse_bin_management", "stock_bin_post", "transfer_between_bins",
           // V341 — structures de codification des postes techniques.
@@ -816,6 +820,8 @@ class SchemaMigrationIT {
 
   private static final Set<String> POLITIQUES_AJOUTEES =
       Set.of(
+          // V343 — lots et péremption.
+          "item_batch_stock/Lecture société", "stock_batches/Lecture société", "stock_movement_batches/Lecture société", "stock_batches/Paramétrage habilité",
           // V342 — emplacements dans les dépôts.
           "bin_transfers/Lecture société", "item_bin_stock/Lecture société", "item_fixed_bins/Lecture société", "stock_movement_bins/Lecture société", "warehouse_bins/Lecture société", "item_fixed_bins/Paramétrage habilité", "warehouse_bins/Paramétrage habilité",
           // V341 — structures de codification des postes techniques.
@@ -1154,6 +1160,8 @@ class SchemaMigrationIT {
   /** V19 — contrôle analytique à la comptabilisation et gardes des imputations. */
   private static final Set<String> DECLENCHEURS_AJOUTES =
       Set.of(
+          // V343 — lots et péremption.
+          "items/trg_guard_item_tracking", "stock_movements/trg_stock_mov_batches", "stock_batches/trg_guard_stock_batch",
           // V342 — emplacements dans les dépôts.
           "warehouse_bins/trg_guard_warehouse_bin", "stock_movements/trg_stock_mov_bins", "warehouses/trg_guard_warehouse_bin_management",
           // V341 — structures de codification des postes techniques.

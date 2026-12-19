@@ -103,7 +103,8 @@
       "eam_notification": "Maintenance notification",
       "eam_work_order": "Maintenance work order",
       "equipment": "Equipment",
-      "bin_transfer": "Transfer between bins"
+      "bin_transfer": "Transfer between bins",
+      "batch": "Batch"
     }
   },
   "structures": {
