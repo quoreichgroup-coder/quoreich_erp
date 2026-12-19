@@ -1,5 +1,6 @@
 import { pdfSafe } from "@/lib/pdf-export";
 
+import { tr } from "@/i18n";
 /**
  * Étiquettes QR des équipements (V266, FC-02). Le QR porte le lien de la fiche (`/maintenance/master-data?code=…`) :
  * un téléphone l'ouvre directement, et la douchette ou la caméra de l'écran « Identifier » en extrait le code
@@ -27,7 +28,7 @@ export function labelPositions(count: number): { page: number; x: number; y: num
 
 /** Génère la planche PDF et la télécharge. jsPDF et qrcode sont chargés à la demande (hors du premier écran). */
 export async function printEquipmentLabels(items: LabelEquipment[], origin: string, fileName = "etiquettes-equipements.pdf") {
-  if (items.length === 0) throw new Error("Aucun équipement à étiqueter");
+  if (items.length === 0) throw new Error(tr("maintenance:messages.aucun_equipement_a_etiqueter"));
   const [{ default: jsPDF }, QRCode] = await Promise.all([import("jspdf"), import("qrcode")]);
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
   const qrSize = 29, pad = 4;
