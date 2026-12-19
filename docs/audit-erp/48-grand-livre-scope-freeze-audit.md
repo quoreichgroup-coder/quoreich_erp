@@ -1,0 +1,179 @@
+# 48 — Grand livre : audit Gate A pour D-GL-SF-001 (19 décembre 2026)
+
+**Statut : Scope Freeze NOT_PRONOUNCED. Gate A : dossier soumis. Gate B : ACCORDÉE par le propriétaire le 19/12/2026
+(« Accorder »), sans réponse explicite à D1–D8 : les choix par défaut proposés au §7 s'appliquent et restent révisables.
+Aucun déploiement Supabase ni production sans nouvel accord.**
+
+| Champ | Valeur |
+|---|---|
+| Cahier directeur | `docs/impove/MVP_GL/QERP_GL_SCOPE_FREEZE_DEV.md` (D-GL-SF-001 v1.0, hors git) |
+| Dépôt et commit audités | `quoreich_erp`, `origin/main` = `f1e61bb` (dernière migration V331) |
+| Branche de travail | `module/comptabilite-generale`, avancée localement à `f1e61bb`, worktree `../QERP-gl`, non poussée |
+| Matrice | `48-grand-livre-matrice.csv` (format `AUDIT_EVIDENCE_TEMPLATE.csv` étendu) |
+| Cadre | MASTER, SGF-01..16 (option C), QBMG (`docs/impove/Framework/QERP_SGF_MASTER_PACKAGE_V1.0_R06`) |
+
+## 1. Sources et limites
+
+- Lues : cahier D-GL-SF-001, MASTER, QBMG, `AGENTS.md`, `CLAUDE.md`, audits 12, 20, 21, 28, 33, 35 (passage au grand livre) ;
+  migrations V33, V38, V62, V105, V106, V120–V128, V157, V162–V165, V219, V264, V269.
+- `SOURCE_INCOMPLETE` : Vision 2026–2030 et décisions intermodules formalisées (absentes du poste) ; `docs/design-system.md`
+  n'a pas été relu en détail ; les 250 conditions / 40 réserves / 120 scénarios du cahier ne sont pas des listes ratifiées.
+- Règles AUDCIF / SYSCOHADA : citées d'après les audits existants. **À valider par un comptable qualifié.**
+- L'audit vérifie le code et les bases ; il n'a pas rejoué les parcours navigateur (voir §5).
+
+## 2. État déployé (lecture seule, 19/12/2026)
+
+- Base locale `qerp-main-postgres` : Flyway V342, 0 échec. Base `qerp-rh-local-postgres` : V325, 0 échec.
+  V33, V38, V105, V106, V120–V122, V128, V157, V162–V165, V264 présentes dans les deux.
+- Supabase `ymomubgdhufwtbsqqnas` : registre `qerp_deploy.applied_migrations` = 209 lignes, dernière
+  `20261218190000_logo_de_la_societe.sql`. Jumeaux de V157, V162, V163, V164, V165 (`…gl_transfer_stabilization`), V264 présents.
+- `npm run db:check-twins` : 208 paires V16..V331 synchronisées.
+- **CI `main` (f1e61bb) en échec sans exécution** : « The job was not started because recent account payments have failed
+  or your spending limit needs to be increased ». Aucun contrôle CI indépendant n'est donc disponible (QBMG-C023, C029).
+
+## 3. Ce qui existe et fonctionne (EXISTING_VERIFIED, à réutiliser)
+
+- Plans : référentiels versionnés, règles de qualité, plan opérationnel / secondaires, correspondances, migration, import guidé
+  (V60–V69, V264). Hiérarchie par préfixe de code (`guard_gl_account`, V264:277) : un cycle est impossible par construction.
+- Contrôle d'imputation : regroupement, inactif, bloqué, collectif hors flux manuel (`guard_journal_line_account`, V62:227) ;
+  isolation société sur toute FK (V55) ; analytique obligatoire / interdite par compte (V19, V62).
+- Détermination des comptes : rôles + jeux de comptes tiers / article, refus QG001 sans repli silencieux (V18, V105:121).
+- Calendrier : exercices (premier 1–18 mois, décalé possible, deux ouverts au plus), périodes générées, statut par module,
+  ordre de clôture bloquant, réouverture avec droit et motif (V33:608, V33:676).
+- Journaux et pièces : numérotation sans trou par journal et année, lots par journal × période, plusieurs lots
+  (`seq`, V162:144), intangibilité, contre-passation liée (V38, V162, V165).
+- Moteur de transfert Sage 300 : `on_post` / `on_request`, `append` / `new`, regroupements, simulation avec jeton,
+  origines consultables, clôture bloquée par les écritures en attente (V162:73, V165:304). Écran `GlTransferPanel`.
+- Contrôles : anomalies, intégrité (BALANCED, PIECE_SEQUENCE, AUDIT_CHAIN…), concordance GL / auxiliaires à date,
+  piste d'audit chaînée SHA-256 non effaçable (V106:204, V120:183).
+- Clôture annuelle : écriture de résultat unique, aperçu, état des à-nouveaux, report sans écriture AN (décision du
+  propriétaire, V121:194). Balance six colonnes et grand livre imprimables (V157:69). Bilan, CR, SIG, TFT, notes annexes (V63, V122, V123).
+- Devises : taux datés, BCEAO, écarts réalisés, réévaluation de clôture avec extourne et provision (V124–V130, V128:112).
+- API Java sur site : 70 routes `ledger` / `charts`, saisie manuelle transactionnelle (`JournalEntries.java:31`).
+
+## 4. Écarts constatés (PARTIAL / DEFECTIVE / MISSING)
+
+Classement par risque. « Réutilise » nomme l'existant à enrichir, sans moteur parallèle.
+
+### Critiques ou élevés
+1. **G-01 DEFECTIVE — origines non rattachées au transfert.** `payroll_advance` (V219:15) et `maintenance_labour` (V269:256)
+   ne figurent pas dans `gl_transfer_sources` (V162:46) : elles passent toujours à la validation, même si la Paie ou la
+   Maintenance est réglée « à la demande ». Réutilise : table `gl_transfer_sources` + contrôle de schéma qui refuse une
+   origine non classée. Maintenance / Paie à notifier (intermodule).
+2. **G-02 MISSING — approbation et séparation des tâches des écritures manuelles.** Un comptable saisit et comptabilise
+   seul son écriture ; droits par rôle `admin` / `accountant` (politiques `je_insert_accountant`, `je_update_accountant`),
+   pas par droit du catalogue. Réutilise : statuts existants + modèle d'approbation à niveaux (V39 / V41) + catalogue.
+3. **G-03 PARTIAL — atomicité et idempotence de la saisie manuelle dans le nuage.** `useCreateJournalEntry`
+   (`use-journal-data.ts:83`) enchaîne 4 écritures depuis le navigateur (en-tête brouillon, lignes, analytique, passage
+   en « posted ») avec suppression compensatoire ; aucune clé d'idempotence. Le bouton est désactivé pendant l'envoi.
+   Sur site, la même opération est atomique. Réutilise : une RPC unique `create_journal_entry` (comme les autres modules).
+4. **G-04 PARTIAL (requalifié le 19/12) — `gl_accounts.currency_mode` sans effet.** L'attribut est stocké (V62:124),
+   mais `journal_lines` ne porte aucune devise : toutes les lignes sont en devise société, et la devise vit dans les pièces
+   (V124–V128). Il n'y a donc rien à contrôler sur la ligne. Ce n'est pas un correctif. Décision **D9** : masquer l'attribut,
+   ou ajouter la devise de transaction aux lignes (chantier WP-14).
+5. **G-05 MISSING — lettrage manuel / partiel / délettrage hors clients.** Seul le lettrage automatique 411 existe
+   (`letter_ar_invoice`, V105:537). Rien pour 401, comptes d'attente, 47x. Réutilise : `journal_lines.lettering_code`, `ar_letterings`.
+6. **G-06 MISSING — reprise des soldes d'ouverture GL.** Pas d'import d'écritures ni de balance d'ouverture ; la reprise
+   des dettes fournisseurs (V330, branche Achats) suppose pourtant « le 401 vient du solde d'ouverture du GL ».
+   Réutilise : import guidé du plan (aperçu, erreurs par ligne, validation par une seconde personne, V65).
+
+### Moyens
+7. **G-07 MISSING — écritures d'abonnement et extourne automatique** (Sage 300 « Recurring Entries / Auto Reverse »,
+   SAP FBD1 / F.81). Réutilise : saisie manuelle + `reverse_journal_entry`.
+8. **G-08 PARTIAL — statuts de période.** Seulement ouvert / fermé par module ; ni « future saisissable », ni « fermeture
+   souple », ni « définitivement fermée » au niveau période ; aucune période spéciale (13e) : le code `YYYY-MM` est unique
+   (V33:84). Référence : D365 Open / On hold / Permanently closed ; Oracle Future Enterable / Closed / Permanently Closed.
+9. **G-09 MISSING — cockpit de clôture mensuelle** (tâches, dépendances, preuves). L'ordre de clôture est appliqué, mais
+   aucune liste de contrôles avec preuves n'est présentée. Réutilise : `gl_integrity_checks`, `gl_subledger_reconciliation`, onglet Périodes.
+10. **G-10 PARTIAL — journal déterminé par un `CASE` codé en dur** (`journal_for_source`, V219:7), non paramétrable par
+    société (règle « tout paramétrable »).
+11. **G-11 PARTIAL — lots sans cycle de vie.** `journal_batches` n'a pas de statut ni d'approbation (V38:61) ; l'état
+    ouvert / fermé vient du verrou de période. Pas d'import de lot.
+12. **G-12 PARTIAL — états financiers : export CSV seul, pas de forage rubrique → compte → écriture → pièce**
+    (`FinancialStatementPanel.tsx:130`). Balance et grand livre ont déjà PDF.
+13. **G-13 MISSING — TVA : aucune déclaration ni concordance déclaration / GL.** Codes TVA et retenues existent (V21, V136).
+14. **G-14 MISSING — écrans GL non traduits** : aucune route `/journal/*` dans `I18N_READY_PAGES` (`ready-routes.ts:7`) ;
+    seul le panneau de transfert est FR/EN.
+
+### Faibles ou à vérifier (UNVERIFIED)
+15. Règles de détermination datées et simulation de détermination : pas de date d'effet sur les jeux de comptes (UNVERIFIED besoin réel).
+16. Concurrence clôture / comptabilisation : verrous par société dans le transfert (V165) ; test T13 dédié à écrire.
+17. Volumes : aucune mesure représentative de balance / grand livre (T25).
+18. `exit_payout` (V326) : origine à classer après lecture du module RH.
+
+## 5. Tests exécutés (résultats réels)
+
+| Commande | Résultat |
+|---|---|
+| `npx tsc --noEmit -p tsconfig.app.json` | 0 erreur |
+| `npm run lint` | 0 erreur, 1 152 avertissements |
+| `npm run db:check-twins` | 208 paires synchronisées |
+| `npx vitest run` | 1 315 réussis, 6 en échec (4 fichiers hors GL : ventes, stocks, connexion) ; relancés seuls : 5 dépassements de délai, 1 réussi. Charge machine probable (3 piles Docker actives), **non prouvé** |
+| ITs Java GL ciblés (17 classes) | 56 réussis, 0 échec (§5.1) |
+| Parcours 50, 97, 98 nuage / sur site | **NON EXÉCUTÉS** (pile sur site occupée par d'autres branches ; à autoriser) |
+
+### 5.1 ITs Java
+
+`./mvnw -B -ntp verify -Dit.test=<17 classes>` sur `f1e61bb`, JDK 25, Testcontainers : **56 tests, 0 échec, 0 erreur,
+BUILD SUCCESS**. Classes : AvancesEtReevaluationDevises (1), CalendrierFiscal (3), ClotureExercice (1), ControlesGrandLivre (2),
+CorrespondancesPlans (3), EtatsParRubriques (8), GlTransfer (19), ImportPlanComptable (3), JeuxDeComptes (4), JournauxEtLots (2),
+LedgerApi (2), MigrationPlanComptable (1), NotesAnnexes (1), PisteAuditChainee (1), PlanComptableSyscohada (2),
+ReferentielsEtReglesQualite (2), TableauFluxTresorerie (1). La suite complète `verify` n'a pas été rejouée.
+Aucun de ces tests ne couvre G-01, G-03 ou G-04 : leur vert ne contredit pas ces écarts.
+
+## 6. Benchmark (sources officielles)
+
+| Capacité | Référence | Retenu pour QERP |
+|---|---|---|
+| Statuts de période | D365 : Open / On hold / Permanently closed ([Microsoft](https://learn.microsoft.com/en-us/dynamics365/finance/general-ledger/close-general-ledger-at-period-end)) ; Oracle : Never Opened / Future Enterable / Open / Closed / Permanently Closed ([Oracle](https://docs.oracle.com/en/cloud/saas/financials/26a/oedmf/glperiodstatuses-28953.html)) | Proposé : ajouter « fermeture définitive » au niveau exercice déjà existant + « future saisissable » ; à arbitrer |
+| Période d'ajustement | Sage 300 : 12 ou 13 périodes, période d'ajustement au dernier jour ([Sage](https://help.sage300.com/en-us/2026/classic/Content/Financials/General_Ledger/Setup/AboutFiscalYearsAndPeriods.htm)) | À arbitrer (SYSCOHADA n'impose pas de 13e période) |
+| Abonnement / extourne | Sage 300 Recurring Entries + Auto Reverse ([Sage](https://help.sage300.com/en-us/2023/classic/Content/Financials/General_Ledger/Setup/RecurringEntries/SettingUpRecurringEntries.htm)) ; SAP FBD1 / F.14 et F.81 ([SAP](https://help.sap.com/docs/SUPPORT_CONTENT/fiaccounting/3361880609.html)) | Retenu (G-07) |
+| Report des soldes | SAP FAGLGVTR ajuste le report lors d'une écriture tardive sur l'exercice précédent ([SAP](https://help.sap.com/docs/SAP_S4HANA_ON-PREMISE/67e323b7117e4c91869c258933f47182/49c2d553088f4308e10000000a174cb4.html)) | Déjà équivalent : soldes cumulés sans AN (V121), aucune relance nécessaire |
+| Fermeture définitive d'exercice | D365 recommande de ne pas la cocher avant la fin des audits ([Microsoft](https://learn.microsoft.com/en-us/dynamics365/finance/general-ledger/year-end-close)) | QERP : clôture d'exercice déjà définitive ; à confirmer avec le comptable |
+| Passage au GL | Sage 300 onglet Intégration (audit 35) | Déjà en place (V162–V165) |
+
+Sage 100cloud Comptabilité : non documenté dans cette passe (`SOURCE_INCOMPLETE`).
+
+## 7. Décisions à trancher par le propriétaire (avant Gate B)
+
+- D1 — Approbation des écritures manuelles : obligatoire, par seuil, ou désactivable par société (défaut proposé : désactivée, paramétrable).
+- D2 — Statuts de période : ajouter « fermeture souple » et/ou « future saisissable » ? Période spéciale 13 : oui / non.
+- D3 — Atomicité des lots importés : tout ou rien (proposé) ou partiel avec rapport.
+- D4 — Reprise des soldes d'ouverture : par écriture d'ouverture datée (source `opening`) ou par soldes initiaux hors journal.
+- D5 — Lettrage manuel : périmètre MVP (401 + comptes d'attente proposé).
+- D6 — Déclaration TVA : dans le GL MVP ou lot Fiscalité séparé.
+- D7 — Cibles Automation First (95 / 98 / 90 %) : à valider après mesure de base.
+- D8 — Débloquer la facturation GitHub Actions : sans CI, aucune fusion conforme à QBMG.
+- D9 — Devise des lignes d'écriture (voir G-04) : masquer `currency_mode` ou porter la devise de transaction sur les lignes.
+
+## 8. Plan d'implémentation proposé (après Gate B uniquement)
+
+Plage de migrations demandée : **V360–V369** (jumeaux à partir de `20261221100000`), à inscrire dans
+`QERP-audits/COORDINATION-MIGRATIONS.md` après accord. Branches QBMG `feature/gl/<tâche>` depuis `module/comptabilite-generale`.
+
+- Lot GL-1 (correctifs, P0) : G-01 rattacher les origines + garde de schéma ; G-03 RPC unique idempotente pour la
+  saisie manuelle. G-04 sorti du lot (D9). **Réalisé, voir §9.**
+- Lot GL-2 (P0) : G-02 approbation et SoD des écritures manuelles (droits catalogue, niveaux, paramètre société).
+- Lot GL-3 (P0) : G-06 import d'écritures / soldes d'ouverture sur le modèle de l'import du plan.
+- Lot GL-4 (P0) : G-05 lettrage manuel / partiel / délettrage tracé.
+- Lot GL-5 (P0) : G-09 cockpit de clôture mensuelle sur les contrôles existants ; G-08 selon D2.
+- Lot GL-6 (P0/P1) : G-07 abonnements et extourne ; G-10 journaux paramétrables ; G-11 statut de lot.
+- Lot GL-7 (P0) : G-12 forage et exports des états ; G-14 traduction des 7 écrans GL.
+- G-13 (TVA) : selon D6.
+
+Chaque lot : migration additive jumelle, API Java + OpenAPI, écran existant enrichi, tests positifs / négatifs /
+concurrence / isolation, parcours nuage et sur site. Aucun déploiement Supabase sans accord.
+
+## 9. Lot GL-1 réalisé (19/12/2026, branche `feature/gl/lot1-correctifs`, non poussée)
+
+Migration **V360** `grand_livre_origines_et_saisie_atomique` + jumelle Supabase `20261222100000_…` (non déployée).
+
+| Écart | Correction | Réutilisé | Preuve |
+|---|---|---|---|
+| G-01 | `payroll_advance` → PAYROLL, `maintenance_labour` → nouveau module de transfert MAINTENANCE (module société « Maintenance ») ; `require_gl_transfer_access` le reconnaît ; panneau GL et type `TransferModule` complétés | V162/V165 (moteur de transfert) | `OriginesEtSaisieGrandLivreIT` : 2 tests de report + **balayage** de toutes les origines littérales des fonctions (`post_two_line_entry*`, `INSERT INTO journal_entries … VALUES`) : toute origine non classée fait échouer le build |
+| G-03 | `create_journal_entry(entry, lines, post, request_id)` SECURITY INVOKER : en-tête, lignes, sections, comptabilisation en une transaction ; clé `journal_entries.client_request_id` (index unique partiel, figée par `trg_guard_journal_request_id`, QG042) ; une relance rend l'écriture existante (`replayed`) | RLS, gardes et contrôles existants (équilibre, période, analytique, compte) ; même fonction sur site (`JournalEntries.java`) et nuage (`useCreateJournalEntry`) | IT : un appel, relance sans doublon, refus sans reste, brouillon, ligne unique refusée, lecteur refusé (42501), clé figée ; `LedgerApiIT` : relance API ; Vitest `use-journal-create` (4) |
+
+L'écran garde une clé par saisie (`useRef`), renouvelée après succès : un double clic ou une relance après coupure ne
+crée pas de doublon. Avant V360, le nuage enchaînait 4 écritures navigateur et compensait par suppression.
+
+G-04 sorti du lot : décision D9 (§7).

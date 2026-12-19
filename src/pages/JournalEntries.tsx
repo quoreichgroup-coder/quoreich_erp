@@ -3,7 +3,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { exportToCSV } from "@/lib/csv-export";
 import { ExportMenu } from "@/components/ExportMenu";
 import { exportTable } from "@/lib/table-export";
-import { useState, useMemo } from "react";
+import { useState, useMemo, useRef } from "react";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import { DocumentPrintButtons } from "@/components/DocumentDetail";
@@ -93,6 +93,9 @@ const JournalEntries = () => {
   const [entryDate, setEntryDate] = useState<Date>(new Date());
   const [entryRef, setEntryRef] = useState("");
   const [entryDesc, setEntryDesc] = useState("");
+  // Une clé par saisie (V360) : un second envoi de la même saisie (double clic, relance après coupure)
+  // rend l'écriture déjà créée au lieu d'en créer une autre. Renouvelée après un enregistrement réussi.
+  const requestId = useRef(crypto.randomUUID());
   const [lines, setLines] = useState<FormLine[]>([
     { id: 1, account_id: "", label: "", debit: "", credit: "", analytics: {} },
     { id: 2, account_id: "", label: "", debit: "", credit: "", analytics: {} },
@@ -174,6 +177,7 @@ const JournalEntries = () => {
       description: entryDesc,
       source: "manual",
       status,
+      request_id: requestId.current,
       lines: lines.filter(l => l.account_id).map(l => ({
         account_id: l.account_id,
         description: l.label,
@@ -185,6 +189,7 @@ const JournalEntries = () => {
     } catch {
       return; // refus déjà affiché par la mutation ; la saisie reste ouverte
     }
+    requestId.current = crypto.randomUUID();
     setShowNewEntry(false);
     setLines([
       { id: 1, account_id: "", label: "", debit: "", credit: "", analytics: {} },

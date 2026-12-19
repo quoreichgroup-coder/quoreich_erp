@@ -80,6 +80,16 @@ class LedgerApiIT {
     assertThat(e.get("posted_by").asString()).as("auteur de la comptabilisation posé par le serveur").isEqualTo(ADMIN);
     String id = e.get("id").asString();
 
+    // V360 : la relance d'une même requête (double clic, nouvel essai après coupure) rend la même écriture.
+    String rejouable = "{\"entry_number\":\"OD-API-3\",\"entry_date\":\"" + java.time.LocalDate.now() + "\",\"description\":\"Relance\","
+        + "\"request_id\":\"00000000-0000-0000-0000-00000000c0de\",\"status\":\"posted\",\"lines\":[{\"account_id\":\"" + achats + "\",\"debit\":700,\"credit\":0},"
+        + "{\"account_id\":\"" + banque + "\",\"debit\":0,\"credit\":700}]}";
+    JsonNode premier = envoyer("/api/v1/gl/journal-entries", rejouable, 201);
+    JsonNode second = envoyer("/api/v1/gl/journal-entries", rejouable, 201);
+    assertThat(second.get("id").asString()).isEqualTo(premier.get("id").asString());
+    assertThat(second.get("replayed").asBoolean()).isTrue();
+    assertThat(PostgresFixture.countAsAdmin(DATABASE, "SELECT count(*) FROM journal_entries WHERE entry_number = 'OD-API-3'")).isEqualTo(1);
+
     JsonNode refus = envoyer("/api/v1/gl/journal-entries", "{\"entry_number\":\"OD-API-2\",\"entry_date\":\"" + java.time.LocalDate.now() + "\",\"description\":\"x\","
         + "\"source\":\"manual\",\"status\":\"posted\",\"lines\":[{\"account_id\":\"" + achats + "\",\"debit\":5000,\"credit\":0},"
         + "{\"account_id\":\"" + banque + "\",\"debit\":0,\"credit\":4000}]}", 422);
