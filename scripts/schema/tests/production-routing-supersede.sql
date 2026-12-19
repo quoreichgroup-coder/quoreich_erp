@@ -13,7 +13,7 @@ DO $test$
 DECLARE
  t uuid:=gen_random_uuid(); author uuid:=gen_random_uuid(); reviewer uuid:=gen_random_uuid(); review_role uuid:=gen_random_uuid();
  site uuid:=gen_random_uuid(); wc uuid:=gen_random_uuid(); unit uuid; product uuid:=gen_random_uuid(); bom uuid:=gen_random_uuid();
- binding jsonb; ops jsonb; first jsonb; second jsonb; result jsonb;
+ binding jsonb; ops jsonb; first jsonb; second jsonb; result jsonb; version uuid:=gen_random_uuid();
 BEGIN
  INSERT INTO public.tenants(id,name,currency) VALUES(t,'PP routing supersede synthetic','XOF');
  UPDATE public.company_setup SET status='complete' WHERE tenant_id=t;
@@ -53,6 +53,21 @@ BEGIN
  PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',author)::text,true);
  second:=public.production_routing('reopen',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),'id',second->'id','row_version',3,'reason','Start in June'));
  second:=public.production_routing('submit',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),'id',second->'id','row_version',4,'valid_from','2027-06-01'));
+ -- Une version de production active sur la gamme source et sans fin bloque le remplacement ; une fin à la date
+ -- de remplacement le laisse passer.
+ EXECUTE 'RESET ROLE';
+ INSERT INTO public.production_versions(id,tenant_id,code,name,state,bom_id,routing_id,source_snapshot,valid_from,created_by,updated_by)
+ VALUES(version,t,'SUP-VER','Version on the source','submitted',bom,(first->>'id')::uuid,'{}'::jsonb,'2027-01-01',author,author);
+ EXECUTE 'SET LOCAL ROLE authenticated';
+ PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',reviewer)::text,true);
+ PERFORM pg_temp.pp_supersede_refusal('an active production version past the replacement date blocks it','approve',
+  jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),'id',second->'id','row_version',5),'22023');
+ result:=public.production_routing('read',jsonb_build_object('expected_tenant',t,'id',first->'id'));
+ IF result->>'valid_until' IS NOT NULL THEN RAISE EXCEPTION 'Blocked replacement changed the source'; END IF;
+ EXECUTE 'RESET ROLE';
+ UPDATE public.production_versions SET valid_until='2027-06-01' WHERE id=version;
+ EXECUTE 'SET LOCAL ROLE authenticated';
+ RAISE NOTICE 'PASS a version ending at the replacement date no longer blocks it';
  PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',reviewer)::text,true);
  second:=public.production_routing('approve',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),'id',second->'id','row_version',5));
  IF second->>'state'<>'approved' THEN RAISE EXCEPTION 'Revision after an open-ended source was not approved'; END IF;
