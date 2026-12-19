@@ -1,0 +1,100 @@
+# Maintenance (EAM) — documentation technique
+
+État au 19/12/2026, branche `module/maintenance-audit47` (V350, V351 et traduction : poussées, non fusionnées, non déployées). Guide fonctionnel : [guides/guide-utilisateur-maintenance.md](guides/guide-utilisateur-maintenance.md) (anglais : [guides/user-guide-maintenance.en.md](guides/user-guide-maintenance.en.md)). Recette : [recette-maintenance-mvp.md](recette-maintenance-mvp.md). Revue : `docs/audit-erp/47-revue-production-maintenance.md` (branche `docs/revue-pp-eam`).
+
+## 1. Présentation du module (standard des modules)
+
+Le module suit le standard `standard("/maintenance")` de `src/lib/navigation.ts`, dans la section **Stocks** de la barre latérale ; `navigation.test.ts` le vérifie.
+
+| Menu | Route | Page | Onglets (`?tab=`) | Composants principaux |
+|---|---|---|---|---|
+| Tableau de bord | `/maintenance` | `src/pages/Maintenance.tsx` | — | ordres en retard |
+| Transactions | `/maintenance/transactions` | `MaintenanceTransactions.tsx` | `notifications`, `orders`, `preventive`, `planning` | `MaintenancePreventive` (+ `MaintenanceStrategies`), `MaintenancePlanning` (+ `MaintenanceGantt`, `MaintenanceShutdowns`, `MaintenanceBaselines`), `MaintenanceServicesBom`, `MaintenanceTaskLists` |
+| Données de base | `/maintenance/master-data` | `MaintenanceMasterData.tsx` | `locations`, `equipment`, `work-centers`, `classes`, `task-lists`, `calendars` | `MaintenanceEquipmentSheet`, `MaintenanceClasses`, `MaintenanceCalendars`, `MaintenanceImport`, `MaintenanceIdentify` |
+| Rapports | `/maintenance/reporting` | `MaintenanceReporting.tsx` | — | `MaintenanceIndicators` |
+| Contrôle | `/maintenance/control` | `MaintenanceControl.tsx` | — | — |
+| Paramètres | `/maintenance/settings` | `MaintenanceSettings.tsx` | — | `MaintenanceAdvancedSettings`, `MaintenanceTimeSettings` |
+
+Les pièces sont des onglets de Transactions ; aucune entrée de menu ne porte le nom d'une pièce. Les équipements ne sont pas une table de la maintenance : ils viennent du registre `inventory_equipment` (Stocks → Données de base → Matériel) et `eam_technical_objects` les décrit.
+
+## 2. Migrations
+
+| Migration | Contenu |
+|---|---|
+| V265 | Socle et corrective : paramètres, emplacements, objets techniques, référentiels, notifications, ordres, opérations, pièces, sorties, confirmations, journal `eam_events`, idempotence `eam_requests`, catalogue de droits `maintenance.*`. |
+| V266 | Objets et cycle de vie, classes et caractéristiques, installations, postes de travail, gammes versionnées, nomenclature d'équipement, contrôles de fin d'intervention, registre d'actions `eam_handlers`. |
+| V267 | Préventif et conditionnel : points de mesure, relevés, alertes, stratégies, plans, cycles, appels. |
+| V268 | Planification, calendriers, arrêts, reports, planning figé, prestations, demandes d'achat d'ordre. |
+| V269 | Coûts, clôture financière, fiabilité, indicateurs. |
+| V270 | Modèle de temps d'ouverture, approbation du planning figé par un tiers. |
+| V350 | Compte des pièces consommées (`eam_settings.parts_consumption_account_id`) et section analytique de l'ordre sur la charge (audit 47, EAM-1). |
+| V351 | Déclencheur `trg_eam_follow_replaced_account` sur `gl_accounts.replaced_by` : les comptes du paramétrage suivent un compte remplacé (audit 47, EAM-2). |
+
+Chaque migration a son jumeau Supabase (`npm run db:check-twins`). V350 et V351 : jumeaux `20261220100000_…` et `20261220110000_…`, plage réservée V350–V359 dans `QERP-audits/COORDINATION-MIGRATIONS.md`.
+
+## 3. Modèle de données
+
+Toutes les tables portent `tenant_id` et des clés composites `(tenant_id, id)` : une ligne ne cite que des objets de sa société. Tables : `eam_settings`, `eam_functional_locations`, `eam_technical_objects`, `eam_references`, `eam_notifications`, `eam_work_orders`, `eam_work_order_operations`, `eam_work_order_materials`, `eam_work_order_issues`, `eam_work_order_checks`, `eam_work_order_services`, `eam_order_requisitions`, `eam_confirmations`, `eam_events`, `eam_classes`, `eam_characteristics`, `eam_class_characteristics`, `eam_object_values`, `eam_installations`, `eam_work_centers`, `eam_task_lists` (+ `_operations`, `_checks`, `_materials`), `eam_equipment_bom`, `eam_measuring_points`, `eam_measurements`, `eam_alerts`, `eam_strategies`, `eam_strategy_packages`, `eam_maintenance_plans`, `eam_plan_cycles`, `eam_plan_calls`, `eam_calendars`, `eam_calendar_days`, `eam_shutdowns`, `eam_order_reschedules`, `eam_baselines`, `eam_baseline_items`. Schéma fermé `qerp_module_internal` : `eam_requests`, `eam_handlers` et toutes les fonctions de traitement.
+
+## 4. Sécurité
+
+- **Lecture** : RLS « Lecture société » (`tenant_id = get_user_tenant_id(auth.uid())`) plus politiques restrictives `company_module_*` (module actif).
+- **Écriture** : aucune écriture directe. Tout passe par `public.maintenance(_action, _data)` (SECURITY DEFINER) qui :
+  1. résout la société depuis `profiles` (jamais depuis le client) ;
+  2. refuse si `expected_tenant_id` diffère de la société active (changement d'onglet) ;
+  3. verrouille la ligne d'activation du module (`tenant_modules … FOR SHARE`) et appelle `require_company_module('Maintenance')` ;
+  4. route l'action vers son gestionnaire de `eam_handlers` ; chaque gestionnaire appelle `eam_require('maintenance.<droit>')` (42501 sinon).
+- **Idempotence** : chaque écriture porte un `request_id` ; rejouée à l'identique, la base rend la réponse enregistrée dans `eam_requests`.
+- **Concurrence** : `expected_version` sur les données versionnées ; écart = 40001 « Donnée modifiée entre-temps ».
+- **Séparation des tâches** en base : libération par un tiers (`eam_settings.release_second_person`), approbation du planning figé par un tiers (V270).
+- **Comptes** : `eam_postable_account` refuse un compte inactif ou de regroupement (QG050). Changer le compte des pièces exige aussi `accounting.chart` (V350).
+- Codes renvoyés : 22023 et QG050 (données refusées) → 422 ; 42501 → 403 ; 40001 → 409 (`DatabaseRefusalAdvice`).
+
+## 5. Comptabilisation
+
+- **Pièces** : la sortie et le retour créent un `stock_movements` (`maintenance_issue` / `maintenance_return`, `reference_type = 'eam_work_order'`). En inventaire permanent, `on_stock_movement_je` passe l'écriture : stock (rôle `INVENTORY` du jeu de comptes de l'article) contre `eam_settings.parts_consumption_account_id`, ou `STOCK_VARIATION` si vide. La section analytique de l'ordre est portée sur la ligne de charge (`impute_entry_analytics`). Un compte devenu inactif ou de regroupement refuse le mouvement (QG001).
+- **Main-d'œuvre** : à la clôture financière, si le paramètre est actif, temps réels × taux horaire du poste, compte de charge contre compte de contrepartie (production immobilisée ou transfert de charges).
+- **Compte remplacé** : `replace_gl_account` et `apply_chart_migration` posent `replaced_by` ; V351 reporte le nouveau compte dans les trois comptes de `eam_settings`, incrémente `version` et trace `account_replaced` dans `eam_events`.
+
+## 6. API et front
+
+- **Nuage** : le front appelle `public.maintenance` par Supabase.
+- **Sur site** : `MaintenanceController`, `POST /api/v1/maintenance/actions/maintenance` (liste blanche : la seule fonction `maintenance`).
+- **Hook** : `src/hooks/use-maintenance.ts` (`moduleRpc("maintenance", "maintenance", …)`) ajoute `expected_tenant_id` à chaque appel et un `request_id` neuf à chaque écriture. Lectures : actions `read_*` (`read_setup`, `read_orders`, `read_order`, `read_notifications`, `read_equipment`, `read_equipment_detail`, `read_engineering`, `read_preventive`, `read_measurements`, `read_simulation`, `read_planning`, `read_baseline`, `read_availability`, `read_costs`, `read_kpis`, `read_reliability`).
+- **Logique pure** : `src/lib/maintenance.ts` (libellés, textes de conflit, modèle de temps), `src/lib/maintenance-labels.ts`, `src/lib/maintenance-import.ts` (en-têtes reconnus de l'import Excel).
+
+## 7. Traduction (audit 47, EAM-3)
+
+- Espace de noms `maintenance` (`src/i18n/locales/{fr,en}/maintenance.json`, 910 clés chacun), déclaré dans `NAMESPACES` (`src/i18n/index.ts`).
+- Les six pages appellent `useTranslation("maintenance")` ; les six routes sont dans `I18N_READY_PAGES` (`src/i18n/ready-routes.ts`).
+- Les 24 fichiers du module sont dans `scripts/i18n/perimetre-pilote.js` : `i18next/no-literal-string` refuse tout nouveau texte en dur.
+- Les tables de libellés au niveau module utilisent `lazyValue` (`@/i18n/lazy-value`) pour suivre la langue courante.
+- Volontairement non traduits : les en-têtes reconnus par l'import (`maintenance-import.ts`), le nom du fichier modèle, les messages de refus de la base (en français).
+- Test : `src/i18n/__tests__/maintenance-keys.test.ts` (toute clé utilisée existe dans les deux langues ; les libellés changent avec la langue).
+
+## 8. Tests
+
+| Niveau | Fichier | Couverture |
+|---|---|---|
+| Java (base réelle) | `MaintenanceCorrectiveIT` (5) | parcours corrigé, isolation, droits, module, idempotence, concurrence, contre-passation des temps |
+| Java (base réelle) | `MaintenanceEamCompletIT` (10) | objets, gammes, préventif, planification, coûts, indicateurs, V270, V350 (`piecesConsommeesCompteEtAnalytique`), V351 (`compteRemplaceSuiviParLeParametrage`) |
+| Java | `SchemaMigrationIT`, `IsolationSocietesIT`, `CompanySetupIT` | schéma, isolation, garde de module |
+| Vitest | `src/lib/__tests__/maintenance*`, `src/components/maintenance`, `maintenance-keys.test.ts` | logique pure, composants, catalogue |
+| Parcours | `tests/e2e/parcours/111`, `113`–`127` `-maintenance-*.spec.ts` | rejoués sur site (`npm run test:e2e:sur-site`) et dans le nuage |
+
+Commandes :
+
+```bash
+cd services/api
+JAVA_HOME=/c/Users/Abdouramane/tools/jdk-25.0.5+8 ./mvnw -B -ntp verify -Dtest=none -Dsurefire.failIfNoSpecifiedTests=false \
+  -Dit.test='MaintenanceEamCompletIT,MaintenanceCorrectiveIT'
+npx vitest run src/lib/__tests__/maintenance src/components/maintenance src/i18n/__tests__/maintenance-keys.test.ts
+npm run i18n:check && npm run db:check-twins
+```
+
+## 9. Hors périmètre du MVP et points ouverts
+
+- MRP et module Production (PP) : hors MVP Maintenance (décision du propriétaire, audit 47 §7). Le conflit Production–Maintenance (UAT-EAM-11) reste non testé.
+- Arrêts de production déclarés à la main ; pas de module Arrêts (UAT-EAM-18 partiel).
+- Non vérifié pour V350 / V351 : écrans anglais dans un navigateur et parcours 111 à 127 sur une pile qui porte ces migrations.
+- Déploiement Supabase de V350 / V351 : en attente de l'accord du propriétaire.

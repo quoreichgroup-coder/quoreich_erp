@@ -51,3 +51,15 @@ Les cibles de performance de NFR.yaml (p95 300 ms, etc.) n'ont pas été mesuré
 
 1. UAT-11 et UAT-18 dépendent des modules Production et Arrêts, hors de ce lot.
 2. Recette métier par le propriétaire.
+
+## Corrections de l'audit 47 (19/12/2026, branche `module/maintenance-audit47`, non fusionnée, non déployée)
+
+| Écart | Correction | Preuve | État |
+|---|---|---|---|
+| EAM-1 | V350 : compte des pièces consommées choisi dans les paramètres ; section analytique de l'ordre sur la charge | `EamIT.piecesConsommeesCompteEtAnalytique` | Couvert (IT) |
+| EAM-2 | V351 : un compte remplacé dans le plan est reporté dans le paramétrage | `EamIT.compteRemplaceSuiviParLeParametrage` | Couvert (IT) |
+| EAM-3 | Module traduit en anglais (catalogue `maintenance`, 910 clés) | `maintenance-keys.test.ts`, `npm run i18n:check` | Couvert (Vitest) ; écrans anglais non vus en navigateur |
+
+Parcours 111 à 127 non rejoués sur une pile qui porte V350 et V351.
+
+Documentation : guide utilisateur [français](guides/guide-utilisateur-maintenance.md) et [anglais](guides/user-guide-maintenance.en.md), documentation technique [maintenance-technique.md](maintenance-technique.md).
