@@ -220,7 +220,18 @@ const DocSub = ({ id, title, children }: { id: string; title: string; children: 
 
 /* ── Helper: sub-page table for standardized modules ── */
 const SubPageTable = ({ routes }: { routes: { path: string; name: string; desc: string }[] }) => (
-  <div className="rounded-lg border overflow-hidden">
+  <>
+  {/* Téléphone : une carte par écran, la colonne « Contenu » d'un tableau à trois colonnes y serait coupée. */}
+  <ul className="space-y-2 sm:hidden" aria-label="Écrans du module">
+    {routes.map(r => (
+      <li key={r.path} className="rounded-lg border p-3">
+        <p className="font-medium">{r.name}</p>
+        <code className="mt-1 inline-block break-all bg-muted px-1.5 py-0.5 rounded text-xs font-mono">{r.path}</code>
+        <p className="mt-1 text-muted-foreground">{r.desc}</p>
+      </li>
+    ))}
+  </ul>
+  <div className="hidden sm:block rounded-lg border overflow-hidden">
     <Table aria-label="Documentation" className="w-full text-sm">
       <thead><tr className="bg-muted/50"><th className="text-left p-3 font-medium">Sous-page</th><th className="text-left p-3 font-medium">Route</th><th className="text-left p-3 font-medium">Contenu</th></tr></thead>
       <tbody className="divide-y">
@@ -230,6 +241,7 @@ const SubPageTable = ({ routes }: { routes: { path: string; name: string; desc: 
       </tbody>
     </Table>
   </div>
+  </>
 );
 
 /* ── Content sections ── */
