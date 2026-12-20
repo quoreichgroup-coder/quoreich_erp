@@ -2,8 +2,9 @@ import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 
 const glImports = vi.hoisted(() => ({ value: [] as unknown[] }));
+const perms = vi.hoisted(() => ({ value: ["ap.opening_import", "accounting.import"] }));
 
-vi.mock("@/hooks/use-my-access", () => ({ useMyAccess: () => ({ data: { permissions: ["ap.opening_import"] } }) }));
+vi.mock("@/hooks/use-my-access", () => ({ useMyAccess: () => ({ data: { permissions: perms.value } }) }));
 vi.mock("@/hooks/use-exchange-rates", () => ({ useBaseCurrency: () => "XOF" }));
 vi.mock("@/hooks/use-ap-data", () => ({ useAPAging: () => ({ data: [] }), useAPPayableLedger: () => ({ data: 0 }) }));
 vi.mock("@/hooks/use-ap-opening", () => ({
@@ -44,5 +45,13 @@ describe("reprise des dettes fournisseurs et reprise des soldes GL (C-1)", () =>
     const today = new Date().toISOString().slice(0, 10);
     expect((screen.getByLabelText("Date de reprise") as HTMLInputElement).value).toBe(today);
     expect(screen.getByTestId("concordance").textContent).toBe(`${today}|-`);
+  });
+
+  it("signale que la date GL n'est pas visible avec le seul droit de reprise des dettes", () => {
+    glImports.value = [];
+    perms.value = ["ap.opening_import"];
+    render(<APOpeningBalances />);
+    expect(screen.getByTestId("ap-opening-gl-date-hidden").textContent).toContain("non visible avec vos droits");
+    perms.value = ["ap.opening_import", "accounting.import"];
   });
 });

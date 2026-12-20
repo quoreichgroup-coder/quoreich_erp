@@ -42,6 +42,9 @@ export function APOpeningBalances() {
   const money = (n: number) => `${nf.format(n)} ${base}`;
   const { data: access } = useMyAccess();
   const canImport = Boolean(access?.permissions.includes("ap.opening_import"));
+  // La liste des reprises GL n'est lisible qu'avec accounting.import / import_validate (RLS V362) : sans ce droit, la
+  // date du grand livre ne peut pas être proposée, et l'écran le dit au lieu de retomber en silence sur aujourd'hui.
+  const seesGlImports = Boolean(access?.permissions.some((p) => p === "accounting.import" || p === "accounting.import_validate"));
   const [cutoff, setCutoff] = useState(today());
   // C-1 : la date proposée est celle des soldes repris au grand livre (veille de l'exercice), tant que
   // l'utilisateur n'a pas choisi la sienne ; sans reprise GL, aujourd'hui.
@@ -124,6 +127,11 @@ export function APOpeningBalances() {
           <div className="space-y-1">
             <Label htmlFor="ap-opening-cutoff">Date de reprise</Label>
             <Input id="ap-opening-cutoff" type="date" className="h-9 w-44" value={cutoff} onChange={(e) => { setCutoffChosen(true); setCutoff(e.target.value); }} />
+            {!glRef && !seesGlImports && (
+              <p className="text-[11px] text-warning max-w-xs" data-testid="ap-opening-gl-date-hidden">
+                Date des soldes repris au grand livre non visible avec vos droits : vérifiez-la auprès du comptable.
+              </p>
+            )}
             {glRef && (
               <p className="text-[11px] text-muted-foreground" data-testid="ap-opening-gl-date">
                 Soldes repris au grand livre au {dateFr(glRef.balanceDate)}
