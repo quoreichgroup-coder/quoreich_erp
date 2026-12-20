@@ -457,3 +457,22 @@ que le grand livre, les clients et les fournisseurs ne peut clôturer ni un mois
 États SYSCOHADA 2025 vérifiés à l'écran (compte de résultat, bilan, tableau des flux). Anomalie A4 (corrigée) : sans le module « Centre de rapports », l'écran nomme désormais le module à activer. Lots LOT-VT / LOT-AC / LOT-BQ vérifiés ; A5 (corrigée) : tableau des lots traduit. Stock : entrée en inventaire permanent (311 / 6031) vérifiée jusqu'aux à-nouveaux. La paie reste hors du cas par choix (aucun taux légal pré-rempli ; parcours 95-rh-paie) ; le nuage attend le déploiement de V360–V369.
 
 WP30 approuvé par le propriétaire le 20/12/2026. Anomalies A2 (inscription sur site), A3 (calendrier fiscal en anglais), A4 et A5 corrigées, avec tests unitaires. Le mode nuage reste non vérifié (déploiement non autorisé). Le Scope Freeze n'est pas prononcé.
+
+## 22. WP32 : import d'écritures courantes depuis un fichier — audit et plan (20/12/2026, AUCUN code)
+
+**Constat.** Aucun écran ni fonction n'importe des écritures courantes : `JournalEntries.tsx` importe l'icône `Upload`
+sans l'utiliser, `import-data` ne couvre pas `journal_entries`. Seule la reprise des soldes d'ouverture (V362) lit un
+fichier. Références : SAP Fiori « Upload General Journal Entries » (modèle Excel, contrôle, puis comptabilisation) ;
+Sage 300 « Import de lots » du GL ; D365 entité de données des journaux.
+
+**Plan proposé (Reuse First, une migration + jumelle, plage à réserver dans COORDINATION-MIGRATIONS.md).**
+
+| Étape | Choix | Réutilisé |
+|---|---|---|
+| Fichier | Excel ou CSV, colonnes détectées sans profil : Pièce (regroupe les lignes), Date, Journal, Libellé, Compte, Débit, Crédit, sections analytiques facultatives ; modèle téléchargeable | `readTableFile`, règle « simplicité » (V68), écran `GlOpeningImport` |
+| Préparation | `prepare_gl_entry_import(fichier, lignes)` (droit `accounting.import`) : contrôle par ligne et par pièce (compte inconnu / inactif / regroupement / bloqué ou `automatic_only`, débit et crédit ensemble, pièce déséquilibrée, date hors exercice ouvert ou période close, journal inconnu, analytique obligatoire), rien n'est comptabilisé | circuit de V362 (tables d'import en lecture seule) |
+| Validation | `validate_gl_entry_import` (droit `accounting.import_validate`, autre personne selon `require_second_person`) : une écriture par pièce via `create_journal_entry` (V360), origine `manual` — donc l'approbation des écritures manuelles (V361) et les contrôles existants s'appliquent sans exception ; tout ou rien | V360, V361, contrôles de comptabilisation |
+| Tests | IT Java (préparation, refus ligne par ligne, tout ou rien, second regard, lecteur refusé, isolation), Vitest (détection des colonnes, regroupement par pièce), étape du tutoriel | `ReprisesSoldesOuvertureIT` comme modèle |
+
+Décision à demander au propriétaire : validation de cet import par une seconde personne **par défaut** (comme la
+reprise) ou non. Aucune autre règle métier nouvelle.
