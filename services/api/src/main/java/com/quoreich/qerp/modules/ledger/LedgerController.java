@@ -402,6 +402,36 @@ public class LedgerController {
     return sql.call("reverse_gl_opening_import", args("_import_id", id, "_reason", body.get("reason")));
   }
 
+  @GetMapping("/entry-imports")
+  @Operation(operationId = "listGlEntryImports", summary = "Imports d'écritures courantes de la société (V420)")
+  public JsonNode entryImports() {
+    return sql.list("SELECT * FROM public.gl_entry_imports WHERE tenant_id = public.get_user_tenant_id(auth.uid()) ORDER BY created_at DESC");
+  }
+
+  @GetMapping("/entry-imports/{id}/rows")
+  @Operation(operationId = "listGlEntryImportRows", summary = "Lignes contrôlées d'un import d'écritures")
+  public JsonNode entryImportRows(@PathVariable UUID id) {
+    return sql.list("SELECT * FROM public.gl_entry_import_rows WHERE import_id = ? ORDER BY row_no", id);
+  }
+
+  @PostMapping("/entry-imports")
+  @Operation(operationId = "prepareGlEntryImport", summary = "Préparer un import d'écritures (contrôle par ligne et par pièce, rien n'est comptabilisé)")
+  public JsonNode prepareEntryImport(@RequestBody Map<String, Object> body) {
+    return sql.call("prepare_gl_entry_import", args("_file_name", body.get("file_name"), "_rows", body.get("rows")));
+  }
+
+  @PostMapping("/entry-imports/{id}/validate")
+  @Operation(operationId = "validateGlEntryImport", summary = "Valider un import (seconde personne) : une écriture manuelle par pièce")
+  public JsonNode validateEntryImport(@PathVariable UUID id) {
+    return sql.call("validate_gl_entry_import", args("_import_id", id));
+  }
+
+  @PostMapping("/entry-imports/{id}/cancel")
+  @Operation(operationId = "cancelGlEntryImport", summary = "Annuler un import d'écritures préparé")
+  public JsonNode cancelEntryImport(@PathVariable UUID id) {
+    return sql.call("cancel_gl_entry_import", args("_import_id", id));
+  }
+
   @PostMapping("/journal-entries/{id}/submit")
   @Operation(operationId = "submitJournalEntry", summary = "Soumettre une écriture manuelle à approbation (V361)")
   public JsonNode submit(@PathVariable UUID id) {

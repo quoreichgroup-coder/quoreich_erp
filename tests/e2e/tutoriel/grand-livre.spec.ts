@@ -260,6 +260,37 @@ test("5. écritures de l'exercice 2025 saisies par le comptable", async () => {
 });
 
 /** Ligne 1 d'une facture : libellé, quantité 1, prix HT, code TVA 18 % (codes chargés avec le formulaire). */
+test("5 bis. import d'écritures depuis un fichier : préparé par le comptable, validé par l'administrateur", async () => {
+  const info = test.info();
+  const c = compta.page;
+  // Deux pièces de juin 2025 qui se compensent (caisse ↔ banque) : le tutoriel montre l'import sans changer ses soldes
+  // attendus (571 = 1 500 000, résultat 2 395 000). Une ligne par imputation ; les lignes d'une même pièce font une écriture.
+  const fichier = [
+    ["Pièce", "Date", "Compte", "Libellé", "Débit", "Crédit"],
+    [`IMP-${RUN}-1`, "15/06/2025", "571", "Retrait pour la caisse", "100 000", ""],
+    [`IMP-${RUN}-1`, "15/06/2025", "521", "Retrait pour la caisse", "", "100 000"],
+    [`IMP-${RUN}-2`, "16/06/2025", "521", "Versement de la caisse", "100 000", ""],
+    [`IMP-${RUN}-2`, "16/06/2025", "571", "Versement de la caisse", "", "100 000"],
+  ];
+  await c.goto("/journal/transactions?tab=import");
+  await c.locator("#entry-import-file").setInputFiles({ name: "ecritures-juin-2025.csv", mimeType: "text/csv", buffer: csv(fichier) });
+  await expect(c.getByTestId("entry-import-prepare")).toBeEnabled();
+  await c.getByTestId("entry-import-prepare").click();
+  await expect(c.getByTestId("entry-import-run").first()).toContainText("Préparé");
+  await expect(c.getByTestId("entry-import-run").first()).toContainText("Prêt à valider");
+  await info.attach("étape 5 bis — import préparé (4 lignes, 2 pièces)", { body: await c.screenshot({ fullPage: true }), contentType: "image/png" });
+
+  const p = admin.page;
+  await p.goto("/journal/transactions?tab=import");
+  await p.getByTestId("entry-import-validate").first().click();
+  await expect(toast(p, /Écritures importées/)).toBeVisible();
+  await expect(p.getByTestId("entry-import-run").first()).toContainText("Importé");
+  await p.goto("/journal/transactions?tab=manual");
+  await expect(p.getByText("Versement de la caisse").first()).toBeVisible();
+  await info.attach("étape 5 bis — écritures importées", { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
+  expect(incidents).toEqual([]);
+});
+
 async function ligneTva(d: Locator, libelle: string, ht: string) {
   await d.getByLabel("Libellé ligne 1").fill(libelle);
   await d.getByLabel("Quantité ligne 1").fill("1");
@@ -531,9 +562,10 @@ test("10. clôture des douze mois de 2025 : cockpit, justification, puis clôtur
   await p.goto("/journal/control?tab=anomalies");
   await p.locator("#ctl-from").fill("2025-01-01");
   await p.locator("#ctl-to").fill("2025-12-31");
-  await expect(p.getByTestId("gl-finding")).toHaveCount(3);
+  // 3 saisies du comptable + 2 pièces importées (créées et comptabilisées par l'administrateur qui a validé l'import).
+  await expect(p.getByTestId("gl-finding")).toHaveCount(5);
   await info.attach("étape 10 — anomalies à examiner", { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 5; i++) {
     await p.getByTestId("gl-finding").getByRole("button", { name: "Examiner", exact: true }).first().click();
     await p.locator("#review-comment").fill("Pièce justificative vérifiée par l'administrateur.");
     await p.getByRole("button", { name: "Enregistrer l'examen" }).click();
