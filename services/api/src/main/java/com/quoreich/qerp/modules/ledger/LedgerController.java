@@ -396,6 +396,12 @@ public class LedgerController {
     return sql.call("cancel_gl_opening_import", args("_import_id", id));
   }
 
+  @PostMapping("/opening-imports/{id}/reverse")
+  @Operation(operationId = "reverseGlOpeningImport", summary = "Contre-passer une reprise des soldes comptabilisée (même date, motif obligatoire)")
+  public JsonNode reverseOpeningImport(@PathVariable UUID id, @RequestBody Map<String, Object> body) {
+    return sql.call("reverse_gl_opening_import", args("_import_id", id, "_reason", body.get("reason")));
+  }
+
   @PostMapping("/journal-entries/{id}/submit")
   @Operation(operationId = "submitJournalEntry", summary = "Soumettre une écriture manuelle à approbation (V361)")
   public JsonNode submit(@PathVariable UUID id) {

@@ -115,6 +115,21 @@ class ConcordanceReprisesIT {
         + "PERFORM validate_gl_opening_import(run);"
         + "r:=gl_opening_reference(); IF r->>'status'<>'validated' OR (r->>'import_id')::uuid<>run THEN RAISE EXCEPTION 'reference validated %', r; END IF;"
         + "r:=gl_opening_ap_concordance('2041-12-31', run2);"
-        + "IF (r->>'gl_total')::numeric<>600 OR NOT (r->>'concordant')::boolean THEN RAISE EXCEPTION 'doubled %', r; END IF;");
+        + "IF (r->>'gl_total')::numeric<>600 OR NOT (r->>'concordant')::boolean THEN RAISE EXCEPTION 'doubled %', r; END IF;"
+        // Reprise validée puis contre-passée (même date) : la reprise préparée qui la remplace prend le relais.
+        + expect("PERFORM reverse_gl_opening_import(run, ' ')", "QG044", "reversal without reason")
+        + "r:=reverse_gl_opening_import(run, 'Reprise erronée');"
+        + "IF r->>'status'<>'cancelled' OR NOT EXISTS (SELECT 1 FROM journal_entries WHERE id=(r->>'reversal_entry_id')::uuid"
+        + "   AND entry_date='2041-12-31' AND source='reversal' AND status='posted')"
+        + "   OR (SELECT status FROM journal_entries WHERE id=(SELECT entry_id FROM gl_opening_imports WHERE id=run))<>'reversed'"
+        + " THEN RAISE EXCEPTION 'opening reversal %', r; END IF;"
+        + expect("PERFORM reverse_gl_opening_import(run, 'deux fois')", "QG044", "reversed twice")
+        + "r:=gl_opening_reference(); IF r->>'status'<>'prepared' OR (r->>'import_id')::uuid<>run2 THEN RAISE EXCEPTION 'reference after reversal %', r; END IF;"
+        + "r:=gl_opening_ap_concordance('2041-12-31', run2);"
+        + "IF (r->>'gl_total')::numeric<>600 OR NOT (r->>'concordant')::boolean THEN RAISE EXCEPTION 'after reversal %', r; END IF;"
+        // La reprise de remplacement se valide malgré la contre-passation datée du même jour.
+        + "r:=validate_gl_opening_import(run2);"
+        + "IF r->>'status'<>'validated' OR NOT (r->'ap_concordance'->>'concordant')::boolean THEN RAISE EXCEPTION 'redo %', r; END IF;"
+        + "r:=gl_opening_reference(); IF (r->>'import_id')::uuid<>run2 OR r->>'status'<>'validated' THEN RAISE EXCEPTION 'reference redo %', r; END IF;");
   }
 }

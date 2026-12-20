@@ -153,3 +153,18 @@ export function useGlOpeningSettings() {
   });
   return { query, save };
 }
+
+/* V369 — contre-passation d'une reprise comptabilisée (même date), puis une nouvelle reprise est possible. */
+export function useReverseGlOpening() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, reason }: { id: string; reason: string }) => {
+      if (isApiEnabled()) return apiPost<GlOpeningImport>(`/api/v1/gl/opening-imports/${id}/reverse`, { reason });
+      const { data, error } = await db.rpc("reverse_gl_opening_import", { _import_id: id, _reason: reason });
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: () => { refresh(qc); qc.invalidateQueries({ queryKey: ["gl-opening-reference"] }); toast.success("Reprise contre-passée : une nouvelle reprise est possible"); },
+    onError: (e: any) => toast.error(e.message),
+  });
+}

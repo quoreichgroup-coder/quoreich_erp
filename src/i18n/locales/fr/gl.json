@@ -590,7 +590,10 @@
     "annulee": "Annulée",
     "aucune_ligne_avec_un_montant_dans_ce": "Aucune ligne avec un montant dans ce fichier",
     "fichier_illisible": "Fichier illisible",
-    "soldes_d_ouverture": "Soldes d'ouverture"
+    "soldes_d_ouverture": "Soldes d'ouverture",
+    "contre_passer": "Contre-passer",
+    "motif_de_la_contre_passation": "Motif de la contre-passation",
+    "confirmer": "Confirmer"
   },
   "recurring": {
     "execution": "Exécution",

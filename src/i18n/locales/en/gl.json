@@ -590,7 +590,10 @@
     "annulee": "Cancelled",
     "aucune_ligne_avec_un_montant_dans_ce": "No row with an amount in this file",
     "fichier_illisible": "Unreadable file",
-    "soldes_d_ouverture": "Opening balances"
+    "soldes_d_ouverture": "Opening balances",
+    "contre_passer": "Reverse",
+    "motif_de_la_contre_passation": "Reason for the reversal",
+    "confirmer": "Confirm"
   },
   "recurring": {
     "execution": "Run",

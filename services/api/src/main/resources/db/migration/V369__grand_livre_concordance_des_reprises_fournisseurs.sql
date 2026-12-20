@@ -134,7 +134,8 @@ GRANT EXECUTE ON FUNCTION public.gl_opening_ap_concordance(date, uuid) TO authen
 
 -- ─── Date de référence de la reprise des soldes, lisible par la reprise des dettes (écran Achats) ───
 -- gl_opening_imports n'est lisible qu'avec accounting.import / import_validate : l'écran de reprise des dettes (droit
--- ap.opening_import) trouve ainsi seul la date des soldes. Reprise validée la plus récente, sinon préparée ; NULL sans reprise.
+-- ap.opening_import) trouve ainsi seul la date des soldes. Reprise validée active (écriture comptabilisée), sinon préparée ;
+-- NULL sans reprise.
 CREATE FUNCTION public.gl_opening_reference() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public AS $$
 DECLARE _tenant uuid := public.get_user_tenant_id(auth.uid()); _r jsonb;
@@ -148,7 +149,10 @@ BEGIN
   END IF;
   SELECT jsonb_build_object('balance_date', i.balance_date, 'import_id', i.id, 'status', i.status) INTO _r
     FROM public.gl_opening_imports i
-   WHERE i.tenant_id = _tenant AND i.status IN ('validated', 'prepared')
+   WHERE i.tenant_id = _tenant
+     -- Une reprise validée n'est active que si son écriture est comptabilisée (contre-passée = remplacée, comme V362).
+     AND (i.status = 'prepared' OR (i.status = 'validated' AND EXISTS (SELECT 1 FROM public.journal_entries e
+                                                                         WHERE e.id = i.entry_id AND e.status = 'posted')))
    ORDER BY (i.status = 'validated') DESC, coalesce(i.validated_at, i.created_at) DESC
    LIMIT 1;
   RETURN _r;
@@ -209,5 +213,70 @@ BEGIN
 END $$;
 REVOKE EXECUTE ON FUNCTION public.validate_gl_opening_import(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.validate_gl_opening_import(uuid) TO authenticated;
+
+-- ─── Contre-passation d'une reprise des soldes validée (correctif de V362) ───
+-- V362 annonçait « une reprise erronée se contre-passe, puis se refait », mais reverse_journal_entry échoue sur l'écriture
+-- AN : elle est datée avant tout exercice et sa mise à l'état « contre-passée » est refusée par assert_fiscal_period_open.
+-- Cette fonction contre-passe l'écriture à la MÊME date (aucun flux de période touché), par le passe-droit de V121 limité à
+-- cette société, cette date et cette transaction, puis marque la reprise annulée : une nouvelle reprise devient possible.
+CREATE FUNCTION public.reverse_gl_opening_import(_import_id uuid, _reason text) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+DECLARE
+  _tenant uuid := public.get_user_tenant_id(auth.uid());
+  _run public.gl_opening_imports;
+  _reversal uuid;
+BEGIN
+  PERFORM public.require_company_module('GL');
+  IF auth.uid() IS NULL OR _tenant IS NULL OR NOT public.has_permission(auth.uid(), 'accounting.import_validate') THEN
+    RAISE EXCEPTION 'Droit requis : valider un import (accounting.import_validate)' USING ERRCODE = '42501';
+  END IF;
+  IF _reason IS NULL OR btrim(_reason) = '' THEN
+    RAISE EXCEPTION 'Indiquez le motif de la contre-passation de la reprise' USING ERRCODE = 'QG044';
+  END IF;
+  PERFORM pg_advisory_xact_lock(hashtext('gl_opening:' || _tenant::text));
+  SELECT * INTO _run FROM public.gl_opening_imports WHERE id = _import_id AND tenant_id = _tenant FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Reprise introuvable dans votre société' USING ERRCODE = '42501'; END IF;
+  IF _run.status <> 'validated' OR NOT EXISTS (SELECT 1 FROM public.journal_entries
+                                                WHERE id = _run.entry_id AND tenant_id = _tenant AND status = 'posted') THEN
+    RAISE EXCEPTION 'Seule une reprise comptabilisée se contre-passe' USING ERRCODE = 'QG044';
+  END IF;
+  PERFORM set_config('qerp.year_end_close', _tenant::text || ':' || _run.balance_date::text, true);
+  _reversal := public.reverse_journal_entry(_run.entry_id, _run.balance_date,
+                                            'Reprise des soldes contre-passée : ' || btrim(_reason));
+  PERFORM set_config('qerp.year_end_close', '', true);
+  UPDATE public.gl_opening_imports SET status = 'cancelled', cancelled_by = auth.uid(), cancelled_at = now()
+   WHERE id = _run.id RETURNING * INTO _run;
+  RETURN to_jsonb(_run) || jsonb_build_object('reversal_entry_id', _reversal);
+END $$;
+REVOKE EXECUTE ON FUNCTION public.reverse_gl_opening_import(uuid, text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.reverse_gl_opening_import(uuid, text) TO authenticated;
+
+-- Conditions d'une reprise (V362), redéfinies : la contre-passation d'une écriture AN (même date) ne compte pas comme
+-- historique antérieur, sinon une reprise contre-passée ne pourrait jamais être refaite.
+CREATE OR REPLACE FUNCTION public.gl_opening_assert_allowed(_tenant uuid, _balance_date date) RETURNS void
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public AS $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM public.fiscal_years
+                  WHERE tenant_id = _tenant AND start_date = _balance_date + 1 AND status <> 'closed') THEN
+    RAISE EXCEPTION 'La date des soldes doit être la veille du début d''un exercice non clôturé (ex. 31/12/2041 pour un exercice ouvert au 01/01/2042) : créez d''abord l''exercice'
+      USING ERRCODE = 'QG044';
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.journal_entries e
+              WHERE e.tenant_id = _tenant AND e.entry_date <= _balance_date AND e.status IN ('posted', 'pending', 'consolidated', 'reversed')
+                AND e.source <> 'opening_balance'
+                AND NOT (e.source = 'reversal' AND EXISTS (SELECT 1 FROM public.journal_entries o
+                                                            WHERE o.tenant_id = _tenant AND o.source = 'opening_balance'
+                                                              AND o.status = 'reversed'
+                                                              AND e.entry_number LIKE 'REV-' || o.entry_number || '-%'))) THEN
+    RAISE EXCEPTION 'Des écritures existent déjà au % ou avant : la reprise des soldes précède tout historique',
+      to_char(_balance_date, 'DD/MM/YYYY') USING ERRCODE = 'QG044';
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.gl_opening_imports i JOIN public.journal_entries e ON e.id = i.entry_id
+              WHERE i.tenant_id = _tenant AND i.status = 'validated' AND e.status = 'posted') THEN
+    RAISE EXCEPTION 'Une reprise des soldes est déjà comptabilisée : contre-passez-la avant d''en valider une autre'
+      USING ERRCODE = 'QG044';
+  END IF;
+END $$;
+REVOKE EXECUTE ON FUNCTION public.gl_opening_assert_allowed(uuid, date) FROM PUBLIC, anon, authenticated;
 
 SELECT public.install_tenant_isolation_triggers();

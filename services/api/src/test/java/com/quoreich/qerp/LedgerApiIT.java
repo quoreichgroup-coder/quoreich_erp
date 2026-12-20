@@ -288,6 +288,7 @@ class LedgerApiIT {
     mvc.perform(get("/api/v1/gl/opening-ap-concordance?date=2023-12-31&importId=" + java.util.UUID.randomUUID()).with(as(ADMIN)))
         .andExpect(status().isOk()).andExpect(jsonPath("$.gl_total").value(0));
     mvc.perform(get("/api/v1/gl/opening-reference").with(as(ADMIN))).andExpect(status().isOk());
+    assertThat(envoyer("/api/v1/gl/opening-imports/" + java.util.UUID.randomUUID() + "/reverse", "{\"reason\":\"essai\"}", 403)).isNotNull();
     mvc.perform(MockMvcRequestBuilders.put("/api/v1/gl/opening-settings").with(as(ADMIN)).contentType(MediaType.APPLICATION_JSON)
         .content("{\"ap_concordance\":\"block\"}")).andExpect(status().is2xxSuccessful());
     mvc.perform(get("/api/v1/gl/opening-settings").with(as(ADMIN))).andExpect(status().isOk()).andExpect(jsonPath("$[0].ap_concordance").value("block"));

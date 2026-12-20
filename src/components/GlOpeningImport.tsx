@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Check, Download, Loader2, Upload, X } from "lucide-react";
+import { Check, Download, Loader2, Undo2, Upload, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -9,7 +9,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useAuth } from "@/contexts/AuthContext";
 import { useMyAccess } from "@/hooks/use-my-access";
 import { useGLAccounts } from "@/hooks/use-journal-data";
-import { useDecideGlOpening, useGlOpeningApConcordance, useGlOpeningImports, useGlOpeningRows, usePrepareGlOpening, type GlOpeningImport } from "@/hooks/use-gl-opening";
+import { useDecideGlOpening, useReverseGlOpening, useGlOpeningApConcordance, useGlOpeningImports, useGlOpeningRows, usePrepareGlOpening, type GlOpeningImport } from "@/hooks/use-gl-opening";
 import { detectOpeningColumns, missingOpeningColumns, openingRowsFromFile, openingTemplateRows, type OpeningRow } from "@/lib/gl-opening";
 import { GlOpeningConcordance } from "@/components/GlOpeningConcordance";
 import { readTableFile, TABLE_FILE_ACCEPT } from "@/lib/table-file";
@@ -36,6 +36,9 @@ export function GlOpeningImport() {
   const { data: runs = [], isPending, error } = useGlOpeningImports();
   const prepare = usePrepareGlOpening();
   const decide = useDecideGlOpening();
+  const reverse = useReverseGlOpening();
+  const [reversing, setReversing] = useState<string | null>(null);
+  const [reverseReason, setReverseReason] = useState("");
   const [balanceDate, setBalanceDate] = useState("");
   const [fileName, setFileName] = useState("");
   const [rows, setRows] = useState<OpeningRow[]>([]);
@@ -134,6 +137,23 @@ export function GlOpeningImport() {
                               onClick={(e) => { e.stopPropagation(); decide.mutate({ id: r.id, action: "validate" }); }}>
                               <Check className="mr-1 h-4 w-4" />{tr("gl:opening_import.valider")}
                             </Button>
+                          )}
+                          {r.status === "validated" && canValidate && reversing !== r.id && (
+                            <Button size="sm" variant="outline" data-testid="opening-reverse" disabled={reverse.isPending}
+                              onClick={(e) => { e.stopPropagation(); setReversing(r.id); setReverseReason(""); }}>
+                              <Undo2 className="mr-1 h-4 w-4" />{tr("gl:opening_import.contre_passer")}
+                            </Button>
+                          )}
+                          {reversing === r.id && (
+                            <div className="flex flex-wrap items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                              <Input aria-label={tr("gl:opening_import.motif_de_la_contre_passation")} placeholder={tr("gl:opening_import.motif_de_la_contre_passation")}
+                                className="h-8 w-48 text-xs" value={reverseReason} onChange={(e) => setReverseReason(e.target.value)} data-testid="opening-reverse-reason" />
+                              <Button size="sm" variant="destructive" data-testid="opening-reverse-confirm" disabled={!reverseReason.trim() || reverse.isPending}
+                                onClick={() => reverse.mutate({ id: r.id, reason: reverseReason.trim() }, { onSuccess: () => setReversing(null) })}>
+                                {tr("gl:opening_import.confirmer")}
+                              </Button>
+                              <Button size="sm" variant="ghost" onClick={() => setReversing(null)}>{tr("gl:opening_import.annuler")}</Button>
+                            </div>
                           )}
                           {r.status === "prepared" && (canPrepare || canValidate) && (
                             <Button size="sm" variant="outline" data-testid="opening-cancel" disabled={decide.isPending}

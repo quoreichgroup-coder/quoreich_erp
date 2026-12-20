@@ -831,7 +831,7 @@ class SchemaMigrationIT {
           "vat_require_writer", "vat_return_preview", "set_vat_settings", "vat_post_settlement", "freeze_vat_return",
           "cancel_vat_return", "vat_return_recheck",
           // V369 — concordance des reprises fournisseurs.
-          "set_gl_opening_settings", "gl_opening_ap_concordance_for", "gl_opening_ap_concordance", "gl_opening_reference");
+          "set_gl_opening_settings", "gl_opening_ap_concordance_for", "gl_opening_ap_concordance", "gl_opening_reference", "reverse_gl_opening_import");
 
   private static final Set<String> POLITIQUES_AJOUTEES =
       Set.of(
