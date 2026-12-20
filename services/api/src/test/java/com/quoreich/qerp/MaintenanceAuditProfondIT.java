@@ -316,6 +316,35 @@ class MaintenanceAuditProfondIT {
         + " AND permission_code='maintenance.settings'")).isEqualTo("0");
   }
 
+  // ── Tranche D (V403) : listes bornées et filtrées ──────────────────────────────────────────────────────────
+
+  @Test
+  @DisplayName("M-12 : listes d'ordres et d'avis filtrées et bornées, avec le total")
+  void listesBornees() throws Exception {
+    newOrder("Graissage");
+    newOrder("Vidange");
+    releasedOrder("Alignement", 1, null);
+    JsonNode all = rpc(planner, "read_orders", JSON.createObjectNode());
+    assertThat(all.path("total").asInt()).isEqualTo(3);
+    assertThat(all.path("orders").size()).isEqualTo(3);
+    assertThat(all.path("orders").get(0).has("parts_value")).isTrue();
+    JsonNode page = rpc(planner, "read_orders", JSON.createObjectNode().put("limit", 2));
+    assertThat(page.path("orders").size()).isEqualTo(2);
+    assertThat(page.path("total").asInt()).isEqualTo(3);
+    ObjectNode drafts = JSON.createObjectNode();
+    drafts.putArray("status").add("draft");
+    assertThat(rpc(planner, "read_orders", drafts).path("total").asInt()).isEqualTo(2);
+    assertThat(rpc(planner, "read_orders", JSON.createObjectNode().put("search", "vidan")).path("total").asInt()).isEqualTo(1);
+    assertRefusal("22023", () -> rpc(planner, "read_orders", JSON.createObjectNode().put("limit", 5000)));
+    assertRefusal("22023", () -> rpc(planner, "read_orders", JSON.createObjectNode().put("status", "inconnu")));
+
+    rpc(planner, "notify", request().put("equipment_id", equipment).put("title", "Fuite d'huile"));
+    rpc(planner, "notify", request().put("equipment_id", equipment).put("title", "Bruit"));
+    JsonNode notes = rpc(planner, "read_notifications", JSON.createObjectNode().put("search", "huile"));
+    assertThat(notes.path("total").asInt()).isEqualTo(1);
+    assertThat(notes.path("notifications").get(0).path("title").asString()).isEqualTo("Fuite d'huile");
+  }
+
   private void releasedTaskList(String code, boolean withParts) throws Exception {
     ObjectNode list = request().put("code", code).put("name", code).put("kind", "generic");
     list.putArray("operations").add(JSON.createObjectNode().put("description", "Contrôler").put("planned_hours", 1));
