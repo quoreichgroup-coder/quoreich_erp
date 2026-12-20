@@ -38,6 +38,11 @@ Factures et TVA (code `TVA18`, 18 %, créé par l'administrateur ; aucun taux l�
 | 15/03/2025 | facture client, émise | Client Tutoriel | 1 000 000 | 180 000 | 1 180 000 |
 | 10/04/2025 | facture fournisseur `FF-<horodatage>`, approuvée | Fournisseur Tutoriel | 400 000 | 72 000 | 472 000 |
 
+Trésorerie : compte « Banque Tutoriel » (521) ouvert au 30/04/2025 avec 5 200 000 (solde du 521 à cette date, sans
+écriture). Encaissement de la facture client le 15/05/2025 (référence `ENC-…`), règlement de la facture fournisseur le
+20/05/2025 (`REG-…`). Relevé de mai : solde initial 5 200 000, remise client + 1 180 000, chèque fournisseur − 472 000,
+frais de tenue de compte − 5 000 (compte 631, créé à l'étape 4), solde final 5 903 000.
+
 ## 2. Les étapes
 
 | Étape | Qui | Écran | Ce qui se passe | Résultat attendu |
@@ -45,26 +50,25 @@ Factures et TVA (code `TVA18`, 18 %, créé par l'administrateur ; aucun taux l�
 | 1 | Administrateur | `/login`, `/onboarding`, assistant de création, `/admin/modules` | Inscription, création de la société (4 étapes), activation de Grand livre, Comptes clients, Comptes fournisseurs, Trésorerie, Gestion des stocks | Les modules sont actifs |
 | 2 | Administrateur, puis comptable | `/settings?tab=roles` → Invitations ; `/onboarding` → « Rejoindre une entreprise » | Code d'invitation au rôle « Comptable » | Le comptable entre dans la société |
 | 3 | Administrateur | Paramètres du grand livre → Comptabilisation, puis Calendrier fiscal | Référentiel SYSCOHADA appliqué ; exercice 2025 créé et ouvert | Douze périodes ouvertes |
-| 4 | Comptable, puis administrateur | Données de base → « Ajouter un compte » ; Paramètres → Reprise des soldes | Comptes 101 et 6222 créés ; reprise préparée par le comptable, validée par l'administrateur | Écriture `AN-20241231` comptabilisée ; avertissement « le 401 repris ne concorde pas avec les dettes fournisseurs reprises (écart 1 500 000) » |
+| 4 | Comptable, puis administrateur | Données de base → « Ajouter un compte » ; Paramètres → Reprise des soldes | Comptes 101, 6222 et 631 créés ; reprise préparée par le comptable, validée par l'administrateur | Écriture `AN-20241231` comptabilisée ; avertissement « le 401 repris ne concorde pas avec les dettes fournisseurs reprises (écart 1 500 000) » |
 | 5 | Comptable | Écritures → « Nouvelle écriture » | Trois écritures équilibrées, comptabilisées | Pièces `OD-2025-000001` à `000003` |
 | 6 | Administrateur et comptable | `/settings?tab=tax` ; Comptes fournisseurs → Paramètres ; `/customers`, `/suppliers` ; Comptes clients et fournisseurs → Transactions ; Grand livre → Rapports → « Déclaration de TVA » | Code TVA18 créé ; « Bon de commande requis » passé à « Optionnel » (société sans module Achats) ; tiers créés ; facture client émise ; facture fournisseur saisie et soumise par le comptable, approuvée par l'administrateur ; déclaration de mars-avril préparée puis gelée | TVA collectée 180 000, déductible 72 000, due 108 000 ; déclaration gelée, liquidation passée sur 4441 |
 | 7 | Comptable | Transactions → Lettrage, compte 401 | Proposition automatique acceptée | Lettrage complet : 1 500 000 repris contre 1 500 000 réglé |
-| 8 | Administrateur | Contrôle → Anomalies ; Calendrier fiscal ; Contrôle → Clôture | Trois anomalies « saisie et comptabilisée par la même personne » examinées ; janvier : sous-modules clôturés, grand livre refusé (QG046) tant que l'écart du 401 n'est pas justifié, justification enregistrée, grand livre clôturé ; février à décembre clôturés | Douze périodes clôturées, preuve de clôture de janvier enregistrée |
-| 9 | Administrateur | Calendrier fiscal | Aperçu de clôture, clôture de 2025, création et ouverture de 2026, état des à-nouveaux | Résultat 2 300 000 (bénéfice : 2 000 000 + 1 000 000 − 300 000 − 400 000) ; à-nouveaux conformes au tableau ci-dessous |
+| 8 | Administrateur | Trésorerie → Données de base ; Comptes clients → « Encaissement client » ; Comptes fournisseurs → « Règlement fournisseur » ; Trésorerie → Contrôle | Compte bancaire créé ; facture client encaissée, facture fournisseur réglée ; relevé de mai importé : deux lignes rapprochées seules par la référence, frais comptabilisés sur 631 depuis la ligne ; état de rapprochement calculé et validé | Solde du compte bancaire 5 903 000 = solde du relevé |
+| 9 | Administrateur | Contrôle → Anomalies ; Calendrier fiscal ; Contrôle → Clôture | Trois anomalies « saisie et comptabilisée par la même personne » examinées ; chaque mois : « Clôturer la période » ; si le cockpit relève un écart non bloquant (janvier : 401 repris sans dettes détaillées ; janvier à avril : le compte bancaire n'existe qu'à partir du 30/04), le grand livre est refusé (QG046), l'écart est justifié dans Contrôle → Clôture puis le grand livre est clôturé | Douze périodes clôturées ; preuves de clôture enregistrées (justification de janvier à avril) |
+| 10 | Administrateur | Calendrier fiscal | Aperçu de clôture, clôture de 2025, création et ouverture de 2026, état des à-nouveaux | Résultat 2 295 000 (bénéfice : 2 000 000 + 1 000 000 − 300 000 − 400 000 − 5 000) ; à-nouveaux conformes au tableau ci-dessous |
 
 À-nouveaux attendus au 01/01/2026 (vérifiés par le parcours sur la réponse que reçoit l'écran) :
 
 | Compte | Débit | Crédit |
 |---|---:|---:|
-| 521 Banques (5 000 000 − 300 000 − 1 500 000 + 2 000 000) | 5 200 000 | |
+| 521 Banques (5 200 000 + 1 180 000 − 472 000 − 5 000) | 5 903 000 | |
 | 571 Caisse | 1 500 000 | |
 | 101 Capital social | | 5 000 000 |
-| 411 Clients (facture du 15/03 non encaissée) | 1 180 000 | |
-| 401 Fournisseurs (reprise soldée ; facture du 10/04 non réglée) | | 472 000 |
 | 4441 État, TVA due (liquidation de mars-avril) | | 108 000 |
-| 4431 / 4452 TVA collectée / déductible | soldé | soldé |
-| 131 Résultat net : bénéfice | | 2 300 000 |
-| **Total** | **7 880 000** | **7 880 000** |
+| 131 Résultat net : bénéfice | | 2 295 000 |
+| 411 Clients, 401 Fournisseurs, 4431 / 4452 TVA | soldé | soldé |
+| **Total** | **7 403 000** | **7 403 000** |
 
 ## 3. Rejouer le tutoriel
 
@@ -94,13 +98,12 @@ docker compose -p qerp-tuto -f infra/compose.dev.yml -f tests/e2e/tutoriel/compo
 
 | # | Constat | Effet | Suite |
 |---|---|---|---|
-| A1 | « Clôturer la période » exige que les modules **Trésorerie** et **Gestion des stocks** soient actifs (`module_inactive`), alors que les périodes Immobilisations et Paie se clôturent sans leur module. | Une société qui n'a que le grand livre, les clients et les fournisseurs ne peut clôturer ni un mois ni l'exercice. Le tutoriel active les deux modules pour passer. | Décision du propriétaire : le calendrier fiscal est partagé par tous les modules. Les formules ne sont pas encore appliquées à l'activation (`PLAN_MODULES` n'est lu que dans `module-manager.ts`) ; si elles l'étaient, une société « Starter » (GL, AR, AP, Admin) ne pourrait plus clôturer. |
+| A1 | « Clôturer la période » exige que les modules **Trésorerie** et **Gestion des stocks** soient actifs (`module_inactive`), alors que les périodes Immobilisations et Paie se clôturent sans leur module. | Une société sans ces deux modules ne peut clôturer ni un mois ni l'exercice. | **Décision du propriétaire (20/12/2026) : activer les deux modules**, sans modifier le code. Le tutoriel et le guide l'indiquent comme prérequis. |
 | A2 | Après l'inscription sur site, l'écran affiche « Vérifiez votre email » alors que le compte est déjà utilisable. | Message trompeur, sans blocage. | À corriger avec l'identité sur site. |
 | A3 | Le calendrier fiscal (clôtures, aperçu, à-nouveaux) n'est pas traduit en anglais. | Libellés en français dans l'interface anglaise. | Déjà noté dans le guide anglais. |
 
 ## 5. Ce que le tutoriel ne couvre pas encore
 
-- Correspondances de plans, stocks, paie, lots de passage au grand livre, rapprochement bancaire, encaissements et
-  règlements, états financiers : chacun a ses tests d'intégration et ses parcours de module, mais n'est pas encore
-  enchaîné dans ce cas.
+- Correspondances de plans, stocks, paie, lots de passage au grand livre et états financiers : chacun a ses tests
+  d'intégration et ses parcours de module, mais n'est pas encore enchaîné dans ce cas.
 - Le mode nuage (Supabase) : **non vérifié**, en attente d'un déploiement que seul le propriétaire peut autoriser.

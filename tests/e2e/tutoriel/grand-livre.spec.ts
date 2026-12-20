@@ -170,6 +170,7 @@ test("4. comptes complémentaires et reprise des soldes au 31/12/2024", async ()
   const c = compta.page;
   await creerCompte(c, "101", "Capital social", "equity");
   await creerCompte(c, "6222", "Locations de bâtiments", "expense");
+  await creerCompte(c, "631", "Frais bancaires", "expense");
 
   // Le comptable prépare…
   await c.goto("/journal/settings?tab=opening");
@@ -362,7 +363,122 @@ test("7. lettrage du 401 : dette reprise soldée par le règlement", async () =>
   expect(incidents).toEqual([]);
 });
 
-test("8. clôture des douze mois de 2025 : cockpit, justification, puis clôture de chaque période", async () => {
+const BANQUE = `Banque Tutoriel ${RUN}`;
+
+test("8. trésorerie : compte bancaire, encaissement, règlement, relevé de mai rapproché", async () => {
+  const info = test.info();
+  const p = admin.page;
+  // Le compte bancaire est ouvert au 30/04/2025 avec le solde du 521 à cette date (5 200 000) : le solde d'ouverture
+  // ne passe pas d'écriture, le grand livre porte déjà ce solde.
+  await p.goto("/treasury/master-data");
+  await p.getByRole("button", { name: "Ajouter un compte de trésorerie" }).click();
+  const f = p.getByRole("dialog");
+  await f.locator("#ta-name").fill(BANQUE);
+  await f.locator("#ta-type").selectOption("bank");
+  await expect.poll(async () => f.locator("#ta-gl option").count()).toBeGreaterThan(1);
+  const comptes = await f.locator("#ta-gl option").allTextContents();
+  await f.locator("#ta-gl").selectOption({ label: comptes.find((o) => o.startsWith("521"))! });
+  await f.locator("#ta-opening").fill("5200000");
+  await f.locator("#ta-opening-date").fill("2025-04-30");
+  await f.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(f).toHaveCount(0);
+  await expect(p.getByTestId("treasury-account-row").filter({ hasText: BANQUE })).toContainText("5 200 000");
+
+  // Encaissement de la facture client le 15/05/2025.
+  await p.goto("/receivables/transactions");
+  await p.getByRole("button", { name: "Encaissement client" }).click();
+  const e = p.getByRole("dialog", { name: "Encaissement client" });
+  await e.getByLabel("Client *").selectOption({ label: CLIENT });
+  await e.locator("#st-date").fill("2025-05-15");
+  await e.getByLabel("Montant du règlement (XOF)").fill("1180000");
+  await e.getByRole("button", { name: "Répartir" }).click();
+  await expect(e.getByTestId("settlement-remaining")).toHaveText("0");
+  await e.getByLabel("Référence").fill(`ENC-${RUN}`);
+  await e.getByRole("button", { name: "Enregistrer le règlement" }).click();
+  await expect(e).toBeHidden();
+
+  // Règlement de la facture fournisseur le 20/05/2025.
+  await p.goto("/payables/transactions");
+  await p.getByRole("button", { name: "Règlement fournisseur" }).click();
+  const r = p.getByRole("dialog");
+  await r.getByLabel("Fournisseur *").selectOption({ label: FOURNISSEUR });
+  await r.locator("#st-date").fill("2025-05-20");
+  await r.getByLabel("Montant du règlement (XOF)").fill("472000");
+  await r.getByRole("button", { name: "Répartir" }).click();
+  await expect(r.getByTestId("settlement-remaining")).toHaveText("0");
+  await r.getByLabel("Référence").fill(`REG-${RUN}`);
+  await r.getByRole("button", { name: "Enregistrer le règlement" }).click();
+  await expect(r).toBeHidden();
+
+  // Relevé de mai : les deux mouvements (même référence) se rapprochent seuls ; les frais de tenue de compte,
+  // inconnus de l'ERP, sont comptabilisés sur 631 depuis la ligne du relevé.
+  const csv = `Date;Libellé;Débit;Crédit;Référence\r\n15/05/2025;REMISE CLIENT;;1 180 000,00;ENC-${RUN}\r\n20/05/2025;CHEQUE FOURNISSEUR;472 000,00;;REG-${RUN}\r\n31/05/2025;FRAIS DE TENUE DE COMPTE;5 000,00;;\r\n`;
+  await p.goto("/treasury/control");
+  await p.getByLabel("Compte", { exact: true }).selectOption({ label: `${BANQUE} (Banque)` });
+  await p.waitForLoadState("networkidle");
+  await p.getByRole("button", { name: "Importer un relevé" }).click();
+  const d = p.getByRole("dialog");
+  await d.getByLabel("Fichier du relevé").setInputFiles({ name: `releve-mai-2025-${RUN}.csv`, mimeType: "text/csv", buffer: Buffer.from("\ufeff" + csv, "utf-8") });
+  await expect(d.getByTestId("statement-file-summary")).toContainText("3 ligne(s) lue(s)");
+  await d.locator("#st-from").fill("2025-05-01");
+  await d.locator("#st-to").fill("2025-05-31");
+  await d.locator("#st-opening").fill("5200000");
+  await d.locator("#st-closing").fill("5903000");
+  await expect(d.getByTestId("statement-balance-check")).toContainText("relevé équilibré");
+  await d.getByRole("button", { name: "Importer et rapprocher" }).click();
+  await expect(p.locator("[data-sonner-toast]").filter({ hasText: /3 ligne\(s\), 2 rapprochée\(s\) automatiquement/ }).first()).toBeVisible();
+
+  const frais = p.getByTestId("statement-line").filter({ hasText: "FRAIS DE TENUE DE COMPTE" });
+  await frais.getByRole("button", { name: "Comptabiliser" }).click();
+  const c = p.getByRole("dialog");
+  await expect.poll(async () => c.getByLabel("Contrepartie").locator("option").count()).toBeGreaterThan(1);
+  const contreparties = await c.getByLabel("Contrepartie").locator("option").allTextContents();
+  await c.getByLabel("Contrepartie").selectOption({ label: contreparties.find((o) => o.startsWith("631"))! });
+  await c.getByRole("button", { name: "Comptabiliser et rapprocher" }).click();
+  await expect(p.locator("[data-sonner-toast]").filter({ hasText: "Ligne comptabilisée et rapprochée" }).first()).toBeVisible();
+  await expect(p.getByTestId("statement-summary")).toContainText("0 à rapprocher");
+
+  await p.getByRole("button", { name: /^Calculer l'état au/ }).click();
+  await expect(p.getByTestId("reconciliation-draft")).toBeVisible();
+  await info.attach("étape 8 — état de rapprochement de mai", { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
+  await p.getByRole("button", { name: /^Valider le rapprochement au/ }).click();
+  await expect(p.getByTestId("reconciliation-draft")).toHaveCount(0);
+  await expect(p.getByTestId("reconciliation-row").first()).toBeVisible();
+  await p.goto("/treasury/master-data");
+  await expect(p.getByTestId("treasury-account-row").filter({ hasText: BANQUE })).toContainText("5 903 000");
+  expect(incidents).toEqual([]);
+});
+
+const JUSTIFICATIONS: Record<string, string> = {
+  "2025-01": "401 repris en solde global, sans détail des dettes dans le module fournisseurs ; soldé par le règlement du 10/02/2025.",
+};
+
+/** Clôture une période comme l'utilisateur : calendrier fiscal, puis, si le grand livre est refusé, cockpit et justification. */
+async function cloturerMois(p: Page, periode: string, justification: string, captures: boolean) {
+  const info = test.info();
+  await p.goto("/journal/settings?tab=fiscal");
+  const bouton = p.getByTestId(`fiscal-close-all-${periode}`);
+  await bouton.click();
+  // Soit la période se clôture (le bouton disparaît), soit le grand livre est refusé faute de justification (QG046).
+  const refus = p.locator("[data-sonner-toast]").filter({ hasText: /justif/i });
+  await expect(bouton.or(refus.first())).toBeVisible();
+  await expect.poll(async () => (await bouton.count()) === 0 ? "clôturée" : (await refus.count()) > 0 ? "refusée" : "en cours", { timeout: 60_000 }).not.toBe("en cours");
+  if ((await bouton.count()) === 0) return;
+
+  await p.goto("/journal/control?tab=close");
+  await p.locator("#gl-close-period").fill(periode);
+  await expect(p.getByTestId("gl-close-check-SUBLEDGERS")).toContainText(/Modules auxiliaires/);
+  if (captures) await info.attach(`cockpit de ${periode} avant justification`, { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
+  await p.getByRole("button", { name: "Justifier les exceptions" }).click();
+  await p.locator("#gl-close-justification").fill(justification);
+  await p.getByRole("dialog").getByRole("button", { name: "Enregistrer" }).click();
+  await expect(p.getByRole("dialog")).toHaveCount(0);
+  await p.getByRole("button", { name: "Clôturer le grand livre" }).click();
+  await expect(p.getByText("Grand livre clôturé pour cette période")).toBeVisible({ timeout: 60_000 });
+  if (captures) await info.attach(`${periode} clôturé, preuve enregistrée`, { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
+}
+
+test("9. clôture des douze mois de 2025 : cockpit, justification, puis clôture de chaque période", async () => {
   const info = test.info();
   const p = admin.page;
   // Contrôle → Anomalies : les écritures manuelles saisies et comptabilisées par la même personne
@@ -371,7 +487,7 @@ test("8. clôture des douze mois de 2025 : cockpit, justification, puis clôture
   await p.locator("#ctl-from").fill("2025-01-01");
   await p.locator("#ctl-to").fill("2025-12-31");
   await expect(p.getByTestId("gl-finding")).toHaveCount(3);
-  await info.attach("étape 8 — anomalies à examiner", { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
+  await info.attach("étape 9 — anomalies à examiner", { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
   for (let i = 0; i < 3; i++) {
     await p.getByTestId("gl-finding").getByRole("button", { name: "Examiner", exact: true }).first().click();
     await p.locator("#review-comment").fill("Pièce justificative vérifiée par l'administrateur.");
@@ -380,47 +496,29 @@ test("8. clôture des douze mois de 2025 : cockpit, justification, puis clôture
   }
   await expect(p.getByTestId("gl-finding")).toHaveCount(0);
 
-  // Janvier : « Clôturer la période » ferme les modules auxiliaires, puis le grand livre est refusé
-  // tant que les avertissements (401 repris sans dettes fournisseurs reprises) ne sont pas justifiés.
-  await p.goto("/journal/settings?tab=fiscal");
-  await p.getByTestId("fiscal-close-all-2025-01").click();
-  await expect(p.locator("[data-sonner-toast]").filter({ hasText: /justif/i }).first()).toBeVisible({ timeout: 60_000 });
-
-  await p.goto("/journal/control?tab=close");
-  await p.locator("#gl-close-period").fill("2025-01");
-  await expect(p.getByTestId("gl-close-check-SUBLEDGERS")).toContainText(/Modules auxiliaires/);
-  await info.attach("étape 8 — cockpit de janvier avant justification", { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
-  await p.getByRole("button", { name: "Justifier les exceptions" }).click();
-  await p.locator("#gl-close-justification").fill("401 repris en solde global, sans détail des dettes dans le module fournisseurs ; soldé par le règlement du 10/02/2025.");
-  await p.getByRole("dialog").getByRole("button", { name: "Enregistrer" }).click();
-  await expect(p.getByRole("dialog")).toHaveCount(0);
-  await p.getByRole("button", { name: "Clôturer le grand livre" }).click();
-  await expect(p.getByText("Grand livre clôturé pour cette période")).toBeVisible({ timeout: 60_000 });
-  await info.attach("étape 8 — janvier clôturé, preuve enregistrée", { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
-
-  // Février à décembre : une action par période.
-  await p.goto("/journal/settings?tab=fiscal");
-  for (let m = 2; m <= 12; m++) {
-    const bouton = p.getByTestId(`fiscal-close-all-2025-${String(m).padStart(2, "0")}`);
-    await bouton.click();
-    await expect(bouton).toHaveCount(0, { timeout: 60_000 });
+  // Chaque mois : « Clôturer la période » ferme les modules dans l'ordre, puis le grand livre. Si le cockpit relève des
+  // écarts non bloquants (401 repris sans dettes détaillées en janvier ; trésorerie avant l'ouverture du compte
+  // bancaire au 30/04), le grand livre est refusé (QG046) : la justification est enregistrée, puis il est clôturé.
+  for (let m = 1; m <= 12; m++) {
+    const periode = `2025-${String(m).padStart(2, "0")}`;
+    await cloturerMois(p, periode, JUSTIFICATIONS[periode] ?? "Écarts examinés : sans incidence sur la période.", m === 1);
   }
-  await info.attach("étape 8 — périodes 2025 clôturées", { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
+  await info.attach("étape 9 — périodes 2025 clôturées", { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
   expect(incidents).toEqual([]);
 });
 
-test("9. clôture de l'exercice 2025, exercice 2026 et état des à-nouveaux", async () => {
+test("10. clôture de l'exercice 2025, exercice 2026 et état des à-nouveaux", async () => {
   const info = test.info();
   const p = admin.page;
   await p.goto("/journal/settings?tab=fiscal");
   const annee = p.locator("[data-testid^=fiscal-year-]").filter({ hasText: "2025" }).first();
   await annee.locator("[data-testid^=fiscal-preview-]").first().click();
-  // Produits 2 000 000 + 1 000 000 − charges 300 000 − 400 000 = résultat 2 300 000 (bénéfice).
-  await expect(p.locator("[data-testid^=fiscal-preview-result-]").first()).toContainText("2 300 000");
-  await info.attach("étape 9 — aperçu de clôture", { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
+  // Produits 2 000 000 + 1 000 000 − charges 300 000 − 400 000 − 5 000 = résultat 2 295 000 (bénéfice).
+  await expect(p.locator("[data-testid^=fiscal-preview-result-]").first()).toContainText("2 295 000");
+  await info.attach("étape 10 — aperçu de clôture", { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
   await p.locator("[data-testid^=fiscal-close-confirm-]").first().click();
   await p.getByRole("alertdialog").getByRole("button", { name: "Confirmer" }).click();
-  await expect(p.locator("[data-testid^=fiscal-result-]").first()).toContainText("2 300 000", { timeout: 60_000 });
+  await expect(p.locator("[data-testid^=fiscal-result-]").first()).toContainText("2 295 000", { timeout: 60_000 });
 
   // Exercice suivant : 12 mois à la suite, ouvert ; à-nouveaux = soldes de bilan reportés d'eux-mêmes (pas d'écriture AN).
   await p.getByTestId("fiscal-create-year").click();
@@ -430,22 +528,22 @@ test("9. clôture de l'exercice 2025, exercice 2026 et état des à-nouveaux", a
   await suivant.locator("[data-testid^=fiscal-opening-]").first().click();
   const anouveaux = (await (await reponse).json()) as { account_code: string; debit: number; credit: number }[];
   await expect(suivant.locator("[data-testid^=fiscal-opening-print-]").first()).toBeVisible();
-  // Résultats attendus au 01/01/2026 : 521 = 5 000 000 − 300 000 − 1 500 000 + 2 000 000 ; 401 soldé ; résultat 2025 en 131.
+  // Résultats attendus au 01/01/2026 : 521 = 5 200 000 + 1 180 000 − 472 000 − 5 000 ; clients et fournisseurs réglés ; résultat 2025 en 131.
   const solde = (code: string) => {
     const l = anouveaux.find((r) => r.account_code === code);
     return l ? Number(l.debit) - Number(l.credit) : 0;
   };
-  expect(solde("521")).toBe(5_200_000);
+  expect(solde("521")).toBe(5_903_000);
   expect(solde("571")).toBe(1_500_000);
   expect(solde("101")).toBe(-5_000_000);
-  expect(solde("411")).toBe(1_180_000);
-  expect(solde("401")).toBe(-472_000);
+  expect(solde("411")).toBe(0);
+  expect(solde("401")).toBe(0);
   expect(solde("4431")).toBe(0);
   expect(solde("4452")).toBe(0);
   expect(solde("4441")).toBe(-108_000);
-  expect(solde("131")).toBe(-2_300_000);
-  expect(anouveaux.reduce((t, r) => t + Number(r.debit), 0)).toBe(7_880_000);
-  expect(anouveaux.reduce((t, r) => t + Number(r.credit), 0)).toBe(7_880_000);
-  await info.attach("étape 9 — exercice 2026 et à-nouveaux", { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
+  expect(solde("131")).toBe(-2_295_000);
+  expect(anouveaux.reduce((t, r) => t + Number(r.debit), 0)).toBe(7_403_000);
+  expect(anouveaux.reduce((t, r) => t + Number(r.credit), 0)).toBe(7_403_000);
+  await info.attach("étape 10 — exercice 2026 et à-nouveaux", { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
   expect(incidents).toEqual([]);
 });
