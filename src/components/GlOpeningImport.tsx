@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Check, Download, Loader2, Upload, X } from "lucide-react";
+import { Check, Download, Loader2, Undo2, Upload, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -9,8 +9,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useAuth } from "@/contexts/AuthContext";
 import { useMyAccess } from "@/hooks/use-my-access";
 import { useGLAccounts } from "@/hooks/use-journal-data";
-import { useDecideGlOpening, useGlOpeningImports, useGlOpeningRows, usePrepareGlOpening, type GlOpeningImport } from "@/hooks/use-gl-opening";
+import { useDecideGlOpening, useReverseGlOpening, useGlOpeningApConcordance, useGlOpeningImports, useGlOpeningRows, usePrepareGlOpening, type GlOpeningImport } from "@/hooks/use-gl-opening";
 import { detectOpeningColumns, missingOpeningColumns, openingRowsFromFile, openingTemplateRows, type OpeningRow } from "@/lib/gl-opening";
+import { GlOpeningConcordance } from "@/components/GlOpeningConcordance";
 import { readTableFile, TABLE_FILE_ACCEPT } from "@/lib/table-file";
 import { exportToXLSX } from "@/lib/xlsx";
 
@@ -35,6 +36,9 @@ export function GlOpeningImport() {
   const { data: runs = [], isPending, error } = useGlOpeningImports();
   const prepare = usePrepareGlOpening();
   const decide = useDecideGlOpening();
+  const reverse = useReverseGlOpening();
+  const [reversing, setReversing] = useState<string | null>(null);
+  const [reverseReason, setReverseReason] = useState("");
   const [balanceDate, setBalanceDate] = useState("");
   const [fileName, setFileName] = useState("");
   const [rows, setRows] = useState<OpeningRow[]>([]);
@@ -42,6 +46,10 @@ export function GlOpeningImport() {
   const [selected, setSelected] = useState<string | null>(null);
   const current = runs.find((r) => r.id === selected) ?? runs.find((r) => r.status === "prepared") ?? null;
   const { data: lines = [] } = useGlOpeningRows(current?.id ?? null);
+  // V369 : la concordance suit la reprise affichée, sinon la dernière validée (une reprise des dettes faite après reste signalée).
+  const concordRun = current ?? runs.find((r) => r.status === "validated") ?? null;
+  const concordImport = concordRun?.status === "prepared" ? concordRun.id : null;
+  const { data: concordance } = useGlOpeningApConcordance(concordRun?.balance_date ?? null, concordImport);
 
   async function read(file: File) {
     setFileError(null); setRows([]); setFileName(file.name);
@@ -105,7 +113,7 @@ export function GlOpeningImport() {
             : error ? <p className="text-xs text-destructive">{(error as Error).message}</p>
             : runs.length === 0 ? <p className="text-xs text-muted-foreground">{tr("gl:opening_import.aucune_reprise")}</p>
             : (
-              <Table>
+              <Table aria-label={tr("gl:opening_import.reprises")}>
                 <TableHeader><TableRow>
                   <TableHead>{tr("gl:opening_import.date_des_soldes")}</TableHead><TableHead>{tr("gl:opening_import.fichier")}</TableHead><TableHead>{tr("gl:opening_import.etat")}</TableHead>
                   <TableHead className="text-right">{tr("gl:opening_import.debit")}</TableHead><TableHead className="text-right">{tr("gl:opening_import.credit")}</TableHead><TableHead>{tr("gl:opening_import.controle")}</TableHead><TableHead />
@@ -113,6 +121,7 @@ export function GlOpeningImport() {
                 <TableBody>
                   {runs.map((r) => {
                     const own = r.created_by === user?.id;
+                    const blocked = r.id === concordImport && concordance?.mode === "block" && !concordance.concordant;
                     return (
                       <TableRow key={r.id} data-testid="opening-run" className={r.id === current?.id ? "bg-muted/50" : undefined} onClick={() => setSelected(r.id)}>
                         <TableCell>{dateFr(r.balance_date)}</TableCell>
@@ -123,10 +132,28 @@ export function GlOpeningImport() {
                         <TableCell className="text-xs">{r.status === "prepared" ? (r.blocking ?? tr("gl:opening_import.prete_a_valider")) : ""}</TableCell>
                         <TableCell className="flex justify-end gap-1">
                           {r.status === "prepared" && canValidate && !r.blocking && (
-                            <Button size="sm" data-testid="opening-validate" disabled={own || decide.isPending} title={own ? tr("gl:opening_import.une_autre_personne_valide_la_reprise") : undefined}
+                            <Button size="sm" data-testid="opening-validate" disabled={own || blocked || decide.isPending}
+                              title={own ? tr("gl:opening_import.une_autre_personne_valide_la_reprise") : blocked ? tr("gl:opening_concordance.validation_bloquee") : undefined}
                               onClick={(e) => { e.stopPropagation(); decide.mutate({ id: r.id, action: "validate" }); }}>
                               <Check className="mr-1 h-4 w-4" />{tr("gl:opening_import.valider")}
                             </Button>
+                          )}
+                          {r.status === "validated" && canValidate && reversing !== r.id && (
+                            <Button size="sm" variant="outline" data-testid="opening-reverse" disabled={reverse.isPending}
+                              onClick={(e) => { e.stopPropagation(); setReversing(r.id); setReverseReason(""); }}>
+                              <Undo2 className="mr-1 h-4 w-4" />{tr("gl:opening_import.contre_passer")}
+                            </Button>
+                          )}
+                          {reversing === r.id && (
+                            <div className="flex flex-wrap items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                              <Input aria-label={tr("gl:opening_import.motif_de_la_contre_passation")} placeholder={tr("gl:opening_import.motif_de_la_contre_passation")}
+                                className="h-8 w-48 text-xs" value={reverseReason} onChange={(e) => setReverseReason(e.target.value)} data-testid="opening-reverse-reason" />
+                              <Button size="sm" variant="destructive" data-testid="opening-reverse-confirm" disabled={!reverseReason.trim() || reverse.isPending}
+                                onClick={() => reverse.mutate({ id: r.id, reason: reverseReason.trim() }, { onSuccess: () => setReversing(null) })}>
+                                {tr("gl:opening_import.confirmer")}
+                              </Button>
+                              <Button size="sm" variant="ghost" onClick={() => setReversing(null)}>{tr("gl:opening_import.annuler")}</Button>
+                            </div>
                           )}
                           {r.status === "prepared" && (canPrepare || canValidate) && (
                             <Button size="sm" variant="outline" data-testid="opening-cancel" disabled={decide.isPending}
@@ -142,7 +169,7 @@ export function GlOpeningImport() {
               </Table>
             )}
           {current && lines.length > 0 && (
-            <Table data-testid="opening-rows">
+            <Table data-testid="opening-rows" aria-label={tr("gl:opening_import.soldes_d_ouverture")}>
               <TableHeader><TableRow>
                 <TableHead>{tr("gl:opening_import.ligne")}</TableHead><TableHead>{tr("gl:opening_import.compte")}</TableHead><TableHead>{tr("gl:opening_import.intitule")}</TableHead>
                 <TableHead className="text-right">{tr("gl:opening_import.debit")}</TableHead><TableHead className="text-right">{tr("gl:opening_import.credit")}</TableHead><TableHead>{tr("gl:opening_import.controle")}</TableHead>
@@ -160,6 +187,7 @@ export function GlOpeningImport() {
           )}
         </CardContent>
       </Card>
+      <GlOpeningConcordance balanceDate={concordRun?.balance_date ?? null} importId={concordImport} />
     </div>
   );
 }

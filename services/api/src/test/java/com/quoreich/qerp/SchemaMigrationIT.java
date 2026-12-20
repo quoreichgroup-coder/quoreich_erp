@@ -189,6 +189,8 @@ class SchemaMigrationIT {
           "gl_letterings", "gl_lettering_lines", "gl_close_evidence", "gl_recurring_entries", "gl_recurring_runs", "tenant_journals", "gl_journal_source_rules",
           // V368 — déclarations de TVA gelées et paramètre TVA.
           "gl_vat_returns", "gl_vat_settings",
+          // V369 — concordance des reprises fournisseurs.
+          "gl_opening_settings",
           // V330 — reprise des dettes fournisseurs (BL-PRC-11).
           "ap_opening_batches",
           // V265 (ex-V230) — maintenance (EAM) : socle et maintenance corrective.
@@ -870,7 +872,9 @@ class SchemaMigrationIT {
           // V368 — déclaration de TVA.
           "vat_account_sides", "vat_return_documents", "vat_ledger_movements", "vat_return_compute", "vat_require_reader",
           "vat_require_writer", "vat_return_preview", "set_vat_settings", "vat_post_settlement", "freeze_vat_return",
-          "cancel_vat_return", "vat_return_recheck");
+          "cancel_vat_return", "vat_return_recheck",
+          // V369 — concordance des reprises fournisseurs.
+          "set_gl_opening_settings", "gl_opening_ap_concordance_for", "gl_opening_ap_concordance", "gl_opening_reference", "reverse_gl_opening_import");
 
   private static final Set<String> POLITIQUES_AJOUTEES =
       Set.of(
@@ -894,7 +898,7 @@ class SchemaMigrationIT {
           // V362 — reprises lisibles par les titulaires des droits d'import.
           "gl_opening_imports/Lecture habilitée", "gl_opening_import_rows/Lecture habilitée",
           // V363 — groupes de lettrage lisibles par la société.
-          "gl_letterings/Lecture société", "gl_lettering_lines/Lecture société", "gl_close_evidence/Lecture société", "gl_recurring_entries/Lecture société", "gl_recurring_entries/Modèles : droit accounting.recurring", "gl_recurring_runs/Lecture société", "tenant_journals/Lecture société", "tenant_journals/Journaux : droit accounting.chart_admin", "gl_journal_source_rules/Lecture société", "gl_journal_source_rules/Règles : droit accounting.chart_admin", "gl_vat_returns/Lecture société", "gl_vat_settings/Lecture société",
+          "gl_letterings/Lecture société", "gl_lettering_lines/Lecture société", "gl_close_evidence/Lecture société", "gl_recurring_entries/Lecture société", "gl_recurring_entries/Modèles : droit accounting.recurring", "gl_recurring_runs/Lecture société", "tenant_journals/Lecture société", "tenant_journals/Journaux : droit accounting.chart_admin", "gl_journal_source_rules/Lecture société", "gl_journal_source_rules/Règles : droit accounting.chart_admin", "gl_vat_returns/Lecture société", "gl_vat_settings/Lecture société", "gl_opening_settings/Lecture société",
           // V330 — lots de reprise : lecture société, module AP.
           "ap_opening_batches/Lecture société",
           // V265 (ex-V230) — lecture par la société ; aucune écriture directe.

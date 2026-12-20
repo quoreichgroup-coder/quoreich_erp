@@ -99,6 +99,7 @@ export const FICHIERS_PILOTES = [
   "src/components/GlCloseCockpit.tsx",
   "src/components/GlJournalSettings.tsx",
   "src/components/GlLettering.tsx",
+  "src/components/GlOpeningConcordance.tsx",
   "src/components/GlOpeningImport.tsx",
   "src/components/GlRecurring.tsx",
   "src/components/GlTransferOrigins.tsx",
