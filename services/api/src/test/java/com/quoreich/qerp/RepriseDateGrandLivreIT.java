@@ -77,13 +77,8 @@ class RepriseDateGrandLivreIT {
     scenario("r:=prepare_gl_opening_import('2041-12-31','balance.csv'," + BALANCE + "); run:=(r->>'id')::uuid;"
         + "PERFORM pg_temp.as_user('" + VALIDATOR + "');"
         + "r:=validate_gl_opening_import(run);"
-        + "PERFORM pg_temp.as_user('" + ADMIN + "');"
-        // État d'une reprise contre-passée (statut de l'import inchangé, écriture « reversed »), posé en propriétaire :
-        // la contre-passation de l'écriture datée de la veille de l'exercice n'est pas l'objet de ce test.
-        + "RESET ROLE; ALTER TABLE journal_entries DISABLE TRIGGER USER;"
-        + "UPDATE journal_entries SET status='reversed' WHERE id=(r->>'entry_id')::uuid;"
-        + "ALTER TABLE journal_entries ENABLE TRIGGER USER; SET LOCAL ROLE authenticated;"
-        // Seule reprise, validée puis contre-passée : plus aucune reprise active, la date redevient libre.
+        + "PERFORM reverse_gl_opening_import(run, 'Reprise à refaire');"
+        // Seule reprise, validée puis contre-passée (V369 : cancelled) : plus aucune reprise active, la date redevient libre.
         + "PERFORM pg_temp.dettes('2041-11-30', 'FR-D-7');"
         + "IF (SELECT count(*) FROM ap_opening_batches WHERE status='imported')<>1 THEN RAISE EXCEPTION 'reversed still imposes'; END IF;");
   }
