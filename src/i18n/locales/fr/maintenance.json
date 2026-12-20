@@ -136,7 +136,7 @@
   "advanced_settings": {
     "enregistrer_le_preventif_et_la_comptabilisation": "Enregistrer le préventif et la comptabilisation",
     "le_droit_parametrer_la_maintenance_est_requis": "Le droit « Paramétrer la maintenance » est requis.",
-    "la_section_analytique_de_l_ordre_est_reportee": "La section analytique de l'ordre est reportée sur la charge.",
+    "la_section_analytique_de_l_ordre_est_reportee": "La section analytique de l'ordre est reportée sur la charge, au moment de la saisie des temps.",
     "variation_de_stock_par_defaut": "Variation de stock (par défaut)",
     "compte_des_pieces_consommees_par_les_ordres": "Compte des pièces consommées par les ordres",
     "les_deux_comptes_doivent_etre_distincts": "Les deux comptes doivent être distincts.",

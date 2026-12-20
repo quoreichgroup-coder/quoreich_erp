@@ -42,8 +42,11 @@ Preuves :
 | UAT-EAM-23 | Responsive / accessibilité | P125 (390 px, aucun débordement) ; Gantt déplaçable au clavier ; P127 : audit axe-core (WCAG 2.0 / 2.1 / 2.2, A et AA) des 14 pages et onglets du module, 0 violation le 16/12/2026 après correction du contraste de `--muted-foreground` et des noms accessibles des boutons d'export | Couvert (contrôle automatique ; pas de test avec lecteur d'écran). |
 | UAT-EAM-24 | Cloud / On-Premise | Parcours 111 à 126 sur site ; les mêmes 16 parcours dans le nuage le 16/12/2026 : 17/18 au premier passage, l'échec (122, onglet changé en différé sous le dialogue) corrigé dans le test puis 4/4 | Couvert. |
 | UAT-EAM-25 | Non-régression | `npm test` 1297/1297 ; IT Java 42/42 ; `design:check`, `i18n:check`, `security:check`, `db:check-twins` ; CI de la PR #38 | Couvert localement ; CI à confirmer. |
+| UAT-EAM-26 | Main-d'œuvre au mois des travaux (D-A, V405) | `MaintenanceAuditProfondIT.mainOeuvreAuMoisDesTravaux` (technicien, taux figé, contre-passation, période close, clôture sans double écriture, réglage « à la clôture ») | Couvert par IT ; écran et parcours non exercés. |
+| UAT-EAM-27 | Section par défaut sur l'équipement (D-B, V404) | `MaintenanceAuditProfondIT.sectionParDefautEquipement` | Couvert par IT ; champ de la fiche non exercé à l'écran. |
+| UAT-EAM-28 | Coûts masqués sans droit Maintenance (D-D, V404) | `MaintenanceAuditProfondIT.coutsReservesAuxDroits` (magasinier : 0 ligne `eam_*`, réservations visibles) | Couvert par IT ; API REST du nuage non exercée. |
 
-Bilan : 23 couverts (dont UAT-25 localement), 1 partiel (UAT-18), 1 non testé (UAT-11).
+Bilan : 23 couverts (dont UAT-25 localement), 1 partiel (UAT-18), 1 non testé (UAT-11) ; UAT-26 à 28 ajoutés le 20/12/2026, couverts par IT seulement.
 
 Les cibles de performance de NFR.yaml (p95 300 ms, etc.) n'ont pas été mesurées.
 

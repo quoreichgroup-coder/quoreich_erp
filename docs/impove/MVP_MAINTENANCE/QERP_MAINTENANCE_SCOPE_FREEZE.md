@@ -82,6 +82,9 @@ sociétés, une branche par module. Aucune migration destructive, aucun moteur p
 | Capitalisation du gros entretien | Décision de l'expert-comptable (D-C) | Non (hors MVP si refusée) |
 | M-21 Rangement du menu | Choix de navigation (D-E) | Non |
 | M-14, M-15, M-16 | Hors MVP (§3) | Non |
+| Main-d'œuvre : section lue à la saisie | Un `set_order_analytics` ultérieur ne ré-impute pas les temps déjà comptabilisés (règle, conséquence de D-A) | Non |
+| Main-d'œuvre : règle analytique « obligatoire » sur le compte de charge | Peut refuser une saisie de temps (QG002) si l'ordre n'a pas de section | Non |
+| Pièce comptable de main-d'œuvre sur l'ordre | En mode « à la saisie », l'ordre n'affiche pas de pièce : les écritures sont sur les confirmations | Non |
 
 ## 6. Décisions du propriétaire (20/12/2026)
 

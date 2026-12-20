@@ -350,6 +350,9 @@ class MaintenanceAuditProfondIT {
     // Un enregistrement sans la clé (import, ancien écran) garde la section.
     rpc(planner, "save_object", request().put("equipment_id", equipment).put("expected_version", version + 1).put("criticality", "low"));
     assertThat(observe("SELECT analytic_value_id FROM eam_technical_objects WHERE equipment_id='" + equipment + "'")).isEqualTo(section);
+    // La fiche relue par l'écran porte la section : le formulaire la renvoie telle quelle au lieu de l'effacer.
+    assertThat(rpc(planner, "read_equipment_detail", scope().put("id", equipment)).path("object").path("analytic_value_id").asString())
+        .isEqualTo(section);
 
     assertThat(newOrder("Fuite").path("id").asString()).satisfies(id ->
         assertThat(observe("SELECT analytic_value_id FROM eam_work_orders WHERE id='" + id + "'")).isEqualTo(section));
@@ -421,11 +424,20 @@ class MaintenanceAuditProfondIT {
     JsonNode current = order;
     assertRefusal("QG003", () -> rpc(technician, "confirm", versioned(current).put("hours", 1).put("work_date", closed)));
 
+    // Temps d'un mois clos depuis : la contre-passation reste possible, datée du jour.
+    String old = LocalDate.now().minusMonths(3).withDayOfMonth(5).toString();
+    order = rpc(technician, "confirm", versioned(order).put("hours", 1).put("work_date", old)).path("order");
+    execute("INSERT INTO period_locks(tenant_id,period,module,status) VALUES ('" + tenant + "','" + old.substring(0, 7) + "','GL','closed')");
+    String oldTime = observe("SELECT id FROM eam_confirmations WHERE work_order_id='" + orderId + "' AND work_date='" + old + "'");
+    order = rpc(technician, "reverse_confirmation", versioned(order).put("confirmation_id", oldTime).put("reason", "Mauvaise date")).path("order");
+    assertThat(observe("SELECT e.entry_date FROM eam_confirmations c JOIN journal_entries e ON e.id=c.labour_entry_id"
+        + " WHERE c.reversal_of='" + oldTime + "'")).isEqualTo(LocalDate.now().toString());
+
     // Clôtures : aucune nouvelle écriture, la charge nette est celle du dernier temps (1 h à 9000 : nouveau taux à la saisie).
     order = rpc(planner, "close_technical", versioned(order).put("closing_notes", "Fait").put("equipment_condition", "serviceable")).path("order");
     order = rpc(planner, "financial_close", versioned(order)).path("order");
     assertThat(order.path("labour_entry_id").isNull()).isTrue();
-    assertThat(observe("SELECT count(*) FROM journal_entries WHERE source='maintenance_labour' AND tenant_id='" + tenant + "'")).isEqualTo("3");
+    assertThat(observe("SELECT count(*) FROM journal_entries WHERE source='maintenance_labour' AND tenant_id='" + tenant + "'")).isEqualTo("5");
     assertThat(observe("SELECT sum(l.debit)-sum(l.credit) FROM journal_lines l JOIN journal_entries e ON e.id=l.entry_id"
         + " WHERE e.source='maintenance_labour' AND l.account_id='" + labour + "' AND e.tenant_id='" + tenant + "'")).isEqualTo("9000.00");
     assertThat(order.path("financial_costs").path("actual").path("labour").decimalValue()).isEqualByComparingTo("9000");

@@ -228,8 +228,15 @@ BEGIN
   IF EXISTS (SELECT 1 FROM public.eam_confirmations c WHERE c.tenant_id=_tenant AND c.labour_entry_id=_orig.labour_entry_id AND c.id<>_orig.id) THEN
     RETURN;
   END IF;
-  _entry:=public.post_two_line_entry_as(_tenant,_orig.work_date,'maintenance_labour',
-    left('Contre-passation main-d''œuvre maintenance '||_w.number,200),_credit,_debit,_amount,auth.uid(),_values);
+  -- Même date que l'écriture d'origine ; si sa période est close depuis, la contre-passation est datée du jour
+  -- (comme une extourne) : une erreur de saisie reste corrigeable.
+  BEGIN
+    _entry:=public.post_two_line_entry_as(_tenant,_orig.work_date,'maintenance_labour',
+      left('Contre-passation main-d''œuvre maintenance '||_w.number,200),_credit,_debit,_amount,auth.uid(),_values);
+  EXCEPTION WHEN SQLSTATE 'QG003' THEN
+    _entry:=public.post_two_line_entry_as(_tenant,CURRENT_DATE,'maintenance_labour',
+      left('Contre-passation main-d''œuvre maintenance '||_w.number,200),_credit,_debit,_amount,auth.uid(),_values);
+  END;
   UPDATE public.eam_confirmations SET labour_entry_id=_entry WHERE tenant_id=_tenant AND id=_new;
 END $$;
 

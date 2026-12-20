@@ -55,7 +55,7 @@ Toutes les tables portent `tenant_id` et des clés composites `(tenant_id, id)` 
 ## 5. Comptabilisation
 
 - **Pièces** : la sortie et le retour créent un `stock_movements` (`maintenance_issue` / `maintenance_return`, `reference_type = 'eam_work_order'`). En inventaire permanent, `on_stock_movement_je` passe l'écriture : stock (rôle `INVENTORY` du jeu de comptes de l'article) contre `eam_settings.parts_consumption_account_id`, ou `STOCK_VARIATION` si vide. La section analytique de l'ordre est portée sur la ligne de charge (`impute_entry_analytics`). Un compte devenu inactif ou de regroupement refuse le mouvement (QG001).
-- **Main-d'œuvre** : à la clôture financière, si le paramètre est actif, temps réels × taux horaire du poste, compte de charge contre compte de contrepartie (production immobilisée ou transfert de charges).
+- **Main-d'œuvre** : si le paramètre est actif, temps réels × taux horaire du poste figé à la saisie, compte de charge contre compte de contrepartie (production immobilisée ou transfert de charges), avec la section de l'ordre. Depuis V405 (D-A), l'écriture est passée à chaque saisie de temps, datée du jour des travaux ; une contre-passation passe l'écriture inverse (datée du jour si la période d'origine est close). Le réglage `labour_posting_timing = financial_close` rétablit l'écriture unique à la clôture financière ; dans tous les cas la clôture ne comptabilise que les temps restés sans écriture.
 - **Compte remplacé** : `replace_gl_account` et `apply_chart_migration` posent `replaced_by` ; V351 reporte le nouveau compte dans les trois comptes de `eam_settings`, incrémente `version` et trace `account_replaced` dans `eam_events`.
 
 ## 6. API et front
