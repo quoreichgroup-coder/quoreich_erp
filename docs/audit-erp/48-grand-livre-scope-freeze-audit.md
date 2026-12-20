@@ -450,5 +450,6 @@ Anomalie relevée, tranchée par le propriétaire le 20/12/2026 (activer les deu
 stocks actifs (`module_inactive`), alors que Immobilisations et Paie se clôturent sans leur module ; une société qui n'a
 que le grand livre, les clients et les fournisseurs ne peut clôturer ni un mois ni l'exercice.
 
-États SYSCOHADA 2025 vérifiés à l'écran (compte de résultat, bilan, tableau des flux). Anomalie A4 : sans le module « Centre de rapports », message « Modèle d'état inconnu ». Lots LOT-VT / LOT-AC / LOT-BQ vérifiés ; A5 : tableau des lots en anglais. Stock : entrée en inventaire permanent (311 / 6031) vérifiée jusqu'aux à-nouveaux. La paie reste hors du cas par choix (aucun taux légal pré-rempli ; parcours 95-rh-paie) ; le nuage attend le déploiement de V360–V369.
+États SYSCOHADA 2025 vérifiés à l'écran (compte de résultat, bilan, tableau des flux). Anomalie A4 (corrigée) : sans le module « Centre de rapports », l'écran nomme désormais le module à activer. Lots LOT-VT / LOT-AC / LOT-BQ vérifiés ; A5 (corrigée) : tableau des lots traduit. Stock : entrée en inventaire permanent (311 / 6031) vérifiée jusqu'aux à-nouveaux. La paie reste hors du cas par choix (aucun taux légal pré-rempli ; parcours 95-rh-paie) ; le nuage attend le déploiement de V360–V369.
 
+WP30 approuvé par le propriétaire le 20/12/2026. Anomalies A2 (inscription sur site), A3 (calendrier fiscal en anglais), A4 et A5 corrigées, avec tests unitaires. Le mode nuage reste non vérifié (déploiement non autorisé). Le Scope Freeze n'est pas prononcé.

@@ -53,8 +53,7 @@ Une fois l'accord donné, il faut déployer, rejouer le cas sur le front en mode
 
 ## Anomalies relevées
 
-A4 : sans le module « Centre de rapports », les états SYSCOHADA affichent « Modèle d'état inconnu » (modèles masqués par la règle d'accès du module). Le tutoriel active le module ; un message plus clair reste à décider.
-A5 : le tableau des lots garde des en-têtes et un statut en anglais (« Batch ID », « Posted »).
+A2 à A5 corrigées le 20/12/2026 (inscription sur site, calendrier fiscal en anglais, avis « Centre de rapports », tableau des lots en français) ; tests unitaires `RequireModule`, `GLBatchHistory.labels`, `FiscalCalendarPanel.i18n`, `Login.appearance`.
 Observation (relecture de `journal_batch_summary`) : le lot de reprise `LOT-OD-2024-12` reste « ouvert », car aucune période 2024 n'existe dans le calendrier (la reprise est datée de la veille du premier exercice). Les autres lots sont clôturés.
 
 Voir `docs/guides/tutoriel-grand-livre.md` § 4. A1 (clôturer une période exige les modules Trésorerie et Gestion des stocks

@@ -207,7 +207,7 @@ Limit: an entry line does not carry the third party. Check the third party befor
 
 *Inspection → Monthly close.*
 
-> **Prerequisite.** « Clôturer la période » closes the modules in order: Sales, Purchasing, Inventory, Receivables,
+> **Prerequisite.** **Close the period** closes the modules in order: Sales, Purchasing, Inventory, Receivables,
 > Payables, Treasury, Fixed assets, Payroll, then the general ledger. The *Treasury* and *Inventory Management* modules
 > must be active, otherwise the database refuses (« activez le module … »).
 
@@ -278,13 +278,11 @@ Limits:
 *Settings → Fiscal calendar.*
 
 1. Every period of every module must be closed. No draft may remain in the year.
-2. **Closing preview** ("Aperçu de clôture") shows revenue, expenses, the result, periods still open, drafts and missing roles.
-3. **Close the year** ("Clôturer l'exercice"): the close is final.
+2. **Closing preview** shows revenue, expenses, the result, periods still open, drafts and missing roles.
+3. **Close the fiscal year**: the close is final.
    - An entry `CLO-<year>` clears the income and expense accounts to 131 (profit) or 139 (loss).
    - No opening entry: balance-sheet balances carry forward by themselves.
-4. **Opening balances statement** ("État des à-nouveaux"): printed for the next year.
-
-The fiscal calendar screen is not translated yet: its buttons keep their French labels, given in brackets above.
+4. **Opening balances statement**: printed for the next year.
 
 ---
 
