@@ -177,6 +177,104 @@ class MaintenanceAuditProfondIT {
     assertThat(order.path("materials").get(0).path("issued_quantity").decimalValue()).isEqualByComparingTo("11");
   }
 
+  // ── Tranche B (V401) : préventif et ordonnanceur ──────────────────────────────────────────────────────────
+
+  @Test
+  @DisplayName("M-03 : un plan en échec n'empêche ni les autres plans ni le relevé du compteur ; dépôt exigé à l'enregistrement")
+  void planEnEchecIsole() throws Exception {
+    String shop = uuid();
+    execute("INSERT INTO warehouses(id,tenant_id,code,name,purpose) VALUES ('" + shop + "','" + tenant + "','ATL','Atelier','stock')");
+    releasedTaskList("G-PIECE", true);
+    releasedTaskList("G-VISU", false);
+    JsonNode counter = rpc(planner, "save_measuring_point", request().put("equipment_id", equipment).put("code", "H")
+        .put("label", "Heures").put("kind", "counter").put("unit", "h").put("annual_estimate", 2000)).path("point");
+    rpc(planner, "record_measurement", request().put("point_id", counter.path("id").asString()).put("value", 10));
+
+    // Gamme avec pièces et aucun dépôt : refusé dès l'enregistrement du plan.
+    ObjectNode noShop = counterPlan("PL-SANS", counter.path("id").asString(), "G-PIECE");
+    assertRefusal("QG050", () -> rpc(planner, "save_plan", noShop));
+
+    // Plan valide dont le dépôt devient inactif ensuite : son appel échoue, sans rien bloquer d'autre.
+    rpc(planner, "save_plan", counterPlan("PL-A", counter.path("id").asString(), "G-PIECE").put("warehouse_id", shop));
+    ObjectNode time = request().put("code", "PL-B").put("name", "Visite").put("equipment_id", equipment).put("kind", "time")
+        .put("start_date", LocalDate.now().minusMonths(3).toString());
+    time.putArray("cycles").add(JSON.createObjectNode().put("interval_value", 1).put("unit", "month").put("task_list_code", "G-VISU"));
+    rpc(planner, "save_plan", time);
+    execute("UPDATE warehouses SET status='inactive' WHERE id='" + shop + "'");
+
+    JsonNode reading = rpc(planner, "record_measurement", request().put("point_id", counter.path("id").asString()).put("value", 150));
+    assertThat(reading.path("calls").size()).isZero();
+    assertThat(observe("SELECT last_call_error IS NOT NULL FROM eam_maintenance_plans WHERE tenant_id='" + tenant + "' AND code='PL-A'"))
+        .isEqualTo("t");
+    JsonNode run = rpc(planner, "run_scheduling", request());
+    assertThat(run.path("calls").size()).isGreaterThan(0);
+    assertThat(run.path("failures").toString()).contains("PL-A").contains("Dépôt");
+  }
+
+  @Test
+  @DisplayName("M-04 / M-22 : calcul préventif automatique par société (désactivable), purge des requêtes anciennes")
+  void ordonnanceurAutomatique() throws Exception {
+    releasedTaskList("G-AUTO", false);
+    ObjectNode plan = request().put("code", "PL-AUTO").put("name", "Visite").put("equipment_id", equipment).put("kind", "time")
+        .put("start_date", LocalDate.now().minusMonths(3).toString());
+    plan.putArray("cycles").add(JSON.createObjectNode().put("interval_value", 1).put("unit", "month").put("task_list_code", "G-AUTO"));
+    rpc(planner, "save_plan", plan);
+    execute("INSERT INTO qerp_module_internal.eam_requests(tenant_id,request_id,actor_id,request_hash,response,created_at) VALUES ('"
+        + tenant + "','" + uuid() + "','" + planner + "','\\x00','{}',now()-interval '200 days')");
+
+    JsonNode settings = rpc(planner, "read_setup", scope()).path("settings");
+    assertThat(settings.path("auto_scheduling").asBoolean()).isTrue();
+    rpc(planner, "save_settings", request().put("auto_scheduling", false).put("expected_version", settings.path("version").asInt()));
+    observe("SELECT count(*) FROM qerp_jobs.eam_scheduling_tick()");
+    assertThat(observe("SELECT count(*) FROM eam_work_orders WHERE tenant_id='" + tenant + "' AND plan_id IS NOT NULL")).isEqualTo("0");
+
+    settings = rpc(planner, "read_setup", scope()).path("settings");
+    rpc(planner, "save_settings", request().put("auto_scheduling", true).put("expected_version", settings.path("version").asInt()));
+    assertThat(observe("SELECT calls FROM qerp_jobs.eam_scheduling_tick() WHERE tenant_id='" + tenant + "'")).isNotEqualTo("0");
+    assertThat(observe("SELECT count(*) FROM eam_work_orders WHERE tenant_id='" + tenant + "' AND plan_id IS NOT NULL")).isNotEqualTo("0");
+    assertThat(observe("SELECT count(*) FROM qerp_module_internal.eam_requests WHERE tenant_id='" + tenant
+        + "' AND created_at<now()-interval '100 days'")).isEqualTo("0");
+    // Relancer ne crée aucun doublon.
+    assertThat(observe("SELECT calls FROM qerp_jobs.eam_scheduling_tick() WHERE tenant_id='" + tenant + "'")).isEqualTo("0");
+  }
+
+  @Test
+  @DisplayName("M-19 / M-05 : appels au compteur comptés dans le respect du préventif ; disponibilité sans panne au choix de la société")
+  void indicateursPreventifEtDisponibilite() throws Exception {
+    releasedTaskList("G-CPT", false);
+    JsonNode counter = rpc(planner, "save_measuring_point", request().put("equipment_id", equipment).put("code", "K")
+        .put("label", "Km").put("kind", "counter").put("unit", "km").put("annual_estimate", 2000)).path("point");
+    rpc(planner, "record_measurement", request().put("point_id", counter.path("id").asString()).put("value", 10));
+    rpc(planner, "save_plan", counterPlan("PL-K", counter.path("id").asString(), "G-CPT"));
+    assertThat(rpc(planner, "record_measurement", request().put("point_id", counter.path("id").asString()).put("value", 150))
+        .path("calls").size()).isEqualTo(1);
+    execute("UPDATE eam_plan_calls SET called_at=now()-interval '5 days' WHERE tenant_id='" + tenant + "'");
+    JsonNode kpis = rpc(planner, "read_kpis", JSON.createObjectNode());
+    assertThat(kpis.path("preventive_due").asInt()).isEqualTo(1);
+    assertThat(kpis.path("availability_pct").isNull()).isTrue();
+
+    JsonNode settings = rpc(planner, "read_setup", scope()).path("settings");
+    rpc(planner, "save_settings", request().put("availability_includes_failure_free", true).put("expected_version", settings.path("version").asInt()));
+    kpis = rpc(planner, "read_kpis", JSON.createObjectNode());
+    assertThat(kpis.path("availability_pct").decimalValue()).isEqualByComparingTo("100");
+    assertThat(kpis.path("availability_equipment_count").asInt()).isEqualTo(1);
+  }
+
+  private void releasedTaskList(String code, boolean withParts) throws Exception {
+    ObjectNode list = request().put("code", code).put("name", code).put("kind", "generic");
+    list.putArray("operations").add(JSON.createObjectNode().put("description", "Contrôler").put("planned_hours", 1));
+    if (withParts) list.putArray("materials").add(JSON.createObjectNode().put("item_id", item).put("quantity", 1));
+    JsonNode tl = rpc(planner, "save_task_list", list).path("task_list");
+    rpc(planner, "release_task_list", versioned(tl));
+  }
+
+  private ObjectNode counterPlan(String code, String point, String taskList) {
+    ObjectNode plan = request().put("code", code).put("name", code).put("equipment_id", equipment).put("kind", "counter")
+        .put("point_id", point).put("start_counter", 0);
+    plan.putArray("cycles").add(JSON.createObjectNode().put("interval_value", 100).put("unit", "counter").put("task_list_code", taskList));
+    return plan;
+  }
+
   // ── Aides ───────────────────────────────────────────────────────────────────────────────────────────────────
 
   /** Ordre libéré : une opération (poste facultatif) et, si quantity > 0, le filtre au magasin. */

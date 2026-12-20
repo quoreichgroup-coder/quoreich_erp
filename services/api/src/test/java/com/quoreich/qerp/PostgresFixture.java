@@ -102,6 +102,8 @@ public final class PostgresFixture {
     registry.add("spring.datasource.hikari.minimum-idle", () -> 1);
     // Aucune lecture de site externe pendant les tests (cours BCEAO, V130).
     registry.add("qerp.rates.bceao-enabled", () -> false);
+    // Ni calcul préventif automatique pendant les tests (V401) : les tests l'appellent explicitement.
+    registry.add("qerp.maintenance.scheduler-enabled", () -> false);
     // Les migrations : rôle propriétaire, distinct. Spring Boot fabrique pour
     // Flyway une seconde source de données à partir de ces trois propriétés.
     registry.add("spring.flyway.url", () -> urlOf(databaseName));
