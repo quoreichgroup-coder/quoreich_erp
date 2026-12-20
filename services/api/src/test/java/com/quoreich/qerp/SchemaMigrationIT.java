@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "391";
+  private static final String DERNIERE_MIGRATION = "392";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -814,6 +814,8 @@ class SchemaMigrationIT {
           "ap_invoice_terms_date_on_receipt",
           // V391 — lettrage automatique du compte fournisseur.
           "letter_ap_invoice", "on_ap_invoice_lettering",
+          // V392 — date de règlement des factures fournisseurs.
+          "ap_invoice_paid_on", "set_ap_invoice_paid_on",
           // V360 — écriture manuelle en un appel, clé de requête figée.
           "create_journal_entry", "guard_journal_request_id",
           // V361 — approbation des écritures manuelles.
@@ -1413,7 +1415,7 @@ class SchemaMigrationIT {
           "gl_accounts/trg_eam_follow_replaced_account",
           // V390 — échéance recalculée depuis la date de base tant que la facture n'est pas approuvée.
           "ap_invoices/trg_ap_invoice_terms_date", "ap_invoice_lines/trg_ap_invoice_lines_terms_date",
-          "ap_invoices/trg_ap_invoice_lettering", "goods_receipts/trg_ap_invoice_terms_date_on_receipt");
+          "ap_invoices/trg_ap_invoice_lettering", "ap_invoices/trg_ap_invoice_paid_on", "goods_receipts/trg_ap_invoice_terms_date_on_receipt");
 
   /** V38 — synthèse des lots du grand livre. */
   private static final Set<String> VUES_AJOUTEES = Set.of(

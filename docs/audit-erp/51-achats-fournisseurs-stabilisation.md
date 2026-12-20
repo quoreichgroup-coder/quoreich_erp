@@ -34,7 +34,7 @@ Références :
 | GAP-013 Listes lues en une seule page sur le nuage | Partiel | Les factures sont paginées (`use-ap-data.ts:191`). Fournisseurs (`:78`), demandes, commandes et réceptions (`use-procurement-data.ts:33,81,136`) ne le sont pas, et Supabase coupe à 1 000 lignes |
 | GAP-015 Piste d'audit AP vide | Ouvert | Filtre `ilike("batch_id", "AP%")` (`use-ap-data.ts:448`) ; les lots s'appellent `GLB-AP-…` |
 | GAP-016 Réglages sans effet (escompte, mode de paiement par défaut…) | Ouvert, décision D2 attendue | `APSettings.tsx:93,115` |
-| GAP-019 Performance fournisseurs : délai compté jusqu'à aujourd'hui | Ouvert | `APReporting.tsx:72` (`new Date()` au lieu de la date du paiement) |
+| GAP-019 Performance fournisseurs : délai compté jusqu'à aujourd'hui | **Corrigé (V392)** | `ap_invoices.paid_on` = date du règlement qui solde (date de compensation SAP), tenue par la base ; `src/lib/ap-supplier-performance.ts` juge le retard sur l'échéance enregistrée (V390) ; `DateReglementFournisseurIT` |
 | GAP-020 Prévision des paiements : semaine sans année | Ouvert | `APReporting.tsx:95` : « S2 déc. » regroupe décembre 2026 et décembre 2027 |
 | A9 Onglet « Analyse par poste » vide | Ouvert | `APReporting.tsx:259` renvoie à un réglage « Imputation GL » qui n'existe pas |
 | GAP-021 Numéro de facture prérempli « BILL-… » | Ouvert | `APTransactions.tsx:216` |
@@ -107,7 +107,7 @@ Aucun conflit de fichier n'a été trouvé entre la PR #68 et les PR #62 / #67. 
 | Retenues à la source | Juste (V136) |
 | Coût de revient import | Juste (V135) |
 | Rapports achats (dépenses, délais, ponctualité) | Juste (`procurement-reporting.ts`) |
-| Performance fournisseurs | **Faux** (GAP-019) |
+| Performance fournisseurs | Corrigé (V392, GAP-019) |
 | Prévision des paiements | **Mal regroupée** (GAP-020) |
 | Analyse par poste | **Vide** (A9) |
 | Piste d'audit AP | **Vide** (GAP-015) |
