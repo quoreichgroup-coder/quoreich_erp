@@ -44,10 +44,7 @@ async function inscrire(browser: Browser, baseURL: string, email: string, nom: s
   await page.getByPlaceholder("vous@entreprise.com").fill(email);
   await page.getByLabel("Mot de passe", { exact: true }).fill(MOT_DE_PASSE);
   await page.locator("button[type=submit]").click();
-  await expect(page.getByRole("button", { name: "Créer un compte" })).toBeVisible();
-  await page.getByPlaceholder("vous@entreprise.com").fill(email);
-  await page.getByLabel("Mot de passe", { exact: true }).fill(MOT_DE_PASSE);
-  await page.locator("button[type=submit]").click();
+  // Sur site, l'inscription ouvre la session : le compte entre directement dans l'application (anomalie A2 corrigée).
   await page.waitForURL((u) => !u.pathname.startsWith("/login"), { timeout: 60_000 });
   await expect(page.getByText("Chargement…")).toHaveCount(0, { timeout: 60_000 });
   return { ctx, page };
