@@ -79,6 +79,7 @@ Toutes les tables portent `tenant_id` et des clés composites `(tenant_id, id)` 
 | Niveau | Fichier | Couverture |
 |---|---|---|
 | Java (base réelle) | `MaintenanceCorrectiveIT` (5) | parcours corrigé, isolation, droits, module, idempotence, concurrence, contre-passation des temps |
+| Java (base réelle) | `MaintenanceAuditProfondIT` (12) | audit du 20/12/2026 : ajout de lignes après libération, ordre direct, temps sans opération, tolérance de sortie, ordres générés libérables, plan en échec isolé, ordonnanceur `qerp_jobs.eam_scheduling_tick`, indicateurs, section sur la demande d'achat, demandé net du reçu, temps réel, rôles système, listes bornées |
 | Java (base réelle) | `MaintenanceEamCompletIT` (10) | objets, gammes, préventif, planification, coûts, indicateurs, V270, V350 (`piecesConsommeesCompteEtAnalytique`), V351 (`compteRemplaceSuiviParLeParametrage`) |
 | Java | `SchemaMigrationIT`, `IsolationSocietesIT`, `CompanySetupIT` | schéma, isolation, garde de module |
 | Vitest | `src/lib/__tests__/maintenance*`, `src/components/maintenance`, `maintenance-keys.test.ts` | logique pure, composants, catalogue |
@@ -93,6 +94,17 @@ JAVA_HOME=/c/Users/Abdouramane/tools/jdk-25.0.5+8 ./mvnw -B -ntp verify -Dtest=n
 npx vitest run src/lib/__tests__/maintenance src/components/maintenance src/i18n/__tests__/maintenance-keys.test.ts
 npm run i18n:check && npm run db:check-twins
 ```
+
+## 8 bis. Audit approfondi du 20/12/2026 (V400–V403)
+
+| Migration | Changement | Constats |
+|---|---|---|
+| V400 | `add_order_lines` (ordre libéré ou en cours, motif obligatoire, lignes marquées `added_after_release`), `create_direct_order` (correctif ou inspection sans avis), temps sur l'ordre entier imputé à l'opération unique sinon refus QG050, `over_issue_tolerance_pct` (vide = aucune limite), séparation des tâches levée pour les ordres générés par un plan | M-01, M-02, M-17, M-18 |
+| V401 | Calcul préventif isolé par plan (`last_call_error`, retour `{calls, failures}`), dépôt exigé pour une gamme avec pièces, `qerp_jobs.eam_scheduling_tick()` toutes les heures (`MaintenanceScheduler` sur site, pg_cron dans le nuage), purge des réponses de rejeu après `request_retention_days`, respect du préventif au compteur, `availability_includes_failure_free` | M-03, M-04, M-05 (paramètre), M-14 (partiel), M-19, M-22 |
+| V402 | Section de l'ordre sur la ligne de demande d'achat, « demandé » net du reçu, temps réel sur avis / ordres / alertes, rôles système technicien / planificateur / responsable | M-08, M-10, M-20, M-24 |
+| V403 | `read_orders` / `read_notifications` filtrés (`status`, `search`, `from`, `to`) et bornés (`limit` 500 par défaut, 2000 au plus) avec `total` | M-12 |
+
+Écran : bon de travail imprimable (M-23), dialogues « Ajouter des lignes » et « Ordre direct », confirmation sans « Ordre entier » quand l'ordre a plusieurs opérations, listes paginées par 15, tableau de bord sur les indicateurs du mois de la base (M-13), `request_id` stable pour une même écriture (M-06), carte « Automatisation et contrôles ».
 
 ## 9. Hors périmètre du MVP et points ouverts
 

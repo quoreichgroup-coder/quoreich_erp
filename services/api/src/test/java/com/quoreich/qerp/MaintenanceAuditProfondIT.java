@@ -177,6 +177,27 @@ class MaintenanceAuditProfondIT {
     assertThat(order.path("materials").get(0).path("issued_quantity").decimalValue()).isEqualByComparingTo("11");
   }
 
+  @Test
+  @DisplayName("M-07 : section analytique exigée avant la première sortie quand la société l'a choisi")
+  void sectionAvantSortie() throws Exception {
+    JsonNode order = releasedOrder("Graissage", 5, null);
+    String material = order.path("materials").get(0).path("id").asString();
+    JsonNode settings = rpc(planner, "read_setup", scope()).path("settings");
+    assertThat(settings.path("analytics_required_before_issue").asBoolean()).isFalse();
+    rpc(planner, "save_settings", request().put("analytics_required_before_issue", true)
+        .put("expected_version", settings.path("version").asInt()));
+    ObjectNode issue = versioned(order);
+    issue.putArray("lines").add(JSON.createObjectNode().put("material_id", material).put("quantity", 1));
+    assertRefusal("QG050", () -> rpc(planner, "issue_parts", issue));
+    settings = rpc(planner, "read_setup", scope()).path("settings");
+    rpc(planner, "save_settings", request().put("analytics_required_before_issue", false)
+        .put("expected_version", settings.path("version").asInt()));
+    ObjectNode again = versioned(order);
+    again.putArray("lines").add(JSON.createObjectNode().put("material_id", material).put("quantity", 1));
+    assertThat(rpc(planner, "issue_parts", again).path("order").path("materials").get(0).path("issued_quantity").decimalValue())
+        .isEqualByComparingTo("1");
+  }
+
   // ── Tranche B (V401) : préventif et ordonnanceur ──────────────────────────────────────────────────────────
 
   @Test
