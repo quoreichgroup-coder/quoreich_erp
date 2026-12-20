@@ -16,7 +16,9 @@ import { Progress } from "@/components/ui/progress";
 import { BarChart3, FileText, Clock, Download, Calendar, Layers, Trash2, Eye } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from "recharts";
-import { useAPAging, useAPPayableLedger, useAPInvoices, useSuppliers } from "@/hooks/use-ap-data";
+import { useAPAging, useAPPayableLedger, useAPInvoices, useAPInvoiceLinesForAnalysis, useSuppliers } from "@/hooks/use-ap-data";
+import { useGLAccounts } from "@/hooks/use-gl-data";
+import { expenseAnalysis, weeklyPaymentForecast } from "@/lib/ap-reporting";
 import { Input } from "@/components/ui/input";
 import { payableInvoices } from "@/lib/ap-payment-planning";
 import { supplierPaymentPerformance } from "@/lib/ap-supplier-performance";
@@ -62,21 +64,17 @@ export default function APReporting() {
   // GAP-019 : date de règlement (V392) contre échéance enregistrée (V390), pas « aujourd'hui ».
   const supplierStats = useMemo(() => supplierPaymentPerformance(invoices), [invoices]);
 
-  const forecastData = useMemo(() => {
-    const buckets: Record<string, number> = {};
-    // Factures approuvées restant dues seulement (un brouillon n'est pas une dette), par ordre d'échéance.
-    payableInvoices(invoices as any[])
-      .forEach((i) => {
-        const d = new Date(i.due_date);
-        const key = `S${Math.ceil(d.getDate() / 7)} ${d.toLocaleString("fr-FR", { month: "short" })}`;
-        buckets[key] = (buckets[key] || 0) + i.outstanding;
-      });
-    let cum = 0;
-    return Object.entries(buckets).map(([week, amount]) => {
-      cum += amount;
-      return { week, amount, cumulative: cum };
-    });
-  }, [invoices]);
+  // GAP-020 : semaine repérée par son lundi et son année (factures approuvées restant dues seulement).
+  const forecastData = useMemo(() => weeklyPaymentForecast(payableInvoices(invoices as any[])), [invoices]);
+
+  // A9 : hors taxes des factures approuvées, par compte de charge des lignes, sur la période choisie.
+  const [catFrom, setCatFrom] = useState(() => `${new Date().getFullYear()}-01-01`);
+  const [catTo, setCatTo] = useState(() => new Date().toISOString().slice(0, 10));
+  const linesQuery = useAPInvoiceLinesForAnalysis();
+  const { data: glAccounts = [] } = useGLAccounts();
+  const analysis = useMemo(() => expenseAnalysis({
+    invoices: invoices as any[], lines: linesQuery.data ?? [], accounts: glAccounts as any[], from: catFrom || null, to: catTo || null,
+  }), [invoices, linesQuery.data, glAccounts, catFrom, catTo]);
 
   const handleSaveTemplate = async () => {
     const name = (await appPrompt("Nom du modèle ?"));
@@ -241,8 +239,44 @@ export default function APReporting() {
       )}</TabsContent>
 
       <TabsContent value="category">{activeTab === "category" && (
-        <div className="bg-card border border-border rounded-lg p-6 text-center text-xs text-muted-foreground">
-          La catégorisation par poste nécessite la liaison facture → compte GL. Configurez les comptes par défaut dans <span className="text-primary">Paramètres → Imputation GL</span>.
+        <div className="bg-card border border-border rounded-lg">
+          <div className="p-3 border-b border-border flex flex-wrap items-end justify-between gap-3">
+            <div className="flex flex-wrap items-end gap-3">
+              <label className="text-xs text-muted-foreground flex flex-col gap-1">Du
+                <Input type="date" value={catFrom} onChange={(e) => setCatFrom(e.target.value)} className="h-8 w-40" aria-label="Début de la période" />
+              </label>
+              <label className="text-xs text-muted-foreground flex flex-col gap-1">Au
+                <Input type="date" value={catTo} onChange={(e) => setCatTo(e.target.value)} className="h-8 w-40" aria-label="Fin de la période" />
+              </label>
+            </div>
+            <ExportMenu size="sm" variant="outline" className="h-7 text-xs" disabled={analysis.rows.length === 0}
+              onPick={(f) => exportTable(f, analysis.rows as any[], [
+                { key: "label", header: "Compte de charge" }, { key: "amount", header: `Montant HT (${base})` },
+                { key: "invoices", header: "Factures" }, { key: "share", header: "Part (%)" },
+              ], "analyse-par-compte-de-charge", "Analyse par compte de charge")}>Exporter</ExportMenu>
+          </div>
+          <Table aria-label="Analyse par compte de charge" className="w-full text-xs">
+            <thead><tr className="border-b border-border bg-muted/30">
+              <th className="text-left p-2">Compte de charge</th><th className="text-right p-2">Montant HT</th>
+              <th className="text-right p-2">Factures</th><th className="text-right p-2">Part</th>
+            </tr></thead>
+            <tbody>
+              {analysis.rows.map((r) => (
+                <tr key={r.key} className="border-b border-border/50">
+                  <td className="p-2">{r.label}</td><td className="p-2 text-right font-mono">{fmt(r.amount)} {base}</td>
+                  <td className="p-2 text-right">{r.invoices}</td><td className="p-2 text-right">{r.share.toLocaleString("fr-FR")} %</td>
+                </tr>
+              ))}
+              {analysis.rows.length > 0 && (
+                <tr className="font-semibold"><td className="p-2">Total</td><td className="p-2 text-right font-mono">{fmt(analysis.total)} {base}</td><td /><td /></tr>
+              )}
+              {analysis.rows.length === 0 && (
+                <tr><td colSpan={4} className="text-center text-muted-foreground py-6">
+                  {linesQuery.isPending ? "Chargement…" : "Aucune facture fournisseur approuvée sur la période"}
+                </td></tr>
+              )}
+            </tbody>
+          </Table>
         </div>
       )}</TabsContent>
 
@@ -256,7 +290,7 @@ export default function APReporting() {
               <YAxis tickFormatter={(v) => fmtM(v)} tick={{ fontSize: 11 }} />
               <Tooltip formatter={(v: number) => `${fmt(v)} ${base}`} />
               <Legend wrapperStyle={{ fontSize: 10 }} />
-              <Bar dataKey="amount" name="Hebdo" fill="hsl(var(--primary))" radius={[3, 3, 0, 0]} />
+              <Bar dataKey="amount" name="Semaine" fill="hsl(var(--primary))" radius={[3, 3, 0, 0]} />
               <Bar dataKey="cumulative" name="Cumulé" fill="hsl(var(--muted-foreground))" radius={[3, 3, 0, 0]} opacity={0.3} />
             </BarChart>
           </ResponsiveContainer>
