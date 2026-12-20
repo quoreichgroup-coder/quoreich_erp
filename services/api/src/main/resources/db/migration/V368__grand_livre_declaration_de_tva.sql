@@ -252,7 +252,7 @@ REVOKE EXECUTE ON FUNCTION public.vat_ledger_movements(uuid, date, date) FROM PU
 
 -- ─── Calcul d'une déclaration (lecture seule) ───
 -- Toutes les lectures filtrent explicitement la société : les fonctions sont SECURITY DEFINER pour lire les pièces de
--- tous les modules avec un seul droit (accounting.vat ou accounting.view), et ne rendent que la société demandée.
+-- tous les modules avec un seul droit (accounting.vat ou accounting.controls), et ne rendent que la société demandée.
 CREATE FUNCTION public.vat_return_compute(_tenant uuid, _from date, _to date) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public AS $$
 DECLARE
@@ -326,8 +326,8 @@ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public AS $$
 BEGIN
   PERFORM public.require_company_module('GL');
   IF auth.uid() IS NULL OR _tenant IS NULL
-     OR NOT (public.has_permission(auth.uid(), 'accounting.vat') OR public.has_permission(auth.uid(), 'accounting.view')) THEN
-    RAISE EXCEPTION 'Droit requis : déclaration de TVA (accounting.vat) ou consultation comptable (accounting.view)'
+     OR NOT (public.has_permission(auth.uid(), 'accounting.vat') OR public.has_permission(auth.uid(), 'accounting.controls')) THEN
+    RAISE EXCEPTION 'Droit requis : déclaration de TVA (accounting.vat) ou contrôles du grand livre (accounting.controls)'
       USING ERRCODE = '42501';
   END IF;
 END $$;

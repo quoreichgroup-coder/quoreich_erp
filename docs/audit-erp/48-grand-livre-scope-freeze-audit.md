@@ -392,7 +392,7 @@ Tracking », Sage 100 « Déclaration de TVA ».
 | Report | Le crédit à reporter d'une déclaration gelée devient le crédit antérieur de la suivante. |
 | Annulation | `cancel_vat_return(id, motif)` : la plus récente seulement, motif obligatoire, liquidation contre-passée (`reverse_journal_entry`) ; la déclaration reste archivée. |
 | Revérification | `vat_return_recheck(id)` : empreinte intacte, grand livre modifié depuis le gel. |
-| Droits | `accounting.vat` (admin, comptable ; catalogue 180) ; lecture aussi avec `accounting.view`. Tables `gl_vat_returns` / `gl_vat_settings` en lecture seule, écrites par les fonctions. |
+| Droits | `accounting.vat` (admin, comptable ; catalogue 180) ; lecture aussi avec `accounting.controls` (admin, comptable, auditeur de conformité). Tables `gl_vat_returns` / `gl_vat_settings` en lecture seule, écrites par les fonctions. |
 | API / écran | `/api/v1/gl/vat-returns…`, `/vat-settings` ; Grand livre → Rapports → onglet « Déclaration de TVA » (`GlVatReturn.tsx`), exports CSV / Excel / PDF, FR / EN. |
 
 Règles ajoutées après revue :
