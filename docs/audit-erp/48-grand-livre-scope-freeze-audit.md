@@ -450,5 +450,5 @@ Anomalie relevée, tranchée par le propriétaire le 20/12/2026 (activer les deu
 stocks actifs (`module_inactive`), alors que Immobilisations et Paie se clôturent sans leur module ; une société qui n'a
 que le grand livre, les clients et les fournisseurs ne peut clôturer ni un mois ni l'exercice.
 
-États SYSCOHADA 2025 vérifiés à l'écran (compte de résultat, bilan, tableau des flux). Anomalie A4 : sans le module « Centre de rapports », message « Modèle d'état inconnu ». Lots LOT-VT / LOT-AC / LOT-BQ vérifiés ; A5 : tableau des lots en anglais. Stock : entrée en inventaire permanent (311 / 6031) vérifiée jusqu'aux à-nouveaux. Reste : enchaîner la paie dans le cas ; le nuage attend le déploiement de V360–V369.
+États SYSCOHADA 2025 vérifiés à l'écran (compte de résultat, bilan, tableau des flux). Anomalie A4 : sans le module « Centre de rapports », message « Modèle d'état inconnu ». Lots LOT-VT / LOT-AC / LOT-BQ vérifiés ; A5 : tableau des lots en anglais. Stock : entrée en inventaire permanent (311 / 6031) vérifiée jusqu'aux à-nouveaux. La paie reste hors du cas par choix (aucun taux légal pré-rempli ; parcours 95-rh-paie) ; le nuage attend le déploiement de V360–V369.
 

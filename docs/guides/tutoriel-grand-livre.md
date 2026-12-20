@@ -112,6 +112,10 @@ docker compose -p qerp-tuto -f infra/compose.dev.yml -f tests/e2e/tutoriel/compo
 
 ## 5. Ce que le tutoriel ne couvre pas encore
 
-- Correspondances de plans et paie : chacun a ses tests
-  d'intégration et ses parcours de module, mais n'est pas encore enchaîné dans ce cas.
+- La paie : volontairement hors du cas. QUOREICH ne pré-remplit aucun taux légal ; un tutoriel devrait inventer des
+  taux de cotisation et un barème, qu'un lecteur pourrait prendre pour des valeurs réelles. Le parcours
+  `tests/e2e/parcours/95-rh-paie.spec.ts` couvre la paie de bout en bout (règles confirmées, salarié, bulletin approuvé par
+  une seconde personne, comptabilisation sur les rôles PAYROLL_*).
+- Les correspondances de plans : couvertes par leurs tests d'intégration et leur parcours de module, pas encore
+  enchaînées dans ce cas.
 - Le mode nuage (Supabase) : **non vérifié**, en attente d'un déploiement que seul le propriétaire peut autoriser.
