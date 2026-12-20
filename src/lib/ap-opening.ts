@@ -156,18 +156,3 @@ export function openingGap(aging: number, ledger: number) {
   const gap = Math.round((aging - ledger) * 100) / 100;
   return { gap, balanced: Math.abs(gap) < 0.005 };
 }
-
-/**
- * Reprise des soldes du grand livre que la reprise des dettes doit suivre (coordination C-1, V369) : la validée la
- * plus récente, sinon la préparée la plus récente ; une reprise annulée ne compte pas. Sa date est celle des soldes
- * (veille de l'exercice) : c'est la date de reprise proposée, et la concordance du 401 se lit à cette date.
- */
-export function glOpeningReference(
-  imports: { id: string; balance_date: string; status: string; created_at: string }[],
-): { balanceDate: string; importId: string } | null {
-  const latest = (status: string) => imports
-    .filter((i) => i.status === status)
-    .sort((a, b) => b.balance_date.localeCompare(a.balance_date) || b.created_at.localeCompare(a.created_at))[0];
-  const ref = latest("validated") ?? latest("prepared");
-  return ref ? { balanceDate: ref.balance_date, importId: ref.id } : null;
-}

@@ -1,10 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 
-const glImports = vi.hoisted(() => ({ value: [] as unknown[] }));
-const perms = vi.hoisted(() => ({ value: ["ap.opening_import", "accounting.import"] }));
+const glRef = vi.hoisted(() => ({ value: null as unknown, isError: false }));
 
-vi.mock("@/hooks/use-my-access", () => ({ useMyAccess: () => ({ data: { permissions: perms.value } }) }));
+vi.mock("@/hooks/use-my-access", () => ({ useMyAccess: () => ({ data: { permissions: ["ap.opening_import"] } }) }));
 vi.mock("@/hooks/use-exchange-rates", () => ({ useBaseCurrency: () => "XOF" }));
 vi.mock("@/hooks/use-ap-data", () => ({ useAPAging: () => ({ data: [] }), useAPPayableLedger: () => ({ data: 0 }) }));
 vi.mock("@/hooks/use-ap-opening", () => ({
@@ -12,8 +11,8 @@ vi.mock("@/hooks/use-ap-opening", () => ({
   useAPOpeningBatchInvoices: () => ({ data: [], isPending: false }),
   useCancelAPOpeningBatch: () => ({ mutate: vi.fn(), isPending: false }),
   useImportAPOpening: () => ({ mutate: vi.fn(), isPending: false }),
+  useGlOpeningReference: () => ({ data: glRef.value, isError: glRef.isError }),
 }));
-vi.mock("@/hooks/use-gl-opening", () => ({ useGlOpeningImports: () => ({ data: glImports.value }) }));
 vi.mock("@/components/GlOpeningConcordance", () => ({
   GlOpeningConcordance: ({ balanceDate, importId }: { balanceDate: string; importId: string | null }) =>
     <div data-testid="concordance">{balanceDate}|{importId ?? "-"}</div>,
@@ -23,14 +22,14 @@ import { APOpeningBalances } from "@/components/APOpeningBalances";
 
 describe("reprise des dettes fournisseurs et reprise des soldes GL (C-1)", () => {
   it("propose la date des soldes repris au grand livre et lit la concordance de cette reprise", () => {
-    glImports.value = [{ id: "imp-1", balance_date: "2026-12-31", status: "validated", created_at: "2027-01-02T00:00:00Z" }];
+    glRef.value = { balanceDate: "2026-12-31", importId: "imp-1" }; glRef.isError = false;
     render(<APOpeningBalances />);
     expect((screen.getByLabelText("Date de reprise") as HTMLInputElement).value).toBe("2026-12-31");
     expect(screen.getByTestId("concordance").textContent).toBe("2026-12-31|imp-1");
   });
 
   it("garde la date choisie par l'utilisateur et permet de revenir à celle du grand livre", () => {
-    glImports.value = [{ id: "imp-1", balance_date: "2026-12-31", status: "validated", created_at: "2027-01-02T00:00:00Z" }];
+    glRef.value = { balanceDate: "2026-12-31", importId: "imp-1" }; glRef.isError = false;
     render(<APOpeningBalances />);
     const input = screen.getByLabelText("Date de reprise") as HTMLInputElement;
     fireEvent.change(input, { target: { value: "2027-01-01" } });
@@ -40,18 +39,16 @@ describe("reprise des dettes fournisseurs et reprise des soldes GL (C-1)", () =>
   });
 
   it("sans reprise GL, garde la date du jour et lit la concordance à cette date", () => {
-    glImports.value = [];
+    glRef.value = null; glRef.isError = false;
     render(<APOpeningBalances />);
     const today = new Date().toISOString().slice(0, 10);
     expect((screen.getByLabelText("Date de reprise") as HTMLInputElement).value).toBe(today);
     expect(screen.getByTestId("concordance").textContent).toBe(`${today}|-`);
   });
 
-  it("signale que la date GL n'est pas visible avec le seul droit de reprise des dettes", () => {
-    glImports.value = [];
-    perms.value = ["ap.opening_import"];
+  it("signale une date GL illisible au lieu de proposer aujourd'hui en silence", () => {
+    glRef.value = null; glRef.isError = true;
     render(<APOpeningBalances />);
-    expect(screen.getByTestId("ap-opening-gl-date-hidden").textContent).toContain("non visible avec vos droits");
-    perms.value = ["ap.opening_import", "accounting.import"];
+    expect(screen.getByTestId("ap-opening-gl-date-hidden").textContent).toContain("illisible");
   });
 });
