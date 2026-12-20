@@ -34,15 +34,19 @@ public class InventoryController {
 
   static final Set<String> ACTIONS = Set.of("create_stock_adjustment", "transfer_stock", "post_inventory_count", "close_inventory_period",
       "assign_inventory_role", "inventory_campaign", "inventory_campaign_control", "inventory_campaign_policy", "inventory_campaign_numbering",
-      "inventory_campaign_catalog", "inventory_campaign_preview", "inventory_campaign_timeline", "inventory_campaign_save_counts",
+      "inventory_campaign_catalog", "inventory_campaign_preview", "inventory_campaign_timeline", "inventory_campaign_save_counts", "inventory_campaign_save_bin_counts", "item_units_save", "item_unit_to_base",
+      "create_stock_adjustment_in_unit", "transfer_stock_in_unit", "stock_reservation",
       "inventory_cycle_policy", "inventory_cycle_prepare", "inventory_cycle_analysis", "inventory_catalog", "inventory_import", "inventory_equipment");
   static final Set<String> ITEM = Set.of("code", "name", "category", "unit", "unit_cost", "selling_price", "reorder_level", "status", "valuation_method", "item_type",
       "default_warehouse_id", "safety_stock", "max_stock", "abc_class", "account_set_id", "category_id", "unit_id", "series_id",
       "external_id", "sales_price_currency", "procurement_mode", "usage_tags");
-  static final Set<String> WAREHOUSE = Set.of("code", "name", "address", "is_default", "status", "kind", "purpose", "country");
+  static final Set<String> WAREHOUSE = Set.of("code", "name", "address", "is_default", "status", "kind", "purpose", "country",
+      "bin_managed", "receiving_bin_id", "site_id");
+  /** V372 (ST-31) : sites de la société ; écriture avec inventory.settings (RLS). */
+  static final Set<String> SITE = Set.of("code", "name", "country", "city", "address", "active");
   static final Set<String> SETTINGS = Set.of("valuation_method", "negative_stock_allowed", "auto_je_on_movement", "low_stock_alerts_enabled",
       "adjustment_reason_required", "campaign_tolerance_percent", "campaign_tolerance_value", "default_warehouse_id", "campaign_item_scope",
-      "campaign_document_prefix", "campaign_document_width", "updated_at");
+      "campaign_document_prefix", "campaign_document_width", "updated_at", "expired_batch_policy", "availability_check");
   private static final Map<String, String> VIEWS = Map.ofEntries(
       Map.entry("valuation", "SELECT v.*, v.quantity_on_hand::text AS quantity_on_hand_exact,"
           + " v.average_cost::text AS average_cost_exact, v.stock_value::text AS stock_value_exact"
@@ -115,7 +119,8 @@ public class InventoryController {
   @GetMapping("/warehouses")
   @Operation(operationId = "listWarehouses", summary = "Entrepôts")
   public JsonNode warehouses() {
-    return sql.list("SELECT id, code, name, is_default, status, address, kind, purpose, country FROM public.warehouses ORDER BY code, id");
+    return sql.list("SELECT id, code, name, is_default, status, address, kind, purpose, country, bin_managed, receiving_bin_id, site_id"
+        + " FROM public.warehouses ORDER BY code, id");
   }
 
   @PostMapping("/warehouses")
@@ -129,6 +134,31 @@ public class InventoryController {
   @Operation(operationId = "updateWarehouse", summary = "Modifier un entrepôt")
   public JsonNode updateWarehouse(@PathVariable UUID id, @RequestBody Map<String, Object> body) {
     return sql.update("warehouses", id, body, WAREHOUSE);
+  }
+
+  @GetMapping("/sites")
+  @Operation(operationId = "listSites", summary = "Sites de la société (V372)")
+  public JsonNode sites() {
+    return sql.list("SELECT id, code, name, country, city, address, active FROM public.sites ORDER BY code, id");
+  }
+
+  @PostMapping("/sites")
+  @ResponseStatus(HttpStatus.CREATED)
+  @Operation(operationId = "createSite", summary = "Créer un site")
+  public JsonNode createSite(@RequestBody Map<String, Object> body) {
+    return sql.insert("sites", body, SITE);
+  }
+
+  @PatchMapping("/sites/{id}")
+  @Operation(operationId = "updateSite", summary = "Modifier un site")
+  public JsonNode updateSite(@PathVariable UUID id, @RequestBody Map<String, Object> body) {
+    return sql.update("sites", id, body, SITE);
+  }
+
+  @GetMapping("/stock-by-site")
+  @Operation(operationId = "listStockBySite", summary = "Stock et valeur par site et article (V372)")
+  public JsonNode stockBySite() {
+    return sql.list("SELECT site_id, item_id, quantity, value, warehouses FROM public.stock_by_site ORDER BY site_id NULLS LAST, item_id");
   }
 
   // ─── Mouvements ───

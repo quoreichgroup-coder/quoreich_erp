@@ -168,7 +168,7 @@ export function useDnLines(dnId?: string) {
     queryKey: ["dn-lines", dnId, tenant],
     enabled: !!tenant && !!dnId,
     queryFn: async () => {
-      const { data, error } = isApiEnabled() ? { data: await apiGet<any[]>(`/api/v1/sales/deliveries/${dnId}/lines`), error: null } : await (supabase as any).from("dn_lines").select("*, base_price_text:unit_price::text, tax_code:tax_codes(code, rate)")
+      const { data, error } = isApiEnabled() ? { data: await apiGet<any[]>(`/api/v1/sales/deliveries/${dnId}/lines`), error: null } : await (supabase as any).from("dn_lines").select("*, bin:warehouse_bins(code), base_price_text:unit_price::text, tax_code:tax_codes(code, rate)")
         .eq("dn_id", dnId!).order("created_at");
       if (error) throw error;
       return (data || []) as SalesLine[];
@@ -608,7 +608,7 @@ export function usePostDelivery() {
   return useMutation({
     mutationFn: async (input: {
       so_id: string;
-      lines: Array<{ so_line_id: string; quantity: number; warehouse_id?: string | null }>;
+      lines: Array<{ so_line_id: string; quantity: number; warehouse_id?: string | null; bin_id?: string | null }>;
     }) => {
       const { data, error } = await salesRpc("post_delivery", {
         _so_id: input.so_id,

@@ -28,6 +28,11 @@ vi.mock("@/hooks/use-inventory-catalog", () => ({
   } }),
   useCatalogueMutation: () => ({ mutate, reset: vi.fn() }),
 }));
+const noItemUnits = vi.hoisted(() => ({ data: [] as unknown[], isPending: false, isSuccess: true, error: null }));
+vi.mock("@/hooks/use-item-units", () => ({
+  useItemUnits: () => noItemUnits,
+  useSaveItemUnits: () => ({ mutate: vi.fn(), isPending: false }),
+}));
 vi.mock("@/hooks/use-inventory-data", () => ({
   useInventoryItemCatalog: () => {
     scope.reads();

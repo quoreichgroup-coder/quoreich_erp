@@ -36,4 +36,16 @@ describe("pièces de vente imprimées", () => {
     expect(m.taxSummary).toEqual([]);
     expect(m.footer.at(-1)).toEqual(["Quantité totale livrée", "11", true]);
   });
+
+  it("imprime l'emplacement de prélèvement quand une ligne en porte un (V371)", () => {
+    const lignes = [
+      { description: "Vis", quantity: 3, unit_price: 0, total: 0, bin: { code: "A02" } },
+      { description: "Écrou", quantity: 2, unit_price: 0, total: 0, bin: null },
+    ] as PrintableSalesLine[];
+    const m = salesDocPrintModel("dn", { dn_number: "BL-2", status: "completed", customer }, lignes);
+    expect(m.columns.map((c) => c.label)).toEqual(["Désignation", "Emplacement", "Quantité livrée"]);
+    expect(m.rows).toEqual([["Vis", "A02", "3"], ["Écrou", "—", "2"]]);
+    const sans = salesDocPrintModel("dn", { dn_number: "BL-3", status: "completed", customer }, [{ ...lignes[1] }]);
+    expect(sans.columns.map((c) => c.label)).toEqual(["Désignation", "Quantité livrée"]);
+  });
 });

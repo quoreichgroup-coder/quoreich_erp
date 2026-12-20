@@ -163,7 +163,8 @@ public class ProcurementController {
   public JsonNode receipts() {
     return sql.list("SELECT g.*, (SELECT to_jsonb(x) FROM (SELECT o.po_number, (SELECT to_jsonb(s) FROM (SELECT name FROM public.suppliers WHERE id = o.supplier_id) s) AS supplier"
         + " FROM public.purchase_orders o WHERE o.id = g.po_id) x) AS po,"
-        + " coalesce((SELECT jsonb_agg(to_jsonb(l)) FROM public.gr_lines l WHERE l.gr_id = g.id), '[]'::jsonb) AS lines"
+        + " coalesce((SELECT jsonb_agg(to_jsonb(l) || jsonb_build_object('bin', (SELECT jsonb_build_object('code', b.code)"
+        + " FROM public.warehouse_bins b WHERE b.id = l.bin_id))) FROM public.gr_lines l WHERE l.gr_id = g.id), '[]'::jsonb) AS lines"
         + " FROM public.goods_receipts g ORDER BY g.created_at DESC");
   }
 

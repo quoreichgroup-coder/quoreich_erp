@@ -41,7 +41,7 @@ export function InventoryCampaignNumberingCard({ tenantId }: { tenantId: string 
             ["prefix", "Préfixe", prefixInput, 15, "text"],
             ["width", "Nombre minimal de chiffres", widthInput, 2, "numeric"],
             ["next", "Prochain numéro", nextInput, 10, "numeric"],
-          ] as const).map(([field, label, value, maxLength, mode]) => <div key={field} className="space-y-1">
+          ] as const).map(([field, label, value, maxLength, mode]) => <div key={field} className="flex flex-col justify-end gap-1">
             <Label htmlFor={`inventory-number-${field}`}>{label}</Label>
             <Input id={`inventory-number-${field}`} inputMode={mode} value={value} maxLength={maxLength} disabled={save.isPending}
               onChange={(event) => { save.reset(); setDraft({ ...draft, [field]: event.target.value }); }} />

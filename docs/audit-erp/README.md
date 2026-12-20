@@ -85,3 +85,5 @@ Dernière revue Stocks : [39 — catalogue, parcours et références](39-stocks-
 
 La feuille de route (09) propose de traiter les P0 en **un seul lot court de sécurisation (V42–V44)** avant de reprendre les fonctions manquantes, sans réécriture et sans migration destructive.
 - [29 — Processus des commandes internationales sans Excel](29-processus-import-sans-excel.md) : procédure Sage 300 analysée, comparée aux ERP modernes, automatisée (V129–V133).
+- [45 — Stocks : emplacements, traçabilité et codification](45-stocks-emplacements-codification.md) : audit avant développement, comparaison SAP / Sage X3 / Odoo, registre des numérotations et masques des postes techniques (décisions en attente).
+- [46 — Frontières entre Stocks, Maintenance, Production et Arrêts](46-frontieres-stock-eam-production-arrets.md) : répartition SAP des fonctions, état de QERP (Production de Codex comprise), propriétaire de chaque objet (décisions en attente).

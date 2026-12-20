@@ -655,7 +655,17 @@
     "gammes": "Gammes",
     "calendriers": "Calendriers",
     "les_equipements_viennent_du_registre_stocks": "Les équipements viennent du registre Stocks → Matériel. Ici, rattachez-les à un emplacement fonctionnel, donnez leur criticité et consultez leur historique de maintenance.",
-    "donnees_de_base_de_maintenance": "Données de base de maintenance"
+    "donnees_de_base_de_maintenance": "Données de base de maintenance",
+    "structure": "Structure",
+    "hors_structure": "Hors structure",
+    "structure_codification": "Structure de codification",
+    "aucune_structure": "Aucune (code libre)",
+    "structure_info": "Structure {{code}} ({{mask}})",
+    "hors_structure_info": "Poste hors structure : code libre, non contrôlé.",
+    "niveaux": "Niveaux : {{levels}}",
+    "niveau_atteint": " — niveau {{name}}",
+    "parent_deduit": "Le poste supérieur est déduit du code.",
+    "code_hors_masque": "Le code doit respecter le masque {{mask}} et finir à un niveau ({{levels}})."
   },
   "reporting": {
     "aucun_ordre": "Aucun ordre.",

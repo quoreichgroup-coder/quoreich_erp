@@ -655,7 +655,17 @@
     "gammes": "Task lists",
     "calendriers": "Calendars",
     "les_equipements_viennent_du_registre_stocks": "Equipment comes from the Inventory → Equipment register. Here, attach it to a functional location, set its criticality and view its maintenance history.",
-    "donnees_de_base_de_maintenance": "Maintenance master data"
+    "donnees_de_base_de_maintenance": "Maintenance master data",
+    "structure": "Structure",
+    "hors_structure": "Outside structure",
+    "structure_codification": "Coding structure",
+    "aucune_structure": "None (free code)",
+    "structure_info": "Structure {{code}} ({{mask}})",
+    "hors_structure_info": "Location outside any structure: free code, not checked.",
+    "niveaux": "Levels: {{levels}}",
+    "niveau_atteint": " — level {{name}}",
+    "parent_deduit": "The superior location is derived from the code.",
+    "code_hors_masque": "The code must follow the mask {{mask}} and end at a level ({{levels}})."
   },
   "reporting": {
     "aucun_ordre": "No order.",

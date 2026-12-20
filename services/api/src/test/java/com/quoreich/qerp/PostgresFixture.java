@@ -70,6 +70,9 @@ public final class PostgresFixture {
             .withPassword(ADMIN_PASSWORD)
             // Marge au-delà des 100 connexions par défaut : chaque classe d'IT garde son
             // contexte Spring en cache, donc son pool, jusqu'à la fin du lancement.
+            // /dev/shm de 64 Mo par défaut sous Docker : avec une base par classe d'IT, PostgreSQL finit par
+            // refuser ses segments de mémoire partagée (SQLSTATE 53100, « No space left on device »).
+            .withSharedMemorySize(512L * 1024 * 1024)
             .withCommand("postgres", "-c", "max_connections=200");
       container.start();
       Runtime.getRuntime().addShutdownHook(new Thread(container::stop, "qerp-postgres-stop"));

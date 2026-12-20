@@ -19,6 +19,10 @@ import { CatalogueReadState } from "@/components/inventory-catalog/CatalogueCont
 import { CatalogueDetail } from "@/components/inventory-catalog/CatalogueDetail";
 import { decimalValue, ItemCatalogueForm } from "@/components/inventory-catalog/ItemCatalogueForm";
 import { WarehouseCatalogueForm } from "@/components/inventory-catalog/WarehouseCatalogueForm";
+import { WarehouseBinsPanel } from "@/components/WarehouseBinsPanel";
+import { SitesPanel } from "@/components/SitesPanel";
+import { StockBatchesPanel } from "@/components/StockBatchesPanel";
+import { StockSerialsPanel } from "@/components/StockSerialsPanel";
 import { useInventoryItemCatalog, useWarehouses, type InventoryCatalogueItem, type InventoryWarehouse } from "@/hooks/use-inventory-data";
 import { useInventoryCatalogue } from "@/hooks/use-inventory-catalog";
 import { useMyAccess } from "@/hooks/use-my-access";
@@ -78,7 +82,7 @@ function InventoryMasterDataContent({ allowLink, pending, error, retry }: {
   const canExport = catalogue?.permissions["inventory.export"] === true;
   const canImport = canEdit && catalogue?.permissions["inventory.import"];
   const [searchParams, setSearchParams] = useSearchParams();
-  const tab = ["warehouses", "replenishment"].includes(searchParams.get("tab") ?? "") ? searchParams.get("tab")! : "items";
+  const tab = ["warehouses", "sites", "replenishment", "bins", "batches", "serials"].includes(searchParams.get("tab") ?? "") ? searchParams.get("tab")! : "items";
   const [detail, setDetail] = useState<OpenDetail | null>(null);
   const [form, setForm] = useState<OpenForm | null>(null);
   const [bulk, setBulk] = useState<InventoryCatalogueItem[] | null>(null);
@@ -205,7 +209,7 @@ function InventoryMasterDataContent({ allowLink, pending, error, retry }: {
       {canEdit && tab === "items" && <Button size="sm" disabled={!warehousesQuery.isSuccess} onClick={(event) => startForm(event.currentTarget, { kind: "item" })}><Plus aria-hidden />{t("newItem")}</Button>}
       {canImport && tab === "items" && <Button ref={importTrigger} size="sm" variant="outline" onClick={() => setImportState("open")}><Upload aria-hidden />{t("import")}</Button>}
       {canMove && tab === "warehouses" && <Button size="sm" onClick={(event) => startForm(event.currentTarget, { kind: "warehouse" })}><Plus aria-hidden />{t("newDepot")}</Button>}
-      {canExport && tab !== "replenishment" && (["csv", "xlsx", "pdf"] as const).map((format) => {
+      {canExport && !["sites", "replenishment", "bins", "batches", "serials"].includes(tab) && (["csv", "xlsx", "pdf"] as const).map((format) => {
         const Icon = format === "csv" ? Download : FileSpreadsheet;
         return <Button key={format} size="sm" variant="outline" data-testid={format === "csv" ? "btn-export-csv" : undefined}
           disabled={exportDisabled} onClick={() => tab === "warehouses" ? exportDepots(format) : exportItems(format)}>
@@ -215,13 +219,17 @@ function InventoryMasterDataContent({ allowLink, pending, error, retry }: {
     </>} />
     {result && <p role="status" className="mb-3 text-sm text-muted-foreground">{result}</p>}
     <CatalogueReadState pending={pending} error={error} onRetry={retry} />
-    {tab !== "replenishment" && <CatalogueReadState pending={catalogueQuery.isPending && !pending} error={catalogueQuery.error}
+    {!["sites", "replenishment", "bins", "batches", "serials"].includes(tab) && <CatalogueReadState pending={catalogueQuery.isPending && !pending} error={catalogueQuery.error}
       onRetry={() => void catalogueQuery.refetch()} />}
     <Tabs value={tab} onValueChange={go}>
       <TabsList ref={tabList} className="mb-4 h-auto max-w-full flex-wrap justify-start">
         <TabsTrigger value="items"><Package className="mr-1 size-4" aria-hidden />{t("items")} ({items.length})</TabsTrigger>
         <TabsTrigger value="warehouses"><Warehouse className="mr-1 size-4" aria-hidden />{t("depots")} ({warehouses.length})</TabsTrigger>
         <TabsTrigger value="replenishment">{t("replenishment")}</TabsTrigger>
+        <TabsTrigger value="sites">{t("sites")}</TabsTrigger>
+        <TabsTrigger value="bins">{t("bins")}</TabsTrigger>
+        <TabsTrigger value="batches">{t("batches")}</TabsTrigger>
+        <TabsTrigger value="serials">{t("serials")}</TabsTrigger>
       </TabsList>
       <TabsContent value="items" ref={itemSection}>
         <CatalogueReadState pending={itemsQuery.isPending} error={itemsQuery.error} onRetry={() => void itemsQuery.refetch()} />
@@ -302,6 +310,10 @@ function InventoryMasterDataContent({ allowLink, pending, error, retry }: {
         </CardContent></Card>
       </TabsContent>
       <TabsContent value="replenishment"><Card><CardContent className="p-4"><ReplenishmentRulesPanel /></CardContent></Card></TabsContent>
+      <TabsContent value="sites"><Card><CardContent className="p-4"><SitesPanel /></CardContent></Card></TabsContent>
+      <TabsContent value="bins"><Card><CardContent className="p-4"><WarehouseBinsPanel /></CardContent></Card></TabsContent>
+      <TabsContent value="batches"><Card><CardContent className="p-4"><StockBatchesPanel /></CardContent></Card></TabsContent>
+      <TabsContent value="serials"><Card><CardContent className="p-4"><StockSerialsPanel /></CardContent></Card></TabsContent>
     </Tabs>
     {relevantDetail && <CatalogueDetail items={items} navigate={setDetail} detail={relevantDetail} item={item} warehouse={warehouse} catalogue={catalogue}
       warehouses={warehouses} pending={detailQuery.isPending} error={detailQuery.error} currency={currency} onRetry={() => void detailQuery.refetch()}

@@ -7,6 +7,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useCatalogueMutation, useInventoryCatalogue, type CatalogueCategory, type CatalogueReference, type CatalogueSeries, type CatalogueUnit, type InventoryCatalogue } from "@/hooks/use-inventory-catalog";
+import { formatByCategory, seriesCode, seriesFormatIssue } from "@/lib/item-series";
 import { useWarehouses, type InventoryWarehouse } from "@/hooks/use-inventory-data";
 import { CatalogueFormDialog, CatalogueInput, CatalogueReadState, CatalogueSelect, changedFields, choices } from "./CatalogueControls";
 
@@ -25,15 +26,17 @@ export function ReferenceForm({ group, row, catalogue, warehouses, trigger, clos
   const [initial] = useState(() => ({
     code: row?.code ?? "", name: row?.name ?? "", active: row?.active ?? true,
     precision: String(unit?.precision ?? 2), prefix: series?.prefix ?? "", width: String(series?.width ?? 6),
-    next_number: String(series?.next_number ?? 1), is_default: series?.is_default ?? false,
+    next_number: String(series?.next_number ?? 1), is_default: series?.is_default ?? false, format: series?.format ?? "",
     default_unit_id: category?.default_unit_id ?? "", default_item_type: category?.default_item_type ?? "",
     default_warehouse_id: category?.default_warehouse_id ?? "", account_set_id: category?.account_set_id ?? "", series_id: category?.series_id ?? "",
   }));
   const [form, setForm] = useState(initial);
-  const fields = group === "unit" ? ["precision"] : group === "series" ? ["prefix", "width", "next_number", "is_default"]
+  const fields = group === "unit" ? ["precision"] : group === "series" ? ["prefix", "width", "next_number", "is_default", "format"]
     : ["default_unit_id", "default_item_type", "default_warehouse_id", "account_set_id", "series_id"];
   const keys = ["code", "name", "active", ...fields] as (keyof typeof form)[];
-  const nullable = ["default_unit_id", "default_item_type", "default_warehouse_id", "account_set_id", "series_id"];
+  const nullable = ["default_unit_id", "default_item_type", "default_warehouse_id", "account_set_id", "series_id", "format"];
+  const formatIssue = group === "series" ? seriesFormatIssue(form.format) : null;
+  const width = Number(form.width) || 1;
   const set = <K extends keyof typeof form>(key: K, value: typeof form[K]) => setForm((current) => ({ ...current, [key]: value }));
   function save() {
     const dirty = row ? changedFields(form, initial) : keys;
@@ -61,7 +64,7 @@ export function ReferenceForm({ group, row, catalogue, warehouses, trigger, clos
     <CatalogueInput id={`catalogue-ref-${key}`} label={t(key)} type="number" min={min} max={max} required
       value={form[key]} onChange={(event) => set(key, event.target.value)} />;
   return <CatalogueFormDialog title={t(row ? "editReference" : "newReference", { name: t(group) })}
-    description={t(`referenceHint.${group}`)} pending={mutation.isPending} error={mutation.error} blocked={!form.name.trim() || !form.code.trim()}
+    description={t(`referenceHint.${group}`)} pending={mutation.isPending} error={mutation.error} blocked={!form.name.trim() || !form.code.trim() || Boolean(formatIssue)}
     trigger={trigger} onClose={close} onSubmit={save}>
     <CatalogueInput id="catalogue-ref-code" label={t("code")} value={form.code} required onChange={(event) => set("code", event.target.value)} />
     <CatalogueInput id="catalogue-ref-name" label={t("name")} value={form.name} required onChange={(event) => set("name", event.target.value)} />
@@ -70,6 +73,12 @@ export function ReferenceForm({ group, row, catalogue, warehouses, trigger, clos
       <CatalogueInput id="catalogue-ref-prefix" label={t("prefix")} value={form.prefix} required maxLength={32} onChange={(event) => set("prefix", event.target.value)} />
       {numeric("width", 1, 15)}
       {numeric("next_number", 1, 1000000000000000)}
+      <CatalogueInput id="catalogue-ref-format" label={t("format")} value={form.format} maxLength={60}
+        onChange={(event) => set("format", event.target.value)} />
+      <p className="text-xs text-muted-foreground">{t("formatHint")}</p>
+      {formatIssue ? <p role="alert" className="text-xs text-destructive">{t(`formatIssues.${formatIssue}`)}</p>
+        : <p className="text-xs text-muted-foreground" data-testid="series-format-example">{t(formatByCategory(form.format) ? "formatExampleByCategory" : "formatExample",
+          { example: seriesCode({ prefix: form.prefix, width, format: form.format }, formatByCategory(form.format) ? 1 : Number(form.next_number) || 1, "QUI") })}</p>}
       {checkbox("is_default", t("default"), series?.is_default)}
     </>}
     {group === "category" && <>
@@ -122,7 +131,8 @@ export function InventoryCatalogueSettings() {
                 <TableCell className="[overflow-wrap:anywhere]">{row.code}</TableCell>
                 <TableCell className="[overflow-wrap:anywhere]">{row.name}</TableCell>
                 <TableCell className="[overflow-wrap:anywhere]">{"prefix" in row
-                  ? [row.prefix, t("digits", { count: row.width }), t("next", { count: row.next_number }), row.is_default && t("default")].filter(Boolean).join(" · ")
+                  ? (row.format ? [row.format, formatByCategory(row.format) ? t("byCategory") : t("next", { count: row.next_number }), row.is_default && t("default")]
+                    : [row.prefix, t("digits", { count: row.width }), t("next", { count: row.next_number }), row.is_default && t("default")]).filter(Boolean).join(" · ")
                   : "precision" in row ? t("digits", { count: row.precision })
                     : [catalogue.units.find((unit) => unit.id === row.default_unit_id)?.name,
                       row.default_item_type && t(`typeValue.${row.default_item_type}`),

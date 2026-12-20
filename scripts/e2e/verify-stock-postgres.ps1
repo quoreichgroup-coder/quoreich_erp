@@ -18,7 +18,7 @@ $startedRest = $false
 $savedSecret = $env:QERP_STOCK_TEST_JWT_SECRET
 
 function Send-Sql([string]$sql) {
-    $sql | docker exec -i -e 'PGOPTIONS=-c client_min_messages=warning' $database psql -Xq -U postgres -v ON_ERROR_STOP=1 -f - | Out-Null
+    $sql | docker exec -i -e 'PGOPTIONS=-c client_min_messages=error' $database psql -Xq -1 -U postgres -v ON_ERROR_STOP=1 -f - | Out-Null
     if ($LASTEXITCODE) { throw 'SQL failure in the isolated stock database.' }
 }
 
@@ -74,8 +74,13 @@ try {
     if (!$ready) { docker logs --tail 12 $rest; throw 'PostgREST did not become ready.' }
 
     $env:QERP_STOCK_TEST_JWT_SECRET = $jwt
-    npx.cmd playwright test --config playwright.stock-postgres.config.ts --reporter=list
-    if ($LASTEXITCODE) { throw 'Stock browser/SQL tests failed.' }
+    # Windows PowerShell 5.1 turns any stderr line of a native command into a terminating error
+    # under 'Stop' when output is redirected (a Node warning was enough). Judge by exit code only.
+    $ErrorActionPreference = 'Continue'
+    npx.cmd playwright test --config playwright.stock-postgres.config.ts --reporter=list 2>&1 | ForEach-Object { "$_" }
+    $playwrightExit = $LASTEXITCODE
+    $ErrorActionPreference = 'Stop'
+    if ($playwrightExit) { throw 'Stock browser/SQL tests failed.' }
     Send-Sql (Get-Content -Raw -Encoding utf8 './scripts/e2e/stock-postgres-verify.sql')
     Write-Output 'Stock browser/SQL tests and independent checks passed.'
 } finally {

@@ -11,6 +11,7 @@ import { storedDecimal } from "@/lib/decimal-text";
 import type { InventoryCatalogue } from "@/hooks/use-inventory-catalog";
 import { CatalogueFacts, CatalogueReadState } from "./CatalogueControls";
 import { decimalValue } from "./ItemCatalogueForm";
+import { ItemUnitsPanel } from "./ItemUnitsPanel";
 
 type DetailRef = { kind: "item" | "warehouse"; id: string };
 
@@ -98,6 +99,7 @@ export function CatalogueDetail({ detail, item, warehouse, catalogue, warehouses
     <CatalogueReadState pending={pending} error={error} onRetry={onRetry} />
     {!pending && !error && (record ? <>
       {item && <ItemFacts navigate={navigate} item={item} catalogue={catalogue} warehouses={warehouses} currency={currency} />}
+      {item && <ItemUnitsPanel item={item} catalogue={catalogue} />}
       {warehouse && <CatalogueFacts facts={[
         [t("code"), warehouse.code], [t("address"), warehouse.address], [t("country"), warehouse.country],
         [t("depotKind"), t(`depotKindValue.${warehouse.kind || "standard"}`)],

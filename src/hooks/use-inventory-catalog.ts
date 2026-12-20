@@ -21,6 +21,8 @@ export interface CatalogueSeries extends CatalogueReference {
   width: number;
   next_number: number;
   is_default: boolean;
+  /** Format à segments ({PREFIX}, {CAT}, {SEQn}) ; null = préfixe + largeur (V374). */
+  format?: string | null;
 }
 
 export interface CatalogueCategory extends CatalogueReference {

@@ -18,6 +18,8 @@ export const FICHIERS_PILOTES = [
   "src/pages/Sales.tsx",
   "src/components/CommercialLinesEditor.tsx",
   "src/components/DocumentEditions.tsx",
+  "src/components/NumberingRegistryPanel.tsx",
+  "src/components/CodeStructuresPanel.tsx",
   // Module RH / Paie (17 déc. 2026)
   "src/components/EmployeeAnalytics.tsx",
   "src/components/EmployeeMovementDialog.tsx",
