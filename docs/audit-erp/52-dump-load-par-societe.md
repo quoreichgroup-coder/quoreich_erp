@@ -1,0 +1,70 @@
+# 52 — Dump / Load par société (audit avant le lot)
+
+20 décembre 2026. Schéma observé : `qerp-main`, V410 (copie conforme de `main` 19dad1f).
+
+## 1. Ce que font les références
+
+- **Sage 300 (Database Dump / Load)** : une société = une base. Le *Dump* exporte toute la base
+  société dans un format indépendant du moteur ; le *Load* la recharge dans une base société **vide**,
+  créée au préalable, avec **les mêmes versions** des applications. On s'en sert pour changer de
+  moteur, archiver une société, ou fournir une copie au support.
+- **SAP** : copie de mandant (client copy / client export-import) : profil de données (paramétrage,
+  données de base, mouvements), système cible à la même version, mandant cible vide.
+- Règle commune : **même version, cible vide, aucune fusion** avec des données existantes.
+
+## 2. Ce que contient une société dans QUOREICH (V410)
+
+| Catégorie | Nombre | Comment l'extraire |
+|---|---|---|
+| Tables avec `tenant_id` | 362 | `WHERE tenant_id = :societe` |
+| dont `tenant_id` nullable (lignes de référence globales) | 6 : `budget_lines`, `customs_tariffs`, `depreciation_entries`, `exchange_rates`, `import_profiles`, `profiles` | lignes de la société seulement ; les lignes globales viennent du schéma |
+| Tables de lignes sans `tenant_id` | 14 : `po_lines`, `journal_lines`, `so_lines`, `gr_lines`… | par la pièce parente (même liste que `install_tenant_isolation_triggers`) |
+| Référentiel global | 31 : référentiels comptables, catalogue des droits, rôles système, `tenants`, `flyway_schema_history`… | jamais exporté : fourni par les migrations de la cible |
+| Utilisateurs | 20 clés étrangères vers `auth.users` (17 tables) | `auth.users`, `qerp_identity.accounts` (empreinte bcrypt), `profiles` des membres |
+| Fichiers hors base | `document_attachments.storage_path`, `issued_documents.storage_path`, `expense_lines.receipt_path` | copie des fichiers sous `<tenant>/…` (dossier `qerp.files.dir` sur site, buckets `documents` / `expense-receipts` au nuage) |
+
+Taille de la base vide : 60 Mo.
+
+## 3. Points durs
+
+1. **Piste d'audit chaînée (V120).** `gl_audit_hash` inclut `seq`, numéro **global** (identity
+   partagée par toutes les sociétés). Renuméroter `seq` au chargement casse la chaîne SHA-256
+   (`gl_audit_chain_breaks` la signalerait). Douze tables d'historique ont une séquence globale
+   (`gl_audit_logs`, `erp_authorization_audit` — `seq` unique —, `eam_events` — `seq` clé
+   primaire —, `supplier_change_log`, `gl_account_history`, `hr_leave_ledger`…).
+   Conséquence : on ne peut charger une société **qu'en gardant ses numéros**, donc dans une base
+   où ils sont libres.
+2. **573 déclencheurs.** Le chargement doit les neutraliser (`session_replication_role = replica`),
+   sinon il recomptabilise, renumérote et refuse les pièces closes. Possible sur site (propriétaire)
+   et au nuage (déjà fait le 13/11/2026 pour la reprise Lovable).
+3. **Séquences** : après chargement, `setval` au maximum de chaque séquence (17 dans `public`).
+4. **Utilisateurs** : un compte de la cible avec la même adresse mais un autre identifiant est un
+   conflit ; même identifiant = même personne, réutilisé.
+5. **Version** : le dump porte la version Flyway ; le chargement refuse toute autre version.
+
+## 4. Proposition
+
+- **Dump** `scripts/sauvegarde/dump-societe.sh` : contrôle d'intégrité de la société (piste
+  d'audit comprise), export des 362 + 14 tables en `COPY` (format PostgreSQL, ordre des clés
+  étrangères), utilisateurs membres, fichiers, manifeste (version, nombre de lignes par table,
+  SHA-256 de chaque fichier). Lecture seule, une seule transaction `REPEATABLE READ` (photo cohérente).
+- **Load** `scripts/sauvegarde/charger-societe.sh` : simulation par défaut ; refuse si la version
+  diffère, si la société existe déjà dans la cible, si un `seq` ou un identifiant est déjà pris,
+  si une adresse de compte est en conflit. Chargement en une transaction, déclencheurs neutralisés,
+  séquences recalées, puis contrôle d'intégrité de la société chargée (piste d'audit, équilibre des
+  écritures, nombres de lignes = manifeste). Échec = rien n'est écrit.
+- Cas couverts : nuage → sur site (installation neuve) ; restauration d'**une** société dans sa
+  propre base après suppression de ses lignes (`supprimer-societe.sql`) sans toucher aux autres ;
+  archive d'une société clôturée ; copie pour le support (anonymisation : lot ultérieur).
+- Cas refusé : fusionner une société dans une base qui contient déjà d'autres données aux mêmes
+  numéros (contraire à la règle « même version, cible vide » et à la piste d'audit).
+
+## 5. Décisions à prendre (propriétaire)
+
+- **D1** : le Load se limite-t-il à une base où les numéros sont libres (proposé), ou faut-il un
+  mode « copie dans une base peuplée » avec nouvelle société, nouveaux identifiants et piste d'audit
+  rescellée (perte de la valeur probante de l'historique) ?
+- **D2** : les comptes utilisateurs suivent-ils la société (proposé : oui, avec leur empreinte), ou
+  seulement les profils, les personnes se réinscrivant ?
+- **D3** : écran dans l'application (Administration → Sauvegardes, droit dédié) ou scripts
+  d'exploitation seulement pour ce lot (proposé : scripts d'abord, écran ensuite) ?
