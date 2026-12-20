@@ -29,6 +29,15 @@ import {
 } from "@/components/ui/alert-dialog";
 
 /* ─── Types ─── */
+
+/** Display labels only: the status values stay English because the code compares them. */
+const BATCH_STATUS_LABEL: Record<string, string> = {
+  Pending: "En attente", Validated: "Validé", Posted: "Comptabilisé", Rejected: "Rejeté", Cancelled: "Annulé", Reversed: "Contre-passé",
+};
+const BATCH_ACTION_LABEL: Record<string, string> = {
+  Created: "Créé", Submitted: "Soumis", Approved: "Approuvé", Rejected: "Rejeté", Posted: "Comptabilisé", Cancelled: "Annulé",
+  Reversed: "Contre-passé", Rollback: "Annulation",
+};
 export interface GLBatch {
   id: string;
   date: string;
@@ -71,6 +80,7 @@ export function GLBatchHistory({ batches, onPost, onCancel, readOnly = false }: 
 
   const filtered = filter === "all" ? batches : batches.filter(b => b.status === filter);
 
+  const statusLabel = (s: string) => BATCH_STATUS_LABEL[s] ?? s;
   const statusBadge = (s: string) => {
     switch (s) {
       case "Posted": return "success";
@@ -99,10 +109,10 @@ export function GLBatchHistory({ batches, onPost, onCancel, readOnly = false }: 
             >
               <option value="all">Tous les statuts</option>
               <option value="Pending">En attente</option>
-              <option value="Validated">Validated</option>
+              <option value="Validated">Validé</option>
               <option value="Posted">Comptabilisé</option>
               <option value="Rejected">Rejeté</option>
-              <option value="Cancelled">Cancelled</option>
+              <option value="Cancelled">Annulé</option>
             </select>
             <Badge variant="outline" className="text-[10px]">{filtered.length} batches</Badge>
           </div>
@@ -113,7 +123,7 @@ export function GLBatchHistory({ batches, onPost, onCancel, readOnly = false }: 
           <Table aria-label="Lots comptables" className="w-full text-xs">
             <thead>
               <tr className="border-b border-border bg-muted/30">
-                {["Batch ID", "Date", "Type", "Entries", "Total Debit", "Total Credit", "Journal", "Created By", "Approved By", "Status", "Actions"].map(h => (
+                {["N° de lot", "Date", "Pièces", "Écritures", "Total débit", "Total crédit", "Journal", "Créé par", "Clôture", "Statut", "Actions"].map(h => (
                   <th key={h} className="px-3 py-2 text-left font-medium text-muted-foreground">{h}</th>
                 ))}
               </tr>
@@ -130,7 +140,7 @@ export function GLBatchHistory({ batches, onPost, onCancel, readOnly = false }: 
                   <td className="px-3 py-2 font-mono">{b.journal}</td>
                   <td className="px-3 py-2">{b.createdBy}</td>
                   <td className="px-3 py-2 text-muted-foreground">{b.approvedBy || "—"}</td>
-                  <td className="px-3 py-2"><StatusBadge status={statusBadge(b.status)} label={b.status} /></td>
+                  <td className="px-3 py-2"><StatusBadge status={statusBadge(b.status)} label={statusLabel(b.status)} /></td>
                   <td className="px-3 py-2">
                     {readOnly ? <span className="text-[10px] text-muted-foreground">{b.approvedBy ? "clôturé" : "ouvert"}</span> : (
                     <div className="flex flex-wrap items-center gap-1">
@@ -232,7 +242,7 @@ export function GLAuditHistory({
             <Table aria-label="Piste d'audit des lots comptables" className="w-full text-xs">
               <thead className="sticky top-0 bg-card z-10">
                 <tr className="border-b border-border bg-muted/30">
-                  {["Timestamp", "Batch ID", "Action", "User", "Details", "Hash Chain", "Actions"].map(h => (
+                  {["Horodatage", "N° de lot", "Action", "Utilisateur", "Détails", "Chaînage", "Actions"].map(h => (
                     <th key={h} className="px-3 py-2 text-left font-medium text-muted-foreground">{h}</th>
                   ))}
                 </tr>
@@ -249,7 +259,7 @@ export function GLAuditHistory({
                           entry.action === "Posted" && "text-success",
                           entry.action === "Rejected" && "text-destructive",
                           entry.action === "Reversed" && "text-warning"
-                        )}>{entry.action}</span>
+                        )}>{BATCH_ACTION_LABEL[entry.action] ?? entry.action}</span>
                       </div>
                     </td>
                     <td className="px-3 py-2">{entry.user}</td>
@@ -313,7 +323,7 @@ export function GLAuditHistory({
                   <div className="font-mono text-primary">{viewDetail.batchId}</div>
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-[10px] text-muted-foreground">Timestamp</Label>
+                  <Label className="text-[10px] text-muted-foreground">Horodatage</Label>
                   <div className="font-mono tabular-nums">{viewDetail.timestamp}</div>
                 </div>
                 <div className="space-y-1">
@@ -338,7 +348,7 @@ export function GLAuditHistory({
                 </Label>
                 <div className="grid grid-cols-2 gap-2">
                   <div className="p-2 bg-muted/30 rounded">
-                    <div className="text-[9px] text-muted-foreground mb-0.5">Current Hash</div>
+                    <div className="text-[9px] text-muted-foreground mb-0.5">Empreinte</div>
                     <div className="font-mono text-[10px] break-all">{viewDetail.hash}</div>
                   </div>
                   <div className="p-2 bg-muted/30 rounded">
@@ -395,9 +405,9 @@ export function GLPostingKPIs({ batches }: { batches: GLBatch[] }) {
     <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
       {[
         { label: "Lots en attente", value: pending, icon: Clock, color: "text-warning" },
-        { label: "Validated", value: validated, icon: CheckCircle, color: "text-primary" },
+        { label: "Validés", value: validated, icon: CheckCircle, color: "text-primary" },
         { label: "Comptabilisés", value: posted, icon: BookOpen, color: "text-success" },
-        { label: "Rejeté", value: rejected, icon: XCircle, color: "text-destructive" },
+        { label: "Rejetés", value: rejected, icon: XCircle, color: "text-destructive" },
         { label: "Total comptabilisé (XOF)", value: fmt(totalPosted), icon: BookOpen, color: "text-foreground" },
       ].map(kpi => (
         <div key={kpi.label} className="bg-card rounded-lg border border-border p-3">
