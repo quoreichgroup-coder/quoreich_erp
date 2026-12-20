@@ -29,6 +29,13 @@
   \set societe ''
 \endif
 
+-- Appliquer exige une société : la décision du 20/12/2026 ne vise que ROXGOLD SANGO.
+SELECT (:'appliquer' = 'oui' AND :'societe' = '') AS societe_manquante \gset
+\if :societe_manquante
+  \echo 'REFUSÉ : -v appliquer=oui exige -v societe=<uuid>.'
+  \quit
+\endif
+
 BEGIN;
 SELECT set_config('qerp.rattrapage_societe', :'societe', true) IS NOT NULL AS parametre_lu;
 
