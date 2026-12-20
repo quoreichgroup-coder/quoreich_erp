@@ -3,7 +3,7 @@
  * deviennent des pièces ouvertes, réglables et lettrables, SANS écriture ; le 401 vient du solde d'ouverture du
  * grand livre. Le rapprochement montre la balance âgée à la date de reprise face au compte fournisseurs.
  */
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Download, FileUp, Loader2, Eye, XCircle, CheckCircle, AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -21,12 +21,14 @@ import {
 } from "@/hooks/use-ap-opening";
 import {
   AP_OPENING_TEMPLATE_HEADERS, apOpeningFileIssues, apOpeningRows, apOpeningSummary, detectAPOpeningColumns, missingAPOpeningColumns,
-  openingGap, type APOpeningRow,
+  glOpeningReference, openingGap, type APOpeningRow,
 } from "@/lib/ap-opening";
 import { readTableFile, TABLE_FILE_ACCEPT } from "@/lib/table-file";
 import { exportToXLSX } from "@/lib/xlsx";
 import { dateFr } from "@/lib/document-pdf";
 import { appPrompt } from "@/lib/app-dialogs";
+import { GlOpeningConcordance } from "@/components/GlOpeningConcordance";
+import { useGlOpeningImports } from "@/hooks/use-gl-opening";
 
 const nf = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 });
 const today = () => new Date().toISOString().slice(0, 10);
@@ -41,6 +43,12 @@ export function APOpeningBalances() {
   const { data: access } = useMyAccess();
   const canImport = Boolean(access?.permissions.includes("ap.opening_import"));
   const [cutoff, setCutoff] = useState(today());
+  // C-1 : la date proposée est celle des soldes repris au grand livre (veille de l'exercice), tant que
+  // l'utilisateur n'a pas choisi la sienne ; sans reprise GL, aujourd'hui.
+  const [cutoffChosen, setCutoffChosen] = useState(false);
+  const { data: glImports = [] } = useGlOpeningImports();
+  const glRef = useMemo(() => glOpeningReference(glImports), [glImports]);
+  useEffect(() => { if (glRef && !cutoffChosen) setCutoff(glRef.balanceDate); }, [glRef, cutoffChosen]);
   const [fileName, setFileName] = useState("");
   const [rows, setRows] = useState<APOpeningRow[]>([]);
   const [missing, setMissing] = useState<string[]>([]);
@@ -115,7 +123,17 @@ export function APOpeningBalances() {
         <div className="flex flex-wrap items-end gap-3">
           <div className="space-y-1">
             <Label htmlFor="ap-opening-cutoff">Date de reprise</Label>
-            <Input id="ap-opening-cutoff" type="date" className="h-9 w-44" value={cutoff} onChange={(e) => setCutoff(e.target.value)} />
+            <Input id="ap-opening-cutoff" type="date" className="h-9 w-44" value={cutoff} onChange={(e) => { setCutoffChosen(true); setCutoff(e.target.value); }} />
+            {glRef && (
+              <p className="text-[11px] text-muted-foreground" data-testid="ap-opening-gl-date">
+                Soldes repris au grand livre au {dateFr(glRef.balanceDate)}
+                {cutoff !== glRef.balanceDate && (
+                  <button type="button" className="ml-1 text-primary underline" onClick={() => { setCutoffChosen(false); setCutoff(glRef.balanceDate); }}>
+                    reprendre cette date
+                  </button>
+                )}
+              </p>
+            )}
           </div>
           <Button variant="outline" size="sm" onClick={template}><Download className="w-4 h-4 mr-1" />Modèle (Excel)</Button>
           <input ref={fileInput} type="file" accept={TABLE_FILE_ACCEPT} className="hidden" aria-label="Fichier des dettes fournisseurs"
@@ -176,6 +194,10 @@ export function APOpeningBalances() {
           </p>
         )}
       </div>
+
+      {/* C-1 (V369) : concordance du 401 repris au grand livre avec ces factures. Le grand livre ne la contrôle qu'à la
+          validation de sa reprise : une reprise des dettes faite après n'est que signalée ici. */}
+      {canImport && <GlOpeningConcordance balanceDate={glRef?.balanceDate ?? cutoff} importId={glRef?.importId ?? null} />}
 
       <div className="rounded-md border border-border bg-card p-4 space-y-2">
         <h3 className="text-xs font-semibold text-foreground">Lots de reprise</h3>

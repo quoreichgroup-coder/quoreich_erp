@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AP_OPENING_MAX_ROWS, apOpeningDateOrder, apOpeningFileIssues, apOpeningRows, apOpeningSummary, detectAPOpeningColumns, missingAPOpeningColumns, openingGap } from "@/lib/ap-opening";
+import { AP_OPENING_MAX_ROWS, apOpeningDateOrder, apOpeningFileIssues, apOpeningRows, apOpeningSummary, detectAPOpeningColumns, glOpeningReference, missingAPOpeningColumns, openingGap } from "@/lib/ap-opening";
 
 describe("reprise des dettes fournisseurs : lecture du fichier", () => {
   it("reconnaît les en-têtes du modèle, de Sage et de SAP, quel que soit l'ordre", () => {
@@ -71,5 +71,22 @@ describe("reprise des dettes fournisseurs : lecture du fichier", () => {
   it("calcule l'écart entre balance âgée et compte fournisseurs", () => {
     expect(openingGap(190000.5, 190000.5)).toEqual({ gap: 0, balanced: true });
     expect(openingGap(190000.5, 0)).toEqual({ gap: 190000.5, balanced: false });
+  });
+});
+
+describe("reprise des dettes fournisseurs : date de la reprise GL (coordination C-1)", () => {
+  const imp = (id: string, balance_date: string, status: "prepared" | "validated" | "cancelled", created_at = "2026-12-01T00:00:00Z") =>
+    ({ id, balance_date, status, created_at });
+
+  it("suit la reprise des soldes validée, la plus récente", () => {
+    expect(glOpeningReference([imp("a", "2025-12-31", "validated"), imp("b", "2026-12-31", "validated"), imp("c", "2027-06-30", "cancelled")]))
+      .toEqual({ balanceDate: "2026-12-31", importId: "b" });
+  });
+
+  it("à défaut, suit la reprise préparée la plus récente ; rien sans reprise", () => {
+    expect(glOpeningReference([imp("a", "2026-12-31", "prepared", "2026-12-01T00:00:00Z"), imp("b", "2026-12-31", "prepared", "2026-12-02T00:00:00Z")]))
+      .toEqual({ balanceDate: "2026-12-31", importId: "b" });
+    expect(glOpeningReference([imp("a", "2026-12-31", "cancelled")])).toBeNull();
+    expect(glOpeningReference([])).toBeNull();
   });
 });

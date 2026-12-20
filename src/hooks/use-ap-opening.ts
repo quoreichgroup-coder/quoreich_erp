@@ -96,7 +96,7 @@ export function useAPOpeningBatchInvoices(batchId: string | null) {
 }
 
 function invalidate(qc: ReturnType<typeof useQueryClient>) {
-  for (const key of ["ap-opening-batches", "ap-opening-batch-invoices", "ap-invoices", "ap-aging", "ap-payable-ledger"]) {
+  for (const key of ["ap-opening-batches", "ap-opening-batch-invoices", "ap-invoices", "ap-aging", "ap-payable-ledger", "gl-opening-ap-concordance"]) {
     qc.invalidateQueries({ queryKey: [key] });
   }
 }
