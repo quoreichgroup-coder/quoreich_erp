@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "403";
+  private static final String DERNIERE_MIGRATION = "404";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -351,7 +351,7 @@ class SchemaMigrationIT {
           // V265 (ex-V230) — point d'entrée unique de la maintenance (les outils sont dans qerp_module_internal).
           "maintenance",
           // V402 — section de l'ordre recopiée sur la ligne de demande d'achat.
-          "eam_requisition_line_section",
+          "eam_requisition_line_section", "eam_default_order_section",
           // V210-V220: payroll MVP objects reviewed against the additive migrations.
           "cancel_payroll_salary_advance", "decide_payroll_salary_advance", "get_hr_contract_settings", "get_hr_payroll_settings", "get_payroll_salary_advance_settings", "import_hr_employee_updates", "list_hr_employee_contracts", "list_hr_payroll_templates", "list_payroll_lines", "list_payroll_register", "list_payroll_run_variables", "list_payroll_runs", "payroll_calculation_is_stale", "payroll_preparation", "payroll_run_identity_snapshots", "payroll_salary_advance_list", "payroll_salary_advance_pay", "payroll_variable_applies", "prepare_hr_payroll_template", "prepare_payroll_variables", "preview_payroll_posting", "propose_payroll_salary_advance_recovery", "record_hr_employee_contract", "request_payroll_salary_advance", "save_hr_payroll_template", "save_payroll_rule_version_with_source", "set_hr_contract_reminder_days", "get_hr_exit_settings", "set_hr_exit_settings", "confirm_hr_exit_settings", "hr_exit_settlement_preview", "prepare_hr_exit_settlement", "cancel_hr_exit_settlement", "list_hr_exit_settlements", "set_payroll_salary_advance_component", "simulate_hr_employee_updates",
           // V264 — import du plan : codes complétés de zéros, rattachement des rôles, correction groupée.
@@ -1386,7 +1386,7 @@ class SchemaMigrationIT {
           // V401 — une gamme avec pièces exige le dépôt de sortie du plan préventif.
           "eam_plan_cycles/trg_eam_plan_cycle_warehouse", "eam_maintenance_plans/trg_eam_plan_warehouse",
           // V402 — section de l'ordre sur la demande d'achat ; avis, ordres et alertes en temps réel.
-          "eam_order_requisitions/trg_eam_requisition_line_section", "eam_notifications/trg_zz_realtime_notify",
+          "eam_order_requisitions/trg_eam_requisition_line_section", "eam_work_orders/trg_eam_default_order_section", "eam_notifications/trg_zz_realtime_notify",
           "eam_work_orders/trg_zz_realtime_notify", "eam_alerts/trg_zz_realtime_notify");
 
   /** V38 — synthèse des lots du grand livre. */
@@ -1519,8 +1519,9 @@ class SchemaMigrationIT {
 
     memeEnsemble(avec(sans(MANIFESTE.cles("policies", 1, 2), POLITIQUES_RETIREES), POLITIQUES_AJOUTEES), new LinkedHashSet<>(noms("""
         SELECT tablename || '/' || policyname FROM pg_policies WHERE schemaname = 'public'
-          AND policyname NOT IN ('company_module_read','company_module_insert','company_module_update','company_module_delete')
-        """)), "politiques RLS");
+          AND policyname NOT IN ('company_module_read','company_module_insert','company_module_update','company_module_delete',
+            'eam_access_read')
+        """)), "politiques RLS"); // V404 : eam_access_read, famille générée sur eam_*, couverture vérifiée par MaintenanceAuditProfondIT
 
     // La colonne d'identité de V28 (erp_authorization_audit.seq) n'apparaît pas ici :
     // information_schema.sequences ne liste pas les séquences internes des colonnes d'identité.

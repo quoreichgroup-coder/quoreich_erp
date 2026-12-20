@@ -337,6 +337,54 @@ class MaintenanceAuditProfondIT {
         + " AND permission_code='maintenance.settings'")).isEqualTo("0");
   }
 
+  // ── Décisions du gel (V404) ──────────────────────────────────────────────────────────────────────────────
+
+  @Test
+  @DisplayName("D-B : la section par défaut de l'équipement est reprise sur les nouveaux ordres, jamais effacée par omission")
+  void sectionParDefautEquipement() throws Exception {
+    String axis = uuid(), section = uuid();
+    execute("INSERT INTO analytic_axes(id,tenant_id,code,name) VALUES ('" + axis + "','" + tenant + "','EQUIPEMENT','Équipement');"
+        + "INSERT INTO analytic_values(id,tenant_id,axis_id,code,name) VALUES ('" + section + "','" + tenant + "','" + axis + "','P1','Pompe P1')");
+    int version = Integer.parseInt(observe("SELECT version FROM eam_technical_objects WHERE equipment_id='" + equipment + "'"));
+    rpc(planner, "save_object", request().put("equipment_id", equipment).put("expected_version", version).put("analytic_value_id", section));
+    // Un enregistrement sans la clé (import, ancien écran) garde la section.
+    rpc(planner, "save_object", request().put("equipment_id", equipment).put("expected_version", version + 1).put("criticality", "low"));
+    assertThat(observe("SELECT analytic_value_id FROM eam_technical_objects WHERE equipment_id='" + equipment + "'")).isEqualTo(section);
+
+    assertThat(newOrder("Fuite").path("id").asString()).satisfies(id ->
+        assertThat(observe("SELECT analytic_value_id FROM eam_work_orders WHERE id='" + id + "'")).isEqualTo(section));
+    String direct = rpc(planner, "create_direct_order", request().put("equipment_id", equipment).put("title", "Graissage"))
+        .path("order").path("id").asString();
+    assertThat(observe("SELECT analytic_value_id FROM eam_work_orders WHERE id='" + direct + "'")).isEqualTo(section);
+
+    // Section devenue inactive : l'ordre naît sans section (aucun refus, le préventif continue).
+    execute("UPDATE analytic_values SET is_active=false WHERE id='" + section + "'");
+    String later = newOrder("Bruit").path("id").asString();
+    assertThat(observe("SELECT coalesce(analytic_value_id::text,'aucune') FROM eam_work_orders WHERE id='" + later + "'")).isEqualTo("aucune");
+  }
+
+  @Test
+  @DisplayName("D-D : sans droit maintenance, les tables eam_* sont illisibles ; la réservation de stock reste visible")
+  void coutsReservesAuxDroits() throws Exception {
+    releasedOrder("Vidange", 3, null);
+    String reader = uuid(), technician = uuid();
+    // Magasinier : droits Stocks, aucun droit maintenance.
+    profile(reader, tenant, "Magasinier", "inventory_manager");
+    assertThat(observe("SELECT count(*) FROM erp_system_role_permissions WHERE role_code='inventory_manager'"
+        + " AND permission_code LIKE 'maintenance.%'")).isEqualTo("0");
+    profile(technician, tenant, "Technicien", "maintenance_technician");
+    assertThat(readAs(reader, "SELECT count(*) FROM eam_work_orders")).isEqualTo("0");
+    assertThat(readAs(reader, "SELECT count(*) FROM eam_confirmations")).isEqualTo("0");
+    assertThat(readAs(reader, "SELECT count(*) FROM eam_work_centers")).isEqualTo("0");
+    assertThat(readAs(technician, "SELECT count(*) FROM eam_work_orders")).isEqualTo("1");
+    assertThat(readAs(reader, "SELECT trim_scale(sum(remaining)) FROM stock_planning_reservations() WHERE item_id='" + item + "'"))
+        .isEqualTo("3");
+    // Toute table eam_* (y compris une table future) porte la politique.
+    assertThat(observe("SELECT count(*) FROM pg_tables t WHERE t.schemaname='public' AND t.tablename LIKE 'eam\\_%' AND NOT EXISTS ("
+        + "SELECT 1 FROM pg_policies p WHERE p.schemaname='public' AND p.tablename=t.tablename AND p.policyname='eam_access_read')"))
+        .isEqualTo("0");
+  }
+
   // ── Tranche D (V403) : listes bornées et filtrées ──────────────────────────────────────────────────────────
 
   @Test
@@ -432,6 +480,15 @@ class MaintenanceAuditProfondIT {
         c.commit();
         return response;
       }
+    }
+  }
+
+  private static String readAs(String user, String sql) throws SQLException {
+    try (Connection c = connection(user); var s = c.createStatement(); var r = s.executeQuery(sql)) {
+      r.next();
+      String value = r.getString(1);
+      c.rollback();
+      return value;
     }
   }
 

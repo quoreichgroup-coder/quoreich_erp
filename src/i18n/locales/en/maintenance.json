@@ -1084,6 +1084,8 @@
     "save_settings": "Save automation and controls",
     "failures_title": "Plans that failed at the last run",
     "plan_error": "Last call error",
-    "added_after_release": "added after release"
+    "added_after_release": "added after release",
+    "default_section": "Default analytic section",
+    "default_section_hint": "Copied to every new order of this equipment (notification, direct order, preventive); can be changed on the order."
   }
 }

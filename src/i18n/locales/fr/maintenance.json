@@ -1084,6 +1084,8 @@
     "save_settings": "Enregistrer l'automatisation et les contrôles",
     "failures_title": "Plans en échec au dernier calcul",
     "plan_error": "Erreur du dernier appel",
-    "added_after_release": "ajoutée après libération"
+    "added_after_release": "ajoutée après libération",
+    "default_section": "Section analytique par défaut",
+    "default_section_hint": "Reprise sur chaque nouvel ordre de l'équipement (avis, ordre direct, préventif) ; modifiable sur l'ordre."
   }
 }
