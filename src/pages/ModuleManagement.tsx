@@ -66,7 +66,7 @@ export default function ModuleManagement() {
       const result = await previewActivation.mutateAsync({ moduleName: selected.module });
       if (id === request.current) setPreview(result);
     } catch (failure) {
-      if (id === request.current) setError(failure instanceof Error ? failure.message : t("errors.preview"));
+      if (id === request.current) setError(failure && typeof failure === "object" && "message" in failure && typeof failure.message === "string" ? failure.message : t("errors.preview"));
     } finally {
       if (id === request.current) setPreviewing(false);
     }

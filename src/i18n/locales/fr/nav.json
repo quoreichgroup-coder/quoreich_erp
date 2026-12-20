@@ -1,5 +1,6 @@
 {
   "item": {
+    "production": "Tableau de bord",
     "admin__import": "Import de données",
     "admin__modules": "Gestion des modules",
     "ai__history": "Historique IA",
@@ -117,7 +118,12 @@
     "treasury__master_data": "Données de base",
     "treasury__reporting": "Rapports",
     "treasury__settings": "Paramètres",
-    "treasury__transactions": "Transactions"
+    "treasury__transactions": "Transactions",
+    "production__transactions": "Transactions",
+    "production__master_data": "Données de base",
+    "production__reporting": "Rapports",
+    "production__control": "Contrôle",
+    "production__settings": "Paramètres"
   },
   "module": {
     "assets": "Immobilisations",
@@ -135,7 +141,8 @@
     "receivables": "Comptes clients",
     "risk": "Risques",
     "sales": "Commandes de vente",
-    "treasury": "Trésorerie"
+    "treasury": "Trésorerie",
+    "production": "Production"
   },
   "section": {
     "achats": "Achats et fournisseurs",
@@ -145,6 +152,7 @@
     "pilotage": "Pilotage",
     "rh": "Ressources humaines",
     "stocks": "Stocks",
-    "ventes": "Ventes et clients"
+    "ventes": "Ventes et clients",
+    "production": "Production"
   }
 }

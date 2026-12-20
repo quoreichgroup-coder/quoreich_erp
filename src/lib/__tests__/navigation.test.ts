@@ -19,7 +19,7 @@ const tabUrls = NAV_SECTIONS.flatMap((s) => (s.modules ?? []).flatMap((m) => m.i
 describe("navigation principale", () => {
   it("sections dans l'ordre des processus, administration en dernier", () => {
     expect(NAV_SECTIONS.map((s) => s.label)).toEqual([
-      "Pilotage", "Ventes et clients", "Achats et fournisseurs", "Stocks", "Comptabilité et finance",
+      "Pilotage", "Ventes et clients", "Achats et fournisseurs", "Stocks", "Production", "Comptabilité et finance",
       "Ressources humaines", "Gouvernance", "Administration",
     ]);
   });

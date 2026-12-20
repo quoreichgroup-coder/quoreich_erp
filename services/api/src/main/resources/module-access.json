@@ -20,7 +20,6 @@
   {"web":[],"api":["/api/v1/grc"],"permissions":["risks.","compliance."]},
   {"web":["/","/cockpit"],"api":["/api/v1/pilotage"],"permissions":[]},
   {"web":["/reports"],"api":["/api/v1/reports"],"permissions":[]},
-  {"web":["/alerts"],"api":[],"permissions":["accounting.","ar.","ap.","treasury.","assets.","budget.","projects.","procurement.","inventory.","sales.","expenses.","hr.","crm.","compliance.","risk.","risks."]},
   {"web":["/admin/modules"],"api":["/api/v1/admin/modules","/api/v1/admin/invitations"],"permissions":[]},
   {"web":["/admin/import"],"api":["/api/v1/import"],"permissions":["accounting.import","procurement.import"]},
   {"web":[],"api":[],"exactApi":["/api/v1/import/items/{action}"],"methods":["POST"],"permissions":["inventory.import"]},
@@ -46,5 +45,7 @@
   {"web":[],"api":[],"exactApi":["/api/v1/accounting/setup","/api/v1/accounting/frameworks","/api/v1/accounting/gl-accounts"],"methods":["GET"],"permissions":["ar.","ap.","assets.","expenses.","hr.","inventory.","procurement.","sales.","treasury."]},
   {"web":[],"api":[],"exactApi":["/api/v1/gl/charts/account-sets","/api/v1/gl/charts/account-sets/roles"],"methods":["GET"],"permissions":["ar.","ap.","inventory.","procurement.","sales."]},
   {"web":[],"api":[],"exactApi":["/api/v1/analytics/customers/{customer}/defaults"],"methods":["GET"],"permissions":["ar."]},
-  {"web":[],"api":[],"exactApi":["/api/v1/gl/company"],"methods":["GET"],"permissions":["ar.","customers.","ap.","suppliers.","procurement.","currency."]}
+  {"web":[],"api":[],"exactApi":["/api/v1/gl/company"],"methods":["GET"],"permissions":["ar.","customers.","ap.","suppliers.","procurement.","currency."]},
+  {"web":["/production"],"api":["/api/v1/production"],"permissions":["production."]},
+  {"web":["/alerts"],"api":[],"permissions":["accounting.","ar.","ap.","treasury.","assets.","budget.","projects.","procurement.","inventory.","sales.","expenses.","hr.","crm.","compliance.","risk.","risks.","production."]}
 ]
