@@ -71,33 +71,35 @@ sociétés, une branche par module. Aucune migration destructive, aucun moteur p
 | M-20 | Temps réel | V402 ; `tempsReel` |
 | M-23 | Bon de travail imprimable | écran ; `maintenance-audit.test.ts` |
 | M-24 | Rôles système | V402 ; `rolesSysteme` |
+| M-07 (D-B) | Section analytique par défaut sur l'équipement, reprise sur chaque nouvel ordre ; champ sur la fiche | V404 ; `sectionParDefautEquipement` |
+| M-11 (D-D) | Tables `eam_*` lisibles seulement par un administrateur ou un titulaire d'un droit `maintenance.*` ; réservations de stock toujours visibles des Stocks | V404 ; `coutsReservesAuxDroits` |
+| M-09 (D-A) | Main-d'œuvre comptabilisée à chaque saisie de temps, datée du jour des travaux, au taux figé ; contre-passation inversée ; clôture ne reprend que les temps sans écriture ; réglage `labour_posting_timing` | V405 ; `mainOeuvreAuMoisDesTravaux` |
 
 ## 5. Écarts ouverts (non corrigés)
 
 | Constat | Raison | Bloquant pour le gel ? |
 |---|---|---|
-| M-09 Main-d'œuvre comptabilisée à la clôture financière | Choix comptable (D-A) | Oui |
-| M-11 Coûts lisibles par toute la société via l'API REST | Choix de confidentialité (D-D), rouvre EAM-4 | Oui |
-| M-07 Section par défaut sur l'équipement | Choix de règle (D-B) ; seul le contrôle avant sortie est livré | Oui |
 | Capitalisation du gros entretien | Décision de l'expert-comptable (D-C) | Non (hors MVP si refusée) |
 | M-21 Rangement du menu | Choix de navigation (D-E) | Non |
 | M-14, M-15, M-16 | Hors MVP (§3) | Non |
 
-## 6. Décisions bloquantes du propriétaire
+## 6. Décisions du propriétaire (20/12/2026)
 
-1. **D-A** : main-d'œuvre comptabilisée à la saisie (mois des travaux) ou à la clôture financière ?
-2. **D-B** : section analytique par défaut sur l'équipement ou l'emplacement fonctionnel ?
-3. **D-D** : masquer les coûts aux membres sans accès Maintenance ?
-4. **D-F** : valeur par défaut du paramètre de disponibilité (équipements sans panne comptés ou non) ?
-
-Sans réponse, ces points restent hors gel et le périmètre ne peut pas être prononcé.
+| Décision | Réponse | Traduction |
+|---|---|---|
+| **D-A** moment de comptabilisation de la main-d'œuvre | Au mois des travaux | V405 (réglage société, « à la clôture » reste possible) |
+| **D-B** section analytique par défaut | Sur l'équipement | V404 |
+| **D-D** coûts des membres sans accès Maintenance | Masqués | V404 (politique restrictive `eam_access_read`) |
+| **D-F** équipements sans panne dans la disponibilité | Non par défaut | V401 (déjà le défaut) |
+| D-C capitalisation du gros entretien | Ouverte, à l'expert-comptable | Hors MVP si refusée ; non bloquante |
+| D-E rangement du menu | Ouverte | Non bloquante |
 
 ## 7. Conditions de prononcé du gel
 
-- [ ] Réponses D-A, D-B, D-D, D-F consignées et, si besoin, traduites en migration V404+ (plage V400–V409).
+- [x] Réponses D-A, D-B, D-D, D-F consignées et traduites (V404, V405 ; D-F déjà en V401).
 - [ ] Branche `module/maintenance-audit-profond` poussée, CI verte, PR fusionnée.
-- [ ] V400–V403 déployées au nuage avec l'accord du propriétaire (`deploy-supabase.sh`), pg_cron vérifié.
-- [ ] Parcours 111 et 113–128 rejoués sur site et dans le nuage après V403 ; parcours ajoutés pour l'ordre direct,
+- [ ] V400–V405 déployées au nuage avec l'accord du propriétaire (`deploy-supabase.sh`), pg_cron vérifié.
+- [ ] Parcours 111 et 113–128 rejoués sur site et dans le nuage après V405 ; parcours ajoutés pour l'ordre direct,
       l'ajout de lignes et l'impression du bon de travail.
 - [ ] Recette métier du propriétaire sur `docs/recette-maintenance-mvp.md` (UAT-EAM-01 à 25).
 - [ ] Signature du propriétaire sur la présente version.

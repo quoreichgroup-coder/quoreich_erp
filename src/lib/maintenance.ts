@@ -53,7 +53,7 @@ export interface MaintenanceSetup {
     release_second_person: boolean; version: number;
     // V267 / V269 : absents d'une réponse V265.
     checks_required_for_final?: boolean; default_call_horizon_days?: number; preventive_tolerance_days?: number;
-    post_labour_cost?: boolean; labour_expense_account_id?: string | null; labour_absorption_account_id?: string | null;
+    post_labour_cost?: boolean; labour_posting_timing?: "confirmation" | "financial_close"; labour_expense_account_id?: string | null; labour_absorption_account_id?: string | null;
     /** V350 : compte des pièces sorties pour un ordre (vide = variation de stock). */
     parts_consumption_account_id?: string | null;
     // V270 : modèle de temps de la disponibilité, approbation du planning figé.

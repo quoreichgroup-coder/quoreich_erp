@@ -143,7 +143,7 @@
     "choisir": "— Choisir —",
     "compte_de_contrepartie_production_immobilisee": "Compte de contrepartie (production immobilisée ou transfert)",
     "compte_de_charge": "Compte de charge",
-    "comptabiliser_le_cout_de_main_d_uvre_a_la": "Comptabiliser le coût de main-d'œuvre à la clôture financière",
+    "comptabiliser_le_cout_de_main_d_uvre_a_la": "Comptabiliser le coût de main-d'œuvre",
     "tolerance_du_preventif_jours": "Tolérance du préventif (jours)",
     "horizon_d_appel_par_defaut_jours": "Horizon d'appel par défaut (jours)",
     "controles_de_fin_d_intervention_obligatoires": "Contrôles de fin d'intervention obligatoires avant la clôture technique",
@@ -1086,6 +1086,9 @@
     "plan_error": "Erreur du dernier appel",
     "added_after_release": "ajoutée après libération",
     "default_section": "Section analytique par défaut",
-    "default_section_hint": "Reprise sur chaque nouvel ordre de l'équipement (avis, ordre direct, préventif) ; modifiable sur l'ordre."
+    "default_section_hint": "Reprise sur chaque nouvel ordre de l'équipement (avis, ordre direct, préventif) ; modifiable sur l'ordre.",
+    "labour_timing": "Moment de la comptabilisation",
+    "labour_timing_confirmation": "À chaque saisie de temps, au mois des travaux (recommandé)",
+    "labour_timing_close": "À la clôture financière de l'ordre"
   }
 }

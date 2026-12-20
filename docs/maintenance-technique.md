@@ -95,7 +95,7 @@ npx vitest run src/lib/__tests__/maintenance src/components/maintenance src/i18n
 npm run i18n:check && npm run db:check-twins
 ```
 
-## 8 bis. Audit approfondi du 20/12/2026 (V400–V403)
+## 8 bis. Audit approfondi du 20/12/2026 (V400–V405)
 
 | Migration | Changement | Constats |
 |---|---|---|
@@ -103,6 +103,8 @@ npm run i18n:check && npm run db:check-twins
 | V401 | Calcul préventif isolé par plan (`last_call_error`, retour `{calls, failures}`), dépôt exigé pour une gamme avec pièces, `qerp_jobs.eam_scheduling_tick()` toutes les heures (`MaintenanceScheduler` sur site, pg_cron dans le nuage), purge des réponses de rejeu après `request_retention_days`, respect du préventif au compteur, `availability_includes_failure_free` | M-03, M-04, M-05 (paramètre), M-14 (partiel), M-19, M-22 |
 | V402 | Section de l'ordre sur la ligne de demande d'achat, « demandé » net du reçu, temps réel sur avis / ordres / alertes, rôles système technicien / planificateur / responsable | M-08, M-10, M-20, M-24 |
 | V403 | `read_orders` / `read_notifications` filtrés (`status`, `search`, `from`, `to`) et bornés (`limit` 500 par défaut, 2000 au plus) avec `total` | M-12 |
+| V404 | Section analytique par défaut sur l'équipement (D-B) ; tables `eam_*` lisibles seulement avec un droit maintenance ou en administrateur (D-D) | M-07, M-11 |
+| V405 | Main-d'œuvre comptabilisée à chaque saisie de temps, au mois des travaux et au taux figé (D-A) ; réglage `labour_posting_timing` | M-09 |
 
 Écran : bon de travail imprimable (M-23), dialogues « Ajouter des lignes » et « Ordre direct », confirmation sans « Ordre entier » quand l'ordre a plusieurs opérations, listes paginées par 15, tableau de bord sur les indicateurs du mois de la base (M-13), `request_id` stable pour une même écriture (M-06), carte « Automatisation et contrôles ».
 

@@ -385,6 +385,69 @@ class MaintenanceAuditProfondIT {
         .isEqualTo("0");
   }
 
+  @Test
+  @DisplayName("D-A : main-d'œuvre comptabilisée au mois des travaux, au taux figé, contre-passée, jamais deux fois")
+  void mainOeuvreAuMoisDesTravaux() throws Exception {
+    String labour = uuid(), absorption = uuid();
+    execute("INSERT INTO gl_accounts(id,tenant_id,code,name,account_type) VALUES ('" + labour + "','" + tenant
+        + "','6242','Main-d''œuvre de maintenance','expense'),('" + absorption + "','" + tenant
+        + "','7812','Transfert de charges de maintenance','revenue')");
+    JsonNode settings = rpc(planner, "read_setup", scope()).path("settings");
+    assertThat(settings.path("labour_posting_timing").asString()).isEqualTo("confirmation");
+    rpc(planner, "save_settings", request().put("post_labour_cost", true).put("labour_expense_account_id", labour)
+        .put("labour_absorption_account_id", absorption).put("expected_version", settings.path("version").asInt()));
+    String center = rpc(planner, "save_work_center", request().put("code", "MEC").put("name", "Méca").put("hourly_rate", 5000))
+        .path("work_center").path("id").asString();
+    JsonNode order = releasedOrder("Fuite", 0, center);
+    String orderId = order.path("id").asString();
+    String technician = uuid();
+    profile(technician, tenant, "Technicien", "maintenance_technician");
+    String day = LocalDate.now().minusDays(1).toString();
+
+    // Saisie par le technicien : écriture datée du jour des travaux, au taux du poste.
+    order = rpc(technician, "confirm", versioned(order).put("hours", 2).put("work_date", day)).path("order");
+    assertThat(labourEntries(orderId)).isEqualTo(day + ":10000.00:1");
+    // Le taux est figé : un changement du poste ne revalorise pas le temps saisi.
+    execute("UPDATE eam_work_centers SET hourly_rate=9000 WHERE id='" + center + "'");
+    String first = observe("SELECT id FROM eam_confirmations WHERE work_order_id='" + orderId + "'");
+    order = rpc(technician, "reverse_confirmation", versioned(order).put("confirmation_id", first).put("reason", "Erreur d'ordre")).path("order");
+    assertThat(observe("SELECT sum(l.debit)-sum(l.credit) FROM journal_lines l JOIN journal_entries e ON e.id=l.entry_id"
+        + " WHERE e.source='maintenance_labour' AND l.account_id='" + labour + "' AND e.tenant_id='" + tenant + "'")).isEqualTo("0.00");
+    order = rpc(technician, "confirm", versioned(order).put("hours", 1).put("work_date", day).put("final", true)).path("order");
+
+    // Période close : la saisie est refusée, rien n'est décalé en silence.
+    String closed = LocalDate.now().minusMonths(2).withDayOfMonth(10).toString();
+    execute("INSERT INTO period_locks(tenant_id,period,module,status) VALUES ('" + tenant + "','" + closed.substring(0, 7) + "','GL','closed')");
+    JsonNode current = order;
+    assertRefusal("QG003", () -> rpc(technician, "confirm", versioned(current).put("hours", 1).put("work_date", closed)));
+
+    // Clôtures : aucune nouvelle écriture, la charge nette est celle du dernier temps (1 h à 9000 : nouveau taux à la saisie).
+    order = rpc(planner, "close_technical", versioned(order).put("closing_notes", "Fait").put("equipment_condition", "serviceable")).path("order");
+    order = rpc(planner, "financial_close", versioned(order)).path("order");
+    assertThat(order.path("labour_entry_id").isNull()).isTrue();
+    assertThat(observe("SELECT count(*) FROM journal_entries WHERE source='maintenance_labour' AND tenant_id='" + tenant + "'")).isEqualTo("3");
+    assertThat(observe("SELECT sum(l.debit)-sum(l.credit) FROM journal_lines l JOIN journal_entries e ON e.id=l.entry_id"
+        + " WHERE e.source='maintenance_labour' AND l.account_id='" + labour + "' AND e.tenant_id='" + tenant + "'")).isEqualTo("9000.00");
+    assertThat(order.path("financial_costs").path("actual").path("labour").decimalValue()).isEqualByComparingTo("9000");
+
+    // Réglage « à la clôture financière » : comportement antérieur, une seule écriture à la clôture.
+    settings = rpc(planner, "read_setup", scope()).path("settings");
+    rpc(planner, "save_settings", request().put("labour_posting_timing", "financial_close").put("expected_version", settings.path("version").asInt()));
+    JsonNode late = releasedOrder("Bruit", 0, center);
+    late = rpc(technician, "confirm", versioned(late).put("hours", 1).put("final", true)).path("order");
+    assertThat(labourEntries(late.path("id").asString())).isEqualTo("-:0:0");
+    late = rpc(planner, "close_technical", versioned(late).put("closing_notes", "Fait").put("equipment_condition", "serviceable")).path("order");
+    late = rpc(planner, "financial_close", versioned(late)).path("order");
+    assertThat(late.path("labour_entry_id").isNull()).isFalse();
+  }
+
+  /** Date, total débité au compte de charge et nombre d'écritures de main-d'œuvre rattachées aux temps d'un ordre. */
+  private String labourEntries(String orderId) {
+    return observe("SELECT coalesce(max(e.entry_date)::text,'-')||':'||coalesce(sum(l.debit),0)||':'||count(DISTINCT e.id)"
+        + " FROM eam_confirmations c JOIN journal_entries e ON e.id=c.labour_entry_id"
+        + " JOIN journal_lines l ON l.entry_id=e.id AND l.debit>0 WHERE c.work_order_id='" + orderId + "'");
+  }
+
   // ── Tranche D (V403) : listes bornées et filtrées ──────────────────────────────────────────────────────────
 
   @Test
