@@ -59,7 +59,28 @@ Taille de la base vide : 60 Mo.
 - Cas refusé : fusionner une société dans une base qui contient déjà d'autres données aux mêmes
   numéros (contraire à la règle « même version, cible vide » et à la piste d'audit).
 
-## 5. Décisions à prendre (propriétaire)
+## 5. Vérification Sage 300 (20/12/2026)
+
+- **Version** : le Load exige un dump de la même version et du même *product update* ; sinon refus
+  (« dataset created by unknown version of DBDUMP », « company uses a later version than its system
+  database »).
+- **Cible** : le Load **remplace** la base société choisie (tables supprimées puis rechargées, après
+  avertissement) ; il ne fusionne jamais. Une base société est appariée à une base système.
+- **Utilisateurs** : les identifiants de connexion vivent hors de la base société (dossier SITE, base
+  système) ; les groupes de sécurité sont dans la base système, répliqués dans la société. Après une
+  restauration sur un autre serveur, les utilisateurs sont **recréés à la main** puis les
+  autorisations réimportées (plainte récurrente des utilisateurs, outils tiers pour migrer les comptes).
+- **Accès** : écrans Database Dump / Database Load dans les *Administrative Services*, plus les
+  programmes DBDump / DBLoad lançables hors de Sage 300 ; dans les deux cas une autorisation de
+  sécurité dédiée.
+
+Sources : communityhub.sage.com (fils « dataset created by unknown version of DBDUMP », « Company
+Database version different than system database version », « Backing up User IDs and Security
+Authorizations », « restore security settings »), tek-tips « user authorisations after dump and
+load », greytrix « Database utilities with non admin user outside Sage 300 V2016 », guide
+d'installation Sage 300 2024.
+
+## 6. Décisions à prendre (propriétaire)
 
 - **D1** : le Load se limite-t-il à une base où les numéros sont libres (proposé), ou faut-il un
   mode « copie dans une base peuplée » avec nouvelle société, nouveaux identifiants et piste d'audit
