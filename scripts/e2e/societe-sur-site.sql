@@ -27,6 +27,14 @@ BEGIN
   INSERT INTO public.user_role_assignments (user_id, role_id, tenant_id, assigned_by)
   SELECT _user, r.id, _tenant, _user FROM public.erp_roles r WHERE r.tenant_id = _tenant AND r.code = 'admin'
   ON CONFLICT DO NOTHING;
+  -- Assistant de création de société (V161) : la société de test est traitée comme les sociétés
+  -- existantes au passage de V161 (« grandfathered ») : paramétrage terminé, tous les modules du
+  -- catalogue actifs. Sans cela, toute page renvoie vers l'assistant (étape 2 sur 4).
+  UPDATE public.company_setup SET status = 'complete', step = 4, completed_at = coalesce(completed_at, now())
+   WHERE tenant_id = _tenant AND status <> 'complete';
+  INSERT INTO public.tenant_modules (tenant_id, module_name, status, activated_at)
+  SELECT _tenant, c.key, 'active', now() FROM jsonb_each(public.company_module_catalog()) c
+  ON CONFLICT (tenant_id, module_name) DO NOTHING;
   IF NOT EXISTS (SELECT 1 FROM public.tenant_posting_accounts WHERE tenant_id = _tenant) THEN
     PERFORM public.apply_accounting_framework_to(_tenant, 'SYSCOHADA_REVISE', _user);
   END IF;
