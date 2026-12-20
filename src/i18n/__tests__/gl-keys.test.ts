@@ -28,6 +28,16 @@ describe("catalogue Grand livre", () => {
     expect(used.filter((key) => typeof lookup(catalog, key) !== "string")).toEqual([]);
   });
 
+  it.each([["fr", fr], ["en", en]])("clés construites à l'exécution (déclaration de TVA, catégories) présentes en %s", (_lang, catalog) => {
+    const dynamic = [
+      ...["ar_invoice", "ar_credit_note", "ap_invoice", "ap_credit_note", "expense_report"].map((o) => `vat.origin.${o}`),
+      ...["output", "input", "mixed"].map((s) => `vat.side.${s}`),
+      ...["tva_collectee", "tva_deductible", "credit_anterieur", "tva_due", "credit_a_reporter"].map((k) => `vat.${k}`),
+      ...["assets", "liabilities", "equity", "revenue", "expenses"].map((c) => `master_data.category.${c}`),
+    ];
+    expect(dynamic.filter((key) => typeof lookup(catalog, key) !== "string")).toEqual([]);
+  });
+
   it("les libellés suivent la langue courante", async () => {
     try {
       await i18n.changeLanguage("en");

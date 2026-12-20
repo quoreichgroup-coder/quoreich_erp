@@ -56,6 +56,21 @@ export const rows: Record<string, unknown> = {
   fiscal_years: [{ id: "fy1", code: "2026", start_date: "2026-01-01", end_date: "2026-12-31", status: "open", result_amount: null }],
 };
 export const rpcs: Record<string, unknown> = {
+  // V368 : déclaration de TVA d'un mois avec un écart à justifier (cartes, détail par code, concordance, écritures).
+  vat_return_preview: {
+    period_from: "2026-10-01", period_to: "2026-10-31",
+    lines: [
+      { side: "output", origin: "ar_invoice", tax_code_id: "t-18", tax_code: "TVA18", tax_name: "TVA 18 %", rate: 18, documents: 3, base: 1_000_000, vat: 180_000 },
+      { side: "input", origin: "ap_invoice", tax_code_id: "t-18", tax_code: "TVA18", tax_name: "TVA 18 %", rate: 18, documents: 2, base: 500_000, vat: 90_000 },
+    ],
+    output_vat: 180_000, input_vat: 90_000, previous_credit: 0, vat_due: 90_000, credit_to_carry: 0,
+    gl: { output: 180_000, input: 91_000, net: 89_000, explained_net: 90_000, mixed_accounts: 0, accounts: [
+      { account_id: "a-4431", code: "4431", name: "TVA facturée sur ventes", side: "output", debit: 0, credit: 180_000, explained: 180_000 },
+      { account_id: "a-4452", code: "4452", name: "TVA récupérable sur achats", side: "input", debit: 91_000, credit: 0, explained: -90_000 },
+    ] },
+    gap: 1_000, tolerance: 0, pending_documents: 0, concordant: false,
+    unexplained_entries: [{ entry_id: "e-9", piece_number: "OD-2026-000099", entry_date: "2026-10-20", source: "manual", description: "Régularisation de TVA", account_code: "4452", amount: -1_000 }],
+  },
   gl_balance: [
     { account_id: "a401", code: "401100", name: longLabel, account_type: "liability", opening_debit: 0, opening_credit: 2_000_000, period_debit: 0, period_credit: 12_500_000, closing_debit: 0, closing_credit: 14_500_000 },
     { account_id: "a521", code: "521000", name: "Banques locales", account_type: "asset", opening_debit: 2_000_000, opening_credit: 0, period_debit: 250_000, period_credit: 0, closing_debit: 2_250_000, closing_credit: 0 },
@@ -83,7 +98,7 @@ export const rpcs: Record<string, unknown> = {
 };
 
 export async function seedGl(page: Page) {
-  const access = { roles: ["admin"], permissions: [...ALL_PERMISSIONS, "accounting.chart", "accounting.chart_admin", "accounting.controls", "accounting.annex", "accounting.import", "accounting.export", "periods.close", "periods.reopen"] };
+  const access = { roles: ["admin"], permissions: [...ALL_PERMISSIONS, "accounting.chart", "accounting.chart_admin", "accounting.controls", "accounting.annex", "accounting.vat", "accounting.import", "accounting.export", "periods.close", "periods.reopen"] };
   await page.route("**/rest/v1/rpc/my_access", route => route.fulfill({ json: access }));
   for (const [fn, json] of Object.entries(rpcs)) await page.route(`**/rest/v1/rpc/${fn}*`, route => route.fulfill({ json }));
   for (const [table, json] of Object.entries(rows)) {

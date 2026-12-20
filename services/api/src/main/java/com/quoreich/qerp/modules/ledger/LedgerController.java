@@ -194,6 +194,57 @@ public class LedgerController {
     return sql.call("gl_transfer_origins", args("_entry_id", id));
   }
 
+  // ─── V368 : déclaration de TVA préparée, concordance avec le grand livre ───
+
+  @GetMapping("/vat-returns/preview")
+  @Operation(operationId = "previewGlVatReturn", summary = "Déclaration de TVA d'une période, calculée depuis les pièces et comparée au grand livre")
+  public JsonNode vatReturnPreview(@RequestParam java.time.LocalDate from, @RequestParam java.time.LocalDate to) {
+    return sql.call("vat_return_preview", args("_from", from, "_to", to));
+  }
+
+  @GetMapping("/vat-returns")
+  @Operation(operationId = "listGlVatReturns", summary = "Déclarations de TVA gelées ou annulées, les plus récentes d'abord")
+  public JsonNode vatReturns() {
+    return sql.list("SELECT id, period_from, period_to, status, output_vat, input_vat, previous_credit, vat_due, credit_to_carry, gl_gap,"
+        + " sha256, note, settlement_entry_id, settlement_reversal_entry_id, frozen_by, frozen_at, cancel_reason, cancelled_by, cancelled_at FROM public.gl_vat_returns ORDER BY period_to DESC, frozen_at DESC");
+  }
+
+  @GetMapping("/vat-returns/{id}")
+  @Operation(operationId = "getGlVatReturn", summary = "Déclaration de TVA gelée avec sa photographie")
+  public JsonNode vatReturn(@PathVariable UUID id) {
+    return sql.one("SELECT * FROM public.gl_vat_returns WHERE id = ?", id);
+  }
+
+  @PostMapping("/vat-returns")
+  @Operation(operationId = "freezeGlVatReturn", summary = "Geler la déclaration d'une période terminée ; un écart avec le grand livre exige une justification")
+  public JsonNode freezeVatReturn(@RequestBody Map<String, Object> body) {
+    return sql.call("freeze_vat_return", args("_from", body.get("from"), "_to", body.get("to"), "_note", body.get("note")));
+  }
+
+  @PostMapping("/vat-returns/{id}/cancel")
+  @Operation(operationId = "cancelGlVatReturn", summary = "Annuler la déclaration gelée la plus récente, avec motif")
+  public JsonNode cancelVatReturn(@PathVariable UUID id, @RequestBody Map<String, Object> body) {
+    return sql.call("cancel_vat_return", args("_id", id, "_reason", body.get("reason")));
+  }
+
+  @GetMapping("/vat-settings")
+  @Operation(operationId = "getGlVatSettings", summary = "Paramètre TVA de la société (liquidation passée au gel)")
+  public JsonNode vatSettings() {
+    return sql.list("SELECT post_settlement, updated_at FROM public.gl_vat_settings");
+  }
+
+  @PutMapping("/vat-settings")
+  @Operation(operationId = "setGlVatSettings", summary = "Passer ou non l'écriture de liquidation au gel d'une déclaration")
+  public JsonNode setVatSettings(@RequestBody Map<String, Object> body) {
+    return sql.call("set_vat_settings", args("_post_settlement", body.get("post_settlement")));
+  }
+
+  @GetMapping("/vat-returns/{id}/recheck")
+  @Operation(operationId = "recheckGlVatReturn", summary = "Revérifier une déclaration gelée : empreinte et mouvements depuis le gel")
+  public JsonNode recheckVatReturn(@PathVariable UUID id) {
+    return sql.call("vat_return_recheck", args("_id", id));
+  }
+
   // ─── V363 : lettrage manuel, partiel et délettrage ───
 
   @GetMapping("/lettering/accounts")

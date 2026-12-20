@@ -105,4 +105,5 @@ export const FICHIERS_PILOTES = [
   "src/components/GlTransferPanel.tsx",
   "src/components/JournalEntryApproval.tsx",
   "src/components/StatementDrilldown.tsx",
+  "src/components/GlVatReturn.tsx",
 ];

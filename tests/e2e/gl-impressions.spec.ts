@@ -97,3 +97,15 @@ test("état des à-nouveaux", async ({ page }) => {
   await download(page, page.getByTestId("fiscal-opening-print-2026").getByRole("button", { name: "Aperçu et impression" }), "a-nouveaux-2026");
 });
 
+
+test("déclaration de TVA : montants, écart à justifier et gel conditionné à une justification", async ({ page }) => {
+  await seedGl(page);
+  await page.goto("/journal/reporting?tab=vat", { waitUntil: "networkidle" });
+  await page.getByRole("tab", { name: "Déclaration de TVA" }).click();
+  await expect(page.getByTestId("vat-tva_due")).toHaveText(/90\s?000/);
+  await expect(page.getByTestId("vat-concordance")).toContainText("1");
+  await expect(page.getByTestId("vat-unexplained").getByText("OD-2026-000099")).toBeVisible();
+  await expect(page.getByTestId("btn-freeze-vat")).toBeDisabled();
+  await page.getByLabel(/Justification de l'écart/).fill("Régularisation justifiée par pièce");
+  await expect(page.getByTestId("btn-freeze-vat")).toBeEnabled();
+});
