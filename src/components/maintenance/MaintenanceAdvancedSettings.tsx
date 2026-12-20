@@ -27,6 +27,7 @@ export function MaintenanceAdvancedSettings({ tenantId, setup }: { tenantId: str
   const [expense, setExpense] = useState(s.labour_expense_account_id ?? "");
   const [absorption, setAbsorption] = useState(s.labour_absorption_account_id ?? "");
   const [parts, setParts] = useState(s.parts_consumption_account_id ?? "");
+  const [timing, setTiming] = useState<string>(s.labour_posting_timing ?? "confirmation");
   const days = (v: string) => /^\d{1,3}$/.test(v) && Number(v) <= 365;
   const valid = days(horizon) && days(tolerance) && (!post || (expense && absorption && expense !== absorption));
   const options = (accounts.data ?? []).filter((a) => a.is_active)
@@ -55,6 +56,10 @@ export function MaintenanceAdvancedSettings({ tenantId, setup }: { tenantId: str
             placeholder={tr("maintenance:advanced_settings.choisir")} options={options} disabled={!canEdit} />
           <FieldSelect id="eam-settings-absorption" label={tr("maintenance:advanced_settings.compte_de_contrepartie_production_immobilisee")}
             value={absorption} onChange={setAbsorption} placeholder={tr("maintenance:advanced_settings.choisir")} options={options} disabled={!canEdit} />
+          <FieldSelect id="eam-settings-labour-timing" label={tr("maintenance:audit.labour_timing")} value={timing} onChange={setTiming}
+            disabled={!canEdit} options={[
+              { value: "confirmation", label: tr("maintenance:audit.labour_timing_confirmation") },
+              { value: "financial_close", label: tr("maintenance:audit.labour_timing_close") }]} />
           {expense && expense === absorption && <p className="text-xs text-destructive">{tr("maintenance:advanced_settings.les_deux_comptes_doivent_etre_distincts")}</p>}
         </>}
         <FieldSelect id="eam-settings-parts" label={tr("maintenance:advanced_settings.compte_des_pieces_consommees_par_les_ordres")} value={parts} onChange={setParts}
@@ -66,7 +71,7 @@ export function MaintenanceAdvancedSettings({ tenantId, setup }: { tenantId: str
         <Button size="sm" disabled={!canEdit || busy || !valid} onClick={() => run("save_settings", {
           checks_required_for_final: checks, default_call_horizon_days: Number(horizon), preventive_tolerance_days: Number(tolerance),
           post_labour_cost: post, labour_expense_account_id: post ? expense : (s.labour_expense_account_id ?? null),
-          labour_absorption_account_id: post ? absorption : (s.labour_absorption_account_id ?? null),
+          labour_absorption_account_id: post ? absorption : (s.labour_absorption_account_id ?? null), labour_posting_timing: timing,
           parts_consumption_account_id: parts || null, expected_version: s.version,
         }, tr("maintenance:messages.parametres_enregistres"))}>{tr("maintenance:advanced_settings.enregistrer_le_preventif_et_la_comptabilisation")}</Button>
       </div>

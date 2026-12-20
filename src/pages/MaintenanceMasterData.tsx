@@ -18,6 +18,7 @@ import { CalendarsTab } from "@/components/maintenance/MaintenanceCalendars";
 import { MasterDataImportDialog } from "@/components/maintenance/MaintenanceImport";
 import { BulkBar, BulkButton, SelectAllHead, SelectCell, useSelection } from "@/components/BulkSelection";
 import { printEquipmentLabels } from "@/lib/maintenance-labels";
+import { useAnalyticsSetup } from "@/hooks/use-analytics-setup";
 import { useMaintenanceCalendars } from "@/hooks/use-maintenance";
 import { FieldSelect, MaintenancePage, formatDate, formatHours, formatMoney } from "@/components/maintenance/MaintenanceCommon";
 import { maintenanceErrorMessage, useMaintenanceEquipment, useMaintenanceMutation, useMaintenanceRead } from "@/hooks/use-maintenance";
@@ -176,6 +177,12 @@ function ObjectDialog({ setup, equipment, busy, onClose, onSubmit, engineering, 
   const [parent, setParent] = useState(equipment.parent_equipment_id ?? "");
   const [criticality, setCriticality] = useState<string>(equipment.criticality ?? "medium");
   const [status, setStatus] = useState(equipment.technical_status ?? "in_service");
+  // D-B (gel du 20/12/2026) : section reprise sur chaque nouvel ordre de l'équipement.
+  const analytics = useAnalyticsSetup();
+  const currentSection = detail?.object?.analytic_value_id ?? "";
+  const [section, setSection] = useState(currentSection);
+  const sections = (analytics.data?.axes ?? []).filter((a) => a.active)
+    .flatMap((a) => a.values.filter((v) => v.active || v.id === currentSection).map((v) => ({ value: v.id, label: `${a.code} / ${v.code} — ${v.name}` })));
   const parents = setup.equipment.filter((e) => e.id !== equipment.id && e.object_version > 0);
   return <Dialog open onOpenChange={(open) => !open && onClose()}>
     <DialogContent>
@@ -193,6 +200,9 @@ function ObjectDialog({ setup, equipment, busy, onClose, onSubmit, engineering, 
           options={Object.entries(STATUS_LABEL).filter(([value]) => equipment.object_version === 0
             ? value !== "decommissioned" : value === status || value === "in_service" || value === "out_of_service")
             .map(([value, label]) => ({ value, label }))} />
+        <FieldSelect id="eam-object-section" label={tr("maintenance:audit.default_section")} value={section} onChange={setSection}
+          placeholder={tr("maintenance:services_bom.aucune")} options={sections} />
+        <p className="text-xs text-muted-foreground">{tr("maintenance:audit.default_section_hint")}</p>
         <p className="text-xs text-muted-foreground">{tr("maintenance:master_data.mise_en_service_installation_demontage_et")}</p>
       </div>
       <DialogFooter>
@@ -200,6 +210,7 @@ function ObjectDialog({ setup, equipment, busy, onClose, onSubmit, engineering, 
         <Button disabled={busy} onClick={() => onSubmit({
           equipment_id: equipment.id, expected_version: equipment.object_version, functional_location_id: location || null,
           parent_equipment_id: parent || null, criticality, technical_status: status, class_id: classId || null,
+          analytic_value_id: section || null,
           ...(classId ? { characteristics: Object.fromEntries([...classCodes].map((code) => [code, characteristicInput(values[code] ?? "")])) } : {}),
         })}>{tr("maintenance:master_data.enregistrer")}</Button>
       </DialogFooter>

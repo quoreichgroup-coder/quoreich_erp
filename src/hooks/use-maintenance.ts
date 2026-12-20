@@ -1,4 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRef } from "react";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { moduleRpc } from "@/api/rpc";
 import type {
@@ -6,6 +7,7 @@ import type {
   MaintenanceWriteAction,
   MaintenancePlanning,
 } from "@/lib/maintenance";
+import { RequestIds, requestKey } from "@/lib/maintenance-audit";
 
 import { tr } from "@/i18n";
 /** Refus de la base, avec son SQLSTATE (QG050 règle métier, 40001 version périmée, 42501 droit ou société). */
@@ -41,10 +43,19 @@ export function useMaintenanceSetup(tenantId: string | undefined) {
   });
 }
 
+/**
+ * Lectures complètes des tableaux de bord, du contrôle et des rapports. Depuis V403 la base borne toute liste :
+ * on demande le maximum (2000) et l'écran affiche un avertissement quand `total` dépasse les lignes reçues.
+ */
+const FULL_LIST = { limit: 2000 };
+
 export function useMaintenanceNotifications(tenantId: string | undefined) {
   return useQuery({
     queryKey: [...key(tenantId ?? ""), "notifications"],
-    queryFn: async () => (await call<{ notifications: MaintenanceNotification[] }>(tenantId!, "read_notifications", {})).notifications,
+    queryFn: async (): Promise<MaintenanceList<MaintenanceNotification>> => {
+      const r = await call<{ notifications: MaintenanceNotification[]; total?: number; limit?: number }>(tenantId!, "read_notifications", FULL_LIST);
+      return { rows: r.notifications, total: r.total ?? r.notifications.length, limit: r.limit ?? r.notifications.length };
+    },
     enabled: Boolean(tenantId),
     retry: false,
   });
@@ -53,8 +64,49 @@ export function useMaintenanceNotifications(tenantId: string | undefined) {
 export function useMaintenanceOrders(tenantId: string | undefined) {
   return useQuery({
     queryKey: [...key(tenantId ?? ""), "orders"],
-    queryFn: async () => (await call<{ orders: MaintenanceOrderSummary[] }>(tenantId!, "read_orders", {})).orders,
+    queryFn: async (): Promise<MaintenanceList<MaintenanceOrderSummary>> => {
+      const r = await call<{ orders: MaintenanceOrderSummary[]; total?: number; limit?: number }>(tenantId!, "read_orders", FULL_LIST);
+      return { rows: r.orders, total: r.total ?? r.orders.length, limit: r.limit ?? r.orders.length };
+    },
     enabled: Boolean(tenantId),
+    retry: false,
+  });
+}
+
+/** V403 (M-12) : filtres de liste ; la base borne la réponse (500 par défaut) et donne le total filtré. */
+export interface MaintenanceListFilter { status?: string; search?: string }
+export interface MaintenanceList<T> { rows: T[]; total: number; limit: number }
+
+function listData(filter: MaintenanceListFilter): Record<string, unknown> {
+  const data: Record<string, unknown> = {};
+  if (filter.status) data.status = filter.status;
+  if (filter.search?.trim()) data.search = filter.search.trim();
+  return data;
+}
+
+export function useMaintenanceOrderList(tenantId: string | undefined, filter: MaintenanceListFilter) {
+  return useQuery({
+    queryKey: [...key(tenantId ?? ""), "orders", "list", filter.status ?? "", filter.search?.trim() ?? ""],
+    queryFn: async (): Promise<MaintenanceList<MaintenanceOrderSummary>> => {
+      const r = await call<{ orders: MaintenanceOrderSummary[]; total?: number; limit?: number }>(tenantId!, "read_orders", listData(filter));
+      return { rows: r.orders, total: r.total ?? r.orders.length, limit: r.limit ?? r.orders.length };
+    },
+    enabled: Boolean(tenantId),
+    placeholderData: keepPreviousData,
+    retry: false,
+  });
+}
+
+export function useMaintenanceNotificationList(tenantId: string | undefined, filter: MaintenanceListFilter) {
+  return useQuery({
+    queryKey: [...key(tenantId ?? ""), "notifications", "list", filter.status ?? "", filter.search?.trim() ?? ""],
+    queryFn: async (): Promise<MaintenanceList<MaintenanceNotification>> => {
+      const r = await call<{ notifications: MaintenanceNotification[]; total?: number; limit?: number }>(tenantId!, "read_notifications",
+        listData(filter));
+      return { rows: r.notifications, total: r.total ?? r.notifications.length, limit: r.limit ?? r.notifications.length };
+    },
+    enabled: Boolean(tenantId),
+    placeholderData: keepPreviousData,
     retry: false,
   });
 }
@@ -89,13 +141,27 @@ export function useMaintenanceRead<T>(tenantId: string | undefined, action: Main
   });
 }
 
-/** Chaque écriture porte un request_id neuf : rejouée à l'identique, la base rend la même réponse sans refaire l'action. */
+/**
+ * Idempotence (audit M-06) : une même écriture (même action, même contenu) garde son request_id jusqu'à sa réussite.
+ * Un double clic ou un nouvel essai après une coupure réseau est donc reconnu par la base, qui rend la réponse déjà
+ * enregistrée au lieu de refaire l'action. Une saisie modifiée est une nouvelle demande.
+ */
+const sharedRequestIds = new RequestIds();
+
+async function callOnce<T>(ids: RequestIds, tenantId: string, action: MaintenanceWriteAction, data: Record<string, unknown>) {
+  const k = requestKey(action, { ...data, expected_tenant_id: tenantId });
+  const reply = await call<T>(tenantId, action, { ...data, request_id: ids.idFor(k) });
+  ids.done(k);
+  return reply;
+}
+
 export function useMaintenanceMutation(tenantId: string | undefined) {
   const client = useQueryClient();
+  const ids = useRef(new RequestIds());
   return useMutation({
     mutationFn: ({ action, data }: { action: MaintenanceWriteAction; data: Record<string, unknown> }) => {
       if (!tenantId) throw new MaintenanceError(tr("maintenance:messages.societe_active_requise"));
-      return call<Record<string, unknown>>(tenantId, action, { ...data, request_id: crypto.randomUUID() });
+      return callOnce<Record<string, unknown>>(ids.current, tenantId, action, data);
     },
     retry: false,
     onSuccess: async (_reply, { action }) => {
@@ -122,9 +188,9 @@ export async function maintenanceRead<T>(tenantId: string, action: MaintenanceRe
   try { return await call<T>(tenantId, action, data); } catch (error) { throw new Error(maintenanceErrorMessage(error)); }
 }
 
-/** Écriture hors mutation (actions groupées), avec son request_id neuf ; le refus remonte avec son message lisible. */
+/** Écriture hors mutation (actions groupées), idempotente comme les autres ; le refus remonte avec son message lisible. */
 export async function maintenanceAction(tenantId: string, action: MaintenanceWriteAction, data: Record<string, unknown>) {
-  try { return await call<unknown>(tenantId, action, { ...data, request_id: crypto.randomUUID() }); } catch (error) { throw new Error(maintenanceErrorMessage(error)); }
+  try { return await callOnce<unknown>(sharedRequestIds, tenantId, action, data); } catch (error) { throw new Error(maintenanceErrorMessage(error)); }
 }
 
 export function useMaintenanceRun(tenantId: string) {

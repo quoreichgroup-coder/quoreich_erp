@@ -95,7 +95,7 @@ class AuthorizationsApiIT {
         .andExpect(jsonPath("$.catalog.length()").value(179)); // V223 assets.view_sensitive ; V265–V270 maintenance.* (14) ; V340 numbering.settings ; V346 inventory.stock_status ; V349 inventory.reserve ; V330 ap.opening_import
     long systeme = 0;
     for (JsonNode r : view().get("roles")) if (r.get("system").asBoolean()) systeme++;
-    assertThat(systeme).isEqualTo(50);
+    assertThat(systeme).isEqualTo(53); // V402 : maintenance_technician, maintenance_planner, maintenance_manager
     mockMvc.perform(get("/api/v1/authorizations").with(jwt().jwt(b -> b.subject(COMPTABLE))))
         .andExpect(jsonPath("$.canManage").value(false));
     send(post("/api/v1/authorizations/roles"), COMPTABLE, "{\"name\":\"Pirate\"}").andExpect(status().isForbidden());
