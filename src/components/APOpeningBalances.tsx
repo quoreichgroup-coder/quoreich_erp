@@ -207,9 +207,10 @@ export function APOpeningBalances() {
         )}
       </div>
 
-      {/* C-1 (V369) : concordance du 401 repris au grand livre avec ces factures. Le grand livre ne la contrôle qu'à la
+      {/* C-1 (V369) : concordance du 401 repris au grand livre avec ces factures, seulement s'il y a une reprise GL
+          (sans module GL ni reprise, il n'y a rien à concorder). Le grand livre ne la contrôle qu'à la
           validation de sa reprise : une reprise des dettes faite après n'est que signalée ici. */}
-      {canImport && <GlOpeningConcordance balanceDate={glRef?.balanceDate ?? cutoff} importId={glRef?.importId ?? null} />}
+      {canImport && glRef && <GlOpeningConcordance balanceDate={glRef.balanceDate} importId={glRef.importId} />}
 
       <div className="rounded-md border border-border bg-card p-4 space-y-2">
         <h3 className="text-xs font-semibold text-foreground">Lots de reprise</h3>

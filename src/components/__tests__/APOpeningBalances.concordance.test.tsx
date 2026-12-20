@@ -39,12 +39,13 @@ describe("reprise des dettes fournisseurs et reprise des soldes GL (C-1)", () =>
     expect(input.value).toBe("2026-12-31");
   });
 
-  it("sans reprise GL, garde la date du jour et lit la concordance à cette date", () => {
+  it("sans reprise GL (ou sans module GL), garde la date du jour, sans concordance ni alerte", () => {
     glRef.value = null; glRef.isError = false;
     render(<APOpeningBalances />);
     const today = new Date().toISOString().slice(0, 10);
     expect((screen.getByLabelText("Date de reprise") as HTMLInputElement).value).toBe(today);
-    expect(screen.getByTestId("concordance").textContent).toBe(`${today}|-`);
+    expect(screen.queryByTestId("concordance")).toBeNull();
+    expect(screen.queryByTestId("ap-opening-gl-date-hidden")).toBeNull();
   });
 
   it("signale une date GL illisible au lieu de proposer aujourd'hui en silence", () => {
