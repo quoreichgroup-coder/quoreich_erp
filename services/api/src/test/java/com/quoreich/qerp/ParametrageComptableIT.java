@@ -59,8 +59,8 @@ class ParametrageComptableIT {
   @DisplayName("l'administrateur applique SYSCOHADA : comptes et rôles créés ; rejouer ne change rien")
   void appliquerLeReferentielEstIdempotent() throws Exception {
     assertThat(asUser(BETA_ADMIN, "SELECT apply_accounting_framework('SYSCOHADA_REVISE')::text"))
-        .contains("\"comptes_crees\": 34") // 4211 is already part of SYSCOHADA; V222 adds its salary-advance role
-        .contains("\"roles_parametres\": 35");
+        .contains("\"comptes_crees\": 36") // V368 4441, 4449 ; 4211 is already part of SYSCOHADA; V222 adds its salary-advance role
+        .contains("\"roles_parametres\": 37");
 
     assertThat(rows("SELECT p.role_code || ' ' || g.code FROM tenant_posting_accounts p JOIN"
                 + " gl_accounts g ON g.id = p.gl_account_id WHERE p.tenant_id = ?::uuid ORDER BY 1", B))
@@ -69,7 +69,7 @@ class ParametrageComptableIT {
             "FX_GAIN 776", "FX_LOSS 676", "FX_PROVISION 194", "FX_PROVISION_EXPENSE 697", "FX_PROVISION_INCOME 797", "FX_TRANSLATION_ASSET 478", "FX_TRANSLATION_LIABILITY 479", // devises, réévaluation (V124, V128)
             "GOODS_IN_TRANSIT 381", "GRNI 408", "INVENTORY 311", "MOBILE_MONEY 552", "PAYROLL_ADVANCE_RECEIVABLE 4211",
             "PAYROLL_EMPLOYER_CHARGES 664", "PAYROLL_NET_PAYABLE 422", "PAYROLL_SALARIES 661", "PAYROLL_SOCIAL 431", "PAYROLL_TAX 447", "PURCHASES 601",
-            "SALES_REVENUE 701", "STOCK_VARIATION 6031", "SUPPLIER_ADVANCE 4091", "VAT_INPUT 4452", "VAT_OUTPUT 4431", "YEAR_RESULT_LOSS 139", "YEAR_RESULT_PROFIT 131");
+            "SALES_REVENUE 701", "STOCK_VARIATION 6031", "SUPPLIER_ADVANCE 4091", "VAT_CREDIT 4449", "VAT_INPUT 4452", "VAT_OUTPUT 4431", "VAT_PAYABLE 4441", "YEAR_RESULT_LOSS 139", "YEAR_RESULT_PROFIT 131");
     assertThat(rows("SELECT framework_code FROM tenant_accounting_settings WHERE tenant_id = ?::uuid", B))
         .containsExactly("SYSCOHADA_REVISE");
 
@@ -94,7 +94,7 @@ class ParametrageComptableIT {
                   + " WHERE role_code = 'BANK'"))
           .isZero();
       // La lecture reste permise dans la société.
-      assertThat(asUser(user, "SELECT count(*)::text FROM tenant_posting_accounts")).isEqualTo("35"); // includes salary advance receivable (V222)
+      assertThat(asUser(user, "SELECT count(*)::text FROM tenant_posting_accounts")).isEqualTo("37"); // includes salary advance receivable (V222), VAT_PAYABLE / VAT_CREDIT (V368)
     }
     assertThat(update(ALPHA_ADMIN, "UPDATE tenant_posting_accounts SET updated_at = now()"
             + " WHERE role_code = 'BANK'"))
@@ -159,7 +159,7 @@ class ParametrageComptableIT {
   void referentielInconnuEtLectureSeule() throws Exception {
     assertThatThrownBy(() -> asUser(ALPHA_ADMIN, "SELECT apply_accounting_framework('INCONNU')::text"))
         .hasMessageContaining("Référentiel comptable inconnu");
-    assertThat(asUser(ALPHA_ADMIN, "SELECT count(*)::text FROM posting_roles")).isEqualTo("35"); // includes PAYROLL_ADVANCE_RECEIVABLE (V219)
+    assertThat(asUser(ALPHA_ADMIN, "SELECT count(*)::text FROM posting_roles")).isEqualTo("37"); // includes PAYROLL_ADVANCE_RECEIVABLE (V219), VAT_PAYABLE / VAT_CREDIT (V368)
     assertThatThrownBy(
             () -> asUser(ALPHA_ADMIN, "DELETE FROM accounting_frameworks RETURNING code"))
         .hasMessageContaining("permission denied");

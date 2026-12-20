@@ -375,3 +375,27 @@ Reste en français, comme pour RH / Maintenance : les panneaux partagés hors gr
 `FiscalCalendarPanel`, `ExportMenu` / `ExportButtons`, sélection groupée, `DocumentDetail`) et les messages renvoyés par la
 base. Preuves : `gl-keys.test.ts` (chaque clé utilisée existe en fr et en en, libellés qui suivent la langue),
 `npm run i18n:check` (96 fichiers pilotes sans texte ni locale en dur), tests des composants GL inchangés.
+
+## 19. Lot GL-8 : déclaration de TVA préparée et liquidation (G-13, décision D6) (20/12/2026)
+
+Décision du propriétaire (20/12/2026) : la déclaration de TVA entre dans le grand livre du MVP, **préparée** (aucun taux
+imposé, aucun télédépôt) ; le gel passe l'écriture de liquidation ; un paramètre société peut la désactiver.
+Références : SAP S_ALR_87012357 (déclaration anticipée) et RFUMSV00 (écriture de transfert de la TVA), Sage 300 « Tax
+Tracking », Sage 100 « Déclaration de TVA ».
+
+| Élément | Effet (V368, code de refus QG049) |
+|---|---|
+| Calcul | `vat_return_preview(du, au)` : pièces comptabilisées de la période **à la date de leur écriture** (factures et avoirs clients, factures et avoirs fournisseurs, notes de frais), par origine et code TVA ; avoirs en négatif ; pièces sans lignes par en-tête. Rien n'est saisi. |
+| Concordance | Comptes de TVA = rôles VAT_OUTPUT / VAT_INPUT (société et jeux de comptes) + comptes des codes TVA utilisés ; écart = déclaration − grand livre (collectée − déductible contre crédit − débit). Concordante si écart ≤ tolérance des contrôles GL (V106), aucune pièce en attente de passage, aucune écriture à justifier (saisie manuelle, extourne… sur un compte de TVA). Regroupements V162 reconnus. |
+| Gel | `freeze_vat_return(du, au, note)` : période terminée, sans chevauchement ni déclaration plus récente gelée ; justification obligatoire si non concordante ; photographie jsonb + SHA-256. |
+| Liquidation | Si `gl_vat_settings.post_settlement` (vrai par défaut, droit `accounting.vat`) : une écriture OD, origine `vat_settlement`, datée de la fin de période, solde chaque compte de TVA de ce que les pièces y ont porté, reprend le crédit antérieur, porte le solde en **VAT_PAYABLE** (SYSCOHADA 4441, PCG 44551) ou **VAT_CREDIT** (4449 / 44567). Refusée si des pièces attendent le passage ou si les écritures des pièces ne correspondent pas à la déclaration. Les écritures à justifier restent sur les comptes de TVA. |
+| Report | Le crédit à reporter d'une déclaration gelée devient le crédit antérieur de la suivante. |
+| Annulation | `cancel_vat_return(id, motif)` : la plus récente seulement, motif obligatoire, liquidation contre-passée (`reverse_journal_entry`) ; la déclaration reste archivée. |
+| Revérification | `vat_return_recheck(id)` : empreinte intacte, grand livre modifié depuis le gel. |
+| Droits | `accounting.vat` (admin, comptable ; catalogue 180) ; lecture aussi avec `accounting.view`. Tables `gl_vat_returns` / `gl_vat_settings` en lecture seule, écrites par les fonctions. |
+| API / écran | `/api/v1/gl/vat-returns…`, `/vat-settings` ; Grand livre → Rapports → onglet « Déclaration de TVA » (`GlVatReturn.tsx`), exports CSV / Excel / PDF, FR / EN. |
+
+Limites : base « débits » (date de facture) ; la **TVA sur les encaissements** (prestations de services) n'est pas traitée.
+La mise en forme du formulaire officiel (DGI Burkina Faso, Côte d'Ivoire…) et les comptes 4441 / 4449 restent à valider par
+l'expert-comptable. Les retenues à la source restent dans leur état (V136). Preuves : `DeclarationTvaIT` (calcul, écart, gel,
+liquidation, report, annulation et contre-passation, refus), `SchemaMigrationIT`, `IsolationSocietesIT`.
