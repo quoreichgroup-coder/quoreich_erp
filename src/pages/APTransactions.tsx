@@ -234,7 +234,11 @@ function CreateInvoiceDialog({ open, onClose, edit, returnFocusRef }: { open: bo
     entryDate: String((edit as any)?.created_at ?? new Date().toISOString()).slice(0, 10),
     acceptanceDays,
   });
-  const dueDate = dueDateOverride ?? apDueDate(terms.termsDate, supplier?.payment_terms);
+  // Un brouillon rouvert garde l'échéance enregistrée par la base tant que ses données de calcul ne changent pas.
+  const termsInputs = [form.supplier_id, form.invoice_date, form.po_id, form.invoice_received_date, form.goods_received_date].join("|");
+  const [initialTermsInputs] = useState(termsInputs);
+  const storedDueDate = edit?.due_date && termsInputs === initialTermsInputs ? edit.due_date : null;
+  const dueDate = dueDateOverride ?? storedDueDate ?? apDueDate(terms.termsDate, supplier?.payment_terms);
   const priceContext = useDocumentPriceContext("ap", form.invoice_date, form.currency, form.supplier_id);
   const [lines, setLines] = useState<APDraftLine[]>([{ ...emptyLine(), poLineId: null }]);
   const [importRequest, setImportRequest] = useState<{ poId: string; supplierId: string } | null>(null);
