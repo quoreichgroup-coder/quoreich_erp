@@ -65,7 +65,7 @@ export QERP_WEB_PORT=8183 QERP_API_PORT=8190 QERP_DEV_DB_PORT=54533
 docker compose -p qerp-tuto -f infra/compose.dev.yml -f tests/e2e/tutoriel/compose.tutoriel.yml up -d --build --wait postgres gotenberg api
 
 # 2. Parcours (le front est démarré par Playwright sur 8183)
-E2E_SUR_SITE_PORT=8183 E2E_API_URL=http://localhost:8190 \
+E2E_TUTORIEL=1 E2E_SUR_SITE_PORT=8183 E2E_API_URL=http://localhost:8190 \
   npx playwright test -c playwright.sur-site.config.ts --project tutoriel-grand-livre
 
 # 3. Captures d'écran de chaque étape
@@ -83,7 +83,7 @@ docker compose -p qerp-tuto -f infra/compose.dev.yml -f tests/e2e/tutoriel/compo
 
 | # | Constat | Effet | Suite |
 |---|---|---|---|
-| A1 | « Clôturer la période » exige que les modules **Trésorerie** et **Gestion des stocks** soient actifs (`module_inactive`), alors que les périodes Immobilisations et Paie se clôturent sans leur module. | Une société qui n'a que le grand livre, les clients et les fournisseurs ne peut clôturer ni un mois ni l'exercice. Le tutoriel active les deux modules pour passer. | Décision du propriétaire : le calendrier fiscal est partagé par tous les modules. |
+| A1 | « Clôturer la période » exige que les modules **Trésorerie** et **Gestion des stocks** soient actifs (`module_inactive`), alors que les périodes Immobilisations et Paie se clôturent sans leur module. | Une société qui n'a que le grand livre, les clients et les fournisseurs ne peut clôturer ni un mois ni l'exercice. Le tutoriel active les deux modules pour passer. | Décision du propriétaire : le calendrier fiscal est partagé par tous les modules. Les formules ne sont pas encore appliquées à l'activation (`PLAN_MODULES` n'est lu que dans `module-manager.ts`) ; si elles l'étaient, une société « Starter » (GL, AR, AP, Admin) ne pourrait plus clôturer. |
 | A2 | Après l'inscription sur site, l'écran affiche « Vérifiez votre email » alors que le compte est déjà utilisable. | Message trompeur, sans blocage. | À corriger avec l'identité sur site. |
 | A3 | Le calendrier fiscal (clôtures, aperçu, à-nouveaux) n'est pas traduit en anglais. | Libellés en français dans l'interface anglaise. | Déjà noté dans le guide anglais. |
 

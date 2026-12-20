@@ -208,7 +208,7 @@ Limite : une ligne d'écriture ne porte pas le tiers. Vérifiez le tiers avant d
 
 > **Prérequis.** « Clôturer la période » ferme les modules dans l'ordre : Ventes, Achats, Stocks, Comptes clients,
 > Comptes fournisseurs, Trésorerie, Immobilisations, Paie, puis le grand livre. Les modules *Trésorerie* et *Gestion des
-> stocks* doivent être actifs, sinon la base refuse (« activez le module … »). Le refus est signalé au propriétaire.
+> stocks* doivent être actifs, sinon la base refuse (« activez le module … »).
 
 Pour la période choisie, 7 contrôles sont **calculés**, jamais cochés à la main :
 1. modules auxiliaires clôturés ;

@@ -287,7 +287,7 @@ test("7. clôture des douze mois de 2025 : cockpit, justification, puis clôture
   await expect(p.getByTestId("gl-close-check-SUBLEDGERS")).toContainText(/Modules auxiliaires/);
   await info.attach("étape 7 — cockpit de janvier avant justification", { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
   await p.getByRole("button", { name: "Justifier les exceptions" }).click();
-  await p.locator("#gl-close-justification").fill("Reprise : dettes fournisseurs détaillées reprises dans le module AP en février.");
+  await p.locator("#gl-close-justification").fill("401 repris en solde global, sans détail des dettes dans le module fournisseurs ; soldé par le règlement du 10/02/2025.");
   await p.getByRole("dialog").getByRole("button", { name: "Enregistrer" }).click();
   await expect(p.getByRole("dialog")).toHaveCount(0);
   await p.getByRole("button", { name: "Clôturer le grand livre" }).click();
