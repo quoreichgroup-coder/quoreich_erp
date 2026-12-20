@@ -884,10 +884,6 @@ class SchemaMigrationIT {
           "cancel_vat_return", "vat_return_recheck",
           // V369 — concordance des reprises fournisseurs.
           "set_gl_opening_settings", "gl_opening_ap_concordance_for", "gl_opening_ap_concordance", "gl_opening_reference", "reverse_gl_opening_import",
-          // V390 — échéance depuis une date de base (modèle Oracle).
-          "ap_invoice_goods_received_date", "ap_invoice_terms_date", "ap_invoice_lines_terms_date",
-          "ap_invoice_terms_date_on_receipt",
-          "financial_statement_accounts",
           // V393 — reprise des dettes à la date de la reprise des soldes du grand livre.
           "guard_ap_opening_batch_gl_date");
 
@@ -1528,7 +1524,7 @@ class SchemaMigrationIT {
       // V340 — vue du registre transverse des numérotations.
       "numbering_registry",
       "stock_projection_by_warehouse_view", "replenishment_rule_scope_view", "journal_batch_summary", "shipment_tracking_status", "consolidation_stock", "import_file_cost_comparison", "import_file_cost_report", "rfq_comparison", "stock_projection_view", "purchase_order_followup_view",
-      "stock_projection_by_warehouse_view", "replenishment_rule_scope_view", "journal_batch_summary", "company_journals", "gl_journal_source_map", "shipment_tracking_status", "consolidation_stock", "import_file_cost_comparison", "import_file_cost_report", "rfq_comparison", "stock_projection_view", "purchase_order_followup_view",
+      "company_journals", "gl_journal_source_map",
       // V107 — limites et piste d'audit de la trésorerie.
       "treasury_limit_status", "treasury_audit_trail",
       // V223–V224 — vues de lecture à montants filtrés et historique des mouvements.
