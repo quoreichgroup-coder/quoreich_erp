@@ -31,6 +31,13 @@ Balance d'ouverture reprise (fichier CSV, séparateur `;`) :
 | 10/02/2025 | Règlement fournisseur repris | 401 | 521 | 1 500 000 |
 | 20/02/2025 | Vente au comptant | 521 | 701 | 2 000 000 |
 
+Factures et TVA (code `TVA18`, 18 %, créé par l'administrateur ; aucun taux légal n'est pré-rempli) :
+
+| Date | Pièce | Tiers | HT | TVA | TTC |
+|---|---|---|---:|---:|---:|
+| 15/03/2025 | facture client, émise | Client Tutoriel | 1 000 000 | 180 000 | 1 180 000 |
+| 10/04/2025 | facture fournisseur `FF-<horodatage>`, approuvée | Fournisseur Tutoriel | 400 000 | 72 000 | 472 000 |
+
 ## 2. Les étapes
 
 | Étape | Qui | Écran | Ce qui se passe | Résultat attendu |
@@ -40,9 +47,10 @@ Balance d'ouverture reprise (fichier CSV, séparateur `;`) :
 | 3 | Administrateur | Paramètres du grand livre → Comptabilisation, puis Calendrier fiscal | Référentiel SYSCOHADA appliqué ; exercice 2025 créé et ouvert | Douze périodes ouvertes |
 | 4 | Comptable, puis administrateur | Données de base → « Ajouter un compte » ; Paramètres → Reprise des soldes | Comptes 101 et 6222 créés ; reprise préparée par le comptable, validée par l'administrateur | Écriture `AN-20241231` comptabilisée ; avertissement « le 401 repris ne concorde pas avec les dettes fournisseurs reprises (écart 1 500 000) » |
 | 5 | Comptable | Écritures → « Nouvelle écriture » | Trois écritures équilibrées, comptabilisées | Pièces `OD-2025-000001` à `000003` |
-| 6 | Comptable | Transactions → Lettrage, compte 401 | Proposition automatique acceptée | Lettrage complet : 1 500 000 repris contre 1 500 000 réglé |
-| 7 | Administrateur | Contrôle → Anomalies ; Calendrier fiscal ; Contrôle → Clôture | Trois anomalies « saisie et comptabilisée par la même personne » examinées ; janvier : sous-modules clôturés, grand livre refusé (QG046) tant que l'écart du 401 n'est pas justifié, justification enregistrée, grand livre clôturé ; février à décembre clôturés | Douze périodes clôturées, preuve de clôture de janvier enregistrée |
-| 8 | Administrateur | Calendrier fiscal | Aperçu de clôture, clôture de 2025, création et ouverture de 2026, état des à-nouveaux | Résultat 1 700 000 (bénéfice) ; à-nouveaux conformes au tableau ci-dessous |
+| 6 | Administrateur et comptable | `/settings?tab=tax` ; Comptes fournisseurs → Paramètres ; `/customers`, `/suppliers` ; Comptes clients et fournisseurs → Transactions ; Grand livre → Rapports → « Déclaration de TVA » | Code TVA18 créé ; « Bon de commande requis » passé à « Optionnel » (société sans module Achats) ; tiers créés ; facture client émise ; facture fournisseur saisie et soumise par le comptable, approuvée par l'administrateur ; déclaration de mars-avril préparée puis gelée | TVA collectée 180 000, déductible 72 000, due 108 000 ; déclaration gelée, liquidation passée sur 4441 |
+| 7 | Comptable | Transactions → Lettrage, compte 401 | Proposition automatique acceptée | Lettrage complet : 1 500 000 repris contre 1 500 000 réglé |
+| 8 | Administrateur | Contrôle → Anomalies ; Calendrier fiscal ; Contrôle → Clôture | Trois anomalies « saisie et comptabilisée par la même personne » examinées ; janvier : sous-modules clôturés, grand livre refusé (QG046) tant que l'écart du 401 n'est pas justifié, justification enregistrée, grand livre clôturé ; février à décembre clôturés | Douze périodes clôturées, preuve de clôture de janvier enregistrée |
+| 9 | Administrateur | Calendrier fiscal | Aperçu de clôture, clôture de 2025, création et ouverture de 2026, état des à-nouveaux | Résultat 2 300 000 (bénéfice : 2 000 000 + 1 000 000 − 300 000 − 400 000) ; à-nouveaux conformes au tableau ci-dessous |
 
 À-nouveaux attendus au 01/01/2026 (vérifiés par le parcours sur la réponse que reçoit l'écran) :
 
@@ -51,9 +59,12 @@ Balance d'ouverture reprise (fichier CSV, séparateur `;`) :
 | 521 Banques (5 000 000 − 300 000 − 1 500 000 + 2 000 000) | 5 200 000 | |
 | 571 Caisse | 1 500 000 | |
 | 101 Capital social | | 5 000 000 |
-| 131 Résultat net : bénéfice | | 1 700 000 |
-| 401 Fournisseurs | soldé | soldé |
-| **Total** | **6 700 000** | **6 700 000** |
+| 411 Clients (facture du 15/03 non encaissée) | 1 180 000 | |
+| 401 Fournisseurs (reprise soldée ; facture du 10/04 non réglée) | | 472 000 |
+| 4441 État, TVA due (liquidation de mars-avril) | | 108 000 |
+| 4431 / 4452 TVA collectée / déductible | soldé | soldé |
+| 131 Résultat net : bénéfice | | 2 300 000 |
+| **Total** | **7 880 000** | **7 880 000** |
 
 ## 3. Rejouer le tutoriel
 
@@ -89,7 +100,7 @@ docker compose -p qerp-tuto -f infra/compose.dev.yml -f tests/e2e/tutoriel/compo
 
 ## 5. Ce que le tutoriel ne couvre pas encore
 
-- Correspondances de plans, factures clients et fournisseurs, stocks, paie, lots de passage au grand livre,
-  rapprochement bancaire, déclaration de TVA et états financiers : chacun a ses tests d'intégration et ses parcours de
-  module, mais n'est pas encore enchaîné dans ce cas.
+- Correspondances de plans, stocks, paie, lots de passage au grand livre, rapprochement bancaire, encaissements et
+  règlements, états financiers : chacun a ses tests d'intégration et ses parcours de module, mais n'est pas encore
+  enchaîné dans ce cas.
 - Le mode nuage (Supabase) : **non vérifié**, en attente d'un déploiement que seul le propriétaire peut autoriser.

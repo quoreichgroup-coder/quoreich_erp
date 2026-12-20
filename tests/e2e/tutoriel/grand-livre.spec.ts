@@ -1,4 +1,5 @@
-import { test, expect, type Browser, type BrowserContext, type Page } from "@playwright/test";
+import { test, expect, type Browser, type BrowserContext, type Locator, type Page } from "@playwright/test";
+import { champ, ligne } from "../parcours/champs";
 
 /*
  * TUTORIEL DU GRAND LIVRE (WP30), sur site : front → API Java → PostgreSQL local, aucune requête vers Supabase.
@@ -244,7 +245,110 @@ test("5. écritures de l'exercice 2025 saisies par le comptable", async () => {
   expect(incidents).toEqual([]);
 });
 
-test("6. lettrage du 401 : dette reprise soldée par le règlement", async () => {
+/** Ligne 1 d'une facture : libellé, quantité 1, prix HT, code TVA 18 % (codes chargés avec le formulaire). */
+async function ligneTva(d: Locator, libelle: string, ht: string) {
+  await d.getByLabel("Libellé ligne 1").fill(libelle);
+  await d.getByLabel("Quantité ligne 1").fill("1");
+  await d.getByLabel("Prix unitaire ligne 1").fill(ht);
+  const code = d.getByLabel("Code TVA ligne 1");
+  await expect(code.locator("option", { hasText: "TVA18" })).toBeAttached();
+  await code.selectOption(await code.locator("option", { hasText: "TVA18" }).getAttribute("value") ?? "");
+}
+
+const CLIENT = `Client Tutoriel ${RUN}`;
+const FOURNISSEUR = `Fournisseur Tutoriel ${RUN}`;
+const FACTURE_FOURNISSEUR = `FF-${RUN}`;
+
+test("6. TVA : facture client, facture fournisseur approuvée, déclaration de mars-avril gelée", async () => {
+  const info = test.info();
+  const p = admin.page;
+  const c = compta.page;
+
+  // Code TVA de la société (aucun taux légal n'est pré-rempli) : réservé à l'administrateur.
+  await p.goto("/settings?tab=tax");
+  await p.locator("#new-tax-code").fill("TVA18");
+  await p.locator("#new-tax-name").fill("TVA 18 %");
+  await p.locator("#new-tax-rate").fill("18");
+  await p.getByRole("button", { name: "Créer le code" }).click();
+  await expect(p.getByTestId("tax-code-TVA18")).toBeVisible();
+
+  // Société sans module Achats : une facture fournisseur ne cite pas de bon de commande.
+  // Par défaut le bon de commande est obligatoire ; l'administrateur le rend optionnel (Comptes fournisseurs → Paramètres).
+  await p.goto("/payables/settings");
+  await p.waitForLoadState("networkidle");
+  await p.locator("#ap-po-required").selectOption("optional");
+  await p.getByRole("button", { name: "Enregistrer", exact: true }).first().click();
+  await expect(p.locator("[data-sonner-toast]").first()).toBeVisible();
+  await p.reload();
+  await expect(p.locator("#ap-po-required")).toHaveValue("optional");
+
+  // Tiers créés par le comptable.
+  await c.goto("/customers");
+  await c.getByRole("button", { name: /Ajouter un client/i }).click();
+  let d = c.getByRole("dialog");
+  await d.getByPlaceholder("Raison sociale ou nom").fill(CLIENT);
+  await d.getByRole("button", { name: "Créer le client" }).click();
+  await expect(d).toBeHidden();
+  await c.goto("/suppliers");
+  await c.getByRole("button", { name: "Ajouter un fournisseur" }).click();
+  d = c.getByRole("dialog");
+  await d.getByLabel("Nom du fournisseur *").fill(FOURNISSEUR);
+  await d.getByRole("button", { name: "Créer" }).click();
+  await expect(d).toBeHidden();
+
+  // Facture client du 15/03/2025 : 1 000 000 HT + 180 000 TVA, émise à la création.
+  await c.goto("/receivables/transactions");
+  await c.getByRole("button", { name: /Nouvelle facture client/ }).click();
+  d = c.getByRole("dialog");
+  await d.locator("#ar-invoice-field-1").selectOption({ label: CLIENT });
+  await d.locator("#ar-invoice-field-2").fill("2025-03-15");
+  await d.locator("#ar-invoice-field-3").fill("2025-04-14");
+  await ligneTva(d, "Prestation de conseil", "1000000");
+  await expect(d).toContainText("1 180 000");
+  await d.getByRole("button", { name: "Créer" }).click();
+  await expect(d).toBeHidden();
+  await expect(ligne(c, CLIENT)).toContainText("1 180 000");
+
+  // Facture fournisseur du 10/04/2025 : 400 000 HT + 72 000 TVA ; saisie et soumise par le comptable,
+  // approuvée par l'administrateur (jamais par son auteur).
+  await c.goto("/payables/transactions");
+  await c.getByRole("button", { name: "Nouvelle facture fournisseur" }).click();
+  d = c.getByRole("dialog");
+  await d.locator("select").first().selectOption({ label: FOURNISSEUR });
+  await champ(d, "N° Facture").fill(FACTURE_FOURNISSEUR);
+  await champ(d, "Date").fill("2025-04-10");
+  await champ(d, "Échéance").fill("2025-05-10");
+  await ligneTva(d, "Fournitures de bureau", "400000");
+  await d.getByRole("button", { name: "Créer" }).click();
+  await expect(d).toBeHidden();
+  const ff = ligne(c, FACTURE_FOURNISSEUR);
+  await expect(ff).toContainText("Brouillon");
+  await ff.getByRole("button", { name: "Soumettre" }).click();
+  await expect(ff).toContainText("Soumise");
+  await expect(ff.getByTestId("ap-approval-level")).toContainText("vous êtes l'auteur");
+  await p.goto("/payables/transactions");
+  const aApprouver = ligne(p, FACTURE_FOURNISSEUR);
+  await aApprouver.getByRole("button", { name: "Approuver" }).click();
+  await expect(aApprouver).toContainText("Approuvée");
+  await info.attach("étape 6 — facture fournisseur approuvée", { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
+
+  // Déclaration de TVA de mars-avril : collectée 180 000, déductible 72 000, due 108 000 ; gelée, liquidation passée (4441).
+  await p.goto("/journal/reporting");
+  await p.getByRole("tab", { name: "Déclaration de TVA" }).click();
+  await p.locator("#vat-from").fill("2025-03-01");
+  await p.locator("#vat-to").fill("2025-04-30");
+  await expect(p.getByTestId("vat-tva_collectee")).toContainText("180 000");
+  await expect(p.getByTestId("vat-tva_deductible")).toContainText("72 000");
+  await expect(p.getByTestId("vat-tva_due")).toContainText("108 000");
+  await expect(p.getByTestId("vat-concordance")).toBeVisible();
+  await info.attach("étape 6 — déclaration de TVA préparée", { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
+  await p.getByTestId("btn-freeze-vat").click();
+  await expect(p.getByTestId("vat-returns")).toContainText("108 000");
+  await info.attach("étape 6 — déclaration gelée", { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
+  expect(incidents).toEqual([]);
+});
+
+test("7. lettrage du 401 : dette reprise soldée par le règlement", async () => {
   const info = test.info();
   const c = compta.page;
   await c.goto("/journal/transactions?tab=lettering");
@@ -254,11 +358,11 @@ test("6. lettrage du 401 : dette reprise soldée par le règlement", async () =>
   await expect(c.getByTestId("lettering-proposals")).toContainText("1 500 000");
   await c.getByTestId("lettering-accept-all").click();
   await expect(c.getByTestId("lettering-history")).toContainText("Complet");
-  await info.attach("étape 6 — lettrage 401", { body: await c.screenshot({ fullPage: true }), contentType: "image/png" });
+  await info.attach("étape 7 — lettrage 401", { body: await c.screenshot({ fullPage: true }), contentType: "image/png" });
   expect(incidents).toEqual([]);
 });
 
-test("7. clôture des douze mois de 2025 : cockpit, justification, puis clôture de chaque période", async () => {
+test("8. clôture des douze mois de 2025 : cockpit, justification, puis clôture de chaque période", async () => {
   const info = test.info();
   const p = admin.page;
   // Contrôle → Anomalies : les écritures manuelles saisies et comptabilisées par la même personne
@@ -267,7 +371,7 @@ test("7. clôture des douze mois de 2025 : cockpit, justification, puis clôture
   await p.locator("#ctl-from").fill("2025-01-01");
   await p.locator("#ctl-to").fill("2025-12-31");
   await expect(p.getByTestId("gl-finding")).toHaveCount(3);
-  await info.attach("étape 7 — anomalies à examiner", { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
+  await info.attach("étape 8 — anomalies à examiner", { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
   for (let i = 0; i < 3; i++) {
     await p.getByTestId("gl-finding").getByRole("button", { name: "Examiner", exact: true }).first().click();
     await p.locator("#review-comment").fill("Pièce justificative vérifiée par l'administrateur.");
@@ -285,14 +389,14 @@ test("7. clôture des douze mois de 2025 : cockpit, justification, puis clôture
   await p.goto("/journal/control?tab=close");
   await p.locator("#gl-close-period").fill("2025-01");
   await expect(p.getByTestId("gl-close-check-SUBLEDGERS")).toContainText(/Modules auxiliaires/);
-  await info.attach("étape 7 — cockpit de janvier avant justification", { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
+  await info.attach("étape 8 — cockpit de janvier avant justification", { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
   await p.getByRole("button", { name: "Justifier les exceptions" }).click();
   await p.locator("#gl-close-justification").fill("401 repris en solde global, sans détail des dettes dans le module fournisseurs ; soldé par le règlement du 10/02/2025.");
   await p.getByRole("dialog").getByRole("button", { name: "Enregistrer" }).click();
   await expect(p.getByRole("dialog")).toHaveCount(0);
   await p.getByRole("button", { name: "Clôturer le grand livre" }).click();
   await expect(p.getByText("Grand livre clôturé pour cette période")).toBeVisible({ timeout: 60_000 });
-  await info.attach("étape 7 — janvier clôturé, preuve enregistrée", { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
+  await info.attach("étape 8 — janvier clôturé, preuve enregistrée", { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
 
   // Février à décembre : une action par période.
   await p.goto("/journal/settings?tab=fiscal");
@@ -301,22 +405,22 @@ test("7. clôture des douze mois de 2025 : cockpit, justification, puis clôture
     await bouton.click();
     await expect(bouton).toHaveCount(0, { timeout: 60_000 });
   }
-  await info.attach("étape 7 — périodes 2025 clôturées", { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
+  await info.attach("étape 8 — périodes 2025 clôturées", { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
   expect(incidents).toEqual([]);
 });
 
-test("8. clôture de l'exercice 2025, exercice 2026 et état des à-nouveaux", async () => {
+test("9. clôture de l'exercice 2025, exercice 2026 et état des à-nouveaux", async () => {
   const info = test.info();
   const p = admin.page;
   await p.goto("/journal/settings?tab=fiscal");
   const annee = p.locator("[data-testid^=fiscal-year-]").filter({ hasText: "2025" }).first();
   await annee.locator("[data-testid^=fiscal-preview-]").first().click();
-  // Produits 2 000 000 − charges 300 000 = résultat 1 700 000 (bénéfice).
-  await expect(p.locator("[data-testid^=fiscal-preview-result-]").first()).toContainText("1 700 000");
-  await info.attach("étape 8 — aperçu de clôture", { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
+  // Produits 2 000 000 + 1 000 000 − charges 300 000 − 400 000 = résultat 2 300 000 (bénéfice).
+  await expect(p.locator("[data-testid^=fiscal-preview-result-]").first()).toContainText("2 300 000");
+  await info.attach("étape 9 — aperçu de clôture", { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
   await p.locator("[data-testid^=fiscal-close-confirm-]").first().click();
   await p.getByRole("alertdialog").getByRole("button", { name: "Confirmer" }).click();
-  await expect(p.locator("[data-testid^=fiscal-result-]").first()).toContainText("1 700 000", { timeout: 60_000 });
+  await expect(p.locator("[data-testid^=fiscal-result-]").first()).toContainText("2 300 000", { timeout: 60_000 });
 
   // Exercice suivant : 12 mois à la suite, ouvert ; à-nouveaux = soldes de bilan reportés d'eux-mêmes (pas d'écriture AN).
   await p.getByTestId("fiscal-create-year").click();
@@ -334,10 +438,14 @@ test("8. clôture de l'exercice 2025, exercice 2026 et état des à-nouveaux", a
   expect(solde("521")).toBe(5_200_000);
   expect(solde("571")).toBe(1_500_000);
   expect(solde("101")).toBe(-5_000_000);
-  expect(solde("401")).toBe(0);
-  expect(solde("131")).toBe(-1_700_000);
-  expect(anouveaux.reduce((t, r) => t + Number(r.debit), 0)).toBe(6_700_000);
-  expect(anouveaux.reduce((t, r) => t + Number(r.credit), 0)).toBe(6_700_000);
-  await info.attach("étape 8 — exercice 2026 et à-nouveaux", { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
+  expect(solde("411")).toBe(1_180_000);
+  expect(solde("401")).toBe(-472_000);
+  expect(solde("4431")).toBe(0);
+  expect(solde("4452")).toBe(0);
+  expect(solde("4441")).toBe(-108_000);
+  expect(solde("131")).toBe(-2_300_000);
+  expect(anouveaux.reduce((t, r) => t + Number(r.debit), 0)).toBe(7_880_000);
+  expect(anouveaux.reduce((t, r) => t + Number(r.credit), 0)).toBe(7_880_000);
+  await info.attach("étape 9 — exercice 2026 et à-nouveaux", { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
   expect(incidents).toEqual([]);
 });
