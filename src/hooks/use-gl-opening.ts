@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useTenantId } from "@/hooks/use-tenant";
 import { apiGet, apiPost, apiPut, isApiEnabled } from "@/api/client";
 import type { OpeningRow } from "@/lib/gl-opening";
+import { formatNumber } from "@/lib/locale-format";
 
 /*
  * V362 — reprise des soldes d'ouverture. Préparer (accounting.import) ne comptabilise rien ;
@@ -87,8 +88,14 @@ export function useDecideGlOpening() {
       if (error) throw error;
       return data;
     },
-    onSuccess: (_d, v) => {
+    onSuccess: (d: any, v) => {
       refresh(qc);
+      // V369 : en mode avertissement, la validation passe mais signale l'écart avec les dettes fournisseurs reprises.
+      const c = d?.ap_concordance as ApConcordance | undefined;
+      if (v.action === "validate" && c && !c.concordant) {
+        toast.warning(`Soldes d'ouverture comptabilisés, mais le 401 repris ne concorde pas avec les dettes fournisseurs reprises (écart ${formatNumber(Number(c.gap) || 0)})`);
+        return;
+      }
       toast.success(v.action === "validate" ? "Soldes d'ouverture comptabilisés" : "Reprise annulée");
     },
     onError: (e: any) => toast.error(e.message),
@@ -99,7 +106,7 @@ export function useDecideGlOpening() {
 export type ApConcordanceMode = "off" | "warn" | "block";
 export interface ApConcordance {
   balance_date: string; mode: ApConcordanceMode; tolerance: number; gl_total: number; ap_total: number; gap: number; concordant: boolean;
-  accounts: { account_id: string; code: string; name: string; gl: number; ap: number; invoices: number; gap: number }[];
+  accounts: { account_id: string | null; code: string; name: string; gl: number; ap: number; invoices: number; gap: number }[];
   other_dates: { batch_number: string; cutoff_date: string; total: number }[];
 }
 

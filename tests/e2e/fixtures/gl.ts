@@ -61,6 +61,8 @@ export const rows: Record<string, unknown> = {
   fiscal_years: [{ id: "fy1", code: "2026", start_date: "2026-01-01", end_date: "2026-12-31", status: "open", result_amount: null }],
 };
 export const rpcs: Record<string, unknown> = {
+  validate_gl_opening_import: { id: "oi-1", status: "validated", balance_date: "2025-12-31",
+    ap_concordance: { balance_date: "2025-12-31", mode: "warn", concordant: false, gap: 100_000, gl_total: 600_000, ap_total: 500_000, accounts: [], other_dates: [] } },
   gl_opening_ap_concordance: {
     balance_date: "2025-12-31", mode: "warn", tolerance: 0, gl_total: 600_000, ap_total: 500_000, gap: 100_000, concordant: false,
     accounts: [{ account_id: "a401", code: "401100", name: "Fournisseurs", gl: 600_000, ap: 500_000, invoices: 4, gap: 100_000 }],
@@ -108,7 +110,7 @@ export const rpcs: Record<string, unknown> = {
 };
 
 export async function seedGl(page: Page) {
-  const access = { roles: ["admin"], permissions: [...ALL_PERMISSIONS, "accounting.chart", "accounting.chart_admin", "accounting.controls", "accounting.annex", "accounting.vat", "accounting.import", "accounting.export", "periods.close", "periods.reopen"] };
+  const access = { roles: ["admin"], permissions: [...ALL_PERMISSIONS, "accounting.chart", "accounting.chart_admin", "accounting.controls", "accounting.annex", "accounting.vat", "accounting.import", "accounting.import_validate", "accounting.export", "periods.close", "periods.reopen"] };
   await page.route("**/rest/v1/rpc/my_access", route => route.fulfill({ json: access }));
   for (const [fn, json] of Object.entries(rpcs)) await page.route(`**/rest/v1/rpc/${fn}*`, route => route.fulfill({ json }));
   for (const [table, json] of Object.entries(rows)) {

@@ -9,7 +9,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useAuth } from "@/contexts/AuthContext";
 import { useMyAccess } from "@/hooks/use-my-access";
 import { useGLAccounts } from "@/hooks/use-journal-data";
-import { useDecideGlOpening, useGlOpeningImports, useGlOpeningRows, usePrepareGlOpening, type GlOpeningImport } from "@/hooks/use-gl-opening";
+import { useDecideGlOpening, useGlOpeningApConcordance, useGlOpeningImports, useGlOpeningRows, usePrepareGlOpening, type GlOpeningImport } from "@/hooks/use-gl-opening";
 import { detectOpeningColumns, missingOpeningColumns, openingRowsFromFile, openingTemplateRows, type OpeningRow } from "@/lib/gl-opening";
 import { GlOpeningConcordance } from "@/components/GlOpeningConcordance";
 import { readTableFile, TABLE_FILE_ACCEPT } from "@/lib/table-file";
@@ -43,6 +43,10 @@ export function GlOpeningImport() {
   const [selected, setSelected] = useState<string | null>(null);
   const current = runs.find((r) => r.id === selected) ?? runs.find((r) => r.status === "prepared") ?? null;
   const { data: lines = [] } = useGlOpeningRows(current?.id ?? null);
+  // V369 : la concordance suit la reprise affichée, sinon la dernière validée (une reprise des dettes faite après reste signalée).
+  const concordRun = current ?? runs.find((r) => r.status === "validated") ?? null;
+  const concordImport = concordRun?.status === "prepared" ? concordRun.id : null;
+  const { data: concordance } = useGlOpeningApConcordance(concordRun?.balance_date ?? null, concordImport);
 
   async function read(file: File) {
     setFileError(null); setRows([]); setFileName(file.name);
@@ -114,6 +118,7 @@ export function GlOpeningImport() {
                 <TableBody>
                   {runs.map((r) => {
                     const own = r.created_by === user?.id;
+                    const blocked = r.id === concordImport && concordance?.mode === "block" && !concordance.concordant;
                     return (
                       <TableRow key={r.id} data-testid="opening-run" className={r.id === current?.id ? "bg-muted/50" : undefined} onClick={() => setSelected(r.id)}>
                         <TableCell>{dateFr(r.balance_date)}</TableCell>
@@ -124,7 +129,8 @@ export function GlOpeningImport() {
                         <TableCell className="text-xs">{r.status === "prepared" ? (r.blocking ?? tr("gl:opening_import.prete_a_valider")) : ""}</TableCell>
                         <TableCell className="flex justify-end gap-1">
                           {r.status === "prepared" && canValidate && !r.blocking && (
-                            <Button size="sm" data-testid="opening-validate" disabled={own || decide.isPending} title={own ? tr("gl:opening_import.une_autre_personne_valide_la_reprise") : undefined}
+                            <Button size="sm" data-testid="opening-validate" disabled={own || blocked || decide.isPending}
+                              title={own ? tr("gl:opening_import.une_autre_personne_valide_la_reprise") : blocked ? tr("gl:opening_concordance.validation_bloquee") : undefined}
                               onClick={(e) => { e.stopPropagation(); decide.mutate({ id: r.id, action: "validate" }); }}>
                               <Check className="mr-1 h-4 w-4" />{tr("gl:opening_import.valider")}
                             </Button>
@@ -161,7 +167,7 @@ export function GlOpeningImport() {
           )}
         </CardContent>
       </Card>
-      <GlOpeningConcordance balanceDate={current?.balance_date ?? null} importId={current?.status === "prepared" ? current.id : null} />
+      <GlOpeningConcordance balanceDate={concordRun?.balance_date ?? null} importId={concordImport} />
     </div>
   );
 }

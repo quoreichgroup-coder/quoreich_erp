@@ -1221,6 +1221,7 @@
       "warn": "Warn (default)",
       "block": "Block validation",
       "off": "Off"
-    }
+    },
+    "validation_bloquee": "Validation blocked: the payables balance does not match the supplier invoices taken over"
   }
 }

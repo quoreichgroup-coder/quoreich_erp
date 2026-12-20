@@ -59,7 +59,7 @@ export function GlOpeningConcordance({ balanceDate, importId }: { balanceDate: s
                   <TableRow><TableCell colSpan={4} className="text-center text-muted-foreground">{tr("gl:opening_concordance.rien_a_comparer")}</TableCell></TableRow>
                 )}
                 {c.accounts.map((a) => (
-                  <TableRow key={a.account_id}>
+                  <TableRow key={a.account_id ?? "sans-compte"}>
                     <TableCell>{a.code} {a.name}</TableCell>
                     <TableCell className="text-right tabular-nums">{fmt(a.gl)}</TableCell>
                     <TableCell className="text-right tabular-nums">{fmt(a.ap)} <span className="text-xs text-muted-foreground">({a.invoices})</span></TableCell>

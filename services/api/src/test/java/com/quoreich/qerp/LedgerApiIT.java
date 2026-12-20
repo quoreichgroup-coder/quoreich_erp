@@ -278,4 +278,22 @@ class LedgerApiIT {
     assertThat(envoyer("/api/v1/gl/vat-returns/" + id + "/cancel", "{\"reason\":\"Essai terminé\"}", 200).get("status").asString()).isEqualTo("cancelled");
     assertThat(envoyer("/api/v1/gl/vat-returns", "{\"from\":\"2024-02-28\",\"to\":\"2024-02-01\"}", 422).get("code").asString()).isEqualTo("QG049");
   }
+
+  @Test
+  @DisplayName("V369 : concordance des reprises par l'API (lecture avec et sans reprise préparée, paramètre, refus)")
+  void concordanceDesReprises() throws Exception {
+    mvc.perform(get("/api/v1/gl/opening-ap-concordance?date=2023-12-31").with(as(ADMIN)))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.mode").value("warn")).andExpect(jsonPath("$.accounts").isArray())
+        .andExpect(jsonPath("$.concordant").value(true));
+    mvc.perform(get("/api/v1/gl/opening-ap-concordance?date=2023-12-31&importId=" + java.util.UUID.randomUUID()).with(as(ADMIN)))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.gl_total").value(0));
+    mvc.perform(MockMvcRequestBuilders.put("/api/v1/gl/opening-settings").with(as(ADMIN)).contentType(MediaType.APPLICATION_JSON)
+        .content("{\"ap_concordance\":\"block\"}")).andExpect(status().is2xxSuccessful());
+    mvc.perform(get("/api/v1/gl/opening-settings").with(as(ADMIN))).andExpect(status().isOk()).andExpect(jsonPath("$[0].ap_concordance").value("block"));
+    String refus = mvc.perform(MockMvcRequestBuilders.put("/api/v1/gl/opening-settings").with(as(ADMIN)).contentType(MediaType.APPLICATION_JSON)
+        .content("{\"ap_concordance\":\"peut-etre\"}")).andExpect(status().is(422)).andReturn().getResponse().getContentAsString();
+    assertThat(json.readTree(refus).get("code").asString()).isEqualTo("QG044");
+    mvc.perform(MockMvcRequestBuilders.put("/api/v1/gl/opening-settings").with(as(ADMIN)).contentType(MediaType.APPLICATION_JSON)
+        .content("{\"ap_concordance\":\"warn\"}")).andExpect(status().is2xxSuccessful());
+  }
 }

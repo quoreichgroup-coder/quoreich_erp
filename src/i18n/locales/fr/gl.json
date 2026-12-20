@@ -1221,6 +1221,7 @@
       "warn": "Avertir (défaut)",
       "block": "Bloquer la validation",
       "off": "Désactivé"
-    }
+    },
+    "validation_bloquee": "Validation bloquée : le 401 repris ne concorde pas avec les dettes fournisseurs reprises"
   }
 }

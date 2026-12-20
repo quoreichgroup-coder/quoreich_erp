@@ -6,7 +6,8 @@
 -- concordance (SAP : rapprochement des reprises de comptes collectifs avec les postes ouverts repris ; Sage 300 :
 -- « opening balances » du sous-journal égaux au compte de contrôle) : pour chaque compte fournisseurs (rôle
 -- AP_PAYABLE de la société et des jeux de comptes), solde repris au grand livre (crédit − débit) = total des factures
--- fournisseurs reprises à la même date ; un lot de reprise daté autrement est signalé.
+-- fournisseurs reprises à la même date ; un lot de reprise daté autrement est signalé. La date des soldes est la veille
+-- de l'exercice (V362) ; un lot de dettes daté du premier jour de l'exercice désigne la même ouverture et compte aussi.
 -- Paramètre `gl_opening_settings.ap_concordance` : off / warn (défaut) / block, droit accounting.controls.
 -- Au moment de valider la reprise des soldes : « block » refuse si la concordance échoue, « warn » la renvoie avec le
 -- résultat. Lecture `gl_opening_ap_concordance(date)` pour l'écran du grand livre et pour celui de la reprise des dettes.
@@ -52,14 +53,18 @@ REVOKE EXECUTE ON FUNCTION public.set_gl_opening_settings(text) FROM PUBLIC, ano
 GRANT EXECUTE ON FUNCTION public.set_gl_opening_settings(text) TO authenticated;
 
 -- ─── Calcul (interne) ───
--- Grand livre : l'écriture de reprise comptabilisée à cette date, sinon les lignes de la reprise préparée `_import`.
--- Achats : factures reprises (lots « imported ») à cette date, au compte fournisseurs de leur jeu de comptes.
+-- Grand livre : l'écriture de reprise comptabilisée à cette date ; à défaut seulement, les lignes de la reprise
+-- préparée `_import` (une reprise préparée restée en attente ne s'ajoute jamais à l'écriture comptabilisée).
+-- Achats : factures reprises (lots « imported ») à cette date ou au lendemain, au compte fournisseurs de leur jeu de
+-- comptes ; un fournisseur sans compte actif donne une ligne sans compte, toujours en écart.
 CREATE FUNCTION public.gl_opening_ap_concordance_for(_tenant uuid, _date date, _import uuid DEFAULT NULL) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public AS $$
 DECLARE
   _mode text := coalesce((SELECT ap_concordance FROM public.gl_opening_settings WHERE tenant_id = _tenant), 'warn');
   _tol numeric := coalesce((SELECT subledger_tolerance FROM public.gl_control_settings WHERE tenant_id = _tenant), 0);
   _accounts jsonb; _others jsonb; _gl numeric; _ap numeric; _bad integer;
+  _posted boolean := EXISTS (SELECT 1 FROM public.journal_entries
+                              WHERE tenant_id = _tenant AND source = 'opening_balance' AND status = 'posted' AND entry_date = _date);
 BEGIN
   WITH payables AS (
     SELECT gl_account_id AS id FROM public.tenant_posting_accounts WHERE tenant_id = _tenant AND role_code = 'AP_PAYABLE'
@@ -73,14 +78,14 @@ BEGIN
     UNION ALL
     SELECT r.account_id, sum(r.credit - r.debit)
       FROM public.gl_opening_import_rows r JOIN public.gl_opening_imports i ON i.id = r.import_id
-     WHERE _import IS NOT NULL AND i.id = _import AND i.tenant_id = _tenant AND i.status = 'prepared' AND i.balance_date = _date
+     WHERE NOT _posted AND _import IS NOT NULL AND i.id = _import AND i.tenant_id = _tenant AND i.status = 'prepared' AND i.balance_date = _date
        AND r.status = 'ok' AND r.account_id IN (SELECT id FROM payables)
      GROUP BY r.account_id
   ), ap AS (
     SELECT public.posting_account_for(_tenant, 'AP_PAYABLE', public.supplier_account_set(i.supplier_id)) AS account_id,
            sum(i.total) AS amount, count(*) AS invoices
       FROM public.ap_invoices i JOIN public.ap_opening_batches b ON b.id = i.opening_batch_id
-     WHERE i.tenant_id = _tenant AND b.tenant_id = _tenant AND b.status = 'imported' AND b.cutoff_date = _date
+     WHERE i.tenant_id = _tenant AND b.tenant_id = _tenant AND b.status = 'imported' AND b.cutoff_date IN (_date, _date + 1)
        AND i.status <> 'cancelled'
      GROUP BY 1
   ), joined AS (
@@ -89,17 +94,19 @@ BEGIN
       FROM (SELECT account_id, sum(amount) AS amount FROM gl GROUP BY account_id) g
       FULL JOIN ap a ON a.account_id = g.account_id
   )
-  SELECT coalesce(jsonb_agg(jsonb_build_object('account_id', j.account_id, 'code', ga.code, 'name', ga.name,
-           'gl', j.gl, 'ap', j.ap, 'invoices', j.invoices, 'gap', j.gl - j.ap) ORDER BY ga.code), '[]'::jsonb),
-         coalesce(sum(j.gl), 0), coalesce(sum(j.ap), 0), count(*) FILTER (WHERE abs(j.gl - j.ap) > _tol)
+  SELECT coalesce(jsonb_agg(jsonb_build_object('account_id', j.account_id, 'code', coalesce(ga.code, '—'),
+           'name', coalesce(ga.name, 'Compte fournisseurs non paramétré (jeu de comptes ou rôle AP_PAYABLE)'),
+           'gl', j.gl, 'ap', j.ap, 'invoices', j.invoices, 'gap', j.gl - j.ap) ORDER BY ga.code NULLS FIRST), '[]'::jsonb),
+         coalesce(sum(j.gl), 0), coalesce(sum(j.ap), 0),
+         count(*) FILTER (WHERE abs(j.gl - j.ap) > _tol OR j.account_id IS NULL)
     INTO _accounts, _gl, _ap, _bad
     FROM joined j LEFT JOIN public.gl_accounts ga ON ga.id = j.account_id;
 
-  -- Lots de reprise des dettes datés autrement que les soldes d'ouverture : à corriger d'un côté ou de l'autre.
+  -- Lots de reprise des dettes datés ni à la date des soldes ni au lendemain : à corriger d'un côté ou de l'autre.
   SELECT coalesce(jsonb_agg(jsonb_build_object('batch_number', b.batch_number, 'cutoff_date', b.cutoff_date,
            'total', b.total_amount) ORDER BY b.cutoff_date, b.batch_number), '[]'::jsonb)
     INTO _others
-    FROM public.ap_opening_batches b WHERE b.tenant_id = _tenant AND b.status = 'imported' AND b.cutoff_date <> _date;
+    FROM public.ap_opening_batches b WHERE b.tenant_id = _tenant AND b.status = 'imported' AND b.cutoff_date NOT IN (_date, _date + 1);
 
   RETURN jsonb_build_object('balance_date', _date, 'mode', _mode, 'tolerance', _tol, 'accounts', _accounts,
     'gl_total', _gl, 'ap_total', _ap, 'gap', _gl - _ap, 'other_dates', _others,

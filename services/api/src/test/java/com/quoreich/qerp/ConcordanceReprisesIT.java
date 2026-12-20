@@ -43,7 +43,7 @@ class ConcordanceReprisesIT {
         + "INSERT INTO suppliers(tenant_id, name) VALUES ('" + A + "', 'Fournisseur Reprise C1');"
         + "SET LOCAL ROLE authenticated;"
         + "SELECT open_fiscal_year(create_fiscal_year('2042-01-01','2042-12-31'));"
-        + "DO $test$ DECLARE run uuid; r jsonb; BEGIN " + body + " END $test$; ROLLBACK;");
+        + "DO $test$ DECLARE run uuid; run2 uuid; r jsonb; BEGIN " + body + " END $test$; ROLLBACK;");
   }
 
   private static String dette(String number, int amount) {
@@ -100,5 +100,18 @@ class ConcordanceReprisesIT {
         + "PERFORM pg_temp.as_user('" + VALIDATOR + "');"
         + "r:=validate_gl_opening_import(run);"
         + "IF r->>'status'<>'validated' OR r ? 'ap_concordance' THEN RAISE EXCEPTION 'off %', r; END IF;");
+  }
+
+  /** Lot daté du premier jour de l'exercice = même ouverture ; une reprise préparée restée en attente ne double pas le GL. */
+  @Test void lendemainAdmisEtRepriseEnAttenteNonComptee() {
+    scenario("PERFORM pg_temp.dettes('2042-01-01', jsonb_build_array(" + dette("FR-C1-4", 600) + "));"
+        + "r:=prepare_gl_opening_import('2041-12-31','balance.csv'," + BALANCE + "); run:=(r->>'id')::uuid;"
+        + "r:=prepare_gl_opening_import('2041-12-31','balance-bis.csv'," + BALANCE + "); run2:=(r->>'id')::uuid;"
+        + "r:=gl_opening_ap_concordance('2041-12-31', run);"
+        + "IF NOT (r->>'concordant')::boolean OR jsonb_array_length(r->'other_dates')<>0 THEN RAISE EXCEPTION 'next day %', r; END IF;"
+        + "PERFORM pg_temp.as_user('" + VALIDATOR + "');"
+        + "PERFORM validate_gl_opening_import(run);"
+        + "r:=gl_opening_ap_concordance('2041-12-31', run2);"
+        + "IF (r->>'gl_total')::numeric<>600 OR NOT (r->>'concordant')::boolean THEN RAISE EXCEPTION 'doubled %', r; END IF;");
   }
 }
