@@ -452,6 +452,38 @@ test("8. trésorerie : compte bancaire, encaissement, règlement, relevé de mai
   expect(incidents).toEqual([]);
 });
 
+const ARTICLE = `Marchandise ${RUN}`;
+
+test("9. stock : article, entrée en stock au 30/06/2025 (inventaire permanent)", async () => {
+  const info = test.info();
+  const p = admin.page;
+  // Une société neuve a déjà une unité (UNIT) et un dépôt principal (MAIN) ; le code article vient de la série.
+  await p.goto("/inventory/master-data");
+  await p.getByRole("button", { name: "Nouvel article" }).click();
+  const a = p.getByRole("dialog", { name: "Nouvel article" });
+  await a.locator("#catalogue-item-name").fill(ARTICLE);
+  await expect.poll(async () => a.locator("#catalogue-item-unit_id option").count()).toBeGreaterThan(1);
+  const unites = await a.locator("#catalogue-item-unit_id option").evaluateAll((o) => o.map((x) => (x as HTMLOptionElement).value).filter(Boolean));
+  await a.locator("#catalogue-item-unit_id").selectOption(unites[0]);
+  await a.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(a).toHaveCount(0, { timeout: 60_000 });
+
+  // Entrée de 100 pièces à 1 000 : inventaire permanent, écriture DR 311 / CR 6031 (100 000).
+  await p.goto("/inventory/transactions");
+  await p.getByRole("button", { name: "Ajustement de stock" }).click();
+  const adj = p.getByRole("dialog");
+  await adj.getByLabel("Article").selectOption({ label: await adj.getByLabel("Article").locator("option", { hasText: ARTICLE }).innerText() });
+  await adj.getByLabel("Dépôt").selectOption({ label: "MAIN — Entrepôt principal" });
+  await adj.locator("#adj-date").fill("2025-06-30");
+  await adj.getByLabel("Quantité (±)").fill("100");
+  await adj.getByLabel("Coût unitaire (excédent)").fill("1000");
+  await adj.getByLabel(/^Motif/).fill("Stock trouvé à l'inventaire du 30/06/2025");
+  await adj.getByRole("button", { name: "Enregistrer l'ajustement" }).click();
+  await expect(adj).toHaveCount(0, { timeout: 60_000 });
+  await info.attach("étape 9 — entrée en stock", { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
+  expect(incidents).toEqual([]);
+});
+
 const JUSTIFICATIONS: Record<string, string> = {
   "2025-01": "401 repris en solde global, sans détail des dettes dans le module fournisseurs ; soldé par le règlement du 10/02/2025.",
 };
@@ -481,7 +513,7 @@ async function cloturerMois(p: Page, periode: string, justification: string, cap
   if (captures) await info.attach(`${periode} clôturé, preuve enregistrée`, { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
 }
 
-test("9. clôture des douze mois de 2025 : cockpit, justification, puis clôture de chaque période", async () => {
+test("10. clôture des douze mois de 2025 : cockpit, justification, puis clôture de chaque période", async () => {
   const info = test.info();
   const p = admin.page;
   // Contrôle → Anomalies : les écritures manuelles saisies et comptabilisées par la même personne
@@ -490,7 +522,7 @@ test("9. clôture des douze mois de 2025 : cockpit, justification, puis clôture
   await p.locator("#ctl-from").fill("2025-01-01");
   await p.locator("#ctl-to").fill("2025-12-31");
   await expect(p.getByTestId("gl-finding")).toHaveCount(3);
-  await info.attach("étape 9 — anomalies à examiner", { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
+  await info.attach("étape 10 — anomalies à examiner", { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
   for (let i = 0; i < 3; i++) {
     await p.getByTestId("gl-finding").getByRole("button", { name: "Examiner", exact: true }).first().click();
     await p.locator("#review-comment").fill("Pièce justificative vérifiée par l'administrateur.");
@@ -506,22 +538,22 @@ test("9. clôture des douze mois de 2025 : cockpit, justification, puis clôture
     const periode = `2025-${String(m).padStart(2, "0")}`;
     await cloturerMois(p, periode, JUSTIFICATIONS[periode] ?? "Écarts examinés : sans incidence sur la période.", m === 1);
   }
-  await info.attach("étape 9 — périodes 2025 clôturées", { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
+  await info.attach("étape 10 — périodes 2025 clôturées", { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
   expect(incidents).toEqual([]);
 });
 
-test("10. clôture de l'exercice 2025, exercice 2026 et état des à-nouveaux", async () => {
+test("11. clôture de l'exercice 2025, exercice 2026 et état des à-nouveaux", async () => {
   const info = test.info();
   const p = admin.page;
   await p.goto("/journal/settings?tab=fiscal");
   const annee = p.locator("[data-testid^=fiscal-year-]").filter({ hasText: "2025" }).first();
   await annee.locator("[data-testid^=fiscal-preview-]").first().click();
-  // Produits 2 000 000 + 1 000 000 − charges 300 000 − 400 000 − 5 000 = résultat 2 295 000 (bénéfice).
-  await expect(p.locator("[data-testid^=fiscal-preview-result-]").first()).toContainText("2 295 000");
-  await info.attach("étape 10 — aperçu de clôture", { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
+  // Produits 2 000 000 + 1 000 000 − charges 300 000 − 400 000 − 5 000 + variation de stock 100 000 = résultat 2 395 000.
+  await expect(p.locator("[data-testid^=fiscal-preview-result-]").first()).toContainText("2 395 000");
+  await info.attach("étape 11 — aperçu de clôture", { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
   await p.locator("[data-testid^=fiscal-close-confirm-]").first().click();
   await p.getByRole("alertdialog").getByRole("button", { name: "Confirmer" }).click();
-  await expect(p.locator("[data-testid^=fiscal-result-]").first()).toContainText("2 295 000", { timeout: 60_000 });
+  await expect(p.locator("[data-testid^=fiscal-result-]").first()).toContainText("2 395 000", { timeout: 60_000 });
 
   // Exercice suivant : 12 mois à la suite, ouvert ; à-nouveaux = soldes de bilan reportés d'eux-mêmes (pas d'écriture AN).
   await p.getByTestId("fiscal-create-year").click();
@@ -544,10 +576,11 @@ test("10. clôture de l'exercice 2025, exercice 2026 et état des à-nouveaux", 
   expect(solde("4431")).toBe(0);
   expect(solde("4452")).toBe(0);
   expect(solde("4441")).toBe(-108_000);
-  expect(solde("131")).toBe(-2_295_000);
-  expect(anouveaux.reduce((t, r) => t + Number(r.debit), 0)).toBe(7_403_000);
-  expect(anouveaux.reduce((t, r) => t + Number(r.credit), 0)).toBe(7_403_000);
-  await info.attach("étape 10 — exercice 2026 et à-nouveaux", { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
+  expect(solde("131")).toBe(-2_395_000);
+  expect(solde("311")).toBe(100_000);
+  expect(anouveaux.reduce((t, r) => t + Number(r.debit), 0)).toBe(7_503_000);
+  expect(anouveaux.reduce((t, r) => t + Number(r.credit), 0)).toBe(7_503_000);
+  await info.attach("étape 11 — exercice 2026 et à-nouveaux", { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
   expect(incidents).toEqual([]);
 });
 
@@ -558,29 +591,29 @@ async function rubrique(p: Page, code: string): Promise<string> {
   return (await ligneEtat.locator("td").nth(2).innerText()).replace(/\s/g, " ");
 }
 
-test("11. états financiers SYSCOHADA de 2025 : compte de résultat, bilan, tableau des flux", async () => {
+test("12. états financiers SYSCOHADA de 2025 : compte de résultat, bilan, tableau des flux", async () => {
   const info = test.info();
   const p = admin.page;
   await p.goto("/journal/reporting");
   await p.getByRole("tab", { name: /États SYSCOHADA/ }).click();
 
-  // Compte de résultat 2025 : chiffre d'affaires 3 000 000 (701), résultat net 2 295 000 — la clôture de l'exercice
+  // Compte de résultat 2025 : chiffre d'affaires 3 000 000 (701), résultat net 2 395 000 — la clôture de l'exercice
   // (écriture de résultat) n'efface pas le compte de résultat de l'exercice clos.
   await p.locator("#fs-layout").selectOption("CR_SYSCOHADA");
   await p.locator("#fs-from").fill("2025-01-01");
   await p.locator("#fs-to").fill("2025-12-31");
   await expect.poll(() => rubrique(p, "XB")).toContain("3 000 000");
-  expect(await rubrique(p, "XI")).toContain("2 295 000");
-  await info.attach("étape 11 — compte de résultat 2025", { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
+  expect(await rubrique(p, "XI")).toContain("2 395 000");
+  await info.attach("étape 12 — compte de résultat 2025", { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
 
-  // Bilan au 31/12/2025 : trésorerie 5 903 000 + 1 500 000 ; capital 5 000 000, résultat 2 295 000, TVA due 108 000.
+  // Bilan au 31/12/2025 : stock 100 000, trésorerie 5 903 000 + 1 500 000 ; capital 5 000 000, résultat 2 395 000, TVA due 108 000.
   await p.locator("#fs-layout").selectOption("BILAN_SYSCOHADA");
   await p.locator("#fs-to").fill("2025-12-31");
   await expect.poll(() => rubrique(p, "BT")).toContain("7 403 000");
-  expect(await rubrique(p, "BZ")).toContain("7 403 000");
-  expect(await rubrique(p, "CJ")).toContain("2 295 000");
-  expect(await rubrique(p, "DZ")).toContain("7 403 000");
-  await info.attach("étape 11 — bilan au 31/12/2025", { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
+  expect(await rubrique(p, "BZ")).toContain("7 503 000");
+  expect(await rubrique(p, "CJ")).toContain("2 395 000");
+  expect(await rubrique(p, "DZ")).toContain("7 503 000");
+  await info.attach("étape 12 — bilan au 31/12/2025", { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
 
   // Tableau des flux 2025 : trésorerie 6 500 000 au début, 7 403 000 à la fin, égale à celle du bilan ; contrôles nuls.
   await p.locator("#fs-layout").selectOption("TFT_SYSCOHADA");
@@ -589,12 +622,12 @@ test("11. états financiers SYSCOHADA de 2025 : compte de résultat, bilan, tabl
   await expect.poll(() => rubrique(p, "ZA")).toContain("6 500 000");
   expect(await rubrique(p, "ZH")).toContain("7 403 000");
   expect(await rubrique(p, "ZK")).toContain("7 403 000");
-  await info.attach("étape 11 — tableau des flux 2025", { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
+  await info.attach("étape 12 — tableau des flux 2025", { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
   await expect(p.getByTestId("cash-flow-balanced")).toBeVisible();
   expect(incidents).toEqual([]);
 });
 
-test("12. lots du grand livre : un lot par journal et par mois, clôturés avec la période", async () => {
+test("13. lots du grand livre : un lot par journal et par mois, clôturés avec la période", async () => {
   const info = test.info();
   const p = admin.page;
   // Les écritures des livres auxiliaires sont regroupées en lots LOT-<journal>-<année>-<mois> ;
@@ -607,11 +640,11 @@ test("12. lots du grand livre : un lot par journal et par mois, clôturés avec 
   await expect(lot("LOT-BQ-2025-05")).toContainText("BQ-2025-000001");
   await expect(lot("LOT-BQ-2025-05")).toContainText("BQ-2025-000003");
   await expect(lot("LOT-BQ-2025-05")).toContainText("Période clôturée");
-  await info.attach("étape 12 — lots des ventes et de la banque", { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
+  await info.attach("étape 13 — lots des ventes et de la banque", { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
 
   await p.goto("/payables/transactions?tab=posting");
   await expect(lot("LOT-AC-2025-04")).toContainText("AC-2025-000001");
   await expect(lot("LOT-AC-2025-04")).toContainText("Période clôturée");
-  await info.attach("étape 12 — lot des achats", { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
+  await info.attach("étape 13 — lot des achats", { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
   expect(incidents).toEqual([]);
 });

@@ -444,11 +444,11 @@ neuve à chaque exécution, un administrateur et un comptable invité, SYSCOHADA
 par une seconde personne), déclaration de TVA de mars-avril gelée avec liquidation sur 4441, lettrage du 401, compte bancaire, encaissement,
 règlement, relevé de mai rapproché (frais comptabilisés depuis la ligne) et état de rapprochement validé, examen des anomalies de séparation des tâches,
 clôture de janvier par le cockpit (QG046 puis justification), clôture des onze autres mois, clôture de l'exercice
-(résultat 2 295 000) et à-nouveaux de 2026 vérifiés compte par compte. Sur site seulement.
+(résultat 2 395 000) et à-nouveaux de 2026 vérifiés compte par compte. Sur site seulement.
 
 Anomalie relevée, tranchée par le propriétaire le 20/12/2026 (activer les deux modules, pas de changement de code) : « Clôturer la période » exige les modules Trésorerie et Gestion des
 stocks actifs (`module_inactive`), alors que Immobilisations et Paie se clôturent sans leur module ; une société qui n'a
 que le grand livre, les clients et les fournisseurs ne peut clôturer ni un mois ni l'exercice.
 
-États SYSCOHADA 2025 vérifiés à l'écran (compte de résultat, bilan, tableau des flux). Anomalie A4 : sans le module « Centre de rapports », message « Modèle d'état inconnu ». Lots LOT-VT / LOT-AC / LOT-BQ vérifiés ; A5 : tableau des lots en anglais. Restent : enchaîner stock et paie dans le cas ; le nuage attend le déploiement de V360–V369.
+États SYSCOHADA 2025 vérifiés à l'écran (compte de résultat, bilan, tableau des flux). Anomalie A4 : sans le module « Centre de rapports », message « Modèle d'état inconnu ». Lots LOT-VT / LOT-AC / LOT-BQ vérifiés ; A5 : tableau des lots en anglais. Stock : entrée en inventaire permanent (311 / 6031) vérifiée jusqu'aux à-nouveaux. Reste : enchaîner la paie dans le cas ; le nuage attend le déploiement de V360–V369.
 

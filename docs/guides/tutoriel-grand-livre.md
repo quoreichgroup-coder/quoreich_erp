@@ -43,6 +43,8 @@ Trésorerie : compte « Banque Tutoriel » (521) ouvert au 30/04/2025 avec 5 200
 20/05/2025 (`REG-…`). Relevé de mai : solde initial 5 200 000, remise client + 1 180 000, chèque fournisseur − 472 000,
 frais de tenue de compte − 5 000 (compte 631, créé à l'étape 4), solde final 5 903 000.
 
+Stock : article « Marchandise » dans le dépôt principal « MAIN », entrée de 100 pièces à 1 000 le 30/06/2025 (inventaire permanent, par défaut).
+
 ## 2. Les étapes
 
 | Étape | Qui | Écran | Ce qui se passe | Résultat attendu |
@@ -55,10 +57,11 @@ frais de tenue de compte − 5 000 (compte 631, créé à l'étape 4), solde fin
 | 6 | Administrateur et comptable | `/settings?tab=tax` ; Comptes fournisseurs → Paramètres ; `/customers`, `/suppliers` ; Comptes clients et fournisseurs → Transactions ; Grand livre → Rapports → « Déclaration de TVA » | Code TVA18 créé ; « Bon de commande requis » passé à « Optionnel » (société sans module Achats) ; tiers créés ; facture client émise ; facture fournisseur saisie et soumise par le comptable, approuvée par l'administrateur ; déclaration de mars-avril préparée puis gelée | TVA collectée 180 000, déductible 72 000, due 108 000 ; déclaration gelée, liquidation passée sur 4441 |
 | 7 | Comptable | Transactions → Lettrage, compte 401 | Proposition automatique acceptée | Lettrage complet : 1 500 000 repris contre 1 500 000 réglé |
 | 8 | Administrateur | Trésorerie → Données de base ; Comptes clients → « Encaissement client » ; Comptes fournisseurs → « Règlement fournisseur » ; Trésorerie → Contrôle | Compte bancaire créé ; facture client encaissée, facture fournisseur réglée ; relevé de mai importé : deux lignes rapprochées seules par la référence, frais comptabilisés sur 631 depuis la ligne ; état de rapprochement calculé et validé | Solde du compte bancaire 5 903 000 = solde du relevé |
-| 9 | Administrateur | Contrôle → Anomalies ; Calendrier fiscal ; Contrôle → Clôture | Trois anomalies « saisie et comptabilisée par la même personne » examinées ; chaque mois : « Clôturer la période » ; si le cockpit relève un écart non bloquant (janvier : 401 repris sans dettes détaillées ; janvier à avril : le compte bancaire n'existe qu'à partir du 30/04), le grand livre est refusé (QG046), l'écart est justifié dans Contrôle → Clôture puis le grand livre est clôturé | Douze périodes clôturées ; preuves de clôture enregistrées (justification de janvier à avril) |
-| 10 | Administrateur | Calendrier fiscal | Aperçu de clôture, clôture de 2025, création et ouverture de 2026, état des à-nouveaux | Résultat 2 295 000 (bénéfice : 2 000 000 + 1 000 000 − 300 000 − 400 000 − 5 000) ; à-nouveaux conformes au tableau ci-dessous |
-| 11 | Administrateur | Grand livre → Rapports → « États SYSCOHADA (rubriques) » | Compte de résultat 2025, bilan au 31/12/2025, tableau des flux de trésorerie 2025 | Chiffre d'affaires (XB) 3 000 000, résultat net (XI) 2 295 000 ; trésorerie-actif (BT) et total actif (BZ) 7 403 000, résultat (CJ) 2 295 000, total passif (DZ) 7 403 000 ; trésorerie au début (ZA) 6 500 000, à la fin (ZH) 7 403 000 = trésorerie au bilan (ZK), contrôles nuls |
-| 12 | Administrateur | Comptes clients → Transactions → « Comptabilisation » ; Comptes fournisseurs → Transactions → « Comptabilisation » | Lots du grand livre alimentés par les livres auxiliaires | `LOT-VT-2025-03` (pièce `VT-2025-000001`), `LOT-BQ-2025-05` (`BQ-2025-000001` → `000003`), `LOT-AC-2025-04` (`AC-2025-000001`), tous « Période clôturée » |
+| 9 | Administrateur | Stocks → Données de base → « Nouvel article » ; Stocks → Transactions → « Ajustement de stock » | Article créé (code attribué par la série, unité et dépôt principal fournis à la création de la société) ; entrée de 100 pièces à 1 000 au 30/06/2025, motif obligatoire | Inventaire permanent : écriture DR 311 / CR 6031 de 100 000 |
+| 10 | Administrateur | Contrôle → Anomalies ; Calendrier fiscal ; Contrôle → Clôture | Trois anomalies « saisie et comptabilisée par la même personne » examinées ; chaque mois : « Clôturer la période » ; si le cockpit relève un écart non bloquant (janvier : 401 repris sans dettes détaillées ; janvier à avril : le compte bancaire n'existe qu'à partir du 30/04 ; janvier à mai : le stock n'entre qu'au 30/06), le grand livre est refusé (QG046), l'écart est justifié dans Contrôle → Clôture puis le grand livre est clôturé | Douze périodes clôturées ; preuves de clôture enregistrées (justification de janvier à avril) |
+| 11 | Administrateur | Calendrier fiscal | Aperçu de clôture, clôture de 2025, création et ouverture de 2026, état des à-nouveaux | Résultat 2 395 000 (bénéfice : 2 000 000 + 1 000 000 − 300 000 − 400 000 − 5 000 + variation de stock 100 000) ; à-nouveaux conformes au tableau ci-dessous |
+| 12 | Administrateur | Grand livre → Rapports → « États SYSCOHADA (rubriques) » | Compte de résultat 2025, bilan au 31/12/2025, tableau des flux de trésorerie 2025 | Chiffre d'affaires (XB) 3 000 000, résultat net (XI) 2 395 000 ; trésorerie-actif (BT) 7 403 000, total actif (BZ) 7 503 000, résultat (CJ) 2 395 000, total passif (DZ) 7 503 000 ; trésorerie au début (ZA) 6 500 000, à la fin (ZH) 7 403 000 = trésorerie au bilan (ZK), contrôles nuls |
+| 13 | Administrateur | Comptes clients → Transactions → « Comptabilisation » ; Comptes fournisseurs → Transactions → « Comptabilisation » | Lots du grand livre alimentés par les livres auxiliaires | `LOT-VT-2025-03` (pièce `VT-2025-000001`), `LOT-BQ-2025-05` (`BQ-2025-000001` → `000003`), `LOT-AC-2025-04` (`AC-2025-000001`), tous « Période clôturée » |
 
 À-nouveaux attendus au 01/01/2026 (vérifiés par le parcours sur la réponse que reçoit l'écran) :
 
@@ -66,11 +69,12 @@ frais de tenue de compte − 5 000 (compte 631, créé à l'étape 4), solde fin
 |---|---:|---:|
 | 521 Banques (5 200 000 + 1 180 000 − 472 000 − 5 000) | 5 903 000 | |
 | 571 Caisse | 1 500 000 | |
+| 311 Marchandises | 100 000 | |
 | 101 Capital social | | 5 000 000 |
 | 4441 État, TVA due (liquidation de mars-avril) | | 108 000 |
-| 131 Résultat net : bénéfice | | 2 295 000 |
+| 131 Résultat net : bénéfice | | 2 395 000 |
 | 411 Clients, 401 Fournisseurs, 4431 / 4452 TVA | soldé | soldé |
-| **Total** | **7 403 000** | **7 403 000** |
+| **Total** | **7 503 000** | **7 503 000** |
 
 ## 3. Rejouer le tutoriel
 
@@ -108,6 +112,6 @@ docker compose -p qerp-tuto -f infra/compose.dev.yml -f tests/e2e/tutoriel/compo
 
 ## 5. Ce que le tutoriel ne couvre pas encore
 
-- Correspondances de plans, stocks et paie : chacun a ses tests
+- Correspondances de plans et paie : chacun a ses tests
   d'intégration et ses parcours de module, mais n'est pas encore enchaîné dans ce cas.
 - Le mode nuage (Supabase) : **non vérifié**, en attente d'un déploiement que seul le propriétaire peut autoriser.
