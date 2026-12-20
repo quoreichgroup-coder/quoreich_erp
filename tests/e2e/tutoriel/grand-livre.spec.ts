@@ -15,10 +15,20 @@ const expect = attendre.configure({ timeout: 15_000 });
  *   Comptable (prépare, saisit)                 : tuto-compta-<run>@quoreich-tutoriel.invalid
  *
  * Lancement : voir l'en-tête de playwright.sur-site.config.ts (projet « tutoriel-grand-livre »).
+ *
+ * MODE NUAGE (E2E_TUTORIEL_NUAGE=1, projet « tutoriel-grand-livre-nuage » de playwright.parcours.config.ts) : le nuage
+ * exige la confirmation par e-mail, et les adresses .invalid n'en reçoivent pas. Les deux comptes sont donc créés
+ * confirmés et sans société par scripts/e2e/comptes-tutoriel.sql (même TUTO_RUN, même mot de passe
+ * E2E_TUTORIEL_PASSWORD), puis le tutoriel s'y CONNECTE au lieu de s'inscrire. Le reste du cas est identique.
+ * Recette uniquement : la configuration refuse le projet de production (décision DIR-02).
  */
+const NUAGE = process.env.E2E_TUTORIEL_NUAGE === "1";
+if (NUAGE && (!process.env.TUTO_RUN || !process.env.E2E_TUTORIEL_PASSWORD)) {
+  throw new Error("Mode nuage : TUTO_RUN et E2E_TUTORIEL_PASSWORD sont obligatoires (comptes créés par scripts/e2e/comptes-tutoriel.sql).");
+}
 const RUN = process.env.TUTO_RUN ?? new Date().toISOString().replace(/\D/g, "").slice(2, 14);
 const SOCIETE = `Tutoriel GL ${RUN}`;
-const MOT_DE_PASSE = `Tuto-${RUN}-Grand-Livre!`;
+const MOT_DE_PASSE = NUAGE ? process.env.E2E_TUTORIEL_PASSWORD! : `Tuto-${RUN}-Grand-Livre!`;
 const ADMIN = `tuto-admin-${RUN}@quoreich-tutoriel.invalid`;
 const COMPTA = `tuto-compta-${RUN}@quoreich-tutoriel.invalid`;
 
@@ -27,9 +37,9 @@ test.setTimeout(20 * 60_000);
 
 const toast = (page: Page, texte: string | RegExp) => page.locator("[data-sonner-toast]").filter({ hasText: texte }).first();
 
-/** Toute requête vers Supabase, toute réponse API ≥ 500 et toute erreur de page sont des incidents. */
+/** Toute réponse ≥ 500 et toute erreur de page sont des incidents ; sur site, toute requête vers Supabase aussi. */
 function surveiller(page: Page, incidents: string[]) {
-  page.on("request", (r) => { if (/supabase\.co\//.test(r.url())) incidents.push(`nuage : ${r.url()}`); });
+  if (!NUAGE) page.on("request", (r) => { if (/supabase\.co\//.test(r.url())) incidents.push(`nuage : ${r.url()}`); });
   page.on("response", (r) => { if (r.status() >= 500) incidents.push(`${r.status()} ${r.request().method()} ${r.url()}`); });
   page.on("pageerror", (e) => incidents.push(`page : ${e.message}`));
 }
@@ -39,12 +49,15 @@ async function inscrire(browser: Browser, baseURL: string, email: string, nom: s
   const page = await ctx.newPage();
   surveiller(page, incidents);
   await page.goto("/login");
-  await page.getByRole("button", { name: "Créer un compte" }).click();
-  await page.getByLabel(/Nom complet/).fill(nom);
+  if (!NUAGE) {
+    await page.getByRole("button", { name: "Créer un compte" }).click();
+    await page.getByLabel(/Nom complet/).fill(nom);
+  }
   await page.getByPlaceholder("vous@entreprise.com").fill(email);
   await page.getByLabel("Mot de passe", { exact: true }).fill(MOT_DE_PASSE);
   await page.locator("button[type=submit]").click();
   // Sur site, l'inscription ouvre la session : le compte entre directement dans l'application (anomalie A2 corrigée).
+  // Dans le nuage, le compte préparé (confirmé, sans société) se connecte.
   await page.waitForURL((u) => !u.pathname.startsWith("/login"), { timeout: 60_000 });
   await expect(page.getByText("Chargement…")).toHaveCount(0, { timeout: 60_000 });
   return { ctx, page };

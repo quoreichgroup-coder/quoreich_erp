@@ -1,3 +1,4 @@
+import { existsSync, readFileSync } from "node:fs";
 import { defineConfig, devices } from "@playwright/test";
 
 /*
@@ -19,6 +20,15 @@ import { defineConfig, devices } from "@playwright/test";
 const PORT = process.env.E2E_PARCOURS_PORT ?? "8081";
 const BASE = `http://localhost:${PORT}`;
 const captures = process.env.E2E_PARCOURS_CAPTURE === "1";
+
+// Le tutoriel crée une société et des écritures à chaque exécution : jamais sur le projet de production (DIR-02).
+if (process.env.E2E_TUTORIEL === "1") {
+  const env = existsSync(".env.cloud") ? readFileSync(".env.cloud", "utf8") : "";
+  const url = process.env.VITE_SUPABASE_URL ?? /VITE_SUPABASE_URL\s*=\s*"?([^"\r\n]+)/.exec(env)?.[1] ?? "";
+  if (!url || url.includes("ymomubgdhufwtbsqqnas")) {
+    throw new Error("Tutoriel nuage refusé : .env.cloud doit viser le projet de RECETTE, pas la production (ymomubgdhufwtbsqqnas).");
+  }
+}
 
 export default defineConfig({
   testDir: "tests/e2e/parcours",
@@ -59,6 +69,15 @@ export default defineConfig({
       dependencies: ["connexion"],
       use: { ...devices["Desktop Chrome"], storageState: "test-results-parcours/.auth/session.json" },
     },
+    // Tutoriel du grand livre en mode nuage (WP30) : recette uniquement, comptes préparés par scripts/e2e/comptes-tutoriel.sql.
+    // E2E_TUTORIEL=1 E2E_TUTORIEL_NUAGE=1 TUTO_RUN=<run> E2E_TUTORIEL_PASSWORD=<mdp> npx playwright test -c playwright.parcours.config.ts --project tutoriel-grand-livre-nuage
+    ...(process.env.E2E_TUTORIEL === "1" ? [{
+      name: "tutoriel-grand-livre-nuage",
+      testDir: "tests/e2e/tutoriel",
+      testMatch: /grand-livre\.spec\.ts$/,
+      timeout: 20 * 60_000,
+      use: { ...devices["Desktop Chrome"] },
+    }] : []),
     {
       name: "lecture-tresorerie",
       testMatch: /81-tresorerie-lecture\.spec\.ts/,
