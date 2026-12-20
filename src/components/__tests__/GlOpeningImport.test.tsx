@@ -18,6 +18,9 @@ vi.mock("@/hooks/use-gl-opening", () => ({
   useGlOpeningRows: () => ({ data: mocks.rows }),
   usePrepareGlOpening: () => ({ mutate: mocks.prepare, isPending: false }),
   useDecideGlOpening: () => ({ mutate: mocks.decide, isPending: false }),
+  // V369 : concordance avec les dettes fournisseurs reprises (rien à comparer ici).
+  useGlOpeningApConcordance: () => ({ data: undefined, isPending: false, fetchStatus: "idle", error: null }),
+  useGlOpeningSettings: () => ({ query: { data: { ap_concordance: "warn" } }, save: { mutate: vi.fn(), isPending: false } }),
 }));
 
 import { GlOpeningImport } from "../GlOpeningImport";
