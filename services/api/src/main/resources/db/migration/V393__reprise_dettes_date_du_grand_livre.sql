@@ -2,7 +2,7 @@
 -- C-1, décision du propriétaire du 20/12/2026 : « as SAP »).
 -- SAP S/4HANA n'a qu'une date clé de migration par société, commune aux soldes du grand livre et aux postes ouverts
 -- fournisseurs (« Define Settings for Legacy Data Transfer »). Ici : dès qu'une reprise des soldes existe (préparée ou
--- validée, la même que gl_opening_reference), un lot de reprise des dettes doit porter sa date, ou le lendemain
+-- validée dont l'écriture est encore « posted », comme V362 et gl_opening_reference), un lot de reprise des dettes doit porter sa date, ou le lendemain
 -- (premier jour de l'exercice, admis par la concordance V369). Sans reprise du grand livre, rien ne change.
 -- Paramètre par société ap_general_settings.opening_date_from_gl (actif par défaut, droit ap.settings, V108).
 -- Contrôle par déclencheur sur ap_opening_batches : il s'applique à tout chemin (nuage, API sur site).
@@ -20,7 +20,9 @@ BEGIN
   END IF;
   SELECT i.balance_date INTO _ref
     FROM public.gl_opening_imports i
-   WHERE i.tenant_id = NEW.tenant_id AND i.status IN ('validated', 'prepared')
+   WHERE i.tenant_id = NEW.tenant_id
+     AND (i.status = 'prepared' OR (i.status = 'validated'
+          AND EXISTS (SELECT 1 FROM public.journal_entries e WHERE e.id = i.entry_id AND e.status = 'posted')))
    ORDER BY (i.status = 'validated') DESC, coalesce(i.validated_at, i.created_at) DESC
    LIMIT 1;
   IF _ref IS NOT NULL AND NEW.cutoff_date NOT IN (_ref, _ref + 1) THEN
