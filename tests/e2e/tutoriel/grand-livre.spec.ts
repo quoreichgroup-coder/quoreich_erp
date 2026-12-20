@@ -593,3 +593,25 @@ test("11. états financiers SYSCOHADA de 2025 : compte de résultat, bilan, tabl
   await expect(p.getByTestId("cash-flow-balanced")).toBeVisible();
   expect(incidents).toEqual([]);
 });
+
+test("12. lots du grand livre : un lot par journal et par mois, clôturés avec la période", async () => {
+  const info = test.info();
+  const p = admin.page;
+  // Les écritures des livres auxiliaires sont regroupées en lots LOT-<journal>-<année>-<mois> ;
+  // le lot est clôturé avec la période du grand livre.
+  const lot = (numero: string) => p.locator("tr").filter({ has: p.getByText(numero, { exact: true }) });
+
+  await p.goto("/receivables/transactions?tab=posting");
+  await expect(lot("LOT-VT-2025-03")).toContainText("VT-2025-000001");
+  await expect(lot("LOT-VT-2025-03")).toContainText("Période clôturée");
+  await expect(lot("LOT-BQ-2025-05")).toContainText("BQ-2025-000001");
+  await expect(lot("LOT-BQ-2025-05")).toContainText("BQ-2025-000003");
+  await expect(lot("LOT-BQ-2025-05")).toContainText("Période clôturée");
+  await info.attach("étape 12 — lots des ventes et de la banque", { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
+
+  await p.goto("/payables/transactions?tab=posting");
+  await expect(lot("LOT-AC-2025-04")).toContainText("AC-2025-000001");
+  await expect(lot("LOT-AC-2025-04")).toContainText("Période clôturée");
+  await info.attach("étape 12 — lot des achats", { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
+  expect(incidents).toEqual([]);
+});
