@@ -111,6 +111,11 @@ export default function APSettings() {
                 className="w-full h-9 rounded-md border border-input bg-background px-3 text-xs">
                 <option value="true">Activé</option><option value="false">Désactivé</option>
               </select></div>
+            <div className="space-y-1.5"><Label className="text-xs" htmlFor="ap-opening-date-from-gl">Reprise des dettes à la date du grand livre</Label>
+              <select id="ap-opening-date-from-gl" value={form.opening_date_from_gl === false ? "false" : "true"} onChange={(e) => setForm({ ...form, opening_date_from_gl: e.target.value === "true" })}
+                className="w-full h-9 rounded-md border border-input bg-background px-3 text-xs">
+                <option value="true">Imposée (date des soldes repris ou lendemain)</option><option value="false">Libre</option>
+              </select></div>
             <label className="block space-y-1.5"><span className="text-xs">Escompte paiement anticipé (%)</span>
               <Input type="number" step="0.1" value={form.early_payment_discount_pct ?? ""} onChange={(e) => setForm({ ...form, early_payment_discount_pct: Number(e.target.value) })} className="h-9 text-xs" /></label>
             <label className="block space-y-1.5"><span className="text-xs">Fenêtre escompte (jours)</span>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AP_OPENING_MAX_ROWS, apOpeningDateOrder, apOpeningFileIssues, apOpeningRows, apOpeningSummary, detectAPOpeningColumns, missingAPOpeningColumns, openingGap } from "@/lib/ap-opening";
+import { AP_OPENING_MAX_ROWS, apOpeningDateOrder, apOpeningFileIssues, apOpeningRows, apOpeningSummary, detectAPOpeningColumns, missingAPOpeningColumns, openingDateAllowed, openingGap } from "@/lib/ap-opening";
 
 describe("reprise des dettes fournisseurs : lecture du fichier", () => {
   it("reconnaît les en-têtes du modèle, de Sage et de SAP, quel que soit l'ordre", () => {
@@ -71,5 +71,19 @@ describe("reprise des dettes fournisseurs : lecture du fichier", () => {
   it("calcule l'écart entre balance âgée et compte fournisseurs", () => {
     expect(openingGap(190000.5, 190000.5)).toEqual({ gap: 0, balanced: true });
     expect(openingGap(190000.5, 0)).toEqual({ gap: 190000.5, balanced: false });
+  });
+});
+
+describe("reprise des dettes fournisseurs : date imposée par la reprise GL (V393)", () => {
+  it("admet la date des soldes du grand livre et son lendemain, rien d'autre", () => {
+    expect(openingDateAllowed("2026-12-31", "2026-12-31")).toBe(true);
+    expect(openingDateAllowed("2027-01-01", "2026-12-31")).toBe(true);
+    expect(openingDateAllowed("2026-12-30", "2026-12-31")).toBe(false);
+    expect(openingDateAllowed("2027-01-02", "2026-12-31")).toBe(false);
+    expect(openingDateAllowed("2027-03-01", "2028-02-29")).toBe(false);
+    expect(openingDateAllowed("2028-03-01", "2028-02-29")).toBe(true);
+  });
+  it("sans reprise GL, toute date est admise", () => {
+    expect(openingDateAllowed("2026-05-10", null)).toBe(true);
   });
 });

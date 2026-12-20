@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "392";
+  private static final String DERNIERE_MIGRATION = "393";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -885,7 +885,9 @@ class SchemaMigrationIT {
           // V390 — échéance depuis une date de base (modèle Oracle).
           "ap_invoice_goods_received_date", "ap_invoice_terms_date", "ap_invoice_lines_terms_date",
           "ap_invoice_terms_date_on_receipt",
-          "financial_statement_accounts");
+          "financial_statement_accounts",
+          // V393 — reprise des dettes à la date de la reprise des soldes du grand livre.
+          "guard_ap_opening_batch_gl_date");
 
   private static final Set<String> POLITIQUES_AJOUTEES =
       Set.of(
@@ -1263,6 +1265,8 @@ class SchemaMigrationIT {
           "code_structures/trg_guard_code_structure", "eam_functional_locations/trg_apply_location_structure",
           // V340 — registre transverse des numérotations, pièces de stock numérotées.
           "stock_movements/trg_stock_mov_number",
+          // V393 — reprise des dettes à la date de la reprise des soldes du grand livre.
+          "ap_opening_batches/trg_ap_opening_batch_gl_date",
           // V360 — la clé de requête d'une écriture manuelle ne change plus.
           "journal_entries/trg_guard_journal_request_id",
           // V361 — écriture soumise figée, comptabilisation sans approbation refusée.
