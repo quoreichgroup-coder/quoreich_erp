@@ -94,7 +94,7 @@ test("1. l'administrateur crée la société et active le grand livre", async ({
   await expect(p.getByText("Étape 4 sur 4")).toBeVisible();
   await p.getByRole("button", { name: "Terminer la configuration" }).click();
   await p.waitForURL((u) => !u.pathname.startsWith("/onboarding"), { timeout: 60_000 });
-  for (const m of ["Grand livre", "Comptes clients", "Comptes fournisseurs"]) await activerModule(p, m);
+  for (const m of ["Grand livre", "Comptes clients", "Comptes fournisseurs", "Trésorerie", "Gestion des stocks"]) await activerModule(p, m);
   await info.attach("étape 1 — modules", { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
   expect(incidents).toEqual([]);
 });
@@ -121,7 +121,8 @@ test("2. le comptable rejoint la société par invitation", async ({ browser }, 
   expect(incidents).toEqual([]);
 });
 
-test("3. plan SYSCOHADA et exercice 2025 ouvert", async ({}, info) => {
+test("3. plan SYSCOHADA et exercice 2025 ouvert", async () => {
+  const info = test.info();
   const p = admin.page;
   await p.goto("/journal/settings?tab=posting");
   const choix = p.locator("#framework-select");
@@ -146,7 +147,7 @@ test("3. plan SYSCOHADA et exercice 2025 ouvert", async ({}, info) => {
 const BALANCE_OUVERTURE = [
   ["Compte", "Intitulé", "Débit", "Crédit"],
   ["521", "Banques", "5000000", "0"],
-  ["311", "Marchandises", "1500000", "0"],
+  ["571", "Caisse", "1500000", "0"],
   ["101", "Capital social", "0", "5000000"],
   ["401", "Fournisseurs", "0", "1500000"],
 ];
@@ -163,7 +164,8 @@ async function creerCompte(page: Page, code: string, intitule: string, type: str
   await expect(d).toHaveCount(0);
 }
 
-test("4. comptes complémentaires et reprise des soldes au 31/12/2024", async ({}, info) => {
+test("4. comptes complémentaires et reprise des soldes au 31/12/2024", async () => {
+  const info = test.info();
   const c = compta.page;
   await creerCompte(c, "101", "Capital social", "equity");
   await creerCompte(c, "6222", "Locations de bâtiments", "expense");
@@ -230,7 +232,8 @@ async function saisirEcriture(page: Page, date: string, libelle: string, lignes:
   }
 }
 
-test("5. écritures de l'exercice 2025 saisies par le comptable", async ({}, info) => {
+test("5. écritures de l'exercice 2025 saisies par le comptable", async () => {
+  const info = test.info();
   const c = compta.page;
   await saisirEcriture(c, "2025-01-31", "Loyer de janvier 2025", [{ compte: "6222", debit: 300000 }, { compte: "521", credit: 300000 }]);
   await saisirEcriture(c, "2025-02-10", "Règlement fournisseur repris", [{ compte: "401", debit: 1500000 }, { compte: "521", credit: 1500000 }]);
@@ -238,5 +241,103 @@ test("5. écritures de l'exercice 2025 saisies par le comptable", async ({}, inf
   await c.goto("/journal/transactions?tab=manual");
   await expect(c.getByText("Vente au comptant").first()).toBeVisible();
   await info.attach("étape 5 — écritures manuelles", { body: await c.screenshot({ fullPage: true }), contentType: "image/png" });
+  expect(incidents).toEqual([]);
+});
+
+test("6. lettrage du 401 : dette reprise soldée par le règlement", async () => {
+  const info = test.info();
+  const c = compta.page;
+  await c.goto("/journal/transactions?tab=lettering");
+  const compte = c.locator("#lettering-account");
+  await compte.selectOption(await compte.locator("option", { hasText: /^401 / }).getAttribute("value") ?? "");
+  // Proposition automatique : crédit repris 1 500 000 et débit du règlement 1 500 000.
+  await expect(c.getByTestId("lettering-proposals")).toContainText("1 500 000");
+  await c.getByTestId("lettering-accept-all").click();
+  await expect(c.getByTestId("lettering-history")).toContainText("Complet");
+  await info.attach("étape 6 — lettrage 401", { body: await c.screenshot({ fullPage: true }), contentType: "image/png" });
+  expect(incidents).toEqual([]);
+});
+
+test("7. clôture des douze mois de 2025 : cockpit, justification, puis clôture de chaque période", async () => {
+  const info = test.info();
+  const p = admin.page;
+  // Contrôle → Anomalies : les écritures manuelles saisies et comptabilisées par la même personne
+  // (séparation des tâches) sont examinées par l'administrateur avant les clôtures.
+  await p.goto("/journal/control?tab=anomalies");
+  await p.locator("#ctl-from").fill("2025-01-01");
+  await p.locator("#ctl-to").fill("2025-12-31");
+  await expect(p.getByTestId("gl-finding")).toHaveCount(3);
+  await info.attach("étape 7 — anomalies à examiner", { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
+  for (let i = 0; i < 3; i++) {
+    await p.getByTestId("gl-finding").getByRole("button", { name: "Examiner", exact: true }).first().click();
+    await p.locator("#review-comment").fill("Pièce justificative vérifiée par l'administrateur.");
+    await p.getByRole("button", { name: "Enregistrer l'examen" }).click();
+    await expect(p.locator("#review-comment")).toHaveCount(0);
+  }
+  await expect(p.getByTestId("gl-finding")).toHaveCount(0);
+
+  // Janvier : « Clôturer la période » ferme les modules auxiliaires, puis le grand livre est refusé
+  // tant que les avertissements (401 repris sans dettes fournisseurs reprises) ne sont pas justifiés.
+  await p.goto("/journal/settings?tab=fiscal");
+  await p.getByTestId("fiscal-close-all-2025-01").click();
+  await expect(p.locator("[data-sonner-toast]").filter({ hasText: /justif/i }).first()).toBeVisible({ timeout: 60_000 });
+
+  await p.goto("/journal/control?tab=close");
+  await p.locator("#gl-close-period").fill("2025-01");
+  await expect(p.getByTestId("gl-close-check-SUBLEDGERS")).toContainText(/Modules auxiliaires/);
+  await info.attach("étape 7 — cockpit de janvier avant justification", { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
+  await p.getByRole("button", { name: "Justifier les exceptions" }).click();
+  await p.locator("#gl-close-justification").fill("Reprise : dettes fournisseurs détaillées reprises dans le module AP en février.");
+  await p.getByRole("dialog").getByRole("button", { name: "Enregistrer" }).click();
+  await expect(p.getByRole("dialog")).toHaveCount(0);
+  await p.getByRole("button", { name: "Clôturer le grand livre" }).click();
+  await expect(p.getByText("Grand livre clôturé pour cette période")).toBeVisible({ timeout: 60_000 });
+  await info.attach("étape 7 — janvier clôturé, preuve enregistrée", { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
+
+  // Février à décembre : une action par période.
+  await p.goto("/journal/settings?tab=fiscal");
+  for (let m = 2; m <= 12; m++) {
+    const bouton = p.getByTestId(`fiscal-close-all-2025-${String(m).padStart(2, "0")}`);
+    await bouton.click();
+    await expect(bouton).toHaveCount(0, { timeout: 60_000 });
+  }
+  await info.attach("étape 7 — périodes 2025 clôturées", { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
+  expect(incidents).toEqual([]);
+});
+
+test("8. clôture de l'exercice 2025, exercice 2026 et état des à-nouveaux", async () => {
+  const info = test.info();
+  const p = admin.page;
+  await p.goto("/journal/settings?tab=fiscal");
+  const annee = p.locator("[data-testid^=fiscal-year-]").filter({ hasText: "2025" }).first();
+  await annee.locator("[data-testid^=fiscal-preview-]").first().click();
+  // Produits 2 000 000 − charges 300 000 = résultat 1 700 000 (bénéfice).
+  await expect(p.locator("[data-testid^=fiscal-preview-result-]").first()).toContainText("1 700 000");
+  await info.attach("étape 8 — aperçu de clôture", { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
+  await p.locator("[data-testid^=fiscal-close-confirm-]").first().click();
+  await p.getByRole("alertdialog").getByRole("button", { name: "Confirmer" }).click();
+  await expect(p.locator("[data-testid^=fiscal-result-]").first()).toContainText("1 700 000", { timeout: 60_000 });
+
+  // Exercice suivant : 12 mois à la suite, ouvert ; à-nouveaux = soldes de bilan reportés d'eux-mêmes (pas d'écriture AN).
+  await p.getByTestId("fiscal-create-year").click();
+  await p.locator("[data-testid^=fiscal-open-]").first().click();
+  const suivant = p.locator("[data-testid^=fiscal-year-]").filter({ hasText: "2026" }).first();
+  const reponse = p.waitForResponse((r) => r.url().includes("/opening-balances") && r.request().method() === "GET");
+  await suivant.locator("[data-testid^=fiscal-opening-]").first().click();
+  const anouveaux = (await (await reponse).json()) as { account_code: string; debit: number; credit: number }[];
+  await expect(suivant.locator("[data-testid^=fiscal-opening-print-]").first()).toBeVisible();
+  // Résultats attendus au 01/01/2026 : 521 = 5 000 000 − 300 000 − 1 500 000 + 2 000 000 ; 401 soldé ; résultat 2025 en 131.
+  const solde = (code: string) => {
+    const l = anouveaux.find((r) => r.account_code === code);
+    return l ? Number(l.debit) - Number(l.credit) : 0;
+  };
+  expect(solde("521")).toBe(5_200_000);
+  expect(solde("571")).toBe(1_500_000);
+  expect(solde("101")).toBe(-5_000_000);
+  expect(solde("401")).toBe(0);
+  expect(solde("131")).toBe(-1_700_000);
+  expect(anouveaux.reduce((t, r) => t + Number(r.debit), 0)).toBe(6_700_000);
+  expect(anouveaux.reduce((t, r) => t + Number(r.credit), 0)).toBe(6_700_000);
+  await info.attach("étape 8 — exercice 2026 et à-nouveaux", { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
   expect(incidents).toEqual([]);
 });

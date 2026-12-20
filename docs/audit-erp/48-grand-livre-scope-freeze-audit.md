@@ -437,6 +437,16 @@ dettes faite **après** la validation des soldes n'est pas bloquée : la lecture
 Guide utilisateur du grand livre, écran par écran : [français](../guides/guide-utilisateur-grand-livre.md),
 [anglais](../guides/user-guide-general-ledger.en.md). Les droits par défaut y sont relevés dans les migrations
 (`accounting.chart_admin`, `accounting.import_validate`, `periods.close` et `periods.reopen` : administrateur seul).
-Restent : le tutoriel Playwright sur un cas synthétique (société neuve à chaque exécution, réinitialisation par une
-base jetable) et le dossier de preuves des deux hébergements ; le nuage attend le déploiement de V360–V369.
+Tutoriel ([tutoriel-grand-livre.md](../guides/tutoriel-grand-livre.md), parcours
+`tests/e2e/tutoriel/grand-livre.spec.ts`, projet `tutoriel-grand-livre` de `playwright.sur-site.config.ts`) : une société
+neuve à chaque exécution, un administrateur et un comptable invité, SYSCOHADA, exercice 2025, reprise au 31/12/2024
+(avertissement de concordance du 401), trois écritures, lettrage du 401, examen des anomalies de séparation des tâches,
+clôture de janvier par le cockpit (QG046 puis justification), clôture des onze autres mois, clôture de l'exercice
+(résultat 1 700 000) et à-nouveaux de 2026 vérifiés compte par compte. Sur site seulement.
+
+Anomalie relevée, à trancher par le propriétaire : « Clôturer la période » exige les modules Trésorerie et Gestion des
+stocks actifs (`module_inactive`), alors que Immobilisations et Paie se clôturent sans leur module ; une société qui n'a
+que le grand livre, les clients et les fournisseurs ne peut clôturer ni un mois ni l'exercice.
+
+Restent : enchaîner factures, stock, paie, TVA et rapprochement dans le cas ; le nuage attend le déploiement de V360–V369.
 

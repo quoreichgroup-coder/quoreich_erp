@@ -76,6 +76,11 @@ Les droits se donnent dans **Paramètres → Rôles et autorisations**. Colonne 
 
 Suivez cet ordre.
 
+0. **Créer la société et activer les modules** — l'assistant de création (nom, raison sociale, adresse, langue, formats,
+   fuseau horaire) se termine par « Terminer la configuration ». Une société neuve n'a aucun module actif : l'administrateur
+   active *Grand livre* dans *Administration → Modules* (`/admin/modules`). Activez aussi *Trésorerie* et *Gestion des
+   stocks*, même si vous ne les utilisez pas : la clôture d'une période les exige aujourd'hui (voir § 7).
+   Le comptable rejoint la société par un code d'invitation (*Paramètres → Rôles et autorisations → Invitations*).
 1. **Référentiel et plan comptable** — *Plans et référentiels → Référentiels*.
    - Le plan de départ s'applique dans *Paramètres → Comptabilisation*, cadre « Référentiel comptable » : choisissez SYSCOHADA révisé, puis appliquez. L'opération est réservée à l'administrateur. Elle ne remplace jamais un compte déjà paramétré.
    - Votre propre plan s'importe dans l'onglet *Import* : Excel ou CSV, colonnes reconnues automatiquement. Une seconde personne valide.
@@ -200,6 +205,10 @@ Limite : une ligne d'écriture ne porte pas le tiers. Vérifiez le tiers avant d
 ## 7. Clôturer le mois
 
 *Contrôle → Clôture mensuelle.*
+
+> **Prérequis.** « Clôturer la période » ferme les modules dans l'ordre : Ventes, Achats, Stocks, Comptes clients,
+> Comptes fournisseurs, Trésorerie, Immobilisations, Paie, puis le grand livre. Les modules *Trésorerie* et *Gestion des
+> stocks* doivent être actifs, sinon la base refuse (« activez le module … »). Le refus est signalé au propriétaire.
 
 Pour la période choisie, 7 contrôles sont **calculés**, jamais cochés à la main :
 1. modules auxiliaires clôturés ;

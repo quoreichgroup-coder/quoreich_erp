@@ -1,0 +1,95 @@
+# Tutoriel du grand livre : un exercice complet sur un cas synthétique
+
+Ce tutoriel suit une société fictive, du jour de sa création jusqu'à l'ouverture de son deuxième exercice. Chaque étape est
+jouée automatiquement par le parcours Playwright `tests/e2e/tutoriel/grand-livre.spec.ts`. Ce parcours capture aussi l'écran
+à chaque étape. Le guide d'utilisation détaillé est `guide-utilisateur-grand-livre.md`.
+
+## 1. Le cas
+
+| Élément | Valeur |
+|---|---|
+| Société | « Tutoriel GL &lt;horodatage&gt; », XOF, fuseau Africa/Ouagadougou |
+| Utilisateurs | un administrateur (crée la société, valide, clôture) et un comptable (saisit), invité par code |
+| Référentiel | SYSCOHADA révisé, appliqué par l'administrateur |
+| Exercice | 2025, 12 mois, ouvert |
+| Reprise | balance de l'ancien logiciel au 31/12/2024 |
+
+Balance d'ouverture reprise (fichier CSV, séparateur `;`) :
+
+| Compte | Intitulé | Débit | Crédit |
+|---|---|---:|---:|
+| 521 | Banques | 5 000 000 | |
+| 571 | Caisse | 1 500 000 | |
+| 101 | Capital social | | 5 000 000 |
+| 401 | Fournisseurs | | 1 500 000 |
+
+Écritures de l'exercice 2025, saisies par le comptable :
+
+| Date | Libellé | Débit | Crédit | Montant |
+|---|---|---|---|---:|
+| 31/01/2025 | Loyer de janvier 2025 | 6222 | 521 | 300 000 |
+| 10/02/2025 | Règlement fournisseur repris | 401 | 521 | 1 500 000 |
+| 20/02/2025 | Vente au comptant | 521 | 701 | 2 000 000 |
+
+## 2. Les étapes
+
+| Étape | Qui | Écran | Ce qui se passe | Résultat attendu |
+|---|---|---|---|---|
+| 1 | Administrateur | `/login`, `/onboarding`, assistant de création, `/admin/modules` | Inscription, création de la société (4 étapes), activation de Grand livre, Comptes clients, Comptes fournisseurs, Trésorerie, Gestion des stocks | Les modules sont actifs |
+| 2 | Administrateur, puis comptable | `/settings?tab=roles` → Invitations ; `/onboarding` → « Rejoindre une entreprise » | Code d'invitation au rôle « Comptable » | Le comptable entre dans la société |
+| 3 | Administrateur | Paramètres du grand livre → Comptabilisation, puis Calendrier fiscal | Référentiel SYSCOHADA appliqué ; exercice 2025 créé et ouvert | Douze périodes ouvertes |
+| 4 | Comptable, puis administrateur | Données de base → « Ajouter un compte » ; Paramètres → Reprise des soldes | Comptes 101 et 6222 créés ; reprise préparée par le comptable, validée par l'administrateur | Écriture `AN-20241231` comptabilisée ; avertissement « le 401 repris ne concorde pas avec les dettes fournisseurs reprises (écart 1 500 000) » |
+| 5 | Comptable | Écritures → « Nouvelle écriture » | Trois écritures équilibrées, comptabilisées | Pièces `OD-2025-000001` à `000003` |
+| 6 | Comptable | Transactions → Lettrage, compte 401 | Proposition automatique acceptée | Lettrage complet : 1 500 000 repris contre 1 500 000 réglé |
+| 7 | Administrateur | Contrôle → Anomalies ; Calendrier fiscal ; Contrôle → Clôture | Trois anomalies « saisie et comptabilisée par la même personne » examinées ; janvier : sous-modules clôturés, grand livre refusé (QG046) tant que l'écart du 401 n'est pas justifié, justification enregistrée, grand livre clôturé ; février à décembre clôturés | Douze périodes clôturées, preuve de clôture de janvier enregistrée |
+| 8 | Administrateur | Calendrier fiscal | Aperçu de clôture, clôture de 2025, création et ouverture de 2026, état des à-nouveaux | Résultat 1 700 000 (bénéfice) ; à-nouveaux conformes au tableau ci-dessous |
+
+À-nouveaux attendus au 01/01/2026 (vérifiés par le parcours sur la réponse que reçoit l'écran) :
+
+| Compte | Débit | Crédit |
+|---|---:|---:|
+| 521 Banques (5 000 000 − 300 000 − 1 500 000 + 2 000 000) | 5 200 000 | |
+| 571 Caisse | 1 500 000 | |
+| 101 Capital social | | 5 000 000 |
+| 131 Résultat net : bénéfice | | 1 700 000 |
+| 401 Fournisseurs | soldé | soldé |
+| **Total** | **6 700 000** | **6 700 000** |
+
+## 3. Rejouer le tutoriel
+
+Le tutoriel tourne sur site : navigateur → API Java → PostgreSQL local. Il ne touche pas au nuage.
+
+```bash
+# 1. Pile isolée (ports 8190 pour l'API, 54533 pour la base)
+export QERP_WEB_PORT=8183 QERP_API_PORT=8190 QERP_DEV_DB_PORT=54533
+docker compose -p qerp-tuto -f infra/compose.dev.yml -f tests/e2e/tutoriel/compose.tutoriel.yml up -d --build --wait postgres gotenberg api
+
+# 2. Parcours (le front est démarré par Playwright sur 8183)
+E2E_SUR_SITE_PORT=8183 E2E_API_URL=http://localhost:8190 \
+  npx playwright test -c playwright.sur-site.config.ts --project tutoriel-grand-livre
+
+# 3. Captures d'écran de chaque étape
+npx playwright show-report
+```
+
+**Remise à zéro.** Chaque exécution crée une nouvelle société et deux nouveaux comptes, suffixés par l'horodatage
+(`TUTO_RUN` pour le fixer). Rien n'est à nettoyer entre deux exécutions. Pour repartir d'une base vide :
+
+```bash
+docker compose -p qerp-tuto -f infra/compose.dev.yml -f tests/e2e/tutoriel/compose.tutoriel.yml down -v
+```
+
+## 4. Anomalies relevées par le tutoriel
+
+| # | Constat | Effet | Suite |
+|---|---|---|---|
+| A1 | « Clôturer la période » exige que les modules **Trésorerie** et **Gestion des stocks** soient actifs (`module_inactive`), alors que les périodes Immobilisations et Paie se clôturent sans leur module. | Une société qui n'a que le grand livre, les clients et les fournisseurs ne peut clôturer ni un mois ni l'exercice. Le tutoriel active les deux modules pour passer. | Décision du propriétaire : le calendrier fiscal est partagé par tous les modules. |
+| A2 | Après l'inscription sur site, l'écran affiche « Vérifiez votre email » alors que le compte est déjà utilisable. | Message trompeur, sans blocage. | À corriger avec l'identité sur site. |
+| A3 | Le calendrier fiscal (clôtures, aperçu, à-nouveaux) n'est pas traduit en anglais. | Libellés en français dans l'interface anglaise. | Déjà noté dans le guide anglais. |
+
+## 5. Ce que le tutoriel ne couvre pas encore
+
+- Correspondances de plans, factures clients et fournisseurs, stocks, paie, lots de passage au grand livre,
+  rapprochement bancaire, déclaration de TVA et états financiers : chacun a ses tests d'intégration et ses parcours de
+  module, mais n'est pas encore enchaîné dans ce cas.
+- Le mode nuage (Supabase) : **non vérifié**, en attente d'un déploiement que seul le propriétaire peut autoriser.
