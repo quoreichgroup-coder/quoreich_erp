@@ -301,7 +301,8 @@ class MaintenanceAuditProfondIT {
     // 10 reçus sur la commande issue de la demande : ils sont dans le stock, plus dans « demandé ».
     String po = uuid(), pl = uuid(), gr = uuid();
     execute("SET session_replication_role = replica;"
-        + "INSERT INTO purchase_orders(id,tenant_id,supplier_id,status,supply_type,created_by) VALUES ('" + po + "','" + tenant + "','" + uuid()
+        // Déclencheurs coupés : le numéro (V370, plus de valeur par défaut) est donné à la main.
+        + "INSERT INTO purchase_orders(id,tenant_id,po_number,supplier_id,status,supply_type,created_by) VALUES ('" + po + "','" + tenant + "','BC-AUDIT','" + uuid()
         + "','received','local','" + planner + "');"
         + "INSERT INTO po_lines(id,po_id,item_id,description,quantity,unit_cost,requisition_line_id) VALUES ('" + pl + "','" + po + "','"
         + item + "','Filtre',10,100,'" + line + "');"
