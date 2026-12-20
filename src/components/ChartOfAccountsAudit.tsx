@@ -15,6 +15,8 @@ import { exportToCSV } from "@/lib/csv-export";
 import { effectiveFramework, useCodePattern, useFrameworks, useOperationalChart } from "@/hooks/use-chart-frameworks";
 import { apiPost, isApiEnabled } from "@/api/client";
 
+import { tr } from "@/i18n";
+import { lazyValue } from "@/i18n/lazy-value";
 /*
  * Contrôle du plan comptable (V60, générique depuis V64) : anomalies calculées par la base contre le
  * référentiel du plan opérationnel, selon les règles de qualité activées pour la société (code hors plan,
@@ -26,8 +28,8 @@ type Issue = {
   account_id: string; code: string; name: string; severity: "error" | "warning" | "info"; issue: string; detail: string;
   suggested_code: string | null; suggested_name: string | null; suggested_type: string | null; lines: number;
 };
-const SEV: Record<string, [string, string]> = { error: ["error", "Erreur"], warning: ["warning", "À revoir"], info: ["neutral", "Information"] };
-const TYPES: [string, string][] = [["asset", "Actif"], ["liability", "Passif"], ["equity", "Capitaux propres"], ["revenue", "Produits"], ["expense", "Charges"]];
+const SEV: Record<string, [string, string]> = lazyValue(() => ({ error: ["error", tr("gl:chart_audit.erreur")], warning: ["warning", tr("gl:chart_audit.a_revoir")], info: ["neutral", tr("gl:chart_audit.information")] }));
+const TYPES: [string, string][] = lazyValue(() => ([["asset", tr("gl:chart_audit.actif")], ["liability", tr("gl:chart_audit.passif")], ["equity", tr("gl:chart_audit.capitaux_propres")], ["revenue", tr("gl:chart_audit.produits")], ["expense", tr("gl:chart_audit.charges")]]));
 const KEYS = ["chart-issues", "gl-accounts-full", "gl-accounts", "accounting-setup", "journal-entries"];
 
 export function ChartOfAccountsAudit() {
@@ -37,7 +39,7 @@ export function ChartOfAccountsAudit() {
   const { data: chart } = useOperationalChart();
   const { data: fw } = useFrameworks();
   const framework = fw?.frameworks.find((f) => f.code === effectiveFramework(chart));
-  const label = framework?.short_label ?? framework?.name ?? "du référentiel";
+  const label = framework?.short_label ?? framework?.name ?? tr("gl:chart_audit.du_referentiel");
   const codePattern = useCodePattern();
   const codeOk = (c: string) => c.length > 0 && (!codePattern || codePattern.test(c));
   const { data: issues = [], isLoading } = useQuery({
@@ -67,35 +69,35 @@ export function ChartOfAccountsAudit() {
   const count = (s: string) => issues.filter((i) => i.severity === s).length;
 
   return (
-    <section aria-label="Contrôle du plan comptable" className="card-elevated p-4 space-y-3">
+    <section aria-label={tr("gl:chart_audit.controle_du_plan_comptable")} className="card-elevated p-4 space-y-3">
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div>
-          <h2 className="text-sm font-semibold">Contrôle {label} du plan comptable</h2>
+          <h2 className="text-sm font-semibold">{tr("gl:chart_audit.controle")} {label} {tr("gl:chart_audit.du_plan_comptable")}</h2>
           <p className="text-xs text-muted-foreground" data-testid="chart-issues-summary">
-            {isLoading ? "Analyse…" : issues.length === 0 ? "Aucune anomalie : plan conforme au référentiel."
-              : `${count("error")} erreur(s), ${count("warning")} point(s) à revoir, ${count("info")} information(s)`}
+            {isLoading ? tr("gl:chart_audit.analyse") : issues.length === 0 ? tr("gl:chart_audit.aucune_anomalie_plan_conforme_au_referentiel")
+              : tr("gl:chart_audit.v0_erreur_s_v1_point_s_a", { v0: count("error"), v1: count("warning"), v2: count("info") })}
           </p>
-          <p className="text-[11px] text-muted-foreground">Référentiel {framework ? `${framework.name}${chart?.framework_version ? ` (version ${chart.framework_version})` : ""}` : "…"}{framework && !framework.is_validated ? ", à valider par l'expert-comptable" : ""}. Règles : Grand livre → Plans et référentiels. Aucun compte n'est supprimé ; aucune écriture passée n'est modifiée.</p>
+          <p className="text-[11px] text-muted-foreground">{tr("gl:chart_audit.referentiel")} {framework ? `${framework.name}${chart?.framework_version ? ` (version ${chart.framework_version})` : ""}` : "…"}{framework && !framework.is_validated ? tr("gl:chart_audit.a_valider_par_l_expert_comptable") : ""}{tr("gl:chart_audit.regles_grand_livre_plans_et_referentiels_aucun")}</p>
         </div>
         <div className="flex gap-2 flex-wrap">
           {canFix && <Button size="sm" variant="outline" className="h-8 text-xs" disabled={run.isPending}
-            onClick={() => run.mutate({ fn: "create_syscohada_headings", ok: "Comptes de regroupement créés" })}>Créer les comptes de regroupement</Button>}
+            onClick={() => run.mutate({ fn: "create_syscohada_headings", ok: tr("gl:chart_audit.comptes_de_regroupement_crees") })}>{tr("gl:chart_audit.creer_les_comptes_de_regroupement")}</Button>}
           {canFix && <Button size="sm" variant="outline" className="h-8 text-xs" disabled={run.isPending}
-            onClick={() => run.mutate({ fn: "link_gl_account_parents", ok: "Sous-comptes rattachés" })}>Rattacher les sous-comptes</Button>}
+            onClick={() => run.mutate({ fn: "link_gl_account_parents", ok: tr("gl:chart_audit.sous_comptes_rattaches") })}>{tr("gl:chart_audit.rattacher_les_sous_comptes")}</Button>}
           <ExportMenu size="sm" variant="outline" className="h-8 text-xs" disabled={issues.length === 0} onPick={(f) => exportTable(f, issues.map((i) => ({
             code: i.code, intitule: i.name, gravite: SEV[i.severity]?.[1] ?? i.severity, anomalie: i.issue, detail: i.detail,
             proposition: i.suggested_code ? `${i.suggested_code} ${i.suggested_name ?? ""}` : "", lignes: i.lines,
-          })), [{ key: "code", header: "Compte" }, { key: "intitule", header: "Intitulé" }, { key: "gravite", header: "Gravité" },
-            { key: "anomalie", header: "Anomalie" }, { key: "detail", header: "Détail" }, { key: "proposition", header: "Correction proposée" },
-            { key: "lignes", header: "Lignes d'écriture" }], "controle-plan-comptable")}>Exporter</ExportMenu>
+          })), [{ key: "code", header: tr("gl:chart_audit.compte") }, { key: "intitule", header: tr("gl:chart_audit.intitule") }, { key: "gravite", header: tr("gl:chart_audit.gravite") },
+            { key: "anomalie", header: tr("gl:chart_audit.anomalie") }, { key: "detail", header: tr("gl:chart_audit.detail") }, { key: "proposition", header: tr("gl:chart_audit.correction_proposee") },
+            { key: "lignes", header: tr("gl:chart_audit.lignes_d_ecriture") }], "controle-plan-comptable")}>{tr("gl:chart_audit.exporter")}</ExportMenu>
         </div>
       </div>
       {issues.length > 0 && (
         <div className="overflow-x-auto rounded-md border border-border max-h-96 overflow-y-auto">
-          <Table aria-label="Contrôle  du plan comptable" className="w-full text-xs">
+          <Table aria-label={tr("gl:chart_audit.controle_du_plan_comptable_2")} className="w-full text-xs">
             <thead className="sticky top-0 bg-card"><tr className="text-muted-foreground border-b border-border">
-              <th className="text-left p-2">Compte</th><th className="text-left">Gravité</th><th className="text-left">Anomalie</th>
-              <th className="text-left">Correction proposée</th><th className="text-right">Lignes</th><th />
+              <th className="text-left p-2">{tr("gl:chart_audit.compte")}</th><th className="text-left">{tr("gl:chart_audit.gravite")}</th><th className="text-left">{tr("gl:chart_audit.anomalie")}</th>
+              <th className="text-left">{tr("gl:chart_audit.correction_proposee")}</th><th className="text-right">{tr("gl:chart_audit.lignes")}</th><th />
             </tr></thead>
             <tbody>
               {issues.map((i, n) => (
@@ -106,7 +108,7 @@ export function ChartOfAccountsAudit() {
                   <td>{i.suggested_code ? <><span className="font-mono">{i.suggested_code}</span> {i.suggested_name}</> : "—"}</td>
                   <td className="text-right tabular-nums">{i.lines}</td>
                   <td className="whitespace-nowrap pl-2">{canFix && i.suggested_code && (
-                    <Button size="sm" variant="ghost" className="h-6 text-[10px]" onClick={() => open(i)}>Remplacer</Button>)}</td>
+                    <Button size="sm" variant="ghost" className="h-6 text-[10px]" onClick={() => open(i)}>{tr("gl:chart_audit.remplacer")}</Button>)}</td>
                 </tr>
               ))}
             </tbody>
@@ -118,28 +120,27 @@ export function ChartOfAccountsAudit() {
         <Dialog open onOpenChange={(o) => { if (!o) setReplace(null); }}>
           <DialogContent className="max-w-lg">
             <DialogHeader>
-              <DialogTitle className="text-sm">Remplacer le compte {replace.code} « {replace.name} »</DialogTitle>
+              <DialogTitle className="text-sm">{tr("gl:chart_audit.remplacer_le_compte")} {replace.code} {tr("gl:chart_audit.texte")} {replace.name} {tr("gl:chart_audit.texte_2")}</DialogTitle>
               <DialogDescription className="text-xs">
-                Le compte du référentiel est créé (ou repris s'il existe), les imputations automatiques y sont redirigées, et l'ancien compte est
-                conservé, désactivé et relié à son remplaçant. {replace.lines > 0 ? `Il porte ${replace.lines} ligne(s) d'écriture : leur solde pourra être reclassé ensuite par une écriture OD.` : "Il n'a aucune écriture."}
+                {tr("gl:chart_audit.le_compte_du_referentiel_est_cree_ou")} {replace.lines > 0 ? tr("gl:chart_audit.il_porte_lines_ligne_s_d_ecriture", { lines: replace.lines }) : tr("gl:chart_audit.il_n_a_aucune_ecriture")}
               </DialogDescription>
             </DialogHeader>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div className="space-y-1.5"><Label className="text-xs" htmlFor="repl-code">Code {label}</Label>
+              <div className="space-y-1.5"><Label className="text-xs" htmlFor="repl-code">{tr("gl:chart_audit.code")} {label}</Label>
                 <Input id="repl-code" className="h-8 text-xs font-mono" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value.trim() })} /></div>
-              <div className="col-span-1 sm:col-span-2 space-y-1.5"><Label className="text-xs" htmlFor="repl-name">Intitulé</Label>
+              <div className="col-span-1 sm:col-span-2 space-y-1.5"><Label className="text-xs" htmlFor="repl-name">{tr("gl:chart_audit.intitule")}</Label>
                 <Input id="repl-name" className="h-8 text-xs" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
-              <div className="col-span-1 sm:col-span-3 space-y-1.5"><Label className="text-xs" htmlFor="repl-type">Type</Label>
+              <div className="col-span-1 sm:col-span-3 space-y-1.5"><Label className="text-xs" htmlFor="repl-type">{tr("gl:chart_audit.type")}</Label>
                 <select id="repl-type" className="w-full h-8 rounded-md border border-input bg-background px-2 text-xs" value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })}>
                   {TYPES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                 </select></div>
             </div>
             <DialogFooter>
-              <Button variant="outline" size="sm" onClick={() => setReplace(null)}>Annuler</Button>
+              <Button variant="outline" size="sm" onClick={() => setReplace(null)}>{tr("gl:chart_audit.annuler")}</Button>
               <Button size="sm" disabled={!codeOk(form.code) || run.isPending}
                 onClick={() => run.mutate({ fn: "replace_gl_account", args: { _account_id: replace.account_id, _new_code: form.code, _new_name: form.name, _new_type: form.type },
-                  ok: `Compte ${replace.code} remplacé par ${form.code}` }, { onSuccess: () => { const i = replace; setReplace(null); if (i.lines > 0) { setReclass(i); setReason(`Mise en conformité ${label}`); } } })}>
-                Remplacer
+                  ok: tr("gl:chart_audit.compte_code_remplace_par_code1", { code: replace.code, code1: form.code }) }, { onSuccess: () => { const i = replace; setReplace(null); if (i.lines > 0) { setReclass(i); setReason(tr("gl:chart_audit.mise_en_conformite_label", { label: label })); } } })}>
+                {tr("gl:chart_audit.remplacer")}
               </Button>
             </DialogFooter>
           </DialogContent>
@@ -150,16 +151,16 @@ export function ChartOfAccountsAudit() {
         <Dialog open onOpenChange={(o) => { if (!o) setReclass(null); }}>
           <DialogContent className="max-w-md">
             <DialogHeader>
-              <DialogTitle className="text-sm">Reclasser le solde du compte {reclass.code}</DialogTitle>
-              <DialogDescription className="text-xs">Écriture OD nouvelle, datée du jour, qui solde l'ancien compte vers son remplaçant. Les écritures passées restent inchangées.</DialogDescription>
+              <DialogTitle className="text-sm">{tr("gl:chart_audit.reclasser_le_solde_du_compte")} {reclass.code}</DialogTitle>
+              <DialogDescription className="text-xs">{tr("gl:chart_audit.ecriture_od_nouvelle_datee_du_jour_qui")}</DialogDescription>
             </DialogHeader>
-            <div className="space-y-1.5"><Label className="text-xs" htmlFor="recl-reason">Motif (obligatoire)</Label>
+            <div className="space-y-1.5"><Label className="text-xs" htmlFor="recl-reason">{tr("gl:chart_audit.motif_obligatoire")}</Label>
               <Input id="recl-reason" className="h-8 text-xs" value={reason} onChange={(e) => setReason(e.target.value)} /></div>
             <DialogFooter>
-              <Button variant="outline" size="sm" onClick={() => setReclass(null)}>Plus tard</Button>
+              <Button variant="outline" size="sm" onClick={() => setReclass(null)}>{tr("gl:chart_audit.plus_tard")}</Button>
               <Button size="sm" disabled={!reason.trim() || run.isPending}
                 onClick={() => run.mutate({ fn: "reclassify_gl_account_balance", args: { _account_id: reclass.account_id, _entry_date: new Date().toISOString().slice(0, 10), _reason: reason.trim() },
-                  ok: "Solde reclassé (écriture OD)" }, { onSuccess: () => setReclass(null) })}>Reclasser</Button>
+                  ok: tr("gl:chart_audit.solde_reclasse_ecriture_od") }, { onSuccess: () => setReclass(null) })}>{tr("gl:chart_audit.reclasser")}</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>

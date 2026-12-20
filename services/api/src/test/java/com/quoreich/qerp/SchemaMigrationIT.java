@@ -183,6 +183,10 @@ class SchemaMigrationIT {
           "code_structures",
           // V340 — registre transverse des numérotations, pièces de stock numérotées.
           "numbering_document_types",
+          // V362 — reprise des soldes d'ouverture du grand livre.
+          "gl_opening_imports", "gl_opening_import_rows",
+          // V363 — lettrage manuel du grand livre.
+          "gl_letterings", "gl_lettering_lines", "gl_close_evidence", "gl_recurring_entries", "gl_recurring_runs", "tenant_journals", "gl_journal_source_rules",
           // V330 — reprise des dettes fournisseurs (BL-PRC-11).
           "ap_opening_batches",
           // V265 (ex-V230) — maintenance (EAM) : socle et maintenance corrective.
@@ -847,7 +851,20 @@ class SchemaMigrationIT {
           "list_asset_acquisition_sources", "list_asset_acquisition_sources_internal",
           "list_asset_sale_invoice_sources", "require_asset_sale_invoice_access", "run_depreciation_internal",
           // V240 — balance âgée fournisseurs à date et solde des comptes fournisseurs à date.
-          "ap_aging_at", "ap_payable_ledger_at");
+          "ap_aging_at", "ap_payable_ledger_at",
+          // V360 — écriture manuelle en un appel, clé de requête figée.
+          "create_journal_entry", "guard_journal_request_id",
+          // V361 — approbation des écritures manuelles.
+          "manual_entry_needs_approval", "guard_manual_entry_approval", "guard_submitted_entry_lines", "submit_journal_entry", "decide_journal_entry",
+          // V362 — reprise des soldes d'ouverture.
+          "gl_opening_amount", "gl_opening_assert_allowed", "prepare_gl_opening_import", "validate_gl_opening_import", "cancel_gl_opening_import",
+          // V363 — lettrage manuel, partiel et délettrage.
+          "gl_account_letterable", "gl_letterable_accounts", "letter_gl_lines", "unletter_gl", "gl_open_items", "gl_lettering_proposals",
+          "gl_close_checklist", "justify_gl_close_warnings", "gl_period_close_gate",
+          "gl_recurring_step", "gl_recurring_day", "gl_recurring_first", "gl_recurring_after", "guard_gl_recurring_entry",
+          "gl_recurring_record_run", "gl_recurring_reverse_run", "run_gl_recurring_entries",
+          "company_journal_exists", "gl_known_source", "check_company_journal_code", "guard_tenant_journal", "guard_gl_journal_source_rule",
+          "financial_statement_accounts");
 
   private static final Set<String> POLITIQUES_AJOUTEES =
       Set.of(
@@ -868,6 +885,10 @@ class SchemaMigrationIT {
           "code_structures/Lecture société", "code_structures/Paramétrage habilité",
           // V340 — registre transverse des numérotations, pièces de stock numérotées.
           "numbering_document_types/Lecture du catalogue",
+          // V362 — reprises lisibles par les titulaires des droits d'import.
+          "gl_opening_imports/Lecture habilitée", "gl_opening_import_rows/Lecture habilitée",
+          // V363 — groupes de lettrage lisibles par la société.
+          "gl_letterings/Lecture société", "gl_lettering_lines/Lecture société", "gl_close_evidence/Lecture société", "gl_recurring_entries/Lecture société", "gl_recurring_entries/Modèles : droit accounting.recurring", "gl_recurring_runs/Lecture société", "tenant_journals/Lecture société", "tenant_journals/Journaux : droit accounting.chart_admin", "gl_journal_source_rules/Lecture société", "gl_journal_source_rules/Règles : droit accounting.chart_admin",
           // V330 — lots de reprise : lecture société, module AP.
           "ap_opening_batches/Lecture société",
           // V265 (ex-V230) — lecture par la société ; aucune écriture directe.
@@ -1221,6 +1242,10 @@ class SchemaMigrationIT {
           "code_structures/trg_guard_code_structure", "eam_functional_locations/trg_apply_location_structure",
           // V340 — registre transverse des numérotations, pièces de stock numérotées.
           "stock_movements/trg_stock_mov_number",
+          // V360 — la clé de requête d'une écriture manuelle ne change plus.
+          "journal_entries/trg_guard_journal_request_id",
+          // V361 — écriture soumise figée, comptabilisation sans approbation refusée.
+          "period_locks/trg_gl_period_close_gate", "gl_recurring_entries/trg_guard_gl_recurring_entry", "tenant_journals/trg_guard_tenant_journal", "gl_journal_source_rules/trg_guard_gl_journal_source_rule", "journal_batches/trg_check_company_journal_code", "journal_piece_counters/trg_check_company_journal_code", "journal_entries/trg_zy_check_company_journal_code", "journal_entries/trg_guard_manual_entry_approval", "journal_lines/trg_guard_submitted_entry_lines", "journal_line_analytics/trg_guard_submitted_entry_lines",
           // V330 — seule la reprise rattache une facture fournisseur à un lot.
           "ap_invoices/trg_guard_ap_opening_invoice",
           // V325 — une commande ne cite plus une ligne de demande annulée ou rejetée.
@@ -1468,6 +1493,7 @@ class SchemaMigrationIT {
       // V340 — vue du registre transverse des numérotations.
       "numbering_registry",
       "stock_projection_by_warehouse_view", "replenishment_rule_scope_view", "journal_batch_summary", "shipment_tracking_status", "consolidation_stock", "import_file_cost_comparison", "import_file_cost_report", "rfq_comparison", "stock_projection_view", "purchase_order_followup_view",
+      "stock_projection_by_warehouse_view", "replenishment_rule_scope_view", "journal_batch_summary", "company_journals", "gl_journal_source_map", "shipment_tracking_status", "consolidation_stock", "import_file_cost_comparison", "import_file_cost_report", "rfq_comparison", "stock_projection_view", "purchase_order_followup_view",
       // V107 — limites et piste d'audit de la trésorerie.
       "treasury_limit_status", "treasury_audit_trail",
       // V223–V224 — vues de lecture à montants filtrés et historique des mouvements.

@@ -13,12 +13,14 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
+import { tr } from "@/i18n";
+import { formatNumber } from "@/lib/locale-format";
 const message = (error: unknown) => error && typeof error === "object" && "message" in error && typeof error.message === "string" ? error.message : String(error);
 
 export function GlTransferModulePanel() {
   const { t } = useTranslation(["modules", "common"]);
   const [module, setModule] = useState<TransferModule>("AP");
-  const modules: [TransferModule, string][] = [["AP", "AP"], ["AR", "AR"], ["PURCHASING", "Procurement"], ["INVENTORY", "Inventory"], ["TREASURY", "Treasury"], ["EXPENSES", "Expenses"], ["PAYROLL", "HR"], ["ASSETS", "FixedAssets"]];
+  const modules: [TransferModule, string][] = [["AP", "AP"], ["AR", "AR"], ["PURCHASING", tr("gl:transfer.procurement")], ["INVENTORY", tr("gl:transfer.inventory")], ["TREASURY", tr("gl:transfer.treasury")], ["EXPENSES", tr("gl:transfer.expenses")], ["PAYROLL", "HR"], ["ASSETS", tr("gl:transfer.fixedassets")], ["MAINTENANCE", tr("gl:transfer.maintenance")]];
   return <div className="flex min-w-0 flex-col gap-3">
     <Select value={module} onValueChange={(value) => setModule(value as TransferModule)}>
       <SelectTrigger aria-label={t("common:glTransfer.module")} className="sm:max-w-sm"><SelectValue /></SelectTrigger>
@@ -30,6 +32,8 @@ export function GlTransferModulePanel() {
 
 /** Tenant key resets drafts, errors and simulations immediately on company/module change. */
 export function GlTransferPanel({ module }: { module: TransferModule }) {
+  // Charge le catalogue du grand livre (suspend jusqu'au chargement) et rerend la page au changement de langue.
+  useTranslation("gl");
   const { data: tenantId } = useTenantId();
   return <TransferContent key={`${tenantId}:${module}`} module={module} />;
 }
@@ -46,7 +50,7 @@ function TransferContent({ module }: { module: TransferModule }) {
   const trigger = useRef<HTMLButtonElement | null>(null);
   const inFlight = useRef(false);
   const dateId = useId();
-  const fmt = (n: number) => Number(n).toLocaleString(i18n.language, { maximumFractionDigits: 2 });
+  const fmt = (n: number) => formatNumber(Number(n), { maximumFractionDigits: 2 });
   const busy = workflow.simulate.isPending || workflow.transfer.isPending || workflow.save.isPending;
   const run = async (action: () => Promise<void>) => {
     if (inFlight.current) return;

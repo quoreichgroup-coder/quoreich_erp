@@ -47,6 +47,8 @@ export const rows: Record<string, unknown> = {
   gl_accounts: accounts, journal_entries: entries, journal_lines: journalLines, gl_trial_balance: trial, gl_ledger_detail: ledger,
   gl_periods_view: periods, gl_sig_view: sig, journal_batch_summary: batches, gl_audit_logs: audit,
   accounting_journals: [{ code: "AC", label: "Journal des achats", sort_order: 1 }, { code: "OD", label: "Opérations diverses", sort_order: 5 }],
+  // V366 : les écrans lisent les journaux de la société par la vue company_journals.
+  company_journals: [{ code: "AC", label: "Journal des achats", sort_order: 1 }, { code: "OD", label: "Opérations diverses", sort_order: 5 }],
   journal_piece_counters: [{ journal_code: "AC", year: 2026, last_value: 123 }],
   accounting_frameworks: frameworks,
   annex_notes: [{ code: "3A", title: "Immobilisations brutes", line_order: 1, kind: "balance", normal_side: "debit", guidance: null }],

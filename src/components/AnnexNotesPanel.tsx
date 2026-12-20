@@ -15,11 +15,13 @@ import { useMyAccess } from "@/hooks/use-my-access";
 import { groupAnnexLines, useAnnexNoteLines, useAnnexNotes, useAnnexNoteTexts, type AnnexNote } from "@/hooks/use-annex-notes";
 import { shiftStatementDate } from "@/lib/financial-statement-period";
 
+import { tr } from "@/i18n";
+import { formatDate, formatNumber } from "@/lib/locale-format";
 /*
  * Notes annexes (V123) : chiffres calculés par la base à partir du grand livre (référentiel de rubriques en données),
  * commentaire rédigé par la société pour la date d'arrêté. Référentiel à valider par l'expert-comptable.
  */
-const fmt = (n: number) => Number(n || 0).toLocaleString("fr-FR", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+const fmt = (n: number) => formatNumber(Number(n || 0), { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 
 export function AnnexNotesPanel() {
   const notes = useAnnexNotes();
@@ -37,22 +39,22 @@ export function AnnexNotesPanel() {
   useEffect(() => { if (!selected && notes.data?.length) setSelected(notes.data[0].code); }, [notes.data, selected]);
   const note = notes.data?.find((n) => n.code === selected) ?? null;
   return (
-    <section aria-label="Notes annexes" className="space-y-3" data-testid="annex-notes">
+    <section aria-label={tr("gl:annex_notes.notes_annexes")} className="space-y-3" data-testid="annex-notes">
       <div className="flex flex-wrap items-end gap-3 bg-card border border-border rounded-lg p-3">
-        <div className="space-y-1"><Label className="text-xs" htmlFor="annex-from">Du</Label>
+        <div className="space-y-1"><Label className="text-xs" htmlFor="annex-from">{tr("gl:annex_notes.du")}</Label>
           <Input id="annex-from" type="date" className="h-8 text-xs w-40" value={from} onChange={(e) => setFrom(e.target.value)} /></div>
-        <div className="space-y-1"><Label className="text-xs" htmlFor="annex-to">Au (date d'arrêté)</Label>
+        <div className="space-y-1"><Label className="text-xs" htmlFor="annex-to">{tr("gl:annex_notes.au_date_d_arrete")}</Label>
           <Input id="annex-to" type="date" className="h-8 text-xs w-40" value={to} onChange={(e) => setTo(e.target.value)} /></div>
-        <p className="text-[11px] text-muted-foreground flex-1 min-w-[240px]">Chiffres calculés sur les écritures validées ; le commentaire de chaque note est enregistré pour la date d'arrêté. Le référentiel des notes est à valider par l'expert-comptable.</p>
+        <p className="text-[11px] text-muted-foreground flex-1 min-w-[240px]">{tr("gl:annex_notes.chiffres_calcules_sur_les_ecritures_validees_le")}</p>
       </div>
       {notes.isLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : (
         <div className="grid gap-3 md:grid-cols-[220px_1fr]">
-          <nav className="bg-card border border-border rounded-lg p-2 space-y-0.5" aria-label="Liste des notes">
+          <nav className="bg-card border border-border rounded-lg p-2 space-y-0.5" aria-label={tr("gl:annex_notes.liste_des_notes")}>
             {(notes.data ?? []).map((n) => (
               <Button variant="ghost" key={n.code} type="button" onClick={() => setSelected(n.code)} data-testid={`annex-note-${n.code}`}
                 aria-current={n.code === selected ? "true" : undefined}
                 className={cn("w-full text-left text-xs px-2 py-1.5 rounded", n.code === selected ? "bg-primary/10 text-primary font-medium" : "hover:bg-muted")}>
-                Note {n.code} — {n.title}
+                {tr("gl:annex_notes.note")} {n.code} — {n.title}
               </Button>
             ))}
           </nav>
@@ -78,20 +80,20 @@ function NoteDetail({ note, from, to }: { note: AnnexNote; from: string; to: str
   const priorByGroup = useMemo(() => new Map(groupAnnexLines(prior.data ?? []).groups.map((g) => [g.code, g.closing])), [prior.data]);
   const priorTotal = useMemo(() => groupAnnexLines(prior.data ?? []).total.closing, [prior.data]);
   const isBalance = note.kind === "balance";
-  const title = `Note ${note.code} — ${note.title}`;
+  const title = tr("gl:annex_notes.note_code_title", { code: note.code, title: note.title });
 
   const printable = () => ({
     title, fileName: `note-annexe-${note.code.toLowerCase()}`, amountInWords: false, currency,
-    subtitle: `Période du ${dateFr(from)} au ${dateFr(to)} — montants en ${currency}`,
-    header: [["Note", note.code], ["Arrêté au", dateFr(to)], ["Devise", currency]] as [string, string][],
+    subtitle: tr("gl:annex_notes.periode_du_v0_au_v1_montants_en", { v0: dateFr(from), v1: dateFr(to), currency: currency }),
+    header: [[tr("gl:annex_notes.note"), note.code], [tr("gl:annex_notes.arrete_au"), dateFr(to)], [tr("gl:annex_notes.devise"), currency]] as [string, string][],
     signatures: printSignatures(settings, "report"),
     columns: isBalance
-      ? [{ label: "Rubrique" }, { label: "Ouverture", align: "right" as const }, { label: "Augmentations", align: "right" as const }, { label: "Diminutions", align: "right" as const }, { label: "Clôture", align: "right" as const }]
-      : note.kind === "flow" ? [{ label: "Rubrique" }, { label: "Exercice", align: "right" as const }, { label: "N-1", align: "right" as const }] : [{ label: "Note" }],
+      ? [{ label: tr("gl:annex_notes.rubrique") }, { label: tr("gl:annex_notes.ouverture"), align: "right" as const }, { label: tr("gl:annex_notes.augmentations"), align: "right" as const }, { label: tr("gl:annex_notes.diminutions"), align: "right" as const }, { label: tr("gl:annex_notes.cloture"), align: "right" as const }]
+      : note.kind === "flow" ? [{ label: tr("gl:annex_notes.rubrique") }, { label: tr("gl:annex_notes.exercice"), align: "right" as const }, { label: "N-1", align: "right" as const }] : [{ label: tr("gl:annex_notes.note") }],
     rows: note.kind === "text" ? [] : groups.map((g) => isBalance
       ? [g.label, fmt(g.opening), fmt(g.increase), fmt(g.decrease), fmt(g.closing)]
       : [g.label, fmt(g.closing), fmt(priorByGroup.get(g.code) ?? 0)]),
-    footer: note.kind === "text" ? [] : [["Total", fmt(total.closing), true]] as [string, string, boolean?][],
+    footer: note.kind === "text" ? [] : [[tr("gl:annex_notes.total"), fmt(total.closing), true]] as [string, string, boolean?][],
     notes: body || null,
   });
 
@@ -104,20 +106,20 @@ function NoteDetail({ note, from, to }: { note: AnnexNote; from: string; to: str
       {note.guidance && <p className="text-[11px] text-muted-foreground">{note.guidance}</p>}
       {note.kind !== "text" && (lines.isLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : lines.error
         ? <p className="text-xs text-destructive" role="alert">{(lines.error as Error).message}</p>
-        : groups.length === 0 ? <p className="text-xs text-muted-foreground" data-testid="annex-empty">Aucun mouvement ni solde sur les comptes de cette note pour la période.</p> : (
+        : groups.length === 0 ? <p className="text-xs text-muted-foreground" data-testid="annex-empty">{tr("gl:annex_notes.aucun_mouvement_ni_solde_sur_les_comptes")}</p> : (
         <div className="overflow-x-auto">
-          <Table aria-label="Notes annexes" className="w-full text-xs" data-testid="annex-table">
+          <Table aria-label={tr("gl:annex_notes.notes_annexes")} className="w-full text-xs" data-testid="annex-table">
             <thead><tr className="text-muted-foreground bg-muted/30">
-              <th className="text-left p-2">Rubrique / compte</th>
-              {isBalance ? <><th className="text-right pr-2">Ouverture</th><th className="text-right pr-2">Augmentations</th><th className="text-right pr-2">Diminutions</th><th className="text-right pr-2">Clôture</th></>
-                : <><th className="text-right pr-2">Exercice</th><th className="text-right pr-2">N-1</th></>}
+              <th className="text-left p-2">{tr("gl:annex_notes.rubrique_compte")}</th>
+              {isBalance ? <><th className="text-right pr-2">{tr("gl:annex_notes.ouverture")}</th><th className="text-right pr-2">{tr("gl:annex_notes.augmentations")}</th><th className="text-right pr-2">{tr("gl:annex_notes.diminutions")}</th><th className="text-right pr-2">{tr("gl:annex_notes.cloture")}</th></>
+                : <><th className="text-right pr-2">{tr("gl:annex_notes.exercice")}</th><th className="text-right pr-2">{tr("gl:annex_notes.n_1")}</th></>}
             </tr></thead>
             <tbody>
               {groups.map((g) => (
                 <GroupRows key={g.code} g={g} isBalance={isBalance} prior={priorByGroup.get(g.code) ?? 0} />
               ))}
               <tr className="border-t-2 border-border font-semibold" data-testid="annex-total">
-                <td className="p-2">Total</td>
+                <td className="p-2">{tr("gl:annex_notes.total")}</td>
                 {isBalance ? <><td className="text-right pr-2 tabular-nums">{fmt(total.opening)}</td><td className="text-right pr-2 tabular-nums">{fmt(total.increase)}</td>
                   <td className="text-right pr-2 tabular-nums">{fmt(total.decrease)}</td><td className="text-right pr-2 tabular-nums">{fmt(total.closing)}</td></>
                   : <><td className="text-right pr-2 tabular-nums">{fmt(total.closing)}</td><td className="text-right pr-2 tabular-nums">{fmt(priorTotal)}</td></>}
@@ -127,12 +129,12 @@ function NoteDetail({ note, from, to }: { note: AnnexNote; from: string; to: str
         </div>
       ))}
       <div className="space-y-1">
-        <Label className="text-xs" htmlFor={`annex-text-${note.code}`}>Commentaire de la note (arrêté au {new Date(to).toLocaleDateString("fr-FR")})</Label>
+        <Label className="text-xs" htmlFor={`annex-text-${note.code}`}>{tr("gl:annex_notes.commentaire_de_la_note_arrete_au")} {formatDate(to)})</Label>
         <Textarea id={`annex-text-${note.code}`} rows={note.kind === "text" ? 8 : 3} value={body} maxLength={20000}
           disabled={!canWrite} onChange={(e) => setBody(e.target.value)}
-          placeholder={canWrite ? "Méthodes, événements significatifs, précisions sur les montants…" : "Rédaction réservée au droit « Rédiger les notes annexes »."} />
+          placeholder={canWrite ? tr("gl:annex_notes.methodes_evenements_significatifs_precisions_sur") : tr("gl:annex_notes.redaction_reservee_au_droit_rediger_les_notes")} />
         {canWrite && <Button size="sm" className="h-7 text-xs" disabled={save.isPending || body === saved}
-          onClick={() => save.mutate({ code: note.code, body })} data-testid={`annex-save-${note.code}`}>Enregistrer le commentaire</Button>}
+          onClick={() => save.mutate({ code: note.code, body })} data-testid={`annex-save-${note.code}`}>{tr("gl:annex_notes.enregistrer_le_commentaire")}</Button>}
       </div>
     </div>
   );

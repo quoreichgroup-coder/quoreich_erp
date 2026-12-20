@@ -75,6 +75,7 @@ function useCalendarMutation<I>(run: (i: I) => Promise<unknown>, success: string
       // Les écrans des modules lisent aussi ces statuts.
       qc.invalidateQueries({ queryKey: ["period-locks"] });
       qc.invalidateQueries({ queryKey: ["gl-periods"] });
+      qc.invalidateQueries({ queryKey: ["gl-close"] });
       qc.invalidateQueries({ queryKey: ["inventory-period-locks"] });
       qc.invalidateQueries({ queryKey: ["treasury-close-history"] });
       toast.success(typeof success === "function" ? success(i) : success);
