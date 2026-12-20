@@ -21,12 +21,13 @@ const PORT = process.env.E2E_PARCOURS_PORT ?? "8081";
 const BASE = `http://localhost:${PORT}`;
 const captures = process.env.E2E_PARCOURS_CAPTURE === "1";
 
-// Le tutoriel crée une société et des écritures à chaque exécution : jamais sur le projet de production (DIR-02).
-if (process.env.E2E_TUTORIEL === "1") {
+// Le tutoriel crée une société et des écritures à chaque exécution : jamais sur le projet de production (DIR-02),
+// sauf levée explicite du propriétaire (20/12/2026, tutoriel GL uniquement) : E2E_TUTORIEL_PRODUCTION=1.
+if (process.env.E2E_TUTORIEL === "1" && process.env.E2E_TUTORIEL_PRODUCTION !== "1") {
   const env = existsSync(".env.cloud") ? readFileSync(".env.cloud", "utf8") : "";
   const url = process.env.VITE_SUPABASE_URL ?? /VITE_SUPABASE_URL\s*=\s*"?([^"\r\n]+)/.exec(env)?.[1] ?? "";
   if (!url || url.includes("ymomubgdhufwtbsqqnas")) {
-    throw new Error("Tutoriel nuage refusé : .env.cloud doit viser le projet de RECETTE, pas la production (ymomubgdhufwtbsqqnas).");
+    throw new Error("Tutoriel nuage refusé : .env.cloud doit viser le projet de RECETTE, pas la production (ymomubgdhufwtbsqqnas), sauf E2E_TUTORIEL_PRODUCTION=1.");
   }
 }
 

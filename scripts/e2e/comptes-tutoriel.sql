@@ -1,5 +1,6 @@
 -- Comptes du tutoriel du grand livre en MODE NUAGE (tests/e2e/tutoriel/grand-livre.spec.ts, E2E_TUTORIEL_NUAGE=1).
--- Projet de RECETTE uniquement (décision DIR-02) : jamais le projet de production.
+-- Projet de RECETTE (décision DIR-02) ; production seulement avec la levée explicite du propriétaire (20/12/2026,
+-- tutoriel GL uniquement, société « Tutoriel GL <run> » distincte des sociétés réelles).
 --
 --   psql "$SUPABASE_STAGING_DB_URL" -v run=<TUTO_RUN> -v password=<E2E_TUTORIEL_PASSWORD> --single-transaction \
 --        -f scripts/e2e/comptes-tutoriel.sql
