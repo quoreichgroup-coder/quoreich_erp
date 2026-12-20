@@ -53,6 +53,11 @@ export function MaintenancePreventive({ tenantId, setup }: { tenantId: string; s
             if (reply) {
               const calls = (reply.calls as unknown[] | undefined)?.length ?? 0;
               toast.success(calls > 0 ? tr("maintenance:tpl.preventive_created", { n: calls }) : tr("maintenance:messages.aucune_echeance_a_appeler"));
+              // V401 (M-03) : un plan en échec n'arrête plus les autres ; il est signalé ici et sur sa ligne.
+              const failures = (reply.failures as { plan_code: string; error: string }[] | undefined) ?? [];
+              if (failures.length > 0) {
+                toast.warning(`${tr("maintenance:audit.failures_title")} : ${failures.map((f) => `${f.plan_code} (${f.error})`).join(" ; ")}`);
+              }
             }
           }}>{tr("maintenance:preventive.lancer_la_planification")}</Button>
           <Button disabled={!can("preventive") || setup.equipment.length === 0} onClick={() => setDialog("plan")}>{tr("maintenance:preventive.nouveau_plan")}</Button>
@@ -177,7 +182,9 @@ function PlanRow({ plan }: { plan: MaintenancePlan }) {
         ? `${formatNumber(Number(plan.current_counter))} ${plan.point_unit ?? ""}` : tr("maintenance:preventive.aucun_releve_2")}</div>}</TableCell>
     <TableCell>{plan.equipment_code}</TableCell>
     <TableCell>{cycles}{plan.scheduling === "from_completion" ? tr("maintenance:preventive.depuis_realisation") : ""}</TableCell>
-    <TableCell>{PLAN_STATUS_LABEL[plan.status] ?? plan.status}</TableCell>
+    <TableCell>{PLAN_STATUS_LABEL[plan.status] ?? plan.status}
+      {plan.last_call_error && <div className="text-xs text-destructive" data-testid="eam-plan-error">
+        {tr("maintenance:audit.plan_error")} : {plan.last_call_error}</div>}</TableCell>
     <TableCell className="text-xs">{plan.calls.slice(0, 3).map((c) => <div key={c.id}>
       {c.due_date ? formatDate(c.due_date) : formatNumber(Number(c.due_counter))} · {CALL_STATUS_LABEL[c.status] ?? c.status}
       {c.order_number ? ` · ${c.order_number}` : ""}</div>)}

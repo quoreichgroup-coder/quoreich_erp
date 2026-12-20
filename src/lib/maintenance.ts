@@ -25,7 +25,9 @@ export type MaintenanceWriteAction =
   | "save_class" | "save_characteristic" | "save_shutdown" | "group_shutdown" | "save_calendar" | "create_baseline" | "save_bom" | "save_services" | "save_strategy" | "set_order_analytics"
   | "import_master_data"
   // V270 : modèle de temps propre à l'équipement, décision sur un planning figé.
-  | "set_object_time_model" | "decide_baseline";
+  | "set_object_time_model" | "decide_baseline"
+  // V400 (audit M-01) : ajout de lignes à un ordre libéré, ordre direct sans avis.
+  | "add_order_lines" | "create_direct_order";
 
 /** Valeur d'un champ date-heure local (« 2026-12-10T08:30 ») pour un instant ISO ; vide si absent. */
 export function toLocalInput(iso: string | null | undefined): string {
@@ -57,6 +59,9 @@ export interface MaintenanceSetup {
     // V270 : modèle de temps de la disponibilité, approbation du planning figé.
     availability_basis?: AvailabilityBasis; availability_calendar_id?: string | null; availability_hours_per_day?: number;
     baseline_approval?: boolean; baseline_second_person?: boolean;
+    // V400 / V401 (audit) : tolérance de sortie, calcul automatique, rétention, disponibilité, section avant sortie.
+    over_issue_tolerance_pct?: number | null; auto_scheduling?: boolean; request_retention_days?: number;
+    availability_includes_failure_free?: boolean; analytics_required_before_issue?: boolean;
   };
   permissions: Record<string, boolean>;
   locations: MaintenanceLocation[]; references: MaintenanceReference[]; equipment: MaintenanceEquipment[];
@@ -77,9 +82,12 @@ export interface MaintenanceOrderSummary {
   equipment_code: string; equipment_name: string; notification_number: string | null; planned_start: string | null;
   created_by: string; created_by_name: string; created_at: string; closed_at: string | null; version: number;
   planned_hours: number; actual_hours: number; parts_value: number;
+  order_type?: "corrective" | "preventive" | "inspection";
 }
 export interface MaintenanceOperation {
   id: string; seq: number; description: string; planned_hours: number; actual_hours: number;
+  /** V400 : opération ajoutée après la libération (hors prévu d'origine). */
+  added_after_release?: boolean;
   // V266 : opérations venues d'une gamme (instructions, poste de travail, contrôles de fin d'intervention).
   instructions?: string | null; work_center_id?: string | null; work_center_code?: string | null; checks?: MaintenanceOrderCheck[];
 }
@@ -294,6 +302,8 @@ export interface MaintenancePlan {
   current_counter: number | null; version: number;
   cycles: { id: string; label: string; interval_value: number; unit: CycleUnit }[];
   calls: MaintenancePlanCall[];
+  /** V401 (audit M-03) : dernière erreur d'appel du plan ; les autres plans sont traités quand même. */
+  last_call_error?: string | null; last_call_error_at?: string | null;
 }
 export interface MaintenanceStrategy {
   id: string; code: string; name: string; unit: CycleUnit; active: boolean; version: number;
@@ -439,6 +449,8 @@ export interface MaintenancePeriodKpis {
   preventive_compliance_pct: number | null; preventive_due: number; preventive_on_time: number;
   preventive_share_pct: number | null; failures: number; mttr_hours: number | null; mtbf_hours: number | null;
   availability_pct: number | null; costs: { planned: number; actual: number; committed: number };
+  /** V401 : plans dont le dernier appel a échoué ; équipements pris dans la disponibilité moyenne. */
+  failed_plans?: number; availability_equipment_count?: number;
 }
 
 export type CycleUnit = "day" | "week" | "month" | "counter";

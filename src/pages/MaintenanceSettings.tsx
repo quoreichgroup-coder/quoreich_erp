@@ -11,6 +11,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { FieldSelect, MaintenancePage } from "@/components/maintenance/MaintenanceCommon";
 import { MaintenanceAdvancedSettings } from "@/components/maintenance/MaintenanceAdvancedSettings";
 import { MaintenanceTimeSettings } from "@/components/maintenance/MaintenanceTimeSettings";
+import { MaintenanceAuditSettings } from "@/components/maintenance/MaintenanceAuditSettings";
 import { maintenanceErrorMessage, useMaintenanceMutation } from "@/hooks/use-maintenance";
 import { REFERENCE_KIND_LABEL, type MaintenanceSetup, type ReferenceKind } from "@/lib/maintenance";
 
@@ -91,5 +92,6 @@ function Settings({ tenantId, setup }: { tenantId: string; setup: MaintenanceSet
     </Card>
     <MaintenanceAdvancedSettings tenantId={tenantId} setup={setup} />
     <MaintenanceTimeSettings key={setup.settings.version} tenantId={tenantId} setup={setup} />
+    <MaintenanceAuditSettings key={`audit-${setup.settings.version}`} tenantId={tenantId} setup={setup} />
   </div>;
 }
