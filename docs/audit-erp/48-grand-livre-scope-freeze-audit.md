@@ -432,3 +432,11 @@ s'exerce à la validation de la reprise des soldes ; la reprise des dettes (V330
 qui peut afficher `gl_opening_ap_concordance` sur son écran (proposé dans `COORDINATION-ACHATS-GL.md`). **Le contrôle ne s'exerce donc qu'à la validation des soldes, pas à l'import des dettes**, alors que la décision visait « l'une ou l'autre reprise » : à compléter côté Achats. Une reprise des
 dettes faite **après** la validation des soldes n'est pas bloquée : la lecture la signale.
 
+## 21. Documentation utilisateur (WP30, 20/12/2026)
+
+Guide utilisateur du grand livre, écran par écran : [français](../guides/guide-utilisateur-grand-livre.md),
+[anglais](../guides/user-guide-general-ledger.en.md). Les droits par défaut y sont relevés dans les migrations
+(`accounting.chart_admin`, `accounting.import_validate`, `periods.close` et `periods.reopen` : administrateur seul).
+Restent : le tutoriel Playwright sur un cas synthétique (société neuve à chaque exécution, réinitialisation par une
+base jetable) et le dossier de preuves des deux hébergements ; le nuage attend le déploiement de V360–V369.
+
