@@ -50,7 +50,7 @@ public class PayableController {
       "print_payment_advice_terms", "print_credit_note_terms", "print_signatures", "invoice_signatures", "payment_advice_signatures",
       "advance_signatures", "credit_note_signatures",
       // V390 — date de base de l'échéance (modèle Oracle) et délai d'acceptation après réception.
-      "terms_date_basis", "receipt_acceptance_days");
+      "terms_date_basis", "receipt_acceptance_days", "auto_lettering");
   static final Set<String> SERIES = Set.of("prefix", "format", "next_number", "reset_frequency");
   static final Set<String> METHOD = Set.of("code", "label", "is_default", "is_active");
   static final Set<String> WITHHOLDING = Set.of("category", "rate_pct", "gl_account", "is_active", "base", "min_base", "valid_from", "valid_to");
