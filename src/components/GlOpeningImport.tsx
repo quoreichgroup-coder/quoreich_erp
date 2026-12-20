@@ -81,7 +81,7 @@ export function GlOpeningImport() {
             </div>
             <div className="flex flex-col gap-1">
               <Label htmlFor="opening-file">{tr("gl:opening_import.fichier_de_balance_excel_ou_csv")}</Label>
-              <Input id="opening-file" type="file" accept={TABLE_FILE_ACCEPT} className="h-8 w-72 text-xs" disabled={!canPrepare}
+              <Input id="opening-file" type="file" accept={TABLE_FILE_ACCEPT} className="h-8 w-full sm:w-72 text-xs" disabled={!canPrepare}
                 onChange={(e) => { const f = e.target.files?.[0]; if (f) void read(f); }} />
             </div>
             <Button size="sm" variant="outline" onClick={template} data-testid="opening-template">
