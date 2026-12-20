@@ -132,7 +132,11 @@ Aucun de ces tests ne couvre G-01, G-03 ou G-04 : leur vert ne contredit pas ces
 | Fermeture définitive d'exercice | D365 recommande de ne pas la cocher avant la fin des audits ([Microsoft](https://learn.microsoft.com/en-us/dynamics365/finance/general-ledger/year-end-close)) | QERP : clôture d'exercice déjà définitive ; à confirmer avec le comptable |
 | Passage au GL | Sage 300 onglet Intégration (audit 35) | Déjà en place (V162–V165) |
 
-Sage 100cloud Comptabilité : non documenté dans cette passe (`SOURCE_INCOMPLETE`).
+| Suivi de la clôture | Oracle Fusion « Close Monitor » : statut de clôture de la période par module et par ledger, responsable désigné par ledger ([Oracle](https://docs.oracle.com/en/cloud/saas/financials/25c/faigl/overview-of-close-monitor.html)) ; modules auxiliaires clôturés avant le GL, après transfert de leurs écritures ([Oracle](https://docs.oracle.com/en/cloud/saas/financials/25c/fappp/considerations-for-closing-a-payables-period.html)) | Déjà équivalent : cockpit de clôture mensuelle (V364) et ordre bloquant « GL en dernier » (V33) ; pas de hiérarchie de ledgers (une société = un ledger, isolation stricte) |
+| Clôture d'exercice et à-nouveaux | Sage 100 Comptabilité : sauvegarde, clôture totale des journaux, impression des états, puis « Clôture de l'exercice » qui génère les à-nouveaux selon le mode de report de la nature de compte (solde / solde détaillé) — source : communauté Sage, réponses de partenaires ([Sage Community](https://communityhub.sage.com/fr/sage-100/f/discussion-generale/245270/sage-100-comptabilite-i7-impossible-de-cloturer-le-1er-exercice), [Sage Community](https://communityhub.sage.com/fr/sage-100/f/discussion-generale/251229/report-a-nouveau-detaille-des-immobilisations-en-cours/602258)) | Écart assumé (décision du 19/12, « as SAP ») : pas d'écriture d'à-nouveaux, soldes cumulés ; « État des à-nouveaux » imprimable (V121) en tient lieu ; à confirmer avec le comptable |
+
+Sage 100cloud Comptabilité : aide officielle non trouvée en ligne (seule la communauté Sage documente la clôture) ; statut
+`SOURCE_INCOMPLETE` maintenu pour la documentation éditeur, complété par la communauté le 20/12/2026.
 
 ## 7. Décisions à trancher par le propriétaire (avant Gate B)
 
