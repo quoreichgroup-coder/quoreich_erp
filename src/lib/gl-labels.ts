@@ -61,3 +61,22 @@ export function statusLabel(code: string | null | undefined): string {
   if (!code) return "—";
   return ENTRY_STATUSES[code] ?? code;
 }
+
+const APPROVAL_STATUSES: Record<string, string> = {
+  submitted: "En attente d'approbation",
+  approved: "Approuvée",
+  rejected: "Rejetée",
+};
+
+/** V361 : état du circuit d'approbation d'une écriture manuelle. */
+export function approvalLabel(code: string | null | undefined): string {
+  if (!code) return "—";
+  return APPROVAL_STATUSES[code] ?? code;
+}
+
+/** Statut affiché d'une écriture : un brouillon soumis ou rejeté le dit. */
+export function entryStatusLabel(e: { status: string; approval_status?: string | null }): string {
+  if (e.status === "draft" && e.approval_status === "submitted") return "À approuver";
+  if (e.status === "draft" && e.approval_status === "rejected") return "Rejetée";
+  return statusLabel(e.status);
+}

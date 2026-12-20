@@ -2,7 +2,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Table } from "@/components/ui/table";
 import { PageHeader } from "@/components/PageHeader";
 import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { PageShell } from "@/components/PageShell";
 import { Breadcrumb } from "@/components/Breadcrumb";
 import { GuidanceBanner } from "@/components/GuidanceBanner";
@@ -13,11 +13,16 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { AlertTriangle, Calculator, CheckCircle, Clock, Eye, Loader2, Plus, Scale, Settings2, ShieldCheck, Trash2 } from "lucide-react";
+import { AlertTriangle, Calculator, CheckCircle, Clock, Eye, Loader2, Lock, Plus, Scale, Settings2, ShieldCheck, Trash2 } from "lucide-react";
+import { GlCloseCockpit } from "@/components/GlCloseCockpit";
 import { cn } from "@/lib/utils";
 import { useGLPeriods } from "@/hooks/use-gl-data";
 import { useGlAccountOptions } from "@/hooks/use-accounting-setup";
 import { useMyAccess } from "@/hooks/use-my-access";
+import { tr } from "@/i18n";
+import { formatDateTime, formatNumber } from "@/lib/locale-format";
+import { useTranslation } from "react-i18next";
+import { lazyValue } from "@/i18n/lazy-value";
 import {
   CHECK_LABELS, useGlAuditTrail, useGlFindings, useGlIntegrity, useGlReconciliation, useReviewFinding, type GlFinding,
 } from "@/hooks/use-gl-controls";
@@ -27,25 +32,26 @@ import {
  * concordance des livres auxiliaires avec leurs comptes collectifs, intégrité de la comptabilité,
  * piste d'audit, périodes et simulateur d'écriture. Plus aucune donnée de démonstration.
  */
-const fmt = (n: number) => n.toLocaleString("fr-FR", { maximumFractionDigits: 2 });
+const fmt = (n: number) => formatNumber(n, { maximumFractionDigits: 2 });
 const today = () => new Date().toISOString().slice(0, 10);
 const yearStart = () => `${new Date().getFullYear()}-01-01`;
-const SEVERITY: Record<string, [string, string]> = { critical: ["error", "Critique"], warning: ["warning", "À examiner"], info: ["info", "Information"] };
+const SEVERITY: Record<string, [string, string]> = lazyValue(() => ({ critical: ["error", tr("gl:control.critique")], warning: ["warning", tr("gl:control.a_examiner")], info: ["info", tr("gl:control.information")] }));
 
-const tabs = [
-  { id: "anomalies", label: "Anomalies", icon: AlertTriangle },
-  { id: "reconciliation", label: "Concordance des livres", icon: Scale },
-  { id: "integrity", label: "Intégrité", icon: ShieldCheck },
-  { id: "audit", label: "Piste d'audit", icon: Eye },
-  { id: "periods", label: "Périodes", icon: Clock },
-  { id: "simulation", label: "Simulateur d'écriture", icon: Calculator },
-] as const;
+const tabs = lazyValue(() => ([
+  { id: "anomalies", label: tr("gl:control.anomalies"), icon: AlertTriangle },
+  { id: "reconciliation", label: tr("gl:control.concordance_des_livres"), icon: Scale },
+  { id: "integrity", label: tr("gl:control.integrite"), icon: ShieldCheck },
+  { id: "audit", label: tr("gl:control.piste_d_audit"), icon: Eye },
+  { id: "close", label: tr("gl:control.cloture_mensuelle"), icon: Lock },
+  { id: "periods", label: tr("gl:control.periodes"), icon: Clock },
+  { id: "simulation", label: tr("gl:control.simulateur_d_ecriture"), icon: Calculator },
+] as const));
 
 function Periode({ from, to, onFrom, onTo }: { from: string; to: string; onFrom: (v: string) => void; onTo: (v: string) => void }) {
   return (
     <div className="grid min-w-0 w-full grid-cols-1 gap-2 text-xs sm:w-auto sm:grid-cols-2">
       <div className="flex min-w-0 items-center gap-2">
-        <label className="shrink-0 text-muted-foreground" htmlFor="ctl-from">Du</label>
+        <label className="shrink-0 text-muted-foreground" htmlFor="ctl-from">{tr("gl:control.du")}</label>
         <Input id="ctl-from" type="date" className="h-8 min-w-0 flex-1 text-xs sm:w-36 sm:flex-none" value={from} onChange={(e) => onFrom(e.target.value)} />
       </div>
       <div className="flex min-w-0 items-center gap-2">
@@ -62,14 +68,14 @@ function ReviewDialog({ finding, onClose }: { finding: GlFinding; onClose: () =>
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
       <DialogContent className="max-w-md">
-        <DialogHeader><DialogTitle className="text-sm">Examiner : {CHECK_LABELS[finding.check_code] ?? finding.check_code} — {finding.piece_number}</DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle className="text-sm">{tr("gl:control.examiner")} {CHECK_LABELS[finding.check_code] ?? finding.check_code} — {finding.piece_number}</DialogTitle></DialogHeader>
         <p className="text-xs text-muted-foreground">{finding.detail}</p>
-        <label htmlFor="review-comment" className="block text-xs font-medium">Justification (obligatoire)</label>
+        <label htmlFor="review-comment" className="block text-xs font-medium">{tr("gl:control.justification_obligatoire")}</label>
         <Textarea id="review-comment" value={comment} onChange={(e) => setComment(e.target.value)} maxLength={1000} />
         <DialogFooter>
-          <Button variant="outline" size="sm" onClick={onClose}>Annuler</Button>
+          <Button variant="outline" size="sm" onClick={onClose}>{tr("gl:control.annuler")}</Button>
           <Button size="sm" disabled={!comment.trim() || review.isPending}
-            onClick={() => review.mutate({ check: finding.check_code, entryId: finding.entry_id, comment: comment.trim() }, { onSuccess: onClose })}>Enregistrer l'examen</Button>
+            onClick={() => review.mutate({ check: finding.check_code, entryId: finding.entry_id, comment: comment.trim() }, { onSuccess: onClose })}>{tr("gl:control.enregistrer_l_examen")}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -84,36 +90,36 @@ function Anomalies({ canReview }: { canReview: boolean }) {
   const q = useGlFindings(from, to);
   const rows = (q.data ?? []).filter((f) => showReviewed || !f.reviewed);
   return (
-    <section className="bg-card border border-border rounded-lg" aria-label="Anomalies">
+    <section className="bg-card border border-border rounded-lg" aria-label={tr("gl:control.anomalies")}>
       <div className="p-3 border-b border-border flex flex-wrap items-center gap-3">
         <Periode from={from} to={to} onFrom={setFrom} onTo={setTo} />
-        <label className="flex min-h-11 items-center gap-2 text-xs"><input type="checkbox" checked={showReviewed} onChange={(e) => setShowReviewed(e.target.checked)} /> Afficher les anomalies examinées</label>
+        <label className="flex min-h-11 items-center gap-2 text-xs"><input type="checkbox" checked={showReviewed} onChange={(e) => setShowReviewed(e.target.checked)} /> {tr("gl:control.afficher_les_anomalies_examinees")}</label>
         <div className="ml-auto">
-          <ExportButtons label="Exporter les anomalies" rows={rows.map((f) => ({ controle: CHECK_LABELS[f.check_code] ?? f.check_code, gravite: SEVERITY[f.severity]?.[1] ?? f.severity,
-            piece: f.piece_number ?? "", date: f.entry_date, montant: f.amount, detail: f.detail, examen: f.reviewed ? f.review_comment ?? "examinée" : "" }))}
-            columns={[{ key: "controle", header: "Contrôle" }, { key: "gravite", header: "Gravité" }, { key: "piece", header: "Pièce" }, { key: "date", header: "Date" },
-              { key: "montant", header: "Montant" }, { key: "detail", header: "Détail" }, { key: "examen", header: "Examen" }]} filename={`anomalies-grand-livre-${to}`} />
+          <ExportButtons label={tr("gl:control.exporter_les_anomalies")} rows={rows.map((f) => ({ controle: CHECK_LABELS[f.check_code] ?? f.check_code, gravite: SEVERITY[f.severity]?.[1] ?? f.severity,
+            piece: f.piece_number ?? "", date: f.entry_date, montant: f.amount, detail: f.detail, examen: f.reviewed ? f.review_comment ?? tr("gl:control.examinee_2") : "" }))}
+            columns={[{ key: "controle", header: tr("gl:control.controle") }, { key: "gravite", header: tr("gl:control.gravite") }, { key: "piece", header: tr("gl:control.piece") }, { key: "date", header: tr("gl:control.date") },
+              { key: "montant", header: tr("gl:control.montant") }, { key: "detail", header: tr("gl:control.detail") }, { key: "examen", header: tr("gl:control.examen") }]} filename={`anomalies-grand-livre-${to}`} />
         </div>
       </div>
       {q.isLoading ? <div className="p-8 flex justify-center"><Loader2 className="w-5 h-5 animate-spin" /></div>
-        : q.isError ? <div className="p-4 text-xs text-destructive" role="alert">{(q.error as Error).message} <Button size="sm" variant="outline" className="h-6 ml-2 text-xs" onClick={() => q.refetch()}>Réessayer</Button></div>
+        : q.isError ? <div className="p-4 text-xs text-destructive" role="alert">{(q.error as Error).message} <Button size="sm" variant="outline" className="h-6 ml-2 text-xs" onClick={() => q.refetch()}>{tr("gl:control.reessayer")}</Button></div>
         : (
           <div className="overflow-x-auto">
-            <Table aria-label="Anomalies du grand livre" className="w-full text-xs" data-testid="gl-findings">
+            <Table aria-label={tr("gl:control.anomalies_du_grand_livre")} className="w-full text-xs" data-testid="gl-findings">
               <thead><tr className="border-b border-border bg-muted/30 text-muted-foreground">
-                <th className="px-3 py-2 text-left">Contrôle</th><th className="text-left">Gravité</th><th className="text-left">Pièce</th><th className="text-left">Date</th>
-                <th className="text-right">Montant</th><th className="text-left pl-3">Détail</th><th className="text-left">Examen</th>
+                <th className="px-3 py-2 text-left">{tr("gl:control.controle")}</th><th className="text-left">{tr("gl:control.gravite")}</th><th className="text-left">{tr("gl:control.piece")}</th><th className="text-left">{tr("gl:control.date")}</th>
+                <th className="text-right">{tr("gl:control.montant")}</th><th className="text-left pl-3">{tr("gl:control.detail")}</th><th className="text-left">{tr("gl:control.examen")}</th>
               </tr></thead>
               <tbody>
-                {rows.length === 0 && <tr><td colSpan={7} className="p-6 text-center text-muted-foreground">Aucune anomalie sur la période.</td></tr>}
+                {rows.length === 0 && <tr><td colSpan={7} className="p-6 text-center text-muted-foreground">{tr("gl:control.aucune_anomalie_sur_la_periode")}</td></tr>}
                 {rows.map((f) => (
                   <tr key={`${f.check_code}-${f.entry_id}`} data-testid="gl-finding" className="border-b border-border/50">
                     <td className="px-3 py-2">{CHECK_LABELS[f.check_code] ?? f.check_code}</td>
                     <td><StatusBadge status={SEVERITY[f.severity]?.[0] ?? "info"} label={SEVERITY[f.severity]?.[1] ?? f.severity} /></td>
                     <td className="font-mono">{f.piece_number}</td><td className="tabular-nums">{f.entry_date}</td>
                     <td className="text-right tabular-nums">{fmt(f.amount)}</td><td className="pl-3 max-w-[28rem]">{f.detail}</td>
-                    <td>{f.reviewed ? <span className="text-success" title={f.review_comment ?? ""}>Examinée</span>
-                      : canReview ? <Button size="sm" variant="outline" className="h-6 text-[10px]" onClick={() => setOpen(f)}>Examiner</Button> : "—"}</td>
+                    <td>{f.reviewed ? <span className="text-success" title={f.review_comment ?? ""}>{tr("gl:control.examinee")}</span>
+                      : canReview ? <Button size="sm" variant="outline" className="h-6 text-[10px]" onClick={() => setOpen(f)}>{tr("gl:control.examiner_2")}</Button> : "—"}</td>
                   </tr>
                 ))}
               </tbody>
@@ -129,19 +135,19 @@ function Concordance() {
   const [asOf, setAsOf] = useState(today());
   const q = useGlReconciliation(asOf);
   return (
-    <section className="bg-card border border-border rounded-lg" aria-label="Concordance des livres">
+    <section className="bg-card border border-border rounded-lg" aria-label={tr("gl:control.concordance_des_livres")}>
       <div className="p-3 border-b border-border flex flex-wrap items-center gap-3">
-        <label className="block text-xs text-muted-foreground" htmlFor="recon-date">Arrêté au</label>
+        <label className="block text-xs text-muted-foreground" htmlFor="recon-date">{tr("gl:control.arrete_au")}</label>
         <Input id="recon-date" type="date" className="h-8 w-40 text-xs" value={asOf} onChange={(e) => setAsOf(e.target.value)} />
-        <p className="text-[11px] text-muted-foreground">Chaque livre auxiliaire doit égaler le solde de ses comptes collectifs (AUDCIF : concordance des livres). Tolérance et contrôles : paramètres du grand livre.</p>
+        <p className="text-[11px] text-muted-foreground">{tr("gl:control.chaque_livre_auxiliaire_doit_egaler_le_solde")}</p>
       </div>
       {q.isLoading ? <div className="p-8 flex justify-center"><Loader2 className="w-5 h-5 animate-spin" /></div>
         : q.isError ? <div className="p-4 text-xs text-destructive" role="alert">{(q.error as Error).message}</div>
         : (
-          <Table aria-label="Concordance des livres" className="w-full text-xs" data-testid="gl-reconciliation">
+          <Table aria-label={tr("gl:control.concordance_des_livres")} className="w-full text-xs" data-testid="gl-reconciliation">
             <thead><tr className="border-b border-border bg-muted/30 text-muted-foreground">
-              <th className="px-3 py-2 text-left">Livre</th><th className="text-right">Livre auxiliaire</th><th className="text-right">Grand livre</th>
-              <th className="text-right">Écart</th><th className="text-left pl-3">État</th><th className="text-left">Explication</th>
+              <th className="px-3 py-2 text-left">{tr("gl:control.livre")}</th><th className="text-right">{tr("gl:control.livre_auxiliaire")}</th><th className="text-right">{tr("gl:control.grand_livre")}</th>
+              <th className="text-right">{tr("gl:control.ecart")}</th><th className="text-left pl-3">{tr("gl:control.etat")}</th><th className="text-left">{tr("gl:control.explication")}</th>
             </tr></thead>
             <tbody>
               {(q.data ?? []).map((r, i) => (
@@ -149,7 +155,7 @@ function Concordance() {
                   <td className="px-3 py-2">{r.label}</td>
                   <td className="text-right tabular-nums">{fmt(r.subledger)}</td><td className="text-right tabular-nums">{fmt(r.ledger)}</td>
                   <td className={cn("text-right tabular-nums", r.difference !== 0 && r.status === "warning" && "text-destructive font-medium")}>{fmt(r.difference)}</td>
-                  <td className="pl-3">{r.status === "pass" ? <StatusBadge status="success" label="Concordant" /> : r.status === "pending" ? <StatusBadge status="info" label={statusLabel("pending")} /> : <StatusBadge status="warning" label="Écart à justifier" />}</td>
+                  <td className="pl-3">{r.status === "pass" ? <StatusBadge status="success" label={tr("gl:control.concordant")} /> : r.status === "pending" ? <StatusBadge status="info" label={statusLabel("pending")} /> : <StatusBadge status="warning" label={tr("gl:control.ecart_a_justifier")} />}</td>
                   <td className="text-muted-foreground max-w-[24rem]">{r.detail}</td>
                 </tr>
               ))}
@@ -163,10 +169,10 @@ function Concordance() {
 function Integrite() {
   const q = useGlIntegrity();
   return (
-    <section className="bg-card border border-border rounded-lg" aria-label="Intégrité">
+    <section className="bg-card border border-border rounded-lg" aria-label={tr("gl:control.integrite")}>
       <div className="p-3 border-b border-border flex flex-wrap items-center justify-between">
-        <h3 className="text-sm font-semibold">Intégrité de la comptabilité (toute la société)</h3>
-        <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => q.refetch()} disabled={q.isFetching}>Relancer les contrôles</Button>
+        <h3 className="text-sm font-semibold">{tr("gl:control.integrite_de_la_comptabilite_toute_la_societe")}</h3>
+        <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => q.refetch()} disabled={q.isFetching}>{tr("gl:control.relancer_les_controles")}</Button>
       </div>
       {q.isLoading ? <div className="p-8 flex justify-center"><Loader2 className="w-5 h-5 animate-spin" /></div>
         : q.isError ? <div className="p-4 text-xs text-destructive" role="alert">{(q.error as Error).message}</div>
@@ -175,7 +181,7 @@ function Integrite() {
             {(q.data ?? []).map((c) => (
               <li key={c.check_code} className="p-3 flex items-start gap-3 text-xs" data-testid="gl-integrity-check">
                 <StatusBadge status={c.status === "pass" ? "success" : c.status === "fail" ? "error" : "warning"}
-                  label={c.status === "pass" ? "Réussi" : c.status === "fail" ? `Échec (${c.issues})` : `À examiner (${c.issues})`} />
+                  label={c.status === "pass" ? tr("gl:control.reussi") : c.status === "fail" ? tr("gl:control.echec_issues", { issues: c.issues }) : tr("gl:control.a_examiner_issues", { issues: c.issues })} />
                 <div><p className="font-medium">{c.label}</p><p className="text-muted-foreground">{c.detail}</p></div>
               </li>
             ))}
@@ -191,17 +197,17 @@ function PisteAudit() {
   const [search, setSearch] = useState("");
   const q = useGlAuditTrail(from, to);
   const rows = (q.data ?? []).filter((r) => `${r.action} ${r.user_name ?? ""} ${r.details ?? ""} ${r.piece_number ?? ""}`.toLowerCase().includes(search.toLowerCase()));
-  const ACTIONS: Record<string, string> = { Created: "Créée", Posted: "Comptabilisée", Reversed: "Contre-passée", Cancelled: "Annulée", Updated: "Modifiée", Approved: "Validée", Rejected: "Rejetée", Deleted: "Brouillon supprimé" };
+  const ACTIONS: Record<string, string> = { Created: tr("gl:control.creee"), Posted: tr("gl:control.comptabilisee"), Reversed: tr("gl:control.contre_passee"), Cancelled: tr("gl:control.annulee"), Updated: tr("gl:control.modifiee"), Approved: tr("gl:control.validee"), Rejected: tr("gl:control.rejetee"), Deleted: tr("gl:control.brouillon_supprime") };
   return (
-    <section className="bg-card border border-border rounded-lg" aria-label="Piste d'audit">
+    <section className="bg-card border border-border rounded-lg" aria-label={tr("gl:control.piste_d_audit")}>
       <div className="p-3 border-b border-border flex flex-wrap items-center gap-3">
         <Periode from={from} to={to} onFrom={setFrom} onTo={setTo} />
-        <Input aria-label="Rechercher dans la piste d'audit" placeholder="Pièce, utilisateur, action…" className="h-8 w-56 text-xs" value={search} onChange={(e) => setSearch(e.target.value)} />
-        <span className="text-[11px] text-muted-foreground">Lecture seule : écrite par la base à chaque création, comptabilisation ou contre-passation.</span>
+        <Input aria-label={tr("gl:control.rechercher_dans_la_piste_d_audit")} placeholder={tr("gl:control.piece_utilisateur_action")} className="h-8 w-56 text-xs" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <span className="text-[11px] text-muted-foreground">{tr("gl:control.lecture_seule_ecrite_par_la_base_a")}</span>
         <div className="ml-auto">
-          <ExportButtons label="Exporter la piste d'audit" rows={rows.map((r) => ({ date: new Date(r.created_at).toLocaleString("fr-FR"), action: ACTIONS[r.action] ?? r.action,
+          <ExportButtons label={tr("gl:control.exporter_la_piste_d_audit")} rows={rows.map((r) => ({ date: formatDateTime(r.created_at), action: ACTIONS[r.action] ?? r.action,
             piece: r.piece_number ?? "", utilisateur: r.user_name ?? "", detail: r.details ?? "" }))}
-            columns={[{ key: "date", header: "Date" }, { key: "action", header: "Action" }, { key: "piece", header: "Pièce" }, { key: "utilisateur", header: "Utilisateur" }, { key: "detail", header: "Détail" }]}
+            columns={[{ key: "date", header: tr("gl:control.date") }, { key: "action", header: tr("gl:control.action") }, { key: "piece", header: tr("gl:control.piece") }, { key: "utilisateur", header: tr("gl:control.utilisateur") }, { key: "detail", header: tr("gl:control.detail") }]}
             filename={`piste-audit-${from}-${to}`} />
         </div>
       </div>
@@ -209,12 +215,12 @@ function PisteAudit() {
         : q.isError ? <div className="p-4 text-xs text-destructive" role="alert">{(q.error as Error).message}</div>
         : (
           <div className="overflow-x-auto max-h-[60vh]">
-            <Table aria-label="Piste d’audit du grand livre" className="w-full text-xs" data-testid="gl-audit-trail">
-              <thead className="sticky top-0 bg-muted"><tr className="text-muted-foreground"><th className="px-3 py-2 text-left">Date</th><th className="text-left">Action</th><th className="text-left">Pièce</th><th className="text-left">Utilisateur</th><th className="text-left">Détail</th></tr></thead>
+            <Table aria-label={tr("gl:control.piste_daudit_du_grand_livre")} className="w-full text-xs" data-testid="gl-audit-trail">
+              <thead className="sticky top-0 bg-muted"><tr className="text-muted-foreground"><th className="px-3 py-2 text-left">{tr("gl:control.date")}</th><th className="text-left">{tr("gl:control.action")}</th><th className="text-left">{tr("gl:control.piece")}</th><th className="text-left">{tr("gl:control.utilisateur")}</th><th className="text-left">{tr("gl:control.detail")}</th></tr></thead>
               <tbody>
-                {rows.length === 0 && <tr><td colSpan={5} className="p-6 text-center text-muted-foreground">Aucun événement sur la période.</td></tr>}
+                {rows.length === 0 && <tr><td colSpan={5} className="p-6 text-center text-muted-foreground">{tr("gl:control.aucun_evenement_sur_la_periode")}</td></tr>}
                 {rows.map((r) => (
-                  <tr key={r.id} className="border-t border-border/50"><td className="px-3 py-1.5 whitespace-nowrap">{new Date(r.created_at).toLocaleString("fr-FR")}</td>
+                  <tr key={r.id} className="border-t border-border/50"><td className="px-3 py-1.5 whitespace-nowrap">{formatDateTime(r.created_at)}</td>
                     <td>{ACTIONS[r.action] ?? r.action}</td><td className="font-mono">{r.piece_number ?? "—"}</td><td>{r.user_name ?? "—"}</td><td className="text-muted-foreground">{r.details}</td></tr>
                 ))}
               </tbody>
@@ -228,25 +234,25 @@ function PisteAudit() {
 function Periodes() {
   const { data: periods = [], isLoading } = useGLPeriods();
   return (
-    <section className="bg-card border border-border rounded-lg" aria-label="Périodes">
+    <section className="bg-card border border-border rounded-lg" aria-label={tr("gl:control.periodes")}>
       <div className="p-3 border-b border-border flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold">Écritures par période</h3>
-        <Button asChild size="sm" variant="outline" className="h-7 text-xs"><Link to="/settings?tab=fiscal">Clôturer ou rouvrir dans le calendrier fiscal</Link></Button>
+        <h3 className="text-sm font-semibold">{tr("gl:control.ecritures_par_periode")}</h3>
+        <Button asChild size="sm" variant="outline" className="h-7 text-xs"><Link to="/settings?tab=fiscal">{tr("gl:control.cloturer_ou_rouvrir_dans_le_calendrier_fiscal")}</Link></Button>
       </div>
       {isLoading ? <div className="p-8 flex justify-center"><Loader2 className="w-5 h-5 animate-spin" /></div> : (
-        <Table aria-label="Écritures par période" className="w-full text-xs">
+        <Table aria-label={tr("gl:control.ecritures_par_periode")} className="w-full text-xs">
           <thead><tr className="border-b border-border bg-muted/30 text-muted-foreground">
-            {["Période", "Statut", "Comptabilisées", "Brouillons", "Débit", "Crédit", "Équilibrée"].map((h) => <th key={h} className="px-3 py-2 text-left">{h}</th>)}
+            {[tr("gl:control.periode"), tr("gl:control.statut"), tr("gl:control.comptabilisees"), tr("gl:control.brouillons"), tr("gl:control.debit"), tr("gl:control.credit"), tr("gl:control.equilibree")].map((h) => <th key={h} className="px-3 py-2 text-left">{h}</th>)}
           </tr></thead>
           <tbody>
-            {periods.length === 0 && <tr><td colSpan={7} className="p-6 text-center text-muted-foreground">Aucune écriture comptable enregistrée.</td></tr>}
+            {periods.length === 0 && <tr><td colSpan={7} className="p-6 text-center text-muted-foreground">{tr("gl:control.aucune_ecriture_comptable_enregistree")}</td></tr>}
             {periods.map((p: any) => (
               <tr key={p.period} className="border-b border-border/50">
                 <td className="px-3 py-2 font-mono">{p.period}</td>
-                <td><StatusBadge status={p.status === "closed" ? "success" : "info"} label={p.status === "closed" ? "Clôturée" : "Ouverte"} /></td>
+                <td><StatusBadge status={p.status === "closed" ? "success" : "info"} label={p.status === "closed" ? tr("gl:control.cloturee") : tr("gl:control.ouverte")} /></td>
                 <td className="tabular-nums">{p.posted_count}</td><td className={cn("tabular-nums", p.draft_count > 0 && "text-warning font-medium")}>{p.draft_count}</td>
                 <td className="tabular-nums">{fmt(Number(p.total_debit))}</td><td className="tabular-nums">{fmt(Number(p.total_credit))}</td>
-                <td>{Number(p.total_debit) === Number(p.total_credit) ? <span className="text-success">Oui</span> : <span className="text-destructive">Non</span>}</td>
+                <td>{Number(p.total_debit) === Number(p.total_credit) ? <span className="text-success">{tr("gl:control.oui")}</span> : <span className="text-destructive">{tr("gl:control.non")}</span>}</td>
               </tr>
             ))}
           </tbody>
@@ -267,41 +273,45 @@ function Simulateur() {
   const credit = lines.reduce((s, l) => s + num(l.credit), 0);
   const issues = useMemo(() => {
     const out: string[] = [];
-    if (lines.some((l) => (num(l.debit) || num(l.credit)) && !l.account)) out.push("Une ligne chiffrée n'a pas de compte.");
-    if (lines.some((l) => num(l.debit) && num(l.credit))) out.push("Une ligne ne porte pas à la fois un débit et un crédit.");
-    if (debit !== credit) out.push(`Écart débit − crédit : ${fmt(debit - credit)}.`);
-    if (debit === 0) out.push("Écriture sans montant.");
+    if (lines.some((l) => (num(l.debit) || num(l.credit)) && !l.account)) out.push(tr("gl:control.une_ligne_chiffree_n_a_pas_de"));
+    if (lines.some((l) => num(l.debit) && num(l.credit))) out.push(tr("gl:control.une_ligne_ne_porte_pas_a_la"));
+    if (debit !== credit) out.push(tr("gl:control.ecart_debit_credit_v0", { v0: fmt(debit - credit) }));
+    if (debit === 0) out.push(tr("gl:control.ecriture_sans_montant"));
     return out;
   }, [lines, debit, credit]);
   const set = (i: number, k: keyof SimLine, v: string) => setLines(lines.map((l, j) => (j === i ? { ...l, [k]: v } : l)));
   return (
-    <section className="bg-card border border-border rounded-lg p-4 space-y-3 max-w-3xl" aria-label="Simulateur d'écriture">
-      <p className="text-xs text-muted-foreground">Tester une écriture avant de la saisir : comptes actifs du plan de la société, équilibre débit / crédit. Rien n'est enregistré.</p>
-      <Table aria-label="Simulation d’écriture" className="w-full text-xs">
-        <thead><tr className="text-muted-foreground"><th className="text-left">Compte</th><th className="text-right">Débit</th><th className="text-right">Crédit</th><th /></tr></thead>
+    <section className="bg-card border border-border rounded-lg p-4 space-y-3 max-w-3xl" aria-label={tr("gl:control.simulateur_d_ecriture")}>
+      <p className="text-xs text-muted-foreground">{tr("gl:control.tester_une_ecriture_avant_de_la_saisir")}</p>
+      <Table aria-label={tr("gl:control.simulation_decriture")} className="w-full text-xs">
+        <thead><tr className="text-muted-foreground"><th className="text-left">{tr("gl:control.compte")}</th><th className="text-right">{tr("gl:control.debit")}</th><th className="text-right">{tr("gl:control.credit")}</th><th /></tr></thead>
         <tbody>
           {lines.map((l, i) => (
             <tr key={i}>
-              <td className="py-1 pr-2"><select aria-label={`Compte ligne ${i + 1}`} className="h-8 w-full rounded border border-input bg-background px-1 text-xs" value={l.account} onChange={(e) => set(i, "account", e.target.value)}>
-                <option value="">— compte —</option>{options.map((a) => <option key={a.id} value={a.id}>{a.code} — {a.name}</option>)}</select></td>
-              <td className="pr-2"><Input aria-label={`Débit ligne ${i + 1}`} inputMode="decimal" className="h-8 text-xs text-right" value={l.debit} onChange={(e) => set(i, "debit", e.target.value)} /></td>
-              <td className="pr-2"><Input aria-label={`Crédit ligne ${i + 1}`} inputMode="decimal" className="h-8 text-xs text-right" value={l.credit} onChange={(e) => set(i, "credit", e.target.value)} /></td>
-              <td><Button size="icon" variant="ghost" className="h-7 w-7" aria-label={`Retirer la ligne ${i + 1}`} disabled={lines.length <= 2} onClick={() => setLines(lines.filter((_, j) => j !== i))}><Trash2 className="w-3.5 h-3.5" /></Button></td>
+              <td className="py-1 pr-2"><select aria-label={tr("gl:control.compte_ligne_v0", { v0: i + 1 })} className="h-8 w-full rounded border border-input bg-background px-1 text-xs" value={l.account} onChange={(e) => set(i, "account", e.target.value)}>
+                <option value="">{tr("gl:control.compte_2")}</option>{options.map((a) => <option key={a.id} value={a.id}>{a.code} — {a.name}</option>)}</select></td>
+              <td className="pr-2"><Input aria-label={tr("gl:control.debit_ligne_v0", { v0: i + 1 })} inputMode="decimal" className="h-8 text-xs text-right" value={l.debit} onChange={(e) => set(i, "debit", e.target.value)} /></td>
+              <td className="pr-2"><Input aria-label={tr("gl:control.credit_ligne_v0", { v0: i + 1 })} inputMode="decimal" className="h-8 text-xs text-right" value={l.credit} onChange={(e) => set(i, "credit", e.target.value)} /></td>
+              <td><Button size="icon" variant="ghost" className="h-7 w-7" aria-label={tr("gl:control.retirer_la_ligne_v0", { v0: i + 1 })} disabled={lines.length <= 2} onClick={() => setLines(lines.filter((_, j) => j !== i))}><Trash2 className="w-3.5 h-3.5" /></Button></td>
             </tr>
           ))}
         </tbody>
-        <tfoot><tr className="font-medium"><td className="pt-2">Total</td><td className="text-right tabular-nums pt-2">{fmt(debit)}</td><td className="text-right tabular-nums pt-2">{fmt(credit)}</td><td /></tr></tfoot>
+        <tfoot><tr className="font-medium"><td className="pt-2">{tr("gl:control.total")}</td><td className="text-right tabular-nums pt-2">{fmt(debit)}</td><td className="text-right tabular-nums pt-2">{fmt(credit)}</td><td /></tr></tfoot>
       </Table>
-      <Button size="sm" variant="outline" className="h-7 text-xs gap-1" onClick={() => setLines([...lines, { account: "", debit: "", credit: "" }])}><Plus className="w-3.5 h-3.5" /> Ajouter une ligne</Button>
+      <Button size="sm" variant="outline" className="h-7 text-xs gap-1" onClick={() => setLines([...lines, { account: "", debit: "", credit: "" }])}><Plus className="w-3.5 h-3.5" /> {tr("gl:control.ajouter_une_ligne")}</Button>
       <div data-testid="simulation-result" className={cn("text-xs rounded-md p-2", issues.length ? "bg-warning/10 text-warning" : "bg-success/10 text-success")}>
-        {issues.length ? issues.map((m) => <p key={m}>{m}</p>) : "Écriture équilibrée : elle peut être saisie dans Écritures (le contrôle analytique et la période ouverte sont vérifiés à la comptabilisation)."}
+        {issues.length ? issues.map((m) => <p key={m}>{m}</p>) : tr("gl:control.ecriture_equilibree_elle_peut_etre_saisie_dans")}
       </div>
     </section>
   );
 }
 
 export default function GLControl() {
-  const [activeTab, setActiveTab] = useState<(typeof tabs)[number]["id"]>("anomalies");
+  // Charge le catalogue du grand livre (suspend jusqu'au chargement) et rerend la page au changement de langue.
+  useTranslation("gl");
+  const [params] = useSearchParams();
+  const initial = tabs.find((t) => t.id === params.get("tab"))?.id ?? "anomalies";
+  const [activeTab, setActiveTab] = useState<(typeof tabs)[number]["id"]>(initial);
   const { data: access } = useMyAccess();
   const canReview = (access?.permissions ?? []).includes("accounting.controls");
   const findings = useGlFindings(yearStart(), today());
@@ -311,19 +321,19 @@ export default function GLControl() {
 
   const open = (findings.data ?? []).filter((f) => !f.reviewed);
   const kpis = [
-    { label: "Anomalies critiques", value: open.filter((f) => f.severity === "critical").length, icon: AlertTriangle, bad: true },
-    { label: "Anomalies à examiner", value: open.filter((f) => f.severity !== "critical").length, icon: Eye, bad: false },
-    { label: "Contrôles d'intégrité en défaut", value: (integrity.data ?? []).filter((c) => c.status !== "pass").length, icon: ShieldCheck, bad: true },
-    { label: "Livres non concordants", value: (recon.data ?? []).filter((r) => r.status !== "pass").length, icon: Scale, bad: true },
-    { label: "Périodes ouvertes", value: periods.filter((p: any) => p.status === "open").length, icon: Clock, bad: false },
+    { label: tr("gl:control.anomalies_critiques"), value: open.filter((f) => f.severity === "critical").length, icon: AlertTriangle, bad: true },
+    { label: tr("gl:control.anomalies_a_examiner"), value: open.filter((f) => f.severity !== "critical").length, icon: Eye, bad: false },
+    { label: tr("gl:control.controles_d_integrite_en_defaut"), value: (integrity.data ?? []).filter((c) => c.status !== "pass").length, icon: ShieldCheck, bad: true },
+    { label: tr("gl:control.livres_non_concordants"), value: (recon.data ?? []).filter((r) => r.status !== "pass").length, icon: Scale, bad: true },
+    { label: tr("gl:control.periodes_ouvertes"), value: periods.filter((p: any) => p.status === "open").length, icon: Clock, bad: false },
   ];
 
   return (
     <PageShell>
-      <Breadcrumb items={[{ label: "Comptabilité et finance" }, { label: "Grand livre", href: "/journal" }, { label: "Contrôle" }]} />
-      <GuidanceBanner title="Contrôle du grand livre"
-        description="Anomalies détectées sur les écritures, concordance des livres auxiliaires avec les comptes collectifs, intégrité, piste d'audit et périodes. Les seuils se règlent dans les paramètres du grand livre." />
-      <PageHeader title="Grand livre — Contrôle" actions={<Button asChild size="sm" variant="outline" className="h-8 text-xs gap-1"><Link to="/journal/settings?tab=controls"><Settings2 className="w-3.5 h-3.5" /> Paramètres des contrôles</Link></Button>} />
+      <Breadcrumb items={[{ label: tr("gl:control.comptabilite_et_finance") }, { label: tr("gl:control.grand_livre"), href: "/journal" }, { label: tr("gl:control.controle") }]} />
+      <GuidanceBanner title={tr("gl:control.controle_du_grand_livre")}
+        description={tr("gl:control.anomalies_detectees_sur_les_ecritures_concordanc")} />
+      <PageHeader title={tr("gl:control.grand_livre_controle")} actions={<Button asChild size="sm" variant="outline" className="h-8 text-xs gap-1"><Link to="/journal/settings?tab=controls"><Settings2 className="w-3.5 h-3.5" /> Paramètres des contrôles</Link></Button>} />
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3" data-testid="gl-control-kpis">
         {kpis.map((k) => (
           <div key={k.label} className="bg-card border border-border rounded-lg p-3 flex flex-wrap items-center gap-2.5">
@@ -333,7 +343,7 @@ export default function GLControl() {
         ))}
       </div>
       <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as typeof activeTab)} className="min-w-0 space-y-4">
-      <TabsList aria-label="Vues du module" className="flex gap-1 border-b border-border overflow-x-auto max-w-full" role="tablist">
+      <TabsList aria-label={tr("gl:control.vues_du_module")} className="flex gap-1 border-b border-border overflow-x-auto max-w-full" role="tablist">
         {tabs.map((t) => (
           <TabsTrigger value={t.id} key={t.id}
             className={cn("flex items-center gap-1.5 px-3 py-2 text-xs font-medium border-b-2 whitespace-nowrap",
@@ -346,9 +356,10 @@ export default function GLControl() {
       <TabsContent value="reconciliation">{activeTab === "reconciliation" && <Concordance />}</TabsContent>
       <TabsContent value="integrity">{activeTab === "integrity" && <Integrite />}</TabsContent>
       <TabsContent value="audit">{activeTab === "audit" && <PisteAudit />}</TabsContent>
+      <TabsContent value="close">{activeTab === "close" && <GlCloseCockpit />}</TabsContent>
       <TabsContent value="periods">{activeTab === "periods" && <Periodes />}</TabsContent>
       <TabsContent value="simulation">{activeTab === "simulation" && <Simulateur />}</TabsContent>
-      <p className="text-[11px] text-muted-foreground flex items-center gap-1"><CheckCircle className="w-3 h-3" /> Contrôles calculés par la base sur les données de la société ; un écart se justifie, il ne se corrige pas en silence.</p>
+      <p className="text-[11px] text-muted-foreground flex items-center gap-1"><CheckCircle className="w-3 h-3" /> {tr("gl:control.controles_calcules_par_la_base_sur_les")}</p>
 
       </Tabs>
     </PageShell>

@@ -12,6 +12,9 @@ export const I18N_READY_PAGES = [
   // Module Maintenance : chaque écran, tous onglets compris.
   "/maintenance", "/maintenance/transactions", "/maintenance/master-data", "/maintenance/reporting",
   "/maintenance/control", "/maintenance/settings",
+  // Grand livre (G-14) : chaque écran, tous onglets compris.
+  "/journal", "/journal/transactions", "/journal/master-data", "/journal/charts", "/journal/reporting",
+  "/journal/control", "/journal/settings",
 ] as const;
 
 export function isI18nReady(pathname: string, search = ""): boolean {
