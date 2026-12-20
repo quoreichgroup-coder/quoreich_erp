@@ -20,7 +20,7 @@ const message = (error: unknown) => error && typeof error === "object" && "messa
 export function GlTransferModulePanel() {
   const { t } = useTranslation(["modules", "common"]);
   const [module, setModule] = useState<TransferModule>("AP");
-  const modules: [TransferModule, string][] = [["AP", "AP"], ["AR", "AR"], ["PURCHASING", tr("gl:transfer.procurement")], ["INVENTORY", tr("gl:transfer.inventory")], ["TREASURY", tr("gl:transfer.treasury")], ["EXPENSES", tr("gl:transfer.expenses")], ["PAYROLL", "HR"], ["ASSETS", tr("gl:transfer.fixedassets")], ["MAINTENANCE", tr("gl:transfer.maintenance")]];
+  const modules: [TransferModule, string][] = [["AP", "AP"], ["AR", "AR"], ["PURCHASING", tr("gl:transfer.procurement")], ["INVENTORY", tr("gl:transfer.inventory")], ["TREASURY", tr("gl:transfer.treasury")], ["EXPENSES", tr("gl:transfer.expenses")], ["PAYROLL", "HR"], ["ASSETS", tr("gl:transfer.fixedassets")], ["MAINTENANCE", tr("gl:transfer.maintenance")], ["PRODUCTION", "Production"]];
   return <div className="flex min-w-0 flex-col gap-3">
     <Select value={module} onValueChange={(value) => setModule(value as TransferModule)}>
       <SelectTrigger aria-label={t("common:glTransfer.module")} className="sm:max-w-sm"><SelectValue /></SelectTrigger>
