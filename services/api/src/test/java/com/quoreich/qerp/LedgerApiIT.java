@@ -260,4 +260,22 @@ class LedgerApiIT {
         .andExpect(status().isOk()).andExpect(jsonPath("$").isArray());
     mvc.perform(get("/api/v1/gl/journals").with(as(ADMIN))).andExpect(status().isOk()).andExpect(jsonPath("$.journals").isArray());
   }
+
+  @Test
+  @DisplayName("V368 : déclaration de TVA par l'API (aperçu, paramètre, gel, liste, revérification, annulation, refus)")
+  void declarationDeTva() throws Exception {
+    mvc.perform(get("/api/v1/gl/vat-returns/preview?from=2024-01-01&to=2024-01-31").with(as(ADMIN)))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.output_vat").exists()).andExpect(jsonPath("$.gl.accounts").isArray());
+    mvc.perform(MockMvcRequestBuilders.put("/api/v1/gl/vat-settings").with(as(ADMIN)).contentType(MediaType.APPLICATION_JSON)
+        .content("{\"post_settlement\":false}")).andExpect(status().is2xxSuccessful());
+    mvc.perform(get("/api/v1/gl/vat-settings").with(as(ADMIN))).andExpect(status().isOk()).andExpect(jsonPath("$[0].post_settlement").value(false));
+    JsonNode gelee = envoyer("/api/v1/gl/vat-returns", "{\"from\":\"2024-01-01\",\"to\":\"2024-01-31\",\"note\":\"Essai API\"}", 200);
+    String id = gelee.get("id").asString();
+    assertThat(gelee.get("status").asString()).isEqualTo("frozen");
+    mvc.perform(get("/api/v1/gl/vat-returns").with(as(ADMIN))).andExpect(status().isOk())
+        .andExpect(jsonPath("$[?(@.id == '" + id + "')].settlement_entry_id").exists());
+    mvc.perform(get("/api/v1/gl/vat-returns/" + id + "/recheck").with(as(ADMIN))).andExpect(status().isOk()).andExpect(jsonPath("$.sha256_ok").value(true));
+    assertThat(envoyer("/api/v1/gl/vat-returns/" + id + "/cancel", "{\"reason\":\"Essai terminé\"}", 200).get("status").asString()).isEqualTo("cancelled");
+    assertThat(envoyer("/api/v1/gl/vat-returns", "{\"from\":\"2024-02-28\",\"to\":\"2024-02-01\"}", 422).get("code").asString()).isEqualTo("QG049");
+  }
 }

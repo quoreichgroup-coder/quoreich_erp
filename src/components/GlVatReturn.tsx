@@ -112,7 +112,7 @@ export function GlVatReturn() {
           </div>
 
           <Card>
-            <CardHeader className="pb-2 flex flex-row items-center justify-between gap-2">
+            <CardHeader className="pb-2 flex flex-row flex-wrap items-center justify-between gap-2">
               <CardTitle className="text-sm">{tr("gl:vat.detail_par_code")}</CardTitle>
               <ExportMenu size="sm" variant="outline" className="h-8 text-xs" data-testid="btn-export-vat" disabled={lineRows.length === 0}
                 onPick={(f) => exportTable(f, lineRows, lineCols, `declaration-tva-${from}-${to}`,
@@ -138,7 +138,7 @@ export function GlVatReturn() {
           </Card>
 
           <Card>
-            <CardHeader className="pb-2 flex flex-row items-center gap-2">
+            <CardHeader className="pb-2 flex flex-row flex-wrap items-center gap-2">
               {p.concordant ? <CheckCircle2 className="w-4 h-4 text-success" /> : <AlertTriangle className="w-4 h-4 text-destructive" />}
               <CardTitle className="text-sm">{tr("gl:vat.concordance_grand_livre")}</CardTitle>
               <Badge variant={p.concordant ? "secondary" : "destructive"} data-testid="vat-concordance">

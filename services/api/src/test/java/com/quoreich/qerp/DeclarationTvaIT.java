@@ -101,6 +101,24 @@ class DeclarationTvaIT {
         + " WHERE e.tenant_id = '" + A + "' AND a.code = '4449'")).as("liquidation contre-passée").isEqualTo("0.00");
     assertThat(asUser("SELECT (j->>'concordant') || ' ' || (j->>'gap') FROM vat_return_preview('2025-03-01', '2025-03-31') j"))
         .as("liquidation et contre-passation hors concordance").isEqualTo("false 1000.00");
+
+    // Liquidation contre-passée directement (hors annulation) : hors déclaration, l'annulation la rattache sans doublon.
+    String refaite = asUser("SELECT id::text FROM freeze_vat_return('2025-03-01', '2025-03-31', 'Déclaration refaite')");
+    asUser("SELECT reverse_journal_entry(settlement_entry_id, '2025-03-31', 'Essai')::text FROM gl_vat_returns WHERE id = '" + refaite + "'");
+    assertThat(asUser("SELECT (j->>'gap') FROM vat_return_preview('2025-03-01', '2025-03-31') j")).isEqualTo("1000.00");
+    asUser("SELECT id FROM cancel_vat_return('" + refaite + "', 'Contre-passée à la main')");
+    assertThat(texte("SELECT (settlement_reversal_entry_id IS NOT NULL)::text FROM gl_vat_returns WHERE id = '" + refaite + "'")).isEqualTo("true");
+    assertThat(texte("SELECT sum(l.debit - l.credit)::text FROM journal_lines l JOIN journal_entries e ON e.id = l.entry_id JOIN gl_accounts a ON a.id = l.account_id"
+        + " WHERE e.tenant_id = '" + A + "' AND a.code = '4449'")).as("une seule contre-passation").isEqualTo("0.00");
+
+    // Le crédit reporté suit le mode de la déclaration qui l'a dégagé : changer de mode en cours de chaîne est refusé.
+    asUser("SELECT post_settlement::text FROM set_vat_settings(false)");
+    String sansEcriture = asUser("SELECT id::text FROM freeze_vat_return('2025-03-01', '2025-03-31', 'Sans liquidation')");
+    assertThat(texte("SELECT (settlement_entry_id IS NULL)::text FROM gl_vat_returns WHERE id = '" + sansEcriture + "'")).isEqualTo("true");
+    asUser("SELECT post_settlement::text FROM set_vat_settings(true)");
+    assertThatThrownBy(() -> asUser("SELECT id FROM freeze_vat_return('2025-04-01', '2025-04-30', NULL)")).hasMessageContaining("dégagé sans");
+    asUser("SELECT post_settlement::text FROM set_vat_settings(false)");
+    asUser("SELECT id FROM freeze_vat_return('2025-04-01', '2025-04-30', NULL)");
   }
 
   @Test

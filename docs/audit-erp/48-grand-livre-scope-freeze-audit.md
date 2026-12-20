@@ -395,7 +395,17 @@ Tracking », Sage 100 « Déclaration de TVA ».
 | Droits | `accounting.vat` (admin, comptable ; catalogue 180) ; lecture aussi avec `accounting.view`. Tables `gl_vat_returns` / `gl_vat_settings` en lecture seule, écrites par les fonctions. |
 | API / écran | `/api/v1/gl/vat-returns…`, `/vat-settings` ; Grand livre → Rapports → onglet « Déclaration de TVA » (`GlVatReturn.tsx`), exports CSV / Excel / PDF, FR / EN. |
 
+Règles ajoutées après revue :
+- Le crédit reporté suit le mode de la déclaration qui l'a dégagé : changer « liquidation au gel » en cours de chaîne est refusé
+  tant qu'un crédit est reporté (sinon 4449 serait repris sans avoir été porté, ou porté sans être repris).
+- Une liquidation contre-passée à la main (hors annulation) sort de la déclaration ; l'annulation rattache cette
+  contre-passation au lieu d'en passer une seconde.
+
 Limites : base « débits » (date de facture) ; la **TVA sur les encaissements** (prestations de services) n'est pas traitée.
+Une pièce comptabilisée **après** le gel, datée dans la période gelée, n'entre dans aucune déclaration : « Vérifier »
+la signale (grand livre modifié depuis le gel) ; il faut alors annuler et refaire la déclaration. La liquidation et sa
+contre-passation sont datées de la fin de période : **geler la TVA avant de clôturer le mois au grand livre** (période
+fermée = refus QG003).
 La mise en forme du formulaire officiel (DGI Burkina Faso, Côte d'Ivoire…) et les comptes 4441 / 4449 restent à valider par
 l'expert-comptable. Les retenues à la source restent dans leur état (V136). Preuves : `DeclarationTvaIT` (calcul, écart, gel,
 liquidation, report, annulation et contre-passation, refus), `SchemaMigrationIT`, `IsolationSocietesIT`.

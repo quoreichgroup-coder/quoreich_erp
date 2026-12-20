@@ -206,7 +206,7 @@ public class LedgerController {
   @Operation(operationId = "listGlVatReturns", summary = "Déclarations de TVA gelées ou annulées, les plus récentes d'abord")
   public JsonNode vatReturns() {
     return sql.list("SELECT id, period_from, period_to, status, output_vat, input_vat, previous_credit, vat_due, credit_to_carry, gl_gap,"
-        + " sha256, note, frozen_by, frozen_at, cancel_reason, cancelled_by, cancelled_at FROM public.gl_vat_returns ORDER BY period_to DESC, frozen_at DESC");
+        + " sha256, note, settlement_entry_id, settlement_reversal_entry_id, frozen_by, frozen_at, cancel_reason, cancelled_by, cancelled_at FROM public.gl_vat_returns ORDER BY period_to DESC, frozen_at DESC");
   }
 
   @GetMapping("/vat-returns/{id}")

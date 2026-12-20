@@ -242,6 +242,10 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
    WHERE e.tenant_id = _tenant AND e.entry_date BETWEEN _from AND _to AND e.status IN ('posted', 'reversed')
      AND e.source NOT IN ('vat_settlement', 'year_end_result')
      AND NOT EXISTS (SELECT 1 FROM public.gl_vat_returns v WHERE v.tenant_id = _tenant AND v.settlement_reversal_entry_id = e.id)
+     -- Contre-passation d'une liquidation faite hors annulation (reverse_journal_entry direct) : hors déclaration aussi.
+     AND NOT (e.source = 'reversal' AND EXISTS (
+           SELECT 1 FROM public.gl_vat_returns v JOIN public.journal_entries s ON s.id = v.settlement_entry_id
+            WHERE v.tenant_id = _tenant AND e.entry_number LIKE 'REV-' || s.entry_number || '-%'))
    GROUP BY e.id, e.piece_number, e.entry_date, e.source, e.description, l.account_id, s.side
 $$;
 REVOKE EXECUTE ON FUNCTION public.vat_ledger_movements(uuid, date, date) FROM PUBLIC, anon, authenticated;
@@ -419,7 +423,7 @@ CREATE FUNCTION public.freeze_vat_return(_from date, _to date, _note text DEFAUL
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 DECLARE
   _tenant uuid := public.get_user_tenant_id(auth.uid());
-  _snap jsonb; _row public.gl_vat_returns; _entry uuid;
+  _snap jsonb; _row public.gl_vat_returns; _entry uuid; _post boolean; _prev public.gl_vat_returns;
 BEGIN
   PERFORM public.require_company_module('GL');
   PERFORM public.vat_require_writer(_tenant);
@@ -440,12 +444,20 @@ BEGIN
       USING ERRCODE = 'QG049';
   END IF;
   _snap := public.vat_return_compute(_tenant, _from, _to);
+  _post := coalesce((SELECT post_settlement FROM public.gl_vat_settings WHERE tenant_id = _tenant), true);
+  -- Le crédit reporté n'est repris au grand livre que s'il y a été porté : même mode que la déclaration qui l'a dégagé.
+  SELECT * INTO _prev FROM public.gl_vat_returns v
+   WHERE v.tenant_id = _tenant AND v.status = 'frozen' AND v.period_to < _from ORDER BY v.period_to DESC LIMIT 1;
+  IF FOUND AND _prev.credit_to_carry > 0 AND (_prev.settlement_entry_id IS NOT NULL) <> _post THEN
+    RAISE EXCEPTION 'Le crédit de TVA reporté (%) a été dégagé % écriture de liquidation : remettez le paramètre « liquidation au gel » comme pour la déclaration précédente, ou annulez-la',
+      _prev.credit_to_carry, CASE WHEN _prev.settlement_entry_id IS NULL THEN 'sans' ELSE 'avec' END USING ERRCODE = 'QG049';
+  END IF;
   IF NOT (_snap->>'concordant')::boolean AND nullif(btrim(coalesce(_note, '')), '') IS NULL THEN
     RAISE EXCEPTION 'La déclaration ne concorde pas avec le grand livre (écart %, pièces en attente %, écritures à justifier %) : indiquez une justification pour la geler',
       _snap->>'gap', _snap->>'pending_documents', jsonb_array_length(_snap->'unexplained_entries')
       USING ERRCODE = 'QG049';
   END IF;
-  IF coalesce((SELECT post_settlement FROM public.gl_vat_settings WHERE tenant_id = _tenant), true)
+  IF _post
      AND ((_snap->>'output_vat')::numeric <> 0 OR (_snap->>'input_vat')::numeric <> 0) THEN
     _entry := public.vat_post_settlement(_tenant, _snap);
   END IF;
@@ -481,7 +493,13 @@ BEGIN
   IF EXISTS (SELECT 1 FROM public.gl_vat_returns v WHERE v.tenant_id = _tenant AND v.status = 'frozen' AND v.period_from > _row.period_to) THEN
     RAISE EXCEPTION 'Une déclaration plus récente reporte son crédit : annulez d''abord la plus récente' USING ERRCODE = 'QG049';
   END IF;
-  IF _row.settlement_entry_id IS NOT NULL THEN
+  IF _row.settlement_entry_id IS NOT NULL
+     AND (SELECT status FROM public.journal_entries WHERE id = _row.settlement_entry_id) = 'reversed' THEN
+    -- Liquidation déjà contre-passée directement : on rattache cette contre-passation au lieu d'en passer une seconde.
+    SELECT e.id INTO _rev FROM public.journal_entries e, public.journal_entries s
+     WHERE s.id = _row.settlement_entry_id AND e.tenant_id = _tenant AND e.source = 'reversal'
+       AND e.entry_number LIKE 'REV-' || s.entry_number || '-%' ORDER BY e.created_at DESC LIMIT 1;
+  ELSIF _row.settlement_entry_id IS NOT NULL THEN
     _rev := public.reverse_journal_entry(_row.settlement_entry_id, _row.period_to,
                                          'Annulation de la déclaration de TVA : ' || btrim(_reason));
   END IF;
