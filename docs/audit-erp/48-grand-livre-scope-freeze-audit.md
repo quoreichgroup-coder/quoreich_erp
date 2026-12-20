@@ -409,3 +409,24 @@ fermée = refus QG003).
 La mise en forme du formulaire officiel (DGI Burkina Faso, Côte d'Ivoire…) et les comptes 4441 / 4449 restent à valider par
 l'expert-comptable. Les retenues à la source restent dans leur état (V136). Preuves : `DeclarationTvaIT` (calcul, écart, gel,
 liquidation, report, annulation et contre-passation, refus), `SchemaMigrationIT`, `IsolationSocietesIT`.
+
+## 20. Lot GL-9 : concordance des reprises fournisseurs (coordination C-1) (20/12/2026)
+
+Décision du propriétaire (20/12/2026) : contrôle de concordance, **avertissement par défaut**, paramétrable par société.
+Constat : la reprise des dettes fournisseurs (V330, option A) ne passe aucune écriture ; le 401 vient de la reprise des
+soldes d'ouverture (V362). Rien ne vérifiait que les deux reprises disent la même chose, ni à la même date.
+
+| Élément | Contenu (V369) |
+|---|---|
+| Lecture | `gl_opening_ap_concordance(date, import)` : par compte fournisseurs (rôle `AP_PAYABLE` de la société et des jeux de comptes), solde repris au GL (crédit − débit) contre total des factures reprises (`ap_opening_batches` non annulés) à la même date ; écart, nombre de factures, lots datés autrement. Droits : `accounting.import`, `accounting.import_validate`, `ap.opening_import` ou `accounting.controls`. |
+| Côté GL | Écriture `opening_balance` comptabilisée à cette date, sinon lignes de la reprise préparée en cours. Tolérance = `gl_control_settings.subledger_tolerance`. |
+| Contrôle | `validate_gl_opening_import` : `block` refuse (QG044) tant que la concordance échoue ; `warn` valide et renvoie le résultat (`ap_concordance`) ; `off` ne contrôle rien. |
+| Paramètre | `gl_opening_settings.ap_concordance` (off / warn / block, défaut warn), `set_gl_opening_settings` (droit `accounting.controls`). API `GET/PUT /api/v1/gl/opening-settings`, `GET /api/v1/gl/opening-ap-concordance?date=&importId=`. |
+| Écran | Paramètres GL → Reprise des soldes : carte « Concordance avec les dettes fournisseurs reprises » (`GlOpeningConcordance`), tableau par compte, lots datés autrement, sélection du mode. |
+| Preuves | `ConcordanceReprisesIT` (avertissement par défaut ; blocage jusqu'à concordance ; date différente signalée ; paramètre protégé ; mode désactivé), `LedgerController` / contrat OpenAPI, E2E simulé `gl-impressions` (V369) et `gl-responsive` (tableaux nommés). |
+
+Limites : les créances clients (411) n'ont pas de reprise de factures ; le contrôle les ajoutera avec elle. Le contrôle
+s'exerce à la validation de la reprise des soldes ; la reprise des dettes (V330) reste du ressort de la session Achats,
+qui peut afficher `gl_opening_ap_concordance` sur son écran (proposé dans le fichier de coordination). Une reprise des
+dettes faite **après** la validation des soldes n'est pas bloquée : la lecture la signale.
+

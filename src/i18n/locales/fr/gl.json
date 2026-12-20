@@ -1203,5 +1203,24 @@
       "input": "Déductible",
       "mixed": "Mixte"
     }
+  },
+  "opening_concordance": {
+    "titre": "Concordance avec les dettes fournisseurs reprises",
+    "concordante": "Concordante",
+    "ecart": "Écart {{gap}}",
+    "intro": "Le solde fournisseurs repris au grand livre doit égaler le total des factures fournisseurs reprises à la même date, compte par compte.",
+    "controle": "Contrôle à la validation",
+    "choisir_une_date": "Préparez une reprise des soldes pour comparer.",
+    "compte": "Compte",
+    "grand_livre": "Grand livre",
+    "factures_reprises": "Factures reprises",
+    "ecart_colonne": "Écart",
+    "rien_a_comparer": "Aucun solde fournisseurs ni facture reprise à cette date.",
+    "autres_dates": "Lots de reprise des dettes datés autrement que le {{date}} : {{lots}}.",
+    "mode": {
+      "warn": "Avertir (défaut)",
+      "block": "Bloquer la validation",
+      "off": "Désactivé"
+    }
   }
 }

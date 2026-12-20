@@ -1203,5 +1203,24 @@
       "input": "Deductible",
       "mixed": "Mixed"
     }
+  },
+  "opening_concordance": {
+    "titre": "Match with the supplier balances taken over",
+    "concordante": "Matches",
+    "ecart": "Difference {{gap}}",
+    "intro": "The payables balance taken over in the general ledger must equal the total of supplier invoices taken over at the same date, account by account.",
+    "controle": "Check at validation",
+    "choisir_une_date": "Prepare an opening balance import to compare.",
+    "compte": "Account",
+    "grand_livre": "General ledger",
+    "factures_reprises": "Invoices taken over",
+    "ecart_colonne": "Difference",
+    "rien_a_comparer": "No payables balance and no invoice taken over at this date.",
+    "autres_dates": "Supplier takeover batches dated other than {{date}}: {{lots}}.",
+    "mode": {
+      "warn": "Warn (default)",
+      "block": "Block validation",
+      "off": "Off"
+    }
   }
 }

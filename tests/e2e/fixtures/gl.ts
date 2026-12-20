@@ -53,9 +53,19 @@ export const rows: Record<string, unknown> = {
   accounting_frameworks: frameworks,
   annex_notes: [{ code: "3A", title: "Immobilisations brutes", line_order: 1, kind: "balance", normal_side: "debit", guidance: null }],
   annex_note_texts: [{ note_code: "3A", body: "Acquisition d'un groupe électrogène en novembre.", updated_at: "2026-11-20T10:00:00Z" }],
+  // V362 / V369 : reprise des soldes préparée, comparée aux dettes fournisseurs reprises.
+  gl_opening_imports: [{ id: "oi-1", balance_date: "2025-12-31", file_name: "balance.xlsx", status: "prepared", row_count: 3, error_count: 0,
+    total_debit: 1_000_000, total_credit: 1_000_000, blocking: null, entry_id: null, created_by: "someone-else", created_at: "2026-01-05T08:00:00Z",
+    validated_by: null, validated_at: null }],
+  gl_opening_settings: [{ ap_concordance: "warn" }],
   fiscal_years: [{ id: "fy1", code: "2026", start_date: "2026-01-01", end_date: "2026-12-31", status: "open", result_amount: null }],
 };
 export const rpcs: Record<string, unknown> = {
+  gl_opening_ap_concordance: {
+    balance_date: "2025-12-31", mode: "warn", tolerance: 0, gl_total: 600_000, ap_total: 500_000, gap: 100_000, concordant: false,
+    accounts: [{ account_id: "a401", code: "401100", name: "Fournisseurs", gl: 600_000, ap: 500_000, invoices: 4, gap: 100_000 }],
+    other_dates: [{ batch_number: "RDF-2025-0002", cutoff_date: "2025-11-30", total: 100_000 }],
+  },
   // V368 : déclaration de TVA d'un mois avec un écart à justifier (cartes, détail par code, concordance, écritures).
   vat_return_preview: {
     period_from: "2026-10-01", period_to: "2026-10-31",

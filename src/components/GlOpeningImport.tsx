@@ -11,6 +11,7 @@ import { useMyAccess } from "@/hooks/use-my-access";
 import { useGLAccounts } from "@/hooks/use-journal-data";
 import { useDecideGlOpening, useGlOpeningImports, useGlOpeningRows, usePrepareGlOpening, type GlOpeningImport } from "@/hooks/use-gl-opening";
 import { detectOpeningColumns, missingOpeningColumns, openingRowsFromFile, openingTemplateRows, type OpeningRow } from "@/lib/gl-opening";
+import { GlOpeningConcordance } from "@/components/GlOpeningConcordance";
 import { readTableFile, TABLE_FILE_ACCEPT } from "@/lib/table-file";
 import { exportToXLSX } from "@/lib/xlsx";
 
@@ -105,7 +106,7 @@ export function GlOpeningImport() {
             : error ? <p className="text-xs text-destructive">{(error as Error).message}</p>
             : runs.length === 0 ? <p className="text-xs text-muted-foreground">{tr("gl:opening_import.aucune_reprise")}</p>
             : (
-              <Table>
+              <Table aria-label={tr("gl:opening_import.reprises")}>
                 <TableHeader><TableRow>
                   <TableHead>{tr("gl:opening_import.date_des_soldes")}</TableHead><TableHead>{tr("gl:opening_import.fichier")}</TableHead><TableHead>{tr("gl:opening_import.etat")}</TableHead>
                   <TableHead className="text-right">{tr("gl:opening_import.debit")}</TableHead><TableHead className="text-right">{tr("gl:opening_import.credit")}</TableHead><TableHead>{tr("gl:opening_import.controle")}</TableHead><TableHead />
@@ -142,7 +143,7 @@ export function GlOpeningImport() {
               </Table>
             )}
           {current && lines.length > 0 && (
-            <Table data-testid="opening-rows">
+            <Table data-testid="opening-rows" aria-label={tr("gl:opening_import.soldes_d_ouverture")}>
               <TableHeader><TableRow>
                 <TableHead>{tr("gl:opening_import.ligne")}</TableHead><TableHead>{tr("gl:opening_import.compte")}</TableHead><TableHead>{tr("gl:opening_import.intitule")}</TableHead>
                 <TableHead className="text-right">{tr("gl:opening_import.debit")}</TableHead><TableHead className="text-right">{tr("gl:opening_import.credit")}</TableHead><TableHead>{tr("gl:opening_import.controle")}</TableHead>
@@ -160,6 +161,7 @@ export function GlOpeningImport() {
           )}
         </CardContent>
       </Card>
+      <GlOpeningConcordance balanceDate={current?.balance_date ?? null} importId={current?.status === "prepared" ? current.id : null} />
     </div>
   );
 }

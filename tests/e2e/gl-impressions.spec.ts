@@ -109,3 +109,13 @@ test("déclaration de TVA : montants, écart à justifier et gel conditionné à
   await page.getByLabel(/Justification de l'écart/).fill("Régularisation justifiée par pièce");
   await expect(page.getByTestId("btn-freeze-vat")).toBeEnabled();
 });
+
+test("reprise des soldes : concordance avec les dettes fournisseurs reprises (V369)", async ({ page }) => {
+  await seedGl(page);
+  await page.goto("/journal/settings?tab=opening", { waitUntil: "networkidle" });
+  const card = page.getByTestId("opening-ap-concordance");
+  await expect(card.getByTestId("opening-ap-concordance-status")).toContainText(/100\s?000/);
+  await expect(card.getByRole("cell", { name: /401100/ })).toBeVisible();
+  await expect(card.getByTestId("opening-ap-other-dates")).toContainText("RDF-2025-0002");
+  await expect(card.getByLabel("Contrôle à la validation")).toHaveValue("warn");
+});

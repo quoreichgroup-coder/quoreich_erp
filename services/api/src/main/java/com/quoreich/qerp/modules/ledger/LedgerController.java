@@ -341,6 +341,24 @@ public class LedgerController {
 
   // ─── V362 : reprise des soldes d'ouverture ───
 
+  @GetMapping("/opening-ap-concordance")
+  @Operation(operationId = "getGlOpeningApConcordance", summary = "Concordance du 401 repris au grand livre avec les factures fournisseurs reprises à la même date")
+  public JsonNode openingApConcordance(@RequestParam("date") String date, @RequestParam(value = "importId", required = false) UUID importId) {
+    return sql.call("gl_opening_ap_concordance", args("_balance_date", date, "_import_id", importId));
+  }
+
+  @GetMapping("/opening-settings")
+  @Operation(operationId = "getGlOpeningSettings", summary = "Paramètre du contrôle de concordance des reprises (off, warn, block)")
+  public JsonNode openingSettings() {
+    return sql.list("SELECT ap_concordance, updated_at FROM public.gl_opening_settings");
+  }
+
+  @PutMapping("/opening-settings")
+  @Operation(operationId = "setGlOpeningSettings", summary = "Régler le contrôle de concordance des reprises : off, warn (défaut) ou block")
+  public JsonNode setOpeningSettings(@RequestBody Map<String, Object> body) {
+    return sql.call("set_gl_opening_settings", args("_ap_concordance", body.get("ap_concordance")));
+  }
+
   @GetMapping("/opening-imports")
   @Operation(operationId = "listGlOpeningImports", summary = "Reprises des soldes d'ouverture de la société")
   public JsonNode openingImports() {

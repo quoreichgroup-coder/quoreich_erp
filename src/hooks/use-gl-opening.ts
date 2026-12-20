@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useTenantId } from "@/hooks/use-tenant";
-import { apiGet, apiPost, isApiEnabled } from "@/api/client";
+import { apiGet, apiPost, apiPut, isApiEnabled } from "@/api/client";
 import type { OpeningRow } from "@/lib/gl-opening";
 
 /*
@@ -52,7 +52,7 @@ export function useGlOpeningRows(importId: string | null) {
 }
 
 function refresh(qc: ReturnType<typeof useQueryClient>) {
-  for (const k of ["gl-opening-imports", "gl-opening-rows", "journal-entries", "gl-trial-balance", "account-balances"]) {
+  for (const k of ["gl-opening-imports", "gl-opening-rows", "gl-opening-ap-concordance", "journal-entries", "gl-trial-balance", "account-balances"]) {
     qc.invalidateQueries({ queryKey: [k] });
   }
 }
@@ -93,4 +93,56 @@ export function useDecideGlOpening() {
     },
     onError: (e: any) => toast.error(e.message),
   });
+}
+
+/* V369 — concordance du 401 repris au grand livre avec les factures fournisseurs reprises (coordination C-1). */
+export type ApConcordanceMode = "off" | "warn" | "block";
+export interface ApConcordance {
+  balance_date: string; mode: ApConcordanceMode; tolerance: number; gl_total: number; ap_total: number; gap: number; concordant: boolean;
+  accounts: { account_id: string; code: string; name: string; gl: number; ap: number; invoices: number; gap: number }[];
+  other_dates: { batch_number: string; cutoff_date: string; total: number }[];
+}
+
+export function useGlOpeningApConcordance(balanceDate: string | null, importId: string | null) {
+  const { data: tenantId } = useTenantId();
+  return useQuery({
+    queryKey: ["gl-opening-ap-concordance", tenantId, balanceDate, importId],
+    enabled: Boolean(tenantId && balanceDate),
+    retry: false,
+    queryFn: async (): Promise<ApConcordance> => {
+      if (isApiEnabled()) {
+        const q = importId ? `&importId=${importId}` : "";
+        return apiGet<ApConcordance>(`/api/v1/gl/opening-ap-concordance?date=${balanceDate}${q}`);
+      }
+      const { data, error } = await db.rpc("gl_opening_ap_concordance", { _balance_date: balanceDate, _import_id: importId });
+      if (error) throw error;
+      return data as ApConcordance;
+    },
+  });
+}
+
+export function useGlOpeningSettings() {
+  const { data: tenantId } = useTenantId();
+  const qc = useQueryClient();
+  const query = useQuery({
+    queryKey: ["gl-opening-settings", tenantId],
+    enabled: Boolean(tenantId),
+    queryFn: async (): Promise<{ ap_concordance: ApConcordanceMode }> => {
+      const rows = isApiEnabled()
+        ? await apiGet<{ ap_concordance: ApConcordanceMode }[]>("/api/v1/gl/opening-settings")
+        : ((await db.from("gl_opening_settings").select("ap_concordance")).data ?? []);
+      return { ap_concordance: rows[0]?.ap_concordance ?? "warn" };
+    },
+  });
+  const save = useMutation({
+    mutationFn: async (mode: ApConcordanceMode) => {
+      if (isApiEnabled()) return apiPut("/api/v1/gl/opening-settings", { ap_concordance: mode });
+      const { data, error } = await db.rpc("set_gl_opening_settings", { _ap_concordance: mode });
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: () => { for (const k of ["gl-opening-settings", "gl-opening-ap-concordance"]) qc.invalidateQueries({ queryKey: [k] }); },
+    onError: (e: any) => toast.error(e.message),
+  });
+  return { query, save };
 }
