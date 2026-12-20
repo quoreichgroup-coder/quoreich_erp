@@ -108,16 +108,9 @@ REVOKE EXECUTE ON FUNCTION public.on_ap_invoice_lettering() FROM PUBLIC, anon, a
 CREATE TRIGGER trg_ap_invoice_lettering AFTER UPDATE OF status ON public.ap_invoices
   FOR EACH ROW EXECUTE FUNCTION public.on_ap_invoice_lettering();
 
--- ─── Historique : factures déjà soldées des sociétés qui gardent le paramètre actif (exact seulement) ───
-DO $historique$
-DECLARE _i record;
-BEGIN
-  FOR _i IN SELECT i.id FROM public.ap_invoices i
-             WHERE i.status = 'paid'
-               AND coalesce((SELECT s.auto_lettering FROM public.ap_general_settings s WHERE s.tenant_id = i.tenant_id), true)
-             ORDER BY i.tenant_id, i.invoice_date, i.created_at, i.id LOOP
-    PERFORM public.letter_ap_invoice(_i.id);
-  END LOOP;
-END $historique$;
+-- ─── Historique : les factures déjà soldées ne sont PAS lettrées ici ───
+-- Lettrer l'historique modifie des écritures réelles : script simulé d'abord, appliqué sur décision
+-- (scripts/data/lettrage-401-historique/lettrage.sql). En migration, le contrôle de module GL refuse
+-- l'appel sur Supabase (aucun utilisateur, postgres non superutilisateur) : répétition du 20/12/2026.
 
 SELECT public.install_tenant_isolation_triggers() AS tables_protegees;
