@@ -94,6 +94,7 @@ class ConcordanceReprisesIT {
         + expect("PERFORM set_gl_opening_settings('maybe')", "QG044", "bad mode")
         + "PERFORM pg_temp.as_user('" + VIEWER + "');"
         + expect("PERFORM set_gl_opening_settings('off')", "42501", "viewer changed setting")
+        + expect("PERFORM gl_opening_reference()", "42501", "viewer read reference")
         // Sans contrôle, la validation ne renvoie pas de concordance.
         + "PERFORM pg_temp.as_user('" + PREPARER + "');"
         + "PERFORM set_gl_opening_settings('off');"
@@ -107,10 +108,12 @@ class ConcordanceReprisesIT {
     scenario("PERFORM pg_temp.dettes('2042-01-01', jsonb_build_array(" + dette("FR-C1-4", 600) + "));"
         + "r:=prepare_gl_opening_import('2041-12-31','balance.csv'," + BALANCE + "); run:=(r->>'id')::uuid;"
         + "r:=prepare_gl_opening_import('2041-12-31','balance-bis.csv'," + BALANCE + "); run2:=(r->>'id')::uuid;"
+        + "r:=gl_opening_reference(); IF r->>'status'<>'prepared' OR r->>'balance_date'<>'2041-12-31' THEN RAISE EXCEPTION 'reference %', r; END IF;"
         + "r:=gl_opening_ap_concordance('2041-12-31', run);"
         + "IF NOT (r->>'concordant')::boolean OR jsonb_array_length(r->'other_dates')<>0 THEN RAISE EXCEPTION 'next day %', r; END IF;"
         + "PERFORM pg_temp.as_user('" + VALIDATOR + "');"
         + "PERFORM validate_gl_opening_import(run);"
+        + "r:=gl_opening_reference(); IF r->>'status'<>'validated' OR (r->>'import_id')::uuid<>run THEN RAISE EXCEPTION 'reference validated %', r; END IF;"
         + "r:=gl_opening_ap_concordance('2041-12-31', run2);"
         + "IF (r->>'gl_total')::numeric<>600 OR NOT (r->>'concordant')::boolean THEN RAISE EXCEPTION 'doubled %', r; END IF;");
   }

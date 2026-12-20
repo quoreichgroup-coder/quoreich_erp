@@ -132,6 +132,30 @@ END $$;
 REVOKE EXECUTE ON FUNCTION public.gl_opening_ap_concordance(date, uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.gl_opening_ap_concordance(date, uuid) TO authenticated;
 
+-- ─── Date de référence de la reprise des soldes, lisible par la reprise des dettes (écran Achats) ───
+-- gl_opening_imports n'est lisible qu'avec accounting.import / import_validate : l'écran de reprise des dettes (droit
+-- ap.opening_import) trouve ainsi seul la date des soldes. Reprise validée la plus récente, sinon préparée ; NULL sans reprise.
+CREATE FUNCTION public.gl_opening_reference() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public AS $$
+DECLARE _tenant uuid := public.get_user_tenant_id(auth.uid()); _r jsonb;
+BEGIN
+  PERFORM public.require_company_module('GL');
+  IF auth.uid() IS NULL OR _tenant IS NULL OR NOT (public.has_permission(auth.uid(), 'accounting.import')
+       OR public.has_permission(auth.uid(), 'accounting.import_validate') OR public.has_permission(auth.uid(), 'ap.opening_import')
+       OR public.has_permission(auth.uid(), 'accounting.controls')) THEN
+    RAISE EXCEPTION 'Droit requis : reprise des soldes (accounting.import), reprise des dettes (ap.opening_import) ou contrôles du grand livre (accounting.controls)'
+      USING ERRCODE = '42501';
+  END IF;
+  SELECT jsonb_build_object('balance_date', i.balance_date, 'import_id', i.id, 'status', i.status) INTO _r
+    FROM public.gl_opening_imports i
+   WHERE i.tenant_id = _tenant AND i.status IN ('validated', 'prepared')
+   ORDER BY (i.status = 'validated') DESC, coalesce(i.validated_at, i.created_at) DESC
+   LIMIT 1;
+  RETURN _r;
+END $$;
+REVOKE EXECUTE ON FUNCTION public.gl_opening_reference() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.gl_opening_reference() TO authenticated;
+
 -- ─── Validation de la reprise des soldes (V362) : contrôle de concordance selon le paramètre ───
 CREATE OR REPLACE FUNCTION public.validate_gl_opening_import(_import_id uuid) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$

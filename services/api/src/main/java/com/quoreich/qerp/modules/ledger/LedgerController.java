@@ -347,6 +347,12 @@ public class LedgerController {
     return sql.call("gl_opening_ap_concordance", args("_balance_date", date, "_import_id", importId));
   }
 
+  @GetMapping("/opening-reference")
+  @Operation(operationId = "getGlOpeningReference", summary = "Date des soldes de la dernière reprise validée, sinon préparée (lisible avec ap.opening_import)")
+  public JsonNode openingReference() {
+    return sql.call("gl_opening_reference", args());
+  }
+
   @GetMapping("/opening-settings")
   @Operation(operationId = "getGlOpeningSettings", summary = "Paramètre du contrôle de concordance des reprises (off, warn, block)")
   public JsonNode openingSettings() {
