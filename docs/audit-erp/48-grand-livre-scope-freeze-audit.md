@@ -432,3 +432,23 @@ s'exerce à la validation de la reprise des soldes ; la reprise des dettes (V330
 qui peut afficher `gl_opening_ap_concordance` sur son écran (proposé dans `COORDINATION-ACHATS-GL.md`). **Le contrôle ne s'exerce donc qu'à la validation des soldes, pas à l'import des dettes**, alors que la décision visait « l'une ou l'autre reprise » : à compléter côté Achats. Une reprise des
 dettes faite **après** la validation des soldes n'est pas bloquée : la lecture la signale.
 
+## 21. Documentation utilisateur (WP30, 20/12/2026)
+
+Guide utilisateur du grand livre, écran par écran : [français](../guides/guide-utilisateur-grand-livre.md),
+[anglais](../guides/user-guide-general-ledger.en.md). Les droits par défaut y sont relevés dans les migrations
+(`accounting.chart_admin`, `accounting.import_validate`, `periods.close` et `periods.reopen` : administrateur seul).
+Tutoriel ([tutoriel-grand-livre.md](../guides/tutoriel-grand-livre.md), parcours
+`tests/e2e/tutoriel/grand-livre.spec.ts`, projet `tutoriel-grand-livre` de `playwright.sur-site.config.ts`) : une société
+neuve à chaque exécution, un administrateur et un comptable invité, SYSCOHADA, exercice 2025, reprise au 31/12/2024
+(avertissement de concordance du 401), trois écritures, facture client et facture fournisseur à TVA 18 % (approuvée
+par une seconde personne), déclaration de TVA de mars-avril gelée avec liquidation sur 4441, lettrage du 401, compte bancaire, encaissement,
+règlement, relevé de mai rapproché (frais comptabilisés depuis la ligne) et état de rapprochement validé, examen des anomalies de séparation des tâches,
+clôture de janvier par le cockpit (QG046 puis justification), clôture des onze autres mois, clôture de l'exercice
+(résultat 2 295 000) et à-nouveaux de 2026 vérifiés compte par compte. Sur site seulement.
+
+Anomalie relevée, tranchée par le propriétaire le 20/12/2026 (activer les deux modules, pas de changement de code) : « Clôturer la période » exige les modules Trésorerie et Gestion des
+stocks actifs (`module_inactive`), alors que Immobilisations et Paie se clôturent sans leur module ; une société qui n'a
+que le grand livre, les clients et les fournisseurs ne peut clôturer ni un mois ni l'exercice.
+
+Restent : enchaîner stock, paie, lots et états financiers dans le cas ; le nuage attend le déploiement de V360–V369.
+
