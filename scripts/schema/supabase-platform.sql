@@ -28,7 +28,8 @@ BEGIN
     'ai_analysis_history', 'ap_invoices', 'ar_invoices', 'bank_accounts', 'delivery_notes', 'erp_alerts',
     'inventory_counts', 'inventory_role_audit', 'item_locations', 'journal_entries', 'payments',
     'procurement_approvals', 'procurement_match_decisions', 'quotations', 'sales_orders', 'sales_role_audit',
-    'stock_movements', 'warehouses', 'period_locks', 'fiscal_years'
+    'stock_movements', 'warehouses', 'period_locks', 'fiscal_years',
+    'eam_notifications', 'eam_work_orders', 'eam_alerts'
   ] LOOP
     IF to_regclass('public.' || _t) IS NULL THEN
       RAISE NOTICE 'Table public.% absente : ignorée', _t;

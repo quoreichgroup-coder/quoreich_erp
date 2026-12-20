@@ -260,6 +260,62 @@ class MaintenanceAuditProfondIT {
     assertThat(kpis.path("availability_equipment_count").asInt()).isEqualTo(1);
   }
 
+  // ── Tranche C (V402) : intégration Achats, temps réel, rôles ─────────────────────────────────────────────────
+
+  @Test
+  @DisplayName("M-08 / M-10 : la demande d'achat porte la section de l'ordre ; « demandé » est net des quantités reçues")
+  void demandeAchatSectionEtRecu() throws Exception {
+    String axis = uuid(), section = uuid();
+    execute("INSERT INTO analytic_axes(id,tenant_id,code,name) VALUES ('" + axis + "','" + tenant + "','EQUIPEMENT','Équipement');"
+        + "INSERT INTO analytic_values(id,tenant_id,axis_id,code,name) VALUES ('" + section + "','" + tenant + "','" + axis + "','P1','Pompe P1')");
+    JsonNode order = releasedOrder("Révision", 60, null);
+    order = rpc(planner, "set_order_analytics", versioned(order).put("analytic_value_id", section)).path("order");
+    JsonNode request = rpc(planner, "request_purchase", versioned(order));
+    String pr = request.path("requisition").path("id").asString();
+    assertThat(observe("SELECT count(*) FROM requisition_line_analytics a JOIN requisition_lines l ON l.id=a.line_id"
+        + " WHERE l.requisition_id='" + pr + "' AND a.value_id='" + section + "'")).isEqualTo("1");
+    String line = observe("SELECT requisition_line_id FROM eam_order_requisitions WHERE requisition_id='" + pr + "'");
+    assertThat(observe("SELECT trim_scale(quantity) FROM eam_order_requisitions WHERE requisition_id='" + pr + "'")).isEqualTo("10");
+
+    // 10 reçus sur la commande issue de la demande : ils sont dans le stock, plus dans « demandé ».
+    String po = uuid(), pl = uuid(), gr = uuid();
+    execute("SET session_replication_role = replica;"
+        + "INSERT INTO purchase_orders(id,tenant_id,supplier_id,status,supply_type,created_by) VALUES ('" + po + "','" + tenant + "','" + uuid()
+        + "','received','local','" + planner + "');"
+        + "INSERT INTO po_lines(id,po_id,item_id,description,quantity,unit_cost,requisition_line_id) VALUES ('" + pl + "','" + po + "','"
+        + item + "','Filtre',10,100,'" + line + "');"
+        + "INSERT INTO goods_receipts(id,tenant_id,gr_number,po_id,received_by,status,receipt_date) VALUES ('" + gr + "','" + tenant + "','GR-AUDIT','" + po + "','" + planner
+        + "','completed',CURRENT_DATE);"
+        + "INSERT INTO gr_lines(gr_id,po_line_id,item_id,quantity_received) VALUES ('" + gr + "','" + pl + "','" + item + "',10);"
+        + "SET session_replication_role = origin");
+    String orderId = order.path("id").asString();
+    assertThat(observe("SELECT trim_scale((x->>'requested')::numeric) FROM jsonb_array_elements("
+        + "qerp_module_internal.eam_availability('" + tenant + "','" + orderId + "')) x")).isEqualTo("0");
+  }
+
+  @Test
+  @DisplayName("M-20 : avis, ordres et alertes signalés en temps réel")
+  void tempsReel() {
+    assertThat(observe("SELECT count(*) FROM pg_trigger WHERE tgname='trg_zz_realtime_notify' AND tgrelid IN"
+        + " ('public.eam_notifications'::regclass,'public.eam_work_orders'::regclass,'public.eam_alerts'::regclass)")).isEqualTo("3");
+  }
+
+  @Test
+  @DisplayName("M-24 : rôles système technicien, planificateur et responsable de maintenance")
+  void rolesSysteme() throws Exception {
+    assertThat(observe("SELECT string_agg(code,',' ORDER BY code) FROM erp_roles WHERE tenant_id='" + tenant
+        + "' AND code LIKE 'maintenance_%'")).isEqualTo("maintenance_manager,maintenance_planner,maintenance_technician");
+    String technician = uuid();
+    profile(technician, tenant, "Technicien", "maintenance_technician");
+    rpc(technician, "notify", request().put("equipment_id", equipment).put("title", "Bruit anormal"));
+    JsonNode draft = newOrder("Contrôle");
+    assertRefusal("42501", () -> rpc(technician, "release_order", versioned(draft)));
+    assertThat(observe("SELECT count(*) FROM erp_system_role_permissions WHERE role_code='maintenance_manager'"
+        + " AND permission_code IN ('maintenance.financial_close','maintenance.close','maintenance.release')")).isEqualTo("3");
+    assertThat(observe("SELECT count(*) FROM erp_system_role_permissions WHERE role_code LIKE 'maintenance_%'"
+        + " AND permission_code='maintenance.settings'")).isEqualTo("0");
+  }
+
   private void releasedTaskList(String code, boolean withParts) throws Exception {
     ObjectNode list = request().put("code", code).put("name", code).put("kind", "generic");
     list.putArray("operations").add(JSON.createObjectNode().put("description", "Contrôler").put("planned_hours", 1));
