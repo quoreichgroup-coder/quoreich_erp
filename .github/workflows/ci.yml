@@ -168,7 +168,10 @@ jobs:
     # 11/12/2026 : ~132 classes d'intégration, chacune reconstruit sa base (≈ 14 s
     # de migrations) ; main prend 35 min, module/maintenance a été coupé deux fois
     # à 40 min sans aucun test en échec. Plafond porté à 60 min.
-    timeout-minutes: 60
+    # 20/12/2026 : la fusion Production + Stocks + Grand livre (#77, V410) ajoute
+    # ~80 migrations reconstruites par chaque classe ; coupé à 60 min sans échec.
+    # Plafond porté à 90 min.
+    timeout-minutes: 90
     defaults:
       run:
         working-directory: services/api
