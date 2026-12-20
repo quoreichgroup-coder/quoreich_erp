@@ -125,6 +125,12 @@ export default function APSettings() {
               <Input id="ap-acceptance-days" type="number" min={0} max={365} value={form.receipt_acceptance_days ?? 0}
                 onChange={(e) => setForm({ ...form, receipt_acceptance_days: Number(e.target.value) })} className="h-9 text-xs" /></div>
           </div>
+          <label className="flex items-start gap-2 text-xs" htmlFor="ap-auto-lettering">
+            <input id="ap-auto-lettering" type="checkbox" className="mt-0.5" checked={form.auto_lettering ?? true}
+              onChange={(e) => setForm({ ...form, auto_lettering: e.target.checked })} />
+            <span>Lettrage automatique des factures soldées
+              <span className="block text-[11px] text-muted-foreground">Le compte fournisseur de la facture, de ses règlements et de ses avoirs est lettré dès que la facture est soldée, si les montants concordent exactement. Sinon, lettrez à la main dans le grand livre.</span></span>
+          </label>
           <Button size="sm" className="text-xs" onClick={() => updateGeneral.mutate(form)} disabled={updateGeneral.isPending}>Enregistrer</Button>
         </div>
       )}</TabsContent>
