@@ -1083,6 +1083,7 @@
     "analytics_before_issue": "Analytic section required before the first parts issue",
     "save_settings": "Save automation and controls",
     "failures_title": "Plans that failed at the last run",
-    "plan_error": "Last call error"
+    "plan_error": "Last call error",
+    "added_after_release": "added after release"
   }
 }

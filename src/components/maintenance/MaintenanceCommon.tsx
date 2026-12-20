@@ -50,3 +50,11 @@ export const formatMoney = (n: number) =>
   formatNumber(Number(n), { maximumFractionDigits: 0 });
 export const formatDate = (iso: string | null | undefined) => (iso ? formatLocaleDate(iso) : "—");
 export const formatMoment = (iso: string) => formatDateTime(iso);
+
+/** Avertit quand la base a borné une liste (V403) : les chiffres de l'écran ne portent alors que sur les lignes reçues. */
+export function ListTruncated({ lists }: { lists: ({ rows: unknown[]; total: number } | undefined)[] }) {
+  const cut = lists.find((l) => l && l.total > l.rows.length);
+  if (!cut) return null;
+  return <p className="text-xs text-muted-foreground" data-testid="eam-list-truncated">
+    {tr("maintenance:tpl.list_truncated", { shown: cut.rows.length, total: cut.total })}</p>;
+}

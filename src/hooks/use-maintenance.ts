@@ -43,10 +43,19 @@ export function useMaintenanceSetup(tenantId: string | undefined) {
   });
 }
 
+/**
+ * Lectures complètes des tableaux de bord, du contrôle et des rapports. Depuis V403 la base borne toute liste :
+ * on demande le maximum (2000) et l'écran affiche un avertissement quand `total` dépasse les lignes reçues.
+ */
+const FULL_LIST = { limit: 2000 };
+
 export function useMaintenanceNotifications(tenantId: string | undefined) {
   return useQuery({
     queryKey: [...key(tenantId ?? ""), "notifications"],
-    queryFn: async () => (await call<{ notifications: MaintenanceNotification[] }>(tenantId!, "read_notifications", {})).notifications,
+    queryFn: async (): Promise<MaintenanceList<MaintenanceNotification>> => {
+      const r = await call<{ notifications: MaintenanceNotification[]; total?: number; limit?: number }>(tenantId!, "read_notifications", FULL_LIST);
+      return { rows: r.notifications, total: r.total ?? r.notifications.length, limit: r.limit ?? r.notifications.length };
+    },
     enabled: Boolean(tenantId),
     retry: false,
   });
@@ -55,7 +64,10 @@ export function useMaintenanceNotifications(tenantId: string | undefined) {
 export function useMaintenanceOrders(tenantId: string | undefined) {
   return useQuery({
     queryKey: [...key(tenantId ?? ""), "orders"],
-    queryFn: async () => (await call<{ orders: MaintenanceOrderSummary[] }>(tenantId!, "read_orders", {})).orders,
+    queryFn: async (): Promise<MaintenanceList<MaintenanceOrderSummary>> => {
+      const r = await call<{ orders: MaintenanceOrderSummary[]; total?: number; limit?: number }>(tenantId!, "read_orders", FULL_LIST);
+      return { rows: r.orders, total: r.total ?? r.orders.length, limit: r.limit ?? r.orders.length };
+    },
     enabled: Boolean(tenantId),
     retry: false,
   });

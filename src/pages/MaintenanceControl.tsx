@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { MaintenancePage, formatDate, formatHours } from "@/components/maintenance/MaintenanceCommon";
+import { MaintenancePage, formatDate, formatHours, ListTruncated } from "@/components/maintenance/MaintenanceCommon";
 import { useMaintenanceNotifications, useMaintenanceOrders } from "@/hooks/use-maintenance";
 import { ORDER_STATUS_LABEL, hourVariances, overdueOrders } from "@/lib/maintenance";
 
@@ -18,13 +18,14 @@ export default function MaintenanceControl() {
 function Controls({ tenantId, today, secondPerson }: { tenantId: string; today: string; secondPerson: boolean }) {
   const orders = useMaintenanceOrders(tenantId);
   const notifications = useMaintenanceNotifications(tenantId);
-  const late = overdueOrders(orders.data ?? [], today);
-  const waiting = (notifications.data ?? []).filter((n) => n.status === "new");
-  const variances = hourVariances(orders.data ?? []).filter((o) => o.variance !== 0);
+  const late = overdueOrders(orders.data?.rows ?? [], today);
+  const waiting = (notifications.data?.rows ?? []).filter((n) => n.status === "new");
+  const variances = hourVariances(orders.data?.rows ?? []).filter((o) => o.variance !== 0);
   const link = (id: string, label: string) => <Link className="underline" to={`/maintenance/transactions?tab=orders&order=${id}`}>{label}</Link>;
   return <div className="grid gap-4 lg:grid-cols-2">
     {(orders.error || notifications.error) && <p role="alert" className="text-sm text-destructive lg:col-span-2">
       {(orders.error ?? notifications.error)?.message}</p>}
+    <div className="lg:col-span-2"><ListTruncated lists={[orders.data, notifications.data]} /></div>
     <Card><CardHeader><CardTitle>{tr("maintenance:control.separation_des_taches")}</CardTitle></CardHeader>
       <CardContent className="text-sm">{secondPerson
         ? tr("maintenance:control.active_l_auteur_d_un_ordre_ne_peut_pas_le")

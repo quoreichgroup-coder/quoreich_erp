@@ -2,7 +2,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ExportButtons } from "@/components/ExportButtons";
 import { MaintenanceIndicators } from "@/components/maintenance/MaintenanceIndicators";
-import { MaintenancePage, formatHours, formatMoney } from "@/components/maintenance/MaintenanceCommon";
+import { ListTruncated, MaintenancePage, formatHours, formatMoney } from "@/components/maintenance/MaintenanceCommon";
 import { useMaintenanceOrders } from "@/hooks/use-maintenance";
 import { ORDER_STATUS_LABEL, PRIORITY_LABEL } from "@/lib/maintenance";
 
@@ -24,7 +24,7 @@ export default function MaintenanceReporting() {
 
 function Report({ tenantId, canExport }: { tenantId: string; canExport: boolean }) {
   const orders = useMaintenanceOrders(tenantId);
-  const rows = (orders.data ?? []).map((o) => ({
+  const rows = (orders.data?.rows ?? []).map((o) => ({
     numero: o.number, objet: o.title, equipement: `${o.equipment_code} — ${o.equipment_name}`, statut: ORDER_STATUS_LABEL[o.status],
     priorite: PRIORITY_LABEL[o.priority], heures_prevues: Number(o.planned_hours), heures_reelles: Number(o.actual_hours),
     pieces_xof: Number(o.parts_value), cree_par: o.created_by_name,
@@ -40,19 +40,20 @@ function Report({ tenantId, canExport }: { tenantId: string; canExport: boolean 
     </CardHeader>
     <CardContent className="overflow-x-auto">
       {orders.error && <p role="alert" className="text-sm text-destructive">{orders.error.message}</p>}
+      <ListTruncated lists={[orders.data]} />
       <Table aria-label={tr("maintenance:reporting.ordres_de_travail")}>
         <TableHeader><TableRow><TableHead>{tr("maintenance:reporting.n")}</TableHead><TableHead>{tr("maintenance:reporting.equipement")}</TableHead><TableHead>{tr("maintenance:reporting.statut")}</TableHead>
           <TableHead className="text-right">{tr("maintenance:reporting.prevu")}</TableHead><TableHead className="text-right">{tr("maintenance:reporting.reel")}</TableHead>
           <TableHead className="text-right">{tr("maintenance:reporting.pieces_xof")}</TableHead></TableRow></TableHeader>
         <TableBody>
-          {(orders.data ?? []).map((o) => <TableRow key={o.id}>
+          {(orders.data?.rows ?? []).map((o) => <TableRow key={o.id}>
             <TableCell className="font-mono text-xs">{o.number}</TableCell><TableCell>{o.equipment_code}</TableCell>
             <TableCell>{ORDER_STATUS_LABEL[o.status]}</TableCell>
             <TableCell className="text-right">{formatHours(o.planned_hours)}</TableCell>
             <TableCell className="text-right">{formatHours(o.actual_hours)}</TableCell>
             <TableCell className="text-right">{formatMoney(o.parts_value)}</TableCell>
           </TableRow>)}
-          {orders.data?.length === 0 && <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground">{tr("maintenance:reporting.aucun_ordre")}</TableCell></TableRow>}
+          {orders.data?.rows.length === 0 && <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground">{tr("maintenance:reporting.aucun_ordre")}</TableCell></TableRow>}
         </TableBody>
       </Table>
     </CardContent>

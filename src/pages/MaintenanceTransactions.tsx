@@ -446,7 +446,7 @@ function OrderPanel({ tenantId, setup, id, onClose }: { tenantId: string; setup:
         {tr("maintenance:transactions.vous_avez_cree_cet_ordre_la_liberation_revient")}</p>}
 
       <Section title={tr("maintenance:transactions.operations")}>
-        {o.operations.map((op) => <li key={op.id}>{op.seq}. {op.description}{op.added_after_release ? ` (${tr("maintenance:audit.add_lines").toLowerCase()})` : ""} {tr("maintenance:transactions.prevu_3")} {formatHours(op.planned_hours)}{tr("maintenance:transactions.reel_2")} {formatHours(op.actual_hours)}
+        {o.operations.map((op) => <li key={op.id}>{op.seq}. {op.description}{op.added_after_release ? ` (${tr("maintenance:audit.added_after_release")})` : ""} {tr("maintenance:transactions.prevu_3")} {formatHours(op.planned_hours)}{tr("maintenance:transactions.reel_2")} {formatHours(op.actual_hours)}
           {op.work_center_code && <span className="text-muted-foreground"> {tr("maintenance:transactions.poste")} {op.work_center_code}</span>}
           {(op.checks ?? []).length > 0 && <ul className="ml-4 text-xs" data-testid="eam-order-checks">{op.checks!.map((k) => <li key={k.id}>
             {k.label} : {k.result === "pass" ? tr("maintenance:tpl.pass_lower") : k.result === "fail" ? tr("maintenance:tpl.fail_notes", { notes: k.notes ?? "" }) : tr("maintenance:transactions.a_saisir")}

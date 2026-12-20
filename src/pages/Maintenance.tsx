@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { MaintenancePage, formatDate, formatHours } from "@/components/maintenance/MaintenanceCommon";
+import { ListTruncated, MaintenancePage, formatDate, formatHours } from "@/components/maintenance/MaintenanceCommon";
 import { useMaintenanceNotifications, useMaintenanceOrders, useMaintenanceRead } from "@/hooks/use-maintenance";
 import { ORDER_STATUS_LABEL, maintenanceKpis, overdueOrders, type MaintenancePeriodKpis } from "@/lib/maintenance";
 import { formatNumber } from "@/lib/locale-format";
@@ -28,8 +28,8 @@ function Dashboard({ tenantId, today, permissions }: { tenantId: string; today: 
   if (orders.error || notifications.error) {
     return <p role="alert" className="text-sm text-destructive">{(orders.error ?? notifications.error)?.message}</p>;
   }
-  const counts = maintenanceKpis(orders.data ?? [], notifications.data ?? []);
-  const late = overdueOrders(orders.data ?? [], today);
+  const counts = maintenanceKpis(orders.data?.rows ?? [], notifications.data?.rows ?? []);
+  const late = overdueOrders(orders.data?.rows ?? [], today);
   const k = kpi.data;
   const na = tr("maintenance:audit.kpi_not_available");
   const pct = (v: number | null | undefined) => (v == null ? na : `${formatNumber(Number(v), { maximumFractionDigits: 1 })} %`);
@@ -57,6 +57,7 @@ function Dashboard({ tenantId, today, permissions }: { tenantId: string; today: 
       </Card>)}
     </div>
     {!reports && <p className="text-xs text-muted-foreground">{tr("maintenance:audit.kpi_reports_right")}</p>}
+    <ListTruncated lists={[orders.data, notifications.data]} />
     <Card>
       <CardHeader><CardTitle>{tr("maintenance:dashboard.ordres_en_retard")}</CardTitle></CardHeader>
       <CardContent>
