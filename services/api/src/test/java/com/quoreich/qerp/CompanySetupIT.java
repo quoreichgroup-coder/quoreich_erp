@@ -385,6 +385,13 @@ class CompanySetupIT {
         + " 'erp_role_permissions','erp_roles','erp_system_role_permissions','erp_system_roles','languages','licenses',"
         + " 'notification_preferences','profiles','supported_locales','tenant_invitations','tenant_languages','tenant_modules','tenants','user_role_assignments')");
     assertThat(unmappedRelations).as("unmapped RLS business tables require a company module: " + unmappedRelations).isEmpty();
+    // V328 (Production) et V340/V342 (Stocks) redéfinissent la même fonction : la dernière appliquée doit garder chaque branche.
+    String productionElsewhere = PostgresFixture.textAsAdmin(DATABASE, "SELECT coalesce(string_agg(c.relname || '=' || coalesce(public.company_resource_module(c.relname),'NULL'), ', ' ORDER BY c.relname),'')"
+        + " FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind IN ('r','p')"
+        + " AND c.relname ~ '^(production_|core_site)' AND public.company_resource_module(c.relname) IS DISTINCT FROM 'Production'");
+    assertThat(productionElsewhere).as("production tables must belong to the Production module: " + productionElsewhere).isEmpty();
+    assertThat(PostgresFixture.textAsAdmin(DATABASE, "SELECT public.company_resource_module('bin_transfers') || ',' || public.company_resource_module('code_structures') || ',' || public.company_resource_module('sites')"))
+        .isEqualTo("Inventory,Admin,Inventory");
     assertThat(PostgresFixture.textAsAdmin(DATABASE,
         "SELECT has_schema_privilege('authenticated','qerp_module_internal','USAGE')::text")).isEqualTo("false");
     assertThat(PostgresFixture.countAsAdmin(DATABASE, "SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace"
