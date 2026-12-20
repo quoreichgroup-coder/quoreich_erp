@@ -156,3 +156,14 @@ export function openingGap(aging: number, ledger: number) {
   const gap = Math.round((aging - ledger) * 100) / 100;
   return { gap, balanced: Math.abs(gap) < 0.005 };
 }
+
+/**
+ * V393 (« as SAP ») : une fois les soldes du grand livre repris, la reprise des dettes porte leur date ou le lendemain
+ * (premier jour de l'exercice, admis par la concordance V369). Même règle que le déclencheur, pour prévenir avant l'envoi.
+ */
+export function openingDateAllowed(cutoff: string, glBalanceDate: string | null): boolean {
+  if (!glBalanceDate) return true;
+  const next = new Date(`${glBalanceDate}T00:00:00Z`);
+  next.setUTCDate(next.getUTCDate() + 1);
+  return cutoff === glBalanceDate || cutoff === next.toISOString().slice(0, 10);
+}

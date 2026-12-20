@@ -44,7 +44,9 @@ public class PayableController {
       "early_payment_discount_pct", "discount_window_days",
       // V160 — impression des pièces fournisseurs.
       "print_payment_advice_terms", "print_credit_note_terms", "print_signatures", "invoice_signatures", "payment_advice_signatures",
-      "advance_signatures", "credit_note_signatures");
+      "advance_signatures", "credit_note_signatures",
+      // V393 — reprise des dettes à la date de la reprise des soldes du grand livre.
+      "opening_date_from_gl");
   static final Set<String> SERIES = Set.of("prefix", "format", "next_number", "reset_frequency");
   static final Set<String> METHOD = Set.of("code", "label", "is_default", "is_active");
   static final Set<String> WITHHOLDING = Set.of("category", "rate_pct", "gl_account", "is_active", "base", "min_base", "valid_from", "valid_to");

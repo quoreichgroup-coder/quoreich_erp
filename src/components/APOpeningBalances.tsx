@@ -14,14 +14,14 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { StatusBadge } from "@/components/StatusBadge";
 import { useMyAccess } from "@/hooks/use-my-access";
 import { useBaseCurrency } from "@/hooks/use-exchange-rates";
-import { useAPAging, useAPPayableLedger } from "@/hooks/use-ap-data";
+import { useAPAging, useAPGeneralSettings, useAPPayableLedger } from "@/hooks/use-ap-data";
 import {
   useAPOpeningBatches, useAPOpeningBatchInvoices, useCancelAPOpeningBatch, useGlOpeningReference, useImportAPOpening,
   type APOpeningBatch, type APOpeningResult,
 } from "@/hooks/use-ap-opening";
 import {
   AP_OPENING_TEMPLATE_HEADERS, apOpeningFileIssues, apOpeningRows, apOpeningSummary, detectAPOpeningColumns, missingAPOpeningColumns,
-  openingGap, type APOpeningRow,
+  openingDateAllowed, openingGap, type APOpeningRow,
 } from "@/lib/ap-opening";
 import { readTableFile, TABLE_FILE_ACCEPT } from "@/lib/table-file";
 import { exportToXLSX } from "@/lib/xlsx";
@@ -46,6 +46,10 @@ export function APOpeningBalances() {
   // l'utilisateur n'a pas choisi la sienne ; sans reprise GL, aujourd'hui.
   const [cutoffChosen, setCutoffChosen] = useState(false);
   const { data: glRef = null, isError: glRefUnreadable } = useGlOpeningReference();
+  // V393 : date imposée par la reprise GL (paramètre AP « opening_date_from_gl », actif par défaut).
+  const { data: apGeneral } = useAPGeneralSettings();
+  const dateImposed = Boolean(glRef) && apGeneral?.opening_date_from_gl !== false;
+  const dateRefused = dateImposed && !openingDateAllowed(cutoff, glRef?.balanceDate ?? null);
   useEffect(() => { if (glRef && !cutoffChosen) setCutoff(glRef.balanceDate); }, [glRef, cutoffChosen]);
   const [fileName, setFileName] = useState("");
   const [rows, setRows] = useState<APOpeningRow[]>([]);
@@ -137,6 +141,11 @@ export function APOpeningBalances() {
                 )}
               </p>
             )}
+            {dateRefused && (
+              <p className="text-[11px] text-destructive max-w-xs" data-testid="ap-opening-date-refused">
+                Date refusée : la reprise des dettes se fait à la date des soldes du grand livre ou au lendemain.
+              </p>
+            )}
           </div>
           <Button variant="outline" size="sm" onClick={template}><Download className="w-4 h-4 mr-1" />Modèle (Excel)</Button>
           <input ref={fileInput} type="file" accept={TABLE_FILE_ACCEPT} className="hidden" aria-label="Fichier des dettes fournisseurs"
@@ -157,7 +166,7 @@ export function APOpeningBalances() {
                 {issues.map((x, i) => <li key={i}>{x}</li>)}
               </ul>
             ) : (
-              <Button size="sm" disabled={!canImport || importer.isPending || summary.count === 0} onClick={run}>
+              <Button size="sm" disabled={!canImport || importer.isPending || summary.count === 0 || dateRefused} onClick={run}>
                 {importer.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : "Reprendre les factures"}
               </Button>
             )}

@@ -5,7 +5,8 @@ const glRef = vi.hoisted(() => ({ value: null as unknown, isError: false }));
 
 vi.mock("@/hooks/use-my-access", () => ({ useMyAccess: () => ({ data: { permissions: ["ap.opening_import"] } }) }));
 vi.mock("@/hooks/use-exchange-rates", () => ({ useBaseCurrency: () => "XOF" }));
-vi.mock("@/hooks/use-ap-data", () => ({ useAPAging: () => ({ data: [] }), useAPPayableLedger: () => ({ data: 0 }) }));
+const apGeneral = vi.hoisted(() => ({ value: {} as Record<string, unknown> }));
+vi.mock("@/hooks/use-ap-data", () => ({ useAPAging: () => ({ data: [] }), useAPPayableLedger: () => ({ data: 0 }), useAPGeneralSettings: () => ({ data: apGeneral.value }) }));
 vi.mock("@/hooks/use-ap-opening", () => ({
   useAPOpeningBatches: () => ({ data: [], isPending: false }),
   useAPOpeningBatchInvoices: () => ({ data: [], isPending: false }),
@@ -50,5 +51,22 @@ describe("reprise des dettes fournisseurs et reprise des soldes GL (C-1)", () =>
     glRef.value = null; glRef.isError = true;
     render(<APOpeningBalances />);
     expect(screen.getByTestId("ap-opening-gl-date-hidden").textContent).toContain("illisible");
+  });
+
+  it("signale une date différente de celle du grand livre, sauf si le paramètre la laisse libre", () => {
+    glRef.value = { balanceDate: "2026-12-31", importId: "imp-1" }; glRef.isError = false;
+    apGeneral.value = {};
+    const { unmount } = render(<APOpeningBalances />);
+    const input = screen.getByLabelText("Date de reprise") as HTMLInputElement;
+    fireEvent.change(input, { target: { value: "2027-01-01" } });
+    expect(screen.queryByTestId("ap-opening-date-refused")).toBeNull();
+    fireEvent.change(input, { target: { value: "2027-01-05" } });
+    expect(screen.getByTestId("ap-opening-date-refused")).toBeTruthy();
+    unmount();
+    apGeneral.value = { opening_date_from_gl: false };
+    render(<APOpeningBalances />);
+    fireEvent.change(screen.getByLabelText("Date de reprise"), { target: { value: "2027-01-05" } });
+    expect(screen.queryByTestId("ap-opening-date-refused")).toBeNull();
+    apGeneral.value = {};
   });
 });

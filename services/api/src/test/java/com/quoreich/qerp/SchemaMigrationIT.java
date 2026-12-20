@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "369";
+  private static final String DERNIERE_MIGRATION = "393";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -831,7 +831,9 @@ class SchemaMigrationIT {
           "vat_require_writer", "vat_return_preview", "set_vat_settings", "vat_post_settlement", "freeze_vat_return",
           "cancel_vat_return", "vat_return_recheck",
           // V369 — concordance des reprises fournisseurs.
-          "set_gl_opening_settings", "gl_opening_ap_concordance_for", "gl_opening_ap_concordance", "gl_opening_reference", "reverse_gl_opening_import");
+          "set_gl_opening_settings", "gl_opening_ap_concordance_for", "gl_opening_ap_concordance", "gl_opening_reference", "reverse_gl_opening_import",
+          // V393 — reprise des dettes à la date de la reprise des soldes du grand livre.
+          "guard_ap_opening_batch_gl_date");
 
   private static final Set<String> POLITIQUES_AJOUTEES =
       Set.of(
@@ -1173,6 +1175,8 @@ class SchemaMigrationIT {
   /** V19 — contrôle analytique à la comptabilisation et gardes des imputations. */
   private static final Set<String> DECLENCHEURS_AJOUTES =
       Set.of(
+          // V393 — reprise des dettes à la date de la reprise des soldes du grand livre.
+          "ap_opening_batches/trg_ap_opening_batch_gl_date",
           // V360 — la clé de requête d'une écriture manuelle ne change plus.
           "journal_entries/trg_guard_journal_request_id",
           // V361 — écriture soumise figée, comptabilisation sans approbation refusée.
