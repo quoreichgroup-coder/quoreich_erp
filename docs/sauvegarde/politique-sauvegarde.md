@@ -52,6 +52,11 @@ leur empreinte, société « E2E QUOREICH (sur site) » et second membre. Le scr
 cible que `qerp-main-postgres` et ne touche jamais `qerp_reel`. Les identifiants des comptes sont
 lus dans `auth.users` du nuage, jamais écrits dans le dépôt.
 
+Le script redémarre l'API (`docker restart`), ce qui garde l'image du conteneur. Après une
+reconstruction de l'image, recréer d'abord le conteneur (`docker compose -p qerp-main … up -d
+--no-deps --no-build api`). Première remise à zéro le 20/12/2026 : V410, référence
+`QERP-backups/qerp-main/reference/qerp-vide-V410.dump`.
+
 ## Reste à faire
 
 - Dump / Load par société (lot suivant), puis imports sur modèle par objet.
