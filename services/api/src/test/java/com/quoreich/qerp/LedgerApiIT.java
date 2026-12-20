@@ -80,6 +80,16 @@ class LedgerApiIT {
     assertThat(e.get("posted_by").asString()).as("auteur de la comptabilisation posé par le serveur").isEqualTo(ADMIN);
     String id = e.get("id").asString();
 
+    // V360 : la relance d'une même requête (double clic, nouvel essai après coupure) rend la même écriture.
+    String rejouable = "{\"entry_number\":\"OD-API-3\",\"entry_date\":\"" + java.time.LocalDate.now() + "\",\"description\":\"Relance\","
+        + "\"request_id\":\"00000000-0000-0000-0000-00000000c0de\",\"status\":\"posted\",\"lines\":[{\"account_id\":\"" + achats + "\",\"debit\":700,\"credit\":0},"
+        + "{\"account_id\":\"" + banque + "\",\"debit\":0,\"credit\":700}]}";
+    JsonNode premier = envoyer("/api/v1/gl/journal-entries", rejouable, 201);
+    JsonNode second = envoyer("/api/v1/gl/journal-entries", rejouable, 201);
+    assertThat(second.get("id").asString()).isEqualTo(premier.get("id").asString());
+    assertThat(second.get("replayed").asBoolean()).isTrue();
+    assertThat(PostgresFixture.countAsAdmin(DATABASE, "SELECT count(*) FROM journal_entries WHERE entry_number = 'OD-API-3'")).isEqualTo(1);
+
     JsonNode refus = envoyer("/api/v1/gl/journal-entries", "{\"entry_number\":\"OD-API-2\",\"entry_date\":\"" + java.time.LocalDate.now() + "\",\"description\":\"x\","
         + "\"source\":\"manual\",\"status\":\"posted\",\"lines\":[{\"account_id\":\"" + achats + "\",\"debit\":5000,\"credit\":0},"
         + "{\"account_id\":\"" + banque + "\",\"debit\":0,\"credit\":4000}]}", 422);
@@ -92,6 +102,131 @@ class LedgerApiIT {
     envoyer("/api/v1/gl/journal-entries/" + id + "/reverse", "{\"reason\":\"Erreur de saisie\"}", 200);
     assertThat(PostgresFixture.textAsAdmin(DATABASE, "SELECT status FROM journal_entries WHERE id = '" + id + "'")).isEqualTo("reversed");
     mvc.perform(get("/api/v1/gl/journal-entries/" + id).with(as(PostgresFixture.BETA_USER))).andExpect(status().isOk()).andExpect(content -> assertThat(content.getResponse().getContentAsString()).isEqualTo("null"));
+  }
+
+  @Test
+  @DisplayName("approbation des écritures manuelles (V361) : soumise au lieu d'être comptabilisée, l'auteur ne décide pas")
+  void approbationDesEcritures() throws Exception {
+    String banque = compte("521"), achats = compte("601");
+    mvc.perform(MockMvcRequestBuilders.put("/api/v1/gl/controls/settings").with(as(ADMIN)).contentType(MediaType.APPLICATION_JSON)
+        .content("{\"manual_approval\":true,\"manual_approval_threshold\":1000}")).andExpect(status().isOk());
+    try {
+      JsonNode petite = envoyer("/api/v1/gl/journal-entries", "{\"entry_number\":\"OD-APP-API-1\",\"entry_date\":\"" + java.time.LocalDate.now()
+          + "\",\"status\":\"posted\",\"lines\":[{\"account_id\":\"" + achats + "\",\"debit\":999,\"credit\":0},"
+          + "{\"account_id\":\"" + banque + "\",\"debit\":0,\"credit\":999}]}", 201);
+      assertThat(petite.get("status").asString()).as("sous le seuil : comptabilisée").isEqualTo("posted");
+
+      JsonNode grosse = envoyer("/api/v1/gl/journal-entries", "{\"entry_number\":\"OD-APP-API-2\",\"entry_date\":\"" + java.time.LocalDate.now()
+          + "\",\"status\":\"posted\",\"lines\":[{\"account_id\":\"" + achats + "\",\"debit\":5000,\"credit\":0},"
+          + "{\"account_id\":\"" + banque + "\",\"debit\":0,\"credit\":5000}]}", 201);
+      assertThat(grosse.get("status").asString()).isEqualTo("draft");
+      assertThat(grosse.get("approval_status").asString()).isEqualTo("submitted");
+
+      JsonNode refus = envoyer("/api/v1/gl/journal-entries/" + grosse.get("id").asString() + "/decision", "{\"approve\":true}", 422);
+      assertThat(refus.get("code").asString()).isEqualTo("QG043");
+    } finally {
+      mvc.perform(MockMvcRequestBuilders.put("/api/v1/gl/controls/settings").with(as(ADMIN)).contentType(MediaType.APPLICATION_JSON)
+          .content("{\"manual_approval\":false}")).andExpect(status().isOk());
+    }
+  }
+
+  @Test
+  @DisplayName("lettrage : comptes lettrables, proposition, lettrage complet, délettrage motivé")
+  void lettrage() throws Exception {
+    String fournisseurs = compte("401"), banque = compte("521"), achats = compte("601");
+    String jour = java.time.LocalDate.now().toString();
+    String facture = envoyer("/api/v1/gl/journal-entries", "{\"entry_number\":\"OD-LET-API-1\",\"entry_date\":\"" + jour
+        + "\",\"status\":\"posted\",\"lines\":[{\"account_id\":\"" + achats + "\",\"debit\":377.77,\"credit\":0},"
+        + "{\"account_id\":\"" + fournisseurs + "\",\"debit\":0,\"credit\":377.77}]}", 201).get("id").asString();
+    String reglement = envoyer("/api/v1/gl/journal-entries", "{\"entry_number\":\"OD-LET-API-2\",\"entry_date\":\"" + jour
+        + "\",\"status\":\"posted\",\"lines\":[{\"account_id\":\"" + fournisseurs + "\",\"debit\":377.77,\"credit\":0},"
+        + "{\"account_id\":\"" + banque + "\",\"debit\":0,\"credit\":377.77}]}", 201).get("id").asString();
+
+    JsonNode comptes = lire("/api/v1/gl/lettering/accounts");
+    assertThat(comptes.findValuesAsString("code")).contains("401").doesNotContain("521");
+    JsonNode propositions = lire("/api/v1/gl/lettering/proposals?accountId=" + fournisseurs);
+    assertThat(propositions.findValues("amount").stream().map(JsonNode::asDouble)).contains(377.77);
+
+    java.util.List<String> lignes = new java.util.ArrayList<>();
+    for (JsonNode l : lire("/api/v1/gl/lettering/open-items?accountId=" + fournisseurs)) {
+      String e = l.get("entry_id").asString();
+      if (e.equals(facture) || e.equals(reglement)) lignes.add("\"" + l.get("line_id").asString() + "\"");
+    }
+    assertThat(lignes).hasSize(2);
+    JsonNode groupe = envoyer("/api/v1/gl/letterings", "{\"line_ids\":" + lignes + "}", 200);
+    assertThat(groupe.get("kind").asString()).isEqualTo("full");
+    assertThat(lire("/api/v1/gl/letterings?accountId=" + fournisseurs).findValuesAsString("id")).contains(groupe.get("id").asString());
+
+    envoyer("/api/v1/gl/letterings/" + groupe.get("id").asString() + "/cancel", "{\"reason\":\" \"}", 422);
+    JsonNode annule = envoyer("/api/v1/gl/letterings/" + groupe.get("id").asString() + "/cancel", "{\"reason\":\"test API\"}", 200);
+    assertThat(annule.get("end_reason").asString()).isEqualTo("cancelled");
+  }
+
+  @Test
+  @DisplayName("cockpit de clôture : contrôles calculés, justification obligatoire, preuves lisibles")
+  void cockpitDeCloture() throws Exception {
+    String periode = java.time.LocalDate.now().toString().substring(0, 7);
+    JsonNode controles = lire("/api/v1/gl/close/checklist?period=" + periode);
+    assertThat(controles.findValuesAsString("code")).contains("SUBLEDGERS", "GL_TRANSFER", "DRAFTS", "ANOMALIES", "INTEGRITY", "RECONCILIATION", "BALANCE");
+    envoyer("/api/v1/gl/close/justifications", "{\"period\":\"" + periode + "\",\"justification\":\" \"}", 422);
+    JsonNode preuve = envoyer("/api/v1/gl/close/justifications", "{\"period\":\"" + periode + "\",\"justification\":\"test API\"}", 200);
+    assertThat(preuve.get("kind").asString()).isEqualTo("justification");
+    assertThat(lire("/api/v1/gl/close/evidence?period=" + periode).findValuesAsString("id")).contains(preuve.get("id").asString());
+  }
+
+  @Test
+  @DisplayName("abonnements : modèle créé, simulation sans écriture, génération unique, historique")
+  void abonnements() throws Exception {
+    String charge = compte("601"), banque = compte("521");
+    java.time.LocalDate jour = java.time.LocalDate.now();
+    String debut = jour.withDayOfMonth(1).toString();
+    JsonNode modele = envoyer("/api/v1/gl/recurring-entries", "{\"code\":\"API-ABO\",\"description\":\"Abonnement API\",\"frequency\":\"monthly\","
+        + "\"day_of_month\":1,\"start_date\":\"" + debut + "\",\"lines\":[{\"account_id\":\"" + charge + "\",\"debit\":50,\"credit\":0},"
+        + "{\"account_id\":\"" + banque + "\",\"debit\":0,\"credit\":50}]}", 201);
+    assertThat(modele.get("next_run_date").asString()).isEqualTo(debut);
+    JsonNode simulation = envoyer("/api/v1/gl/recurring-entries/run", "{\"up_to\":\"" + jour + "\",\"simulate\":true}", 200);
+    assertThat(simulation.findValuesAsString("action")).containsExactly("generate");
+    assertThat(lire("/api/v1/gl/recurring-runs").findValuesAsString("code")).doesNotContain("API-ABO");
+    envoyer("/api/v1/gl/recurring-entries/run", "{\"up_to\":\"" + jour + "\",\"simulate\":false}", 200);
+    assertThat(envoyer("/api/v1/gl/recurring-entries/run", "{\"up_to\":\"" + jour + "\",\"simulate\":false}", 200)).isEmpty();
+    assertThat(lire("/api/v1/gl/recurring-runs").findValuesAsString("code")).containsOnlyOnce("API-ABO");
+    envoyer("/api/v1/gl/recurring-entries", "{\"code\":\"API-KO\",\"description\":\"Déséquilibré\",\"frequency\":\"monthly\","
+        + "\"start_date\":\"" + debut + "\",\"lines\":[{\"account_id\":\"" + charge + "\",\"debit\":50,\"credit\":0},"
+        + "{\"account_id\":\"" + banque + "\",\"debit\":0,\"credit\":40}]}", 422);
+  }
+
+  @Test
+  @DisplayName("journaux de la société : création, règle d'origine posée puis retirée, refus QG048")
+  void journauxParametrables() throws Exception {
+    JsonNode journal = envoyer("/api/v1/gl/company-journals", "{\"code\":\"APIJ\",\"label\":\"Journal API\",\"kind\":\"misc\"}", 201);
+    assertThat(journal.get("active").asBoolean()).isTrue();
+    assertThat(lire("/api/v1/gl/journals").get("journals").findValuesAsString("code")).contains("APIJ", "VT");
+    mvc.perform(MockMvcRequestBuilders.put("/api/v1/gl/journal-sources/reclassification").with(as(ADMIN))
+        .contentType(MediaType.APPLICATION_JSON).content("{\"journal_code\":\"APIJ\"}")).andExpect(status().isOk());
+    assertThat(lire("/api/v1/gl/journal-sources").findValuesAsString("rule_journal")).contains("APIJ");
+    mvc.perform(MockMvcRequestBuilders.put("/api/v1/gl/journal-sources/reclassification").with(as(ADMIN))
+        .contentType(MediaType.APPLICATION_JSON).content("{\"journal_code\":\"\"}")).andExpect(status().isOk());
+    assertThat(lire("/api/v1/gl/journal-sources").findValuesAsString("rule_journal")).doesNotContain("APIJ");
+    JsonNode refus = envoyer("/api/v1/gl/company-journals", "{\"code\":\"VT\",\"label\":\"Ventes bis\",\"kind\":\"sales\"}", 422);
+    assertThat(refus.get("code").asString()).isEqualTo("QG048");
+  }
+
+  private JsonNode lire(String path) throws Exception {
+    return json.readTree(mvc.perform(MockMvcRequestBuilders.get(path).with(as(ADMIN))).andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString());
+  }
+
+  @Test
+  @DisplayName("reprise des soldes d'ouverture : routes branchées, règle de date rendue en 422 avec son code")
+  void repriseDesSoldes() throws Exception {
+    JsonNode liste = mvc.perform(MockMvcRequestBuilders.get("/api/v1/gl/opening-imports").with(as(ADMIN)))
+        .andExpect(status().isOk()).andReturn().getResponse().getContentAsString().transform(json::readTree);
+    assertThat(liste.isArray()).isTrue();
+    // Aucun exercice ne commence le 01/01/2100 : la base refuse avant d'enregistrer quoi que ce soit.
+    JsonNode refus = envoyer("/api/v1/gl/opening-imports", "{\"balance_date\":\"2099-12-31\",\"file_name\":\"b.csv\","
+        + "\"rows\":[{\"code\":\"521\",\"debit\":1}]}", 422);
+    assertThat(refus.get("code").asString()).isEqualTo("QG044");
+    envoyer("/api/v1/gl/opening-imports/00000000-0000-0000-0000-000000000000/validate", "{}", 403);
   }
 
   @Test
@@ -116,6 +251,51 @@ class LedgerApiIT {
         .andExpect(status().isOk()).andExpect(jsonPath("$.updated_by").value(ADMIN));
     mvc.perform(get("/api/v1/gl/financial-statement?layout=CR_SYSCOHADA&from=2026-01-01&to=2026-12-31").with(as(ADMIN))).andExpect(status().isOk())
         .andExpect(jsonPath("$").isArray());
+    // V367 : forage d'une rubrique (totaux compris) ; une rubrique inconnue est un refus métier 422.
+    mvc.perform(get("/api/v1/gl/financial-statement/accounts?layout=CR_SYSCOHADA&from=2026-01-01&to=2026-12-31&line=XI").with(as(ADMIN)))
+        .andExpect(status().isOk()).andExpect(jsonPath("$").isArray());
+    mvc.perform(get("/api/v1/gl/financial-statement/accounts?layout=CR_SYSCOHADA&from=2026-01-01&to=2026-12-31&line=ZZZ").with(as(ADMIN)))
+        .andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.code").value("QG019"));
+    mvc.perform(get("/api/v1/gl/cash-flow-details?layout=TFT_SYSCOHADA&from=2026-01-01&to=2026-12-31&line=ZB").with(as(ADMIN)))
+        .andExpect(status().isOk()).andExpect(jsonPath("$").isArray());
     mvc.perform(get("/api/v1/gl/journals").with(as(ADMIN))).andExpect(status().isOk()).andExpect(jsonPath("$.journals").isArray());
+  }
+
+  @Test
+  @DisplayName("V368 : déclaration de TVA par l'API (aperçu, paramètre, gel, liste, revérification, annulation, refus)")
+  void declarationDeTva() throws Exception {
+    mvc.perform(get("/api/v1/gl/vat-returns/preview?from=2024-01-01&to=2024-01-31").with(as(ADMIN)))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.output_vat").exists()).andExpect(jsonPath("$.gl.accounts").isArray());
+    mvc.perform(MockMvcRequestBuilders.put("/api/v1/gl/vat-settings").with(as(ADMIN)).contentType(MediaType.APPLICATION_JSON)
+        .content("{\"post_settlement\":false}")).andExpect(status().is2xxSuccessful());
+    mvc.perform(get("/api/v1/gl/vat-settings").with(as(ADMIN))).andExpect(status().isOk()).andExpect(jsonPath("$[0].post_settlement").value(false));
+    JsonNode gelee = envoyer("/api/v1/gl/vat-returns", "{\"from\":\"2024-01-01\",\"to\":\"2024-01-31\",\"note\":\"Essai API\"}", 200);
+    String id = gelee.get("id").asString();
+    assertThat(gelee.get("status").asString()).isEqualTo("frozen");
+    mvc.perform(get("/api/v1/gl/vat-returns").with(as(ADMIN))).andExpect(status().isOk())
+        .andExpect(jsonPath("$[?(@.id == '" + id + "')].settlement_entry_id").exists());
+    mvc.perform(get("/api/v1/gl/vat-returns/" + id + "/recheck").with(as(ADMIN))).andExpect(status().isOk()).andExpect(jsonPath("$.sha256_ok").value(true));
+    assertThat(envoyer("/api/v1/gl/vat-returns/" + id + "/cancel", "{\"reason\":\"Essai terminé\"}", 200).get("status").asString()).isEqualTo("cancelled");
+    assertThat(envoyer("/api/v1/gl/vat-returns", "{\"from\":\"2024-02-28\",\"to\":\"2024-02-01\"}", 422).get("code").asString()).isEqualTo("QG049");
+  }
+
+  @Test
+  @DisplayName("V369 : concordance des reprises par l'API (lecture avec et sans reprise préparée, paramètre, refus)")
+  void concordanceDesReprises() throws Exception {
+    mvc.perform(get("/api/v1/gl/opening-ap-concordance?date=2023-12-31").with(as(ADMIN)))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.mode").value("warn")).andExpect(jsonPath("$.accounts").isArray())
+        .andExpect(jsonPath("$.concordant").value(true));
+    mvc.perform(get("/api/v1/gl/opening-ap-concordance?date=2023-12-31&importId=" + java.util.UUID.randomUUID()).with(as(ADMIN)))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.gl_total").value(0));
+    mvc.perform(get("/api/v1/gl/opening-reference").with(as(ADMIN))).andExpect(status().isOk());
+    assertThat(envoyer("/api/v1/gl/opening-imports/" + java.util.UUID.randomUUID() + "/reverse", "{\"reason\":\"essai\"}", 403)).isNotNull();
+    mvc.perform(MockMvcRequestBuilders.put("/api/v1/gl/opening-settings").with(as(ADMIN)).contentType(MediaType.APPLICATION_JSON)
+        .content("{\"ap_concordance\":\"block\"}")).andExpect(status().is2xxSuccessful());
+    mvc.perform(get("/api/v1/gl/opening-settings").with(as(ADMIN))).andExpect(status().isOk()).andExpect(jsonPath("$[0].ap_concordance").value("block"));
+    String refus = mvc.perform(MockMvcRequestBuilders.put("/api/v1/gl/opening-settings").with(as(ADMIN)).contentType(MediaType.APPLICATION_JSON)
+        .content("{\"ap_concordance\":\"peut-etre\"}")).andExpect(status().is(422)).andReturn().getResponse().getContentAsString();
+    assertThat(json.readTree(refus).get("code").asString()).isEqualTo("QG044");
+    mvc.perform(MockMvcRequestBuilders.put("/api/v1/gl/opening-settings").with(as(ADMIN)).contentType(MediaType.APPLICATION_JSON)
+        .content("{\"ap_concordance\":\"warn\"}")).andExpect(status().is2xxSuccessful());
   }
 }

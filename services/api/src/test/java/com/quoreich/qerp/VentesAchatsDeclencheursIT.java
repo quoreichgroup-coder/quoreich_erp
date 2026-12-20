@@ -92,9 +92,9 @@ class VentesAchatsDeclencheursIT {
         + " ('00000000-0000-0000-0000-00000000b002', '" + A + "', 'BC-IT-1', 250000, '" + ADMIN + "',"
         + " '00000000-0000-0000-0000-00000000f001');"
         + "UPDATE purchase_orders SET status = 'pending_approval' WHERE id = '00000000-0000-0000-0000-00000000b002'");
-    assertThat(count("SELECT count(*) FROM purchase_requisitions WHERE pr_number = 'DA-IT-1' AND status = 'pending_approval'"))
+    assertThat(count("SELECT count(*) FROM purchase_requisitions WHERE id = '00000000-0000-0000-0000-00000000b001' AND status = 'pending_approval'"))
         .isEqualTo(1);
-    assertThat(count("SELECT count(*) FROM purchase_orders WHERE po_number = 'BC-IT-1' AND status = 'pending_approval'"))
+    assertThat(count("SELECT count(*) FROM purchase_orders WHERE id = '00000000-0000-0000-0000-00000000b002' AND status = 'pending_approval'"))
         .isEqualTo(1);
   }
 

@@ -250,11 +250,14 @@ class DocumentItemPricesIT {
         {"PR","purchase_requisitions","requisition_lines","requisition_id","purchase_requisition_analytics","requisition_line_analytics","estimated_unit_cost","pr_number"},
         {"PO","purchase_orders","po_lines","po_id","purchase_order_analytics","po_line_analytics","unit_cost","po_number"},
         {"AP","ap_invoices","ap_invoice_lines","invoice_id","ap_invoice_analytics","ap_invoice_line_analytics","unit_price","invoice_number"}}) {
-      String number="OLD-"+k[0], header="{\""+k[7]+"\":\""+number+"\",\"supplier_id\":\""+vendor+"\",\"due_date\":\"2026-12-31\"}";
+      // V370 : demandes et commandes sont numérotées par la base ; seule la facture fournisseur porte un numéro saisi.
+      String number="OLD-"+k[0], header="{"+(k[0].equals("AP")?"\""+k[7]+"\":\""+number+"\",":"")
+          +"\"supplier_id\":\""+vendor+"\",\"due_date\":\"2026-12-31\"}";
       String line="{\"description\":\"Ligne\",\"quantity\":2,\""+k[6]+"\":\"11.25\",\"price_source\":\"manual\",\"price_amount\":\"11.25\",\"analytics\":"+section+"}";
       String doc=save(k[0],null,tenant,header,"["+line+"]",section);
       String before=snapshot(k[1],k[2],k[3],k[4],k[5],doc);
-      assertThat(before).contains(value,"11.25",number);
+      // V370 : la base numérote demandes et commandes ; seule la facture fournisseur garde le numéro saisi.
+      assertThat(before).contains(value,"11.25",k[0].equals("AP")?number:k[0]+"-");
       for(String failure:new String[]{line.replace("\"price_amount\":\"11.25\"","\"price_amount\":\"55\""),line.replace(section,badSection)}) {
         String pair="["+line+","+failure+"]";
         assertThatThrownBy(()->save(k[0],doc,tenant,header.replace(number,"NEW"),pair,"{}")).isInstanceOf(SQLException.class);

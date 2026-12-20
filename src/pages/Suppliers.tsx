@@ -22,6 +22,7 @@ import { useMyAccess } from "@/hooks/use-my-access";
 import { useProcurementSettings } from "@/hooks/use-procurement-data";
 import { useAuth } from "@/contexts/AuthContext";
 import { INCOTERMS, SUPPLIER_FIELD_LABELS, bankStatus, validateSupplier } from "@/lib/supplier";
+import { TERMS_DATE_BASES, TERMS_DATE_BASIS_LABELS } from "@/lib/ap-invoice-defaults";
 
 /*
  * Fiches fournisseurs (V56 ; SAP fiche fournisseur, Sage fiche tiers). Identification, coordonnées,
@@ -32,7 +33,7 @@ import { INCOTERMS, SUPPLIER_FIELD_LABELS, bankStatus, validateSupplier } from "
 type Form = Record<string, string>;
 const FIELDS = ["name", "legal_name", "rccm", "tax_id", "tax_regime", "category", "contact_name", "email", "phone", "address", "city",
   "country", "currency", "default_incoterm", "lead_time_days", "payment_terms", "bank_name", "bank_account", "bank_swift", "notes", "status", "account_set_id", "withholding_rate_id", "withholding_exempt_until", "withholding_exempt_ref",
-  "default_forwarder_id", "default_transport_mode"] as const;
+  "default_forwarder_id", "default_transport_mode", "terms_date_basis"] as const;
 const emptyForm: Form = Object.fromEntries(FIELDS.map((f) => [f, ""])) as Form;
 Object.assign(emptyForm, { currency: "", payment_terms: "30", lead_time_days: "0", status: "active" });
 
@@ -51,6 +52,7 @@ function toRow(f: Form, base: string) {
     status: f.status || "active", account_set_id: nul(f.account_set_id), withholding_rate_id: nul(f.withholding_rate_id),
     withholding_exempt_until: nul(f.withholding_exempt_until), withholding_exempt_ref: nul(f.withholding_exempt_ref),
     default_forwarder_id: nul(f.default_forwarder_id), default_transport_mode: nul(f.default_transport_mode),
+    terms_date_basis: nul(f.terms_date_basis),
   };
 }
 
@@ -216,6 +218,13 @@ const Suppliers = () => {
             </section>
             <section aria-label="Conditions d'achat" className="grid grid-cols-1 sm:grid-cols-4 gap-3">
               <Field id="sup-terms" label="Délai de paiement (jours)" type="number" value={form.payment_terms} onChange={set("payment_terms")} />
+              <div className="grid gap-1.5">
+                <Label htmlFor="sup-terms-basis" className="text-xs">Départ du délai de paiement</Label>
+                <select id="sup-terms-basis" className="h-8 rounded-md border border-input bg-background px-2 text-xs" value={form.terms_date_basis} onChange={(e) => set("terms_date_basis")(e.target.value)}>
+                  <option value="">Règle de la société</option>
+                  {TERMS_DATE_BASES.map((b) => <option key={b} value={b}>{TERMS_DATE_BASIS_LABELS[b]}</option>)}
+                </select>
+              </div>
               <Field id="sup-lead" label="Délai de livraison (jours)" type="number" value={form.lead_time_days} onChange={set("lead_time_days")} />
               <Field id="sup-currency" label="Devise" value={form.currency} onChange={set("currency")} />
               <div className="grid gap-1.5">

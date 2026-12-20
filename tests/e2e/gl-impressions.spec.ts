@@ -97,3 +97,38 @@ test("état des à-nouveaux", async ({ page }) => {
   await download(page, page.getByTestId("fiscal-opening-print-2026").getByRole("button", { name: "Aperçu et impression" }), "a-nouveaux-2026");
 });
 
+
+test("déclaration de TVA : montants, écart à justifier et gel conditionné à une justification", async ({ page }) => {
+  await seedGl(page);
+  await page.goto("/journal/reporting?tab=vat", { waitUntil: "networkidle" });
+  await page.getByRole("tab", { name: "Déclaration de TVA" }).click();
+  await expect(page.getByTestId("vat-tva_due")).toHaveText(/90\s?000/);
+  await expect(page.getByTestId("vat-concordance")).toContainText("1");
+  await expect(page.getByTestId("vat-unexplained").getByText("OD-2026-000099")).toBeVisible();
+  await expect(page.getByTestId("btn-freeze-vat")).toBeDisabled();
+  await page.getByLabel(/Justification de l'écart/).fill("Régularisation justifiée par pièce");
+  await expect(page.getByTestId("btn-freeze-vat")).toBeEnabled();
+});
+
+test("reprise des soldes : concordance avec les dettes fournisseurs reprises (V369)", async ({ page }) => {
+  await seedGl(page);
+  await page.goto("/journal/settings?tab=opening", { waitUntil: "networkidle" });
+  const card = page.getByTestId("opening-ap-concordance");
+  await expect(card.getByTestId("opening-ap-concordance-status")).toContainText(/100\s?000/);
+  await expect(card.getByRole("cell", { name: /401100/ })).toBeVisible();
+  await expect(card.getByTestId("opening-ap-other-dates")).toContainText("RDF-2025-0002");
+  await expect(card.getByLabel("Contrôle à la validation")).toHaveValue("warn");
+  // Avertissement : la validation passe et signale l'écart.
+  await page.getByTestId("opening-validate").click();
+  await expect(page.locator("[data-sonner-toast]").filter({ hasText: "ne concorde pas" })).toBeVisible();
+});
+
+test("reprise des soldes : validation bloquée tant que la concordance échoue (V369, mode blocage)", async ({ page }) => {
+  await seedGl(page);
+  await page.route("**/rest/v1/rpc/gl_opening_ap_concordance*", route => route.fulfill({ json: {
+    balance_date: "2025-12-31", mode: "block", tolerance: 0, gl_total: 600_000, ap_total: 500_000, gap: 100_000, concordant: false,
+    accounts: [{ account_id: "a401", code: "401100", name: "Fournisseurs", gl: 600_000, ap: 500_000, invoices: 4, gap: 100_000 }], other_dates: [] } }));
+  await page.goto("/journal/settings?tab=opening", { waitUntil: "networkidle" });
+  await expect(page.getByTestId("opening-ap-concordance-status")).toBeVisible();
+  await expect(page.getByTestId("opening-validate")).toBeDisabled();
+});

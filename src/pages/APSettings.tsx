@@ -1,3 +1,4 @@
+import { TERMS_DATE_BASES, TERMS_DATE_BASIS_LABELS } from "@/lib/ap-invoice-defaults";
 import { GlTransferPanel } from "@/components/GlTransferPanel";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Table } from "@/components/ui/table";
@@ -110,11 +111,31 @@ export default function APSettings() {
                 className="w-full h-9 rounded-md border border-input bg-background px-3 text-xs">
                 <option value="true">Activé</option><option value="false">Désactivé</option>
               </select></div>
+            <div className="space-y-1.5"><Label className="text-xs" htmlFor="ap-opening-date-from-gl">Reprise des dettes à la date du grand livre</Label>
+              <select id="ap-opening-date-from-gl" value={form.opening_date_from_gl === false ? "false" : "true"} onChange={(e) => setForm({ ...form, opening_date_from_gl: e.target.value === "true" })}
+                className="w-full h-9 rounded-md border border-input bg-background px-3 text-xs">
+                <option value="true">Imposée (date des soldes repris ou lendemain)</option><option value="false">Libre</option>
+              </select></div>
             <label className="block space-y-1.5"><span className="text-xs">Escompte paiement anticipé (%)</span>
               <Input type="number" step="0.1" value={form.early_payment_discount_pct ?? ""} onChange={(e) => setForm({ ...form, early_payment_discount_pct: Number(e.target.value) })} className="h-9 text-xs" /></label>
             <label className="block space-y-1.5"><span className="text-xs">Fenêtre escompte (jours)</span>
               <Input type="number" value={form.discount_window_days ?? ""} onChange={(e) => setForm({ ...form, discount_window_days: Number(e.target.value) })} className="h-9 text-xs" /></label>
+            <div className="space-y-1.5"><Label className="text-xs" htmlFor="ap-terms-basis">Départ du délai de paiement</Label>
+              <select id="ap-terms-basis" value={form.terms_date_basis || "invoice"} onChange={(e) => setForm({ ...form, terms_date_basis: e.target.value })}
+                className="w-full h-9 rounded-md border border-input bg-background px-3 text-xs">
+                {TERMS_DATE_BASES.map((b) => <option key={b} value={b}>{TERMS_DATE_BASIS_LABELS[b]}</option>)}
+              </select>
+              <p className="text-[11px] text-muted-foreground">Réception des marchandises : la plus tardive entre la facture et la dernière réception validée. Un fournisseur peut avoir sa propre règle.</p></div>
+            <div className="space-y-1.5"><Label className="text-xs" htmlFor="ap-acceptance-days">Délai d'acceptation après réception (jours)</Label>
+              <Input id="ap-acceptance-days" type="number" min={0} max={365} value={form.receipt_acceptance_days ?? 0}
+                onChange={(e) => setForm({ ...form, receipt_acceptance_days: Number(e.target.value) })} className="h-9 text-xs" /></div>
           </div>
+          <label className="flex items-start gap-2 text-xs" htmlFor="ap-auto-lettering">
+            <input id="ap-auto-lettering" type="checkbox" className="mt-0.5" checked={form.auto_lettering ?? true}
+              onChange={(e) => setForm({ ...form, auto_lettering: e.target.checked })} />
+            <span>Lettrage automatique des factures soldées
+              <span className="block text-[11px] text-muted-foreground">Le compte fournisseur de la facture, de ses règlements et de ses avoirs est lettré dès que la facture est soldée, si les montants concordent exactement. Sinon, lettrez à la main dans le grand livre.</span></span>
+          </label>
           <Button size="sm" className="text-xs" onClick={() => updateGeneral.mutate(form)} disabled={updateGeneral.isPending}>Enregistrer</Button>
         </div>
       )}</TabsContent>

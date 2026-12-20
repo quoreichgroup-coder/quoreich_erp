@@ -1,4 +1,7 @@
 import { useMemo, useRef, useState } from "react";
+import { useItemUnits } from "@/hooks/use-item-units";
+import { StockReservationsPanel } from "@/components/StockReservationsPanel";
+import { factorLabel, toBaseQuantity, unitFactor } from "@/lib/item-units";
 import { BulkBar, SelectAllHead, SelectCell, useSelection } from "@/components/BulkSelection";
 import { DocumentDrawer } from "@/components/DocumentDrawer";
 import { storedDecimal } from "@/lib/decimal-text";
@@ -17,6 +20,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useTranslation } from "react-i18next";
+import { StockTypesPanel } from "@/components/StockTypesPanel";
 import { InventoryEquipmentRegistry } from "@/components/InventoryEquipmentRegistry";
 import { Table, TableBody, TableCell, TableHeader, TableRow, type MobileTableColumn } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -51,7 +55,7 @@ const num = (s: string) => Number(String(s).replace(",", "."));
 
 type Row = {
   id: string; date: string; type: string; libelle: string; article: string; code: string; depot: string;
-  quantite: number; cout: number; valeur: number; piece: string; motif: string; campaignId: string;
+  quantite: number; cout: number; valeur: number; piece: string; motif: string; campaignId: string; numero: string;
   recordedAt: string | null; storedQuantity: string | null; storedCost: string | null; storedValue: string | null;
   unit: string | null; itemId: string; warehouseId: string | null; referenceType: string | null; referenceId: string | null; journalEntryId: string | null;
 };
@@ -102,7 +106,7 @@ function MovementsTable({ rows, empty, canReview, canExport, currency, pending, 
       <BulkBar count={sel.chosen.length} onClear={sel.clear} testId="bulk-bar-stock">
         {canExport && currency && <DocumentPrintButtons testId="stock-slip-print" build={() => movementSlip(sel.chosen, currency)} />}
         {canExport && currency && <ExportMenu size="sm" variant="outline" onPick={(f) => exportTable(f, sel.chosen.map((r) => ({ ...r, currency })), [
-          { key: "date", header: "Date" }, { key: "libelle", header: "Type" }, { key: "code", header: "Code article" }, { key: "article", header: "Article" },
+          { key: "date", header: "Date" }, { key: "libelle", header: "Type" }, { key: "numero", header: "N° de pièce" }, { key: "code", header: "Code article" }, { key: "article", header: "Article" },
           { key: "depot", header: "Dépôt" }, { key: "quantite", header: "Quantité" }, { key: "unit", header: "Unité" }, { key: "currency", header: "Devise" }, { key: "referenceId", header: "Référence source" }, { key: "cout", header: "Coût unitaire" }, { key: "valeur", header: "Valeur" },
           { key: "piece", header: "Pièce comptable" }, { key: "motif", header: "Motif" }], "mouvements-selection", "Mouvements de stock")}>Exporter les lignes</ExportMenu>}
       </BulkBar>
@@ -129,7 +133,7 @@ function MovementsTable({ rows, empty, canReview, canExport, currency, pending, 
             }}>
               <SelectCell sel={sel} id={r.id} label={`Sélectionner le mouvement du ${r.date} (${r.article})`} />
               <TableCell className="tabular-nums md:whitespace-nowrap">{r.date}</TableCell>
-              <TableCell className="md:whitespace-nowrap">{r.libelle}</TableCell>
+              <TableCell className="md:whitespace-nowrap">{r.libelle}{r.numero && <span className="block font-mono text-muted-foreground" data-testid="stock-document-number">{r.numero}</span>}</TableCell>
               <TableCell><Button variant="link" size="sm" data-movement-opener
                 className="h-auto min-h-11 max-w-full whitespace-normal p-0 text-left [overflow-wrap:anywhere] md:min-h-9 md:max-w-64"
                 aria-label={i18n("openMovement", { code: r.code || r.id, date: r.date })} onClick={(event) => {
@@ -172,6 +176,29 @@ function MovementsTable({ rows, empty, canReview, canExport, currency, pending, 
   );
 }
 
+/** Unité de saisie (V348) : unité de base ou unité alternative active de l'article ; renvoie le facteur et la quantité en base. */
+function useEntryUnit(item: any, quantity: number) {
+  const units = useItemUnits(item?.id);
+  const [unitId, setUnitId] = useState("");
+  const alternatives = (units.data ?? []).filter((u) => u.active);
+  const chosen = alternatives.find((u) => u.unit_id === unitId);
+  const factor = chosen ? unitFactor(chosen) : 1;
+  const base = chosen ? toBaseQuantity(quantity, factor, chosen.unit?.precision ?? 2) : quantity;
+  return { unitId: chosen ? unitId : "", setUnitId, alternatives, chosen, factor, base };
+}
+
+function EntryUnitSelect({ id, item, entry }: { id: string; item: any; entry: ReturnType<typeof useEntryUnit> }) {
+  if (!entry.alternatives.length) return null;
+  return <div className="space-y-1.5">
+    <Label className="text-xs" htmlFor={id}>Unité de saisie</Label>
+    <select id={id} className="min-w-0 max-w-full w-full h-11 sm:h-8 rounded-md border border-input bg-background px-2 text-base sm:text-xs"
+      value={entry.unitId} onChange={(e) => entry.setUnitId(e.target.value)}>
+      <option value="">{item?.unit ?? "Unité de base"} (unité de base)</option>
+      {entry.alternatives.map((u) => <option key={u.unit_id} value={u.unit_id}>{u.unit?.code} — {factorLabel(u, item?.unit ?? "")}</option>)}
+    </select>
+  </div>;
+}
+
 function AdjustmentDialog({ open, onClose, returnFocusRef }: { open: boolean; onClose: () => void; returnFocusRef: React.RefObject<HTMLButtonElement | null> }) {
   const itemsQuery = useItems();
   const { data: items = [] } = itemsQuery;
@@ -188,10 +215,13 @@ function AdjustmentDialog({ open, onClose, returnFocusRef }: { open: boolean; on
   const [reason, setReason] = useState("");
   const item: any = items.find((i: any) => i.id === itemId);
   const locations = useItemLocations(itemId);
-  const q = num(qty);
+  const entered = num(qty);
+  const entry = useEntryUnit(item, entered);
+  const q = entry.base ?? NaN;
   const available = warehouseId ? Number(locations.data?.find((l) => l.warehouse_id === warehouseId)?.quantity_on_hand ?? 0)
     : Number(item?.quantity_on_hand ?? 0) - (locations.data ?? []).reduce((sum, l) => sum + Number(l.quantity_on_hand ?? 0), 0);
-  const error = validateAdjustment({ itemId, quantity: q, reason }, available, reasonRequired, Boolean(stockSettings?.negative_stock_allowed))
+  const error = (entry.chosen && qty && entry.base === null ? "Cette quantité ne se convertit pas exactement dans l’unité de base." : null)
+    || validateAdjustment({ itemId, quantity: q, reason }, available, reasonRequired, Boolean(stockSettings?.negative_stock_allowed))
     || (cost && (!Number.isFinite(num(cost)) || num(cost) < 0) ? "Le coût doit être un nombre positif ou nul." : null)
     || (!date ? "Indiquez la date du mouvement." : null)
     || (itemId && !locations.isSuccess ? "Le stock du dépôt doit être chargé avant l’ajustement." : null);
@@ -232,6 +262,7 @@ function AdjustmentDialog({ open, onClose, returnFocusRef }: { open: boolean; on
               <Label className="text-xs" htmlFor="adj-qty">Quantité (±)</Label>
               <Input id="adj-qty" className="h-11 sm:h-8 text-base sm:text-xs text-right" inputMode="decimal" value={qty} onChange={(e) => setQty(e.target.value)} />
             </div>
+            <EntryUnitSelect id="adj-unit" item={item} entry={entry} />
             <div className="space-y-1.5">
               <Label className="text-xs" htmlFor="adj-cost">Coût unitaire (excédent)</Label>
               <Input id="adj-cost" className="h-11 sm:h-8 text-base sm:text-xs text-right" inputMode="decimal" disabled={!(q > 0)} value={cost}
@@ -243,13 +274,16 @@ function AdjustmentDialog({ open, onClose, returnFocusRef }: { open: boolean; on
             <Input id="adj-reason" className="h-11 sm:h-8 text-base sm:text-xs" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Casse, péremption, erreur de saisie…" />
           </div>
           {itemId && <p className="text-xs text-muted-foreground">Disponible dans ce périmètre : {fmt(available)} {item?.unit ?? ""}.</p>}
+          {entry.chosen && entry.base !== null && qty && <p className="text-xs text-muted-foreground" data-testid="entry-unit-base">
+            Soit {fmt(entry.base)} {item?.unit ?? ""} en unité de base ; le coût saisi s’entend par {entry.chosen.unit?.code}.</p>}
           {locations.isError && <Button variant="outline" onClick={() => void locations.refetch()}>Recharger le stock du dépôt</Button>}
           {error && (itemId || qty || reason) && <p className="text-xs text-destructive" role="alert">{error}</p>}
         </div>
         <DialogFooter>
           <Button variant="outline" size="sm" onClick={close}>Annuler</Button>
           <Button size="sm" disabled={!!error || create.isPending || itemsQuery.isError || warehousesQuery.isError}
-            onClick={() => create.mutate({ item_id: itemId, warehouse_id: warehouseId || null, quantity: q, unit_cost: num(cost) || 0, date, reason: reason.trim() },
+            onClick={() => create.mutate({ item_id: itemId, warehouse_id: warehouseId || null, quantity: entry.chosen ? entered : q, unit_cost: num(cost) || 0, date,
+              reason: reason.trim(), ...(entry.chosen ? { unit_id: entry.unitId } : {}) },
               { onSuccess: close })}>
             {create.isPending && <Loader2 className="w-3.5 h-3.5 animate-spin mr-1" />}Enregistrer l'ajustement
           </Button>
@@ -272,8 +306,11 @@ function TransferDialog({ open, onClose, returnFocusRef }: { open: boolean; onCl
   const [notes, setNotes] = useState("");
   const locations = useItemLocations(itemId);
   const available = Number(locations.data?.find((l) => l.warehouse_id === from)?.quantity_on_hand ?? 0);
-  const q = num(qty);
-  const error = !itemId ? "Choisissez l'article." : !from || !to || from === to ? "Choisissez deux dépôts différents."
+  const trItem: any = items.find((i: any) => i.id === itemId);
+  const entered = num(qty);
+  const entry = useEntryUnit(trItem, entered);
+  const q = entry.base ?? NaN;
+  const error = entry.chosen && qty && entry.base === null ? "Cette quantité ne se convertit pas exactement dans l’unité de base." : !itemId ? "Choisissez l'article." : !from || !to || from === to ? "Choisissez deux dépôts différents."
     : !Number.isFinite(q) || !(q > 0) ? "La quantité transférée doit être positive."
     : !locations.isSuccess ? "Chargez le stock du dépôt de départ." : q > available ? `Stock insuffisant dans le dépôt de départ (${fmt(available)}).` : null;
   const close = () => { setItemId(""); setQty(""); setNotes(""); onClose(); };
@@ -310,19 +347,22 @@ function TransferDialog({ open, onClose, returnFocusRef }: { open: boolean; onCl
               <Label className="text-xs" htmlFor="tr-qty">Quantité</Label>
               <Input id="tr-qty" className="h-11 sm:h-8 text-base sm:text-xs text-right" inputMode="decimal" value={qty} onChange={(e) => setQty(e.target.value)} />
             </div>
+            <EntryUnitSelect id="tr-unit" item={trItem} entry={entry} />
             <div className="space-y-1.5">
               <Label className="text-xs" htmlFor="tr-notes">Note</Label>
               <Input id="tr-notes" className="h-11 sm:h-8 text-base sm:text-xs" value={notes} onChange={(e) => setNotes(e.target.value)} />
             </div>
           </div>
-          {from && <p className="text-xs text-muted-foreground">Disponible au départ : {fmt(available)}.</p>}
+          {from && <p className="text-xs text-muted-foreground">Disponible au départ : {fmt(available)} {trItem?.unit ?? ""}.</p>}
+          {entry.chosen && entry.base !== null && qty && <p className="text-xs text-muted-foreground">Soit {fmt(entry.base)} {trItem?.unit ?? ""} en unité de base.</p>}
           {locations.isError && <Button variant="outline" onClick={() => void locations.refetch()}>Recharger le stock du dépôt</Button>}
           {error && (itemId || qty) && <p className="text-xs text-destructive" role="alert">{error}</p>}
         </div>
         <DialogFooter>
           <Button variant="outline" size="sm" onClick={close}>Annuler</Button>
           <Button size="sm" disabled={!!error || transfer.isPending || itemsQuery.isError || warehousesQuery.isError}
-            onClick={() => transfer.mutate({ item_id: itemId, from_wh: from, to_wh: to, qty: q, notes: notes.trim() || undefined }, { onSuccess: close })}>
+            onClick={() => transfer.mutate({ item_id: itemId, from_wh: from, to_wh: to, qty: entry.chosen ? entered : q, notes: notes.trim() || undefined,
+              ...(entry.chosen ? { unit_id: entry.unitId } : {}) }, { onSuccess: close })}>
             Transférer
           </Button>
         </DialogFooter>
@@ -354,7 +394,7 @@ function InventoryTransactionsContent() {
   const canReview = Boolean(tenantId) && perms.has("inventory.post_count");
   const canExport = perms.has("inventory.export");
   const canCatalog = Boolean(tenantId) && (canCount || canReview || canExport);
-  const TABS = ["movements", "transfers", "adjustments", "posting", "equipment", ...(canCount ? ["campaigns", "inventory-cycle"] : []),
+  const TABS = ["movements", "transfers", "adjustments", "posting", "equipment", "stock-types", "reservations", ...(canCount ? ["campaigns", "inventory-cycle"] : []),
     ...(canReview ? ["campaign-control"] : []), ...(canCatalog ? ["campaign-catalog"] : [])];
   const tab = TABS.includes(searchParams.get("tab") ?? "") ? searchParams.get("tab")! : "movements";
   const campaignId = searchParams.get("campaign") ?? undefined;
@@ -367,7 +407,7 @@ function InventoryTransactionsContent() {
     article: m.item?.name ?? "", code: m.item?.code ?? "", depot: m.warehouse ? `${m.warehouse.code} — ${m.warehouse.name}` : "",
     quantite: Number(m.quantity), cout: Number(m.unit_cost ?? 0), valeur: Number(m.total_value ?? 0) * (Number(m.quantity) < 0 ? -1 : 1),
     unit: m.item?.unit ?? null, itemId: m.item_id, warehouseId: m.warehouse_id, referenceType: m.reference_type, referenceId: m.reference_id, journalEntryId: m.journal_entry_id,
-    piece: m.entry?.piece_number ?? "", motif: m.reason ?? "",
+    piece: m.entry?.piece_number ?? "", motif: m.reason ?? "", numero: m.document_number ?? "",
     recordedAt: m.created_at ?? null,
     storedQuantity: storedDecimal(m.quantity_exact, m.quantity),
     storedCost: storedDecimal(m.unit_cost_exact, m.unit_cost),
@@ -380,7 +420,7 @@ function InventoryTransactionsContent() {
     if (!canExport || !currency || movementsQuery.isError) return;
     const t = (tab === "posting" ? "movements" : tab) as MovementTab;
     exportTable(f, shown(t).map((r) => ({ ...r, currency })), [
-      { key: "date", header: "Date" }, { key: "libelle", header: "Type" }, { key: "code", header: "Code article" },
+      { key: "date", header: "Date" }, { key: "libelle", header: "Type" }, { key: "numero", header: "N° de pièce" }, { key: "code", header: "Code article" },
       { key: "article", header: "Article" }, { key: "depot", header: "Dépôt" }, { key: "quantite", header: "Quantité" }, { key: "unit", header: "Unité" }, { key: "currency", header: "Devise" }, { key: "referenceId", header: "Référence source" },
       { key: "cout", header: "Coût unitaire" }, { key: "valeur", header: "Valeur" }, { key: "piece", header: "Pièce comptable" },
       { key: "motif", header: "Motif" },
@@ -391,21 +431,21 @@ function InventoryTransactionsContent() {
   return (
     <PageShell>
       <Breadcrumb items={[{ label: "Stocks" }, { label: "Gestion des stocks", href: "/inventory" }, { label: "Transactions" }]} />
-      {tab !== "equipment" && <GuidanceBanner title="Mouvements de stock"
+      {!["equipment", "stock-types", "reservations"].includes(tab) && <GuidanceBanner title="Mouvements de stock"
         description="Réceptions, livraisons, retours, transferts et ajustements réels de la société, avec leur pièce comptable. Un mouvement naît d'une pièce : il ne se saisit ni ne se modifie directement." />}
 
       <PageHeader className="mb-4" title="Stocks — Transactions" actions={<>
-          {tab !== "equipment" && perms.has("inventory.adjust") && (
+          {!["equipment", "stock-types", "reservations"].includes(tab) && perms.has("inventory.adjust") && (
             <Button size="sm" className="gap-1.5" ref={adjustmentTrigger} onClick={() => setAdjOpen(true)}><ClipboardEdit className="w-3.5 h-3.5" />Ajustement de stock</Button>
           )}
-          {tab !== "equipment" && perms.has("inventory.transfer") && (
+          {!["equipment", "stock-types", "reservations"].includes(tab) && perms.has("inventory.transfer") && (
             <Button size="sm" variant="outline" className="gap-1.5" ref={transferTrigger} onClick={() => setTrOpen(true)}><ArrowLeftRight className="w-3.5 h-3.5" />Transfert</Button>
           )}
           {canExport && currency && !movementsQuery.isError && ["movements", "transfers", "adjustments", "posting"].includes(tab) &&
             <ExportMenu size="sm" variant="outline" className="gap-1.5" data-testid="btn-export-csv" onPick={(f) => void exporter(f)}><Download className="w-3.5 h-3.5" />Exporter</ExportMenu>}
         </>} />
 
-      {tab !== "equipment" && !currency && <Alert><AlertDescription>La devise de la société doit être chargée avant un export.<Button variant="outline" onClick={() => void currencyQuery.refetch()}>Recharger la devise</Button></AlertDescription></Alert>}
+      {!["equipment", "stock-types", "reservations"].includes(tab) && !currency && <Alert><AlertDescription>La devise de la société doit être chargée avant un export.<Button variant="outline" onClick={() => void currencyQuery.refetch()}>Recharger la devise</Button></AlertDescription></Alert>}
       <Tabs value={tab} onValueChange={(v) => setSearchParams((sp) => {
         sp.set("tab", v);
         sp.delete("campaign");
@@ -420,6 +460,8 @@ function InventoryTransactionsContent() {
           {canCount && <TabsTrigger value="campaigns">Inventaires physiques</TabsTrigger>}
           {canCount && <TabsTrigger value="inventory-cycle">Tournant ABC</TabsTrigger>}
           {canReview && <TabsTrigger value="campaign-control">Contrôle des inventaires</TabsTrigger>}
+          <TabsTrigger value="stock-types">{t("inventoryStockTypes.title")}</TabsTrigger>
+          <TabsTrigger value="reservations">{t("inventoryReservations.title")}</TabsTrigger>
           <TabsTrigger value="equipment">{t("equipment.title")}</TabsTrigger>
           <TabsTrigger value="posting">Comptabilisation</TabsTrigger>
         </TabsList>
@@ -445,6 +487,8 @@ function InventoryTransactionsContent() {
         {canCount && tenantId && <TabsContent value="inventory-cycle">
           <InventoryCyclePlanner key={tenantId} tenantId={tenantId} defaultWarehouseId={defaultWarehouseId} />
         </TabsContent>}
+        <TabsContent value="reservations"><StockReservationsPanel /></TabsContent>
+        <TabsContent value="stock-types"><Card><CardContent className="p-4"><StockTypesPanel /></CardContent></Card></TabsContent>
         <TabsContent value="equipment">
           {tenantId ? <InventoryEquipmentRegistry key={tenantId} tenantId={tenantId} />
             : <p className="text-sm text-muted-foreground">{t("equipment.notLoaded")}</p>}

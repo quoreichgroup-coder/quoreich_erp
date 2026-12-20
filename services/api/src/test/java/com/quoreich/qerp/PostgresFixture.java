@@ -54,7 +54,8 @@ public final class PostgresFixture {
 
   private static final boolean EXTERNAL_TEST_FIXTURE =
       "true".equals(System.getenv("QERP_IT_EXTERNAL_TEST_POSTGRES"));
-  private static final String FIXTURE_BASE = "jdbc:postgresql://qerp-catalog-pg-20261130:5432/";
+  private static final String FIXTURE_BASE = System.getenv().getOrDefault(
+      "QERP_IT_EXTERNAL_POSTGRES_BASE", "jdbc:postgresql://qerp-catalog-pg-20261130:5432/");
   private static final String BOOTSTRAP_URL;
   private static final String RUN_ID = java.util.UUID.randomUUID().toString().substring(0, 8);
   private static final Set<String> LOADED_DATABASES = new HashSet<>();
@@ -70,6 +71,9 @@ public final class PostgresFixture {
             .withPassword(ADMIN_PASSWORD)
             // Marge au-delà des 100 connexions par défaut : chaque classe d'IT garde son
             // contexte Spring en cache, donc son pool, jusqu'à la fin du lancement.
+            // /dev/shm de 64 Mo par défaut sous Docker : avec une base par classe d'IT, PostgreSQL finit par
+            // refuser ses segments de mémoire partagée (SQLSTATE 53100, « No space left on device »).
+            .withSharedMemorySize(512L * 1024 * 1024)
             .withCommand("postgres", "-c", "max_connections=200");
       container.start();
       Runtime.getRuntime().addShutdownHook(new Thread(container::stop, "qerp-postgres-stop"));
@@ -102,6 +106,8 @@ public final class PostgresFixture {
     registry.add("spring.datasource.hikari.minimum-idle", () -> 1);
     // Aucune lecture de site externe pendant les tests (cours BCEAO, V130).
     registry.add("qerp.rates.bceao-enabled", () -> false);
+    // Ni calcul préventif automatique pendant les tests (V401) : les tests l'appellent explicitement.
+    registry.add("qerp.maintenance.scheduler-enabled", () -> false);
     // Les migrations : rôle propriétaire, distinct. Spring Boot fabrique pour
     // Flyway une seconde source de données à partir de ces trois propriétés.
     registry.add("spring.flyway.url", () -> urlOf(databaseName));

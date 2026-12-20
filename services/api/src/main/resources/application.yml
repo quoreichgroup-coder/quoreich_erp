@@ -52,6 +52,10 @@ spring:
   flyway:
     enabled: true
     locations: classpath:db/migration
+    # Production V271+ and HR V320 may arrive after the already-applied V325
+    # on site. Keep their established numbering and Supabase twin chronology;
+    # Flyway must execute these pending lower versions out of order.
+    out-of-order: true
     url: ${QERP_MIGRATION_DB_URL:${spring.datasource.url}}
     user: ${QERP_MIGRATION_DB_USER:${spring.datasource.username}}
     password: ${QERP_MIGRATION_DB_PASSWORD:${spring.datasource.password}}

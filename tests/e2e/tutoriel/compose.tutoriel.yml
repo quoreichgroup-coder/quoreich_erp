@@ -1,0 +1,14 @@
+# Pile isolée du tutoriel grand livre (à côté de la pile de développement « qerp-* ») :
+#   export QERP_WEB_PORT=8183 QERP_API_PORT=8190 QERP_DEV_DB_PORT=54533
+#   docker compose -p qerp-tuto -f infra/compose.dev.yml -f tests/e2e/tutoriel/compose.tutoriel.yml up -d --build --wait postgres gotenberg api
+# Arrêt et remise à zéro (base, clé de signature, fichiers) :
+#   docker compose -p qerp-tuto -f infra/compose.dev.yml -f tests/e2e/tutoriel/compose.tutoriel.yml down -v
+services:
+  postgres:
+    container_name: qerp-tuto-postgres
+  api:
+    container_name: qerp-tuto-api
+  gotenberg:
+    container_name: qerp-tuto-gotenberg
+  web:
+    container_name: qerp-tuto-web

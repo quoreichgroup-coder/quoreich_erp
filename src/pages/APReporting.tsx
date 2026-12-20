@@ -19,6 +19,7 @@ import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContaine
 import { useAPAging, useAPPayableLedger, useAPInvoices, useSuppliers } from "@/hooks/use-ap-data";
 import { Input } from "@/components/ui/input";
 import { payableInvoices } from "@/lib/ap-payment-planning";
+import { supplierPaymentPerformance } from "@/lib/ap-supplier-performance";
 import { agingBySupplier, agingLabels, agingTotals, DEFAULT_AGING_LIMITS, parseAgingLimits } from "@/lib/ap-aging";
 import { useReportTemplates, useSaveReportTemplate, useDeleteReportTemplate } from "@/hooks/use-ar-data";
 
@@ -58,33 +59,8 @@ export default function APReporting() {
   const ledger = ledgerQuery.data;
   const ecart = ledger === undefined ? undefined : Math.round((agingSum.total - ledger) * 100) / 100;
 
-  const supplierStats = useMemo(() => {
-    const map = new Map<string, any>();
-    (invoices as any[]).forEach((inv) => {
-      const sid = inv.supplier_id;
-      if (!sid) return;
-      const e = map.get(sid) || { supplier: inv.supplier?.name ?? "—", total: 0, invoices: 0, paidOnTime: 0, paidLate: 0, totalDays: 0, paidCount: 0 };
-      e.total += Number(inv.total || 0);
-      e.invoices += 1;
-      const paid = Number(inv.amount_paid || 0) >= Number(inv.total || 0);
-      if (paid) {
-        e.paidCount += 1;
-        const days = Math.round((new Date().getTime() - new Date(inv.invoice_date).getTime()) / 86400000);
-        e.totalDays += days;
-        if (days <= (inv.supplier?.payment_terms || 30)) e.paidOnTime += 1;
-        else e.paidLate += 1;
-      }
-      map.set(sid, e);
-    });
-    return Array.from(map.values())
-      .map((e) => ({
-        ...e,
-        avgDays: e.paidCount > 0 ? Math.round(e.totalDays / e.paidCount) : 0,
-        onTimeRate: e.paidCount > 0 ? Math.round((e.paidOnTime / e.paidCount) * 100) : 0,
-        status: e.onTimeRate < 70 ? "overdue" : e.onTimeRate < 90 ? "warning" : "good",
-      }))
-      .sort((a, b) => b.total - a.total);
-  }, [invoices]);
+  // GAP-019 : date de règlement (V392) contre échéance enregistrée (V390), pas « aujourd'hui ».
+  const supplierStats = useMemo(() => supplierPaymentPerformance(invoices), [invoices]);
 
   const forecastData = useMemo(() => {
     const buckets: Record<string, number> = {};
@@ -220,34 +196,44 @@ export default function APReporting() {
           <div className="p-3 border-b border-border flex flex-wrap justify-between">
             <h3 className="text-sm font-semibold text-foreground">Performance fournisseurs</h3>
             <ExportMenu size="sm" variant="outline" className="h-7 text-xs gap-1" disabled={supplierStats.length === 0}
-              onPick={(f) => exportTable(f, supplierStats as any[], [{ key: "supplier", header: "Fournisseur" }, { key: "total", header: `Total à payer (${base})` },
-                { key: "invoices", header: "Factures" }, { key: "avgDays", header: "Délai moyen (jours)" }, { key: "onTimeRate", header: "% à temps" }],
+              onPick={(f) => exportTable(f, supplierStats as any[], [{ key: "supplier", header: "Fournisseur" }, { key: "total", header: `Total facturé (${base})` },
+                { key: "invoices", header: "Factures" }, { key: "paidCount", header: "Soldées" }, { key: "avgDaysToPay", header: "Délai de paiement moyen (jours)" },
+                { key: "paidLate", header: "Payées en retard" }, { key: "avgDaysLate", header: "Retard moyen (jours)" }, { key: "onTimeRate", header: "% à temps" }],
                 "performance-fournisseurs", "Performance fournisseurs")}><Download className="w-3 h-3" />Exporter</ExportMenu>
           </div>
           <Table aria-label="Performance fournisseurs" className="w-full text-xs">
             <thead><tr className="border-b border-border bg-muted/30">
-              {["Fournisseur", `Total à payer (${base})`, "Factures", "Délai moyen", "% à temps", "Statut"].map((h) => (
+              {["Fournisseur", `Total facturé (${base})`, "Factures", "Soldées", "Délai de paiement", "Retard moyen", "% à temps", "Statut"].map((h) => (
                 <th key={h} className="px-3 py-2 text-left font-medium text-muted-foreground">{h}</th>
               ))}
             </tr></thead>
             <tbody>
-              {supplierStats.map((s: any, i) => (
-                <tr key={i} className="border-b border-border hover:bg-muted/20">
+              {supplierStats.map((s) => (
+                <tr key={s.supplierId} className="border-b border-border hover:bg-muted/20">
                   <td className="px-3 py-2 font-medium">{s.supplier}</td>
                   <td className="px-3 py-2 font-mono text-right">{fmt(s.total)}</td>
                   <td className="px-3 py-2 text-center">{s.invoices}</td>
-                  <td className="px-3 py-2 text-center">{s.avgDays}j</td>
-                  <td className="px-3 py-2 w-28">
-                    <div className="flex items-center gap-2">
-                      <Progress value={s.onTimeRate} className={cn("h-1.5", s.onTimeRate < 70 ? "[&>div]:bg-destructive" : s.onTimeRate < 90 ? "[&>div]:bg-warning" : "")} />
-                      <span className={cn("text-[10px] tabular-nums", s.onTimeRate < 70 ? "text-destructive" : "")}>{s.onTimeRate}%</span>
-                    </div>
+                  <td className="px-3 py-2 text-center" title={s.unknownDate > 0 ? `${s.unknownDate} facture(s) soldée(s) sans date de règlement connue, exclue(s) du calcul` : undefined}>
+                    {s.paidCount}{s.unknownDate > 0 && <span className="text-muted-foreground"> (+{s.unknownDate})</span>}
                   </td>
-                  <td className="px-3 py-2"><StatusBadge status={s.status === "overdue" ? "error" : s.status === "warning" ? "warning" : "success"} label={s.status} /></td>
+                  <td className="px-3 py-2 text-center">{s.avgDaysToPay === null ? "—" : `${s.avgDaysToPay} j`}</td>
+                  <td className="px-3 py-2 text-center">{s.avgDaysLate === null ? "—" : `${s.avgDaysLate} j (${s.paidLate})`}</td>
+                  <td className="px-3 py-2 w-28">
+                    {s.onTimeRate === null ? <span className="text-muted-foreground">—</span> : (
+                      <div className="flex items-center gap-2">
+                        <Progress value={s.onTimeRate} className={cn("h-1.5", s.onTimeRate < 70 ? "[&>div]:bg-destructive" : s.onTimeRate < 90 ? "[&>div]:bg-warning" : "")} />
+                        <span className={cn("text-[10px] tabular-nums", s.onTimeRate < 70 ? "text-destructive" : "")}>{s.onTimeRate}%</span>
+                      </div>
+                    )}
+                  </td>
+                  <td className="px-3 py-2">{s.status === "none"
+                    ? <span className="text-muted-foreground">Aucune facture soldée</span>
+                    : <StatusBadge status={s.status === "overdue" ? "error" : s.status === "warning" ? "warning" : "success"}
+                        label={s.status === "overdue" ? "Paiements en retard" : s.status === "warning" ? "À surveiller" : "À temps"} />}</td>
                 </tr>
               ))}
               {supplierStats.length === 0 && (
-                <tr><td colSpan={6} className="text-center text-muted-foreground py-6">Aucun fournisseur</td></tr>
+                <tr><td colSpan={8} className="text-center text-muted-foreground py-6">Aucun fournisseur</td></tr>
               )}
             </tbody>
           </Table>

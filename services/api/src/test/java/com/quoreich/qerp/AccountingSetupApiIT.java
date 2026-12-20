@@ -92,7 +92,7 @@ class AccountingSetupApiIT {
         .andExpect(jsonPath("$.framework").doesNotExist())
         .andExpect(jsonPath("$.canEdit").value(true))
         .andExpect(jsonPath("$.complete").value(false))
-        .andExpect(jsonPath("$.roles.length()").value(35)) // includes salary advance receivable (V219/V222)
+        .andExpect(jsonPath("$.roles.length()").value(39)) // V368 VAT_PAYABLE, VAT_CREDIT ; V382 production WIP ; includes salary advance receivable (V219/V222)
         .andExpect(jsonPath("$.roles[?(@.ready == true)]").isEmpty());
     mockMvc
         .perform(get("/api/v1/accounting/frameworks").with(admin()))
@@ -122,8 +122,8 @@ class AccountingSetupApiIT {
     mockMvc
         .perform(post("/api/v1/accounting/frameworks/SYSCOHADA_REVISE/apply").with(admin()))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.accountsCreated").value(34))
-        .andExpect(jsonPath("$.rolesAssigned").value(35));
+        .andExpect(jsonPath("$.accountsCreated").value(38)) // V368 4441, 4449 ; V382 341, 734
+        .andExpect(jsonPath("$.rolesAssigned").value(39));
     mockMvc
         .perform(post("/api/v1/accounting/frameworks/SYSCOHADA_REVISE/apply").with(admin()))
         .andExpect(jsonPath("$.accountsCreated").value(0))

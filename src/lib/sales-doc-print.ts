@@ -21,6 +21,8 @@ export interface PrintableSalesLine {
   fx_tax_amount?: number | null;
   quantity_delivered?: number | null;
   quantity_returned?: number | null;
+  /** V371 : emplacement de prélèvement d'une ligne de livraison. */
+  bin?: { code?: string | null } | null;
 }
 
 export interface SalesDocModel {
@@ -48,12 +50,15 @@ export function salesDocPrintModel(kind: SalesDocKind, doc: any, lines: Printabl
 
   if (kind === "dn") {
     const returned = lines.some((l) => Number(l.quantity_returned ?? 0) > 0);
+    // L'emplacement n'apparaît que si une ligne en porte un (dépôt géré par emplacement, choix à la livraison).
+    const binned = lines.some((l) => l.bin?.code);
     return {
       title: `${label} ${number}`, draft, currency: base, taxSummary: [],
       header: [...client, ["Date de livraison", date(doc.delivery_date)], ["Commande", doc.sales_order?.so_number ?? "—"]],
-      columns: [{ label: "Désignation" }, { label: "Quantité livrée", align: "right" },
+      columns: [{ label: "Désignation" }, ...(binned ? [{ label: "Emplacement" }] : []), { label: "Quantité livrée", align: "right" },
         ...(returned ? [{ label: "Dont retournée", align: "right" as const }] : [])],
-      rows: lines.map((l) => [l.description, qty(Number(l.quantity)), ...(returned ? [qty(Number(l.quantity_returned ?? 0))] : [])]),
+      rows: lines.map((l) => [l.description, ...(binned ? [l.bin?.code ?? "—"] : []), qty(Number(l.quantity)),
+        ...(returned ? [qty(Number(l.quantity_returned ?? 0))] : [])]),
       footer: [["Lignes", String(lines.length)], ["Quantité totale livrée", qty(lines.reduce((s, l) => s + Number(l.quantity), 0)), true]],
     };
   }

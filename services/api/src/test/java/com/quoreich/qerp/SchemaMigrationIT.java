@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "351";
+  private static final String DERNIERE_MIGRATION = "410";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -166,8 +166,41 @@ class SchemaMigrationIT {
   /** V18 — paramétrage comptable : référentiels et comptes de comptabilisation par société. */
   private static final Set<String> TABLES_AJOUTEES =
       Set.of(
+          // V372 — sites.
+          "sites",
+          // V347 — inventaire par emplacement.
+          "inventory_campaign_bin_adjustments", "inventory_campaign_bin_counts", "item_units",
+          "stock_availability_warnings", "stock_reservations",
+          // V346 — types de stock.
+          "item_stock_types", "stock_type_postings",
+          // V344 — numéros de série.
+          "stock_movement_serials", "stock_serials",
+          // V343 — lots et péremption.
+          "item_batch_stock", "stock_batches", "stock_movement_batches",
+          // V342 — emplacements dans les dépôts.
+          "bin_transfers", "item_bin_stock", "item_fixed_bins", "stock_movement_bins", "warehouse_bins",
+          // V341 — structures de codification des postes techniques.
+          "code_structures",
+          // V340 — registre transverse des numérotations, pièces de stock numérotées.
+          "numbering_document_types",
+          // V362 — reprise des soldes d'ouverture du grand livre.
+          "gl_opening_imports", "gl_opening_import_rows",
+          // V363 — lettrage manuel du grand livre.
+          "gl_letterings", "gl_lettering_lines", "gl_close_evidence", "gl_recurring_entries", "gl_recurring_runs", "tenant_journals", "gl_journal_source_rules",
+          // V368 — déclarations de TVA gelées et paramètre TVA.
+          "gl_vat_returns", "gl_vat_settings",
+          // V369 — concordance des reprises fournisseurs.
+          "gl_opening_settings",
           // V330 — reprise des dettes fournisseurs (BL-PRC-11).
           "ap_opening_batches",
+          // V380 — paramètres de la production et leur journal (audit 47, PP-7).
+          "production_settings", "production_settings_events",
+          // V381 : ordres de fabrication
+          "production_item_policies", "production_orders", "production_order_components", "production_order_operations",
+          "production_order_confirmations", "production_order_movements", "production_order_events", "production_order_requests",
+          "production_wip_runs", // V382
+          // V271–V308 — production (PP) : sites communs, nomenclatures, gammes, versions, ressources, prévisions, PDP ; module Production (V328).
+          "core_sites", "core_site_events", "production_boms", "production_bom_lines", "production_bom_events", "production_bom_requests", "production_routings", "production_routing_operations", "production_routing_events", "production_routing_requests", "production_versions", "production_version_events", "production_version_requests", "production_resource_events", "production_resource_requests", "production_work_center_bindings", "production_forecasts", "production_forecast_lines", "production_demand_plans", "production_mps_releases", "production_mps_release_buckets",
           // V265 (ex-V230) — maintenance (EAM) : socle et maintenance corrective.
           "eam_settings", "eam_functional_locations", "eam_technical_objects", "eam_references", "eam_notifications", "eam_work_orders", "eam_work_order_operations", "eam_work_order_materials", "eam_work_order_issues", "eam_confirmations", "eam_events",
           // V266–V269 (ex-V231–V234) — maintenance : objets, gammes, préventif, planification, coûts.
@@ -346,10 +379,44 @@ class SchemaMigrationIT {
 
   private static final Set<String> FONCTIONS_AJOUTEES =
       Set.of(
+          // V333 — part d'une ligne de demande reprise par des commandes (pré-engagement sans double compte).
+          "requisition_sourced_amount",
+          // V347 — inventaire par emplacement.
+          "apply_campaign_bin_counts", "inventory_campaign_save_bin_counts",
+          "create_stock_adjustment_in_unit", "item_unit_to_base", "item_units_save", "stamp_stock_movement_entry_unit", "transfer_stock_in_unit",
+          "check_availability_on_sales_order", "check_availability_on_work_order", "stock_reservation",
+          // V370 — pièces d'achat numérotées par la base.
+          "assign_purchase_document_number",
+          // V371 — emplacement sur réceptions et livraisons.
+          "guard_gr_line_bin",
+          // V372 — sites.
+          "guard_warehouse_site", "guard_site",
+          // V374 — codes articles structurés.
+          "guard_item_series_format", "inventory_series_allocate",
+          // V346 — types de stock.
+          "apply_stock_movement_types", "change_stock_type", "scrap_restricted_stock",
+          // V344 — numéros de série.
+          "apply_stock_movement_serials", "serial_equipment_on_receipt",
+          // V343 — lots et péremption.
+          "apply_stock_movement_batches", "guard_item_tracking", "guard_stock_batch", "stock_batch_post",
+          // V342 — emplacements dans les dépôts.
+          "apply_stock_movement_bins", "guard_warehouse_bin", "guard_warehouse_bin_management", "stock_bin_post", "transfer_between_bins",
+          // V341 — structures de codification des postes techniques.
+          "apply_location_structure", "code_mask_level", "guard_code_structure",
+          // V340 — registre transverse des numérotations, pièces de stock numérotées.
+          "assign_stock_document_number",
           // V330 — reprise des dettes fournisseurs, sans écriture.
           "guard_ap_opening_invoice", "import_ap_opening_balances", "cancel_ap_opening_batch",
+          // V380 — point d'entrée des paramètres de la production.
+          "production_settings",
+          "production_order", // V381
+          // V271–V308 — points d'entrée de la production (PP) et déclencheurs de copie des liens.
+          "production_bom", "production_bom_structure", "production_routing", "production_version", "production_resources", "production_forecast",
+          "pp_copy_child_link", "pp_preserve_links", "pp_validate_children",
           // V265 (ex-V230) — point d'entrée unique de la maintenance (les outils sont dans qerp_module_internal).
           "maintenance",
+          // V402 — section de l'ordre recopiée sur la ligne de demande d'achat.
+          "eam_requisition_line_section", "eam_default_order_section",
           // V210-V220: payroll MVP objects reviewed against the additive migrations.
           "cancel_payroll_salary_advance", "decide_payroll_salary_advance", "get_hr_contract_settings", "get_hr_payroll_settings", "get_payroll_salary_advance_settings", "import_hr_employee_updates", "list_hr_employee_contracts", "list_hr_payroll_templates", "list_payroll_lines", "list_payroll_register", "list_payroll_run_variables", "list_payroll_runs", "payroll_calculation_is_stale", "payroll_preparation", "payroll_run_identity_snapshots", "payroll_salary_advance_list", "payroll_salary_advance_pay", "payroll_variable_applies", "prepare_hr_payroll_template", "prepare_payroll_variables", "preview_payroll_posting", "propose_payroll_salary_advance_recovery", "record_hr_employee_contract", "request_payroll_salary_advance", "save_hr_payroll_template", "save_payroll_rule_version_with_source", "set_hr_contract_reminder_days", "get_hr_exit_settings", "set_hr_exit_settings", "confirm_hr_exit_settings", "hr_exit_settlement_preview", "prepare_hr_exit_settlement", "cancel_hr_exit_settlement", "list_hr_exit_settlements", "set_payroll_salary_advance_component", "simulate_hr_employee_updates",
           // V264 — import du plan : codes complétés de zéros, rattachement des rôles, correction groupée.
@@ -804,10 +871,59 @@ class SchemaMigrationIT {
           "list_asset_acquisition_sources", "list_asset_acquisition_sources_internal",
           "list_asset_sale_invoice_sources", "require_asset_sale_invoice_access", "run_depreciation_internal",
           // V240 — balance âgée fournisseurs à date et solde des comptes fournisseurs à date.
-          "ap_aging_at", "ap_payable_ledger_at");
+          "ap_aging_at", "ap_payable_ledger_at",
+          // V390 — échéance depuis une date de base (modèle Oracle).
+          "ap_invoice_goods_received_date", "ap_invoice_terms_date", "ap_invoice_lines_terms_date",
+          "ap_invoice_terms_date_on_receipt",
+          // V391 — lettrage automatique du compte fournisseur.
+          "letter_ap_invoice", "on_ap_invoice_lettering",
+          // V392 — date de règlement des factures fournisseurs.
+          "ap_invoice_paid_on", "set_ap_invoice_paid_on",
+          // V360 — écriture manuelle en un appel, clé de requête figée.
+          "create_journal_entry", "guard_journal_request_id",
+          // V361 — approbation des écritures manuelles.
+          "manual_entry_needs_approval", "guard_manual_entry_approval", "guard_submitted_entry_lines", "submit_journal_entry", "decide_journal_entry",
+          // V362 — reprise des soldes d'ouverture.
+          "gl_opening_amount", "gl_opening_assert_allowed", "prepare_gl_opening_import", "validate_gl_opening_import", "cancel_gl_opening_import",
+          // V363 — lettrage manuel, partiel et délettrage.
+          "gl_account_letterable", "gl_letterable_accounts", "letter_gl_lines", "unletter_gl", "gl_open_items", "gl_lettering_proposals",
+          "gl_close_checklist", "justify_gl_close_warnings", "gl_period_close_gate",
+          "gl_recurring_step", "gl_recurring_day", "gl_recurring_first", "gl_recurring_after", "guard_gl_recurring_entry",
+          "gl_recurring_record_run", "gl_recurring_reverse_run", "run_gl_recurring_entries",
+          "company_journal_exists", "gl_known_source", "check_company_journal_code", "guard_tenant_journal", "guard_gl_journal_source_rule",
+          "financial_statement_accounts",
+          // V368 — déclaration de TVA.
+          "vat_account_sides", "vat_return_documents", "vat_ledger_movements", "vat_return_compute", "vat_require_reader",
+          "vat_require_writer", "vat_return_preview", "set_vat_settings", "vat_post_settlement", "freeze_vat_return",
+          "cancel_vat_return", "vat_return_recheck",
+          // V369 — concordance des reprises fournisseurs.
+          "set_gl_opening_settings", "gl_opening_ap_concordance_for", "gl_opening_ap_concordance", "gl_opening_reference", "reverse_gl_opening_import",
+          // V393 — reprise des dettes à la date de la reprise des soldes du grand livre.
+          "guard_ap_opening_batch_gl_date");
 
   private static final Set<String> POLITIQUES_AJOUTEES =
       Set.of(
+          // V372 — sites.
+          "sites/Lecture société", "sites/Paramétrage habilité",
+          // V347 — inventaire par emplacement.
+          "inventory_campaign_bin_adjustments/Lecture société", "inventory_campaign_bin_counts/Lecture société", "item_units/Lecture société",
+          "stock_availability_warnings/Lecture société", "stock_reservations/Lecture société",
+          // V346 — types de stock.
+          "item_stock_types/Lecture société", "stock_type_postings/Lecture société",
+          // V344 — numéros de série.
+          "stock_movement_serials/Lecture société", "stock_serials/Lecture société",
+          // V343 — lots et péremption.
+          "item_batch_stock/Lecture société", "stock_batches/Lecture société", "stock_movement_batches/Lecture société", "stock_batches/Paramétrage habilité",
+          // V342 — emplacements dans les dépôts.
+          "bin_transfers/Lecture société", "item_bin_stock/Lecture société", "item_fixed_bins/Lecture société", "stock_movement_bins/Lecture société", "warehouse_bins/Lecture société", "item_fixed_bins/Paramétrage habilité", "warehouse_bins/Paramétrage habilité",
+          // V341 — structures de codification des postes techniques.
+          "code_structures/Lecture société", "code_structures/Paramétrage habilité",
+          // V340 — registre transverse des numérotations, pièces de stock numérotées.
+          "numbering_document_types/Lecture du catalogue",
+          // V362 — reprises lisibles par les titulaires des droits d'import.
+          "gl_opening_imports/Lecture habilitée", "gl_opening_import_rows/Lecture habilitée",
+          // V363 — groupes de lettrage lisibles par la société.
+          "gl_letterings/Lecture société", "gl_lettering_lines/Lecture société", "gl_close_evidence/Lecture société", "gl_recurring_entries/Lecture société", "gl_recurring_entries/Modèles : droit accounting.recurring", "gl_recurring_runs/Lecture société", "tenant_journals/Lecture société", "tenant_journals/Journaux : droit accounting.chart_admin", "gl_journal_source_rules/Lecture société", "gl_journal_source_rules/Règles : droit accounting.chart_admin", "gl_vat_returns/Lecture société", "gl_vat_settings/Lecture société", "gl_opening_settings/Lecture société",
           // V330 — lots de reprise : lecture société, module AP.
           "ap_opening_batches/Lecture société",
           // V265 (ex-V230) — lecture par la société ; aucune écriture directe.
@@ -1142,8 +1258,35 @@ class SchemaMigrationIT {
   /** V19 — contrôle analytique à la comptabilisation et gardes des imputations. */
   private static final Set<String> DECLENCHEURS_AJOUTES =
       Set.of(
+          // V347 — inventaire par emplacement.
+          "inventory_campaigns/trg_campaign_bin_counts", "stock_movements/trg_stock_mov_entry_unit",
+          "sales_orders/trg_so_availability_check", "eam_work_orders/trg_wo_availability_check",
+          "purchase_requisitions/trg_a_purchase_requisition_number", "purchase_orders/trg_a_purchase_order_number",
+          "goods_receipts/trg_a_goods_receipt_number", "gr_lines/trg_gr_line_bin",
+          "warehouses/trg_guard_warehouse_site", "sites/trg_guard_site",
+          "inventory_item_series/trg_guard_item_series_format",
+          // V346 — types de stock.
+          "stock_movements/trg_stock_mov_types",
+          // V344 — numéros de série.
+          "stock_movements/trg_stock_mov_serials",
+          // V343 — lots et péremption.
+          "items/trg_guard_item_tracking", "stock_movements/trg_stock_mov_batches", "stock_batches/trg_guard_stock_batch",
+          // V342 — emplacements dans les dépôts.
+          "warehouse_bins/trg_guard_warehouse_bin", "stock_movements/trg_stock_mov_bins", "warehouses/trg_guard_warehouse_bin_management",
+          // V341 — structures de codification des postes techniques.
+          "code_structures/trg_guard_code_structure", "eam_functional_locations/trg_apply_location_structure",
+          // V340 — registre transverse des numérotations, pièces de stock numérotées.
+          "stock_movements/trg_stock_mov_number",
+          // V393 — reprise des dettes à la date de la reprise des soldes du grand livre.
+          "ap_opening_batches/trg_ap_opening_batch_gl_date",
+          // V360 — la clé de requête d'une écriture manuelle ne change plus.
+          "journal_entries/trg_guard_journal_request_id",
+          // V361 — écriture soumise figée, comptabilisation sans approbation refusée.
+          "period_locks/trg_gl_period_close_gate", "gl_recurring_entries/trg_guard_gl_recurring_entry", "tenant_journals/trg_guard_tenant_journal", "gl_journal_source_rules/trg_guard_gl_journal_source_rule", "journal_batches/trg_check_company_journal_code", "journal_piece_counters/trg_check_company_journal_code", "journal_entries/trg_zy_check_company_journal_code", "journal_entries/trg_guard_manual_entry_approval", "journal_lines/trg_guard_submitted_entry_lines", "journal_line_analytics/trg_guard_submitted_entry_lines",
           // V330 — seule la reprise rattache une facture fournisseur à un lot.
           "ap_invoices/trg_guard_ap_opening_invoice",
+          // V271–V273 — production (PP) : copie et conservation des liens de nomenclature, contrôle des composants.
+          "production_bom_lines/pp_copy_child_link", "production_bom_lines/pp_preserve_links", "production_boms/pp_validate_children",
           // V325 — une commande ne cite plus une ligne de demande annulée ou rejetée.
           "po_lines/trg_po_line_requisition_status",
           // V266–V269 (ex-V231–V234) — maintenance : équipement actif, contrôles finaux, appels du préventif, clôture financière, pièces jointes.
@@ -1380,17 +1523,32 @@ class SchemaMigrationIT {
           "assets/trg_asset_disposal_equipment", "gl_transfer_links/trg_asset_sale_transfer_reversal",
           "inventory_equipment/trg_equipment_disposed_asset", "journal_entries/trg_asset_sale_journal",
           // V351 — un compte de maintenance remplacé dans le plan est reporté dans le paramétrage de la maintenance.
-          "gl_accounts/trg_eam_follow_replaced_account");
+          "gl_accounts/trg_eam_follow_replaced_account",
+          // V390 — échéance recalculée depuis la date de base tant que la facture n'est pas approuvée.
+          "ap_invoices/trg_ap_invoice_terms_date", "ap_invoice_lines/trg_ap_invoice_lines_terms_date",
+          "ap_invoices/trg_ap_invoice_lettering", "ap_invoices/trg_ap_invoice_paid_on", "goods_receipts/trg_ap_invoice_terms_date_on_receipt",
+          // V401 — une gamme avec pièces exige le dépôt de sortie du plan préventif.
+          "eam_plan_cycles/trg_eam_plan_cycle_warehouse", "eam_maintenance_plans/trg_eam_plan_warehouse",
+          // V402 — section de l'ordre sur la demande d'achat ; avis, ordres et alertes en temps réel.
+          "eam_order_requisitions/trg_eam_requisition_line_section", "eam_work_orders/trg_eam_default_order_section", "eam_notifications/trg_zz_realtime_notify",
+          "eam_work_orders/trg_zz_realtime_notify", "eam_alerts/trg_zz_realtime_notify");
 
   /** V38 — synthèse des lots du grand livre. */
   private static final Set<String> VUES_AJOUTEES = Set.of(
+      // V372 — stock par site.
+      "stock_by_site",
+      // V340 — vue du registre transverse des numérotations.
+      "numbering_registry",
       "stock_projection_by_warehouse_view", "replenishment_rule_scope_view", "journal_batch_summary", "shipment_tracking_status", "consolidation_stock", "import_file_cost_comparison", "import_file_cost_report", "rfq_comparison", "stock_projection_view", "purchase_order_followup_view",
+      "company_journals", "gl_journal_source_map",
       // V107 — limites et piste d'audit de la trésorerie.
       "treasury_limit_status", "treasury_audit_trail",
       // V223–V224 — vues de lecture à montants filtrés et historique des mouvements.
       "asset_read_view",
       "asset_depreciation_entries_read_view", "asset_disposals_read_view",
-      "asset_depreciation_runs_read_view", "asset_movement_events_read_view");
+      "asset_depreciation_runs_read_view", "asset_movement_events_read_view",
+      // V390 — échéance et retard des factures fournisseurs à la date du jour.
+      "ap_invoice_due_status");
 
   /** Référence moins les retraits déclarés, chacun devant exister dans la référence. */
   private static Set<String> sans(Set<String> reference, Set<String> retraits) {
@@ -1512,8 +1670,9 @@ class SchemaMigrationIT {
 
     memeEnsemble(avec(sans(MANIFESTE.cles("policies", 1, 2), POLITIQUES_RETIREES), POLITIQUES_AJOUTEES), new LinkedHashSet<>(noms("""
         SELECT tablename || '/' || policyname FROM pg_policies WHERE schemaname = 'public'
-          AND policyname NOT IN ('company_module_read','company_module_insert','company_module_update','company_module_delete')
-        """)), "politiques RLS");
+          AND policyname NOT IN ('company_module_read','company_module_insert','company_module_update','company_module_delete',
+            'eam_access_read')
+        """)), "politiques RLS"); // V404 : eam_access_read, famille générée sur eam_*, couverture vérifiée par MaintenanceAuditProfondIT
 
     // La colonne d'identité de V28 (erp_authorization_audit.seq) n'apparaît pas ici :
     // information_schema.sequences ne liste pas les séquences internes des colonnes d'identité.

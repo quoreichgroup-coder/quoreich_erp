@@ -131,6 +131,58 @@ class BudgetPreEngagementAnalytiqueIT {
     assertThat(situation(null)).as("pré-engagement désactivé : la demande ADM ne compte plus").isEqualTo("100000 0 0 20000 80000");
   }
 
+  /**
+   * V333 : une demande approuvée dont une ligne est reprise dans une commande (sélecteur de lignes, sans conversion :
+   * po_id reste vide) n'est plus pré-engagée pour la part reprise dès que la commande est engagée.
+   */
+  @Test
+  @DisplayName("demande reprise dans une commande engagée : la part reprise n'est plus pré-engagée (pas de double compte)")
+  void demandeRepriseSansDoubleCompte() throws SQLException {
+    String budget = UUID.randomUUID().toString();
+    owner("INSERT INTO budgets (id, tenant_id, name, fiscal_year, scenario, total_amount, status, is_control, created_by, approved_by, approved_at) VALUES ('" + budget
+        + "', '" + A + "', 'Budget 2042', '2042', 'base', 0, 'approved', true, '" + ADMIN + "', '" + ADMIN + "', now());"
+        + "INSERT INTO budget_lines (tenant_id, budget_id, gl_account_id, period, planned_amount, analytic_value_id) VALUES"
+        + " ('" + A + "', '" + budget + "', '" + compte("60") + "', '2042', 100000, NULL),"
+        + " ('" + A + "', '" + budget + "', '" + compte("60") + "', '2042', 50000, '" + DIR + "');"
+        + "INSERT INTO budget_settings (tenant_id, control_mode) VALUES ('" + A + "', 'block') ON CONFLICT (tenant_id) DO UPDATE SET control_mode = 'block', precommit_requisitions = true");
+
+    String pr = UUID.randomUUID().toString();
+    String prl = UUID.randomUUID().toString();
+    owner("INSERT INTO purchase_requisitions (id, tenant_id, requested_by, request_date, description, estimated_total, status) VALUES ('" + pr + "', '" + A
+        + "', '" + ADMIN + "', '2042-03-02', 'Demande V333', 0, 'draft');"
+        + "INSERT INTO requisition_lines (id, requisition_id, description, quantity, estimated_unit_cost) VALUES ('" + prl + "', '" + pr + "', 'Gants', 10, 1000);"
+        + "INSERT INTO purchase_requisition_analytics (tenant_id, document_id, axis_id, value_id) VALUES ('" + A + "', '" + pr + "', '" + AXE + "', '" + ATELIER + "');"
+        + "UPDATE purchase_requisitions SET status = 'pending_approval' WHERE id = '" + pr + "'; UPDATE purchase_requisitions SET status = 'approved' WHERE id = '" + pr + "'");
+    assertThat(situation2042(null)).isEqualTo("100000 10000 0 0 90000");
+
+    String po = commandeCitant(prl, 4);
+    assertThat(situation2042(null)).as("commande en brouillon : la demande reste pré-engagée").isEqualTo("100000 10000 0 0 90000");
+    owner("UPDATE purchase_orders SET status = 'pending_approval' WHERE id = '" + po + "'; UPDATE purchase_orders SET status = 'approved' WHERE id = '" + po + "'");
+    assertThat(situation2042(null)).as("4 sur 10 repris et engagés : 6 000 restent pré-engagés, rien n'est compté deux fois")
+        .isEqualTo("100000 6000 4000 0 90000");
+    assertThat(situation2042(DIR)).as("même calcul sur la section").isEqualTo("50000 6000 4000 0 40000");
+    assertThat(texte("SELECT COALESCE(po_id::text, '-') || ' ' || status FROM purchase_requisitions WHERE id = '" + pr + "'")).as("la demande n'est pas convertie").isEqualTo("- approved");
+
+    String po2 = commandeCitant(prl, 8);
+    owner("UPDATE purchase_orders SET status = 'pending_approval' WHERE id = '" + po2 + "'; UPDATE purchase_orders SET status = 'approved' WHERE id = '" + po2 + "'");
+    assertThat(situation2042(null)).as("reprise au-delà de la demande : pré-engagé plafonné à zéro, jamais négatif")
+        .isEqualTo("100000 0 12000 0 88000");
+  }
+
+  private static String commandeCitant(String requisitionLine, int quantite) {
+    String po = UUID.randomUUID().toString();
+    owner("INSERT INTO purchase_orders (id, tenant_id, supplier_id, order_date, total, status, created_by) VALUES ('" + po + "', '" + A + "', '" + FOURNISSEUR
+        + "', '2042-03-05', " + quantite * 1000 + ", 'draft', '" + ADMIN + "');"
+        + "INSERT INTO po_lines (po_id, description, quantity, unit_cost, requisition_line_id) VALUES ('" + po + "', 'Gants', " + quantite + ", 1000, '" + requisitionLine + "');"
+        + "INSERT INTO purchase_order_analytics (tenant_id, document_id, axis_id, value_id) VALUES ('" + A + "', '" + po + "', '" + AXE + "', '" + ATELIER + "')");
+    return po;
+  }
+
+  private static String situation2042(String section) throws SQLException {
+    return asUser(ADMIN, "SELECT trim_scale(planned) || ' ' || trim_scale(precommitted) || ' ' || trim_scale(committed) || ' ' || trim_scale(actual) || ' ' || trim_scale(available) FROM budget_status('2042')"
+        + " WHERE account_code = '60' AND analytic_value_id " + (section == null ? "IS NULL" : "= '" + section + "'"));
+  }
+
   // ─── Outils ───
 
   private static String asUser(String user, String sql) throws SQLException {

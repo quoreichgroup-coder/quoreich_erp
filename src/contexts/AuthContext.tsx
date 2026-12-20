@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, ReactNode } from "react";
 import { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { useNavigate } from "react-router-dom";
@@ -20,30 +20,36 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const previousUserId = useRef<string | null>(null);
 
   useEffect(() => {
+    let active = true;
+    let authEventSeen = false;
+    const applySession = (next: Session | null, signedOut = false) => {
+      if (!active) return;
+      const nextId = next?.user.id ?? null;
+      // A direct sign-in can replace an account without emitting SIGNED_OUT.
+      // Tenant and business caches must never survive that identity change.
+      if (signedOut || previousUserId.current !== nextId) queryClient.clear();
+      previousUserId.current = nextId;
+      setSession(next); setUser(next?.user ?? null); setLoading(false);
+    };
     // Set up auth state listener FIRST
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       (_event, session) => {
-        // Vidage sur l'événement plutôt que dans `signOut()` seul : couvre aussi
-        // l'expiration de session et la déconnexion depuis un autre onglet.
-        if (_event === "SIGNED_OUT") {
-          queryClient.clear();
-        }
-        setSession(session);
-        setUser(session?.user ?? null);
-        setLoading(false);
+        authEventSeen = true;
+        applySession(session, _event === "SIGNED_OUT");
       }
     );
 
     // THEN check current session
     supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
-      setUser(session?.user ?? null);
-      setLoading(false);
+      // A slow initial read must not restore an older account after a newer
+      // sign-in/out event has already been applied.
+      if (!authEventSeen) applySession(session);
     });
 
-    return () => subscription.unsubscribe();
+    return () => { active = false; subscription.unsubscribe(); };
   }, []);
 
   const signUp = async (email: string, password: string, fullName: string) => {

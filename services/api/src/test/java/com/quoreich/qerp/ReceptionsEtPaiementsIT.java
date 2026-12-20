@@ -76,9 +76,9 @@ class ReceptionsEtPaiementsIT {
 
     assertThatThrownBy(() -> recevoir("REC-V34-2", 7, "CURRENT_DATE"))
         .hasMessageContaining("Sur-réception refusée");
-    assertThat(compte("SELECT count(*) FROM goods_receipts WHERE gr_number = 'REC-V34-2' AND status = 'completed'")).isZero();
+    assertThat(compte("SELECT count(*) FROM goods_receipts WHERE id = '" + recu("REC-V34-2") + "' AND status = 'completed'")).isZero();
 
-    owner("DELETE FROM goods_receipts WHERE gr_number = 'REC-V34-2'");
+    owner("DELETE FROM goods_receipts WHERE id = '" + recu("REC-V34-2") + "'");
     recevoir("REC-V34-3", 6, "CURRENT_DATE");
     assertThat(texte("SELECT quantity_on_hand::numeric(18,2)::text FROM items WHERE id = '" + ARTICLE + "'")).isEqualTo("10.00");
     assertThat(texte("SELECT status FROM purchase_orders WHERE id = '" + COMMANDE + "'")).isEqualTo("received");
@@ -196,11 +196,16 @@ class ReceptionsEtPaiementsIT {
 
   /** Une réception comme l'écran la fait : en-tête en attente, lignes, puis validation. */
   private static void recevoir(String numero, int quantite, String date) {
-    owner("INSERT INTO goods_receipts (tenant_id, gr_number, po_id, receipt_date, received_by) VALUES"
-        + " ('" + A + "', '" + numero + "', '" + COMMANDE + "', " + date + ", '" + ADMIN + "');"
+    owner("INSERT INTO goods_receipts (id, tenant_id, gr_number, po_id, receipt_date, received_by) VALUES"
+        + " ('" + recu(numero) + "', '" + A + "', '" + numero + "', '" + COMMANDE + "', " + date + ", '" + ADMIN + "');"
         + "INSERT INTO gr_lines (gr_id, po_line_id, item_id, quantity_received)"
-        + " SELECT id, '" + LIGNE + "', '" + ARTICLE + "', " + quantite + " FROM goods_receipts WHERE gr_number = '" + numero + "'");
-    owner("UPDATE goods_receipts SET status = 'completed' WHERE gr_number = '" + numero + "'");
+        + " SELECT id, '" + LIGNE + "', '" + ARTICLE + "', " + quantite + " FROM goods_receipts WHERE id = '" + recu(numero) + "'");
+    owner("UPDATE goods_receipts SET status = 'completed' WHERE id = '" + recu(numero) + "'");
+  }
+
+  /** Identifiant stable d'une réception de test : la base attribue le numéro (V370), le test garde son repère. */
+  private static String recu(String repere) {
+    return java.util.UUID.nameUUIDFromBytes(repere.getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();
   }
 
   private static void asUser(String user, String sql) throws SQLException {

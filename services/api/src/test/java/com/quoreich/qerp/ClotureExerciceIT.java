@@ -94,6 +94,10 @@ class ClotureExerciceIT {
     assertThat(apercu).contains("\"result\": 600000", "\"revenue\": 1000000", "\"expense\": 400000", "\"draft_entries\": 1", "\"missing_roles\": []");
     owner("DELETE FROM journal_lines WHERE entry_id = '" + brouillon + "'; DELETE FROM journal_entries WHERE id = '" + brouillon + "'");
 
+    // Les brouillons supprimés laissent des trous de numérotation (avertissement d'intégrité) : ce test porte sur la
+    // clôture d'exercice, le blocage de la clôture mensuelle (V364) est couvert par ClotureMensuelleIT.
+    owner("INSERT INTO gl_control_settings (tenant_id, close_checklist_blocking) VALUES ('" + T + "', false)"
+        + " ON CONFLICT (tenant_id) DO UPDATE SET close_checklist_blocking = false");
     for (int m = 1; m <= 12; m++) {
       String p = String.format("2031-%02d", m);
       for (String mod : new String[] {"SALES", "PURCHASING", "INVENTORY", "AR", "AP", "TREASURY", "ASSETS", "PAYROLL"}) {

@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useTenantId } from "@/hooks/use-tenant";
 import { useMyAccess } from "@/hooks/use-my-access";
 
-export type TransferModule = "AR" | "AP" | "PURCHASING" | "INVENTORY" | "TREASURY" | "EXPENSES" | "PAYROLL" | "ASSETS";
+export type TransferModule = "AR" | "AP" | "PURCHASING" | "INVENTORY" | "TREASURY" | "EXPENSES" | "PAYROLL" | "ASSETS" | "MAINTENANCE" | "PRODUCTION";
 export interface TransferSettings {
   module_code: TransferModule;
   timing: "on_post" | "on_request";

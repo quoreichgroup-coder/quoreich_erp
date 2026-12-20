@@ -28,3 +28,15 @@ it("exposes a failed activation read instead of presenting an empty workspace", 
   expect(screen.queryByText("Aucun module métier accessible pour le moment.")).not.toBeInTheDocument();
   expect(state.finance).not.toHaveBeenCalled();
 });
+it("shows an activated Production module to an authorized member", () => {
+  state.active = ["Production", "Inventory", "GL"];
+  state.roles = []; state.permissions = ["production.read"];
+  show();
+  expect(screen.getByRole("link", { name: "Ouvrir Production" })).toHaveAttribute("href", "/production");
+  expect(state.finance).not.toHaveBeenCalled();
+});
+it("does not expose Production merely because its dependency is active", () => {
+  state.active = ["Inventory", "GL"]; state.roles = []; state.permissions = ["production.read"];
+  show();
+  expect(screen.queryByRole("link", { name: "Ouvrir Production" })).not.toBeInTheDocument();
+});

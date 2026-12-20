@@ -92,7 +92,10 @@ public class SalesController {
       default -> throw new ApiRefusal(404, "Pièce inconnue : " + kind);
     };
     return sql.list("SELECT l.*, l.unit_price::text AS base_price_text, to_jsonb(l)->>'fx_unit_price' AS currency_price_text,"
-        + " l.quantity::text AS quantity_text, " + LINES + " FROM public." + t[0] + " l WHERE l." + t[1] + " = ?::uuid ORDER BY l.created_at", id.toString());
+        + " l.quantity::text AS quantity_text, " + LINES + ","
+        // V371 : emplacement de prélèvement des lignes de livraison (absent des devis et commandes).
+        + " (SELECT to_jsonb(x) FROM (SELECT code FROM public.warehouse_bins WHERE id = (to_jsonb(l)->>'bin_id')::uuid) x) AS bin"
+        + " FROM public." + t[0] + " l WHERE l." + t[1] + " = ?::uuid ORDER BY l.created_at", id.toString());
   }
 
   @GetMapping("/customers/{id}/exposure")

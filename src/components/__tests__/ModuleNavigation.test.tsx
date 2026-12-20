@@ -9,13 +9,13 @@ import { ProtectedRoute } from "../ProtectedRoute";
 const mocks = vi.hoisted(() => ({ access: {} as Record<string, unknown> }));
 vi.mock("@/hooks/use-my-access", () => ({ useMyAccess: () => mocks.access }));
 // These tests isolate permissions in an already configured company; activation has its own suite.
-vi.mock("@/hooks/use-active-modules", () => ({ useActiveModules: () => ({ isSuccess: true, data: ["GL", "AR", "AP", "Treasury", "FixedAssets", "Reporting", "Budget", "Compliance", "ProjectAccounting", "RiskManagement", "Procurement", "Inventory", "Sales", "Expenses", "HR", "CRM"] }) }));
+vi.mock("@/hooks/use-active-modules", () => ({ useActiveModules: () => ({ isSuccess: true, data: ["GL", "AR", "AP", "Treasury", "FixedAssets", "Reporting", "Budget", "Compliance", "ProjectAccounting", "RiskManagement", "Procurement", "Inventory", "Sales", "Expenses", "HR", "CRM", "Production", "Maintenance"] }) }));
 vi.mock("@/hooks/use-company-setup", () => ({ useCompanySetup: () => ({ isSuccess: true, data: { status: "complete", is_admin: false } }) }));
 vi.mock("@/hooks/use-fiscal-calendar", () => ({ useFiscalCalendar: () => ({ data: { years: [] } }) }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({
   user: { id: "accountant", user_metadata: { role: "admin" } }, loading: false,
 }) }));
-vi.mock("@/api/client", () => ({ isApiEnabled: () => false, apiGet: vi.fn() }));
+vi.mock("@/api/client", async original => ({ ...await original<typeof import("@/api/client")>(), isApiEnabled: () => false, apiGet: vi.fn() }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {
   from: () => ({ select: () => ({ eq: () => ({ single: async () => ({ data: { tenant_id: "tenant-a" } }) }) }) }),
 } }));
@@ -37,6 +37,16 @@ beforeEach(() => {
 afterEach(() => { cleanup(); clients.splice(0).forEach((client) => client.clear()); });
 
 describe("modules accessibles au comptable", () => {
+  it("uses the six standard Production entries for a member with PP access", () => {
+    mocks.access = { data: { roles: [], permissions: ["production.read"] }, isSuccess: true };
+    render(<MemoryRouter initialEntries={["/production/master-data"]}><SidebarProvider><DashboardSidebar /></SidebarProvider></MemoryRouter>);
+    for (const [label, path] of [["Tableau de bord", "/production"], ["Transactions", "/production/transactions"],
+      ["Données de base", "/production/master-data"], ["Rapports", "/production/reporting"],
+      ["Contrôle", "/production/control"], ["Paramètres", "/production/settings"]]) {
+      expect(screen.getAllByRole("link", { name: label }).some(link => link.getAttribute("href") === path)).toBe(true);
+    }
+    expect(screen.queryByRole("link", { name: "Nomenclatures" })).not.toBeInTheDocument();
+  });
   it("masque les modules sans permission et conserve les modules comptables", () => {
     render(<MemoryRouter><SidebarProvider><DashboardSidebar /></SidebarProvider></MemoryRouter>);
     expect(screen.getByText("Comptes clients", { exact: true })).toBeInTheDocument();

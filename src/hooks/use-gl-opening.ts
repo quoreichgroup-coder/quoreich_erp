@@ -1,0 +1,170 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import { useTenantId } from "@/hooks/use-tenant";
+import { apiGet, apiPost, apiPut, isApiEnabled } from "@/api/client";
+import type { OpeningRow } from "@/lib/gl-opening";
+import { formatNumber } from "@/lib/locale-format";
+
+/*
+ * V362 — reprise des soldes d'ouverture. Préparer (accounting.import) ne comptabilise rien ;
+ * valider (accounting.import_validate, une autre personne) passe UNE écriture « opening_balance ».
+ * Toutes les règles sont dans la base ; l'écran affiche ses messages ligne par ligne.
+ */
+const db = supabase as any;
+
+export interface GlOpeningImport {
+  id: string; balance_date: string; file_name: string | null; status: "prepared" | "validated" | "cancelled";
+  row_count: number; error_count: number; total_debit: number; total_credit: number; blocking: string | null;
+  entry_id: string | null; created_by: string | null; created_at: string; validated_by: string | null; validated_at: string | null;
+}
+export interface GlOpeningRow {
+  id: string; row_no: number; account_code: string | null; label: string | null; debit: number; credit: number;
+  status: "ok" | "error" | "ignored"; message: string | null;
+}
+
+export function useGlOpeningImports() {
+  const { data: tenantId, isPending } = useTenantId();
+  return useQuery({
+    queryKey: ["gl-opening-imports", tenantId],
+    enabled: !!tenantId && !isPending,
+    retry: false,
+    queryFn: async (): Promise<GlOpeningImport[]> => {
+      if (isApiEnabled()) return apiGet<GlOpeningImport[]>("/api/v1/gl/opening-imports");
+      const { data, error } = await db.from("gl_opening_imports").select("*").eq("tenant_id", tenantId).order("created_at", { ascending: false });
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+}
+
+export function useGlOpeningRows(importId: string | null) {
+  return useQuery({
+    queryKey: ["gl-opening-rows", importId],
+    enabled: !!importId,
+    retry: false,
+    queryFn: async (): Promise<GlOpeningRow[]> => {
+      if (isApiEnabled()) return apiGet<GlOpeningRow[]>(`/api/v1/gl/opening-imports/${importId}/rows`);
+      const { data, error } = await db.from("gl_opening_import_rows").select("*").eq("import_id", importId).order("row_no");
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+}
+
+function refresh(qc: ReturnType<typeof useQueryClient>) {
+  for (const k of ["gl-opening-imports", "gl-opening-rows", "gl-opening-ap-concordance", "journal-entries", "gl-trial-balance", "account-balances"]) {
+    qc.invalidateQueries({ queryKey: [k] });
+  }
+}
+
+export function usePrepareGlOpening() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { balanceDate: string; fileName: string; rows: OpeningRow[] }): Promise<GlOpeningImport> => {
+      if (isApiEnabled()) {
+        return apiPost<GlOpeningImport>("/api/v1/gl/opening-imports", { balance_date: v.balanceDate, file_name: v.fileName, rows: v.rows });
+      }
+      const { data, error } = await db.rpc("prepare_gl_opening_import", { _balance_date: v.balanceDate, _file_name: v.fileName, _rows: v.rows });
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: (run) => {
+      refresh(qc);
+      if (run.blocking) toast.warning(`Reprise préparée, non validable : ${run.blocking}`);
+      else toast.success("Reprise préparée : une autre personne peut la valider");
+    },
+    onError: (e: any) => toast.error(e.message),
+  });
+}
+
+export function useDecideGlOpening() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, action }: { id: string; action: "validate" | "cancel" }) => {
+      if (isApiEnabled()) return apiPost<GlOpeningImport>(`/api/v1/gl/opening-imports/${id}/${action}`, {});
+      const fn = action === "validate" ? "validate_gl_opening_import" : "cancel_gl_opening_import";
+      const { data, error } = await db.rpc(fn, { _import_id: id });
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: (d: any, v) => {
+      refresh(qc);
+      // V369 : en mode avertissement, la validation passe mais signale l'écart avec les dettes fournisseurs reprises.
+      const c = d?.ap_concordance as ApConcordance | undefined;
+      if (v.action === "validate" && c && !c.concordant) {
+        toast.warning(`Soldes d'ouverture comptabilisés, mais le 401 repris ne concorde pas avec les dettes fournisseurs reprises (écart ${formatNumber(Number(c.gap) || 0)})`);
+        return;
+      }
+      toast.success(v.action === "validate" ? "Soldes d'ouverture comptabilisés" : "Reprise annulée");
+    },
+    onError: (e: any) => toast.error(e.message),
+  });
+}
+
+/* V369 — concordance du 401 repris au grand livre avec les factures fournisseurs reprises (coordination C-1). */
+export type ApConcordanceMode = "off" | "warn" | "block";
+export interface ApConcordance {
+  balance_date: string; mode: ApConcordanceMode; tolerance: number; gl_total: number; ap_total: number; gap: number; concordant: boolean;
+  accounts: { account_id: string | null; code: string; name: string; gl: number; ap: number; invoices: number; gap: number }[];
+  other_dates: { batch_number: string; cutoff_date: string; total: number }[];
+}
+
+export function useGlOpeningApConcordance(balanceDate: string | null, importId: string | null) {
+  const { data: tenantId } = useTenantId();
+  return useQuery({
+    queryKey: ["gl-opening-ap-concordance", tenantId, balanceDate, importId],
+    enabled: Boolean(tenantId && balanceDate),
+    retry: false,
+    queryFn: async (): Promise<ApConcordance> => {
+      if (isApiEnabled()) {
+        const q = importId ? `&importId=${importId}` : "";
+        return apiGet<ApConcordance>(`/api/v1/gl/opening-ap-concordance?date=${balanceDate}${q}`);
+      }
+      const { data, error } = await db.rpc("gl_opening_ap_concordance", { _balance_date: balanceDate, _import_id: importId });
+      if (error) throw error;
+      return data as ApConcordance;
+    },
+  });
+}
+
+export function useGlOpeningSettings() {
+  const { data: tenantId } = useTenantId();
+  const qc = useQueryClient();
+  const query = useQuery({
+    queryKey: ["gl-opening-settings", tenantId],
+    enabled: Boolean(tenantId),
+    queryFn: async (): Promise<{ ap_concordance: ApConcordanceMode }> => {
+      const rows = isApiEnabled()
+        ? await apiGet<{ ap_concordance: ApConcordanceMode }[]>("/api/v1/gl/opening-settings")
+        : ((await db.from("gl_opening_settings").select("ap_concordance")).data ?? []);
+      return { ap_concordance: rows[0]?.ap_concordance ?? "warn" };
+    },
+  });
+  const save = useMutation({
+    mutationFn: async (mode: ApConcordanceMode) => {
+      if (isApiEnabled()) return apiPut("/api/v1/gl/opening-settings", { ap_concordance: mode });
+      const { data, error } = await db.rpc("set_gl_opening_settings", { _ap_concordance: mode });
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: () => { for (const k of ["gl-opening-settings", "gl-opening-ap-concordance"]) qc.invalidateQueries({ queryKey: [k] }); },
+    onError: (e: any) => toast.error(e.message),
+  });
+  return { query, save };
+}
+
+/* V369 — contre-passation d'une reprise comptabilisée (même date), puis une nouvelle reprise est possible. */
+export function useReverseGlOpening() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, reason }: { id: string; reason: string }) => {
+      if (isApiEnabled()) return apiPost<GlOpeningImport>(`/api/v1/gl/opening-imports/${id}/reverse`, { reason });
+      const { data, error } = await db.rpc("reverse_gl_opening_import", { _import_id: id, _reason: reason });
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: () => { refresh(qc); qc.invalidateQueries({ queryKey: ["gl-opening-reference"] }); toast.success("Reprise contre-passée : une nouvelle reprise est possible"); },
+    onError: (e: any) => toast.error(e.message),
+  });
+}

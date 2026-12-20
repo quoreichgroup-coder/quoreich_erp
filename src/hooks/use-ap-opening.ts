@@ -96,7 +96,7 @@ export function useAPOpeningBatchInvoices(batchId: string | null) {
 }
 
 function invalidate(qc: ReturnType<typeof useQueryClient>) {
-  for (const key of ["ap-opening-batches", "ap-opening-batch-invoices", "ap-invoices", "ap-aging", "ap-payable-ledger"]) {
+  for (const key of ["ap-opening-batches", "ap-opening-batch-invoices", "ap-invoices", "ap-aging", "ap-payable-ledger", "gl-opening-ap-concordance", "gl-opening-reference"]) {
     qc.invalidateQueries({ queryKey: [key] });
   }
 }
@@ -124,5 +124,35 @@ export function useCancelAPOpeningBatch() {
       return data;
     },
     onSuccess: () => invalidate(qc),
+  });
+}
+
+/**
+ * Date des soldes repris au grand livre (gl_opening_reference, V369 / C-1) : lisible avec ap.opening_import, sans la
+ * liste des reprises GL. NULL quand aucune reprise n'existe ou que le module GL est inactif ; une autre erreur est remontée.
+ */
+export function useGlOpeningReference() {
+  const { data: tenantId, isPending } = useTenantId();
+  return useQuery({
+    queryKey: ["gl-opening-reference", tenantId],
+    enabled: !!tenantId && !isPending,
+    retry: false,
+    queryFn: async (): Promise<{ balanceDate: string; importId: string } | null> => {
+      let raw: { balance_date: string; import_id: string } | null;
+      try {
+        raw = isApiEnabled()
+          ? await apiGet<{ balance_date: string; import_id: string } | null>("/api/v1/gl/opening-reference")
+          : await (async () => {
+            const { data, error } = await sb.rpc("gl_opening_reference");
+            if (error) throw error;
+            return data as { balance_date: string; import_id: string } | null;
+          })();
+      } catch (e) {
+        // Société sans module GL : pas de reprise des soldes à suivre, ce n'est pas une erreur de lecture.
+        if (String((e as { message?: string })?.message ?? "").includes("module_inactive")) return null;
+        throw e;
+      }
+      return raw?.balance_date ? { balanceDate: raw.balance_date, importId: raw.import_id } : null;
+    },
   });
 }

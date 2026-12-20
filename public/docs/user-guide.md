@@ -207,10 +207,20 @@ Configuration du module : règles de relance, paramètres de dunning.
 
 ## 5. Comptes Fournisseurs (AP)
 
+Parcours actualisé le 5 décembre 2026. Vérifiez la société sélectionnée avant d'ouvrir un brouillon.
+
 ### 5.1 Dashboard (`/payables`)
 KPIs : Total Payable, Overdue, DPO, prévision de décaissement.
 
 ### 5.2 Transactions (`/payables/transactions`)
+
+**Créer sans ressaisie** : sélectionnez le fournisseur, puis sa commande. Une facture encore vide reprend automatiquement les libellés, quantités reçues non facturées, prix et références de ligne de commande. Les lignes déjà modifiées sont conservées ; **Reprendre les lignes reçues non facturées** permet une reprise volontaire. Une commande entièrement facturée ne fournit plus de quantité à reprendre.
+
+L'échéance suit la **date de facture + le délai de paiement du fournisseur**, en jours calendaires. Un délai de 0 signifie comptant ; sans délai renseigné, 30 jours sont proposés. Une échéance personnalisée est conservée lorsque la date de facture change ; **Reprendre le délai fournisseur** réactive le calcul. Un brouillon existant conserve d'abord son échéance enregistrée.
+
+Sans commande, choisissez un article et acceptez le tarif fournisseur proposé lorsqu'un tarif applicable existe. Vérifiez la référence de la facture du fournisseur, la TVA et le TTC de contrôle sur la pièce reçue, puis suivez le circuit de soumission et d'approbation de la société.
+
+En cas d'erreur de lecture des fournisseurs ou lignes de commande, utilisez **Réessayer**. Fermez ou terminez le brouillon avant de changer de société : le formulaire se réinitialise au changement de société.
 
 | Type | Valeurs possibles |
 |------|------------------|
@@ -233,7 +243,10 @@ Analytique AP : aging fournisseurs, performance de paiement, tendances.
 Workflows d'approbation multi-niveaux, règles de validation.
 
 ### 5.6 Settings (`/payables/settings`)
-Conditions de paiement, configuration fiscale.
+
+Le **Délai de paiement (jours)** se règle dans la fiche fournisseur (`/suppliers`). Les paramètres AP portent notamment la numérotation, les modes de paiement et les retenues. Les contrôles de commande et de rapprochement se règlent dans les paramètres Achats. Les automatismes de reprise conservent ces règles.
+
+Pour vérifier sans écriture, ouvrez une nouvelle facture, contrôlez l'échéance héritée et sa dérogation, puis choisissez une commande ayant des quantités reçues restant à facturer. Comparez les quantités et prix repris. Fermez sans enregistrer. Utilisez une société de test pour une recette incluant soumission, approbation ou paiement.
 
 ---
 
@@ -285,44 +298,59 @@ Paramètres de trésorerie, connectivité bancaire.
 
 ## 8. Immobilisations
 
+Parcours actualisé le 5 décembre 2026, après livraison V200–V203 sur site et Supabase.
+
 ### 8.1 Dashboard (`/assets`)
-KPIs : Valeur Nette Comptable totale, charge d'amortissement, nombre d'actifs. Répartition par catégorie, évolution mensuelle, alertes proactives.
+Valeur nette comptable, dotations et nombre de biens d'après les données de la société. Les biens entièrement amortis conservés restent dans le registre ; les biens cédés sont exclus des valeurs courantes. Une valeur historique inconnue reste indisponible.
 
 ### 8.2 Transactions (`/assets/transactions`)
-Registre des acquisitions, cessions et réévaluations. Workflow de validation. Journal des écritures GL automatiques.
+Consultez les acquisitions, dotations et cessions avec le statut réel de leur pièce comptable. Une fiche directe sans pièce source reste « Inscrite au registre ». Choisissez le mois pour **Calculer les amortissements** ; la contrepassation du dernier calcul exige un motif. Le passage au Grand livre suit le paramétrage de la société.
 
-### 8.3 Master Data (`/assets/master-data`)
-Registre complet des actifs avec panneau de détail latéral. Contrats de leasing, garanties, planning de maintenance.
+### 8.3 Registre et création (`/assets/master-data`)
+
+**Depuis une facture fournisseur** : sélectionnez une ligne approuvée et comptabilisée sur un compte d'immobilisation de la société. Libellé, coût figé dans la devise de la société et date d'acquisition sont repris. Une catégorie unique compatible est proposée ; elle fournit méthode et durée. Vérifiez la mise en service. Les accès Immobilisations et Fournisseurs sont nécessaires ; aucune seconde écriture d'achat n'est créée.
+
+Une ligne crée un bien regroupé, même si elle porte plusieurs unités. Les sources déjà reprises, contrepassées ou dont le coût n'est pas réutilisable de façon fiable ne sont pas proposées. Une annulation motivée est possible avant toute dotation ou usage dépendant ; la trace est conservée.
+
+**Sans facture source** : utilisez le formulaire direct pour un bien hors QERP ou une reprise. Laissez le code vide pour l'attribution automatique. Un cumul d'amortissements repris positif exige sa date d'arrêté.
+
+**Localisation** : choisissez un emplacement existant ou un entrepôt de la société. « Autre localisation » permet un nouveau libellé réutilisable. Le filtre s'applique aussi à l'export. Un équipement suivi dans le matériel se déplace depuis Stocks ; une fiche cédée ne se relocalise pas.
 
 | Champ | Description |
 |-------|-------------|
-| Code | Identifiant unique (FA-001) |
-| Catégorie | IT Equipment, Vehicles, Furniture, Building Equipment |
-| Méthode | Linear ou Declining Balance |
+| Code | Attribué automatiquement, par exemple IMM-000001 ; référence historique conservable en reprise directe |
+| Catégorie | Référentiel propre à la société : comptes, méthode et durée proposés |
+| Méthode | Linéaire ou dégressive selon le paramétrage de la société |
 | VNC | Valeur Nette Comptable = Coût − Amortissement cumulé |
-| Statut | Active, Fully Depreciated, Disposed, Under Maintenance |
+| Statut | Actif, entièrement amorti ou cédé |
 
 ### 8.4 Reporting (`/assets/reporting`)
-Tableau d'amortissement complet. Reporting par catégorie, localisation et département.
+Ouvrez une fiche pour consulter dotation, cumul et VNC par **mois** ou par **année civile**. Les lignes enregistrées et prévues restent distinctes. La synthèse annuelle regroupe l'affichage ; la comptabilisation reste mensuelle. Consulter le plan ne crée aucune écriture. Les exports reprennent la période et les données affichées ; les périodes historiques manquantes ne sont pas inventées.
 
 **Calcul d'amortissement** :
-- **Méthode linéaire** : `Dotation = (Coût − Valeur résiduelle) / Durée d'utilité`
-- **Méthode dégressive** : `Dotation = VNC × Taux dégressif (%)` — Plancher : VNC ≥ Valeur résiduelle
+
+- **Linéaire** : `Dotation mensuelle = (Coût − Valeur résiduelle) / Durée en mois`, avant prorata et arrondi.
+- **Dégressif** : durée et coefficients configurés par la société, bascule en linéaire et plafonnement au reste amortissable.
+
+La VNC enregistrée baisse avec les dotations comptabilisées, dans la limite de la valeur résiduelle ; les périodes prévues restent une projection. Les amortissements fiscaux ou dérogatoires et une nouvelle fréquence annuelle de comptabilisation restent hors de ce lot.
 
 ### 8.5 Control (`/assets/control`)
-Alertes fin de vie, maintenance et garantie. Vérifications d'intégrité. Rapprochement avec le GL.
+Alertes de fin de vie, maintenance et garantie d'après les dates renseignées ; contrôles de VNC, cumul et cessions. Relancez une lecture en erreur avant de conclure à l'absence d'anomalie.
 
 ### 8.6 Settings (`/assets/settings`)
-Méthodes d'amortissement, catégories d'actifs, mapping comptes GL, cycles de maintenance.
+Catégories et comptes d'immobilisation, d'amortissement et de dotation ; durée, méthode, coefficients dégressifs et prorata du premier mois. Les comptes sélectionnables sont actifs et imputables : **2x hors 28/29**, **28x** et **68x**. Les comptes de regroupement et inactifs restent visibles mais désactivés. Si une famille manque, complétez le plan comptable existant, notamment par import ; aucun compte métier n'est créé arbitrairement.
+
+Pour vérifier sans écriture, ouvrez une catégorie, contrôlez ses comptes, puis retrouvez la localisation d'une fiche existante et comparez ses vues mensuelle et annuelle. Une création, un calcul ou une cession à confirmer se teste dans une société de test.
 
 ### Intégration GL
 
-| Événement | Débit | Crédit |
-|-----------|-------|--------|
-| Acquisition | Compte d'immobilisation | Banque / Fournisseur |
-| Amortissement | Dotation aux amortissements | Amortissements cumulés |
-| Cession | Amort. cumulés + Banque | Immobilisation ± Plus-value |
-| Réévaluation | Compte d'immobilisation | Réserve de réévaluation |
+| Événement | Traitement | Vérification |
+|-----------|------------|--------------|
+| Acquisition depuis facture | Écriture d'achat déjà portée par la facture | Aucun doublon lors de la création de la fiche |
+| Amortissement | Débit Dotation, crédit Amortissements cumulés | Mois, montant et comptes de la catégorie |
+| Cession | Pièces de sortie et de vente selon les comptes configurés | Statuts et liens consultables dans Transactions |
+
+Une inscription directe au registre ne suffit pas à prouver la comptabilisation d'une acquisition ; vérifiez la pièce source. Les comptes et règles doivent être adaptés et validés pour la société.
 
 ---
 
@@ -622,7 +650,7 @@ Cliquez sur n'importe quelle ligne dans un tableau. Un panneau latéral s'ouvrir
 Le score est calculé automatiquement entre 0 et 100 en pondérant : la liquidité disponible, le vieillissement des créances, les indicateurs de conformité et la tendance des flux de trésorerie.
 
 ### Comment lancer le calcul d'amortissement ?
-Dans Immobilisations > Transactions, cliquez sur **Run Depreciation**. Le système calculera les dotations pour la période courante et générera les écritures GL correspondantes.
+Dans Immobilisations → Transactions, choisissez le mois puis **Calculer les amortissements**, selon vos droits. Vérifiez les paramètres de la société avant de confirmer. Pour consulter sans comptabiliser, ouvrez le plan individuel d'une fiche ; sa vue annuelle reste une synthèse du suivi mensuel.
 
 ### Comment activer un nouveau module ?
 Accédez à `/admin/modules`, sélectionnez le tenant, puis cliquez sur **Activate** pour le module souhaité. Le système vérifie automatiquement la licence et les dépendances.

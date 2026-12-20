@@ -1,5 +1,6 @@
 import { ChevronRight } from "lucide-react";
 import { Link } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 
 interface BreadcrumbItem {
   label: string;
@@ -7,8 +8,9 @@ interface BreadcrumbItem {
 }
 
 export function Breadcrumb({ items }: { items: BreadcrumbItem[] }) {
+  const { t } = useTranslation();
   return (
-    <nav aria-label="Fil d’Ariane" className="flex min-w-0 flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+    <nav aria-label={t("breadcrumb")} className="flex min-w-0 flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
       {items.map((item, i) => (
         <span key={i} className="inline-flex min-w-0 max-w-full items-center gap-1.5">
           {i > 0 && <ChevronRight aria-hidden="true" className="size-3 shrink-0" />}

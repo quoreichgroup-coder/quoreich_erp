@@ -15,6 +15,9 @@ import { ExportButtons } from "@/components/ExportButtons";
 import { readTableFile, TABLE_FILE_ACCEPT } from "@/lib/table-file";
 import { cn } from "@/lib/utils";
 import { IMPORT_FIELDS, STANDARD_COLUMNS, detectMapping, mapRows, missingRequired, type Mapping } from "@/lib/chart-import";
+import { tr } from "@/i18n";
+import { formatDateTime } from "@/lib/locale-format";
+import { lazyValue } from "@/i18n/lazy-value";
 import {
   useCancelImport, useImportProfiles, useImportRows, useImportRuns, useImportSettings, usePrepareImport, useSaveImportSettings,
   useUpdateImportRow, useUpdateImportRows, useValidateImport, type ImportRun, type ImportRunRow,
@@ -25,10 +28,10 @@ import {
  * (contrôle ligne à ligne par la base) → corrections → validation par une personne habilitée (une
  * autre que l'auteur si la société l'exige), tout ou rien.
  */
-const STATUS: Record<string, [string, string]> = { ok: ["success", "Conforme"], warning: ["warning", "À vérifier"], error: ["error", "Erreur"] };
-const ACTION: Record<string, string> = { create: "Créer", update: "Mettre à jour", skip: "Ignorer" };
-const RUN_STATUS: Record<string, [string, string]> = { prepared: ["warning", "Préparé"], validated: ["success", "Validé"], cancelled: ["neutral", "Annulé"] };
-const TYPES: [string, string][] = [["asset", "Actif"], ["liability", "Passif"], ["equity", "Capitaux propres"], ["revenue", "Produits"], ["expense", "Charges"]];
+const STATUS: Record<string, [string, string]> = lazyValue(() => ({ ok: ["success", tr("gl:chart_import.conforme")], warning: ["warning", tr("gl:chart_import.a_verifier")], error: ["error", tr("gl:chart_import.erreur")] }));
+const ACTION: Record<string, string> = lazyValue(() => ({ create: tr("gl:chart_import.creer"), update: tr("gl:chart_import.mettre_a_jour"), skip: tr("gl:chart_import.ignorer") }));
+const RUN_STATUS: Record<string, [string, string]> = lazyValue(() => ({ prepared: ["warning", tr("gl:chart_import.prepare")], validated: ["success", tr("gl:chart_import.valide")], cancelled: ["neutral", tr("gl:chart_import.annule")] }));
+const TYPES: [string, string][] = lazyValue(() => ([["asset", tr("gl:chart_import.actif")], ["liability", tr("gl:chart_import.passif")], ["equity", tr("gl:chart_import.capitaux_propres")], ["revenue", tr("gl:chart_import.produits")], ["expense", tr("gl:chart_import.charges")]]));
 const typeLabel = (t: string | null) => TYPES.find(([v]) => v === t)?.[1] ?? "—";
 
 export function ChartImport() {
@@ -42,24 +45,24 @@ export function ChartImport() {
   const run = runs.find((r) => r.id === selected) ?? null;
 
   if (!canImport && !canValidate) {
-    return <p className="text-xs text-muted-foreground">Accès réservé : droit « Préparer un import de plan comptable » ou « Valider un import de plan comptable préparé ».</p>;
+    return <p className="text-xs text-muted-foreground">{tr("gl:chart_import.acces_reserve_droit_preparer_un_import_de")}</p>;
   }
   return (
     <div className="space-y-3">
       <ImportSettingsCard canEdit={canAdmin} />
       {canImport && <NewImport onPrepared={(id) => setSelected(id)} />}
-      <section aria-label="Imports du plan comptable" className="card-elevated overflow-x-auto">
-        <Table aria-label="Chart Import" className="w-full text-xs" data-testid="import-runs">
+      <section aria-label={tr("gl:chart_import.imports_du_plan_comptable")} className="card-elevated overflow-x-auto">
+        <Table aria-label={tr("gl:chart_import.chart_import")} className="w-full text-xs" data-testid="import-runs">
           <thead><tr className="bg-muted/30 text-muted-foreground">
-            <th className="text-left p-2">Date</th><th className="text-left">Fichier</th><th className="text-left">État</th><th className="text-left">Bilan</th>
+            <th className="text-left p-2">{tr("gl:chart_import.date")}</th><th className="text-left">{tr("gl:chart_import.fichier")}</th><th className="text-left">{tr("gl:chart_import.etat")}</th><th className="text-left">{tr("gl:chart_import.bilan")}</th>
           </tr></thead>
           <tbody>
             {isLoading && <tr><td colSpan={4} className="p-4 text-center"><Loader2 className="w-4 h-4 animate-spin inline" /></td></tr>}
-            {!isLoading && runs.length === 0 && <tr><td colSpan={4} className="p-4 text-center text-muted-foreground">Aucun import</td></tr>}
+            {!isLoading && runs.length === 0 && <tr><td colSpan={4} className="p-4 text-center text-muted-foreground">{tr("gl:chart_import.aucun_import")}</td></tr>}
             {runs.map((r) => (
               <tr key={r.id} data-testid="import-run-row" onClick={() => setSelected(r.id)}
                 className={cn("border-t border-border/50 cursor-pointer hover:bg-muted/30", r.id === selected && "bg-primary/5")}>
-                <td className="p-2">{new Date(r.created_at).toLocaleString("fr-FR")}</td><td><Button type="button" variant="link" className="h-auto min-h-11 max-w-full justify-start whitespace-normal p-0 text-left md:min-h-0 md:whitespace-nowrap" onClick={(event) => { event.stopPropagation(); setSelected(r.id); }}>{r.file_name}</Button></td>
+                <td className="p-2">{formatDateTime(r.created_at)}</td><td><Button type="button" variant="link" className="h-auto min-h-11 max-w-full justify-start whitespace-normal p-0 text-left md:min-h-0 md:whitespace-nowrap" onClick={(event) => { event.stopPropagation(); setSelected(r.id); }}>{r.file_name}</Button></td>
                 <td><StatusBadge status={RUN_STATUS[r.status][0]} label={RUN_STATUS[r.status][1]} /></td>
                 <td>{summaryText(r)}</td>
               </tr>
@@ -74,8 +77,8 @@ export function ChartImport() {
 
 const summaryText = (r: ImportRun) => {
   const s = r.summary ?? {};
-  if (r.status === "validated") return `${s.crees ?? 0} créé(s), ${s.mis_a_jour ?? 0} mis à jour, ${s.rattaches ?? 0} rattaché(s), ${s.roles_rattaches ?? 0} rôle(s) comptable(s) rattaché(s)`;
-  return `${s.lignes ?? 0} ligne(s) · ${s.erreurs ?? 0} erreur(s) · ${s.avertissements ?? 0} à vérifier`;
+  if (r.status === "validated") return tr("gl:chart_import.v0_cree_s_v1_mis_a_jour", { v0: s.crees ?? 0, v1: s.mis_a_jour ?? 0, v2: s.rattaches ?? 0, v3: s.roles_rattaches ?? 0 });
+  return tr("gl:chart_import.v0_ligne_s_v1_erreur_s_v2", { v0: s.lignes ?? 0, v1: s.erreurs ?? 0, v2: s.avertissements ?? 0 });
 };
 
 function ImportSettingsCard({ canEdit }: { canEdit: boolean }) {
@@ -83,13 +86,13 @@ function ImportSettingsCard({ canEdit }: { canEdit: boolean }) {
   const save = useSaveImportSettings();
   if (!data) return null;
   return (
-    <section aria-label="Paramètres d'import" className="bg-card border border-border rounded-lg p-3 flex flex-wrap gap-6 text-xs">
-      <label className="flex items-center gap-2"><Switch aria-label="Validation par une autre personne" checked={data.require_second_person} disabled={!canEdit || save.isPending}
-        onCheckedChange={(v) => save.mutate({ ...data, require_second_person: v })} />Validation par une autre personne que l'auteur</label>
-      <label className="flex items-center gap-2"><Switch aria-label="Mettre à jour les intitulés existants" checked={data.allow_label_updates} disabled={!canEdit || save.isPending}
-        onCheckedChange={(v) => save.mutate({ ...data, allow_label_updates: v })} />Mettre à jour l'intitulé des comptes existants</label>
-      <label className="flex items-center gap-2"><Switch aria-label="Rattacher les rôles comptables aux comptes importés" checked={data.remap_posting_roles} disabled={!canEdit || save.isPending}
-        onCheckedChange={(v) => save.mutate({ ...data, remap_posting_roles: v })} />Rattacher les rôles comptables aux comptes importés (411 → 411000)</label>
+    <section aria-label={tr("gl:chart_import.parametres_d_import")} className="bg-card border border-border rounded-lg p-3 flex flex-wrap gap-6 text-xs">
+      <label className="flex items-center gap-2"><Switch aria-label={tr("gl:chart_import.validation_par_une_autre_personne")} checked={data.require_second_person} disabled={!canEdit || save.isPending}
+        onCheckedChange={(v) => save.mutate({ ...data, require_second_person: v })} />{tr("gl:chart_import.validation_par_une_autre_personne_que_l")}</label>
+      <label className="flex items-center gap-2"><Switch aria-label={tr("gl:chart_import.mettre_a_jour_les_intitules_existants")} checked={data.allow_label_updates} disabled={!canEdit || save.isPending}
+        onCheckedChange={(v) => save.mutate({ ...data, allow_label_updates: v })} />{tr("gl:chart_import.mettre_a_jour_l_intitule_des_comptes")}</label>
+      <label className="flex items-center gap-2"><Switch aria-label={tr("gl:chart_import.rattacher_les_roles_comptables_aux_comptes_impor")} checked={data.remap_posting_roles} disabled={!canEdit || save.isPending}
+        onCheckedChange={(v) => save.mutate({ ...data, remap_posting_roles: v })} />{tr("gl:chart_import.rattacher_les_roles_comptables_aux_comptes_impor_2")}</label>
     </section>
   );
 }
@@ -120,6 +123,7 @@ function NewImport({ onPrepared }: { onPrepared: (id: string) => void }) {
       setFile(t);
     } catch (e) { toast.error((e as Error).message); }
   };
+  // Modèle d'import : en-têtes et exemples restent en français, quelle que soit la langue, pour être reconnus à la réimportation.
   const templateRows = [
     { code: "6056", intitule: "Achats de petit matériel", type: "Charges", parent: "", regroupement: "oui", sens: "Débit" },
     { code: "605610", intitule: "Petit matériel informatique", type: "", parent: "6056", regroupement: "non", sens: "" },
@@ -129,26 +133,26 @@ function NewImport({ onPrepared }: { onPrepared: (id: string) => void }) {
     { key: "parent", header: "Parent", width: 12 }, { key: "regroupement", header: "Regroupement", width: 14 }, { key: "sens", header: "Sens", width: 10 }];
 
   return (
-    <section aria-label="Nouvel import" className="card-elevated p-4 space-y-3">
+    <section aria-label={tr("gl:chart_import.nouvel_import")} className="card-elevated p-4 space-y-3">
       <div className="flex items-center justify-between gap-2 flex-wrap">
-        <h2 className="text-sm font-semibold">Nouvel import</h2>
-        <ExportButtons label="Télécharger le modèle" rows={templateRows} columns={templateColumns} filename="modele-import-plan-comptable" sheetName="Plan comptable" />
+        <h2 className="text-sm font-semibold">{tr("gl:chart_import.nouvel_import")}</h2>
+        <ExportButtons label={tr("gl:chart_import.telecharger_le_modele")} rows={templateRows} columns={templateColumns} filename="modele-import-plan-comptable" sheetName="Plan comptable" />
       </div>
-      <p className="text-[11px] text-muted-foreground">Un fichier Excel (.xlsx) ou CSV avec au moins les colonnes Code et Intitulé (Type, Parent, Regroupement et Sens sont facultatifs ; le type se déduit de la classe du compte). Le fichier « Exporter le plan » se réimporte tel quel ; les en-têtes usuels (Sage, SAP, anglais) sont reconnus.</p>
-      <div className="space-y-1"><Label className="text-xs" htmlFor="imp-file">Fichier Excel ou CSV</Label>
+      <p className="text-[11px] text-muted-foreground">{tr("gl:chart_import.un_fichier_excel_xlsx_ou_csv_avec")}</p>
+      <div className="space-y-1"><Label className="text-xs" htmlFor="imp-file">{tr("gl:chart_import.fichier_excel_ou_csv")}</Label>
         <Input id="imp-file" type="file" accept={TABLE_FILE_ACCEPT} className="h-8 text-xs w-72" onChange={(e) => { const f = e.target.files?.[0]; if (f) read(f); }} /></div>
       {file && (
         <>
-          <p className="text-xs text-muted-foreground" data-testid="import-file-summary">{file.name} · {rows.length} ligne(s) lue(s) · colonnes reconnues : {recognised.join(", ") || "aucune"}
-            {missing.length > 0 && <span className="text-destructive"> · à indiquer : {missing.join(", ")}</span>}
-            {" "}<Button variant="link" type="button" className="underline" onClick={() => setShowColumns(!showColumns)}>{showColumns ? "Masquer les colonnes" : "Modifier les colonnes"}</Button></p>
+          <p className="text-xs text-muted-foreground" data-testid="import-file-summary">{file.name} · {rows.length} {tr("gl:chart_import.ligne_s_lue_s_colonnes_reconnues")} {recognised.join(", ") || "aucune"}
+            {missing.length > 0 && <span className="text-destructive"> {tr("gl:chart_import.a_indiquer")} {missing.join(", ")}</span>}
+            {" "}<Button variant="link" type="button" className="underline" onClick={() => setShowColumns(!showColumns)}>{showColumns ? tr("gl:chart_import.masquer_les_colonnes") : tr("gl:chart_import.modifier_les_colonnes")}</Button></p>
           {showColumns && (
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
               {IMPORT_FIELDS.map((f) => (
-                <div key={f.key} className="space-y-1"><Label className="text-xs" htmlFor={`imp-col-${f.key}`}>Colonne « {f.label} »{f.required ? " *" : ""}</Label>
+                <div key={f.key} className="space-y-1"><Label className="text-xs" htmlFor={`imp-col-${f.key}`}>{tr("gl:chart_import.colonne")} {f.label} {tr("gl:chart_import.texte")}{f.required ? " *" : ""}</Label>
                   <select id={`imp-col-${f.key}`} className="w-full h-8 rounded-md border border-input bg-background px-2 text-xs" value={mapping[f.key] ?? ""}
                     onChange={(e) => setMapping({ ...mapping, [f.key]: e.target.value || undefined })}>
-                    <option value="">— aucune —</option>
+                    <option value="">{tr("gl:chart_import.aucune")}</option>
                     {file.headers.map((h) => <option key={h} value={h}>{h}</option>)}
                   </select></div>
               ))}
@@ -156,7 +160,7 @@ function NewImport({ onPrepared }: { onPrepared: (id: string) => void }) {
           )}
           <Button size="sm" className="h-8 text-xs" disabled={missing.length > 0 || rows.length === 0 || prepare.isPending}
             onClick={() => prepare.mutate({ profileId: null, fileName: file.name, rows }, { onSuccess: (id) => { setFile(null); onPrepared(String(id)); } })}>
-            Préparer l'import
+            {tr("gl:chart_import.preparer_l_import")}
           </Button>
         </>
       )}
@@ -188,59 +192,59 @@ function RunDetail({ run, canImport, canValidate }: { run: ImportRun; canImport:
     { onSuccess: () => setPicked(new Set()) });
 
   return (
-    <section aria-label="Détail de l'import" className="card-elevated p-4 space-y-3">
+    <section aria-label={tr("gl:chart_import.detail_de_l_import")} className="card-elevated p-4 space-y-3">
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div>
           <h2 className="text-sm font-semibold">{run.file_name}</h2>
-          <p className="text-xs text-muted-foreground" data-testid="import-run-summary">{summaryText(run)} · {run.summary.a_creer ?? 0} à créer, {run.summary.a_mettre_a_jour ?? 0} à mettre à jour, {run.summary.ignorees ?? 0} ignorée(s)</p>
-          {open && blockedByOwner && canValidate && <p className="text-[11px] text-muted-foreground">Vous avez préparé cet import : une autre personne doit le valider.</p>}
+          <p className="text-xs text-muted-foreground" data-testid="import-run-summary">{summaryText(run)} · {run.summary.a_creer ?? 0} {tr("gl:chart_import.a_creer")} {run.summary.a_mettre_a_jour ?? 0} {tr("gl:chart_import.a_mettre_a_jour")} {run.summary.ignorees ?? 0} {tr("gl:chart_import.ignoree_s")}</p>
+          {open && blockedByOwner && canValidate && <p className="text-[11px] text-muted-foreground">{tr("gl:chart_import.vous_avez_prepare_cet_import_une_autre")}</p>}
         </div>
         <div className="flex gap-2 flex-wrap">
-          <ExportButtons label="Rapport d'import" sheetName="Rapport" filename={`rapport-import-${run.file_name.replace(/\.[^.]+$/, "")}`}
+          <ExportButtons label={tr("gl:chart_import.rapport_d_import")} sheetName="Rapport" filename={`rapport-import-${run.file_name.replace(/\.[^.]+$/, "")}`}
             rows={rows.map((r) => ({ ligne: r.line_no, code: r.code ?? "", intitule: r.name ?? "", type: typeLabel(r.account_type), parent: r.parent_code ?? "",
               action: ACTION[r.action], etat: STATUS[r.status][1], messages: r.messages.join(" ; ") }))}
-            columns={[{ key: "ligne", header: "Ligne", width: 8 }, { key: "code", header: "Code", width: 14 }, { key: "intitule", header: "Intitulé", width: 40 }, { key: "type", header: "Type", width: 16 },
-              { key: "parent", header: "Parent", width: 12 }, { key: "action", header: "Action", width: 16 }, { key: "etat", header: "État", width: 12 }, { key: "messages", header: "Messages", width: 60 }]} />
+            columns={[{ key: "ligne", header: tr("gl:chart_import.ligne"), width: 8 }, { key: "code", header: tr("gl:chart_import.code"), width: 14 }, { key: "intitule", header: tr("gl:chart_import.intitule"), width: 40 }, { key: "type", header: tr("gl:chart_import.type"), width: 16 },
+              { key: "parent", header: tr("gl:chart_import.parent"), width: 12 }, { key: "action", header: tr("gl:chart_import.action"), width: 16 }, { key: "etat", header: tr("gl:chart_import.etat"), width: 12 }, { key: "messages", header: tr("gl:chart_import.messages"), width: 60 }]} />
           {open && (canImport || canValidate) && <Button size="sm" variant="outline" className="h-8 text-xs" disabled={cancel.isPending}
-            onClick={() => cancel.mutate({ runId: run.id, reason: "Annulé depuis l'écran" })}>Annuler l'import</Button>}
+            onClick={() => cancel.mutate({ runId: run.id, reason: tr("gl:chart_import.annule_depuis_l_ecran") })}>{tr("gl:chart_import.annuler_l_import")}</Button>}
           {open && canValidate && <Button size="sm" className="h-8 text-xs" disabled={errors > 0 || blockedByOwner || validate.isPending}
-            onClick={() => validate.mutate(run.id)}>Valider l'import</Button>}
+            onClick={() => validate.mutate(run.id)}>{tr("gl:chart_import.valider_l_import")}</Button>}
         </div>
       </div>
-      <div className="flex flex-wrap gap-1 text-xs" role="group" aria-label="Filtrer les lignes">
-        {([["all", "Toutes"], ["error", "Erreurs"], ["warning", "À vérifier"]] as const).map(([v, l]) => (
+      <div className="flex flex-wrap gap-1 text-xs" role="group" aria-label={tr("gl:chart_import.filtrer_les_lignes")}>
+        {([["all", tr("gl:chart_import.toutes")], ["error", tr("gl:chart_import.erreurs")], ["warning", tr("gl:chart_import.a_verifier")]] as const).map(([v, l]) => (
           <Button key={v} size="sm" variant={filter === v ? "default" : "outline"} className="h-7 text-[11px]" onClick={() => setFilter(v)}>{l}</Button>))}
       </div>
       {open && canImport && picked.size > 0 && (
-        <div className="flex flex-wrap items-center gap-2 rounded-md border border-border bg-muted/30 p-2 text-xs" role="group" aria-label="Correction groupée">
-          <span>{picked.size} ligne(s) sélectionnée(s)</span>
-          <select aria-label="Type à appliquer" className="h-8 rounded-md border border-input bg-background px-2 text-xs" value={bulkType} onChange={(e) => setBulkType(e.target.value)}>
-            <option value="">Choisir un type…</option>
+        <div className="flex flex-wrap items-center gap-2 rounded-md border border-border bg-muted/30 p-2 text-xs" role="group" aria-label={tr("gl:chart_import.correction_groupee")}>
+          <span>{picked.size} {tr("gl:chart_import.ligne_s_selectionnee_s")}</span>
+          <select aria-label={tr("gl:chart_import.type_a_appliquer")} className="h-8 rounded-md border border-input bg-background px-2 text-xs" value={bulkType} onChange={(e) => setBulkType(e.target.value)}>
+            <option value="">{tr("gl:chart_import.choisir_un_type")}</option>
             {TYPES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
           </select>
-          <Button size="sm" className="h-8 text-xs" disabled={!bulkType || bulk.isPending} onClick={() => applyBulk(false)}>Appliquer le type</Button>
-          <Button size="sm" variant="outline" className="h-8 text-xs" disabled={bulk.isPending} onClick={() => applyBulk(true)}>Ignorer la sélection</Button>
-          <Button size="sm" variant="ghost" className="h-8 text-xs" onClick={() => setPicked(new Set())}>Désélectionner</Button>
+          <Button size="sm" className="h-8 text-xs" disabled={!bulkType || bulk.isPending} onClick={() => applyBulk(false)}>{tr("gl:chart_import.appliquer_le_type")}</Button>
+          <Button size="sm" variant="outline" className="h-8 text-xs" disabled={bulk.isPending} onClick={() => applyBulk(true)}>{tr("gl:chart_import.ignorer_la_selection")}</Button>
+          <Button size="sm" variant="ghost" className="h-8 text-xs" onClick={() => setPicked(new Set())}>{tr("gl:chart_import.deselectionner")}</Button>
         </div>
       )}
       {isLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : (
         <div className="overflow-x-auto max-h-[28rem] overflow-y-auto rounded-md border border-border">
-          <Table aria-label="Nouvel import" className="w-full text-xs" data-testid="import-rows">
+          <Table aria-label={tr("gl:chart_import.nouvel_import")} className="w-full text-xs" data-testid="import-rows">
             <thead className="sticky top-0 bg-card"><tr className="text-muted-foreground border-b border-border">
-              {open && canImport && <th className="p-2 w-8"><Checkbox aria-label="Tout sélectionner" checked={allPicked} disabled={shownIds.length === 0}
+              {open && canImport && <th className="p-2 w-8"><Checkbox aria-label={tr("gl:chart_import.tout_selectionner")} checked={allPicked} disabled={shownIds.length === 0}
                 onCheckedChange={(v) => setPicked(v ? new Set([...picked, ...shownIds]) : new Set([...picked].filter((id) => !shownIds.includes(id))))} /></th>}
-              <th className="text-left p-2">Ligne</th><th className="text-left">Code</th><th className="text-left">Intitulé</th><th className="text-left">Type</th>
-              <th className="text-left">Parent</th><th className="text-left">Action</th><th className="text-left">État</th><th className="text-left">Messages</th><th />
+              <th className="text-left p-2">{tr("gl:chart_import.ligne")}</th><th className="text-left">{tr("gl:chart_import.code")}</th><th className="text-left">{tr("gl:chart_import.intitule")}</th><th className="text-left">{tr("gl:chart_import.type")}</th>
+              <th className="text-left">{tr("gl:chart_import.parent")}</th><th className="text-left">{tr("gl:chart_import.action")}</th><th className="text-left">{tr("gl:chart_import.etat")}</th><th className="text-left">{tr("gl:chart_import.messages")}</th><th />
             </tr></thead>
             <tbody>
               {shown.map((r) => (
                 <tr key={r.id} data-testid="import-row" className="border-b border-border/50 align-top">
-                  {open && canImport && <td className="p-2"><Checkbox aria-label={`Sélectionner la ligne ${r.line_no}`} checked={picked.has(r.id)} onCheckedChange={(v) => togglePick(r.id, v === true)} /></td>}
-                  <td className="p-2 tabular-nums">{r.line_no}</td><td className="font-mono">{r.code ?? "—"}</td><td>{r.name ?? "—"}{r.is_header ? " (regroupement)" : ""}</td>
+                  {open && canImport && <td className="p-2"><Checkbox aria-label={tr("gl:chart_import.selectionner_la_ligne_line_no", { line_no: r.line_no })} checked={picked.has(r.id)} onCheckedChange={(v) => togglePick(r.id, v === true)} /></td>}
+                  <td className="p-2 tabular-nums">{r.line_no}</td><td className="font-mono">{r.code ?? "—"}</td><td>{r.name ?? "—"}{r.is_header ? tr("gl:chart_import.regroupement") : ""}</td>
                   <td>{typeLabel(r.account_type)}</td><td className="font-mono">{r.parent_code ?? ""}</td><td>{ACTION[r.action]}</td>
                   <td><StatusBadge status={STATUS[r.status][0]} label={STATUS[r.status][1]} /></td>
                   <td className="text-muted-foreground">{r.messages.join(" ; ")}</td>
-                  <td className="pl-2 whitespace-nowrap">{open && canImport && <Button size="sm" variant="ghost" className="h-6 text-[10px]" onClick={() => setEdit(r)}>Corriger</Button>}</td>
+                  <td className="pl-2 whitespace-nowrap">{open && canImport && <Button size="sm" variant="ghost" className="h-6 text-[10px]" onClick={() => setEdit(r)}>{tr("gl:chart_import.corriger")}</Button>}</td>
                 </tr>
               ))}
             </tbody>
@@ -260,26 +264,26 @@ function EditRowDialog({ row, onClose }: { row: ImportRunRow; onClose: () => voi
     <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
-          <DialogTitle className="text-sm">Corriger la ligne {row.line_no}</DialogTitle>
-          <DialogDescription className="text-xs">{row.messages.join(" ; ") || "Ligne conforme."}</DialogDescription>
+          <DialogTitle className="text-sm">{tr("gl:chart_import.corriger_la_ligne")} {row.line_no}</DialogTitle>
+          <DialogDescription className="text-xs">{row.messages.join(" ; ") || tr("gl:chart_import.ligne_conforme")}</DialogDescription>
         </DialogHeader>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div className="space-y-1.5"><Label className="text-xs" htmlFor="imp-edit-code">Code</Label>
+          <div className="space-y-1.5"><Label className="text-xs" htmlFor="imp-edit-code">{tr("gl:chart_import.code")}</Label>
             <Input id="imp-edit-code" className="h-8 text-xs font-mono" value={f.code} onChange={(e) => setF({ ...f, code: e.target.value })} /></div>
-          <div className="col-span-1 sm:col-span-2 space-y-1.5"><Label className="text-xs" htmlFor="imp-edit-name">Intitulé</Label>
+          <div className="col-span-1 sm:col-span-2 space-y-1.5"><Label className="text-xs" htmlFor="imp-edit-name">{tr("gl:chart_import.intitule")}</Label>
             <Input id="imp-edit-name" className="h-8 text-xs" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></div>
-          <div className="space-y-1.5"><Label className="text-xs" htmlFor="imp-edit-type">Type</Label>
+          <div className="space-y-1.5"><Label className="text-xs" htmlFor="imp-edit-type">{tr("gl:chart_import.type")}</Label>
             <select id="imp-edit-type" className="w-full h-8 rounded-md border border-input bg-background px-2 text-xs" value={f.type} onChange={(e) => setF({ ...f, type: e.target.value })}>
-              <option value="">Déduit du référentiel</option>
+              <option value="">{tr("gl:chart_import.deduit_du_referentiel")}</option>
               {TYPES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
             </select></div>
-          <div className="space-y-1.5"><Label className="text-xs" htmlFor="imp-edit-parent">Parent</Label>
+          <div className="space-y-1.5"><Label className="text-xs" htmlFor="imp-edit-parent">{tr("gl:chart_import.parent")}</Label>
             <Input id="imp-edit-parent" className="h-8 text-xs font-mono" value={f.parent} onChange={(e) => setF({ ...f, parent: e.target.value })} /></div>
-          <label className="flex items-end gap-2 text-xs pb-1.5"><Switch aria-label="Compte de regroupement" checked={f.header} onCheckedChange={(v) => setF({ ...f, header: v })} />Regroupement</label>
+          <label className="flex items-end gap-2 text-xs pb-1.5"><Switch aria-label={tr("gl:chart_import.compte_de_regroupement")} checked={f.header} onCheckedChange={(v) => setF({ ...f, header: v })} />{tr("gl:chart_import.regroupement_2")}</label>
         </div>
         <DialogFooter>
-          <Button variant="outline" size="sm" disabled={update.isPending} onClick={() => submit(true)}>Ignorer la ligne</Button>
-          <Button size="sm" disabled={update.isPending} onClick={() => submit(false)}>Enregistrer et recontrôler</Button>
+          <Button variant="outline" size="sm" disabled={update.isPending} onClick={() => submit(true)}>{tr("gl:chart_import.ignorer_la_ligne")}</Button>
+          <Button size="sm" disabled={update.isPending} onClick={() => submit(false)}>{tr("gl:chart_import.enregistrer_et_recontroler")}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
