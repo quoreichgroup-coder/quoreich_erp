@@ -79,7 +79,9 @@ Suivez cet ordre.
 0. **Créer la société et activer les modules** — l'assistant de création (nom, raison sociale, adresse, langue, formats,
    fuseau horaire) se termine par « Terminer la configuration ». Une société neuve n'a aucun module actif : l'administrateur
    active *Grand livre* dans *Administration → Modules* (`/admin/modules`). Activez aussi *Trésorerie* et *Gestion des
-   stocks*, même si vous ne les utilisez pas : la clôture d'une période les exige aujourd'hui (voir § 7).
+   stocks*, même si vous ne les utilisez pas : la clôture d'une période les exige aujourd'hui (voir § 7). Activez aussi
+   *Centre de rapports* : les états SYSCOHADA (bilan, compte de résultat, tableau des flux) et les notes annexes en
+   dépendent.
    Le comptable rejoint la société par un code d'invitation (*Paramètres → Rôles et autorisations → Invitations*).
 1. **Référentiel et plan comptable** — *Plans et référentiels → Référentiels*.
    - Le plan de départ s'applique dans *Paramètres → Comptabilisation*, cadre « Référentiel comptable » : choisissez SYSCOHADA révisé, puis appliquez. L'opération est réservée à l'administrateur. Elle ne remplace jamais un compte déjà paramétré.

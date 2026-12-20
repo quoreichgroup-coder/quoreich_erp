@@ -1,5 +1,8 @@
-import { test, expect, type Browser, type BrowserContext, type Locator, type Page } from "@playwright/test";
+import { test, expect as attendre, type Browser, type BrowserContext, type Locator, type Page } from "@playwright/test";
 import { champ, ligne } from "../parcours/champs";
+
+// Poste de travail chargé (plusieurs piles Docker) : 15 s par vérification au lieu des 5 s par défaut.
+const expect = attendre.configure({ timeout: 15_000 });
 
 /*
  * TUTORIEL DU GRAND LIVRE (WP30), sur site : front → API Java → PostgreSQL local, aucune requête vers Supabase.
@@ -95,7 +98,7 @@ test("1. l'administrateur crée la société et active le grand livre", async ({
   await expect(p.getByText("Étape 4 sur 4")).toBeVisible();
   await p.getByRole("button", { name: "Terminer la configuration" }).click();
   await p.waitForURL((u) => !u.pathname.startsWith("/onboarding"), { timeout: 60_000 });
-  for (const m of ["Grand livre", "Comptes clients", "Comptes fournisseurs", "Trésorerie", "Gestion des stocks"]) await activerModule(p, m);
+  for (const m of ["Grand livre", "Comptes clients", "Comptes fournisseurs", "Trésorerie", "Gestion des stocks", "Centre de rapports"]) await activerModule(p, m);
   await info.attach("étape 1 — modules", { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
   expect(incidents).toEqual([]);
 });
@@ -295,7 +298,7 @@ test("6. TVA : facture client, facture fournisseur approuvée, déclaration de m
   d = c.getByRole("dialog");
   await d.getByLabel("Nom du fournisseur *").fill(FOURNISSEUR);
   await d.getByRole("button", { name: "Créer" }).click();
-  await expect(d).toBeHidden();
+  await expect(d).toBeHidden({ timeout: 60_000 });
 
   // Facture client du 15/03/2025 : 1 000 000 HT + 180 000 TVA, émise à la création.
   await c.goto("/receivables/transactions");
@@ -307,7 +310,7 @@ test("6. TVA : facture client, facture fournisseur approuvée, déclaration de m
   await ligneTva(d, "Prestation de conseil", "1000000");
   await expect(d).toContainText("1 180 000");
   await d.getByRole("button", { name: "Créer" }).click();
-  await expect(d).toBeHidden();
+  await expect(d).toBeHidden({ timeout: 60_000 });
   await expect(ligne(c, CLIENT)).toContainText("1 180 000");
 
   // Facture fournisseur du 10/04/2025 : 400 000 HT + 72 000 TVA ; saisie et soumise par le comptable,
@@ -321,7 +324,7 @@ test("6. TVA : facture client, facture fournisseur approuvée, déclaration de m
   await champ(d, "Échéance").fill("2025-05-10");
   await ligneTva(d, "Fournitures de bureau", "400000");
   await d.getByRole("button", { name: "Créer" }).click();
-  await expect(d).toBeHidden();
+  await expect(d).toBeHidden({ timeout: 60_000 });
   const ff = ligne(c, FACTURE_FOURNISSEUR);
   await expect(ff).toContainText("Brouillon");
   await ff.getByRole("button", { name: "Soumettre" }).click();
@@ -545,5 +548,48 @@ test("10. clôture de l'exercice 2025, exercice 2026 et état des à-nouveaux", 
   expect(anouveaux.reduce((t, r) => t + Number(r.debit), 0)).toBe(7_403_000);
   expect(anouveaux.reduce((t, r) => t + Number(r.credit), 0)).toBe(7_403_000);
   await info.attach("étape 10 — exercice 2026 et à-nouveaux", { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
+  expect(incidents).toEqual([]);
+});
+
+/** Montant affiché d'une rubrique d'état (3e colonne), repérée par son code exact. */
+async function rubrique(p: Page, code: string): Promise<string> {
+  const ligneEtat = p.getByTestId("statement-line").filter({ has: p.locator("td:first-child", { hasText: new RegExp(`^${code}$`) }) });
+  await expect(ligneEtat).toHaveCount(1);
+  return (await ligneEtat.locator("td").nth(2).innerText()).replace(/\s/g, " ");
+}
+
+test("11. états financiers SYSCOHADA de 2025 : compte de résultat, bilan, tableau des flux", async () => {
+  const info = test.info();
+  const p = admin.page;
+  await p.goto("/journal/reporting");
+  await p.getByRole("tab", { name: /États SYSCOHADA/ }).click();
+
+  // Compte de résultat 2025 : chiffre d'affaires 3 000 000 (701), résultat net 2 295 000 — la clôture de l'exercice
+  // (écriture de résultat) n'efface pas le compte de résultat de l'exercice clos.
+  await p.locator("#fs-layout").selectOption("CR_SYSCOHADA");
+  await p.locator("#fs-from").fill("2025-01-01");
+  await p.locator("#fs-to").fill("2025-12-31");
+  await expect.poll(() => rubrique(p, "XB")).toContain("3 000 000");
+  expect(await rubrique(p, "XI")).toContain("2 295 000");
+  await info.attach("étape 11 — compte de résultat 2025", { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
+
+  // Bilan au 31/12/2025 : trésorerie 5 903 000 + 1 500 000 ; capital 5 000 000, résultat 2 295 000, TVA due 108 000.
+  await p.locator("#fs-layout").selectOption("BILAN_SYSCOHADA");
+  await p.locator("#fs-to").fill("2025-12-31");
+  await expect.poll(() => rubrique(p, "BT")).toContain("7 403 000");
+  expect(await rubrique(p, "BZ")).toContain("7 403 000");
+  expect(await rubrique(p, "CJ")).toContain("2 295 000");
+  expect(await rubrique(p, "DZ")).toContain("7 403 000");
+  await info.attach("étape 11 — bilan au 31/12/2025", { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
+
+  // Tableau des flux 2025 : trésorerie 6 500 000 au début, 7 403 000 à la fin, égale à celle du bilan ; contrôles nuls.
+  await p.locator("#fs-layout").selectOption("TFT_SYSCOHADA");
+  await p.locator("#fs-from").fill("2025-01-01");
+  await p.locator("#fs-to").fill("2025-12-31");
+  await expect.poll(() => rubrique(p, "ZA")).toContain("6 500 000");
+  expect(await rubrique(p, "ZH")).toContain("7 403 000");
+  expect(await rubrique(p, "ZK")).toContain("7 403 000");
+  await info.attach("étape 11 — tableau des flux 2025", { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
+  await expect(p.getByTestId("cash-flow-balanced")).toBeVisible();
   expect(incidents).toEqual([]);
 });

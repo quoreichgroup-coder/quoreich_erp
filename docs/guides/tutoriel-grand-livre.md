@@ -47,7 +47,7 @@ frais de tenue de compte − 5 000 (compte 631, créé à l'étape 4), solde fin
 
 | Étape | Qui | Écran | Ce qui se passe | Résultat attendu |
 |---|---|---|---|---|
-| 1 | Administrateur | `/login`, `/onboarding`, assistant de création, `/admin/modules` | Inscription, création de la société (4 étapes), activation de Grand livre, Comptes clients, Comptes fournisseurs, Trésorerie, Gestion des stocks | Les modules sont actifs |
+| 1 | Administrateur | `/login`, `/onboarding`, assistant de création, `/admin/modules` | Inscription, création de la société (4 étapes), activation de Grand livre, Comptes clients, Comptes fournisseurs, Trésorerie, Gestion des stocks, Centre de rapports | Les modules sont actifs |
 | 2 | Administrateur, puis comptable | `/settings?tab=roles` → Invitations ; `/onboarding` → « Rejoindre une entreprise » | Code d'invitation au rôle « Comptable » | Le comptable entre dans la société |
 | 3 | Administrateur | Paramètres du grand livre → Comptabilisation, puis Calendrier fiscal | Référentiel SYSCOHADA appliqué ; exercice 2025 créé et ouvert | Douze périodes ouvertes |
 | 4 | Comptable, puis administrateur | Données de base → « Ajouter un compte » ; Paramètres → Reprise des soldes | Comptes 101, 6222 et 631 créés ; reprise préparée par le comptable, validée par l'administrateur | Écriture `AN-20241231` comptabilisée ; avertissement « le 401 repris ne concorde pas avec les dettes fournisseurs reprises (écart 1 500 000) » |
@@ -57,6 +57,7 @@ frais de tenue de compte − 5 000 (compte 631, créé à l'étape 4), solde fin
 | 8 | Administrateur | Trésorerie → Données de base ; Comptes clients → « Encaissement client » ; Comptes fournisseurs → « Règlement fournisseur » ; Trésorerie → Contrôle | Compte bancaire créé ; facture client encaissée, facture fournisseur réglée ; relevé de mai importé : deux lignes rapprochées seules par la référence, frais comptabilisés sur 631 depuis la ligne ; état de rapprochement calculé et validé | Solde du compte bancaire 5 903 000 = solde du relevé |
 | 9 | Administrateur | Contrôle → Anomalies ; Calendrier fiscal ; Contrôle → Clôture | Trois anomalies « saisie et comptabilisée par la même personne » examinées ; chaque mois : « Clôturer la période » ; si le cockpit relève un écart non bloquant (janvier : 401 repris sans dettes détaillées ; janvier à avril : le compte bancaire n'existe qu'à partir du 30/04), le grand livre est refusé (QG046), l'écart est justifié dans Contrôle → Clôture puis le grand livre est clôturé | Douze périodes clôturées ; preuves de clôture enregistrées (justification de janvier à avril) |
 | 10 | Administrateur | Calendrier fiscal | Aperçu de clôture, clôture de 2025, création et ouverture de 2026, état des à-nouveaux | Résultat 2 295 000 (bénéfice : 2 000 000 + 1 000 000 − 300 000 − 400 000 − 5 000) ; à-nouveaux conformes au tableau ci-dessous |
+| 11 | Administrateur | Grand livre → Rapports → « États SYSCOHADA (rubriques) » | Compte de résultat 2025, bilan au 31/12/2025, tableau des flux de trésorerie 2025 | Chiffre d'affaires (XB) 3 000 000, résultat net (XI) 2 295 000 ; trésorerie-actif (BT) et total actif (BZ) 7 403 000, résultat (CJ) 2 295 000, total passif (DZ) 7 403 000 ; trésorerie au début (ZA) 6 500 000, à la fin (ZH) 7 403 000 = trésorerie au bilan (ZK), contrôles nuls |
 
 À-nouveaux attendus au 01/01/2026 (vérifiés par le parcours sur la réponse que reçoit l'écran) :
 
@@ -101,9 +102,10 @@ docker compose -p qerp-tuto -f infra/compose.dev.yml -f tests/e2e/tutoriel/compo
 | A1 | « Clôturer la période » exige que les modules **Trésorerie** et **Gestion des stocks** soient actifs (`module_inactive`), alors que les périodes Immobilisations et Paie se clôturent sans leur module. | Une société sans ces deux modules ne peut clôturer ni un mois ni l'exercice. | **Décision du propriétaire (20/12/2026) : activer les deux modules**, sans modifier le code. Le tutoriel et le guide l'indiquent comme prérequis. |
 | A2 | Après l'inscription sur site, l'écran affiche « Vérifiez votre email » alors que le compte est déjà utilisable. | Message trompeur, sans blocage. | À corriger avec l'identité sur site. |
 | A3 | Le calendrier fiscal (clôtures, aperçu, à-nouveaux) n'est pas traduit en anglais. | Libellés en français dans l'interface anglaise. | Déjà noté dans le guide anglais. |
+| A4 | Sans le module **Centre de rapports**, l'onglet « États SYSCOHADA (rubriques) » affiche « Modèle d'état inconnu : CR_SYSCOHADA » : les modèles d'état sont masqués par la règle d'accès du module (`company_module_read`), et le message laisse croire à un modèle absent. | Message trompeur ; les états et notes annexes sont indisponibles. | Même règle que A1 : activer le module (fait dans le tutoriel). À décider par le propriétaire : un message qui nomme le module à activer. |
 
 ## 5. Ce que le tutoriel ne couvre pas encore
 
-- Correspondances de plans, stocks, paie, lots de passage au grand livre et états financiers : chacun a ses tests
+- Correspondances de plans, stocks, paie et lots de passage au grand livre : chacun a ses tests
   d'intégration et ses parcours de module, mais n'est pas encore enchaîné dans ce cas.
 - Le mode nuage (Supabase) : **non vérifié**, en attente d'un déploiement que seul le propriétaire peut autoriser.

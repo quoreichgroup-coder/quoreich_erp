@@ -79,7 +79,8 @@ Follow this order.
 0. **Create the company and activate the modules** — the creation wizard (name, legal name, address, language, formats,
    time zone) ends with « Terminer la configuration ». A new company has no active module: the administrator activates
    *General Ledger* in *Administration → Modules* (`/admin/modules`). Also activate *Treasury* and *Inventory Management*,
-   even if you do not use them: closing a period requires them today (see § 7).
+   even if you do not use them: closing a period requires them today (see § 7). Also activate *Reporting Centre*: the
+   SYSCOHADA statements (balance sheet, income statement, cash-flow statement) and the annex notes depend on it.
    The accountant joins the company with an invitation code (*Settings → Roles and permissions → Invitations*).
 1. **Framework and chart of accounts** — *Charts and frameworks → Frameworks*.
    - The starting chart is applied in *Settings → Posting*, box "Référentiel comptable" (not translated yet): choose revised SYSCOHADA, then apply. Only admin can do it. It never replaces an account already set.
