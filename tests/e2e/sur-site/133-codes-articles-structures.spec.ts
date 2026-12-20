@@ -43,7 +43,7 @@ test("codes articles structurés : série à segments et compteur par catégorie
 
   obs.etape("articles numérotés par catégorie");
   await page.goto("/inventory/master-data");
-  for (const [nom, attendu] of [[`Vis ${RUN}`, `${categorie}-0001`], [`Écrou ${RUN}`, `${categorie}-0002`]]) {
+  for (const [nom, attendu] of [[`Vis codifiée ${RUN}`, `${categorie}-0001`], [`Écrou codifié ${RUN}`, `${categorie}-0002`]]) {
     await page.getByRole("button", { name: "Nouvel article" }).click();
     const f = page.getByRole("dialog");
     await f.locator("#catalogue-item-name").fill(nom);

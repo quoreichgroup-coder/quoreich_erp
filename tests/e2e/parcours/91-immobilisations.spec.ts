@@ -61,7 +61,7 @@ test("immobilisations : catégorie, fiche, amortissement du mois, cession compta
   await page.goto("/assets/master-data");
   await page.getByRole("button", { name: /Créer une fiche immobilisation|Nouvelle immobilisation/ }).first().click();
   const d = page.getByRole("dialog");
-  await d.getByLabel("Code *").fill(code);
+  await d.getByLabel("Code", { exact: true }).fill(code);
   await d.getByLabel("Nom *").fill(`Ordinateurs ${RUN}`);
   await d.getByLabel("Catégorie").click();
   await page.getByRole("option", { name: CATEGORIE }).click();

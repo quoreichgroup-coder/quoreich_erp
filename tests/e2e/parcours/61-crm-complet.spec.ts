@@ -1,6 +1,6 @@
 import { test, expect, type Download } from "@playwright/test";
 import { readFile } from "node:fs/promises";
-import { identifiants, RUN, surveiller } from "./outils";
+import { confirmerAction, identifiants, RUN, surveiller } from "./outils";
 
 test.skip(!identifiants(), "identifiants du compte de test absents");
 
@@ -66,11 +66,11 @@ test("CRM contacts : CRUD, import, exports et actions groupées", async ({ page 
   await expect(editedRow).toContainText("inactive");
   await expect(importedRow).toContainText("inactive");
   await importedRow.getByRole("checkbox").check();
-  page.once("dialog", (confirm) => confirm.accept());
   await page.getByTitle("Supprimer la sélection").click();
+  await confirmerAction(page);
   await expect(importedRow).toHaveCount(0);
-  page.once("dialog", (confirm) => confirm.accept());
   await editedRow.getByTitle("Supprimer").click();
+  await confirmerAction(page);
   await expect(editedRow).toHaveCount(0);
   expect(obs.inattendus(), JSON.stringify(obs.incidents, null, 2)).toEqual([]);
   await obs.joindre(test.info());
@@ -110,10 +110,10 @@ test("CRM opportunités : changement d'étape groupé et archivage", async ({ pa
   await expect(card).toContainText("30%");
   await card.getByRole("checkbox").check();
   await expect(page.getByRole("button", { name: "Effacer" })).toBeVisible();
-  page.once("dialog", (confirm) => confirm.accept());
   const archiveButton = page.getByRole("button", { name: "Archiver" });
   await expect(archiveButton).toBeEnabled();
   await archiveButton.click();
+  await confirmerAction(page);
   await expect(card).toContainText(/Archiv/);
 
   const reminder = `${opportunity} rappel`;
