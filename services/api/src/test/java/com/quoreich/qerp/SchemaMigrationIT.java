@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "374";
+  private static final String DERNIERE_MIGRATION = "390";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -874,7 +874,10 @@ class SchemaMigrationIT {
           "vat_require_writer", "vat_return_preview", "set_vat_settings", "vat_post_settlement", "freeze_vat_return",
           "cancel_vat_return", "vat_return_recheck",
           // V369 — concordance des reprises fournisseurs.
-          "set_gl_opening_settings", "gl_opening_ap_concordance_for", "gl_opening_ap_concordance", "gl_opening_reference", "reverse_gl_opening_import");
+          "set_gl_opening_settings", "gl_opening_ap_concordance_for", "gl_opening_ap_concordance", "gl_opening_reference", "reverse_gl_opening_import",
+          // V390 — échéance depuis une date de base (modèle Oracle).
+          "ap_invoice_goods_received_date", "ap_invoice_terms_date", "ap_invoice_lines_terms_date",
+          "ap_invoice_terms_date_on_receipt");
 
   private static final Set<String> POLITIQUES_AJOUTEES =
       Set.of(
@@ -1494,7 +1497,10 @@ class SchemaMigrationIT {
           "assets/trg_asset_disposal_equipment", "gl_transfer_links/trg_asset_sale_transfer_reversal",
           "inventory_equipment/trg_equipment_disposed_asset", "journal_entries/trg_asset_sale_journal",
           // V351 — un compte de maintenance remplacé dans le plan est reporté dans le paramétrage de la maintenance.
-          "gl_accounts/trg_eam_follow_replaced_account");
+          "gl_accounts/trg_eam_follow_replaced_account",
+          // V390 — échéance recalculée depuis la date de base tant que la facture n'est pas approuvée.
+          "ap_invoices/trg_ap_invoice_terms_date", "ap_invoice_lines/trg_ap_invoice_lines_terms_date",
+          "goods_receipts/trg_ap_invoice_terms_date_on_receipt");
 
   /** V38 — synthèse des lots du grand livre. */
   private static final Set<String> VUES_AJOUTEES = Set.of(
@@ -1509,7 +1515,9 @@ class SchemaMigrationIT {
       // V223–V224 — vues de lecture à montants filtrés et historique des mouvements.
       "asset_read_view",
       "asset_depreciation_entries_read_view", "asset_disposals_read_view",
-      "asset_depreciation_runs_read_view", "asset_movement_events_read_view");
+      "asset_depreciation_runs_read_view", "asset_movement_events_read_view",
+      // V390 — échéance et retard des factures fournisseurs à la date du jour.
+      "ap_invoice_due_status");
 
   /** Référence moins les retraits déclarés, chacun devant exister dans la référence. */
   private static Set<String> sans(Set<String> reference, Set<String> retraits) {

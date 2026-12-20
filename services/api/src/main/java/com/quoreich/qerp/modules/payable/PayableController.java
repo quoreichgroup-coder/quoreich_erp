@@ -36,15 +36,21 @@ public class PayableController {
   static final Set<String> SUPPLIER = Set.of("name", "email", "phone", "address", "tax_id", "payment_terms", "status", "legal_name", "rccm",
       "tax_regime", "category", "contact_name", "city", "country", "currency", "default_incoterm", "lead_time_days", "bank_name", "bank_account",
       "bank_swift", "notes", "account_set_id", "withholding_rate_id", "withholding_exempt_until", "withholding_exempt_ref",
-      "default_forwarder_id", "default_transport_mode");
+      "default_forwarder_id", "default_transport_mode",
+      // V390 — date de base de l'échéance propre au fournisseur (NULL = règle de la société).
+      "terms_date_basis");
   static final Set<String> INVOICE = Set.of("invoice_number", "supplier_id", "invoice_date", "due_date", "subtotal", "tax_amount", "total", "po_id",
-      "control_total", "currency", "exchange_rate", "fx_subtotal", "fx_tax_amount", "withholding_rate_id");
+      "control_total", "currency", "exchange_rate", "fx_subtotal", "fx_tax_amount", "withholding_rate_id",
+      // V390 — échéance saisie et dates de réception (la base calcule l'échéance sinon).
+      "due_date_manual", "invoice_received_date", "goods_received_date");
   static final Set<String> PAYMENT = Set.of("ap_invoice_id", "amount", "payment_date", "payment_method", "reference", "bank_account_id");
   static final Set<String> GENERAL = Set.of("default_currency", "default_payment_method", "po_required", "three_way_match",
       "early_payment_discount_pct", "discount_window_days",
       // V160 — impression des pièces fournisseurs.
       "print_payment_advice_terms", "print_credit_note_terms", "print_signatures", "invoice_signatures", "payment_advice_signatures",
-      "advance_signatures", "credit_note_signatures");
+      "advance_signatures", "credit_note_signatures",
+      // V390 — date de base de l'échéance (modèle Oracle) et délai d'acceptation après réception.
+      "terms_date_basis", "receipt_acceptance_days");
   static final Set<String> SERIES = Set.of("prefix", "format", "next_number", "reset_frequency");
   static final Set<String> METHOD = Set.of("code", "label", "is_default", "is_active");
   static final Set<String> WITHHOLDING = Set.of("category", "rate_pct", "gl_account", "is_active", "base", "min_base", "valid_from", "valid_to");

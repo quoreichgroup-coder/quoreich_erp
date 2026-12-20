@@ -40,3 +40,78 @@ export function lineAccountChoices(accounts: readonly LineAccount[]): LineAccoun
   ];
   return groups.filter(g => g.accounts.length > 0);
 }
+
+/**
+ * Date de base de l'échéance (V390, modèle Oracle « Terms Date Basis »). La base fait foi : ce calcul
+ * reproduit `ap_invoice_terms_date` pour l'aperçu du formulaire.
+ */
+export type TermsDateBasis = "invoice" | "goods_received" | "invoice_received" | "entry";
+export const TERMS_DATE_BASES: readonly TermsDateBasis[] = ["invoice", "goods_received", "invoice_received", "entry"];
+export const TERMS_DATE_BASIS_LABELS: Record<TermsDateBasis, string> = {
+  invoice: "Date de la facture",
+  goods_received: "Date de réception des marchandises",
+  invoice_received: "Date de réception de la facture",
+  entry: "Date d'enregistrement",
+};
+
+export function isTermsDateBasis(value: unknown): value is TermsDateBasis {
+  return typeof value === "string" && (TERMS_DATE_BASES as readonly string[]).includes(value);
+}
+
+/** Règle du fournisseur, sinon celle de la société, sinon la date de facture. */
+export function resolveTermsDateBasis(supplierBasis?: string | null, companyBasis?: string | null): TermsDateBasis {
+  if (isTermsDateBasis(supplierBasis)) return supplierBasis;
+  if (isTermsDateBasis(companyBasis)) return companyBasis;
+  return "invoice";
+}
+
+const ISO = /^\d{4}-\d{2}-\d{2}$/;
+const later = (a: string, b: string) => (a >= b ? a : b);
+
+export interface TermsDateInput {
+  invoiceDate: string;
+  goodsReceivedDate?: string | null;
+  invoiceReceivedDate?: string | null;
+  entryDate: string;
+  acceptanceDays?: number | null;
+}
+
+/**
+ * Date de départ du délai. En « réception des marchandises », la plus tardive entre la date de facture et la
+ * réception + jours d'acceptation ; sans réception connue, la date de facture (échéance provisoire).
+ */
+export function apTermsDate(basis: TermsDateBasis, input: TermsDateInput): { termsDate: string; provisional: boolean } {
+  const { invoiceDate, entryDate } = input;
+  if (!ISO.test(invoiceDate)) return { termsDate: "", provisional: true };
+  switch (basis) {
+    case "goods_received": {
+      const received = input.goodsReceivedDate && ISO.test(input.goodsReceivedDate) ? input.goodsReceivedDate : null;
+      if (!received) return { termsDate: invoiceDate, provisional: true };
+      const days = Number.isInteger(input.acceptanceDays) && Number(input.acceptanceDays) > 0 ? Number(input.acceptanceDays) : 0;
+      return { termsDate: later(invoiceDate, apDueDate(received, days)), provisional: false };
+    }
+    case "invoice_received": {
+      const received = input.invoiceReceivedDate && ISO.test(input.invoiceReceivedDate) ? input.invoiceReceivedDate : entryDate;
+      return { termsDate: later(invoiceDate, received), provisional: false };
+    }
+    case "entry":
+      return { termsDate: entryDate, provisional: false };
+    default:
+      return { termsDate: invoiceDate, provisional: false };
+  }
+}
+
+type DueInvoice = { approval_status?: string | null; status?: string | null; total?: number | null; amount_paid?: number | null; due_date?: string | null };
+
+/** Jours de retard à la date `today` : facture approuvée, reste à payer, échéance passée (comme `ap_invoice_due_status`). */
+export function apInvoiceDaysOverdue(inv: DueInvoice, today: string): number {
+  const outstanding = Number(inv.total ?? 0) - Number(inv.amount_paid ?? 0);
+  if (inv.approval_status !== "approved" || outstanding <= 0 || !inv.due_date || !ISO.test(inv.due_date) || inv.due_date >= today) return 0;
+  return Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${inv.due_date}T00:00:00Z`)) / 86_400_000);
+}
+
+/** Statut affiché : « overdue » se calcule à la date du jour, le statut enregistré n'est mis à jour qu'au paiement. */
+export function apEffectiveStatus(inv: DueInvoice, today: string): string {
+  if (apInvoiceDaysOverdue(inv, today) > 0) return "overdue";
+  return inv.status === "overdue" ? "open" : inv.status ?? "";
+}
