@@ -1,0 +1,265 @@
+package com.quoreich.qerp;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.SQLException;
+import java.time.LocalDate;
+import java.util.UUID;
+import org.flywaydb.core.Flyway;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
+
+/**
+ * V400–V403 — corrections de l'audit approfondi de la maintenance du 20/12/2026 (QERP-audits,
+ * AUDIT_MAINTENANCE_PROFOND_2026-12-20.md). Un test par constat corrigé ; chacun échouait avant sa migration.
+ */
+class MaintenanceAuditProfondIT {
+  private static final String DB = "qerp_it_maintenance_audit";
+  private static final ObjectMapper JSON = new ObjectMapper();
+  private final String tenant = uuid(), planner = uuid(), approver = uuid();
+  private String equipment, item, warehouse;
+
+  @BeforeAll
+  static void migrate() {
+    PostgresFixture.configureContext(DB, (key, value) -> {});
+    Flyway.configure().dataSource(PostgresFixture.urlOf(DB), PostgresFixture.ADMIN_USER, PostgresFixture.ADMIN_PASSWORD)
+        .load().migrate();
+    PostgresFixture.loadReferenceDatasetOnce(DB);
+  }
+
+  @BeforeEach
+  void setup() throws Exception {
+    company(tenant);
+    PostgresFixture.applySyscohada(DB, tenant);
+    profile(planner, tenant, "Planificateur", "admin");
+    profile(approver, tenant, "Approbateur", "admin");
+    equipment = equipment(planner, tenant, "Pompe P1");
+    rpc(planner, "save_object", request().put("equipment_id", equipment).put("expected_version", 0).put("criticality", "high"));
+    item = uuid();
+    execute("INSERT INTO items(id,tenant_id,code,name,average_cost) VALUES ('" + item + "','" + tenant + "','FILTRE','Filtre',100)");
+    warehouse = uuid();
+    execute("INSERT INTO warehouses(id,tenant_id,code,name,purpose) VALUES ('" + warehouse + "','" + tenant + "','MAG','Magasin','stock')");
+    execute("INSERT INTO stock_movements(tenant_id,item_id,warehouse_id,movement_type,quantity,unit_cost,movement_date,created_by)"
+        + " VALUES ('" + tenant + "','" + item + "','" + warehouse + "','adjustment',50,100,CURRENT_DATE-1,'" + planner + "')");
+  }
+
+  // ── Tranche A (V400) : cycle de l'ordre ─────────────────────────────────────────────────────────────────────
+
+  @Test
+  @DisplayName("M-01 : pièce et opération ajoutées à un ordre libéré, avec motif ; le prévu d'origine reste la référence")
+  void ajoutApresLiberation() throws Exception {
+    JsonNode order = releasedOrder("Fuite", 2, null);
+    String other = uuid();
+    execute("INSERT INTO items(id,tenant_id,code,name,average_cost) VALUES ('" + other + "','" + tenant + "','JOINT','Joint',40);"
+        + "INSERT INTO stock_movements(tenant_id,item_id,warehouse_id,movement_type,quantity,unit_cost,movement_date,created_by)"
+        + " VALUES ('" + tenant + "','" + other + "','" + warehouse + "','adjustment',10,40,CURRENT_DATE-1,'" + planner + "')");
+
+    ObjectNode noReason = versioned(order);
+    noReason.putArray("materials").add(JSON.createObjectNode().put("item_id", other).put("warehouse_id", warehouse).put("planned_quantity", 1));
+    assertRefusal("QG050", () -> rpc(planner, "add_order_lines", noReason));
+
+    ObjectNode add = versioned(order).put("reason", "Joint usé découvert au démontage");
+    add.putArray("materials").add(JSON.createObjectNode().put("item_id", other).put("warehouse_id", warehouse).put("planned_quantity", 2))
+        .add(JSON.createObjectNode().put("item_id", item).put("warehouse_id", warehouse).put("planned_quantity", 1));
+    add.putArray("operations").add(JSON.createObjectNode().put("description", "Changer le joint").put("planned_hours", 0.5));
+    order = rpc(planner, "add_order_lines", add).path("order");
+    assertThat(order.path("operations").size()).isEqualTo(2);
+    assertThat(order.path("operations").get(1).path("added_after_release").asBoolean()).isTrue();
+    String joint = null;
+    for (JsonNode m : order.path("materials")) if (m.path("item_id").asString().equals(other)) joint = m.path("id").asString();
+    assertThat(joint).isNotNull();
+    assertThat(observe("SELECT trim_scale(added_quantity) FROM eam_work_order_materials WHERE work_order_id='" + order.path("id").asString()
+        + "' AND item_id='" + item + "'")).isEqualTo("1");
+
+    // La pièce ajoutée se sort comme une pièce prévue et entre dans la réservation du Stock.
+    assertThat(observe("SELECT trim_scale(remaining) FROM stock_planning_reservations() WHERE item_id='" + other + "'")).isEqualTo("2");
+    ObjectNode issue = versioned(order);
+    issue.putArray("lines").add(JSON.createObjectNode().put("material_id", joint).put("quantity", 2));
+    order = rpc(planner, "issue_parts", issue).path("order");
+    // Prévu = ordre libéré : 2 filtres à 100 ; les ajouts sont du réel non prévu (écart visible).
+    assertThat(order.path("extra").path("costs").path("planned").path("parts").decimalValue()).isEqualByComparingTo("200");
+    assertThat(observe("SELECT count(*) FROM eam_events WHERE object_id='" + order.path("id").asString() + "' AND action='add_lines'"))
+        .isEqualTo("1");
+
+    // Un brouillon se modifie par save_order, pas par l'ajout.
+    JsonNode draft = newOrder("Brouillon");
+    ObjectNode onDraft = versioned(draft).put("reason", "x");
+    onDraft.putArray("operations").add(JSON.createObjectNode().put("description", "Op").put("planned_hours", 1));
+    assertRefusal("QG050", () -> rpc(planner, "add_order_lines", onDraft));
+  }
+
+  @Test
+  @DisplayName("M-01 : ordre correctif créé directement sur un équipement, sans avis")
+  void ordreDirect() throws Exception {
+    assertRefusal("22023", () -> rpc(planner, "create_direct_order", request().put("equipment_id", equipment)));
+    JsonNode order = rpc(planner, "create_direct_order", request().put("equipment_id", equipment).put("title", "Graissage urgent")
+        .put("priority", "urgent")).path("order");
+    assertThat(order.path("number").asString()).startsWith("OTM-");
+    assertThat(order.path("status").asString()).isEqualTo("draft");
+    assertThat(order.path("notification_id").isNull()).isTrue();
+    assertThat(order.path("order_type").asString()).isEqualTo("corrective");
+    assertThat(observe("SELECT priority FROM eam_work_orders WHERE id='" + order.path("id").asString() + "'")).isEqualTo("urgent");
+  }
+
+  @Test
+  @DisplayName("M-02 : temps sans opération imputé à l'opération unique, refusé s'il y en a plusieurs ; historique valorisé")
+  void confirmationSansOperation() throws Exception {
+    JsonNode center = rpc(planner, "save_work_center", request().put("code", "MEC").put("name", "Méca").put("hourly_rate", 5000))
+        .path("work_center");
+    JsonNode single = releasedOrder("Une opération", 0, center.path("id").asString());
+    single = rpc(planner, "confirm", versioned(single).put("hours", 2)).path("order");
+    assertThat(observe("SELECT count(*) FROM eam_confirmations WHERE work_order_id='" + single.path("id").asString()
+        + "' AND operation_id IS NOT NULL")).isEqualTo("1");
+    assertThat(single.path("extra").path("costs").path("actual").path("labour").decimalValue()).isEqualByComparingTo("10000");
+
+    JsonNode twice = newOrder("Deux opérations");
+    ObjectNode prep = versioned(twice).put("title", "Deux opérations").put("priority", "high");
+    prep.putArray("operations").add(JSON.createObjectNode().put("description", "A").put("planned_hours", 1).put("work_center_id",
+        center.path("id").asString())).add(JSON.createObjectNode().put("description", "B").put("planned_hours", 1));
+    twice = rpc(planner, "save_order", prep).path("order");
+    twice = rpc(approver, "release_order", versioned(twice)).path("order");
+    JsonNode released = twice;
+    assertRefusal("QG050", () -> rpc(planner, "confirm", versioned(released).put("hours", 1)));
+
+    // Ligne historique sans opération (avant V400) sur un ordre à opération unique : valorisée au taux de cette opération.
+    JsonNode legacy = releasedOrder("Historique", 0, center.path("id").asString());
+    execute("INSERT INTO eam_confirmations(tenant_id,work_order_id,work_date,hours,technician_name,created_by,created_by_name) VALUES ('"
+        + tenant + "','" + legacy.path("id").asString() + "',CURRENT_DATE,3,'Ancien','" + planner + "','Ancien')");
+    legacy = rpc(planner, "read_order", JSON.createObjectNode().put("id", legacy.path("id").asString())).path("order");
+    assertThat(legacy.path("extra").path("costs").path("actual").path("labour").decimalValue()).isEqualByComparingTo("15000");
+    assertThat(legacy.path("extra").path("costs").path("actual").path("labour_complete").asBoolean()).isTrue();
+  }
+
+  @Test
+  @DisplayName("M-17 : un ordre généré par un plan n'a pas d'auteur au sens de la séparation des tâches")
+  void ordreGenereLiberable() throws Exception {
+    JsonNode center = rpc(planner, "save_work_center", request().put("code", "INS").put("name", "Inspection")).path("work_center");
+    ObjectNode list = request().put("code", "G-INS").put("name", "Inspection").put("kind", "generic");
+    list.putArray("operations").add(JSON.createObjectNode().put("description", "Inspecter").put("planned_hours", 1)
+        .put("work_center_id", center.path("id").asString()));
+    JsonNode tl = rpc(planner, "save_task_list", list).path("task_list");
+    rpc(planner, "release_task_list", versioned(tl));
+    ObjectNode plan = request().put("code", "PL-INS").put("name", "Inspection").put("equipment_id", equipment).put("kind", "time")
+        .put("start_date", LocalDate.now().minusMonths(3).toString());
+    plan.putArray("cycles").add(JSON.createObjectNode().put("interval_value", 1).put("unit", "month").put("task_list_code", "G-INS"));
+    rpc(planner, "save_plan", plan);
+    JsonNode calls = rpc(planner, "run_scheduling", request()).path("calls");
+    assertThat(calls.size()).isGreaterThan(0);
+    JsonNode order = rpc(planner, "read_order", JSON.createObjectNode().put("id", calls.get(0).path("order_id").asString())).path("order");
+    // Avant V400 : « l'auteur de l'ordre ne peut pas le libérer », alors qu'il n'a fait que lancer le calcul.
+    order = rpc(planner, "release_order", versioned(order)).path("order");
+    assertThat(order.path("status").asString()).isEqualTo("released");
+  }
+
+  @Test
+  @DisplayName("M-18 : sortie au-delà du prévu bornée par la tolérance de la société (vide = sans limite)")
+  void toleranceDeSortie() throws Exception {
+    JsonNode order = releasedOrder("Vidange", 10, null);
+    String material = order.path("materials").get(0).path("id").asString();
+    JsonNode settings = rpc(planner, "read_setup", scope()).path("settings");
+    assertThat(settings.path("over_issue_tolerance_pct").isNull()).isTrue();
+    rpc(planner, "save_settings", request().put("over_issue_tolerance_pct", 10).put("expected_version", settings.path("version").asInt()));
+    JsonNode current = order;
+    ObjectNode tooMuch = versioned(current);
+    tooMuch.putArray("lines").add(JSON.createObjectNode().put("material_id", material).put("quantity", 12));
+    assertRefusal("QG050", () -> rpc(planner, "issue_parts", tooMuch));
+    ObjectNode within = versioned(current);
+    within.putArray("lines").add(JSON.createObjectNode().put("material_id", material).put("quantity", 11));
+    order = rpc(planner, "issue_parts", within).path("order");
+    assertThat(order.path("materials").get(0).path("issued_quantity").decimalValue()).isEqualByComparingTo("11");
+  }
+
+  // ── Aides ───────────────────────────────────────────────────────────────────────────────────────────────────
+
+  /** Ordre libéré : une opération (poste facultatif) et, si quantity > 0, le filtre au magasin. */
+  private JsonNode releasedOrder(String title, int quantity, String center) throws Exception {
+    JsonNode order = newOrder(title);
+    ObjectNode prep = versioned(order).put("title", title).put("priority", "high");
+    ObjectNode op = JSON.createObjectNode().put("description", "Intervenir").put("planned_hours", 1);
+    if (center != null) op.put("work_center_id", center);
+    prep.putArray("operations").add(op);
+    if (quantity > 0) {
+      prep.putArray("materials").add(JSON.createObjectNode().put("item_id", item).put("warehouse_id", warehouse).put("planned_quantity", quantity));
+    }
+    order = rpc(planner, "save_order", prep).path("order");
+    return rpc(approver, "release_order", versioned(order)).path("order");
+  }
+
+  private JsonNode newOrder(String title) throws Exception {
+    JsonNode notification = rpc(planner, "notify", request().put("equipment_id", equipment).put("title", title)).path("notification");
+    return rpc(planner, "create_order", request().put("notification_id", notification.path("id").asString())
+        .put("expected_version", notification.path("version").asInt())).path("order");
+  }
+
+  private String equipment(String actor, String company, String name) throws Exception {
+    try (Connection c = connection(actor); var s = c.prepareStatement("SELECT public.inventory_equipment('save',?::jsonb)::text")) {
+      s.setString(1, JSON.createObjectNode().put("expected_tenant_id", company).put("request_id", uuid())
+          .put("name", name).put("origin", "administrative").toString());
+      try (var r = s.executeQuery()) {
+        r.next();
+        String id = JSON.readTree(r.getString(1)).path("equipment").path("id").asString();
+        c.commit();
+        return id;
+      }
+    }
+  }
+
+  private ObjectNode scope() { return JSON.createObjectNode().put("expected_tenant_id", tenant); }
+  private ObjectNode request() { return scope().put("request_id", uuid()); }
+  private ObjectNode versioned(JsonNode row) {
+    return request().put("id", row.path("id").asString()).put("expected_version", row.path("version").asInt());
+  }
+
+  private JsonNode rpc(String uid, String action, ObjectNode data) throws Exception {
+    try (Connection c = connection(uid); var s = c.prepareStatement("SELECT public.maintenance(?,?::jsonb)::text")) {
+      s.setString(1, action);
+      s.setString(2, data.toString());
+      try (var r = s.executeQuery()) {
+        assertThat(r.next()).isTrue();
+        JsonNode response = JSON.readTree(r.getString(1));
+        c.commit();
+        return response;
+      }
+    }
+  }
+
+  private static Connection connection(String user) throws SQLException {
+    Connection c = DriverManager.getConnection(PostgresFixture.urlOf(DB), PostgresFixture.API_USER, PostgresFixture.API_PASSWORD);
+    c.setAutoCommit(false);
+    try (var s = c.prepareStatement("SELECT set_config('request.jwt.claims',?,true)")) {
+      s.setString(1, JSON.createObjectNode().put("sub", user).put("role", "authenticated").toString());
+      s.execute();
+      return c;
+    } catch (SQLException e) {
+      c.close();
+      throw e;
+    }
+  }
+
+  private static void assertRefusal(String state, org.assertj.core.api.ThrowableAssert.ThrowingCallable action) {
+    assertThatThrownBy(action).isInstanceOfSatisfying(SQLException.class, error -> assertThat(error.getSQLState()).isEqualTo(state));
+  }
+
+  private static void profile(String actor, String company, String name, String role) {
+    execute("INSERT INTO auth.users(id) VALUES ('" + actor + "'); INSERT INTO profiles(id,tenant_id,full_name) VALUES ('"
+        + actor + "','" + company + "','" + name + "')");
+    PostgresFixture.grantRoles(DB, actor, role, company);
+  }
+
+  private static void company(String id) {
+    execute("INSERT INTO tenants(id,name) VALUES ('" + id + "','Maintenance audit " + id.substring(0, 8) + "')");
+    PostgresFixture.completeCompanyFixture(DB, id);
+  }
+
+  private static void execute(String sql) { PostgresFixture.execute(PostgresFixture.urlOf(DB), sql); }
+  private static String observe(String sql) { return PostgresFixture.textAsAdmin(DB, sql); }
+  private static String uuid() { return UUID.randomUUID().toString(); }
+}
