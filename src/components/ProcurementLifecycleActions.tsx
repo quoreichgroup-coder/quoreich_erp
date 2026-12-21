@@ -45,6 +45,8 @@ export function ProcurementLifecycleActions({ docType, doc, approvals, onEdit, e
   const decidedByMe = approvals.some((a) => a.doc_id === doc.id && a.status === "approved" && a.decided_by === user?.id);
   const canDecide = !!pending && !isCreator && !decidedByMe
     && (access?.permissions ?? []).includes(`procurement.approve_l${Math.min(pending.level_order, 3)}`);
+  // Même droit que la base (V416) : sans lui, modifier, soumettre et supprimer seraient refusés.
+  const canWrite = (access?.permissions ?? []).includes(docType === "PR" ? "procurement.requisition" : "procurement.order");
   const s = doc.status as string;
   const btn = "h-6 text-[10px]";
   const overrideBudget = useBudgetOverrideDocument();
@@ -62,7 +64,7 @@ export function ProcurementLifecycleActions({ docType, doc, approvals, onEdit, e
         <Button size="sm" variant="ghost" className={btn} disabled={overrideBudget.isPending}
           onClick={async () => { const r = (await appPrompt("Motif de l'autorisation de dépassement de budget")); if (r && r.trim()) overrideBudget.mutate({ docType, id: doc.id, reason: r.trim() }); }}>Autoriser le dépassement</Button>
       )}
-      {(s === "draft" || s === "rejected") && (
+      {canWrite && (s === "draft" || s === "rejected") && (
         <>
           {(!guidance || s === "rejected") && <Button size="sm" variant={guidance ? "default" : "ghost"} className={btn} onClick={event => onEdit(event.currentTarget)}>{guidance ? "Corriger la pièce" : "Modifier"}</Button>}
           {(!guidance || s === "draft") && <Button size="sm" variant={guidance ? "default" : "ghost"} className={guidance ? btn : `${btn} text-primary`} disabled={submit.isPending}
