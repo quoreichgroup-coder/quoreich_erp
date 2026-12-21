@@ -231,7 +231,8 @@
     "version-reviews": "Version reviews",
     "version-history": "Version history",
     "version-requirements": "Requirements by version",
-    "orders": "Production orders"
+    "orders": "Production orders",
+    "conversion": "Master schedule conversion"
   },
   "view": {
     "dashboard": {
@@ -620,5 +621,28 @@
       "history": "Postings",
       "runLine": "{{date}} · {{total}} · {{orders}} order(s) · entry {{entry}}, reversal {{reversal}} · {{actor}}"
     }
+  },
+  "conversion": {
+    "title": "Master schedule to convert",
+    "loading": "Loading requirements…",
+    "openOnly": "Remaining to convert only",
+    "help": "Latest published requirement per item, site and date. The proposed quantity is the gross remainder: stock and open orders are not deducted. Several orders may cover a requirement, never more than its quantity; a cancelled order gives its quantity back.",
+    "table": "Master schedule requirements",
+    "select": "Selection",
+    "selectRow": "Select {{item}}",
+    "needDate": "Requirement date",
+    "site": "Site",
+    "demand": "Requirement",
+    "converted": "Converted",
+    "remaining": "Remaining",
+    "orders": "Orders",
+    "versionFor": "Version for {{item}}",
+    "quantityFor": "Quantity to convert for {{item}}",
+    "convert": "Convert",
+    "convertSelection": "Convert selection",
+    "done": "requirement(s) converted into orders",
+    "empty": "No published requirement to convert.",
+    "noVersion": "{{item}}: no production version chosen",
+    "noVersionShort": "No valid approved version"
   }
 }

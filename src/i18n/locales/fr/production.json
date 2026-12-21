@@ -231,7 +231,8 @@
     "version-reviews": "Validation des versions",
     "version-history": "Historique des versions",
     "version-requirements": "Besoins par version",
-    "orders": "Ordres de fabrication"
+    "orders": "Ordres de fabrication",
+    "conversion": "Programme directeur à convertir"
   },
   "view": {
     "dashboard": {
@@ -620,5 +621,28 @@
       "history": "Comptabilisations",
       "runLine": "{{date}} · {{total}} · {{orders}} ordre(s) · pièce {{entry}}, contre-passation {{reversal}} · {{actor}}"
     }
+  },
+  "conversion": {
+    "title": "Programme directeur à convertir",
+    "loading": "Chargement des besoins…",
+    "openOnly": "Reste à convertir seulement",
+    "help": "Dernier besoin publié par article, site et date. La quantité proposée est le reste brut : stock et ordres ouverts ne sont pas déduits. Plusieurs ordres peuvent couvrir un besoin, jamais plus que sa quantité ; un ordre annulé rend sa quantité.",
+    "table": "Besoins du programme directeur",
+    "select": "Sélection",
+    "selectRow": "Sélectionner {{item}}",
+    "needDate": "Date du besoin",
+    "site": "Site",
+    "demand": "Besoin",
+    "converted": "Converti",
+    "remaining": "Reste",
+    "orders": "Ordres",
+    "versionFor": "Version pour {{item}}",
+    "quantityFor": "Quantité à convertir pour {{item}}",
+    "convert": "Convertir",
+    "convertSelection": "Convertir la sélection",
+    "done": "besoin(s) converti(s) en ordre",
+    "empty": "Aucun besoin publié à convertir.",
+    "noVersion": "{{item}} : aucune version de fabrication choisie",
+    "noVersionShort": "Aucune version approuvée valide"
   }
 }
