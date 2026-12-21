@@ -36,3 +36,17 @@ L'encours de crédit et la balance âgée ne lisent que des postes comptabilisé
 4. Écran de contrôle : piste d'audit lue par origine d'écriture, « Âge moyen » à la place de « DSO », français et anglais, tailles téléphone et bureau.
 5. Parcours : facture, avoir, encaissement, acompte, annulation, puis concordance à zéro et états du grand livre.
 6. ROXGOLD : script de rattrapage en simulation par défaut. Application sur décision du propriétaire.
+
+## 5. État au 21/12/2026
+
+| Point | État | Preuve |
+|---|---|---|
+| 1. Contre-passation des écritures de pièces (QG040) | Fait | `GrandLivreClientsIT.contrePassation` : facture et avoir refusés et nommés, doublon sans pièce contre-passé |
+| 2. Encours unique, balance âgée sans brouillon | Fait | `GrandLivreClientsIT.encours` : brouillon ignoré, limite dépassée (95), avoir non imputé en crédit |
+| 3. Seuils de risque paramétrables | À faire (V426) | Paliers 95 / 80 / 60 / 40 / 15 encore dans la vue |
+| 4. Écran de contrôle | Fait | `tests/e2e/clients-controle.spec.ts` : piste d'audit `GLB-AR%`, « Âge moyen », anglais sans texte français, 390 et 1440 px sans débordement. L'onglet Relances (composant à part) reste à traduire |
+| 5. Parcours connecté | À faire | Demande la pile sur site avec V425 ; V425 n'est pas en production |
+| 6. ROXGOLD | Fait en production le 21/12 | VT-2026-000003, concordance clients à zéro ; avoir CN-2026-0001 à confirmer |
+
+Non-régression : 17 classes Java vertes (schéma, isolation, configuration des modules, grand livre, trésorerie, contrat OpenAPI).
+V425 n'est pas déployée en production : accord du propriétaire requis.

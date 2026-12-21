@@ -105,7 +105,7 @@ export default function ARControl() {
       {/* Tabs */}
       <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as typeof activeTab)} className="min-w-0 space-y-4">
       <TabsList aria-label={tr("receivables:control.tabs_label")} className="flex gap-1 border-b border-border overflow-x-auto max-w-full">
-        {tabs().map((t) => (
+        {tabs.map((t) => (
           <TabsTrigger value={t.id} key={t.id}
             className={cn("flex items-center gap-1.5 px-3 py-2 text-xs font-medium border-b-2 transition-colors whitespace-nowrap",
               activeTab === t.id ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground")}>
