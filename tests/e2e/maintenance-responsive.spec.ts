@@ -180,3 +180,24 @@ test("ordres sur tablette : la liste tient sans colonne coupée", async ({ page 
   await expect(page.getByRole("link", { name: /^OT-2026-0003/ })).toBeVisible();
   expect(await tableauxCoupes(page)).toEqual([]);
 });
+
+test("lien direct vers un ordre : le détail et la liste s'affichent ensemble au bureau", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await seedMaintenance(page);
+  await page.goto(`${T}orders&order=o2`);
+  await expect(page.getByRole("heading", { name: /^OT-2026-0003/ })).toBeVisible();
+  await expect(page.locator("tr[data-state=selected]")).toContainText("OT-2026-0003");
+});
+
+test("cibles tactiles de 44 px au téléphone", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await seedMaintenance(page);
+  const haut = async (l: ReturnType<typeof page.getByRole>, nom: string) => expect((await cadre(l)).height, nom).toBeGreaterThanOrEqual(43.5);
+  await page.goto(`${T}planning`);
+  await haut(page.getByRole("button", { name: "Filtres", exact: true }), "Filtres");
+  await haut(page.getByRole("tab", { name: "Ordres ouverts" }), "vue Ordres ouverts");
+  await page.goto("/maintenance/master-data?tab=locations");
+  await haut(page.getByRole("button", { name: "Replier SITE-BRO", exact: true }), "Replier");
+  await page.goto(`${T}orders&order=o2`);
+  await haut(page.getByRole("button", { name: "Fermer" }), "Fermer");
+});

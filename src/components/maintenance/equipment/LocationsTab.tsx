@@ -48,7 +48,7 @@ export function LocationsTab({ tenantId, setup }: { tenantId: string; setup: Mai
           {nodes.map(({ location: l, depth, hasChildren }) => <TableRow key={l.id}>
             <TableCell className="font-mono text-xs"><span className="flex items-center gap-1" style={{ paddingLeft: `${Math.min(depth, 6) * 1.25}rem` }}>
               {hasChildren && !search.trim()
-                ? <Button size="icon" variant="ghost" className="h-7 w-7 shrink-0" aria-expanded={!collapsed.has(l.id)}
+                ? <Button size="icon" variant="ghost" className="h-7 w-7 shrink-0 max-md:h-11 max-md:w-11" aria-expanded={!collapsed.has(l.id)}
                   aria-label={tr(collapsed.has(l.id) ? "maintenance:tpl.unfold" : "maintenance:tpl.fold", { code: l.code })} onClick={() => toggle(l.id)}>
                   {collapsed.has(l.id) ? <ChevronRight className="h-4 w-4" aria-hidden /> : <ChevronDown className="h-4 w-4" aria-hidden />}</Button>
                 : <span aria-hidden className="w-7 shrink-0 max-md:w-0" />}
