@@ -360,3 +360,55 @@ for (const width of [390, 1440]) test(`lot A à ${width}px : préparer avec post
   await d.getByRole("button", { name: "Enregistrer" }).click();
   expect(await envoi).toMatchObject({ priority: "urgent" });
 });
+
+for (const width of [390, 1440]) test(`lot B à ${width}px : plan détaillé, appel sauté avec motif, cycle modifié sans perdre son identifiant`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 844 });
+  await seedMaintenance(page);
+  await page.goto(`${T}preventive`);
+  await page.getByRole("button", { name: "Ouvrir le plan PL-0" }).click();
+  await expect(page).toHaveURL(/plan=p0/);
+  const panneau = page.getByTestId("eam-plan-panel");
+  await expect(panneau.getByText("30 jours avant l'échéance (réglage de la société)")).toBeVisible();
+  const historique = panneau.getByTestId("eam-plan-history");
+  for (let i = 0; i < 5; i++) await expect(historique.getByRole("link", { name: `OTM-2026-010${i}` })).toBeVisible();
+  await expect(historique.getByText("Usine à l'arrêt")).toBeVisible();
+  // Un seul appel se saute : l'autre appel ouvert a déjà un ordre libéré.
+  await expect(historique.getByRole("button", { name: /Sauter l'appel/ })).toHaveCount(1);
+  await sansDebordement(page, "plan ouvert");
+  const largeur = await panneau.evaluate((e) => e.scrollWidth - e.clientWidth);
+  expect(largeur, "panneau : débordement horizontal").toBeLessThanOrEqual(1);
+
+  await historique.getByRole("button", { name: /Sauter l'appel/ }).click();
+  const motif = page.getByRole("dialog").filter({ has: page.getByLabel("Motif *") }).last();
+  await expect(motif.getByText("L'ordre OTM-2026-0100 sera annulé.", { exact: false })).toBeVisible();
+  const confirmer = motif.getByRole("button", { name: "Sauter l'appel", exact: true });
+  await expect(confirmer).toBeDisabled();
+  await motif.getByLabel("Motif *").fill("Machine arrêtée");
+  let envoi = ecriture(page, "skip_call");
+  await confirmer.click();
+  expect(await envoi).toMatchObject({ id: "k0", reason: "Machine arrêtée" });
+
+  envoi = ecriture(page, "save_plan");
+  await panneau.getByRole("button", { name: "Suspendre" }).click();
+  expect(await envoi).toMatchObject({ id: "p0", expected_version: 4, status: "inactive" });
+
+  await panneau.getByRole("button", { name: "Modifier le plan" }).click();
+  const d = page.getByRole("dialog", { name: "Modifier le plan PL-0" });
+  await expect(d.getByLabel("Début *")).toBeDisabled();
+  await expect(d.getByLabel("Intervalle")).toHaveCount(0);
+  await d.getByRole("button", { name: "Ajouter un cycle" }).click();
+  await expect(d.getByTestId("eam-plan-no-list")).toBeVisible();
+  await d.getByLabel("Intervalle 2 *").fill("6");
+  await d.getByLabel("Gamme 2").selectOption("G-VID");
+  await d.getByLabel("Dépôt de sortie des pièces *").selectOption("");
+  await expect(d.getByRole("button", { name: "Enregistrer" })).toBeDisabled();
+  await d.getByLabel("Dépôt de sortie des pièces *").selectOption("w1");
+  envoi = ecriture(page, "save_plan");
+  await d.getByRole("button", { name: "Enregistrer" }).click();
+  const donnees = await envoi;
+  expect(donnees.cycles).toEqual([
+    { id: "cy1", label: "Mensuel", interval_value: 30, unit: "day", task_list_code: "G-VID" },
+    { interval_value: 6, unit: "month", task_list_code: "G-VID" }]);
+  expect(donnees).not.toHaveProperty("start_date");
+  expect(donnees).not.toHaveProperty("scheduling");
+});
