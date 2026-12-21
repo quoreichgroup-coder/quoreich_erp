@@ -32,8 +32,10 @@ class DowntimeArretsReelsIT {
    * Une ligne et deux points : p porte l'équipement DT-E1, q n'en porte pas. m1 = panne (non planifié), m2 = entretien
    * (planifié), m3 = panne réservée à q. Site à l'heure universelle : les heures locales du test sont celles de la base.
    */
-  private void scenario(String body) {
-    PostgresFixture.execute(PostgresFixture.urlOf(DB), "BEGIN; SELECT set_config('request.jwt.claim.sub','" + ADMIN + "',true);"
+  private void scenario(String body) { PostgresFixture.execute(PostgresFixture.urlOf(DB), script(body)); }
+
+  static String script(String body) {
+    return "BEGIN; SELECT set_config('request.jwt.claim.sub','" + ADMIN + "',true);"
         + "INSERT INTO tenant_modules(tenant_id,module_name,status) SELECT '" + A + "',m,'active' FROM unnest(ARRAY['Downtime','Production','Maintenance']) m"
         + " ON CONFLICT (tenant_id,module_name) DO UPDATE SET status='active';"
         + "INSERT INTO auth.users(id) VALUES ('" + VIEWER + "');"
@@ -67,17 +69,17 @@ class DowntimeArretsReelsIT {
         + "m1:=pg_temp.m('save_reason',jsonb_build_object('code','M1','name','Panne','parent_id',c,'time_element','unscheduled'));"
         + "m2:=pg_temp.m('save_reason',jsonb_build_object('code','M2','name','Entretien','parent_id',c,'time_element','scheduled'));"
         + "m3:=pg_temp.m('save_reason',jsonb_build_object('code','M3','name','Boulets','parent_id',c,'time_element','unscheduled','point_ids',jsonb_build_array(q)));"
-        + body + " END $test$; ROLLBACK;");
+        + body + " END $test$; ROLLBACK;";
   }
 
   /** L'instruction doit être refusée avec ce code et ce motif, lisibles par l'utilisateur. */
-  private static String refused(String statement, String sqlstate, String motif) {
+  static String refused(String statement, String sqlstate, String motif) {
     return "BEGIN PERFORM " + statement + "; RAISE EXCEPTION 'accepté : %', '" + motif + "' USING ERRCODE='P0099';"
         + " EXCEPTION WHEN SQLSTATE '" + sqlstate + "' THEN IF position('" + motif + "' IN SQLERRM)=0 THEN"
         + " RAISE EXCEPTION 'motif : %', SQLERRM USING ERRCODE='P0099'; END IF; END;";
   }
 
-  private static String check(String condition, String label, String shown) {
+  static String check(String condition, String label, String shown) {
     return "IF (" + condition + ") IS NOT TRUE THEN RAISE EXCEPTION '" + label + " : %', " + shown + "; END IF;";
   }
 

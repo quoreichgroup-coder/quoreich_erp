@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "433";
+  private static final String DERNIERE_MIGRATION = "434";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -910,8 +910,8 @@ class SchemaMigrationIT {
           "reverse_treasury_movement", "treasury_balance_at", "treasury_reconciliation_gaps",
           // V369 — concordance des reprises fournisseurs.
           "gl_import_date", "prepare_gl_entry_import", "gl_entry_import_claim", "gl_entry_import_finish", "validate_gl_entry_import", "cancel_gl_entry_import",
-          // V430–V433 — Downtime.
-          "downtime_import", "downtime_pilot", "downtime_master", "downtime_stop",
+          // V430–V434 — Downtime.
+          "downtime_import", "downtime_pilot", "downtime_master", "downtime_stop", "downtime_report",
           "set_gl_opening_settings", "gl_opening_ap_concordance_for", "gl_opening_ap_concordance", "gl_opening_reference", "reverse_gl_opening_import",
           // V393 — reprise des dettes à la date de la reprise des soldes du grand livre.
           "guard_ap_opening_batch_gl_date");

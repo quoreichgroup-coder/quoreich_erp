@@ -55,4 +55,13 @@ public class DowntimeController {
     }
     return sql.call("downtime_stop", Map.of("_action", action, "_data", body));
   }
+
+  @PostMapping("/report/{action}")
+  @Operation(operationId = "downtimeReport", summary = "Indicateurs provisoires : temps requis, couverture, disponibilité par point et Pareto")
+  public JsonNode report(@PathVariable String action, @RequestBody ExactJsonPayload body) {
+    if (!java.util.Set.of("summary", "contributions").contains(action)) {
+      throw new ApiRefusal(404, "Action Downtime inconnue");
+    }
+    return sql.call("downtime_report", Map.of("_action", action, "_data", body));
+  }
 }
