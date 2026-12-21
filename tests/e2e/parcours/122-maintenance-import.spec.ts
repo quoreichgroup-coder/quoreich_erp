@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { identifiants, RUN, surveiller, verifierSocieteE2E } from "./outils";
+import { chercherEquipement } from "./maintenance-outils";
 
 /*
  * Maintenance V266 (module « en développement ») : import en masse des emplacements et des équipements.
@@ -31,6 +32,7 @@ test("maintenance : import des emplacements et des équipements, tout ou rien", 
   await d.getByRole("button", { name: "Enregistrer" }).click();
   await expect(d).toBeHidden();
   await page.goto("/maintenance/master-data");
+  await chercherEquipement(page, equipement);
   const ligneEquipement = page.locator("tr").filter({ hasText: equipement });
   await expect(ligneEquipement).toContainText("Non décrit");
   const code = (await ligneEquipement.locator("td").nth(1).innerText()).trim();
@@ -73,6 +75,7 @@ test("maintenance : import des emplacements et des équipements, tout ou rien", 
   await expect(toast(page, "2 emplacement(s) créé(s), 0 mis à jour, 1 équipement(s) décrit(s)")).toBeVisible();
   await expect(page.locator("tr").filter({ hasText: ligne })).toContainText(`Ligne import ${suffixe}`);
   await page.getByRole("tab", { name: "Équipements" }).click();
+  await chercherEquipement(page, equipement);
   await expect(ligneEquipement).toContainText(`Ligne import ${suffixe}`);
   await expect(ligneEquipement).toContainText("Élevée");
 

@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { identifiants, RUN, surveiller, verifierSocieteE2E } from "./outils";
+import { chercherEquipement, vuePlanning } from "./maintenance-outils";
 
 /*
  * Maintenance V268 (module « en développement ») : référence de planning figée, ordre replanifié avec un motif, puis
@@ -29,6 +30,7 @@ test("maintenance : référence de planning et écarts", async ({ page }, testIn
   await d.getByRole("button", { name: "Enregistrer" }).click();
   await expect(d).toBeHidden();
   await page.goto("/maintenance/master-data");
+  await chercherEquipement(page, equipement);
   await page.locator("tr").filter({ hasText: equipement }).getByRole("button", { name: "Décrire" }).click();
   d = page.getByRole("dialog");
   await d.getByRole("button", { name: "Enregistrer" }).click();
@@ -53,7 +55,7 @@ test("maintenance : référence de planning et écarts", async ({ page }, testIn
     return (await page.locator("tr").filter({ hasText: titre }).innerText()).match(/OTM-\d{4}-\d{4}/)![0];
   };
   const planifier = async (titre: string, debut: string, avecMotif: boolean) => {
-    await page.goto("/maintenance/transactions?tab=planning");
+    await page.goto("/maintenance/transactions?tab=planning&view=orders");
     await page.getByLabel("Fenêtre", { exact: true }).selectOption("13");
     await page.getByRole("tabpanel", { name: "Planification" }).locator("tr").filter({ hasText: titre }).getByRole("button", { name: "Planifier" }).click();
     const f = page.getByRole("dialog");
@@ -69,6 +71,7 @@ test("maintenance : référence de planning et écarts", async ({ page }, testIn
   const numero = await creerOrdre(objet);
   await planifier(objet, jour(60), false);
   const panneau = page.getByRole("tabpanel", { name: "Planification" });
+  await vuePlanning(page, "Références de planning");
   await panneau.getByRole("button", { name: "Figer le planning" }).click();
   d = page.getByRole("dialog");
   await d.getByLabel("Nom *").fill(reference);
@@ -113,6 +116,7 @@ test("maintenance : référence de planning et écarts", async ({ page }, testIn
   await planifier(ajout, jour(65), false);
 
   obs.etape("comparaison à la référence");
+  await vuePlanning(page, "Références de planning");
   await panneau.locator("tr").filter({ hasText: reference }).getByRole("button", { name: "Comparer" }).click();
   d = page.getByRole("dialog");
   await expect(d.getByTestId("eam-baseline-items").locator("tr").filter({ hasText: numero })).toContainText("+3 j");

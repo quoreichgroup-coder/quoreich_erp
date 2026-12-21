@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { identifiants, RUN, surveiller, verifierSocieteE2E } from "./outils";
+import { chercherEquipement, vuePlanning } from "./maintenance-outils";
 
 /*
  * Maintenance V268 (module « en développement ») : un ordre qui exige l'arrêt de l'équipement crée un conflit tant qu'il
@@ -29,6 +30,7 @@ test("maintenance : arrêt planifié et regroupement des ordres", async ({ page 
   await d.getByRole("button", { name: "Enregistrer" }).click();
   await expect(d).toBeHidden();
   await page.goto("/maintenance/master-data");
+  await chercherEquipement(page, equipement);
   await page.locator("tr").filter({ hasText: equipement }).getByRole("button", { name: "Décrire" }).click();
   d = page.getByRole("dialog");
   await d.getByRole("button", { name: "Enregistrer" }).click();
@@ -47,7 +49,7 @@ test("maintenance : arrêt planifié et regroupement des ordres", async ({ page 
   const numero = (await page.locator("tr").filter({ hasText: objet }).innerText()).match(/OTM-\d{4}-\d{4}/)![0];
 
   obs.etape("ordre planifié avec arrêt requis : conflit");
-  await page.goto("/maintenance/transactions?tab=planning");
+  await page.goto("/maintenance/transactions?tab=planning&view=orders");
   const panneau = page.getByRole("tabpanel", { name: "Planification" });
   const ligne = panneau.locator("tr").filter({ hasText: objet });
   await ligne.getByRole("button", { name: "Planifier" }).click();
@@ -61,11 +63,13 @@ test("maintenance : arrêt planifié et regroupement des ordres", async ({ page 
   await expect(page.getByTestId("eam-planning-conflicts")).toContainText(`Ordre ${numero} : il exige un arrêt`);
 
   obs.etape("diagramme de Gantt : barre de l'ordre");
+  await vuePlanning(page, "Planning");
   const barre = page.getByTestId("eam-gantt").getByRole("button", { name: new RegExp(`^${numero} `) });
   await expect(barre).toHaveText(objet);
   await expect(barre).toHaveAccessibleName(/\d{2}\/\d{2}\/\d{4} → \d{2}\/\d{2}\/\d{4}$/);
 
   obs.etape("arrêt planifié et regroupement");
+  await vuePlanning(page, "Arrêts planifiés");
   await panneau.getByRole("button", { name: "Nouvel arrêt" }).click();
   d = page.getByRole("dialog");
   await d.getByLabel("Code *").fill(arret);
@@ -89,11 +93,13 @@ test("maintenance : arrêt planifié et regroupement des ordres", async ({ page 
   await d.getByRole("button", { name: "Enregistrer" }).click();
   await expect(d).toBeHidden();
   await expect(toast(page, "Ordres regroupés dans l'arrêt")).toBeVisible();
-  await expect(ligne).toContainText(arret);
   await expect(ligneArret.locator("td").nth(5)).toHaveText("1");
+  await vuePlanning(page, "Ordres ouverts");
+  await expect(ligne).toContainText(arret);
   await expect(page.getByTestId("eam-planning-conflicts")).not.toContainText(`Ordre ${numero} : il exige un arrêt`);
 
   obs.etape("arrêt annulé : ordre détaché");
+  await vuePlanning(page, "Arrêts planifiés");
   await ligneArret.getByRole("button", { name: "Modifier" }).click();
   d = page.getByRole("dialog");
   await d.getByLabel("Statut").selectOption("cancelled");
@@ -101,9 +107,11 @@ test("maintenance : arrêt planifié et regroupement des ordres", async ({ page 
   await d.getByRole("button", { name: "Enregistrer" }).click();
   await expect(d).toBeHidden();
   await expect(ligneArret).toContainText("Annulé");
+  await vuePlanning(page, "Ordres ouverts");
   await expect(ligne).toContainText("à rattacher");
 
   obs.etape("Gantt : la barre ouvre l'ordre");
+  await vuePlanning(page, "Planning");
   await barre.click();
   await expect(page.getByRole("tab", { name: "Ordres de travail" })).toHaveAttribute("data-state", "active");
   await expect(page.locator("tr[data-state=selected]")).toContainText(numero);

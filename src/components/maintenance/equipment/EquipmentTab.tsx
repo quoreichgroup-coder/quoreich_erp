@@ -1,0 +1,205 @@
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { useMemo, useState } from "react";
+import { PaginationBar } from "@/components/DataTableControls";
+import { PAGE_SIZE } from "@/components/maintenance/common/lists";
+import { useTableFeatures } from "@/hooks/use-table-features";
+import { matchesSearch } from "@/lib/maintenance-views";
+import { useSearchParams } from "react-router-dom";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { EquipmentSheet } from "@/components/maintenance/MaintenanceEquipmentSheet";
+import { IdentifyEquipmentDialog } from "@/components/maintenance/MaintenanceIdentify";
+import { ObjectClassFields } from "@/components/maintenance/MaintenanceClasses";
+import { MasterDataImportDialog } from "@/components/maintenance/MaintenanceImport";
+import { BulkBar, BulkButton, SelectAllHead, SelectCell, useSelection } from "@/components/BulkSelection";
+import { printEquipmentLabels } from "@/lib/maintenance-labels";
+import { useAnalyticsSetup } from "@/hooks/use-analytics-setup";
+import { FieldSelect, formatDate, formatHours } from "@/components/maintenance/MaintenanceCommon";
+import { useMaintenanceEquipment, useMaintenanceRead } from "@/hooks/use-maintenance";
+import {
+  CRITICALITY_LABEL, NOTIFICATION_STATUS_LABEL, ORDER_STATUS_LABEL, TECHNICAL_STATUS_LABEL, characteristicInput, characteristicText,
+  type MaintenanceEngineering, type MaintenanceEquipment, type MaintenanceEquipmentDetail, type MaintenanceSetup,
+} from "@/lib/maintenance";
+import { tr } from "@/i18n";
+import { useSave } from "@/components/maintenance/common/use-save";
+
+const STATUS_LABEL = TECHNICAL_STATUS_LABEL;
+
+const equipmentId = (e: MaintenanceEquipment) => e.id;
+
+export function EquipmentTab({ tenantId, setup }: { tenantId: string; setup: MaintenanceSetup }) {
+  const [editing, setEditing] = useState<MaintenanceEquipment | null>(null);
+  const [history, setHistory] = useState<string | null>(null);
+  const [sheet, setSheet] = useState<string | null>(null);
+  const [importing, setImporting] = useState(false);
+  const [params, setParams] = useSearchParams();
+  const linkedCode = params.get("code");
+  const [identifying, setIdentifying] = useState(Boolean(linkedCode));
+  const closeIdentify = () => {
+    setIdentifying(false);
+    if (linkedCode) { const next = new URLSearchParams(params); next.delete("code"); setParams(next, { replace: true }); }
+  };
+  const { save, busy } = useSave(tenantId);
+  const canEdit = setup.permissions["maintenance.master_data"] === true;
+  const locationName = (id: string | null) => setup.locations.find((l) => l.id === id)?.name ?? "—";
+  const sel = useSelection(setup.equipment, equipmentId);
+  const [search, setSearch] = useState("");
+  const found = useMemo(() => {
+    const places = new Map(setup.locations.map((l) => [l.id, `${l.code} ${l.name}`]));
+    return setup.equipment.filter((e) => matchesSearch(search, e.code, e.name, places.get(e.functional_location_id ?? "")));
+  }, [setup.equipment, setup.locations, search]);
+  const table = useTableFeatures({ data: found, pageSize: PAGE_SIZE });
+  const [printing, setPrinting] = useState(false);
+  const printLabels = async () => {
+    setPrinting(true);
+    try {
+      await printEquipmentLabels(sel.chosen.map((e) => ({ code: e.code, name: e.name,
+        location: e.functional_location_id ? locationName(e.functional_location_id) : e.location })), window.location.origin);
+      toast.success(tr("maintenance:tpl.labels_generated", { n: sel.chosen.length }));
+    } catch (error) {
+      toast.error(tr("maintenance:messages.impossible_de_generer_les_etiquettes"), { description: error instanceof Error ? error.message : undefined });
+    } finally { setPrinting(false); }
+  };
+  return <Card>
+    <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2"><CardTitle>{tr("maintenance:master_data.equipements")}</CardTitle>
+      <div className="flex flex-wrap gap-2">
+        <Button variant="outline" onClick={() => setIdentifying(true)}>{tr("maintenance:master_data.identifier")}</Button>
+        <Button variant="outline" disabled={!canEdit} onClick={() => setImporting(true)}>{tr("maintenance:master_data.importer")}</Button>
+      </div></CardHeader>
+    {identifying && <IdentifyEquipmentDialog tenantId={tenantId} initialCode={linkedCode ?? undefined} onClose={closeIdentify}
+      onFound={(id) => { closeIdentify(); setSheet(id); }} />}
+    {importing && <MasterDataImportDialog tenantId={tenantId} onClose={() => setImporting(false)} />}
+    <BulkBar count={sel.chosen.length} onClear={sel.clear} testId="eam-equipment-bulk">
+      <BulkButton count={sel.chosen.length} label={tr("maintenance:master_data.etiquettes_qr")} disabled={printing} onClick={printLabels} />
+    </BulkBar>
+    <CardContent className="overflow-x-auto">
+      <div className="mb-3 max-w-md space-y-1"><Label htmlFor="eam-equipment-search">{tr("maintenance:ui.search_equipment")}</Label>
+        <Input id="eam-equipment-search" type="search" value={search} maxLength={100} placeholder={tr("maintenance:ui.search_equipment_hint")}
+          onChange={(e) => { setSearch(e.target.value); table.setPage(0); }} /></div>
+      <Table aria-label={tr("maintenance:master_data.equipements")} mobileColumns={[
+        { label: "", kind: "selection" }, { label: tr("maintenance:master_data.code") }, { label: tr("maintenance:master_data.designation"), kind: "primary" },
+        { label: tr("maintenance:master_data.emplacement_fonctionnel") }, { label: tr("maintenance:master_data.criticite") },
+        { label: tr("maintenance:master_data.statut_technique") }, { label: tr("maintenance:master_data.actions"), kind: "actions" }]}>
+        <TableHeader><TableRow>
+          <SelectAllHead sel={sel} pageIds={table.pagedData.map(equipmentId)} label={tr("maintenance:master_data.selectionner_tous_les_equipements")} />
+          <TableHead>{tr("maintenance:master_data.code")}</TableHead><TableHead>{tr("maintenance:master_data.designation")}</TableHead><TableHead>{tr("maintenance:master_data.emplacement_fonctionnel")}</TableHead>
+          <TableHead>{tr("maintenance:master_data.criticite")}</TableHead><TableHead>{tr("maintenance:master_data.statut_technique")}</TableHead><TableHead className="text-right">{tr("maintenance:master_data.actions")}</TableHead>
+        </TableRow></TableHeader>
+        <TableBody>
+          {table.pagedData.map((e) => <TableRow key={e.id}>
+            <SelectCell sel={sel} id={e.id} label={tr("maintenance:tpl.select_equipment", { code: e.code })} />
+            <TableCell className="font-mono text-xs">{e.code}</TableCell>
+            <TableCell>{e.name}{e.asset_code && <div className="text-xs text-muted-foreground">{tr("maintenance:master_data.immobilisation")} {e.asset_code}</div>}</TableCell>
+            <TableCell>{locationName(e.functional_location_id)}</TableCell>
+            <TableCell>{e.criticality ? CRITICALITY_LABEL[e.criticality] : "—"}</TableCell>
+            <TableCell>{e.technical_status ? STATUS_LABEL[e.technical_status] : tr("maintenance:master_data.non_decrit")}</TableCell>
+            <TableCell className="text-right"><div className="flex flex-wrap justify-end gap-1 max-md:justify-start">
+              <Button size="sm" variant="outline" disabled={!canEdit} onClick={() => setEditing(e)}>{tr("maintenance:master_data.decrire")}</Button>
+              <Button size="sm" variant="outline" disabled={e.object_version === 0} onClick={() => setSheet(e.id)}>{tr("maintenance:master_data.fiche")}</Button>
+              <Button size="sm" variant="ghost" onClick={() => setHistory(e.id)}>{tr("maintenance:master_data.historique")}</Button>
+            </div></TableCell>
+          </TableRow>)}
+          {setup.equipment.length === 0 && <TableRow><TableCell colSpan={7} className="text-center text-muted-foreground">
+            {tr("maintenance:master_data.aucun_equipement_enregistrez_les_dans_stocks")}</TableCell></TableRow>}
+          {setup.equipment.length > 0 && found.length === 0 && <TableRow><TableCell colSpan={7} className="text-center text-muted-foreground">
+            {tr("maintenance:ui.no_match")}</TableCell></TableRow>}
+        </TableBody>
+      </Table>
+      <PaginationBar page={table.page} totalPages={table.totalPages} totalItems={table.totalItems} pageSize={PAGE_SIZE} onPageChange={table.setPage} />
+    </CardContent>
+    {editing && <ObjectDialogLoader tenantId={tenantId} setup={setup} equipment={editing} busy={busy} onClose={() => setEditing(null)}
+      onSubmit={async (data) => { if (await save("save_object", data, tr("maintenance:messages.equipement_decrit"))) setEditing(null); }} />}
+    {sheet && <EquipmentSheet tenantId={tenantId} setup={setup} id={sheet} onClose={() => setSheet(null)} />}
+    {history && <HistoryDialog tenantId={tenantId} id={history} onClose={() => setHistory(null)} />}
+  </Card>;
+}
+
+/** Attend la fiche (classe et valeurs actuelles) avant d'ouvrir « Décrire » : le formulaire part de l'état enregistré. */
+function ObjectDialogLoader(props: { tenantId: string; setup: MaintenanceSetup; equipment: MaintenanceEquipment; busy: boolean;
+  onClose: () => void; onSubmit: (data: Record<string, unknown>) => void }) {
+  const described = props.equipment.object_version > 0;
+  const detail = useMaintenanceRead<MaintenanceEquipmentDetail>(props.tenantId, "read_equipment_detail", { id: props.equipment.id }, described);
+  const engineering = useMaintenanceRead<MaintenanceEngineering>(props.tenantId, "read_engineering");
+  if ((described && detail.isPending) || engineering.isPending) return null;
+  return <ObjectDialog {...props} engineering={engineering.data} detail={described ? detail.data : undefined} />;
+}
+
+function ObjectDialog({ setup, equipment, busy, onClose, onSubmit, engineering, detail }: {
+  setup: MaintenanceSetup; equipment: MaintenanceEquipment; busy: boolean; onClose: () => void;
+  onSubmit: (data: Record<string, unknown>) => void; engineering?: MaintenanceEngineering; detail?: MaintenanceEquipmentDetail;
+}) {
+  const [classId, setClassId] = useState(detail?.object?.class_id ?? "");
+  const [values, setValues] = useState<Record<string, string>>(() =>
+    Object.fromEntries((detail?.characteristics ?? []).map((c) => [c.code, characteristicText(c.value)])));
+  const classCodes = new Set((engineering?.classes ?? []).find((c) => c.id === classId)?.characteristics
+    .map((x) => (engineering?.characteristics ?? []).find((c) => c.id === x.characteristic_id)?.code).filter(Boolean) as string[]);
+  const [location, setLocation] = useState(equipment.functional_location_id ?? "");
+  const [parent, setParent] = useState(equipment.parent_equipment_id ?? "");
+  const [criticality, setCriticality] = useState<string>(equipment.criticality ?? "medium");
+  const [status, setStatus] = useState(equipment.technical_status ?? "in_service");
+  // D-B (gel du 20/12/2026) : section reprise sur chaque nouvel ordre de l'équipement.
+  const analytics = useAnalyticsSetup();
+  const currentSection = detail?.object?.analytic_value_id ?? "";
+  const [section, setSection] = useState(currentSection);
+  const sections = (analytics.data?.axes ?? []).filter((a) => a.active)
+    .flatMap((a) => a.values.filter((v) => v.active || v.id === currentSection).map((v) => ({ value: v.id, label: `${a.code} / ${v.code} — ${v.name}` })));
+  const parents = setup.equipment.filter((e) => e.id !== equipment.id && e.object_version > 0);
+  return <Dialog open onOpenChange={(open) => !open && onClose()}>
+    <DialogContent>
+      <DialogHeader><DialogTitle>{equipment.code} — {equipment.name}</DialogTitle></DialogHeader>
+      <div className="space-y-3">
+        <FieldSelect id="eam-object-location" label={tr("maintenance:master_data.emplacement_fonctionnel")} value={location} onChange={setLocation} placeholder="—"
+          options={setup.locations.filter((l) => l.active).map((l) => ({ value: l.id, label: `${l.code} — ${l.name}` }))} />
+        <FieldSelect id="eam-object-parent" label={tr("maintenance:master_data.equipement_parent")} value={parent} onChange={setParent} placeholder="—"
+          options={parents.map((e) => ({ value: e.id, label: `${e.code} — ${e.name}` }))} />
+        <ObjectClassFields engineering={engineering} classId={classId} onClassChange={setClassId} values={values} onValuesChange={setValues} />
+        <FieldSelect id="eam-object-criticality" label={tr("maintenance:master_data.criticite")} value={criticality} onChange={setCriticality}
+          options={Object.entries(CRITICALITY_LABEL).map(([value, label]) => ({ value, label }))} />
+        <FieldSelect id="eam-object-status" label={tr("maintenance:master_data.statut_technique")} value={status} onChange={setStatus}
+          disabled={status === "planned" || status === "decommissioned"}
+          options={Object.entries(STATUS_LABEL).filter(([value]) => equipment.object_version === 0
+            ? value !== "decommissioned" : value === status || value === "in_service" || value === "out_of_service")
+            .map(([value, label]) => ({ value, label }))} />
+        <FieldSelect id="eam-object-section" label={tr("maintenance:audit.default_section")} value={section} onChange={setSection}
+          placeholder={tr("maintenance:services_bom.aucune")} options={sections} />
+        <p className="text-xs text-muted-foreground">{tr("maintenance:audit.default_section_hint")}</p>
+        <p className="text-xs text-muted-foreground">{tr("maintenance:master_data.mise_en_service_installation_demontage_et")}</p>
+      </div>
+      <DialogFooter>
+        <Button variant="outline" onClick={onClose}>{tr("maintenance:master_data.annuler")}</Button>
+        <Button disabled={busy} onClick={() => onSubmit({
+          equipment_id: equipment.id, expected_version: equipment.object_version, functional_location_id: location || null,
+          parent_equipment_id: parent || null, criticality, technical_status: status, class_id: classId || null,
+          analytic_value_id: section || null,
+          ...(classId ? { characteristics: Object.fromEntries([...classCodes].map((code) => [code, characteristicInput(values[code] ?? "")])) } : {}),
+        })}>{tr("maintenance:master_data.enregistrer")}</Button>
+      </DialogFooter>
+    </DialogContent>
+  </Dialog>;
+}
+
+function HistoryDialog({ tenantId, id, onClose }: { tenantId: string; id: string; onClose: () => void }) {
+  const detail = useMaintenanceEquipment(tenantId, id);
+  return <Dialog open onOpenChange={(open) => !open && onClose()}>
+    <DialogContent className="max-w-2xl">
+      <DialogHeader><DialogTitle>{tr("maintenance:master_data.historique_de_maintenance")} {detail.data?.equipment.code ?? ""}</DialogTitle></DialogHeader>
+      {detail.isPending ? <p className="text-sm text-muted-foreground">{tr("maintenance:master_data.chargement")}</p>
+        : detail.error ? <p role="alert" className="text-sm text-destructive">{detail.error.message}</p>
+        : <div className="max-h-[70vh] space-y-3 overflow-y-auto text-sm">
+          <div><h3 className="font-semibold">{tr("maintenance:master_data.ordres_de_travail")}</h3>
+            <ul>{detail.data!.orders.map((o) => <li key={o.id}>{o.number} · {o.title} · {ORDER_STATUS_LABEL[o.status]} ·
+              {` ${formatHours(o.actual_hours)}`}</li>)}{detail.data!.orders.length === 0 && <li className="text-muted-foreground">{tr("maintenance:master_data.aucun")}</li>}</ul></div>
+          <div><h3 className="font-semibold">{tr("maintenance:master_data.notifications")}</h3>
+            <ul>{detail.data!.notifications.map((n) => <li key={n.id}>{n.number} · {n.title} · {NOTIFICATION_STATUS_LABEL[n.status]} ·
+              {` ${formatDate(n.reported_at)}`}</li>)}{detail.data!.notifications.length === 0 && <li className="text-muted-foreground">{tr("maintenance:master_data.aucune")}</li>}</ul></div>
+          <div><h3 className="font-semibold">{tr("maintenance:master_data.garde_stocks")}</h3>
+            <ul>{detail.data!.custody.map((c, i) => <li key={i}>{String(c.occurred_on ?? "")} · {String(c.action ?? "")} ·
+              {` ${String(c.actor_name ?? "")}`}</li>)}{detail.data!.custody.length === 0 && <li className="text-muted-foreground">{tr("maintenance:master_data.aucun_mouvement")}</li>}</ul></div>
+        </div>}
+    </DialogContent>
+  </Dialog>;
+}
