@@ -1,6 +1,7 @@
 {
   "item": {
     "production": "Dashboard",
+    "admin__backups": "Backups",
     "admin__import": "Data import",
     "admin__modules": "Module management",
     "ai__history": "AI history",

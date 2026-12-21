@@ -158,6 +158,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { title: "Rôles et autorisations", url: "/settings?tab=roles", icon: "UserCog" },
       { title: "Gestion des modules", url: "/admin/modules", icon: "Blocks" },
       { title: "Import de données", url: "/admin/import", icon: "Upload" },
+      { title: "Sauvegardes", url: "/admin/backups", icon: "DatabaseBackup" },
       { title: "Documentation", url: "/docs", icon: "HelpCircle" },
     ],
   },

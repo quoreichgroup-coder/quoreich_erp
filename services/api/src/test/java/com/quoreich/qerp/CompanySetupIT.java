@@ -422,6 +422,8 @@ class CompanySetupIT {
         + " 'create_tenant_for_user','join_tenant','create_tenant_invitation','revoke_tenant_invitation',"
         + " 'set_company_identity','set_company_language_settings','set_my_language_preferences','my_language_context',"
         + " 'save_company_setup_step','finish_company_setup','preview_module_activation','activate_module_group','deactivate_company_module',"
+        // V413 : la sauvegarde couvre toute la société, quels que soient ses modules ; droit et société vérifiés dans chaque fonction.
+        + " 'request_company_dump','request_company_load','decide_company_load','cancel_backup_request','backup_overview',"
         + " 'can_access_alert_module','mark_all_erp_alerts_read','resolve_all_erp_alerts','resolve_erp_alert')"))
         .as("only explicit bootstrap/authorization and per-row alert entry points bypass the common business guard").isEmpty();
   }

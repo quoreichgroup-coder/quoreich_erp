@@ -1,6 +1,7 @@
 {
   "item": {
     "production": "Tableau de bord",
+    "admin__backups": "Sauvegardes",
     "admin__import": "Import de données",
     "admin__modules": "Gestion des modules",
     "ai__history": "Historique IA",
