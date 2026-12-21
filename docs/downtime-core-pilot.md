@@ -54,4 +54,28 @@ Structure reprise de SAP MII / OEE et validée par le propriétaire le 21/12/202
 - `downtime_pilot_events.event_no` est unique par société, et non plus pour toute la base.
 
 Limites connues : les exceptions datées des calendriers Maintenance ne sont pas encore lues ; la page Quarts reste celle du pilote (Q1 / Q2) jusqu'au
-lot MII-2 ; le pilote garde ses points `SYN-`. Preuves : `DowntimeDonneesDeBaseIT`, `DowntimeMasterData.test.tsx`, `downtime-master.test.ts`.
+lot MII-4 (passation) ; le pilote garde ses points `SYN-`. Preuves : `DowntimeDonneesDeBaseIT`, `DowntimeMasterData.test.tsx`, `downtime-master.test.ts`.
+
+## Arrêts réels, V433 (lot MII-2, branche locale `module/downtime-mii2`)
+
+Ni publié, ni déployé. Aucun indicateur n'est calculé. Le pilote `SYN-` reste séparé.
+
+- **Arrêt** (`downtime_stops`) : numéro `ARR-AAAA-#####` du registre commun, point, début, reprise facultative, observation. Heures saisies à l'heure du
+  site, à la minute. Une clé de requête empêche qu'un renvoi crée deux arrêts. Deux arrêts d'un même point ne se chevauchent pas.
+- **Parts de motif** (`downtime_stop_segments`) : elles se suivent et couvrent toute la durée. Fractionner garde un seul arrêt. L'effet sur le temps est
+  photographié : changer ou désactiver un motif ne reclasse pas le passé. Une part « À qualifier » compte comme non planifiée.
+- **Quarts** : découpe calculée à la lecture, avec le temps hors quart. Un arrêt à cheval sur deux quarts reste un seul arrêt.
+- **État d'un point** : arrêté, en marche seulement si quelqu'un l'a constaté depuis le début du quart, sinon inconnu.
+- **Avis de maintenance** : l'arrêt cite un avis du même équipement, ou demande sa création à la Maintenance (`maintenance('notify')`). Aucune copie.
+  Clore l'avis ou l'ordre ne clôt jamais l'arrêt.
+- **Règles appliquées** : délai de saisie tardive et motif obligatoire. Annulation motivée ; l'arrêt annulé reste au registre.
+- Droits existants : `downtime.read`, `downtime.observe`, `downtime.declare`. Tables fermées, tout passe par `downtime_stop`
+  (API `POST /api/v1/downtime/stop/{action}`), avec contrôle de version et historique. Pièces jointes du type `downtime_stop`.
+
+Points à trancher par le propriétaire :
+
+1. **F012** : le constat de marche est un geste par point. Faut-il une confirmation obligatoire au début de chaque quart ?
+2. **F015** : corriger un motif est tracé, sans circuit. Faut-il contester une cause et la faire arbitrer par une autre personne ?
+3. **F022** : un arrêt cite un seul avis, et l'ordre de travail se lit dans la Maintenance depuis cet avis. Faut-il plusieurs avis par arrêt ?
+
+Preuves : `DowntimeArretsReelsIT`, `DowntimeStops.test.tsx`, parcours sur site 137, sauvegarde puis rechargement d'une société avec arrêts.
