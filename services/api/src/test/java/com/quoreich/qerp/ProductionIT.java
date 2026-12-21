@@ -45,7 +45,7 @@ class ProductionIT {
 
   @Test
   void tousLesScenariosSontPresents() throws IOException {
-    assertThat(scenarios().toList()).hasSize(14).contains("production-bom-qualification.sql", "production-settings.sql", "production-orders.sql",
+    assertThat(scenarios().toList()).hasSize(15).contains("production-bom-qualification.sql", "production-settings.sql", "production-orders.sql",
         "production-routing-supersede.sql");
   }
 

@@ -108,3 +108,25 @@ parcours navigateur.
   réservation de stock (VS-07) ; lots et généalogie (VS-09) ; recette métier du propriétaire.
 - Pour un produit fini, un **jeu de comptes d'article** « Produits finis » (36 / 736) donne la comptabilisation
   SYSCOHADA attendue ; sans jeu, les rôles par défaut de la société s'appliquent (311 / 6031).
+
+## 7. VS-06 : conversion du programme directeur en ordres (conception du 21/12/2026, V383)
+
+Décisions du propriétaire du 21/12/2026 (le MRP, VS-04, reste hors MVP : le besoin publié est la seule source) :
+
+| # | Décision |
+|---|---|
+| D-CV-1 | Conversion **un par un** (SAP CO40) **et groupée** (CO41) ; chaque ordre garde son besoin source. |
+| D-CV-2 | Quantité **brute** proposée (ni stock ni ordres ouverts déduits) ; le planificateur peut la baisser. |
+| D-CV-3 | Plusieurs ordres peuvent couvrir un besoin, **jamais plus que sa quantité** ; le besoin montre le reste. Remplace la « conversion autorisée unique » du backlog. |
+| D-CV-4 | Seul le **dernier besoin publié** pour article × site × date est convertible (version active SAP) ; les ordres issus d'une version antérieure de cette clé comptent sur sa quantité. |
+
+| SAP | Effet | QERP |
+|---|---|---|
+| MD04 / liste des ordres planifiés | Besoins et ordres déjà créés | `production_order('demands')` : dernier besoin par clé, quantité, converti, reste, versions possibles |
+| CO40 | Un ordre planifié devient un OF | `production_order('convert')` : besoin, version, quantité ≤ reste, dates, dépôts ; crée l'ordre par `create` et le rattache (`production_orders.demand_plan_id`) |
+| CO41 | Conversion groupée | l'écran appelle `convert` besoin par besoin (`useBulkRun` : refus regroupés) |
+
+Règles : droit `production.order` ; besoin de la société, dernier de sa clé, verrouillé pendant le calcul ; converti = somme
+des quantités des ordres **non annulés** rattachés à un besoin de la même clé (un ordre annulé rend sa quantité) ; version
+approuvée active de l'article et du site du besoin, à l'unité de la prévision ; tailles de lot et validité contrôlées par
+`create` ; aucun découpage automatique ; rejouer la même clé de requête rend le même ordre.
