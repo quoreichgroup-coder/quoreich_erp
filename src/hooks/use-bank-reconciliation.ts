@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { tr } from "@/i18n";
 import { supabase } from "@/integrations/supabase/client";
 import type { StatementLine } from "@/lib/bank-statement";
 import { apiGet, apiPatch, apiPost, apiPut, isApiEnabled } from "@/api/client";
@@ -67,20 +68,20 @@ const rpc = async (name: string, args: Record<string, unknown>) => {
   if (error) throw error;
   return data;
 };
-function useRpc<V>(fn: (v: V) => Promise<unknown>, ok: string | ((d: any) => string)) {
+function useRpc<V>(fn: (v: V) => Promise<unknown>, ok: (d: any) => string) {
   const qc = useQueryClient();
-  return useMutation({ mutationFn: fn, onSuccess: (d) => { invalidate(qc); toast.success(typeof ok === "string" ? ok : ok(d)); }, onError: (e: Error) => toast.error(e.message) });
+  return useMutation({ mutationFn: fn, onSuccess: (d) => { invalidate(qc); toast.success(ok(d)); }, onError: (e: Error) => toast.error(e.message) });
 }
 
 export const useImportStatement = () => useRpc((v: { account: string; fileName: string; from: string; to: string; opening: number; closing: number; lines: StatementLine[] }) =>
   rpc("import_bank_statement", { _account: v.account, _file_name: v.fileName, _period_start: v.from, _period_end: v.to, _opening: v.opening, _closing: v.closing, _lines: v.lines }),
-  (d) => `Relevé importé : ${d?.lignes ?? 0} ligne(s), ${d?.rapprochees ?? 0} rapprochée(s) automatiquement`);
-export const useAutoMatch = () => useRpc((statement: string) => rpc("auto_match_statement", { _statement: statement }), (n) => `${n} ligne(s) rapprochée(s)`);
-export const useCancelStatement = () => useRpc((statement: string) => rpc("cancel_bank_statement", { _statement: statement }), "Relevé annulé");
+  (d) => tr("treasury:reconciliation.imported", { lines: d?.lignes ?? 0, matched: d?.rapprochees ?? 0 }));
+export const useAutoMatch = () => useRpc((statement: string) => rpc("auto_match_statement", { _statement: statement }), (n) => tr("treasury:reconciliation.auto_matched", { lines: n }));
+export const useCancelStatement = () => useRpc((statement: string) => rpc("cancel_bank_statement", { _statement: statement }), () => tr("treasury:reconciliation.cancelled"));
 export const usePostStatementLine = () => useRpc((v: { line: string; counter: string; label: string }) =>
-  rpc("post_statement_line", { _line: v.line, _counter_account: v.counter, _description: v.label || null }), "Ligne comptabilisée et rapprochée");
-export const usePrepareReconciliation = () => useRpc((v: { account: string; date: string }) => rpc("prepare_bank_reconciliation", { _account: v.account, _date: v.date }), "État de rapprochement calculé");
-export const useValidateReconciliation = () => useRpc((id: string) => rpc("validate_bank_reconciliation", { _reconciliation: id }), "Rapprochement validé");
+  rpc("post_statement_line", { _line: v.line, _counter_account: v.counter, _description: v.label || null }), () => tr("treasury:reconciliation.line_posted"));
+export const usePrepareReconciliation = () => useRpc((v: { account: string; date: string }) => rpc("prepare_bank_reconciliation", { _account: v.account, _date: v.date }), () => tr("treasury:reconciliation.computed"));
+export const useValidateReconciliation = () => useRpc((id: string) => rpc("validate_bank_reconciliation", { _reconciliation: id }), () => tr("treasury:reconciliation.validated_done"));
 
 export function useSetMatch() {
   const qc = useQueryClient();
@@ -89,9 +90,9 @@ export function useSetMatch() {
       if (isApiEnabled()) { await apiPatch(`/api/v1/treasury/statement-lines/${v.line}/match`, { transaction_id: v.transaction }); return; }
       const { data, error } = await db.from("bank_statement_lines").update({ matched_transaction_id: v.transaction }).eq("id", v.line).select("id");
       if (error) throw error;
-      if (!data?.length) throw new Error("Refusé : droit « Rapprocher les relevés » requis.");
+      if (!data?.length) throw new Error(tr("treasury:reconciliation.refused"));
     },
-    onSuccess: (_d, v) => { invalidate(qc); toast.success(v.transaction ? "Ligne rapprochée" : "Rapprochement annulé"); },
+    onSuccess: (_d, v) => { invalidate(qc); toast.success(v.transaction ? tr("treasury:reconciliation.line_matched") : tr("treasury:reconciliation.unmatched_done")); },
     onError: (e: Error) => toast.error(e.message),
   });
 }

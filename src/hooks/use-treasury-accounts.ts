@@ -99,7 +99,7 @@ export function useAdoptLedgerEntries() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (account: string) => Number(await rpc("adopt_ledger_entries", { _account: account })),
-    onSuccess: (n) => { invalidate(qc); if (n) toast.success(tr("gl:control.gap_adopt_done", { count: n })); else toast.info(tr("gl:control.gap_adopt_none")); },
+    onSuccess: (n) => { invalidate(qc); if (n) toast.success(tr("gl:control.gap_adopt_done", { entries: n })); else toast.info(tr("gl:control.gap_adopt_none")); },
     onError: (e: Error) => toast.error(e.message),
   });
 }
