@@ -45,7 +45,7 @@ describe("droits dits par la base (my_access)", () => {
 
   it("trésorerie : admin a tout (l'ancien calcul l'ignorait) ; un rôle sur mesure, exactement ses droits", async () => {
     mocks.rpc.mockResolvedValue({ data: { roles: ["admin"], permissions: [
-      "treasury.create_txn", "treasury.import_statement", "treasury.match", "treasury.validate_recon", "treasury.edit_forecast",
+      "treasury.create_txn", "treasury.reverse_txn", "treasury.import_statement", "treasury.match", "treasury.validate_recon", "treasury.edit_forecast",
       "treasury.manage_accounts", "treasury.export", "treasury.view_sensitive", "treasury.close_period", "treasury.audit",
     ] }, error: null });
     const admin = renderHook(() => useMyTreasuryRoles(), { wrapper }).result;
@@ -57,6 +57,7 @@ describe("droits dits par la base (my_access)", () => {
     const caissier = renderHook(() => useMyTreasuryRoles(), { wrapper }).result;
     await waitFor(() => expect(caissier.current.canMatch).toBe(true));
     expect(caissier.current.canClosePeriod).toBe(false);
+    expect(caissier.current.canReverseTxn).toBe(false);
     expect(caissier.current.canExport).toBe(false);
   });
 
