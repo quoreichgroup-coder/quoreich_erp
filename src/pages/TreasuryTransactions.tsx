@@ -145,7 +145,7 @@ export default function TreasuryTransactions() {
                     <td className="text-right tabular-nums text-destructive">{Number(m.amount) < 0 ? fmt(-m.amount) : ""}</td></>}
                   <td className="pl-3">{m.is_reconciled ? <StatusBadge status="success" label="Rapproché" /> : <span className="text-muted-foreground">—</span>}</td>
                   {canReverse && <td className="text-right pr-2">{reversibleMovement(m, reversed) && (
-                    <Button size="sm" variant="ghost" className="h-7 text-xs text-destructive" disabled={reverse.isPending}
+                    <Button size="sm" variant="ghost" className="sm:h-7 text-xs text-destructive" disabled={reverse.isPending}
                       aria-label={`Annuler le mouvement ${m.reference ?? m.description ?? ""}`} onClick={() => cancelMovement(m)}>Annuler</Button>)}</td>}
                 </tr>
               ))}
