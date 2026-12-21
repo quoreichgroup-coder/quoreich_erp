@@ -196,6 +196,12 @@ public class ReceivableController {
     return sql.list("SELECT * FROM public.ar_credit_exposure_view ORDER BY outstanding DESC");
   }
 
+  @GetMapping("/api/v1/ar/audit-trail")
+  @Operation(operationId = "listArAuditTrail", summary = "Piste d'audit des lots clients (factures, encaissements, avoirs, acomptes)")
+  public JsonNode auditTrail(@RequestParam(defaultValue = "100") int limit) {
+    return sql.list("SELECT * FROM public.gl_audit_logs WHERE batch_id ILIKE 'GLB-AR%' ORDER BY seq DESC LIMIT ?", Math.min(Math.max(limit, 1), 500));
+  }
+
   // ─── Acomptes, crédits, lettrage, relevé ───
 
   @GetMapping("/api/v1/ar/customer-credits")
