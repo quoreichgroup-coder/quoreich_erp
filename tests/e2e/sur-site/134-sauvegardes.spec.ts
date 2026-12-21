@@ -29,7 +29,7 @@ test("sauvegardes : demande, seconde personne, rechargement réel", async ({ pag
   await page.getByRole("dialog").getByPlaceholder("Raison sociale ou nom").fill(client);
   await page.getByRole("dialog").getByRole("button", { name: /^(Enregistrer|Créer|Ajouter)/ }).click();
   await page.getByPlaceholder("Rechercher un client...").fill(client);
-  await expect(page.getByRole("cell", { name: client })).toBeVisible();
+  await expect(page.getByRole("cell", { name: client, exact: true })).toBeVisible();
 
   obs.etape("rôle Administrateur du second membre, donné après l'archive");
   const session = JSON.parse(readFileSync(SECOND, "utf8")) as { origins: { localStorage: { name: string; value: string }[] }[] };
@@ -72,7 +72,7 @@ test("sauvegardes : demande, seconde personne, rechargement réel", async ({ pag
   await page.goto("/customers");
   await expect(page.getByRole("cell").first()).toBeVisible();
   await page.getByPlaceholder("Rechercher un client...").fill(client);
-  await expect(page.getByRole("cell", { name: client })).toHaveCount(0);
+  await expect(page.getByRole("cell", { name: client, exact: true })).toHaveCount(0);
   r = await roles();
   await expect(r.admin).toHaveCount(0);
   expect(obs.inattendus(), JSON.stringify(obs.inattendus(), null, 1)).toEqual([]);
