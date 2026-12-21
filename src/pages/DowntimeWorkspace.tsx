@@ -14,6 +14,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { downtimeEventsBetween, downtimePilotRequest, type DowntimeEvent, type DowntimePilotSnapshot, type DowntimePoint } from "@/api/downtime";
 import { DowntimeMasterData } from "@/components/downtime/DowntimeMasterData";
 import { DowntimeRulesCard } from "@/components/downtime/DowntimeRulesCard";
+import { DowntimeStops } from "@/components/downtime/DowntimeStops";
 import { useTenantId } from "@/hooks/use-tenant";
 import { useMyAccess } from "@/hooks/use-my-access";
 import { currentShift, portionsForShift, shiftWindow, type ShiftCode } from "@/lib/downtime-shifts";
@@ -122,7 +123,9 @@ export default function DowntimeWorkspace({ view }: { view: DowntimeView }) {
     <PageHeader title={title} description={description} actions={<Button variant="outline" asChild><Link to="/downtime/import">{t("importCsv")}</Link></Button>} />
     {tenant.data && view === "master-data" && <DowntimeMasterData tenant={tenant.data} canManage={can("downtime.master")} />}
     {tenant.data && view === "settings" && <DowntimeRulesCard tenant={tenant.data} canEdit={can("downtime.settings")} />}
-    {(view === "master-data" || view === "settings") && <h2 className="text-xl font-semibold">{t("pilotData")}</h2>}
+    {tenant.data && can("downtime.read") && (view === "control" || view === "transactions")
+      && <DowntimeStops tenant={tenant.data} view={view} canDeclare={canDeclare} canObserve={canObserve} />}
+    {["master-data", "settings", "control", "transactions"].includes(view) && <h2 className="text-xl font-semibold">{t("pilotData")}</h2>}
     <p className="text-sm text-muted-foreground">{t("pilotNotice")}</p>
     {tenant.isError && <p role="alert">{tenant.error?.message}</p>}
     {snapshot.isLoading && <p role="status">{t("loading")}</p>}

@@ -6,11 +6,11 @@
     },
     "control": {
       "title": "Downtime — Contrôle",
-      "description": "Observer les points et confirmer les reprises, sans déduction automatique d'état."
+      "description": "Constater la marche des points et déclarer leurs arrêts, sans déduction automatique d'état."
     },
     "transactions": {
       "title": "Downtime — Transactions",
-      "description": "Déclarer et consulter les événements du pilote synthétique."
+      "description": "Déclarer, reprendre et qualifier les arrêts."
     },
     "master-data": {
       "title": "Downtime — Données de base",
@@ -226,7 +226,7 @@
   },
   "rules": {
     "title": "Règles de calcul",
-    "help": "Ces règles serviront aux arrêts et indicateurs des prochains lots. Le pilote synthétique ne les utilise pas.",
+    "help": "La saisie tardive et le motif obligatoire s'appliquent aux arrêts réels. Les micro-arrêts et la règle de ligne serviront aux indicateurs du prochain lot. Le pilote synthétique n'utilise aucune règle.",
     "minor_stop_minutes": "Micro-arrêt : jusqu'à (minutes)",
     "late_entry_hours": "Saisie tardive refusée après (heures)",
     "noLimit": "Pas de limite",
@@ -237,5 +237,82 @@
     "reason_required": "Motif obligatoire pour clore un arrêt",
     "readOnly": "Lecture seule : il faut le droit de modifier les règles des arrêts."
   },
-  "pilotData": "Pilote synthétique"
+  "pilotData": "Pilote synthétique",
+  "stops": {
+    "title": "Registre des arrêts",
+    "pointsTitle": "État des points d'arrêt",
+    "noPoint": "Aucun point d'arrêt : créez d'abord une ligne et un point dans Données de base.",
+    "unknownHelp": "Aucune marche constatée depuis le début du quart.",
+    "since": "Depuis le {{at}}",
+    "confirmRunning": "Constater la marche",
+    "confirmRunningOf": "Constater la marche de {{code}}",
+    "declare": "Déclarer un arrêt",
+    "declareOf": "Déclarer un arrêt de {{code}}",
+    "declareHelp": "Heures locales du site. Laissez la reprise vide si la machine est encore arrêtée.",
+    "filterStatus": "Filtrer par statut",
+    "filterPoint": "Filtrer par point",
+    "from": "Du",
+    "to": "Au",
+    "all": "Tous",
+    "onlyToQualify": "À qualifier seulement ({{count}})",
+    "empty": "Aucun arrêt pour ce filtre.",
+    "start": "Début de l'arrêt",
+    "end": "Reprise",
+    "reason": "Motif",
+    "toQualify": "À qualifier",
+    "observation": "Observation",
+    "resume": "Enregistrer la reprise",
+    "cancelledFor": "Annulé : {{reason}}",
+    "parts": "Motifs de l'arrêt",
+    "partReason": "Motif {{n}}",
+    "partUntil": "Fin de la part {{n}}",
+    "partNote": "Commentaire {{n}}",
+    "note": "Commentaire",
+    "removePart": "Retirer la part {{n}}",
+    "untilResumed": "jusqu'à la reprise",
+    "untilNow": "en cours",
+    "partsHelp": "Fractionner garde un seul arrêt : les parts se suivent et couvrent toute sa durée. Un temps à qualifier compte comme non planifié.",
+    "split": "Fractionner",
+    "saveParts": "Enregistrer les motifs",
+    "notice": "Avis de maintenance",
+    "noNotice": "Aucun avis lié.",
+    "noEquipment": "Ce point n'a pas d'équipement : renseignez-le dans Données de base pour lier un avis.",
+    "existingNotice": "Avis de cet équipement",
+    "link": "Lier l'avis",
+    "unlink": "Délier",
+    "createNotice": "Créer un avis",
+    "cancelReason": "Motif d'annulation",
+    "cancelStop": "Annuler l'arrêt",
+    "shifts": "Temps par quart",
+    "offShift": "Hors quart",
+    "history": "Historique",
+    "statuses": {
+      "OPEN": "Ouvert",
+      "CLOSED": "Clos",
+      "CANCELLED": "Annulé"
+    },
+    "columns": {
+      "number": "Numéro",
+      "status": "Statut",
+      "line": "Ligne",
+      "point": "Point d'arrêt",
+      "equipment": "Équipement",
+      "start": "Début",
+      "end": "Fin",
+      "duration": "Durée",
+      "minutes": "Minutes",
+      "reason": "Motif",
+      "timeElement": "Effet sur le temps",
+      "observation": "Observation",
+      "notice": "Avis de maintenance"
+    },
+    "actions": {
+      "declare": "Déclaré",
+      "resume": "Reprise",
+      "qualify": "Motifs modifiés",
+      "cancel": "Annulé",
+      "link_notice": "Avis lié ou délié",
+      "create_notice": "Avis créé"
+    }
+  }
 }

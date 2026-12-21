@@ -45,7 +45,11 @@ export const downtimePilotRequest = <T>(tenant: string, action: string, data: Re
 export const downtimeMasterRequest = <T>(tenant: string, action: string, data: Record<string, unknown> = {}) =>
   downtimeRequest<T>("master", tenant, action, data);
 
-async function downtimeRequest<T>(area: "pilot" | "master", tenant: string, action: string, data: Record<string, unknown>): Promise<T> {
+/** Arrêts réels (V433). */
+export const downtimeStopRequest = <T>(tenant: string, action: string, data: Record<string, unknown> = {}) =>
+  downtimeRequest<T>("stop", tenant, action, data);
+
+async function downtimeRequest<T>(area: "pilot" | "master" | "stop", tenant: string, action: string, data: Record<string, unknown>): Promise<T> {
   const payload = { ...data, expected_tenant: tenant };
   let result: T;
   if (isApiEnabled()) {

@@ -45,4 +45,14 @@ public class DowntimeController {
     }
     return sql.call("downtime_master", Map.of("_action", action, "_data", body));
   }
+
+  @PostMapping("/stop/{action}")
+  @Operation(operationId = "downtimeStop", summary = "Arrêts réels : registre, reprise, parts de motif et avis de maintenance")
+  public JsonNode stop(@PathVariable String action, @RequestBody ExactJsonPayload body) {
+    if (!java.util.Set.of("snapshot", "detail", "declare", "resume", "qualify", "cancel", "confirm_running", "search_notices", "link_notice",
+        "create_notice").contains(action)) {
+      throw new ApiRefusal(404, "Action Downtime inconnue");
+    }
+    return sql.call("downtime_stop", Map.of("_action", action, "_data", body));
+  }
 }
