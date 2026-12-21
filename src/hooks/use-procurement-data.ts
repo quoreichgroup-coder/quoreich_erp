@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { saveDocumentDraft } from "@/lib/document-draft";
 import { type LineAnalytics } from "@/hooks/use-document-analytics";
 import { useTenantRoleMembers } from "@/hooks/use-role-members";
+import { allPages } from "@/lib/all-pages";
 import { apiDelete, apiGet, apiPatch, apiPost, apiPut, isApiEnabled } from "@/api/client";
 
 const P = "/api/v1/procurement";
@@ -29,13 +30,12 @@ export function useRequisitions() {
     queryKey: ["purchase-requisitions", tenant], enabled: !!tenant,
     queryFn: async () => {
       if (isApiEnabled()) return apiGet<any[]>(`${P}/requisitions`);
-      const { data, error } = await supabase
+      return allPages<any>((from, to) => supabase
         .from("purchase_requisitions")
         .select("*, lines:requisition_lines(*, base_price_text:estimated_unit_cost::text, quantity_text:quantity::text)")
         .eq("tenant_id", tenant!)
-        .order("created_at", { ascending: false });
-      if (error) throw error;
-      return data;
+        .order("created_at", { ascending: false }).order("id").order("line_seq", { referencedTable: "lines" })
+        .range(from, to));
     },
   });
 }
@@ -76,13 +76,12 @@ export function usePurchaseOrders() {
     queryKey: ["purchase-orders", tenant], enabled: !!tenant,
     queryFn: async () => {
       if (isApiEnabled()) return apiGet<any[]>(`${P}/purchase-orders`);
-      const { data, error } = await supabase
+      return allPages<any>((from, to) => supabase
         .from("purchase_orders")
         .select("*, supplier:suppliers(name), lines:po_lines(*, base_price_text:unit_cost::text, currency_price_text:fx_unit_cost::text, quantity_text:quantity::text), import_file_orders(import_file:import_files(id, file_number, status, eta))")
         .eq("tenant_id", tenant!)
-        .order("created_at", { ascending: false });
-      if (error) throw error;
-      return data;
+        .order("created_at", { ascending: false }).order("id").order("line_seq", { referencedTable: "lines" })
+        .range(from, to));
     },
   });
 }
@@ -130,12 +129,11 @@ export function useGoodsReceipts() {
     queryKey: ["goods-receipts"],
     queryFn: async () => {
       if (isApiEnabled()) return apiGet<any[]>(`${P}/goods-receipts`);
-      const { data, error } = await supabase
+      return allPages<any>((from, to) => supabase
         .from("goods_receipts")
         .select("*, po:purchase_orders(po_number, supplier:suppliers(name)), lines:gr_lines(*, bin:warehouse_bins(code))")
-        .order("created_at", { ascending: false });
-      if (error) throw error;
-      return data;
+        .order("created_at", { ascending: false }).order("id")
+        .range(from, to));
     },
   });
 }

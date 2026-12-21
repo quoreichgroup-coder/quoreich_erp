@@ -84,6 +84,8 @@ class SchemaMigrationIT {
           "user_roles/Admins update roles",
           "user_roles/Admins view all roles",
           "user_roles/Users can view own roles",
+          // V414 : seule assign_procurement_role écrit ce journal.
+          "procurement_role_audit/procurement_role_audit_insert",
           // V116 — écritures ouvertes à tout membre (achats, prévisions, modèles, circuits, ancienne matrice, IA).
           "purchase_requisitions/Tenant isolation", "requisition_lines/Access via requisition", "purchase_orders/Tenant isolation",
           "po_lines/Access via PO", "goods_receipts/Tenant isolation", "gr_lines/Access via GR",

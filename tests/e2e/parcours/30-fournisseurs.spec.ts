@@ -50,6 +50,7 @@ async function nouvelleFacture(page: Page, fournisseur: string, numero: string, 
     await d.getByLabel("Commande d'origine").selectOption(await options.filter({ hasText: commande }).getAttribute("value") ?? "");
     await expect(d.getByLabel("Libellé ligne 1"), "lignes reçues reprises de la commande").not.toHaveValue("");
   }
+  await expect(champ(d, "N° Facture"), "numéro du fournisseur : jamais prérempli (GAP-021)").toHaveValue("");
   await champ(d, "N° Facture").fill(numero);
   await champ(d, "Date").fill(aujourdhui());
   await champ(d, "Échéance").fill(aujourdhui());

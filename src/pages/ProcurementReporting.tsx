@@ -1,3 +1,4 @@
+import { allPages } from "@/lib/all-pages";
 import { Table } from "@/components/ui/table";
 import { PageHeader } from "@/components/PageHeader";
 import { useMemo, useState } from "react";
@@ -26,17 +27,6 @@ const fmt = (n: number) => n.toLocaleString("fr-FR", { maximumFractionDigits: 1 
 const MOIS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
 const tip = { fontSize: 11, background: "hsl(var(--popover))", border: "1px solid hsl(var(--border))", borderRadius: 6 };
 
-async function allPages<T>(build: (from: number) => any): Promise<T[]> {
-  const out: T[] = [];
-  for (let from = 0; ; from += 1000) {
-    const { data, error } = await build(from);
-    if (error) throw error;
-    out.push(...(data ?? []));
-    if (!data || data.length < 1000) break;
-  }
-  return out;
-}
-
 function useProcurementReportData() {
   const { data: tenantId } = useTenantId();
   return useQuery({
@@ -46,9 +36,9 @@ function useProcurementReportData() {
     queryFn: async () => {
       const db = supabase as any;
       const [pos, grs] = isApiEnabled() ? await apiGet<{ pos: any[]; grs: ReportGR[] }>("/api/v1/procurement/report").then((r) => [r.pos, r.grs] as const) : await Promise.all([
-        allPages<any>((f) => db.from("purchase_orders").select("id, po_number, order_date, expected_date, total, status, supplier:suppliers(name, category)")
-          .eq("tenant_id", tenantId).order("order_date").range(f, f + 999)),
-        allPages<ReportGR>((f) => db.from("goods_receipts").select("po_id, receipt_date, status").eq("tenant_id", tenantId).range(f, f + 999)),
+        allPages<any>((f, to) => db.from("purchase_orders").select("id, po_number, order_date, expected_date, total, status, supplier:suppliers(name, category)")
+          .eq("tenant_id", tenantId).order("order_date").order("id").range(f, to)),
+        allPages<ReportGR>((f, to) => db.from("goods_receipts").select("po_id, receipt_date, status").eq("tenant_id", tenantId).order("id").range(f, to)),
       ]);
       return {
         pos: pos.map((p): ReportPO => ({ id: p.id, po_number: p.po_number, order_date: p.order_date, expected_date: p.expected_date, total: Number(p.total ?? 0),

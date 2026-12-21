@@ -72,7 +72,7 @@ public class ProcurementController {
   @Operation(operationId = "listRequisitions", summary = "Demandes d'achat avec leurs lignes")
   public JsonNode requisitions() {
     return sql.list("SELECT r.*, coalesce((SELECT jsonb_agg(to_jsonb(l)"
-        + " || jsonb_build_object('base_price_text',l.estimated_unit_cost::text,'quantity_text',l.quantity::text))"
+        + " || jsonb_build_object('base_price_text',l.estimated_unit_cost::text,'quantity_text',l.quantity::text) ORDER BY l.line_seq)"
         + " FROM public.requisition_lines l WHERE l.requisition_id = r.id), '[]'::jsonb) AS lines"
         + " FROM public.purchase_requisitions r ORDER BY r.created_at DESC");
   }
@@ -81,7 +81,7 @@ public class ProcurementController {
   @Operation(operationId = "listPurchaseOrders", summary = "Commandes avec le fournisseur et les lignes")
   public JsonNode purchaseOrders() {
     return sql.list("SELECT o.*, (SELECT to_jsonb(x) FROM (SELECT name FROM public.suppliers WHERE id = o.supplier_id) x) AS supplier,"
-        + " coalesce((SELECT jsonb_agg(to_jsonb(l) || jsonb_build_object('base_price_text',l.unit_cost::text,'currency_price_text',l.fx_unit_cost::text,'quantity_text',l.quantity::text))"
+        + " coalesce((SELECT jsonb_agg(to_jsonb(l) || jsonb_build_object('base_price_text',l.unit_cost::text,'currency_price_text',l.fx_unit_cost::text,'quantity_text',l.quantity::text) ORDER BY l.line_seq)"
         + " FROM public.po_lines l WHERE l.po_id = o.id), '[]'::jsonb) AS lines,"
         // V188 : dossier d'import de la commande, pour la vue « Commandes import ».
         + " coalesce((SELECT jsonb_agg(jsonb_build_object('import_file', jsonb_build_object('id', f.id, 'file_number', f.file_number,"
