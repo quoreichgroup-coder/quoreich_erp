@@ -18,7 +18,7 @@ zéro écart pour Compta, E2E QUOREICH et Tutoriel GL. Les acomptes concordent p
 | CL-5 | Moyenne | La piste d'audit clients est toujours vide : elle cherche « AR » dans un numéro de lot qui a la forme `LOT-VT-…`. | `ARControl.tsx` |
 | CL-6 | Moyenne | « DSO » affiche l'âge moyen des factures ouvertes, brouillons compris. Ce n'est pas un délai moyen de recouvrement. | V9 |
 | CL-7 | Faible | Écran moitié anglais, moitié français, sans catalogue de traduction ; règles de notification et journal en anglais. | `ARControl.tsx` |
-| CL-8 | Donnée | ROXGOLD SANGO : écart de 750 000 XOF. La facture INV-MMI2DRA9 du 08/03/2026 n'a pas d'écriture de vente, alors que son règlement en a une. | Production, lecture seule |
+| CL-8 | Donnée | ROXGOLD SANGO : écart de 750 000 XOF. La facture INV-MMI2DRA9 du 08/03/2026 n'a pas d'écriture de vente, alors que son règlement en a une. Script `scripts/data/rattrapage-factures-ar/rattrapage.sql`, simulé en production le 21/12/2026 (transaction annulée) : DR 4110 / CR 4000 de 750 000 au 08/03/2026, écart ramené à zéro. Reste un avoir CN-2026-0001 (« retour », 750 000, 14/12/2026) sur cette facture déjà soldée : crédit client ni imputé ni remboursé, à confirmer. | Production, lecture seule |
 
 ## 3. Référence SAP
 
