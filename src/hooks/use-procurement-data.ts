@@ -441,6 +441,25 @@ export function useProcurementSLA() {
   });
 }
 
+/** Commande reçue dont la facture n'est pas encore soumise (V415) ; `overdue` suit le seuil « réception → facture » de la société. */
+export interface ReceivedNotInvoiced {
+  po_id: string; po_number: string; supplier_name: string | null; order_date: string; status: string; waiting_since: string;
+  days_waiting: number; threshold_days: number; overdue: boolean; amount_to_invoice: number; invoices_in_entry: number;
+}
+
+export function useReceivedNotInvoiced() {
+  const { data: tenantId } = useTenantId();
+  return useQuery({
+    queryKey: ["received-not-invoiced", tenantId],
+    enabled: !!tenantId,
+    queryFn: async () => {
+      if (isApiEnabled()) return apiGet<ReceivedNotInvoiced[]>(`${P}/received-not-invoiced`);
+      return allPages<ReceivedNotInvoiced>((from, to) => (supabase as any).from("purchase_received_not_invoiced_view").select("*")
+        .eq("tenant_id", tenantId).order("waiting_since", { ascending: true }).order("po_id").range(from, to));
+    },
+  });
+}
+
 // ── Audit trail ──────────────────────────────────────────────────────────
 
 export function useProcurementAudit(filters?: { dateFrom?: string; dateTo?: string; eventType?: string }) {

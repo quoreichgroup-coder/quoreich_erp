@@ -51,7 +51,7 @@ Références :
 | S-01 | **Le compte 401 de ROXGOLD ne correspond pas au sous-registre.** Trois règlements du 08/03/2026 (9 400 000) n'ont pas d'écriture : le 401 n'a pas été débité. Les 500 000 restants sont un doublon d'écriture de paiement (déclencheurs en double, avant V16), que `scripts/data/doublons-declencheurs/corriger.psql` contre-passe. | 401 = 14 800 000 ; factures approuvées non soldées = 5 900 000 | **Bloquant** pour le bilan de ce client |
 | S-02 | 97 règlements (clients et fournisseurs) n'ont pas de mouvement de trésorerie. Ils datent d'avant V70 (08/03 au 19/11). Le solde des comptes bancaires les ignore. | Requête `payments` sans `bank_transactions` | Important |
 | S-03 | Le statut `overdue` enregistré n'est posé qu'au paiement : 18 factures échues restent `open` en base. La PR #68 calcule le retard à l'écran, mais tout futur lecteur du statut brut se trompera. | 18 factures | Mineur après la PR #68 |
-| S-04 | Une commande reçue depuis plus de 60 jours n'a toujours pas de facture. Aucune alerte ne signale ce cas. | 1 commande | Mineur (rapport à prévoir) |
+| S-04 | Une commande reçue depuis plus de 60 jours n'a toujours pas de facture. Aucune alerte ne signale ce cas. | 1 commande | **Corrigé (V415)** : Contrôle → « Reçu non facturé », seuil « réception → facture » de la société ; les délais du circuit s'affichaient 3 600 fois trop grands (secondes ÷ 24), corrigés |
 | S-05 | Aucune facture approuvée sans écriture : V37 et le rattrapage ont tenu. | 0 | Conforme |
 
 S-01 et S-02 corrigent des données historiques. Il faut un script de rattrapage en simulation, puis votre accord ou celui du comptable avant de l'appliquer. Même procédé que `scripts/data/rattrapage-ecritures-ap/`.

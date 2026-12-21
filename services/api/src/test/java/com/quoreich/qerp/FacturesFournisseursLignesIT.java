@@ -171,6 +171,37 @@ class FacturesFournisseursLignesIT {
     }
   }
 
+  @Test
+  @DisplayName("V415 : reçu non facturé (réceptions couvertes dans l'ordre, seuil de la société, lecteur d'une autre société exclu) et délais en jours")
+  void recuNonFacture() throws SQLException {
+    owner("UPDATE procurement_settings SET sla_gr_to_ap_days = 7 WHERE tenant_id = '" + A + "'");
+    String[] c = commande();
+    String ancienne = recevoir(c[0], c[1], 4, null, 0), recente = recevoir(c[0], c[1], 6, null, 0);
+    // Dates relatives au jour du test : pièces déjà validées, corrigées par le propriétaire sans déclencheur.
+    owner("SET session_replication_role = replica; UPDATE goods_receipts SET receipt_date = CURRENT_DATE - 30 WHERE id = '" + ancienne + "';"
+        + "UPDATE goods_receipts SET receipt_date = CURRENT_DATE - 5 WHERE id = '" + recente + "';"
+        + "UPDATE purchase_orders SET order_date = CURRENT_DATE - 40 WHERE id = '" + c[0] + "'; SET session_replication_role = origin");
+    String vue = "SELECT days_waiting || '/' || threshold_days || ' ' || overdue || ' ' || amount_to_invoice || ' ' || invoices_in_entry"
+        + " FROM purchase_received_not_invoiced_view WHERE po_id = '" + c[0] + "'";
+    assertThat(asUser(LECTEUR, vue)).as("dix reçus, rien de facturé").isEqualTo("30/7 true 10000.00 0");
+    assertThat(asUser(LECTEUR, "SELECT po_to_gr_days::text FROM procurement_sla_view WHERE po_id = '" + c[0] + "'")).as("délai en jours").isEqualTo("10");
+
+    String f = facture(c[0]);
+    ligne(f, 1, c[1], "Ciment", "4", "1000", null);
+    assertThat(asUser(LECTEUR, vue)).as("un brouillon ne couvre rien, il est signalé").isEqualTo("30/7 true 10000.00 1");
+    approuver(f);
+    assertThat(asUser(LECTEUR, vue)).as("la facture couvre la réception la plus ancienne").isEqualTo("5/7 false 6000.00 0");
+    owner("UPDATE procurement_settings SET sla_gr_to_ap_days = 3 WHERE tenant_id = '" + A + "'");
+    assertThat(asUser(LECTEUR, vue)).as("seuil de la société").isEqualTo("5/3 true 6000.00 0");
+    assertThat(asUser(PostgresFixture.BETA_USER, "SELECT count(*)::text FROM purchase_received_not_invoiced_view WHERE po_id = '" + c[0] + "'"))
+        .as("autre société").isEqualTo("0");
+
+    String solde = facture(c[0]);
+    ligne(solde, 1, c[1], "Ciment", "6", "1000", null);
+    approuver(solde);
+    assertThat(asUser(LECTEUR, "SELECT count(*)::text FROM purchase_received_not_invoiced_view WHERE po_id = '" + c[0] + "'")).as("tout est facturé").isEqualTo("0");
+  }
+
   private static void owner(String sql) {
     PostgresFixture.execute(PostgresFixture.urlOf(DATABASE), sql);
   }

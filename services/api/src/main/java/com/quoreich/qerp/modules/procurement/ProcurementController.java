@@ -236,6 +236,12 @@ public class ProcurementController {
         "_comment", b.get("comment")));
   }
 
+  @GetMapping("/received-not-invoiced")
+  @Operation(operationId = "listReceivedNotInvoiced", summary = "Commandes reçues non facturées, avec leur ancienneté")
+  public JsonNode receivedNotInvoiced() {
+    return sql.list("SELECT * FROM public.purchase_received_not_invoiced_view ORDER BY waiting_since, po_number");
+  }
+
   @GetMapping("/followup")
   @Operation(operationId = "listPurchaseFollowup", summary = "Suivi des livraisons attendues")
   public JsonNode followup() {

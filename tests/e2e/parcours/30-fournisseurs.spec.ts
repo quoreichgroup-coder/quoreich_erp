@@ -281,6 +281,21 @@ test("facture à lignes reprises de la commande : quantité au-delà du reçu re
     await creerFournisseur(page, fournisseur);
     const commande = await commandeReceptionnee(page, browser, base, fournisseur);
 
+    obs.etape("reçu non facturé : 6 reçus à 10 000, aucune facture");
+    const attente = page.getByTestId("rni-row").filter({ hasText: fournisseur });
+    const ouvrirAttente = async () => {
+      await page.goto("/procurement/control");
+      await page.getByRole("tab", { name: /Reçu non facturé/ }).click();
+      await expect(page.getByTestId("rni-total")).toContainText("Reste à facturer HT");
+      await page.waitForLoadState("networkidle");
+      // Réception du jour : la plus récente, donc sur la dernière page de la liste.
+      const suivante = page.getByRole("button", { name: "Page suivante" });
+      while (await suivante.count() && await suivante.isEnabled() && !(await attente.count())) await suivante.click();
+    };
+    await ouvrirAttente();
+    await expect(attente).toContainText(/60\s000/);
+    await expect(attente).toContainText("Dans le délai");
+
     obs.etape("lignes reprises de la commande");
     await page.goto("/payables/transactions");
     await page.getByRole("button", { name: "Nouvelle facture fournisseur" }).click();
@@ -309,6 +324,10 @@ test("facture à lignes reprises de la commande : quantité au-delà du reçu re
     await m.getByRole("button", { name: "Enregistrer" }).click();
     await expect(m).toBeHidden();
     await soumettreParAuteur(page, numero);
+
+    obs.etape("facture soumise : la commande quitte la liste des reçus non facturés");
+    await ouvrirAttente();
+    await expect(attente).toHaveCount(0);
 
     await obs.joindre(testInfo);
     expect(obs.inattendus(), JSON.stringify(obs.inattendus(), null, 1)).toEqual([]);
