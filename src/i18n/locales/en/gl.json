@@ -871,6 +871,9 @@
     "gap_treasury_only": "Treasury only",
     "gap_amount": "Different amounts",
     "gap_opening": "Opening balance to enter in the general ledger",
+    "gap_adopt_done_one": "{{count}} entry taken over from the general ledger into treasury",
+    "gap_adopt_done_other": "{{count}} entries taken over from the general ledger into treasury",
+    "gap_adopt_none": "Nothing to take over: the opening balance already covers the earlier entries.",
     "gap_adopt": "Bring into treasury: {{account}}",
     "gap_adopt_confirm": "Create the missing movements of {{account}} from the general ledger? No journal entry will be created or changed."
   },

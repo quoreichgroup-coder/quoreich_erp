@@ -2,6 +2,9 @@
  * Comptes de trésorerie (V70, lot T1) : banque, caisse, monnaie électronique, chacun relié à son
  * compte général de classe 5. Règles pures partagées par les écrans ; la base les applique aussi.
  */
+import { tr } from "@/i18n";
+import { lazyValue } from "@/i18n/lazy-value";
+
 export type TreasuryKind = "bank" | "cash" | "mobile_money";
 export type TreasuryAccount = {
   id: string; name: string; bank_name: string | null; account_number: string | null; currency: string; account_type: TreasuryKind;
@@ -11,10 +14,12 @@ export type TreasuryAccount = {
   min_balance?: number | null; max_balance?: number | null; overdraft_limit?: number | null;
 };
 
-export const KIND_LABEL: Record<TreasuryKind, string> = { bank: "Banque", cash: "Caisse", mobile_money: "Mobile money" };
+export const KIND_LABEL = lazyValue<Record<TreasuryKind, string>>(() => ({
+  bank: tr("treasury:common.kind_bank"), cash: tr("treasury:common.kind_cash"), mobile_money: tr("treasury:common.kind_mobile_money"),
+}));
 /** Préfixes de comptes attendus par type, lus du référentiel de la société (V424) ; null = non contrôlé. */
 export type TreasuryPrefixes = Partial<Record<TreasuryKind, string[] | null>>;
-export const prefixHint = (prefixes?: string[] | null) => (prefixes ?? []).map((p) => `${p}x`).join(" ou ");
+export const prefixHint = (prefixes?: string[] | null) => (prefixes ?? []).map((p) => `${p}x`).join(tr("treasury:common.or"));
 export const matchesPrefix = (code: string, prefixes?: string[] | null) => !prefixes?.length || prefixes.some((p) => code.startsWith(p));
 
 /** Type de compte de trésorerie attendu pour un mode de paiement (même règle que la base). */
@@ -32,18 +37,25 @@ export function defaultAccountFor(accounts: TreasuryAccount[], method: string): 
   return accountsForMethod(accounts, method).find((a) => a.is_default)?.id ?? "";
 }
 
-export const SOURCE_LABEL: Record<string, string> = {
-  payment: "Règlement", advance: "Acompte", refund: "Remboursement", transfer: "Virement interne", manual: "Mouvement manuel", statement: "Relevé",
-  expense: "Note de frais", payroll: "Paie", ledger: "Reprise du grand livre",
-};
+export const SOURCE_LABEL = lazyValue<Record<string, string>>(() => ({
+  payment: tr("treasury:common.source_payment"),
+  advance: tr("treasury:common.source_advance"),
+  refund: tr("treasury:common.source_refund"),
+  transfer: tr("treasury:common.source_transfer"),
+  manual: tr("treasury:common.source_manual"),
+  statement: tr("treasury:common.source_statement"),
+  expense: tr("treasury:common.source_expense"),
+  payroll: tr("treasury:common.source_payroll"),
+  ledger: tr("treasury:common.source_ledger"),
+}));
 
 /** Contrôle de saisie d'un compte de trésorerie (messages en clair, comme la base). */
 export function validateTreasuryAccount(f: { name: string; account_type: TreasuryKind; gl_code?: string | null; currency: string }, prefixes?: string[] | null): string | null {
-  if (!f.name.trim()) return "Nom du compte requis.";
-  if (!/^[A-Z]{3}$/.test(f.currency)) return "Devise : code ISO à 3 lettres (XOF, EUR…).";
-  if (!f.gl_code) return "Compte comptable requis : chaque compte de trésorerie a son compte général.";
+  if (!f.name.trim()) return tr("treasury:common.name_required");
+  if (!/^[A-Z]{3}$/.test(f.currency)) return tr("treasury:common.currency_format");
+  if (!f.gl_code) return tr("treasury:common.gl_required");
   if (!matchesPrefix(f.gl_code, prefixes))
-    return `Compte comptable ${f.gl_code} : un compte ${KIND_LABEL[f.account_type].toLowerCase()} attend un compte ${prefixHint(prefixes)}.`;
+    return tr("treasury:common.gl_expected", { code: f.gl_code, kind: KIND_LABEL[f.account_type], expected: prefixHint(prefixes) });
   return null;
 }
 

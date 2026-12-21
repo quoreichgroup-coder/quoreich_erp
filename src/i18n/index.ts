@@ -16,7 +16,7 @@ export type Language = (typeof SUPPORTED_LANGUAGES)[number];
 // « documents » est chargé au démarrage : boutons d'impression et aperçu PDF sont présents sur presque toutes les
 // pages ; chargé à la demande, il suspendait la page entière au premier aperçu (sélection et focus perdus).
 export const BOOT_NAMESPACES = ["common", "nav", "auth", "errors", "documents"] as const;
-export const NAMESPACES = [...BOOT_NAMESPACES, "settings", "sales", "setup", "modules", "hr", "maintenance", "gl", "production", "downtime"] as const;
+export const NAMESPACES = [...BOOT_NAMESPACES, "settings", "sales", "setup", "modules", "hr", "maintenance", "gl", "production", "downtime", "treasury"] as const;
 const RTL = new Set(["ar", "he", "fa", "ur"]);
 
 const loaders = import.meta.glob<{ default: Record<string, unknown> }>("./locales/*/*.json");

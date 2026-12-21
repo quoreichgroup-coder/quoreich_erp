@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { StatementRulesPanel } from "@/components/StatementRulesPanel";
 import { useBaseCurrency } from "@/hooks/use-exchange-rates";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
@@ -25,6 +26,7 @@ const tabs = [
 ];
 
 export default function TreasurySettings() {
+  useTranslation("treasury");
   const [activeTab, setActiveTab] = useState("general");
 
   return (

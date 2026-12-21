@@ -871,6 +871,9 @@
     "gap_treasury_only": "En trésorerie seulement",
     "gap_amount": "Montants différents",
     "gap_opening": "Solde d'ouverture à reprendre au grand livre",
+    "gap_adopt_done_one": "{{count}} pièce reprise du grand livre en trésorerie",
+    "gap_adopt_done_other": "{{count}} pièces reprises du grand livre en trésorerie",
+    "gap_adopt_none": "Aucune pièce à reprendre : le solde d'ouverture couvre déjà les pièces antérieures.",
     "gap_adopt": "Reprendre en trésorerie : {{account}}",
     "gap_adopt_confirm": "Créer les mouvements manquants du compte {{account}} à partir du grand livre ? Aucune écriture ne sera créée ni modifiée."
   },

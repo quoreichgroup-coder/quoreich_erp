@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useRef, useState } from "react";
 import { Loader2, Plus, Upload } from "lucide-react";
 import { toast } from "sonner";
@@ -32,6 +33,7 @@ const frDate = (iso: string) => (/^\d{4}-\d{2}-\d{2}/.test(iso) ? `${iso.slice(8
  * correction avec le droit treasury.edit_forecast ; montants dans la devise de la société.
  */
 export function CashForecastPanel() {
+  useTranslation("treasury");
   const { data: rows = [], isPending, error, refetch, isFetching } = useCashflowForecastRows();
   const perms = useMyTreasuryRoles();
   const canEdit = canDo(perms, "edit_forecast");

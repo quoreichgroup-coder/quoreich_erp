@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useRef, useState } from "react";
 import { Loader2, Plus } from "lucide-react";
 import { Table } from "@/components/ui/table";
@@ -19,6 +20,7 @@ const DIRECTION: Record<StatementRule["direction"], string> = { out: "Sortie", i
  * sur le compte de la règle, sans saisie.
  */
 export function StatementRulesPanel({ canEdit }: { canEdit: boolean }) {
+  useTranslation("treasury");
   useEnsureStatementRules(true);
   const { data: rules = [], isPending, error, refetch } = useStatementRules();
   const save = useSaveStatementRule();

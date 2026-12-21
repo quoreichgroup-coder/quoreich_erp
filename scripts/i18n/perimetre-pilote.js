@@ -107,6 +107,9 @@ export const FICHIERS_PILOTES = [
   "src/components/JournalEntryApproval.tsx",
   "src/components/StatementDrilldown.tsx",
   "src/components/GlVatReturn.tsx",
+  // Trésorerie (audit 53, 21 déc. 2026)
+  "src/pages/TreasuryTransactions.tsx",
+  "src/pages/TreasuryMasterData.tsx",
   "src/components/Breadcrumb.tsx",
   "src/pages/ProductionEngineering.tsx",
   "src/components/production/ProductionBomEditor.tsx",

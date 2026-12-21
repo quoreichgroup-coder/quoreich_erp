@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Table } from "@/components/ui/table";
 import { useMemo, useState } from "react";
 import { Loader2 } from "lucide-react";
@@ -34,6 +35,7 @@ const d = (s: string) => new Date(s).toLocaleDateString("fr-FR");
 const FIELD_LABEL: Record<keyof typeof STATEMENT_COLUMNS, string> = { date: "Date", label: "Libellé", amount: "Montant", debit: "Débit", credit: "Crédit", reference: "Référence", balance: "Solde (facultatif)" };
 
 export function BankReconciliation() {
+  useTranslation("treasury");
   const { data: accounts = [], isPending } = useTreasuryAccounts();
   const { data: access } = useMyAccess();
   const p = access?.permissions ?? [];
