@@ -1,0 +1,62 @@
+import type { DowntimeReason } from "@/lib/downtime-master";
+
+/** Arrêts réels (V433). Les heures sont celles du site, à la minute (« 2026-03-02T08:00 »). */
+export type DowntimePart = {
+  from: string; until: string | null; minutes: number; reason_id: string | null; reason_code: string | null; reason_name: string | null;
+  time_element: "scheduled" | "unscheduled" | "flow"; note: string | null;
+};
+export type DowntimeStop = {
+  id: string; number: string; status: "OPEN" | "CLOSED" | "CANCELLED"; version: number; point_id: string; point_code: string; point_name: string; line_code: string;
+  timezone: string; equipment_code: string | null; started: string; ended: string | null; minutes: number; observation: string | null; cancel_reason: string | null;
+  notice_number: string | null; notice_status: string | null; segments: DowntimePart[];
+};
+export type DowntimePointState = {
+  id: string; code: string; name: string; line_code: string; timezone: string; equipment_code: string | null;
+  state: "RUNNING" | "STOPPED" | "UNKNOWN"; state_since: string | null; open_stop: string | null;
+};
+export type DowntimeRegister = {
+  tenant_id: string; total: number; open: number; to_qualify: number; limit: number; offset: number; stops: DowntimeStop[]; points: DowntimePointState[];
+};
+export type DowntimeStopDetail = {
+  tenant_id: string; stop: DowntimeStop; off_shift_minutes: number;
+  shifts: { code: string; name: string; day: string; from: string; until: string; minutes: number }[];
+  history: { version: number; action: string; actor: string | null; at: string }[];
+};
+/** Part en cours de saisie ; la fin de la dernière est toujours celle de l'arrêt. */
+export type PartDraft = { until: string; reason_id: string; note: string };
+
+/** Heure actuelle du site, au format d'un champ date-heure. */
+export function siteNow(timezone: string, at = new Date()): string {
+  return at.toLocaleString("sv-SE", { timeZone: timezone, hour12: false }).slice(0, 16).replace(" ", "T");
+}
+/** Affichage d'une heure de site, sans la convertir dans le fuseau du navigateur. */
+export function showSiteTime(value: string | null, language: string): string {
+  return value ? new Date(`${value.slice(0, 16)}:00Z`).toLocaleString(language, { timeZone: "UTC", dateStyle: "short", timeStyle: "short" }) : "—";
+}
+export function duration(minutes: number): string {
+  return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")}`;
+}
+
+export const partDrafts = (stop: DowntimeStop): PartDraft[] =>
+  stop.segments.map((part) => ({ until: part.until ?? "", reason_id: part.reason_id ?? "", note: part.note ?? "" }));
+/** Coupe la dernière part : sa fin devient à saisir, la nouvelle va jusqu'à la reprise. */
+export const splitLast = (parts: PartDraft[]): PartDraft[] =>
+  [...parts.slice(0, -1), { ...parts[parts.length - 1], until: "" }, { until: "", reason_id: "", note: "" }];
+export const partsPayload = (parts: PartDraft[]) =>
+  parts.map((part, index) => index === parts.length - 1 ? { reason_id: part.reason_id, note: part.note } : part);
+
+/** Motifs employables sur un point, plus ceux que l'arrêt porte déjà même s'ils sont devenus inactifs. */
+export function reasonsFor(reasons: DowntimeReason[], pointId: string, carried: (string | null)[] = []): DowntimeReason[] {
+  return reasons.filter((reason) => reason.level === 3
+    && (carried.includes(reason.id) || (reason.active && (reason.point_ids.length === 0 || reason.point_ids.includes(pointId)))));
+}
+
+/** Une ligne par part : la somme des minutes exportées est la durée des arrêts, sans double compte. */
+export function exportRows(stops: DowntimeStop[]) {
+  return stops.flatMap((stop) => stop.segments.map((part) => ({
+    number: stop.number, line: stop.line_code, point: stop.point_code, equipment: stop.equipment_code ?? "", status: stop.status,
+    start: part.from.replace("T", " "), end: (part.until ?? "").replace("T", " "), minutes: part.minutes,
+    reason: part.reason_code ? `${part.reason_code} · ${part.reason_name}` : "", timeElement: part.time_element,
+    observation: part.note ?? stop.observation ?? "", notice: stop.notice_number ?? "",
+  })));
+}
