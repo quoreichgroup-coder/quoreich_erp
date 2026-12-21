@@ -21,6 +21,7 @@
   {"web":["/","/cockpit"],"api":["/api/v1/pilotage"],"permissions":[]},
   {"web":["/reports"],"api":["/api/v1/reports"],"permissions":[]},
   {"web":["/admin/modules"],"api":["/api/v1/admin/modules","/api/v1/admin/invitations"],"permissions":[]},
+  {"web":["/admin/backups"],"api":["/api/v1/admin/backups"],"permissions":["backups."]},
   {"web":["/admin/import"],"api":["/api/v1/import"],"permissions":["accounting.import","procurement.import"]},
   {"web":[],"api":[],"exactApi":["/api/v1/import/items/{action}"],"methods":["POST"],"permissions":["inventory.import"]},
   {"web":["/ai/history","/settings?tab=ai"],"api":["/api/v1/ai"],"permissions":[]},

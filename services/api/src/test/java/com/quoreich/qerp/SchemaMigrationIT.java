@@ -411,6 +411,7 @@ class SchemaMigrationIT {
           "guard_ap_opening_invoice", "import_ap_opening_balances", "cancel_ap_opening_batch",
           // V380 — point d'entrée des paramètres de la production.
           "production_settings",
+          "request_company_dump", "request_company_load", "decide_company_load", "cancel_backup_request", "backup_overview", // V413
           "production_order", // V381
           // V271–V308 — points d'entrée de la production (PP) et déclencheurs de copie des liens.
           "production_bom", "production_bom_structure", "production_routing", "production_version", "production_resources", "production_forecast",

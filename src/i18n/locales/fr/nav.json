@@ -8,6 +8,7 @@
     "downtime__control": "Contrôle",
     "downtime__import": "Import CSV",
     "downtime__settings": "Paramètres",
+    "admin__backups": "Sauvegardes",
     "admin__import": "Import de données",
     "admin__modules": "Gestion des modules",
     "ai__history": "Historique IA",

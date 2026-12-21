@@ -55,6 +55,16 @@ ARCHIVE=<archive> CONTENEUR=<postgres> BASE=<base> bash scripts/sauvegarde/charg
 
 Règles et limites : `docs/audit-erp/52-dump-load-par-societe.md` §4.
 
+### Service et écran Administration → Sauvegardes (V413)
+
+```bash
+QERP_SAUVEGARDES=C:/chemin/hors/depot QERP_SAUVEGARDE_HEURE=2 \
+  docker compose -f infra/compose.dev.yml --profile sauvegarde up -d sauvegarde
+```
+
+Sans `QERP_SAUVEGARDES`, les archives vont dans un volume Docker, que `down -v` efface. Sans
+`QERP_SAUVEGARDE_HEURE`, aucune sauvegarde complète automatique. Détail : `docs/audit-erp/52`, §7.
+
 ### Remettre qerp-main à zéro
 
 ```bash
@@ -76,6 +86,6 @@ reconstruction de l'image, recréer d'abord le conteneur (`docker compose -p qer
 
 ## Reste à faire
 
-- Écran Administration → Sauvegardes (droit dédié), puis imports sur modèle par objet.
+- Imports sur modèle par objet.
 - Planification nocturne (accord du propriétaire requis).
 - Script de test de restauration mensuel.
