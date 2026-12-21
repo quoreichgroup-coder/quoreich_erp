@@ -109,8 +109,8 @@ class GrandLivreClientsIT {
 
     // Doublon d'un ancien déclencheur : même compte, même montant, mais aucune pièce ne le cite.
     String doublon = UUID.randomUUID().toString();
-    owner("INSERT INTO journal_entries (id, tenant_id, entry_number, entry_date, description, source, status) VALUES ('" + doublon + "', '" + A
-        + "', 'DBL-" + doublon.substring(0, 8) + "', CURRENT_DATE, 'Doublon', 'ar_invoice', 'draft');"
+    owner("INSERT INTO journal_entries (id, tenant_id, entry_number, entry_date, description, source, status, created_by) VALUES ('" + doublon + "', '" + A
+        + "', 'DBL-" + doublon.substring(0, 8) + "', CURRENT_DATE, 'Doublon', 'ar_invoice', 'draft', '" + ADMIN + "');"
         + "INSERT INTO journal_lines (entry_id, account_id, debit, credit) SELECT '" + doublon + "', account_id, debit, credit FROM journal_lines WHERE entry_id = '" + ecriture + "';"
         + "UPDATE journal_entries SET status = 'posted' WHERE id = '" + doublon + "'");
     asUser(COMPTABLE, "SELECT reverse_journal_entry('" + doublon + "', CURRENT_DATE, 'Doublon de déclencheur')::text");
