@@ -73,6 +73,26 @@ export function useGlReconciliation(asOf: string) {
   });
 }
 
+/** Écritures et mouvements qui expliquent un écart de trésorerie (V421). « opening » : solde d'ouverture non repris. */
+export interface TreasuryGap {
+  bank_account_id: string; account_name: string; gl_code: string; kind: "ledger_only" | "treasury_only" | "amount" | "opening";
+  entry_date: string | null; piece_number: string | null; description: string | null; source: string | null; ledger_amount: number; treasury_amount: number;
+}
+export function useTreasuryGaps(asOf: string, enabled: boolean) {
+  const { data: tenantId } = useTenantId();
+  return useQuery({
+    queryKey: ["treasury-gaps", tenantId, asOf],
+    enabled: Boolean(tenantId && asOf && enabled),
+    retry: false,
+    queryFn: async (): Promise<TreasuryGap[]> => {
+      const { data, error } = isApiEnabled() ? { data: await apiGet<any[]>(`/api/v1/gl/controls/reconciliation/treasury-gaps?asOf=${asOf}`), error: null }
+        : await db.rpc("treasury_reconciliation_gaps", { _as_of: asOf });
+      if (error) throw error;
+      return (data ?? []).map((r: any) => ({ ...r, ledger_amount: Number(r.ledger_amount), treasury_amount: Number(r.treasury_amount) }));
+    },
+  });
+}
+
 export function useGlControlSettings() {
   const { data: tenantId } = useTenantId();
   return useQuery({

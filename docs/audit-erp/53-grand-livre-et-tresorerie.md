@@ -1,0 +1,54 @@
+# 53 — Grand livre + Trésorerie : premier couple de stabilisation
+
+Règle du propriétaire (21/12/2026) : travailler par deux modules, le grand livre et un module auxiliaire. Premier couple
+retenu : la Trésorerie. État : développé en local, branche `feature/gl/tresorerie`, migrations **V421** et **V422**,
+**non déployées**. Le Scope Freeze du grand livre n'est pas prononcé.
+
+## 1. Constats, reproduits sur une base jetable (V431) avant correction
+
+| # | Gravité | Constat | Preuve |
+|---|---|---|---|
+| T1 | Critique | `reverse_journal_entry` n'exige aucun droit : un membre « Lecteur » contre-passe une écriture comptabilisée | Appel sous le rôle `viewer` accepté, écriture inverse comptabilisée (transaction annulée ensuite) |
+| T2 | Critique | Contre-passer depuis le grand livre une écriture de trésorerie laisse le solde de banque inchangé | Banque −1 250, compte 5212 −1 000 : écart définitif de 250 ; aucune fonction n'annulait un mouvement |
+| T3 | Majeure | `gl_subledger_reconciliation(date)` compare l'auxiliaire d'aujourd'hui au grand livre à la date | Au 31/10 : auxiliaire −1 250, grand livre −1 000, « écart » faux repris par la liste de clôture mensuelle |
+| T4 | Moyenne | Un écart de trésorerie n'indique pas les pièces en cause | Écran Contrôle → Concordance : montant seul |
+| T5 | Moyenne | Codes `ZA`, `ZN`, `ZU`, `ZX` du tableau des flux écrits dans trois fonctions, l'API et l'écran | Un modèle d'un autre référentiel aurait été calculé faux |
+
+T3 touche aussi les clients, les acomptes et les fournisseurs (cumuls réglés du jour contre grand livre à la date).
+
+## 2. Références
+
+* **SAP** : une pièce venue d'un autre module ne se contre-passe pas en FB08 ; elle s'annule dans son module d'origine.
+* **Sage 300 Bank Services** : « Reverse Transactions », dans la banque, avec motif ; l'écriture suit au grand livre.
+* **SAP / Sage** : rapprochement auxiliaire / grand livre à une date clé identique des deux côtés.
+
+## 3. Livré
+
+| Sujet | Règle |
+|---|---|
+| Droit | `accounting.reverse_entry` (administrateur, comptable) pour contre-passer depuis le grand livre ; bouton masqué sans ce droit |
+| Origine | La fonction publique refuse toute écriture portant un mouvement de trésorerie (règlement, acompte, note de frais, paie, mouvement manuel) et indique où l'annuler |
+| Modules | Règlements, paie, TVA, immobilisations, abonnements, réévaluation : appel du corps interne, leurs droits et contrôles inchangés |
+| Annulation | `reverse_treasury_movement(mouvement, date, motif)`, droit `treasury.reverse_txn` (administrateur, responsable trésorerie, administrateur cash) : mouvement manuel, virement (les deux comptes), ligne de relevé comptabilisée ; une seule fois, motif obligatoire, périodes ouvertes |
+| Rapproché | Refus si une ligne de relevé est rattachée : la banque a exécuté l'opération. Détacher la ligne, ou reclasser la contrepartie par une opération diverse |
+| Rapprochement | Un mouvement annulé et son annulation ne sont ni proposés, ni rapprochés d'office, ni en suspens |
+| Concordance | Trésorerie, clients, acomptes et fournisseurs à la même date que le grand livre |
+| Pièces en cause | `treasury_reconciliation_gaps(date)`, sous le tableau de concordance ; la somme des lignes explique l'écart |
+| Réparation | Annuler le mouvement dont l'écriture a été contre-passée seule avant V421 : la banque suit, à la même date, sans seconde contre-passation |
+| Tableau des flux | `report_lines.control_role` (`cash`, `non_cash`, `unclassified`, `gap`) ; modèles et contrôles lus en base par l'écran |
+
+Aucune donnée existante n'est modifiée par les migrations. Les écarts anciens se lisent dans la concordance.
+
+## 4. Limites connues
+
+* **Autres modules** : une écriture de facture, de stock, de paie calculée ou d'amortissement reste contre-passable depuis
+  le grand livre par un comptable. À traiter avec chaque couple suivant (Clients, Fournisseurs, Stocks, Paie, Immobilisations).
+* **Stock** : la concordance reste à la date du jour (quantité × coût moyen actuels) ; à traiter avec le couple Stocks.
+* **Écriture manuelle sur un compte de banque** : permise, visible dans les pièces en cause. Pour l'interdire, mettre le
+  compte en « comptabilisation automatique seulement » (V62).
+* **Trésorerie** : MT940 / CAMT.053, comptes en devise ; textes de l'écran Transactions encore en français seul.
+
+## 5. Preuves
+
+`GrandLivreTresorerieIT` (6 scénarios), `treasury-reversal.test.ts`, `FinancialStatementPanel.test.tsx`, parcours
+`80-tresorerie` (troisième test), contrôle d'affichage `gl-responsive`. Résultats des exécutions : voir la PR.

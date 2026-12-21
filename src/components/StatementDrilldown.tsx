@@ -24,10 +24,10 @@ export interface DrillLine { line_code: string; label: string; amount: number }
  * pièce, ouverte dans Grand livre → Transactions. Chaque niveau s'exporte en CSV, Excel ou PDF.
  * `ledgerFrom` est le début de la période du grand livre : pour le bilan, le report à nouveau du compte y est repris.
  */
-export function StatementDrilldown({ layout, layoutName, line, from, ledgerFrom, to, currency, onClose }: {
-  layout: string; layoutName: string; line: DrillLine; from: string | null; ledgerFrom: string; to: string; currency: string; onClose: () => void;
+export function StatementDrilldown({ layout, cashflow = false, layoutName, line, from, ledgerFrom, to, currency, onClose }: {
+  layout: string; /** Tableau des flux : détail par sens. */ cashflow?: boolean; layoutName: string; line: DrillLine; from: string | null; ledgerFrom: string; to: string; currency: string; onClose: () => void;
 }) {
-  const accounts = useStatementAccounts(layout, from, to, line.line_code);
+  const accounts = useStatementAccounts(layout, cashflow, from, to, line.line_code);
   const { data: chart = [] } = useGLAccounts();
   const [account, setAccount] = useState<StatementAccount | null>(null);
   // Le tableau des flux rend des codes : l'identifiant du compte se retrouve dans le plan de la société.

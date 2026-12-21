@@ -861,7 +861,16 @@
     "livres_non_concordants": "Unreconciled ledgers",
     "periodes_ouvertes": "Open periods",
     "comptabilite_et_finance": "Accounting and finance",
-    "ouvrir_les_parametres": "Control settings"
+    "ouvrir_les_parametres": "Control settings",
+    "gap_title": "Items behind the treasury difference",
+    "gap_help": "To cancel a movement, use Treasury → Transactions: the bank and the general ledger are corrected together.",
+    "gap_account": "Treasury account",
+    "gap_date": "Date",
+    "gap_piece": "Document no.",
+    "gap_ledger_only": "General ledger only",
+    "gap_treasury_only": "Treasury only",
+    "gap_amount": "Different amounts",
+    "gap_opening": "Opening balance to enter in the general ledger"
   },
   "master_data": {
     "inactif": "Inactive",
