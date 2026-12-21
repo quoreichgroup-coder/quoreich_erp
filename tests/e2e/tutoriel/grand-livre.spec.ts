@@ -260,6 +260,37 @@ test("5. écritures de l'exercice 2025 saisies par le comptable", async () => {
 });
 
 /** Ligne 1 d'une facture : libellé, quantité 1, prix HT, code TVA 18 % (codes chargés avec le formulaire). */
+test("5 bis. import d'écritures depuis un fichier : préparé par le comptable, validé par l'administrateur", async () => {
+  const info = test.info();
+  const c = compta.page;
+  // Deux pièces de juin 2025 qui se compensent (caisse ↔ banque) : le tutoriel montre l'import sans changer ses soldes
+  // attendus (571 = 1 500 000, résultat 2 395 000). Une ligne par imputation ; les lignes d'une même pièce font une écriture.
+  const fichier = [
+    ["Pièce", "Date", "Compte", "Libellé", "Débit", "Crédit"],
+    [`IMP-${RUN}-1`, "15/06/2025", "571", "Retrait pour la caisse", "100 000", ""],
+    [`IMP-${RUN}-1`, "15/06/2025", "521", "Retrait pour la caisse", "", "100 000"],
+    [`IMP-${RUN}-2`, "16/06/2025", "521", "Versement de la caisse", "100 000", ""],
+    [`IMP-${RUN}-2`, "16/06/2025", "571", "Versement de la caisse", "", "100 000"],
+  ];
+  await c.goto("/journal/transactions?tab=import");
+  await c.locator("#entry-import-file").setInputFiles({ name: "ecritures-juin-2025.csv", mimeType: "text/csv", buffer: csv(fichier) });
+  await expect(c.getByTestId("entry-import-prepare")).toBeEnabled();
+  await c.getByTestId("entry-import-prepare").click();
+  await expect(c.getByTestId("entry-import-run").first()).toContainText("Préparé");
+  await expect(c.getByTestId("entry-import-run").first()).toContainText("Prêt à valider");
+  await info.attach("étape 5 bis — import préparé (4 lignes, 2 pièces)", { body: await c.screenshot({ fullPage: true }), contentType: "image/png" });
+
+  const p = admin.page;
+  await p.goto("/journal/transactions?tab=import");
+  await p.getByTestId("entry-import-validate").first().click();
+  await expect(toast(p, /Écritures importées/)).toBeVisible();
+  await expect(p.getByTestId("entry-import-run").first()).toContainText("Importé");
+  await p.goto("/journal/transactions?tab=manual");
+  await expect(p.getByText("Versement de la caisse").first()).toBeVisible();
+  await info.attach("étape 5 bis — écritures importées", { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
+  expect(incidents).toEqual([]);
+});
+
 async function ligneTva(d: Locator, libelle: string, ht: string) {
   await d.getByLabel("Libellé ligne 1").fill(libelle);
   await d.getByLabel("Quantité ligne 1").fill("1");
@@ -531,9 +562,10 @@ test("10. clôture des douze mois de 2025 : cockpit, justification, puis clôtur
   await p.goto("/journal/control?tab=anomalies");
   await p.locator("#ctl-from").fill("2025-01-01");
   await p.locator("#ctl-to").fill("2025-12-31");
-  await expect(p.getByTestId("gl-finding")).toHaveCount(3);
+  // 3 saisies du comptable + 2 pièces importées (créées et comptabilisées par l'administrateur qui a validé l'import).
+  await expect(p.getByTestId("gl-finding")).toHaveCount(5);
   await info.attach("étape 10 — anomalies à examiner", { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 5; i++) {
     await p.getByTestId("gl-finding").getByRole("button", { name: "Examiner", exact: true }).first().click();
     await p.locator("#review-comment").fill("Pièce justificative vérifiée par l'administrateur.");
     await p.getByRole("button", { name: "Enregistrer l'examen" }).click();
@@ -656,5 +688,138 @@ test("13. lots du grand livre : un lot par journal et par mois, clôturés avec 
   await expect(lot("LOT-AC-2025-04")).toContainText("AC-2025-000001");
   await expect(lot("LOT-AC-2025-04")).toContainText("Période clôturée");
   await info.attach("étape 13 — lot des achats", { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
+  expect(incidents).toEqual([]);
+});
+
+/** Tailles contrôlées : petit téléphone, téléphone, tablette, tablette couchée, portable. */
+const ECRANS = [
+  { nom: "téléphone 360", width: 360, height: 740 },
+  { nom: "téléphone 390", width: 390, height: 844 },
+  { nom: "tablette 768", width: 768, height: 1024 },
+  { nom: "tablette 1024", width: 1024, height: 768 },
+  { nom: "portable 1280", width: 1280, height: 800 },
+];
+
+/**
+ * Défauts d'affichage à la taille courante. Un tableau qui défile dans son propre cadre est le comportement attendu.
+ *  - page : la page entière défile de côté ;
+ *  - dépasse : un élément sort de l'écran sans cadre défilant ;
+ *  - inaccessible : un bouton ou un champ est coupé par un cadre masqué (on ne peut pas y défiler) ;
+ *  - sort de son cadre : un bouton ou un champ est plus large que le bloc qui le contient ;
+ *  - texte coupé : le libellé d'un bouton est plus large que le bouton ;
+ *  - chevauchement : deux boutons ou champs se recouvrent.
+ */
+async function defauts(p: Page): Promise<string[]> {
+  return p.evaluate(() => {
+    const largeur = document.documentElement.clientWidth;
+    const out = new Set<string>();
+    const nom = (el: Element) => {
+      const t = (el.getAttribute("aria-label") || el.textContent || el.getAttribute("placeholder") || el.id || "").trim().replace(/\s+/g, " ").slice(0, 40);
+      return `<${el.tagName.toLowerCase()}> « ${t} »`;
+    };
+    const visible = (el: Element) => {
+      const r = el.getBoundingClientRect(); const c = getComputedStyle(el);
+      return r.width > 2 && r.height > 2 && c.visibility !== "hidden" && c.opacity !== "0" && !el.closest(".sr-only,[aria-hidden=true]");
+    };
+    /** Premier ancêtre qui limite l'affichage en largeur, et s'il se fait défiler. */
+    const cadre = (el: Element) => {
+      for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) {
+        const o = getComputedStyle(a).overflowX;
+        if (o === "auto" || o === "scroll") return { el: a, defile: true };
+        if (o === "hidden" || o === "clip") return { el: a, defile: false };
+      }
+      return null;
+    };
+    const exces = document.documentElement.scrollWidth - largeur;
+    if (exces > 1) out.add(`page : défile de côté (+${exces} px)`);
+
+    // Un dialogue ouvert masque la page : seul son contenu compte.
+    const dialogue = document.querySelector("[role=dialog],[role=alertdialog]");
+    const zones = dialogue ? [dialogue] : Array.from(document.querySelectorAll("header, main"));
+    for (const zone of zones) {
+      for (const el of Array.from(zone.querySelectorAll("*"))) {
+        const r = el.getBoundingClientRect();
+        if ((r.right <= largeur + 1 && r.left >= -1) || !visible(el) || cadre(el)) continue;
+        const parent = el.parentElement!.getBoundingClientRect();
+        if (el.parentElement !== zone && (parent.right > largeur + 1 || parent.left < -1)) continue; // un signalement par branche
+        out.add(`dépasse de l'écran : ${nom(el)} (${Math.round(r.left)} → ${Math.round(r.right)} px)`);
+      }
+      const controles = Array.from(zone.querySelectorAll("button, input, select, textarea, a[href], [role=combobox], [role=tab]")).filter(visible);
+      for (const el of controles) {
+        const r = el.getBoundingClientRect();
+        const c = cadre(el);
+        if (c && !c.defile) {
+          const b = c.el.getBoundingClientRect();
+          if (r.right > b.right + 1 || r.left < b.left - 1) out.add(`inaccessible (coupé par son cadre) : ${nom(el)}`);
+        }
+        const b = el.parentElement!.getBoundingClientRect();
+        if (el.matches("button, input, select, textarea") && b.width > 0 && getComputedStyle(el).position !== "absolute" && r.width > b.width + 1) {
+          out.add(`sort de son cadre : ${nom(el)} (${Math.round(r.width)} px dans ${Math.round(b.width)} px)`);
+        }
+        if (el.matches("button:not([role=switch], [role=checkbox], [role=radio]), [role=tab]") && el.scrollWidth > el.clientWidth + 1 && !el.querySelector(".truncate") && !el.matches(".truncate")) {
+          out.add(`texte coupé : ${nom(el)} (${el.scrollWidth} px dans ${el.clientWidth} px)`);
+        }
+      }
+      for (let i = 0; i < controles.length; i++) for (let j = i + 1; j < controles.length; j++) {
+        const a = controles[i], b = controles[j];
+        if (a.contains(b) || b.contains(a)) continue;
+        const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
+        const w = Math.min(ra.right, rb.right) - Math.max(ra.left, rb.left), h = Math.min(ra.bottom, rb.bottom) - Math.max(ra.top, rb.top);
+        if (w <= 3 || h <= 3) continue;
+        // Bouton placé à dessein dans un champ (œil, calendrier, loupe) : entièrement contenu.
+        const dans = (x: DOMRect, y: DOMRect) => x.left >= y.left - 1 && x.right <= y.right + 1 && x.top >= y.top - 1 && x.bottom <= y.bottom + 1;
+        if (dans(ra, rb) || dans(rb, ra)) continue;
+        // Sorti (de côté ou en hauteur) de la zone visible de son cadre défilant : pas réellement affiché dessus.
+        const vu = (x: Element, rx: DOMRect) => { const k = cadre(x); if (!k) return true; const q = k.el.getBoundingClientRect(); return rx.left < q.right && rx.right > q.left && rx.top < q.bottom && rx.bottom > q.top; };
+        if (!vu(a, ra) || !vu(b, rb)) continue;
+        out.add(`chevauchement : ${nom(a)} et ${nom(b)}`);
+      }
+    }
+    return Array.from(out).slice(0, 12);
+  });
+}
+
+test("14. affichage : chaque écran et chaque onglet du grand livre, du téléphone au portable", async () => {
+  const info = test.info();
+  const p = admin.page;
+  const constats: string[] = [];
+  const mesurer = async (ou: string) => {
+    await expect(p.getByText("Chargement…")).toHaveCount(0, { timeout: 60_000 });
+    await expect(p.locator("main .animate-spin")).toHaveCount(0, { timeout: 60_000 });
+    for (const e of ECRANS) {
+      await p.setViewportSize({ width: e.width, height: e.height });
+      await p.waitForTimeout(350); // fin des animations et de la remise en page
+      const d = await defauts(p);
+      if (!d.length) continue;
+      constats.push(...d.map((x) => `${ou} · ${e.nom} · ${x}`));
+      await info.attach(`étape 14 — ${ou} — ${e.nom}`, { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
+    }
+  };
+  try {
+    // Écrans du menu Grand livre (src/lib/navigation.ts) et calendrier fiscal central.
+    for (const ecran of ["/journal", "/journal/transactions", "/journal/master-data", "/journal/charts", "/journal/reporting",
+      "/journal/control", "/journal/settings", "/settings?tab=fiscal"]) {
+      await p.goto(ecran);
+      // Onglets lus dans la page : aucun n'est oublié quand un écran en gagne un.
+      const onglets = p.locator("main [role=tablist]").first().getByRole("tab");
+      await expect(p.locator("main h1, main h2").first()).toBeVisible();
+      const n = await onglets.count();
+      if (n === 0) await mesurer(ecran);
+      for (let i = 0; i < n; i++) {
+        const onglet = onglets.nth(i);
+        const libelle = ((await onglet.textContent()) ?? `onglet ${i + 1}`).trim().replace(/\s*\(\d+\)$/, "");
+        await onglet.click();
+        await mesurer(`${ecran} › ${libelle}`);
+      }
+    }
+    // Saisie d'une écriture : le formulaire le plus large du module.
+    await p.goto("/journal");
+    await p.getByRole("button", { name: "Nouvelle écriture" }).first().click();
+    await mesurer("/journal › Nouvelle écriture");
+  } finally {
+    await p.setViewportSize({ width: 1280, height: 720 });
+    await info.attach("étape 14 — constats", { body: constats.join("\n") || "aucun défaut", contentType: "text/plain" });
+  }
+  expect(constats).toEqual([]);
   expect(incidents).toEqual([]);
 });

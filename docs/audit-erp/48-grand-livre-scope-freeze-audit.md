@@ -476,3 +476,28 @@ Sage 300 « Import de lots » du GL ; D365 entité de données des journaux.
 
 Décision à demander au propriétaire : validation de cet import par une seconde personne **par défaut** (comme la
 reprise) ou non. Aucune autre règle métier nouvelle.
+
+## 23. WP32 livré : import d'écritures courantes (V420, 20/12/2026)
+
+Décisions du propriétaire (20/12/2026) : validation par une seconde personne **par défaut**
+(`chart_import_settings.require_second_person`), démarrage accordé. Migration **V420** (jumelle `20261229100000`),
+code d'erreur **QG060**.
+
+| Élément | Livré |
+|---|---|
+| Fichier | Excel ou CSV, colonnes détectées sans profil (français, anglais, accents) : Pièce, Date, Compte, Libellé, Débit, Crédit ; date JJ/MM/AAAA, AAAA-MM-JJ ou cellule date Excel ; modèle téléchargeable (`src/lib/gl-entry-import.ts`) |
+| Préparation | `prepare_gl_entry_import` (`accounting.import`) : par ligne (montant illisible ou négatif, pièce / date / compte manquants, compte inconnu, inactif, de regroupement, bloqué ou réservé aux écritures automatiques, débit et crédit sur la même ligne) ; par pièce (une autre ligne en erreur, plusieurs dates, moins de deux lignes, déséquilibre, référence déjà présente au journal, période fermée) ; puis **passage à blanc** de chaque pièce dans une sous-transaction annulée : un refus que seule la comptabilisation révèle (analytique obligatoire, compte…) est montré sur la pièce. Rien n'est comptabilisé |
+| Validation | `validate_gl_entry_import` (`accounting.import_validate`, une autre personne par défaut), SECURITY INVOKER : une écriture d'origine `manual` par pièce via `create_journal_entry` (V360 / V361), donc approbation des écritures manuelles, périodes, analytique et contrôles de comptes sans exception ; tout ou rien, le refus nomme la pièce et garde son code ; un même fichier importé deux fois est refusé |
+| Annulation | `cancel_gl_entry_import` (import préparé seulement) |
+| API sur site | `GET/POST /api/v1/gl/entry-imports`, `GET …/{id}/rows`, `POST …/{id}/validate`, `POST …/{id}/cancel` |
+| Écran | Grand livre → Transactions → onglet « Import d'écritures » (`GlEntryImport.tsx`) |
+| Tests | `ImportEcrituresIT` (6), `LedgerApiIT.importDesEcritures`, `SchemaMigrationIT`, Vitest `gl-entry-import.test.ts` (5), tutoriel étape « 5 bis » sur site |
+
+**Écarts déclarés au plan du §22.** (1) Pas de colonne Journal : les écritures importées vont au journal de l'origine
+`manual` (OD), comme une saisie manuelle ; un journal par ligne de fichier demanderait d'étendre `create_journal_entry`.
+(2) Pas de colonnes analytiques : une pièce sur un compte à section obligatoire est signalée dès la préparation (passage
+à blanc) au lieu d'être refusée à la validation ; la saisie des sections dans le fichier reste à faire. (3) Le contrôle
+« saisie et comptabilisation par la même personne » (V106) relève les pièces importées au nom du valideur : elles sont
+examinées comme les autres (tutoriel, étape 9).
+
+Non déployé au nuage (V420 attend la décision du propriétaire, comme toute migration).

@@ -840,7 +840,8 @@
     "controles_d_integrite_en_defaut": "Failed integrity checks",
     "livres_non_concordants": "Unreconciled ledgers",
     "periodes_ouvertes": "Open periods",
-    "comptabilite_et_finance": "Accounting and finance"
+    "comptabilite_et_finance": "Accounting and finance",
+    "ouvrir_les_parametres": "Control settings"
   },
   "master_data": {
     "inactif": "Inactive",
@@ -893,7 +894,12 @@
       "equity": "Equity",
       "revenue": "Revenue",
       "expenses": "Expenses"
-    }
+    },
+    "comptes_dont_actifs": "{{total}} accounts, {{actifs}} active",
+    "importer": "Import",
+    "attributs_personnalises": "Custom attributes",
+    "ajouter_un_compte": "Add an account",
+    "nombre_de_comptes": "{{n}} accounts"
   },
   "reporting": {
     "rapports_du_grand_livre": "General ledger reports",
@@ -1051,7 +1057,8 @@
     "v0_length_piece_s_montants_en_currency": "{{v0}} — {{length}} document(s) — amounts in {{currency}}",
     "toutes": "All",
     "jl": "Jnl",
-    "selectionner_v0": "Select {{v0}}"
+    "selectionner_v0": "Select {{v0}}",
+    "import_d_ecritures": "Entry import"
   },
   "journal_entries": {
     "nouvelle_ecriture": "New entry",
@@ -1127,7 +1134,9 @@
     "finance": "Finance",
     "n_piece": "Document no.",
     "source": "Source",
-    "grand_livre": "General ledger"
+    "grand_livre": "General ledger",
+    "exporter": "Export",
+    "ecritures_page_sur": "{{n}} entries · page {{page}} of {{pages}}"
   },
   "transfer": {
     "procurement": "Procurement",
@@ -1325,5 +1334,38 @@
     "f_debit": "Total debit",
     "f_credit": "Total credit",
     "f_gap": "Difference"
+  },
+  "entry_import": {
+    "titre": "Journal entry import",
+    "description": "Ordinary entries from an Excel or CSV file: one row per posting line, rows sharing a document number form one entry. Nothing is posted at preparation; another person validates, then each document becomes a manual entry (approval included when enabled).",
+    "fichier_excel_ou_csv": "Entry file (Excel or CSV)",
+    "modele": "Template",
+    "preparer": "Prepare import",
+    "droit_requis": "Right required to prepare: accounting.import.",
+    "aucune_ligne": "No entry line in this file.",
+    "fichier_illisible": "Unreadable file",
+    "lignes_lues": "{{count}} row(s) read from {{file}}.",
+    "imports": "Imports",
+    "aucun_import": "No import.",
+    "prepare_le": "Prepared on",
+    "fichier": "File",
+    "etat": "Status",
+    "pieces": "Documents",
+    "debit": "Debit",
+    "credit": "Credit",
+    "controle": "Check",
+    "pret_a_valider": "Ready to validate",
+    "une_autre_personne_valide": "Another person validates the import",
+    "valider": "Validate",
+    "annuler": "Cancel",
+    "lignes": "Import lines",
+    "ligne": "Row",
+    "piece": "Document",
+    "date": "Date",
+    "compte": "Account",
+    "libelle": "Label",
+    "prepare": "Prepared",
+    "importe": "Imported",
+    "annule": "Cancelled"
   }
 }

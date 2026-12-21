@@ -230,6 +230,23 @@ class LedgerApiIT {
   }
 
   @Test
+  @DisplayName("import d'écritures (V420) : routes branchées, préparation contrôlée, validation par soi-même refusée en 422")
+  void importDesEcritures() throws Exception {
+    assertThat(lire("/api/v1/gl/entry-imports").isArray()).isTrue();
+    // Une pièce déséquilibrée : préparée, rien n'est comptabilisé, l'import porte son blocage.
+    JsonNode run = envoyer("/api/v1/gl/entry-imports", "{\"file_name\":\"e.csv\",\"rows\":["
+        + "{\"piece\":\"P1\",\"date\":\"2026-01-10\",\"code\":\"521\",\"debit\":10},"
+        + "{\"piece\":\"P1\",\"date\":\"2026-01-10\",\"code\":\"521\",\"credit\":9}]}", 200);
+    assertThat(run.get("status").asString()).isEqualTo("prepared");
+    assertThat(run.get("blocking").isNull()).isFalse();
+    String id = run.get("id").asString();
+    assertThat(lire("/api/v1/gl/entry-imports/" + id + "/rows").size()).isEqualTo(2);
+    JsonNode refus = envoyer("/api/v1/gl/entry-imports/" + id + "/validate", "{}", 422);
+    assertThat(refus.get("code").asString()).isEqualTo("QG060");
+    assertThat(envoyer("/api/v1/gl/entry-imports/" + id + "/cancel", "{}", 200).get("status").asString()).isEqualTo("cancelled");
+  }
+
+  @Test
   @DisplayName("plans comptables : route d'action limitée à sa liste, audit du plan, jeux de comptes, contrôles, états")
   void plansEtControles() throws Exception {
     envoyer("/api/v1/gl/charts/actions/delete_everything", "{}", 404);

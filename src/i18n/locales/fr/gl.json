@@ -840,7 +840,8 @@
     "controles_d_integrite_en_defaut": "Contrôles d'intégrité en défaut",
     "livres_non_concordants": "Livres non concordants",
     "periodes_ouvertes": "Périodes ouvertes",
-    "comptabilite_et_finance": "Comptabilité et finance"
+    "comptabilite_et_finance": "Comptabilité et finance",
+    "ouvrir_les_parametres": "Paramètres des contrôles"
   },
   "master_data": {
     "inactif": "Inactif",
@@ -893,7 +894,12 @@
       "equity": "Capitaux propres",
       "revenue": "Produits",
       "expenses": "Charges"
-    }
+    },
+    "comptes_dont_actifs": "{{total}} comptes, dont {{actifs}} actifs",
+    "importer": "Importer",
+    "attributs_personnalises": "Attributs personnalisés",
+    "ajouter_un_compte": "Ajouter un compte",
+    "nombre_de_comptes": "{{n}} comptes"
   },
   "reporting": {
     "rapports_du_grand_livre": "Rapports du grand livre",
@@ -1051,7 +1057,8 @@
     "v0_length_piece_s_montants_en_currency": "{{v0}} — {{length}} pièce(s) — montants en {{currency}}",
     "toutes": "Toutes",
     "jl": "Jl",
-    "selectionner_v0": "Sélectionner {{v0}}"
+    "selectionner_v0": "Sélectionner {{v0}}",
+    "import_d_ecritures": "Import d'écritures"
   },
   "journal_entries": {
     "nouvelle_ecriture": "Nouvelle écriture",
@@ -1127,7 +1134,9 @@
     "finance": "Finance",
     "n_piece": "N° pièce",
     "source": "Source",
-    "grand_livre": "Grand livre"
+    "grand_livre": "Grand livre",
+    "exporter": "Exporter",
+    "ecritures_page_sur": "{{n}} écriture(s) · page {{page}} sur {{pages}}"
   },
   "transfer": {
     "procurement": "Approvisionnement",
@@ -1325,5 +1334,38 @@
     "f_debit": "Total débit",
     "f_credit": "Total crédit",
     "f_gap": "Écart"
+  },
+  "entry_import": {
+    "titre": "Import d'écritures",
+    "description": "Écritures courantes depuis un fichier Excel ou CSV : une ligne par imputation, les lignes d'une même pièce forment une écriture. Rien n'est comptabilisé à la préparation ; une autre personne valide, puis chaque pièce devient une écriture manuelle (approbation comprise si elle est activée).",
+    "fichier_excel_ou_csv": "Fichier d'écritures (Excel ou CSV)",
+    "modele": "Modèle",
+    "preparer": "Préparer l'import",
+    "droit_requis": "Droit requis pour préparer : accounting.import.",
+    "aucune_ligne": "Aucune ligne d'écriture dans ce fichier.",
+    "fichier_illisible": "Fichier illisible",
+    "lignes_lues": "{{count}} ligne(s) lue(s) dans {{file}}.",
+    "imports": "Imports",
+    "aucun_import": "Aucun import.",
+    "prepare_le": "Préparé le",
+    "fichier": "Fichier",
+    "etat": "État",
+    "pieces": "Pièces",
+    "debit": "Débit",
+    "credit": "Crédit",
+    "controle": "Contrôle",
+    "pret_a_valider": "Prêt à valider",
+    "une_autre_personne_valide": "Une autre personne valide l'import",
+    "valider": "Valider",
+    "annuler": "Annuler",
+    "lignes": "Lignes de l'import",
+    "ligne": "Ligne",
+    "piece": "Pièce",
+    "date": "Date",
+    "compte": "Compte",
+    "libelle": "Libellé",
+    "prepare": "Préparé",
+    "importe": "Importé",
+    "annule": "Annulé"
   }
 }

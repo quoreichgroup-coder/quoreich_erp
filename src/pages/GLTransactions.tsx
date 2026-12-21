@@ -1,5 +1,6 @@
 import { GlLettering } from "@/components/GlLettering";
 import { GlRecurring } from "@/components/GlRecurring";
+import { GlEntryImport } from "@/components/GlEntryImport";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { appPrompt } from "@/lib/app-dialogs";
 import { Table } from "@/components/ui/table";
@@ -10,7 +11,7 @@ import { BulkBar, BulkButton, SelectAllHead, SelectCell, check, useBulkRun, useS
 import { ExportMenu } from "@/components/ExportMenu";
 import { exportTable, type ExportFormat } from "@/lib/table-export";
 import { useQuery } from "@tanstack/react-query";
-import { BookOpen, Download, FileText, Link2, Loader2, RefreshCcw, Repeat, RotateCcw, Search } from "lucide-react";
+import { BookOpen, Download, FileText, Link2, Loader2, RefreshCcw, Repeat, RotateCcw, Search, Upload } from "lucide-react";
 import { PageShell } from "@/components/PageShell";
 import { Breadcrumb } from "@/components/Breadcrumb";
 import { GuidanceBanner } from "@/components/GuidanceBanner";
@@ -56,9 +57,10 @@ const tabs = lazyValue(() => ([
   { id: "reversal", label: tr("gl:transactions.contre_passations"), icon: RotateCcw },
   { id: "lettering", label: tr("gl:transactions.lettrage"), icon: Link2 },
   { id: "recurring", label: tr("gl:transactions.abonnements_et_extournes"), icon: Repeat },
+  { id: "import", label: tr("gl:transactions.import_d_ecritures"), icon: Upload },
 ] as const));
 /** Onglets outils : ils ne listent pas d'écritures et n'ont pas de compteur. */
-const TOOL_TABS: readonly string[] = ["lettering", "recurring"];
+const TOOL_TABS: readonly string[] = ["lettering", "recurring", "import"];
 
 const fmt = (n: number) => formatNumber(n, { maximumFractionDigits: 2 });
 const sum = (e: Entry, k: "debit" | "credit") => e.lines.reduce((s, l) => s + Number(l[k]), 0);
@@ -227,6 +229,7 @@ export default function GLTransactions() {
           </TabsList>
           <TabsContent value="lettering" className="mt-3">{activeTab === "lettering" && <GlLettering />}</TabsContent>
           <TabsContent value="recurring" className="mt-3">{activeTab === "recurring" && <GlRecurring />}</TabsContent>
+          <TabsContent value="import" className="mt-3">{activeTab === "import" && <GlEntryImport />}</TabsContent>
           {!TOOL_TABS.includes(activeTab) && <TabsContent value={activeTab} className="space-y-3">
           <div className="flex flex-wrap items-center gap-2 mt-3">
             <div className="relative">
