@@ -47,6 +47,9 @@ Aucune donnée existante n'est modifiée par les migrations. Les écarts anciens
 * **Écriture manuelle sur un compte de banque** : permise, visible dans les pièces en cause. Pour l'interdire, mettre le
   compte en « comptabilisation automatique seulement » (V62).
 * **Trésorerie** : MT940 / CAMT.053, comptes en devise ; textes de l'écran Transactions encore en français seul.
+* **T7, comptes de trésorerie écrits en dur dans l'écran (corrigé par V424)** : la fiche n'acceptait que 52, 55 et 57. Une société
+  sous plan comptable français ne pouvait créer ni banque (512) ni caisse (530), alors que la base les accepte. L'écran lit
+  désormais les préfixes du référentiel de la société (`treasury_account_prefixes`), les mêmes que le contrôle de la base.
 * **T6, règlements antérieurs au compte de trésorerie (corrigé par V423)** : tant qu'aucun compte n'existe, un règlement est
   comptabilisé sur le compte général du rôle, sans mouvement. Le compte créé ensuite ignorait ces règlements (société E2E :
   banque −2 800, compte 521 −136 800). Désormais, à la création, l'écran propose comme ouverture le solde du grand livre à la
