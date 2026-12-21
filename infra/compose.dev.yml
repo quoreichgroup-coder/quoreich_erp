@@ -177,6 +177,29 @@ services:
     ports:
       - "127.0.0.1:${QERP_WEB_PORT:-8081}:8081"
 
+  sauvegarde:
+    # Exécute les demandes de l'écran Administration → Sauvegardes (V413) : aucun port, aucun socket Docker. Il se
+    # connecte en propriétaire de la base, ce que l'API ne fait jamais. Profil à part : un rechargement remplace les
+    # données d'une société.  docker compose -f infra/compose.dev.yml --profile sauvegarde up -d
+    image: postgres:18.6-alpine
+    container_name: qerp-dev-sauvegarde
+    profiles: [sauvegarde]
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    entrypoint: ["bash", "/scripts/sauvegarde/service.sh"]
+    environment:
+      SITE_DB_URL: postgresql://postgres:postgres@postgres:5432/${QERP_DEV_DB_NAME:-qerp}
+      FICHIERS: /app/data/files
+      SAUVEGARDES: /sauvegardes
+      # Vide = pas de sauvegarde complète automatique ; sinon l'heure (0 à 23).
+      SAUVEGARDE_HEURE: ${QERP_SAUVEGARDE_HEURE:-}
+    volumes:
+      - ../scripts:/scripts:ro
+      - api-donnees:/app/data
+      - ${QERP_SAUVEGARDES:-sauvegardes}:/sauvegardes
+
 networks:
   renderer:
     internal: true
@@ -184,4 +207,5 @@ networks:
 volumes:
   donnees:
   api-donnees:
+  sauvegardes:
   web-node-modules:

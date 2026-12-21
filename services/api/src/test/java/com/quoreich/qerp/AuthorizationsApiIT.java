@@ -92,7 +92,7 @@ class AuthorizationsApiIT {
     mockMvc.perform(get("/api/v1/authorizations").with(jwt().jwt(b -> b.subject(ADMIN))))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.canManage").value(true))
-        .andExpect(jsonPath("$.catalog.length()").value(193)); // V271–V286, V380–V381 production.* (10) ; V223 assets.view_sensitive ; V265–V270 maintenance.* (14) ; V330 ap.opening_import ; V340 numbering.settings ; V346 inventory.stock_status ; V349 inventory.reserve ; V361 accounting.approve_entry ; V363 accounting.lettering ; V365 accounting.recurring ; V368 accounting.vat
+        .andExpect(jsonPath("$.catalog.length()").value(195)); // V413 backups.* (2) ; V271–V286, V380–V381 production.* (10) ; V223 assets.view_sensitive ; V265–V270 maintenance.* (14) ; V330 ap.opening_import ; V340 numbering.settings ; V346 inventory.stock_status ; V349 inventory.reserve ; V361 accounting.approve_entry ; V363 accounting.lettering ; V365 accounting.recurring ; V368 accounting.vat
     long systeme = 0;
     for (JsonNode r : view().get("roles")) if (r.get("system").asBoolean()) systeme++;
     assertThat(systeme).isEqualTo(53); // V402 : maintenance_technician, maintenance_planner, maintenance_manager

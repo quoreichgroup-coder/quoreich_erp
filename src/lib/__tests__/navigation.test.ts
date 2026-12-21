@@ -34,7 +34,7 @@ describe("navigation principale", () => {
       "/", "/cockpit", "/receivables/aging", "/customers", "/payables/payment-planning", "/suppliers",
       "/journal/settings", "/assets", "/treasury/control", "/budget", "/projects", "/procurement", "/inventory",
       "/sales", "/expenses", "/compliance", "/risk", "/hr/payroll", "/hr/employees", "/crm/reminders",
-      "/reports", "/admin/modules", "/admin/import", "/audit/projects", "/settings?tab=audit", "/settings",
+      "/reports", "/admin/modules", "/admin/import", "/admin/backups", "/audit/projects", "/settings?tab=audit", "/settings",
       "/settings?tab=roles", "/docs",
     ];
     expect(anciennes.filter((u) => !allUrls.includes(u) && !tabUrls.includes(u))).toEqual([]);

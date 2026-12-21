@@ -114,6 +114,7 @@ const ExpenseControl = lazy(() => import("./pages/ExpenseControl"));
 const ExpenseSettings = lazy(() => import("./pages/ExpenseSettings"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 const DataImport = lazy(() => import("./pages/DataImport"));
+const Backups = lazy(() => import("./pages/Backups"));
 const AiHistory = lazy(() => import("./pages/AiHistory"));
 const Employees = lazy(() => import("./pages/Employees"));
 const PayrollRuns = lazy(() => import("./pages/PayrollRuns"));
@@ -279,6 +280,7 @@ const App = () => (
               <Route path="/expenses/settings" element={<P><ExpenseSettings /></P>} />
               <Route path="/admin/modules" element={<P><ModuleManagement /></P>} />
               <Route path="/admin/import" element={<P><DataImport /></P>} />
+              <Route path="/admin/backups" element={<P><Backups /></P>} />
               <Route path="/ai/history" element={<P><AiHistory /></P>} />
               {/* HR / Payroll */}
               <Route path="/hr" element={<P><HrDashboard /></P>} />
