@@ -45,6 +45,8 @@ export function EquipmentSheet({ tenantId, setup, id, onClose }: {
   const where = (i: NonNullable<typeof current>) => i.location_code ? `${i.location_code} — ${i.location_name}`
     : tr("maintenance:tpl.on_parent", { code: i.parent_code, name: i.parent_name });
 
+  // L'emplacement peut être affecté (saisie ou importation) sans installation datée : le dire, sinon la fiche contredit la liste.
+  const assigned = setup.locations.find((l) => l.id === d?.equipment.functional_location_id);
   const title = useRef<HTMLHeadingElement>(null);
   const shown = d?.equipment.id;
   useEffect(() => { if (shown) title.current?.focus(); }, [shown]);
@@ -76,6 +78,7 @@ export function EquipmentSheet({ tenantId, setup, id, onClose }: {
                 {tr("maintenance:equipment_sheet.declasse_le")} {formatDate(d!.object.decommissioned_on)} : {d!.object.decommission_reason}</span>}
             </div>
             <p><span className="font-medium">{tr("maintenance:equipment_sheet.installation")} </span>{current ? tr("maintenance:tpl.where_since", { where: where(current), date: formatMoment(current.installed_at) })
+              : assigned ? tr("maintenance:tpl.assigned_not_installed", { where: `${assigned.code} — ${assigned.name}` })
               : tr("maintenance:equipment_sheet.non_installe")}</p>
             <div className="flex flex-wrap gap-2">
               {(Object.keys(STEP_TITLE) as Step[]).filter((s) => allowed[s]).map((s) =>
@@ -166,7 +169,10 @@ function StepDialog({ step, setup, equipmentId, version, busy, onClose, onSubmit
   const [moment, setMoment] = useState(step === "install" || step === "dismantle" ? now : now.slice(0, 10));
   const [reason, setReason] = useState("");
   const [target, setTarget] = useState("location");
-  const [location, setLocation] = useState("");
+  const [location, setLocation] = useState(() => {
+    const known = setup.equipment.find((e) => e.id === equipmentId)?.functional_location_id;
+    return setup.locations.some((l) => l.active && l.id === known) ? known! : "";
+  });
   const [parent, setParent] = useState("");
   const timed = step === "install" || step === "dismantle";
   const reasonRequired = step === "dismantle" || step === "decommission";

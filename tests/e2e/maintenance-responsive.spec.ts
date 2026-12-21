@@ -306,3 +306,11 @@ test("tableau de bord et contrôle : chaque lien ouvre la liste déjà filtrée"
   await lien.click();
   await expect(page.locator("#eam-orders-search")).toHaveValue(numero);
 });
+
+test("fiche équipement : emplacement affecté sans installation datée, repris pour l'installation", async ({ page }) => {
+  await seedMaintenance(page);
+  await page.goto(`${D}equipment&equipment=e4`);
+  await expect(page.getByText(/affecté à .+, sans date d'installation enregistrée/)).toBeVisible();
+  await page.getByTestId("eam-equipment-sheet").getByRole("button", { name: "Installer", exact: true }).click();
+  await expect(page.getByLabel("Emplacement fonctionnel *")).not.toHaveValue("");
+});

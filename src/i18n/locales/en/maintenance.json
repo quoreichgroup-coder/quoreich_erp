@@ -994,6 +994,7 @@
     "characteristic_n": "Characteristic {{n}}",
     "on_parent": "On {{code}} — {{name}}",
     "where_since": "{{where}} since {{date}}",
+    "assigned_not_installed": "assigned to {{where}}, no installation date recorded",
     "step_saved": "{{step}}: saved",
     "no_equipment_code": "No equipment with code {{code}} in the active company.",
     "not_described": "{{code}} — {{name}} is not yet described in maintenance: use « Describe ».",

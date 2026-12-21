@@ -994,6 +994,7 @@
     "characteristic_n": "Caractéristique {{n}}",
     "on_parent": "Sur {{code}} — {{name}}",
     "where_since": "{{where}} depuis le {{date}}",
+    "assigned_not_installed": "affecté à {{where}}, sans date d'installation enregistrée",
     "step_saved": "{{step}} : enregistré",
     "no_equipment_code": "Aucun équipement de code {{code}} dans la société active.",
     "not_described": "{{code}} — {{name}} n'est pas encore décrit en maintenance : utilisez « Décrire ».",
