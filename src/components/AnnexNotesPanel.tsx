@@ -53,7 +53,7 @@ export function AnnexNotesPanel() {
             {(notes.data ?? []).map((n) => (
               <Button variant="ghost" key={n.code} type="button" onClick={() => setSelected(n.code)} data-testid={`annex-note-${n.code}`}
                 aria-current={n.code === selected ? "true" : undefined}
-                className={cn("w-full text-left text-xs px-2 py-1.5 rounded", n.code === selected ? "bg-primary/10 text-primary font-medium" : "hover:bg-muted")}>
+                className={cn("h-auto w-full justify-start whitespace-normal text-left text-xs px-2 py-1.5 rounded", n.code === selected ? "bg-primary/10 text-primary font-medium" : "hover:bg-muted")}>
                 {tr("gl:annex_notes.note")} {n.code} — {n.title}
               </Button>
             ))}

@@ -18,6 +18,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useTenantId } from "@/hooks/use-tenant";
 import { useMyAccess } from "@/hooks/use-my-access";
 import { GLDocumentSettingsPanel } from "@/components/GLBooks";
+import { checkLabel } from "@/lib/gl-labels";
 import { DISABLEABLE_CHECKS, useGlControlSettings, useSaveGlControlSettings, type GlControlSettings } from "@/hooks/use-gl-controls";
 import { cn } from "@/lib/utils";
 import { apiGet, isApiEnabled } from "@/api/client";
@@ -90,8 +91,8 @@ function ControlsSettings() {
       <fieldset className="space-y-1">
         <legend className="text-xs font-medium mb-1">{tr("gl:settings.controles_actifs")}</legend>
         <div className="grid sm:grid-cols-2 gap-1">
-          {DISABLEABLE_CHECKS.map(([code, label]) => (
-            <label key={code} className="flex items-center gap-2 text-xs"><input type="checkbox" disabled={!can} checked={!f.disabled_checks.includes(code)} onChange={() => toggle(code)} /> {label}</label>
+          {DISABLEABLE_CHECKS.map((code) => (
+            <label key={code} className="flex items-center gap-2 text-xs"><input type="checkbox" disabled={!can} checked={!f.disabled_checks.includes(code)} onChange={() => toggle(code)} /> {checkLabel(code)}</label>
           ))}
         </div>
       </fieldset>

@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { identifiants, RUN, surveiller } from "./outils";
+import { identifiants, repondreAction, RUN, surveiller } from "./outils";
 import { ligne } from "./champs";
 import { pageApprobateur } from "./actions";
 
@@ -157,8 +157,8 @@ test("budget par section : approbation par un tiers, demandes pré-engagées, re
     await expect(d2).toContainText("Brouillon");
 
     obs.etape("dérogation motivée, puis soumission");
-    page.once("dialog", (dl) => dl.accept("Panne de la ligne de production"));
     await d2.getByRole("button", { name: "Autoriser le dépassement" }).click();
+    await repondreAction(page, "Panne de la ligne de production");
     await expect(page.locator("[data-sonner-toast]").filter({ hasText: "Dépassement de budget autorisé" }).first()).toBeVisible();
     await d2.getByRole("button", { name: "Soumettre" }).click();
     await expect(d2).toContainText("En approbation");

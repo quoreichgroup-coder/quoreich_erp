@@ -56,6 +56,7 @@ export function FinancialStatementPanel() {
       return data as TenantInfo;
     },
   });
+  // Début d'exercice proposé une seule fois, et jamais par-dessus une date déjà saisie (réponse lente dans le nuage).
   useEffect(() => {
     if (tenant && !defaultPeriodSet) {
       setFrom(fiscalYearStartDate(new Date().toISOString().slice(0, 10), tenant.fiscal_year_start));
@@ -128,7 +129,7 @@ export function FinancialStatementPanel() {
             {LAYOUTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
           </select></div>
         {!isBalance && <div className="space-y-1"><Label className="text-xs" htmlFor="fs-from">{tr("gl:statements.du")}</Label>
-          <Input id="fs-from" type="date" className="h-8 text-xs w-40" value={from} onChange={(e) => setFrom(e.target.value)} /></div>}
+          <Input id="fs-from" type="date" className="h-8 text-xs w-40" value={from} onChange={(e) => { setDefaultPeriodSet(true); setFrom(e.target.value); }} /></div>}
         <div className="space-y-1"><Label className="text-xs" htmlFor="fs-to">{tr("gl:statements.au")}</Label>
           <Input id="fs-to" type="date" className="h-8 text-xs w-40" value={to} onChange={(e) => setTo(e.target.value)} /></div>
         <div className="ml-auto flex flex-wrap gap-2">

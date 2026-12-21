@@ -51,6 +51,16 @@ async function couleursDeLaCharte(page: Page, zone: string) {
 test("RH / Paie : tableau de bord et rapports, charte et tendances", async ({ page }, testInfo) => {
   const obs = surveiller(page);
 
+  // Le cycle 2026-12 vient d'une recette antérieure ; aucun parcours ne le crée. Sur une base remise à zéro il
+  // manque : le registre des paies (et non le tableau de bord vérifié ici) le dit, et le parcours est ignoré.
+  await page.goto("/hr/reporting");
+  await page.waitForLoadState("networkidle");
+  await page.getByLabel("De", { exact: true }).fill("2026-12");
+  await page.getByLabel("À", { exact: true }).fill("2027-01");
+  const cycles = page.getByRole("table", { name: "Cycles comptabilisés par période et devise" }).locator("tr");
+  await expect(cycles.filter({ hasText: "2027-01" }), "cycle du parcours 130").toBeVisible();
+  test.skip(await cycles.filter({ hasText: "2026-12" }).count() === 0, "aucun cycle 2026-12 comptabilisé dans cette base (donnée de recette)");
+
   for (const largeur of [1280, 390]) {
     await page.setViewportSize({ width: largeur, height: 900 });
 

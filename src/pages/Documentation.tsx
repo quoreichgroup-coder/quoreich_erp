@@ -408,11 +408,11 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
             <Table aria-label="Documentation — 6" className="w-full text-sm">
               <thead><tr className="bg-muted/50"><th className="text-left p-3 font-medium">Champ</th><th className="text-left p-3 font-medium">Description</th></tr></thead>
               <tbody className="divide-y">
-                <tr><td className="p-3 font-medium">Timestamp</td><td className="p-3 text-muted-foreground">Date et heure de l'action</td></tr>
-                <tr><td className="p-3 font-medium">Batch ID</td><td className="p-3 text-muted-foreground">Identifiant unique du lot</td></tr>
-                <tr><td className="p-3 font-medium">Action</td><td className="p-3 text-muted-foreground">Created, Submitted, Approved, Rejected, Posted, Cancelled, Reversed, Rollback</td></tr>
-                <tr><td className="p-3 font-medium">User</td><td className="p-3 text-muted-foreground">Utilisateur ayant effectué l'action</td></tr>
-                <tr><td className="p-3 font-medium">Hash Chain</td><td className="p-3 text-muted-foreground">Hash SHA-256 courant + référence au hash précédent</td></tr>
+                <tr><td className="p-3 font-medium">Horodatage</td><td className="p-3 text-muted-foreground">Date et heure de l'action</td></tr>
+                <tr><td className="p-3 font-medium">N° de lot</td><td className="p-3 text-muted-foreground">Identifiant unique du lot</td></tr>
+                <tr><td className="p-3 font-medium">Action</td><td className="p-3 text-muted-foreground">Créé, Soumis, Approuvé, Rejeté, Comptabilisé, Annulé, Contre-passé, Annulation</td></tr>
+                <tr><td className="p-3 font-medium">Utilisateur</td><td className="p-3 text-muted-foreground">Utilisateur ayant effectué l'action</td></tr>
+                <tr><td className="p-3 font-medium">Chaînage</td><td className="p-3 text-muted-foreground">Hash SHA-256 courant + référence au hash précédent</td></tr>
               </tbody>
             </Table>
           </div>

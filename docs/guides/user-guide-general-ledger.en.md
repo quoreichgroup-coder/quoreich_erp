@@ -79,7 +79,8 @@ Follow this order.
 0. **Create the company and activate the modules** — the creation wizard (name, legal name, address, language, formats,
    time zone) ends with « Terminer la configuration ». A new company has no active module: the administrator activates
    *General Ledger* in *Administration → Modules* (`/admin/modules`). Also activate *Treasury* and *Inventory Management*,
-   even if you do not use them: closing a period requires them today (see § 7).
+   even if you do not use them: closing a period requires them today (see § 7). Also activate *Reporting Centre*: the
+   SYSCOHADA statements (balance sheet, income statement, cash-flow statement) and the annex notes depend on it.
    The accountant joins the company with an invitation code (*Settings → Roles and permissions → Invitations*).
 1. **Framework and chart of accounts** — *Charts and frameworks → Frameworks*.
    - The starting chart is applied in *Settings → Posting*, box "Référentiel comptable" (not translated yet): choose revised SYSCOHADA, then apply. Only admin can do it. It never replaces an account already set.
@@ -206,7 +207,7 @@ Limit: an entry line does not carry the third party. Check the third party befor
 
 *Inspection → Monthly close.*
 
-> **Prerequisite.** « Clôturer la période » closes the modules in order: Sales, Purchasing, Inventory, Receivables,
+> **Prerequisite.** **Close the period** closes the modules in order: Sales, Purchasing, Inventory, Receivables,
 > Payables, Treasury, Fixed assets, Payroll, then the general ledger. The *Treasury* and *Inventory Management* modules
 > must be active, otherwise the database refuses (« activez le module … »).
 
@@ -277,13 +278,11 @@ Limits:
 *Settings → Fiscal calendar.*
 
 1. Every period of every module must be closed. No draft may remain in the year.
-2. **Closing preview** ("Aperçu de clôture") shows revenue, expenses, the result, periods still open, drafts and missing roles.
-3. **Close the year** ("Clôturer l'exercice"): the close is final.
+2. **Closing preview** shows revenue, expenses, the result, periods still open, drafts and missing roles.
+3. **Close the fiscal year**: the close is final.
    - An entry `CLO-<year>` clears the income and expense accounts to 131 (profit) or 139 (loss).
    - No opening entry: balance-sheet balances carry forward by themselves.
-4. **Opening balances statement** ("État des à-nouveaux"): printed for the next year.
-
-The fiscal calendar screen is not translated yet: its buttons keep their French labels, given in brackets above.
+4. **Opening balances statement**: printed for the next year.
 
 ---
 

@@ -17,6 +17,7 @@ import { useTenantCurrency } from "@/hooks/use-tenant-currency";
 import { CalendarIcon, Plus, Trash2, Check, AlertCircle, X, Search, Download, Upload, RotateCcw, ChevronLeft, ChevronRight as ChevronRightIcon, ChevronsLeft, ChevronsRight, ArrowUpDown, Filter, Loader2 } from "lucide-react";
 import { PageShell } from "@/components/PageShell";
 import { FiscalYearLabel, useCurrentFiscalYear } from "@/components/FiscalYearLabel";
+import { journalKpis } from "@/lib/gl-dashboard-kpis";
 import { Breadcrumb } from "@/components/Breadcrumb";
 import { GuidanceBanner } from "@/components/GuidanceBanner";
 import { StatusBadge } from "@/components/StatusBadge";
@@ -160,10 +161,10 @@ const JournalEntries = () => {
   };
 
   // KPIs
-  const totalPosted = enriched.filter(e => e.status === "posted").length;
-  const totalDraft = enriched.filter(e => e.status === "draft").length;
-  const periodDebits = enriched.filter(e => e.status === "posted").reduce((s, e) => s + e.debitTotal, 0);
-  const periodCredits = enriched.filter(e => e.status === "posted").reduce((s, e) => s + e.creditTotal, 0);
+  // WP23 : bornés à l'exercice en cours (voir src/lib/gl-dashboard-kpis.ts).
+  const fiscalYear = useCurrentFiscalYear();
+  const kpis = useMemo(() => journalKpis(entries, fiscalYear), [entries, fiscalYear]);
+  const kpiScope = fiscalYear ? tr("gl:journal_entries.kpi_exercice", { code: fiscalYear.code }) : tr("gl:journal_entries.kpi_toutes_dates");
 
   const sourceColors: Record<string, string> = {
     ar_receipt: "bg-primary/10 text-primary",
@@ -220,7 +221,7 @@ const JournalEntries = () => {
         <Breadcrumb items={[{ label: tr("gl:journal_entries.finance"), href: "/" }, { label: "GL", href: "/journal" }, { label: tr("gl:journal_entries.ecritures"), href: "/journal" }, { label: tr("gl:journal_entries.nouvelle_ecriture") }]} />
 
         <PageHeader title={tr("gl:journal_entries.nouvelle_ecriture")} description={<p className="text-xs text-muted-foreground">{tr("gl:journal_entries.saisir_une_ecriture_equilibree_debit_credit")}</p>} actions={<Button variant="outline" size="sm" onClick={() => setShowNewEntry(false)} className="gap-1.5 text-xs">
-            <X className="w-3.5 h-3.5" /> Annuler
+            <X className="w-3.5 h-3.5" /> {tr("gl:journal_entries.annuler")}
           </Button>} />
 
         <div className="card-elevated p-4">
@@ -359,28 +360,24 @@ const JournalEntries = () => {
           <ExportMenu variant="outline" size="sm" className="gap-1.5 text-xs h-8" data-testid="btn-export-csv" onPick={(f) => exportTable(f,
             filtered.map((e: any) => ({ piece: e.piece_number ?? "", journal: e.journal_code ?? "", numero: e.entry_number, date: e.entry_date, libelle: e.description ?? "", source: sourceLabel(e.source), statut: entryStatusLabel(e), debit: e.debitTotal, credit: e.creditTotal })),
             [{ key: "piece", header: tr("gl:journal_entries.n_piece") }, { key: "journal", header: tr("gl:journal_entries.journal") }, { key: "numero", header: tr("gl:journal_entries.reference_interne") }, { key: "date", header: tr("gl:journal_entries.date") }, { key: "libelle", header: tr("gl:journal_entries.libelle") }, { key: "source", header: tr("gl:journal_entries.source") },
-             { key: "statut", header: tr("gl:journal_entries.statut") }, { key: "debit", header: tr("gl:journal_entries.debit") }, { key: "credit", header: tr("gl:journal_entries.credit") }], "ecritures-comptables")}><Download className="w-3.5 h-3.5" /> Exporter</ExportMenu>
-          <Button size="sm" onClick={() => setShowNewEntry(true)} className="gap-1.5 text-xs h-8"><Plus className="w-3.5 h-3.5" /> Nouvelle écriture</Button>
+             { key: "statut", header: tr("gl:journal_entries.statut") }, { key: "debit", header: tr("gl:journal_entries.debit") }, { key: "credit", header: tr("gl:journal_entries.credit") }], "ecritures-comptables")}><Download className="w-3.5 h-3.5" /> {tr("gl:journal_entries.exporter")}</ExportMenu>
+          <Button size="sm" onClick={() => setShowNewEntry(true)} className="gap-1.5 text-xs h-8"><Plus className="w-3.5 h-3.5" /> {tr("gl:journal_entries.nouvelle_ecriture")}</Button>
         </div>} />
 
-      {/* KPIs */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="card-elevated p-4">
-          <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium">{tr("gl:journal_entries.ecritures_comptabilisees")}</p>
-          <p className="text-xl font-semibold tabular-nums mt-1">{totalPosted}</p>
-        </div>
-        <div className="card-elevated p-4">
-          <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium">{tr("gl:journal_entries.ecritures_en_brouillon")}</p>
-          <p className="text-xl font-semibold tabular-nums mt-1 text-warning">{totalDraft}</p>
-        </div>
-        <div className="card-elevated p-4">
-          <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium">{tr("gl:journal_entries.total_debit_periode")}</p>
-          <p className="text-xl font-semibold tabular-nums mt-1">{fmt(periodDebits)} <span className="text-xs font-normal text-muted-foreground">{currency}</span></p>
-        </div>
-        <div className="card-elevated p-4">
-          <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium">{tr("gl:journal_entries.total_credit_periode")}</p>
-          <p className="text-xl font-semibold tabular-nums mt-1">{fmt(periodCredits)} <span className="text-xs font-normal text-muted-foreground">{currency}</span></p>
-        </div>
+      {/* KPIs (WP23) : chaque tuile porte sa définition. */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4" data-testid="gl-dashboard-kpis">
+        {[
+          { key: "posted", label: tr("gl:journal_entries.ecritures_comptabilisees"), value: String(kpis.posted), def: tr("gl:journal_entries.kpi_def_posted", { scope: kpiScope }) },
+          { key: "drafts", label: tr("gl:journal_entries.ecritures_en_brouillon"), value: String(kpis.drafts), def: tr("gl:journal_entries.kpi_def_drafts"), warn: kpis.drafts > 0 },
+          { key: "movements", label: tr("gl:journal_entries.kpi_mouvements"), value: fmt(kpis.movements), unit: currency, def: tr("gl:journal_entries.kpi_def_movements", { scope: kpiScope }) },
+          { key: "reversed", label: tr("gl:journal_entries.kpi_contre_passees"), value: String(kpis.reversed), def: tr("gl:journal_entries.kpi_def_reversed", { scope: kpiScope }) },
+        ].map((k) => (
+          <div key={k.key} className="card-elevated p-4" title={k.def} data-testid={`gl-kpi-${k.key}`}>
+            <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium">{k.label}</p>
+            <p className={cn("text-xl font-semibold tabular-nums mt-1", k.warn && "text-warning")}>{k.value}{k.unit && <span className="text-xs font-normal text-muted-foreground"> {k.unit}</span>}</p>
+            <p className="text-[10px] text-muted-foreground mt-1">{kpiScope}</p>
+          </div>
+        ))}
       </div>
 
       {/* Main Table with Filters + Detail Panel */}
@@ -459,7 +456,7 @@ const JournalEntries = () => {
 
             {/* Pagination */}
             <div className="p-3 border-t border-border flex flex-wrap items-center justify-between">
-              <p className="text-xs text-muted-foreground">{filtered.length} {tr("gl:journal_entries.ecriture_s_page")} {currentPage} sur {totalPages || 1}</p>
+              <p className="text-xs text-muted-foreground">{tr("gl:journal_entries.ecritures_page_sur", { n: filtered.length, page: currentPage, pages: totalPages || 1 })}</p>
               <div className="flex flex-wrap items-center gap-1">
                 <Button aria-label={tr("gl:journal_entries.premiere_page")} variant="outline" size="icon" className="h-7 w-7" disabled={currentPage <= 1} onClick={() => setCurrentPage(1)}><ChevronsLeft className="w-3.5 h-3.5" /></Button>
                 <Button aria-label={tr("gl:journal_entries.page_precedente")} variant="outline" size="icon" className="h-7 w-7" disabled={currentPage <= 1} onClick={() => setCurrentPage(p => p - 1)}><ChevronLeft className="w-3.5 h-3.5" /></Button>

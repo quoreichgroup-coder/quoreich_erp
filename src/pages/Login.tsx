@@ -53,8 +53,10 @@ export default function Login() {
           setPassword("");
         }
       } else if (mode === "signup") {
-        const { error } = await signUp(email, password, fullName);
+        const { error, signedIn } = await signUp(email, password, fullName);
         if (error) setErrorMessage(error.message);
+        // Account usable at once (no confirmation e-mail): go straight to company setup.
+        else if (signedIn) navigate("/");
         else {
           setNotice(t("check_email"));
           setMode("login");

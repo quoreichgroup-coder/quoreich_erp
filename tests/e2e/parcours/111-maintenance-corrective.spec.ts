@@ -159,7 +159,8 @@ test("maintenance corrective : anomalie, ordre, pièces, temps, clôture techniq
     await d.getByLabel("État de l'équipement *").selectOption("serviceable");
     await d.getByRole("button", { name: "Clôturer" }).click();
     await expect(d).toBeHidden();
-    await expect(page.getByText(/Clôturé techniquement/).first()).toBeVisible();
+    // La ligne de l’ordre, pas l’option du même nom dans le filtre par statut.
+    await expect(page.getByText(/· Clôturé techniquement ·/).first()).toBeVisible();
   } finally {
     await separationDesTaches(page, true);
   }

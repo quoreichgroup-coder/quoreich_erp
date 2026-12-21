@@ -75,7 +75,7 @@ export function useGLAccounts() {
       if (isApiEnabled()) return apiGet<any[]>("/api/v1/gl/accounts?activeOnly=true");
       const { data, error } = await supabase
         .from("gl_accounts")
-        .select("id, code, name, account_type, is_active")
+        .select("id, code, name, account_type, is_active, is_header, posting_mode")
         .eq("is_active", true)
         .order("code");
       if (error) throw error;
@@ -139,18 +139,24 @@ export function useSubmitJournalEntry() {
   });
 }
 
+/** Listes et soldes à relire après une décision d'approbation. */
+export const AFTER_DECISION = ["journal-entries", "gl-transactions", "gl-trial-balance", "account-balances"];
+
+/** V361 : décision d'une écriture, partagée par le détail et l'approbation groupée. */
+export async function decideJournalEntry({ entryId, approve, comment }: { entryId: string; approve: boolean; comment?: string }) {
+  if (isApiEnabled()) return apiPost<any>(`/api/v1/gl/journal-entries/${entryId}/decision`, { approve, comment: comment ?? null });
+  const { data, error } = await (supabase as any).rpc("decide_journal_entry", { _entry_id: entryId, _approve: approve, _comment: comment ?? null });
+  if (error) throw error;
+  return data;
+}
+
 /** V361 : approuver (l'écriture est comptabilisée) ou rejeter avec motif ; jamais par l'auteur. */
 export function useDecideJournalEntry() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ entryId, approve, comment }: { entryId: string; approve: boolean; comment?: string }) => {
-      if (isApiEnabled()) return apiPost<any>(`/api/v1/gl/journal-entries/${entryId}/decision`, { approve, comment: comment ?? null });
-      const { data, error } = await (supabase as any).rpc("decide_journal_entry", { _entry_id: entryId, _approve: approve, _comment: comment ?? null });
-      if (error) throw error;
-      return data;
-    },
+    mutationFn: decideJournalEntry,
     onSuccess: (_d, v) => {
-      for (const k of ["journal-entries", "gl-trial-balance", "account-balances"]) qc.invalidateQueries({ queryKey: [k] });
+      for (const k of AFTER_DECISION) qc.invalidateQueries({ queryKey: [k] });
       toast.success(v.approve ? "Écriture approuvée et comptabilisée" : "Écriture rejetée");
     },
     onError: (e: any) => toast.error(e.message),

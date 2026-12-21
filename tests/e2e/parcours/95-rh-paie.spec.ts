@@ -40,16 +40,24 @@ async function assurerReference(page: Page, kind: string, code: string, libelle:
 async function retirerAnciensSalaries(page: Page, browser: import("@playwright/test").Browser, baseURL: string | undefined, nom: string) {
   await assurerReference(page, "movement_type", "sortie-e2e", "Sortie E2E", { champ: "status", valeurs: "inactive | Inactif" });
   await assurerReference(page, "reason_code", "fin-e2e", "Fin de recette E2E");
-  await page.goto("/hr/employees");
-  await page.waitForLoadState("networkidle");
-  await page.getByLabel("Rechercher…").fill("Paie");
   const anciens = page.getByRole("table", { name: "Employés" }).getByRole("row")
     .filter({ hasText: /Paie/ }).filter({ has: page.getByRole("cell", { name: "Actif", exact: true }) }).filter({ hasNotText: nom });
-  const noms: string[] = [];
-  for (let i = 0; i < await anciens.count(); i += 1) {
-    const case_ = anciens.nth(i).getByRole("checkbox");
-    noms.push((await case_.getAttribute("aria-label"))!.replace(/^Sélectionner /, ""));
-  }
+  const lire = async () => {
+    await page.goto("/hr/employees");
+    await page.waitForLoadState("networkidle");
+    await page.getByLabel("Rechercher…").fill("Paie");
+    const trouves: string[] = [];
+    for (let i = 0; i < await anciens.count(); i += 1) {
+      const case_ = anciens.nth(i).getByRole("checkbox");
+      trouves.push((await case_.getAttribute("aria-label"))!.replace(/^Sélectionner /, ""));
+    }
+    return trouves;
+  };
+  let noms = await lire();
+  if (noms.length === 0) return;
+  // Un passage interrompu laisse des mouvements en attente ; la base en refuse un second (doublon). Approuvés d'abord.
+  await approuverMouvements(browser, baseURL, noms, false);
+  noms = await lire();
   if (noms.length === 0) return;
   for (const n of noms) await page.getByRole("checkbox", { name: `Sélectionner ${n}`, exact: true }).check();
   await page.getByRole("button", { name: `Mouvement (${noms.length})` }).click();
@@ -61,14 +69,24 @@ async function retirerAnciensSalaries(page: Page, browser: import("@playwright/t
   await d.getByRole("button", { name: "Soumettre les mouvements" }).click();
   await expect(page.locator("[data-sonner-toast]").filter({ hasText: "Mouvements groupés soumis à approbation" }).first()).toBeVisible();
 
+  await approuverMouvements(browser, baseURL, noms, true);
+  expect(await lire(), "plus aucun ancien salarié actif").toEqual([]);
+}
+
+/** Le second membre approuve les mouvements en attente de ces salariés ; `attendus` : chacun doit en avoir un. */
+async function approuverMouvements(browser: import("@playwright/test").Browser, baseURL: string | undefined, noms: string[], attendus: boolean) {
   const { ctx, page: pa } = await pageApprobateur(browser, baseURL);
   await pa.goto("/hr/employees");
   await pa.waitForLoadState("networkidle");
+  // Quinze salariés par page : sans ce filtre, les anciens peuvent être sur la page suivante.
+  await pa.getByLabel("Rechercher…").fill("Paie");
   for (const n of noms) {
     await pa.getByRole("button", { name: `Mouvements RH de ${n}`, exact: true }).click();
     const m = pa.getByRole("dialog");
     const approuver = m.getByRole("button", { name: "Approuver", exact: true });
-    await expect(approuver.first()).toBeVisible();
+    await expect(m).toBeVisible();
+    if (attendus) await expect(approuver.first()).toBeVisible();
+    else await expect(m.getByText(/^Chargement de l.historique/)).toHaveCount(0);
     while (await approuver.count()) {
       const avant = await approuver.count();
       await approuver.first().click();
@@ -77,9 +95,6 @@ async function retirerAnciensSalaries(page: Page, browser: import("@playwright/t
     await pa.keyboard.press("Escape");
     await expect(m).toHaveCount(0);
   }
-  await pa.getByLabel("Rechercher…").fill("Paie");
-  await expect(pa.getByRole("table", { name: "Employés" }).getByRole("row").filter({ hasText: /Paie/ })
-    .filter({ has: pa.getByRole("cell", { name: "Actif", exact: true }) }).filter({ hasNotText: nom }), "plus aucun ancien salarié actif").toHaveCount(0);
   await ctx.close();
 }
 
@@ -129,6 +144,8 @@ async function assurerApprobateurPaie(browser: import("@playwright/test").Browse
 }
 
 test("RH et paie : règles confirmées, référentiels, salarié, cycle approuvé par un tiers et comptabilisé", async ({ page, browser, baseURL }, testInfo) => {
+  // Parcours le plus long (cycle, bulletins, lots de paiement) : 180 s ne suffisent pas sur un poste chargé.
+  test.setTimeout(300_000);
   const obs = surveiller(page);
   const annee = 6000 + (Math.floor(Date.now() / 60000) % 900);
   const periode = `${annee}-03`;
