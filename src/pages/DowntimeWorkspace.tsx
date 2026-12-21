@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -13,7 +13,9 @@ import { PageShell } from "@/components/PageShell";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { downtimeEventsBetween, downtimePilotRequest, type DowntimeEvent, type DowntimePilotSnapshot, type DowntimePoint } from "@/api/downtime";
 import { DowntimeMasterData } from "@/components/downtime/DowntimeMasterData";
+import { DowntimeReport } from "@/components/downtime/DowntimeReport";
 import { DowntimeRulesCard } from "@/components/downtime/DowntimeRulesCard";
+import { DowntimeStops } from "@/components/downtime/DowntimeStops";
 import { useTenantId } from "@/hooks/use-tenant";
 import { useMyAccess } from "@/hooks/use-my-access";
 import { currentShift, portionsForShift, shiftWindow, type ShiftCode } from "@/lib/downtime-shifts";
@@ -32,6 +34,7 @@ function pointLabel(point: DowntimePoint) { return `${point.point_ref} · ${poin
 
 export default function DowntimeWorkspace({ view }: { view: DowntimeView }) {
   const { t, i18n } = useTranslation("downtime");
+  const [params] = useSearchParams();
   const tenant = useTenantId();
   const access = useMyAccess();
   const queryClient = useQueryClient();
@@ -122,7 +125,11 @@ export default function DowntimeWorkspace({ view }: { view: DowntimeView }) {
     <PageHeader title={title} description={description} actions={<Button variant="outline" asChild><Link to="/downtime/import">{t("importCsv")}</Link></Button>} />
     {tenant.data && view === "master-data" && <DowntimeMasterData tenant={tenant.data} canManage={can("downtime.master")} />}
     {tenant.data && view === "settings" && <DowntimeRulesCard tenant={tenant.data} canEdit={can("downtime.settings")} />}
-    {(view === "master-data" || view === "settings") && <h2 className="text-xl font-semibold">{t("pilotData")}</h2>}
+    {tenant.data && can("downtime.read") && (view === "control" || view === "transactions")
+      && <DowntimeStops tenant={tenant.data} view={view} canDeclare={canDeclare} canObserve={canObserve} pointId={params.get("point") ?? ""} />}
+    {tenant.data && can("downtime.read") && (view === "overview" || view === "reporting")
+      && <DowntimeReport key={view} tenant={tenant.data} view={view} canDeclare={canDeclare} />}
+    {view !== "shifts" && <h2 className="text-xl font-semibold">{t("pilotData")}</h2>}
     <p className="text-sm text-muted-foreground">{t("pilotNotice")}</p>
     {tenant.isError && <p role="alert">{tenant.error?.message}</p>}
     {snapshot.isLoading && <p role="status">{t("loading")}</p>}
