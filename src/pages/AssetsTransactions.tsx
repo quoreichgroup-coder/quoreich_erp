@@ -32,7 +32,7 @@ import {
   useRunMonthlyDepreciation,
 } from "@/hooks/use-fixed-assets-data";
 import { actionTooltip, canDo, maskAmount } from "@/lib/fixed-assets-roles";
-import { ENTRY_STATUSES } from "@/lib/gl-labels";
+import { statusLabel } from "@/lib/gl-labels";
 import { useAssetDepreciationEntries, useReverseLastDepreciation } from "@/hooks/use-asset-accounting";
 import { useAssetMovements } from "@/hooks/use-asset-locations";
 
@@ -40,10 +40,12 @@ import { useAssetMovements } from "@/hooks/use-asset-locations";
 const assetTypeLabel: Record<string, string> = { Acquisition: "Acquisition", Depreciation: "Dotation", Disposal: "Cession", Movement: "Mouvement" };
 const movementStatusLabels: Record<string, string> = {
   registered: "Inscrite au registre",
-  ...ENTRY_STATUSES,
   unlinked: "Sans écriture liée",
   unavailable: "Statut indisponible",
 };
+/** Choix du filtre : états propres au registre et états d'une écriture du grand livre. */
+const movementStatuses = ["registered", "pending", "consolidated", "draft", "posted", "reversed", "cancelled", "unlinked", "unavailable"];
+const movementStatusLabel = (code: string) => movementStatusLabels[code] ?? statusLabel(code);
 const movementStatusStyles: Record<string, string> = { posted: "success", reversed: "warning", pending: "warning", unlinked: "warning", unavailable: "warning" };
 const assetColumns = [
   { label: "Référence", kind: "primary", sortable: true },
@@ -134,7 +136,7 @@ function AssetsTransactionsContent() {
     exportTable(f, 
       table.processedData.map((r) => ({
         Reference: r.ref, Date: r.date, Type: assetTypeLabel[r.type], Actif: r.asset, Détails: r.details,
-        Montant: perms.canViewSensitive ? r.amount : "•••••", Statut: movementStatusLabels[r.status] ?? r.status,
+        Montant: perms.canViewSensitive ? r.amount : "•••••", Statut: movementStatusLabel(r.status),
       })),
       [
         { key: "Reference", header: "Référence" },
@@ -211,7 +213,7 @@ function AssetsTransactionsContent() {
           <SelectTrigger aria-label="Statut du mouvement" className="h-11 w-full min-w-0 text-sm sm:h-8 sm:text-xs"><SelectValue placeholder="Statut" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">Tous statuts</SelectItem>
-            {Object.entries(movementStatusLabels).map(([code, label]) => <SelectItem key={code} value={code}>{label}</SelectItem>)}
+            {movementStatuses.map((code) => <SelectItem key={code} value={code}>{movementStatusLabel(code)}</SelectItem>)}
           </SelectContent>
         </Select>
         {(dateFrom || dateTo || typeFilter !== "all" || status !== "all") && (
@@ -251,7 +253,7 @@ function AssetsTransactionsContent() {
                     <TableCell className="font-medium max-w-[200px] truncate" title={t.asset}>{t.asset}</TableCell>
                     <TableCell className="text-right font-mono">{t.type === "Movement" ? "—" : maskAmount(perms, t.amount)}</TableCell>
                     <TableCell>
-                      <StatusBadge status={movementStatusStyles[t.status] ?? "info"} label={movementStatusLabels[t.status] ?? t.status} />
+                      <StatusBadge status={movementStatusStyles[t.status] ?? "info"} label={movementStatusLabel(t.status)} />
                       {t.details && <p className="mt-1 max-w-[260px] whitespace-normal text-xs text-muted-foreground">{t.details}</p>}
                     </TableCell>
                   </TableRow>

@@ -26,22 +26,8 @@ export interface GlControlSettings {
   close_checklist_blocking: boolean;
 }
 
-export const CHECK_LABELS: Record<string, string> = {
-  UNBALANCED: "Écriture déséquilibrée",
-  EMPTY_POSTED: "Écriture sans ligne",
-  LARGE_ENTRY: "Montant au-delà du seuil",
-  DUPLICATE: "Doublon probable",
-  SOD: "Saisie et comptabilisation par la même personne",
-  BACKDATED: "Comptabilisation tardive",
-  INACTIVE_ACCOUNT: "Compte devenu inactif",
-};
-/** Contrôles désactivables (anomalies, intégrité, concordances). */
-export const DISABLEABLE_CHECKS: [string, string][] = [
-  ...Object.entries(CHECK_LABELS).filter(([c]) => !["UNBALANCED", "EMPTY_POSTED"].includes(c)),
-  ["PIECE_SEQUENCE", "Continuité de la numérotation"], ["AUDIT_TRAIL", "Trace d'audit des écritures"], ["CHART", "Conformité du plan comptable"],
-  ["RECON_AR", "Concordance clients"], ["RECON_ADVANCES", "Concordance acomptes clients"], ["RECON_AP", "Concordance fournisseurs"],
-  ["RECON_TRE", "Concordance trésorerie"], ["RECON_STK", "Concordance stock"],
-];
+/** Contrôles désactivables (anomalies, intégrité, concordances) ; libellés : checkLabel. */
+export const DISABLEABLE_CHECKS = ["LARGE_ENTRY", "DUPLICATE", "SOD", "BACKDATED", "INACTIVE_ACCOUNT", "UNBALANCED", "PIECE_SEQUENCE", "AUDIT_TRAIL", "CHART", "RECON_AR", "RECON_ADVANCES", "RECON_AP", "RECON_TRE", "RECON_STK"] as const;
 
 export function useGlFindings(from: string, to: string) {
   const { data: tenantId } = useTenantId();

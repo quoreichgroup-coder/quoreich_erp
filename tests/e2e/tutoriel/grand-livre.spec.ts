@@ -691,6 +691,69 @@ test("13. lots du grand livre : un lot par journal et par mois, clôturés avec 
   expect(incidents).toEqual([]);
 });
 
+/** Active ou coupe l'approbation des écritures manuelles (Grand livre → Paramètres → Contrôles). */
+async function reglerApprobation(p: Page, active: boolean) {
+  await p.goto("/journal/settings?tab=controls");
+  const cadre = p.getByTestId("gl-manual-approval");
+  await expect(cadre).toBeVisible();
+  await p.waitForLoadState("networkidle"); // le formulaire reprend les valeurs enregistrées
+  await cadre.locator("#ctl-approval").setChecked(active);
+  await p.getByRole("button", { name: "Enregistrer", exact: true }).click();
+  await expect(p.locator("[data-sonner-toast]").first()).toBeVisible();
+  await p.reload();
+  await expect(cadre.locator("#ctl-approval")).toBeChecked({ checked: active });
+}
+
+test("14. approbation des écritures manuelles : soumises par le comptable, décidées en groupe par l'administrateur", async () => {
+  const info = test.info();
+  const p = admin.page;
+  const c = compta.page;
+  const file = (page: Page) => page.getByTestId("gl-approval-row");
+  await reglerApprobation(p, true);
+  try {
+    // Deux écritures de janvier 2026 qui se compensent, et une troisième à rejeter.
+    await saisirEcriture(c, "2026-01-05", "Approbation retrait", [{ compte: "571", debit: 40000 }, { compte: "521", credit: 40000 }]);
+    await saisirEcriture(c, "2026-01-06", "Approbation versement", [{ compte: "521", debit: 40000 }, { compte: "571", credit: 40000 }]);
+    await saisirEcriture(c, "2026-01-07", "Approbation à rejeter", [{ compte: "6222", debit: 99000 }, { compte: "521", credit: 99000 }]);
+
+    // L'auteur voit ses écritures en attente mais ne peut pas les décider.
+    await c.goto("/journal/transactions?tab=approval");
+    await expect(file(c)).toHaveCount(3);
+    await expect(file(c).getByRole("checkbox")).toHaveCount(0);
+    await info.attach("étape 14 — vue de l'auteur", { body: await c.screenshot({ fullPage: true }), contentType: "image/png" });
+
+    await p.goto("/journal/transactions?tab=approval");
+    await expect(file(p)).toHaveCount(3);
+    await expect(p.getByTestId("gl-approval-count")).toHaveText("(3)");
+    await info.attach("étape 14 — écritures à approuver", { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
+
+    await file(p).filter({ hasText: "Approbation à rejeter" }).getByRole("checkbox").check();
+    await p.getByRole("button", { name: "Rejeter (1)" }).click();
+    await p.getByRole("textbox").last().fill("Justificatif manquant");
+    await p.keyboard.press("Enter");
+    await expect(file(p)).toHaveCount(2);
+
+    await p.getByLabel("Sélectionner toutes les écritures à approuver").check();
+    await p.getByRole("button", { name: "Approuver et comptabiliser (2)" }).click();
+    await expect(toast(p, "2 écriture(s) approuvée(s) et comptabilisée(s)")).toBeVisible();
+    await expect(file(p)).toHaveCount(0);
+
+    // Résultat dans le grand livre : les deux approuvées sont comptabilisées ; la rejetée garde son motif.
+    await p.goto("/journal/transactions?tab=manual");
+    for (const libelle of ["Approbation retrait", "Approbation versement"]) {
+      await expect(p.getByTestId("gl-entry-row").filter({ hasText: libelle })).toContainText("Comptabilisée");
+    }
+    await expect(p.getByTestId("gl-entry-row").filter({ hasText: "Approbation à rejeter" })).toContainText("Brouillon");
+    await c.goto("/journal/transactions?tab=approval");
+    await c.getByLabel("État").selectOption("rejected");
+    await expect(file(c)).toContainText("Justificatif manquant");
+    await info.attach("étape 14 — rejet motivé", { body: await c.screenshot({ fullPage: true }), contentType: "image/png" });
+  } finally {
+    await reglerApprobation(p, false);
+  }
+  expect(incidents).toEqual([]);
+});
+
 /** Tailles contrôlées : petit téléphone, téléphone, tablette, tablette couchée, portable. */
 const ECRANS = [
   { nom: "téléphone 360", width: 360, height: 740 },
@@ -779,7 +842,7 @@ async function defauts(p: Page): Promise<string[]> {
   });
 }
 
-test("14. affichage : chaque écran et chaque onglet du grand livre, du téléphone au portable", async () => {
+test("15. affichage : chaque écran et chaque onglet du grand livre, du téléphone au portable", async () => {
   const info = test.info();
   const p = admin.page;
   const constats: string[] = [];
@@ -792,7 +855,7 @@ test("14. affichage : chaque écran et chaque onglet du grand livre, du téléph
       const d = await defauts(p);
       if (!d.length) continue;
       constats.push(...d.map((x) => `${ou} · ${e.nom} · ${x}`));
-      await info.attach(`étape 14 — ${ou} — ${e.nom}`, { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
+      await info.attach(`étape 15 — ${ou} — ${e.nom}`, { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
     }
   };
   try {
@@ -818,7 +881,7 @@ test("14. affichage : chaque écran et chaque onglet du grand livre, du téléph
     await mesurer("/journal › Nouvelle écriture");
   } finally {
     await p.setViewportSize({ width: 1280, height: 720 });
-    await info.attach("étape 14 — constats", { body: constats.join("\n") || "aucun défaut", contentType: "text/plain" });
+    await info.attach("étape 15 — constats", { body: constats.join("\n") || "aucun défaut", contentType: "text/plain" });
   }
   expect(constats).toEqual([]);
   expect(incidents).toEqual([]);

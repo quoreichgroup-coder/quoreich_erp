@@ -501,3 +501,18 @@ code d'erreur **QG060**.
 examinées comme les autres (tutoriel, étape 9).
 
 Non déployé au nuage (V420 attend la décision du propriétaire, comme toute migration).
+
+## 24. File d'approbation des écritures manuelles (21/12/2026)
+
+Demande du propriétaire pendant sa recette (lots à la Sage 300, circuit d'approbation des écritures manuelles). Décision
+du 21/12/2026 : **G-11 confirmée, les lots restent automatiques et sans statut**. Ce qui manquait au circuit V361 était
+une liste : l'approbation se trouvait seulement dans le détail de chaque écriture.
+
+| Élément | Livré | Réutilisé |
+|---|---|---|
+| Écran | Grand livre → Transactions → « À approuver » (`GlApprovalQueue.tsx`) : écritures en attente ou rejetées, auteur, montant, motif, compteur sur l'onglet, avertissement avec lien quand l'approbation est désactivée | `useJournalEntries`, `JournalEntryApproval` |
+| Action groupée | approuver et comptabiliser, ou rejeter avec motif ; une écriture à la fois, refus regroupés ; ses propres écritures ne sont pas sélectionnables | `decide_journal_entry` (V361), `BulkSelection` |
+| Libellés | origines, statuts et contrôles du grand livre traduits (français, anglais) ; six origines sans libellé corrigées (reprise des soldes, liquidation de TVA…) | catalogue `common` |
+| Tests | Vitest `GlApprovalQueue` (5), `gl-labels` (5), tutoriel étape 14 à deux personnes | |
+
+Aucune migration, aucune route, aucun droit nouveau.
