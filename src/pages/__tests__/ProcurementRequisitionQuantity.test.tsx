@@ -39,7 +39,7 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: {
     let selector = "";
     const query = {
       select(value: string) { selector = value; backend.select(table, value); return query; },
-      eq: () => query, order: () => query, limit: () => query, in: () => query,
+      eq: () => query, order: () => query, limit: () => query, range: () => query, in: () => query,
       single: async () => ({ data: table === "profiles" ? { tenant_id: tenant } : null }),
       then(resolve: (value: unknown) => void) {
         const withQuantityText = selector.includes("quantity_text:quantity::text");
