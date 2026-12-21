@@ -44,6 +44,7 @@ for (const width of LARGEURS) test(`aucun débordement à ${width}px`, async ({ 
   for (const chemin of PAGES) {
     await page.goto(chemin);
     await expect(page.locator("h1")).toBeVisible();
+    await expect(page).not.toHaveURL(/\/login/);
     await expect(page.getByText("Chargement…")).toHaveCount(0);
     await sansDebordement(page, chemin);
   }
