@@ -93,9 +93,9 @@ export function OrdersTab({ tenantId, setup, selected, onSelect }: {
               className="cursor-pointer" onClick={() => onSelect(o.id)}>
               <SelectCell sel={sel} id={o.id} label={tr("maintenance:tpl.select_order", { number: o.number })} />
               <TableCell className="font-mono text-xs"><Link id={linkId(o.id)} to={{ search: `?tab=orders&order=${o.id}` }} onClick={(e) => e.stopPropagation()}
-                aria-label={`${o.number} ${o.title}`} aria-current={o.id === selected ? "true" : undefined}
+                aria-current={o.id === selected ? "true" : undefined}
                 className="block rounded-sm underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-md:min-h-11">
-                {o.number}<span className="block font-sans text-muted-foreground">{o.title}</span></Link></TableCell>
+                {o.number}{" "}<span className="block font-sans text-muted-foreground">{o.title}</span></Link></TableCell>
               <TableCell>{o.equipment_code}</TableCell>
               <TableCell><Badge variant="outline">{ORDER_STATUS_LABEL[o.status]}</Badge></TableCell>
               <TableCell className={figures}>{formatHours(o.actual_hours)}</TableCell>
