@@ -34,6 +34,19 @@ LANGUAGE sql IMMUTABLE SET search_path=pg_catalog AS $fn$
   SELECT coalesce(sum(extract(epoch FROM upper(r)-lower(r)))/60,0)::integer FROM unnest(_m) r
 $fn$;
 
+-- Arrêts non annulés qui touchent un intervalle. Ceux d'un point ne se chevauchent jamais : ceux qui y débutent, plus le dernier commencé avant.
+-- Sans cette borne, chaque quart relirait tous les arrêts de l'année. Pas de SET : PostgreSQL doit pouvoir intégrer la fonction à la requête.
+CREATE FUNCTION qerp_module_internal.dt_stops_in(_tenant uuid,_point uuid,_from timestamptz,_to timestamptz)
+RETURNS TABLE(id uuid,started_at timestamptz,ended_at timestamptz)
+LANGUAGE sql STABLE AS $fn$
+  SELECT a.id,a.started_at,a.ended_at FROM public.downtime_stops a
+    WHERE a.tenant_id=_tenant AND a.point_id=_point AND a.status<>'CANCELLED' AND a.started_at>=_from AND a.started_at<_to
+  UNION ALL
+  SELECT b.id,b.started_at,b.ended_at FROM (SELECT o.id,o.started_at,o.ended_at FROM public.downtime_stops o
+      WHERE o.tenant_id=_tenant AND o.point_id=_point AND o.status<>'CANCELLED' AND o.started_at<_from ORDER BY o.started_at DESC LIMIT 1) b
+    WHERE coalesce(b.ended_at,'infinity')>=_from
+$fn$;
+
 -- Temps d'ouverture : une ligne par point et par quart réel de la période (jour du quart), pauses retirées, borné à maintenant.
 -- unknown : ouverture sans arrêt et sans preuve de marche. Une absence de saisie n'est jamais lue comme une marche.
 CREATE FUNCTION qerp_module_internal.dt_opening(_tenant uuid,_from date,_to date,_site uuid,_line uuid,_point uuid,_shift uuid,_until timestamptz,_grace integer)
@@ -58,15 +71,11 @@ LANGUAGE sql STABLE SET search_path=pg_catalog AS $fn$
     AND w.day>=p.valid_from AND w.day<=coalesce(p.valid_to,'infinity')
     -- Désactiver un point arrête son suivi, sans effacer les jours passés.
     AND (p.active OR w.day<=(p.updated_at AT TIME ZONE w.timezone)::date)
-  CROSS JOIN LATERAL (SELECT range_agg(tstzrange(x.started_at,coalesce(x.ended_at,_until))) AS held FROM public.downtime_stops x
-    WHERE x.tenant_id=_tenant AND x.point_id=p.id AND x.status<>'CANCELLED' AND x.started_at<least(upper(w.span),_until) AND coalesce(x.ended_at,_until)>lower(w.span)) stops
-  CROSS JOIN LATERAL (SELECT min(v.at) AS at FROM (
-      SELECT date_trunc('minute',c.confirmed_at) AS at FROM public.downtime_point_checks c
-        WHERE c.tenant_id=_tenant AND c.point_id=p.id AND c.confirmed_at>=lower(w.span) AND c.confirmed_at<upper(w.span)
-      UNION ALL SELECT x.started_at FROM public.downtime_stops x
-        WHERE x.tenant_id=_tenant AND x.point_id=p.id AND x.status<>'CANCELLED' AND x.started_at>=lower(w.span) AND x.started_at<upper(w.span)
-      UNION ALL SELECT x.ended_at FROM public.downtime_stops x
-        WHERE x.tenant_id=_tenant AND x.point_id=p.id AND x.status='CLOSED' AND x.ended_at>=lower(w.span) AND x.ended_at<upper(w.span)) v) proof
+  CROSS JOIN LATERAL (SELECT range_agg(tstzrange(x.started_at,coalesce(x.ended_at,_until))) FILTER (WHERE x.started_at<_until) AS held,
+      least(min(x.started_at) FILTER (WHERE x.started_at>=lower(w.span)),min(x.ended_at) FILTER (WHERE x.ended_at<upper(w.span))) AS seen
+    FROM qerp_module_internal.dt_stops_in(_tenant,p.id,lower(w.span),upper(w.span)) x) stops
+  CROSS JOIN LATERAL (SELECT least(stops.seen,min(date_trunc('minute',c.confirmed_at))) AS at FROM public.downtime_point_checks c
+    WHERE c.tenant_id=_tenant AND c.point_id=p.id AND c.confirmed_at>=lower(w.span) AND c.confirmed_at<upper(w.span)) proof
 $fn$;
 
 -- Début du jour de production : premier quart du jour, sinon la fin du quart de nuit de la veille, sinon minuit.
@@ -128,9 +137,9 @@ BEGIN
     SELECT o.point_id,o.day,x.id AS stop_id,g.reason_id,g.time_element,
       NOT _include AND g.time_element='unscheduled' AND coalesce(x.ended_at,_now)-x.started_at<=make_interval(mins=>_threshold) AS minor,
       qerp_module_internal.dt_minutes(o.opening*tstzmultirange(tstzrange(g.from_at,coalesce(g.until_at,_now)))) AS minutes
-    FROM opened o JOIN public.downtime_stops x ON x.tenant_id=t AND x.point_id=o.point_id AND x.status<>'CANCELLED' AND x.started_at<_now
-      AND x.started_at<upper(o.opening) AND coalesce(x.ended_at,_now)>lower(o.opening)
-    JOIN public.downtime_stop_segments g ON g.tenant_id=t AND g.stop_id=x.id AND g.from_at<_now
+    FROM opened o CROSS JOIN LATERAL qerp_module_internal.dt_stops_in(t,o.point_id,lower(o.opening),upper(o.opening)) x
+    -- OFFSET 0 : lire les parts arrêt par arrêt, même quand PostgreSQL n'a pas encore de statistiques.
+    CROSS JOIN LATERAL (SELECT n.reason_id,n.time_element,n.from_at,n.until_at FROM public.downtime_stop_segments n WHERE n.tenant_id=t AND n.stop_id=x.id AND n.from_at<_now OFFSET 0) g
     WHERE o.opening && tstzrange(g.from_at,coalesce(g.until_at,_now))),
   cells AS MATERIALIZED (
     SELECT o.point_id,o.day,o.opening,o.unknown,l.scheduled,l.flow,l.minor,l.unscheduled
@@ -179,7 +188,7 @@ BEGIN
   RETURN result||jsonb_build_object('tenant_id',t,'from',_from,'to',_to,'as_of',now(),'provisional',true);
 END $report$;
 
-REVOKE ALL ON FUNCTION qerp_module_internal.dt_minutes(tstzmultirange),qerp_module_internal.dt_day_start(uuid,uuid,date,text),
+REVOKE ALL ON FUNCTION qerp_module_internal.dt_minutes(tstzmultirange),qerp_module_internal.dt_stops_in(uuid,uuid,timestamptz,timestamptz),qerp_module_internal.dt_day_start(uuid,uuid,date,text),
   qerp_module_internal.dt_opening(uuid,date,date,uuid,uuid,uuid,uuid,timestamptz,integer),
   qerp_module_internal.dt_measures(bigint,bigint,bigint,bigint,bigint,bigint,boolean) FROM PUBLIC,anon,authenticated,service_role;
 REVOKE ALL ON FUNCTION public.downtime_report(text,jsonb) FROM PUBLIC,anon,authenticated,service_role;
