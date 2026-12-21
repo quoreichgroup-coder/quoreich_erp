@@ -216,7 +216,8 @@ for (const width of [390, 1440]) test(`ordre à ${width}px : une action principa
   await expect(page.getByRole("menuitem", { name: "Clôture technique" })).toBeDisabled();
   const prestations = page.getByRole("menuitem", { name: "Prestations" });
   await dansLEcran(page, prestations, "entrée du menu");
-  if (width < 768) expect((await cadre(prestations)).height).toBeGreaterThanOrEqual(43.5);
+  // Le menu s'ouvre avec un zoom : la hauteur se mesure une fois l'animation finie.
+  if (width < 768) await expect.poll(async () => (await cadre(prestations)).height).toBeGreaterThanOrEqual(43.5);
   // Une fenêtre ouverte depuis le menu se referme sans bloquer la page, et rend le focus au menu.
   await prestations.click();
   await expect(page.getByRole("dialog")).toBeVisible();
