@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTenantId } from "@/hooks/use-tenant";
 import { toast } from "sonner";
+import { tr } from "@/i18n";
 import { supabase } from "@/integrations/supabase/client";
 import { isValidTreasuryPeriod, treasuryCloseMessage } from "@/lib/treasury-close";
 import { apiGet, apiPost, isApiEnabled } from "@/api/client";
@@ -30,7 +31,7 @@ export function useTreasuryCloseHistory(limit = 24) {
     enabled: !!tenantId,
     retry: false,
     queryFn: async (): Promise<TreasuryCloseHistoryRow[]> => {
-      if (!tenantId) throw new Error("Aucune société sélectionnée");
+      if (!tenantId) throw new Error(tr("treasury:common.no_tenant"));
       if (isApiEnabled()) return (await apiGet<TreasuryCloseHistoryRow[]>("/api/v1/treasury/views/close-history")).slice(0, limit);
       const { data, error } = await supabase.from("treasury_close_history_view" as never).select("*").retry(false)
         .eq("tenant_id", tenantId).order("closed_at", { ascending: false }).limit(limit);
@@ -45,7 +46,7 @@ export function useCloseTreasuryPeriod() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (period: string) => {
-      if (!tenantId) throw new Error("Aucune société sélectionnée");
+      if (!tenantId) throw new Error(tr("treasury:common.no_tenant"));
       if (isApiEnabled() && isValidTreasuryPeriod(period)) return apiPost<TreasuryCloseHistoryRow | null>("/api/v1/treasury/actions/close_treasury_period", { _period: period });
       if (!isValidTreasuryPeriod(period)) {
         throw new Error(treasuryCloseMessage("invalid_period", period));
@@ -62,8 +63,8 @@ export function useCloseTreasuryPeriod() {
       return data;
     },
     onSuccess: (_row, period) => {
-      toast.success(`Période ${period} clôturée`, {
-        description: "Verrouillage Trésorerie enregistré et audité.",
+      toast.success(tr("treasury:close.done", { period }), {
+        description: tr("treasury:close.done_help"),
       });
       qc.invalidateQueries({ queryKey: ["treasury-close-history"] });
       qc.invalidateQueries({ queryKey: ["treasury-idempotent-audit"] });
@@ -73,14 +74,14 @@ export function useCloseTreasuryPeriod() {
     onError: (err: unknown, period) => {
       const raw = err instanceof Error ? err.message : String(err);
       let friendly = raw;
-      if (raw.includes("forbidden")) friendly = "Action refusée — rôle Contrôleur/Responsable Trésorerie requis.";
-      else if (raw.includes("already locked")) friendly = `Période ${period} déjà verrouillée.`;
-      else if (raw.includes("unreconciled")) friendly = "Rapprochements bancaires encore en brouillon dans la période.";
-      else if (raw.includes("invalid period")) friendly = `Format invalide « ${period} » — attendu AAAA-MM.`;
+      if (raw.includes("forbidden")) friendly = tr("treasury:common.close_denied");
+      else if (raw.includes("already locked")) friendly = tr("treasury:close.locked", { period });
+      else if (raw.includes("unreconciled")) friendly = tr("treasury:close.drafts");
+      else if (raw.includes("invalid period")) friendly = tr("treasury:close.bad_format", { period });
       else if (raw.includes("no unique or exclusion constraint") || raw.includes("42P10")) {
-        friendly = "Conflit de contrainte côté base — l'historique reste consultable. Contrainte UNIQUE manquante : prévenez l'administrateur.";
+        friendly = tr("treasury:close.conflict");
       }
-      toast.error("Clôture impossible", { id: `treasury-close-error-${period}`, description: friendly });
+      toast.error(tr("treasury:close.refused"), { id: `treasury-close-error-${period}`, description: friendly });
     },
   });
 }

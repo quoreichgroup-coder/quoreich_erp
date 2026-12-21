@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { tr } from "@/i18n";
 import { supabase } from "@/integrations/supabase/client";
 import { useTenantId, fetchTenantId } from "@/hooks/use-tenant";
 import type { TreasuryAccount, TreasuryKind, TreasuryPrefixes } from "@/lib/treasury-accounts";
@@ -44,9 +45,9 @@ export function useSaveTreasuryAccount() {
       const q = id ? db.from("bank_accounts").update(row).eq("id", id) : db.from("bank_accounts").insert({ ...row, tenant_id: tenantId });
       const { data, error } = await q.select("id");
       if (error) throw error;
-      if (!data?.length) throw new Error("Refusé : droit « Gérer les comptes de trésorerie » requis.");
+      if (!data?.length) throw new Error(tr("treasury:common.refused_accounts"));
     },
-    onSuccess: (_d, v) => { invalidate(qc); toast.success(v.id ? "Compte de trésorerie modifié" : "Compte de trésorerie créé"); },
+    onSuccess: (_d, v) => { invalidate(qc); toast.success(v.id ? tr("treasury:common.account_updated") : tr("treasury:common.account_created")); },
     onError: (e: Error) => toast.error(e.message),
   });
 }
@@ -56,7 +57,7 @@ export async function setTreasuryAccountActive(id: string, active: boolean): Pro
   if (isApiEnabled()) { await apiPatch(`/api/v1/treasury/accounts/${id}`, { is_active: active }); return; }
   const { data, error } = await db.from("bank_accounts").update({ is_active: active }).eq("id", id).select("id");
   if (error) throw error;
-  if (!data?.length) throw new Error("Refusé : droit « Gérer les comptes de trésorerie » requis.");
+  if (!data?.length) throw new Error(tr("treasury:common.refused_accounts"));
 }
 
 const rpc = async (name: string, args: Record<string, unknown>) => {
@@ -65,9 +66,9 @@ const rpc = async (name: string, args: Record<string, unknown>) => {
   if (error) throw error;
   return data;
 };
-function useRpc<V>(fn: (v: V) => Promise<unknown>, ok: string) {
+function useRpc<V>(fn: (v: V) => Promise<unknown>, ok: () => string) {
   const qc = useQueryClient();
-  return useMutation({ mutationFn: fn, onSuccess: () => { invalidate(qc); toast.success(ok); }, onError: (e: Error) => toast.error(e.message) });
+  return useMutation({ mutationFn: fn, onSuccess: () => { invalidate(qc); toast.success(ok()); }, onError: (e: Error) => toast.error(e.message) });
 }
 
 /** Comptes attendus par type de compte de trésorerie, selon le référentiel comptable de la société (V424). */
@@ -98,20 +99,20 @@ export function useAdoptLedgerEntries() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (account: string) => Number(await rpc("adopt_ledger_entries", { _account: account })),
-    onSuccess: (n) => { invalidate(qc); if (n) toast.success(`${n} pièce(s) reprise(s) du grand livre en trésorerie`); else toast.info("Aucune pièce à reprendre : le solde d'ouverture couvre déjà les pièces antérieures."); },
+    onSuccess: (n) => { invalidate(qc); if (n) toast.success(tr("gl:control.gap_adopt_done", { entries: n })); else toast.info(tr("gl:control.gap_adopt_none")); },
     onError: (e: Error) => toast.error(e.message),
   });
 }
-export const useSetDefaultTreasuryAccount = () => useRpc((id: string) => rpc("set_default_treasury_account", { _account: id }), "Compte par défaut enregistré");
+export const useSetDefaultTreasuryAccount = () => useRpc((id: string) => rpc("set_default_treasury_account", { _account: id }), () => tr("treasury:common.default_saved"));
 export const useRecordTreasuryMovement = () => useRpc((v: { account: string; date: string; amount: number; counter: string; description: string; reference: string }) =>
   rpc("record_treasury_movement", { _account: v.account, _date: v.date, _amount: v.amount, _counter_account: v.counter, _description: v.description, _reference: v.reference || null }),
-  "Mouvement enregistré et comptabilisé");
+  () => tr("treasury:common.movement_saved"));
 /** Annulation (V421) : écriture et mouvement(s) inverses ; un virement annule ses deux mouvements. */
 export const useReverseTreasuryMovement = () => useRpc((v: { id: string; date: string; reason: string }) =>
-  rpc("reverse_treasury_movement", { _transaction: v.id, _date: v.date, _reason: v.reason }), "Mouvement annulé : banque et grand livre corrigés");
+  rpc("reverse_treasury_movement", { _transaction: v.id, _date: v.date, _reason: v.reason }), () => tr("treasury:common.movement_reversed"));
 export const useTransferTreasury = () => useRpc((v: { from: string; to: string; date: string; amount: number; description: string; reference: string }) =>
   rpc("transfer_between_treasury_accounts", { _from: v.from, _to: v.to, _date: v.date, _amount: v.amount, _description: v.description || null, _reference: v.reference || null }),
-  "Virement enregistré et comptabilisé");
+  () => tr("treasury:common.transfer_saved"));
 
 export function useTreasuryMovements() {
   const { data: tenantId } = useTenantId();
@@ -155,9 +156,9 @@ export function useTreasuryRequireAccount() {
       const { data, error } = await db.from("treasury_settings")
         .upsert({ tenant_id: tenantId, require_treasury_account: v, updated_at: new Date().toISOString() }, { onConflict: "tenant_id" }).select("tenant_id");
       if (error) throw error;
-      if (!data?.length) throw new Error("Refusé : droit « Modifier les paramètres de trésorerie » requis.");
+      if (!data?.length) throw new Error(tr("treasury:common.refused_settings"));
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["treasury-settings-v70"] }); toast.success("Paramètre de trésorerie enregistré"); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["treasury-settings-v70"] }); toast.success(tr("treasury:common.setting_saved")); },
     onError: (e: Error) => toast.error(e.message),
   });
   return { query, save };
@@ -183,12 +184,12 @@ export function useTreasurySettingsRow() {
       const { data, error } = await db.from("treasury_settings")
         .upsert({ tenant_id: tenantId, ...patch, updated_at: new Date().toISOString() }, { onConflict: "tenant_id" }).select("tenant_id");
       if (error) throw error;
-      if (!data?.length) throw new Error("Refusé : droit « Modifier les paramètres de trésorerie » requis.");
+      if (!data?.length) throw new Error(tr("treasury:common.refused_settings"));
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["treasury-settings-row"] });
       qc.invalidateQueries({ queryKey: ["treasury-settings-v70"] });
-      toast.success("Paramètres de trésorerie enregistrés");
+      toast.success(tr("treasury:common.settings_saved"));
     },
     onError: (e: Error) => toast.error(e.message),
   });

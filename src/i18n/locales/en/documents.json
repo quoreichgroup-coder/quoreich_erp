@@ -1,7 +1,11 @@
 {
   "article": {
     "quantityPrecision": "Quantity entry precision: {{precision}} decimal places",
-    "source": { "supplier_item": "Supplier price", "sales_default": "Default selling price", "manual": "Manual price" },
+    "source": {
+      "supplier_item": "Supplier price",
+      "sales_default": "Default selling price",
+      "manual": "Manual price"
+    },
     "currency_loading": "Loading document currency",
     "currency_error": "Document currency unavailable",
     "select": "Item on line {{n}}",
@@ -100,5 +104,15 @@
     "language_legacy": "Language: French (earlier issue, format not recorded)",
     "language_frozen_hint": "Language, format and template version are frozen at issue; reprinting returns the archived PDF.",
     "no_template_language": "No template is published in this language: issuing will be refused."
+  },
+  "detail": {
+    "preview_title": "Document preview",
+    "preview": "Preview and print",
+    "export": "Export",
+    "no_line": "No lines.",
+    "header": "Header",
+    "lines": "Lines",
+    "table": "Document lines",
+    "footer": "Footer"
   }
 }

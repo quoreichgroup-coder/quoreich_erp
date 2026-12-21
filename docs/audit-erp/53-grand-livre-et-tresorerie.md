@@ -46,7 +46,7 @@ Aucune donnée existante n'est modifiée par les migrations. Les écarts anciens
 * **Stock** : la concordance reste à la date du jour (quantité × coût moyen actuels) ; à traiter avec le couple Stocks.
 * **Écriture manuelle sur un compte de banque** : permise, visible dans les pièces en cause. Pour l'interdire, mettre le
   compte en « comptabilisation automatique seulement » (V62).
-* **Trésorerie** : MT940 / CAMT.053, comptes en devise ; textes de l'écran Transactions encore en français seul.
+* **Trésorerie** : MT940 / CAMT.053, comptes en devise ; le détail des lignes de la piste d'audit, écrit par la base, reste en français.
 * **T7, comptes de trésorerie écrits en dur dans l'écran (corrigé par V424)** : la fiche n'acceptait que 52, 55 et 57. Une société
   sous plan comptable français ne pouvait créer ni banque (512) ni caisse (530), alors que la base les accepte. L'écran lit
   désormais les préfixes du référentiel de la société (`treasury_account_prefixes`), les mêmes que le contrôle de la base.
@@ -70,3 +70,17 @@ Aucune donnée existante n'est modifiée par les migrations. Les écarts anciens
 * Après ces parcours : clients 50 000, fournisseurs 30 000, caisse 1 000, identiques au grand livre ; écart de banque : T6,
   résorbé ensuite par la reprise V423 (`80-tresorerie`, quatrième test) : banque et compte 521 à −139 300, sans écart.
   Contrôles d'intégrité tous conformes.
+
+## 6. Langue et lots (21/12/2026)
+
+* Trésorerie : six écrans, tous onglets, en français et en anglais (`ready-routes.ts`). Un contrôle navigateur
+  (`tresorerie-responsive.spec.ts`) refuse tout texte français, toute clé brute et tout débordement, à 390 et 1 440 px.
+* **T8, fausses actions du tableau de bord (corrigé)** : « Tout comptabiliser » et « Contre-passer le lot » affichaient
+  « Écritures de contrepassation créées » sans appeler la base. Aucune écriture n'a donc été créée ni modifiée par ces boutons.
+  Ils sont retirés ; la piste d'audit du tableau de bord renvoie à celle du grand livre.
+* **T9, statuts de lots vides (corrigé)** : En attente, Validé et Rejeté valaient toujours zéro. Un lot n'a pas de statut
+  (décision G-11) : l'écran montre sa période, ouverte ou clôturée.
+* **T10, lots d'autres modules (corrigé)** : Ventes, Stocks et Immobilisations affichaient les lots de tous les journaux.
+  Ventes lit VT ; Stocks et Immobilisations lisent OD, un journal partagé avec les autres opérations diverses.
+* À traiter avec le couple GL + Clients : le journal d'audit de Clients → Contrôle filtre les lots contenant « AR », or leurs
+  numéros portent VT ou BQ ; la liste est toujours vide.

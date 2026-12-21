@@ -791,5 +791,22 @@
       "RECON_STK": "Stock reconciliation"
     }
   },
-  "hide_help": "Hide help"
+  "hide_help": "Hide help",
+  "table": {
+    "scroll": "Table scrolling: {{name}}",
+    "scroll_unnamed": "Scrolling data table",
+    "select": "Select"
+  },
+  "bulk": {
+    "selected": "{{n}} selected",
+    "clear": "Clear selection",
+    "refused": "{{n}} refused"
+  },
+  "export_as": {
+    "csv": "{{label}} as CSV",
+    "pdf": "{{label}} as PDF",
+    "subtitle": "{{n}} row(s) · printed on {{date}}",
+    "xlsx": "{{label}} (Excel)",
+    "excel": "Excel"
+  }
 }

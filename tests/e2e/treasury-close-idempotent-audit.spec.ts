@@ -11,7 +11,7 @@
  * n'expose plus.
  */
 import { test, expect, type Route } from "./fixtures/test";
-import { periodBounds } from "@/lib/treasury-close";
+import { periodBounds } from "@/lib/treasury-period";
 
 const PORT = process.env.PORT ?? "8080";
 const BASE = `http://localhost:${PORT}`;

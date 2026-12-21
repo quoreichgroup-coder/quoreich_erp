@@ -871,6 +871,8 @@
     "gap_treasury_only": "En trésorerie seulement",
     "gap_amount": "Montants différents",
     "gap_opening": "Solde d'ouverture à reprendre au grand livre",
+    "gap_adopt_done": "{{entries}} pièce(s) reprise(s) du grand livre en trésorerie",
+    "gap_adopt_none": "Aucune pièce à reprendre : le solde d'ouverture couvre déjà les pièces antérieures.",
     "gap_adopt": "Reprendre en trésorerie : {{account}}",
     "gap_adopt_confirm": "Créer les mouvements manquants du compte {{account}} à partir du grand livre ? Aucune écriture ne sera créée ni modifiée."
   },
@@ -1398,5 +1400,235 @@
     "prepare": "Préparé",
     "importe": "Importé",
     "annule": "Annulé"
+  },
+  "batches": {
+    "title": "Lots comptables",
+    "filter": "Filtrer les lots par état de la période",
+    "all_periods": "Toutes les périodes",
+    "open": "Période ouverte",
+    "closed": "Période clôturée",
+    "count_one": "{{count}} lot",
+    "count_other": "{{count}} lots",
+    "number": "N° de lot",
+    "period": "Période",
+    "journal": "Journal",
+    "pieces": "Pièces",
+    "entries": "Écritures",
+    "total_debit": "Total débit",
+    "total_credit": "Total crédit",
+    "period_state": "Clôture",
+    "empty": "Aucun lot",
+    "kpi_batches": "Lots",
+    "kpi_entries": "Écritures",
+    "kpi_closed": "Lots de périodes clôturées",
+    "kpi_total": "Total comptabilisé",
+    "overview": "Comptabilisation, vue d'ensemble",
+    "module": "Module",
+    "open_audit": "Piste d'audit",
+    "modules": {
+      "AR": "Clients",
+      "AP": "Fournisseurs",
+      "Treasury": "Trésorerie",
+      "Payroll": "Paie",
+      "GL": "Opérations diverses",
+      "total": "Total"
+    }
+  },
+  "posting_panel": {
+    "loading": "Chargement du paramétrage comptable…",
+    "unreadable": "Paramétrage comptable illisible : {{message}}",
+    "unknown_error": "erreur inconnue",
+    "retry": "Réessayer",
+    "title": "Comptes de comptabilisation",
+    "intro": "Chaque comptabilisation automatique (facture, encaissement, paiement) utilise le compte associé à un rôle. Un rôle sans compte actif fait refuser l'opération correspondante.",
+    "to_validate": "Valeurs à faire valider par un expert-comptable local",
+    "no_roles": "Aucun rôle comptable n'a pu être lu : le paramétrage ne peut pas être vérifié.",
+    "complete": "Paramétrage complet : aucune comptabilisation ne sera refusée pour compte manquant.",
+    "missing": "{{n}} rôle(s) à paramétrer : {{roles}}. Les opérations qui en dépendent seront refusées.",
+    "no_framework": "Aucun référentiel comptable n'est appliqué. L'appliquer crée les comptes absents du plan et associe les rôles non encore paramétrés ; aucun compte ni choix existant n'est modifié.",
+    "framework": "Référentiel comptable",
+    "apply": "Appliquer le référentiel",
+    "admin_only_apply": "Seul l'administrateur de la société peut appliquer un référentiel.",
+    "role": "Rôle comptable",
+    "account": "Compte",
+    "suggested": "Proposé",
+    "state": "État",
+    "account_for": "Compte pour {{role}}",
+    "not_set": "— Non paramétré —",
+    "inactive": "(inactif)",
+    "ready": "Prêt",
+    "to_set": "À paramétrer",
+    "read_only": "Consultation seule : seul l'administrateur de la société modifie le paramétrage comptable.",
+    "already_applied": "Référentiel déjà appliqué : rien n'a changé",
+    "applied": "Référentiel appliqué : {{accounts}} compte(s) créé(s), {{roles}} rôle(s) paramétré(s)",
+    "saved": "Compte de comptabilisation enregistré",
+    "modules": {
+      "AR": "Clients",
+      "FA": "Immobilisations",
+      "EXP": "Notes de frais",
+      "AP": "Fournisseurs",
+      "TRE": "Trésorerie",
+      "STK": "Stocks",
+      "PAY": "Paie",
+      "GL": "Grand livre"
+    },
+    "roles": {
+      "AR_RECEIVABLE": {
+        "label": "Compte clients",
+        "description": "Débité à l'émission d'une facture client, crédité à l'encaissement"
+      },
+      "SALES_REVENUE": {
+        "label": "Ventes",
+        "description": "Crédité du montant HT des factures clients"
+      },
+      "VAT_OUTPUT": {
+        "label": "TVA collectée",
+        "description": "Crédité de la TVA facturée aux clients"
+      },
+      "BANK": {
+        "label": "Banque",
+        "description": "Débité des encaissements, crédité des paiements fournisseurs"
+      },
+      "AP_PAYABLE": {
+        "label": "Compte fournisseurs",
+        "description": "Crédité à la réception d'une facture fournisseur, débité au paiement"
+      },
+      "VAT_INPUT": {
+        "label": "TVA récupérable",
+        "description": "Débité de la TVA facturée par les fournisseurs"
+      },
+      "PURCHASES": {
+        "label": "Achats",
+        "description": "Débité du montant HT des factures fournisseurs"
+      },
+      "CUSTOMER_ADVANCE": {
+        "label": "Avances clients",
+        "description": "Crédité des acomptes reçus, débité à leur imputation sur facture ou à leur remboursement"
+      },
+      "INVENTORY": {
+        "label": "Stocks de marchandises",
+        "description": "Débité des entrées en stock (réception, retour client, ajustement positif), crédité des sorties"
+      },
+      "STOCK_VARIATION": {
+        "label": "Variation des stocks",
+        "description": "Contrepartie des mouvements de stock en inventaire permanent ; avec les achats, donne le coût des marchandises vendues"
+      },
+      "PAYROLL_SALARIES": {
+        "label": "Rémunérations du personnel",
+        "description": "Débité du salaire brut à la comptabilisation de la paie"
+      },
+      "PAYROLL_EMPLOYER_CHARGES": {
+        "label": "Charges sociales patronales",
+        "description": "Débité des cotisations patronales"
+      },
+      "PAYROLL_NET_PAYABLE": {
+        "label": "Personnel, rémunérations dues",
+        "description": "Crédité du net à payer"
+      },
+      "PAYROLL_SOCIAL": {
+        "label": "Organismes sociaux",
+        "description": "Crédité des cotisations salariales et patronales"
+      },
+      "PAYROLL_TAX": {
+        "label": "État, impôts retenus à la source",
+        "description": "Crédité de l'impôt sur salaires retenu"
+      },
+      "CASH": {
+        "label": "Caisse",
+        "description": "Encaissements et décaissements en espèces sans compte de caisse choisi"
+      },
+      "MOBILE_MONEY": {
+        "label": "Monnaie électronique",
+        "description": "Règlements par mobile money sans compte choisi (Orange Money, Wave, Moov…)"
+      },
+      "GRNI": {
+        "label": "Fournisseurs, factures non parvenues",
+        "description": "Crédité à la réception (biens reçus non facturés), débité par la facture"
+      },
+      "DISPOSAL_BOOK_VALUE": {
+        "label": "Valeur comptable des cessions",
+        "description": "Débité de la valeur nette comptable de l'immobilisation sortie"
+      },
+      "DISPOSAL_PROCEEDS": {
+        "label": "Produits des cessions d'immobilisations",
+        "description": "Crédité du prix de cession"
+      },
+      "DISPOSAL_RECEIVABLE": {
+        "label": "Créances sur cessions d'immobilisations",
+        "description": "Débité du prix de cession à encaisser"
+      },
+      "EXPENSE_PAYABLE": {
+        "label": "Personnel, notes de frais à rembourser",
+        "description": "Crédité du total des notes de frais comptabilisées, débité au remboursement"
+      },
+      "EXPENSE_ADVANCE": {
+        "label": "Personnel, avances sur frais",
+        "description": "Débité des avances versées aux salariés, crédité à leur imputation sur une note ou à leur restitution"
+      },
+      "YEAR_RESULT_PROFIT": {
+        "label": "Résultat net de l'exercice : bénéfice",
+        "description": "Crédité du bénéfice à la clôture de l'exercice (écriture de détermination du résultat)"
+      },
+      "YEAR_RESULT_LOSS": {
+        "label": "Résultat net de l'exercice : perte",
+        "description": "Débité de la perte à la clôture de l'exercice (écriture de détermination du résultat)"
+      },
+      "FX_LOSS": {
+        "label": "Pertes de change",
+        "description": "Débité de l'écart défavorable entre le cours de la facture et celui du règlement"
+      },
+      "FX_GAIN": {
+        "label": "Gains de change",
+        "description": "Crédité de l'écart favorable entre le cours de la facture et celui du règlement"
+      },
+      "SUPPLIER_ADVANCE": {
+        "label": "Fournisseurs, avances et acomptes versés",
+        "description": "Débité des acomptes versés aux fournisseurs, crédité à leur imputation sur une facture"
+      },
+      "FX_TRANSLATION_ASSET": {
+        "label": "Écarts de conversion – actif",
+        "description": "Perte latente sur créances et dettes en devise à la clôture"
+      },
+      "FX_TRANSLATION_LIABILITY": {
+        "label": "Écarts de conversion – passif",
+        "description": "Gain latent sur créances et dettes en devise à la clôture (sans produit)"
+      },
+      "FX_PROVISION": {
+        "label": "Provisions pour pertes de change",
+        "description": "Provision des pertes latentes de change"
+      },
+      "FX_PROVISION_EXPENSE": {
+        "label": "Dotations aux provisions financières",
+        "description": "Dotation à la provision pour pertes de change"
+      },
+      "FX_PROVISION_INCOME": {
+        "label": "Reprises de provisions financières",
+        "description": "Reprise de la provision pour pertes de change"
+      },
+      "GOODS_IN_TRANSIT": {
+        "label": "Marchandises en cours de route",
+        "description": "Stock acheté, consolidé ou en transit, pas encore arrivé dans un dépôt de la société"
+      },
+      "PAYROLL_ADVANCE_RECEIVABLE": {
+        "label": "Avances sur salaire à récupérer",
+        "description": "Débit au décaissement et crédit à la récupération en paie"
+      },
+      "VAT_PAYABLE": {
+        "label": "État, TVA due",
+        "description": "Crédité de la TVA due à la liquidation de la déclaration"
+      },
+      "VAT_CREDIT": {
+        "label": "État, crédit de TVA à reporter",
+        "description": "Débité du crédit de TVA de la période, crédité quand il est repris"
+      },
+      "PRODUCTION_WIP": {
+        "label": "En-cours de production",
+        "description": "Valeur des ordres de fabrication non terminés à la fin de la période"
+      },
+      "PRODUCTION_WIP_VARIATION": {
+        "label": "Variation des en-cours de production",
+        "description": "Contrepartie de l'en-cours de fin de période"
+      }
+    }
   }
 }

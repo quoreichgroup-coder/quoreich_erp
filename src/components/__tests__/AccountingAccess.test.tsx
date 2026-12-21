@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { JournalEntryPreview } from "../JournalEntryPreview";
-import { GLPostingKPIsLive, GLBatchHistoryLive, GLAuditHistoryLive } from "@/hooks/use-gl-batches";
+import { GLPostingKPIsLive, GLBatchHistoryLive } from "@/hooks/use-gl-batches";
 
 const mocks = vi.hoisted(() => ({ permissions: ["ar.invoice"], get: vi.fn(), from: vi.fn() }));
 vi.mock("@/hooks/use-my-access", () => ({ useMyAccess: () => ({ isSuccess: true, data: { roles: [], permissions: mocks.permissions } }) }));
@@ -22,7 +22,6 @@ describe("widgets du grand livre dans un module auxiliaire", () => {
       <JournalEntryPreview entryId="entry-1" />
       <GLPostingKPIsLive module="AR" />
       <GLBatchHistoryLive module="AR" />
-      <GLAuditHistoryLive module="AR" />
     </QueryClientProvider>);
     expect(view.container).toBeEmptyDOMElement();
     expect(mocks.get).not.toHaveBeenCalled();

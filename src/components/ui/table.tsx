@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import { tr } from "@/i18n";
 import { cn } from "@/lib/utils";
 
 export interface MobileTableColumn {
@@ -38,7 +39,7 @@ const Table = React.forwardRef<HTMLTableElement, TableProps>(
       className={cn("w-full caption-bottom text-sm", mobileColumns && "max-md:block", className)} {...props} />;
     return (
     <MobileColumnsContext.Provider value={mobileColumns}>
-      {scrollContainer ? <div ref={region} role="region" tabIndex={scrollable ? 0 : undefined} aria-label={props["aria-label"] ? `Défilement du tableau : ${props["aria-label"]}` : "Tableau de données défilant"}
+      {scrollContainer ? <div ref={region} role="region" tabIndex={scrollable ? 0 : undefined} aria-label={props["aria-label"] ? tr("common:table.scroll", { name: props["aria-label"] }) : tr("common:table.scroll_unnamed")}
         className={cn("relative min-w-0 w-full max-w-full rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", mobileColumns ? "md:overflow-auto" : "overflow-auto")}>
         {table}
       </div> : table}
@@ -135,7 +136,7 @@ function useMobileCell(colSpan = 1) {
 function CellContent({ children, layout }: { children: React.ReactNode; layout: ReturnType<typeof useMobileCell> }) {
   if (layout.selection) {
     return <label className="inline-flex items-center max-md:min-h-11 max-md:gap-3 max-md:[&_input]:size-5">
-      {children}<span className="hidden max-md:inline">Sélectionner</span>
+      {children}<span className="hidden max-md:inline">{tr("common:table.select")}</span>
     </label>;
   }
   return <>

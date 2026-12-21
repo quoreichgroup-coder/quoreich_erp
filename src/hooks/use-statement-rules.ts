@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { tr } from "@/i18n";
 import { supabase } from "@/integrations/supabase/client";
 import { apiDelete, apiGet, apiPatch, apiPost, isApiEnabled } from "@/api/client";
 import { useTenantId } from "@/hooks/use-tenant";
@@ -52,7 +53,7 @@ export function useEnsureStatementRules(enabled: boolean) {
       if (Number(n) > 0) {
         qc.invalidateQueries({ queryKey: ["statement-rules"] });
         qc.invalidateQueries({ queryKey: ["statement-rule-matches"] });
-        toast.success(`${n} règle(s) d'affectation préconfigurée(s) installée(s)`, { description: "Frais, agios et intérêts bancaires : à vérifier dans Trésorerie → Paramètres." });
+        toast.success(tr("treasury:reconciliation.rules_installed", { rules: n }), { description: tr("treasury:reconciliation.rules_check") });
       }
     }).catch(() => { /* droit absent ou module inactif : les règles restent simplement inexistantes */ });
   }, [enabled, tenantId, qc]);
@@ -80,8 +81,8 @@ export function useApplyStatementRules() {
     mutationFn: async (statement: string) => (await rpc("apply_bank_statement_rules", { _statement: statement })) as { posted: number; failed: { line_id: string; message: string }[] },
     onSuccess: (r) => {
       for (const k of RECON_KEYS) qc.invalidateQueries({ queryKey: [k] });
-      if (r.failed?.length) toast.warning(`${r.posted} ligne(s) comptabilisée(s), ${r.failed.length} refusée(s)`, { description: r.failed[0].message });
-      else toast.success(`${r.posted} ligne(s) comptabilisée(s) et rapprochée(s) par les règles`);
+      if (r.failed?.length) toast.warning(tr("treasury:reconciliation.rules_partial", { posted: r.posted, refused: r.failed.length }), { description: r.failed[0].message });
+      else toast.success(tr("treasury:reconciliation.rules_done", { posted: r.posted }));
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -98,9 +99,9 @@ export function useSaveStatementRule() {
       const q = r.id ? db.from("bank_statement_rules").update(row).eq("id", r.id) : db.from("bank_statement_rules").insert({ ...row, tenant_id: tenantId, source: "manual" });
       const { data, error } = await q.select("id");
       if (error) throw error;
-      if (!data?.length) throw new Error("Refusé : droit « Paramètres de trésorerie » requis.");
+      if (!data?.length) throw new Error(tr("treasury:reconciliation.rules_refused"));
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["statement-rules"] }); qc.invalidateQueries({ queryKey: ["statement-rule-matches"] }); toast.success("Règle enregistrée"); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["statement-rules"] }); qc.invalidateQueries({ queryKey: ["statement-rule-matches"] }); toast.success(tr("treasury:reconciliation.rule_saved")); },
     onError: (e: Error) => toast.error(e.message),
   });
 }
@@ -112,9 +113,9 @@ export function useDeleteStatementRule() {
       if (isApiEnabled()) { await apiDelete(`/api/v1/treasury/statement-rules/${id}`); return; }
       const { data, error } = await db.from("bank_statement_rules").delete().eq("id", id).select("id");
       if (error) throw error;
-      if (!data?.length) throw new Error("Refusé : droit « Paramètres de trésorerie » requis.");
+      if (!data?.length) throw new Error(tr("treasury:reconciliation.rules_refused"));
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["statement-rules"] }); qc.invalidateQueries({ queryKey: ["statement-rule-matches"] }); toast.success("Règle supprimée"); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["statement-rules"] }); qc.invalidateQueries({ queryKey: ["statement-rule-matches"] }); toast.success(tr("treasury:reconciliation.rule_deleted")); },
     onError: (e: Error) => toast.error(e.message),
   });
 }

@@ -10,6 +10,7 @@
  * source.
  */
 import type { ApiSchemas } from "@/api";
+import { tr } from "@/i18n";
 
 export type AccountingSetup = ApiSchemas["AccountingSetupView"];
 export type PostingAccount = ApiSchemas["PostingAccountView"];
@@ -77,12 +78,10 @@ export function missingRoles(setup: AccountingSetup): PostingAccount[] {
   return setup.roles.filter((r) => !r.ready);
 }
 
-export const MODULE_LABELS: Record<string, string> = {
-  AR: "Clients",
-  FA: "Immobilisations",
-  EXP: "Notes de frais",
-  AP: "Fournisseurs",
-  TRE: "Trésorerie",
-  STK: "Stocks",
-  PAY: "Paie",
-};
+/** Libellé d'un module ; un module inconnu du catalogue garde son code. */
+export const moduleLabel = (module: string) => tr(`gl:posting_panel.modules.${module}`, { defaultValue: module });
+
+/** Les rôles sont une référence commune : libellé traduit, sinon celui de la base (rôle ajouté depuis). */
+export const roleLabel = (r: { roleCode: string; label: string }) => tr(`gl:posting_panel.roles.${r.roleCode}.label`, { defaultValue: r.label });
+export const roleDescription = (r: { roleCode: string; description: string }) =>
+  tr(`gl:posting_panel.roles.${r.roleCode}.description`, { defaultValue: r.description });

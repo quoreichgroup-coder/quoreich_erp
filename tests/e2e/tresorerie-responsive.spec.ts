@@ -33,6 +33,8 @@ const rows: Record<string, unknown> = {
   bank_reconciliations: reconciliations, cashflow_forecasts: forecasts,
   bank_statement_rules: [{ id: "r1", tenant_id: "t-1", keywords: "FRAIS|COMMISSION|TENUE DE COMPTE|TENUE CPTE|TAF|CHARGES BANCAIRES|COTISATION CARTE|ABONNEMENT", direction: "out",
     gl_account_id: "g3", label: "Frais bancaires", priority: 20, is_active: true, source: "preset", gl_account: { code: "631100", name: "Frais bancaires et commissions sur opérations" } }],
+  journal_batch_summary: [{ id: "b1", batch_number: "LOT-BQ-2026-11", journal_code: "BQ", journal_label: "Journal de banque", period: "2026-11", entry_count: 42,
+    total_debit: 1_234_567_890, total_credit: 1_234_567_890, first_piece: "BQ-2026-000101", last_piece: "BQ-2026-000142", status: "open", created_at: "2026-11-01T08:00:00Z" }],
   treasury_settings: { tenant_id: "t-1", require_treasury_account: true, statement_continuity_check: true, match_amount_tolerance: 0, match_date_window_days: 3 },
   treasury_cash_position_view: accounts.map((a) => ({ bank_account_id: a.id, name: a.name, account_type: a.account_type, currency: a.currency, balance: a.balance })),
   treasury_limit_status: accounts.map((a) => ({ bank_account_id: a.id, name: a.name, balance: a.balance, status: "ok" })),
@@ -41,11 +43,18 @@ const rows: Record<string, unknown> = {
     { id: "g3", code: "631100", name: "Frais bancaires et commissions sur opérations", account_type: "expense", is_active: true }],
 };
 
+/** Textes de référence que l'interface doit traduire elle-même : jamais tolérés en français dans l'écran anglais. */
+const reference = {
+  posting_roles: [{ code: "BANK", label: "Banque", module: "TRE", description: "Débité des encaissements, crédité des paiements fournisseurs" },
+    { code: "MOBILE_MONEY", label: "Monnaie électronique", module: "TRE", description: "Règlements par mobile money sans compte choisi (Orange Money, Wave, Moov…)" }],
+};
+
 async function seed(page: Page) {
   const permissions = [...ALL_PERMISSIONS, "treasury.view", "treasury.create_txn", "treasury.manage_accounts", "treasury.import_statement", "treasury.match",
     "treasury.validate_recon", "treasury.settings", "treasury.edit_forecast", "treasury.export"];
   await page.route("**/rest/v1/rpc/my_access", route => route.fulfill({ json: { roles: ["admin"], permissions } }));
   await seedTables(page, rows);
+  await seedTables(page, reference);
 }
 
 const routes = ["/treasury", "/treasury/transactions", "/treasury/master-data", "/treasury/reporting", "/treasury/control", "/treasury/settings"];
@@ -129,5 +138,49 @@ for (const width of [320, 390, 768]) for (const where of ["prévisions", "compte
     await measure(page, `${where} ${width}px`, failures);
     if (failures.length) console.log(`CONSTATS ${width}px ${JSON.stringify(failures)}`);
     expect(failures).toEqual([]);
+  });
+}
+
+// Interface en anglais : chaque écran et chaque onglet, sans texte français ni clé brute, sans débordement au téléphone.
+const contexteAnglais = { language: "en", locale: "en-GB", timezone: "Africa/Ouagadougou", source_language: "fr", user_language: "en", user_locale: "en-GB",
+  tenant_language: "fr", tenant_locale: "fr-BF", allowed_languages: ["fr", "en"], tenant_languages: [] };
+/** Textes venus des données (libellés de banque, comptes, noms de fichiers) : ils restent dans leur langue. */
+const donnees = [...new Set([...JSON.stringify(rows).matchAll(/"((?:[^"\\]|\\.)*)"/g)].flatMap((m) => [m[1], ...m[1].split("|")]).filter((s) => s.length > 3))].sort((a, b) => b.length - a.length);
+const FRANCAIS = /[àâçéèêëîïôûù«»]|\b(le|la|les|des|du|une?|aucune?|compte|solde|montant|libellé|sélection|enregistrer|annuler|modifier|société)\b/i;
+const CLE_BRUTE = /\b(treasury|common|transactions|accounts|reconciliation|rules|settings|reports|dashboard|forecast|close|control|roles)[.:][a-z_]+\b/;
+
+for (const route of routes) for (const width of [1440, 390]) {
+  test(`${route} en anglais à ${width}px`, async ({ page }, info) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width, height: 900 });
+    await seed(page);
+    await page.route(/\/rest\/v1\/rpc\/my_language_context/, (r) => r.fulfill({ json: contexteAnglais }));
+    await page.route(/\/rest\/v1\/languages/, (r) => r.fulfill({ json: [{ code: "fr", label: "Français", direction: "ltr", default_locale: "fr-FR", is_source: true },
+      { code: "en", label: "English", direction: "ltr", default_locale: "en-GB", is_source: false }] }));
+    await page.route(/\/rest\/v1\/supported_locales/, (r) => r.fulfill({ json: [{ code: "fr-BF", language: "fr", label: "Français (Burkina Faso)" }, { code: "en-GB", language: "en", label: "English (United Kingdom)" }] }));
+    const constats: string[] = [];
+    page.on("pageerror", (e) => constats.push(`erreur ${e.message}`));
+    await page.goto(route, { waitUntil: "networkidle" });
+    await expect(page.locator("html")).toHaveAttribute("lang", /^en/);
+    const onglets = page.getByRole("main").getByRole("tab");
+    const nombre = await onglets.count();
+    for (let i = 0; i < Math.max(nombre, 1); i++) {
+      if (nombre) { await onglets.nth(i).click(); await page.waitForLoadState("networkidle"); }
+      const ou = nombre ? (await onglets.nth(i).innerText()).trim() : "page";
+      const textes = await page.getByRole("main").evaluate((main) => {
+        const vu = main.innerText.split("\n");
+        for (const el of main.querySelectorAll("[aria-label],[title],[placeholder]")) for (const a of ["aria-label", "title", "placeholder"]) vu.push(el.getAttribute(a) ?? "");
+        return [...new Set(vu.map((t) => t.trim()).filter(Boolean))];
+      });
+      for (const t of textes) {
+        const reste = donnees.reduce((s, d) => s.split(d).join(" "), t);
+        if (FRANCAIS.test(reste) || CLE_BRUTE.test(reste)) constats.push(`${ou} : ${t}`);
+      }
+      const deborde = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      if (deborde > 1) constats.push(`${ou} : débordement horizontal de ${deborde}px`);
+      await page.screenshot({ path: info.outputPath(`onglet-${i}.png`), fullPage: true });
+    }
+    if (constats.length) console.log(`CONSTATS ${route} ${width}px\n${constats.join("\n")}`);
+    expect(constats).toEqual([]);
   });
 }

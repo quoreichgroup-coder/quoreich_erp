@@ -1,7 +1,11 @@
 {
   "article": {
     "quantityPrecision": "Précision indicative de la quantité : {{precision}} décimales",
-    "source": { "supplier_item": "Tarif fournisseur", "sales_default": "Prix de vente par défaut", "manual": "Prix manuel" },
+    "source": {
+      "supplier_item": "Tarif fournisseur",
+      "sales_default": "Prix de vente par défaut",
+      "manual": "Prix manuel"
+    },
     "currency_loading": "Chargement de la devise de la pièce",
     "currency_error": "Devise de la pièce indisponible",
     "select": "Article ligne {{n}}",
@@ -100,5 +104,15 @@
     "language_legacy": "Langue : français (édition antérieure, format non enregistré)",
     "language_frozen_hint": "La langue, le format et la version du modèle sont figés à l’émission ; la réimpression restitue le PDF archivé.",
     "no_template_language": "Aucun modèle publié dans cette langue : l’émission sera refusée."
+  },
+  "detail": {
+    "preview_title": "Aperçu du document",
+    "preview": "Aperçu et impression",
+    "export": "Exporter",
+    "no_line": "Aucune ligne.",
+    "header": "En-tête",
+    "lines": "Lignes",
+    "table": "Lignes du document",
+    "footer": "Pied"
   }
 }
