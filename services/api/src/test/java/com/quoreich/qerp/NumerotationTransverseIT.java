@@ -67,7 +67,7 @@ class NumerotationTransverseIT {
           .as("administrateur (numbering.settings) : modification sans le module AR").isEqualTo("1");
       assertThat(asUser(LECTEUR, "SELECT count(*)::text || ' ' || bool_or(doc_type = 'stock_transfer' AND prefix = 'BT-')::text"
               + " FROM numbering_registry"))
-          .as("la vue du registre montre chaque type du catalogue, configuré ou non").isEqualTo("28 true"); // V410 : production_order
+          .as("la vue du registre montre chaque type du catalogue, configuré ou non").isEqualTo("29 true"); // V410 : production_order ; V433 : downtime_stop
       assertThatThrownBy(() -> asUser(ADMIN, "UPDATE ar_numbering_series SET reset_frequency = 'monthly' WHERE tenant_id = '" + A
               + "' AND doc_type = 'eam_work_order' RETURNING id::text"))
           .as("remise à zéro mensuelle sans mois dans le format : doublons évités").hasMessageContaining("ar_numbering_series_month_in_format");
