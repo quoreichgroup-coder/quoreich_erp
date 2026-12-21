@@ -32,6 +32,7 @@ export function defaultAccountFor(accounts: TreasuryAccount[], method: string): 
 
 export const SOURCE_LABEL: Record<string, string> = {
   payment: "Règlement", advance: "Acompte", refund: "Remboursement", transfer: "Virement interne", manual: "Mouvement manuel", statement: "Relevé",
+  expense: "Note de frais", payroll: "Paie",
 };
 
 /** Contrôle de saisie d'un compte de trésorerie (messages en clair, comme la base). */
@@ -63,3 +64,11 @@ export function defaultTransfer(accounts: { id: string; account_type: TreasuryKi
   const to = pick("cash") ?? active.find((a) => a.id !== from?.id);
   return { from: from?.id ?? "", to: to && to.id !== from?.id ? to.id : "" };
 }
+
+/**
+ * Mouvement annulable depuis la trésorerie (V421) : saisi ici, comptabilisé, ni déjà annulé, ni rapproché de la banque.
+ * Les autres viennent d'une pièce (règlement, acompte, note de frais, paie), qui s'annule dans son module.
+ */
+export const reversibleMovement = (m: { id: string; source: string; is_reconciled: boolean; journal_entry_id: string | null; reversal_of: string | null },
+  reversed: ReadonlySet<string | null>) =>
+  ["manual", "transfer", "statement"].includes(m.source) && !!m.journal_entry_id && !m.is_reconciled && !m.reversal_of && !reversed.has(m.id);

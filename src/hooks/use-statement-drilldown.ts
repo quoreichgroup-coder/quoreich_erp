@@ -10,9 +10,8 @@ import { apiGet, isApiEnabled } from "@/api/client";
  */
 export interface StatementAccount { account_id: string | null; account_code: string; account_name: string; side: "debit" | "credit" | null; amount: number }
 
-export function useStatementAccounts(layout: string, from: string | null, to: string, line: string | null) {
+export function useStatementAccounts(layout: string, cashflow: boolean, from: string | null, to: string, line: string | null) {
   const { data: tenantId } = useTenantId();
-  const cashflow = layout === "TFT_SYSCOHADA";
   return useQuery({
     queryKey: ["financial-statement-accounts", tenantId, layout, from, to, line],
     enabled: Boolean(tenantId && line),

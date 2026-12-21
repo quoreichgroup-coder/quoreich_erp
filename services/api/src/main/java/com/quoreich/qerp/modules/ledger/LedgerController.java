@@ -505,14 +505,22 @@ public class LedgerController {
     return sql.call("financial_statement", args("_layout", layout, "_from", from, "_to", to));
   }
 
+  @GetMapping("/report-layouts")
+  @Operation(operationId = "listReportLayouts", summary = "Modèles d'états financiers : nature et rubriques de contrôle (V422)")
+  public JsonNode reportLayouts() {
+    return sql.list("SELECT l.code, l.name, l.kind, coalesce((SELECT jsonb_object_agg(r.control_role, r.code) FROM public.report_lines r"
+        + " WHERE r.layout_code = l.code AND r.control_role IS NOT NULL), '{}'::jsonb) AS controls FROM public.report_layouts l ORDER BY l.code");
+  }
+
   @GetMapping("/cash-flow-details")
-  @Operation(operationId = "listCashFlowDetails", summary = "Détail du tableau des flux par compte et par sens (V122) : contrôles ZN / ZU, ou la rubrique demandée (V367)")
+  @Operation(operationId = "listCashFlowDetails", summary = "Détail du tableau des flux par compte et par sens (V122) : contrôles (sans effet de trésorerie, non classé), ou la rubrique demandée (V367)")
   public JsonNode cashFlowDetails(@RequestParam String layout, @RequestParam String from, @RequestParam String to,
       @RequestParam(required = false) String line) {
     if (line != null && !line.isBlank()) {
       return sql.list("SELECT * FROM public.cash_flow_details(?, ?::date, ?::date) WHERE line_code = ?", layout, from, to, line);
     }
-    return sql.list("SELECT * FROM public.cash_flow_details(?, ?::date, ?::date) WHERE line_code IN ('ZN', 'ZU')", layout, from, to);
+    return sql.list("SELECT * FROM public.cash_flow_details(?, ?::date, ?::date) d WHERE EXISTS (SELECT 1 FROM public.report_lines r"
+        + " WHERE r.layout_code = ? AND r.code = d.line_code AND r.control_role IN ('non_cash', 'unclassified'))", layout, from, to, layout);
   }
 
   @GetMapping("/financial-statement/accounts")
@@ -642,6 +650,12 @@ public class LedgerController {
   @Operation(operationId = "listGlSubledgerReconciliation", summary = "Rapprochement grand livre / auxiliaires à une date")
   public JsonNode reconciliation(@RequestParam String asOf) {
     return sql.call("gl_subledger_reconciliation", args("_as_of", asOf));
+  }
+
+  @GetMapping("/controls/reconciliation/treasury-gaps")
+  @Operation(operationId = "listTreasuryReconciliationGaps", summary = "Écritures et mouvements qui expliquent un écart de trésorerie à une date (V421)")
+  public JsonNode treasuryGaps(@RequestParam String asOf) {
+    return sql.call("treasury_reconciliation_gaps", args("_as_of", asOf));
   }
 
   @GetMapping("/controls/settings")

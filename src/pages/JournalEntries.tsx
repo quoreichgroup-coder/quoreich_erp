@@ -29,6 +29,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { cn } from "@/lib/utils";
 import { useJournalEntries, useGLAccounts, useCreateJournalEntry, type JournalEntry } from "@/hooks/use-journal-data";
 import { useReverseJournalEntry } from "@/hooks/use-gl-data";
+import { useMyAccess } from "@/hooks/use-my-access";
 import { useAnalyticsSetup } from "@/hooks/use-analytics-setup";
 import { requirementsFor, usableValues, type AnalyticAxis, type Requirement } from "@/lib/analytics-setup";
 import { toast } from "sonner";
@@ -85,6 +86,8 @@ const JournalEntries = () => {
     return requirementsFor(analyticsSetup, code).find(r => r.axis.id === axis.id)?.requirement ?? "optional";
   };
   const reverseEntry = useReverseJournalEntry();
+  const { data: access } = useMyAccess();
+  const canReverse = !!access?.permissions.includes("accounting.reverse_entry");
   const currency = useTenantCurrency();
   const { data: journals = [] } = useAccountingJournals();
   const { data: settings } = useGlDocumentSettings();
@@ -473,7 +476,7 @@ const JournalEntries = () => {
             <div className="p-3 border-b border-border flex flex-wrap items-center justify-between">
               <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{tr("gl:journal_entries.detail_de_l_ecriture")}</p>
               <div className="flex flex-wrap items-center gap-1">
-                {selectedEntry.status === "posted" && (
+                {selectedEntry.status === "posted" && canReverse && (
                   <AlertDialog>
                     <AlertDialogTrigger asChild>
                       <Button size="sm" variant="outline" className="h-7 text-[11px] gap-1" disabled={reverseEntry.isPending}>

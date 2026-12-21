@@ -21,6 +21,7 @@ import { apiGet, isApiEnabled } from "@/api/client";
 import { tr } from "@/i18n";
 import { formatNumber } from "@/lib/locale-format";
 import { lazyValue } from "@/i18n/lazy-value";
+import { useReportLayouts, type ReportLayout } from "@/hooks/use-report-layouts";
 /*
  * États financiers par rubriques (V63, lot PC-2) : compte de résultat (TA … XI) et bilan (AD … DZ)
  * SYSCOHADA, calculés par la base à partir de règles d'affectation en données (aucun numéro de compte
@@ -28,18 +29,26 @@ import { lazyValue } from "@/i18n/lazy-value";
  */
 type Line = { line_code: string; label: string; line_order: number; kind: "detail" | "total" | "cash_open" | "cash_close"; amount: number; amount_prior: number | null };
 type FlowDetail = { line_code: string; account_code: string; account_name: string; side: "debit" | "credit"; amount: number };
-/** Lignes de contrôle du TFT (V122) : doivent être nulles ; leur détail par compte est affiché sous le tableau. */
-const TFT_CONTROLS = ["ZN", "ZU", "ZX"];
 type TenantInfo = { currency: string; fiscal_year_start: number };
 type StatementData = { lines: Line[]; priorAvailable: boolean };
-const LAYOUTS: [string, string][] = lazyValue(() => ([["CR_SYSCOHADA", tr("gl:statements.compte_de_resultat_syscohada")], ["BILAN_SYSCOHADA", tr("gl:statements.bilan_syscohada")], ["TFT_SYSCOHADA", tr("gl:statements.tableau_des_flux_de_tresorerie_syscohada")]]));
+/** Libellés traduits des modèles livrés ; un autre modèle garde le nom donné par la base. */
+const LAYOUT_LABEL: Record<string, string> = lazyValue(() => ({ CR_SYSCOHADA: tr("gl:statements.compte_de_resultat_syscohada"), BILAN_SYSCOHADA: tr("gl:statements.bilan_syscohada"), TFT_SYSCOHADA: tr("gl:statements.tableau_des_flux_de_tresorerie_syscohada") }));
 const fmtAmount = (n: number) => formatNumber(n, { maximumFractionDigits: 2 });
-const FILE_NAMES: Record<string, string> = { CR_SYSCOHADA: "compte-de-resultat-syscohada", BILAN_SYSCOHADA: "bilan-syscohada", TFT_SYSCOHADA: "tableau-des-flux-syscohada" };
+const FILE_PREFIX: Record<ReportLayout["kind"], string> = { income: "compte-de-resultat", balance: "bilan", cashflow: "tableau-des-flux" };
+const KIND_ORDER: ReportLayout["kind"][] = ["income", "balance", "cashflow"];
+const labelOf = (l: ReportLayout) => LAYOUT_LABEL[l.code] ?? l.name;
 const fmt = (n: number) => formatNumber(Number(n || 0), { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 const year = new Date().getFullYear();
 
 export function FinancialStatementPanel() {
-  const [layout, setLayout] = useState("CR_SYSCOHADA");
+  const [chosen, setLayout] = useState<string | null>(null);
+  const layoutsQuery = useReportLayouts();
+  const layouts = useMemo(() => [...(layoutsQuery.data ?? [])].sort((a, b) => KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind) || a.code.localeCompare(b.code)), [layoutsQuery.data]);
+  const model = layouts.find((l) => l.code === chosen) ?? layouts[0];
+  const layout = model?.code ?? "";
+  // Rubriques de contrôle du tableau des flux (V422) : doivent être nulles ; détail par compte sous le tableau.
+  const controls = [model?.controls.non_cash, model?.controls.unclassified, model?.controls.gap].filter(Boolean) as string[];
+  const fileName = model ? `${FILE_PREFIX[model.kind]}-${layout.split("_").slice(1).join("-").toLowerCase() || layout.toLowerCase()}` : "etat";
   const [from, setFrom] = useState(`${year}-01-01`);
   const [to, setTo] = useState(new Date().toISOString().slice(0, 10));
   const [defaultPeriodSet, setDefaultPeriodSet] = useState(false);
@@ -63,13 +72,13 @@ export function FinancialStatementPanel() {
       setDefaultPeriodSet(true);
     }
   }, [tenant, defaultPeriodSet]);
-  const isBalance = layout === "BILAN_SYSCOHADA";
-  const isCashFlow = layout === "TFT_SYSCOHADA";
+  const isBalance = model?.kind === "balance";
+  const isCashFlow = model?.kind === "cashflow";
   const priorFrom = useMemo(() => isBalance ? null : shiftStatementDate(from, -1), [isBalance, from]);
   const priorTo = useMemo(() => shiftStatementDate(to, -1), [to]);
   const { data: statement, isLoading, error } = useQuery({
     queryKey: ["financial-statement", tenantId, layout, from, to, priorFrom, priorTo],
-    enabled: !!tenantId && !!from && !!to && from <= to,
+    enabled: !!tenantId && !!layout && !!from && !!to && from <= to,
     queryFn: async (): Promise<StatementData> => {
       const journalQuery = supabase.from("journal_entries").select("id", { count: "exact", head: true })
         .eq("tenant_id", tenantId!).in("status", ["posted", "reversed"]);
@@ -99,20 +108,20 @@ export function FinancialStatementPanel() {
     },
   });
   const lines = statement?.lines ?? [];
-  const controlsOff = isCashFlow && lines.some((l) => TFT_CONTROLS.includes(l.line_code) && Math.abs(Number(l.amount)) >= 0.01);
+  const controlsOff = isCashFlow && lines.some((l) => controls.includes(l.line_code) && Math.abs(Number(l.amount)) >= 0.01);
   const { data: flowDetails } = useQuery({
-    queryKey: ["cash-flow-details", tenantId, from, to],
+    queryKey: ["cash-flow-details", tenantId, layout, from, to],
     enabled: !!tenantId && isCashFlow && controlsOff,
     retry: false,
     queryFn: async (): Promise<FlowDetail[]> => {
-      if (isApiEnabled()) return apiGet<FlowDetail[]>(`/api/v1/gl/cash-flow-details?layout=TFT_SYSCOHADA&from=${from}&to=${to}`);
-      const { data, error } = await (supabase as any).rpc("cash_flow_details", { _layout: "TFT_SYSCOHADA", _from: from, _to: to });
+      if (isApiEnabled()) return apiGet<FlowDetail[]>(`/api/v1/gl/cash-flow-details?layout=${layout}&from=${from}&to=${to}`);
+      const { data, error } = await (supabase as any).rpc("cash_flow_details", { _layout: layout, _from: from, _to: to });
       if (error) throw error;
-      return ((data ?? []) as FlowDetail[]).filter((d) => d.line_code === "ZN" || d.line_code === "ZU");
+      return ((data ?? []) as FlowDetail[]).filter((d) => d.line_code === model?.controls.non_cash || d.line_code === model?.controls.unclassified);
     },
   });
   const currency = tenant?.currency ?? "—";
-  const layoutName = LAYOUTS.find(([v]) => v === layout)?.[1] ?? layout;
+  const layoutName = model ? labelOf(model) : "";
   const period = isBalance ? `au ${dateFr(to)}` : `du ${dateFr(from)} au ${dateFr(to)}`;
   const title = tr("gl:statements.layoutname_period_comparatif_n_1", { layoutName: layoutName, period: period });
   const rows = lines.map((l) => ({ code: l.line_code, rubrique: l.label, montant: Number(l.amount), montant_n_1: l.amount_prior == null ? "—" : Number(l.amount_prior) }));
@@ -126,7 +135,7 @@ export function FinancialStatementPanel() {
       <div className="flex flex-wrap items-end gap-3 bg-card border border-border rounded-lg p-3">
         <div className="space-y-1 min-w-0 max-w-full"><Label className="text-xs" htmlFor="fs-layout">{tr("gl:statements.etat")}</Label>
           <select id="fs-layout" className="h-8 w-full max-w-full rounded-md border border-input bg-background px-2 text-xs" value={layout} onChange={(e) => setLayout(e.target.value)}>
-            {LAYOUTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            {layouts.map((l) => <option key={l.code} value={l.code}>{labelOf(l)}</option>)}
           </select></div>
         {!isBalance && <div className="space-y-1"><Label className="text-xs" htmlFor="fs-from">{tr("gl:statements.du")}</Label>
           <Input id="fs-from" type="date" className="h-8 text-xs w-40" value={from} onChange={(e) => { setDefaultPeriodSet(true); setFrom(e.target.value); }} /></div>}
@@ -134,11 +143,11 @@ export function FinancialStatementPanel() {
           <Input id="fs-to" type="date" className="h-8 text-xs w-40" value={to} onChange={(e) => setTo(e.target.value)} /></div>
         <div className="ml-auto flex flex-wrap gap-2">
           <ExportMenu size="sm" variant="outline" className="h-8 text-xs" data-testid="btn-export-statement" disabled={rows.length === 0}
-            onPick={(f) => exportTable(f, rows, cols, FILE_NAMES[layout], title)}>{tr("gl:statements.exporter")}</ExportMenu>
+            onPick={(f) => exportTable(f, rows, cols, fileName, title)}>{tr("gl:statements.exporter")}</ExportMenu>
           <DocumentPrintButtons disabled={rows.length === 0} excel={false} testId="financial-statement-print"
             build={() => ({
               // État financier : pièce à en-tête de la société, pas une simple liste.
-              title: layoutName, fileName: `${FILE_NAMES[layout]}-${to}`, subtitle: tr("gl:statements.periode_period_montants_en_currency", { period: period, currency: currency }), currency,
+              title: layoutName, fileName: `${fileName}-${to}`, subtitle: tr("gl:statements.periode_period_montants_en_currency", { period: period, currency: currency }), currency,
               amountInWords: false, orientation: "portrait",
               header: [[tr("gl:statements.etat"), layoutName], [tr("gl:statements.periode"), isBalance ? tr("gl:statements.arrete_au_v0", { v0: dateFr(to) }) : tr("gl:statements.du_v0_au_v1", { v0: dateFr(from), v1: dateFr(to) })],
                 [tr("gl:statements.comparatif"), isBalance ? tr("gl:statements.au_v0", { v0: dateFr(priorTo) }) : tr("gl:statements.du_v0_au_v1", { v0: dateFr(priorFrom!), v1: dateFr(priorTo) })], [tr("gl:statements.devise"), currency]],
@@ -151,18 +160,18 @@ export function FinancialStatementPanel() {
         </div>
       </div>
       {isCashFlow && <p className="text-[11px] text-muted-foreground" data-testid="cash-flow-method">{tr("gl:statements.tableau_calcule_sur_le_grand_livre_la")}</p>}
-      {drill && <StatementDrilldown layout={layout} layoutName={layoutName} line={drill} from={isBalance ? null : from} ledgerFrom={from}
+      {drill && <StatementDrilldown layout={layout} cashflow={isCashFlow} layoutName={layoutName} line={drill} from={isBalance ? null : from} ledgerFrom={from}
         to={to} currency={currency} onClose={() => setDrill(null)} />}
       <p className="text-[11px] text-muted-foreground">{tr("gl:statements.cliquez_sur_la_reference_dune_rubrique_pour")}</p>
-      {error && <p className="text-xs text-destructive" role="alert">{(error as Error).message}</p>}
-      {isLoading ? <div className="flex justify-center py-10"><Loader2 className="w-5 h-5 animate-spin text-muted-foreground" /></div> : (
+      {(error || layoutsQuery.error) && <p className="text-xs text-destructive" role="alert">{((error ?? layoutsQuery.error) as Error).message}</p>}
+      {isLoading || layoutsQuery.isLoading ? <div className="flex justify-center py-10"><Loader2 className="w-5 h-5 animate-spin text-muted-foreground" /></div> : (
         <div className="card-elevated overflow-x-auto">
           <Table aria-label={tr("gl:statements.financial_statement_panel")} className="w-full text-xs" data-testid="financial-statement">
             <thead><tr className="bg-muted/30 text-muted-foreground"><th className="text-left p-2 w-16">{tr("gl:statements.ref")}</th><th className="text-left">{tr("gl:statements.rubrique")}</th><th className="text-right pr-3">{tr("gl:statements.montant")}{currency})</th><th className="text-right pr-3">{tr("gl:statements.n_1")}{currency})</th></tr></thead>
             <tbody>
               {lines.map((l) => (
                 <tr key={l.line_code} data-testid="statement-line" className={cn("border-t border-border/50", (l.kind === "total" || l.kind === "cash_open") && "bg-muted/20 font-semibold",
-                  isCashFlow && TFT_CONTROLS.includes(l.line_code) && "text-muted-foreground italic")}>
+                  isCashFlow && controls.includes(l.line_code) && "text-muted-foreground italic")}>
                   <td className="p-2 font-mono">
                     {/* Forage (V367) : rubrique → comptes → écritures → pièce. */}
                     <Button variant="link" className="h-auto p-0 font-mono text-xs" title={tr("gl:statements.detail_de_la_rubrique_line_code", { line_code: l.line_code })}
@@ -183,7 +192,7 @@ export function FinancialStatementPanel() {
             <thead><tr className="text-muted-foreground"><th className="text-left">{tr("gl:statements.controle")}</th><th className="text-left">{tr("gl:statements.compte")}</th><th className="text-left">{tr("gl:statements.sens")}</th><th className="text-right">{tr("gl:statements.montant_2")}</th></tr></thead>
             <tbody>{(flowDetails ?? []).map((d) => (
               <tr key={`${d.line_code}-${d.account_code}-${d.side}`} className="border-t border-border/50">
-                <td className="py-1">{d.line_code === "ZU" ? tr("gl:statements.non_classe") : tr("gl:statements.sans_effet_de_tresorerie")}</td>
+                <td className="py-1">{d.line_code === model?.controls.unclassified ? tr("gl:statements.non_classe") : tr("gl:statements.sans_effet_de_tresorerie")}</td>
                 <td>{d.account_code} — {d.account_name}</td><td>{d.side === "debit" ? tr("gl:statements.debit") : tr("gl:statements.credit")}</td>
                 <td className="text-right tabular-nums">{fmt(d.amount)} {currency}</td>
               </tr>))}</tbody>
