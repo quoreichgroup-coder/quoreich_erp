@@ -29,6 +29,8 @@ données personnelles. `sauvegarder.sh` refuse un dossier situé dans le dépôt
 | `scripts/sauvegarde/controle.sql` | contrôle d'intégrité, sortie `VERSION|…`, `CONTROLE|…`, `COMPTE|…` |
 | `scripts/sauvegarde/sauvegarder.sh` | contrôle, `pg_dump -Fc`, manifeste (SHA-256, taille, contrôle), rotation |
 | `scripts/sauvegarde/reinitialiser-qerp-main.sh` | remise à zéro de `qerp-main` pour les parcours sur site |
+| `scripts/sauvegarde/dump-societe.sh` | archive d'une seule société (Dump), lecture seule |
+| `scripts/sauvegarde/charger-societe.sh` | rechargement d'une société (Load), simulation par défaut |
 
 ### Sauvegarder
 
@@ -37,6 +39,21 @@ CONTENEUR=qerp-main-postgres BASE=qerp DOSSIER=/c/Users/Abdouramane/QERP-backups
   bash scripts/sauvegarde/sauvegarder.sh
 # avant une opération : ajouter MOTIF=avant-migration-V410
 ```
+
+### Dump / Load d'une société
+
+```bash
+# Dump sur site (API : pour joindre les fichiers ; COMPTES=oui : comptes à part, SECRET)
+SOCIETE=<uuid> DOSSIER=<hors dépôt> CONTENEUR=<postgres> BASE=<base> API=<api> [COMPTES=oui] \
+  bash scripts/sauvegarde/dump-societe.sh
+# Dump depuis le nuage : SOURCE_DB_URL à la place de CONTENEUR / BASE / API (sans les fichiers)
+
+# Load : simulation, puis enregistrement (remplace la société si elle existe)
+ARCHIVE=<archive> CONTENEUR=<postgres> BASE=<base> bash scripts/sauvegarde/charger-societe.sh
+... API=<api> [COMPTES=<fichier>] SAUVEGARDES=<hors dépôt> NOM='<nom exact>' APPLIQUER=oui bash scripts/sauvegarde/charger-societe.sh
+```
+
+Règles et limites : `docs/audit-erp/52-dump-load-par-societe.md` §4.
 
 ### Remettre qerp-main à zéro
 
@@ -59,6 +76,6 @@ reconstruction de l'image, recréer d'abord le conteneur (`docker compose -p qer
 
 ## Reste à faire
 
-- Dump / Load par société (lot suivant), puis imports sur modèle par objet.
+- Écran Administration → Sauvegardes (droit dédié), puis imports sur modèle par objet.
 - Planification nocturne (accord du propriétaire requis).
 - Script de test de restauration mensuel.

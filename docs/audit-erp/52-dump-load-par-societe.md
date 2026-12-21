@@ -42,22 +42,24 @@ Taille de la base vide : 60 Mo.
    conflit ; même identifiant = même personne, réutilisé.
 5. **Version** : le dump porte la version Flyway ; le chargement refuse toute autre version.
 
-## 4. Proposition
+## 4. Ce qui est livré (21/12/2026)
 
-- **Dump** `scripts/sauvegarde/dump-societe.sh` : contrôle d'intégrité de la société (piste
-  d'audit comprise), export des 362 + 14 tables en `COPY` (format PostgreSQL, ordre des clés
-  étrangères), utilisateurs membres, fichiers, manifeste (version, nombre de lignes par table,
-  SHA-256 de chaque fichier). Lecture seule, une seule transaction `REPEATABLE READ` (photo cohérente).
-- **Load** `scripts/sauvegarde/charger-societe.sh` : simulation par défaut ; refuse si la version
-  diffère, si la société existe déjà dans la cible, si un `seq` ou un identifiant est déjà pris,
-  si une adresse de compte est en conflit. Chargement en une transaction, déclencheurs neutralisés,
-  séquences recalées, puis contrôle d'intégrité de la société chargée (piste d'audit, équilibre des
-  écritures, nombres de lignes = manifeste). Échec = rien n'est écrit.
-- Cas couverts : nuage → sur site (installation neuve) ; restauration d'**une** société dans sa
-  propre base après suppression de ses lignes (`supprimer-societe.sql`) sans toucher aux autres ;
-  archive d'une société clôturée ; copie pour le support (anonymisation : lot ultérieur).
-- Cas refusé : fusionner une société dans une base qui contient déjà d'autres données aux mêmes
-  numéros (contraire à la règle « même version, cible vide » et à la piste d'audit).
+- `scripts/sauvegarde/plan-societe.sql` : tables, lignes et colonnes d'une société, **lues dans le
+  catalogue** par les deux scripts. Une table qu'aucune règle ne rattache à une société arrête le
+  script : une migration qui en ajoute une doit la rattacher (clé étrangère obligatoire vers une
+  table de la société) ou la déclarer globale.
+- **Dump** `dump-societe.sh` : lecture seule, une photo `REPEATABLE READ`. Refuse une société en
+  anomalie. Archive = données, structure, nombre de lignes et empreinte de contenu par table,
+  numéros de séquence, utilisateurs cités, fichiers joints (sur site, avec `API`), SHA-256. Source :
+  sur site ou nuage (le registre du nuage est traduit en numéro Flyway).
+- **Load** `charger-societe.sh` : simulation par défaut. Refuse une archive altérée, une autre
+  version, une autre structure, un numéro ou un identifiant pris par une autre société, un membre
+  d'une autre société. **Remplace** la société si elle existe (D1), sans toucher aux autres.
+  Déclencheurs neutralisés ; avant d'enregistrer, il compare chaque table à l'archive et vérifie
+  toutes les clés étrangères, l'équilibre des écritures et la piste d'audit. L'enregistrement exige
+  le nom exact de la société et une sauvegarde complète préalable (automatique).
+- **Limites** : cible sur site seulement ; les fichiers du nuage (buckets) ne sont pas dans
+  l'archive, le script le signale avec leur nombre ; pas d'anonymisation.
 
 ## 5. Vérification Sage 300 (20/12/2026)
 
@@ -80,12 +82,10 @@ Authorizations », « restore security settings »), tek-tips « user authorisat
 load », greytrix « Database utilities with non admin user outside Sage 300 V2016 », guide
 d'installation Sage 300 2024.
 
-## 6. Décisions à prendre (propriétaire)
+## 6. Décisions du propriétaire (20/12/2026)
 
-- **D1** : le Load se limite-t-il à une base où les numéros sont libres (proposé), ou faut-il un
-  mode « copie dans une base peuplée » avec nouvelle société, nouveaux identifiants et piste d'audit
-  rescellée (perte de la valeur probante de l'historique) ?
-- **D2** : les comptes utilisateurs suivent-ils la société (proposé : oui, avec leur empreinte), ou
-  seulement les profils, les personnes se réinscrivant ?
-- **D3** : écran dans l'application (Administration → Sauvegardes, droit dédié) ou scripts
-  d'exploitation seulement pour ce lot (proposé : scripts d'abord, écran ensuite) ?
+- **D1** : comme Sage 300, le Load exige la même version et **remplace** les données de la société ;
+  jamais de fusion dans une base peuplée aux mêmes numéros.
+- **D2** : rôles et affectations suivent la société. Les comptes de connexion (empreintes) sont dans
+  un fichier **séparé**, écrit et chargé seulement sur demande (`COMPTES`).
+- **D3** : scripts d'abord ; l'écran Administration → Sauvegardes, avec un droit dédié, ensuite.
