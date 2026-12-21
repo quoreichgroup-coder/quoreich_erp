@@ -7,6 +7,7 @@ import { assurerRoleApprobateur, pageApprobateur } from "./actions";
  * de fabrication du lancement à la clôture, en-cours compris. Les chiffres sont ceux du scénario SQL
  * scripts/schema/tests/production-orders.sql : base 3, 7 composants à 50, 10 min + 2 min par base, poste à 6 000 de
  * l'heure, ordre de 6. Coût prévu 14 × 50 + 14 / 60 × 6 000 = 2 100 ; coût réel 500 − 100 + 1 500 = 1 900.
+ * Puis VS-06 (V383) : une prévision publiée au programme directeur devient deux ordres (un à un, puis en groupe).
  */
 test.skip(!identifiants() || !identifiants("approbateur"), "identifiants des comptes de test absents");
 test.describe.configure({ mode: "serial" });
@@ -275,9 +276,72 @@ test("production : ordre lancé, consommé, confirmé, en-cours, entré en stock
   expect(obs.inattendus(), JSON.stringify(obs.inattendus(), null, 2)).toEqual([]);
 });
 
+test("production : besoin du programme directeur converti en ordres, un à un puis en groupe (VS-06)", async ({ page }, testInfo) => {
+  test.setTimeout(300_000);
+  const obs = surveiller(page);
+
+  obs.etape("codes du site et du produit");
+  await page.goto("/production/master-data?tab=sites");
+  await verifierSocieteE2E(page);
+  const codeSite = ((await page.getByRole("listitem").filter({ hasText: site }).textContent()) ?? "").split(" · ")[0].trim();
+  await page.goto("/production/transactions?tab=orders");
+  await page.getByRole("button", { name: "Nouvel ordre" }).click();
+  const option = page.getByRole("combobox", { name: "Version de fabrication", exact: true }).locator("option", { hasText: produit });
+  // Libellé de l'option : « version · code produit libellé · site ».
+  const codeProduit = ((await option.textContent()) ?? "").split(" · ")[1].replace(produit, "").trim();
+  expect(codeSite, "code du site").not.toBe("");
+  expect(codeProduit, "code du produit").not.toBe("");
+
+  obs.etape("prévision de 10 enregistrée et publiée au programme directeur");
+  const besoin = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
+  await page.goto("/production/reporting?tab=forecast-preview");
+  await page.getByLabel("Fichier de prévisions").setInputFiles({ name: `pdp-${RUN}.csv`, mimeType: "text/csv",
+    buffer: Buffer.from(`source_ref;site_code;item_code;need_date;quantity\r\nPDP-${RUN};${codeSite};${codeProduit};${besoin};10\r\n`) });
+  await page.getByRole("button", { name: "Enregistrer une version" }).click();
+  await page.getByRole("table", { name: "Prévisions par date, site et produit" }).getByRole("row").filter({ hasText: codeProduit })
+    .getByRole("button", { name: "Rapprocher les commandes" }).click();
+  await page.getByRole("button", { name: "Simuler le besoin" }).click();
+  await page.getByRole("button", { name: "Enregistrer dans le programme directeur" }).click();
+  await expect(page.getByText(/^Besoin enregistré · version \d+$/)).toBeVisible();
+
+  obs.etape("conversion d'un besoin (CO40) : 4 sur 10, puis refus au-delà du reste");
+  await page.goto("/production/transactions?tab=conversion");
+  await choisir(page.getByRole("combobox", { name: "Dépôt de sortie", exact: true }), depot);
+  await choisir(page.getByRole("combobox", { name: "Dépôt d'entrée", exact: true }), depot);
+  const table = page.getByRole("table", { name: "Besoins du programme directeur" });
+  const ligne = table.getByRole("row").filter({ hasText: produit }).filter({ hasText: besoin });
+  const quantite = ligne.getByLabel(`Quantité à convertir pour ${codeProduit}`);
+  await expect(quantite, "quantité brute proposée").toHaveValue("10");
+  await expect(ligne.getByLabel(`Version pour ${codeProduit}`), "seule version valide choisie").not.toHaveValue("");
+  await quantite.fill("4");
+  await ligne.getByRole("button", { name: "Convertir", exact: true }).click();
+  await expect(ligne).toContainText(/OF-\d{4}-\d+/);
+  await expect(quantite).toHaveValue("6");
+  obs.refusAttendu(/reste à convertir/);
+  await quantite.fill("7");
+  await ligne.getByRole("button", { name: "Convertir", exact: true }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "reste à convertir" })).toBeVisible();
+
+  obs.etape("conversion groupée (CO41) du reste : le besoin quitte la liste à convertir");
+  await quantite.fill("6");
+  await ligne.getByLabel(`Sélectionner ${codeProduit}`).check();
+  await page.getByRole("button", { name: /Convertir la sélection/ }).click();
+  await expect(page.locator("[data-sonner-toast]").filter({ hasText: "converti" })).toBeVisible();
+  await expect(ligne).toHaveCount(0);
+  await page.getByLabel("Reste à convertir seulement").uncheck();
+  await expect(ligne).toContainText(/OF-\d{4}-\d+, OF-\d{4}-\d+/);
+
+  obs.etape("les deux ordres créés, au statut Créé");
+  await page.goto("/production/transactions?tab=orders");
+  const ordres = page.getByRole("table", { name: "Ordres de fabrication" }).getByRole("row").filter({ hasText: produit }).filter({ hasText: "Créé" });
+  await expect(ordres, "un ordre de 4 et un de 6, rattachés au besoin").toHaveCount(2);
+  await obs.joindre(testInfo);
+  expect(obs.inattendus(), JSON.stringify(obs.inattendus(), null, 2)).toEqual([]);
+});
+
 const PAGES = [
   "/production",
-  ...["orders", "reviews", "routing-reviews", "version-reviews"].map((t) => `/production/transactions?tab=${t}`),
+  ...["orders", "conversion", "reviews", "routing-reviews", "version-reviews"].map((t) => `/production/transactions?tab=${t}`),
   ...["boms", "sites", "resources", "routings", "versions"].map((t) => `/production/master-data?tab=${t}`),
   ...["requirements", "routing-times", "version-requirements", "forecast-preview", "demand-plans"].map((t) => `/production/reporting?tab=${t}`),
   ...["history", "routing-history", "resource-history", "version-history"].map((t) => `/production/control?tab=${t}`),
