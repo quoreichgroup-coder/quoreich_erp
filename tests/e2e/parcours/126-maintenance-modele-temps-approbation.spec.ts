@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { identifiants, RUN, surveiller, verifierSocieteE2E } from "./outils";
+import { chercherEquipement, vuePlanning, fermerFiche } from "./maintenance-outils";
 
 /*
  * Maintenance V270 (module « en développement ») : modèle de temps de la disponibilité et approbation du planning figé,
@@ -52,6 +53,7 @@ test("maintenance : modèle de temps et approbation du planning figé", async ({
   await d.getByRole("button", { name: "Enregistrer" }).click();
   await expect(d).toBeHidden();
   await page.goto("/maintenance/master-data");
+  await chercherEquipement(page, equipement);
   const ligne = page.locator("tr").filter({ hasText: equipement });
   await ligne.getByRole("button", { name: "Décrire" }).click();
   d = page.getByRole("dialog");
@@ -65,11 +67,11 @@ test("maintenance : modèle de temps et approbation du planning figé", async ({
   await modele.getByLabel("Heures par jour ouvré").fill("4");
   await modele.getByRole("button", { name: "Enregistrer" }).click();
   await expect(toast(page, "Temps d'ouverture enregistré")).toBeVisible();
-  await page.keyboard.press("Escape");
+  await fermerFiche(page);
   await ligne.getByRole("button", { name: "Fiche" }).click();
   modele = page.getByTestId("eam-equipment-time-model");
   await expect(modele.getByLabel("Heures par jour ouvré")).toHaveValue("4");
-  await page.keyboard.press("Escape");
+  await fermerFiche(page);
 
   obs.etape("indicateurs : disponibilité rapportée au modèle de la société");
   await page.goto("/maintenance/reporting");
@@ -85,7 +87,7 @@ test("maintenance : modèle de temps et approbation du planning figé", async ({
   await expect(d).toBeHidden();
   await page.locator("tr").filter({ hasText: objet }).getByRole("button", { name: "Créer l'ordre" }).click();
   await expect(page.locator("tr").filter({ hasText: objet })).toContainText(/OTM-\d{4}-\d{4}/);
-  await page.goto("/maintenance/transactions?tab=planning");
+  await page.goto("/maintenance/transactions?tab=planning&view=orders");
   await page.getByLabel("Fenêtre", { exact: true }).selectOption("13");
   const panneau = page.getByRole("tabpanel", { name: "Planification" });
   await panneau.locator("tr").filter({ hasText: objet }).getByRole("button", { name: "Planifier" }).click();
@@ -94,6 +96,7 @@ test("maintenance : modèle de temps et approbation du planning figé", async ({
   await d.getByLabel("Fin").fill(jour(81));
   await d.getByRole("button", { name: "Enregistrer" }).click();
   await expect(d).toBeHidden();
+  await vuePlanning(page, "Références de planning");
   for (const nom of [refusee, approuvee]) {
     await panneau.getByRole("button", { name: "Figer le planning" }).click();
     d = page.getByRole("dialog");
@@ -110,7 +113,7 @@ test("maintenance : modèle de temps et approbation du planning figé", async ({
 
   obs.etape("sans deuxième personne : refus motivé, puis approbation");
   await parametres(page, { calendrier: true, approbation: true, deuxieme: false });
-  await page.goto("/maintenance/transactions?tab=planning");
+  await page.goto("/maintenance/transactions?tab=planning&view=baselines");
   await ligneRefusee.getByRole("button", { name: "Refuser" }).click();
   d = page.getByRole("dialog", { name: `Refuser « ${refusee} »` });
   await expect(d.getByRole("button", { name: "Enregistrer" })).toBeDisabled();

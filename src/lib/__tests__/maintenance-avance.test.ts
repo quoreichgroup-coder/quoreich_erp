@@ -4,7 +4,7 @@ import { applicableTaskLists, baselineShift, bulkOrderTargets, codeFromScan, dra
 describe("maintenance V231–V269 : présentation", () => {
   it("décrit chaque conflit de planification avec les seules valeurs reçues", () => {
     expect(conflictText({ kind: "overload", work_center_code: "ELEC", day: "2026-12-14", load: 10, capacity: 8 }))
-      .toBe("ELEC le 2026-12-14 : charge 10 h pour 8 h disponibles");
+      .toBe("ELEC le 14/12/2026 : charge 10 h pour 8 h disponibles");
     expect(conflictText({ kind: "material_shortage", order_number: "OTM-1", item_code: "FILTRE", shortage: 3 }))
       .toBe("Ordre OTM-1 : il manque 3 FILTRE");
     expect(conflictText({ kind: "shutdown_missing", order_number: "OTM-2" })).toContain("rattachez-le à un arrêt");

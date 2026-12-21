@@ -1,0 +1,60 @@
+import { orderActions, pendingChecks, returnable, reversibleConfirmations, type MaintenanceOrder } from "@/lib/maintenance";
+
+export type OrderCommand = "edit" | "release" | "apply" | "add" | "checks" | "services" | "analytics" | "issue" | "return"
+  | "confirm" | "reverse" | "close" | "cancel" | "purchase" | "financial_close";
+
+export interface OrderCommandBar {
+  /** L'étape suivante de l'ordre ; null quand il ne reste rien à faire. */
+  primary: OrderCommand | null;
+  secondary: OrderCommand[];
+  more: OrderCommand[];
+  /** Commandes montrées mais refusées pour l'instant, avec la raison à écrire à l'écran. */
+  blocked: Partial<Record<OrderCommand, "second_person" | "final_confirmation">>;
+}
+
+/** Défont un travail ou ferment l'ordre : jamais mises en avant, toujours dans « Plus d'actions ». */
+const DISCREET: readonly OrderCommand[] = ["reverse", "cancel"];
+
+/**
+ * Commandes d'un ordre, rangées par statut : une principale, deux secondaires, le reste dans un menu. Une commande sans
+ * droit n'est pas proposée ; une commande qui attend une condition reste visible avec sa raison. La base contrôle tout.
+ */
+export function orderCommandBar(o: MaintenanceOrder, me: string | undefined, permissions: Record<string, boolean>, secondPerson: boolean): OrderCommandBar {
+  const can = (code: string) => permissions[`maintenance.${code}`] === true;
+  const a = orderActions(o, me, permissions, secondPerson);
+  const draft = o.status === "draft", started = o.status === "in_progress", open = o.status === "released" || started;
+  const services = o.extra?.services ?? [];
+  const residual = (o.extra?.availability ?? []).reduce((sum, x) => sum + Number(x.residual), 0);
+  const blocked: OrderCommandBar["blocked"] = {};
+  if (draft && can("release") && a.releaseBlockedBySod) blocked.release = "second_person";
+  if (started && can("close") && !a.close) blocked.close = "final_confirmation";
+
+  const offered: Record<OrderCommand, boolean> = {
+    edit: a.edit,
+    release: draft && can("release"),
+    apply: (draft || o.status === "released") && can("plan"),
+    add: open && can("plan"),
+    checks: open && can("execute") && o.operations.some((op) => (op.checks ?? []).length > 0),
+    services: (draft || open) && can("plan"),
+    analytics: (draft || open || o.status === "technically_closed") && !o.financially_closed_at && can("plan"),
+    issue: a.issue && o.materials.length > 0,
+    return: a.returnParts && o.materials.some((m) => returnable(m) > 0),
+    confirm: a.confirm,
+    reverse: started && a.confirm && reversibleConfirmations(o.confirmations).length > 0,
+    close: started && can("close"),
+    cancel: a.cancel,
+    purchase: (draft || open) && can("plan") && (residual > 0 || services.length > 0),
+    financial_close: o.status === "technically_closed" && !o.financially_closed_at && can("financial_close"),
+  };
+  const order: OrderCommand[] = draft
+    ? (o.operations.length === 0 ? ["edit", "apply", "release"] : ["release", "edit", "apply"])
+    : open
+      ? [...(a.close ? ["close" as const] : []), ...(pendingChecks(o.operations) > 0 ? ["checks" as const] : []), "confirm", "issue", "checks"]
+      : ["financial_close", "analytics"];
+  const ranked = [...new Set<OrderCommand>([...order, "purchase", "add", "services", "analytics", "return", "apply", "close", "reverse", "cancel"])]
+    .filter((c) => offered[c]);
+  const primary = ranked.find((c) => !blocked[c] && !DISCREET.includes(c)) ?? null;
+  // Une libération en attente d'une autre personne reste à vue ; une clôture trop tôt n'occupe pas la barre.
+  const secondary = ranked.filter((c) => c !== primary && !DISCREET.includes(c) && c !== "close").slice(0, 2);
+  return { primary, secondary, more: ranked.filter((c) => c !== primary && !secondary.includes(c)), blocked };
+}

@@ -1,6 +1,6 @@
+import { MaintenanceStatus } from "@/components/maintenance/common/status";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { FieldSelect, formatDate, formatMoment } from "@/components/maintenance/MaintenanceCommon";
 import { FormDialog, TextField } from "@/components/maintenance/MaintenanceForms";
-import { parseAmount } from "@/lib/maintenance";
+import { parseAmount, personName } from "@/lib/maintenance";
 import { useMaintenanceRun } from "@/hooks/use-maintenance";
 import { useMaintenanceRead } from "@/hooks/use-maintenance";
 import {
@@ -117,7 +117,7 @@ export function MaintenancePreventive({ tenantId, setup }: { tenantId: string; s
               <TableCell>{formatMoment(a.reading_at)}</TableCell><TableCell>{a.equipment_code}</TableCell>
               <TableCell>{a.point_code} — {a.point_label}</TableCell>
               <TableCell>{formatNumber(Number(a.value))} {a.unit} ({a.direction === "above" ? tr("maintenance:preventive.au_dessus_de") : tr("maintenance:preventive.en_dessous_de")} {formatNumber(Number(a.limit_value))})</TableCell>
-              <TableCell><Badge variant="outline">{ALERT_STATUS_LABEL[a.status]}</Badge></TableCell>
+              <TableCell><MaintenanceStatus status={a.status} label={ALERT_STATUS_LABEL[a.status]} /></TableCell>
               <TableCell className="text-right">{(a.status === "open" || a.status === "acknowledged") &&
                 <Button size="sm" variant="outline" disabled={!can("notify") && !can("plan")} onClick={() => setDialog({ alert: a })}>{tr("maintenance:preventive.traiter")}</Button>}</TableCell>
             </TableRow>)}
@@ -338,7 +338,7 @@ function ReadingsDialog({ tenantId, point, canCancel, onClose }: {
           {rows.map((m) => <TableRow key={m.id} className={m.cancelled_at ? "text-muted-foreground line-through" : ""}>
             <TableCell>{formatMoment(m.reading_at)}</TableCell>
             <TableCell>{formatNumber(Number(m.value))} {point.unit}{m.counter_replaced && <div className="text-xs">{tr("maintenance:preventive.compteur_remplace")}</div>}</TableCell>
-            <TableCell>{m.created_by_name}</TableCell>
+            <TableCell>{personName(m.created_by_name)}</TableCell>
             <TableCell className="text-right">{m.cancelled_at ? <span title={m.cancel_reason ?? ""}>{tr("maintenance:preventive.annule")}</span>
               : m.id === lastValid && canCancel ? <Button size="sm" variant="ghost" onClick={() => { setCancelling(m); setReason(""); }}>{tr("maintenance:preventive.annuler")}</Button>
               : tr("maintenance:preventive.valide")}</TableCell>

@@ -1,0 +1,206 @@
+import { MaintenanceStatus } from "@/components/maintenance/common/status";
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Textarea } from "@/components/ui/textarea";
+import { FieldSelect, formatDate } from "@/components/maintenance/MaintenanceCommon";
+import { PaginationBar } from "@/components/DataTableControls";
+import { useTableFeatures } from "@/hooks/use-table-features";
+import { useMaintenanceNotificationList, useMaintenanceRun } from "@/hooks/use-maintenance";
+import {
+  NOTIFICATION_STATUS_LABEL, PRIORITY_LABEL, toLocalInput, type MaintenanceNotification, type MaintenancePriority, type MaintenanceSetup,
+  personName,
+} from "@/lib/maintenance";
+import { tr } from "@/i18n";
+import { PAGE_SIZE, PRIORITIES, ListToolbar, useListFilter, useRun } from "@/components/maintenance/common/lists";
+
+// ─── Notifications ───
+
+/** Entre 768 et 1279 px, ces colonnes passent sous l'objet : le statut et les actions restent à l'écran. */
+const WIDE_ONLY = "md:max-xl:hidden";
+
+export function NotificationsTab({ tenantId, setup, onOrder }: { tenantId: string; setup: MaintenanceSetup; onOrder: (id: string) => void }) {
+  const [filter, filterState] = useListFilter();
+  const list = useMaintenanceNotificationList(tenantId, filter);
+  const rows = list.data?.rows ?? [];
+  const table = useTableFeatures({ data: rows, pageSize: PAGE_SIZE });
+  const { run, busy: running } = useRun(tenantId);
+  const { run: runWithReply, busy: creatingOrder } = useMaintenanceRun(tenantId);
+  const busy = running || creatingOrder;
+  const [creating, setCreating] = useState(false);
+  const [rejecting, setRejecting] = useState<MaintenanceNotification | null>(null);
+  const [qualifying, setQualifying] = useState<MaintenanceNotification | null>(null);
+  const can = (code: string) => setup.permissions[`maintenance.${code}`] === true;
+
+  const createOrder = async (n: MaintenanceNotification) => {
+    const reply = await runWithReply("create_order", { notification_id: n.id, expected_version: n.version }, tr("maintenance:messages.ordre_de_travail_cree")) as
+      { order?: { id?: string } } | null;
+    // L'ordre créé s'ouvre aussitôt : on le prépare dans la foulée.
+    if (reply) onOrder(reply.order?.id ?? "");
+  };
+
+  return <Card>
+    <CardHeader className="flex flex-row items-center justify-between gap-2">
+      <CardTitle>{tr("maintenance:transactions.notifications_de_maintenance")}</CardTitle>
+      <Button disabled={!can("notify") || setup.equipment.length === 0} onClick={() => setCreating(true)}>{tr("maintenance:transactions.declarer_une_anomalie")}</Button>
+    </CardHeader>
+    <CardContent className="overflow-x-auto">
+      {setup.equipment.length === 0 && <p className="mb-3 text-sm text-muted-foreground">
+        {tr("maintenance:transactions.aucun_equipement_enregistrez_d_abord_les")}</p>}
+      {list.error && <p role="alert" className="text-sm text-destructive">{list.error.message}</p>}
+      <ListToolbar prefix="eam-notifications" state={filterState} shown={rows.length} total={list.data?.total ?? 0}
+        statuses={[{ value: "new,qualified", label: tr("maintenance:ui.todo_notifications") },
+          ...Object.entries(NOTIFICATION_STATUS_LABEL).map(([value, label]) => ({ value, label }))]} />
+      <Table aria-label={tr("maintenance:transactions.notifications_de_maintenance")} className="md:max-xl:[&_:is(td,th)]:px-2" mobileColumns={[
+        { label: tr("maintenance:transactions.n") }, { label: tr("maintenance:transactions.equipement") },
+        { label: tr("maintenance:transactions.objet"), kind: "primary" }, { label: tr("maintenance:transactions.priorite") },
+        { label: tr("maintenance:transactions.statut") }, { label: tr("maintenance:transactions.declaree_par"), wide: true },
+        { label: tr("maintenance:transactions.actions"), kind: "actions" }]}>
+        <TableHeader><TableRow>
+          <TableHead>{tr("maintenance:transactions.n")}</TableHead><TableHead className={WIDE_ONLY}>{tr("maintenance:transactions.equipement")}</TableHead><TableHead>{tr("maintenance:transactions.objet")}</TableHead><TableHead className={WIDE_ONLY}>{tr("maintenance:transactions.priorite")}</TableHead>
+          <TableHead>{tr("maintenance:transactions.statut")}</TableHead><TableHead className={WIDE_ONLY}>{tr("maintenance:transactions.declaree_par")}</TableHead><TableHead className="text-right">{tr("maintenance:transactions.actions")}</TableHead>
+        </TableRow></TableHeader>
+        <TableBody>
+          {table.pagedData.map((n) => <TableRow key={n.id}>
+            <TableCell className="font-mono text-xs">{n.number}</TableCell>
+            <TableCell className={WIDE_ONLY}>{n.equipment_code} — {n.equipment_name}</TableCell>
+            <TableCell>{n.title}
+              <div className="hidden text-xs text-muted-foreground md:max-xl:block">{n.equipment_code} · {PRIORITY_LABEL[n.priority]} · {formatDate(n.reported_at)}</div>{n.rejection_reason && <div className="text-xs text-muted-foreground">{tr("maintenance:transactions.refus")} {n.rejection_reason}</div>}</TableCell>
+            <TableCell className={WIDE_ONLY}>{PRIORITY_LABEL[n.priority]}</TableCell>
+            <TableCell><MaintenanceStatus status={n.status} label={NOTIFICATION_STATUS_LABEL[n.status]} />
+              {n.breakdown && <div className="text-xs text-destructive">{tr("maintenance:transactions.panne")}{n.breakdown_end ? "" : tr("maintenance:transactions.en_cours")}</div>}
+              {n.work_order_number && <div className="text-xs text-muted-foreground">{n.work_order_number}</div>}</TableCell>
+            <TableCell className={WIDE_ONLY}>{personName(n.reported_by_name)}<div className="text-xs text-muted-foreground">{formatDate(n.reported_at)}</div></TableCell>
+            <TableCell className="text-right"><div className="flex flex-wrap justify-end gap-1 max-md:justify-start">
+              {n.status === "new" && <Button size="sm" variant="outline" disabled={busy || !can("plan")}
+                onClick={() => run("qualify_notification", { id: n.id, expected_version: n.version }, tr("maintenance:messages.notification_qualifiee"))}>{tr("maintenance:transactions.qualifier")}</Button>}
+              {(n.status === "new" || n.status === "qualified") && <>
+                <Button size="sm" disabled={busy || !can("plan")} onClick={() => createOrder(n)}>{tr("maintenance:transactions.creer_l_ordre")}</Button>
+                <Button size="sm" variant="ghost" disabled={busy || !can("plan")} onClick={() => setRejecting(n)}>{tr("maintenance:transactions.refuser")}</Button>
+              </>}
+              {n.status !== "rejected" && <Button size="sm" variant="ghost" disabled={busy || (!can("execute") && !can("plan"))}
+                onClick={() => setQualifying(n)}>{tr("maintenance:transactions.defaillance_2")}</Button>}
+            </div></TableCell>
+          </TableRow>)}
+          {list.data?.rows.length === 0 && <TableRow><TableCell colSpan={7} className="text-center text-muted-foreground">{tr("maintenance:transactions.aucune_notification")}</TableCell></TableRow>}
+        </TableBody>
+      </Table>
+      <PaginationBar page={table.page} totalPages={table.totalPages} totalItems={table.totalItems} pageSize={PAGE_SIZE}
+        onPageChange={table.setPage} />
+    </CardContent>
+    {qualifying && <FailureDialog setup={setup} notification={qualifying} busy={busy} onClose={() => setQualifying(null)}
+      onSubmit={async (data) => {
+        if (await run("qualify_failure", { id: qualifying.id, expected_version: qualifying.version, ...data }, tr("maintenance:messages.defaillance_qualifiee"))) setQualifying(null);
+      }} />}
+    {creating && <NotifyDialog setup={setup} busy={busy} onClose={() => setCreating(false)}
+      onSubmit={async (data) => { if (await run("notify", data, tr("maintenance:messages.anomalie_declaree"))) setCreating(false); }} />}
+    {rejecting && <RejectDialog setup={setup} busy={busy} notification={rejecting} onClose={() => setRejecting(null)}
+      onSubmit={async (data) => { if (await run("reject_notification", data, tr("maintenance:messages.notification_refusee"))) setRejecting(null); }} />}
+  </Card>;
+}
+
+/** Qualification d'une défaillance (V269) : dommage, partie touchée, cause et période d'arrêt de l'équipement. */
+function FailureDialog({ setup, notification, busy, onClose, onSubmit }: {
+  setup: MaintenanceSetup; notification: MaintenanceNotification; busy: boolean; onClose: () => void;
+  onSubmit: (data: Record<string, unknown>) => void;
+}) {
+  const refs = (kind: string) => setup.references.filter((r) => r.kind === kind && r.active).map((r) => ({ value: r.id, label: r.label }));
+  const [damage, setDamage] = useState(notification.damage_id ?? "");
+  const [part, setPart] = useState(notification.object_part_id ?? "");
+  const [cause, setCause] = useState(notification.cause_id ?? "");
+  const [breakdown, setBreakdown] = useState(notification.breakdown ?? false);
+  const [start, setStart] = useState(toLocalInput(notification.breakdown_start ?? notification.observed_at));
+  const [end, setEnd] = useState(toLocalInput(notification.breakdown_end));
+  const valid = !breakdown || (Boolean(start) && (!end || end >= start));
+  return <Dialog open onOpenChange={(open) => !open && onClose()}>
+    <DialogContent>
+      <DialogHeader><DialogTitle>{tr("maintenance:transactions.defaillance")} {notification.number}</DialogTitle></DialogHeader>
+      <div className="space-y-3">
+        <FieldSelect id="eam-failure-damage" label={tr("maintenance:transactions.dommage")} value={damage} onChange={setDamage} placeholder="—" options={refs("damage")} />
+        <FieldSelect id="eam-failure-part" label={tr("maintenance:transactions.partie_de_l_equipement")} value={part} onChange={setPart} placeholder="—" options={refs("object_part")} />
+        <FieldSelect id="eam-failure-cause" label={tr("maintenance:transactions.cause")} value={cause} onChange={setCause} placeholder="—" options={refs("cause")} />
+        {refs("damage").length + refs("object_part").length === 0 && <p className="text-xs text-muted-foreground">
+          {tr("maintenance:transactions.dommages_et_parties_d_equipement_se_definissent")}</p>}
+        <div className="flex items-center gap-2"><Switch id="eam-failure-breakdown" checked={breakdown} onCheckedChange={setBreakdown} />
+          <Label htmlFor="eam-failure-breakdown">{tr("maintenance:transactions.l_equipement_est_tombe_en_panne_arret")}</Label></div>
+        {breakdown && <>
+          <div className="space-y-1"><Label htmlFor="eam-failure-start">{tr("maintenance:transactions.debut_de_l_arret")}</Label>
+            <Input id="eam-failure-start" type="datetime-local" value={start} onChange={(e) => setStart(e.target.value)} /></div>
+          <div className="space-y-1"><Label htmlFor="eam-failure-end">{tr("maintenance:transactions.remise_en_service")}</Label>
+            <Input id="eam-failure-end" type="datetime-local" value={end} onChange={(e) => setEnd(e.target.value)} /></div>
+        </>}
+      </div>
+      <DialogFooter>
+        <Button variant="outline" onClick={onClose}>{tr("maintenance:transactions.annuler")}</Button>
+        <Button disabled={busy || !valid} onClick={() => onSubmit({
+          damage_id: damage || null, object_part_id: part || null, cause_id: cause || null, breakdown,
+          breakdown_start: breakdown && start ? new Date(start).toISOString() : null,
+          breakdown_end: breakdown && end ? new Date(end).toISOString() : null,
+        })}>{tr("maintenance:transactions.enregistrer")}</Button>
+      </DialogFooter>
+    </DialogContent>
+  </Dialog>;
+}
+
+function NotifyDialog({ setup, busy, onClose, onSubmit }: {
+  setup: MaintenanceSetup; busy: boolean; onClose: () => void; onSubmit: (data: Record<string, unknown>) => void;
+}) {
+  const [equipment, setEquipment] = useState("");
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [priority, setPriority] = useState<MaintenancePriority>("medium");
+  const [symptom, setSymptom] = useState("");
+  const symptoms = setup.references.filter((r) => r.kind === "symptom" && r.active);
+  return <Dialog open onOpenChange={(open) => !open && onClose()}>
+    <DialogContent>
+      <DialogHeader><DialogTitle>{tr("maintenance:transactions.declarer_une_anomalie")}</DialogTitle></DialogHeader>
+      <div className="space-y-3">
+        <FieldSelect id="eam-notify-equipment" label={tr("maintenance:transactions.equipement_2")} value={equipment} onChange={setEquipment} placeholder={tr("maintenance:transactions.choisir")}
+          options={setup.equipment.map((e) => ({ value: e.id, label: `${e.code} — ${e.name}` }))} />
+        <div className="space-y-1"><Label htmlFor="eam-notify-title">{tr("maintenance:transactions.objet_2")}</Label>
+          <Input id="eam-notify-title" value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} /></div>
+        <div className="space-y-1"><Label htmlFor="eam-notify-description">{tr("maintenance:transactions.description")}</Label>
+          <Textarea id="eam-notify-description" value={description} maxLength={4000} onChange={(e) => setDescription(e.target.value)} /></div>
+        <FieldSelect id="eam-notify-priority" label={tr("maintenance:transactions.priorite")} value={priority}
+          onChange={(v) => setPriority(v as MaintenancePriority)} options={PRIORITIES} />
+        {symptoms.length > 0 && <FieldSelect id="eam-notify-symptom" label={tr("maintenance:transactions.symptome")} value={symptom} onChange={setSymptom}
+          placeholder="—" options={symptoms.map((s) => ({ value: s.id, label: s.label }))} />}
+      </div>
+      <DialogFooter>
+        <Button variant="outline" onClick={onClose}>{tr("maintenance:transactions.annuler")}</Button>
+        <Button disabled={busy || !equipment || !title.trim()} onClick={() => onSubmit({
+          equipment_id: equipment, title, description: description || null, priority, symptom_id: symptom || null,
+        })}>{tr("maintenance:transactions.declarer")}</Button>
+      </DialogFooter>
+    </DialogContent>
+  </Dialog>;
+}
+
+function RejectDialog({ setup, busy, notification, onClose, onSubmit }: {
+  setup: MaintenanceSetup; busy: boolean; notification: MaintenanceNotification; onClose: () => void;
+  onSubmit: (data: Record<string, unknown>) => void;
+}) {
+  const [reasonId, setReasonId] = useState("");
+  const [reason, setReason] = useState("");
+  const reasons = setup.references.filter((r) => r.kind === "rejection_reason" && r.active);
+  return <Dialog open onOpenChange={(open) => !open && onClose()}>
+    <DialogContent>
+      <DialogHeader><DialogTitle>{tr("maintenance:transactions.refuser_la_notification")} {notification.number}</DialogTitle></DialogHeader>
+      {reasons.length > 0 && <FieldSelect id="eam-reject-reason-id" label={tr("maintenance:transactions.motif_2")} value={reasonId} onChange={setReasonId}
+        placeholder="—" options={reasons.map((r) => ({ value: r.id, label: r.label }))} />}
+      <div className="space-y-1"><Label htmlFor="eam-reject-reason">{tr("maintenance:transactions.commentaire_du_refus")}</Label>
+        <Textarea id="eam-reject-reason" value={reason} maxLength={1000} onChange={(e) => setReason(e.target.value)} /></div>
+      <DialogFooter>
+        <Button variant="outline" onClick={onClose}>{tr("maintenance:transactions.annuler")}</Button>
+        <Button disabled={busy || (!reasonId && !reason.trim())} onClick={() => onSubmit({
+          id: notification.id, expected_version: notification.version, reason_id: reasonId || null, reason: reason || null,
+        })}>{tr("maintenance:transactions.refuser")}</Button>
+      </DialogFooter>
+    </DialogContent>
+  </Dialog>;
+}

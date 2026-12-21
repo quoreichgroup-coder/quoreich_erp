@@ -1,5 +1,6 @@
 import { tr } from "@/i18n";
 import { lazyValue } from "@/i18n/lazy-value";
+import { formatDate } from "@/lib/locale-format";
 /**
  * Maintenance (EAM, V265) : types des réponses de public.maintenance(action, données) et règles d'affichage.
  * Les contrôles font foi en base ; ce module ne fait que présenter et préparer les requêtes.
@@ -171,6 +172,18 @@ export function hasLiveFinalConfirmation(confirmations: MaintenanceConfirmation[
   return confirmations.some((c) => c.is_final && !c.reversal_of && !reversed.has(c.id));
 }
 
+/** Opération terminée : une confirmation finale la vise et n'a pas été contre-passée (sans opération, elle vise tout l'ordre). */
+export function operationIsFinal(operationId: string, confirmations: MaintenanceConfirmation[]): boolean {
+  return hasLiveFinalConfirmation(confirmations.filter((c) => c.operation_id === operationId || c.operation_id === null));
+}
+
+/** Reste à faire : nul dès que l'opération est terminée ou l'ordre clos, même si le réel est sous le prévu. */
+export function remainingHours(order: Pick<MaintenanceOrder, "status" | "confirmations">,
+  op: Pick<MaintenanceOperation, "id" | "planned_hours" | "actual_hours">): number {
+  if (order.status === "technically_closed" || order.status === "cancelled" || operationIsFinal(op.id, order.confirmations)) return 0;
+  return Math.max(0, Number(op.planned_hours) - Number(op.actual_hours));
+}
+
 export function reversibleConfirmations(confirmations: MaintenanceConfirmation[]): MaintenanceConfirmation[] {
   const reversed = new Set(confirmations.filter((c) => c.reversal_of).map((c) => c.reversal_of));
   return confirmations.filter((c) => !c.reversal_of && !reversed.has(c.id));
@@ -321,9 +334,9 @@ export function compatibleStrategies(strategies: MaintenanceStrategy[], kind: "t
 export interface MaintenanceDue { plan_code: string; plan_name: string; cycle: string | null; due_date: string | null; due_counter?: number; estimated: boolean }
 
 export interface MaintenancePlanningOrder {
-  id: string; number: string; title: string; status: OrderStatus; priority: MaintenancePriority; equipment_code: string;
+  id: string; number: string; title: string; status: OrderStatus; priority: MaintenancePriority; equipment_id: string; equipment_code: string;
   planned_start: string | null; planned_end: string | null; planned_hours: number; version: number; requires_shutdown: boolean;
-  shutdown_id?: string | null;
+  shutdown_id?: string | null; operations?: { work_center_id: string | null }[];
 }
 export type ShutdownStatus = "planned" | "in_progress" | "completed" | "cancelled";
 export interface MaintenanceShutdown {
@@ -458,13 +471,46 @@ export interface MaintenancePeriodKpis {
 export type CycleUnit = "day" | "week" | "month" | "counter";
 export const CYCLE_UNIT_LABEL: Record<CycleUnit, string> = lazyValue(() => ({ day: tr("maintenance:labels.cycle_unit.day"), week: tr("maintenance:labels.cycle_unit.week"), month: tr("maintenance:labels.cycle_unit.month"), counter: tr("maintenance:labels.cycle_unit.counter") }));
 export const ALERT_STATUS_LABEL: Record<MaintenanceAlert["status"], string> = lazyValue(() => ({ open: tr("maintenance:labels.alert_status.open"), acknowledged: tr("maintenance:labels.alert_status.acknowledged"), converted: tr("maintenance:labels.alert_status.converted"), dismissed: tr("maintenance:labels.alert_status.dismissed") }));
+/** Journal des ordres et des équipements : libellé de l'action ; un code inconnu s'affiche tel quel plutôt que rien. */
+const EVENT_LABEL: Record<string, string> = lazyValue(() => ({
+  create: tr("maintenance:labels.event.create"),
+  update: tr("maintenance:labels.event.update"),
+  release: tr("maintenance:labels.event.release"),
+  confirm: tr("maintenance:labels.event.confirm"),
+  reverse_confirmation: tr("maintenance:labels.event.reverse_confirmation"),
+  issue_parts: tr("maintenance:labels.event.issue_parts"),
+  return_parts: tr("maintenance:labels.event.return_parts"),
+  close_technical: tr("maintenance:labels.event.close_technical"),
+  cancel: tr("maintenance:labels.event.cancel"),
+  record_checks: tr("maintenance:labels.event.record_checks"),
+  apply_task_list: tr("maintenance:labels.event.apply_task_list"),
+  save_services: tr("maintenance:labels.event.save_services"),
+  request_purchase: tr("maintenance:labels.event.request_purchase"),
+  set_analytics: tr("maintenance:labels.event.set_analytics"),
+  schedule: tr("maintenance:labels.event.schedule"),
+  postpone: tr("maintenance:labels.event.postpone"),
+  group_shutdown: tr("maintenance:labels.event.group_shutdown"),
+  add_lines: tr("maintenance:labels.event.add_lines"),
+  commission: tr("maintenance:labels.event.commission"),
+  decommission: tr("maintenance:labels.event.decommission"),
+  save_bom: tr("maintenance:labels.event.save_bom"),
+  time_model: tr("maintenance:labels.event.time_model"),
+  import: tr("maintenance:labels.event.import"),
+  install: tr("maintenance:labels.event.install"),
+  dismantle: tr("maintenance:labels.event.dismantle"),
+}));
+export const eventLabel = (action: string) => EVENT_LABEL[action] ?? action;
+/** Nom d'une personne : un profil sans nom est renvoyé par la base sous forme d'identifiant, illisible à l'écran. */
+export const personName = (name: string | null | undefined) =>
+  name && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(name) ? tr("maintenance:labels.unnamed_user") : name ?? "";
 export const CONFLICT_LABEL: Record<MaintenanceConflict["kind"], string> = lazyValue(() => ({ overload: tr("maintenance:labels.conflict.overload"), outside_window: tr("maintenance:labels.conflict.outside_window"), equipment_overlap: tr("maintenance:labels.conflict.equipment_overlap"), shutdown_missing: tr("maintenance:labels.conflict.shutdown_missing"), material_shortage: tr("maintenance:labels.conflict.material_shortage") }));
 
 /** Texte d'un conflit de planification, sans valeur inventée : les champs absents ne sont pas affichés. */
+const conflictDay = (c: MaintenanceConflict) => (c.day ? formatDate(c.day) : "");
 export function conflictText(c: MaintenanceConflict): string {
   switch (c.kind) {
-    case "overload": return tr("maintenance:lib.conflict_overload", { center: c.work_center_code, day: c.day, load: c.load, capacity: c.capacity });
-    case "outside_window": return tr("maintenance:lib.conflict_outside_window", { order: c.order_number, day: c.day });
+    case "overload": return tr("maintenance:lib.conflict_overload", { center: c.work_center_code, day: conflictDay(c), load: c.load, capacity: c.capacity });
+    case "outside_window": return tr("maintenance:lib.conflict_outside_window", { order: c.order_number, day: conflictDay(c) });
     case "equipment_overlap": return tr("maintenance:lib.conflict_equipment_overlap", { equipment: c.equipment_code, order: c.order_number, other: c.other_number });
     case "shutdown_missing": return tr("maintenance:lib.conflict_shutdown_missing", { order: c.order_number });
     case "material_shortage": return tr("maintenance:lib.conflict_material_shortage", { order: c.order_number, shortage: c.shortage, item: c.item_code });

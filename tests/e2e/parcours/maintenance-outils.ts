@@ -1,0 +1,23 @@
+import type { Page } from "@playwright/test";
+
+/** La liste des équipements est paginée par code : les sociétés de test en accumulent, on cherche donc celui du parcours. */
+export const chercherEquipement = (page: Page, texte: string) => page.getByLabel("Rechercher un équipement").fill(texte);
+
+/** Change de vue dans l'onglet Planification. */
+export const vuePlanning = (page: Page, nom: "Planning" | "Ordres ouverts" | "Arrêts planifiés" | "Références de planning") =>
+  page.getByRole("tab", { name: nom, exact: true }).click();
+
+/** Lance une commande de l'ordre ouvert, qu'elle soit à vue ou rangée dans « Plus d'actions ». */
+export async function actionOrdre(page: Page, nom: string) {
+  const barre = page.getByTestId("eam-order-actions");
+  await barre.waitFor();
+  const bouton = barre.getByRole("button", { name: nom, exact: true });
+  const menu = barre.getByRole("button", { name: "Plus d'actions" });
+  // La barre suit l'état de l'ordre : on attend que la commande soit proposée, à vue ou dans le menu.
+  await bouton.or(menu).first().waitFor();
+  if (await bouton.count()) return bouton.click();
+  await menu.click();
+  await page.getByRole("menuitem", { name: nom, exact: true }).click();
+}
+
+export const fermerFiche = (page: Page) => page.getByRole("button", { name: "Retour aux équipements" }).click();

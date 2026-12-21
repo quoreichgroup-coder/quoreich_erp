@@ -1,0 +1,121 @@
+import { MaintenanceStatus } from "@/components/maintenance/common/status";
+import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { useAuth } from "@/contexts/AuthContext";
+import { formatHours, formatMoney } from "@/components/maintenance/MaintenanceCommon";
+import { BulkBar, BulkButton, SelectAllHead, SelectCell, useBulkRun, useSelection } from "@/components/BulkSelection";
+import { ExportMenu } from "@/components/ExportMenu";
+import { PaginationBar } from "@/components/DataTableControls";
+import { useTableFeatures } from "@/hooks/use-table-features";
+import { exportTable, type ExportFormat } from "@/lib/table-export";
+import { maintenanceAction, useMaintenanceOrderList, useMaintenanceRun } from "@/hooks/use-maintenance";
+import {
+  ORDER_STATUS_LABEL, PRIORITY_LABEL, bulkOrderTargets, type MaintenanceOrderSummary, type MaintenanceSetup, type MaintenanceWriteAction,
+} from "@/lib/maintenance";
+import { tr } from "@/i18n";
+import { PAGE_SIZE, ListToolbar, useListFilter } from "@/components/maintenance/common/lists";
+import { ReasonDialog, DirectOrderDialog } from "@/components/maintenance/orders/OrderDialogs";
+import { OrderPanel } from "@/components/maintenance/orders/OrderPanel";
+
+// ─── Ordres de travail ───
+
+const linkId = (id: string) => `eam-order-link-${id}`;
+const orderId = (o: MaintenanceOrderSummary) => o.id;
+const ORDER_EXPORT_COLUMNS: { key: keyof MaintenanceOrderSummary; header: string }[] = [
+  { key: "number", header: "N°" }, { key: "title", header: tr("maintenance:messages.objet") }, { key: "equipment_code", header: tr("maintenance:messages.equipement") },
+  { key: "status", header: tr("maintenance:messages.statut") }, { key: "priority", header: tr("maintenance:messages.priorite") }, { key: "planned_start", header: tr("maintenance:messages.debut_prevu") },
+  { key: "planned_hours", header: tr("maintenance:messages.heures_prevues") }, { key: "actual_hours", header: tr("maintenance:messages.heures_reelles") }, { key: "parts_value", header: tr("maintenance:messages.pieces_xof") },
+];
+
+export function OrdersTab({ tenantId, setup, selected, onSelect }: {
+  tenantId: string; setup: MaintenanceSetup; selected: string | null; onSelect: (id: string | null) => void;
+}) {
+  const { user } = useAuth();
+  const [filter, filterState] = useListFilter();
+  const list = useMaintenanceOrderList(tenantId, filter);
+  const rows = list.data?.rows ?? [];
+  const table = useTableFeatures({ data: rows, pageSize: PAGE_SIZE });
+  const sel = useSelection(rows, orderId);
+  const { run: runWithReply, busy: creating } = useMaintenanceRun(tenantId);
+  const [direct, setDirect] = useState(false);
+  const bulk = useBulkRun();
+  const [cancelling, setCancelling] = useState(false);
+  const targets = bulkOrderTargets(sel.chosen, user?.id, setup.permissions, setup.settings.release_second_person);
+  const versionOf = (id: string) => rows.find((o) => o.id === id)?.version;
+  const runBulk = (ids: string[], action: MaintenanceWriteAction, extra: Record<string, unknown>, done: string) =>
+    bulk.mutateAsync({ ids, done, invalidate: ["maintenance"],
+      run: async (id) => { await maintenanceAction(tenantId, action, { id, expected_version: versionOf(id), ...extra }); } })
+      .then(() => sel.clear());
+  const exportRows = (format: ExportFormat) => exportTable(format,
+    sel.chosen.map((o) => ({ ...o, status: ORDER_STATUS_LABEL[o.status], priority: PRIORITY_LABEL[o.priority] })),
+    ORDER_EXPORT_COLUMNS, "ordres-de-travail", tr("maintenance:messages.ordres_de_travail"));
+  // À la fermeture (bouton ou Retour), le focus revient sur l'ordre quitté : le clavier reprend où il en était.
+  const lastOpened = useRef<string | null>(null);
+  useEffect(() => {
+    if (selected) lastOpened.current = selected;
+    else if (lastOpened.current) { document.getElementById(linkId(lastOpened.current))?.focus(); lastOpened.current = null; }
+  }, [selected]);
+  // Sur tablette ou à côté du détail, la liste n'a pas la place des chiffres : ils sont dans l'ordre ouvert.
+  const figures = selected ? "text-right md:hidden" : "md:text-right md:max-xl:hidden";
+  return <div className={selected ? "grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]" : undefined}>
+    {/* Sous 1280 px, l'ordre ouvert remplace la liste : « Fermer » ou Retour y ramène, filtres et page conservés. */}
+    <Card className={selected ? "max-xl:hidden" : undefined}>
+      <CardHeader className="flex flex-row items-center justify-between gap-2">
+        <CardTitle>{tr("maintenance:transactions.ordres_de_travail")}</CardTitle>
+        <Button size="sm" variant="outline" data-testid="eam-direct-order"
+          disabled={setup.permissions["maintenance.plan"] !== true || setup.equipment.length === 0}
+          onClick={() => setDirect(true)}>{tr("maintenance:audit.direct_order")}</Button>
+      </CardHeader>
+      <CardContent className="overflow-x-auto p-0 pb-4">
+        {list.error && <p role="alert" className="px-6 text-sm text-destructive">{list.error.message}</p>}
+        <div className="px-6"><ListToolbar prefix="eam-orders" state={filterState} shown={rows.length} total={list.data?.total ?? 0}
+          statuses={[{ value: "draft,released,in_progress", label: tr("maintenance:ui.open_group_orders") }, { value: "draft,released", label: tr("maintenance:ui.todo_orders") },
+            ...Object.entries(ORDER_STATUS_LABEL).map(([value, label]) => ({ value, label }))]} /></div>
+        <BulkBar count={sel.chosen.length} onClear={sel.clear} testId="eam-orders-bulk">
+          <BulkButton count={targets.release.length} label={tr("maintenance:transactions.liberer")} disabled={bulk.isPending}
+            onClick={() => runBulk(targets.release, "release_order", {}, tr("maintenance:messages.ordre_s_libere_s"))} />
+          <BulkButton count={targets.cancel.length} label={tr("maintenance:transactions.annuler")} danger disabled={bulk.isPending} onClick={() => setCancelling(true)} />
+          <ExportMenu size="sm" variant="outline" className="h-7 text-xs" onPick={exportRows}>{tr("maintenance:transactions.exporter")}</ExportMenu>
+        </BulkBar>
+        <Table aria-label={tr("maintenance:transactions.ordres_de_travail")} mobileColumns={[
+          { label: "", kind: "selection" }, { label: tr("maintenance:transactions.n"), kind: "primary" },
+          { label: tr("maintenance:transactions.equipement") }, { label: tr("maintenance:transactions.statut") },
+          { label: tr("maintenance:transactions.heures") }, { label: tr("maintenance:transactions.pieces") }]}>
+          <TableHeader><TableRow>
+            <SelectAllHead sel={sel} pageIds={table.pagedData.map(orderId)} label={tr("maintenance:transactions.selectionner_tous_les_ordres")} />
+            <TableHead>{tr("maintenance:transactions.n")}</TableHead><TableHead>{tr("maintenance:transactions.equipement")}</TableHead><TableHead>{tr("maintenance:transactions.statut")}</TableHead>
+            <TableHead className={figures}>{tr("maintenance:transactions.heures")}</TableHead><TableHead className={figures}>{tr("maintenance:transactions.pieces")}</TableHead>
+          </TableRow></TableHeader>
+          <TableBody>
+            {table.pagedData.map((o) => <TableRow key={o.id} data-state={o.id === selected ? "selected" : undefined}
+              className="cursor-pointer" onClick={() => onSelect(o.id)}>
+              <SelectCell sel={sel} id={o.id} label={tr("maintenance:tpl.select_order", { number: o.number })} />
+              <TableCell className="font-mono text-xs"><Link id={linkId(o.id)} to={{ search: `?tab=orders&order=${o.id}` }} onClick={(e) => e.stopPropagation()}
+                aria-current={o.id === selected ? "true" : undefined}
+                className="block rounded-sm underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-md:min-h-11">
+                {o.number}{" "}<span className="block font-sans text-muted-foreground">{o.title}</span></Link></TableCell>
+              <TableCell>{o.equipment_code}</TableCell>
+              <TableCell><MaintenanceStatus status={o.status} label={ORDER_STATUS_LABEL[o.status]} /></TableCell>
+              <TableCell className={figures}>{formatHours(o.actual_hours)}</TableCell>
+              <TableCell className={figures}>{formatMoney(o.parts_value)}</TableCell>
+            </TableRow>)}
+            {list.data?.rows.length === 0 && <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground">
+              {tr("maintenance:transactions.aucun_ordre_creez_en_un_depuis_une_notification")}</TableCell></TableRow>}
+          </TableBody>
+        </Table>
+        <PaginationBar page={table.page} totalPages={table.totalPages} totalItems={table.totalItems} pageSize={PAGE_SIZE}
+          onPageChange={table.setPage} />
+      </CardContent>
+    </Card>
+    {selected && <OrderPanel tenantId={tenantId} setup={setup} id={selected} onClose={() => onSelect(null)} />}
+    {direct && <DirectOrderDialog setup={setup} busy={creating} onClose={() => setDirect(false)} onSubmit={async (data) => {
+      const reply = await runWithReply("create_direct_order", data, tr("maintenance:audit.direct_order_done")) as { order?: { id?: string } } | null;
+      if (reply) { setDirect(false); onSelect(reply.order?.id ?? null); }
+    }} />}
+    {cancelling && <ReasonDialog title={tr("maintenance:tpl.cancel_n", { n: targets.cancel.length })} busy={bulk.isPending} onClose={() => setCancelling(false)}
+      onSubmit={(reason) => runBulk(targets.cancel, "cancel_order", { reason }, tr("maintenance:messages.ordre_s_annule_s")).then(() => setCancelling(false))} />}
+  </div>;
+}

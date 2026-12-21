@@ -38,13 +38,20 @@ export type DowntimePilotSnapshot = {
   matching_events: number; limit: number; offset: number; provisional: true;
 };
 
-export async function downtimePilotRequest<T>(tenant: string, action: string, data: Record<string, unknown> = {}): Promise<T> {
+export const downtimePilotRequest = <T>(tenant: string, action: string, data: Record<string, unknown> = {}) =>
+  downtimeRequest<T>("pilot", tenant, action, data);
+
+/** Lignes, points d'arrêt, motifs, quarts et règles (V432). */
+export const downtimeMasterRequest = <T>(tenant: string, action: string, data: Record<string, unknown> = {}) =>
+  downtimeRequest<T>("master", tenant, action, data);
+
+async function downtimeRequest<T>(area: "pilot" | "master", tenant: string, action: string, data: Record<string, unknown>): Promise<T> {
   const payload = { ...data, expected_tenant: tenant };
   let result: T;
   if (isApiEnabled()) {
-    result = await apiPost<T>(`/api/v1/downtime/pilot/${action}`, payload);
+    result = await apiPost<T>(`/api/v1/downtime/${area}/${action}`, payload);
   } else {
-    const response = await (supabase as SupabaseClient).rpc("downtime_pilot", { _action: action, _data: payload }).retry(false);
+    const response = await (supabase as SupabaseClient).rpc(`downtime_${area}`, { _action: action, _data: payload }).retry(false);
     if (response.error) throw new DowntimeRequestError(response.error.message, response.error.code);
     result = response.data as T;
   }
