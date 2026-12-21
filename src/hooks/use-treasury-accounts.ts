@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useTenantId, fetchTenantId } from "@/hooks/use-tenant";
-import type { TreasuryAccount, TreasuryKind } from "@/lib/treasury-accounts";
+import type { TreasuryAccount, TreasuryKind, TreasuryPrefixes } from "@/lib/treasury-accounts";
 import { apiGet, apiPatch, apiPost, apiPut, isApiEnabled } from "@/api/client";
 
 /*
@@ -68,6 +68,18 @@ const rpc = async (name: string, args: Record<string, unknown>) => {
 function useRpc<V>(fn: (v: V) => Promise<unknown>, ok: string) {
   const qc = useQueryClient();
   return useMutation({ mutationFn: fn, onSuccess: () => { invalidate(qc); toast.success(ok); }, onError: (e: Error) => toast.error(e.message) });
+}
+
+/** Comptes attendus par type de compte de trésorerie, selon le référentiel comptable de la société (V424). */
+export function useTreasuryPrefixes() {
+  const { data: tenantId } = useTenantId();
+  return useQuery({
+    queryKey: ["treasury-account-prefixes", tenantId],
+    enabled: !!tenantId,
+    retry: false,
+    queryFn: async () => Object.fromEntries((((await rpc("treasury_account_prefixes", {})) ?? []) as { account_type: TreasuryKind; prefixes: string[] | null }[])
+      .map((r) => [r.account_type, r.prefixes])) as TreasuryPrefixes,
+  });
 }
 
 /** Solde du grand livre à la date d'ouverture (V423), proposé à la création d'un compte de trésorerie. */

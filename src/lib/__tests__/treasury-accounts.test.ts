@@ -19,9 +19,13 @@ describe("comptes de trésorerie", () => {
   });
 
   it("contrôle la classe du compte comptable selon le type", () => {
-    expect(validateTreasuryAccount({ name: "BOA", account_type: "bank", gl_code: "5211", currency: "XOF" })).toBeNull();
-    expect(validateTreasuryAccount({ name: "Caisse", account_type: "cash", gl_code: "5211", currency: "XOF" })).toContain("57x");
-    expect(validateTreasuryAccount({ name: "Wave", account_type: "mobile_money", gl_code: "552", currency: "XOF" })).toBeNull();
+    expect(validateTreasuryAccount({ name: "BOA", account_type: "bank", gl_code: "5211", currency: "XOF" }, ["52", "53", "57"])).toBeNull();
+    expect(validateTreasuryAccount({ name: "Caisse", account_type: "cash", gl_code: "5211", currency: "XOF" }, ["57"])).toContain("57x");
+    // Plan comptable français : 512 en banque, 530 en caisse.
+    expect(validateTreasuryAccount({ name: "BNP", account_type: "bank", gl_code: "512", currency: "EUR" }, ["51", "53"])).toBeNull();
+    expect(validateTreasuryAccount({ name: "Caisse", account_type: "cash", gl_code: "530", currency: "EUR" }, ["53"])).toBeNull();
+    expect(validateTreasuryAccount({ name: "Libre", account_type: "bank", gl_code: "999", currency: "EUR" }, null)).toBeNull();
+    expect(validateTreasuryAccount({ name: "Wave", account_type: "mobile_money", gl_code: "552", currency: "XOF" }, ["55"])).toBeNull();
     expect(validateTreasuryAccount({ name: "BOA", account_type: "bank", gl_code: null, currency: "XOF" })).toContain("Compte comptable requis");
     expect(validateTreasuryAccount({ name: "BOA", account_type: "bank", gl_code: "521", currency: "xof" })).toContain("Devise");
   });

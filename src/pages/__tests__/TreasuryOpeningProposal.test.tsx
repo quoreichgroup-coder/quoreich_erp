@@ -14,6 +14,7 @@ vi.mock("@/hooks/use-treasury-accounts", () => ({
   useSetDefaultTreasuryAccount: () => ({ mutate: vi.fn() }),
   useSaveTreasuryAccount: () => ({ mutate, isPending: false }),
   useOpeningProposal: (_gl: string, _d: string, enabled: boolean) => ({ data: enabled ? -136800 : undefined, isLoading: false }),
+  useTreasuryPrefixes: () => ({ data: { bank: ["52"], cash: ["57"], mobile_money: ["55"] }, isError: false }),
   setTreasuryAccountActive: vi.fn(),
 }));
 
