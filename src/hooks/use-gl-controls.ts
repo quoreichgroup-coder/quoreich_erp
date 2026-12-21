@@ -112,9 +112,9 @@ export function useGlControlSettings() {
 
 function useInvalidateControls() {
   const qc = useQueryClient();
-  return () => {
-    for (const k of ["gl-findings", "gl-integrity", "gl-reconciliation", "gl-control-settings"]) qc.invalidateQueries({ queryKey: [k] });
-  };
+  // Rend la promesse : la mutation (et la fenêtre qui se ferme à son succès) attend la liste à jour. Sans cela, sur une
+  // connexion lente, un clic tombait sur une anomalie déjà examinée et l'enregistrement était refusé (doublon).
+  return () => Promise.all(["gl-findings", "gl-integrity", "gl-reconciliation", "gl-control-settings"].map((k) => qc.invalidateQueries({ queryKey: [k] })));
 }
 
 export function useSaveGlControlSettings() {
@@ -141,7 +141,7 @@ export function useReviewFinding() {
         : await db.from("gl_control_reviews").insert({ tenant_id, check_code: check, entry_id: entryId, comment });
       if (error) throw new Error(/row-level security/i.test(error.message) ? "Droit « accounting.controls » requis pour examiner une anomalie." : error.message);
     },
-    onSuccess: () => { invalidate(); toast.success("Examen enregistré"); },
+    onSuccess: async () => { await invalidate(); toast.success("Examen enregistré"); },
     onError: (e: Error) => toast.error(e.message),
   });
 }

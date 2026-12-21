@@ -601,7 +601,7 @@ test("11. clôture de l'exercice 2025, exercice 2026 et état des à-nouveaux", 
   await p.getByTestId("fiscal-create-year").click();
   await p.locator("[data-testid^=fiscal-open-]").first().click();
   const suivant = p.locator("[data-testid^=fiscal-year-]").filter({ hasText: "2026" }).first();
-  const reponse = p.waitForResponse((r) => r.url().includes("/opening-balances") && r.request().method() === "GET");
+  const reponse = p.waitForResponse((r) => /opening[-_]balances/.test(r.url()) && r.request().method() !== "OPTIONS"); // API sur site, fonction Supabase dans le nuage
   await suivant.locator("[data-testid^=fiscal-opening-]").first().click();
   const anouveaux = (await (await reponse).json()) as { account_code: string; debit: number; credit: number }[];
   await expect(suivant.locator("[data-testid^=fiscal-opening-print-]").first()).toBeVisible();
