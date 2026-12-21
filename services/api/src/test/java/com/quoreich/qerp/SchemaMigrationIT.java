@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "420";
+  private static final String DERNIERE_MIGRATION = "431";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -183,6 +183,8 @@ class SchemaMigrationIT {
           "bin_transfers", "item_bin_stock", "item_fixed_bins", "stock_movement_bins", "warehouse_bins",
           // V341 — structures de codification des postes techniques.
           "code_structures",
+          // V430–V431 — Downtime : lots d'import et registre pilote.
+          "downtime_import_batches", "downtime_import_rows", "downtime_pilot_points", "downtime_pilot_events", "downtime_pilot_event_history",
           // V340 — registre transverse des numérotations, pièces de stock numérotées.
           "numbering_document_types",
           // V362 — reprise des soldes d'ouverture du grand livre.
@@ -901,6 +903,8 @@ class SchemaMigrationIT {
           "cancel_vat_return", "vat_return_recheck",
           // V369 — concordance des reprises fournisseurs.
           "gl_import_date", "prepare_gl_entry_import", "gl_entry_import_claim", "gl_entry_import_finish", "validate_gl_entry_import", "cancel_gl_entry_import",
+          // V430–V431 — Downtime.
+          "downtime_import", "downtime_pilot",
           "set_gl_opening_settings", "gl_opening_ap_concordance_for", "gl_opening_ap_concordance", "gl_opening_reference", "reverse_gl_opening_import",
           // V393 — reprise des dettes à la date de la reprise des soldes du grand livre.
           "guard_ap_opening_batch_gl_date");
@@ -1679,7 +1683,8 @@ class SchemaMigrationIT {
         """)), "politiques RLS"); // V404 : eam_access_read, famille générée sur eam_*, couverture vérifiée par MaintenanceAuditProfondIT
 
     // La colonne d'identité de V28 (erp_authorization_audit.seq) n'apparaît pas ici :
-    // information_schema.sequences ne liste pas les séquences internes des colonnes d'identité.
+    // information_schema.sequences ne liste pas les séquences internes des colonnes d'identité,
+    // ni celles interdites au rôle de l'API (downtime_pilot_event_number_seq, V431).
     memeEnsemble(MANIFESTE.colonne("sequences", 0), new LinkedHashSet<>(noms("""
         SELECT sequence_name FROM information_schema.sequences WHERE sequence_schema = 'public'
         """)), "séquences");
