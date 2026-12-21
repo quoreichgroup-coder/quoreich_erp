@@ -103,3 +103,27 @@ d'installation Sage 300 2024.
 - **D2** : rôles et affectations suivent la société. Les comptes de connexion (empreintes) sont dans
   un fichier **séparé**, écrit et chargé seulement sur demande (`COMPTES`).
 - **D3** : scripts d'abord ; l'écran Administration → Sauvegardes, avec un droit dédié, ensuite.
+
+## 7. Écran et service (V413, 21/12/2026)
+
+L'application **ne sauvegarde rien elle-même** : elle dépose une demande, un service séparé l'exécute.
+Donner à l'API l'accès propriétaire à la base ou le socket Docker supprimerait l'isolation des sociétés.
+
+| Partie | Rôle |
+|---|---|
+| Administration → Sauvegardes (`/admin/backups`) | demande, approbation, archives et résultats de la société |
+| Droits `backups.run`, `backups.load` | administrateur par défaut, attribuables à un rôle sur mesure |
+| Journal `qerp_jobs.backup_*` | fermé aux rôles applicatifs ; lu et écrit par cinq fonctions (refus `QG061`) |
+| `scripts/sauvegarde/service.sh` | exécute la file, enregistre l'archive et son empreinte, écrit le résultat |
+
+Règles, toutes imposées par la base ou le service :
+
+- une seule demande en cours par société, motif obligatoire ;
+- un rechargement demande le nom exact de la société et l'approbation d'une **autre personne** ;
+- une archive modifiée depuis sa création est refusée ; une société ne voit que ses archives ;
+- avant un rechargement, le service simule, puis sauvegarde la base entière ;
+- le journal n'est pas dans les données de la société : un rechargement ne l'efface pas ;
+- un service arrêté en pleine exécution ne rejoue rien : la demande passe en échec, une personne vérifie.
+
+Limite : les utilisateurs ne sont pas déconnectés pendant un rechargement. L'écran demande de les prévenir.
+Dans le nuage, il n'y a pas de service : l'écran l'indique et les boutons restent bloqués.
