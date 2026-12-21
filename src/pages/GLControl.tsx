@@ -7,7 +7,7 @@ import { PageShell } from "@/components/PageShell";
 import { Breadcrumb } from "@/components/Breadcrumb";
 import { GuidanceBanner } from "@/components/GuidanceBanner";
 import { StatusBadge } from "@/components/StatusBadge";
-import { statusLabel } from "@/lib/gl-labels";
+import { checkLabel, statusLabel } from "@/lib/gl-labels";
 import { ExportButtons } from "@/components/ExportButtons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -24,7 +24,7 @@ import { formatDateTime, formatNumber } from "@/lib/locale-format";
 import { useTranslation } from "react-i18next";
 import { lazyValue } from "@/i18n/lazy-value";
 import {
-  CHECK_LABELS, useGlAuditTrail, useGlFindings, useGlIntegrity, useGlReconciliation, useReviewFinding, type GlFinding,
+  useGlAuditTrail, useGlFindings, useGlIntegrity, useGlReconciliation, useReviewFinding, type GlFinding,
 } from "@/hooks/use-gl-controls";
 
 /*
@@ -68,7 +68,7 @@ function ReviewDialog({ finding, onClose }: { finding: GlFinding; onClose: () =>
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
       <DialogContent className="max-w-md">
-        <DialogHeader><DialogTitle className="text-sm">{tr("gl:control.examiner")} {CHECK_LABELS[finding.check_code] ?? finding.check_code} — {finding.piece_number}</DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle className="text-sm">{tr("gl:control.examiner")} {checkLabel(finding.check_code)} — {finding.piece_number}</DialogTitle></DialogHeader>
         <p className="text-xs text-muted-foreground">{finding.detail}</p>
         <label htmlFor="review-comment" className="block text-xs font-medium">{tr("gl:control.justification_obligatoire")}</label>
         <Textarea id="review-comment" value={comment} onChange={(e) => setComment(e.target.value)} maxLength={1000} />
@@ -95,7 +95,7 @@ function Anomalies({ canReview }: { canReview: boolean }) {
         <Periode from={from} to={to} onFrom={setFrom} onTo={setTo} />
         <label className="flex min-h-11 items-center gap-2 text-xs"><input type="checkbox" checked={showReviewed} onChange={(e) => setShowReviewed(e.target.checked)} /> {tr("gl:control.afficher_les_anomalies_examinees")}</label>
         <div className="ml-auto">
-          <ExportButtons label={tr("gl:control.exporter_les_anomalies")} rows={rows.map((f) => ({ controle: CHECK_LABELS[f.check_code] ?? f.check_code, gravite: SEVERITY[f.severity]?.[1] ?? f.severity,
+          <ExportButtons label={tr("gl:control.exporter_les_anomalies")} rows={rows.map((f) => ({ controle: checkLabel(f.check_code), gravite: SEVERITY[f.severity]?.[1] ?? f.severity,
             piece: f.piece_number ?? "", date: f.entry_date, montant: f.amount, detail: f.detail, examen: f.reviewed ? f.review_comment ?? tr("gl:control.examinee_2") : "" }))}
             columns={[{ key: "controle", header: tr("gl:control.controle") }, { key: "gravite", header: tr("gl:control.gravite") }, { key: "piece", header: tr("gl:control.piece") }, { key: "date", header: tr("gl:control.date") },
               { key: "montant", header: tr("gl:control.montant") }, { key: "detail", header: tr("gl:control.detail") }, { key: "examen", header: tr("gl:control.examen") }]} filename={`anomalies-grand-livre-${to}`} />
@@ -114,7 +114,7 @@ function Anomalies({ canReview }: { canReview: boolean }) {
                 {rows.length === 0 && <tr><td colSpan={7} className="p-6 text-center text-muted-foreground">{tr("gl:control.aucune_anomalie_sur_la_periode")}</td></tr>}
                 {rows.map((f) => (
                   <tr key={`${f.check_code}-${f.entry_id}`} data-testid="gl-finding" className="border-b border-border/50">
-                    <td className="px-3 py-2">{CHECK_LABELS[f.check_code] ?? f.check_code}</td>
+                    <td className="px-3 py-2">{checkLabel(f.check_code)}</td>
                     <td><StatusBadge status={SEVERITY[f.severity]?.[0] ?? "info"} label={SEVERITY[f.severity]?.[1] ?? f.severity} /></td>
                     <td className="font-mono">{f.piece_number}</td><td className="tabular-nums">{f.entry_date}</td>
                     <td className="text-right tabular-nums">{fmt(f.amount)}</td><td className="pl-3 max-w-[28rem]">{f.detail}</td>

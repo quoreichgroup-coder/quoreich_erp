@@ -154,6 +154,7 @@ Quand la PR #75 (Achats) sera fusionnée, l'écran de reprise des dettes propose
   - compte inactif, de regroupement ou réservé aux écritures automatiques ;
   - section analytique obligatoire manquante.
 - **Si l'approbation est activée**, l'écriture passe « à approuver ». Une autre personne ayant `accounting.approve_entry` l'approuve, ce qui la comptabilise, ou la rejette avec un motif. Une écriture rejetée redevient un brouillon modifiable.
+- **Pour décider plusieurs écritures**, ouvrez Grand livre → Transactions → « À approuver ». Cochez les écritures, puis choisissez « Approuver et comptabiliser » ou « Rejeter » avec un motif. Vos propres écritures n'ont pas de case à cocher.
 
 ### Écritures des modules
 

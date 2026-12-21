@@ -663,7 +663,27 @@
     "rejeter": "Rejeter",
     "rejeter_l_ecriture": "Rejeter l'écriture",
     "motif_du_rejet": "Motif du rejet",
-    "annuler": "Annuler"
+    "annuler": "Annuler",
+    "approbation_desactivee": "L'approbation des écritures manuelles est désactivée : elles se comptabilisent sans seconde personne.",
+    "ouvrir_les_parametres": "L'activer dans les paramètres",
+    "etat": "État",
+    "en_attente": "En attente",
+    "rejetees": "Rejetées",
+    "ecriture_s_approuvee_s": "écriture(s) approuvée(s) et comptabilisée(s)",
+    "ecriture_s_rejetee_s": "écriture(s) rejetée(s)",
+    "ecritures_a_approuver": "Écritures à approuver",
+    "tout_selectionner": "Sélectionner toutes les écritures à approuver",
+    "selectionner": "Sélectionner l'écriture {{n}}",
+    "ecriture": "Écriture",
+    "date": "Date",
+    "libelle": "Libellé",
+    "montant": "Montant",
+    "aucune_ecriture": "Aucune écriture dans cet état.",
+    "lignes": "Lignes de l'écriture",
+    "compte": "Compte",
+    "debit": "Débit",
+    "credit": "Crédit",
+    "soumise_par": "Soumise par"
   },
   "drilldown": {
     "montant_de_la_rubrique": ". Montant de la rubrique :",
@@ -1027,7 +1047,6 @@
     "statut": "Statut",
     "lot": "Lot",
     "aucune_ecriture_pour_ces_criteres": "Aucune écriture pour ces critères.",
-    "ecritures_recurrentes_non_disponibles_a_ce_jour": "Écritures récurrentes : non disponibles à ce jour (aucun modèle n'est géré par la base).",
     "livres_auxiliaires": "Livres auxiliaires",
     "ecritures_manuelles": "Écritures manuelles",
     "contre_passations": "Contre-passations",
@@ -1058,7 +1077,8 @@
     "toutes": "Toutes",
     "jl": "Jl",
     "selectionner_v0": "Sélectionner {{v0}}",
-    "import_d_ecritures": "Import d'écritures"
+    "import_d_ecritures": "Import d'écritures",
+    "a_approuver": "À approuver"
   },
   "journal_entries": {
     "nouvelle_ecriture": "Nouvelle écriture",
