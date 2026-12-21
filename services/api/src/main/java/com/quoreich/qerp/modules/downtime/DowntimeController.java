@@ -35,4 +35,14 @@ public class DowntimeController {
     }
     return sql.call("downtime_pilot", Map.of("_action", action, "_data", body));
   }
+
+  @PostMapping("/master/{action}")
+  @Operation(operationId = "downtimeMaster", summary = "Lignes, points d'arrêt, motifs, quarts et règles Downtime")
+  public JsonNode master(@PathVariable String action, @RequestBody ExactJsonPayload body) {
+    if (!java.util.Set.of("snapshot", "search_equipment", "propose_reasons", "save_line", "save_point", "save_reason", "save_shift", "save_settings")
+        .contains(action)) {
+      throw new ApiRefusal(404, "Action Downtime inconnue");
+    }
+    return sql.call("downtime_master", Map.of("_action", action, "_data", body));
+  }
 }
