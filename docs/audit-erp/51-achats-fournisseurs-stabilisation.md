@@ -31,14 +31,14 @@ Références :
 | Retard de paiement invisible (filtre « En retard » vide) | **Fermé par la PR #68** | V390, `EcheanceFournisseurIT` |
 | GAP-008 Délégation d'approbation | Ouvert | Aucune occurrence « delegat » dans les migrations |
 | GAP-009 Droits de consultation `ap.view` / `procurement.view` | Ouvert | Absents du catalogue. `InventoryControl.tsx:44` teste `procurement.view`, qui n'existe pas : le bouton n'apparaît jamais |
-| GAP-013 Listes lues en une seule page sur le nuage | Partiel | Les factures sont paginées (`use-ap-data.ts:191`). Fournisseurs (`:78`), demandes, commandes et réceptions (`use-procurement-data.ts:33,81,136`) ne le sont pas, et Supabase coupe à 1 000 lignes |
+| GAP-013 Listes lues en une seule page sur le nuage | Corrigé (21/12/2026 : fournisseurs, demandes, commandes et réceptions lus page par page, `src/lib/all-pages.ts`) | Les factures sont paginées (`use-ap-data.ts:191`). Fournisseurs (`:78`), demandes, commandes et réceptions (`use-procurement-data.ts:33,81,136`) ne le sont pas, et Supabase coupe à 1 000 lignes |
 | GAP-015 Piste d'audit AP vide | Corrigé (20/12/2026 : filtre `GLB-AP%`, ordre `seq`, écran et API) | Filtre `ilike("batch_id", "AP%")` (`use-ap-data.ts:448`) ; les lots s'appellent `GLB-AP-…` |
 | GAP-016 Réglages sans effet (escompte, mode de paiement par défaut…) | Ouvert, décision D2 attendue | `APSettings.tsx:93,115` |
 | GAP-019 Performance fournisseurs : délai compté jusqu'à aujourd'hui | **Corrigé (V392)** | `ap_invoices.paid_on` = date du règlement qui solde (date de compensation SAP), tenue par la base ; `src/lib/ap-supplier-performance.ts` juge le retard sur l'échéance enregistrée (V390) ; `DateReglementFournisseurIT` |
 | GAP-020 Prévision des paiements : semaine sans année | Corrigé (20/12/2026 : semaine repérée par son lundi et son année, `weeklyPaymentForecast`) | `APReporting.tsx:95` : « S2 déc. » regroupe décembre 2026 et décembre 2027 |
 | A9 Onglet « Analyse par poste » vide | Corrigé (20/12/2026 : hors taxes par compte de charge des lignes V72, période, export ; route `GET /ap/invoice-lines`) | `APReporting.tsx:259` renvoie à un réglage « Imputation GL » qui n'existe pas |
-| GAP-021 Numéro de facture prérempli « BILL-… » | Ouvert | `APTransactions.tsx:216` |
-| GAP-022 Ordre des lignes d'une demande de prix | Ouvert | `V139:195` `ORDER BY rl.id` |
+| GAP-021 Numéro de facture prérempli « BILL-… » | Corrigé (21/12/2026, V414 : champ vide, numéro obligatoire à l'écran et en base) | `APTransactions.tsx:216` |
+| GAP-022 Ordre des lignes d'une demande de prix | Corrigé (21/12/2026, V414 : `line_seq` garde l'ordre de saisie ; demande, commande, demande de prix, reprise en facture et impression) | `V139:195` `ORDER BY rl.id` |
 | GAP-023 Double contrôle bancaire désactivable | Ouvert, décision attendue | `bank_dual_control` (V57) |
 | GAP-017 Contrats intermodules non écrits | Ouvert | Voir section 3.5 |
 
@@ -51,7 +51,7 @@ Références :
 | S-01 | **Le compte 401 de ROXGOLD ne correspond pas au sous-registre.** Trois règlements du 08/03/2026 (9 400 000) n'ont pas d'écriture : le 401 n'a pas été débité. Les 500 000 restants sont un doublon d'écriture de paiement (déclencheurs en double, avant V16), que `scripts/data/doublons-declencheurs/corriger.psql` contre-passe. | 401 = 14 800 000 ; factures approuvées non soldées = 5 900 000 | **Bloquant** pour le bilan de ce client |
 | S-02 | 97 règlements (clients et fournisseurs) n'ont pas de mouvement de trésorerie. Ils datent d'avant V70 (08/03 au 19/11). Le solde des comptes bancaires les ignore. | Requête `payments` sans `bank_transactions` | Important |
 | S-03 | Le statut `overdue` enregistré n'est posé qu'au paiement : 18 factures échues restent `open` en base. La PR #68 calcule le retard à l'écran, mais tout futur lecteur du statut brut se trompera. | 18 factures | Mineur après la PR #68 |
-| S-04 | Une commande reçue depuis plus de 60 jours n'a toujours pas de facture. Aucune alerte ne signale ce cas. | 1 commande | Mineur (rapport à prévoir) |
+| S-04 | Une commande reçue depuis plus de 60 jours n'a toujours pas de facture. Aucune alerte ne signale ce cas. | 1 commande | **Corrigé (V415)** : Contrôle → « Reçu non facturé », seuil « réception → facture » de la société ; les délais du circuit s'affichaient 3 600 fois trop grands (secondes ÷ 24), corrigés |
 | S-05 | Aucune facture approuvée sans écriture : V37 et le rattrapage ont tenu. | 0 | Conforme |
 
 S-01 et S-02 corrigent des données historiques. Il faut un script de rattrapage en simulation, puis votre accord ou celui du comptable avant de l'appliquer. Même procédé que `scripts/data/rattrapage-ecritures-ap/`.
@@ -64,7 +64,7 @@ S-01 et S-02 corrigent des données historiques. Il faut un script de rattrapage
 - Aucune fonction SECURITY DEFINER exposée sans contrôle de droit ou de société.
 - Deux politiques permissives ne vérifient que la société :
   - `payments` « Tenant isolation » (FOR ALL) est couverte par `trg_guard_payment`, `trg_guard_ap_payment` et `trg_guard_supplier_bank_payment` (V42, V56). **Conforme.**
-  - `procurement_role_audit_insert` permet à tout membre d'écrire une ligne d'audit à son propre nom. Elle ne peut pas usurper un autre utilisateur. **Mineur** : la politique doit passer à `false` et l'écriture se faire par `assign_procurement_role`, qui est la seule fonction à écrire dans cette table.
+  - `procurement_role_audit_insert` permet à tout membre d'écrire une ligne d'audit à son propre nom. Elle ne peut pas usurper un autre utilisateur. **Corrigé (V414)** : politique retirée, écriture par `assign_procurement_role`, qui est la seule fonction à écrire dans cette table.
 - Non couvert ici : revue Java de la PR #67 (Stocks), qui modifie `ProcurementController` et `ProcurementDocuments`.
 
 ### 3.3 UI / UX

@@ -97,8 +97,6 @@ class DemandesDePrixIT {
         + " {\"line_id\": \"" + l2 + "\", \"unit_price\": 95000, \"lead_time_days\": 3}]'::jsonb)::text");
     asUser("SELECT record_rfq_quote('" + rfq + "', '" + F2 + "', '[{\"line_id\": \"" + l1 + "\", \"unit_price\": 580, \"lead_time_days\": 30},"
         + " {\"line_id\": \"" + l2 + "\", \"unit_price\": 150, \"lead_time_days\": 30}]'::jsonb, 'EUR', NULL, 60, 'CIF')::text");
-    // Lignes désignées par leur identifiant, pas par leur numéro : create_rfq numérote dans un ordre non garanti
-    // (requisition_lines n'a pas de position ; défaut suivi au backlog). Le test porte sur le classement des prix.
     assertThat(asUser("SELECT string_agg(supplier_name || ':' || price_rank, ' ' ORDER BY price_rank) FROM rfq_comparison WHERE rfq_line_id = '" + l1 + "'"))
         .as("ordinateur : 580 EUR = 380 455 XOF, moins-disant").isEqualTo("Fournisseur européen:1 Fournisseur local:2");
     assertThat(asUser("SELECT string_agg(supplier_name || ':' || price_rank, ' ' ORDER BY price_rank) FROM rfq_comparison WHERE rfq_line_id = '" + l2 + "'"))
@@ -126,5 +124,25 @@ class DemandesDePrixIT {
     assertThatThrownBy(() -> asUser("SELECT rfq_cancel('" + libre + "', ' ')::text")).hasMessageContaining("motif");
     asUser("SELECT rfq_cancel('" + libre + "', 'Besoin annulé')::text");
     assertThatThrownBy(() -> asUser("UPDATE rfqs SET status = 'draft' WHERE id = '" + libre + "' RETURNING id::text")).hasMessageContaining("permission denied");
+
+    // V414 : huit lignes saisies par le vrai chemin gardent leur ordre jusqu'à la demande de prix et à la commande.
+    String ordre = "8 7 6 5 4 3 2 1";
+    String lignes = "(SELECT jsonb_agg(jsonb_build_object('description', 'Ligne ' || n, 'quantity', 1, 'estimated_unit_cost', 10) ORDER BY n DESC) FROM generate_series(1, 8) n)";
+    String saisie = "SELECT save_document_draft('PR', NULL, '" + T + "', '{\"description\": \"Ordre\"}'::jsonb, " + lignes + ")->>'id'";
+    String pr1 = asUser(saisie);
+    String pr2 = asUser(saisie);
+    owner("ALTER TABLE purchase_requisitions DISABLE TRIGGER USER; UPDATE purchase_requisitions SET status = 'approved' WHERE id IN ('" + pr1 + "', '" + pr2 + "'); ALTER TABLE purchase_requisitions ENABLE TRIGGER USER");
+    String dp = asUser("SELECT create_rfq('Ordre', '" + pr1 + "', NULL, ARRAY['" + F1 + "']::uuid[])::text");
+    assertThat(texte("SELECT string_agg(replace(description, 'Ligne ', ''), ' ' ORDER BY line_no) FROM rfq_lines WHERE rfq_id = '" + dp + "'")).isEqualTo(ordre);
+    String po = asUser("SELECT convert_pr_to_po('" + pr2 + "', '" + F1 + "')::text");
+    assertThat(texte("SELECT string_agg(replace(description, 'Ligne ', ''), ' ' ORDER BY line_seq) FROM po_lines WHERE po_id = '" + po + "'")).isEqualTo(ordre);
+
+    // V414 : numéro de facture vide refusé ; journal des rôles d'achat fermé à l'écriture directe, mais tenu par la fonction.
+    assertThatThrownBy(() -> asUser("SELECT save_document_draft('AP', NULL, '" + T + "', '{\"supplier_id\": \"" + F1 + "\", \"invoice_number\": \"  \", \"invoice_date\": \"2026-12-01\", \"due_date\": \"2026-12-31\"}'::jsonb,"
+        + " '[{\"description\": \"X\", \"quantity\": 1, \"unit_price\": 10}]'::jsonb)->>'id'")).hasMessageContaining("ap_invoices_number_not_blank");
+    assertThatThrownBy(() -> asUser("INSERT INTO procurement_role_audit (tenant_id, target_user_id, role, action, performed_by) VALUES ('" + T + "', '" + U2 + "', 'procurement_l1', 'assign', '" + U2 + "') RETURNING id::text"))
+        .hasMessageContaining("permission denied");
+    asUser("SELECT assign_procurement_role('" + U + "', 'procurement_l2', 'assign', 'Essai')::text");
+    assertThat(texte("SELECT count(*) FROM procurement_role_audit WHERE tenant_id = '" + T + "' AND target_user_id = '" + U + "'")).isEqualTo("1");
   }
 }
