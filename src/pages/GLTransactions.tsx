@@ -25,6 +25,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { DocumentDetail, DocumentPrintButtons, documentFileName } from "@/components/DocumentDetail";
 import { supabase } from "@/integrations/supabase/client";
 import { useTenantId } from "@/hooks/use-tenant";
+import { useMyAccess } from "@/hooks/use-my-access";
 import { isApiEnabled } from "@/api/client";
 import { exportToCSV } from "@/lib/csv-export";
 import { cn } from "@/lib/utils";
@@ -104,6 +105,8 @@ function GLBulkBar({ sel }: { sel: Selection<Entry> }) {
   const currency = useTenantCurrency();
   const { data: settings } = useGlDocumentSettings();
   const docs = sel.chosen;
+  const { data: access } = useMyAccess();
+  const canReverse = !!access?.permissions.includes("accounting.reverse_entry");
   const reversibles = docs.filter((e) => e.source === "manual" && e.status === "posted").map((e) => e.id);
   const debit = docs.reduce((t, e) => t + sum(e, "debit"), 0);
   const credit = docs.reduce((t, e) => t + sum(e, "credit"), 0);
@@ -123,7 +126,7 @@ function GLBulkBar({ sel }: { sel: Selection<Entry> }) {
         footer: [[tr("gl:transactions.total_debit"), fmt(debit)], [tr("gl:transactions.total_credit"), fmt(credit)], [tr("gl:transactions.ecart"), fmt(debit - credit), true]],
         signatures: printSignatures(settings, "entry"),
       })} />
-      <BulkButton count={reversibles.length} label={tr("gl:transactions.contre_passer")} danger disabled={bulk.isPending}
+      {canReverse && <BulkButton count={reversibles.length} label={tr("gl:transactions.contre_passer")} danger disabled={bulk.isPending}
         onClick={async () => {
           const r = (await appPrompt(tr("gl:transactions.motif_de_la_contre_passation_de_length", { length: reversibles.length })));
           if (r && r.trim()) bulk.mutate({ ids: reversibles, done: tr("gl:transactions.ecriture_s_contre_passee_s"),
@@ -131,7 +134,7 @@ function GLBulkBar({ sel }: { sel: Selection<Entry> }) {
             run: async (id) => { if (isApiEnabled()) { await apiPost(`/api/v1/gl/journal-entries/${id}/reverse`, { reverse_date: new Date().toISOString().slice(0, 10), reason: r.trim() }); return; }
               check(await (supabase as any).rpc("reverse_journal_entry", { _entry_id: id, _reverse_date: new Date().toISOString().slice(0, 10), _reason: r.trim() })); } },
             { onSuccess: sel.clear });
-        }} />
+        }} />}
     </BulkBar>
   );
 }

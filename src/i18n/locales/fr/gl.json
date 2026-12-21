@@ -861,7 +861,16 @@
     "livres_non_concordants": "Livres non concordants",
     "periodes_ouvertes": "Périodes ouvertes",
     "comptabilite_et_finance": "Comptabilité et finance",
-    "ouvrir_les_parametres": "Paramètres des contrôles"
+    "ouvrir_les_parametres": "Paramètres des contrôles",
+    "gap_title": "Pièces à l'origine de l'écart de trésorerie",
+    "gap_help": "Pour annuler un mouvement, utilisez Trésorerie → Transactions : la banque et le grand livre sont corrigés ensemble.",
+    "gap_account": "Compte de trésorerie",
+    "gap_date": "Date",
+    "gap_piece": "Pièce",
+    "gap_ledger_only": "Au grand livre seulement",
+    "gap_treasury_only": "En trésorerie seulement",
+    "gap_amount": "Montants différents",
+    "gap_opening": "Solde d'ouverture à reprendre au grand livre"
   },
   "master_data": {
     "inactif": "Inactif",

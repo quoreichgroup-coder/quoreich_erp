@@ -901,6 +901,8 @@ class SchemaMigrationIT {
           "vat_account_sides", "vat_return_documents", "vat_ledger_movements", "vat_return_compute", "vat_require_reader",
           "vat_require_writer", "vat_return_preview", "set_vat_settings", "vat_post_settlement", "freeze_vat_return",
           "cancel_vat_return", "vat_return_recheck",
+          // V421 — annulation et concordance de la trésorerie.
+          "reverse_treasury_movement", "treasury_balance_at", "treasury_reconciliation_gaps",
           // V369 — concordance des reprises fournisseurs.
           "gl_import_date", "prepare_gl_entry_import", "gl_entry_import_claim", "gl_entry_import_finish", "validate_gl_entry_import", "cancel_gl_entry_import",
           // V430–V431 — Downtime.
