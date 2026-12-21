@@ -82,7 +82,7 @@ export function OrderPanel({ tenantId, setup, id, onClose }: { tenantId: string;
         </div>
       </div>
     </CardHeader>
-    <CardContent className="space-y-5 max-md:pb-24">
+    <CardContent className="space-y-5 max-md:pb-36">
       {/* Au téléphone, la barre reste fixée en bas : l'action principale et le menu, qui reprend les deux secondaires. */}
       {(bar.primary || inMenu.length > 0) && <div role="group" aria-label={tr("maintenance:ui.order_actions")} data-testid="eam-order-actions"
         className="flex flex-wrap gap-2 max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:!mb-0 max-md:z-20 max-md:border-t max-md:bg-card max-md:p-3">
@@ -195,7 +195,7 @@ function OrderLines({ o }: { o: MaintenanceOrder }) {
     </Section>}
     <Section title={tr("maintenance:transactions.temps_saisis")}>
       <LinesTable label={tr("maintenance:transactions.temps_saisis")} testId="eam-order-times" empty={tr("maintenance:transactions.aucun_temps_saisi")}
-        columns={[{ label: tr("maintenance:ui.date") }, { label: tr("maintenance:ui.technician"), primary: true }, { label: tr("maintenance:ui.note"), wide: true }, { label: tr("maintenance:ui.hours"), numeric: true }]}
+        columns={[{ label: tr("maintenance:ui.date"), whole: true, wide: true }, { label: tr("maintenance:ui.technician"), primary: true }, { label: tr("maintenance:ui.note"), wide: true }, { label: tr("maintenance:ui.hours"), numeric: true }]}
         rows={o.confirmations.map((c) => ({ key: c.id, cells: [formatDate(c.work_date), c.technician_name,
           [c.is_final && tr("maintenance:ui.final"), c.reversal_of && tr("maintenance:ui.reversal"), c.notes].filter(Boolean).join(" · ") || "—", formatHours(c.hours)] }))}
         total={[null, tr("maintenance:ui.total"), null, formatHours(sum(o.confirmations.map((c) => c.hours)))]} />

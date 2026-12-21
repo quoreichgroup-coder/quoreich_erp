@@ -86,13 +86,13 @@ export function EquipmentSheet({ tenantId, setup, id, onClose }: {
           </div></Section>
           <Section id="eam-sheet-orders" title={tr("maintenance:equipment_sheet.ordres_de_travail")}>
             <LinesTable label={tr("maintenance:equipment_sheet.ordres_de_travail")} empty={tr("maintenance:equipment_sheet.aucun")}
-              columns={[{ label: tr("maintenance:ui.number") }, { label: tr("maintenance:ui.title"), primary: true }, { label: tr("maintenance:ui.status") }, { label: tr("maintenance:ui.actual"), numeric: true }]}
+              columns={[{ label: tr("maintenance:ui.number"), whole: true, wide: true }, { label: tr("maintenance:ui.title"), primary: true }, { label: tr("maintenance:ui.status") }, { label: tr("maintenance:ui.actual"), numeric: true }]}
               rows={d!.orders.map((o) => ({ key: o.id, cells: [<Link className={link} to={`/maintenance/transactions?tab=orders&order=${o.id}`}>{o.number}</Link>, o.title,
                 <MaintenanceStatus status={o.status} label={ORDER_STATUS_LABEL[o.status]} />, o.actual_hours == null ? "—" : formatHours(o.actual_hours)] }))} />
           </Section>
           <Section id="eam-sheet-notifications" title={tr("maintenance:equipment_sheet.notifications")}>
             <LinesTable label={tr("maintenance:equipment_sheet.notifications")} empty={tr("maintenance:equipment_sheet.aucune")}
-              columns={[{ label: tr("maintenance:ui.number") }, { label: tr("maintenance:ui.title"), primary: true }, { label: tr("maintenance:ui.status") }, { label: tr("maintenance:ui.reported") }]}
+              columns={[{ label: tr("maintenance:ui.number"), whole: true, wide: true }, { label: tr("maintenance:ui.title"), primary: true }, { label: tr("maintenance:ui.status") }, { label: tr("maintenance:ui.reported"), whole: true, wide: true }]}
               rows={d!.notifications.map((n) => ({ key: n.id, cells: [<Link className={link} to={`/maintenance/transactions?tab=notifications&search=${encodeURIComponent(n.number)}`}>{n.number}</Link>, n.title,
                 <MaintenanceStatus status={n.status} label={NOTIFICATION_STATUS_LABEL[n.status]} />, formatDate(n.reported_at)] }))} />
           </Section>

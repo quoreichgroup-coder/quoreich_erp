@@ -227,14 +227,18 @@ for (const width of [390, 1440]) test(`ordre à ${width}px : une action principa
   await expect(page.getByRole("dialog")).toBeVisible();
 });
 
-test("ordre au téléphone : les actions restent à portée en bas de l'ordre", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+for (const width of [320, 390]) test(`ordre à ${width}px : les actions restent à portée sans cacher la fin de l'ordre`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 844 });
   await seedMaintenance(page);
   await page.goto(`${T}orders&order=o2`);
   await page.getByRole("heading", { name: "Historique" }).scrollIntoViewIfNeeded();
   await dansLEcran(page, page.getByRole("button", { name: "Saisir les contrôles" }), "action principale après défilement");
   const barre = await cadre(page.getByTestId("eam-order-actions"));
   expect(Math.round(barre.y + barre.height), "rien ne dépasse sous la barre").toBe(844);
+  // En bas de page, la dernière ligne reste au-dessus de la barre, même quand celle-ci passe sur deux lignes.
+  await page.evaluate(() => document.querySelectorAll("main, html").forEach((e) => e.scrollTo(0, e.scrollHeight)));
+  const fin = page.getByText(/Awa Traoré · Temps saisi/);
+  await expect.poll(async () => { const b = await cadre(fin); return b.y + b.height; }).toBeLessThanOrEqual(barre.y);
 });
 
 test("ordre : prévu, réel et reste en tableau, avec leur total et un historique lisible", async ({ page }) => {
