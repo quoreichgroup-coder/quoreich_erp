@@ -28,7 +28,16 @@ test("maintenance : aucune violation WCAG A / AA dans les pages du module", asyn
 
   const violations: string[] = [];
   const details: string[] = [];
-  for (const chemin of PAGES) {
+  // Un ordre ouvert et une fiche équipement réels : tableaux, pastilles de statut et barre d'actions.
+  const ouverts: string[] = [];
+  await page.goto("/maintenance/transactions?tab=orders");
+  await page.getByRole("link", { name: /^OTM-/ }).first().click();
+  await expect(page.getByTestId("eam-order-operations")).toBeVisible();
+  ouverts.push(page.url());
+  await page.locator('main a[href*="equipment="]').first().click();
+  await expect(page.getByTestId("eam-equipment-sheet")).toBeVisible();
+  ouverts.push(page.url());
+  for (const chemin of [...PAGES, ...ouverts]) {
     obs.etape(chemin);
     await page.goto(chemin);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();

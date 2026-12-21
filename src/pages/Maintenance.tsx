@@ -8,6 +8,8 @@ import { formatNumber } from "@/lib/locale-format";
 
 import { tr } from "@/i18n";
 import { useTranslation } from "react-i18next";
+const OPEN_ORDERS = "/maintenance/transactions?tab=orders&status=draft,released,in_progress";
+
 export default function Maintenance() {
   // Charge le catalogue Maintenance (suspend jusqu'au chargement) et rerend la page au changement de langue.
   useTranslation("maintenance");
@@ -33,19 +35,20 @@ function Dashboard({ tenantId, today, permissions }: { tenantId: string; today: 
   const k = kpi.data;
   const na = tr("maintenance:audit.kpi_not_available");
   const pct = (v: number | null | undefined) => (v == null ? na : `${formatNumber(Number(v), { maximumFractionDigits: 1 })} %`);
-  const tiles = reports && k ? [
-    { key: "backlog", label: tr("maintenance:audit.kpi_backlog"), value: String(k.backlog.orders) },
-    { key: "backlog-hours", label: tr("maintenance:audit.kpi_backlog_hours"), value: formatHours(k.backlog.hours) },
+  // Un indicateur ne mène à une liste que si elle montre exactement les mêmes lignes.
+  const tiles: { key: string; label: string; value: string; to?: string }[] = reports && k ? [
+    { key: "backlog", label: tr("maintenance:audit.kpi_backlog"), value: String(k.backlog.orders), to: OPEN_ORDERS },
+    { key: "backlog-hours", label: tr("maintenance:audit.kpi_backlog_hours"), value: formatHours(k.backlog.hours), to: OPEN_ORDERS },
     { key: "overdue", label: tr("maintenance:audit.kpi_overdue"), value: String(k.backlog.overdue) },
-    { key: "new", label: tr("maintenance:audit.kpi_notifications"), value: String(k.open_notifications) },
+    { key: "new", label: tr("maintenance:audit.kpi_notifications"), value: String(k.open_notifications), to: "/maintenance/transactions?tab=notifications&status=new,qualified" },
     { key: "compliance", label: tr("maintenance:audit.kpi_compliance"), value: pct(k.preventive_compliance_pct) },
     { key: "mttr", label: tr("maintenance:audit.kpi_mttr"), value: k.mttr_hours == null ? na : formatHours(k.mttr_hours) },
     { key: "availability", label: tr("maintenance:audit.kpi_availability"), value: pct(k.availability_pct) },
     { key: "failed-plans", label: tr("maintenance:audit.kpi_failed_plans"), value: String(k.failed_plans ?? 0) },
   ] : [
-    { key: "new", label: tr("maintenance:messages.notifications_a_traiter"), value: String(counts.newNotifications) },
-    { key: "open", label: tr("maintenance:messages.ordres_a_executer"), value: String(counts.open) },
-    { key: "progress", label: tr("maintenance:messages.ordres_en_cours"), value: String(counts.inProgress) },
+    { key: "new", label: tr("maintenance:messages.notifications_a_traiter"), value: String(counts.newNotifications), to: "/maintenance/transactions?tab=notifications&status=new" },
+    { key: "open", label: tr("maintenance:messages.ordres_a_executer"), value: String(counts.open), to: "/maintenance/transactions?tab=orders&status=draft,released" },
+    { key: "progress", label: tr("maintenance:messages.ordres_en_cours"), value: String(counts.inProgress), to: "/maintenance/transactions?tab=orders&status=in_progress" },
   ];
   const loading = orders.isPending || (reports && kpi.isPending);
   return <div className="space-y-4">
@@ -53,7 +56,9 @@ function Dashboard({ tenantId, today, permissions }: { tenantId: string; today: 
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
       {tiles.map((t) => <Card key={t.key} data-testid={`kpi-maintenance-${t.key}`}>
         <CardHeader className="pb-1"><CardTitle className="text-sm font-medium text-muted-foreground">{t.label}</CardTitle></CardHeader>
-        <CardContent className="text-2xl font-semibold">{loading ? "…" : t.value}</CardContent>
+        <CardContent className="text-2xl font-semibold">{loading ? "…" : t.to
+          ? <Link to={t.to} aria-label={`${t.label} : ${t.value}`} className="inline-block min-w-11 rounded-sm underline decoration-1 underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-md:min-h-11">{t.value}</Link>
+          : t.value}</CardContent>
       </Card>)}
     </div>
     {!reports && <p className="text-xs text-muted-foreground">{tr("maintenance:audit.kpi_reports_right")}</p>}

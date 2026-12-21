@@ -1,5 +1,5 @@
+import { MaintenanceStatus } from "@/components/maintenance/common/status";
 import { useState } from "react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -68,7 +68,7 @@ export function BaselinesCard({ tenantId, baselines, from, to, canPlan, busy, ru
 function DecisionState({ b }: { b: MaintenanceBaseline }) {
   const status = b.status ?? "approved";
   return <div>
-    <Badge variant={status === "rejected" ? "destructive" : status === "pending" ? "outline" : "secondary"}>{BASELINE_STATUS_LABEL[status]}</Badge>
+    <MaintenanceStatus status={status} label={BASELINE_STATUS_LABEL[status]} />
     {b.decided_by_name && status !== "pending" && <div className="text-xs text-muted-foreground">
       {b.decided_by_name}{b.decided_at ? `, ${formatDate(b.decided_at)}` : ""}</div>}
     {b.decision_comment && <div className="text-xs text-muted-foreground">{tr("maintenance:baselines.motif")} {b.decision_comment}</div>}

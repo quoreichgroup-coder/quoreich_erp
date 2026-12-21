@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { identifiants, RUN, surveiller, verifierSocieteE2E } from "./outils";
-import { chercherEquipement } from "./maintenance-outils";
+import { chercherEquipement, actionOrdre } from "./maintenance-outils";
 
 /*
  * Maintenance V267 / V269 (module « en développement ») : stratégie préventive à deux packages, plan qui la cite (cycles
@@ -103,14 +103,14 @@ test("maintenance : stratégie préventive et section analytique d'un ordre", as
   const ligneOrdre = page.locator("tr").filter({ hasText: objet });
   await expect(ligneOrdre).toContainText(/OTM-\d{4}-\d{4}/);
   await ligneOrdre.click();
-  await page.getByRole("button", { name: "Section analytique" }).click();
+  await actionOrdre(page, "Section analytique");
   d = page.getByRole("dialog");
   await d.getByLabel("Section analytique").selectOption({ label: `${AXE} / ${SECTION} — Atelier central` });
   await d.getByRole("button", { name: "Enregistrer" }).click();
   await expect(d).toBeHidden();
   await expect(toast(page, "Section analytique enregistrée")).toBeVisible();
-  await expect(page.getByText(`section ${SECTION}`)).toBeVisible();
-  await page.getByRole("button", { name: "Section analytique" }).click();
+  await expect(page.getByText(`Section analytique : ${SECTION}`)).toBeVisible();
+  await actionOrdre(page, "Section analytique");
   await expect(page.getByRole("dialog").getByLabel("Section analytique")).toHaveValue(/.+/);
   await page.getByRole("dialog").getByRole("button", { name: "Annuler" }).click();
 

@@ -1,18 +1,25 @@
 import { useEffect, useRef, useState } from "react";
+import { ChevronDown } from "lucide-react";
+import { Link } from "react-router-dom";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { LinesTable, Section } from "@/components/maintenance/common/lines";
+import { MaintenanceStatus } from "@/components/maintenance/common/status";
+import { orderCommandBar, type OrderCommand } from "@/lib/maintenance-order-commands";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { OrderAnalyticsDialog, ServicesDialog } from "@/components/maintenance/MaintenanceServicesBom";
 import { ApplyTaskListDialog, ChecksDialog } from "@/components/maintenance/MaintenanceTaskLists";
 import { useAuth } from "@/contexts/AuthContext";
-import { formatDate, formatHours, formatMoment, formatMoney } from "@/components/maintenance/MaintenanceCommon";
+import { formatDate, formatHours, formatMoment, formatMoney, formatQuantity } from "@/components/maintenance/MaintenanceCommon";
 import { Attachments } from "@/components/Attachments";
 import { DocumentPrintButtons } from "@/components/DocumentDetail";
 import { workOrderDocument } from "@/lib/maintenance-audit";
 import { useMaintenanceOrder } from "@/hooks/use-maintenance";
 import {
-  CONDITION_LABEL, ORDER_STATUS_LABEL, PRIORITY_LABEL, orderActions, returnable, pendingChecks, reversibleConfirmations,
-  type MaintenanceSetup, type MaintenanceWriteAction,
+  CONDITION_LABEL, ORDER_STATUS_LABEL, PRIORITY_LABEL, eventLabel, pendingChecks, returnable,
+  type MaintenanceOrder, type MaintenanceSetup, type MaintenanceWriteAction,
 } from "@/lib/maintenance";
+import { cn } from "@/lib/utils";
 import { tr } from "@/i18n";
 import { useRun } from "@/components/maintenance/common/lists";
 import {
@@ -23,109 +30,88 @@ export function OrderPanel({ tenantId, setup, id, onClose }: { tenantId: string;
   const { user } = useAuth();
   const order = useMaintenanceOrder(tenantId, id);
   const { run, busy } = useRun(tenantId);
-  const [dialog, setDialog] = useState<null | "edit" | "issue" | "return" | "confirm" | "close" | "cancel" | "reverse" | "apply" | "checks" | "services" | "analytics" | "add">(null);
+  const [dialog, setDialog] = useState<OrderCommand | null>(null);
   // L'ordre ouvert prend le focus : au téléphone il remplace la liste, au clavier et au lecteur d'écran il est annoncé.
   const title = useRef<HTMLHeadingElement>(null);
   const shown = order.data?.id;
   useEffect(() => { if (shown) title.current?.focus(); }, [shown]);
+  // Commande choisie dans le menu : lancée une fois le menu fermé, pour que la fenêtre rende ensuite le focus au menu.
+  const more = useRef<HTMLButtonElement>(null);
+  const picked = useRef<OrderCommand | null>(null);
   if (order.isPending) return <Card><CardContent className="pt-6 text-sm text-muted-foreground">{tr("maintenance:transactions.chargement")}</CardContent></Card>;
   if (order.error || !order.data) return <Card><CardContent className="pt-6 text-sm text-destructive">{order.error?.message}</CardContent></Card>;
   const o = order.data;
-  const actions = orderActions(o, user?.id, setup.permissions, setup.settings.release_second_person);
+  const bar = orderCommandBar(o, user?.id, setup.permissions, setup.settings.release_second_person);
   const base = { id: o.id, expected_version: o.version };
-  const residual = (o.extra?.availability ?? []).reduce((sum, a) => sum + Number(a.residual), 0);
   const close = () => setDialog(null);
   const submit = async (action: MaintenanceWriteAction, data: Record<string, unknown>, done: string) => {
     if (await run(action, { ...base, ...data }, done)) close();
   };
 
+  const COMMAND: Record<OrderCommand, string> = {
+    edit: tr("maintenance:transactions.preparer"), release: tr("maintenance:transactions.liberer"), apply: tr("maintenance:transactions.appliquer_une_gamme"),
+    add: tr("maintenance:audit.add_lines"), checks: tr("maintenance:transactions.saisir_les_controles"), services: tr("maintenance:transactions.prestations"),
+    analytics: tr("maintenance:transactions.section_analytique"), issue: tr("maintenance:transactions.sortir_des_pieces"),
+    return: tr("maintenance:transactions.retourner_des_pieces"), confirm: tr("maintenance:transactions.saisir_du_temps"),
+    reverse: tr("maintenance:transactions.contre_passer_un_temps"), close: tr("maintenance:transactions.cloture_technique"),
+    cancel: tr("maintenance:transactions.annuler_l_ordre"), purchase: tr("maintenance:transactions.demander_l_achat"),
+    financial_close: tr("maintenance:transactions.cloture_financiere"),
+  };
+  const start = (c: OrderCommand) => {
+    if (c === "release") void run("release_order", base, tr("maintenance:messages.ordre_libere"));
+    else if (c === "purchase") void run("request_purchase", base, tr("maintenance:messages.demande_d_achat_creee"));
+    else if (c === "financial_close") void run("financial_close", base, tr("maintenance:messages.ordre_cloture_financierement"));
+    else setDialog(c);
+  };
+  const inMenu = [...bar.secondary, ...bar.more];
+  const button = (c: OrderCommand, main = false) => <Button key={c} size="sm" variant={main ? "default" : "outline"} className={main ? undefined : "max-md:hidden"} disabled={busy || Boolean(bar.blocked[c])}
+    aria-describedby={bar.blocked[c] ? `eam-blocked-${c}` : undefined} onClick={() => start(c)}>{COMMAND[c]}</Button>;
+
   return <Card>
-    <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-2">
-      <div className="min-w-0 flex-1 basis-60">
-        <CardTitle ref={title} tabIndex={-1} className="scroll-mt-4 break-words leading-tight outline-none max-md:text-xl">{o.number} — {o.title}</CardTitle>
-        <p className="text-sm text-muted-foreground">{o.equipment_code} {o.equipment_name} · {ORDER_STATUS_LABEL[o.status]} {tr("maintenance:transactions.priorite_2")} {PRIORITY_LABEL[o.priority].toLowerCase()}{o.notification_number ? tr("maintenance:tpl.from_notification", { number: o.notification_number }) : ""}</p>
-      </div>
-      <div className="flex flex-wrap items-center gap-1">
-        <DocumentPrintButtons testId="eam-order-print" build={() => workOrderDocument(o)} />
-        <Button variant="ghost" size="sm" onClick={onClose}>{tr("maintenance:transactions.fermer")}</Button>
+    <CardHeader className="space-y-2">
+      <CardTitle ref={title} tabIndex={-1} className="scroll-mt-4 break-words leading-tight outline-none max-md:text-xl">{o.number} — {o.title}</CardTitle>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+          <MaintenanceStatus status={o.status} label={ORDER_STATUS_LABEL[o.status]} />
+          <Link className="underline underline-offset-4 max-md:inline-flex max-md:min-h-11 max-md:items-center" to={`/maintenance/master-data?tab=equipment&equipment=${o.equipment_id}`}>{o.equipment_code} {o.equipment_name}</Link>
+          <span>{tr("maintenance:ui.priority")} {PRIORITY_LABEL[o.priority].toLowerCase()}{o.notification_number ? tr("maintenance:tpl.from_notification", { number: o.notification_number }) : ""}</span>
+        </p>
+        <div className="flex flex-wrap items-center gap-1">
+          <DocumentPrintButtons testId="eam-order-print" build={() => workOrderDocument(o)} />
+          <Button variant="ghost" size="sm" onClick={onClose}>{tr("maintenance:transactions.fermer")}</Button>
+        </div>
       </div>
     </CardHeader>
-    <CardContent className="space-y-4">
-      <div className="flex flex-wrap gap-2">
-        {actions.edit && <Button size="sm" variant="outline" onClick={() => setDialog("edit")}>{tr("maintenance:transactions.preparer")}</Button>}
-        {o.status === "draft" && <Button size="sm" disabled={busy || !actions.release}
-          title={actions.releaseBlockedBySod ? tr("maintenance:transactions.separation_des_taches_une_autre_personne_doit") : undefined}
-          onClick={() => run("release_order", base, tr("maintenance:messages.ordre_libere"))}>{tr("maintenance:transactions.liberer")}</Button>}
-        {(o.status === "draft" || o.status === "released") && <Button size="sm" variant="outline"
-          disabled={busy || setup.permissions["maintenance.plan"] !== true} onClick={() => setDialog("apply")}>{tr("maintenance:transactions.appliquer_une_gamme")}</Button>}
-        {(o.status === "released" || o.status === "in_progress") && <Button size="sm" variant="outline" data-testid="eam-add-lines"
-          disabled={busy || setup.permissions["maintenance.plan"] !== true} onClick={() => setDialog("add")}>{tr("maintenance:audit.add_lines")}</Button>}
-        {(o.status === "released" || o.status === "in_progress") && o.operations.some((op) => (op.checks ?? []).length > 0) &&
-          <Button size="sm" variant="outline" disabled={busy || setup.permissions["maintenance.execute"] !== true}
-            onClick={() => setDialog("checks")}>{tr("maintenance:transactions.saisir_les_controles")}</Button>}
-        {(o.status === "draft" || o.status === "released" || o.status === "in_progress") && <Button size="sm" variant="outline"
-          disabled={busy || setup.permissions["maintenance.plan"] !== true} onClick={() => setDialog("services")}>{tr("maintenance:transactions.prestations")}</Button>}
-        {["draft", "released", "in_progress", "technically_closed"].includes(o.status) && !o.financially_closed_at &&
-          <Button size="sm" variant="outline" disabled={busy || setup.permissions["maintenance.plan"] !== true}
-            onClick={() => setDialog("analytics")}>{tr("maintenance:transactions.section_analytique")}</Button>}
-        {actions.issue && o.materials.length > 0 && <Button size="sm" variant="outline" onClick={() => setDialog("issue")}>{tr("maintenance:transactions.sortir_des_pieces")}</Button>}
-        {actions.returnParts && o.materials.some((m) => returnable(m) > 0) &&
-          <Button size="sm" variant="outline" onClick={() => setDialog("return")}>{tr("maintenance:transactions.retourner_des_pieces")}</Button>}
-        {actions.confirm && <Button size="sm" variant="outline" onClick={() => setDialog("confirm")}>{tr("maintenance:transactions.saisir_du_temps")}</Button>}
-        {o.status === "in_progress" && reversibleConfirmations(o.confirmations).length > 0 && actions.confirm &&
-          <Button size="sm" variant="ghost" onClick={() => setDialog("reverse")}>{tr("maintenance:transactions.contre_passer_un_temps")}</Button>}
-        {o.status === "in_progress" && <Button size="sm" disabled={!actions.close}
-          title={actions.close ? undefined : tr("maintenance:transactions.une_confirmation_finale_et_le_droit_de_cloture")}
-          onClick={() => setDialog("close")}>{tr("maintenance:transactions.cloture_technique")}</Button>}
-        {actions.cancel && <Button size="sm" variant="ghost" onClick={() => setDialog("cancel")}>{tr("maintenance:transactions.annuler_l_ordre")}</Button>}
-        {(o.status === "draft" || o.status === "released" || o.status === "in_progress") && (residual > 0 || (o.extra?.services ?? []).length > 0) &&
-          <Button size="sm" variant="outline" disabled={busy || setup.permissions["maintenance.plan"] !== true}
-            title={tr("maintenance:transactions.cree_une_demande_d_achat_brouillon_pour_les")}
-            onClick={() => run("request_purchase", base, tr("maintenance:messages.demande_d_achat_creee"))}>{tr("maintenance:transactions.demander_l_achat")}</Button>}
-        {o.status === "technically_closed" && !o.financially_closed_at &&
-          <Button size="sm" variant="outline" disabled={busy || setup.permissions["maintenance.financial_close"] !== true}
-            onClick={() => run("financial_close", base, tr("maintenance:messages.ordre_cloture_financierement"))}>{tr("maintenance:transactions.cloture_financiere")}</Button>}
-      </div>
+    <CardContent className="space-y-5 max-md:pb-24">
+      {/* Au téléphone, la barre reste fixée en bas : l'action principale et le menu, qui reprend les deux secondaires. */}
+      {(bar.primary || inMenu.length > 0) && <div role="group" aria-label={tr("maintenance:ui.order_actions")} data-testid="eam-order-actions"
+        className="flex flex-wrap gap-2 max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:!mb-0 max-md:z-20 max-md:border-t max-md:bg-card max-md:p-3">
+        {bar.primary && button(bar.primary, true)}
+        {bar.secondary.map((c) => button(c))}
+        {inMenu.length > 0 && <DropdownMenu modal={false}>
+          <DropdownMenuTrigger asChild><Button ref={more} size="sm" variant="outline" className={bar.more.length === 0 ? "md:hidden" : undefined}>{tr("maintenance:ui.more_actions")}<ChevronDown aria-hidden="true" className="ml-1 size-4" /></Button></DropdownMenuTrigger>
+          <DropdownMenuContent align="end" onCloseAutoFocus={(e) => {
+            e.preventDefault(); more.current?.focus();
+            const c = picked.current; picked.current = null;
+            if (c) start(c);
+          }}>
+            {inMenu.map((c) => <DropdownMenuItem key={c} className={cn("max-md:min-h-11", bar.secondary.includes(c) && "md:hidden")} disabled={busy || Boolean(bar.blocked[c])}
+              data-testid={c === "add" ? "eam-add-lines" : undefined} onSelect={() => { picked.current = c; }}>{COMMAND[c]}</DropdownMenuItem>)}
+          </DropdownMenuContent>
+        </DropdownMenu>}
+      </div>}
+      {bar.blocked.release && <p id="eam-blocked-release" className="text-xs text-muted-foreground">
+        {tr("maintenance:transactions.vous_avez_cree_cet_ordre_la_liberation_revient")}</p>}
+      {bar.blocked.close && <p id="eam-blocked-close" className="text-xs text-muted-foreground">{tr("maintenance:ui.blocked_final")}</p>}
       {pendingChecks(o.operations) > 0 && <p className="text-xs text-muted-foreground">
         {pendingChecks(o.operations)} {tr("maintenance:transactions.controle_s_a_saisir_avant_la_confirmation")}</p>}
-      {actions.releaseBlockedBySod && <p className="text-xs text-muted-foreground">
-        {tr("maintenance:transactions.vous_avez_cree_cet_ordre_la_liberation_revient")}</p>}
-
-      <Section title={tr("maintenance:transactions.operations")}>
-        {o.operations.map((op) => <li key={op.id}>{op.seq}. {op.description}{op.added_after_release ? ` (${tr("maintenance:audit.added_after_release")})` : ""} {tr("maintenance:transactions.prevu_3")} {formatHours(op.planned_hours)}{tr("maintenance:transactions.reel_2")} {formatHours(op.actual_hours)}
-          {op.work_center_code && <span className="text-muted-foreground"> {tr("maintenance:transactions.poste")} {op.work_center_code}</span>}
-          {(op.checks ?? []).length > 0 && <ul className="ml-4 text-xs" data-testid="eam-order-checks">{op.checks!.map((k) => <li key={k.id}>
-            {k.label} : {k.result === "pass" ? tr("maintenance:tpl.pass_lower") : k.result === "fail" ? tr("maintenance:tpl.fail_notes", { notes: k.notes ?? "" }) : tr("maintenance:transactions.a_saisir")}
-            {k.measured_value != null && ` — ${k.measured_value}${k.unit ? ` ${k.unit}` : ""}`}</li>)}</ul>}</li>)}
-        {o.operations.length === 0 && <li className="text-muted-foreground">{tr("maintenance:transactions.aucune_operation_preparez_l_ordre")}</li>}
-      </Section>
-      <Section title={tr("maintenance:transactions.pieces")}>
-        {o.materials.map((m) => <li key={m.id}>{m.item_code} {m.item_name} ({m.warehouse_name}{tr("maintenance:transactions.prevu_2")} {m.planned_quantity}{tr("maintenance:transactions.sorti")} {m.issued_quantity}{tr("maintenance:transactions.retourne")} {m.returned_quantity}{tr("maintenance:transactions.disponible")} {m.available}</li>)}
-        {o.materials.length === 0 && <li className="text-muted-foreground">{tr("maintenance:transactions.aucune_piece_prevue")}</li>}
-      </Section>
-      <Section title={tr("maintenance:transactions.prestations_externes")}>
-        {(o.extra?.services ?? []).map((v) => <li key={v.id}>{v.description}{v.supplier_name ? ` — ${v.supplier_name}` : ""} ·{" "}
-          {v.quantity} × {formatMoney(v.estimated_unit_cost)} XOF</li>)}
-        {(o.extra?.services ?? []).length === 0 && <li className="text-muted-foreground">{tr("maintenance:transactions.aucune_prestation")}</li>}
-      </Section>
-      {o.extra && <Section title={tr("maintenance:transactions.approvisionnement_et_couts")}>
-        {o.extra.availability.filter((a) => Number(a.shortage) > 0).map((a) => <li key={a.material_id}>{a.item_code} {tr("maintenance:transactions.manque")} {a.shortage}{tr("maintenance:transactions.deja_demande")} {a.requested}{tr("maintenance:transactions.reste_a_demander")} {a.residual}</li>)}
-        {o.extra.requisitions.map((r) => <li key={r.id}>{tr("maintenance:transactions.demande_d_achat")} {r.pr_number} ({r.status})</li>)}
-        <li>{tr("maintenance:transactions.prevu")} {formatMoney(o.extra.costs.planned_total)} {tr("maintenance:transactions.reel")} {formatMoney(o.extra.costs.actual_total)} {tr("maintenance:transactions.ecart")} {formatMoney(o.extra.costs.variance)}{o.extra.analytic_code ? tr("maintenance:tpl.section_code", { code: o.extra.analytic_code }) : ""}</li>
-        {o.financially_closed_at && <li>{tr("maintenance:transactions.cloture_financiere_le")} {formatDate(o.financially_closed_at)}
-          {o.extra.labour_entry_piece ? tr("maintenance:tpl.entry_piece", { piece: o.extra.labour_entry_piece }) : ""}</li>}
-      </Section>}
-      <Section title={tr("maintenance:transactions.temps_saisis")}>
-        {o.confirmations.map((c) => <li key={c.id}>{formatDate(c.work_date)} · {c.technician_name} · {formatHours(c.hours)}
-          {c.is_final ? tr("maintenance:transactions.finale") : ""}{c.notes ? ` · ${c.notes}` : ""}</li>)}
-        {o.confirmations.length === 0 && <li className="text-muted-foreground">{tr("maintenance:transactions.aucun_temps_saisi")}</li>}
-      </Section>
       {o.status === "technically_closed" && <p className="text-sm">{tr("maintenance:transactions.cloture")} {o.closing_notes} ·
         {o.equipment_condition ? ` ${CONDITION_LABEL[o.equipment_condition]}` : ""}</p>}
       {o.status === "cancelled" && <p className="text-sm">{tr("maintenance:transactions.annule")} {o.cancel_reason}</p>}
+      <OrderLines o={o} />
       <Attachments docType="eam_work_order" docId={o.id} />
       <Section title={tr("maintenance:transactions.historique")}>
-        {o.events.map((e) => <li key={e.seq}>{formatMoment(e.occurred_at)} · {e.actor_name} · {e.action}</li>)}
+        <ul className="space-y-0.5 text-sm">{o.events.map((e) => <li key={e.seq}>{formatMoment(e.occurred_at)} · {e.actor_name} · {eventLabel(e.action)}</li>)}</ul>
       </Section>
     </CardContent>
 
@@ -155,6 +141,64 @@ export function OrderPanel({ tenantId, setup, id, onClose }: { tenantId: string;
   </Card>;
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return <div><h3 className="mb-1 text-sm font-semibold">{title}</h3><ul className="space-y-0.5 text-sm">{children}</ul></div>;
+/** Lignes de l'ordre : prévu, réel et reste côte à côte, total en dernière ligne. */
+function OrderLines({ o }: { o: MaintenanceOrder }) {
+  const sum = (values: (number | string)[]) => values.reduce<number>((total, v) => total + Number(v), 0);
+  const left = (planned: number, actual: number) => Math.max(0, Number(planned) - Number(actual));
+  const services = o.extra?.services ?? [];
+  const costs = o.extra?.costs;
+  const shortages = (o.extra?.availability ?? []).filter((a) => Number(a.shortage) > 0);
+  const col = { planned: { label: tr("maintenance:ui.planned"), numeric: true }, actual: { label: tr("maintenance:ui.actual"), numeric: true } };
+  return <>
+    <Section title={tr("maintenance:transactions.operations")}>
+      <LinesTable label={tr("maintenance:transactions.operations")} testId="eam-order-operations" empty={tr("maintenance:transactions.aucune_operation_preparez_l_ordre")}
+        columns={[{ label: tr("maintenance:ui.operation"), primary: true }, col.planned, col.actual, { label: tr("maintenance:ui.remaining"), numeric: true }]}
+        rows={o.operations.map((op) => ({ key: op.id, cells: [<>
+          {op.seq}. {op.description}{op.added_after_release ? ` (${tr("maintenance:audit.added_after_release")})` : ""}
+          {op.work_center_code && <div className="text-xs font-normal text-muted-foreground">{tr("maintenance:ui.center")} {op.work_center_code}</div>}
+          {(op.checks ?? []).length > 0 && <ul className="mt-1 text-xs font-normal" data-testid="eam-order-checks">{op.checks!.map((k) => <li key={k.id}>
+            {k.label} : {k.result === "pass" ? tr("maintenance:tpl.pass_lower") : k.result === "fail" ? tr("maintenance:tpl.fail_notes", { notes: k.notes ?? "" }) : tr("maintenance:transactions.a_saisir")}
+            {k.measured_value != null && ` — ${k.measured_value}${k.unit ? ` ${k.unit}` : ""}`}</li>)}</ul>}
+        </>, formatHours(op.planned_hours), formatHours(op.actual_hours), formatHours(left(op.planned_hours, op.actual_hours))] }))}
+        total={[tr("maintenance:ui.total"), formatHours(sum(o.operations.map((op) => op.planned_hours))), formatHours(sum(o.operations.map((op) => op.actual_hours))),
+          formatHours(sum(o.operations.map((op) => left(op.planned_hours, op.actual_hours))))]} />
+    </Section>
+    <Section title={tr("maintenance:transactions.pieces")}>
+      <LinesTable label={tr("maintenance:transactions.pieces")} testId="eam-order-parts" empty={tr("maintenance:transactions.aucune_piece_prevue")}
+        columns={[{ label: tr("maintenance:ui.part"), primary: true }, col.planned, { label: tr("maintenance:ui.issued"), numeric: true }, { label: tr("maintenance:ui.returned"), numeric: true },
+          { label: tr("maintenance:ui.to_issue"), numeric: true }, { label: tr("maintenance:ui.available"), numeric: true }]}
+        rows={o.materials.map((m) => ({ key: m.id, cells: [<>{m.item_code} {m.item_name}<div className="text-xs font-normal text-muted-foreground">{m.warehouse_name}</div></>,
+          formatQuantity(m.planned_quantity), formatQuantity(m.issued_quantity), formatQuantity(m.returned_quantity), formatQuantity(left(m.planned_quantity, returnable(m))), formatQuantity(m.available)] }))} />
+    </Section>
+    <Section title={tr("maintenance:transactions.prestations_externes")}>
+      <LinesTable label={tr("maintenance:transactions.prestations_externes")} testId="eam-order-services" empty={tr("maintenance:transactions.aucune_prestation")}
+        columns={[{ label: tr("maintenance:ui.service"), primary: true }, { label: tr("maintenance:ui.supplier") }, { label: tr("maintenance:ui.quantity"), numeric: true },
+          { label: tr("maintenance:ui.unit_cost"), numeric: true }, { label: tr("maintenance:ui.amount"), numeric: true }]}
+        rows={services.map((v) => ({ key: v.id, cells: [v.description, v.supplier_name ?? "—", formatQuantity(v.quantity), formatMoney(v.estimated_unit_cost), formatMoney(v.quantity * v.estimated_unit_cost)] }))}
+        total={[tr("maintenance:ui.total"), null, null, null, formatMoney(sum(services.map((v) => v.quantity * v.estimated_unit_cost)))]} />
+    </Section>
+    {o.extra && (shortages.length > 0 || o.extra.requisitions.length > 0) && <Section title={tr("maintenance:ui.supply")}>
+      <ul className="space-y-0.5 text-sm">
+        {shortages.map((a) => <li key={a.material_id}>{a.item_code} {tr("maintenance:transactions.manque")} {a.shortage}{tr("maintenance:transactions.deja_demande")} {a.requested}{tr("maintenance:transactions.reste_a_demander")} {a.residual}</li>)}
+        {o.extra.requisitions.map((r) => <li key={r.id}>{tr("maintenance:transactions.demande_d_achat")} {r.pr_number} ({r.status})</li>)}
+      </ul>
+    </Section>}
+    {costs && <Section title={tr("maintenance:ui.costs")}>
+      <LinesTable label={tr("maintenance:ui.costs")} testId="eam-order-costs" empty="—"
+        columns={[{ label: tr("maintenance:ui.cost"), primary: true }, col.planned, col.actual, { label: tr("maintenance:ui.variance"), numeric: true }]}
+        rows={([["labour", tr("maintenance:ui.labour")], ["parts", tr("maintenance:transactions.pieces")], ["services", tr("maintenance:transactions.prestations")]] as const)
+          .map(([k, label]) => ({ key: k, cells: [label, formatMoney(costs.planned[k]), formatMoney(costs.actual[k]), formatMoney(costs.actual[k] - costs.planned[k])] }))}
+        total={[tr("maintenance:ui.total"), formatMoney(costs.planned_total), formatMoney(costs.actual_total), formatMoney(costs.variance)]} />
+      {o.extra?.analytic_code && <p className="mt-1 text-sm">{tr("maintenance:transactions.section_analytique")} : {o.extra.analytic_code}</p>}
+      {o.financially_closed_at && <p className="mt-1 text-sm">{tr("maintenance:transactions.cloture_financiere_le")} {formatDate(o.financially_closed_at)}
+        {o.extra?.labour_entry_piece ? tr("maintenance:tpl.entry_piece", { piece: o.extra.labour_entry_piece }) : ""}</p>}
+    </Section>}
+    <Section title={tr("maintenance:transactions.temps_saisis")}>
+      <LinesTable label={tr("maintenance:transactions.temps_saisis")} testId="eam-order-times" empty={tr("maintenance:transactions.aucun_temps_saisi")}
+        columns={[{ label: tr("maintenance:ui.date") }, { label: tr("maintenance:ui.technician"), primary: true }, { label: tr("maintenance:ui.note"), wide: true }, { label: tr("maintenance:ui.hours"), numeric: true }]}
+        rows={o.confirmations.map((c) => ({ key: c.id, cells: [formatDate(c.work_date), c.technician_name,
+          [c.is_final && tr("maintenance:ui.final"), c.reversal_of && tr("maintenance:ui.reversal"), c.notes].filter(Boolean).join(" · ") || "—", formatHours(c.hours)] }))}
+        total={[null, tr("maintenance:ui.total"), null, formatHours(sum(o.confirmations.map((c) => c.hours)))]} />
+    </Section>
+  </>;
 }

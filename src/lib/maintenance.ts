@@ -459,6 +459,33 @@ export interface MaintenancePeriodKpis {
 export type CycleUnit = "day" | "week" | "month" | "counter";
 export const CYCLE_UNIT_LABEL: Record<CycleUnit, string> = lazyValue(() => ({ day: tr("maintenance:labels.cycle_unit.day"), week: tr("maintenance:labels.cycle_unit.week"), month: tr("maintenance:labels.cycle_unit.month"), counter: tr("maintenance:labels.cycle_unit.counter") }));
 export const ALERT_STATUS_LABEL: Record<MaintenanceAlert["status"], string> = lazyValue(() => ({ open: tr("maintenance:labels.alert_status.open"), acknowledged: tr("maintenance:labels.alert_status.acknowledged"), converted: tr("maintenance:labels.alert_status.converted"), dismissed: tr("maintenance:labels.alert_status.dismissed") }));
+/** Journal des ordres et des équipements : libellé de l'action ; un code inconnu s'affiche tel quel plutôt que rien. */
+const EVENT_LABEL: Record<string, string> = lazyValue(() => ({
+  create: tr("maintenance:labels.event.create"),
+  update: tr("maintenance:labels.event.update"),
+  release: tr("maintenance:labels.event.release"),
+  confirm: tr("maintenance:labels.event.confirm"),
+  reverse_confirmation: tr("maintenance:labels.event.reverse_confirmation"),
+  issue_parts: tr("maintenance:labels.event.issue_parts"),
+  return_parts: tr("maintenance:labels.event.return_parts"),
+  close_technical: tr("maintenance:labels.event.close_technical"),
+  cancel: tr("maintenance:labels.event.cancel"),
+  record_checks: tr("maintenance:labels.event.record_checks"),
+  apply_task_list: tr("maintenance:labels.event.apply_task_list"),
+  save_services: tr("maintenance:labels.event.save_services"),
+  request_purchase: tr("maintenance:labels.event.request_purchase"),
+  set_analytics: tr("maintenance:labels.event.set_analytics"),
+  schedule: tr("maintenance:labels.event.schedule"),
+  postpone: tr("maintenance:labels.event.postpone"),
+  group_shutdown: tr("maintenance:labels.event.group_shutdown"),
+  add_lines: tr("maintenance:labels.event.add_lines"),
+  commission: tr("maintenance:labels.event.commission"),
+  decommission: tr("maintenance:labels.event.decommission"),
+  save_bom: tr("maintenance:labels.event.save_bom"),
+  time_model: tr("maintenance:labels.event.time_model"),
+  import: tr("maintenance:labels.event.import"),
+}));
+export const eventLabel = (action: string) => EVENT_LABEL[action] ?? action;
 export const CONFLICT_LABEL: Record<MaintenanceConflict["kind"], string> = lazyValue(() => ({ overload: tr("maintenance:labels.conflict.overload"), outside_window: tr("maintenance:labels.conflict.outside_window"), equipment_overlap: tr("maintenance:labels.conflict.equipment_overlap"), shutdown_missing: tr("maintenance:labels.conflict.shutdown_missing"), material_shortage: tr("maintenance:labels.conflict.material_shortage") }));
 
 /** Texte d'un conflit de planification, sans valeur inventée : les champs absents ne sont pas affichés. */

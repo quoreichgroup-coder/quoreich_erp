@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { identifiants, RUN, surveiller, verifierSocieteE2E } from "./outils";
-import { chercherEquipement } from "./maintenance-outils";
+import { chercherEquipement, actionOrdre, fermerFiche } from "./maintenance-outils";
 
 /*
  * Maintenance V266 / V268 (module « en développement ») : nomenclature d'un équipement (pièce de rechange) puis
@@ -46,8 +46,8 @@ test("maintenance : nomenclature et prestation externe demandée à l'achat", as
   await d.getByRole("button", { name: "Enregistrer" }).click();
   await expect(toast(page, "Nomenclature enregistrée")).toBeVisible();
   await expect(page.getByTestId("eam-equipment-bom")).toContainText(`${piece} — `);
-  await expect(page.getByTestId("eam-equipment-bom")).toContainText("(Joint d'étanchéité)");
-  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("eam-equipment-bom")).toContainText("Joint d'étanchéité");
+  await fermerFiche(page);
 
   obs.etape("ordre et prestation externe");
   await page.goto("/maintenance/transactions");
@@ -61,7 +61,7 @@ test("maintenance : nomenclature et prestation externe demandée à l'achat", as
   const ligneOrdre = page.locator("tr").filter({ hasText: objet });
   await expect(ligneOrdre).toContainText(/OTM-\d{4}-\d{4}/);
   await ligneOrdre.click();
-  await page.getByRole("button", { name: "Prestations", exact: true }).click();
+  await actionOrdre(page, "Prestations");
   d = page.getByRole("dialog");
   await d.getByRole("button", { name: "Ajouter une prestation" }).click();
   await d.getByLabel("Prestation 1 *").fill(prestation);
@@ -70,10 +70,10 @@ test("maintenance : nomenclature et prestation externe demandée à l'achat", as
   await d.getByRole("button", { name: "Enregistrer" }).click();
   await expect(d).toBeHidden();
   await expect(toast(page, "Prestations enregistrées")).toBeVisible();
-  await expect(page.getByText(new RegExp(`${prestation} · 2 × 15\\s000 XOF`))).toBeVisible();
+  await expect(page.getByTestId("eam-order-services").locator("tr").filter({ hasText: prestation })).toContainText(/2.*15\s000.*30\s000/);
 
   obs.etape("demande d'achat de la prestation");
-  await page.getByRole("button", { name: "Demander l'achat" }).click();
+  await actionOrdre(page, "Demander l'achat");
   await expect(toast(page, "Demande d'achat créée")).toBeVisible();
   await expect(page.getByText(/Demande d'achat PR-/)).toBeVisible();
 

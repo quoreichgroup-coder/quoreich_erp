@@ -1,3 +1,4 @@
+import { MaintenanceStatus } from "@/components/maintenance/common/status";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -7,7 +8,6 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
-import { Badge } from "@/components/ui/badge";
 import { FieldSelect, formatDate } from "@/components/maintenance/MaintenanceCommon";
 import { PaginationBar } from "@/components/DataTableControls";
 import { useTableFeatures } from "@/hooks/use-table-features";
@@ -53,7 +53,8 @@ export function NotificationsTab({ tenantId, setup, onOrder }: { tenantId: strin
         {tr("maintenance:transactions.aucun_equipement_enregistrez_d_abord_les")}</p>}
       {list.error && <p role="alert" className="text-sm text-destructive">{list.error.message}</p>}
       <ListToolbar prefix="eam-notifications" state={filterState} shown={rows.length} total={list.data?.total ?? 0}
-        statuses={Object.entries(NOTIFICATION_STATUS_LABEL).map(([value, label]) => ({ value, label }))} />
+        statuses={[{ value: "new,qualified", label: tr("maintenance:ui.todo_notifications") },
+          ...Object.entries(NOTIFICATION_STATUS_LABEL).map(([value, label]) => ({ value, label }))]} />
       <Table aria-label={tr("maintenance:transactions.notifications_de_maintenance")} className="md:max-xl:[&_:is(td,th)]:px-2" mobileColumns={[
         { label: tr("maintenance:transactions.n") }, { label: tr("maintenance:transactions.equipement") },
         { label: tr("maintenance:transactions.objet"), kind: "primary" }, { label: tr("maintenance:transactions.priorite") },
@@ -70,7 +71,7 @@ export function NotificationsTab({ tenantId, setup, onOrder }: { tenantId: strin
             <TableCell>{n.title}
               <div className="hidden text-xs text-muted-foreground md:max-xl:block">{n.equipment_code} · {PRIORITY_LABEL[n.priority]} · {formatDate(n.reported_at)}</div>{n.rejection_reason && <div className="text-xs text-muted-foreground">{tr("maintenance:transactions.refus")} {n.rejection_reason}</div>}</TableCell>
             <TableCell className={WIDE_ONLY}>{PRIORITY_LABEL[n.priority]}</TableCell>
-            <TableCell><Badge variant="outline">{NOTIFICATION_STATUS_LABEL[n.status]}</Badge>
+            <TableCell><MaintenanceStatus status={n.status} label={NOTIFICATION_STATUS_LABEL[n.status]} />
               {n.breakdown && <div className="text-xs text-destructive">{tr("maintenance:transactions.panne")}{n.breakdown_end ? "" : tr("maintenance:transactions.en_cours")}</div>}
               {n.work_order_number && <div className="text-xs text-muted-foreground">{n.work_order_number}</div>}</TableCell>
             <TableCell className={WIDE_ONLY}>{n.reported_by_name}<div className="text-xs text-muted-foreground">{formatDate(n.reported_at)}</div></TableCell>

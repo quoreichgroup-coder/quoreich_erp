@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { identifiants, RUN, surveiller, verifierSocieteE2E } from "./outils";
-import { chercherEquipement } from "./maintenance-outils";
+import { chercherEquipement, actionOrdre } from "./maintenance-outils";
 
 /*
  * Maintenance corrective (V265, module « en développement ») : activation du module, équipement du registre
@@ -111,7 +111,7 @@ test("maintenance corrective : anomalie, ordre, pièces, temps, clôture techniq
   await expect(page.locator("[data-sonner-toast]").filter({ hasText: "Pièce jointe ajoutée" }).first()).toBeVisible();
   await expect(pjOrdre.getByTestId("attachment-row").filter({ hasText: `fuite-${RUN}.pdf` })).toBeVisible();
 
-  await page.getByRole("button", { name: "Préparer" }).click();
+  await actionOrdre(page, "Préparer");
   d = page.getByRole("dialog");
   await d.getByRole("button", { name: "Ajouter une opération" }).click();
   await d.getByLabel("Opération 1").fill("Remplacer le joint");
@@ -130,38 +130,38 @@ test("maintenance corrective : anomalie, ordre, pièces, temps, clôture techniq
   try {
     await page.goto("/maintenance/transactions?tab=orders");
     await page.locator("tr").filter({ hasText: `Fuite ${RUN}` }).click();
-    await page.getByRole("button", { name: "Libérer" }).click();
+    await actionOrdre(page, "Libérer");
     await expect(page.locator("[data-sonner-toast]").filter({ hasText: "Ordre libéré" })).toBeVisible();
 
     obs.etape("pièces sorties puis une retournée");
-    await page.getByRole("button", { name: "Sortir des pièces" }).click();
+    await actionOrdre(page, "Sortir des pièces");
     d = page.getByRole("dialog");
     await d.getByLabel(new RegExp(`${piece}.*disponible 10`)).fill("2");
     await d.getByRole("button", { name: "Sortir" }).click();
     await expect(d).toBeHidden();
-    await expect(page.getByText(/sorti 2, retourné 0, disponible 8/)).toBeVisible();
-    await page.getByRole("button", { name: "Retourner des pièces" }).click();
+    await expect(page.getByTestId("eam-order-parts").locator("tbody tr").getByRole("cell")).toContainText([piece, "2", "2", "0", "0", "8"]);
+    await actionOrdre(page, "Retourner des pièces");
     d = page.getByRole("dialog");
     await d.getByLabel(new RegExp(`${piece}.*retournable 2`)).fill("1");
     await d.getByRole("button", { name: "Retourner" }).click();
     await expect(d).toBeHidden();
-    await expect(page.getByText(/sorti 2, retourné 1, disponible 9/)).toBeVisible();
+    await expect(page.getByTestId("eam-order-parts").locator("tbody tr").getByRole("cell")).toContainText([piece, "2", "2", "1", "1", "9"]);
 
     obs.etape("temps réel et clôture technique");
-    await page.getByRole("button", { name: "Saisir du temps" }).click();
+    await actionOrdre(page, "Saisir du temps");
     d = page.getByRole("dialog");
     await d.getByLabel("Durée réelle (heures) *").fill("1,5");
     await d.getByRole("switch", { name: /Travaux terminés/ }).click();
     await d.getByRole("button", { name: "Enregistrer" }).click();
     await expect(d).toBeHidden();
-    await page.getByRole("button", { name: "Clôture technique" }).click();
+    await actionOrdre(page, "Clôture technique");
     d = page.getByRole("dialog");
     await d.getByLabel("Compte rendu *").fill(`Joint remplacé, essai concluant ${RUN}`);
     await d.getByLabel("État de l'équipement *").selectOption("serviceable");
     await d.getByRole("button", { name: "Clôturer" }).click();
     await expect(d).toBeHidden();
-    // La ligne de l’ordre, pas l’option du même nom dans le filtre par statut.
-    await expect(page.getByText(/· Clôturé techniquement ·/).first()).toBeVisible();
+    // Le statut de l’ordre ouvert, pas l’option du même nom dans le filtre par statut.
+    await expect(page.locator("p").getByText("Clôturé techniquement", { exact: true })).toBeVisible();
   } finally {
     await separationDesTaches(page, true);
   }
