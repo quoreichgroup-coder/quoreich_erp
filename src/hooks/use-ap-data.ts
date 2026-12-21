@@ -439,6 +439,29 @@ export function useAPApprovalThresholds() {
   });
 }
 
+/** A9 : lignes de toutes les factures fournisseurs (compte de charge, hors taxes), toutes les pages. */
+export function useAPInvoiceLinesForAnalysis() {
+  return useQuery({
+    queryKey: ["ap-invoice-lines-analysis"],
+    queryFn: async () => {
+      if (isApiEnabled()) return apiGet<{ invoice_id: string; net_amount: number; expense_account_id: string | null }[]>(`${AP}/invoice-lines`);
+      const PAGE = 1000;
+      const rows: { invoice_id: string; net_amount: number; expense_account_id: string | null }[] = [];
+      for (let from = 0; ; from += PAGE) {
+        const { data, error } = await sb
+          .from("ap_invoice_lines")
+          .select("invoice_id, net_amount, expense_account_id")
+          .order("invoice_id", { ascending: true }).order("line_no", { ascending: true })
+          .range(from, from + PAGE - 1);
+        if (error) throw error;
+        rows.push(...(data || []));
+        if (!data || data.length < PAGE) break;
+      }
+      return rows;
+    },
+  });
+}
+
 export function useAPAuditTrail(limit = 100) {
   return useQuery({
     queryKey: ["ap-audit-trail", limit],
@@ -447,8 +470,9 @@ export function useAPAuditTrail(limit = 100) {
       const { data, error } = await sb
         .from("gl_audit_logs")
         .select("*")
-        .ilike("batch_id", "AP%")
-        .order("created_at", { ascending: false })
+        // GAP-015 : les lots s'appellent GLB-AP-<date> (factures, règlements), GLB-AP_C / GLB-AP_A (avoirs, avances).
+        .ilike("batch_id", "GLB-AP%")
+        .order("seq", { ascending: false })
         .limit(limit);
       if (error) throw error;
       return data || [];

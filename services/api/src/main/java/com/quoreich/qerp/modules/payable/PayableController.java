@@ -168,6 +168,13 @@ public class PayableController {
     return sql.one("SELECT id FROM public.ap_invoices WHERE id = ?::uuid", invoices.save(id, body).toString());
   }
 
+  // A9 : analyse par compte de charge. Seules les colonnes utiles ; la RLS limite à la société.
+  @GetMapping("/invoice-lines")
+  @Operation(operationId = "listApInvoiceLinesForAnalysis", summary = "Lignes des factures fournisseurs, pour l'analyse par compte de charge")
+  public JsonNode allLines() {
+    return sql.list("SELECT l.invoice_id, l.net_amount, l.expense_account_id FROM public.ap_invoice_lines l ORDER BY l.invoice_id, l.line_no");
+  }
+
   @GetMapping("/invoices/{id}/lines")
   @Operation(operationId = "listApInvoiceLines", summary = "Lignes d'une facture fournisseur")
   public JsonNode lines(@PathVariable UUID id) {
@@ -291,7 +298,7 @@ public class PayableController {
   @GetMapping("/audit-trail")
   @Operation(operationId = "listApAuditTrail", summary = "Piste d'audit des lots AP")
   public JsonNode auditTrail(@RequestParam(defaultValue = "100") int limit) {
-    return sql.list("SELECT * FROM public.gl_audit_logs WHERE batch_id ILIKE 'AP%' ORDER BY created_at DESC LIMIT ?", Math.min(Math.max(limit, 1), 1000));
+    return sql.list("SELECT * FROM public.gl_audit_logs WHERE batch_id ILIKE 'GLB-AP%' ORDER BY seq DESC LIMIT ?", Math.min(Math.max(limit, 1), 1000));
   }
 
   // ─── Paramètres ───
