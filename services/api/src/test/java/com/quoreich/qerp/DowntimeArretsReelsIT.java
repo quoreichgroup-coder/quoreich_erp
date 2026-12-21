@@ -209,4 +209,34 @@ class DowntimeArretsReelsIT {
         + refused("pg_temp.a('snapshot')", "42501", "lecture Downtime")
         + check("(SELECT count(*) FROM document_attachments WHERE doc_type='downtime_stop')=0", "pièce visible sans droit", "s"));
   }
+
+  /** Site décalé de l'heure universelle : heures saisies, futur, quarts, périodes et historique suivent l'heure du site. */
+  @Test void aSiteFarFromUniversalTimeKeepsItsOwnClock() {
+    String shift = "PERFORM pg_temp.m('save_shift',jsonb_build_object('code','%s','name','%s','site_id','" + S1 + "','start_time','%s','end_time','%s','valid_from','2026-01-01'));";
+    String instant = "(SELECT to_char(x.started_at AT TIME ZONE 'UTC','YYYY-MM-DD HH24:MI') FROM downtime_stops x WHERE x.id=(s->>'id')::uuid)";
+    // America/New_York : UTC-5 en hiver, UTC-4 après le 8 mars 2026 à 2 h.
+    scenario("RESET ROLE; UPDATE core_sites SET timezone='America/New_York' WHERE id='" + S1 + "'; SET LOCAL ROLE authenticated;"
+        + String.format(shift, "JOUR", "Jour", "06:00", "18:00") + String.format(shift, "NUIT", "Nuit", "18:00", "06:00")
+        + "s:=pg_temp.arret(p,'2026-03-02T17:50','2026-03-02T18:20');"
+        + "RESET ROLE;" + check(instant + "='2026-03-02 22:50'", "instant enregistré", instant) + "SET LOCAL ROLE authenticated;"
+        + check("s->>'started'='2026-03-02T17:50' AND s->>'ended'='2026-03-02T18:20'", "heure relue", "s")
+        + "x:=pg_temp.a('detail',jsonb_build_object('stop_id',s->>'id'));"
+        + check("(SELECT string_agg(concat(e->>'code',e->>'minutes'),' ') FROM jsonb_array_elements(x->'shifts') e)='JOUR10 NUIT20'", "quarts locaux", "x")
+        + check("x->'history'->0->>'at'=to_char(now() AT TIME ZONE 'America/New_York','YYYY-MM-DD\"T\"HH24:MI')", "historique à l''heure du site", "x")
+        // Le 2 mars au soir est déjà le 3 mars en heure universelle : la période suit le jour du site.
+        + "PERFORM pg_temp.arret(q,'2026-03-02T21:00','2026-03-02T22:00');"
+        + check("pg_temp.a('snapshot','{\"from\":\"2026-03-02\",\"to\":\"2026-03-02\"}')->>'total'='2' AND pg_temp.a('snapshot','{\"from\":\"2026-03-03\"}')->>'total'='0'", "jour du site", "x")
+        // Nuit du changement d'heure : douze heures affichées, onze réelles.
+        + "s:=pg_temp.arret(p,'2026-03-07T18:00','2026-03-08T06:00'); x:=pg_temp.a('detail',jsonb_build_object('stop_id',s->>'id'));"
+        + check("s->>'minutes'='660' AND x->'shifts'->0->>'code'='NUIT' AND x->'shifts'->0->>'minutes'='660' AND x->>'off_shift_minutes'='0'", "changement d''heure", "x")
+        // L'heure universelle est en avance sur le site : la saisir serait déclarer un arrêt futur.
+        + refused("pg_temp.arret(q,pg_temp.il_y_a(0))", "22023", "dans le futur")
+        + "s:=pg_temp.arret(q,to_char(now() AT TIME ZONE 'America/New_York','YYYY-MM-DD\"T\"HH24:MI'));"
+        + check("s->>'minutes' IN ('0','1')", "arrêt commencé maintenant", "s")
+        + check("(SELECT e->>'state_since'=s->>'started' FROM jsonb_array_elements(pg_temp.a('snapshot')->'points') e WHERE e->>'code'='P2')", "depuis", "s")
+        + "PERFORM pg_temp.m('save_settings','{\"version\":0,\"minor_stop_minutes\":10,\"include_minor_stops\":false,\"line_rule\":\"any_bottleneck\",\"late_entry_hours\":2,\"reason_required\":false}');"
+        + "PERFORM pg_temp.arret(p,to_char((now()-interval '100 minutes') AT TIME ZONE 'America/New_York','YYYY-MM-DD\"T\"HH24:MI'));"
+        + refused("pg_temp.arret(q,to_char((now()-interval '4 hours') AT TIME ZONE 'America/New_York','YYYY-MM-DD\"T\"HH24:MI'),"
+            + "to_char((now()-interval '3 hours') AT TIME ZONE 'America/New_York','YYYY-MM-DD\"T\"HH24:MI'))", "22023", "délai est de 2 heures"));
+  }
 }
