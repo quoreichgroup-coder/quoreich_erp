@@ -1,0 +1,182 @@
+import { test, expect, type Locator, type Page } from "./fixtures/test";
+import { seedMaintenance } from "./fixtures/maintenance";
+
+// Écrans Maintenance aux quatre largeurs de la recette (UAT-EAM-23), avec des listes longues simulées.
+const LARGEURS = [320, 390, 768, 1440];
+const T = "/maintenance/transactions?tab=", D = "/maintenance/master-data?tab=";
+const PAGES = ["/maintenance", `${T}notifications`, `${T}orders`, `${T}orders&order=o2`, `${T}preventive`, `${T}planning`,
+  `${T}planning&view=orders`, `${T}planning&view=shutdowns`, `${T}planning&view=baselines`,
+  `${D}equipment`, `${D}locations`, `${D}work-centers`, "/maintenance/reporting", "/maintenance/control", "/maintenance/settings"];
+
+const cadre = async (l: Locator) => {
+  const b = await l.boundingBox();
+  if (!b) throw new Error(`invisible : ${l}`);
+  return b;
+};
+/** Entièrement visible sans faire défiler : ni la page, ni un cadre intérieur. */
+async function dansLEcran(page: Page, l: Locator, quoi: string) {
+  await expect(l, quoi).toBeVisible();
+  const b = await cadre(l), v = page.viewportSize()!;
+  expect(b.x, `${quoi} : bord gauche`).toBeGreaterThanOrEqual(-1);
+  expect(b.x + b.width, `${quoi} : bord droit`).toBeLessThanOrEqual(v.width + 1);
+  expect(b.y, `${quoi} : haut`).toBeGreaterThanOrEqual(-1);
+  expect(b.y + b.height, `${quoi} : bas`).toBeLessThanOrEqual(v.height + 1);
+}
+async function sansDebordement(page: Page, quoi: string) {
+  const m = await page.evaluate(() => {
+    const main = document.querySelector("main");
+    return { page: document.documentElement.scrollWidth - document.documentElement.clientWidth, main: main ? main.scrollWidth - main.clientWidth : 0 };
+  });
+  expect(m, `${quoi} : débordement horizontal`).toEqual({ page: 0, main: 0 });
+}
+/** Tableaux dont une partie reste cachée à droite de leur cadre. */
+const tableauxCoupes = (page: Page) => page.locator("main table:visible").evaluateAll((ts) => ts.filter((t) => {
+  const c = t.parentElement!;
+  return c.scrollWidth > c.clientWidth + 1;
+}).map((t) => t.getAttribute("aria-label")));
+
+for (const width of LARGEURS) test(`aucun débordement à ${width}px`, async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width, height: 900 });
+  const inconnues = await seedMaintenance(page);
+  const erreurs: string[] = [];
+  page.on("pageerror", (e) => erreurs.push(e.message));
+  for (const chemin of PAGES) {
+    await page.goto(chemin);
+    await expect(page.locator("h1")).toBeVisible();
+    await expect(page.getByText("Chargement…")).toHaveCount(0);
+    await sansDebordement(page, chemin);
+  }
+  expect(erreurs).toEqual([]);
+  expect(inconnues).toEqual([]);
+});
+
+for (const width of [390, 768]) test(`ordre ouvert puis fermé à ${width}px : le détail remplace la liste`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 844 });
+  await seedMaintenance(page);
+  await page.goto(`${T}orders`);
+  const ligne = page.locator("tr").filter({ hasText: "OT-2026-0003" });
+  await ligne.click();
+  const titre = page.getByRole("heading", { name: /^OT-2026-0003/ });
+  await dansLEcran(page, titre, "titre de l'ordre");
+  await dansLEcran(page, page.getByRole("button", { name: "Fermer" }), "bouton Fermer");
+  await expect(titre).toBeFocused();
+  await expect(ligne).toBeHidden();
+  await sansDebordement(page, "ordre ouvert");
+  await page.getByRole("button", { name: "Fermer" }).click();
+  await expect(ligne).toBeVisible();
+  await expect(page.getByRole("link", { name: /^OT-2026-0003/ })).toBeFocused();
+});
+
+test("au clavier : un ordre s'ouvre depuis la liste et garde son adresse", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await seedMaintenance(page);
+  await page.goto(`${T}orders`);
+  const lien = page.getByRole("link", { name: /^OT-2026-0003/ });
+  await lien.focus();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/order=o2/);
+  await expect(page.getByRole("heading", { name: /^OT-2026-0003/ })).toBeVisible();
+  await expect(page.locator("tr[data-state=selected]")).toContainText("OT-2026-0003");
+});
+
+for (const width of LARGEURS) test(`avis à ${width}px : statut et action visibles sans défilement latéral`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 });
+  await seedMaintenance(page);
+  await page.goto(`${T}notifications`);
+  const ligne = page.locator("tr").filter({ hasText: "AVM-2026-0001" });
+  await ligne.scrollIntoViewIfNeeded();
+  for (const l of [ligne.getByText("Nouvelle", { exact: true }), ligne.getByRole("button", { name: "Créer l'ordre" })]) {
+    await expect(l).toBeVisible();
+    const b = await cadre(l);
+    expect(b.x + b.width).toBeLessThanOrEqual(width + 1);
+  }
+  expect(await tableauxCoupes(page)).toEqual([]);
+});
+
+test("planning au téléphone : agenda par jour au lieu du Gantt", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await seedMaintenance(page);
+  await page.goto(`${T}planning`);
+  const agenda = page.getByTestId("eam-agenda");
+  await expect(agenda).toBeVisible();
+  await expect(page.getByTestId("eam-gantt")).toBeHidden();
+  // Filtres repliés : on arrive sur le planning, pas sur une page de formulaire.
+  await expect(page.getByLabel("Poste de travail")).toBeHidden();
+  expect((await cadre(agenda)).y).toBeLessThan(844);
+  await page.getByRole("button", { name: "Filtres", exact: true }).click();
+  await page.getByLabel("Priorité").selectOption({ label: "Urgente" });
+  await expect(page.getByRole("button", { name: "Filtres (1)" })).toBeVisible();
+  await expect(page.getByTestId("eam-planning-shown")).not.toHaveText("40 ordres sur 40");
+  await page.getByRole("button", { name: "Effacer les filtres" }).click();
+  const ordre = agenda.getByRole("button", { name: /^OT-/ }).first();
+  expect((await cadre(ordre)).height).toBeGreaterThanOrEqual(44);
+  await ordre.click();
+  await expect(page).toHaveURL(/tab=orders&order=/);
+});
+
+test("planning au bureau : Gantt et charge ensemble, liste complète sans bouton coupé", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await seedMaintenance(page);
+  await page.goto(`${T}planning`);
+  await expect(page.getByTestId("eam-gantt")).toBeVisible();
+  await expect(page.getByTestId("eam-agenda")).toBeHidden();
+  await expect(page.getByRole("table", { name: "Charge des postes de travail" })).toBeVisible();
+  await expect(page.getByTestId("eam-planning-conflicts")).not.toContainText(/\d{4}-\d{2}-\d{2} :/);
+  await page.getByRole("tab", { name: "Ordres ouverts" }).click();
+  await expect(page).toHaveURL(/view=orders/);
+  await expect(page.getByRole("table", { name: "Ordres ouverts" })).toBeVisible();
+  expect(await tableauxCoupes(page)).toEqual([]);
+});
+
+test("planning : les filtres disent quels ordres sont montrés", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await seedMaintenance(page);
+  await page.goto(`${T}planning`);
+  const resume = page.getByTestId("eam-planning-shown");
+  await expect(resume).toHaveText("40 ordres sur 40");
+  await page.getByLabel("Poste de travail").selectOption({ label: "MEC — Mécanique" });
+  await expect(resume).toHaveText("14 ordres sur 40");
+  await expect(page.getByRole("table", { name: "Charge des postes de travail" }).locator("tbody tr")).toHaveCount(1);
+  await page.getByRole("button", { name: "Effacer les filtres" }).click();
+  await page.getByLabel("Emplacement", { exact: true }).selectOption({ label: "SITE-BRO — Broyage" });
+  // Broyage, sa ligne et son poste : un emplacement couvre ses descendants.
+  const total = Number((await resume.innerText()).split(" ")[0]);
+  expect(total).toBeGreaterThan(0);
+  expect(total).toBeLessThan(40);
+});
+
+test("équipements : 15 par page, recherche par code, nom ou emplacement", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await seedMaintenance(page);
+  await page.goto(`${D}equipment`);
+  const lignes = page.getByRole("table", { name: "Équipements" }).locator("tbody tr");
+  await expect(lignes).toHaveCount(15);
+  await page.getByLabel("Rechercher un équipement").fill("eq-0052");
+  await expect(lignes).toHaveCount(1);
+  await expect(lignes).toContainText("EQ-0052");
+  await page.getByLabel("Rechercher un équipement").fill("SITE-ENE-GE");
+  await expect(lignes.first()).toContainText("Groupes");
+});
+
+test("emplacements : arbre repliable, recherche qui garde les parents", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await seedMaintenance(page);
+  await page.goto(`${D}locations`);
+  const lignes = page.getByRole("table", { name: "Emplacements fonctionnels" }).locator("tbody tr");
+  await expect(lignes).toHaveCount(9);
+  await page.getByRole("button", { name: "Replier SITE-BRO", exact: true }).click();
+  await expect(lignes).toHaveCount(7);
+  await page.getByRole("button", { name: "Déplier SITE-BRO", exact: true }).click();
+  await expect(lignes).toHaveCount(9);
+  await page.getByLabel("Rechercher un emplacement").fill("Poste 1");
+  await expect(lignes).toHaveCount(4);
+});
+
+test("ordres sur tablette : la liste tient sans colonne coupée", async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 900 });
+  await seedMaintenance(page);
+  await page.goto(`${T}orders`);
+  await expect(page.getByRole("link", { name: /^OT-2026-0003/ })).toBeVisible();
+  expect(await tableauxCoupes(page)).toEqual([]);
+});

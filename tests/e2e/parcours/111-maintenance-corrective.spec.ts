@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { identifiants, RUN, surveiller, verifierSocieteE2E } from "./outils";
+import { chercherEquipement } from "./maintenance-outils";
 
 /*
  * Maintenance corrective (V265, module « en développement ») : activation du module, équipement du registre
@@ -167,6 +168,7 @@ test("maintenance corrective : anomalie, ordre, pièces, temps, clôture techniq
 
   obs.etape("historique de l'équipement et rapport");
   await page.goto("/maintenance/master-data");
+  await chercherEquipement(page, equipement);
   await page.locator("tr").filter({ hasText: equipement }).getByRole("button", { name: "Historique" }).click();
   d = page.getByRole("dialog");
   await expect(d).toContainText(`Fuite ${RUN}`);

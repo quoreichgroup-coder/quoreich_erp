@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -21,6 +22,7 @@ import { OrderPanel } from "@/components/maintenance/orders/OrderPanel";
 
 // ─── Ordres de travail ───
 
+const linkId = (id: string) => `eam-order-link-${id}`;
 const orderId = (o: MaintenanceOrderSummary) => o.id;
 const ORDER_EXPORT_COLUMNS: { key: keyof MaintenanceOrderSummary; header: string }[] = [
   { key: "number", header: "N°" }, { key: "title", header: tr("maintenance:messages.objet") }, { key: "equipment_code", header: tr("maintenance:messages.equipement") },
@@ -50,8 +52,17 @@ export function OrdersTab({ tenantId, setup, selected, onSelect }: {
   const exportRows = (format: ExportFormat) => exportTable(format,
     sel.chosen.map((o) => ({ ...o, status: ORDER_STATUS_LABEL[o.status], priority: PRIORITY_LABEL[o.priority] })),
     ORDER_EXPORT_COLUMNS, "ordres-de-travail", tr("maintenance:messages.ordres_de_travail"));
-  return <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
-    <Card>
+  // À la fermeture (bouton ou Retour), le focus revient sur l'ordre quitté : le clavier reprend où il en était.
+  const lastOpened = useRef<string | null>(null);
+  useEffect(() => {
+    if (selected) lastOpened.current = selected;
+    else if (lastOpened.current) { document.getElementById(linkId(lastOpened.current))?.focus(); lastOpened.current = null; }
+  }, [selected]);
+  // Sur tablette ou à côté du détail, la liste n'a pas la place des chiffres : ils sont dans l'ordre ouvert.
+  const figures = selected ? "text-right md:hidden" : "md:text-right md:max-xl:hidden";
+  return <div className={selected ? "grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]" : undefined}>
+    {/* Sous 1280 px, l'ordre ouvert remplace la liste : « Fermer » ou Retour y ramène, filtres et page conservés. */}
+    <Card className={selected ? "max-xl:hidden" : undefined}>
       <CardHeader className="flex flex-row items-center justify-between gap-2">
         <CardTitle>{tr("maintenance:transactions.ordres_de_travail")}</CardTitle>
         <Button size="sm" variant="outline" data-testid="eam-direct-order"
@@ -68,21 +79,27 @@ export function OrdersTab({ tenantId, setup, selected, onSelect }: {
           <BulkButton count={targets.cancel.length} label={tr("maintenance:transactions.annuler")} danger disabled={bulk.isPending} onClick={() => setCancelling(true)} />
           <ExportMenu size="sm" variant="outline" className="h-7 text-xs" onPick={exportRows}>{tr("maintenance:transactions.exporter")}</ExportMenu>
         </BulkBar>
-        <Table aria-label={tr("maintenance:transactions.ordres_de_travail")}>
+        <Table aria-label={tr("maintenance:transactions.ordres_de_travail")} mobileColumns={[
+          { label: "", kind: "selection" }, { label: tr("maintenance:transactions.n"), kind: "primary" },
+          { label: tr("maintenance:transactions.equipement") }, { label: tr("maintenance:transactions.statut") },
+          { label: tr("maintenance:transactions.heures") }, { label: tr("maintenance:transactions.pieces") }]}>
           <TableHeader><TableRow>
             <SelectAllHead sel={sel} pageIds={table.pagedData.map(orderId)} label={tr("maintenance:transactions.selectionner_tous_les_ordres")} />
             <TableHead>{tr("maintenance:transactions.n")}</TableHead><TableHead>{tr("maintenance:transactions.equipement")}</TableHead><TableHead>{tr("maintenance:transactions.statut")}</TableHead>
-            <TableHead className="text-right">{tr("maintenance:transactions.heures")}</TableHead><TableHead className="text-right">{tr("maintenance:transactions.pieces")}</TableHead>
+            <TableHead className={figures}>{tr("maintenance:transactions.heures")}</TableHead><TableHead className={figures}>{tr("maintenance:transactions.pieces")}</TableHead>
           </TableRow></TableHeader>
           <TableBody>
             {table.pagedData.map((o) => <TableRow key={o.id} data-state={o.id === selected ? "selected" : undefined}
               className="cursor-pointer" onClick={() => onSelect(o.id)}>
               <SelectCell sel={sel} id={o.id} label={tr("maintenance:tpl.select_order", { number: o.number })} />
-              <TableCell className="font-mono text-xs">{o.number}<div className="font-sans text-muted-foreground">{o.title}</div></TableCell>
+              <TableCell className="font-mono text-xs"><Link id={linkId(o.id)} to={{ search: `?tab=orders&order=${o.id}` }} onClick={(e) => e.stopPropagation()}
+                aria-label={`${o.number} ${o.title}`} aria-current={o.id === selected ? "true" : undefined}
+                className="block rounded-sm underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-md:min-h-11">
+                {o.number}<span className="block font-sans text-muted-foreground">{o.title}</span></Link></TableCell>
               <TableCell>{o.equipment_code}</TableCell>
               <TableCell><Badge variant="outline">{ORDER_STATUS_LABEL[o.status]}</Badge></TableCell>
-              <TableCell className="text-right">{formatHours(o.actual_hours)}</TableCell>
-              <TableCell className="text-right">{formatMoney(o.parts_value)}</TableCell>
+              <TableCell className={figures}>{formatHours(o.actual_hours)}</TableCell>
+              <TableCell className={figures}>{formatMoney(o.parts_value)}</TableCell>
             </TableRow>)}
             {list.data?.rows.length === 0 && <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground">
               {tr("maintenance:transactions.aucun_ordre_creez_en_un_depuis_une_notification")}</TableCell></TableRow>}
@@ -92,9 +109,7 @@ export function OrdersTab({ tenantId, setup, selected, onSelect }: {
           onPageChange={table.setPage} />
       </CardContent>
     </Card>
-    {selected
-      ? <OrderPanel tenantId={tenantId} setup={setup} id={selected} onClose={() => onSelect(null)} />
-      : <Card><CardContent className="pt-6 text-sm text-muted-foreground">{tr("maintenance:transactions.selectionnez_un_ordre_pour_le_traiter")}</CardContent></Card>}
+    {selected && <OrderPanel tenantId={tenantId} setup={setup} id={selected} onClose={() => onSelect(null)} />}
     {direct && <DirectOrderDialog setup={setup} busy={creating} onClose={() => setDirect(false)} onSubmit={async (data) => {
       const reply = await runWithReply("create_direct_order", data, tr("maintenance:audit.direct_order_done")) as { order?: { id?: string } } | null;
       if (reply) { setDirect(false); onSelect(reply.order?.id ?? null); }

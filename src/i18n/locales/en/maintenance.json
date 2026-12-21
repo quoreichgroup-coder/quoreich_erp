@@ -955,6 +955,9 @@
     "aucun_equipement_a_etiqueter": "No equipment to label"
   },
   "tpl": {
+    "orders_shown": "{{shown}} of {{total}} orders",
+    "fold": "Collapse {{code}}",
+    "unfold": "Expand {{code}}",
     "reject_named": "Reject « {{name}} »",
     "calendar_code": "Calendar {{code}}",
     "date_n_req": "Date {{n}} *",
@@ -1100,5 +1103,28 @@
     "labour_timing": "Posting timing",
     "labour_timing_confirmation": "At each time entry, in the month of work (recommended)",
     "labour_timing_close": "At the order's financial close"
+  },
+  "ui": {
+    "agenda": "Agenda",
+    "filters": "Filters",
+    "view_planning": "Schedule",
+    "view_shutdowns": "Planned shutdowns",
+    "view_baselines": "Schedule baselines",
+    "planning_views": "Planning views",
+    "location": "Location",
+    "equipment": "Equipment",
+    "center": "Work centre",
+    "priority": "Priority",
+    "status": "Status",
+    "all": "All",
+    "all_f": "All",
+    "clear_filters": "Clear filters",
+    "load_all_orders": "Load counts every order of the work centre, including those hidden by the other filters.",
+    "dates": "Dates",
+    "reported": "Reported",
+    "search_equipment": "Search equipment",
+    "search_equipment_hint": "Code, name or location",
+    "search_location": "Search location",
+    "no_match": "No result for this search."
   }
 }

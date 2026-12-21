@@ -28,7 +28,8 @@ export default function MaintenanceTransactions() {
       <TabsContent value="orders"><OrdersTab tenantId={tenantId} setup={setup} selected={params.get("order")}
         onSelect={(id) => setParams(id ? { tab: "orders", order: id } : { tab: "orders" })} /></TabsContent>
       <TabsContent value="preventive"><MaintenancePreventive tenantId={tenantId} setup={setup} /></TabsContent>
-      <TabsContent value="planning"><MaintenancePlanning tenantId={tenantId} setup={setup}
+      <TabsContent value="planning"><MaintenancePlanning tenantId={tenantId} setup={setup} view={params.get("view")}
+        onView={(view) => setParams({ tab: "planning", ...(view ? { view } : {}) }, { replace: true })}
         onOpenOrder={(id) => setParams({ tab: "orders", order: id })} /></TabsContent>
     </Tabs>}
   </MaintenancePage>;

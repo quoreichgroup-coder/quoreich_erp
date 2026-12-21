@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { identifiants, RUN, surveiller, verifierSocieteE2E } from "./outils";
+import { chercherEquipement } from "./maintenance-outils";
 
 /*
  * Maintenance V266 / V268 (module « en développement ») : nomenclature d'un équipement (pièce de rechange) puis
@@ -27,6 +28,7 @@ test("maintenance : nomenclature et prestation externe demandée à l'achat", as
   await d.getByRole("button", { name: "Enregistrer" }).click();
   await expect(d).toBeHidden();
   await page.goto("/maintenance/master-data");
+  await chercherEquipement(page, equipement);
   const ligne = page.locator("tr").filter({ hasText: equipement });
   await ligne.getByRole("button", { name: "Décrire" }).click();
   d = page.getByRole("dialog");

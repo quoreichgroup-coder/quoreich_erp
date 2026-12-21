@@ -955,6 +955,9 @@
     "aucun_equipement_a_etiqueter": "Aucun équipement à étiqueter"
   },
   "tpl": {
+    "orders_shown": "{{shown}} ordres sur {{total}}",
+    "fold": "Replier {{code}}",
+    "unfold": "Déplier {{code}}",
     "reject_named": "Refuser « {{name}} »",
     "calendar_code": "Calendrier {{code}}",
     "date_n_req": "Date {{n}} *",
@@ -1100,5 +1103,28 @@
     "labour_timing": "Moment de la comptabilisation",
     "labour_timing_confirmation": "À chaque saisie de temps, au mois des travaux (recommandé)",
     "labour_timing_close": "À la clôture financière de l'ordre"
+  },
+  "ui": {
+    "agenda": "Agenda",
+    "filters": "Filtres",
+    "view_planning": "Planning",
+    "view_shutdowns": "Arrêts planifiés",
+    "view_baselines": "Références de planning",
+    "planning_views": "Vues de la planification",
+    "location": "Emplacement",
+    "equipment": "Équipement",
+    "center": "Poste de travail",
+    "priority": "Priorité",
+    "status": "Statut",
+    "all": "Tous",
+    "all_f": "Toutes",
+    "clear_filters": "Effacer les filtres",
+    "load_all_orders": "La charge compte tous les ordres du poste, même ceux que les autres filtres masquent.",
+    "dates": "Dates",
+    "reported": "Déclarée",
+    "search_equipment": "Rechercher un équipement",
+    "search_equipment_hint": "Code, désignation ou emplacement",
+    "search_location": "Rechercher un emplacement",
+    "no_match": "Aucun résultat pour cette recherche."
   }
 }

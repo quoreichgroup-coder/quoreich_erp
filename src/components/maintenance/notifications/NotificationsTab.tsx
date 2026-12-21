@@ -20,6 +20,9 @@ import { PAGE_SIZE, PRIORITIES, ListToolbar, useListFilter, useRun } from "@/com
 
 // ─── Notifications ───
 
+/** Entre 768 et 1279 px, ces colonnes passent sous l'objet : le statut et les actions restent à l'écran. */
+const WIDE_ONLY = "md:max-xl:hidden";
+
 export function NotificationsTab({ tenantId, setup, onOrder }: { tenantId: string; setup: MaintenanceSetup; onOrder: (id: string) => void }) {
   const [filter, filterState] = useListFilter();
   const list = useMaintenanceNotificationList(tenantId, filter);
@@ -51,22 +54,27 @@ export function NotificationsTab({ tenantId, setup, onOrder }: { tenantId: strin
       {list.error && <p role="alert" className="text-sm text-destructive">{list.error.message}</p>}
       <ListToolbar prefix="eam-notifications" state={filterState} shown={rows.length} total={list.data?.total ?? 0}
         statuses={Object.entries(NOTIFICATION_STATUS_LABEL).map(([value, label]) => ({ value, label }))} />
-      <Table aria-label={tr("maintenance:transactions.notifications_de_maintenance")}>
+      <Table aria-label={tr("maintenance:transactions.notifications_de_maintenance")} className="md:max-xl:[&_:is(td,th)]:px-2" mobileColumns={[
+        { label: tr("maintenance:transactions.n") }, { label: tr("maintenance:transactions.equipement") },
+        { label: tr("maintenance:transactions.objet"), kind: "primary" }, { label: tr("maintenance:transactions.priorite") },
+        { label: tr("maintenance:transactions.statut") }, { label: tr("maintenance:transactions.declaree_par"), wide: true },
+        { label: tr("maintenance:transactions.actions"), kind: "actions" }]}>
         <TableHeader><TableRow>
-          <TableHead>{tr("maintenance:transactions.n")}</TableHead><TableHead>{tr("maintenance:transactions.equipement")}</TableHead><TableHead>{tr("maintenance:transactions.objet")}</TableHead><TableHead>{tr("maintenance:transactions.priorite")}</TableHead>
-          <TableHead>{tr("maintenance:transactions.statut")}</TableHead><TableHead>{tr("maintenance:transactions.declaree_par")}</TableHead><TableHead className="text-right">{tr("maintenance:transactions.actions")}</TableHead>
+          <TableHead>{tr("maintenance:transactions.n")}</TableHead><TableHead className={WIDE_ONLY}>{tr("maintenance:transactions.equipement")}</TableHead><TableHead>{tr("maintenance:transactions.objet")}</TableHead><TableHead className={WIDE_ONLY}>{tr("maintenance:transactions.priorite")}</TableHead>
+          <TableHead>{tr("maintenance:transactions.statut")}</TableHead><TableHead className={WIDE_ONLY}>{tr("maintenance:transactions.declaree_par")}</TableHead><TableHead className="text-right">{tr("maintenance:transactions.actions")}</TableHead>
         </TableRow></TableHeader>
         <TableBody>
           {table.pagedData.map((n) => <TableRow key={n.id}>
             <TableCell className="font-mono text-xs">{n.number}</TableCell>
-            <TableCell>{n.equipment_code} — {n.equipment_name}</TableCell>
-            <TableCell>{n.title}{n.rejection_reason && <div className="text-xs text-muted-foreground">{tr("maintenance:transactions.refus")} {n.rejection_reason}</div>}</TableCell>
-            <TableCell>{PRIORITY_LABEL[n.priority]}</TableCell>
+            <TableCell className={WIDE_ONLY}>{n.equipment_code} — {n.equipment_name}</TableCell>
+            <TableCell>{n.title}
+              <div className="hidden text-xs text-muted-foreground md:max-xl:block">{n.equipment_code} · {PRIORITY_LABEL[n.priority]} · {formatDate(n.reported_at)}</div>{n.rejection_reason && <div className="text-xs text-muted-foreground">{tr("maintenance:transactions.refus")} {n.rejection_reason}</div>}</TableCell>
+            <TableCell className={WIDE_ONLY}>{PRIORITY_LABEL[n.priority]}</TableCell>
             <TableCell><Badge variant="outline">{NOTIFICATION_STATUS_LABEL[n.status]}</Badge>
               {n.breakdown && <div className="text-xs text-destructive">{tr("maintenance:transactions.panne")}{n.breakdown_end ? "" : tr("maintenance:transactions.en_cours")}</div>}
               {n.work_order_number && <div className="text-xs text-muted-foreground">{n.work_order_number}</div>}</TableCell>
-            <TableCell>{n.reported_by_name}<div className="text-xs text-muted-foreground">{formatDate(n.reported_at)}</div></TableCell>
-            <TableCell className="space-x-1 text-right whitespace-nowrap">
+            <TableCell className={WIDE_ONLY}>{n.reported_by_name}<div className="text-xs text-muted-foreground">{formatDate(n.reported_at)}</div></TableCell>
+            <TableCell className="text-right"><div className="flex flex-wrap justify-end gap-1 max-md:justify-start">
               {n.status === "new" && <Button size="sm" variant="outline" disabled={busy || !can("plan")}
                 onClick={() => run("qualify_notification", { id: n.id, expected_version: n.version }, tr("maintenance:messages.notification_qualifiee"))}>{tr("maintenance:transactions.qualifier")}</Button>}
               {(n.status === "new" || n.status === "qualified") && <>
@@ -75,7 +83,7 @@ export function NotificationsTab({ tenantId, setup, onOrder }: { tenantId: strin
               </>}
               {n.status !== "rejected" && <Button size="sm" variant="ghost" disabled={busy || (!can("execute") && !can("plan"))}
                 onClick={() => setQualifying(n)}>{tr("maintenance:transactions.defaillance_2")}</Button>}
-            </TableCell>
+            </div></TableCell>
           </TableRow>)}
           {list.data?.rows.length === 0 && <TableRow><TableCell colSpan={7} className="text-center text-muted-foreground">{tr("maintenance:transactions.aucune_notification")}</TableCell></TableRow>}
         </TableBody>

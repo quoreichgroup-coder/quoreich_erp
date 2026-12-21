@@ -1,4 +1,10 @@
-import { useState } from "react";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { useMemo, useState } from "react";
+import { PaginationBar } from "@/components/DataTableControls";
+import { PAGE_SIZE } from "@/components/maintenance/common/lists";
+import { useTableFeatures } from "@/hooks/use-table-features";
+import { matchesSearch } from "@/lib/maintenance-views";
 import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -41,6 +47,12 @@ export function EquipmentTab({ tenantId, setup }: { tenantId: string; setup: Mai
   const canEdit = setup.permissions["maintenance.master_data"] === true;
   const locationName = (id: string | null) => setup.locations.find((l) => l.id === id)?.name ?? "—";
   const sel = useSelection(setup.equipment, equipmentId);
+  const [search, setSearch] = useState("");
+  const found = useMemo(() => {
+    const places = new Map(setup.locations.map((l) => [l.id, `${l.code} ${l.name}`]));
+    return setup.equipment.filter((e) => matchesSearch(search, e.code, e.name, places.get(e.functional_location_id ?? "")));
+  }, [setup.equipment, setup.locations, search]);
+  const table = useTableFeatures({ data: found, pageSize: PAGE_SIZE });
   const [printing, setPrinting] = useState(false);
   const printLabels = async () => {
     setPrinting(true);
@@ -65,30 +77,39 @@ export function EquipmentTab({ tenantId, setup }: { tenantId: string; setup: Mai
       <BulkButton count={sel.chosen.length} label={tr("maintenance:master_data.etiquettes_qr")} disabled={printing} onClick={printLabels} />
     </BulkBar>
     <CardContent className="overflow-x-auto">
-      <Table aria-label={tr("maintenance:master_data.equipements")}>
+      <div className="mb-3 max-w-md space-y-1"><Label htmlFor="eam-equipment-search">{tr("maintenance:ui.search_equipment")}</Label>
+        <Input id="eam-equipment-search" type="search" value={search} maxLength={100} placeholder={tr("maintenance:ui.search_equipment_hint")}
+          onChange={(e) => { setSearch(e.target.value); table.setPage(0); }} /></div>
+      <Table aria-label={tr("maintenance:master_data.equipements")} mobileColumns={[
+        { label: "", kind: "selection" }, { label: tr("maintenance:master_data.code") }, { label: tr("maintenance:master_data.designation"), kind: "primary" },
+        { label: tr("maintenance:master_data.emplacement_fonctionnel") }, { label: tr("maintenance:master_data.criticite") },
+        { label: tr("maintenance:master_data.statut_technique") }, { label: tr("maintenance:master_data.actions"), kind: "actions" }]}>
         <TableHeader><TableRow>
-          <SelectAllHead sel={sel} pageIds={setup.equipment.map((e) => e.id)} label={tr("maintenance:master_data.selectionner_tous_les_equipements")} />
+          <SelectAllHead sel={sel} pageIds={table.pagedData.map(equipmentId)} label={tr("maintenance:master_data.selectionner_tous_les_equipements")} />
           <TableHead>{tr("maintenance:master_data.code")}</TableHead><TableHead>{tr("maintenance:master_data.designation")}</TableHead><TableHead>{tr("maintenance:master_data.emplacement_fonctionnel")}</TableHead>
           <TableHead>{tr("maintenance:master_data.criticite")}</TableHead><TableHead>{tr("maintenance:master_data.statut_technique")}</TableHead><TableHead className="text-right">{tr("maintenance:master_data.actions")}</TableHead>
         </TableRow></TableHeader>
         <TableBody>
-          {setup.equipment.map((e) => <TableRow key={e.id}>
+          {table.pagedData.map((e) => <TableRow key={e.id}>
             <SelectCell sel={sel} id={e.id} label={tr("maintenance:tpl.select_equipment", { code: e.code })} />
             <TableCell className="font-mono text-xs">{e.code}</TableCell>
             <TableCell>{e.name}{e.asset_code && <div className="text-xs text-muted-foreground">{tr("maintenance:master_data.immobilisation")} {e.asset_code}</div>}</TableCell>
             <TableCell>{locationName(e.functional_location_id)}</TableCell>
             <TableCell>{e.criticality ? CRITICALITY_LABEL[e.criticality] : "—"}</TableCell>
             <TableCell>{e.technical_status ? STATUS_LABEL[e.technical_status] : tr("maintenance:master_data.non_decrit")}</TableCell>
-            <TableCell className="space-x-1 whitespace-nowrap text-right">
+            <TableCell className="text-right"><div className="flex flex-wrap justify-end gap-1 max-md:justify-start">
               <Button size="sm" variant="outline" disabled={!canEdit} onClick={() => setEditing(e)}>{tr("maintenance:master_data.decrire")}</Button>
               <Button size="sm" variant="outline" disabled={e.object_version === 0} onClick={() => setSheet(e.id)}>{tr("maintenance:master_data.fiche")}</Button>
               <Button size="sm" variant="ghost" onClick={() => setHistory(e.id)}>{tr("maintenance:master_data.historique")}</Button>
-            </TableCell>
+            </div></TableCell>
           </TableRow>)}
           {setup.equipment.length === 0 && <TableRow><TableCell colSpan={7} className="text-center text-muted-foreground">
             {tr("maintenance:master_data.aucun_equipement_enregistrez_les_dans_stocks")}</TableCell></TableRow>}
+          {setup.equipment.length > 0 && found.length === 0 && <TableRow><TableCell colSpan={7} className="text-center text-muted-foreground">
+            {tr("maintenance:ui.no_match")}</TableCell></TableRow>}
         </TableBody>
       </Table>
+      <PaginationBar page={table.page} totalPages={table.totalPages} totalItems={table.totalItems} pageSize={PAGE_SIZE} onPageChange={table.setPage} />
     </CardContent>
     {editing && <ObjectDialogLoader tenantId={tenantId} setup={setup} equipment={editing} busy={busy} onClose={() => setEditing(null)}
       onSubmit={async (data) => { if (await save("save_object", data, tr("maintenance:messages.equipement_decrit"))) setEditing(null); }} />}

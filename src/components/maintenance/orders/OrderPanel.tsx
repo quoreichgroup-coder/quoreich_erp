@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { OrderAnalyticsDialog, ServicesDialog } from "@/components/maintenance/MaintenanceServicesBom";
@@ -24,6 +24,10 @@ export function OrderPanel({ tenantId, setup, id, onClose }: { tenantId: string;
   const order = useMaintenanceOrder(tenantId, id);
   const { run, busy } = useRun(tenantId);
   const [dialog, setDialog] = useState<null | "edit" | "issue" | "return" | "confirm" | "close" | "cancel" | "reverse" | "apply" | "checks" | "services" | "analytics" | "add">(null);
+  // L'ordre ouvert prend le focus : au téléphone il remplace la liste, au clavier et au lecteur d'écran il est annoncé.
+  const title = useRef<HTMLHeadingElement>(null);
+  const shown = order.data?.id;
+  useEffect(() => { if (shown) title.current?.focus(); }, [shown]);
   if (order.isPending) return <Card><CardContent className="pt-6 text-sm text-muted-foreground">{tr("maintenance:transactions.chargement")}</CardContent></Card>;
   if (order.error || !order.data) return <Card><CardContent className="pt-6 text-sm text-destructive">{order.error?.message}</CardContent></Card>;
   const o = order.data;
@@ -36,12 +40,12 @@ export function OrderPanel({ tenantId, setup, id, onClose }: { tenantId: string;
   };
 
   return <Card>
-    <CardHeader className="flex flex-row items-start justify-between gap-2">
-      <div>
-        <CardTitle>{o.number} — {o.title}</CardTitle>
+    <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-2">
+      <div className="min-w-0 flex-1 basis-60">
+        <CardTitle ref={title} tabIndex={-1} className="scroll-mt-4 break-words leading-tight outline-none max-md:text-xl">{o.number} — {o.title}</CardTitle>
         <p className="text-sm text-muted-foreground">{o.equipment_code} {o.equipment_name} · {ORDER_STATUS_LABEL[o.status]} {tr("maintenance:transactions.priorite_2")} {PRIORITY_LABEL[o.priority].toLowerCase()}{o.notification_number ? tr("maintenance:tpl.from_notification", { number: o.notification_number }) : ""}</p>
       </div>
-      <div className="flex shrink-0 items-center gap-1">
+      <div className="flex flex-wrap items-center gap-1">
         <DocumentPrintButtons testId="eam-order-print" build={() => workOrderDocument(o)} />
         <Button variant="ghost" size="sm" onClick={onClose}>{tr("maintenance:transactions.fermer")}</Button>
       </div>

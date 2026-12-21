@@ -1,5 +1,6 @@
 import { tr } from "@/i18n";
 import { lazyValue } from "@/i18n/lazy-value";
+import { formatDate } from "@/lib/locale-format";
 /**
  * Maintenance (EAM, V265) : types des réponses de public.maintenance(action, données) et règles d'affichage.
  * Les contrôles font foi en base ; ce module ne fait que présenter et préparer les requêtes.
@@ -321,9 +322,9 @@ export function compatibleStrategies(strategies: MaintenanceStrategy[], kind: "t
 export interface MaintenanceDue { plan_code: string; plan_name: string; cycle: string | null; due_date: string | null; due_counter?: number; estimated: boolean }
 
 export interface MaintenancePlanningOrder {
-  id: string; number: string; title: string; status: OrderStatus; priority: MaintenancePriority; equipment_code: string;
+  id: string; number: string; title: string; status: OrderStatus; priority: MaintenancePriority; equipment_id: string; equipment_code: string;
   planned_start: string | null; planned_end: string | null; planned_hours: number; version: number; requires_shutdown: boolean;
-  shutdown_id?: string | null;
+  shutdown_id?: string | null; operations?: { work_center_id: string | null }[];
 }
 export type ShutdownStatus = "planned" | "in_progress" | "completed" | "cancelled";
 export interface MaintenanceShutdown {
@@ -461,10 +462,11 @@ export const ALERT_STATUS_LABEL: Record<MaintenanceAlert["status"], string> = la
 export const CONFLICT_LABEL: Record<MaintenanceConflict["kind"], string> = lazyValue(() => ({ overload: tr("maintenance:labels.conflict.overload"), outside_window: tr("maintenance:labels.conflict.outside_window"), equipment_overlap: tr("maintenance:labels.conflict.equipment_overlap"), shutdown_missing: tr("maintenance:labels.conflict.shutdown_missing"), material_shortage: tr("maintenance:labels.conflict.material_shortage") }));
 
 /** Texte d'un conflit de planification, sans valeur inventée : les champs absents ne sont pas affichés. */
+const conflictDay = (c: MaintenanceConflict) => (c.day ? formatDate(c.day) : "");
 export function conflictText(c: MaintenanceConflict): string {
   switch (c.kind) {
-    case "overload": return tr("maintenance:lib.conflict_overload", { center: c.work_center_code, day: c.day, load: c.load, capacity: c.capacity });
-    case "outside_window": return tr("maintenance:lib.conflict_outside_window", { order: c.order_number, day: c.day });
+    case "overload": return tr("maintenance:lib.conflict_overload", { center: c.work_center_code, day: conflictDay(c), load: c.load, capacity: c.capacity });
+    case "outside_window": return tr("maintenance:lib.conflict_outside_window", { order: c.order_number, day: conflictDay(c) });
     case "equipment_overlap": return tr("maintenance:lib.conflict_equipment_overlap", { equipment: c.equipment_code, order: c.order_number, other: c.other_number });
     case "shutdown_missing": return tr("maintenance:lib.conflict_shutdown_missing", { order: c.order_number });
     case "material_shortage": return tr("maintenance:lib.conflict_material_shortage", { order: c.order_number, shortage: c.shortage, item: c.item_code });
