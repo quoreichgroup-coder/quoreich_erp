@@ -77,7 +77,7 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: {
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user }), useOptionalAuth: () => ({ user }) }));
 vi.mock("@/hooks/use-tenant", () => ({ useTenantId: () => ({ data: tenant }), fetchTenantId: async () => tenant }));
 vi.mock("@/hooks/use-tenant-currency", () => ({ useTenantCurrency: () => "XOF", useTenantInfo: () => ({ data: { currency: "XOF" } }) }));
-vi.mock("@/hooks/use-my-access", () => ({ useMyAccess: () => ({ data: { permissions: [] } }), moduleCan: () => () => true }));
+vi.mock("@/hooks/use-my-access", () => ({ useMyAccess: () => ({ data: { permissions: ["ap.invoice", "procurement.requisition", "procurement.order"] } }), moduleCan: () => () => true }));
 vi.mock("@/hooks/use-document-analytics", () => ({ useDocumentAnalytics: () => ({}), useLineAnalytics: () => ({}) }));
 vi.mock("@/components/AnalyticSelectors", () => ({ AnalyticSelectors: () => null }));
 vi.mock("@/components/LineAnalyticsEditor", () => ({ LineAnalyticsEditor: () => null }));

@@ -22,8 +22,10 @@ const show = (view: DowntimeView) => render(<QueryClientProvider client={new Que
 const resumptions = () => rpc.mock.calls.map(([, a]) => a as Call).filter((a) => a._action === "confirm_resumption");
 beforeEach(() => {
   events = [event(1)]; refusal = null; rpc.mockReset();
-  rpc.mockImplementation(async (_fn: string, a: Call) =>
-    a._action === "snapshot" ? { data: snapshot(a._data), error: null } : refusal ? { data: null, error: refusal } : { data: { tenant_id: "t-1" }, error: null });
+  rpc.mockImplementation(async (fn: string, a: Call) =>
+    fn === "downtime_stop" ? { data: { tenant_id: "t-1", total: 0, open: 0, to_qualify: 0, limit: 25, offset: 0, stops: [], points: [] }, error: null }
+      : fn === "downtime_master" ? { data: { tenant_id: "t-1", reasons: [] }, error: null }
+      : a._action === "snapshot" ? { data: snapshot(a._data), error: null } : refusal ? { data: null, error: refusal } : { data: { tenant_id: "t-1" }, error: null });
 });
 
 describe("Downtime", () => {

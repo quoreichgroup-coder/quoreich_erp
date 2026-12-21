@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { identifiants, RUN, surveiller, verifierSocieteE2E } from "./outils";
-import { chercherEquipement } from "./maintenance-outils";
+import { chercherEquipement, actionOrdre } from "./maintenance-outils";
 
 /*
  * Maintenance V231–V267 (module « en développement ») : gamme avec contrôles, libération, application à un ordre,
@@ -81,7 +81,7 @@ test("maintenance : gamme, contrôles de fin d'intervention et versions", async 
   const ligneOrdre = page.locator("tr").filter({ hasText: objet });
   await expect(ligneOrdre).toContainText(/OTM-\d{4}-\d{4}/);
   await ligneOrdre.click();
-  await page.getByRole("button", { name: "Appliquer une gamme" }).click();
+  await actionOrdre(page, "Appliquer une gamme");
   d = page.getByRole("dialog");
   await d.getByLabel("Gamme libérée *").selectOption({ label: await d.getByLabel("Gamme libérée *").locator("option", { hasText: gamme }).innerText() });
   await d.getByRole("button", { name: "Appliquer" }).click();
@@ -91,12 +91,12 @@ test("maintenance : gamme, contrôles de fin d'intervention et versions", async 
   await expect(controles).toContainText("Absence de fuite : à saisir");
 
   obs.etape("préparation de l'ordre : les contrôles restent");
-  await page.getByRole("button", { name: "Préparer" }).click();
+  await actionOrdre(page, "Préparer");
   d = page.getByRole("dialog");
   await d.getByLabel("Heures prévues 1").fill("1,5");
   await d.getByRole("button", { name: "Enregistrer" }).click();
   await expect(d).toBeHidden();
-  await expect(page.getByText(/Contrôler la courroie — prévu 1,5/)).toBeVisible();
+  await expect(page.getByTestId("eam-order-operations").locator("tr").filter({ hasText: "Contrôler la courroie" })).toContainText("1,5 h");
   await expect(controles).toContainText("Tension courroie : à saisir");
 
   obs.etape("libération et saisie des contrôles");
@@ -104,9 +104,9 @@ test("maintenance : gamme, contrôles de fin d'intervention et versions", async 
   try {
     await page.goto("/maintenance/transactions?tab=orders");
     await page.locator("tr").filter({ hasText: objet }).click();
-    await page.getByRole("button", { name: "Libérer" }).click();
+    await actionOrdre(page, "Libérer");
     await expect(toast(page, "Ordre libéré")).toBeVisible();
-    await page.getByRole("button", { name: "Saisir les contrôles" }).click();
+    await actionOrdre(page, "Saisir les contrôles");
     d = page.getByRole("dialog");
     await d.getByLabel("Valeur mesurée — Tension courroie").fill("25");
     await d.getByLabel("Résultat — Absence de fuite").selectOption("pass");

@@ -72,7 +72,7 @@ export function Attachments({ docType, docId, compact = false }: { docType: Atta
           <div className="space-y-1"><Label className="text-xs" htmlFor={`${idp}-file`}>Fichier à joindre</Label>
             <Input id={`${idp}-file`} ref={fileRef} type="file" className="h-8 text-xs w-56" data-testid="attachment-file"
               onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></div>
-          <div className="space-y-1"><Label className="text-xs" htmlFor={`${idp}-category`}>Catégorie</Label>
+          <div className="space-y-1"><Label className="block text-xs" htmlFor={`${idp}-category`}>Catégorie</Label>
             <select id={`${idp}-category`} className="h-8 px-2 rounded-md border border-input bg-background text-xs" value={category} data-testid="attachment-category"
               onChange={(e) => setCategory(e.target.value)}>
               <option value="">—</option>{options.map((c: any) => <option key={c.id} value={c.id}>{c.label}</option>)}</select></div>

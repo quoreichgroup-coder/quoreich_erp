@@ -79,7 +79,8 @@ export interface MaintenanceList<T> { rows: T[]; total: number; limit: number }
 
 function listData(filter: MaintenanceListFilter): Record<string, unknown> {
   const data: Record<string, unknown> = {};
-  if (filter.status) data.status = filter.status;
+  // « draft,released » : plusieurs statuts à la fois, la base accepte une liste (V403).
+  if (filter.status) data.status = filter.status.includes(",") ? filter.status.split(",") : filter.status;
   if (filter.search?.trim()) data.search = filter.search.trim();
   return data;
 }

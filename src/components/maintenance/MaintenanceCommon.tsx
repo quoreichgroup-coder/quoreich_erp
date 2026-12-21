@@ -46,6 +46,7 @@ export function FieldSelect({ id, label, value, onChange, options, placeholder, 
 }
 
 export const formatHours = (n: number) => `${formatNumber(Number(n), { maximumFractionDigits: 2 })} h`;
+export const formatQuantity = (n: number) => formatNumber(Number(n), { maximumFractionDigits: 3 });
 export const formatMoney = (n: number) =>
   formatNumber(Number(n), { maximumFractionDigits: 0 });
 export const formatDate = (iso: string | null | undefined) => (iso ? formatLocaleDate(iso) : "—");

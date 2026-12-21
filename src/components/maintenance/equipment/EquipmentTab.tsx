@@ -1,6 +1,7 @@
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { MaintenanceStatus } from "@/components/maintenance/common/status";
 import { PaginationBar } from "@/components/DataTableControls";
 import { PAGE_SIZE } from "@/components/maintenance/common/lists";
 import { useTableFeatures } from "@/hooks/use-table-features";
@@ -23,6 +24,7 @@ import { useMaintenanceEquipment, useMaintenanceRead } from "@/hooks/use-mainten
 import {
   CRITICALITY_LABEL, NOTIFICATION_STATUS_LABEL, ORDER_STATUS_LABEL, TECHNICAL_STATUS_LABEL, characteristicInput, characteristicText,
   type MaintenanceEngineering, type MaintenanceEquipment, type MaintenanceEquipmentDetail, type MaintenanceSetup,
+  personName,
 } from "@/lib/maintenance";
 import { tr } from "@/i18n";
 import { useSave } from "@/components/maintenance/common/use-save";
@@ -34,10 +36,17 @@ const equipmentId = (e: MaintenanceEquipment) => e.id;
 export function EquipmentTab({ tenantId, setup }: { tenantId: string; setup: MaintenanceSetup }) {
   const [editing, setEditing] = useState<MaintenanceEquipment | null>(null);
   const [history, setHistory] = useState<string | null>(null);
-  const [sheet, setSheet] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
   const [params, setParams] = useSearchParams();
   const linkedCode = params.get("code");
+  const sheet = params.get("equipment");
+  const openSheet = (id: string | null) => setParams(id ? { tab: "equipment", equipment: id } : { tab: "equipment" });
+  // En quittant la fiche (bouton ou Retour), le focus revient sur l'équipement dans la liste.
+  const lastOpened = useRef<string | null>(null);
+  useEffect(() => {
+    if (sheet) lastOpened.current = sheet;
+    else if (lastOpened.current) { document.getElementById(`eam-sheet-open-${lastOpened.current}`)?.focus(); lastOpened.current = null; }
+  }, [sheet]);
   const [identifying, setIdentifying] = useState(Boolean(linkedCode));
   const closeIdentify = () => {
     setIdentifying(false);
@@ -64,14 +73,17 @@ export function EquipmentTab({ tenantId, setup }: { tenantId: string; setup: Mai
       toast.error(tr("maintenance:messages.impossible_de_generer_les_etiquettes"), { description: error instanceof Error ? error.message : undefined });
     } finally { setPrinting(false); }
   };
-  return <Card>
+  // La fiche remplace la liste ; celle-ci reste montée pour garder recherche, page et sélection.
+  return <>
+  {sheet && <EquipmentSheet key={sheet} tenantId={tenantId} setup={setup} id={sheet} onClose={() => openSheet(null)} />}
+  <Card className={sheet ? "hidden" : undefined}>
     <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2"><CardTitle>{tr("maintenance:master_data.equipements")}</CardTitle>
       <div className="flex flex-wrap gap-2">
         <Button variant="outline" onClick={() => setIdentifying(true)}>{tr("maintenance:master_data.identifier")}</Button>
         <Button variant="outline" disabled={!canEdit} onClick={() => setImporting(true)}>{tr("maintenance:master_data.importer")}</Button>
       </div></CardHeader>
     {identifying && <IdentifyEquipmentDialog tenantId={tenantId} initialCode={linkedCode ?? undefined} onClose={closeIdentify}
-      onFound={(id) => { closeIdentify(); setSheet(id); }} />}
+      onFound={(id) => { setIdentifying(false); openSheet(id); }} />}
     {importing && <MasterDataImportDialog tenantId={tenantId} onClose={() => setImporting(false)} />}
     <BulkBar count={sel.chosen.length} onClear={sel.clear} testId="eam-equipment-bulk">
       <BulkButton count={sel.chosen.length} label={tr("maintenance:master_data.etiquettes_qr")} disabled={printing} onClick={printLabels} />
@@ -96,10 +108,10 @@ export function EquipmentTab({ tenantId, setup }: { tenantId: string; setup: Mai
             <TableCell>{e.name}{e.asset_code && <div className="text-xs text-muted-foreground">{tr("maintenance:master_data.immobilisation")} {e.asset_code}</div>}</TableCell>
             <TableCell>{locationName(e.functional_location_id)}</TableCell>
             <TableCell>{e.criticality ? CRITICALITY_LABEL[e.criticality] : "—"}</TableCell>
-            <TableCell>{e.technical_status ? STATUS_LABEL[e.technical_status] : tr("maintenance:master_data.non_decrit")}</TableCell>
+            <TableCell>{e.technical_status ? <MaintenanceStatus status={e.technical_status} label={STATUS_LABEL[e.technical_status]} /> : tr("maintenance:master_data.non_decrit")}</TableCell>
             <TableCell className="text-right"><div className="flex flex-wrap justify-end gap-1 max-md:justify-start">
               <Button size="sm" variant="outline" disabled={!canEdit} onClick={() => setEditing(e)}>{tr("maintenance:master_data.decrire")}</Button>
-              <Button size="sm" variant="outline" disabled={e.object_version === 0} onClick={() => setSheet(e.id)}>{tr("maintenance:master_data.fiche")}</Button>
+              <Button id={`eam-sheet-open-${e.id}`} size="sm" variant="outline" disabled={e.object_version === 0} onClick={() => openSheet(e.id)}>{tr("maintenance:master_data.fiche")}</Button>
               <Button size="sm" variant="ghost" onClick={() => setHistory(e.id)}>{tr("maintenance:master_data.historique")}</Button>
             </div></TableCell>
           </TableRow>)}
@@ -113,9 +125,8 @@ export function EquipmentTab({ tenantId, setup }: { tenantId: string; setup: Mai
     </CardContent>
     {editing && <ObjectDialogLoader tenantId={tenantId} setup={setup} equipment={editing} busy={busy} onClose={() => setEditing(null)}
       onSubmit={async (data) => { if (await save("save_object", data, tr("maintenance:messages.equipement_decrit"))) setEditing(null); }} />}
-    {sheet && <EquipmentSheet tenantId={tenantId} setup={setup} id={sheet} onClose={() => setSheet(null)} />}
     {history && <HistoryDialog tenantId={tenantId} id={history} onClose={() => setHistory(null)} />}
-  </Card>;
+  </Card></>;
 }
 
 /** Attend la fiche (classe et valeurs actuelles) avant d'ouvrir « Décrire » : le formulaire part de l'état enregistré. */
@@ -198,7 +209,7 @@ function HistoryDialog({ tenantId, id, onClose }: { tenantId: string; id: string
               {` ${formatDate(n.reported_at)}`}</li>)}{detail.data!.notifications.length === 0 && <li className="text-muted-foreground">{tr("maintenance:master_data.aucune")}</li>}</ul></div>
           <div><h3 className="font-semibold">{tr("maintenance:master_data.garde_stocks")}</h3>
             <ul>{detail.data!.custody.map((c, i) => <li key={i}>{String(c.occurred_on ?? "")} · {String(c.action ?? "")} ·
-              {` ${String(c.actor_name ?? "")}`}</li>)}{detail.data!.custody.length === 0 && <li className="text-muted-foreground">{tr("maintenance:master_data.aucun_mouvement")}</li>}</ul></div>
+              {` ${personName(c.actor_name as string | null)}`}</li>)}{detail.data!.custody.length === 0 && <li className="text-muted-foreground">{tr("maintenance:master_data.aucun_mouvement")}</li>}</ul></div>
         </div>}
     </DialogContent>
   </Dialog>;

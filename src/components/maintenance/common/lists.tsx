@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -38,8 +39,10 @@ function useDebounced(value: string, ms = 300) {
 }
 
 export function useListFilter(): [MaintenanceListFilter, { search: string; status: string; setSearch: (v: string) => void; setStatus: (v: string) => void }] {
-  const [search, setSearch] = useState("");
-  const [status, setStatus] = useState("");
+  // Un lien du tableau de bord ou du contrôle ouvre la liste déjà filtrée (?status=…&search=…).
+  const [params] = useSearchParams();
+  const [search, setSearch] = useState(() => params.get("search") ?? "");
+  const [status, setStatus] = useState(() => params.get("status") ?? "");
   const applied = useDebounced(search);
   return [{ search: applied, status }, { search, status, setSearch, setStatus }];
 }

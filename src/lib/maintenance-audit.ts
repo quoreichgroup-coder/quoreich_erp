@@ -1,6 +1,6 @@
 import { tr } from "@/i18n";
 import type { DocumentPdf } from "@/lib/document-pdf";
-import { CONDITION_LABEL, ORDER_STATUS_LABEL, PRIORITY_LABEL, type MaintenanceOrder } from "@/lib/maintenance";
+import { CONDITION_LABEL, ORDER_STATUS_LABEL, personName, PRIORITY_LABEL, type MaintenanceOrder } from "@/lib/maintenance";
 
 /*
  * Audit approfondi du module Maintenance (20/12/2026), corrections de l'écran : M-02, M-06, M-23.
@@ -118,7 +118,7 @@ export function workOrderDocument(o: MaintenanceOrder): Omit<DocumentPdf, "compa
       [t("planned_start"), dateFr(o.planned_start)],
       [t("planned_end"), dateFr(o.extra?.planned_end)],
       [t("section"), o.extra?.analytic_code ?? "—"],
-      [t("prepared_by"), o.created_by_name],
+      [t("prepared_by"), personName(o.created_by_name)],
     ],
     columns: [
       { label: t("col_kind") }, { label: t("col_label") }, { label: t("col_place") },

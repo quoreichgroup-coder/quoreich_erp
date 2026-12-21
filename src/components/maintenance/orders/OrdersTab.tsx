@@ -1,9 +1,9 @@
+import { MaintenanceStatus } from "@/components/maintenance/common/status";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/contexts/AuthContext";
 import { formatHours, formatMoney } from "@/components/maintenance/MaintenanceCommon";
 import { BulkBar, BulkButton, SelectAllHead, SelectCell, useBulkRun, useSelection } from "@/components/BulkSelection";
@@ -72,7 +72,8 @@ export function OrdersTab({ tenantId, setup, selected, onSelect }: {
       <CardContent className="overflow-x-auto p-0 pb-4">
         {list.error && <p role="alert" className="px-6 text-sm text-destructive">{list.error.message}</p>}
         <div className="px-6"><ListToolbar prefix="eam-orders" state={filterState} shown={rows.length} total={list.data?.total ?? 0}
-          statuses={Object.entries(ORDER_STATUS_LABEL).map(([value, label]) => ({ value, label }))} /></div>
+          statuses={[{ value: "draft,released,in_progress", label: tr("maintenance:ui.open_group_orders") }, { value: "draft,released", label: tr("maintenance:ui.todo_orders") },
+            ...Object.entries(ORDER_STATUS_LABEL).map(([value, label]) => ({ value, label }))]} /></div>
         <BulkBar count={sel.chosen.length} onClear={sel.clear} testId="eam-orders-bulk">
           <BulkButton count={targets.release.length} label={tr("maintenance:transactions.liberer")} disabled={bulk.isPending}
             onClick={() => runBulk(targets.release, "release_order", {}, tr("maintenance:messages.ordre_s_libere_s"))} />
@@ -97,7 +98,7 @@ export function OrdersTab({ tenantId, setup, selected, onSelect }: {
                 className="block rounded-sm underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-md:min-h-11">
                 {o.number}{" "}<span className="block font-sans text-muted-foreground">{o.title}</span></Link></TableCell>
               <TableCell>{o.equipment_code}</TableCell>
-              <TableCell><Badge variant="outline">{ORDER_STATUS_LABEL[o.status]}</Badge></TableCell>
+              <TableCell><MaintenanceStatus status={o.status} label={ORDER_STATUS_LABEL[o.status]} /></TableCell>
               <TableCell className={figures}>{formatHours(o.actual_hours)}</TableCell>
               <TableCell className={figures}>{formatMoney(o.parts_value)}</TableCell>
             </TableRow>)}

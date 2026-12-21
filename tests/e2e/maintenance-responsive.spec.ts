@@ -6,7 +6,7 @@ const LARGEURS = [320, 390, 768, 1440];
 const T = "/maintenance/transactions?tab=", D = "/maintenance/master-data?tab=";
 const PAGES = ["/maintenance", `${T}notifications`, `${T}orders`, `${T}orders&order=o2`, `${T}preventive`, `${T}planning`,
   `${T}planning&view=orders`, `${T}planning&view=shutdowns`, `${T}planning&view=baselines`,
-  `${D}equipment`, `${D}locations`, `${D}work-centers`, "/maintenance/reporting", "/maintenance/control", "/maintenance/settings"];
+  `${D}equipment`, `${D}equipment&equipment=e0`, `${D}locations`, `${D}work-centers`, "/maintenance/reporting", "/maintenance/control", "/maintenance/settings"];
 
 const cadre = async (l: Locator) => {
   const b = await l.boundingBox();
@@ -44,6 +44,7 @@ for (const width of LARGEURS) test(`aucun débordement à ${width}px`, async ({ 
   for (const chemin of PAGES) {
     await page.goto(chemin);
     await expect(page.locator("h1")).toBeVisible();
+    await expect(page).not.toHaveURL(/\/login/);
     await expect(page.getByText("Chargement…")).toHaveCount(0);
     await sansDebordement(page, chemin);
   }
@@ -200,4 +201,117 @@ test("cibles tactiles de 44 px au téléphone", async ({ page }) => {
   await haut(page.getByRole("button", { name: "Replier SITE-BRO", exact: true }), "Replier");
   await page.goto(`${T}orders&order=o2`);
   await haut(page.getByRole("button", { name: "Fermer" }), "Fermer");
+});
+
+for (const width of [390, 1440]) test(`ordre à ${width}px : une action principale, la suite dans un menu, le blocage écrit`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 844 });
+  await seedMaintenance(page);
+  await page.goto(`${T}orders&order=o2`);
+  const barre = page.getByTestId("eam-order-actions");
+  await expect(barre.getByRole("button")).toHaveText(width < 768 ? ["Saisir les contrôles", "Plus d'actions"]
+    : ["Saisir les contrôles", "Saisir du temps", "Sortir des pièces", "Plus d'actions"]);
+  await dansLEcran(page, barre.getByRole("button", { name: "Saisir les contrôles" }), "action principale");
+  await expect(page.getByText("Clôture technique possible après une confirmation finale du temps.")).toBeVisible();
+  const menu = barre.getByRole("button", { name: "Plus d'actions" });
+  await menu.click();
+  await expect(page.getByRole("menuitem", { name: "Clôture technique" })).toBeDisabled();
+  const prestations = page.getByRole("menuitem", { name: "Prestations" });
+  await dansLEcran(page, prestations, "entrée du menu");
+  // Le menu s'ouvre avec un zoom : la hauteur se mesure une fois l'animation finie.
+  if (width < 768) await expect.poll(async () => (await cadre(prestations)).height).toBeGreaterThanOrEqual(43.5);
+  // Une fenêtre ouverte depuis le menu se referme sans bloquer la page, et rend le focus au menu.
+  await prestations.click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(menu).toBeFocused();
+  await barre.getByRole("button", { name: "Saisir les contrôles" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+});
+
+for (const width of [320, 390]) test(`ordre à ${width}px : les actions restent à portée sans cacher la fin de l'ordre`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 844 });
+  await seedMaintenance(page);
+  await page.goto(`${T}orders&order=o2`);
+  await page.getByRole("heading", { name: "Historique" }).scrollIntoViewIfNeeded();
+  await dansLEcran(page, page.getByRole("button", { name: "Saisir les contrôles" }), "action principale après défilement");
+  const barre = await cadre(page.getByTestId("eam-order-actions"));
+  expect(Math.round(barre.y + barre.height), "rien ne dépasse sous la barre").toBe(844);
+  // En bas de page, la dernière ligne reste au-dessus de la barre, même quand celle-ci passe sur deux lignes.
+  await page.evaluate(() => document.querySelectorAll("main, html").forEach((e) => e.scrollTo(0, e.scrollHeight)));
+  const fin = page.getByText(/Awa Traoré · Temps saisi/);
+  await expect.poll(async () => { const b = await cadre(fin); return b.y + b.height; }).toBeLessThanOrEqual(barre.y);
+});
+
+test("ordre : prévu, réel et reste en tableau, avec leur total et un historique lisible", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await seedMaintenance(page);
+  await page.goto(`${T}orders&order=o2`);
+  const operations = page.getByRole("table", { name: "Opérations" });
+  await expect(operations.getByRole("columnheader")).toHaveText(["Opération", "Prévu", "Réel", "Reste"]);
+  await expect(operations.locator("tbody tr").last()).toHaveText(/Total.*8 h.*2 h.*6 h/);
+  await expect(page.getByRole("table", { name: "Coûts" }).locator("tbody tr")).toHaveCount(4);
+  await expect(page.getByText(/Awa Traoré · Pièces sorties/)).toBeVisible();
+  expect(await tableauxCoupes(page)).toEqual([]);
+});
+
+for (const width of LARGEURS) test(`fiche équipement à ${width}px : pleine page, adresse et liens`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 });
+  await seedMaintenance(page);
+  await page.goto(`${D}equipment`);
+  await page.getByLabel("Rechercher un équipement").fill("EQ-0003");
+  await page.locator("tr").filter({ hasText: "EQ-0003" }).getByRole("button", { name: "Fiche" }).click();
+  await expect(page).toHaveURL(/tab=equipment&equipment=e2/);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  const titre = page.getByRole("heading", { name: /^Fiche équipement EQ-0003/ });
+  await expect(titre).toBeFocused();
+  await dansLEcran(page, page.getByRole("button", { name: "Retour aux équipements" }), "retour");
+  expect(await tableauxCoupes(page)).toEqual([]);
+  await sansDebordement(page, "fiche équipement");
+  await page.getByRole("button", { name: "Journal", exact: true }).click();
+  await expect(page.getByText(/Mise en service · Awa Traoré/)).toBeInViewport();
+  // Recharger garde la fiche ; Retour ramène à la liste, la recherche conservée.
+  await page.getByRole("button", { name: "Retour aux équipements" }).click();
+  await expect(page.getByLabel("Rechercher un équipement")).toHaveValue("EQ-0003");
+  await expect(page.locator("tr").filter({ hasText: "EQ-0003" }).getByRole("button", { name: "Fiche" })).toBeFocused();
+  await page.goBack();
+  await page.reload();
+  await expect(titre).toBeVisible();
+  await page.getByRole("link", { name: "OT-2026-0003" }).click();
+  await expect(page.getByRole("heading", { name: /^OT-2026-0003/ })).toBeVisible();
+});
+
+test("tableau de bord et contrôle : chaque lien ouvre la liste déjà filtrée", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await seedMaintenance(page);
+  const demandes: unknown[] = [];
+  page.on("request", (r) => { if (/rpc\/maintenance/.test(r.url())) { const b = r.postDataJSON(); if (/read_(orders|notifications)/.test(b._action)) demandes.push(b._data); } });
+  await page.goto("/maintenance");
+  await page.getByTestId("kpi-maintenance-backlog").getByRole("link").click();
+  await expect(page.getByLabel("Statut")).toHaveValue("draft,released,in_progress");
+  expect(demandes).toContainEqual(expect.objectContaining({ status: ["draft", "released", "in_progress"] }));
+  await page.goto("/maintenance");
+  await page.getByTestId("kpi-maintenance-new").getByRole("link").click();
+  await expect(page.getByLabel("Statut")).toHaveValue("new,qualified");
+  await page.goto("/maintenance");
+  // Aucune liste ne montre exactement ces ordres : le chiffre reste sans lien plutôt que d'en ouvrir une autre.
+  await expect(page.getByTestId("kpi-maintenance-overdue")).toContainText("9");
+  await expect(page.getByTestId("kpi-maintenance-overdue").getByRole("link")).toHaveCount(0);
+  await page.goto("/maintenance/control");
+  await page.getByRole("link", { name: "AVM-2026-0001", exact: true }).click();
+  await expect(page.locator("#eam-notifications-search")).toHaveValue("AVM-2026-0001");
+  await page.goto(`${T}planning`);
+  const conflits = page.getByTestId("eam-planning-conflicts");
+  await conflits.locator("summary").click();
+  const lien = conflits.getByRole("link").first(), numero = await lien.innerText();
+  await lien.click();
+  await expect(page.locator("#eam-orders-search")).toHaveValue(numero);
+});
+
+test("fiche équipement : emplacement affecté sans installation datée, repris pour l'installation", async ({ page }) => {
+  await seedMaintenance(page);
+  await page.goto(`${D}equipment&equipment=e4`);
+  await expect(page.getByText(/affecté à .+, sans date d'installation enregistrée/)).toBeVisible();
+  await page.getByTestId("eam-equipment-sheet").getByRole("button", { name: "Installer", exact: true }).click();
+  await expect(page.getByLabel("Emplacement fonctionnel *")).not.toHaveValue("");
 });
