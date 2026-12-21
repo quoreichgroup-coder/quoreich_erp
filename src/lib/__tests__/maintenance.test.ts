@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  hasLiveFinalConfirmation, hourVariances, maintenanceKpis, orderActions, overdueOrders, parsePositive, returnable,
+  hasLiveFinalConfirmation, hourVariances, maintenanceKpis, orderActions, overdueOrders, parsePositive, remainingHours, returnable,
   reversibleConfirmations,
   type MaintenanceConfirmation, type MaintenanceNotification, type MaintenanceOrderSummary,
 } from "../maintenance";
@@ -34,6 +34,19 @@ describe("maintenance — règles d'écran", () => {
     expect(orderActions({ ...running, confirmations: [] }, "u1", all, true).close).toBe(false);
     expect(reversibleConfirmations([final, confirmation({ id: "r", hours: -2, reversal_of: "f" }), confirmation({ id: "x" })])
       .map((c) => c.id)).toEqual(["x"]);
+  });
+
+  it("le reste d'une opération terminée est nul, même si le réel est sous le prévu", () => {
+    const op = { id: "op1", planned_hours: 10, actual_hours: 7 };
+    const final = confirmation({ id: "f", operation_id: "op1", hours: 7, is_final: true });
+    const left = (confirmations: MaintenanceConfirmation[], status: "in_progress" | "technically_closed" = "in_progress") =>
+      remainingHours({ status, confirmations }, op);
+    expect(left([confirmation({ operation_id: "op1", hours: 7 })])).toBe(3);
+    expect(left([final])).toBe(0);
+    expect(left([{ ...final, operation_id: "op2" }])).toBe(3);
+    expect(left([final, confirmation({ id: "r", operation_id: "op1", hours: -7, reversal_of: "f" })])).toBe(3);
+    expect(left([], "technically_closed")).toBe(0);
+    expect(remainingHours({ status: "in_progress", confirmations: [] }, { ...op, actual_hours: 12 })).toBe(0);
   });
 
   it("lit les saisies françaises et refuse le reste", () => {

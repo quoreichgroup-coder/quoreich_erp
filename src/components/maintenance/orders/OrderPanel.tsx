@@ -16,7 +16,7 @@ import { DocumentPrintButtons } from "@/components/DocumentDetail";
 import { workOrderDocument } from "@/lib/maintenance-audit";
 import { useMaintenanceOrder } from "@/hooks/use-maintenance";
 import {
-  CONDITION_LABEL, ORDER_STATUS_LABEL, PRIORITY_LABEL, eventLabel, pendingChecks, returnable,
+  CONDITION_LABEL, ORDER_STATUS_LABEL, PRIORITY_LABEL, eventLabel, pendingChecks, remainingHours, returnable,
   type MaintenanceOrder, type MaintenanceSetup, type MaintenanceWriteAction,
   personName,
 } from "@/lib/maintenance";
@@ -160,9 +160,9 @@ function OrderLines({ o }: { o: MaintenanceOrder }) {
           {(op.checks ?? []).length > 0 && <ul className="mt-1 text-xs font-normal" data-testid="eam-order-checks">{op.checks!.map((k) => <li key={k.id}>
             {k.label} : {k.result === "pass" ? tr("maintenance:tpl.pass_lower") : k.result === "fail" ? tr("maintenance:tpl.fail_notes", { notes: k.notes ?? "" }) : tr("maintenance:transactions.a_saisir")}
             {k.measured_value != null && ` — ${k.measured_value}${k.unit ? ` ${k.unit}` : ""}`}</li>)}</ul>}
-        </>, formatHours(op.planned_hours), formatHours(op.actual_hours), formatHours(left(op.planned_hours, op.actual_hours))] }))}
+        </>, formatHours(op.planned_hours), formatHours(op.actual_hours), formatHours(remainingHours(o, op))] }))}
         total={[tr("maintenance:ui.total"), formatHours(sum(o.operations.map((op) => op.planned_hours))), formatHours(sum(o.operations.map((op) => op.actual_hours))),
-          formatHours(sum(o.operations.map((op) => left(op.planned_hours, op.actual_hours))))]} />
+          formatHours(sum(o.operations.map((op) => remainingHours(o, op))))]} />
     </Section>
     <Section title={tr("maintenance:transactions.pieces")}>
       <LinesTable label={tr("maintenance:transactions.pieces")} testId="eam-order-parts" empty={tr("maintenance:transactions.aucune_piece_prevue")}

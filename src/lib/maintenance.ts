@@ -172,6 +172,18 @@ export function hasLiveFinalConfirmation(confirmations: MaintenanceConfirmation[
   return confirmations.some((c) => c.is_final && !c.reversal_of && !reversed.has(c.id));
 }
 
+/** Opération terminée : une confirmation finale la vise et n'a pas été contre-passée (sans opération, elle vise tout l'ordre). */
+export function operationIsFinal(operationId: string, confirmations: MaintenanceConfirmation[]): boolean {
+  return hasLiveFinalConfirmation(confirmations.filter((c) => c.operation_id === operationId || c.operation_id === null));
+}
+
+/** Reste à faire : nul dès que l'opération est terminée ou l'ordre clos, même si le réel est sous le prévu. */
+export function remainingHours(order: Pick<MaintenanceOrder, "status" | "confirmations">,
+  op: Pick<MaintenanceOperation, "id" | "planned_hours" | "actual_hours">): number {
+  if (order.status === "technically_closed" || order.status === "cancelled" || operationIsFinal(op.id, order.confirmations)) return 0;
+  return Math.max(0, Number(op.planned_hours) - Number(op.actual_hours));
+}
+
 export function reversibleConfirmations(confirmations: MaintenanceConfirmation[]): MaintenanceConfirmation[] {
   const reversed = new Set(confirmations.filter((c) => c.reversal_of).map((c) => c.reversal_of));
   return confirmations.filter((c) => !c.reversal_of && !reversed.has(c.id));
