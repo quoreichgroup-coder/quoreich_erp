@@ -64,5 +64,6 @@ Aucune donnée existante n'est modifiée par les migrations. Les écarts anciens
 * CI de la PR #91 : suite web verte ; suite navigateur simulée verte, dont l'affichage de 320 à 1 440 px.
 * Session réelle, API Java et PostgreSQL : parcours 10, 20, 30, 40, 50, 80 et 81, **24 verts sur 24**, dont l'annulation d'un
   mouvement (`80-tresorerie`, troisième test). V421 et V422 appliquées par Flyway sur une base arrêtée à V420.
-* Après ces parcours : clients 50 000, fournisseurs 30 000, caisse 1 000, identiques au grand livre ; écart de banque : T6.
+* Après ces parcours : clients 50 000, fournisseurs 30 000, caisse 1 000, identiques au grand livre ; écart de banque : T6,
+  résorbé ensuite par la reprise V423 (`80-tresorerie`, quatrième test) : banque et compte 521 à −139 300, sans écart.
   Contrôles d'intégrité tous conformes.
