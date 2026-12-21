@@ -663,7 +663,27 @@
     "rejeter": "Reject",
     "rejeter_l_ecriture": "Reject the entry",
     "motif_du_rejet": "Reason for rejection",
-    "annuler": "Cancel"
+    "annuler": "Cancel",
+    "approbation_desactivee": "Approval of manual entries is off: they are posted without a second person.",
+    "ouvrir_les_parametres": "Turn it on in the settings",
+    "etat": "Status",
+    "en_attente": "Pending",
+    "rejetees": "Rejected",
+    "ecriture_s_approuvee_s": "entries approved and posted",
+    "ecriture_s_rejetee_s": "entries rejected",
+    "ecritures_a_approuver": "Entries to approve",
+    "tout_selectionner": "Select all entries to approve",
+    "selectionner": "Select entry {{n}}",
+    "ecriture": "Entry",
+    "date": "Date",
+    "libelle": "Description",
+    "montant": "Amount",
+    "aucune_ecriture": "No entry with this status.",
+    "lignes": "Entry lines",
+    "compte": "Account",
+    "debit": "Debit",
+    "credit": "Credit",
+    "soumise_par": "Submitted by"
   },
   "drilldown": {
     "montant_de_la_rubrique": ". Line amount:",
@@ -1027,7 +1047,6 @@
     "statut": "Status",
     "lot": "Batch",
     "aucune_ecriture_pour_ces_criteres": "No entry for these criteria.",
-    "ecritures_recurrentes_non_disponibles_a_ce_jour": "Recurring entries: not available yet (no template is managed by the database).",
     "livres_auxiliaires": "Subledgers",
     "ecritures_manuelles": "Manual entries",
     "contre_passations": "Reversals",
@@ -1058,7 +1077,8 @@
     "toutes": "All",
     "jl": "Jnl",
     "selectionner_v0": "Select {{v0}}",
-    "import_d_ecritures": "Entry import"
+    "import_d_ecritures": "Entry import",
+    "a_approuver": "To approve"
   },
   "journal_entries": {
     "nouvelle_ecriture": "New entry",

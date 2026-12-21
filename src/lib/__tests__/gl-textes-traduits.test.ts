@@ -4,7 +4,7 @@ import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
 /** Écrans du grand livre : aucun texte affiché n'est codé en dur, tout passe par les traductions (gl.json). */
-const ECRANS = ["JournalEntries", "GLTransactions", "GLMasterData", "ChartFrameworks", "GLReporting", "GLControl", "GLSettings"];
+const ECRANS = ["../components/GlApprovalQueue", "JournalEntries", "GLTransactions", "GLMasterData", "ChartFrameworks", "GLReporting", "GLControl", "GLSettings"];
 const ATTRIBUTS = new Set(["title", "label", "placeholder", "aria-label", "alt", "description"]);
 const MOT = /[A-Za-zÀ-ÿ]{3,}/;
 
