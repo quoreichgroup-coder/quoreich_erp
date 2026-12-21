@@ -35,3 +35,23 @@ datent des anciens numéros. Une base qui a reçu V352 ou V353 doit être restau
 - Preuves : `DowntimePiloteIT`, `DowntimeWorkspace.test.tsx`, `downtime-shifts.test.ts`.
 
 Inchangé : données synthétiques seulement, aucun indicateur publié, aucune mise en production.
+
+## Données de base et règles, V432 (lot MII-1, branche `module/downtime-mii`)
+
+Structure reprise de SAP MII / OEE et validée par le propriétaire le 21/12/2026. Ce lot ne crée aucun arrêt réel et ne publie aucun indicateur.
+
+- **Lignes** (`downtime_lines`) : un site de Production (`core_sites`), qui porte aussi le fuseau horaire.
+- **Points d'arrêt** (`downtime_points`) : un centre de travail rattaché au même site dans Production, un équipement facultatif, goulot ou non,
+  dates de validité. Une machine n'est suivie que par un point actif.
+- **Motifs** (`downtime_reasons`) : famille, catégorie, motif. Le motif porte l'effet sur le temps (planifié, non planifié, flux) et peut être limité
+  à des points. Une liste de départ est proposée à la demande, jamais imposée.
+- **Quarts** (`downtime_shifts`) : heures locales du site, pauses, jours travaillés du calendrier Maintenance. Deux quarts du même site
+  (ou de la même ligne) ne se chevauchent pas. Une ligne qui a ses propres quarts n'utilise plus ceux du site.
+- **Règles** (`downtime_settings`) : seuil de micro-arrêt (10 min par défaut), micro-arrêts comptés ou non, règle d'arrêt de la ligne, délai de
+  saisie tardive (vide = aucun contrôle), motif obligatoire. Elles s'appliqueront à partir du lot MII-2.
+- Droits `downtime.master` et `downtime.settings`, donnés à l'administrateur. Tables fermées : tout passe par `downtime_master`
+  (API `POST /api/v1/downtime/master/{action}`), avec contrôle de version et historique `downtime_master_history`.
+- `downtime_pilot_events.event_no` est unique par société, et non plus pour toute la base.
+
+Limites connues : les exceptions datées des calendriers Maintenance ne sont pas encore lues ; la page Quarts reste celle du pilote (Q1 / Q2) jusqu'au
+lot MII-2 ; le pilote garde ses points `SYN-`. Preuves : `DowntimeDonneesDeBaseIT`, `DowntimeMasterData.test.tsx`, `downtime-master.test.ts`.

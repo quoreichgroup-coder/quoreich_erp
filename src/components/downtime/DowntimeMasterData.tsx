@@ -1,0 +1,186 @@
+import { useState, type FormEvent, type ReactNode } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link, useSearchParams } from "react-router-dom";
+import { useTranslation } from "react-i18next";
+import { downtimeMasterRequest } from "@/api/downtime";
+import { downtimeMasterKey, useDowntimeMaster } from "@/hooks/use-downtime-master";
+import { ExportMenu } from "@/components/ExportMenu";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { exportTable } from "@/lib/table-export";
+import { formatBreaks, parseBreaks, reasonTree, shiftMinutes } from "@/lib/downtime-master";
+
+const TABS = ["lines", "points", "reasons", "shifts"] as const;
+type Tab = (typeof TABS)[number];
+const ACTION = { lines: "save_line", points: "save_point", reasons: "save_reason", shifts: "save_shift" } as const;
+const FIELD = "h-10 w-full min-w-0 rounded-md border bg-background px-3 text-sm";
+/** Valeurs du formulaire : tout est texte, sauf les cases et la liste de points. */
+type Draft = { id?: string; version?: number; active: boolean; bottleneck: boolean; point_ids: string[]; text: Record<string, string> };
+type Row = { id: string; active: boolean; cells: ReactNode[]; values: string[]; draft: Draft };
+
+const today = () => new Date().toLocaleDateString("sv-SE");
+export function DowntimeMasterData({ tenant, canManage }: { tenant: string; canManage: boolean }) {
+  const { t, i18n } = useTranslation("downtime");
+  const queryClient = useQueryClient();
+  const master = useDowntimeMaster(tenant);
+  const [params, setParams] = useSearchParams();
+  const tab: Tab = TABS.find((value) => value === params.get("tab")) ?? "lines";
+  const [draft, setDraft] = useState<Draft>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const equipmentText = draft?.text.equipment_code?.trim() ?? "";
+  const equipment = useQuery({
+    queryKey: [...downtimeMasterKey(tenant), "equipment", equipmentText], enabled: tab === "points" && equipmentText.length >= 2, retry: false,
+    queryFn: () => downtimeMasterRequest<{ equipment: { code: string; name: string }[] }>(tenant, "search_equipment", { q: equipmentText }),
+  });
+  const data = master.data;
+  if (master.isPending) return <p role="status">{t("loading")}</p>;
+  if (master.isError || !data) return <div role="alert" className="space-y-2"><p>{master.error?.message}</p>
+    <Button variant="outline" onClick={() => void master.refetch()}>{t("retry")}</Button></div>;
+
+  const code = (rows: { id: string; code: string }[], id: string | null) => rows.find((row) => row.id === id)?.code ?? "";
+  const day = (value: string | null) => value ? new Date(`${value}T00:00:00`).toLocaleDateString(i18n.language) : "";
+  const validity = (row: { valid_from: string; valid_to: string | null }) => `${day(row.valid_from)} → ${day(row.valid_to) || t("master.noEnd")}`;
+  const status = (active: boolean) => t(active ? "master.active" : "master.inactive");
+  const base = (row: { id: string; version: number; active: boolean }, text: Record<string, string | null>, extra: Partial<Draft> = {}): Draft => ({
+    id: row.id, version: row.version, active: row.active, bottleneck: false, point_ids: [],
+    text: Object.fromEntries(Object.entries(text).map(([key, value]) => [key, value ?? ""])), ...extra });
+  const row = (item: { id: string; active: boolean }, values: string[], draftOf: Draft, indent = 0): Row => ({ id: item.id, active: item.active, values: [...values, status(item.active)],
+    cells: [<span key="code" className="font-medium" style={{ paddingInlineStart: `${indent}rem` }}>{values[0]}</span>, ...values.slice(1), status(item.active)], draft: draftOf });
+
+  const views: Record<Tab, { columns: string[]; rows: Row[] }> = {
+    lines: { columns: ["code", "name", "site", "status"], rows: data.lines.map((line) => row(line, [line.code, line.name, code(data.sites, line.site_id)],
+      base(line, { code: line.code, name: line.name, site_id: line.site_id }))) },
+    points: { columns: ["code", "name", "line", "workCenter", "equipment", "bottleneck", "validity", "status"], rows: data.points.map((point) => row(point,
+      [point.code, point.name, code(data.lines, point.line_id), code(data.work_centers, point.work_center_id), point.equipment_code ?? "", t(point.bottleneck ? "master.yes" : "master.no"), validity(point)],
+      base(point, { code: point.code, name: point.name, line_id: point.line_id, work_center_id: point.work_center_id, equipment_code: point.equipment_code, valid_from: point.valid_from, valid_to: point.valid_to },
+        { bottleneck: point.bottleneck }))) },
+    reasons: { columns: ["code", "name", "level", "timeElement", "limitedTo", "status"], rows: reasonTree(data.reasons).map((reason) => row(reason,
+      [reason.code, reason.name, t(`master.levels.${reason.level}`), reason.time_element ? t(`master.elements.${reason.time_element}`) : "",
+        reason.level < 3 ? "" : reason.point_ids.map((id) => code(data.points, id)).join(", ") || t("master.everyPoint")],
+      base(reason, { code: reason.code, name: reason.name, parent_id: reason.parent_id, time_element: reason.time_element }, { point_ids: reason.point_ids }), reason.level - 1)) },
+    shifts: { columns: ["code", "name", "site", "line", "calendar", "schedule", "presence", "validity", "status"], rows: data.shifts.map((shift) => row(shift,
+      [shift.code, shift.name, code(data.sites, shift.site_id), code(data.lines, shift.line_id) || t("master.everyLine"), code(data.calendars, shift.calendar_id) || t("master.everyDay"),
+        `${shift.start_time} – ${shift.end_time}`, t("master.minutes", { count: shiftMinutes(shift) }), validity(shift)],
+      base(shift, { code: shift.code, name: shift.name, site_id: shift.site_id, line_id: shift.line_id, calendar_id: shift.calendar_id, start_time: shift.start_time, end_time: shift.end_time,
+        breaks: formatBreaks(shift.breaks), valid_from: shift.valid_from, valid_to: shift.valid_to }))) },
+  };
+  const { columns, rows } = views[tab];
+  const labels = columns.map((column) => t(`master.columns.${column}`));
+  const missing = tab === "lines" || tab === "shifts" ? (data.sites.length === 0 ? "needSite" : "")
+    : tab === "points" ? (data.lines.length === 0 ? "needLine" : data.work_centers.length === 0 ? "needWorkCenter" : "") : "";
+
+  const change = (values: Record<string, string>) => setDraft((current) => current && { ...current, text: { ...current.text, ...values } });
+  const open = (next: Draft) => { setError(""); setDraft(next); };
+  const create = () => open({ active: true, bottleneck: tab === "points", point_ids: [], text: { valid_from: today(),
+    site_id: data.sites.filter((site) => site.active).length === 1 ? data.sites.find((site) => site.active)!.id : "" } });
+
+  async function run(action: string, payload: Record<string, unknown> = {}) {
+    if (busy) return;
+    setBusy(true); setError("");
+    try {
+      await downtimeMasterRequest(tenant, action, payload);
+      await queryClient.invalidateQueries({ queryKey: downtimeMasterKey(tenant) });
+      setDraft(undefined);
+    } catch (refusal) {
+      setError(refusal instanceof Error ? refusal.message : t("actionFailed"));
+    } finally { setBusy(false); }
+  }
+  function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!draft) return;
+    const breaks = parseBreaks(draft.text.breaks ?? "");
+    if (!breaks) { setError(t("master.badBreaks")); return; }
+    void run(ACTION[tab], { ...draft.text, id: draft.id, version: draft.version, active: draft.active,
+      ...(tab === "points" && { bottleneck: draft.bottleneck }), ...(tab === "reasons" && { point_ids: draft.point_ids }), ...(tab === "shifts" && { breaks }) });
+  }
+
+  const text = draft?.text ?? {};
+  const input = (name: string, props: { type?: string; required?: boolean; maxLength?: number; list?: string; placeholder?: string } = {}) => <div key={name}>
+    <Label htmlFor={`dt-m-${name}`}>{t(`master.fields.${name}`)}</Label>
+    <Input id={`dt-m-${name}`} value={text[name] ?? ""} onChange={(event) => change({ [name]: event.target.value })} {...props} /></div>;
+  const select = (name: string, options: { value: string; label: string }[], empty?: string, resets: Record<string, string> = {}) => <div key={name}>
+    <Label htmlFor={`dt-m-${name}`}>{t(`master.fields.${name}`)}</Label>
+    <select id={`dt-m-${name}`} className={FIELD} value={text[name] ?? ""} required={empty === undefined} onChange={(event) => change({ ...resets, [name]: event.target.value })}>
+      <option value="">{empty ?? t("master.choose")}</option>{options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></div>;
+  const check = (name: "active" | "bottleneck") => <label key={name} className="flex min-h-10 items-center gap-2 text-sm">
+    <input type="checkbox" checked={draft?.[name] ?? false} onChange={(event) => setDraft((current) => current && { ...current, [name]: event.target.checked })} />{t(`master.fields.${name}`)}</label>;
+  /** Les valeurs actives, plus celle déjà enregistrée même si elle est devenue inactive. */
+  const options = (items: { id: string; code: string; name: string; active: boolean }[], current?: string) =>
+    items.filter((item) => item.active || item.id === current).map((item) => ({ value: item.id, label: `${item.code} · ${item.name}` }));
+  const parent = data.reasons.find((reason) => reason.id === text.parent_id);
+  const edited = data.reasons.find((reason) => reason.id === draft?.id);
+  const lineSite = data.lines.find((line) => line.id === text.line_id)?.site_id;
+
+  const form: Record<Tab, () => ReactNode> = {
+    lines: () => select("site_id", options(data.sites, text.site_id)),
+    points: () => <>
+      {select("line_id", options(data.lines, text.line_id), undefined, { work_center_id: "" })}
+      {select("work_center_id", options(data.work_centers.filter((center) => center.site_id === lineSite), text.work_center_id))}
+      {input("equipment_code", { list: "dt-m-equipment", maxLength: 80 })}
+      <datalist id="dt-m-equipment">{equipment.data?.equipment.map((item) => <option key={item.code} value={item.code}>{item.name}</option>)}</datalist>
+      {input("valid_from", { type: "date", required: true })}{input("valid_to", { type: "date" })}{check("bottleneck")}
+    </>,
+    reasons: () => <>
+      {edited?.level === 1 ? null : select("parent_id", options(reasonTree(data.reasons).filter((reason) => edited ? reason.level === edited.level - 1 : reason.level < 3), text.parent_id),
+        edited ? undefined : t("master.newFamily"), { time_element: "" })}
+      {parent?.level === 2 && <>
+        {select("time_element", (["unscheduled", "scheduled", "flow"] as const).map((value) => ({ value, label: t(`master.elements.${value}`) })))}
+        <fieldset className="sm:col-span-2"><legend className="text-sm font-medium">{t("master.fields.point_ids")}</legend>
+          <p className="text-xs text-muted-foreground">{t("master.pointsHelp")}</p>
+          <div className="flex flex-wrap gap-x-4">{data.points.filter((point) => point.active || draft?.point_ids.includes(point.id)).map((point) => <label key={point.id} className="flex min-h-10 items-center gap-2 text-sm">
+            <input type="checkbox" checked={draft?.point_ids.includes(point.id) ?? false} onChange={(event) => setDraft((current) => current && { ...current,
+              point_ids: event.target.checked ? [...current.point_ids, point.id] : current.point_ids.filter((id) => id !== point.id) })} />{point.code}</label>)}</div></fieldset>
+      </>}
+    </>,
+    shifts: () => <>
+      {select("site_id", options(data.sites, text.site_id), undefined, { line_id: "" })}
+      {select("line_id", options(data.lines.filter((line) => line.site_id === text.site_id), text.line_id), t("master.everyLine"))}
+      {input("start_time", { type: "time", required: true })}{input("end_time", { type: "time", required: true })}
+      {select("calendar_id", options(data.calendars, text.calendar_id), t("master.everyDay"))}
+      {input("breaks", { placeholder: "12:00-12:30, 15:00-15:10" })}
+      {input("valid_from", { type: "date", required: true })}{input("valid_to", { type: "date" })}
+      <p className="text-xs text-muted-foreground sm:col-span-2">{t("master.shiftHelp", { zone: data.sites.find((site) => site.id === text.site_id)?.timezone ?? "—" })}</p>
+    </>,
+  };
+
+  return <section className="min-w-0 space-y-4">
+    <Tabs value={tab} onValueChange={(value) => { setError(""); setParams({ tab: value }, { replace: true }); }}>
+      <TabsList className="h-auto flex-wrap justify-start">{TABS.map((value) => <TabsTrigger key={value} value={value}>{t(`master.tabs.${value}`)}</TabsTrigger>)}</TabsList>
+      <TabsContent value={tab} className="space-y-3">
+        <p className="text-sm text-muted-foreground">{t(`master.help.${tab}`)}</p>
+        {missing && <p role="note" className="text-sm">{t(`master.${missing}`)} {missing !== "needLine" && <Link className="underline" to="/production/master-data">{t("master.openProduction")}</Link>}</p>}
+        <div className="flex flex-wrap items-center gap-2">
+          {canManage && <Button disabled={Boolean(missing)} onClick={create}>{t(`master.add.${tab}`)}</Button>}
+          {canManage && tab === "reasons" && rows.length === 0 && <Button variant="outline" disabled={busy} onClick={() => void run("propose_reasons")}>{t("master.propose")}</Button>}
+          <ExportMenu variant="outline" disabled={rows.length === 0} onPick={(format) => exportTable(format, rows.map((item) => Object.fromEntries(item.values.map((value, index) => [columns[index], value]))),
+            columns.map((column, index) => ({ key: column, header: labels[index] })), `downtime-${tab}`, t(`master.tabs.${tab}`))}>{t("master.export")}</ExportMenu>
+        </div>
+        {error && !draft && <p role="alert" className="text-destructive">{error}</p>}
+        {rows.length === 0 ? <p>{t("master.empty")}</p> : <Table aria-label={t(`master.tabs.${tab}`)}
+          mobileColumns={[...labels.map((label, index) => index === 0 ? { label, kind: "primary" as const } : { label }), ...(canManage ? [{ label: t("actions"), wide: true }] : [])]}>
+          <TableHeader><TableRow>{labels.map((label) => <TableHead key={label}>{label}</TableHead>)}{canManage && <TableHead>{t("actions")}</TableHead>}</TableRow></TableHeader>
+          <TableBody>{rows.map((item) => <TableRow key={item.id} className={item.active ? undefined : "text-muted-foreground"}>
+            {item.cells.map((cell, index) => <TableCell key={columns[index]}>{cell || "—"}</TableCell>)}
+            {canManage && <TableCell><Button size="sm" variant="outline" aria-label={t("master.editOf", { code: item.values[0] })} onClick={() => open(item.draft)}>{t("master.edit")}</Button></TableCell>}
+          </TableRow>)}</TableBody></Table>}
+      </TabsContent>
+    </Tabs>
+    <Dialog open={Boolean(draft)} onOpenChange={(value) => { if (!value && !busy) setDraft(undefined); }}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+        <DialogHeader><DialogTitle>{draft?.id ? t("master.editOf", { code: text.code }) : t(`master.add.${tab}`)}</DialogTitle>
+          <DialogDescription>{t(`master.help.${tab}`)}</DialogDescription></DialogHeader>
+        <form onSubmit={save} className="space-y-4">
+          <div className="grid gap-3 sm:grid-cols-2">{input("code", { required: true, maxLength: 30 })}{input("name", { required: true, maxLength: 160 })}{draft && form[tab]()}{check("active")}</div>
+          {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+          <DialogFooter className="gap-2"><Button type="button" variant="outline" disabled={busy} onClick={() => setDraft(undefined)}>{t("cancel")}</Button>
+            <Button type="submit" disabled={busy}>{t("master.save")}</Button></DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  </section>;
+}

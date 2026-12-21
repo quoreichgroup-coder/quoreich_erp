@@ -14,7 +14,7 @@
     },
     "master-data": {
       "title": "Downtime — Données de base",
-      "description": "Référentiel fictif du pilote, isolé des données EAM et Production."
+      "description": "Lignes, points d'arrêt, motifs et quarts de la société."
     },
     "reporting": {
       "title": "Downtime — Rapports",
@@ -22,7 +22,7 @@
     },
     "settings": {
       "title": "Downtime — Paramètres",
-      "description": "Initialisation explicite du périmètre synthétique."
+      "description": "Règles de calcul des arrêts et périmètre du pilote."
     },
     "shifts": {
       "title": "Downtime — Quarts",
@@ -132,5 +132,110 @@
     "allFields": "Voir tous les champs sources",
     "empty": "(vide)",
     "page": "Page {{page}} / {{pages}}"
-  }
+  },
+  "master": {
+    "active": "Actif",
+    "inactive": "Inactif",
+    "yes": "Oui",
+    "no": "Non",
+    "noEnd": "sans fin",
+    "minutes_one": "{{count}} min",
+    "minutes_other": "{{count}} min",
+    "everyPoint": "Tous les points",
+    "everyLine": "Toutes les lignes du site",
+    "everyDay": "Tous les jours",
+    "choose": "Choisir…",
+    "newFamily": "Aucun : nouvelle famille",
+    "empty": "Aucune donnée enregistrée.",
+    "export": "Exporter",
+    "edit": "Modifier",
+    "editOf": "Modifier {{code}}",
+    "save": "Enregistrer",
+    "propose": "Proposer une liste de départ",
+    "badBreaks": "Pauses illisibles : écrivez 12:00-12:30, séparées par des virgules.",
+    "needSite": "Aucun site : créez-le d'abord dans Production.",
+    "needLine": "Aucune ligne : créez-la d'abord dans l'onglet Lignes.",
+    "needWorkCenter": "Aucun centre de travail rattaché à un site : rattachez-le dans Production.",
+    "openProduction": "Ouvrir Production",
+    "pointsHelp": "Aucune case cochée : le motif est proposé sur tous les points.",
+    "shiftHelp": "Heures locales du site ({{zone}}). Une fin égale ou antérieure au début tombe le lendemain.",
+    "tabs": {
+      "lines": "Lignes",
+      "points": "Points d'arrêt",
+      "reasons": "Motifs",
+      "shifts": "Quarts"
+    },
+    "add": {
+      "lines": "Ajouter une ligne",
+      "points": "Ajouter un point d'arrêt",
+      "reasons": "Ajouter un motif",
+      "shifts": "Ajouter un quart"
+    },
+    "help": {
+      "lines": "Une ligne regroupe les points d'arrêt d'un même site.",
+      "points": "Un point d'arrêt suit un centre de travail de Production, et si besoin un équipement précis. Seuls les goulots arrêtent la ligne.",
+      "reasons": "Trois niveaux : famille, catégorie, motif. Le motif dit si le temps perdu est planifié, non planifié ou dû au flux.",
+      "shifts": "Deux quarts d'un même site ne se chevauchent pas. Une ligne qui a ses propres quarts n'utilise plus ceux du site."
+    },
+    "levels": {
+      "1": "Famille",
+      "2": "Catégorie",
+      "3": "Motif"
+    },
+    "elements": {
+      "scheduled": "Arrêt planifié",
+      "unscheduled": "Arrêt non planifié",
+      "flow": "Attente de flux"
+    },
+    "columns": {
+      "code": "Code",
+      "name": "Libellé",
+      "site": "Site",
+      "status": "Statut",
+      "line": "Ligne",
+      "workCenter": "Centre de travail",
+      "equipment": "Équipement",
+      "bottleneck": "Goulot",
+      "validity": "Validité",
+      "level": "Niveau",
+      "timeElement": "Effet sur le temps",
+      "limitedTo": "Limité à",
+      "calendar": "Calendrier",
+      "schedule": "Horaires",
+      "presence": "Présence hors pauses"
+    },
+    "fields": {
+      "code": "Code",
+      "name": "Libellé",
+      "site_id": "Site",
+      "active": "Actif",
+      "line_id": "Ligne",
+      "work_center_id": "Centre de travail",
+      "equipment_code": "Équipement (facultatif)",
+      "valid_from": "Valable du",
+      "valid_to": "Valable jusqu'au (facultatif)",
+      "bottleneck": "Goulot de la ligne",
+      "parent_id": "Rattaché à",
+      "time_element": "Effet sur le temps",
+      "point_ids": "Limiter à certains points",
+      "start_time": "Début",
+      "end_time": "Fin",
+      "calendar_id": "Jours travaillés",
+      "breaks": "Pauses"
+    }
+  },
+  "rules": {
+    "title": "Règles de calcul",
+    "help": "Ces règles serviront aux arrêts et indicateurs des prochains lots. Le pilote synthétique ne les utilise pas.",
+    "minor_stop_minutes": "Micro-arrêt : jusqu'à (minutes)",
+    "late_entry_hours": "Saisie tardive refusée après (heures)",
+    "noLimit": "Pas de limite",
+    "line_rule": "La ligne est arrêtée quand",
+    "any_bottleneck": "un goulot est arrêté",
+    "all_bottlenecks": "tous les goulots sont arrêtés",
+    "include_minor_stops": "Compter les micro-arrêts dans les arrêts",
+    "reason_required": "Motif obligatoire pour clore un arrêt",
+    "readOnly": "Lecture seule : il faut le droit de modifier les règles des arrêts."
+  },
+  "pilotData": "Pilote synthétique"
 }
