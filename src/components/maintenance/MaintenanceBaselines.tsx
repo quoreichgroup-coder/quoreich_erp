@@ -114,14 +114,15 @@ function CreateDialog({ from, to, busy, onClose, onSubmit }: {
 function CompareDialog({ tenantId, baseline, onClose }: { tenantId: string; baseline: MaintenanceBaseline; onClose: () => void }) {
   const detail = useMaintenanceRead<MaintenanceBaselineDetail>(tenantId, "read_baseline", { id: baseline.id });
   return <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
-    <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
+    <DialogContent className="max-h-[90vh] max-w-4xl overflow-y-auto">
       <DialogHeader><DialogTitle>{tr("maintenance:baselines.ecarts_a_la_reference_2")} {baseline.name} {tr("maintenance:baselines.texte")}</DialogTitle></DialogHeader>
       {detail.isPending ? <p className="text-sm text-muted-foreground">{tr("maintenance:baselines.chargement")}</p>
         : detail.error || !detail.data ? <p role="alert" className="text-sm text-destructive">{detail.error?.message}</p>
         : <div className="space-y-4">
           <div className="overflow-x-auto"><Table aria-label={tr("maintenance:baselines.ecarts_a_la_reference")} data-testid="eam-baseline-items">
             <TableHeader><TableRow><TableHead>{tr("maintenance:baselines.ordre")}</TableHead><TableHead>{tr("maintenance:baselines.prevu_reference")}</TableHead><TableHead>{tr("maintenance:baselines.prevu_actuel")}</TableHead>
-              <TableHead>{tr("maintenance:baselines.ecart")}</TableHead><TableHead>{tr("maintenance:baselines.statut")}</TableHead><TableHead className="text-right">{tr("maintenance:baselines.charge_figee")}</TableHead></TableRow></TableHeader>
+              <TableHead>{tr("maintenance:baselines.ecart")}</TableHead><TableHead>{tr("maintenance:baselines.statut")}</TableHead><TableHead className="text-right">{tr("maintenance:baselines.charge_figee")}</TableHead>
+              <TableHead className="text-right">{tr("maintenance:load.actual_hours")}</TableHead><TableHead>{tr("maintenance:load.actual_days")}</TableHead></TableRow></TableHeader>
             <TableBody>
               {detail.data.items.map((i) => <TableRow key={i.work_order_id}>
                 <TableCell className="font-mono text-xs">{i.number}</TableCell>
@@ -129,7 +130,15 @@ function CompareDialog({ tenantId, baseline, onClose }: { tenantId: string; base
                 <TableCell className={i.shift_days ? "font-semibold" : ""}>{baselineShift(i)}</TableCell>
                 <TableCell>{ORDER_STATUS_LABEL[i.current_status] ?? i.current_status}</TableCell>
                 <TableCell className="text-right">{formatHours(i.baseline_hours)}</TableCell>
+                <TableCell className="text-right">{formatHours(i.actual_hours ?? 0)}</TableCell>
+                <TableCell>{!i.actual_start ? "—" : i.actual_end === i.actual_start ? formatDate(i.actual_start)
+                  : `${formatDate(i.actual_start)} → ${formatDate(i.actual_end ?? null)}`}</TableCell>
               </TableRow>)}
+              {detail.data.items.length > 0 && <TableRow className="font-semibold">
+                <TableCell colSpan={5}>{tr("maintenance:load.total")}</TableCell>
+                <TableCell className="text-right">{formatHours(detail.data.items.reduce((s, i) => s + Number(i.baseline_hours), 0))}</TableCell>
+                <TableCell className="text-right">{formatHours(detail.data.items.reduce((s, i) => s + Number(i.actual_hours ?? 0), 0))}</TableCell><TableCell />
+              </TableRow>}
             </TableBody>
           </Table></div>
           <div>

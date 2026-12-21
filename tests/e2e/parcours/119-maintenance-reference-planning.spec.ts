@@ -120,6 +120,7 @@ test("maintenance : référence de planning et écarts", async ({ page }, testIn
   await panneau.locator("tr").filter({ hasText: reference }).getByRole("button", { name: "Comparer" }).click();
   d = page.getByRole("dialog");
   await expect(d.getByTestId("eam-baseline-items").locator("tr").filter({ hasText: numero })).toContainText("+3 j");
+  await expect(d.getByRole("columnheader", { name: "Heures réelles" })).toBeVisible();
   await expect(d.getByTestId("eam-baseline-added")).toContainText(numeroAjout);
 
   await obs.joindre(testInfo);

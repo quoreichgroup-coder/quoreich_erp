@@ -127,7 +127,7 @@ Onglet **Préventif**, droit `maintenance.preventive` :
 - **Suspendre** : le plan ne crée plus d'ordres. À la réactivation, une seule échéance dépassée est rattrapée par cycle ;
 - **Sauter un appel** : possible tant que l'ordre est en brouillon, motif obligatoire. L'ordre est annulé ; un saut ne compte pas comme un entretien réalisé ;
 - **Date de réalisation** : c'est le jour des **derniers travaux confirmés**, pas le jour de la clôture. En mode « depuis la réalisation précédente », l'échéance suivante part de ce jour, ou du compteur relevé au plus tard ce jour-là ;
-- **Échéancier** : prévision sans création d'ordre, calculée comme le moteur. « Estimée » signale une hypothèse ;
+- **Échéancier** : prévision sur 30, 90, 180 ou 365 jours, sans création d'ordre, calculée comme le moteur. « Estimée » signale une hypothèse ;
 - **Relevés** (`maintenance.measure`) : un relevé de compteur peut créer l'ordre préventif dû, une seule fois ;
 - **Alertes** de seuil : prise en compte, convertie en notification ou écartée.
 
@@ -138,13 +138,14 @@ Onglet **Planification** :
 - conflits de capacité et de calendrier signalés avec leur cause ;
 - **report motivé** d'un ordre ;
 - **arrêts planifiés** : regrouper les ordres qui exigent un arrêt de l'équipement ;
-- **planning figé** (référence) : comparer le réalisé au planning approuvé. L'approbation exige `maintenance.approve_baseline`.
+- **charge des postes** : un encadré signale les heures prévues sans poste actif ou sans jour d'exécution, absentes de la charge, avec les ordres à compléter ;
+- **planning figé** (référence) : comparer le réalisé au planning approuvé, avec les heures réelles et les jours de travaux. L'approbation exige `maintenance.approve_baseline`.
 
 ---
 
 ## 6. Suivre (Rapports et Contrôle)
 
-**Rapports** (`maintenance.reports`) : carnet d'ordres, respect du préventif, MTTR, MTBF, disponibilité rapportée au temps d'ouverture, coûts prévus et réels par ordre (pièces, main-d'œuvre, prestations), Pareto des dommages, causes, symptômes et parties d'objet. Un indicateur sans données affiche « non disponible », jamais zéro. Export de la liste des ordres (`maintenance.export`).
+**Rapports** (`maintenance.reports`) : carnet d'ordres, respect du préventif (avec le nombre d'appels sautés, hors du taux), MTTR, MTBF, disponibilité rapportée au temps d'ouverture, coûts prévus et réels par ordre (pièces, main-d'œuvre, prestations), Pareto des dommages, causes, symptômes et parties d'objet. Un indicateur sans données affiche « non disponible », jamais zéro. Export de la liste des ordres (`maintenance.export`).
 
 **Contrôle** : ordres en retard, notifications non traitées, écarts entre heures prévues et réelles des ordres clôturés, état de la séparation des tâches.
 

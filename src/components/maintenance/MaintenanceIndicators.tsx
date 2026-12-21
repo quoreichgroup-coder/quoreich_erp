@@ -49,7 +49,7 @@ export function MaintenanceIndicators({ tenantId, canExport }: { tenantId: strin
     {kpis.error && <p role="alert" className="text-sm text-destructive">{kpis.error.message}</p>}
     {k && <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" data-testid="eam-kpis">
       <Kpi label={tr("maintenance:indicators.carnet_d_ordres")} value={`${k.backlog.orders} · ${formatHours(k.backlog.hours)}`} hint={tr("maintenance:tpl.overdue_n", { n: k.backlog.overdue })} />
-      <Kpi label={tr("maintenance:indicators.respect_du_preventif")} value={orNa(k.preventive_compliance_pct, pct)} hint={tr("maintenance:tpl.on_time_of", { done: k.preventive_on_time, due: k.preventive_due })} />
+      <Kpi label={tr("maintenance:indicators.respect_du_preventif")} value={orNa(k.preventive_compliance_pct, pct)} hint={`${tr("maintenance:tpl.on_time_of", { done: k.preventive_on_time, due: k.preventive_due })} · ${tr("maintenance:load.skipped", { n: k.preventive_skipped ?? 0 })}`} />
       <Kpi label={tr("maintenance:indicators.part_du_preventif_heures")} value={orNa(k.preventive_share_pct, pct)} />
       <Kpi label={tr("maintenance:indicators.disponibilite_moyenne")} value={orNa(k.availability_pct, pct)} hint={tr("maintenance:tpl.failures_n", { n: k.failures })} />
       <Kpi label="MTTR" value={orNa(k.mttr_hours, formatHours)} hint={tr("maintenance:messages.duree_moyenne_de_reparation")} />
