@@ -29,6 +29,7 @@ class GrandLivreClientsIT {
   private static final String A = PostgresFixture.ALPHA_TENANT;
   private static final String ADMIN = PostgresFixture.ALPHA_USER;
   private static final String COMPTABLE = "aaaaaaaa-0425-0000-0000-000000000002";
+  private static final String COMPTABLE_SANS_DROIT = "aaaaaaaa-0425-0000-0000-000000000003";
 
   @DynamicPropertySource
   static void proprietes(DynamicPropertyRegistry registry) {
@@ -39,9 +40,11 @@ class GrandLivreClientsIT {
   void preparer() {
     PostgresFixture.loadReferenceDatasetOnce(DATABASE);
     PostgresFixture.applySyscohada(DATABASE, A);
-    owner("INSERT INTO auth.users (id) VALUES ('" + COMPTABLE + "') ON CONFLICT DO NOTHING;"
-        + "INSERT INTO profiles (id, tenant_id, full_name) VALUES ('" + COMPTABLE + "', '" + A + "', 'Comptable') ON CONFLICT (id) DO NOTHING");
-    PostgresFixture.grantRoles(DATABASE, ADMIN, "admin", A, COMPTABLE, "accountant", A);
+    for (String u : new String[] {COMPTABLE, COMPTABLE_SANS_DROIT}) {
+      owner("INSERT INTO auth.users (id) VALUES ('" + u + "') ON CONFLICT DO NOTHING;"
+          + "INSERT INTO profiles (id, tenant_id, full_name) VALUES ('" + u + "', '" + A + "', 'Membre') ON CONFLICT (id) DO NOTHING");
+    }
+    PostgresFixture.grantRoles(DATABASE, ADMIN, "admin", A, COMPTABLE, "accountant", A, COMPTABLE_SANS_DROIT, "viewer", A);
   }
 
   private static String client() {
@@ -91,6 +94,28 @@ class GrandLivreClientsIT {
     assertThat(encours(c)).isEqualTo("0.00/0.00/15 0.00");
     asUser(COMPTABLE, "SELECT create_ar_credit_note('" + f + "', 'Retour', CURRENT_DATE, NULL)::text");
     assertThat(encours(c)).as("avoir sur facture soldée : crédit client non imputé").isEqualTo("-1000.00/0.00/15 -1000.00");
+  }
+
+  @Test
+  @DisplayName("V426 : seuils de retard du score réglés par la société, valeurs de V425 par défaut, ordre imposé")
+  void seuilsDeRisque() throws SQLException {
+    String c = UUID.randomUUID().toString();
+    owner("INSERT INTO customers (id, tenant_id, name) VALUES ('" + c + "', '" + A + "', 'Client V426')");
+    facture(c, 300, true);  // échue depuis 35 jours
+    String score = "SELECT risk_score::text FROM ar_credit_exposure_view WHERE customer_id = '" + c + "'";
+    owner("DELETE FROM ar_general_settings WHERE tenant_id = '" + A + "'");
+    assertThat(texte(score)).as("sans paramètres : 35 jours > 30, risque modéré").isEqualTo("60");
+    asUser(ADMIN, "INSERT INTO ar_general_settings (tenant_id, risk_watch_days, risk_medium_days, risk_high_days) VALUES ('" + A
+        + "', 10, 40, 90) RETURNING tenant_id::text");
+    assertThat(texte(score)).as("35 jours : au-delà de 10, en deçà de 40").isEqualTo("40");
+    asUser(ADMIN, "UPDATE ar_general_settings SET risk_watch_days = 5, risk_medium_days = 20, risk_high_days = 30 RETURNING tenant_id::text");
+    assertThat(texte(score)).isEqualTo("80");
+    assertThatThrownBy(() -> asUser(ADMIN, "UPDATE ar_general_settings SET risk_medium_days = 50 RETURNING tenant_id::text"))
+        .as("modéré au-delà d'élevé").hasMessageContaining("ar_general_settings_risk_days_order");
+    // Sans ar.settings, la sécurité par ligne ne laisse rien modifier : aucune ligne touchée, seuil inchangé.
+    assertThat(asUser(COMPTABLE_SANS_DROIT, "UPDATE ar_general_settings SET risk_high_days = 365 RETURNING tenant_id::text")).isNull();
+    assertThat(texte("SELECT risk_high_days::text FROM ar_general_settings WHERE tenant_id = '" + A + "'")).isEqualTo("30");
+    owner("DELETE FROM ar_general_settings WHERE tenant_id = '" + A + "'");
   }
 
   @Test

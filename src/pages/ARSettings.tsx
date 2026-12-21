@@ -78,6 +78,22 @@ function GeneralTab() {
         </label>
       </div>
       <fieldset className="space-y-3 border-t border-border pt-4">
+        <legend className="text-sm font-semibold text-foreground">Score de risque client</legend>
+        <p className="text-[11px] text-muted-foreground">Retard, en jours après l'échéance, qui fait monter le score affiché dans Contrôle et validation. Un client au-delà de sa limite de crédit est toujours au niveau le plus haut.</p>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          {([["risk_watch_days", "Surveillance (score 40) au-delà de", 0], ["risk_medium_days", "Risque modéré (score 60) au-delà de", 30], ["risk_high_days", "Risque élevé (score 80) au-delà de", 60]] as const).map(([key, label, defaut]) => (
+            <div key={key} className="space-y-1.5">
+              <Label htmlFor={`ar-${key}`} className="text-xs">{label} (jours)</Label>
+              <Input id={`ar-${key}`} type="number" min={0} max={3650} className="h-9 text-xs" value={form[key] ?? defaut}
+                onChange={e => setForm((f: any) => ({ ...f, [key]: e.target.value === "" ? defaut : Math.max(0, parseInt(e.target.value, 10) || 0) }))} />
+            </div>
+          ))}
+        </div>
+        {!(Number(form.risk_watch_days ?? 0) < Number(form.risk_medium_days ?? 30) && Number(form.risk_medium_days ?? 30) < Number(form.risk_high_days ?? 60)) && (
+          <p role="alert" className="text-[11px] text-destructive">Les trois seuils doivent être croissants : surveillance, puis modéré, puis élevé.</p>
+        )}
+      </fieldset>
+      <fieldset className="space-y-3 border-t border-border pt-4">
         <legend className="text-sm font-semibold text-foreground">Impression des factures et avoirs</legend>
         <p className="text-[11px] text-muted-foreground">Texte imprimé sous les totaux (conditions générales, escompte, réserve de propriété…). Rien n'est imposé : laissez vide pour ne rien imprimer. Le délai du client et les intérêts de retard ci-dessus sont ajoutés automatiquement.</p>
         <div className="space-y-1.5">
@@ -91,7 +107,7 @@ function GeneralTab() {
             onChange={e => setForm((f: any) => ({ ...f, print_credit_note_terms: e.target.value || null }))} />
         </div>
       </fieldset>
-      <Button size="sm" className="text-xs" disabled={update.isPending} onClick={() => update.mutate(form)}>
+      <Button size="sm" className="text-xs" disabled={update.isPending || !(Number(form.risk_watch_days ?? 0) < Number(form.risk_medium_days ?? 30) && Number(form.risk_medium_days ?? 30) < Number(form.risk_high_days ?? 60))} onClick={() => update.mutate(form)}>
         {update.isPending ? <Loader2 className="w-3 h-3 animate-spin" /> : "Enregistrer"}
       </Button>
     </div>
