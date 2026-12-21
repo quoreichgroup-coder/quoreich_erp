@@ -174,7 +174,7 @@ class AuthorizationsApiIT {
         .andExpect(jsonPath("$.permissions").value(org.hamcrest.Matchers.containsInAnyOrder("budget.manage", "budget.forecast", "documents.attach", "hr.self_service", "treasury.match"))); // budget_planner : budget.manage (V73), budget.forecast (V78), documents.attach (V138), hr.self_service (V153)
     mockMvc.perform(get("/api/v1/authorizations/me").with(jwt().jwt(b -> b.subject(ADMIN))))
         .andExpect(jsonPath("$.roles").value(org.hamcrest.Matchers.hasItem("admin")))
-        .andExpect(jsonPath("$.permissions.length()").value(192)); // V271–V286, V380–V381 production.* sauf production.approve, jamais accordé d'office à l'admin (V272) (9) ; V223 assets.view_sensitive ; V265–V270 maintenance.* (14) ; V330 ap.opening_import ; V340 numbering.settings ; V346 inventory.stock_status ; V349 inventory.reserve ; V361 accounting.approve_entry ; V363 accounting.lettering ; V365 accounting.recurring ; V368 accounting.vat
+        .andExpect(jsonPath("$.permissions.length()").value(194)); // V413 backups.* (2) ; V271–V286, V380–V381 production.* sauf production.approve, jamais accordé d'office à l'admin (V272) (9) ; V223 assets.view_sensitive ; V265–V270 maintenance.* (14) ; V330 ap.opening_import ; V340 numbering.settings ; V346 inventory.stock_status ; V349 inventory.reserve ; V361 accounting.approve_entry ; V363 accounting.lettering ; V365 accounting.recurring ; V368 accounting.vat
   }
 
   @Test
