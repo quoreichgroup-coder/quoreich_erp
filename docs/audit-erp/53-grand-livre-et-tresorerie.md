@@ -55,7 +55,10 @@ Aucune donnée existante n'est modifiée par les migrations. Les écarts anciens
 
 ## 5. Preuves (21/12/2026)
 
-* `GrandLivreTresorerieIT` (6 scénarios) et 15 autres classes ciblées : 105 tests d'intégration verts.
+* `GrandLivreTresorerieIT` (8 scénarios) et 15 autres classes ciblées : 107 tests d'intégration verts.
+* Isolation : un administrateur d'une autre société ne lit ni n'annule rien. Un rôle doté du seul droit `ap.reverse_payment` annule
+  un règlement sans `accounting.reverse_entry`. Fournisseurs et acomptes concordent à une date passée.
+* Recherche dans `pg_proc` : aucune fonction de module n'appelle la contre-passation publique, avec ou sans nom de schéma.
 * CI de la PR #91 : suite web verte ; suite navigateur simulée verte, dont l'affichage de 320 à 1 440 px.
 * Session réelle, API Java et PostgreSQL : parcours 10, 20, 30, 40, 50, 80 et 81, **24 verts sur 24**, dont l'annulation d'un
   mouvement (`80-tresorerie`, troisième test). V421 et V422 appliquées par Flyway sur une base arrêtée à V420.

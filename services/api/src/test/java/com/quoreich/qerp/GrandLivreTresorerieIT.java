@@ -30,6 +30,7 @@ class GrandLivreTresorerieIT {
   private static final String ADMIN = PostgresFixture.ALPHA_USER;
   private static final String LECTEUR = "aaaaaaaa-0421-0000-0000-000000000001";
   private static final String COMPTABLE = "aaaaaaaa-0421-0000-0000-000000000002";
+  private static final String CAISSIER = "aaaaaaaa-0421-0000-0000-000000000003";
   private static final String CLIENT = "c0000001-0000-0000-0000-000000000000";
 
   @DynamicPropertySource
@@ -209,6 +210,63 @@ class GrandLivreTresorerieIT {
     assertThat(reference).contains("-600.00");
     assertThat(asUser(ADMIN, somme.formatted("TFT_ESSAI"))).isEqualTo(reference);
     assertThat(asUser(ADMIN, "SELECT count(*)::text FROM cash_flow_details('TFT_ESSAI', '2037-01-01', '2037-12-31') WHERE line_code = 'CZA'")).isEqualTo("0");
+  }
+
+  @Test
+  @DisplayName("isolation : une autre société ne lit ni n'annule un mouvement, un compte ou une écriture qui ne lui appartient pas")
+  void isolation() throws SQLException {
+    String beta = PostgresFixture.BETA_USER;
+    PostgresFixture.grantRoles(DATABASE, beta, "admin", PostgresFixture.BETA_TENANT);
+    String banque = tresorerie("bank", "Banque V421-7", "52147", 0);
+    String m = mouvement(banque, "2036-03-02", -800, "Frais Alpha");
+    String e = ecritureDe(m);
+    // Écart volontaire chez Alpha : Beta ne doit pas en voir les pièces.
+    asUserOwner("SELECT qerp_module_internal.reverse_journal_entry('" + e + "', '2036-03-03', 'écart Alpha')");
+    assertThat(asUser(ADMIN, "SELECT count(*)::text FROM treasury_reconciliation_gaps('2036-12-31') WHERE account_name = 'Banque V421-7'")).isEqualTo("1");
+
+    String avant = texte("SELECT (SELECT count(*) FROM bank_transactions) || '/' || (SELECT count(*) FROM journal_entries)");
+    assertThatThrownBy(() -> asUser(beta, "SELECT reverse_treasury_movement('" + m + "', '2036-03-04', 'x')::text")).hasMessageContaining("introuvable");
+    assertThatThrownBy(() -> asUser(beta, "SELECT reverse_journal_entry('" + e + "', '2036-03-04', 'x')::text")).isInstanceOf(SQLException.class);
+    assertThat(asUser(beta, "SELECT coalesce(treasury_balance_at('" + banque + "', '2036-12-31')::text, 'rien')")).isEqualTo("rien");
+    assertThat(asUser(beta, "SELECT count(*)::text FROM treasury_reconciliation_gaps('2036-12-31')")).isEqualTo("0");
+    assertThat(asUser(beta, "SELECT count(*)::text FROM gl_subledger_reconciliation('2036-12-31') WHERE label LIKE '%V421%'")).isEqualTo("0");
+    assertThat(texte("SELECT (SELECT count(*) FROM bank_transactions) || '/' || (SELECT count(*) FROM journal_entries)")).as("aucune écriture").isEqualTo(avant);
+    annuler(m, "2036-03-04", "Régularisation");
+  }
+
+  @Test
+  @DisplayName("un rôle de module sans droit du grand livre annule sa pièce ; fournisseurs et acomptes concordent à une date passée")
+  void moduleSansDroitDuGrandLivre() throws SQLException {
+    String banque = tresorerie("bank", "Banque V421-8", "52148", 0);
+    String role = UUID.randomUUID().toString();
+    owner("INSERT INTO auth.users (id) VALUES ('" + CAISSIER + "') ON CONFLICT DO NOTHING;"
+        + "INSERT INTO profiles (id, tenant_id, full_name) VALUES ('" + CAISSIER + "', '" + A + "', 'Caissier') ON CONFLICT (id) DO NOTHING;"
+        + "INSERT INTO erp_roles (id, tenant_id, name, is_system) VALUES ('" + role + "', '" + A + "', 'Annulation des règlements', false);"
+        + "INSERT INTO erp_role_permissions (role_id, permission_code) VALUES ('" + role + "', 'ap.reverse_payment');"
+        + "INSERT INTO user_role_assignments (user_id, role_id, tenant_id, assigned_by) VALUES ('" + CAISSIER + "', '" + role + "', '" + A + "', '" + ADMIN + "')");
+    assertThat(asUser(CAISSIER, "SELECT has_permission(auth.uid(), 'accounting.reverse_entry')::text")).isEqualTo("false");
+
+    String fournisseur = UUID.randomUUID().toString();
+    String f = UUID.randomUUID().toString();
+    owner("INSERT INTO suppliers (id, tenant_id, name) VALUES ('" + fournisseur + "', '" + A + "', 'Fournisseur V421');"
+        + "INSERT INTO ap_invoices (id, tenant_id, invoice_number, supplier_id, invoice_date, due_date, subtotal, tax_amount, status, approval_status, created_by)"
+        + " VALUES ('" + f + "', '" + A + "', 'FF-V421', '" + fournisseur + "', '2036-08-02', '2036-09-30', 7000, 0, 'draft', 'draft', '" + ADMIN + "');"
+        + "UPDATE ap_invoices SET approval_status = 'approved', status = 'open' WHERE id = '" + f + "'");
+    String dette = concordance("AP", "", "2036-08-31");
+    String p = asUser(ADMIN, "SELECT (record_settlement('ap', '" + fournisseur + "', '2036-09-05', 'check', 'CHQ-V421', '[{\"invoice_id\":\"" + f
+        + "\",\"amount\":7000}]'::jsonb, '" + banque + "'))[1]::text");
+    assertThat(concordance("AP", "", "2036-08-31")).as("dette de fin août, payée en septembre").isEqualTo(dette).endsWith("/pass").doesNotStartWith("0");
+    assertThat(solde(banque)).isEqualTo("-7000.00");
+
+    asUser(CAISSIER, "SELECT reverse_settlement('" + p + "', 'Chèque perdu', '2036-09-06')::text");
+    assertThat(solde(banque)).isEqualTo("0.00");
+    assertThat(concordance("TRE", "Banque V421-8", "2036-09-30")).isEqualTo("0.00/0.00/pass");
+
+    String acompte = asUser(ADMIN, "SELECT record_customer_advance('" + CLIENT + "', '2036-08-10', 'check', 'ACP-V421', 3000, NULL, '" + banque + "')::text");
+    String avances = concordance("ADVANCES", "", "2036-08-31");
+    assertThat(avances).endsWith("/pass").doesNotStartWith("0");
+    asUser(ADMIN, "SELECT apply_customer_credit('" + facture(3000) + "', 'advance', '" + acompte + "', 3000, '2036-09-10')::text");
+    assertThat(concordance("ADVANCES", "", "2036-08-31")).as("acompte imputé en septembre").isEqualTo(avances);
   }
 
   /** Corps interne appelé au nom d'un utilisateur, comme le font les modules. */
