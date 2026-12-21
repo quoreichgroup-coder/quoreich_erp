@@ -287,11 +287,20 @@ const PAGES = [
 test("production : toutes les pages et le détail d'un ordre à la largeur d'un téléphone", async ({ page }, testInfo) => {
   test.setTimeout(300_000);
   const obs = surveiller(page);
+  await page.goto("/");
+  await verifierSocieteE2E(page);
   await page.setViewportSize({ width: LARGEUR, height: 844 });
   const debordements: string[] = [];
   const mesurer = async (nom: string) => {
-    const largeur = await page.evaluate(() => document.documentElement.scrollWidth);
-    if (largeur > LARGEUR) debordements.push(`${nom} : ${largeur} px`);
+    // La page défile dans un cadre intérieur : on mesure ce cadre et ses parents, pas seulement le document.
+    // Les tableaux larges défilent dans leur propre cadre, qui n'est pas un parent du titre.
+    const cadres = await page.getByRole("heading", { level: 1 }).evaluate((titre) => {
+      const trop: string[] = [];
+      for (let e = titre.parentElement; e; e = e.parentElement)
+        if (e.scrollWidth > e.clientWidth + 1) trop.push(`${e.tagName.toLowerCase()} ${e.scrollWidth}/${e.clientWidth} px`);
+      return trop;
+    });
+    if (cadres.length) debordements.push(`${nom} : ${cadres.join(", ")}`);
   };
   for (const chemin of PAGES) {
     obs.etape(chemin);
@@ -303,10 +312,12 @@ test("production : toutes les pages et le détail d'un ordre à la largeur d'un 
   }
   obs.etape("détail d'un ordre");
   await page.goto("/production/transactions?tab=orders");
-  await page.getByRole("row").filter({ hasText: produit }).getByRole("button", { name: /^OF-/ }).click();
+  // N'importe quel ordre clôturé convient : ce test se rejoue seul, sur les données d'une exécution précédente.
+  await page.getByRole("row").filter({ hasText: "Clôturé" }).first().getByRole("button", { name: /^OF-/ }).click();
   await expect(resume(page, "Coût réel")).toBeVisible();
   await mesurer("détail d'un ordre");
-  await testInfo.attach("ordre-telephone.png", { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
+  await resume(page, "Coût réel").scrollIntoViewIfNeeded();
+  await testInfo.attach("ordre-telephone.png", { body: await page.screenshot(), contentType: "image/png" });
   expect(debordements, debordements.join("\n")).toEqual([]);
   await obs.joindre(testInfo);
   expect(obs.inattendus(), JSON.stringify(obs.inattendus(), null, 2)).toEqual([]);
