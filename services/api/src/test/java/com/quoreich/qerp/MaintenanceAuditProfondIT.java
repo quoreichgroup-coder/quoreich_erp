@@ -485,7 +485,10 @@ class MaintenanceAuditProfondIT {
     // Un temps oublié reste saisissable sur une opération terminée.
     order = rpc(planner, "confirm", versioned(order).put("operation_id", first).put("hours", 0.5)).path("order");
 
-    execute("UPDATE eam_work_order_checks SET result='pass' WHERE operation_id='" + second + "'");
+    ObjectNode checks = versioned(order);
+    checks.putArray("results").add(JSON.createObjectNode().put("result", "pass")
+        .put("check_id", observe("SELECT id FROM eam_work_order_checks WHERE operation_id='" + second + "'")));
+    order = rpc(planner, "record_checks", checks).path("order");
     order = rpc(planner, "confirm", versioned(order).put("operation_id", second).put("hours", 3).put("final", true)).path("order");
     assertCloseRefused(order, "3");
 
