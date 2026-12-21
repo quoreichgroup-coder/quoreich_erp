@@ -3,6 +3,7 @@
 
 export type TreasuryAction =
   | "create_txn"
+  | "reverse_txn"
   | "import_statement"
   | "match"
   | "validate_recon"
@@ -15,6 +16,7 @@ export type TreasuryAction =
 
 const REQUIRED_ROLES: Record<TreasuryAction, string[]> = {
   create_txn:        ["treasury_clerk", "treasury_manager", "cash_admin"],
+  reverse_txn:       ["treasury_manager", "cash_admin"],
   import_statement:  ["treasury_clerk", "treasury_manager", "cash_admin"],
   match:             ["treasury_clerk", "treasury_manager", "cash_admin"],
   validate_recon:    ["treasury_manager", "treasury_controller", "cash_admin"],
@@ -35,6 +37,7 @@ const ROLE_LABELS: Record<string, string> = {
 
 export type TreasuryPerms = {
   canCreateTxn: boolean;
+  canReverseTxn: boolean;
   canImportStatement: boolean;
   canMatch: boolean;
   canValidateRecon: boolean;
@@ -50,6 +53,7 @@ export function canDo(perms: TreasuryPerms | undefined, action: TreasuryAction):
   if (!perms) return false;
   switch (action) {
     case "create_txn":       return perms.canCreateTxn;
+    case "reverse_txn":      return perms.canReverseTxn;
     case "import_statement": return perms.canImportStatement;
     case "match":            return perms.canMatch;
     case "validate_recon":   return perms.canValidateRecon;
@@ -115,6 +119,7 @@ export function computeTreasuryPerms(roles: readonly string[]): TreasuryPerms {
   const anyTreasury = admin || set.has("treasury_clerk") || set.has("treasury_manager") || set.has("treasury_controller");
   const perms: TreasuryPerms = {
     canCreateTxn:       clerkOrUp,
+    canReverseTxn:      admin || set.has("treasury_manager"),
     canImportStatement: clerkOrUp,
     canMatch:           clerkOrUp,
     canValidateRecon:   mgrOrCtrl,
@@ -150,6 +155,7 @@ export function treasuryPermsFromCodes(codes: readonly string[]): TreasuryPerms 
   const can = (a: TreasuryAction) => set.has(`treasury.${a}`);
   const perms: TreasuryPerms = {
     canCreateTxn: can("create_txn"),
+    canReverseTxn: can("reverse_txn"),
     canImportStatement: can("import_statement"),
     canMatch: can("match"),
     canValidateRecon: can("validate_recon"),

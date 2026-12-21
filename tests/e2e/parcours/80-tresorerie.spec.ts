@@ -159,3 +159,80 @@ test("rapprochement bancaire : relevé importé, rapproché, frais comptabilisé
   await obs.joindre(testInfo);
   expect(obs.inattendus(), JSON.stringify(obs.inattendus(), null, 1)).toEqual([]);
 });
+
+// V421 (GL + Trésorerie, audit 53) : un mouvement s'annule des deux côtés. Le solde du compte revient à son montant et
+// la concordance du grand livre ne bouge pas ; l'écriture ne peut pas être contre-passée seule depuis le grand livre.
+test("annulation d'un mouvement : banque et grand livre corrigés ensemble", async ({ page }, testInfo) => {
+  const obs = surveiller(page);
+  const ecart = async () => {
+    await page.goto("/journal/control?tab=reconciliation");
+    const onglet = page.getByRole("tab", { name: "Concordance des livres" });
+    if ((await onglet.getAttribute("aria-selected")) !== "true") await onglet.click();
+    const ligne = page.getByTestId("gl-recon-row").filter({ hasText: BANQUE });
+    await expect(ligne).toHaveCount(1);
+    return nombre(await ligne.locator("td").nth(3).innerText());
+  };
+
+  obs.etape("situation de départ");
+  await page.goto("/treasury/master-data");
+  await assurerCompte(page, BANQUE, "Banque", /^521\b/);
+  const avant = await solde(page, BANQUE);
+  const ecartAvant = await ecart();
+
+  obs.etape("mouvement saisi sur la mauvaise contrepartie");
+  await page.goto("/treasury/transactions");
+  await page.getByRole("button", { name: "Mouvement de trésorerie" }).click();
+  const d = page.getByRole("dialog");
+  await d.getByLabel("Compte de trésorerie").selectOption({ label: `${BANQUE} (Banque)` });
+  await d.getByLabel("Sens").selectOption("out");
+  await d.getByLabel("Montant").fill("777");
+  await expect.poll(async () => d.getByLabel("Contrepartie").locator("option").count()).toBeGreaterThan(1);
+  const contreparties = await d.getByLabel("Contrepartie").locator("option").allTextContents();
+  await d.getByLabel("Contrepartie").selectOption({ label: contreparties.find((o) => /^6/.test(o))! });
+  await d.getByLabel("Libellé").fill(`Frais à annuler ${RUN}`);
+  await d.getByLabel("Référence").fill(`ANN-${RUN}`);
+  await d.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(d).toHaveCount(0);
+
+  obs.etape("annulation avec motif");
+  await page.getByRole("button", { name: `Annuler le mouvement ANN-${RUN}` }).click();
+  await page.locator("#app-dialog-answer").fill("Mauvaise contrepartie");
+  await page.getByRole("button", { name: "Confirmer" }).click();
+  await expect(page.locator("[data-sonner-toast]").filter({ hasText: "Mouvement annulé" }).first()).toBeVisible();
+  const lignes = page.getByTestId("treasury-movement-row").filter({ hasText: `ANN-${RUN}` });
+  await expect(lignes).toHaveCount(2);
+  await expect(lignes.filter({ hasText: "Motif : Mauvaise contrepartie" })).toHaveCount(1);
+  await expect(page.getByRole("button", { name: `Annuler le mouvement ANN-${RUN}` })).toHaveCount(0);
+
+  obs.etape("solde et concordance inchangés");
+  await page.goto("/treasury/master-data");
+  await expect(page.getByTestId("treasury-account-row").filter({ hasText: BANQUE })).toHaveCount(1);
+  expect(await solde(page, BANQUE)).toBe(avant);
+  expect(await ecart()).toBe(ecartAvant);
+
+  await obs.joindre(testInfo);
+  expect(obs.inattendus(), JSON.stringify(obs.inattendus(), null, 1)).toEqual([]);
+});
+
+test("pièces antérieures au compte de trésorerie : reprises du grand livre, concordance rétablie", async ({ page }, testInfo) => {
+  const obs = surveiller(page);
+  obs.etape("concordance");
+  await page.goto("/journal/control?tab=reconciliation");
+  const onglet = page.getByRole("tab", { name: "Concordance des livres" });
+  if ((await onglet.getAttribute("aria-selected")) !== "true") await onglet.click();
+  const ligne = page.getByTestId("gl-recon-row").filter({ hasText: BANQUE });
+  await expect(ligne).toHaveCount(1);
+
+  // Rejouable : l'écart n'existe que si des règlements ont précédé la création du compte.
+  if (nombre(await ligne.locator("td").nth(3).innerText()) !== 0) {
+    obs.etape("reprise en trésorerie");
+    await page.getByTestId("treasury-gaps").getByRole("button", { name: `Reprendre en trésorerie : ${BANQUE}` }).click();
+    await page.getByRole("button", { name: "Confirmer" }).click();
+    await expect(page.locator("[data-sonner-toast]").filter({ hasText: "reprise(s) du grand livre" }).first()).toBeVisible();
+  }
+  await expect.poll(async () => nombre(await ligne.locator("td").nth(3).innerText())).toBe(0);
+  await expect(page.getByTestId("treasury-gap-row").filter({ hasText: BANQUE })).toHaveCount(0);
+
+  await obs.joindre(testInfo);
+  expect(obs.inattendus(), JSON.stringify(obs.inattendus(), null, 1)).toEqual([]);
+});

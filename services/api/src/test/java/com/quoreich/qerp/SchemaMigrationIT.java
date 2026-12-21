@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "420";
+  private static final String DERNIERE_MIGRATION = "432";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -84,6 +84,8 @@ class SchemaMigrationIT {
           "user_roles/Admins update roles",
           "user_roles/Admins view all roles",
           "user_roles/Users can view own roles",
+          // V414 : seule assign_procurement_role écrit ce journal.
+          "procurement_role_audit/procurement_role_audit_insert",
           // V116 — écritures ouvertes à tout membre (achats, prévisions, modèles, circuits, ancienne matrice, IA).
           "purchase_requisitions/Tenant isolation", "requisition_lines/Access via requisition", "purchase_orders/Tenant isolation",
           "po_lines/Access via PO", "goods_receipts/Tenant isolation", "gr_lines/Access via GR",
@@ -181,6 +183,11 @@ class SchemaMigrationIT {
           "bin_transfers", "item_bin_stock", "item_fixed_bins", "stock_movement_bins", "warehouse_bins",
           // V341 — structures de codification des postes techniques.
           "code_structures",
+          // V430–V431 — Downtime : lots d'import et registre pilote.
+          "downtime_import_batches", "downtime_import_rows", "downtime_pilot_points", "downtime_pilot_events", "downtime_pilot_event_history",
+          // V432 — Downtime : données de base et règles.
+          "downtime_settings", "downtime_lines", "downtime_points", "downtime_reasons", "downtime_reason_points", "downtime_shifts",
+          "downtime_master_history",
           // V340 — registre transverse des numérotations, pièces de stock numérotées.
           "numbering_document_types",
           // V362 — reprise des soldes d'ouverture du grand livre.
@@ -897,8 +904,16 @@ class SchemaMigrationIT {
           "vat_account_sides", "vat_return_documents", "vat_ledger_movements", "vat_return_compute", "vat_require_reader",
           "vat_require_writer", "vat_return_preview", "set_vat_settings", "vat_post_settlement", "freeze_vat_return",
           "cancel_vat_return", "vat_return_recheck",
+          // V421 — annulation et concordance de la trésorerie.
+          "reverse_treasury_movement", "treasury_balance_at", "treasury_reconciliation_gaps",
+          // V423 — reprise en trésorerie des pièces du grand livre.
+          "treasury_opening_proposal", "adopt_ledger_entries",
+          // V424 — comptes attendus du référentiel.
+          "treasury_account_prefixes",
           // V369 — concordance des reprises fournisseurs.
           "gl_import_date", "prepare_gl_entry_import", "gl_entry_import_claim", "gl_entry_import_finish", "validate_gl_entry_import", "cancel_gl_entry_import",
+          // V430–V432 — Downtime.
+          "downtime_import", "downtime_pilot", "downtime_master",
           "set_gl_opening_settings", "gl_opening_ap_concordance_for", "gl_opening_ap_concordance", "gl_opening_reference", "reverse_gl_opening_import",
           // V393 — reprise des dettes à la date de la reprise des soldes du grand livre.
           "guard_ap_opening_batch_gl_date");
@@ -1541,7 +1556,7 @@ class SchemaMigrationIT {
       "stock_by_site",
       // V340 — vue du registre transverse des numérotations.
       "numbering_registry",
-      "stock_projection_by_warehouse_view", "replenishment_rule_scope_view", "journal_batch_summary", "shipment_tracking_status", "consolidation_stock", "import_file_cost_comparison", "import_file_cost_report", "rfq_comparison", "stock_projection_view", "purchase_order_followup_view",
+      "stock_projection_by_warehouse_view", "replenishment_rule_scope_view", "journal_batch_summary", "shipment_tracking_status", "consolidation_stock", "import_file_cost_comparison", "import_file_cost_report", "rfq_comparison", "stock_projection_view", "purchase_order_followup_view", "purchase_received_not_invoiced_view",
       "company_journals", "gl_journal_source_map",
       // V107 — limites et piste d'audit de la trésorerie.
       "treasury_limit_status", "treasury_audit_trail",
@@ -1677,7 +1692,8 @@ class SchemaMigrationIT {
         """)), "politiques RLS"); // V404 : eam_access_read, famille générée sur eam_*, couverture vérifiée par MaintenanceAuditProfondIT
 
     // La colonne d'identité de V28 (erp_authorization_audit.seq) n'apparaît pas ici :
-    // information_schema.sequences ne liste pas les séquences internes des colonnes d'identité.
+    // information_schema.sequences ne liste pas les séquences internes des colonnes d'identité,
+    // ni celles interdites au rôle de l'API (downtime_pilot_event_number_seq, V431).
     memeEnsemble(MANIFESTE.colonne("sequences", 0), new LinkedHashSet<>(noms("""
         SELECT sequence_name FROM information_schema.sequences WHERE sequence_schema = 'public'
         """)), "séquences");

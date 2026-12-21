@@ -23,9 +23,10 @@ import { GLPostingKPIsLive, GLBatchHistoryLive } from "@/hooks/use-gl-batches";
 import { CashForecastPanel } from "@/components/CashForecastPanel";
 import { useMyTreasuryRoles } from "@/hooks/use-treasury-data";
 import { useGLAccounts } from "@/hooks/use-gl-data";
-import { useRecordTreasuryMovement, useTransferTreasury, useTreasuryAccounts, useTreasuryMovements } from "@/hooks/use-treasury-accounts";
+import { useRecordTreasuryMovement, useReverseTreasuryMovement, useTransferTreasury, useTreasuryAccounts, useTreasuryMovements } from "@/hooks/use-treasury-accounts";
 import { canDo } from "@/lib/treasury-roles";
-import { KIND_LABEL, SOURCE_LABEL, defaultTransfer } from "@/lib/treasury-accounts";
+import { KIND_LABEL, SOURCE_LABEL, defaultTransfer, reversibleMovement } from "@/lib/treasury-accounts";
+import { appPrompt } from "@/lib/app-dialogs";
 
 /*
  * Trésorerie → Transactions (V70) : mouvements réels de chaque compte de trésorerie — règlements,
@@ -49,6 +50,15 @@ export default function TreasuryTransactions() {
   const canCreate = canDo(perms, "create_txn");
   const canExport = canDo(perms, "export");
   const canSensitive = canDo(perms, "view_sensitive");
+  const canReverse = canDo(perms, "reverse_txn");
+  const reverse = useReverseTreasuryMovement();
+  const reversed = useMemo(() => new Set(moves.map((m) => m.reversal_of).filter(Boolean)), [moves]);
+  const cancelMovement = async (m: (typeof moves)[number]) => {
+    const reason = await appPrompt(m.source === "transfer"
+      ? "Motif de l'annulation du virement (les deux comptes seront corrigés, avec leur écriture)"
+      : "Motif de l'annulation (le solde du compte et le grand livre seront corrigés ensemble)");
+    if (reason?.trim()) reverse.mutate({ id: m.id, date: m.transaction_date > today() ? m.transaction_date : today(), reason: reason.trim() });
+  };
   const byId = useMemo(() => new Map(accounts.map((a) => [a.id, a])), [accounts]);
 
   const shown = moves.filter((m) => (tab === "all" || m.source === tab) && (!accountFilter || m.bank_account_id === accountFilter)
@@ -119,19 +129,24 @@ export default function TreasuryTransactions() {
               {canSensitive && canExport && <SelectAllHead sel={sel} pageIds={shown.map((m) => m.id)} label="Sélectionner tous les mouvements" />}
               <th className="text-left p-2">Date</th><th className="text-left">Compte</th><th className="text-left">Origine</th><th className="text-left">Libellé</th>
               <th className="text-left">Référence</th><th className="text-left">Pièce</th>
-              {canSensitive && <><th className="text-right">Entrée</th><th className="text-right">Sortie</th></>}<th className="text-left pl-3">Rapproché</th>
+              {canSensitive && <><th className="text-right">Entrée</th><th className="text-right">Sortie</th></>}<th className="text-left pl-3">Rapproché</th>{canReverse && <th className="text-right pr-2">Action</th>}
             </tr></thead>
             <tbody>
-              {shown.length === 0 && <tr><td colSpan={10} className="p-6 text-center text-muted-foreground">Aucun mouvement{accounts.length === 0 ? " : créez d'abord vos comptes de trésorerie (Données de base)" : ""}.</td></tr>}
+              {shown.length === 0 && <tr><td colSpan={11} className="p-6 text-center text-muted-foreground">Aucun mouvement{accounts.length === 0 ? " : créez d'abord vos comptes de trésorerie (Données de base)" : ""}.</td></tr>}
               {shown.map((m) => (
                 <tr key={m.id} data-testid="treasury-movement-row" className="border-t border-border/50">
                   {canSensitive && canExport && <SelectCell sel={sel} id={m.id} label={`Sélectionner le mouvement ${m.reference ?? m.description ?? ""}`} />}
                   <td className="p-2 whitespace-nowrap">{new Date(m.transaction_date).toLocaleDateString("fr-FR")}</td>
-                  <td>{byId.get(m.bank_account_id)?.name ?? "—"}</td><td>{SOURCE_LABEL[m.source] ?? m.source}</td><td>{m.description}</td>
+                  <td>{byId.get(m.bank_account_id)?.name ?? "—"}</td><td>{SOURCE_LABEL[m.source] ?? m.source}</td><td>{m.description}
+                    {reversed.has(m.id) && <span className="ml-2"><StatusBadge status="neutral" label="Annulé" /></span>}
+                    {m.reversal_reason && <span className="block text-muted-foreground">Motif : {m.reversal_reason}</span>}</td>
                   <td className="font-mono">{m.reference ?? ""}</td><td className="font-mono">{m.journal_entry?.piece_number ?? ""}</td>
                   {canSensitive && <><td className="text-right tabular-nums text-success">{Number(m.amount) > 0 ? fmt(m.amount) : ""}</td>
                     <td className="text-right tabular-nums text-destructive">{Number(m.amount) < 0 ? fmt(-m.amount) : ""}</td></>}
                   <td className="pl-3">{m.is_reconciled ? <StatusBadge status="success" label="Rapproché" /> : <span className="text-muted-foreground">—</span>}</td>
+                  {canReverse && <td className="text-right pr-2">{reversibleMovement(m, reversed) && (
+                    <Button size="sm" variant="ghost" className="sm:h-7 text-xs text-destructive" disabled={reverse.isPending}
+                      aria-label={`Annuler le mouvement ${m.reference ?? m.description ?? ""}`} onClick={() => cancelMovement(m)}>Annuler</Button>)}</td>}
                 </tr>
               ))}
             </tbody>

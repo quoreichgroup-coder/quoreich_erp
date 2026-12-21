@@ -7,7 +7,7 @@ import { PageShell } from "@/components/PageShell";
 import { Breadcrumb } from "@/components/Breadcrumb";
 import { GuidanceBanner } from "@/components/GuidanceBanner";
 import { StatusBadge } from "@/components/StatusBadge";
-import { checkLabel, statusLabel } from "@/lib/gl-labels";
+import { checkLabel, sourceLabel, statusLabel } from "@/lib/gl-labels";
 import { ExportButtons } from "@/components/ExportButtons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,12 +19,14 @@ import { cn } from "@/lib/utils";
 import { useGLPeriods } from "@/hooks/use-gl-data";
 import { useGlAccountOptions } from "@/hooks/use-accounting-setup";
 import { useMyAccess } from "@/hooks/use-my-access";
+import { useAdoptLedgerEntries } from "@/hooks/use-treasury-accounts";
+import { appConfirm } from "@/lib/app-dialogs";
 import { tr } from "@/i18n";
-import { formatDateTime, formatNumber } from "@/lib/locale-format";
+import { formatDate, formatDateTime, formatNumber } from "@/lib/locale-format";
 import { useTranslation } from "react-i18next";
 import { lazyValue } from "@/i18n/lazy-value";
 import {
-  useGlAuditTrail, useGlFindings, useGlIntegrity, useGlReconciliation, useReviewFinding, type GlFinding,
+  useGlAuditTrail, useGlFindings, useGlIntegrity, useGlReconciliation, useReviewFinding, useTreasuryGaps, type GlFinding,
 } from "@/hooks/use-gl-controls";
 
 /*
@@ -134,6 +136,7 @@ function Anomalies({ canReview }: { canReview: boolean }) {
 function Concordance() {
   const [asOf, setAsOf] = useState(today());
   const q = useGlReconciliation(asOf);
+  const treasuryOff = (q.data ?? []).some((r) => r.area === "TRE" && r.status === "warning");
   return (
     <section className="bg-card border border-border rounded-lg" aria-label={tr("gl:control.concordance_des_livres")}>
       <div className="p-3 border-b border-border flex flex-wrap items-center gap-3">
@@ -162,7 +165,49 @@ function Concordance() {
             </tbody>
           </Table>
         )}
+      {treasuryOff && <TreasuryGaps asOf={asOf} />}
     </section>
+  );
+}
+
+const GAP_LABEL = lazyValue(() => ({ ledger_only: tr("gl:control.gap_ledger_only"), treasury_only: tr("gl:control.gap_treasury_only"),
+  amount: tr("gl:control.gap_amount"), opening: tr("gl:control.gap_opening") }));
+
+/** Pièces en cause d'un écart de trésorerie : l'écart seul ne disait pas quoi corriger (V421). */
+function TreasuryGaps({ asOf }: { asOf: string }) {
+  const q = useTreasuryGaps(asOf, true);
+  const { data: access } = useMyAccess();
+  const adopt = useAdoptLedgerEntries();
+  // Comptes ayant des pièces au grand livre sans mouvement : reprise possible en une fois (V423).
+  const adoptable = [...new Map((q.data ?? []).filter((g) => g.kind === "ledger_only").map((g) => [g.bank_account_id, g.account_name])).entries()];
+  if (q.isLoading) return <div className="p-4 flex justify-center"><Loader2 className="w-4 h-4 animate-spin" /></div>;
+  if (q.isError) return <div className="p-4 text-xs text-destructive" role="alert">{(q.error as Error).message}</div>;
+  if (!q.data?.length) return null;
+  return (
+    <div className="border-t border-border p-3 space-y-2" data-testid="treasury-gaps">
+      <h3 className="text-sm font-semibold">{tr("gl:control.gap_title")}</h3>
+      <p className="text-[11px] text-muted-foreground">{tr("gl:control.gap_help")}</p>
+      {access?.permissions.includes("treasury.manage_accounts") && adoptable.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          {adoptable.map(([id, name]) => (
+            <Button key={id} size="sm" variant="outline" className="h-auto max-w-full whitespace-normal py-1.5 text-xs min-h-11 sm:min-h-8" disabled={adopt.isPending}
+              onClick={async () => { if (await appConfirm(tr("gl:control.gap_adopt_confirm", { account: name }))) adopt.mutate(id); }}>{tr("gl:control.gap_adopt", { account: name })}</Button>))}
+        </div>)}
+      <div className="overflow-x-auto">
+        <Table aria-label={tr("gl:control.gap_title")} className="w-full text-xs">
+          <thead><tr className="border-b border-border bg-muted/30 text-muted-foreground">
+            <th className="px-3 py-2 text-left">{tr("gl:control.gap_account")}</th><th className="text-left">{tr("gl:control.gap_date")}</th><th className="text-left">{tr("gl:control.gap_piece")}</th>
+            <th className="text-left">{tr("gl:control.explication")}</th><th className="text-right">{tr("gl:control.livre_auxiliaire")}</th><th className="text-right pr-3">{tr("gl:control.grand_livre")}</th>
+          </tr></thead>
+          <tbody>{q.data.map((g, i) => (
+            <tr key={`${g.bank_account_id}-${g.piece_number}-${i}`} data-testid="treasury-gap-row" className="border-b border-border/50">
+              <td className="px-3 py-2">{g.account_name} ({g.gl_code})</td><td className="whitespace-nowrap">{g.entry_date ? formatDate(g.entry_date) : "—"}</td><td className="font-mono">{g.piece_number ?? "—"}</td>
+              <td>{GAP_LABEL[g.kind]}{g.description && <span className="block text-muted-foreground">{g.source ? `${sourceLabel(g.source)} : ` : ""}{g.description}</span>}</td>
+              <td className="text-right tabular-nums">{fmt(g.treasury_amount)}</td><td className="text-right tabular-nums pr-3">{fmt(g.ledger_amount)}</td>
+            </tr>))}</tbody>
+        </Table>
+      </div>
+    </div>
   );
 }
 

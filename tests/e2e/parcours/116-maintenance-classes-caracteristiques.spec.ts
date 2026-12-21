@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { identifiants, RUN, surveiller, verifierSocieteE2E } from "./outils";
+import { chercherEquipement } from "./maintenance-outils";
 
 /*
  * Maintenance V266 (module « en développement ») : caractéristiques (nombre, liste de valeurs), classe avec une
@@ -62,6 +63,7 @@ test("maintenance : classes, caractéristiques et valeurs d'un équipement", asy
   await expect(d).toBeHidden();
 
   await page.goto("/maintenance/master-data");
+  await chercherEquipement(page, equipement);
   const ligne = page.locator("tr").filter({ hasText: equipement });
   await ligne.getByRole("button", { name: "Décrire" }).click();
   d = page.getByRole("dialog");

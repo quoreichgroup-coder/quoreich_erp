@@ -1,6 +1,7 @@
 import { promises as fs } from "node:fs";
 import { test, expect, type Page } from "@playwright/test";
 import { identifiants, RUN, surveiller, verifierSocieteE2E } from "./outils";
+import { chercherEquipement } from "./maintenance-outils";
 
 /*
  * Maintenance V266 (module « en développement ») : identification d'un équipement par son code, comme le ferait une
@@ -32,6 +33,7 @@ test("maintenance : identification d'un équipement par son code", async ({ page
   await nouvelEquipement(page, decrit);
   await nouvelEquipement(page, brut);
   await page.goto("/maintenance/master-data");
+  await chercherEquipement(page, RUN);
   const ligne = page.locator("tr").filter({ hasText: decrit });
   await ligne.getByRole("button", { name: "Décrire" }).click();
   let d = page.getByRole("dialog");
@@ -76,6 +78,7 @@ test("maintenance : identification d'un équipement par son code", async ({ page
   obs.etape("étiquettes QR des deux équipements : planche PDF");
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
+  await chercherEquipement(page, RUN);
   await page.locator("tr").filter({ hasText: decrit }).getByRole("checkbox").check();
   await page.locator("tr").filter({ hasText: brut }).getByRole("checkbox").check();
   const telechargement = page.waitForEvent("download");

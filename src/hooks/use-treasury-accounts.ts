@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useTenantId, fetchTenantId } from "@/hooks/use-tenant";
-import type { TreasuryAccount, TreasuryKind } from "@/lib/treasury-accounts";
+import type { TreasuryAccount, TreasuryKind, TreasuryPrefixes } from "@/lib/treasury-accounts";
 import { apiGet, apiPatch, apiPost, apiPut, isApiEnabled } from "@/api/client";
 
 /*
@@ -10,7 +10,7 @@ import { apiGet, apiPatch, apiPost, apiPut, isApiEnabled } from "@/api/client";
  * (RLS), mouvements uniquement par fonctions (règlements, mouvement manuel, virement interne).
  */
 const db = supabase as any;
-const KEYS = ["treasury-accounts", "bank-accounts", "bank-transactions", "treasury-cash-position", "journal-entries", "treasury-settings-v70"];
+const KEYS = ["treasury-accounts", "bank-accounts", "bank-transactions", "treasury-cash-position", "journal-entries", "gl-transactions", "gl-reconciliation", "treasury-gaps", "treasury-settings-v70"];
 const invalidate = (qc: ReturnType<typeof useQueryClient>) => { for (const k of KEYS) qc.invalidateQueries({ queryKey: [k] }); };
 
 export function useTreasuryAccounts() {
@@ -70,10 +70,45 @@ function useRpc<V>(fn: (v: V) => Promise<unknown>, ok: string) {
   return useMutation({ mutationFn: fn, onSuccess: () => { invalidate(qc); toast.success(ok); }, onError: (e: Error) => toast.error(e.message) });
 }
 
+/** Comptes attendus par type de compte de trésorerie, selon le référentiel comptable de la société (V424). */
+export function useTreasuryPrefixes() {
+  const { data: tenantId } = useTenantId();
+  return useQuery({
+    queryKey: ["treasury-account-prefixes", tenantId],
+    enabled: !!tenantId,
+    retry: false,
+    queryFn: async () => Object.fromEntries((((await rpc("treasury_account_prefixes", {})) ?? []) as { account_type: TreasuryKind; prefixes: string[] | null }[])
+      .map((r) => [r.account_type, r.prefixes])) as TreasuryPrefixes,
+  });
+}
+
+/** Solde du grand livre à la date d'ouverture (V423), proposé à la création d'un compte de trésorerie. */
+export function useOpeningProposal(glAccountId: string, date: string | null, enabled: boolean) {
+  const { data: tenantId } = useTenantId();
+  return useQuery({
+    queryKey: ["treasury-opening-proposal", tenantId, glAccountId, date],
+    enabled: enabled && !!tenantId && !!glAccountId && !!date,
+    retry: false,
+    queryFn: async () => Number(await rpc("treasury_opening_proposal", { _gl_account: glAccountId, _date: date })),
+  });
+}
+
+/** Reprise en trésorerie des pièces déjà au grand livre (V423) : mouvements créés, aucune écriture. */
+export function useAdoptLedgerEntries() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (account: string) => Number(await rpc("adopt_ledger_entries", { _account: account })),
+    onSuccess: (n) => { invalidate(qc); if (n) toast.success(`${n} pièce(s) reprise(s) du grand livre en trésorerie`); else toast.info("Aucune pièce à reprendre : le solde d'ouverture couvre déjà les pièces antérieures."); },
+    onError: (e: Error) => toast.error(e.message),
+  });
+}
 export const useSetDefaultTreasuryAccount = () => useRpc((id: string) => rpc("set_default_treasury_account", { _account: id }), "Compte par défaut enregistré");
 export const useRecordTreasuryMovement = () => useRpc((v: { account: string; date: string; amount: number; counter: string; description: string; reference: string }) =>
   rpc("record_treasury_movement", { _account: v.account, _date: v.date, _amount: v.amount, _counter_account: v.counter, _description: v.description, _reference: v.reference || null }),
   "Mouvement enregistré et comptabilisé");
+/** Annulation (V421) : écriture et mouvement(s) inverses ; un virement annule ses deux mouvements. */
+export const useReverseTreasuryMovement = () => useRpc((v: { id: string; date: string; reason: string }) =>
+  rpc("reverse_treasury_movement", { _transaction: v.id, _date: v.date, _reason: v.reason }), "Mouvement annulé : banque et grand livre corrigés");
 export const useTransferTreasury = () => useRpc((v: { from: string; to: string; date: string; amount: number; description: string; reference: string }) =>
   rpc("transfer_between_treasury_accounts", { _from: v.from, _to: v.to, _date: v.date, _amount: v.amount, _description: v.description || null, _reference: v.reference || null }),
   "Virement enregistré et comptabilisé");
@@ -89,14 +124,14 @@ export function useTreasuryMovements() {
       const all: any[] = [];
       for (let from = 0; ; from += 1000) {
         const { data, error } = await db.from("bank_transactions")
-          .select("id, bank_account_id, transaction_date, description, amount, reference, source, is_reconciled, journal_entry_id, created_at, journal_entry:journal_entries(piece_number)")
+          .select("id, bank_account_id, transaction_date, description, amount, reference, source, is_reconciled, journal_entry_id, reversal_of, reversal_reason, created_at, journal_entry:journal_entries(piece_number)")
           .eq("tenant_id", tenantId).order("transaction_date", { ascending: false }).order("created_at", { ascending: false }).range(from, from + 999);
         if (error) throw error;
         all.push(...(data ?? []));
         if (!data || data.length < 1000) break;
       }
       return all as { id: string; bank_account_id: string; transaction_date: string; description: string | null; amount: number; reference: string | null;
-        source: string; is_reconciled: boolean; journal_entry_id: string | null; journal_entry: { piece_number: string } | null }[];
+        source: string; is_reconciled: boolean; journal_entry_id: string | null; reversal_of: string | null; reversal_reason: string | null; journal_entry: { piece_number: string } | null }[];
     },
   });
 }

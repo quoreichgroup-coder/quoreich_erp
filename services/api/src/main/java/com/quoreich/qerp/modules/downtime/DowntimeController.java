@@ -1,0 +1,48 @@
+package com.quoreich.qerp.modules.downtime;
+
+import com.quoreich.qerp.platform.ApiRefusal;
+import com.quoreich.qerp.platform.ExactJsonPayload;
+import com.quoreich.qerp.platform.Sql;
+import io.swagger.v3.oas.annotations.Operation;
+import java.util.Map;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+import tools.jackson.databind.JsonNode;
+
+/** F024 staging relay. Database scope and permission checks remain authoritative. */
+@RestController
+@RequestMapping("/api/v1/downtime")
+public class DowntimeController {
+  private final Sql sql;
+
+  public DowntimeController(Sql sql) { this.sql = sql; }
+
+  @PostMapping("/imports/{action}")
+  @Operation(operationId = "stageDowntimeImport", summary = "Stage a synthetic Downtime import batch for review")
+  public JsonNode importBatch(@PathVariable String action, @RequestBody ExactJsonPayload body) {
+    if (!"stage_synthetic_batch".equals(action)) throw new ApiRefusal(404, "Action Downtime inconnue");
+    return sql.call("downtime_import", Map.of("_action", action, "_data", body));
+  }
+
+  @PostMapping("/pilot/{action}")
+  @Operation(operationId = "downtimePilot", summary = "Pilote synthétique des points et événements Downtime")
+  public JsonNode pilot(@PathVariable String action, @RequestBody ExactJsonPayload body) {
+    if (!java.util.Set.of("snapshot", "initialize_synthetic_points", "observe_point", "declare_event", "confirm_resumption").contains(action)) {
+      throw new ApiRefusal(404, "Action Downtime inconnue");
+    }
+    return sql.call("downtime_pilot", Map.of("_action", action, "_data", body));
+  }
+
+  @PostMapping("/master/{action}")
+  @Operation(operationId = "downtimeMaster", summary = "Lignes, points d'arrêt, motifs, quarts et règles Downtime")
+  public JsonNode master(@PathVariable String action, @RequestBody ExactJsonPayload body) {
+    if (!java.util.Set.of("snapshot", "search_equipment", "propose_reasons", "save_line", "save_point", "save_reason", "save_shift", "save_settings")
+        .contains(action)) {
+      throw new ApiRefusal(404, "Action Downtime inconnue");
+    }
+    return sql.call("downtime_master", Map.of("_action", action, "_data", body));
+  }
+}

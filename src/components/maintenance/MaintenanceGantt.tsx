@@ -45,7 +45,7 @@ export function GanttCard({ from, to, orders, shutdowns, onOpenOrder, onMove }: 
   const weeks = Array.from({ length: Math.ceil(total / 7) }, (_, i) => i * 7);
   const today = ganttBar(new Date().toISOString().slice(0, 10), null, from, to);
 
-  return <Card>
+  return <Card className="hidden md:block">
     <CardHeader><CardTitle>{tr("maintenance:gantt.diagramme_de_gantt")}</CardTitle></CardHeader>
     <CardContent className="space-y-3">
       <ul className="flex flex-wrap gap-3 text-xs" aria-label={tr("maintenance:gantt.legende")}>

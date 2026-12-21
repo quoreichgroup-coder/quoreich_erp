@@ -54,9 +54,13 @@ test("la commande remplit une facture vide et transmet les références sans res
   await expect(dialog.getByLabel("Quantité ligne 1")).toHaveValue("3");
   await expect(dialog.getByLabel("Prix unitaire ligne 1")).toHaveValue("1000");
   await dialog.getByRole("button", { name: "Créer", exact: true }).click();
+  await expect(page.locator("[data-sonner-toast]")).toContainText("Saisissez le numéro inscrit sur la facture du fournisseur");
+  expect(payload, "aucun numéro inventé : rien n'est enregistré").toBeUndefined();
+  await dialog.getByLabel("N° Facture").fill(" F-2026-118 ");
+  await dialog.getByRole("button", { name: "Créer", exact: true }).click();
   await expect(dialog).toBeHidden();
   expect(payload._expected_tenant).toBe(E2E_TENANT_ID);
-  expect(payload._header).toMatchObject({ supplier_id: "supplier-a", po_id: "A", due_date: "2027-01-19" });
+  expect(payload._header).toMatchObject({ supplier_id: "supplier-a", po_id: "A", invoice_number: "F-2026-118", due_date: "2027-01-19" });
   expect(payload._lines[0]).toMatchObject({ description: "Matériel A", quantity: 3, unit_price: "1000", price_amount: "1000", price_currency: "XOF", po_line_id: "line-A" });
 });
 
@@ -147,6 +151,7 @@ test("une ligne peut être imputée sur un compte d’immobilisation, transmis �
   await expect(account.locator("option", { hasText: "2844" })).toHaveCount(0);
   await account.selectOption("acc-2441");
   await dialog.getByLabel("Montant TTC de la facture").fill("750000");
+  await dialog.getByLabel("N° Facture").fill("F-2026-119");
   await dialog.getByRole("button", { name: "Créer", exact: true }).click();
   await expect(dialog).toBeHidden();
   expect(payload._lines[0]).toMatchObject({ description: "Ordinateur portable", expense_account_id: "acc-2441" });
