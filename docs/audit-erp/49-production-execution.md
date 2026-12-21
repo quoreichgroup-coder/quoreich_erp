@@ -92,7 +92,13 @@ parcours navigateur.
   terminés ou clôturés après la date), passe une OD et sa contre-passation au lendemain, une fois par date
   (`production_wip_runs`, droit `production.close`). Écran : carte « En-cours de fabrication en fin de période » sous la
   liste des ordres. Scénario : en-cours 1 900 au 04/03, nul au 05/03 et au 31/03, refus lecteur, refus du doublon.
-- **Reste** : saisie de la consommation automatique par article à
-  l'écran (la base l'accepte, l'écran ne l'affiche qu'en lecture) ; parcours navigateur (PP-4).
+- **Consommation automatique par article** : saisie dans la carte des paramètres (19/12/2026).
+- **Parcours navigateur (PP-4), sur site, le 21/12/2026** : `tests/e2e/parcours/136-production.spec.ts`, vert deux fois de
+  suite sur les mêmes données (API et écrans de `main` 6b99684, base neuve). Articles, site, poste, nomenclature, gamme et
+  version approuvées par le second membre ; ordre lancé, sorti, retourné, confirmé, contre-passé, en-cours comptabilisé,
+  entré en stock et clôturé avec les chiffres du scénario SQL ; les 21 pages et onglets et le détail d'un ordre à 390 px.
+  **Non joué dans le nuage.** Aucun rôle standard ne porte `production.approve` : la société crée un rôle sur mesure.
+- **Reste** : le même parcours dans le nuage ; conversion automatique du programme directeur en ordres (VS-06) ;
+  réservation de stock (VS-07) ; lots et généalogie (VS-09) ; recette métier du propriétaire.
 - Pour un produit fini, un **jeu de comptes d'article** « Produits finis » (36 / 736) donne la comptabilisation
   SYSCOHADA attendue ; sans jeu, les rôles par défaut de la société s'appliquent (311 / 6031).
