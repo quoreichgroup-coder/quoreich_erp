@@ -47,11 +47,13 @@ Aucune donnée existante n'est modifiée par les migrations. Les écarts anciens
 * **Écriture manuelle sur un compte de banque** : permise, visible dans les pièces en cause. Pour l'interdire, mettre le
   compte en « comptabilisation automatique seulement » (V62).
 * **Trésorerie** : MT940 / CAMT.053, comptes en devise ; textes de l'écran Transactions encore en français seul.
-* **T6, règlements antérieurs au compte de trésorerie (ouvert)** : tant qu'aucun compte n'existe, un règlement est comptabilisé
-  sur le compte général du rôle, sans mouvement. Si un compte de trésorerie est créé ensuite sur ce même compte général, son
-  solde ignore ces règlements. Constaté sur la société E2E le 21/12/2026 : banque −2 800, compte 521 −136 800, écart 134 000,
-  expliqué en entier par les dix pièces listées. À la création, le solde d'ouverture doit reprendre le solde du grand livre ;
-  l'écran ne le propose pas, et l'ouverture est figée dès le premier mouvement.
+* **T6, règlements antérieurs au compte de trésorerie (corrigé par V423)** : tant qu'aucun compte n'existe, un règlement est
+  comptabilisé sur le compte général du rôle, sans mouvement. Le compte créé ensuite ignorait ces règlements (société E2E :
+  banque −2 800, compte 521 −136 800). Désormais, à la création, l'écran propose comme ouverture le solde du grand livre à la
+  date choisie (`treasury_opening_proposal`, modifiable). Pour un compte existant, Grand livre → Contrôle → Concordance offre
+  « Reprendre en trésorerie » (`adopt_ledger_entries`, droit `treasury.manage_accounts`) : les mouvements manquants sont créés,
+  aucune écriture n'est créée ni modifiée, et une seconde reprise ne fait rien. Une ouverture déjà saisie n'est jamais comptée
+  deux fois. Limites : un compte en devise n'est pas repris ; une période de trésorerie fermée doit être rouverte
 
 ## 5. Preuves (21/12/2026)
 

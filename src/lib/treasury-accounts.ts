@@ -32,7 +32,7 @@ export function defaultAccountFor(accounts: TreasuryAccount[], method: string): 
 
 export const SOURCE_LABEL: Record<string, string> = {
   payment: "Règlement", advance: "Acompte", refund: "Remboursement", transfer: "Virement interne", manual: "Mouvement manuel", statement: "Relevé",
-  expense: "Note de frais", payroll: "Paie",
+  expense: "Note de frais", payroll: "Paie", ledger: "Reprise du grand livre",
 };
 
 /** Contrôle de saisie d'un compte de trésorerie (messages en clair, comme la base). */
