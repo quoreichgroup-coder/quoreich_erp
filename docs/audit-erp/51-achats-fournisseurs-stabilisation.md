@@ -32,11 +32,11 @@ Références :
 | GAP-008 Délégation d'approbation | Ouvert | Aucune occurrence « delegat » dans les migrations |
 | GAP-009 Droits de consultation `ap.view` / `procurement.view` | Ouvert | Absents du catalogue. `InventoryControl.tsx:44` teste `procurement.view`, qui n'existe pas : le bouton n'apparaît jamais |
 | GAP-013 Listes lues en une seule page sur le nuage | Partiel | Les factures sont paginées (`use-ap-data.ts:191`). Fournisseurs (`:78`), demandes, commandes et réceptions (`use-procurement-data.ts:33,81,136`) ne le sont pas, et Supabase coupe à 1 000 lignes |
-| GAP-015 Piste d'audit AP vide | Ouvert | Filtre `ilike("batch_id", "AP%")` (`use-ap-data.ts:448`) ; les lots s'appellent `GLB-AP-…` |
+| GAP-015 Piste d'audit AP vide | Corrigé (20/12/2026 : filtre `GLB-AP%`, ordre `seq`, écran et API) | Filtre `ilike("batch_id", "AP%")` (`use-ap-data.ts:448`) ; les lots s'appellent `GLB-AP-…` |
 | GAP-016 Réglages sans effet (escompte, mode de paiement par défaut…) | Ouvert, décision D2 attendue | `APSettings.tsx:93,115` |
 | GAP-019 Performance fournisseurs : délai compté jusqu'à aujourd'hui | **Corrigé (V392)** | `ap_invoices.paid_on` = date du règlement qui solde (date de compensation SAP), tenue par la base ; `src/lib/ap-supplier-performance.ts` juge le retard sur l'échéance enregistrée (V390) ; `DateReglementFournisseurIT` |
-| GAP-020 Prévision des paiements : semaine sans année | Ouvert | `APReporting.tsx:95` : « S2 déc. » regroupe décembre 2026 et décembre 2027 |
-| A9 Onglet « Analyse par poste » vide | Ouvert | `APReporting.tsx:259` renvoie à un réglage « Imputation GL » qui n'existe pas |
+| GAP-020 Prévision des paiements : semaine sans année | Corrigé (20/12/2026 : semaine repérée par son lundi et son année, `weeklyPaymentForecast`) | `APReporting.tsx:95` : « S2 déc. » regroupe décembre 2026 et décembre 2027 |
+| A9 Onglet « Analyse par poste » vide | Corrigé (20/12/2026 : hors taxes par compte de charge des lignes V72, période, export ; route `GET /ap/invoice-lines`) | `APReporting.tsx:259` renvoie à un réglage « Imputation GL » qui n'existe pas |
 | GAP-021 Numéro de facture prérempli « BILL-… » | Ouvert | `APTransactions.tsx:216` |
 | GAP-022 Ordre des lignes d'une demande de prix | Ouvert | `V139:195` `ORDER BY rl.id` |
 | GAP-023 Double contrôle bancaire désactivable | Ouvert, décision attendue | `bank_dual_control` (V57) |

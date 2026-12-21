@@ -129,6 +129,11 @@ class PayableApiIT {
         .as("en-tête = somme des lignes (2 × 1 500 − 10 % + 4 000)").isEqualTo(1);
     mvc.perform(get("/api/v1/ap/invoices/" + id + "/lines").with(as(COMPTABLE))).andExpect(status().isOk())
         .andExpect(jsonPath("$.length()").value(2)).andExpect(jsonPath("$[0].description").value("Papier"));
+    // A9 : lecture de toutes les lignes pour l'analyse par compte de charge (hors taxes, compte, facture).
+    mvc.perform(get("/api/v1/ap/invoice-lines").with(as(COMPTABLE))).andExpect(status().isOk())
+        .andExpect(jsonPath("$[?(@.invoice_id == '" + id + "')].net_amount").isArray())
+        .andExpect(jsonPath("$[?(@.invoice_id == '" + id + "')]", org.hamcrest.Matchers.hasSize(2)));
+    mvc.perform(get("/api/v1/ap/audit-trail").with(as(COMPTABLE))).andExpect(status().isOk());
 
     String mauvais = corps.replace("FL-1", "FL-2").replace("\"quantity\":1,", "\"quantity\":-1,");
     envoyer("/api/v1/ap/invoices/with-lines", mauvais, COMPTABLE, 422);
