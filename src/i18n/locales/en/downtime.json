@@ -1,0 +1,136 @@
+{
+  "views": {
+    "overview": {
+      "title": "Downtime — Overview",
+      "description": "Provisional view of synthetic point states and events."
+    },
+    "control": {
+      "title": "Downtime — Control",
+      "description": "Observe points and confirm resumptions without inferring a state."
+    },
+    "transactions": {
+      "title": "Downtime — Transactions",
+      "description": "Declare and review synthetic pilot events."
+    },
+    "master-data": {
+      "title": "Downtime — Master data",
+      "description": "Pilot references kept separate from EAM and Production data."
+    },
+    "reporting": {
+      "title": "Downtime — Reports",
+      "description": "Provisional counts; official availability is not calculated."
+    },
+    "settings": {
+      "title": "Downtime — Settings",
+      "description": "Explicit setup of the synthetic pilot."
+    },
+    "shifts": {
+      "title": "Downtime — Shifts",
+      "description": "Q1/Q2 handover and event portions for the selected shift.",
+      "schedule": "Shift schedule"
+    }
+  },
+  "pilotNotice": "SYN-01 / SYN-A / SYN-L1 pilot: synthetic data only. No official KPI is published.",
+  "importCsv": "CSV import",
+  "loading": "Loading Downtime…",
+  "retry": "Retry",
+  "actionFailed": "Downtime action failed.",
+  "invalidStart": "Select a point and a valid start time.",
+  "emptyPilot": "No synthetic points have been initialized for this company.",
+  "initialize": "Initialize synthetic points",
+  "metrics": {
+    "openEvents": "Open events",
+    "closedStopMinutes": "Minutes of closed stops",
+    "plannedEvents": "Planned events",
+    "unknownPoints": "Points in unknown state"
+  },
+  "availability": "Operational availability",
+  "notCalculable": "Not calculable",
+  "availabilityReason": "Required time, unknown periods and loss qualification are not established yet.",
+  "points": "Operational points",
+  "observedAt": "Last observation",
+  "noObservation": "No observation",
+  "observeTitle": "Record an explicit observation",
+  "point": "Point",
+  "state": "State",
+  "observation": "Observation",
+  "recordObservation": "Record observation",
+  "declareTitle": "Declare an event",
+  "start": "Start",
+  "end": "End",
+  "planned": "Planned stop",
+  "declare": "Declare event",
+  "events": "Event register",
+  "number": "Number",
+  "actions": "Actions",
+  "confirmResumption": "Confirm resumption",
+  "noEvents": "No events for this company.",
+  "previous": "Previous",
+  "next": "Next",
+  "pilotSettings": "Pilot scope",
+  "pilotScope": "Four fictitious points are created in an unknown state. Repeating setup does not duplicate them.",
+  "shiftDay": "Shift date",
+  "shift": "Shift",
+  "shiftHandover": "Shift handover",
+  "shiftEvents": "Events during this shift",
+  "shiftMinutes": "Downtime minutes in this shift",
+  "noShiftEvents": "No event overlaps this shift.",
+  "shiftPortion": "Shift portion",
+  "continuesFromPrevious": "started earlier",
+  "continuesToNext": "continues later",
+  "openEvents": "Events still open",
+  "tenantMismatch": "The Downtime response does not match the current company.",
+  "invalidEnd": "Enter a valid resumption time.",
+  "resumeTitle": "Confirm resumption — {{number}}",
+  "resumeHelp": "The stop started on {{start}}. Enter the actual resumption time: it sets the length of the stop.",
+  "resumedAt": "Resumption time",
+  "cancel": "Cancel",
+  "states": {
+    "RUNNING": "Running",
+    "STOPPED": "Stopped",
+    "DEGRADED": "Degraded",
+    "IDLE": "Idle",
+    "STANDBY": "Standby",
+    "UNKNOWN": "Unknown"
+  },
+  "statuses": {
+    "OPEN": "Open",
+    "CLOSED": "Closed"
+  },
+  "import": {
+    "back": "Back to Downtime",
+    "title": "Downtime — CSV import",
+    "description": "Load a CSV, check its rows and save a batch for review.",
+    "pilot": "Pilot phase: only synthetic files with SYN identifiers are accepted. No operational event or indicator is published.",
+    "scope": "The matches shown use a fictitious catalogue: they validate neither business references nor rights. An empty end stays open; an unknown state stays unknown.",
+    "file": "Synthetic CSV file (UTF-8, 1 MiB, 1,000 rows maximum)",
+    "reading": "Reading…",
+    "badFile": "Choose a UTF-8 CSV of 1 MiB at most.",
+    "unreadable": "Cannot read the file: a valid UTF-8 CSV is required.",
+    "refused": "File refused",
+    "summary": "{{rows}} rows read · {{issues}} to review · {{unresolved}} with references missing from the fictitious catalogue · {{repeats}} identical repeats. Nothing is saved yet.",
+    "report": "Download the check report",
+    "stageHelp": "Staging a synthetic batch: rows are saved for review, no operational event is created.",
+    "stage": "Save the batch for review",
+    "staging": "Saving…",
+    "stageDenied": "Saving unavailable: Downtime module inactive or import right missing.",
+    "stageBlocked": "Rows the server would refuse: {{total}}. Correct the file, then load it again.",
+    "stageFailed": "The batch could not be saved.",
+    "staged": "Batch pending review: {{batch}}",
+    "table": "Downtime file check",
+    "line": "Source row",
+    "identifier": "Identifier / revision",
+    "point": "Point / state",
+    "period": "Start / end",
+    "result": "Result and source values",
+    "open": "Open",
+    "repeat": "Identical repeat: no new fact",
+    "ok": "Checks passed",
+    "references": "Reference match (fictitious set)",
+    "matched": "matches {{fixture}} (fictitious)",
+    "unresolved": "not found in the fictitious catalogue",
+    "allFields": "Show all source fields",
+    "empty": "(empty)",
+    "page": "Page {{page}} / {{pages}}"
+  }
+}

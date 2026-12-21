@@ -20,7 +20,7 @@ describe("catalogues (AC01)", () => {
     expect(Object.keys(en).sort()).toEqual(Object.keys(fr).sort());
     for (const [key, value] of Object.entries(en)) {
       expect(value, key).not.toMatch(/^(item|module|section)\./);
-      if (!["CRM", "Transactions", "Administration", "Documentation", "Production"].includes(value)) expect(value, key).not.toBe(fr[key]);
+      if (!["CRM", "Transactions", "Administration", "Documentation", "Production", "Downtime"].includes(value)) expect(value, key).not.toBe(fr[key]);
     }
   });
 

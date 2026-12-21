@@ -18,6 +18,8 @@ import Login from "./pages/Login";
 // `Login` reste en eager : c'est le premier écran d'un utilisateur non connecté,
 // le charger dynamiquement ajouterait un aller-retour inutile.
 const ResetPassword = lazy(() => import("./pages/ResetPassword"));
+const DowntimePreview = lazy(() => import("./pages/DowntimePreview"));
+const DowntimeWorkspace = lazy(() => import("./pages/DowntimeWorkspace"));
 const ProtectedRoute = lazy(() => import("./components/ProtectedRoute").then(module => ({ default: module.ProtectedRoute })));
 const Onboarding = lazy(() => import("./pages/Onboarding"));
 const JournalEntries = lazy(() => import("./pages/JournalEntries"));
@@ -309,6 +311,15 @@ const App = () => (
               <Route path="/reports" element={<P><Reports /></P>} />
               <Route path="/settings" element={<P><Settings /></P>} />
               <Route path="/docs" element={<P><Documentation /></P>} />
+              <Route path="/downtime" element={<P><DowntimeWorkspace view="overview" /></P>} />
+              <Route path="/downtime/control" element={<P><DowntimeWorkspace view="control" /></P>} />
+              <Route path="/downtime/transactions" element={<P><DowntimeWorkspace view="transactions" /></P>} />
+              <Route path="/downtime/master-data" element={<P><DowntimeWorkspace view="master-data" /></P>} />
+              <Route path="/downtime/reporting" element={<P><DowntimeWorkspace view="reporting" /></P>} />
+              <Route path="/downtime/settings" element={<P><DowntimeWorkspace view="settings" /></P>} />
+              <Route path="/downtime/shifts" element={<P><DowntimeWorkspace view="shifts" /></P>} />
+              <Route path="/downtime/import" element={<P><DowntimePreview /></P>} />
+              <Route path="/downtime/import-preview" element={<Navigate to="/downtime/import" replace />} />
               <Route path="*" element={<NotFound />} />
             </Routes>
           </Suspense>

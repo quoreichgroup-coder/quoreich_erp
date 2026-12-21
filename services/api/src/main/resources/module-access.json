@@ -47,5 +47,6 @@
   {"web":[],"api":[],"exactApi":["/api/v1/analytics/customers/{customer}/defaults"],"methods":["GET"],"permissions":["ar."]},
   {"web":[],"api":[],"exactApi":["/api/v1/gl/company"],"methods":["GET"],"permissions":["ar.","customers.","ap.","suppliers.","procurement.","currency."]},
   {"web":["/production"],"api":["/api/v1/production"],"permissions":["production."]},
-  {"web":["/alerts"],"api":[],"permissions":["accounting.","ar.","ap.","treasury.","assets.","budget.","projects.","procurement.","inventory.","sales.","expenses.","hr.","crm.","compliance.","risk.","risks.","production."]}
+  {"web":["/alerts"],"api":[],"permissions":["accounting.","ar.","ap.","treasury.","assets.","budget.","projects.","procurement.","inventory.","sales.","expenses.","hr.","crm.","compliance.","risk.","risks.","production."]},
+  {"web":["/downtime"],"api":["/api/v1/downtime"],"permissions":["downtime."]}
 ]

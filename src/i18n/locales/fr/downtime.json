@@ -1,0 +1,136 @@
+{
+  "views": {
+    "overview": {
+      "title": "Downtime — Tableau de bord",
+      "description": "Pilotage provisoire des états et événements synthétiques."
+    },
+    "control": {
+      "title": "Downtime — Contrôle",
+      "description": "Observer les points et confirmer les reprises, sans déduction automatique d'état."
+    },
+    "transactions": {
+      "title": "Downtime — Transactions",
+      "description": "Déclarer et consulter les événements du pilote synthétique."
+    },
+    "master-data": {
+      "title": "Downtime — Données de base",
+      "description": "Référentiel fictif du pilote, isolé des données EAM et Production."
+    },
+    "reporting": {
+      "title": "Downtime — Rapports",
+      "description": "Compteurs provisoires ; disponibilité officielle non calculée."
+    },
+    "settings": {
+      "title": "Downtime — Paramètres",
+      "description": "Initialisation explicite du périmètre synthétique."
+    },
+    "shifts": {
+      "title": "Downtime — Quarts",
+      "description": "Relève Q1/Q2 et portions d’événements sur le quart sélectionné.",
+      "schedule": "Horaires du quart"
+    }
+  },
+  "pilotNotice": "Pilote SYN-01 / SYN-A / SYN-L1 : données synthétiques uniquement. Aucun KPI officiel publié.",
+  "importCsv": "Import CSV",
+  "loading": "Chargement de Downtime…",
+  "retry": "Réessayer",
+  "actionFailed": "Action Downtime impossible.",
+  "invalidStart": "Sélectionnez un point et une date de début valide.",
+  "emptyPilot": "Aucun point synthétique n'est encore initialisé pour cette société.",
+  "initialize": "Initialiser les points synthétiques",
+  "metrics": {
+    "openEvents": "Événements ouverts",
+    "closedStopMinutes": "Minutes d'arrêt clos",
+    "plannedEvents": "Événements planifiés",
+    "unknownPoints": "Points à l'état inconnu"
+  },
+  "availability": "Disponibilité opérationnelle",
+  "notCalculable": "Non calculable",
+  "availabilityReason": "Le temps requis, les périodes à l'état inconnu et la qualification des pertes ne sont pas encore établis.",
+  "points": "Points opérationnels",
+  "observedAt": "Dernière observation",
+  "noObservation": "Aucune observation",
+  "observeTitle": "Enregistrer une observation explicite",
+  "point": "Point",
+  "state": "État",
+  "observation": "Observation",
+  "recordObservation": "Enregistrer l'observation",
+  "declareTitle": "Déclarer un événement",
+  "start": "Début",
+  "end": "Fin",
+  "planned": "Arrêt planifié",
+  "declare": "Déclarer l'événement",
+  "events": "Registre des événements",
+  "number": "Numéro",
+  "actions": "Actions",
+  "confirmResumption": "Confirmer la reprise",
+  "noEvents": "Aucun événement pour cette société.",
+  "previous": "Précédent",
+  "next": "Suivant",
+  "pilotSettings": "Périmètre du pilote",
+  "pilotScope": "Quatre points fictifs sont créés à l'état inconnu. Répéter l'initialisation ne les duplique pas.",
+  "shiftDay": "Date du quart",
+  "shift": "Quart",
+  "shiftHandover": "Journal de relève",
+  "shiftEvents": "Événements présents sur ce quart",
+  "shiftMinutes": "Minutes d’arrêt sur ce quart",
+  "noShiftEvents": "Aucun événement ne chevauche ce quart.",
+  "shiftPortion": "Portion sur le quart",
+  "continuesFromPrevious": "commencé avant",
+  "continuesToNext": "continue après",
+  "openEvents": "Événements encore ouverts",
+  "tenantMismatch": "Réponse Downtime incohérente avec la société courante.",
+  "invalidEnd": "Saisissez une heure de reprise valide.",
+  "resumeTitle": "Confirmer la reprise — {{number}}",
+  "resumeHelp": "Arrêt commencé le {{start}}. Indiquez l'heure réelle de reprise : elle fixe la durée de l'arrêt.",
+  "resumedAt": "Heure de reprise",
+  "cancel": "Annuler",
+  "states": {
+    "RUNNING": "En marche",
+    "STOPPED": "À l'arrêt",
+    "DEGRADED": "Dégradé",
+    "IDLE": "Sans charge",
+    "STANDBY": "En réserve",
+    "UNKNOWN": "Inconnu"
+  },
+  "statuses": {
+    "OPEN": "Ouvert",
+    "CLOSED": "Clos"
+  },
+  "import": {
+    "back": "Retour à Downtime",
+    "title": "Downtime — Import CSV",
+    "description": "Charger un CSV, vérifier ses lignes et enregistrer un lot pour revue.",
+    "pilot": "Phase pilote : seuls les fichiers synthétiques avec identifiants SYN sont acceptés. Aucun événement opérationnel ni indicateur n'est publié.",
+    "scope": "Les rapprochements affichés utilisent un catalogue fictif : ils ne valident ni les références métier ni les habilitations. Une fin vide reste ouverte ; un état inconnu reste inconnu.",
+    "file": "Fichier CSV synthétique (UTF-8, 1 Mio, 1 000 lignes maximum)",
+    "reading": "Lecture en cours…",
+    "badFile": "Choisissez un CSV UTF-8 de 1 Mio maximum.",
+    "unreadable": "Lecture impossible : un CSV UTF-8 valide est requis.",
+    "refused": "Fichier refusé",
+    "summary": "{{rows}} lignes lues · {{issues}} à revoir · {{unresolved}} avec références absentes du catalogue fictif · {{repeats}} répétitions identiques. Rien n'est encore enregistré.",
+    "report": "Télécharger le rapport de contrôle",
+    "stageHelp": "Mise en attente d'un lot synthétique : les lignes sont enregistrées pour revue, aucun événement opérationnel n'est créé.",
+    "stage": "Enregistrer le lot pour revue",
+    "staging": "Enregistrement…",
+    "stageDenied": "Enregistrement indisponible : module Downtime inactif ou droit d'import absent.",
+    "stageBlocked": "Lignes refusées par le serveur : {{total}}. Corrigez le fichier, puis chargez-le de nouveau.",
+    "stageFailed": "Enregistrement du lot impossible.",
+    "staged": "Lot en attente de revue : {{batch}}",
+    "table": "Contrôle du fichier Downtime",
+    "line": "Ligne source",
+    "identifier": "Identifiant / révision",
+    "point": "Point / état",
+    "period": "Début / fin",
+    "result": "Résultat et valeurs sources",
+    "open": "Ouvert",
+    "repeat": "Répétition identique : aucun nouveau fait",
+    "ok": "Contrôles satisfaits",
+    "references": "Rapprochement de référence (jeu fictif)",
+    "matched": "correspond à {{fixture}} (fictif)",
+    "unresolved": "non résolu dans le catalogue fictif",
+    "allFields": "Voir tous les champs sources",
+    "empty": "(vide)",
+    "page": "Page {{page}} / {{pages}}"
+  }
+}
