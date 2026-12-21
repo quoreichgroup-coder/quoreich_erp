@@ -20,7 +20,7 @@ beforeEach(() => {
   document.documentElement.classList.remove("dark", "light");
   vi.resetAllMocks();
   auth.signIn.mockResolvedValue({ error: null });
-  auth.signUp.mockResolvedValue({ error: null });
+  auth.signUp.mockResolvedValue({ error: null, signedIn: false });
   auth.resetPassword.mockResolvedValue({ error: null });
 });
 afterEach(cleanup);
@@ -90,4 +90,17 @@ it("restaure le thème et la présentation après un nouveau montage sans stocke
   expect(screen.getByRole("radio", { name: "Sombre" })).toBeChecked();
   expect(screen.getByRole("radio", { name: /Entreprise/ })).toBeChecked();
   expect(Object.keys(localStorage).sort()).toEqual(["qerp-auth-layout", "qerp-theme"]);
+});
+
+it("ouvre directement l’espace quand l’inscription connecte le compte (sur site, sans e-mail de confirmation)", async () => {
+  const user = userEvent.setup();
+  auth.signUp.mockResolvedValue({ error: null, signedIn: true });
+  showLogin();
+  await user.click(screen.getByRole("button", { name: "Créer un compte" }));
+  await user.type(screen.getByLabelText("Nom complet"), "Aïcha Diallo");
+  await user.type(screen.getByLabelText("Email professionnel"), "aicha@example.test");
+  await user.type(screen.getByLabelText("Mot de passe", { exact: true }), "password-123");
+  await user.click(screen.getByRole("button", { name: "Créer le compte" }));
+  expect(await screen.findByRole("heading", { name: "Espace de gestion" })).toBeInTheDocument();
+  expect(screen.queryByText(/Vérifiez votre email/)).toBeNull();
 });

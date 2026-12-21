@@ -328,6 +328,8 @@
     "inactive": "Ce module n’est pas activé",
     "inactiveHint": "L’administrateur de votre entreprise peut activer ce module depuis le catalogue.",
     "configureModules": "Configurer mes modules",
+    "moduleRequired": "Le module « {{module}} » n’est pas activé",
+    "moduleRequiredHint": "Ces informations proviennent du module « {{module}} ». L’administrateur de votre entreprise peut l’activer depuis le catalogue des modules.",
     "home": "Accueil",
     "signOut": "Se déconnecter",
     "setupError": "Configuration de l’entreprise indisponible",
