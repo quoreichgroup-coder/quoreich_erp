@@ -264,6 +264,10 @@ class LedgerApiIT {
 
     mvc.perform(get("/api/v1/gl/controls/integrity").with(as(ADMIN))).andExpect(status().isOk());
     mvc.perform(get("/api/v1/gl/controls/reconciliation?asOf=" + java.time.LocalDate.now()).with(as(ADMIN))).andExpect(status().isOk());
+    // V421 / V422 : pièces en cause d'un écart de trésorerie, modèles d'états avec leurs rubriques de contrôle.
+    mvc.perform(get("/api/v1/gl/controls/reconciliation/treasury-gaps?asOf=" + java.time.LocalDate.now()).with(as(ADMIN))).andExpect(status().isOk());
+    mvc.perform(get("/api/v1/gl/report-layouts").with(as(ADMIN))).andExpect(status().isOk())
+        .andExpect(jsonPath("$[?(@.code == 'TFT_SYSCOHADA')].controls.non_cash").value("ZN"));
     mvc.perform(put("/api/v1/gl/controls/settings").with(as(ADMIN)).contentType(MediaType.APPLICATION_JSON).content("{\"large_entry_threshold\":1000000}"))
         .andExpect(status().isOk()).andExpect(jsonPath("$.updated_by").value(ADMIN));
     mvc.perform(get("/api/v1/gl/financial-statement?layout=CR_SYSCOHADA&from=2026-01-01&to=2026-12-31").with(as(ADMIN))).andExpect(status().isOk())

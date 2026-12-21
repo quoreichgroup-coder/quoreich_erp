@@ -30,13 +30,13 @@ export * from "@playwright/test";
 export const E2E_TENANT_ID = "t-1";
 
 export const ALL_PERMISSIONS = [
-  "crm.approve_discount", "crm.audit", "crm.convert", "crm.create", "crm.delete", "crm.edit", "crm.export", "crm.view",
+  "accounting.reverse_entry", "crm.approve_discount", "crm.audit", "crm.convert", "crm.create", "crm.delete", "crm.edit", "crm.export", "crm.view",
   "crm.view_sensitive", "hr.approve_payroll_run", "hr.audit_payroll", "hr.create_payroll_run", "hr.execute_payroll",
   "hr.export", "hr.manage_employees", "hr.run_payroll", "hr.view_payroll", "hr.view_sensitive", "inventory.adjust",
   "inventory.close", "inventory.count", "inventory.export", "inventory.move", "inventory.post_count", "inventory.transfer", "periods.close", "periods.reopen", "procurement.3wm",
   "procurement.approve_l1", "procurement.approve_l2", "procurement.approve_l3", "procurement.convert", "sales.confirm",
   "sales.create", "sales.deliver", "sales.invoice", "treasury.audit", "treasury.close_period", "treasury.create_txn",
-  "treasury.edit_forecast", "treasury.export", "treasury.import_statement", "treasury.manage_accounts", "treasury.match",
+  "treasury.edit_forecast", "treasury.export", "treasury.import_statement", "treasury.manage_accounts", "treasury.match", "treasury.reverse_txn",
   "treasury.validate_recon", "treasury.view_sensitive",
 ];
 

@@ -10,25 +10,25 @@ import {
 } from "./treasury-roles";
 
 const clerk: TreasuryPerms = {
-  canCreateTxn: true, canImportStatement: true, canMatch: true,
+  canCreateTxn: true, canReverseTxn: false, canImportStatement: true, canMatch: true,
   canValidateRecon: false, canEditForecast: false, canManageAccounts: false,
   canExport: false, canViewSensitive: true,
   canClosePeriod: false, canAudit: false,
 };
 const manager: TreasuryPerms = {
-  canCreateTxn: true, canImportStatement: true, canMatch: true,
+  canCreateTxn: true, canReverseTxn: true, canImportStatement: true, canMatch: true,
   canValidateRecon: true, canEditForecast: true, canManageAccounts: true,
   canExport: true, canViewSensitive: true,
   canClosePeriod: true, canAudit: true,
 };
 const controller: TreasuryPerms = {
-  canCreateTxn: false, canImportStatement: false, canMatch: false,
+  canCreateTxn: false, canReverseTxn: false, canImportStatement: false, canMatch: false,
   canValidateRecon: true, canEditForecast: true, canManageAccounts: false,
   canExport: true, canViewSensitive: true,
   canClosePeriod: true, canAudit: true,
 };
 const outsider: TreasuryPerms = {
-  canCreateTxn: false, canImportStatement: false, canMatch: false,
+  canCreateTxn: false, canReverseTxn: false, canImportStatement: false, canMatch: false,
   canValidateRecon: false, canEditForecast: false, canManageAccounts: false,
   canExport: false, canViewSensitive: false,
   canClosePeriod: false, canAudit: false,
@@ -99,7 +99,7 @@ describe("computeTreasuryPerms — memoisation stable", () => {
   beforeEach(() => __resetTreasuryPermsCache());
 
   const allKeys: (keyof TreasuryPerms)[] = [
-    "canCreateTxn","canImportStatement","canMatch","canValidateRecon","canEditForecast",
+    "canCreateTxn","canReverseTxn","canImportStatement","canMatch","canValidateRecon","canEditForecast",
     "canManageAccounts","canExport","canViewSensitive","canClosePeriod","canAudit",
   ];
 

@@ -213,7 +213,7 @@ function CreateInvoiceDialog({ open, onClose, edit, returnFocusRef }: { open: bo
     exchange_rate: (edit as any)?.currency && (edit as any)?.exchange_rate != null ? String((edit as any).exchange_rate) : "",
     supplier_id: edit?.supplier_id ?? "",
     po_id: (edit as any)?.po_id ?? "",
-    invoice_number: edit?.invoice_number ?? `BILL-${Date.now().toString(36).toUpperCase()}`,
+    invoice_number: edit?.invoice_number ?? "",
     invoice_date: edit?.invoice_date ?? new Date().toISOString().split("T")[0],
     control_total: String(edit?.control_total_text ?? (edit as any)?.control_total ?? ""),
     withholding_rate_id: (edit as any)?.withholding_rate_id ?? "",
@@ -302,12 +302,13 @@ function CreateInvoiceDialog({ open, onClose, edit, returnFocusRef }: { open: bo
 
   const handleCreate = async () => {
     if (!form.supplier_id) { toast.error("Choisissez le fournisseur"); return; }
+    if (!form.invoice_number.trim()) { toast.error("Saisissez le numéro inscrit sur la facture du fournisseur"); return; }
     if (!totals.allValid || !documentPricesReady(lines, priceContext)) { toast.error("Chaque ligne a un libellé, une quantité positive et un prix"); return; }
     if (foreign && rateN != null && (!Number.isFinite(rateN) || rateN <= 0)) { toast.error("Cours de la facture invalide"); return; }
     try {
       await save.mutateAsync({
         id: edit?.id,
-        header: { supplier_id: form.supplier_id, po_id: form.po_id || null, invoice_number: form.invoice_number, invoice_date: form.invoice_date,
+        header: { supplier_id: form.supplier_id, po_id: form.po_id || null, invoice_number: form.invoice_number.trim(), invoice_date: form.invoice_date,
           due_date: dueDate, control_total: control, currency: foreign ? form.currency : null, exchange_rate: foreign ? rateN : null,
           withholding_rate_id: form.withholding_rate_id || null, due_date_manual: dueDateOverride !== null,
           invoice_received_date: form.invoice_received_date || null,
@@ -363,7 +364,7 @@ function CreateInvoiceDialog({ open, onClose, edit, returnFocusRef }: { open: bo
           <div className="max-w-full min-w-0 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <div className="max-w-full min-w-0 space-y-1.5">
               <Label htmlFor="ap-invoice-field-2" className="text-xs">N° Facture</Label>
-              <Input id="ap-invoice-field-2" className="h-11 sm:h-8 text-base sm:text-xs" value={form.invoice_number} onChange={e => setForm(f => ({ ...f, invoice_number: e.target.value }))} />
+              <Input id="ap-invoice-field-2" aria-required="true" placeholder="Numéro du fournisseur" className="h-11 sm:h-8 text-base sm:text-xs" value={form.invoice_number} onChange={e => setForm(f => ({ ...f, invoice_number: e.target.value }))} />
             </div>
             <div className="max-w-full min-w-0 space-y-1.5">
               <Label htmlFor="ap-invoice-field-3" className="text-xs">Date</Label>

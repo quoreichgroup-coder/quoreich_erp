@@ -84,6 +84,8 @@ class SchemaMigrationIT {
           "user_roles/Admins update roles",
           "user_roles/Admins view all roles",
           "user_roles/Users can view own roles",
+          // V414 : seule assign_procurement_role écrit ce journal.
+          "procurement_role_audit/procurement_role_audit_insert",
           // V116 — écritures ouvertes à tout membre (achats, prévisions, modèles, circuits, ancienne matrice, IA).
           "purchase_requisitions/Tenant isolation", "requisition_lines/Access via requisition", "purchase_orders/Tenant isolation",
           "po_lines/Access via PO", "goods_receipts/Tenant isolation", "gr_lines/Access via GR",
@@ -899,6 +901,8 @@ class SchemaMigrationIT {
           "vat_account_sides", "vat_return_documents", "vat_ledger_movements", "vat_return_compute", "vat_require_reader",
           "vat_require_writer", "vat_return_preview", "set_vat_settings", "vat_post_settlement", "freeze_vat_return",
           "cancel_vat_return", "vat_return_recheck",
+          // V421 — annulation et concordance de la trésorerie.
+          "reverse_treasury_movement", "treasury_balance_at", "treasury_reconciliation_gaps",
           // V369 — concordance des reprises fournisseurs.
           "gl_import_date", "prepare_gl_entry_import", "gl_entry_import_claim", "gl_entry_import_finish", "validate_gl_entry_import", "cancel_gl_entry_import",
           // V430–V431 — Downtime.
@@ -1545,7 +1549,7 @@ class SchemaMigrationIT {
       "stock_by_site",
       // V340 — vue du registre transverse des numérotations.
       "numbering_registry",
-      "stock_projection_by_warehouse_view", "replenishment_rule_scope_view", "journal_batch_summary", "shipment_tracking_status", "consolidation_stock", "import_file_cost_comparison", "import_file_cost_report", "rfq_comparison", "stock_projection_view", "purchase_order_followup_view",
+      "stock_projection_by_warehouse_view", "replenishment_rule_scope_view", "journal_batch_summary", "shipment_tracking_status", "consolidation_stock", "import_file_cost_comparison", "import_file_cost_report", "rfq_comparison", "stock_projection_view", "purchase_order_followup_view", "purchase_received_not_invoiced_view",
       "company_journals", "gl_journal_source_map",
       // V107 — limites et piste d'audit de la trésorerie.
       "treasury_limit_status", "treasury_audit_trail",

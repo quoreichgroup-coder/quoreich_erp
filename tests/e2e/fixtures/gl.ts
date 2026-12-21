@@ -43,6 +43,10 @@ export const company = {
 };
 
 export const rows: Record<string, unknown> = {
+  report_layouts: [{ code: "CR_SYSCOHADA", name: "Compte de résultat SYSCOHADA", kind: "income" }, { code: "BILAN_SYSCOHADA", name: "Bilan SYSCOHADA", kind: "balance" },
+    { code: "TFT_SYSCOHADA", name: "Tableau des flux de trésorerie SYSCOHADA", kind: "cashflow" }],
+  report_lines: [{ layout_code: "TFT_SYSCOHADA", code: "ZN", control_role: "non_cash" }, { layout_code: "TFT_SYSCOHADA", code: "ZU", control_role: "unclassified" },
+    { layout_code: "TFT_SYSCOHADA", code: "ZX", control_role: "gap" }],
   tenants: [company],
   gl_accounts: accounts, journal_entries: entries, journal_lines: journalLines, gl_trial_balance: trial, gl_ledger_detail: ledger,
   gl_periods_view: periods, gl_sig_view: sig, journal_batch_summary: batches, gl_audit_logs: audit,
@@ -102,7 +106,10 @@ export const rpcs: Record<string, unknown> = {
   gl_document_setting: { show_signatures: true, entry_signatures: ["Préparé par", "Contrôlé par", "Approuvé par"], report_signatures: ["Le comptable", "Le gérant"], report_note: "Mention réglée par la société." },
   gl_control_findings: [{ check_code: "LARGE_ENTRY", severity: "warning", entry_id: "je1", piece_number: "AC-2026-000123", entry_date: "2026-11-09", amount: 12_500_000, detail: longLabel, reviewed: false, review_comment: null }],
   gl_integrity_checks: [{ check_code: "AUDIT_CHAIN", label: "Chaîne d'audit SHA-256", status: "pass", issues: 0, detail: "Aucune rupture" }],
-  gl_subledger_reconciliation: [{ area: "AR", label: "Comptes clients (auxiliaire contre 411)", subledger: 14_290_000, ledger: 14_290_000, difference: 0, status: "pass", detail: "Concordant" }],
+  gl_subledger_reconciliation: [{ area: "AR", label: "Comptes clients (auxiliaire contre 411)", subledger: 14_290_000, ledger: 14_290_000, difference: 0, status: "pass", detail: "Concordant" },
+    { area: "TRE", label: "Trésorerie : Banque principale / compte 521000", subledger: -250_000, ledger: 0, difference: -250_000, status: "warning", detail: "Solde du compte de trésorerie" }],
+  treasury_reconciliation_gaps: [{ bank_account_id: "b1", account_name: "Banque principale", gl_code: "521000", kind: "ledger_only", entry_date: "2026-11-11", piece_number: "OD-2026-000046",
+    description: longLabel, source: "reversal", ledger_amount: 250_000, treasury_amount: 0 }],
   financial_statement: [
     { line_code: "TA", label: "Ventes de marchandises", kind: "detail", amount: 25_000_000, amount_prior: 20_000_000 },
     { line_code: "XB", label: "Chiffre d'affaires (A + B + C + D)", kind: "total", amount: 25_000_000, amount_prior: 20_000_000 },

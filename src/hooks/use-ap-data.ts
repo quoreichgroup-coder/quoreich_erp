@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { fetchTenantId, useTenantId } from "@/hooks/use-tenant";
 import { toast } from "sonner";
+import { allPages } from "@/lib/all-pages";
 import { apiDelete, apiGet, apiPatch, apiPost, apiPut, isApiEnabled } from "@/api/client";
 
 /* Sur site (VITE_QERP_API_URL), chaque accès passe par l'API Java /api/v1/ap (lot 3) ; sinon par Supabase. */
@@ -76,13 +77,12 @@ export function useSuppliers() {
     enabled: !!tenantId, retry: false, retryOnMount: false, refetchOnWindowFocus: false, refetchOnReconnect: false,
     queryFn: async () => {
       if (isApiEnabled()) return apiGet<Supplier[]>(`${AP}/suppliers`);
-      const { data, error } = await supabase
+      return allPages<Supplier>((from, to) => supabase
         .from("suppliers")
         .select("*")
         .eq("tenant_id", tenantId!)
-        .order("name").retry(false);
-      if (error) throw error;
-      return (data || []) as Supplier[];
+        .order("name").order("id")
+        .range(from, to).retry(false));
     },
   });
 }

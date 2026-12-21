@@ -35,7 +35,7 @@ import tools.jackson.databind.JsonNode;
 @Tag(name = "Trésorerie", description = "Comptes, mouvements, relevés, rapprochements, prévisions, clôture")
 public class TreasuryController {
 
-  static final Set<String> ACTIONS = Set.of("set_default_treasury_account", "record_treasury_movement", "transfer_between_treasury_accounts",
+  static final Set<String> ACTIONS = Set.of("set_default_treasury_account", "record_treasury_movement", "reverse_treasury_movement", "transfer_between_treasury_accounts",
       "import_bank_statement", "auto_match_statement", "cancel_bank_statement", "post_statement_line", "prepare_bank_reconciliation",
       "validate_bank_reconciliation", "suggest_bank_matches", "close_treasury_period", "assign_treasury_role",
       "ensure_bank_statement_rules", "apply_bank_statement_rules");
