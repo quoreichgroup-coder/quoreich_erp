@@ -1,4 +1,5 @@
 import { tr } from "@/i18n";
+import { periodBounds } from "@/lib/treasury-period";
 // Pure helpers mirroring the server-side `close_treasury_period` RPC.
 // Used to unit-test the contract (period validation, permission gate,
 // idempotence, unreconciled blocking, audit trail) without a live DB.
@@ -137,14 +138,6 @@ export type TreasuryCloseContext = {
   /** Override "now" — useful for deterministic tests. */
   now?: Date;
 };
-
-export function periodBounds(period: string): { start: string; end: string } {
-  const [y, m] = period.split("-").map(Number);
-  const start = new Date(Date.UTC(y, m - 1, 1));
-  const end = new Date(Date.UTC(y, m, 0)); // last day of month
-  const iso = (d: Date) => d.toISOString().slice(0, 10);
-  return { start: iso(start), end: iso(end) };
-}
 
 function audit(
   store: TreasuryCloseStore,
