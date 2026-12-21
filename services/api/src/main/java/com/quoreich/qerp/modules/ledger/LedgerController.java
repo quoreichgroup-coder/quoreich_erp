@@ -83,7 +83,7 @@ public class LedgerController {
   @GetMapping("/accounts")
   @Operation(operationId = "listGlAccounts", summary = "Plan de comptes (activeOnly pour les comptes imputables)")
   public JsonNode accounts(@RequestParam(defaultValue = "false") boolean activeOnly) {
-    return activeOnly ? sql.list("SELECT id, code, name, account_type, is_active FROM public.gl_accounts WHERE is_active ORDER BY code")
+    return activeOnly ? sql.list("SELECT id, code, name, account_type, is_active, is_header, posting_mode FROM public.gl_accounts WHERE is_active ORDER BY code")
         : sql.list("SELECT * FROM public.gl_accounts ORDER BY code");
   }
 

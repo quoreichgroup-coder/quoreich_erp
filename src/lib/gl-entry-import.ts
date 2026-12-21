@@ -54,10 +54,20 @@ export function entryImportRowsFromFile(file: TableFile): EntryImportRow[] {
   return rows;
 }
 
-/** Modèle : les colonnes attendues et deux lignes d'exemple équilibrées, à remplacer. */
-export function entryImportTemplateRows() {
+/** Compte proposé dans le modèle : actif, non regroupement, saisissable à la main (l'import refuse les autres), du type demandé. */
+type TemplateAccount = { code: string; account_type?: string | null; is_header?: boolean | null; is_active?: boolean | null; posting_mode?: string | null };
+
+/**
+ * Modèle : les colonnes attendues et deux lignes d'exemple équilibrées, à remplacer. Rien n'est codé en dur :
+ * les comptes viennent du plan de la société (premier compte de charges, premier compte d'actif) et la date est
+ * celle du jour ; un plan vide laisse la colonne Compte à remplir.
+ */
+export function entryImportTemplateRows(accounts: TemplateAccount[] = [], today: Date = new Date()) {
+  const usable = (type: string) =>
+    accounts.find((a) => a.account_type === type && a.is_header !== true && a.is_active !== false && (a.posting_mode ?? "manual") === "manual")?.code ?? "";
+  const date = `${String(today.getDate()).padStart(2, "0")}/${String(today.getMonth() + 1).padStart(2, "0")}/${today.getFullYear()}`;
   return [
-    { piece: "OD-0001", date: "31/01/2026", compte: "601", libelle: "Exemple : achat", debit: "1000", credit: "" },
-    { piece: "OD-0001", date: "31/01/2026", compte: "521", libelle: "Exemple : achat", debit: "", credit: "1000" },
+    { piece: "OD-0001", date, compte: usable("expense"), libelle: "Exemple : achat", debit: "1000", credit: "" },
+    { piece: "OD-0001", date, compte: usable("asset"), libelle: "Exemple : achat", debit: "", credit: "1000" },
   ];
 }

@@ -333,7 +333,7 @@ export default function GLControl() {
       <Breadcrumb items={[{ label: tr("gl:control.comptabilite_et_finance") }, { label: tr("gl:control.grand_livre"), href: "/journal" }, { label: tr("gl:control.controle") }]} />
       <GuidanceBanner title={tr("gl:control.controle_du_grand_livre")}
         description={tr("gl:control.anomalies_detectees_sur_les_ecritures_concordanc")} />
-      <PageHeader title={tr("gl:control.grand_livre_controle")} actions={<Button asChild size="sm" variant="outline" className="h-8 text-xs gap-1"><Link to="/journal/settings?tab=controls"><Settings2 className="w-3.5 h-3.5" /> Paramètres des contrôles</Link></Button>} />
+      <PageHeader title={tr("gl:control.grand_livre_controle")} actions={<Button asChild size="sm" variant="outline" className="h-8 text-xs gap-1"><Link to="/journal/settings?tab=controls"><Settings2 className="w-3.5 h-3.5" /> {tr("gl:control.ouvrir_les_parametres")}</Link></Button>} />
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3" data-testid="gl-control-kpis">
         {kpis.map((k) => (
           <div key={k.label} className="bg-card border border-border rounded-lg p-3 flex flex-wrap items-center gap-2.5">

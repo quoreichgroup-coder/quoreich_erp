@@ -840,7 +840,8 @@
     "controles_d_integrite_en_defaut": "Contrôles d'intégrité en défaut",
     "livres_non_concordants": "Livres non concordants",
     "periodes_ouvertes": "Périodes ouvertes",
-    "comptabilite_et_finance": "Comptabilité et finance"
+    "comptabilite_et_finance": "Comptabilité et finance",
+    "ouvrir_les_parametres": "Paramètres des contrôles"
   },
   "master_data": {
     "inactif": "Inactif",
@@ -893,7 +894,12 @@
       "equity": "Capitaux propres",
       "revenue": "Produits",
       "expenses": "Charges"
-    }
+    },
+    "comptes_dont_actifs": "{{total}} comptes, dont {{actifs}} actifs",
+    "importer": "Importer",
+    "attributs_personnalises": "Attributs personnalisés",
+    "ajouter_un_compte": "Ajouter un compte",
+    "nombre_de_comptes": "{{n}} comptes"
   },
   "reporting": {
     "rapports_du_grand_livre": "Rapports du grand livre",
@@ -1122,7 +1128,9 @@
     "finance": "Finance",
     "n_piece": "N° pièce",
     "source": "Source",
-    "grand_livre": "Grand livre"
+    "grand_livre": "Grand livre",
+    "exporter": "Exporter",
+    "ecritures_page_sur": "{{n}} écriture(s) · page {{page}} sur {{pages}}"
   },
   "transfer": {
     "procurement": "Approvisionnement",

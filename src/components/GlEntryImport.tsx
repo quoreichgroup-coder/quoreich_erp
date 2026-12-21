@@ -8,6 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useAuth } from "@/contexts/AuthContext";
 import { useMyAccess } from "@/hooks/use-my-access";
+import { useGLAccounts } from "@/hooks/use-journal-data";
 import { useDecideGlEntryImport, useGlEntryImportRows, useGlEntryImports, usePrepareGlEntryImport, type GlEntryImport as Run } from "@/hooks/use-gl-entry-import";
 import { detectEntryImportColumns, entryImportRowsFromFile, entryImportTemplateRows, missingEntryImportColumns, type EntryImportRow } from "@/lib/gl-entry-import";
 import { readTableFile, TABLE_FILE_ACCEPT } from "@/lib/table-file";
@@ -29,6 +30,7 @@ export function GlEntryImport() {
   const perms = access?.permissions ?? [];
   const canPrepare = perms.includes("accounting.import");
   const canValidate = perms.includes("accounting.import_validate");
+  const { data: accounts = [] } = useGLAccounts();
   const { data: runs = [], isPending, error } = useGlEntryImports();
   const prepare = usePrepareGlEntryImport();
   const decide = useDecideGlEntryImport();
@@ -54,7 +56,7 @@ export function GlEntryImport() {
   }
 
   function template() {
-    exportToXLSX(entryImportTemplateRows(), [
+    exportToXLSX(entryImportTemplateRows(accounts), [
       { key: "piece", header: tr("gl:entry_import.piece"), width: 14 }, { key: "date", header: tr("gl:entry_import.date"), width: 12 },
       { key: "compte", header: tr("gl:entry_import.compte"), width: 12 }, { key: "libelle", header: tr("gl:entry_import.libelle"), width: 36 },
       { key: "debit", header: tr("gl:entry_import.debit"), width: 14 }, { key: "credit", header: tr("gl:entry_import.credit"), width: 14 },

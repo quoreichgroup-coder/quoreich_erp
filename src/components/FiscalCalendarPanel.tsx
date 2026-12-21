@@ -1,3 +1,4 @@
+import { formatDate, formatDateTime, formatNumber } from "@/lib/locale-format";
 import { appConfirm } from "@/lib/app-dialogs";
 import { Table } from "@/components/ui/table";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -101,12 +102,12 @@ export function FiscalCalendarPanel() {
           return (
             <div key={fy.id} data-testid={`fiscal-year-${fy.code}`}>
               <div className="flex flex-wrap items-center gap-3 px-4 py-3">
-                <Button variant="ghost" type="button" className="flex items-center gap-2 text-left flex-1 min-w-[220px] h-auto justify-start whitespace-normal" onClick={() => setExpanded(open ? null : fy.id)}
+                <Button variant="ghost" type="button" className="flex flex-wrap items-center gap-2 text-left flex-1 min-w-[220px] h-auto justify-start whitespace-normal" onClick={() => setExpanded(open ? null : fy.id)}
                   aria-expanded={open}>
                   {open ? <ChevronDown className="w-3.5 h-3.5 text-muted-foreground" /> : <ChevronRight className="w-3.5 h-3.5 text-muted-foreground" />}
                   <span className="text-xs font-semibold text-foreground">{t("fiscal_calendar.year", { code: fy.code })}</span>
                   <span className="text-[11px] text-muted-foreground">
-                    {new Date(fy.start_date).toLocaleDateString("fr-FR")} → {new Date(fy.end_date).toLocaleDateString("fr-FR")} · {t("fiscal_calendar.periods_count", { count: fyPeriods.length })}
+                    {formatDate(fy.start_date)} → {formatDate(fy.end_date)} · {t("fiscal_calendar.periods_count", { count: fyPeriods.length })}
                   </span>
                 </Button>
                 <span className="text-[11px] text-muted-foreground tabular-nums">{t("fiscal_calendar.closings", { closed: progress.closed, total: progress.total })}</span>
@@ -169,7 +170,7 @@ function NewFiscalYear({ years }: { years: FiscalYear[] }) {
           onChange={(e) => setMonths(Math.max(1, Math.min(18, Number(e.target.value) || 12)))} />
       </label>
       <p className="text-xs text-muted-foreground pb-2">
-        {t("fiscal_calendar.end", { date: new Date(end).toLocaleDateString("fr-FR") })}
+        {t("fiscal_calendar.end", { date: formatDate(end) })}
         {first ? t("fiscal_calendar.first_hint") : t("fiscal_calendar.next_hint")}
       </p>
       <Button size="sm" className="gap-1" disabled={create.isPending || !start} onClick={() => create.mutate({ start: startDate, end })}
@@ -353,7 +354,7 @@ function AuditTable({ modules }: { modules: { code: string; label: string }[] })
           {rows.length === 0 && <tr><td colSpan={5} className="py-4 px-4 text-muted-foreground">{t("fiscal_calendar.log_empty")}</td></tr>}
           {rows.map((r) => (
             <tr key={r.seq} className="border-b border-border last:border-0">
-              <td className="py-2 px-4 tabular-nums text-muted-foreground whitespace-nowrap">{new Date(r.created_at).toLocaleString("fr-FR")}</td>
+              <td className="py-2 px-4 tabular-nums text-muted-foreground whitespace-nowrap">{formatDateTime(r.created_at)}</td>
               <td className="py-2 px-4">{AUDIT_ACTIONS.includes(r.action) ? t(`fiscal_calendar.audit.${r.action}`) : r.action}</td>
               <td className="py-2 px-4">{r.period ? periodName(r.period) : r.fiscal_year_code ?? ""}</td>
               <td className="py-2 px-4">{r.module ? label.get(r.module) ?? r.module : ""}</td>
@@ -366,7 +367,8 @@ function AuditTable({ modules }: { modules: { code: string; label: string }[] })
   );
 }
 
-const fmtAmount = (n: number) => `${n.toLocaleString("fr-FR", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
+// Locale de l'utilisateur (préférences de format), jamais « fr-FR » en dur.
+const fmtAmount = (n: number) => formatNumber(n, { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 
 /** Paramètre V121 : la clôture passe l'écriture de détermination du résultat (131 / 139), ou pas. */
 function CloseSettingSwitch() {

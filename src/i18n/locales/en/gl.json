@@ -840,7 +840,8 @@
     "controles_d_integrite_en_defaut": "Failed integrity checks",
     "livres_non_concordants": "Unreconciled ledgers",
     "periodes_ouvertes": "Open periods",
-    "comptabilite_et_finance": "Accounting and finance"
+    "comptabilite_et_finance": "Accounting and finance",
+    "ouvrir_les_parametres": "Control settings"
   },
   "master_data": {
     "inactif": "Inactive",
@@ -893,7 +894,12 @@
       "equity": "Equity",
       "revenue": "Revenue",
       "expenses": "Expenses"
-    }
+    },
+    "comptes_dont_actifs": "{{total}} accounts, {{actifs}} active",
+    "importer": "Import",
+    "attributs_personnalises": "Custom attributes",
+    "ajouter_un_compte": "Add an account",
+    "nombre_de_comptes": "{{n}} accounts"
   },
   "reporting": {
     "rapports_du_grand_livre": "General ledger reports",
@@ -1122,7 +1128,9 @@
     "finance": "Finance",
     "n_piece": "Document no.",
     "source": "Source",
-    "grand_livre": "General ledger"
+    "grand_livre": "General ledger",
+    "exporter": "Export",
+    "ecritures_page_sur": "{{n}} entries · page {{page}} of {{pages}}"
   },
   "transfer": {
     "procurement": "Procurement",
