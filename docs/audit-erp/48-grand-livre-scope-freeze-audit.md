@@ -132,7 +132,11 @@ Aucun de ces tests ne couvre G-01, G-03 ou G-04 : leur vert ne contredit pas ces
 | Fermeture définitive d'exercice | D365 recommande de ne pas la cocher avant la fin des audits ([Microsoft](https://learn.microsoft.com/en-us/dynamics365/finance/general-ledger/year-end-close)) | QERP : clôture d'exercice déjà définitive ; à confirmer avec le comptable |
 | Passage au GL | Sage 300 onglet Intégration (audit 35) | Déjà en place (V162–V165) |
 
-Sage 100cloud Comptabilité : non documenté dans cette passe (`SOURCE_INCOMPLETE`).
+| Suivi de la clôture | Oracle Fusion « Close Monitor » : statut de clôture de la période par module et par ledger, responsable désigné par ledger ([Oracle](https://docs.oracle.com/en/cloud/saas/financials/25c/faigl/overview-of-close-monitor.html)) ; modules auxiliaires clôturés avant le GL, après transfert de leurs écritures ([Oracle](https://docs.oracle.com/en/cloud/saas/financials/25c/fappp/considerations-for-closing-a-payables-period.html)) | Déjà équivalent : cockpit de clôture mensuelle (V364) et ordre bloquant « GL en dernier » (V33) ; pas de hiérarchie de ledgers (une société = un ledger, isolation stricte) |
+| Clôture d'exercice et à-nouveaux | Sage 100 Comptabilité : sauvegarde, clôture totale des journaux, impression des états, puis « Clôture de l'exercice » qui génère les à-nouveaux selon le mode de report de la nature de compte (solde / solde détaillé) — source : communauté Sage, réponses de partenaires ([Sage Community](https://communityhub.sage.com/fr/sage-100/f/discussion-generale/245270/sage-100-comptabilite-i7-impossible-de-cloturer-le-1er-exercice), [Sage Community](https://communityhub.sage.com/fr/sage-100/f/discussion-generale/251229/report-a-nouveau-detaille-des-immobilisations-en-cours/602258)) | Écart assumé (décision du 19/12, « as SAP ») : pas d'écriture d'à-nouveaux, soldes cumulés ; « État des à-nouveaux » imprimable (V121) en tient lieu ; à confirmer avec le comptable |
+
+Sage 100cloud Comptabilité : aide officielle non trouvée en ligne (seule la communauté Sage documente la clôture) ; statut
+`SOURCE_INCOMPLETE` maintenu pour la documentation éditeur, complété par la communauté le 20/12/2026.
 
 ## 7. Décisions à trancher par le propriétaire (avant Gate B)
 
@@ -444,11 +448,56 @@ neuve à chaque exécution, un administrateur et un comptable invité, SYSCOHADA
 par une seconde personne), déclaration de TVA de mars-avril gelée avec liquidation sur 4441, lettrage du 401, compte bancaire, encaissement,
 règlement, relevé de mai rapproché (frais comptabilisés depuis la ligne) et état de rapprochement validé, examen des anomalies de séparation des tâches,
 clôture de janvier par le cockpit (QG046 puis justification), clôture des onze autres mois, clôture de l'exercice
-(résultat 2 295 000) et à-nouveaux de 2026 vérifiés compte par compte. Sur site seulement.
+(résultat 2 395 000) et à-nouveaux de 2026 vérifiés compte par compte. Sur site seulement.
 
 Anomalie relevée, tranchée par le propriétaire le 20/12/2026 (activer les deux modules, pas de changement de code) : « Clôturer la période » exige les modules Trésorerie et Gestion des
 stocks actifs (`module_inactive`), alors que Immobilisations et Paie se clôturent sans leur module ; une société qui n'a
 que le grand livre, les clients et les fournisseurs ne peut clôturer ni un mois ni l'exercice.
 
-Restent : enchaîner stock, paie, lots et états financiers dans le cas ; le nuage attend le déploiement de V360–V369.
+États SYSCOHADA 2025 vérifiés à l'écran (compte de résultat, bilan, tableau des flux). Anomalie A4 (corrigée) : sans le module « Centre de rapports », l'écran nomme désormais le module à activer. Lots LOT-VT / LOT-AC / LOT-BQ vérifiés ; A5 (corrigée) : tableau des lots traduit. Stock : entrée en inventaire permanent (311 / 6031) vérifiée jusqu'aux à-nouveaux. La paie reste hors du cas par choix (aucun taux légal pré-rempli ; parcours 95-rh-paie) ; le nuage attend le déploiement de V360–V369.
 
+WP30 approuvé par le propriétaire le 20/12/2026. Anomalies A2 (inscription sur site), A3 (calendrier fiscal en anglais), A4 et A5 corrigées, avec tests unitaires. Le mode nuage reste non vérifié (déploiement non autorisé). Le Scope Freeze n'est pas prononcé.
+
+## 22. WP32 : import d'écritures courantes depuis un fichier — audit et plan (20/12/2026, AUCUN code)
+
+**Constat.** Aucun écran ni fonction n'importe des écritures courantes : `JournalEntries.tsx` importe l'icône `Upload`
+sans l'utiliser, `import-data` ne couvre pas `journal_entries`. Seule la reprise des soldes d'ouverture (V362) lit un
+fichier. Références : SAP Fiori « Upload General Journal Entries » (modèle Excel, contrôle, puis comptabilisation) ;
+Sage 300 « Import de lots » du GL ; D365 entité de données des journaux.
+
+**Plan proposé (Reuse First, une migration + jumelle, plage à réserver dans COORDINATION-MIGRATIONS.md).**
+
+| Étape | Choix | Réutilisé |
+|---|---|---|
+| Fichier | Excel ou CSV, colonnes détectées sans profil : Pièce (regroupe les lignes), Date, Journal, Libellé, Compte, Débit, Crédit, sections analytiques facultatives ; modèle téléchargeable | `readTableFile`, règle « simplicité » (V68), écran `GlOpeningImport` |
+| Préparation | `prepare_gl_entry_import(fichier, lignes)` (droit `accounting.import`) : contrôle par ligne et par pièce (compte inconnu / inactif / regroupement / bloqué ou `automatic_only`, débit et crédit ensemble, pièce déséquilibrée, date hors exercice ouvert ou période close, journal inconnu, analytique obligatoire), rien n'est comptabilisé | circuit de V362 (tables d'import en lecture seule) |
+| Validation | `validate_gl_entry_import` (droit `accounting.import_validate`, autre personne selon `require_second_person`) : une écriture par pièce via `create_journal_entry` (V360), origine `manual` — donc l'approbation des écritures manuelles (V361) et les contrôles existants s'appliquent sans exception ; tout ou rien | V360, V361, contrôles de comptabilisation |
+| Tests | IT Java (préparation, refus ligne par ligne, tout ou rien, second regard, lecteur refusé, isolation), Vitest (détection des colonnes, regroupement par pièce), étape du tutoriel | `ReprisesSoldesOuvertureIT` comme modèle |
+
+Décision à demander au propriétaire : validation de cet import par une seconde personne **par défaut** (comme la
+reprise) ou non. Aucune autre règle métier nouvelle.
+
+## 23. WP32 livré : import d'écritures courantes (V420, 20/12/2026)
+
+Décisions du propriétaire (20/12/2026) : validation par une seconde personne **par défaut**
+(`chart_import_settings.require_second_person`), démarrage accordé. Migration **V420** (jumelle `20261229100000`),
+code d'erreur **QG060**.
+
+| Élément | Livré |
+|---|---|
+| Fichier | Excel ou CSV, colonnes détectées sans profil (français, anglais, accents) : Pièce, Date, Compte, Libellé, Débit, Crédit ; date JJ/MM/AAAA, AAAA-MM-JJ ou cellule date Excel ; modèle téléchargeable (`src/lib/gl-entry-import.ts`) |
+| Préparation | `prepare_gl_entry_import` (`accounting.import`) : par ligne (montant illisible ou négatif, pièce / date / compte manquants, compte inconnu, inactif, de regroupement, bloqué ou réservé aux écritures automatiques, débit et crédit sur la même ligne) ; par pièce (une autre ligne en erreur, plusieurs dates, moins de deux lignes, déséquilibre, référence déjà présente au journal, période fermée) ; puis **passage à blanc** de chaque pièce dans une sous-transaction annulée : un refus que seule la comptabilisation révèle (analytique obligatoire, compte…) est montré sur la pièce. Rien n'est comptabilisé |
+| Validation | `validate_gl_entry_import` (`accounting.import_validate`, une autre personne par défaut), SECURITY INVOKER : une écriture d'origine `manual` par pièce via `create_journal_entry` (V360 / V361), donc approbation des écritures manuelles, périodes, analytique et contrôles de comptes sans exception ; tout ou rien, le refus nomme la pièce et garde son code ; un même fichier importé deux fois est refusé |
+| Annulation | `cancel_gl_entry_import` (import préparé seulement) |
+| API sur site | `GET/POST /api/v1/gl/entry-imports`, `GET …/{id}/rows`, `POST …/{id}/validate`, `POST …/{id}/cancel` |
+| Écran | Grand livre → Transactions → onglet « Import d'écritures » (`GlEntryImport.tsx`) |
+| Tests | `ImportEcrituresIT` (6), `LedgerApiIT.importDesEcritures`, `SchemaMigrationIT`, Vitest `gl-entry-import.test.ts` (5), tutoriel étape « 5 bis » sur site |
+
+**Écarts déclarés au plan du §22.** (1) Pas de colonne Journal : les écritures importées vont au journal de l'origine
+`manual` (OD), comme une saisie manuelle ; un journal par ligne de fichier demanderait d'étendre `create_journal_entry`.
+(2) Pas de colonnes analytiques : une pièce sur un compte à section obligatoire est signalée dès la préparation (passage
+à blanc) au lieu d'être refusée à la validation ; la saisie des sections dans le fichier reste à faire. (3) Le contrôle
+« saisie et comptabilisation par la même personne » (V106) relève les pièces importées au nom du valideur : elles sont
+examinées comme les autres (tutoriel, étape 9).
+
+Non déployé au nuage (V420 attend la décision du propriétaire, comme toute migration).

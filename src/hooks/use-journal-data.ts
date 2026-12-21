@@ -75,7 +75,7 @@ export function useGLAccounts() {
       if (isApiEnabled()) return apiGet<any[]>("/api/v1/gl/accounts?activeOnly=true");
       const { data, error } = await supabase
         .from("gl_accounts")
-        .select("id, code, name, account_type, is_active")
+        .select("id, code, name, account_type, is_active, is_header, posting_mode")
         .eq("is_active", true)
         .order("code");
       if (error) throw error;

@@ -221,7 +221,7 @@ const JournalEntries = () => {
         <Breadcrumb items={[{ label: tr("gl:journal_entries.finance"), href: "/" }, { label: "GL", href: "/journal" }, { label: tr("gl:journal_entries.ecritures"), href: "/journal" }, { label: tr("gl:journal_entries.nouvelle_ecriture") }]} />
 
         <PageHeader title={tr("gl:journal_entries.nouvelle_ecriture")} description={<p className="text-xs text-muted-foreground">{tr("gl:journal_entries.saisir_une_ecriture_equilibree_debit_credit")}</p>} actions={<Button variant="outline" size="sm" onClick={() => setShowNewEntry(false)} className="gap-1.5 text-xs">
-            <X className="w-3.5 h-3.5" /> Annuler
+            <X className="w-3.5 h-3.5" /> {tr("gl:journal_entries.annuler")}
           </Button>} />
 
         <div className="card-elevated p-4">
@@ -360,8 +360,8 @@ const JournalEntries = () => {
           <ExportMenu variant="outline" size="sm" className="gap-1.5 text-xs h-8" data-testid="btn-export-csv" onPick={(f) => exportTable(f,
             filtered.map((e: any) => ({ piece: e.piece_number ?? "", journal: e.journal_code ?? "", numero: e.entry_number, date: e.entry_date, libelle: e.description ?? "", source: sourceLabel(e.source), statut: entryStatusLabel(e), debit: e.debitTotal, credit: e.creditTotal })),
             [{ key: "piece", header: tr("gl:journal_entries.n_piece") }, { key: "journal", header: tr("gl:journal_entries.journal") }, { key: "numero", header: tr("gl:journal_entries.reference_interne") }, { key: "date", header: tr("gl:journal_entries.date") }, { key: "libelle", header: tr("gl:journal_entries.libelle") }, { key: "source", header: tr("gl:journal_entries.source") },
-             { key: "statut", header: tr("gl:journal_entries.statut") }, { key: "debit", header: tr("gl:journal_entries.debit") }, { key: "credit", header: tr("gl:journal_entries.credit") }], "ecritures-comptables")}><Download className="w-3.5 h-3.5" /> Exporter</ExportMenu>
-          <Button size="sm" onClick={() => setShowNewEntry(true)} className="gap-1.5 text-xs h-8"><Plus className="w-3.5 h-3.5" /> Nouvelle écriture</Button>
+             { key: "statut", header: tr("gl:journal_entries.statut") }, { key: "debit", header: tr("gl:journal_entries.debit") }, { key: "credit", header: tr("gl:journal_entries.credit") }], "ecritures-comptables")}><Download className="w-3.5 h-3.5" /> {tr("gl:journal_entries.exporter")}</ExportMenu>
+          <Button size="sm" onClick={() => setShowNewEntry(true)} className="gap-1.5 text-xs h-8"><Plus className="w-3.5 h-3.5" /> {tr("gl:journal_entries.nouvelle_ecriture")}</Button>
         </div>} />
 
       {/* KPIs (WP23) : chaque tuile porte sa définition. */}
@@ -456,7 +456,7 @@ const JournalEntries = () => {
 
             {/* Pagination */}
             <div className="p-3 border-t border-border flex flex-wrap items-center justify-between">
-              <p className="text-xs text-muted-foreground">{filtered.length} {tr("gl:journal_entries.ecriture_s_page")} {currentPage} sur {totalPages || 1}</p>
+              <p className="text-xs text-muted-foreground">{tr("gl:journal_entries.ecritures_page_sur", { n: filtered.length, page: currentPage, pages: totalPages || 1 })}</p>
               <div className="flex flex-wrap items-center gap-1">
                 <Button aria-label={tr("gl:journal_entries.premiere_page")} variant="outline" size="icon" className="h-7 w-7" disabled={currentPage <= 1} onClick={() => setCurrentPage(1)}><ChevronsLeft className="w-3.5 h-3.5" /></Button>
                 <Button aria-label={tr("gl:journal_entries.page_precedente")} variant="outline" size="icon" className="h-7 w-7" disabled={currentPage <= 1} onClick={() => setCurrentPage(p => p - 1)}><ChevronLeft className="w-3.5 h-3.5" /></Button>

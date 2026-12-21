@@ -328,6 +328,8 @@
     "inactive": "This module is not active",
     "inactiveHint": "Your company administrator can activate this module from the catalogue.",
     "configureModules": "Configure my modules",
+    "moduleRequired": "The “{{module}}” module is not active",
+    "moduleRequiredHint": "This information comes from the “{{module}}” module. Your company administrator can activate it from the module catalogue.",
     "home": "Home",
     "signOut": "Sign out",
     "setupError": "Company setup is unavailable",

@@ -1,5 +1,8 @@
-import { test, expect, type Browser, type BrowserContext, type Locator, type Page } from "@playwright/test";
+import { test, expect as attendre, type Browser, type BrowserContext, type Locator, type Page } from "@playwright/test";
 import { champ, ligne } from "../parcours/champs";
+
+// Poste de travail chargé (plusieurs piles Docker) : 15 s par vérification au lieu des 5 s par défaut.
+const expect = attendre.configure({ timeout: 15_000 });
 
 /*
  * TUTORIEL DU GRAND LIVRE (WP30), sur site : front → API Java → PostgreSQL local, aucune requête vers Supabase.
@@ -12,10 +15,20 @@ import { champ, ligne } from "../parcours/champs";
  *   Comptable (prépare, saisit)                 : tuto-compta-<run>@quoreich-tutoriel.invalid
  *
  * Lancement : voir l'en-tête de playwright.sur-site.config.ts (projet « tutoriel-grand-livre »).
+ *
+ * MODE NUAGE (E2E_TUTORIEL_NUAGE=1, projet « tutoriel-grand-livre-nuage » de playwright.parcours.config.ts) : le nuage
+ * exige la confirmation par e-mail, et les adresses .invalid n'en reçoivent pas. Les deux comptes sont donc créés
+ * confirmés et sans société par scripts/e2e/comptes-tutoriel.sql (même TUTO_RUN, même mot de passe
+ * E2E_TUTORIEL_PASSWORD), puis le tutoriel s'y CONNECTE au lieu de s'inscrire. Le reste du cas est identique.
+ * Recette uniquement : la configuration refuse le projet de production (décision DIR-02).
  */
+const NUAGE = process.env.E2E_TUTORIEL_NUAGE === "1";
+if (NUAGE && (!process.env.TUTO_RUN || !process.env.E2E_TUTORIEL_PASSWORD)) {
+  throw new Error("Mode nuage : TUTO_RUN et E2E_TUTORIEL_PASSWORD sont obligatoires (comptes créés par scripts/e2e/comptes-tutoriel.sql).");
+}
 const RUN = process.env.TUTO_RUN ?? new Date().toISOString().replace(/\D/g, "").slice(2, 14);
 const SOCIETE = `Tutoriel GL ${RUN}`;
-const MOT_DE_PASSE = `Tuto-${RUN}-Grand-Livre!`;
+const MOT_DE_PASSE = NUAGE ? process.env.E2E_TUTORIEL_PASSWORD! : `Tuto-${RUN}-Grand-Livre!`;
 const ADMIN = `tuto-admin-${RUN}@quoreich-tutoriel.invalid`;
 const COMPTA = `tuto-compta-${RUN}@quoreich-tutoriel.invalid`;
 
@@ -24,9 +37,9 @@ test.setTimeout(20 * 60_000);
 
 const toast = (page: Page, texte: string | RegExp) => page.locator("[data-sonner-toast]").filter({ hasText: texte }).first();
 
-/** Toute requête vers Supabase, toute réponse API ≥ 500 et toute erreur de page sont des incidents. */
+/** Toute réponse ≥ 500 et toute erreur de page sont des incidents ; sur site, toute requête vers Supabase aussi. */
 function surveiller(page: Page, incidents: string[]) {
-  page.on("request", (r) => { if (/supabase\.co\//.test(r.url())) incidents.push(`nuage : ${r.url()}`); });
+  if (!NUAGE) page.on("request", (r) => { if (/supabase\.co\//.test(r.url())) incidents.push(`nuage : ${r.url()}`); });
   page.on("response", (r) => { if (r.status() >= 500) incidents.push(`${r.status()} ${r.request().method()} ${r.url()}`); });
   page.on("pageerror", (e) => incidents.push(`page : ${e.message}`));
 }
@@ -36,15 +49,15 @@ async function inscrire(browser: Browser, baseURL: string, email: string, nom: s
   const page = await ctx.newPage();
   surveiller(page, incidents);
   await page.goto("/login");
-  await page.getByRole("button", { name: "Créer un compte" }).click();
-  await page.getByLabel(/Nom complet/).fill(nom);
+  if (!NUAGE) {
+    await page.getByRole("button", { name: "Créer un compte" }).click();
+    await page.getByLabel(/Nom complet/).fill(nom);
+  }
   await page.getByPlaceholder("vous@entreprise.com").fill(email);
   await page.getByLabel("Mot de passe", { exact: true }).fill(MOT_DE_PASSE);
   await page.locator("button[type=submit]").click();
-  await expect(page.getByRole("button", { name: "Créer un compte" })).toBeVisible();
-  await page.getByPlaceholder("vous@entreprise.com").fill(email);
-  await page.getByLabel("Mot de passe", { exact: true }).fill(MOT_DE_PASSE);
-  await page.locator("button[type=submit]").click();
+  // Sur site, l'inscription ouvre la session : le compte entre directement dans l'application (anomalie A2 corrigée).
+  // Dans le nuage, le compte préparé (confirmé, sans société) se connecte.
   await page.waitForURL((u) => !u.pathname.startsWith("/login"), { timeout: 60_000 });
   await expect(page.getByText("Chargement…")).toHaveCount(0, { timeout: 60_000 });
   return { ctx, page };
@@ -95,7 +108,7 @@ test("1. l'administrateur crée la société et active le grand livre", async ({
   await expect(p.getByText("Étape 4 sur 4")).toBeVisible();
   await p.getByRole("button", { name: "Terminer la configuration" }).click();
   await p.waitForURL((u) => !u.pathname.startsWith("/onboarding"), { timeout: 60_000 });
-  for (const m of ["Grand livre", "Comptes clients", "Comptes fournisseurs", "Trésorerie", "Gestion des stocks"]) await activerModule(p, m);
+  for (const m of ["Grand livre", "Comptes clients", "Comptes fournisseurs", "Trésorerie", "Gestion des stocks", "Centre de rapports"]) await activerModule(p, m);
   await info.attach("étape 1 — modules", { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
   expect(incidents).toEqual([]);
 });
@@ -247,6 +260,37 @@ test("5. écritures de l'exercice 2025 saisies par le comptable", async () => {
 });
 
 /** Ligne 1 d'une facture : libellé, quantité 1, prix HT, code TVA 18 % (codes chargés avec le formulaire). */
+test("5 bis. import d'écritures depuis un fichier : préparé par le comptable, validé par l'administrateur", async () => {
+  const info = test.info();
+  const c = compta.page;
+  // Deux pièces de juin 2025 qui se compensent (caisse ↔ banque) : le tutoriel montre l'import sans changer ses soldes
+  // attendus (571 = 1 500 000, résultat 2 395 000). Une ligne par imputation ; les lignes d'une même pièce font une écriture.
+  const fichier = [
+    ["Pièce", "Date", "Compte", "Libellé", "Débit", "Crédit"],
+    [`IMP-${RUN}-1`, "15/06/2025", "571", "Retrait pour la caisse", "100 000", ""],
+    [`IMP-${RUN}-1`, "15/06/2025", "521", "Retrait pour la caisse", "", "100 000"],
+    [`IMP-${RUN}-2`, "16/06/2025", "521", "Versement de la caisse", "100 000", ""],
+    [`IMP-${RUN}-2`, "16/06/2025", "571", "Versement de la caisse", "", "100 000"],
+  ];
+  await c.goto("/journal/transactions?tab=import");
+  await c.locator("#entry-import-file").setInputFiles({ name: "ecritures-juin-2025.csv", mimeType: "text/csv", buffer: csv(fichier) });
+  await expect(c.getByTestId("entry-import-prepare")).toBeEnabled();
+  await c.getByTestId("entry-import-prepare").click();
+  await expect(c.getByTestId("entry-import-run").first()).toContainText("Préparé");
+  await expect(c.getByTestId("entry-import-run").first()).toContainText("Prêt à valider");
+  await info.attach("étape 5 bis — import préparé (4 lignes, 2 pièces)", { body: await c.screenshot({ fullPage: true }), contentType: "image/png" });
+
+  const p = admin.page;
+  await p.goto("/journal/transactions?tab=import");
+  await p.getByTestId("entry-import-validate").first().click();
+  await expect(toast(p, /Écritures importées/)).toBeVisible();
+  await expect(p.getByTestId("entry-import-run").first()).toContainText("Importé");
+  await p.goto("/journal/transactions?tab=manual");
+  await expect(p.getByText("Versement de la caisse").first()).toBeVisible();
+  await info.attach("étape 5 bis — écritures importées", { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
+  expect(incidents).toEqual([]);
+});
+
 async function ligneTva(d: Locator, libelle: string, ht: string) {
   await d.getByLabel("Libellé ligne 1").fill(libelle);
   await d.getByLabel("Quantité ligne 1").fill("1");
@@ -295,7 +339,7 @@ test("6. TVA : facture client, facture fournisseur approuvée, déclaration de m
   d = c.getByRole("dialog");
   await d.getByLabel("Nom du fournisseur *").fill(FOURNISSEUR);
   await d.getByRole("button", { name: "Créer" }).click();
-  await expect(d).toBeHidden();
+  await expect(d).toBeHidden({ timeout: 60_000 });
 
   // Facture client du 15/03/2025 : 1 000 000 HT + 180 000 TVA, émise à la création.
   await c.goto("/receivables/transactions");
@@ -307,7 +351,7 @@ test("6. TVA : facture client, facture fournisseur approuvée, déclaration de m
   await ligneTva(d, "Prestation de conseil", "1000000");
   await expect(d).toContainText("1 180 000");
   await d.getByRole("button", { name: "Créer" }).click();
-  await expect(d).toBeHidden();
+  await expect(d).toBeHidden({ timeout: 60_000 });
   await expect(ligne(c, CLIENT)).toContainText("1 180 000");
 
   // Facture fournisseur du 10/04/2025 : 400 000 HT + 72 000 TVA ; saisie et soumise par le comptable,
@@ -321,7 +365,7 @@ test("6. TVA : facture client, facture fournisseur approuvée, déclaration de m
   await champ(d, "Échéance").fill("2025-05-10");
   await ligneTva(d, "Fournitures de bureau", "400000");
   await d.getByRole("button", { name: "Créer" }).click();
-  await expect(d).toBeHidden();
+  await expect(d).toBeHidden({ timeout: 60_000 });
   const ff = ligne(c, FACTURE_FOURNISSEUR);
   await expect(ff).toContainText("Brouillon");
   await ff.getByRole("button", { name: "Soumettre" }).click();
@@ -449,6 +493,38 @@ test("8. trésorerie : compte bancaire, encaissement, règlement, relevé de mai
   expect(incidents).toEqual([]);
 });
 
+const ARTICLE = `Marchandise ${RUN}`;
+
+test("9. stock : article, entrée en stock au 30/06/2025 (inventaire permanent)", async () => {
+  const info = test.info();
+  const p = admin.page;
+  // Une société neuve a déjà une unité (UNIT) et un dépôt principal (MAIN) ; le code article vient de la série.
+  await p.goto("/inventory/master-data");
+  await p.getByRole("button", { name: "Nouvel article" }).click();
+  const a = p.getByRole("dialog", { name: "Nouvel article" });
+  await a.locator("#catalogue-item-name").fill(ARTICLE);
+  await expect.poll(async () => a.locator("#catalogue-item-unit_id option").count()).toBeGreaterThan(1);
+  const unites = await a.locator("#catalogue-item-unit_id option").evaluateAll((o) => o.map((x) => (x as HTMLOptionElement).value).filter(Boolean));
+  await a.locator("#catalogue-item-unit_id").selectOption(unites[0]);
+  await a.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(a).toHaveCount(0, { timeout: 60_000 });
+
+  // Entrée de 100 pièces à 1 000 : inventaire permanent, écriture DR 311 / CR 6031 (100 000).
+  await p.goto("/inventory/transactions");
+  await p.getByRole("button", { name: "Ajustement de stock" }).click();
+  const adj = p.getByRole("dialog");
+  await adj.getByLabel("Article").selectOption({ label: await adj.getByLabel("Article").locator("option", { hasText: ARTICLE }).innerText() });
+  await adj.getByLabel("Dépôt").selectOption({ label: "MAIN — Entrepôt principal" });
+  await adj.locator("#adj-date").fill("2025-06-30");
+  await adj.getByLabel("Quantité (±)").fill("100");
+  await adj.getByLabel("Coût unitaire (excédent)").fill("1000");
+  await adj.getByLabel(/^Motif/).fill("Stock trouvé à l'inventaire du 30/06/2025");
+  await adj.getByRole("button", { name: "Enregistrer l'ajustement" }).click();
+  await expect(adj).toHaveCount(0, { timeout: 60_000 });
+  await info.attach("étape 9 — entrée en stock", { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
+  expect(incidents).toEqual([]);
+});
+
 const JUSTIFICATIONS: Record<string, string> = {
   "2025-01": "401 repris en solde global, sans détail des dettes dans le module fournisseurs ; soldé par le règlement du 10/02/2025.",
 };
@@ -478,7 +554,7 @@ async function cloturerMois(p: Page, periode: string, justification: string, cap
   if (captures) await info.attach(`${periode} clôturé, preuve enregistrée`, { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
 }
 
-test("9. clôture des douze mois de 2025 : cockpit, justification, puis clôture de chaque période", async () => {
+test("10. clôture des douze mois de 2025 : cockpit, justification, puis clôture de chaque période", async () => {
   const info = test.info();
   const p = admin.page;
   // Contrôle → Anomalies : les écritures manuelles saisies et comptabilisées par la même personne
@@ -486,9 +562,10 @@ test("9. clôture des douze mois de 2025 : cockpit, justification, puis clôture
   await p.goto("/journal/control?tab=anomalies");
   await p.locator("#ctl-from").fill("2025-01-01");
   await p.locator("#ctl-to").fill("2025-12-31");
-  await expect(p.getByTestId("gl-finding")).toHaveCount(3);
-  await info.attach("étape 9 — anomalies à examiner", { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
-  for (let i = 0; i < 3; i++) {
+  // 3 saisies du comptable + 2 pièces importées (créées et comptabilisées par l'administrateur qui a validé l'import).
+  await expect(p.getByTestId("gl-finding")).toHaveCount(5);
+  await info.attach("étape 10 — anomalies à examiner", { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
+  for (let i = 0; i < 5; i++) {
     await p.getByTestId("gl-finding").getByRole("button", { name: "Examiner", exact: true }).first().click();
     await p.locator("#review-comment").fill("Pièce justificative vérifiée par l'administrateur.");
     await p.getByRole("button", { name: "Enregistrer l'examen" }).click();
@@ -503,28 +580,28 @@ test("9. clôture des douze mois de 2025 : cockpit, justification, puis clôture
     const periode = `2025-${String(m).padStart(2, "0")}`;
     await cloturerMois(p, periode, JUSTIFICATIONS[periode] ?? "Écarts examinés : sans incidence sur la période.", m === 1);
   }
-  await info.attach("étape 9 — périodes 2025 clôturées", { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
+  await info.attach("étape 10 — périodes 2025 clôturées", { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
   expect(incidents).toEqual([]);
 });
 
-test("10. clôture de l'exercice 2025, exercice 2026 et état des à-nouveaux", async () => {
+test("11. clôture de l'exercice 2025, exercice 2026 et état des à-nouveaux", async () => {
   const info = test.info();
   const p = admin.page;
   await p.goto("/journal/settings?tab=fiscal");
   const annee = p.locator("[data-testid^=fiscal-year-]").filter({ hasText: "2025" }).first();
   await annee.locator("[data-testid^=fiscal-preview-]").first().click();
-  // Produits 2 000 000 + 1 000 000 − charges 300 000 − 400 000 − 5 000 = résultat 2 295 000 (bénéfice).
-  await expect(p.locator("[data-testid^=fiscal-preview-result-]").first()).toContainText("2 295 000");
-  await info.attach("étape 10 — aperçu de clôture", { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
+  // Produits 2 000 000 + 1 000 000 − charges 300 000 − 400 000 − 5 000 + variation de stock 100 000 = résultat 2 395 000.
+  await expect(p.locator("[data-testid^=fiscal-preview-result-]").first()).toContainText("2 395 000");
+  await info.attach("étape 11 — aperçu de clôture", { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
   await p.locator("[data-testid^=fiscal-close-confirm-]").first().click();
   await p.getByRole("alertdialog").getByRole("button", { name: "Confirmer" }).click();
-  await expect(p.locator("[data-testid^=fiscal-result-]").first()).toContainText("2 295 000", { timeout: 60_000 });
+  await expect(p.locator("[data-testid^=fiscal-result-]").first()).toContainText("2 395 000", { timeout: 60_000 });
 
   // Exercice suivant : 12 mois à la suite, ouvert ; à-nouveaux = soldes de bilan reportés d'eux-mêmes (pas d'écriture AN).
   await p.getByTestId("fiscal-create-year").click();
   await p.locator("[data-testid^=fiscal-open-]").first().click();
   const suivant = p.locator("[data-testid^=fiscal-year-]").filter({ hasText: "2026" }).first();
-  const reponse = p.waitForResponse((r) => r.url().includes("/opening-balances") && r.request().method() === "GET");
+  const reponse = p.waitForResponse((r) => /opening[-_]balances/.test(r.url()) && r.request().method() !== "OPTIONS"); // API sur site, fonction Supabase dans le nuage
   await suivant.locator("[data-testid^=fiscal-opening-]").first().click();
   const anouveaux = (await (await reponse).json()) as { account_code: string; debit: number; credit: number }[];
   await expect(suivant.locator("[data-testid^=fiscal-opening-print-]").first()).toBeVisible();
@@ -541,9 +618,208 @@ test("10. clôture de l'exercice 2025, exercice 2026 et état des à-nouveaux", 
   expect(solde("4431")).toBe(0);
   expect(solde("4452")).toBe(0);
   expect(solde("4441")).toBe(-108_000);
-  expect(solde("131")).toBe(-2_295_000);
-  expect(anouveaux.reduce((t, r) => t + Number(r.debit), 0)).toBe(7_403_000);
-  expect(anouveaux.reduce((t, r) => t + Number(r.credit), 0)).toBe(7_403_000);
-  await info.attach("étape 10 — exercice 2026 et à-nouveaux", { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
+  expect(solde("131")).toBe(-2_395_000);
+  expect(solde("311")).toBe(100_000);
+  expect(anouveaux.reduce((t, r) => t + Number(r.debit), 0)).toBe(7_503_000);
+  expect(anouveaux.reduce((t, r) => t + Number(r.credit), 0)).toBe(7_503_000);
+  await info.attach("étape 11 — exercice 2026 et à-nouveaux", { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
+  expect(incidents).toEqual([]);
+});
+
+/** Montant affiché d'une rubrique d'état (3e colonne), repérée par son code exact. */
+async function rubrique(p: Page, code: string): Promise<string> {
+  const ligneEtat = p.getByTestId("statement-line").filter({ has: p.locator("td:first-child", { hasText: new RegExp(`^${code}$`) }) });
+  await expect(ligneEtat).toHaveCount(1);
+  return (await ligneEtat.locator("td").nth(2).innerText()).replace(/\s/g, " ");
+}
+
+test("12. états financiers SYSCOHADA de 2025 : compte de résultat, bilan, tableau des flux", async () => {
+  const info = test.info();
+  const p = admin.page;
+  await p.goto("/journal/reporting");
+  await p.getByRole("tab", { name: /États SYSCOHADA/ }).click();
+
+  // Compte de résultat 2025 : chiffre d'affaires 3 000 000 (701), résultat net 2 395 000 — la clôture de l'exercice
+  // (écriture de résultat) n'efface pas le compte de résultat de l'exercice clos.
+  await p.locator("#fs-layout").selectOption("CR_SYSCOHADA");
+  await p.locator("#fs-from").fill("2025-01-01");
+  await p.locator("#fs-to").fill("2025-12-31");
+  await expect.poll(() => rubrique(p, "XB")).toContain("3 000 000");
+  expect(await rubrique(p, "XI")).toContain("2 395 000");
+  await info.attach("étape 12 — compte de résultat 2025", { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
+
+  // Bilan au 31/12/2025 : stock 100 000, trésorerie 5 903 000 + 1 500 000 ; capital 5 000 000, résultat 2 395 000, TVA due 108 000.
+  await p.locator("#fs-layout").selectOption("BILAN_SYSCOHADA");
+  await p.locator("#fs-to").fill("2025-12-31");
+  await expect.poll(() => rubrique(p, "BT")).toContain("7 403 000");
+  expect(await rubrique(p, "BZ")).toContain("7 503 000");
+  expect(await rubrique(p, "CJ")).toContain("2 395 000");
+  expect(await rubrique(p, "DZ")).toContain("7 503 000");
+  await info.attach("étape 12 — bilan au 31/12/2025", { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
+
+  // Tableau des flux 2025 : trésorerie 6 500 000 au début, 7 403 000 à la fin, égale à celle du bilan ; contrôles nuls.
+  await p.locator("#fs-layout").selectOption("TFT_SYSCOHADA");
+  await p.locator("#fs-from").fill("2025-01-01");
+  await p.locator("#fs-to").fill("2025-12-31");
+  await expect.poll(() => rubrique(p, "ZA")).toContain("6 500 000");
+  expect(await rubrique(p, "ZH")).toContain("7 403 000");
+  expect(await rubrique(p, "ZK")).toContain("7 403 000");
+  await info.attach("étape 12 — tableau des flux 2025", { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
+  await expect(p.getByTestId("cash-flow-balanced")).toBeVisible();
+  expect(incidents).toEqual([]);
+});
+
+test("13. lots du grand livre : un lot par journal et par mois, clôturés avec la période", async () => {
+  const info = test.info();
+  const p = admin.page;
+  // Les écritures des livres auxiliaires sont regroupées en lots LOT-<journal>-<année>-<mois> ;
+  // le lot est clôturé avec la période du grand livre.
+  const lot = (numero: string) => p.locator("tr").filter({ has: p.getByText(numero, { exact: true }) });
+
+  await p.goto("/receivables/transactions?tab=posting");
+  await expect(lot("LOT-VT-2025-03")).toContainText("VT-2025-000001");
+  await expect(lot("LOT-VT-2025-03")).toContainText("Période clôturée");
+  await expect(lot("LOT-BQ-2025-05")).toContainText("BQ-2025-000001");
+  await expect(lot("LOT-BQ-2025-05")).toContainText("BQ-2025-000003");
+  await expect(lot("LOT-BQ-2025-05")).toContainText("Période clôturée");
+  await info.attach("étape 13 — lots des ventes et de la banque", { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
+
+  await p.goto("/payables/transactions?tab=posting");
+  await expect(lot("LOT-AC-2025-04")).toContainText("AC-2025-000001");
+  await expect(lot("LOT-AC-2025-04")).toContainText("Période clôturée");
+  await info.attach("étape 13 — lot des achats", { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
+  expect(incidents).toEqual([]);
+});
+
+/** Tailles contrôlées : petit téléphone, téléphone, tablette, tablette couchée, portable. */
+const ECRANS = [
+  { nom: "téléphone 360", width: 360, height: 740 },
+  { nom: "téléphone 390", width: 390, height: 844 },
+  { nom: "tablette 768", width: 768, height: 1024 },
+  { nom: "tablette 1024", width: 1024, height: 768 },
+  { nom: "portable 1280", width: 1280, height: 800 },
+];
+
+/**
+ * Défauts d'affichage à la taille courante. Un tableau qui défile dans son propre cadre est le comportement attendu.
+ *  - page : la page entière défile de côté ;
+ *  - dépasse : un élément sort de l'écran sans cadre défilant ;
+ *  - inaccessible : un bouton ou un champ est coupé par un cadre masqué (on ne peut pas y défiler) ;
+ *  - sort de son cadre : un bouton ou un champ est plus large que le bloc qui le contient ;
+ *  - texte coupé : le libellé d'un bouton est plus large que le bouton ;
+ *  - chevauchement : deux boutons ou champs se recouvrent.
+ */
+async function defauts(p: Page): Promise<string[]> {
+  return p.evaluate(() => {
+    const largeur = document.documentElement.clientWidth;
+    const out = new Set<string>();
+    const nom = (el: Element) => {
+      const t = (el.getAttribute("aria-label") || el.textContent || el.getAttribute("placeholder") || el.id || "").trim().replace(/\s+/g, " ").slice(0, 40);
+      return `<${el.tagName.toLowerCase()}> « ${t} »`;
+    };
+    const visible = (el: Element) => {
+      const r = el.getBoundingClientRect(); const c = getComputedStyle(el);
+      return r.width > 2 && r.height > 2 && c.visibility !== "hidden" && c.opacity !== "0" && !el.closest(".sr-only,[aria-hidden=true]");
+    };
+    /** Premier ancêtre qui limite l'affichage en largeur, et s'il se fait défiler. */
+    const cadre = (el: Element) => {
+      for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) {
+        const o = getComputedStyle(a).overflowX;
+        if (o === "auto" || o === "scroll") return { el: a, defile: true };
+        if (o === "hidden" || o === "clip") return { el: a, defile: false };
+      }
+      return null;
+    };
+    const exces = document.documentElement.scrollWidth - largeur;
+    if (exces > 1) out.add(`page : défile de côté (+${exces} px)`);
+
+    // Un dialogue ouvert masque la page : seul son contenu compte.
+    const dialogue = document.querySelector("[role=dialog],[role=alertdialog]");
+    const zones = dialogue ? [dialogue] : Array.from(document.querySelectorAll("header, main"));
+    for (const zone of zones) {
+      for (const el of Array.from(zone.querySelectorAll("*"))) {
+        const r = el.getBoundingClientRect();
+        if ((r.right <= largeur + 1 && r.left >= -1) || !visible(el) || cadre(el)) continue;
+        const parent = el.parentElement!.getBoundingClientRect();
+        if (el.parentElement !== zone && (parent.right > largeur + 1 || parent.left < -1)) continue; // un signalement par branche
+        out.add(`dépasse de l'écran : ${nom(el)} (${Math.round(r.left)} → ${Math.round(r.right)} px)`);
+      }
+      const controles = Array.from(zone.querySelectorAll("button, input, select, textarea, a[href], [role=combobox], [role=tab]")).filter(visible);
+      for (const el of controles) {
+        const r = el.getBoundingClientRect();
+        const c = cadre(el);
+        if (c && !c.defile) {
+          const b = c.el.getBoundingClientRect();
+          if (r.right > b.right + 1 || r.left < b.left - 1) out.add(`inaccessible (coupé par son cadre) : ${nom(el)}`);
+        }
+        const b = el.parentElement!.getBoundingClientRect();
+        if (el.matches("button, input, select, textarea") && b.width > 0 && getComputedStyle(el).position !== "absolute" && r.width > b.width + 1) {
+          out.add(`sort de son cadre : ${nom(el)} (${Math.round(r.width)} px dans ${Math.round(b.width)} px)`);
+        }
+        if (el.matches("button:not([role=switch], [role=checkbox], [role=radio]), [role=tab]") && el.scrollWidth > el.clientWidth + 1 && !el.querySelector(".truncate") && !el.matches(".truncate")) {
+          out.add(`texte coupé : ${nom(el)} (${el.scrollWidth} px dans ${el.clientWidth} px)`);
+        }
+      }
+      for (let i = 0; i < controles.length; i++) for (let j = i + 1; j < controles.length; j++) {
+        const a = controles[i], b = controles[j];
+        if (a.contains(b) || b.contains(a)) continue;
+        const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
+        const w = Math.min(ra.right, rb.right) - Math.max(ra.left, rb.left), h = Math.min(ra.bottom, rb.bottom) - Math.max(ra.top, rb.top);
+        if (w <= 3 || h <= 3) continue;
+        // Bouton placé à dessein dans un champ (œil, calendrier, loupe) : entièrement contenu.
+        const dans = (x: DOMRect, y: DOMRect) => x.left >= y.left - 1 && x.right <= y.right + 1 && x.top >= y.top - 1 && x.bottom <= y.bottom + 1;
+        if (dans(ra, rb) || dans(rb, ra)) continue;
+        // Sorti (de côté ou en hauteur) de la zone visible de son cadre défilant : pas réellement affiché dessus.
+        const vu = (x: Element, rx: DOMRect) => { const k = cadre(x); if (!k) return true; const q = k.el.getBoundingClientRect(); return rx.left < q.right && rx.right > q.left && rx.top < q.bottom && rx.bottom > q.top; };
+        if (!vu(a, ra) || !vu(b, rb)) continue;
+        out.add(`chevauchement : ${nom(a)} et ${nom(b)}`);
+      }
+    }
+    return Array.from(out).slice(0, 12);
+  });
+}
+
+test("14. affichage : chaque écran et chaque onglet du grand livre, du téléphone au portable", async () => {
+  const info = test.info();
+  const p = admin.page;
+  const constats: string[] = [];
+  const mesurer = async (ou: string) => {
+    await expect(p.getByText("Chargement…")).toHaveCount(0, { timeout: 60_000 });
+    await expect(p.locator("main .animate-spin")).toHaveCount(0, { timeout: 60_000 });
+    for (const e of ECRANS) {
+      await p.setViewportSize({ width: e.width, height: e.height });
+      await p.waitForTimeout(350); // fin des animations et de la remise en page
+      const d = await defauts(p);
+      if (!d.length) continue;
+      constats.push(...d.map((x) => `${ou} · ${e.nom} · ${x}`));
+      await info.attach(`étape 14 — ${ou} — ${e.nom}`, { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
+    }
+  };
+  try {
+    // Écrans du menu Grand livre (src/lib/navigation.ts) et calendrier fiscal central.
+    for (const ecran of ["/journal", "/journal/transactions", "/journal/master-data", "/journal/charts", "/journal/reporting",
+      "/journal/control", "/journal/settings", "/settings?tab=fiscal"]) {
+      await p.goto(ecran);
+      // Onglets lus dans la page : aucun n'est oublié quand un écran en gagne un.
+      const onglets = p.locator("main [role=tablist]").first().getByRole("tab");
+      await expect(p.locator("main h1, main h2").first()).toBeVisible();
+      const n = await onglets.count();
+      if (n === 0) await mesurer(ecran);
+      for (let i = 0; i < n; i++) {
+        const onglet = onglets.nth(i);
+        const libelle = ((await onglet.textContent()) ?? `onglet ${i + 1}`).trim().replace(/\s*\(\d+\)$/, "");
+        await onglet.click();
+        await mesurer(`${ecran} › ${libelle}`);
+      }
+    }
+    // Saisie d'une écriture : le formulaire le plus large du module.
+    await p.goto("/journal");
+    await p.getByRole("button", { name: "Nouvelle écriture" }).first().click();
+    await mesurer("/journal › Nouvelle écriture");
+  } finally {
+    await p.setViewportSize({ width: 1280, height: 720 });
+    await info.attach("étape 14 — constats", { body: constats.join("\n") || "aucun défaut", contentType: "text/plain" });
+  }
+  expect(constats).toEqual([]);
   expect(incidents).toEqual([]);
 });

@@ -6,6 +6,7 @@ import { ExportMenu } from "@/components/ExportMenu";
 import { exportTable } from "@/lib/table-export";
 import { FinancialStatementPanel } from "@/components/FinancialStatementPanel";
 import { AnnexNotesPanel } from "@/components/AnnexNotesPanel";
+import { RequireModule } from "@/components/RequireModule";
 import { GlVatReturn } from "@/components/GlVatReturn";
 import { GeneralBalancePanel, GeneralLedgerPanel } from "@/components/GLBooks";
 import { PageShell } from "@/components/PageShell";
@@ -113,8 +114,8 @@ export default function GLReporting() {
         ))}
       </TabsList>
 
-      <TabsContent value="statements">{activeTab === "statements" && <FinancialStatementPanel />}</TabsContent>
-      <TabsContent value="annex">{activeTab === "annex" && <AnnexNotesPanel />}</TabsContent>
+      <TabsContent value="statements">{activeTab === "statements" && <RequireModule module="Reporting"><FinancialStatementPanel /></RequireModule>}</TabsContent>
+      <TabsContent value="annex">{activeTab === "annex" && <RequireModule module="Reporting"><AnnexNotesPanel /></RequireModule>}</TabsContent>
       <TabsContent value="vat">{activeTab === "vat" && <GlVatReturn />}</TabsContent>
 
       <TabsContent value="trial">{activeTab === "trial" && <GeneralBalancePanel />}</TabsContent>
@@ -254,7 +255,7 @@ export default function GLReporting() {
       )}</TabsContent>
 
       {/* ═══ SIG (SYSCOHADA) ═══ */}
-      <TabsContent value="sig">{activeTab === "sig" && (
+      <TabsContent value="sig">{activeTab === "sig" && (<RequireModule module="Reporting">
         <div className="space-y-4">
           {loadingSig ? (
             <div className="flex items-center justify-center py-12"><Loader2 className="w-5 h-5 animate-spin text-primary" /></div>
@@ -369,7 +370,7 @@ export default function GLReporting() {
             );
           })()}
         </div>
-      )}</TabsContent>
+      </RequireModule>)}</TabsContent>
 
       </Tabs>
     </PageShell>

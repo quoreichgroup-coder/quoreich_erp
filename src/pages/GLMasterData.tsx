@@ -134,11 +134,11 @@ export default function GLMasterData() {
       <Breadcrumb items={[{ label: tr("gl:master_data.finance"), href: "/" }, { label: tr("gl:master_data.grand_livre"), href: "/journal" }, { label: tr("gl:master_data.plan_comptable") }]} />
       <GuidanceBanner message={tr("gl:master_data.gerez_le_plan_comptable_hierarchique_creez_modif")} />
 
-      <PageHeader title={tr("gl:master_data.plan_comptable")} description={<p className="text-xs text-muted-foreground">{tr("gl:master_data.plan_comptable_principal")} {totalAccounts} {tr("gl:master_data.comptes")} {activeAccounts} actifs</p>} actions={<div className="flex flex-wrap items-center gap-2">
+      <PageHeader title={tr("gl:master_data.plan_comptable")} description={<p className="text-xs text-muted-foreground">{tr("gl:master_data.plan_comptable_principal")} {tr("gl:master_data.comptes_dont_actifs", { total: totalAccounts, actifs: activeAccounts })}</p>} actions={<div className="flex flex-wrap items-center gap-2">
           {canExport && <ExportButtons label={tr("gl:master_data.exporter_le_plan")} rows={chartExportRows(accounts as any[])} columns={CHART_EXPORT_COLUMNS} filename="plan-comptable" sheetName="Plan comptable" />}
-          <Button variant="outline" size="sm" className="h-8 text-xs" asChild><Link to="/journal/charts?tab=import">Importer</Link></Button>
-          <Button variant="outline" size="sm" className="h-8 text-xs" onClick={() => setShowAttributes(true)}>Attributs personnalisés</Button>
-          <Button size="sm" className="h-8 text-xs gap-1.5" onClick={() => setShowCreateDialog(true)}><Plus className="w-3.5 h-3.5" /> Ajouter un compte</Button>
+          <Button variant="outline" size="sm" className="h-8 text-xs" asChild><Link to="/journal/charts?tab=import">{tr("gl:master_data.importer")}</Link></Button>
+          <Button variant="outline" size="sm" className="h-8 text-xs" onClick={() => setShowAttributes(true)}>{tr("gl:master_data.attributs_personnalises")}</Button>
+          <Button size="sm" className="h-8 text-xs gap-1.5" onClick={() => setShowCreateDialog(true)}><Plus className="w-3.5 h-3.5" /> {tr("gl:master_data.ajouter_un_compte")}</Button>
         </div>} />
 
       <ChartOfAccountsAudit />
@@ -182,7 +182,7 @@ export default function GLMasterData() {
               categories.map(cat => (
                 <div key={cat.category} className="mb-1">
                   <Button aria-expanded={expandedCategories.has(cat.category)} variant="ghost" type="button" onClick={() => toggleCategory(cat.category)}
-                    className="w-full flex items-center gap-1.5 px-2 py-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground hover:text-foreground transition-colors">
+                    className="h-auto w-full flex items-center gap-1.5 whitespace-normal px-2 py-2 text-left text-[11px] font-semibold uppercase tracking-wider text-muted-foreground hover:text-foreground transition-colors">
                     {expandedCategories.has(cat.category) ? <ChevronDown className="w-3 h-3" /> : <ChevronRight className="w-3 h-3" />}
                     <span>{cat.icon} {tr(`gl:master_data.category.${cat.category.toLowerCase()}`)}</span>
                     <span className="ml-auto text-[10px] font-normal">{cat.accounts.length}</span>
@@ -201,7 +201,7 @@ export default function GLMasterData() {
         <div className={cn("card-elevated", selectedAccount ? "lg:col-span-6" : "lg:col-span-9")}>
           <div className="p-3 border-b border-border flex flex-wrap items-center justify-between">
             <h3 className="text-sm font-medium text-foreground">{tr("gl:master_data.repertoire_des_comptes")}</h3>
-            <span className="text-[11px] text-muted-foreground">{filteredFlat.length} comptes</span>
+            <span className="text-[11px] text-muted-foreground">{tr("gl:master_data.nombre_de_comptes", { n: filteredFlat.length })}</span>
           </div>
           <div className="overflow-x-auto">
             <Table aria-label={tr("gl:master_data.repertoire_des_comptes")} className="data-table">

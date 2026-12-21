@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "413";
+  private static final String DERNIERE_MIGRATION = "420";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -184,7 +184,7 @@ class SchemaMigrationIT {
           // V340 — registre transverse des numérotations, pièces de stock numérotées.
           "numbering_document_types",
           // V362 — reprise des soldes d'ouverture du grand livre.
-          "gl_opening_imports", "gl_opening_import_rows",
+          "gl_opening_imports", "gl_opening_import_rows", "gl_entry_imports", "gl_entry_import_rows",
           // V363 — lettrage manuel du grand livre.
           "gl_letterings", "gl_lettering_lines", "gl_close_evidence", "gl_recurring_entries", "gl_recurring_runs", "tenant_journals", "gl_journal_source_rules",
           // V368 — déclarations de TVA gelées et paramètre TVA.
@@ -898,6 +898,7 @@ class SchemaMigrationIT {
           "vat_require_writer", "vat_return_preview", "set_vat_settings", "vat_post_settlement", "freeze_vat_return",
           "cancel_vat_return", "vat_return_recheck",
           // V369 — concordance des reprises fournisseurs.
+          "gl_import_date", "prepare_gl_entry_import", "gl_entry_import_claim", "gl_entry_import_finish", "validate_gl_entry_import", "cancel_gl_entry_import",
           "set_gl_opening_settings", "gl_opening_ap_concordance_for", "gl_opening_ap_concordance", "gl_opening_reference", "reverse_gl_opening_import",
           // V393 — reprise des dettes à la date de la reprise des soldes du grand livre.
           "guard_ap_opening_batch_gl_date");
@@ -922,7 +923,7 @@ class SchemaMigrationIT {
           // V340 — registre transverse des numérotations, pièces de stock numérotées.
           "numbering_document_types/Lecture du catalogue",
           // V362 — reprises lisibles par les titulaires des droits d'import.
-          "gl_opening_imports/Lecture habilitée", "gl_opening_import_rows/Lecture habilitée",
+          "gl_opening_imports/Lecture habilitée", "gl_opening_import_rows/Lecture habilitée", "gl_entry_imports/Lecture habilitée", "gl_entry_import_rows/Lecture habilitée",
           // V363 — groupes de lettrage lisibles par la société.
           "gl_letterings/Lecture société", "gl_lettering_lines/Lecture société", "gl_close_evidence/Lecture société", "gl_recurring_entries/Lecture société", "gl_recurring_entries/Modèles : droit accounting.recurring", "gl_recurring_runs/Lecture société", "tenant_journals/Lecture société", "tenant_journals/Journaux : droit accounting.chart_admin", "gl_journal_source_rules/Lecture société", "gl_journal_source_rules/Règles : droit accounting.chart_admin", "gl_vat_returns/Lecture société", "gl_vat_settings/Lecture société", "gl_opening_settings/Lecture société",
           // V330 — lots de reprise : lecture société, module AP.
