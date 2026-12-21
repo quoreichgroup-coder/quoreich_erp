@@ -18,8 +18,8 @@ import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useGLAccounts } from "@/hooks/use-gl-data";
 import { useMyAccess } from "@/hooks/use-my-access";
-import { setTreasuryAccountActive, useSaveTreasuryAccount, useSetDefaultTreasuryAccount, useTreasuryAccounts, type TreasuryAccountInput, useOpeningProposal } from "@/hooks/use-treasury-accounts";
-import { KIND_HINT, KIND_LABEL, suggestTreasuryGl, validateTreasuryAccount, type TreasuryAccount, type TreasuryKind } from "@/lib/treasury-accounts";
+import { setTreasuryAccountActive, useSaveTreasuryAccount, useSetDefaultTreasuryAccount, useTreasuryAccounts, type TreasuryAccountInput, useOpeningProposal, useTreasuryPrefixes } from "@/hooks/use-treasury-accounts";
+import { KIND_LABEL, matchesPrefix, prefixHint, suggestTreasuryGl, validateTreasuryAccount, type TreasuryAccount, type TreasuryKind } from "@/lib/treasury-accounts";
 
 /*
  * Trésorerie → Données de base (V70) : comptes de trésorerie réels — banque, caisse, mobile money —,
@@ -117,13 +117,16 @@ function AccountDialog({ account, gl, onClose }: { account: TreasuryAccount | nu
     min_balance: account.min_balance ?? null, max_balance: account.max_balance ?? null, overdraft_limit: account.overdraft_limit ?? null,
   } : { name: "", bank_name: "", account_number: "", currency: base, account_type: "bank", gl_account_id: "", opening_balance: 0, opening_date: new Date().toISOString().slice(0, 10), is_active: true, min_balance: null, max_balance: null, overdraft_limit: null });
   const set = <K extends keyof TreasuryAccountInput>(k: K, v: TreasuryAccountInput[K]) => setF((p) => ({ ...p, [k]: v }));
-  const prefix = f.account_type === "cash" ? "57" : f.account_type === "mobile_money" ? "55" : "5";
-  const choices = gl.filter((g) => g.is_active && !g.is_header && g.code.startsWith(prefix) && (f.account_type !== "bank" || /^5[237]/.test(g.code)));
+  // Mêmes comptes que le contrôle de la base : ceux du référentiel de la société. Aucun choix tant qu'ils ne sont pas lus.
+  const expected = useTreasuryPrefixes();
+  const prefixes = expected.data?.[f.account_type];
+  const choices = expected.data ? gl.filter((g) => g.is_active && !g.is_header && matchesPrefix(g.code, prefixes)) : [];
   const { data: treasuryAccounts = [] } = useTreasuryAccounts();
   // Nouveau compte : premier compte comptable libre du type proposé (modifiable) ; un compte existant garde le sien.
   const suggestedGl = !account && !f.gl_account_id ? suggestTreasuryGl(choices, treasuryAccounts.map((a) => a.gl_account_id)) : "";
   const glId = f.gl_account_id || suggestedGl;
-  const error = validateTreasuryAccount({ name: f.name, account_type: f.account_type, currency: f.currency, gl_code: gl.find((g) => g.id === glId)?.code });
+  const error = validateTreasuryAccount({ name: f.name, account_type: f.account_type, currency: f.currency, gl_code: gl.find((g) => g.id === glId)?.code }, prefixes)
+    ?? (expected.isError ? `Comptes attendus illisibles : ${(expected.error as Error).message}` : null);
   const used = !!account && Number(account.balance) !== Number(account.opening_balance);
   // Nouveau compte : l'ouverture reprend le solde du grand livre (règlements antérieurs compris) tant qu'elle n'est pas saisie.
   const [openingTyped, setOpeningTyped] = useState(false);
@@ -145,7 +148,7 @@ function AccountDialog({ account, gl, onClose }: { account: TreasuryAccount | nu
               onChange={(e) => { set("account_type", e.target.value as TreasuryKind); set("gl_account_id", ""); }}>
               {KINDS.map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}
             </select></div>
-          <div className="space-y-1.5"><Label className="text-xs" htmlFor="ta-gl">Compte comptable * ({KIND_HINT[f.account_type]})</Label>
+          <div className="space-y-1.5"><Label className="text-xs" htmlFor="ta-gl">Compte comptable *{prefixes?.length ? ` (${prefixHint(prefixes)})` : ""}</Label>
             <select id="ta-gl" className="w-full h-8 rounded-md border border-input bg-background px-2 text-xs" value={glId} disabled={used} onChange={(e) => set("gl_account_id", e.target.value)}>
               <option value="">— choisir —</option>
               {choices.map((g) => <option key={g.id} value={g.id}>{g.code} — {g.name}</option>)}

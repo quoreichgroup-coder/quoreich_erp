@@ -12,8 +12,10 @@ export type TreasuryAccount = {
 };
 
 export const KIND_LABEL: Record<TreasuryKind, string> = { bank: "Banque", cash: "Caisse", mobile_money: "Mobile money" };
-/** Classe attendue par type (SYSCOHADA révisé : 52 banques, 57 caisse, 55 monnaie électronique). */
-export const KIND_HINT: Record<TreasuryKind, string> = { bank: "52x (banques)", cash: "57x (caisse)", mobile_money: "55x (monnaie électronique)" };
+/** Préfixes de comptes attendus par type, lus du référentiel de la société (V424) ; null = non contrôlé. */
+export type TreasuryPrefixes = Partial<Record<TreasuryKind, string[] | null>>;
+export const prefixHint = (prefixes?: string[] | null) => (prefixes ?? []).map((p) => `${p}x`).join(" ou ");
+export const matchesPrefix = (code: string, prefixes?: string[] | null) => !prefixes?.length || prefixes.some((p) => code.startsWith(p));
 
 /** Type de compte de trésorerie attendu pour un mode de paiement (même règle que la base). */
 export function kindForMethod(method: string): TreasuryKind {
@@ -36,13 +38,12 @@ export const SOURCE_LABEL: Record<string, string> = {
 };
 
 /** Contrôle de saisie d'un compte de trésorerie (messages en clair, comme la base). */
-export function validateTreasuryAccount(f: { name: string; account_type: TreasuryKind; gl_code?: string | null; currency: string }): string | null {
+export function validateTreasuryAccount(f: { name: string; account_type: TreasuryKind; gl_code?: string | null; currency: string }, prefixes?: string[] | null): string | null {
   if (!f.name.trim()) return "Nom du compte requis.";
   if (!/^[A-Z]{3}$/.test(f.currency)) return "Devise : code ISO à 3 lettres (XOF, EUR…).";
   if (!f.gl_code) return "Compte comptable requis : chaque compte de trésorerie a son compte général.";
-  const prefix = f.account_type === "cash" ? "57" : f.account_type === "mobile_money" ? "55" : "52";
-  if (!f.gl_code.startsWith(prefix) && !(f.account_type === "bank" && /^5[37]/.test(f.gl_code)))
-    return `Compte comptable ${f.gl_code} : un compte ${KIND_LABEL[f.account_type].toLowerCase()} attend un compte ${KIND_HINT[f.account_type]}.`;
+  if (!matchesPrefix(f.gl_code, prefixes))
+    return `Compte comptable ${f.gl_code} : un compte ${KIND_LABEL[f.account_type].toLowerCase()} attend un compte ${prefixHint(prefixes)}.`;
   return null;
 }
 

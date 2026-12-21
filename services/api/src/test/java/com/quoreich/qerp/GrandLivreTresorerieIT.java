@@ -308,6 +308,23 @@ class GrandLivreTresorerieIT {
     assertThat(concordance("TRE", "Banque V423", "2036-12-31")).isEqualTo("0.00/0.00/pass");
   }
 
+  @Test
+  @DisplayName("V424 : comptes attendus lus du référentiel de la société, les mêmes que ceux du contrôle de la base")
+  void comptesAttendus() throws SQLException {
+    String lire = "SELECT string_agg(account_type || ':' || array_to_string(prefixes, ','), ' ' ORDER BY account_type) FROM treasury_account_prefixes()";
+    assertThat(asUser(LECTEUR, lire)).isEqualTo("bank:52,53,57 cash:57 mobile_money:55");
+    String plan = "UPDATE charts SET framework_code = '%s' WHERE tenant_id = '" + A + "' AND kind = 'operational'";
+    owner("SELECT operational_chart_id('" + A + "')");
+    owner(plan.formatted("PCG_FR"));
+    try {
+      assertThat(asUser(ADMIN, lire)).isEqualTo("bank:51,53 cash:53 mobile_money:51");
+      assertThat(tresorerie("bank", "Banque V424", "512", 0)).as("512 accepté par la base sous PCG").isNotBlank();
+      assertThatThrownBy(() -> tresorerie("cash", "Caisse V424", "57424", 0)).hasMessageContaining("53x");
+    } finally {
+      owner(plan.formatted("SYSCOHADA_REVISE"));
+    }
+  }
+
   /** Corps interne appelé au nom d'un utilisateur, comme le font les modules. */
   private static void asUserOwner(String sql) {
     owner("BEGIN; SELECT set_config('request.jwt.claims', '{\"sub\":\"" + ADMIN + "\",\"role\":\"authenticated\"}', true); " + sql + "; COMMIT;");
