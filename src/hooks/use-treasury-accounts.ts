@@ -10,7 +10,7 @@ import { apiGet, apiPatch, apiPost, apiPut, isApiEnabled } from "@/api/client";
  * (RLS), mouvements uniquement par fonctions (règlements, mouvement manuel, virement interne).
  */
 const db = supabase as any;
-const KEYS = ["treasury-accounts", "bank-accounts", "bank-transactions", "treasury-cash-position", "journal-entries", "treasury-settings-v70"];
+const KEYS = ["treasury-accounts", "bank-accounts", "bank-transactions", "treasury-cash-position", "journal-entries", "gl-transactions", "gl-reconciliation", "treasury-gaps", "treasury-settings-v70"];
 const invalidate = (qc: ReturnType<typeof useQueryClient>) => { for (const k of KEYS) qc.invalidateQueries({ queryKey: [k] }); };
 
 export function useTreasuryAccounts() {
@@ -74,6 +74,9 @@ export const useSetDefaultTreasuryAccount = () => useRpc((id: string) => rpc("se
 export const useRecordTreasuryMovement = () => useRpc((v: { account: string; date: string; amount: number; counter: string; description: string; reference: string }) =>
   rpc("record_treasury_movement", { _account: v.account, _date: v.date, _amount: v.amount, _counter_account: v.counter, _description: v.description, _reference: v.reference || null }),
   "Mouvement enregistré et comptabilisé");
+/** Annulation (V421) : écriture et mouvement(s) inverses ; un virement annule ses deux mouvements. */
+export const useReverseTreasuryMovement = () => useRpc((v: { id: string; date: string; reason: string }) =>
+  rpc("reverse_treasury_movement", { _transaction: v.id, _date: v.date, _reason: v.reason }), "Mouvement annulé : banque et grand livre corrigés");
 export const useTransferTreasury = () => useRpc((v: { from: string; to: string; date: string; amount: number; description: string; reference: string }) =>
   rpc("transfer_between_treasury_accounts", { _from: v.from, _to: v.to, _date: v.date, _amount: v.amount, _description: v.description || null, _reference: v.reference || null }),
   "Virement enregistré et comptabilisé");
@@ -89,14 +92,14 @@ export function useTreasuryMovements() {
       const all: any[] = [];
       for (let from = 0; ; from += 1000) {
         const { data, error } = await db.from("bank_transactions")
-          .select("id, bank_account_id, transaction_date, description, amount, reference, source, is_reconciled, journal_entry_id, created_at, journal_entry:journal_entries(piece_number)")
+          .select("id, bank_account_id, transaction_date, description, amount, reference, source, is_reconciled, journal_entry_id, reversal_of, reversal_reason, created_at, journal_entry:journal_entries(piece_number)")
           .eq("tenant_id", tenantId).order("transaction_date", { ascending: false }).order("created_at", { ascending: false }).range(from, from + 999);
         if (error) throw error;
         all.push(...(data ?? []));
         if (!data || data.length < 1000) break;
       }
       return all as { id: string; bank_account_id: string; transaction_date: string; description: string | null; amount: number; reference: string | null;
-        source: string; is_reconciled: boolean; journal_entry_id: string | null; journal_entry: { piece_number: string } | null }[];
+        source: string; is_reconciled: boolean; journal_entry_id: string | null; reversal_of: string | null; reversal_reason: string | null; journal_entry: { piece_number: string } | null }[];
     },
   });
 }

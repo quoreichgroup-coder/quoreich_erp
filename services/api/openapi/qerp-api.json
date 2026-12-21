@@ -34938,6 +34938,51 @@
         }
       }
     },
+    "/api/v1/gl/report-layouts" : {
+      "get" : {
+        "tags" : [ "Grand livre" ],
+        "summary" : "Modèles d'états financiers : nature et rubriques de contrôle (V422)",
+        "operationId" : "listReportLayouts",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JsonNode"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/gl/recurring-runs" : {
       "get" : {
         "tags" : [ "Grand livre" ],
@@ -35986,6 +36031,59 @@
         }
       }
     },
+    "/api/v1/gl/controls/reconciliation/treasury-gaps" : {
+      "get" : {
+        "tags" : [ "Grand livre" ],
+        "summary" : "Écritures et mouvements qui expliquent un écart de trésorerie à une date (V421)",
+        "operationId" : "listTreasuryReconciliationGaps",
+        "parameters" : [ {
+          "name" : "asOf",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JsonNode"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/gl/controls/integrity" : {
       "get" : {
         "tags" : [ "Grand livre" ],
@@ -36766,7 +36864,7 @@
     "/api/v1/gl/cash-flow-details" : {
       "get" : {
         "tags" : [ "Grand livre" ],
-        "summary" : "Détail du tableau des flux par compte et par sens (V122) : contrôles ZN / ZU, ou la rubrique demandée (V367)",
+        "summary" : "Détail du tableau des flux par compte et par sens (V122) : contrôles (sans effet de trésorerie, non classé), ou la rubrique demandée (V367)",
         "operationId" : "listCashFlowDetails",
         "parameters" : [ {
           "name" : "layout",
