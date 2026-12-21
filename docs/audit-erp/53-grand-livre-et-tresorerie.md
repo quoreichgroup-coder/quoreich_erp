@@ -47,8 +47,17 @@ Aucune donnée existante n'est modifiée par les migrations. Les écarts anciens
 * **Écriture manuelle sur un compte de banque** : permise, visible dans les pièces en cause. Pour l'interdire, mettre le
   compte en « comptabilisation automatique seulement » (V62).
 * **Trésorerie** : MT940 / CAMT.053, comptes en devise ; textes de l'écran Transactions encore en français seul.
+* **T6, règlements antérieurs au compte de trésorerie (ouvert)** : tant qu'aucun compte n'existe, un règlement est comptabilisé
+  sur le compte général du rôle, sans mouvement. Si un compte de trésorerie est créé ensuite sur ce même compte général, son
+  solde ignore ces règlements. Constaté sur la société E2E le 21/12/2026 : banque −2 800, compte 521 −136 800, écart 134 000,
+  expliqué en entier par les dix pièces listées. À la création, le solde d'ouverture doit reprendre le solde du grand livre ;
+  l'écran ne le propose pas, et l'ouverture est figée dès le premier mouvement.
 
-## 5. Preuves
+## 5. Preuves (21/12/2026)
 
-`GrandLivreTresorerieIT` (6 scénarios), `treasury-reversal.test.ts`, `FinancialStatementPanel.test.tsx`, parcours
-`80-tresorerie` (troisième test), contrôle d'affichage `gl-responsive`. Résultats des exécutions : voir la PR.
+* `GrandLivreTresorerieIT` (6 scénarios) et 15 autres classes ciblées : 105 tests d'intégration verts.
+* CI de la PR #91 : suite web verte ; suite navigateur simulée verte, dont l'affichage de 320 à 1 440 px.
+* Session réelle, API Java et PostgreSQL : parcours 10, 20, 30, 40, 50, 80 et 81, **24 verts sur 24**, dont l'annulation d'un
+  mouvement (`80-tresorerie`, troisième test). V421 et V422 appliquées par Flyway sur une base arrêtée à V420.
+* Après ces parcours : clients 50 000, fournisseurs 30 000, caisse 1 000, identiques au grand livre ; écart de banque : T6.
+  Contrôles d'intégrité tous conformes.
