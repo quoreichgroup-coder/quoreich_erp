@@ -314,7 +314,7 @@ class GrandLivreTresorerieIT {
     String lire = "SELECT string_agg(account_type || ':' || array_to_string(prefixes, ','), ' ' ORDER BY account_type) FROM treasury_account_prefixes()";
     assertThat(asUser(LECTEUR, lire)).isEqualTo("bank:52,53,57 cash:57 mobile_money:55");
     String plan = "UPDATE charts SET framework_code = '%s' WHERE tenant_id = '" + A + "' AND kind = 'operational'";
-    asUser(ADMIN, "SELECT operational_chart_id('" + A + "')::text");
+    owner("SELECT operational_chart_id('" + A + "')");
     owner(plan.formatted("PCG_FR"));
     try {
       assertThat(asUser(ADMIN, lire)).isEqualTo("bank:51,53 cash:53 mobile_money:51");
