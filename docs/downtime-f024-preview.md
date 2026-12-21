@@ -4,7 +4,7 @@ Le porteur a d'abord confirmé « oui oui » à la proposition `impove/MVP_DT/F0
 
 ## Utilisation
 
-Après connexion QERP, ouvrir **Production → Downtime → Import CSV** (`/downtime/import`). L'ancienne URL `/downtime/import-preview` redirige vers cet écran. Choisir le CSV synthétique sous `docs/impove/MVP_DT/QERP_D-DT-MVP-009_PREPARATION-R01/L12_OPTIONS/F024_STARTER/`. Tous les champs sources restent consultables ; les résultats sont paginés par 50 lignes. La lecture et la prévalidation du fichier sont locales. Une action distincte peut mettre le lot en attente côté serveur si le module est actif et si l'acteur détient `downtime.import`.
+Après connexion QERP, ouvrir **Production → Downtime → Import CSV** (`/downtime/import`). Choisir le CSV synthétique sous `docs/impove/MVP_DT/QERP_D-DT-MVP-009_PREPARATION-R01/L12_OPTIONS/F024_STARTER/`. Tous les champs sources restent consultables ; les résultats sont paginés par 50 lignes. La lecture et la prévalidation du fichier sont locales. Une action distincte peut mettre le lot en attente côté serveur si le module est actif et si l'acteur détient `downtime.import`.
 
 Le menu affiche maintenant le module Downtime lorsque la société l'a activé et que l'acteur possède un droit Downtime. Les écrans Tableau de bord, Control Room, Événements, Points opérationnels, Rapports et Paramètres appartiennent à une première tranche synthétique documentée dans `docs/downtime-core-pilot.md`. Après modification du front, reconstruire le bundle de test local avant de recharger la page.
 

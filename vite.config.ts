@@ -31,6 +31,11 @@ export default defineConfig(() => ({
     },
   },
   build: {
+    // Ces fichiers communs sont déjà chargés par index.html : les répéter dans la liste de préchargement de chaque
+    // route ne sert à rien et alourdit le fichier d'entrée (budget du premier écran, D-I18N-011).
+    modulePreload: {
+      resolveDependencies: (_file, deps, { hostType }) => hostType === "js" ? deps.filter((dep) => !/\/(vendor-|rolldown-runtime|useTranslation-|i18n-|utils-)[^/]*\.js$/.test(dep)) : deps,
+    },
     rollupOptions: {
       output: {
         /**

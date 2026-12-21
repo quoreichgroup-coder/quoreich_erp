@@ -321,7 +321,6 @@ const App = () => (
               <Route path="/downtime/settings" element={<P><DowntimeWorkspace view="settings" /></P>} />
               <Route path="/downtime/shifts" element={<P><DowntimeWorkspace view="shifts" /></P>} />
               <Route path="/downtime/import" element={<P><DowntimePreview /></P>} />
-              <Route path="/downtime/import-preview" element={<Navigate to="/downtime/import" replace />} />
               <Route path="*" element={<NotFound />} />
             </Routes>
           </Suspense>
