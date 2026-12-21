@@ -131,3 +131,8 @@ Règles : droit `production.order` ; besoin de la société, dernier de sa clé,
 des quantités des ordres **non annulés** rattachés à un besoin de la même clé (un ordre annulé rend sa quantité) ; version
 approuvée active de l'article et du site du besoin, à l'unité de la prévision ; tailles de lot et validité contrôlées par
 `create` ; aucun découpage automatique ; rejouer la même clé de requête rend le même ordre.
+
+Limites connues : la liste propose les versions valides à la **date du besoin**, alors que `create` contrôle la validité à
+la **date de début** choisie ; une version qui ne commence qu'entre les deux est refusée avec son motif. La liste
+`demands` n'est pas paginée et relit les lignes de prévision par besoin (index absent sur la clé site × article × date) :
+à revoir si une société publie des milliers de besoins.
