@@ -139,13 +139,13 @@ test("maintenance corrective : anomalie, ordre, pièces, temps, clôture techniq
     await d.getByLabel(new RegExp(`${piece}.*disponible 10`)).fill("2");
     await d.getByRole("button", { name: "Sortir" }).click();
     await expect(d).toBeHidden();
-    await expect(page.getByTestId("eam-order-parts").locator("tbody tr").getByRole("cell")).toContainText([piece, "2", "2", "0", "0", "8"]);
+    await expect(page.getByTestId("eam-order-parts").locator("tbody tr").getByRole("cell")).toContainText([piece, "Prévu3", "Sorti2", "Retourné0", "Reste à sortir1", "Disponible8"]);
     await actionOrdre(page, "Retourner des pièces");
     d = page.getByRole("dialog");
     await d.getByLabel(new RegExp(`${piece}.*retournable 2`)).fill("1");
     await d.getByRole("button", { name: "Retourner" }).click();
     await expect(d).toBeHidden();
-    await expect(page.getByTestId("eam-order-parts").locator("tbody tr").getByRole("cell")).toContainText([piece, "2", "2", "1", "1", "9"]);
+    await expect(page.getByTestId("eam-order-parts").locator("tbody tr").getByRole("cell")).toContainText([piece, "Prévu3", "Sorti2", "Retourné1", "Reste à sortir2", "Disponible9"]);
 
     obs.etape("temps réel et clôture technique");
     await actionOrdre(page, "Saisir du temps");
