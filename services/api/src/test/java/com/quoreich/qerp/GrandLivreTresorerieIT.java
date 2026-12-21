@@ -269,6 +269,62 @@ class GrandLivreTresorerieIT {
     assertThat(concordance("ADVANCES", "", "2036-08-31")).as("acompte imputé en septembre").isEqualTo(avances);
   }
 
+  @Test
+  @DisplayName("V423 : règlements passés avant le compte de trésorerie, repris du grand livre une seule fois ; ouverture proposée jamais comptée deux fois")
+  void repriseDuGrandLivre() throws SQLException {
+    owner("UPDATE bank_accounts SET is_default = false WHERE tenant_id = '" + A + "'");
+    String reglement = "SELECT (record_settlement('ar', '" + CLIENT + "', '%s', 'bank_transfer', '%s', '[{\"invoice_id\":\"%s\",\"amount\":%d}]'::jsonb, NULL))[1]::text";
+    String p1 = asUser(ADMIN, reglement.formatted("2036-03-10", "R423-1", facture(4000), 4000));
+    String p2 = asUser(ADMIN, reglement.formatted("2036-03-11", "R423-2", facture(1500), 1500));
+    assertThat(texte("SELECT coalesce(bank_account_id::text, 'aucun') FROM payments WHERE id = '" + p1 + "'")).isEqualTo("aucun");
+    asUser(ADMIN, "SELECT reverse_settlement('" + p2 + "', 'Chèque rejeté', '2036-03-12')::text");
+    String compte = texte("SELECT a.id::text FROM journal_lines l JOIN gl_accounts a ON a.id = l.account_id WHERE l.debit = 4000 AND l.entry_id = (SELECT journal_entry_id FROM payments WHERE id = '" + p1 + "')");
+    assertThat(asUser(ADMIN, "SELECT treasury_opening_proposal('" + compte + "', '2036-03-11')::numeric(18,2)::text")).isEqualTo("5500.00");
+    assertThat(asUser(PostgresFixture.BETA_USER, "SELECT treasury_opening_proposal('" + compte + "', '2036-03-11')::text")).as("autre société").isEqualTo("0");
+
+    String creer = "INSERT INTO bank_accounts (tenant_id, name, bank_name, account_type, currency, gl_account_id, opening_balance, opening_date) VALUES ('" + A
+        + "', 'Banque V423', 'BOA', 'bank', 'XOF', '" + compte + "', %d, '2036-03-11') RETURNING id::text";
+    String banque = asUser(ADMIN, creer.formatted(0));
+    assertThat(concordance("TRE", "Banque V423", "2036-12-31")).isEqualTo("0.00/4000.00/warning");
+    assertThatThrownBy(() -> asUser(LECTEUR, "SELECT adopt_ledger_entries('" + banque + "')::text")).hasMessageContaining("treasury.manage_accounts");
+    PostgresFixture.grantRoles(DATABASE, PostgresFixture.BETA_USER, "admin", PostgresFixture.BETA_TENANT);
+    assertThatThrownBy(() -> asUser(PostgresFixture.BETA_USER, "SELECT adopt_ledger_entries('" + banque + "')::text")).hasMessageContaining("introuvable");
+    String ecritures = texte("SELECT count(*)::text FROM journal_entries");
+    assertThat(asUser(ADMIN, "SELECT adopt_ledger_entries('" + banque + "')::text")).as("deux règlements et une annulation").isEqualTo("3");
+    assertThat(asUser(ADMIN, "SELECT adopt_ledger_entries('" + banque + "')::text")).as("une seule fois").isEqualTo("0");
+    assertThat(texte("SELECT count(*)::text FROM journal_entries")).as("aucune écriture créée").isEqualTo(ecritures);
+    assertThat(concordance("TRE", "Banque V423", "2036-12-31")).isEqualTo("4000.00/4000.00/pass");
+    assertThat(texte("SELECT string_agg(source || ':' || amount::int || ':' || (payment_id IS NOT NULL) || ':' || (reversal_of IS NOT NULL), ' ' ORDER BY transaction_date) FROM bank_transactions WHERE bank_account_id = '"
+        + banque + "'")).isEqualTo("payment:4000:true:false payment:1500:true:false payment:-1500:true:true");
+    // Le règlement repris s'annule ensuite comme les autres, des deux côtés.
+    asUser(ADMIN, "SELECT reverse_settlement('" + p1 + "', 'Impayé', '2036-03-20')::text");
+    assertThat(concordance("TRE", "Banque V423", "2036-12-31")).isEqualTo("0.00/0.00/pass");
+
+    // Même situation, mais avec l'ouverture proposée : rien à reprendre, sauf la pièce antidatée passée ensuite.
+    owner("DELETE FROM bank_transactions WHERE bank_account_id = '" + banque + "'; UPDATE payments SET bank_account_id = NULL WHERE bank_account_id = '" + banque
+        + "'; DELETE FROM bank_accounts WHERE id = '" + banque + "'");
+    String avecOuverture = asUser(ADMIN, creer.formatted(5500));
+    assertThat(asUser(ADMIN, "SELECT adopt_ledger_entries('" + avecOuverture + "')::text")).as("annulations du 12 et du 20 mars seulement").isEqualTo("2");
+    assertThat(concordance("TRE", "Banque V423", "2036-12-31")).isEqualTo("0.00/0.00/pass");
+  }
+
+  @Test
+  @DisplayName("V424 : comptes attendus lus du référentiel de la société, les mêmes que ceux du contrôle de la base")
+  void comptesAttendus() throws SQLException {
+    String lire = "SELECT string_agg(account_type || ':' || array_to_string(prefixes, ','), ' ' ORDER BY account_type) FROM treasury_account_prefixes()";
+    assertThat(asUser(LECTEUR, lire)).isEqualTo("bank:52,53,57 cash:57 mobile_money:55");
+    String plan = "UPDATE charts SET framework_code = '%s' WHERE tenant_id = '" + A + "' AND kind = 'operational'";
+    owner("SELECT operational_chart_id('" + A + "')");
+    owner(plan.formatted("PCG_FR"));
+    try {
+      assertThat(asUser(ADMIN, lire)).isEqualTo("bank:51,53 cash:53 mobile_money:51");
+      assertThat(tresorerie("bank", "Banque V424", "512", 0)).as("512 accepté par la base sous PCG").isNotBlank();
+      assertThatThrownBy(() -> tresorerie("cash", "Caisse V424", "57424", 0)).hasMessageContaining("53x");
+    } finally {
+      owner(plan.formatted("SYSCOHADA_REVISE"));
+    }
+  }
+
   /** Corps interne appelé au nom d'un utilisateur, comme le font les modules. */
   private static void asUserOwner(String sql) {
     owner("BEGIN; SELECT set_config('request.jwt.claims', '{\"sub\":\"" + ADMIN + "\",\"role\":\"authenticated\"}', true); " + sql + "; COMMIT;");

@@ -14,7 +14,7 @@
     },
     "master-data": {
       "title": "Downtime — Master data",
-      "description": "Pilot references kept separate from EAM and Production data."
+      "description": "Company lines, stop points, reasons and shifts."
     },
     "reporting": {
       "title": "Downtime — Reports",
@@ -22,7 +22,7 @@
     },
     "settings": {
       "title": "Downtime — Settings",
-      "description": "Explicit setup of the synthetic pilot."
+      "description": "Downtime calculation rules and pilot scope."
     },
     "shifts": {
       "title": "Downtime — Shifts",
@@ -132,5 +132,110 @@
     "allFields": "Show all source fields",
     "empty": "(empty)",
     "page": "Page {{page}} / {{pages}}"
-  }
+  },
+  "master": {
+    "active": "Active",
+    "inactive": "Inactive",
+    "yes": "Yes",
+    "no": "No",
+    "noEnd": "no end",
+    "minutes_one": "{{count}} min",
+    "minutes_other": "{{count}} min",
+    "everyPoint": "All points",
+    "everyLine": "All lines of the site",
+    "everyDay": "Every day",
+    "choose": "Choose…",
+    "newFamily": "None: new family",
+    "empty": "No data recorded.",
+    "export": "Export",
+    "edit": "Edit",
+    "editOf": "Edit {{code}}",
+    "save": "Save",
+    "propose": "Suggest a starting list",
+    "badBreaks": "Breaks cannot be read: write 12:00-12:30, separated by commas.",
+    "needSite": "No site yet: create it in Production first.",
+    "needLine": "No line yet: create it in the Lines tab first.",
+    "needWorkCenter": "No work center is linked to a site: link it in Production.",
+    "openProduction": "Open Production",
+    "pointsHelp": "No box ticked: the reason is offered on all points.",
+    "shiftHelp": "Local site time ({{zone}}). An end equal to or before the start falls on the next day.",
+    "tabs": {
+      "lines": "Lines",
+      "points": "Stop points",
+      "reasons": "Reasons",
+      "shifts": "Shifts"
+    },
+    "add": {
+      "lines": "Add a line",
+      "points": "Add a stop point",
+      "reasons": "Add a reason",
+      "shifts": "Add a shift"
+    },
+    "help": {
+      "lines": "A line groups the stop points of one site.",
+      "points": "A stop point follows a Production work center and, if needed, one piece of equipment. Only bottlenecks stop the line.",
+      "reasons": "Three levels: family, category, reason. The reason says whether lost time is planned, unplanned or caused by flow.",
+      "shifts": "Two shifts of the same site never overlap. A line with its own shifts no longer uses those of the site."
+    },
+    "levels": {
+      "1": "Family",
+      "2": "Category",
+      "3": "Reason"
+    },
+    "elements": {
+      "scheduled": "Planned stop",
+      "unscheduled": "Unplanned stop",
+      "flow": "Flow wait"
+    },
+    "columns": {
+      "code": "Code",
+      "name": "Name",
+      "site": "Site",
+      "status": "Status",
+      "line": "Line",
+      "workCenter": "Work center",
+      "equipment": "Equipment",
+      "bottleneck": "Bottleneck",
+      "validity": "Validity",
+      "level": "Level",
+      "timeElement": "Effect on time",
+      "limitedTo": "Limited to",
+      "calendar": "Calendar",
+      "schedule": "Hours",
+      "presence": "Presence without breaks"
+    },
+    "fields": {
+      "code": "Code",
+      "name": "Name",
+      "site_id": "Site",
+      "active": "Active",
+      "line_id": "Line",
+      "work_center_id": "Work center",
+      "equipment_code": "Equipment (optional)",
+      "valid_from": "Valid from",
+      "valid_to": "Valid until (optional)",
+      "bottleneck": "Line bottleneck",
+      "parent_id": "Belongs to",
+      "time_element": "Effect on time",
+      "point_ids": "Limit to some points",
+      "start_time": "Start",
+      "end_time": "End",
+      "calendar_id": "Working days",
+      "breaks": "Breaks"
+    }
+  },
+  "rules": {
+    "title": "Calculation rules",
+    "help": "The next deliveries will use these rules for stops and indicators. The synthetic pilot does not use them.",
+    "minor_stop_minutes": "Minor stop: up to (minutes)",
+    "late_entry_hours": "Refuse late entry after (hours)",
+    "noLimit": "No limit",
+    "line_rule": "The line is stopped when",
+    "any_bottleneck": "one bottleneck is stopped",
+    "all_bottlenecks": "all bottlenecks are stopped",
+    "include_minor_stops": "Count minor stops as stops",
+    "reason_required": "Reason required to close a stop",
+    "readOnly": "Read only: you need the right to change the downtime rules."
+  },
+  "pilotData": "Synthetic pilot"
 }

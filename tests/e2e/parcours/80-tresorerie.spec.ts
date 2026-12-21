@@ -213,3 +213,26 @@ test("annulation d'un mouvement : banque et grand livre corrigés ensemble", asy
   await obs.joindre(testInfo);
   expect(obs.inattendus(), JSON.stringify(obs.inattendus(), null, 1)).toEqual([]);
 });
+
+test("pièces antérieures au compte de trésorerie : reprises du grand livre, concordance rétablie", async ({ page }, testInfo) => {
+  const obs = surveiller(page);
+  obs.etape("concordance");
+  await page.goto("/journal/control?tab=reconciliation");
+  const onglet = page.getByRole("tab", { name: "Concordance des livres" });
+  if ((await onglet.getAttribute("aria-selected")) !== "true") await onglet.click();
+  const ligne = page.getByTestId("gl-recon-row").filter({ hasText: BANQUE });
+  await expect(ligne).toHaveCount(1);
+
+  // Rejouable : l'écart n'existe que si des règlements ont précédé la création du compte.
+  if (nombre(await ligne.locator("td").nth(3).innerText()) !== 0) {
+    obs.etape("reprise en trésorerie");
+    await page.getByTestId("treasury-gaps").getByRole("button", { name: `Reprendre en trésorerie : ${BANQUE}` }).click();
+    await page.getByRole("button", { name: "Confirmer" }).click();
+    await expect(page.locator("[data-sonner-toast]").filter({ hasText: "reprise(s) du grand livre" }).first()).toBeVisible();
+  }
+  await expect.poll(async () => nombre(await ligne.locator("td").nth(3).innerText())).toBe(0);
+  await expect(page.getByTestId("treasury-gap-row").filter({ hasText: BANQUE })).toHaveCount(0);
+
+  await obs.joindre(testInfo);
+  expect(obs.inattendus(), JSON.stringify(obs.inattendus(), null, 1)).toEqual([]);
+});

@@ -12,6 +12,8 @@ import { PageHeader } from "@/components/PageHeader";
 import { PageShell } from "@/components/PageShell";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { downtimeEventsBetween, downtimePilotRequest, type DowntimeEvent, type DowntimePilotSnapshot, type DowntimePoint } from "@/api/downtime";
+import { DowntimeMasterData } from "@/components/downtime/DowntimeMasterData";
+import { DowntimeRulesCard } from "@/components/downtime/DowntimeRulesCard";
 import { useTenantId } from "@/hooks/use-tenant";
 import { useMyAccess } from "@/hooks/use-my-access";
 import { currentShift, portionsForShift, shiftWindow, type ShiftCode } from "@/lib/downtime-shifts";
@@ -44,8 +46,9 @@ export default function DowntimeWorkspace({ view }: { view: DowntimeView }) {
   const [planned, setPlanned] = useState(false);
   const [shiftDay, setShiftDay] = useState(() => currentShift().day);
   const [shiftCode, setShiftCode] = useState<ShiftCode>(() => currentShift().code);
-  const canDeclare = access.data?.permissions.includes("downtime.declare") ?? false;
-  const canObserve = access.data?.permissions.includes("downtime.observe") ?? false;
+  const can = (permission: string) => access.data?.permissions.includes(permission) ?? false;
+  const canDeclare = can("downtime.declare");
+  const canObserve = can("downtime.observe");
   const snapshot = useQuery({
     queryKey: ["downtime-pilot", tenant.data, offset],
     enabled: Boolean(tenant.data), retry: false,
@@ -117,6 +120,9 @@ export default function DowntimeWorkspace({ view }: { view: DowntimeView }) {
   return <PageShell>
     <Breadcrumb items={view === "overview" ? [{ label: "Downtime" }] : [{ label: "Downtime", href: "/downtime" }, { label: title.replace(/^Downtime — /, "") }]} />
     <PageHeader title={title} description={description} actions={<Button variant="outline" asChild><Link to="/downtime/import">{t("importCsv")}</Link></Button>} />
+    {tenant.data && view === "master-data" && <DowntimeMasterData tenant={tenant.data} canManage={can("downtime.master")} />}
+    {tenant.data && view === "settings" && <DowntimeRulesCard tenant={tenant.data} canEdit={can("downtime.settings")} />}
+    {(view === "master-data" || view === "settings") && <h2 className="text-xl font-semibold">{t("pilotData")}</h2>}
     <p className="text-sm text-muted-foreground">{t("pilotNotice")}</p>
     {tenant.isError && <p role="alert">{tenant.error?.message}</p>}
     {snapshot.isLoading && <p role="status">{t("loading")}</p>}

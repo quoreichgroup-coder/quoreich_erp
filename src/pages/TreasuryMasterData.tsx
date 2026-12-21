@@ -18,8 +18,8 @@ import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useGLAccounts } from "@/hooks/use-gl-data";
 import { useMyAccess } from "@/hooks/use-my-access";
-import { setTreasuryAccountActive, useSaveTreasuryAccount, useSetDefaultTreasuryAccount, useTreasuryAccounts, type TreasuryAccountInput } from "@/hooks/use-treasury-accounts";
-import { KIND_HINT, KIND_LABEL, suggestTreasuryGl, validateTreasuryAccount, type TreasuryAccount, type TreasuryKind } from "@/lib/treasury-accounts";
+import { setTreasuryAccountActive, useSaveTreasuryAccount, useSetDefaultTreasuryAccount, useTreasuryAccounts, type TreasuryAccountInput, useOpeningProposal, useTreasuryPrefixes } from "@/hooks/use-treasury-accounts";
+import { KIND_LABEL, matchesPrefix, prefixHint, suggestTreasuryGl, validateTreasuryAccount, type TreasuryAccount, type TreasuryKind } from "@/lib/treasury-accounts";
 
 /*
  * Trésorerie → Données de base (V70) : comptes de trésorerie réels — banque, caisse, mobile money —,
@@ -117,14 +117,22 @@ function AccountDialog({ account, gl, onClose }: { account: TreasuryAccount | nu
     min_balance: account.min_balance ?? null, max_balance: account.max_balance ?? null, overdraft_limit: account.overdraft_limit ?? null,
   } : { name: "", bank_name: "", account_number: "", currency: base, account_type: "bank", gl_account_id: "", opening_balance: 0, opening_date: new Date().toISOString().slice(0, 10), is_active: true, min_balance: null, max_balance: null, overdraft_limit: null });
   const set = <K extends keyof TreasuryAccountInput>(k: K, v: TreasuryAccountInput[K]) => setF((p) => ({ ...p, [k]: v }));
-  const prefix = f.account_type === "cash" ? "57" : f.account_type === "mobile_money" ? "55" : "5";
-  const choices = gl.filter((g) => g.is_active && !g.is_header && g.code.startsWith(prefix) && (f.account_type !== "bank" || /^5[237]/.test(g.code)));
+  // Mêmes comptes que le contrôle de la base : ceux du référentiel de la société. Aucun choix tant qu'ils ne sont pas lus.
+  const expected = useTreasuryPrefixes();
+  const prefixes = expected.data?.[f.account_type];
+  const choices = expected.data ? gl.filter((g) => g.is_active && !g.is_header && matchesPrefix(g.code, prefixes)) : [];
   const { data: treasuryAccounts = [] } = useTreasuryAccounts();
   // Nouveau compte : premier compte comptable libre du type proposé (modifiable) ; un compte existant garde le sien.
   const suggestedGl = !account && !f.gl_account_id ? suggestTreasuryGl(choices, treasuryAccounts.map((a) => a.gl_account_id)) : "";
   const glId = f.gl_account_id || suggestedGl;
-  const error = validateTreasuryAccount({ name: f.name, account_type: f.account_type, currency: f.currency, gl_code: gl.find((g) => g.id === glId)?.code });
+  const error = validateTreasuryAccount({ name: f.name, account_type: f.account_type, currency: f.currency, gl_code: gl.find((g) => g.id === glId)?.code }, prefixes)
+    ?? (expected.isError ? `Comptes attendus illisibles : ${(expected.error as Error).message}` : null);
   const used = !!account && Number(account.balance) !== Number(account.opening_balance);
+  // Nouveau compte : l'ouverture reprend le solde du grand livre (règlements antérieurs compris) tant qu'elle n'est pas saisie.
+  const [openingTyped, setOpeningTyped] = useState(false);
+  const proposal = useOpeningProposal(glId, f.opening_date, !account && f.currency === base);
+  const proposed = !account && f.currency === base ? proposal.data : undefined;
+  const opening = openingTyped || proposed === undefined ? f.opening_balance : proposed;
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
       <DialogContent className="max-w-lg">
@@ -140,7 +148,7 @@ function AccountDialog({ account, gl, onClose }: { account: TreasuryAccount | nu
               onChange={(e) => { set("account_type", e.target.value as TreasuryKind); set("gl_account_id", ""); }}>
               {KINDS.map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}
             </select></div>
-          <div className="space-y-1.5"><Label className="text-xs" htmlFor="ta-gl">Compte comptable * ({KIND_HINT[f.account_type]})</Label>
+          <div className="space-y-1.5"><Label className="text-xs" htmlFor="ta-gl">Compte comptable *{prefixes?.length ? ` (${prefixHint(prefixes)})` : ""}</Label>
             <select id="ta-gl" className="w-full h-8 rounded-md border border-input bg-background px-2 text-xs" value={glId} disabled={used} onChange={(e) => set("gl_account_id", e.target.value)}>
               <option value="">— choisir —</option>
               {choices.map((g) => <option key={g.id} value={g.id}>{g.code} — {g.name}</option>)}
@@ -152,7 +160,10 @@ function AccountDialog({ account, gl, onClose }: { account: TreasuryAccount | nu
           <div className="space-y-1.5"><Label className="text-xs" htmlFor="ta-currency">Devise</Label>
             <Input id="ta-currency" className="h-8 text-xs w-24" maxLength={3} value={f.currency} disabled={used} onChange={(e) => set("currency", e.target.value.toUpperCase())} /></div>
           <div className="space-y-1.5"><Label className="text-xs" htmlFor="ta-opening">Solde d'ouverture</Label>
-            <Input id="ta-opening" type="number" step="0.01" className="h-8 text-xs" value={f.opening_balance} disabled={used} onChange={(e) => set("opening_balance", Number(e.target.value))} /></div>
+            <Input id="ta-opening" type="number" step="0.01" className="h-8 text-xs" value={opening} disabled={used} aria-describedby={proposed ? "ta-opening-help" : undefined}
+              onChange={(e) => { setOpeningTyped(true); set("opening_balance", Number(e.target.value)); }} />
+            {!!proposed && <p id="ta-opening-help" className="text-[11px] text-muted-foreground" data-testid="treasury-opening-proposal">
+              {opening === proposed ? "Repris du grand livre à cette date." : `Le grand livre porte ${fmt(proposed, base)} à cette date : la concordance montrera la différence.`}</p>}</div>
           <div className="space-y-1.5"><Label className="text-xs" htmlFor="ta-opening-date">Au</Label>
             <Input id="ta-opening-date" type="date" className="h-8 text-xs" value={f.opening_date ?? ""} disabled={used} onChange={(e) => set("opening_date", e.target.value || null)} /></div>
           <fieldset className="col-span-1 sm:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-3 border-t border-border pt-2">
@@ -168,7 +179,7 @@ function AccountDialog({ account, gl, onClose }: { account: TreasuryAccount | nu
         {error && <p className="text-xs text-destructive" role="alert">{error}</p>}
         <DialogFooter>
           <Button variant="outline" size="sm" onClick={onClose}>Annuler</Button>
-          <Button size="sm" disabled={!!error || save.isPending} onClick={() => save.mutate({ ...f, gl_account_id: glId, bank_name: f.bank_name.trim(), name: f.name.trim() }, { onSuccess: onClose })}>Enregistrer</Button>
+          <Button size="sm" disabled={!!error || save.isPending || proposal.isLoading} onClick={() => save.mutate({ ...f, opening_balance: opening, gl_account_id: glId, bank_name: f.bank_name.trim(), name: f.name.trim() }, { onSuccess: onClose })}>Enregistrer</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
