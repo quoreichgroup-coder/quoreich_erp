@@ -101,7 +101,7 @@ test("Trésorerie : audit en lecture seule, filtre Attribution et export", async
     return;
   }
 
-  await expect(audit.getByRole("cell", { name: "assign", exact: true })).toHaveCount(Math.min(assignments, 15));
+  await expect(audit.getByRole("cell", { name: "Attribution", exact: true })).toHaveCount(Math.min(assignments, 15));
   await expect(audit.getByRole("cell", { name: "revoke", exact: true })).toHaveCount(0);
   if (assignments > 15) {
     await audit.getByRole("button").filter({ has: page.locator("svg.lucide-chevron-right") }).click();

@@ -16,11 +16,11 @@ test("Audit Trésorerie : le CSV reprend toutes les pages de l'action filtrée",
   const { dialog } = await ouvrirAudit(page, baseURL!, "auteur");
   await dialog.getByRole("combobox").filter({ hasText: /^Toutes$/ }).click();
   await page.getByRole("option", { name: "Attribution", exact: true }).click();
-  await expect(dialog.getByRole("cell", { name: "assign", exact: true })).toHaveCount(15);
+  await expect(dialog.getByRole("cell", { name: "Attribution", exact: true })).toHaveCount(15);
   await expect(dialog.getByText("1–15 sur 17", { exact: true })).toBeVisible();
   await dialog.getByRole("button").filter({ has: page.locator("svg.lucide-chevron-right") }).click();
   await expect(dialog.getByText("16–17 sur 17", { exact: true })).toBeVisible();
-  await expect(dialog.getByRole("cell", { name: "assign", exact: true })).toHaveCount(2);
+  await expect(dialog.getByRole("cell", { name: "Attribution", exact: true })).toHaveCount(2);
 
   const [download] = await Promise.all([
     page.waitForEvent("download"), dialog.getByRole("button", { name: EXPORT_AUDIT }).click(),
