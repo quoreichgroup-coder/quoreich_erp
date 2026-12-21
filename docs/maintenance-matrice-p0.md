@@ -35,12 +35,12 @@ Java `/api/v1/maintenance/actions/maintenance`.
 | FC-03-P0-06 Besoins en pièces et ressources | matières et heures de gamme | Dialogue gamme | EamIT gammes ; P115 |
 | FC-03-P0-07 Génération des opérations | `apply_task_list` (opérations, contrôles, pièces copiés) | Ordre → « Appliquer une gamme » | EamIT gammes ; P115, P125 |
 | FC-04-P0-01 Notifications | `notify` | Transactions → Notifications | CorrIT ; P111, P125 |
-| FC-04-P0-02 Qualification des anomalies | `qualify_notification`, `reject_notification` | Notifications | CorrIT ; P111 |
+| FC-04-P0-02 Qualification des anomalies | `qualify_notification` (priorité, symptôme, cause), `reject_notification` | Notifications → « Qualifier » | CorrIT ; P111 ; écrans 390 / 1440 |
 | FC-04-P0-03 Ordres de maintenance | `create_order`, `save_order` (OTM-AAAA-nnnn) | Transactions → Ordres | CorrIT ; P111 |
 | FC-04-P0-04 Création assistée des OT | `create_order` depuis la notification (titre, priorité, équipement hérités) | Bouton « Créer l'ordre » | CorrIT ; P111 |
 | FC-04-P0-05 Approbation et libération | `release_order` (séparation des tâches paramétrable) | Ordre → Libérer | CorrIT ; P111 |
-| FC-04-P0-06 Confirmations partielles et finales | `confirm`, `reverse_confirmation` | Ordre → Temps | CorrIT ; P111 |
-| FC-04-P0-07 Clôture technique | `close_technical` | Ordre | CorrIT ; P111 |
+| FC-04-P0-06 Confirmations partielles et finales | `confirm` par opération (0 h admis pour terminer, avec note), `reverse_confirmation` | Ordre → Temps | CorrIT ; AuditIT `clotureParOperation` ; P111 |
+| FC-04-P0-07 Clôture technique | `close_technical` : chaque opération terminée, contrôles répondus (V435) | Ordre | CorrIT ; AuditIT `clotureParOperation` ; P111 |
 | FC-04-P0-08 Clôture financière | `financial_close` (écriture de main-d'œuvre) | Ordre, Indicateurs | EamIT coûts ; P111, P121 |
 | FC-04-P0-09 Actions groupées | `useBulkRun` sur les actions unitaires | Listes (cases à cocher) | P123 |
 | FC-05-P0-01 Plans calendaires | `save_plan` (cycle calendaire) | Transactions → Préventif | EamIT préventif ; P113 |

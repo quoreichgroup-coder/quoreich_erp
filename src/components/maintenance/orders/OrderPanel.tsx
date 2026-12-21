@@ -16,7 +16,7 @@ import { DocumentPrintButtons } from "@/components/DocumentDetail";
 import { workOrderDocument } from "@/lib/maintenance-audit";
 import { useMaintenanceOrder } from "@/hooks/use-maintenance";
 import {
-  CONDITION_LABEL, ORDER_STATUS_LABEL, PRIORITY_LABEL, eventLabel, pendingChecks, remainingHours, returnable,
+  CONDITION_LABEL, ORDER_STATUS_LABEL, PRIORITY_LABEL, closingBlock, eventLabel, operationIsFinal, pendingChecks, plannedBreakdown, remainingHours, returnable,
   type MaintenanceOrder, type MaintenanceSetup, type MaintenanceWriteAction,
   personName,
 } from "@/lib/maintenance";
@@ -103,7 +103,8 @@ export function OrderPanel({ tenantId, setup, id, onClose }: { tenantId: string;
       </div>}
       {bar.blocked.release && <p id="eam-blocked-release" className="text-xs text-muted-foreground">
         {tr("maintenance:transactions.vous_avez_cree_cet_ordre_la_liberation_revient")}</p>}
-      {bar.blocked.close && <p id="eam-blocked-close" className="text-xs text-muted-foreground">{tr("maintenance:ui.blocked_final")}</p>}
+      {bar.blocked.close && <p id="eam-blocked-close" className="text-xs text-muted-foreground">{closingBlock(o)?.length
+        ? tr("maintenance:ui.blocked_operations", { list: closingBlock(o)!.map((op) => op.seq).join(", ") }) : tr("maintenance:ui.blocked_final")}</p>}
       {pendingChecks(o.operations) > 0 && <p className="text-xs text-muted-foreground">
         {pendingChecks(o.operations)} {tr("maintenance:transactions.controle_s_a_saisir_avant_la_confirmation")}</p>}
       {o.status === "technically_closed" && <p className="text-sm">{tr("maintenance:transactions.cloture")} {o.closing_notes} ·
@@ -116,13 +117,13 @@ export function OrderPanel({ tenantId, setup, id, onClose }: { tenantId: string;
       </Section>
     </CardContent>
 
-    {dialog === "add" && <AddLinesDialog setup={setup} busy={busy} onClose={close}
+    {dialog === "add" && <AddLinesDialog tenantId={tenantId} setup={setup} busy={busy} onClose={close}
       onSubmit={(data) => submit("add_order_lines", data, tr("maintenance:audit.add_lines_done"))} />}
     {dialog === "analytics" && <OrderAnalyticsDialog current={{ code: o.extra?.analytic_code ?? null, name: o.extra?.analytic_name ?? null }} busy={busy} onClose={close}
       onSubmit={(data) => submit("set_order_analytics", data, tr("maintenance:messages.section_analytique_enregistree"))} />}
     {dialog === "services" && <ServicesDialog services={o.extra?.services ?? []} busy={busy} onClose={close}
       onSubmit={(data) => submit("save_services", data, tr("maintenance:messages.prestations_enregistrees"))} />}
-    {dialog === "edit" && <PrepareDialog setup={setup} order={o} busy={busy} onClose={close}
+    {dialog === "edit" && <PrepareDialog tenantId={tenantId} setup={setup} order={o} busy={busy} onClose={close}
       onSubmit={(data) => submit("save_order", data, tr("maintenance:messages.ordre_prepare"))} />}
     {(dialog === "issue" || dialog === "return") && <PartsDialog order={o} mode={dialog} busy={busy} onClose={close}
       onSubmit={(data) => submit(dialog === "issue" ? "issue_parts" : "return_parts", data,
@@ -146,6 +147,7 @@ export function OrderPanel({ tenantId, setup, id, onClose }: { tenantId: string;
 function OrderLines({ o }: { o: MaintenanceOrder }) {
   const sum = (values: (number | string)[]) => values.reduce<number>((total, v) => total + Number(v), 0);
   const left = (planned: number, actual: number) => Math.max(0, Number(planned) - Number(actual));
+  const hours = plannedBreakdown(o.operations);
   const services = o.extra?.services ?? [];
   const costs = o.extra?.costs;
   const shortages = (o.extra?.availability ?? []).filter((a) => Number(a.shortage) > 0);
@@ -156,6 +158,8 @@ function OrderLines({ o }: { o: MaintenanceOrder }) {
         columns={[{ label: tr("maintenance:ui.operation"), primary: true }, col.planned, col.actual, { label: tr("maintenance:ui.remaining"), numeric: true }]}
         rows={o.operations.map((op) => ({ key: op.id, cells: [<>
           {op.seq}. {op.description}{op.added_after_release ? ` (${tr("maintenance:audit.added_after_release")})` : ""}
+          {o.status === "in_progress" && operationIsFinal(op.id, o.confirmations) && <span className="ml-2 text-xs font-medium text-success">{tr("maintenance:ui.operation_done")}</span>}
+          {op.instructions && <p className="whitespace-pre-line text-xs font-normal text-muted-foreground">{op.instructions}</p>}
           {op.work_center_code && <div className="text-xs font-normal text-muted-foreground">{tr("maintenance:ui.center")} {op.work_center_code}</div>}
           {(op.checks ?? []).length > 0 && <ul className="mt-1 text-xs font-normal" data-testid="eam-order-checks">{op.checks!.map((k) => <li key={k.id}>
             {k.label} : {k.result === "pass" ? tr("maintenance:tpl.pass_lower") : k.result === "fail" ? tr("maintenance:tpl.fail_notes", { notes: k.notes ?? "" }) : tr("maintenance:transactions.a_saisir")}
@@ -163,6 +167,9 @@ function OrderLines({ o }: { o: MaintenanceOrder }) {
         </>, formatHours(op.planned_hours), formatHours(op.actual_hours), formatHours(remainingHours(o, op))] }))}
         total={[tr("maintenance:ui.total"), formatHours(sum(o.operations.map((op) => op.planned_hours))), formatHours(sum(o.operations.map((op) => op.actual_hours))),
           formatHours(sum(o.operations.map((op) => remainingHours(o, op))))]} />
+      {o.operations.length > 0 && <p className="mt-1 text-xs text-muted-foreground" data-testid="eam-order-hours">
+        {tr("maintenance:ui.hours_breakdown", { initial: formatHours(hours.initial), added: formatHours(hours.added), revised: formatHours(hours.revised),
+          variance: `${hours.variance > 0 ? "+" : ""}${formatHours(hours.variance)}` })}</p>}
     </Section>
     <Section title={tr("maintenance:transactions.pieces")}>
       <LinesTable label={tr("maintenance:transactions.pieces")} testId="eam-order-parts" empty={tr("maintenance:transactions.aucune_piece_prevue")}

@@ -8,7 +8,7 @@ const ALL = Object.fromEntries(["plan", "release", "execute", "close", "financia
 const op = (checks: unknown[] = []) => ({ id: "op1", seq: 10, description: "Graisser", planned_hours: 2, actual_hours: 0, checks });
 const order = (o: Record<string, unknown>) => ({ status: "draft", created_by: "auteur", operations: [op()], materials: [], confirmations: [], ...o }) as unknown as MaintenanceOrder;
 const bar = (o: Record<string, unknown>, me = "autre", rights: Record<string, boolean> = ALL, second = true) => orderCommandBar(order(o), me, rights, second);
-const final = { id: "c1", is_final: true, reversal_of: null };
+const final = { id: "c1", operation_id: "op1", is_final: true, reversal_of: null };
 
 describe("commandes d'un ordre", () => {
   it("brouillon : préparer tant qu'il est vide, libérer ensuite", () => {

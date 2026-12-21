@@ -115,7 +115,13 @@ class MaintenanceCorrectiveIT {
     assertThat(confirmed.path("confirmations").get(0).path("hours").decimalValue()).isEqualByComparingTo("1.5");
     assertThat(confirmed.path("operations").get(1).path("actual_hours").decimalValue()).isEqualByComparingTo("1.5");
 
-    JsonNode closed = rpc(planner, "close_technical", versioned(confirmed).put("closing_notes", "Joint remplacé, essai OK")
+    // V435 : la première opération n'est pas terminée ; une seule confirmation finale ne suffit plus.
+    assertRefusal("QG050", () -> rpc(planner, "close_technical", versioned(confirmed).put("closing_notes", "Fini")
+        .put("equipment_condition", "serviceable")));
+    JsonNode finished = rpc(planner, "confirm", versioned(confirmed).put("hours", 0).put("final", true).put("notes", "Fait avec le remontage")
+        .put("operation_id", confirmed.path("operations").get(0).path("id").asString())).path("order");
+
+    JsonNode closed = rpc(planner, "close_technical", versioned(finished).put("closing_notes", "Joint remplacé, essai OK")
         .put("equipment_condition", "serviceable")).path("order");
     assertThat(closed.path("status").asString()).isEqualTo("technically_closed");
     assertRefusal("QG050", () -> rpc(planner, "confirm", versioned(closed).put("hours", 1)));

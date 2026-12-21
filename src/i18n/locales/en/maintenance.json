@@ -1048,7 +1048,9 @@
     "import_criticality": "Row {{line}}: unknown criticality « {{value}} » (Faible, Moyenne or Élevée)",
     "import_mobile": "Row {{line}}: « Mobile » expects Oui or Non, not « {{value}} »",
     "import_missing": "Row {{line}}: {{fields}} missing",
-    "list_truncated": "{{shown}} shown out of {{total}}: refine the search."
+    "list_truncated": "{{shown}} shown out of {{total}}: refine the search.",
+    "operation_center_n": "Work centre {{n}}",
+    "operation_instructions_n": "Instructions {{n}}"
   },
   "audit": {
     "print_title": "Maintenance work order",
@@ -1192,6 +1194,11 @@
     "identity": "Status",
     "open_group_orders": "All open orders",
     "todo_orders": "To carry out (draft or released)",
-    "todo_notifications": "To process (new or qualified)"
+    "todo_notifications": "To process (new or qualified)",
+    "blocked_operations": "Technical closing is possible after the final confirmation of every operation. Remaining: {{list}}.",
+    "operation_done": "done",
+    "operation_already_done": "Operation already done: you can add missed time, but not finish it a second time.",
+    "final_without_hours": "No additional time: write the reason in the note.",
+    "hours_breakdown": "Originally planned {{initial}} · added {{added}} · revised {{revised}} · actual variance {{variance}}"
   }
 }

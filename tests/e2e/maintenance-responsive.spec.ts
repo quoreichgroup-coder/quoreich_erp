@@ -211,7 +211,7 @@ for (const width of [390, 1440]) test(`ordre à ${width}px : une action principa
   await expect(barre.getByRole("button")).toHaveText(width < 768 ? ["Saisir les contrôles", "Plus d'actions"]
     : ["Saisir les contrôles", "Saisir du temps", "Sortir des pièces", "Plus d'actions"]);
   await dansLEcran(page, barre.getByRole("button", { name: "Saisir les contrôles" }), "action principale");
-  await expect(page.getByText("Clôture technique possible après une confirmation finale du temps.")).toBeVisible();
+  await expect(page.getByText("Clôture technique possible après la confirmation finale de chaque opération. Restent : 10, 20, 30, 40.")).toBeVisible();
   const menu = barre.getByRole("button", { name: "Plus d'actions" });
   await menu.click();
   await expect(page.getByRole("menuitem", { name: "Clôture technique" })).toBeDisabled();
@@ -314,4 +314,49 @@ test("fiche équipement : emplacement affecté sans installation datée, repris 
   await expect(page.getByText(/affecté à .+, sans date d'installation enregistrée/)).toBeVisible();
   await page.getByTestId("eam-equipment-sheet").getByRole("button", { name: "Installer", exact: true }).click();
   await expect(page.getByLabel("Emplacement fonctionnel *")).not.toHaveValue("");
+});
+
+/** Dernière écriture envoyée à la fonction `maintenance` pour cette action. */
+function ecriture(page: Page, action: string) {
+  return page.waitForRequest((r) => r.url().includes("/rpc/maintenance") && r.postDataJSON()?._action === action).then((r) => r.postDataJSON()._data);
+}
+
+for (const width of [390, 1440]) test(`lot A à ${width}px : préparer avec poste et consignes, qualifier un avis, terminer sans temps`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 844 });
+  await seedMaintenance(page);
+  await page.goto(`${T}orders&order=o0`);
+  const barre = page.getByTestId("eam-order-actions");
+  await barre.getByRole("button", { name: "Plus d'actions" }).or(barre.getByRole("button", { name: "Préparer" })).last().waitFor();
+  if (await barre.getByRole("button", { name: "Préparer" }).isVisible()) await barre.getByRole("button", { name: "Préparer" }).click();
+  else { await barre.getByRole("button", { name: "Plus d'actions" }).click(); await page.getByRole("menuitem", { name: "Préparer" }).click(); }
+  let d = page.getByRole("dialog");
+  await d.getByLabel("Poste de travail 1").selectOption({ label: "MEC — Mécanique" });
+  await d.getByLabel("Consignes 1").fill("Consigner la pompe");
+  await sansDebordement(page, "préparation d'un ordre");
+  let envoi = ecriture(page, "save_order");
+  await d.getByRole("button", { name: "Enregistrer" }).click();
+  expect((await envoi).operations[0]).toMatchObject({ id: "op1", work_center_id: "MEC", instructions: "Consigner la pompe" });
+
+  await page.goto(`${T}orders&order=o2`);
+  await page.getByTestId("eam-order-actions").getByRole("button", { name: "Plus d'actions" }).waitFor();
+  if (width < 768) { await page.getByRole("button", { name: "Plus d'actions" }).click(); await page.getByRole("menuitem", { name: "Saisir du temps" }).click(); }
+  else await page.getByTestId("eam-order-actions").getByRole("button", { name: "Saisir du temps" }).click();
+  d = page.getByRole("dialog");
+  await d.getByLabel("Opération").selectOption("op2");
+  const enregistrer = d.getByRole("button", { name: "Enregistrer" });
+  await expect(enregistrer).toBeDisabled();
+  await d.getByRole("switch", { name: /Travaux terminés/ }).click();
+  await expect(enregistrer).toBeDisabled();
+  await d.getByLabel("Notes").fill("Déjà fait avec la dépose");
+  envoi = ecriture(page, "confirm");
+  await enregistrer.click();
+  expect(await envoi).toMatchObject({ operation_id: "op2", hours: 0, final: true, notes: "Déjà fait avec la dépose" });
+
+  await page.goto(`${T}notifications`);
+  await page.getByRole("button", { name: "Qualifier" }).first().click();
+  d = page.getByRole("dialog");
+  await d.getByLabel("Priorité").selectOption("urgent");
+  envoi = ecriture(page, "qualify_notification");
+  await d.getByRole("button", { name: "Enregistrer" }).click();
+  expect(await envoi).toMatchObject({ priority: "urgent" });
 });

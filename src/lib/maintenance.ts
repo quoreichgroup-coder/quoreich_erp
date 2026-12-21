@@ -140,7 +140,7 @@ export const REFERENCE_KIND_LABEL: Record<ReferenceKind, string> = lazyValue(() 
 export const CRITICALITY_LABEL = lazyValue(() => ({ low: tr("maintenance:labels.criticality.low"), medium: tr("maintenance:labels.criticality.medium"), high: tr("maintenance:labels.criticality.high") } as const));
 
 /** Ce que l'écran propose pour un ordre ; la base refuse de toute façon ce qui n'est pas permis. */
-export function orderActions(order: Pick<MaintenanceOrder, "status" | "created_by" | "confirmations">, me: string | undefined,
+export function orderActions(order: Pick<MaintenanceOrder, "status" | "created_by" | "confirmations" | "operations">, me: string | undefined,
   permissions: Record<string, boolean>, secondPerson: boolean) {
   const can = (code: string) => permissions[`maintenance.${code}`] === true;
   const open = order.status === "released" || order.status === "in_progress";
@@ -151,7 +151,7 @@ export function orderActions(order: Pick<MaintenanceOrder, "status" | "created_b
     issue: open && can("execute"),
     returnParts: order.status === "in_progress" && can("execute"),
     confirm: open && can("execute"),
-    close: order.status === "in_progress" && can("close") && hasLiveFinalConfirmation(order.confirmations),
+    close: order.status === "in_progress" && can("close") && closingBlock(order) === null,
     cancel: (order.status === "draft" || order.status === "released") && can("plan"),
   };
 }
@@ -162,7 +162,7 @@ export function orderActions(order: Pick<MaintenanceOrder, "status" | "created_b
  */
 export function bulkOrderTargets(orders: Pick<MaintenanceOrderSummary, "id" | "status" | "created_by">[], me: string | undefined,
   permissions: Record<string, boolean>, secondPerson: boolean) {
-  const actions = orders.map((o) => ({ id: o.id, a: orderActions({ ...o, confirmations: [] }, me, permissions, secondPerson) }));
+  const actions = orders.map((o) => ({ id: o.id, a: orderActions({ ...o, confirmations: [], operations: [] }, me, permissions, secondPerson) }));
   return { release: actions.filter((x) => x.a.release).map((x) => x.id), cancel: actions.filter((x) => x.a.cancel).map((x) => x.id) };
 }
 
@@ -175,6 +175,25 @@ export function hasLiveFinalConfirmation(confirmations: MaintenanceConfirmation[
 /** Opération terminée : une confirmation finale la vise et n'a pas été contre-passée (sans opération, elle vise tout l'ordre). */
 export function operationIsFinal(operationId: string, confirmations: MaintenanceConfirmation[]): boolean {
   return hasLiveFinalConfirmation(confirmations.filter((c) => c.operation_id === operationId || c.operation_id === null));
+}
+
+/** Opérations encore sans confirmation finale valable, dans l'ordre de l'ordre de travail. */
+export function unfinishedOperations(order: Pick<MaintenanceOrder, "operations" | "confirmations">): MaintenanceOperation[] {
+  return order.operations.filter((op) => !operationIsFinal(op.id, order.confirmations));
+}
+
+/** Ce qui empêche la clôture technique : toutes les opérations doivent être terminées (la base le vérifie aussi, V435). */
+export function closingBlock(order: Pick<MaintenanceOrder, "operations" | "confirmations">): MaintenanceOperation[] | null {
+  const left = unfinishedOperations(order);
+  return left.length > 0 || !hasLiveFinalConfirmation(order.confirmations) ? left : null;
+}
+
+/** Heures prévues : à l'origine, ajoutées après libération, révisées (somme), et écart du réel sur le révisé. */
+export function plannedBreakdown(operations: Pick<MaintenanceOperation, "planned_hours" | "actual_hours" | "added_after_release">[]) {
+  const sum = (ops: typeof operations, k: "planned_hours" | "actual_hours") => ops.reduce((t, o) => t + Number(o[k]), 0);
+  const added = sum(operations.filter((o) => o.added_after_release), "planned_hours");
+  const revised = sum(operations, "planned_hours");
+  return { initial: revised - added, added, revised, variance: sum(operations, "actual_hours") - revised };
 }
 
 /** Reste à faire : nul dès que l'opération est terminée ou l'ordre clos, même si le réel est sous le prévu. */

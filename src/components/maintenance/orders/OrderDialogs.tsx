@@ -8,14 +8,30 @@ import { Textarea } from "@/components/ui/textarea";
 import { FieldSelect, formatDate, formatHours } from "@/components/maintenance/MaintenanceCommon";
 import { confirmOperationChoice } from "@/lib/maintenance-audit";
 import {
-  CONDITION_LABEL, parsePositive, returnable, reversibleConfirmations, type EquipmentCondition, type MaintenanceOrder,
+  CONDITION_LABEL, operationIsFinal, parsePositive, returnable, reversibleConfirmations, type EquipmentCondition, type MaintenanceEngineering, type MaintenanceOrder,
   type MaintenancePriority, type MaintenanceSetup,
 } from "@/lib/maintenance";
+import { useMaintenanceRead } from "@/hooks/use-maintenance";
 import { tr } from "@/i18n";
 import { PRIORITIES } from "@/components/maintenance/common/lists";
 
-export function PrepareDialog({ setup, order, busy, onClose, onSubmit }: {
-  setup: MaintenanceSetup; order: MaintenanceOrder; busy: boolean; onClose: () => void; onSubmit: (data: Record<string, unknown>) => void;
+/** Poste de travail et consignes d'une opération : saisis à la préparation, lus par l'exécutant sur l'ordre. */
+function OperationDetails({ tenantId, id, n, center, instructions, onCenter, onInstructions }: {
+  tenantId: string; id: string; n: number; center: string; instructions: string; onCenter: (v: string) => void; onInstructions: (v: string) => void;
+}) {
+  const engineering = useMaintenanceRead<MaintenanceEngineering>(tenantId, "read_engineering");
+  // Un poste désactivé depuis reste montré sur l'opération qui le porte déjà.
+  const centers = (engineering.data?.work_centers ?? []).filter((c) => c.active || c.id === center);
+  return <div className="grid gap-2 sm:grid-cols-2">
+    <FieldSelect id={`${id}-center`} label={tr("maintenance:tpl.operation_center_n", { n })} value={center} onChange={onCenter} placeholder="—"
+      options={centers.map((c) => ({ value: c.id, label: `${c.code} — ${c.name}` }))} />
+    <div className="space-y-1"><Label htmlFor={`${id}-instructions`}>{tr("maintenance:tpl.operation_instructions_n", { n })}</Label>
+      <Textarea id={`${id}-instructions`} rows={2} value={instructions} maxLength={4000} onChange={(e) => onInstructions(e.target.value)} /></div>
+  </div>;
+}
+
+export function PrepareDialog({ tenantId, setup, order, busy, onClose, onSubmit }: {
+  tenantId: string; setup: MaintenanceSetup; order: MaintenanceOrder; busy: boolean; onClose: () => void; onSubmit: (data: Record<string, unknown>) => void;
 }) {
   const [title, setTitle] = useState(order.title);
   const [priority, setPriority] = useState<MaintenancePriority>(order.priority);
@@ -41,12 +57,16 @@ export function PrepareDialog({ setup, order, busy, onClose, onSubmit }: {
             <Input id="eam-order-start" type="date" value={plannedStart} onChange={(e) => setPlannedStart(e.target.value)} /></div>
         </div>
         <h3 className="text-sm font-semibold">{tr("maintenance:transactions.operations")}</h3>
-        {operations.map((op, i) => <div key={i} className="grid gap-2 sm:grid-cols-[1fr_7rem_auto]">
+        {operations.map((op, i) => <div key={i} className="space-y-2 border-b pb-3"><div className="grid gap-2 sm:grid-cols-[1fr_7rem_auto]">
           <Input aria-label={tr("maintenance:tpl.operation_n", { n: i + 1 })} value={op.description} maxLength={500}
             onChange={(e) => setOperations(operations.map((x, j) => (j === i ? { ...x, description: e.target.value } : x)))} />
           <Input aria-label={tr("maintenance:tpl.planned_hours_n", { n: i + 1 })} inputMode="decimal" value={op.hours}
             onChange={(e) => setOperations(operations.map((x, j) => (j === i ? { ...x, hours: e.target.value } : x)))} />
           <Button variant="ghost" size="sm" onClick={() => setOperations(operations.filter((_, j) => j !== i))}>{tr("maintenance:transactions.retirer")}</Button>
+        </div>
+          <OperationDetails tenantId={tenantId} id={`eam-op-${i}`} n={i + 1} center={op.work_center_id ?? ""} instructions={op.instructions ?? ""}
+            onCenter={(v) => setOperations(operations.map((x, j) => (j === i ? { ...x, work_center_id: v || null } : x)))}
+            onInstructions={(v) => setOperations(operations.map((x, j) => (j === i ? { ...x, instructions: v } : x)))} />
         </div>)}
         <Button variant="outline" size="sm" onClick={() => setOperations([...operations, { description: "", hours: "", checks: 0 }])}>{tr("maintenance:transactions.ajouter_une_operation")}</Button>
         {operations.some((op) => op.checks > 0) && <p className="text-xs text-muted-foreground">
@@ -71,7 +91,7 @@ export function PrepareDialog({ setup, order, busy, onClose, onSubmit }: {
         <Button disabled={busy || !title.trim() || !opsValid || !matsValid} onClick={() => onSubmit({
           title, priority, planned_start: plannedStart || null,
           operations: operations.map((op) => ({ ...(op.id ? { id: op.id } : {}), description: op.description,
-            planned_hours: parsePositive(op.hours) ?? 0, instructions: op.instructions ?? null, work_center_id: op.work_center_id ?? null })),
+            planned_hours: parsePositive(op.hours) ?? 0, instructions: op.instructions?.trim() || null, work_center_id: op.work_center_id ?? null })),
           materials: materials.map((m) => ({ item_id: m.item, warehouse_id: m.warehouse, planned_quantity: parsePositive(m.quantity) })),
         })}>{tr("maintenance:transactions.enregistrer")}</Button>
       </DialogFooter>
@@ -115,14 +135,19 @@ export function ConfirmDialog({ order, busy, onClose, onSubmit }: {
   const [workDate, setWorkDate] = useState("");
   const [final, setFinal] = useState(false);
   const [notes, setNotes] = useState("");
-  const parsed = parsePositive(hours);
+  // Opération déjà terminée : un temps oublié reste saisissable, une deuxième confirmation finale non.
+  const done = operation !== "" && operationIsFinal(operation, order.confirmations);
+  const isFinal = final && !done;
+  // Terminer sans temps supplémentaire : zéro heure, avec la raison en note.
+  const noHours = isFinal && ["", "0"].includes(hours.trim());
+  const parsed = noHours ? 0 : parsePositive(hours);
   return <Dialog open onOpenChange={(open) => !open && onClose()}>
     <DialogContent>
       <DialogHeader><DialogTitle>{tr("maintenance:transactions.saisir_du_temps_reel")}</DialogTitle></DialogHeader>
       <div className="space-y-3">
         <FieldSelect id="eam-confirm-op" label={tr("maintenance:transactions.operation")} value={operation} onChange={setOperation}
           placeholder={choice.required ? tr("maintenance:audit.choose_operation") : tr("maintenance:transactions.ordre_entier")}
-          options={order.operations.map((op) => ({ value: op.id, label: `${op.seq}. ${op.description}` }))} />
+          options={order.operations.map((op) => ({ value: op.id, label: `${op.seq}. ${op.description}${operationIsFinal(op.id, order.confirmations) ? ` (${tr("maintenance:ui.operation_done")})` : ""}` }))} />
         {choice.required && !operation && <p className="text-xs text-muted-foreground">{tr("maintenance:audit.operation_required")}</p>}
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1"><Label htmlFor="eam-confirm-hours">{tr("maintenance:transactions.duree_reelle_heures")}</Label>
@@ -134,14 +159,16 @@ export function ConfirmDialog({ order, busy, onClose, onSubmit }: {
           <Input id="eam-confirm-tech" value={technician} maxLength={200} placeholder={tr("maintenance:transactions.vous_par_defaut")} onChange={(e) => setTechnician(e.target.value)} /></div>
         <div className="space-y-1"><Label htmlFor="eam-confirm-notes">{tr("maintenance:transactions.notes")}</Label>
           <Textarea id="eam-confirm-notes" value={notes} maxLength={2000} onChange={(e) => setNotes(e.target.value)} /></div>
-        <div className="flex items-center gap-2"><Switch id="eam-confirm-final" checked={final} onCheckedChange={setFinal} />
+        <div className="flex items-center gap-2"><Switch id="eam-confirm-final" checked={isFinal} disabled={done} onCheckedChange={setFinal} />
           <Label htmlFor="eam-confirm-final">{tr("maintenance:transactions.travaux_termines_confirmation_finale")}</Label></div>
+        {done && <p className="text-xs text-muted-foreground">{tr("maintenance:ui.operation_already_done")}</p>}
+        {noHours && <p className="text-xs text-muted-foreground">{tr("maintenance:ui.final_without_hours")}</p>}
       </div>
       <DialogFooter>
         <Button variant="outline" onClick={onClose}>{tr("maintenance:transactions.annuler")}</Button>
-        <Button disabled={busy || parsed === null || parsed > 24 || (choice.required && !operation)} onClick={() => onSubmit({
+        <Button disabled={busy || parsed === null || parsed > 24 || (noHours && !notes.trim()) || (choice.required && !operation)} onClick={() => onSubmit({
           operation_id: operation || null, hours: parsed, technician_name: technician || null, work_date: workDate || null,
-          final, notes: notes || null,
+          final: isFinal, notes: notes || null,
         })}>{tr("maintenance:transactions.enregistrer")}</Button>
       </DialogFooter>
     </DialogContent>
@@ -256,12 +283,14 @@ export function DirectOrderDialog({ setup, busy, onClose, onSubmit }: {
  * Audit M-01 : opération ou pièce découverte en cours d'intervention, ajoutée à un ordre libéré avec son motif.
  * Le prévu d'origine reste la référence : l'ajout apparaît en écart, et la pièce ajoutée entre dans la réservation.
  */
-export function AddLinesDialog({ setup, busy, onClose, onSubmit }: {
-  setup: MaintenanceSetup; busy: boolean; onClose: () => void; onSubmit: (data: Record<string, unknown>) => void;
+export function AddLinesDialog({ tenantId, setup, busy, onClose, onSubmit }: {
+  tenantId: string; setup: MaintenanceSetup; busy: boolean; onClose: () => void; onSubmit: (data: Record<string, unknown>) => void;
 }) {
   const [reason, setReason] = useState("");
   const [operation, setOperation] = useState("");
   const [hours, setHours] = useState("");
+  const [center, setCenter] = useState("");
+  const [instructions, setInstructions] = useState("");
   const [item, setItem] = useState("");
   const [warehouse, setWarehouse] = useState(setup.warehouses[0]?.id ?? "");
   const [quantity, setQuantity] = useState("");
@@ -284,6 +313,7 @@ export function AddLinesDialog({ setup, busy, onClose, onSubmit }: {
           <div className="space-y-1"><Label htmlFor="eam-add-hours">{tr("maintenance:audit.operation_hours")}</Label>
             <Input id="eam-add-hours" inputMode="decimal" value={hours} onChange={(e) => setHours(e.target.value)} /></div>
         </div>
+        {hasOperation && <OperationDetails tenantId={tenantId} id="eam-add" n={1} center={center} instructions={instructions} onCenter={setCenter} onInstructions={setInstructions} />}
         <div className="grid gap-3 sm:grid-cols-3">
           <FieldSelect id="eam-add-item" label={tr("maintenance:audit.part_item")} value={item} onChange={setItem} placeholder="—"
             options={setup.items.map((i) => ({ value: i.id, label: `${i.code} — ${i.name}` }))} />
@@ -297,7 +327,8 @@ export function AddLinesDialog({ setup, busy, onClose, onSubmit }: {
         <Button variant="outline" onClick={onClose}>{tr("maintenance:transactions.annuler")}</Button>
         <Button disabled={busy || !valid} onClick={() => onSubmit({
           reason: reason.trim(),
-          operations: hasOperation ? [{ description: operation.trim(), planned_hours: parsedHours ?? 0 }] : [],
+          operations: hasOperation ? [{ description: operation.trim(), planned_hours: parsedHours ?? 0,
+            work_center_id: center || null, instructions: instructions.trim() || null }] : [],
           materials: hasPart ? [{ item_id: item, warehouse_id: warehouse, planned_quantity: parsedQty }] : [],
         })}>{tr("maintenance:transactions.enregistrer")}</Button>
       </DialogFooter>

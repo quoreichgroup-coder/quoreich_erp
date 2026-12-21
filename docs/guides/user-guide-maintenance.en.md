@@ -37,7 +37,7 @@ Rights are granted in **Settings → Roles and authorizations**. By default only
 | `maintenance.plan` | Prepare work orders | Qualify notifications, create and prepare orders, schedule, request purchases. |
 | `maintenance.release` | Release work orders | Make an order executable. |
 | `maintenance.execute` | Execute orders (parts and time) | Issue and return parts, record and reverse time, enter completion checks. |
-| `maintenance.close` | Technical completion | Technical completion after the final confirmation. |
+| `maintenance.close` | Technical completion | Technical completion after the final confirmation of every operation. |
 | `maintenance.financial_close` | Financial closure | Freeze costs and post labour. |
 | `maintenance.master_data` | Manage locations and technical objects | Locations, equipment description, sheet (commission, install, dismantle, decommission), import. |
 | `maintenance.engineering` | Manage task lists, bills of materials, classes, work centers | Task lists, classes and characteristics, work centers, calendars, services. |
@@ -108,7 +108,9 @@ Tab **Work orders**. Statuses: Draft → Released → In progress → Technicall
    - **Record time** per operation or for the whole order; **reverse** a wrong time;
    - **Completion checks**: pass, or fail with a finding;
    - **Attachments** to the order (photo, report);
-   - **Work finished**: final confirmation.
+   - **Work finished**: final confirmation **of the chosen operation**. Each operation is finished on its own; the others stay open.
+   - Operation finished with no extra time: leave the duration empty or 0 and write the reason in the note.
+   - Only that operation's checks are required; technical completion verifies those of the whole order.
 5. **Technical completion** (`maintenance.close`): report, cause, equipment condition (serviceable, degraded, unserviceable). It changes neither the equipment's custody nor the accounts.
 6. **Financial closure** (`maintenance.financial_close`): freezes planned and actual costs. When the setting is on, it posts labour on the two chosen accounts.
 
@@ -150,6 +152,6 @@ Tab **Planning**:
 | « Donnée modifiée entre-temps par un autre utilisateur » | Someone saved the same data before you. | Reload, then try again. |
 | Account refused | Inactive or header account. | Choose an active postable account. |
 | Release refused | You are the order's author. | Have someone else release it. |
-| Technical completion refused | Final confirmation or checks missing. | Finish the work and enter the checks. |
+| Technical completion refused | At least one operation without a final confirmation, or checks missing. The message names the remaining operations. | Finish every operation and enter the checks. |
 
 Refusals from the database are not translated yet: they appear in French in both languages.
