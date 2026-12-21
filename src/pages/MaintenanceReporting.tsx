@@ -4,7 +4,7 @@ import { ExportButtons } from "@/components/ExportButtons";
 import { MaintenanceIndicators } from "@/components/maintenance/MaintenanceIndicators";
 import { ListTruncated, MaintenancePage, formatHours, formatMoney } from "@/components/maintenance/MaintenanceCommon";
 import { useMaintenanceOrders } from "@/hooks/use-maintenance";
-import { ORDER_STATUS_LABEL, PRIORITY_LABEL } from "@/lib/maintenance";
+import { ORDER_STATUS_LABEL, personName, PRIORITY_LABEL } from "@/lib/maintenance";
 
 import { tr } from "@/i18n";
 import { useTranslation } from "react-i18next";
@@ -27,7 +27,7 @@ function Report({ tenantId, canExport }: { tenantId: string; canExport: boolean 
   const rows = (orders.data?.rows ?? []).map((o) => ({
     numero: o.number, objet: o.title, equipement: `${o.equipment_code} — ${o.equipment_name}`, statut: ORDER_STATUS_LABEL[o.status],
     priorite: PRIORITY_LABEL[o.priority], heures_prevues: Number(o.planned_hours), heures_reelles: Number(o.actual_hours),
-    pieces_xof: Number(o.parts_value), cree_par: o.created_by_name,
+    pieces_xof: Number(o.parts_value), cree_par: personName(o.created_by_name),
   }));
   return <Card>
     <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">

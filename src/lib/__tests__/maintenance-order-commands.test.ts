@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { orderCommandBar } from "@/lib/maintenance-order-commands";
-import type { MaintenanceOrder } from "@/lib/maintenance";
+import { personName, type MaintenanceOrder } from "@/lib/maintenance";
 import fr from "@/i18n/locales/fr/maintenance.json";
 
 const ALL = Object.fromEntries(["plan", "release", "execute", "close", "financial_close"].map((p) => [`maintenance.${p}`, true]));
@@ -51,9 +51,15 @@ it("chaque action journalisée par la base a un libellé", () => {
   const dir = "services/api/src/main/resources/db/migration";
   const codes = new Set<string>();
   for (const f of readdirSync(dir)) for (const m of readFileSync(`${dir}/${f}`, "utf8")
-    .matchAll(/eam_log\([^,]+,'(?:work_order|object)',[^,]+,(CASE[^\n]*?END|'[a-z_]+')/g)) {
+    .matchAll(/eam_log\([^,]+,'(?:work_order|object|installation)',[^,]+,(CASE[^\n]*?END|'[a-z_]+')/g)) {
     for (const c of m[1].startsWith("CASE") ? m[1].matchAll(/(?:THEN|ELSE) '([a-z_]+)'/g) : m[1].matchAll(/'([a-z_]+)'/g)) codes.add(c[1]);
   }
   expect(codes.size).toBeGreaterThan(20);
   expect([...codes].filter((c) => !(c in fr.labels.event))).toEqual([]);
+});
+
+it("un profil sans nom ne montre jamais son identifiant", () => {
+  expect(personName("f23c40eb-918a-4c2a-b641-8f1c30583c89")).toBe(fr.labels.unnamed_user);
+  expect(personName("Awa Traoré")).toBe("Awa Traoré");
+  expect(personName(null)).toBe("");
 });

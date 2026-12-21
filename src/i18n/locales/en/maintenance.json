@@ -821,7 +821,10 @@
       "completed": "Completed",
       "skipped": "Skipped"
     },
+    "unnamed_user": "Unnamed user",
     "event": {
+      "install": "Installed",
+      "dismantle": "Dismantled",
       "create": "Created",
       "update": "Updated",
       "release": "Released",

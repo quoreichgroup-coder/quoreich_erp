@@ -24,6 +24,7 @@ import { useMaintenanceEquipment, useMaintenanceRead } from "@/hooks/use-mainten
 import {
   CRITICALITY_LABEL, NOTIFICATION_STATUS_LABEL, ORDER_STATUS_LABEL, TECHNICAL_STATUS_LABEL, characteristicInput, characteristicText,
   type MaintenanceEngineering, type MaintenanceEquipment, type MaintenanceEquipmentDetail, type MaintenanceSetup,
+  personName,
 } from "@/lib/maintenance";
 import { tr } from "@/i18n";
 import { useSave } from "@/components/maintenance/common/use-save";
@@ -208,7 +209,7 @@ function HistoryDialog({ tenantId, id, onClose }: { tenantId: string; id: string
               {` ${formatDate(n.reported_at)}`}</li>)}{detail.data!.notifications.length === 0 && <li className="text-muted-foreground">{tr("maintenance:master_data.aucune")}</li>}</ul></div>
           <div><h3 className="font-semibold">{tr("maintenance:master_data.garde_stocks")}</h3>
             <ul>{detail.data!.custody.map((c, i) => <li key={i}>{String(c.occurred_on ?? "")} · {String(c.action ?? "")} ·
-              {` ${String(c.actor_name ?? "")}`}</li>)}{detail.data!.custody.length === 0 && <li className="text-muted-foreground">{tr("maintenance:master_data.aucun_mouvement")}</li>}</ul></div>
+              {` ${personName(c.actor_name as string | null)}`}</li>)}{detail.data!.custody.length === 0 && <li className="text-muted-foreground">{tr("maintenance:master_data.aucun_mouvement")}</li>}</ul></div>
         </div>}
     </DialogContent>
   </Dialog>;

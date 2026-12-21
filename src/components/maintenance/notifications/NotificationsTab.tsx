@@ -14,6 +14,7 @@ import { useTableFeatures } from "@/hooks/use-table-features";
 import { useMaintenanceNotificationList, useMaintenanceRun } from "@/hooks/use-maintenance";
 import {
   NOTIFICATION_STATUS_LABEL, PRIORITY_LABEL, toLocalInput, type MaintenanceNotification, type MaintenancePriority, type MaintenanceSetup,
+  personName,
 } from "@/lib/maintenance";
 import { tr } from "@/i18n";
 import { PAGE_SIZE, PRIORITIES, ListToolbar, useListFilter, useRun } from "@/components/maintenance/common/lists";
@@ -74,7 +75,7 @@ export function NotificationsTab({ tenantId, setup, onOrder }: { tenantId: strin
             <TableCell><MaintenanceStatus status={n.status} label={NOTIFICATION_STATUS_LABEL[n.status]} />
               {n.breakdown && <div className="text-xs text-destructive">{tr("maintenance:transactions.panne")}{n.breakdown_end ? "" : tr("maintenance:transactions.en_cours")}</div>}
               {n.work_order_number && <div className="text-xs text-muted-foreground">{n.work_order_number}</div>}</TableCell>
-            <TableCell className={WIDE_ONLY}>{n.reported_by_name}<div className="text-xs text-muted-foreground">{formatDate(n.reported_at)}</div></TableCell>
+            <TableCell className={WIDE_ONLY}>{personName(n.reported_by_name)}<div className="text-xs text-muted-foreground">{formatDate(n.reported_at)}</div></TableCell>
             <TableCell className="text-right"><div className="flex flex-wrap justify-end gap-1 max-md:justify-start">
               {n.status === "new" && <Button size="sm" variant="outline" disabled={busy || !can("plan")}
                 onClick={() => run("qualify_notification", { id: n.id, expected_version: n.version }, tr("maintenance:messages.notification_qualifiee"))}>{tr("maintenance:transactions.qualifier")}</Button>}

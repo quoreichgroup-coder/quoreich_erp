@@ -821,7 +821,10 @@
       "completed": "Réalisé",
       "skipped": "Sauté"
     },
+    "unnamed_user": "Utilisateur sans nom",
     "event": {
+      "install": "Installation",
+      "dismantle": "Démontage",
       "create": "Création",
       "update": "Modification",
       "release": "Libération",

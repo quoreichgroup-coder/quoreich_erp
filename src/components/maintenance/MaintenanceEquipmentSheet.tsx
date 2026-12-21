@@ -16,6 +16,7 @@ import { Attachments } from "@/components/Attachments";
 import {
   NOTIFICATION_STATUS_LABEL, ORDER_STATUS_LABEL, TECHNICAL_STATUS_LABEL, eventLabel, hoursPerDay, lifecycleActions, toLocalInput,
   type MaintenanceEquipmentDetail, type MaintenanceSetup,
+  personName,
 } from "@/lib/maintenance";
 
 import { tr } from "@/i18n";
@@ -106,14 +107,14 @@ export function EquipmentSheet({ tenantId, setup, id, onClose }: {
             <LinesTable label={tr("maintenance:equipment_sheet.installations")} empty={tr("maintenance:equipment_sheet.aucune_installation")}
               columns={[{ label: tr("maintenance:equipment_sheet.ou"), primary: true }, { label: tr("maintenance:equipment_sheet.installe") }, { label: tr("maintenance:equipment_sheet.demonte") }, { label: tr("maintenance:equipment_sheet.motif"), wide: true }]}
               rows={d!.installations.map((i) => ({ key: i.id, cells: [where(i),
-                <>{formatMoment(i.installed_at)}<div className="text-xs text-muted-foreground">{i.installed_by_name}</div></>,
-                i.removed_at ? <>{formatMoment(i.removed_at)}<div className="text-xs text-muted-foreground">{i.removed_by_name}</div></> : "—",
+                <>{formatMoment(i.installed_at)}<div className="text-xs text-muted-foreground">{personName(i.installed_by_name)}</div></>,
+                i.removed_at ? <>{formatMoment(i.removed_at)}<div className="text-xs text-muted-foreground">{personName(i.removed_by_name)}</div></> : "—",
                 i.removal_reason ?? i.install_reason ?? "—"] }))} />
           </Section>
           <TimeModelSection key={d!.object.version} tenantId={tenantId} equipmentId={id} object={d!.object} canEdit={canEdit} />
           <Attachments docType="eam_equipment" docId={d!.equipment.id} />
           <Section id="eam-sheet-log" title={tr("maintenance:equipment_sheet.journal")}>
-            <ul className="space-y-0.5">{d!.events.map((e) => <li key={e.seq}>{formatMoment(e.occurred_at)} · {eventLabel(e.action)} · {e.actor_name}</li>)}</ul>
+            <ul className="space-y-0.5">{d!.events.map((e) => <li key={e.seq}>{formatMoment(e.occurred_at)} · {eventLabel(e.action)} · {personName(e.actor_name)}</li>)}</ul>
           </Section>
         </div>}
       {bom && d && <BomDialog setup={setup} lines={d.bom ?? []} busy={busy} onClose={() => setBom(false)}

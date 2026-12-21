@@ -484,8 +484,13 @@ const EVENT_LABEL: Record<string, string> = lazyValue(() => ({
   save_bom: tr("maintenance:labels.event.save_bom"),
   time_model: tr("maintenance:labels.event.time_model"),
   import: tr("maintenance:labels.event.import"),
+  install: tr("maintenance:labels.event.install"),
+  dismantle: tr("maintenance:labels.event.dismantle"),
 }));
 export const eventLabel = (action: string) => EVENT_LABEL[action] ?? action;
+/** Nom d'une personne : un profil sans nom est renvoyé par la base sous forme d'identifiant, illisible à l'écran. */
+export const personName = (name: string | null | undefined) =>
+  name && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(name) ? tr("maintenance:labels.unnamed_user") : name ?? "";
 export const CONFLICT_LABEL: Record<MaintenanceConflict["kind"], string> = lazyValue(() => ({ overload: tr("maintenance:labels.conflict.overload"), outside_window: tr("maintenance:labels.conflict.outside_window"), equipment_overlap: tr("maintenance:labels.conflict.equipment_overlap"), shutdown_missing: tr("maintenance:labels.conflict.shutdown_missing"), material_shortage: tr("maintenance:labels.conflict.material_shortage") }));
 
 /** Texte d'un conflit de planification, sans valeur inventée : les champs absents ne sont pas affichés. */

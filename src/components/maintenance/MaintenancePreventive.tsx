@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { FieldSelect, formatDate, formatMoment } from "@/components/maintenance/MaintenanceCommon";
 import { FormDialog, TextField } from "@/components/maintenance/MaintenanceForms";
-import { parseAmount } from "@/lib/maintenance";
+import { parseAmount, personName } from "@/lib/maintenance";
 import { useMaintenanceRun } from "@/hooks/use-maintenance";
 import { useMaintenanceRead } from "@/hooks/use-maintenance";
 import {
@@ -338,7 +338,7 @@ function ReadingsDialog({ tenantId, point, canCancel, onClose }: {
           {rows.map((m) => <TableRow key={m.id} className={m.cancelled_at ? "text-muted-foreground line-through" : ""}>
             <TableCell>{formatMoment(m.reading_at)}</TableCell>
             <TableCell>{formatNumber(Number(m.value))} {point.unit}{m.counter_replaced && <div className="text-xs">{tr("maintenance:preventive.compteur_remplace")}</div>}</TableCell>
-            <TableCell>{m.created_by_name}</TableCell>
+            <TableCell>{personName(m.created_by_name)}</TableCell>
             <TableCell className="text-right">{m.cancelled_at ? <span title={m.cancel_reason ?? ""}>{tr("maintenance:preventive.annule")}</span>
               : m.id === lastValid && canCancel ? <Button size="sm" variant="ghost" onClick={() => { setCancelling(m); setReason(""); }}>{tr("maintenance:preventive.annuler")}</Button>
               : tr("maintenance:preventive.valide")}</TableCell>

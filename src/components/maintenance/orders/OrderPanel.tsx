@@ -18,6 +18,7 @@ import { useMaintenanceOrder } from "@/hooks/use-maintenance";
 import {
   CONDITION_LABEL, ORDER_STATUS_LABEL, PRIORITY_LABEL, eventLabel, pendingChecks, returnable,
   type MaintenanceOrder, type MaintenanceSetup, type MaintenanceWriteAction,
+  personName,
 } from "@/lib/maintenance";
 import { cn } from "@/lib/utils";
 import { tr } from "@/i18n";
@@ -111,7 +112,7 @@ export function OrderPanel({ tenantId, setup, id, onClose }: { tenantId: string;
       <OrderLines o={o} />
       <Attachments docType="eam_work_order" docId={o.id} />
       <Section title={tr("maintenance:transactions.historique")}>
-        <ul className="space-y-0.5 text-sm">{o.events.map((e) => <li key={e.seq}>{formatMoment(e.occurred_at)} · {e.actor_name} · {eventLabel(e.action)}</li>)}</ul>
+        <ul className="space-y-0.5 text-sm">{o.events.map((e) => <li key={e.seq}>{formatMoment(e.occurred_at)} · {personName(e.actor_name)} · {eventLabel(e.action)}</li>)}</ul>
       </Section>
     </CardContent>
 
