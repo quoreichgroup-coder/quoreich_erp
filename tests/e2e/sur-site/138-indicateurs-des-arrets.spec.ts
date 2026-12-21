@@ -52,6 +52,7 @@ test("indicateurs : disponibilité prouvée, causes, exports et règles", async 
   await d.getByLabel("Début", { exact: true }).fill("08:00");
   await d.getByLabel("Fin", { exact: true }).fill("19:00");
   await d.getByLabel(/Pauses/).fill("12:00-13:00");
+  await d.getByLabel("Valable du").fill("2026-01-01");
   await enregistrer(page);
 
   obs.etape("sans aucune saisie, rien n'est calculable");

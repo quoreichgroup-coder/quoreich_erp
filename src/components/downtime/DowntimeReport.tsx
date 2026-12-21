@@ -90,7 +90,7 @@ export function DowntimeReport({ tenant, view, canDeclare }: { tenant: string; v
     ["to_qualify", String(data.counts.to_qualify), t("report.toQualifyHelp")],
     ["mean", data.counts.mean_minutes === null ? t("notCalculable") : duration(Math.round(data.counts.mean_minutes)), t("report.meanHelp")],
   ];
-  const right = "text-right tabular-nums";
+  const right = "whitespace-nowrap text-right tabular-nums";
 
   return <section aria-label={t("report.title")} className="space-y-4">
     {filters}
@@ -158,7 +158,7 @@ export function DowntimeReport({ tenant, view, canDeclare }: { tenant: string; v
             <TableBody>{contributions.data.stops.map((stop) => <TableRow key={stop.id}>
               <TableCell><Button variant="link" className="h-auto p-0" onClick={() => setOpened(stop.id)}>{stop.number}</Button></TableCell>
               <TableCell>{stop.line_code} · {stop.point_code}</TableCell><TableCell>{showSiteTime(stop.started, i18n.language)}</TableCell>
-              <TableCell>{showSiteTime(stop.ended, i18n.language)}</TableCell><TableCell className="tabular-nums">{duration(stop.minutes)}</TableCell></TableRow>)}</TableBody></Table>
+              <TableCell>{showSiteTime(stop.ended, i18n.language)}</TableCell><TableCell className="whitespace-nowrap tabular-nums">{duration(stop.minutes)}</TableCell></TableRow>)}</TableBody></Table>
           {contributions.data.total > contributions.data.stops.length && <p className="text-sm">{t("report.contributionsLimit", { shown: contributions.data.stops.length })}</p>}</>}
       </DialogContent></Dialog>
     {opened && <DowntimeStopDialog key={opened} tenant={tenant} id={opened} canDeclare={canDeclare} reasons={master.data?.reasons ?? []} onClose={() => setOpened(undefined)} />}
