@@ -132,4 +132,12 @@ export const FICHIERS_PILOTES = [
   "src/components/production/ProductionMaterialPaths.tsx",
   "src/components/production/ProductionForecastPreview.tsx",
   "src/components/production/ProductionForecastSales.tsx",
+  "src/components/BulkSelection.tsx",
+  "src/components/DocumentDetail.tsx",
+  "src/components/ExportButtons.tsx",
+  "src/components/GLPostingConfig.tsx",
+  "src/components/PostingAccountsPanel.tsx",
+  "src/hooks/use-accounting-setup.ts",
+  "src/hooks/use-gl-batches.ts",
+  "src/lib/accounting-setup.ts",
 ];

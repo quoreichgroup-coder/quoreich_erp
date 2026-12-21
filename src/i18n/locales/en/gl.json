@@ -1400,5 +1400,235 @@
     "prepare": "Prepared",
     "importe": "Imported",
     "annule": "Cancelled"
+  },
+  "batches": {
+    "title": "Journal batches",
+    "filter": "Filter batches by period state",
+    "all_periods": "All periods",
+    "open": "Period open",
+    "closed": "Period closed",
+    "count_one": "{{count}} batch",
+    "count_other": "{{count}} batches",
+    "number": "Batch no.",
+    "period": "Period",
+    "journal": "Journal",
+    "pieces": "Documents",
+    "entries": "Entries",
+    "total_debit": "Total debit",
+    "total_credit": "Total credit",
+    "period_state": "Close",
+    "empty": "No batches",
+    "kpi_batches": "Batches",
+    "kpi_entries": "Entries",
+    "kpi_closed": "Batches in closed periods",
+    "kpi_total": "Total posted",
+    "overview": "Posting overview",
+    "module": "Module",
+    "open_audit": "Audit trail",
+    "modules": {
+      "AR": "Receivables",
+      "AP": "Payables",
+      "Treasury": "Treasury",
+      "Payroll": "Payroll",
+      "GL": "Miscellaneous",
+      "total": "Total"
+    }
+  },
+  "posting_panel": {
+    "loading": "Loading posting setup…",
+    "unreadable": "The posting setup could not be read: {{message}}",
+    "unknown_error": "unknown error",
+    "retry": "Retry",
+    "title": "Posting accounts",
+    "intro": "Each automatic posting (invoice, receipt, payment) uses the account assigned to a role. If a role has no active account, the matching operation is refused.",
+    "to_validate": "Values to be confirmed by a local chartered accountant",
+    "no_roles": "No posting role could be read: the setup cannot be checked.",
+    "complete": "Setup complete: no posting will be refused for a missing account.",
+    "missing": "{{n}} role(s) to set up: {{roles}}. Operations that depend on them will be refused.",
+    "no_framework": "No accounting framework is applied. Applying one creates the accounts missing from the chart and assigns the roles not yet set up; no existing account or choice is changed.",
+    "framework": "Accounting framework",
+    "apply": "Apply framework",
+    "admin_only_apply": "Only the company administrator can apply a framework.",
+    "role": "Posting role",
+    "account": "Account",
+    "suggested": "Suggested",
+    "state": "Status",
+    "account_for": "Account for {{role}}",
+    "not_set": "— Not set —",
+    "inactive": "(inactive)",
+    "ready": "Ready",
+    "to_set": "To set up",
+    "read_only": "Read only: only the company administrator can change the posting setup.",
+    "already_applied": "Framework already applied: nothing changed",
+    "applied": "Framework applied: {{accounts}} account(s) created, {{roles}} role(s) set up",
+    "saved": "Posting account saved",
+    "modules": {
+      "AR": "Receivables",
+      "FA": "Fixed assets",
+      "EXP": "Expenses",
+      "AP": "Payables",
+      "TRE": "Treasury",
+      "STK": "Inventory",
+      "PAY": "Payroll",
+      "GL": "General ledger"
+    },
+    "roles": {
+      "AR_RECEIVABLE": {
+        "label": "Trade receivables",
+        "description": "Debited when a customer invoice is issued, credited on receipt"
+      },
+      "SALES_REVENUE": {
+        "label": "Sales",
+        "description": "Credited with the net amount of customer invoices"
+      },
+      "VAT_OUTPUT": {
+        "label": "Output VAT",
+        "description": "Credited with VAT charged to customers"
+      },
+      "BANK": {
+        "label": "Bank",
+        "description": "Debited with receipts, credited with supplier payments"
+      },
+      "AP_PAYABLE": {
+        "label": "Trade payables",
+        "description": "Credited when a supplier invoice is received, debited on payment"
+      },
+      "VAT_INPUT": {
+        "label": "Input VAT",
+        "description": "Debited with VAT charged by suppliers"
+      },
+      "PURCHASES": {
+        "label": "Purchases",
+        "description": "Debited with the net amount of supplier invoices"
+      },
+      "CUSTOMER_ADVANCE": {
+        "label": "Customer advances",
+        "description": "Credited with advances received, debited when they are applied to an invoice or refunded"
+      },
+      "INVENTORY": {
+        "label": "Inventory",
+        "description": "Debited with stock entries (goods receipt, customer return, positive adjustment), credited with issues"
+      },
+      "STOCK_VARIATION": {
+        "label": "Change in inventory",
+        "description": "Offsets stock movements under perpetual inventory; together with purchases, gives the cost of goods sold"
+      },
+      "PAYROLL_SALARIES": {
+        "label": "Wages and salaries",
+        "description": "Debited with gross pay when payroll is posted"
+      },
+      "PAYROLL_EMPLOYER_CHARGES": {
+        "label": "Employer social charges",
+        "description": "Debited with employer contributions"
+      },
+      "PAYROLL_NET_PAYABLE": {
+        "label": "Employees, net pay due",
+        "description": "Credited with net pay"
+      },
+      "PAYROLL_SOCIAL": {
+        "label": "Social security bodies",
+        "description": "Credited with employee and employer contributions"
+      },
+      "PAYROLL_TAX": {
+        "label": "State, payroll tax withheld",
+        "description": "Credited with the payroll tax withheld"
+      },
+      "CASH": {
+        "label": "Cash",
+        "description": "Cash receipts and payments with no cash account selected"
+      },
+      "MOBILE_MONEY": {
+        "label": "Mobile money",
+        "description": "Mobile money payments with no account selected (Orange Money, Wave, Moov…)"
+      },
+      "GRNI": {
+        "label": "Goods received not invoiced",
+        "description": "Credited on receipt (goods received but not invoiced), debited by the invoice"
+      },
+      "DISPOSAL_BOOK_VALUE": {
+        "label": "Book value of disposals",
+        "description": "Debited with the net book value of the asset disposed of"
+      },
+      "DISPOSAL_PROCEEDS": {
+        "label": "Proceeds from asset disposals",
+        "description": "Credited with the sale price"
+      },
+      "DISPOSAL_RECEIVABLE": {
+        "label": "Receivables on asset disposals",
+        "description": "Debited with the sale price to be collected"
+      },
+      "EXPENSE_PAYABLE": {
+        "label": "Employees, expenses to reimburse",
+        "description": "Credited with posted expense reports, debited on reimbursement"
+      },
+      "EXPENSE_ADVANCE": {
+        "label": "Employees, expense advances",
+        "description": "Debited with advances paid to employees, credited when applied to a report or returned"
+      },
+      "YEAR_RESULT_PROFIT": {
+        "label": "Net result for the year: profit",
+        "description": "Credited with the profit at year-end close (result entry)"
+      },
+      "YEAR_RESULT_LOSS": {
+        "label": "Net result for the year: loss",
+        "description": "Debited with the loss at year-end close (result entry)"
+      },
+      "FX_LOSS": {
+        "label": "Exchange losses",
+        "description": "Debited with the unfavourable difference between the invoice rate and the payment rate"
+      },
+      "FX_GAIN": {
+        "label": "Exchange gains",
+        "description": "Credited with the favourable difference between the invoice rate and the payment rate"
+      },
+      "SUPPLIER_ADVANCE": {
+        "label": "Supplier advances",
+        "description": "Debited with advances paid to suppliers, credited when they are applied to an invoice"
+      },
+      "FX_TRANSLATION_ASSET": {
+        "label": "Translation differences, assets",
+        "description": "Unrealised loss on foreign currency receivables and payables at close"
+      },
+      "FX_TRANSLATION_LIABILITY": {
+        "label": "Translation differences, liabilities",
+        "description": "Unrealised gain on foreign currency receivables and payables at close (no income recognised)"
+      },
+      "FX_PROVISION": {
+        "label": "Provisions for exchange losses",
+        "description": "Provision for unrealised exchange losses"
+      },
+      "FX_PROVISION_EXPENSE": {
+        "label": "Financial provision expense",
+        "description": "Charge to the provision for exchange losses"
+      },
+      "FX_PROVISION_INCOME": {
+        "label": "Reversal of financial provisions",
+        "description": "Reversal of the provision for exchange losses"
+      },
+      "GOODS_IN_TRANSIT": {
+        "label": "Goods in transit",
+        "description": "Stock purchased, consolidated or in transit, not yet in a company warehouse"
+      },
+      "PAYROLL_ADVANCE_RECEIVABLE": {
+        "label": "Salary advances to recover",
+        "description": "Debited when paid out, credited when recovered through payroll"
+      },
+      "VAT_PAYABLE": {
+        "label": "State, VAT payable",
+        "description": "Credited with the VAT due when the return is settled"
+      },
+      "VAT_CREDIT": {
+        "label": "State, VAT credit carried forward",
+        "description": "Debited with the VAT credit of the period, credited when it is used"
+      },
+      "PRODUCTION_WIP": {
+        "label": "Work in progress",
+        "description": "Value of production orders not finished at period end"
+      },
+      "PRODUCTION_WIP_VARIATION": {
+        "label": "Change in work in progress",
+        "description": "Offsets the period-end work in progress"
+      }
+    }
   }
 }

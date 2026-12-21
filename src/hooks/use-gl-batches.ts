@@ -1,8 +1,7 @@
 import React from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { GLBatchHistory, GLPostingKPIs, GLAuditHistory, type GLBatch } from "@/components/GLPostingConfig";
-import { useGLAuditLogs } from "@/hooks/use-gl-audit";
+import { GLBatchHistory, GLPostingKPIs, type GLBatch } from "@/components/GLPostingConfig";
 import { apiGet, isApiEnabled } from "@/api/client";
 import { AccountingAccess } from "@/components/AccountingAccess";
 
@@ -17,6 +16,10 @@ const MODULE_JOURNALS: Record<string, string[]> = {
   Procurement: ["AC"],
   Treasury: ["BQ"],
   Payroll: ["PA"],
+  Sales: ["VT"],
+  // Amortissements, cessions et mouvements de stock passent au journal des opérations diverses.
+  Assets: ["OD"],
+  Inventory: ["OD"],
 };
 const JOURNAL_MODULE: Record<string, string> = { VT: "AR", AC: "AP", BQ: "Treasury", PA: "Payroll", OD: "GL" };
 
@@ -37,19 +40,15 @@ export function useGLBatches(moduleFilter?: string) {
       if (error) throw error;
       return ((data ?? []) as BatchRow[]).map((b) => ({
         id: b.batch_number,
-        date: b.period,
+        period: b.period,
         module: JOURNAL_MODULE[b.journal_code] ?? "GL",
-        type: `${b.journal_label}${b.first_piece ? ` · ${b.first_piece} → ${b.last_piece}` : ""}`,
+        journalLabel: b.journal_label,
+        pieces: b.first_piece ? `${b.first_piece} → ${b.last_piece}` : null,
         entries: Number(b.entry_count),
         totalDebit: Number(b.total_debit),
         totalCredit: Number(b.total_credit),
         journal: b.journal_code,
-        // Les écritures des livres auxiliaires sont comptabilisées à la source : le lot est
-        // « comptabilisé » ; il est clôturé avec la période du grand livre.
-        status: "Posted",
-        createdBy: "Livres auxiliaires",
-        approvedBy: b.status === "closed" ? "Période clôturée" : undefined,
-        postedAt: b.created_at,
+        closed: b.status === "closed",
       }));
     },
   });
@@ -80,14 +79,5 @@ export function GLBatchHistoryLive({ module }: { module: string }) {
 }
 function BatchHistoryContent({ module }: { module: string }) {
   const { data: batches = [] } = useGLBatches(module);
-  return React.createElement(GLBatchHistory, { batches, readOnly: true });
-}
-
-export function GLAuditHistoryLive({ module }: { module?: string }) {
-  return React.createElement(AccountingAccess, { children: React.createElement(AuditHistoryContent, { module }) });
-}
-function AuditHistoryContent({ module }: { module?: string }) {
-  const { data: batches = [] } = useGLBatches(module);
-  const { data: auditTrail = [] } = useGLAuditLogs();
-  return React.createElement(GLAuditHistory, { batches, auditTrail });
+  return React.createElement(GLBatchHistory, { batches });
 }

@@ -791,5 +791,22 @@
       "RECON_STK": "Concordance stock"
     }
   },
-  "hide_help": "Masquer l'aide"
+  "hide_help": "Masquer l'aide",
+  "table": {
+    "scroll": "Défilement du tableau : {{name}}",
+    "scroll_unnamed": "Tableau de données défilant",
+    "select": "Sélectionner"
+  },
+  "bulk": {
+    "selected": "{{n}} sélectionnée(s)",
+    "clear": "Effacer la sélection",
+    "refused": "{{n}} refus"
+  },
+  "export_as": {
+    "csv": "{{label}} en CSV",
+    "pdf": "{{label}} en PDF",
+    "subtitle": "{{n}} ligne(s) · édité le {{date}}",
+    "xlsx": "{{label}} (Excel)",
+    "excel": "Excel"
+  }
 }

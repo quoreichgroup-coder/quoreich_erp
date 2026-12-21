@@ -1,5 +1,7 @@
 import { Table } from "@/components/ui/table";
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import { tr } from "@/i18n";
 import { AlertTriangle, CheckCircle2, Loader2, ShieldAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/StatusBadge";
@@ -10,7 +12,7 @@ import {
   useAssignPostingAccount,
   useGlAccountOptions,
 } from "@/hooks/use-accounting-setup";
-import { MODULE_LABELS, missingRoles } from "@/lib/accounting-setup";
+import { missingRoles, moduleLabel, roleDescription, roleLabel } from "@/lib/accounting-setup";
 
 /**
  * Paramétrage comptable de la société : le compte que porte chaque rôle comptable.
@@ -21,6 +23,7 @@ import { MODULE_LABELS, missingRoles } from "@/lib/accounting-setup";
  * @param modules  limite l'affichage à certains modules (ex. ["AR", "TRE"] dans les réglages AR).
  */
 export function PostingAccountsPanel({ modules }: { modules?: string[] }) {
+  useTranslation("gl");
   const setup = useAccountingSetup();
   const frameworks = useAccountingFrameworks();
   const accounts = useGlAccountOptions();
@@ -31,15 +34,15 @@ export function PostingAccountsPanel({ modules }: { modules?: string[] }) {
   if (setup.isLoading) {
     return (
       <div className="flex items-center gap-2 text-sm text-muted-foreground" data-testid="posting-accounts-loading">
-        <Loader2 className="w-4 h-4 animate-spin" /> Chargement du paramétrage comptable…
+        <Loader2 className="w-4 h-4 animate-spin" /> {tr("gl:posting_panel.loading")}
       </div>
     );
   }
   if (setup.isError || !setup.data) {
     return (
       <div className="bg-card border border-destructive/40 rounded-lg p-4 space-y-2" role="alert" data-testid="posting-accounts-error">
-        <p className="text-sm text-destructive">Paramétrage comptable illisible : {(setup.error as Error)?.message ?? "erreur inconnue"}</p>
-        <Button size="sm" variant="outline" onClick={() => setup.refetch()}>Réessayer</Button>
+        <p className="text-sm text-destructive">{tr("gl:posting_panel.unreadable", { message: (setup.error as Error)?.message ?? tr("gl:posting_panel.unknown_error") })}</p>
+        <Button size="sm" variant="outline" onClick={() => setup.refetch()}>{tr("gl:posting_panel.retry")}</Button>
       </div>
     );
   }
@@ -53,10 +56,9 @@ export function PostingAccountsPanel({ modules }: { modules?: string[] }) {
     <div className="bg-card border border-border rounded-lg p-5 space-y-4" data-testid="posting-accounts-panel">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
-          <h3 className="text-sm font-semibold text-foreground">Comptes de comptabilisation</h3>
+          <h3 className="text-sm font-semibold text-foreground">{tr("gl:posting_panel.title")}</h3>
           <p className="text-xs text-muted-foreground max-w-xl">
-            Chaque comptabilisation automatique (facture, encaissement, paiement) utilise le compte associé à un rôle.
-            Un rôle sans compte actif fait refuser l'opération correspondante.
+            {tr("gl:posting_panel.intro")}
           </p>
         </div>
         {data.framework ? (
@@ -64,7 +66,7 @@ export function PostingAccountsPanel({ modules }: { modules?: string[] }) {
             <p className="text-xs font-medium text-foreground">{data.framework.name}</p>
             {!data.framework.validated && (
               <p className="text-xs text-muted-foreground flex items-center gap-1 justify-end">
-                <ShieldAlert className="w-3.5 h-3.5" /> Valeurs à faire valider par un expert-comptable local
+                <ShieldAlert className="w-3.5 h-3.5" /> {tr("gl:posting_panel.to_validate")}
               </p>
             )}
           </div>
@@ -73,28 +75,27 @@ export function PostingAccountsPanel({ modules }: { modules?: string[] }) {
 
       {roles.length === 0 ? (
         <p className="flex items-center gap-1.5 text-xs text-destructive" role="status" data-testid="posting-accounts-no-roles">
-          <AlertTriangle className="w-4 h-4" /> Aucun rôle comptable n'a pu être lu : le paramétrage ne peut pas être vérifié.
+          <AlertTriangle className="w-4 h-4" /> {tr("gl:posting_panel.no_roles")}
         </p>
       ) : missing.length === 0 ? (
         <p className="flex items-center gap-1.5 text-xs text-success" data-testid="posting-accounts-complete">
-          <CheckCircle2 className="w-4 h-4" /> Paramétrage complet : aucune comptabilisation ne sera refusée pour compte manquant.
+          <CheckCircle2 className="w-4 h-4" /> {tr("gl:posting_panel.complete")}
         </p>
       ) : (
         <p className="flex items-center gap-1.5 text-xs text-destructive" role="status" data-testid="posting-accounts-missing">
           <AlertTriangle className="w-4 h-4" />
-          {missing.length} rôle(s) à paramétrer : {missing.map((r) => r.label).join(", ")}. Les opérations qui en dépendent seront refusées.
+          {tr("gl:posting_panel.missing", { n: missing.length, roles: missing.map(roleLabel).join(", ") })}
         </p>
       )}
 
       {!data.framework && (
         <div className="border border-border rounded-md p-3 space-y-2" data-testid="posting-accounts-apply">
           <p className="text-xs text-foreground">
-            Aucun référentiel comptable n'est appliqué. L'appliquer crée les comptes absents du plan et associe les rôles
-            non encore paramétrés ; aucun compte ni choix existant n'est modifié.
+            {tr("gl:posting_panel.no_framework")}
           </p>
           {data.canEdit ? (
             <div className="flex flex-wrap items-center gap-2">
-              <label className="block sr-only" htmlFor="framework-select">Référentiel comptable</label>
+              <label className="block sr-only" htmlFor="framework-select">{tr("gl:posting_panel.framework")}</label>
               <select
                 id="framework-select"
                 value={framework}
@@ -106,36 +107,36 @@ export function PostingAccountsPanel({ modules }: { modules?: string[] }) {
                 ))}
               </select>
               <Button size="sm" className="text-xs" disabled={apply.isPending} onClick={() => apply.mutate(framework)} data-testid="btn-apply-framework">
-                {apply.isPending && <Loader2 className="w-3.5 h-3.5 animate-spin" />} Appliquer le référentiel
+                {apply.isPending && <Loader2 className="w-3.5 h-3.5 animate-spin" />} {tr("gl:posting_panel.apply")}
               </Button>
             </div>
           ) : (
-            <p className="text-xs text-muted-foreground">Seul l'administrateur de la société peut appliquer un référentiel.</p>
+            <p className="text-xs text-muted-foreground">{tr("gl:posting_panel.admin_only_apply")}</p>
           )}
         </div>
       )}
 
       <div className="overflow-x-auto">
-        <Table aria-label="Comptes de comptabilisation" className="w-full text-xs">
+        <Table aria-label={tr("gl:posting_panel.title")} className="w-full text-xs">
           <thead>
             <tr className="border-b border-border text-left text-muted-foreground">
-              <th className="py-2 pr-3 font-medium">Module</th>
-              <th className="py-2 pr-3 font-medium">Rôle comptable</th>
-              <th className="py-2 pr-3 font-medium">Compte</th>
-              <th className="py-2 pr-3 font-medium">Proposé</th>
-              <th className="py-2 font-medium">État</th>
+              <th className="py-2 pr-3 font-medium">{tr("gl:batches.module")}</th>
+              <th className="py-2 pr-3 font-medium">{tr("gl:posting_panel.role")}</th>
+              <th className="py-2 pr-3 font-medium">{tr("gl:posting_panel.account")}</th>
+              <th className="py-2 pr-3 font-medium">{tr("gl:posting_panel.suggested")}</th>
+              <th className="py-2 font-medium">{tr("gl:posting_panel.state")}</th>
             </tr>
           </thead>
           <tbody>
             {roles.map((r) => (
               <tr key={r.roleCode} className="border-b border-border last:border-0 align-top" data-testid={`posting-role-${r.roleCode}`}>
-                <td className="py-2 pr-3 text-muted-foreground">{MODULE_LABELS[r.module] ?? r.module}</td>
+                <td className="py-2 pr-3 text-muted-foreground">{moduleLabel(r.module)}</td>
                 <td className="py-2 pr-3">
-                  <p className="font-medium text-foreground">{r.label}</p>
-                  <p className="text-muted-foreground">{r.description}</p>
+                  <p className="font-medium text-foreground">{roleLabel(r)}</p>
+                  <p className="text-muted-foreground">{roleDescription(r)}</p>
                 </td>
                 <td className="py-2 pr-3">
-                  <label className="block sr-only" htmlFor={`account-${r.roleCode}`}>Compte pour {r.label}</label>
+                  <label className="block sr-only" htmlFor={`account-${r.roleCode}`}>{tr("gl:posting_panel.account_for", { role: roleLabel(r) })}</label>
                   <select
                     id={`account-${r.roleCode}`}
                     value={r.glAccountId ?? ""}
@@ -143,10 +144,10 @@ export function PostingAccountsPanel({ modules }: { modules?: string[] }) {
                     onChange={(e) => e.target.value && assign.mutate({ role: r.roleCode, glAccountId: e.target.value })}
                     className="h-8 w-full min-w-48 rounded-md border border-input bg-background px-2 text-xs disabled:opacity-70"
                   >
-                    <option value="">— Non paramétré —</option>
+                    <option value="">{tr("gl:posting_panel.not_set")}</option>
                     {/* Le compte actuel reste affiché même s'il est devenu inactif, pour que l'écart se voie. */}
                     {r.glAccountId && !activeAccounts.some((a) => a.id === r.glAccountId) && (
-                      <option value={r.glAccountId}>{r.accountCode} {r.accountName} (inactif)</option>
+                      <option value={r.glAccountId}>{r.accountCode} {r.accountName} {tr("gl:posting_panel.inactive")}</option>
                     )}
                     {activeAccounts.map((a) => (
                       <option key={a.id} value={a.id}>{a.code} {a.name}</option>
@@ -155,7 +156,7 @@ export function PostingAccountsPanel({ modules }: { modules?: string[] }) {
                 </td>
                 <td className="py-2 pr-3 text-muted-foreground">{r.suggestedAccountCode ?? "—"}</td>
                 <td className="py-2">
-                  <StatusBadge status={r.ready ? "success" : "error"} label={r.ready ? "Prêt" : "À paramétrer"} />
+                  <StatusBadge status={r.ready ? "success" : "error"} label={r.ready ? tr("gl:posting_panel.ready") : tr("gl:posting_panel.to_set")} />
                 </td>
               </tr>
             ))}
@@ -165,7 +166,7 @@ export function PostingAccountsPanel({ modules }: { modules?: string[] }) {
 
       {!data.canEdit && (
         <p className="text-xs text-muted-foreground" data-testid="posting-accounts-readonly">
-          Consultation seule : seul l'administrateur de la société modifie le paramétrage comptable.
+          {tr("gl:posting_panel.read_only")}
         </p>
       )}
     </div>

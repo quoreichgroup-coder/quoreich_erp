@@ -130,7 +130,7 @@ export default function TreasuryTransactions() {
                 "mouvements-tresorerie-selection", tr("treasury:transactions.title"))}>{tr("treasury:common.export")}</ExportMenu>
             </BulkBar>
           )}
-          <Table aria-label={tr("treasury:transactions.title")} className="w-full text-xs" data-testid="treasury-movements">
+          <Table aria-label={tr("treasury:transactions.title")} className="w-full text-xs [&_td]:px-2 [&_td]:py-1.5 [&_th]:px-2" data-testid="treasury-movements">
             <thead><tr className="bg-muted/30 text-muted-foreground">
               {canSensitive && canExport && <SelectAllHead sel={sel} pageIds={shown.map((m) => m.id)} label={tr("treasury:transactions.select_all")} />}
               <th className="text-left p-2">{tr("treasury:common.date")}</th><th className="text-left">{tr("treasury:common.account")}</th><th className="text-left">{tr("treasury:transactions.origin")}</th><th className="text-left">{tr("treasury:common.description")}</th>
