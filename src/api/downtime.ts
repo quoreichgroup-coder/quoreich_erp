@@ -49,7 +49,11 @@ export const downtimeMasterRequest = <T>(tenant: string, action: string, data: R
 export const downtimeStopRequest = <T>(tenant: string, action: string, data: Record<string, unknown> = {}) =>
   downtimeRequest<T>("stop", tenant, action, data);
 
-async function downtimeRequest<T>(area: "pilot" | "master" | "stop", tenant: string, action: string, data: Record<string, unknown>): Promise<T> {
+/** Indicateurs provisoires (V434). */
+export const downtimeReportRequest = <T>(tenant: string, action: string, data: Record<string, unknown> = {}) =>
+  downtimeRequest<T>("report", tenant, action, data);
+
+async function downtimeRequest<T>(area: "pilot" | "master" | "stop" | "report", tenant: string, action: string, data: Record<string, unknown>): Promise<T> {
   const payload = { ...data, expected_tenant: tenant };
   let result: T;
   if (isApiEnabled()) {

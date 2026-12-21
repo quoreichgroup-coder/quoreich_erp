@@ -20,10 +20,12 @@ const NO_FILTER: StopFilter = { status: "", point_id: "", from: "", to: "", to_q
 type Declaration = { request_key: string; point_id: string; started: string; ended: string; reason_id: string; observation: string };
 
 /** Arrêts réels : état des points (Contrôle), registre et déclaration (Transactions). */
-export function DowntimeStops({ tenant, view, canDeclare, canObserve }: { tenant: string; view: "control" | "transactions"; canDeclare: boolean; canObserve: boolean }) {
+export function DowntimeStops({ tenant, view, canDeclare, canObserve, pointId = "" }: {
+  tenant: string; view: "control" | "transactions"; canDeclare: boolean; canObserve: boolean; pointId?: string;
+}) {
   const { t, i18n } = useTranslation("downtime");
   const queryClient = useQueryClient();
-  const [filter, setFilter] = useState(NO_FILTER);
+  const [filter, setFilter] = useState({ ...NO_FILTER, point_id: pointId });
   const [offset, setOffset] = useState(0);
   const [draft, setDraft] = useState<Declaration>();
   const [opened, setOpened] = useState<string>();

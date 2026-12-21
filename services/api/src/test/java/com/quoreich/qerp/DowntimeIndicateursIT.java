@@ -97,6 +97,10 @@ class DowntimeIndicateursIT {
         + "PERFORM pg_temp.arret(p,'2026-03-09T08:00','2026-03-09T09:00'," + motif("m1") + ");PERFORM pg_temp.arret(p,'2026-03-09T20:00','2026-03-09T20:01'," + motif("m1") + ");"
         + "r:=" + rapport("2026-03-09", "2026-03-09", "'{}'") + ";"
         + check("r->'totals'->'availability'='null' AND r->'totals'->>'unknown'='1080' AND r->'points'->0->>'availability'='94.44' AND r->'points'->1->>'status'='unknown'", "un point sans preuve", "r")
+        // Un arrêt de 3 h du matin appartient au jour du quart de nuit, pour les minutes comme pour les compteurs.
+        + "PERFORM pg_temp.arret(p,'2026-03-13T03:00','2026-03-13T04:00'," + motif("m1") + ");" + mesure("2026-03-12", "'{}'")
+        + check("r->'totals'->>'unscheduled'='60' AND r->'counts'->>'started'='1' AND r->'counts'->>'ended'='1' AND r->'points'->0->>'stops'='1'", "jour du quart de nuit", "r")
+        + mesure("2026-03-13", "'{}'") + check("r->'totals'->>'unscheduled'='0' AND r->'counts'->>'active'='0' AND r->'points'->0->>'stops'='0'", "jour civil", "r")
         + "PERFORM pg_temp.arret(q,'2026-03-09T08:00','2026-03-09T11:00'," + motif("m1") + ");PERFORM pg_temp.arret(q,'2026-03-09T20:00','2026-03-09T20:01'," + motif("m1") + ");"
         + "r:=" + rapport("2026-03-09", "2026-03-09", "'{}'") + ";" + check("r->'totals'->>'availability'='88.89' AND r->'points'->1->>'availability'='83.33'", "somme des minutes", "r"));
   }
@@ -110,6 +114,10 @@ class DowntimeIndicateursIT {
         // Le futur n'est ni requis ni inconnu ; l'arrêt ouvert compte jusqu'à maintenant.
         + check("(r->'totals'->>'required')::int=extract(epoch FROM date_trunc('minute',now())-date_trunc('day',now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC')::int/60 AND r->'totals'->>'unknown'='0'"
             + " AND r->'totals'->'retained'=r->'totals'->'required'", "futur", "r")
+        // Un arrêt repris cesse de coûter du temps à l'heure de reprise.
+        + "s:=pg_temp.arret(p,pg_temp.il_y_a(180),NULL," + motif("m1") + ");PERFORM pg_temp.agir('resume',s,jsonb_build_object('ended',pg_temp.il_y_a(120)));"
+        + "r:=downtime_report('summary',jsonb_build_object('expected_tenant','" + A + "','from',(now() AT TIME ZONE 'UTC')::date-3,'to',(now() AT TIME ZONE 'UTC')::date,'point_id',p));"
+        + check("r->'totals'->>'retained'='60' AND r->'totals'->>'minor'='10'", "repris", "r")
         + refused(rapport("2026-03-02", "2026-03-01", "'{}'"), "22023", "Période invalide")
         + refused(rapport("2025-01-01", "2026-03-01", "'{}'"), "22023", "un an au plus")
         + refused(rapport("2026-03-01", "2026-03-01", "'{\"line_id\":\"x\"}'"), "22023", "Filtre invalide")
@@ -117,5 +125,28 @@ class DowntimeIndicateursIT {
         + refused("downtime_report('summary','{\"expected_tenant\":\"" + B + "\"}')", "42501", "inaccessible")
         + "PERFORM set_config('request.jwt.claim.sub','eeeeeeee-0000-0000-0000-000000000433',true);"
         + refused(rapport("2026-03-01", "2026-03-01", "'{}'"), "42501", "Droit de lecture"));
+  }
+
+  @Test void clockChangesFollowTheSiteTimeZone() {
+    scenario("RESET ROLE;UPDATE core_sites SET timezone='Europe/Paris' WHERE id=(SELECT site_id FROM downtime_lines WHERE id=l);SET LOCAL ROLE authenticated;"
+        + quart("N", "22:00", "06:00", "[{\"start\":\"04:00\",\"end\":\"05:00\"}]")
+        // Nuit du 28 au 29 mars 2026 : 2 h devient 3 h. Sept heures réelles, moins la pause ; l'arrêt dure 270 minutes et non 330.
+        + "PERFORM pg_temp.arret(p,'2026-03-28T22:00','2026-03-29T03:30'," + motif("m1") + ");" + mesure("2026-03-28", "'{}'")
+        + check("r->'totals'->>'required'='360' AND r->'totals'->>'retained'='270' AND r->'totals'->>'availability'='25.00'", "passage à l''heure de printemps", "r"));
+  }
+
+  /** Une année, douze points, deux quarts par jour et environ 4 400 arrêts : l'écran doit répondre bien avant la limite de temps du nuage (8 s). */
+  @Test void aFullYearStaysFast() {
+    scenario(quart("J", "06:00", "18:00", "[{\"start\":\"12:00\",\"end\":\"13:00\"}]") + quart("N", "18:00", "06:00", "[]") + "RESET ROLE;"
+        + "INSERT INTO downtime_points(tenant_id,code,name,line_id,work_center_id,valid_from,active,updated_by) SELECT tenant_id,'AN'||n,'Point '||n,line_id,work_center_id,'2026-01-01',false,updated_by FROM downtime_points, generate_series(1,12) n WHERE id=p;"
+        + "INSERT INTO downtime_stops(tenant_id,number,point_id,line_id,work_center_id,started_at,ended_at,status,request_key,created_by,updated_by)"
+        + " SELECT '" + A + "','AN-'||x.code||'-'||d,x.id,x.line_id,x.work_center_id,h,h+interval '40 minutes','CLOSED',gen_random_uuid(),x.updated_by,x.updated_by"
+        + " FROM downtime_points x, generate_series(0,364) d, LATERAL (SELECT date_trunc('day',now())-make_interval(days=>d)+interval '7 hours' AS h) y WHERE x.code LIKE 'AN%' AND h+interval '40 minutes'<now();"
+        + "INSERT INTO downtime_stop_segments(tenant_id,stop_id,seq,from_at,until_at,reason_id,time_element) SELECT tenant_id,id,1,started_at,ended_at,m1,'unscheduled' FROM downtime_stops WHERE number LIKE 'AN-%';"
+        + "SET LOCAL ROLE authenticated;x:=to_jsonb(clock_timestamp());"
+        + "r:=" + "downtime_report('summary',jsonb_build_object('expected_tenant','" + A + "','from',current_date-364,'to',current_date));"
+        + "s:=to_jsonb(extract(epoch FROM clock_timestamp()-(x#>>'{}')::timestamptz));RAISE NOTICE 'ANNEE % s',s;"
+        + check("jsonb_array_length(r->'points')=14 AND (r->'totals'->>'unscheduled')::int>40*12*300", "année", "r->'totals'")
+        + check("s::text::numeric<4", "durée", "s"));
   }
 }

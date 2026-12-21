@@ -2,7 +2,7 @@
   "views": {
     "overview": {
       "title": "Downtime — Overview",
-      "description": "Provisional view of synthetic point states and events."
+      "description": "Provisional availability and stops of the last seven days."
     },
     "control": {
       "title": "Downtime — Control",
@@ -18,7 +18,7 @@
     },
     "reporting": {
       "title": "Downtime — Reports",
-      "description": "Provisional counts; official availability is not calculated."
+      "description": "Availability, trend and causes of stops; provisional figures."
     },
     "settings": {
       "title": "Downtime — Settings",
@@ -226,7 +226,7 @@
   },
   "rules": {
     "title": "Calculation rules",
-    "help": "Late entry and mandatory reason apply to real stops. Minor stops and the line rule will feed the indicators of the next release. The synthetic pilot uses no rule.",
+    "help": "Late entry and mandatory reason apply to data entry. The other rules apply to the indicators; the line rule will be used later. Changing a rule also recalculates past periods.",
     "minor_stop_minutes": "Minor stop: up to (minutes)",
     "late_entry_hours": "Refuse late entry after (hours)",
     "noLimit": "No limit",
@@ -235,7 +235,10 @@
     "all_bottlenecks": "all bottlenecks are stopped",
     "include_minor_stops": "Count minor stops as stops",
     "reason_required": "Reason required to close a stop",
-    "readOnly": "Read only: you need the right to change the downtime rules."
+    "readOnly": "Read only: you need the right to change the downtime rules.",
+    "check_grace_minutes": "Proof tolerance at shift start (minutes)",
+    "graceHelp": "A confirmation or a stop recorded within this time counts from the shift start. 0: no tolerance.",
+    "exclude_scheduled": "Remove scheduled stops and flow from the required time"
   },
   "pilotData": "Synthetic pilot",
   "stops": {
@@ -313,6 +316,80 @@
       "cancel": "Cancelled",
       "link_notice": "Notification linked or unlinked",
       "create_notice": "Notification created"
+    }
+  },
+  "report": {
+    "title": "Downtime indicators",
+    "provisional": "Provisional, not official",
+    "total": "Total",
+    "scope": "Production days from {{from}} to {{to}}, calculated on {{at}}.",
+    "filters": {
+      "site_id": "Site",
+      "line_id": "Line",
+      "point_id": "Stop point",
+      "shift_id": "Shift"
+    },
+    "cards": {
+      "availability": "Availability",
+      "required": "Required time",
+      "retained": "Retained stops",
+      "unknown": "Time without proof",
+      "started": "New stops",
+      "open": "Open stops",
+      "to_qualify": "Stops to qualify",
+      "mean": "Average stop duration"
+    },
+    "noRequired": "No required time in this period.",
+    "missingProof": "Running or stopped is proven for {{coverage}} of the required time.",
+    "fullProof": "All the required time is proven.",
+    "requiredHelp": "Shifts minus breaks, scheduled stops and flow.",
+    "requiredAllHelp": "Shifts minus breaks.",
+    "minorHelp": "Minor stops shown apart: {{minutes}} (up to {{limit}} min).",
+    "pointsComputable": "Points that can be calculated: {{n}} of {{total}}.",
+    "activeHelp": "In the period: {{active}} active, {{ended}} ended.",
+    "nowHelp": "Right now, whatever the period.",
+    "toQualifyHelp": "Among the stops of the period.",
+    "meanHelp": "Stops ended in the period.",
+    "states": "Right now: {{running}} running, {{stopped}} stopped, {{unknown}} not confirmed.",
+    "toControl": "Open control",
+    "toReport": "Open report",
+    "byPoint": "Availability per point",
+    "exportPoints": "Export points",
+    "exportCauses": "Export causes",
+    "trend": "Availability per day",
+    "noTrend": "No day can be calculated in this period: confirm running at the start of each shift.",
+    "trendHelp": "A day without full proof stays empty. A night shift counts on the day it starts.",
+    "dayTable": "Show the table per day",
+    "pareto": "Stop causes",
+    "noCause": "No stop minutes during the shifts of this period.",
+    "paretoHelp": "Stop minutes during shifts, minor and scheduled stops included. A stop with several reasons appears on several rows.",
+    "contributions": "Stops for this cause",
+    "contributionsHelp": "Stops that make up this bar, with their share of minutes.",
+    "contributionsTotal": "Stops: {{total}} · Duration: {{minutes}}",
+    "contributionsLimit": "Only the {{shown}} longest are listed.",
+    "columns": {
+      "from": "From",
+      "to": "To",
+      "day": "Day",
+      "site": "Site",
+      "line": "Line",
+      "point": "Stop point",
+      "stops": "Stops",
+      "required": "Required time",
+      "retained": "Retained stops",
+      "minor": "Minor stops",
+      "scheduled": "Scheduled",
+      "flow": "Flow",
+      "unknown": "Without proof",
+      "coverage": "Coverage",
+      "availability": "Availability",
+      "figure": "Type of figure",
+      "reason": "Reason",
+      "category": "Category",
+      "timeElement": "Time effect",
+      "minutes": "Duration",
+      "share": "Share",
+      "cumulative": "Cumulative"
     }
   }
 }

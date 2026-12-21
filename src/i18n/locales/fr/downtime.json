@@ -2,7 +2,7 @@
   "views": {
     "overview": {
       "title": "Downtime — Tableau de bord",
-      "description": "Pilotage provisoire des états et événements synthétiques."
+      "description": "Disponibilité provisoire et arrêts des sept derniers jours."
     },
     "control": {
       "title": "Downtime — Contrôle",
@@ -18,7 +18,7 @@
     },
     "reporting": {
       "title": "Downtime — Rapports",
-      "description": "Compteurs provisoires ; disponibilité officielle non calculée."
+      "description": "Disponibilité, évolution et causes des arrêts ; chiffres provisoires."
     },
     "settings": {
       "title": "Downtime — Paramètres",
@@ -226,7 +226,7 @@
   },
   "rules": {
     "title": "Règles de calcul",
-    "help": "La saisie tardive et le motif obligatoire s'appliquent aux arrêts réels. Les micro-arrêts et la règle de ligne serviront aux indicateurs du prochain lot. Le pilote synthétique n'utilise aucune règle.",
+    "help": "La saisie tardive et le motif obligatoire s'appliquent à la saisie. Les autres règles s'appliquent aux indicateurs ; la règle de ligne servira plus tard. Changer une règle recalcule aussi les périodes passées.",
     "minor_stop_minutes": "Micro-arrêt : jusqu'à (minutes)",
     "late_entry_hours": "Saisie tardive refusée après (heures)",
     "noLimit": "Pas de limite",
@@ -235,7 +235,10 @@
     "all_bottlenecks": "tous les goulots sont arrêtés",
     "include_minor_stops": "Compter les micro-arrêts dans les arrêts",
     "reason_required": "Motif obligatoire pour clore un arrêt",
-    "readOnly": "Lecture seule : il faut le droit de modifier les règles des arrêts."
+    "readOnly": "Lecture seule : il faut le droit de modifier les règles des arrêts.",
+    "check_grace_minutes": "Tolérance de preuve en début de quart (minutes)",
+    "graceHelp": "Un constat ou un arrêt saisi dans ce délai vaut depuis le début du quart. 0 : aucune tolérance.",
+    "exclude_scheduled": "Retirer les arrêts planifiés et le flux du temps requis"
   },
   "pilotData": "Pilote synthétique",
   "stops": {
@@ -313,6 +316,80 @@
       "cancel": "Annulé",
       "link_notice": "Avis lié ou délié",
       "create_notice": "Avis créé"
+    }
+  },
+  "report": {
+    "title": "Indicateurs des arrêts",
+    "provisional": "Provisoire, non officiel",
+    "total": "Total",
+    "scope": "Jours de production du {{from}} au {{to}}, calculé le {{at}}.",
+    "filters": {
+      "site_id": "Site",
+      "line_id": "Ligne",
+      "point_id": "Point d'arrêt",
+      "shift_id": "Quart"
+    },
+    "cards": {
+      "availability": "Disponibilité",
+      "required": "Temps requis",
+      "retained": "Arrêts retenus",
+      "unknown": "Temps sans preuve",
+      "started": "Nouveaux arrêts",
+      "open": "Arrêts ouverts",
+      "to_qualify": "Arrêts à qualifier",
+      "mean": "Durée moyenne d'un arrêt"
+    },
+    "noRequired": "Aucun temps requis sur la période.",
+    "missingProof": "Preuve de marche ou d'arrêt sur {{coverage}} du temps requis.",
+    "fullProof": "Tout le temps requis est prouvé.",
+    "requiredHelp": "Quarts moins pauses, arrêts planifiés et flux.",
+    "requiredAllHelp": "Quarts moins pauses.",
+    "minorHelp": "Micro-arrêts à part : {{minutes}} (jusqu'à {{limit}} min).",
+    "pointsComputable": "Points calculables : {{n}} sur {{total}}.",
+    "activeHelp": "Sur la période : {{active}} en cours ou commencés, {{ended}} terminés.",
+    "nowHelp": "En ce moment, quelle que soit la période.",
+    "toQualifyHelp": "Parmi les arrêts de la période.",
+    "meanHelp": "Arrêts terminés sur la période.",
+    "states": "En ce moment : {{running}} en marche, {{stopped}} à l'arrêt, {{unknown}} sans constat.",
+    "toControl": "Ouvrir le contrôle",
+    "toReport": "Ouvrir le rapport",
+    "byPoint": "Disponibilité par point",
+    "exportPoints": "Exporter les points",
+    "exportCauses": "Exporter les causes",
+    "trend": "Disponibilité par jour",
+    "noTrend": "Aucun jour calculable sur la période : constatez la marche en début de quart.",
+    "trendHelp": "Un jour sans preuve complète reste vide. Un quart de nuit compte sur le jour où il commence.",
+    "dayTable": "Voir le tableau par jour",
+    "pareto": "Causes des arrêts",
+    "noCause": "Aucune minute d'arrêt pendant les quarts de la période.",
+    "paretoHelp": "Minutes d'arrêt pendant les quarts, micro-arrêts et arrêts planifiés compris. Un arrêt à plusieurs motifs apparaît sur plusieurs lignes.",
+    "contributions": "Arrêts de cette cause",
+    "contributionsHelp": "Arrêts qui composent cette barre, avec leur part de minutes.",
+    "contributionsTotal": "Arrêts : {{total}} · Durée : {{minutes}}",
+    "contributionsLimit": "Seuls les {{shown}} plus longs sont listés.",
+    "columns": {
+      "from": "Du",
+      "to": "Au",
+      "day": "Jour",
+      "site": "Site",
+      "line": "Ligne",
+      "point": "Point d'arrêt",
+      "stops": "Arrêts",
+      "required": "Temps requis",
+      "retained": "Arrêts retenus",
+      "minor": "Micro-arrêts",
+      "scheduled": "Planifié",
+      "flow": "Flux",
+      "unknown": "Sans preuve",
+      "coverage": "Couverture",
+      "availability": "Disponibilité",
+      "figure": "Nature du chiffre",
+      "reason": "Motif",
+      "category": "Catégorie",
+      "timeElement": "Effet sur le temps",
+      "minutes": "Durée",
+      "share": "Part",
+      "cumulative": "Cumul"
     }
   }
 }

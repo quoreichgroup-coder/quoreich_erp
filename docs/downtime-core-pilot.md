@@ -78,4 +78,23 @@ Points à trancher par le propriétaire :
 2. **F015** : corriger un motif est tracé, sans circuit. Faut-il contester une cause et la faire arbitrer par une autre personne ?
 3. **F022** : un arrêt cite un seul avis, et l'ordre de travail se lit dans la Maintenance depuis cet avis. Faut-il plusieurs avis par arrêt ?
 
-Preuves : `DowntimeArretsReelsIT`, `DowntimeStops.test.tsx`, parcours sur site 137, sauvegarde puis rechargement d'une société avec arrêts.
+Preuves : `DowntimeArretsReelsIT`, `DowntimeConcurrenceIT`, `DowntimeStops.test.tsx`, parcours sur site 137, sauvegarde puis rechargement d'une société avec arrêts.
+
+## V434 : disponibilité, causes et exports (lot MII-3)
+
+Les chiffres sont **provisoires**. Rien n'est figé avant le lot MII-4 : changer un quart, une ligne ou une règle recalcule aussi le passé.
+
+- **Une seule définition** : `dt_measures`, en minutes, par point, quart et jour de production. Les écrans et les exports ne recalculent rien.
+- **Temps requis** = quarts moins pauses, moins les arrêts planifiés et le flux.
+- **Disponibilité** = (temps requis - arrêts non planifiés) / temps requis. Le total additionne des minutes, jamais des pourcentages.
+- **Preuve** : le temps qui précède le premier constat du quart est « sans preuve ». S'il en reste, le résultat est « Non calculable » avec la couverture.
+  Un constat saisi dans la tolérance (`check_grace_minutes`, 15 par défaut) vaut depuis le début du quart.
+- **Micro-arrêts** : durée inférieure **ou égale** au seuil. Ils sont montrés à part et ne baissent la disponibilité que si la société le choisit.
+- **Règle ajoutée, à confirmer par le propriétaire** : `exclude_scheduled` (oui par défaut). À non, arrêts planifiés et flux comptent comme indisponibilité.
+- **Jour de production** : un quart de nuit compte sur le jour où il commence. Le registre, lui, filtre par jour civil.
+- **Causes** : la liste comprend les micro-arrêts et les arrêts planifiés, avec leur part à part. Chaque ligne ouvre les arrêts qui la composent (200 au plus).
+- **Écrans** : tableau de bord (sept derniers jours), rapports (site, ligne, point, quart, période de 366 jours au plus), exports Excel, CSV et PDF.
+- **Accès** : `downtime.read`, `downtime_report`, API `POST /api/v1/downtime/report/{summary|contributions}`.
+- **Non calculés ici** : disponibilité d'une ligne (MII-5), MTTR et MTBF (Maintenance), TRS.
+
+Preuves : `DowntimeIndicateursIT`, `DowntimeReport.test.tsx`, parcours sur site 138.

@@ -69,6 +69,14 @@ LANGUAGE sql STABLE SET search_path=pg_catalog AS $fn$
         WHERE x.tenant_id=_tenant AND x.point_id=p.id AND x.status='CLOSED' AND x.ended_at>=lower(w.span) AND x.ended_at<upper(w.span)) v) proof
 $fn$;
 
+-- Début du jour de production : premier quart du jour, sinon la fin du quart de nuit de la veille, sinon minuit.
+-- Les arrêts sont comptés sur ce même jour que les minutes, y compris hors quart ; deux périodes voisines ne se recouvrent jamais.
+CREATE FUNCTION qerp_module_internal.dt_day_start(_tenant uuid,_line uuid,_day date,_timezone text) RETURNS timestamptz
+LANGUAGE sql STABLE SET search_path=pg_catalog AS $fn$
+  SELECT coalesce(min(lower(w.span)) FILTER (WHERE w.day=_day),greatest(_day::timestamp AT TIME ZONE _timezone,max(upper(w.span)) FILTER (WHERE w.day=_day-1)))
+  FROM qerp_module_internal.dt_shift_windows(_tenant,_line,_day::timestamp AT TIME ZONE _timezone,(_day+1)::timestamp AT TIME ZONE _timezone) w
+$fn$;
+
 -- Une seule définition des mesures, pour un point, un jour ou un total : on additionne des minutes, jamais des pourcentages.
 CREATE FUNCTION qerp_module_internal.dt_measures(_opening bigint,_unknown bigint,_scheduled bigint,_flow bigint,_minor bigint,_unscheduled bigint,_exclude boolean) RETURNS jsonb
 LANGUAGE sql IMMUTABLE SET search_path=pg_catalog AS $fn$
@@ -121,6 +129,7 @@ BEGIN
       NOT _include AND g.time_element='unscheduled' AND coalesce(x.ended_at,_now)-x.started_at<=make_interval(mins=>_threshold) AS minor,
       qerp_module_internal.dt_minutes(o.opening*tstzmultirange(tstzrange(g.from_at,coalesce(g.until_at,_now)))) AS minutes
     FROM opened o JOIN public.downtime_stops x ON x.tenant_id=t AND x.point_id=o.point_id AND x.status<>'CANCELLED' AND x.started_at<_now
+      AND x.started_at<upper(o.opening) AND coalesce(x.ended_at,_now)>lower(o.opening)
     JOIN public.downtime_stop_segments g ON g.tenant_id=t AND g.stop_id=x.id AND g.from_at<_now
     WHERE o.opening && tstzrange(g.from_at,coalesce(g.until_at,_now))),
   cells AS MATERIALIZED (
@@ -131,8 +140,8 @@ BEGIN
       FROM losses GROUP BY 1,2) l USING (point_id,day)),
   scope AS MATERIALIZED (
     SELECT p.id,p.code,p.name,p.active,l.code AS line_code,z.code AS site_code,z.timezone,
-      -- Sans filtre de quart, les jours civils du site, comme le registre ; sinon les seules heures de ce quart.
-      CASE WHEN _shift IS NULL THEN tstzmultirange(tstzrange(_from::timestamp AT TIME ZONE z.timezone,(_to+1)::timestamp AT TIME ZONE z.timezone))
+      -- Sans filtre de quart, les jours de production entiers ; sinon les seules heures de ce quart.
+      CASE WHEN _shift IS NULL THEN tstzmultirange(tstzrange(qerp_module_internal.dt_day_start(t,l.id,_from,z.timezone),qerp_module_internal.dt_day_start(t,l.id,_to+1,z.timezone)))
         ELSE coalesce((SELECT range_agg(w.span) FROM qerp_module_internal.dt_shift_windows(t,l.id,_from::timestamp AT TIME ZONE z.timezone,(_to+1)::timestamp AT TIME ZONE z.timezone) w
           WHERE w.shift_id=_shift AND w.day BETWEEN _from AND _to),'{}') END AS span
     FROM public.downtime_points p JOIN public.downtime_lines l ON l.tenant_id=p.tenant_id AND l.id=p.line_id JOIN public.core_sites z ON z.tenant_id=l.tenant_id AND z.id=l.site_id
@@ -170,7 +179,7 @@ BEGIN
   RETURN result||jsonb_build_object('tenant_id',t,'from',_from,'to',_to,'as_of',now(),'provisional',true);
 END $report$;
 
-REVOKE ALL ON FUNCTION qerp_module_internal.dt_minutes(tstzmultirange),
+REVOKE ALL ON FUNCTION qerp_module_internal.dt_minutes(tstzmultirange),qerp_module_internal.dt_day_start(uuid,uuid,date,text),
   qerp_module_internal.dt_opening(uuid,date,date,uuid,uuid,uuid,uuid,timestamptz,integer),
   qerp_module_internal.dt_measures(bigint,bigint,bigint,bigint,bigint,bigint,boolean) FROM PUBLIC,anon,authenticated,service_role;
 REVOKE ALL ON FUNCTION public.downtime_report(text,jsonb) FROM PUBLIC,anon,authenticated,service_role;
