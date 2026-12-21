@@ -529,7 +529,9 @@ function APBulkBar({ sel, approvals }: { sel: Selection<APInvoice>; approvals: A
   const db = supabase as any;
   const docs = sel.chosen;
   const pendingOf = (id: string) => approvals.filter((a) => a.invoice_id === id && a.status === "pending").sort((a, b) => a.level_order - b.level_order)[0];
-  const editables = docs.filter((d) => ["draft", "pending", "rejected"].includes(d.approval_status)).map((d) => d.id);
+  const { data: access } = useMyAccess();
+  const peutSaisir = (access?.permissions ?? []).includes("ap.invoice");
+  const editables = peutSaisir ? docs.filter((d) => ["draft", "pending", "rejected"].includes(d.approval_status)).map((d) => d.id) : [];
   const aDecider = docs.filter((d) => d.approval_status === "submitted" && pendingOf(d.id)).map((d) => d.id);
   const invalidate = ["ap-invoices", "ap-invoice-approvals", "ap-aging", "journal-entries"];
   const go = async (ids: string[], question: string, done: string, run: (id: string) => Promise<void>) => {
@@ -578,10 +580,12 @@ function APInvoiceActions({ inv, approvals, onEdit, guidance = false }: { inv: A
   const dejaDecide = approvals.some((a) => a.invoice_id === inv.id && a.status === "approved" && a.decided_by === user?.id);
   const peutDecider = !!pending && !isCreator && !dejaDecide
     && (access?.permissions ?? []).includes(`ap.approve_l${Math.min(pending.level_order, 4)}`);
+  // Même droit que la base (V416) : sans lui, modifier, soumettre et supprimer seraient refusés.
+  const peutSaisir = (access?.permissions ?? []).includes("ap.invoice");
   const b = "h-7 text-[10px]";
   return (
     <>
-      {(s === "draft" || s === "pending" || s === "rejected") && (
+      {peutSaisir && (s === "draft" || s === "pending" || s === "rejected") && (
         <>
           {(!guidance || s === "rejected") && <Button size="sm" variant={guidance ? "default" : "ghost"} className={b} onClick={event => onEdit(event.currentTarget)}>{guidance ? "Corriger la facture" : "Modifier"}</Button>}
           {(!guidance || s !== "rejected") && <Button size="sm" variant={guidance ? "default" : "outline"} className={b} disabled={submit.isPending} onClick={() => submit.mutate(inv.id)}>{guidance ? "Soumettre à l'approbation" : "Soumettre"}</Button>}
