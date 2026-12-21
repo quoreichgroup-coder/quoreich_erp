@@ -19,6 +19,8 @@ import { cn } from "@/lib/utils";
 import { useGLPeriods } from "@/hooks/use-gl-data";
 import { useGlAccountOptions } from "@/hooks/use-accounting-setup";
 import { useMyAccess } from "@/hooks/use-my-access";
+import { useAdoptLedgerEntries } from "@/hooks/use-treasury-accounts";
+import { appConfirm } from "@/lib/app-dialogs";
 import { tr } from "@/i18n";
 import { formatDate, formatDateTime, formatNumber } from "@/lib/locale-format";
 import { useTranslation } from "react-i18next";
@@ -174,6 +176,10 @@ const GAP_LABEL = lazyValue(() => ({ ledger_only: tr("gl:control.gap_ledger_only
 /** Pièces en cause d'un écart de trésorerie : l'écart seul ne disait pas quoi corriger (V421). */
 function TreasuryGaps({ asOf }: { asOf: string }) {
   const q = useTreasuryGaps(asOf, true);
+  const { data: access } = useMyAccess();
+  const adopt = useAdoptLedgerEntries();
+  // Comptes ayant des pièces au grand livre sans mouvement : reprise possible en une fois (V423).
+  const adoptable = [...new Map((q.data ?? []).filter((g) => g.kind === "ledger_only").map((g) => [g.bank_account_id, g.account_name])).entries()];
   if (q.isLoading) return <div className="p-4 flex justify-center"><Loader2 className="w-4 h-4 animate-spin" /></div>;
   if (q.isError) return <div className="p-4 text-xs text-destructive" role="alert">{(q.error as Error).message}</div>;
   if (!q.data?.length) return null;
@@ -181,6 +187,12 @@ function TreasuryGaps({ asOf }: { asOf: string }) {
     <div className="border-t border-border p-3 space-y-2" data-testid="treasury-gaps">
       <h3 className="text-sm font-semibold">{tr("gl:control.gap_title")}</h3>
       <p className="text-[11px] text-muted-foreground">{tr("gl:control.gap_help")}</p>
+      {access?.permissions.includes("treasury.manage_accounts") && adoptable.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          {adoptable.map(([id, name]) => (
+            <Button key={id} size="sm" variant="outline" className="h-auto max-w-full whitespace-normal py-1.5 text-xs min-h-11 sm:min-h-8" disabled={adopt.isPending}
+              onClick={async () => { if (await appConfirm(tr("gl:control.gap_adopt_confirm", { account: name }))) adopt.mutate(id); }}>{tr("gl:control.gap_adopt", { account: name })}</Button>))}
+        </div>)}
       <div className="overflow-x-auto">
         <Table aria-label={tr("gl:control.gap_title")} className="w-full text-xs">
           <thead><tr className="border-b border-border bg-muted/30 text-muted-foreground">

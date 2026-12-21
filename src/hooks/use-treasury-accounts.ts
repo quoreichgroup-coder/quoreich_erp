@@ -70,6 +70,26 @@ function useRpc<V>(fn: (v: V) => Promise<unknown>, ok: string) {
   return useMutation({ mutationFn: fn, onSuccess: () => { invalidate(qc); toast.success(ok); }, onError: (e: Error) => toast.error(e.message) });
 }
 
+/** Solde du grand livre à la date d'ouverture (V423), proposé à la création d'un compte de trésorerie. */
+export function useOpeningProposal(glAccountId: string, date: string | null, enabled: boolean) {
+  const { data: tenantId } = useTenantId();
+  return useQuery({
+    queryKey: ["treasury-opening-proposal", tenantId, glAccountId, date],
+    enabled: enabled && !!tenantId && !!glAccountId && !!date,
+    retry: false,
+    queryFn: async () => Number(await rpc("treasury_opening_proposal", { _gl_account: glAccountId, _date: date })),
+  });
+}
+
+/** Reprise en trésorerie des pièces déjà au grand livre (V423) : mouvements créés, aucune écriture. */
+export function useAdoptLedgerEntries() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (account: string) => Number(await rpc("adopt_ledger_entries", { _account: account })),
+    onSuccess: (n) => { invalidate(qc); if (n) toast.success(`${n} pièce(s) reprise(s) du grand livre en trésorerie`); else toast.info("Aucune pièce à reprendre : le solde d'ouverture couvre déjà les pièces antérieures."); },
+    onError: (e: Error) => toast.error(e.message),
+  });
+}
 export const useSetDefaultTreasuryAccount = () => useRpc((id: string) => rpc("set_default_treasury_account", { _account: id }), "Compte par défaut enregistré");
 export const useRecordTreasuryMovement = () => useRpc((v: { account: string; date: string; amount: number; counter: string; description: string; reference: string }) =>
   rpc("record_treasury_movement", { _account: v.account, _date: v.date, _amount: v.amount, _counter_account: v.counter, _description: v.description, _reference: v.reference || null }),
