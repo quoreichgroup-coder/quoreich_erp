@@ -288,7 +288,7 @@ BEGIN
         IF line.id IS NULL OR (_active AND NOT line.active) THEN RAISE EXCEPTION 'Ligne inconnue ou inactive' USING ERRCODE='22023'; END IF;
         IF _active AND NOT EXISTS (SELECT 1 FROM public.production_work_center_bindings b JOIN public.eam_work_centers w ON w.tenant_id=b.tenant_id AND w.id=b.work_center_id
             WHERE b.tenant_id=t AND b.work_center_id=_wc AND b.site_id=line.site_id AND b.active AND w.active) THEN
-          RAISE EXCEPTION 'Centre de travail non rattaché au site de la ligne : rattachez-le d''abord dans Production' USING ERRCODE='22023';
+          RAISE EXCEPTION 'Poste de production non rattaché au site de la ligne : rattachez-le d''abord dans Production' USING ERRCODE='22023';
         END IF;
         IF nullif(btrim(_data->>'equipment_code'),'') IS NOT NULL THEN
           SELECT e.id INTO _equipment FROM public.inventory_equipment e WHERE e.tenant_id=t AND e.code=btrim(_data->>'equipment_code');

@@ -153,7 +153,7 @@ export function DowntimeMasterData({ tenant, canManage }: { tenant: string; canM
       <TabsList className="h-auto flex-wrap justify-start">{TABS.map((value) => <TabsTrigger key={value} value={value}>{t(`master.tabs.${value}`)}</TabsTrigger>)}</TabsList>
       <TabsContent value={tab} className="space-y-3">
         <p className="text-sm text-muted-foreground">{t(`master.help.${tab}`)}</p>
-        {missing && <p role="note" className="text-sm">{t(`master.${missing}`)} {missing !== "needLine" && <Link className="underline" to="/production/master-data">{t("master.openProduction")}</Link>}</p>}
+        {missing && <p role="note" className="text-sm">{t(`master.${missing}`)} {missing !== "needLine" && <Link className="underline" to={`/production/master-data?tab=${missing === "needSite" ? "sites" : "resources"}`}>{t("master.openProduction")}</Link>}</p>}
         <div className="flex flex-wrap items-center gap-2">
           {canManage && <Button disabled={Boolean(missing)} onClick={create}>{t(`master.add.${tab}`)}</Button>}
           {canManage && tab === "reasons" && rows.length === 0 && <Button variant="outline" disabled={busy} onClick={() => void run("propose_reasons")}>{t("master.propose")}</Button>}

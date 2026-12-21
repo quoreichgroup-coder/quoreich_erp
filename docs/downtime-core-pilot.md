@@ -41,7 +41,7 @@ Inchangé : données synthétiques seulement, aucun indicateur publié, aucune m
 Structure reprise de SAP MII / OEE et validée par le propriétaire le 21/12/2026. Ce lot ne crée aucun arrêt réel et ne publie aucun indicateur.
 
 - **Lignes** (`downtime_lines`) : un site de Production (`core_sites`), qui porte aussi le fuseau horaire.
-- **Points d'arrêt** (`downtime_points`) : un centre de travail rattaché au même site dans Production, un équipement facultatif, goulot ou non,
+- **Points d'arrêt** (`downtime_points`) : un poste de production rattaché au même site dans Production, un équipement facultatif, goulot ou non,
   dates de validité. Une machine n'est suivie que par un point actif.
 - **Motifs** (`downtime_reasons`) : famille, catégorie, motif. Le motif porte l'effet sur le temps (planifié, non planifié, flux) et peut être limité
   à des points. Une liste de départ est proposée à la demande, jamais imposée.

@@ -39,7 +39,7 @@ describe("Données de base Downtime", () => {
   it("n'offre que les centres de travail du site de la ligne et renvoie la version lue", async () => {
     show("points");
     fireEvent.click(await screen.findByRole("button", { name: "Modifier P1" }));
-    const centers = within(screen.getByLabelText("Centre de travail")).getAllByRole("option").map((option) => option.textContent);
+    const centers = within(screen.getByLabelText("Poste de production")).getAllByRole("option").map((option) => option.textContent);
     expect(centers).toEqual(["Choisir…", "W1 · Concassage"]);
     fireEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
