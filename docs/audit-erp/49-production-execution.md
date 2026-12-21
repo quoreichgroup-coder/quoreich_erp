@@ -97,8 +97,14 @@ parcours navigateur.
   suite sur les mêmes données (API et écrans de `main` 6b99684, base neuve). Articles, site, poste, nomenclature, gamme et
   version approuvées par le second membre ; ordre lancé, sorti, retourné, confirmé, contre-passé, en-cours comptabilisé,
   entré en stock et clôturé avec les chiffres du scénario SQL ; les 21 pages et onglets et le détail d'un ordre à 390 px.
-  **Non joué dans le nuage.** Aucun rôle standard ne porte `production.approve` : la société crée un rôle sur mesure.
-- **Reste** : le même parcours dans le nuage ; conversion automatique du programme directeur en ordres (VS-06) ;
+  Aucun rôle standard ne porte `production.approve` : la société crée un rôle sur mesure.
+- **Même parcours dans le nuage, le 21/12/2026** (accord du propriétaire, société de test) : 5 sur 5, puis rejoué sur site,
+  5 sur 5. Il a révélé un défaut d'écran corrigé : après une action, l'ordre vidait tous les champs saisis une fois sa
+  relecture finie ; dans le nuage, plus lent, une quantité tapée entre-temps (sortie après lancement) était effacée.
+  Chaque action ne vide plus que ses propres champs (test Vitest dédié). Préalables remis en état, avec accord : langue
+  du compte administrateur de test revenue au français ; période Stocks de décembre 2026 rouverte, avec motif, dans la
+  société de test (l'exercice 2026 y était presque entièrement clôturé).
+- **Reste** : conversion automatique du programme directeur en ordres (VS-06) ;
   réservation de stock (VS-07) ; lots et généalogie (VS-09) ; recette métier du propriétaire.
 - Pour un produit fini, un **jeu de comptes d'article** « Produits finis » (36 / 736) donne la comptabilisation
   SYSCOHADA attendue ; sans jeu, les rôles par défaut de la société s'appliquent (311 / 6031).

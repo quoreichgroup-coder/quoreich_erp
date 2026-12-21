@@ -75,3 +75,24 @@ it("shows the database refusal and keeps cancel disabled without a reason", asyn
   expect(await screen.findByRole("alert")).toHaveTextContent("Taux horaire manquant pour le poste OVEN");
   expect(within(screen.getByRole("table", { name: "Ordres de fabrication" })).getByText("Créé")).toBeInTheDocument();
 });
+it("keeps a quantity typed while the previous action is still refreshing", async () => {
+  // Nuage : le détail affiche déjà « Lancé » alors que la liste se relit encore ; la fin du lancement ne doit pas
+  // effacer la quantité saisie entre-temps pour la sortie.
+  const base = backend.request.getMockImplementation()!;
+  let finishList: () => void = () => undefined;
+  let holdList = false;
+  backend.request.mockImplementation(async (tenant: string, action: string, data: Record<string, unknown>) => {
+    if (action === "list" && holdList) { holdList = false; await new Promise<void>(resolve => { finishList = resolve; }); }
+    if (action === "release") holdList = true;
+    return base(tenant, action, data);
+  });
+  show();
+  fireEvent.click(await screen.findByRole("button", { name: "OF-2027-0001" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Lancer" }));
+  const input = await screen.findByLabelText("Quantité à mouvementer pour C-1");
+  fireEvent.change(input, { target: { value: "10" } });
+  finishList();
+  await waitFor(() => expect(within(screen.getByRole("table", { name: "Ordres de fabrication" })).getByText("Lancé")).toBeInTheDocument());
+  await waitFor(() => expect(screen.getByRole("button", { name: "Sortir" })).toBeEnabled());
+  expect(screen.getByLabelText("Quantité à mouvementer pour C-1")).toHaveValue("10");
+});

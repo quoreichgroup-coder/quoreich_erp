@@ -162,7 +162,13 @@ function OrderDetail({ tenant, id, context }: { tenant: string; id: string; cont
   const lines = Object.entries(moves).filter(([, q]) => q.trim() !== "").map(([component_id, quantity]) => ({ component_id, quantity: quantity.trim() }));
   async function act(action: string, data: Record<string, unknown> = {}) {
     const result = await run(action, { id: o.id, ...data });
-    if (result) { setMoves({}); setReceiveQty(""); setReason(""); setConfirm(f => ({ ...f, yield_quantity: "", scrap_quantity: "", minutes: "", final: false })); }
+    if (!result) return;
+    // Seuls les champs consommés par l'action sont vidés : la relecture qui suit peut finir après qu'on a déjà
+    // saisi la quantité de l'étape suivante (nuage, temps réel), et elle ne doit pas l'effacer.
+    if (action === "issue" || action === "return") setMoves({});
+    if (action === "receive") setReceiveQty("");
+    if (action === "confirm") setConfirm(f => ({ ...f, yield_quantity: "", scrap_quantity: "", minutes: "", final: false }));
+    if ("reason" in data) setReason("");
   }
   const summary: [string, Num | null][] = [["plannedCost", o.planned_cost], ["plannedUnitCost", o.planned_unit_cost], ["issued", o.issued_value],
     ["returned", o.returned_value], ["activity", o.activity_value], ["received", o.received_value], ["actualCost", o.actual_cost], ["variance", o.variance]];
