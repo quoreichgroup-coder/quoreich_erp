@@ -105,6 +105,15 @@ class DowntimeIndicateursIT {
         + "r:=" + rapport("2026-03-09", "2026-03-09", "'{}'") + ";" + check("r->'totals'->>'availability'='88.89' AND r->'points'->1->>'availability'='83.33'", "somme des minutes", "r"));
   }
 
+  /** Un arrêt commencé avant le quart le couvre encore des jours plus tard, même si un arrêt annulé a débuté entre-temps. */
+  @Test void aLongStopCoversEveryLaterShift() {
+    scenario(JOUR + "s:=pg_temp.arret(p,'2026-03-17T10:00','2026-03-17T10:30'," + motif("m1") + ");PERFORM pg_temp.agir('cancel',s,'{\"reason\":\"Erreur\"}');"
+        + "PERFORM pg_temp.arret(p,'2026-03-16T07:00','2026-03-19T09:00'," + motif("m1") + ");"
+        + mesure("2026-03-18", "'{}'") + check("r->'totals'->>'unscheduled'='600' AND r->'totals'->>'unknown'='0' AND r->'totals'->>'availability'='0.00' AND r->'counts'->>'active'='1'", "jour couvert", "r")
+        + "r:=" + rapport("2026-03-16", "2026-03-19", "jsonb_build_object('point_id',p)") + ";"
+        + check("r->'totals'->>'required'='2400' AND r->'totals'->>'unscheduled'='1860' AND r->'pareto'->0->>'minutes'='1860' AND jsonb_array_length(r->'pareto')=1", "quatre jours", "r"));
+  }
+
   @Test void todayStopsAtTheCurrentMinuteAndAccessIsChecked() {
     scenario(quart("T", "00:00", "00:00", "[]")
         + "s:=pg_temp.arret(p,pg_temp.il_y_a(2880)," + "pg_temp.il_y_a(2870)," + motif("m1") + ");"

@@ -95,6 +95,7 @@ Les chiffres sont **provisoires**. Rien n'est figé avant le lot MII-4 : changer
 - **Causes** : la liste comprend les micro-arrêts et les arrêts planifiés, avec leur part à part. Chaque ligne ouvre les arrêts qui la composent (200 au plus).
 - **Écrans** : tableau de bord (sept derniers jours), rapports (site, ligne, point, quart, période de 366 jours au plus), exports Excel, CSV et PDF.
 - **Accès** : `downtime.read`, `downtime_report`, API `POST /api/v1/downtime/report/{summary|contributions}`.
+- **Dépendance** : `dt_stops_in` suppose que deux arrêts non annulés d'un point ne se chevauchent jamais. `downtime_stop('declare')`, seul à insérer un arrêt, le garantit sous le verrou du point. Un futur import devra passer par lui ou refaire ce contrôle.
 - **Non calculés ici** : disponibilité d'une ligne (MII-5), MTTR et MTBF (Maintenance), TRS.
 
 Preuves : `DowntimeIndicateursIT`, `DowntimeReport.test.tsx`, parcours sur site 138.
