@@ -4,6 +4,7 @@
 #
 #   SOCIETE=<uuid> DOSSIER=<hors dépôt> CONTENEUR=qerp-main-postgres BASE=qerp [API=qerp-main-api] \
 #     bash scripts/sauvegarde/dump-societe.sh
+#   (sans Docker : SITE_DB_URL et FICHIERS à la place de CONTENEUR / BASE / API, voir acces.sh)
 #   SOCIETE=<uuid> DOSSIER=<hors dépôt> SOURCE_DB_URL=<Supabase, pooler 6543> bash scripts/sauvegarde/dump-societe.sh
 #
 # - Refuse une société en anomalie (écritures déséquilibrées, piste d'audit rompue) ; FORCER=oui l'accepte en le notant.
@@ -12,13 +13,13 @@
 # - COMPTES=oui : écrit À PART les comptes de connexion des membres (empreintes bcrypt), jamais dans l'archive (D2).
 set -euo pipefail
 : "${SOCIETE:?SOCIETE requise (uuid)}"; : "${DOSSIER:?DOSSIER requis (hors dépôt)}"
-CONTENEUR="${CONTENEUR:-}"; BASE="${BASE:-qerp}"; SOURCE_DB_URL="${SOURCE_DB_URL:-}"; API="${API:-}"
+BASE="${BASE:-qerp}"; SOURCE_DB_URL="${SOURCE_DB_URL:-}"; API="${API:-}"
 FORCER="${FORCER:-non}"; COMPTES="${COMPTES:-non}"
 [[ "$SOCIETE" =~ ^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$ ]] || { echo "SOCIETE : uuid attendu." >&2; exit 1; }
-{ [ -n "$CONTENEUR" ] && [ -z "$SOURCE_DB_URL" ]; } || { [ -z "$CONTENEUR" ] && [ -n "$SOURCE_DB_URL" ]; } \
-  || { echo "Donner CONTENEUR (sur site) OU SOURCE_DB_URL (nuage)." >&2; exit 1; }
 export PGCLIENTENCODING=UTF8 MSYS_NO_PATHCONV=1
-ICI="$(cd "$(dirname "$0")" && pwd)"
+ICI="$(cd "$(dirname "$0")" && pwd)"; . "$ICI/acces.sh"
+if [ -z "$SOURCE_DB_URL" ]; then exiger_acces_site
+elif [ -n "$CONTENEUR$SITE_DB_URL" ]; then echo "SOURCE_DB_URL (nuage) exclut CONTENEUR et SITE_DB_URL." >&2; exit 1; fi
 mkdir -p "$DOSSIER"; DOSSIER="$(cd "$DOSSIER" && pwd)"
 case "$DOSSIER/" in "$(cd "$ICI/../.." && pwd)"/*) echo "REFUS : DOSSIER est dans le dépôt ; l'archive contient des données réelles." >&2; exit 1;; esac
 
@@ -26,18 +27,18 @@ TRAVAIL="$(mktemp -d "$DOSSIER/.dump-XXXXXX")"; DISTANT=""
 nettoyer() { rm -rf "$TRAVAIL"; [ -z "$DISTANT" ] || docker exec "$CONTENEUR" rm -rf "$DISTANT" 2>/dev/null || true; }
 trap nettoyer EXIT
 umask 077; mkdir -p "$TRAVAIL/a/tables"
+if [ -z "$SOURCE_DB_URL" ]; then sql() { psql_site -At -F $'\t' -v societe="$SOCIETE" "$@"; }; fi
 if [ -n "$CONTENEUR" ]; then
-  sql() { docker exec -i "$CONTENEUR" psql -U postgres -d "$BASE" -X -q -At -F $'\t' -v ON_ERROR_STOP=1 -v societe="$SOCIETE" "$@"; }
   DISTANT="$(docker exec "$CONTENEUR" mktemp -d /tmp/dump-societe-XXXXXX)"; VERS="$DISTANT"
 else
-  sql() { psql "$SOURCE_DB_URL" -X -q -At -F $'\t' -v ON_ERROR_STOP=1 -v societe="$SOCIETE" "$@"; }
+  [ -z "$SOURCE_DB_URL" ] || sql() { psql "$SOURCE_DB_URL" -X -q -At -F $'\t' -v ON_ERROR_STOP=1 -v societe="$SOCIETE" "$@"; }
   VERS="$(cygpath -m "$TRAVAIL/a/tables" 2>/dev/null || echo "$TRAVAIL/a/tables")"
 fi
 
 echo "1/4 Société, version et plan…"
 NOM="$(sql <<< "SELECT name FROM public.tenants WHERE id = :'societe';" | tr -d '\r')"
 [ -n "$NOM" ] || { echo "Société $SOCIETE introuvable." >&2; exit 1; }
-if [ -n "$CONTENEUR" ]; then
+if [ -z "$SOURCE_DB_URL" ]; then
   VERSION="$(sql <<< "SELECT 'V' || max(version::int) FROM public.flyway_schema_history WHERE success AND version ~ '^[0-9]+\$';" | tr -d '\r')"
 else
   VERSION="$(sql <<< "SELECT filename FROM qerp_deploy.applied_migrations;" | tr -d '\r' | node "$(cygpath -m "$ICI" 2>/dev/null || echo "$ICI")/version-schema.mjs")"
@@ -74,13 +75,14 @@ fi
 
 echo "3/4 Fichiers…"
 CITES="$(grep -c $'^FICHIER\t' "$TRAVAIL/a/constat.tsv" || true)"; COPIES=0; MANQUANTS=0
-if [ "$CITES" -gt 0 ] && [ -n "$API" ]; then
+if [ "$CITES" -gt 0 ] && [ -n "$API$FICHIERS" ]; then
   mkdir -p "$TRAVAIL/a/fichiers"
-  docker cp -q "$API:/app/data/files/$SOCIETE" "$(cygpath -m "$TRAVAIL/a/fichiers" 2>/dev/null || echo "$TRAVAIL/a/fichiers")/" || true
+  if [ -n "$FICHIERS" ]; then cp -r "$FICHIERS/$SOCIETE" "$TRAVAIL/a/fichiers/" || true
+  else docker cp -q "$API:/app/data/files/$SOCIETE" "$(cygpath -m "$TRAVAIL/a/fichiers" 2>/dev/null || echo "$TRAVAIL/a/fichiers")/" || true; fi
   while IFS=$'\t' read -r _ f; do if [ -f "$TRAVAIL/a/fichiers/$f" ]; then COPIES=$((COPIES+1)); else MANQUANTS=$((MANQUANTS+1)); fi
   done < <(grep $'^FICHIER\t' "$TRAVAIL/a/constat.tsv")
 fi
-[ -n "$API" ] || MANQUANTS="$CITES"
+[ -n "$API$FICHIERS" ] || MANQUANTS="$CITES"
 
 echo "4/4 Archive…"
 HORODATAGE="$(date +%Y%m%d-%H%M%S)"
@@ -93,7 +95,7 @@ tar -C "$TRAVAIL/a" -czf "$ARCHIVE.tar.gz.part" . && mv "$ARCHIVE.tar.gz.part" "
 ( cd "$DOSSIER" && sha256sum "$(basename "$ARCHIVE").tar.gz" > "$ARCHIVE.sha256" )
 
 if [ "$COMPTES" = oui ]; then
-  if [ -n "$CONTENEUR" ]; then
+  if [ -z "$SOURCE_DB_URL" ]; then
     sql <<< "COPY (SELECT a.user_id, a.email, a.password_hash, a.email_confirmed_at, p.full_name, a.created_at FROM qerp_identity.accounts a JOIN public.profiles p ON p.id = a.user_id WHERE p.tenant_id = :'societe'::uuid) TO STDOUT WITH (FORMAT csv);"
   else
     sql <<< "COPY (SELECT u.id, lower(btrim(u.email)), u.encrypted_password, u.email_confirmed_at, p.full_name, u.created_at FROM auth.users u JOIN public.profiles p ON p.id = u.id WHERE p.tenant_id = :'societe'::uuid AND u.deleted_at IS NULL AND u.encrypted_password ~ '^\\\$2[aby]\\\$[0-9]{2}\\\$.{53}\$') TO STDOUT WITH (FORMAT csv);"

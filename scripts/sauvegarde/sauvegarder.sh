@@ -6,7 +6,7 @@
 #   CONTENEUR=qerp-main-postgres BASE=qerp DOSSIER=/c/Users/.../QERP-backups/qerp-main \
 #   [MOTIF=avant-migration] [FORCER=oui] bash scripts/sauvegarde/sauvegarder.sh
 #
-# - CONTENEUR : conteneur PostgreSQL (docker exec, rôle postgres) ; BASE : base à sauvegarder.
+# - CONTENEUR et BASE, ou SITE_DB_URL (voir acces.sh).
 # - DOSSIER : hors dépôt (les sauvegardes contiennent des données réelles). Sous-dossiers :
 #     quotidien/ (7 gardées), hebdomadaire/ (4, le dimanche), mensuel/ (12, le 1er), ponctuel/ (jamais
 #     supprimées : MOTIF donné = sauvegarde avant migration, déploiement, clôture ou script de correction).
@@ -14,12 +14,11 @@
 # Chaque sauvegarde a son manifeste .txt : version du schéma, contrôles, volumes, SHA-256 du fichier.
 set -euo pipefail
 
-: "${CONTENEUR:?CONTENEUR requis}"
-: "${BASE:?BASE requise}"
 : "${DOSSIER:?DOSSIER requis (hors dépôt)}"
 MOTIF="${MOTIF:-}"
 FORCER="${FORCER:-non}"
 ICI="$(cd "$(dirname "$0")" && pwd)"
+. "$ICI/acces.sh"; exiger_acces_site
 HORODATAGE="$(date +%Y%m%d-%H%M%S)"
 
 case "$DOSSIER" in
@@ -31,7 +30,7 @@ mkdir -p "$DOSSIER"/{quotidien,hebdomadaire,mensuel,ponctuel}
 CONTROLE="$(mktemp)"; trap 'rm -f "$CONTROLE"' EXIT
 
 echo "1/3 Contrôle d'intégrité de $BASE…"
-docker exec -i "$CONTENEUR" psql -U postgres -d "$BASE" -X -q -v ON_ERROR_STOP=1 -f - \
+psql_site -f - \
   < "$ICI/controle.sql" > "$CONTROLE"
 ANOMALIES="$(awk -F'|' '$1=="CONTROLE" && $4+0>0 {n+=$4} END {print n+0}' "$CONTROLE")"
 VERSION="$(awk -F'|' '$1=="VERSION" {print $2}' "$CONTROLE")"
@@ -53,11 +52,11 @@ else
 fi
 
 echo "2/3 Sauvegarde ($VERSION) vers $CIBLE/$NOM.dump…"
-docker exec "$CONTENEUR" pg_dump -U postgres -Fc -d "$BASE" > "$CIBLE/$NOM.dump.part"
+pg_dump_site > "$CIBLE/$NOM.dump.part"
 mv "$CIBLE/$NOM.dump.part" "$CIBLE/$NOM.dump"
 EMPREINTE="$(sha256sum "$CIBLE/$NOM.dump" | cut -d' ' -f1)"
 {
-  echo "BASE|$BASE"; echo "CONTENEUR|$CONTENEUR"; echo "DATE|$HORODATAGE"; echo "MOTIF|${MOTIF:-quotidien}"
+  echo "BASE|$BASE"; echo "CONTENEUR|${CONTENEUR:-connexion directe}"; echo "DATE|$HORODATAGE"; echo "MOTIF|${MOTIF:-quotidien}"
   echo "SHA256|$EMPREINTE"; echo "TAILLE|$(stat -c %s "$CIBLE/$NOM.dump")"
   cat "$CONTROLE"
 } > "$CIBLE/$NOM.txt"

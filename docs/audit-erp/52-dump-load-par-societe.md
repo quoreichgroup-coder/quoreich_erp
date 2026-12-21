@@ -65,6 +65,13 @@ Taille de la base vide : 60 Mo.
   25 976 lignes) chargée sur site : 0 rupture de la piste d'audit, les 7 contrôles d'intégrité de
   l'application réussis. Refus vérifiés : archive altérée, autre version, mauvais nom, membre d'une
   autre société, numéro d'audit pris, table non classée.
+- **Archive forgée** (relecture du 21/12/2026) : le nom de l'archive ne prouve rien, c'est la
+  société présente dans la cible qui doit porter ce nom ; `SOCIETE` impose en plus l'identifiant
+  attendu. Une ligne d'une autre société glissée dans l'archive passait inaperçue (elle échappait
+  au constat) : le total de chaque table est maintenant vérifié. Les deux archives sont refusées.
+- **Sans Docker** (`acces.sh`) : `SITE_DB_URL` et `FICHIERS` remplacent `CONTENEUR`, `BASE` et
+  `API`, pour un futur service de sauvegarde qui n'aura jamais le socket Docker. Cycle complet
+  essayé dans un conteneur PostgreSQL ordinaire, 7 fichiers joints rendus à l'identique.
 - **Limites** : cible sur site seulement ; les fichiers du nuage (buckets) ne sont pas dans
   l'archive, le script le signale avec leur nombre ; pas d'anonymisation.
 

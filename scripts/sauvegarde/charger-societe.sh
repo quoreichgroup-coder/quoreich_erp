@@ -4,6 +4,9 @@
 #   ARCHIVE=<...tar.gz> CONTENEUR=<postgres> BASE=<base> [API=<api>] [COMPTES=<...comptes.csv>] \
 #     [SAUVEGARDES=<dossier hors dépôt> APPLIQUER=oui NOM='<nom exact>'] bash scripts/sauvegarde/charger-societe.sh
 #
+# Sans Docker : SITE_DB_URL et FICHIERS à la place de CONTENEUR / BASE / API (voir acces.sh).
+# SOCIETE=<uuid> (facultatif) : refuse toute archive d'une autre société.
+#
 # SIMULATION PAR DÉFAUT : tout est chargé et contrôlé, puis annulé. APPLIQUER=oui exige NOM (le nom exact de la société)
 # et SAUVEGARDES : la base est d'abord sauvegardée entière (sauvegarder.sh).
 #
@@ -16,10 +19,10 @@
 # Les déclencheurs sont neutralisés (sinon tout serait recomptabilisé et renuméroté). PostgreSQL ne contrôle alors plus
 # les clés étrangères : le script les vérifie toutes lui-même avant d'enregistrer.
 set -euo pipefail
-: "${ARCHIVE:?ARCHIVE requise}"; : "${CONTENEUR:?CONTENEUR requis (cible sur site)}"; : "${BASE:?BASE requise}"
+: "${ARCHIVE:?ARCHIVE requise}"
 API="${API:-}"; COMPTES="${COMPTES:-}"; APPLIQUER="${APPLIQUER:-non}"
 export PGCLIENTENCODING=UTF8 MSYS_NO_PATHCONV=1
-ICI="$(cd "$(dirname "$0")" && pwd)"
+ICI="$(cd "$(dirname "$0")" && pwd)"; . "$ICI/acces.sh"; exiger_acces_site
 natif() { cygpath -m "$1" 2>/dev/null || echo "$1"; }
 [ -f "$ARCHIVE" ] || { echo "Archive introuvable : $ARCHIVE" >&2; exit 1; }
 [ -z "$COMPTES" ] || [ -f "$COMPTES" ] || { echo "Fichier de comptes introuvable : $COMPTES" >&2; exit 1; }
@@ -31,14 +34,15 @@ trap nettoyer EXIT
 
 echo "1/5 Archive…"
 tar -C "$TRAVAIL" -xzf "$ARCHIVE"
-( cd "$TRAVAIL" && sha256sum --quiet -c SOMMES ) || { echo "REFUS : archive altérée." >&2; exit 1; }
+( cd "$TRAVAIL" && sha256sum -c SOMMES > /dev/null ) || { echo "REFUS : archive altérée." >&2; exit 1; }
 [ "$(find "$TRAVAIL" -type f ! -name SOMMES | wc -l)" = "$(wc -l < "$TRAVAIL/SOMMES")" ] || { echo "REFUS : fichier non déclaré dans l'archive." >&2; exit 1; }
 lire() { awk -F'\t' -v k="$1" '$1==k {print $2}' "$TRAVAIL/manifeste.tsv"; }
 [ "$(lire FORMAT)" = 1 ] || { echo "REFUS : format d'archive inconnu." >&2; exit 1; }
-SOCIETE="$(lire SOCIETE)"; NOM_ARCHIVE="$(lire NOM)"; VERSION="$(lire VERSION)"
+ATTENDUE="${SOCIETE:-}"; SOCIETE="$(lire SOCIETE)"; NOM_ARCHIVE="$(lire NOM)"; VERSION="$(lire VERSION)"
 [[ "$SOCIETE" =~ ^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$ ]] || { echo "REFUS : manifeste invalide." >&2; exit 1; }
+[ -z "$ATTENDUE" ] || [ "$ATTENDUE" = "$SOCIETE" ] || { echo "REFUS : l'archive est celle d'une autre société ($SOCIETE)." >&2; exit 1; }
 if [ "$APPLIQUER" = oui ] && [ "${NOM:-}" != "$NOM_ARCHIVE" ]; then echo "REFUS : NOM doit valoir exactement « $NOM_ARCHIVE »." >&2; exit 1; fi
-sql() { docker exec -i "$CONTENEUR" psql -U postgres -d "$BASE" -X -q -At -F $'\t' -v ON_ERROR_STOP=1 -v societe="$SOCIETE" "$@"; }
+sql() { psql_site -At -F $'\t' -v societe="$SOCIETE" "$@"; }
 
 echo "2/5 Version et structure de la cible…"
 CIBLE="$(sql <<< "SELECT 'V' || max(version::int) FROM public.flyway_schema_history WHERE success AND version ~ '^[0-9]+\$';" | tr -d '\r')"
@@ -46,34 +50,39 @@ CIBLE="$(sql <<< "SELECT 'V' || max(version::int) FROM public.flyway_schema_hist
 { echo "BEGIN;"; cat "$ICI/plan-societe.sql"; echo "SELECT tbl, cols, types FROM _plan ORDER BY tbl COLLATE \"C\"; ROLLBACK;"; } | sql | tr -d '\r' > "$TRAVAIL/cible.tsv"
 diff "$TRAVAIL/structure.tsv" "$TRAVAIL/cible.tsv" > "$TRAVAIL/ecart" || { echo "REFUS : structure différente malgré la même version :" >&2; cut -c1-200 "$TRAVAIL/ecart" | head -10 >&2; exit 1; }
 EXISTE="$(sql <<< "SELECT name FROM public.tenants WHERE id = :'societe';" | tr -d '\r')"
+# Le nom de l'archive ne prouve rien : c'est la société remplacée, dans la cible, qui doit porter ce nom.
+[ -z "$EXISTE" ] || [ "$EXISTE" = "$NOM_ARCHIVE" ] || { echo "REFUS : cette base connaît la société $SOCIETE sous le nom « $EXISTE », l'archive sous « $NOM_ARCHIVE »." >&2; exit 1; }
 [ -n "$EXISTE" ] && echo "  « $EXISTE » existe déjà : ses données seront REMPLACÉES" || echo "  « $NOM_ARCHIVE » : nouvelle société dans cette base"
 
 if [ "$APPLIQUER" = oui ]; then
   echo "3/5 Sauvegarde de la base cible…"
-  CONTENEUR="$CONTENEUR" BASE="$BASE" DOSSIER="$SAUVEGARDES" MOTIF=avant-chargement-societe FORCER=oui bash "$ICI/sauvegarder.sh"
+  CONTENEUR="$CONTENEUR" SITE_DB_URL="$SITE_DB_URL" BASE="$BASE" DOSSIER="$SAUVEGARDES" MOTIF=avant-chargement-societe FORCER=oui bash "$ICI/sauvegarder.sh"
 else echo "3/5 Simulation : pas de sauvegarde"; fi
 
 echo "4/5 Chargement et contrôles…"
-DISTANT="$(docker exec "$CONTENEUR" mktemp -d /tmp/charger-societe-XXXXXX)"
+if [ -n "$CONTENEUR" ]; then DISTANT="$(docker exec "$CONTENEUR" mktemp -d /tmp/charger-societe-XXXXXX)"; LU="$DISTANT"; else LU="$(natif "$TRAVAIL/tables")"; fi
 grep $'^TABLE\t' "$TRAVAIL/constat.tsv" | cut -f2- > "$TRAVAIL/tables/_attendu"
 grep $'^UTILISATEUR\t' "$TRAVAIL/constat.tsv" | cut -f2- > "$TRAVAIL/tables/_utilisateurs" || true
 grep $'^SEQUENCE\t' "$TRAVAIL/constat.tsv" | cut -f2- > "$TRAVAIL/tables/_sequences" || true
 grep $'^PROFIL\t' "$TRAVAIL/constat.tsv" | cut -f2- > "$TRAVAIL/tables/_profils_import" || true
-docker cp -q "$(natif "$TRAVAIL/tables")/." "$CONTENEUR:$DISTANT"
-docker exec -u root "$CONTENEUR" chown -R postgres "$DISTANT"
+if [ -n "$CONTENEUR" ]; then
+  docker cp -q "$(natif "$TRAVAIL/tables")/." "$CONTENEUR:$DISTANT"
+  docker exec -u root "$CONTENEUR" chown -R postgres "$DISTANT"
+fi
 { echo "BEGIN;"; cat "$ICI/plan-societe.sql"
   cat <<SQL
 CREATE TEMP TABLE _attendu (tbl text, lignes bigint, empreinte text) ON COMMIT DROP;
 CREATE TEMP TABLE _utilisateurs (id uuid) ON COMMIT DROP;
 CREATE TEMP TABLE _sequences (nom text, valeur bigint) ON COMMIT DROP;
 CREATE TEMP TABLE _profils_import (ancien uuid, code text) ON COMMIT DROP;
+CREATE TEMP TABLE _avant (tbl text, lignes bigint) ON COMMIT DROP;
 CREATE TEMP TABLE _profils (LIKE public.profiles) ON COMMIT DROP;
-\\copy _attendu FROM '$DISTANT/_attendu'
-\\copy _utilisateurs FROM '$DISTANT/_utilisateurs'
-\\copy _sequences FROM '$DISTANT/_sequences'
-\\copy _profils_import FROM '$DISTANT/_profils_import'
+\\copy _attendu FROM '$LU/_attendu'
+\\copy _utilisateurs FROM '$LU/_utilisateurs'
+\\copy _sequences FROM '$LU/_sequences'
+\\copy _profils_import FROM '$LU/_profils_import'
 SQL
-  awk -F'\t' -v d="$DISTANT" '$1=="public.profiles" {printf "\\copy _profils (%s) FROM '\''%s/public.profiles.copy'\''\n", $2, d}' "$TRAVAIL/structure.tsv"
+  awk -F'\t' -v d="$LU" '$1=="public.profiles" {printf "\\copy _profils (%s) FROM '\''%s/public.profiles.copy'\''\n", $2, d}' "$TRAVAIL/structure.tsv"
   cat <<'SQL'
 SET LOCAL session_replication_role = replica;
 DO $vider$
@@ -88,10 +97,13 @@ BEGIN
   FOR _p IN SELECT * FROM _plan ORDER BY niveau DESC, tbl LOOP
     EXECUTE format('DELETE FROM %s t WHERE %s', _p.tbl, replace(_p.cond, '%A%', 't'));
   END LOOP;
+  FOR _p IN SELECT * FROM _plan LOOP
+    EXECUTE format('INSERT INTO _avant SELECT %L, count(*) FROM %s', _p.tbl, _p.tbl);
+  END LOOP;
 END $vider$;
 INSERT INTO auth.users (id) SELECT id FROM _utilisateurs ON CONFLICT (id) DO NOTHING;
 SQL
-  awk -F'\t' -v d="$DISTANT" '{printf "\\copy %s (%s) FROM '\''%s/%s.copy'\''\n", $1, $2, d, $1}' "$TRAVAIL/structure.tsv"
+  awk -F'\t' -v d="$LU" '{printf "\\copy %s (%s) FROM '\''%s/%s.copy'\''\n", $1, $2, d, $1}' "$TRAVAIL/structure.tsv"
   cat <<'SQL'
 SELECT count(setval(s.nom::regclass, s.valeur)) FROM _sequences s JOIN pg_sequences q ON q.schemaname || '.' || q.sequencename = s.nom
  WHERE s.valeur > coalesce(q.last_value, 0) \gset seq_
@@ -101,6 +113,11 @@ BEGIN
   FOR _r IN SELECT coalesce(a.tbl, c.tbl) AS tbl, a.lignes AS la, c.lignes AS lc FROM _attendu a FULL JOIN pg_temp.constat() c USING (tbl)
              WHERE (a.lignes, a.empreinte) IS DISTINCT FROM (c.lignes, c.empreinte) LOOP
     _e := _e || format(E'\n  %s : %s ligne(s) attendue(s), %s chargée(s), contenu différent', _r.tbl, _r.la, _r.lc);
+  END LOOP;
+  -- Le constat ne voit que les lignes de la société : une ligne d'une autre société, glissée dans l'archive, se voit au total.
+  FOR _r IN SELECT c.tbl, a.lignes + c.lignes AS attendu FROM _avant a JOIN pg_temp.constat() c USING (tbl) LOOP
+    EXECUTE format('SELECT count(*) - $1 FROM %s', _r.tbl) INTO _n USING _r.attendu;
+    IF _n <> 0 THEN _e := _e || format(E'\n  %s : %s ligne(s) étrangère(s) à la société dans l''archive', _r.tbl, _n); END IF;
   END LOOP;
   -- Une fois le contenu comparé : profils d'import communs, retrouvés par leur code (identifiant propre à chaque base).
   UPDATE public.chart_import_runs t SET profile_id = i.id FROM _profils_import a JOIN public.import_profiles i ON i.code = a.code AND i.tenant_id IS NULL
@@ -136,12 +153,14 @@ grep -q '^FIN$' "$TRAVAIL/resultat" || { echo "Chargement interrompu." >&2; exit
 awk -F'\t' '$1=="CONTROLES" {print "  " $2 " tables, " $3 " lignes : contenu identique à l'\''archive, références et piste d'\''audit vérifiées"}' "$TRAVAIL/resultat"
 
 echo "5/5 Fichiers et comptes…"
-FICHIERS="$(lire FICHIERS_COPIES)"; MANQUANTS="$(lire FICHIERS_MANQUANTS)"
+NB_FICHIERS="$(lire FICHIERS_COPIES)"; MANQUANTS="$(lire FICHIERS_MANQUANTS)"
 if [ "$APPLIQUER" = oui ]; then
-  if [ "$FICHIERS" -gt 0 ] && [ -n "$API" ]; then
+  if [ "$NB_FICHIERS" -gt 0 ] && [ -n "$FICHIERS" ]; then
+    cp -r "$TRAVAIL/fichiers/$SOCIETE" "$FICHIERS/"; chown -R "$(stat -c %u:%g "$FICHIERS")" "$FICHIERS/$SOCIETE"; echo "  $NB_FICHIERS fichier(s) copiés"
+  elif [ "$NB_FICHIERS" -gt 0 ] && [ -n "$API" ]; then
     docker cp -q "$(natif "$TRAVAIL/fichiers/$SOCIETE")" "$API:/app/data/files/"
-    docker exec -u root "$API" chown -R --reference=/app/data/files "/app/data/files/$SOCIETE"; echo "  $FICHIERS fichier(s) copiés"
-  elif [ "$FICHIERS" -gt 0 ]; then echo "  ATTENTION : API non donnée, $FICHIERS fichier(s) de l'archive NON copiés."; fi
+    docker exec -u root "$API" chown -R --reference=/app/data/files "/app/data/files/$SOCIETE"; echo "  $NB_FICHIERS fichier(s) copiés"
+  elif [ "$NB_FICHIERS" -gt 0 ]; then echo "  ATTENTION : ni API ni FICHIERS, $NB_FICHIERS fichier(s) de l'archive NON copiés."; fi
 fi
 [ "$MANQUANTS" -eq 0 ] || echo "  ATTENTION : $MANQUANTS fichier(s) cité(s) étaient absents de l'archive."
 if [ -n "$COMPTES" ]; then sql -v appliquer="$APPLIQUER" -f /dev/stdin < <(sed 's/^\\copy reprise FROM pstdin/\\copy reprise FROM stdin/' "$ICI/../identite/reprendre-comptes.sql" | awk -v f="$COMPTES" '{print} /^\\copy reprise/ {while ((getline l < f) > 0) print l; print "\\."}'); fi
