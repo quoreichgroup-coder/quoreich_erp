@@ -128,7 +128,10 @@ test("CRM opportunités : changement d'étape groupé et archivage", async ({ pa
   const reminderRow = page.getByRole("row").filter({ hasText: reminder });
   await expect(reminderRow).toBeVisible();
   await reminderRow.getByRole("button", { name: /Terminé/ }).click();
-  await expect(reminderRow).toContainText("Terminé");
+  // Terminé, le rappel quitte « À faire » pour l’onglet « Terminés ».
+  await expect(reminderRow).toBeHidden();
+  await page.getByRole("tab", { name: /^Terminés/ }).click();
+  await expect(reminderRow).toBeVisible();
   expect(obs.inattendus(), JSON.stringify(obs.incidents, null, 2)).toEqual([]);
   await obs.joindre(test.info());
 });

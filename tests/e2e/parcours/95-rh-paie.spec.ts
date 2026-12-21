@@ -129,6 +129,8 @@ async function assurerApprobateurPaie(browser: import("@playwright/test").Browse
 }
 
 test("RH et paie : règles confirmées, référentiels, salarié, cycle approuvé par un tiers et comptabilisé", async ({ page, browser, baseURL }, testInfo) => {
+  // Parcours le plus long (cycle, bulletins, lots de paiement) : 180 s ne suffisent pas sur un poste chargé.
+  test.setTimeout(300_000);
   const obs = surveiller(page);
   const annee = 6000 + (Math.floor(Date.now() / 60000) % 900);
   const periode = `${annee}-03`;
