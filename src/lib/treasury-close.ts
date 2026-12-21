@@ -1,3 +1,4 @@
+import { tr } from "@/i18n";
 // Pure helpers mirroring the server-side `close_treasury_period` RPC.
 // Used to unit-test the contract (period validation, permission gate,
 // idempotence, unreconciled blocking, audit trail) without a live DB.
@@ -64,14 +65,14 @@ export function isPeriodInAllowedRange(
 
 export function treasuryCloseMessage(status: TreasuryCloseStatus, period: string, openDrafts = 0): string {
   switch (status) {
-    case "ok":             return `Période ${period} clôturée et verrouillée.`;
-    case "idempotent":     return `Période ${period} déjà clôturée — aucune nouvelle écriture.`;
-    case "forbidden":      return "Action refusée — rôle Contrôleur/Responsable Trésorerie requis.";
-    case "invalid_period": return `Format de période invalide « ${period} » — attendu AAAA-MM.`;
-    case "out_of_range":   return `Période ${period} hors plage autorisée (24 mois passés à 1 mois futur).`;
-    case "no_tenant":      return "Aucun tenant actif détecté pour l'utilisateur courant.";
-    case "already_locked": return `Période ${period} déjà verrouillée par un autre module.`;
-    case "unreconciled":   return `Impossible de clôturer : ${openDrafts} rapprochement(s) bancaire(s) en brouillon dans la période.`;
+    case "ok":             return tr("treasury:close.ok", { period });
+    case "idempotent":     return tr("treasury:close.idempotent", { period });
+    case "forbidden":      return tr("treasury:common.close_denied");
+    case "invalid_period": return tr("treasury:close.invalid_period", { period });
+    case "out_of_range":   return tr("treasury:close.out_of_range", { period });
+    case "no_tenant":      return tr("treasury:close.no_active_tenant");
+    case "already_locked": return tr("treasury:close.already_locked", { period });
+    case "unreconciled":   return tr("treasury:close.unreconciled", { drafts: openDrafts });
   }
 }
 

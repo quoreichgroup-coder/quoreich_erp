@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Table } from "@/components/ui/table";
 import { PageHeader } from "@/components/PageHeader";
 import { useMemo, useState } from "react";
@@ -19,13 +20,16 @@ import {
 import { actionTooltip, canDo, maskAmount } from "@/lib/treasury-roles";
 import { exportToCSV } from "@/lib/csv-export";
 import { money } from "@/lib/ar-invoice-print";
+import { KIND_LABEL } from "@/lib/treasury-accounts";
+import { tr } from "@/i18n";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 
 export default function Treasury() {
+  useTranslation("treasury");
   const [acctFilter, setAcctFilter] = useState<string>("all");
   const perms = useMyTreasuryRoles();
   const canExport = canDo(perms, "export");
-  const exportTip = actionTooltip(perms, "export", "Exporter CSV");
+  const exportTip = actionTooltip(perms, "export", tr("treasury:dashboard.export_csv"));
 
   const { error, isPending, refresh, accounts, txns, totalCash, activeAccounts, foreignAccounts, base, unreconciledCount, net7d, net30d, runwayWeeks, forecastNet13w } = useTreasuryKpis();
   const fmt = (n: number) => money(n, base);
@@ -45,44 +49,44 @@ export default function Treasury() {
     [recon, acctFilter],
   );
 
-  const iconMap: Record<string, any> = { checking: Building2, savings: Landmark, petty_cash: Wallet };
+  const iconMap: Record<string, any> = { bank: Building2, mobile_money: Landmark, cash: Wallet };
 
   const handleExport = (f: ExportFormat = "csv") => {
     if (!canExport) return;
     exportTable(f,
       filteredTxns.map(t => ({
         date: t.transaction_date, account: (t.bank_account as any)?.name ?? "",
-        type: t.transaction_type, amount: t.amount, reconciled: t.is_reconciled ? "yes" : "no",
+        type: t.transaction_type, amount: t.amount, reconciled: t.is_reconciled ? tr("treasury:common.yes") : tr("treasury:common.no"),
         description: t.description ?? "",
       })),
       [
-        { key: "date", header: "Date" }, { key: "account", header: "Compte" },
-        { key: "type", header: "Type" }, { key: "amount", header: "Montant" },
-        { key: "reconciled", header: "Rapproché" }, { key: "description", header: "Description" },
+        { key: "date", header: tr("treasury:common.date") }, { key: "account", header: tr("treasury:common.account") },
+        { key: "type", header: tr("treasury:dashboard.type") }, { key: "amount", header: tr("treasury:common.amount") },
+        { key: "reconciled", header: tr("treasury:dashboard.reconciled") }, { key: "description", header: tr("treasury:dashboard.description") },
       ],
       `treasury-transactions-${new Date().toISOString().slice(0, 10)}`,
     );
   };
 
   if (error || reconError || isPending || reconPending) return <PageShell>
-    <Breadcrumb items={[{ label: "Comptabilité et finance" }, { label: "Trésorerie" }]} />
-    <PageHeader title="Vue d’ensemble de la trésorerie" />
+    <Breadcrumb items={[{ label: tr("treasury:common.finance") }, { label: tr("treasury:common.treasury") }]} />
+    <PageHeader title={tr("treasury:dashboard.title")} />
     {error || reconError ? <div role="alert" className="space-y-3 rounded-lg border border-border bg-card p-4">
-      <p className="text-destructive">Impossible de charger la trésorerie : {(error || reconError)?.message}</p>
-      <Button variant="outline" onClick={() => { void refresh(); void refreshRecon(); }}>Réessayer</Button>
-    </div> : <p role="status" className="text-muted-foreground">Chargement de la trésorerie…</p>}
+      <p className="text-destructive">{tr("treasury:dashboard.load_error", { message: (error || reconError)?.message })}</p>
+      <Button variant="outline" onClick={() => { void refresh(); void refreshRecon(); }}>{tr("treasury:common.retry")}</Button>
+    </div> : <p role="status" className="text-muted-foreground">{tr("treasury:dashboard.loading")}</p>}
   </PageShell>;
 
   return (
     <PageShell>
-      <Breadcrumb items={[{ label: "Comptabilité et finance" }, { label: "Trésorerie" }]} />
-      <GuidanceBanner title="Tableau de bord de la trésorerie" description="Position cash, rapprochements et prévision 13 semaines — données live." />
+      <Breadcrumb items={[{ label: tr("treasury:common.finance") }, { label: tr("treasury:common.treasury") }]} />
+      <GuidanceBanner title={tr("treasury:dashboard.banner")} description={tr("treasury:dashboard.banner_help")} />
 
-      <PageHeader title="Vue d'ensemble de la trésorerie" actions={<div className="flex flex-wrap items-center gap-2">
+      <PageHeader title={tr("treasury:dashboard.title")} actions={<div className="flex flex-wrap items-center gap-2">
           <Select value={acctFilter} onValueChange={setAcctFilter}>
-            <SelectTrigger aria-label="Compte de trésorerie" className="h-8 text-xs w-[200px]"><SelectValue /></SelectTrigger>
+            <SelectTrigger aria-label={tr("treasury:common.treasury_account")} className="h-8 text-xs w-[200px]"><SelectValue /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">Tous les comptes</SelectItem>
+              <SelectItem value="all">{tr("treasury:dashboard.all_accounts")}</SelectItem>
               {accounts.map(a => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}
             </SelectContent>
           </Select>
@@ -91,19 +95,19 @@ export default function Treasury() {
             onPick={(f) => void handleExport(f)} disabled={!canExport}
             aria-label={exportTip} title={exportTip}
           >
-            {canExport ? <Download className="w-3 h-3" /> : <Lock className="w-3 h-3" />} Export
+            {canExport ? <Download className="w-3 h-3" /> : <Lock className="w-3 h-3" />} {tr("treasury:common.export")}
           </ExportMenu>
         </div>} />
 
       {/* KPIs */}
       <div className="grid grid-cols-2 lg:grid-cols-6 gap-3 mb-4">
         {[
-          { label: "Trésorerie totale", value: maskAmount(perms, totalCash, fmt), suffix: base, hint: foreignAccounts ? `${activeAccounts} comptes, dont ${foreignAccounts} en devise non inclus` : `${activeAccounts} comptes` },
-          { label: "Transactions", value: filteredTxns.length, hint: "filtre actif" },
-          { label: "Non rapprochés", value: unreconciledCount, hint: "à traiter" },
-          { label: "Net 7j", value: maskAmount(perms, net7d, fmt), suffix: base },
-          { label: "Net 30j", value: maskAmount(perms, net30d, fmt), suffix: base },
-          { label: "Runway (sem.)", value: runwayWeeks ?? "∞", hint: "à burn rate actuel" },
+          { label: tr("treasury:dashboard.total"), value: maskAmount(perms, totalCash, fmt), suffix: base, hint: foreignAccounts ? tr("treasury:dashboard.accounts_foreign", { accounts: activeAccounts, foreign: foreignAccounts }) : tr("treasury:dashboard.accounts", { accounts: activeAccounts }) },
+          { label: tr("treasury:common.transactions"), value: filteredTxns.length, hint: tr("treasury:dashboard.filter_on") },
+          { label: tr("treasury:common.unreconciled"), value: unreconciledCount, hint: tr("treasury:dashboard.to_process") },
+          { label: tr("treasury:dashboard.net7"), value: maskAmount(perms, net7d, fmt), suffix: base },
+          { label: tr("treasury:dashboard.net30"), value: maskAmount(perms, net30d, fmt), suffix: base },
+          { label: tr("treasury:dashboard.runway"), value: runwayWeeks ?? tr("treasury:dashboard.no_limit"), hint: tr("treasury:dashboard.runway_help") },
         ].map(k => (
           <Card key={k.label} className="border-border"><CardContent className="p-3.5">
             <span className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium">{k.label}</span>
@@ -116,11 +120,11 @@ export default function Treasury() {
       {/* Forecast 13 semaines */}
       <Card className="border-border mb-4">
         <div className="px-4 py-3 border-b border-border flex flex-wrap items-center justify-between">
-          <h3 className="text-sm font-medium text-foreground">Prévision flux nets — 13 semaines (net cumulé : {fmt(forecastNet13w)} {base})</h3>
+          <h3 className="text-sm font-medium text-foreground">{tr("treasury:dashboard.forecast_title", { amount: fmt(forecastNet13w), currency: base })}</h3>
         </div>
         <CardContent className="p-3">
           {forecast.length === 0 ? (
-            <div className="py-10 text-center text-xs text-muted-foreground">Aucune prévision disponible — ajoutez les flux attendus dans Trésorerie → Transactions → Prévisions.</div>
+            <div className="py-10 text-center text-xs text-muted-foreground">{tr("treasury:dashboard.no_forecast")}</div>
           ) : (
             <ResponsiveContainer width="100%" height={220}>
               <BarChart data={forecast}>
@@ -137,13 +141,13 @@ export default function Treasury() {
 
       {/* Reconciliation status */}
       <Card className="border-border mb-4">
-        <div className="px-4 py-3 border-b border-border"><h3 className="text-sm font-medium text-foreground">Statut rapprochements</h3></div>
+        <div className="px-4 py-3 border-b border-border"><h3 className="text-sm font-medium text-foreground">{tr("treasury:dashboard.recon_status")}</h3></div>
         {filteredRecon.length === 0 ? (
-          <div className="py-8 text-center text-xs text-muted-foreground">Aucun compte à afficher</div>
+          <div className="py-8 text-center text-xs text-muted-foreground">{tr("treasury:dashboard.nothing")}</div>
         ) : (
-          <Table aria-label="Statut rapprochements" className="w-full text-xs">
+          <Table aria-label={tr("treasury:dashboard.recon_status")} className="w-full text-xs">
             <thead><tr className="border-b border-border bg-muted/30">
-              {["Compte", "Non rapprochés", "Total", "% Rapproché", "Plus ancien (jours)", "Dernier rapprochement"].map(h => (
+              {[tr("treasury:common.account"), tr("treasury:common.unreconciled"), tr("treasury:dashboard.total_column"), tr("treasury:dashboard.pct"), tr("treasury:dashboard.oldest"), tr("treasury:common.last_recon")].map(h => (
                 <th key={h} className="px-3 py-2 text-left font-medium text-muted-foreground">{h}</th>
               ))}
             </tr></thead>
@@ -165,7 +169,7 @@ export default function Treasury() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 mb-4">
         {filteredAccounts.length === 0 ? (
           <Card className="border-border lg:col-span-3"><CardContent className="p-8 text-center text-xs text-muted-foreground">
-            Aucun compte bancaire — créez-en un depuis Treasury &gt; Settings
+            {tr("treasury:dashboard.create_account")}
           </CardContent></Card>
         ) : filteredAccounts.map(a => {
           const Icon = iconMap[a.account_type] || Building2;
@@ -180,8 +184,8 @@ export default function Treasury() {
               </div>
               <p className="text-lg font-semibold text-foreground tabular-nums">{maskAmount(perms, Number(a.balance), n => money(n, a.currency))} <span className="text-[10px] font-normal text-muted-foreground">{a.currency}</span></p>
               <div className="flex flex-wrap items-center justify-between mt-2">
-                <Badge variant="outline" className="text-[10px]">{a.account_type}</Badge>
-                {a.last_reconciled_at && <span className="text-[10px] text-muted-foreground">Rapproché : {a.last_reconciled_at}</span>}
+                <Badge variant="outline" className="text-[10px]">{KIND_LABEL[a.account_type as keyof typeof KIND_LABEL] ?? a.account_type}</Badge>
+                {a.last_reconciled_at && <span className="text-[10px] text-muted-foreground">{tr("treasury:dashboard.reconciled_on", { date: a.last_reconciled_at })}</span>}
               </div>
             </CardContent></Card>
           );

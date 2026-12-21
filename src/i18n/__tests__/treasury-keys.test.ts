@@ -6,7 +6,8 @@ import { KIND_LABEL, SOURCE_LABEL, validateTreasuryAccount } from "@/lib/treasur
 
 /** Trésorerie (audit 53) : chaque clé « treasury:… » appelée dans le code existe en français et en anglais. */
 const sources = import.meta.glob<string>(
-  ["../../pages/Treasury*.tsx", "../../components/Treasury*.tsx", "../../components/BankReconciliation.tsx", "../../lib/treasury-accounts.ts", "../../hooks/use-treasury-accounts.ts"],
+  ["../../pages/Treasury*.tsx", "../../components/Treasury*.tsx", "../../components/{BankReconciliation,CashForecastPanel,StatementRulesPanel}.tsx",
+    "../../lib/{treasury-*,bank-statement}.ts", "../../hooks/use-{treasury-*,bank-reconciliation,statement-rules}.ts"],
   { eager: true, query: "?raw", import: "default" },
 );
 const lookup = (catalog: unknown, key: string) =>

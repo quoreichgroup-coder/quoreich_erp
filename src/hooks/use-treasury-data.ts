@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useTenantId } from "@/hooks/use-tenant";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
+import { tr } from "@/i18n";
 import { computeTreasuryPerms, permsCacheKey, type TreasuryPerms, type TreasuryRole } from "@/lib/treasury-roles";
 import { useTenantRoleMembers } from "@/hooks/use-role-members";
 import { apiDelete, apiGet, apiPatch, apiPost, apiPut, isApiEnabled } from "@/api/client";
@@ -19,7 +20,7 @@ export function useBankAccounts() {
     retry: false,
     queryFn: async () => {
       if (isApiEnabled()) return apiGet<any[]>("/api/v1/treasury/accounts");
-      if (!tenantId) throw new Error("Aucune société sélectionnée");
+      if (!tenantId) throw new Error(tr("treasury:common.no_tenant"));
       const { data, error } = await supabase.from("bank_accounts").select("*").retry(false).eq("tenant_id", tenantId).order("name");
       if (error) throw error;
       return data || [];
@@ -35,7 +36,7 @@ export function useBankTransactions(accountId?: string) {
     retry: false,
     queryFn: async () => {
       if (isApiEnabled()) return apiGet<any[]>(`/api/v1/treasury/transactions${accountId ? `?accountId=${accountId}` : ""}`);
-      if (!tenantId) throw new Error("Aucune société sélectionnée");
+      if (!tenantId) throw new Error(tr("treasury:common.no_tenant"));
       const fetchPage = async (offset: number) => {
         let q = supabase.from("bank_transactions").select("*, bank_account:bank_accounts(name)").retry(false).eq("tenant_id", tenantId);
         if (accountId) q = q.eq("bank_account_id", accountId);
@@ -64,7 +65,7 @@ export function useCreateBankAccount() {
       const { error } = await supabase.from("bank_accounts").insert({ ...input, tenant_id: tenantId! });
       if (error) throw error;
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["bank-accounts"] }); toast.success("Compte bancaire créé"); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["bank-accounts"] }); toast.success(tr("treasury:messages.account_created")); },
     onError: (e: Error) => toast.error(e.message),
   });
 }
@@ -187,7 +188,7 @@ export function useMatchLine() {
       qc.invalidateQueries({ queryKey: ["statement-lines"] });
       qc.invalidateQueries({ queryKey: ["bank-transactions"] });
       qc.invalidateQueries({ queryKey: ["treasury-recon-status"] });
-      toast.success("Rapprochement mis à jour");
+      toast.success(tr("treasury:messages.recon_updated"));
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -244,7 +245,7 @@ export function useCashflowForecastRows() {
     enabled: !!tenantId,
     retry: false,
     queryFn: async (): Promise<CashflowForecastRow[]> => {
-      if (!tenantId) throw new Error("Aucune société sélectionnée");
+      if (!tenantId) throw new Error(tr("treasury:common.no_tenant"));
       if (isApiEnabled()) return apiGet<CashflowForecastRow[]>("/api/v1/treasury/forecasts");
       const rows: CashflowForecastRow[] = [];
       for (;;) {
@@ -267,7 +268,7 @@ export function useUpsertCashflowForecast() {
       id?: string; week_start: string; category: string; direction: "inflow" | "outflow";
       amount_forecast: number; bank_account_id?: string | null; source?: string; notes?: string | null;
     }) => {
-      if (!tenantId) throw new Error("Aucune société sélectionnée");
+      if (!tenantId) throw new Error(tr("treasury:common.no_tenant"));
       if (isApiEnabled()) { const { id, ...row } = input; await (id ? apiPatch(`/api/v1/treasury/forecasts/${id}`, row) : apiPost("/api/v1/treasury/forecasts", row)); return; }
       const { id, ...row } = input;
       const payload = { ...row, tenant_id: tenantId };
@@ -275,12 +276,12 @@ export function useUpsertCashflowForecast() {
       const request = id ? table.update(payload).eq("id", id).eq("tenant_id", tenantId) : table.insert(payload);
       const { data, error } = await request.select("id");
       if (error) throw error;
-      if (!data?.length) throw new Error("Prévision introuvable ou modification refusée.");
+      if (!data?.length) throw new Error(tr("treasury:messages.forecast_refused"));
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["cashflow-forecasts"] });
       qc.invalidateQueries({ queryKey: ["treasury-13w-forecast"] });
-      toast.success("Prévision enregistrée");
+      toast.success(tr("treasury:messages.forecast_saved"));
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -291,7 +292,7 @@ export async function deleteCashflowForecast(id: string, tenantId: string): Prom
   if (isApiEnabled()) { await apiDelete(`/api/v1/treasury/forecasts/${id}`); return; }
   const { data, error } = await (supabase.from("cashflow_forecasts" as never) as any).delete().eq("id", id).eq("tenant_id", tenantId).select("id");
   if (error) throw error;
-  if (!data?.length) throw new Error("Prévision introuvable ou suppression refusée.");
+  if (!data?.length) throw new Error(tr("treasury:messages.delete_refused"));
 }
 
 /** Création d'une prévision importée (même contrôle serveur que la saisie). */
@@ -300,7 +301,7 @@ export async function insertCashflowForecast(tenantId: string, row: { week_start
   if (isApiEnabled()) { await apiPost("/api/v1/treasury/forecasts", payload); return; }
   const { data, error } = await (supabase.from("cashflow_forecasts" as never) as any).insert({ ...payload, tenant_id: tenantId }).select("id");
   if (error) throw error;
-  if (!data?.length) throw new Error("Création refusée : droit « Modifier les prévisions » requis.");
+  if (!data?.length) throw new Error(tr("treasury:messages.create_refused"));
 }
 
 /* ===== Treasury RBAC ===== */
@@ -339,7 +340,7 @@ export function useAssignTreasuryRole() {
       // Droits de l'utilisateur (my_access, V27) et matrice de /settings : le rôle y est recopié.
       qc.invalidateQueries({ queryKey: ["my-access"] });
       qc.invalidateQueries({ queryKey: ["authorizations"] });
-      toast.success(vars.action === "assign" ? "Rôle attribué" : "Rôle révoqué");
+      toast.success(vars.action === "assign" ? tr("treasury:messages.role_assigned") : tr("treasury:messages.role_revoked"));
     },
     onError: (e: Error) => toast.error(e.message),
   });
