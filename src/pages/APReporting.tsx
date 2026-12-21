@@ -34,7 +34,8 @@ const tabs = [
   { id: "templates", label: "Modèles sauvegardés", icon: FileText },
 ];
 
-const fmtM = (n: number) => (n / 1_000_000).toFixed(1) + "M";
+const compact = new Intl.NumberFormat("fr-FR", { notation: "compact", maximumFractionDigits: 1 });
+const fmtM = (n: number) => compact.format(n);
 const fmt = (n: number) => Number(n || 0).toLocaleString("fr-FR");
 const COLORS = ["hsl(var(--chart-1))", "hsl(var(--chart-2))", "hsl(var(--chart-3))", "hsl(var(--chart-4))", "hsl(var(--chart-5))"];
 
