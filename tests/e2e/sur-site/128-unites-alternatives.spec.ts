@@ -10,6 +10,17 @@ test("unités alternatives : facteur sur la fiche, ajustement saisi dans l'unit�
   const obs = surveiller(page);
   const article = `Eau ${RUN}`;
 
+  // Une base neuve n'a qu'une unité : le parcours crée l'unité alternative qu'il emploie.
+  obs.etape("unité alternative au catalogue");
+  const carton = `CT${RUN.replace(/[^A-Z0-9]/gi, "").toUpperCase().slice(-5)}`;
+  await page.goto("/inventory/settings?tab=catalogue");
+  await page.getByRole("button", { name: /^Ajouter.*Unité/ }).click();
+  const u = page.getByRole("dialog");
+  await u.locator("#catalogue-ref-code").fill(carton);
+  await u.locator("#catalogue-ref-name").fill(`Carton ${RUN}`);
+  await u.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(u).toBeHidden();
+
   obs.etape("article en unité de base");
   await page.goto("/inventory/master-data");
   await page.getByRole("button", { name: "Nouvel article" }).click();

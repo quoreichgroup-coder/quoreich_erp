@@ -54,12 +54,12 @@ test("stocks : article, dépôts, ajustement comptabilisé, transfert, exports",
   await expect(ligneArticle).toBeVisible();
   await ligneArticle.click();
   // La ligne ouvre la fiche de l'article ; la modification passe par « Modifier ».
-  await page.getByRole("dialog").getByRole("button", { name: "Modifier" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Modifier", exact: true }).click();
   a = page.getByRole("dialog");
   await a.getByLabel("Seuil de réapprovisionnement").fill("5");
   await a.getByRole("button", { name: "Enregistrer" }).click();
   // L'enregistrement ramène à la fiche de l'article, que l'on ferme.
-  await expect(page.getByRole("dialog").getByRole("button", { name: "Modifier" })).toBeVisible();
+  await expect(page.getByRole("dialog").getByRole("button", { name: "Modifier", exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toBeHidden();
   await expect(ligneArticle).toContainText("À réapprovisionner");

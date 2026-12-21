@@ -54,7 +54,7 @@ test("projet : section, budget, note de frais imputée (barème, devise, avance)
   await page.goto("/projects/transactions");
   await page.getByLabel("Projet", { exact: true }).selectOption({ label: `${code} — Chantier ${RUN}` });
   const budget = page.getByTestId("project-budget");
-  const compte = budget.getByLabel("Compte");
+  const compte = budget.getByLabel("Compte", { exact: true });
   await expect(compte.locator("option").nth(1)).toBeAttached();
   await compte.selectOption({ index: 1 });
   await budget.getByLabel("Montant").fill("500000");

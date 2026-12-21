@@ -108,7 +108,7 @@ test("notes de frais : catégorie, saisie TTC, soumission, approbation par un ti
   await expect(finale).toContainText("Remboursée");
   await finale.click();
   await expect(page.getByRole("dialog").getByRole("region", { name: "En-tête", exact: true })).toContainText(/OD-\d{4}-\d+/);
-  const [pdf] = await Promise.all([page.waitForEvent("download"), downloadDocumentPreview(page, page.getByRole("dialog").getByTestId("btn-document-pdf"))]);
+  const pdf = await downloadDocumentPreview(page, page.getByRole("dialog").getByTestId("btn-document-pdf"));
   expect(pdf.suggestedFilename()).toMatch(/^note-de-frais-.*\.pdf$/);
 
   await obs.joindre(testInfo);
