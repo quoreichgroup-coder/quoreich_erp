@@ -870,7 +870,9 @@
     "gap_ledger_only": "General ledger only",
     "gap_treasury_only": "Treasury only",
     "gap_amount": "Different amounts",
-    "gap_opening": "Opening balance to enter in the general ledger"
+    "gap_opening": "Opening balance to enter in the general ledger",
+    "gap_adopt": "Bring into treasury: {{account}}",
+    "gap_adopt_confirm": "Create the missing movements of {{account}} from the general ledger? No journal entry will be created or changed."
   },
   "master_data": {
     "inactif": "Inactive",

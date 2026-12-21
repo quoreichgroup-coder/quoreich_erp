@@ -38,7 +38,7 @@ public class TreasuryController {
   static final Set<String> ACTIONS = Set.of("set_default_treasury_account", "record_treasury_movement", "reverse_treasury_movement", "transfer_between_treasury_accounts",
       "import_bank_statement", "auto_match_statement", "cancel_bank_statement", "post_statement_line", "prepare_bank_reconciliation",
       "validate_bank_reconciliation", "suggest_bank_matches", "close_treasury_period", "assign_treasury_role",
-      "ensure_bank_statement_rules", "apply_bank_statement_rules");
+      "ensure_bank_statement_rules", "apply_bank_statement_rules", "treasury_opening_proposal", "adopt_ledger_entries");
   static final Set<String> ACCOUNT = Set.of("name", "bank_name", "account_number", "currency", "account_type", "gl_account_id", "opening_balance",
       "opening_date", "is_active", "min_balance", "max_balance", "overdraft_limit");
   static final Set<String> FORECAST = Set.of("week_start", "bank_account_id", "category", "direction", "amount_forecast", "amount_actual", "source", "notes", "updated_at");
