@@ -55,13 +55,15 @@ echo "2/4 Export (une seule photo de la base)…"
 SELECT 'ANOMALIE', code, n FROM pg_temp.anomalies();
 SELECT 'TABLE', tbl, lignes, empreinte FROM pg_temp.constat();
 SELECT 'UTILISATEUR', u FROM pg_temp.utilisateurs() u;
+-- Profils d'import communs à toutes les sociétés : leur identifiant est tiré au sort dans chaque base, leur code non.
+SELECT 'PROFIL', id, code FROM public.import_profiles WHERE tenant_id IS NULL;
 SELECT 'SEQUENCE', schemaname || '.' || sequencename, coalesce(last_value, 0) FROM pg_sequences WHERE schemaname = 'public';
 SELECT 'FICHIER', f FROM (SELECT storage_path FROM public.document_attachments WHERE tenant_id = :'societe'::uuid
   UNION SELECT storage_path FROM public.issued_documents WHERE tenant_id = :'societe'::uuid
   UNION SELECT receipt_path FROM public.expense_lines WHERE tenant_id = :'societe'::uuid) x(f) WHERE f IS NOT NULL ORDER BY 1;
 ROLLBACK;
 SQL
-} | sql | tr -d '\r' | grep -E $'^(ANOMALIE|TABLE|UTILISATEUR|SEQUENCE|FICHIER)\t' > "$TRAVAIL/a/constat.tsv"
+} | sql | tr -d '\r' | grep -E $'^(ANOMALIE|TABLE|UTILISATEUR|SEQUENCE|FICHIER|PROFIL)\t' > "$TRAVAIL/a/constat.tsv"
 [ "$(grep -c $'^TABLE\t' "$TRAVAIL/a/constat.tsv")" = "$(wc -l < "$TRAVAIL/a/structure.tsv")" ] || { echo "Export incomplet." >&2; exit 1; }
 [ -z "$DISTANT" ] || docker cp -q "$CONTENEUR:$DISTANT/." "$(cygpath -m "$TRAVAIL/a/tables" 2>/dev/null || echo "$TRAVAIL/a/tables")"
 ANOMALIES="$(awk -F'\t' '$1=="ANOMALIE" {n+=$3} END {print n+0}' "$TRAVAIL/a/constat.tsv")"

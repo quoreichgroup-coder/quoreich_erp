@@ -58,6 +58,13 @@ Taille de la base vide : 60 Mo.
   Déclencheurs neutralisés ; avant d'enregistrer, il compare chaque table à l'archive et vérifie
   toutes les clés étrangères, l'équilibre des écritures et la piste d'audit. L'enregistrement exige
   le nom exact de la société et une sauvegarde complète préalable (automatique).
+- **Profils d'import communs** : leur identifiant est tiré au sort dans chaque base ; le Load les
+  retrouve par leur code. Toute autre référence sans cible refuse le chargement.
+- **Essais du 21/12/2026** : société de test sur site (382 tables, 2 468 lignes) chargée, altérée
+  puis rechargée, empreinte identique et société voisine intacte ; société de test du nuage (V412,
+  25 976 lignes) chargée sur site : 0 rupture de la piste d'audit, les 7 contrôles d'intégrité de
+  l'application réussis. Refus vérifiés : archive altérée, autre version, mauvais nom, membre d'une
+  autre société, numéro d'audit pris, table non classée.
 - **Limites** : cible sur site seulement ; les fichiers du nuage (buckets) ne sont pas dans
   l'archive, le script le signale avec leur nombre ; pas d'anonymisation.
 

@@ -58,6 +58,7 @@ DISTANT="$(docker exec "$CONTENEUR" mktemp -d /tmp/charger-societe-XXXXXX)"
 grep $'^TABLE\t' "$TRAVAIL/constat.tsv" | cut -f2- > "$TRAVAIL/tables/_attendu"
 grep $'^UTILISATEUR\t' "$TRAVAIL/constat.tsv" | cut -f2- > "$TRAVAIL/tables/_utilisateurs" || true
 grep $'^SEQUENCE\t' "$TRAVAIL/constat.tsv" | cut -f2- > "$TRAVAIL/tables/_sequences" || true
+grep $'^PROFIL\t' "$TRAVAIL/constat.tsv" | cut -f2- > "$TRAVAIL/tables/_profils_import" || true
 docker cp -q "$(natif "$TRAVAIL/tables")/." "$CONTENEUR:$DISTANT"
 docker exec -u root "$CONTENEUR" chown -R postgres "$DISTANT"
 { echo "BEGIN;"; cat "$ICI/plan-societe.sql"
@@ -65,10 +66,12 @@ docker exec -u root "$CONTENEUR" chown -R postgres "$DISTANT"
 CREATE TEMP TABLE _attendu (tbl text, lignes bigint, empreinte text) ON COMMIT DROP;
 CREATE TEMP TABLE _utilisateurs (id uuid) ON COMMIT DROP;
 CREATE TEMP TABLE _sequences (nom text, valeur bigint) ON COMMIT DROP;
+CREATE TEMP TABLE _profils_import (ancien uuid, code text) ON COMMIT DROP;
 CREATE TEMP TABLE _profils (LIKE public.profiles) ON COMMIT DROP;
 \\copy _attendu FROM '$DISTANT/_attendu'
 \\copy _utilisateurs FROM '$DISTANT/_utilisateurs'
 \\copy _sequences FROM '$DISTANT/_sequences'
+\\copy _profils_import FROM '$DISTANT/_profils_import'
 SQL
   awk -F'\t' -v d="$DISTANT" '$1=="public.profiles" {printf "\\copy _profils (%s) FROM '\''%s/public.profiles.copy'\''\n", $2, d}' "$TRAVAIL/structure.tsv"
   cat <<'SQL'
@@ -99,6 +102,9 @@ BEGIN
              WHERE (a.lignes, a.empreinte) IS DISTINCT FROM (c.lignes, c.empreinte) LOOP
     _e := _e || format(E'\n  %s : %s ligne(s) attendue(s), %s chargée(s), contenu différent', _r.tbl, _r.la, _r.lc);
   END LOOP;
+  -- Une fois le contenu comparé : profils d'import communs, retrouvés par leur code (identifiant propre à chaque base).
+  UPDATE public.chart_import_runs t SET profile_id = i.id FROM _profils_import a JOIN public.import_profiles i ON i.code = a.code AND i.tenant_id IS NULL
+   WHERE t.tenant_id = current_setting('qerp.societe')::uuid AND t.profile_id = a.ancien AND i.id <> a.ancien;
   FOR _r IN SELECT * FROM pg_temp.anomalies() WHERE n > 0 LOOP
     _e := _e || format(E'\n  %s : %s', _r.code, _r.n);
   END LOOP;
