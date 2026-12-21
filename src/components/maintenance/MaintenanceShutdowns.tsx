@@ -1,5 +1,5 @@
+import { MaintenanceStatus } from "@/components/maintenance/common/status";
 import { useState } from "react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -37,7 +37,7 @@ export function ShutdownsCard({ setup, shutdowns, orders, canPlan, busy, run }: 
           {shutdowns.map((s) => <TableRow key={s.id}>
             <TableCell className="font-mono text-xs">{s.code}</TableCell><TableCell>{s.name}</TableCell>
             <TableCell>{formatDate(s.start_date)}</TableCell><TableCell>{formatDate(s.end_date)}</TableCell>
-            <TableCell><Badge variant="outline">{SHUTDOWN_STATUS_LABEL[s.status]}</Badge></TableCell>
+            <TableCell><MaintenanceStatus status={s.status} label={SHUTDOWN_STATUS_LABEL[s.status]} /></TableCell>
             <TableCell className="text-right">{s.orders}</TableCell>
             <TableCell className="space-x-1 whitespace-nowrap text-right">
               <Button size="sm" variant="outline" disabled={!canPlan || !open(s)} onClick={() => setGrouping(s)}>{tr("maintenance:shutdowns.regrouper_des_ordres")}</Button>

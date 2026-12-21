@@ -1,5 +1,5 @@
+import { MaintenanceStatus } from "@/components/maintenance/common/status";
 import { useState } from "react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -11,6 +11,7 @@ import { useMaintenanceRead } from "@/hooks/use-maintenance";
 import {
   BASELINE_STATUS_LABEL, ORDER_STATUS_LABEL, baselineDecision, baselineShift,
   type MaintenanceBaseline, type MaintenanceBaselineDetail,
+  personName,
 } from "@/lib/maintenance";
 
 import { tr } from "@/i18n";
@@ -42,7 +43,7 @@ export function BaselinesCard({ tenantId, baselines, from, to, canPlan, busy, ru
           {baselines.map((b) => <TableRow key={b.id}>
             <TableCell>{b.name}</TableCell><TableCell>{formatDate(b.period_from)} → {formatDate(b.period_to)}</TableCell>
             <TableCell className="text-right">{b.orders}</TableCell>
-            <TableCell>{b.created_by_name}, {formatDate(b.created_at)}</TableCell>
+            <TableCell>{personName(b.created_by_name)}, {formatDate(b.created_at)}</TableCell>
             <TableCell><DecisionState b={b} /></TableCell>
             <TableCell className="text-right"><div className="flex flex-wrap justify-end gap-2">
               <DecisionButtons b={b} decision={baselineDecision(b, user?.id, permissions, secondPerson)} busy={busy}
@@ -68,9 +69,9 @@ export function BaselinesCard({ tenantId, baselines, from, to, canPlan, busy, ru
 function DecisionState({ b }: { b: MaintenanceBaseline }) {
   const status = b.status ?? "approved";
   return <div>
-    <Badge variant={status === "rejected" ? "destructive" : status === "pending" ? "outline" : "secondary"}>{BASELINE_STATUS_LABEL[status]}</Badge>
+    <MaintenanceStatus status={status} label={BASELINE_STATUS_LABEL[status]} />
     {b.decided_by_name && status !== "pending" && <div className="text-xs text-muted-foreground">
-      {b.decided_by_name}{b.decided_at ? `, ${formatDate(b.decided_at)}` : ""}</div>}
+      {personName(b.decided_by_name)}{b.decided_at ? `, ${formatDate(b.decided_at)}` : ""}</div>}
     {b.decision_comment && <div className="text-xs text-muted-foreground">{tr("maintenance:baselines.motif")} {b.decision_comment}</div>}
   </div>;
 }

@@ -31,7 +31,7 @@ function Controls({ tenantId, today, secondPerson }: { tenantId: string; today: 
         ? tr("maintenance:control.active_l_auteur_d_un_ordre_ne_peut_pas_le")
         : tr("maintenance:control.desactivee_l_auteur_d_un_ordre_peut_le_liberer")}</CardContent></Card>
     <Card><CardHeader><CardTitle>{tr("maintenance:control.notifications_non_traitees")}{waiting.length})</CardTitle></CardHeader>
-      <CardContent><ul className="space-y-1 text-sm">{waiting.map((n) => <li key={n.id}>{n.number} · {n.equipment_code} · {n.title}</li>)}
+      <CardContent><ul className="space-y-1 text-sm">{waiting.map((n) => <li key={n.id}><Link className="underline" to={`/maintenance/transactions?tab=notifications&search=${encodeURIComponent(n.number)}`}>{n.number}</Link> · {n.equipment_code} · {n.title}</li>)}
         {waiting.length === 0 && <li className="text-muted-foreground">{tr("maintenance:control.aucune")}</li>}</ul></CardContent></Card>
     <Card><CardHeader><CardTitle>{tr("maintenance:control.ordres_en_retard")}{late.length})</CardTitle></CardHeader>
       <CardContent><ul className="space-y-1 text-sm">{late.map((o) => <li key={o.id}>{link(o.id, o.number)} · {ORDER_STATUS_LABEL[o.status]} {tr("maintenance:control.debut_prevu")} {formatDate(o.planned_start)}</li>)}
