@@ -104,8 +104,9 @@ parcours navigateur.
   Chaque action ne vide plus que ses propres champs (test Vitest dédié). Préalables remis en état, avec accord : langue
   du compte administrateur de test revenue au français ; période Stocks de décembre 2026 rouverte, avec motif, dans la
   société de test (l'exercice 2026 y était presque entièrement clôturé).
-- **Reste** : conversion automatique du programme directeur en ordres (VS-06) ;
-  réservation de stock (VS-07) ; lots et généalogie (VS-09) ; recette métier du propriétaire.
+- **VS-06 livré le 21/12/2026** (§7, V383, onglet « Programme directeur à convertir ») : scénario SQL 10 contrôles ;
+  parcours 136 sur site 6 sur 6 (4 puis 6 convertis, refus au-delà du reste). **Non déployé dans le nuage.**
+- **Reste** : réservation de stock (VS-07) ; lots et généalogie (VS-09) ; recette métier du propriétaire.
 - Pour un produit fini, un **jeu de comptes d'article** « Produits finis » (36 / 736) donne la comptabilisation
   SYSCOHADA attendue ; sans jeu, les rôles par défaut de la société s'appliquent (311 / 6031).
 
