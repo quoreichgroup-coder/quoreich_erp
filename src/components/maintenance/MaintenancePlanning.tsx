@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -119,11 +120,21 @@ function ConflictsCard({ conflicts }: { conflicts: MaintenanceConflict[] }) {
             {kinds.map((k) => <Badge key={k} variant="outline" className="mb-1 mr-2">{CONFLICT_LABEL[k]} : {conflicts.filter((c) => c.kind === k).length}</Badge>)}
           </summary>
           <ul className="mt-2 space-y-1">
-            {conflicts.map((c, i) => <li key={i}><Badge variant="outline" className="mr-2">{CONFLICT_LABEL[c.kind]}</Badge>{conflictText(c)}</li>)}
+            {conflicts.map((c, i) => <li key={i}><Badge variant="outline" className="mr-2">{CONFLICT_LABEL[c.kind]}</Badge><ConflictText conflict={c} /></li>)}
           </ul>
         </details>}
     </CardContent>
   </Card>;
+}
+
+/** Le texte du conflit, où chaque numéro d'ordre ouvre la liste des ordres sur cet ordre. */
+function ConflictText({ conflict }: { conflict: MaintenanceConflict }) {
+  const numbers = [conflict.order_number, conflict.other_number].filter((n): n is string => Boolean(n));
+  let parts = [conflictText(conflict)];
+  for (const n of numbers) parts = parts.flatMap((part) => numbers.includes(part) ? [part] : part.split(n).flatMap((x, i) => i ? [n, x] : [x]));
+  return <>{parts.map((part, i) => numbers.includes(part)
+    ? <Link key={i} className="underline max-md:inline-flex max-md:min-h-11 max-md:items-center" to={`/maintenance/transactions?tab=orders&search=${encodeURIComponent(part)}`}>{part}</Link>
+    : part)}</>;
 }
 
 function OpenOrdersCard({ orders, shutdowns, canPlan, onSchedule, onOpenOrder }: {

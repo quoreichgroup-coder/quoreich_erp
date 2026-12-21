@@ -172,6 +172,18 @@ export function hasLiveFinalConfirmation(confirmations: MaintenanceConfirmation[
   return confirmations.some((c) => c.is_final && !c.reversal_of && !reversed.has(c.id));
 }
 
+/** Opération terminée : une confirmation finale la vise et n'a pas été contre-passée (sans opération, elle vise tout l'ordre). */
+export function operationIsFinal(operationId: string, confirmations: MaintenanceConfirmation[]): boolean {
+  return hasLiveFinalConfirmation(confirmations.filter((c) => c.operation_id === operationId || c.operation_id === null));
+}
+
+/** Reste à faire : nul dès que l'opération est terminée ou l'ordre clos, même si le réel est sous le prévu. */
+export function remainingHours(order: Pick<MaintenanceOrder, "status" | "confirmations">,
+  op: Pick<MaintenanceOperation, "id" | "planned_hours" | "actual_hours">): number {
+  if (order.status === "technically_closed" || order.status === "cancelled" || operationIsFinal(op.id, order.confirmations)) return 0;
+  return Math.max(0, Number(op.planned_hours) - Number(op.actual_hours));
+}
+
 export function reversibleConfirmations(confirmations: MaintenanceConfirmation[]): MaintenanceConfirmation[] {
   const reversed = new Set(confirmations.filter((c) => c.reversal_of).map((c) => c.reversal_of));
   return confirmations.filter((c) => !c.reversal_of && !reversed.has(c.id));
@@ -459,6 +471,38 @@ export interface MaintenancePeriodKpis {
 export type CycleUnit = "day" | "week" | "month" | "counter";
 export const CYCLE_UNIT_LABEL: Record<CycleUnit, string> = lazyValue(() => ({ day: tr("maintenance:labels.cycle_unit.day"), week: tr("maintenance:labels.cycle_unit.week"), month: tr("maintenance:labels.cycle_unit.month"), counter: tr("maintenance:labels.cycle_unit.counter") }));
 export const ALERT_STATUS_LABEL: Record<MaintenanceAlert["status"], string> = lazyValue(() => ({ open: tr("maintenance:labels.alert_status.open"), acknowledged: tr("maintenance:labels.alert_status.acknowledged"), converted: tr("maintenance:labels.alert_status.converted"), dismissed: tr("maintenance:labels.alert_status.dismissed") }));
+/** Journal des ordres et des équipements : libellé de l'action ; un code inconnu s'affiche tel quel plutôt que rien. */
+const EVENT_LABEL: Record<string, string> = lazyValue(() => ({
+  create: tr("maintenance:labels.event.create"),
+  update: tr("maintenance:labels.event.update"),
+  release: tr("maintenance:labels.event.release"),
+  confirm: tr("maintenance:labels.event.confirm"),
+  reverse_confirmation: tr("maintenance:labels.event.reverse_confirmation"),
+  issue_parts: tr("maintenance:labels.event.issue_parts"),
+  return_parts: tr("maintenance:labels.event.return_parts"),
+  close_technical: tr("maintenance:labels.event.close_technical"),
+  cancel: tr("maintenance:labels.event.cancel"),
+  record_checks: tr("maintenance:labels.event.record_checks"),
+  apply_task_list: tr("maintenance:labels.event.apply_task_list"),
+  save_services: tr("maintenance:labels.event.save_services"),
+  request_purchase: tr("maintenance:labels.event.request_purchase"),
+  set_analytics: tr("maintenance:labels.event.set_analytics"),
+  schedule: tr("maintenance:labels.event.schedule"),
+  postpone: tr("maintenance:labels.event.postpone"),
+  group_shutdown: tr("maintenance:labels.event.group_shutdown"),
+  add_lines: tr("maintenance:labels.event.add_lines"),
+  commission: tr("maintenance:labels.event.commission"),
+  decommission: tr("maintenance:labels.event.decommission"),
+  save_bom: tr("maintenance:labels.event.save_bom"),
+  time_model: tr("maintenance:labels.event.time_model"),
+  import: tr("maintenance:labels.event.import"),
+  install: tr("maintenance:labels.event.install"),
+  dismantle: tr("maintenance:labels.event.dismantle"),
+}));
+export const eventLabel = (action: string) => EVENT_LABEL[action] ?? action;
+/** Nom d'une personne : un profil sans nom est renvoyé par la base sous forme d'identifiant, illisible à l'écran. */
+export const personName = (name: string | null | undefined) =>
+  name && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(name) ? tr("maintenance:labels.unnamed_user") : name ?? "";
 export const CONFLICT_LABEL: Record<MaintenanceConflict["kind"], string> = lazyValue(() => ({ overload: tr("maintenance:labels.conflict.overload"), outside_window: tr("maintenance:labels.conflict.outside_window"), equipment_overlap: tr("maintenance:labels.conflict.equipment_overlap"), shutdown_missing: tr("maintenance:labels.conflict.shutdown_missing"), material_shortage: tr("maintenance:labels.conflict.material_shortage") }));
 
 /** Texte d'un conflit de planification, sans valeur inventée : les champs absents ne sont pas affichés. */

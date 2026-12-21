@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { identifiants, RUN, surveiller, verifierSocieteE2E } from "./outils";
-import { chercherEquipement, vuePlanning } from "./maintenance-outils";
+import { chercherEquipement, vuePlanning, fermerFiche } from "./maintenance-outils";
 
 /*
  * Maintenance V270 (module « en développement ») : modèle de temps de la disponibilité et approbation du planning figé,
@@ -67,11 +67,11 @@ test("maintenance : modèle de temps et approbation du planning figé", async ({
   await modele.getByLabel("Heures par jour ouvré").fill("4");
   await modele.getByRole("button", { name: "Enregistrer" }).click();
   await expect(toast(page, "Temps d'ouverture enregistré")).toBeVisible();
-  await page.keyboard.press("Escape");
+  await fermerFiche(page);
   await ligne.getByRole("button", { name: "Fiche" }).click();
   modele = page.getByTestId("eam-equipment-time-model");
   await expect(modele.getByLabel("Heures par jour ouvré")).toHaveValue("4");
-  await page.keyboard.press("Escape");
+  await fermerFiche(page);
 
   obs.etape("indicateurs : disponibilité rapportée au modèle de la société");
   await page.goto("/maintenance/reporting");

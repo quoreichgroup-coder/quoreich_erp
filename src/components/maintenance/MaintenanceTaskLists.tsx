@@ -1,6 +1,6 @@
+import { MaintenanceStatus } from "@/components/maintenance/common/status";
 import { useState } from "react";
 import { Attachments } from "@/components/Attachments";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -45,7 +45,7 @@ export function TaskListsTab({ tenantId, setup }: { tenantId: string; setup: Mai
             <TableCell>{t.name}</TableCell>
             <TableCell>{t.kind === "specific" ? `${t.equipment_code} — ${t.equipment_name}` : t.class_code ? tr("maintenance:tpl.class_code", { code: t.class_code }) : tr("maintenance:task_lists.generique")}</TableCell>
             <TableCell>{t.operations.length} · {formatHours(t.planned_hours)} · {t.operations.reduce((n, o) => n + o.checks.length, 0)} {tr("maintenance:task_lists.controle_s")}</TableCell>
-            <TableCell><Badge variant="outline">{TASK_LIST_STATUS_LABEL[t.status]}</Badge></TableCell>
+            <TableCell><MaintenanceStatus status={t.status} label={TASK_LIST_STATUS_LABEL[t.status]} /></TableCell>
             <TableCell className="space-x-1 whitespace-nowrap text-right">
               {t.status === "draft" && <>
                 <Button size="sm" variant="outline" disabled={!canEdit} onClick={() => setEditing(t)}>{tr("maintenance:task_lists.modifier")}</Button>
