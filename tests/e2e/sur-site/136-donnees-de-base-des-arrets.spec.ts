@@ -1,5 +1,6 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect } from "@playwright/test";
 import { RUN, surveiller } from "../parcours/outils";
+import { choisir, enregistrer as valider, siteEtPoste } from "./arrets-outils";
 
 /*
  * V432 sur site : ligne, point d'arrêt, motifs, quarts et règles Downtime saisis à l'écran, sur un site et un poste
@@ -7,44 +8,15 @@ import { RUN, surveiller } from "../parcours/outils";
  */
 const S = RUN.replace(/[^A-Z0-9]/gi, "").toUpperCase().slice(-6);
 
-async function activer(page: Page, module: string) {
-  await page.goto("/admin/modules");
-  const oui = page.getByRole("button", { name: new RegExp(`^Activer ${module}`) });
-  const non = page.getByRole("button", { name: new RegExp(`^Désactiver ${module}`) });
-  await expect(oui.or(non)).toBeEnabled();
-  if (await non.isVisible()) return;
-  await oui.click();
-  await page.getByRole("dialog").getByRole("button", { name: /Confirmer/ }).click();
-  await expect(non).toBeVisible();
-}
-async function choisir(page: Page, champ: string, texte: string) {
-  const liste = page.getByRole("combobox", { name: champ, exact: true });
-  await liste.selectOption(await liste.locator("option", { hasText: texte }).getAttribute("value") ?? "");
-}
-
 test("données de base des arrêts : ligne, point, motifs, quarts et règles", async ({ page }) => {
   test.setTimeout(360_000);
   const obs = surveiller(page);
   const d = page.getByRole("dialog");
-  const enregistrer = async () => { await d.getByRole("button", { name: "Enregistrer" }).click(); await expect(d).toBeHidden(); };
+  const enregistrer = () => valider(page);
   const ligneDe = (code: string) => page.getByRole("table").locator("tbody tr").filter({ hasText: code });
 
   obs.etape("modules, site et poste chez leurs propriétaires");
-  for (const module of ["Maintenance", "Production", "Downtime"]) await activer(page, module);
-  await page.goto("/production/master-data?tab=sites");
-  await page.getByLabel("Nom du site").fill(`Site ${S}`);
-  await page.getByRole("button", { name: "Créer le site" }).click();
-  await expect(page.getByRole("listitem").filter({ hasText: `Site ${S}` })).toBeVisible();
-  await page.goto("/maintenance/master-data?tab=work-centers");
-  await page.getByRole("button", { name: "Nouveau poste" }).click();
-  await d.getByLabel("Code *").fill(`W${S}`);
-  await d.getByLabel("Nom *").fill(`Concassage ${S}`);
-  await enregistrer();
-  await page.goto("/production/master-data?tab=resources");
-  await choisir(page, "Poste Maintenance", `W${S}`);
-  await choisir(page, "Site", `Site ${S}`);
-  await page.getByRole("button", { name: "Rattacher le poste" }).click();
-  await expect(page.getByText("Rattachement validé et historisé.")).toBeVisible();
+  await siteEtPoste(page, S);
 
   obs.etape("ligne et point d'arrêt");
   await page.goto("/downtime/master-data");

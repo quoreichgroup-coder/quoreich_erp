@@ -7,7 +7,9 @@ export type AttachmentDocType =
   | "supplier" | "customer" | "quotation" | "sales_order" | "delivery_note" | "ar_invoice" | "ar_credit_note" | "customer_return"
   | "payment" | "bank_statement" | "journal_entry" | "asset" | "project" | "employee" | "employee_movement"
   // V266 : documents techniques de maintenance (lecture et dépôt réservés au module Maintenance et à ses droits).
-  | "eam_equipment" | "eam_notification" | "eam_work_order" | "eam_task_list";
+  | "eam_equipment" | "eam_notification" | "eam_work_order" | "eam_task_list"
+  // V433 : arrêt réel (dépôt réservé à qui déclare les arrêts).
+  | "downtime_stop";
 
 export const DOC_TYPE_LABELS: Record<AttachmentDocType, string> = {
   purchase_requisition: "Demande d'achat", purchase_order: "Commande fournisseur", goods_receipt: "Réception", ap_invoice: "Facture fournisseur",
@@ -17,7 +19,7 @@ export const DOC_TYPE_LABELS: Record<AttachmentDocType, string> = {
   journal_entry: "Écriture comptable", asset: "Immobilisation", project: "Projet",
   employee: "Dossier salarié", employee_movement: "Mouvement RH",
   eam_equipment: "Équipement (maintenance)", eam_notification: "Notification de maintenance", eam_work_order: "Ordre de travail",
-  eam_task_list: "Gamme de maintenance",
+  eam_task_list: "Gamme de maintenance", downtime_stop: "Arrêt de production",
 };
 
 /**
@@ -25,7 +27,7 @@ export const DOC_TYPE_LABELS: Record<AttachmentDocType, string> = {
  * personnelles). Miroir de register_attachment / delete_attachment.
  */
 export const EXTRA_ATTACH_RIGHT: Partial<Record<AttachmentDocType, string>> = {
-  employee: "hr.manage_employees", employee_movement: "hr.create_employee_movement",
+  employee: "hr.manage_employees", employee_movement: "hr.create_employee_movement", downtime_stop: "downtime.declare",
 };
 
 export function canAttachTo(permissions: readonly string[], docType: AttachmentDocType): boolean {
