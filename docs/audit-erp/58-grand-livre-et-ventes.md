@@ -30,9 +30,9 @@ en lecture seule. Un constat « Lu » reste à prouver par un test d'intégratio
 | 8 | Livraison entièrement retournée encore facturable | Lu : le contrôle porte sur la quantité livrée, pas sur le net des retours (V42) : brouillon vide | **Prouvé** (`RetoursClientsIT.livraisonEntierementRetourneeNonFacturable` échoue : la facturation n'est pas refusée) |
 | 9 | Date de la livraison | Lu : `post_delivery` date le mouvement du jour de la validation, sans paramètre : une livraison du 31/12 validée le 2/1 passe le coût en janvier | **Corrigé (V452)** : date de livraison saisie |
 | 10 | Pas d'annulation de livraison | Lu : seul le retour client corrige ; il ne rend pas la quantité à la commande (`so_lines.quantity_delivered`) | Noté, hors de ce couple (décision D3) |
-| 11 | Rapports des ventes : « CA facturé » | Lu (`use-sales-data.ts`) : toutes les factures, brouillons et annulées compris, en TTC, sans les avoirs. Production : le brouillon ROXGOLD de 2 891 000 y compte comme chiffre d'affaires alors que le grand livre n'a rien | À corriger |
-| 12 | Rapports : marge brute, encaissé, carnet | Lu : marge = TTC − coût, retours non déduits ; « encaissé » ignore les règlements partiels ; carnet = commande entière, pas le reste à livrer | À corriger |
-| 13 | Contrôle des ventes | Lu : `sales_pipeline_view` compte les brouillons comme facturé et affiche « livré » à 0 ; `sales_sla_view` donne un délai livraison → facture toujours nul | À corriger |
+| 11 | Rapports des ventes : « CA facturé » | Lu (`use-sales-data.ts`) : toutes les factures, brouillons et annulées compris, en TTC, sans les avoirs. Production : le brouillon ROXGOLD de 2 891 000 y compte comme chiffre d'affaires alors que le grand livre n'a rien | **Corrigé** : factures émises, hors taxes, avoirs déduits |
+| 12 | Rapports : marge brute, encaissé, carnet | Lu : marge = TTC − coût, retours non déduits ; « encaissé » ignore les règlements partiels ; carnet = commande entière, pas le reste à livrer | **Corrigé** : coût net des retours, réglé partiels compris, carnet = reste à livrer HT |
+| 13 | Contrôle des ventes | Lu : `sales_pipeline_view` compte les brouillons comme facturé et affiche « livré » à 0 ; `sales_sla_view` donne un délai livraison → facture toujours nul | **Corrigé (V453)** |
 | 14 | API Java | Chaque lecture et écriture des écrans Ventes a sa branche API | Conforme |
 | 15 | Écrans Ventes | Cinq écrans sur six en français seul (3 079 lignes), « XOF » en dur à 29 endroits ; espace `sales` : 28 clés | À traduire |
 | 16 | Tests | Aucun test de l'écriture d'un retour, du refus de contre-passation d'une écriture de livraison, de la séparation des exercices, ni parcours sur site d'une livraison | À ajouter |
@@ -101,5 +101,14 @@ grand livre, ventes, clients (27 classes).
 À l'écran Contrôle du grand livre, la ligne Ventes en « info » se lit « À rattacher » (et non « Non comparable ») ;
 en « warning » elle compte parmi les livres non concordants et avertit le cockpit de clôture sans le bloquer (V364).
 
-Reste à faire dans ce couple : rapports et contrôle des ventes (constats 11 à 13), traduction des cinq écrans
-(constat 15), parcours sur site 142 (constat 16). D3 (annulation d'une livraison) reste hors du couple.
+## 6. Rapports et contrôle des ventes (22/12/2026)
+
+- Règles dans `src/lib/sales-reporting.ts` (testées) : `revenueEntries` (factures émises + HT, avoirs − HT),
+  `remainingToDeliver` (reste à livrer net de remise) ; `computeRealGrossMargin` déduit le coût des retours clients.
+- Rapports : « CA facturé HT », « Réglé » (montant imputé, règlements partiels et avoirs imputés compris), carnet de
+  commandes en reste à livrer. L'API `/api/v1/sales/reporting` renvoie en plus les avoirs et les lignes du carnet.
+- `V453__ventes_controle_pipeline_et_delais.sql` (jumeau Supabase, non déployée) : pipeline « livré » valorisé hors
+  taxes net des retours, « facturé » = factures émises hors taxes ; délai livraison → facture mesuré jusqu'à
+  l'émission, vide tant que la livraison n'est pas facturée. Test `RetoursClientsIT.controleDesVentes`.
+
+Reste à faire dans ce couple : traduction des cinq écrans (constat 15), parcours sur site 142 (constat 16). D3 (annulation d'une livraison) reste hors du couple.

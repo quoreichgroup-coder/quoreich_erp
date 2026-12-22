@@ -7,6 +7,7 @@ import { useTenantId } from "@/hooks/use-tenant";
 import { toast } from "sonner";
 import { useTenantRoleMembers } from "@/hooks/use-role-members";
 import { apiGet, apiPost, apiPut, isApiEnabled } from "@/api/client";
+import { isIssuedInvoice, remainingToDeliver, revenueEntries, type BacklogLine, type ReportCreditNote, type ReportInvoice } from "@/lib/sales-reporting";
 import { useInventoryRows } from "@/hooks/use-inventory-read";
 
 /** Sales reads its own delivery lookup; no Inventory module permission is needed. */
@@ -747,10 +748,35 @@ export function useSalesReportingData(opts?: { from?: string; to?: string }) {
     queryFn: async () => {
       const { data, error } = isApiEnabled() ? { data: (await apiGet<any>(`/api/v1/sales/reporting`)).invoices, error: null } : await supabase
         .from("ar_invoices")
-        .select("total, amount_paid, status, invoice_date, customer:customers(name)")
+        .select("subtotal, total, amount_paid, status, invoice_date, customer:customers(name)")
         .order("invoice_date", { ascending: false });
       if (error) throw error;
-      return data || [];
+      return (data || []) as (ReportInvoice & { total: number })[];
+    },
+  });
+  const { data: creditNotes = [], isLoading: loadingN } = useQuery({
+    queryKey: ["ar-credit-notes-for-sales"],
+    queryFn: async () => {
+      const { data, error } = isApiEnabled() ? { data: (await apiGet<any>(`/api/v1/sales/reporting`)).credit_notes ?? [], error: null }
+        : await (supabase as any).from("ar_credit_notes").select("subtotal, credit_date, customer:customers(name)");
+      if (error) throw error;
+      return (data || []) as ReportCreditNote[];
+    },
+  });
+  const openOrderIds = orders.filter((o) => ["confirmed", "partially_delivered"].includes(o.status)).map((o) => o.id).sort();
+  const { data: backlogLines = [], isLoading: loadingB } = useQuery({
+    queryKey: ["sales-backlog-lines", openOrderIds.join(",")],
+    enabled: !loadingO,
+    queryFn: async () => {
+      if (isApiEnabled()) return ((await apiGet<any>(`/api/v1/sales/reporting`)).backlog_lines ?? []) as BacklogLine[];
+      const rows: BacklogLine[] = [];
+      for (let i = 0; i < openOrderIds.length; i += 100) {
+        const { data, error } = await (supabase as any).from("so_lines").select("so_id, quantity, quantity_delivered, unit_price, discount_pct")
+          .in("so_id", openOrderIds.slice(i, i + 100));
+        if (error) throw error;
+        rows.push(...((data || []) as BacklogLine[]));
+      }
+      return rows;
     },
   });
   const { data: cogsMovements = [], isLoading: loadingC } = useQuery({
@@ -759,12 +785,12 @@ export function useSalesReportingData(opts?: { from?: string; to?: string }) {
       const { data, error } = isApiEnabled() ? { data: (await apiGet<any>(`/api/v1/sales/reporting`)).cogs, error: null } : await supabase
         .from("stock_movements")
         .select("movement_date, total_value, movement_type, reference_type")
-        .or("movement_type.in.(delivery,sale,issue),reference_type.eq.delivery_note");
+        .or("movement_type.in.(delivery,sale,issue,customer_return),reference_type.eq.delivery_note");
       if (error) throw error;
       return data || [];
     },
   });
-  const isLoading = loadingQ || loadingO || loadingI || loadingC;
+  const isLoading = loadingQ || loadingO || loadingI || loadingC || loadingN || loadingB;
 
 
   const inRange = (d?: string | null) => {
@@ -776,14 +802,15 @@ export function useSalesReportingData(opts?: { from?: string; to?: string }) {
 
   const fQuotes = quotations.filter((q) => inRange(q.quote_date));
   const fOrders = orders.filter((o) => inRange(o.order_date));
-  const fInvoices = arInvoices.filter((i) => inRange((i as { invoice_date?: string }).invoice_date));
+  // Audit 58 : factures émises seulement, hors taxes, avoirs déduits (les brouillons ne sont pas au grand livre).
+  const fInvoices = arInvoices.filter((i) => isIssuedInvoice(i.status) && inRange(i.invoice_date));
+  const revenue = revenueEntries(arInvoices, creditNotes).filter((entry) => inRange(entry.date));
 
   const revenueByCustomer: Record<string, { orders: number; revenue: number }> = {};
-  for (const inv of fInvoices) {
-    const name = (inv.customer as { name?: string } | null)?.name || "Unknown";
-    if (!revenueByCustomer[name]) revenueByCustomer[name] = { orders: 0, revenue: 0 };
-    revenueByCustomer[name].orders++;
-    revenueByCustomer[name].revenue += Number(inv.total);
+  for (const entry of revenue) {
+    if (!revenueByCustomer[entry.customer]) revenueByCustomer[entry.customer] = { orders: 0, revenue: 0 };
+    if (entry.invoice) revenueByCustomer[entry.customer].orders++;
+    revenueByCustomer[entry.customer].revenue += entry.amount;
   }
   const salesByCustomer = Object.entries(revenueByCustomer)
     .map(([customer, d]) => ({ customer, ...d }))
@@ -792,13 +819,12 @@ export function useSalesReportingData(opts?: { from?: string; to?: string }) {
 
   // Monthly revenue (YYYY-MM) from AR invoices
   const byMonth: Record<string, { revenue: number; count: number }> = {};
-  for (const inv of fInvoices) {
-    const d = (inv as { invoice_date?: string }).invoice_date;
-    if (!d) continue;
-    const m = d.slice(0, 7);
+  for (const entry of revenue) {
+    if (!entry.date) continue;
+    const m = entry.date.slice(0, 7);
     if (!byMonth[m]) byMonth[m] = { revenue: 0, count: 0 };
-    byMonth[m].revenue += Number(inv.total);
-    byMonth[m].count++;
+    byMonth[m].revenue += entry.amount;
+    if (entry.invoice) byMonth[m].count++;
   }
   const monthlyRevenue = Object.entries(byMonth)
     .map(([month, d]) => ({ month, ...d }))
@@ -811,7 +837,7 @@ export function useSalesReportingData(opts?: { from?: string; to?: string }) {
   ).length;
   const totalOrders = fOrders.length;
   const deliveredOrders = fOrders.filter((o) => o.status === "delivered").length;
-  const paidInvoices = fInvoices.filter((i) => i.status === "paid").length;
+  const paidInvoices = fInvoices.filter((i) => Number(i.amount_paid) > 0).length;
 
   const quoteTotal = fQuotes.reduce((s, q) => s + Number(q.total), 0);
   const sentTotal = fQuotes
@@ -824,20 +850,22 @@ export function useSalesReportingData(opts?: { from?: string; to?: string }) {
   const deliveredTotal = fOrders
     .filter((o) => o.status === "delivered")
     .reduce((s, o) => s + Number(o.total), 0);
-  const paidTotal = fInvoices
-    .filter((i) => i.status === "paid")
-    .reduce((s, i) => s + Number(i.total), 0);
+  // Réglé : règlements partiels compris (montant TTC imputé aux factures émises de la période).
+  const paidTotal = fInvoices.reduce((s, i) => s + Number(i.amount_paid || 0), 0);
 
   // Backlog = orders confirmed/partially delivered (carnet de commandes)
   const backlogOrders = fOrders.filter((o) =>
     ["confirmed", "partially_delivered"].includes(o.status)
   );
-  const backlogValue = backlogOrders.reduce((s, o) => s + Number(o.total), 0);
+  // Carnet = reste à livrer hors taxes, pas la commande entière.
+  const backlogRemaining = remainingToDeliver(backlogLines);
+  const backlogValue = backlogOrders.reduce((s, o) => s + (backlogRemaining[o.id] ?? 0), 0);
 
   // Marge brute réelle : CA facturé - coût réel des sorties de stock (valorisées au CMP)
   const { revenue: invoicedRevenue, cogs, grossMargin, grossMarginPct } = computeRealGrossMargin(
-    fInvoices.map((i) => Number(i.total)),
-    cogsMovements.filter((m) => inRange(m.movement_date)).map((m) => m.total_value),
+    [revenue.reduce((s, entry) => s + entry.amount, 0)],
+    cogsMovements.filter((m) => m.movement_type !== "customer_return" && inRange(m.movement_date)).map((m) => m.total_value),
+    cogsMovements.filter((m) => m.movement_type === "customer_return" && inRange(m.movement_date)).map((m) => m.total_value),
   );
 
   const conversionFunnel = [
@@ -859,6 +887,8 @@ export function useSalesReportingData(opts?: { from?: string; to?: string }) {
     arInvoices: fInvoices,
     backlogOrders,
     backlogValue,
+    backlogRemaining,
+    paidRevenue: paidTotal,
     grossMargin,
     grossMarginPct,
     cogs,
@@ -869,14 +899,17 @@ export function useSalesReportingData(opts?: { from?: string; to?: string }) {
 
 
 /** Marge brute réelle : CA facturé moins coût réel (valeur absolue des sorties de stock au CMP). */
-export function computeRealGrossMargin(invoiceTotals: number[], cogsValues: (number | null | undefined)[]) {
+export function computeRealGrossMargin(invoiceTotals: number[], cogsValues: (number | null | undefined)[],
+  returnValues: (number | null | undefined)[] = []) {
   const revenue = invoiceTotals.reduce((s, v) => s + (Number.isFinite(v) ? v : 0), 0);
   // A missing, zero/default or invalid valuation must never imply free inventory.
   const hasRealCost = cogsValues.length > 0 && cogsValues.every(
     (value) => typeof value === "number" && Number.isFinite(value) && value !== 0,
   );
   if (!hasRealCost) return { revenue, cogs: null, grossMargin: null, grossMarginPct: null };
-  const cogs = cogsValues.reduce<number>((sum, value) => sum + Math.abs(value ?? 0), 0);
+  // Un retour client remet son coût en stock : il réduit le coût des ventes.
+  const cogs = cogsValues.reduce<number>((sum, value) => sum + Math.abs(value ?? 0), 0)
+    - returnValues.reduce<number>((sum, value) => sum + Math.abs(value ?? 0), 0);
   const grossMargin = revenue - cogs;
   const grossMarginPct = revenue > 0 ? (grossMargin / revenue) * 100 : 0;
   return { revenue, cogs, grossMargin, grossMarginPct };

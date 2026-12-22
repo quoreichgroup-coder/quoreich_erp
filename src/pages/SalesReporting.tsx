@@ -54,6 +54,9 @@ export default function SalesReporting() {
     arInvoices,
     backlogOrders,
     backlogValue,
+    backlogRemaining,
+    invoicedRevenue,
+    paidRevenue,
     grossMargin,
     grossMarginPct,
   } = useSalesReportingData({ from, to });
@@ -62,10 +65,7 @@ export default function SalesReporting() {
     quotations.length > 0 || orders.length > 0 || arInvoices.length > 0;
 
 
-  const totalRevenue = arInvoices.reduce((s, i) => s + Number(i.total), 0);
-  const paidRevenue = arInvoices
-    .filter((i) => i.status === "paid")
-    .reduce((s, i) => s + Number(i.total), 0);
+  const totalRevenue = invoicedRevenue;
 
   if (!allowed) {
     return (
@@ -200,8 +200,8 @@ export default function SalesReporting() {
         {[
           { l: "Devis", v: quotations.length, sub: `${fmt(quotations.reduce((s, q) => s + Number(q.total), 0))} XOF` },
           { l: "Commandes", v: orders.length, sub: `${fmt(orders.reduce((s, o) => s + Number(o.total), 0))} XOF` },
-          { l: "CA facturé", v: fmt(totalRevenue), sub: "XOF" },
-          { l: "Encaissé", v: fmt(paidRevenue), sub: "XOF" },
+          { l: "CA facturé HT", v: fmt(totalRevenue), sub: "XOF, avoirs déduits" },
+          { l: "Réglé", v: fmt(paidRevenue), sub: "XOF TTC, partiels compris" },
           { l: "Carnet cdes", v: backlogOrders.length, sub: `${fmt(backlogValue)} XOF` },
           { l: "Marge brute", v: grossMarginPct === null ? "Coût non renseigné" : `${grossMarginPct.toFixed(1)}%`, sub: grossMargin === null ? "—" : `${fmt(grossMargin)} XOF` },
         ].map((k) => (
@@ -322,7 +322,7 @@ export default function SalesReporting() {
             <Table aria-label="Carnet de commandes" className="w-full text-xs">
               <thead>
                 <tr className="border-b border-border bg-muted/30">
-                  {["N°", "Date", "Client", "Statut", "Montant (XOF)"].map((h) => (
+                  {["N°", "Date", "Client", "Statut", "Reste à livrer HT (XOF)"].map((h) => (
                     <th key={h} className="px-3 py-2 text-left font-medium text-muted-foreground">
                       {h}
                     </th>
@@ -340,7 +340,7 @@ export default function SalesReporting() {
                         {salesStatusLabel[o.status] ?? o.status}
                       </Badge>
                     </td>
-                    <td className="px-3 py-2 text-right font-mono font-medium">{fmt(Number(o.total))}</td>
+                    <td className="px-3 py-2 text-right font-mono font-medium">{fmt(backlogRemaining[o.id] ?? 0)}</td>
                   </tr>
                 ))}
               </tbody>

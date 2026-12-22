@@ -220,6 +220,28 @@ class RetoursClientsIT {
         .isEqualTo("true true");
   }
 
+  @Test
+  @DisplayName("V453 : pipeline (livré valorisé, facturé = émis, hors taxes) et délai livraison → facture jusqu'à l'émission")
+  void controleDesVentes() throws SQLException {
+    String etape = "SELECT coalesce((SELECT docs::text || ' ' || amount::text FROM sales_pipeline_view WHERE stage = '%s'), '0 0')";
+    String[] livre = asUser(etape.formatted("delivered")).split(" ");
+    String[] facture = asUser(etape.formatted("invoiced")).split(" ");
+
+    String dn = livraison("CURRENT_DATE - 2");
+    String delai = "SELECT coalesce(dn_to_invoice_days::text, 'vide') FROM sales_sla_view WHERE so_id = (SELECT so_id FROM delivery_notes WHERE id = '" + dn + "')";
+    assertThat(asUser(etape.formatted("delivered")))
+        .as("une livraison de plus, valorisée 6 × 12 000 hors taxes")
+        .isEqualTo((Integer.parseInt(livre[0]) + 1) + " " + new java.math.BigDecimal(livre[1]).add(new java.math.BigDecimal("72000.00")));
+    assertThat(asUser(etape.formatted("invoiced"))).as("le brouillon ne compte pas comme facturé").isEqualTo(facture[0] + " " + facture[1]);
+    assertThat(asUser(delai)).as("pas encore facturée").isEqualTo("vide");
+
+    asUser("UPDATE ar_invoices SET status = 'sent' WHERE dn_id = '" + dn + "' RETURNING id::text");
+    assertThat(asUser(etape.formatted("invoiced")))
+        .as("la facture émise compte, hors taxes")
+        .isEqualTo((Integer.parseInt(facture[0]) + 1) + " " + new java.math.BigDecimal(facture[1]).add(new java.math.BigDecimal("72000.00")));
+    assertThat(asUser(delai)).as("livrée il y a deux jours, facturée aujourd'hui").isEqualTo("2");
+  }
+
   // ─── Outils ───
 
   private static String asUser(String sql) throws SQLException {
