@@ -92,7 +92,8 @@ export default function InventoryReporting() {
   return <InventoryReportingContent key={tenantId} />;
 }
 function InventoryReportingContent() {
-  useTranslation("inventory");
+  // La langue entre dans les dépendances des tables mémorisées : leurs libellés et leurs dates la suivent.
+  const language = useTranslation("inventory").i18n.language;
   const valuationQuery = useValuationByCategory();
   const { data: valuation = [], isLoading: vLoading } = valuationQuery;
   const turnoverQuery = useInventoryTurnover();
@@ -194,7 +195,8 @@ function InventoryReportingContent() {
       m.set(period, cur);
     }
     return m;
-  }, [closeAudit]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [closeAudit, language]);
 
   type Row = InventoryPeriodClose & {
     status_label: string; error_message: string; closed_at_fmt: string; attempts: number; currency: string; basis: string; as_of: string;
@@ -211,7 +213,8 @@ function InventoryReportingContent() {
       attempts: s?.attempts ?? 0,
       closed_at_fmt: formatDateTime(c.closed_at),
     };
-  }), [closeStatus]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), [closeStatus, language]);
 
   const filteredHistory = useMemo(() => sortCloseHistory(filterCloseHistory(augment(serverRows), filters), filters.sortKey, filters.sortDir), [serverRows, augment, filters]);
   const serverTotal = filteredHistory.length;
