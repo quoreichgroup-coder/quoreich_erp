@@ -48,7 +48,7 @@ const alertes = [
 const ecarts = [{ count_id: "k1", count_number: "INV-2026-0004", count_date: "2026-11-28", warehouse_code: "DEP", status: "validated", items_checked: 40, items_matched: 38, items_variance: 2, total_value_diff: -15_000 }];
 
 for (const width of [1440, 390]) {
-  test(`stocks, contrôle et clôture en anglais à ${width}px`, async ({ page }, info) => {
+  test(`stocks, contrôle et paramètres en anglais à ${width}px`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 900 });
     await enAnglais(page);
     await page.route("**/rest/v1/tenants?*", (r) => r.fulfill({ json: { id: "t-1", name: "Demo company", currency: "XOF" } }));
@@ -70,5 +70,20 @@ for (const width of [1440, 390]) {
     }
     await contained(page);
     await info.attach(`stocks-controle-en-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
+
+    await page.route("**/rest/v1/inventory_settings?*", (r) => r.fulfill({ json: { default_warehouse_id: null, auto_je_on_movement: false, adjustment_reason_required: true } }));
+    await page.goto("/inventory/settings?tab=comptabilite", { waitUntil: "networkidle" });
+    await expect(page.getByRole("heading", { name: "Inventory settings" }).first()).toBeVisible();
+    await expect(page.getByLabel("Perpetual inventory")).toBeVisible();
+    await expect(main).toContainText("Periodic inventory");
+    await page.getByRole("tab", { name: "Processing" }).click();
+    await expect(page.getByLabel("Negative stock allowed")).toBeVisible();
+    await expect(page.locator("#inventory-availability-check option")).toHaveText(["Off", "Warn", "Block"]);
+    await expect(main).not.toContainText(/\binventory[.:][a-z_.]+\b/);
+    for (const fr of ["Paramètres Stock", "Règles des mouvements", "Inventaire permanent", "Enregistrer le traitement"]) {
+      await expect(main).not.toContainText(fr);
+    }
+    await contained(page);
+    await info.attach(`stocks-parametres-en-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
   });
 }
