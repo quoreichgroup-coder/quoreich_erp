@@ -53,4 +53,7 @@ mesurées par cette fonction.
   `CompanySetupIT` 18/18, `IsolationSocietesIT` 4/4, `OpenApiContractIT` 4/4.
 - `gl-setup-checklist.test.ts`, `gl-automation.test.ts` ; `tests/e2e/grand-livre-mise-en-route.spec.ts` 5/5 (bandeau compris) (français,
   anglais à 1440 et 390 px, sans débordement).
+- Sur site (pile isolée à V450, API Java) : `tests/e2e/sur-site/140-grand-livre-mise-en-route.spec.ts` 2/2 après les
+  parcours 00, 10 et 139 : mesure servie par l'API, manuelles + importées + abonnements = écritures `manual`
+  comptabilisées, période inversée ou de plus de dix ans refusée (422), écrans sans appel à Supabase.
 - Non déployé au nuage : V450 demande l'accord du propriétaire.
