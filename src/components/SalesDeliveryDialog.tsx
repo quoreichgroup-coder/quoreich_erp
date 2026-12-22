@@ -1,3 +1,4 @@
+import { localIsoDate } from "@/lib/locale-format";
 import { useState, type RefObject } from "react";
 import { usePostDelivery, useSalesDeliveryWarehouses, useSoLines } from "@/hooks/use-sales-data";
 import { useTenantId } from "@/hooks/use-tenant";
@@ -24,6 +25,8 @@ function DeliveryContent({ soId, onClose, returnFocusRef }: Props) {
   const [qtys, setQtys] = useState<Record<string, string>>({});
   const [depots, setDepots] = useState<Record<string, string>>({});
   const [bins, setBins] = useState<Record<string, string>>({});
+  const today = localIsoDate();
+  const [date, setDate] = useState(today);
   const { data: allWarehouses = [] } = useWarehouses();
   const binManaged = (id?: string) => !!id && !!allWarehouses.find((w) => w.id === id)?.bin_managed;
   const payload = lines.map((line) => ({ so_line_id: line.id,
@@ -36,7 +39,7 @@ function DeliveryContent({ soId, onClose, returnFocusRef }: Props) {
     if (!soId || invalid || post.isPending) return;
     const selected = payload.filter((line) => line.quantity > 0);
     if (!selected.length) return;
-    try { await post.mutateAsync({ so_id: soId, lines: selected }); onClose(); }
+    try { await post.mutateAsync({ so_id: soId, lines: selected, ...(date && date !== today ? { delivery_date: date } : {}) }); onClose(); }
     catch { /* Mutation exposes the refusal; retain the chosen quantities and depots. */ }
   };
   return <Dialog open={!!soId} onOpenChange={(open) => { if (!open) onClose(); }}>
@@ -48,6 +51,10 @@ function DeliveryContent({ soId, onClose, returnFocusRef }: Props) {
         Impossible de charger la préparation de la livraison.
         <Button variant="outline" onClick={() => { void linesQuery.refetch(); void warehouses.refetch(); }}>Réessayer</Button>
       </AlertDescription></Alert> : <div className="space-y-3">
+        <div className="space-y-1"><Label htmlFor="deliver-date">Date de livraison</Label>
+          <Input id="deliver-date" type="date" max={today} className="h-11 w-full text-base sm:h-9 sm:w-48 sm:text-sm" value={date}
+            onChange={(event) => setDate(event.target.value)} />
+          <p className="text-xs text-muted-foreground">Le coût sort du stock à cette date. Une date d'une période close est refusée.</p></div>
         {!lines.length && <p>Cette commande ne contient aucune ligne à livrer.</p>}
         {lines.map((line) => <section key={line.id} className="min-w-0 space-y-2 rounded-md border p-3">
           <p className="break-words text-sm font-medium">{line.description || "Ligne de commande"}</p>
@@ -72,7 +79,7 @@ function DeliveryContent({ soId, onClose, returnFocusRef }: Props) {
       {invalid && <p role="alert" className="text-sm text-destructive">Les quantités doivent être comprises entre zéro et le reste à livrer.</p>}
       {post.isError && <p role="alert" className="text-sm text-destructive">{post.error?.message}</p>}
       <DialogFooter><Button variant="outline" onClick={onClose}>Annuler</Button><Button onClick={() => void submit()}
-        disabled={post.isPending || invalid || linesQuery.isLoading || warehouses.isError || !payload.some((line) => line.quantity > 0)}>Livrer</Button></DialogFooter>
+        disabled={post.isPending || invalid || !date || date > today || linesQuery.isLoading || warehouses.isError || !payload.some((line) => line.quantity > 0)}>Livrer</Button></DialogFooter>
     </DialogContent>
   </Dialog>;
 }

@@ -16,6 +16,7 @@ export const FICHIERS_PILOTES = [
   "src/components/LanguageSettingsPanel.tsx",
   "src/components/LanguageSwitcher.tsx",
   "src/pages/Sales.tsx",
+  "src/components/SalesDeliveredNotInvoiced.tsx",
   "src/components/CommercialLinesEditor.tsx",
   "src/components/DocumentEditions.tsx",
   "src/components/NumberingRegistryPanel.tsx",

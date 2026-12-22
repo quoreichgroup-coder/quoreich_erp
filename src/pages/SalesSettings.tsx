@@ -23,6 +23,7 @@ export default function SalesSettings() {
     auto_invoice_on_delivery: true,
     credit_control_mode: "block",
     block_expired_quotations: true,
+    uninvoiced_delivery_control: "info",
     print_signatures: true,
     print_quote_terms: "" as string,
     print_order_terms: "" as string,
@@ -44,6 +45,7 @@ export default function SalesSettings() {
         auto_invoice_on_delivery: settings.auto_invoice_on_delivery,
         credit_control_mode: (settings as any).credit_control_mode ?? "block",
         block_expired_quotations: (settings as any).block_expired_quotations ?? true,
+        uninvoiced_delivery_control: (settings as any).uninvoiced_delivery_control ?? "info",
         print_signatures: (settings as any).print_signatures ?? true,
         print_quote_terms: (settings as any).print_quote_terms ?? "",
         print_order_terms: (settings as any).print_order_terms ?? "",
@@ -142,6 +144,18 @@ export default function SalesSettings() {
                     </div>
                     <Switch id="sales-block-expired" aria-label="Refuser de commander un devis expiré" checked={form.block_expired_quotations} disabled={!canManage}
                       onCheckedChange={(v) => setForm((f) => ({ ...f, block_expired_quotations: v }))} />
+                  </div>
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <Label htmlFor="sales-uninvoiced-control" className="text-xs font-medium">Livraisons non facturées à la clôture</Label>
+                      <p className="text-[11px] text-muted-foreground">Dans la concordance des livres et le cockpit de clôture : le coût est sorti du stock, le produit n'est pas encore au grand livre.</p>
+                    </div>
+                    <select id="sales-uninvoiced-control" className="min-w-0 max-w-full h-8 rounded-md border border-input bg-background px-2 text-xs" disabled={!canManage}
+                      value={form.uninvoiced_delivery_control} onChange={(e) => setForm((f) => ({ ...f, uninvoiced_delivery_control: e.target.value }))}>
+                      <option value="info">Signaler (information)</option>
+                      <option value="warning">Écart à justifier avant la clôture</option>
+                      <option value="off">Ne pas contrôler</option>
+                    </select>
                   </div>
                   <fieldset className="space-y-3 border-t border-border pt-4">
                     <legend className="text-xs font-semibold">Impression des pièces</legend>

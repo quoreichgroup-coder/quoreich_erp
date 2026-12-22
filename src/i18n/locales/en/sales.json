@@ -28,5 +28,31 @@
     "customer_stats_one": "{{count}} invoice · average {{amount}}",
     "customer_stats_other": "{{count}} invoices · average {{amount}}",
     "unknown_customer": "Unknown customer"
+  },
+  "uninvoiced": {
+    "tab": "Delivered, not invoiced",
+    "title": "Posted deliveries not yet invoiced",
+    "help": "At the chosen date: the cost has left stock, but no issued invoice carries the revenue to the general ledger. Issue the invoice, or accrue the revenue at period close.",
+    "as_of": "As of",
+    "col_delivery": "Delivery",
+    "col_date": "Date",
+    "col_customer": "Customer",
+    "col_order": "Order",
+    "col_quantity": "Quantity",
+    "col_amount": "Net amount ({{currency}})",
+    "col_invoice": "Invoice",
+    "no_invoice": "No invoice",
+    "draft": "Draft {{number}}",
+    "cancelled": "Cancelled {{number}}",
+    "later": "{{number}} (dated later)",
+    "total": "Total",
+    "count_one": "{{count}} delivery",
+    "count_other": "{{count}} deliveries",
+    "empty": "Every delivery posted by this date is invoiced.",
+    "error": "Could not read deliveries not yet invoiced.",
+    "retry": "Retry",
+    "export": "Export",
+    "file": "delivered-not-invoiced",
+    "loading": "Loading…"
   }
 }

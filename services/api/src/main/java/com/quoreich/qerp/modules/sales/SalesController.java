@@ -36,7 +36,7 @@ public class SalesController {
   static final Set<String> SETTINGS = Set.of("auto_invoice_on_delivery", "reserve_stock_on_confirm", "sla_quote_hours", "sla_quote_to_so_hours",
       "sla_so_to_dn_days", "sla_dn_to_invoice_days", "sla_warning_pct", "sla_critical_pct", "color_ok", "color_warning", "color_critical", "updated_at",
       "credit_control_mode", "block_expired_quotations", "print_quote_terms", "print_order_terms", "print_delivery_terms",
-      "print_signatures");
+      "print_signatures", "uninvoiced_delivery_control");
   private static final String LINES = "(SELECT to_jsonb(x) FROM (SELECT code, rate FROM public.tax_codes WHERE id = l.tax_code_id) x) AS tax_code";
   private static final ObjectMapper JSON = new ObjectMapper();
 
@@ -102,6 +102,12 @@ public class SalesController {
   @Operation(operationId = "getCustomerOpenInvoices", summary = "Factures émises non soldées d'un client (encours, retard)")
   public JsonNode exposure(@PathVariable UUID id) {
     return sql.list("SELECT total, amount_paid, status, due_date FROM public.ar_invoices WHERE customer_id = ?::uuid AND status NOT IN ('draft', 'paid', 'cancelled')", id.toString());
+  }
+
+  @GetMapping("/delivered-not-invoiced")
+  @Operation(operationId = "listDeliveredNotInvoiced", summary = "Livraisons validées sans facture émise à une date (V452)")
+  public JsonNode deliveredNotInvoiced(@RequestParam String asOf) {
+    return sql.call("sales_delivered_not_invoiced", Sql.args("_as_of", asOf));
   }
 
   @GetMapping("/returns")

@@ -513,10 +513,43 @@ export interface CustomerReturn {
   return_date: string;
   reason: string;
   credit_note_id: string | null;
+  /** V452 : la facture de la livraison a été préparée après ce retour, qui en est déjà déduit. */
+  deducted_from_invoice?: boolean;
   customer?: { name: string };
   delivery?: { dn_number: string; ar_invoice_id: string | null };
   credit_note?: { credit_note_number: string } | null;
   lines?: { description: string; quantity: number; unit_price: number; unit_cost: number }[];
+}
+
+// ===== Livré non facturé (V452) =====
+export interface DeliveredNotInvoiced {
+  dn_id: string;
+  dn_number: string;
+  delivery_date: string;
+  customer_id: string;
+  customer_name: string;
+  so_number: string | null;
+  quantity: number;
+  amount: number;
+  invoice_id: string | null;
+  invoice_number: string | null;
+  invoice_status: string | null;
+}
+
+/** Livraisons validées sans facture émise à la date : le coût est sorti, le produit n'est pas au grand livre. */
+export function useDeliveredNotInvoiced(asOf: string) {
+  const { data: tenantId } = useTenantId();
+  return useQuery({
+    queryKey: ["sales-delivered-not-invoiced", tenantId, asOf],
+    enabled: !!tenantId && !!asOf,
+    retry: false,
+    queryFn: async () => {
+      if (isApiEnabled()) return await apiGet<DeliveredNotInvoiced[]>(`/api/v1/sales/delivered-not-invoiced?asOf=${asOf}`);
+      const { data, error } = await (supabase as any).rpc("sales_delivered_not_invoiced", { _as_of: asOf });
+      if (error) throw error;
+      return (data || []) as DeliveredNotInvoiced[];
+    },
+  });
 }
 
 export function useCustomerReturns() {
@@ -609,10 +642,13 @@ export function usePostDelivery() {
     mutationFn: async (input: {
       so_id: string;
       lines: Array<{ so_line_id: string; quantity: number; warehouse_id?: string | null; bin_id?: string | null }>;
+      /** V452 : date de la livraison (AAAA-MM-JJ) ; absente = aujourd'hui. */
+      delivery_date?: string;
     }) => {
       const { data, error } = await salesRpc("post_delivery", {
         _so_id: input.so_id,
         _lines: input.lines as unknown as never,
+        ...(input.delivery_date ? { _delivery_date: input.delivery_date } : {}),
       });
 
       if (error) throw error;

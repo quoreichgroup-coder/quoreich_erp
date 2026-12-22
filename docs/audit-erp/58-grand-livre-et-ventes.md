@@ -22,13 +22,13 @@ en lecture seule. Un constat « Lu » reste à prouver par un test d'intégratio
 |---|---|---|---|
 | 1 | Livraison → mouvement → écriture | Un mouvement `delivery` par ligne d'article, au coût moyen, écriture variation / stock ; articles non stockés sans mouvement (V140) ; trois contrôles de période (SALES, INVENTORY, GL, V33). Production : 61 livraisons, aucune à coût nul | Conforme |
 | 2 | Écritures de livraison et de retour protégées au grand livre | `journal_entry_document` (V451) les reconnaît par leur mouvement de stock | Conforme (le refus nomme « un mouvement de stock », pas la livraison) |
-| 3 | Livraisons livrées, non facturées | Aucune vue, fonction ni écran (les Achats ont « Reçu non facturé », V415). Production : ROXGOLD a une livraison du 14/11/2026 dont la facture est restée en brouillon (2 450 000 HT, 2 891 000 TTC) : coût sorti en novembre, aucun produit au grand livre ; 5 cas dans la société de test | À corriger : contrôle manquant |
-| 4 | Clôture sans contrôle des ventes | `gl_subledger_reconciliation`, `gl_control_findings` et `gl_close_checklist` (V364) n'ont aucune étape Ventes : une période se clôture avec des livraisons non facturées | À corriger |
-| 5 | Facture brouillon d'une livraison après clôture de la période | Lu : le brouillon prend la date de la livraison (V126) et aucun écran ne la change ; si la période Clients de la livraison est close, l'émission est refusée (V33) sans issue autre que rouvrir la période | À corriger (décision D1) |
+| 3 | Livraisons livrées, non facturées | Aucune vue, fonction ni écran (les Achats ont « Reçu non facturé », V415). Production : ROXGOLD a une livraison du 14/11/2026 dont la facture est restée en brouillon (2 450 000 HT, 2 891 000 TTC) : coût sorti en novembre, aucun produit au grand livre ; 5 cas dans la société de test | **Corrigé (V452)** : état « Livré non facturé » |
+| 4 | Clôture sans contrôle des ventes | `gl_subledger_reconciliation`, `gl_control_findings` et `gl_close_checklist` (V364) n'ont aucune étape Ventes : une période se clôture avec des livraisons non facturées | **Corrigé (V452)** : ligne Ventes de la concordance, niveau réglable |
+| 5 | Facture brouillon d'une livraison après clôture de la période | Lu : le brouillon prend la date de la livraison (V126) et aucun écran ne la change ; si la période Clients de la livraison est close, l'émission est refusée (V33) sans issue autre que rouvrir la période | **Corrigé (V452)** : datée du jour, à la préparation comme à l'émission |
 | 6 | Avoir d'un retour antérieur à la facture | Lu : retour de 3 sur 10 avant facturation, facture de 7 (nette du retour, V126), puis « Émettre l'avoir » reste proposé ; `credit_customer_return` ne vérifie que « facture non brouillon » (V50) : le client serait crédité de 3 une seconde fois | **Prouvé** (`RetoursClientsIT.retourAvantFacturePasDeSecondCredit` échoue : l'avoir est émis) |
 | 7 | Retour client sans dépôt | Lu : le mouvement `customer_return` est inséré sans `warehouse_id` (V50) : le stock global remonte, pas celui du dépôt d'origine. Production : aucun mouvement de retour rattaché à un retour (les 44 retours de test portent sur d'autres cas) : pas de donnée touchée | **Prouvé** (`InventoryIntegrityIT.customerReturnGoesBackToTheDeliveryDepot` échoue : mouvement sans dépôt) |
 | 8 | Livraison entièrement retournée encore facturable | Lu : le contrôle porte sur la quantité livrée, pas sur le net des retours (V42) : brouillon vide | **Prouvé** (`RetoursClientsIT.livraisonEntierementRetourneeNonFacturable` échoue : la facturation n'est pas refusée) |
-| 9 | Date de la livraison | Lu : `post_delivery` date le mouvement du jour de la validation, sans paramètre : une livraison du 31/12 validée le 2/1 passe le coût en janvier | Décision D2 |
+| 9 | Date de la livraison | Lu : `post_delivery` date le mouvement du jour de la validation, sans paramètre : une livraison du 31/12 validée le 2/1 passe le coût en janvier | **Corrigé (V452)** : date de livraison saisie |
 | 10 | Pas d'annulation de livraison | Lu : seul le retour client corrige ; il ne rend pas la quantité à la commande (`so_lines.quantity_delivered`) | Noté, hors de ce couple (décision D3) |
 | 11 | Rapports des ventes : « CA facturé » | Lu (`use-sales-data.ts`) : toutes les factures, brouillons et annulées compris, en TTC, sans les avoirs. Production : le brouillon ROXGOLD de 2 891 000 y compte comme chiffre d'affaires alors que le grand livre n'a rien | À corriger |
 | 12 | Rapports : marge brute, encaissé, carnet | Lu : marge = TTC − coût, retours non déduits ; « encaissé » ignore les règlements partiels ; carnet = commande entière, pas le reste à livrer | À corriger |
@@ -49,7 +49,7 @@ en lecture seule. Un constat « Lu » reste à prouver par un test d'intégratio
 - **D3. Annulation d'une livraison.** Proposition : la laisser hors de ce couple (le retour client suffit) et la
   traiter avec le module Ventes.
 
-## 3. Plan proposé (rien n'est codé avant accord)
+## 3. Plan (décisions D1 à D3 acceptées le 22/12/2026 : « Écris V452 »)
 
 1. Tests d'abord : test d'intégration qui reproduit les constats 6, 7 et 8 ; ils décident de ce qui est corrigé.
 2. Une migration V452 (plage GL V450–V459), jumelle Supabase :
@@ -72,3 +72,28 @@ Trois tests écrits avant toute correction, chacun affirmant le comportement cor
 - `InventoryIntegrityIT` : 25 tests, 1 échec attendu (constat 7) ; les 24 tests existants passent.
 
 Les trois défauts sont donc réels. Ces tests restent rouges jusqu'à V452 ; ils ne sont pas poussés avant la correction.
+
+## 5. V452 (22/12/2026, non déployée)
+
+`V452__grand_livre_ventes_retours_et_livre_non_facture.sql` et son jumeau Supabase. Aucune table nouvelle, aucune
+clé étrangère nouvelle.
+
+| Sujet | Ce qui change |
+|---|---|
+| Constat 6 | `customer_returns.deducted_from_invoice` : posé quand la facture de la livraison est préparée après le retour (et repris pour l'historique) ; `credit_customer_return` refuse alors l'avoir (QG013) ; l'onglet Retours affiche « déduit de la facture » au lieu du bouton |
+| Constat 7 | le mouvement `customer_return` reprend le dépôt et l'emplacement de la sortie d'origine |
+| Constat 8 | `invoice_from_delivery` et la facturation automatique comptent le livré net des retours ; refus QG013 |
+| Constats 3 et 4 | `sales_delivered_not_invoiced(date)` (appelant seulement, RLS) ; `gl_subledger_reconciliation` ajoute la ligne `SALES` à la fonction V451, gardée sous le nom `gl_subledger_reconciliation_ledgers` ; le cockpit de clôture (V364) ne compte que les lignes « warning » |
+| Réglage | `sales_settings.uninvoiced_delivery_control` : `info` (défaut), `warning` (écart à justifier avant la clôture), `off` ; droit `sales.settings` ; contrôle désactivable aussi par `RECON_SALES` |
+| D1 | la facture d'une livraison dont la période Clients est close est datée du jour : à la préparation (`draft_invoice_from_delivery`) et à l'émission d'un brouillon plus ancien (`trg_aa_delivery_invoice_date`, échéance au même délai). Aucune écriture 4181 automatique |
+| D2 | `post_delivery(commande, lignes, date)` : date par défaut aujourd'hui, refusée dans le futur ou avant la commande ; une période close est refusée par les contrôles V33 existants |
+
+Écrans : Ventes → Contrôle, onglet « Livré non facturé » (date de situation, total, export) ; Paramètres des ventes,
+« Livraisons non facturées à la clôture » ; « Date de livraison » dans la validation d'une livraison. API :
+`GET /api/v1/sales/delivered-not-invoiced?asOf=`.
+
+Tests : `RetoursClientsIT` (7 tests : les trois preuves, l'état et son réglage, la date de livraison, l'émission d'un
+brouillon de période close), `InventoryIntegrityIT` (25).
+
+Reste à faire dans ce couple : rapports et contrôle des ventes (constats 11 à 13), traduction des cinq écrans
+(constat 15), parcours sur site 142 (constat 16). D3 (annulation d'une livraison) reste hors du couple.

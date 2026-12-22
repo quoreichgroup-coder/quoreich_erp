@@ -368,6 +368,7 @@ function ReturnsTab() {
                   <TableCell className="truncate max-w-[16rem]">{r.reason}</TableCell>
                   <TableCell onClick={(e) => e.stopPropagation()}>
                     {r.credit_note ? <span className="font-mono">{r.credit_note.credit_note_number}</span>
+                      : r.deducted_from_invoice ? <span className="text-muted-foreground">déduit de la facture</span>
                       : r.delivery?.ar_invoice_id && canCredit ? (
                         <Button size="sm" variant="ghost" className="h-6 text-[10px]" disabled={credit.isPending} onClick={() => credit.mutate(r.id)}>Émettre l'avoir</Button>
                       ) : <span className="text-muted-foreground">{r.delivery?.ar_invoice_id ? "à établir" : "non facturée"}</span>}

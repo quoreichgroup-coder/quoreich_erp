@@ -28,5 +28,31 @@
     "customer_stats_one": "{{count}} facture · moyenne {{amount}}",
     "customer_stats_other": "{{count}} factures · moyenne {{amount}}",
     "unknown_customer": "Client inconnu"
+  },
+  "uninvoiced": {
+    "tab": "Livré non facturé",
+    "title": "Livraisons validées, non facturées",
+    "help": "À la date choisie : le coût est sorti du stock, mais aucune facture émise ne porte le produit au grand livre. Émettez la facture, ou rattachez le produit à la période en clôture.",
+    "as_of": "Situation au",
+    "col_delivery": "Livraison",
+    "col_date": "Date",
+    "col_customer": "Client",
+    "col_order": "Commande",
+    "col_quantity": "Quantité",
+    "col_amount": "Montant HT ({{currency}})",
+    "col_invoice": "Facture",
+    "no_invoice": "Aucune facture",
+    "draft": "Brouillon {{number}}",
+    "cancelled": "Annulée {{number}}",
+    "later": "{{number}} (datée après)",
+    "total": "Total",
+    "count_one": "{{count}} livraison",
+    "count_other": "{{count}} livraisons",
+    "empty": "Toutes les livraisons validées à cette date sont facturées.",
+    "error": "Impossible de lire les livraisons non facturées.",
+    "retry": "Réessayer",
+    "export": "Exporter",
+    "file": "livre-non-facture",
+    "loading": "Chargement…"
   }
 }

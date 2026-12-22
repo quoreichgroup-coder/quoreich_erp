@@ -46,17 +46,22 @@ class RetoursClientsIT {
 
   /** Commande confirmée de 8 articles à 12 000, livrée à 6 ; renvoie l'id de la livraison. */
   private static String livraison() throws SQLException {
+    return livraison("NULL");
+  }
+
+  /** Même livraison, à la date donnée (expression SQL ; NULL = aujourd'hui). */
+  private static String livraison(String date) throws SQLException {
     String article = UUID.randomUUID().toString(), commande = UUID.randomUUID().toString(), ligne = UUID.randomUUID().toString();
     owner("INSERT INTO items (id, tenant_id, code, name, quantity_on_hand, average_cost) VALUES ('" + article + "', '" + A
         + "', 'R-" + article.substring(0, 6) + "', 'Article retour', 10, 5000);"
         + "INSERT INTO stock_valuation_layers (tenant_id, item_id, layer_date, qty_in, cost_in, qty_remaining) VALUES ('"
         + A + "', '" + article + "', CURRENT_DATE, 10, 5000, 10);"
-        + "INSERT INTO sales_orders (id, tenant_id, so_number, customer_id, total, status, created_by) VALUES ('" + commande
-        + "', '" + A + "', 'SO-" + commande.substring(0, 6) + "', '" + CLIENT + "', 0, 'confirmed', '" + ADMIN + "');"
+        + "INSERT INTO sales_orders (id, tenant_id, so_number, customer_id, total, status, created_by, order_date) VALUES ('" + commande
+        + "', '" + A + "', 'SO-" + commande.substring(0, 6) + "', '" + CLIENT + "', 0, 'confirmed', '" + ADMIN + "', CURRENT_DATE - 5);"
         + "INSERT INTO so_lines (id, so_id, item_id, description, quantity, unit_price) VALUES ('" + ligne + "', '"
         + commande + "', '" + article + "', 'Article retour', 8, 12000)");
     return asUser("SELECT post_delivery('" + commande + "', jsonb_build_array(jsonb_build_object('so_line_id', '" + ligne
-        + "', 'quantity', 6)))::text");
+        + "', 'quantity', 6)), " + date + ")::text");
   }
 
   private static String lignes(String dn, int qte) {
@@ -140,6 +145,60 @@ class RetoursClientsIT {
         .as("rien à facturer")
         .isInstanceOf(SQLException.class);
     assertThat(texte("SELECT count(*)::text FROM ar_invoices WHERE dn_id = '" + dn + "'")).isEqualTo("0");
+  }
+
+  @Test
+  @DisplayName("V452 : livré non facturé, ligne Ventes de la concordance selon le réglage de la société")
+  void livreNonFacture() throws SQLException {
+    String dn = livraison();
+    assertThat(asUser("SELECT amount::text || ' ' || invoice_status FROM sales_delivered_not_invoiced(CURRENT_DATE) WHERE dn_id = '" + dn + "'"))
+        .as("6 × 12 000 HT, facture en brouillon")
+        .isEqualTo("72000.00 draft");
+    assertThat(asUser("SELECT count(*)::text FROM sales_delivered_not_invoiced(CURRENT_DATE - 1) WHERE dn_id = '" + dn + "'"))
+        .as("pas encore livrée la veille")
+        .isEqualTo("0");
+    assertThat(asUser("SELECT status FROM gl_subledger_reconciliation(CURRENT_DATE) WHERE area = 'SALES'")).isEqualTo("info");
+    owner("UPDATE sales_settings SET uninvoiced_delivery_control = 'warning' WHERE tenant_id = '" + A + "'");
+    assertThat(asUser("SELECT status FROM gl_subledger_reconciliation(CURRENT_DATE) WHERE area = 'SALES'")).isEqualTo("warning");
+    owner("UPDATE sales_settings SET uninvoiced_delivery_control = 'off' WHERE tenant_id = '" + A + "'");
+    assertThat(asUser("SELECT count(*)::text FROM gl_subledger_reconciliation(CURRENT_DATE) WHERE area = 'SALES'")).isEqualTo("0");
+    owner("UPDATE sales_settings SET uninvoiced_delivery_control = 'info' WHERE tenant_id = '" + A + "'");
+
+    asUser("UPDATE ar_invoices SET status = 'sent' WHERE dn_id = '" + dn + "' RETURNING id::text");
+    assertThat(asUser("SELECT count(*)::text FROM sales_delivered_not_invoiced(CURRENT_DATE) WHERE dn_id = '" + dn + "'"))
+        .as("facture émise : la livraison sort de l'état")
+        .isEqualTo("0");
+    assertThat(asUser("SELECT count(*)::text FROM gl_subledger_reconciliation(CURRENT_DATE) WHERE area IN ('AR', 'AP', 'STK')"))
+        .as("les livres auxiliaires restent dans la concordance")
+        .isEqualTo("3");
+  }
+
+  @Test
+  @DisplayName("V452 : la livraison prend la date saisie, jamais dans le futur ni avant la commande")
+  void dateDeLivraison() throws SQLException {
+    String dn = livraison("CURRENT_DATE - 2");
+    assertThat(texte("SELECT (delivery_date = CURRENT_DATE - 2)::text FROM delivery_notes WHERE id = '" + dn + "'")).isEqualTo("true");
+    assertThat(texte("SELECT bool_and(movement_date = CURRENT_DATE - 2)::text FROM stock_movements WHERE reference_id = '" + dn + "'"))
+        .as("le coût sort à la date de la livraison")
+        .isEqualTo("true");
+    assertThat(texte("SELECT (invoice_date = CURRENT_DATE - 2)::text FROM ar_invoices WHERE dn_id = '" + dn + "'"))
+        .as("période ouverte : la facture garde la date de la livraison")
+        .isEqualTo("true");
+    assertThatThrownBy(() -> livraison("CURRENT_DATE + 1")).hasMessageContaining("futur");
+    assertThatThrownBy(() -> livraison("CURRENT_DATE - 9")).hasMessageContaining("précéder la commande");
+  }
+
+  @Test
+  @DisplayName("V452 (D1) : un brouillon de livraison d'une période Clients close est daté du jour à l'émission")
+  void brouillonDePeriodeCloseRedateALEmission() throws SQLException {
+    String dn = livraison();
+    owner("UPDATE ar_invoices SET invoice_date = DATE '2020-01-15', due_date = DATE '2020-02-14' WHERE dn_id = '" + dn + "'");
+    owner("INSERT INTO period_locks (tenant_id, period, module, status) SELECT '" + A + "', '2020-01', 'AR', 'closed'"
+        + " WHERE NOT EXISTS (SELECT 1 FROM period_locks WHERE tenant_id = '" + A + "' AND period = '2020-01' AND module = 'AR')");
+    asUser("UPDATE ar_invoices SET status = 'sent' WHERE dn_id = '" + dn + "' RETURNING id::text");
+    assertThat(texte("SELECT (invoice_date = CURRENT_DATE)::text || ' ' || (due_date = CURRENT_DATE + 30)::text FROM ar_invoices WHERE dn_id = '" + dn + "'"))
+        .as("date du jour, échéance au même délai de 30 jours")
+        .isEqualTo("true true");
   }
 
   // ─── Outils ───

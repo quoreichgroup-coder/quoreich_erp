@@ -14,7 +14,10 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Activity, Clock, History, Download, Loader2 } from "lucide-react";
+import { Activity, Clock, History, Download, Loader2, PackageCheck } from "lucide-react";
+import { SalesDeliveredNotInvoiced } from "@/components/SalesDeliveredNotInvoiced";
+import { tr } from "@/i18n";
+import { useTranslation } from "react-i18next";
 import {
   useSalesPipeline,
   useSalesSLA,
@@ -38,6 +41,7 @@ function csvDownload(filename: string, rows: (string | number | null | undefined
 }
 
 export default function SalesControl() {
+  useTranslation("sales");
   const { data: pipeline = [], isLoading: lp } = useSalesPipeline();
   const { data: sla = [], isLoading: ls } = useSalesSLA();
   const { data: audit = [], isLoading: la } = useSalesAudit();
@@ -102,6 +106,10 @@ export default function SalesControl() {
           <TabsTrigger value="sla" className="gap-1.5">
             <Clock className="w-3.5 h-3.5" />
             SLA Cycle
+          </TabsTrigger>
+          <TabsTrigger value="uninvoiced" className="gap-1.5">
+            <PackageCheck className="w-3.5 h-3.5" />
+            {tr("sales:uninvoiced.tab")}
           </TabsTrigger>
           <TabsTrigger value="audit" className="gap-1.5">
             <History className="w-3.5 h-3.5" />
@@ -245,6 +253,8 @@ export default function SalesControl() {
         </TabsContent>
 
         {/* AUDIT */}
+        <TabsContent value="uninvoiced"><SalesDeliveredNotInvoiced /></TabsContent>
+
         <TabsContent value="audit">
           <Card className="border-border">
             <CardHeader className="p-4 pb-2">
