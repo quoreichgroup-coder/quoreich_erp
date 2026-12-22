@@ -39,7 +39,7 @@ export function toLocalInput(iso: string | null | undefined): string {
 }
 export type MaintenanceReadAction = "read_setup" | "read_notifications" | "read_orders" | "read_order" | "read_equipment"
   | "read_engineering" | "read_preventive" | "read_simulation" | "read_planning" | "read_costs" | "read_reliability" | "read_kpis"
-  | "read_equipment_detail" | "read_measurements" | "read_baseline";
+  | "read_equipment_detail" | "read_measurements" | "read_baseline" | "read_trends";
 
 export interface MaintenanceLocation { id: string; code: string; name: string; parent_id: string | null; active: boolean; version: number;
   /** V341 : structure de codification (null = poste antérieur, code libre). */
