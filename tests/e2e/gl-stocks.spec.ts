@@ -71,6 +71,12 @@ for (const width of [1440, 390]) {
     await contained(page);
     await info.attach(`stocks-controle-en-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
 
+    await page.goto("/inventory", { waitUntil: "networkidle" });
+    await expect(page.getByRole("heading", { name: "Inventory overview" }).first()).toBeVisible();
+    await expect(page.getByLabel("Warehouse")).toBeVisible();
+    for (const fr of ["Vue d’ensemble des stocks", "Articles suivis", "Tous les dépôts"]) await expect(main).not.toContainText(fr);
+    await contained(page);
+
     await page.route("**/rest/v1/inventory_settings?*", (r) => r.fulfill({ json: { default_warehouse_id: null, auto_je_on_movement: false, adjustment_reason_required: true } }));
     await page.goto("/inventory/settings?tab=comptabilite", { waitUntil: "networkidle" });
     await expect(page.getByRole("heading", { name: "Inventory settings" }).first()).toBeVisible();
