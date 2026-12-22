@@ -13,6 +13,7 @@ import { MaintenanceAdvancedSettings } from "@/components/maintenance/Maintenanc
 import { MaintenanceTimeSettings } from "@/components/maintenance/MaintenanceTimeSettings";
 import { MaintenanceAuditSettings } from "@/components/maintenance/MaintenanceAuditSettings";
 import { UnsavedZone, useUnsavedZone } from "@/components/maintenance/common/unsaved";
+import { MaintenanceCrews } from "@/components/maintenance/MaintenanceCrews";
 import { maintenanceErrorMessage, useMaintenanceMutation } from "@/hooks/use-maintenance";
 import { REFERENCE_KIND_LABEL, type MaintenanceSetup, type ReferenceKind } from "@/lib/maintenance";
 
@@ -111,5 +112,6 @@ function Settings({ tenantId, setup }: { tenantId: string; setup: MaintenanceSet
     <UnsavedZone version={version}><MaintenanceAdvancedSettings tenantId={tenantId} setup={setup} /></UnsavedZone>
     <UnsavedZone version={version}><MaintenanceTimeSettings tenantId={tenantId} setup={setup} /></UnsavedZone>
     <UnsavedZone version={version}><MaintenanceAuditSettings tenantId={tenantId} setup={setup} /></UnsavedZone>
+    <MaintenanceCrews tenantId={tenantId} setup={setup} />
   </div>;
 }

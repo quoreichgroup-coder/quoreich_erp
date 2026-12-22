@@ -1,0 +1,114 @@
+/**
+ * Maintenance après MVP, lot E6 (V443) : équipes, cycles de rotation et disponibilité des personnes.
+ * Le calcul fait foi en base ; ces fonctions servent à la saisie (cycle) et à l'affichage (états, aperçu).
+ */
+import { tr } from "@/i18n";
+
+/** États renvoyés par la base, sans motif ni type d'absence. « outside » : jour hors du rattachement à l'équipe. */
+export type AvailabilityState = "work" | "partial" | "rest" | "holiday" | "absent" | "unknown" | "outside";
+
+export interface RotationPattern { id: string; code: string; name: string; day_hours: number[]; active: boolean; version: number }
+export interface CrewMember { employee_id: string; valid_from: string; valid_to: string | null; name: string; matricule: string | null }
+export interface Crew {
+  id: string; code: string; name: string; work_center_id: string; work_center_code: string; work_center_name: string;
+  rotation_id: string | null; cycle_start: string | null; active: boolean; version: number; members: CrewMember[];
+}
+export interface CrewEmployee { id: string; matricule: string | null; name: string; has_user: boolean }
+export interface CrewsData { rotations: RotationPattern[]; crews: Crew[]; employees: CrewEmployee[] }
+export interface CrewCalendarDay { day: string; state: AvailabilityState; hours: number | null }
+export interface CrewCalendar {
+  crew_id: string; month: string; from: string; to: string;
+  members: { employee_id: string; name: string; days: CrewCalendarDay[] }[];
+}
+
+/** Ces états avertissent à l'affectation (et la bloquent si la société l'a choisi). */
+const UNAVAILABLE: readonly AvailabilityState[] = ["absent", "rest", "holiday"];
+export function isUnavailable(state: string | null | undefined): boolean {
+  return UNAVAILABLE.includes(state as AvailabilityState);
+}
+
+export function availabilityLabel(state: string | null | undefined): string {
+  switch (state) {
+    case "work": return tr("maintenance:crews.state_work");
+    case "partial": return tr("maintenance:crews.state_partial");
+    case "rest": return tr("maintenance:crews.state_rest");
+    case "holiday": return tr("maintenance:crews.state_holiday");
+    case "absent": return tr("maintenance:crews.state_absent");
+    case "outside": return tr("maintenance:crews.state_outside");
+    default: return tr("maintenance:crews.state_unknown");
+  }
+}
+
+/** Lettre courte d'un jour dans la grille mensuelle (T, P, R, F, A, ·). */
+export function availabilityLetter(state: AvailabilityState): string {
+  return ({ work: "T", partial: "P", rest: "R", holiday: "F", absent: "A", unknown: "?", outside: "·" } as const)[state];
+}
+
+function dayNumber(iso: string): number {
+  const [y, m, d] = iso.slice(0, 10).split("-").map(Number);
+  return Math.round(Date.UTC(y, m - 1, d) / 86_400_000);
+}
+
+/** Rang (0..longueur-1) d'un jour dans un cycle qui commence au premier jour donné, y compris avant ce jour. */
+export function cycleIndex(day: string, start: string, length: number): number {
+  if (!Number.isInteger(length) || length < 1) throw new RangeError("Cycle vide");
+  const diff = dayNumber(day) - dayNumber(start);
+  return ((diff % length) + length) % length;
+}
+
+export function cycleHours(pattern: number[], start: string, day: string): number {
+  return pattern[cycleIndex(day, start, pattern.length)];
+}
+
+/**
+ * Saisie d'un cycle : « 14x12, 14x0 » (14 jours à 12 h puis 14 jours de repos) ou « 12, 12, 0, 0 ».
+ * Virgule décimale acceptée dans les heures (« 5x7,5 »). Renvoie null si la saisie est invalide.
+ */
+export function parseCycle(text: string): number[] | null {
+  // Séparateurs : point-virgule, virgule suivie d'une espace, ou espace. Une virgule collée est décimale (« 7,5 »).
+  const parts = text.trim().split(/\s*;\s*|,\s+|\s+/).filter(Boolean);
+  if (parts.length === 0) return null;
+  const out: number[] = [];
+  for (const part of parts) {
+    const m = /^(?:(\d+)\s*[x×*]\s*)?(\d+(?:[.,]\d+)?)$/.exec(part);
+    if (!m) return null;
+    const count = m[1] ? Number(m[1]) : 1;
+    const hours = Number(m[2].replace(",", "."));
+    if (!Number.isFinite(hours) || hours < 0 || hours > 24 || count < 1) return null;
+    for (let i = 0; i < count; i++) out.push(hours);
+    if (out.length > 366) return null;
+  }
+  return out.some((h) => h > 0) ? out : null;
+}
+
+/** Forme compacte d'un cycle, celle de la saisie : « 14x12, 14x0 ». */
+export function formatCycle(hours: number[]): string {
+  const runs: { count: number; hours: number }[] = [];
+  for (const h of hours) {
+    const last = runs[runs.length - 1];
+    if (last && last.hours === h) last.count++;
+    else runs.push({ count: 1, hours: h });
+  }
+  return runs.map((r) => `${r.count}x${String(r.hours).replace(".", ",")}`).join(", ");
+}
+
+/** Description lisible : « 14 j à 12 h, 14 j de repos (28 jours) ». */
+export function describeCycle(hours: number[]): string {
+  const runs = formatCycle(hours).split(", ").map((run) => {
+    const [count, h] = run.split("x");
+    return h === "0" ? tr("maintenance:crews.run_rest", { count: Number(count) })
+      : tr("maintenance:crews.run_work", { count: Number(count), hours: h });
+  });
+  return tr("maintenance:crews.cycle_summary", { runs: runs.join(", "), days: hours.length });
+}
+
+/** Rattachements qui se chevauchent dans la liste saisie (la base refuse aussi ceux d'autres équipes). */
+export function overlappingMembers(members: { employee_id: string; valid_from: string; valid_to: string | null }[]): string[] {
+  const clash = new Set<string>();
+  members.forEach((a, i) => members.slice(i + 1).forEach((b) => {
+    if (a.employee_id !== b.employee_id) return;
+    const aEnd = a.valid_to ?? "9999-12-31", bEnd = b.valid_to ?? "9999-12-31";
+    if (a.valid_from <= bEnd && b.valid_from <= aEnd) clash.add(a.employee_id);
+  }));
+  return [...clash];
+}

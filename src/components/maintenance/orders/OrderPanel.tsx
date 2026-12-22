@@ -37,7 +37,7 @@ export function OrderPanel({ tenantId, setup, id, onClose }: { tenantId: string;
   const { run, busy } = useRun(tenantId);
   const [dialog, setDialog] = useState<OrderCommand | null>(null);
   // Lot E2 : opération à affecter (droit de planifier), et liste des techniciens pour lire les noms.
-  const [assigning, setAssigning] = useState<{ id: string; seq: number; current: string | null } | null>(null);
+  const [assigning, setAssigning] = useState<{ id: string; seq: number; current: string | null; day: string | null } | null>(null);
   const perms = setup.permissions;
   const people = useTechnicians(tenantId, ["plan", "execute", "reports"].some((c) => perms[`maintenance.${c}`] === true));
   // L'ordre ouvert prend le focus : au téléphone il remplace la liste, au clavier et au lecteur d'écran il est annoncé.
@@ -127,7 +127,8 @@ export function OrderPanel({ tenantId, setup, id, onClose }: { tenantId: string;
       {o.status === "cancelled" && <p className="text-sm">{tr("maintenance:transactions.annule")} {o.cancel_reason}</p>}
       <OrderLines o={o} people={people.data?.technicians}
         onAssign={perms["maintenance.plan"] === true && ["draft", "released", "in_progress"].includes(o.status)
-          ? (op) => setAssigning({ id: op.id, seq: op.seq, current: op.assigned_to ?? null }) : undefined} />
+          ? (op) => setAssigning({ id: op.id, seq: op.seq, current: op.assigned_to ?? null,
+            day: op.scheduled_on ?? o.planned_start?.slice(0, 10) ?? null }) : undefined} />
       <Attachments docType="eam_work_order" docId={o.id} />
       <Section title={tr("maintenance:transactions.historique")}>
         <ul className="space-y-0.5 text-sm">{o.events.map((e) => <li key={e.seq}>{formatMoment(e.occurred_at)} · {personName(e.actor_name)} · {eventLabel(e.action)}</li>)}</ul>
@@ -145,7 +146,7 @@ export function OrderPanel({ tenantId, setup, id, onClose }: { tenantId: string;
     {(dialog === "issue" || dialog === "return") && <PartsDialog order={o} mode={dialog} busy={busy} onClose={close}
       onSubmit={(data) => submit(dialog === "issue" ? "issue_parts" : "return_parts", data,
         dialog === "issue" ? tr("maintenance:messages.pieces_sorties_du_stock") : tr("maintenance:messages.pieces_retournees_au_stock"))} />}
-    {assigning && <AssignDialog tenantId={tenantId} seq={assigning.seq} current={assigning.current} me={user?.id} busy={busy} onClose={() => setAssigning(null)}
+    {assigning && <AssignDialog tenantId={tenantId} seq={assigning.seq} day={assigning.day} current={assigning.current} me={user?.id} busy={busy} onClose={() => setAssigning(null)}
       onSubmit={async (userId) => {
         if (await run("assign_operation", { ...base, operation_id: assigning.id, user_id: userId }, tr("maintenance:technicians.assigned_done"))) setAssigning(null);
       }} />}

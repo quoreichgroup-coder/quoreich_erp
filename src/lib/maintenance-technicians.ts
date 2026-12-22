@@ -7,7 +7,8 @@ export function personLabel(name: string): string {
   return UUID.test(name) ? tr("maintenance:technicians.unnamed", { short: name.slice(0, 8) }) : name;
 }
 
-export interface MaintenanceTechnician { id: string; name: string }
+/** `availability` (V443) : état au jour demandé, renvoyé seulement à qui planifie ; jamais le motif d'une absence. */
+export interface MaintenanceTechnician { id: string; name: string; availability?: string }
 
 export interface MyWorkItem {
   order_id: string; order_number: string; order_version: number; order_status: "released" | "in_progress";
@@ -15,6 +16,8 @@ export interface MyWorkItem {
   equipment_code: string | null; equipment_name: string | null;
   operation_id: string; seq: number; description: string; instructions: string | null;
   planned_hours: number; scheduled_on: string | null; my_hours: number; actual_hours: number;
+  /** V443 : état de l'appelant au jour prévu (absent, repos, férié…), sans motif. */
+  availability?: string;
 }
 
 export interface TechnicianHoursRow { technician_id: string | null; name: string; attributed: boolean; hours: number[]; total: number }
