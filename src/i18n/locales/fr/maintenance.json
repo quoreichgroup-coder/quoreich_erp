@@ -1339,6 +1339,7 @@
     "confirm_bulk_release": "Libérer {{n}} ordre(s) de travail ?"
   },
   "job_card": {
+    "excel_done": "Fiche d'intervention exportée en Excel",
     "button": "Job card",
     "title": "Fiche d'intervention",
     "file": "job-card",

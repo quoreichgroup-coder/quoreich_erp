@@ -13,7 +13,7 @@ import {
   type MaintenancePriority, type MaintenanceSetup,
 } from "@/lib/maintenance";
 import { useMaintenanceRead } from "@/hooks/use-maintenance";
-import { GuardedCancel, GuardedDialog } from "@/components/maintenance/common/unsaved";
+import { DialogError, GuardedCancel, GuardedDialog } from "@/components/maintenance/common/unsaved";
 import { tr } from "@/i18n";
 import { crewOf } from "@/lib/maintenance-job-card";
 import { PRIORITIES } from "@/components/maintenance/common/lists";
@@ -93,6 +93,7 @@ export function PrepareDialog({ tenantId, setup, order, busy, onClose, onSubmit 
         </div>)}
         <Button variant="outline" size="sm" onClick={() => setMaterials([...materials, { item: "", warehouse: "", quantity: "" }])}>{tr("maintenance:transactions.ajouter_une_piece")}</Button>
       </div>
+      <DialogError />
       <DialogFooter>
         <GuardedCancel>{tr("maintenance:transactions.annuler")}</GuardedCancel>
         <Button disabled={busy || !title.trim() || !opsValid || !matsValid} onClick={() => onSubmit({
@@ -125,6 +126,7 @@ export function PartsDialog({ order, mode, busy, onClose, onSubmit }: {
             onChange={(e) => setQuantities({ ...quantities, [m.id]: e.target.value })} />
         </div>)}
       </div>
+      <DialogError />
       <DialogFooter>
         <GuardedCancel>{tr("maintenance:transactions.annuler")}</GuardedCancel>
         <Button disabled={busy || !valid} onClick={() => onSubmit({ lines })}>{mode === "issue" ? tr("maintenance:transactions.sortir") : tr("maintenance:transactions.retourner")}</Button>
@@ -182,6 +184,7 @@ export function ConfirmDialog({ order, busy, onClose, onSubmit, me, people, assi
         {done && <p className="text-xs text-muted-foreground">{tr("maintenance:ui.operation_already_done")}</p>}
         {noHours && <p className="text-xs text-muted-foreground">{tr("maintenance:ui.final_without_hours")}</p>}
       </div>
+      <DialogError />
       <DialogFooter>
         <GuardedCancel>{tr("maintenance:transactions.annuler")}</GuardedCancel>
         <Button disabled={busy || parsed === null || parsed > 24 || (noHours && !notes.trim()) || (choice.required && !operation)} onClick={() => onSubmit({
@@ -207,6 +210,7 @@ export function ReverseDialog({ order, busy, onClose, onSubmit }: {
         options={options.map((c) => ({ value: c.id, label: `${formatDate(c.work_date)} · ${c.technician_name} · ${formatHours(c.hours)}` }))} />
       <div className="space-y-1"><Label htmlFor="eam-reverse-reason">{tr("maintenance:transactions.motif")}</Label>
         <Textarea id="eam-reverse-reason" value={reason} maxLength={1000} onChange={(e) => setReason(e.target.value)} /></div>
+      <DialogError />
       <DialogFooter>
         <GuardedCancel>{tr("maintenance:transactions.annuler")}</GuardedCancel>
         <Button disabled={busy || !confirmation || !reason.trim()} onClick={() => onSubmit({ confirmation_id: confirmation, reason })}>{tr("maintenance:transactions.contre_passer")}</Button>
@@ -235,6 +239,7 @@ export function CloseDialog({ setup, busy, onClose, onSubmit }: {
           options={causes.map((c) => ({ value: c.id, label: c.label }))} />}
         <p className="text-xs text-muted-foreground">{tr("maintenance:transactions.la_cloture_technique_ne_modifie_ni_la_garde_de")}</p>
       </div>
+      <DialogError />
       <DialogFooter>
         <GuardedCancel>{tr("maintenance:transactions.annuler")}</GuardedCancel>
         <Button disabled={busy || !notes.trim() || !condition} onClick={() => onSubmit({
@@ -252,6 +257,7 @@ export function ReasonDialog({ title, busy, onClose, onSubmit }: { title: string
       <DialogHeader><DialogTitle>{title}</DialogTitle></DialogHeader>
       <div className="space-y-1"><Label htmlFor="eam-reason">{tr("maintenance:transactions.motif")}</Label>
         <Textarea id="eam-reason" value={reason} maxLength={1000} onChange={(e) => setReason(e.target.value)} /></div>
+      <DialogError />
       <DialogFooter>
         <GuardedCancel>{tr("maintenance:transactions.retour")}</GuardedCancel>
         <Button disabled={busy || !reason.trim()} onClick={() => onSubmit(reason)}>{tr("maintenance:transactions.confirmer")}</Button>
@@ -288,6 +294,7 @@ export function DirectOrderDialog({ setup, busy, onClose, onSubmit }: {
         <div className="space-y-1"><Label htmlFor="eam-direct-description">{tr("maintenance:audit.description")}</Label>
           <Textarea id="eam-direct-description" value={description} maxLength={2000} onChange={(e) => setDescription(e.target.value)} /></div>
       </div>
+      <DialogError />
       <DialogFooter>
         <GuardedCancel>{tr("maintenance:transactions.annuler")}</GuardedCancel>
         <Button disabled={busy || !equipment || !title.trim()} onClick={() => onSubmit({
@@ -342,6 +349,7 @@ export function AddLinesDialog({ tenantId, setup, busy, onClose, onSubmit }: {
             <Input id="eam-add-quantity" inputMode="decimal" value={quantity} onChange={(e) => setQuantity(e.target.value)} /></div>
         </div>
       </div>
+      <DialogError />
       <DialogFooter>
         <GuardedCancel>{tr("maintenance:transactions.annuler")}</GuardedCancel>
         <Button disabled={busy || !valid} onClick={() => onSubmit({

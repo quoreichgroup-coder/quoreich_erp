@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -17,6 +16,7 @@ import { MaintenanceCrews } from "@/components/maintenance/MaintenanceCrews";
 import { maintenanceErrorMessage, useMaintenanceMutation } from "@/hooks/use-maintenance";
 import { REFERENCE_KIND_LABEL, type MaintenanceSetup, type ReferenceKind } from "@/lib/maintenance";
 
+import { clearDialogError, notifyDone, notifyRefused } from "@/lib/maintenance-feedback";
 import { tr } from "@/i18n";
 import { useTranslation } from "react-i18next";
 export default function MaintenanceSettings() {
@@ -75,12 +75,12 @@ function Settings({ tenantId, setup }: { tenantId: string; setup: MaintenanceSet
   const canEdit = setup.permissions["maintenance.settings"] === true;
   const version = setup.settings.version;
   const run: Run = async (action: "save_settings" | "save_reference", data: Record<string, unknown>, done: string) => {
+    clearDialogError();
     try {
-      await mutation.mutateAsync({ action, data });
-      toast.success(done);
+      notifyDone(done, await mutation.mutateAsync({ action, data }));
       return true;
     } catch (error) {
-      toast.error(maintenanceErrorMessage(error));
+      notifyRefused(maintenanceErrorMessage(error));
       return false;
     }
   };

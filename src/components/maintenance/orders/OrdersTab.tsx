@@ -16,6 +16,7 @@ import {
   ORDER_STATUS_LABEL, PRIORITY_LABEL, bulkOrderTargets, type MaintenanceOrderSummary, type MaintenanceSetup, type MaintenanceWriteAction,
 } from "@/lib/maintenance";
 import { appConfirm } from "@/lib/app-dialogs";
+import { keepDialogError } from "@/lib/maintenance-feedback";
 import { tr } from "@/i18n";
 import { PAGE_SIZE, ListToolbar, useListFilter } from "@/components/maintenance/common/lists";
 import { ReasonDialog, DirectOrderDialog } from "@/components/maintenance/orders/OrderDialogs";
@@ -120,6 +121,9 @@ export function OrdersTab({ tenantId, setup, selected, onSelect }: {
       if (reply) { setDirect(false); onSelect(reply.order?.id ?? null); }
     }} />}
     {cancelling && <ReasonDialog title={tr("maintenance:tpl.cancel_n", { n: targets.cancel.length })} busy={bulk.isPending} onClose={() => setCancelling(false)}
-      onSubmit={(reason) => runBulk(targets.cancel, "cancel_order", { reason }, tr("maintenance:messages.ordre_s_annule_s")).then((result) => { if (result.echecs.length === 0) setCancelling(false); })} />}
+      onSubmit={(reason) => runBulk(targets.cancel, "cancel_order", { reason }, tr("maintenance:messages.ordre_s_annule_s")).then((result) => {
+        if (result.echecs.length === 0) setCancelling(false);
+        else keepDialogError([...new Set(result.echecs)].join(" · "));
+      })} />}
   </div>;
 }

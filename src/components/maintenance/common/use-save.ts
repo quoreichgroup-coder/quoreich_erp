@@ -1,4 +1,4 @@
-import { toast } from "sonner";
+import { clearDialogError, notifyDone, notifyRefused } from "@/lib/maintenance-feedback";
 import { maintenanceErrorMessage, useMaintenanceMutation } from "@/hooks/use-maintenance";
 
 export function useSave(tenantId: string) {
@@ -6,12 +6,12 @@ export function useSave(tenantId: string) {
   return {
     busy: mutation.isPending,
     save: async (action: "save_object" | "save_location", data: Record<string, unknown>, done: string) => {
+      clearDialogError();
       try {
-        await mutation.mutateAsync({ action, data });
-        toast.success(done);
+        notifyDone(done, await mutation.mutateAsync({ action, data }));
         return true;
       } catch (error) {
-        toast.error(maintenanceErrorMessage(error));
+        notifyRefused(maintenanceErrorMessage(error));
         return false;
       }
     },
