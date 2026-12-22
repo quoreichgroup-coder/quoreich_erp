@@ -101,7 +101,7 @@ async function enAnglais(page: Page) {
 // Planification et paramètres traduits : aucun texte français ni clé brute, sans débordement à 390 px.
 const CLE_BRUTE = /\bpayables[.:][a-z_.]+\b/;
 for (const width of [1440, 390]) {
-  test(`planification, rapports et paramètres fournisseurs en anglais à ${width}px`, async ({ page }, info) => {
+  test(`transactions, planification, rapports et paramètres fournisseurs en anglais à ${width}px`, async ({ page }, info) => {
     test.setTimeout(90_000);
     await page.setViewportSize({ width, height: 900 });
     await enAnglais(page);
@@ -114,6 +114,17 @@ for (const width of [1440, 390]) {
     await expect(page.locator("main")).not.toContainText(CLE_BRUTE);
     await contained(page);
     await info.attach(`planning-en-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
+
+    await page.goto("/payables/transactions", { waitUntil: "networkidle" });
+    await expect(page.getByRole("heading", { name: "Accounts payable: transactions" }).first()).toBeVisible();
+    await expect(page.getByRole("tab", { name: /^Invoices \(\d+\)$/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Pay", exact: true }).first()).toBeVisible();
+    await expect(page.locator("main")).not.toContainText(CLE_BRUTE);
+    await contained(page);
+    await info.attach(`transactions-en-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
+    await page.getByRole("tab", { name: "Payments" }).click();
+    await expect(page.getByRole("table", { name: "Supplier payments" })).toBeVisible();
+    await expect(page.locator("main")).not.toContainText(CLE_BRUTE);
 
     await page.goto("/payables/reporting", { waitUntil: "networkidle" });
     await expect(page.getByRole("heading", { name: "Supplier reports" }).first()).toBeVisible();
