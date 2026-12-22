@@ -24,17 +24,23 @@ import {
 import { DEFAULT_BUDGET_SETTINGS, useBudgetControlSettings, useBudgetStatus } from "@/hooks/use-budget-control";
 import { consumed, consumptionPct } from "@/lib/budget-forecast";
 import { apiGet, isApiEnabled } from "@/api/client";
+import { useTranslation } from "react-i18next";
+import { tr } from "@/i18n";
+import { lazyValue } from "@/i18n/lazy-value";
+import { formatDateTime, formatNumber } from "@/lib/locale-format";
 
-const tabs = [
-  { id: "validation", label: "File de validation", icon: Clock },
-  { id: "budget", label: "Alertes budget", icon: Wallet },
-  { id: "audit", label: "Piste d'audit", icon: Eye },
-  { id: "thresholds", label: "Seuils d'approbation", icon: ShieldCheck },
-];
+// Libellés traduits à la lecture (lazyValue) : le catalogue n'est pas chargé quand le module s'exécute.
+const tabs = lazyValue(() => [
+  { id: "validation", label: tr("payables:control.tab_validation"), icon: Clock },
+  { id: "budget", label: tr("payables:control.tab_budget"), icon: Wallet },
+  { id: "audit", label: tr("payables:control.tab_audit"), icon: Eye },
+  { id: "thresholds", label: tr("payables:control.tab_thresholds"), icon: ShieldCheck },
+]);
 
-const fmt = (n: number) => Number(n || 0).toLocaleString("fr-FR");
+const fmt = (n: number) => formatNumber(Number(n || 0));
 
 export default function APControl() {
+  useTranslation("payables");
   const base = useBaseCurrency();
   const [activeTab, setActiveTab] = useState("validation");
   const [search, setSearch] = useState("");
@@ -61,16 +67,16 @@ export default function APControl() {
 
   return (
     <PageShell>
-      <Breadcrumb items={[{ label: "Finance" }, { label: "Comptes Fournisseurs", href: "/payables" }, { label: "Contrôle & Validation" }]} />
-      <PageHeader title="Contrôle AP" />
-      <GuidanceBanner title="Contrôle AP" description="File d'approbation multi-niveaux, alertes budget, piste d'audit et délais cibles, lus dans la base." />
+      <Breadcrumb items={[{ label: tr("payables:control.crumb_finance") }, { label: tr("payables:control.crumb_ap"), href: "/payables" }, { label: tr("payables:control.crumb_control") }]} />
+      <PageHeader title={tr("payables:control.title")} />
+      <GuidanceBanner title={tr("payables:control.title")} description={tr("payables:control.banner")} />
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {[
-          { label: "En attente", value: String(pendingCount), icon: Clock, color: "text-warning" },
-          { label: "Délais dépassés", value: String(slaBreaches), icon: AlertTriangle, color: slaBreaches > 0 ? "text-destructive" : "text-success" },
-          { label: "Alertes budget", value: String(criticalBudgets), icon: Wallet, color: criticalBudgets > 0 ? "text-destructive" : "text-success" },
-          { label: "Audit (24h)", value: String(audit.filter((a: any) => Date.now() - new Date(a.created_at).getTime() < 86400000).length), icon: CheckCircle, color: "text-success" },
+          { label: tr("payables:control.kpi_pending"), value: String(pendingCount), icon: Clock, color: "text-warning" },
+          { label: tr("payables:control.kpi_sla"), value: String(slaBreaches), icon: AlertTriangle, color: slaBreaches > 0 ? "text-destructive" : "text-success" },
+          { label: tr("payables:control.kpi_budget"), value: String(criticalBudgets), icon: Wallet, color: criticalBudgets > 0 ? "text-destructive" : "text-success" },
+          { label: tr("payables:control.kpi_audit"), value: String(audit.filter((a: any) => Date.now() - new Date(a.created_at).getTime() < 86400000).length), icon: CheckCircle, color: "text-success" },
         ].map((kpi) => (
           <div key={kpi.label} className="bg-card border border-border rounded-lg p-3 flex flex-wrap items-center gap-2.5">
             <kpi.icon className={cn("w-4 h-4", kpi.color)} />
@@ -83,7 +89,7 @@ export default function APControl() {
       </div>
 
       <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as typeof activeTab)} className="min-w-0 space-y-4">
-      <TabsList aria-label="Vues du module" className="flex gap-1 border-b border-border overflow-x-auto max-w-full">
+      <TabsList aria-label={tr("payables:control.tabs_label")} className="flex gap-1 border-b border-border overflow-x-auto max-w-full">
         {tabs.map((t) => (
           <TabsTrigger value={t.id} key={t.id}
             className={cn("flex items-center gap-1.5 px-3 py-2 text-xs font-medium border-b-2 transition-colors whitespace-nowrap",
@@ -96,18 +102,19 @@ export default function APControl() {
       <TabsContent value="validation">{activeTab === "validation" && (
         <div className="bg-card border border-border rounded-lg" data-testid="ap-validation-queue">
           <div className="p-3 border-b border-border flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-sm font-semibold text-foreground">Factures en attente d'approbation</h3>
+            <h3 className="text-sm font-semibold text-foreground">{tr("payables:control.queue_title")}</h3>
             <div className="flex flex-wrap items-center gap-2">
               <div className="relative w-52">
                 <Search className="absolute left-2.5 top-2.5 w-3.5 h-3.5 text-muted-foreground" />
-                <Input placeholder="N° de facture, fournisseur…" aria-label="Rechercher une facture" className="pl-8 h-8 text-xs" value={search} onChange={(e) => setSearch(e.target.value)} />
+                <Input placeholder={tr("payables:control.search_placeholder")} aria-label={tr("payables:control.search_label")} className="pl-8 h-8 text-xs" value={search} onChange={(e) => setSearch(e.target.value)} />
               </div>
-              <Button asChild size="sm" variant="outline" className="h-8 text-xs"><Link to="/payables/transactions?tab=approvals">Approuver ou rejeter</Link></Button>
+              <Button asChild size="sm" variant="outline" className="h-8 text-xs"><Link to="/payables/transactions?tab=approvals">{tr("payables:control.approve_link")}</Link></Button>
             </div>
           </div>
-          <Table aria-label="Factures en attente d'approbation" className="w-full text-xs">
+          <div className="overflow-x-auto">
+          <Table aria-label={tr("payables:control.queue_title")} className="w-full text-xs">
             <thead><tr className="border-b border-border bg-muted/30">
-              {["Facture", "Fournisseur", "Montant", "Niveau en cours", "Approbateur", "Soumise le", "Délai", "État"].map(h => (
+              {[tr("payables:control.col_invoice"), tr("payables:control.col_supplier"), tr("payables:control.col_amount"), tr("payables:control.col_level"), tr("payables:control.col_approver"), tr("payables:control.col_submitted"), tr("payables:control.col_delay"), tr("payables:control.col_state")].map(h => (
                 <th key={h} className="px-3 py-2 text-left font-medium text-muted-foreground">{h}</th>
               ))}
             </tr></thead>
@@ -122,36 +129,37 @@ export default function APControl() {
                     <td className="px-3 py-2 text-right font-mono">{fmt(v.amount)}</td>
                     <td className="px-3 py-2"><StatusBadge status="info" label={v.level_label} /></td>
                     <td className="px-3 py-2">{v.approver_label}</td>
-                    <td className="px-3 py-2 text-muted-foreground">{new Date(v.created_at).toLocaleString("fr-FR")}</td>
+                    <td className="px-3 py-2 text-muted-foreground">{formatDateTime(v.created_at)}</td>
                     <td className="px-3 py-2 w-32">
-                      {pct == null ? <span className="text-muted-foreground">{v.elapsed_hours} h (pas de délai cible)</span> : (
+                      {pct == null ? <span className="text-muted-foreground">{tr("payables:control.no_target", { hours: v.elapsed_hours })}</span> : (
                         <div className="flex items-center gap-1.5">
                           <Progress value={Math.min(pct, 100)} className={cn("h-1.5", breached ? "[&>div]:bg-destructive" : pct >= 75 ? "[&>div]:bg-warning" : "")} />
-                          <span className={cn("text-[10px] tabular-nums", breached ? "text-destructive font-semibold" : "text-muted-foreground")}>{v.elapsed_hours}h/{v.sla_hours}h</span>
+                          <span className={cn("text-[10px] tabular-nums", breached ? "text-destructive font-semibold" : "text-muted-foreground")}>{tr("payables:control.delay_ratio", { elapsed: v.elapsed_hours, target: v.sla_hours })}</span>
                         </div>
                       )}
                     </td>
-                    <td className="px-3 py-2"><StatusBadge status={breached ? "error" : "warning"} label={breached ? "Délai dépassé" : "En attente"} /></td>
+                    <td className="px-3 py-2"><StatusBadge status={breached ? "error" : "warning"} label={breached ? tr("payables:control.state_overdue") : tr("payables:control.state_pending")} /></td>
                   </tr>
                 );
               })}
               {queue.length === 0 && (
-                <tr><td colSpan={8} className="text-center text-muted-foreground py-6">Aucune facture en attente d'approbation</td></tr>
+                <tr><td colSpan={8} className="text-center text-muted-foreground py-6">{tr("payables:control.queue_empty")}</td></tr>
               )}
             </tbody>
           </Table>
+          </div>
         </div>
       )}</TabsContent>
 
       <TabsContent value="budget">{activeTab === "budget" && (
         <div className="bg-card border border-border rounded-lg">
           <div className="p-3 border-b border-border">
-            <h3 className="text-sm font-semibold text-foreground">Utilisation du budget par poste</h3>
+            <h3 className="text-sm font-semibold text-foreground">{tr("payables:control.budget_title")}</h3>
           </div>
           <div className="overflow-x-auto">
-            <Table aria-label="Utilisation du budget par poste" className="w-full text-xs">
+            <Table aria-label={tr("payables:control.budget_title")} className="w-full text-xs">
               <thead><tr className="border-b border-border bg-muted/30">
-                {["Ligne de budget", `Budget (${base})`, `Consommé (${base})`, "Utilisation", "Disponible", "État"].map(h => (
+                {[tr("payables:control.col_budget_line"), tr("payables:control.col_budget", { currency: base }), tr("payables:control.col_consumed", { currency: base }), tr("payables:control.col_use"), tr("payables:control.col_available"), tr("payables:control.col_state")].map(h => (
                   <th key={h} className="px-3 py-2 text-left font-medium text-muted-foreground">{h}</th>
                 ))}
               </tr></thead>
@@ -168,11 +176,11 @@ export default function APControl() {
                       </div>
                     </td>
                     <td className={cn("px-3 py-2 font-mono text-right", b.remaining < 0 && "text-destructive")}>{fmt(b.remaining)}</td>
-                    <td className="px-3 py-2"><StatusBadge status={b.severity === "critical" ? "error" : b.severity === "warning" ? "warning" : "success"} label={b.severity === "critical" ? "Dépassement" : b.severity === "warning" ? `Seuil (${alertPct} %)` : "Dans le budget"} /></td>
+                    <td className="px-3 py-2"><StatusBadge status={b.severity === "critical" ? "error" : b.severity === "warning" ? "warning" : "success"} label={b.severity === "critical" ? tr("payables:control.budget_over") : b.severity === "warning" ? tr("payables:control.budget_threshold", { pct: alertPct }) : tr("payables:control.budget_ok")} /></td>
                   </tr>
                 ))}
                 {budgetAlerts.length === 0 && (
-                  <tr><td colSpan={6} className="text-center text-muted-foreground py-6">Aucun budget de contrôle approuvé pour l'exercice en cours</td></tr>
+                  <tr><td colSpan={6} className="text-center text-muted-foreground py-6">{tr("payables:control.budget_empty")}</td></tr>
                 )}
               </tbody>
             </Table>
@@ -182,17 +190,18 @@ export default function APControl() {
 
       <TabsContent value="audit">{activeTab === "audit" && (
         <div className="bg-card border border-border rounded-lg">
-          <div className="p-3 border-b border-border"><h3 className="text-sm font-semibold text-foreground">Piste d'audit AP</h3></div>
-          <Table aria-label="Piste d'audit AP" className="w-full text-xs">
+          <div className="p-3 border-b border-border"><h3 className="text-sm font-semibold text-foreground">{tr("payables:control.audit_title")}</h3></div>
+          <div className="overflow-x-auto">
+          <Table aria-label={tr("payables:control.audit_title")} className="w-full text-xs">
             <thead><tr className="border-b border-border bg-muted/30">
-              {["Horodatage", "Utilisateur", "Action", "Document", "Détail"].map(h => (
+              {[tr("payables:control.col_time"), tr("payables:control.col_user"), tr("payables:control.col_action"), tr("payables:control.col_document"), tr("payables:control.col_detail")].map(h => (
                 <th key={h} className="px-3 py-2 text-left font-medium text-muted-foreground">{h}</th>
               ))}
             </tr></thead>
             <tbody>
               {audit.map((a: any) => (
                 <tr key={a.id} className="border-b border-border hover:bg-muted/20">
-                  <td className="px-3 py-2 font-mono text-muted-foreground">{new Date(a.created_at).toLocaleString("fr-FR")}</td>
+                  <td className="px-3 py-2 font-mono text-muted-foreground">{formatDateTime(a.created_at)}</td>
                   <td className="px-3 py-2 font-medium">{a.user_name}</td>
                   <td className="px-3 py-2"><StatusBadge status="info" label={a.action} /></td>
                   <td className="px-3 py-2 font-mono">{a.batch_id}</td>
@@ -200,10 +209,11 @@ export default function APControl() {
                 </tr>
               ))}
               {audit.length === 0 && (
-                <tr><td colSpan={5} className="text-center text-muted-foreground py-6">Aucune entrée d'audit</td></tr>
+                <tr><td colSpan={5} className="text-center text-muted-foreground py-6">{tr("payables:control.audit_empty")}</td></tr>
               )}
             </tbody>
           </Table>
+          </div>
         </div>
       )}</TabsContent>
 
