@@ -35,16 +35,16 @@ export function ClassesTab({ tenantId, setup }: { tenantId: string; setup: Maint
       </CardHeader>
       <CardContent className="overflow-x-auto">
         {engineering.error && <p role="alert" className="text-sm text-destructive">{engineering.error.message}</p>}
-        <Table aria-label={tr("maintenance:classes.caracteristiques")}>
+        <Table aria-label={tr("maintenance:classes.caracteristiques")} mobileColumns={[{ label: tr("maintenance:classes.code_2"), kind: "primary" }, { label: tr("maintenance:classes.libelle_2") }, { label: tr("maintenance:classes.type") }, { label: tr("maintenance:classes.actions"), kind: "actions" }]}>
           <TableHeader><TableRow><TableHead>{tr("maintenance:classes.code_2")}</TableHead><TableHead>{tr("maintenance:classes.libelle_2")}</TableHead><TableHead>{tr("maintenance:classes.type")}</TableHead>
-            <TableHead className="text-right">{tr("maintenance:classes.actions")}</TableHead></TableRow></TableHeader>
+            <TableHead className="md:text-right">{tr("maintenance:classes.actions")}</TableHead></TableRow></TableHeader>
           <TableBody>
             {characteristics.map((c) => <TableRow key={c.id}>
               <TableCell className="font-mono text-xs">{c.code}</TableCell>
               <TableCell>{c.label}{c.unit && <span className="text-muted-foreground"> ({c.unit})</span>}
                 {!c.active && <Badge variant="outline" className="ml-1">{tr("maintenance:classes.inactive")}</Badge>}</TableCell>
               <TableCell>{CHARACTERISTIC_TYPE_LABEL[c.data_type]}{c.choices && <div className="text-xs text-muted-foreground">{c.choices.join(", ")}</div>}</TableCell>
-              <TableCell className="text-right"><Button size="sm" variant="outline" disabled={!canEdit} onClick={() => setChar(c)}>{tr("maintenance:classes.modifier")}</Button></TableCell>
+              <TableCell className="md:text-right"><Button size="sm" variant="outline" disabled={!canEdit} onClick={() => setChar(c)}>{tr("maintenance:classes.modifier")}</Button></TableCell>
             </TableRow>)}
             {!engineering.isPending && characteristics.length === 0 && <TableRow><TableCell colSpan={4} className="text-center text-muted-foreground">
               {tr("maintenance:classes.aucune_caracteristique")}</TableCell></TableRow>}
@@ -58,15 +58,15 @@ export function ClassesTab({ tenantId, setup }: { tenantId: string; setup: Maint
         <Button disabled={!canEdit} onClick={() => setCls("new")}>{tr("maintenance:classes.nouvelle_classe")}</Button>
       </CardHeader>
       <CardContent className="overflow-x-auto">
-        <Table aria-label={tr("maintenance:classes.classes_d_equipement")}>
+        <Table aria-label={tr("maintenance:classes.classes_d_equipement")} mobileColumns={[{ label: tr("maintenance:classes.code_2"), kind: "primary" }, { label: tr("maintenance:classes.nom_2") }, { label: tr("maintenance:classes.caracteristiques") }, { label: tr("maintenance:classes.actions"), kind: "actions" }]}>
           <TableHeader><TableRow><TableHead>{tr("maintenance:classes.code_2")}</TableHead><TableHead>{tr("maintenance:classes.nom_2")}</TableHead><TableHead>{tr("maintenance:classes.caracteristiques")}</TableHead>
-            <TableHead className="text-right">{tr("maintenance:classes.actions")}</TableHead></TableRow></TableHeader>
+            <TableHead className="md:text-right">{tr("maintenance:classes.actions")}</TableHead></TableRow></TableHeader>
           <TableBody>
             {classes.map((c) => <TableRow key={c.id}>
               <TableCell className="font-mono text-xs">{c.code}</TableCell>
               <TableCell>{c.name}{!c.active && <Badge variant="outline" className="ml-1">{tr("maintenance:classes.inactive")}</Badge>}</TableCell>
               <TableCell className="text-xs">{c.characteristics.map((x) => `${label(x.characteristic_id)}${x.required ? " *" : ""}`).join(", ") || "—"}</TableCell>
-              <TableCell className="text-right"><Button size="sm" variant="outline" disabled={!canEdit} onClick={() => setCls(c)}>{tr("maintenance:classes.modifier")}</Button></TableCell>
+              <TableCell className="md:text-right"><Button size="sm" variant="outline" disabled={!canEdit} onClick={() => setCls(c)}>{tr("maintenance:classes.modifier")}</Button></TableCell>
             </TableRow>)}
             {!engineering.isPending && classes.length === 0 && <TableRow><TableCell colSpan={4} className="text-center text-muted-foreground">
               {tr("maintenance:classes.aucune_classe")}</TableCell></TableRow>}

@@ -45,15 +45,15 @@ export function MaintenanceCrews({ tenantId, setup }: { tenantId: string; setup:
           <Button disabled={!canEdit} onClick={() => setRotation("new")}>{tr("maintenance:crews.new_rotation")}</Button>
         </CardHeader>
         <CardContent className="overflow-x-auto">
-          <Table aria-label={tr("maintenance:crews.rotations")}>
+          <Table aria-label={tr("maintenance:crews.rotations")} mobileColumns={[{ label: tr("maintenance:crews.code"), kind: "primary" }, { label: tr("maintenance:crews.name") }, { label: tr("maintenance:crews.cycle") }, { label: tr("maintenance:crews.actions"), kind: "actions" }]}>
             <TableHeader><TableRow><TableHead>{tr("maintenance:crews.code")}</TableHead><TableHead>{tr("maintenance:crews.name")}</TableHead>
-              <TableHead>{tr("maintenance:crews.cycle")}</TableHead><TableHead className="text-right">{tr("maintenance:crews.actions")}</TableHead></TableRow></TableHeader>
+              <TableHead>{tr("maintenance:crews.cycle")}</TableHead><TableHead className="md:text-right">{tr("maintenance:crews.actions")}</TableHead></TableRow></TableHeader>
             <TableBody>
               {rotations.map((r) => <TableRow key={r.id}>
                 <TableCell className="font-mono text-xs">{r.code}</TableCell>
                 <TableCell>{r.name}{!r.active && <Badge variant="outline" className="ml-2">{tr("maintenance:crews.inactive")}</Badge>}</TableCell>
                 <TableCell className="text-sm">{describeCycle(r.day_hours)}</TableCell>
-                <TableCell className="text-right"><Button size="sm" variant="outline" disabled={!canEdit} onClick={() => setRotation(r)}>
+                <TableCell className="md:text-right"><Button size="sm" variant="outline" disabled={!canEdit} onClick={() => setRotation(r)}>
                   {tr("maintenance:crews.edit")}</Button></TableCell>
               </TableRow>)}
               {data.data && rotations.length === 0 && <TableRow><TableCell colSpan={4} className="text-center text-muted-foreground">
@@ -68,16 +68,16 @@ export function MaintenanceCrews({ tenantId, setup }: { tenantId: string; setup:
           <Button disabled={!canEdit} onClick={() => setCrew("new")}>{tr("maintenance:crews.new_crew")}</Button>
         </CardHeader>
         <CardContent className="overflow-x-auto">
-          <Table aria-label={tr("maintenance:crews.crews")}>
+          <Table aria-label={tr("maintenance:crews.crews")} mobileColumns={[{ label: tr("maintenance:crews.code"), kind: "primary" }, { label: tr("maintenance:crews.work_center") }, { label: tr("maintenance:crews.members") }, { label: tr("maintenance:crews.actions"), kind: "actions" }]}>
             <TableHeader><TableRow><TableHead>{tr("maintenance:crews.code")}</TableHead><TableHead>{tr("maintenance:crews.work_center")}</TableHead>
-              <TableHead>{tr("maintenance:crews.members")}</TableHead><TableHead className="text-right">{tr("maintenance:crews.actions")}</TableHead></TableRow></TableHeader>
+              <TableHead>{tr("maintenance:crews.members")}</TableHead><TableHead className="md:text-right">{tr("maintenance:crews.actions")}</TableHead></TableRow></TableHeader>
             <TableBody>
               {crews.map((c) => <TableRow key={c.id}>
                 <TableCell><span className="font-mono text-xs">{c.code}</span> {c.name}
                   {!c.active && <Badge variant="outline" className="ml-2">{tr("maintenance:crews.inactive")}</Badge>}</TableCell>
                 <TableCell>{c.work_center_code}</TableCell>
                 <TableCell>{c.members.length}</TableCell>
-                <TableCell className="text-right"><Button size="sm" variant="outline" disabled={!canEdit} onClick={() => setCrew(c)}>
+                <TableCell className="md:text-right"><Button size="sm" variant="outline" disabled={!canEdit} onClick={() => setCrew(c)}>
                   {tr("maintenance:crews.edit")}</Button></TableCell>
               </TableRow>)}
               {data.data && crews.length === 0 && <TableRow><TableCell colSpan={4} className="text-center text-muted-foreground">

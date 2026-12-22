@@ -25,15 +25,15 @@ export function StrategiesCard({ strategies, canEdit, busy, onSave }: {
       <Button variant="outline" disabled={!canEdit} onClick={() => setEditing("new")}>{tr("maintenance:strategies.nouvelle_strategie")}</Button>
     </CardHeader>
     <CardContent className="overflow-x-auto">
-      <Table aria-label={tr("maintenance:strategies.strategies")}>
+      <Table aria-label={tr("maintenance:strategies.strategies")} mobileColumns={[{ label: tr("maintenance:strategies.code_2"), kind: "primary" }, { label: tr("maintenance:strategies.nom_2") }, { label: tr("maintenance:strategies.packages") }, { label: tr("maintenance:strategies.etat") }, { label: tr("maintenance:strategies.actions"), kind: "actions" }]}>
         <TableHeader><TableRow><TableHead>{tr("maintenance:strategies.code_2")}</TableHead><TableHead>{tr("maintenance:strategies.nom_2")}</TableHead><TableHead>{tr("maintenance:strategies.packages")}</TableHead>
-          <TableHead>{tr("maintenance:strategies.etat")}</TableHead><TableHead className="text-right">{tr("maintenance:strategies.actions")}</TableHead></TableRow></TableHeader>
+          <TableHead>{tr("maintenance:strategies.etat")}</TableHead><TableHead className="md:text-right">{tr("maintenance:strategies.actions")}</TableHead></TableRow></TableHeader>
         <TableBody>
           {strategies.map((s) => <TableRow key={s.id}>
             <TableCell className="font-mono text-xs">{s.code}</TableCell><TableCell>{s.name}</TableCell>
             <TableCell className="text-xs">{s.packages.map((p) => `${p.code} ${p.label} : ${formatNumber(Number(p.interval_value))} ${CYCLE_UNIT_LABEL[s.unit]}`).join(" ; ") || "—"}</TableCell>
             <TableCell><Badge variant="outline">{s.active ? tr("maintenance:strategies.active") : tr("maintenance:strategies.inactive")}</Badge></TableCell>
-            <TableCell className="text-right"><Button size="sm" variant="outline" disabled={!canEdit} onClick={() => setEditing(s)}>{tr("maintenance:strategies.modifier")}</Button></TableCell>
+            <TableCell className="md:text-right"><Button size="sm" variant="outline" disabled={!canEdit} onClick={() => setEditing(s)}>{tr("maintenance:strategies.modifier")}</Button></TableCell>
           </TableRow>)}
           {strategies.length === 0 && <TableRow><TableCell colSpan={5} className="text-center text-muted-foreground">
             {tr("maintenance:strategies.aucune_strategie_un_plan_peut_aussi_porter_un")}</TableCell></TableRow>}

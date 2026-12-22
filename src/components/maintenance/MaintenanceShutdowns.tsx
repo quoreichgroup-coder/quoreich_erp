@@ -30,16 +30,16 @@ export function ShutdownsCard({ setup, shutdowns, orders, canPlan, busy, run }: 
       <Button disabled={!canPlan} onClick={() => setEditing("new")}>{tr("maintenance:shutdowns.nouvel_arret")}</Button>
     </CardHeader>
     <CardContent className="overflow-x-auto">
-      <Table aria-label={tr("maintenance:shutdowns.arrets_planifies")}>
+      <Table aria-label={tr("maintenance:shutdowns.arrets_planifies")} mobileColumns={[{ label: tr("maintenance:shutdowns.code_2"), kind: "primary" }, { label: tr("maintenance:shutdowns.nom_2") }, { label: tr("maintenance:shutdowns.du") }, { label: tr("maintenance:shutdowns.au") }, { label: tr("maintenance:shutdowns.statut") }, { label: tr("maintenance:shutdowns.ordres") }, { label: tr("maintenance:shutdowns.actions"), kind: "actions" }]}>
         <TableHeader><TableRow><TableHead>{tr("maintenance:shutdowns.code_2")}</TableHead><TableHead>{tr("maintenance:shutdowns.nom_2")}</TableHead><TableHead>{tr("maintenance:shutdowns.du")}</TableHead><TableHead>{tr("maintenance:shutdowns.au")}</TableHead>
-          <TableHead>{tr("maintenance:shutdowns.statut")}</TableHead><TableHead className="text-right">{tr("maintenance:shutdowns.ordres")}</TableHead><TableHead className="text-right">{tr("maintenance:shutdowns.actions")}</TableHead></TableRow></TableHeader>
+          <TableHead>{tr("maintenance:shutdowns.statut")}</TableHead><TableHead className="md:text-right">{tr("maintenance:shutdowns.ordres")}</TableHead><TableHead className="md:text-right">{tr("maintenance:shutdowns.actions")}</TableHead></TableRow></TableHeader>
         <TableBody>
           {shutdowns.map((s) => <TableRow key={s.id}>
             <TableCell className="font-mono text-xs">{s.code}</TableCell><TableCell>{s.name}</TableCell>
             <TableCell>{formatDate(s.start_date)}</TableCell><TableCell>{formatDate(s.end_date)}</TableCell>
             <TableCell><MaintenanceStatus status={s.status} label={SHUTDOWN_STATUS_LABEL[s.status]} /></TableCell>
-            <TableCell className="text-right">{s.orders}</TableCell>
-            <TableCell className="space-x-1 whitespace-nowrap text-right">
+            <TableCell className="md:text-right">{s.orders}</TableCell>
+            <TableCell className="space-x-1 whitespace-nowrap md:text-right">
               <Button size="sm" variant="outline" disabled={!canPlan || !open(s)} onClick={() => setGrouping(s)}>{tr("maintenance:shutdowns.regrouper_des_ordres")}</Button>
               <Button size="sm" variant="ghost" disabled={!canPlan || !open(s)} onClick={() => setEditing(s)}>{tr("maintenance:shutdowns.modifier")}</Button>
             </TableCell>

@@ -6,7 +6,7 @@ const LARGEURS = [320, 390, 768, 1440];
 const T = "/maintenance/transactions?tab=", D = "/maintenance/master-data?tab=";
 const PAGES = ["/maintenance", `${T}notifications`, `${T}orders`, `${T}orders&order=o2`, `${T}preventive`, `${T}planning`, `${T}my-work`,
   `${T}planning&view=orders`, `${T}planning&view=shutdowns`, `${T}planning&view=baselines`,
-  `${D}equipment`, `${D}equipment&equipment=e0`, `${D}locations`, `${D}work-centers`, "/maintenance/reporting", "/maintenance/control", "/maintenance/settings"];
+  `${D}equipment`, `${D}equipment&equipment=e0`, `${D}locations`, `${D}work-centers`, `${D}calendars`, `${D}task-lists`, `${D}classes`, "/maintenance/reporting", "/maintenance/control", "/maintenance/settings"];
 
 const cadre = async (l: Locator) => {
   const b = await l.boundingBox();
@@ -35,7 +35,8 @@ const tableauxCoupes = (page: Page) => page.locator("main table:visible").evalua
   return c.scrollWidth > c.clientWidth + 1;
 }).map((t) => t.getAttribute("aria-label")));
 
-for (const width of LARGEURS) test(`aucun débordement à ${width}px`, async ({ page }) => {
+// Revue UX R4 : 1024 px (tablette en paysage) ajouté ici, et au téléphone aucun tableau ne reste coupé à droite : chacun passe en cartes.
+for (const width of [...LARGEURS, 1024]) test(`aucun débordement à ${width}px`, async ({ page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width, height: 900 });
   const inconnues = await seedMaintenance(page);
@@ -47,6 +48,7 @@ for (const width of LARGEURS) test(`aucun débordement à ${width}px`, async ({ 
     await expect(page).not.toHaveURL(/\/login/);
     await expect(page.getByText("Chargement…")).toHaveCount(0);
     await sansDebordement(page, chemin);
+    if (width < 768) expect(await tableauxCoupes(page), `${chemin} : tableaux coupés`).toEqual([]);
   }
   expect(erreurs).toEqual([]);
   expect(inconnues).toEqual([]);

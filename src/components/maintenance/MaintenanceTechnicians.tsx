@@ -170,22 +170,23 @@ export function TechnicianHoursReport({ tenantId, canExport }: { tenantId: strin
       {people.length > 0 && <>
         <ExportButtons label={tr("maintenance:technicians.hours_export")} rows={data} filename="heures-par-technicien" disabled={!canExport} columns={columns} />
         <div className="overflow-x-auto">
-          <Table aria-label={tr("maintenance:technicians.hours_title")}>
+          <Table aria-label={tr("maintenance:technicians.hours_title")} mobileColumns={[{ label: tr("maintenance:technicians.hours_person"), kind: "primary" },
+            ...labels.map((label) => ({ label })), { label: tr("maintenance:technicians.hours_total") }]}>
             <TableHeader><TableRow>
               <TableHead>{tr("maintenance:technicians.hours_person")}</TableHead>
-              {labels.map((l) => <TableHead key={l} className="text-right">{l}</TableHead>)}
-              <TableHead className="text-right">{tr("maintenance:technicians.hours_total")}</TableHead>
+              {labels.map((l) => <TableHead key={l} className="md:text-right">{l}</TableHead>)}
+              <TableHead className="md:text-right">{tr("maintenance:technicians.hours_total")}</TableHead>
             </TableRow></TableHeader>
             <TableBody>
               {people.map((r) => <TableRow key={`${r.technician_id ?? ""}|${r.name}`}>
                 <TableCell>{name(r)}</TableCell>
-                {r.hours.map((h, i) => <TableCell key={i} className="text-right">{formatHours(h)}</TableCell>)}
-                <TableCell className="text-right font-medium">{formatHours(r.total)}</TableCell>
+                {r.hours.map((h, i) => <TableCell key={i} className="md:text-right">{formatHours(h)}</TableCell>)}
+                <TableCell className="md:text-right font-medium">{formatHours(r.total)}</TableCell>
               </TableRow>)}
               <TableRow>
                 <TableCell className="font-medium">{tr("maintenance:technicians.hours_total")}</TableCell>
-                {(q.data?.totals ?? []).map((h, i) => <TableCell key={i} className="text-right font-medium">{formatHours(h)}</TableCell>)}
-                <TableCell className="text-right font-medium">{formatHours((q.data?.totals ?? []).reduce((s, h) => s + Number(h), 0))}</TableCell>
+                {(q.data?.totals ?? []).map((h, i) => <TableCell key={i} className="md:text-right font-medium">{formatHours(h)}</TableCell>)}
+                <TableCell className="md:text-right font-medium">{formatHours((q.data?.totals ?? []).reduce((s, h) => s + Number(h), 0))}</TableCell>
               </TableRow>
             </TableBody>
           </Table>
