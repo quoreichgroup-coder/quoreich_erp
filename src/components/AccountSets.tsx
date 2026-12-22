@@ -14,6 +14,8 @@ import {
   useSetAccountSetLine, useSetPostingLock, useUpdateAccountSet, type AccountSet,
 } from "@/hooks/use-account-sets";
 import { useMyAccess } from "@/hooks/use-my-access";
+import { useTranslation } from "react-i18next";
+import { tr } from "@/i18n";
 import { KIND_LABELS, normalizeSetCode, type AccountSetKind } from "@/lib/account-sets";
 
 /*
@@ -31,6 +33,7 @@ function useCanManage() {
 
 /** Jeux d'un type : création, compte par rôle (vide = défaut de la société), activation, suppression. */
 export function AccountSetsPanel({ kind }: { kind: AccountSetKind }) {
+  useTranslation("gl");
   const sets = useAccountSets(kind);
   const kinds = useRoleKinds();
   const setup = useAccountingSetup();
@@ -55,68 +58,66 @@ export function AccountSetsPanel({ kind }: { kind: AccountSetKind }) {
       <div className="space-y-1">
         <h3 className="text-sm font-semibold text-foreground">{KIND_LABELS[kind].many}</h3>
         <p className="text-xs text-muted-foreground max-w-2xl">
-          Un jeu regroupe des fiches {KIND_LABELS[kind].one} qui se comptabilisent sur d'autres comptes que ceux par défaut
-          (ex. clients du groupe en 4111, fournisseurs étrangers en 4012, matières premières en 321). Un rôle laissé vide reprend
-          le compte par défaut de la société. Le jeu se choisit sur la fiche {KIND_LABELS[kind].one}.
+          {tr("gl:account_sets.hint", { kind: KIND_LABELS[kind].one })}
         </p>
       </div>
 
       {canManage && (
         <div className="flex flex-wrap items-end gap-2">
           <div className="space-y-1">
-            <label htmlFor={codeId} className="block text-[11px] text-muted-foreground">Code du jeu</label>
-            <Input id={codeId} className="h-8 w-36 text-xs" value={code} onChange={(e) => setCode(e.target.value)} placeholder="GROUPE" />
+            <label htmlFor={codeId} className="block text-[11px] text-muted-foreground">{tr("gl:account_sets.code")}</label>
+            <Input id={codeId} className="h-8 w-36 text-xs" value={code} onChange={(e) => setCode(e.target.value)} placeholder={tr("gl:account_sets.code_placeholder")} />
           </div>
           <div className="space-y-1">
-            <label htmlFor={nameId} className="block text-[11px] text-muted-foreground">Libellé du jeu</label>
-            <Input id={nameId} className="h-8 w-64 text-xs" value={name} onChange={(e) => setName(e.target.value)} placeholder="Clients du groupe" />
+            <label htmlFor={nameId} className="block text-[11px] text-muted-foreground">{tr("gl:account_sets.name")}</label>
+            <Input id={nameId} className="h-8 w-64 text-xs" value={name} onChange={(e) => setName(e.target.value)} placeholder={tr("gl:account_sets.name_placeholder")} />
           </div>
           <Button size="sm" className="h-8 text-xs gap-1" disabled={!normalized || !name.trim() || create.isPending}
             onClick={() => create.mutate({ kind, code: normalized!, name: name.trim() }, { onSuccess: () => { setCode(""); setName(""); } })}>
-            <Plus className="w-3.5 h-3.5" /> Créer le jeu
+            <Plus className="w-3.5 h-3.5" /> {tr("gl:account_sets.create")}
           </Button>
-          {code && !normalized && <span className="text-[11px] text-destructive">Code : lettres, chiffres, « _ » ou « - », 20 caractères au plus.</span>}
+          {code && !normalized && <span className="text-[11px] text-destructive">{tr("gl:account_sets.code_rule")}</span>}
         </div>
       )}
 
-      {sets.isLoading ? <p className="text-xs text-muted-foreground flex items-center gap-1"><Loader2 className="w-3 h-3 animate-spin" /> Chargement…</p>
+      {sets.isLoading ? <p className="text-xs text-muted-foreground flex items-center gap-1"><Loader2 className="w-3 h-3 animate-spin" /> {tr("gl:account_sets.loading")}</p>
         : sets.isError ? <p className="text-xs text-destructive" role="alert">{(sets.error as Error).message}</p>
-        : (sets.data ?? []).length === 0 ? <p className="text-xs text-muted-foreground">Aucun jeu : toutes les fiches utilisent les comptes par défaut.</p>
+        : (sets.data ?? []).length === 0 ? <p className="text-xs text-muted-foreground">{tr("gl:account_sets.none")}</p>
         : (sets.data ?? []).map((s: AccountSet) => (
           <div key={s.id} className="border border-border rounded-md p-3 space-y-2" data-testid="account-set">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-mono text-xs font-semibold">{s.code}</span>
               <span className="text-xs">{s.name}</span>
-              <StatusBadge status={s.is_active ? "success" : "neutral"} label={s.is_active ? "Actif" : "Inactif"} />
-              <span className="text-[11px] text-muted-foreground">{s.members} fiche(s)</span>
+              <StatusBadge status={s.is_active ? "success" : "neutral"} label={s.is_active ? tr("gl:account_sets.active") : tr("gl:account_sets.inactive")} />
+              <span className="text-[11px] text-muted-foreground">{tr("gl:account_sets.members", { count: s.members })}</span>
               {canManage && (
                 <span className="ml-auto flex flex-wrap gap-1">
                   <Button size="sm" variant="ghost" className="h-7 text-xs" disabled={update.isPending}
-                    onClick={() => update.mutate({ id: s.id, is_active: !s.is_active })}>{s.is_active ? "Désactiver" : "Activer"}</Button>
+                    onClick={() => update.mutate({ id: s.id, is_active: !s.is_active })}>{s.is_active ? tr("gl:account_sets.deactivate") : tr("gl:account_sets.activate")}</Button>
                   <Button size="sm" variant="ghost" className="h-7 text-xs text-destructive" disabled={remove.isPending || s.members > 0}
-                    title={s.members > 0 ? "Jeu utilisé par des fiches" : undefined}
-                    onClick={async () => { if ((await appConfirm(`Supprimer le jeu ${s.code} ?`))) remove.mutate(s.id); }}>Supprimer</Button>
+                    title={s.members > 0 ? tr("gl:account_sets.in_use") : undefined}
+                    onClick={async () => { if ((await appConfirm(tr("gl:account_sets.delete_confirm", { code: s.code })))) remove.mutate(s.id); }}>{tr("gl:account_sets.delete")}</Button>
                 </span>
               )}
             </div>
-            <Table aria-label="Account Sets" className="w-full text-xs">
-              <thead><tr className="text-muted-foreground"><th className="text-left py-1">Rôle</th><th className="text-left">Compte du jeu</th><th className="text-left">Par défaut</th></tr></thead>
+            <Table aria-label={tr("gl:account_sets.table", { code: s.code })} className="w-full text-xs">
+              <thead><tr className="text-muted-foreground"><th className="text-left py-1">{tr("gl:account_sets.col_role")}</th><th className="text-left">{tr("gl:account_sets.col_set_account")}</th><th className="text-left">{tr("gl:account_sets.col_default")}</th></tr></thead>
               <tbody>
                 {roles.map((r) => {
                   const line = s.lines.find((l) => l.role_code === r.role_code);
                   const def = labelOf.get(r.role_code);
                   return (
                     <tr key={r.role_code} className="border-t border-border/50">
-                      <td className="py-1.5 pr-2">{def?.label ?? r.role_code}{r.control && <Lock className="inline w-3 h-3 ml-1 text-muted-foreground" aria-label="compte de bilan verrouillé si postes ouverts" />}</td>
+                      <td className="py-1.5 pr-2">{def?.label ?? r.role_code}{r.control && <Lock className="inline w-3 h-3 ml-1 text-muted-foreground" aria-label={tr("gl:account_sets.locked_hint")} />}</td>
                       <td className="pr-2">
-                        <select aria-label={`Compte « ${def?.label ?? r.role_code} » du jeu ${s.code}`} className="h-7 rounded border border-input bg-background px-1 text-xs max-w-[18rem]"
+                        <select aria-label={tr("gl:account_sets.account_of", { role: def?.label ?? r.role_code, code: s.code })} className="h-7 rounded border border-input bg-background px-1 text-xs max-w-[18rem]"
                           disabled={!canManage || setLine.isPending} value={line?.gl_account_id ?? ""}
                           onChange={(e) => setLine.mutate({ set: s, role: r.role_code, glAccountId: e.target.value || null })}>
-                          <option value="">— compte par défaut —</option>
+                          <option value="">{tr("gl:account_sets.default_option")}</option>
                           {options.map((a) => <option key={a.id} value={a.id}>{a.code} — {a.name}</option>)}
                         </select>
                       </td>
-                      <td className="text-muted-foreground">{def?.accountCode ? `${def.accountCode} — ${def.accountName ?? ""}` : "non paramétré"}</td>
+                      <td className="text-muted-foreground">{def?.accountCode ? `${def.accountCode} — ${def.accountName ?? ""}` : tr("gl:account_sets.not_set")}</td>
                     </tr>
                   );
                 })}
@@ -133,15 +134,16 @@ export function AccountSetSelect({ kind, value, onChange, disabled, id }: {
   kind: AccountSetKind; value: string | null | undefined; onChange: (v: string | null) => void; disabled?: boolean; id?: string;
 }) {
   const sets = useAccountSets(kind);
+  useTranslation("gl");
   const own = useId();
   const actifs = (sets.data ?? []).filter((s) => s.is_active || s.id === value);
   return (
     <div className="space-y-1">
-      <label htmlFor={id ?? own} className="block text-xs font-medium">Jeu de comptes</label>
+      <label htmlFor={id ?? own} className="block text-xs font-medium">{tr("gl:account_sets.field")}</label>
       <select id={id ?? own} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" disabled={disabled}
         value={value ?? ""} onChange={(e) => onChange(e.target.value || null)}>
-        <option value="">Comptes par défaut de la société</option>
-        {actifs.map((s) => <option key={s.id} value={s.id}>{s.code} — {s.name}{s.is_active ? "" : " (inactif)"}</option>)}
+        <option value="">{tr("gl:account_sets.field_default")}</option>
+        {actifs.map((s) => <option key={s.id} value={s.id}>{s.code} — {s.name}{s.is_active ? "" : tr("gl:account_sets.inactive_suffix")}</option>)}
       </select>
     </div>
   );
@@ -149,6 +151,7 @@ export function AccountSetSelect({ kind, value, onChange, disabled, id }: {
 
 /** Verrouillage des comptes de bilan (créances, dettes, acomptes, factures non parvenues, stock). */
 export function PostingLockSetting() {
+  useTranslation("gl");
   const lock = usePostingLock();
   const save = useSetPostingLock();
   const canManage = useCanManage();
@@ -157,11 +160,9 @@ export function PostingLockSetting() {
     <div className="bg-card border border-border rounded-lg p-4 flex flex-wrap items-start gap-3" data-testid="posting-lock-setting">
       <Switch id={id} checked={lock.data ?? true} disabled={!canManage || lock.isLoading || save.isPending} onCheckedChange={(v) => save.mutate(v)} />
       <div className="space-y-1">
-        <label htmlFor={id} className="block text-sm font-medium">Verrouiller les comptes de bilan tant que des postes sont ouverts</label>
+        <label htmlFor={id} className="block text-sm font-medium">{tr("gl:account_sets.lock_label")}</label>
         <p className="text-xs text-muted-foreground max-w-2xl">
-          Recommandé (règle SAP / Sage) : on ne change ni le jeu d'une fiche qui a des factures, acomptes ou avoirs ouverts (ou du stock),
-          ni le compte clients, fournisseurs, acomptes, factures non parvenues ou stock qu'elle utilise — sinon l'encaissement ou le
-          lettrage partirait sur un autre compte que la facture. Pour reclasser un solde, utiliser le remplacement de compte du plan comptable.
+          {tr("gl:account_sets.lock_hint")}
         </p>
       </div>
     </div>
@@ -175,6 +176,7 @@ export function PostingLockSetting() {
 export function ModulePostingSettings({ modules, kinds = [], extra, lock = false }: {
   modules?: string[]; kinds?: AccountSetKind[]; extra?: React.ReactNode; lock?: boolean;
 }) {
+  useTranslation("gl");
   return (
     <div className="min-w-0 w-full max-w-5xl space-y-4" data-testid="module-posting-settings">
       <PostingAccountsPanel modules={modules} />
@@ -182,9 +184,9 @@ export function ModulePostingSettings({ modules, kinds = [], extra, lock = false
       {kinds.map((k) => <AccountSetsPanel key={k} kind={k} />)}
       {lock && <PostingLockSetting />}
       <p className="text-[11px] text-muted-foreground">
-        Comptes des taxes : <Link className="text-primary underline" to="/settings?tab=tax">codes TVA</Link> · comptes de trésorerie :{" "}
-        <Link className="text-primary underline" to="/treasury/master-data">comptes de trésorerie</Link> · vue d'ensemble :{" "}
-        <Link className="text-primary underline" to="/settings?tab=posting">paramétrage comptable central</Link>.
+        {tr("gl:account_sets.links_tax")} <Link className="text-primary underline" to="/settings?tab=tax">{tr("gl:account_sets.links_tax_link")}</Link> · {tr("gl:account_sets.links_treasury")}{" "}
+        <Link className="text-primary underline" to="/treasury/master-data">{tr("gl:account_sets.links_treasury_link")}</Link> · {tr("gl:account_sets.links_overview")}{" "}
+        <Link className="text-primary underline" to="/settings?tab=posting">{tr("gl:account_sets.links_overview_link")}</Link>.
       </p>
     </div>
   );
@@ -192,11 +194,11 @@ export function ModulePostingSettings({ modules, kinds = [], extra, lock = false
 
 /** Module pas encore construit : aucune comptabilisation n'existe, donc rien à paramétrer — dit en clair. */
 export function PostingPendingNotice({ module }: { module: string }) {
+  useTranslation("gl");
   return (
     <div className="bg-card border border-border rounded-lg p-4 text-xs text-muted-foreground max-w-3xl" data-testid="posting-pending-notice">
-      La comptabilisation des {module} n'existe pas encore : aucun compte n'est utilisé aujourd'hui. Elle sera paramétrable ici, par rôle et par
-      jeu de comptes comme les autres modules, quand le module sera construit. Les comptes par défaut de la société se règlent dans le{" "}
-      <Link className="text-primary underline" to="/settings?tab=posting">paramétrage comptable central</Link>.
+      {tr("gl:account_sets.pending", { module })}{" "}
+      <Link className="text-primary underline" to="/settings?tab=posting">{tr("gl:account_sets.links_overview_link")}</Link>.
     </div>
   );
 }
