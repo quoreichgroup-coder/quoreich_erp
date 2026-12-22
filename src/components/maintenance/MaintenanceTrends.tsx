@@ -61,7 +61,7 @@ export default function MaintenanceTrends({ tenantId, variant = "full", canExpor
           <TrendLines rows={rows} format={pct} percent series={[{ key: "compliance", label: tr("maintenance:trends.compliance"), color: C1 }]} />
         </TrendCard>
         <TrendCard id="availability" title={tr("maintenance:trends.availability")} hint={tr("maintenance:trends.availability_hint")} empty={!hasValues(rows, "availability")}>
-          <TrendLines rows={rows} format={pct} percent series={[{ key: "availability", label: tr("maintenance:trends.availability"), color: C1 }]} />
+          <TrendLines rows={rows} format={pct} percent zoom series={[{ key: "availability", label: tr("maintenance:trends.availability"), color: C1 }]} />
         </TrendCard>
         <TrendCard id="costs" title={tr("maintenance:trends.costs")} hint={tr("maintenance:trends.costs_hint")} empty={!hasCosts(rows)}
           note={unrated > 0 ? tr("maintenance:trends.unrated", { hours: formatNumber(unrated, { maximumFractionDigits: 2 }) }) : undefined}>
@@ -100,12 +100,14 @@ type Series = { key: keyof TrendRow; label: string; color: string | { light: str
 const configOf = (series: Series[]): ChartConfig => Object.fromEntries(series.map((s): [string, ChartConfig[string]] => [s.key,
   typeof s.color === "string" ? { label: s.label, color: s.color } : { label: s.label, theme: s.color }]));
 
-function TrendLines({ rows, series, format, percent }: { rows: Row[]; series: Series[]; format: (v: unknown) => string; percent?: boolean }) {
+// `zoom` : la disponibilité vit entre 90 et 100 % ; une échelle depuis 0 l'écraserait en ligne plate. Le bas de l'axe
+// suit alors la plus petite valeur (arrondie à 5 sous elle), et l'axe garde ses graduations pour ne pas tromper.
+function TrendLines({ rows, series, format, percent, zoom }: { rows: Row[]; series: Series[]; format: (v: unknown) => string; percent?: boolean; zoom?: boolean }) {
   return <ChartContainer config={configOf(series)} className="aspect-auto h-52 w-full">
     <LineChart data={rows} margin={{ left: 4, right: 12, top: 8 }} accessibilityLayer>
       <CartesianGrid vertical={false} />
       <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={6} interval="preserveStartEnd" />
-      <YAxis tickLine={false} axisLine={false} width={44} domain={percent ? [0, 100] : [0, "auto"]} allowDecimals={!percent}
+      <YAxis tickLine={false} axisLine={false} width={44} domain={percent ? [zoom ? (min: number) => Math.max(0, Math.floor((min - 1) / 5) * 5) : 0, 100] : [0, "auto"]} allowDecimals={!percent}
         tickFormatter={(v) => (percent ? `${v}` : formatNumber(Number(v), { notation: "compact" }))} />
       <ChartTooltip content={<ChartTooltipContent formatter={(v, name) => <TooltipLine name={String(name)} value={format(v)} series={series} />} />} />
       {series.length > 1 && <ChartLegend content={<ChartLegendContent />} />}

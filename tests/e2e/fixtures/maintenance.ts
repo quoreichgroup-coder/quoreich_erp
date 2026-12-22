@@ -41,9 +41,9 @@ const REPONSES: Record<string, (d: Row) => Row> = { read_setup: () => setup, rea
  read_baseline: () => ({ baseline: { id: "ref1", name: "Semaine type" }, added: [], items: [
   { work_order_id: "o1", number: "OT-2026-0002", baseline_start: day(-14), baseline_end: null, baseline_hours: 4, current_start: day(-14), current_end: null, current_status: "technically_closed", shift_days: 0, actual_hours: 5.5, actual_start: day(-14), actual_end: day(-13) },
   { work_order_id: "o2", number: "OT-2026-0003", baseline_start: day(-10), baseline_end: null, baseline_hours: 2, current_start: day(-8), current_end: null, current_status: "released", shift_days: 2, actual_hours: 0, actual_start: null, actual_end: null }] }), read_costs: () => ({ orders: [] }), read_reliability: () => ({ period_hours: 720, equipment: [], pareto: { cause: [], damage: [], symptom: [], object_part: [], unqualified: 2 } }),
- read_trends: (d) => ({ months: d.months, today: day(0), points: Array.from({ length: Number(d.months ?? 12) }, (_, i, a) => {
-  const m = new Date(); m.setUTCDate(1); m.setUTCMonth(m.getUTCMonth() - (a.length - 1 - i)); const month = m.toISOString().slice(0, 7);
-  return { month, from: `${month}-01`, to: `${month}-28`, partial: i === a.length - 1, backlog_orders: 30 + i, created_orders: 8 + (i % 3), closed_orders: 6 + (i % 4),
+ read_trends: (d) => ({ months: d.months, today: day(0), points: Array.from({ length: Number(d.months ?? 12) }, (_, i) => {
+  const n = Number(d.months ?? 12), m = new Date(); m.setUTCDate(1); m.setUTCMonth(m.getUTCMonth() - (n - 1 - i)); const month = m.toISOString().slice(0, 7);
+  return { month, from: `${month}-01`, to: `${month}-28`, partial: i === n - 1, backlog_orders: 30 + i, created_orders: 8 + (i % 3), closed_orders: 6 + (i % 4),
    preventive_compliance_pct: i % 4 === 1 ? null : 70 + i, preventive_due: 10, preventive_on_time: 8, preventive_skipped: 1, preventive_hours: 20, corrective_hours: 12,
    failures: i % 4 === 1 ? 0 : 2, mttr_hours: i % 4 === 1 ? null : 4 + i / 2, mtbf_hours: i % 4 === 1 ? null : 300 - i * 5, availability_pct: i % 4 === 1 ? null : 96 + (i % 3),
    availability_equipment_count: 3, costs: { labour: 400000 + i * 10000, parts: 150000, services: i % 2 ? 90000 : 0, total: 0, labour_hours_without_rate: i === 2 ? 3 : 0 } };
