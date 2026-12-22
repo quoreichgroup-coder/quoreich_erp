@@ -45,8 +45,7 @@ const contexteAnglais = { language: "en", locale: "en-GB", timezone: "Africa/Oua
 const donnees = [longClient, "Client à jour", "Client créditeur", "Comptable E2E", "Facture FAC-2026-000987 comptabilisée", "Avoir AV-2026-0001"];
 const FRANCAIS = /[àâçéèêëîïôûù«»]|\b(le|la|les|des|du|une?|aucune?|compte|solde|montant|client|encours|période|clôturer)\b/i;
 const CLE_BRUTE = /\breceivables[.:][a-z_.]+\b/;
-// La relance clients a son propre composant, traduit avec le module Relances : hors de ce contrôle.
-const ONGLETS = ["Credit control", "Notifications", "Audit trail", "Period closing"];
+const ONGLETS = ["Credit control", "Notifications", "Customer dunning", "Audit trail", "Period closing"];
 
 for (const width of [1440, 390]) {
   test(`contrôle clients en anglais à ${width}px`, async ({ page }, info) => {

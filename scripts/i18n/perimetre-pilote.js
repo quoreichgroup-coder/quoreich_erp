@@ -131,6 +131,7 @@ export const FICHIERS_PILOTES = [
   "src/pages/TreasuryControl.tsx",
   // Comptes clients (audit 54, 21 déc. 2026)
   "src/pages/ARControl.tsx",
+  "src/components/ARDunningPanel.tsx",
   "src/components/TreasuryRolesPanel.tsx",
   "src/components/Breadcrumb.tsx",
   "src/pages/ProductionEngineering.tsx",
