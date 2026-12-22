@@ -152,5 +152,35 @@
       "functional_location": "Functional locations",
       "warehouse_bin": "Warehouse bins"
     }
+  },
+  "approval_thresholds": {
+    "doc_pr": "Purchase requisitions",
+    "doc_po": "Purchase orders",
+    "doc_invoices": "Supplier invoices",
+    "doc_expenses": "Expense reports",
+    "duplicate": "This level already exists for this document type.",
+    "right_required": "Right “{{right}}” required.",
+    "saved": "Threshold saved",
+    "deleted": "Threshold deleted",
+    "title": "Approval thresholds",
+    "intro": "On submission, the document goes through the levels from the lowest ceiling to the highest, up to the one that covers its amount (empty ceiling = last level). Without any threshold, a single level L1 applies.",
+    "who": "Who can approve a level: catalogue rights “approve_l1” to “approve_l{{max}}”.",
+    "expense_author": "The author of a report never approves it.",
+    "table": "Approval levels and thresholds",
+    "level": "Level",
+    "ceiling": "Ceiling",
+    "approver": "Approver",
+    "sla": "Target time (h)",
+    "actions": "Actions",
+    "none": "No threshold: a single level L1.",
+    "no_ceiling": "No ceiling",
+    "delete_label": "Delete level {{level}}",
+    "delete_q": "Delete level {{level}}?",
+    "doc_type": "Document type",
+    "level_ph": "L1: manager",
+    "ceiling_input": "Ceiling (empty = none)",
+    "approver_ph": "Finance director",
+    "add": "Add the level",
+    "reserved": "Changes require the right “{{right}}”."
   }
 }

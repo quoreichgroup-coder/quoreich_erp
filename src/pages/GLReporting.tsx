@@ -8,6 +8,7 @@ import { FinancialStatementPanel } from "@/components/FinancialStatementPanel";
 import { AnnexNotesPanel } from "@/components/AnnexNotesPanel";
 import { RequireModule } from "@/components/RequireModule";
 import { GlVatReturn } from "@/components/GlVatReturn";
+import { GLAutomationBaseline } from "@/components/GLAutomationBaseline";
 import { GeneralBalancePanel, GeneralLedgerPanel } from "@/components/GLBooks";
 import { PageShell } from "@/components/PageShell";
 import { Breadcrumb } from "@/components/Breadcrumb";
@@ -16,7 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
 import { exportToCSV } from "@/lib/csv-export";
-import { TrendingUp, Download, Scale, Layers, Loader2, Activity, FileText, BookOpen, Receipt } from "lucide-react";
+import { TrendingUp, Download, Scale, Layers, Loader2, Activity, FileText, BookOpen, Receipt, Gauge } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useGLAccounts, useAccountBalances, useGLSig } from "@/hooks/use-gl-data";
 import { useTenantCurrency } from "@/hooks/use-tenant-currency";
@@ -34,6 +35,7 @@ const tabs = lazyValue(() => ([
   { id: "statements", label: tr("gl:reporting.etats_syscohada_rubriques"), icon: Layers },
   { id: "annex", label: tr("gl:reporting.notes_annexes"), icon: FileText },
   { id: "vat", label: tr("gl:reporting.declaration_de_tva"), icon: Receipt },
+  { id: "automation", label: tr("gl:automation.tab"), icon: Gauge },
 ]));
 
 const fmt = (n: number) => formatNumber(Number(n || 0), { maximumFractionDigits: 3 });
@@ -117,6 +119,7 @@ export default function GLReporting() {
       <TabsContent value="statements">{activeTab === "statements" && <RequireModule module="Reporting"><FinancialStatementPanel /></RequireModule>}</TabsContent>
       <TabsContent value="annex">{activeTab === "annex" && <RequireModule module="Reporting"><AnnexNotesPanel /></RequireModule>}</TabsContent>
       <TabsContent value="vat">{activeTab === "vat" && <GlVatReturn />}</TabsContent>
+      <TabsContent value="automation">{activeTab === "automation" && <GLAutomationBaseline />}</TabsContent>
 
       <TabsContent value="trial">{activeTab === "trial" && <GeneralBalancePanel />}</TabsContent>
       <TabsContent value="ledger">{activeTab === "ledger" && <GeneralLedgerPanel />}</TabsContent>
