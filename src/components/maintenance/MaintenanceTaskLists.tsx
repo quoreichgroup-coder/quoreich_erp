@@ -14,6 +14,7 @@ import {
   type MaintenanceEngineering, type MaintenanceOrder, type MaintenanceOrderCheck, type MaintenanceSetup, type MaintenanceTaskList,
 } from "@/lib/maintenance";
 
+import { crewOf } from "@/lib/maintenance-job-card";
 import { tr } from "@/i18n";
 /**
  * Gammes (V266) : une gamme en préparation se modifie, se libère (la version libérée précédente devient obsolète), puis
@@ -69,7 +70,7 @@ export function TaskListsTab({ tenantId, setup }: { tenantId: string; setup: Mai
 }
 
 interface CheckRow { label: string; kind: "pass_fail" | "value"; unit: string; min: string; max: string }
-interface OpRow { description: string; hours: string; center: string; instructions: string; checks: CheckRow[] }
+interface OpRow { description: string; hours: string; crew: string; center: string; instructions: string; checks: CheckRow[] }
 
 function TaskListDialog({ setup, centers, list, busy, onClose, onSubmit }: {
   setup: MaintenanceSetup; centers: { id: string; code: string; name: string }[]; list: MaintenanceTaskList | null; busy: boolean;
@@ -80,16 +81,16 @@ function TaskListDialog({ setup, centers, list, busy, onClose, onSubmit }: {
   const [kind, setKind] = useState<"generic" | "specific">(list?.kind ?? "generic");
   const [equipment, setEquipment] = useState(list?.equipment_id ?? "");
   const [ops, setOps] = useState<OpRow[]>(list?.operations.map((o) => ({
-    description: o.description, hours: String(o.planned_hours), center: o.work_center_id ?? "", instructions: o.instructions ?? "",
+    description: o.description, hours: String(o.planned_hours), crew: o.crew_size ? String(o.crew_size) : "", center: o.work_center_id ?? "", instructions: o.instructions ?? "",
     checks: o.checks.map((k) => ({ label: k.label, kind: k.kind, unit: k.unit ?? "", min: k.min_value == null ? "" : String(k.min_value),
       max: k.max_value == null ? "" : String(k.max_value) })),
-  })) ?? [{ description: "", hours: "", center: "", instructions: "", checks: [] }]);
+  })) ?? [{ description: "", hours: "", crew: "", center: "", instructions: "", checks: [] }]);
   const [mats, setMats] = useState(list?.materials.map((m) => ({ item: m.item_id, quantity: String(m.quantity) })) ?? []);
   const setOp = (i: number, patch: Partial<OpRow>) => setOps(ops.map((o, j) => (j === i ? { ...o, ...patch } : o)));
   const setCheck = (i: number, c: number, patch: Partial<CheckRow>) =>
     setOp(i, { checks: ops[i].checks.map((k, j) => (j === c ? { ...k, ...patch } : k)) });
   const valid = code.trim() && name.trim() && (kind === "generic" || equipment)
-    && ops.every((o) => o.description.trim() && (o.hours.trim() === "" || (parseAmount(o.hours) ?? -1) >= 0)
+    && ops.every((o) => o.description.trim() && (o.hours.trim() === "" || (parseAmount(o.hours) ?? -1) >= 0) && crewOf(o.crew) !== undefined
       && o.checks.every((k) => k.label.trim()))
     && mats.every((m) => m.item && (parseAmount(m.quantity) ?? 0) > 0);
   const num = (v: string) => (v.trim() === "" ? null : parseAmount(v));
@@ -97,7 +98,7 @@ function TaskListDialog({ setup, centers, list, busy, onClose, onSubmit }: {
     onClose={onClose} onSubmit={() => onSubmit({
       ...(list ? { id: list.id, expected_version: list.version } : { code, kind, equipment_id: kind === "specific" ? equipment : null }),
       name,
-      operations: ops.map((o) => ({ description: o.description, planned_hours: num(o.hours) ?? 0, work_center_id: o.center || null,
+      operations: ops.map((o) => ({ description: o.description, planned_hours: num(o.hours) ?? 0, crew_size: crewOf(o.crew) ?? null, work_center_id: o.center || null,
         instructions: o.instructions.trim() || null,
         checks: o.checks.map((k) => ({ label: k.label, kind: k.kind, ...(k.kind === "value"
           ? { unit: k.unit.trim() || null, min_value: num(k.min), max_value: num(k.max) } : {}) })) })),
@@ -112,9 +113,10 @@ function TaskListDialog({ setup, centers, list, busy, onClose, onSubmit }: {
       options={setup.equipment.filter((e) => e.object_version > 0).map((e) => ({ value: e.id, label: `${e.code} — ${e.name}` }))} />}
     <h3 className="text-sm font-semibold">{tr("maintenance:task_lists.operations")}</h3>
     {ops.map((o, i) => <div key={i} className="space-y-2 rounded-md border p-2">
-      <div className="grid gap-2 sm:grid-cols-[1fr_6rem]">
+      <div className="grid gap-2 sm:grid-cols-[1fr_6rem_6rem]">
         <TextField id={`eam-tl-op-${i}`} label={tr("maintenance:tpl.operation_n_req", { n: i + 1 })} value={o.description} onChange={(v) => setOp(i, { description: v })} />
         <TextField id={`eam-tl-op-hours-${i}`} label={tr("maintenance:task_lists.heures")} value={o.hours} onChange={(v) => setOp(i, { hours: v })} />
+        <TextField id={`eam-tl-op-crew-${i}`} label={tr("maintenance:job_card.crew_size")} value={o.crew} onChange={(v) => setOp(i, { crew: v })} />
       </div>
       <FieldSelect id={`eam-tl-op-center-${i}`} label={tr("maintenance:task_lists.poste_de_travail")} value={o.center} onChange={(v) => setOp(i, { center: v })}
         placeholder="—" options={centers.map((c) => ({ value: c.id, label: `${c.code} — ${c.name}` }))} />
@@ -136,7 +138,7 @@ function TaskListDialog({ setup, centers, list, busy, onClose, onSubmit }: {
         {ops.length > 1 && <Button size="sm" variant="ghost" onClick={() => setOps(ops.filter((_, j) => j !== i))}>{tr("maintenance:task_lists.retirer_l_operation")}</Button>}
       </div>
     </div>)}
-    <Button size="sm" variant="outline" onClick={() => setOps([...ops, { description: "", hours: "", center: "", instructions: "", checks: [] }])}>
+    <Button size="sm" variant="outline" onClick={() => setOps([...ops, { description: "", hours: "", crew: "", center: "", instructions: "", checks: [] }])}>
       {tr("maintenance:task_lists.ajouter_une_operation")}</Button>
     <h3 className="text-sm font-semibold">{tr("maintenance:task_lists.pieces")}</h3>
     {mats.map((m, i) => <div key={i} className="grid gap-2 sm:grid-cols-[1fr_6rem_auto] sm:items-end">
