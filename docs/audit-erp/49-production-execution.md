@@ -107,7 +107,9 @@ parcours navigateur.
 - **VS-06 livré le 21/12/2026** (§7, V383, onglet « Programme directeur à convertir ») : scénario SQL 10 contrôles ;
   parcours 136 sur site 6 sur 6 (4 puis 6 convertis, refus au-delà du reste). V383 appliquée seule au nuage le
   22/12/2026 (accord du propriétaire) ; parcours 136 dans le nuage 6 sur 6.
-- **Reste** : réservation de stock (VS-07) ; lots et généalogie (VS-09) ; recette métier du propriétaire.
+- **VS-07 livré le 22/12/2026** (§8, V384) : scénario SQL 7 contrôles ; IT Java vertes ; parcours 136 sur site 6 sur 6.
+  **Non déployé dans le nuage.**
+- **Reste** : lots et généalogie (VS-09) ; recette métier du propriétaire.
 - Pour un produit fini, un **jeu de comptes d'article** « Produits finis » (36 / 736) donne la comptabilisation
   SYSCOHADA attendue ; sans jeu, les rôles par défaut de la société s'appliquent (311 / 6031).
 
@@ -137,3 +139,22 @@ Limites connues : la liste propose les versions valides à la **date du besoin**
 la **date de début** choisie ; une version qui ne commence qu'entre les deux est refusée avec son motif. La liste
 `demands` n'est pas paginée et relit les lignes de prévision par besoin (index absent sur la clé site × article × date) :
 à revoir si une société publie des milliers de besoins.
+
+## 8. VS-07 : lancement et réservation des composants (décision du 21/12/2026, V384)
+
+Décision du propriétaire : l'ordre lancé **rejoint la disponibilité de Stocks** (V349, modèle ATP de SAP, CO02 + RESB),
+avec **un seul contrôle**.
+
+| SAP | Effet | QERP |
+|---|---|---|
+| RESB (réservation) | Les composants d'un ordre libéré sont réservés | `availability_shortfalls` compte, pour chaque ordre `released`, prévu − sorti + retourné par composant dans le dépôt de sortie |
+| CO02 / contrôle de disponibilité | Vérifié à la libération | `trg_pp_order_availability_check` appelle `check_availability` : réglage Stocks `availability_check` arrêté / avertir (alerte `production_order`) / bloquer (QG057, lancement annulé) |
+| TECO | La réservation tombe | terminé, clôturé ou annulé : l'ordre ne compte plus |
+
+L'option Production `release_requires_availability` est retirée (contrainte `production_settings_availability_in_stock`) ;
+le libellé reste pour l'historique des réglages. Les ventes, la maintenance et les réservations manuelles voient
+désormais les ordres lancés, et inversement.
+
+À signaler au propriétaire, non corrigé : la liste des manques affichée au lancement (`pp_available`) et le
+`reserved_by_others` de la Maintenance (V402) ne relisent pas la disponibilité de Stocks ; ils peuvent différer du
+contrôle unique.

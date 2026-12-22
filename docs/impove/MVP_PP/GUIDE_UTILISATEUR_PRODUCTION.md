@@ -95,6 +95,7 @@ Une nomenclature approuvée est figée. Pour corriger son contenu, créer une no
 ## 8. Réglages, navigation et lecture des états
 
 - **Paramètres → Règles** explique la validité, l’héritage et la séparation des validations.
+- **Lancement et disponibilité** : un ordre lancé réserve ses composants non consommés dans son dépôt de sortie. Le contrôle au lancement suit le réglage des Stocks (**Stocks → Paramètres**, contrôle de disponibilité : arrêté, avertir, bloquer). En « avertir », l’alerte apparaît dans les réservations de Stocks avec l’ordre de fabrication. La réservation tombe quand l’ordre est terminé, clôturé ou annulé.
 - **Paramètres → Autorisations** affiche les permissions effectives. Les boutons **Gérer les rôles** et **Gérer les activations** n’apparaissent que si le compte peut ouvrir les pages d’administration correspondantes.
 - **Tableau de bord** présente les nombres de nomenclatures par état pour la société courante, toutes révisions comprises.
 - **Transactions** sert aux validations soumises; **Contrôle** expose les historiques en lecture seule; **Rapports** présente les calculs et prévisions.
