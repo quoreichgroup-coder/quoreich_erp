@@ -8,6 +8,7 @@ import { ExportMenu } from "@/components/ExportMenu";
 import { exportTable } from "@/lib/table-export";
 import { formatNumber } from "@/lib/locale-format";
 import { useGlAutomationBaseline } from "@/hooks/use-gl-automation";
+import { useCurrentFiscalYear } from "@/components/FiscalYearLabel";
 import { byJournal, byMonth, overall, ORIGINS, type Group } from "@/lib/gl-automation";
 
 const yearStart = () => `${new Date().getFullYear()}-01-01`;
@@ -17,8 +18,13 @@ const share = (g: Group) => (g.manualShare === null ? tr("gl:automation.not_avai
 /** WP31 : part des écritures saisies à la main, par mois et par journal (mesure de base, aucune cible imposée). */
 export function GLAutomationBaseline() {
   useTranslation("gl");
-  const [from, setFrom] = useState(yearStart);
-  const [to, setTo] = useState(today);
+  // Période par défaut : l'exercice en cours jusqu'à aujourd'hui, sinon l'année civile ; une saisie l'emporte.
+  const fy = useCurrentFiscalYear();
+  const [picked, setPicked] = useState<{ from?: string; to?: string }>({});
+  const from = picked.from ?? fy?.start_date ?? yearStart();
+  const to = picked.to ?? today();
+  const setFrom = (v: string) => setPicked((p) => ({ ...p, from: v }));
+  const setTo = (v: string) => setPicked((p) => ({ ...p, to: v }));
   const q = useGlAutomationBaseline(from, to);
   const rows = useMemo(() => q.data ?? [], [q.data]);
   const all = overall(rows);

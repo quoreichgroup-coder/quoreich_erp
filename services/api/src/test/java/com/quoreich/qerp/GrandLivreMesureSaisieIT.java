@@ -28,6 +28,7 @@ class GrandLivreMesureSaisieIT {
   private static final String A = PostgresFixture.ALPHA_TENANT;
   private static final String B = PostgresFixture.BETA_TENANT;
   private static final String ADMIN = PostgresFixture.ALPHA_USER;
+  private static final String LECTEUR = "aaaaaaaa-0450-0000-0000-000000000002";
 
   @DynamicPropertySource
   static void proprietes(DynamicPropertyRegistry registry) {
@@ -39,7 +40,9 @@ class GrandLivreMesureSaisieIT {
     PostgresFixture.loadReferenceDatasetOnce(DATABASE);
     PostgresFixture.applySyscohada(DATABASE, A);
     PostgresFixture.applySyscohada(DATABASE, B);
-    PostgresFixture.grantRoles(DATABASE, ADMIN, "admin", A);
+    owner("INSERT INTO auth.users (id) VALUES ('" + LECTEUR + "') ON CONFLICT DO NOTHING;"
+        + "INSERT INTO profiles (id, tenant_id, full_name) VALUES ('" + LECTEUR + "', '" + A + "', 'Lecteur') ON CONFLICT (id) DO NOTHING");
+    PostgresFixture.grantRoles(DATABASE, ADMIN, "admin", A, LECTEUR, "viewer", A);
   }
 
   private static String compte(String tenant, String code) {
@@ -84,6 +87,10 @@ class GrandLivreMesureSaisieIT {
     assertThat(asUser(ADMIN, "SELECT string_agg(month || ' ' || origin || '=' || n, ', ' ORDER BY month, origin) FROM ("
         + " SELECT month, origin, sum(entries) AS n FROM gl_automation_baseline('2041-01-01', '2041-12-31') GROUP BY 1, 2) s"))
         .isEqualTo("2041-01 generated=1, 2041-01 imported=1, 2041-01 manual=1, 2041-01 recurring=1, 2041-01 reversal=1, 2041-02 manual=1");
+    assertThat(asUser(LECTEUR, "SELECT has_permission(auth.uid(), 'accounting.import')::text || ' ' || sum(entries) FILTER (WHERE origin = 'imported')"
+        + " FROM gl_automation_baseline('2041-01-01', '2041-12-31')"))
+        .as("un lecteur sans droit d'import lit la même mesure que la lecture des écritures (même société), imports classés")
+        .isEqualTo("false 1");
     assertThat(asUser(ADMIN, "SELECT count(DISTINCT journal_code) > 1 FROM gl_automation_baseline('2041-01-01', '2041-12-31')"))
         .as("ventilé par journal (OD et VT)").isEqualTo("t");
   }

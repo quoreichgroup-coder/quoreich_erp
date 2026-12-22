@@ -26,6 +26,17 @@ describe("mise en route du grand livre (WP06)", () => {
   it("un exercice non ouvert couvrant la date ne suffit pas", () => {
     expect(statut(glSetupChecklist({ ...base, years: [{ ...base.years[0], status: "not_open" }] }), "fiscal_year")).toBe("todo");
   });
+  it("exercice : aucun défini (écritures non contrôlées) distinct d'un exercice qui ne couvre pas la date (écritures refusées)", () => {
+    expect(glSetupChecklist({ ...base, years: [] }).find((i) => i.id === "fiscal_year")?.reason).toBe("none");
+    expect(glSetupChecklist({ ...base, years: [{ ...base.years[0], start_date: "2025-01-01", end_date: "2025-12-31" }] }).find((i) => i.id === "fiscal_year")?.reason).toBe("uncovered");
+  });
+  it("passage au grand livre : modules sur demande et regroupés lus dans le paramétrage ; non lisible sans droit", () => {
+    const item = glSetupChecklist({ ...base, transfer: [{ module_code: "AR", timing: "on_post", consolidation: "none" },
+      { module_code: "AP", timing: "on_request", consolidation: "none" }, { module_code: "INVENTORY", timing: "on_request", consolidation: "account_period" }] })
+      .find((i) => i.id === "transfer")!;
+    expect(item).toMatchObject({ status: "info", onRequest: ["AP", "INVENTORY"], grouped: ["INVENTORY"] });
+    expect(glSetupChecklist(base).find((i) => i.id === "transfer")?.onRequest).toBeUndefined();
+  });
   it("aucun rôle connu : à faire (référentiel non appliqué)", () => {
     expect(statut(glSetupChecklist({ ...base, roles: [] }), "roles")).toBe("todo");
   });

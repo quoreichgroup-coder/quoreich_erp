@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "./fixtures/test";
+import { test, expect, ALL_PERMISSIONS, type Page } from "./fixtures/test";
 
 // WP06 (mise en route du grand livre) et WP31 (mesure de base de la saisie) : écrans lus dans le paramétrage existant
 // et dans gl_automation_baseline (V450), en français et en anglais, sans débordement à 1440 et 390 px.
@@ -6,6 +6,11 @@ import { test, expect, type Page } from "./fixtures/test";
 const annee = new Date().getFullYear();
 
 async function seed(page: Page) {
+  await page.route("**/rest/v1/rpc/my_access", (r) => r.fulfill({ json: { roles: ["admin"], permissions: [...ALL_PERMISSIONS, "accounting.transfer"] } }));
+  await page.route(/\/rest\/v1\/rpc\/gl_transfer_configuration/, (r) => {
+    const module = (r.request().postDataJSON() as { _module: string })._module;
+    r.fulfill({ json: { module_code: module, timing: module === "AP" ? "on_request" : "on_post", batch_mode: "append", consolidation: "none" } });
+  });
   await page.route(/\/rest\/v1\/tenant_accounting_settings/, (r) => r.fulfill({ json: [{ accounting_frameworks: { code: "SYSCOHADA_REVISE", name: "SYSCOHADA révisé", scope: "OHADA", version: "2017", is_validated: false } }] }));
   await page.route(/\/rest\/v1\/posting_roles/, (r) => r.fulfill({ json: [
     { code: "AR_RECEIVABLE", label: "Clients", module: "AR", description: "" }, { code: "BANK", label: "Banque", module: "TRE", description: "" }] }));
@@ -31,8 +36,19 @@ test("mise en route : comptes manquants signalés avec leur module, exercice et 
   await expect(liste.getByText("1 rôle sans compte (TRE) : les pièces de ces modules seront refusées.")).toBeVisible();
   await expect(liste.getByText(`Exercice ${annee}.`)).toBeVisible();
   await expect(liste.locator('[data-testid="gl-setup-item"][data-status="todo"]')).toHaveCount(1);
+  await expect(liste.getByText("Sur demande : Fournisseurs.")).toBeVisible();
   await liste.getByRole("link", { name: "Ouvrir : Exercice ouvert à la date du jour" }).click();
   await expect(page).toHaveURL(/\/journal\/settings\?tab=fiscal/);
+});
+
+test("bandeau de /journal : visible tant qu'un point reste à faire, mène à la mise en route", async ({ page }) => {
+  await seed(page);
+  await page.goto("/journal", { waitUntil: "networkidle" });
+  const bandeau = page.getByTestId("gl-setup-banner");
+  await expect(bandeau).toContainText("Le grand livre n'est pas encore prêt : 1 point à compléter.");
+  await bandeau.getByRole("link", { name: "Voir la mise en route" }).click();
+  await expect(page).toHaveURL(/\/journal\/settings\?tab=setup/);
+  await expect(page.getByTestId("gl-setup-checklist")).toBeVisible();
 });
 
 test("mesure de la saisie : part manuelle d'ensemble, par journal et par mois", async ({ page }) => {

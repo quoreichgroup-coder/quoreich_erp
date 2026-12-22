@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiGet, apiPost, apiPut, isApiEnabled } from "@/api/client";
 import { supabase } from "@/integrations/supabase/client";
 import { useTenantId } from "@/hooks/use-tenant";
@@ -74,4 +74,31 @@ export function useGlTransferWorkflow(module: TransferModule) {
     },
   });
   return { settings, save, simulate, transfer };
+}
+
+export const TRANSFER_MODULES: TransferModule[] = ["AR", "AP", "PURCHASING", "INVENTORY", "TREASURY", "EXPENSES", "PAYROLL", "ASSETS", "MAINTENANCE", "PRODUCTION"];
+
+/**
+ * WP06 : mode de passage de chaque module, lu par la même route que le panneau (même clé de cache). Sans le droit
+ * accounting.transfer, rien n'est lu : la mise en route affiche alors seulement le lien vers l'écran.
+ */
+export function useGlTransferOverview(enabled = true) {
+  const { data: tenantId } = useTenantId();
+  const { data: access } = useMyAccess();
+  const can = Boolean(enabled && tenantId && access?.permissions.includes("accounting.transfer"));
+  const results = useQueries({
+    queries: TRANSFER_MODULES.map((module) => ({
+      queryKey: ["gl-transfer", tenantId, isApiEnabled() ? "api" : "supabase", module],
+      enabled: can, retry: false,
+      queryFn: () => isApiEnabled()
+        ? apiGet<TransferSettings>(`/api/v1/gl/transfers/${module}/settings`)
+        : rpc<TransferSettings>("gl_transfer_configuration", { _module: module }),
+    })),
+  });
+  return {
+    can,
+    isPending: can && results.some((r) => r.isPending),
+    error: results.find((r) => r.error)?.error ?? null,
+    settings: results.map((r) => r.data).filter((d): d is TransferSettings => Boolean(d)),
+  };
 }
