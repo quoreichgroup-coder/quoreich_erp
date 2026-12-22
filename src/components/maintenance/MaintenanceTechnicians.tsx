@@ -15,25 +15,36 @@ import { getFormatLocale } from "@/lib/locale-format";
 import { TREND_MONTHS, monthLabel, type TrendMonths } from "@/lib/maintenance-trends";
 import {
   groupByDay, remainingPlanned, type MaintenanceTechnician, type MyWorkItem, type TechnicianHours, personLabel } from "@/lib/maintenance-technicians";
+import { availabilityLabel, isUnavailable } from "@/lib/maintenance-crews";
 import { tr } from "@/i18n";
 
 /** Membres qui exécutent la maintenance : affectation et saisie pour un collègue. */
-export function useTechnicians(tenantId: string, enabled = true) {
-  return useMaintenanceRead<{ technicians: MaintenanceTechnician[] }>(tenantId, "read_technicians", {}, enabled);
+export function useTechnicians(tenantId: string, enabled = true, day?: string | null) {
+  return useMaintenanceRead<{ technicians: MaintenanceTechnician[] }>(tenantId, "read_technicians", day ? { day } : {}, enabled);
 }
 
 /** Affecter une opération à un technicien, ou retirer l'affectation (« Personne »). */
-export function AssignDialog({ tenantId, seq, current, me, busy, onClose, onSubmit }: {
-  tenantId: string; seq: number; current: string | null; me?: string; busy: boolean; onClose: () => void; onSubmit: (userId: string | null) => void;
+export function AssignDialog({ tenantId, seq, day, current, me, busy, onClose, onSubmit }: {
+  tenantId: string; seq: number; day?: string | null; current: string | null; me?: string; busy: boolean; onClose: () => void;
+  onSubmit: (userId: string | null) => void;
 }) {
-  const people = useTechnicians(tenantId);
+  // E6 : avec le jour prévu, la base renvoie l'état de chacun (absent, repos, férié) à qui planifie ; jamais le motif.
+  const people = useTechnicians(tenantId, true, day);
   const [user, setUser] = useState(current ?? "");
+  const chosen = people.data?.technicians.find((t) => t.id === user);
+  const optionLabel = (t: MaintenanceTechnician) => {
+    const base = t.id === me ? `${personLabel(t.name)} (${tr("maintenance:technicians.worker_me")})` : personLabel(t.name);
+    return isUnavailable(t.availability) ? `${base} · ${availabilityLabel(t.availability)}` : base;
+  };
   return <Dialog open onOpenChange={(open) => !open && onClose()}>
     <DialogContent>
       <DialogHeader><DialogTitle>{tr("maintenance:technicians.assign_title", { seq })}</DialogTitle></DialogHeader>
       <FieldSelect id="eam-assign-user" label={tr("maintenance:technicians.assignee")} value={user} onChange={setUser}
         placeholder={tr("maintenance:technicians.nobody")}
-        options={(people.data?.technicians ?? []).map((t) => ({ value: t.id, label: t.id === me ? `${personLabel(t.name)} (${tr("maintenance:technicians.worker_me")})` : personLabel(t.name) }))} />
+        options={(people.data?.technicians ?? []).map((t) => ({ value: t.id, label: optionLabel(t) }))} />
+      {day && <p className="text-xs text-muted-foreground">{tr("maintenance:crews.assign_day", { day: formatDate(day) })}</p>}
+      {chosen && isUnavailable(chosen.availability) && <p role="alert" className="rounded-md border border-destructive/40 p-2 text-sm" data-testid="eam-assign-unavailable">
+        {tr("maintenance:crews.assign_warning", { name: personLabel(chosen.name), state: availabilityLabel(chosen.availability) })}</p>}
       {people.error && <p role="alert" className="text-sm text-destructive">{people.error.message}</p>}
       <DialogFooter>
         <Button variant="outline" onClick={onClose}>{tr("maintenance:transactions.annuler")}</Button>
@@ -71,6 +82,8 @@ export function MyWork({ tenantId, onOpenOrder }: { tenantId: string; onOpenOrde
           <CardContent className="space-y-3 text-sm">
             {item.instructions && <p className="whitespace-pre-line text-muted-foreground">{item.instructions}</p>}
             {item.requires_shutdown && <p className="font-medium">{tr("maintenance:technicians.shutdown")}</p>}
+            {isUnavailable(item.availability) && <p className="font-medium" data-testid="eam-my-work-unavailable">
+              {tr("maintenance:crews.my_work_warning", { state: availabilityLabel(item.availability) })}</p>}
             <dl className="grid grid-cols-3 gap-2">
               <div><dt className="text-xs text-muted-foreground">{tr("maintenance:technicians.planned")}</dt><dd>{formatHours(item.planned_hours)}</dd></div>
               <div><dt className="text-xs text-muted-foreground">{tr("maintenance:technicians.mine")}</dt><dd>{formatHours(item.my_hours)}</dd></div>
