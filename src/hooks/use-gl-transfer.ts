@@ -1,4 +1,4 @@
-import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiGet, apiPost, apiPut, isApiEnabled } from "@/api/client";
 import { supabase } from "@/integrations/supabase/client";
 import { useTenantId } from "@/hooks/use-tenant";
@@ -86,20 +86,20 @@ export function useGlTransferOverview(enabled = true) {
   const { data: tenantId } = useTenantId();
   const { data: access } = useMyAccess();
   const can = Boolean(enabled && tenantId && access?.permissions.includes("accounting.transfer"));
-  const results = useQueries({
-    queries: TRANSFER_MODULES.map((module) => ({
-      queryKey: ["gl-transfer", tenantId, isApiEnabled() ? "api" : "supabase", module],
-      enabled: can, retry: false,
-      queryFn: () => isApiEnabled()
+  // Une seule requête (pas useQueries : il alourdirait le paquet TanStack du premier écran). Chaque module est lu à
+  // part ; un module inactif refuse la lecture (require_gl_transfer_access) : il est nommé dans « unread ».
+  const overview = useQuery({
+    queryKey: ["gl-transfer-overview", tenantId, isApiEnabled() ? "api" : "supabase"],
+    enabled: can, retry: false,
+    queryFn: async () => {
+      const results = await Promise.allSettled(TRANSFER_MODULES.map((module) => isApiEnabled()
         ? apiGet<TransferSettings>(`/api/v1/gl/transfers/${module}/settings`)
-        : rpc<TransferSettings>("gl_transfer_configuration", { _module: module }),
-    })),
+        : rpc<TransferSettings>("gl_transfer_configuration", { _module: module })));
+      return {
+        settings: results.flatMap((r) => (r.status === "fulfilled" && r.value ? [r.value] : [])),
+        unread: TRANSFER_MODULES.filter((_, i) => results[i].status === "rejected"),
+      };
+    },
   });
-  // Un module inactif refuse la lecture (require_gl_transfer_access) : il est nommé dans « unread », la liste reste lisible.
-  return {
-    can,
-    isPending: can && results.some((r) => r.isPending),
-    settings: results.map((r) => r.data).filter((d): d is TransferSettings => Boolean(d)),
-    unread: TRANSFER_MODULES.filter((_, i) => results[i].isError),
-  };
+  return { can, isPending: can && overview.isPending, settings: overview.data?.settings ?? [], unread: overview.data?.unread ?? [] };
 }
