@@ -16,7 +16,7 @@ DECLARE t uuid:=gen_random_uuid(); admin uuid:=gen_random_uuid(); reviewer uuid:
  review_role uuid:=gen_random_uuid(); read_role uuid:=gen_random_uuid(); site uuid:=gen_random_uuid(); wc uuid:=gen_random_uuid();
  wh uuid:=gen_random_uuid(); unit uuid; product uuid:=gen_random_uuid(); component uuid:=gen_random_uuid(); bom uuid:=gen_random_uuid();
  binding jsonb; routing jsonb; version jsonb; o jsonb; o2 jsonb; replay jsonb; payload jsonb; key uuid:=gen_random_uuid();
- comp_id uuid; n numeric; r jsonb; ba uuid:=gen_random_uuid(); bb uuid:=gen_random_uuid(); pf uuid; fake uuid:=gen_random_uuid(); third uuid:=gen_random_uuid(); bt uuid; k numeric; label text;
+ comp_id uuid; n numeric; r jsonb; ba uuid:=gen_random_uuid(); bb uuid:=gen_random_uuid(); pf uuid; fake uuid:=gen_random_uuid(); third uuid:=gen_random_uuid(); bt uuid; k numeric; label text; n0 numeric; k0 numeric; q numeric;
 BEGIN
  INSERT INTO public.tenants(id,name,currency) VALUES(t,'PP orders synthetic','XOF');
  UPDATE public.company_setup SET status='complete' WHERE tenant_id=t;
@@ -185,5 +185,28 @@ BEGIN
  IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(r->'rows') x WHERE x->>'batch_number'='TOP-1' AND (x->>'level')::int=2) THEN
   RAISE EXCEPTION 'Two-level genealogy up: %',r; END IF;
  RAISE NOTICE 'PASS genealogy runs over two levels both ways';
+
+ -- Contre-passation d'une consommation automatique d'un composant suivi par lot : retour dans les lots sortis, aucun lot nouveau.
+ EXECUTE 'RESET ROLE';
+ SELECT count(*) INTO k0 FROM public.stock_batches WHERE tenant_id=t AND item_id=component;
+ SELECT sum(quantity) INTO n0 FROM public.item_batch_stock WHERE tenant_id=t AND item_id=component AND warehouse_id=wh;
+ PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',admin)::text,true);
+ EXECUTE 'SET LOCAL ROLE authenticated';
+ PERFORM public.production_settings('item_policy',jsonb_build_object('expected_tenant',t,'item_id',component,'backflush',true,'reason','Vrac'));
+ o2:=public.production_order('create',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),'version_id',version->'id',
+  'quantity','3','start_date','2027-03-02','issue_warehouse_id',wh,'receipt_warehouse_id',wh));
+ o2:=public.production_order('release',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),'id',o2->'id','row_version',1));
+ o2:=public.production_order('confirm',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),'id',o2->'id',
+  'operation_id',o2->'operations'->0->'id','date','2027-03-06','yield_quantity','3','minutes','5'));
+ q:=(o2->'components'->0->>'issued_quantity')::numeric;
+ IF q IS NULL OR q<=0 THEN RAISE EXCEPTION 'Backflush missing: %',o2; END IF;
+ o2:=public.production_order('reverse_confirmation',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),'id',o2->'id',
+  'confirmation_id',o2->'confirmations'->0->'id','date','2027-03-06','reason','Erreur de saisie'));
+ IF (o2->'components'->0->>'returned_quantity')::numeric<>q THEN RAISE EXCEPTION 'Backflush not returned: %',o2; END IF;
+ EXECUTE 'RESET ROLE';
+ SELECT count(*) INTO k FROM public.stock_batches WHERE tenant_id=t AND item_id=component;
+ SELECT sum(quantity) INTO n FROM public.item_batch_stock WHERE tenant_id=t AND item_id=component AND warehouse_id=wh;
+ IF k<>k0 OR n<>n0 THEN RAISE EXCEPTION 'Backflush reversal: batches % -> %, stock % -> %',k0,k,n0,n; END IF;
+ RAISE NOTICE 'PASS a reversed backflush of % goes back into the issued batches, with no new batch',q;
 END $test$;
 ROLLBACK;
