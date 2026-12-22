@@ -69,7 +69,7 @@ BEGIN /* company_module_guard */
   IF EXISTS (SELECT 1 FROM public.journal_entries e WHERE e.id = _entry_id AND e.tenant_id = public.get_user_tenant_id(auth.uid())) THEN
     _document := qerp_module_internal.journal_entry_document(_entry_id);
     IF _document IS NOT NULL THEN
-      RAISE EXCEPTION 'Cette écriture vient de % : la contre-passer ici laisserait la pièce ouverte et le compte collectif faux. Annulez la pièce dans son module, qui contre-passe son écriture.', _document
+      RAISE EXCEPTION 'Origine de cette écriture : %. La contre-passer ici laisserait la pièce ouverte et le compte collectif faux. Annulez la pièce dans son module, qui contre-passe son écriture.', _document
         USING ERRCODE = 'QG040';
     END IF;
   END IF;
