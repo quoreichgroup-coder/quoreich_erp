@@ -232,7 +232,8 @@
     "version-history": "Historique des versions",
     "version-requirements": "Besoins par version",
     "orders": "Ordres de fabrication",
-    "conversion": "Programme directeur à convertir"
+    "conversion": "Programme directeur à convertir",
+    "genealogy": "Traçabilité des lots"
   },
   "view": {
     "dashboard": {
@@ -621,7 +622,13 @@
       "value": "En-cours",
       "history": "Comptabilisations",
       "runLine": "{{date}} · {{total}} · {{orders}} ordre(s) · pièce {{entry}}, contre-passation {{reversal}} · {{actor}}"
-    }
+    },
+    "batchFor": "Lot pour {{item}}",
+    "batchAuto": "Lot automatique",
+    "batchStock": "{{batch}} · en stock {{quantity}}",
+    "batchIssued": "{{batch}} · sorti {{quantity}}",
+    "batchNumber": "Numéro de lot",
+    "batchNumberAuto": "Automatique si vide"
   },
   "conversion": {
     "title": "Programme directeur à convertir",
@@ -645,5 +652,30 @@
     "empty": "Aucun besoin publié à convertir.",
     "noVersion": "{{item}} : aucune version de fabrication choisie",
     "noVersionShort": "Aucune version approuvée valide"
+  },
+  "genealogy": {
+    "title": "Traçabilité des lots",
+    "intro": "Choisissez un lot : ses composants à tous les niveaux, ou les lots où il a servi (rappel de produit).",
+    "search": "Lot ou article",
+    "find": "Rechercher",
+    "none": "Aucun lot trouvé.",
+    "batches": "Lots trouvés",
+    "tree": "Généalogie du lot",
+    "direction": "Sens",
+    "down": "Composants du lot",
+    "up": "Utilisations du lot",
+    "loading": "Chargement de la généalogie…",
+    "empty": {
+      "down": "Ce lot ne vient d'aucun ordre de fabrication.",
+      "up": "Ce lot n'a servi dans aucun ordre de fabrication."
+    },
+    "level": "Niveau",
+    "batch": "Lot",
+    "order": "Ordre",
+    "quantity": {
+      "down": "Quantité consommée",
+      "up": "Quantité produite"
+    },
+    "expiry": "Péremption"
   }
 }

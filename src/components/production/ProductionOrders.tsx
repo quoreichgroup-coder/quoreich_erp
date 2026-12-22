@@ -144,6 +144,23 @@ function CreateOrder({ tenant, context, onDone }: { tenant: string; context: Ord
   </div>;
 }
 
+interface BatchChoice { batch_id: string; batch_number: string; expiry_date?: string | null; quantity: Num }
+interface ComponentBatches { component_id: string; tracking: "none" | "batch" | "serial"; available: BatchChoice[]; issued: BatchChoice[] }
+interface BatchOptions { product_tracking: "none" | "batch" | "serial"; components: ComponentBatches[] }
+
+/** Lot d'une ligne : vide = FEFO à la sortie, lots sortis pour l'ordre au retour ; sinon le lot nommé (V385). */
+function BatchSelect({ option, label, auto, value, onChange }: { option: ComponentBatches; label: string; auto: string; value: string;
+  onChange: (value: string) => void }) {
+  const { t } = useTranslation("production");
+  const issuedOnly = option.issued.filter(i => !option.available.some(a => a.batch_id === i.batch_id));
+  return <select aria-label={label} className="h-9 rounded-md border border-input bg-background px-2 text-sm" value={value}
+    onChange={e => onChange(e.target.value)}>
+    <option value="">{auto}</option>
+    {option.available.map(b => <option key={b.batch_id} value={b.batch_id}>{t("orders.batchStock", { batch: b.batch_number, quantity: fmt(b.quantity) })}</option>)}
+    {issuedOnly.map(b => <option key={b.batch_id} value={b.batch_id}>{t("orders.batchIssued", { batch: b.batch_number, quantity: fmt(b.quantity) })}</option>)}
+  </select>;
+}
+
 function OrderDetail({ tenant, id, context }: { tenant: string; id: string; context: OrderContext }) {
   const { t } = useTranslation("production");
   const query = useQuery({ queryKey: [...productionKeys.scope(tenant), "orders", "read", id],
@@ -152,21 +169,26 @@ function OrderDetail({ tenant, id, context }: { tenant: string; id: string; cont
   const [moves, setMoves] = useState<Record<string, string>>({});
   const [confirm, setConfirm] = useState({ operation_id: "", yield_quantity: "", scrap_quantity: "", minutes: "", final: false });
   const [receiveQty, setReceiveQty] = useState("");
+  const [receiveBatch, setReceiveBatch] = useState("");
+  const [batchOf, setBatchOf] = useState<Record<string, string>>({});
   const [day, setDay] = useState(today());
   const [reason, setReason] = useState("");
+  const options = useQuery({ queryKey: [...productionKeys.scope(tenant), "orders", "batch-options", id],
+    queryFn: () => rpc<BatchOptions>(tenant, "batch_options", { id }), enabled: query.data?.status === "released" && context.can_execute, retry: false });
   if (query.isError) return <p role="alert">{query.error.message}</p>;
   if (!query.data) return <p role="status">{t("orders.loading")}</p>;
   const o = query.data;
+  const optionOf = (componentId: string) => options.data?.components.find(c => c.component_id === componentId);
   const released = o.status === "released";
   const exec = context.can_execute && released;
-  const lines = Object.entries(moves).filter(([, q]) => q.trim() !== "").map(([component_id, quantity]) => ({ component_id, quantity: quantity.trim() }));
+  const lines = Object.entries(moves).filter(([, q]) => q.trim() !== "").map(([component_id, quantity]) => ({ component_id, quantity: quantity.trim(), ...(batchOf[component_id] ? { batch_id: batchOf[component_id] } : {}) }));
   async function act(action: string, data: Record<string, unknown> = {}) {
     const result = await run(action, { id: o.id, ...data });
     if (!result) return;
     // Seuls les champs consommés par l'action sont vidés : la relecture qui suit peut finir après qu'on a déjà
     // saisi la quantité de l'étape suivante (nuage, temps réel), et elle ne doit pas l'effacer.
-    if (action === "issue" || action === "return") setMoves({});
-    if (action === "receive") setReceiveQty("");
+    if (action === "issue" || action === "return") { setMoves({}); setBatchOf({}); }
+    if (action === "receive") { setReceiveQty(""); setReceiveBatch(""); }
     if (action === "confirm") setConfirm(f => ({ ...f, yield_quantity: "", scrap_quantity: "", minutes: "", final: false }));
     if ("reason" in data) setReason("");
   }
@@ -203,8 +225,10 @@ function OrderDetail({ tenant, id, context }: { tenant: string; id: string; cont
             <TableCell className="text-right">{fmt(comp.planned_quantity)} {comp.unit_name}</TableCell>
             <TableCell className="text-right">{fmt(comp.issued_quantity)}</TableCell><TableCell className="text-right">{fmt(comp.returned_quantity)}</TableCell>
             <TableCell className="text-right">{fmt(comp.available)}</TableCell>
-            {exec && <TableCell><Input aria-label={t("orders.toMoveFor", { item: comp.item_code })} inputMode="decimal" className="w-28"
-              value={moves[comp.id] ?? ""} onChange={e => setMoves(m => ({ ...m, [comp.id]: e.target.value }))} /></TableCell>}
+            {exec && <TableCell><div className="flex flex-wrap gap-2"><Input aria-label={t("orders.toMoveFor", { item: comp.item_code })} inputMode="decimal" className="w-28"
+              value={moves[comp.id] ?? ""} onChange={e => setMoves(m => ({ ...m, [comp.id]: e.target.value }))} />
+              {optionOf(comp.id)?.tracking === "batch" && <BatchSelect option={optionOf(comp.id)!} label={t("orders.batchFor", { item: comp.item_code })}
+                auto={t("orders.batchAuto")} value={batchOf[comp.id] ?? ""} onChange={v => setBatchOf(b => ({ ...b, [comp.id]: v }))} />}</div></TableCell>}
           </TableRow>)}</TableBody>
         </Table></div>
         {exec && <div className="flex flex-wrap gap-2">
@@ -248,7 +272,10 @@ function OrderDetail({ tenant, id, context }: { tenant: string; id: string; cont
       {exec && <section className="flex flex-wrap items-end gap-2" aria-label={t("orders.receive")}>
         <label className="grid gap-1 text-sm">{t("orders.receiveQuantity")}<Input id="production-receive-quantity" inputMode="decimal" className="w-32"
           value={receiveQty} onChange={e => setReceiveQty(e.target.value)} /></label>
-        <Button disabled={pending || !receiveQty.trim()} onClick={() => act("receive", { date: day, quantity: receiveQty.trim() })}>{t("orders.receive")}</Button>
+        {options.data?.product_tracking === "batch" && <label className="grid gap-1 text-sm">{t("orders.batchNumber")}<Input id="production-receive-batch"
+          className="w-44" maxLength={40} value={receiveBatch} placeholder={t("orders.batchNumberAuto")} onChange={e => setReceiveBatch(e.target.value)} /></label>}
+        <Button disabled={pending || !receiveQty.trim()} onClick={() => act("receive", { date: day, quantity: receiveQty.trim(),
+          ...(receiveBatch.trim() ? { batch_number: receiveBatch.trim() } : {}) })}>{t("orders.receive")}</Button>
       </section>}
 
       {!!o.confirmations?.length && <section className="space-y-2" aria-labelledby={`confirmations-${o.id}`}>

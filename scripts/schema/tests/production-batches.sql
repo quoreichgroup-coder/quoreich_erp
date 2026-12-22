@@ -159,6 +159,10 @@ BEGIN
  r:=public.production_order('genealogy',jsonb_build_object('expected_tenant',t,'batch_id',bb,'direction','up'));
  IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(r->'rows') x WHERE x->>'batch_number'='PF-001' AND (x->>'level')::int=1) THEN
   RAISE EXCEPTION 'Genealogy up: %',r; END IF;
+ r:=public.production_order('batch_options',jsonb_build_object('expected_tenant',t,'id',o->'id'));
+ IF r->>'product_tracking'<>'batch' OR jsonb_array_length(r->'components'->0->'available')<>2
+    OR r->'components'->0->'issued'->0->>'batch_number'<>'CB' OR (r->'components'->0->'issued'->0->>'quantity')::numeric<>1 THEN
+  RAISE EXCEPTION 'Batch options: %',r; END IF;
  r:=public.production_order('batches',jsonb_build_object('expected_tenant',t,'query','PF-'));
  IF jsonb_array_length(r->'rows')<>1 THEN RAISE EXCEPTION 'Batch search: %',r; END IF;
  RAISE NOTICE 'PASS a reader traces PF-001 down to CB 1 (CA fully returned is not a source), and CB up to PF-001';

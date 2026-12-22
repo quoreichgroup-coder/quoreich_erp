@@ -232,7 +232,8 @@
     "version-history": "Version history",
     "version-requirements": "Requirements by version",
     "orders": "Production orders",
-    "conversion": "Master schedule conversion"
+    "conversion": "Master schedule conversion",
+    "genealogy": "Batch traceability"
   },
   "view": {
     "dashboard": {
@@ -621,7 +622,13 @@
       "value": "In progress",
       "history": "Postings",
       "runLine": "{{date}} · {{total}} · {{orders}} order(s) · entry {{entry}}, reversal {{reversal}} · {{actor}}"
-    }
+    },
+    "batchFor": "Batch for {{item}}",
+    "batchAuto": "Automatic batch",
+    "batchStock": "{{batch}} · in stock {{quantity}}",
+    "batchIssued": "{{batch}} · issued {{quantity}}",
+    "batchNumber": "Batch number",
+    "batchNumberAuto": "Automatic if empty"
   },
   "conversion": {
     "title": "Master schedule to convert",
@@ -645,5 +652,30 @@
     "empty": "No published requirement to convert.",
     "noVersion": "{{item}}: no production version chosen",
     "noVersionShort": "No valid approved version"
+  },
+  "genealogy": {
+    "title": "Batch traceability",
+    "intro": "Pick a batch: its components at every level, or the batches it went into (product recall).",
+    "search": "Batch or item",
+    "find": "Search",
+    "none": "No batch found.",
+    "batches": "Batches found",
+    "tree": "Batch genealogy",
+    "direction": "Direction",
+    "down": "Batch components",
+    "up": "Batch uses",
+    "loading": "Loading genealogy…",
+    "empty": {
+      "down": "This batch comes from no production order.",
+      "up": "This batch was used in no production order."
+    },
+    "level": "Level",
+    "batch": "Batch",
+    "order": "Order",
+    "quantity": {
+      "down": "Quantity consumed",
+      "up": "Quantity produced"
+    },
+    "expiry": "Expiry"
   }
 }

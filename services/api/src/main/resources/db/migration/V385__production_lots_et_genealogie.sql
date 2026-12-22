@@ -107,17 +107,35 @@ DECLARE t uuid:=public.get_user_tenant_id(auth.uid()); actor uuid:=auth.uid();
  item uuid; batch uuid; number text; day date; net numeric; req uuid; payload jsonb; prior public.production_order_requests;
  result jsonb; tracking text;
 BEGIN
- IF _action IS NULL OR _action NOT IN ('create','convert','issue','return','receive','batches','genealogy') THEN
+ IF _action IS NULL OR _action NOT IN ('create','convert','issue','return','receive','batches','genealogy','batch_options') THEN
   RETURN qerp_module_internal.pp_order_before_batches_v385(_action,_data);
  END IF;
  IF t IS NULL OR actor IS NULL OR jsonb_typeof(_data) IS DISTINCT FROM 'object' OR (_data->>'expected_tenant')::uuid IS DISTINCT FROM t THEN
   RAISE EXCEPTION 'Société inaccessible' USING ERRCODE='42501'; END IF;
 
- IF _action IN ('batches','genealogy') THEN
+ IF _action IN ('batches','genealogy','batch_options') THEN
   PERFORM public.require_company_module('Production'); PERFORM public.require_company_module('Inventory');
   IF NOT (coalesce(public.has_permission(actor,'production.read'),false) OR coalesce(public.has_permission(actor,'production.manage'),false)
     OR coalesce(public.has_permission(actor,'production.order'),false) OR coalesce(public.has_permission(actor,'production.execute'),false)) THEN
    RAISE EXCEPTION 'Droit Production requis' USING ERRCODE='42501'; END IF;
+  IF _action='batch_options' THEN
+   -- Choix offerts sur l'ordre : lots en stock du dépôt de sortie par composant, lots déjà sortis pour l'ordre.
+   IF _data-ARRAY['expected_tenant','id']<>'{}'::jsonb THEN RAISE EXCEPTION 'Paramètre inconnu' USING ERRCODE='22023'; END IF;
+   SELECT x.* INTO o FROM public.production_orders x WHERE x.tenant_id=t AND x.id=(_data->>'id')::uuid;
+   IF NOT FOUND THEN RAISE EXCEPTION 'Ordre introuvable' USING ERRCODE='22023'; END IF;
+   RETURN jsonb_build_object('tenant_id',t,'order_id',o.id,
+    'product_tracking',(SELECT i.tracking_mode FROM public.items i WHERE i.tenant_id=t AND i.id=o.item_id),
+    'components',coalesce((SELECT jsonb_agg(jsonb_build_object('component_id',c.id,'tracking',i.tracking_mode,
+      'available',coalesce((SELECT jsonb_agg(jsonb_build_object('batch_id',b.id,'batch_number',b.batch_number,'expiry_date',b.expiry_date,
+         'quantity',s.quantity) ORDER BY b.expiry_date NULLS LAST,b.created_at,b.id)
+        FROM public.item_batch_stock s JOIN public.stock_batches b ON b.tenant_id=t AND b.id=s.batch_id
+        WHERE s.tenant_id=t AND s.item_id=c.item_id AND s.warehouse_id=o.issue_warehouse_id AND s.quantity>0),'[]'::jsonb),
+      'issued',coalesce((SELECT jsonb_agg(jsonb_build_object('batch_id',b.id,'batch_number',b.batch_number,'quantity',l.quantity) ORDER BY b.batch_number)
+        FROM qerp_module_internal.pp_batch_links(t) l JOIN public.stock_batches b ON b.tenant_id=t AND b.id=l.batch_id
+        WHERE l.order_id=o.id AND l.kind='input' AND b.item_id=c.item_id),'[]'::jsonb)) ORDER BY c.position)
+     FROM public.production_order_components c JOIN public.items i ON i.tenant_id=t AND i.id=c.item_id
+     WHERE c.tenant_id=t AND c.order_id=o.id),'[]'::jsonb));
+  END IF;
   IF _action='batches' THEN
    IF _data-ARRAY['expected_tenant','query']<>'{}'::jsonb OR length(coalesce(_data->>'query',''))>40 THEN
     RAISE EXCEPTION 'Paramètre inconnu' USING ERRCODE='22023'; END IF;
