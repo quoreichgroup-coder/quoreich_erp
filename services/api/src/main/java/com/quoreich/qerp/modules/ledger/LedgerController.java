@@ -512,6 +512,12 @@ public class LedgerController {
         + " WHERE r.layout_code = l.code AND r.control_role IS NOT NULL), '{}'::jsonb) AS controls FROM public.report_layouts l ORDER BY l.code");
   }
 
+  @GetMapping("/automation-baseline")
+  @Operation(operationId = "listGlAutomationBaseline", summary = "Mesure de base de la saisie (WP31, V450) : écritures par mois, journal et origine (générée, abonnement, importée, manuelle, contre-passation, reprise)")
+  public JsonNode automationBaseline(@RequestParam String from, @RequestParam String to) {
+    return sql.list("SELECT * FROM public.gl_automation_baseline(?::date, ?::date)", from, to);
+  }
+
   @GetMapping("/cash-flow-details")
   @Operation(operationId = "listCashFlowDetails", summary = "Détail du tableau des flux par compte et par sens (V122) : contrôles (sans effet de trésorerie, non classé), ou la rubrique demandée (V367)")
   public JsonNode cashFlowDetails(@RequestParam String layout, @RequestParam String from, @RequestParam String to,

@@ -6,6 +6,8 @@
 // - Les modes de paiement proposés sont ceux activés dans les paramètres AP ; chaque code paramétré est rattaché
 //   au mode de règlement enregistré par la base (virement, chèque, espèces, mobile money), qui choisit le compte
 //   de trésorerie et le contrôle des coordonnées bancaires.
+import { tr } from "@/i18n";
+import { lazyValue } from "@/i18n/lazy-value";
 
 export type SettlementMethod = "bank_transfer" | "check" | "cash" | "mobile_money";
 
@@ -44,9 +46,10 @@ export interface PlannedInvoice {
 
 export type DueState = "overdue" | "week" | "month" | "later";
 
-export const DUE_STATE_LABELS: Record<DueState, string> = {
-  overdue: "Échue", week: "Cette semaine", month: "Ce mois", later: "Plus tard",
-};
+export const DUE_STATE_LABELS = lazyValue((): Record<DueState, string> => ({
+  overdue: tr("payables:planning.state_overdue"), week: tr("payables:planning.state_week"),
+  month: tr("payables:planning.state_month"), later: tr("payables:planning.state_later"),
+}));
 
 const addDays = (iso: string, n: number) => {
   const d = new Date(`${iso}T00:00:00Z`);

@@ -1,3 +1,4 @@
+import { tr } from "@/i18n";
 // Balance âgée fournisseurs à date (V240, BL-PRC-09) : regroupement par fournisseur et tranches de retard.
 // Les tranches ne sont pas codées en base : l'écran les choisit (bornes en jours, croissantes).
 // Une pièce non échue va dans « Non échu » ; un avoir non imputé (montant négatif) aussi, il réduit le dû.
@@ -29,9 +30,9 @@ export function parseAgingLimits(text: string): number[] {
 }
 
 export function agingLabels(limits: number[]): string[] {
-  const labels = ["Non échu"];
-  limits.forEach((l, i) => labels.push(`${i === 0 ? 1 : limits[i - 1] + 1}-${l} j`));
-  labels.push(`+${limits[limits.length - 1]} j`);
+  const labels = [tr("payables:reporting.aging_current")];
+  limits.forEach((l, i) => labels.push(tr("payables:reporting.aging_band", { from: i === 0 ? 1 : limits[i - 1] + 1, to: l })));
+  labels.push(tr("payables:reporting.aging_over", { days: limits[limits.length - 1] }));
   return labels;
 }
 

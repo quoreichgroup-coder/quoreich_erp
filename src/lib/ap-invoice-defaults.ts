@@ -1,3 +1,5 @@
+import { tr } from "@/i18n";
+import { lazyValue } from "@/i18n/lazy-value";
 /** Supplier terms are calendar days from the invoice date, independent of the workstation timezone. */
 export function apDueDate(invoiceDate: string, paymentTerms?: number | null): string {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(invoiceDate)) return "";
@@ -47,12 +49,12 @@ export function lineAccountChoices(accounts: readonly LineAccount[]): LineAccoun
  */
 export type TermsDateBasis = "invoice" | "goods_received" | "invoice_received" | "entry";
 export const TERMS_DATE_BASES: readonly TermsDateBasis[] = ["invoice", "goods_received", "invoice_received", "entry"];
-export const TERMS_DATE_BASIS_LABELS: Record<TermsDateBasis, string> = {
-  invoice: "Date de la facture",
-  goods_received: "Date de réception des marchandises",
-  invoice_received: "Date de réception de la facture",
-  entry: "Date d'enregistrement",
-};
+export const TERMS_DATE_BASIS_LABELS = lazyValue((): Record<TermsDateBasis, string> => ({
+  invoice: tr("payables:settings.terms_invoice"),
+  goods_received: tr("payables:settings.terms_goods_received"),
+  invoice_received: tr("payables:settings.terms_invoice_received"),
+  entry: tr("payables:settings.terms_entry"),
+}));
 
 export function isTermsDateBasis(value: unknown): value is TermsDateBasis {
   return typeof value === "string" && (TERMS_DATE_BASES as readonly string[]).includes(value);

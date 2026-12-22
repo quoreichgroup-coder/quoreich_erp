@@ -3,10 +3,15 @@
 -- Prérequis : 01-constat.sql exécuté dans la même session (vue temporaire), et
 -- V16 appliquée (sinon de nouveaux doublons apparaissent à chaque paiement).
 --
--- Méthode : la RPC officielle reverse_journal_entry, pas un traitement maison.
--- Elle crée une écriture inverse datée du jour, passe le doublon en 'reversed',
--- et passe par les mêmes déclencheurs que n'importe quelle contre-passation :
--- équilibre DR=CR, verrou de période, piste d'audit. Rien n'est supprimé.
+-- Méthode : qerp_module_internal.reverse_journal_entry, le corps de la RPC
+-- reverse_journal_entry, pas un traitement maison. Elle crée une écriture inverse
+-- datée du jour, passe le doublon en 'reversed', et passe par les mêmes
+-- déclencheurs que n'importe quelle contre-passation : équilibre DR=CR, verrou de
+-- période, piste d'audit. Rien n'est supprimé.
+-- Depuis V425, la voie publique refuse une écriture née d'un règlement (QG040) :
+-- annuler l'écriture d'un règlement laisserait la pièce ouverte. Ici seuls les
+-- doublons (rang > 1) sont contre-passés ; l'écriture d'origine du règlement
+-- reste comptabilisée, donc la voie interne est la bonne.
 --
 -- L'acteur enregistré est l'auteur de l'écriture d'origine (la RPC lit
 -- auth.uid() pour la société et pour created_by) : la correction reste
@@ -40,7 +45,7 @@ BEGIN
   LOOP
     PERFORM set_config('request.jwt.claims',
       json_build_object('sub', r.created_by, 'role', 'authenticated')::text, true);
-    PERFORM public.reverse_journal_entry(
+    PERFORM qerp_module_internal.reverse_journal_entry(
       r.id, CURRENT_DATE, 'Doublon de déclencheur sur payments (corrigé par V16)');
     faites := faites + 1;
   END LOOP;
