@@ -1,0 +1,65 @@
+# 58. Grand livre + Ventes (22/12/2026)
+
+Quatrième couple auxiliaire de la règle « GL + un module auxiliaire », après Trésorerie, Clients (audit 54),
+Fournisseurs (audit 55) et Stocks (audit 57). Le propriétaire avait cité « Ventes ou Stocks » pour la suite ; Stocks est
+fusionné (#117).
+
+Périmètre : ce qui est propre aux Ventes (devis, commandes, livraisons, retours clients, facture préparée depuis une
+livraison, rapports et contrôle des ventes). La facture client et ses règlements relèvent de l'audit 54, le mouvement
+de stock et son écriture de l'audit 57.
+
+Références : SAP (VF04 « liste de facturation » : livraisons à facturer ; VL09 annulation de sortie de marchandises ;
+séparation des exercices par la date de sortie de marchandises), Sage 300 (O/E Shipments non facturées, Day End
+Processing), Sage X3 (livraisons validées non facturées), SYSCOHADA (rattachement des produits à l'exercice : compte
+4181 « Clients, factures à établir »).
+
+## 1. Constats
+
+« Lu » = établi par lecture du SQL ou du code ; « Production » = lu en production le 22/12/2026 dans une transaction
+en lecture seule. Un constat « Lu » reste à prouver par un test d'intégration avant correction.
+
+| # | Point | Preuve | État |
+|---|---|---|---|
+| 1 | Livraison → mouvement → écriture | Un mouvement `delivery` par ligne d'article, au coût moyen, écriture variation / stock ; articles non stockés sans mouvement (V140) ; trois contrôles de période (SALES, INVENTORY, GL, V33). Production : 61 livraisons, aucune à coût nul | Conforme |
+| 2 | Écritures de livraison et de retour protégées au grand livre | `journal_entry_document` (V451) les reconnaît par leur mouvement de stock | Conforme (le refus nomme « un mouvement de stock », pas la livraison) |
+| 3 | Livraisons livrées, non facturées | Aucune vue, fonction ni écran (les Achats ont « Reçu non facturé », V415). Production : ROXGOLD a une livraison du 14/11/2026 dont la facture est restée en brouillon (2 450 000 HT, 2 891 000 TTC) : coût sorti en novembre, aucun produit au grand livre ; 5 cas dans la société de test | À corriger : contrôle manquant |
+| 4 | Clôture sans contrôle des ventes | `gl_subledger_reconciliation`, `gl_control_findings` et `gl_close_checklist` (V364) n'ont aucune étape Ventes : une période se clôture avec des livraisons non facturées | À corriger |
+| 5 | Facture brouillon d'une livraison après clôture de la période | Lu : le brouillon prend la date de la livraison (V126) et aucun écran ne la change ; si la période Clients de la livraison est close, l'émission est refusée (V33) sans issue autre que rouvrir la période | À corriger (décision D1) |
+| 6 | Avoir d'un retour antérieur à la facture | Lu : retour de 3 sur 10 avant facturation, facture de 7 (nette du retour, V126), puis « Émettre l'avoir » reste proposé ; `credit_customer_return` ne vérifie que « facture non brouillon » (V50) : le client serait crédité de 3 une seconde fois | À prouver par test, puis corriger |
+| 7 | Retour client sans dépôt | Lu : le mouvement `customer_return` est inséré sans `warehouse_id` (V50) : le stock global remonte, pas celui du dépôt d'origine. Production : aucun mouvement de retour rattaché à un retour (les 44 retours de test portent sur d'autres cas) : pas de donnée touchée | À prouver par test, puis corriger |
+| 8 | Livraison entièrement retournée encore facturable | Lu : le contrôle porte sur la quantité livrée, pas sur le net des retours (V42) : brouillon vide | Mineur, à corriger |
+| 9 | Date de la livraison | Lu : `post_delivery` date le mouvement du jour de la validation, sans paramètre : une livraison du 31/12 validée le 2/1 passe le coût en janvier | Décision D2 |
+| 10 | Pas d'annulation de livraison | Lu : seul le retour client corrige ; il ne rend pas la quantité à la commande (`so_lines.quantity_delivered`) | Noté, hors de ce couple (décision D3) |
+| 11 | Rapports des ventes : « CA facturé » | Lu (`use-sales-data.ts`) : toutes les factures, brouillons et annulées compris, en TTC, sans les avoirs. Production : le brouillon ROXGOLD de 2 891 000 y compte comme chiffre d'affaires alors que le grand livre n'a rien | À corriger |
+| 12 | Rapports : marge brute, encaissé, carnet | Lu : marge = TTC − coût, retours non déduits ; « encaissé » ignore les règlements partiels ; carnet = commande entière, pas le reste à livrer | À corriger |
+| 13 | Contrôle des ventes | Lu : `sales_pipeline_view` compte les brouillons comme facturé et affiche « livré » à 0 ; `sales_sla_view` donne un délai livraison → facture toujours nul | À corriger |
+| 14 | API Java | Chaque lecture et écriture des écrans Ventes a sa branche API | Conforme |
+| 15 | Écrans Ventes | Cinq écrans sur six en français seul (3 079 lignes), « XOF » en dur à 29 endroits ; espace `sales` : 28 clés | À traduire |
+| 16 | Tests | Aucun test de l'écriture d'un retour, du refus de contre-passation d'une écriture de livraison, de la séparation des exercices, ni parcours sur site d'une livraison | À ajouter |
+
+## 2. Décisions demandées au propriétaire
+
+- **D1. Livraison d'une période close, facture non émise.** Proposition (SAP, Sage) : la facture garde la date de
+  livraison tant que la période Clients est ouverte ; sinon elle prend le premier jour ouvert, et la livraison figure
+  dans l'état « livré non facturé » de la période close. Aucune écriture de « factures à établir » (4181)
+  automatique : l'état sert à la passer à la main en clôture. Variante : écriture 4181 automatique à la clôture,
+  contre-passée à l'ouverture.
+- **D2. Date de livraison.** Proposition : champ « Date de livraison » à la validation, par défaut aujourd'hui,
+  refusé dans une période close ou dans le futur.
+- **D3. Annulation d'une livraison.** Proposition : la laisser hors de ce couple (le retour client suffit) et la
+  traiter avec le module Ventes.
+
+## 3. Plan proposé (rien n'est codé avant accord)
+
+1. Tests d'abord : test d'intégration qui reproduit les constats 6, 7 et 8 ; ils décident de ce qui est corrigé.
+2. Une migration V452 (plage GL V450–V459), jumelle Supabase :
+   - lecture `sales_delivered_not_invoiced(_as_of)` : quantités et valeur HT livrées, nettes des retours, sans facture
+     émise à la date ;
+   - étape Ventes dans la concordance et le cockpit de clôture, en « info » ou « warning » selon un réglage société
+     (aucune règle en dur) ;
+   - corrections 6, 7, 8 si les tests les confirment ; D1 et D2 selon la décision.
+3. Écran : état « Livré non facturé » dans Ventes → Contrôle (et sa route API) ; rapports et contrôle corrigés
+   (constats 11 à 13 : factures émises seulement, HT, avoirs déduits).
+4. Traduction des cinq écrans Ventes (fr / en), comme pour les Stocks.
+5. Parcours sur site 142 : livraison → écriture → état, refus de contre-passation, livré non facturé.
+6. Aucun déploiement en production sans accord nommé (V451 attend déjà).
