@@ -4,7 +4,7 @@ import { locationTree } from "@/lib/maintenance-views";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -14,6 +14,7 @@ import { FieldSelect } from "@/components/maintenance/MaintenanceCommon";
 import { useCodeStructures } from "@/hooks/use-code-structures";
 import { levelsSummary, maskExample, maskLevel, parentCode } from "@/lib/code-structures";
 import { type MaintenanceLocation, type MaintenanceSetup } from "@/lib/maintenance";
+import { GuardedCancel, GuardedDialog } from "@/components/maintenance/common/unsaved";
 import { tr } from "@/i18n";
 import { useSave } from "@/components/maintenance/common/use-save";
 
@@ -92,7 +93,7 @@ function LocationDialog({ setup, location, busy, onClose, onSubmit }: {
     ? tr("maintenance:master_data.code_hors_masque", { mask: structure.edit_mask, levels: levelsSummary(structure) })
     : expectedParent && !derivedParent ? `Poste supérieur ${expectedParent} absent : créez-le d'abord.` : "";
   const parentValue = structure ? derivedParent?.id ?? "" : parent;
-  return <Dialog open onOpenChange={(open) => !open && onClose()}>
+  return <GuardedDialog busy={busy} onClose={onClose}>
     <DialogContent>
       <DialogHeader><DialogTitle>{location ? tr("maintenance:tpl.location_code", { code: location.code }) : tr("maintenance:master_data.nouvel_emplacement_fonctionnel")}</DialogTitle></DialogHeader>
       <div className="space-y-3">
@@ -118,11 +119,11 @@ function LocationDialog({ setup, location, busy, onClose, onSubmit }: {
           <Label htmlFor="eam-location-active">{tr("maintenance:master_data.actif")}</Label></div>
       </div>
       <DialogFooter>
-        <Button variant="outline" onClick={onClose}>{tr("maintenance:master_data.annuler")}</Button>
+        <GuardedCancel>{tr("maintenance:master_data.annuler")}</GuardedCancel>
         <Button disabled={busy || !code.trim() || !name.trim() || (!location && Boolean(codeProblem))} onClick={() => onSubmit(location
           ? { id: location.id, expected_version: location.version, name, parent_id: parentValue || null, active }
           : { code, name, parent_id: parentValue || null, active, ...(chosen ? { structure_id: chosen } : {}) })}>{tr("maintenance:master_data.enregistrer")}</Button>
       </DialogFooter>
     </DialogContent>
-  </Dialog>;
+  </GuardedDialog>;
 }

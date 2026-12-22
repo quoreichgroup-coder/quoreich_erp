@@ -26,6 +26,7 @@ import {
   type MaintenanceEngineering, type MaintenanceEquipment, type MaintenanceEquipmentDetail, type MaintenanceSetup,
   personName,
 } from "@/lib/maintenance";
+import { GuardedCancel, GuardedDialog } from "@/components/maintenance/common/unsaved";
 import { tr } from "@/i18n";
 import { useSave } from "@/components/maintenance/common/use-save";
 
@@ -159,7 +160,7 @@ function ObjectDialog({ setup, equipment, busy, onClose, onSubmit, engineering, 
   const sections = (analytics.data?.axes ?? []).filter((a) => a.active)
     .flatMap((a) => a.values.filter((v) => v.active || v.id === currentSection).map((v) => ({ value: v.id, label: `${a.code} / ${v.code} — ${v.name}` })));
   const parents = setup.equipment.filter((e) => e.id !== equipment.id && e.object_version > 0);
-  return <Dialog open onOpenChange={(open) => !open && onClose()}>
+  return <GuardedDialog busy={busy} onClose={onClose}>
     <DialogContent>
       <DialogHeader><DialogTitle>{equipment.code} — {equipment.name}</DialogTitle></DialogHeader>
       <div className="space-y-3">
@@ -181,7 +182,7 @@ function ObjectDialog({ setup, equipment, busy, onClose, onSubmit, engineering, 
         <p className="text-xs text-muted-foreground">{tr("maintenance:master_data.mise_en_service_installation_demontage_et")}</p>
       </div>
       <DialogFooter>
-        <Button variant="outline" onClick={onClose}>{tr("maintenance:master_data.annuler")}</Button>
+        <GuardedCancel>{tr("maintenance:master_data.annuler")}</GuardedCancel>
         <Button disabled={busy} onClick={() => onSubmit({
           equipment_id: equipment.id, expected_version: equipment.object_version, functional_location_id: location || null,
           parent_equipment_id: parent || null, criticality, technical_status: status, class_id: classId || null,
@@ -190,7 +191,7 @@ function ObjectDialog({ setup, equipment, busy, onClose, onSubmit, engineering, 
         })}>{tr("maintenance:master_data.enregistrer")}</Button>
       </DialogFooter>
     </DialogContent>
-  </Dialog>;
+  </GuardedDialog>;
 }
 
 function HistoryDialog({ tenantId, id, onClose }: { tenantId: string; id: string; onClose: () => void }) {
@@ -199,7 +200,7 @@ function HistoryDialog({ tenantId, id, onClose }: { tenantId: string; id: string
     <DialogContent className="max-w-2xl">
       <DialogHeader><DialogTitle>{tr("maintenance:master_data.historique_de_maintenance")} {detail.data?.equipment.code ?? ""}</DialogTitle></DialogHeader>
       {detail.isPending ? <p className="text-sm text-muted-foreground">{tr("maintenance:master_data.chargement")}</p>
-        : detail.error ? <p role="alert" className="text-sm text-destructive">{detail.error.message}</p>
+        : detail.error && !detail.data ? <p role="alert" className="text-sm text-destructive">{detail.error.message}</p>
         : <div className="max-h-[70vh] space-y-3 overflow-y-auto text-sm">
           <div><h3 className="font-semibold">{tr("maintenance:master_data.ordres_de_travail")}</h3>
             <ul>{detail.data!.orders.map((o) => <li key={o.id}>{o.number} · {o.title} · {ORDER_STATUS_LABEL[o.status]} ·

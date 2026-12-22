@@ -25,9 +25,12 @@ export function MaintenancePage({ title, description, children, actions }: {
     </div>} />
     {tenant.isPending || setup.isPending
       ? <p className="text-sm text-muted-foreground">{tr("maintenance:common.chargement")}</p>
-      : setup.error
-        ? <p role="alert" className="text-sm text-destructive">{setup.error.message}</p>
-        : setup.data && tenant.data ? children({ tenantId: tenant.data, setup: setup.data }) : null}
+      : setup.data && tenant.data
+        ? <>
+          {setup.error && <p role="alert" className="text-sm text-destructive">{setup.error.message}</p>}
+          {children({ tenantId: tenant.data, setup: setup.data })}
+        </>
+        : setup.error ? <p role="alert" className="text-sm text-destructive">{setup.error.message}</p> : null}
   </PageShell>;
 }
 

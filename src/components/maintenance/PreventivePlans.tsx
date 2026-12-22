@@ -151,7 +151,7 @@ function PlanPanel({ plan, setup, canEdit, busy, onClose, onEdit, onRetry, onRun
   if (plan.strategy_code) facts.push([tr("maintenance:preventive.strategie"), plan.strategy_code]);
   facts.push([tr("maintenance:plan.warehouse"), warehouse ?? "—"], [tr("maintenance:preventive.priorite_des_ordres"), PRIORITY_LABEL[plan.priority ?? "medium"]]);
 
-  return <Dialog open onOpenChange={(o) => !o && onClose()}><DialogContent className="max-h-[90vh] max-w-4xl overflow-y-auto" data-testid="eam-plan-panel">
+  return <Dialog open onOpenChange={(open) => !open && onClose()}><DialogContent className="max-h-[90vh] max-w-4xl overflow-y-auto" data-testid="eam-plan-panel">
     <DialogHeader><DialogTitle>{plan.code} — {plan.name}</DialogTitle></DialogHeader>
     <div className="min-w-0 space-y-5">
       <div className="flex flex-wrap gap-2">

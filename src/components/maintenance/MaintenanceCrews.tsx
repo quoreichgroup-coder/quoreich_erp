@@ -13,6 +13,7 @@ import {
   availabilityLabel, availabilityLetter, describeCycle, formatCycle, overlappingMembers, parseCycle,
   type Crew, type CrewCalendar, type CrewsData, type RotationPattern,
 } from "@/lib/maintenance-crews";
+import { UnsavedZone, useUnsavedZone } from "@/components/maintenance/common/unsaved";
 import { tr } from "@/i18n";
 
 /**
@@ -34,7 +35,7 @@ export function MaintenanceCrews({ tenantId, setup }: { tenantId: string; setup:
       <h2 id="eam-crews-title" className="text-lg font-semibold">{tr("maintenance:crews.title")}</h2>
       <p className="text-sm text-muted-foreground">{tr("maintenance:crews.subtitle")}</p>
     </div>
-    <AvailabilityRules tenantId={tenantId} setup={setup} />
+    <UnsavedZone className="" version={setup.settings.version}><AvailabilityRules tenantId={tenantId} setup={setup} /></UnsavedZone>
     {!canRead && <p className="text-sm text-muted-foreground">{tr("maintenance:crews.no_right")}</p>}
     {data.error && <p role="alert" className="text-sm text-destructive">{data.error.message}</p>}
     {canRead && <div className="grid gap-4 lg:grid-cols-2">
@@ -99,6 +100,7 @@ export function MaintenanceCrews({ tenantId, setup }: { tenantId: string; setup:
 function AvailabilityRules({ tenantId, setup }: { tenantId: string; setup: MaintenanceSetup }) {
   const canEdit = setup.permissions["maintenance.settings"] === true;
   const { run, busy } = useMaintenanceRun(tenantId);
+  const zone = useUnsavedZone();
   const [holidays, setHolidays] = useState(setup.settings.hr_holidays_off !== false);
   const [block, setBlock] = useState(setup.settings.block_unavailable_assignment === true);
   const changed = holidays !== (setup.settings.hr_holidays_off !== false) || block !== (setup.settings.block_unavailable_assignment === true);
@@ -115,8 +117,10 @@ function AvailabilityRules({ tenantId, setup }: { tenantId: string; setup: Maint
       </div>
       <p className="text-xs text-muted-foreground">{tr("maintenance:crews.privacy_note")}</p>
       <Button size="sm" disabled={!canEdit || busy || !changed}
-        onClick={() => run("save_settings", { hr_holidays_off: holidays, block_unavailable_assignment: block, expected_version: setup.settings.version },
-          tr("maintenance:messages.parametres_enregistres"))}>{tr("maintenance:crews.save_rules")}</Button>
+        onClick={async () => {
+          if (await run("save_settings", { hr_holidays_off: holidays, block_unavailable_assignment: block, expected_version: setup.settings.version },
+            tr("maintenance:messages.parametres_enregistres"))) zone.saved();
+        }}>{tr("maintenance:crews.save_rules")}</Button>
     </CardContent>
   </Card>;
 }

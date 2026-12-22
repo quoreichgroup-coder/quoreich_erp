@@ -113,7 +113,7 @@ function CreateDialog({ from, to, busy, onClose, onSubmit }: {
 
 function CompareDialog({ tenantId, baseline, onClose }: { tenantId: string; baseline: MaintenanceBaseline; onClose: () => void }) {
   const detail = useMaintenanceRead<MaintenanceBaselineDetail>(tenantId, "read_baseline", { id: baseline.id });
-  return <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
+  return <Dialog open onOpenChange={(open) => !open && onClose()}>
     <DialogContent className="max-h-[90vh] max-w-4xl overflow-y-auto">
       <DialogHeader><DialogTitle>{tr("maintenance:baselines.ecarts_a_la_reference_2")} {baseline.name} {tr("maintenance:baselines.texte")}</DialogTitle></DialogHeader>
       {detail.isPending ? <p className="text-sm text-muted-foreground">{tr("maintenance:baselines.chargement")}</p>

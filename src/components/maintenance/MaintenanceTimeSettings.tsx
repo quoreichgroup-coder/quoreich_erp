@@ -8,6 +8,7 @@ import { TextField } from "@/components/maintenance/MaintenanceForms";
 import { useMaintenanceCalendars, useMaintenanceRun } from "@/hooks/use-maintenance";
 import { hoursPerDay, timeModelText, type AvailabilityBasis, type MaintenanceSetup } from "@/lib/maintenance";
 
+import { useUnsavedZone } from "@/components/maintenance/common/unsaved";
 import { tr } from "@/i18n";
 /**
  * Paramètres V270 : temps d'ouverture servant à la disponibilité et au MTBF (continu par défaut, ou calendrier
@@ -16,6 +17,7 @@ import { tr } from "@/i18n";
  */
 export function MaintenanceTimeSettings({ tenantId, setup }: { tenantId: string; setup: MaintenanceSetup }) {
   const { run, busy } = useMaintenanceRun(tenantId);
+  const zone = useUnsavedZone();
   const { calendars } = useMaintenanceCalendars(tenantId);
   const s = setup.settings;
   const canEdit = setup.permissions["maintenance.settings"] === true;
@@ -56,11 +58,11 @@ export function MaintenanceTimeSettings({ tenantId, setup }: { tenantId: string;
       </div>
       <div className="md:col-span-2">
         {!canEdit && <p className="mb-2 text-sm text-muted-foreground">{tr("maintenance:time_settings.le_droit_parametrer_la_maintenance_est_requis")}</p>}
-        <Button size="sm" disabled={!canEdit || busy || (basis === "calendar" && hpd === null)} onClick={() => run("save_settings", {
+        <Button size="sm" disabled={!canEdit || busy || (basis === "calendar" && hpd === null)} onClick={async () => { if (await run("save_settings", {
           availability_basis: basis,
           ...(basis === "calendar" ? { availability_calendar_id: calendar || null, availability_hours_per_day: hpd } : {}),
           baseline_approval: approval, baseline_second_person: second, expected_version: s.version,
-        }, tr("maintenance:messages.parametres_enregistres"))}>{tr("maintenance:time_settings.enregistrer_la_disponibilite_et_le_planning_fige")}</Button>
+        }, tr("maintenance:messages.parametres_enregistres"))) zone.saved(); }}>{tr("maintenance:time_settings.enregistrer_la_disponibilite_et_le_planning_fige")}</Button>
       </div>
     </CardContent>
   </Card>;

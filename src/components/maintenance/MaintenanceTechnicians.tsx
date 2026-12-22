@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -15,6 +15,7 @@ import { getFormatLocale } from "@/lib/locale-format";
 import { TREND_MONTHS, monthLabel, type TrendMonths } from "@/lib/maintenance-trends";
 import {
   groupByDay, remainingPlanned, type MaintenanceTechnician, type MyWorkItem, type TechnicianHours, personLabel } from "@/lib/maintenance-technicians";
+import { GuardedCancel, GuardedDialog } from "@/components/maintenance/common/unsaved";
 import { availabilityLabel, isUnavailable } from "@/lib/maintenance-crews";
 import { tr } from "@/i18n";
 
@@ -36,7 +37,7 @@ export function AssignDialog({ tenantId, seq, day, current, me, busy, onClose, o
     const base = t.id === me ? `${personLabel(t.name)} (${tr("maintenance:technicians.worker_me")})` : personLabel(t.name);
     return isUnavailable(t.availability) ? `${base} · ${availabilityLabel(t.availability)}` : base;
   };
-  return <Dialog open onOpenChange={(open) => !open && onClose()}>
+  return <GuardedDialog busy={busy} onClose={onClose}>
     <DialogContent>
       <DialogHeader><DialogTitle>{tr("maintenance:technicians.assign_title", { seq })}</DialogTitle></DialogHeader>
       <FieldSelect id="eam-assign-user" label={tr("maintenance:technicians.assignee")} value={user} onChange={setUser}
@@ -47,11 +48,11 @@ export function AssignDialog({ tenantId, seq, day, current, me, busy, onClose, o
         {tr("maintenance:crews.assign_warning", { name: personLabel(chosen.name), state: availabilityLabel(chosen.availability) })}</p>}
       {people.error && <p role="alert" className="text-sm text-destructive">{people.error.message}</p>}
       <DialogFooter>
-        <Button variant="outline" onClick={onClose}>{tr("maintenance:transactions.annuler")}</Button>
+        <GuardedCancel>{tr("maintenance:transactions.annuler")}</GuardedCancel>
         <Button disabled={busy || (user || null) === current} onClick={() => onSubmit(user || null)}>{tr("maintenance:transactions.enregistrer")}</Button>
       </DialogFooter>
     </DialogContent>
-  </Dialog>;
+  </GuardedDialog>;
 }
 
 /**
@@ -113,7 +114,7 @@ function MyTimeDialog({ item, busy, onClose, onSubmit }: {
   const [final, setFinal] = useState(false);
   const parsed = hours.trim() === "" && final ? 0 : Number(hours.replace(",", "."));
   const valid = Number.isFinite(parsed) && parsed >= 0 && parsed <= 24 && (parsed > 0 || (final && notes.trim() !== ""));
-  return <Dialog open onOpenChange={(open) => !open && onClose()}>
+  return <GuardedDialog busy={busy} onClose={onClose}>
     <DialogContent>
       <DialogHeader><DialogTitle>{tr("maintenance:technicians.time_title", { number: item.order_number, seq: item.seq })}</DialogTitle></DialogHeader>
       <div className="space-y-3">
@@ -130,12 +131,12 @@ function MyTimeDialog({ item, busy, onClose, onSubmit }: {
         {final && parsed === 0 && <p className="text-xs text-muted-foreground">{tr("maintenance:ui.final_without_hours")}</p>}
       </div>
       <DialogFooter>
-        <Button variant="outline" onClick={onClose}>{tr("maintenance:transactions.annuler")}</Button>
+        <GuardedCancel>{tr("maintenance:transactions.annuler")}</GuardedCancel>
         <Button disabled={busy || !valid} onClick={() => onSubmit({ hours: parsed, work_date: workDate || null, notes: notes || null, final })}>
           {tr("maintenance:transactions.enregistrer")}</Button>
       </DialogFooter>
     </DialogContent>
-  </Dialog>;
+  </GuardedDialog>;
 }
 
 /** Rapports : heures par technicien et par mois (droit des rapports, vérifié par la base). */

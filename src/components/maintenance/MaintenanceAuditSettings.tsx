@@ -7,6 +7,7 @@ import { TextField } from "@/components/maintenance/MaintenanceForms";
 import { useMaintenanceRun } from "@/hooks/use-maintenance";
 import type { MaintenanceSetup } from "@/lib/maintenance";
 
+import { useUnsavedZone } from "@/components/maintenance/common/unsaved";
 import { tr } from "@/i18n";
 /**
  * Paramètres V400 / V401 (audit du 20/12/2026) : calcul préventif automatique, tolérance de sortie au-delà du prévu
@@ -15,6 +16,7 @@ import { tr } from "@/i18n";
  */
 export function MaintenanceAuditSettings({ tenantId, setup }: { tenantId: string; setup: MaintenanceSetup }) {
   const { run, busy } = useMaintenanceRun(tenantId);
+  const zone = useUnsavedZone();
   const s = setup.settings;
   const canEdit = setup.permissions["maintenance.settings"] === true;
   const [auto, setAuto] = useState(s.auto_scheduling ?? true);
@@ -45,11 +47,11 @@ export function MaintenanceAuditSettings({ tenantId, setup }: { tenantId: string
         disabled={!canEdit} /><Label htmlFor="eam-audit-failure-free">{tr("maintenance:audit.availability_failure_free")}</Label></div>
       <div className="flex items-center gap-2"><Switch id="eam-audit-analytics" checked={analytics} onCheckedChange={setAnalytics}
         disabled={!canEdit} /><Label htmlFor="eam-audit-analytics">{tr("maintenance:audit.analytics_before_issue")}</Label></div>
-      <Button size="sm" disabled={!canEdit || busy || !toleranceOk || !retentionOk} onClick={() => run("save_settings", {
+      <Button size="sm" disabled={!canEdit || busy || !toleranceOk || !retentionOk} onClick={async () => { if (await run("save_settings", {
         auto_scheduling: auto, over_issue_tolerance_pct: toleranceText === "" ? null : Number(toleranceText),
         request_retention_days: Number(retention), availability_includes_failure_free: failureFree,
         analytics_required_before_issue: analytics, expected_version: s.version,
-      }, tr("maintenance:messages.parametres_enregistres"))}>{tr("maintenance:audit.save_settings")}</Button>
+      }, tr("maintenance:messages.parametres_enregistres"))) zone.saved(); }}>{tr("maintenance:audit.save_settings")}</Button>
     </CardContent>
   </Card>;
 }

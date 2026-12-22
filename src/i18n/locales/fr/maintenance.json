@@ -979,7 +979,7 @@
     "ordre_annule": "Ordre annulé",
     "la_societe_active_a_change_rechargez_la_page": "La société active a changé : rechargez la page.",
     "societe_active_requise": "Société active requise",
-    "donnee_modifiee_entre_temps_par_un_autre": "Donnée modifiée entre-temps par un autre utilisateur : la liste a été rechargée, recommencez.",
+    "donnee_modifiee_entre_temps_par_un_autre": "Donnée modifiée entre-temps par un autre utilisateur. Les listes sont rechargées : vérifiez les valeurs à jour, puis enregistrez de nouveau (une fenêtre ouverte depuis une liste doit être rouverte).",
     "aucun_equipement_a_etiqueter": "Aucun équipement à étiqueter"
   },
   "tpl": {
@@ -1330,6 +1330,13 @@
     "unattributed_note": "« non rattaché » : temps saisi avant le suivi par technicien, sous son nom libre.",
     "hours_empty": "Aucun temps saisi sur la période.",
     "hours_export": "Heures par technicien"
+  },
+  "unsaved": {
+    "close_dialog": "Votre saisie n'est pas enregistrée. Fermer cette fenêtre et la perdre ?",
+    "leave_page": "Votre saisie n'est pas enregistrée. Quitter cette page et la perdre ?",
+    "confirm_purchase": "Créer la demande d'achat des pièces et prestations de l'ordre {{number}} ?",
+    "confirm_financial_close": "Clôturer financièrement l'ordre {{number}} ? Plus aucun coût ne pourra y être imputé.",
+    "confirm_bulk_release": "Libérer {{n}} ordre(s) de travail ?"
   },
   "job_card": {
     "button": "Job card",

@@ -37,7 +37,7 @@ export function MaintenancePreventive({ tenantId, setup }: { tenantId: string; s
   const close = () => setDialog(null);
 
   if (data.isPending) return <p className="text-sm text-muted-foreground">{tr("maintenance:preventive.chargement")}</p>;
-  if (data.error || !data.data) return <p role="alert" className="text-sm text-destructive">{data.error?.message}</p>;
+  if (!data.data) return <p role="alert" className="text-sm text-destructive">{data.error?.message}</p>;
   const { plans, points, alerts } = data.data;
   const openAlerts = alerts.filter((a) => a.status === "open" || a.status === "acknowledged");
 

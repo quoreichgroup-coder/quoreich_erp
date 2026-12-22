@@ -74,6 +74,8 @@ test("maintenance : nomenclature et prestation externe demandée à l'achat", as
 
   obs.etape("demande d'achat de la prestation");
   await actionOrdre(page, "Demander l'achat");
+  // Revue UX R1 : la demande d'achat se confirme avant d'être créée.
+  await page.getByRole("alertdialog").getByRole("button", { name: "Confirmer" }).click();
   await expect(toast(page, "Demande d'achat créée")).toBeVisible();
   await expect(page.getByText(/Demande d'achat PR-/)).toBeVisible();
 
