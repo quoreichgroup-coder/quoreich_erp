@@ -21,14 +21,13 @@ async function seed(page: Page) {
 
 test("file d'approbation et piste d'audit lue par lot fournisseur", async ({ page }) => {
   await seed(page);
+  const requete = page.waitForRequest((r) => r.url().includes("/rest/v1/gl_audit_logs"));
   await page.goto("/payables/control", { waitUntil: "networkidle" });
+  expect(decodeURIComponent((await requete).url())).toContain("batch_id=ilike.GLB-AP%");
   const file = page.getByRole("table", { name: "Factures en attente d'approbation" });
   await expect(file.getByRole("cell", { name: "FF-2026-000412" })).toBeVisible();
   await expect(file.getByRole("cell", { name: "Délai dépassé" })).toBeVisible();
-  const requete = page.waitForRequest((r) => r.url().includes("/rest/v1/gl_audit_logs"), { timeout: 5_000 }).catch(() => null);
   await page.getByRole("tab", { name: "Piste d'audit" }).click();
-  const r = await requete;
-  if (r) expect(decodeURIComponent(r.url())).toContain("batch_id=ilike.GLB-AP%");
   const table = page.getByRole("table", { name: "Piste d'audit des lots fournisseurs" });
   await expect(table.getByRole("cell", { name: "GLB-AP_C-20261221" })).toBeVisible();
 });
