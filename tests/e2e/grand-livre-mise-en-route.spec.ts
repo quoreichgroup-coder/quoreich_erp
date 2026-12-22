@@ -9,6 +9,7 @@ async function seed(page: Page) {
   await page.route("**/rest/v1/rpc/my_access", (r) => r.fulfill({ json: { roles: ["admin"], permissions: [...ALL_PERMISSIONS, "accounting.transfer"] } }));
   await page.route(/\/rest\/v1\/rpc\/gl_transfer_configuration/, (r) => {
     const module = (r.request().postDataJSON() as { _module: string })._module;
+    if (module === "PRODUCTION") return r.fulfill({ status: 403, json: { code: "42501", message: "Module Production inactif" } });
     r.fulfill({ json: { module_code: module, timing: module === "AP" ? "on_request" : "on_post", batch_mode: "append", consolidation: "none" } });
   });
   await page.route(/\/rest\/v1\/tenant_accounting_settings/, (r) => r.fulfill({ json: [{ accounting_frameworks: { code: "SYSCOHADA_REVISE", name: "SYSCOHADA révisé", scope: "OHADA", version: "2017", is_validated: false } }] }));
@@ -36,7 +37,7 @@ test("mise en route : comptes manquants signalés avec leur module, exercice et 
   await expect(liste.getByText("1 rôle sans compte (TRE) : les pièces de ces modules seront refusées.")).toBeVisible();
   await expect(liste.getByText(`Exercice ${annee}.`)).toBeVisible();
   await expect(liste.locator('[data-testid="gl-setup-item"][data-status="todo"]')).toHaveCount(1);
-  await expect(liste.getByText("Sur demande : Fournisseurs.")).toBeVisible();
+  await expect(liste.getByText("Sur demande : Fournisseurs. Non lus (module inactif ou accès refusé) : Production.")).toBeVisible();
   await liste.getByRole("link", { name: "Ouvrir : Exercice ouvert à la date du jour" }).click();
   await expect(page).toHaveURL(/\/journal\/settings\?tab=fiscal/);
 });

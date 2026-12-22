@@ -20,13 +20,14 @@ export function useGlSetupChecklist(withTransfer = true) {
   const journals = useCompanyJournals();
   const transfer = useGlTransferOverview(withTransfer);
   const loading = setup.isPending || calendar.isPending || journals.isPending || transfer.isPending;
-  const error = setup.error ?? calendar.error ?? journals.error ?? transfer.error;
+  const error = setup.error ?? calendar.error ?? journals.error;
   const items = loading || error ? [] : glSetupChecklist({
     framework: setup.data?.framework ?? null,
     roles: (setup.data?.roles ?? []).map((r) => ({ ready: Boolean(r.ready), module: r.module ?? "" })),
     years: calendar.data?.years ?? [],
     journals: journals.data?.journals ?? [],
     transfer: transfer.can ? transfer.settings : null,
+    transferUnread: transfer.unread,
     today: new Date().toISOString().slice(0, 10),
   });
   return { loading, error, items, todo: items.filter((i) => i.status === "todo").length };
@@ -81,10 +82,11 @@ function detail(item: SetupItem): string {
     case "journals": return item.status === "ok" ? tr("gl:setup_checklist.journals_ok", { count: item.count ?? 0 }) : tr("gl:setup_checklist.journals_todo");
     case "transfer": {
       if (!item.onRequest || !item.grouped) return tr("gl:setup_checklist.transfer_info");
-      if (item.onRequest.length === 0 && item.grouped.length === 0) return tr("gl:setup_checklist.transfer_all_on_post");
-      const parts = [item.onRequest.length > 0 ? tr("gl:setup_checklist.transfer_on_request", { modules: item.onRequest.map(moduleLabel).join(", ") }) : "",
+      const unread = item.unread && item.unread.length > 0 ? tr("gl:setup_checklist.transfer_unread", { modules: item.unread.map(moduleLabel).join(", ") }) : "";
+      if (item.onRequest.length === 0 && item.grouped.length === 0) return [tr("gl:setup_checklist.transfer_all_on_post"), unread].filter(Boolean).join(" ");
+      const parts = [unread, item.onRequest.length > 0 ? tr("gl:setup_checklist.transfer_on_request", { modules: item.onRequest.map(moduleLabel).join(", ") }) : "",
         item.grouped.length > 0 ? tr("gl:setup_checklist.transfer_grouped", { modules: item.grouped.map(moduleLabel).join(", ") }) : ""];
-      return parts.filter(Boolean).join(" ");
+      return [...parts.slice(1), parts[0]].filter(Boolean).join(" ");
     }
     case "opening": return tr("gl:setup_checklist.opening_info");
   }

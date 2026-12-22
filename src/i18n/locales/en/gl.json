@@ -1712,7 +1712,7 @@
     "opening": "Opening balances",
     "opening_info": "To do once, if the company comes from another software.",
     "fiscal_year_none": "No fiscal year defined: entries are accepted without fiscal-year control. Create and open the current fiscal year.",
-    "transfer_all_on_post": "Every module transfers its documents to the ledger when they are posted.",
+    "transfer_all_on_post": "The modules read transfer their documents to the ledger when they are posted.",
     "transfer_on_request": "On request: {{modules}}.",
     "transfer_grouped": "Grouped: {{modules}}.",
     "module_ar": "Receivables",
@@ -1727,7 +1727,8 @@
     "module_production": "Production",
     "banner_one": "The general ledger is not ready yet: {{count}} item to complete.",
     "banner_other": "The general ledger is not ready yet: {{count}} items to complete.",
-    "banner_link": "See getting started"
+    "banner_link": "See getting started",
+    "transfer_unread": "Not read (inactive module or access refused): {{modules}}."
   },
   "automation": {
     "tab": "Data entry measurement",

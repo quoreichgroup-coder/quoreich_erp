@@ -34,7 +34,8 @@ describe("mise en route du grand livre (WP06)", () => {
     const item = glSetupChecklist({ ...base, transfer: [{ module_code: "AR", timing: "on_post", consolidation: "none" },
       { module_code: "AP", timing: "on_request", consolidation: "none" }, { module_code: "INVENTORY", timing: "on_request", consolidation: "account_period" }] })
       .find((i) => i.id === "transfer")!;
-    expect(item).toMatchObject({ status: "info", onRequest: ["AP", "INVENTORY"], grouped: ["INVENTORY"] });
+    expect(item).toMatchObject({ status: "info", onRequest: ["AP", "INVENTORY"], grouped: ["INVENTORY"], unread: [] });
+    expect(glSetupChecklist({ ...base, transfer: [], transferUnread: ["PRODUCTION"] }).find((i) => i.id === "transfer")?.unread).toEqual(["PRODUCTION"]);
     expect(glSetupChecklist(base).find((i) => i.id === "transfer")?.onRequest).toBeUndefined();
   });
   it("aucun rôle connu : à faire (référentiel non appliqué)", () => {

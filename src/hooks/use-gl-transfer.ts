@@ -95,10 +95,11 @@ export function useGlTransferOverview(enabled = true) {
         : rpc<TransferSettings>("gl_transfer_configuration", { _module: module }),
     })),
   });
+  // Un module inactif refuse la lecture (require_gl_transfer_access) : il est nommé dans « unread », la liste reste lisible.
   return {
     can,
     isPending: can && results.some((r) => r.isPending),
-    error: results.find((r) => r.error)?.error ?? null,
     settings: results.map((r) => r.data).filter((d): d is TransferSettings => Boolean(d)),
+    unread: TRANSFER_MODULES.filter((_, i) => results[i].isError),
   };
 }

@@ -1712,7 +1712,7 @@
     "opening": "Reprise des soldes d'ouverture",
     "opening_info": "À faire une fois, si la société vient d'un autre logiciel.",
     "fiscal_year_none": "Aucun exercice défini : les écritures sont acceptées sans contrôle d'exercice. Créez et ouvrez l'exercice en cours.",
-    "transfer_all_on_post": "Chaque module passe ses pièces au grand livre à leur validation.",
+    "transfer_all_on_post": "Les modules lus passent leurs pièces au grand livre à leur validation.",
     "transfer_on_request": "Sur demande : {{modules}}.",
     "transfer_grouped": "Regroupé : {{modules}}.",
     "module_ar": "Clients",
@@ -1727,7 +1727,8 @@
     "module_production": "Production",
     "banner_one": "Le grand livre n'est pas encore prêt : {{count}} point à compléter.",
     "banner_other": "Le grand livre n'est pas encore prêt : {{count}} points à compléter.",
-    "banner_link": "Voir la mise en route"
+    "banner_link": "Voir la mise en route",
+    "transfer_unread": "Non lus (module inactif ou accès refusé) : {{modules}}."
   },
   "automation": {
     "tab": "Mesure de la saisie",

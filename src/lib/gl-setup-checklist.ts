@@ -10,7 +10,7 @@ export interface SetupItem {
   /** fiscal_year : « none » = aucun exercice défini (V33 : écritures acceptées sans contrôle d'exercice), « uncovered » = refusées. */
   reason?: "none" | "uncovered";
   /** transfer : modules dont le passage n'est pas immédiat ou regroupé ; absent = mode non lisible (droit manquant). */
-  onRequest?: string[]; grouped?: string[];
+  onRequest?: string[]; grouped?: string[]; unread?: string[];
 }
 
 export interface SetupInput {
@@ -19,10 +19,12 @@ export interface SetupInput {
   years: { code: string; start_date: string; end_date: string; status: string }[];
   journals: { active?: boolean; is_active?: boolean }[];
   transfer?: { module_code: string; timing: string; consolidation: string }[] | null;
+  /** Modules dont le mode n'a pas pu être lu (module inactif ou refus). */
+  transferUnread?: string[];
   today: string;
 }
 
-export function glSetupChecklist({ framework, roles, years, journals, transfer, today }: SetupInput): SetupItem[] {
+export function glSetupChecklist({ framework, roles, years, journals, transfer, transferUnread, today }: SetupInput): SetupItem[] {
   const missing = roles.filter((r) => !r.ready);
   const open = years.find((y) => y.status === "open" && y.start_date <= today && today <= y.end_date);
   const activeJournals = journals.filter((j) => (j.active ?? j.is_active ?? true) !== false).length;
@@ -35,7 +37,8 @@ export function glSetupChecklist({ framework, roles, years, journals, transfer, 
     { id: "journals", status: activeJournals > 0 ? "ok" : "todo", count: activeJournals, href: "/journal/settings?tab=journals" },
     { id: "transfer", status: "info", href: "/journal/settings?tab=posting",
       onRequest: transfer ? transfer.filter((t) => t.timing === "on_request").map((t) => t.module_code) : undefined,
-      grouped: transfer ? transfer.filter((t) => t.consolidation !== "none").map((t) => t.module_code) : undefined },
+      grouped: transfer ? transfer.filter((t) => t.consolidation !== "none").map((t) => t.module_code) : undefined,
+      unread: transfer ? transferUnread ?? [] : undefined },
     { id: "opening", status: "info", href: "/journal/settings?tab=opening" },
   ];
 }
