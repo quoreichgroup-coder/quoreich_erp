@@ -846,7 +846,8 @@
       "decommission": "Déclassement",
       "save_bom": "Nomenclature modifiée",
       "time_model": "Temps d'ouverture modifié",
-      "import": "Importation"
+      "import": "Importation",
+      "assign_operation": "Opération affectée"
     }
   },
   "lib": {
@@ -1292,5 +1293,41 @@
     "failures": "Pannes",
     "percent": "%",
     "hours": "h"
+  },
+  "technicians": {
+    "tab": "Mes travaux",
+    "title": "Mes travaux",
+    "subtitle": "Opérations qui vous sont affectées, ordres libérés ou en cours.",
+    "empty": "Aucun travail ne vous est affecté pour l'instant. Le planificateur affecte les opérations depuis l'ordre.",
+    "no_date": "Sans date prévue",
+    "planned": "Prévu",
+    "mine": "Mon temps",
+    "remaining": "Reste",
+    "shutdown": "Arrêt requis",
+    "enter_time": "Saisir mon temps",
+    "open_order": "Ouvrir l'ordre",
+    "time_title": "Saisir mon temps : {{number}}, opération {{seq}}",
+    "assign": "Affecter",
+    "assign_title": "Affecter l'opération {{seq}}",
+    "assignee": "Technicien",
+    "nobody": "Personne (non affectée)",
+    "assigned_to": "Affectée à {{name}}",
+    "assigned_unknown": "Affectée à un utilisateur qui n'a plus le droit d'exécuter",
+    "unassigned": "Non affectée",
+    "assigned_done": "Affectation enregistrée",
+    "worker": "Personne qui a travaillé",
+    "worker_me": "Moi",
+    "worker_assignee_only": "Réglage de la société : seul le temps de la personne affectée se saisit sur cette opération.",
+    "display_name": "Nom affiché (facultatif)",
+    "setting_assignee_only": "Sur une opération affectée, seul le temps de la personne affectée se saisit",
+    "setting_assignee_only_hint": "Désactivé : toute personne qui exécute peut saisir son temps ou celui d'un collègue. Activé : le temps va à la personne affectée, et la saisir pour elle demande le droit de planifier.",
+    "hours_title": "Heures par technicien",
+    "hours_subtitle": "Temps saisis au mois des travaux, contre-passations déduites.",
+    "hours_total": "Total",
+    "hours_person": "Technicien",
+    "unattributed": "non rattaché",
+    "unattributed_note": "« non rattaché » : temps saisi avant le suivi par technicien, sous son nom libre.",
+    "hours_empty": "Aucun temps saisi sur la période.",
+    "hours_export": "Heures par technicien"
   }
 }

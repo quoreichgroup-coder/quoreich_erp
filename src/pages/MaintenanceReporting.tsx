@@ -10,6 +10,7 @@ import { ORDER_STATUS_LABEL, personName, PRIORITY_LABEL } from "@/lib/maintenanc
 import { tr } from "@/i18n";
 import { useTranslation } from "react-i18next";
 const MaintenanceTrends = lazy(() => import("@/components/maintenance/MaintenanceTrends"));
+const TechnicianHoursReport = lazy(() => import("@/components/maintenance/MaintenanceTechnicians").then((m) => ({ default: m.TechnicianHoursReport })));
 
 export default function MaintenanceReporting() {
   // Charge le catalogue Maintenance (suspend jusqu'au chargement) et rerend la page au changement de langue.
@@ -21,6 +22,7 @@ export default function MaintenanceReporting() {
         ? <>
           <MaintenanceIndicators tenantId={tenantId} canExport={setup.permissions["maintenance.export"] === true} />
           <Suspense fallback={null}><MaintenanceTrends tenantId={tenantId} canExport={setup.permissions["maintenance.export"] === true} /></Suspense>
+          <Suspense fallback={null}><TechnicianHoursReport tenantId={tenantId} canExport={setup.permissions["maintenance.export"] === true} /></Suspense>
         </>
         : <p className="text-sm text-muted-foreground">{tr("maintenance:reporting.indicateurs_couts_et_fiabilite_droit")}</p>}
       <Report tenantId={tenantId} canExport={setup.permissions["maintenance.export"] === true} />

@@ -21,6 +21,7 @@ export function MaintenanceAdvancedSettings({ tenantId, setup }: { tenantId: str
   const canEdit = setup.permissions["maintenance.settings"] === true;
   const accounts = useGLAccounts();
   const [checks, setChecks] = useState(s.checks_required_for_final ?? true);
+  const [assigneeOnly, setAssigneeOnly] = useState(s.assignee_only_confirms ?? false);
   const [horizon, setHorizon] = useState(String(s.default_call_horizon_days ?? 14));
   const [tolerance, setTolerance] = useState(String(s.preventive_tolerance_days ?? 0));
   const [post, setPost] = useState(s.post_labour_cost ?? false);
@@ -40,6 +41,14 @@ export function MaintenanceAdvancedSettings({ tenantId, setup }: { tenantId: str
         <div className="flex items-center gap-2">
           <Switch id="eam-settings-checks" checked={checks} disabled={!canEdit} onCheckedChange={setChecks} />
           <Label htmlFor="eam-settings-checks">{tr("maintenance:advanced_settings.controles_de_fin_d_intervention_obligatoires")}</Label>
+        </div>
+        <div className="space-y-1">
+          <div className="flex items-center gap-2">
+            <Switch id="eam-settings-assignee-only" checked={assigneeOnly} disabled={!canEdit} onCheckedChange={setAssigneeOnly}
+              aria-describedby="eam-settings-assignee-only-hint" />
+            <Label htmlFor="eam-settings-assignee-only">{tr("maintenance:technicians.setting_assignee_only")}</Label>
+          </div>
+          <p id="eam-settings-assignee-only-hint" className="text-xs text-muted-foreground">{tr("maintenance:technicians.setting_assignee_only_hint")}</p>
         </div>
         <TextField id="eam-settings-horizon" label={tr("maintenance:advanced_settings.horizon_d_appel_par_defaut_jours")} value={horizon} onChange={setHorizon}
           type="number" min="0" disabled={!canEdit} />
@@ -69,7 +78,7 @@ export function MaintenanceAdvancedSettings({ tenantId, setup }: { tenantId: str
       <div className="md:col-span-2">
         {!canEdit && <p className="mb-2 text-sm text-muted-foreground">{tr("maintenance:advanced_settings.le_droit_parametrer_la_maintenance_est_requis")}</p>}
         <Button size="sm" disabled={!canEdit || busy || !valid} onClick={() => run("save_settings", {
-          checks_required_for_final: checks, default_call_horizon_days: Number(horizon), preventive_tolerance_days: Number(tolerance),
+          checks_required_for_final: checks, assignee_only_confirms: assigneeOnly, default_call_horizon_days: Number(horizon), preventive_tolerance_days: Number(tolerance),
           post_labour_cost: post, labour_expense_account_id: post ? expense : (s.labour_expense_account_id ?? null),
           labour_absorption_account_id: post ? absorption : (s.labour_absorption_account_id ?? null), labour_posting_timing: timing,
           parts_consumption_account_id: parts || null, expected_version: s.version,

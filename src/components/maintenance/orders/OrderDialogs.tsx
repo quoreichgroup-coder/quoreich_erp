@@ -125,11 +125,18 @@ export function PartsDialog({ order, mode, busy, onClose, onSubmit }: {
   </Dialog>;
 }
 
-export function ConfirmDialog({ order, busy, onClose, onSubmit }: {
+export function ConfirmDialog({ order, busy, onClose, onSubmit, me, people, assigneeOnly = false }: {
   order: MaintenanceOrder; busy: boolean; onClose: () => void; onSubmit: (data: Record<string, unknown>) => void;
+  /** Lot E2 : utilisateur connecté, techniciens de la société, réglage « seul l'affecté saisit son temps ». */
+  me?: string; people?: { id: string; name: string }[]; assigneeOnly?: boolean;
 }) {
   const choice = confirmOperationChoice(order);
   const [operation, setOperation] = useState(choice.initial);
+  const assignee = (id: string) => order.operations.find((op) => op.id === id)?.assigned_to ?? null;
+  // Réglage actif : sur une opération affectée, le temps va à l'affecté.
+  const locked = assigneeOnly && operation !== "" && assignee(operation) !== null;
+  const [chosen, setChosen] = useState(me ?? "");
+  const worker = locked ? assignee(operation)! : chosen;
   const [hours, setHours] = useState("");
   const [technician, setTechnician] = useState("");
   const [workDate, setWorkDate] = useState("");
@@ -155,7 +162,10 @@ export function ConfirmDialog({ order, busy, onClose, onSubmit }: {
           <div className="space-y-1"><Label htmlFor="eam-confirm-date">{tr("maintenance:transactions.date_des_travaux")}</Label>
             <Input id="eam-confirm-date" type="date" value={workDate} onChange={(e) => setWorkDate(e.target.value)} /></div>
         </div>
-        <div className="space-y-1"><Label htmlFor="eam-confirm-tech">{tr("maintenance:transactions.technicien")}</Label>
+        {people && people.length > 0 && <FieldSelect id="eam-confirm-worker" label={tr("maintenance:technicians.worker")} value={worker} onChange={setChosen}
+          disabled={locked} options={people.map((p) => ({ value: p.id, label: p.id === me ? `${p.name} (${tr("maintenance:technicians.worker_me")})` : p.name }))} />}
+        {locked && <p className="text-xs text-muted-foreground">{tr("maintenance:technicians.worker_assignee_only")}</p>}
+        <div className="space-y-1"><Label htmlFor="eam-confirm-tech">{people && people.length > 0 ? tr("maintenance:technicians.display_name") : tr("maintenance:transactions.technicien")}</Label>
           <Input id="eam-confirm-tech" value={technician} maxLength={200} placeholder={tr("maintenance:transactions.vous_par_defaut")} onChange={(e) => setTechnician(e.target.value)} /></div>
         <div className="space-y-1"><Label htmlFor="eam-confirm-notes">{tr("maintenance:transactions.notes")}</Label>
           <Textarea id="eam-confirm-notes" value={notes} maxLength={2000} onChange={(e) => setNotes(e.target.value)} /></div>
@@ -168,6 +178,7 @@ export function ConfirmDialog({ order, busy, onClose, onSubmit }: {
         <Button variant="outline" onClick={onClose}>{tr("maintenance:transactions.annuler")}</Button>
         <Button disabled={busy || parsed === null || parsed > 24 || (noHours && !notes.trim()) || (choice.required && !operation)} onClick={() => onSubmit({
           operation_id: operation || null, hours: parsed, technician_name: technician || null, work_date: workDate || null,
+          ...(worker && worker !== me ? { technician_id: worker } : {}),
           final: isFinal, notes: notes || null,
         })}>{tr("maintenance:transactions.enregistrer")}</Button>
       </DialogFooter>

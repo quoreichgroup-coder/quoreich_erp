@@ -28,7 +28,9 @@ export type MaintenanceWriteAction =
   // V270 : modèle de temps propre à l'équipement, décision sur un planning figé.
   | "set_object_time_model" | "decide_baseline"
   // V400 (audit M-01) : ajout de lignes à un ordre libéré, ordre direct sans avis.
-  | "add_order_lines" | "create_direct_order";
+  | "add_order_lines" | "create_direct_order"
+  // V441 (après MVP, lot E2) : opération affectée à un technicien.
+  | "assign_operation";
 
 /** Valeur d'un champ date-heure local (« 2026-12-10T08:30 ») pour un instant ISO ; vide si absent. */
 export function toLocalInput(iso: string | null | undefined): string {
@@ -39,7 +41,8 @@ export function toLocalInput(iso: string | null | undefined): string {
 }
 export type MaintenanceReadAction = "read_setup" | "read_notifications" | "read_orders" | "read_order" | "read_equipment"
   | "read_engineering" | "read_preventive" | "read_simulation" | "read_planning" | "read_costs" | "read_reliability" | "read_kpis"
-  | "read_equipment_detail" | "read_measurements" | "read_baseline" | "read_trends";
+  | "read_equipment_detail" | "read_measurements" | "read_baseline" | "read_trends"
+  | "read_technicians" | "read_my_work" | "read_technician_hours";
 
 export interface MaintenanceLocation { id: string; code: string; name: string; parent_id: string | null; active: boolean; version: number;
   /** V341 : structure de codification (null = poste antérieur, code libre). */
@@ -65,6 +68,8 @@ export interface MaintenanceSetup {
     // V400 / V401 (audit) : tolérance de sortie, calcul automatique, rétention, disponibilité, section avant sortie.
     over_issue_tolerance_pct?: number | null; auto_scheduling?: boolean; request_retention_days?: number;
     availability_includes_failure_free?: boolean; analytics_required_before_issue?: boolean;
+    /** V441 : sur une opération affectée, seul le temps de l'affecté se saisit. */
+    assignee_only_confirms?: boolean;
   };
   permissions: Record<string, boolean>;
   locations: MaintenanceLocation[]; references: MaintenanceReference[]; equipment: MaintenanceEquipment[];
@@ -93,6 +98,8 @@ export interface MaintenanceOperation {
   added_after_release?: boolean;
   // V266 : opérations venues d'une gamme (instructions, poste de travail, contrôles de fin d'intervention).
   instructions?: string | null; work_center_id?: string | null; work_center_code?: string | null; checks?: MaintenanceOrderCheck[];
+  /** V441 : technicien affecté (utilisateur de la société), null = non affectée. */
+  assigned_to?: string | null; assigned_at?: string | null; assigned_by?: string | null;
 }
 export interface MaintenanceOrderCheck {
   id: string; seq: number; label: string; kind: "pass_fail" | "value"; unit: string | null;
@@ -107,6 +114,8 @@ export interface MaintenanceMaterial {
 export interface MaintenanceConfirmation {
   id: string; operation_id: string | null; work_date: string; hours: number; is_final: boolean; technician_name: string;
   notes: string | null; reversal_of: string | null; created_at: string;
+  /** V441 : personne qui a travaillé ; null pour un temps saisi avant E2 (nom libre seulement). */
+  technician_id?: string | null;
 }
 export interface MaintenanceEvent { seq: number; action: string; actor_name: string; occurred_at: string; data: Record<string, unknown> }
 export interface MaintenanceOrder extends Omit<MaintenanceOrderSummary, "planned_hours" | "actual_hours" | "parts_value"> {
@@ -548,6 +557,7 @@ const EVENT_LABEL: Record<string, string> = lazyValue(() => ({
   release: tr("maintenance:labels.event.release"),
   confirm: tr("maintenance:labels.event.confirm"),
   reverse_confirmation: tr("maintenance:labels.event.reverse_confirmation"),
+  assign_operation: tr("maintenance:labels.event.assign_operation"),
   issue_parts: tr("maintenance:labels.event.issue_parts"),
   return_parts: tr("maintenance:labels.event.return_parts"),
   close_technical: tr("maintenance:labels.event.close_technical"),

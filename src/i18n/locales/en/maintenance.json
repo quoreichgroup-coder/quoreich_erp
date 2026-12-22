@@ -846,7 +846,8 @@
       "decommission": "Decommissioned",
       "save_bom": "Bill of materials changed",
       "time_model": "Operating time changed",
-      "import": "Imported"
+      "import": "Imported",
+      "assign_operation": "Operation assigned"
     }
   },
   "lib": {
@@ -1292,5 +1293,41 @@
     "failures": "Failures",
     "percent": "%",
     "hours": "h"
+  },
+  "technicians": {
+    "tab": "My work",
+    "title": "My work",
+    "subtitle": "Operations assigned to you, on released or started orders.",
+    "empty": "No work is assigned to you yet. The planner assigns operations from the order.",
+    "no_date": "No planned date",
+    "planned": "Planned",
+    "mine": "My time",
+    "remaining": "Remaining",
+    "shutdown": "Shutdown required",
+    "enter_time": "Enter my time",
+    "open_order": "Open the order",
+    "time_title": "Enter my time: {{number}}, operation {{seq}}",
+    "assign": "Assign",
+    "assign_title": "Assign operation {{seq}}",
+    "assignee": "Technician",
+    "nobody": "Nobody (unassigned)",
+    "assigned_to": "Assigned to {{name}}",
+    "assigned_unknown": "Assigned to a user who can no longer execute",
+    "unassigned": "Unassigned",
+    "assigned_done": "Assignment saved",
+    "worker": "Person who did the work",
+    "worker_me": "Me",
+    "worker_assignee_only": "Company setting: only the assigned person's time can be entered on this operation.",
+    "display_name": "Display name (optional)",
+    "setting_assignee_only": "On an assigned operation, only the assigned person's time can be entered",
+    "setting_assignee_only_hint": "Off: anyone who executes can enter their own time or a colleague's. On: time goes to the assigned person, and entering it for them needs the planning right.",
+    "hours_title": "Hours per technician",
+    "hours_subtitle": "Time entered in the month of the work, reversals deducted.",
+    "hours_total": "Total",
+    "hours_person": "Technician",
+    "unattributed": "not linked",
+    "unattributed_note": "\"not linked\": time entered before per-technician tracking, under its free-text name.",
+    "hours_empty": "No time entered in the period.",
+    "hours_export": "Hours per technician"
   }
 }

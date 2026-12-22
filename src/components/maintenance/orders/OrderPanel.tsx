@@ -23,6 +23,8 @@ import {
 import { cn } from "@/lib/utils";
 import { tr } from "@/i18n";
 import { useRun } from "@/components/maintenance/common/lists";
+import { AssignDialog, useTechnicians } from "@/components/maintenance/MaintenanceTechnicians";
+import { technicianName, type MaintenanceTechnician } from "@/lib/maintenance-technicians";
 import {
   PrepareDialog, PartsDialog, ConfirmDialog, ReverseDialog, CloseDialog, ReasonDialog, AddLinesDialog,
 } from "@/components/maintenance/orders/OrderDialogs";
@@ -32,6 +34,10 @@ export function OrderPanel({ tenantId, setup, id, onClose }: { tenantId: string;
   const order = useMaintenanceOrder(tenantId, id);
   const { run, busy } = useRun(tenantId);
   const [dialog, setDialog] = useState<OrderCommand | null>(null);
+  // Lot E2 : opération à affecter (droit de planifier), et liste des techniciens pour lire les noms.
+  const [assigning, setAssigning] = useState<{ id: string; seq: number; current: string | null } | null>(null);
+  const perms = setup.permissions;
+  const people = useTechnicians(tenantId, ["plan", "execute", "reports"].some((c) => perms[`maintenance.${c}`] === true));
   // L'ordre ouvert prend le focus : au téléphone il remplace la liste, au clavier et au lecteur d'écran il est annoncé.
   const title = useRef<HTMLHeadingElement>(null);
   const shown = order.data?.id;
@@ -110,7 +116,9 @@ export function OrderPanel({ tenantId, setup, id, onClose }: { tenantId: string;
       {o.status === "technically_closed" && <p className="text-sm">{tr("maintenance:transactions.cloture")} {o.closing_notes} ·
         {o.equipment_condition ? ` ${CONDITION_LABEL[o.equipment_condition]}` : ""}</p>}
       {o.status === "cancelled" && <p className="text-sm">{tr("maintenance:transactions.annule")} {o.cancel_reason}</p>}
-      <OrderLines o={o} />
+      <OrderLines o={o} people={people.data?.technicians}
+        onAssign={perms["maintenance.plan"] === true && ["draft", "released", "in_progress"].includes(o.status)
+          ? (op) => setAssigning({ id: op.id, seq: op.seq, current: op.assigned_to ?? null }) : undefined} />
       <Attachments docType="eam_work_order" docId={o.id} />
       <Section title={tr("maintenance:transactions.historique")}>
         <ul className="space-y-0.5 text-sm">{o.events.map((e) => <li key={e.seq}>{formatMoment(e.occurred_at)} · {personName(e.actor_name)} · {eventLabel(e.action)}</li>)}</ul>
@@ -128,7 +136,12 @@ export function OrderPanel({ tenantId, setup, id, onClose }: { tenantId: string;
     {(dialog === "issue" || dialog === "return") && <PartsDialog order={o} mode={dialog} busy={busy} onClose={close}
       onSubmit={(data) => submit(dialog === "issue" ? "issue_parts" : "return_parts", data,
         dialog === "issue" ? tr("maintenance:messages.pieces_sorties_du_stock") : tr("maintenance:messages.pieces_retournees_au_stock"))} />}
-    {dialog === "confirm" && <ConfirmDialog order={o} busy={busy} onClose={close}
+    {assigning && <AssignDialog tenantId={tenantId} seq={assigning.seq} current={assigning.current} busy={busy} onClose={() => setAssigning(null)}
+      onSubmit={async (userId) => {
+        if (await run("assign_operation", { ...base, operation_id: assigning.id, user_id: userId }, tr("maintenance:technicians.assigned_done"))) setAssigning(null);
+      }} />}
+    {dialog === "confirm" && <ConfirmDialog order={o} busy={busy} onClose={close} me={user?.id} people={people.data?.technicians}
+      assigneeOnly={setup.settings.assignee_only_confirms === true}
       onSubmit={(data) => submit("confirm", data, tr("maintenance:messages.temps_enregistre"))} />}
     {dialog === "reverse" && <ReverseDialog order={o} busy={busy} onClose={close}
       onSubmit={(data) => submit("reverse_confirmation", data, tr("maintenance:messages.temps_contre_passe"))} />}
@@ -144,7 +157,9 @@ export function OrderPanel({ tenantId, setup, id, onClose }: { tenantId: string;
 }
 
 /** Lignes de l'ordre : prévu, réel et reste côte à côte, total en dernière ligne. */
-function OrderLines({ o }: { o: MaintenanceOrder }) {
+function OrderLines({ o, people, onAssign }: {
+  o: MaintenanceOrder; people?: MaintenanceTechnician[]; onAssign?: (op: MaintenanceOrder["operations"][number]) => void;
+}) {
   const sum = (values: (number | string)[]) => values.reduce<number>((total, v) => total + Number(v), 0);
   const left = (planned: number, actual: number) => Math.max(0, Number(planned) - Number(actual));
   const hours = plannedBreakdown(o.operations);
@@ -161,6 +176,12 @@ function OrderLines({ o }: { o: MaintenanceOrder }) {
           {o.status === "in_progress" && operationIsFinal(op.id, o.confirmations) && <span className="ml-2 text-xs font-medium text-success">{tr("maintenance:ui.operation_done")}</span>}
           {op.instructions && <p className="whitespace-pre-line text-xs font-normal text-muted-foreground">{op.instructions}</p>}
           {op.work_center_code && <div className="text-xs font-normal text-muted-foreground">{tr("maintenance:ui.center")} {op.work_center_code}</div>}
+          <div className="flex flex-wrap items-center gap-2 text-xs font-normal text-muted-foreground" data-testid="eam-operation-assignee">
+            {op.assigned_to ? (technicianName(people, op.assigned_to) ? tr("maintenance:technicians.assigned_to", { name: technicianName(people, op.assigned_to) })
+              : people ? tr("maintenance:technicians.assigned_unknown") : null) : tr("maintenance:technicians.unassigned")}
+            {onAssign && <Button variant="link" size="sm" className="h-auto p-0 text-xs max-md:min-h-11" onClick={() => onAssign(op)}
+              aria-label={`${tr("maintenance:technicians.assign")} ${op.seq}. ${op.description}`}>{tr("maintenance:technicians.assign")}</Button>}
+          </div>
           {(op.checks ?? []).length > 0 && <ul className="mt-1 text-xs font-normal" data-testid="eam-order-checks">{op.checks!.map((k) => <li key={k.id}>
             {k.label} : {k.result === "pass" ? tr("maintenance:tpl.pass_lower") : k.result === "fail" ? tr("maintenance:tpl.fail_notes", { notes: k.notes ?? "" }) : tr("maintenance:transactions.a_saisir")}
             {k.measured_value != null && ` — ${k.measured_value}${k.unit ? ` ${k.unit}` : ""}`}</li>)}</ul>}
