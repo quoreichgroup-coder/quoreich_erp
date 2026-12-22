@@ -76,6 +76,12 @@ Les droits se donnent dans **Paramètres → Rôles et autorisations**. Colonne 
 
 Suivez cet ordre.
 
+**Où en êtes-vous ?** *Paramètres → Mise en route* lit ce qui est déjà en place et le montre point par point :
+référentiel appliqué, comptes de comptabilisation (le module de chaque rôle sans compte est nommé), exercice ouvert à
+la date du jour, journaux actifs. Chaque point passe au vert dès que l'écran concerné est complété ; il n'y a rien à
+cocher à la main. Le passage au grand livre et la reprise des soldes restent des choix : ils sont signalés « À vérifier ».
+Chaque ligne a un lien « Ouvrir » vers son écran.
+
 0. **Créer la société et activer les modules** — l'assistant de création (nom, raison sociale, adresse, langue, formats,
    fuseau horaire) se termine par « Terminer la configuration ». Une société neuve n'a aucun module actif : l'administrateur
    active *Grand livre* dans *Administration → Modules* (`/admin/modules`). Activez aussi *Trésorerie* et *Gestion des
@@ -274,6 +280,11 @@ Limites :
 - **Simulateur d'écriture**.
 
 ---
+
+**Mesure de la saisie** (*Rapports → Mesure de la saisie*) : nombre d'écritures comptabilisées par origine (générées par
+un module, abonnements, importées, saisies à la main, contre-passations, reprises de soldes), par journal et par mois,
+avec la part saisie à la main. Brouillons, écritures en attente et clôture de l'exercice sont exclus. C'est la mesure de
+départ ; aucune cible n'est fixée tant que vous ne l'avez pas décidée.
 
 ## 10. Clôturer l'exercice
 
