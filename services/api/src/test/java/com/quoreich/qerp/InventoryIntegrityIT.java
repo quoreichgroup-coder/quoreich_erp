@@ -336,6 +336,23 @@ class InventoryIntegrityIT {
         + "' AND movement_type='delivery'" )).isEqualTo(warehouse + "/100");
   }
 
+  /** Audit 58, constat 7 : le retour client remet le stock dans le dépôt de la sortie d'origine. */
+  @Test
+  void customerReturnGoesBackToTheDeliveryDepot() throws Exception {
+    String item = item(), warehouse = warehouse("standard"), line = salesLine(item, 3);
+    adjustment(item, warehouse, 5, 100, "2020-01-01");
+    String order = text("SELECT so_id FROM so_lines WHERE id='" + line + "'");
+    String delivery = asUser("SELECT post_delivery('" + order + "',jsonb_build_array(jsonb_build_object('so_line_id','"
+        + line + "','quantity',3,'warehouse_id','" + warehouse + "')))::text");
+    owner("DELETE FROM ar_invoices WHERE dn_id='" + delivery + "' AND status='draft'");
+    String ret = asUser("SELECT create_customer_return('" + delivery + "','Refus client',CURRENT_DATE,"
+        + "(SELECT jsonb_agg(jsonb_build_object('dn_line_id',id,'quantity',1)) FROM dn_lines WHERE dn_id='" + delivery + "'),false)::text");
+    assertThat(text("SELECT trim_scale(quantity_on_hand) FROM items WHERE id='" + item + "'")).as("stock global 5 − 3 + 1").isEqualTo("3");
+    assertThat(text("SELECT coalesce(warehouse_id::text,'aucun') FROM stock_movements WHERE reference_id='" + ret
+        + "' AND movement_type='customer_return'")).as("dépôt du mouvement de retour").isEqualTo(warehouse);
+    assertThat(quantity(item, warehouse)).as("stock du dépôt 5 − 3 + 1").isEqualTo("3");
+  }
+
   @Test
   void deliveryResolvesTheOnlyAvailableDepotWithoutTreatingItAsUnallocated() throws Exception {
     String item = item(), warehouse = warehouse("standard"), line = salesLine(item, 3);

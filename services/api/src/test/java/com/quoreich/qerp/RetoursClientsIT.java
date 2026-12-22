@@ -111,6 +111,37 @@ class RetoursClientsIT {
         .isEqualTo("5.0000 60000.00");
   }
 
+  @Test
+  @DisplayName("audit 58, constat 6 : un retour antérieur à la facture ne donne pas un second crédit après l'émission")
+  void retourAvantFacturePasDeSecondCredit() throws SQLException {
+    String dn = livraison();
+    asUser("DELETE FROM ar_invoices WHERE dn_id = '" + dn + "' AND status = 'draft' RETURNING id::text");
+    String ret = asUser("SELECT create_customer_return('" + dn + "', 'Refusé à la livraison', CURRENT_DATE, " + lignes(dn, 3) + ", true)::text");
+    asUser("SELECT invoice_from_delivery('" + dn + "')::text");
+    assertThat(texte("SELECT l.quantity::text FROM ar_invoices i JOIN ar_invoice_lines l ON l.invoice_id = i.id WHERE i.dn_id = '" + dn + "'"))
+        .as("facturé : 6 livrés − 3 retournés")
+        .isEqualTo("3.0000");
+    asUser("UPDATE ar_invoices SET status = 'sent' WHERE dn_id = '" + dn + "' RETURNING id::text");
+
+    assertThatThrownBy(() -> asUser("SELECT credit_customer_return('" + ret + "')::text"))
+        .as("la facture exclut déjà le retourné : aucun avoir à émettre")
+        .isInstanceOf(SQLException.class);
+    assertThat(texte("SELECT count(*)::text FROM ar_credit_notes c JOIN ar_invoices i ON i.id = c.invoice_id WHERE i.dn_id = '" + dn + "'"))
+        .isEqualTo("0");
+  }
+
+  @Test
+  @DisplayName("audit 58, constat 8 : une livraison entièrement retournée ne se facture pas")
+  void livraisonEntierementRetourneeNonFacturable() throws SQLException {
+    String dn = livraison();
+    asUser("DELETE FROM ar_invoices WHERE dn_id = '" + dn + "' AND status = 'draft' RETURNING id::text");
+    asUser("SELECT create_customer_return('" + dn + "', 'Tout refusé', CURRENT_DATE, " + lignes(dn, 6) + ", false)::text");
+    assertThatThrownBy(() -> asUser("SELECT invoice_from_delivery('" + dn + "')::text"))
+        .as("rien à facturer")
+        .isInstanceOf(SQLException.class);
+    assertThat(texte("SELECT count(*)::text FROM ar_invoices WHERE dn_id = '" + dn + "'")).isEqualTo("0");
+  }
+
   // ─── Outils ───
 
   private static String asUser(String sql) throws SQLException {

@@ -25,9 +25,9 @@ en lecture seule. Un constat « Lu » reste à prouver par un test d'intégratio
 | 3 | Livraisons livrées, non facturées | Aucune vue, fonction ni écran (les Achats ont « Reçu non facturé », V415). Production : ROXGOLD a une livraison du 14/11/2026 dont la facture est restée en brouillon (2 450 000 HT, 2 891 000 TTC) : coût sorti en novembre, aucun produit au grand livre ; 5 cas dans la société de test | À corriger : contrôle manquant |
 | 4 | Clôture sans contrôle des ventes | `gl_subledger_reconciliation`, `gl_control_findings` et `gl_close_checklist` (V364) n'ont aucune étape Ventes : une période se clôture avec des livraisons non facturées | À corriger |
 | 5 | Facture brouillon d'une livraison après clôture de la période | Lu : le brouillon prend la date de la livraison (V126) et aucun écran ne la change ; si la période Clients de la livraison est close, l'émission est refusée (V33) sans issue autre que rouvrir la période | À corriger (décision D1) |
-| 6 | Avoir d'un retour antérieur à la facture | Lu : retour de 3 sur 10 avant facturation, facture de 7 (nette du retour, V126), puis « Émettre l'avoir » reste proposé ; `credit_customer_return` ne vérifie que « facture non brouillon » (V50) : le client serait crédité de 3 une seconde fois | À prouver par test, puis corriger |
-| 7 | Retour client sans dépôt | Lu : le mouvement `customer_return` est inséré sans `warehouse_id` (V50) : le stock global remonte, pas celui du dépôt d'origine. Production : aucun mouvement de retour rattaché à un retour (les 44 retours de test portent sur d'autres cas) : pas de donnée touchée | À prouver par test, puis corriger |
-| 8 | Livraison entièrement retournée encore facturable | Lu : le contrôle porte sur la quantité livrée, pas sur le net des retours (V42) : brouillon vide | Mineur, à corriger |
+| 6 | Avoir d'un retour antérieur à la facture | Lu : retour de 3 sur 10 avant facturation, facture de 7 (nette du retour, V126), puis « Émettre l'avoir » reste proposé ; `credit_customer_return` ne vérifie que « facture non brouillon » (V50) : le client serait crédité de 3 une seconde fois | **Prouvé** (`RetoursClientsIT.retourAvantFacturePasDeSecondCredit` échoue : l'avoir est émis) |
+| 7 | Retour client sans dépôt | Lu : le mouvement `customer_return` est inséré sans `warehouse_id` (V50) : le stock global remonte, pas celui du dépôt d'origine. Production : aucun mouvement de retour rattaché à un retour (les 44 retours de test portent sur d'autres cas) : pas de donnée touchée | **Prouvé** (`InventoryIntegrityIT.customerReturnGoesBackToTheDeliveryDepot` échoue : mouvement sans dépôt) |
+| 8 | Livraison entièrement retournée encore facturable | Lu : le contrôle porte sur la quantité livrée, pas sur le net des retours (V42) : brouillon vide | **Prouvé** (`RetoursClientsIT.livraisonEntierementRetourneeNonFacturable` échoue : la facturation n'est pas refusée) |
 | 9 | Date de la livraison | Lu : `post_delivery` date le mouvement du jour de la validation, sans paramètre : une livraison du 31/12 validée le 2/1 passe le coût en janvier | Décision D2 |
 | 10 | Pas d'annulation de livraison | Lu : seul le retour client corrige ; il ne rend pas la quantité à la commande (`so_lines.quantity_delivered`) | Noté, hors de ce couple (décision D3) |
 | 11 | Rapports des ventes : « CA facturé » | Lu (`use-sales-data.ts`) : toutes les factures, brouillons et annulées compris, en TTC, sans les avoirs. Production : le brouillon ROXGOLD de 2 891 000 y compte comme chiffre d'affaires alors que le grand livre n'a rien | À corriger |
@@ -63,3 +63,12 @@ en lecture seule. Un constat « Lu » reste à prouver par un test d'intégratio
 4. Traduction des cinq écrans Ventes (fr / en), comme pour les Stocks.
 5. Parcours sur site 142 : livraison → écriture → état, refus de contre-passation, livré non facturé.
 6. Aucun déploiement en production sans accord nommé (V451 attend déjà).
+
+## 4. Preuves (22/12/2026)
+
+Trois tests écrits avant toute correction, chacun affirmant le comportement correct :
+
+- `RetoursClientsIT` : 4 tests, 2 échecs attendus (constats 6 et 8) ; les 2 tests existants passent.
+- `InventoryIntegrityIT` : 25 tests, 1 échec attendu (constat 7) ; les 24 tests existants passent.
+
+Les trois défauts sont donc réels. Ces tests restent rouges jusqu'à V452 ; ils ne sont pas poussés avant la correction.
