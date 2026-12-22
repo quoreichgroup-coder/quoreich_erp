@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { readFileSync } from "node:fs";
 import { identifiants, RUN, surveiller, verifierSocieteE2E } from "./outils";
 import { chercherEquipement, actionOrdre } from "./maintenance-outils";
 
@@ -167,6 +168,17 @@ test("maintenance corrective : anomalie, ordre, pièces, temps, clôture techniq
     await expect(d).toBeHidden();
     // Le statut de l’ordre ouvert, pas l’option du même nom dans le filtre par statut.
     await expect(page.locator("p").getByText("Clôturé techniquement", { exact: true })).toBeVisible();
+
+    // REM-T25 / R13 : le bon d'intervention s'ouvre réellement en PDF et en Excel (signatures de fichier).
+    obs.etape("bon d'intervention PDF et Excel");
+    const impression = page.getByTestId("eam-order-print");
+    for (const [menu, signature] of [["btn-document-pdf-download", "%PDF"], ["btn-document-xlsx", "PK"]] as const) {
+      await impression.getByRole("button", { name: /Exporter/ }).click();
+      const [fichier] = await Promise.all([page.waitForEvent("download"), page.getByTestId(menu).click()]);
+      const contenu = readFileSync((await fichier.path())!);
+      expect(contenu.subarray(0, signature.length).toString("latin1")).toBe(signature);
+      expect(contenu.length).toBeGreaterThan(1000);
+    }
   } finally {
     await separationDesTaches(page, true);
   }

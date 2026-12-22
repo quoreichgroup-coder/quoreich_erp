@@ -163,3 +163,17 @@ Tab **Planning**:
 | Technical completion refused | At least one operation without a final confirmation, or checks missing. The message names the remaining operations. | Finish every operation and enter the checks. |
 
 Refusals from the database are not translated yet: they appear in French in both languages.
+
+## 8. A 15-minute walkthrough
+
+Run it in a test company with made-up data, never in a real one. You need two accounts: a planner and a second person to release orders. The times are a target for ease of use, not a pass mark.
+
+1. **2 min.** Maintenance → Master data → Equipment. Search « broyeur » and open its record. Location, parent equipment, notifications and orders show.
+2. **2 min.** Functional locations: open the site branch. The site / plant / grinding tree and its equipment are readable.
+3. **2 min.** Transactions → Notifications: qualify one, then create its order. The order opens from the notification.
+4. **3 min.** On the order, add at least two operations with work center and hours. The author tries to release and is refused with the reason. The second person releases.
+5. **3 min.** Confirm the first operation as final, then try the technical close. It is refused because the second operation is not confirmed.
+6. **2 min.** Confirm the second operation, then close technically. The order is « Technically closed »; the financial close stays separate.
+7. **1 min.** Narrow the window to phone width. The main action stays visible at the bottom, nothing is cut and there is no sideways scrolling.
+
+Write down blocking points, unclear words, useless clicks and missing fields. The French acceptance sheet (`maintenance-reception-metier.md`) has the table to fill in.

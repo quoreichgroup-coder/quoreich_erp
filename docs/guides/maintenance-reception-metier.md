@@ -45,6 +45,22 @@ Fiche de validation à dérouler par le propriétaire, dans la société de son 
 | 19 | Langue anglaise (Paramètres → Langues) sur les six écrans | Écrans en anglais ; refus de la base en français | À renseigner |
 | 20 | Téléphone (390 px) : notification, exécution, pièce jointe | Aucun défilement horizontal ; dialogues dans l'écran | À renseigner |
 
+## Scénario de 15 minutes
+
+À jouer dans une société de recette, avec des données fictives (jamais dans une société réelle). Deux comptes sont nécessaires : un préparateur et une deuxième personne pour la libération. Le chronomètre est un objectif de facilité, pas un critère de réussite. Noter chaque blocage, terme mal compris, clic inutile ou champ manquant.
+
+| Temps | Action | Attendu | Observation |
+|---:|---|---|---|
+| 2 min | Maintenance → Données de base → Équipements ; chercher « broyeur » ; ouvrir la fiche | Emplacement, équipement parent, avis et ordres visibles | À renseigner |
+| 2 min | Emplacements → ouvrir la branche du site | Hiérarchie site / usine / broyage lisible, équipements rattachés | À renseigner |
+| 2 min | Transactions → Avis : qualifier un avis, puis créer l'ordre | L'ordre s'ouvre depuis l'avis ; l'avis passe à « Ordre créé » | À renseigner |
+| 3 min | Ordre : créer au moins deux opérations avec poste et heures ; l'auteur tente de libérer, puis la deuxième personne libère | Refus pour l'auteur avec la raison ; libération par la deuxième personne | À renseigner |
+| 3 min | Confirmer la première opération (finale), puis tenter la clôture technique | Refus : la deuxième opération n'est pas confirmée ; prévu, réel et reste corrects | À renseigner |
+| 2 min | Confirmer la deuxième opération, puis clôture technique | Ordre « Clôturé techniquement » ; la clôture financière reste distincte | À renseigner |
+| 1 min | Réduire la fenêtre à la largeur d'un téléphone | Action principale visible en bas, rien de coupé, pas de défilement horizontal | À renseigner |
+
+Durée réelle : À renseigner. Blocages : À renseigner.
+
 ## Hors périmètre de cette réception
 
 - Conflits avec la Production (module confié à Codex, MRP hors MVP).
