@@ -1,3 +1,4 @@
+import { GridNoMatch, GridStatus, useGrid } from "@/components/maintenance/common/grid";
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -22,6 +23,16 @@ export function WorkCentersTab({ tenantId, setup }: { tenantId: string; setup: M
   const canEdit = setup.permissions["maintenance.engineering"] === true || setup.permissions["maintenance.master_data"] === true;
   const centers = data.data?.work_centers ?? [];
   const { calendars } = useMaintenanceCalendars(tenantId);
+  const grid = useGrid<MaintenanceWorkCenter>("work-centers", [
+    { key: "code", label: tr("maintenance:master_data.code"), kind: "primary", text: (c) => c.code, cellClassName: "font-mono text-xs", cell: (c) => <>{c.code}</> },
+    { key: "name", label: tr("maintenance:master_data.nom"), text: (c) => c.name, cell: (c) => <>{c.name}</> },
+    { key: "hours", label: tr("maintenance:master_data.heures_par_jour"), text: (c) => formatHours(c.hours_per_day), sort: (c) => c.hours_per_day, headClassName: "md:text-right", cellClassName: "md:text-right", cell: (c) => <>{formatHours(c.hours_per_day)}</> },
+    { key: "headcount", label: tr("maintenance:master_data.effectif"), text: (c) => String(c.headcount), sort: (c) => c.headcount, headClassName: "md:text-right", cellClassName: "md:text-right", cell: (c) => <>{c.headcount}</> },
+    { key: "rate", label: tr("maintenance:master_data.taux_horaire"), text: (c) => c.hourly_rate === null ? "" : formatMoney(c.hourly_rate), sort: (c) => c.hourly_rate, headClassName: "md:text-right", cellClassName: "md:text-right", cell: (c) => <>{c.hourly_rate === null ? "—" : formatMoney(c.hourly_rate)}</> },
+    { key: "calendar", label: tr("maintenance:master_data.calendrier"), filter: "values", text: (c) => calendars.find((x) => x.id === c.calendar_id)?.code ?? tr("maintenance:master_data.lunven"), cell: (c) => <>{calendars.find((x) => x.id === c.calendar_id)?.code ?? <span className="text-muted-foreground">{tr("maintenance:master_data.lunven")}</span>}</> },
+    { key: "state", label: tr("maintenance:master_data.etat"), filter: "values", text: (c) => c.active ? tr("maintenance:master_data.actif") : tr("maintenance:master_data.inactif"), cell: (c) => <><Badge variant="outline">{c.active ? tr("maintenance:master_data.actif") : tr("maintenance:master_data.inactif")}</Badge></> },
+    { key: "actions", label: tr("maintenance:master_data.actions"), kind: "actions", pin: "end", headClassName: "md:text-right", cellClassName: "md:text-right", cell: (c) => <><Button size="sm" variant="outline" disabled={!canEdit} onClick={() => setEditing(c)}>{tr("maintenance:master_data.modifier")}</Button></> },
+  ], centers);
   return <Card>
     <CardHeader className="flex flex-row items-center justify-between">
       <CardTitle>{tr("maintenance:master_data.postes_de_travail")}</CardTitle>
@@ -29,20 +40,13 @@ export function WorkCentersTab({ tenantId, setup }: { tenantId: string; setup: M
     </CardHeader>
     <CardContent className="overflow-x-auto">
       {data.error && <p role="alert" className="text-sm text-destructive">{data.error.message}</p>}
-      <Table aria-label={tr("maintenance:master_data.postes_de_travail")} mobileColumns={[{ label: tr("maintenance:master_data.code"), kind: "primary" }, { label: tr("maintenance:master_data.nom") }, { label: tr("maintenance:master_data.heures_par_jour") }, { label: tr("maintenance:master_data.effectif") }, { label: tr("maintenance:master_data.taux_horaire") }, { label: tr("maintenance:master_data.calendrier") }, { label: tr("maintenance:master_data.etat") }, { label: tr("maintenance:master_data.actions"), kind: "actions" }]}>
-        <TableHeader><TableRow><TableHead>{tr("maintenance:master_data.code")}</TableHead><TableHead>{tr("maintenance:master_data.nom")}</TableHead><TableHead className="md:text-right">{tr("maintenance:master_data.heures_par_jour")}</TableHead>
-          <TableHead className="md:text-right">{tr("maintenance:master_data.effectif")}</TableHead><TableHead className="md:text-right">{tr("maintenance:master_data.taux_horaire")}</TableHead><TableHead>{tr("maintenance:master_data.calendrier")}</TableHead><TableHead>{tr("maintenance:master_data.etat")}</TableHead>
-          <TableHead className="md:text-right">{tr("maintenance:master_data.actions")}</TableHead></TableRow></TableHeader>
+      <GridStatus grid={grid} />
+      <Table aria-label={tr("maintenance:master_data.postes_de_travail")} mobileColumns={grid.mobileColumns}>
+        <TableHeader><TableRow>{grid.heads()}</TableRow></TableHeader>
         <TableBody>
-          {centers.map((c) => <TableRow key={c.id}>
-            <TableCell className="font-mono text-xs">{c.code}</TableCell><TableCell>{c.name}</TableCell>
-            <TableCell className="md:text-right">{formatHours(c.hours_per_day)}</TableCell><TableCell className="md:text-right">{c.headcount}</TableCell>
-            <TableCell className="md:text-right">{c.hourly_rate === null ? "—" : formatMoney(c.hourly_rate)}</TableCell>
-            <TableCell>{calendars.find((x) => x.id === c.calendar_id)?.code ?? <span className="text-muted-foreground">{tr("maintenance:master_data.lunven")}</span>}</TableCell>
-            <TableCell><Badge variant="outline">{c.active ? tr("maintenance:master_data.actif") : tr("maintenance:master_data.inactif")}</Badge></TableCell>
-            <TableCell className="md:text-right"><Button size="sm" variant="outline" disabled={!canEdit} onClick={() => setEditing(c)}>{tr("maintenance:master_data.modifier")}</Button></TableCell>
-          </TableRow>)}
-          {data.data && centers.length === 0 && <TableRow><TableCell colSpan={8} className="text-center text-muted-foreground">{tr("maintenance:master_data.aucun_poste_de_travail")}</TableCell></TableRow>}
+          {grid.rows.map((c) => <TableRow key={c.id}>{grid.cells(c)}</TableRow>)}
+          <GridNoMatch grid={grid} />
+          {data.data && centers.length === 0 && <TableRow><TableCell colSpan={grid.span} className="text-center text-muted-foreground">{tr("maintenance:master_data.aucun_poste_de_travail")}</TableCell></TableRow>}
         </TableBody>
       </Table>
     </CardContent>

@@ -1,6 +1,7 @@
+import { GridNoMatch, GridStatus, useGrid } from "@/components/maintenance/common/grid";
 import { useMemo, useState } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
-import { locationTree } from "@/lib/maintenance-views";
+import { locationTree, type LocationNode } from "@/lib/maintenance-views";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -28,6 +29,21 @@ export function LocationsTab({ tenantId, setup }: { tenantId: string; setup: Mai
   const { save, busy } = useSave(tenantId);
   const canEdit = setup.permissions["maintenance.master_data"] === true;
   const structures = useCodeStructures();
+  const grid = useGrid<LocationNode>("locations", [
+    { key: "code", label: tr("maintenance:master_data.code"), kind: "primary", pin: "start", cellClassName: "font-mono text-xs", cell: ({ location: l, depth, hasChildren }) => <><span className="flex items-center gap-1" style={{ paddingLeft: `${Math.min(depth, 6) * 1.25}rem` }}>
+              {hasChildren && !search.trim()
+                ? <Button size="icon" variant="ghost" className="h-7 w-7 shrink-0 max-md:h-11 max-md:w-11" aria-expanded={!collapsed.has(l.id)}
+                  aria-label={tr(collapsed.has(l.id) ? "maintenance:tpl.unfold" : "maintenance:tpl.fold", { code: l.code })} onClick={() => toggle(l.id)}>
+                  {collapsed.has(l.id) ? <ChevronRight className="h-4 w-4" aria-hidden /> : <ChevronDown className="h-4 w-4" aria-hidden />}</Button>
+                : <span aria-hidden className="w-7 shrink-0 max-md:w-0" />}
+              {l.code}</span></> },
+    { key: "name", label: tr("maintenance:master_data.nom"), cell: ({ location: l, depth, hasChildren }) => <>{l.name}</> },
+    { key: "parent", label: tr("maintenance:master_data.parent"), cell: ({ location: l, depth, hasChildren }) => <>{setup.locations.find((p) => p.id === l.parent_id)?.code ?? "—"}</> },
+    { key: "structure", label: tr("maintenance:master_data.structure"), render: ({ location: l, depth, hasChildren }) => <TableCell className="text-xs" data-testid="location-structure">{structures.data?.find((x) => x.id === l.structure_id)?.code
+              ?? ((structures.data?.length ?? 0) > 0 ? tr("maintenance:master_data.hors_structure") : "—")}</TableCell> },
+    { key: "state", label: tr("maintenance:master_data.etat"), cell: ({ location: l, depth, hasChildren }) => <><Badge variant="outline">{l.active ? tr("maintenance:master_data.actif") : tr("maintenance:master_data.inactif")}</Badge></> },
+    { key: "actions", label: tr("maintenance:master_data.actions"), kind: "actions", pin: "end", headClassName: "text-right", cellClassName: "text-right", cell: ({ location: l, depth, hasChildren }) => <><Button size="sm" variant="outline" disabled={!canEdit} onClick={() => setEditing(l)}>{tr("maintenance:master_data.modifier")}</Button></> },
+  ], nodes, { sortable: false });
   return <Card>
     <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
       <CardTitle>{tr("maintenance:master_data.emplacements_fonctionnels")}</CardTitle>
@@ -40,28 +56,14 @@ export function LocationsTab({ tenantId, setup }: { tenantId: string; setup: Mai
     <CardContent className="overflow-x-auto">
       <div className="mb-3 max-w-md space-y-1"><Label htmlFor="eam-location-search">{tr("maintenance:ui.search_location")}</Label>
         <Input id="eam-location-search" type="search" value={search} maxLength={100} onChange={(e) => setSearch(e.target.value)} /></div>
-      <Table aria-label={tr("maintenance:master_data.emplacements_fonctionnels")} mobileColumns={[
-        { label: tr("maintenance:master_data.code"), kind: "primary" }, { label: tr("maintenance:master_data.nom") }, { label: tr("maintenance:master_data.parent") },
-        { label: tr("maintenance:master_data.structure") }, { label: tr("maintenance:master_data.etat") }, { label: tr("maintenance:master_data.actions"), kind: "actions" }]}>
-        <TableHeader><TableRow><TableHead>{tr("maintenance:master_data.code")}</TableHead><TableHead>{tr("maintenance:master_data.nom")}</TableHead><TableHead>{tr("maintenance:master_data.parent")}</TableHead>
-          <TableHead>{tr("maintenance:master_data.structure")}</TableHead><TableHead>{tr("maintenance:master_data.etat")}</TableHead><TableHead className="text-right">{tr("maintenance:master_data.actions")}</TableHead></TableRow></TableHeader>
+      <GridStatus grid={grid} />
+      <Table aria-label={tr("maintenance:master_data.emplacements_fonctionnels")} mobileColumns={grid.mobileColumns}>
+        <TableHeader><TableRow>{grid.heads()}</TableRow></TableHeader>
         <TableBody>
-          {nodes.map(({ location: l, depth, hasChildren }) => <TableRow key={l.id}>
-            <TableCell className="font-mono text-xs"><span className="flex items-center gap-1" style={{ paddingLeft: `${Math.min(depth, 6) * 1.25}rem` }}>
-              {hasChildren && !search.trim()
-                ? <Button size="icon" variant="ghost" className="h-7 w-7 shrink-0 max-md:h-11 max-md:w-11" aria-expanded={!collapsed.has(l.id)}
-                  aria-label={tr(collapsed.has(l.id) ? "maintenance:tpl.unfold" : "maintenance:tpl.fold", { code: l.code })} onClick={() => toggle(l.id)}>
-                  {collapsed.has(l.id) ? <ChevronRight className="h-4 w-4" aria-hidden /> : <ChevronDown className="h-4 w-4" aria-hidden />}</Button>
-                : <span aria-hidden className="w-7 shrink-0 max-md:w-0" />}
-              {l.code}</span></TableCell><TableCell>{l.name}</TableCell>
-            <TableCell>{setup.locations.find((p) => p.id === l.parent_id)?.code ?? "—"}</TableCell>
-            <TableCell className="text-xs" data-testid="location-structure">{structures.data?.find((x) => x.id === l.structure_id)?.code
-              ?? ((structures.data?.length ?? 0) > 0 ? tr("maintenance:master_data.hors_structure") : "—")}</TableCell>
-            <TableCell><Badge variant="outline">{l.active ? tr("maintenance:master_data.actif") : tr("maintenance:master_data.inactif")}</Badge></TableCell>
-            <TableCell className="text-right"><Button size="sm" variant="outline" disabled={!canEdit} onClick={() => setEditing(l)}>{tr("maintenance:master_data.modifier")}</Button></TableCell>
-          </TableRow>)}
-          {setup.locations.length === 0 && <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground">{tr("maintenance:master_data.aucun_emplacement")}</TableCell></TableRow>}
-          {setup.locations.length > 0 && nodes.length === 0 && <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground">{tr("maintenance:ui.no_match")}</TableCell></TableRow>}
+          {grid.rows.map(({ location: l, depth, hasChildren }) => <TableRow key={l.id}>{grid.cells({ location: l, depth, hasChildren })}</TableRow>)}
+          <GridNoMatch grid={grid} />
+          {setup.locations.length === 0 && <TableRow><TableCell colSpan={grid.span} className="text-center text-muted-foreground">{tr("maintenance:master_data.aucun_emplacement")}</TableCell></TableRow>}
+          {setup.locations.length > 0 && nodes.length === 0 && <TableRow><TableCell colSpan={grid.span} className="text-center text-muted-foreground">{tr("maintenance:ui.no_match")}</TableCell></TableRow>}
         </TableBody>
       </Table>
     </CardContent>

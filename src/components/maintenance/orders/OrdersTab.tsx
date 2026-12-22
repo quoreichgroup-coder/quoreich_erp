@@ -10,6 +10,7 @@ import { BulkBar, BulkButton, SelectAllHead, SelectCell, useBulkRun, useSelectio
 import { ExportMenu } from "@/components/ExportMenu";
 import { PaginationBar } from "@/components/DataTableControls";
 import { useTableFeatures } from "@/hooks/use-table-features";
+import { GridNoMatch, GridStatus, useGrid } from "../common/grid";
 import { exportTable, type ExportFormat } from "@/lib/table-export";
 import { maintenanceAction, useMaintenanceOrderList, useMaintenanceRun } from "@/hooks/use-maintenance";
 import {
@@ -39,7 +40,6 @@ export function OrdersTab({ tenantId, setup, selected, onSelect }: {
   const [filter, filterState] = useListFilter();
   const list = useMaintenanceOrderList(tenantId, filter);
   const rows = list.data?.rows ?? [];
-  const table = useTableFeatures({ data: rows, pageSize: PAGE_SIZE });
   const sel = useSelection(rows, orderId);
   const { run: runWithReply, busy: creating } = useMaintenanceRun(tenantId);
   const [direct, setDirect] = useState(false);
@@ -62,6 +62,30 @@ export function OrdersTab({ tenantId, setup, selected, onSelect }: {
   }, [selected]);
   // Sur tablette ou à côté du détail, la liste n'a pas la place des chiffres : ils sont dans l'ordre ouvert.
   const figures = selected ? "text-right md:hidden" : "md:text-right md:max-xl:hidden";
+  const statuses = [{ value: "draft,released,in_progress", label: tr("maintenance:ui.open_group_orders") }, { value: "draft,released", label: tr("maintenance:ui.todo_orders") },
+    ...Object.entries(ORDER_STATUS_LABEL).map(([value, label]) => ({ value, label }))];
+  const grid = useGrid<MaintenanceOrderSummary>("orders", [
+    { key: "select", label: "", kind: "selection", pin: "start",
+      render: (o) => <SelectCell sel={sel} id={o.id} label={tr("maintenance:tpl.select_order", { number: o.number })} /> },
+    { key: "number", label: tr("maintenance:transactions.n"), kind: "primary", text: (o) => `${o.number} ${o.title ?? ""}`, sort: (o) => o.number,
+      cellClassName: "font-mono text-xs",
+      cell: (o) => <Link id={linkId(o.id)} to={{ search: `?tab=orders&order=${o.id}` }} onClick={(e) => e.stopPropagation()}
+        aria-current={o.id === selected ? "true" : undefined}
+        className="block rounded-sm underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-md:min-h-11">
+        {o.number}{" "}<span className="block font-sans text-muted-foreground">{o.title}</span></Link> },
+    { key: "equipment", label: tr("maintenance:transactions.equipement"), text: (o) => o.equipment_code, cell: (o) => o.equipment_code },
+    { key: "status", label: tr("maintenance:transactions.statut"), text: (o) => ORDER_STATUS_LABEL[o.status],
+      external: { value: filterState.status, set: filterState.setStatus, options: statuses },
+      cell: (o) => <MaintenanceStatus status={o.status} label={ORDER_STATUS_LABEL[o.status]} /> },
+    { key: "hours", label: tr("maintenance:transactions.heures"), headClassName: figures, cellClassName: figures,
+      text: (o) => formatHours(o.actual_hours), sort: (o) => o.actual_hours, cell: (o) => formatHours(o.actual_hours) },
+    { key: "parts", label: tr("maintenance:transactions.pieces"), headClassName: figures, cellClassName: figures,
+      text: (o) => formatMoney(o.parts_value), sort: (o) => o.parts_value, cell: (o) => formatMoney(o.parts_value) },
+  ], rows);
+  const table = useTableFeatures({ data: grid.rows, pageSize: PAGE_SIZE });
+  // Une ligne masquée par un filtre de colonne ne doit pas rester dans une action groupée.
+  const clearSelection = sel.clear;
+  useEffect(() => { clearSelection(); }, [grid.filterKey, clearSelection]);
   return <div className={selected ? "grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]" : undefined}>
     {/* Sous 1280 px, l'ordre ouvert remplace la liste : « Fermer » ou Retour y ramène, filtres et page conservés. */}
     <Card className={selected ? "max-xl:hidden" : undefined}>
@@ -74,8 +98,7 @@ export function OrdersTab({ tenantId, setup, selected, onSelect }: {
       <CardContent className="overflow-x-auto p-0 pb-4">
         {list.error && <p role="alert" className="px-6 text-sm text-destructive">{list.error.message}</p>}
         <div className="px-6"><ListToolbar prefix="eam-orders" state={filterState} shown={rows.length} total={list.data?.total ?? 0}
-          statuses={[{ value: "draft,released,in_progress", label: tr("maintenance:ui.open_group_orders") }, { value: "draft,released", label: tr("maintenance:ui.todo_orders") },
-            ...Object.entries(ORDER_STATUS_LABEL).map(([value, label]) => ({ value, label }))]} /></div>
+          statuses={statuses} /></div>
         <BulkBar count={sel.chosen.length} onClear={sel.clear} testId="eam-orders-bulk">
           <BulkButton count={targets.release.length} label={tr("maintenance:transactions.liberer")} disabled={bulk.isPending}
             onClick={async () => {
@@ -85,29 +108,16 @@ export function OrdersTab({ tenantId, setup, selected, onSelect }: {
           <BulkButton count={targets.cancel.length} label={tr("maintenance:transactions.annuler")} danger disabled={bulk.isPending} onClick={() => setCancelling(true)} />
           <ExportMenu size="sm" variant="outline" className="h-7 text-xs" onPick={exportRows}>{tr("maintenance:transactions.exporter")}</ExportMenu>
         </BulkBar>
-        <Table aria-label={tr("maintenance:transactions.ordres_de_travail")} mobileColumns={[
-          { label: "", kind: "selection" }, { label: tr("maintenance:transactions.n"), kind: "primary" },
-          { label: tr("maintenance:transactions.equipement") }, { label: tr("maintenance:transactions.statut") },
-          { label: tr("maintenance:transactions.heures") }, { label: tr("maintenance:transactions.pieces") }]}>
+        <GridStatus grid={grid} total={list.data?.total} className="px-6" />
+        <Table aria-label={tr("maintenance:transactions.ordres_de_travail")} mobileColumns={grid.mobileColumns}>
           <TableHeader><TableRow>
-            <SelectAllHead sel={sel} pageIds={table.pagedData.map(orderId)} label={tr("maintenance:transactions.selectionner_tous_les_ordres")} />
-            <TableHead>{tr("maintenance:transactions.n")}</TableHead><TableHead>{tr("maintenance:transactions.equipement")}</TableHead><TableHead>{tr("maintenance:transactions.statut")}</TableHead>
-            <TableHead className={figures}>{tr("maintenance:transactions.heures")}</TableHead><TableHead className={figures}>{tr("maintenance:transactions.pieces")}</TableHead>
+            {grid.heads({ select: <SelectAllHead sel={sel} pageIds={table.pagedData.map(orderId)} label={tr("maintenance:transactions.selectionner_tous_les_ordres")} /> })}
           </TableRow></TableHeader>
           <TableBody>
             {table.pagedData.map((o) => <TableRow key={o.id} data-state={o.id === selected ? "selected" : undefined}
-              className="cursor-pointer" onClick={() => onSelect(o.id)}>
-              <SelectCell sel={sel} id={o.id} label={tr("maintenance:tpl.select_order", { number: o.number })} />
-              <TableCell className="font-mono text-xs"><Link id={linkId(o.id)} to={{ search: `?tab=orders&order=${o.id}` }} onClick={(e) => e.stopPropagation()}
-                aria-current={o.id === selected ? "true" : undefined}
-                className="block rounded-sm underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-md:min-h-11">
-                {o.number}{" "}<span className="block font-sans text-muted-foreground">{o.title}</span></Link></TableCell>
-              <TableCell>{o.equipment_code}</TableCell>
-              <TableCell><MaintenanceStatus status={o.status} label={ORDER_STATUS_LABEL[o.status]} /></TableCell>
-              <TableCell className={figures}>{formatHours(o.actual_hours)}</TableCell>
-              <TableCell className={figures}>{formatMoney(o.parts_value)}</TableCell>
-            </TableRow>)}
-            {list.data?.rows.length === 0 && <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground">
+              className="cursor-pointer" onClick={() => onSelect(o.id)}>{grid.cells(o)}</TableRow>)}
+            <GridNoMatch grid={grid} />
+            {list.data?.rows.length === 0 && <TableRow><TableCell colSpan={grid.span} className="text-center text-muted-foreground">
               {tr("maintenance:transactions.aucun_ordre_creez_en_un_depuis_une_notification")}</TableCell></TableRow>}
           </TableBody>
         </Table>

@@ -1461,5 +1461,22 @@
     "assign_warning": "{{name}} : {{state}} ce jour-là.",
     "my_work_warning": "Vous êtes indiqué(e) {{state}} le jour prévu : voyez avec votre planificateur.",
     "save_rules": "Enregistrer la disponibilité"
+  },
+  "grid": {
+    "filtered": "filtré",
+    "sort_asc": "Croissant",
+    "sort_desc": "Décroissant",
+    "filter": "Filtrer",
+    "filter_contains": "Filtrer : contient",
+    "all": "Tout afficher",
+    "move_left": "À gauche",
+    "move_right": "À droite",
+    "move_up": "Monter",
+    "move_down": "Descendre",
+    "drag_hint": "Vous pouvez aussi faire glisser un en-tête pour déplacer sa colonne.",
+    "clear_filters": "Effacer les filtres de colonne ({{n}})",
+    "reset_columns": "Colonnes par défaut",
+    "loaded_only": "Le tri et les filtres des colonnes portent sur les {{shown}} lignes chargées, sur {{total}}. Affinez la recherche pour tout voir.",
+    "no_match": "Aucune ligne ne correspond aux filtres des colonnes."
   }
 }
