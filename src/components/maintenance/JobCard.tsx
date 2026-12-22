@@ -45,8 +45,9 @@ export function JobCardButtons({ tenantId, order }: { tenantId: string; order: M
         <ClipboardList className="size-3" aria-hidden /> {tr("maintenance:job_card.button")}
       </Button>
       <Button type="button" size="sm" variant="ghost" className="gap-1 text-xs max-md:min-h-11" onClick={() => void excel()}
-        data-testid="eam-job-card-xlsx" aria-label={`${tr("maintenance:job_card.button")} (Excel)`}>
-        <Download className="size-3" aria-hidden /> Excel
+        data-testid="eam-job-card-xlsx">
+        {/* Nom accessible = texte visible précédé du nom du document (WCAG 2.5.3, règle axe label-content-name-mismatch). */}
+        <Download className="size-3" aria-hidden /><span className="sr-only">{tr("maintenance:job_card.button")} </span>Excel
       </Button>
     </div>
     <DocumentPdfPreview request={request} onClose={() => setRequest(null)} returnFocusRef={initiator} />
