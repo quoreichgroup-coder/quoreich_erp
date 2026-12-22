@@ -436,5 +436,18 @@
     "h_value": "Book value",
     "h_cumul": "Cumulative %",
     "h_class": "Class"
+  },
+  "roles": {
+    "locked": "Action locked. Required permission: “{{permission}}” (can be granted to any role). Default roles: {{roles}}.",
+    "role_inventory_clerk": "Storekeeper",
+    "role_inventory_manager": "Inventory manager",
+    "role_inventory_controller": "Inventory controller",
+    "perm_move": "Stock movements",
+    "perm_adjust": "Stock adjustments",
+    "perm_transfer": "Transfers between warehouses",
+    "perm_count": "Inventory counts",
+    "perm_post_count": "Inventory count validation",
+    "perm_close": "Stock close",
+    "perm_export": "Export stock data"
   }
 }

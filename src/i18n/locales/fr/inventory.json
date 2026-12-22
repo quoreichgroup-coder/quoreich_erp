@@ -436,5 +436,18 @@
     "h_value": "Valeur comptable",
     "h_cumul": "% cumulé",
     "h_class": "Classe"
+  },
+  "roles": {
+    "locked": "Action verrouillée — droit requis : « {{permission}} » (attribuable à tout rôle). Rôles par défaut : {{roles}}.",
+    "role_inventory_clerk": "Magasinier",
+    "role_inventory_manager": "Responsable Stock",
+    "role_inventory_controller": "Contrôleur Stock",
+    "perm_move": "Mouvements de stock",
+    "perm_adjust": "Ajustements de stock",
+    "perm_transfer": "Transferts entre dépôts",
+    "perm_count": "Comptages d'inventaire",
+    "perm_post_count": "Validation des inventaires",
+    "perm_close": "Clôture des stocks",
+    "perm_export": "Exporter les données de stock"
   }
 }

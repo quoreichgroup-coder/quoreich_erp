@@ -3,6 +3,8 @@
 // roles that grant the action. Used to gate buttons/menus and explain to the
 // user (via tooltip + aria-label) why an action is disabled.
 
+import { tr } from "@/i18n";
+
 export type InventoryAction =
   | "move"        // create stock movement (receipt/issue/transfer-in/out)
   | "adjust"      // create adjustment movement
@@ -22,11 +24,14 @@ const REQUIRED_ROLES: Record<InventoryAction, string[]> = {
   export:     ["inventory_manager", "inventory_controller"],
 };
 
+// Le français sert de repli : un écran qui n'a pas chargé l'espace « inventory » affiche le texte, jamais une clé.
 const ROLE_LABELS: Record<string, string> = {
   inventory_clerk:      "Magasinier",
   inventory_manager:    "Responsable Stock",
   inventory_controller: "Contrôleur Stock",
 };
+const roleLabel = (role: string) =>
+  ROLE_LABELS[role] ? tr(`inventory:roles.role_${role}`, { defaultValue: ROLE_LABELS[role] }) : role;
 
 export type InventoryPerms = {
   canMove: boolean;
@@ -59,7 +64,12 @@ const PERMISSION_LABELS: Record<InventoryAction, string> = {
 };
 
 export function missingRoleHint(action: InventoryAction): string {
-  return `Action verrouillée — droit requis : « ${PERMISSION_LABELS[action]} » (attribuable à tout rôle). Rôles par défaut : ${REQUIRED_ROLES[action].map((r) => ROLE_LABELS[r] ?? r).join(", ")}.`;
+  const permission = tr(`inventory:roles.perm_${action}`, { defaultValue: PERMISSION_LABELS[action] });
+  const roles = REQUIRED_ROLES[action].map(roleLabel).join(", ");
+  return tr("inventory:roles.locked", {
+    permission, roles,
+    defaultValue: "Action verrouillée — droit requis : « {{permission}} » (attribuable à tout rôle). Rôles par défaut : {{roles}}.",
+  });
 }
 
 export function actionTooltip(
