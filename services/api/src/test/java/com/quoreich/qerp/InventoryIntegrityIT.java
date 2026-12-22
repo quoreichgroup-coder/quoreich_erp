@@ -351,6 +351,11 @@ class InventoryIntegrityIT {
     assertThat(text("SELECT coalesce(warehouse_id::text,'aucun') FROM stock_movements WHERE reference_id='" + ret
         + "' AND movement_type='customer_return'")).as("dépôt du mouvement de retour").isEqualTo(warehouse);
     assertThat(quantity(item, warehouse)).as("stock du dépôt 5 − 3 + 1").isEqualTo("3");
+    // V452 : la livraison sans facture figure dans « livré non facturé », nette du retour (3 − 1).
+    mvc.perform(get("/api/v1/sales/delivered-not-invoiced").param("asOf", java.time.LocalDate.now().plusDays(1).toString())
+            .with(jwt().jwt(b -> b.subject(actor))))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[?(@.dn_id == '" + delivery + "')].quantity").value(org.hamcrest.Matchers.hasItem(2)));
   }
 
   @Test

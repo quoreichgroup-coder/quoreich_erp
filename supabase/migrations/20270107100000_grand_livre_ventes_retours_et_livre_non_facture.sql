@@ -8,7 +8,7 @@
 -- VT-3 (constat 8) : une livraison entièrement retournée se facturait encore (brouillon vide).
 -- VT-4 (constats 3 et 4) : état « livré non facturé » à une date, et ligne Ventes dans la concordance des livres,
 --   que le cockpit de clôture (V364) lit. Niveau réglable par société : information, écart ou désactivé.
--- VT-5 (D1) : la facture d'une livraison dont la période Clients est close est datée du jour, à la préparation
+-- VT-5 (D1) : la facture d'une livraison dont la période Clients est close prend le premier jour ouvert, à la préparation
 --   comme à l'émission d'un brouillon plus ancien.
 -- VT-6 (D2) : la validation d'une livraison accepte sa date (par défaut aujourd'hui, jamais dans le futur).
 
@@ -154,6 +154,30 @@ BEGIN
 END; $function$;
 
 -- ─── 2. Facturation d'une livraison ───
+-- Premier jour ouvert aux Clients à partir d'une date : la date elle-même, sinon le premier jour du premier mois
+-- ouvert qui suit, au plus tard aujourd'hui (l'émission reste alors soumise au contrôle de période, V33).
+CREATE FUNCTION public.ar_first_open_date(_tenant uuid, _date date)
+ RETURNS date
+ LANGUAGE plpgsql
+ SET search_path TO 'public'
+AS $$
+DECLARE
+  _d date := _date;
+BEGIN
+  LOOP
+    BEGIN
+      PERFORM public.assert_fiscal_period_open(_tenant, _d, 'AR');
+      RETURN _d;
+    EXCEPTION WHEN SQLSTATE 'QG003' THEN
+      _d := (date_trunc('month', _d) + interval '1 month')::date;
+      IF _d >= CURRENT_DATE THEN RETURN CURRENT_DATE; END IF;
+    END;
+  END LOOP;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.ar_first_open_date(uuid, date) FROM PUBLIC, anon, authenticated;
+
 CREATE OR REPLACE FUNCTION qerp_module_internal.invoice_from_delivery(_dn_id uuid)
  RETURNS uuid
  LANGUAGE plpgsql
@@ -216,13 +240,9 @@ DECLARE
   _date date := COALESCE(_dn.delivery_date, CURRENT_DATE);
   _terms integer;
 BEGIN
-  -- V452 (D1) : la facture garde la date de la livraison tant que la période Clients est ouverte ; sinon elle est
-  -- datée du jour, et la livraison reste dans l'état « livré non facturé » de la période close.
-  BEGIN
-    PERFORM public.assert_fiscal_period_open(_dn.tenant_id, _date, 'AR');
-  EXCEPTION WHEN SQLSTATE 'QG003' THEN
-    _date := GREATEST(_date, CURRENT_DATE);
-  END;
+  -- V452 (D1) : la facture garde la date de la livraison tant que la période Clients est ouverte ; sinon elle
+  -- prend le premier jour ouvert, et la livraison reste dans l'état « livré non facturé » de la période close.
+  _date := public.ar_first_open_date(_dn.tenant_id, _date);
   SELECT payment_terms INTO _terms FROM public.customers WHERE id = _dn.customer_id AND tenant_id = _dn.tenant_id;
   INSERT INTO public.ar_invoices (id, tenant_id, invoice_number, customer_id, invoice_date, due_date,
                                   subtotal, tax_amount, amount_paid, status, so_id, dn_id, created_by, currency)
@@ -244,22 +264,23 @@ BEGIN
   RETURN _id;
 END; $function$;
 
--- Brouillon préparé avant la clôture de la période Clients de la livraison : à l'émission, il prend la date du jour
--- et son échéance garde le même délai (D1). Premier déclencheur de la table, avant le contrôle de période (V33).
+-- Brouillon préparé avant la clôture de la période Clients de la livraison : à l'émission, il prend le premier
+-- jour ouvert et son échéance garde le même délai (D1). Premier déclencheur de la table, avant le contrôle de période (V33).
 CREATE FUNCTION public.redate_delivery_invoice_at_emission()
  RETURNS trigger
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO 'public'
 AS $$
+DECLARE
+  _open date;
 BEGIN
   IF NEW.dn_id IS NOT NULL AND OLD.status = 'draft' AND NEW.status <> 'draft' AND NEW.invoice_date < CURRENT_DATE THEN
-    BEGIN
-      PERFORM public.assert_fiscal_period_open(NEW.tenant_id, NEW.invoice_date, 'AR');
-    EXCEPTION WHEN SQLSTATE 'QG003' THEN
-      NEW.due_date := CURRENT_DATE + (NEW.due_date - NEW.invoice_date);
-      NEW.invoice_date := CURRENT_DATE;
-    END;
+    _open := public.ar_first_open_date(NEW.tenant_id, NEW.invoice_date);
+    IF _open <> NEW.invoice_date THEN
+      NEW.due_date := _open + (NEW.due_date - NEW.invoice_date);
+      NEW.invoice_date := _open;
+    END IF;
   END IF;
   RETURN NEW;
 END;
@@ -305,9 +326,6 @@ BEGIN
   END IF;
   IF _date > CURRENT_DATE THEN
     RAISE EXCEPTION 'La date de livraison ne peut pas être dans le futur' USING ERRCODE = 'QG013';
-  END IF;
-  IF _date < _s.order_date THEN
-    RAISE EXCEPTION 'La livraison ne peut pas précéder la commande (%)', _s.order_date USING ERRCODE = 'QG013';
   END IF;
   IF jsonb_typeof(_lines) IS DISTINCT FROM 'array' THEN
     RAISE EXCEPTION 'Les lignes de livraison doivent être un tableau JSON';

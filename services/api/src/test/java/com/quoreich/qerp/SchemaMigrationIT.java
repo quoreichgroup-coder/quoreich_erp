@@ -907,7 +907,7 @@ class SchemaMigrationIT {
           // V450 — mesure de base de la saisie (WP31).
           "gl_automation_baseline",
           // V452 — grand livre et ventes : livré non facturé, livres auxiliaires sous leur propre nom.
-          "sales_delivered_not_invoiced", "gl_subledger_reconciliation_ledgers", "redate_delivery_invoice_at_emission",
+          "sales_delivered_not_invoiced", "gl_subledger_reconciliation_ledgers", "redate_delivery_invoice_at_emission", "ar_first_open_date",
           // V368 — déclaration de TVA.
           "vat_account_sides", "vat_return_documents", "vat_ledger_movements", "vat_return_compute", "vat_require_reader",
           "vat_require_writer", "vat_return_preview", "set_vat_settings", "vat_post_settlement", "freeze_vat_return",

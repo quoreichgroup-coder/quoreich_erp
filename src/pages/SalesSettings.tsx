@@ -152,8 +152,8 @@ export default function SalesSettings() {
                     </div>
                     <select id="sales-uninvoiced-control" className="min-w-0 max-w-full h-8 rounded-md border border-input bg-background px-2 text-xs" disabled={!canManage}
                       value={form.uninvoiced_delivery_control} onChange={(e) => setForm((f) => ({ ...f, uninvoiced_delivery_control: e.target.value }))}>
-                      <option value="info">Signaler (information)</option>
-                      <option value="warning">Écart à justifier avant la clôture</option>
+                      <option value="info">Signaler « à rattacher » (information)</option>
+                      <option value="warning">Écart à justifier (avertissement du cockpit de clôture)</option>
                       <option value="off">Ne pas contrôler</option>
                     </select>
                   </div>

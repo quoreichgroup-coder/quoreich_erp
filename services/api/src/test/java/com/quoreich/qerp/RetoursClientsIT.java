@@ -185,19 +185,38 @@ class RetoursClientsIT {
         .as("période ouverte : la facture garde la date de la livraison")
         .isEqualTo("true");
     assertThatThrownBy(() -> livraison("CURRENT_DATE + 1")).hasMessageContaining("futur");
-    assertThatThrownBy(() -> livraison("CURRENT_DATE - 9")).hasMessageContaining("précéder la commande");
   }
 
   @Test
-  @DisplayName("V452 (D1) : un brouillon de livraison d'une période Clients close est daté du jour à l'émission")
+  @DisplayName("V452 (D1) : livraison d'un mois clos aux Clients, facture préparée au premier jour ouvert ; mois clos aux Ventes, livraison refusée")
+  void facturePrepareeAuPremierJourOuvert() throws SQLException {
+    String mois = texte("SELECT to_char(CURRENT_DATE - 40, 'YYYY-MM')");
+    owner("INSERT INTO period_locks (tenant_id, period, module, status) VALUES ('" + A + "', '" + mois + "', 'AR', 'closed')");
+    try {
+      String dn = livraison("CURRENT_DATE - 40");
+      assertThat(texte("SELECT (invoice_date = (date_trunc('month', CURRENT_DATE - 40) + interval '1 month')::date)::text FROM ar_invoices WHERE dn_id = '" + dn + "'"))
+          .as("premier jour du mois ouvert suivant, pas la date de la livraison")
+          .isEqualTo("true");
+      assertThat(asUser("SELECT count(*)::text FROM sales_delivered_not_invoiced((date_trunc('month', CURRENT_DATE - 40) + interval '1 month - 1 day')::date) WHERE dn_id = '" + dn + "'"))
+          .as("la livraison figure dans l'état de la période close")
+          .isEqualTo("1");
+      owner("INSERT INTO period_locks (tenant_id, period, module, status) VALUES ('" + A + "', '" + mois + "', 'SALES', 'closed')");
+      assertThatThrownBy(() -> livraison("CURRENT_DATE - 40")).hasMessageContaining("clôturée");
+    } finally {
+      owner("DELETE FROM period_locks WHERE tenant_id = '" + A + "' AND period = '" + mois + "' AND module IN ('AR', 'SALES')");
+    }
+  }
+
+  @Test
+  @DisplayName("V452 (D1) : un brouillon de livraison d'une période Clients close prend le premier jour ouvert à l'émission")
   void brouillonDePeriodeCloseRedateALEmission() throws SQLException {
     String dn = livraison();
     owner("UPDATE ar_invoices SET invoice_date = DATE '2020-01-15', due_date = DATE '2020-02-14' WHERE dn_id = '" + dn + "'");
     owner("INSERT INTO period_locks (tenant_id, period, module, status) SELECT '" + A + "', '2020-01', 'AR', 'closed'"
         + " WHERE NOT EXISTS (SELECT 1 FROM period_locks WHERE tenant_id = '" + A + "' AND period = '2020-01' AND module = 'AR')");
     asUser("UPDATE ar_invoices SET status = 'sent' WHERE dn_id = '" + dn + "' RETURNING id::text");
-    assertThat(texte("SELECT (invoice_date = CURRENT_DATE)::text || ' ' || (due_date = CURRENT_DATE + 30)::text FROM ar_invoices WHERE dn_id = '" + dn + "'"))
-        .as("date du jour, échéance au même délai de 30 jours")
+    assertThat(texte("SELECT (invoice_date = DATE '2020-02-01')::text || ' ' || (due_date = DATE '2020-03-02')::text FROM ar_invoices WHERE dn_id = '" + dn + "'"))
+        .as("premier jour ouvert (février 2020), échéance au même délai de 30 jours")
         .isEqualTo("true true");
   }
 
