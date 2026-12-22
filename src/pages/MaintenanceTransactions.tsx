@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { MaintenancePlanning } from "@/components/maintenance/MaintenancePlanning";
@@ -8,12 +9,15 @@ import { useTranslation } from "react-i18next";
 import { NotificationsTab } from "@/components/maintenance/notifications/NotificationsTab";
 import { OrdersTab } from "@/components/maintenance/orders/OrdersTab";
 
+// Lot E2 : « Mes travaux » chargé à part, seulement quand l'onglet est ouvert.
+const MyWork = lazy(() => import("@/components/maintenance/MaintenanceTechnicians").then((m) => ({ default: m.MyWork })));
+
 export default function MaintenanceTransactions() {
   // Charge le catalogue Maintenance (suspend jusqu'au chargement) et rerend la page au changement de langue.
   useTranslation("maintenance");
   const [params, setParams] = useSearchParams();
   const requested = params.get("tab");
-  const tab = requested === "orders" || requested === "preventive" || requested === "planning" ? requested : "notifications";
+  const tab = requested === "orders" || requested === "preventive" || requested === "planning" || requested === "my-work" ? requested : "notifications";
   return <MaintenancePage title={tr("maintenance:transactions.transactions_de_maintenance")}
     description={tr("maintenance:transactions.declarez_une_anomalie_sur_un_equipement")}>
     {({ tenantId, setup }) => <Tabs value={tab} onValueChange={(value) => setParams({ tab: value }, { replace: true })}>
@@ -22,11 +26,14 @@ export default function MaintenanceTransactions() {
         <TabsTrigger value="orders">{tr("maintenance:transactions.ordres_de_travail")}</TabsTrigger>
         <TabsTrigger value="preventive">{tr("maintenance:transactions.preventif")}</TabsTrigger>
         <TabsTrigger value="planning">{tr("maintenance:transactions.planification")}</TabsTrigger>
+        {setup.permissions["maintenance.execute"] === true && <TabsTrigger value="my-work">{tr("maintenance:technicians.tab")}</TabsTrigger>}
       </TabsList>
       <TabsContent value="notifications"><NotificationsTab tenantId={tenantId} setup={setup}
         onOrder={(id) => setParams({ tab: "orders", order: id })} /></TabsContent>
       <TabsContent value="orders"><OrdersTab tenantId={tenantId} setup={setup} selected={params.get("order")}
         onSelect={(id) => setParams(id ? { tab: "orders", order: id } : { tab: "orders" })} /></TabsContent>
+      <TabsContent value="my-work"><Suspense fallback={null}><MyWork tenantId={tenantId}
+        onOpenOrder={(id) => setParams({ tab: "orders", order: id })} /></Suspense></TabsContent>
       <TabsContent value="preventive"><MaintenancePreventive tenantId={tenantId} setup={setup} /></TabsContent>
       <TabsContent value="planning"><MaintenancePlanning tenantId={tenantId} setup={setup} view={params.get("view")}
         onView={(view) => setParams({ tab: "planning", ...(view ? { view } : {}) }, { replace: true })}

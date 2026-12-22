@@ -4,7 +4,7 @@ import { seedMaintenance } from "./fixtures/maintenance";
 // Écrans Maintenance aux quatre largeurs de la recette (UAT-EAM-23), avec des listes longues simulées.
 const LARGEURS = [320, 390, 768, 1440];
 const T = "/maintenance/transactions?tab=", D = "/maintenance/master-data?tab=";
-const PAGES = ["/maintenance", `${T}notifications`, `${T}orders`, `${T}orders&order=o2`, `${T}preventive`, `${T}planning`,
+const PAGES = ["/maintenance", `${T}notifications`, `${T}orders`, `${T}orders&order=o2`, `${T}preventive`, `${T}planning`, `${T}my-work`,
   `${T}planning&view=orders`, `${T}planning&view=shutdowns`, `${T}planning&view=baselines`,
   `${D}equipment`, `${D}equipment&equipment=e0`, `${D}locations`, `${D}work-centers`, "/maintenance/reporting", "/maintenance/control", "/maintenance/settings"];
 
@@ -460,4 +460,41 @@ for (const width of [390, 1440]) test(`lot C à ${width}px : charge incomplète 
 
   await page.goto("/maintenance/reporting");
   await expect(page.getByTestId("eam-kpis")).toContainText("33 à temps sur 40 · 4 sauté(s)");
+});
+
+// Lot E2 : « Mes travaux » en cartes (une colonne au téléphone, boutons de 44 px), affectation visible sur l'ordre,
+// heures par technicien dans Rapports avec le temps non rattaché signalé.
+for (const width of LARGEURS) test(`techniciens à ${width}px : Mes travaux, affectation, heures par technicien`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 });
+  const inconnues = await seedMaintenance(page);
+  await page.goto(`${T}my-work`);
+  const zone = page.getByTestId("eam-my-work");
+  await expect(zone.getByTestId("eam-my-work-item")).toHaveCount(4, { timeout: 30_000 });
+  const cartes = await zone.getByTestId("eam-my-work-item").all();
+  expect(cartes).toHaveLength(4);
+  await expect(zone.getByText("Sans date prévue")).toBeVisible();
+  const cadres = await Promise.all(cartes.map(cadre));
+  for (const b of cadres) expect(b.x + b.width).toBeLessThanOrEqual(width + 1);
+  if (width < 768) {
+    for (let i = 1; i < cadres.length; i++) expect(cadres[i].y).toBeGreaterThan(cadres[i - 1].y);
+    const bouton = await cadre(zone.getByRole("button", { name: "Saisir mon temps" }).first());
+    expect(bouton.height).toBeGreaterThanOrEqual(43.5);
+  }
+  await sansDebordement(page, "Mes travaux");
+  await zone.getByRole("button", { name: "Saisir mon temps" }).first().click();
+  await expect(page.getByRole("dialog")).toContainText("Saisir mon temps");
+  await page.keyboard.press("Escape");
+
+  await page.goto(`${T}orders&order=o2`);
+  await expect(page.getByTestId("eam-order-operations").getByText("Affectée à Issa Ouédraogo").first()).toBeVisible();
+  await page.getByRole("button", { name: /^Affecter 20\./ }).first().click();
+  await expect(page.getByLabel("Technicien", { exact: true })).toHaveValue(/.+/);
+  await page.keyboard.press("Escape");
+
+  await page.goto("/maintenance/reporting");
+  const heures = page.getByTestId("eam-technician-hours");
+  await expect(heures.getByRole("table", { name: "Heures par technicien" })).toBeVisible({ timeout: 30_000 });
+  await expect(heures.getByText("Équipe de nuit (non rattaché)")).toBeVisible();
+  await sansDebordement(page, "Rapports (heures par technicien)");
+  expect(inconnues).toEqual([]);
 });
