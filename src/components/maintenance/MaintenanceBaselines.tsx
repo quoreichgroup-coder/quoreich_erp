@@ -2,7 +2,7 @@ import { MaintenanceStatus } from "@/components/maintenance/common/status";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatDate, formatHours } from "@/components/maintenance/MaintenanceCommon";
 import { FormDialog, TextField } from "@/components/maintenance/MaintenanceForms";
@@ -14,7 +14,6 @@ import {
   personName,
 } from "@/lib/maintenance";
 
-import { GuardedDialog } from "@/components/maintenance/common/unsaved";
 import { tr } from "@/i18n";
 type Run = (action: "create_baseline" | "decide_baseline", data: Record<string, unknown>, done: string) => Promise<unknown>;
 
@@ -114,7 +113,7 @@ function CreateDialog({ from, to, busy, onClose, onSubmit }: {
 
 function CompareDialog({ tenantId, baseline, onClose }: { tenantId: string; baseline: MaintenanceBaseline; onClose: () => void }) {
   const detail = useMaintenanceRead<MaintenanceBaselineDetail>(tenantId, "read_baseline", { id: baseline.id });
-  return <GuardedDialog onClose={onClose}>
+  return <Dialog open onOpenChange={(open) => !open && onClose()}>
     <DialogContent className="max-h-[90vh] max-w-4xl overflow-y-auto">
       <DialogHeader><DialogTitle>{tr("maintenance:baselines.ecarts_a_la_reference_2")} {baseline.name} {tr("maintenance:baselines.texte")}</DialogTitle></DialogHeader>
       {detail.isPending ? <p className="text-sm text-muted-foreground">{tr("maintenance:baselines.chargement")}</p>
@@ -151,5 +150,5 @@ function CompareDialog({ tenantId, baseline, onClose }: { tenantId: string; base
           </div>
         </div>}
     </DialogContent>
-  </GuardedDialog>;
+  </Dialog>;
 }

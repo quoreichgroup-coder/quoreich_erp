@@ -68,7 +68,7 @@ export function EquipmentSheet({ tenantId, setup, id, onClose }: {
     </CardHeader>
     <CardContent>
       {detail.isPending ? <p className="text-sm text-muted-foreground">{tr("maintenance:equipment_sheet.chargement")}</p>
-        : detail.error ? <p role="alert" className="text-sm text-destructive">{detail.error.message}</p>
+        : detail.error && !detail.data ? <p role="alert" className="text-sm text-destructive">{detail.error.message}</p>
         : !d!.object ? <p className="text-sm text-muted-foreground">{tr("maintenance:equipment_sheet.equipement_non_decrit_en_maintenance_utilisez")}</p>
         : <div className="space-y-6 text-sm" data-testid="eam-equipment-sheet">
           <Section id="eam-sheet-status" title={tr("maintenance:ui.identity")}><div className="space-y-3">
@@ -115,7 +115,7 @@ export function EquipmentSheet({ tenantId, setup, id, onClose }: {
                 i.removed_at ? <>{formatMoment(i.removed_at)}<div className="text-xs text-muted-foreground">{personName(i.removed_by_name)}</div></> : "—",
                 i.removal_reason ?? i.install_reason ?? "—"] }))} />
           </Section>
-          <UnsavedZone version={d!.object.version}><TimeModelSection tenantId={tenantId} equipmentId={id} object={d!.object} canEdit={canEdit} /></UnsavedZone>
+          <UnsavedZone className="" version={d!.object.version}><TimeModelSection tenantId={tenantId} equipmentId={id} object={d!.object} canEdit={canEdit} /></UnsavedZone>
           <Attachments docType="eam_equipment" docId={d!.equipment.id} />
           <Section id="eam-sheet-log" title={tr("maintenance:equipment_sheet.journal")}>
             <ul className="space-y-0.5">{d!.events.map((e) => <li key={e.seq}>{formatMoment(e.occurred_at)} · {eventLabel(e.action)} · {personName(e.actor_name)}</li>)}</ul>

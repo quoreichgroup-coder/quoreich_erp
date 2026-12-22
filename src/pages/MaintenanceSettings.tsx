@@ -89,7 +89,7 @@ function Settings({ tenantId, setup }: { tenantId: string; setup: MaintenanceSet
     <Card>
       <CardHeader><CardTitle>{tr("maintenance:settings.referentiels")}</CardTitle></CardHeader>
       <CardContent className="space-y-3">
-        <UnsavedZone version="references"><ReferenceForm canEdit={canEdit} busy={mutation.isPending} run={run} /></UnsavedZone>
+        <UnsavedZone className="" version="references"><ReferenceForm canEdit={canEdit} busy={mutation.isPending} run={run} /></UnsavedZone>
         <Table aria-label={tr("maintenance:settings.referentiels")}>
           <TableHeader><TableRow><TableHead>{tr("maintenance:settings.type")}</TableHead><TableHead>{tr("maintenance:settings.code")}</TableHead><TableHead>{tr("maintenance:settings.libelle")}</TableHead>
             <TableHead className="text-right">{tr("maintenance:settings.etat")}</TableHead></TableRow></TableHeader>

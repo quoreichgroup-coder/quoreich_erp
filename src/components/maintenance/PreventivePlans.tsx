@@ -3,7 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatDate } from "@/components/maintenance/MaintenanceCommon";
 import { FormDialog, TextField } from "@/components/maintenance/MaintenanceForms";
@@ -17,7 +17,6 @@ import {
   type CycleUnit, type MaintenancePlan, type MaintenancePlanCall, type MaintenancePoint, type MaintenanceSetup, type MaintenanceStrategy,
 } from "@/lib/maintenance";
 import { formatNumber } from "@/lib/locale-format";
-import { GuardedDialog } from "@/components/maintenance/common/unsaved";
 import { tr } from "@/i18n";
 import { lazyValue } from "@/i18n/lazy-value";
 
@@ -152,7 +151,7 @@ function PlanPanel({ plan, setup, canEdit, busy, onClose, onEdit, onRetry, onRun
   if (plan.strategy_code) facts.push([tr("maintenance:preventive.strategie"), plan.strategy_code]);
   facts.push([tr("maintenance:plan.warehouse"), warehouse ?? "—"], [tr("maintenance:preventive.priorite_des_ordres"), PRIORITY_LABEL[plan.priority ?? "medium"]]);
 
-  return <GuardedDialog busy={busy} onClose={onClose}><DialogContent className="max-h-[90vh] max-w-4xl overflow-y-auto" data-testid="eam-plan-panel">
+  return <Dialog open onOpenChange={(open) => !open && onClose()}><DialogContent className="max-h-[90vh] max-w-4xl overflow-y-auto" data-testid="eam-plan-panel">
     <DialogHeader><DialogTitle>{plan.code} — {plan.name}</DialogTitle></DialogHeader>
     <div className="min-w-0 space-y-5">
       <div className="flex flex-wrap gap-2">
@@ -203,5 +202,5 @@ function PlanPanel({ plan, setup, canEdit, busy, onClose, onEdit, onRetry, onRun
         ? tr("maintenance:plan.skip_help_order", { number: skipping.order_number }) : tr("maintenance:plan.skip_help")}</p>
       <TextField id="eam-skip-reason" label={tr("maintenance:preventive.motif")} value={reason} onChange={setReason} required />
     </FormDialog>}
-  </DialogContent></GuardedDialog>;
+  </DialogContent></Dialog>;
 }

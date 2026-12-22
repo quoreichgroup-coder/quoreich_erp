@@ -1,4 +1,4 @@
-import { createContext, Fragment, useCallback, useContext, useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
+import { createContext, Fragment, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { appConfirm } from "@/lib/app-dialogs";
@@ -62,24 +62,37 @@ function useUnsaved(dirty: boolean, kind: Kind) {
 const TOGGLES = '[role="switch"],[role="checkbox"],[role="radio"],[role="option"]';
 
 /**
- * Saisie détectée par les événements qui remontent de la zone (les portails React compris) : aucun formulaire n'a à
- * déclarer son état. Un champ touché puis remis à sa valeur compte encore comme saisie : mieux vaut une question de trop.
+ * Saisie détectée par les événements du navigateur, sans que chaque formulaire déclare son état. Un champ touché puis
+ * remis à sa valeur compte encore comme saisie : mieux vaut une question de trop.
  */
-function useTouched() {
+function useTouched(inside: (target: Element) => boolean) {
   const [touched, setTouched] = useState(false);
-  const mark = useCallback(() => setTouched(true), []);
-  const reset = useCallback(() => setTouched(false), []);
-  const onClickCapture = useCallback((event: ReactMouseEvent) => {
-    if ((event.target as Element).closest?.(TOGGLES)) setTouched(true);
+  const within = useRef(inside);
+  within.current = inside;
+  useEffect(() => {
+    const typed = (event: Event) => { if (event.target instanceof Element && within.current(event.target)) setTouched(true); };
+    const clicked = (event: Event) => {
+      if (event.target instanceof Element && event.target.closest(TOGGLES) && within.current(event.target)) setTouched(true);
+    };
+    // En phase de remontée, donc après React : marquer avant lui lui faisait perdre la valeur tapée.
+    document.addEventListener("input", typed);
+    document.addEventListener("change", typed);
+    document.addEventListener("click", clicked);
+    return () => {
+      document.removeEventListener("input", typed);
+      document.removeEventListener("change", typed);
+      document.removeEventListener("click", clicked);
+    };
   }, []);
-  return { touched, reset, zone: { onInput: mark, onChange: mark, onClickCapture } };
+  return { touched, reset: useCallback(() => setTouched(false), []) };
 }
 
 const CloseContext = createContext<{ request: () => void; busy: boolean }>({ request: () => {}, busy: false });
 
 /** Fenêtre de saisie : `onClose` n'est appelé qu'après confirmation si quelque chose a été saisi, jamais pendant l'envoi. */
 export function GuardedDialog({ busy = false, onClose, children }: { busy?: boolean; onClose: () => void; children: ReactNode }) {
-  const { touched, zone } = useTouched();
+  // Une fenêtre de saisie est modale : toute saisie dans une fenêtre (la question de confirmation n'en est pas une) est la sienne.
+  const { touched } = useTouched((target) => target.closest('[role="dialog"]') !== null);
   useUnsaved(touched, "dialog");
   // La fenêtre de confirmation est « à côté » de celle-ci : ses clics ne doivent pas relancer une fermeture.
   const asking = useRef(false);
@@ -92,11 +105,9 @@ export function GuardedDialog({ busy = false, onClose, children }: { busy?: bool
       if (leave) onClose();
     });
   }, [busy, touched, onClose]);
-  return <div className="contents" {...zone}>
-    <CloseContext.Provider value={{ request, busy }}>
-      <Dialog open onOpenChange={(next) => { if (!next) request(); }}>{children}</Dialog>
-    </CloseContext.Provider>
-  </div>;
+  return <CloseContext.Provider value={{ request, busy }}>
+    <Dialog open onOpenChange={(next) => { if (!next) request(); }}>{children}</Dialog>
+  </CloseContext.Provider>;
 }
 
 /** Bouton « Annuler » d'une fenêtre gardée : même chemin que Échap ou le clic à côté. */
@@ -113,12 +124,14 @@ export const useUnsavedZone = () => useContext(ZoneContext);
  * Formulaire posé dans une page. Tant qu'il porte une saisie, un changement de `version` (autre carte enregistrée,
  * rechargement) ne le remonte pas : la saisie reste. Sans saisie, il se remonte pour afficher les valeurs à jour.
  */
-export function UnsavedZone({ version, children }: { version: string | number; children: ReactNode }) {
-  const { touched, reset, zone } = useTouched();
+export function UnsavedZone({ version, className = "contents", children }: { version: string | number; className?: string; children: ReactNode }) {
+  const zone = useRef<HTMLDivElement>(null);
+  const { touched, reset } = useTouched((target) => zone.current?.contains(target) === true);
   useUnsaved(touched, "page");
   const [shown, setShown] = useState(version);
   if (!touched && shown !== version) setShown(version);
-  return <div className="contents" {...zone}>
+  // « contents » convient dans une grille ; dans un parent à marges entre enfants, passer une classe de bloc.
+  return <div ref={zone} className={className}>
     <ZoneContext.Provider value={{ saved: reset }}><Fragment key={shown}>{children}</Fragment></ZoneContext.Provider>
   </div>;
 }

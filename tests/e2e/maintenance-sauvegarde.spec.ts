@@ -49,6 +49,7 @@ test("formulaire de page gardé : lien interne et rechargement", async ({ page }
   const quitter = page.getByRole("link", { name: "Administration → Modules" });
 
   await code.fill("USURE");
+  await expect(code).toHaveValue("USURE");
   await quitter.click();
   await expect(question(page)).toContainText("Quitter cette page");
   await question(page).getByRole("button", { name: "Annuler" }).click();

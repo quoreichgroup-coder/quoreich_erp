@@ -10,7 +10,7 @@ import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { EquipmentSheet } from "@/components/maintenance/MaintenanceEquipmentSheet";
 import { IdentifyEquipmentDialog } from "@/components/maintenance/MaintenanceIdentify";
@@ -196,11 +196,11 @@ function ObjectDialog({ setup, equipment, busy, onClose, onSubmit, engineering, 
 
 function HistoryDialog({ tenantId, id, onClose }: { tenantId: string; id: string; onClose: () => void }) {
   const detail = useMaintenanceEquipment(tenantId, id);
-  return <GuardedDialog onClose={onClose}>
+  return <Dialog open onOpenChange={(open) => !open && onClose()}>
     <DialogContent className="max-w-2xl">
       <DialogHeader><DialogTitle>{tr("maintenance:master_data.historique_de_maintenance")} {detail.data?.equipment.code ?? ""}</DialogTitle></DialogHeader>
       {detail.isPending ? <p className="text-sm text-muted-foreground">{tr("maintenance:master_data.chargement")}</p>
-        : detail.error ? <p role="alert" className="text-sm text-destructive">{detail.error.message}</p>
+        : detail.error && !detail.data ? <p role="alert" className="text-sm text-destructive">{detail.error.message}</p>
         : <div className="max-h-[70vh] space-y-3 overflow-y-auto text-sm">
           <div><h3 className="font-semibold">{tr("maintenance:master_data.ordres_de_travail")}</h3>
             <ul>{detail.data!.orders.map((o) => <li key={o.id}>{o.number} · {o.title} · {ORDER_STATUS_LABEL[o.status]} ·
@@ -213,5 +213,5 @@ function HistoryDialog({ tenantId, id, onClose }: { tenantId: string; id: string
               {` ${personName(c.actor_name as string | null)}`}</li>)}{detail.data!.custody.length === 0 && <li className="text-muted-foreground">{tr("maintenance:master_data.aucun_mouvement")}</li>}</ul></div>
         </div>}
     </DialogContent>
-  </GuardedDialog>;
+  </Dialog>;
 }
