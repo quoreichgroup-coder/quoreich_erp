@@ -1,3 +1,4 @@
+import { tr } from "@/i18n";
 // Pure helpers that mirror the server-side `close_inventory_period` RPC.
 // Kept in lockstep with the SQL function so we can unit-test the contract
 // (period validation, permission gate, idempotence, audit trail) without a
@@ -29,11 +30,11 @@ export function currentPeriod(now: Date = new Date()): string {
 /** Localised, action-oriented message for the close UI. */
 export function closeMessage(status: CloseStatus, period: string): string {
   switch (status) {
-    case "ok":             return `Période ${period} clôturée et verrouillée.`;
-    case "idempotent":     return `Période ${period} déjà clôturée — aucune nouvelle écriture.`;
-    case "forbidden":      return "Action refusée — rôle Contrôleur Stock requis.";
-    case "invalid_period": return `Format de période invalide « ${period} » — attendu AAAA-MM.`;
-    case "no_tenant":      return "Aucun tenant actif détecté pour l'utilisateur courant.";
+    case "ok":             return tr("inventory:control.msg_ok", { period });
+    case "idempotent":     return tr("inventory:control.msg_idempotent", { period });
+    case "forbidden":      return tr("inventory:control.msg_forbidden");
+    case "invalid_period": return tr("inventory:control.msg_invalid", { period });
+    case "no_tenant":      return tr("inventory:control.msg_no_tenant");
   }
 }
 
