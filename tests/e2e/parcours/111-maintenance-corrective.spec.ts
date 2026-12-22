@@ -153,6 +153,20 @@ test("maintenance corrective : anomalie, ordre, pièces, temps, clôture techniq
     await expect(d).toBeHidden();
     await expect(page.getByTestId("eam-order-parts").locator("tbody tr").getByRole("cell")).toContainText([piece, "Prévu3", "Sorti2", "Retourné1", "Reste à sortir2", "Disponible9"]);
 
+    // Lot E2 : l'opération affectée à soi-même apparaît dans « Mes travaux », puis le temps se saisit depuis l'ordre.
+    obs.etape("affectation et Mes travaux");
+    await page.getByRole("button", { name: /^Affecter / }).first().click();
+    d = page.getByRole("dialog");
+    const moi = (await d.locator("option", { hasText: "(Moi)" }).textContent())!;
+    await d.getByLabel("Technicien", { exact: true }).selectOption({ label: moi });
+    await d.getByRole("button", { name: "Enregistrer" }).click();
+    await expect(d).toBeHidden();
+    await expect(page.getByTestId("eam-order-operations")).toContainText("Affectée à");
+    const ordre = page.url();
+    await page.goto("/maintenance/transactions?tab=my-work");
+    await expect(page.getByTestId("eam-my-work-item").filter({ hasText: `Fuite ${RUN}` })).toBeVisible();
+    await page.goto(ordre);
+
     obs.etape("temps réel et clôture technique");
     await actionOrdre(page, "Saisir du temps");
     d = page.getByRole("dialog");

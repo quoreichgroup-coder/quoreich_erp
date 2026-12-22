@@ -469,6 +469,7 @@ for (const width of LARGEURS) test(`techniciens à ${width}px : Mes travaux, aff
   const inconnues = await seedMaintenance(page);
   await page.goto(`${T}my-work`);
   const zone = page.getByTestId("eam-my-work");
+  await expect(zone.getByTestId("eam-my-work-item")).toHaveCount(4, { timeout: 30_000 });
   const cartes = await zone.getByTestId("eam-my-work-item").all();
   expect(cartes).toHaveLength(4);
   await expect(zone.getByText("Sans date prévue")).toBeVisible();

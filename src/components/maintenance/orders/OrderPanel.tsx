@@ -136,7 +136,7 @@ export function OrderPanel({ tenantId, setup, id, onClose }: { tenantId: string;
     {(dialog === "issue" || dialog === "return") && <PartsDialog order={o} mode={dialog} busy={busy} onClose={close}
       onSubmit={(data) => submit(dialog === "issue" ? "issue_parts" : "return_parts", data,
         dialog === "issue" ? tr("maintenance:messages.pieces_sorties_du_stock") : tr("maintenance:messages.pieces_retournees_au_stock"))} />}
-    {assigning && <AssignDialog tenantId={tenantId} seq={assigning.seq} current={assigning.current} busy={busy} onClose={() => setAssigning(null)}
+    {assigning && <AssignDialog tenantId={tenantId} seq={assigning.seq} current={assigning.current} me={user?.id} busy={busy} onClose={() => setAssigning(null)}
       onSubmit={async (userId) => {
         if (await run("assign_operation", { ...base, operation_id: assigning.id, user_id: userId }, tr("maintenance:technicians.assigned_done"))) setAssigning(null);
       }} />}

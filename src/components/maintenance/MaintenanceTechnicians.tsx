@@ -24,8 +24,8 @@ export function useTechnicians(tenantId: string, enabled = true) {
 }
 
 /** Affecter une opération à un technicien, ou retirer l'affectation (« Personne »). */
-export function AssignDialog({ tenantId, seq, current, busy, onClose, onSubmit }: {
-  tenantId: string; seq: number; current: string | null; busy: boolean; onClose: () => void; onSubmit: (userId: string | null) => void;
+export function AssignDialog({ tenantId, seq, current, me, busy, onClose, onSubmit }: {
+  tenantId: string; seq: number; current: string | null; me?: string; busy: boolean; onClose: () => void; onSubmit: (userId: string | null) => void;
 }) {
   const people = useTechnicians(tenantId);
   const [user, setUser] = useState(current ?? "");
@@ -34,7 +34,7 @@ export function AssignDialog({ tenantId, seq, current, busy, onClose, onSubmit }
       <DialogHeader><DialogTitle>{tr("maintenance:technicians.assign_title", { seq })}</DialogTitle></DialogHeader>
       <FieldSelect id="eam-assign-user" label={tr("maintenance:technicians.assignee")} value={user} onChange={setUser}
         placeholder={tr("maintenance:technicians.nobody")}
-        options={(people.data?.technicians ?? []).map((t) => ({ value: t.id, label: t.name }))} />
+        options={(people.data?.technicians ?? []).map((t) => ({ value: t.id, label: t.id === me ? `${t.name} (${tr("maintenance:technicians.worker_me")})` : t.name }))} />
       {people.error && <p role="alert" className="text-sm text-destructive">{people.error.message}</p>}
       <DialogFooter>
         <Button variant="outline" onClick={onClose}>{tr("maintenance:transactions.annuler")}</Button>
