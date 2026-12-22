@@ -65,6 +65,8 @@ async function creerArticle(page: Page, nom: string, mode: "purchased" | "manufa
   await expect(unite.locator("option")).not.toHaveCount(1);
   await unite.selectOption({ index: 1 });
   await d.getByLabel("Mode d’approvisionnement").selectOption(mode);
+  // Suivi par lot (VS-09) : il ne se change qu'avec un stock nul, donc dès la création.
+  await d.locator("#catalogue-item-tracking_mode").selectOption("batch");
   await d.getByRole("button", { name: "Enregistrer" }).click();
   await expect(d).toBeHidden();
 }
@@ -113,16 +115,19 @@ test("production : des articles à la version productive approuvée par un tiers
   await expect(d).toBeHidden();
   await creerArticle(page, produit, "manufactured");
   await creerArticle(page, composant, "purchased");
-  await page.goto("/inventory/transactions");
-  await page.getByRole("button", { name: "Ajustement de stock" }).click();
-  d = page.getByRole("dialog");
-  await choisir(d.getByLabel("Article"), composant);
-  await choisir(d.getByLabel("Dépôt"), depot);
-  await d.getByLabel("Quantité (±)").fill("100");
-  await d.getByLabel("Coût unitaire (excédent)").fill("50");
-  await d.getByLabel("Motif (obligatoire)").fill(`Stock initial ${RUN}`);
-  await d.getByRole("button", { name: "Enregistrer l'ajustement" }).click();
-  await expect(d).toBeHidden();
+  // Deux entrées : deux lots automatiques (60 + 40), pour choisir un lot autre que le FEFO.
+  for (const quantite of ["60", "40"]) {
+    await page.goto("/inventory/transactions");
+    await page.getByRole("button", { name: "Ajustement de stock" }).click();
+    d = page.getByRole("dialog");
+    await choisir(d.getByLabel("Article"), composant);
+    await choisir(d.getByLabel("Dépôt"), depot);
+    await d.getByLabel("Quantité (±)").fill(quantite);
+    await d.getByLabel("Coût unitaire (excédent)").fill("50");
+    await d.getByLabel("Motif (obligatoire)").fill(`Stock initial ${RUN}`);
+    await d.getByRole("button", { name: "Enregistrer l'ajustement" }).click();
+    await expect(d).toBeHidden();
+  }
 
   obs.etape("site, poste valorisé et rattachement");
   await page.goto("/production/master-data?tab=sites");
@@ -393,11 +398,64 @@ test("production : lancement contrôlé par la disponibilité des Stocks et comp
   expect(obs.inattendus(), JSON.stringify(obs.inattendus(), null, 2)).toEqual([]);
 });
 
+test("production : lot choisi à la sortie, lot saisi à l'entrée, généalogie du lot (VS-09)", async ({ page }) => {
+  test.setTimeout(300_000);
+  const obs = surveiller(page);
+  const lotProduit = `PF-${RUN}`.slice(0, 40);
+
+  obs.etape("ordre de 1 lancé");
+  await page.goto("/production/transactions?tab=orders");
+  await verifierSocieteE2E(page);
+  await page.getByRole("button", { name: "Nouvel ordre" }).click();
+  await choisir(page.getByRole("combobox", { name: "Version de fabrication", exact: true }), produit);
+  await page.locator("#production-order-quantity").fill("1");
+  await choisir(page.getByRole("combobox", { name: "Dépôt de sortie", exact: true }), depot);
+  await choisir(page.getByRole("combobox", { name: "Dépôt d'entrée", exact: true }), depot);
+  await page.getByRole("button", { name: "Créer l'ordre" }).click();
+  await page.getByRole("button", { name: "Lancer", exact: true }).click();
+  const lance = page.getByRole("table", { name: "Ordres de fabrication" }).getByRole("row").filter({ hasText: produit }).filter({ hasText: "Lancé" });
+  await expect(lance).toHaveCount(1);
+  const numero = (await lance.textContent())?.match(/OF-\d{4}-\d+/)?.[0] ?? "";
+  expect(numero).toMatch(/^OF-/);
+
+  obs.etape("sortie de 3 dans le second lot en stock (le FEFO aurait pris le premier)");
+  const lot = page.getByLabel(/^Lot pour /);
+  await expect(lot.locator("option")).toHaveCount(3);
+  const second = (await lot.locator("option").nth(2).textContent())?.split(" · ")[0] ?? "";
+  await lot.selectOption({ index: 2 });
+  await page.getByLabel(/^Quantité à mouvementer/).fill("3");
+  await page.getByRole("button", { name: "Sortir", exact: true }).click();
+  await expect(page.getByLabel(/^Quantité à mouvementer/)).toHaveValue("");
+
+  obs.etape("entrée de 1 dans le lot saisi");
+  await page.locator("#production-receive-quantity").fill("1");
+  await page.locator("#production-receive-batch").fill(lotProduit);
+  await page.getByRole("button", { name: "Entrer en stock", exact: true }).click();
+  await expect(page.locator("#production-receive-quantity")).toHaveValue("");
+  await page.getByRole("button", { name: "Fin technique", exact: true }).click();
+  await expect(lance).toHaveCount(0);
+
+  obs.etape("généalogie : le lot produit vient du second lot, et inversement");
+  await page.goto("/production/reporting?tab=genealogy");
+  await page.getByLabel("Lot ou article").fill(lotProduit);
+  await page.getByRole("button", { name: "Rechercher", exact: true }).click();
+  await page.getByRole("button", { name: new RegExp(`^${lotProduit} · `) }).click();
+  const arbre = page.getByRole("table", { name: "Généalogie du lot" });
+  await expect(arbre.getByRole("row").filter({ hasText: second })).toContainText(numero);
+  await expect(arbre.getByRole("row").filter({ hasText: second })).toContainText("3");
+  await page.getByLabel("Lot ou article").fill(second);
+  await page.getByRole("button", { name: "Rechercher", exact: true }).click();
+  await page.getByRole("button", { name: new RegExp(`^${second} · `) }).click();
+  await page.getByRole("button", { name: "Utilisations du lot" }).click();
+  await expect(page.getByRole("table", { name: "Généalogie du lot" }).getByRole("row").filter({ hasText: lotProduit })).toContainText(numero);
+  expect(obs.inattendus(), JSON.stringify(obs.inattendus(), null, 2)).toEqual([]);
+});
+
 const PAGES = [
   "/production",
   ...["orders", "conversion", "reviews", "routing-reviews", "version-reviews"].map((t) => `/production/transactions?tab=${t}`),
   ...["boms", "sites", "resources", "routings", "versions"].map((t) => `/production/master-data?tab=${t}`),
-  ...["requirements", "routing-times", "version-requirements", "forecast-preview", "demand-plans"].map((t) => `/production/reporting?tab=${t}`),
+  ...["requirements", "routing-times", "version-requirements", "forecast-preview", "demand-plans", "genealogy"].map((t) => `/production/reporting?tab=${t}`),
   ...["history", "routing-history", "resource-history", "version-history"].map((t) => `/production/control?tab=${t}`),
   ...["rules", "access"].map((t) => `/production/settings?tab=${t}`),
 ];

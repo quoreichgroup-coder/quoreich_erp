@@ -96,6 +96,8 @@ Une nomenclature approuvée est figée. Pour corriger son contenu, créer une no
 
 - **Paramètres → Règles** explique la validité, l’héritage et la séparation des validations.
 - **Lancement et disponibilité** : un ordre lancé réserve ses composants non consommés dans son dépôt de sortie. Le contrôle au lancement suit le réglage des Stocks (**Stocks → Paramètres**, contrôle de disponibilité : arrêté, avertir, bloquer). En « avertir », l’alerte apparaît dans les réservations de Stocks avec l’ordre de fabrication. La réservation tombe quand l’ordre est terminé, clôturé ou annulé.
+- **Lots** : pour un composant suivi par lot, la ligne de sortie propose les lots en stock du dépôt de sortie ; laissé sur « Lot automatique », Stocks choisit le lot qui périme le premier. Un retour sans lot rentre dans les lots sortis pour l’ordre. À l’entrée d’un produit suivi par lot, saisissez un numéro de lot ou laissez vide pour un numéro automatique. Un produit suivi par numéro de série ne se fabrique pas encore.
+- **Rapports → Traçabilité des lots** : recherchez un lot, puis lisez ses composants à tous les niveaux ou les lots où il a servi (rappel de produit).
 - **Paramètres → Autorisations** affiche les permissions effectives. Les boutons **Gérer les rôles** et **Gérer les activations** n’apparaissent que si le compte peut ouvrir les pages d’administration correspondantes.
 - **Tableau de bord** présente les nombres de nomenclatures par état pour la société courante, toutes révisions comprises.
 - **Transactions** sert aux validations soumises; **Contrôle** expose les historiques en lecture seule; **Rapports** présente les calculs et prévisions.

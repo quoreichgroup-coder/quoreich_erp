@@ -111,7 +111,9 @@ parcours navigateur.
   (Stocks en « bloquer » : lancement refusé ; « avertir » : lancement accepté et alerte « Ordre de fabrication » ;
   annulation ; réglage remis à « arrêté »). **Non déployé dans le nuage.** L'écran « Material cockpit » du backlog
   (disponibilité datée par opération) reste à faire : le détail de l'ordre et l'onglet Réservations de Stocks en tiennent lieu.
-- **Reste** : lots et généalogie (VS-09) ; recette métier du propriétaire.
+- **VS-09 livré le 22/12/2026** (§9, V385) : scénario SQL 7 contrôles ; IT Java vertes (50) ; parcours 136 sur site
+  8 sur 8 (sortie dans le second lot choisi, entrée dans un lot saisi, généalogie dans les deux sens). **Non déployé dans le nuage.**
+- **Reste** : recette métier du propriétaire.
 - Pour un produit fini, un **jeu de comptes d'article** « Produits finis » (36 / 736) donne la comptabilisation
   SYSCOHADA attendue ; sans jeu, les rôles par défaut de la société s'appliquent (311 / 6031).
 
@@ -161,3 +163,24 @@ désormais les ordres lancés, et inversement.
 `reserved_by_others` de la Maintenance (V402) ne relisent pas la disponibilité de Stocks ; ils peuvent différer du
 contrôle unique. Le contrôle de Stocks juge aussi les manques de l'article dans tous les dépôts, pas seulement
 le dépôt de sortie de l'ordre.
+
+## 9. VS-09 : lots et généalogie (décisions du 22/12/2026, V385)
+
+| Besoin | SAP | QERP |
+|---|---|---|
+| Lot du composant sorti | Détermination de lot (FEFO), saisie possible au retrait (MIGO 261) | FEFO de Stocks (V343) si aucun lot n'est choisi ; l'opérateur peut nommer un lot sur la ligne de sortie |
+| Retour | Retour du lot sorti (262) | Lot nommé (≤ net sorti de ce lot pour l'ordre), sinon réparti sur les lots sortis pour l'ordre, péremption la plus lointaine d'abord ; jamais un lot nouveau (QG053) |
+| Lot du produit | Lot créé à l'entrée (101), numéro saisi ou automatique | Numéro saisi (format des lots Stocks) ou `LOT-` automatique ; un numéro saisi ne sert qu'aux entrées du même ordre ; péremption = date + durée de vie de l'article |
+| Généalogie | Batch where-used (MB56), descendante et ascendante | Rapports → « Traçabilité des lots » : composants à tous les niveaux ou utilisations du lot (cycle et profondeur 20 bornés) |
+| Numéros de série | Profil de série | Hors MVP : création et conversion d'un ordre refusées pour un produit suivi par série |
+
+Fonctions : `pp_batch_links`, `pp_batch_genealogy` (internes) ; actions `batches`, `genealogy`, `batch_options` de
+`production_order` (lecture), champs `batch_id` (sortie / retour) et `batch_number` (entrée). Le choix de lot passe par
+le réglage de session `qerp.pp_batches`, lu par `pp_order_stock` ; le retour sans lot nommé passe par une branche ajoutée
+à `apply_stock_movement_batches` (patch contrôlé de la définition V343).
+
+**Constats pour le propriétaire (non tranchés)** :
+- un lot périmé **nommé** est sorti même si Stocks est en « tout bloquer » (choix explicite de l'opérateur) ;
+- chaque entrée partielle sans numéro crée un nouveau lot `LOT-` ;
+- les quantités de la généalogie sont par ordre, sans prorata entre plusieurs lots produits par le même ordre ;
+- la contre-passation d'une consommation automatique suit la même branche de retour, testée par un retour manuel sans lot.
