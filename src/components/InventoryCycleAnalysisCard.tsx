@@ -7,11 +7,18 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useInventorySettings, useWarehouses } from "@/hooks/use-inventory-data";
+import { useTranslation } from "react-i18next";
+import { tr } from "@/i18n";
+import { formatNumber } from "@/lib/locale-format";
 import { CYCLE_BASIS_LABEL, CYCLE_CLASS_LABEL, inventoryCycleAnalysis, type CycleClass } from "@/lib/inventory-cycle-count";
 
-const fmt = (amount: number) => amount.toLocaleString("fr-FR", { maximumFractionDigits: 2 });
+const fmt = (amount: number) => formatNumber(amount);
+/** Libellés du classement : clés de la base traduites, libellé de `inventory-cycle-count` en repli. */
+const classLabel = (key: CycleClass) => tr(`inventory:abc.class_${key}`, { defaultValue: CYCLE_CLASS_LABEL[key] });
+const basisLabel = (key: keyof typeof CYCLE_BASIS_LABEL) => tr(`inventory:abc.basis_${key}`, { defaultValue: CYCLE_BASIS_LABEL[key] });
 
 export function InventoryCycleAnalysisCard({ tenantId, canPlan }: { tenantId: string; canPlan: boolean }) {
+  useTranslation("inventory");
   const { data: warehouses = [], isError: warehousesError } = useWarehouses();
   const { data: settings } = useInventorySettings();
   const [selected, setSelected] = useState<string>();
@@ -24,33 +31,33 @@ export function InventoryCycleAnalysisCard({ tenantId, canPlan }: { tenantId: st
   const report = analysis.data?.configured ? analysis.data : undefined;
 
   return <Card className="border-border">
-    <CardHeader className="p-4 pb-2"><CardTitle className="text-sm">Analyse ABC par dépôt</CardTitle></CardHeader>
+    <CardHeader className="p-4 pb-2"><CardTitle className="text-sm">{tr("inventory:abc.title")}</CardTitle></CardHeader>
     <CardContent className="space-y-3 p-4 pt-2">
       <div className="space-y-1">
-        <Label htmlFor="inventory-abc-depot">Dépôt de l’analyse</Label>
+        <Label htmlFor="inventory-abc-depot">{tr("inventory:abc.depot")}</Label>
         <select id="inventory-abc-depot" className="min-w-0 max-w-full block h-9 w-full rounded-md border border-input bg-background px-2"
           value={warehouse} onChange={(event) => setSelected(event.target.value)}>
-          <option value="">Choisir un dépôt</option>
+          <option value="">{tr("inventory:abc.choose")}</option>
           {warehouses.map((w) => <option key={w.id} value={w.id}>{w.code} — {w.name}</option>)}
         </select>
       </div>
-      {warehousesError && <p role="alert" className="text-sm text-destructive">Les dépôts n’ont pas pu être chargés.</p>}
-      {analysis.isFetching && <p role="status" className="text-sm">Calcul du classement…</p>}
+      {warehousesError && <p role="alert" className="text-sm text-destructive">{tr("inventory:abc.depots_error")}</p>}
+      {analysis.isFetching && <p role="status" className="text-sm">{tr("inventory:abc.computing")}</p>}
       {analysis.isError && <div role="alert" className="text-sm text-destructive">{analysis.error.message}{" "}
-        <Button size="sm" variant="outline" onClick={() => void analysis.refetch()}>Réessayer</Button></div>}
+        <Button size="sm" variant="outline" onClick={() => void analysis.refetch()}>{tr("inventory:control.retry")}</Button></div>}
       {analysis.isSuccess && !report && <p className="text-sm">
-        Le classement utilise la règle du tournant. Configurez-la dans{" "}
-        <Link className="text-primary underline" to="/inventory/settings?tab=inventaires">Paramètres → Inventaires</Link>.
+        {tr("inventory:abc.needs_rule")}{" "}
+        <Link className="text-primary underline" to="/inventory/settings?tab=inventaires">{tr("inventory:abc.settings_link")}</Link>.
       </p>}
       {report && <>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm text-muted-foreground">
-            {CYCLE_BASIS_LABEL[report.basis]}{report.lookback_months !== null ? ` · ${report.lookback_months} mois` : ""}
-            {" · "}{report.total_articles} article(s) analysé(s), {report.due_total} à échéance.
+            {basisLabel(report.basis)}{report.lookback_months !== null ? ` · ${tr("inventory:abc.months", { count: report.lookback_months })}` : ""}
+            {" · "}{tr("inventory:abc.summary", { total: report.total_articles, due: report.due_total })}
           </p>
           {canPlan && <Button asChild size="sm" variant="outline">
             <Link to={`/inventory/transactions?${new URLSearchParams({ tab: "inventory-cycle", depot: warehouse })}`}>
-              Préparer le tournant
+              {tr("inventory:abc.prepare")}
             </Link>
           </Button>}
         </div>
@@ -58,24 +65,24 @@ export function InventoryCycleAnalysisCard({ tenantId, canPlan }: { tenantId: st
           {(Object.keys(CYCLE_CLASS_LABEL) as CycleClass[]).map((key) => {
             const total = report.classes.find((row) => row.class === key);
             return <div key={key} className="space-y-1 rounded-md border p-2 text-sm">
-              <p className="font-medium">{CYCLE_CLASS_LABEL[key]}</p>
-              <p>{total?.articles ?? 0} article(s)</p>
-              <p className="text-xs text-muted-foreground">{total?.due ?? 0} à compter</p>
+              <p className="font-medium">{classLabel(key)}</p>
+              <p>{tr("inventory:abc.articles", { count: total?.articles ?? 0 })}</p>
+              <p className="text-xs text-muted-foreground">{tr("inventory:abc.due", { count: total?.due ?? 0 })}</p>
               <p className="text-xs text-muted-foreground">
-                {report.total_weight ? fmt((total?.weight ?? 0) * 100 / report.total_weight) : "0"} % de la valeur
+                {tr("inventory:abc.share", { percent: report.total_weight ? fmt((total?.weight ?? 0) * 100 / report.total_weight) : "0" })}
               </p>
             </div>;
           })}
         </div>
         {!!report.top.length && <>
-          <p className="text-xs text-muted-foreground">Articles de plus forte valeur selon la base choisie.</p>
-          <Table aria-label="Analyse ABC des articles">
-            <TableHeader><TableRow>{["Article", "Valeur comptable", "% cumulé", "Classe"].map((label) =>
+          <p className="text-xs text-muted-foreground">{tr("inventory:abc.top")}</p>
+          <Table aria-label={tr("inventory:abc.table")}>
+            <TableHeader><TableRow>{[tr("inventory:reporting.c_item"), tr("inventory:abc.h_value"), tr("inventory:abc.h_cumul"), tr("inventory:abc.h_class")].map((label) =>
               <TableHead key={label}>{label}</TableHead>)}</TableRow></TableHeader>
             <TableBody>{report.top.map((row) => <TableRow key={row.item_id}>
               <TableCell>{row.code} — {row.name}</TableCell><TableCell>{fmt(row.weight)}</TableCell>
               <TableCell>{row.cumulative_percent === null ? "—" : `${fmt(row.cumulative_percent)} %`}</TableCell>
-              <TableCell><Badge variant="secondary">{CYCLE_CLASS_LABEL[row.class]}</Badge></TableCell>
+              <TableCell><Badge variant="secondary">{classLabel(row.class)}</Badge></TableCell>
             </TableRow>)}</TableBody>
           </Table>
         </>}

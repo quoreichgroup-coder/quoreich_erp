@@ -410,5 +410,31 @@
     "table": "Inventory closing detail",
     "no_unit": "Not set",
     "close": "Close"
+  },
+  "abc": {
+    "class_A": "Class A",
+    "class_B": "Class B",
+    "class_C": "Class C",
+    "class_N": "No value",
+    "basis_stock_value": "Stock value in the warehouse",
+    "basis_outflow_value": "Valued issues from the warehouse",
+    "title": "ABC analysis by warehouse",
+    "depot": "Warehouse analysed",
+    "choose": "Choose a warehouse",
+    "depots_error": "The warehouses could not be loaded.",
+    "computing": "Computing the classification…",
+    "needs_rule": "The classification uses the cycle count rule. Set it up in",
+    "settings_link": "Settings → Stock counts",
+    "months": "{{count}} months",
+    "summary": "{{total}} item(s) analysed, {{due}} due.",
+    "prepare": "Prepare the cycle count",
+    "articles": "{{count}} item(s)",
+    "due": "{{count}} to count",
+    "share": "{{percent}} % of the value",
+    "top": "Highest-value items on the chosen basis.",
+    "table": "ABC analysis of items",
+    "h_value": "Book value",
+    "h_cumul": "Cumulative %",
+    "h_class": "Class"
   }
 }

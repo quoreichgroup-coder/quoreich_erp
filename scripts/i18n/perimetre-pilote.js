@@ -142,6 +142,7 @@ export const FICHIERS_PILOTES = [
   "src/pages/APTransactions.tsx",
   "src/components/ApprovalThresholdsEditor.tsx",
   "src/components/InventoryCloseDetailDialog.tsx",
+  "src/components/InventoryCycleAnalysisCard.tsx",
   "src/pages/Inventory.tsx",
   "src/pages/InventoryControl.tsx",
   "src/pages/InventoryMasterData.tsx",

@@ -410,5 +410,31 @@
     "table": "Détail de la clôture de stock",
     "no_unit": "Non renseignée",
     "close": "Fermer"
+  },
+  "abc": {
+    "class_A": "Classe A",
+    "class_B": "Classe B",
+    "class_C": "Classe C",
+    "class_N": "Sans valeur",
+    "basis_stock_value": "Valeur en stock au dépôt",
+    "basis_outflow_value": "Sorties valorisées du dépôt",
+    "title": "Analyse ABC par dépôt",
+    "depot": "Dépôt de l’analyse",
+    "choose": "Choisir un dépôt",
+    "depots_error": "Les dépôts n’ont pas pu être chargés.",
+    "computing": "Calcul du classement…",
+    "needs_rule": "Le classement utilise la règle du tournant. Configurez-la dans",
+    "settings_link": "Paramètres → Inventaires",
+    "months": "{{count}} mois",
+    "summary": "{{total}} article(s) analysé(s), {{due}} à échéance.",
+    "prepare": "Préparer le tournant",
+    "articles": "{{count}} article(s)",
+    "due": "{{count}} à compter",
+    "share": "{{percent}} % de la valeur",
+    "top": "Articles de plus forte valeur selon la base choisie.",
+    "table": "Analyse ABC des articles",
+    "h_value": "Valeur comptable",
+    "h_cumul": "% cumulé",
+    "h_class": "Classe"
   }
 }
