@@ -74,7 +74,7 @@ test("planification : trésorerie réelle, factures approuvées, modes paramétr
   test.setTimeout(90_000);
   await page.goto("/payables/payment-planning");
   await expect(page.getByTestId("ap-planning-cash")).toContainText("1 200 000 XOF");
-  await expect(page.getByTestId("ap-planning-cash")).toContainText("1 compte(s) en devise non additionné(s)");
+  await expect(page.getByTestId("ap-planning-cash")).toContainText("1 compte actif en XOF · 1 compte en devise non additionné");
   const lignes = page.getByRole("table", { name: "Échéancier de paiement" }).locator("tbody tr");
   await expect(lignes).toHaveCount(2);
   await expect(page.getByRole("table", { name: "Échéancier de paiement" })).not.toContainText("FF-BROUILLON");
@@ -88,3 +88,69 @@ test("planification : trésorerie réelle, factures approuvées, modes paramétr
   const modes = await page.getByRole("dialog").locator("#st-method option").allInnerTexts();
   expect(modes).toEqual(["Virement bancaire", "Chèque"]);
 });
+
+const contexteAnglais = { language: "en", locale: "en-GB", timezone: "Africa/Ouagadougou", source_language: "fr", user_language: "en", user_locale: "en-GB",
+  tenant_language: "fr", tenant_locale: "fr-BF", allowed_languages: ["fr", "en"], tenant_languages: [] };
+
+async function enAnglais(page: Page) {
+  await page.route(/\/rest\/v1\/rpc\/my_language_context/, (r) => r.fulfill({ json: contexteAnglais }));
+  await page.route(/\/rest\/v1\/languages/, (r) => r.fulfill({ json: [{ code: "fr", label: "Français", direction: "ltr", default_locale: "fr-FR", is_source: true },
+    { code: "en", label: "English", direction: "ltr", default_locale: "en-GB", is_source: false }] }));
+}
+
+// Planification et paramètres traduits : aucun texte français ni clé brute, sans débordement à 390 px.
+const CLE_BRUTE = /\bpayables[.:][a-z_.]+\b/;
+for (const width of [1440, 390]) {
+  test(`transactions, planification, rapports et paramètres fournisseurs en anglais à ${width}px`, async ({ page }, info) => {
+    test.setTimeout(90_000);
+    await page.setViewportSize({ width, height: 900 });
+    await enAnglais(page);
+    await page.goto("/payables/payment-planning", { waitUntil: "networkidle" });
+    await expect(page.locator("html")).toHaveAttribute("lang", /^en/);
+    await expect(page.getByRole("heading", { name: "Payment planning" }).first()).toBeVisible();
+    await expect(page.getByTestId("ap-planning-cash")).toContainText("1 active account in XOF · 1 foreign-currency account not added");
+    await expect(page.getByRole("table", { name: "Payment schedule" }).locator("tbody tr")).toHaveCount(2);
+    await expect(page.getByRole("button", { name: "Pay invoice FF-1" })).toBeVisible();
+    await expect(page.locator("main")).not.toContainText(CLE_BRUTE);
+    await contained(page);
+    await info.attach(`planning-en-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
+
+    await page.goto("/payables/transactions", { waitUntil: "networkidle" });
+    await expect(page.getByRole("heading", { name: "Accounts payable: transactions" }).first()).toBeVisible();
+    await expect(page.getByRole("tab", { name: /^Invoices \(\d+\)$/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Pay", exact: true }).first()).toBeVisible();
+    await expect(page.locator("main")).not.toContainText(CLE_BRUTE);
+    await contained(page);
+    await info.attach(`transactions-en-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
+    await page.getByRole("tab", { name: "Payments" }).click();
+    await expect(page.getByRole("table", { name: "Supplier payments" })).toBeVisible();
+    await expect(page.locator("main")).not.toContainText(CLE_BRUTE);
+
+    await page.goto("/payables/reporting", { waitUntil: "networkidle" });
+    await expect(page.getByRole("heading", { name: "Supplier reports" }).first()).toBeVisible();
+    const balance = page.getByRole("table", { name: "Aged payables by supplier" });
+    await expect(balance.locator("thead")).toContainText("Current");
+    await expect(balance.locator("thead")).toContainText("1-30 d");
+    await expect(page.getByTestId("ap-aging-reconciliation")).toContainText(/Aged balance|Computing/);
+    await page.getByRole("tab", { name: "Supplier performance" }).click();
+    await expect(page.getByRole("table", { name: "Supplier performance" })).toBeVisible();
+    await expect(page.locator("main")).not.toContainText(CLE_BRUTE);
+    await contained(page);
+    await info.attach(`reporting-en-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
+
+    await page.goto("/payables/settings", { waitUntil: "networkidle" });
+    await expect(page.getByRole("heading", { name: "Accounts payable settings" }).first()).toBeVisible();
+    await expect(page.getByLabel("Purchase order required")).toBeVisible();
+    await expect(page.getByLabel("Payment terms start")).toContainText("Invoice date");
+    await page.getByRole("tab", { name: "Approval" }).click();
+    const seuils = page.getByTestId("approval-thresholds-ap");
+    await expect(seuils.getByRole("heading", { name: "Approval thresholds" })).toBeVisible();
+    await expect(seuils).toContainText(/Add the level|Changes require the right “ap\.settings”/);
+    await expect(page.locator("main")).not.toContainText(/\bsettings[.:][a-z_.]+\b/);
+    await page.getByRole("tab", { name: "Numbering" }).click();
+    await expect(page.getByRole("table", { name: "Document numbering" })).toBeVisible();
+    await expect(page.locator("main")).not.toContainText(CLE_BRUTE);
+    await contained(page);
+    await info.attach(`settings-en-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
+  });
+}

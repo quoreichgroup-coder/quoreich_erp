@@ -152,5 +152,35 @@
       "functional_location": "Postes techniques",
       "warehouse_bin": "Emplacements de dépôt"
     }
+  },
+  "approval_thresholds": {
+    "doc_pr": "Demandes d'achat",
+    "doc_po": "Commandes",
+    "doc_invoices": "Factures fournisseurs",
+    "doc_expenses": "Notes de frais",
+    "duplicate": "Ce niveau existe déjà pour ce type de pièce.",
+    "right_required": "Droit « {{right}} » requis.",
+    "saved": "Seuil enregistré",
+    "deleted": "Seuil supprimé",
+    "title": "Seuils d'approbation",
+    "intro": "À la soumission, la pièce parcourt les niveaux du plus petit plafond au plus grand, jusqu'à celui qui couvre son montant (plafond vide = dernier niveau). Sans aucun seuil, un seul niveau L1 s'applique.",
+    "who": "Qui peut approuver un niveau : droits du catalogue « approve_l1 » à « approve_l{{max}} ».",
+    "expense_author": "L'auteur d'une note ne l'approuve jamais.",
+    "table": "Niveaux et seuils d’approbation",
+    "level": "Niveau",
+    "ceiling": "Plafond",
+    "approver": "Approbateur",
+    "sla": "Délai cible (h)",
+    "actions": "Actions",
+    "none": "Aucun seuil : un seul niveau L1.",
+    "no_ceiling": "Sans plafond",
+    "delete_label": "Supprimer le niveau {{level}}",
+    "delete_q": "Supprimer le niveau {{level}} ?",
+    "doc_type": "Type de pièce",
+    "level_ph": "L1 : responsable",
+    "ceiling_input": "Plafond (vide = sans)",
+    "approver_ph": "Directeur financier",
+    "add": "Ajouter le niveau",
+    "reserved": "Modification réservée au droit « {{right}} »."
   }
 }
