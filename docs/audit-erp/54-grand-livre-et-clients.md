@@ -45,7 +45,7 @@ L'encours de crédit et la balance âgée ne lisent que des postes comptabilisé
 | 2. Encours unique, balance âgée sans brouillon | Fait | `GrandLivreClientsIT.encours` : brouillon ignoré, limite dépassée (95), avoir non imputé en crédit |
 | 3. Seuils de risque paramétrables | Fait (V426) | Retards 0 / 30 / 60 jours dans les paramètres Clients, ordre imposé ; `GrandLivreClientsIT.seuilsDeRisque` |
 | 4. Écran de contrôle | Fait | `tests/e2e/clients-controle.spec.ts` : piste d'audit `GLB-AR%`, « Âge moyen », anglais sans texte français, 390 et 1440 px sans débordement. Onglet Relances traduit et vérifié dans le même test |
-| 5. Parcours connecté | À faire | Demande la pile sur site avec V425 ; V425 n'est pas en production |
+| 5. Parcours sur site | Fait | `tests/e2e/sur-site/139-grand-livre-clients.spec.ts` après le parcours 10, sur une base neuve à V434 : contre-passation d'une écriture de facture refusée par l'API (422, QG040), encours au plus égal aux factures émises, piste d'audit `GLB-AR`, seuils enregistrés puis désordre refusé (422), écrans relus ; 4/4 (approbateur ignoré, sans compte local) |
 | 6. ROXGOLD | Fait en production le 21/12 | VT-2026-000003, concordance clients à zéro ; avoir CN-2026-0001 à confirmer |
 
 Non-régression : 17 classes Java vertes (schéma, isolation, configuration des modules, grand livre, trésorerie, contrat OpenAPI).
