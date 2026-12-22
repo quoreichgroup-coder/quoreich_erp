@@ -14,11 +14,12 @@ de facture), Sage 300 (A/P batches, GL integration), Sage X3 (comptes collectifs
 | 4 | Balance âgée fournisseurs | `ap_aging_at` (V240) : factures approuvées seulement, règlements, avoirs et avances imputés à la date ; `ap_aging_view` (V9, qui comptait les brouillons) n'est plus lue par aucun écran | Conforme |
 | 5 | Piste d'audit de Fournisseurs → Contrôle | `useAPAuditTrail` filtre `GLB-AP%` (GAP-015) | Conforme |
 | 6 | Écran Fournisseurs → Contrôle | textes français en dur, dates en `fr-FR`, tableaux sans défilement au téléphone | Corrigé : traduit (fr / en), tableaux défilants, test navigateur `fournisseurs-controle.spec.ts` |
+| 7 | Écrans Fournisseurs → Transactions, Rapports, Paramètres, Planification des paiements ; éditeur des seuils d'approbation (partagé AP / Achats / notes de frais) | textes français en dur (dont « Pay », « Filters », « Payable » en anglais dans l'écran français), `toLocaleString("fr-FR")`, pluriels « (s) », pourcentages et semaines formatés à la main | Corrigé : traduits (fr / en, ~330 clés `payables` + 27 `settings`), nombres et dates selon la langue, singulier / pluriel réels, libellés reliés aux champs, tableaux défilants au téléphone ; libellés français conservés pour les parcours ; test navigateur `ap-aging-planning-responsive.spec.ts` (anglais à 1440 et 390 px) |
 
 ## 2. Reste à faire
 
-- Traduire les autres écrans Fournisseurs (`APTransactions`, `APReporting`, `APSettings`, `APPaymentPlanning`) et l'éditeur
-  partagé des seuils d'approbation (`ApprovalThresholdsEditor`, commun avec Approvisionnement).
+- Écrans Fournisseurs : tous traduits (constat 7). Restent en français seul les composants appelés par ces écrans et
+  appartenant à d'autres modules (règlement par tiers, avances, avoirs fournisseurs, retenues à la source, reprise des dettes).
 - Tickets GL décidés par le propriétaire le 22/12/2026 : WP04 clos (garder `is_active` + `replaced_by`, pas de validité
   datée ; matrice `DECIDED_DEFAULT`) ; WP06 et WP31 accordés, réalisés dans la branche `feature/gl/mise-en-route`
   (audit 56, V450).
