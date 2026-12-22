@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { FieldSelect } from "@/components/maintenance/MaintenanceCommon";
 import { maintenanceErrorMessage, useMaintenanceMutation, type MaintenanceListFilter } from "@/hooks/use-maintenance";
 import { PRIORITY_LABEL, type MaintenanceWriteAction } from "@/lib/maintenance";
+import { clearDialogError, notifyDone, notifyRefused } from "@/lib/maintenance-feedback";
 import { tr } from "@/i18n";
 
 export type Run = (action: MaintenanceWriteAction, data: Record<string, unknown>, done?: string) => Promise<boolean>;
@@ -13,12 +13,12 @@ export type Run = (action: MaintenanceWriteAction, data: Record<string, unknown>
 export function useRun(tenantId: string): { run: Run; busy: boolean } {
   const mutation = useMaintenanceMutation(tenantId);
   const run: Run = async (action, data, done) => {
+    clearDialogError();
     try {
-      await mutation.mutateAsync({ action, data });
-      if (done) toast.success(done);
+      notifyDone(done, await mutation.mutateAsync({ action, data }));
       return true;
     } catch (error) {
-      toast.error(maintenanceErrorMessage(error));
+      notifyRefused(maintenanceErrorMessage(error));
       return false;
     }
   };

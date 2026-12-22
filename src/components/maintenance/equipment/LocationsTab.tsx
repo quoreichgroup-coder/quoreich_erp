@@ -14,7 +14,7 @@ import { FieldSelect } from "@/components/maintenance/MaintenanceCommon";
 import { useCodeStructures } from "@/hooks/use-code-structures";
 import { levelsSummary, maskExample, maskLevel, parentCode } from "@/lib/code-structures";
 import { type MaintenanceLocation, type MaintenanceSetup } from "@/lib/maintenance";
-import { GuardedCancel, GuardedDialog } from "@/components/maintenance/common/unsaved";
+import { DialogError, GuardedCancel, GuardedDialog } from "@/components/maintenance/common/unsaved";
 import { tr } from "@/i18n";
 import { useSave } from "@/components/maintenance/common/use-save";
 
@@ -118,6 +118,7 @@ function LocationDialog({ setup, location, busy, onClose, onSubmit }: {
         <div className="flex items-center gap-2"><Switch id="eam-location-active" checked={active} onCheckedChange={setActive} />
           <Label htmlFor="eam-location-active">{tr("maintenance:master_data.actif")}</Label></div>
       </div>
+      <DialogError />
       <DialogFooter>
         <GuardedCancel>{tr("maintenance:master_data.annuler")}</GuardedCancel>
         <Button disabled={busy || !code.trim() || !name.trim() || (!location && Boolean(codeProblem))} onClick={() => onSubmit(location

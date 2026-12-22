@@ -1,6 +1,5 @@
 import { useRef } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
 import { moduleRpc } from "@/api/rpc";
 import type {
   MaintenanceNotification, MaintenanceOrder, MaintenanceOrderSummary, MaintenanceReadAction, MaintenanceSetup,
@@ -9,6 +8,7 @@ import type {
 } from "@/lib/maintenance";
 import { RequestIds, requestKey } from "@/lib/maintenance-audit";
 
+import { clearDialogError, notifyDone, notifyRefused } from "@/lib/maintenance-feedback";
 import { tr } from "@/i18n";
 /** Refus de la base, avec son SQLSTATE (QG050 règle métier, 40001 version périmée, 42501 droit ou société). */
 export class MaintenanceError extends Error {
@@ -203,12 +203,13 @@ export function useMaintenanceRun(tenantId: string) {
   return {
     busy: mutation.isPending,
     run: async (action: MaintenanceWriteAction, data: Record<string, unknown>, done?: string) => {
+      clearDialogError();
       try {
         const reply = await mutation.mutateAsync({ action, data });
-        if (done) toast.success(done);
+        notifyDone(done, reply);
         return reply;
       } catch (error) {
-        toast.error(maintenanceErrorMessage(error));
+        notifyRefused(maintenanceErrorMessage(error));
         return null;
       }
     },

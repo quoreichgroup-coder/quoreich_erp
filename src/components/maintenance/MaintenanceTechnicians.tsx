@@ -15,7 +15,7 @@ import { getFormatLocale } from "@/lib/locale-format";
 import { TREND_MONTHS, monthLabel, type TrendMonths } from "@/lib/maintenance-trends";
 import {
   groupByDay, remainingPlanned, type MaintenanceTechnician, type MyWorkItem, type TechnicianHours, personLabel } from "@/lib/maintenance-technicians";
-import { GuardedCancel, GuardedDialog } from "@/components/maintenance/common/unsaved";
+import { DialogError, GuardedCancel, GuardedDialog } from "@/components/maintenance/common/unsaved";
 import { availabilityLabel, isUnavailable } from "@/lib/maintenance-crews";
 import { tr } from "@/i18n";
 
@@ -47,6 +47,7 @@ export function AssignDialog({ tenantId, seq, day, current, me, busy, onClose, o
       {chosen && isUnavailable(chosen.availability) && <p role="alert" className="rounded-md border border-destructive/40 p-2 text-sm" data-testid="eam-assign-unavailable">
         {tr("maintenance:crews.assign_warning", { name: personLabel(chosen.name), state: availabilityLabel(chosen.availability) })}</p>}
       {people.error && <p role="alert" className="text-sm text-destructive">{people.error.message}</p>}
+      <DialogError />
       <DialogFooter>
         <GuardedCancel>{tr("maintenance:transactions.annuler")}</GuardedCancel>
         <Button disabled={busy || (user || null) === current} onClick={() => onSubmit(user || null)}>{tr("maintenance:transactions.enregistrer")}</Button>
@@ -130,6 +131,7 @@ function MyTimeDialog({ item, busy, onClose, onSubmit }: {
           <Label htmlFor="eam-my-final">{tr("maintenance:transactions.travaux_termines_confirmation_finale")}</Label></div>
         {final && parsed === 0 && <p className="text-xs text-muted-foreground">{tr("maintenance:ui.final_without_hours")}</p>}
       </div>
+      <DialogError />
       <DialogFooter>
         <GuardedCancel>{tr("maintenance:transactions.annuler")}</GuardedCancel>
         <Button disabled={busy || !valid} onClick={() => onSubmit({ hours: parsed, work_date: workDate || null, notes: notes || null, final })}>

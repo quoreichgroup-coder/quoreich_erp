@@ -1,7 +1,8 @@
-import { createContext, Fragment, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, Fragment, useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { appConfirm } from "@/lib/app-dialogs";
+import { clearDialogError, dialogErrorStore } from "@/lib/maintenance-feedback";
 import { tr } from "@/i18n";
 
 /**
@@ -94,6 +95,8 @@ export function GuardedDialog({ busy = false, onClose, children }: { busy?: bool
   // Une fenêtre de saisie est modale : toute saisie dans une fenêtre (la question de confirmation n'en est pas une) est la sienne.
   const { touched } = useTouched((target) => target.closest('[role="dialog"]') !== null);
   useUnsaved(touched, "dialog");
+  // Un refus affiché appartient à la fenêtre qui l'a reçu : une fenêtre qui s'ouvre ou se ferme repart sans message.
+  useEffect(() => { clearDialogError(); return clearDialogError; }, []);
   // La fenêtre de confirmation est « à côté » de celle-ci : ses clics ne doivent pas relancer une fermeture.
   const asking = useRef(false);
   const request = useCallback(() => {
@@ -108,6 +111,12 @@ export function GuardedDialog({ busy = false, onClose, children }: { busy?: bool
   return <CloseContext.Provider value={{ request, busy }}>
     <Dialog open onOpenChange={(next) => { if (!next) request(); }}>{children}</Dialog>
   </CloseContext.Provider>;
+}
+
+/** Dernier refus de la base, dans la fenêtre : le toast seul disparaît et se lit loin du champ à corriger. */
+export function DialogError() {
+  const message = useSyncExternalStore(dialogErrorStore.subscribe, dialogErrorStore.get);
+  return message ? <p role="alert" data-testid="eam-dialog-error" className="rounded-md border border-destructive/40 p-2 text-sm text-destructive">{message}</p> : null;
 }
 
 /** Bouton « Annuler » d'une fenêtre gardée : même chemin que Échap ou le clic à côté. */

@@ -26,7 +26,7 @@ import {
   type MaintenanceEngineering, type MaintenanceEquipment, type MaintenanceEquipmentDetail, type MaintenanceSetup,
   personName,
 } from "@/lib/maintenance";
-import { GuardedCancel, GuardedDialog } from "@/components/maintenance/common/unsaved";
+import { DialogError, GuardedCancel, GuardedDialog } from "@/components/maintenance/common/unsaved";
 import { tr } from "@/i18n";
 import { useSave } from "@/components/maintenance/common/use-save";
 
@@ -181,6 +181,7 @@ function ObjectDialog({ setup, equipment, busy, onClose, onSubmit, engineering, 
         <p className="text-xs text-muted-foreground">{tr("maintenance:audit.default_section_hint")}</p>
         <p className="text-xs text-muted-foreground">{tr("maintenance:master_data.mise_en_service_installation_demontage_et")}</p>
       </div>
+      <DialogError />
       <DialogFooter>
         <GuardedCancel>{tr("maintenance:master_data.annuler")}</GuardedCancel>
         <Button disabled={busy} onClick={() => onSubmit({

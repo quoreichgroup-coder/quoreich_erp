@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { keepDialogError } from "@/lib/maintenance-feedback";
 import { DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
-import { confirmLeavePage, GuardedCancel, GuardedDialog, UnsavedZone, useUnsavedZone } from "@/components/maintenance/common/unsaved";
+import { confirmLeavePage, DialogError, GuardedCancel, GuardedDialog, UnsavedZone, useUnsavedZone } from "@/components/maintenance/common/unsaved";
 
 const answer = vi.hoisted(() => ({ confirm: vi.fn<(message: string) => Promise<boolean>>() }));
 vi.mock("@/lib/app-dialogs", () => ({ appConfirm: answer.confirm }));
@@ -17,6 +18,7 @@ function Form({ busy = false, onClose }: { busy?: boolean; onClose: () => void }
       <DialogTitle>Saisie</DialogTitle><DialogDescription>Essai</DialogDescription>
       <input aria-label="motif" value={text} onChange={(e) => setText(e.target.value)} />
       <Switch aria-label="option" checked={on} onCheckedChange={setOn} />
+      <DialogError />
       <GuardedCancel>Annuler</GuardedCancel>
     </DialogContent>
   </GuardedDialog>;
@@ -87,6 +89,16 @@ describe("fenêtre gardée", () => {
     fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
     expect(onClose).not.toHaveBeenCalled();
     expect(answer.confirm).not.toHaveBeenCalled();
+  });
+
+  it("montre le refus dans la fenêtre, et repart sans message à la réouverture", () => {
+    const { unmount } = render(<Form onClose={() => {}} />);
+    expect(screen.queryByRole("alert")).toBeNull();
+    act(() => keepDialogError("Quantité supérieure au stock"));
+    expect(screen.getByRole("alert")).toHaveTextContent("Quantité supérieure au stock");
+    unmount();
+    render(<Form onClose={() => {}} />);
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("désarme l'avertissement du navigateur une fois fermée", () => {

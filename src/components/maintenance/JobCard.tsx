@@ -34,6 +34,7 @@ export function JobCardButtons({ tenantId, order }: { tenantId: string; order: M
     try {
       const [{ model, company }, { jobCardXlsxBytes }] = await Promise.all([prepare(tenantId, order), import("@/lib/maintenance-job-card-pdf")]);
       downloadXlsx(jobCardXlsxBytes(model, company), fileName);
+      toast.success(tr("maintenance:job_card.excel_done"), { description: `${fileName}.xlsx` });
     } catch (error) {
       toast.error(tr("maintenance:job_card.loading_error"), { description: error instanceof Error ? error.message : undefined });
     }

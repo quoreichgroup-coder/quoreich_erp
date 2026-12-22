@@ -16,7 +16,7 @@ import {
   NOTIFICATION_STATUS_LABEL, PRIORITY_LABEL, toLocalInput, type MaintenanceNotification, type MaintenancePriority, type MaintenanceSetup,
   personName,
 } from "@/lib/maintenance";
-import { GuardedCancel, GuardedDialog } from "@/components/maintenance/common/unsaved";
+import { DialogError, GuardedCancel, GuardedDialog } from "@/components/maintenance/common/unsaved";
 import { tr } from "@/i18n";
 import { PAGE_SIZE, PRIORITIES, ListToolbar, useListFilter, useRun } from "@/components/maintenance/common/lists";
 
@@ -132,6 +132,7 @@ function QualifyDialog({ setup, notification, busy, onClose, onSubmit }: {
         <FieldSelect id="eam-qualify-symptom" label={tr("maintenance:transactions.symptome")} value={symptom} onChange={setSymptom} placeholder="—" options={refs("symptom", symptom)} />
         <FieldSelect id="eam-qualify-cause" label={tr("maintenance:transactions.cause")} value={cause} onChange={setCause} placeholder="—" options={refs("cause", cause)} />
       </div>
+      <DialogError />
       <DialogFooter>
         <GuardedCancel>{tr("maintenance:transactions.annuler")}</GuardedCancel>
         <Button disabled={busy} onClick={() => onSubmit({ priority, ...changed("symptom_id", symptom, notification.symptom_id), ...changed("cause_id", cause, notification.cause_id) })}>
@@ -172,6 +173,7 @@ function FailureDialog({ setup, notification, busy, onClose, onSubmit }: {
             <Input id="eam-failure-end" type="datetime-local" value={end} onChange={(e) => setEnd(e.target.value)} /></div>
         </>}
       </div>
+      <DialogError />
       <DialogFooter>
         <GuardedCancel>{tr("maintenance:transactions.annuler")}</GuardedCancel>
         <Button disabled={busy || !valid} onClick={() => onSubmit({
@@ -208,6 +210,7 @@ function NotifyDialog({ setup, busy, onClose, onSubmit }: {
         {symptoms.length > 0 && <FieldSelect id="eam-notify-symptom" label={tr("maintenance:transactions.symptome")} value={symptom} onChange={setSymptom}
           placeholder="—" options={symptoms.map((s) => ({ value: s.id, label: s.label }))} />}
       </div>
+      <DialogError />
       <DialogFooter>
         <GuardedCancel>{tr("maintenance:transactions.annuler")}</GuardedCancel>
         <Button disabled={busy || !equipment || !title.trim()} onClick={() => onSubmit({
@@ -232,6 +235,7 @@ function RejectDialog({ setup, busy, notification, onClose, onSubmit }: {
         placeholder="—" options={reasons.map((r) => ({ value: r.id, label: r.label }))} />}
       <div className="space-y-1"><Label htmlFor="eam-reject-reason">{tr("maintenance:transactions.commentaire_du_refus")}</Label>
         <Textarea id="eam-reject-reason" value={reason} maxLength={1000} onChange={(e) => setReason(e.target.value)} /></div>
+      <DialogError />
       <DialogFooter>
         <GuardedCancel>{tr("maintenance:transactions.annuler")}</GuardedCancel>
         <Button disabled={busy || (!reasonId && !reason.trim())} onClick={() => onSubmit({

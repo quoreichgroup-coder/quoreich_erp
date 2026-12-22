@@ -4,7 +4,7 @@ import { DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/compon
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-import { GuardedCancel, GuardedDialog } from "@/components/maintenance/common/unsaved";
+import { DialogError, GuardedCancel, GuardedDialog } from "@/components/maintenance/common/unsaved";
 import { tr } from "@/i18n";
 export function TextField({ id, label, value, onChange, type = "text", required, disabled, min, step }: {
   id: string; label: string; value: string; onChange: (value: string) => void; type?: string; required?: boolean;
@@ -23,6 +23,7 @@ export function FormDialog({ title, busy, canSubmit, onClose, onSubmit, children
     <DialogContent className="max-h-[90vh] overflow-y-auto">
       <DialogHeader><DialogTitle>{title}</DialogTitle></DialogHeader>
       <div className="space-y-3">{children}</div>
+      <DialogError />
       <DialogFooter>
         <GuardedCancel>{tr("maintenance:forms.annuler")}</GuardedCancel>
         <Button disabled={busy || !canSubmit} onClick={onSubmit}>{submitLabel}</Button>

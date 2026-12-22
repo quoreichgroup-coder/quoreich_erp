@@ -1339,6 +1339,7 @@
     "confirm_bulk_release": "Release {{n}} work order(s)?"
   },
   "job_card": {
+    "excel_done": "Job card exported to Excel",
     "button": "Job card",
     "title": "Job card",
     "file": "job-card",
