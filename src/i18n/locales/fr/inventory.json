@@ -378,5 +378,21 @@
     "retry_export": "Retenter l'export {{kind}} avec les mêmes filtres",
     "retry_hint": "Réappliquer les filtres URL et relancer l'export",
     "retry_action": "Retenter"
+  },
+  "movements": {
+    "type_receipt": "Réception fournisseur",
+    "type_delivery": "Livraison client",
+    "type_customer_return": "Retour client",
+    "type_supplier_return": "Retour fournisseur",
+    "type_transfer_in": "Transfert (entrée)",
+    "type_transfer_out": "Transfert (sortie)",
+    "type_adjustment": "Ajustement",
+    "type_issue": "Sortie",
+    "type_sale": "Vente",
+    "count_variance": "Écart d'inventaire",
+    "err_item": "Choisissez l'article.",
+    "err_qty": "Saisissez une quantité (positive pour un excédent, négative pour un manquant).",
+    "err_reason": "Le motif de l'ajustement est obligatoire.",
+    "err_short": "Manquant supérieur au stock ({{onHand}})."
   }
 }

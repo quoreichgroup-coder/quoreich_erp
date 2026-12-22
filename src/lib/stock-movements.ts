@@ -1,8 +1,14 @@
 /**
- * Mouvements de stock : libellés français et classement par onglet de « Transactions » (Stocks).
+ * Mouvements de stock : libellés (fr / en) et classement par onglet de « Transactions » (Stocks).
  * Les mouvements naissent des pièces (réception, livraison, retours, transfert, ajustement,
  * inventaire) ; l'écran ne fait que les lire et lancer les fonctions habilitées (V53).
  */
+
+import { tr } from "@/i18n";
+
+/** Libellé traduit (espace « inventory ») ; le texte français sert de valeur de repli. */
+const label = (key: string, french: string, options: Record<string, unknown> = {}) =>
+  tr(`inventory:movements.${key}`, { defaultValue: french, ...options });
 
 export const MOVEMENT_LABELS: Record<string, string> = {
   receipt: "Réception fournisseur",
@@ -21,9 +27,9 @@ export const INVENTORY_CAMPAIGN_REFERENCE = "inventory_count_campaign";
 
 export function movementLabel(type: string, referenceType?: string | null): string {
   if (type === "adjustment" && (referenceType === "inventory_count" || referenceType === INVENTORY_CAMPAIGN_REFERENCE)) {
-    return "Écart d'inventaire";
+    return label("count_variance", "Écart d'inventaire");
   }
-  return MOVEMENT_LABELS[type] ?? type;
+  return MOVEMENT_LABELS[type] ? label(`type_${type}`, MOVEMENT_LABELS[type]) : type;
 }
 
 export function isTransfer(type: string): boolean {
@@ -37,11 +43,11 @@ export function movementsOfTab<T extends { movement_type: string }>(rows: T[], t
   return rows;
 }
 
-/** Contrôle de saisie d'un ajustement : message en français, ou null. */
+/** Contrôle de saisie d'un ajustement : message traduit, ou null. */
 export function validateAdjustment(a: { itemId: string; quantity: number; reason: string }, onHand: number, reasonRequired = true, negativeAllowed = false): string | null {
-  if (!a.itemId) return "Choisissez l'article.";
-  if (!Number.isFinite(a.quantity) || a.quantity === 0) return "Saisissez une quantité (positive pour un excédent, négative pour un manquant).";
-  if (reasonRequired && !a.reason.trim()) return "Le motif de l'ajustement est obligatoire.";
-  if (!negativeAllowed && a.quantity < 0 && -a.quantity > onHand) return `Manquant supérieur au stock (${onHand}).`;
+  if (!a.itemId) return label("err_item", "Choisissez l'article.");
+  if (!Number.isFinite(a.quantity) || a.quantity === 0) return label("err_qty", "Saisissez une quantité (positive pour un excédent, négative pour un manquant).");
+  if (reasonRequired && !a.reason.trim()) return label("err_reason", "Le motif de l'ajustement est obligatoire.");
+  if (!negativeAllowed && a.quantity < 0 && -a.quantity > onHand) return label("err_short", "Manquant supérieur au stock ({{onHand}}).", { onHand });
   return null;
 }

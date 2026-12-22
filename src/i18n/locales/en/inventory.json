@@ -378,5 +378,21 @@
     "retry_export": "Retry the {{kind}} export with the same filters",
     "retry_hint": "Apply the saved filters again and restart the export",
     "retry_action": "Retry"
+  },
+  "movements": {
+    "type_receipt": "Supplier receipt",
+    "type_delivery": "Customer delivery",
+    "type_customer_return": "Customer return",
+    "type_supplier_return": "Supplier return",
+    "type_transfer_in": "Transfer (in)",
+    "type_transfer_out": "Transfer (out)",
+    "type_adjustment": "Adjustment",
+    "type_issue": "Issue",
+    "type_sale": "Sale",
+    "count_variance": "Count variance",
+    "err_item": "Choose the item.",
+    "err_qty": "Enter a quantity (positive for a surplus, negative for a shortage).",
+    "err_reason": "The adjustment reason is required.",
+    "err_short": "Shortage greater than stock ({{onHand}})."
   }
 }
