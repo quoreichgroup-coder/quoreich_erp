@@ -1,5 +1,6 @@
 import { Table } from "@/components/ui/table";
 import { isValidElement, useId, useRef, useState, type ReactNode } from "react";
+import { tr } from "@/i18n";
 import { Attachments } from "@/components/Attachments";
 import type { AttachmentDocType } from "@/lib/attachments";
 import { ChevronDown, Download, Printer } from "lucide-react";
@@ -7,10 +8,8 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { DocumentPdfPreview, type PdfPreviewRequest } from "@/components/DocumentPdfPreview";
 import { exportToCSV } from "@/lib/csv-export";
-import { createDocumentPDFBlob, exportDocumentXLSX, printDocumentPDF, type DocumentPdf, type CompanyIdentity } from "@/lib/document-pdf";
-import { supabase } from "@/integrations/supabase/client";
-import { fetchTenantId } from "@/hooks/use-tenant";
-import { apiGet, isApiEnabled } from "@/api/client";
+import { createDocumentPDFBlob, exportDocumentXLSX, printDocumentPDF, type DocumentPdf } from "@/lib/document-pdf";
+import { companyIdentityForPrint } from "@/lib/company-identity";
 
 export type DetailColumn = { label: string; align?: "left" | "right" };
 
@@ -53,7 +52,7 @@ export async function exportDocument(kind: "pdf" | "xlsx" | "csv", d: Omit<Docum
     exportToCSV([...extra(d.header), ...data, ...extra(d.footer.map(([l, v]) => [l, v]))], keys.map((k, i) => ({ key: k, header: d.columns[i].label })), d.fileName);
     return;
   }
-  const full: DocumentPdf = { ...d, company: await companyIdentity() };
+  const full: DocumentPdf = { ...d, company: await companyIdentityForPrint() };
   if (kind === "xlsx") exportDocumentXLSX(full);
   else await printDocumentPDF(full);
 }
@@ -80,25 +79,25 @@ function DocumentExportActions({ build, disabled = false, testId, excel = true, 
     let snapshot: Omit<DocumentPdf, "company">;
     try { snapshot = structuredClone(build()); }
     catch (error) {
-      setRequest({ id, title: "Aperçu du document", fileName: "document.pdf", load: () => Promise.reject(error) });
+      setRequest({ id, title: tr("documents:detail.preview_title"), fileName: "document.pdf", load: () => Promise.reject(error) });
       return;
     }
     setRequest({ id, title: snapshot.title, fileName: `${snapshot.fileName}.pdf`,
-      load: async () => createDocumentPDFBlob({ ...snapshot, company: await companyIdentity() }) });
+      load: async () => createDocumentPDFBlob({ ...snapshot, company: await companyIdentityForPrint() }) });
   }
   return <>
     <div className="flex flex-wrap items-center gap-2" data-testid={testId}>
       <Button ref={initiator} type="button" size="sm" variant="outline" className="gap-1 text-xs" disabled={disabled}
         data-testid={testId ? `${testId}-preview` : "btn-document-pdf"} onClick={preview}>
-        <Printer className="size-3" /> Aperçu et impression
+        <Printer className="size-3" /> {tr("documents:detail.preview")}
       </Button>
       <DropdownMenu>
         <DropdownMenuTrigger asChild><Button type="button" size="sm" variant="outline" className="gap-1 text-xs" disabled={disabled}>
-          <Download className="size-3" /> Exporter <ChevronDown className="size-3" />
+          <Download className="size-3" /> {tr("documents:detail.export")} <ChevronDown className="size-3" />
         </Button></DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           <DropdownMenuItem data-testid="btn-document-pdf-download" onSelect={() => void exportDocument("pdf", build())}>PDF</DropdownMenuItem>
-          {excel && <DropdownMenuItem data-testid="btn-document-xlsx" onSelect={() => void exportDocument("xlsx", build())}>Excel</DropdownMenuItem>}
+          {excel && <DropdownMenuItem data-testid="btn-document-xlsx" onSelect={() => void exportDocument("xlsx", build())}>{tr("common:export_as.excel")}</DropdownMenuItem>}
           {csv && <DropdownMenuItem data-testid="btn-document-csv" onSelect={() => void exportDocument("csv", build())}>CSV</DropdownMenuItem>}
         </DropdownMenuContent>
       </DropdownMenu>
@@ -107,20 +106,7 @@ function DocumentExportActions({ build, disabled = false, testId, excel = true, 
   </>;
 }
 
-/** Identité légale de la société (V47) pour l'en-tête imprimé ; sans elle, mentions « à renseigner ». */
-async function companyIdentity(): Promise<CompanyIdentity | null> {
-  try {
-    if (isApiEnabled()) return await apiGet<CompanyIdentity | null>("/api/v1/company/identity");
-    const tenantId = await fetchTenantId();
-    const { data } = await (supabase as any).from("tenants")
-      .select("name, legal_name, address, phone, email, rccm, tax_id, tax_regime, tax_office, bank_details").eq("id", tenantId).single();
-    return (data as CompanyIdentity) ?? null;
-  } catch {
-    return null;
-  }
-}
-
-export function DocumentDetail({ header, columns, rows, footer, emptyLines = "Aucune ligne.", title, fileName, print = {}, attachments }: {
+export function DocumentDetail({ header, columns, rows, footer, emptyLines = tr("documents:detail.no_line"), title, fileName, print = {}, attachments }: {
   header: [string, ReactNode][];
   columns: DetailColumn[];
   rows: ReactNode[][];
@@ -141,7 +127,7 @@ export function DocumentDetail({ header, columns, rows, footer, emptyLines = "Au
           <DocumentExportActions csv build={() => printableDocument(title, fileName, header, columns, rows, footer, print)} />
         </div>
       )}
-      <section aria-label="En-tête" className="grid min-w-0 grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2">
+      <section aria-label={tr("documents:detail.header")} className="grid min-w-0 grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2">
         {header.map(([label, value]) => (
           <div key={label} className="min-w-0 break-words">
             <p className="text-[10px] uppercase tracking-wider text-muted-foreground">{label}</p>
@@ -150,8 +136,8 @@ export function DocumentDetail({ header, columns, rows, footer, emptyLines = "Au
         ))}
       </section>
 
-      <section aria-label="Lignes" tabIndex={0} className="relative overflow-x-auto rounded-md border border-border focus-visible:outline-2 focus-visible:outline-ring">
-        <Table scrollContainer={false} aria-label="Lignes du document" className={`w-full text-xs ${columns.length > 4 ? "min-w-[36rem]" : ""}`}>
+      <section aria-label={tr("documents:detail.lines")} tabIndex={0} className="relative overflow-x-auto rounded-md border border-border focus-visible:outline-2 focus-visible:outline-ring">
+        <Table scrollContainer={false} aria-label={tr("documents:detail.table")} className={`w-full text-xs ${columns.length > 4 ? "min-w-[36rem]" : ""}`}>
           <thead className="bg-muted/30 text-muted-foreground">
             <tr>{columns.map((c) => <th key={c.label} className={`p-2 ${c.align === "right" ? "text-right" : "text-left"}`}>{c.label}</th>)}</tr>
           </thead>
@@ -169,7 +155,7 @@ export function DocumentDetail({ header, columns, rows, footer, emptyLines = "Au
         </Table>
       </section>
 
-      <section aria-label="Pied" className="ml-auto w-full max-w-xs space-y-1 text-xs">
+      <section aria-label={tr("documents:detail.footer")} className="ml-auto w-full max-w-xs space-y-1 text-xs">
         {footer.map(([label, value, strong]) => (
           <div key={label} className={`flex justify-between gap-3 ${strong ? "font-semibold border-t border-border pt-1" : ""}`}>
             <span className={`min-w-0 break-words ${strong ? "" : "text-muted-foreground"}`}>{label}</span>

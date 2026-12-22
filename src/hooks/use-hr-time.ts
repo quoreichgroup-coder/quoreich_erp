@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { apiGet, apiPost, isApiEnabled } from "@/api/client";
 import { useTenantId } from "@/hooks/use-tenant";
 
+import { tr } from "@/i18n";
 /** V152 — type d'absence, de congé ou d'heures, lié éventuellement à une rubrique de paie. */
 export type HrTimeType = {
   id?: string;
@@ -138,53 +139,53 @@ function useTimeMutation<A>(run: (args: A) => Promise<unknown>, success: string 
 export const useSaveHrTimeType = () => useTimeMutation((input: HrTimeType) => {
   const { component_code: _c, component_label: _l, ...payload } = input;
   return isApiEnabled() ? apiPost("/api/v1/hr/time/types", payload) : rpc("save_hr_time_type", { _input: payload });
-}, "Type de temps enregistré.");
+}, tr("hr:use_hr_time.type_de_temps_enregistre"));
 
 export const useSubmitHrTimeRequest = () => useTimeMutation((a: {
   employee_id: string; type_id: string; start_date: string; end_date: string; quantity: number | null; reason: string;
 }) => (isApiEnabled() ? apiPost("/api/v1/hr/time/requests", a)
   : rpc("submit_hr_time_request", { _employee: a.employee_id, _type: a.type_id, _start: a.start_date, _end: a.end_date,
-    _quantity: a.quantity, _reason: a.reason })), "Demande enregistrée : elle attend l'approbation d'une autre personne.");
+    _quantity: a.quantity, _reason: a.reason })), tr("hr:use_hr_time.demande_enregistree_elle_attend_l_approb"));
 
 export const useDecideHrTimeRequest = () => useTimeMutation((a: { id: string; approve: boolean; reason: string | null }) =>
   (isApiEnabled() ? apiPost(`/api/v1/hr/time/requests/${encodeURIComponent(a.id)}/decide`, { approve: a.approve, reason: a.reason })
-    : rpc("decide_hr_time_request", { _id: a.id, _approve: a.approve, _reason: a.reason })), "Décision enregistrée.");
+    : rpc("decide_hr_time_request", { _id: a.id, _approve: a.approve, _reason: a.reason })), tr("hr:use_hr_time.decision_enregistree"));
 
 export const useCancelHrTimeRequest = () => useTimeMutation((a: { id: string; reason: string }) =>
   (isApiEnabled() ? apiPost(`/api/v1/hr/time/requests/${encodeURIComponent(a.id)}/cancel`, { reason: a.reason })
-    : rpc("cancel_hr_time_request", { _id: a.id, _reason: a.reason })), "Demande annulée.");
+    : rpc("cancel_hr_time_request", { _id: a.id, _reason: a.reason })), tr("hr:use_hr_time.demande_annulee"));
 
 export const useAccrueHrLeave = () => useTimeMutation((period: string) =>
   (isApiEnabled() ? apiPost<{ count: number }>("/api/v1/hr/time/accrue", { period }).then((r) => r.count)
-    : rpc<number>("accrue_hr_leave", { _period: period })), (n) => `${Number(n ?? 0)} acquisition(s) enregistrée(s).`);
+    : rpc<number>("accrue_hr_leave", { _period: period })), (n) => tr("hr:use_hr_time.v_acquisition_s_enregistree_s", { v: Number(n ?? 0) }));
 
 export const useAdjustHrLeave = () => useTimeMutation((a: { employee_id: string; type_id: string; quantity: number; entry_date: string; note: string }) =>
   (isApiEnabled() ? apiPost("/api/v1/hr/time/adjustments", a)
     : rpc("adjust_hr_leave_balance", { _employee: a.employee_id, _type: a.type_id, _quantity: a.quantity, _date: a.entry_date, _note: a.note })),
-  "Solde ajusté.");
+  tr("hr:use_hr_time.solde_ajuste"));
 
 export const useSaveHrPublicHoliday = () => useTimeMutation((input: HrPublicHoliday) =>
-  (isApiEnabled() ? apiPost("/api/v1/hr/time/holidays", input) : rpc("save_hr_public_holiday", { _input: input })), "Jour férié enregistré.");
+  (isApiEnabled() ? apiPost("/api/v1/hr/time/holidays", input) : rpc("save_hr_public_holiday", { _input: input })), tr("hr:use_hr_time.jour_ferie_enregistre"));
 
 export const useDeleteHrPublicHoliday = () => useTimeMutation((id: string) =>
   (isApiEnabled() ? apiPost(`/api/v1/hr/time/holidays/${encodeURIComponent(id)}/delete`, {}) : rpc("delete_hr_public_holiday", { _id: id })),
-  "Jour férié supprimé.");
+  tr("hr:use_hr_time.jour_ferie_supprime"));
 
 export const useSubmitMyTimeRequest = () => useTimeMutation((a: { type_id: string; start_date: string; end_date: string; quantity: number | null; reason: string }) =>
   (isApiEnabled() ? apiPost("/api/v1/hr/me/time-requests", a)
     : rpc("submit_my_time_request", { _type: a.type_id, _start: a.start_date, _end: a.end_date, _quantity: a.quantity, _reason: a.reason })),
-  "Demande envoyée.");
+  tr("hr:use_hr_time.demande_envoyee"));
 
 export const useCancelMyTimeRequest = () => useTimeMutation((a: { id: string; reason: string }) =>
   (isApiEnabled() ? apiPost(`/api/v1/hr/me/time-requests/${encodeURIComponent(a.id)}/cancel`, { reason: a.reason })
-    : rpc("cancel_my_time_request", { _id: a.id, _reason: a.reason })), "Demande annulée.");
+    : rpc("cancel_my_time_request", { _id: a.id, _reason: a.reason })), tr("hr:use_hr_time.demande_annulee"));
 
 export const useSetHrSelfService = () => useTimeMutation((a: { employee_id: string; user_id: string | null; approver_user_id: string | null }) =>
   (isApiEnabled() ? apiPost(`/api/v1/hr/employees/${encodeURIComponent(a.employee_id)}/self-service`, { user_id: a.user_id, approver_user_id: a.approver_user_id })
     : rpc("set_hr_employee_self_service", { _employee: a.employee_id, _user: a.user_id, _approver: a.approver_user_id })),
-  "Accès libre-service enregistré.");
+  tr("hr:use_hr_time.acces_libre_service_enregistre"));
 
 export const useTransferHrTimeToPayroll = () => useTimeMutation((runId: string) =>
   (isApiEnabled() ? apiPost<{ count: number }>(`/api/v1/hr/payroll/runs/${encodeURIComponent(runId)}/transfer-time`, {}).then((r) => r.count)
     : rpc<number>("transfer_hr_time_to_payroll", { _run_id: runId })),
-  (n) => `${Number(n ?? 0)} demande(s) transmise(s) au cycle : régénérez les lignes.`);
+  (n) => tr("hr:use_hr_time.v_demande_s_transmise_s_au", { v: Number(n ?? 0) }));

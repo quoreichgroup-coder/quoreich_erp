@@ -131,6 +131,22 @@ class CycleDeVieFacturesFournisseursIT {
 
   // ─── Outils ───
 
+  /** V416 : la soumission s'exécute hors RLS, elle doit donc vérifier elle-même le droit de saisie. */
+  @Test
+  @DisplayName("soumettre une facture exige le droit de la saisir")
+  void soumettreExigeLeDroitDeSaisie() throws SQLException {
+    String lecteur = "aaaaaaaa-0000-0000-0000-0000000004b8";
+    owner("INSERT INTO auth.users (id) VALUES ('" + lecteur + "') ON CONFLICT DO NOTHING;"
+        + "INSERT INTO profiles (id, tenant_id, full_name) VALUES ('" + lecteur + "', '" + A + "', 'Lecteur') ON CONFLICT (id) DO NOTHING");
+    PostgresFixture.grantRoles(DATABASE, lecteur, "viewer", A);
+    String f = facture("FF-V416-1", 1000, null);
+    assertThatThrownBy(() -> asUser(lecteur, "SELECT ap_invoice_submit('" + f + "')::text"))
+        .isInstanceOfSatisfying(SQLException.class, e -> assertThat(e.getSQLState()).isEqualTo("42501"))
+        .hasMessageContaining("requis pour soumettre");
+    assertThat(texte("SELECT approval_status FROM ap_invoices WHERE id = '" + f + "'")).isNotEqualTo("submitted");
+    assertThat(asUser(COMPTABLE, "SELECT ap_invoice_submit('" + f + "')::text")).isEqualTo("1");
+  }
+
   private static String asUser(String user, String sql) throws SQLException {
     try (Connection c = DriverManager.getConnection(
             PostgresFixture.urlOf(DATABASE), PostgresFixture.API_USER, PostgresFixture.API_PASSWORD)) {

@@ -1,3 +1,4 @@
+import { lazyValue, monthNames } from "@/i18n/lazy-value";
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -12,6 +13,8 @@ import { useHrPayrollSettings, useSetPayrollYtdStartMonth } from "@/hooks/use-hr
 import { validatePayrollRules, type PayrollRules } from "@/lib/payroll-engine";
 import { apiPost, apiPut, isApiEnabled } from "@/api/client";
 
+import { tr } from "@/i18n";
+import { formatDateTime } from "@/lib/locale-format";
 type StoredTaxBand = { up_to: number | null; rate_pct: number };
 type TaxBandInput = { upTo: string; ratePct: string };
 function inputsFromStored(bands?: StoredTaxBand[] | null): TaxBandInput[] {
@@ -109,11 +112,11 @@ export function PayrollSettingsCard() {
         updated_at: new Date().toISOString(),
       }, { onConflict: "tenant_id" }).select("tenant_id");
       if (error) throw error;
-      if (!row?.length) throw new Error("Droit « Modifier les paramètres de paie » requis.");
+      if (!row?.length) throw new Error(tr("hr:payroll_settings_card.droit_modifier_les_parametres_de_paie"));
     },
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: ["hr-payroll-settings", tenantId] });
-      toast.success("Barèmes enregistrés. Confirmez-les après vérification de la source officielle.");
+      toast.success(tr("hr:payroll_settings_card.baremes_enregistres_confirmez_les_apres_"));
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -126,7 +129,7 @@ export function PayrollSettingsCard() {
     },
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: ["hr-payroll-settings", tenantId] });
-      toast.success("Barèmes confirmés pour les prochains calculs de paie.");
+      toast.success(tr("hr:payroll_settings_card.baremes_confirmes_pour_les_prochains_cal"));
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -146,80 +149,80 @@ export function PayrollSettingsCard() {
   const ready = !!data?.rules_validated_at && !isDirty;
 
   return (
-    <section aria-label="Barèmes de paie par pays" className="bg-card border border-border rounded-lg p-4 space-y-4">
+    <section aria-label={tr("hr:payroll_settings_card.baremes_de_paie_par_pays")} className="bg-card border border-border rounded-lg p-4 space-y-4">
       <div className="flex min-w-0 flex-col items-start justify-between gap-3 sm:flex-row">
         <div className="min-w-0">
-          <h2 className="text-sm font-semibold">Règles actuelles (format initial)</h2>
-          <p className="text-xs text-muted-foreground mt-1">Utilisées tant qu’aucune version datée n’est validée ci-dessus. Chaque cycle conserve une photographie des règles appliquées.</p>
+          <h2 className="text-sm font-semibold">{tr("hr:payroll_settings_card.regles_actuelles_format_initial")}</h2>
+          <p className="text-xs text-muted-foreground mt-1">{tr("hr:payroll_settings_card.utilisees_tant_qu_aucune_version_datee")}</p>
         </div>
         {ready
-          ? <Badge className="shrink-0 bg-success/10 text-success">Confirmés · {data?.country_code}</Badge>
-          : <Badge className="shrink-0" variant="outline">À configurer ou confirmer</Badge>}
+          ? <Badge className="shrink-0 bg-success/10 text-success">{tr("hr:payroll_settings_card.confirmes")}{" "}{data?.country_code}</Badge>
+          : <Badge className="shrink-0" variant="outline">{tr("hr:payroll_settings_card.a_configurer_ou_confirmer")}</Badge>}
       </div>
 
       {isError && <div role="alert" className="flex items-center justify-between gap-3 rounded-md border border-destructive/30 bg-destructive/5 p-3 text-xs flex-wrap">
-        <span className="text-destructive">Les paramètres de paie n’ont pas pu être chargés{error instanceof Error ? ` : ${error.message}` : "."} Enregistrement bloqué pour éviter d’écraser des règles existantes.</span>
-        <Button type="button" size="sm" variant="outline" className="h-7 text-xs" onClick={() => void refetch()}>Réessayer</Button>
+        <span className="text-destructive">{tr("hr:payroll_settings_card.les_parametres_de_paie_n_ont")}{error instanceof Error ? ` : ${error.message}` : "."}{" "}{tr("hr:payroll_settings_card.enregistrement_bloque_pour_eviter_d_ecra")}</span>
+        <Button type="button" size="sm" variant="outline" className="h-7 text-xs" onClick={() => void refetch()}>{tr("hr:payroll_settings_card.reessayer")}</Button>
       </div>}
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        <Field id="pay-country-code" label="Code pays (ISO 3166-1 alpha-2)" value={country} disabled={!canEdit || isLoading || isError} onChange={(v) => setCountry(v.toUpperCase().slice(0, 2))} placeholder="Ex. BF" />
-        <Field id="pay-currency-code" label="Devise (ISO 4217)" value={currency} disabled={!canEdit || isLoading || isError} onChange={(v) => setCurrency(v.toUpperCase().slice(0, 3))} placeholder="Ex. XOF" />
-        <Field id="pay-employee-rate" label="Cotisation salariale (%)" value={employeeRate} disabled={!canEdit || isLoading || isError} onChange={setEmployeeRate} type="number" />
-        <Field id="pay-employee-cap" label="Plafond salarié (facultatif)" value={employeeCap} disabled={!canEdit || isLoading || isError} onChange={setEmployeeCap} type="number" />
-        <Field id="pay-employer-rate" label="Cotisation employeur (%)" value={employerRate} disabled={!canEdit || isLoading || isError} onChange={setEmployerRate} type="number" />
-        <Field id="pay-employer-cap" label="Plafond employeur (facultatif)" value={employerCap} disabled={!canEdit || isLoading || isError} onChange={setEmployerCap} type="number" />
-        <Field id="pay-effective-from" label="Date d’effet" value={effectiveFrom} disabled={!canEdit || isLoading || isError} onChange={setEffectiveFrom} type="date" />
+        <Field id="pay-country-code" label={tr("hr:payroll_settings_card.code_pays_iso_3166_1_alpha")} value={country} disabled={!canEdit || isLoading || isError} onChange={(v) => setCountry(v.toUpperCase().slice(0, 2))} placeholder={tr("hr:payroll_settings_card.ex_bf")} />
+        <Field id="pay-currency-code" label={tr("hr:payroll_settings_card.devise_iso_4217")} value={currency} disabled={!canEdit || isLoading || isError} onChange={(v) => setCurrency(v.toUpperCase().slice(0, 3))} placeholder={tr("hr:payroll_settings_card.ex_xof")} />
+        <Field id="pay-employee-rate" label={tr("hr:payroll_settings_card.cotisation_salariale")} value={employeeRate} disabled={!canEdit || isLoading || isError} onChange={setEmployeeRate} type="number" />
+        <Field id="pay-employee-cap" label={tr("hr:payroll_settings_card.plafond_salarie_facultatif")} value={employeeCap} disabled={!canEdit || isLoading || isError} onChange={setEmployeeCap} type="number" />
+        <Field id="pay-employer-rate" label={tr("hr:payroll_settings_card.cotisation_employeur")} value={employerRate} disabled={!canEdit || isLoading || isError} onChange={setEmployerRate} type="number" />
+        <Field id="pay-employer-cap" label={tr("hr:payroll_settings_card.plafond_employeur_facultatif")} value={employerCap} disabled={!canEdit || isLoading || isError} onChange={setEmployerCap} type="number" />
+        <Field id="pay-effective-from" label={tr("hr:payroll_settings_card.date_d_effet")} value={effectiveFrom} disabled={!canEdit || isLoading || isError} onChange={setEffectiveFrom} type="date" />
         <div className="space-y-1.5">
-          <Label htmlFor="pay-proration-method" className="text-xs">Prorata des entrées et sorties en cours de mois</Label>
+          <Label htmlFor="pay-proration-method" className="text-xs">{tr("hr:payroll_settings_card.prorata_des_entrees_et_sorties_en")}</Label>
           <select id="pay-proration-method" value={proration} disabled={!canEdit || isLoading || isError}
             onChange={(e) => setProration(e.target.value === "thirty_days" ? "thirty_days" : "calendar_days")}
             className="h-8 w-full rounded-md border border-input bg-background px-2 text-xs">
-            <option value="calendar_days">Jours calendaires du mois</option>
-            <option value="thirty_days">Mois de 30 jours</option>
+            <option value="calendar_days">{tr("hr:payroll_settings_card.jours_calendaires_du_mois")}</option>
+            <option value="thirty_days">{tr("hr:payroll_settings_card.mois_de_30_jours")}</option>
           </select>
         </div>
         <div className="space-y-1.5 sm:col-span-2">
-          <Label htmlFor="pay-rules-reference" className="text-xs">Source officielle / référence juridique</Label>
-          <Input id="pay-rules-reference" value={reference} disabled={!canEdit || isLoading || isError} onChange={(e) => setReference(e.target.value)} className="h-8 text-xs" placeholder="Autorité, texte et article ou URL officielle" />
+          <Label htmlFor="pay-rules-reference" className="text-xs">{tr("hr:payroll_settings_card.source_officielle_reference_juridique")}</Label>
+          <Input id="pay-rules-reference" value={reference} disabled={!canEdit || isLoading || isError} onChange={(e) => setReference(e.target.value)} className="h-8 text-xs" placeholder={tr("hr:payroll_settings_card.autorite_texte_et_article_ou_url")} />
         </div>
       </div>
 
       <div className="space-y-2">
         <div className="flex items-center justify-between flex-wrap">
           <div>
-            <h3 className="text-xs font-medium">Impôt progressif sur le salaire imposable</h3>
-            <p className="text-[11px] text-muted-foreground">Saisissez les limites supérieures dans l’ordre. Laissez vide la limite de la dernière tranche.</p>
+            <h3 className="text-xs font-medium">{tr("hr:payroll_settings_card.impot_progressif_sur_le_salaire_imposabl")}</h3>
+            <p className="text-[11px] text-muted-foreground">{tr("hr:payroll_settings_card.saisissez_les_limites_superieures_dans_l")}</p>
           </div>
-          {canEdit && <Button type="button" size="sm" variant="outline" className="h-7 text-xs" disabled={isError} onClick={() => setBands((rows) => [...rows, { upTo: "", ratePct: "" }])}>Ajouter une tranche</Button>}
+          {canEdit && <Button type="button" size="sm" variant="outline" className="h-7 text-xs" disabled={isError} onClick={() => setBands((rows) => [...rows, { upTo: "", ratePct: "" }])}>{tr("hr:payroll_settings_card.ajouter_une_tranche")}</Button>}
         </div>
         <div className="space-y-2">
           {bands.map((band, index) => (
             <div key={index} className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-2 items-end max-w-xl">
-              <Field id={`pay-band-up-to-${index}`} label={`Limite supérieure ${index + 1} (vide = sans limite)`} value={band.upTo} disabled={!canEdit || isError} onChange={(v) => setBands((rows) => rows.map((row, i) => i === index ? { ...row, upTo: v } : row))} type="number" />
-              <Field id={`pay-band-rate-${index}`} label="Taux marginal (%)" value={band.ratePct} disabled={!canEdit || isError} onChange={(v) => setBands((rows) => rows.map((row, i) => i === index ? { ...row, ratePct: v } : row))} type="number" />
-              {canEdit && bands.length > 1 && <Button type="button" size="sm" variant="ghost" className="h-8 text-xs" aria-label={`Supprimer la tranche ${index + 1}`} onClick={() => setBands((rows) => rows.filter((_, i) => i !== index))}>Retirer</Button>}
+              <Field id={`pay-band-up-to-${index}`} label={tr("hr:payroll_settings_card.limite_superieure_v_vide_sans_limite", { v: index + 1 })} value={band.upTo} disabled={!canEdit || isError} onChange={(v) => setBands((rows) => rows.map((row, i) => i === index ? { ...row, upTo: v } : row))} type="number" />
+              <Field id={`pay-band-rate-${index}`} label={tr("hr:payroll_settings_card.taux_marginal")} value={band.ratePct} disabled={!canEdit || isError} onChange={(v) => setBands((rows) => rows.map((row, i) => i === index ? { ...row, ratePct: v } : row))} type="number" />
+              {canEdit && bands.length > 1 && <Button type="button" size="sm" variant="ghost" className="h-8 text-xs" aria-label={tr("hr:payroll_settings_card.supprimer_la_tranche_v", { v: index + 1 })} onClick={() => setBands((rows) => rows.filter((_, i) => i !== index))}>{tr("hr:payroll_settings_card.retirer")}</Button>}
             </div>
           ))}
         </div>
       </div>
 
       <div className="rounded-md border border-warning/30 bg-warning/5 p-3 text-[11px] text-muted-foreground">
-        Aucun taux légal n’est prérempli. La personne responsable doit saisir les règles applicables et vérifier la source officielle avant de les confirmer. Toute modification retire la confirmation ; les cycles existants conservent leurs règles d’origine.
+        {tr("hr:payroll_settings_card.aucun_taux_legal_n_est_prerempli")}
       </div>
 
       {canEdit && <div className="flex flex-wrap gap-2">
-        <Button size="sm" className="h-8 text-xs" disabled={!valid || isError || !tenantId || save.isPending} onClick={() => save.mutate()}>{save.isPending ? "Enregistrement…" : "Enregistrer les règles"}</Button>
-        <Button size="sm" variant="outline" className="h-8 text-xs" disabled={!valid || isError || !data || isDirty || ready || confirm.isPending || save.isPending} onClick={() => confirm.mutate()}>{confirm.isPending ? "Confirmation…" : "Confirmer les barèmes"}</Button>
+        <Button size="sm" className="h-8 text-xs" disabled={!valid || isError || !tenantId || save.isPending} onClick={() => save.mutate()}>{save.isPending ? tr("hr:payroll_settings_card.enregistrement") : tr("hr:payroll_settings_card.enregistrer_les_regles")}</Button>
+        <Button size="sm" variant="outline" className="h-8 text-xs" disabled={!valid || isError || !data || isDirty || ready || confirm.isPending || save.isPending} onClick={() => confirm.mutate()}>{confirm.isPending ? tr("hr:payroll_settings_card.confirmation") : tr("hr:payroll_settings_card.confirmer_les_baremes")}</Button>
       </div>}
-      {!canEdit && <p className="text-[11px] text-muted-foreground">Lecture seule : le droit « Modifier les paramètres de paie » est requis.</p>}
-      {data?.rules_validated_at && <p className="text-[11px] text-muted-foreground">Confirmés le {new Date(data.rules_validated_at).toLocaleString("fr-FR")} · référence enregistrée sur chaque cycle calculé.</p>}
+      {!canEdit && <p className="text-[11px] text-muted-foreground">{tr("hr:payroll_settings_card.lecture_seule_le_droit_modifier_les")}</p>}
+      {data?.rules_validated_at && <p className="text-[11px] text-muted-foreground">{tr("hr:payroll_settings_card.confirmes_le")}{" "}{formatDateTime(data.rules_validated_at)}{" "}{tr("hr:payroll_settings_card.reference_enregistree_sur_chaque_cycle_c")}</p>}
       <PayrollYtdStartMonth current={data?.ytd_start_month ?? 1} canEdit={canEdit && !!data && !isError} />
     </section>
   );
 }
 
-const MONTH_NAMES = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+const MONTH_NAMES = lazyValue(() => monthNames());
 
 /** V182 : réglage séparé des barèmes ; le modifier ne retire pas leur confirmation. */
 function PayrollYtdStartMonth({ current, canEdit }: { current: number; canEdit: boolean }) {
@@ -227,18 +230,18 @@ function PayrollYtdStartMonth({ current, canEdit }: { current: number; canEdit: 
   useEffect(() => setMonth(current), [current]);
   const save = useSetPayrollYtdStartMonth();
   return <div className="rounded-md border p-3 space-y-2">
-    <Label htmlFor="pay-ytd-start-month" className="text-xs">Mois de départ des cumuls annuels du bulletin</Label>
+    <Label htmlFor="pay-ytd-start-month" className="text-xs">{tr("hr:payroll_settings_card.mois_de_depart_des_cumuls_annuels")}</Label>
     <div className="flex flex-wrap items-center gap-2">
       <select id="pay-ytd-start-month" value={month} disabled={!canEdit || save.isPending}
         onChange={(e) => setMonth(Number(e.target.value))} className="h-8 rounded-md border bg-background px-2 text-xs">
-        {MONTH_NAMES.map((name, i) => <option key={name} value={i + 1}>{name}{i === 0 ? " (année civile)" : ""}</option>)}
+        {MONTH_NAMES.map((name, i) => <option key={name} value={i + 1}>{name}{i === 0 ? tr("hr:payroll_settings_card.annee_civile") : ""}</option>)}
       </select>
       {canEdit && <Button type="button" size="sm" variant="outline" className="h-8 text-xs" disabled={month === current || save.isPending}
-        onClick={() => save.mutate(month, { onSuccess: () => toast.success("Mois de départ des cumuls enregistré."), onError: (e: Error) => toast.error(e.message) })}>
-        Enregistrer le mois de départ
+        onClick={() => save.mutate(month, { onSuccess: () => toast.success(tr("hr:payroll_settings_card.mois_de_depart_des_cumuls_enregistre")), onError: (e: Error) => toast.error(e.message) })}>
+        {tr("hr:payroll_settings_card.enregistrer_le_mois_de_depart")}
       </Button>}
     </div>
-    <p className="text-[11px] text-muted-foreground">Les cumuls du bulletin partent de ce mois. Ce réglage ne modifie pas les barèmes et n’annule pas leur confirmation.</p>
+    <p className="text-[11px] text-muted-foreground">{tr("hr:payroll_settings_card.les_cumuls_du_bulletin_partent_de")}</p>
   </div>;
 }
 

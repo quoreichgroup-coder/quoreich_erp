@@ -1,0 +1,56 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import { apiGet, apiPatch, apiPost, isApiEnabled } from "@/api/client";
+import { fetchTenantId, useTenantId } from "@/hooks/use-tenant";
+import { tr } from "@/i18n";
+
+/*
+ * Lots (V343) : la base crée les lots des entrées sans lot et applique le FEFO ; l'écran liste les lots, en crée à
+ * l'avance (numéro du fournisseur) et corrige une péremption (droit « Mouvements de stock »).
+ */
+const db = supabase as any;
+
+export interface StockBatch {
+  id: string; item_id: string; batch_number: string; production_date: string | null; expiry_date: string | null;
+  created_at: string; quantity: string; item?: { code: string; name: string; unit: string | null } | null;
+}
+
+export function useStockBatches() {
+  const { data: tenantId } = useTenantId();
+  return useQuery({
+    queryKey: ["stock-batches", tenantId],
+    enabled: Boolean(tenantId),
+    queryFn: async (): Promise<StockBatch[]> => {
+      if (isApiEnabled()) return apiGet<StockBatch[]>("/api/v1/inventory/batches");
+      const [batches, stock] = await Promise.all([
+        db.from("stock_batches").select("id, item_id, batch_number, production_date, expiry_date, created_at, item:items(code, name, unit)")
+          .order("expiry_date", { ascending: true, nullsFirst: false }).limit(2000),
+        db.from("item_batch_stock").select("batch_id, quantity"),
+      ]);
+      if (batches.error) throw batches.error;
+      if (stock.error) throw stock.error;
+      const totals = new Map<string, number>();
+      for (const s of stock.data ?? []) totals.set(s.batch_id, (totals.get(s.batch_id) ?? 0) + Number(s.quantity));
+      return (batches.data ?? []).map((b: StockBatch) => ({ ...b, quantity: String(totals.get(b.id) ?? 0) }));
+    },
+  });
+}
+
+export function useSaveBatch() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: { id?: string; item_id?: string; batch_number?: string; production_date?: string | null; expiry_date?: string | null }) => {
+      const { id, ...values } = input;
+      if (isApiEnabled()) { if (id) await apiPatch(`/api/v1/inventory/batches/${id}`, values); else await apiPost("/api/v1/inventory/batches", values); return; }
+      const request = id
+        ? db.from("stock_batches").update(values).eq("id", id).select("id")
+        : db.from("stock_batches").insert({ ...values, tenant_id: await fetchTenantId() }).select("id");
+      const { data, error } = await request;
+      if (error) throw error;
+      if (!data?.length) throw new Error(tr("common:inventoryBins.rightRequired"));
+    },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["stock-batches"] }); toast.success(tr("common:inventoryBatches.saved")); },
+    onError: (e: Error) => toast.error(e.message),
+  });
+}

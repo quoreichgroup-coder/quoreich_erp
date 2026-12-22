@@ -1,7 +1,7 @@
 import { useTenantId } from "@/hooks/use-tenant";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { periodBounds } from "@/lib/treasury-close";
+import { periodBounds } from "@/lib/treasury-period";
 import { apiGet, isApiEnabled } from "@/api/client";
 
 export type TreasuryIdempotentAuditRow = {

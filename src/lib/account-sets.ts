@@ -1,3 +1,5 @@
+import { tr } from "@/i18n";
+import { lazyValue } from "@/i18n/lazy-value";
 /*
  * Jeux de comptes (V105) : logique pure, testée sans base.
  *
@@ -7,11 +9,12 @@
  */
 export type AccountSetKind = "customer" | "supplier" | "item";
 
-export const KIND_LABELS: Record<AccountSetKind, { one: string; many: string }> = {
-  customer: { one: "client", many: "Jeux de comptes clients" },
-  supplier: { one: "fournisseur", many: "Jeux de comptes fournisseurs" },
-  item: { one: "article", many: "Jeux de comptes articles" },
-};
+// Traduit à la lecture (lazyValue) : le catalogue n'est pas chargé quand le module s'exécute.
+export const KIND_LABELS: Record<AccountSetKind, { one: string; many: string }> = lazyValue(() => ({
+  customer: { one: tr("gl:account_sets.kind_customer_single"), many: tr("gl:account_sets.kind_customer_many") },
+  supplier: { one: tr("gl:account_sets.kind_supplier_single"), many: tr("gl:account_sets.kind_supplier_many") },
+  item: { one: tr("gl:account_sets.kind_item_single"), many: tr("gl:account_sets.kind_item_many") },
+}));
 
 /** Code saisi → code accepté par la base (^[A-Z0-9][A-Z0-9_-]{0,19}$), ou null s'il reste invalide. */
 export function normalizeSetCode(raw: string): string | null {

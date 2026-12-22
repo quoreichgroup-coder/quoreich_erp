@@ -217,6 +217,25 @@ class VentesPiecesCompletesIT {
         .isEqualTo("Alpha SA BF-OUA-2026-B-0001 00012345X RNI DME Centre");
   }
 
+  @Test
+  @DisplayName("V331 — logo de la société : PNG ou JPEG borné, gardé quand la clé est absente, retiré quand elle est vide")
+  void logoDeLaSociete() throws SQLException {
+    String logo = "data:image/png;base64,iVBORw0KGgo=";
+    assertThatThrownBy(() -> asUser(ADMIN, "SELECT set_company_identity('{\"logo\":\"data:image/svg+xml;base64,PHN2Zz4=\"}'::jsonb)::text"))
+        .hasMessageContaining("Logo refusé");
+    assertThatThrownBy(() -> asUser(ADMIN, "SELECT set_company_identity(jsonb_build_object('logo', 'data:image/png;base64,' || repeat('A', 400000)))::text"))
+        .hasMessageContaining("Logo refusé");
+    assertThatThrownBy(() -> asUser(CONTROLEUR, "SELECT set_company_identity('{\"logo\":\"" + logo + "\"}'::jsonb)::text"))
+        .hasMessageContaining("Droit insuffisant");
+    asUser(ADMIN, "SELECT set_company_identity('{\"legal_name\":\"Alpha SA\",\"logo\":\"" + logo + "\"}'::jsonb)::text");
+    assertThat(texte("SELECT logo FROM tenants WHERE id = '" + A + "'")).isEqualTo(logo);
+    // Les écrans antérieurs n'envoient pas la clé : le logo enregistré ne bouge pas.
+    asUser(ADMIN, "SELECT set_company_identity('{\"legal_name\":\"Alpha SA\"}'::jsonb)::text");
+    assertThat(texte("SELECT logo FROM tenants WHERE id = '" + A + "'")).isEqualTo(logo);
+    asUser(ADMIN, "SELECT set_company_identity('{\"legal_name\":\"Alpha SA\",\"logo\":\"\"}'::jsonb)::text");
+    assertThat(texte("SELECT coalesce(logo, 'aucun') FROM tenants WHERE id = '" + A + "'")).isEqualTo("aucun");
+  }
+
   // ─── Outils ───
 
   private static String asUser(String user, String sql) throws SQLException {

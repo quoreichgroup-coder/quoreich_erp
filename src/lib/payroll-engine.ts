@@ -1,3 +1,4 @@
+import { tr } from "@/i18n";
 // Pure TypeScript mirror of the SQL payroll engine
 // Kept in sync with public.compute_payroll_line / post_payroll_run.
 // Used by the UI (JE preview) and unit tests.
@@ -44,7 +45,7 @@ export function validatePayrollRules(rules: PayrollRules): boolean {
 export function computePayrollLine(baseSalary: number, rules: PayrollRules): PayrollComputation {
   const base = Number.isFinite(baseSalary) && baseSalary > 0 ? baseSalary : 0;
   const gross = round2(base);
-  if (!validatePayrollRules(rules)) throw new Error("Barèmes de paie invalides");
+  if (!validatePayrollRules(rules)) throw new Error(tr("hr:payroll_engine.baremes_de_paie_invalides"));
   const employeeBase = Math.min(base, rules.employeeSocialCap ?? base);
   const employerBase = Math.min(base, rules.employerSocialCap ?? base);
   const deductions = round2(employeeBase * rules.employeeSocialRate);
@@ -57,7 +58,7 @@ export function computePayrollLine(baseSalary: number, rules: PayrollRules): Pay
 export function computeProgressiveIncomeTax(taxableBase: number, bands: PayrollTaxBand[]): number {
   if (!Number.isFinite(taxableBase) || taxableBase <= 0) return 0;
   if (!validatePayrollRules({ employeeSocialRate: 0, employerSocialRate: 0, taxBands: bands })) {
-    throw new Error("Tranches d'impôt invalides");
+    throw new Error(tr("hr:payroll_engine.tranches_d_impot_invalides"));
   }
   let lowerLimit = 0;
   let tax = 0;
@@ -108,12 +109,12 @@ export function buildJournalPreview(
     out.push({ role, account: account ?? "—", label, debit: round2(debit), credit: round2(credit) });
   };
 
-  add("PAYROLL_SALARIES", "Salaires bruts", gross, 0);
-  if (employerCharges > 0) add("PAYROLL_EMPLOYER_CHARGES", "Charges patronales", employerCharges, 0);
-  add("PAYROLL_NET_PAYABLE", "Personnel — rémunérations dues", 0, net);
+  add("PAYROLL_SALARIES", tr("hr:payroll_engine.salaires_bruts"), gross, 0);
+  if (employerCharges > 0) add("PAYROLL_EMPLOYER_CHARGES", tr("hr:payroll_engine.charges_patronales"), employerCharges, 0);
+  add("PAYROLL_NET_PAYABLE", tr("hr:payroll_engine.personnel_remunerations_dues"), 0, net);
   const cnpsTotal = round2(deductions + employerCharges);
-  if (cnpsTotal > 0) add("PAYROLL_SOCIAL", "Organismes sociaux", 0, cnpsTotal);
-  if (taxes > 0) add("PAYROLL_TAX", "État — impôt sur salaires", 0, taxes);
+  if (cnpsTotal > 0) add("PAYROLL_SOCIAL", tr("hr:payroll_engine.organismes_sociaux"), 0, cnpsTotal);
+  if (taxes > 0) add("PAYROLL_TAX", tr("hr:payroll_engine.etat_impot_sur_salaires"), 0, taxes);
 
   const totalDebit = round2(out.reduce((s, l) => s + l.debit, 0));
   const totalCredit = round2(out.reduce((s, l) => s + l.credit, 0));
@@ -123,12 +124,12 @@ export function buildJournalPreview(
 /** Mirror of guard_payroll_run_lock(): posted runs are immutable. */
 export function canMutatePayrollRun(currentStatus: string, nextStatus?: string): { ok: boolean; reason?: string } {
   if (currentStatus === "posted" && nextStatus && nextStatus !== "posted") {
-    return { ok: false, reason: "Un cycle comptabilisé ne peut être modifié" };
+    return { ok: false, reason: tr("hr:payroll_engine.un_cycle_comptabilise_ne_peut_etre") };
   }
   return { ok: true };
 }
 
 export function canDeletePayrollRun(currentStatus: string): { ok: boolean; reason?: string } {
-  if (currentStatus === "posted") return { ok: false, reason: "Un cycle comptabilisé ne peut être supprimé" };
+  if (currentStatus === "posted") return { ok: false, reason: tr("hr:payroll_engine.un_cycle_comptabilise_ne_peut_etre_2") };
   return { ok: true };
 }

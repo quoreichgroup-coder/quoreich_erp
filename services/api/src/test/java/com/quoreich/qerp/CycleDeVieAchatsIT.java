@@ -118,6 +118,33 @@ class CycleDeVieAchatsIT {
     owner("UPDATE procurement_settings SET require_pr_before_po = false WHERE tenant_id = '" + A + "'");
   }
 
+  /** V416 : la soumission s'exécute hors RLS, elle doit donc vérifier elle-même le droit de saisie de la pièce. */
+  @Test
+  @DisplayName("soumettre exige le droit de saisir la pièce : commande ou demande, chacune le sien")
+  void soumettreExigeLeDroitDeSaisie() throws SQLException {
+    String lecteur = "aaaaaaaa-0000-0000-0000-0000000004b6";
+    String magasinier = "aaaaaaaa-0000-0000-0000-0000000004b7";
+    owner("INSERT INTO auth.users (id) VALUES ('" + lecteur + "'), ('" + magasinier + "') ON CONFLICT DO NOTHING;"
+        + "INSERT INTO profiles (id, tenant_id, full_name) VALUES ('" + lecteur + "', '" + A + "', 'Lecteur'),"
+        + " ('" + magasinier + "', '" + A + "', 'Magasinier') ON CONFLICT (id) DO NOTHING");
+    PostgresFixture.grantRoles(DATABASE, lecteur, "viewer", A, magasinier, "inventory_clerk", A);
+    String bc = commande("BC-V416-1", 1, 1000);
+    String da = asUser(AUTEUR, "INSERT INTO purchase_requisitions (tenant_id, pr_number, description, status, requested_by)"
+        + " VALUES (get_user_tenant_id(auth.uid()), 'DA-V416-1', 'Atelier', 'draft', auth.uid()) RETURNING id::text");
+    asUser(AUTEUR, "INSERT INTO requisition_lines (requisition_id, description, quantity, estimated_unit_cost) VALUES ('" + da + "', 'Article', 1, 1000) RETURNING id::text");
+
+    for (String[] refus : new String[][] {{lecteur, "PO", bc}, {lecteur, "PR", da}, {magasinier, "PO", bc}}) {
+      assertThatThrownBy(() -> asUser(refus[0], "SELECT procurement_submit('" + refus[1] + "', '" + refus[2] + "')::text"))
+          .isInstanceOfSatisfying(SQLException.class, e -> assertThat(e.getSQLState()).isEqualTo("42501"))
+          .hasMessageContaining("requis pour soumettre");
+    }
+    assertThat(texte("SELECT status FROM purchase_orders WHERE id = '" + bc + "'")).isEqualTo("draft");
+    assertThat(texte("SELECT count(*)::text FROM procurement_approvals WHERE doc_id IN ('" + bc + "', '" + da + "')")).isEqualTo("0");
+
+    assertThat(asUser(magasinier, "SELECT procurement_submit('PR', '" + da + "')::text")).isEqualTo("1");
+    assertThat(asUser(AUTEUR, "SELECT procurement_submit('PO', '" + bc + "')::text")).isEqualTo("1");
+  }
+
   // ─── Outils ───
 
   private static String asUser(String user, String sql) throws SQLException {

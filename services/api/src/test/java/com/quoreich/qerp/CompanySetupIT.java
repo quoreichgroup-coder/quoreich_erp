@@ -264,6 +264,23 @@ class CompanySetupIT {
   }
 
   @Test
+  void profileStepSavesTheCompanyLogoAndKeepsItWhenResavedWithoutOne() throws Exception {
+    String logo = "data:image/png;base64,iVBORw0KGgo=";
+    mvc.perform(put("/api/v1/company/setup/steps/2").with(jwt().jwt(b -> b.subject(user))).contentType("application/json")
+        .content("{\"legal_name\":\"Company SARL\",\"address\":\"Ouagadougou\",\"logo\":\"data:image/gif;base64,R0lG\"}"))
+        .andExpect(status().isUnprocessableEntity());
+    mvc.perform(put("/api/v1/company/setup/steps/2").with(jwt().jwt(b -> b.subject(user))).contentType("application/json")
+        .content("{\"legal_name\":\"Company SARL\",\"address\":\"Ouagadougou\",\"logo\":\"" + logo + "\"}"))
+        .andExpect(status().isOk());
+    assertThat(PostgresFixture.textAsAdmin(DATABASE, "SELECT logo FROM tenants WHERE id = '" + tenant + "'")).isEqualTo(logo);
+    // The screen omits the key when the logo was not changed: the saved logo stays.
+    mvc.perform(put("/api/v1/company/setup/steps/2").with(jwt().jwt(b -> b.subject(user))).contentType("application/json")
+        .content("{\"legal_name\":\"Company SARL\",\"address\":\"Bobo-Dioulasso\"}"))
+        .andExpect(status().isOk());
+    assertThat(PostgresFixture.textAsAdmin(DATABASE, "SELECT logo FROM tenants WHERE id = '" + tenant + "'")).isEqualTo(logo);
+  }
+
+  @Test
   void finishedWizardCannotBeUsedToRewriteAnOperatingCompanyCurrency() throws Exception {
     completeSetup();
     mvc.perform(put("/api/v1/company/setup/steps/3").with(jwt().jwt(b -> b.subject(user)))
@@ -368,6 +385,13 @@ class CompanySetupIT {
         + " 'erp_role_permissions','erp_roles','erp_system_role_permissions','erp_system_roles','languages','licenses',"
         + " 'notification_preferences','profiles','supported_locales','tenant_invitations','tenant_languages','tenant_modules','tenants','user_role_assignments')");
     assertThat(unmappedRelations).as("unmapped RLS business tables require a company module: " + unmappedRelations).isEmpty();
+    // V328 (Production) et V340/V342 (Stocks) redéfinissent la même fonction : la dernière appliquée doit garder chaque branche.
+    String productionElsewhere = PostgresFixture.textAsAdmin(DATABASE, "SELECT coalesce(string_agg(c.relname || '=' || coalesce(public.company_resource_module(c.relname),'NULL'), ', ' ORDER BY c.relname),'')"
+        + " FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind IN ('r','p')"
+        + " AND c.relname ~ '^(production_|core_site)' AND public.company_resource_module(c.relname) IS DISTINCT FROM 'Production'");
+    assertThat(productionElsewhere).as("production tables must belong to the Production module: " + productionElsewhere).isEmpty();
+    assertThat(PostgresFixture.textAsAdmin(DATABASE, "SELECT public.company_resource_module('bin_transfers') || ',' || public.company_resource_module('code_structures') || ',' || public.company_resource_module('sites')"))
+        .isEqualTo("Inventory,Admin,Inventory");
     assertThat(PostgresFixture.textAsAdmin(DATABASE,
         "SELECT has_schema_privilege('authenticated','qerp_module_internal','USAGE')::text")).isEqualTo("false");
     assertThat(PostgresFixture.countAsAdmin(DATABASE, "SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace"
@@ -398,6 +422,8 @@ class CompanySetupIT {
         + " 'create_tenant_for_user','join_tenant','create_tenant_invitation','revoke_tenant_invitation',"
         + " 'set_company_identity','set_company_language_settings','set_my_language_preferences','my_language_context',"
         + " 'save_company_setup_step','finish_company_setup','preview_module_activation','activate_module_group','deactivate_company_module',"
+        // V413 : la sauvegarde couvre toute la société, quels que soient ses modules ; droit et société vérifiés dans chaque fonction.
+        + " 'request_company_dump','request_company_load','decide_company_load','cancel_backup_request','backup_overview',"
         + " 'can_access_alert_module','mark_all_erp_alerts_read','resolve_all_erp_alerts','resolve_erp_alert')"))
         .as("only explicit bootstrap/authorization and per-row alert entry points bypass the common business guard").isEmpty();
   }

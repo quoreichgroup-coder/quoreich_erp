@@ -1,5 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
+import { readFileSync } from "node:fs";
 import { identifiants, RUN, surveiller, verifierSocieteE2E } from "./outils";
+import { chercherEquipement, actionOrdre } from "./maintenance-outils";
 
 /*
  * Maintenance corrective (V265, module « en développement ») : activation du module, équipement du registre
@@ -13,7 +15,8 @@ async function activerMaintenance(page: Page) {
   await page.goto("/admin/modules");
   const activer = page.getByRole("button", { name: /^Activer Maintenance/ });
   const desactiver = page.getByRole("button", { name: /^Désactiver Maintenance/ });
-  await expect(activer.or(desactiver)).toBeVisible();
+  // Pendant le chargement des modules de la société, la page montre « Activer » désactivé : attendre un bouton actif.
+  await expect(activer.or(desactiver)).toBeEnabled();
   if (await desactiver.isVisible()) return;
   await activer.click();
   const dialog = page.getByRole("dialog");
@@ -91,6 +94,11 @@ test("maintenance corrective : anomalie, ordre, pièces, temps, clôture techniq
   const notification = page.locator("tr").filter({ hasText: `Fuite ${RUN}` });
   await expect(notification).toContainText(/AVM-\d{4}-\d{4}/);
   await notification.getByRole("button", { name: "Qualifier" }).click();
+  d = page.getByRole("dialog");
+  await expect(d).toContainText(`Fuite ${RUN}`);
+  await d.getByLabel("Priorité").selectOption("urgent");
+  await d.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(d).toBeHidden();
   await expect(notification).toContainText("Qualifiée");
 
   obs.etape("ordre de travail préparé");
@@ -109,7 +117,7 @@ test("maintenance corrective : anomalie, ordre, pièces, temps, clôture techniq
   await expect(page.locator("[data-sonner-toast]").filter({ hasText: "Pièce jointe ajoutée" }).first()).toBeVisible();
   await expect(pjOrdre.getByTestId("attachment-row").filter({ hasText: `fuite-${RUN}.pdf` })).toBeVisible();
 
-  await page.getByRole("button", { name: "Préparer" }).click();
+  await actionOrdre(page, "Préparer");
   d = page.getByRole("dialog");
   await d.getByRole("button", { name: "Ajouter une opération" }).click();
   await d.getByLabel("Opération 1").fill("Remplacer le joint");
@@ -128,43 +136,70 @@ test("maintenance corrective : anomalie, ordre, pièces, temps, clôture techniq
   try {
     await page.goto("/maintenance/transactions?tab=orders");
     await page.locator("tr").filter({ hasText: `Fuite ${RUN}` }).click();
-    await page.getByRole("button", { name: "Libérer" }).click();
+    await actionOrdre(page, "Libérer");
     await expect(page.locator("[data-sonner-toast]").filter({ hasText: "Ordre libéré" })).toBeVisible();
 
     obs.etape("pièces sorties puis une retournée");
-    await page.getByRole("button", { name: "Sortir des pièces" }).click();
+    await actionOrdre(page, "Sortir des pièces");
     d = page.getByRole("dialog");
     await d.getByLabel(new RegExp(`${piece}.*disponible 10`)).fill("2");
     await d.getByRole("button", { name: "Sortir" }).click();
     await expect(d).toBeHidden();
-    await expect(page.getByText(/sorti 2, retourné 0, disponible 8/)).toBeVisible();
-    await page.getByRole("button", { name: "Retourner des pièces" }).click();
+    await expect(page.getByTestId("eam-order-parts").locator("tbody tr").getByRole("cell")).toContainText([piece, "Prévu3", "Sorti2", "Retourné0", "Reste à sortir1", "Disponible8"]);
+    await actionOrdre(page, "Retourner des pièces");
     d = page.getByRole("dialog");
     await d.getByLabel(new RegExp(`${piece}.*retournable 2`)).fill("1");
     await d.getByRole("button", { name: "Retourner" }).click();
     await expect(d).toBeHidden();
-    await expect(page.getByText(/sorti 2, retourné 1, disponible 9/)).toBeVisible();
+    await expect(page.getByTestId("eam-order-parts").locator("tbody tr").getByRole("cell")).toContainText([piece, "Prévu3", "Sorti2", "Retourné1", "Reste à sortir2", "Disponible9"]);
+
+    // Lot E2 : l'opération affectée à soi-même apparaît dans « Mes travaux », puis le temps se saisit depuis l'ordre.
+    obs.etape("affectation et Mes travaux");
+    await page.getByRole("button", { name: /^Affecter / }).first().click();
+    d = page.getByRole("dialog");
+    const moi = (await d.locator("option", { hasText: "(Moi)" }).textContent())!;
+    await d.getByLabel("Technicien", { exact: true }).selectOption({ label: moi });
+    await d.getByRole("button", { name: "Enregistrer" }).click();
+    await expect(d).toBeHidden();
+    await expect(page.getByTestId("eam-order-operations")).toContainText("Affectée à");
+    const ordre = page.url();
+    await page.goto("/maintenance/transactions?tab=my-work");
+    await expect(page.getByTestId("eam-my-work-item").filter({ hasText: `Fuite ${RUN}` })).toBeVisible();
+    await page.goto(ordre);
 
     obs.etape("temps réel et clôture technique");
-    await page.getByRole("button", { name: "Saisir du temps" }).click();
+    await actionOrdre(page, "Saisir du temps");
     d = page.getByRole("dialog");
     await d.getByLabel("Durée réelle (heures) *").fill("1,5");
     await d.getByRole("switch", { name: /Travaux terminés/ }).click();
     await d.getByRole("button", { name: "Enregistrer" }).click();
     await expect(d).toBeHidden();
-    await page.getByRole("button", { name: "Clôture technique" }).click();
+    await actionOrdre(page, "Clôture technique");
     d = page.getByRole("dialog");
     await d.getByLabel("Compte rendu *").fill(`Joint remplacé, essai concluant ${RUN}`);
     await d.getByLabel("État de l'équipement *").selectOption("serviceable");
     await d.getByRole("button", { name: "Clôturer" }).click();
     await expect(d).toBeHidden();
-    await expect(page.getByText(/Clôturé techniquement/).first()).toBeVisible();
+    // Le statut de l’ordre ouvert, pas l’option du même nom dans le filtre par statut.
+    await expect(page.locator("p").getByText("Clôturé techniquement", { exact: true })).toBeVisible();
+
+    // REM-T25 / R13 : le bon d'intervention s'ouvre réellement en PDF et en Excel (signatures de fichier).
+    obs.etape("bon d'intervention PDF et Excel");
+    const impression = page.getByTestId("eam-order-print");
+    for (const [menu, signature] of [["btn-document-pdf-download", "%PDF"], ["btn-document-xlsx", "PK"]] as const) {
+      await impression.getByRole("button", { name: /Exporter/ }).click();
+      const [fichier] = await Promise.all([page.waitForEvent("download"), page.getByTestId(menu).click()]);
+      const contenu = readFileSync((await fichier.path())!);
+      expect(contenu.subarray(0, signature.length).toString("latin1")).toBe(signature);
+      expect(contenu.length).toBeGreaterThan(1000);
+    }
   } finally {
     await separationDesTaches(page, true);
   }
 
   obs.etape("historique de l'équipement et rapport");
   await page.goto("/maintenance/master-data");
+  await chercherEquipement(page, equipement);
   await page.locator("tr").filter({ hasText: equipement }).getByRole("button", { name: "Historique" }).click();
   d = page.getByRole("dialog");
   await expect(d).toContainText(`Fuite ${RUN}`);

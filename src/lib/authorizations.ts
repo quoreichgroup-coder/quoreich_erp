@@ -37,6 +37,8 @@ export const MODULE_LABELS: Record<string, string> = {
   risk: "Risques",
   reports: "Rapports",
   workflow: "Circuits de validation",
+  numbering: "Numérotation des pièces",
+  backups: "Sauvegardes",
 };
 
 export function buildAuthorizations(input: {

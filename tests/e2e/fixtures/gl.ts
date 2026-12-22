@@ -43,17 +43,50 @@ export const company = {
 };
 
 export const rows: Record<string, unknown> = {
+  report_layouts: [{ code: "CR_SYSCOHADA", name: "Compte de résultat SYSCOHADA", kind: "income" }, { code: "BILAN_SYSCOHADA", name: "Bilan SYSCOHADA", kind: "balance" },
+    { code: "TFT_SYSCOHADA", name: "Tableau des flux de trésorerie SYSCOHADA", kind: "cashflow" }],
+  report_lines: [{ layout_code: "TFT_SYSCOHADA", code: "ZN", control_role: "non_cash" }, { layout_code: "TFT_SYSCOHADA", code: "ZU", control_role: "unclassified" },
+    { layout_code: "TFT_SYSCOHADA", code: "ZX", control_role: "gap" }],
   tenants: [company],
   gl_accounts: accounts, journal_entries: entries, journal_lines: journalLines, gl_trial_balance: trial, gl_ledger_detail: ledger,
   gl_periods_view: periods, gl_sig_view: sig, journal_batch_summary: batches, gl_audit_logs: audit,
   accounting_journals: [{ code: "AC", label: "Journal des achats", sort_order: 1 }, { code: "OD", label: "Opérations diverses", sort_order: 5 }],
+  // V366 : les écrans lisent les journaux de la société par la vue company_journals.
+  company_journals: [{ code: "AC", label: "Journal des achats", sort_order: 1 }, { code: "OD", label: "Opérations diverses", sort_order: 5 }],
   journal_piece_counters: [{ journal_code: "AC", year: 2026, last_value: 123 }],
   accounting_frameworks: frameworks,
   annex_notes: [{ code: "3A", title: "Immobilisations brutes", line_order: 1, kind: "balance", normal_side: "debit", guidance: null }],
   annex_note_texts: [{ note_code: "3A", body: "Acquisition d'un groupe électrogène en novembre.", updated_at: "2026-11-20T10:00:00Z" }],
+  // V362 / V369 : reprise des soldes préparée, comparée aux dettes fournisseurs reprises.
+  gl_opening_imports: [{ id: "oi-1", balance_date: "2025-12-31", file_name: "balance.xlsx", status: "prepared", row_count: 3, error_count: 0,
+    total_debit: 1_000_000, total_credit: 1_000_000, blocking: null, entry_id: null, created_by: "someone-else", created_at: "2026-01-05T08:00:00Z",
+    validated_by: null, validated_at: null }],
+  gl_opening_settings: [{ ap_concordance: "warn" }],
   fiscal_years: [{ id: "fy1", code: "2026", start_date: "2026-01-01", end_date: "2026-12-31", status: "open", result_amount: null }],
 };
 export const rpcs: Record<string, unknown> = {
+  validate_gl_opening_import: { id: "oi-1", status: "validated", balance_date: "2025-12-31",
+    ap_concordance: { balance_date: "2025-12-31", mode: "warn", concordant: false, gap: 100_000, gl_total: 600_000, ap_total: 500_000, accounts: [], other_dates: [] } },
+  gl_opening_ap_concordance: {
+    balance_date: "2025-12-31", mode: "warn", tolerance: 0, gl_total: 600_000, ap_total: 500_000, gap: 100_000, concordant: false,
+    accounts: [{ account_id: "a401", code: "401100", name: "Fournisseurs", gl: 600_000, ap: 500_000, invoices: 4, gap: 100_000 }],
+    other_dates: [{ batch_number: "RDF-2025-0002", cutoff_date: "2025-11-30", total: 100_000 }],
+  },
+  // V368 : déclaration de TVA d'un mois avec un écart à justifier (cartes, détail par code, concordance, écritures).
+  vat_return_preview: {
+    period_from: "2026-10-01", period_to: "2026-10-31",
+    lines: [
+      { side: "output", origin: "ar_invoice", tax_code_id: "t-18", tax_code: "TVA18", tax_name: "TVA 18 %", rate: 18, documents: 3, base: 1_000_000, vat: 180_000 },
+      { side: "input", origin: "ap_invoice", tax_code_id: "t-18", tax_code: "TVA18", tax_name: "TVA 18 %", rate: 18, documents: 2, base: 500_000, vat: 90_000 },
+    ],
+    output_vat: 180_000, input_vat: 90_000, previous_credit: 0, vat_due: 90_000, credit_to_carry: 0,
+    gl: { output: 180_000, input: 91_000, net: 89_000, explained_net: 90_000, mixed_accounts: 0, accounts: [
+      { account_id: "a-4431", code: "4431", name: "TVA facturée sur ventes", side: "output", debit: 0, credit: 180_000, explained: 180_000 },
+      { account_id: "a-4452", code: "4452", name: "TVA récupérable sur achats", side: "input", debit: 91_000, credit: 0, explained: -90_000 },
+    ] },
+    gap: 1_000, tolerance: 0, pending_documents: 0, concordant: false,
+    unexplained_entries: [{ entry_id: "e-9", piece_number: "OD-2026-000099", entry_date: "2026-10-20", source: "manual", description: "Régularisation de TVA", account_code: "4452", amount: -1_000 }],
+  },
   gl_balance: [
     { account_id: "a401", code: "401100", name: longLabel, account_type: "liability", opening_debit: 0, opening_credit: 2_000_000, period_debit: 0, period_credit: 12_500_000, closing_debit: 0, closing_credit: 14_500_000 },
     { account_id: "a521", code: "521000", name: "Banques locales", account_type: "asset", opening_debit: 2_000_000, opening_credit: 0, period_debit: 250_000, period_credit: 0, closing_debit: 2_250_000, closing_credit: 0 },
@@ -73,7 +106,10 @@ export const rpcs: Record<string, unknown> = {
   gl_document_setting: { show_signatures: true, entry_signatures: ["Préparé par", "Contrôlé par", "Approuvé par"], report_signatures: ["Le comptable", "Le gérant"], report_note: "Mention réglée par la société." },
   gl_control_findings: [{ check_code: "LARGE_ENTRY", severity: "warning", entry_id: "je1", piece_number: "AC-2026-000123", entry_date: "2026-11-09", amount: 12_500_000, detail: longLabel, reviewed: false, review_comment: null }],
   gl_integrity_checks: [{ check_code: "AUDIT_CHAIN", label: "Chaîne d'audit SHA-256", status: "pass", issues: 0, detail: "Aucune rupture" }],
-  gl_subledger_reconciliation: [{ area: "AR", label: "Comptes clients (auxiliaire contre 411)", subledger: 14_290_000, ledger: 14_290_000, difference: 0, status: "pass", detail: "Concordant" }],
+  gl_subledger_reconciliation: [{ area: "AR", label: "Comptes clients (auxiliaire contre 411)", subledger: 14_290_000, ledger: 14_290_000, difference: 0, status: "pass", detail: "Concordant" },
+    { area: "TRE", label: "Trésorerie : Banque principale / compte 521000", subledger: -250_000, ledger: 0, difference: -250_000, status: "warning", detail: "Solde du compte de trésorerie" }],
+  treasury_reconciliation_gaps: [{ bank_account_id: "b1", account_name: "Banque principale", gl_code: "521000", kind: "ledger_only", entry_date: "2026-11-11", piece_number: "OD-2026-000046",
+    description: longLabel, source: "reversal", ledger_amount: 250_000, treasury_amount: 0 }],
   financial_statement: [
     { line_code: "TA", label: "Ventes de marchandises", kind: "detail", amount: 25_000_000, amount_prior: 20_000_000 },
     { line_code: "XB", label: "Chiffre d'affaires (A + B + C + D)", kind: "total", amount: 25_000_000, amount_prior: 20_000_000 },
@@ -81,7 +117,7 @@ export const rpcs: Record<string, unknown> = {
 };
 
 export async function seedGl(page: Page) {
-  const access = { roles: ["admin"], permissions: [...ALL_PERMISSIONS, "accounting.chart", "accounting.chart_admin", "accounting.controls", "accounting.annex", "accounting.import", "accounting.export", "periods.close", "periods.reopen"] };
+  const access = { roles: ["admin"], permissions: [...ALL_PERMISSIONS, "accounting.chart", "accounting.chart_admin", "accounting.controls", "accounting.annex", "accounting.vat", "accounting.import", "accounting.import_validate", "accounting.export", "periods.close", "periods.reopen"] };
   await page.route("**/rest/v1/rpc/my_access", route => route.fulfill({ json: access }));
   for (const [fn, json] of Object.entries(rpcs)) await page.route(`**/rest/v1/rpc/${fn}*`, route => route.fulfill({ json }));
   for (const [table, json] of Object.entries(rows)) {

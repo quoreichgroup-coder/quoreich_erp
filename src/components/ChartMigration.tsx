@@ -17,6 +17,9 @@ import { ExportButtons } from "@/components/ExportButtons";
 import { cn } from "@/lib/utils";
 import { apiGet, apiPost, isApiEnabled } from "@/api/client";
 
+import { tr } from "@/i18n";
+import { formatDate, formatDateTime, formatNumber } from "@/lib/locale-format";
+import { lazyValue } from "@/i18n/lazy-value";
 /*
  * Migration du plan opérationnel (V67, lot PC-6) : à partir d'une correspondance validée, simulation
  * obligatoire (rien n'est écrit), puis application par une autre personne : comptes créés, une OD de
@@ -30,9 +33,9 @@ type Migration = {
   id: string; mapping_id: string; migration_date: string; reason: string; status: "simulated" | "applied" | "cancelled"; plan: PlanRow[]; blocking: number;
   entry_id: string | null; simulated_by: string; simulated_at: string; applied_by: string | null; applied_at: string | null;
 };
-const ACTION: Record<string, string> = { same: "Inchangé (même code)", create: "Compte créé", reuse: "Compte existant" };
-const STATUS: Record<string, [string, string]> = { simulated: ["warning", "Simulée"], applied: ["success", "Appliquée"], cancelled: ["neutral", "Annulée"] };
-const fmt = (n: number | undefined) => Number(n || 0).toLocaleString("fr-FR", { maximumFractionDigits: 2 });
+const ACTION: Record<string, string> = lazyValue(() => ({ same: tr("gl:chart_migration.inchange_meme_code"), create: tr("gl:chart_migration.compte_cree"), reuse: tr("gl:chart_migration.compte_existant") }));
+const STATUS: Record<string, [string, string]> = lazyValue(() => ({ simulated: ["warning", tr("gl:chart_migration.simulee")], applied: ["success", tr("gl:chart_migration.appliquee")], cancelled: ["neutral", tr("gl:chart_migration.annulee")] }));
+const fmt = (n: number | undefined) => formatNumber(Number(n || 0), { maximumFractionDigits: 2 });
 const db = supabase as any;
 const KEYS = ["chart-migrations", "gl-accounts", "gl-accounts-full", "chart-issues", "journal-entries", "accounting-setup", "operational-chart"];
 
@@ -74,70 +77,70 @@ export function ChartMigration() {
   const saveSettings = useSaveImportSettings();
   const [f, setF] = useState({ mapping: "", date: new Date().toISOString().slice(0, 10), reason: "" });
   const [selected, setSelected] = useState<string | null>(null);
-  const simulate = useRpc("simulate_chart_migration", (v: typeof f) => ({ _mapping: v.mapping, _date: v.date, _reason: v.reason }), () => "Simulation enregistrée : rien n'a été modifié");
-  const apply = useRpc("apply_chart_migration", (id: string) => ({ _migration: id }), (d) => `Migration appliquée : ${d?.comptes_remplaces ?? 0} compte(s) remplacé(s), ${d?.roles_rediriges ?? 0} rôle(s) redirigé(s)`);
-  const cancel = useRpc("cancel_chart_migration", (id: string) => ({ _migration: id }), () => "Simulation annulée");
+  const simulate = useRpc("simulate_chart_migration", (v: typeof f) => ({ _mapping: v.mapping, _date: v.date, _reason: v.reason }), () => tr("gl:chart_migration.simulation_enregistree_rien_n_a_ete_modifie"));
+  const apply = useRpc("apply_chart_migration", (id: string) => ({ _migration: id }), (d) => tr("gl:chart_migration.migration_appliquee_v0_compte_s_remplace_s", { v0: d?.comptes_remplaces ?? 0, v1: d?.roles_rediriges ?? 0 }));
+  const cancel = useRpc("cancel_chart_migration", (id: string) => ({ _migration: id }), () => tr("gl:chart_migration.simulation_annulee"));
   const current = migrations.find((m) => m.id === selected) ?? migrations.find((m) => m.status === "simulated") ?? null;
   const strict = settings?.migration_second_person ?? true;
 
-  if (!canMigrate) return <p className="text-xs text-muted-foreground">Accès réservé : droit « Migrer le plan comptable et reclasser les soldes ».</p>;
+  if (!canMigrate) return <p className="text-xs text-muted-foreground">{tr("gl:chart_migration.acces_reserve_droit_migrer_le_plan_comptable")}</p>;
   return (
     <div className="space-y-3">
       {settings && (
-        <section aria-label="Paramètres de migration" className="bg-card border border-border rounded-lg p-3 text-xs">
-          <label className="flex items-center gap-2"><Switch aria-label="Migration appliquée par une autre personne" checked={strict} disabled={!canAdmin || saveSettings.isPending}
-            onCheckedChange={(v) => saveSettings.mutate({ ...settings, migration_second_person: v })} />La migration est appliquée par une autre personne que celle qui l'a simulée</label>
+        <section aria-label={tr("gl:chart_migration.parametres_de_migration")} className="bg-card border border-border rounded-lg p-3 text-xs">
+          <label className="flex items-center gap-2"><Switch aria-label={tr("gl:chart_migration.migration_appliquee_par_une_autre_personne")} checked={strict} disabled={!canAdmin || saveSettings.isPending}
+            onCheckedChange={(v) => saveSettings.mutate({ ...settings, migration_second_person: v })} />{tr("gl:chart_migration.la_migration_est_appliquee_par_une_autre")}</label>
         </section>
       )}
-      <section aria-label="Nouvelle simulation" className="card-elevated p-4 space-y-2">
-        <h2 className="text-sm font-semibold">Simuler une migration</h2>
-        <p className="text-[11px] text-muted-foreground">À partir d'une correspondance validée. La simulation calcule les comptes à créer, les soldes à reclasser à la date et les rôles d'imputation à rediriger, sans rien modifier. Aucune écriture passée n'est jamais modifiée.</p>
+      <section aria-label={tr("gl:chart_migration.nouvelle_simulation")} className="card-elevated p-4 space-y-2">
+        <h2 className="text-sm font-semibold">{tr("gl:chart_migration.simuler_une_migration")}</h2>
+        <p className="text-[11px] text-muted-foreground">{tr("gl:chart_migration.a_partir_d_une_correspondance_validee_la")}</p>
         <div className="flex flex-wrap items-end gap-2">
-          <div className="space-y-1"><Label className="text-xs" htmlFor="mig-mapping">Correspondance validée</Label>
+          <div className="space-y-1"><Label className="text-xs" htmlFor="mig-mapping">{tr("gl:chart_migration.correspondance_validee")}</Label>
             <select id="mig-mapping" className="h-8 rounded-md border border-input bg-background px-2 text-xs w-64" value={f.mapping} onChange={(e) => setF({ ...f, mapping: e.target.value })}>
-              <option value="">— choisir —</option>
+              <option value="">{tr("gl:chart_migration.choisir")}</option>
               {validated.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
             </select></div>
-          <div className="space-y-1"><Label className="text-xs" htmlFor="mig-date">Date de migration</Label>
+          <div className="space-y-1"><Label className="text-xs" htmlFor="mig-date">{tr("gl:chart_migration.date_de_migration")}</Label>
             <Input id="mig-date" type="date" className="h-8 text-xs w-40" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></div>
-          <div className="space-y-1"><Label className="text-xs" htmlFor="mig-reason">Motif</Label>
+          <div className="space-y-1"><Label className="text-xs" htmlFor="mig-reason">{tr("gl:chart_migration.motif")}</Label>
             <Input id="mig-reason" className="h-8 text-xs w-64" value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} /></div>
           <Button size="sm" className="h-8 text-xs" disabled={!f.mapping || !f.date || !f.reason.trim() || simulate.isPending}
-            onClick={() => simulate.mutate(f, { onSuccess: (id) => setSelected(String(id)) })}>Simuler la migration</Button>
+            onClick={() => simulate.mutate(f, { onSuccess: (id) => setSelected(String(id)) })}>{tr("gl:chart_migration.simuler_la_migration")}</Button>
         </div>
-        {validated.length === 0 && <p className="text-[11px] text-muted-foreground">Aucune correspondance validée : onglet « Correspondances ».</p>}
+        {validated.length === 0 && <p className="text-[11px] text-muted-foreground">{tr("gl:chart_migration.aucune_correspondance_validee_onglet_corresponda")}</p>}
       </section>
 
       {current && (
-        <section aria-label="Simulation" className="card-elevated p-4 space-y-2">
+        <section aria-label={tr("gl:chart_migration.simulation")} className="card-elevated p-4 space-y-2">
           <div className="flex items-start justify-between gap-2 flex-wrap">
             <div>
-              <h2 className="text-sm font-semibold">{mappings.find((m) => m.id === current.mapping_id)?.name ?? "Migration"} — au {new Date(current.migration_date).toLocaleDateString("fr-FR")}</h2>
+              <h2 className="text-sm font-semibold">{mappings.find((m) => m.id === current.mapping_id)?.name ?? tr("gl:chart_migration.migration")} {tr("gl:chart_migration.au")} {formatDate(current.migration_date)}</h2>
               <p className="text-xs text-muted-foreground" data-testid="migration-summary">
-                <StatusBadge status={STATUS[current.status][0]} label={STATUS[current.status][1]} /> {current.reason} · {current.plan.filter((p) => p.action === "create").length} compte(s) à créer ·
-                {" "}{new Set(current.plan.filter((p) => p.action !== "same" && p.source_code).map((p) => p.source_code)).size} compte(s) remplacé(s) · {current.blocking} anomalie(s) bloquante(s)
+                <StatusBadge status={STATUS[current.status][0]} label={STATUS[current.status][1]} /> {current.reason} · {current.plan.filter((p) => p.action === "create").length} {tr("gl:chart_migration.compte_s_a_creer")}
+                {" "}{new Set(current.plan.filter((p) => p.action !== "same" && p.source_code).map((p) => p.source_code)).size} {tr("gl:chart_migration.compte_s_remplace_s")} {current.blocking} {tr("gl:chart_migration.anomalie_s_bloquante_s")}
               </p>
-              {current.status === "simulated" && strict && current.simulated_by === user?.id && <p className="text-[11px] text-muted-foreground">Vous avez simulé cette migration : une autre personne doit l'appliquer.</p>}
+              {current.status === "simulated" && strict && current.simulated_by === user?.id && <p className="text-[11px] text-muted-foreground">{tr("gl:chart_migration.vous_avez_simule_cette_migration_une_autre")}</p>}
             </div>
             <div className="flex gap-2 flex-wrap">
-              <ExportButtons label="Exporter la simulation" filename="simulation-migration-plan" sheetName="Simulation"
+              <ExportButtons label={tr("gl:chart_migration.exporter_la_simulation")} filename="simulation-migration-plan" sheetName="Simulation"
                 rows={current.plan.map((p) => ({ source: p.source_code ?? "", sourceName: p.source_name ?? "", cible: p.target_code ?? "", cibleName: p.target_name ?? "",
                   action: p.action ? ACTION[p.action] : "", cle: p.ratio != null ? Number(p.ratio) : "", solde: p.balance != null ? Number(p.balance) : "",
                   reclasse: p.moved != null ? Number(p.moved) : "", roles: p.roles ?? "", probleme: p.problem ?? "" }))}
-                columns={[{ key: "source", header: "Compte source", width: 14 }, { key: "sourceName", header: "Intitulé source", width: 36 }, { key: "cible", header: "Compte cible", width: 14 },
-                  { key: "cibleName", header: "Intitulé cible", width: 36 }, { key: "action", header: "Action", width: 22 }, { key: "cle", header: "Clé (%)", width: 10 },
-                  { key: "solde", header: "Solde à la date", width: 16 }, { key: "reclasse", header: "Montant reclassé", width: 16 }, { key: "roles", header: "Rôles redirigés", width: 24 },
-                  { key: "probleme", header: "Anomalie", width: 40 }]} />
-              {current.status === "simulated" && <Button size="sm" variant="outline" className="h-8 text-xs" disabled={cancel.isPending} onClick={() => cancel.mutate(current.id)}>Annuler la simulation</Button>}
+                columns={[{ key: "source", header: tr("gl:chart_migration.compte_source"), width: 14 }, { key: "sourceName", header: tr("gl:chart_migration.intitule_source"), width: 36 }, { key: "cible", header: tr("gl:chart_migration.compte_cible"), width: 14 },
+                  { key: "cibleName", header: tr("gl:chart_migration.intitule_cible"), width: 36 }, { key: "action", header: tr("gl:chart_migration.action"), width: 22 }, { key: "cle", header: tr("gl:chart_migration.cle_2"), width: 10 },
+                  { key: "solde", header: tr("gl:chart_migration.solde_a_la_date"), width: 16 }, { key: "reclasse", header: tr("gl:chart_migration.montant_reclasse"), width: 16 }, { key: "roles", header: tr("gl:chart_migration.roles_rediriges"), width: 24 },
+                  { key: "probleme", header: tr("gl:chart_migration.anomalie"), width: 40 }]} />
+              {current.status === "simulated" && <Button size="sm" variant="outline" className="h-8 text-xs" disabled={cancel.isPending} onClick={() => cancel.mutate(current.id)}>{tr("gl:chart_migration.annuler_la_simulation")}</Button>}
               {current.status === "simulated" && <Button size="sm" className="h-8 text-xs" disabled={current.blocking > 0 || (strict && current.simulated_by === user?.id) || apply.isPending}
-                onClick={() => apply.mutate(current.id)}>Appliquer la migration</Button>}
+                onClick={() => apply.mutate(current.id)}>{tr("gl:chart_migration.appliquer_la_migration")}</Button>}
             </div>
           </div>
           <div className="overflow-x-auto max-h-[28rem] overflow-y-auto rounded-md border border-border">
-            <Table aria-label="— au" className="w-full text-xs" data-testid="migration-plan">
+            <Table aria-label={tr("gl:chart_migration.au")} className="w-full text-xs" data-testid="migration-plan">
               <thead className="sticky top-0 bg-card"><tr className="text-muted-foreground border-b border-border">
-                <th className="text-left p-2">Compte source</th><th className="text-left">Compte cible</th><th className="text-left">Action</th><th className="text-right">Clé</th>
-                <th className="text-right">Solde</th><th className="text-right">Reclassé</th><th className="text-left pl-2">Rôles</th><th className="text-left">Anomalie</th>
+                <th className="text-left p-2">{tr("gl:chart_migration.compte_source")}</th><th className="text-left">{tr("gl:chart_migration.compte_cible")}</th><th className="text-left">{tr("gl:chart_migration.action")}</th><th className="text-right">{tr("gl:chart_migration.cle")}</th>
+                <th className="text-right">{tr("gl:chart_migration.solde")}</th><th className="text-right">{tr("gl:chart_migration.reclasse")}</th><th className="text-left pl-2">{tr("gl:chart_migration.roles")}</th><th className="text-left">{tr("gl:chart_migration.anomalie")}</th>
               </tr></thead>
               <tbody>{current.plan.map((p, i) => (
                 <tr key={i} data-testid="migration-plan-row" className="border-b border-border/50">
@@ -152,12 +155,12 @@ export function ChartMigration() {
       )}
 
       {migrations.length > 0 && (
-        <section aria-label="Historique des migrations" className="card-elevated overflow-x-auto">
-          <Table aria-label="— au" className="w-full text-xs">
-            <thead><tr className="bg-muted/30 text-muted-foreground"><th className="text-left p-2">Simulée le</th><th className="text-left">Date de migration</th><th className="text-left">Motif</th><th className="text-left">État</th></tr></thead>
+        <section aria-label={tr("gl:chart_migration.historique_des_migrations")} className="card-elevated overflow-x-auto">
+          <Table aria-label={tr("gl:chart_migration.au")} className="w-full text-xs">
+            <thead><tr className="bg-muted/30 text-muted-foreground"><th className="text-left p-2">{tr("gl:chart_migration.simulee_le")}</th><th className="text-left">{tr("gl:chart_migration.date_de_migration")}</th><th className="text-left">{tr("gl:chart_migration.motif")}</th><th className="text-left">{tr("gl:chart_migration.etat")}</th></tr></thead>
             <tbody>{migrations.map((m) => (
               <tr key={m.id} data-testid="migration-row" onClick={() => setSelected(m.id)} className={cn("border-t border-border/50 cursor-pointer hover:bg-muted/30", current?.id === m.id && "bg-primary/5")}>
-                <td className="p-2">{new Date(m.simulated_at).toLocaleString("fr-FR")}</td><td><Button type="button" variant="link" className="h-auto min-h-11 max-w-full justify-start whitespace-normal p-0 text-left md:min-h-0 md:whitespace-nowrap" onClick={(event) => { event.stopPropagation(); setSelected(m.id); }}>{new Date(m.migration_date).toLocaleDateString("fr-FR")}</Button></td><td>{m.reason}</td>
+                <td className="p-2">{formatDateTime(m.simulated_at)}</td><td><Button type="button" variant="link" className="h-auto min-h-11 max-w-full justify-start whitespace-normal p-0 text-left md:min-h-0 md:whitespace-nowrap" onClick={(event) => { event.stopPropagation(); setSelected(m.id); }}>{formatDate(m.migration_date)}</Button></td><td>{m.reason}</td>
                 <td><StatusBadge status={STATUS[m.status][0]} label={STATUS[m.status][1]} /></td>
               </tr>))}</tbody>
           </Table>

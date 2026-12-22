@@ -66,6 +66,17 @@ describe("solde de tout compte (MVP-15)", () => {
     expect(settingsIssue({ ...leave, leave_method: "best_of_tenth" })).toContain("dixième");
     expect(settingsIssue({ ...EMPTY_EXIT_SETTINGS, severance_bands: [{ from_years: 0, to_years: null, rate_pct: 25 }] })).toContain("assiette");
   });
+  it("contrôle l'ancienneté minimale et le décompte des années (V335)", () => {
+    const sev = { ...EMPTY_EXIT_SETTINGS, severance_component_id: "s", severance_base_months: 12, severance_bands: [{ from_years: 0, to_years: null, rate_pct: 25 }],
+      rules_reference: "Convention X art. 35", rules_effective_from: "2026-01-01" };
+    expect(EMPTY_EXIT_SETTINGS.severance_year_counting).toBe("prorata");
+    expect(settingsIssue({ ...sev, severance_min_years: 1, severance_year_counting: "completed_years" })).toBeNull();
+    expect(settingsIssue({ ...sev, severance_min_years: 0 })).toContain("Ancienneté minimale");
+    expect(settingsIssue({ ...sev, severance_min_years: 51 })).toContain("Ancienneté minimale");
+    expect(settingsIssue({ ...sev, severance_min_years: 1.005 })).toContain("Ancienneté minimale");
+    expect(settingsIssue({ ...EMPTY_EXIT_SETTINGS, severance_min_years: 1 })).toContain("barème");
+    expect(settingsIssue({ ...EMPTY_EXIT_SETTINGS, severance_year_counting: "completed_months" })).toContain("barème");
+  });
   it("rédige le certificat sans montant", () => {
     const doc = workCertificateDocument(base, "QUOREICH SA");
     expect(doc.rows[0][0]).toContain("QUOREICH SA certifie avoir employé Awa Solde du 01/01/2020 au 15/11/2026, en qualité de Comptable");

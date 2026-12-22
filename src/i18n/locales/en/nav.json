@@ -1,6 +1,14 @@
 {
   "item": {
     "production": "Dashboard",
+    "downtime": "Dashboard",
+    "downtime__transactions": "Transactions",
+    "downtime__master_data": "Master data",
+    "downtime__reporting": "Reports",
+    "downtime__control": "Control",
+    "downtime__import": "CSV import",
+    "downtime__settings": "Settings",
+    "admin__backups": "Backups",
     "admin__import": "Data import",
     "admin__modules": "Module management",
     "ai__history": "AI history",
@@ -123,9 +131,11 @@
     "production__master_data": "Master data",
     "production__reporting": "Reports",
     "production__control": "Control",
-    "production__settings": "Settings"
+    "production__settings": "Settings",
+    "downtime__shifts": "Shifts"
   },
   "module": {
+    "downtime": "Downtime",
     "assets": "Fixed assets",
     "budget": "Budget and forecasts",
     "compliance": "Compliance",

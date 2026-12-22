@@ -35,10 +35,10 @@ beforeEach(() => {
 });
 it("inherits compatible sources, their common period and exact lot strings without manual codes", async () => {
   show(); fireEvent.click(await screen.findByRole("button", { name: "Nouvelle version productive" }));
-  fireEvent.change(screen.getByLabelText("Nomenclature approuvÃ©e"), { target: { value: "bom" } });
-  expect(screen.getByLabelText("Gamme approuvÃ©e")).toHaveValue("routing");
-  expect(screen.getByLabelText("Valide Ã  partir du")).toHaveValue("2027-02-01");
-  expect(screen.getByLabelText("Valide jusquâ€™au (exclu, facultatif)")).toHaveValue("2029-01-01");
+  fireEvent.change(screen.getByLabelText("Nomenclature approuvée"), { target: { value: "bom" } });
+  expect(screen.getByLabelText("Gamme approuvée")).toHaveValue("routing");
+  expect(screen.getByLabelText("Valide à partir du")).toHaveValue("2027-02-01");
+  expect(screen.getByLabelText("Valide jusqu’au (exclu, facultatif)")).toHaveValue("2029-01-01");
   fireEvent.change(screen.getByLabelText("Lot maximum (facultatif)"), { target: { value: "9007199254740993,123456789" } });
   fireEvent.click(screen.getByRole("button", { name: "Enregistrer le brouillon" }));
   await waitFor(() => expect(backend.request).toHaveBeenCalledWith("tenant", "create", expect.objectContaining({
@@ -48,18 +48,18 @@ it("inherits compatible sources, their common period and exact lot strings witho
 });
 it("requires explicit confirmation if a selected source changes in the background", async () => {
   const { client } = show(); fireEvent.click(await screen.findByRole("button", { name: "Nouvelle version productive" }));
-  fireEvent.change(screen.getByLabelText("Nomenclature approuvÃ©e"), { target: { value: "bom" } });
-  expect(screen.getByLabelText("Gamme approuvÃ©e")).toHaveValue("routing");
+  fireEvent.change(screen.getByLabelText("Nomenclature approuvée"), { target: { value: "bom" } });
+  expect(screen.getByLabelText("Gamme approuvée")).toHaveValue("routing");
   act(() => client.setQueryData([...productionKeys.scope("tenant"), "versions", "context"], { ...context(), boms: [{ ...bomSource, row_version: 5 }] }));
   expect(await screen.findByRole("button", { name: "Enregistrer le brouillon" })).toBeDisabled();
-  fireEvent.click(screen.getByRole("button", { name: "Confirmer les sources affichÃ©es" }));
+  fireEvent.click(screen.getByRole("button", { name: "Confirmer les sources affichées" }));
   expect(screen.getByRole("button", { name: "Enregistrer le brouillon" })).toBeEnabled();
 });
 it("blocks review while draft edits are unsaved", async () => {
   backend.request.mockImplementation(async (_tenant, action) => action === "context" ? context()
     : action === "list" ? { tenant_id: "tenant", rows: [document({ state: "draft" })] } : document({ state: "draft" }));
-  show(); fireEvent.click(await screen.findByRole("button", { name: /VER-000001 Â· Version/ }));
-  fireEvent.change(await screen.findByLabelText("Nom (proposÃ© par les sources)"), { target: { value: "Changed" } });
+  show(); fireEvent.click(await screen.findByRole("button", { name: /VER-000001 · Version/ }));
+  fireEvent.change(await screen.findByLabelText("Nom (proposé par les sources)"), { target: { value: "Changed" } });
   expect(screen.getByRole("button", { name: "Validation" })).toBeDisabled();
 });
 it("defaults review to submitted versions and prevents contributors from approving", async () => {
@@ -78,8 +78,8 @@ it("sends a versioned independent decision and restores focus when the dialog cl
   await waitFor(() => expect(trigger).toHaveFocus());
 });
 it("keeps control and reporting read-only even for a preparer", async () => {
-  show("history"); fireEvent.click(await screen.findByRole("button", { name: /VER-000001 Â· Version/ }));
-  await screen.findByText("BOM-1 Â· RÃ©vision 2 + RTG-1 Â· RÃ©vision 1");
+  show("history"); fireEvent.click(await screen.findByRole("button", { name: /VER-000001 · Version/ }));
+  await screen.findByText("BOM-1 · Révision 2 + RTG-1 · Révision 1");
   expect(screen.queryByRole("button", { name: "Enregistrer le brouillon" })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Validation" })).not.toBeInTheDocument();
   expect(backend.request.mock.calls.every(call => ["context", "list", "read"].includes(call[1]))).toBe(true);
@@ -89,11 +89,11 @@ it("shows the decision period, exact lots and both captured and current BOM peri
   backend.userId = "reviewer";
   backend.request.mockImplementation(async (_tenant, action) => action === "context" ? context() : action === "list" ? { rows: [v] } : v);
   show("review"); fireEvent.click(await screen.findByRole("button", { name: "Validation" }));
-  expect(await screen.findByText(/ValiditÃ© de la version Â· 01\/02\/2027 â†’ 01\/01\/2029/)).toBeInTheDocument();
-  expect(screen.getByText(/0\.000000001 â†’ 9007199254740993\.123456789/)).toBeInTheDocument();
-  fireEvent.click(screen.getByText("DÃ©tail des sources enregistrÃ©es"));
-  expect(screen.getByText(/Ã€ lâ€™enregistrement Â· v4 .*01\/01\/2030/)).toBeVisible();
-  expect(screen.getByText(/Source actuelle Â· v5 .*15\/06\/2029/)).toBeVisible();
+  expect(await screen.findByText(/Validité de la version · 01\/02\/2027 → 01\/01\/2029/)).toBeInTheDocument();
+  expect(screen.getByText(/0\.000000001 → 9007199254740993\.123456789/)).toBeInTheDocument();
+  fireEvent.click(screen.getByText("Détail des sources enregistrées"));
+  expect(screen.getByText(/À l’enregistrement · v4 .*01\/01\/2030/)).toBeVisible();
+  expect(screen.getByText(/Source actuelle · v5 .*15\/06\/2029/)).toBeVisible();
   expect(screen.getByRole("button", { name: "Approuver" })).toBeEnabled();
   expect(backend.request.mock.calls.every(call => ["context", "list", "read"].includes(call[1]))).toBe(true);
 });
@@ -101,7 +101,7 @@ it("exposes query failures with one request and explicit recovery", async () => 
   backend.request.mockRejectedValue(new Error("Unavailable")); show();
   await screen.findByRole("alert");
   expect(backend.request.mock.calls.filter(call => call[1] === "context")).toHaveLength(1);
-  expect(screen.getByRole("button", { name: "RÃ©essayer" })).toBeEnabled();
+  expect(screen.getByRole("button", { name: "Réessayer" })).toBeEnabled();
 });
 it("shows the exact operation fraction and discards it when nested materials concern another lot", async () => {
   const v = document({ state: "approved", check: { consistent: true, selectable: true, reasons: [] } });
@@ -119,30 +119,30 @@ it("shows the exact operation fraction and discards it when nested materials con
       ] } };
   backend.request.mockImplementation(async (_tenant, action) => action === "context" ? context()
     : action === "list" ? { rows: [v] } : action === "calculate" ? report : v);
-  show("report"); fireEvent.click(await screen.findByRole("button", { name: /VER-000001 Â· Version/ }));
-  await screen.findByRole("heading", { name: "VER-000001 Â· Version" });
-  fireEvent.change(screen.getByLabelText("QuantitÃ©"), { target: { value: "1" } });
+  show("report"); fireEvent.click(await screen.findByRole("button", { name: /VER-000001 · Version/ }));
+  await screen.findByRole("heading", { name: "VER-000001 · Version" });
+  fireEvent.change(screen.getByLabelText("Quantité"), { target: { value: "1" } });
   const calculate = screen.getByRole("button", { name: "Calculer les composants et les temps" });
-  fireEvent.click(calculate); fireEvent.click(await screen.findByText("Temps par opÃ©ration"));
-  expect(screen.getByText("AS-01 Â· Poste A")).toBeVisible();
-  fireEvent.click(screen.getByRole("button", { name: "C Â· 2 chemins" }));
-  expect(screen.getByText("P â†’ C Â· 1 / 3 Unit")).toBeVisible();
-  expect(screen.getByText("P â†’ S â†’ C Â· 2 / 3 Unit")).toBeVisible();
-  expect(screen.getByText("PrÃ©paration 10 min + exÃ©cution 2 min Ã— (1 Unit / 3 Unit) = 32 / 3 min")).toBeVisible();
+  fireEvent.click(calculate); fireEvent.click(await screen.findByText("Temps par opération"));
+  expect(screen.getByText("AS-01 · Poste A")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "C · 2 chemins" }));
+  expect(screen.getByText("P → C · 1 / 3 Unit")).toBeVisible();
+  expect(screen.getByText("P → S → C · 2 / 3 Unit")).toBeVisible();
+  expect(screen.getByText("Préparation 10 min + exécution 2 min × (1 Unit / 3 Unit) = 32 / 3 min")).toBeVisible();
   report.requirements.quantity = "10";
   fireEvent.click(calculate);
   await screen.findByRole("alert");
-  expect(screen.queryByText("Temps par opÃ©ration")).not.toBeInTheDocument();
+  expect(screen.queryByText("Temps par opération")).not.toBeInTheDocument();
 });
 it("refuses a calculation response from a different version", async () => {
   const approved = document({ state: "approved", check: { consistent: true, selectable: true, reasons: [] } });
   backend.request.mockImplementation(async (_tenant, action) => action === "context" ? context() : action === "list" ? { tenant_id: "tenant", rows: [approved] }
     : action === "calculate" ? { version: { ...approved, id: "other" }, date: "2027-02-01", quantity: "1" } : approved);
-  show("report"); fireEvent.click(await screen.findByRole("button", { name: /VER-000001 Â· Version/ }));
-  await screen.findByRole("heading", { name: "VER-000001 Â· Version" });
-  fireEvent.change(await screen.findByLabelText("QuantitÃ©"), { target: { value: "1" } });
+  show("report"); fireEvent.click(await screen.findByRole("button", { name: /VER-000001 · Version/ }));
+  await screen.findByRole("heading", { name: "VER-000001 · Version" });
+  fireEvent.change(await screen.findByLabelText("Quantité"), { target: { value: "1" } });
   fireEvent.click(screen.getByRole("button", { name: "Calculer les composants et les temps" }));
-  await screen.findByRole("alert"); expect(screen.queryByText("Composants nÃ©cessaires")).not.toBeInTheDocument();
+  await screen.findByRole("alert"); expect(screen.queryByText("Composants nécessaires")).not.toBeInTheDocument();
 });
 
 it("keeps all applicable choices and carries the exact demand into the selected calculation", async () => {
@@ -160,7 +160,7 @@ it("keeps all applicable choices and carries the exact demand into the selected 
   fireEvent.change(date, { target: { value: first.valid_until } });
   expect(screen.queryByRole("button", { name: /VER-000/ })).not.toBeInTheDocument();
   fireEvent.change(date, { target: { value: "2028-01-15" } });
-  const quantity = screen.getByLabelText("QuantitÃ©");
+  const quantity = screen.getByLabelText("Quantité");
   fireEvent.change(quantity, { target: { value: "9007199254740993,000000002" } });
   expect(screen.queryByRole("button", { name: /VER-000001/ })).not.toBeInTheDocument();
   fireEvent.change(quantity, { target: { value: "9007199254740993,000000001" } });
@@ -168,7 +168,7 @@ it("keeps all applicable choices and carries the exact demand into the selected 
   fireEvent.click(screen.getByRole("button", { name: /VER-000002/ }));
   await screen.findByRole("button", { name: "Calculer les composants et les temps" });
   expect(screen.getByLabelText("Date du besoin")).toHaveValue("2028-01-15");
-  expect(screen.getByLabelText("QuantitÃ©")).toHaveValue("9007199254740993,000000001");
+  expect(screen.getByLabelText("Quantité")).toHaveValue("9007199254740993,000000001");
 });
 
 it("narrows products by site and preserves compatible demand filters when returning to the list", async () => {
@@ -182,19 +182,19 @@ it("narrows products by site and preserves compatible demand filters when return
   const site = await screen.findByRole("combobox", { name: "Site" });
   const product = screen.getByRole("combobox", { name: "Produit" });
   expect(screen.queryByRole("option", { name: "Draft site" })).not.toBeInTheDocument();
-  expect(screen.getAllByRole("option", { name: "P Â· Product" })).toHaveLength(1);
+  expect(screen.getAllByRole("option", { name: "P · Product" })).toHaveLength(1);
   fireEvent.change(product, { target: { value: "q" } });
   expect(screen.getAllByRole("button", { name: /VER-/ })).toHaveLength(1);
   fireEvent.change(site, { target: { value: "site" } });
   expect(product).toHaveValue("");
-  expect(screen.queryByRole("option", { name: "Q Â· Product" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("option", { name: "Q · Product" })).not.toBeInTheDocument();
   fireEvent.change(product, { target: { value: "product" } });
   fireEvent.change(site, { target: { value: "second" } });
   expect(product).toHaveValue("product");
   expect(screen.getAllByRole("button", { name: /VER-/ })).toHaveLength(1);
-  expect(screen.getByText("BOM-1 Â· RÃ©vision 2 + RTG-1 Â· RÃ©vision 1")).toBeVisible();
+  expect(screen.getByText("BOM-1 · Révision 2 + RTG-1 · Révision 1")).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: /VER-000002/ }));
-  fireEvent.click(await screen.findByRole("button", { name: "Retour Ã  la liste" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Retour à la liste" }));
   expect(screen.getByRole("combobox", { name: "Site" })).toHaveValue("second");
   expect(screen.getByRole("combobox", { name: "Produit" })).toHaveValue("product");
 });

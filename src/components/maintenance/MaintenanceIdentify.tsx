@@ -6,6 +6,7 @@ import { Label } from "@/components/ui/label";
 import { maintenanceRead } from "@/hooks/use-maintenance";
 import { codeFromScan, type MaintenanceEquipmentDetail } from "@/lib/maintenance";
 
+import { tr } from "@/i18n";
 /* Détecteur natif du navigateur (Chrome Android, Edge…) : aucune bibliothèque, absent ailleurs. */
 type Detector = { detect: (source: HTMLVideoElement) => Promise<{ rawValue: string }[]> };
 type DetectorClass = new (options: { formats: string[] }) => Detector;
@@ -28,15 +29,15 @@ export function IdentifyEquipmentDialog({ tenantId, initialCode, onFound, onClos
 
   const lookup = async (raw: string) => {
     const wanted = codeFromScan(raw);
-    if (!wanted) { setError("Code illisible : saisissez le code de l'équipement."); return; }
+    if (!wanted) { setError(tr("maintenance:messages.code_illisible_saisissez_le_code_de_l_equipement")); return; }
     setBusy(true); setError(null);
     try {
       const d = await maintenanceRead<MaintenanceEquipmentDetail>(tenantId, "read_equipment_detail", { code: wanted });
-      if (!d?.equipment) setError(`Aucun équipement de code ${wanted} dans la société active.`);
-      else if (!d.object) setError(`${d.equipment.code} — ${d.equipment.name} n'est pas encore décrit en maintenance : utilisez « Décrire ».`);
+      if (!d?.equipment) setError(tr("maintenance:tpl.no_equipment_code", { code: wanted }));
+      else if (!d.object) setError(tr("maintenance:tpl.not_described", { code: d.equipment.code, name: d.equipment.name }));
       else onFound(d.equipment.id);
     } catch (e) {
-      setError(`Code ${wanted} : ${e instanceof Error ? e.message : String(e)}`);
+      setError(tr("maintenance:tpl.code_error", { code: wanted, error: e instanceof Error ? e.message : String(e) }));
     } finally {
       setBusy(false);
     }
@@ -69,7 +70,7 @@ export function IdentifyEquipmentDialog({ tenantId, initialCode, onFound, onClos
         };
         void tick();
       } catch {
-        setError("Caméra indisponible : autorisez-la ou saisissez le code.");
+        setError(tr("maintenance:messages.camera_indisponible_autorisez_la_ou_saisissez"));
         setCamera(false);
       }
     })();
@@ -79,20 +80,20 @@ export function IdentifyEquipmentDialog({ tenantId, initialCode, onFound, onClos
 
   return <Dialog open onOpenChange={(open) => !open && onClose()}>
     <DialogContent>
-      <DialogHeader><DialogTitle>Identifier un équipement</DialogTitle></DialogHeader>
+      <DialogHeader><DialogTitle>{tr("maintenance:identify.identifier_un_equipement")}</DialogTitle></DialogHeader>
       <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); void lookup(code); }}>
         <div className="space-y-1">
-          <Label htmlFor="eam-identify-code">Code de l'équipement</Label>
+          <Label htmlFor="eam-identify-code">{tr("maintenance:identify.code_de_l_equipement")}</Label>
           <Input id="eam-identify-code" value={code} autoFocus autoComplete="off" maxLength={500}
             onChange={(e) => { setCode(e.target.value); setError(null); }} />
-          <p className="text-xs text-muted-foreground">Saisissez le code ou lisez l'étiquette avec une douchette.</p>
+          <p className="text-xs text-muted-foreground">{tr("maintenance:identify.saisissez_le_code_ou_lisez_l_etiquette_avec_une")}</p>
         </div>
-        {camera && <video ref={videoRef} muted playsInline className="w-full rounded-md bg-muted" aria-label="Image de la caméra" />}
+        {camera && <video ref={videoRef} muted playsInline className="w-full rounded-md bg-muted" aria-label={tr("maintenance:identify.image_de_la_camera")} />}
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         <DialogFooter className="gap-2 sm:justify-between">
           {canScan ? <Button type="button" variant="outline" onClick={() => setCamera((c) => !c)}>
-            {camera ? "Arrêter la caméra" : "Scanner avec la caméra"}</Button> : <span />}
-          <Button type="submit" disabled={busy || !code.trim()}>Ouvrir la fiche</Button>
+            {camera ? tr("maintenance:identify.arreter_la_camera") : tr("maintenance:identify.scanner_avec_la_camera")}</Button> : <span />}
+          <Button type="submit" disabled={busy || !code.trim()}>{tr("maintenance:identify.ouvrir_la_fiche")}</Button>
         </DialogFooter>
       </form>
     </DialogContent>

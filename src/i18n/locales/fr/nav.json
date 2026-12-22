@@ -1,6 +1,14 @@
 {
   "item": {
     "production": "Tableau de bord",
+    "downtime": "Tableau de bord",
+    "downtime__transactions": "Transactions",
+    "downtime__master_data": "Données de base",
+    "downtime__reporting": "Rapports",
+    "downtime__control": "Contrôle",
+    "downtime__import": "Import CSV",
+    "downtime__settings": "Paramètres",
+    "admin__backups": "Sauvegardes",
     "admin__import": "Import de données",
     "admin__modules": "Gestion des modules",
     "ai__history": "Historique IA",
@@ -123,9 +131,11 @@
     "production__master_data": "Données de base",
     "production__reporting": "Rapports",
     "production__control": "Contrôle",
-    "production__settings": "Paramètres"
+    "production__settings": "Paramètres",
+    "downtime__shifts": "Quarts"
   },
   "module": {
+    "downtime": "Downtime",
     "assets": "Immobilisations",
     "budget": "Budget et prévisions",
     "compliance": "Conformité",

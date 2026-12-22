@@ -1,3 +1,6 @@
+import { tr } from "@/i18n";
+import { lazyValue } from "@/i18n/lazy-value";
+import { formatDate } from "@/lib/locale-format";
 /**
  * Maintenance (EAM, V265) : types des réponses de public.maintenance(action, données) et règles d'affichage.
  * Les contrôles font foi en base ; ce module ne fait que présenter et préparer les requêtes.
@@ -23,7 +26,11 @@ export type MaintenanceWriteAction =
   | "save_class" | "save_characteristic" | "save_shutdown" | "group_shutdown" | "save_calendar" | "create_baseline" | "save_bom" | "save_services" | "save_strategy" | "set_order_analytics"
   | "import_master_data"
   // V270 : modèle de temps propre à l'équipement, décision sur un planning figé.
-  | "set_object_time_model" | "decide_baseline";
+  | "set_object_time_model" | "decide_baseline"
+  // V400 (audit M-01) : ajout de lignes à un ordre libéré, ordre direct sans avis.
+  | "add_order_lines" | "create_direct_order"
+  // V441 (après MVP, lot E2) : opération affectée à un technicien.
+  | "assign_operation";
 
 /** Valeur d'un champ date-heure local (« 2026-12-10T08:30 ») pour un instant ISO ; vide si absent. */
 export function toLocalInput(iso: string | null | undefined): string {
@@ -34,9 +41,12 @@ export function toLocalInput(iso: string | null | undefined): string {
 }
 export type MaintenanceReadAction = "read_setup" | "read_notifications" | "read_orders" | "read_order" | "read_equipment"
   | "read_engineering" | "read_preventive" | "read_simulation" | "read_planning" | "read_costs" | "read_reliability" | "read_kpis"
-  | "read_equipment_detail" | "read_measurements" | "read_baseline";
+  | "read_equipment_detail" | "read_measurements" | "read_baseline" | "read_trends"
+  | "read_technicians" | "read_my_work" | "read_technician_hours";
 
-export interface MaintenanceLocation { id: string; code: string; name: string; parent_id: string | null; active: boolean; version: number }
+export interface MaintenanceLocation { id: string; code: string; name: string; parent_id: string | null; active: boolean; version: number;
+  /** V341 : structure de codification (null = poste antérieur, code libre). */
+  structure_id?: string | null }
 export interface MaintenanceReference { id: string; kind: ReferenceKind; code: string; label: string; active: boolean; version: number }
 export interface MaintenanceEquipment {
   id: string; code: string; name: string; model: string | null; asset_code: string | null; location: string | null;
@@ -49,10 +59,17 @@ export interface MaintenanceSetup {
     release_second_person: boolean; version: number;
     // V267 / V269 : absents d'une réponse V265.
     checks_required_for_final?: boolean; default_call_horizon_days?: number; preventive_tolerance_days?: number;
-    post_labour_cost?: boolean; labour_expense_account_id?: string | null; labour_absorption_account_id?: string | null;
+    post_labour_cost?: boolean; labour_posting_timing?: "confirmation" | "financial_close"; labour_expense_account_id?: string | null; labour_absorption_account_id?: string | null;
+    /** V350 : compte des pièces sorties pour un ordre (vide = variation de stock). */
+    parts_consumption_account_id?: string | null;
     // V270 : modèle de temps de la disponibilité, approbation du planning figé.
     availability_basis?: AvailabilityBasis; availability_calendar_id?: string | null; availability_hours_per_day?: number;
     baseline_approval?: boolean; baseline_second_person?: boolean;
+    // V400 / V401 (audit) : tolérance de sortie, calcul automatique, rétention, disponibilité, section avant sortie.
+    over_issue_tolerance_pct?: number | null; auto_scheduling?: boolean; request_retention_days?: number;
+    availability_includes_failure_free?: boolean; analytics_required_before_issue?: boolean;
+    /** V441 : sur une opération affectée, seul le temps de l'affecté se saisit. */
+    assignee_only_confirms?: boolean;
   };
   permissions: Record<string, boolean>;
   locations: MaintenanceLocation[]; references: MaintenanceReference[]; equipment: MaintenanceEquipment[];
@@ -73,11 +90,16 @@ export interface MaintenanceOrderSummary {
   equipment_code: string; equipment_name: string; notification_number: string | null; planned_start: string | null;
   created_by: string; created_by_name: string; created_at: string; closed_at: string | null; version: number;
   planned_hours: number; actual_hours: number; parts_value: number;
+  order_type?: "corrective" | "preventive" | "inspection";
 }
 export interface MaintenanceOperation {
   id: string; seq: number; description: string; planned_hours: number; actual_hours: number;
+  /** V400 : opération ajoutée après la libération (hors prévu d'origine). */
+  added_after_release?: boolean;
   // V266 : opérations venues d'une gamme (instructions, poste de travail, contrôles de fin d'intervention).
   instructions?: string | null; work_center_id?: string | null; work_center_code?: string | null; checks?: MaintenanceOrderCheck[];
+  /** V441 : technicien affecté (utilisateur de la société), null = non affectée. */
+  assigned_to?: string | null; assigned_at?: string | null; assigned_by?: string | null;
 }
 export interface MaintenanceOrderCheck {
   id: string; seq: number; label: string; kind: "pass_fail" | "value"; unit: string | null;
@@ -92,6 +114,8 @@ export interface MaintenanceMaterial {
 export interface MaintenanceConfirmation {
   id: string; operation_id: string | null; work_date: string; hours: number; is_final: boolean; technician_name: string;
   notes: string | null; reversal_of: string | null; created_at: string;
+  /** V441 : personne qui a travaillé ; null pour un temps saisi avant E2 (nom libre seulement). */
+  technician_id?: string | null;
 }
 export interface MaintenanceEvent { seq: number; action: string; actor_name: string; occurred_at: string; data: Record<string, unknown> }
 export interface MaintenanceOrder extends Omit<MaintenanceOrderSummary, "planned_hours" | "actual_hours" | "parts_value"> {
@@ -117,24 +141,15 @@ export interface MaintenanceOrderService {
 }
 export interface MaintenanceBomLine { item_id: string; item_code: string; item_name: string; unit: string | null; quantity: number; note: string | null }
 
-export const PRIORITY_LABEL: Record<MaintenancePriority, string> = { low: "Basse", medium: "Normale", high: "Haute", urgent: "Urgente" };
-export const NOTIFICATION_STATUS_LABEL: Record<NotificationStatus, string> = {
-  new: "Nouvelle", qualified: "Qualifiée", rejected: "Refusée", converted: "Ordre créé",
-};
-export const ORDER_STATUS_LABEL: Record<OrderStatus, string> = {
-  draft: "Brouillon", released: "Libéré", in_progress: "En cours", technically_closed: "Clôturé techniquement", cancelled: "Annulé",
-};
-export const CONDITION_LABEL: Record<EquipmentCondition, string> = {
-  serviceable: "En état de marche", degraded: "Dégradé", unserviceable: "Hors d'usage",
-};
-export const REFERENCE_KIND_LABEL: Record<ReferenceKind, string> = {
-  symptom: "Symptôme", cause: "Cause", rejection_reason: "Motif de refus",
-  postponement_reason: "Motif de report", damage: "Dommage", object_part: "Partie d'objet",
-};
-export const CRITICALITY_LABEL = { low: "Faible", medium: "Moyenne", high: "Élevée" } as const;
+export const PRIORITY_LABEL: Record<MaintenancePriority, string> = lazyValue(() => ({ low: tr("maintenance:labels.priority.low"), medium: tr("maintenance:labels.priority.medium"), high: tr("maintenance:labels.priority.high"), urgent: tr("maintenance:labels.priority.urgent") }));
+export const NOTIFICATION_STATUS_LABEL: Record<NotificationStatus, string> = lazyValue(() => ({ new: tr("maintenance:labels.notification_status.new"), qualified: tr("maintenance:labels.notification_status.qualified"), rejected: tr("maintenance:labels.notification_status.rejected"), converted: tr("maintenance:labels.notification_status.converted") }));
+export const ORDER_STATUS_LABEL: Record<OrderStatus, string> = lazyValue(() => ({ draft: tr("maintenance:labels.order_status.draft"), released: tr("maintenance:labels.order_status.released"), in_progress: tr("maintenance:labels.order_status.in_progress"), technically_closed: tr("maintenance:labels.order_status.technically_closed"), cancelled: tr("maintenance:labels.order_status.cancelled") }));
+export const CONDITION_LABEL: Record<EquipmentCondition, string> = lazyValue(() => ({ serviceable: tr("maintenance:labels.condition.serviceable"), degraded: tr("maintenance:labels.condition.degraded"), unserviceable: tr("maintenance:labels.condition.unserviceable") }));
+export const REFERENCE_KIND_LABEL: Record<ReferenceKind, string> = lazyValue(() => ({ symptom: tr("maintenance:labels.reference_kind.symptom"), cause: tr("maintenance:labels.reference_kind.cause"), rejection_reason: tr("maintenance:labels.reference_kind.rejection_reason"), postponement_reason: tr("maintenance:labels.reference_kind.postponement_reason"), damage: tr("maintenance:labels.reference_kind.damage"), object_part: tr("maintenance:labels.reference_kind.object_part") }));
+export const CRITICALITY_LABEL = lazyValue(() => ({ low: tr("maintenance:labels.criticality.low"), medium: tr("maintenance:labels.criticality.medium"), high: tr("maintenance:labels.criticality.high") } as const));
 
 /** Ce que l'écran propose pour un ordre ; la base refuse de toute façon ce qui n'est pas permis. */
-export function orderActions(order: Pick<MaintenanceOrder, "status" | "created_by" | "confirmations">, me: string | undefined,
+export function orderActions(order: Pick<MaintenanceOrder, "status" | "created_by" | "confirmations" | "operations">, me: string | undefined,
   permissions: Record<string, boolean>, secondPerson: boolean) {
   const can = (code: string) => permissions[`maintenance.${code}`] === true;
   const open = order.status === "released" || order.status === "in_progress";
@@ -145,7 +160,7 @@ export function orderActions(order: Pick<MaintenanceOrder, "status" | "created_b
     issue: open && can("execute"),
     returnParts: order.status === "in_progress" && can("execute"),
     confirm: open && can("execute"),
-    close: order.status === "in_progress" && can("close") && hasLiveFinalConfirmation(order.confirmations),
+    close: order.status === "in_progress" && can("close") && closingBlock(order) === null,
     cancel: (order.status === "draft" || order.status === "released") && can("plan"),
   };
 }
@@ -156,7 +171,7 @@ export function orderActions(order: Pick<MaintenanceOrder, "status" | "created_b
  */
 export function bulkOrderTargets(orders: Pick<MaintenanceOrderSummary, "id" | "status" | "created_by">[], me: string | undefined,
   permissions: Record<string, boolean>, secondPerson: boolean) {
-  const actions = orders.map((o) => ({ id: o.id, a: orderActions({ ...o, confirmations: [] }, me, permissions, secondPerson) }));
+  const actions = orders.map((o) => ({ id: o.id, a: orderActions({ ...o, confirmations: [], operations: [] }, me, permissions, secondPerson) }));
   return { release: actions.filter((x) => x.a.release).map((x) => x.id), cancel: actions.filter((x) => x.a.cancel).map((x) => x.id) };
 }
 
@@ -164,6 +179,37 @@ export function bulkOrderTargets(orders: Pick<MaintenanceOrderSummary, "id" | "s
 export function hasLiveFinalConfirmation(confirmations: MaintenanceConfirmation[]): boolean {
   const reversed = new Set(confirmations.filter((c) => c.reversal_of).map((c) => c.reversal_of));
   return confirmations.some((c) => c.is_final && !c.reversal_of && !reversed.has(c.id));
+}
+
+/** Opération terminée : une confirmation finale la vise et n'a pas été contre-passée (sans opération, elle vise tout l'ordre). */
+export function operationIsFinal(operationId: string, confirmations: MaintenanceConfirmation[]): boolean {
+  return hasLiveFinalConfirmation(confirmations.filter((c) => c.operation_id === operationId || c.operation_id === null));
+}
+
+/** Opérations encore sans confirmation finale valable, dans l'ordre de l'ordre de travail. */
+export function unfinishedOperations(order: Pick<MaintenanceOrder, "operations" | "confirmations">): MaintenanceOperation[] {
+  return order.operations.filter((op) => !operationIsFinal(op.id, order.confirmations));
+}
+
+/** Ce qui empêche la clôture technique : toutes les opérations doivent être terminées (la base le vérifie aussi, V435). */
+export function closingBlock(order: Pick<MaintenanceOrder, "operations" | "confirmations">): MaintenanceOperation[] | null {
+  const left = unfinishedOperations(order);
+  return left.length > 0 || !hasLiveFinalConfirmation(order.confirmations) ? left : null;
+}
+
+/** Heures prévues : à l'origine, ajoutées après libération, révisées (somme), et écart du réel sur le révisé. */
+export function plannedBreakdown(operations: Pick<MaintenanceOperation, "planned_hours" | "actual_hours" | "added_after_release">[]) {
+  const sum = (ops: typeof operations, k: "planned_hours" | "actual_hours") => ops.reduce((t, o) => t + Number(o[k]), 0);
+  const added = sum(operations.filter((o) => o.added_after_release), "planned_hours");
+  const revised = sum(operations, "planned_hours");
+  return { initial: revised - added, added, revised, variance: sum(operations, "actual_hours") - revised };
+}
+
+/** Reste à faire : nul dès que l'opération est terminée ou l'ordre clos, même si le réel est sous le prévu. */
+export function remainingHours(order: Pick<MaintenanceOrder, "status" | "confirmations">,
+  op: Pick<MaintenanceOperation, "id" | "planned_hours" | "actual_hours">): number {
+  if (order.status === "technically_closed" || order.status === "cancelled" || operationIsFinal(op.id, order.confirmations)) return 0;
+  return Math.max(0, Number(op.planned_hours) - Number(op.actual_hours));
 }
 
 export function reversibleConfirmations(confirmations: MaintenanceConfirmation[]): MaintenanceConfirmation[] {
@@ -220,7 +266,7 @@ export interface MaintenanceCalendar {
   id: string; code: string; name: string; working_days: number[]; active: boolean; version: number;
   exceptions: { day: string; hours: number; label: string | null }[];
 }
-export const WEEKDAY_LABEL = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"];
+export const WEEKDAY_LABEL = lazyValue(() => ([tr("maintenance:labels.weekday.0"), tr("maintenance:labels.weekday.1"), tr("maintenance:labels.weekday.2"), tr("maintenance:labels.weekday.3"), tr("maintenance:labels.weekday.4"), tr("maintenance:labels.weekday.5"), tr("maintenance:labels.weekday.6")]));
 /** Jours ouvrés (1 = lundi … 7 = dimanche) en abrégé : « Lun–Ven », sinon la liste. */
 export function workingDaysText(days: number[]): string {
   const d = [...days].sort((a, b) => a - b);
@@ -252,9 +298,7 @@ export interface MaintenanceEngineering {
   work_centers: MaintenanceWorkCenter[]; task_lists?: MaintenanceTaskList[];
   classes?: MaintenanceClass[]; characteristics?: MaintenanceCharacteristic[];
 }
-export const CHARACTERISTIC_TYPE_LABEL: Record<CharacteristicType, string> = {
-  number: "Nombre", text: "Texte", choice: "Liste de valeurs", boolean: "Oui / non", date: "Date",
-};
+export const CHARACTERISTIC_TYPE_LABEL: Record<CharacteristicType, string> = lazyValue(() => ({ number: tr("maintenance:labels.characteristic_type.number"), text: tr("maintenance:labels.characteristic_type.text"), choice: tr("maintenance:labels.characteristic_type.choice"), boolean: tr("maintenance:labels.characteristic_type.boolean"), date: tr("maintenance:labels.characteristic_type.date") }));
 
 /** Valeur saisie → valeur envoyée (vide = null ; la base convertit nombre, oui/non et date, et contrôle la liste). */
 export function characteristicInput(raw: string): string | null {
@@ -265,13 +309,11 @@ export function characteristicInput(raw: string): string | null {
 /** Valeur stockée → texte du champ (« oui » / « non » pour un booléen). */
 export function characteristicText(value: unknown): string {
   if (value === null || value === undefined) return "";
-  if (typeof value === "boolean") return value ? "oui" : "non";
+  if (typeof value === "boolean") return value ? tr("maintenance:lib.yes") : tr("maintenance:lib.no");
   return String(value);
 }
 
-export const TASK_LIST_STATUS_LABEL: Record<MaintenanceTaskList["status"], string> = {
-  draft: "En préparation", released: "Libérée", obsolete: "Obsolète",
-};
+export const TASK_LIST_STATUS_LABEL: Record<MaintenanceTaskList["status"], string> = lazyValue(() => ({ draft: tr("maintenance:labels.task_list_status.draft"), released: tr("maintenance:labels.task_list_status.released"), obsolete: tr("maintenance:labels.task_list_status.obsolete") }));
 
 /** Gammes proposées pour un ordre : version libérée, générique ou propre à l'équipement (la base vérifie aussi la classe). */
 export function applicableTaskLists(lists: MaintenanceTaskList[], equipmentId: string): MaintenanceTaskList[] {
@@ -296,13 +338,45 @@ export interface MaintenanceAlert {
 }
 export interface MaintenancePlanCall {
   id: string; due_date: string | null; due_counter: number | null; status: string; order_number: string | null;
+  cycle_ids?: string[]; work_order_id?: string | null; order_status?: OrderStatus | null; skip_reason?: string | null;
+  /** V436 : jour des derniers travaux confirmés, et compteur connu ce jour-là. */
+  completed_on?: string | null; completed_counter?: number | null;
 }
+/** Prochaine échéance d'un cycle, calculée par le moteur ; `waiting_completion` = l'appel précédent n'est pas encore soldé. */
+export interface MaintenancePlanNext { cycle_id: string; label: string; due_date?: string | null; due_counter?: number | null; waiting_completion?: boolean }
 export interface MaintenancePlan {
   id: string; code: string; name: string; kind: "time" | "counter"; status: string; scheduling: "fixed" | "from_completion";
   equipment_code: string; equipment_name: string; point_code: string | null; point_unit: string | null;
   current_counter: number | null; version: number;
-  cycles: { id: string; label: string; interval_value: number; unit: CycleUnit }[];
+  equipment_id?: string; strategy_code?: string | null; start_date?: string; start_counter?: number | null; call_horizon_days?: number | null;
+  counter_call_offset?: number; priority?: MaintenancePriority; warehouse_id?: string | null; next?: MaintenancePlanNext[];
+  cycles: { id: string; label: string; interval_value: number; unit: CycleUnit; task_list_code?: string | null }[];
   calls: MaintenancePlanCall[];
+  /** V401 (audit M-03) : dernière erreur d'appel du plan ; les autres plans sont traités quand même. */
+  last_call_error?: string | null; last_call_error_at?: string | null;
+}
+/** Cycle en cours de saisie. `id` : cycle existant, que la base garde pour ne pas couper ses appels passés. */
+export interface PlanCycleDraft { id?: string; label: string; interval: string; unit: CycleUnit; task_list_code: string }
+
+/** Cycles envoyés à la base ; le libellé vide est laissé à la base, la gamme vide est explicite. */
+export function cyclesInput(cycles: PlanCycleDraft[], kind: "time" | "counter") {
+  return cycles.map((c) => ({
+    ...(c.id ? { id: c.id } : {}), ...(c.label.trim() ? { label: c.label.trim() } : {}),
+    interval_value: parseAmount(c.interval), unit: kind === "counter" ? "counter" : c.unit, task_list_code: c.task_list_code || null,
+  }));
+}
+/** Cycles déjà appelés : leur intervalle ne change plus et ils ne se retirent plus (même règle que la base, V436). */
+export function calledCycles(plan: Pick<MaintenancePlan, "calls"> | null): Set<string> {
+  return new Set((plan?.calls ?? []).flatMap((c) => c.cycle_ids ?? []));
+}
+/** Ce que les gammes choisies impliquent : un cycle sans gamme donne un ordre vide, une gamme avec pièces exige un dépôt. */
+export function planCycleChecks(cycles: PlanCycleDraft[], lists: MaintenanceTaskList[]) {
+  const chosen = new Set(cycles.map((c) => c.task_list_code).filter(Boolean));
+  return { withoutList: cycles.some((c) => !c.task_list_code), parts: lists.some((t) => chosen.has(t.code) && t.materials.length > 0) };
+}
+/** Un appel se saute tant que son ordre n'est pas libéré (la base refuse ensuite). */
+export function callSkippable(call: MaintenancePlanCall): boolean {
+  return call.status === "called" && (!call.order_status || call.order_status === "draft");
 }
 export interface MaintenanceStrategy {
   id: string; code: string; name: string; unit: CycleUnit; active: boolean; version: number;
@@ -315,21 +389,19 @@ export interface MaintenancePreventive {
 export function compatibleStrategies(strategies: MaintenanceStrategy[], kind: "time" | "counter") {
   return strategies.filter((s) => s.active && (s.unit === "counter") === (kind === "counter") && s.packages.length > 0);
 }
-export interface MaintenanceDue { plan_code: string; plan_name: string; cycle: string | null; due_date: string | null; due_counter?: number; estimated: boolean }
+export interface MaintenanceDue { plan_code: string; plan_name: string; cycle: string | null; due_date: string | null; due_counter?: number; estimated: boolean; waiting_completion?: boolean }
 
 export interface MaintenancePlanningOrder {
-  id: string; number: string; title: string; status: OrderStatus; priority: MaintenancePriority; equipment_code: string;
+  id: string; number: string; title: string; status: OrderStatus; priority: MaintenancePriority; equipment_id: string; equipment_code: string;
   planned_start: string | null; planned_end: string | null; planned_hours: number; version: number; requires_shutdown: boolean;
-  shutdown_id?: string | null;
+  shutdown_id?: string | null; operations?: { work_center_id: string | null; planned_hours?: number; scheduled_on?: string | null }[];
 }
 export type ShutdownStatus = "planned" | "in_progress" | "completed" | "cancelled";
 export interface MaintenanceShutdown {
   id: string; code: string; name: string; functional_location_id: string | null; start_date: string; end_date: string;
   status: ShutdownStatus; notes: string | null; version: number; orders: number;
 }
-export const SHUTDOWN_STATUS_LABEL: Record<ShutdownStatus, string> = {
-  planned: "Planifié", in_progress: "En cours", completed: "Terminé", cancelled: "Annulé",
-};
+export const SHUTDOWN_STATUS_LABEL: Record<ShutdownStatus, string> = lazyValue(() => ({ planned: tr("maintenance:labels.shutdown_status.planned"), in_progress: tr("maintenance:labels.shutdown_status.in_progress"), completed: tr("maintenance:labels.shutdown_status.completed"), cancelled: tr("maintenance:labels.shutdown_status.cancelled") }));
 
 /** Ordres que l'on peut regrouper dans un arrêt : brouillon ou libéré, pas déjà rattachés, dans la fenêtre ou sans date. */
 export function groupableOrders(orders: MaintenancePlanningOrder[], s: Pick<MaintenanceShutdown, "start_date" | "end_date">) {
@@ -374,10 +446,25 @@ export interface MaintenancePlanning {
   work_centers: { work_center_id: string; code: string; name: string; days: { day: string; capacity: number; load: number }[] }[];
   shutdowns?: MaintenanceShutdown[]; calendars?: MaintenanceCalendar[]; baselines?: MaintenanceBaseline[];
 }
+/** Heures prévues que la charge ne peut pas compter : sans poste actif, ou sans jour d'exécution. */
+export function uncountedLoad(orders: MaintenancePlanningOrder[], centers: { work_center_id: string }[]) {
+  const active = new Set(centers.map((c) => c.work_center_id));
+  const result = { noCenter: { operations: 0, hours: 0 }, noDate: { operations: 0, hours: 0 }, orders: [] as MaintenancePlanningOrder[] };
+  for (const order of orders) {
+    let missing = false;
+    for (const op of order.operations ?? []) {
+      const kind = !op.work_center_id || !active.has(op.work_center_id) ? result.noCenter : !op.scheduled_on ? result.noDate : null;
+      if (!kind) continue;
+      kind.operations += 1;
+      kind.hours = round2(kind.hours + Number(op.planned_hours ?? 0));
+      missing = true;
+    }
+    if (missing) result.orders.push(order);
+  }
+  return result;
+}
 export type BaselineStatus = "pending" | "approved" | "rejected";
-export const BASELINE_STATUS_LABEL: Record<BaselineStatus, string> = {
-  pending: "En attente d'approbation", approved: "Approuvée", rejected: "Refusée",
-};
+export const BASELINE_STATUS_LABEL: Record<BaselineStatus, string> = lazyValue(() => ({ pending: tr("maintenance:labels.baseline_status.pending"), approved: tr("maintenance:labels.baseline_status.approved"), rejected: tr("maintenance:labels.baseline_status.rejected") }));
 export interface MaintenanceBaseline {
   id: string; name: string; period_from: string; period_to: string; created_by_name: string; created_at: string; orders: number;
   // V270 : absents d'une réponse V268 (référence alors approuvée d'office).
@@ -393,9 +480,9 @@ export function baselineDecision(b: MaintenanceBaseline, me: string | undefined,
   secondPerson: boolean): { allowed: boolean; reason: string | null } {
   if ((b.status ?? "approved") !== "pending") return { allowed: false, reason: null };
   if (permissions["maintenance.approve_baseline"] !== true) {
-    return { allowed: false, reason: "Le droit « Approuver un planning figé » est requis." };
+    return { allowed: false, reason: tr("maintenance:lib.baseline_right") };
   }
-  if (secondPerson && me && b.created_by === me) return { allowed: false, reason: "Vous êtes l'auteur : une autre personne approuve." };
+  if (secondPerson && me && b.created_by === me) return { allowed: false, reason: tr("maintenance:lib.baseline_author") };
   return { allowed: true, reason: null };
 }
 
@@ -409,13 +496,15 @@ export type AvailabilityBasis = "continuous" | "calendar";
 /** Libellé du modèle de temps : « Continu (24 h sur 24) » ou « Calendrier PROD, 8 h par jour ouvré ». */
 export function timeModelText(basis: AvailabilityBasis | undefined, calendarCode: string | null | undefined,
   hoursPerDay: number | null | undefined): string {
-  if ((basis ?? "continuous") === "continuous") return "Continu (24 h sur 24)";
+  if ((basis ?? "continuous") === "continuous") return tr("maintenance:lib.continuous");
   const h = `${String(hoursPerDay ?? 24).replace(".", ",")} h`;
-  return calendarCode ? `Calendrier ${calendarCode}, ${h} par jour ouvré` : `${h} par jour, tous les jours`;
+  return calendarCode ? tr("maintenance:lib.calendar_model", { code: calendarCode, hours: h }) : tr("maintenance:lib.daily_model", { hours: h });
 }
 export interface MaintenanceBaselineItem {
   work_order_id: string; number: string; baseline_start: string | null; baseline_end: string | null; baseline_hours: number;
   current_start: string | null; current_end: string | null; current_status: OrderStatus; shift_days: number | null;
+  /** V437 : heures confirmées (contre-passations déduites), premier et dernier jour de travaux. */
+  actual_hours?: number; actual_start?: string | null; actual_end?: string | null;
 }
 export interface MaintenanceBaselineDetail {
   baseline: Omit<MaintenanceBaseline, "orders">; items: MaintenanceBaselineItem[]; added: { number: string; planned_start: string }[];
@@ -423,10 +512,10 @@ export interface MaintenanceBaselineDetail {
 
 /** Écart d'un ordre à la référence : « +3 j », « −2 j », « à l'heure », ou l'état qui l'a sorti du planning. */
 export function baselineShift(item: MaintenanceBaselineItem): string {
-  if (item.current_status === "cancelled") return "annulé";
-  if (item.current_start === null || item.shift_days === null) return "retiré du planning";
-  if (item.shift_days === 0) return "à la date";
-  return `${item.shift_days > 0 ? "+" : "−"}${Math.abs(item.shift_days)} j`;
+  if (item.current_status === "cancelled") return tr("maintenance:lib.shift_cancelled");
+  if (item.current_start === null || item.shift_days === null) return tr("maintenance:lib.shift_removed");
+  if (item.shift_days === 0) return tr("maintenance:lib.shift_on_date");
+  return `${item.shift_days > 0 ? "+" : "−"}${Math.abs(item.shift_days)} ${tr("maintenance:lib.days_short")}`;
 }
 
 export interface MaintenanceCosts {
@@ -452,26 +541,59 @@ export interface MaintenancePeriodKpis {
   preventive_compliance_pct: number | null; preventive_due: number; preventive_on_time: number;
   preventive_share_pct: number | null; failures: number; mttr_hours: number | null; mtbf_hours: number | null;
   availability_pct: number | null; costs: { planned: number; actual: number; committed: number };
+  /** V401 : plans dont le dernier appel a échoué ; équipements pris dans la disponibilité moyenne. */
+  failed_plans?: number; availability_equipment_count?: number;
+  /** V437 : appels sautés dans la période, hors du taux de respect. */
+  preventive_skipped?: number;
 }
 
 export type CycleUnit = "day" | "week" | "month" | "counter";
-export const CYCLE_UNIT_LABEL: Record<CycleUnit, string> = { day: "jour(s)", week: "semaine(s)", month: "mois", counter: "unités du compteur" };
-export const ALERT_STATUS_LABEL: Record<MaintenanceAlert["status"], string> = {
-  open: "Ouverte", acknowledged: "Prise en compte", converted: "Convertie en notification", dismissed: "Écartée",
-};
-export const CONFLICT_LABEL: Record<MaintenanceConflict["kind"], string> = {
-  overload: "Surcharge de poste", outside_window: "Opération hors des dates de l'ordre", equipment_overlap: "Ordres simultanés sur un équipement",
-  shutdown_missing: "Arrêt requis non rattaché", material_shortage: "Pièces manquantes",
-};
+export const CYCLE_UNIT_LABEL: Record<CycleUnit, string> = lazyValue(() => ({ day: tr("maintenance:labels.cycle_unit.day"), week: tr("maintenance:labels.cycle_unit.week"), month: tr("maintenance:labels.cycle_unit.month"), counter: tr("maintenance:labels.cycle_unit.counter") }));
+export const ALERT_STATUS_LABEL: Record<MaintenanceAlert["status"], string> = lazyValue(() => ({ open: tr("maintenance:labels.alert_status.open"), acknowledged: tr("maintenance:labels.alert_status.acknowledged"), converted: tr("maintenance:labels.alert_status.converted"), dismissed: tr("maintenance:labels.alert_status.dismissed") }));
+/** Journal des ordres et des équipements : libellé de l'action ; un code inconnu s'affiche tel quel plutôt que rien. */
+const EVENT_LABEL: Record<string, string> = lazyValue(() => ({
+  create: tr("maintenance:labels.event.create"),
+  update: tr("maintenance:labels.event.update"),
+  release: tr("maintenance:labels.event.release"),
+  confirm: tr("maintenance:labels.event.confirm"),
+  reverse_confirmation: tr("maintenance:labels.event.reverse_confirmation"),
+  assign_operation: tr("maintenance:labels.event.assign_operation"),
+  issue_parts: tr("maintenance:labels.event.issue_parts"),
+  return_parts: tr("maintenance:labels.event.return_parts"),
+  close_technical: tr("maintenance:labels.event.close_technical"),
+  cancel: tr("maintenance:labels.event.cancel"),
+  record_checks: tr("maintenance:labels.event.record_checks"),
+  apply_task_list: tr("maintenance:labels.event.apply_task_list"),
+  save_services: tr("maintenance:labels.event.save_services"),
+  request_purchase: tr("maintenance:labels.event.request_purchase"),
+  set_analytics: tr("maintenance:labels.event.set_analytics"),
+  schedule: tr("maintenance:labels.event.schedule"),
+  postpone: tr("maintenance:labels.event.postpone"),
+  group_shutdown: tr("maintenance:labels.event.group_shutdown"),
+  add_lines: tr("maintenance:labels.event.add_lines"),
+  commission: tr("maintenance:labels.event.commission"),
+  decommission: tr("maintenance:labels.event.decommission"),
+  save_bom: tr("maintenance:labels.event.save_bom"),
+  time_model: tr("maintenance:labels.event.time_model"),
+  import: tr("maintenance:labels.event.import"),
+  install: tr("maintenance:labels.event.install"),
+  dismantle: tr("maintenance:labels.event.dismantle"),
+}));
+export const eventLabel = (action: string) => EVENT_LABEL[action] ?? action;
+/** Nom d'une personne : un profil sans nom est renvoyé par la base sous forme d'identifiant, illisible à l'écran. */
+export const personName = (name: string | null | undefined) =>
+  name && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(name) ? tr("maintenance:labels.unnamed_user") : name ?? "";
+export const CONFLICT_LABEL: Record<MaintenanceConflict["kind"], string> = lazyValue(() => ({ overload: tr("maintenance:labels.conflict.overload"), outside_window: tr("maintenance:labels.conflict.outside_window"), equipment_overlap: tr("maintenance:labels.conflict.equipment_overlap"), shutdown_missing: tr("maintenance:labels.conflict.shutdown_missing"), material_shortage: tr("maintenance:labels.conflict.material_shortage") }));
 
 /** Texte d'un conflit de planification, sans valeur inventée : les champs absents ne sont pas affichés. */
+const conflictDay = (c: MaintenanceConflict) => (c.day ? formatDate(c.day) : "");
 export function conflictText(c: MaintenanceConflict): string {
   switch (c.kind) {
-    case "overload": return `${c.work_center_code} le ${c.day} : charge ${c.load} h pour ${c.capacity} h disponibles`;
-    case "outside_window": return `Ordre ${c.order_number} : une opération est planifiée le ${c.day}, hors des dates de l'ordre`;
-    case "equipment_overlap": return `${c.equipment_code} : ordres ${c.order_number} et ${c.other_number} sur la même période`;
-    case "shutdown_missing": return `Ordre ${c.order_number} : il exige un arrêt, rattachez-le à un arrêt planifié`;
-    case "material_shortage": return `Ordre ${c.order_number} : il manque ${c.shortage} ${c.item_code}`;
+    case "overload": return tr("maintenance:lib.conflict_overload", { center: c.work_center_code, day: conflictDay(c), load: c.load, capacity: c.capacity });
+    case "outside_window": return tr("maintenance:lib.conflict_outside_window", { order: c.order_number, day: conflictDay(c) });
+    case "equipment_overlap": return tr("maintenance:lib.conflict_equipment_overlap", { equipment: c.equipment_code, order: c.order_number, other: c.other_number });
+    case "shutdown_missing": return tr("maintenance:lib.conflict_shutdown_missing", { order: c.order_number });
+    case "material_shortage": return tr("maintenance:lib.conflict_material_shortage", { order: c.order_number, shortage: c.shortage, item: c.item_code });
   }
 }
 
@@ -485,11 +607,9 @@ export function parseAmount(text: string): number | null {
 
 /** Valeur absente affichée « non disponible » : un indicateur sans donnée n'est jamais montré à 0. */
 export const orNa = (value: number | null | undefined, format: (n: number) => string) =>
-  value === null || value === undefined ? "Non disponible" : format(Number(value));
+  value === null || value === undefined ? tr("maintenance:lib.not_available") : format(Number(value));
 
-export const TECHNICAL_STATUS_LABEL: Record<string, string> = {
-  planned: "Prévu", in_service: "En service", out_of_service: "Hors service", decommissioned: "Déclassé",
-};
+export const TECHNICAL_STATUS_LABEL: Record<string, string> = lazyValue(() => ({ planned: tr("maintenance:labels.technical_status.planned"), in_service: tr("maintenance:labels.technical_status.in_service"), out_of_service: tr("maintenance:labels.technical_status.out_of_service"), decommissioned: tr("maintenance:labels.technical_status.decommissioned") }));
 
 /**
  * Code d'équipement lu par un scanner ou une caméra : le code seul, ou un lien d'étiquette portant ?code=…
@@ -513,7 +633,7 @@ export interface MaintenanceInstallation {
 export interface MaintenanceEquipmentDetail {
   equipment: MaintenanceEquipment & { commissioned_on: string | null; decommissioned_on: string | null; manufacturer_serial: string | null };
   object: { version: number; technical_status: string; commissioned_on: string | null; decommissioned_on: string | null;
-    decommission_reason: string | null; class_id: string | null; class_code: string | null; class_name: string | null;
+    decommission_reason: string | null; class_id: string | null; analytic_value_id?: string | null; class_code: string | null; class_name: string | null;
     is_mobile: boolean; operating_calendar_id?: string | null; operating_hours_per_day?: number | null } | null;
   characteristics: { characteristic_id: string; code: string; label: string; unit: string | null; data_type: CharacteristicType; value: unknown }[];
   bom?: MaintenanceBomLine[];

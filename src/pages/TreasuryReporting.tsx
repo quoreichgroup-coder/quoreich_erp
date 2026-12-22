@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useBaseCurrency } from "@/hooks/use-exchange-rates";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Table } from "@/components/ui/table";
@@ -13,14 +14,17 @@ import { cn } from "@/lib/utils";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 import { useBankAccounts, useBankTransactions } from "@/hooks/use-treasury-data";
 import { buildCompanyCashFlow } from "@/lib/treasury-cashflow";
+import { tr } from "@/i18n";
+import { lazyValue } from "@/i18n/lazy-value";
+import { formatNumber } from "@/lib/locale-format";
 
-const tabs = [
-  { id: "position", label: "Position de trésorerie", icon: Building2 },
-  { id: "flow", label: "Flux de trésorerie", icon: TrendingUp },
-  { id: "bank", label: "Activité bancaire", icon: BarChart3 },
-];
+const tabs = lazyValue(() => [
+  { id: "position", label: tr("treasury:reports.position"), icon: Building2 },
+  { id: "flow", label: tr("treasury:reports.flow"), icon: TrendingUp },
+  { id: "bank", label: tr("treasury:reports.bank_activity"), icon: BarChart3 },
+]);
 
-const fmt = (n: number) => n.toLocaleString("fr-FR");
+const fmt = (n: number) => formatNumber(n);
 const fmtM = (n: number) => (n / 1000000).toFixed(1) + "M";
 
 function downloadCsv(name: string, rows: (string | number)[][]) {
@@ -32,6 +36,7 @@ function downloadCsv(name: string, rows: (string | number)[][]) {
 }
 
 export default function TreasuryReporting() {
+  useTranslation("treasury");
   const [activeTab, setActiveTab] = useState("position");
   const accounts = useBankAccounts();
   const txs = useBankTransactions();
@@ -57,12 +62,12 @@ export default function TreasuryReporting() {
 
   return (
     <PageShell>
-      <Breadcrumb items={[{ label: "Comptabilité et finance" }, { label: "Trésorerie", href: "/treasury" }, { label: "Rapports" }]} />
-      <PageHeader title="Reporting trésorerie" />
-      <GuidanceBanner title="Reporting trésorerie" description="Soldes réels des comptes bancaires et flux issus des transactions enregistrées." />
+      <Breadcrumb items={[{ label: tr("treasury:common.finance") }, { label: tr("treasury:common.treasury"), href: "/treasury" }, { label: tr("treasury:common.reports") }]} />
+      <PageHeader title={tr("treasury:reports.title")} />
+      <GuidanceBanner title={tr("treasury:reports.title")} description={tr("treasury:reports.help")} />
 
       <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as typeof activeTab)} className="min-w-0 space-y-4">
-      <TabsList aria-label="Vues du module" className="flex gap-1 border-b border-border max-w-full overflow-x-auto">
+      <TabsList aria-label={tr("treasury:common.views")} className="flex gap-1 border-b border-border max-w-full overflow-x-auto">
         {tabs.map((t) => (
           <TabsTrigger value={t.id} key={t.id}
             className={cn("flex items-center gap-1.5 px-3 py-2 text-xs font-medium border-b-2 transition-colors",
@@ -74,33 +79,33 @@ export default function TreasuryReporting() {
 
       {(accounts.isError || txs.isError) && (
         <div role="alert" className="border border-destructive/40 bg-destructive/5 rounded-lg p-3 text-xs text-destructive flex flex-wrap justify-between items-center">
-          Impossible de charger les données bancaires.
-          <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => { accounts.refetch(); txs.refetch(); }}>Réessayer</Button>
+          {tr("treasury:reports.load_error")}
+          <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => { accounts.refetch(); txs.refetch(); }}>{tr("treasury:common.retry")}</Button>
         </div>
       )}
 
-      {!loadError && !ready && <p role="status">Chargement des données bancaires…</p>}
+      {!loadError && !ready && <p role="status">{tr("treasury:reports.loading")}</p>}
       <TabsContent value="position">{activeTab === "position" && ready && (
         <div className="space-y-4">
           <div className="bg-card border border-border rounded-lg p-4 flex flex-wrap justify-between items-center">
-            <h3 className="text-sm font-semibold text-foreground">Position consolidée (comptes actifs en {base})</h3>
+            <h3 className="text-sm font-semibold text-foreground">{tr("treasury:reports.total", { currency: base })}</h3>
             {accounts.isLoading ? <Skeleton className="h-6 w-40" /> :
               <div className="text-lg font-bold text-foreground">{fmt(totalBalance)} <span className="text-xs text-muted-foreground font-normal">{base}</span></div>}
           </div>
           <div className="bg-card border border-border rounded-lg">
             <div className="p-3 border-b border-border flex flex-wrap justify-between">
-              <h3 className="text-sm font-semibold text-foreground">Par compte</h3>
+              <h3 className="text-sm font-semibold text-foreground">{tr("treasury:reports.by_account")}</h3>
               <Button size="sm" variant="outline" className="h-7 text-xs gap-1" disabled={!accs.length || accounts.isFetching || accounts.isError}
                 onClick={() => downloadCsv("position-tresorerie.csv", [
-                  ["Compte", "Banque", "Devise", "Solde", "Dernier rapprochement"],
+                  [tr("treasury:common.account"), tr("treasury:common.bank"), tr("treasury:common.currency"), tr("treasury:common.balance"), tr("treasury:common.last_recon")],
                   ...accs.map((a) => [a.name, a.bank_name ?? "", a.currency, Number(a.balance), a.last_reconciled_at ?? ""]),
-                ])}><Download className="w-3 h-3" />Exporter</Button>
+                ])}><Download className="w-3 h-3" />{tr("treasury:common.export")}</Button>
             </div>
             {accounts.isLoading ? <div className="p-3 space-y-2">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-6 w-full" />)}</div> :
-              !accs.length ? <p className="p-4 text-xs text-muted-foreground">Aucun compte bancaire enregistré.</p> :
-              <Table aria-label="Par compte" className="w-full text-xs">
+              !accs.length ? <p className="p-4 text-xs text-muted-foreground">{tr("treasury:reports.no_account")}</p> :
+              <Table aria-label={tr("treasury:reports.by_account")} className="w-full text-xs">
                 <thead><tr className="border-b border-border bg-muted/30">
-                  {["Compte", "Banque", "Devise", "Solde", "Dernier rapprochement"].map((h) => (
+                  {[tr("treasury:common.account"), tr("treasury:common.bank"), tr("treasury:common.currency"), tr("treasury:common.balance"), tr("treasury:common.last_recon")].map((h) => (
                     <th key={h} className="px-3 py-2 text-left font-medium text-muted-foreground">{h}</th>))}
                 </tr></thead>
                 <tbody>
@@ -121,21 +126,21 @@ export default function TreasuryReporting() {
       <TabsContent value="flow">{activeTab === "flow" && ready && (
         <div className="bg-card border border-border rounded-lg p-4">
           <div className="flex flex-wrap justify-between mb-3">
-            <h3 className="text-sm font-semibold text-foreground">Flux sur 6 mois en {base} (encaissements / décaissements)</h3>
+            <h3 className="text-sm font-semibold text-foreground">{tr("treasury:reports.flow_title", { currency: base })}</h3>
             <Button size="sm" variant="outline" className="h-7 text-xs gap-1" disabled={txs.isFetching || accounts.isFetching}
-              onClick={() => downloadCsv("flux-tresorerie.csv", [["Mois", "Encaissements", "Décaissements", "Net", "Devise"],
-                ...flow.map((f) => [f.month, f.inflow, f.outflow, f.inflow - f.outflow, base])])}><Download className="w-3 h-3" />Exporter</Button>
+              onClick={() => downloadCsv("flux-tresorerie.csv", [[tr("treasury:reports.month"), tr("treasury:common.receipts"), tr("treasury:common.payments"), tr("treasury:reports.net"), tr("treasury:common.currency")],
+                ...flow.map((f) => [f.month, f.inflow, f.outflow, f.inflow - f.outflow, base])])}><Download className="w-3 h-3" />{tr("treasury:common.export")}</Button>
           </div>
           {txs.isLoading ? <Skeleton className="h-[300px] w-full" /> :
-            !(txs.data ?? []).length ? <p className="text-xs text-muted-foreground">Aucune transaction bancaire sur la période.</p> :
+            !(txs.data ?? []).length ? <p className="text-xs text-muted-foreground">{tr("treasury:reports.no_flow")}</p> :
             <ResponsiveContainer width="100%" height={300}>
               <BarChart data={flow}>
                 <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
                 <XAxis dataKey="month" tick={{ fontSize: 11 }} />
                 <YAxis tickFormatter={fmtM} tick={{ fontSize: 11 }} />
                 <Tooltip formatter={(v: number) => `${fmt(v)} ${base}`} />
-                <Bar dataKey="inflow" name="Encaissements" fill="hsl(var(--primary))" radius={[3, 3, 0, 0]} />
-                <Bar dataKey="outflow" name="Décaissements" fill="hsl(var(--destructive))" radius={[3, 3, 0, 0]} />
+                <Bar dataKey="inflow" name={tr("treasury:common.receipts")} fill="hsl(var(--primary))" radius={[3, 3, 0, 0]} />
+                <Bar dataKey="outflow" name={tr("treasury:common.payments")} fill="hsl(var(--destructive))" radius={[3, 3, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>}
         </div>
@@ -143,9 +148,9 @@ export default function TreasuryReporting() {
 
       <TabsContent value="bank">{activeTab === "bank" && ready && (
         <div className="bg-card border border-border rounded-lg">
-          <Table aria-label="Activité bancaire par compte" className="w-full text-xs">
+          <Table aria-label={tr("treasury:reports.activity_by_account")} className="w-full text-xs">
             <thead><tr className="border-b border-border bg-muted/30">
-              {["Compte", "Transactions", "Encaissements", "Décaissements", "Non rapprochées"].map((h) => (
+              {[tr("treasury:common.account"), tr("treasury:common.transactions"), tr("treasury:common.receipts"), tr("treasury:common.payments"), tr("treasury:reports.unreconciled")].map((h) => (
                 <th key={h} className="px-3 py-2 text-left font-medium text-muted-foreground">{h}</th>))}
             </tr></thead>
             <tbody>
@@ -159,7 +164,7 @@ export default function TreasuryReporting() {
                 </tr>); })}
             </tbody>
           </Table>
-          <p className="p-3 text-[11px] text-muted-foreground">Toutes les transactions enregistrées de la société.</p>
+          <p className="p-3 text-[11px] text-muted-foreground">{tr("treasury:reports.scope")}</p>
         </div>
       )}</TabsContent>
 

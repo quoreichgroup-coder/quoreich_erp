@@ -94,7 +94,7 @@
   "noContributions": "Aucune contribution calculée.",
   "morePaths_one": "Afficher le chemin suivant",
   "morePaths_other": "Afficher les {{count}} chemins suivants",
-  "independentReviewHint": "L’approbation exige une personne habilitée qui n’a pas contribué à la préparation.",
+  "independentReviewHint": "Par défaut, l’approbation exige une personne habilitée qui n’a pas contribué à la préparation. Ce contrôle se règle dans « Séparation des tâches ».",
   "invalidValidity": "La date de fin doit être postérieure à la date de début.",
   "validityHint": "Les dates sont proposées selon le site et la version source. Vérifiez la période ; la date de fin est exclue.",
   "childValidityTitle": "Validité des versions enfants",
@@ -126,11 +126,11 @@
   "forecastSales": {
     "publish": "Enregistrer dans le programme directeur",
     "published": "Besoin enregistré · version {{version}}",
-
     "title": "Rapprocher les commandes",
     "hint": "Vous pouvez ne sélectionner aucune commande : toute la prévision reste alors le besoin et le module Ventes n’est pas requis. Sinon, sélectionnez les lignes à affecter à ce site et à cette date pour la simulation.",
     "loading": "Chargement des lignes de commande…",
     "empty": "Aucune ligne de commande confirmée avec un solde à livrer pour ce produit.",
+    "salesInactive": "Le module Ventes n'est pas actif : la prévision s'utilise seule, sans commandes clients.",
     "selected": "Solde sélectionné · {{amount}}",
     "line": "Commande du {{date}} · commandé {{ordered}} · livré {{delivered}} · reste {{remaining}}",
     "calculate": "Simuler le besoin",
@@ -170,7 +170,16 @@
       "loading": "Chargement des instantanés MPS…",
       "empty": "Aucun instantané MPS enregistré."
     },
-    "columns": { "version": "Version et origine", "date": "Date de besoin", "site": "Site", "product": "Produit", "forecast": "Prévision", "sales": "Commandes retenues", "demand": "Besoin publié", "sources": "Traçabilité" }
+    "columns": {
+      "version": "Version et origine",
+      "date": "Date de besoin",
+      "site": "Site",
+      "product": "Produit",
+      "forecast": "Prévision",
+      "sales": "Commandes retenues",
+      "demand": "Besoin publié",
+      "sources": "Traçabilité"
+    }
   },
   "forecast": {
     "hint": "Choisissez un CSV UTF-8 de prévisions (5 000 enregistrements maximum). Chaque ligne doit contenir une référence unique, un code site, un code produit, une date AAAA-MM-JJ et une quantité dans l’unité du produit. Contrôlez les totaux avant d’enregistrer une version.",
@@ -221,7 +230,8 @@
     "versions": "Versions productives",
     "version-reviews": "Validation des versions",
     "version-history": "Historique des versions",
-    "version-requirements": "Besoins par version"
+    "version-requirements": "Besoins par version",
+    "orders": "Ordres de fabrication"
   },
   "view": {
     "dashboard": {
@@ -257,7 +267,9 @@
     "prepare": "Préparation des brouillons",
     "approve": "Approbation indépendante",
     "sites": "Gestion des sites",
-    "resources": "Rattachement des postes"
+    "resources": "Rattachement des postes",
+    "publish": "Publication du plan et du programme directeur",
+    "settings": "Paramétrage de la production"
   },
   "allowed": "Autorisé",
   "notAllowed": "Non autorisé",
@@ -481,6 +493,132 @@
       "reject": "Rejet",
       "reopen": "Reprise du brouillon",
       "deactivate": "Retrait motivé"
+    }
+  },
+  "settingsCard": {
+    "title": "Paramètres de la Production",
+    "loading": "Chargement des paramètres…",
+    "secondPerson": "Approbation par une autre personne que le préparateur",
+    "secondPersonOn": "Activée : une nomenclature, une gamme ou une version est approuvée par une personne habilitée qui n’a pas contribué à sa préparation.",
+    "secondPersonOff": "Désactivée : le préparateur peut approuver lui-même s’il a le droit d’approbation. Chaque décision reste tracée.",
+    "readOnly": "Seul un titulaire du droit « Paramétrer la production » peut modifier ce réglage.",
+    "reason": "Motif du changement",
+    "save": "Enregistrer",
+    "cancel": "Annuler",
+    "saved": "Paramètre enregistré.",
+    "history": "Historique des changements",
+    "turnedOn": "séparation activée",
+    "turnedOff": "séparation désactivée",
+    "itemPolicyChanged": "consommation automatique d'un article modifiée",
+    "itemPolicies": "Consommation automatique par article",
+    "backflushOn": "consommé automatiquement",
+    "backflushOff": "sorti manuellement",
+    "field": {
+      "backflush_default": "Consommation automatique des composants à la confirmation",
+      "require_activity_rate": "Exiger un taux horaire sur chaque poste au lancement",
+      "release_requires_availability": "Refuser le lancement si un composant manque",
+      "over_receipt_pct": "Tolérance d'entrée au-delà de la quantité de l'ordre (%)",
+      "approval_second_person": "Approbation par une autre personne"
+    },
+    "help": {
+      "backflush_default": "Valeur par défaut des nouveaux ordres ; un article peut avoir son propre réglage. Désactivé : chaque sortie est saisie.",
+      "require_activity_rate": "Activé : un poste sans taux horaire bloque le lancement, le coût n'est jamais calculé à zéro par défaut.",
+      "release_requires_availability": "Désactivé : le lancement signale les manques sans bloquer.",
+      "over_receipt_pct": "0 : on n'entre jamais plus que la quantité de l'ordre."
+    },
+    "itemPolicyForm": "Régler un article",
+    "itemPolicyItem": "Article stocké",
+    "itemPolicyMode": "Composant",
+    "itemPolicyDefault": "selon le réglage de la société",
+    "itemPolicyApply": "Appliquer à l'article",
+    "itemPolicyReason": "Motif du réglage de l'article"
+  },
+  "orders": {
+    "title": "Ordres de fabrication",
+    "loading": "Chargement des ordres…",
+    "filterStatus": "Statut",
+    "all": "Tous",
+    "newOrder": "Nouvel ordre",
+    "create": "Créer l'ordre",
+    "cancelForm": "Fermer",
+    "version": "Version de fabrication",
+    "choose": "Choisir…",
+    "quantity": "Quantité",
+    "startDate": "Début",
+    "dueDate": "Fin prévue",
+    "issueWarehouse": "Dépôt de sortie",
+    "receiptWarehouse": "Dépôt d'entrée",
+    "number": "Numéro",
+    "item": "Article",
+    "statusLabel": "Statut",
+    "empty": "Aucun ordre de fabrication.",
+    "status": {
+      "created": "Créé",
+      "released": "Lancé",
+      "completed": "Terminé",
+      "closed": "Clôturé",
+      "cancelled": "Annulé"
+    },
+    "plannedCost": "Coût prévu",
+    "plannedUnitCost": "Coût prévu unitaire",
+    "issued": "Composants sortis",
+    "returned": "Composants retournés",
+    "activity": "Activité",
+    "received": "Entré",
+    "actualCost": "Coût réel",
+    "variance": "Écart",
+    "date": "Date",
+    "reason": "Motif (annulation, contre-passation)",
+    "release": "Lancer",
+    "cancel": "Annuler l'ordre",
+    "complete": "Fin technique",
+    "close": "Clôturer",
+    "components": "Composants",
+    "planned": "Prévu",
+    "issuedQty": "Sorti",
+    "returnedQty": "Retourné",
+    "available": "Disponible au dépôt",
+    "toMove": "Quantité",
+    "toMoveFor": "Quantité à mouvementer pour {{item}}",
+    "backflush": "Consommation automatique",
+    "issue": "Sortir",
+    "return": "Retourner",
+    "operations": "Opérations",
+    "operation": "Opération",
+    "workCenter": "Poste",
+    "plannedMinutes": "Minutes prévues",
+    "confirmedMinutes": "Minutes confirmées",
+    "yield": "Quantité bonne",
+    "scrap": "Rebut",
+    "minutes": "Minutes",
+    "final": "Confirmation finale",
+    "confirm": "Confirmer",
+    "receiveQuantity": "Quantité de produit fini",
+    "receive": "Entrer en stock",
+    "confirmations": "Confirmations",
+    "by": "Par",
+    "reversal": "Contre-passation",
+    "reverse": "Contre-passer",
+    "reverseHint": "La contre-passation demande un motif et rend les composants consommés automatiquement.",
+    "movements": "Mouvements de stock",
+    "kindLabel": "Nature",
+    "kind": {
+      "issue": "Sortie",
+      "return": "Retour",
+      "receipt": "Entrée"
+    },
+    "unitCost": "Coût unitaire",
+    "value": "Valeur",
+    "wip": {
+      "title": "En-cours de fabrication en fin de période",
+      "help": "Valeur des ordres non terminés à la date choisie (sorties − retours + activité − entrées). L'écriture est contre-passée le lendemain.",
+      "date": "Date de fin de période",
+      "post": "Comptabiliser l'en-cours",
+      "total": "En-cours : {{total}}",
+      "alreadyPosted": "déjà comptabilisé à cette date",
+      "value": "En-cours",
+      "history": "Comptabilisations",
+      "runLine": "{{date}} · {{total}} · {{orders}} ordre(s) · pièce {{entry}}, contre-passation {{reversal}} · {{actor}}"
     }
   }
 }

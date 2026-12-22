@@ -6,6 +6,10 @@ import { apiGet } from "@/api/client";
 import { AccountingAccess } from "@/components/AccountingAccess";
 
 const fmt = (n: number) => n.toLocaleString("fr-FR", { maximumFractionDigits: 2 });
+const STATUS: Record<string, string> = {
+  draft: "Brouillon", pending: "En attente de passage", posted: "Comptabilisée", consolidated: "Consolidée",
+  reversed: "Contre-passée", cancelled: "Annulée",
+};
 
 /**
  * Écriture comptable d'une pièce (comptes, débit, crédit), affichée dans son panneau de détail :
@@ -40,7 +44,7 @@ function JournalEntryContent({ entryId }: { entryId: string | null | undefined }
     const debit = lines.reduce((s, l) => s + Number(l.debit), 0), credit = lines.reduce((s, l) => s + Number(l.credit), 0);
     body = (
       <Table aria-label="Journal Entry Preview" className="w-full text-xs" data-testid="journal-entry-preview">
-        <caption className="text-left text-muted-foreground pb-1">{data.entry_number} · {data.entry_date} · {data.status}</caption>
+        <caption className="text-left text-muted-foreground pb-1">{data.entry_number} · {data.entry_date} · {STATUS[data.status] ?? data.status}</caption>
         <thead className="text-muted-foreground"><tr><th className="text-left p-1">Compte</th><th className="text-right p-1">Débit</th><th className="text-right p-1">Crédit</th></tr></thead>
         <tbody>
           {lines.map((l, i) => (
@@ -60,6 +64,9 @@ function JournalEntryContent({ entryId }: { entryId: string | null | undefined }
   return (
     <section aria-label="Écriture comptable" className="space-y-1">
       <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium">Écriture comptable</p>
+      {data?.status === "pending" && (
+        <p role="status" className="text-xs">Écriture en attente de passage au grand livre : elle ne compte pas encore dans les soldes.</p>
+      )}
       {body}
     </section>
   );

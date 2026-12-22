@@ -1,5 +1,6 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
 import { identifiants, RUN, surveiller, verifierSocieteE2E } from "./outils";
+import { chercherEquipement, fermerFiche } from "./maintenance-outils";
 
 /*
  * Maintenance V266 (module « en développement ») : fiche équipement et cycle de vie — prévu → mise en service →
@@ -50,6 +51,7 @@ test("maintenance : fiche équipement, cycle de vie et relevés", async ({ page 
   await expect(d).toBeHidden();
 
   await page.goto("/maintenance/master-data");
+  await chercherEquipement(page, equipement);
   const ligne = page.locator("tr").filter({ hasText: equipement });
   await ligne.getByRole("button", { name: "Décrire" }).click();
   d = page.getByRole("dialog");
@@ -86,7 +88,7 @@ test("maintenance : fiche équipement, cycle de vie et relevés", async ({ page 
   });
   await expect(fiche).toContainText("Déclassé le");
   await expect(fiche.getByRole("button", { name: "Installer" })).toHaveCount(0);
-  await page.keyboard.press("Escape");
+  await fermerFiche(page);
   await expect(ligne).toContainText("Déclassé");
 
   obs.etape("relevés : historique et annulation du dernier");

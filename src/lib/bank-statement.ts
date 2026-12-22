@@ -1,3 +1,4 @@
+import { tr } from "@/i18n";
 import { detectMapping } from "@/lib/chart-import";
 
 /*
@@ -26,8 +27,8 @@ export function detectStatementColumns(headers: string[]): StatementMapping {
 
 export function missingStatementColumns(m: StatementMapping): string[] {
   const out: string[] = [];
-  if (!m.date) out.push("Date");
-  if (!m.amount && !(m.debit || m.credit)) out.push("Montant (ou Débit / Crédit)");
+  if (!m.date) out.push(tr("treasury:common.date"));
+  if (!m.amount && !(m.debit || m.credit)) out.push(tr("treasury:reconciliation.missing_amount"));
   return out;
 }
 
@@ -86,8 +87,8 @@ export function readStatementLines(records: Record<string, string>[], m: Stateme
       }
       return;
     }
-    if (!date) { errors.push(`ligne ${i + 2} : date illisible (« ${get("date")} »)`); return; }
-    if (!Number.isFinite(amount)) { errors.push(`ligne ${i + 2} : montant illisible`); return; }
+    if (!date) { errors.push(tr("treasury:reconciliation.bad_date", { line: i + 2, value: get("date") })); return; }
+    if (!Number.isFinite(amount)) { errors.push(tr("treasury:reconciliation.bad_amount", { line: i + 2 })); return; }
     seenDated = true;
     if (m.balance && get("balance")) {
       const b = parseAmount(get("balance"));

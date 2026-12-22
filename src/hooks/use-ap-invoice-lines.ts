@@ -21,6 +21,10 @@ export type APInvoiceHeader = {
   currency?: string | null; exchange_rate?: number | null;
   /** Catégorie de retenue à la source (V136 ; vide à la création = celle du fournisseur). */
   withholding_rate_id?: string | null;
+  /** V390 : échéance saisie (sinon la base la calcule depuis la date de base) et dates de réception. */
+  due_date_manual?: boolean;
+  invoice_received_date?: string | null;
+  goods_received_date?: string | null;
 };
 export type APInvoiceLine = Omit<APLineInput, "analytics" | "quantity" | "discount_pct"> & {
   base_price_text?: string; currency_price_text?: string; quantity_text?: string; quantity: number; discount_pct: number;

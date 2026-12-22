@@ -27,6 +27,10 @@ export const REALTIME_TABLES: Record<string, string[]> = {
   sales_role_audit: ["sales-role-audit", "tenant-sales-roles"],
   erp_alerts: ["erp-alerts", "erp-alerts-unread-count"],
   ai_analysis_history: ["ai-history", "ai-history-infinite"],
+  // Maintenance (V402) : les clés du module commencent toutes par « maintenance ».
+  eam_notifications: ["maintenance"],
+  eam_work_orders: ["maintenance"],
+  eam_alerts: ["maintenance"],
 };
 
 /** Invalide les caches d'une table modifiée. */

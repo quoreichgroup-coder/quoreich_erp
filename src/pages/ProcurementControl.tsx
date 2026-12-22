@@ -16,10 +16,13 @@ import { Label } from "@/components/ui/label";
 import { AlertTriangle, CheckCircle2, Clock, ThumbsUp, ThumbsDown, MessageSquare, Loader2, Download, History, Lock } from "lucide-react";
 import {
   useThreeWayMatch, useProcurementKpis, useApprovalQueue, useApproveStep, useRejectStep,
-  useRecordMatchDecision, useProcurementSLA, useProcurementAudit, useMyProcurementRoles,
+  useRecordMatchDecision, useProcurementSLA, useProcurementAudit, useMyProcurementRoles, useReceivedNotInvoiced,
 } from "@/hooks/use-procurement-data";
 import { useProcurementSettings } from "@/hooks/use-procurement-data";
 import { Input } from "@/components/ui/input";
+import { ReceivedNotInvoicedPanel } from "@/components/ReceivedNotInvoiced";
+import { ExportMenu } from "@/components/ExportMenu";
+import { exportTable, type ExportFormat } from "@/lib/table-export";
 
 
 const fmt = (n: number) => new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 }).format(n ?? 0);
@@ -124,32 +127,19 @@ export default function ProcurementControl() {
   const canApproveLevel = (n: number) =>
     n <= 1 ? !!perms?.canApproveL1 : n === 2 ? !!perms?.canApproveL2 : !!perms?.canApproveL3;
 
-  const exportSLA = () => {
-    const headers = ["PR", "PO", "PR cycle (h)", "PR→PO (h)", "PO→GR (j)", "GR→AP (j)", "Alertes",
-      `Seuils: PR=${SLA_PR_HOURS}h | PR→PO=${SLA_PO_HOURS}h | PO→GR=${SLA_GR_DAYS}j | GR→AP=${SLA_AP_DAYS}j`];
-    const lines = [headers.slice(0,7).join(",")];
-    (sla ?? []).forEach((r: any) => {
-      const breaches: string[] = [];
-      if (r.pr_cycle_hours != null && r.pr_cycle_hours > SLA_PR_HOURS) breaches.push("PR");
-      if (r.pr_to_po_hours != null && r.pr_to_po_hours > SLA_PO_HOURS) breaches.push("PR→PO");
-      if (r.po_to_gr_days != null && r.po_to_gr_days > SLA_GR_DAYS) breaches.push("PO→GR");
-      if (r.gr_to_ap_days != null && r.gr_to_ap_days > SLA_AP_DAYS) breaches.push("GR→AP");
-      lines.push([
-        r.pr_number ?? "", r.po_number ?? "",
-        r.pr_cycle_hours ?? "", r.pr_to_po_hours ?? "",
-        r.po_to_gr_days ?? "", r.gr_to_ap_days ?? "",
-        breaches.join("|") || "OK",
-      ].map((v) => `"${String(v).replace(/"/g, '""')}"`).join(","));
-    });
-    lines.push("");
-    lines.push(`# ${headers[7]}`);
-    const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url; a.download = `procurement-sla-${new Date().toISOString().slice(0,10)}.csv`;
-    a.click(); URL.revokeObjectURL(url);
-  };
-
+  const { data: received } = useReceivedNotInvoiced();
+  const awaitingInvoice = new Set((received ?? []).filter((r) => r.overdue).map((r) => r.po_id));
+  // Une commande reçue sans facture n'a pas de délai mesuré : elle est signalée tant que la facture est attendue.
+  const breachesOf = (r: any): string[] => [
+    r.pr_cycle_hours > SLA_PR_HOURS && "PR", r.pr_to_po_hours > SLA_PO_HOURS && "PR→PO", r.po_to_gr_days > SLA_GR_DAYS && "PO→GR",
+    (r.gr_to_ap_days > SLA_AP_DAYS || awaitingInvoice.has(r.po_id)) && "GR→AP",
+  ].filter(Boolean) as string[];
+  const exportSLA = (format: ExportFormat) => exportTable(format, (sla ?? []).map((r: any) => ({
+    pr: r.pr_number ?? "", po: r.po_number ?? "", h1: r.pr_cycle_hours, h2: r.pr_to_po_hours, j1: r.po_to_gr_days, j2: r.gr_to_ap_days,
+    alertes: breachesOf(r).join(", ") || "OK",
+  })), [{ key: "pr", header: "PR" }, { key: "po", header: "PO" }, { key: "h1", header: `PR cycle (h, seuil ${SLA_PR_HOURS})` },
+    { key: "h2", header: `PR→PO (h, seuil ${SLA_PO_HOURS})` }, { key: "j1", header: `PO→GR (j, seuil ${SLA_GR_DAYS})` },
+    { key: "j2", header: `GR→AP (j, seuil ${SLA_AP_DAYS})` }, { key: "alertes", header: "Alertes" }], "delais-du-cycle-achats", "Délais du cycle des achats");
 
   return (
     <PageShell>
@@ -182,6 +172,7 @@ export default function ProcurementControl() {
         <TabsList>
           <TabsTrigger value="threeway">Rapprochement à trois</TabsTrigger>
           <TabsTrigger value="approvals">Approbations ({approvals?.length ?? 0})</TabsTrigger>
+          <TabsTrigger value="received">Reçu non facturé ({awaitingInvoice.size})</TabsTrigger>
           <TabsTrigger value="sla">Délais du cycle</TabsTrigger>
           <TabsTrigger value="audit"><History className="w-3 h-3 mr-1" />Audit</TabsTrigger>
         </TabsList>
@@ -311,6 +302,8 @@ export default function ProcurementControl() {
           </Card>
         </TabsContent>
 
+        <TabsContent value="received"><ReceivedNotInvoicedPanel /></TabsContent>
+
         {/* SLA Tab */}
         <TabsContent value="sla">
           <Card className="border-border">
@@ -325,9 +318,9 @@ export default function ProcurementControl() {
                 <Button asChild size="sm" variant="ghost" className="h-7 text-[11px]">
                   <a href="/procurement/settings">Configurer SLA…</a>
                 </Button>
-                <Button size="sm" variant="outline" onClick={exportSLA} disabled={!sla || sla.length === 0}>
+                <ExportMenu size="sm" variant="outline" onPick={exportSLA} disabled={!sla || sla.length === 0}>
                   <Download className="w-3 h-3 mr-1" />Exporter (CSV)
-                </Button>
+                </ExportMenu>
               </div>
 
             </CardHeader>
@@ -349,11 +342,7 @@ export default function ProcurementControl() {
                   </TableRow></TableHeader>
                   <TableBody>
                     {sla.map((r: any) => {
-                      const breaches: string[] = [];
-                      if (r.pr_cycle_hours != null && r.pr_cycle_hours > SLA_PR_HOURS) breaches.push("PR");
-                      if (r.pr_to_po_hours != null && r.pr_to_po_hours > SLA_PO_HOURS) breaches.push("PR→PO");
-                      if (r.po_to_gr_days != null && r.po_to_gr_days > SLA_GR_DAYS) breaches.push("PO→GR");
-                      if (r.gr_to_ap_days != null && r.gr_to_ap_days > SLA_AP_DAYS) breaches.push("GR→AP");
+                      const breaches = breachesOf(r);
                       const cell = (val: number | null, breach: boolean) =>
                         <TableCell className={`text-right text-xs font-mono ${breach ? "text-destructive font-semibold" : ""}`}>
                           {val == null ? "—" : Number(val).toFixed(1)}

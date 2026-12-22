@@ -38,7 +38,10 @@ public class LedgerController {
   static final Set<String> ACCOUNT = Set.of("code", "name", "account_type", "parent_id", "is_active", "is_header", "normal_balance", "posting_mode",
       "reconcilable", "analytic_policy", "default_tax_code_id", "currency_mode", "custom_attributes", "chart_id");
   static final Set<String> CONTROL_SETTINGS = Set.of("large_entry_threshold", "duplicate_window_days", "backdating_days", "subledger_tolerance",
-      "disabled_checks", "updated_at");
+      "disabled_checks", "manual_approval", "manual_approval_threshold", "close_checklist_blocking", "updated_at");
+  static final Set<String> TENANT_JOURNAL = Set.of("code", "label", "kind", "active", "sort_order");
+  static final Set<String> RECURRING = Set.of("code", "description", "frequency", "day_of_month", "start_date", "end_date", "auto_reverse",
+      "lines", "active");
   static final Set<String> DOCUMENT_SETTINGS = Set.of("show_signatures", "entry_signatures", "report_signatures", "report_note", "updated_at");
   static final Set<String> ATTRIBUTE = Set.of("key", "label", "data_type", "options", "required", "is_active", "sort_order");
   private static final ObjectMapper JSON = new ObjectMapper();
@@ -80,7 +83,7 @@ public class LedgerController {
   @GetMapping("/accounts")
   @Operation(operationId = "listGlAccounts", summary = "Plan de comptes (activeOnly pour les comptes imputables)")
   public JsonNode accounts(@RequestParam(defaultValue = "false") boolean activeOnly) {
-    return activeOnly ? sql.list("SELECT id, code, name, account_type, is_active FROM public.gl_accounts WHERE is_active ORDER BY code")
+    return activeOnly ? sql.list("SELECT id, code, name, account_type, is_active, is_header, posting_mode FROM public.gl_accounts WHERE is_active ORDER BY code")
         : sql.list("SELECT * FROM public.gl_accounts ORDER BY code");
   }
 
@@ -191,6 +194,257 @@ public class LedgerController {
     return sql.call("gl_transfer_origins", args("_entry_id", id));
   }
 
+  // ─── V368 : déclaration de TVA préparée, concordance avec le grand livre ───
+
+  @GetMapping("/vat-returns/preview")
+  @Operation(operationId = "previewGlVatReturn", summary = "Déclaration de TVA d'une période, calculée depuis les pièces et comparée au grand livre")
+  public JsonNode vatReturnPreview(@RequestParam java.time.LocalDate from, @RequestParam java.time.LocalDate to) {
+    return sql.call("vat_return_preview", args("_from", from, "_to", to));
+  }
+
+  @GetMapping("/vat-returns")
+  @Operation(operationId = "listGlVatReturns", summary = "Déclarations de TVA gelées ou annulées, les plus récentes d'abord")
+  public JsonNode vatReturns() {
+    return sql.list("SELECT id, period_from, period_to, status, output_vat, input_vat, previous_credit, vat_due, credit_to_carry, gl_gap,"
+        + " sha256, note, settlement_entry_id, settlement_reversal_entry_id, frozen_by, frozen_at, cancel_reason, cancelled_by, cancelled_at FROM public.gl_vat_returns ORDER BY period_to DESC, frozen_at DESC");
+  }
+
+  @GetMapping("/vat-returns/{id}")
+  @Operation(operationId = "getGlVatReturn", summary = "Déclaration de TVA gelée avec sa photographie")
+  public JsonNode vatReturn(@PathVariable UUID id) {
+    return sql.one("SELECT * FROM public.gl_vat_returns WHERE id = ?", id);
+  }
+
+  @PostMapping("/vat-returns")
+  @Operation(operationId = "freezeGlVatReturn", summary = "Geler la déclaration d'une période terminée ; un écart avec le grand livre exige une justification")
+  public JsonNode freezeVatReturn(@RequestBody Map<String, Object> body) {
+    return sql.call("freeze_vat_return", args("_from", body.get("from"), "_to", body.get("to"), "_note", body.get("note")));
+  }
+
+  @PostMapping("/vat-returns/{id}/cancel")
+  @Operation(operationId = "cancelGlVatReturn", summary = "Annuler la déclaration gelée la plus récente, avec motif")
+  public JsonNode cancelVatReturn(@PathVariable UUID id, @RequestBody Map<String, Object> body) {
+    return sql.call("cancel_vat_return", args("_id", id, "_reason", body.get("reason")));
+  }
+
+  @GetMapping("/vat-settings")
+  @Operation(operationId = "getGlVatSettings", summary = "Paramètre TVA de la société (liquidation passée au gel)")
+  public JsonNode vatSettings() {
+    return sql.list("SELECT post_settlement, updated_at FROM public.gl_vat_settings");
+  }
+
+  @PutMapping("/vat-settings")
+  @Operation(operationId = "setGlVatSettings", summary = "Passer ou non l'écriture de liquidation au gel d'une déclaration")
+  public JsonNode setVatSettings(@RequestBody Map<String, Object> body) {
+    return sql.call("set_vat_settings", args("_post_settlement", body.get("post_settlement")));
+  }
+
+  @GetMapping("/vat-returns/{id}/recheck")
+  @Operation(operationId = "recheckGlVatReturn", summary = "Revérifier une déclaration gelée : empreinte et mouvements depuis le gel")
+  public JsonNode recheckVatReturn(@PathVariable UUID id) {
+    return sql.call("vat_return_recheck", args("_id", id));
+  }
+
+  // ─── V363 : lettrage manuel, partiel et délettrage ───
+
+  @GetMapping("/lettering/accounts")
+  @Operation(operationId = "listGlLetterableAccounts", summary = "Comptes lettrables de la société")
+  public JsonNode letterableAccounts() {
+    return sql.list("SELECT * FROM public.gl_letterable_accounts()");
+  }
+
+  @GetMapping("/lettering/open-items")
+  @Operation(operationId = "listGlOpenItems", summary = "Lignes non soldées d'un compte à une date, avec leur lettrage partiel")
+  public JsonNode openItems(@RequestParam UUID accountId, @RequestParam(required = false) java.time.LocalDate asOf) {
+    return sql.list("SELECT * FROM public.gl_open_items(?, COALESCE(?::date, current_date))", accountId, asOf);
+  }
+
+  @GetMapping("/lettering/proposals")
+  @Operation(operationId = "listGlLetteringProposals", summary = "Propositions de lettrage : débit et crédit de même montant")
+  public JsonNode letteringProposals(@RequestParam UUID accountId) {
+    return sql.list("SELECT * FROM public.gl_lettering_proposals(?)", accountId);
+  }
+
+  @GetMapping("/letterings")
+  @Operation(operationId = "listGlLetterings", summary = "Historique des lettrages d'un compte")
+  public JsonNode letterings(@RequestParam UUID accountId) {
+    return sql.list("SELECT * FROM public.gl_letterings WHERE account_id = ? ORDER BY created_at DESC", accountId);
+  }
+
+  @PostMapping("/letterings")
+  @Operation(operationId = "letterGlLines", summary = "Lettrer des lignes : complet si débit = crédit, sinon partiel")
+  public JsonNode letter(@RequestBody Map<String, Object> body) {
+    Object ids = body.get("line_ids");
+    return sql.call("letter_gl_lines", args("_line_ids", ids, "_note", body.get("note")));
+  }
+
+  @PostMapping("/letterings/{id}/cancel")
+  @Operation(operationId = "unletterGl", summary = "Délettrer un groupe, avec motif ; l'historique est conservé")
+  public JsonNode unletter(@PathVariable UUID id, @RequestBody Map<String, Object> body) {
+    return sql.call("unletter_gl", args("_lettering_id", id, "_reason", body.get("reason")));
+  }
+
+  // ─── V365 : écritures d'abonnement et extournes ───
+
+  @GetMapping("/recurring-entries")
+  @Operation(operationId = "listGlRecurringEntries", summary = "Modèles d'écritures d'abonnement")
+  public JsonNode recurringEntries() {
+    return sql.list("SELECT * FROM public.gl_recurring_entries ORDER BY code");
+  }
+
+  @PostMapping("/recurring-entries")
+  @ResponseStatus(HttpStatus.CREATED)
+  @Operation(operationId = "createGlRecurringEntry", summary = "Créer un modèle d'écriture d'abonnement")
+  public JsonNode createRecurringEntry(@RequestBody Map<String, Object> body) {
+    return sql.insert("gl_recurring_entries", body, RECURRING, Map.of("created_by", "auth.uid()"));
+  }
+
+  @PutMapping("/recurring-entries/{id}")
+  @Operation(operationId = "updateGlRecurringEntry", summary = "Modifier un modèle (les échéances futures suivent)")
+  public JsonNode updateRecurringEntry(@PathVariable UUID id, @RequestBody Map<String, Object> body) {
+    return sql.update("gl_recurring_entries", id, body, RECURRING);
+  }
+
+  @GetMapping("/recurring-runs")
+  @Operation(operationId = "listGlRecurringRuns", summary = "Exécutions des modèles, avec leur écriture et leur extourne")
+  public JsonNode recurringRuns() {
+    return sql.list("SELECT r.*, t.code, e.piece_number, x.piece_number AS reversal_piece_number FROM public.gl_recurring_runs r"
+        + " JOIN public.gl_recurring_entries t ON t.id = r.template_id JOIN public.journal_entries e ON e.id = r.entry_id"
+        + " LEFT JOIN public.journal_entries x ON x.id = r.reversal_entry_id ORDER BY r.run_date DESC, t.code LIMIT 500");
+  }
+
+  @PostMapping("/recurring-entries/run")
+  @Operation(operationId = "runGlRecurringEntries", summary = "Simuler ou générer les écritures dues et les extournes jusqu'à une date")
+  public JsonNode runRecurring(@RequestBody Map<String, Object> body) {
+    return sql.call("run_gl_recurring_entries", args("_up_to", body.get("up_to"), "_simulate", !Boolean.FALSE.equals(body.get("simulate"))));
+  }
+
+  // ─── V364 : cockpit de clôture mensuelle ───
+
+  @GetMapping("/close/checklist")
+  @Operation(operationId = "getGlCloseChecklist", summary = "Contrôles de clôture d'une période (AAAA-MM), calculés par la base")
+  public JsonNode closeChecklist(@RequestParam String period) {
+    return sql.list("SELECT * FROM public.gl_close_checklist(?) ORDER BY seq", period);
+  }
+
+  @GetMapping("/close/evidence")
+  @Operation(operationId = "listGlCloseEvidence", summary = "Justifications et photographies de clôture d'une période")
+  public JsonNode closeEvidence(@RequestParam String period) {
+    return sql.list("SELECT e.* FROM public.gl_close_evidence e WHERE e.period = ? ORDER BY e.created_at DESC", period);
+  }
+
+  @PostMapping("/close/justifications")
+  @Operation(operationId = "justifyGlCloseWarnings", summary = "Justifier les exceptions non critiques avant la clôture")
+  public JsonNode justifyClose(@RequestBody Map<String, Object> body) {
+    return sql.call("justify_gl_close_warnings", args("_period", body.get("period"), "_justification", body.get("justification")));
+  }
+
+  // ─── V362 : reprise des soldes d'ouverture ───
+
+  @GetMapping("/opening-ap-concordance")
+  @Operation(operationId = "getGlOpeningApConcordance", summary = "Concordance du 401 repris au grand livre avec les factures fournisseurs reprises à la même date")
+  public JsonNode openingApConcordance(@RequestParam("date") String date, @RequestParam(value = "importId", required = false) UUID importId) {
+    return sql.call("gl_opening_ap_concordance", args("_balance_date", date, "_import_id", importId));
+  }
+
+  @GetMapping("/opening-reference")
+  @Operation(operationId = "getGlOpeningReference", summary = "Date des soldes de la dernière reprise validée, sinon préparée (lisible avec ap.opening_import)")
+  public JsonNode openingReference() {
+    return sql.call("gl_opening_reference", args());
+  }
+
+  @GetMapping("/opening-settings")
+  @Operation(operationId = "getGlOpeningSettings", summary = "Paramètre du contrôle de concordance des reprises (off, warn, block)")
+  public JsonNode openingSettings() {
+    return sql.list("SELECT ap_concordance, updated_at FROM public.gl_opening_settings");
+  }
+
+  @PutMapping("/opening-settings")
+  @Operation(operationId = "setGlOpeningSettings", summary = "Régler le contrôle de concordance des reprises : off, warn (défaut) ou block")
+  public JsonNode setOpeningSettings(@RequestBody Map<String, Object> body) {
+    return sql.call("set_gl_opening_settings", args("_ap_concordance", body.get("ap_concordance")));
+  }
+
+  @GetMapping("/opening-imports")
+  @Operation(operationId = "listGlOpeningImports", summary = "Reprises des soldes d'ouverture de la société")
+  public JsonNode openingImports() {
+    return sql.list("SELECT * FROM public.gl_opening_imports WHERE tenant_id = public.get_user_tenant_id(auth.uid()) ORDER BY created_at DESC");
+  }
+
+  @GetMapping("/opening-imports/{id}/rows")
+  @Operation(operationId = "listGlOpeningImportRows", summary = "Lignes contrôlées d'une reprise des soldes")
+  public JsonNode openingImportRows(@PathVariable UUID id) {
+    return sql.list("SELECT * FROM public.gl_opening_import_rows WHERE import_id = ? ORDER BY row_no", id);
+  }
+
+  @PostMapping("/opening-imports")
+  @Operation(operationId = "prepareGlOpeningImport", summary = "Préparer une reprise des soldes (contrôle ligne par ligne, rien n'est comptabilisé)")
+  public JsonNode prepareOpeningImport(@RequestBody Map<String, Object> body) {
+    return sql.call("prepare_gl_opening_import", args("_balance_date", body.get("balance_date"), "_file_name", body.get("file_name"),
+        "_rows", body.get("rows")));
+  }
+
+  @PostMapping("/opening-imports/{id}/validate")
+  @Operation(operationId = "validateGlOpeningImport", summary = "Valider une reprise (seconde personne) : une écriture d'ouverture")
+  public JsonNode validateOpeningImport(@PathVariable UUID id) {
+    return sql.call("validate_gl_opening_import", args("_import_id", id));
+  }
+
+  @PostMapping("/opening-imports/{id}/cancel")
+  @Operation(operationId = "cancelGlOpeningImport", summary = "Annuler une reprise préparée")
+  public JsonNode cancelOpeningImport(@PathVariable UUID id) {
+    return sql.call("cancel_gl_opening_import", args("_import_id", id));
+  }
+
+  @PostMapping("/opening-imports/{id}/reverse")
+  @Operation(operationId = "reverseGlOpeningImport", summary = "Contre-passer une reprise des soldes comptabilisée (même date, motif obligatoire)")
+  public JsonNode reverseOpeningImport(@PathVariable UUID id, @RequestBody Map<String, Object> body) {
+    return sql.call("reverse_gl_opening_import", args("_import_id", id, "_reason", body.get("reason")));
+  }
+
+  @GetMapping("/entry-imports")
+  @Operation(operationId = "listGlEntryImports", summary = "Imports d'écritures courantes de la société (V420)")
+  public JsonNode entryImports() {
+    return sql.list("SELECT * FROM public.gl_entry_imports WHERE tenant_id = public.get_user_tenant_id(auth.uid()) ORDER BY created_at DESC");
+  }
+
+  @GetMapping("/entry-imports/{id}/rows")
+  @Operation(operationId = "listGlEntryImportRows", summary = "Lignes contrôlées d'un import d'écritures")
+  public JsonNode entryImportRows(@PathVariable UUID id) {
+    return sql.list("SELECT * FROM public.gl_entry_import_rows WHERE import_id = ? ORDER BY row_no", id);
+  }
+
+  @PostMapping("/entry-imports")
+  @Operation(operationId = "prepareGlEntryImport", summary = "Préparer un import d'écritures (contrôle par ligne et par pièce, rien n'est comptabilisé)")
+  public JsonNode prepareEntryImport(@RequestBody Map<String, Object> body) {
+    return sql.call("prepare_gl_entry_import", args("_file_name", body.get("file_name"), "_rows", body.get("rows")));
+  }
+
+  @PostMapping("/entry-imports/{id}/validate")
+  @Operation(operationId = "validateGlEntryImport", summary = "Valider un import (seconde personne) : une écriture manuelle par pièce")
+  public JsonNode validateEntryImport(@PathVariable UUID id) {
+    return sql.call("validate_gl_entry_import", args("_import_id", id));
+  }
+
+  @PostMapping("/entry-imports/{id}/cancel")
+  @Operation(operationId = "cancelGlEntryImport", summary = "Annuler un import d'écritures préparé")
+  public JsonNode cancelEntryImport(@PathVariable UUID id) {
+    return sql.call("cancel_gl_entry_import", args("_import_id", id));
+  }
+
+  @PostMapping("/journal-entries/{id}/submit")
+  @Operation(operationId = "submitJournalEntry", summary = "Soumettre une écriture manuelle à approbation (V361)")
+  public JsonNode submit(@PathVariable UUID id) {
+    return sql.call("submit_journal_entry", args("_entry_id", id));
+  }
+
+  @PostMapping("/journal-entries/{id}/decision")
+  @Operation(operationId = "decideJournalEntry", summary = "Approuver (et comptabiliser) ou rejeter une écriture soumise (V361)")
+  public JsonNode decide(@PathVariable UUID id, @RequestBody Map<String, Object> body) {
+    return sql.call("decide_journal_entry", args("_entry_id", id, "_approve", Boolean.TRUE.equals(body.get("approve")),
+        "_comment", body.get("comment")));
+  }
+
   @PostMapping("/journal-entries/{id}/reverse")
   @Operation(operationId = "reverseJournalEntry", summary = "Contre-passer une écriture comptabilisée (motif)")
   public JsonNode reverse(@PathVariable UUID id, @RequestBody Map<String, Object> body) {
@@ -251,10 +505,35 @@ public class LedgerController {
     return sql.call("financial_statement", args("_layout", layout, "_from", from, "_to", to));
   }
 
+  @GetMapping("/report-layouts")
+  @Operation(operationId = "listReportLayouts", summary = "Modèles d'états financiers : nature et rubriques de contrôle (V422)")
+  public JsonNode reportLayouts() {
+    return sql.list("SELECT l.code, l.name, l.kind, coalesce((SELECT jsonb_object_agg(r.control_role, r.code) FROM public.report_lines r"
+        + " WHERE r.layout_code = l.code AND r.control_role IS NOT NULL), '{}'::jsonb) AS controls FROM public.report_layouts l ORDER BY l.code");
+  }
+
+  @GetMapping("/automation-baseline")
+  @Operation(operationId = "listGlAutomationBaseline", summary = "Mesure de base de la saisie (WP31, V450) : écritures par mois, journal et origine (générée, abonnement, importée, manuelle, contre-passation, reprise)")
+  public JsonNode automationBaseline(@RequestParam String from, @RequestParam String to) {
+    return sql.list("SELECT * FROM public.gl_automation_baseline(?::date, ?::date)", from, to);
+  }
+
   @GetMapping("/cash-flow-details")
-  @Operation(operationId = "listCashFlowDetails", summary = "Détail du tableau des flux : mouvements sans effet de trésorerie ou non classés, par compte et par sens (V122)")
-  public JsonNode cashFlowDetails(@RequestParam String layout, @RequestParam String from, @RequestParam String to) {
-    return sql.list("SELECT * FROM public.cash_flow_details(?, ?::date, ?::date) WHERE line_code IN ('ZN', 'ZU')", layout, from, to);
+  @Operation(operationId = "listCashFlowDetails", summary = "Détail du tableau des flux par compte et par sens (V122) : contrôles (sans effet de trésorerie, non classé), ou la rubrique demandée (V367)")
+  public JsonNode cashFlowDetails(@RequestParam String layout, @RequestParam String from, @RequestParam String to,
+      @RequestParam(required = false) String line) {
+    if (line != null && !line.isBlank()) {
+      return sql.list("SELECT * FROM public.cash_flow_details(?, ?::date, ?::date) WHERE line_code = ?", layout, from, to, line);
+    }
+    return sql.list("SELECT * FROM public.cash_flow_details(?, ?::date, ?::date) d WHERE EXISTS (SELECT 1 FROM public.report_lines r"
+        + " WHERE r.layout_code = ? AND r.code = d.line_code AND r.control_role IN ('non_cash', 'unclassified'))", layout, from, to, layout);
+  }
+
+  @GetMapping("/financial-statement/accounts")
+  @Operation(operationId = "listFinancialStatementAccounts", summary = "Comptes d'une rubrique du compte de résultat ou du bilan, signés comme la rubrique (V367)")
+  public JsonNode statementAccounts(@RequestParam String layout, @RequestParam(required = false) String from, @RequestParam String to,
+      @RequestParam String line) {
+    return sql.call("financial_statement_accounts", args("_layout", layout, "_from", from, "_to", to, "_line", line));
   }
 
   @GetMapping("/annex-notes")
@@ -302,9 +581,49 @@ public class LedgerController {
   @Operation(operationId = "listAccountingJournals", summary = "Journaux et compteurs de pièces de la société")
   public JsonNode journals() {
     ObjectNode out = JSON.createObjectNode();
-    out.set("journals", sql.list("SELECT code, label, sort_order FROM public.accounting_journals ORDER BY sort_order"));
+    out.set("journals", sql.list("SELECT code, label, kind, sort_order, is_reference, active FROM public.company_journals ORDER BY sort_order, code"));
     out.set("counters", sql.list("SELECT journal_code, year, last_value FROM public.journal_piece_counters ORDER BY year DESC"));
     return out;
+  }
+
+  @GetMapping("/company-journals")
+  @Operation(operationId = "listTenantJournals", summary = "Journaux propres à la société (V366)")
+  public JsonNode tenantJournals() {
+    return sql.list("SELECT * FROM public.tenant_journals ORDER BY sort_order, code");
+  }
+
+  @PostMapping("/company-journals")
+  @ResponseStatus(HttpStatus.CREATED)
+  @Operation(operationId = "createTenantJournal", summary = "Créer un journal de la société (droit accounting.chart_admin)")
+  public JsonNode createTenantJournal(@RequestBody Map<String, Object> body) {
+    return sql.insert("tenant_journals", body, TENANT_JOURNAL, Map.of("created_by", "auth.uid()"));
+  }
+
+  @PutMapping("/company-journals/{id}")
+  @Operation(operationId = "updateTenantJournal", summary = "Modifier ou désactiver un journal de la société")
+  public JsonNode updateTenantJournal(@PathVariable UUID id, @RequestBody Map<String, Object> body) {
+    return sql.update("tenant_journals", id, body, TENANT_JOURNAL);
+  }
+
+  @GetMapping("/journal-sources")
+  @Operation(operationId = "listJournalSources", summary = "Origines d'écriture, journal de référence et règle de la société")
+  public JsonNode journalSources() {
+    return sql.list("SELECT * FROM public.gl_journal_source_map ORDER BY sort_order, source");
+  }
+
+  @PutMapping("/journal-sources/{source}")
+  @Operation(operationId = "setJournalSourceRule", summary = "Orienter une origine vers un journal ; journal vide = règle retirée")
+  public JsonNode setJournalSourceRule(@PathVariable String source, @RequestBody Map<String, Object> body) {
+    Object journal = body.get("journal_code");
+    if (journal == null || journal.toString().isBlank()) {
+      sql.deleteWhereAny("gl_journal_source_rules", "source = ?", source);
+      return JSON.createObjectNode().put("source", source);
+    }
+    Map<String, Object> row = new LinkedHashMap<>();
+    row.put("source", source);
+    row.put("journal_code", journal.toString());
+    return sql.upsertWith("gl_journal_source_rules", row, Set.of("source", "journal_code"), List.of("tenant_id", "source"),
+        Map.of("created_by", "auth.uid()"));
   }
 
   @GetMapping("/audit-logs")
@@ -337,6 +656,12 @@ public class LedgerController {
   @Operation(operationId = "listGlSubledgerReconciliation", summary = "Rapprochement grand livre / auxiliaires à une date")
   public JsonNode reconciliation(@RequestParam String asOf) {
     return sql.call("gl_subledger_reconciliation", args("_as_of", asOf));
+  }
+
+  @GetMapping("/controls/reconciliation/treasury-gaps")
+  @Operation(operationId = "listTreasuryReconciliationGaps", summary = "Écritures et mouvements qui expliquent un écart de trésorerie à une date (V421)")
+  public JsonNode treasuryGaps(@RequestParam String asOf) {
+    return sql.call("treasury_reconciliation_gaps", args("_as_of", asOf));
   }
 
   @GetMapping("/controls/settings")

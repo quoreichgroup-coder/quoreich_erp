@@ -28,7 +28,8 @@ BEGIN
     'ai_analysis_history', 'ap_invoices', 'ar_invoices', 'bank_accounts', 'delivery_notes', 'erp_alerts',
     'inventory_counts', 'inventory_role_audit', 'item_locations', 'journal_entries', 'payments',
     'procurement_approvals', 'procurement_match_decisions', 'quotations', 'sales_orders', 'sales_role_audit',
-    'stock_movements', 'warehouses', 'period_locks', 'fiscal_years'
+    'stock_movements', 'warehouses', 'period_locks', 'fiscal_years',
+    'eam_notifications', 'eam_work_orders', 'eam_alerts'
   ] LOOP
     IF to_regclass('public.' || _t) IS NULL THEN
       RAISE NOTICE 'Table public.% absente : ignorée', _t;
@@ -136,4 +137,20 @@ BEGIN
   CREATE POLICY "Pièces jointes : retrait d'un dépôt orphelin" ON storage.objects FOR DELETE TO authenticated
     USING (bucket_id = 'documents' AND owner_id = auth.uid()::text
            AND NOT EXISTS (SELECT 1 FROM public.document_attachments a WHERE a.storage_path = name));
+END $$;
+
+-- Calcul préventif automatique de la maintenance (V401, audit M-04) : toutes les heures, à la minute 15, la même
+-- fonction que l'ordonnanceur de l'API sur site. Ignoré si pg_cron n'est pas installé sur le projet, ou si V401 n'est
+-- pas encore appliquée. cron.schedule remplace une tâche de même nom (rejouable).
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_cron') THEN
+    RAISE NOTICE 'pg_cron absent : calcul préventif automatique non planifié';
+    RETURN;
+  END IF;
+  IF to_regprocedure('qerp_jobs.eam_scheduling_tick()') IS NULL THEN
+    RAISE NOTICE 'qerp_jobs.eam_scheduling_tick absente (V401 non appliquée) : calcul préventif non planifié';
+    RETURN;
+  END IF;
+  PERFORM cron.schedule('qerp-maintenance-preventif', '15 * * * *', 'SELECT count(*) FROM qerp_jobs.eam_scheduling_tick()');
 END $$;

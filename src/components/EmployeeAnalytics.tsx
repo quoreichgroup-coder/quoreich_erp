@@ -3,6 +3,7 @@ import { useAnalyticsSetup } from "@/hooks/use-analytics-setup";
 import { useEmployeeAnalytics, useSetEmployeeAnalytics } from "@/hooks/use-hr-data";
 import { replaceAxisValue } from "@/lib/employee-analytics";
 
+import { tr } from "@/i18n";
 /**
  * Ventilation analytique du salarié (V175) : une section par axe actif, enregistrée à chaque choix.
  * L'écriture de paie impute ses charges (rémunérations, charges patronales) sur ces sections.
@@ -18,9 +19,9 @@ export function EmployeeAnalytics({ employeeId, canEdit }: { employeeId: string;
   const value = Object.fromEntries(rows.map((r) => [r.axis_id, r.value_id]));
   const today = new Date().toISOString().slice(0, 10);
   return (
-    <section aria-label="Ventilation analytique du salarié" className="space-y-2 border-t border-border pt-3">
-      <h3 className="text-xs font-medium">Ventilation analytique</h3>
-      <p className="text-xs text-muted-foreground">Les charges de paie de ce salarié sont imputées sur ces sections lors de la comptabilisation.</p>
+    <section aria-label={tr("hr:employee_analytics.ventilation_analytique_du_salarie")} className="space-y-2 border-t border-border pt-3">
+      <h3 className="text-xs font-medium">{tr("hr:employee_analytics.ventilation_analytique")}</h3>
+      <p className="text-xs text-muted-foreground">{tr("hr:employee_analytics.les_charges_de_paie_de_ce")}</p>
       <AnalyticSelectors
         date={today}
         value={value}

@@ -9,6 +9,9 @@ import { StatusBadge } from "@/components/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { SettlementDialog } from "@/components/SettlementDialog";
 import { cn } from "@/lib/utils";
+import { useTranslation } from "react-i18next";
+import { tr } from "@/i18n";
+import { formatDate, formatNumber } from "@/lib/locale-format";
 import { Wallet, Calendar, TrendingDown, Shield } from "lucide-react";
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from "recharts";
 import { useAPInvoices, useAPPaymentMethods, useSuppliers } from "@/hooks/use-ap-data";
@@ -18,8 +21,8 @@ import {
   availableCash, dueState, DUE_STATE_LABELS, methodOptions, outflowTimeline, payableInvoices, planningTotals, type DueState,
 } from "@/lib/ap-payment-planning";
 
-const fmt = (n: number) => n.toLocaleString("fr-FR", { maximumFractionDigits: 2 });
-const dateFr = (iso: string) => iso.split("-").reverse().join("/");
+const fmt = (n: number) => formatNumber(n, { maximumFractionDigits: 2 });
+const dateFr = (iso: string) => formatDate(iso);
 const STATE_BADGE: Record<DueState, string> = { overdue: "error", week: "warning", month: "info", later: "Current" };
 
 /**
@@ -28,6 +31,7 @@ const STATE_BADGE: Record<DueState, string> = { overdue: "error", week: "warning
  * (V36), qui refuse un montant supérieur au reste dû et un double paiement.
  */
 export default function APPaymentPlanning() {
+  useTranslation("payables");
   const base = useBaseCurrency();
   const today = new Date().toISOString().slice(0, 10);
   const { data: invoices = [], isPending, isError, error } = useAPInvoices();
@@ -49,18 +53,18 @@ export default function APPaymentPlanning() {
 
   return (
     <PageShell>
-      <Breadcrumb items={[{ label: "Finance", href: "/" }, { label: "Comptes fournisseurs", href: "/payables" }, { label: "Planification des paiements" }]} />
-      <PageHeader title="Planification des paiements" />
-      <GuidanceBanner title="Planification des paiements"
-        description="Factures fournisseurs approuvées restant dues, par échéance, face à la trésorerie des comptes actifs. « Payer » ouvre le règlement du fournisseur." />
+      <Breadcrumb items={[{ label: tr("payables:planning.breadcrumb_finance"), href: "/" }, { label: tr("payables:planning.breadcrumb_payables"), href: "/payables" }, { label: tr("payables:planning.title") }]} />
+      <PageHeader title={tr("payables:planning.title")} />
+      <GuidanceBanner title={tr("payables:planning.title")} description={tr("payables:planning.banner")} />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {[
-          { key: "week", label: "À payer d'ici 7 jours (échu inclus)", value: `${fmt(totals.dueWeek)} ${base}`, icon: Calendar, color: "text-destructive" },
-          { key: "month", label: "À payer d'ici la fin du mois", value: `${fmt(totals.dueMonth)} ${base}`, icon: TrendingDown, color: "text-warning" },
-          { key: "cash", label: "Trésorerie disponible", value: cashKnown ? `${fmt(cash.amount)} ${base}` : treasury.isError ? "Indisponible" : "…", icon: Wallet, color: "text-success",
-            hint: cashKnown ? `${cash.accounts} compte(s) actif(s) en ${base}${cash.foreignAccounts ? ` · ${cash.foreignAccounts} compte(s) en devise non additionné(s)` : ""}` : undefined },
-          { key: "margin", label: "Marge après échéances du mois", value: cashKnown ? `${fmt(margin)} ${base}` : "…", icon: Shield, color: margin >= 0 ? "text-success" : "text-destructive" },
+          { key: "week", label: tr("payables:planning.kpi_week"), value: `${fmt(totals.dueWeek)} ${base}`, icon: Calendar, color: "text-destructive" },
+          { key: "month", label: tr("payables:planning.kpi_month"), value: `${fmt(totals.dueMonth)} ${base}`, icon: TrendingDown, color: "text-warning" },
+          { key: "cash", label: tr("payables:planning.kpi_cash"), value: cashKnown ? `${fmt(cash.amount)} ${base}` : treasury.isError ? tr("payables:planning.unavailable") : "…", icon: Wallet, color: "text-success",
+            hint: cashKnown ? [tr("payables:planning.cash_accounts", { count: cash.accounts, currency: base }),
+              cash.foreignAccounts ? tr("payables:planning.cash_foreign", { count: cash.foreignAccounts }) : ""].filter(Boolean).join(" · ") : undefined },
+          { key: "margin", label: tr("payables:planning.kpi_margin"), value: cashKnown ? `${fmt(margin)} ${base}` : "…", icon: Shield, color: margin >= 0 ? "text-success" : "text-destructive" },
         ].map((card) => (
           <div key={card.key} className="card-elevated p-4" data-testid={`ap-planning-${card.key}`}>
             <div className="flex flex-wrap items-center justify-between mb-2 gap-2">
@@ -74,34 +78,34 @@ export default function APPaymentPlanning() {
       </div>
 
       {isPending ? (
-        <div className="flex items-center justify-center py-12 text-sm text-muted-foreground">Chargement…</div>
+        <div className="flex items-center justify-center py-12 text-sm text-muted-foreground" role="status">{tr("payables:planning.loading")}</div>
       ) : isError ? (
-        <div className="py-12 text-center text-sm text-destructive">Factures indisponibles : {(error as Error)?.message}</div>
+        <div className="py-12 text-center text-sm text-destructive" role="alert">{tr("payables:planning.invoices_unavailable", { message: (error as Error)?.message ?? "" })}</div>
       ) : (
         <>
           <div className="card-elevated overflow-hidden">
             <div className="p-3 border-b border-border flex flex-wrap justify-between gap-2">
               <div>
-                <p className="text-xs font-medium text-foreground">Échéancier de paiement</p>
-                <p className="text-[10px] text-muted-foreground mt-0.5">{items.length} facture(s) approuvée(s) à payer · mode par défaut : {defaultMethod}</p>
+                <p className="text-xs font-medium text-foreground">{tr("payables:planning.schedule")}</p>
+                <p className="text-[10px] text-muted-foreground mt-0.5">{tr("payables:planning.schedule_hint", { count: items.length, method: defaultMethod })}</p>
               </div>
-              <p className="text-xs tabular-nums">Total dû : <span className="font-semibold">{fmt(totals.total)} {base}</span></p>
+              <p className="text-xs tabular-nums">{tr("payables:planning.total_due")} <span className="font-semibold">{fmt(totals.total)} {base}</span></p>
             </div>
             <div className="overflow-x-auto">
-              <Table aria-label="Échéancier de paiement" className="data-table">
+              <Table aria-label={tr("payables:planning.schedule")} className="data-table">
                 <thead>
                   <tr>
-                    <th>Fournisseur</th>
-                    <th>Facture</th>
-                    <th>Échéance</th>
-                    <th>État</th>
-                    <th className="text-right">Reste dû ({base})</th>
-                    <th></th>
+                    <th>{tr("payables:planning.col_supplier")}</th>
+                    <th>{tr("payables:planning.col_invoice")}</th>
+                    <th>{tr("payables:planning.col_due")}</th>
+                    <th>{tr("payables:planning.col_state")}</th>
+                    <th className="text-right">{tr("payables:planning.col_outstanding", { currency: base })}</th>
+                    <th><span className="sr-only">{tr("payables:planning.col_actions")}</span></th>
                   </tr>
                 </thead>
                 <tbody>
                   {items.length === 0 ? (
-                    <tr><td colSpan={6} className="text-center py-6 text-muted-foreground">Aucune facture approuvée à payer.</td></tr>
+                    <tr><td colSpan={6} className="text-center py-6 text-muted-foreground">{tr("payables:planning.empty")}</td></tr>
                   ) : items.map((inv) => {
                     const state = dueState(inv.due_date, today);
                     return (
@@ -113,9 +117,9 @@ export default function APPaymentPlanning() {
                         <td className="text-right tabular-nums font-medium">{fmt(inv.outstanding)}</td>
                         <td className="text-right">
                           {canPay && (
-                            <Button size="sm" variant="outline" className="h-7 text-xs"
+                            <Button size="sm" variant="outline" className="h-7 text-xs" aria-label={tr("payables:planning.pay_label", { number: inv.invoice_number })}
                               onClick={(e) => { trigger.current = e.currentTarget; setPayInv({ id: inv.id, supplier_id: inv.supplier_id }); }}>
-                              Payer
+                              {tr("payables:planning.pay")}
                             </Button>
                           )}
                         </td>
@@ -129,7 +133,7 @@ export default function APPaymentPlanning() {
 
           {timeline.length > 0 && (
             <div className="card-elevated p-4">
-              <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium mb-4">Décaissements cumulés par échéance (l'échu est ramené à aujourd'hui)</p>
+              <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium mb-4">{tr("payables:planning.chart_title")}</p>
               <div className="h-[280px]">
                 <ResponsiveContainer width="100%" height="100%">
                   <AreaChart data={timeline}>
@@ -137,7 +141,7 @@ export default function APPaymentPlanning() {
                     <XAxis dataKey="date" tickFormatter={dateFr} tick={{ fontSize: 11 }} axisLine={false} tickLine={false} />
                     <YAxis tick={{ fontSize: 10 }} axisLine={false} tickLine={false} tickFormatter={(v) => fmt(v)} width={90} />
                     <Tooltip labelFormatter={(l) => dateFr(String(l))}
-                      formatter={(value: number, name: string) => [`${fmt(value)} ${base}`, name === "cumulative" ? "Cumul" : "Du jour"]}
+                      formatter={(value: number, name: string) => [`${fmt(value)} ${base}`, name === "cumulative" ? tr("payables:planning.cumulative") : tr("payables:planning.daily")]}
                       contentStyle={{ fontSize: 11, borderRadius: 6, border: "1px solid hsl(var(--border))" }} />
                     <Area type="monotone" dataKey="cumulative" stroke="hsl(var(--destructive))" fill="hsl(var(--destructive) / 0.15)" strokeWidth={2} name="cumulative" />
                   </AreaChart>

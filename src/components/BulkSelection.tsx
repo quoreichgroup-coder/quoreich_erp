@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { tr } from "@/i18n";
 import { Button } from "@/components/ui/button";
 import { TableCell, TableHead } from "@/components/ui/table";
 
@@ -58,9 +59,9 @@ export function BulkBar({ count, onClear, children, testId = "bulk-bar" }: { cou
   if (count === 0) return null;
   return (
     <div className="flex flex-wrap items-center gap-2 px-3 py-2 border-b border-border bg-muted/30 text-xs max-md:[&_button]:min-h-11 max-md:[&_button]:min-w-11" data-testid={testId}>
-      <span className="font-medium">{count} sélectionnée(s)</span>
+      <span className="font-medium">{tr("common:bulk.selected", { n: count })}</span>
       {children}
-      <Button size="sm" variant="ghost" className="h-7 text-xs ml-auto" onClick={onClear}>Effacer la sélection</Button>
+      <Button size="sm" variant="ghost" className="h-7 text-xs ml-auto" onClick={onClear}>{tr("common:bulk.clear")}</Button>
     </div>
   );
 }
@@ -100,7 +101,7 @@ export function useBulkRun() {
     onSuccess: ({ ok, echecs }, job) => {
       for (const k of job.invalidate) qc.invalidateQueries({ queryKey: [k] });
       if (ok) toast.success(`${ok} ${job.done}`);
-      if (echecs.length) toast.error(`${echecs.length} refus`, { description: [...new Set(echecs)].join(" · ") });
+      if (echecs.length) toast.error(tr("common:bulk.refused", { n: echecs.length }), { description: [...new Set(echecs)].join(" · ") });
     },
     onError: (e: Error) => toast.error(e.message),
   });

@@ -57,8 +57,22 @@ export async function renderDocumentPDF(d: DocumentPdf, amountInWords: string | 
   ];
   const identity = [company?.address, [company?.phone, company?.email].filter(Boolean).join(" · "), ...taxDetails]
     .filter(Boolean).map(value => pdfSafe(value!)).join("\n");
+  // Logo de la société (V331) au-dessus de l'identité : 48 pt de haut et 160 pt de large au plus, proportions gardées.
+  // Une image illisible ne bloque pas l'édition : la pièce sort sans logo.
+  let identityTop = margin - 4;
+  if (company?.logo) {
+    try {
+      const image = doc.getImageProperties(company.logo);
+      const scale = Math.min(48 / image.height, 160 / image.width, 1);
+      const logoHeight = image.height * scale;
+      doc.addImage(company.logo, image.fileType, margin, identityTop, image.width * scale, logoHeight);
+      identityTop += logoHeight + 8;
+    } catch {
+      identityTop = margin - 4;
+    }
+  }
   let y = table({
-    startY: margin - 4, theme: "plain", tableWidth: usableWidth,
+    startY: identityTop, theme: "plain", tableWidth: usableWidth,
     styles: { font: "helvetica", fontSize: 8, cellPadding: { top: 0, bottom: 6, left: 0, right: 10 }, textColor: 40 },
     columnStyles: { 0: { cellWidth: usableWidth / 2 }, 1: { cellWidth: usableWidth / 2, halign: "right", cellPadding: { top: 0, bottom: 6, left: 10, right: 0 } } },
     body: [

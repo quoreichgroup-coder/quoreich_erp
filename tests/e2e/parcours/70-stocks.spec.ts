@@ -19,7 +19,8 @@ async function exporter(page: Page, nom: RegExp) {
 
 test("stocks : article, dépôts, ajustement comptabilisé, transfert, exports", async ({ page }, testInfo) => {
   const obs = surveiller(page);
-  const code = `ART-${RUN}`;
+  // L'article est créé par son libellé (code attribué par la numérotation) : le libellé sert de clé.
+  const code = `Ciment ${RUN}`;
   const depots = [`D1-${RUN}`, `D2-${RUN}`];
 
   obs.etape("dépôts");
@@ -29,9 +30,11 @@ test("stocks : article, dépôts, ajustement comptabilisé, transfert, exports",
     await page.getByRole("button", { name: "Nouveau dépôt" }).click();
     const w = page.getByRole("dialog");
     await w.getByLabel("Code").fill(d);
-    await w.getByLabel("Nom").fill(`Dépôt ${d}`);
+    await w.getByLabel("Libellé").fill(`Dépôt ${d}`);
     await w.getByRole("button", { name: "Enregistrer" }).click();
     await expect(w).toBeHidden();
+    // La société de test garde les dépôts des exécutions précédentes : la liste est paginée.
+    await page.getByPlaceholder("Code, libellé, adresse…").fill(d);
     await expect(page.getByTestId("warehouse-row").filter({ hasText: d })).toBeVisible();
   }
   testInfo.annotations.push({ type: "export dépôts", description: await exporter(page, /^depots.*\.csv$/) });
@@ -40,20 +43,25 @@ test("stocks : article, dépôts, ajustement comptabilisé, transfert, exports",
   await page.getByRole("tab", { name: /Articles/ }).click();
   await page.getByRole("button", { name: "Nouvel article" }).click();
   let a = page.getByRole("dialog");
-  await a.getByLabel("Code article").fill(code);
-  await a.getByLabel("Libellé").fill(`Ciment ${RUN}`);
-  await a.getByLabel("Catégorie").fill("Matériaux");
-  await a.getByLabel("Unité").fill("sac");
+  await a.getByLabel("Libellé").fill(code);
+  const unite = a.getByLabel("Unité", { exact: true });
+  await expect(unite.locator("option")).not.toHaveCount(1);
+  await unite.selectOption({ index: 1 });
   await a.getByRole("button", { name: "Enregistrer" }).click();
   await expect(a).toBeHidden();
   await page.getByPlaceholder("Code, libellé, catégorie…").fill(code);
   const ligneArticle = page.getByTestId("item-row").filter({ hasText: code });
-  await expect(ligneArticle).toContainText("0 sac");
+  await expect(ligneArticle).toBeVisible();
   await ligneArticle.click();
+  // La ligne ouvre la fiche de l'article ; la modification passe par « Modifier ».
+  await page.getByRole("dialog").getByRole("button", { name: "Modifier", exact: true }).click();
   a = page.getByRole("dialog");
   await a.getByLabel("Seuil de réapprovisionnement").fill("5");
   await a.getByRole("button", { name: "Enregistrer" }).click();
-  await expect(a).toBeHidden();
+  // L'enregistrement ramène à la fiche de l'article, que l'on ferme.
+  await expect(page.getByRole("dialog").getByRole("button", { name: "Modifier", exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toBeHidden();
   await expect(ligneArticle).toContainText("À réapprovisionner");
 
   obs.etape("ajustement : excédent de 10 au coût de 4 000, comptabilisé");
@@ -92,7 +100,7 @@ test("stocks : article, dépôts, ajustement comptabilisé, transfert, exports",
   obs.etape("stock de l'article : 10, valorisé au coût moyen");
   await page.goto("/inventory/master-data");
   await page.getByPlaceholder("Code, libellé, catégorie…").fill(code);
-  await expect(page.getByTestId("item-row").filter({ hasText: code })).toContainText("10 sac");
+  await expect(page.getByTestId("item-row").filter({ hasText: code })).toContainText(/\b10\b/);
   await expect(ligne(page, code)).toContainText("40 000");
   testInfo.annotations.push({ type: "export articles", description: await exporter(page, /^articles.*\.csv$/) });
 

@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { fetchTenantId, useTenantId } from "@/hooks/use-tenant";
 import { toast } from "sonner";
+import { allPages } from "@/lib/all-pages";
 import { apiDelete, apiGet, apiPatch, apiPost, apiPut, isApiEnabled } from "@/api/client";
 
 /* Sur site (VITE_QERP_API_URL), chaque accès passe par l'API Java /api/v1/ap (lot 3) ; sinon par Supabase. */
@@ -53,6 +54,8 @@ export interface APInvoice {
   supplier_id: string;
   invoice_date: string;
   due_date: string;
+  /** V392 : date du règlement qui a soldé la facture (date de compensation), tenue par la base. */
+  paid_on?: string | null;
   subtotal: number;
   tax_amount: number;
   total: number;
@@ -74,13 +77,12 @@ export function useSuppliers() {
     enabled: !!tenantId, retry: false, retryOnMount: false, refetchOnWindowFocus: false, refetchOnReconnect: false,
     queryFn: async () => {
       if (isApiEnabled()) return apiGet<Supplier[]>(`${AP}/suppliers`);
-      const { data, error } = await supabase
+      return allPages<Supplier>((from, to) => supabase
         .from("suppliers")
         .select("*")
         .eq("tenant_id", tenantId!)
-        .order("name").retry(false);
-      if (error) throw error;
-      return (data || []) as Supplier[];
+        .order("name").order("id")
+        .range(from, to).retry(false));
     },
   });
 }
@@ -437,6 +439,29 @@ export function useAPApprovalThresholds() {
   });
 }
 
+/** A9 : lignes de toutes les factures fournisseurs (compte de charge, hors taxes), toutes les pages. */
+export function useAPInvoiceLinesForAnalysis() {
+  return useQuery({
+    queryKey: ["ap-invoice-lines-analysis"],
+    queryFn: async () => {
+      if (isApiEnabled()) return apiGet<{ invoice_id: string; net_amount: number; expense_account_id: string | null }[]>(`${AP}/invoice-lines`);
+      const PAGE = 1000;
+      const rows: { invoice_id: string; net_amount: number; expense_account_id: string | null }[] = [];
+      for (let from = 0; ; from += PAGE) {
+        const { data, error } = await sb
+          .from("ap_invoice_lines")
+          .select("invoice_id, net_amount, expense_account_id")
+          .order("invoice_id", { ascending: true }).order("line_no", { ascending: true })
+          .range(from, from + PAGE - 1);
+        if (error) throw error;
+        rows.push(...(data || []));
+        if (!data || data.length < PAGE) break;
+      }
+      return rows;
+    },
+  });
+}
+
 export function useAPAuditTrail(limit = 100) {
   return useQuery({
     queryKey: ["ap-audit-trail", limit],
@@ -445,8 +470,9 @@ export function useAPAuditTrail(limit = 100) {
       const { data, error } = await sb
         .from("gl_audit_logs")
         .select("*")
-        .ilike("batch_id", "AP%")
-        .order("created_at", { ascending: false })
+        // GAP-015 : les lots s'appellent GLB-AP-<date> (factures, règlements), GLB-AP_C / GLB-AP_A (avoirs, avances).
+        .ilike("batch_id", "GLB-AP%")
+        .order("seq", { ascending: false })
         .limit(limit);
       if (error) throw error;
       return data || [];
@@ -476,9 +502,16 @@ export function useAPAging(asOf: string) {
     queryKey: ["ap-aging", asOf],
     queryFn: async () => {
       if (isApiEnabled()) return apiGet<APAgingRow[]>(`${AP}/aging?asOf=${encodeURIComponent(asOf)}`);
-      const { data, error } = await sb.rpc("ap_aging_at", { _as_of: asOf });
-      if (error) throw error;
-      return (data || []) as APAgingRow[];
+      // Réponse plafonnée par PostgREST (1 000 lignes sur Supabase) : on lit toutes les pages, sinon le total
+      // de la balance âgée est faux dès qu'une reprise dépasse ce nombre de pièces.
+      const out: APAgingRow[] = [];
+      for (let from = 0; ; from += 1000) {
+        const { data, error } = await sb.rpc("ap_aging_at", { _as_of: asOf })
+          .order("kind").order("document_id").range(from, from + 999);
+        if (error) throw error;
+        out.push(...((data || []) as APAgingRow[]));
+        if (!data || data.length < 1000) return out;
+      }
     },
     retry: false,
   });

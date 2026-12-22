@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { identifiants, RUN, surveiller, verifierSocieteE2E } from "./outils";
+import { chercherEquipement } from "./maintenance-outils";
 
 /*
  * Maintenance (module « en développement ») : actions groupées sur la liste des ordres de travail. Deux ordres en
@@ -43,6 +44,7 @@ test("maintenance : actions groupées sur les ordres de travail", async ({ page 
   await d.getByRole("button", { name: "Enregistrer" }).click();
   await expect(d).toBeHidden();
   await page.goto("/maintenance/master-data");
+  await chercherEquipement(page, equipement);
   await page.locator("tr").filter({ hasText: equipement }).getByRole("button", { name: "Décrire" }).click();
   d = page.getByRole("dialog");
   await d.getByRole("button", { name: "Enregistrer" }).click();

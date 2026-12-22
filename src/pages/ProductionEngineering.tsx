@@ -24,12 +24,14 @@ import { ProductionRoutings } from "@/components/production/ProductionRoutings";
 import { ProductionVersions } from "@/components/production/ProductionVersions";
 import { ProductionForecastPreview } from "@/components/production/ProductionForecastPreview";
 import { ProductionDemandPlans } from "@/components/production/ProductionDemandPlans";
+import { ProductionOrders } from "@/components/production/ProductionOrders";
+import { ProductionSettingsCard } from "@/components/production/ProductionSettingsCard";
 import { productionBomRequest as rpc, productionKeys, productionErrorCode } from "@/api/production";
 import type { ProductionBom as Bom, ProductionBomSummary, ProductionContext as Context, ProductionSite } from "@/lib/production";
 
 export type ProductionView = "dashboard" | "transactions" | "master-data" | "reporting" | "control" | "settings";
 const VIEW_TABS: Record<ProductionView, string[]> = {
-  dashboard: [], transactions: ["reviews", "routing-reviews", "version-reviews"], "master-data": ["boms", "sites", "resources", "routings", "versions"], reporting: ["requirements", "routing-times", "version-requirements", "forecast-preview", "demand-plans"],
+  dashboard: [], transactions: ["orders", "reviews", "routing-reviews", "version-reviews"], "master-data": ["boms", "sites", "resources", "routings", "versions"], reporting: ["requirements", "routing-times", "version-requirements", "forecast-preview", "demand-plans"],
   control: ["history", "routing-history", "resource-history", "version-history"], settings: ["rules", "access"],
 };
 
@@ -46,6 +48,7 @@ export default function ProductionEngineering({ view = "master-data" }: { view?:
       ? <ProductionResources key={workspaceKey} tenant={tenant.data} />
       : view === "master-data" && tab === "routings" ? <ProductionRoutings key={workspaceKey} tenant={tenant.data} />
       : view === "master-data" && tab === "versions" ? <ProductionVersions key={workspaceKey} tenant={tenant.data} />
+      : view === "transactions" && tab === "orders" ? <ProductionOrders key={workspaceKey} tenant={tenant.data} />
       : view === "transactions" && tab === "version-reviews" ? <ProductionVersions key={workspaceKey} tenant={tenant.data} mode="review" />
       : view === "reporting" && tab === "version-requirements" ? <ProductionVersions key={workspaceKey} tenant={tenant.data} mode="report" />
       : view === "reporting" && tab === "forecast-preview" ? <ProductionForecastPreview key={workspaceKey} tenant={tenant.data} />
@@ -168,7 +171,7 @@ function Workspace({ tenant, view, tab }: { tenant: string; view: ProductionView
     </section>
   );
   if (view === "master-data" && tab === "sites") return <div className="space-y-4">{feedback}{sitesPanel}</div>;
-  if (view === "settings") return <div className="space-y-4">{feedback}{tab === "rules" ? <><Card>
+  if (view === "settings") return <div className="space-y-4">{feedback}{tab === "rules" ? <><ProductionSettingsCard tenant={tenant} /><Card>
     <CardHeader><CardTitle>{t("rulesTitle")}</CardTitle></CardHeader><CardContent className="space-y-3 text-sm">
       <p>{t("inheritedHint")}</p><p>{t("quantityHint")}</p><p>{t("independentReviewHint")}</p><p>{t("replacementPolicy")}</p>
       <p>{t("validityHint")}</p>
@@ -180,6 +183,8 @@ function Workspace({ tenant, view, tab }: { tenant: string; view: ProductionView
       <dl className="grid gap-3 sm:grid-cols-2">{([
         ["read", true], ["prepare", c.can_manage], ["approve", c.can_approve], ["sites", c.can_manage_sites],
         ["resources", access.data?.permissions.includes("production.resources_manage") ?? false],
+        ["publish", access.data?.permissions.includes("production.plan_publish") ?? false],
+        ["settings", access.data?.permissions.includes("production.settings") ?? false],
       ] as const).map(([permission, allowed]) => <div className="min-w-0" key={permission}><dt className="text-sm text-muted-foreground">{t(`permission.${permission}`)}</dt><dd>{t(allowed ? "allowed" : "notAllowed")}</dd></div>)}</dl>
       <p className="text-sm text-muted-foreground">{t("accessGuidance")}</p>
       {canAccessPage("/settings?tab=roles", access.data) && <Button asChild variant="outline"><Link to="/settings?tab=roles">{t("manageRoles")}</Link></Button>}

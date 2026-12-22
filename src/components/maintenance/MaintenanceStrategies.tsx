@@ -10,6 +10,7 @@ import { FormDialog, TextField } from "@/components/maintenance/MaintenanceForms
 import { CYCLE_UNIT_LABEL, parseAmount, type CycleUnit, type MaintenanceStrategy } from "@/lib/maintenance";
 import { formatNumber } from "@/lib/locale-format";
 
+import { tr } from "@/i18n";
 /**
  * Stratégies de maintenance (V267) : une unité (jour, semaine, mois ou compteur) et des packages (A tous les 3 mois,
  * B tous les 12…). Un plan qui cite la stratégie reçoit ses packages comme cycles ; code et unité ne changent plus.
@@ -20,22 +21,22 @@ export function StrategiesCard({ strategies, canEdit, busy, onSave }: {
   const [editing, setEditing] = useState<MaintenanceStrategy | "new" | null>(null);
   return <Card>
     <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
-      <CardTitle>Stratégies</CardTitle>
-      <Button variant="outline" disabled={!canEdit} onClick={() => setEditing("new")}>Nouvelle stratégie</Button>
+      <CardTitle>{tr("maintenance:strategies.strategies")}</CardTitle>
+      <Button variant="outline" disabled={!canEdit} onClick={() => setEditing("new")}>{tr("maintenance:strategies.nouvelle_strategie")}</Button>
     </CardHeader>
     <CardContent className="overflow-x-auto">
-      <Table aria-label="Stratégies">
-        <TableHeader><TableRow><TableHead>Code</TableHead><TableHead>Nom</TableHead><TableHead>Packages</TableHead>
-          <TableHead>État</TableHead><TableHead className="text-right">Actions</TableHead></TableRow></TableHeader>
+      <Table aria-label={tr("maintenance:strategies.strategies")}>
+        <TableHeader><TableRow><TableHead>{tr("maintenance:strategies.code_2")}</TableHead><TableHead>{tr("maintenance:strategies.nom_2")}</TableHead><TableHead>{tr("maintenance:strategies.packages")}</TableHead>
+          <TableHead>{tr("maintenance:strategies.etat")}</TableHead><TableHead className="text-right">{tr("maintenance:strategies.actions")}</TableHead></TableRow></TableHeader>
         <TableBody>
           {strategies.map((s) => <TableRow key={s.id}>
             <TableCell className="font-mono text-xs">{s.code}</TableCell><TableCell>{s.name}</TableCell>
             <TableCell className="text-xs">{s.packages.map((p) => `${p.code} ${p.label} : ${formatNumber(Number(p.interval_value))} ${CYCLE_UNIT_LABEL[s.unit]}`).join(" ; ") || "—"}</TableCell>
-            <TableCell><Badge variant="outline">{s.active ? "Active" : "Inactive"}</Badge></TableCell>
-            <TableCell className="text-right"><Button size="sm" variant="outline" disabled={!canEdit} onClick={() => setEditing(s)}>Modifier</Button></TableCell>
+            <TableCell><Badge variant="outline">{s.active ? tr("maintenance:strategies.active") : tr("maintenance:strategies.inactive")}</Badge></TableCell>
+            <TableCell className="text-right"><Button size="sm" variant="outline" disabled={!canEdit} onClick={() => setEditing(s)}>{tr("maintenance:strategies.modifier")}</Button></TableCell>
           </TableRow>)}
           {strategies.length === 0 && <TableRow><TableCell colSpan={5} className="text-center text-muted-foreground">
-            Aucune stratégie : un plan peut aussi porter un cycle unique.</TableCell></TableRow>}
+            {tr("maintenance:strategies.aucune_strategie_un_plan_peut_aussi_porter_un")}</TableCell></TableRow>}
         </TableBody>
       </Table>
     </CardContent>
@@ -55,24 +56,24 @@ function StrategyDialog({ item, busy, onClose, onSubmit }: {
     ?? [{ code: "", label: "", interval: "" }]);
   const set = (i: number, patch: Partial<(typeof rows)[number]>) => setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   const valid = code.trim() && name.trim() && rows.length > 0 && rows.every((r) => r.code.trim() && r.label.trim() && (parseAmount(r.interval) ?? 0) > 0);
-  return <FormDialog title={item ? `Stratégie ${item.code}` : "Nouvelle stratégie"} busy={busy} canSubmit={Boolean(valid)} onClose={onClose}
+  return <FormDialog title={item ? tr("maintenance:tpl.strategy_code", { code: item.code }) : tr("maintenance:strategies.nouvelle_strategie")} busy={busy} canSubmit={Boolean(valid)} onClose={onClose}
     onSubmit={() => onSubmit({
       ...(item ? { id: item.id, expected_version: item.version } : { code, unit }), name, active,
       packages: rows.map((r) => ({ code: r.code.trim(), label: r.label.trim(), interval_value: parseAmount(r.interval) })),
     })}>
-    <TextField id="eam-strategy-code" label="Code *" value={code} onChange={setCode} disabled={Boolean(item)} />
-    <TextField id="eam-strategy-name" label="Nom *" value={name} onChange={setName} />
-    <FieldSelect id="eam-strategy-unit" label="Unité" value={unit} onChange={(v) => setUnit(v as CycleUnit)} disabled={Boolean(item)}
+    <TextField id="eam-strategy-code" label={tr("maintenance:strategies.code")} value={code} onChange={setCode} disabled={Boolean(item)} />
+    <TextField id="eam-strategy-name" label={tr("maintenance:strategies.nom")} value={name} onChange={setName} />
+    <FieldSelect id="eam-strategy-unit" label={tr("maintenance:strategies.unite")} value={unit} onChange={(v) => setUnit(v as CycleUnit)} disabled={Boolean(item)}
       options={(["day", "week", "month", "counter"] as const).map((u) => ({ value: u, label: CYCLE_UNIT_LABEL[u] }))} />
     <div className="flex items-center gap-2"><Switch id="eam-strategy-active" checked={active} onCheckedChange={setActive} />
-      <Label htmlFor="eam-strategy-active">Active</Label></div>
-    <h3 className="text-sm font-semibold">Packages</h3>
+      <Label htmlFor="eam-strategy-active">{tr("maintenance:strategies.active")}</Label></div>
+    <h3 className="text-sm font-semibold">{tr("maintenance:strategies.packages")}</h3>
     {rows.map((r, i) => <div key={i} className="grid gap-2 sm:grid-cols-[6rem_1fr_7rem_auto] sm:items-end">
-      <TextField id={`eam-pkg-code-${i}`} label={`Package ${i + 1} *`} value={r.code} onChange={(v) => set(i, { code: v })} />
-      <TextField id={`eam-pkg-label-${i}`} label="Libellé" value={r.label} onChange={(v) => set(i, { label: v })} />
-      <TextField id={`eam-pkg-interval-${i}`} label="Intervalle" value={r.interval} onChange={(v) => set(i, { interval: v })} />
-      <Button size="sm" variant="ghost" disabled={rows.length === 1} onClick={() => setRows(rows.filter((_, j) => j !== i))}>Retirer</Button>
+      <TextField id={`eam-pkg-code-${i}`} label={tr("maintenance:tpl.package_n", { n: i + 1 })} value={r.code} onChange={(v) => set(i, { code: v })} />
+      <TextField id={`eam-pkg-label-${i}`} label={tr("maintenance:strategies.libelle")} value={r.label} onChange={(v) => set(i, { label: v })} />
+      <TextField id={`eam-pkg-interval-${i}`} label={tr("maintenance:strategies.intervalle")} value={r.interval} onChange={(v) => set(i, { interval: v })} />
+      <Button size="sm" variant="ghost" disabled={rows.length === 1} onClick={() => setRows(rows.filter((_, j) => j !== i))}>{tr("maintenance:strategies.retirer")}</Button>
     </div>)}
-    <Button size="sm" variant="outline" onClick={() => setRows([...rows, { code: "", label: "", interval: "" }])}>Ajouter un package</Button>
+    <Button size="sm" variant="outline" onClick={() => setRows([...rows, { code: "", label: "", interval: "" }])}>{tr("maintenance:strategies.ajouter_un_package")}</Button>
   </FormDialog>;
 }

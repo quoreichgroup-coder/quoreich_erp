@@ -20,24 +20,14 @@ export interface GlReconciliation { area: string; label: string; subledger: numb
 export interface GlControlSettings {
   large_entry_threshold: number | null; duplicate_window_days: number; backdating_days: number | null;
   subledger_tolerance: number; disabled_checks: string[];
+  /** V361 : approbation des écritures manuelles par une autre personne ; seuil vide = toute écriture manuelle. */
+  manual_approval: boolean; manual_approval_threshold: number | null;
+  /** V364 : anomalie critique bloquante et exceptions à justifier à la clôture du grand livre. */
+  close_checklist_blocking: boolean;
 }
 
-export const CHECK_LABELS: Record<string, string> = {
-  UNBALANCED: "Écriture déséquilibrée",
-  EMPTY_POSTED: "Écriture sans ligne",
-  LARGE_ENTRY: "Montant au-delà du seuil",
-  DUPLICATE: "Doublon probable",
-  SOD: "Saisie et comptabilisation par la même personne",
-  BACKDATED: "Comptabilisation tardive",
-  INACTIVE_ACCOUNT: "Compte devenu inactif",
-};
-/** Contrôles désactivables (anomalies, intégrité, concordances). */
-export const DISABLEABLE_CHECKS: [string, string][] = [
-  ...Object.entries(CHECK_LABELS).filter(([c]) => !["UNBALANCED", "EMPTY_POSTED"].includes(c)),
-  ["PIECE_SEQUENCE", "Continuité de la numérotation"], ["AUDIT_TRAIL", "Trace d'audit des écritures"], ["CHART", "Conformité du plan comptable"],
-  ["RECON_AR", "Concordance clients"], ["RECON_ADVANCES", "Concordance acomptes clients"], ["RECON_AP", "Concordance fournisseurs"],
-  ["RECON_TRE", "Concordance trésorerie"], ["RECON_STK", "Concordance stock"],
-];
+/** Contrôles désactivables (anomalies, intégrité, concordances) ; libellés : checkLabel. */
+export const DISABLEABLE_CHECKS = ["LARGE_ENTRY", "DUPLICATE", "SOD", "BACKDATED", "INACTIVE_ACCOUNT", "UNBALANCED", "PIECE_SEQUENCE", "AUDIT_TRAIL", "CHART", "RECON_AR", "RECON_ADVANCES", "RECON_AP", "RECON_TRE", "RECON_STK"] as const;
 
 export function useGlFindings(from: string, to: string) {
   const { data: tenantId } = useTenantId();
@@ -83,6 +73,26 @@ export function useGlReconciliation(asOf: string) {
   });
 }
 
+/** Écritures et mouvements qui expliquent un écart de trésorerie (V421). « opening » : solde d'ouverture non repris. */
+export interface TreasuryGap {
+  bank_account_id: string; account_name: string; gl_code: string; kind: "ledger_only" | "treasury_only" | "amount" | "opening";
+  entry_date: string | null; piece_number: string | null; description: string | null; source: string | null; ledger_amount: number; treasury_amount: number;
+}
+export function useTreasuryGaps(asOf: string, enabled: boolean) {
+  const { data: tenantId } = useTenantId();
+  return useQuery({
+    queryKey: ["treasury-gaps", tenantId, asOf],
+    enabled: Boolean(tenantId && asOf && enabled),
+    retry: false,
+    queryFn: async (): Promise<TreasuryGap[]> => {
+      const { data, error } = isApiEnabled() ? { data: await apiGet<any[]>(`/api/v1/gl/controls/reconciliation/treasury-gaps?asOf=${asOf}`), error: null }
+        : await db.rpc("treasury_reconciliation_gaps", { _as_of: asOf });
+      if (error) throw error;
+      return (data ?? []).map((r: any) => ({ ...r, ledger_amount: Number(r.ledger_amount), treasury_amount: Number(r.treasury_amount) }));
+    },
+  });
+}
+
 export function useGlControlSettings() {
   const { data: tenantId } = useTenantId();
   return useQuery({
@@ -98,6 +108,9 @@ export function useGlControlSettings() {
         backdating_days: data?.backdating_days ?? null,
         subledger_tolerance: Number(data?.subledger_tolerance ?? 0),
         disabled_checks: data?.disabled_checks ?? [],
+        manual_approval: Boolean(data?.manual_approval),
+        manual_approval_threshold: data?.manual_approval_threshold == null ? null : Number(data.manual_approval_threshold),
+        close_checklist_blocking: data?.close_checklist_blocking ?? true,
       };
     },
   });
@@ -105,9 +118,9 @@ export function useGlControlSettings() {
 
 function useInvalidateControls() {
   const qc = useQueryClient();
-  return () => {
-    for (const k of ["gl-findings", "gl-integrity", "gl-reconciliation", "gl-control-settings"]) qc.invalidateQueries({ queryKey: [k] });
-  };
+  // Rend la promesse : la mutation (et la fenêtre qui se ferme à son succès) attend la liste à jour. Sans cela, sur une
+  // connexion lente, un clic tombait sur une anomalie déjà examinée et l'enregistrement était refusé (doublon).
+  return () => Promise.all(["gl-findings", "gl-integrity", "gl-reconciliation", "gl-control-settings"].map((k) => qc.invalidateQueries({ queryKey: [k] })));
 }
 
 export function useSaveGlControlSettings() {
@@ -134,7 +147,7 @@ export function useReviewFinding() {
         : await db.from("gl_control_reviews").insert({ tenant_id, check_code: check, entry_id: entryId, comment });
       if (error) throw new Error(/row-level security/i.test(error.message) ? "Droit « accounting.controls » requis pour examiner une anomalie." : error.message);
     },
-    onSuccess: () => { invalidate(); toast.success("Examen enregistré"); },
+    onSuccess: async () => { await invalidate(); toast.success("Examen enregistré"); },
     onError: (e: Error) => toast.error(e.message),
   });
 }

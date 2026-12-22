@@ -114,6 +114,8 @@ export const NAV_SECTIONS: NavSection[] = [
     id: "production", label: "Production",
     modules: [
       { title: "Production", icon: "Blocks", basePath: "/production", moduleKey: "Production", items: standard("/production") },
+      { title: "Downtime", icon: "Clock3", basePath: "/downtime", moduleKey: "Downtime",
+        items: standard("/downtime", [{ title: "Quarts", url: "/downtime/shifts" }, { title: "Import CSV", url: "/downtime/import" }]) },
     ],
   },
   {
@@ -158,6 +160,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { title: "Rôles et autorisations", url: "/settings?tab=roles", icon: "UserCog" },
       { title: "Gestion des modules", url: "/admin/modules", icon: "Blocks" },
       { title: "Import de données", url: "/admin/import", icon: "Upload" },
+      { title: "Sauvegardes", url: "/admin/backups", icon: "DatabaseBackup" },
       { title: "Documentation", url: "/docs", icon: "HelpCircle" },
     ],
   },

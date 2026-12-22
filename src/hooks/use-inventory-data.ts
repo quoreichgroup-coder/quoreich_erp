@@ -18,6 +18,12 @@ export type InventoryItemDecimal = typeof catalogueDecimals[number];
 export type InventoryCatalogueItem = DatabaseInventoryItem & {
   category_id?: string | null; unit_id?: string | null; series_id?: string | null; external_id?: string | null;
   account_set_id?: string | null; sales_price_currency?: string | null; procurement_mode?: string; usage_tags?: string[];
+  /** V343 : suivi (none / batch / serial) et durée de vie en jours. */
+  tracking_mode?: "none" | "batch" | "serial"; shelf_life_days?: number | null;
+  /** V344 : créer l'équipement à la réception dans un parc. */
+  serial_equipment_on_receipt?: boolean;
+  /** V346 : réceptions d'achat en contrôle qualité. */
+  receive_into_quality?: boolean;
 } & Partial<Record<`${InventoryItemDecimal}_exact`, string | null>>;
 
 const catalogueSelect = ["*", ...catalogueDecimals.map((column) => `${column}_exact:${column}::text`)].join(", ");
@@ -89,7 +95,11 @@ export function useUpdateItem() {
 /* ============================================================
  * Warehouses
  * ============================================================ */
-export type InventoryWarehouse = { id: string; code: string; name: string; is_default: boolean; status: string; address: string | null; kind: string; purpose: "stock" | "equipment_custody"; country: string | null };
+export type InventoryWarehouse = { id: string; code: string; name: string; is_default: boolean; status: string; address: string | null; kind: string; purpose: "stock" | "equipment_custody"; country: string | null;
+  /** V342 : dépôt géré par emplacement et sa zone de réception. */
+  bin_managed?: boolean; receiving_bin_id?: string | null;
+  /** V372 (ST-31) : site du dépôt ; vide = société sans sites. */
+  site_id?: string | null };
 type WarehouseWrite = Partial<Omit<InventoryWarehouse, "id">>;
 export function useWarehouses() {
   return useInventoryRows<InventoryWarehouse>({
@@ -148,6 +158,8 @@ export function useItemLocations(itemId?: string) {
  * Stock movements (live + audit view)
  * ============================================================ */
 export type InventoryMovement = Tables<"stock_movements"> & {
+  /** V340 : numéro de la pièce de stock (bon de transfert, ajustement), attribué par la base. */
+  document_number?: string | null;
   reason?: string | null;
   quantity_exact?: string | null; unit_cost_exact?: string | null; total_value_exact?: string | null;
   item?: Pick<InventoryCatalogueItem, "name" | "code" | "unit"> | null;
@@ -193,11 +205,17 @@ const STOCK_KEYS = [...INVENTORY_QUERY_KEYS, "journal-entries", "gl-batches"];
 export function useCreateStockAdjustment() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (input: { item_id: string; warehouse_id: string | null; quantity: number; unit_cost: number; date: string; reason: string }) => {
-      const { error } = await invRpc("create_stock_adjustment", {
-        _item_id: input.item_id, _warehouse_id: input.warehouse_id, _quantity: input.quantity, _unit_cost: input.unit_cost,
-        _movement_date: input.date, _reason: input.reason,
-      });
+    mutationFn: async (input: { item_id: string; warehouse_id: string | null; quantity: number; unit_cost: number; date: string; reason: string; unit_id?: string }) => {
+      // Saisie dans une unité alternative (V348) : la base convertit et fige l'unité saisie sur le mouvement.
+      const { error } = input.unit_id
+        ? await invRpc("create_stock_adjustment_in_unit", {
+          _item_id: input.item_id, _warehouse_id: input.warehouse_id, _quantity: input.quantity, _unit_id: input.unit_id,
+          _unit_cost: input.unit_cost, _movement_date: input.date, _reason: input.reason,
+        })
+        : await invRpc("create_stock_adjustment", {
+          _item_id: input.item_id, _warehouse_id: input.warehouse_id, _quantity: input.quantity, _unit_cost: input.unit_cost,
+          _movement_date: input.date, _reason: input.reason,
+        });
       if (error) throw error;
     },
     onSuccess: () => {
@@ -211,10 +229,14 @@ export function useCreateStockAdjustment() {
 export function useTransferStock() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (input: { item_id: string; from_wh: string; to_wh: string; qty: number; notes?: string }) => {
-      const { error } = await invRpc("transfer_stock", {
-        _item_id: input.item_id, _from_wh: input.from_wh, _to_wh: input.to_wh, _qty: input.qty, _notes: input.notes ?? null,
-      } as never);
+    mutationFn: async (input: { item_id: string; from_wh: string; to_wh: string; qty: number; notes?: string; unit_id?: string }) => {
+      const { error } = input.unit_id
+        ? await invRpc("transfer_stock_in_unit", {
+          _item_id: input.item_id, _from_wh: input.from_wh, _to_wh: input.to_wh, _qty: input.qty, _unit_id: input.unit_id, _notes: input.notes ?? null,
+        })
+        : await invRpc("transfer_stock", {
+          _item_id: input.item_id, _from_wh: input.from_wh, _to_wh: input.to_wh, _qty: input.qty, _notes: input.notes ?? null,
+        } as never);
       if (error) throw error;
     },
     onSuccess: () => {

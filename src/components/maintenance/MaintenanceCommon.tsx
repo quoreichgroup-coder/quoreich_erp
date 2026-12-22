@@ -9,6 +9,7 @@ import { useMaintenanceSetup } from "@/hooks/use-maintenance";
 import type { MaintenanceSetup } from "@/lib/maintenance";
 import { formatDate as formatLocaleDate, formatDateTime, formatNumber } from "@/lib/locale-format";
 
+import { tr } from "@/i18n";
 /** Cadre commun des pages Maintenance : fil d'Ariane, bandeau « en développement », société et paramétrage chargés. */
 export function MaintenancePage({ title, description, children, actions }: {
   title: string; description: string; actions?: ReactNode;
@@ -17,13 +18,13 @@ export function MaintenancePage({ title, description, children, actions }: {
   const tenant = useTenantId();
   const setup = useMaintenanceSetup(tenant.data);
   return <PageShell>
-    <Breadcrumb items={[{ label: "Stocks" }, { label: "Maintenance", href: "/maintenance" }, { label: title }]} />
+    <Breadcrumb items={[{ label: tr("maintenance:messages.stocks") }, { label: tr("maintenance:messages.maintenance"), href: "/maintenance" }, { label: title }]} />
     <GuidanceBanner title={title} description={description} />
     <PageHeader title={title} actions={<div className="flex items-center gap-2">
-      <Badge variant="outline">En développement</Badge>{actions}
+      <Badge variant="outline">{tr("maintenance:common.en_developpement")}</Badge>{actions}
     </div>} />
     {tenant.isPending || setup.isPending
-      ? <p className="text-sm text-muted-foreground">Chargement…</p>
+      ? <p className="text-sm text-muted-foreground">{tr("maintenance:common.chargement")}</p>
       : setup.error
         ? <p role="alert" className="text-sm text-destructive">{setup.error.message}</p>
         : setup.data && tenant.data ? children({ tenantId: tenant.data, setup: setup.data }) : null}
@@ -45,7 +46,16 @@ export function FieldSelect({ id, label, value, onChange, options, placeholder, 
 }
 
 export const formatHours = (n: number) => `${formatNumber(Number(n), { maximumFractionDigits: 2 })} h`;
+export const formatQuantity = (n: number) => formatNumber(Number(n), { maximumFractionDigits: 3 });
 export const formatMoney = (n: number) =>
   formatNumber(Number(n), { maximumFractionDigits: 0 });
 export const formatDate = (iso: string | null | undefined) => (iso ? formatLocaleDate(iso) : "—");
 export const formatMoment = (iso: string) => formatDateTime(iso);
+
+/** Avertit quand la base a borné une liste (V403) : les chiffres de l'écran ne portent alors que sur les lignes reçues. */
+export function ListTruncated({ lists }: { lists: ({ rows: unknown[]; total: number } | undefined)[] }) {
+  const cut = lists.find((l) => l && l.total > l.rows.length);
+  if (!cut) return null;
+  return <p className="text-xs text-muted-foreground" data-testid="eam-list-truncated">
+    {tr("maintenance:tpl.list_truncated", { shown: cut.rows.length, total: cut.total })}</p>;
+}

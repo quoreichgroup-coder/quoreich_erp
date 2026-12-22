@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useTenantId } from "@/hooks/use-tenant";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
+import { employeeSavePayload } from "@/lib/hr-employee-payload";
 import type { HrPerms, HrRole } from "@/lib/hr-roles";
 import { ALL_HR_ROLES } from "@/lib/hr-roles";
 import { useTenantRoleMembers } from "@/hooks/use-role-members";
@@ -12,6 +13,7 @@ import { sumPostedPayrollGrossForFiscalYear } from "@/lib/payroll-summary";
 import { apiGet, apiPost, apiPut, isApiEnabled } from "@/api/client";
 import type { PayrollComponentHistoryRow } from "@/lib/payroll-component-history";
 
+import { tr } from "@/i18n";
 export type Employee = {
   id: string;
   tenant_id: string;
@@ -121,7 +123,7 @@ export function useSetEmployeeAnalytics() {
       if (error) throw error;
       return null;
     },
-    onSuccess: async () => { await qc.invalidateQueries({ queryKey: ["hr-employee-analytics"] }); toast.success("Ventilation analytique enregistrée."); },
+    onSuccess: async () => { await qc.invalidateQueries({ queryKey: ["hr-employee-analytics"] }); toast.success(tr("hr:use_hr_data.ventilation_analytique_enregistree")); },
     onError: (error: Error) => toast.error(error.message),
   });
 }
@@ -139,7 +141,7 @@ export function useSaveHrEmployeeNumberSettings() {
       if (error) throw error;
       return (Array.isArray(data) ? data[0] : data) as HrEmployeeNumberSettings;
     },
-    onSuccess: async () => { await qc.invalidateQueries({ queryKey: ["hr-employee-number-settings", tenantId] }); toast.success("Numérotation enregistrée."); },
+    onSuccess: async () => { await qc.invalidateQueries({ queryKey: ["hr-employee-number-settings", tenantId] }); toast.success(tr("hr:use_hr_data.numerotation_enregistree")); },
     onError: (error: Error) => toast.error(error.message),
   });
 }
@@ -155,7 +157,7 @@ export function useImportHrEmployees() {
     },
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: ["hr-employees"] }); await qc.invalidateQueries({ queryKey: ["hr-import-runs"] });
-      toast.success("Import des salariés terminé.");
+      toast.success(tr("hr:use_hr_data.import_des_salaries_termine"));
     },
     onError: (error: Error) => toast.error(error.message),
   });
@@ -215,7 +217,7 @@ export function useImportHrEmployeeUpdates() {
     onSuccess: async (result) => {
       await qc.invalidateQueries({ queryKey: ["hr-employees", tenantId] });
       await qc.invalidateQueries({ queryKey: ["hr-import-runs", tenantId] });
-      toast.success(`${result.updated_count} fiche(s) salarié mise(s) à jour.`);
+      toast.success(tr("hr:use_hr_data.updated_count_fiche_s_salarie_mise", { updated_count: result.updated_count }));
     },
     onError: (error: Error) => toast.error(error.message),
   });
@@ -250,7 +252,7 @@ export function useCreateEmployeeMovementsBulk() {
       if (error) throw error;
       return data as { created_count: number };
     },
-    onSuccess: async () => { await qc.invalidateQueries({ queryKey: ["hr-employees"] }); await qc.invalidateQueries({ queryKey: ["hr-employee-movements"] }); toast.success("Mouvements groupés soumis à approbation."); },
+    onSuccess: async () => { await qc.invalidateQueries({ queryKey: ["hr-employees"] }); await qc.invalidateQueries({ queryKey: ["hr-employee-movements"] }); toast.success(tr("hr:use_hr_data.mouvements_groupes_soumis_a_approbation")); },
     onError: (error: Error) => toast.error(error.message),
   });
 }
@@ -379,7 +381,7 @@ export function useSaveHrPayrollBase() {
     },
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: ["hr-payroll-bases", tenantId] });
-      toast.success("Base de calcul enregistrée.");
+      toast.success(tr("hr:use_hr_data.base_de_calcul_enregistree"));
     },
     onError: (error: Error) => toast.error(error.message),
   });
@@ -426,7 +428,7 @@ export function useSaveHrPayrollComponent() {
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: ["hr-payroll-components", tenantId] });
       await qc.invalidateQueries({ queryKey: ["hr-payroll-component-history", tenantId] });
-      toast.success("Rubrique de paie enregistrée.");
+      toast.success(tr("hr:use_hr_data.rubrique_de_paie_enregistree"));
     },
     onError: (error: Error) => toast.error(error.message),
   });
@@ -489,7 +491,7 @@ export function useSaveHrEmployeePayrollComponent() {
     onSuccess: async (_result, args) => {
       await qc.invalidateQueries({ queryKey: ["hr-employee-payroll-components", tenantId, undefined, args.employeeId] });
       await qc.invalidateQueries({ queryKey: ["hr-employee-payroll-components", tenantId] });
-      toast.success("Affectation de rubrique enregistrée.");
+      toast.success(tr("hr:use_hr_data.affectation_de_rubrique_enregistree"));
     },
     onError: (error: Error) => toast.error(error.message),
   });
@@ -629,31 +631,22 @@ export function useUpsertEmployee() {
   const canManageBankDetails = moduleCan(access, "hr")("manage_bank_details");
   return useMutation({
     mutationFn: async (input: Partial<Employee> & { matricule: string; first_name: string; last_name: string; base_salary: number }) => {
-      const submitted: Record<string, unknown> = { ...input };
-      if (!canManageCompensation) delete submitted.base_salary;
-      if (!canManageBankDetails) { delete submitted.bank_account; delete submitted.payment_method; }
+      const submitted = employeeSavePayload(input, { canManageCompensation, canManageBankDetails });
       if (isApiEnabled()) {
         const payload: Record<string, unknown> = { ...submitted };
         const id = typeof payload.id === "string" ? payload.id : null;
         delete payload.id;
-        delete payload.tenant_id;
-        delete payload.created_at;
-        delete payload.updated_at;
         return id
           ? apiPut(`/api/v1/hr/employees/${encodeURIComponent(id)}`, payload)
           : apiPost<{ id: string }>("/api/v1/hr/employees", payload);
       }
-      const payload: Record<string, unknown> = { ...submitted };
-      delete payload.tenant_id;
-      delete payload.created_at;
-      delete payload.updated_at;
-      const { data, error } = await supabase.rpc("save_hr_employee" as never, { _payload: payload } as never);
+      const { data, error } = await supabase.rpc("save_hr_employee" as never, { _payload: submitted } as never);
       if (error) throw error;
       return data;
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["hr-employees"] });
-      toast.success("Employé enregistré");
+      toast.success(tr("hr:use_hr_data.employe_enregistre"));
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -717,13 +710,13 @@ export function useCreateHrReferences() {
           created++;
         }
       } catch (e) {
-        throw new Error(`${created} référence(s) créée(s), puis refus : ${e instanceof Error ? e.message : String(e)}`);
+        throw new Error(tr("hr:use_hr_data.created_reference_s_creee_s_puis", { created: created, v: e instanceof Error ? e.message : String(e) }));
       } finally {
         if (created > 0) await qc.invalidateQueries({ queryKey: ["hr-movement-references"] });
       }
       return created;
     },
-    onSuccess: (created) => toast.success(`${created} référence(s) RH créée(s)`),
+    onSuccess: (created) => toast.success(tr("hr:use_hr_data.created_reference_s_rh_creee_s", { created: created })),
     onError: (e: Error) => toast.error(e.message),
   });
 }
@@ -734,7 +727,7 @@ export function useSaveHrMovementReference() {
     mutationFn: (input: HrReferenceInput) => saveHrReference(input),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["hr-movement-references"] });
-      toast.success("Référentiel RH enregistré");
+      toast.success(tr("hr:use_hr_data.referentiel_rh_enregistre"));
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -763,7 +756,7 @@ export function useCreateEmployeeMovement() {
     },
     onSuccess: (_data, input) => {
       invalidateEmployeeMovementQueries(qc, input.employeeId);
-      toast.success("Mouvement RH soumis pour approbation");
+      toast.success(tr("hr:use_hr_data.mouvement_rh_soumis_pour_approbation"));
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -785,7 +778,7 @@ export function useDecideEmployeeMovement() {
     },
     onSuccess: (_data, input) => {
       invalidateEmployeeMovementQueries(qc, input.employeeId);
-      toast.success(input.decision === "approve" ? "Mouvement RH approuvé" : "Mouvement RH rejeté");
+      toast.success(input.decision === "approve" ? tr("hr:use_hr_data.mouvement_rh_approuve") : tr("hr:use_hr_data.mouvement_rh_rejete"));
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -976,7 +969,7 @@ export function useCreatePayrollRunVariable() {
     onSuccess: async (_result, input) => {
       await qc.invalidateQueries({ queryKey: ["hr-payroll-variables", tenantId, undefined, input.runId] });
       await qc.invalidateQueries({ queryKey: ["hr-payroll-variables", tenantId] });
-      toast.success("Variable soumise pour approbation.");
+      toast.success(tr("hr:use_hr_data.variable_soumise_pour_approbation"));
     },
     onError: (error: Error) => toast.error(error.message),
   });
@@ -997,7 +990,7 @@ export function useDecidePayrollRunVariable() {
     },
     onSuccess: async (_result, input) => {
       await qc.invalidateQueries({ queryKey: ["hr-payroll-variables", tenantId] });
-      toast.success(input.decision === "approve" ? "Variable approuvée." : "Variable rejetée.");
+      toast.success(input.decision === "approve" ? tr("hr:use_hr_data.variable_approuvee") : tr("hr:use_hr_data.variable_rejetee"));
     },
     onError: (error: Error) => toast.error(error.message),
   });
@@ -1106,19 +1099,17 @@ export function useCreatePayrollRun() {
     mutationFn: async (input: { period: string; pay_date: string }) => {
       const invalid = validatePayrollRunInput(input.period, input.pay_date);
       if (invalid) throw new Error(invalid);
-      if (!tenantId) throw new Error("Aucune société active.");
+      if (!tenantId) throw new Error(tr("hr:use_hr_data.aucune_societe_active"));
       if (isApiEnabled()) return apiPost<{ id: string }>("/api/v1/hr/payroll/runs", input);
-      const { data, error } = await supabase
-        .from("payroll_runs" as never)
-        .insert({ tenant_id: tenantId!, period: input.period, pay_date: input.pay_date, status: "draft" } as never)
-        .select("id")
-        .single();
+      // Fonction contrôlée (droit hr.create_payroll_run) : une insertion directe suivie d'une relecture était refusée
+      // à la saisie de paie, qui ne lit pas les montants (politique de confidentialité V210).
+      const { data, error } = await (supabase as any).rpc("create_payroll_run", { _period: input.period, _pay_date: input.pay_date });
       if (error) throw error;
-      return data as { id: string };
+      return { id: String(data) };
     },
     onSuccess: () => {
       invalidatePayroll(qc);
-      toast.success("Cycle de paie créé");
+      toast.success(tr("hr:use_hr_data.cycle_de_paie_cree"));
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -1135,7 +1126,7 @@ export function useGeneratePayrollLines() {
     },
     onSuccess: (count) => {
       invalidatePayroll(qc);
-      toast.success(`${count ?? 0} ligne(s) de paie générée(s)`);
+      toast.success(tr("hr:use_hr_data.v_ligne_s_de_paie_generee", { v: count ?? 0 }));
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -1151,7 +1142,7 @@ export function useApprovePayrollRun() {
     },
     onSuccess: () => {
       invalidatePayroll(qc);
-      toast.success("Cycle approuvé");
+      toast.success(tr("hr:use_hr_data.cycle_approuve"));
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -1170,7 +1161,7 @@ export function usePrecheckPayrollRun() {
     },
     onSuccess: (result, runId) => {
       qc.invalidateQueries({ queryKey: ["payroll-prechecks", runId] });
-      if (!result.passed) throw new Error(`Précontrôle bloquant : ${result.findings.join(" ")}`);
+      if (!result.passed) throw new Error(tr("hr:use_hr_data.precontrole_bloquant_v", { v: result.findings.join(" ") }));
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -1188,7 +1179,7 @@ export function usePostPayrollRun() {
     onSuccess: () => {
       invalidatePayroll(qc);
       qc.invalidateQueries({ queryKey: ["journal-entries"] });
-      toast.success("Cycle comptabilisé — écriture SYSCOHADA générée");
+      toast.success(tr("hr:use_hr_data.cycle_comptabilise_ecriture_syscohada_ge"));
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -1211,7 +1202,7 @@ export function useReversePayrollRun() {
     onSuccess: () => {
       invalidatePayroll(qc);
       qc.invalidateQueries({ queryKey: ["journal-entries"] });
-      toast.success("Cycle contrepassé : l'écriture de paie est annulée par une écriture inverse.");
+      toast.success(tr("hr:use_hr_data.cycle_contrepasse_l_ecriture_de_paie"));
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -1233,7 +1224,7 @@ export function useCreatePayrollRegularization() {
     },
     onSuccess: () => {
       invalidatePayroll(qc);
-      toast.success("Régularisation créée : générez ses lignes pour calculer la différence.");
+      toast.success(tr("hr:use_hr_data.regularisation_creee_generez_ses_lignes_"));
     },
     onError: (e: Error) => toast.error(e.message),
   });

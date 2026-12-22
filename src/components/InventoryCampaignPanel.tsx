@@ -11,6 +11,7 @@ import { CAMPAIGN_SCOPE_LABEL, parseInventoryCount, previewCampaignScope, saveIn
   type CampaignCountEntry, type CampaignItemScope, type InventoryCampaignItem } from "@/lib/inventory-campaign";
 import { InventoryCampaignRecount } from "@/components/InventoryCampaignRecount";
 import { InventoryCampaignSheet } from "@/components/InventoryCampaignSheet";
+import { InventoryCampaignBinCount } from "@/components/InventoryCampaignBinCount";
 import { invAudit, invRpc } from "@/lib/inventory-api";
 
 type Campaign = {
@@ -188,6 +189,8 @@ export function InventoryCampaignPanel({ tenantId, defaultWarehouseId, initialWa
                 {line.can_edit && <Button size="sm" variant="outline"
                   disabled={locked || quantity === null || draft[line.item_id] === undefined}
                   onClick={() => { if (quantity !== null) action.mutate({ action: "count", id: campaign.id, item: line.item_id, quantity }); }}>Enregistrer</Button>}
+                {line.can_edit && selectedWarehouse?.bin_managed && <InventoryCampaignBinCount campaignId={campaign.id} warehouseId={warehouse}
+                  item={line} disabled={locked} onSaved={() => client.invalidateQueries({ queryKey: key })} />}
               </li>;
             })}
           </ul>

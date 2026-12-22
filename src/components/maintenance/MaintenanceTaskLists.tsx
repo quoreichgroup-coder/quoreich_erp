@@ -1,6 +1,6 @@
+import { MaintenanceStatus } from "@/components/maintenance/common/status";
 import { useState } from "react";
 import { Attachments } from "@/components/Attachments";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -14,6 +14,7 @@ import {
   type MaintenanceEngineering, type MaintenanceOrder, type MaintenanceOrderCheck, type MaintenanceSetup, type MaintenanceTaskList,
 } from "@/lib/maintenance";
 
+import { tr } from "@/i18n";
 /**
  * Gammes (V266) : une gamme en préparation se modifie, se libère (la version libérée précédente devient obsolète), puis
  * ne change plus — on en crée une nouvelle version. Un ordre reçoit la version libérée : opérations, contrôles et pièces.
@@ -28,42 +29,42 @@ export function TaskListsTab({ tenantId, setup }: { tenantId: string; setup: Mai
   const base = (t: MaintenanceTaskList) => ({ id: t.id, expected_version: t.version });
   return <Card>
     <CardHeader className="flex flex-row items-center justify-between gap-2">
-      <CardTitle>Gammes d'entretien</CardTitle>
-      <Button disabled={!canEdit} onClick={() => setEditing("new")}>Nouvelle gamme</Button>
+      <CardTitle>{tr("maintenance:task_lists.gammes_d_entretien")}</CardTitle>
+      <Button disabled={!canEdit} onClick={() => setEditing("new")}>{tr("maintenance:task_lists.nouvelle_gamme")}</Button>
     </CardHeader>
     <CardContent className="overflow-x-auto">
       {engineering.error && <p role="alert" className="text-sm text-destructive">{engineering.error.message}</p>}
-      <Table aria-label="Gammes d'entretien">
+      <Table aria-label={tr("maintenance:task_lists.gammes_d_entretien")}>
         <TableHeader><TableRow>
-          <TableHead>Code</TableHead><TableHead>Nom</TableHead><TableHead>Portée</TableHead><TableHead>Opérations</TableHead>
-          <TableHead>État</TableHead><TableHead className="text-right">Actions</TableHead>
+          <TableHead>{tr("maintenance:task_lists.code_2")}</TableHead><TableHead>{tr("maintenance:task_lists.nom_2")}</TableHead><TableHead>{tr("maintenance:task_lists.portee")}</TableHead><TableHead>{tr("maintenance:task_lists.operations")}</TableHead>
+          <TableHead>{tr("maintenance:task_lists.etat")}</TableHead><TableHead className="text-right">{tr("maintenance:task_lists.actions")}</TableHead>
         </TableRow></TableHeader>
         <TableBody>
           {lists.map((t) => <TableRow key={t.id}>
             <TableCell className="font-mono text-xs">{t.code} v{t.revision}</TableCell>
             <TableCell>{t.name}</TableCell>
-            <TableCell>{t.kind === "specific" ? `${t.equipment_code} — ${t.equipment_name}` : t.class_code ? `Classe ${t.class_code}` : "Générique"}</TableCell>
-            <TableCell>{t.operations.length} · {formatHours(t.planned_hours)} · {t.operations.reduce((n, o) => n + o.checks.length, 0)} contrôle(s)</TableCell>
-            <TableCell><Badge variant="outline">{TASK_LIST_STATUS_LABEL[t.status]}</Badge></TableCell>
+            <TableCell>{t.kind === "specific" ? `${t.equipment_code} — ${t.equipment_name}` : t.class_code ? tr("maintenance:tpl.class_code", { code: t.class_code }) : tr("maintenance:task_lists.generique")}</TableCell>
+            <TableCell>{t.operations.length} · {formatHours(t.planned_hours)} · {t.operations.reduce((n, o) => n + o.checks.length, 0)} {tr("maintenance:task_lists.controle_s")}</TableCell>
+            <TableCell><MaintenanceStatus status={t.status} label={TASK_LIST_STATUS_LABEL[t.status]} /></TableCell>
             <TableCell className="space-x-1 whitespace-nowrap text-right">
               {t.status === "draft" && <>
-                <Button size="sm" variant="outline" disabled={!canEdit} onClick={() => setEditing(t)}>Modifier</Button>
+                <Button size="sm" variant="outline" disabled={!canEdit} onClick={() => setEditing(t)}>{tr("maintenance:task_lists.modifier")}</Button>
                 <Button size="sm" disabled={!canEdit || busy || t.operations.length === 0}
-                  onClick={() => run("release_task_list", base(t), "Gamme libérée")}>Libérer</Button>
+                  onClick={() => run("release_task_list", base(t), tr("maintenance:messages.gamme_liberee"))}>{tr("maintenance:task_lists.liberer")}</Button>
               </>}
               {t.status === "released" && !lists.some((x) => x.code === t.code && x.status === "draft") &&
                 <Button size="sm" variant="outline" disabled={!canEdit || busy}
-                  onClick={() => run("new_task_list_revision", base(t), "Nouvelle version créée")}>Nouvelle version</Button>}
+                  onClick={() => run("new_task_list_revision", base(t), tr("maintenance:messages.nouvelle_version_creee"))}>{tr("maintenance:task_lists.nouvelle_version")}</Button>}
             </TableCell>
           </TableRow>)}
           {!engineering.isPending && lists.length === 0 && <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground">
-            Aucune gamme.</TableCell></TableRow>}
+            {tr("maintenance:task_lists.aucune_gamme")}</TableCell></TableRow>}
         </TableBody>
       </Table>
     </CardContent>
     {editing && <TaskListDialog setup={setup} centers={centers} list={editing === "new" ? null : editing} busy={busy}
       onClose={() => setEditing(null)}
-      onSubmit={async (data) => { if (await run("save_task_list", data, "Gamme enregistrée")) setEditing(null); }} />}
+      onSubmit={async (data) => { if (await run("save_task_list", data, tr("maintenance:messages.gamme_enregistree"))) setEditing(null); }} />}
   </Card>;
 }
 
@@ -92,7 +93,7 @@ function TaskListDialog({ setup, centers, list, busy, onClose, onSubmit }: {
       && o.checks.every((k) => k.label.trim()))
     && mats.every((m) => m.item && (parseAmount(m.quantity) ?? 0) > 0);
   const num = (v: string) => (v.trim() === "" ? null : parseAmount(v));
-  return <FormDialog title={list ? `Gamme ${list.code} v${list.revision}` : "Nouvelle gamme"} busy={busy} canSubmit={Boolean(valid)}
+  return <FormDialog title={list ? tr("maintenance:tpl.task_list_version", { code: list.code, revision: list.revision }) : tr("maintenance:task_lists.nouvelle_gamme")} busy={busy} canSubmit={Boolean(valid)}
     onClose={onClose} onSubmit={() => onSubmit({
       ...(list ? { id: list.id, expected_version: list.version } : { code, kind, equipment_id: kind === "specific" ? equipment : null }),
       name,
@@ -102,51 +103,51 @@ function TaskListDialog({ setup, centers, list, busy, onClose, onSubmit }: {
           ? { unit: k.unit.trim() || null, min_value: num(k.min), max_value: num(k.max) } : {}) })) })),
       materials: mats.map((m) => ({ item_id: m.item, quantity: parseAmount(m.quantity) })),
     })}>
-    <TextField id="eam-tl-code" label="Code *" value={code} onChange={setCode} disabled={Boolean(list)} />
-    <TextField id="eam-tl-name" label="Nom *" value={name} onChange={setName} />
-    <FieldSelect id="eam-tl-kind" label="Portée" value={kind} onChange={(v) => setKind(v as "generic" | "specific")} disabled={Boolean(list)}
-      options={[{ value: "generic", label: "Générique (tout équipement)" }, { value: "specific", label: "Propre à un équipement" }]} />
-    {kind === "specific" && <FieldSelect id="eam-tl-equipment" label="Équipement *" value={equipment} onChange={setEquipment}
-      disabled={Boolean(list)} placeholder="— Choisir —"
+    <TextField id="eam-tl-code" label={tr("maintenance:task_lists.code")} value={code} onChange={setCode} disabled={Boolean(list)} />
+    <TextField id="eam-tl-name" label={tr("maintenance:task_lists.nom")} value={name} onChange={setName} />
+    <FieldSelect id="eam-tl-kind" label={tr("maintenance:task_lists.portee")} value={kind} onChange={(v) => setKind(v as "generic" | "specific")} disabled={Boolean(list)}
+      options={[{ value: "generic", label: tr("maintenance:messages.generique_tout_equipement") }, { value: "specific", label: tr("maintenance:messages.propre_a_un_equipement") }]} />
+    {kind === "specific" && <FieldSelect id="eam-tl-equipment" label={tr("maintenance:task_lists.equipement")} value={equipment} onChange={setEquipment}
+      disabled={Boolean(list)} placeholder={tr("maintenance:task_lists.choisir")}
       options={setup.equipment.filter((e) => e.object_version > 0).map((e) => ({ value: e.id, label: `${e.code} — ${e.name}` }))} />}
-    <h3 className="text-sm font-semibold">Opérations</h3>
+    <h3 className="text-sm font-semibold">{tr("maintenance:task_lists.operations")}</h3>
     {ops.map((o, i) => <div key={i} className="space-y-2 rounded-md border p-2">
       <div className="grid gap-2 sm:grid-cols-[1fr_6rem]">
-        <TextField id={`eam-tl-op-${i}`} label={`Opération ${i + 1} *`} value={o.description} onChange={(v) => setOp(i, { description: v })} />
-        <TextField id={`eam-tl-op-hours-${i}`} label="Heures" value={o.hours} onChange={(v) => setOp(i, { hours: v })} />
+        <TextField id={`eam-tl-op-${i}`} label={tr("maintenance:tpl.operation_n_req", { n: i + 1 })} value={o.description} onChange={(v) => setOp(i, { description: v })} />
+        <TextField id={`eam-tl-op-hours-${i}`} label={tr("maintenance:task_lists.heures")} value={o.hours} onChange={(v) => setOp(i, { hours: v })} />
       </div>
-      <FieldSelect id={`eam-tl-op-center-${i}`} label="Poste de travail" value={o.center} onChange={(v) => setOp(i, { center: v })}
+      <FieldSelect id={`eam-tl-op-center-${i}`} label={tr("maintenance:task_lists.poste_de_travail")} value={o.center} onChange={(v) => setOp(i, { center: v })}
         placeholder="—" options={centers.map((c) => ({ value: c.id, label: `${c.code} — ${c.name}` }))} />
       {o.checks.map((k, c) => <div key={c} className="grid gap-2 sm:grid-cols-[1fr_8rem_auto] sm:items-end">
-        <TextField id={`eam-tl-check-${i}-${c}`} label={`Contrôle ${c + 1} *`} value={k.label} onChange={(v) => setCheck(i, c, { label: v })} />
-        <FieldSelect id={`eam-tl-check-kind-${i}-${c}`} label="Type" value={k.kind}
+        <TextField id={`eam-tl-check-${i}-${c}`} label={tr("maintenance:tpl.check_n", { n: c + 1 })} value={k.label} onChange={(v) => setCheck(i, c, { label: v })} />
+        <FieldSelect id={`eam-tl-check-kind-${i}-${c}`} label={tr("maintenance:task_lists.type")} value={k.kind}
           onChange={(v) => setCheck(i, c, { kind: v as CheckRow["kind"] })}
-          options={[{ value: "pass_fail", label: "Conforme / non conforme" }, { value: "value", label: "Valeur mesurée" }]} />
-        <Button size="sm" variant="ghost" onClick={() => setOp(i, { checks: o.checks.filter((_, j) => j !== c) })}>Retirer</Button>
+          options={[{ value: "pass_fail", label: tr("maintenance:messages.conforme_non_conforme") }, { value: "value", label: tr("maintenance:messages.valeur_mesuree") }]} />
+        <Button size="sm" variant="ghost" onClick={() => setOp(i, { checks: o.checks.filter((_, j) => j !== c) })}>{tr("maintenance:task_lists.retirer")}</Button>
         {k.kind === "value" && <div className="grid grid-cols-3 gap-2 sm:col-span-3">
-          <TextField id={`eam-tl-check-unit-${i}-${c}`} label="Unité" value={k.unit} onChange={(v) => setCheck(i, c, { unit: v })} />
-          <TextField id={`eam-tl-check-min-${i}-${c}`} label="Minimum" value={k.min} onChange={(v) => setCheck(i, c, { min: v })} />
-          <TextField id={`eam-tl-check-max-${i}-${c}`} label="Maximum" value={k.max} onChange={(v) => setCheck(i, c, { max: v })} />
+          <TextField id={`eam-tl-check-unit-${i}-${c}`} label={tr("maintenance:task_lists.unite")} value={k.unit} onChange={(v) => setCheck(i, c, { unit: v })} />
+          <TextField id={`eam-tl-check-min-${i}-${c}`} label={tr("maintenance:task_lists.minimum")} value={k.min} onChange={(v) => setCheck(i, c, { min: v })} />
+          <TextField id={`eam-tl-check-max-${i}-${c}`} label={tr("maintenance:task_lists.maximum")} value={k.max} onChange={(v) => setCheck(i, c, { max: v })} />
         </div>}
       </div>)}
       <div className="flex gap-2">
         <Button size="sm" variant="outline" onClick={() => setOp(i, { checks: [...o.checks, { label: "", kind: "pass_fail", unit: "", min: "", max: "" }] })}>
-          Ajouter un contrôle</Button>
-        {ops.length > 1 && <Button size="sm" variant="ghost" onClick={() => setOps(ops.filter((_, j) => j !== i))}>Retirer l'opération</Button>}
+          {tr("maintenance:task_lists.ajouter_un_controle")}</Button>
+        {ops.length > 1 && <Button size="sm" variant="ghost" onClick={() => setOps(ops.filter((_, j) => j !== i))}>{tr("maintenance:task_lists.retirer_l_operation")}</Button>}
       </div>
     </div>)}
     <Button size="sm" variant="outline" onClick={() => setOps([...ops, { description: "", hours: "", center: "", instructions: "", checks: [] }])}>
-      Ajouter une opération</Button>
-    <h3 className="text-sm font-semibold">Pièces</h3>
+      {tr("maintenance:task_lists.ajouter_une_operation")}</Button>
+    <h3 className="text-sm font-semibold">{tr("maintenance:task_lists.pieces")}</h3>
     {mats.map((m, i) => <div key={i} className="grid gap-2 sm:grid-cols-[1fr_6rem_auto] sm:items-end">
-      <FieldSelect id={`eam-tl-mat-${i}`} label={`Article ${i + 1}`} value={m.item} placeholder="— Choisir —"
+      <FieldSelect id={`eam-tl-mat-${i}`} label={tr("maintenance:tpl.item_n", { n: i + 1 })} value={m.item} placeholder={tr("maintenance:task_lists.choisir")}
         onChange={(v) => setMats(mats.map((x, j) => (j === i ? { ...x, item: v } : x)))}
         options={setup.items.map((it) => ({ value: it.id, label: `${it.code} — ${it.name}` }))} />
-      <TextField id={`eam-tl-mat-qty-${i}`} label="Quantité" value={m.quantity}
+      <TextField id={`eam-tl-mat-qty-${i}`} label={tr("maintenance:task_lists.quantite")} value={m.quantity}
         onChange={(v) => setMats(mats.map((x, j) => (j === i ? { ...x, quantity: v } : x)))} />
-      <Button size="sm" variant="ghost" onClick={() => setMats(mats.filter((_, j) => j !== i))}>Retirer</Button>
+      <Button size="sm" variant="ghost" onClick={() => setMats(mats.filter((_, j) => j !== i))}>{tr("maintenance:task_lists.retirer")}</Button>
     </div>)}
-    <Button size="sm" variant="outline" onClick={() => setMats([...mats, { item: "", quantity: "" }])}>Ajouter une pièce</Button>
+    <Button size="sm" variant="outline" onClick={() => setMats([...mats, { item: "", quantity: "" }])}>{tr("maintenance:task_lists.ajouter_une_piece")}</Button>
     {list && <Attachments docType="eam_task_list" docId={list.id} />}
   </FormDialog>;
 }
@@ -162,16 +163,16 @@ export function ApplyTaskListDialog({ tenantId, setup, order, busy, onClose, onS
   const [warehouse, setWarehouse] = useState(setup.warehouses[0]?.id ?? "");
   const chosen = lists.find((t) => t.id === listId);
   const needsWarehouse = (chosen?.materials.length ?? 0) > 0;
-  return <FormDialog title={`Appliquer une gamme — ${order.number}`} busy={busy} canSubmit={Boolean(chosen) && (!needsWarehouse || Boolean(warehouse))}
-    submitLabel="Appliquer" onClose={onClose}
+  return <FormDialog title={tr("maintenance:tpl.apply_task_list", { number: order.number })} busy={busy} canSubmit={Boolean(chosen) && (!needsWarehouse || Boolean(warehouse))}
+    submitLabel={tr("maintenance:messages.appliquer")} onClose={onClose}
     onSubmit={() => onSubmit({ task_list_id: listId, ...(needsWarehouse ? { warehouse_id: warehouse } : {}) })}>
-    <FieldSelect id="eam-apply-list" label="Gamme libérée *" value={listId} onChange={setListId} placeholder="— Choisir —"
+    <FieldSelect id="eam-apply-list" label={tr("maintenance:task_lists.gamme_liberee")} value={listId} onChange={setListId} placeholder={tr("maintenance:task_lists.choisir")}
       options={lists.map((t) => ({ value: t.id, label: `${t.code} v${t.revision} — ${t.name}` }))} />
     {!engineering.isPending && lists.length === 0 && <p className="text-sm text-muted-foreground">
-      Aucune gamme libérée pour cet équipement : Données de base → Gammes.</p>}
-    {chosen && <p className="text-xs text-muted-foreground">{chosen.operations.length} opération(s), {formatHours(chosen.planned_hours)},
-      {` ${chosen.operations.reduce((n, o) => n + o.checks.length, 0)} contrôle(s), ${chosen.materials.length} pièce(s)`}.</p>}
-    {needsWarehouse && <FieldSelect id="eam-apply-warehouse" label="Dépôt de sortie des pièces *" value={warehouse} onChange={setWarehouse}
+      {tr("maintenance:task_lists.aucune_gamme_liberee_pour_cet_equipement")}</p>}
+    {chosen && <p className="text-xs text-muted-foreground">{chosen.operations.length} {tr("maintenance:task_lists.operation_s")} {formatHours(chosen.planned_hours)},
+      {tr("maintenance:tpl.checks_parts", { checks: chosen.operations.reduce((n, o) => n + o.checks.length, 0), parts: chosen.materials.length })}.</p>}
+    {needsWarehouse && <FieldSelect id="eam-apply-warehouse" label={tr("maintenance:task_lists.depot_de_sortie_des_pieces")} value={warehouse} onChange={setWarehouse}
       options={setup.warehouses.map((w) => ({ value: w.id, label: w.name }))} />}
   </FormDialog>;
 }
@@ -194,20 +195,20 @@ export function ChecksDialog({ order, busy, onClose, onSubmit }: {
   };
   const filled = checks.filter(({ k }) => (k.kind === "value" ? parseAmount(values[k.id].value) !== null : Boolean(values[k.id].result)));
   const valid = filled.length > 0 && filled.every(({ k }) => !failing(k) || values[k.id].notes.trim());
-  return <FormDialog title={`Contrôles — ${order.number}`} busy={busy} canSubmit={valid} onClose={onClose}
+  return <FormDialog title={tr("maintenance:tpl.checks_title", { number: order.number })} busy={busy} canSubmit={valid} onClose={onClose}
     onSubmit={() => onSubmit({ results: filled.map(({ k }) => ({ check_id: k.id,
       ...(k.kind === "value" ? { value: parseAmount(values[k.id].value) } : { result: values[k.id].result }),
       notes: values[k.id].notes.trim() || null })) })}>
     {checks.map(({ op, k }) => <div key={k.id} className="space-y-2 rounded-md border p-2">
       <p className="text-sm font-medium">{op.seq}. {k.label}
         {k.kind === "value" && <span className="text-muted-foreground"> ({[k.min_value != null ? `min ${k.min_value}` : "",
-          k.max_value != null ? `max ${k.max_value}` : ""].filter(Boolean).join(", ") || "sans limite"}{k.unit ? ` ${k.unit}` : ""})</span>}</p>
+          k.max_value != null ? `max ${k.max_value}` : ""].filter(Boolean).join(", ") || tr("maintenance:task_lists.sans_limite")}{k.unit ? ` ${k.unit}` : ""})</span>}</p>
       {k.kind === "value"
-        ? <div className="space-y-1"><Label htmlFor={`eam-check-value-${k.id}`}>Valeur mesurée — {k.label}</Label>
+        ? <div className="space-y-1"><Label htmlFor={`eam-check-value-${k.id}`}>{tr("maintenance:task_lists.valeur_mesuree")} {k.label}</Label>
           <Input id={`eam-check-value-${k.id}`} inputMode="decimal" value={values[k.id].value} onChange={(e) => set(k.id, { value: e.target.value })} /></div>
-        : <FieldSelect id={`eam-check-result-${k.id}`} label={`Résultat — ${k.label}`} value={values[k.id].result} placeholder="—"
-          onChange={(v) => set(k.id, { result: v })} options={[{ value: "pass", label: "Conforme" }, { value: "fail", label: "Non conforme" }]} />}
-      {failing(k) && <TextField id={`eam-check-notes-${k.id}`} label={`Constat — ${k.label} *`} value={values[k.id].notes}
+        : <FieldSelect id={`eam-check-result-${k.id}`} label={tr("maintenance:tpl.result_label", { label: k.label })} value={values[k.id].result} placeholder="—"
+          onChange={(v) => set(k.id, { result: v })} options={[{ value: "pass", label: tr("maintenance:messages.conforme") }, { value: "fail", label: tr("maintenance:messages.non_conforme") }]} />}
+      {failing(k) && <TextField id={`eam-check-notes-${k.id}`} label={tr("maintenance:tpl.finding_label", { label: k.label })} value={values[k.id].notes}
         onChange={(v) => set(k.id, { notes: v })} />}
     </div>)}
   </FormDialog>;

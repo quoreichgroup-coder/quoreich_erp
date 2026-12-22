@@ -25,9 +25,11 @@ async function assurerTva18(page: Page) {
   await expect(page.getByText("TVA18", { exact: true }).first()).toBeVisible();
 }
 
-async function saisirLigne(d: ReturnType<Page["getByRole"]>, ht: string, tva: string) {
-  await d.getByLabel("Libellé ligne 1").fill("Marchandises");
-  await d.getByLabel("Quantité ligne 1").fill("1");
+async function saisirLigne(d: ReturnType<Page["getByRole"]>, ht: string, tva: string, reprise = false) {
+  if (!reprise) {
+    await d.getByLabel("Libellé ligne 1").fill("Marchandises");
+    await d.getByLabel("Quantité ligne 1").fill("1");
+  }
   await d.getByLabel("Prix unitaire ligne 1").fill(ht);
   // Les codes TVA se chargent avec le formulaire : attendre le 18 % avant de lire la liste.
   if (Number(tva) > 0) await expect(d.getByLabel("Code TVA ligne 1").locator("option", { hasText: /18/ }).first()).toBeAttached();
@@ -36,6 +38,8 @@ async function saisirLigne(d: ReturnType<Page["getByRole"]>, ht: string, tva: st
   await d.getByLabel("Code TVA ligne 1").selectOption({ label: voulu! });
 }
 
+// With an order, the form takes over its received, not yet invoiced lines (d3fe254): the line stays linked to the order
+// line, so `ht` is then the UNIT price of that line and the 3-way match is checked line by line.
 async function nouvelleFacture(page: Page, fournisseur: string, numero: string, ht: string, tva: string, commande?: string) {
   await page.goto("/payables/transactions");
   await page.getByRole("button", { name: "Nouvelle facture fournisseur" }).click();
@@ -44,11 +48,13 @@ async function nouvelleFacture(page: Page, fournisseur: string, numero: string, 
   if (commande) {
     const options = d.getByLabel("Commande d'origine").locator("option");
     await d.getByLabel("Commande d'origine").selectOption(await options.filter({ hasText: commande }).getAttribute("value") ?? "");
+    await expect(d.getByLabel("Libellé ligne 1"), "lignes reçues reprises de la commande").not.toHaveValue("");
   }
+  await expect(champ(d, "N° Facture"), "numéro du fournisseur : jamais prérempli (GAP-021)").toHaveValue("");
   await champ(d, "N° Facture").fill(numero);
   await champ(d, "Date").fill(aujourdhui());
   await champ(d, "Échéance").fill(aujourdhui());
-  await saisirLigne(d, ht, tva);
+  await saisirLigne(d, ht, tva, Boolean(commande));
   await d.getByRole("button", { name: "Créer" }).click();
   await expect(d).toBeHidden();
   const f = ligne(page, numero);
@@ -132,18 +138,24 @@ test("chaîne complète : commande → réception → facture hors tolérance re
     obs.etape("commande approuvée par un tiers, réception partielle");
     const commande = await commandeReceptionnee(page, browser, base, fournisseur);
 
-    obs.etape("facture au-delà du reçu : refusée par le rapprochement à 3 voies");
+    obs.etape("facture au-delà du prix commandé : refusée par le rapprochement à 3 voies");
     obs.refusAttendu(/QG008.*Rapprochement à 3 voies/);
-    await nouvelleFacture(page, fournisseur, numero, "70000", "12600", commande);
+    // 6 received at 10 000: invoiced at 20 000 each (120 000 HT), out of the 2 % / 5 000 XOF tolerance.
+    await nouvelleFacture(page, fournisseur, numero, "20000", "21600", commande);
+    await expect(ligne(page, numero).getByRole("button", { name: "Soumettre" })).toBeVisible();
     await ligne(page, numero).getByRole("button", { name: "Soumettre" }).click();
     await expect(page.locator("[data-sonner-toast]").filter({ hasText: "Rapprochement à 3 voies" })).toBeVisible();
     await expect(ligne(page, numero)).toContainText("Brouillon");
 
-    obs.etape("facture corrigée à la valeur reçue, soumise ; l'auteur ne peut pas l'approuver");
+    obs.etape("facture corrigée au prix commandé, soumise ; l'auteur ne peut pas l'approuver");
+    // The refusal toast covers the row's buttons and pauses while hovered: move away and let it expire.
+    await page.mouse.move(0, 0);
+    await page.locator("[data-sonner-toast]").filter({ hasText: "Rapprochement à 3 voies" }).waitFor({ state: "hidden" });
     await ligne(page, numero).getByRole("button", { name: "Modifier" }).click();
     const m = page.getByRole("dialog");
-    await expect(m.getByLabel("Prix unitaire ligne 1")).toHaveValue("70000");
-    await m.getByLabel("Prix unitaire ligne 1").fill("60000");
+    await expect(m.getByLabel("Quantité ligne 1")).toHaveValue("6");
+    await expect(m.getByLabel("Prix unitaire ligne 1")).toHaveValue("20000");
+    await m.getByLabel("Prix unitaire ligne 1").fill("10000");
     await m.getByRole("button", { name: "Enregistrer" }).click();
     await expect(m).toBeHidden();
     await soumettreParAuteur(page, numero);
@@ -269,6 +281,21 @@ test("facture à lignes reprises de la commande : quantité au-delà du reçu re
     await creerFournisseur(page, fournisseur);
     const commande = await commandeReceptionnee(page, browser, base, fournisseur);
 
+    obs.etape("reçu non facturé : 6 reçus à 10 000, aucune facture");
+    const attente = page.getByTestId("rni-row").filter({ hasText: fournisseur });
+    const ouvrirAttente = async () => {
+      await page.goto("/procurement/control");
+      await page.getByRole("tab", { name: /Reçu non facturé/ }).click();
+      await expect(page.getByTestId("rni-total")).toContainText("Reste à facturer HT");
+      await page.waitForLoadState("networkidle");
+      // Réception du jour : la plus récente, donc sur la dernière page de la liste.
+      const suivante = page.getByRole("button", { name: "Page suivante" });
+      while (await suivante.count() && await suivante.isEnabled() && !(await attente.count())) await suivante.click();
+    };
+    await ouvrirAttente();
+    await expect(attente).toContainText(/60\s000/);
+    await expect(attente).toContainText("Dans le délai");
+
     obs.etape("lignes reprises de la commande");
     await page.goto("/payables/transactions");
     await page.getByRole("button", { name: "Nouvelle facture fournisseur" }).click();
@@ -297,6 +324,10 @@ test("facture à lignes reprises de la commande : quantité au-delà du reçu re
     await m.getByRole("button", { name: "Enregistrer" }).click();
     await expect(m).toBeHidden();
     await soumettreParAuteur(page, numero);
+
+    obs.etape("facture soumise : la commande quitte la liste des reçus non facturés");
+    await ouvrirAttente();
+    await expect(attente).toHaveCount(0);
 
     await obs.joindre(testInfo);
     expect(obs.inattendus(), JSON.stringify(obs.inattendus(), null, 1)).toEqual([]);

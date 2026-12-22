@@ -1,7 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/contexts/AuthContext";
-import { fetchTenantId, useTenantId } from "@/hooks/use-tenant";
+import { useTenantId } from "@/hooks/use-tenant";
 import { toast } from "sonner";
 import { apiGet, apiPost, isApiEnabled } from "@/api/client";
 
@@ -20,6 +19,11 @@ export interface JournalEntry {
   created_at: string;
   posted_at: string | null;
   posted_by: string | null;
+  /** V361 : circuit d'approbation des écritures manuelles (NULL = aucun). */
+  approval_status?: "submitted" | "approved" | "rejected" | null;
+  submitted_by?: string | null;
+  decided_by?: string | null;
+  approval_comment?: string | null;
   lines: JournalLine[];
 }
 
@@ -71,7 +75,7 @@ export function useGLAccounts() {
       if (isApiEnabled()) return apiGet<any[]>("/api/v1/gl/accounts?activeOnly=true");
       const { data, error } = await supabase
         .from("gl_accounts")
-        .select("id, code, name, account_type, is_active")
+        .select("id, code, name, account_type, is_active, is_header, posting_mode")
         .eq("is_active", true)
         .order("code");
       if (error) throw error;
@@ -82,7 +86,6 @@ export function useGLAccounts() {
 
 export function useCreateJournalEntry() {
   const qc = useQueryClient();
-  const { user } = useAuth();
   return useMutation({
     mutationFn: async (entry: {
       entry_number: string;
@@ -90,62 +93,72 @@ export function useCreateJournalEntry() {
       description: string;
       source: string;
       status: string;
+      /** Clé de requête (V360) : une relance avec la même clé rend l'écriture déjà créée, sans doublon. */
+      request_id?: string;
       /** analytics : section par axe ({ axisId: valueId }), contrôlée à la comptabilisation (QG002). */
       lines: { account_id: string; description: string; debit: number; credit: number; analytics?: Record<string, string> }[];
     }) => {
-      // Sur site : brouillon, lignes, sections et comptabilisation en une transaction (un refus n'en laisse rien).
+      // Sur site comme dans le nuage : create_journal_entry fait brouillon, lignes, sections et
+      // comptabilisation en une transaction. Un refus (équilibre, période, analytique, droit) n'en laisse rien ;
+      // le formulaire garde la saisie pour correction.
       if (isApiEnabled()) return apiPost<any>("/api/v1/gl/journal-entries", entry);
-      const tenant_id = await fetchTenantId();
-      const { lines, status, ...header } = entry;
-
-      // Toujours en brouillon d'abord : la base contrôle l'équilibre et l'analytique au moment
-      // où l'écriture devient 'posted', et il lui faut alors ses lignes et leurs imputations.
-      // (Insérer l'en-tête directement en 'posted' était refusé : « cannot post empty entry ».)
-      const { data, error } = await supabase
-        .from("journal_entries")
-        .insert({ ...header, status: "draft", tenant_id, created_by: user!.id })
-        .select()
-        .single();
+      const lines = entry.lines.map(({ analytics, ...l }) => ({
+        ...l,
+        analytics: Object.fromEntries(Object.entries(analytics ?? {}).filter(([, valueId]) => Boolean(valueId))),
+      }));
+      const { data, error } = await (supabase as any).rpc("create_journal_entry", {
+        _entry: { entry_number: entry.entry_number, entry_date: entry.entry_date, description: entry.description },
+        _lines: lines,
+        _post: entry.status === "posted",
+        _request_id: entry.request_id ?? null,
+      });
       if (error) throw error;
-
-      // Identifiants de lignes générés ici pour rattacher chaque imputation à sa ligne sans
-      // dépendre de l'ordre de retour.
-      const lineRows = lines.map(({ analytics: _a, ...l }) => ({ ...l, id: crypto.randomUUID(), entry_id: data.id }));
-      const analyticRows = lines.flatMap((l, i) =>
-        Object.entries(l.analytics ?? {})
-          .filter(([, valueId]) => Boolean(valueId))
-          .map(([axis_id, value_id]) => ({ line_id: lineRows[i].id, axis_id, value_id })),
-      );
-      const fail = async (cause: { message: string }): Promise<never> => {
-        // Pas de transaction entre appels : on retire le brouillon incomplet. Si la suppression
-        // est refusée (réservée à l'administrateur), il reste un brouillon, et on le dit.
-        await supabase.from("journal_lines").delete().eq("entry_id", data.id);
-        const { data: gone } = await supabase.from("journal_entries").delete().eq("id", data.id).select("id");
-        throw new Error(gone?.length ? cause.message : `${cause.message} — l'écriture ${entry.entry_number} reste en brouillon`);
-      };
-
-      const { error: lineErr } = await supabase.from("journal_lines").insert(lineRows);
-      if (lineErr) return fail(lineErr);
-      if (analyticRows.length > 0) {
-        const { error: anaErr } = await (supabase as any).from("journal_line_analytics").insert(analyticRows);
-        if (anaErr) return fail(anaErr);
-      }
-      if (status === "posted") {
-        const { error: postErr } = await supabase
-          .from("journal_entries")
-          .update({ status: "posted", posted_by: user!.id, posted_at: new Date().toISOString() })
-          .eq("id", data.id);
-        // Refus de comptabilisation (déséquilibre, période close, analytique) : le brouillon
-        // complet est conservé pour correction, rien n'est perdu.
-        if (postErr) throw new Error(`${postErr.message} — l'écriture ${entry.entry_number} est conservée en brouillon`);
-      }
-
       return data;
     },
-    onSuccess: () => {
+    onSuccess: (data: any) => {
       qc.invalidateQueries({ queryKey: ["journal-entries"] });
-      toast.success("Écriture comptable créée");
+      toast.success(data?.replayed ? `Écriture ${data.entry_number} déjà enregistrée : aucun doublon créé`
+        : data?.approval_status === "submitted" ? `Écriture ${data.entry_number} soumise à approbation` : "Écriture comptable créée");
     },
     onError: (err: any) => toast.error(err.message),
+  });
+}
+
+/** V361 : soumettre un brouillon d'écriture manuelle à approbation. */
+export function useSubmitJournalEntry() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (entryId: string) => {
+      if (isApiEnabled()) return apiPost<any>(`/api/v1/gl/journal-entries/${entryId}/submit`, {});
+      const { data, error } = await (supabase as any).rpc("submit_journal_entry", { _entry_id: entryId });
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["journal-entries"] }); toast.success("Écriture soumise à approbation"); },
+    onError: (e: any) => toast.error(e.message),
+  });
+}
+
+/** Listes et soldes à relire après une décision d'approbation. */
+export const AFTER_DECISION = ["journal-entries", "gl-transactions", "gl-trial-balance", "account-balances"];
+
+/** V361 : décision d'une écriture, partagée par le détail et l'approbation groupée. */
+export async function decideJournalEntry({ entryId, approve, comment }: { entryId: string; approve: boolean; comment?: string }) {
+  if (isApiEnabled()) return apiPost<any>(`/api/v1/gl/journal-entries/${entryId}/decision`, { approve, comment: comment ?? null });
+  const { data, error } = await (supabase as any).rpc("decide_journal_entry", { _entry_id: entryId, _approve: approve, _comment: comment ?? null });
+  if (error) throw error;
+  return data;
+}
+
+/** V361 : approuver (l'écriture est comptabilisée) ou rejeter avec motif ; jamais par l'auteur. */
+export function useDecideJournalEntry() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: decideJournalEntry,
+    onSuccess: (_d, v) => {
+      for (const k of AFTER_DECISION) qc.invalidateQueries({ queryKey: [k] });
+      toast.success(v.approve ? "Écriture approuvée et comptabilisée" : "Écriture rejetée");
+    },
+    onError: (e: any) => toast.error(e.message),
   });
 }

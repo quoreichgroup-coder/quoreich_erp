@@ -1,7 +1,7 @@
 import { Suspense, lazy } from "react";
 import { AppDecisionDialogs } from "@/components/AppDecisionDialogs";
 import { FocusRecovery } from "@/components/FocusRecovery";
-import { Toaster as Sonner } from "@/components/ui/sonner";
+import { LazyToaster } from "@/components/LazyToaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
@@ -18,6 +18,8 @@ import Login from "./pages/Login";
 // `Login` reste en eager : c'est le premier écran d'un utilisateur non connecté,
 // le charger dynamiquement ajouterait un aller-retour inutile.
 const ResetPassword = lazy(() => import("./pages/ResetPassword"));
+const DowntimePreview = lazy(() => import("./pages/DowntimePreview"));
+const DowntimeWorkspace = lazy(() => import("./pages/DowntimeWorkspace"));
 const ProtectedRoute = lazy(() => import("./components/ProtectedRoute").then(module => ({ default: module.ProtectedRoute })));
 const Onboarding = lazy(() => import("./pages/Onboarding"));
 const JournalEntries = lazy(() => import("./pages/JournalEntries"));
@@ -114,6 +116,7 @@ const ExpenseControl = lazy(() => import("./pages/ExpenseControl"));
 const ExpenseSettings = lazy(() => import("./pages/ExpenseSettings"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 const DataImport = lazy(() => import("./pages/DataImport"));
+const Backups = lazy(() => import("./pages/Backups"));
 const AiHistory = lazy(() => import("./pages/AiHistory"));
 const Employees = lazy(() => import("./pages/Employees"));
 const PayrollRuns = lazy(() => import("./pages/PayrollRuns"));
@@ -155,7 +158,7 @@ const App = () => (
   <AppearanceProvider>
   <QueryClientProvider client={queryClient}>
     <TooltipProvider>
-      <Sonner />
+      <LazyToaster />
       <BrowserRouter>
         <FocusRecovery />
         <AppDecisionDialogs />
@@ -279,6 +282,7 @@ const App = () => (
               <Route path="/expenses/settings" element={<P><ExpenseSettings /></P>} />
               <Route path="/admin/modules" element={<P><ModuleManagement /></P>} />
               <Route path="/admin/import" element={<P><DataImport /></P>} />
+              <Route path="/admin/backups" element={<P><Backups /></P>} />
               <Route path="/ai/history" element={<P><AiHistory /></P>} />
               {/* HR / Payroll */}
               <Route path="/hr" element={<P><HrDashboard /></P>} />
@@ -309,6 +313,14 @@ const App = () => (
               <Route path="/reports" element={<P><Reports /></P>} />
               <Route path="/settings" element={<P><Settings /></P>} />
               <Route path="/docs" element={<P><Documentation /></P>} />
+              <Route path="/downtime" element={<P><DowntimeWorkspace view="overview" /></P>} />
+              <Route path="/downtime/control" element={<P><DowntimeWorkspace view="control" /></P>} />
+              <Route path="/downtime/transactions" element={<P><DowntimeWorkspace view="transactions" /></P>} />
+              <Route path="/downtime/master-data" element={<P><DowntimeWorkspace view="master-data" /></P>} />
+              <Route path="/downtime/reporting" element={<P><DowntimeWorkspace view="reporting" /></P>} />
+              <Route path="/downtime/settings" element={<P><DowntimeWorkspace view="settings" /></P>} />
+              <Route path="/downtime/shifts" element={<P><DowntimeWorkspace view="shifts" /></P>} />
+              <Route path="/downtime/import" element={<P><DowntimePreview /></P>} />
               <Route path="*" element={<NotFound />} />
             </Routes>
           </Suspense>

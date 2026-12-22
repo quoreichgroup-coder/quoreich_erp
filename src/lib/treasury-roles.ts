@@ -1,8 +1,12 @@
+import { tr } from "@/i18n";
+import { lazyValue } from "@/i18n/lazy-value";
+import { formatNumber } from "@/lib/locale-format";
 // Centralised RBAC mapping for Treasury actions — mirrors inventory-roles.ts.
 // Used to gate buttons/menus and explain to the user why an action is disabled.
 
 export type TreasuryAction =
   | "create_txn"
+  | "reverse_txn"
   | "import_statement"
   | "match"
   | "validate_recon"
@@ -15,6 +19,7 @@ export type TreasuryAction =
 
 const REQUIRED_ROLES: Record<TreasuryAction, string[]> = {
   create_txn:        ["treasury_clerk", "treasury_manager", "cash_admin"],
+  reverse_txn:       ["treasury_manager", "cash_admin"],
   import_statement:  ["treasury_clerk", "treasury_manager", "cash_admin"],
   match:             ["treasury_clerk", "treasury_manager", "cash_admin"],
   validate_recon:    ["treasury_manager", "treasury_controller", "cash_admin"],
@@ -26,15 +31,16 @@ const REQUIRED_ROLES: Record<TreasuryAction, string[]> = {
   audit:             ["treasury_manager", "treasury_controller", "cash_admin"],
 };
 
-const ROLE_LABELS: Record<string, string> = {
-  treasury_clerk:      "Trésorier opérationnel",
-  treasury_manager:    "Responsable Trésorerie",
-  treasury_controller: "Contrôleur Trésorerie",
-  cash_admin:          "Administrateur Cash",
-};
+const ROLE_LABELS = lazyValue<Record<string, string>>(() => ({
+  treasury_clerk:      tr("treasury:roles.clerk"),
+  treasury_manager:    tr("treasury:roles.manager"),
+  treasury_controller: tr("treasury:roles.controller"),
+  cash_admin:          tr("treasury:roles.cash_admin"),
+}));
 
 export type TreasuryPerms = {
   canCreateTxn: boolean;
+  canReverseTxn: boolean;
   canImportStatement: boolean;
   canMatch: boolean;
   canValidateRecon: boolean;
@@ -50,6 +56,7 @@ export function canDo(perms: TreasuryPerms | undefined, action: TreasuryAction):
   if (!perms) return false;
   switch (action) {
     case "create_txn":       return perms.canCreateTxn;
+    case "reverse_txn":      return perms.canReverseTxn;
     case "import_statement": return perms.canImportStatement;
     case "match":            return perms.canMatch;
     case "validate_recon":   return perms.canValidateRecon;
@@ -64,14 +71,14 @@ export function canDo(perms: TreasuryPerms | undefined, action: TreasuryAction):
 
 export function maskAmount(perms: TreasuryPerms | undefined, value: number | string, format?: (amount: number) => string): string {
   if (canDo(perms, "view_sensitive")) {
-    return typeof value === "number" ? (format ? format(value) : Math.round(value).toLocaleString("fr-FR")) : String(value);
+    return typeof value === "number" ? (format ? format(value) : formatNumber(Math.round(value))) : String(value);
   }
   return "•••••";
 }
 
 export function missingRoleHint(action: TreasuryAction): string {
   const roles = REQUIRED_ROLES[action].map((r) => ROLE_LABELS[r] ?? r).join(", ");
-  return `Action verrouillée — rôle requis : ${roles}.`;
+  return tr("treasury:roles.locked", { roles });
 }
 
 export function actionTooltip(
@@ -82,12 +89,12 @@ export function actionTooltip(
   return canDo(perms, action) ? (enabledLabel ?? "") : missingRoleHint(action);
 }
 
-export const TREASURY_ROLE_LABELS: { value: string; label: string }[] = [
-  { value: "treasury_clerk",      label: "Trésorier opérationnel — saisie, import, match" },
-  { value: "treasury_manager",    label: "Responsable Trésorerie — validation, comptes, exports" },
-  { value: "treasury_controller", label: "Contrôleur Trésorerie — supervision, exports" },
-  { value: "cash_admin",          label: "Administrateur Cash — droits complets" },
-];
+export const TREASURY_ROLE_LABELS = lazyValue<{ value: string; label: string }[]>(() => [
+  { value: "treasury_clerk",      label: tr("treasury:roles.clerk_full") },
+  { value: "treasury_manager",    label: tr("treasury:roles.manager_full") },
+  { value: "treasury_controller", label: tr("treasury:roles.controller_full") },
+  { value: "cash_admin",          label: tr("treasury:roles.cash_admin_full") },
+]);
 
 export type TreasuryRole = "treasury_clerk" | "treasury_manager" | "treasury_controller" | "cash_admin";
 
@@ -115,6 +122,7 @@ export function computeTreasuryPerms(roles: readonly string[]): TreasuryPerms {
   const anyTreasury = admin || set.has("treasury_clerk") || set.has("treasury_manager") || set.has("treasury_controller");
   const perms: TreasuryPerms = {
     canCreateTxn:       clerkOrUp,
+    canReverseTxn:      admin || set.has("treasury_manager"),
     canImportStatement: clerkOrUp,
     canMatch:           clerkOrUp,
     canValidateRecon:   mgrOrCtrl,
@@ -150,6 +158,7 @@ export function treasuryPermsFromCodes(codes: readonly string[]): TreasuryPerms 
   const can = (a: TreasuryAction) => set.has(`treasury.${a}`);
   const perms: TreasuryPerms = {
     canCreateTxn: can("create_txn"),
+    canReverseTxn: can("reverse_txn"),
     canImportStatement: can("import_statement"),
     canMatch: can("match"),
     canValidateRecon: can("validate_recon"),

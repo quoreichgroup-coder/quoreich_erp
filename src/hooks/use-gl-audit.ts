@@ -1,7 +1,17 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import type { GLAuditEntry } from "@/components/GLPostingConfig";
 import { apiGet, isApiEnabled } from "@/api/client";
+
+export interface GLAuditEntry {
+  id: string;
+  batchId: string;
+  timestamp: string;
+  action: string;
+  user: string;
+  details: string;
+  hash: string;
+  prevHash: string;
+}
 
 export function useGLAuditLogs(batchFilter?: string) {
   return useQuery({
@@ -28,7 +38,7 @@ export function useGLAuditLogs(batchFilter?: string) {
           year: "numeric", month: "2-digit", day: "2-digit",
           hour: "2-digit", minute: "2-digit", second: "2-digit",
         }),
-        action: row.action as GLAuditEntry["action"],
+        action: row.action,
         user: row.user_name,
         details: row.details || "",
         hash: row.hash,

@@ -1,0 +1,137 @@
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { FieldSelect } from "@/components/maintenance/MaintenanceCommon";
+import { FormDialog, TextField } from "@/components/maintenance/MaintenanceForms";
+import { useMaintenanceRead } from "@/hooks/use-maintenance";
+import {
+  CYCLE_UNIT_LABEL, PRIORITY_LABEL, applicableTaskLists, calledCycles, compatibleStrategies, cyclesInput, parseAmount, planCycleChecks,
+  type CycleUnit, type MaintenanceEngineering, type MaintenancePlan, type MaintenancePoint, type MaintenanceSetup, type MaintenanceStrategy,
+  type PlanCycleDraft,
+} from "@/lib/maintenance";
+import { formatNumber } from "@/lib/locale-format";
+import { tr } from "@/i18n";
+
+const EMPTY_CYCLE: PlanCycleDraft = { label: "", interval: "", unit: "month", task_list_code: "" };
+const plain = (n: number) => formatNumber(Number(n), { useGrouping: false });
+
+/** Création et modification d'un plan : cycles, gamme de chaque cycle, dépôt des pièces, avance d'appel. */
+export function PlanDialog({ tenantId, setup, plan, points, strategies, busy, onClose, onSubmit }: {
+  tenantId: string; setup: MaintenanceSetup; plan: MaintenancePlan | null; points: MaintenancePoint[]; strategies: MaintenanceStrategy[]; busy: boolean;
+  onClose: () => void; onSubmit: (data: Record<string, unknown>) => void;
+}) {
+  const engineering = useMaintenanceRead<MaintenanceEngineering>(tenantId, "read_engineering");
+  const [equipment, setEquipment] = useState(plan?.equipment_id ?? setup.equipment[0]?.id ?? "");
+  const [code, setCode] = useState(plan?.code ?? "");
+  const [name, setName] = useState(plan?.name ?? "");
+  const [kind, setKind] = useState<"time" | "counter">(plan?.kind ?? "time");
+  const [point, setPoint] = useState("");
+  const [cycles, setCycles] = useState<PlanCycleDraft[]>(plan
+    ? plan.cycles.map((c) => ({ id: c.id, label: c.label, interval: plain(c.interval_value), unit: c.unit, task_list_code: c.task_list_code ?? "" }))
+    : [EMPTY_CYCLE]);
+  const [start, setStart] = useState(plan?.start_date ?? setup.today);
+  const [startCounter, setStartCounter] = useState(plain(plan?.start_counter ?? 0));
+  const [scheduling, setScheduling] = useState<string>(plan?.scheduling ?? "fixed");
+  const [priority, setPriority] = useState<string>(plan?.priority ?? "medium");
+  const [strategy, setStrategy] = useState("");
+  const [warehouse, setWarehouse] = useState(plan?.warehouse_id ?? "");
+  const [horizon, setHorizon] = useState(plan?.call_horizon_days != null ? String(plan.call_horizon_days) : "");
+  const [offset, setOffset] = useState(plain(plan?.counter_call_offset ?? 0));
+
+  const called = Boolean(plan && plan.calls.length > 0);
+  const locked = calledCycles(plan);
+  const counters = points.filter((p) => p.kind === "counter" && p.equipment_id === equipment && p.active);
+  const usable = compatibleStrategies(strategies, kind);
+  const chosen = usable.find((s) => s.id === strategy);
+  const lists = applicableTaskLists(engineering.data?.task_lists ?? [], equipment);
+  const checks = planCycleChecks(cycles, lists);
+  const ready = cycles.every((c) => (parseAmount(c.interval) ?? 0) > 0);
+  const byCounter = kind === "counter";
+
+  const update = (i: number, part: Partial<PlanCycleDraft>) => setCycles((all) => all.map((c, n) => (n === i ? { ...c, ...part } : c)));
+  /** Un seul cycle garde le libellé simple ; les suivants portent leur numéro. */
+  const numbered = (base: string, i: number) => (i === 0 ? base : `${base} ${i + 1}`);
+  const suffix = (i: number) => (i === 0 ? "" : `-${i}`);
+  const pickStrategy = (id: string) => {
+    const s = usable.find((x) => x.id === id);
+    setStrategy(id);
+    setCycles(s ? s.packages.map((p) => ({ label: p.label, interval: plain(p.interval_value), unit: s.unit, task_list_code: "" })) : [EMPTY_CYCLE]);
+  };
+
+  return <FormDialog title={plan ? tr("maintenance:plan.edit_title", { code: plan.code }) : tr("maintenance:preventive.nouveau_plan_de_maintenance")}
+    busy={busy} onClose={onClose}
+    canSubmit={Boolean(equipment && code.trim() && name.trim() && ready && (!byCounter || plan || point) && (!checks.parts || warehouse))}
+    onSubmit={() => onSubmit({
+      ...(plan ? { id: plan.id, expected_version: plan.version }
+        : { code, equipment_id: equipment, kind, ...(byCounter ? { point_id: point } : {}), ...(chosen ? { strategy_id: chosen.id } : {}) }),
+      name, priority, warehouse_id: warehouse || null, cycles: cyclesInput(cycles, kind),
+      ...(byCounter ? { counter_call_offset: parseAmount(offset) ?? 0 } : { call_horizon_days: parseAmount(horizon) }),
+      // Une fois le plan appelé, départ et mode de calcul ne changent plus : ils ne sont même pas envoyés.
+      ...(called ? {} : { scheduling, ...(byCounter ? { start_counter: parseAmount(startCounter) ?? 0 } : { start_date: start }) }),
+    })}>
+    {plan ? <p className="text-sm text-muted-foreground">{plan.equipment_code} — {plan.equipment_name}</p> : <>
+      <FieldSelect id="eam-plan-equipment" label={tr("maintenance:preventive.equipement")} value={equipment}
+        onChange={(v) => { setEquipment(v); setPoint(""); setCycles((all) => all.map((c) => ({ ...c, task_list_code: "" }))); }}
+        options={setup.equipment.map((e) => ({ value: e.id, label: `${e.code} — ${e.name}` }))} />
+      <TextField id="eam-plan-code" label={tr("maintenance:preventive.code")} value={code} onChange={setCode} required />
+    </>}
+    <TextField id="eam-plan-name" label={tr("maintenance:preventive.nom")} value={name} onChange={setName} required />
+    {!plan && <>
+      <FieldSelect id="eam-plan-kind" label={tr("maintenance:preventive.declenchement")} value={kind}
+        onChange={(v) => { setKind(v as "time" | "counter"); setStrategy(""); setCycles([EMPTY_CYCLE]); }}
+        options={[{ value: "time", label: tr("maintenance:messages.calendaire") }, { value: "counter", label: tr("maintenance:messages.compteur") }]} />
+      <FieldSelect id="eam-plan-strategy" label={tr("maintenance:preventive.strategie")} value={strategy} onChange={pickStrategy}
+        placeholder={tr("maintenance:plan.no_strategy")} options={usable.map((s) => ({ value: s.id, label: `${s.code} — ${s.name}` }))} />
+      {chosen && <p className="text-xs text-muted-foreground">{tr("maintenance:preventive.cycles_copies_de_la_strategie")} {chosen.packages
+        .map((p) => tr("maintenance:tpl.every", { label: p.label, value: formatNumber(Number(p.interval_value)), unit: CYCLE_UNIT_LABEL[chosen.unit] })).join(" ; ")}</p>}
+      {byCounter && <>
+        <FieldSelect id="eam-plan-point" label={tr("maintenance:preventive.compteur")} value={point} onChange={setPoint} placeholder="—"
+          options={counters.map((p) => ({ value: p.id, label: `${p.code} — ${p.label} (${p.unit})` }))} />
+        {counters.length === 0 && <p className="text-xs text-muted-foreground">{tr("maintenance:preventive.creez_d_abord_un_point_de_type_compteur_sur_cet")}</p>}
+      </>}
+    </>}
+    {byCounter
+      ? <TextField id="eam-plan-start-counter" label={tr("maintenance:preventive.compteur_de_depart")} value={startCounter} onChange={setStartCounter} disabled={called} />
+      : <TextField id="eam-plan-start" label={tr("maintenance:preventive.debut")} type="date" value={start} onChange={setStart} required disabled={called} />}
+
+    <fieldset className="min-w-0 space-y-3 rounded-md border p-3">
+      <legend className="px-1 text-sm font-medium">{tr("maintenance:plan.cycles")}</legend>
+      {cycles.map((c, i) => {
+        const fixed = Boolean(chosen) || Boolean(c.id && locked.has(c.id));
+        const orphan = c.task_list_code !== "" && Boolean(engineering.data) && !lists.some((t) => t.code === c.task_list_code);
+        return <div key={c.id ?? `new-${i}`} className={`grid gap-3 sm:grid-cols-2 ${i > 0 ? "border-t pt-3" : ""}`} data-testid="eam-plan-cycle">
+          {fixed
+            ? <p className="text-sm sm:col-span-2">{tr("maintenance:tpl.every", { label: c.label, value: c.interval, unit: CYCLE_UNIT_LABEL[c.unit] })}</p>
+            : <>
+              <TextField id={`eam-plan-interval${suffix(i)}`} value={c.interval} onChange={(v) => update(i, { interval: v })} required
+                label={numbered(byCounter ? tr("maintenance:preventive.intervalle_unites_du_compteur") : tr("maintenance:preventive.intervalle"), i)} />
+              {!byCounter && <FieldSelect id={`eam-plan-unit${suffix(i)}`} label={numbered(tr("maintenance:preventive.unite"), i)} value={c.unit}
+                onChange={(v) => update(i, { unit: v as CycleUnit })} options={(["day", "week", "month"] as const).map((u) => ({ value: u, label: CYCLE_UNIT_LABEL[u] }))} />}
+            </>}
+          <div className="min-w-0 sm:col-span-2"><FieldSelect id={`eam-plan-list${suffix(i)}`} label={numbered(tr("maintenance:plan.task_list"), i)}
+            value={c.task_list_code} onChange={(v) => update(i, { task_list_code: v })} placeholder={tr("maintenance:plan.no_task_list")}
+            options={[...(orphan ? [{ value: c.task_list_code, label: tr("maintenance:plan.list_unavailable", { code: c.task_list_code }) }] : []),
+              ...lists.map((t) => ({ value: t.code, label: `${t.code} — ${t.name}${t.class_code ? ` (${t.class_code})` : ""}` }))]} /></div>
+          {!fixed && cycles.length > 1 && <Button type="button" size="sm" variant="ghost" className="justify-self-start"
+            onClick={() => setCycles((all) => all.filter((_, n) => n !== i))}>{tr("maintenance:plan.remove_cycle", { n: i + 1 })}</Button>}
+        </div>;
+      })}
+      {!chosen && <Button type="button" size="sm" variant="outline" disabled={cycles.length >= 50}
+        onClick={() => setCycles((all) => [...all, EMPTY_CYCLE])}>{tr("maintenance:plan.add_cycle")}</Button>}
+      {locked.size > 0 && <p className="text-xs text-muted-foreground">{tr("maintenance:plan.cycle_locked")}</p>}
+      {checks.withoutList && <p className="text-xs text-muted-foreground" data-testid="eam-plan-no-list">{tr("maintenance:plan.no_list_warning")}</p>}
+      {engineering.error && <p role="alert" className="text-xs text-destructive">{engineering.error.message}</p>}
+    </fieldset>
+    <FieldSelect id="eam-plan-warehouse" label={`${tr("maintenance:plan.warehouse")}${checks.parts ? " *" : ""}`} value={warehouse} onChange={setWarehouse}
+      placeholder="—" options={setup.warehouses.map((w) => ({ value: w.id, label: w.name }))} />
+    {checks.parts && !warehouse && <p className="text-xs text-destructive">{tr("maintenance:plan.warehouse_required")}</p>}
+    {byCounter
+      ? <TextField id="eam-plan-offset" label={tr("maintenance:plan.offset_field")} value={offset} onChange={setOffset} />
+      : <TextField id="eam-plan-horizon" type="number" min="0" value={horizon} onChange={setHorizon}
+        label={tr("maintenance:plan.horizon_field", { n: setup.settings.default_call_horizon_days ?? 14 })} />}
+    <FieldSelect id="eam-plan-scheduling" label={tr("maintenance:preventive.echeance_suivante_calculee")} value={scheduling} onChange={setScheduling} disabled={called}
+      options={[{ value: "fixed", label: tr("maintenance:messages.sur_un_rythme_fixe") }, { value: "from_completion", label: tr("maintenance:messages.depuis_la_realisation_precedente") }]} />
+    {called && <p className="text-xs text-muted-foreground">{tr("maintenance:plan.start_locked")}</p>}
+    <FieldSelect id="eam-plan-priority" label={tr("maintenance:preventive.priorite_des_ordres")} value={priority} onChange={setPriority}
+      options={Object.entries(PRIORITY_LABEL).map(([v, l]) => ({ value: v, label: l }))} />
+  </FormDialog>;
+}

@@ -1,0 +1,101 @@
+# Downtime — noyau du pilote synthétique dans QERP
+
+## Références ERP et adaptation
+
+- [ERPNext Downtime Entry](https://docs.frappe.io/erpnext/downtime-entry) rattache un arrêt à une machine et conserve sa durée. QERP conserve un événement unique par point opérationnel, avec un numéro serveur, un début et une fin observée. La durée est calculée à partir des instants ; un événement ouvert n'est pas compté comme une durée définitive.
+- [ERPNext Workstation](https://docs.frappe.io/erpnext/workstation) décrit les postes et leurs horaires de travail. QERP place les points synthétiques dans Downtime et n'invente pas de disponibilité officielle : le temps requis et les périodes UNKNOWN doivent être qualifiés avant ce KPI.
+- [Odoo Maintenance Requests](https://www.odoo.com/documentation/18.0/applications/inventory_and_mrp/maintenance/maintenance_requests.html) suit les demandes concernant équipements et centres de travail. Dans QERP, les diagnostics et ordres restent propriétaires d'EAM ; Downtime ne stocke qu'une référence éventuelle et une qualification opérationnelle.
+
+## Tranche en cours
+
+Une initialisation explicite crée les points fictifs `SYN-P1`, `SYN-P2A`, `SYN-P2B` et `SYN-P3` pour `SYN-01` / `SYN-A` / `SYN-L1`, tous à l'état `UNKNOWN`. Le module pourra ensuite enregistrer une observation d'état, déclarer un événement synthétique, confirmer sa reprise, consulter le registre et afficher des compteurs provisoires. Aucune absence d'événement ne prouve `RUNNING`. Les valeurs métier sont conservées dans des tables propres à Downtime avec `tenant_id`, droits et historique ; aucun enregistrement Production, EAM ou Stocks n'est modifié.
+
+Cette tranche ne prononce pas Gate A/B ni une publication KPI. Les imports F024 déjà en attente restent distincts des événements manuels du pilote jusqu'à un rapprochement et une validation explicites. Les écrans `reporting`, `master-data` et `settings` n'exposent encore que les données du noyau ; qualification, shifts, approbation, timeline et connecteurs simulés restent à construire.
+
+## Essai local QERP — 21 décembre 2026
+
+La migration V431 est appliquée par Flyway au volume `qerp-dev`, après sauvegarde dans `output/qerp-before-v353-20261221.dump`. Elle n'active aucun tenant supplémentaire. Les fonctions du pilote refusent une société différente, un module inactif et les permissions manquantes. Les 4 points ne sont créés que par le bouton d'initialisation explicite. Le scénario SQL transactionnel a vérifié initialisation, déclaration, rejet d'un deuxième événement ouvert pour le même point, refus de `RUNNING` avant confirmation, clôture et historique à deux versions ; la transaction a été annulée.
+
+L'API locale sous JDK 25 est sur `http://127.0.0.1:8090` ; le bundle web sur `http://127.0.0.1:8081/downtime`. Après connexion avec la société locale où Downtime est actif : ouvrir **Downtime → Settings**, initialiser les points, consulter **Control Room**, observer un état, déclarer un arrêt dans **Transactions**, puis cliquer **Confirmer la reprise** dans le registre. Les compteurs du tableau de bord sont provisoires et la disponibilité reste « Non calculable » tant que le temps requis et `UNKNOWN` ne sont pas gouvernés. L'import CSV reste dans **Downtime → Import CSV**.
+
+Vérifications : TypeScript, compilation Java locale avec JDK 25, construction de l'image API avec JDK 25, 22 tests front ciblés, 248 paires de migrations synchronisées, Flyway V431 et réponses HTTP 200 des services API/web. Un essai transactionnel supplémentaire confirme le refus d'un tenant différent et d'un acteur inconnu. La recette via une session navigateur authentifiée reste à exécuter.
+
+La compilation des tests Java sur Windows échoue toujours avec `Cannot close compiler resources` et des classes principales introuvables pendant `test-compile`. `clean test-compile` ne peut pas supprimer `services/api/target` dans cette session. La compilation principale et l'image Docker passent ; cette anomalie de la chaîne de tests doit être résolue avant de considérer la suite de tests Java comme validée.
+
+## Reprise du 21/12/2026 (branche `module/downtime`)
+
+V430 et V431 remplacent V352 et V353, jamais fusionnées (plage V352–V359 réservée à la Maintenance). Les résultats cités plus haut
+datent des anciens numéros. Une base qui a reçu V352 ou V353 doit être restaurée d'une sauvegarde antérieure ou recréée.
+
+- Déclaration : refus d'un début dans le futur, d'un événement déjà ouvert ou chevauchant sur le même point, d'une marche observée
+  après le début. Une observation d'arrêt antérieure à la saisie ne bloque plus la déclaration ; elle reste l'état courant.
+- Reprise : l'utilisateur saisit l'heure réelle ; auparavant l'heure du clic allongeait l'arrêt.
+- Quarts : toutes les pages d'événements du quart sont totalisées ; le quart en cours s'ouvre par défaut, y compris après minuit.
+- Tables rattachées au module Downtime, avec les quatre politiques restrictives communes.
+- Preuves : `DowntimePiloteIT`, `DowntimeWorkspace.test.tsx`, `downtime-shifts.test.ts`.
+
+Inchangé : données synthétiques seulement, aucun indicateur publié, aucune mise en production.
+
+## Données de base et règles, V432 (lot MII-1, branche `module/downtime-mii`)
+
+Structure reprise de SAP MII / OEE et validée par le propriétaire le 21/12/2026. Ce lot ne crée aucun arrêt réel et ne publie aucun indicateur.
+
+- **Lignes** (`downtime_lines`) : un site de Production (`core_sites`), qui porte aussi le fuseau horaire.
+- **Points d'arrêt** (`downtime_points`) : un poste de production rattaché au même site dans Production, un équipement facultatif, goulot ou non,
+  dates de validité. Une machine n'est suivie que par un point actif.
+- **Motifs** (`downtime_reasons`) : famille, catégorie, motif. Le motif porte l'effet sur le temps (planifié, non planifié, flux) et peut être limité
+  à des points. Une liste de départ est proposée à la demande, jamais imposée.
+- **Quarts** (`downtime_shifts`) : heures locales du site, pauses, jours travaillés du calendrier Maintenance. Deux quarts du même site
+  (ou de la même ligne) ne se chevauchent pas. Une ligne qui a ses propres quarts n'utilise plus ceux du site.
+- **Règles** (`downtime_settings`) : seuil de micro-arrêt (10 min par défaut), micro-arrêts comptés ou non, règle d'arrêt de la ligne, délai de
+  saisie tardive (vide = aucun contrôle), motif obligatoire. Elles s'appliqueront à partir du lot MII-2.
+- Droits `downtime.master` et `downtime.settings`, donnés à l'administrateur. Tables fermées : tout passe par `downtime_master`
+  (API `POST /api/v1/downtime/master/{action}`), avec contrôle de version et historique `downtime_master_history`.
+- `downtime_pilot_events.event_no` est unique par société, et non plus pour toute la base.
+
+Limites connues : les exceptions datées des calendriers Maintenance ne sont pas encore lues ; la page Quarts reste celle du pilote (Q1 / Q2) jusqu'au
+lot MII-4 (passation) ; le pilote garde ses points `SYN-`. Preuves : `DowntimeDonneesDeBaseIT`, `DowntimeMasterData.test.tsx`, `downtime-master.test.ts`.
+
+## Arrêts réels, V433 (lot MII-2, branche locale `module/downtime-mii2`)
+
+Ni publié, ni déployé. Aucun indicateur n'est calculé. Le pilote `SYN-` reste séparé.
+
+- **Arrêt** (`downtime_stops`) : numéro `ARR-AAAA-#####` du registre commun, point, début, reprise facultative, observation. Heures saisies à l'heure du
+  site, à la minute. Une clé de requête empêche qu'un renvoi crée deux arrêts. Deux arrêts d'un même point ne se chevauchent pas.
+- **Parts de motif** (`downtime_stop_segments`) : elles se suivent et couvrent toute la durée. Fractionner garde un seul arrêt. L'effet sur le temps est
+  photographié : changer ou désactiver un motif ne reclasse pas le passé. Une part « À qualifier » compte comme non planifiée.
+- **Quarts** : découpe calculée à la lecture, avec le temps hors quart. Un arrêt à cheval sur deux quarts reste un seul arrêt.
+- **État d'un point** : arrêté, en marche seulement si quelqu'un l'a constaté depuis le début du quart, sinon inconnu.
+- **Avis de maintenance** : l'arrêt cite un avis du même équipement, ou demande sa création à la Maintenance (`maintenance('notify')`). Aucune copie.
+  Clore l'avis ou l'ordre ne clôt jamais l'arrêt.
+- **Règles appliquées** : délai de saisie tardive et motif obligatoire. Annulation motivée ; l'arrêt annulé reste au registre.
+- Droits existants : `downtime.read`, `downtime.observe`, `downtime.declare`. Tables fermées, tout passe par `downtime_stop`
+  (API `POST /api/v1/downtime/stop/{action}`), avec contrôle de version et historique. Pièces jointes du type `downtime_stop`.
+
+Points à trancher par le propriétaire :
+
+1. **F012** : le constat de marche est un geste par point. Faut-il une confirmation obligatoire au début de chaque quart ?
+2. **F015** : corriger un motif est tracé, sans circuit. Faut-il contester une cause et la faire arbitrer par une autre personne ?
+3. **F022** : un arrêt cite un seul avis, et l'ordre de travail se lit dans la Maintenance depuis cet avis. Faut-il plusieurs avis par arrêt ?
+
+Preuves : `DowntimeArretsReelsIT`, `DowntimeConcurrenceIT`, `DowntimeStops.test.tsx`, parcours sur site 137, sauvegarde puis rechargement d'une société avec arrêts.
+
+## V434 : disponibilité, causes et exports (lot MII-3)
+
+Les chiffres sont **provisoires**. Rien n'est figé avant le lot MII-4 : changer un quart, une ligne ou une règle recalcule aussi le passé.
+
+- **Une seule définition** : `dt_measures`, en minutes, par point, quart et jour de production. Les écrans et les exports ne recalculent rien.
+- **Temps requis** = quarts moins pauses, moins les arrêts planifiés et le flux.
+- **Disponibilité** = (temps requis - arrêts non planifiés) / temps requis. Le total additionne des minutes, jamais des pourcentages.
+- **Preuve** : le temps qui précède le premier constat du quart est « sans preuve ». S'il en reste, le résultat est « Non calculable » avec la couverture.
+  Un constat saisi dans la tolérance (`check_grace_minutes`, 15 par défaut) vaut depuis le début du quart.
+- **Micro-arrêts** : durée inférieure **ou égale** au seuil. Ils sont montrés à part et ne baissent la disponibilité que si la société le choisit.
+- **Règle ajoutée, à confirmer par le propriétaire** : `exclude_scheduled` (oui par défaut). À non, arrêts planifiés et flux comptent comme indisponibilité.
+- **Jour de production** : un quart de nuit compte sur le jour où il commence. Le registre, lui, filtre par jour civil.
+- **Causes** : la liste comprend les micro-arrêts et les arrêts planifiés, avec leur part à part. Chaque ligne ouvre les arrêts qui la composent (200 au plus).
+- **Écrans** : tableau de bord (sept derniers jours), rapports (site, ligne, point, quart, période de 366 jours au plus), exports Excel, CSV et PDF.
+- **Accès** : `downtime.read`, `downtime_report`, API `POST /api/v1/downtime/report/{summary|contributions}`.
+- **Dépendance** : `dt_stops_in` suppose que deux arrêts non annulés d'un point ne se chevauchent jamais. `downtime_stop('declare')`, seul à insérer un arrêt, le garantit sous le verrou du point. Un futur import devra passer par lui ou refaire ce contrôle.
+- **Non calculés ici** : disponibilité d'une ligne (MII-5), MTTR et MTBF (Maintenance), TRS.
+
+Preuves : `DowntimeIndicateursIT`, `DowntimeReport.test.tsx`, parcours sur site 138.

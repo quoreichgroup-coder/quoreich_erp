@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { tr } from "@/i18n";
 import { supabase } from "@/integrations/supabase/client";
 import { useTenantId, fetchTenantId } from "@/hooks/use-tenant";
 import { apiGet, apiPost, apiPut, isApiEnabled } from "@/api/client";
@@ -121,8 +122,8 @@ export function useApplyAccountingFramework() {
       invalidate();
       toast.success(
         r.rolesAssigned === 0 && r.accountsCreated === 0
-          ? "Référentiel déjà appliqué : rien n'a changé"
-          : `Référentiel appliqué : ${r.accountsCreated} compte(s) créé(s), ${r.rolesAssigned} rôle(s) paramétré(s)`,
+          ? tr("gl:posting_panel.already_applied")
+          : tr("gl:posting_panel.applied", { accounts: r.accountsCreated, roles: r.rolesAssigned }),
       );
     },
     onError: (e: Error) => toast.error(e.message),
@@ -151,7 +152,7 @@ export function useAssignPostingAccount() {
     },
     onSuccess: () => {
       invalidate();
-      toast.success("Compte de comptabilisation enregistré");
+      toast.success(tr("gl:posting_panel.saved"));
     },
     onError: (e: Error) => toast.error(e.message),
   });

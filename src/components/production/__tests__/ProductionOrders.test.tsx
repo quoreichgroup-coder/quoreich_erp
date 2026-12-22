@@ -1,0 +1,77 @@
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { beforeEach, expect, it, vi } from "vitest";
+import { ProductionOrders, type ProductionOrder } from "../ProductionOrders";
+
+const backend = vi.hoisted(() => ({ request: vi.fn() }));
+vi.mock("@/api/production", async original => ({ ...await original<typeof import("@/api/production")>(), productionOrderRequest: backend.request }));
+
+const context = { tenant_id: "tenant", can_order: true, can_execute: true, can_close: true,
+  versions: [{ id: "v1", code: "VER-1", name: "Standard", item_code: "P-1", item_name: "Bread", site_name: "Plant", unit_name: "pc" }],
+  warehouses: [{ id: "w1", code: "MAIN", name: "Main" }] };
+let order: ProductionOrder;
+function show() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+  return render(<QueryClientProvider client={client}><ProductionOrders tenant="tenant" /></QueryClientProvider>);
+}
+beforeEach(() => {
+  order = { tenant_id: "tenant", id: "o1", number: "OF-2027-0001", status: "created", row_version: 1, item_code: "P-1", item_name: "Bread",
+    unit_name: "pc", site_name: "Plant", quantity: 6, start_date: "2027-03-02", due_date: null, issue_warehouse_name: "Main",
+    receipt_warehouse_name: "Main", version_code: "VER-1", planned_cost: null, planned_unit_cost: null, issued_value: 0, returned_value: 0,
+    activity_value: 0, received_quantity: 0, received_value: 0, actual_cost: null, variance: null, variance_to_stock: null,
+    components: [{ id: "c1", position: 10, item_code: "C-1", item_name: "Flour", unit_name: "kg", planned_quantity: 14, issued_quantity: 0,
+      returned_quantity: 0, available: 100, backflush: false }],
+    operations: [{ id: "op1", position: 10, name: "Bake", work_center_code: "OVEN", planned_minutes: 14, confirmed_minutes: 0, hourly_rate: 6000,
+      yield_quantity: 0, scrap_quantity: 0, final: false }], confirmations: [], movements: [] };
+  backend.request.mockReset();
+  backend.request.mockImplementation(async (_tenant: string, action: string, data: Record<string, unknown>) => {
+    if (action === "context") return context;
+    if (action === "wip_preview") return { tenant_id: "tenant", date: "2027-02-28", rows: [], total: 0, posted: false };
+    if (action === "wip_runs") return { tenant_id: "tenant", rows: [] };
+    if (action === "list") return { tenant_id: "tenant", rows: [order] };
+    if (action === "create") return order;
+    if (action === "release") { order = { ...order, status: "released", row_version: 2, planned_cost: 2100, planned_unit_cost: 350 }; return order; }
+    if (action === "issue") {
+      order = { ...order, issued_value: 500, components: order.components!.map(c => ({ ...c, issued_quantity: Number((data.lines as { quantity: string }[])[0].quantity) })) };
+      return order;
+    }
+    return order;
+  });
+});
+it("creates an order from an approved version with a fresh request key", async () => {
+  show();
+  fireEvent.click(await screen.findByRole("button", { name: "Nouvel ordre" }));
+  fireEvent.change(screen.getByLabelText("Version de fabrication"), { target: { value: "v1" } });
+  fireEvent.change(screen.getByLabelText("Quantité"), { target: { value: "6" } });
+  fireEvent.click(screen.getByRole("button", { name: "Créer l'ordre" }));
+  await waitFor(() => expect(backend.request).toHaveBeenCalledWith("tenant", "create", expect.objectContaining({
+    version_id: "v1", quantity: "6", issue_warehouse_id: "w1", receipt_warehouse_id: "w1", request_id: expect.any(String) })));
+  await waitFor(() => expect(backend.request).toHaveBeenCalledWith("tenant", "read", { id: "o1" }));
+});
+it("releases with the row version, then issues only the typed component quantities", async () => {
+  show();
+  fireEvent.click(await screen.findByRole("button", { name: "OF-2027-0001" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Lancer" }));
+  await waitFor(() => expect(backend.request).toHaveBeenCalledWith("tenant", "release", expect.objectContaining({ id: "o1", row_version: 1 })));
+  const input = await screen.findByLabelText("Quantité à mouvementer pour C-1");
+  fireEvent.change(input, { target: { value: "10" } });
+  fireEvent.click(screen.getByRole("button", { name: "Sortir" }));
+  await waitFor(() => expect(backend.request).toHaveBeenCalledWith("tenant", "issue", expect.objectContaining({
+    id: "o1", lines: [{ component_id: "c1", quantity: "10" }] })));
+});
+it("shows the database refusal and keeps cancel disabled without a reason", async () => {
+  backend.request.mockImplementation(async (_tenant: string, action: string) => {
+    if (action === "context") return context;
+    if (action === "wip_preview") return { tenant_id: "tenant", date: "2027-02-28", rows: [], total: 0, posted: false };
+    if (action === "wip_runs") return { tenant_id: "tenant", rows: [] };
+    if (action === "list") return { tenant_id: "tenant", rows: [order] };
+    if (action === "read") return order;
+    throw new Error("Taux horaire manquant pour le poste OVEN");
+  });
+  show();
+  fireEvent.click(await screen.findByRole("button", { name: "OF-2027-0001" }));
+  expect(await screen.findByRole("button", { name: "Annuler l'ordre" })).toBeDisabled();
+  fireEvent.click(screen.getByRole("button", { name: "Lancer" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Taux horaire manquant pour le poste OVEN");
+  expect(within(screen.getByRole("table", { name: "Ordres de fabrication" })).getByText("Créé")).toBeInTheDocument();
+});

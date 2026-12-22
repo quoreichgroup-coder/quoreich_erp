@@ -1,5 +1,6 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
 import { identifiants, RUN, surveiller, verifierSocieteE2E } from "./outils";
+import { chercherEquipement } from "./maintenance-outils";
 
 /*
  * Maintenance V231–V269 (module « en développement ») : poste de travail, point de compteur et plan préventif,
@@ -18,7 +19,8 @@ async function activerMaintenance(page: Page) {
   await page.goto("/admin/modules");
   const activer = page.getByRole("button", { name: /^Activer Maintenance/ });
   const desactiver = page.getByRole("button", { name: /^Désactiver Maintenance/ });
-  await expect(activer.or(desactiver)).toBeVisible();
+  // Pendant le chargement des modules de la société, la page montre « Activer » désactivé : attendre un bouton actif.
+  await expect(activer.or(desactiver)).toBeEnabled();
   if (await desactiver.isVisible()) return;
   await activer.click();
   const dialog = page.getByRole("dialog");
@@ -53,6 +55,7 @@ test("maintenance préventive : compteur, plan, alerte, planification, indicateu
   await d.getByRole("button", { name: "Enregistrer" }).click();
   await expect(d).toBeHidden();
   await page.goto("/maintenance/master-data");
+  await chercherEquipement(page, equipement);
   await page.locator("tr").filter({ hasText: equipement }).getByRole("button", { name: "Décrire" }).click();
   d = page.getByRole("dialog");
   await d.getByLabel("Criticité").selectOption("high");
@@ -100,6 +103,18 @@ test("maintenance préventive : compteur, plan, alerte, planification, indicateu
   await releve(page, compteur, "260");
   await expect(toast(page, /1 ordre\(s\) préventif\(s\) créé\(s\)/)).toBeVisible();
   await expect(lignePlan).toContainText(/Appelé · OTM-/);
+  // Détail du plan (V436) : historique, échéance suivante calculée par le moteur, modification qui garde l'historique.
+  await page.getByRole("button", { name: `Ouvrir le plan ${plan}` }).click();
+  const detail = page.getByTestId("eam-plan-panel");
+  await expect(detail.getByTestId("eam-plan-history").getByRole("link", { name: /^OTM-/ })).toHaveCount(1);
+  await detail.getByRole("button", { name: "Modifier le plan" }).click();
+  d = page.getByRole("dialog", { name: `Modifier le plan ${plan}` });
+  await d.getByLabel("Nom *").fill(`Vidange 250 heures ${RUN}`);
+  await d.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(detail.getByRole("heading", { name: new RegExp(`Vidange 250 heures ${RUN}`) })).toBeVisible();
+  await expect(detail.getByTestId("eam-plan-history").getByRole("link", { name: /^OTM-/ })).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(detail).toBeHidden();
 
   obs.etape("seuil franchi : alerte convertie en notification");
   await page.getByRole("button", { name: "Nouveau point" }).click();
@@ -165,7 +180,7 @@ test("maintenance préventive : compteur, plan, alerte, planification, indicateu
   await expect(toast(page, "Défaillance qualifiée")).toBeVisible();
   await expect(avis).toContainText("Panne");
 
-  await page.goto("/maintenance/transactions?tab=planning");
+  await page.goto("/maintenance/transactions?tab=planning&view=orders");
   // L'ordre préventif arrive daté de son échéance : le reporter exige un motif.
   const ordre = page.getByRole("tabpanel", { name: "Planification" }).locator("tr").filter({ hasText: `Vidange 250 h ${RUN}` });
   await expect(ordre).toContainText(/OTM-\d{4}-\d{4}/);
@@ -187,6 +202,13 @@ test("maintenance préventive : compteur, plan, alerte, planification, indicateu
   await expect(page.locator("tr").filter({ hasText: equipement })).toBeVisible();
   await expect(page.getByText("Pareto des défaillances", { exact: true })).toBeVisible();
   await expect(page.locator("tr").filter({ hasText: dommage })).toBeVisible();
+  // Lot E1 : tendances calculées par la base (12 mois), carnet dessiné, tableau des données ouvert.
+  const tendances = page.getByTestId("eam-trends-full");
+  await expect(tendances.getByTestId("eam-trend-backlog").locator(".recharts-surface")).toBeVisible({ timeout: 30_000 });
+  await tendances.getByText("Voir les données").click();
+  await expect(tendances.getByRole("table", { name: "Tendances" }).locator("tbody tr")).toHaveCount(12);
+  await page.goto("/maintenance");
+  await expect(page.getByTestId("eam-trends-dashboard").getByTestId("eam-trend-backlog").locator(".recharts-surface")).toBeVisible({ timeout: 30_000 });
 
   await obs.joindre(testInfo);
   expect(obs.inattendus(), JSON.stringify(obs.inattendus(), null, 2)).toEqual([]);

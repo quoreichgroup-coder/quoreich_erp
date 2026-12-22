@@ -94,7 +94,7 @@
   "noContributions": "No calculated contributions.",
   "morePaths_one": "Show the next path",
   "morePaths_other": "Show the next {{count}} paths",
-  "independentReviewHint": "Approval requires an authorized person who did not contribute to preparation.",
+  "independentReviewHint": "By default, approval requires an authorized person who did not help prepare the document. This check is set under “Segregation of duties”.",
   "invalidValidity": "The end date must be later than the start date.",
   "validityHint": "Dates are suggested from the site and source revision. Check the period; the end date is exclusive.",
   "childValidityTitle": "Child revision validity",
@@ -126,11 +126,11 @@
   "forecastSales": {
     "publish": "Save to master production schedule",
     "published": "Demand saved · version {{version}}",
-
     "title": "Match sales orders",
     "hint": "You may leave all orders unchecked; the full forecast then remains as demand and Sales is not required. Otherwise, select sales lines to assign to this site and date.",
     "loading": "Loading sales order lines…",
     "empty": "No confirmed sales order lines have an outstanding quantity for this product.",
+    "salesInactive": "The Sales module is not active: the forecast is used on its own, without customer orders.",
     "selected": "Selected outstanding quantity · {{amount}}",
     "line": "Ordered on {{date}} · ordered {{ordered}} · delivered {{delivered}} · outstanding {{remaining}}",
     "calculate": "Simulate demand",
@@ -170,7 +170,16 @@
       "loading": "Loading MPS snapshots…",
       "empty": "No MPS snapshots have been saved."
     },
-    "columns": { "version": "Version and source", "date": "Need date", "site": "Site", "product": "Product", "forecast": "Forecast", "sales": "Selected orders", "demand": "Published demand", "sources": "Traceability" }
+    "columns": {
+      "version": "Version and source",
+      "date": "Need date",
+      "site": "Site",
+      "product": "Product",
+      "forecast": "Forecast",
+      "sales": "Selected orders",
+      "demand": "Published demand",
+      "sources": "Traceability"
+    }
   },
   "forecast": {
     "hint": "Choose a UTF-8 forecast CSV (up to 5,000 records). Each record needs a unique reference, a site code, a product code, a YYYY-MM-DD date and a quantity in the product unit. Check the totals before saving a version.",
@@ -221,7 +230,8 @@
     "versions": "Production versions",
     "version-reviews": "Version reviews",
     "version-history": "Version history",
-    "version-requirements": "Requirements by version"
+    "version-requirements": "Requirements by version",
+    "orders": "Production orders"
   },
   "view": {
     "dashboard": {
@@ -257,7 +267,9 @@
     "prepare": "Prepare drafts",
     "approve": "Independent approval",
     "sites": "Manage sites",
-    "resources": "Bind work centers"
+    "resources": "Bind work centers",
+    "publish": "Plan and master schedule publication",
+    "settings": "Production configuration"
   },
   "allowed": "Allowed",
   "notAllowed": "Not allowed",
@@ -481,6 +493,132 @@
       "reject": "Rejection",
       "reopen": "Draft reopened",
       "deactivate": "Reasoned withdrawal"
+    }
+  },
+  "settingsCard": {
+    "title": "Production settings",
+    "loading": "Loading settings…",
+    "secondPerson": "Approval by someone other than the preparer",
+    "secondPersonOn": "On: a bill of materials, routing or version is approved by an authorized person who did not help prepare it.",
+    "secondPersonOff": "Off: the preparer may approve their own work if they hold the approval right. Every decision is still recorded.",
+    "readOnly": "Only a holder of the “Configure production” right can change this setting.",
+    "reason": "Reason for the change",
+    "save": "Save",
+    "cancel": "Cancel",
+    "saved": "Setting saved.",
+    "history": "Change history",
+    "turnedOn": "segregation turned on",
+    "turnedOff": "segregation turned off",
+    "itemPolicyChanged": "item backflush changed",
+    "itemPolicies": "Backflush by item",
+    "backflushOn": "backflushed",
+    "backflushOff": "issued manually",
+    "field": {
+      "backflush_default": "Backflush components at confirmation",
+      "require_activity_rate": "Require an hourly rate on every work centre at release",
+      "release_requires_availability": "Refuse release when a component is short",
+      "over_receipt_pct": "Receipt tolerance above the order quantity (%)",
+      "approval_second_person": "Approval by another person"
+    },
+    "help": {
+      "backflush_default": "Default for new orders; an item may have its own setting. Off: every issue is entered.",
+      "require_activity_rate": "On: a work centre without an hourly rate blocks the release; cost is never assumed to be zero.",
+      "release_requires_availability": "Off: the release reports shortages without blocking.",
+      "over_receipt_pct": "0: never receive more than the order quantity."
+    },
+    "itemPolicyForm": "Set an item",
+    "itemPolicyItem": "Stocked item",
+    "itemPolicyMode": "Component",
+    "itemPolicyDefault": "company setting applies",
+    "itemPolicyApply": "Apply to item",
+    "itemPolicyReason": "Reason for the item setting"
+  },
+  "orders": {
+    "title": "Production orders",
+    "loading": "Loading orders…",
+    "filterStatus": "Status",
+    "all": "All",
+    "newOrder": "New order",
+    "create": "Create order",
+    "cancelForm": "Close",
+    "version": "Production version",
+    "choose": "Choose…",
+    "quantity": "Quantity",
+    "startDate": "Start",
+    "dueDate": "Due date",
+    "issueWarehouse": "Issue warehouse",
+    "receiptWarehouse": "Receipt warehouse",
+    "number": "Number",
+    "item": "Item",
+    "statusLabel": "Status",
+    "empty": "No production order.",
+    "status": {
+      "created": "Created",
+      "released": "Released",
+      "completed": "Completed",
+      "closed": "Closed",
+      "cancelled": "Cancelled"
+    },
+    "plannedCost": "Planned cost",
+    "plannedUnitCost": "Planned unit cost",
+    "issued": "Components issued",
+    "returned": "Components returned",
+    "activity": "Activity",
+    "received": "Received",
+    "actualCost": "Actual cost",
+    "variance": "Variance",
+    "date": "Date",
+    "reason": "Reason (cancellation, reversal)",
+    "release": "Release",
+    "cancel": "Cancel order",
+    "complete": "Technically complete",
+    "close": "Close",
+    "components": "Components",
+    "planned": "Planned",
+    "issuedQty": "Issued",
+    "returnedQty": "Returned",
+    "available": "Available in warehouse",
+    "toMove": "Quantity",
+    "toMoveFor": "Quantity to move for {{item}}",
+    "backflush": "Backflush",
+    "issue": "Issue",
+    "return": "Return",
+    "operations": "Operations",
+    "operation": "Operation",
+    "workCenter": "Work centre",
+    "plannedMinutes": "Planned minutes",
+    "confirmedMinutes": "Confirmed minutes",
+    "yield": "Yield",
+    "scrap": "Scrap",
+    "minutes": "Minutes",
+    "final": "Final confirmation",
+    "confirm": "Confirm",
+    "receiveQuantity": "Finished quantity",
+    "receive": "Receive into stock",
+    "confirmations": "Confirmations",
+    "by": "By",
+    "reversal": "Reversal",
+    "reverse": "Reverse",
+    "reverseHint": "A reversal requires a reason and returns the backflushed components.",
+    "movements": "Stock movements",
+    "kindLabel": "Type",
+    "kind": {
+      "issue": "Issue",
+      "return": "Return",
+      "receipt": "Receipt"
+    },
+    "unitCost": "Unit cost",
+    "value": "Value",
+    "wip": {
+      "title": "Work in progress at period end",
+      "help": "Value of unfinished orders at the chosen date (issues − returns + activity − receipts). The entry is reversed the next day.",
+      "date": "Period end date",
+      "post": "Post work in progress",
+      "total": "Work in progress: {{total}}",
+      "alreadyPosted": "already posted for this date",
+      "value": "In progress",
+      "history": "Postings",
+      "runLine": "{{date}} · {{total}} · {{orders}} order(s) · entry {{entry}}, reversal {{reversal}} · {{actor}}"
     }
   }
 }

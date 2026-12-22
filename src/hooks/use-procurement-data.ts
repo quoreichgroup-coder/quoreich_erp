@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { saveDocumentDraft } from "@/lib/document-draft";
 import { type LineAnalytics } from "@/hooks/use-document-analytics";
 import { useTenantRoleMembers } from "@/hooks/use-role-members";
+import { allPages } from "@/lib/all-pages";
 import { apiDelete, apiGet, apiPatch, apiPost, apiPut, isApiEnabled } from "@/api/client";
 
 const P = "/api/v1/procurement";
@@ -29,13 +30,12 @@ export function useRequisitions() {
     queryKey: ["purchase-requisitions", tenant], enabled: !!tenant,
     queryFn: async () => {
       if (isApiEnabled()) return apiGet<any[]>(`${P}/requisitions`);
-      const { data, error } = await supabase
+      return allPages<any>((from, to) => supabase
         .from("purchase_requisitions")
         .select("*, lines:requisition_lines(*, base_price_text:estimated_unit_cost::text, quantity_text:quantity::text)")
         .eq("tenant_id", tenant!)
-        .order("created_at", { ascending: false });
-      if (error) throw error;
-      return data;
+        .order("created_at", { ascending: false }).order("id").order("line_seq", { referencedTable: "lines" })
+        .range(from, to));
     },
   });
 }
@@ -44,7 +44,6 @@ export function useCreateRequisition() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: {
-      pr_number: string;
       description: string;
       request_date?: string;
       warehouse_id?: string | null;
@@ -77,13 +76,12 @@ export function usePurchaseOrders() {
     queryKey: ["purchase-orders", tenant], enabled: !!tenant,
     queryFn: async () => {
       if (isApiEnabled()) return apiGet<any[]>(`${P}/purchase-orders`);
-      const { data, error } = await supabase
+      return allPages<any>((from, to) => supabase
         .from("purchase_orders")
         .select("*, supplier:suppliers(name), lines:po_lines(*, base_price_text:unit_cost::text, currency_price_text:fx_unit_cost::text, quantity_text:quantity::text), import_file_orders(import_file:import_files(id, file_number, status, eta))")
         .eq("tenant_id", tenant!)
-        .order("created_at", { ascending: false });
-      if (error) throw error;
-      return data;
+        .order("created_at", { ascending: false }).order("id").order("line_seq", { referencedTable: "lines" })
+        .range(from, to));
     },
   });
 }
@@ -92,7 +90,6 @@ export function useCreatePurchaseOrder() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: {
-      po_number: string;
       supplier_id: string;
       order_date?: string;
       expected_date?: string | null;
@@ -132,12 +129,11 @@ export function useGoodsReceipts() {
     queryKey: ["goods-receipts"],
     queryFn: async () => {
       if (isApiEnabled()) return apiGet<any[]>(`${P}/goods-receipts`);
-      const { data, error } = await supabase
+      return allPages<any>((from, to) => supabase
         .from("goods_receipts")
-        .select("*, po:purchase_orders(po_number, supplier:suppliers(name)), lines:gr_lines(*)")
-        .order("created_at", { ascending: false });
-      if (error) throw error;
-      return data;
+        .select("*, po:purchase_orders(po_number, supplier:suppliers(name)), lines:gr_lines(*, bin:warehouse_bins(code))")
+        .order("created_at", { ascending: false }).order("id")
+        .range(from, to));
     },
   });
 }
@@ -148,7 +144,6 @@ export function useCreateGoodsReceipt() {
     // En-tête puis lignes (V34) : la réception naît « en attente », reçoit ses lignes, puis se
     // valide si on le demande — la base refuse une réception créée d'emblée validée.
     mutationFn: async (input: {
-      gr_number: string;
       po_id: string;
       tenant_id: string;
       received_by: string;
@@ -156,7 +151,7 @@ export function useCreateGoodsReceipt() {
       /** V132 : dépôt de réception (par ex. magasin de consolidation à l'étranger). */
       warehouse_id?: string | null;
       complete?: boolean;
-      lines: { po_line_id: string; item_id?: string; quantity_received: number; quantity_rejected?: number }[];
+      lines: { po_line_id: string; item_id?: string; quantity_received: number; quantity_rejected?: number; bin_id?: string | null }[];
     }) => {
       const { lines, complete, ...header } = input;
       if (lines.length === 0) throw new Error("Une réception comporte au moins une ligne.");
@@ -442,6 +437,25 @@ export function useProcurementSLA() {
       const { data, error } = await supabase.from("procurement_sla_view" as any).select("*").order("po_date", { ascending: false }).limit(200);
       if (error) throw error;
       return (data ?? []) as any[];
+    },
+  });
+}
+
+/** Commande reçue dont la facture n'est pas encore soumise (V415) ; `overdue` suit le seuil « réception → facture » de la société. */
+export interface ReceivedNotInvoiced {
+  po_id: string; po_number: string; supplier_name: string | null; order_date: string; status: string; waiting_since: string;
+  days_waiting: number; threshold_days: number; overdue: boolean; amount_to_invoice: number; invoices_in_entry: number;
+}
+
+export function useReceivedNotInvoiced() {
+  const { data: tenantId } = useTenantId();
+  return useQuery({
+    queryKey: ["received-not-invoiced", tenantId],
+    enabled: !!tenantId,
+    queryFn: async () => {
+      if (isApiEnabled()) return apiGet<ReceivedNotInvoiced[]>(`${P}/received-not-invoiced`);
+      return allPages<ReceivedNotInvoiced>((from, to) => (supabase as any).from("purchase_received_not_invoiced_view").select("*")
+        .eq("tenant_id", tenantId).order("waiting_since", { ascending: true }).order("po_id").range(from, to));
     },
   });
 }

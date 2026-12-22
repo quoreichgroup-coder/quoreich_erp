@@ -20,6 +20,18 @@ public class ProductionController {
     return sql.call("production_forecast", Map.of("_action", action, "_data", body));
   }
 
+  @PostMapping("/settings/{action}")
+  @Operation(operationId = "productionSettings", summary = "Lire et modifier les paramètres de la production")
+  public JsonNode settings(@PathVariable String action, @RequestBody ExactJsonPayload body) {
+    return sql.call("production_settings", Map.of("_action", action, "_data", body));
+  }
+
+  @PostMapping("/orders/{action}")
+  @Operation(operationId = "productionOrders", summary = "Ordres de fabrication : création, lancement, sorties, confirmations, entrées, clôture")
+  public JsonNode orders(@PathVariable String action, @RequestBody ExactJsonPayload body) {
+    return sql.call("production_order", Map.of("_action", action, "_data", body));
+  }
+
   @PostMapping("/boms/{action}")
   @Operation(operationId = "productionBom", summary = "Consulter et préparer les nomenclatures en brouillon")
   public JsonNode action(@PathVariable String action, @RequestBody ExactJsonPayload body) {

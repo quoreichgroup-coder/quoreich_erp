@@ -1,33 +1,29 @@
 import { PageHeader } from "@/components/PageHeader";
 import { Table } from "@/components/ui/table";
-import { useState, useMemo } from "react";
+import { useMemo } from "react";
+import { useTranslation } from "react-i18next";
+import { tr } from "@/i18n";
 import { useRealtimeInvalidation } from "@/hooks/use-realtime-invalidation";
 import { PageShell } from "@/components/PageShell";
 import { useDashboardKpis } from "@/hooks/use-dashboard-data";
 import { useERPAlerts } from "@/hooks/use-alerts-data";
 import { useAccessibleTenants, useConsolidatedCfoKpis } from "@/hooks/use-consolidated-cfo";
 import { useFiscalCalendar } from "@/hooks/use-fiscal-calendar";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { RevenueChart } from "@/components/RevenueChart";
 import { RecentTransactions } from "@/components/RecentTransactions";
 import { UpcomingPayments } from "@/components/UpcomingPayments";
 import { AiInsightsPanel } from "@/components/AiInsightsPanel";
-import { TrendingUp, TrendingDown, AlertTriangle, ArrowRight, DollarSign, CreditCard, BarChart3, Shield, Activity, BookOpen, Clock, CheckCircle, XCircle, Play, History, Undo2 } from "lucide-react";
+import { AlertTriangle, ArrowRight, DollarSign, CreditCard, BarChart3, BookOpen, History } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { AreaChart, Area, ResponsiveContainer, XAxis, YAxis, Tooltip, CartesianGrid } from "recharts";
-import { GLAuditHistory, type GLBatch } from "@/components/GLPostingConfig";
+import { GLBatchesByModule } from "@/components/GLPostingConfig";
 import { useGLBatchesByModule } from "@/hooks/use-gl-batches";
-import { useGLAuditLogs } from "@/hooks/use-gl-audit";
 import { StatusBadge } from "@/components/StatusBadge";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { apiGet, isApiEnabled } from "@/api/client";
 import { Button } from "@/components/ui/button";
-import {
-  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
-  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import { toast } from "sonner";
 
 // ── Consolidated KPIs ──────────────────────────────────────────────────────
 
@@ -42,173 +38,21 @@ const fmt = (n: number) => n.toLocaleString("fr-FR");
 // ── GL Posting Overview for CFO Dashboard ─────────────────────────────────
 
 function GLPostingOverview() {
-  const [postAllConfirm, setPostAllConfirm] = useState(false);
-  const [showAudit, setShowAudit] = useState(false);
-  const { data: batchesByModule, batches: allBatches } = useGLBatchesByModule();
-  const { data: auditTrail = [] } = useGLAuditLogs();
-
-  const pending = allBatches.filter(b => b.status === "Pending");
-  const validated = allBatches.filter(b => b.status === "Validated");
-  const postedToday = allBatches.filter(b => b.status === "Posted" && b.date >= "2026-03-07");
-  const rejected = allBatches.filter(b => b.status === "Rejected");
-
-  const moduleStats = Object.entries(batchesByModule).map(([mod, batches]) => ({
-    module: mod,
-    pending: batches.filter(b => b.status === "Pending").length,
-    posted: batches.filter(b => b.status === "Posted").length,
-    total: batches.reduce((s, b) => s + (b.status === "Posted" ? b.totalDebit : 0), 0),
-  }));
-
-  const pendingTotal = pending.reduce((s, b) => s + b.totalDebit, 0);
-  const validatedTotal = validated.reduce((s, b) => s + b.totalDebit, 0);
-
-  const handlePostAll = () => {
-    setPostAllConfirm(false);
-    toast.success(`${pending.length + validated.length} batches posted to GL`, {
-      description: `Total: ${fmt(pendingTotal + validatedTotal)} XOF across ${new Set([...pending, ...validated].map(b => b.module)).size} modules`,
-    });
-  };
-
-  const handleRollback = (batchId: string) => {
-    toast.success(`Batch ${batchId} rolled back`, {
-      description: "Écritures de contrepassation créées",
-    });
-  };
-
+  useTranslation("gl");
+  const { data: byModule } = useGLBatchesByModule();
   return (
-    <>
-      <div className="bg-card rounded-lg border border-border overflow-hidden">
-        <div className="px-4 py-3 border-b border-border flex items-center justify-between flex-wrap gap-3">
-          <div className="flex items-center gap-2">
-            <BookOpen className="w-4 h-4 text-primary" />
-            <h3 className="text-sm font-medium text-foreground">Comptabilisation — vue d'ensemble</h3>
-          </div>
-          <div className="flex items-center gap-3">
-            <div className="flex items-center gap-1.5">
-              <Clock className="w-3 h-3 text-warning" />
-              <span className="text-[10px] font-medium text-warning">{pending.length} pending</span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <CheckCircle className="w-3 h-3 text-primary" />
-              <span className="text-[10px] font-medium text-primary">{validated.length} validated</span>
-            </div>
-            {rejected.length > 0 && (
-              <div className="flex items-center gap-1.5">
-                <XCircle className="w-3 h-3 text-destructive" />
-                <span className="text-[10px] font-medium text-destructive">{rejected.length} rejected</span>
-              </div>
-            )}
-            <Button
-              size="sm"
-              variant="outline"
-              className="h-7 text-[10px] gap-1"
-              onClick={() => setShowAudit(!showAudit)}
-            >
-              <History className="w-3 h-3" /> {showAudit ? "Hide Audit" : "Audit Trail"}
-            </Button>
-            {(pending.length + validated.length) > 0 && (
-              <Button
-                size="sm"
-                className="h-7 text-[10px] gap-1 bg-success hover:bg-success"
-                onClick={() => setPostAllConfirm(true)}
-              >
-                <Play className="w-3 h-3" /> Post All Pending ({pending.length + validated.length})
-              </Button>
-            )}
-          </div>
+    <div className="bg-card rounded-lg border border-border overflow-hidden" data-testid="dashboard-gl-batches">
+      <div className="px-4 py-3 border-b border-border flex items-center justify-between flex-wrap gap-3">
+        <div className="flex items-center gap-2">
+          <BookOpen className="w-4 h-4 text-primary" />
+          <h3 className="text-sm font-medium text-foreground">{tr("gl:batches.overview")}</h3>
         </div>
-        <div className="overflow-x-auto">
-          <Table aria-label="Tableau de bord" className="w-full text-xs">
-            <thead>
-              <tr className="border-b border-border bg-muted/50">
-                <th className="text-left px-4 py-2 font-medium text-muted-foreground uppercase tracking-wider">Module</th>
-                <th className="text-center px-4 py-2 font-medium text-muted-foreground uppercase tracking-wider">En attente</th>
-                <th className="text-center px-4 py-2 font-medium text-muted-foreground uppercase tracking-wider">Comptabilisé</th>
-                <th className="text-right px-4 py-2 font-medium text-muted-foreground uppercase tracking-wider">Total comptabilisé (XOF)</th>
-              </tr>
-            </thead>
-            <tbody>
-              {moduleStats.map(m => (
-                <tr key={m.module} className="border-b border-border/50 hover:bg-muted/20">
-                  <td className="px-4 py-2 font-medium text-foreground">{m.module}</td>
-                  <td className="px-4 py-2 text-center">
-                    {m.pending > 0 ? (
-                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-warning/10 text-warning font-medium">{m.pending}</span>
-                    ) : <span className="text-muted-foreground">0</span>}
-                  </td>
-                  <td className="px-4 py-2 text-center">
-                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-success/10 text-success font-medium">{m.posted}</span>
-                  </td>
-                  <td className="px-4 py-2 text-right tabular-nums font-mono">{fmt(m.total)}</td>
-                </tr>
-              ))}
-              <tr className="bg-muted/30 font-medium">
-                <td className="px-4 py-2 text-foreground">Total</td>
-                <td className="px-4 py-2 text-center">
-                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-warning/10 text-warning font-medium">{pending.length}</span>
-                </td>
-                <td className="px-4 py-2 text-center">
-                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-success/10 text-success font-medium">
-                    {allBatches.filter(b => b.status === "Posted").length}
-                  </span>
-                </td>
-                <td className="px-4 py-2 text-right tabular-nums font-mono">
-                  {fmt(allBatches.filter(b => b.status === "Posted").reduce((s, b) => s + b.totalDebit, 0))}
-                </td>
-              </tr>
-            </tbody>
-          </Table>
-        </div>
+        <Button size="sm" variant="outline" className="h-7 text-xs gap-1" asChild>
+          <Link to="/journal/control?tab=audit"><History className="w-3 h-3" /> {tr("gl:batches.open_audit")}</Link>
+        </Button>
       </div>
-
-      {/* Audit Trail Section */}
-      {showAudit && (
-        <GLAuditHistory
-          batches={allBatches}
-          auditTrail={auditTrail}
-          onRollback={handleRollback}
-        />
-      )}
-
-      {/* Post All Confirmation Dialog */}
-      <AlertDialog open={postAllConfirm} onOpenChange={setPostAllConfirm}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle className="text-sm flex items-center gap-2">
-              <Play className="w-4 h-4 text-success" />
-              Comptabiliser tous les lots en attente
-            </AlertDialogTitle>
-            <AlertDialogDescription className="text-xs space-y-2">
-              <p>Vous allez comptabiliser <span className="font-medium text-foreground">{pending.length + validated.length} batches</span> au grand livre :</p>
-              <div className="bg-muted/50 rounded p-3 space-y-1.5">
-                <div className="flex justify-between flex-wrap gap-3">
-                  <span className="text-muted-foreground">Lots en attente :</span>
-                  <span className="font-medium text-foreground">{pending.length} — {fmt(pendingTotal)} XOF</span>
-                </div>
-                <div className="flex justify-between flex-wrap gap-3">
-                  <span className="text-muted-foreground">Lots validés :</span>
-                  <span className="font-medium text-foreground">{validated.length} — {fmt(validatedTotal)} XOF</span>
-                </div>
-                <div className="flex justify-between border-t border-border pt-1.5 mt-1.5 flex-wrap gap-3">
-                  <span className="font-medium text-foreground">Total:</span>
-                  <span className="font-semibold text-success">{fmt(pendingTotal + validatedTotal)} XOF</span>
-                </div>
-              </div>
-              <p className="text-muted-foreground">This action will create GL journal entries across all affected modules. Entries can be reversed via audit rollback if needed.</p>
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel className="text-xs">Annuler</AlertDialogCancel>
-            <AlertDialogAction
-              className="text-xs bg-success hover:bg-success"
-              onClick={handlePostAll}
-            >
-              <CheckCircle className="w-3 h-3 mr-1" /> Confirmer et tout comptabiliser
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </>
+      <GLBatchesByModule byModule={byModule} />
+    </div>
   );
 }
 

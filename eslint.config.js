@@ -43,7 +43,11 @@ export default tseslint.config(
         "jsx-attributes": { include: ["placeholder", "title", "aria-label", "alt", "label", "heading", "description", "message"] },
         // Exclus : signes, sigles en capitales, identifiants techniques en minuscules (valeurs de thème,
         // codes), chemins d'URL, raccourci clavier. Tout texte rédigé (majuscule, espace) reste contrôlé.
-        words: { exclude: ["[0-9!-/:-@[-`{-~·×—→…⌘%©]+", "[A-Z_-]+", "[a-z][a-z0-9_-]*", "/[a-zA-Z0-9_/?=&.-]*", "⌘K", "[A-Z ·]+"] },
+        // `tr` est le traducteur hors composant de `@/i18n` (même catalogue que `t`) ; les autres
+        // fonctions exclues sont celles du greffon par défaut, que cette option remplace.
+        callees: { exclude: ["i18n(ext)?", "t", "tr", "require", "addEventListener", "removeEventListener", "postMessage",
+          "getElementById", "dispatch", "commit", "includes", "indexOf", "endsWith", "startsWith"] },
+        words: { exclude: ["[0-9!-/:-@[-`{-~·×—→…⌘%©]+", "[A-Z_-]+", "[a-z][a-z0-9_-]*", "[a-z]+\\.[a-z0-9_]+", "/[a-zA-Z0-9_/?=&.-]*", "⌘K", "[A-Z ·]+"] },
       }],
     },
   },

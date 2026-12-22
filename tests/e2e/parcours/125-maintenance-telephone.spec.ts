@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { identifiants, RUN, surveiller, verifierSocieteE2E } from "./outils";
+import { chercherEquipement, actionOrdre } from "./maintenance-outils";
 
 /*
  * Maintenance (module « en développement ») à la largeur d'un téléphone (390 px) : aucune page ni aucun onglet ne
@@ -102,6 +103,7 @@ test("maintenance : déclarer, saisir les contrôles et joindre une preuve au t�
   await d.getByRole("button", { name: "Enregistrer" }).click();
   await expect(d).toBeHidden();
   await page.goto("/maintenance/master-data");
+  await chercherEquipement(page, equipement);
   await page.locator("tr").filter({ hasText: equipement }).getByRole("button", { name: "Décrire" }).click();
   d = page.getByRole("dialog");
   await d.getByRole("button", { name: "Enregistrer" }).click();
@@ -139,7 +141,7 @@ test("maintenance : déclarer, saisir les contrôles et joindre une preuve au t�
   await page.locator("tr").filter({ hasText: objet }).getByRole("button", { name: "Créer l'ordre" }).click();
   await expect(page.getByRole("tab", { name: "Ordres de travail" })).toHaveAttribute("data-state", "active");
   await page.locator("tr").filter({ hasText: objet }).click();
-  await page.getByRole("button", { name: "Appliquer une gamme" }).click();
+  await actionOrdre(page, "Appliquer une gamme");
   d = page.getByRole("dialog");
   await d.getByLabel("Gamme libérée *").selectOption({ label: await d.getByLabel("Gamme libérée *").locator("option", { hasText: gamme }).innerText() });
   await d.getByRole("button", { name: "Appliquer" }).click();
@@ -148,14 +150,14 @@ test("maintenance : déclarer, saisir les contrôles et joindre une preuve au t�
   try {
     await page.goto("/maintenance/transactions?tab=orders");
     await page.locator("tr").filter({ hasText: objet }).click();
-    await page.getByRole("button", { name: "Libérer" }).click();
+    await actionOrdre(page, "Libérer");
     await expect(toast(page, "Ordre libéré")).toBeVisible();
 
     obs.etape("au téléphone : contrôles saisis sur l'ordre libéré");
     await page.setViewportSize({ width: LARGEUR, height: 844 });
     await page.goto("/maintenance/transactions?tab=orders");
     await page.locator("tr").filter({ hasText: objet }).click();
-    await page.getByRole("button", { name: "Saisir les contrôles" }).click();
+    await actionOrdre(page, "Saisir les contrôles");
     d = await contenuDansLEcran(page, /contrôles/i);
     await d.getByLabel("Résultat — Fixations serrées").selectOption("pass");
     await d.getByRole("button", { name: "Enregistrer" }).click();

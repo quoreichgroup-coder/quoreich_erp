@@ -22,7 +22,7 @@ export function ProductionForecastSales({ tenant, id, bucket }: { tenant: string
   const candidates = useInfiniteQuery({
     queryKey: [...productionKeys.scope(tenant), "forecasts", "sales", target],
     initialPageParam: null as string | null, retry: false, refetchOnWindowFocus: false,
-    queryFn: ({ pageParam }) => productionForecastRequest<{ rows: SalesLine[] }>(tenant, "sales_candidates", { ...target, ...(pageParam ? { after: pageParam } : {}) }),
+    queryFn: ({ pageParam }) => productionForecastRequest<{ rows: SalesLine[]; sales_module_active?: boolean }>(tenant, "sales_candidates", { ...target, ...(pageParam ? { after: pageParam } : {}) }),
     getNextPageParam: page => page.rows.length === 50 ? page.rows[49].id : undefined,
   });
   function refresh() {
@@ -61,7 +61,10 @@ export function ProductionForecastSales({ tenant, id, bucket }: { tenant: string
     <Button variant="outline" disabled={pending || candidates.isFetching} onClick={refresh}>{t("refresh")}</Button>
     {candidates.isPending && <p role="status">{t("forecastSales.loading")}</p>}
     {(candidates.isError || error) && <p role="alert">{error || candidates.error?.message}</p>}
-    {candidates.data?.pages[0].rows.length === 0 && <p>{t("forecastSales.empty")}</p>}
+    {/* V389 : sans le module Ventes, la base rend une liste vide marquée ; la prévision seule reste utilisable. */}
+    {candidates.data?.pages[0].sales_module_active === false
+      ? <p>{t("forecastSales.salesInactive")}</p>
+      : candidates.data?.pages[0].rows.length === 0 && <p>{t("forecastSales.empty")}</p>}
     {candidates.data?.pages.map(page => page.rows.map(line => <label key={line.id} className="flex min-w-0 items-start gap-2 break-words">
       <input type="checkbox" checked={selected[line.id] !== undefined} disabled={pending || candidates.isFetching} onChange={event => {
         const next = { ...selected };

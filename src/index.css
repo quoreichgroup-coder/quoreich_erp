@@ -37,6 +37,14 @@
     --brand-accent: 19.6552 100% 65.8824%;
     --brand-accent-foreground: 20 60% 16%;
 
+    /* Séries de graphiques (recharts `hsl(var(--chart-N))`) : bleu, orange de la charte, puis teintes
+       complémentaires. Ces jetons manquaient : les barres de 13 écrans étaient dessinées en noir. */
+    --chart-1: 213.1507 100% 42.9412%;
+    --chart-2: 19.6552 100% 65.8824%;
+    --chart-3: 152 40% 38%;
+    --chart-4: 213 45% 68%;
+    --chart-5: 262 35% 55%;
+
     --destructive: 0 45% 45%;
     --destructive-foreground: 0 0% 100%;
 
@@ -88,6 +96,12 @@
 
     --brand-accent: 19.6552 100% 65.8824%;
     --brand-accent-foreground: 20 60% 12%;
+
+    --chart-1: 213 100% 60%;
+    --chart-2: 19.6552 100% 65.8824%;
+    --chart-3: 152 40% 48%;
+    --chart-4: 213 45% 72%;
+    --chart-5: 262 40% 68%;
 
     --destructive: 0 40% 38%;
     --destructive-foreground: 0 0% 100%;

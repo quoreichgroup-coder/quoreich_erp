@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useTenantId } from "@/hooks/use-tenant";
 import { useMyAccess } from "@/hooks/use-my-access";
 
-export type TransferModule = "AR" | "AP" | "PURCHASING" | "INVENTORY" | "TREASURY" | "EXPENSES" | "PAYROLL" | "ASSETS";
+export type TransferModule = "AR" | "AP" | "PURCHASING" | "INVENTORY" | "TREASURY" | "EXPENSES" | "PAYROLL" | "ASSETS" | "MAINTENANCE" | "PRODUCTION";
 export interface TransferSettings {
   module_code: TransferModule;
   timing: "on_post" | "on_request";
@@ -74,4 +74,32 @@ export function useGlTransferWorkflow(module: TransferModule) {
     },
   });
   return { settings, save, simulate, transfer };
+}
+
+export const TRANSFER_MODULES: TransferModule[] = ["AR", "AP", "PURCHASING", "INVENTORY", "TREASURY", "EXPENSES", "PAYROLL", "ASSETS", "MAINTENANCE", "PRODUCTION"];
+
+/**
+ * WP06 : mode de passage de chaque module, lu par la même route que le panneau (même clé de cache). Sans le droit
+ * accounting.transfer, rien n'est lu : la mise en route affiche alors seulement le lien vers l'écran.
+ */
+export function useGlTransferOverview(enabled = true) {
+  const { data: tenantId } = useTenantId();
+  const { data: access } = useMyAccess();
+  const can = Boolean(enabled && tenantId && access?.permissions.includes("accounting.transfer"));
+  // Une seule requête (pas useQueries : il alourdirait le paquet TanStack du premier écran). Chaque module est lu à
+  // part ; un module inactif refuse la lecture (require_gl_transfer_access) : il est nommé dans « unread ».
+  const overview = useQuery({
+    queryKey: ["gl-transfer-overview", tenantId, isApiEnabled() ? "api" : "supabase"],
+    enabled: can, retry: false,
+    queryFn: async () => {
+      const results = await Promise.allSettled(TRANSFER_MODULES.map((module) => isApiEnabled()
+        ? apiGet<TransferSettings>(`/api/v1/gl/transfers/${module}/settings`)
+        : rpc<TransferSettings>("gl_transfer_configuration", { _module: module })));
+      return {
+        settings: results.flatMap((r) => (r.status === "fulfilled" && r.value ? [r.value] : [])),
+        unread: TRANSFER_MODULES.filter((_, i) => results[i].status === "rejected"),
+      };
+    },
+  });
+  return { can, isPending: can && overview.isPending, settings: overview.data?.settings ?? [], unread: overview.data?.unread ?? [] };
 }

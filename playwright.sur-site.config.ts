@@ -65,6 +65,22 @@ export default defineConfig({
       dependencies: ["parcours-sur-site"],
       use: { ...devices["Desktop Chrome"], storageState: "test-results-sur-site/.auth/session.json" },
     },
+    // Tutoriel du grand livre (WP30) : crée à chaque exécution ses propres comptes et une société neuve, d'où son
+    // activation explicite (E2E_TUTORIEL=1) pour ne pas en ajouter une à chaque passage de la suite sur site.
+    // E2E_TUTORIEL=1 E2E_SUR_SITE_PORT=8183 E2E_API_URL=http://localhost:8190 npx playwright test -c playwright.sur-site.config.ts --project tutoriel-grand-livre
+    ...(process.env.E2E_TUTORIEL === "1" ? [{
+      name: "tutoriel-grand-livre",
+      testDir: "tests/e2e/tutoriel",
+      testMatch: /grand-livre\.spec\.ts$/,
+      use: { ...devices["Desktop Chrome"] },
+    }] : []),
+    // Pilote Downtime : comptes et société neufs à chaque exécution, donc activation explicite.
+    // E2E_DOWNTIME=1 npx playwright test -c playwright.sur-site.config.ts --project downtime-pilote
+    ...(process.env.E2E_DOWNTIME === "1" ? [{
+      name: "downtime-pilote",
+      testDir: "tests/e2e/downtime",
+      use: { ...devices["Desktop Chrome"] },
+    }] : []),
     {
       name: "sur-site",
       testIgnore: /0[01]-(connexion|approbateur)\.spec\.ts/,

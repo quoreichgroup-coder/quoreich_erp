@@ -75,6 +75,14 @@ class ProductionControllerTest {
         .andExpect(jsonPath("$.error").value("Seule la dernière révision approuvée peut être révisée"));
   }
 
+  @Test void reportsForecastStateRefusalsAsConflicts() throws Exception {
+    when(sql.call(eq("production_forecast"), anyMap())).thenThrow(new DataAccessResourceFailureException("refused",
+        new SQLException("ERROR: No published demand buckets\nWhere: private function context", "55000")));
+    mvc.perform(post("/api/v1/production/forecasts/publish_mps").contentType(MediaType.APPLICATION_JSON).content("{}"))
+        .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("55000"))
+        .andExpect(jsonPath("$.error").value("No published demand buckets"));
+  }
+
   @Test void exposesStaleVersionForExplicitRecovery() throws Exception {
     refuse("40001", "Nomenclature modifiée : recharger");
     mvc.perform(post("/api/v1/production/boms/save").contentType(MediaType.APPLICATION_JSON).content("{}"))

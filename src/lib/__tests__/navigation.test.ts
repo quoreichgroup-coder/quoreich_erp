@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { NAV_SECTIONS, isLinkActive, visibleModules } from "../navigation";
+import { canAccessActivatedPage } from "../module-access";
 
 /*
  * La navigation est rangée par processus métier ; ces tests vérifient qu'aucune page n'y mène
@@ -34,7 +35,7 @@ describe("navigation principale", () => {
       "/", "/cockpit", "/receivables/aging", "/customers", "/payables/payment-planning", "/suppliers",
       "/journal/settings", "/assets", "/treasury/control", "/budget", "/projects", "/procurement", "/inventory",
       "/sales", "/expenses", "/compliance", "/risk", "/hr/payroll", "/hr/employees", "/crm/reminders",
-      "/reports", "/admin/modules", "/admin/import", "/audit/projects", "/settings?tab=audit", "/settings",
+      "/reports", "/admin/modules", "/admin/import", "/admin/backups", "/audit/projects", "/settings?tab=audit", "/settings",
       "/settings?tab=roles", "/docs",
     ];
     expect(anciennes.filter((u) => !allUrls.includes(u) && !tabUrls.includes(u))).toEqual([]);
@@ -66,6 +67,17 @@ describe("navigation principale", () => {
     const rh = NAV_SECTIONS.find((s) => s.id === "rh")!.modules;
     expect(visibleModules(rh, ["Treasury"])).toHaveLength(0);
     expect(visibleModules(rh, ["HR"])).toHaveLength(1);
+  });
+
+  it("affiche le module Downtime seulement avec activation et droit de lecture", () => {
+    const module = NAV_SECTIONS.find((section) => section.id === "production")?.modules?.find((item) => item.basePath === "/downtime");
+    expect(module?.items.some((item) => item.url === "/downtime/import")).toBe(true);
+    expect(visibleModules([module!], [])).toHaveLength(0);
+    expect(visibleModules([module!], ["Downtime"])).toHaveLength(1);
+    const reader = { roles: [], permissions: ["downtime.read"] };
+    expect(canAccessActivatedPage(module!.basePath, reader, ["Downtime"])).toBe(true);
+    expect(canAccessActivatedPage(module!.basePath, reader, [])).toBe(false);
+    expect(canAccessActivatedPage(module!.basePath, { roles: [], permissions: [] }, ["Downtime"])).toBe(false);
   });
 
   it("lien actif : un onglet de /settings n'allume que son lien", () => {

@@ -1,3 +1,5 @@
+import { tr } from "@/i18n";
+
 /**
  * Prévisions de trésorerie saisies par semaine (table `cashflow_forecasts`, droit `treasury.edit_forecast`).
  * Une prévision est rattachée au lundi de sa semaine : c'est la clé de l'horizon de 13 semaines du tableau de bord.
@@ -28,11 +30,11 @@ export interface ForecastDraft {
 
 /** Message d'erreur de saisie, ou null si la prévision peut être enregistrée. */
 export function forecastIssue(f: ForecastDraft): string | null {
-  if (!isCalendarDate(f.week)) return "Indiquez la semaine (une date valide de la semaine).";
-  if (!f.category.trim()) return "Indiquez la catégorie (par exemple « Encaissements clients »).";
-  if (f.direction !== "inflow" && f.direction !== "outflow") return "Choisissez encaissement ou décaissement.";
+  if (!isCalendarDate(f.week)) return tr("treasury:forecast.week_missing");
+  if (!f.category.trim()) return tr("treasury:forecast.category_missing");
+  if (f.direction !== "inflow" && f.direction !== "outflow") return tr("treasury:forecast.direction_missing");
   const n = parseAmount(f.amount);
-  if (!Number.isFinite(n) || n <= 0) return "Le montant prévu doit être positif.";
+  if (!Number.isFinite(n) || n <= 0) return tr("treasury:forecast.amount_positive");
   return null;
 }
 
@@ -76,7 +78,7 @@ export const FORECAST_FILE_COLUMNS = ["Semaine du", "Catégorie", "Sens", "Prév
 
 const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s*\(.*\)\s*$/, "").trim();
 const HEADERS: Record<"week" | "category" | "direction" | "amount" | "inflow" | "outflow" | "notes", string[]> = {
-  week: ["semaine du", "semaine", "date", "week", "week start"],
+  week: ["semaine du", "week of", "semaine", "date", "week", "week start"],
   category: ["categorie", "category", "libelle", "rubrique"],
   direction: ["sens", "type", "direction"],
   amount: ["prevu", "montant", "montant prevu", "amount", "forecast"],
@@ -113,7 +115,7 @@ export type ForecastImportRow = { line: number; week_start: string; category: st
 export function forecastImportRows(headers: string[], records: Record<string, string>[]): { rows: ForecastImportRow[]; errors: string[]; missing: string[] } {
   const find = (k: keyof typeof HEADERS) => headers.find((h) => HEADERS[k].includes(norm(h)));
   const col = { week: find("week"), category: find("category"), direction: find("direction"), amount: find("amount"), inflow: find("inflow"), outflow: find("outflow"), notes: find("notes") };
-  const missing = [!col.week && "Semaine du", !col.category && "Catégorie", !col.amount && !col.inflow && !col.outflow && "Prévu"].filter(Boolean) as string[];
+  const missing = [!col.week && tr("treasury:forecast.week_of"), !col.category && tr("treasury:forecast.category"), !col.amount && !col.inflow && !col.outflow && tr("treasury:forecast.planned")].filter(Boolean) as string[];
   if (missing.length) return { rows: [], errors: [], missing };
   const rows: ForecastImportRow[] = [];
   const errors: string[] = [];
@@ -128,7 +130,7 @@ export function forecastImportRows(headers: string[], records: Record<string, st
     else if (!direction && amount) direction = "inflow";
     const week = fileDate(get(col.week));
     const issue = forecastIssue({ week, category: get(col.category), direction, amount });
-    if (issue) { errors.push(`Ligne ${line} : ${issue}`); return; }
+    if (issue) { errors.push(tr("treasury:forecast.line_issue", { line, issue })); return; }
     rows.push({ line, week_start: mondayOf(week), category: get(col.category), direction: direction as "inflow" | "outflow", amount_forecast: parseAmount(amount), notes: get(col.notes) || null });
   });
   return { rows, errors, missing };

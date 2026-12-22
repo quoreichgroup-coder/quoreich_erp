@@ -6,9 +6,10 @@ import { useMyAccess } from "@/hooks/use-my-access";
 import { useHrMovementReferences, useHrPayrollComponents } from "@/hooks/use-hr-data";
 import { useHrTimeTypes } from "@/hooks/use-hr-time";
 import { useConfirmHrExitSettings, useHrExitSettings, useSaveHrExitSettings } from "@/hooks/use-hr-exit";
-import { EMPTY_EXIT_SETTINGS, settingsIssue, type HrExitBand, type HrExitSettings } from "@/lib/hr-exit";
+import { EMPTY_EXIT_SETTINGS, settingsIssue, type HrExitBand, type HrExitSettings, type HrExitYearCounting } from "@/lib/hr-exit";
 import { formatDate } from "@/lib/locale-format";
 
+import { tr } from "@/i18n";
 const toNumber = (text: string): number | null => {
   const cleaned = text.replace(/\s/g, "").replace(",", ".");
   return cleaned === "" ? null : Number(cleaned);
@@ -49,6 +50,7 @@ export function HrExitSettingsCard() {
     leave_daily_divisor: toNumber(text("divisor", value.leave_daily_divisor)),
     leave_tenth_months: value.leave_method === "best_of_tenth" ? toNumber(text("tenth", value.leave_tenth_months)) : null,
     severance_base_months: toNumber(text("base-months", value.severance_base_months)),
+    severance_min_years: toNumber(text("min-years", value.severance_min_years)),
     severance_bands: bands,
   };
   const issue = settingsIssue(candidate);
@@ -72,80 +74,88 @@ export function HrExitSettingsCard() {
 
   return <section className="space-y-4 rounded-lg border border-border bg-card p-4" aria-labelledby="hr-exit-settings-title">
     <div>
-      <h2 id="hr-exit-settings-title" className="text-sm font-semibold">Règles de sortie des salariés</h2>
-      <p className="mt-1 text-xs text-muted-foreground">Le solde de tout compte est calculé à partir des règles de la société.
-        Aucune valeur légale n’est proposée : saisissez celles de votre texte de référence (code du travail, convention collective, accord),
-        puis faites-les valider par une personne habilitée à approuver la paie. Toute modification annule la validation.</p>
+      <h2 id="hr-exit-settings-title" className="text-sm font-semibold">{tr("hr:hr_exit_settings_card.regles_de_sortie_des_salaries")}</h2>
+      <p className="mt-1 text-xs text-muted-foreground">{tr("hr:hr_exit_settings_card.le_solde_de_tout_compte_est")}</p>
     </div>
 
-    <fieldset className="space-y-3"><legend className="text-sm font-medium">Indemnité de congés non pris</legend>
+    <fieldset className="space-y-3"><legend className="text-sm font-medium">{tr("hr:hr_exit_settings_card.indemnite_de_conges_non_pris")}</legend>
       <div className="grid gap-3 md:grid-cols-2">
-        <div className="space-y-1"><Label htmlFor="exit-leave-component">Rubrique de l’indemnité de congés</Label>
+        <div className="space-y-1"><Label htmlFor="exit-leave-component">{tr("hr:hr_exit_settings_card.rubrique_de_l_indemnite_de_conges")}</Label>
           <select id="exit-leave-component" disabled={!canEdit} className={field} value={value.leave_component_id ?? ""}
             onChange={(e) => set({ leave_component_id: e.target.value || null })}>
-            <option value="">Aucune (congés non payés à la sortie)</option>
+            <option value="">{tr("hr:hr_exit_settings_card.aucune_conges_non_payes_a_la")}</option>
             {earnings.map((c) => <option key={c.id} value={c.id}>{c.code} · {c.label}</option>)}
           </select></div>
-        <div className="space-y-1"><Label htmlFor="exit-leave-divisor">Jours par mois (diviseur du salaire de base)</Label>
+        <div className="space-y-1"><Label htmlFor="exit-leave-divisor">{tr("hr:hr_exit_settings_card.jours_par_mois_diviseur_du_salaire")}</Label>
           <input id="exit-leave-divisor" inputMode="decimal" disabled={!canEdit} className={field} value={text("divisor", value.leave_daily_divisor)}
             onChange={(e) => setText("divisor", e.target.value)} /></div>
-        <div className="space-y-1"><Label htmlFor="exit-leave-method">Méthode de calcul</Label>
+        <div className="space-y-1"><Label htmlFor="exit-leave-method">{tr("hr:hr_exit_settings_card.methode_de_calcul")}</Label>
           <select id="exit-leave-method" disabled={!canEdit} className={field} value={value.leave_method}
             onChange={(e) => set({ leave_method: e.target.value as HrExitSettings["leave_method"] })}>
-            <option value="daily_rate">Maintien du salaire (taux journalier)</option>
-            <option value="best_of_tenth">Le plus favorable : maintien ou dixième</option>
+            <option value="daily_rate">{tr("hr:hr_exit_settings_card.maintien_du_salaire_taux_journalier")}</option>
+            <option value="best_of_tenth">{tr("hr:hr_exit_settings_card.le_plus_favorable_maintien_ou_dixieme")}</option>
           </select></div>
         {value.leave_method === "best_of_tenth" && <div className="space-y-1">
-          <Label htmlFor="exit-leave-tenth">Période de référence du dixième (mois)</Label>
+          <Label htmlFor="exit-leave-tenth">{tr("hr:hr_exit_settings_card.periode_de_reference_du_dixieme_mois")}</Label>
           <input id="exit-leave-tenth" inputMode="numeric" disabled={!canEdit} className={field} value={text("tenth", value.leave_tenth_months)}
             onChange={(e) => setText("tenth", e.target.value)} /></div>}
       </div>
-      <fieldset className="space-y-1"><legend className="text-sm">Congés payés à la sortie</legend>
-        {!leaveTypes.length && <p className="text-xs text-muted-foreground">Aucun type de congé en jours avec solde suivi (Temps et absences).</p>}
+      <fieldset className="space-y-1"><legend className="text-sm">{tr("hr:hr_exit_settings_card.conges_payes_a_la_sortie")}</legend>
+        {!leaveTypes.length && <p className="text-xs text-muted-foreground">{tr("hr:hr_exit_settings_card.aucun_type_de_conge_en_jours")}</p>}
         <div className="flex flex-wrap gap-3">{leaveTypes.map((t) => <label key={t.id} className="flex items-center gap-1.5 text-sm">
           <input type="checkbox" disabled={!canEdit} checked={value.leave_type_ids.includes(t.id!)}
             onChange={(e) => set({ leave_type_ids: e.target.checked ? [...value.leave_type_ids, t.id!] : value.leave_type_ids.filter((id) => id !== t.id) })} />
           {t.code} · {t.label}</label>)}</div></fieldset>
     </fieldset>
 
-    <fieldset className="space-y-3"><legend className="text-sm font-medium">Indemnité de départ</legend>
-      <p className="text-xs text-muted-foreground">Montant = assiette × Σ (années d’ancienneté dans la tranche × taux). Assiette = moyenne du brut des derniers mois de paie comptabilisée.
-        Sans barème, l’indemnité est saisie à la préparation.</p>
+    <fieldset className="space-y-3"><legend className="text-sm font-medium">{tr("hr:hr_exit_settings_card.indemnite_de_depart")}</legend>
+      <p className="text-xs text-muted-foreground">{tr("hr:hr_exit_settings_card.montant_assiette_annees_d_anciennete_dan")}</p>
       <div className="grid gap-3 md:grid-cols-2">
-        <div className="space-y-1"><Label htmlFor="exit-severance-component">Rubrique de l’indemnité de départ</Label>
+        <div className="space-y-1"><Label htmlFor="exit-severance-component">{tr("hr:hr_exit_settings_card.rubrique_de_l_indemnite_de_depart")}</Label>
           <select id="exit-severance-component" disabled={!canEdit} className={field} value={value.severance_component_id ?? ""}
             onChange={(e) => set({ severance_component_id: e.target.value || null })}>
-            <option value="">Aucune</option>
+            <option value="">{tr("hr:hr_exit_settings_card.aucune")}</option>
             {earnings.map((c) => <option key={c.id} value={c.id}>{c.code} · {c.label}</option>)}
           </select></div>
-        <div className="space-y-1"><Label htmlFor="exit-severance-months">Assiette : nombre de mois de paie</Label>
+        <div className="space-y-1"><Label htmlFor="exit-severance-months">{tr("hr:hr_exit_settings_card.assiette_nombre_de_mois_de_paie")}</Label>
           <input id="exit-severance-months" inputMode="numeric" disabled={!canEdit} className={field} value={text("base-months", value.severance_base_months)}
             onChange={(e) => setText("base-months", e.target.value)} /></div>
+        <div className="space-y-1"><Label htmlFor="exit-severance-min-years">{tr("hr:hr_exit_settings_card.anciennete_minimale_ans")}</Label>
+          <input id="exit-severance-min-years" inputMode="decimal" disabled={!canEdit} className={field} value={text("min-years", value.severance_min_years)}
+            onChange={(e) => setText("min-years", e.target.value)} /></div>
+        <div className="space-y-1"><Label htmlFor="exit-severance-counting">{tr("hr:hr_exit_settings_card.decompte_des_annees")}</Label>
+          <select id="exit-severance-counting" disabled={!canEdit} className={field} value={value.severance_year_counting ?? "prorata"}
+            onChange={(e) => set({ severance_year_counting: e.target.value as HrExitYearCounting })}>
+            <option value="prorata">{tr("hr:hr_exit_settings_card.decompte_prorata")}</option>
+            <option value="completed_months">{tr("hr:hr_exit_settings_card.decompte_mois_complets")}</option>
+            <option value="completed_years">{tr("hr:hr_exit_settings_card.decompte_annees_completes")}</option>
+          </select></div>
       </div>
+      <p className="text-xs text-muted-foreground">{tr("hr:hr_exit_settings_card.aide_seuil_et_decompte")}</p>
       {bands.length > 0 && <div className="overflow-x-auto"><table className="w-full text-sm">
-        <thead><tr className="text-left text-xs text-muted-foreground"><th className="py-1">Ancienneté</th><th>Jusqu’à (ans, vide = au-delà)</th><th>Taux par année (% de l’assiette)</th><th /></tr></thead>
+        <thead><tr className="text-left text-xs text-muted-foreground"><th className="py-1">{tr("hr:hr_exit_settings_card.anciennete")}</th><th>{tr("hr:hr_exit_settings_card.jusqu_a_ans_vide_au_dela")}</th><th>{tr("hr:hr_exit_settings_card.taux_par_annee_de_l_assiette")}</th><th /></tr></thead>
         <tbody>{bands.map((b, i) => <tr key={i}>
-          <td className="py-1 pr-2">À partir de {Number.isFinite(b.from_years) ? show(b.from_years) : "?"} an(s)</td>
-          <td className="pr-2"><input aria-label={`Fin de la tranche ${i + 1}`} inputMode="decimal" disabled={!canEdit} className={field}
+          <td className="py-1 pr-2">{tr("hr:hr_exit_settings_card.a_partir_de")}{" "}{Number.isFinite(b.from_years) ? show(b.from_years) : "?"}{" "}{tr("hr:hr_exit_settings_card.an_s")}</td>
+          <td className="pr-2"><input aria-label={tr("hr:hr_exit_settings_card.fin_de_la_tranche_v", { v: i + 1 })} inputMode="decimal" disabled={!canEdit} className={field}
             value={text(`band-to-${i}`, value.severance_bands[i]?.to_years ?? null)} onChange={(e) => setText(`band-to-${i}`, e.target.value)} /></td>
-          <td className="pr-2"><input aria-label={`Taux de la tranche ${i + 1}`} inputMode="decimal" disabled={!canEdit} className={field}
+          <td className="pr-2"><input aria-label={tr("hr:hr_exit_settings_card.taux_de_la_tranche_v", { v: i + 1 })} inputMode="decimal" disabled={!canEdit} className={field}
             value={text(`band-rate-${i}`, value.severance_bands[i]?.rate_pct ?? null)} onChange={(e) => setText(`band-rate-${i}`, e.target.value)} /></td>
-          <td>{canEdit && <Button type="button" size="sm" variant="ghost" onClick={() => removeBand(i)}>Retirer</Button>}</td>
+          <td>{canEdit && <Button type="button" size="sm" variant="ghost" onClick={() => removeBand(i)}>{tr("hr:hr_exit_settings_card.retirer")}</Button>}</td>
         </tr>)}</tbody></table></div>}
-      {canEdit && <Button type="button" size="sm" variant="outline" onClick={addBand}>Ajouter une tranche</Button>}
-      <fieldset className="space-y-1"><legend className="text-sm">Motifs de sortie qui ouvrent droit (aucun coché = tous)</legend>
-        {!reasons.length && <p className="text-xs text-muted-foreground">Aucun motif dans les référentiels RH.</p>}
+      {canEdit && <Button type="button" size="sm" variant="outline" onClick={addBand}>{tr("hr:hr_exit_settings_card.ajouter_une_tranche")}</Button>}
+      <fieldset className="space-y-1"><legend className="text-sm">{tr("hr:hr_exit_settings_card.motifs_de_sortie_qui_ouvrent_droit")}</legend>
+        {!reasons.length && <p className="text-xs text-muted-foreground">{tr("hr:hr_exit_settings_card.aucun_motif_dans_les_referentiels_rh")}</p>}
         <div className="flex flex-wrap gap-3">{reasons.map((r) => <label key={r.code} className="flex items-center gap-1.5 text-sm">
           <input type="checkbox" disabled={!canEdit} checked={value.severance_reason_codes.includes(r.code)}
             onChange={(e) => set({ severance_reason_codes: e.target.checked ? [...value.severance_reason_codes, r.code] : value.severance_reason_codes.filter((c) => c !== r.code) })} />
           {r.label}</label>)}</div></fieldset>
     </fieldset>
 
-    <fieldset className="grid gap-3 md:grid-cols-2"><legend className="text-sm font-medium">Source des règles</legend>
-      <div className="space-y-1"><Label htmlFor="exit-rules-reference">Texte de référence (loi, convention, accord, article)</Label>
+    <fieldset className="grid gap-3 md:grid-cols-2"><legend className="text-sm font-medium">{tr("hr:hr_exit_settings_card.source_des_regles")}</legend>
+      <div className="space-y-1"><Label htmlFor="exit-rules-reference">{tr("hr:hr_exit_settings_card.texte_de_reference_loi_convention_accord")}</Label>
         <input id="exit-rules-reference" disabled={!canEdit} className={field} value={value.rules_reference ?? ""}
           onChange={(e) => set({ rules_reference: e.target.value })} /></div>
-      <div className="space-y-1"><Label htmlFor="exit-rules-effective">Applicable à partir du</Label>
+      <div className="space-y-1"><Label htmlFor="exit-rules-effective">{tr("hr:hr_exit_settings_card.applicable_a_partir_du")}</Label>
         <input id="exit-rules-effective" type="date" disabled={!canEdit} className={field} value={value.rules_effective_from ?? ""}
           onChange={(e) => set({ rules_effective_from: e.target.value || null })} /></div>
     </fieldset>
@@ -153,16 +163,16 @@ export function HrExitSettingsCard() {
     {dirty && issue && <p className="text-xs text-warning">{issue}</p>}
     <div className="flex flex-wrap items-center gap-2">
       {canEdit && <Button size="sm" disabled={!dirty || !!issue || save.isPending}
-        onClick={() => save.mutate(candidate, { onSuccess: reset })}>Enregistrer</Button>}
-      {canEdit && dirty && <Button size="sm" variant="ghost" onClick={reset}>Annuler les modifications</Button>}
+        onClick={() => save.mutate(candidate, { onSuccess: reset })}>{tr("hr:hr_exit_settings_card.enregistrer")}</Button>}
+      {canEdit && dirty && <Button size="sm" variant="ghost" onClick={reset}>{tr("hr:hr_exit_settings_card.annuler_les_modifications")}</Button>}
       {hasRules && !dirty && (current.data?.validated_at
-        ? <span className="text-xs text-success" data-testid="exit-rules-state">Règles validées le {formatDate(current.data.validated_at)}</span>
-        : <span className="text-xs text-warning" data-testid="exit-rules-state">Règles non validées : aucun solde ne peut être calculé.</span>)}
+        ? <span className="text-xs text-success" data-testid="exit-rules-state">{tr("hr:hr_exit_settings_card.regles_validees_le")}{" "}{formatDate(current.data.validated_at)}</span>
+        : <span className="text-xs text-warning" data-testid="exit-rules-state">{tr("hr:hr_exit_settings_card.regles_non_validees_aucun_solde_ne")}</span>)}
       {hasRules && !dirty && !current.data?.validated_at && canValidate && <Button size="sm" variant="outline"
         disabled={confirm.isPending || isAuthor}
-        title={isAuthor ? "Vous êtes l'auteur de ces règles : une autre personne doit les valider." : undefined}
-        onClick={() => confirm.mutate()}>Valider les règles</Button>}
+        title={isAuthor ? tr("hr:hr_exit_settings_card.vous_etes_l_auteur_de_ces") : undefined}
+        onClick={() => confirm.mutate()}>{tr("hr:hr_exit_settings_card.valider_les_regles")}</Button>}
     </div>
-    {current.isError && <p role="alert" className="text-xs text-destructive">Lecture du paramétrage impossible.</p>}
+    {current.isError && <p role="alert" className="text-xs text-destructive">{tr("hr:hr_exit_settings_card.lecture_du_parametrage_impossible")}</p>}
   </section>;
 }

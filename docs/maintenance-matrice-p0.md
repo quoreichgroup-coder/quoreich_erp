@@ -35,21 +35,21 @@ Java `/api/v1/maintenance/actions/maintenance`.
 | FC-03-P0-06 Besoins en pièces et ressources | matières et heures de gamme | Dialogue gamme | EamIT gammes ; P115 |
 | FC-03-P0-07 Génération des opérations | `apply_task_list` (opérations, contrôles, pièces copiés) | Ordre → « Appliquer une gamme » | EamIT gammes ; P115, P125 |
 | FC-04-P0-01 Notifications | `notify` | Transactions → Notifications | CorrIT ; P111, P125 |
-| FC-04-P0-02 Qualification des anomalies | `qualify_notification`, `reject_notification` | Notifications | CorrIT ; P111 |
+| FC-04-P0-02 Qualification des anomalies | `qualify_notification` (priorité, symptôme, cause), `reject_notification` | Notifications → « Qualifier » | CorrIT ; P111 ; écrans 390 / 1440 |
 | FC-04-P0-03 Ordres de maintenance | `create_order`, `save_order` (OTM-AAAA-nnnn) | Transactions → Ordres | CorrIT ; P111 |
 | FC-04-P0-04 Création assistée des OT | `create_order` depuis la notification (titre, priorité, équipement hérités) | Bouton « Créer l'ordre » | CorrIT ; P111 |
 | FC-04-P0-05 Approbation et libération | `release_order` (séparation des tâches paramétrable) | Ordre → Libérer | CorrIT ; P111 |
-| FC-04-P0-06 Confirmations partielles et finales | `confirm`, `reverse_confirmation` | Ordre → Temps | CorrIT ; P111 |
-| FC-04-P0-07 Clôture technique | `close_technical` | Ordre | CorrIT ; P111 |
+| FC-04-P0-06 Confirmations partielles et finales | `confirm` par opération (0 h admis pour terminer, avec note), `reverse_confirmation` | Ordre → Temps | CorrIT ; AuditIT `clotureParOperation` ; P111 |
+| FC-04-P0-07 Clôture technique | `close_technical` : chaque opération terminée, contrôles répondus (V435) | Ordre | CorrIT ; AuditIT `clotureParOperation` ; P111 |
 | FC-04-P0-08 Clôture financière | `financial_close` (écriture de main-d'œuvre) | Ordre, Indicateurs | EamIT coûts ; P111, P121 |
 | FC-04-P0-09 Actions groupées | `useBulkRun` sur les actions unitaires | Listes (cases à cocher) | P123 |
-| FC-05-P0-01 Plans calendaires | `save_plan` (cycle calendaire) | Transactions → Préventif | EamIT préventif ; P113 |
-| FC-05-P0-02 Plans à compteur | `save_plan` (point compteur) | Préventif | EamIT préventif ; P113 |
+| FC-05-P0-01 Plans calendaires | `save_plan` (cycle, gamme, dépôt ; modification sans perte d'historique, V436) | Transactions → Préventif, détail du plan | EamIT préventif ; PrevIT `planComplet`, `modifierSansPerdreLHistorique` ; P113 |
+| FC-05-P0-02 Plans à compteur | `save_plan` (point compteur) | Préventif | EamIT préventif ; PrevIT `compteur`, `compteurAuJourDesTravaux` ; P113 |
 | FC-05-P0-03 Stratégies et packages | `save_strategy` | Préventif / Stratégies | EamIT ; P121 |
 | FC-05-P0-04 Calcul des échéances | `run_scheduling` (tolérance, horizon paramétrés) | Préventif → Échéancier | EamIT préventif ; P113 |
 | FC-05-P0-05 Génération des appels | `run_scheduling` (ordonnanceur et bouton) | Préventif | EamIT préventif ; P113 |
-| FC-05-P0-06 Prévention des doublons | appel unique par cycle, `skip_call` motivé | Préventif | EamIT préventif (appel unique) |
-| FC-05-P0-07 Simulation des échéances | `read_simulation` (90 jours, sans écriture) | Préventif → Échéancier | EamIT préventif ; P113 |
+| FC-05-P0-06 Prévention des doublons | appel unique par cycle, `skip_call` motivé | Préventif, historique du plan | EamIT préventif (appel unique) ; PrevIT `planComplet` (lancements simultanés), `sauterUnAppel` |
+| FC-05-P0-07 Simulation des échéances | `read_simulation` (30 à 365 jours au choix, sans écriture, même calcul que le moteur) | Préventif → Échéancier | EamIT préventif ; PrevIT `simulationCommeLeMoteur` ; P113 |
 | FC-06-P0-01 Points de mesure | `save_measuring_point` | Préventif → Points de mesure | EamIT préventif ; P113 |
 | FC-06-P0-02 Compteurs cumulatifs | relevé de compteur non décroissant | Relevés | EamIT préventif |
 | FC-06-P0-03 Documents de mesure | `record_measurement`, `cancel_measurement` (auteur, date, annulation tracée) | Relevés du point | EamIT préventif ; P113 |
@@ -60,10 +60,10 @@ Java `/api/v1/maintenance/actions/maintenance`.
 | FC-07-P0-02 Planning Workbench commun | `read_planning`, `schedule_order` | Planification | EamIT planification ; P113, P119 |
 | FC-07-P0-03 Gantt (lecture, édition simple) | `schedule_order` | Gantt (souris et clavier) | P117, P119 |
 | FC-07-P0-04 Calendriers industriels | `save_calendar` | Données de base → Calendriers | EamIT ; P118 |
-| FC-07-P0-05 Contrôle de capacité | charge des postes de travail dans `read_planning` | Planification → Charge | EamIT planification ; P113 |
+| FC-07-P0-05 Contrôle de capacité | charge des postes de travail dans `read_planning` | Planification → Charge, avec les heures sans poste ou sans jour | EamIT planification ; unitaire `uncountedLoad` ; P113 |
 | FC-07-P0-06 Détection des conflits | conflits `overload` (poste surchargé), `outside_window` (hors fenêtre d'arrêt), `equipment_overlap` | Planification | EamIT planification |
 | FC-07-P0-07 Motifs de report | `save_reference` (motifs), report motivé | Paramètres, Planification | EamIT planification ; P113 |
-| FC-07-P0-08 Baseline approuvée | `create_baseline`, `decide_baseline` | Planification → Références | EamIT planification, V270 ; P119, P126 |
+| FC-07-P0-08 Baseline approuvée | `create_baseline`, `decide_baseline`, `read_baseline` (heures et jours réels, V437) | Planification → Références | EamIT planification, V270 ; PrevIT `comparatifAvecLeReel` ; P119, P126 |
 | FC-08-P0-01 Besoins en pièces | matières de l'ordre | Ordre → Préparer | CorrIT ; P111 |
 | FC-08-P0-02 Contrôle de disponibilité | disponible = stock − réservé par d'autres ordres | Ordre (pénurie affichée) | EamIT planification |
 | FC-08-P0-03 Réservations Stocks | `stock_planning_reservations()` intègre les ordres libérés | Projection Stocks | EamIT planification |
@@ -88,7 +88,7 @@ Java `/api/v1/maintenance/actions/maintenance`.
 | FC-12-P0-01 Dashboard | `read_kpis` | `/maintenance` | EamIT coûts ; P125 |
 | FC-12-P0-02 Historique des interventions | `read_equipment_detail` (ordres clos) | Fiche équipement | P114 |
 | FC-12-P0-03 Suivi des ordres | `read_orders` | Transactions → Ordres | CorrIT ; P111 |
-| FC-12-P0-04 Conformité préventive | `read_kpis` → `preventive_compliance_pct` (appels dus / réalisés dans la tolérance) | Dashboard, Rapports | EamIT coûts |
+| FC-12-P0-04 Conformité préventive | `read_kpis` → `preventive_compliance_pct` (appels dus / réalisés dans la tolérance), `preventive_skipped` à part (V437) | Dashboard, Rapports | EamIT coûts ; PrevIT `sautsVisiblesDansLesIndicateurs` |
 | FC-12-P0-05 Backlog et charge | `read_planning` | Planification | P113 |
 | FC-12-P0-06 Analyse des coûts | `read_costs` | Rapports → Coûts | EamIT coûts ; P121 |
 | FC-12-P0-07 Exports | `ExportButtons` / `ExportMenu`, droit `maintenance.export` | Listes et rapports | P123 |

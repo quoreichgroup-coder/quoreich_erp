@@ -270,5 +270,14 @@
       "Maintenance industrielle"
     ],
     "settingsPath": "/maintenance/settings"
+  },
+  {
+    "code": "Downtime",
+    "label": "Downtime",
+    "description": "Événements et imports historiques Downtime.",
+    "icon": "Clock3",
+    "dependencies": [],
+    "aliases": ["DT"],
+    "settingsPath": "/downtime/settings"
   }
 ]
