@@ -202,6 +202,13 @@ test("maintenance préventive : compteur, plan, alerte, planification, indicateu
   await expect(page.locator("tr").filter({ hasText: equipement })).toBeVisible();
   await expect(page.getByText("Pareto des défaillances", { exact: true })).toBeVisible();
   await expect(page.locator("tr").filter({ hasText: dommage })).toBeVisible();
+  // Lot E1 : tendances calculées par la base (12 mois), carnet dessiné, tableau des données ouvert.
+  const tendances = page.getByTestId("eam-trends-full");
+  await expect(tendances.getByTestId("eam-trend-backlog").locator(".recharts-surface")).toBeVisible({ timeout: 30_000 });
+  await tendances.getByText("Voir les données").click();
+  await expect(tendances.getByRole("table", { name: "Tendances" }).locator("tbody tr")).toHaveCount(12);
+  await page.goto("/maintenance");
+  await expect(page.getByTestId("eam-trends-dashboard").getByTestId("eam-trend-backlog").locator(".recharts-surface")).toBeVisible({ timeout: 30_000 });
 
   await obs.joindre(testInfo);
   expect(obs.inattendus(), JSON.stringify(obs.inattendus(), null, 2)).toEqual([]);

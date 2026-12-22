@@ -13,18 +13,18 @@ import {
 } from "@/lib/maintenance-trends";
 import { tr } from "@/i18n";
 
-// Couleurs du thème validées (script dataviz, 22/12/2026) : bleu, orange, violet ; en sombre l'orange du thème sort de la
-// bande de luminance, d'où un orange plus profond pour ce seul mode. L'orange est sous 3:1 sur fond clair : la légende,
-// l'infobulle et le tableau « Voir les données » portent toujours les valeurs.
-const C1 = "hsl(var(--chart-1))", C3 = "hsl(var(--chart-5))";
-const C2 = { light: "hsl(var(--chart-2))", dark: "#f06f30" };
+// Couleurs du thème validées (script dataviz, 22/12/2026) : bleu, orange, violet. En sombre, l'orange du thème sort de la
+// bande de luminance et le violet est trop gris : ce seul mode prend #f06f30 et #9d87cc (validés). L'orange est sous 3:1
+// sur fond clair : la légende, l'infobulle et le tableau « Voir les données » portent toujours les valeurs.
+const C1 = "hsl(var(--chart-1))";
+const C2 = { light: "hsl(var(--chart-2))", dark: "#f06f30" }, C3 = { light: "hsl(var(--chart-5))", dark: "#9d87cc" };
 
 const pct = (v: unknown) => `${formatNumber(Number(v), { maximumFractionDigits: 1 })} %`;
 const count = (v: unknown) => formatNumber(Number(v), { maximumFractionDigits: 0 });
 
 /**
- * Tendances mensuelles (lot E1). Variante « dashboard » : quatre petits graphiques sur 6 mois ; variante « full » (Rapports) :
- * choix 3/6/12 mois, MTTR et MTBF, tableau des données et export. Exige le droit `maintenance.reports` (vérifié par la base).
+ * Tendances mensuelles (lot E1). Variante « dashboard » : quatre petits graphiques sur 6 mois et leur tableau ; variante
+ * « full » (Rapports) : choix 3/6/12 mois, MTTR et MTBF, tableau des données et export. Exige le droit `maintenance.reports` (vérifié par la base).
  */
 export default function MaintenanceTrends({ tenantId, variant = "full", canExport = false }: {
   tenantId: string; variant?: "dashboard" | "full"; canExport?: boolean;
@@ -77,7 +77,7 @@ export default function MaintenanceTrends({ tenantId, variant = "full", canExpor
         </>}
       </div>
       {rows.some((r) => r.partial) && <p className="text-xs text-muted-foreground">* {tr("maintenance:trends.partial")}</p>}
-      {full && <TrendTable rows={rows} canExport={canExport} />}
+      <TrendTable rows={rows} canExport={canExport} exportable={full} />
     </>}
   </section>;
 }
@@ -107,11 +107,11 @@ function TrendLines({ rows, series, format, percent, zoom }: { rows: Row[]; seri
     <LineChart data={rows} margin={{ left: 4, right: 12, top: 8 }} accessibilityLayer>
       <CartesianGrid vertical={false} />
       <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={6} interval="preserveStartEnd" />
-      <YAxis tickLine={false} axisLine={false} width={44} domain={percent ? [zoom ? (min: number) => Math.max(0, Math.floor((min - 1) / 5) * 5) : 0, 100] : [0, "auto"]} allowDecimals={!percent}
+      <YAxis tickLine={false} axisLine={false} width={44} domain={percent ? [zoom ? (min: number) => Math.max(0, Math.floor((min - 1) / 5) * 5) : 0, 100] : [0, "auto"]} allowDecimals={!percent} tickCount={6}
         tickFormatter={(v) => (percent ? `${v}` : formatNumber(Number(v), { notation: "compact" }))} />
       <ChartTooltip content={<ChartTooltipContent formatter={(v, name) => <TooltipLine name={String(name)} value={format(v)} series={series} />} />} />
       {series.length > 1 && <ChartLegend content={<ChartLegendContent />} />}
-      {series.map((s) => <Line key={s.key} dataKey={s.key} name={s.key} type="monotone" stroke={`var(--color-${s.key})`} strokeWidth={2}
+      {series.map((s) => <Line key={s.key} dataKey={s.key} name={s.key} type="linear" stroke={`var(--color-${s.key})`} strokeWidth={2}
         dot={{ r: 3 }} activeDot={{ r: 5 }} connectNulls={false} isAnimationActive={false} />)}
     </LineChart>
   </ChartContainer>;
@@ -146,7 +146,7 @@ function TooltipLine({ name, value, series }: { name: string; value: string; ser
 }
 
 /** Les mêmes lignes servent au tableau (alternative au graphique) et à l'export. */
-function TrendTable({ rows, canExport }: { rows: Row[]; canExport: boolean }) {
+function TrendTable({ rows, canExport, exportable }: { rows: Row[]; canExport: boolean; exportable: boolean }) {
   const na = tr("maintenance:audit.kpi_not_available");
   const data = rows.map((r) => ({
     mois: r.label, carnet: r.backlog, crees: r.created, clos: r.closed, appels_echus: r.due,
@@ -166,7 +166,7 @@ function TrendTable({ rows, canExport }: { rows: Row[]; canExport: boolean }) {
   return <details className="rounded-md border p-3">
     <summary className="cursor-pointer text-sm font-medium">{tr("maintenance:trends.show_table")}</summary>
     <div className="mt-3 space-y-3">
-      <ExportButtons label={tr("maintenance:trends.export")} rows={data} filename="tendances-maintenance" disabled={!canExport} columns={[...cols]} />
+      {exportable && <ExportButtons label={tr("maintenance:trends.export")} rows={data} filename="tendances-maintenance" disabled={!canExport} columns={[...cols]} />}
       <div className="overflow-x-auto">
         <Table aria-label={tr("maintenance:trends.title")}>
           <TableHeader><TableRow>{cols.map((c) => <TableHead key={c.key} className={c.key === "mois" ? "" : "text-right"}>{c.header}</TableHead>)}</TableRow></TableHeader>
