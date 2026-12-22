@@ -394,5 +394,21 @@
     "err_qty": "Saisissez une quantité (positive pour un excédent, négative pour un manquant).",
     "err_reason": "Le motif de l'ajustement est obligatoire.",
     "err_short": "Manquant supérieur au stock ({{onHand}})."
+  },
+  "close_detail": {
+    "no_currency": "devise non figée",
+    "h_basis": "Base de valorisation",
+    "h_as_of": "Situation au",
+    "h_unit_cost": "Coût unitaire ({{currency}})",
+    "h_value": "Valeur ({{currency}})",
+    "title": "Détail clôture — Période {{period}}",
+    "historical": "Instantané historique : devise ou base de valorisation non figée. Les valeurs enregistrées sont conservées.",
+    "position": "Situation au {{date}} · devise figée {{currency}}.",
+    "items": "{{count}} article(s)",
+    "closed_at": "Clôturée le {{date}}",
+    "empty": "Snapshot vide — aucun article au moment de la clôture.",
+    "table": "Détail de la clôture de stock",
+    "no_unit": "Non renseignée",
+    "close": "Fermer"
   }
 }

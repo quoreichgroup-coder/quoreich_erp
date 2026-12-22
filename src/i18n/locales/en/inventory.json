@@ -394,5 +394,21 @@
     "err_qty": "Enter a quantity (positive for a surplus, negative for a shortage).",
     "err_reason": "The adjustment reason is required.",
     "err_short": "Shortage greater than stock ({{onHand}})."
+  },
+  "close_detail": {
+    "no_currency": "currency not frozen",
+    "h_basis": "Valuation basis",
+    "h_as_of": "Position at",
+    "h_unit_cost": "Unit cost ({{currency}})",
+    "h_value": "Value ({{currency}})",
+    "title": "Closing detail: period {{period}}",
+    "historical": "Historical snapshot: currency or valuation basis not frozen. The recorded values are kept.",
+    "position": "Position at {{date}} · frozen currency {{currency}}.",
+    "items": "{{count}} item(s)",
+    "closed_at": "Closed on {{date}}",
+    "empty": "Empty snapshot: no item at closing time.",
+    "table": "Inventory closing detail",
+    "no_unit": "Not set",
+    "close": "Close"
   }
 }

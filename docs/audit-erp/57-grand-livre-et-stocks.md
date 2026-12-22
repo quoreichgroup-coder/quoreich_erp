@@ -63,7 +63,7 @@ Données de production lues le 22/12/2026 (lecture seule, ou transaction annulé
   français en valeur de repli (`defaultValue`) : un écran qui ne charge pas l'espace `inventory` affiche le français,
   jamais une clé (40 tests navigateur Stocks, 56 tests unitaires).
 - Restent en français seul, à traiter avec leur composant : `inventoryCloseBasisLabel`, les infobulles de droits
-  (`inventory-roles`), `InventoryCloseDetailDialog` et `InventoryCycleAnalysisCard`.
+  (`inventory-roles`) et `InventoryCycleAnalysisCard`. `InventoryCloseDetailDialog` est traduit (41 tests navigateur).
 - Libellés français volontairement corrigés : « Erreur backend » devient « Erreur du serveur » ; les messages de
   clôture nomment le droit `inventory.close` (et non un rôle) et la « société » (et non le « tenant »). Aucun
   parcours ni test ne lisait les anciens textes (recherche dans `tests/`, `src/`, `services/`).
