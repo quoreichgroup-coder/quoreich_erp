@@ -1,7 +1,7 @@
 import { Suspense, lazy } from "react";
 import { AppDecisionDialogs } from "@/components/AppDecisionDialogs";
 import { FocusRecovery } from "@/components/FocusRecovery";
-import { Toaster as Sonner } from "@/components/ui/sonner";
+import { LazyToaster } from "@/components/LazyToaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
@@ -158,7 +158,7 @@ const App = () => (
   <AppearanceProvider>
   <QueryClientProvider client={queryClient}>
     <TooltipProvider>
-      <Sonner />
+      <LazyToaster />
       <BrowserRouter>
         <FocusRecovery />
         <AppDecisionDialogs />
