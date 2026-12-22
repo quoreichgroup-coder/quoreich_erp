@@ -111,4 +111,15 @@ en « warning » elle compte parmi les livres non concordants et avertit le cock
   taxes net des retours, « facturé » = factures émises hors taxes ; délai livraison → facture mesuré jusqu'à
   l'émission, vide tant que la livraison n'est pas facturée. Test `RetoursClientsIT.controleDesVentes`.
 
-Reste à faire dans ce couple : traduction des cinq écrans (constat 15), parcours sur site 142 (constat 16). D3 (annulation d'une livraison) reste hors du couple.
+## 7. Parcours sur site 142 (22/12/2026)
+
+`tests/e2e/sur-site/142-grand-livre-ventes.spec.ts`, par l'API Java et la base locale, sur une pile isolée à V453 :
+livraison datée de la veille, présence dans « livré non facturé » avec sa valeur hors taxes, ligne Ventes de la
+concordance aux trois niveaux du réglage, sortie de l'état à l'émission, pipeline, puis l'écran Ventes → Contrôle
+sans appel à Supabase. Rejouable sur les mêmes données. Résultat : 00, 10, 142 puis 139, 141, 142 : 11 réussis.
+
+Le parcours a révélé un défaut dormant du parcours 139 : il lisait `customer_id` / `amount_paid` dans la liste typée
+des factures, qui est en camelCase ; sa vérification d'encours ne comparait rien tant qu'aucune facture ne restait
+ouverte. Corrigé (le produit était juste : l'encours ne compte que des factures émises).
+
+Reste à faire dans ce couple : traduction des cinq écrans Ventes (constat 15). D3 (annulation d'une livraison) reste hors du couple.
