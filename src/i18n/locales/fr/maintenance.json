@@ -1326,6 +1326,7 @@
     "hours_total": "Total",
     "hours_person": "Technicien",
     "unattributed": "non rattaché",
+    "unnamed": "Membre sans nom ({{short}})",
     "unattributed_note": "« non rattaché » : temps saisi avant le suivi par technicien, sous son nom libre.",
     "hours_empty": "Aucun temps saisi sur la période.",
     "hours_export": "Heures par technicien"

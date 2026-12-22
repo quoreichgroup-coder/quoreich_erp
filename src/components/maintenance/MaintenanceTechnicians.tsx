@@ -14,8 +14,7 @@ import { useMaintenanceRead } from "@/hooks/use-maintenance";
 import { getFormatLocale } from "@/lib/locale-format";
 import { TREND_MONTHS, monthLabel, type TrendMonths } from "@/lib/maintenance-trends";
 import {
-  groupByDay, remainingPlanned, type MaintenanceTechnician, type MyWorkItem, type TechnicianHours,
-} from "@/lib/maintenance-technicians";
+  groupByDay, remainingPlanned, type MaintenanceTechnician, type MyWorkItem, type TechnicianHours, personLabel } from "@/lib/maintenance-technicians";
 import { tr } from "@/i18n";
 
 /** Membres qui exécutent la maintenance : affectation et saisie pour un collègue. */
@@ -34,7 +33,7 @@ export function AssignDialog({ tenantId, seq, current, me, busy, onClose, onSubm
       <DialogHeader><DialogTitle>{tr("maintenance:technicians.assign_title", { seq })}</DialogTitle></DialogHeader>
       <FieldSelect id="eam-assign-user" label={tr("maintenance:technicians.assignee")} value={user} onChange={setUser}
         placeholder={tr("maintenance:technicians.nobody")}
-        options={(people.data?.technicians ?? []).map((t) => ({ value: t.id, label: t.id === me ? `${t.name} (${tr("maintenance:technicians.worker_me")})` : t.name }))} />
+        options={(people.data?.technicians ?? []).map((t) => ({ value: t.id, label: t.id === me ? `${personLabel(t.name)} (${tr("maintenance:technicians.worker_me")})` : personLabel(t.name) }))} />
       {people.error && <p role="alert" className="text-sm text-destructive">{people.error.message}</p>}
       <DialogFooter>
         <Button variant="outline" onClick={onClose}>{tr("maintenance:transactions.annuler")}</Button>
@@ -134,7 +133,7 @@ export function TechnicianHoursReport({ tenantId, canExport }: { tenantId: strin
   const points = q.data?.points ?? [];
   const labels = points.map((p) => monthLabel(p.month, locale) + (p.partial ? "*" : ""));
   const people = q.data?.technicians ?? [];
-  const name = (r: TechnicianHours["technicians"][number]) => r.attributed ? r.name : `${r.name} (${tr("maintenance:technicians.unattributed")})`;
+  const name = (r: TechnicianHours["technicians"][number]) => r.attributed ? personLabel(r.name) : `${r.name} (${tr("maintenance:technicians.unattributed")})`;
   const data = people.map((r) => Object.fromEntries([["technicien", name(r)], ...labels.map((l, i) => [`m${i}`, Number(r.hours[i])]), ["total", Number(r.total)]]));
   const columns = [{ key: "technicien", header: tr("maintenance:technicians.hours_person") },
     ...labels.map((l, i) => ({ key: `m${i}`, header: l })), { key: "total", header: tr("maintenance:technicians.hours_total") }];

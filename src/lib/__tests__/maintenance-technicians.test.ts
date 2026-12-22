@@ -24,3 +24,11 @@ describe("Mes travaux (lot E2)", () => {
     expect(technicianName(list, null)).toBeNull();
   });
 });
+
+describe("membre sans nom", () => {
+  it("remplace l'identifiant renvoyé par la base par un libellé lisible", async () => {
+    const { personLabel } = await import("@/lib/maintenance-technicians");
+    expect(personLabel("0b5e1c2a-1111-4222-8333-944455556666")).toBe("Membre sans nom (0b5e1c2a)");
+    expect(personLabel("Awa Traoré")).toBe("Awa Traoré");
+  });
+});

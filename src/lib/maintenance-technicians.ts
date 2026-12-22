@@ -1,4 +1,11 @@
 /** Maintenance après MVP, lot E2 (V441) : techniciens, « Mes travaux » et heures par technicien. */
+import { tr } from "@/i18n";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** La base renvoie l'identifiant quand le profil n'a pas de nom (comme l'historique) : on montre un libellé lisible. */
+export function personLabel(name: string): string {
+  return UUID.test(name) ? tr("maintenance:technicians.unnamed", { short: name.slice(0, 8) }) : name;
+}
 
 export interface MaintenanceTechnician { id: string; name: string }
 
@@ -21,7 +28,8 @@ export interface TechnicianHours {
 /** Nom d'un technicien connu, sinon null (l'écran montre alors « Non affectée »). */
 export function technicianName(list: MaintenanceTechnician[] | undefined, id: string | null | undefined): string | null {
   if (!id) return null;
-  return list?.find((t) => t.id === id)?.name ?? null;
+  const name = list?.find((t) => t.id === id)?.name;
+  return name ? personLabel(name) : null;
 }
 
 /** Reste prévu de l'opération, jamais négatif. */

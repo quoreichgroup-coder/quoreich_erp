@@ -1326,6 +1326,7 @@
     "hours_total": "Total",
     "hours_person": "Technician",
     "unattributed": "not linked",
+    "unnamed": "Unnamed member ({{short}})",
     "unattributed_note": "\"not linked\": time entered before per-technician tracking, under its free-text name.",
     "hours_empty": "No time entered in the period.",
     "hours_export": "Hours per technician"

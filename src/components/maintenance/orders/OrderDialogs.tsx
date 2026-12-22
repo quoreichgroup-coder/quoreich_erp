@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { personLabel } from "@/lib/maintenance-technicians";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -163,7 +164,7 @@ export function ConfirmDialog({ order, busy, onClose, onSubmit, me, people, assi
             <Input id="eam-confirm-date" type="date" value={workDate} onChange={(e) => setWorkDate(e.target.value)} /></div>
         </div>
         {people && people.length > 0 && <FieldSelect id="eam-confirm-worker" label={tr("maintenance:technicians.worker")} value={worker} onChange={setChosen}
-          disabled={locked} options={people.map((p) => ({ value: p.id, label: p.id === me ? `${p.name} (${tr("maintenance:technicians.worker_me")})` : p.name }))} />}
+          disabled={locked} options={people.map((p) => ({ value: p.id, label: p.id === me ? `${personLabel(p.name)} (${tr("maintenance:technicians.worker_me")})` : personLabel(p.name) }))} />}
         {locked && <p className="text-xs text-muted-foreground">{tr("maintenance:technicians.worker_assignee_only")}</p>}
         <div className="space-y-1"><Label htmlFor="eam-confirm-tech">{people && people.length > 0 ? tr("maintenance:technicians.display_name") : tr("maintenance:transactions.technicien")}</Label>
           <Input id="eam-confirm-tech" value={technician} maxLength={200} placeholder={tr("maintenance:transactions.vous_par_defaut")} onChange={(e) => setTechnician(e.target.value)} /></div>
