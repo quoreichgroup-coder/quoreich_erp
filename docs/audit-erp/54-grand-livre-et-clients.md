@@ -49,4 +49,6 @@ L'encours de crédit et la balance âgée ne lisent que des postes comptabilisé
 | 6. ROXGOLD | Fait en production le 21/12 | VT-2026-000003, concordance clients à zéro ; avoir CN-2026-0001 à confirmer |
 
 Non-régression : 17 classes Java vertes (schéma, isolation, configuration des modules, grand livre, trésorerie, contrat OpenAPI).
-V425 n'est pas déployée en production : accord du propriétaire requis.
+V425 et V426 sont en production depuis le 22/12/2026 (accord du propriétaire, sauvegarde `supabase-prod-avant-v425-v426-20261222-0311.dump`) : registre 312, écritures inchangées (1 626, débit = crédit), garde QG040 active ; la recherche d'origine répond sur les 1 626 écritures (103 sans pièce de module restent contre-passables). Concordance clients et fournisseurs au grand livre : écart 0.
+
+Avoir ROXGOLD CN-2026-0001 (750 000) : l'imputation demandée est impossible, la seule facture du client est soldée. Il reste un crédit client disponible.

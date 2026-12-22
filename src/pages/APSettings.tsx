@@ -15,6 +15,9 @@ import { Label } from "@/components/ui/label";
 import { Settings, CreditCard, FileText, Bell, Globe, Percent, BookOpen, Users, Printer } from "lucide-react";
 import { PurchasePrintSettings } from "@/components/PurchasePrintSettings";
 import { cn } from "@/lib/utils";
+import { useTranslation } from "react-i18next";
+import { tr } from "@/i18n";
+import { lazyValue } from "@/i18n/lazy-value";
 import { ModulePostingSettings, PostingPendingNotice } from "@/components/AccountSets";
 import { WithholdingRatesPanel, WithholdingSettingsCard, WithholdingStatement } from "@/components/Withholding";
 import {
@@ -27,19 +30,21 @@ import {
   useAPNotificationRules,
 } from "@/hooks/use-ap-data";
 
-const tabs = [
-  { id: "general", label: "Général", icon: Settings },
-  { id: "glposting", label: "Comptabilisation", icon: BookOpen },
-  { id: "approval", label: "Approbation", icon: Users },
-  { id: "payment", label: "Modes de paiement", icon: CreditCard },
-  { id: "numbering", label: "Numérotation", icon: FileText },
-  { id: "notifications", label: "Notifications", icon: Bell },
-  { id: "withholding", label: "Retenue à la source", icon: Percent },
-  { id: "currency", label: "Devises", icon: Globe },
-  { id: "printing", label: "Impression", icon: Printer },
-];
+const tabs = lazyValue(() => [
+  { id: "general", label: tr("payables:settings.tab_general"), icon: Settings },
+  { id: "glposting", label: tr("payables:settings.tab_glposting"), icon: BookOpen },
+  { id: "approval", label: tr("payables:settings.tab_approval"), icon: Users },
+  { id: "payment", label: tr("payables:settings.tab_payment"), icon: CreditCard },
+  { id: "numbering", label: tr("payables:settings.tab_numbering"), icon: FileText },
+  { id: "notifications", label: tr("payables:settings.tab_notifications"), icon: Bell },
+  { id: "withholding", label: tr("payables:settings.tab_withholding"), icon: Percent },
+  { id: "currency", label: tr("payables:settings.tab_currency"), icon: Globe },
+  { id: "printing", label: tr("payables:settings.tab_printing"), icon: Printer },
+]);
+const resetLabel = (f: string) => tr(`payables:settings.reset_${f}`, { defaultValue: f });
 
 export default function APSettings() {
+  useTranslation("payables");
   const base = useBaseCurrency();
   const { data: fxRates = [] } = useExchangeRates();
   const [activeTab, setActiveTab] = useState("general");
@@ -63,19 +68,16 @@ export default function APSettings() {
   return (
     <PageShell>
       <Breadcrumb items={[
-        { label: "Finance" },
-        { label: "Comptes Fournisseurs", href: "/payables" },
-        { label: "Paramètres" },
+        { label: tr("payables:settings.breadcrumb_finance") },
+        { label: tr("payables:settings.breadcrumb_payables"), href: "/payables" },
+        { label: tr("payables:settings.breadcrumb_settings") },
       ]} />
 
-      <PageHeader title="Paramètres du module AP" />
-      <GuidanceBanner
-        title="Paramètres du module AP"
-        description="Configurez les modes de paiement, la numérotation, les retenues à la source et les notifications. Toutes les valeurs sont persistées en base."
-      />
+      <PageHeader title={tr("payables:settings.title")} />
+      <GuidanceBanner title={tr("payables:settings.title")} description={tr("payables:settings.banner")} />
 
       <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as typeof activeTab)} className="min-w-0 space-y-4">
-      <TabsList aria-label="Vues du module" className="flex gap-1 border-b border-border overflow-x-auto max-w-full">
+      <TabsList aria-label={tr("payables:settings.views")} className="flex gap-1 border-b border-border overflow-x-auto max-w-full">
         {tabs.map((t) => (
           <TabsTrigger value={t.id} key={t.id}
             className={cn("flex items-center gap-1.5 px-3 py-2 text-xs font-medium border-b-2 transition-colors whitespace-nowrap",
@@ -87,56 +89,56 @@ export default function APSettings() {
 
       <TabsContent value="general">{activeTab === "general" && (
         <div className="bg-card border border-border rounded-lg p-5 space-y-5 max-w-2xl">
-          <h3 className="text-sm font-semibold text-foreground">Paramètres généraux</h3>
+          <h3 className="text-sm font-semibold text-foreground">{tr("payables:settings.general_title")}</h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <label className="block space-y-1.5"><span className="text-xs">Mode de paiement par défaut</span>
-              <select value={form.default_payment_method || ""} onChange={(e) => setForm({ ...form, default_payment_method: e.target.value })}
+            <div className="space-y-1.5"><Label className="text-xs" htmlFor="ap-default-method">{tr("payables:settings.default_method")}</Label>
+              <select id="ap-default-method" value={form.default_payment_method || ""} onChange={(e) => setForm({ ...form, default_payment_method: e.target.value })}
                 className="w-full h-9 rounded-md border border-input bg-background px-3 text-xs">
                 {methods.map((m: any) => <option key={m.code} value={m.code}>{m.label}</option>)}
-              </select></label>
-            <label className="block space-y-1.5"><span className="text-xs">Devise par défaut</span>
-              <select value={form.default_currency || base} onChange={(e) => setForm({ ...form, default_currency: e.target.value })}
+              </select></div>
+            <div className="space-y-1.5"><Label className="text-xs" htmlFor="ap-default-currency">{tr("payables:settings.default_currency")}</Label>
+              <select id="ap-default-currency" value={form.default_currency || base} onChange={(e) => setForm({ ...form, default_currency: e.target.value })}
                 className="w-full h-9 rounded-md border border-input bg-background px-3 text-xs">
-                {currencyChoices(base, fxRates, form.default_currency || null).map((c) => <option key={c} value={c}>{c === base ? `${c} (devise de la société)` : c}</option>)}
-              </select></label>
-            <div className="space-y-1.5"><Label className="text-xs" htmlFor="ap-po-required">Bon de commande requis</Label>
+                {currencyChoices(base, fxRates, form.default_currency || null).map((c) => <option key={c} value={c}>{c === base ? tr("payables:settings.company_currency", { currency: c }) : c}</option>)}
+              </select></div>
+            <div className="space-y-1.5"><Label className="text-xs" htmlFor="ap-po-required">{tr("payables:settings.po_required")}</Label>
               <select id="ap-po-required" value={form.po_required || "mandatory"} onChange={(e) => setForm({ ...form, po_required: e.target.value })}
                 className="w-full h-9 rounded-md border border-input bg-background px-3 text-xs">
-                <option value="mandatory">Oui — Obligatoire</option>
-                <option value="optional">Optionnel</option>
-                <option value="none">Non</option>
+                <option value="mandatory">{tr("payables:settings.po_mandatory")}</option>
+                <option value="optional">{tr("payables:settings.po_optional")}</option>
+                <option value="none">{tr("payables:settings.po_none")}</option>
               </select></div>
-            <div className="space-y-1.5"><Label className="text-xs" htmlFor="ap-three-way">Rapprochement à 3 voies</Label>
+            <div className="space-y-1.5"><Label className="text-xs" htmlFor="ap-three-way">{tr("payables:settings.three_way")}</Label>
               <select id="ap-three-way" value={form.three_way_match ? "true" : "false"} onChange={(e) => setForm({ ...form, three_way_match: e.target.value === "true" })}
                 className="w-full h-9 rounded-md border border-input bg-background px-3 text-xs">
-                <option value="true">Activé</option><option value="false">Désactivé</option>
+                <option value="true">{tr("payables:settings.enabled")}</option><option value="false">{tr("payables:settings.disabled")}</option>
               </select></div>
-            <div className="space-y-1.5"><Label className="text-xs" htmlFor="ap-opening-date-from-gl">Reprise des dettes à la date du grand livre</Label>
+            <div className="space-y-1.5"><Label className="text-xs" htmlFor="ap-opening-date-from-gl">{tr("payables:settings.opening_from_gl")}</Label>
               <select id="ap-opening-date-from-gl" value={form.opening_date_from_gl === false ? "false" : "true"} onChange={(e) => setForm({ ...form, opening_date_from_gl: e.target.value === "true" })}
                 className="w-full h-9 rounded-md border border-input bg-background px-3 text-xs">
-                <option value="true">Imposée (date des soldes repris ou lendemain)</option><option value="false">Libre</option>
+                <option value="true">{tr("payables:settings.opening_imposed")}</option><option value="false">{tr("payables:settings.opening_free")}</option>
               </select></div>
-            <label className="block space-y-1.5"><span className="text-xs">Escompte paiement anticipé (%)</span>
-              <Input type="number" step="0.1" value={form.early_payment_discount_pct ?? ""} onChange={(e) => setForm({ ...form, early_payment_discount_pct: Number(e.target.value) })} className="h-9 text-xs" /></label>
-            <label className="block space-y-1.5"><span className="text-xs">Fenêtre escompte (jours)</span>
-              <Input type="number" value={form.discount_window_days ?? ""} onChange={(e) => setForm({ ...form, discount_window_days: Number(e.target.value) })} className="h-9 text-xs" /></label>
-            <div className="space-y-1.5"><Label className="text-xs" htmlFor="ap-terms-basis">Départ du délai de paiement</Label>
+            <div className="space-y-1.5"><Label className="text-xs" htmlFor="ap-early-discount">{tr("payables:settings.early_discount")}</Label>
+              <Input id="ap-early-discount" type="number" step="0.1" value={form.early_payment_discount_pct ?? ""} onChange={(e) => setForm({ ...form, early_payment_discount_pct: Number(e.target.value) })} className="h-9 text-xs" /></div>
+            <div className="space-y-1.5"><Label className="text-xs" htmlFor="ap-discount-window">{tr("payables:settings.discount_window")}</Label>
+              <Input id="ap-discount-window" type="number" value={form.discount_window_days ?? ""} onChange={(e) => setForm({ ...form, discount_window_days: Number(e.target.value) })} className="h-9 text-xs" /></div>
+            <div className="space-y-1.5"><Label className="text-xs" htmlFor="ap-terms-basis">{tr("payables:settings.terms_basis")}</Label>
               <select id="ap-terms-basis" value={form.terms_date_basis || "invoice"} onChange={(e) => setForm({ ...form, terms_date_basis: e.target.value })}
                 className="w-full h-9 rounded-md border border-input bg-background px-3 text-xs">
                 {TERMS_DATE_BASES.map((b) => <option key={b} value={b}>{TERMS_DATE_BASIS_LABELS[b]}</option>)}
               </select>
-              <p className="text-[11px] text-muted-foreground">Réception des marchandises : la plus tardive entre la facture et la dernière réception validée. Un fournisseur peut avoir sa propre règle.</p></div>
-            <div className="space-y-1.5"><Label className="text-xs" htmlFor="ap-acceptance-days">Délai d'acceptation après réception (jours)</Label>
+              <p className="text-[11px] text-muted-foreground">{tr("payables:settings.terms_basis_hint")}</p></div>
+            <div className="space-y-1.5"><Label className="text-xs" htmlFor="ap-acceptance-days">{tr("payables:settings.acceptance_days")}</Label>
               <Input id="ap-acceptance-days" type="number" min={0} max={365} value={form.receipt_acceptance_days ?? 0}
                 onChange={(e) => setForm({ ...form, receipt_acceptance_days: Number(e.target.value) })} className="h-9 text-xs" /></div>
           </div>
           <label className="flex items-start gap-2 text-xs" htmlFor="ap-auto-lettering">
             <input id="ap-auto-lettering" type="checkbox" className="mt-0.5" checked={form.auto_lettering ?? true}
               onChange={(e) => setForm({ ...form, auto_lettering: e.target.checked })} />
-            <span>Lettrage automatique des factures soldées
-              <span className="block text-[11px] text-muted-foreground">Le compte fournisseur de la facture, de ses règlements et de ses avoirs est lettré dès que la facture est soldée, si les montants concordent exactement. Sinon, lettrez à la main dans le grand livre.</span></span>
+            <span>{tr("payables:settings.auto_lettering")}
+              <span className="block text-[11px] text-muted-foreground">{tr("payables:settings.auto_lettering_hint")}</span></span>
           </label>
-          <Button size="sm" className="text-xs" onClick={() => updateGeneral.mutate(form)} disabled={updateGeneral.isPending}>Enregistrer</Button>
+          <Button size="sm" className="text-xs" onClick={() => updateGeneral.mutate(form)} disabled={updateGeneral.isPending}>{tr("payables:settings.save")}</Button>
         </div>
       )}</TabsContent>
 
@@ -149,11 +151,11 @@ export default function APSettings() {
       <TabsContent value="payment">{activeTab === "payment" && (
         <div className="bg-card border border-border rounded-lg">
           <div className="p-3 border-b border-border flex flex-wrap justify-between">
-            <h3 className="text-sm font-semibold text-foreground">Modes de paiement</h3>
+            <h3 className="text-sm font-semibold text-foreground">{tr("payables:settings.methods_title")}</h3>
           </div>
-          <Table aria-label="Modes de paiement" className="w-full text-xs">
+          <div className="overflow-x-auto"><Table aria-label={tr("payables:settings.methods_title")} className="w-full text-xs">
             <thead><tr className="border-b border-border bg-muted/30">
-              {["Code", "Libellé", "Défaut", "Actif", "Actions"].map(h => (
+              {[tr("payables:settings.col_code"), tr("payables:settings.col_label"), tr("payables:settings.col_default"), tr("payables:settings.col_active"), tr("payables:settings.col_actions")].map(h => (
                 <th key={h} className="px-3 py-2 text-left font-medium text-muted-foreground">{h}</th>
               ))}
             </tr></thead>
@@ -162,27 +164,28 @@ export default function APSettings() {
                 <tr key={p.id} className="border-b border-border hover:bg-muted/20">
                   <td className="px-3 py-2 font-mono">{p.code}</td>
                   <td className="px-3 py-2 font-medium">{p.label}</td>
-                  <td className="px-3 py-2">{p.is_default ? "✓" : "—"}</td>
-                  <td className="px-3 py-2">{p.is_active ? <span className="text-success">●</span> : <span className="text-muted-foreground">●</span>}</td>
+                  <td className="px-3 py-2">{p.is_default ? tr("payables:settings.yes") : tr("payables:settings.no")}</td>
+                  <td className="px-3 py-2">{p.is_active ? <span className="text-success">{tr("payables:settings.active")}</span> : <span className="text-muted-foreground">{tr("payables:settings.inactive")}</span>}</td>
                   <td className="px-3 py-2">
                     <Button size="sm" variant="ghost" className="h-6 text-[10px]"
+                      aria-label={tr(p.is_active ? "payables:settings.deactivate_label" : "payables:settings.activate_label", { label: p.label })}
                       onClick={() => upsertMethod.mutate({ ...p, is_active: !p.is_active })}>
-                      {p.is_active ? "Désactiver" : "Activer"}
+                      {p.is_active ? tr("payables:settings.deactivate") : tr("payables:settings.activate")}
                     </Button>
                   </td>
                 </tr>
               ))}
             </tbody>
-          </Table>
+          </Table></div>
         </div>
       )}</TabsContent>
 
       <TabsContent value="numbering">{activeTab === "numbering" && (
         <div className="bg-card border border-border rounded-lg">
-          <div className="p-3 border-b border-border"><h3 className="text-sm font-semibold text-foreground">Numérotation des documents</h3></div>
-          <Table aria-label="Numérotation des documents" className="w-full text-xs">
+          <div className="p-3 border-b border-border"><h3 className="text-sm font-semibold text-foreground">{tr("payables:settings.numbering_title")}</h3></div>
+          <div className="overflow-x-auto"><Table aria-label={tr("payables:settings.numbering_title")} className="w-full text-xs">
             <thead><tr className="border-b border-border bg-muted/30">
-              {["Type", "Préfixe", "Format", "Prochain N°", "Actions"].map(h => (
+              {[tr("payables:settings.col_type"), tr("payables:settings.col_prefix"), tr("payables:settings.col_format"), tr("payables:settings.col_next"), tr("payables:settings.col_reset")].map(h => (
                 <th key={h} className="px-3 py-2 text-left font-medium text-muted-foreground">{h}</th>
               ))}
             </tr></thead>
@@ -193,23 +196,23 @@ export default function APSettings() {
                   <td className="px-3 py-2 font-mono">{n.prefix}</td>
                   <td className="px-3 py-2 font-mono text-muted-foreground">{n.format}</td>
                   <td className="px-3 py-2">
-                    <Input aria-label="Prochain numéro de document" className="h-7 text-xs w-24 font-mono" type="number" defaultValue={n.next_number}
+                    <Input aria-label={tr("payables:settings.next_number", { prefix: n.prefix })} className="h-7 text-xs w-24 font-mono" type="number" defaultValue={n.next_number}
                       onBlur={(e) => {
                         const v = Number(e.target.value);
                         if (v !== n.next_number) updateSeries.mutate({ id: n.id, next_number: v });
                       }} />
                   </td>
-                  <td className="px-3 py-2 text-muted-foreground text-[10px]">Reset {n.reset_frequency}</td>
+                  <td className="px-3 py-2 text-muted-foreground text-[10px]">{resetLabel(n.reset_frequency)}</td>
                 </tr>
               ))}
             </tbody>
-          </Table>
+          </Table></div>
         </div>
       )}</TabsContent>
 
       <TabsContent value="notifications">{activeTab === "notifications" && (
         <div className="bg-card border border-border rounded-lg p-5 space-y-3 max-w-2xl">
-          <h3 className="text-sm font-semibold text-foreground">Règles de notification</h3>
+          <h3 className="text-sm font-semibold text-foreground">{tr("payables:settings.notifications_title")}</h3>
           {notifications.map((n: any) => (
             <div key={n.id} className="flex flex-wrap items-center justify-between py-2 border-b border-border last:border-0">
               <div>
@@ -217,11 +220,11 @@ export default function APSettings() {
                 <div className="text-[10px] text-muted-foreground">{n.channel} → {n.recipients}</div>
               </div>
               <span className={cn("text-[10px] px-2 py-0.5 rounded", n.is_active ? "bg-success/10 text-success" : "bg-muted text-muted-foreground")}>
-                {n.is_active ? "Actif" : "Inactif"}
+                {n.is_active ? tr("payables:settings.active") : tr("payables:settings.inactive")}
               </span>
             </div>
           ))}
-          {notifications.length === 0 && <p className="text-xs text-muted-foreground">Aucune règle</p>}
+          {notifications.length === 0 && <p className="text-xs text-muted-foreground">{tr("payables:settings.no_rule")}</p>}
         </div>
       )}</TabsContent>
 
@@ -235,8 +238,8 @@ export default function APSettings() {
 
       <TabsContent value="currency">{activeTab === "currency" && (
         <div className="bg-card border border-border rounded-lg p-5 space-y-4 max-w-2xl">
-          <h3 className="text-sm font-semibold text-foreground">Devises</h3>
-          <p className="text-xs text-muted-foreground">La devise de la société est {base} (Paramètres → Société). Les cours sont gérés dans Paramètres → Devises et cours.</p>
+          <h3 className="text-sm font-semibold text-foreground">{tr("payables:settings.currency_title")}</h3>
+          <p className="text-xs text-muted-foreground">{tr("payables:settings.currency_text", { currency: base })}</p>
         </div>
       )}</TabsContent>
 

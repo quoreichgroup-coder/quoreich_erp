@@ -1,10 +1,14 @@
+import { useEffect } from "react";
 import { useTheme } from "next-themes";
-import { Toaster as Sonner, toast } from "sonner";
+import { Toaster as Sonner, toast, type ExternalToast } from "sonner";
 
 type ToasterProps = React.ComponentProps<typeof Sonner>;
 
 const Toaster = ({ ...props }: ToasterProps) => {
   const { theme = "system" } = useTheme();
+  // Le Toaster est chargé après le premier écran (LazyToaster). Un toast émis pendant ce chargement n'aurait pas d'abonné :
+  // on le republie une fois le Toaster abonné (l'effet de l'enfant <Sonner> s'exécute avant celui-ci).
+  useEffect(() => { replayPendingToasts(); }, []);
 
   return (
     <Sonner
@@ -23,5 +27,14 @@ const Toaster = ({ ...props }: ToasterProps) => {
     />
   );
 };
+
+/** Republie les toasts encore actifs : même identifiant, donc mis à jour et non dupliqués. */
+function replayPendingToasts() {
+  for (const pending of toast.getToasts()) {
+    if ("dismiss" in pending) continue;
+    const { title, ...rest } = pending;
+    toast.message(title ?? "", rest as ExternalToast);
+  }
+}
 
 export { Toaster, toast };

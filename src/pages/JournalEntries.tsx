@@ -20,6 +20,7 @@ import { FiscalYearLabel, useCurrentFiscalYear } from "@/components/FiscalYearLa
 import { journalKpis } from "@/lib/gl-dashboard-kpis";
 import { Breadcrumb } from "@/components/Breadcrumb";
 import { GuidanceBanner } from "@/components/GuidanceBanner";
+import { GLSetupBanner } from "@/components/GLSetupChecklist";
 import { StatusBadge } from "@/components/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -357,6 +358,7 @@ const JournalEntries = () => {
     <PageShell>
       <Breadcrumb items={[{ label: tr("gl:journal_entries.finance"), href: "/" }, { label: "GL", href: "/journal" }, { label: tr("gl:journal_entries.ecritures") }]} />
       <GuidanceBanner message={tr("gl:journal_entries.saisir_consulter_imprimer_et_contre_passer_les")} />
+      <GLSetupBanner />
 
       {/* Header */}
       <PageHeader title={tr("gl:journal_entries.ecritures")} description={<FiscalYearLabel prefix={tr("gl:journal_entries.grand_livre")} />} actions={<div className="flex flex-wrap items-center gap-2">

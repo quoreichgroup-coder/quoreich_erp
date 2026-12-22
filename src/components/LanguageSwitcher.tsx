@@ -1,7 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { Languages } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { toast } from "sonner";
 import { useLanguageContext, useSetMyLanguage } from "@/hooks/use-language";
 import { SUPPORTED_LANGUAGES, isSupportedLanguage, switchLanguage } from "@/i18n";
 import { errorText } from "@/i18n/errors";
@@ -51,7 +50,9 @@ export function AccountLanguageSwitch({ className }: { className?: string }) {
       await save.mutateAsync({ language, locale: context.data?.user_locale ?? null });
       await switchLanguage(language);
     } catch (error) {
-      toast.error(errorText(error));
+      // sonner reste hors du premier écran : chargé seulement en cas d'erreur.
+      const message = errorText(error);
+      void import("sonner").then(({ toast }) => toast.error(message));
     }
   }
   return <LanguageButtons className={className} allowed={allowed} busy={save.isPending} onChoose={(language) => void choose(language)} />;
