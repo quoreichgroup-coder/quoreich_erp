@@ -193,6 +193,19 @@ test("maintenance corrective : anomalie, ordre, pièces, temps, clôture techniq
       expect(contenu.subarray(0, signature.length).toString("latin1")).toBe(signature);
       expect(contenu.length).toBeGreaterThan(1000);
     }
+
+    // Lot E5 : la job card (fiche terrain, sans coût) lue par read_job_card, en PDF paysage et en Excel.
+    obs.etape("job card PDF et Excel");
+    await page.getByTestId("eam-job-card-preview").click();
+    const lien = page.getByRole("dialog").getByRole("link", { name: /Télécharger/ });
+    await expect(lien).toBeVisible({ timeout: 30_000 });
+    const [pdf] = await Promise.all([page.waitForEvent("download"), lien.click()]);
+    const octets = readFileSync((await pdf.path())!);
+    expect(octets.subarray(0, 4).toString("latin1")).toBe("%PDF");
+    await page.keyboard.press("Escape");
+    const [xlsx] = await Promise.all([page.waitForEvent("download"), page.getByTestId("eam-job-card-xlsx").click()]);
+    expect(readFileSync((await xlsx.path())!).subarray(0, 2).toString("latin1")).toBe("PK");
+    expect(xlsx.suggestedFilename()).toMatch(/^job-card-.+\.xlsx$/);
   } finally {
     await separationDesTaches(page, true);
   }

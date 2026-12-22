@@ -15,6 +15,7 @@ import {
 import { useMaintenanceRead } from "@/hooks/use-maintenance";
 import { GuardedCancel, GuardedDialog } from "@/components/maintenance/common/unsaved";
 import { tr } from "@/i18n";
+import { crewOf } from "@/lib/maintenance-job-card";
 import { PRIORITIES } from "@/components/maintenance/common/lists";
 
 /** Poste de travail et consignes d'une opération : saisis à la préparation, lus par l'exécutant sur l'ordre. */
@@ -40,12 +41,13 @@ export function PrepareDialog({ tenantId, setup, order, busy, onClose, onSubmit 
   const [plannedStart, setPlannedStart] = useState(order.planned_start ?? "");
   // L'identifiant et les champs venus d'une gamme repartent tels quels : sans id, la base recrée l'opération et perd ses
   // contrôles, ses instructions et son poste de travail.
-  const [operations, setOperations] = useState<{ id?: string; description: string; hours: string; instructions?: string | null;
+  const [operations, setOperations] = useState<{ id?: string; description: string; hours: string; crew: string; instructions?: string | null;
     work_center_id?: string | null; checks: number }[]>(order.operations.map((op) => ({ id: op.id, description: op.description,
-    hours: String(op.planned_hours), instructions: op.instructions ?? null, work_center_id: op.work_center_id ?? null,
-    checks: op.checks?.length ?? 0 })));
+    hours: String(op.planned_hours), crew: op.crew_size ? String(op.crew_size) : "", instructions: op.instructions ?? null,
+    work_center_id: op.work_center_id ?? null, checks: op.checks?.length ?? 0 })));
   const [materials, setMaterials] = useState(order.materials.map((m) => ({ item: m.item_id, warehouse: m.warehouse_id, quantity: String(m.planned_quantity) })));
-  const opsValid = operations.every((op) => op.description.trim() && (op.hours.trim() === "" || parsePositive(op.hours) !== null || op.hours.trim() === "0"));
+  const opsValid = operations.every((op) => op.description.trim() && (op.hours.trim() === "" || parsePositive(op.hours) !== null || op.hours.trim() === "0")
+    && crewOf(op.crew) !== undefined);
   const matsValid = materials.every((m) => m.item && m.warehouse && parsePositive(m.quantity) !== null);
   return <GuardedDialog busy={busy} onClose={onClose}>
     <DialogContent className="max-w-2xl">
@@ -59,18 +61,21 @@ export function PrepareDialog({ tenantId, setup, order, busy, onClose, onSubmit 
             <Input id="eam-order-start" type="date" value={plannedStart} onChange={(e) => setPlannedStart(e.target.value)} /></div>
         </div>
         <h3 className="text-sm font-semibold">{tr("maintenance:transactions.operations")}</h3>
-        {operations.map((op, i) => <div key={i} className="space-y-2 border-b pb-3"><div className="grid gap-2 sm:grid-cols-[1fr_7rem_auto]">
+        {operations.map((op, i) => <div key={i} className="space-y-2 border-b pb-3"><div className="grid gap-2 sm:grid-cols-[1fr_7rem_6rem_auto]">
           <Input aria-label={tr("maintenance:tpl.operation_n", { n: i + 1 })} value={op.description} maxLength={500}
             onChange={(e) => setOperations(operations.map((x, j) => (j === i ? { ...x, description: e.target.value } : x)))} />
           <Input aria-label={tr("maintenance:tpl.planned_hours_n", { n: i + 1 })} inputMode="decimal" value={op.hours}
             onChange={(e) => setOperations(operations.map((x, j) => (j === i ? { ...x, hours: e.target.value } : x)))} />
+          <Input aria-label={`${tr("maintenance:job_card.crew_size")} ${i + 1}`} title={tr("maintenance:job_card.crew_size_hint")}
+            placeholder={tr("maintenance:job_card.crew_size")} inputMode="numeric" value={op.crew} aria-invalid={crewOf(op.crew) === undefined}
+            onChange={(e) => setOperations(operations.map((x, j) => (j === i ? { ...x, crew: e.target.value } : x)))} />
           <Button variant="ghost" size="sm" onClick={() => setOperations(operations.filter((_, j) => j !== i))}>{tr("maintenance:transactions.retirer")}</Button>
         </div>
           <OperationDetails tenantId={tenantId} id={`eam-op-${i}`} n={i + 1} center={op.work_center_id ?? ""} instructions={op.instructions ?? ""}
             onCenter={(v) => setOperations(operations.map((x, j) => (j === i ? { ...x, work_center_id: v || null } : x)))}
             onInstructions={(v) => setOperations(operations.map((x, j) => (j === i ? { ...x, instructions: v } : x)))} />
         </div>)}
-        <Button variant="outline" size="sm" onClick={() => setOperations([...operations, { description: "", hours: "", checks: 0 }])}>{tr("maintenance:transactions.ajouter_une_operation")}</Button>
+        <Button variant="outline" size="sm" onClick={() => setOperations([...operations, { description: "", hours: "", crew: "", checks: 0 }])}>{tr("maintenance:transactions.ajouter_une_operation")}</Button>
         {operations.some((op) => op.checks > 0) && <p className="text-xs text-muted-foreground">
           {tr("maintenance:transactions.retirer_une_operation_supprime_aussi_ses")}</p>}
         <h3 className="text-sm font-semibold">{tr("maintenance:transactions.pieces_prevues")}</h3>
@@ -93,7 +98,8 @@ export function PrepareDialog({ tenantId, setup, order, busy, onClose, onSubmit 
         <Button disabled={busy || !title.trim() || !opsValid || !matsValid} onClick={() => onSubmit({
           title, priority, planned_start: plannedStart || null,
           operations: operations.map((op) => ({ ...(op.id ? { id: op.id } : {}), description: op.description,
-            planned_hours: parsePositive(op.hours) ?? 0, instructions: op.instructions?.trim() || null, work_center_id: op.work_center_id ?? null })),
+            planned_hours: parsePositive(op.hours) ?? 0, crew_size: crewOf(op.crew) ?? null, instructions: op.instructions?.trim() || null,
+            work_center_id: op.work_center_id ?? null })),
           materials: materials.map((m) => ({ item_id: m.item, warehouse_id: m.warehouse, planned_quantity: parsePositive(m.quantity) })),
         })}>{tr("maintenance:transactions.enregistrer")}</Button>
       </DialogFooter>

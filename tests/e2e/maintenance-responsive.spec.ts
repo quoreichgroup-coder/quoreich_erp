@@ -498,3 +498,23 @@ for (const width of LARGEURS) test(`techniciens à ${width}px : Mes travaux, aff
   await sansDebordement(page, "Rapports (heures par technicien)");
   expect(inconnues).toEqual([]);
 });
+
+// Lot E5 : la job card s'ouvre en aperçu PDF paysage et se télécharge en Excel, à toutes les largeurs.
+for (const width of LARGEURS) test(`job card à ${width}px : aperçu PDF et Excel`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 });
+  const inconnues = await seedMaintenance(page);
+  await page.goto(`${T}orders&order=o2`);
+  const bouton = page.getByTestId("eam-job-card-preview");
+  await expect(bouton).toBeVisible({ timeout: 30_000 });
+  if (width < 768) expect((await cadre(bouton)).height).toBeGreaterThanOrEqual(43.5);
+  await bouton.click();
+  const apercu = page.getByRole("dialog");
+  await expect(apercu).toContainText("Fiche d'intervention OT-2026-0003");
+  await expect(apercu.locator("iframe, object, embed").first()).toBeVisible({ timeout: 30_000 });
+  await page.keyboard.press("Escape");
+  await expect(bouton).toBeFocused();
+  const [fichier] = await Promise.all([page.waitForEvent("download"), page.getByTestId("eam-job-card-xlsx").click()]);
+  expect(fichier.suggestedFilename()).toBe("job-card-OT-2026-0003.xlsx");
+  await sansDebordement(page, "ordre avec job card");
+  expect(inconnues).toEqual([]);
+});

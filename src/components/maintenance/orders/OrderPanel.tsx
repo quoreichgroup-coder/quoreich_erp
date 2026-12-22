@@ -26,6 +26,7 @@ import { tr } from "@/i18n";
 import { useRun } from "@/components/maintenance/common/lists";
 import { AssignDialog, useTechnicians } from "@/components/maintenance/MaintenanceTechnicians";
 import { technicianName, type MaintenanceTechnician } from "@/lib/maintenance-technicians";
+import { JobCardButtons } from "@/components/maintenance/JobCard";
 import {
   PrepareDialog, PartsDialog, ConfirmDialog, ReverseDialog, CloseDialog, ReasonDialog, AddLinesDialog,
 } from "@/components/maintenance/orders/OrderDialogs";
@@ -92,6 +93,7 @@ export function OrderPanel({ tenantId, setup, id, onClose }: { tenantId: string;
         </p>
         <div className="flex flex-wrap items-center gap-1">
           <DocumentPrintButtons testId="eam-order-print" build={() => workOrderDocument(o)} />
+          <JobCardButtons tenantId={tenantId} order={o} />
           <Button variant="ghost" size="sm" onClick={onClose}>{tr("maintenance:transactions.fermer")}</Button>
         </div>
       </div>
