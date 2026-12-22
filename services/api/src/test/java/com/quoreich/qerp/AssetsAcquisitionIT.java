@@ -123,6 +123,7 @@ class AssetsAcquisitionIT {
     approve(source);
     String assetId = allocate(ADMIN, source, category("2441"));
     String journalCount = journalCount();
+    assertThatThrownBy(() -> reverseFromLedger(source)).hasMessageContaining("une facture fournisseur");
     assertThatThrownBy(() -> reverse(source)).hasMessageContaining("immobilisation");
     assertThatThrownBy(() -> query(ADMIN, """
         UPDATE journal_entries SET status = 'consolidated' WHERE id = (
@@ -352,7 +353,14 @@ class AssetsAcquisitionIT {
     return query(user, "SELECT create_asset_from_ap_line('" + source.line() + "', '" + category + "')->>'id'");
   }
 
+  // V425 : la voie publique du grand livre refuse l'écriture d'une facture fournisseur (QG040) ; le module la
+  // contre-passe par la fonction interne, où le contrôle des immobilisations (trigger sur le statut) s'applique.
   private static void reverse(Source source) throws SQLException {
+    query(ADMIN, "SELECT qerp_module_internal.reverse_journal_entry((SELECT i.journal_entry_id FROM ap_invoices i WHERE i.id = '"
+        + source.invoice() + "'), '2042-06-09', 'Correction')::text");
+  }
+
+  private static void reverseFromLedger(Source source) throws SQLException {
     query(ADMIN, "SELECT reverse_journal_entry((SELECT i.journal_entry_id FROM ap_invoices i WHERE i.id = '" + source.invoice()
         + "'), '2042-06-09', 'Correction')::text");
   }

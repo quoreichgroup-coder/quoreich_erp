@@ -325,6 +325,24 @@ export interface ARCreditExposureRow {
   risk_score: number;
 }
 
+/** Piste d'audit des lots clients : GLB-AR (factures, encaissements), GLB-AR_C (avoirs), GLB-AR_A (acomptes), GLB-AR_R (remboursements). */
+export function useARAuditTrail(limit = 100) {
+  return useQuery({
+    queryKey: ["ar-audit-trail", limit],
+    queryFn: async () => {
+      if (isApiEnabled()) return apiGet<any[]>(`/api/v1/ar/audit-trail?limit=${limit}`);
+      const { data, error } = await (supabase as any)
+        .from("gl_audit_logs")
+        .select("id, seq, batch_id, action, user_name, details, created_at")
+        .ilike("batch_id", "GLB-AR%")
+        .order("seq", { ascending: false })
+        .limit(limit);
+      if (error) throw error;
+      return data || [];
+    },
+  });
+}
+
 export function useARCreditExposure() {
   return useQuery({
     queryKey: ["ar-credit-exposure"],

@@ -40,7 +40,7 @@ public class ReceivableController {
   static final Set<String> NOTIFICATION = Set.of("trigger_condition", "channel", "recipients", "is_active");
   static final Set<String> GENERAL = Set.of("default_payment_term_code", "default_currency", "default_credit_limit", "auto_numbering",
       "late_payment_interest_pct", "grace_period_days", "auto_lettering", "updated_at", "print_invoice_terms",
-      "print_credit_note_terms");
+      "print_credit_note_terms", "risk_watch_days", "risk_medium_days", "risk_high_days");
   static final Set<String> TEMPLATE = Set.of("module", "name", "data_source", "columns", "filters", "group_by", "status", "permission");
   private static final Map<String, String> SETTING_TABLES = Map.of("payment-terms", "ar_payment_terms", "dunning-rules", "ar_dunning_rules",
       "notification-rules", "ar_notification_rules");
@@ -194,6 +194,12 @@ public class ReceivableController {
   @Operation(operationId = "listArCreditExposure", summary = "Encours et limites de crédit par client")
   public JsonNode exposure() {
     return sql.list("SELECT * FROM public.ar_credit_exposure_view ORDER BY outstanding DESC");
+  }
+
+  @GetMapping("/api/v1/ar/audit-trail")
+  @Operation(operationId = "listArAuditTrail", summary = "Piste d'audit des lots clients (factures, encaissements, avoirs, acomptes)")
+  public JsonNode auditTrail(@RequestParam(defaultValue = "100") int limit) {
+    return sql.list("SELECT * FROM public.gl_audit_logs WHERE batch_id ILIKE 'GLB-AR%' ORDER BY seq DESC LIMIT ?", Math.min(Math.max(limit, 1), 500));
   }
 
   // ─── Acomptes, crédits, lettrage, relevé ───

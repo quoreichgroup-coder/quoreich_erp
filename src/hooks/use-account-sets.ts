@@ -1,3 +1,4 @@
+import { tr } from "@/i18n";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -80,7 +81,7 @@ export function useCreateAccountSet() {
       const { error } = await db.from("posting_account_sets").insert({ tenant_id, ...input });
       if (error) throw error;
     },
-    onSuccess: () => { invalidate(); toast.success("Jeu de comptes créé"); },
+    onSuccess: () => { invalidate(); toast.success(tr("gl:account_sets.toast_created")); },
     onError: (e: Error) => toast.error(e.message),
   });
 }
@@ -94,7 +95,7 @@ export function useUpdateAccountSet() {
       if (error) throw error;
       touched(data, "Modification du jeu");
     },
-    onSuccess: () => { invalidate(); toast.success("Jeu de comptes mis à jour"); },
+    onSuccess: () => { invalidate(); toast.success(tr("gl:account_sets.toast_updated")); },
     onError: (e: Error) => toast.error(e.message),
   });
 }
@@ -108,7 +109,7 @@ export function useDeleteAccountSet() {
       if (error) throw new Error(/foreign key|violates/i.test(error.message) ? "Jeu utilisé par des fiches : le désactiver, ou retirer d'abord ses fiches." : error.message);
       touched(data, "Suppression du jeu");
     },
-    onSuccess: () => { invalidate(); toast.success("Jeu de comptes supprimé"); },
+    onSuccess: () => { invalidate(); toast.success(tr("gl:account_sets.toast_deleted")); },
     onError: (e: Error) => toast.error(e.message),
   });
 }
@@ -138,7 +139,7 @@ export function useSetAccountSetLine() {
         if (error) throw error;
       }
     },
-    onSuccess: () => { invalidate(); toast.success("Compte du jeu enregistré"); },
+    onSuccess: () => { invalidate(); toast.success(tr("gl:account_sets.toast_line")); },
     onError: (e: Error) => toast.error(e.message),
   });
 }
@@ -167,7 +168,7 @@ export function useSetPostingLock() {
       if (error) throw error;
       touched(data, "Paramètre de verrouillage");
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["posting-settings"] }); toast.success("Paramètre enregistré"); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["posting-settings"] }); toast.success(tr("gl:account_sets.toast_setting")); },
     onError: (e: Error) => toast.error(e.message),
   });
 }
