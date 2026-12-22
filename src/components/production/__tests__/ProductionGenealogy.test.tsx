@@ -28,7 +28,7 @@ beforeEach(() => {
 it("traces a batch down to its components at every level, then up to its uses", async () => {
   show();
   fireEvent.change(screen.getByLabelText("Lot ou article"), { target: { value: "PF" } });
-  fireEvent.click(screen.getByRole("button", { name: "Rechercher", exact: true }));
+  fireEvent.click(screen.getByRole("button", { name: "Rechercher" }));
   fireEvent.click(await screen.findByRole("button", { name: "PF-001 · P-1" }));
   const table = await screen.findByRole("table", { name: "Généalogie du lot" });
   expect(within(table).getByText("PA-7")).toBeInTheDocument();
