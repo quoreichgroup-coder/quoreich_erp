@@ -142,6 +142,11 @@ for (const width of [1440, 390]) {
     await expect(page.getByRole("heading", { name: "Accounts payable settings" }).first()).toBeVisible();
     await expect(page.getByLabel("Purchase order required")).toBeVisible();
     await expect(page.getByLabel("Payment terms start")).toContainText("Invoice date");
+    await page.getByRole("tab", { name: "Approval" }).click();
+    const seuils = page.getByTestId("approval-thresholds-ap");
+    await expect(seuils.getByRole("heading", { name: "Approval thresholds" })).toBeVisible();
+    await expect(seuils).toContainText(/Add the level|Changes require the right “ap\.settings”/);
+    await expect(page.locator("main")).not.toContainText(/\bsettings[.:][a-z_.]+\b/);
     await page.getByRole("tab", { name: "Numbering" }).click();
     await expect(page.getByRole("table", { name: "Document numbering" })).toBeVisible();
     await expect(page.locator("main")).not.toContainText(CLE_BRUTE);
