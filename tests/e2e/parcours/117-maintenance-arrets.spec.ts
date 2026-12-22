@@ -93,7 +93,7 @@ test("maintenance : arrêt planifié et regroupement des ordres", async ({ page 
   await d.getByRole("button", { name: "Enregistrer" }).click();
   await expect(d).toBeHidden();
   await expect(toast(page, "Ordres regroupés dans l'arrêt")).toBeVisible();
-  await expect(ligneArret.locator("td").nth(5)).toHaveText("1");
+  await expect(ligneArret.locator("td").nth(5)).toHaveText("1", { useInnerText: true });
   await vuePlanning(page, "Ordres ouverts");
   await expect(ligne).toContainText(arret);
   await expect(page.getByTestId("eam-planning-conflicts")).not.toContainText(`Ordre ${numero} : il exige un arrêt`);
