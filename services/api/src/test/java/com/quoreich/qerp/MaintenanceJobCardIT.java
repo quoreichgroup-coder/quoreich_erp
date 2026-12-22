@@ -127,6 +127,32 @@ class MaintenanceJobCardIT {
     assertRefusal("22023", () -> rpc(technician, "read_job_card", scope().put("id", id).put("costs", true)));
   }
 
+  @Test
+  @DisplayName("E5 : la job card donne le chemin de l emplacement et les dates de panne de l avis")
+  void emplacementEtPanne() throws Exception {
+    String mill = equipment(planner, tenant, "Broyeur");
+    JsonNode site = rpc(planner, "save_location", request().put("code", "JC-SITE").put("name", "Usine")).path("location");
+    JsonNode line = rpc(planner, "save_location", request().put("code", "JC-L1").put("name", "Ligne 1")
+        .put("parent_id", site.path("id").asString())).path("location");
+    rpc(planner, "save_object", request().put("equipment_id", mill).put("expected_version", 0)
+        .put("functional_location_id", line.path("id").asString()));
+    JsonNode damage = rpc(planner, "save_reference", request().put("kind", "damage").put("code", "JC-FUITE").put("label", "Fuite"))
+        .path("reference");
+    JsonNode notification = rpc(planner, "notify", request().put("equipment_id", mill).put("title", "Panne")).path("notification");
+    String start = java.time.OffsetDateTime.now().minusHours(10).withNano(0).toString();
+    notification = rpc(planner, "qualify_failure", versioned(notification).put("damage_id", damage.path("id").asString())
+        .put("breakdown", true).put("breakdown_start", start)).path("notification");
+    JsonNode order = rpc(planner, "create_order", request().put("notification_id", notification.path("id").asString())
+        .put("expected_version", notification.path("version").asInt())).path("order");
+
+    JsonNode card = rpc(planner, "read_job_card", scope().put("id", order.path("id").asString()));
+    assertThat(card.path("location").path("code").asString()).isEqualTo("JC-L1");
+    assertThat(card.path("location").path("path").asString()).isEqualTo("Usine / Ligne 1");
+    assertThat(card.path("breakdown").path("start").isNull()).isFalse();
+    assertThat(card.path("breakdown").path("end").isNull()).isTrue();
+    assertThat(card.path("plan").isNull()).isTrue();
+  }
+
   private JsonNode releasedOrder(int operations) throws Exception {
     JsonNode order = rpc(planner, "create_direct_order", request().put("equipment_id", equipment).put("title", "Révision"))
         .path("order");

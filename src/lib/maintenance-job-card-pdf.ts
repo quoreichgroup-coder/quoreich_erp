@@ -81,7 +81,7 @@ export async function renderJobCardPDF(m: JobCardModel, company: CompanyIdentity
   const opRows: (string | { content: string; colSpan?: number; styles?: Record<string, unknown> })[][] = [];
   for (const op of m.operations) {
     const desc = [op.description, op.instructions].filter(Boolean).join("\n");
-    opRows.push([op.seq, s(desc), s(op.workCenter), s(op.person), op.planned, op.people, op.perPerson,
+    opRows.push([op.seq, s(desc), s(op.workCenter), s(op.person), s(op.planned), s(op.people), s(op.perPerson),
       op.already ? { content: s(op.already), styles: { fontSize: 6.5, textColor: [120, 120, 120], valign: "bottom" } } : ""]);
     for (const k of op.checks) opRows.push(["", { content: s(`${k}   ${m.labels.check_result}`), colSpan: 7, styles: { fontSize: 7.5, fontStyle: "italic" } }]);
   }
