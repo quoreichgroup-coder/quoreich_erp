@@ -107,8 +107,10 @@ parcours navigateur.
 - **VS-06 livré le 21/12/2026** (§7, V383, onglet « Programme directeur à convertir ») : scénario SQL 10 contrôles ;
   parcours 136 sur site 6 sur 6 (4 puis 6 convertis, refus au-delà du reste). V383 appliquée seule au nuage le
   22/12/2026 (accord du propriétaire) ; parcours 136 dans le nuage 6 sur 6.
-- **VS-07 livré le 22/12/2026** (§8, V384) : scénario SQL 7 contrôles ; IT Java vertes ; parcours 136 sur site 6 sur 6.
-  **Non déployé dans le nuage.**
+- **VS-07 livré le 22/12/2026** (§8, V384) : scénario SQL 7 contrôles ; IT Java vertes ; parcours 136 sur site 7 sur 7
+  (Stocks en « bloquer » : lancement refusé ; « avertir » : lancement accepté et alerte « Ordre de fabrication » ;
+  annulation ; réglage remis à « arrêté »). **Non déployé dans le nuage.** L'écran « Material cockpit » du backlog
+  (disponibilité datée par opération) reste à faire : le détail de l'ordre et l'onglet Réservations de Stocks en tiennent lieu.
 - **Reste** : lots et généalogie (VS-09) ; recette métier du propriétaire.
 - Pour un produit fini, un **jeu de comptes d'article** « Produits finis » (36 / 736) donne la comptabilisation
   SYSCOHADA attendue ; sans jeu, les rôles par défaut de la société s'appliquent (311 / 6031).
@@ -157,4 +159,5 @@ désormais les ordres lancés, et inversement.
 
 À signaler au propriétaire, non corrigé : la liste des manques affichée au lancement (`pp_available`) et le
 `reserved_by_others` de la Maintenance (V402) ne relisent pas la disponibilité de Stocks ; ils peuvent différer du
-contrôle unique.
+contrôle unique. Le contrôle de Stocks juge aussi les manques de l'article dans tous les dépôts, pas seulement
+le dépôt de sortie de l'ordre.

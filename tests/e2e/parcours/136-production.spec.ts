@@ -339,6 +339,60 @@ test("production : besoin du programme directeur converti en ordres, un à un pu
   expect(obs.inattendus(), JSON.stringify(obs.inattendus(), null, 2)).toEqual([]);
 });
 
+async function controleDisponibilite(page: Page, valeur: "Arrêté" | "Avertir" | "Bloquer") {
+  await page.goto("/inventory/settings?tab=traitement");
+  const champ = page.locator("#inventory-availability-check");
+  await expect(champ).toBeEnabled();
+  await champ.selectOption({ label: valeur });
+  const enregistrer = page.getByRole("button", { name: "Enregistrer le traitement" });
+  if (await enregistrer.isEnabled()) { await enregistrer.click(); await expect(enregistrer).toBeDisabled(); }
+  await expect(champ).toHaveValue({ Arrêté: "off", Avertir: "warn", Bloquer: "block" }[valeur]);
+}
+
+test("production : lancement contrôlé par la disponibilité des Stocks et composants réservés (VS-07)", async ({ page }) => {
+  test.setTimeout(300_000);
+  const obs = surveiller(page);
+  // Le réglage est partagé par la société de test : on le remet toujours à « Arrêté ».
+  const reglages = await page.context().newPage();
+  try {
+    obs.etape("ordre trop grand pour le stock libre");
+    await page.goto("/production/transactions?tab=orders");
+    await verifierSocieteE2E(page);
+    await page.getByRole("button", { name: "Nouvel ordre" }).click();
+    await choisir(page.getByRole("combobox", { name: "Version de fabrication", exact: true }), produit);
+    await page.locator("#production-order-quantity").fill("100000");
+    await choisir(page.getByRole("combobox", { name: "Dépôt de sortie", exact: true }), depot);
+    await choisir(page.getByRole("combobox", { name: "Dépôt d'entrée", exact: true }), depot);
+    await page.getByRole("button", { name: "Créer l'ordre" }).click();
+    const lignes = page.getByRole("table", { name: "Ordres de fabrication" }).getByRole("row").filter({ hasText: produit });
+    await expect(page.getByRole("button", { name: "Lancer", exact: true })).toBeVisible();
+
+    obs.etape("Stocks en « bloquer » : lancement refusé, l'ordre reste créé");
+    await controleDisponibilite(reglages, "Bloquer");
+    obs.refusAttendu(/QG057|Stock disponible insuffisant/);
+    await page.getByRole("button", { name: "Lancer", exact: true }).click();
+    await expect(page.getByRole("alert").filter({ hasText: "Stock disponible insuffisant" })).toBeVisible();
+    await expect(lignes.filter({ hasText: "Lancé" })).toHaveCount(0);
+
+    obs.etape("Stocks en « avertir » : lancement accepté, alerte rattachée à l'ordre");
+    await controleDisponibilite(reglages, "Avertir");
+    await page.getByRole("button", { name: "Lancer", exact: true }).click();
+    await expect(lignes.filter({ hasText: "Lancé" })).toHaveCount(1);
+    await reglages.goto("/inventory/transactions?tab=reservations");
+    await expect(reglages.getByRole("table", { name: "Alertes de disponibilité" }).getByRole("row")
+      .filter({ hasText: "Ordre de fabrication" }).filter({ hasText: /OF-/ }).first()).toBeVisible();
+
+    obs.etape("ordre annulé : la réservation tombe");
+    await page.getByLabel("Motif (annulation, contre-passation)").fill("Essai de disponibilité");
+    await page.getByRole("button", { name: "Annuler l'ordre" }).click();
+    await expect(lignes.filter({ hasText: "Lancé" })).toHaveCount(0);
+  } finally {
+    await controleDisponibilite(reglages, "Arrêté");
+    await reglages.close();
+  }
+  expect(obs.inattendus(), JSON.stringify(obs.inattendus(), null, 2)).toEqual([]);
+});
+
 const PAGES = [
   "/production",
   ...["orders", "conversion", "reviews", "routing-reviews", "version-reviews"].map((t) => `/production/transactions?tab=${t}`),

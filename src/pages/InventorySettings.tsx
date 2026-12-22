@@ -109,7 +109,7 @@ function InventorySettingsSections({ tenantId }: { tenantId?: string }) {
               <option value="warn">Avertir</option>
               <option value="block">Bloquer</option>
             </select>
-            <p className="text-xs text-muted-foreground">À la confirmation d'une commande client, à la libération d'un ordre de maintenance et à chaque réservation : les besoins réservés sont comparés au stock libre du dépôt. Les sorties ne sont jamais bloquées par ce contrôle.</p>
+            <p className="text-xs text-muted-foreground">À la confirmation d'une commande client, à la libération d'un ordre de maintenance, au lancement d'un ordre de fabrication et à chaque réservation : les besoins réservés sont comparés au stock libre du dépôt. Les sorties ne sont jamais bloquées par ce contrôle.</p>
           </div>
           {readOnly}
           <Button size="sm" disabled={formsDisabled || !Object.keys(processing).length}
