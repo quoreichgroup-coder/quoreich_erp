@@ -105,3 +105,35 @@ test("actions groupées : libération confirmée, annulation refusée sans perdr
   await expect(barre).toBeVisible();
   await expect(cases.nth(0)).toBeChecked();
 });
+
+/** Lance une commande de l'ordre ouvert, à vue ou rangée dans « Plus d'actions ». */
+async function commande(page: import("@playwright/test").Page, nom: string) {
+  const barre = page.getByTestId("eam-order-actions");
+  const bouton = barre.getByRole("button", { name: nom, exact: true });
+  const menu = barre.getByRole("button", { name: "Plus d'actions" });
+  await bouton.or(menu).first().waitFor({ timeout: 30_000 });
+  if (await bouton.count() && await bouton.isVisible()) return bouton.click();
+  await menu.click();
+  await page.getByRole("menuitem", { name: nom, exact: true }).click();
+}
+
+test("ordre : clôture financière et demande d'achat se confirment avant d'écrire", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await seedMaintenance(page);
+  const appels = await intercepter(page, ["financial_close", "request_purchase"], 200);
+
+  // o3 est clôturé techniquement : refuser la question n'écrit rien.
+  await page.goto("/maintenance/transactions?tab=orders&order=o3");
+  await commande(page, "Clôture financière");
+  await expect(question(page)).toContainText("Clôturer financièrement l'ordre OT-2026-0004");
+  await question(page).getByRole("button", { name: "Annuler" }).click();
+  await expect(question(page)).toBeHidden();
+  expect(appels).toEqual([]);
+
+  // o2 est libéré avec une prestation : accepter la question envoie la demande, une seule fois.
+  await page.goto("/maintenance/transactions?tab=orders&order=o2");
+  await commande(page, "Demander l'achat");
+  await expect(question(page)).toContainText("demande d'achat");
+  await question(page).getByRole("button", { name: "Confirmer" }).click();
+  await expect.poll(() => appels).toEqual(["request_purchase"]);
+});
