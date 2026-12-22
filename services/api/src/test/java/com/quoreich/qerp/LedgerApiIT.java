@@ -280,6 +280,11 @@ class LedgerApiIT {
     mvc.perform(get("/api/v1/gl/cash-flow-details?layout=TFT_SYSCOHADA&from=2026-01-01&to=2026-12-31&line=ZB").with(as(ADMIN)))
         .andExpect(status().isOk()).andExpect(jsonPath("$").isArray());
     mvc.perform(get("/api/v1/gl/journals").with(as(ADMIN))).andExpect(status().isOk()).andExpect(jsonPath("$.journals").isArray());
+    // V450 : mesure de base de la saisie (WP31) ; une période inversée est refusée en 422 avec le message de la base.
+    mvc.perform(get("/api/v1/gl/automation-baseline?from=2026-01-01&to=2026-12-31").with(as(ADMIN)))
+        .andExpect(status().isOk()).andExpect(jsonPath("$").isArray());
+    mvc.perform(get("/api/v1/gl/automation-baseline?from=2026-12-31&to=2026-01-01").with(as(ADMIN)))
+        .andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.code").value("22023"));
   }
 
   @Test

@@ -133,6 +133,8 @@ export const FICHIERS_PILOTES = [
   "src/pages/ARControl.tsx",
   "src/components/ARDunningPanel.tsx",
   "src/components/AccountSets.tsx",
+  "src/components/GLSetupChecklist.tsx",
+  "src/components/GLAutomationBaseline.tsx",
   "src/pages/APControl.tsx",
   "src/pages/APPaymentPlanning.tsx",
   "src/pages/APReporting.tsx",
