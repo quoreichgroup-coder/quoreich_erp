@@ -22,7 +22,7 @@ Ce dossier traite **le passé** : ce que les déclencheurs en double ont déjà 
 
 | Effet | Traitement | Pourquoi |
 |---|---|---|
-| Écritures d'encaissement / paiement en double | **contre-passées** par `reverse_journal_entry` | une écriture comptabilisée ne se supprime pas ; la RPC officielle passe par l'équilibre, le verrou de période et l'audit |
+| Écritures d'encaissement / paiement en double | **contre-passées** par `qerp_module_internal.reverse_journal_entry` (corps de `reverse_journal_entry` ; la voie publique refuse depuis V425 une écriture née d'un règlement) | une écriture comptabilisée ne se supprime pas ; la RPC officielle passe par l'équilibre, le verrou de période et l'audit |
 | Stock des réceptions compté deux fois | **constaté seulement** | un ajustement de stock suppose un constat physique ; le stock a pu être corrigé depuis par inventaire |
 | Lignes d'audit en double | **constatées seulement** | `gl_audit_logs` est une piste d'audit chaînée : on n'en retire rien |
 
