@@ -1,3 +1,5 @@
+import { tr } from "@/i18n";
+import { formatDate } from "@/lib/locale-format";
 // Calculs des rapports fournisseurs (audit 51, lot 1) : prévision hebdomadaire (GAP-020) et analyse par
 // compte de charge (A9). Fonctions pures, testées dans `__tests__/ap-reporting.test.ts`.
 
@@ -11,7 +13,7 @@ export function weekStart(isoDate: string): string {
   return d.toISOString().slice(0, 10);
 }
 
-const dateFr = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
+const dateFr = (iso: string) => formatDate(iso);
 
 export interface ForecastWeek { week: string; weekStart: string; amount: number; cumulative: number }
 
@@ -30,7 +32,7 @@ export function weeklyPaymentForecast(items: { due_date: string | null; outstand
   return [...buckets.keys()].sort().map((k) => {
     const amount = round2(buckets.get(k)!);
     cum = round2(cum + amount);
-    return { week: `Sem. du ${dateFr(k)}`, weekStart: k, amount, cumulative: cum };
+    return { week: tr("payables:reporting.week_of", { date: dateFr(k) }), weekStart: k, amount, cumulative: cum };
   });
 }
 
@@ -69,13 +71,13 @@ export function expenseAnalysis({ invoices, lines, accounts, from, to }: Analysi
   for (const inv of kept) {
     const ls = byInvoice.get(inv.id);
     if (!ls?.length) {
-      add("sans-ligne", "Factures sans lignes (compte d'achats par défaut)", Number(inv.subtotal || 0), inv.id);
+      add("sans-ligne", tr("payables:reporting.no_lines"), Number(inv.subtotal || 0), inv.id);
       continue;
     }
     for (const l of ls) {
       const a = l.expense_account_id ? acc.get(l.expense_account_id) : undefined;
       if (a) add(a.id, `${a.code} — ${a.name}`, Number(l.net_amount || 0), inv.id);
-      else add("defaut", "Lignes sans compte (compte d'achats par défaut)", Number(l.net_amount || 0), inv.id);
+      else add("defaut", tr("payables:reporting.no_account"), Number(l.net_amount || 0), inv.id);
     }
   }
   const total = round2([...groups.values()].reduce((s, g) => s + g.amount, 0));
