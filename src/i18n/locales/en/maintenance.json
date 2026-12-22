@@ -979,7 +979,7 @@
     "ordre_annule": "Order cancelled",
     "la_societe_active_a_change_rechargez_la_page": "The active company changed: reload the page.",
     "societe_active_requise": "Active company required",
-    "donnee_modifiee_entre_temps_par_un_autre": "Data changed meanwhile by another user: the list was reloaded, try again.",
+    "donnee_modifiee_entre_temps_par_un_autre": "Data changed meanwhile by another user. Lists are reloaded: check the current values, then save again (a window opened from a list must be reopened).",
     "aucun_equipement_a_etiqueter": "No equipment to label"
   },
   "tpl": {
@@ -1330,5 +1330,12 @@
     "unattributed_note": "\"not linked\": time entered before per-technician tracking, under its free-text name.",
     "hours_empty": "No time entered in the period.",
     "hours_export": "Hours per technician"
+  },
+  "unsaved": {
+    "close_dialog": "Your input is not saved. Close this window and lose it?",
+    "leave_page": "Your input is not saved. Leave this page and lose it?",
+    "confirm_purchase": "Create the purchase requisition for the parts and services of order {{number}}?",
+    "confirm_financial_close": "Close order {{number}} financially? No further cost can be charged to it.",
+    "confirm_bulk_release": "Release {{n}} work order(s)?"
   }
 }

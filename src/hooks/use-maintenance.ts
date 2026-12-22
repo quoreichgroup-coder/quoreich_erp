@@ -165,6 +165,10 @@ export function useMaintenanceMutation(tenantId: string | undefined) {
       return callOnce<Record<string, unknown>>(ids.current, tenantId, action, data);
     },
     retry: false,
+    // Version périmée : les listes sont rechargées, pour que le message « rechargé » soit vrai.
+    onError: (error) => {
+      if (error instanceof MaintenanceError && error.code === "40001") void client.invalidateQueries({ queryKey: key(tenantId ?? "") });
+    },
     onSuccess: async (_reply, { action }) => {
       if (action === "issue_parts" || action === "return_parts") {
         void client.invalidateQueries({ queryKey: ["stock-movements"] });

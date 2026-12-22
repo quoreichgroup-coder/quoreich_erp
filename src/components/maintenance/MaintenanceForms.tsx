@@ -1,9 +1,10 @@
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
+import { GuardedCancel, GuardedDialog } from "@/components/maintenance/common/unsaved";
 import { tr } from "@/i18n";
 export function TextField({ id, label, value, onChange, type = "text", required, disabled, min, step }: {
   id: string; label: string; value: string; onChange: (value: string) => void; type?: string; required?: boolean;
@@ -18,14 +19,14 @@ export function TextField({ id, label, value, onChange, type = "text", required,
 export function FormDialog({ title, busy, canSubmit, onClose, onSubmit, children, submitLabel = tr("maintenance:messages.enregistrer") }: {
   title: string; busy: boolean; canSubmit: boolean; onClose: () => void; onSubmit: () => void; children: ReactNode; submitLabel?: string;
 }) {
-  return <Dialog open onOpenChange={(open) => !open && onClose()}>
+  return <GuardedDialog busy={busy} onClose={onClose}>
     <DialogContent className="max-h-[90vh] overflow-y-auto">
       <DialogHeader><DialogTitle>{title}</DialogTitle></DialogHeader>
       <div className="space-y-3">{children}</div>
       <DialogFooter>
-        <Button variant="outline" onClick={onClose}>{tr("maintenance:forms.annuler")}</Button>
+        <GuardedCancel>{tr("maintenance:forms.annuler")}</GuardedCancel>
         <Button disabled={busy || !canSubmit} onClick={onSubmit}>{submitLabel}</Button>
       </DialogFooter>
     </DialogContent>
-  </Dialog>;
+  </GuardedDialog>;
 }

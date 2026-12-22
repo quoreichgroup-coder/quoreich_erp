@@ -19,6 +19,7 @@ import {
   personName,
 } from "@/lib/maintenance";
 
+import { confirmLeavePage, UnsavedZone, useUnsavedZone } from "@/components/maintenance/common/unsaved";
 import { tr } from "@/i18n";
 import { lazyValue } from "@/i18n/lazy-value";
 type Step = "commission" | "install" | "dismantle" | "decommission";
@@ -60,7 +61,7 @@ export function EquipmentSheet({ tenantId, setup, id, onClose }: {
 
   return <Card>
     <CardHeader className="space-y-2">
-      <Button variant="ghost" size="sm" className="-ml-3 self-start" onClick={onClose}><ArrowLeft aria-hidden="true" className="mr-1 size-4" />{tr("maintenance:ui.back_to_equipment")}</Button>
+      <Button variant="ghost" size="sm" className="-ml-3 self-start" onClick={async () => { if (await confirmLeavePage()) onClose(); }}><ArrowLeft aria-hidden="true" className="mr-1 size-4" />{tr("maintenance:ui.back_to_equipment")}</Button>
       <CardTitle ref={title} tabIndex={-1} className="break-words leading-tight outline-none max-md:text-xl">{tr("maintenance:equipment_sheet.fiche_equipement")} {d ? `${d.equipment.code} — ${d.equipment.name}` : ""}</CardTitle>
       {sections.length > 0 && <nav aria-label={tr("maintenance:ui.equipment_sections")} className="flex flex-wrap gap-1">
         {sections.map(([section, label]) => <Button key={section} variant="outline" size="sm" onClick={() => goTo(section)}>{label}</Button>)}</nav>}
@@ -114,7 +115,7 @@ export function EquipmentSheet({ tenantId, setup, id, onClose }: {
                 i.removed_at ? <>{formatMoment(i.removed_at)}<div className="text-xs text-muted-foreground">{personName(i.removed_by_name)}</div></> : "—",
                 i.removal_reason ?? i.install_reason ?? "—"] }))} />
           </Section>
-          <TimeModelSection key={d!.object.version} tenantId={tenantId} equipmentId={id} object={d!.object} canEdit={canEdit} />
+          <UnsavedZone version={d!.object.version}><TimeModelSection tenantId={tenantId} equipmentId={id} object={d!.object} canEdit={canEdit} /></UnsavedZone>
           <Attachments docType="eam_equipment" docId={d!.equipment.id} />
           <Section id="eam-sheet-log" title={tr("maintenance:equipment_sheet.journal")}>
             <ul className="space-y-0.5">{d!.events.map((e) => <li key={e.seq}>{formatMoment(e.occurred_at)} · {eventLabel(e.action)} · {personName(e.actor_name)}</li>)}</ul>
@@ -138,6 +139,7 @@ function TimeModelSection({ tenantId, equipmentId, object, canEdit }: {
   object: NonNullable<MaintenanceEquipmentDetail["object"]>;
 }) {
   const { run, busy } = useMaintenanceRun(tenantId);
+  const zone = useUnsavedZone();
   const { calendars } = useMaintenanceCalendars(tenantId);
   const [calendar, setCalendar] = useState(object.operating_calendar_id ?? "");
   const [hours, setHours] = useState(object.operating_hours_per_day == null ? "" : String(object.operating_hours_per_day).replace(".", ","));
@@ -153,9 +155,11 @@ function TimeModelSection({ tenantId, equipmentId, object, canEdit }: {
       <div className="space-y-1"><Label htmlFor="eam-object-hours">{tr("maintenance:equipment_sheet.heures_par_jour_ouvre")}</Label>
         <Input id="eam-object-hours" value={hours} onChange={(e) => setHours(e.target.value)} placeholder={tr("maintenance:equipment_sheet.celles_de_la_societe")}
           disabled={!canEdit} /></div>
-      <Button size="sm" disabled={!canEdit || busy || invalid} onClick={() => run("set_object_time_model", {
-        equipment_id: equipmentId, expected_version: object.version, operating_calendar_id: calendar || null, operating_hours_per_day: hpd,
-      }, tr("maintenance:messages.temps_d_ouverture_enregistre"))}>{tr("maintenance:equipment_sheet.enregistrer")}</Button>
+      <Button size="sm" disabled={!canEdit || busy || invalid} onClick={async () => {
+        if (await run("set_object_time_model", {
+          equipment_id: equipmentId, expected_version: object.version, operating_calendar_id: calendar || null, operating_hours_per_day: hpd,
+        }, tr("maintenance:messages.temps_d_ouverture_enregistre"))) zone.saved();
+      }}>{tr("maintenance:equipment_sheet.enregistrer")}</Button>
     </div>
     {invalid && <p className="text-xs text-destructive">{tr("maintenance:equipment_sheet.plus_de_0_et_au_plus_24_heures")}</p>}
   </div>;

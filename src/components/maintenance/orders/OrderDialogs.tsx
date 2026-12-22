@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { personLabel } from "@/lib/maintenance-technicians";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -13,6 +13,7 @@ import {
   type MaintenancePriority, type MaintenanceSetup,
 } from "@/lib/maintenance";
 import { useMaintenanceRead } from "@/hooks/use-maintenance";
+import { GuardedCancel, GuardedDialog } from "@/components/maintenance/common/unsaved";
 import { tr } from "@/i18n";
 import { PRIORITIES } from "@/components/maintenance/common/lists";
 
@@ -46,7 +47,7 @@ export function PrepareDialog({ tenantId, setup, order, busy, onClose, onSubmit 
   const [materials, setMaterials] = useState(order.materials.map((m) => ({ item: m.item_id, warehouse: m.warehouse_id, quantity: String(m.planned_quantity) })));
   const opsValid = operations.every((op) => op.description.trim() && (op.hours.trim() === "" || parsePositive(op.hours) !== null || op.hours.trim() === "0"));
   const matsValid = materials.every((m) => m.item && m.warehouse && parsePositive(m.quantity) !== null);
-  return <Dialog open onOpenChange={(open) => !open && onClose()}>
+  return <GuardedDialog busy={busy} onClose={onClose}>
     <DialogContent className="max-w-2xl">
       <DialogHeader><DialogTitle>{tr("maintenance:transactions.preparer_l_ordre")} {order.number}</DialogTitle></DialogHeader>
       <div className="max-h-[70vh] space-y-3 overflow-y-auto">
@@ -88,7 +89,7 @@ export function PrepareDialog({ tenantId, setup, order, busy, onClose, onSubmit 
         <Button variant="outline" size="sm" onClick={() => setMaterials([...materials, { item: "", warehouse: "", quantity: "" }])}>{tr("maintenance:transactions.ajouter_une_piece")}</Button>
       </div>
       <DialogFooter>
-        <Button variant="outline" onClick={onClose}>{tr("maintenance:transactions.annuler")}</Button>
+        <GuardedCancel>{tr("maintenance:transactions.annuler")}</GuardedCancel>
         <Button disabled={busy || !title.trim() || !opsValid || !matsValid} onClick={() => onSubmit({
           title, priority, planned_start: plannedStart || null,
           operations: operations.map((op) => ({ ...(op.id ? { id: op.id } : {}), description: op.description,
@@ -97,7 +98,7 @@ export function PrepareDialog({ tenantId, setup, order, busy, onClose, onSubmit 
         })}>{tr("maintenance:transactions.enregistrer")}</Button>
       </DialogFooter>
     </DialogContent>
-  </Dialog>;
+  </GuardedDialog>;
 }
 
 export function PartsDialog({ order, mode, busy, onClose, onSubmit }: {
@@ -107,7 +108,7 @@ export function PartsDialog({ order, mode, busy, onClose, onSubmit }: {
   const lines = Object.entries(quantities).filter(([, q]) => q.trim() !== "").map(([material_id, q]) => ({ material_id, quantity: parsePositive(q) }));
   const valid = lines.length > 0 && lines.every((l) => l.quantity !== null);
   const rows = mode === "issue" ? order.materials : order.materials.filter((m) => returnable(m) > 0);
-  return <Dialog open onOpenChange={(open) => !open && onClose()}>
+  return <GuardedDialog busy={busy} onClose={onClose}>
     <DialogContent>
       <DialogHeader><DialogTitle>{mode === "issue" ? tr("maintenance:transactions.sortir_des_pieces_du_stock") : tr("maintenance:transactions.retourner_des_pieces_au_stock")}</DialogTitle></DialogHeader>
       <div className="space-y-2">
@@ -119,11 +120,11 @@ export function PartsDialog({ order, mode, busy, onClose, onSubmit }: {
         </div>)}
       </div>
       <DialogFooter>
-        <Button variant="outline" onClick={onClose}>{tr("maintenance:transactions.annuler")}</Button>
+        <GuardedCancel>{tr("maintenance:transactions.annuler")}</GuardedCancel>
         <Button disabled={busy || !valid} onClick={() => onSubmit({ lines })}>{mode === "issue" ? tr("maintenance:transactions.sortir") : tr("maintenance:transactions.retourner")}</Button>
       </DialogFooter>
     </DialogContent>
-  </Dialog>;
+  </GuardedDialog>;
 }
 
 export function ConfirmDialog({ order, busy, onClose, onSubmit, me, people, assigneeOnly = false }: {
@@ -149,7 +150,7 @@ export function ConfirmDialog({ order, busy, onClose, onSubmit, me, people, assi
   // Terminer sans temps supplémentaire : zéro heure, avec la raison en note.
   const noHours = isFinal && ["", "0"].includes(hours.trim());
   const parsed = noHours ? 0 : parsePositive(hours);
-  return <Dialog open onOpenChange={(open) => !open && onClose()}>
+  return <GuardedDialog busy={busy} onClose={onClose}>
     <DialogContent>
       <DialogHeader><DialogTitle>{tr("maintenance:transactions.saisir_du_temps_reel")}</DialogTitle></DialogHeader>
       <div className="space-y-3">
@@ -176,7 +177,7 @@ export function ConfirmDialog({ order, busy, onClose, onSubmit, me, people, assi
         {noHours && <p className="text-xs text-muted-foreground">{tr("maintenance:ui.final_without_hours")}</p>}
       </div>
       <DialogFooter>
-        <Button variant="outline" onClick={onClose}>{tr("maintenance:transactions.annuler")}</Button>
+        <GuardedCancel>{tr("maintenance:transactions.annuler")}</GuardedCancel>
         <Button disabled={busy || parsed === null || parsed > 24 || (noHours && !notes.trim()) || (choice.required && !operation)} onClick={() => onSubmit({
           operation_id: operation || null, hours: parsed, technician_name: technician || null, work_date: workDate || null,
           ...(worker && worker !== me ? { technician_id: worker } : {}),
@@ -184,7 +185,7 @@ export function ConfirmDialog({ order, busy, onClose, onSubmit, me, people, assi
         })}>{tr("maintenance:transactions.enregistrer")}</Button>
       </DialogFooter>
     </DialogContent>
-  </Dialog>;
+  </GuardedDialog>;
 }
 
 export function ReverseDialog({ order, busy, onClose, onSubmit }: {
@@ -193,7 +194,7 @@ export function ReverseDialog({ order, busy, onClose, onSubmit }: {
   const options = reversibleConfirmations(order.confirmations);
   const [confirmation, setConfirmation] = useState("");
   const [reason, setReason] = useState("");
-  return <Dialog open onOpenChange={(open) => !open && onClose()}>
+  return <GuardedDialog busy={busy} onClose={onClose}>
     <DialogContent>
       <DialogHeader><DialogTitle>{tr("maintenance:transactions.contre_passer_un_temps_saisi")}</DialogTitle></DialogHeader>
       <FieldSelect id="eam-reverse-confirmation" label={tr("maintenance:transactions.temps_a_contre_passer")} value={confirmation} onChange={setConfirmation} placeholder={tr("maintenance:transactions.choisir")}
@@ -201,11 +202,11 @@ export function ReverseDialog({ order, busy, onClose, onSubmit }: {
       <div className="space-y-1"><Label htmlFor="eam-reverse-reason">{tr("maintenance:transactions.motif")}</Label>
         <Textarea id="eam-reverse-reason" value={reason} maxLength={1000} onChange={(e) => setReason(e.target.value)} /></div>
       <DialogFooter>
-        <Button variant="outline" onClick={onClose}>{tr("maintenance:transactions.annuler")}</Button>
+        <GuardedCancel>{tr("maintenance:transactions.annuler")}</GuardedCancel>
         <Button disabled={busy || !confirmation || !reason.trim()} onClick={() => onSubmit({ confirmation_id: confirmation, reason })}>{tr("maintenance:transactions.contre_passer")}</Button>
       </DialogFooter>
     </DialogContent>
-  </Dialog>;
+  </GuardedDialog>;
 }
 
 export function CloseDialog({ setup, busy, onClose, onSubmit }: {
@@ -215,7 +216,7 @@ export function CloseDialog({ setup, busy, onClose, onSubmit }: {
   const [condition, setCondition] = useState<EquipmentCondition | "">("");
   const [cause, setCause] = useState("");
   const causes = setup.references.filter((r) => r.kind === "cause" && r.active);
-  return <Dialog open onOpenChange={(open) => !open && onClose()}>
+  return <GuardedDialog busy={busy} onClose={onClose}>
     <DialogContent>
       <DialogHeader><DialogTitle>{tr("maintenance:transactions.cloture_technique")}</DialogTitle></DialogHeader>
       <div className="space-y-3">
@@ -229,28 +230,28 @@ export function CloseDialog({ setup, busy, onClose, onSubmit }: {
         <p className="text-xs text-muted-foreground">{tr("maintenance:transactions.la_cloture_technique_ne_modifie_ni_la_garde_de")}</p>
       </div>
       <DialogFooter>
-        <Button variant="outline" onClick={onClose}>{tr("maintenance:transactions.annuler")}</Button>
+        <GuardedCancel>{tr("maintenance:transactions.annuler")}</GuardedCancel>
         <Button disabled={busy || !notes.trim() || !condition} onClick={() => onSubmit({
           closing_notes: notes, equipment_condition: condition, ...(cause ? { cause_id: cause } : {}),
         })}>{tr("maintenance:transactions.cloturer")}</Button>
       </DialogFooter>
     </DialogContent>
-  </Dialog>;
+  </GuardedDialog>;
 }
 
 export function ReasonDialog({ title, busy, onClose, onSubmit }: { title: string; busy: boolean; onClose: () => void; onSubmit: (reason: string) => void }) {
   const [reason, setReason] = useState("");
-  return <Dialog open onOpenChange={(open) => !open && onClose()}>
+  return <GuardedDialog busy={busy} onClose={onClose}>
     <DialogContent>
       <DialogHeader><DialogTitle>{title}</DialogTitle></DialogHeader>
       <div className="space-y-1"><Label htmlFor="eam-reason">{tr("maintenance:transactions.motif")}</Label>
         <Textarea id="eam-reason" value={reason} maxLength={1000} onChange={(e) => setReason(e.target.value)} /></div>
       <DialogFooter>
-        <Button variant="outline" onClick={onClose}>{tr("maintenance:transactions.retour")}</Button>
+        <GuardedCancel>{tr("maintenance:transactions.retour")}</GuardedCancel>
         <Button disabled={busy || !reason.trim()} onClick={() => onSubmit(reason)}>{tr("maintenance:transactions.confirmer")}</Button>
       </DialogFooter>
     </DialogContent>
-  </Dialog>;
+  </GuardedDialog>;
 }
 
 /** Audit M-01 : ordre correctif ou d'inspection créé directement sur un équipement, sans avis. */
@@ -262,7 +263,7 @@ export function DirectOrderDialog({ setup, busy, onClose, onSubmit }: {
   const [type, setType] = useState("corrective");
   const [priority, setPriority] = useState<MaintenancePriority>("medium");
   const [description, setDescription] = useState("");
-  return <Dialog open onOpenChange={(open) => !open && onClose()}>
+  return <GuardedDialog busy={busy} onClose={onClose}>
     <DialogContent>
       <DialogHeader><DialogTitle>{tr("maintenance:audit.direct_order_title")}</DialogTitle></DialogHeader>
       <div className="space-y-3">
@@ -282,13 +283,13 @@ export function DirectOrderDialog({ setup, busy, onClose, onSubmit }: {
           <Textarea id="eam-direct-description" value={description} maxLength={2000} onChange={(e) => setDescription(e.target.value)} /></div>
       </div>
       <DialogFooter>
-        <Button variant="outline" onClick={onClose}>{tr("maintenance:transactions.annuler")}</Button>
+        <GuardedCancel>{tr("maintenance:transactions.annuler")}</GuardedCancel>
         <Button disabled={busy || !equipment || !title.trim()} onClick={() => onSubmit({
           equipment_id: equipment, title: title.trim(), order_type: type, priority, description: description.trim() || null,
         })}>{tr("maintenance:transactions.enregistrer")}</Button>
       </DialogFooter>
     </DialogContent>
-  </Dialog>;
+  </GuardedDialog>;
 }
 
 /**
@@ -312,7 +313,7 @@ export function AddLinesDialog({ tenantId, setup, busy, onClose, onSubmit }: {
   const hasPart = item !== "";
   const valid = reason.trim() !== "" && (hasOperation || hasPart) && parsedHours !== null
     && (!hasPart || (parsedQty !== null && warehouse !== ""));
-  return <Dialog open onOpenChange={(open) => !open && onClose()}>
+  return <GuardedDialog busy={busy} onClose={onClose}>
     <DialogContent>
       <DialogHeader><DialogTitle>{tr("maintenance:audit.add_lines_title")}</DialogTitle></DialogHeader>
       <div className="space-y-3">
@@ -336,7 +337,7 @@ export function AddLinesDialog({ tenantId, setup, busy, onClose, onSubmit }: {
         </div>
       </div>
       <DialogFooter>
-        <Button variant="outline" onClick={onClose}>{tr("maintenance:transactions.annuler")}</Button>
+        <GuardedCancel>{tr("maintenance:transactions.annuler")}</GuardedCancel>
         <Button disabled={busy || !valid} onClick={() => onSubmit({
           reason: reason.trim(),
           operations: hasOperation ? [{ description: operation.trim(), planned_hours: parsedHours ?? 0,
@@ -345,5 +346,5 @@ export function AddLinesDialog({ tenantId, setup, busy, onClose, onSubmit }: {
         })}>{tr("maintenance:transactions.enregistrer")}</Button>
       </DialogFooter>
     </DialogContent>
-  </Dialog>;
+  </GuardedDialog>;
 }

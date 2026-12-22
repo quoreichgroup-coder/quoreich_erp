@@ -12,6 +12,7 @@ import { FieldSelect, MaintenancePage } from "@/components/maintenance/Maintenan
 import { MaintenanceAdvancedSettings } from "@/components/maintenance/MaintenanceAdvancedSettings";
 import { MaintenanceTimeSettings } from "@/components/maintenance/MaintenanceTimeSettings";
 import { MaintenanceAuditSettings } from "@/components/maintenance/MaintenanceAuditSettings";
+import { UnsavedZone, useUnsavedZone } from "@/components/maintenance/common/unsaved";
 import { maintenanceErrorMessage, useMaintenanceMutation } from "@/hooks/use-maintenance";
 import { REFERENCE_KIND_LABEL, type MaintenanceSetup, type ReferenceKind } from "@/lib/maintenance";
 
@@ -26,14 +27,53 @@ export default function MaintenanceSettings() {
   </MaintenancePage>;
 }
 
-function Settings({ tenantId, setup }: { tenantId: string; setup: MaintenanceSetup }) {
-  const mutation = useMaintenanceMutation(tenantId);
-  const canEdit = setup.permissions["maintenance.settings"] === true;
+type Run = (action: "save_settings" | "save_reference", data: Record<string, unknown>, done: string) => Promise<boolean>;
+type CardProps = { setup: MaintenanceSetup; canEdit: boolean; busy: boolean; run: Run };
+
+function ReleaseCard({ setup, canEdit, busy, run }: CardProps) {
+  const zone = useUnsavedZone();
   const [secondPerson, setSecondPerson] = useState(setup.settings.release_second_person);
+  return <Card>
+      <CardHeader><CardTitle>{tr("maintenance:settings.liberation_des_ordres")}</CardTitle></CardHeader>
+      <CardContent className="space-y-3">
+        <div className="flex items-center gap-2">
+          <Switch id="eam-settings-sod" checked={secondPerson} disabled={!canEdit} onCheckedChange={setSecondPerson} />
+          <Label htmlFor="eam-settings-sod">{tr("maintenance:settings.l_auteur_d_un_ordre_ne_peut_pas_le_liberer")}</Label>
+        </div>
+        {!canEdit && <p className="text-sm text-muted-foreground">{tr("maintenance:settings.le_droit_parametrer_la_maintenance_est_requis")}</p>}
+        <Button size="sm" disabled={!canEdit || busy || secondPerson === setup.settings.release_second_person}
+          onClick={async () => {
+            if (await run("save_settings", { release_second_person: secondPerson, expected_version: setup.settings.version },
+              tr("maintenance:messages.parametres_enregistres"))) zone.saved();
+          }}>{tr("maintenance:settings.enregistrer")}</Button>
+        <p className="text-xs text-muted-foreground">{tr("maintenance:settings.activation_du_module")} <Link className="underline" to="/admin/modules">{tr("maintenance:settings.administration_modules")}</Link>.</p>
+      </CardContent>
+    </Card>;
+}
+
+function ReferenceForm({ canEdit, busy, run }: Omit<CardProps, "setup">) {
+  const zone = useUnsavedZone();
   const [kind, setKind] = useState<ReferenceKind>("symptom");
   const [code, setCode] = useState("");
   const [label, setLabel] = useState("");
-  const run = async (action: "save_settings" | "save_reference", data: Record<string, unknown>, done: string) => {
+  return <div className="grid gap-2 sm:grid-cols-[10rem_7rem_1fr_auto] sm:items-end">
+          <FieldSelect id="eam-ref-kind" label={tr("maintenance:settings.type")} value={kind} onChange={(v) => setKind(v as ReferenceKind)} disabled={!canEdit}
+            options={Object.entries(REFERENCE_KIND_LABEL).map(([value, text]) => ({ value, label: text }))} />
+          <div className="space-y-1"><Label htmlFor="eam-ref-code">{tr("maintenance:settings.code")}</Label>
+            <Input id="eam-ref-code" value={code} maxLength={30} disabled={!canEdit} onChange={(e) => setCode(e.target.value)} /></div>
+          <div className="space-y-1"><Label htmlFor="eam-ref-label">{tr("maintenance:settings.libelle")}</Label>
+            <Input id="eam-ref-label" value={label} maxLength={200} disabled={!canEdit} onChange={(e) => setLabel(e.target.value)} /></div>
+          <Button disabled={!canEdit || busy || !code.trim() || !label.trim()} onClick={async () => {
+            if (await run("save_reference", { kind, code, label }, tr("maintenance:messages.reference_ajoutee"))) { setCode(""); setLabel(""); zone.saved(); }
+          }}>{tr("maintenance:settings.ajouter")}</Button>
+        </div>;
+}
+
+function Settings({ tenantId, setup }: { tenantId: string; setup: MaintenanceSetup }) {
+  const mutation = useMaintenanceMutation(tenantId);
+  const canEdit = setup.permissions["maintenance.settings"] === true;
+  const version = setup.settings.version;
+  const run: Run = async (action: "save_settings" | "save_reference", data: Record<string, unknown>, done: string) => {
     try {
       await mutation.mutateAsync({ action, data });
       toast.success(done);
@@ -44,34 +84,12 @@ function Settings({ tenantId, setup }: { tenantId: string; setup: MaintenanceSet
     }
   };
   return <div className="grid gap-4 lg:grid-cols-2">
-    <Card>
-      <CardHeader><CardTitle>{tr("maintenance:settings.liberation_des_ordres")}</CardTitle></CardHeader>
-      <CardContent className="space-y-3">
-        <div className="flex items-center gap-2">
-          <Switch id="eam-settings-sod" checked={secondPerson} disabled={!canEdit} onCheckedChange={setSecondPerson} />
-          <Label htmlFor="eam-settings-sod">{tr("maintenance:settings.l_auteur_d_un_ordre_ne_peut_pas_le_liberer")}</Label>
-        </div>
-        {!canEdit && <p className="text-sm text-muted-foreground">{tr("maintenance:settings.le_droit_parametrer_la_maintenance_est_requis")}</p>}
-        <Button size="sm" disabled={!canEdit || mutation.isPending || secondPerson === setup.settings.release_second_person}
-          onClick={() => run("save_settings", { release_second_person: secondPerson, expected_version: setup.settings.version },
-            tr("maintenance:messages.parametres_enregistres"))}>{tr("maintenance:settings.enregistrer")}</Button>
-        <p className="text-xs text-muted-foreground">{tr("maintenance:settings.activation_du_module")} <Link className="underline" to="/admin/modules">{tr("maintenance:settings.administration_modules")}</Link>.</p>
-      </CardContent>
-    </Card>
+    {/* Une zone par carte : enregistrer l'une ne remonte pas les autres tant qu'elles portent une saisie. */}
+    <UnsavedZone version={version}><ReleaseCard setup={setup} canEdit={canEdit} busy={mutation.isPending} run={run} /></UnsavedZone>
     <Card>
       <CardHeader><CardTitle>{tr("maintenance:settings.referentiels")}</CardTitle></CardHeader>
       <CardContent className="space-y-3">
-        <div className="grid gap-2 sm:grid-cols-[10rem_7rem_1fr_auto] sm:items-end">
-          <FieldSelect id="eam-ref-kind" label={tr("maintenance:settings.type")} value={kind} onChange={(v) => setKind(v as ReferenceKind)} disabled={!canEdit}
-            options={Object.entries(REFERENCE_KIND_LABEL).map(([value, text]) => ({ value, label: text }))} />
-          <div className="space-y-1"><Label htmlFor="eam-ref-code">{tr("maintenance:settings.code")}</Label>
-            <Input id="eam-ref-code" value={code} maxLength={30} disabled={!canEdit} onChange={(e) => setCode(e.target.value)} /></div>
-          <div className="space-y-1"><Label htmlFor="eam-ref-label">{tr("maintenance:settings.libelle")}</Label>
-            <Input id="eam-ref-label" value={label} maxLength={200} disabled={!canEdit} onChange={(e) => setLabel(e.target.value)} /></div>
-          <Button disabled={!canEdit || mutation.isPending || !code.trim() || !label.trim()} onClick={async () => {
-            if (await run("save_reference", { kind, code, label }, tr("maintenance:messages.reference_ajoutee"))) { setCode(""); setLabel(""); }
-          }}>{tr("maintenance:settings.ajouter")}</Button>
-        </div>
+        <UnsavedZone version="references"><ReferenceForm canEdit={canEdit} busy={mutation.isPending} run={run} /></UnsavedZone>
         <Table aria-label={tr("maintenance:settings.referentiels")}>
           <TableHeader><TableRow><TableHead>{tr("maintenance:settings.type")}</TableHead><TableHead>{tr("maintenance:settings.code")}</TableHead><TableHead>{tr("maintenance:settings.libelle")}</TableHead>
             <TableHead className="text-right">{tr("maintenance:settings.etat")}</TableHead></TableRow></TableHeader>
@@ -90,8 +108,8 @@ function Settings({ tenantId, setup }: { tenantId: string; setup: MaintenanceSet
         </Table>
       </CardContent>
     </Card>
-    <MaintenanceAdvancedSettings tenantId={tenantId} setup={setup} />
-    <MaintenanceTimeSettings key={setup.settings.version} tenantId={tenantId} setup={setup} />
-    <MaintenanceAuditSettings key={`audit-${setup.settings.version}`} tenantId={tenantId} setup={setup} />
+    <UnsavedZone version={version}><MaintenanceAdvancedSettings tenantId={tenantId} setup={setup} /></UnsavedZone>
+    <UnsavedZone version={version}><MaintenanceTimeSettings tenantId={tenantId} setup={setup} /></UnsavedZone>
+    <UnsavedZone version={version}><MaintenanceAuditSettings tenantId={tenantId} setup={setup} /></UnsavedZone>
   </div>;
 }

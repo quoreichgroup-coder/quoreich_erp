@@ -2,7 +2,7 @@ import { MaintenanceStatus } from "@/components/maintenance/common/status";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -16,6 +16,7 @@ import {
   NOTIFICATION_STATUS_LABEL, PRIORITY_LABEL, toLocalInput, type MaintenanceNotification, type MaintenancePriority, type MaintenanceSetup,
   personName,
 } from "@/lib/maintenance";
+import { GuardedCancel, GuardedDialog } from "@/components/maintenance/common/unsaved";
 import { tr } from "@/i18n";
 import { PAGE_SIZE, PRIORITIES, ListToolbar, useListFilter, useRun } from "@/components/maintenance/common/lists";
 
@@ -120,7 +121,7 @@ function QualifyDialog({ setup, notification, busy, onClose, onSubmit }: {
   const refs = (kind: string, current: string) => setup.references.filter((r) => r.kind === kind && (r.active || r.id === current)).map((r) => ({ value: r.id, label: r.label }));
   // Seules les valeurs changées partent : une référence désactivée depuis serait refusée si on la renvoyait.
   const changed = (key: string, value: string, before: string | null) => ((value || null) === before ? {} : { [key]: value || null });
-  return <Dialog open onOpenChange={(open) => !open && onClose()}>
+  return <GuardedDialog busy={busy} onClose={onClose}>
     <DialogContent>
       <DialogHeader><DialogTitle>{tr("maintenance:transactions.qualifier")} {notification.number}</DialogTitle></DialogHeader>
       <div className="space-y-3">
@@ -132,12 +133,12 @@ function QualifyDialog({ setup, notification, busy, onClose, onSubmit }: {
         <FieldSelect id="eam-qualify-cause" label={tr("maintenance:transactions.cause")} value={cause} onChange={setCause} placeholder="—" options={refs("cause", cause)} />
       </div>
       <DialogFooter>
-        <Button variant="outline" onClick={onClose}>{tr("maintenance:transactions.annuler")}</Button>
+        <GuardedCancel>{tr("maintenance:transactions.annuler")}</GuardedCancel>
         <Button disabled={busy} onClick={() => onSubmit({ priority, ...changed("symptom_id", symptom, notification.symptom_id), ...changed("cause_id", cause, notification.cause_id) })}>
           {tr("maintenance:transactions.enregistrer")}</Button>
       </DialogFooter>
     </DialogContent>
-  </Dialog>;
+  </GuardedDialog>;
 }
 
 /** Qualification d'une défaillance (V269) : dommage, partie touchée, cause et période d'arrêt de l'équipement. */
@@ -153,7 +154,7 @@ function FailureDialog({ setup, notification, busy, onClose, onSubmit }: {
   const [start, setStart] = useState(toLocalInput(notification.breakdown_start ?? notification.observed_at));
   const [end, setEnd] = useState(toLocalInput(notification.breakdown_end));
   const valid = !breakdown || (Boolean(start) && (!end || end >= start));
-  return <Dialog open onOpenChange={(open) => !open && onClose()}>
+  return <GuardedDialog busy={busy} onClose={onClose}>
     <DialogContent>
       <DialogHeader><DialogTitle>{tr("maintenance:transactions.defaillance")} {notification.number}</DialogTitle></DialogHeader>
       <div className="space-y-3">
@@ -172,7 +173,7 @@ function FailureDialog({ setup, notification, busy, onClose, onSubmit }: {
         </>}
       </div>
       <DialogFooter>
-        <Button variant="outline" onClick={onClose}>{tr("maintenance:transactions.annuler")}</Button>
+        <GuardedCancel>{tr("maintenance:transactions.annuler")}</GuardedCancel>
         <Button disabled={busy || !valid} onClick={() => onSubmit({
           damage_id: damage || null, object_part_id: part || null, cause_id: cause || null, breakdown,
           breakdown_start: breakdown && start ? new Date(start).toISOString() : null,
@@ -180,7 +181,7 @@ function FailureDialog({ setup, notification, busy, onClose, onSubmit }: {
         })}>{tr("maintenance:transactions.enregistrer")}</Button>
       </DialogFooter>
     </DialogContent>
-  </Dialog>;
+  </GuardedDialog>;
 }
 
 function NotifyDialog({ setup, busy, onClose, onSubmit }: {
@@ -192,7 +193,7 @@ function NotifyDialog({ setup, busy, onClose, onSubmit }: {
   const [priority, setPriority] = useState<MaintenancePriority>("medium");
   const [symptom, setSymptom] = useState("");
   const symptoms = setup.references.filter((r) => r.kind === "symptom" && r.active);
-  return <Dialog open onOpenChange={(open) => !open && onClose()}>
+  return <GuardedDialog busy={busy} onClose={onClose}>
     <DialogContent>
       <DialogHeader><DialogTitle>{tr("maintenance:transactions.declarer_une_anomalie")}</DialogTitle></DialogHeader>
       <div className="space-y-3">
@@ -208,13 +209,13 @@ function NotifyDialog({ setup, busy, onClose, onSubmit }: {
           placeholder="—" options={symptoms.map((s) => ({ value: s.id, label: s.label }))} />}
       </div>
       <DialogFooter>
-        <Button variant="outline" onClick={onClose}>{tr("maintenance:transactions.annuler")}</Button>
+        <GuardedCancel>{tr("maintenance:transactions.annuler")}</GuardedCancel>
         <Button disabled={busy || !equipment || !title.trim()} onClick={() => onSubmit({
           equipment_id: equipment, title, description: description || null, priority, symptom_id: symptom || null,
         })}>{tr("maintenance:transactions.declarer")}</Button>
       </DialogFooter>
     </DialogContent>
-  </Dialog>;
+  </GuardedDialog>;
 }
 
 function RejectDialog({ setup, busy, notification, onClose, onSubmit }: {
@@ -224,7 +225,7 @@ function RejectDialog({ setup, busy, notification, onClose, onSubmit }: {
   const [reasonId, setReasonId] = useState("");
   const [reason, setReason] = useState("");
   const reasons = setup.references.filter((r) => r.kind === "rejection_reason" && r.active);
-  return <Dialog open onOpenChange={(open) => !open && onClose()}>
+  return <GuardedDialog busy={busy} onClose={onClose}>
     <DialogContent>
       <DialogHeader><DialogTitle>{tr("maintenance:transactions.refuser_la_notification")} {notification.number}</DialogTitle></DialogHeader>
       {reasons.length > 0 && <FieldSelect id="eam-reject-reason-id" label={tr("maintenance:transactions.motif_2")} value={reasonId} onChange={setReasonId}
@@ -232,11 +233,11 @@ function RejectDialog({ setup, busy, notification, onClose, onSubmit }: {
       <div className="space-y-1"><Label htmlFor="eam-reject-reason">{tr("maintenance:transactions.commentaire_du_refus")}</Label>
         <Textarea id="eam-reject-reason" value={reason} maxLength={1000} onChange={(e) => setReason(e.target.value)} /></div>
       <DialogFooter>
-        <Button variant="outline" onClick={onClose}>{tr("maintenance:transactions.annuler")}</Button>
+        <GuardedCancel>{tr("maintenance:transactions.annuler")}</GuardedCancel>
         <Button disabled={busy || (!reasonId && !reason.trim())} onClick={() => onSubmit({
           id: notification.id, expected_version: notification.version, reason_id: reasonId || null, reason: reason || null,
         })}>{tr("maintenance:transactions.refuser")}</Button>
       </DialogFooter>
     </DialogContent>
-  </Dialog>;
+  </GuardedDialog>;
 }

@@ -3,7 +3,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -21,6 +21,7 @@ import { PlansCard } from "@/components/maintenance/PreventivePlans";
 import { StrategiesCard } from "@/components/maintenance/MaintenanceStrategies";
 import { formatNumber } from "@/lib/locale-format";
 
+import { GuardedDialog } from "@/components/maintenance/common/unsaved";
 import { tr } from "@/i18n";
 /**
  * Préventif et conditionnel (V267) : points de mesure et relevés, plans calendaires ou par compteur, lancement de la
@@ -223,7 +224,7 @@ function ReadingsDialog({ tenantId, point, canCancel, onClose }: {
   const [reason, setReason] = useState("");
   const rows = list.data?.measurements ?? [];
   const lastValid = rows.find((m) => !m.cancelled_at)?.id;
-  return <Dialog open onOpenChange={(open) => !open && onClose()}><DialogContent className="max-w-2xl">
+  return <GuardedDialog busy={busy} onClose={onClose}><DialogContent className="max-w-2xl">
     <DialogHeader><DialogTitle>{tr("maintenance:preventive.releves")} {point.code} — {point.label}</DialogTitle></DialogHeader>
     {list.error && <p role="alert" className="text-sm text-destructive">{list.error.message}</p>}
     <div className="max-h-[50vh] overflow-y-auto">
@@ -253,5 +254,5 @@ function ReadingsDialog({ tenantId, point, canCancel, onClose }: {
         <Button size="sm" variant="outline" onClick={() => setCancelling(null)}>{tr("maintenance:preventive.retour")}</Button>
       </div>
     </div>}
-  </DialogContent></Dialog>;
+  </DialogContent></GuardedDialog>;
 }

@@ -15,6 +15,7 @@ import { maintenanceAction, useMaintenanceOrderList, useMaintenanceRun } from "@
 import {
   ORDER_STATUS_LABEL, PRIORITY_LABEL, bulkOrderTargets, type MaintenanceOrderSummary, type MaintenanceSetup, type MaintenanceWriteAction,
 } from "@/lib/maintenance";
+import { appConfirm } from "@/lib/app-dialogs";
 import { tr } from "@/i18n";
 import { PAGE_SIZE, ListToolbar, useListFilter } from "@/components/maintenance/common/lists";
 import { ReasonDialog, DirectOrderDialog } from "@/components/maintenance/orders/OrderDialogs";
@@ -48,7 +49,7 @@ export function OrdersTab({ tenantId, setup, selected, onSelect }: {
   const runBulk = (ids: string[], action: MaintenanceWriteAction, extra: Record<string, unknown>, done: string) =>
     bulk.mutateAsync({ ids, done, invalidate: ["maintenance"],
       run: async (id) => { await maintenanceAction(tenantId, action, { id, expected_version: versionOf(id), ...extra }); } })
-      .then(() => sel.clear());
+      .then((result) => { if (result.echecs.length === 0) sel.clear(); return result; });
   const exportRows = (format: ExportFormat) => exportTable(format,
     sel.chosen.map((o) => ({ ...o, status: ORDER_STATUS_LABEL[o.status], priority: PRIORITY_LABEL[o.priority] })),
     ORDER_EXPORT_COLUMNS, "ordres-de-travail", tr("maintenance:messages.ordres_de_travail"));
@@ -76,7 +77,10 @@ export function OrdersTab({ tenantId, setup, selected, onSelect }: {
             ...Object.entries(ORDER_STATUS_LABEL).map(([value, label]) => ({ value, label }))]} /></div>
         <BulkBar count={sel.chosen.length} onClear={sel.clear} testId="eam-orders-bulk">
           <BulkButton count={targets.release.length} label={tr("maintenance:transactions.liberer")} disabled={bulk.isPending}
-            onClick={() => runBulk(targets.release, "release_order", {}, tr("maintenance:messages.ordre_s_libere_s"))} />
+            onClick={async () => {
+              if (await appConfirm(tr("maintenance:unsaved.confirm_bulk_release", { n: targets.release.length })))
+                await runBulk(targets.release, "release_order", {}, tr("maintenance:messages.ordre_s_libere_s"));
+            }} />
           <BulkButton count={targets.cancel.length} label={tr("maintenance:transactions.annuler")} danger disabled={bulk.isPending} onClick={() => setCancelling(true)} />
           <ExportMenu size="sm" variant="outline" className="h-7 text-xs" onPick={exportRows}>{tr("maintenance:transactions.exporter")}</ExportMenu>
         </BulkBar>
@@ -116,6 +120,6 @@ export function OrdersTab({ tenantId, setup, selected, onSelect }: {
       if (reply) { setDirect(false); onSelect(reply.order?.id ?? null); }
     }} />}
     {cancelling && <ReasonDialog title={tr("maintenance:tpl.cancel_n", { n: targets.cancel.length })} busy={bulk.isPending} onClose={() => setCancelling(false)}
-      onSubmit={(reason) => runBulk(targets.cancel, "cancel_order", { reason }, tr("maintenance:messages.ordre_s_annule_s")).then(() => setCancelling(false))} />}
+      onSubmit={(reason) => runBulk(targets.cancel, "cancel_order", { reason }, tr("maintenance:messages.ordre_s_annule_s")).then((result) => { if (result.echecs.length === 0) setCancelling(false); })} />}
   </div>;
 }

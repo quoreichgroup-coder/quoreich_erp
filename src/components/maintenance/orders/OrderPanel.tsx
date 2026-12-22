@@ -21,6 +21,7 @@ import {
   personName,
 } from "@/lib/maintenance";
 import { cn } from "@/lib/utils";
+import { appConfirm } from "@/lib/app-dialogs";
 import { tr } from "@/i18n";
 import { useRun } from "@/components/maintenance/common/lists";
 import { AssignDialog, useTechnicians } from "@/components/maintenance/MaintenanceTechnicians";
@@ -46,7 +47,7 @@ export function OrderPanel({ tenantId, setup, id, onClose }: { tenantId: string;
   const more = useRef<HTMLButtonElement>(null);
   const picked = useRef<OrderCommand | null>(null);
   if (order.isPending) return <Card><CardContent className="pt-6 text-sm text-muted-foreground">{tr("maintenance:transactions.chargement")}</CardContent></Card>;
-  if (order.error || !order.data) return <Card><CardContent className="pt-6 text-sm text-destructive">{order.error?.message}</CardContent></Card>;
+  if (!order.data) return <Card><CardContent role="alert" className="pt-6 text-sm text-destructive">{order.error?.message}</CardContent></Card>;
   const o = order.data;
   const bar = orderCommandBar(o, user?.id, setup.permissions, setup.settings.release_second_person);
   const base = { id: o.id, expected_version: o.version };
@@ -64,10 +65,16 @@ export function OrderPanel({ tenantId, setup, id, onClose }: { tenantId: string;
     cancel: tr("maintenance:transactions.annuler_l_ordre"), purchase: tr("maintenance:transactions.demander_l_achat"),
     financial_close: tr("maintenance:transactions.cloture_financiere"),
   };
+  // Demande d'achat et clôture financière ne se défont pas depuis cet écran : une confirmation avant d'écrire.
+  const confirmed = async (question: string, action: MaintenanceWriteAction, done: string) => {
+    if (await appConfirm(question)) await run(action, base, done);
+  };
   const start = (c: OrderCommand) => {
     if (c === "release") void run("release_order", base, tr("maintenance:messages.ordre_libere"));
-    else if (c === "purchase") void run("request_purchase", base, tr("maintenance:messages.demande_d_achat_creee"));
-    else if (c === "financial_close") void run("financial_close", base, tr("maintenance:messages.ordre_cloture_financierement"));
+    else if (c === "purchase") void confirmed(tr("maintenance:unsaved.confirm_purchase", { number: o.number }),
+      "request_purchase", tr("maintenance:messages.demande_d_achat_creee"));
+    else if (c === "financial_close") void confirmed(tr("maintenance:unsaved.confirm_financial_close", { number: o.number }),
+      "financial_close", tr("maintenance:messages.ordre_cloture_financierement"));
     else setDialog(c);
   };
   const inMenu = [...bar.secondary, ...bar.more];

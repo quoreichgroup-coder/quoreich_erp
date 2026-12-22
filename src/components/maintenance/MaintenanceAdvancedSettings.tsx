@@ -9,6 +9,7 @@ import { useGLAccounts } from "@/hooks/use-gl-data";
 import { useMaintenanceRun } from "@/hooks/use-maintenance";
 import type { MaintenanceSetup } from "@/lib/maintenance";
 
+import { useUnsavedZone } from "@/components/maintenance/common/unsaved";
 import { tr } from "@/i18n";
 /**
  * Paramètres V267 / V269 : contrôles avant clôture, horizon d'appel et tolérance du préventif, comptabilisation du coût de
@@ -17,6 +18,7 @@ import { tr } from "@/i18n";
  */
 export function MaintenanceAdvancedSettings({ tenantId, setup }: { tenantId: string; setup: MaintenanceSetup }) {
   const { run, busy } = useMaintenanceRun(tenantId);
+  const zone = useUnsavedZone();
   const s = setup.settings;
   const canEdit = setup.permissions["maintenance.settings"] === true;
   const accounts = useGLAccounts();
@@ -77,12 +79,12 @@ export function MaintenanceAdvancedSettings({ tenantId, setup }: { tenantId: str
       </div>
       <div className="md:col-span-2">
         {!canEdit && <p className="mb-2 text-sm text-muted-foreground">{tr("maintenance:advanced_settings.le_droit_parametrer_la_maintenance_est_requis")}</p>}
-        <Button size="sm" disabled={!canEdit || busy || !valid} onClick={() => run("save_settings", {
+        <Button size="sm" disabled={!canEdit || busy || !valid} onClick={async () => { if (await run("save_settings", {
           checks_required_for_final: checks, assignee_only_confirms: assigneeOnly, default_call_horizon_days: Number(horizon), preventive_tolerance_days: Number(tolerance),
           post_labour_cost: post, labour_expense_account_id: post ? expense : (s.labour_expense_account_id ?? null),
           labour_absorption_account_id: post ? absorption : (s.labour_absorption_account_id ?? null), labour_posting_timing: timing,
           parts_consumption_account_id: parts || null, expected_version: s.version,
-        }, tr("maintenance:messages.parametres_enregistres"))}>{tr("maintenance:advanced_settings.enregistrer_le_preventif_et_la_comptabilisation")}</Button>
+        }, tr("maintenance:messages.parametres_enregistres"))) zone.saved(); }}>{tr("maintenance:advanced_settings.enregistrer_le_preventif_et_la_comptabilisation")}</Button>
       </div>
     </CardContent>
   </Card>;
