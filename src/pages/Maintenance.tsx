@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -8,6 +9,8 @@ import { formatNumber } from "@/lib/locale-format";
 
 import { tr } from "@/i18n";
 import { useTranslation } from "react-i18next";
+// Graphiques chargés à part : recharts ne doit pas peser sur le premier écran.
+const MaintenanceTrends = lazy(() => import("@/components/maintenance/MaintenanceTrends"));
 const OPEN_ORDERS = "/maintenance/transactions?tab=orders&status=draft,released,in_progress";
 
 export default function Maintenance() {
@@ -62,6 +65,7 @@ function Dashboard({ tenantId, today, permissions }: { tenantId: string; today: 
       </Card>)}
     </div>
     {!reports && <p className="text-xs text-muted-foreground">{tr("maintenance:audit.kpi_reports_right")}</p>}
+    {reports && <Suspense fallback={null}><MaintenanceTrends tenantId={tenantId} variant="dashboard" /></Suspense>}
     <ListTruncated lists={[orders.data, notifications.data]} />
     <Card>
       <CardHeader><CardTitle>{tr("maintenance:dashboard.ordres_en_retard")}</CardTitle></CardHeader>

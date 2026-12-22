@@ -52,6 +52,28 @@ for (const width of LARGEURS) test(`aucun débordement à ${width}px`, async ({ 
   expect(inconnues).toEqual([]);
 });
 
+// Lot E1 : graphiques de tendance dessinés, dans l'écran, empilés au téléphone (tableau de bord : 4 ; Rapports : 6).
+for (const width of LARGEURS) test(`tendances à ${width}px : graphiques dessinés sans débordement`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 });
+  const inconnues = await seedMaintenance(page);
+  for (const [chemin, variante, nombre] of [["/maintenance", "dashboard", 4], ["/maintenance/reporting", "full", 6]] as const) {
+    await page.goto(chemin);
+    const zone = page.getByTestId(`eam-trends-${variante}`);
+    await expect(zone.locator(".recharts-surface")).toHaveCount(nombre, { timeout: 30_000 });
+    const cartes = await zone.locator("[data-testid^=eam-trend-]").all();
+    expect(cartes).toHaveLength(nombre);
+    const cadres = await Promise.all(cartes.map(cadre));
+    for (const b of cadres) expect(b.x + b.width, `${chemin} : carte dans l'écran`).toBeLessThanOrEqual(width + 1);
+    // Au téléphone, une colonne : chaque carte commence sous la précédente.
+    if (width < 768) for (let i = 1; i < cadres.length; i++) expect(cadres[i].y).toBeGreaterThan(cadres[i - 1].y);
+    await expect(zone.getByText("mois en cours, partiel", { exact: false })).toBeVisible();
+    await zone.getByText("Voir les données").click();
+    await expect(zone.getByRole("table", { name: "Tendances" })).toBeVisible();
+    await sansDebordement(page, `${chemin} (tendances)`);
+  }
+  expect(inconnues).toEqual([]);
+});
+
 for (const width of [390, 768]) test(`ordre ouvert puis fermé à ${width}px : le détail remplace la liste`, async ({ page }) => {
   await page.setViewportSize({ width, height: 844 });
   await seedMaintenance(page);

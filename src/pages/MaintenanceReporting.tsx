@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ExportButtons } from "@/components/ExportButtons";
@@ -8,6 +9,8 @@ import { ORDER_STATUS_LABEL, personName, PRIORITY_LABEL } from "@/lib/maintenanc
 
 import { tr } from "@/i18n";
 import { useTranslation } from "react-i18next";
+const MaintenanceTrends = lazy(() => import("@/components/maintenance/MaintenanceTrends"));
+
 export default function MaintenanceReporting() {
   // Charge le catalogue Maintenance (suspend jusqu'au chargement) et rerend la page au changement de langue.
   useTranslation("maintenance");
@@ -15,7 +18,10 @@ export default function MaintenanceReporting() {
     description={tr("maintenance:reporting.indicateurs_carnet_respect_du_preventif_mttr")}>
     {({ tenantId, setup }) => <div className="space-y-4">
       {setup.permissions["maintenance.reports"] === true
-        ? <MaintenanceIndicators tenantId={tenantId} canExport={setup.permissions["maintenance.export"] === true} />
+        ? <>
+          <MaintenanceIndicators tenantId={tenantId} canExport={setup.permissions["maintenance.export"] === true} />
+          <Suspense fallback={null}><MaintenanceTrends tenantId={tenantId} canExport={setup.permissions["maintenance.export"] === true} /></Suspense>
+        </>
         : <p className="text-sm text-muted-foreground">{tr("maintenance:reporting.indicateurs_couts_et_fiabilite_droit")}</p>}
       <Report tenantId={tenantId} canExport={setup.permissions["maintenance.export"] === true} />
     </div>}
