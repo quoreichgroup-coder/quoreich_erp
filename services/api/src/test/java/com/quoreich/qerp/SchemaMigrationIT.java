@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "437";
+  private static final String DERNIERE_MIGRATION = "450";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -902,6 +902,8 @@ class SchemaMigrationIT {
           "gl_recurring_record_run", "gl_recurring_reverse_run", "run_gl_recurring_entries",
           "company_journal_exists", "gl_known_source", "check_company_journal_code", "guard_tenant_journal", "guard_gl_journal_source_rule",
           "financial_statement_accounts",
+          // V450 — mesure de base de la saisie (WP31).
+          "gl_automation_baseline",
           // V368 — déclaration de TVA.
           "vat_account_sides", "vat_return_documents", "vat_ledger_movements", "vat_return_compute", "vat_require_reader",
           "vat_require_writer", "vat_return_preview", "set_vat_settings", "vat_post_settlement", "freeze_vat_return",

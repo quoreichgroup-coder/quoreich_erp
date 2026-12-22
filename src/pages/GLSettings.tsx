@@ -1,6 +1,7 @@
 import { GlOpeningImport } from "@/components/GlOpeningImport";
 import { GlJournalSettings } from "@/components/GlJournalSettings";
 import { GlTransferModulePanel } from "@/components/GlTransferPanel";
+import { GLSetupChecklist } from "@/components/GLSetupChecklist";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { PageHeader } from "@/components/PageHeader";
 import { useEffect, useState } from "react";
@@ -11,7 +12,7 @@ import { Breadcrumb } from "@/components/Breadcrumb";
 import { GuidanceBanner } from "@/components/GuidanceBanner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { BookOpen, Calendar, FileText, Globe, Landmark, Loader2, ShieldCheck, Printer, Upload } from "lucide-react";
+import { BookOpen, Calendar, FileText, Globe, Landmark, Loader2, ShieldCheck, Printer, Upload, ListChecks } from "lucide-react";
 import { ModulePostingSettings } from "@/components/AccountSets";
 import { FiscalCalendarPanel } from "@/components/FiscalCalendarPanel";
 import { supabase } from "@/integrations/supabase/client";
@@ -32,6 +33,7 @@ import { lazyValue } from "@/i18n/lazy-value";
  * calendrier fiscal (V33) et devise fonctionnelle de la société. Aucune valeur de démonstration.
  */
 const tabs = lazyValue(() => ([
+  { id: "setup", label: tr("gl:setup_checklist.tab"), icon: ListChecks },
   { id: "posting", label: tr("gl:settings.comptabilisation"), icon: Landmark },
   { id: "controls", label: tr("gl:settings.controles"), icon: ShieldCheck },
   { id: "journals", label: tr("gl:settings.journaux_et_numerotation"), icon: BookOpen },
@@ -145,6 +147,7 @@ export default function GLSettings() {
           </TabsTrigger>
         ))}
       </TabsList>
+      <TabsContent value="setup">{activeTab === "setup" && <GLSetupChecklist />}</TabsContent>
       <TabsContent value="posting">{activeTab === "posting" && <div className="flex flex-col gap-4"><ModulePostingSettings kinds={["customer", "supplier", "item"]} lock /><GlTransferModulePanel /></div>}</TabsContent>
       <TabsContent value="controls">{activeTab === "controls" && <ControlsSettings />}</TabsContent>
       <TabsContent value="journals">{activeTab === "journals" && <GlJournalSettings />}</TabsContent>
