@@ -64,6 +64,9 @@ class GrandLivreStocksIT {
     assertThat(stk("CURRENT_DATE - 1")).startsWith("15000.00/0.00 info");
     assertThat(asUser("SELECT count(*)::text FROM gl_subledger_reconciliation(CURRENT_DATE - 1) WHERE status = 'warning' AND area = 'STK'"))
         .isEqualTo("0");
+    // Cockpit de clôture (V364, étape 6) au mois précédent : la ligne Stock n'y figure plus comme écart.
+    assertThat(asUser("SELECT status FROM gl_close_checklist(to_char(CURRENT_DATE - interval '1 month', 'YYYY-MM')) WHERE code = 'RECONCILIATION'"))
+        .isEqualTo("pass");
 
     // Inventaire intermittent : le compte de stock ne bouge qu'à l'inventaire, la ligne n'est pas comparable.
     owner("INSERT INTO inventory_settings (tenant_id, auto_je_on_movement) VALUES ('" + T + "', false)"
@@ -71,6 +74,9 @@ class GrandLivreStocksIT {
     asUser("SELECT create_stock_adjustment('" + ART + "', '" + DEPOT + "', 5, 1000, CURRENT_DATE, 'Sans écriture')::text");
     assertThat(stk("CURRENT_DATE")).startsWith("20000.00/15000.00 info");
     assertThat(asUser("SELECT detail FROM gl_subledger_reconciliation(CURRENT_DATE) WHERE area = 'STK'")).contains("intermittent");
+    // Cockpit du mois en cours : l'écart de 5 000 sans écriture (intermittent) n'est pas compté.
+    assertThat(asUser("SELECT status FROM gl_close_checklist(to_char(CURRENT_DATE, 'YYYY-MM')) WHERE code = 'RECONCILIATION'"))
+        .isEqualTo("pass");
   }
 
   private static String stk(String date) throws SQLException {

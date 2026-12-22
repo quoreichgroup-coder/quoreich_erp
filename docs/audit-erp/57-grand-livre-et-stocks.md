@@ -52,3 +52,16 @@ Données de production lues le 22/12/2026 (lecture seule, ou transaction annulé
   (contre-passation de la répartition refusée), `SchemaMigrationIT` 7/7, `GrandLivreClientsIT` 3/3.
 - Écran Contrôle du grand livre : « Non comparable », hors des livres non concordants ; Stocks → Contrôle traduit
   (fr / en) ; `gl-stocks.spec.ts` 3/3 ; `inventory-export`, `stocks-final-review`, `treasury-close` 35/35.
+- Cockpit de clôture (V364, étape 6) : il ne compte que les lignes « warning » ; la ligne Stock « info » n'y
+  figure donc plus comme écart, au mois précédent comme en inventaire intermittent (`GrandLivreStocksIT` 1/1).
+- Les six écrans Stocks sont traduits (fr / en) dans l'espace de noms `inventory` : Contrôle, Paramètres, Tableau
+  de bord, Données de base, Transactions, Rapports. Les libellés français sont inchangés. Les valeurs rendues par
+  la base (tranches d'âge, classes de mouvement) et les états comparés par `filterCloseHistory` restent des clés ;
+  seul l'affichage et les fichiers exportés suivent la langue. Dates et nombres passent par `locale-format`
+  (l'heure d'une clôture s'affiche sans les secondes).
+- Restent en français seul, à traiter avec leur composant : les libellés de `stock-movements.ts` (types de
+  mouvement, contrôles d'ajustement), `inventoryCloseBasisLabel`, les infobulles de droits (`inventory-roles`),
+  `InventoryCloseDetailDialog` et `InventoryCycleAnalysisCard`.
+- Contrôles du 22/12 après le dernier écran : `tsc` sans erreur, `i18n:check` (161 fichiers pilotes), premier écran
+  275,7 Ko (plafond 278,3), 148 tests unitaires Stocks / i18n / navigation, 45 tests navigateur (`gl-stocks`,
+  `inventory-export`, `inventory-export-cancel`, `stocks-final-review`, `final-commerce-design`).

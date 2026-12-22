@@ -56,11 +56,13 @@ function InventoryPosition() {
   const byWarehouse = useMemo(() => {
     const values = new Map<string, number>();
     for (const row of data.position) {
-      const key = row.warehouse_code || row.warehouse_name || tr("inventory:dashboard.unassigned");
+      const key = row.warehouse_code || row.warehouse_name || "";
       values.set(key, (values.get(key) ?? 0) + Number(row.stock_value));
     }
     return [...values].map(([name, value]) => ({ name, value }));
   }, [data.position]);
+  // Libellé du stock sans dépôt résolu au rendu : il suit la langue choisie.
+  const byWarehouseShown = byWarehouse.map((row) => ({ ...row, name: row.name || tr("inventory:dashboard.unassigned") }));
   const cards = [
     { label: tr("inventory:dashboard.items"), value: data.items, icon: Package, detail: warehouseId ? tr("inventory:dashboard.in_depot") : tr("inventory:dashboard.active_items") },
     { label: tr("inventory:dashboard.value"), value: fmt(data.value), icon: TrendingUp, detail: currency },
@@ -97,10 +99,10 @@ function InventoryPosition() {
             </CardContent></Card>)}</div>
             <div className="grid min-w-0 gap-4 lg:grid-cols-2">
               <Card className="min-w-0"><CardHeader><CardTitle className="text-base">{tr("inventory:dashboard.by_depot", { currency })}</CardTitle></CardHeader><CardContent>
-                {!byWarehouse.length ? <p className="text-sm text-muted-foreground">{tr("inventory:dashboard.no_position")}</p>
-                  : byWarehouse.some((row) => row.value < 0) ? <ul className="flex flex-col gap-2">{byWarehouse.map((row) => <li key={row.name}>{row.name} : {fmt(row.value)} {currency}</li>)}</ul>
-                    : <div className="h-56"><ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={byWarehouse} dataKey="value" nameKey="name" outerRadius={75} labelLine={false}>
-                      {byWarehouse.map((_, index) => <Cell key={index} fill={COLORS[index % COLORS.length]} />)}
+                {!byWarehouseShown.length ? <p className="text-sm text-muted-foreground">{tr("inventory:dashboard.no_position")}</p>
+                  : byWarehouseShown.some((row) => row.value < 0) ? <ul className="flex flex-col gap-2">{byWarehouseShown.map((row) => <li key={row.name}>{row.name} : {fmt(row.value)} {currency}</li>)}</ul>
+                    : <div className="h-56"><ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={byWarehouseShown} dataKey="value" nameKey="name" outerRadius={75} labelLine={false}>
+                      {byWarehouseShown.map((_, index) => <Cell key={index} fill={COLORS[index % COLORS.length]} />)}
                     </Pie><Tooltip formatter={(value: number) => `${fmt(value)} ${currency}`} /></PieChart></ResponsiveContainer></div>}
               </CardContent></Card>
               <Card className="min-w-0"><CardHeader><CardTitle className="text-base">{tr("inventory:dashboard.below")}</CardTitle></CardHeader><CardContent className="p-0">

@@ -84,6 +84,18 @@ for (const width of [1440, 390]) {
     for (const fr of ["Mouvements de stock", "Ajustements et inventaires", "Comptabilisation"]) await expect(main).not.toContainText(fr);
     await contained(page);
 
+    await page.goto("/inventory/reporting", { waitUntil: "networkidle" });
+    await expect(page.getByRole("heading", { name: "Inventory reports" }).first()).toBeVisible();
+    const sections = page.getByRole("tablist", { name: "Inventory report sections" });
+    await expect(sections.getByRole("tab")).toHaveText(["Valuation", "Turnover and aging", "ABC analysis", "Closes", "Export history"]);
+    await sections.getByRole("tab", { name: "Closes" }).click();
+    await expect(page.getByRole("heading", { name: /Stock close history/ })).toBeVisible();
+    await expect(page.getByTestId("close-history-table")).toContainText("Completed");
+    await expect(main).not.toContainText(/\binventory[.:][a-z_.]+\b/);
+    for (const fr of ["Rapports Stock", "Valorisation", "Historique des clôtures", "Terminée", "Réinitialiser", "Verrouillages"]) await expect(main).not.toContainText(fr);
+    await contained(page);
+    await info.attach(`stocks-rapports-en-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
+
     await page.route("**/rest/v1/inventory_settings?*", (r) => r.fulfill({ json: { default_warehouse_id: null, auto_je_on_movement: false, adjustment_reason_required: true } }));
     await page.goto("/inventory/settings?tab=comptabilite", { waitUntil: "networkidle" });
     await expect(page.getByRole("heading", { name: "Inventory settings" }).first()).toBeVisible();
