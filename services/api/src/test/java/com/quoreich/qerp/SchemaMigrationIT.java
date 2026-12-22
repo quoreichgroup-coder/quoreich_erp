@@ -420,6 +420,7 @@ class SchemaMigrationIT {
           "production_settings",
           "request_company_dump", "request_company_load", "decide_company_load", "cancel_backup_request", "backup_overview", // V413
           "production_order", // V381
+          "check_availability_on_production_order", // V384
           // V271–V308 — points d'entrée de la production (PP) et déclencheurs de copie des liens.
           "production_bom", "production_bom_structure", "production_routing", "production_version", "production_resources", "production_forecast",
           "pp_copy_child_link", "pp_preserve_links", "pp_validate_children",
@@ -1280,6 +1281,7 @@ class SchemaMigrationIT {
           // V347 — inventaire par emplacement.
           "inventory_campaigns/trg_campaign_bin_counts", "stock_movements/trg_stock_mov_entry_unit",
           "sales_orders/trg_so_availability_check", "eam_work_orders/trg_wo_availability_check",
+          "production_orders/trg_pp_order_availability_check", // V384
           "purchase_requisitions/trg_a_purchase_requisition_number", "purchase_orders/trg_a_purchase_order_number",
           "goods_receipts/trg_a_goods_receipt_number", "gr_lines/trg_gr_line_bin",
           "warehouses/trg_guard_warehouse_site", "sites/trg_guard_site",

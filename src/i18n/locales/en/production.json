@@ -498,6 +498,7 @@
   },
   "settingsCard": {
     "title": "Production settings",
+    "availabilityInStock": "Availability check at release: it follows the Stock setting (off, warn, block). A released order reserves its unconsumed components in its issue warehouse.",
     "loading": "Loading settings…",
     "secondPerson": "Approval by someone other than the preparer",
     "secondPersonOn": "On: a bill of materials, routing or version is approved by an authorized person who did not help prepare it.",

@@ -678,6 +678,7 @@
     "sourceValue": {
       "sales_order": "Sales order",
       "work_order": "Maintenance order",
+      "production_order": "Production order",
       "reservation": "Reservation"
     },
     "choose": "Choose…",

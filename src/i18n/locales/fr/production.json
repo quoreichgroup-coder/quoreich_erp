@@ -498,6 +498,7 @@
   },
   "settingsCard": {
     "title": "Paramètres de la Production",
+    "availabilityInStock": "Contrôle de disponibilité au lancement : il suit le réglage des Stocks (arrêté, avertir, bloquer). Un ordre lancé réserve ses composants non consommés dans son dépôt de sortie.",
     "loading": "Chargement des paramètres…",
     "secondPerson": "Approbation par une autre personne que le préparateur",
     "secondPersonOn": "Activée : une nomenclature, une gamme ou une version est approuvée par une personne habilitée qui n’a pas contribué à sa préparation.",
