@@ -134,6 +134,7 @@ export const FICHIERS_PILOTES = [
   "src/components/ARDunningPanel.tsx",
   "src/components/AccountSets.tsx",
   "src/pages/APControl.tsx",
+  "src/pages/APPaymentPlanning.tsx",
   "src/components/TreasuryRolesPanel.tsx",
   "src/components/Breadcrumb.tsx",
   "src/pages/ProductionEngineering.tsx",
