@@ -34,7 +34,7 @@ en lecture seule. Un constat « Lu » reste à prouver par un test d'intégratio
 | 12 | Rapports : marge brute, encaissé, carnet | Lu : marge = TTC − coût, retours non déduits ; « encaissé » ignore les règlements partiels ; carnet = commande entière, pas le reste à livrer | **Corrigé** : coût net des retours, réglé partiels compris, carnet = reste à livrer HT |
 | 13 | Contrôle des ventes | Lu : `sales_pipeline_view` compte les brouillons comme facturé et affiche « livré » à 0 ; `sales_sla_view` donne un délai livraison → facture toujours nul | **Corrigé (V453)** |
 | 14 | API Java | Chaque lecture et écriture des écrans Ventes a sa branche API | Conforme |
-| 15 | Écrans Ventes | Cinq écrans sur six en français seul (3 079 lignes), « XOF » en dur à 29 endroits ; espace `sales` : 28 clés | À traduire |
+| 15 | Écrans Ventes | Cinq écrans sur six en français seul (3 079 lignes), « XOF » en dur à 29 endroits ; espace `sales` : 28 clés | Traduit (§ 8) |
 | 16 | Tests | Aucun test de l'écriture d'un retour, du refus de contre-passation d'une écriture de livraison, de la séparation des exercices, ni parcours sur site d'une livraison | À ajouter |
 
 ## 2. Décisions demandées au propriétaire
@@ -122,4 +122,26 @@ Le parcours a révélé un défaut dormant du parcours 139 : il lisait `customer
 des factures, qui est en camelCase ; sa vérification d'encours ne comparait rien tant qu'aucune facture ne restait
 ouverte. Corrigé (le produit était juste : l'encours ne compte que des factures émises).
 
-Reste à faire dans ce couple : traduction des cinq écrans Ventes (constat 15). D3 (annulation d'une livraison) reste hors du couple.
+## 8. Écrans Ventes en français et en anglais (constat 15, 22/12/2026)
+
+Les cinq écrans (`SalesControl`, `SalesMasterData`, `SalesReporting`, `SalesSettings`, `SalesTransactions`) passent par
+l'espace `sales` : sections `control` (51 clés), `master` (38), `reporting` (55), `settings` (57), `transactions` (233),
+en plus de `dashboard` et `uninvoiced`. Ils entrent dans le périmètre contrôlé (`scripts/i18n/perimetre-pilote.js`) et
+les six routes `/sales…` sont déclarées traduites (`src/i18n/ready-routes.ts`) : plus de bandeau « écran non disponible
+en anglais » sur Ventes. L'exemple d'écran non traduit des tests de langue devient `/receivables/transactions`.
+
+- « XOF » en dur remplacé partout par la devise de la société ; nombres et dates par `locale-format`.
+- Le français affiché est inchangé, sauf les libellés restés en anglais ou en jargon : « SLA Cycle » → « Délais du
+  cycle », « Quote → SO → DN → Facture » → « Devis → Commande → Livraison → Facture », « SO # » → « N° commande »,
+  « DN # » → « N° livraison », « Valid Until » → « Valide jusqu'au », « GL Mapping » → « Comptabilisation », étapes
+  de l'entonnoir (« Quotes Created »… → « Devis créés »…), « Inventory » → « Stocks ».
+- Laissé tel quel parce qu'un parcours le cherche : « Search quotes… » et « Exporter l'onglet quotations en CSV ».
+- Hors de ces cinq fichiers, donc encore en français seul : `SALES_ROLE_HINTS`, les titres de `salesDocPrintModel`,
+  `SalesEmptyState`, `CommercialLinesEditor`.
+- Défaut d'affichage corrigé au passage (présent depuis le § 6, vu par la CI) : sur Rapports à largeur téléphone,
+  l'infobulle du graphique débordait avec un nom de client long ; elle est bornée au cadre du graphique.
+
+Contrôles : `tsc`, ESLint 0 erreur, `i18n:check` (169 fichiers pilotes, 8 996 clés), budget 275,7 Ko, Vitest
+309 fichiers / 1 723 tests, parcours simulés `ventes-clients-responsive` 66 / 66.
+
+D3 (annulation d'une livraison) reste hors du couple.

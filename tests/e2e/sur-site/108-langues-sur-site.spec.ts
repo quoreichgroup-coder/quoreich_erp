@@ -31,7 +31,7 @@ test("langue : anglais enregistré par l'API, conservé au rechargement, puis re
   await expect(page.getByText("My preferences", { exact: true })).toBeVisible({ timeout: 60_000 });
   await expect(page.getByTestId("company-language-form")).toBeVisible();
 
-  await page.goto("/sales/transactions");
+  await page.goto("/receivables/transactions");
   await expect(page.getByTestId("untranslated-notice")).toContainText("is not available in English yet");
 
   // Retour au français : préférence remise à zéro, la société (français) s'applique de nouveau.

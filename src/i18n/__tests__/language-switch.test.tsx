@@ -83,7 +83,7 @@ describe("changement de langue à chaud (AC02)", () => {
     const { PageShell } = await import("@/components/PageShell");
     const view = (path: string) => render(<MemoryRouter initialEntries={[path]}><PageShell><p>contenu</p></PageShell></MemoryRouter>);
     await act(async () => { await switchLanguage("en"); });
-    const untranslated = view("/sales/transactions");
+    const untranslated = view("/receivables/transactions");
     expect(screen.getByTestId("untranslated-notice")).toHaveTextContent("This screen is not available in English yet: it is shown in French.");
     untranslated.unmount();
     view("/sales");

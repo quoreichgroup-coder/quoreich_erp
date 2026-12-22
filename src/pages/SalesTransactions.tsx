@@ -98,32 +98,57 @@ import { exportToPDF } from "@/lib/pdf-export";
 import { toast } from "sonner";
 import { SALES_ROLE_HINTS } from "@/lib/sales-roles";
 import { SalesEmptyState } from "@/components/SalesEmptyState";
+import { useTranslation } from "react-i18next";
+import { tr } from "@/i18n";
+import { lazyValue } from "@/i18n/lazy-value";
+import { formatDate, formatNumber } from "@/lib/locale-format";
 
 
-const salesStatusLabel: Record<string, string> = {"draft":"Brouillon","sent":"Envoyé","accepted":"Accepté","expired":"Expiré","converted":"Converti","partially_converted":"Partiellement commandé","confirmed":"Confirmée","in_production":"En préparation","partially_delivered":"Partiellement livrée","delivered":"Livrée","completed":"Terminée","cancelled":"Annulé","pending":"En attente","pending_approval":"En approbation","approved":"Approuvé","validated":"Validée","posted":"Comptabilisée","rejected":"Rejeté"};
+const salesStatusLabel = lazyValue((): Record<string, string> => ({
+  draft: tr("sales:transactions.status_draft"),
+  sent: tr("sales:transactions.status_sent"),
+  accepted: tr("sales:transactions.status_accepted"),
+  expired: tr("sales:transactions.status_expired"),
+  converted: tr("sales:transactions.status_converted"),
+  partially_converted: tr("sales:transactions.status_partially_converted"),
+  confirmed: tr("sales:transactions.status_confirmed"),
+  in_production: tr("sales:transactions.status_in_production"),
+  partially_delivered: tr("sales:transactions.status_partially_delivered"),
+  delivered: tr("sales:transactions.status_delivered"),
+  completed: tr("sales:transactions.status_completed"),
+  cancelled: tr("sales:transactions.status_cancelled"),
+  pending: tr("sales:transactions.status_pending"),
+  pending_approval: tr("sales:transactions.status_pending_approval"),
+  approved: tr("sales:transactions.status_approved"),
+  validated: tr("sales:transactions.status_validated"),
+  posted: tr("sales:transactions.status_posted"),
+  rejected: tr("sales:transactions.status_rejected"),
+}));
 
-const fmt = (n: number) => Number(n || 0).toLocaleString("fr-FR");
+// Trois décimales au plus, comme l'affichage d'origine (quantités fractionnaires).
+const fmt = (n: number) => formatNumber(Number(n || 0), { maximumFractionDigits: 3 });
 
-const mobileColumns = {
+// Construit dans le composant : la devise est celle de la société et les libellés suivent la langue.
+const buildMobileColumns = (currency: string) => ({
   quotations: [
-    { label: "Sélection", kind: "selection" }, { label: "N° de devis", kind: "primary", sortable: true },
-    { label: "Date", sortable: true }, { label: "Client", wide: true, sortable: true },
-    { label: "Total TTC (XOF)", sortable: true }, { label: "Valide jusqu'au", sortable: true },
-    { label: "Statut", sortable: true }, { label: "Actions", kind: "actions" },
+    { label: tr("sales:transactions.col_selection"), kind: "selection" }, { label: tr("sales:transactions.col_quote_no"), kind: "primary", sortable: true },
+    { label: tr("sales:transactions.date"), sortable: true }, { label: tr("sales:transactions.customer"), wide: true, sortable: true },
+    { label: tr("sales:transactions.col_total_ttc", { currency }), sortable: true }, { label: tr("sales:transactions.col_valid_until"), sortable: true },
+    { label: tr("sales:transactions.status"), sortable: true }, { label: tr("sales:transactions.actions"), kind: "actions" },
   ],
   orders: [
-    { label: "Sélection", kind: "selection" }, { label: "N° commande", kind: "primary", sortable: true },
-    { label: "Date", sortable: true }, { label: "Client", wide: true, sortable: true },
-    { label: "Réf. devis", sortable: true }, { label: "Total TTC (XOF)", sortable: true },
-    { label: "Statut", sortable: true }, { label: "Actions", kind: "actions" },
+    { label: tr("sales:transactions.col_selection"), kind: "selection" }, { label: tr("sales:transactions.col_order_no"), kind: "primary", sortable: true },
+    { label: tr("sales:transactions.date"), sortable: true }, { label: tr("sales:transactions.customer"), wide: true, sortable: true },
+    { label: tr("sales:transactions.col_quote_ref"), sortable: true }, { label: tr("sales:transactions.col_total_ttc", { currency }), sortable: true },
+    { label: tr("sales:transactions.status"), sortable: true }, { label: tr("sales:transactions.actions"), kind: "actions" },
   ],
   deliveries: [
-    { label: "Sélection", kind: "selection" }, { label: "N° livraison", kind: "primary", sortable: true },
-    { label: "Commande", sortable: true }, { label: "Date", sortable: true },
-    { label: "Client", wide: true, sortable: true }, { label: "Statut", sortable: true },
-    { label: "Actions", kind: "actions" },
+    { label: tr("sales:transactions.col_selection"), kind: "selection" }, { label: tr("sales:transactions.col_delivery_no"), kind: "primary", sortable: true },
+    { label: tr("sales:transactions.order"), sortable: true }, { label: tr("sales:transactions.date"), sortable: true },
+    { label: tr("sales:transactions.customer"), wide: true, sortable: true }, { label: tr("sales:transactions.status"), sortable: true },
+    { label: tr("sales:transactions.actions"), kind: "actions" },
   ],
-} satisfies Record<string, MobileTableColumn[]>;
+} satisfies Record<string, MobileTableColumn[]>);
 
 const EXPORT_HINT_ID = "sales-tx-export-hint";
 
@@ -152,6 +177,8 @@ const statusStyle = (s: string) => {
 /* ──────── CLIENT CHOISI : ENCOURS ET LIMITE ──────── */
 // Affiché dès le choix du client (devis, commande) : on voit ce qu'il doit avant de s'engager.
 function CustomerExposureBanner({ customerId }: { customerId: string }) {
+  const { t } = useTranslation("sales");
+  const base = useBaseCurrency();
   const { data: customers = [] } = useCustomers();
   const { data: exp } = useCustomerExposure(customerId || undefined);
   if (!customerId || !exp) return null;
@@ -159,9 +186,9 @@ function CustomerExposureBanner({ customerId }: { customerId: string }) {
   const over = limit > 0 && exp.outstanding > limit;
   return (
     <div className="rounded border border-border bg-muted/30 p-2 text-xs flex flex-wrap gap-x-6 gap-y-1" data-testid="customer-exposure">
-      <span>Encours : <strong className="tabular-nums">{fmt(exp.outstanding)} XOF</strong> ({exp.invoices} facture(s) ouverte(s))</span>
-      <span className={exp.overdue > 0 ? "text-destructive" : "text-muted-foreground"}>Échu : <span className="tabular-nums">{fmt(exp.overdue)} XOF</span></span>
-      <span className={over ? "text-destructive" : "text-muted-foreground"}>Limite de crédit : {limit > 0 ? `${fmt(limit)} XOF` : "aucune"}</span>
+      <span>{t("transactions.exposure_outstanding")} <strong className="tabular-nums">{fmt(exp.outstanding)} {base}</strong> {t("transactions.exposure_open_invoices", { count: exp.invoices })}</span>
+      <span className={exp.overdue > 0 ? "text-destructive" : "text-muted-foreground"}>{t("transactions.exposure_overdue")} <span className="tabular-nums">{fmt(exp.overdue)} {base}</span></span>
+      <span className={over ? "text-destructive" : "text-muted-foreground"}>{t("transactions.exposure_credit_limit")} {limit > 0 ? `${fmt(limit)} ${base}` : t("transactions.exposure_none")}</span>
     </div>
   );
 }
@@ -173,23 +200,24 @@ function QuoteLinesPicker({ quoteId, qtys, onChange }: {
   quoteId: string; qtys: Record<string, string>; onChange: (q: Record<string, string>) => void;
 }) {
   const { data: lines = [], isLoading } = useQuoteLines(quoteId);
+  const { t } = useTranslation("sales");
   const remaining = (l: SalesLine) => Number(l.quantity) - Number(l.quantity_ordered ?? 0);
   const open = lines.filter((l) => remaining(l) > 0);
-  if (isLoading) return <p className="text-xs text-muted-foreground">Chargement des lignes…</p>;
+  if (isLoading) return <p className="text-xs text-muted-foreground">{t("transactions.loading_lines")}</p>;
   const allOn = open.length > 0 && open.every((l) => Number(qtys[l.id] ?? 0) > 0);
   return (
     <div className="space-y-2" data-testid="quote-lines-picker">
       <div className="flex items-center justify-between flex-wrap gap-2">
-        <p className="text-xs font-medium">Lignes du devis</p>
+        <p className="text-xs font-medium">{t("transactions.quote_lines")}</p>
         <Button type="button" size="sm" variant="outline" className="h-7 text-[10px]"
           onClick={() => onChange(allOn ? {} : Object.fromEntries(open.map((l) => [l.id, String(remaining(l))])))}>
-          {allOn ? "Tout désélectionner" : "Tout reprendre"}
+          {allOn ? t("transactions.deselect_all") : t("transactions.take_all")}
         </Button>
       </div>
-      <Table aria-label="Lignes de la pièce de vente" className="w-full text-xs">
+      <Table aria-label={t("transactions.sales_doc_lines_aria")} className="w-full text-xs">
         <thead><tr className="text-muted-foreground border-b border-border">
-          <th className="w-8" /><th className="text-left py-1">Libellé</th><th className="text-right">P.U.</th><th className="text-right">Remise</th>
-          <th className="text-right">TVA</th><th className="text-right">Devisé</th><th className="text-right">Déjà commandé</th><th className="text-right w-24">À commander</th>
+          <th className="w-8" /><th className="text-left py-1">{t("transactions.col_label")}</th><th className="text-right">{t("transactions.col_unit_price")}</th><th className="text-right">{t("transactions.col_discount")}</th>
+          <th className="text-right">{t("transactions.col_vat")}</th><th className="text-right">{t("transactions.col_quoted")}</th><th className="text-right">{t("transactions.col_already_ordered")}</th><th className="text-right w-24">{t("transactions.col_to_order")}</th>
         </tr></thead>
         <tbody>
           {lines.map((l, i) => {
@@ -197,7 +225,7 @@ function QuoteLinesPicker({ quoteId, qtys, onChange }: {
             const on = Number(qtys[l.id] ?? 0) > 0;
             return (
               <tr key={l.id} className="border-b border-border/50">
-                <td><input type="checkbox" aria-label={`Choisir la ligne ${i + 1}`} disabled={rest <= 0} checked={on}
+                <td><input type="checkbox" aria-label={t("transactions.choose_line", { n: i + 1 })} disabled={rest <= 0} checked={on}
                   onChange={(e) => onChange({ ...qtys, [l.id]: e.target.checked ? String(rest) : "" })} /></td>
                 <td className="py-1">{l.description}</td>
                 <td className="text-right tabular-nums">{fmt(Number(l.unit_price))}</td>
@@ -206,7 +234,7 @@ function QuoteLinesPicker({ quoteId, qtys, onChange }: {
                 <td className="text-right tabular-nums">{fmt(Number(l.quantity))}</td>
                 <td className="text-right tabular-nums">{fmt(Number(l.quantity_ordered ?? 0))}</td>
                 <td className="text-right">
-                  <Input aria-label={`Quantité à commander ligne ${i + 1}`} inputMode="decimal" className="h-7 text-xs text-right"
+                  <Input aria-label={t("transactions.qty_to_order_line", { n: i + 1 })} inputMode="decimal" className="h-7 text-xs text-right"
                     disabled={rest <= 0} value={qtys[l.id] ?? ""} placeholder={rest > 0 ? String(rest) : "0"}
                     onChange={(e) => onChange({ ...qtys, [l.id]: e.target.value })} />
                 </td>
@@ -226,6 +254,7 @@ function SalesDocDialog({ view, onClose, returnFocusRef, guide }: { view: SalesV
   const qt = useQuoteLines(view?.kind === "qt" ? view.doc.id : undefined);
   const so = useSoLines(view?.kind === "so" ? view.doc.id : undefined);
   const dn = useDnLines(view?.kind === "dn" ? view.doc.id : undefined);
+  const { t } = useTranslation("sales");
   const base = useBaseCurrency();
   const { data: salesSettings } = useSalesSettings();
   if (!view) return null;
@@ -241,18 +270,18 @@ function SalesDocDialog({ view, onClose, returnFocusRef, guide }: { view: SalesV
         <DialogHeader><DialogTitle className="text-sm">{title}</DialogTitle></DialogHeader>
         {guide}
         {kind === "so" && doc.credit_override_reason && (
-          <p className="rounded-md border border-warning/40 bg-warning/5 p-2 text-xs">Dépassement de crédit accordé : {doc.credit_override_reason}</p>
+          <p className="rounded-md border border-warning/40 bg-warning/5 p-2 text-xs">{t("transactions.credit_override_granted", { reason: doc.credit_override_reason })}</p>
         )}
         <DocumentDetail header={model.header} columns={model.columns} rows={model.rows} footer={model.footer} title={title} fileName={documentFileName(title)}
           attachments={{ docType: kind === "qt" ? "quotation" : kind === "so" ? "sales_order" : "delivery_note", docId: doc.id }}
-          emptyLines="Chargement des lignes…"
+          emptyLines={t("transactions.loading_lines")}
           print={kind === "dn" ? { amountInWords: false, draft: model.draft, notes: joinMentions(st.print_delivery_terms),
-              signatures: signatures ? ["Livré par", "Reçu par le client (nom, date, cachet)"] : undefined }
+              signatures: signatures ? [t("transactions.sig_delivered_by"), t("transactions.sig_received_by_customer")] : undefined }
             : kind === "qt" ? { currency: model.currency, draft: model.draft, taxSummary: model.taxSummary,
-              notes: joinMentions(doc.valid_until ? `Offre valable jusqu'au ${new Date(doc.valid_until).toLocaleDateString("fr-FR")}.` : null, st.print_quote_terms),
-              signatures: signatures ? ["Bon pour accord du client"] : undefined }
+              notes: joinMentions(doc.valid_until ? t("transactions.quote_valid_until_note", { date: formatDate(doc.valid_until) }) : null, st.print_quote_terms),
+              signatures: signatures ? [t("transactions.sig_customer_agreement")] : undefined }
             : { currency: model.currency, draft: model.draft, taxSummary: model.taxSummary, notes: joinMentions(st.print_order_terms),
-              signatures: signatures ? ["Le client", "La société"] : undefined }} />
+              signatures: signatures ? [t("transactions.sig_the_customer"), t("transactions.sig_the_company")] : undefined }} />
       </DialogContent>
     </Dialog>
   );
@@ -262,6 +291,7 @@ function SalesDocDialog({ view, onClose, returnFocusRef, guide }: { view: SalesV
 function ReturnDialog({ dn, onClose }: { dn: any | null; onClose: () => void }) {
   const { data: lines = [] } = useDnLines(dn?.id);
   const create = useCreateCustomerReturn();
+  const { t } = useTranslation("sales");
   const { data: access } = useMyAccess();
   const canCredit = (access?.permissions ?? []).includes("ar.credit_note");
   const [reason, setReason] = useState("");
@@ -276,26 +306,24 @@ function ReturnDialog({ dn, onClose }: { dn: any | null; onClose: () => void }) 
     <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
       <DialogContent className="max-w-3xl">
         <DialogHeader>
-          <DialogTitle className="text-sm">Retour client sur la livraison {dn.dn_number}</DialogTitle>
+          <DialogTitle className="text-sm">{t("transactions.return_dialog_title", { number: dn.dn_number })}</DialogTitle>
         </DialogHeader>
         <p className="text-xs text-muted-foreground">
-          Les articles stockés reviennent en stock au coût de leur sortie. {invoiced
-            ? "La livraison est facturée : un avoir lié peut être émis sur les lignes retournées."
-            : "La livraison n'est pas encore facturée : la facture ne reprendra que le livré non retourné."}
+          {t("transactions.return_stock_note")}{" "}{invoiced ? t("transactions.return_invoiced_note") : t("transactions.return_not_invoiced_note")}
         </p>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div className="space-y-1.5 sm:col-span-2">
-            <Label className="text-xs" htmlFor="return-reason">Motif (obligatoire)</Label>
-            <Input id="return-reason" className="h-8 text-xs" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Casse, erreur de livraison, non conforme…" />
+            <Label className="text-xs" htmlFor="return-reason">{t("transactions.reason_required")}</Label>
+            <Input id="return-reason" className="h-8 text-xs" value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t("transactions.return_reason_placeholder")} />
           </div>
           <div className="space-y-1.5">
-            <Label className="text-xs" htmlFor="return-date">Date du retour</Label>
+            <Label className="text-xs" htmlFor="return-date">{t("transactions.return_date")}</Label>
             <Input id="return-date" type="date" className="h-8 text-xs" value={date} onChange={(e) => setDate(e.target.value)} />
           </div>
         </div>
-        <Table aria-label="Lignes du retour client" className="w-full text-xs">
+        <Table aria-label={t("transactions.return_lines_aria")} className="w-full text-xs">
           <thead><tr className="text-muted-foreground border-b border-border">
-            <th className="text-left py-1">Libellé</th><th className="text-right">Livré</th><th className="text-right">Déjà retourné</th><th className="text-right w-28">À retourner</th>
+            <th className="text-left py-1">{t("transactions.col_label")}</th><th className="text-right">{t("transactions.col_delivered")}</th><th className="text-right">{t("transactions.col_already_returned")}</th><th className="text-right w-28">{t("transactions.col_to_return")}</th>
           </tr></thead>
           <tbody>
             {lines.map((l, i) => (
@@ -304,7 +332,7 @@ function ReturnDialog({ dn, onClose }: { dn: any | null; onClose: () => void }) 
                 <td className="text-right tabular-nums">{fmt(Number(l.quantity))}</td>
                 <td className="text-right tabular-nums">{fmt(Number(l.quantity_returned ?? 0))}</td>
                 <td className="text-right">
-                  <Input aria-label={`Quantité retournée ligne ${i + 1}`} inputMode="decimal" className="h-7 text-xs text-right" placeholder="0"
+                  <Input aria-label={t("transactions.qty_returned_line", { n: i + 1 })} inputMode="decimal" className="h-7 text-xs text-right" placeholder="0"
                     disabled={rest(l) <= 0} value={qtys[l.id] ?? ""} onChange={(e) => setQtys({ ...qtys, [l.id]: e.target.value })} />
                 </td>
               </tr>
@@ -314,15 +342,15 @@ function ReturnDialog({ dn, onClose }: { dn: any | null; onClose: () => void }) 
         {invoiced && (
           <label className="min-h-11 flex items-center gap-2 text-xs">
             <input type="checkbox" checked={withCredit && canCredit} disabled={!canCredit} onChange={(e) => setWithCredit(e.target.checked)} />
-            Émettre l'avoir lié maintenant {canCredit ? "" : "(droit « avoir client » requis : le comptable l'émettra depuis l'onglet Retours)"}
+            {t("transactions.issue_linked_credit_now")}{" "}{canCredit ? "" : t("transactions.credit_right_required")}
           </label>
         )}
         <DialogFooter>
-          <Button variant="outline" size="sm" className="text-xs" onClick={onClose}>Annuler</Button>
+          <Button variant="outline" size="sm" className="text-xs" onClick={onClose}>{t("transactions.cancel")}</Button>
           <Button size="sm" className="text-xs" disabled={!reason.trim() || chosen.length === 0 || create.isPending}
             onClick={() => create.mutate({ dnId: dn.id, reason: reason.trim(), date, lines: chosen, withCreditNote: invoiced && withCredit && canCredit },
               { onSuccess: () => { setReason(""); setQtys({}); onClose(); } })}>
-            {create.isPending ? <Loader2 className="w-3 h-3 animate-spin" /> : "Enregistrer le retour"}
+            {create.isPending ? <Loader2 className="w-3 h-3 animate-spin" /> : t("transactions.save_return")}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -333,6 +361,8 @@ function ReturnDialog({ dn, onClose }: { dn: any | null; onClose: () => void }) 
 function ReturnsTab() {
   const { data: returns = [], isLoading } = useCustomerReturns();
   const credit = useCreditCustomerReturn();
+  const { t } = useTranslation("sales");
+  const base = useBaseCurrency();
   const { data: access } = useMyAccess();
   const canCredit = (access?.permissions ?? []).includes("ar.credit_note");
   const [view, setView] = useState<CustomerReturn | null>(null);
@@ -345,17 +375,17 @@ function ReturnsTab() {
         {isLoading ? (
           <div className="p-6 text-center"><Loader2 className="w-4 h-4 animate-spin inline" /></div>
         ) : returns.length === 0 ? (
-          <p className="p-6 text-center text-xs text-muted-foreground">Aucun retour client. Un retour s'enregistre depuis une livraison validée (bouton « Retour »).</p>
+          <p className="p-6 text-center text-xs text-muted-foreground">{t("transactions.no_returns")}</p>
         ) : (
-          <Table aria-label="Retours clients">
+          <Table aria-label={t("transactions.returns_aria")}>
             <TableHeader>
               <TableRow className="bg-muted/30">
-                <TableHead className="text-[11px] font-medium text-muted-foreground">N° retour</TableHead>
-                <TableHead className="text-[11px] font-medium text-muted-foreground">Date</TableHead>
-                <TableHead className="text-[11px] font-medium text-muted-foreground">Client</TableHead>
-                <TableHead className="text-[11px] font-medium text-muted-foreground">Livraison</TableHead>
-                <TableHead className="text-[11px] font-medium text-muted-foreground">Motif</TableHead>
-                <TableHead className="text-[11px] font-medium text-muted-foreground">Avoir</TableHead>
+                <TableHead className="text-[11px] font-medium text-muted-foreground">{t("transactions.col_return_no")}</TableHead>
+                <TableHead className="text-[11px] font-medium text-muted-foreground">{t("transactions.date")}</TableHead>
+                <TableHead className="text-[11px] font-medium text-muted-foreground">{t("transactions.customer")}</TableHead>
+                <TableHead className="text-[11px] font-medium text-muted-foreground">{t("transactions.delivery")}</TableHead>
+                <TableHead className="text-[11px] font-medium text-muted-foreground">{t("transactions.reason")}</TableHead>
+                <TableHead className="text-[11px] font-medium text-muted-foreground">{t("transactions.credit_note")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -368,10 +398,10 @@ function ReturnsTab() {
                   <TableCell className="truncate max-w-[16rem]">{r.reason}</TableCell>
                   <TableCell onClick={(e) => e.stopPropagation()}>
                     {r.credit_note ? <span className="font-mono">{r.credit_note.credit_note_number}</span>
-                      : r.deducted_from_invoice ? <span className="text-muted-foreground">déduit de la facture</span>
+                      : r.deducted_from_invoice ? <span className="text-muted-foreground">{t("transactions.deducted_from_invoice")}</span>
                       : r.delivery?.ar_invoice_id && canCredit ? (
-                        <Button size="sm" variant="ghost" className="h-6 text-[10px]" disabled={credit.isPending} onClick={() => credit.mutate(r.id)}>Émettre l'avoir</Button>
-                      ) : <span className="text-muted-foreground">{r.delivery?.ar_invoice_id ? "à établir" : "non facturée"}</span>}
+                        <Button size="sm" variant="ghost" className="h-6 text-[10px]" disabled={credit.isPending} onClick={() => credit.mutate(r.id)}>{t("transactions.issue_credit_note")}</Button>
+                      ) : <span className="text-muted-foreground">{r.delivery?.ar_invoice_id ? t("transactions.credit_to_issue") : t("transactions.not_invoiced")}</span>}
                   </TableCell>
                 </TableRow>
               ))}
@@ -382,19 +412,19 @@ function ReturnsTab() {
       {view && (
         <Dialog open onOpenChange={(o) => { if (!o) setView(null); }}>
           <DialogContent className="max-w-3xl" returnFocusRef={returnDetailTrigger}>
-            <DialogHeader><DialogTitle className="text-sm">Retour {view.return_number}</DialogTitle></DialogHeader>
-            <DocumentDetail title={`Retour client ${view.return_number}`} fileName={documentFileName(`retour-${view.return_number}`)}
+            <DialogHeader><DialogTitle className="text-sm">{t("transactions.return_title", { number: view.return_number })}</DialogTitle></DialogHeader>
+            <DocumentDetail title={t("transactions.customer_return_title", { number: view.return_number })} fileName={documentFileName(`retour-${view.return_number}`)}
               attachments={{ docType: "customer_return", docId: view.id }}
-              header={[["Client", view.customer?.name], ["Date du retour", view.return_date], ["Livraison d'origine", view.delivery?.dn_number],
-                ["Avoir", view.credit_note?.credit_note_number ?? "—"], ["Motif", view.reason]]}
-              columns={[{ label: "Désignation" }, { label: "Qté retournée", align: "right" }, { label: "P.U. HT (XOF)", align: "right" },
-                { label: "Valeur HT (XOF)", align: "right" }]}
+              header={[[t("transactions.customer"), view.customer?.name], [t("transactions.return_date"), view.return_date], [t("transactions.original_delivery"), view.delivery?.dn_number],
+                [t("transactions.credit_note"), view.credit_note?.credit_note_number ?? "—"], [t("transactions.reason"), view.reason]]}
+              columns={[{ label: t("transactions.col_designation") }, { label: t("transactions.col_qty_returned"), align: "right" }, { label: t("transactions.col_unit_price_ht", { currency: base }), align: "right" },
+                { label: t("transactions.col_value_ht", { currency: base }), align: "right" }]}
               rows={(view.lines ?? []).map((l) => [l.description, fmt(Number(l.quantity)), fmt(Number(l.unit_price)),
                 fmt(Number(l.quantity) * Number(l.unit_price))])}
               // Le coût de rentrée en stock est une donnée interne : il reste à l'écran des stocks, pas sur la pièce remise au client.
-              print={{ amountInWords: false, signatures: returnSignatures ? ["Rendu par le client (nom, date)", "Reçu par le magasin"] : undefined }}
-              footer={[["Quantité retournée", fmt((view.lines ?? []).reduce((s, l) => s + Number(l.quantity), 0))],
-                ["Valeur de vente HT", `${fmt((view.lines ?? []).reduce((s, l) => s + Number(l.quantity) * Number(l.unit_price), 0))} XOF`, true]]} />
+              print={{ amountInWords: false, signatures: returnSignatures ? [t("transactions.sig_returned_by_customer"), t("transactions.sig_received_by_warehouse")] : undefined }}
+              footer={[[t("transactions.qty_returned_total"), fmt((view.lines ?? []).reduce((s, l) => s + Number(l.quantity), 0))],
+                [t("transactions.sales_value_ht"), `${fmt((view.lines ?? []).reduce((s, l) => s + Number(l.quantity) * Number(l.unit_price), 0))} ${base}`, true]]} />
           </DialogContent>
         </Dialog>
       )}
@@ -404,12 +434,13 @@ function ReturnsTab() {
 
 /* ──────── ACTIONS GROUPÉES ──────── */
 function BulkBar({ count, onClear, children }: { count: number; onClear: () => void; children: React.ReactNode }) {
+  const { t } = useTranslation("sales");
   if (count === 0) return null;
   return (
     <div className="flex flex-wrap items-center gap-2 px-3 py-2 border-b border-border bg-muted/30 text-xs" data-testid="sales-bulk-bar">
-      <span className="font-medium">{count} pièce(s) sélectionnée(s)</span>
+      <span className="font-medium">{t("transactions.selected_docs", { count })}</span>
       {children}
-      <Button size="sm" variant="ghost" className="h-7 text-xs ml-auto" onClick={onClear}>Effacer la sélection</Button>
+      <Button size="sm" variant="ghost" className="h-7 text-xs ml-auto" onClick={onClear}>{t("transactions.clear_selection")}</Button>
     </div>
   );
 }
@@ -432,6 +463,7 @@ function EditSalesDocDialog({ target, onClose }: { target: EditTarget; onClose: 
   const soLines = useSoLines(target?.kind === "so" ? target.doc.id : undefined);
   const updQ = useUpdateQuotation();
   const updO = useUpdateSalesOrder();
+  const { t } = useTranslation("sales");
   const [form, setForm] = useState({ customer_id: "", date: "", valid_until: "" });
   const [lines, setLines] = useState<DraftLine[] | null>(null);
   const source = (target?.kind === "qt" ? qtLines.data : soLines.data) as SalesLine[] | undefined;
@@ -461,9 +493,9 @@ function EditSalesDocDialog({ target, onClose }: { target: EditTarget; onClose: 
   const current = lines ?? [];
   const allValid = invoiceTotals(current, taxCodes, priceContext).allValid && documentPricesReady(current, priceContext);
   const pending = updQ.isPending || updO.isPending;
-  const title = target.kind === "qt" ? `Modifier le devis ${target.doc.quote_number}` : `Modifier la commande ${target.doc.so_number}`;
+  const title = target.kind === "qt" ? t("transactions.edit_quote_title", { number: target.doc.quote_number }) : t("transactions.edit_order_title", { number: target.doc.so_number });
   const save = async () => {
-    if (!allValid) { toast.error("Complétez chaque ligne (désignation, quantité, prix, remise 0–100 %)"); return; }
+    if (!allValid) { toast.error(t("transactions.lines_incomplete")); return; }
     if (target.kind === "qt") {
       await updQ.mutateAsync({ id: target.doc.id, customer_id: form.customer_id, quote_date: form.date,
         valid_until: form.valid_until, lines: toSalesLines(current) });
@@ -480,7 +512,7 @@ function EditSalesDocDialog({ target, onClose }: { target: EditTarget; onClose: 
         <div className="space-y-3">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="space-y-1.5">
-              <Label className="text-xs" htmlFor="edit-customer">Client</Label>
+              <Label className="text-xs" htmlFor="edit-customer">{t("transactions.customer")}</Label>
               <select id="edit-customer" className="min-w-0 max-w-full w-full h-8 px-2 rounded-md border border-input bg-background text-xs"
                 value={form.customer_id} disabled={target.kind === "so"}
                 onChange={(e) => setForm((f) => ({ ...f, customer_id: e.target.value }))}>
@@ -488,18 +520,18 @@ function EditSalesDocDialog({ target, onClose }: { target: EditTarget; onClose: 
               </select>
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs" htmlFor="edit-date">Date</Label>
+              <Label className="text-xs" htmlFor="edit-date">{t("transactions.date")}</Label>
               <Input id="edit-date" type="date" className="h-8 text-xs" value={form.date} onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))} />
             </div>
             {target.kind === "qt" && (
               <div className="space-y-1.5">
-                <Label className="text-xs" htmlFor="edit-validity">Validité</Label>
+                <Label className="text-xs" htmlFor="edit-validity">{t("transactions.validity")}</Label>
                 <Input id="edit-validity" type="date" className="h-8 text-xs" value={form.valid_until} onChange={(e) => setForm((f) => ({ ...f, valid_until: e.target.value }))} />
               </div>
             )}
           </div>
           {lines === null ? (
-            <p className="text-xs text-muted-foreground">Chargement des lignes…</p>
+            <p className="text-xs text-muted-foreground">{t("transactions.loading_lines")}</p>
           ) : (
             <>
               <CommercialLinesEditor priceContext={priceContext} lines={current} onChange={setLines} taxCodes={taxCodes} testId="sales-lines" linePrefix="sales-line" />
@@ -508,9 +540,9 @@ function EditSalesDocDialog({ target, onClose }: { target: EditTarget; onClose: 
           )}
         </div>
         <DialogFooter>
-          <Button variant="outline" size="sm" className="text-xs" onClick={() => { setLines(null); onClose(); }}>Annuler</Button>
+          <Button variant="outline" size="sm" className="text-xs" onClick={() => { setLines(null); onClose(); }}>{t("transactions.cancel")}</Button>
           <Button size="sm" className="text-xs" disabled={pending || lines === null} onClick={save}>
-            {pending ? <Loader2 className="w-3 h-3 animate-spin" /> : "Enregistrer"}
+            {pending ? <Loader2 className="w-3 h-3 animate-spin" /> : t("transactions.save")}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -521,6 +553,8 @@ function EditSalesDocDialog({ target, onClose }: { target: EditTarget; onClose: 
 export function CreateQuotationDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { data: customers = [] } = useCustomers();
   const create = useCreateQuotation();
+  const { t } = useTranslation("sales");
+  const base = useBaseCurrency();
   const [form, setForm] = useState({
     customer_id: "",
     quote_date: new Date().toISOString().split("T")[0],
@@ -534,7 +568,7 @@ export function CreateQuotationDialog({ open, onClose }: { open: boolean; onClos
 
   const handleCreate = async () => {
     if (!form.customer_id || !allValid) {
-      toast.error("Choisissez le client et complétez chaque ligne (désignation, quantité, prix, remise 0–100 %)");
+      toast.error(t("transactions.customer_and_lines_incomplete"));
       return;
     }
     await create.mutateAsync({
@@ -550,20 +584,20 @@ export function CreateQuotationDialog({ open, onClose }: { open: boolean; onClos
     <Dialog open={open} onOpenChange={onClose}>
       <DialogContent className="max-w-3xl">
         <DialogHeader>
-          <DialogTitle className="text-sm">Nouveau devis</DialogTitle>
+          <DialogTitle className="text-sm">{t("transactions.new_quote")}</DialogTitle>
         </DialogHeader>
         <div className="space-y-3">
           {(() => { const c = (customers as any[]).find((x) => x.id === form.customer_id); return c?.currency
-            ? <p className="text-[11px] text-muted-foreground" data-testid="sales-doc-currency">Prix en {c.currency} (devise du client), convertis en XOF au cours du jour.</p> : null; })()}
+            ? <p className="text-[11px] text-muted-foreground" data-testid="sales-doc-currency">{t("transactions.prices_in_customer_currency", { currency: c.currency, base })}</p> : null; })()}
           <CustomerExposureBanner customerId={form.customer_id} />
           <div className="space-y-1.5">
-            <Label className="text-xs">Client *</Label>
-            <select aria-label="Client *"
+            <Label className="text-xs">{t("transactions.customer_required")}</Label>
+            <select aria-label={t("transactions.customer_required")}
               className="min-w-0 max-w-full w-full h-9 px-3 rounded-md border border-input bg-background text-sm"
               value={form.customer_id}
               onChange={(e) => setForm((f) => ({ ...f, customer_id: e.target.value }))}
             >
-              <option value="">— Sélectionner —</option>
+              <option value="">{t("transactions.select_placeholder")}</option>
               {customers.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
@@ -573,16 +607,16 @@ export function CreateQuotationDialog({ open, onClose }: { open: boolean; onClos
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label className="text-xs">N° Devis</Label>
-              <Input aria-label="N° Devis"
+              <Label className="text-xs">{t("transactions.quote_no_field")}</Label>
+              <Input aria-label={t("transactions.quote_no_field")}
                 className="h-8 text-xs"
                 readOnly
-                placeholder="Attribué à la création"
+                placeholder={t("transactions.assigned_on_creation")}
               />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs">Date</Label>
-              <Input aria-label="Date"
+              <Label className="text-xs">{t("transactions.date")}</Label>
+              <Input aria-label={t("transactions.date")}
                 type="date"
                 className="h-8 text-xs"
                 value={form.quote_date}
@@ -592,8 +626,8 @@ export function CreateQuotationDialog({ open, onClose }: { open: boolean; onClos
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label className="text-xs">Validité</Label>
-              <Input aria-label="Validité"
+              <Label className="text-xs">{t("transactions.validity")}</Label>
+              <Input aria-label={t("transactions.validity")}
                 type="date"
                 className="h-8 text-xs"
                 value={form.valid_until}
@@ -606,10 +640,10 @@ export function CreateQuotationDialog({ open, onClose }: { open: boolean; onClos
         </div>
         <DialogFooter>
           <Button variant="outline" size="sm" className="text-xs" onClick={onClose}>
-            Annuler
+            {t("transactions.cancel")}
           </Button>
           <Button size="sm" className="text-xs" onClick={handleCreate} disabled={create.isPending}>
-            {create.isPending ? <Loader2 className="w-3 h-3 animate-spin" /> : "Créer"}
+            {create.isPending ? <Loader2 className="w-3 h-3 animate-spin" /> : t("transactions.create")}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -620,6 +654,8 @@ export function CreateQuotationDialog({ open, onClose }: { open: boolean; onClos
 function CreateOrderDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { data: customers = [] } = useCustomers();
   const create = useCreateSalesOrder();
+  const { t } = useTranslation("sales");
+  const base = useBaseCurrency();
   const fromQuote = useCreateOrderFromQuote();
   const { data: quotations = [] } = useQuotations();
   const [quoteId, setQuoteId] = useState("");
@@ -638,13 +674,13 @@ function CreateOrderDialog({ open, onClose }: { open: boolean; onClose: () => vo
     if (quoteId) {
       const chosen = Object.entries(qtys).map(([id, q]) => ({ quote_line_id: id, quantity: Number(String(q).replace(",", ".")) }))
         .filter((l) => l.quantity > 0);
-      if (chosen.length === 0) { toast.error("Choisissez au moins une ligne du devis"); return; }
+      if (chosen.length === 0) { toast.error(t("transactions.choose_quote_line")); return; }
       await fromQuote.mutateAsync({ quoteId, orderDate: form.order_date, lines: chosen });
       onClose();
       return;
     }
     if (!form.customer_id || !allValid) {
-      toast.error("Choisissez le client et complétez chaque ligne (désignation, quantité, prix, remise 0–100 %)");
+      toast.error(t("transactions.customer_and_lines_incomplete"));
       return;
     }
     await create.mutateAsync({
@@ -659,17 +695,17 @@ function CreateOrderDialog({ open, onClose }: { open: boolean; onClose: () => vo
     <Dialog open={open} onOpenChange={onClose}>
       <DialogContent className="max-w-3xl">
         <DialogHeader>
-          <DialogTitle className="text-sm">Nouvelle commande</DialogTitle>
+          <DialogTitle className="text-sm">{t("transactions.new_order")}</DialogTitle>
         </DialogHeader>
         <div className="space-y-3">
           <div className="space-y-1.5">
-            <Label className="text-xs">Client *</Label>
-            <select aria-label="Client *"
+            <Label className="text-xs">{t("transactions.customer_required")}</Label>
+            <select aria-label={t("transactions.customer_required")}
               className="min-w-0 max-w-full w-full h-9 px-3 rounded-md border border-input bg-background text-sm"
               value={form.customer_id}
               onChange={(e) => { setForm((f) => ({ ...f, customer_id: e.target.value })); setQuoteId(""); setQtys({}); }}
             >
-              <option value="">— Sélectionner —</option>
+              <option value="">{t("transactions.select_placeholder")}</option>
               {customers.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
@@ -678,38 +714,39 @@ function CreateOrderDialog({ open, onClose }: { open: boolean; onClose: () => vo
             </select>
           </div>
           {(() => { const c = (customers as any[]).find((x) => x.id === form.customer_id); return c?.currency
-            ? <p className="text-[11px] text-muted-foreground" data-testid="sales-doc-currency">Prix en {c.currency} (devise du client), convertis en XOF au cours du jour.</p> : null; })()}
+            ? <p className="text-[11px] text-muted-foreground" data-testid="sales-doc-currency">{t("transactions.prices_in_customer_currency", { currency: c.currency, base })}</p> : null; })()}
           <CustomerExposureBanner customerId={form.customer_id} />
           {form.customer_id && (
             <div className="space-y-1.5">
-              <Label className="text-xs" htmlFor="order-source-quote">Devis ouvert du client</Label>
+              <Label className="text-xs" htmlFor="order-source-quote">{t("transactions.customer_open_quote")}</Label>
               <select id="order-source-quote" className="min-w-0 max-w-full w-full h-9 px-3 rounded-md border border-input bg-background text-sm"
                 value={quoteId} onChange={(e) => { setQuoteId(e.target.value); setQtys({}); }}>
-                <option value="">— Aucun : saisie libre des lignes —</option>
+                <option value="">{t("transactions.no_quote_free_lines")}</option>
                 {quotations
                   .filter((q) => q.customer_id === form.customer_id && OPEN_QUOTE.has(q.status)
                     && (!q.valid_until || q.valid_until >= new Date().toISOString().split("T")[0]))
                   .map((q) => (
                     <option key={q.id} value={q.id}>
-                      {q.quote_number} · {q.quote_date} · {fmt(Number(q.total_ttc ?? q.total))} XOF TTC{q.status === "partially_converted" ? " · partiellement commandé" : ""}
+                      {t(q.status === "partially_converted" ? "transactions.quote_option_partial" : "transactions.quote_option",
+                        { number: q.quote_number, date: q.quote_date, amount: fmt(Number(q.total_ttc ?? q.total)), currency: base })}
                     </option>
                   ))}
               </select>
-              <p className="text-[11px] text-muted-foreground">Seuls les devis non expirés de ce client, avec un reste à commander, sont proposés.</p>
+              <p className="text-[11px] text-muted-foreground">{t("transactions.open_quotes_hint")}</p>
             </div>
           )}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label className="text-xs">N° Commande</Label>
-              <Input aria-label="N° Commande"
+              <Label className="text-xs">{t("transactions.order_no_field")}</Label>
+              <Input aria-label={t("transactions.order_no_field")}
                 className="h-8 text-xs"
                 readOnly
-                placeholder="Attribué à la création"
+                placeholder={t("transactions.assigned_on_creation")}
               />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs">Date</Label>
-              <Input aria-label="Date"
+              <Label className="text-xs">{t("transactions.date")}</Label>
+              <Input aria-label={t("transactions.date")}
                 type="date"
                 className="h-8 text-xs"
                 value={form.order_date}
@@ -728,10 +765,10 @@ function CreateOrderDialog({ open, onClose }: { open: boolean; onClose: () => vo
         </div>
         <DialogFooter>
           <Button variant="outline" size="sm" className="text-xs" onClick={onClose}>
-            Annuler
+            {t("transactions.cancel")}
           </Button>
           <Button size="sm" className="text-xs" onClick={handleCreate} disabled={create.isPending || fromQuote.isPending}>
-            {create.isPending || fromQuote.isPending ? <Loader2 className="w-3 h-3 animate-spin" /> : "Créer"}
+            {create.isPending || fromQuote.isPending ? <Loader2 className="w-3 h-3 animate-spin" /> : t("transactions.create")}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -743,6 +780,9 @@ export { SalesDeliveryDialog as DeliverDialog } from "@/components/SalesDelivery
 
 export default function SalesTransactions() {
   const navigate = useNavigate();
+  const { t } = useTranslation("sales");
+  const base = useBaseCurrency();
+  const mobileColumns = buildMobileColumns(base);
   const { data: quotations = [], isLoading: loadingQt } = useQuotations();
   const { data: orders = [], isLoading: loadingSo } = useSalesOrders();
   const { data: deliveries = [], isLoading: loadingDn } = useDeliveryNotes();
@@ -847,10 +887,10 @@ export default function SalesTransactions() {
     filterConfigs: [
       {
         key: "status",
-        label: "Statut",
+        label: t("transactions.status"),
         options: ["draft", "sent", "accepted", "expired", "converted"],
       },
-      { key: "customer", label: "Client", options: customerOptions },
+      { key: "customer", label: t("transactions.customer"), options: customerOptions },
     ],
   });
   const soTable = useTableFeatures({
@@ -860,10 +900,10 @@ export default function SalesTransactions() {
     filterConfigs: [
       {
         key: "status",
-        label: "Statut",
+        label: t("transactions.status"),
         options: ["draft", "confirmed", "partially_delivered", "delivered", "cancelled"],
       },
-      { key: "customer", label: "Client", options: customerOptions },
+      { key: "customer", label: t("transactions.customer"), options: customerOptions },
     ],
   });
   const dnTable = useTableFeatures({
@@ -871,8 +911,8 @@ export default function SalesTransactions() {
     pageSize: 10,
     searchableKeys: ["id", "customer", "soRef"],
     filterConfigs: [
-      { key: "status", label: "Statut", options: ["draft", "completed", "cancelled"] },
-      { key: "customer", label: "Client", options: customerOptions },
+      { key: "status", label: t("transactions.status"), options: ["draft", "completed", "cancelled"] },
+      { key: "customer", label: t("transactions.customer"), options: customerOptions },
     ],
   });
 
@@ -883,54 +923,54 @@ export default function SalesTransactions() {
   const currentSalesView = salesView && { ...salesView, doc: (salesView.kind === "qt" ? quotations : salesView.kind === "so" ? orders : deliveries).find(doc => doc.id === salesView.doc.id) ?? salesView.doc };
   const renderSalesGuide = (view: NonNullable<SalesView>) => {
     const { kind, doc } = view;
-    let next = "Cette pièce reste consultable avec ses documents associés.";
+    let next = t("transactions.guide_default");
     let action: React.ReactNode;
     let related: React.ReactNode;
     if (kind === "qt") {
       const linked = orders.filter(order => order.quotation_id === doc.id);
-      related = linked.length ? linked.map(order => <Button key={order.id} variant="link" className="p-0 text-xs" onClick={() => openSalesView({ kind: "so", doc: order })}>Ouvrir la commande {order.so_number}</Button>) : undefined;
+      related = linked.length ? linked.map(order => <Button key={order.id} variant="link" className="p-0 text-xs" onClick={() => openSalesView({ kind: "so", doc: order })}>{t("transactions.open_order", { number: order.so_number })}</Button>) : undefined;
       if (OPEN_QUOTE.has(doc.status)) {
-        next = canConfirm ? "Créez une commande brouillon avec les quantités restant à commander ; elle devra ensuite être confirmée." : "Un utilisateur habilité peut créer la commande client.";
-        if (canConfirm) action = <Button size="sm" onClick={() => setConfirmConvertId(doc.id)}>Créer la commande client</Button>;
-      } else if (doc.status === "expired") next = "Ce devis est expiré ; établissez un nouveau devis pour poursuivre.";
-      else if (doc.status === "converted") next = "Consultez la commande créée et son état de confirmation.";
+        next = canConfirm ? t("transactions.guide_quote_create_order") : t("transactions.guide_quote_authorised");
+        if (canConfirm) action = <Button size="sm" onClick={() => setConfirmConvertId(doc.id)}>{t("transactions.create_sales_order")}</Button>;
+      } else if (doc.status === "expired") next = t("transactions.guide_quote_expired");
+      else if (doc.status === "converted") next = t("transactions.guide_quote_converted");
     } else if (kind === "so") {
       const quote = quotations.find(quote => quote.id === doc.quotation_id);
       const linked = deliveries.filter(delivery => delivery.so_id === doc.id);
-      related = quote || linked.length ? <>{quote && <Button variant="link" className="p-0 text-xs" onClick={() => openSalesView({ kind: "qt", doc: quote })}>Ouvrir le devis {quote.quote_number}</Button>}{linked.map(delivery => <Button key={delivery.id} variant="link" className="p-0 text-xs" onClick={() => openSalesView({ kind: "dn", doc: delivery })}>Ouvrir la livraison {delivery.dn_number}</Button>)}</> : undefined;
+      related = quote || linked.length ? <>{quote && <Button variant="link" className="p-0 text-xs" onClick={() => openSalesView({ kind: "qt", doc: quote })}>{t("transactions.open_quote", { number: quote.quote_number })}</Button>}{linked.map(delivery => <Button key={delivery.id} variant="link" className="p-0 text-xs" onClick={() => openSalesView({ kind: "dn", doc: delivery })}>{t("transactions.open_delivery", { number: delivery.dn_number })}</Button>)}</> : undefined;
       if (doc.status === "draft") {
-        next = canConfirm ? "Confirmez la commande pour permettre sa livraison ; la limite de crédit sera contrôlée." : "Un utilisateur habilité doit confirmer la commande.";
-        if (canConfirm) action = <Button size="sm" onClick={() => setConfirmSoId(doc.id)}>Confirmer la commande</Button>;
+        next = canConfirm ? t("transactions.guide_order_confirm") : t("transactions.guide_order_authorised_confirm");
+        if (canConfirm) action = <Button size="sm" onClick={() => setConfirmSoId(doc.id)}>{t("transactions.confirm_order")}</Button>;
       } else if (["confirmed", "partially_delivered"].includes(doc.status)) {
-        next = canDeliver ? "Enregistrez les quantités réellement livrées au client." : "Un utilisateur habilité peut enregistrer la livraison.";
-        if (canDeliver) action = <Button size="sm" onClick={(event) => { deliveryTrigger.current = event.currentTarget; setDeliverSoId(doc.id); }}>Enregistrer une livraison</Button>;
-      } else if (doc.status === "delivered") next = "Consultez les livraisons et leurs factures associées.";
+        next = canDeliver ? t("transactions.guide_order_deliver") : t("transactions.guide_order_authorised_deliver");
+        if (canDeliver) action = <Button size="sm" onClick={(event) => { deliveryTrigger.current = event.currentTarget; setDeliverSoId(doc.id); }}>{t("transactions.record_delivery")}</Button>;
+      } else if (doc.status === "delivered") next = t("transactions.guide_order_delivered");
     } else {
       const order = orders.find(order => order.id === doc.so_id);
-      if (order) related = <Button variant="link" className="p-0 text-xs" onClick={() => openSalesView({ kind: "so", doc: order })}>Ouvrir la commande {order.so_number}</Button>;
+      if (order) related = <Button variant="link" className="p-0 text-xs" onClick={() => openSalesView({ kind: "so", doc: order })}>{t("transactions.open_order", { number: order.so_number })}</Button>;
       if (doc.ar_invoice_id) {
-        next = "Ouvrez la facture associée pour vérifier son état ; une facture préparée doit encore être émise.";
-        action = <Button asChild size="sm"><Link to={`/receivables/transactions?invoice=${encodeURIComponent(doc.ar_invoice_id)}`}>Ouvrir la facture</Link></Button>;
+        next = t("transactions.guide_delivery_invoiced");
+        action = <Button asChild size="sm"><Link to={`/receivables/transactions?invoice=${encodeURIComponent(doc.ar_invoice_id)}`}>{t("transactions.open_invoice")}</Link></Button>;
       } else if (doc.status === "completed") {
-        next = canInvoice ? "Préparez la facture brouillon ; les codes TVA seront vérifiés avant son émission." : "Un utilisateur habilité peut préparer la facture.";
-        if (canInvoice) action = <Button size="sm" onClick={() => setConfirmInvoiceDnId(doc.id)}>Préparer la facture</Button>;
+        next = canInvoice ? t("transactions.guide_delivery_prepare") : t("transactions.guide_delivery_authorised");
+        if (canInvoice) action = <Button size="sm" onClick={() => setConfirmInvoiceDnId(doc.id)}>{t("transactions.prepare_invoice")}</Button>;
       }
     }
-    if (doc.status === "cancelled") { next = "Aucune action de progression n'est attendue pour cette pièce annulée."; action = undefined; }
+    if (doc.status === "cancelled") { next = t("transactions.guide_cancelled"); action = undefined; }
     return <BusinessProcessGuide status={salesStatusLabel[doc.status] ?? doc.status} next={next} action={action} related={related} />;
   };
 
   const customerName = customerId
     ? customers.find((c) => c.id === customerId)?.name ?? "—"
-    : "Tous";
+    : t("transactions.all_short");
   const filterSummary = (statusFilter?: string) =>
-    `Période ${dateFrom} → ${dateTo} · Client : ${customerName}${
-      statusFilter ? ` · Statut : ${statusFilter}` : ""
-    }`;
+    statusFilter
+      ? t("transactions.filter_summary_status", { from: dateFrom, to: dateTo, customer: customerName, status: statusFilter })
+      : t("transactions.filter_summary", { from: dateFrom, to: dateTo, customer: customerName });
 
   const handleExport = () => {
     if (!perms?.canExport) {
-      toast.error("Export refusé — rôle Manager ou Controller requis");
+      toast.error(t("transactions.export_denied"));
       return;
     }
     const rowsByTab = {
@@ -939,7 +979,7 @@ export default function SalesTransactions() {
       deliveries: dnTable.processedData,
     } as const;
     if (rowsByTab[activeTab].length === 0) {
-      toast.info("Aucune donnée à exporter (vérifiez les filtres)");
+      toast.info(t("transactions.nothing_to_export"));
       return;
     }
     if (activeTab === "quotations") {
@@ -947,12 +987,12 @@ export default function SalesTransactions() {
       exportToCSV(
         qtTable.processedData,
         [
-          { key: "id", header: "Devis" },
-          { key: "date", header: "Date" },
-          { key: "customer", header: "Client" },
-          { key: "total", header: "Total (XOF)" },
-          { key: "validUntil", header: "Valide jusqu'au" },
-          { key: "status", header: "Statut" },
+          { key: "id", header: t("transactions.quote") },
+          { key: "date", header: t("transactions.date") },
+          { key: "customer", header: t("transactions.customer") },
+          { key: "total", header: t("transactions.col_total_cur", { currency: base }) },
+          { key: "validUntil", header: t("transactions.col_valid_until") },
+          { key: "status", header: t("transactions.status") },
         ],
         `quotations-${dateFrom}-${dateTo}`
       );
@@ -960,12 +1000,12 @@ export default function SalesTransactions() {
       exportToCSV(
         soTable.processedData,
         [
-          { key: "id", header: "Commande" },
-          { key: "date", header: "Date" },
-          { key: "customer", header: "Client" },
-          { key: "qtRef", header: "Devis" },
-          { key: "total", header: "Total (XOF)" },
-          { key: "status", header: "Statut" },
+          { key: "id", header: t("transactions.order") },
+          { key: "date", header: t("transactions.date") },
+          { key: "customer", header: t("transactions.customer") },
+          { key: "qtRef", header: t("transactions.quote") },
+          { key: "total", header: t("transactions.col_total_cur", { currency: base }) },
+          { key: "status", header: t("transactions.status") },
         ],
         `sales-orders-${dateFrom}-${dateTo}`
       );
@@ -973,12 +1013,12 @@ export default function SalesTransactions() {
       exportToCSV(
         dnTable.processedData,
         [
-          { key: "id", header: "BL" },
-          { key: "date", header: "Date" },
-          { key: "customer", header: "Client" },
-          { key: "soRef", header: "Commande" },
-          { key: "status", header: "Statut" },
-          { key: "invoiced", header: "Facture préparée" },
+          { key: "id", header: t("transactions.col_dn_short") },
+          { key: "date", header: t("transactions.date") },
+          { key: "customer", header: t("transactions.customer") },
+          { key: "soRef", header: t("transactions.order") },
+          { key: "status", header: t("transactions.status") },
+          { key: "invoiced", header: t("transactions.invoice_prepared") },
         ],
         `deliveries-${dateFrom}-${dateTo}`
       );
@@ -987,7 +1027,7 @@ export default function SalesTransactions() {
 
   const handleExportPdf = () => {
     if (!perms?.canExport) {
-      toast.error("Export refusé — rôle Manager ou Controller requis");
+      toast.error(t("transactions.export_denied"));
       return;
     }
     const rowsByTab = {
@@ -997,30 +1037,30 @@ export default function SalesTransactions() {
     } as const;
     const columnsByTab = {
       quotations: [
-        { key: "id", header: "Devis" }, { key: "date", header: "Date" },
-        { key: "customer", header: "Client" }, { key: "total", header: "Total XOF" },
-        { key: "validUntil", header: "Valide jusqu'au" }, { key: "status", header: "Statut" },
+        { key: "id", header: t("transactions.quote") }, { key: "date", header: t("transactions.date") },
+        { key: "customer", header: t("transactions.customer") }, { key: "total", header: t("transactions.col_total_plain", { currency: base }) },
+        { key: "validUntil", header: t("transactions.col_valid_until") }, { key: "status", header: t("transactions.status") },
       ],
       orders: [
-        { key: "id", header: "Commande" }, { key: "date", header: "Date" },
-        { key: "customer", header: "Client" }, { key: "qtRef", header: "Devis" },
-        { key: "total", header: "Total XOF" }, { key: "status", header: "Statut" },
+        { key: "id", header: t("transactions.order") }, { key: "date", header: t("transactions.date") },
+        { key: "customer", header: t("transactions.customer") }, { key: "qtRef", header: t("transactions.quote") },
+        { key: "total", header: t("transactions.col_total_plain", { currency: base }) }, { key: "status", header: t("transactions.status") },
       ],
       deliveries: [
-        { key: "id", header: "Bon de livraison" }, { key: "date", header: "Date" },
-        { key: "customer", header: "Client" }, { key: "soRef", header: "Commande" },
-        { key: "status", header: "Statut" }, { key: "invoiced", header: "Facture préparée" },
+        { key: "id", header: t("transactions.delivery_note") }, { key: "date", header: t("transactions.date") },
+        { key: "customer", header: t("transactions.customer") }, { key: "soRef", header: t("transactions.order") },
+        { key: "status", header: t("transactions.status") }, { key: "invoiced", header: t("transactions.invoice_prepared") },
       ],
     };
     const rows = rowsByTab[activeTab];
     if (rows.length === 0) {
-      toast.info("Aucune donnée à exporter (vérifiez les filtres)");
+      toast.info(t("transactions.nothing_to_export"));
       return;
     }
     exportToPDF({
       filename: `${activeTab}-${dateFrom}-${dateTo}.pdf`,
-      title: activeTab === "quotations" ? "Devis clients" : activeTab === "orders" ? "Commandes de vente" : "Bons de livraison",
-      subtitle: `${rows.length} document(s) · ${filterSummary()}`,
+      title: activeTab === "quotations" ? t("transactions.pdf_title_quotes") : activeTab === "orders" ? t("transactions.orders_aria") : t("transactions.pdf_title_deliveries"),
+      subtitle: t("transactions.pdf_subtitle", { count: rows.length, summary: filterSummary() }),
       columns: columnsByTab[activeTab],
       rows: rows as unknown as Record<string, unknown>[],
     });
@@ -1030,11 +1070,11 @@ export default function SalesTransactions() {
   return (
     <PageShell>
       <Breadcrumb
-        items={[{ label: "Finance" }, { label: "Ventes", href: "/sales" }, { label: "Transactions" }]}
+        items={[{ label: t("transactions.bc_finance") }, { label: t("transactions.bc_sales"), href: "/sales" }, { label: t("transactions.bc_transactions") }]}
       />
       <GuidanceBanner
-        title="Transactions de vente"
-        description="Devis → Commande client → Livraison → Facture → Encaissement. Chaque étape respecte vos droits."
+        title={t("transactions.page_title")}
+        description={t("transactions.page_description")}
       />
 
       {noSalesRole && (
@@ -1042,23 +1082,23 @@ export default function SalesTransactions() {
           <CardContent className="p-3 flex items-start gap-2">
             <Lock className="w-4 h-4 text-warning mt-0.5" />
             <p className="text-xs text-muted-foreground">
-              Lecture seule — aucun rôle Sales attribué. Demandez à un administrateur dans{" "}
-              <strong>Paramètres → Utilisateurs</strong>.
+              {t("transactions.read_only_notice")}{" "}
+              <strong>{t("transactions.read_only_path")}</strong>.
             </p>
           </CardContent>
         </Card>
       )}
 
-      <PageHeader title="Transactions de vente" actions={<>
+      <PageHeader title={t("transactions.page_title")} actions={<>
           {perms?.canCreate && (
             <>
               <Button size="sm" className="gap-1.5" onClick={() => setShowNewQuote(true)}>
                 <Plus className="w-3.5 h-3.5" />
-                Nouveau devis
+                {t("transactions.new_quote")}
               </Button>
               <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setShowNewOrder(true)}>
                 <ShoppingBag className="w-3.5 h-3.5" />
-                Nouvelle commande
+                {t("transactions.new_order")}
               </Button>
             </>
           )}
@@ -1070,13 +1110,13 @@ export default function SalesTransactions() {
             disabled={!perms?.canExport}
             aria-label={
               perms?.canExport
-                ? `Exporter l'onglet ${activeTab} en CSV`
-                : `Export CSV désactivé — ${SALES_ROLE_HINTS.export}`
+                ? t("transactions.export_tab_csv_aria", { tab: activeTab })
+                : t("transactions.export_csv_disabled_aria", { hint: SALES_ROLE_HINTS.export })
             }
             aria-describedby={!perms?.canExport ? EXPORT_HINT_ID : undefined}
             title={
               perms?.canExport
-                ? `Exporter l'onglet ${activeTab} en CSV (${filterSummary()})`
+                ? t("transactions.export_tab_csv_title", { tab: activeTab, summary: filterSummary() })
                 : SALES_ROLE_HINTS.export
             }
           >
@@ -1085,7 +1125,7 @@ export default function SalesTransactions() {
             ) : (
               <Lock className="w-3.5 h-3.5" aria-hidden="true" />
             )}
-            Export CSV
+            {t("transactions.export_csv")}
           </Button>
           <Button
             size="sm"
@@ -1093,10 +1133,10 @@ export default function SalesTransactions() {
             className="gap-1.5"
             onClick={handleExportPdf}
             disabled={!perms?.canExport}
-            aria-label="Exporter l'onglet actif en PDF"
+            aria-label={t("transactions.export_pdf_aria")}
           >
             <Download className="w-3.5 h-3.5" aria-hidden="true" />
-            Exporter (PDF)
+            {t("transactions.export_pdf")}
           </Button>
           {!perms?.canExport && (
             <span id={EXPORT_HINT_ID} className="sr-only">
@@ -1110,8 +1150,8 @@ export default function SalesTransactions() {
       <Card className="border-border mb-4">
         <CardContent className="p-3 flex flex-wrap items-end gap-3">
           <div>
-            <Label className="text-[10px] uppercase text-muted-foreground">Du</Label>
-            <Input aria-label="Du"
+            <Label className="text-[10px] uppercase text-muted-foreground">{t("transactions.from")}</Label>
+            <Input aria-label={t("transactions.from")}
               type="date"
               value={dateFrom}
               onChange={(e) => setDateFrom(e.target.value)}
@@ -1119,8 +1159,8 @@ export default function SalesTransactions() {
             />
           </div>
           <div>
-            <Label className="text-[10px] uppercase text-muted-foreground">Au</Label>
-            <Input aria-label="Au"
+            <Label className="text-[10px] uppercase text-muted-foreground">{t("transactions.to")}</Label>
+            <Input aria-label={t("transactions.to")}
               type="date"
               value={dateTo}
               onChange={(e) => setDateTo(e.target.value)}
@@ -1128,13 +1168,13 @@ export default function SalesTransactions() {
             />
           </div>
           <div className="min-w-[200px]">
-            <Label className="text-[10px] uppercase text-muted-foreground">Client</Label>
-            <select aria-label="Client"
+            <Label className="text-[10px] uppercase text-muted-foreground">{t("transactions.customer")}</Label>
+            <select aria-label={t("transactions.customer")}
               value={customerId}
               onChange={(e) => setCustomerId(e.target.value)}
               className="min-w-0 max-w-full h-8 text-xs w-full border border-border rounded-md bg-background px-2"
             >
-              <option value="">Tous les clients</option>
+              <option value="">{t("transactions.all_customers")}</option>
               {customers.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
@@ -1153,7 +1193,7 @@ export default function SalesTransactions() {
                 setCustomerId("");
               }}
             >
-              Réinitialiser
+              {t("transactions.reset")}
             </Button>
           )}
         </CardContent>
@@ -1163,19 +1203,19 @@ export default function SalesTransactions() {
         <TabsList className="mb-4">
           <TabsTrigger value="quotations" className="gap-1.5">
             <FileText className="w-3.5 h-3.5" />
-            Devis ({fQuotations.length})
+            {t("transactions.tab_quotes", { n: fQuotations.length })}
           </TabsTrigger>
           <TabsTrigger value="orders" className="gap-1.5">
             <ShoppingBag className="w-3.5 h-3.5" />
-            Commandes ({fOrders.length})
+            {t("transactions.tab_orders", { n: fOrders.length })}
           </TabsTrigger>
           <TabsTrigger value="deliveries" className="gap-1.5">
             <Truck className="w-3.5 h-3.5" />
-            Livraisons ({fDeliveries.length})
+            {t("transactions.tab_deliveries", { n: fDeliveries.length })}
           </TabsTrigger>
           <TabsTrigger value="returns" className="gap-1.5">
             <Truck className="w-3.5 h-3.5 rotate-180" />
-            Retours
+            {t("transactions.tab_returns")}
           </TabsTrigger>
         </TabsList>
 
@@ -1190,11 +1230,11 @@ export default function SalesTransactions() {
                 return (
                   <BulkBar count={choix.length} onClear={() => setSelQt(new Set())}>
                     <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => exportToCSV(choix.map((q) => ({ numero: q.id, date: q.date, client: q.customer, ttc: q.total, validite: q.validUntil, statut: q.status })),
-                      [{ key: "numero", header: "N° devis" }, { key: "date", header: "Date" }, { key: "client", header: "Client" }, { key: "ttc", header: "Total TTC" }, { key: "validite", header: "Validité" }, { key: "statut", header: "Statut" }], "devis-selection")}>Exporter la sélection</Button>
+                      [{ key: "numero", header: t("transactions.col_quote_no") }, { key: "date", header: t("transactions.date") }, { key: "client", header: t("transactions.customer") }, { key: "ttc", header: t("transactions.total_ttc") }, { key: "validite", header: t("transactions.validity") }, { key: "statut", header: t("transactions.status") }], "devis-selection")}>{t("transactions.export_selection")}</Button>
                     {perms?.canCreate && supprimables.length > 0 && (
                       <Button size="sm" variant="ghost" className="h-7 text-xs text-destructive" disabled={bulk.isPending}
-                        onClick={() => runBulk("deleteQuotes", supprimables, `Supprimer ${supprimables.length} devis ? (un devis déjà commandé est refusé)`, () => setSelQt(new Set()))}>
-                        Supprimer ({supprimables.length})
+                        onClick={() => runBulk("deleteQuotes", supprimables, t("transactions.confirm_bulk_delete_quotes", { count: supprimables.length }), () => setSelQt(new Set()))}>
+                        {t("transactions.delete_n", { n: supprimables.length })}
                       </Button>
                     )}
                   </BulkBar>
@@ -1208,7 +1248,7 @@ export default function SalesTransactions() {
                 onClear={qtTable.clearFilters}
                 filterConfigs={qtTable.filterConfigs}
                 activeCount={qtTable.activeFilterCount}
-                searchPlaceholder="Search quotes…"
+                searchPlaceholder={t("transactions.search_quotes")}
               />
               {loadingQt ? (
                 <div className="flex items-center justify-center py-12">
@@ -1219,13 +1259,13 @@ export default function SalesTransactions() {
                   <SalesEmptyState
                     title={
                       quotations.length === 0
-                        ? "Aucun devis enregistré"
-                        : "Aucun devis ne correspond aux filtres"
+                        ? t("transactions.no_quotes")
+                        : t("transactions.no_quotes_match")
                     }
                     filterSummary={filterSummary(qtTable.filters.status as string | undefined)}
                     hint={
                       quotations.length > 0
-                        ? "Élargissez la période, changez de client ou réinitialisez le statut."
+                        ? t("transactions.empty_hint")
                         : undefined
                     }
                     missingRoleFor={!perms?.canCreate ? "create" : undefined}
@@ -1234,25 +1274,25 @@ export default function SalesTransactions() {
 
 
               ) : (
-                <Table mobileColumns={mobileColumns.quotations} aria-label="Devis de vente">
+                <Table mobileColumns={mobileColumns.quotations} aria-label={t("transactions.quotes_aria")}>
                   <TableHeader>
                     <TableRow className="bg-muted/30">
-                      <TableHead className="w-8"><input type="checkbox" aria-label="Sélectionner tous les devis" className="rounded border-input"
+                      <TableHead className="w-8"><input type="checkbox" aria-label={t("transactions.select_all_quotes")} className="rounded border-input"
                         checked={qtTable.pagedData.length > 0 && qtTable.pagedData.every((q) => selQt.has(q.quoteId))}
                         onChange={(e) => setSelQt(e.target.checked ? new Set(qtTable.pagedData.map((q) => q.quoteId)) : new Set())} /></TableHead>
-                      <SortableHead label="N° de devis" sortKey="id" sort={qtTable.sort} onSort={qtTable.toggleSort} />
-                      <SortableHead label="Date" sortKey="date" sort={qtTable.sort} onSort={qtTable.toggleSort} />
-                      <SortableHead label="Client" sortKey="customer" sort={qtTable.sort} onSort={qtTable.toggleSort} />
-                      <SortableHead label="Total TTC (XOF)" sortKey="total" sort={qtTable.sort} onSort={qtTable.toggleSort} className="text-right" />
-                      <SortableHead label="Valid Until" sortKey="validUntil" sort={qtTable.sort} onSort={qtTable.toggleSort} />
-                      <SortableHead label="Statut" sortKey="status" sort={qtTable.sort} onSort={qtTable.toggleSort} />
-                      <TableHead className="text-[11px] font-medium text-muted-foreground">Actions</TableHead>
+                      <SortableHead label={t("transactions.col_quote_no")} sortKey="id" sort={qtTable.sort} onSort={qtTable.toggleSort} />
+                      <SortableHead label={t("transactions.date")} sortKey="date" sort={qtTable.sort} onSort={qtTable.toggleSort} />
+                      <SortableHead label={t("transactions.customer")} sortKey="customer" sort={qtTable.sort} onSort={qtTable.toggleSort} />
+                      <SortableHead label={t("transactions.col_total_ttc", { currency: base })} sortKey="total" sort={qtTable.sort} onSort={qtTable.toggleSort} className="text-right" />
+                      <SortableHead label={t("transactions.col_valid_until")} sortKey="validUntil" sort={qtTable.sort} onSort={qtTable.toggleSort} />
+                      <SortableHead label={t("transactions.status")} sortKey="status" sort={qtTable.sort} onSort={qtTable.toggleSort} />
+                      <TableHead className="text-[11px] font-medium text-muted-foreground">{t("transactions.actions")}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {qtTable.pagedData.map((q) => (
-                      <TableRow key={q.id} className="text-xs cursor-pointer hover:bg-muted/40" data-testid="sales-row" title="Voir le détail" onClick={() => openSalesView({ kind: "qt", doc: q.raw })}>
-                        <SelectBox checked={selQt.has(q.quoteId)} onChange={() => setSelQt((s) => flip(s, q.quoteId))} label={`Sélectionner le devis ${q.id}`} />
+                      <TableRow key={q.id} className="text-xs cursor-pointer hover:bg-muted/40" data-testid="sales-row" title={t("transactions.view_detail")} onClick={() => openSalesView({ kind: "qt", doc: q.raw })}>
+                        <SelectBox checked={selQt.has(q.quoteId)} onChange={() => setSelQt((s) => flip(s, q.quoteId))} label={t("transactions.select_quote", { number: q.id })} />
                         <TableCell className="font-mono text-primary"><Button type="button" variant="link" size="compact"
                           className="h-auto max-w-full whitespace-normal p-0 text-left font-mono max-md:min-h-11 max-md:text-base"
                           onClick={(event) => { event.stopPropagation(); openSalesView({ kind: "qt", doc: q.raw }, event.currentTarget); }}>{q.id}</Button></TableCell>
@@ -1269,9 +1309,9 @@ export default function SalesTransactions() {
                           <div className="flex gap-1">
                           {perms?.canCreate && ["draft", "sent", "accepted"].includes(q.status) && (
                             <>
-                              <Button size="sm" variant="ghost" className="h-6 text-[10px]" onClick={() => setEditTarget({ kind: "qt", doc: q.raw })}>Modifier</Button>
+                              <Button size="sm" variant="ghost" className="h-6 text-[10px]" onClick={() => setEditTarget({ kind: "qt", doc: q.raw })}>{t("transactions.edit")}</Button>
                               <Button size="sm" variant="ghost" className="h-6 text-[10px] text-destructive" disabled={deleteQuote.isPending}
-                                onClick={async () => { if ((await appConfirm(`Supprimer le devis ${q.id} ?`))) deleteQuote.mutate(q.quoteId); }}>Supprimer</Button>
+                                onClick={async () => { if ((await appConfirm(t("transactions.confirm_delete_quote", { number: q.id })))) deleteQuote.mutate(q.quoteId); }}>{t("transactions.delete")}</Button>
                             </>
                           )}
                           {OPEN_QUOTE.has(q.status) ? (
@@ -1283,12 +1323,12 @@ export default function SalesTransactions() {
                                 onClick={() => setConfirmConvertId(q.quoteId)}
                               >
                                 <ArrowRight className="w-3 h-3" />
-                                Créer la commande client
+                                {t("transactions.create_sales_order")}
                               </Button>
                             ) : (
-                              <Badge variant="outline" className="text-[10px] gap-1" role="img" aria-label={`Action verrouillée — ${SALES_ROLE_HINTS.confirm}`} title={SALES_ROLE_HINTS.confirm}>
+                              <Badge variant="outline" className="text-[10px] gap-1" role="img" aria-label={t("transactions.action_locked", { hint: SALES_ROLE_HINTS.confirm })} title={SALES_ROLE_HINTS.confirm}>
                                 <Lock className="w-3 h-3" />
-                                Confirmation réservée
+                                {t("transactions.confirmation_reserved")}
                               </Badge>
                             )
                           ) : (
@@ -1322,17 +1362,17 @@ export default function SalesTransactions() {
                 return (
                   <BulkBar count={choix.length} onClear={() => setSelSo(new Set())}>
                     <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => exportToCSV(choix.map((o) => ({ numero: o.id, date: o.date, client: o.customer, devis: o.qtRef, ttc: o.total, statut: o.status })),
-                      [{ key: "numero", header: "N° commande" }, { key: "date", header: "Date" }, { key: "client", header: "Client" }, { key: "devis", header: "Devis" }, { key: "ttc", header: "Total TTC" }, { key: "statut", header: "Statut" }], "commandes-selection")}>Exporter la sélection</Button>
+                      [{ key: "numero", header: t("transactions.col_order_no") }, { key: "date", header: t("transactions.date") }, { key: "client", header: t("transactions.customer") }, { key: "devis", header: t("transactions.quote") }, { key: "ttc", header: t("transactions.total_ttc") }, { key: "statut", header: t("transactions.status") }], "commandes-selection")}>{t("transactions.export_selection")}</Button>
                     {canConfirm && brouillons.length > 0 && (
                       <Button size="sm" variant="outline" className="h-7 text-xs" disabled={bulk.isPending}
-                        onClick={() => runBulk("confirmOrders", brouillons, `Confirmer ${brouillons.length} commande(s) ? (limite de crédit contrôlée pour chacune)`, () => setSelSo(new Set()))}>
-                        Confirmer ({brouillons.length})
+                        onClick={() => runBulk("confirmOrders", brouillons, t("transactions.confirm_bulk_confirm_orders", { count: brouillons.length }), () => setSelSo(new Set()))}>
+                        {t("transactions.confirm_n", { n: brouillons.length })}
                       </Button>
                     )}
                     {perms?.canCreate && brouillons.length > 0 && (
                       <Button size="sm" variant="ghost" className="h-7 text-xs text-destructive" disabled={bulk.isPending}
-                        onClick={() => runBulk("deleteOrders", brouillons, `Supprimer ${brouillons.length} commande(s) en brouillon ?`, () => setSelSo(new Set()))}>
-                        Supprimer ({brouillons.length})
+                        onClick={() => runBulk("deleteOrders", brouillons, t("transactions.confirm_bulk_delete_orders", { count: brouillons.length }), () => setSelSo(new Set()))}>
+                        {t("transactions.delete_n", { n: brouillons.length })}
                       </Button>
                     )}
                   </BulkBar>
@@ -1346,7 +1386,7 @@ export default function SalesTransactions() {
                 onClear={soTable.clearFilters}
                 filterConfigs={soTable.filterConfigs}
                 activeCount={soTable.activeFilterCount}
-                searchPlaceholder="Search orders…"
+                searchPlaceholder={t("transactions.search_orders")}
               />
               {loadingSo ? (
                 <div className="flex items-center justify-center py-12">
@@ -1357,13 +1397,13 @@ export default function SalesTransactions() {
                   <SalesEmptyState
                     title={
                       orders.length === 0
-                        ? "Aucune commande enregistrée"
-                        : "Aucune commande ne correspond aux filtres"
+                        ? t("transactions.no_orders")
+                        : t("transactions.no_orders_match")
                     }
                     filterSummary={filterSummary(soTable.filters.status as string | undefined)}
                     hint={
                       orders.length > 0
-                        ? "Élargissez la période, changez de client ou réinitialisez le statut."
+                        ? t("transactions.empty_hint")
                         : undefined
                     }
                     missingRoleFor={!canConfirm ? "confirm" : undefined}
@@ -1372,25 +1412,25 @@ export default function SalesTransactions() {
 
 
               ) : (
-                <Table mobileColumns={mobileColumns.orders} aria-label="Commandes de vente">
+                <Table mobileColumns={mobileColumns.orders} aria-label={t("transactions.orders_aria")}>
                   <TableHeader>
                     <TableRow className="bg-muted/30">
-                      <TableHead className="w-8"><input type="checkbox" aria-label="Sélectionner toutes les commandes" className="rounded border-input"
+                      <TableHead className="w-8"><input type="checkbox" aria-label={t("transactions.select_all_orders")} className="rounded border-input"
                         checked={soTable.pagedData.length > 0 && soTable.pagedData.every((o) => selSo.has(o.soId))}
                         onChange={(e) => setSelSo(e.target.checked ? new Set(soTable.pagedData.map((o) => o.soId)) : new Set())} /></TableHead>
-                      <SortableHead label="SO #" sortKey="id" sort={soTable.sort} onSort={soTable.toggleSort} />
-                      <SortableHead label="Date" sortKey="date" sort={soTable.sort} onSort={soTable.toggleSort} />
-                      <SortableHead label="Client" sortKey="customer" sort={soTable.sort} onSort={soTable.toggleSort} />
-                      <SortableHead label="Réf. devis" sortKey="qtRef" sort={soTable.sort} onSort={soTable.toggleSort} />
-                      <SortableHead label="Total TTC (XOF)" sortKey="total" sort={soTable.sort} onSort={soTable.toggleSort} className="text-right" />
-                      <SortableHead label="Statut" sortKey="status" sort={soTable.sort} onSort={soTable.toggleSort} />
-                      <TableHead className="text-[11px] font-medium text-muted-foreground">Actions</TableHead>
+                      <SortableHead label={t("transactions.col_order_no")} sortKey="id" sort={soTable.sort} onSort={soTable.toggleSort} />
+                      <SortableHead label={t("transactions.date")} sortKey="date" sort={soTable.sort} onSort={soTable.toggleSort} />
+                      <SortableHead label={t("transactions.customer")} sortKey="customer" sort={soTable.sort} onSort={soTable.toggleSort} />
+                      <SortableHead label={t("transactions.col_quote_ref")} sortKey="qtRef" sort={soTable.sort} onSort={soTable.toggleSort} />
+                      <SortableHead label={t("transactions.col_total_ttc", { currency: base })} sortKey="total" sort={soTable.sort} onSort={soTable.toggleSort} className="text-right" />
+                      <SortableHead label={t("transactions.status")} sortKey="status" sort={soTable.sort} onSort={soTable.toggleSort} />
+                      <TableHead className="text-[11px] font-medium text-muted-foreground">{t("transactions.actions")}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {soTable.pagedData.map((so) => (
-                      <TableRow key={so.id} className="text-xs cursor-pointer hover:bg-muted/40" data-testid="sales-row" title="Voir le détail" onClick={() => openSalesView({ kind: "so", doc: so.raw })}>
-                        <SelectBox checked={selSo.has(so.soId)} onChange={() => setSelSo((s) => flip(s, so.soId))} label={`Sélectionner la commande ${so.id}`} />
+                      <TableRow key={so.id} className="text-xs cursor-pointer hover:bg-muted/40" data-testid="sales-row" title={t("transactions.view_detail")} onClick={() => openSalesView({ kind: "so", doc: so.raw })}>
+                        <SelectBox checked={selSo.has(so.soId)} onChange={() => setSelSo((s) => flip(s, so.soId))} label={t("transactions.select_order", { number: so.id })} />
                         <TableCell className="font-mono text-primary"><Button type="button" variant="link" size="compact"
                           className="h-auto max-w-full whitespace-normal p-0 text-left font-mono max-md:min-h-11 max-md:text-base"
                           onClick={(event) => { event.stopPropagation(); openSalesView({ kind: "so", doc: so.raw }, event.currentTarget); }}>{so.id}</Button></TableCell>
@@ -1408,10 +1448,10 @@ export default function SalesTransactions() {
                             {so.status === "draft" && perms?.canCreate && (
                               <>
                                 {!so.raw.quotation_id && (
-                                  <Button size="sm" variant="ghost" className="h-6 text-[10px]" onClick={() => setEditTarget({ kind: "so", doc: so.raw })}>Modifier</Button>
+                                  <Button size="sm" variant="ghost" className="h-6 text-[10px]" onClick={() => setEditTarget({ kind: "so", doc: so.raw })}>{t("transactions.edit")}</Button>
                                 )}
                                 <Button size="sm" variant="ghost" className="h-6 text-[10px] text-destructive" disabled={deleteOrder.isPending}
-                                  onClick={async () => { if ((await appConfirm(`Supprimer la commande ${so.id} ?` + (so.raw.quotation_id ? " Les quantités reviennent au devis." : "")))) deleteOrder.mutate(so.soId); }}>Supprimer</Button>
+                                  onClick={async () => { if ((await appConfirm(t(so.raw.quotation_id ? "transactions.confirm_delete_order_from_quote" : "transactions.confirm_delete_order", { number: so.id })))) deleteOrder.mutate(so.soId); }}>{t("transactions.delete")}</Button>
                               </>
                             )}
                             {so.status === "draft" &&
@@ -1423,12 +1463,12 @@ export default function SalesTransactions() {
                                   onClick={() => setConfirmSoId(so.soId)}
                                 >
                                   <CheckCircle2 className="w-3 h-3" />
-                                  Confirmer
+                                  {t("transactions.confirm")}
                                 </Button>
                               ) : (
-                                <Badge variant="outline" className="text-[10px] gap-1" role="img" aria-label={`Action verrouillée — ${SALES_ROLE_HINTS.confirm}`} title={SALES_ROLE_HINTS.confirm}>
+                                <Badge variant="outline" className="text-[10px] gap-1" role="img" aria-label={t("transactions.action_locked", { hint: SALES_ROLE_HINTS.confirm })} title={SALES_ROLE_HINTS.confirm}>
                                   <Lock className="w-3 h-3" />
-                                  Confirmation réservée
+                                  {t("transactions.confirmation_reserved")}
                                 </Badge>
                               ))}
                             {(so.status === "confirmed" || so.status === "partially_delivered") &&
@@ -1440,12 +1480,12 @@ export default function SalesTransactions() {
                                   onClick={(event) => { deliveryTrigger.current = event.currentTarget; setDeliverSoId(so.soId); }}
                                 >
                                   <Truck className="w-3 h-3" />
-                                  Livrer
+                                  {t("transactions.deliver")}
                                 </Button>
                               ) : (
-                                <Badge variant="outline" className="text-[10px] gap-1" role="img" aria-label={`Action verrouillée — ${SALES_ROLE_HINTS.deliver}`} title={SALES_ROLE_HINTS.deliver}>
+                                <Badge variant="outline" className="text-[10px] gap-1" role="img" aria-label={t("transactions.action_locked", { hint: SALES_ROLE_HINTS.deliver })} title={SALES_ROLE_HINTS.deliver}>
                                   <Lock className="w-3 h-3" />
-                                  Livraison réservée
+                                  {t("transactions.delivery_reserved")}
                                 </Badge>
                               ))}
                           </div>
@@ -1475,12 +1515,12 @@ export default function SalesTransactions() {
                 const aFacturer = choix.filter((d) => d.status === "completed" && !d.invoiced).map((d) => d.dnId);
                 return (
                   <BulkBar count={choix.length} onClear={() => setSelDn(new Set())}>
-                    <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => exportToCSV(choix.map((d) => ({ numero: d.id, commande: d.soRef, date: d.date, client: d.customer, statut: d.status, facture: d.invoiced ? "oui" : "non" })),
-                      [{ key: "numero", header: "N° livraison" }, { key: "commande", header: "Commande" }, { key: "date", header: "Date" }, { key: "client", header: "Client" }, { key: "statut", header: "Statut" }, { key: "facture", header: "Facture préparée" }], "livraisons-selection")}>Exporter la sélection</Button>
+                    <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => exportToCSV(choix.map((d) => ({ numero: d.id, commande: d.soRef, date: d.date, client: d.customer, statut: d.status, facture: d.invoiced ? t("transactions.yes") : t("transactions.no") })),
+                      [{ key: "numero", header: t("transactions.col_delivery_no") }, { key: "commande", header: t("transactions.order") }, { key: "date", header: t("transactions.date") }, { key: "client", header: t("transactions.customer") }, { key: "statut", header: t("transactions.status") }, { key: "facture", header: t("transactions.invoice_prepared") }], "livraisons-selection")}>{t("transactions.export_selection")}</Button>
                     {canInvoice && aFacturer.length > 0 && (
                       <Button size="sm" variant="outline" className="h-7 text-xs" disabled={bulk.isPending}
-                        onClick={() => runBulk("invoiceDeliveries", aFacturer, `Préparer ${aFacturer.length} facture(s) brouillon ?`, () => setSelDn(new Set()))}>
-                        Préparer les factures ({aFacturer.length})
+                        onClick={() => runBulk("invoiceDeliveries", aFacturer, t("transactions.confirm_bulk_invoice", { count: aFacturer.length }), () => setSelDn(new Set()))}>
+                        {t("transactions.prepare_invoices_n", { n: aFacturer.length })}
                       </Button>
                     )}
                   </BulkBar>
@@ -1494,7 +1534,7 @@ export default function SalesTransactions() {
                 onClear={dnTable.clearFilters}
                 filterConfigs={dnTable.filterConfigs}
                 activeCount={dnTable.activeFilterCount}
-                searchPlaceholder="Search deliveries…"
+                searchPlaceholder={t("transactions.search_deliveries")}
               />
               {loadingDn ? (
                 <div className="flex items-center justify-center py-12">
@@ -1505,13 +1545,13 @@ export default function SalesTransactions() {
                   <SalesEmptyState
                     title={
                       deliveries.length === 0
-                        ? "Aucune livraison enregistrée"
-                        : "Aucune livraison ne correspond aux filtres"
+                        ? t("transactions.no_deliveries")
+                        : t("transactions.no_deliveries_match")
                     }
                     filterSummary={filterSummary(dnTable.filters.status as string | undefined)}
                     hint={
                       deliveries.length > 0
-                        ? "Élargissez la période, changez de client ou réinitialisez le statut."
+                        ? t("transactions.empty_hint")
                         : undefined
                     }
                     missingRoleFor={
@@ -1522,24 +1562,24 @@ export default function SalesTransactions() {
 
 
               ) : (
-                <Table mobileColumns={mobileColumns.deliveries} aria-label="Livraisons de vente">
+                <Table mobileColumns={mobileColumns.deliveries} aria-label={t("transactions.deliveries_aria")}>
                   <TableHeader>
                     <TableRow className="bg-muted/30">
-                      <TableHead className="w-8"><input type="checkbox" aria-label="Sélectionner toutes les livraisons" className="rounded border-input"
+                      <TableHead className="w-8"><input type="checkbox" aria-label={t("transactions.select_all_deliveries")} className="rounded border-input"
                         checked={dnTable.pagedData.length > 0 && dnTable.pagedData.every((d) => selDn.has(d.dnId))}
                         onChange={(e) => setSelDn(e.target.checked ? new Set(dnTable.pagedData.map((d) => d.dnId)) : new Set())} /></TableHead>
-                      <SortableHead label="DN #" sortKey="id" sort={dnTable.sort} onSort={dnTable.toggleSort} />
-                      <SortableHead label="SO Ref" sortKey="soRef" sort={dnTable.sort} onSort={dnTable.toggleSort} />
-                      <SortableHead label="Date" sortKey="date" sort={dnTable.sort} onSort={dnTable.toggleSort} />
-                      <SortableHead label="Client" sortKey="customer" sort={dnTable.sort} onSort={dnTable.toggleSort} />
-                      <SortableHead label="Statut" sortKey="status" sort={dnTable.sort} onSort={dnTable.toggleSort} />
-                      <TableHead className="text-[11px] font-medium text-muted-foreground">Actions</TableHead>
+                      <SortableHead label={t("transactions.col_delivery_no")} sortKey="id" sort={dnTable.sort} onSort={dnTable.toggleSort} />
+                      <SortableHead label={t("transactions.order")} sortKey="soRef" sort={dnTable.sort} onSort={dnTable.toggleSort} />
+                      <SortableHead label={t("transactions.date")} sortKey="date" sort={dnTable.sort} onSort={dnTable.toggleSort} />
+                      <SortableHead label={t("transactions.customer")} sortKey="customer" sort={dnTable.sort} onSort={dnTable.toggleSort} />
+                      <SortableHead label={t("transactions.status")} sortKey="status" sort={dnTable.sort} onSort={dnTable.toggleSort} />
+                      <TableHead className="text-[11px] font-medium text-muted-foreground">{t("transactions.actions")}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {dnTable.pagedData.map((d) => (
-                      <TableRow key={d.id} className="text-xs cursor-pointer hover:bg-muted/40" data-testid="sales-row" title="Voir le détail" onClick={() => openSalesView({ kind: "dn", doc: d.raw })}>
-                        <SelectBox checked={selDn.has(d.dnId)} onChange={() => setSelDn((s) => flip(s, d.dnId))} label={`Sélectionner la livraison ${d.id}`} />
+                      <TableRow key={d.id} className="text-xs cursor-pointer hover:bg-muted/40" data-testid="sales-row" title={t("transactions.view_detail")} onClick={() => openSalesView({ kind: "dn", doc: d.raw })}>
+                        <SelectBox checked={selDn.has(d.dnId)} onChange={() => setSelDn((s) => flip(s, d.dnId))} label={t("transactions.select_delivery", { number: d.id })} />
                         <TableCell className="font-mono text-primary"><Button type="button" variant="link" size="compact"
                           className="h-auto max-w-full whitespace-normal p-0 text-left font-mono max-md:min-h-11 max-md:text-base"
                           onClick={(event) => { event.stopPropagation(); openSalesView({ kind: "dn", doc: d.raw }, event.currentTarget); }}>{d.id}</Button></TableCell>
@@ -1554,10 +1594,10 @@ export default function SalesTransactions() {
                         <TableCell onClick={(e) => e.stopPropagation()}>
                           <div className="flex gap-1 items-center">
                           {d.status === "completed" && canDeliver && (
-                            <Button size="sm" variant="ghost" className="h-6 text-[10px]" onClick={() => setReturnDn(d.raw)}>Retour</Button>
+                            <Button size="sm" variant="ghost" className="h-6 text-[10px]" onClick={() => setReturnDn(d.raw)}>{t("transactions.return_action")}</Button>
                           )}
                           {d.invoiced ? (
-                            <Button asChild size="sm" variant="outline" className="h-auto text-xs"><Link to={`/receivables/transactions?invoice=${encodeURIComponent(d.raw.ar_invoice_id!)}`}>Ouvrir la facture</Link></Button>
+                            <Button asChild size="sm" variant="outline" className="h-auto text-xs"><Link to={`/receivables/transactions?invoice=${encodeURIComponent(d.raw.ar_invoice_id!)}`}>{t("transactions.open_invoice")}</Link></Button>
                           ) : d.status === "completed" ? (
                             canInvoice ? (
                               <Button
@@ -1567,12 +1607,12 @@ export default function SalesTransactions() {
                                 onClick={() => setConfirmInvoiceDnId(d.dnId)}
                               >
                                 <Receipt className="w-3 h-3" />
-                                Préparer la facture
+                                {t("transactions.prepare_invoice")}
                               </Button>
                             ) : (
-                              <Badge variant="outline" className="text-[10px] gap-1" role="img" aria-label={`Action verrouillée — ${SALES_ROLE_HINTS.invoice}`} title={SALES_ROLE_HINTS.invoice}>
+                              <Badge variant="outline" className="text-[10px] gap-1" role="img" aria-label={t("transactions.action_locked", { hint: SALES_ROLE_HINTS.invoice })} title={SALES_ROLE_HINTS.invoice}>
                                 <Lock className="w-3 h-3" />
-                                Préparation réservée
+                                {t("transactions.preparation_reserved")}
                               </Badge>
                             )
                           ) : (
@@ -1603,7 +1643,7 @@ export default function SalesTransactions() {
       <div className="space-y-4 mt-6">
         <div className="flex items-center gap-2">
           <BookOpen className="w-4 h-4 text-primary" />
-          <h2 className="text-sm font-semibold text-foreground">Comptabilisation — ventes</h2>
+          <h2 className="text-sm font-semibold text-foreground">{t("transactions.posting_title")}</h2>
         </div>
         <GLPostingKPIsLive module="Sales" />
         <GLBatchHistoryLive module="Sales" />
@@ -1619,21 +1659,20 @@ export default function SalesTransactions() {
       <AlertDialog open={!!confirmConvertId} onOpenChange={(o) => !o && setConfirmConvertId(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Créer la commande client ?</AlertDialogTitle>
+            <AlertDialogTitle>{t("transactions.create_sales_order_q")}</AlertDialogTitle>
             <AlertDialogDescription>
-              Une commande brouillon sera créée avec les quantités restant à commander.
-              Confirmez ensuite cette commande avant d'enregistrer sa livraison.
+              {t("transactions.create_sales_order_desc")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Annuler</AlertDialogCancel>
+            <AlertDialogCancel>{t("transactions.cancel")}</AlertDialogCancel>
             <AlertDialogAction
               onClick={async () => {
                 if (confirmConvertId) await convert.mutateAsync(confirmConvertId);
                 setConfirmConvertId(null);
               }}
             >
-              {convert.isPending ? <Loader2 className="w-3 h-3 animate-spin" /> : "Créer la commande client"}
+              {convert.isPending ? <Loader2 className="w-3 h-3 animate-spin" /> : t("transactions.create_sales_order")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -1642,10 +1681,9 @@ export default function SalesTransactions() {
       <AlertDialog open={!!confirmSoId} onOpenChange={(o) => !o && setConfirmSoId(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Confirmer cette commande ?</AlertDialogTitle>
+            <AlertDialogTitle>{t("transactions.confirm_order_q")}</AlertDialogTitle>
             <AlertDialogDescription>
-              La commande sera confirmée et pourra être livrée. La limite de crédit du client
-              est contrôlée : au-delà, seul un utilisateur habilité peut confirmer, en donnant un motif.
+              {t("transactions.confirm_order_desc")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           {creditBlock && (
@@ -1653,16 +1691,16 @@ export default function SalesTransactions() {
               <p className="text-xs text-destructive">{creditBlock}</p>
               {canOverride ? (
                 <>
-                  <Label className="text-xs" htmlFor="credit-override-reason">Motif du dépassement (obligatoire)</Label>
+                  <Label className="text-xs" htmlFor="credit-override-reason">{t("transactions.override_reason_required")}</Label>
                   <Input id="credit-override-reason" className="h-8 text-xs" value={overrideReason} onChange={(e) => setOverrideReason(e.target.value)} />
                 </>
               ) : (
-                <p className="text-xs text-muted-foreground">Demandez la levée à un responsable habilité (droit « dépassement de crédit »).</p>
+                <p className="text-xs text-muted-foreground">{t("transactions.ask_override")}</p>
               )}
             </div>
           )}
           <AlertDialogFooter>
-            <AlertDialogCancel onClick={() => { setCreditBlock(null); setOverrideReason(""); }}>Annuler</AlertDialogCancel>
+            <AlertDialogCancel onClick={() => { setCreditBlock(null); setOverrideReason(""); }}>{t("transactions.cancel")}</AlertDialogCancel>
             <Button
               size="sm"
               disabled={confirmSo.isPending || (!!creditBlock && (!canOverride || !overrideReason.trim()))}
@@ -1680,7 +1718,7 @@ export default function SalesTransactions() {
                 }
               }}
             >
-              {confirmSo.isPending ? <Loader2 className="w-3 h-3 animate-spin" /> : creditBlock ? "Confirmer malgré le dépassement" : "Confirmer"}
+              {confirmSo.isPending ? <Loader2 className="w-3 h-3 animate-spin" /> : creditBlock ? t("transactions.confirm_despite_overrun") : t("transactions.confirm")}
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -1692,14 +1730,13 @@ export default function SalesTransactions() {
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Préparer la facture client ?</AlertDialogTitle>
+            <AlertDialogTitle>{t("transactions.prepare_invoice_q")}</AlertDialogTitle>
             <AlertDialogDescription>
-              Une facture brouillon sera préparée à partir de cette livraison et reliée à la commande
-              d'origine. Vérifiez ses codes TVA, puis émettez-la depuis les comptes clients.
+              {t("transactions.prepare_invoice_desc")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Annuler</AlertDialogCancel>
+            <AlertDialogCancel>{t("transactions.cancel")}</AlertDialogCancel>
             <AlertDialogAction
               onClick={async () => {
                 const invoiceId = confirmInvoiceDnId ? await invoice.mutateAsync(confirmInvoiceDnId) : null;
@@ -1707,7 +1744,7 @@ export default function SalesTransactions() {
                 if (typeof invoiceId === "string") navigate(`/receivables/transactions?invoice=${encodeURIComponent(invoiceId)}`);
               }}
             >
-              {invoice.isPending ? <Loader2 className="w-3 h-3 animate-spin" /> : "Préparer la facture"}
+              {invoice.isPending ? <Loader2 className="w-3 h-3 animate-spin" /> : t("transactions.prepare_invoice")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

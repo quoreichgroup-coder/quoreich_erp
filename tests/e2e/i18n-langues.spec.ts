@@ -81,7 +81,7 @@ test("connecté en anglais : coquille, ventes et réglages traduits ; écran non
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await noRawKeys(page);
 
-  await page.goto("/sales/transactions");
+  await page.goto("/receivables/transactions");
   await expect(page.getByTestId("untranslated-notice")).toHaveText("This screen is not available in English yet: it is shown in French.");
 
   await page.goto("/settings?tab=languages");

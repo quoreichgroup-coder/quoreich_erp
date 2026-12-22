@@ -28,14 +28,52 @@ import { exportToCSV } from "@/lib/csv-export";
 import { toast } from "sonner";
 import { SALES_ROLE_HINTS } from "@/lib/sales-roles";
 import { SalesEmptyState } from "@/components/SalesEmptyState";
+import { useTranslation } from "react-i18next";
+import { tr } from "@/i18n";
+import { lazyValue } from "@/i18n/lazy-value";
+import { formatDate, formatNumber } from "@/lib/locale-format";
+import { useBaseCurrency } from "@/hooks/use-exchange-rates";
 
-const salesStatusLabel: Record<string, string> = {"draft":"Brouillon","sent":"Envoyé","accepted":"Accepté","expired":"Expiré","converted":"Converti","confirmed":"Confirmée","in_production":"En préparation","partially_delivered":"Partiellement livrée","delivered":"Livrée","completed":"Terminée","cancelled":"Annulé","pending":"En attente","pending_approval":"En approbation","approved":"Approuvé","validated":"Validée","posted":"Comptabilisée","rejected":"Rejeté"};
+const salesStatusLabel = lazyValue((): Record<string, string> => ({
+  draft: tr("sales:transactions.status_draft"),
+  sent: tr("sales:transactions.status_sent"),
+  accepted: tr("sales:transactions.status_accepted"),
+  expired: tr("sales:transactions.status_expired"),
+  converted: tr("sales:transactions.status_converted"),
+  confirmed: tr("sales:transactions.status_confirmed"),
+  in_production: tr("sales:transactions.status_in_production"),
+  partially_delivered: tr("sales:transactions.status_partially_delivered"),
+  delivered: tr("sales:transactions.status_delivered"),
+  completed: tr("sales:transactions.status_completed"),
+  cancelled: tr("sales:transactions.status_cancelled"),
+  pending: tr("sales:transactions.status_pending"),
+  pending_approval: tr("sales:transactions.status_pending_approval"),
+  approved: tr("sales:transactions.status_approved"),
+  validated: tr("sales:transactions.status_validated"),
+  posted: tr("sales:transactions.status_posted"),
+  rejected: tr("sales:transactions.status_rejected"),
+}));
 
-const fmt = (n: number) => Number(n || 0).toLocaleString("fr-FR");
+const fmt = (n: number) => formatNumber(Number(n || 0));
+
+/** L'entonnoir du hook porte des étapes en anglais : valeurs de données, traduites à l'affichage. */
+const FUNNEL_STAGE_KEYS: Record<string, string> = {
+  "Quotes Created": "funnel_quotes_created",
+  "Quotes Sent": "funnel_quotes_sent",
+  "Quotes Accepted": "funnel_quotes_accepted",
+  "Orders Created": "funnel_orders_created",
+  "Orders Delivered": "funnel_orders_delivered",
+  "Invoiced & Paid": "funnel_invoiced_paid",
+};
 
 const EXPORT_HINT_ID = "sales-reporting-export-hint";
 
 export default function SalesReporting() {
+  const { t } = useTranslation("sales");
+  const base = useBaseCurrency();
+  const money = (n: number) => t("reporting.amount_currency", { amount: fmt(n), currency: base });
+  const millions = (v: number) => t("reporting.millions_tick", { value: formatNumber(v / 1000000, { maximumFractionDigits: 0 }) });
+  const breadcrumb = [{ label: t("reporting.bc_finance") }, { label: t("reporting.bc_sales"), href: "/sales" }, { label: t("reporting.bc_reports") }];
   const { data: perms } = useMySalesRoles();
   const allowed = perms?.isAdmin || (perms?.roles?.length ?? 0) > 0;
 
@@ -70,17 +108,15 @@ export default function SalesReporting() {
   if (!allowed) {
     return (
       <PageShell>
-        <Breadcrumb
-          items={[{ label: "Finance" }, { label: "Ventes", href: "/sales" }, { label: "Rapports" }]}
-        />
+        <Breadcrumb items={breadcrumb} />
         <Card className="border-warning/30 bg-warning/5">
           <CardContent className="p-6 flex items-start gap-3">
             <Lock className="w-5 h-5 text-warning mt-0.5" />
             <div>
-              <p className="text-sm font-semibold text-foreground">Accès restreint</p>
+              <p className="text-sm font-semibold text-foreground">{t("reporting.restricted_title")}</p>
               <p className="text-xs text-muted-foreground mt-1">
-                Le module Reporting Ventes nécessite un rôle Sales (rep, manager ou controller).
-                Demandez à un administrateur de vous l'attribuer dans <strong>Paramètres → Utilisateurs</strong>.
+                {t("reporting.restricted_text")}{" "}
+                <strong>{t("reporting.restricted_path")}</strong>{t("reporting.restricted_end")}
               </p>
             </div>
           </CardContent>
@@ -91,19 +127,19 @@ export default function SalesReporting() {
 
   const handleExport = () => {
     if (!perms?.canExport) {
-      toast.error("Export refusé — rôle Manager ou Controller requis");
+      toast.error(t("reporting.export_refused"));
       return;
     }
     if (salesByCustomer.length === 0) {
-      toast.info("Aucune donnée à exporter pour la période");
+      toast.info(t("reporting.export_empty"));
       return;
     }
     exportToCSV(
       salesByCustomer,
       [
-        { key: "customer", header: "Client" },
-        { key: "orders", header: "Factures" },
-        { key: "revenue", header: "CA (XOF)" },
+        { key: "customer", header: t("reporting.col_customer") },
+        { key: "orders", header: t("reporting.csv_invoices") },
+        { key: "revenue", header: t("reporting.csv_revenue", { currency: base }) },
       ],
       `sales-by-customer-${from}-${to}`
     );
@@ -112,20 +148,18 @@ export default function SalesReporting() {
 
   return (
     <PageShell>
-      <Breadcrumb
-        items={[{ label: "Finance" }, { label: "Ventes", href: "/sales" }, { label: "Rapports" }]}
-      />
+      <Breadcrumb items={breadcrumb} />
       <GuidanceBanner
-        title="Rapports de ventes"
-        description="CA par client/période, carnet de commandes, taux de conversion et marge brute — données live."
+        title={t("reporting.title")}
+        description={t("reporting.banner_text")}
       />
 
       {/* Filters + export */}
       <Card className="border-border mb-4">
         <CardContent className="p-3 flex flex-wrap items-end gap-3">
           <div>
-            <Label className="text-[10px] uppercase text-muted-foreground">Période — Du</Label>
-            <Input aria-label="Période — Du"
+            <Label className="text-[10px] uppercase text-muted-foreground">{t("reporting.period_from")}</Label>
+            <Input aria-label={t("reporting.period_from")}
               type="date"
               value={from}
               onChange={(e) => setFrom(e.target.value)}
@@ -133,8 +167,8 @@ export default function SalesReporting() {
             />
           </div>
           <div>
-            <Label className="text-[10px] uppercase text-muted-foreground">Au</Label>
-            <Input aria-label="Au"
+            <Label className="text-[10px] uppercase text-muted-foreground">{t("reporting.period_to")}</Label>
+            <Input aria-label={t("reporting.period_to")}
               type="date"
               value={to}
               onChange={(e) => setTo(e.target.value)}
@@ -149,16 +183,16 @@ export default function SalesReporting() {
             disabled={!perms?.canExport || isLoading || salesByCustomer.length === 0}
             aria-label={
               !perms?.canExport
-                ? `Export CSV désactivé — ${SALES_ROLE_HINTS.export}`
-                : "Exporter le CA par client en CSV"
+                ? t("reporting.export_disabled", { hint: SALES_ROLE_HINTS.export })
+                : t("reporting.export_aria")
             }
             aria-describedby={!perms?.canExport ? EXPORT_HINT_ID : undefined}
             title={
               !perms?.canExport
                 ? SALES_ROLE_HINTS.export
                 : salesByCustomer.length === 0
-                ? "Aucune donnée à exporter sur la période sélectionnée"
-                : "Exporter le CA par client en CSV"
+                ? t("reporting.export_nothing")
+                : t("reporting.export_aria")
             }
           >
             {perms?.canExport ? (
@@ -166,7 +200,7 @@ export default function SalesReporting() {
             ) : (
               <Lock className="w-3.5 h-3.5" aria-hidden="true" />
             )}
-            Export CSV
+            {t("reporting.export_csv")}
           </Button>
           {!perms?.canExport && (
             <span id={EXPORT_HINT_ID} className="sr-only">
@@ -176,7 +210,7 @@ export default function SalesReporting() {
         </CardContent>
       </Card>
 
-      <PageHeader title="Rapports de ventes" />
+      <PageHeader title={t("reporting.title")} />
 
       {isLoading ? (
         <div className="grid grid-cols-2 lg:grid-cols-6 gap-3 mb-4">
@@ -187,9 +221,9 @@ export default function SalesReporting() {
       ) : !hasAnyData ? (
         <SalesEmptyState
           className="mb-4"
-          title="Aucun résultat pour les filtres appliqués"
-          filterSummary={`Période ${from} → ${to} · Devis : ${quotations.length} · Commandes : ${orders.length} · Factures : ${arInvoices.length}`}
-          hint="Élargissez la période ou créez un devis pour alimenter le reporting."
+          title={t("reporting.empty_title")}
+          filterSummary={t("reporting.empty_summary", { from: formatDate(from), to: formatDate(to), quotes: quotations.length, orders: orders.length, invoices: arInvoices.length })}
+          hint={t("reporting.empty_hint")}
         />
       ) : null}
 
@@ -198,19 +232,19 @@ export default function SalesReporting() {
       {/* KPI Summary */}
       <div className="grid grid-cols-2 lg:grid-cols-6 gap-3 mb-4">
         {[
-          { l: "Devis", v: quotations.length, sub: `${fmt(quotations.reduce((s, q) => s + Number(q.total), 0))} XOF` },
-          { l: "Commandes", v: orders.length, sub: `${fmt(orders.reduce((s, o) => s + Number(o.total), 0))} XOF` },
-          { l: "CA facturé HT", v: fmt(totalRevenue), sub: "XOF, avoirs déduits" },
-          { l: "Réglé", v: fmt(paidRevenue), sub: "XOF TTC, partiels compris" },
-          { l: "Carnet cdes", v: backlogOrders.length, sub: `${fmt(backlogValue)} XOF` },
-          { l: "Marge brute", v: grossMarginPct === null ? "Coût non renseigné" : `${grossMarginPct.toFixed(1)}%`, sub: grossMargin === null ? "—" : `${fmt(grossMargin)} XOF` },
+          { id: "quotes", l: t("reporting.kpi_quotes"), v: quotations.length, sub: money(quotations.reduce((s, q) => s + Number(q.total), 0)) },
+          { id: "orders", l: t("reporting.kpi_orders"), v: orders.length, sub: money(orders.reduce((s, o) => s + Number(o.total), 0)) },
+          { id: "invoiced", l: t("reporting.kpi_invoiced"), v: fmt(totalRevenue), sub: t("reporting.kpi_invoiced_sub", { currency: base }) },
+          { id: "paid", l: t("reporting.kpi_paid"), v: fmt(paidRevenue), sub: t("reporting.kpi_paid_sub", { currency: base }) },
+          { id: "backlog", l: t("reporting.kpi_backlog"), v: backlogOrders.length, sub: money(backlogValue) },
+          { id: "margin", l: t("reporting.kpi_margin"), v: grossMarginPct === null ? t("reporting.cost_missing") : t("reporting.percent", { value: formatNumber(grossMarginPct, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) }), sub: grossMargin === null ? t("reporting.none") : money(grossMargin) },
         ].map((k) => (
-          <Card key={k.l} className="border-border">
+          <Card key={k.id} className="border-border">
             <CardContent className="p-3">
               <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium">
                 {k.l}
               </p>
-              <p className={k.l === "Marge brute" && grossMarginPct === null ? "text-sm font-semibold text-foreground" : "text-lg font-semibold text-foreground tabular-nums"}>{k.v}</p>
+              <p className={k.id === "margin" && grossMarginPct === null ? "text-sm font-semibold text-foreground" : "text-lg font-semibold text-foreground tabular-nums"}>{k.v}</p>
               <p className="text-[11px] text-muted-foreground">{k.sub}</p>
             </CardContent>
           </Card>
@@ -221,26 +255,27 @@ export default function SalesReporting() {
         {/* Monthly Revenue */}
         <Card className="border-border">
           <CardHeader className="p-4 pb-2">
-            <CardTitle className="text-sm">CA mensuel</CardTitle>
+            <CardTitle className="text-sm">{t("reporting.monthly_revenue")}</CardTitle>
           </CardHeader>
           <CardContent className="p-4 pt-2">
             {monthlyRevenue.length === 0 ? (
               <div className="flex items-center justify-center h-48 text-xs text-muted-foreground">
-                Aucune donnée sur la période
+                {t("reporting.no_period_data")}
               </div>
             ) : (
-              <div className="h-48">
+              <div className="h-48 overflow-hidden">
                 <ResponsiveContainer width="100%" height="100%">
                   <LineChart data={monthlyRevenue}>
                     <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
                     <XAxis dataKey="month" tick={{ fontSize: 10 }} />
-                    <YAxis tick={{ fontSize: 10 }} tickFormatter={(v) => `${(v / 1000000).toFixed(0)}M`} />
+                    <YAxis tick={{ fontSize: 10 }} tickFormatter={millions} />
                     <Tooltip
-                      contentStyle={{ fontSize: 11, borderRadius: 6, border: "1px solid hsl(var(--border))" }}
-                      formatter={(v: number) => `${fmt(v)} XOF`}
+                      wrapperStyle={{ maxWidth: "100%" }}
+                      contentStyle={{ fontSize: 11, borderRadius: 6, border: "1px solid hsl(var(--border))", whiteSpace: "normal" }}
+                      formatter={(v: number) => money(v)}
                     />
                     <Legend wrapperStyle={{ fontSize: 10 }} />
-                    <Line type="monotone" dataKey="revenue" stroke="hsl(220, 50%, 40%)" name="CA" strokeWidth={2} />
+                    <Line type="monotone" dataKey="revenue" stroke="hsl(220, 50%, 40%)" name={t("reporting.revenue_short")} strokeWidth={2} />
                   </LineChart>
                 </ResponsiveContainer>
               </div>
@@ -251,25 +286,26 @@ export default function SalesReporting() {
         {/* Revenue by Customer */}
         <Card className="border-border">
           <CardHeader className="p-4 pb-2">
-            <CardTitle className="text-sm">CA par client (Top 10)</CardTitle>
+            <CardTitle className="text-sm">{t("reporting.revenue_by_customer")}</CardTitle>
           </CardHeader>
           <CardContent className="p-4 pt-2">
             {salesByCustomer.length === 0 ? (
               <div className="flex items-center justify-center h-48 text-xs text-muted-foreground">
-                Aucune donnée de vente
+                {t("reporting.no_sales_data")}
               </div>
             ) : (
-              <div className="h-48">
+              <div className="h-48 overflow-hidden">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={salesByCustomer} layout="vertical">
                     <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                    <XAxis type="number" tick={{ fontSize: 10 }} tickFormatter={(v) => `${(v / 1000000).toFixed(0)}M`} />
+                    <XAxis type="number" tick={{ fontSize: 10 }} tickFormatter={millions} />
                     <YAxis type="category" dataKey="customer" tick={{ fontSize: 10 }} width={100} />
                     <Tooltip
-                      contentStyle={{ fontSize: 11, borderRadius: 6, border: "1px solid hsl(var(--border))" }}
-                      formatter={(v: number) => `${fmt(v)} XOF`}
+                      wrapperStyle={{ maxWidth: "100%" }}
+                      contentStyle={{ fontSize: 11, borderRadius: 6, border: "1px solid hsl(var(--border))", whiteSpace: "normal" }}
+                      formatter={(v: number) => money(v)}
                     />
-                    <Bar dataKey="revenue" fill="hsl(220, 50%, 40%)" radius={[0, 4, 4, 0]} name="CA" />
+                    <Bar dataKey="revenue" fill="hsl(220, 50%, 40%)" radius={[0, 4, 4, 0]} name={t("reporting.revenue_short")} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -281,7 +317,7 @@ export default function SalesReporting() {
       {/* Conversion Funnel */}
       <Card className="border-border mb-4">
         <CardHeader className="p-4 pb-2">
-          <CardTitle className="text-sm">Quote-to-Cash — Funnel de conversion</CardTitle>
+          <CardTitle className="text-sm">{t("reporting.funnel_title")}</CardTitle>
         </CardHeader>
         <CardContent className="p-4 pt-2 space-y-2">
           {conversionFunnel.map((stage) => {
@@ -290,12 +326,12 @@ export default function SalesReporting() {
             return (
               <div key={stage.stage} className="space-y-1">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-medium">{stage.stage}</span>
+                  <span className="font-medium">{FUNNEL_STAGE_KEYS[stage.stage] ? t(`reporting.${FUNNEL_STAGE_KEYS[stage.stage]}`) : stage.stage}</span>
                   <div className="flex items-center gap-3">
                     <span className="font-mono">{stage.count}</span>
-                    <span className="font-mono text-muted-foreground">{fmt(stage.value)} XOF</span>
+                    <span className="font-mono text-muted-foreground">{money(stage.value)}</span>
                     <Badge variant="outline" className="text-[10px] font-mono">
-                      {pct}%
+                      {t("reporting.percent", { value: pct })}
                     </Badge>
                   </div>
                 </div>
@@ -311,18 +347,18 @@ export default function SalesReporting() {
       {/* Backlog table */}
       <Card className="border-border">
         <CardHeader className="p-4 pb-2">
-          <CardTitle className="text-sm">Carnet de commandes ({backlogOrders.length})</CardTitle>
+          <CardTitle className="text-sm">{t("reporting.backlog_title", { total: backlogOrders.length })}</CardTitle>
         </CardHeader>
         <CardContent className="p-0">
           {backlogOrders.length === 0 ? (
             <div className="py-12 text-center text-xs text-muted-foreground">
-              Aucune commande en cours
+              {t("reporting.backlog_empty")}
             </div>
           ) : (
-            <Table aria-label="Carnet de commandes" className="w-full text-xs">
+            <Table aria-label={t("reporting.backlog_label")} className="w-full text-xs">
               <thead>
                 <tr className="border-b border-border bg-muted/30">
-                  {["N°", "Date", "Client", "Statut", "Reste à livrer HT (XOF)"].map((h) => (
+                  {[t("reporting.col_number"), t("reporting.col_date"), t("reporting.col_customer"), t("reporting.col_status"), t("reporting.col_remaining", { currency: base })].map((h) => (
                     <th key={h} className="px-3 py-2 text-left font-medium text-muted-foreground">
                       {h}
                     </th>
@@ -333,8 +369,8 @@ export default function SalesReporting() {
                 {backlogOrders.map((o) => (
                   <tr key={o.id} className="border-b border-border hover:bg-muted/20">
                     <td className="px-3 py-2 font-mono text-primary">{o.so_number}</td>
-                    <td className="px-3 py-2">{o.order_date}</td>
-                    <td className="px-3 py-2">{o.customer?.name || "—"}</td>
+                    <td className="px-3 py-2">{formatDate(o.order_date)}</td>
+                    <td className="px-3 py-2">{o.customer?.name || t("reporting.none")}</td>
                     <td className="px-3 py-2">
                       <Badge variant="outline" className="text-[10px]">
                         {salesStatusLabel[o.status] ?? o.status}
