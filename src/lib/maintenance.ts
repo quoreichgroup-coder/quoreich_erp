@@ -42,7 +42,7 @@ export function toLocalInput(iso: string | null | undefined): string {
 export type MaintenanceReadAction = "read_setup" | "read_notifications" | "read_orders" | "read_order" | "read_equipment"
   | "read_engineering" | "read_preventive" | "read_simulation" | "read_planning" | "read_costs" | "read_reliability" | "read_kpis"
   | "read_equipment_detail" | "read_measurements" | "read_baseline" | "read_trends"
-  | "read_technicians" | "read_my_work" | "read_technician_hours";
+  | "read_technicians" | "read_my_work" | "read_technician_hours" | "read_job_card";
 
 export interface MaintenanceLocation { id: string; code: string; name: string; parent_id: string | null; active: boolean; version: number;
   /** V341 : structure de codification (null = poste antérieur, code libre). */
@@ -100,6 +100,8 @@ export interface MaintenanceOperation {
   instructions?: string | null; work_center_id?: string | null; work_center_code?: string | null; checks?: MaintenanceOrderCheck[];
   /** V441 : technicien affecté (utilisateur de la société), null = non affectée. */
   assigned_to?: string | null; assigned_at?: string | null; assigned_by?: string | null;
+  /** V442 : nombre de personnes prévu (facultatif). */
+  crew_size?: number | null;
 }
 export interface MaintenanceOrderCheck {
   id: string; seq: number; label: string; kind: "pass_fail" | "value"; unit: string | null;
@@ -126,6 +128,8 @@ export interface MaintenanceOrder extends Omit<MaintenanceOrderSummary, "planned
   financially_closed_at?: string | null;
   /** V233–V269 : planification, demandes d'achat, disponibilité des pièces et coûts. Absent avant V268. */
   extra?: MaintenanceOrderExtra;
+  /** Gamme appliquée (code et version), lue par le détail de l'ordre. */
+  task_list_code?: string | null; task_list_revision?: number | null;
 }
 export interface MaintenanceOrderExtra {
   planned_end: string | null; requires_shutdown: boolean; shutdown_code: string | null;
@@ -281,7 +285,7 @@ export interface MaintenanceTaskList {
   id: string; code: string; revision: number; name: string; kind: "generic" | "specific"; status: "draft" | "released" | "obsolete";
   equipment_id: string | null; equipment_code: string | null; equipment_name: string | null; class_id: string | null;
   class_code: string | null; planned_hours: number; version: number;
-  operations: { seq: number; description: string; instructions: string | null; planned_hours: number;
+  operations: { seq: number; description: string; instructions: string | null; planned_hours: number; crew_size?: number | null;
     work_center_id: string | null; work_center_code: string | null; checks: MaintenanceTaskListCheck[] }[];
   materials: { item_id: string; item_code: string; item_name: string; unit: string | null; quantity: number }[];
 }
