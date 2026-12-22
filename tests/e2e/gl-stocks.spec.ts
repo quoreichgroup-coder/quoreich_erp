@@ -77,6 +77,13 @@ for (const width of [1440, 390]) {
     for (const fr of ["Vue d’ensemble des stocks", "Articles suivis", "Tous les dépôts"]) await expect(main).not.toContainText(fr);
     await contained(page);
 
+    await page.goto("/inventory/transactions", { waitUntil: "networkidle" });
+    await expect(page.getByRole("heading", { name: "Inventory: transactions" }).first()).toBeVisible();
+    await expect(page.getByRole("tab", { name: /^Movements \(\d+\)$/ })).toBeVisible();
+    await expect(page.getByRole("tab", { name: "Transfers", exact: true })).toBeVisible();
+    for (const fr of ["Mouvements de stock", "Ajustements et inventaires", "Comptabilisation"]) await expect(main).not.toContainText(fr);
+    await contained(page);
+
     await page.route("**/rest/v1/inventory_settings?*", (r) => r.fulfill({ json: { default_warehouse_id: null, auto_je_on_movement: false, adjustment_reason_required: true } }));
     await page.goto("/inventory/settings?tab=comptabilite", { waitUntil: "networkidle" });
     await expect(page.getByRole("heading", { name: "Inventory settings" }).first()).toBeVisible();
