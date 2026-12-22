@@ -104,6 +104,60 @@ class MaintenanceTendancesIT {
     assertThat(points.get(0).path("backlog_orders").asInt()).isEqualTo(0);
   }
 
+  @Test
+  @DisplayName("E1 : coûts au mois des travaux, réconciliés avec l'écran Coûts (taux du poste, taux commun, retour, prestation)")
+  void coutsReconcilies() throws Exception {
+    String wc = uuid();
+    execute("INSERT INTO eam_work_centers(id,tenant_id,code,name,hourly_rate) VALUES ('" + wc + "','" + tenant + "','MEC','Mécanique',5000)");
+    JsonNode order = rpc(planner, "create_direct_order", request().put("equipment_id", equipment).put("title", "Révision")).path("order");
+    ObjectNode prep = versioned(order);
+    prep.putArray("operations").add(JSON.createObjectNode().put("description", "Démonter").put("planned_hours", 3).put("work_center_id", wc));
+    prep.putArray("materials").add(JSON.createObjectNode().put("item_id", item).put("warehouse_id", warehouse).put("planned_quantity", 5));
+    order = rpc(planner, "save_order", prep).path("order");
+    order = rpc(approver, "release_order", versioned(order)).path("order");
+    String id = order.path("id").asString(), op = order.path("operations").get(0).path("id").asString();
+    String lastMonth = LocalDate.now().withDayOfMonth(1).minusDays(3).toString();
+
+    rpc(technician, "confirm", versioned(fresh(id)).put("operation_id", op).put("hours", 2));        // 2 h × 5 000
+    rpc(technician, "confirm", versioned(fresh(id)).put("hours", 1));                                // taux commun 5 000
+    rpc(technician, "confirm", versioned(fresh(id)).put("operation_id", op).put("hours", 1).put("work_date", lastMonth));
+    rpc(planner, "issue_parts", issue(fresh(id), 3));                                                // 3 × 5
+    rpc(planner, "return_parts", issue(fresh(id), 1));                                               // − 1 × 5
+
+    // Prestation facturée et approuvée aujourd'hui (achats posés par le propriétaire, déclencheurs coupés).
+    String svc = uuid(), pr = uuid(), rl = uuid(), po = uuid(), pl = uuid(), inv = uuid();
+    execute("SET session_replication_role = replica;"
+        + "INSERT INTO eam_work_order_services(id,tenant_id,work_order_id,description,quantity,estimated_unit_cost) VALUES ('" + svc + "','" + tenant + "','" + id + "','Usinage',1,15000);"
+        + "INSERT INTO purchase_requisitions(id,tenant_id,pr_number,requested_by) VALUES ('" + pr + "','" + tenant + "','DA-E1','" + planner + "');"
+        + "INSERT INTO requisition_lines(id,requisition_id,description,quantity) VALUES ('" + rl + "','" + pr + "','Usinage',1);"
+        + "INSERT INTO eam_order_requisitions(tenant_id,work_order_id,service_id,requisition_id,requisition_line_id,quantity) VALUES ('" + tenant + "','" + id + "','" + svc + "','" + pr + "','" + rl + "',1);"
+        + "INSERT INTO purchase_orders(id,tenant_id,po_number,supplier_id,status,supply_type,created_by) VALUES ('" + po + "','" + tenant + "','BC-E1','" + uuid() + "','received','local','" + planner + "');"
+        + "INSERT INTO po_lines(id,po_id,description,quantity,unit_cost,requisition_line_id) VALUES ('" + pl + "','" + po + "','Usinage',1,20000,'" + rl + "');"
+        + "INSERT INTO ap_invoices(id,tenant_id,invoice_number,supplier_id,due_date,created_by,due_date_manual,approval_status,invoice_date) VALUES ('" + inv + "','" + tenant + "','FF-E1','" + uuid() + "',CURRENT_DATE,'" + planner + "',false,'approved',CURRENT_DATE);"
+        + "INSERT INTO ap_invoice_lines(tenant_id,invoice_id,line_no,description,quantity,unit_price,po_line_id,net_amount) VALUES ('" + tenant + "','" + inv + "',1,'Usinage',1,20000,'" + pl + "',20000);"
+        + "SET session_replication_role = origin");
+
+    JsonNode points = rpc(planner, "read_trends", scope().put("months", 3)).path("points");
+    JsonNode now = points.get(2).path("costs"), before = points.get(1).path("costs");
+    assertThat(now.path("labour").decimalValue()).isEqualByComparingTo("15000");
+    assertThat(now.path("parts").decimalValue()).isEqualByComparingTo("10");
+    assertThat(now.path("services").decimalValue()).isEqualByComparingTo("20000");
+    assertThat(now.path("labour_hours_without_rate").decimalValue()).isEqualByComparingTo("0");
+    assertThat(before.path("labour").decimalValue()).isEqualByComparingTo("5000");
+
+    // Réconciliation : sur la fenêtre, la somme des mois égale le réel de l'écran Coûts (qui rattache tout au mois de création).
+    JsonNode costs = rpc(planner, "read_costs", scope().put("from", points.get(0).path("from").asString())
+        .put("to", LocalDate.now().toString())).path("orders").get(0).path("actual");
+    for (String key : List.of("labour", "parts", "services")) {
+      java.math.BigDecimal sum = java.math.BigDecimal.ZERO;
+      for (JsonNode p : points) sum = sum.add(p.path("costs").path(key).decimalValue());
+      assertThat(sum).as(key).isEqualByComparingTo(costs.path(key).decimalValue());
+    }
+    // Le carnet du mois en cours égale la tuile (ordres ouverts aujourd'hui).
+    JsonNode kpis = rpc(planner, "read_kpis", scope().put("from", points.get(2).path("from").asString()).put("to", LocalDate.now().toString()));
+    assertThat(points.get(2).path("backlog_orders").asInt()).isEqualTo(kpis.path("backlog").path("orders").asInt());
+  }
+
   // ─── Outils ───
 
   private JsonNode releasedOrder(int plannedQuantity) throws Exception {
@@ -115,6 +169,10 @@ class MaintenanceTendancesIT {
         .put("planned_quantity", plannedQuantity));
     order = rpc(planner, "save_order", preparation).path("order");
     return rpc(approver, "release_order", versioned(order)).path("order");
+  }
+
+  private JsonNode fresh(String id) throws Exception {
+    return rpc(planner, "read_order", scope().put("id", id)).path("order");
   }
 
   private ObjectNode issue(JsonNode order, int quantity) {

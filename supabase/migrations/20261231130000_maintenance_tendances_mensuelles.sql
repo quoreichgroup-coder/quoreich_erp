@@ -5,7 +5,7 @@
 --  * le carnet d'ordres est reconstruit à la fin du mois (création, clôture technique, annulation) : nombre d'ordres
 --    seulement, car les heures prévues et les dates planifiées d'hier ne sont pas conservées ;
 --  * les coûts sont rattachés au mois des travaux (décision D-A) : heures au jour des travaux au taux figé,
---    pièces à la date du mouvement de stock, prestations à la date de la facture fournisseur approuvée ;
+--    pièces à la date de sortie ou de retour, prestations à la date de la facture fournisseur approuvée ;
 --  * un indicateur inconnu reste null (jamais 0) ; le mois en cours est signalé partiel ; les heures sans taux sont
 --    comptées à part au lieu d'être valorisées à zéro.
 
@@ -26,24 +26,33 @@ BEGIN
     _end:=least((_m+interval '1 month')::date-1,_today);
     _k:=qerp_module_internal.eam_read_kpis(_tenant,jsonb_build_object('from',_m,'to',_end));
 
-    -- Main-d'œuvre : taux figé sur la confirmation, sinon taux du poste de l'opération ; contre-passations comprises (heures signées).
-    SELECT coalesce(sum(c.hours*coalesce(c.hourly_rate,wc.hourly_rate)),0),
-           coalesce(sum(c.hours) FILTER (WHERE coalesce(c.hourly_rate,wc.hourly_rate) IS NULL),0)
-      INTO _labour,_missing
+    -- Coûts datés, mêmes règles que eam_order_costs (écran Coûts), ordres annulés exclus comme dans eam_read_costs.
+    -- Main-d'œuvre : taux figé sur la confirmation ; sinon, sans opération, le taux commun des opérations de l'ordre ;
+    -- avec opération, le taux de son poste. Contre-passations comprises (heures signées).
+    SELECT coalesce(sum(c.hours*r.rate),0),coalesce(sum(c.hours) FILTER (WHERE r.rate IS NULL),0) INTO _labour,_missing
       FROM public.eam_confirmations c
+      JOIN public.eam_work_orders w ON w.tenant_id=c.tenant_id AND w.id=c.work_order_id AND w.status<>'cancelled'
       LEFT JOIN public.eam_work_order_operations o ON o.tenant_id=c.tenant_id AND o.id=c.operation_id
       LEFT JOIN public.eam_work_centers wc ON wc.tenant_id=o.tenant_id AND wc.id=o.work_center_id
+      CROSS JOIN LATERAL (SELECT coalesce(c.hourly_rate,CASE WHEN c.operation_id IS NULL THEN (
+          SELECT CASE WHEN count(*)>0 AND count(*)=count(c2.hourly_rate) AND count(DISTINCT c2.hourly_rate)=1 THEN max(c2.hourly_rate) END
+            FROM public.eam_work_order_operations o2
+            LEFT JOIN public.eam_work_centers c2 ON c2.tenant_id=o2.tenant_id AND c2.id=o2.work_center_id
+           WHERE o2.tenant_id=c.tenant_id AND o2.work_order_id=c.work_order_id)
+        ELSE wc.hourly_rate END) AS rate) r
      WHERE c.tenant_id=_tenant AND c.work_date BETWEEN _m AND _end;
 
-    -- Pièces : sorties moins retours, à la date et au coût du mouvement de stock.
-    SELECT coalesce(sum(-s.quantity*s.unit_cost),0) INTO _parts
-      FROM public.stock_movements s
-     WHERE s.tenant_id=_tenant AND s.reference_type='eam_work_order'
-       AND s.movement_type IN ('maintenance_issue','maintenance_return') AND s.movement_date BETWEEN _m AND _end;
+    -- Pièces : sorties moins retours, à la date et au coût enregistrés par eam_move_parts (la même valeur que
+    -- issued_value / returned_value de l'ordre, ligne par ligne).
+    SELECT coalesce(sum(CASE i.kind WHEN 'issue' THEN 1 ELSE -1 END*round(i.quantity*i.unit_cost,4)),0) INTO _parts
+      FROM public.eam_work_order_issues i
+      JOIN public.eam_work_orders w ON w.tenant_id=i.tenant_id AND w.id=i.work_order_id AND w.status<>'cancelled'
+     WHERE i.tenant_id=_tenant AND i.movement_date BETWEEN _m AND _end;
 
-    -- Prestations : factures fournisseur approuvées des demandes d'achat de prestation des ordres.
+    -- Prestations : factures fournisseur approuvées des demandes d'achat de prestation, à la date de facture.
     SELECT coalesce(sum(il.net_amount),0) INTO _services
       FROM public.eam_order_requisitions x
+      JOIN public.eam_work_orders w ON w.tenant_id=x.tenant_id AND w.id=x.work_order_id AND w.status<>'cancelled'
       JOIN public.po_lines pl ON pl.requisition_line_id=x.requisition_line_id
       JOIN public.purchase_orders po ON po.id=pl.po_id AND po.tenant_id=_tenant AND po.status NOT IN ('cancelled','rejected')
       JOIN public.ap_invoice_lines il ON il.po_line_id=pl.id
@@ -69,3 +78,6 @@ BEGIN
 END $$;
 
 INSERT INTO qerp_module_internal.eam_handlers(action,handler,is_read) VALUES ('read_trends','eam_read_trends',true);
+
+-- Comme V436 et V437 : les fonctions internes ne sont exécutables que par le dispatcher (SECURITY DEFINER).
+REVOKE ALL ON ALL FUNCTIONS IN SCHEMA qerp_module_internal FROM PUBLIC,anon,authenticated,service_role;
