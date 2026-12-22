@@ -21,20 +21,24 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useTenantId } from "@/hooks/use-tenant";
 import { useInventorySettings, useUpdateInventorySettings, useWarehouses, useMyInventoryRoles } from "@/hooks/use-inventory-data";
 import { CAMPAIGN_SCOPE_LABEL, type CampaignSettingsItemScope } from "@/lib/inventory-campaign";
+import { tr } from "@/i18n";
+import { lazyValue } from "@/i18n/lazy-value";
 
-const sections = [
-  { id: "traitement", label: "Traitement", icon: Settings },
+const SECTION_IDS = ["traitement", "catalogue", "inventaires", "documents", "comptabilite", "droits"] as const;
+const sections = lazyValue(() => [
+  { id: "traitement", label: tr("inventory:settings.tab_processing"), icon: Settings },
   { id: "catalogue", label: "", icon: Package },
-  { id: "inventaires", label: "Inventaires", icon: ClipboardList },
-  { id: "documents", label: "Documents", icon: FileText },
-  { id: "comptabilite", label: "Comptabilité", icon: BookOpen },
-  { id: "droits", label: "Droits", icon: ShieldCheck },
-];
+  { id: "inventaires", label: tr("inventory:settings.tab_counts"), icon: ClipboardList },
+  { id: "documents", label: tr("inventory:settings.tab_documents"), icon: FileText },
+  { id: "comptabilite", label: tr("inventory:settings.tab_accounting"), icon: BookOpen },
+  { id: "droits", label: tr("inventory:settings.tab_rights"), icon: ShieldCheck },
+]);
 
 function InventorySettingsSections({ tenantId }: { tenantId?: string }) {
   const { t } = useTranslation("common", { keyPrefix: "inventoryCatalogue" });
+  useTranslation("inventory");
   const [params, setParams] = useSearchParams();
-  const section = sections.find((item) => item.id === params.get("tab"))?.id ?? sections[0].id;
+  const section = SECTION_IDS.find((id) => id === params.get("tab")) ?? SECTION_IDS[0];
   const settings = useInventorySettings();
   const warehouses = useWarehouses();
   const update = useUpdateInventorySettings();
@@ -55,11 +59,11 @@ function InventorySettingsSections({ tenantId }: { tenantId?: string }) {
   const autoGl = permanent ?? Boolean(settings.data?.auto_je_on_movement ?? true);
 
   const readOnly = !canEdit && <p className="text-sm text-muted-foreground">
-    Le droit « Modifier les paramètres de stock » est requis pour modifier les réglages.
+    {tr("inventory:settings.read_only")}
   </p>;
 
   return <Tabs value={section} onValueChange={(tab) => setParams({ tab }, { replace: true })} className="space-y-4">
-    <TabsList aria-label="Sections des paramètres Stock"
+    <TabsList aria-label={tr("inventory:settings.sections")}
       className="h-auto w-full flex-wrap justify-start rounded-none border-b bg-transparent p-0 sm:flex-nowrap sm:overflow-x-auto">
       {sections.map(({ id, label, icon: Icon }) => <TabsTrigger key={id} value={id}
         className="shrink-0 gap-1.5 rounded-none border-b-2 border-transparent px-3 py-2 text-xs data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:text-primary data-[state=active]:shadow-none">
@@ -67,53 +71,53 @@ function InventorySettingsSections({ tenantId }: { tenantId?: string }) {
       </TabsTrigger>)}
     </TabsList>
 
-    {tenantId && settings.isPending && <p role="status" className="text-sm">Chargement des paramètres de cette société…</p>}
+    {tenantId && settings.isPending && <p role="status" className="text-sm">{tr("inventory:settings.loading")}</p>}
     {settings.isError && <div role="alert" className="text-sm text-destructive">{settings.error.message}{" "}
-      <Button size="sm" variant="outline" onClick={() => void settings.refetch()}>Réessayer</Button></div>}
+      <Button size="sm" variant="outline" onClick={() => void settings.refetch()}>{tr("inventory:settings.retry")}</Button></div>}
 
     <TabsContent value="traitement">
       <Card className="max-w-2xl">
-        <CardHeader><CardTitle className="text-sm">Règles des mouvements</CardTitle></CardHeader>
+        <CardHeader><CardTitle className="text-sm">{tr("inventory:settings.movement_rules")}</CardTitle></CardHeader>
         <CardContent className="space-y-4">
           <div className="space-y-1">
-            <Label htmlFor="inventory-negative">Stock négatif autorisé</Label>
+            <Label htmlFor="inventory-negative">{tr("inventory:settings.negative")}</Label>
             <div className="flex items-center gap-2">
               <Switch id="inventory-negative" checked={negative} disabled={formsDisabled}
                 onCheckedChange={(value) => setProcessing({ ...processing, negative_stock_allowed: value })} />
-              <span className="text-sm text-muted-foreground">{negative ? "Autorisé" : "Bloqué"}</span>
+              <span className="text-sm text-muted-foreground">{negative ? tr("inventory:settings.allowed") : tr("inventory:settings.blocked")}</span>
             </div>
           </div>
           <div className="space-y-1">
-            <Label htmlFor="inventory-reason-required">Motif obligatoire sur les ajustements manuels</Label>
+            <Label htmlFor="inventory-reason-required">{tr("inventory:settings.reason_required")}</Label>
             <div className="flex items-center gap-2">
               <Switch id="inventory-reason-required" checked={reasonRequired} disabled={formsDisabled}
                 onCheckedChange={(value) => setProcessing({ ...processing, adjustment_reason_required: value })} />
-              <span className="text-sm text-muted-foreground">{reasonRequired ? "Obligatoire" : "Facultatif"}</span>
+              <span className="text-sm text-muted-foreground">{reasonRequired ? tr("inventory:settings.mandatory") : tr("inventory:settings.optional")}</span>
             </div>
           </div>
           <div className="space-y-1">
-            <Label htmlFor="inventory-expired-policy">Lots périmés au prélèvement automatique</Label>
+            <Label htmlFor="inventory-expired-policy">{tr("inventory:settings.expired")}</Label>
             <select id="inventory-expired-policy" className="flex h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
               value={expiredPolicy} disabled={formsDisabled} onChange={(e) => setProcessing({ ...processing, expired_batch_policy: e.target.value })}>
-              <option value="block_deliveries">Exclus des livraisons clients</option>
-              <option value="block_all">Exclus de toutes les sorties</option>
-              <option value="allow">Autorisés</option>
+              <option value="block_deliveries">{tr("inventory:settings.expired_deliveries")}</option>
+              <option value="block_all">{tr("inventory:settings.expired_all")}</option>
+              <option value="allow">{tr("inventory:settings.expired_allow")}</option>
             </select>
-            <p className="text-xs text-muted-foreground">Les sorties prennent d'abord le lot dont la péremption est la plus proche (FEFO).</p>
+            <p className="text-xs text-muted-foreground">{tr("inventory:settings.fefo")}</p>
           </div>
           <div className="space-y-1">
-            <Label htmlFor="inventory-availability-check">Contrôle de disponibilité</Label>
+            <Label htmlFor="inventory-availability-check">{tr("inventory:settings.availability")}</Label>
             <select id="inventory-availability-check" className="flex h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
               value={availabilityCheck} disabled={formsDisabled} onChange={(e) => setProcessing({ ...processing, availability_check: e.target.value })}>
-              <option value="off">Arrêté</option>
-              <option value="warn">Avertir</option>
-              <option value="block">Bloquer</option>
+              <option value="off">{tr("inventory:settings.av_off")}</option>
+              <option value="warn">{tr("inventory:settings.av_warn")}</option>
+              <option value="block">{tr("inventory:settings.av_block")}</option>
             </select>
-            <p className="text-xs text-muted-foreground">À la confirmation d'une commande client, à la libération d'un ordre de maintenance et à chaque réservation : les besoins réservés sont comparés au stock libre du dépôt. Les sorties ne sont jamais bloquées par ce contrôle.</p>
+            <p className="text-xs text-muted-foreground">{tr("inventory:settings.availability_help")}</p>
           </div>
           {readOnly}
           <Button size="sm" disabled={formsDisabled || !Object.keys(processing).length}
-            onClick={() => update.mutate(processing, { onSuccess: () => setProcessing({}) })}>Enregistrer le traitement</Button>
+            onClick={() => update.mutate(processing, { onSuccess: () => setProcessing({}) })}>{tr("inventory:settings.save_processing")}</Button>
         </CardContent>
       </Card>
     </TabsContent>
@@ -122,25 +126,25 @@ function InventorySettingsSections({ tenantId }: { tenantId?: string }) {
 
     <TabsContent value="inventaires" className="grid items-start gap-4 lg:grid-cols-2">
       <Card>
-        <CardHeader><CardTitle className="text-sm">Préparation des campagnes</CardTitle></CardHeader>
+        <CardHeader><CardTitle className="text-sm">{tr("inventory:settings.campaign_prep")}</CardTitle></CardHeader>
         <CardContent className="space-y-3">
-          <Label htmlFor="inventory-default-depot">Dépôt proposé par défaut</Label>
+          <Label htmlFor="inventory-default-depot">{tr("inventory:settings.default_depot")}</Label>
           <select id="inventory-default-depot" className="min-w-0 max-w-full block h-9 w-full rounded-md border border-input bg-background px-2"
             value={defaultDepot} disabled={formsDisabled || !warehouses.isSuccess} onChange={(event) => setDepot(event.target.value)}>
-            <option value="">Aucun dépôt par défaut</option>
+            <option value="">{tr("inventory:settings.no_default_depot")}</option>
             {(warehouses.data ?? []).map((warehouse) => <option key={warehouse.id} value={warehouse.id}>
               {warehouse.code} — {warehouse.name}
             </option>)}
           </select>
-          {warehouses.isError && <p role="alert">Impossible de charger les dépôts de la société.</p>}
-          <Label htmlFor="inventory-default-scope">Articles proposés à l’ouverture</Label>
+          {warehouses.isError && <p role="alert">{tr("inventory:settings.depots_error")}</p>}
+          <Label htmlFor="inventory-default-scope">{tr("inventory:settings.default_scope")}</Label>
           <select id="inventory-default-scope" className="min-w-0 max-w-full block h-9 w-full rounded-md border border-input bg-background px-2"
             value={itemScope} disabled={formsDisabled} onChange={(event) => setScope(event.target.value as CampaignSettingsItemScope)}>
             {Object.entries(CAMPAIGN_SCOPE_LABEL).filter(([value]) => value !== "cycle")
               .map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
           <p className="text-sm text-muted-foreground">
-            La liste et le périmètre sont figés à l’ouverture. Les articles affectés sans mouvement peuvent être inclus pour compter les excédents.
+            {tr("inventory:settings.scope_help")}
           </p>
           {readOnly}
           <Button size="sm" disabled={formsDisabled || (depot !== undefined && !warehouses.isSuccess) || (depot === undefined && scope === undefined)}
@@ -148,9 +152,9 @@ function InventorySettingsSections({ tenantId }: { tenantId?: string }) {
               ...(depot !== undefined ? { default_warehouse_id: defaultDepot || null } : {}),
               ...(scope !== undefined ? { campaign_item_scope: itemScope } : {}),
             }, { onSuccess: () => { setDepot(undefined); setScope(undefined); } })}>
-            Enregistrer la préparation
+            {tr("inventory:settings.save_prep")}
           </Button>
-          <p className="text-sm"><Link className="text-primary underline" to="/inventory/transactions?tab=campaign-catalog">Ouvrir le catalogue des campagnes</Link></p>
+          <p className="text-sm"><Link className="text-primary underline" to="/inventory/transactions?tab=campaign-catalog">{tr("inventory:settings.open_catalog")}</Link></p>
         </CardContent>
       </Card>
       {canEdit && tenantId && <InventoryCampaignPolicyCard tenantId={tenantId} />}
@@ -163,18 +167,18 @@ function InventorySettingsSections({ tenantId }: { tenantId?: string }) {
 
     <TabsContent value="comptabilite" className="grid items-start gap-4 lg:grid-cols-2">
       <Card>
-        <CardHeader><CardTitle className="text-sm">Suivi comptable des stocks</CardTitle></CardHeader>
+        <CardHeader><CardTitle className="text-sm">{tr("inventory:settings.accounting")}</CardTitle></CardHeader>
         <CardContent className="space-y-3">
-          <Label htmlFor="inventory-permanent">Inventaire permanent</Label>
+          <Label htmlFor="inventory-permanent">{tr("inventory:settings.permanent")}</Label>
           <div className="flex items-center gap-2">
             <Switch id="inventory-permanent" checked={autoGl} disabled={formsDisabled} onCheckedChange={setPermanent} />
-            <span className="text-sm text-muted-foreground">{autoGl ? "Écriture à chaque mouvement valorisé" : "Inventaire intermittent"}</span>
+            <span className="text-sm text-muted-foreground">{autoGl ? tr("inventory:settings.permanent_on") : tr("inventory:settings.periodic")}</span>
           </div>
-          <p className="text-sm text-muted-foreground">Les sorties comptables utilisent le coût moyen de l’article et les comptes configurés par rôle. La valorisation FIFO concerne les états et les clôtures de stock. Le passage au Grand livre suit le réglage ci-dessous.</p>
+          <p className="text-sm text-muted-foreground">{tr("inventory:settings.accounting_help")}</p>
           {readOnly}
           <Button size="sm" disabled={formsDisabled || permanent === undefined}
             onClick={() => update.mutate({ auto_je_on_movement: autoGl }, { onSuccess: () => setPermanent(undefined) })}>
-            Enregistrer la comptabilité
+            {tr("inventory:settings.save_accounting")}
           </Button>
         </CardContent>
       </Card>
@@ -187,12 +191,13 @@ function InventorySettingsSections({ tenantId }: { tenantId?: string }) {
 }
 
 export default function InventorySettings() {
+  useTranslation("inventory");
   const { data: tenantId } = useTenantId();
   return <PageShell>
-    <Breadcrumb items={[{ label: "Stocks" }, { label: "Gestion des stocks", href: "/inventory" }, { label: "Paramètres" }]} />
-    <GuidanceBanner title="Paramètres Stock"
-      description="Configurez par société les règles de traitement, les inventaires, les références de campagne, les comptes et les droits." />
-    <PageHeader title="Paramètres Stock" />
+    <Breadcrumb items={[{ label: tr("inventory:control.bc_stocks") }, { label: tr("inventory:control.bc_module"), href: "/inventory" }, { label: tr("inventory:settings.bc_settings") }]} />
+    <GuidanceBanner title={tr("inventory:settings.title")}
+      description={tr("inventory:settings.banner")} />
+    <PageHeader title={tr("inventory:settings.title")} />
     <InventorySettingsSections key={tenantId ?? ""} tenantId={tenantId} />
   </PageShell>;
 }

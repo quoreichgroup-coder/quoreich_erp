@@ -119,6 +119,9 @@ class DossiersImportFraisApprocheIT {
     assertThat(texte("SELECT average_cost::int::text FROM items WHERE id = '" + B + "'")).isEqualTo("4600");
     assertThat(texte("SELECT string_agg(g.code || ':' || l.debit::bigint || '/' || l.credit::bigint, ' ' ORDER BY g.code) FROM journal_lines l JOIN gl_accounts g ON g.id = l.account_id"
         + " WHERE l.entry_id = (SELECT allocation_entry_id FROM import_files WHERE id = '" + dossier + "')")).isEqualTo("311:21400/0 6031:0/21400");
+    // V451 : l'écriture de répartition ne se contre-passe pas seule depuis le grand livre (le coût moyen resterait augmenté).
+    assertThatThrownBy(() -> asUser("SELECT reverse_journal_entry(allocation_entry_id, '2031-04-15', 'Essai')::text FROM import_files WHERE id = '" + dossier + "'"))
+        .hasMessageContaining("frais d'approche");
 
     // Dossier figé : ni frais ni modification ; la clôture reste possible.
     assertThatThrownBy(() -> asUser("INSERT INTO import_file_costs (import_file_id, cost_type_id, amount) VALUES ('" + dossier + "', '" + type("FRET") + "', 1) RETURNING id::text"))

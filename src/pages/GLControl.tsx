@@ -158,7 +158,7 @@ function Concordance() {
                   <td className="px-3 py-2">{r.label}</td>
                   <td className="text-right tabular-nums">{fmt(r.subledger)}</td><td className="text-right tabular-nums">{fmt(r.ledger)}</td>
                   <td className={cn("text-right tabular-nums", r.difference !== 0 && r.status === "warning" && "text-destructive font-medium")}>{fmt(r.difference)}</td>
-                  <td className="pl-3">{r.status === "pass" ? <StatusBadge status="success" label={tr("gl:control.concordant")} /> : r.status === "pending" ? <StatusBadge status="info" label={statusLabel("pending")} /> : <StatusBadge status="warning" label={tr("gl:control.ecart_a_justifier")} />}</td>
+                  <td className="pl-3">{r.status === "pass" ? <StatusBadge status="success" label={tr("gl:control.concordant")} /> : r.status === "pending" ? <StatusBadge status="info" label={statusLabel("pending")} /> : r.status === "info" ? <StatusBadge status="Draft" label={tr("gl:control.non_comparable")} /> : <StatusBadge status="warning" label={tr("gl:control.ecart_a_justifier")} />}</td>
                   <td className="text-muted-foreground max-w-[24rem]">{r.detail}</td>
                 </tr>
               ))}
@@ -369,7 +369,7 @@ export default function GLControl() {
     { label: tr("gl:control.anomalies_critiques"), value: open.filter((f) => f.severity === "critical").length, icon: AlertTriangle, bad: true },
     { label: tr("gl:control.anomalies_a_examiner"), value: open.filter((f) => f.severity !== "critical").length, icon: Eye, bad: false },
     { label: tr("gl:control.controles_d_integrite_en_defaut"), value: (integrity.data ?? []).filter((c) => c.status !== "pass").length, icon: ShieldCheck, bad: true },
-    { label: tr("gl:control.livres_non_concordants"), value: (recon.data ?? []).filter((r) => r.status !== "pass").length, icon: Scale, bad: true },
+    { label: tr("gl:control.livres_non_concordants"), value: (recon.data ?? []).filter((r) => r.status !== "pass" && r.status !== "info").length, icon: Scale, bad: true },
     { label: tr("gl:control.periodes_ouvertes"), value: periods.filter((p: any) => p.status === "open").length, icon: Clock, bad: false },
   ];
 

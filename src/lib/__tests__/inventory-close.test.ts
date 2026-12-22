@@ -43,7 +43,7 @@ describe("close_inventory_period — permission gating", () => {
     const store = createCloseStore();
     const r = closeInventoryPeriod(store, { ...allowed, hasClosePerm: false }, "2026-06");
     expect(r.status).toBe("forbidden");
-    expect(r.message).toMatch(/Contrôleur Stock/);
+    expect(r.message).toMatch(/inventory\.close/);
     expect(store.closes).toHaveLength(0);
     expect(store.audit).toHaveLength(0);
   });

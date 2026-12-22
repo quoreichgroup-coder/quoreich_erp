@@ -86,3 +86,18 @@ describe("inventory-roles: tooltip / hint", () => {
     expect(actionTooltip(p, "adjust")).toBe("");
   });
 });
+
+describe("inventory-roles: langue", () => {
+  it("l'infobulle de droit manquant suit la langue", async () => {
+    const { i18n } = await import("@/i18n");
+    await i18n.changeLanguage("en");
+    try {
+      const hint = missingRoleHint("export");
+      expect(hint).toMatch(/Required permission: “Export stock data”/);
+      expect(hint).toMatch(/Inventory manager, Inventory controller/);
+      expect(hint).not.toMatch(/verrouillée|Responsable/);
+    } finally {
+      await i18n.changeLanguage("fr");
+    }
+  });
+});

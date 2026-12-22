@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import { formatNumber } from "@/lib/locale-format";
 import { Download, FileSpreadsheet, Package, Plus, Upload, Warehouse } from "lucide-react";
 import { Breadcrumb } from "@/components/Breadcrumb";
 import { BulkBar, countSelectedOnPage, SelectAllHead, SelectCell, useSelection } from "@/components/BulkSelection";
@@ -32,7 +33,10 @@ import { useTenantInfo } from "@/hooks/use-tenant-currency";
 import { multiplyDecimalText } from "@/lib/decimal-text";
 import { exportTable, type ExportFormat } from "@/lib/table-export";
 
-const formatter = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 });
+// Colonnes triables : clé de tri, clé de traduction (identifiants, pas du texte affiché).
+const ITEM_COLUMNS = [["code", "code"], ["name", "name"], ["category", "category"], ["typeLabel", "type"], ["quantity", "quantity"],
+  ["average", "average"], ["value", "value"], ["reorder_level", "reorder_level"], ["status", "status"]] as const;
+const formatter = { format: (value: number) => formatNumber(value) };
 const lookUpId = (row: { id: string }) => row.id;
 const csvText = (value: string | null | undefined) =>
   value && (/^[\s\uFEFF]*[=+@-]/.test(value) || /^[\t\r\n]/.test(value)) ? `'${value}` : value ?? "";
@@ -249,8 +253,7 @@ function InventoryMasterDataContent({ allowLink, pending, error, retry }: {
           <Table aria-label={t("items")} mobileColumns={itemColumns}>
             <TableHeader><TableRow className="bg-muted/30">
               {canSelect && <SelectAllHead sel={selection} pageIds={pageIds} label={t("selectPage")} />}
-              {([["code", "code"], ["name", "name"], ["category", "category"], ["typeLabel", "type"], ["quantity", "quantity"],
-                ["average", "average"], ["value", "value"], ["reorder_level", "reorder_level"], ["status", "status"]] as const)
+              {ITEM_COLUMNS
                 .map(([key, label]) => <SortableHead key={key} label={t(label)} sortKey={key} sort={table.sort} onSort={table.toggleSort} />)}
             </TableRow></TableHeader>
             <TableBody>
