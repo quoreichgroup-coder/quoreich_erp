@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
-  closingBlock, hasLiveFinalConfirmation, hourVariances, maintenanceKpis, orderActions, overdueOrders, parsePositive, plannedBreakdown, remainingHours, returnable,
+  callSkippable, calledCycles, closingBlock, cyclesInput, hasLiveFinalConfirmation, hourVariances, maintenanceKpis, orderActions, overdueOrders, parsePositive, planCycleChecks, plannedBreakdown, remainingHours, returnable,
   reversibleConfirmations,
-  type MaintenanceConfirmation, type MaintenanceNotification, type MaintenanceOrderSummary,
+  type MaintenanceConfirmation, type MaintenanceNotification, type MaintenanceOrderSummary, type MaintenancePlanCall, type MaintenanceTaskList,
 } from "../maintenance";
 
 const confirmation = (over: Partial<MaintenanceConfirmation>): MaintenanceConfirmation => ({
@@ -85,5 +85,35 @@ describe("maintenance — règles d'écran", () => {
     expect(maintenanceKpis(orders, notifications)).toEqual({ open: 1, inProgress: 1, closed: 1, hours: 4.75, partsValue: 15, newNotifications: 1 });
     expect(overdueOrders(orders, "2026-12-10").map((o) => o.id)).toEqual(["a"]);
     expect(hourVariances(orders).map((o) => [o.id, o.variance])).toEqual([["c", 1.25]]);
+  });
+});
+
+describe("maintenance — plans préventifs (V436)", () => {
+  const cycle = { id: "c1", label: "Mensuel", interval: "30", unit: "day" as const, task_list_code: "G1" };
+  const call = (over: Partial<MaintenancePlanCall>): MaintenancePlanCall =>
+    ({ id: "k", due_date: "2026-12-01", due_counter: null, status: "called", order_number: "OTM-1", order_status: "draft", cycle_ids: ["c1"], ...over });
+
+  it("envoie l'identifiant des cycles existants, et la gamme vide explicitement", () => {
+    expect(cyclesInput([cycle, { label: " ", interval: "2,5", unit: "month", task_list_code: "" }], "time")).toEqual([
+      { id: "c1", label: "Mensuel", interval_value: 30, unit: "day", task_list_code: "G1" },
+      { interval_value: 2.5, unit: "month", task_list_code: null },
+    ]);
+    expect(cyclesInput([{ ...cycle, unit: "month" }], "counter")[0].unit).toBe("counter");
+  });
+
+  it("signale un cycle sans gamme et une gamme qui exige un dépôt", () => {
+    const list = (code: string, parts: number) => ({ code, materials: Array(parts).fill({}) }) as unknown as MaintenanceTaskList;
+    expect(planCycleChecks([cycle], [list("G1", 1), list("G2", 0)])).toEqual({ withoutList: false, parts: true });
+    expect(planCycleChecks([{ ...cycle, task_list_code: "G2" }, { ...cycle, task_list_code: "" }], [list("G1", 1), list("G2", 0)]))
+      .toEqual({ withoutList: true, parts: false });
+  });
+
+  it("fige les cycles appelés et ne saute qu'un appel dont l'ordre n'est pas libéré", () => {
+    expect([...calledCycles({ calls: [call({}), call({ cycle_ids: ["c2", "c1"] })] })]).toEqual(["c1", "c2"]);
+    expect(calledCycles(null).size).toBe(0);
+    expect(callSkippable(call({}))).toBe(true);
+    expect(callSkippable(call({ order_status: null }))).toBe(true);
+    expect(callSkippable(call({ order_status: "released" }))).toBe(false);
+    expect(callSkippable(call({ status: "completed" }))).toBe(false);
   });
 });

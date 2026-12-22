@@ -329,15 +329,45 @@ export interface MaintenanceAlert {
 }
 export interface MaintenancePlanCall {
   id: string; due_date: string | null; due_counter: number | null; status: string; order_number: string | null;
+  cycle_ids?: string[]; work_order_id?: string | null; order_status?: OrderStatus | null; skip_reason?: string | null;
+  /** V436 : jour des derniers travaux confirmés, et compteur connu ce jour-là. */
+  completed_on?: string | null; completed_counter?: number | null;
 }
+/** Prochaine échéance d'un cycle, calculée par le moteur ; `waiting_completion` = l'appel précédent n'est pas encore soldé. */
+export interface MaintenancePlanNext { cycle_id: string; label: string; due_date?: string | null; due_counter?: number | null; waiting_completion?: boolean }
 export interface MaintenancePlan {
   id: string; code: string; name: string; kind: "time" | "counter"; status: string; scheduling: "fixed" | "from_completion";
   equipment_code: string; equipment_name: string; point_code: string | null; point_unit: string | null;
   current_counter: number | null; version: number;
-  cycles: { id: string; label: string; interval_value: number; unit: CycleUnit }[];
+  equipment_id?: string; strategy_code?: string | null; start_date?: string; start_counter?: number | null; call_horizon_days?: number | null;
+  counter_call_offset?: number; priority?: MaintenancePriority; warehouse_id?: string | null; next?: MaintenancePlanNext[];
+  cycles: { id: string; label: string; interval_value: number; unit: CycleUnit; task_list_code?: string | null }[];
   calls: MaintenancePlanCall[];
   /** V401 (audit M-03) : dernière erreur d'appel du plan ; les autres plans sont traités quand même. */
   last_call_error?: string | null; last_call_error_at?: string | null;
+}
+/** Cycle en cours de saisie. `id` : cycle existant, que la base garde pour ne pas couper ses appels passés. */
+export interface PlanCycleDraft { id?: string; label: string; interval: string; unit: CycleUnit; task_list_code: string }
+
+/** Cycles envoyés à la base ; le libellé vide est laissé à la base, la gamme vide est explicite. */
+export function cyclesInput(cycles: PlanCycleDraft[], kind: "time" | "counter") {
+  return cycles.map((c) => ({
+    ...(c.id ? { id: c.id } : {}), ...(c.label.trim() ? { label: c.label.trim() } : {}),
+    interval_value: parseAmount(c.interval), unit: kind === "counter" ? "counter" : c.unit, task_list_code: c.task_list_code || null,
+  }));
+}
+/** Cycles déjà appelés : leur intervalle ne change plus et ils ne se retirent plus (même règle que la base, V436). */
+export function calledCycles(plan: Pick<MaintenancePlan, "calls"> | null): Set<string> {
+  return new Set((plan?.calls ?? []).flatMap((c) => c.cycle_ids ?? []));
+}
+/** Ce que les gammes choisies impliquent : un cycle sans gamme donne un ordre vide, une gamme avec pièces exige un dépôt. */
+export function planCycleChecks(cycles: PlanCycleDraft[], lists: MaintenanceTaskList[]) {
+  const chosen = new Set(cycles.map((c) => c.task_list_code).filter(Boolean));
+  return { withoutList: cycles.some((c) => !c.task_list_code), parts: lists.some((t) => chosen.has(t.code) && t.materials.length > 0) };
+}
+/** Un appel se saute tant que son ordre n'est pas libéré (la base refuse ensuite). */
+export function callSkippable(call: MaintenancePlanCall): boolean {
+  return call.status === "called" && (!call.order_status || call.order_status === "draft");
 }
 export interface MaintenanceStrategy {
   id: string; code: string; name: string; unit: CycleUnit; active: boolean; version: number;
@@ -350,7 +380,7 @@ export interface MaintenancePreventive {
 export function compatibleStrategies(strategies: MaintenanceStrategy[], kind: "time" | "counter") {
   return strategies.filter((s) => s.active && (s.unit === "counter") === (kind === "counter") && s.packages.length > 0);
 }
-export interface MaintenanceDue { plan_code: string; plan_name: string; cycle: string | null; due_date: string | null; due_counter?: number; estimated: boolean }
+export interface MaintenanceDue { plan_code: string; plan_name: string; cycle: string | null; due_date: string | null; due_counter?: number; estimated: boolean; waiting_completion?: boolean }
 
 export interface MaintenancePlanningOrder {
   id: string; number: string; title: string; status: OrderStatus; priority: MaintenancePriority; equipment_id: string; equipment_code: string;

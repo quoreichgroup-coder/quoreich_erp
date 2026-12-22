@@ -13,28 +13,25 @@ import { parseAmount, personName } from "@/lib/maintenance";
 import { useMaintenanceRun } from "@/hooks/use-maintenance";
 import { useMaintenanceRead } from "@/hooks/use-maintenance";
 import {
-  ALERT_STATUS_LABEL, CYCLE_UNIT_LABEL, PRIORITY_LABEL,
-  type CycleUnit, type MaintenanceAlert, type MaintenanceMeasurement, type MaintenanceDue, type MaintenancePlan, type MaintenancePoint,
-  type MaintenancePreventive as Preventive, type MaintenanceSetup, type MaintenanceStrategy, compatibleStrategies,
+  ALERT_STATUS_LABEL,
+  type MaintenanceAlert, type MaintenanceMeasurement, type MaintenanceDue, type MaintenancePoint,
+  type MaintenancePreventive as Preventive, type MaintenanceSetup,
 } from "@/lib/maintenance";
+import { PlansCard } from "@/components/maintenance/PreventivePlans";
 import { StrategiesCard } from "@/components/maintenance/MaintenanceStrategies";
 import { formatNumber } from "@/lib/locale-format";
 
 import { tr } from "@/i18n";
-import { lazyValue } from "@/i18n/lazy-value";
-const PLAN_STATUS_LABEL: Record<string, string> = lazyValue(() => ({ active: tr("maintenance:labels.plan_status.active"), inactive: tr("maintenance:labels.plan_status.inactive"), draft: tr("maintenance:labels.plan_status.draft") }));
-const CALL_STATUS_LABEL: Record<string, string> = lazyValue(() => ({ called: tr("maintenance:labels.call_status.called"), completed: tr("maintenance:labels.call_status.completed"), skipped: tr("maintenance:labels.call_status.skipped") }));
-
 /**
  * Préventif et conditionnel (V267) : points de mesure et relevés, plans calendaires ou par compteur, lancement de la
  * planification (appels → ordres préventifs), alertes de seuil à qualifier, échéancier simulé.
  */
 export function MaintenancePreventive({ tenantId, setup }: { tenantId: string; setup: MaintenanceSetup }) {
   const data = useMaintenanceRead<Preventive>(tenantId, "read_preventive");
-  const simulation = useMaintenanceRead<{ dues: MaintenanceDue[] }>(tenantId, "read_simulation", { days: 90 });
+  const simulation = useMaintenanceRead<{ dues: MaintenanceDue[]; truncated?: boolean }>(tenantId, "read_simulation", { days: 90 });
   const { run, busy } = useMaintenanceRun(tenantId);
   const can = (code: string) => setup.permissions[`maintenance.${code}`] === true;
-  const [dialog, setDialog] = useState<null | "point" | "plan" | { reading: MaintenancePoint } | { alert: MaintenanceAlert }>(null);
+  const [dialog, setDialog] = useState<null | "point" | { reading: MaintenancePoint } | { alert: MaintenanceAlert }>(null);
   const [readings, setReadings] = useState<MaintenancePoint | null>(null);
   const close = () => setDialog(null);
 
@@ -44,37 +41,7 @@ export function MaintenancePreventive({ tenantId, setup }: { tenantId: string; s
   const openAlerts = alerts.filter((a) => a.status === "open" || a.status === "acknowledged");
 
   return <div className="space-y-4">
-    <Card>
-      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
-        <CardTitle>{tr("maintenance:preventive.plans_de_maintenance")}</CardTitle>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="outline" disabled={!can("preventive") || busy} onClick={async () => {
-            const reply = await run("run_scheduling", {});
-            if (reply) {
-              const calls = (reply.calls as unknown[] | undefined)?.length ?? 0;
-              toast.success(calls > 0 ? tr("maintenance:tpl.preventive_created", { n: calls }) : tr("maintenance:messages.aucune_echeance_a_appeler"));
-              // V401 (M-03) : un plan en échec n'arrête plus les autres ; il est signalé ici et sur sa ligne.
-              const failures = (reply.failures as { plan_code: string; error: string }[] | undefined) ?? [];
-              if (failures.length > 0) {
-                toast.warning(`${tr("maintenance:audit.failures_title")} : ${failures.map((f) => `${f.plan_code} (${f.error})`).join(" ; ")}`);
-              }
-            }
-          }}>{tr("maintenance:preventive.lancer_la_planification")}</Button>
-          <Button disabled={!can("preventive") || setup.equipment.length === 0} onClick={() => setDialog("plan")}>{tr("maintenance:preventive.nouveau_plan")}</Button>
-        </div>
-      </CardHeader>
-      <CardContent className="overflow-x-auto">
-        <Table aria-label={tr("maintenance:preventive.plans_de_maintenance")}>
-          <TableHeader><TableRow><TableHead>{tr("maintenance:preventive.code")}</TableHead><TableHead>{tr("maintenance:preventive.plan")}</TableHead><TableHead>{tr("maintenance:preventive.equipement")}</TableHead>
-            <TableHead>{tr("maintenance:preventive.cycle")}</TableHead><TableHead>{tr("maintenance:preventive.statut")}</TableHead><TableHead>{tr("maintenance:preventive.derniers_appels")}</TableHead></TableRow></TableHeader>
-          <TableBody>
-            {plans.map((p) => <PlanRow key={p.id} plan={p} />)}
-            {plans.length === 0 && <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground">
-              {tr("maintenance:preventive.aucun_plan_creez_en_un_pour_generer_des_ordres")}</TableCell></TableRow>}
-          </TableBody>
-        </Table>
-      </CardContent>
-    </Card>
+    <PlansCard tenantId={tenantId} setup={setup} plans={plans} points={points} strategies={data.data.strategies ?? []} />
 
     <StrategiesCard strategies={data.data.strategies ?? []} canEdit={can("preventive")} busy={busy}
       onSave={(d) => run("save_strategy", d, tr("maintenance:messages.strategie_enregistree"))} />
@@ -130,13 +97,18 @@ export function MaintenancePreventive({ tenantId, setup }: { tenantId: string; s
     <Card>
       <CardHeader><CardTitle>{tr("maintenance:preventive.echeancier_des_90_prochains_jours")}</CardTitle></CardHeader>
       <CardContent className="overflow-x-auto">
+        <p className="mb-2 text-xs text-muted-foreground">{tr("maintenance:plan.simulation_help")}</p>
+        {simulation.data?.truncated && <p className="mb-2 text-xs text-muted-foreground">{tr("maintenance:plan.simulation_truncated")}</p>}
         {simulation.error && <p role="alert" className="text-sm text-destructive">{simulation.error.message}</p>}
         <Table aria-label={tr("maintenance:preventive.echeancier_des_90_prochains_jours")}>
           <TableHeader><TableRow><TableHead>{tr("maintenance:preventive.echeance")}</TableHead><TableHead>{tr("maintenance:preventive.plan")}</TableHead><TableHead>{tr("maintenance:preventive.cycle")}</TableHead></TableRow></TableHeader>
           <TableBody>
             {(simulation.data?.dues ?? []).map((d, i) => <TableRow key={i}>
-              <TableCell>{d.due_date ? formatDate(d.due_date) : tr("maintenance:tpl.at_counter", { value: formatNumber(Number(d.due_counter)) })}
-                {d.estimated && <span className="text-xs text-muted-foreground"> {tr("maintenance:preventive.estimee")}</span>}</TableCell>
+              <TableCell>{d.waiting_completion ? tr("maintenance:plan.waiting")
+                : d.due_date ? formatDate(d.due_date) : tr("maintenance:tpl.at_counter", { value: formatNumber(Number(d.due_counter)) })}
+                {d.due_date && d.due_counter != null &&
+                  <span className="text-xs text-muted-foreground"> · {tr("maintenance:tpl.at_counter", { value: formatNumber(Number(d.due_counter)) })}</span>}
+                {d.estimated && !d.waiting_completion && <span className="text-xs text-muted-foreground"> {tr("maintenance:preventive.estimee")}</span>}</TableCell>
               <TableCell>{d.plan_code} — {d.plan_name}</TableCell><TableCell>{d.cycle ?? "—"}</TableCell>
             </TableRow>)}
             {simulation.data?.dues.length === 0 && <TableRow><TableCell colSpan={3} className="text-center text-muted-foreground">
@@ -148,8 +120,6 @@ export function MaintenancePreventive({ tenantId, setup }: { tenantId: string; s
 
     {dialog === "point" && <PointDialog setup={setup} busy={busy} onClose={close}
       onSubmit={async (d) => { if (await run("save_measuring_point", d, tr("maintenance:messages.point_de_mesure_cree"))) close(); }} />}
-    {dialog === "plan" && <PlanDialog setup={setup} points={points} strategies={data.data.strategies ?? []} busy={busy} onClose={close}
-      onSubmit={async (d) => { if (await run("save_plan", d, tr("maintenance:messages.plan_enregistre"))) close(); }} />}
     {dialog && typeof dialog === "object" && "reading" in dialog && <ReadingDialog point={dialog.reading} busy={busy} onClose={close}
       onSubmit={async (d) => {
         const reply = await run("record_measurement", d, tr("maintenance:messages.releve_enregistre"));
@@ -171,25 +141,6 @@ function limits(p: MaintenancePoint) {
   const parts = [p.lower_limit !== null ? `min ${formatNumber(Number(p.lower_limit))}` : null,
     p.upper_limit !== null ? `max ${formatNumber(Number(p.upper_limit))}` : null].filter(Boolean);
   return parts.length ? parts.join(" · ") : "—";
-}
-
-function PlanRow({ plan }: { plan: MaintenancePlan }) {
-  const cycles = plan.cycles.map((c) => `${formatNumber(Number(c.interval_value))} ${CYCLE_UNIT_LABEL[c.unit]}`).join(" + ");
-  return <TableRow>
-    <TableCell className="font-mono text-xs">{plan.code}</TableCell>
-    <TableCell>{plan.name}{plan.kind === "counter" && plan.point_code &&
-      <div className="text-xs text-muted-foreground">{tr("maintenance:preventive.compteur")} {plan.point_code} : {plan.current_counter !== null
-        ? `${formatNumber(Number(plan.current_counter))} ${plan.point_unit ?? ""}` : tr("maintenance:preventive.aucun_releve_2")}</div>}</TableCell>
-    <TableCell>{plan.equipment_code}</TableCell>
-    <TableCell>{cycles}{plan.scheduling === "from_completion" ? tr("maintenance:preventive.depuis_realisation") : ""}</TableCell>
-    <TableCell>{PLAN_STATUS_LABEL[plan.status] ?? plan.status}
-      {plan.last_call_error && <div className="text-xs text-destructive" data-testid="eam-plan-error">
-        {tr("maintenance:audit.plan_error")} : {plan.last_call_error}</div>}</TableCell>
-    <TableCell className="text-xs">{plan.calls.slice(0, 3).map((c) => <div key={c.id}>
-      {c.due_date ? formatDate(c.due_date) : formatNumber(Number(c.due_counter))} · {CALL_STATUS_LABEL[c.status] ?? c.status}
-      {c.order_number ? ` · ${c.order_number}` : ""}</div>)}
-      {plan.calls.length === 0 && <span className="text-muted-foreground">{tr("maintenance:preventive.aucun")}</span>}</TableCell>
-  </TableRow>;
 }
 
 function PointDialog({ setup, busy, onClose, onSubmit }: {
@@ -238,64 +189,6 @@ function ReadingDialog({ point, busy, onClose, onSubmit }: {
       <Switch id="eam-reading-replaced" checked={replaced} onCheckedChange={setReplaced} />
       <Label htmlFor="eam-reading-replaced">{tr("maintenance:preventive.compteur_remplace_repart_de_cette_valeur")}</Label></div>}
     <TextField id="eam-reading-notes" label={tr("maintenance:preventive.observation")} value={notes} onChange={setNotes} />
-  </FormDialog>;
-}
-
-function PlanDialog({ setup, points, strategies, busy, onClose, onSubmit }: {
-  setup: MaintenanceSetup; points: MaintenancePoint[]; strategies: MaintenanceStrategy[]; busy: boolean; onClose: () => void;
-  onSubmit: (data: Record<string, unknown>) => void;
-}) {
-  const [equipment, setEquipment] = useState(setup.equipment[0]?.id ?? "");
-  const [code, setCode] = useState("");
-  const [name, setName] = useState("");
-  const [kind, setKind] = useState<"time" | "counter">("time");
-  const [point, setPoint] = useState("");
-  const [interval, setInterval] = useState("");
-  const [unit, setUnit] = useState<CycleUnit>("month");
-  const [start, setStart] = useState(new Date().toISOString().slice(0, 10));
-  const [startCounter, setStartCounter] = useState("0");
-  const [scheduling, setScheduling] = useState("fixed");
-  const [priority, setPriority] = useState("medium");
-  const counters = points.filter((p) => p.kind === "counter" && p.equipment_id === equipment && p.active);
-  const value = parseAmount(interval);
-  const [strategy, setStrategy] = useState("");
-  const usable = compatibleStrategies(strategies, kind);
-  const chosen = usable.find((s) => s.id === strategy);
-  return <FormDialog title={tr("maintenance:preventive.nouveau_plan_de_maintenance")} busy={busy} onClose={onClose}
-    canSubmit={Boolean(equipment && code.trim() && name.trim() && (chosen || (value && value > 0)) && (kind === "time" || point))}
-    onSubmit={() => onSubmit({
-      code, name, equipment_id: equipment, kind, scheduling, priority,
-      ...(kind === "time" ? { start_date: start } : { point_id: point, start_counter: parseAmount(startCounter) ?? 0 }),
-      ...(chosen ? { strategy_id: chosen.id } : { cycles: [{ interval_value: value, unit: kind === "counter" ? "counter" : unit }] }),
-    })}>
-    <FieldSelect id="eam-plan-equipment" label={tr("maintenance:preventive.equipement")} value={equipment} onChange={(v) => { setEquipment(v); setPoint(""); }}
-      options={setup.equipment.map((e) => ({ value: e.id, label: `${e.code} — ${e.name}` }))} />
-    <TextField id="eam-plan-code" label={tr("maintenance:preventive.code")} value={code} onChange={setCode} required />
-    <TextField id="eam-plan-name" label={tr("maintenance:preventive.nom")} value={name} onChange={setName} required />
-    <FieldSelect id="eam-plan-kind" label={tr("maintenance:preventive.declenchement")} value={kind} onChange={(v) => { setKind(v as "time" | "counter"); setStrategy(""); }}
-      options={[{ value: "time", label: tr("maintenance:messages.calendaire") }, { value: "counter", label: tr("maintenance:messages.compteur") }]} />
-    <FieldSelect id="eam-plan-strategy" label={tr("maintenance:preventive.strategie")} value={strategy} onChange={setStrategy} placeholder={tr("maintenance:preventive.cycle_unique_saisi_ci_dessous")}
-      options={usable.map((s) => ({ value: s.id, label: `${s.code} — ${s.name}` }))} />
-    {chosen && <p className="text-xs text-muted-foreground">{tr("maintenance:preventive.cycles_copies_de_la_strategie")} {chosen.packages
-      .map((p) => tr("maintenance:tpl.every", { label: p.label, value: formatNumber(Number(p.interval_value)), unit: CYCLE_UNIT_LABEL[chosen.unit] })).join(" ; ")}</p>}
-    {kind === "counter" ? <>
-      <FieldSelect id="eam-plan-point" label={tr("maintenance:preventive.compteur")} value={point} onChange={setPoint} placeholder="—"
-        options={counters.map((p) => ({ value: p.id, label: `${p.code} — ${p.label} (${p.unit})` }))} />
-      {counters.length === 0 && <p className="text-xs text-muted-foreground">{tr("maintenance:preventive.creez_d_abord_un_point_de_type_compteur_sur_cet")}</p>}
-      <TextField id="eam-plan-start-counter" label={tr("maintenance:preventive.compteur_de_depart")} value={startCounter} onChange={setStartCounter} />
-      {!chosen && <TextField id="eam-plan-interval" label={tr("maintenance:preventive.intervalle_unites_du_compteur")} value={interval} onChange={setInterval} required />}
-    </> : <>
-      <TextField id="eam-plan-start" label={tr("maintenance:preventive.debut")} type="date" value={start} onChange={setStart} required />
-      {!chosen && <>
-        <TextField id="eam-plan-interval" label={tr("maintenance:preventive.intervalle")} value={interval} onChange={setInterval} required />
-        <FieldSelect id="eam-plan-unit" label={tr("maintenance:preventive.unite")} value={unit} onChange={(v) => setUnit(v as CycleUnit)}
-          options={(["day", "week", "month"] as const).map((u) => ({ value: u, label: CYCLE_UNIT_LABEL[u] }))} />
-      </>}
-    </>}
-    <FieldSelect id="eam-plan-scheduling" label={tr("maintenance:preventive.echeance_suivante_calculee")} value={scheduling} onChange={setScheduling}
-      options={[{ value: "fixed", label: tr("maintenance:messages.sur_un_rythme_fixe") }, { value: "from_completion", label: tr("maintenance:messages.depuis_la_realisation_precedente") }]} />
-    <FieldSelect id="eam-plan-priority" label={tr("maintenance:preventive.priorite_des_ordres")} value={priority} onChange={setPriority}
-      options={Object.entries(PRIORITY_LABEL).map(([v, l]) => ({ value: v, label: l }))} />
   </FormDialog>;
 }
 

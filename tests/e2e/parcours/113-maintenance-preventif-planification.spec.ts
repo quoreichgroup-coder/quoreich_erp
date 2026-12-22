@@ -103,6 +103,18 @@ test("maintenance préventive : compteur, plan, alerte, planification, indicateu
   await releve(page, compteur, "260");
   await expect(toast(page, /1 ordre\(s\) préventif\(s\) créé\(s\)/)).toBeVisible();
   await expect(lignePlan).toContainText(/Appelé · OTM-/);
+  // Détail du plan (V436) : historique, échéance suivante calculée par le moteur, modification qui garde l'historique.
+  await page.getByRole("button", { name: `Ouvrir le plan ${plan}` }).click();
+  const detail = page.getByTestId("eam-plan-panel");
+  await expect(detail.getByTestId("eam-plan-history").getByRole("link", { name: /^OTM-/ })).toHaveCount(1);
+  await detail.getByRole("button", { name: "Modifier le plan" }).click();
+  d = page.getByRole("dialog", { name: `Modifier le plan ${plan}` });
+  await d.getByLabel("Nom *").fill(`Vidange 250 heures ${RUN}`);
+  await d.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(detail.getByRole("heading", { name: new RegExp(`Vidange 250 heures ${RUN}`) })).toBeVisible();
+  await expect(detail.getByTestId("eam-plan-history").getByRole("link", { name: /^OTM-/ })).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(detail).toBeHidden();
 
   obs.etape("seuil franchi : alerte convertie en notification");
   await page.getByRole("button", { name: "Nouveau point" }).click();

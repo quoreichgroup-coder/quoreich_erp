@@ -43,13 +43,13 @@ Java `/api/v1/maintenance/actions/maintenance`.
 | FC-04-P0-07 Clôture technique | `close_technical` : chaque opération terminée, contrôles répondus (V435) | Ordre | CorrIT ; AuditIT `clotureParOperation` ; P111 |
 | FC-04-P0-08 Clôture financière | `financial_close` (écriture de main-d'œuvre) | Ordre, Indicateurs | EamIT coûts ; P111, P121 |
 | FC-04-P0-09 Actions groupées | `useBulkRun` sur les actions unitaires | Listes (cases à cocher) | P123 |
-| FC-05-P0-01 Plans calendaires | `save_plan` (cycle calendaire) | Transactions → Préventif | EamIT préventif ; P113 |
-| FC-05-P0-02 Plans à compteur | `save_plan` (point compteur) | Préventif | EamIT préventif ; P113 |
+| FC-05-P0-01 Plans calendaires | `save_plan` (cycle, gamme, dépôt ; modification sans perte d'historique, V436) | Transactions → Préventif, détail du plan | EamIT préventif ; PrevIT `planComplet`, `modifierSansPerdreLHistorique` ; P113 |
+| FC-05-P0-02 Plans à compteur | `save_plan` (point compteur) | Préventif | EamIT préventif ; PrevIT `compteur`, `compteurAuJourDesTravaux` ; P113 |
 | FC-05-P0-03 Stratégies et packages | `save_strategy` | Préventif / Stratégies | EamIT ; P121 |
 | FC-05-P0-04 Calcul des échéances | `run_scheduling` (tolérance, horizon paramétrés) | Préventif → Échéancier | EamIT préventif ; P113 |
 | FC-05-P0-05 Génération des appels | `run_scheduling` (ordonnanceur et bouton) | Préventif | EamIT préventif ; P113 |
-| FC-05-P0-06 Prévention des doublons | appel unique par cycle, `skip_call` motivé | Préventif | EamIT préventif (appel unique) |
-| FC-05-P0-07 Simulation des échéances | `read_simulation` (90 jours, sans écriture) | Préventif → Échéancier | EamIT préventif ; P113 |
+| FC-05-P0-06 Prévention des doublons | appel unique par cycle, `skip_call` motivé | Préventif, historique du plan | EamIT préventif (appel unique) ; PrevIT `planComplet` (lancements simultanés), `sauterUnAppel` |
+| FC-05-P0-07 Simulation des échéances | `read_simulation` (90 jours, sans écriture, même calcul que le moteur) | Préventif → Échéancier | EamIT préventif ; PrevIT `simulationCommeLeMoteur` ; P113 |
 | FC-06-P0-01 Points de mesure | `save_measuring_point` | Préventif → Points de mesure | EamIT préventif ; P113 |
 | FC-06-P0-02 Compteurs cumulatifs | relevé de compteur non décroissant | Relevés | EamIT préventif |
 | FC-06-P0-03 Documents de mesure | `record_measurement`, `cancel_measurement` (auteur, date, annulation tracée) | Relevés du point | EamIT préventif ; P113 |

@@ -120,7 +120,14 @@ Actions groupées : sélectionner plusieurs ordres pour les libérer ou les annu
 
 Onglet **Préventif**, droit `maintenance.preventive` :
 - **Stratégies** : cycles (jours, semaines, mois, compteur) et paquets ;
-- **Plans** : calendaires ou au compteur, avec simulation des appels sur l'horizon ;
+- **Plans** : calendaires ou au compteur. Pour chaque cycle, choisir la **gamme** : l'ordre créé reprend ses opérations, contrôles et pièces. Sans gamme, l'ordre naît vide et reste à préparer. Une gamme avec pièces exige le **dépôt de sortie** ;
+- **Appel en avance** : nombre de jours avant l'échéance où l'ordre est créé (vide : réglage de la société) ;
+- **Détail d'un plan** : cliquer sur son code. On y voit la prochaine échéance, la dernière réalisation, l'erreur éventuelle avec « Relancer ce plan », et **tout l'historique des appels** ;
+- **Modifier** : nom, gamme, dépôt, priorité, nouveaux cycles. Une fois le plan appelé, le départ, le mode de calcul et l'intervalle des cycles appelés ne changent plus, et un cycle appelé ne se retire plus ;
+- **Suspendre** : le plan ne crée plus d'ordres. À la réactivation, une seule échéance dépassée est rattrapée par cycle ;
+- **Sauter un appel** : possible tant que l'ordre est en brouillon, motif obligatoire. L'ordre est annulé ; un saut ne compte pas comme un entretien réalisé ;
+- **Date de réalisation** : c'est le jour des **derniers travaux confirmés**, pas le jour de la clôture. En mode « depuis la réalisation précédente », l'échéance suivante part de ce jour, ou du compteur relevé au plus tard ce jour-là ;
+- **Échéancier** : prévision sans création d'ordre, calculée comme le moteur. « Estimée » signale une hypothèse ;
 - **Relevés** (`maintenance.measure`) : un relevé de compteur peut créer l'ordre préventif dû, une seule fois ;
 - **Alertes** de seuil : prise en compte, convertie en notification ou écartée.
 

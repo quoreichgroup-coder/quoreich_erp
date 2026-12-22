@@ -120,7 +120,14 @@ Bulk actions: select several orders to release or cancel them at once. Each refu
 
 Tab **Preventive**, right `maintenance.preventive`:
 - **Strategies**: cycles (days, weeks, months, counter units) and packages;
-- **Plans**: calendar-based or counter-based, with a simulation of calls over the horizon;
+- **Plans**: calendar-based or counter-based. For each cycle, choose the **task list**: the created order takes its operations, checks and parts. Without a task list the order is created empty and must be prepared. A task list with parts requires the **issue warehouse**;
+- **Call in advance**: number of days before the due date when the order is created (empty: company setting);
+- **Plan details**: click its code. It shows the next due date, the last completion, any error with "Run this plan again", and the **full call history**;
+- **Edit**: name, task list, warehouse, priority, new cycles. Once the plan has been called, its start, its calculation mode and the interval of called cycles no longer change, and a called cycle can no longer be removed;
+- **Suspend**: the plan creates no more orders. When resumed, only one missed due date is caught up per cycle;
+- **Skip a call**: possible while the order is a draft, with a mandatory reason. The order is cancelled; a skip does not count as completed maintenance;
+- **Completion date**: the day of the **last confirmed work**, not the closing day. In "from previous completion" mode, the next due date starts from that day, or from the latest counter reading up to that day;
+- **Forecast**: creates no order and uses the same calculation as the engine. "Estimated" marks an assumption;
 - **Readings** (`maintenance.measure`): a counter reading can create the due preventive order, once;
 - threshold **alerts**: acknowledged, converted to a notification, or dismissed.
 
