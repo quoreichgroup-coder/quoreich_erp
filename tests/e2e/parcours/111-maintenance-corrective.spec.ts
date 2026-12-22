@@ -93,6 +93,11 @@ test("maintenance corrective : anomalie, ordre, pièces, temps, clôture techniq
   const notification = page.locator("tr").filter({ hasText: `Fuite ${RUN}` });
   await expect(notification).toContainText(/AVM-\d{4}-\d{4}/);
   await notification.getByRole("button", { name: "Qualifier" }).click();
+  d = page.getByRole("dialog");
+  await expect(d).toContainText(`Fuite ${RUN}`);
+  await d.getByLabel("Priorité").selectOption("urgent");
+  await d.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(d).toBeHidden();
   await expect(notification).toContainText("Qualifiée");
 
   obs.etape("ordre de travail préparé");

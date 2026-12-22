@@ -37,7 +37,7 @@ Les droits se donnent dans **Paramètres → Rôles et autorisations**. Par déf
 | `maintenance.plan` | Préparer les ordres de travail | Qualifier les notifications, créer et préparer les ordres, planifier, demander l'achat. |
 | `maintenance.release` | Libérer les ordres de travail | Rendre un ordre exécutable. |
 | `maintenance.execute` | Exécuter les ordres (pièces et temps) | Sortir et retourner des pièces, saisir et contre-passer du temps, saisir les contrôles. |
-| `maintenance.close` | Clôturer techniquement | Clôture technique après la confirmation finale. |
+| `maintenance.close` | Clôturer techniquement | Clôture technique après la confirmation finale de chaque opération. |
 | `maintenance.financial_close` | Clôturer financièrement | Figer les coûts et comptabiliser la main-d'œuvre. |
 | `maintenance.master_data` | Gérer emplacements et objets techniques | Emplacements, description des équipements, fiche (mise en service, installation, démontage, déclassement), import. |
 | `maintenance.engineering` | Gérer gammes, nomenclatures, classes, postes | Gammes, classes et caractéristiques, postes de travail, calendriers, prestations. |
@@ -108,7 +108,9 @@ Onglet **Ordres de travail**. Statuts : Brouillon → Libéré → En cours → 
    - **Saisir du temps** par opération ou pour l'ordre entier ; **contre-passer** un temps erroné ;
    - **Contrôles** de fin d'intervention : conforme ou non conforme avec constat ;
    - **Pièces jointes** de l'ordre (photo, rapport) ;
-   - **Travaux terminés** : confirmation finale.
+   - **Travaux terminés** : confirmation finale **de l'opération choisie**. Chaque opération se termine ; les autres restent ouvertes.
+   - Opération terminée sans temps supplémentaire : durée vide ou 0, avec la raison en note.
+   - Seuls les contrôles de cette opération sont exigés ; la clôture vérifie ceux de tout l'ordre.
 5. **Clôture technique** (`maintenance.close`) : compte rendu, cause, état de l'équipement (en état de marche, dégradé, hors d'usage). Elle ne touche ni la garde de l'équipement ni la comptabilité.
 6. **Clôture financière** (`maintenance.financial_close`) : fige les coûts prévus et réels. Si le paramètre est actif, elle comptabilise la main-d'œuvre sur les deux comptes choisis.
 
@@ -150,4 +152,4 @@ Onglet **Planification** :
 | « Donnée modifiée entre-temps par un autre utilisateur » | Quelqu'un a enregistré la même donnée avant vous. | Recharger, puis recommencer. |
 | Compte refusé | Compte inactif ou de regroupement. | Choisir un compte mouvementable actif. |
 | Libération refusée | Vous êtes l'auteur de l'ordre. | Faire libérer par une autre personne. |
-| Clôture technique refusée | Confirmation finale ou contrôles manquants. | Terminer les travaux et saisir les contrôles. |
+| Clôture technique refusée | Au moins une opération sans confirmation finale, ou des contrôles manquants. Le message nomme les opérations restantes. | Terminer chaque opération et saisir les contrôles. |

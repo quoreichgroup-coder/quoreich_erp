@@ -1048,7 +1048,9 @@
     "import_criticality": "Ligne {{line}} : criticité « {{value}} » inconnue (Faible, Moyenne ou Élevée)",
     "import_mobile": "Ligne {{line}} : « Mobile » attend Oui ou Non, pas « {{value}} »",
     "import_missing": "Ligne {{line}} : {{fields}} manquant",
-    "list_truncated": "{{shown}} affichés sur {{total}} : affinez la recherche."
+    "list_truncated": "{{shown}} affichés sur {{total}} : affinez la recherche.",
+    "operation_center_n": "Poste de travail {{n}}",
+    "operation_instructions_n": "Consignes {{n}}"
   },
   "audit": {
     "print_title": "Ordre de travail de maintenance",
@@ -1192,6 +1194,11 @@
     "identity": "Situation",
     "open_group_orders": "Tous les ordres ouverts",
     "todo_orders": "À exécuter (brouillon ou libéré)",
-    "todo_notifications": "À traiter (nouvelle ou qualifiée)"
+    "todo_notifications": "À traiter (nouvelle ou qualifiée)",
+    "blocked_operations": "Clôture technique possible après la confirmation finale de chaque opération. Restent : {{list}}.",
+    "operation_done": "terminée",
+    "operation_already_done": "Opération déjà terminée : vous pouvez ajouter un temps oublié, sans la terminer une deuxième fois.",
+    "final_without_hours": "Sans temps supplémentaire : écrivez la raison en note.",
+    "hours_breakdown": "Prévu à l'origine {{initial}} · ajouté {{added}} · révisé {{revised}} · écart du réel {{variance}}"
   }
 }

@@ -105,6 +105,7 @@ npm run i18n:check && npm run db:check-twins
 | V403 | `read_orders` / `read_notifications` filtrés (`status`, `search`, `from`, `to`) et bornés (`limit` 500 par défaut, 2000 au plus) avec `total` | M-12 |
 | V404 | Section analytique par défaut sur l'équipement (D-B) ; tables `eam_*` lisibles seulement avec un droit maintenance ou en administrateur (D-D) | M-07, M-11 |
 | V405 | Main-d'œuvre comptabilisée à chaque saisie de temps, au mois des travaux et au taux figé (D-A) ; réglage `labour_posting_timing` | M-09 |
+| V435 | Clôture technique : chaque opération doit porter une confirmation finale non contre-passée, ajouts après libération compris (`eam_unfinished_operations`) ; la finale n'exige que les contrôles de son opération, la clôture ceux de tout l'ordre (`eam_missing_checks`) ; finale à 0 h avec note ; une seule finale par opération. Ordres déjà clos : `scripts/data/maintenance/ordres-clos-incomplets.sql` (lecture seule) | EAM-REMEDIATION-001, R04 |
 
 Écran : bon de travail imprimable (M-23), dialogues « Ajouter des lignes » et « Ordre direct », confirmation sans « Ordre entier » quand l'ordre a plusieurs opérations, listes paginées par 15, tableau de bord sur les indicateurs du mois de la base (M-13), `request_id` stable pour une même écriture (M-06), carte « Automatisation et contrôles ».
 

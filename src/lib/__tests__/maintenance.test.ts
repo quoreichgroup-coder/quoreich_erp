@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  hasLiveFinalConfirmation, hourVariances, maintenanceKpis, orderActions, overdueOrders, parsePositive, remainingHours, returnable,
+  closingBlock, hasLiveFinalConfirmation, hourVariances, maintenanceKpis, orderActions, overdueOrders, parsePositive, plannedBreakdown, remainingHours, returnable,
   reversibleConfirmations,
   type MaintenanceConfirmation, type MaintenanceNotification, type MaintenanceOrderSummary,
 } from "../maintenance";
@@ -18,7 +18,7 @@ const all = Object.fromEntries(["notify", "plan", "release", "execute", "close"]
 
 describe("maintenance — règles d'écran", () => {
   it("l'auteur ne libère pas son ordre quand la séparation des tâches est active", () => {
-    const draft = { status: "draft" as const, created_by: "u1", confirmations: [] };
+    const draft = { status: "draft" as const, created_by: "u1", confirmations: [], operations: [] };
     expect(orderActions(draft, "u1", all, true)).toMatchObject({ release: false, releaseBlockedBySod: true, edit: true });
     expect(orderActions(draft, "u2", all, true)).toMatchObject({ release: true, releaseBlockedBySod: false });
     expect(orderActions(draft, "u1", all, false).release).toBe(true);
@@ -30,10 +30,25 @@ describe("maintenance — règles d'écran", () => {
     expect(hasLiveFinalConfirmation([final])).toBe(true);
     expect(hasLiveFinalConfirmation([final, confirmation({ id: "r", hours: -2, reversal_of: "f" })])).toBe(false);
     const running = { status: "in_progress" as const, created_by: "u1" };
-    expect(orderActions({ ...running, confirmations: [final] }, "u1", all, true).close).toBe(true);
-    expect(orderActions({ ...running, confirmations: [] }, "u1", all, true).close).toBe(false);
+    expect(orderActions({ ...running, confirmations: [final], operations: [] }, "u1", all, true).close).toBe(true);
+    expect(orderActions({ ...running, confirmations: [], operations: [] }, "u1", all, true).close).toBe(false);
     expect(reversibleConfirmations([final, confirmation({ id: "r", hours: -2, reversal_of: "f" }), confirmation({ id: "x" })])
       .map((c) => c.id)).toEqual(["x"]);
+  });
+
+  it("la clôture attend la fin de chaque opération, y compris celle ajoutée après libération", () => {
+    const op = (id: string, seq: number, added = false) => ({ id, seq, description: id, planned_hours: 2, actual_hours: 3, added_after_release: added });
+    const operations = [op("a", 10), op("b", 20), op("c", 30, true)];
+    const f = (id: string) => confirmation({ id: `f-${id}`, operation_id: id, is_final: true });
+    const left = (...confirmations: MaintenanceConfirmation[]) => closingBlock({ operations, confirmations })?.map((o) => o.seq) ?? null;
+    expect(left()).toEqual([10, 20, 30]);
+    expect(left(f("a"))).toEqual([20, 30]);
+    expect(left(f("a"), f("b"))).toEqual([30]);
+    expect(left(f("a"), f("b"), f("c"))).toBeNull();
+    expect(left(f("a"), f("b"), f("c"), confirmation({ id: "r", operation_id: "b", hours: -2, reversal_of: "f-b" }))).toEqual([20]);
+    expect(left(confirmation({ is_final: true }))).toBeNull();
+    expect(closingBlock({ operations: [], confirmations: [] })).toEqual([]);
+    expect(plannedBreakdown(operations)).toEqual({ initial: 4, added: 2, revised: 6, variance: 3 });
   });
 
   it("le reste d'une opération terminée est nul, même si le réel est sous le prévu", () => {

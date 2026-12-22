@@ -454,6 +454,67 @@ class MaintenanceAuditProfondIT {
     assertThat(late.path("labour_entry_id").isNull()).isFalse();
   }
 
+  // ── V435 : clôture par opération (EAM-REMEDIATION-001, R04) ───────────────────────────────────────────────
+
+  @Test
+  @DisplayName("R04 : la clôture attend la confirmation finale de chaque opération, ajout et contre-passation compris")
+  void clotureParOperation() throws Exception {
+    JsonNode order = newOrder("Révision");
+    ObjectNode prep = versioned(order).put("title", "Révision").put("priority", "high");
+    prep.putArray("operations")
+        .add(JSON.createObjectNode().put("description", "Démonter").put("planned_hours", 2).put("instructions", "Consigner d'abord"))
+        .add(JSON.createObjectNode().put("description", "Remonter").put("planned_hours", 3));
+    order = rpc(approver, "release_order", versioned(rpc(planner, "save_order", prep).path("order"))).path("order");
+    String orderId = order.path("id").asString();
+    ObjectNode added = versioned(order).put("reason", "Fuite découverte");
+    added.putArray("operations").add(JSON.createObjectNode().put("description", "Étancher").put("planned_hours", 1).put("instructions", "Joint neuf"));
+    order = rpc(planner, "add_order_lines", added).path("order");
+    assertThat(order.path("operations").path(2).path("instructions").asString()).isEqualTo("Joint neuf");
+    String first = order.path("operations").path(0).path("id").asString();
+    String second = order.path("operations").path(1).path("id").asString();
+    String third = order.path("operations").path(2).path("id").asString();
+    // Un contrôle sur la deuxième opération seulement.
+    execute("INSERT INTO eam_work_order_checks(tenant_id,operation_id,seq,label,kind) VALUES ('" + tenant + "','" + second + "',10,'Serrage','pass_fail')");
+
+    // La finale de la première opération ne dépend pas du contrôle de la deuxième, et ne suffit pas à clôturer.
+    order = rpc(planner, "confirm", versioned(order).put("operation_id", first).put("hours", 2).put("final", true)).path("order");
+    assertCloseRefused(order, "2, 3");
+    JsonNode afterFirst = order;
+    assertRefusal("QG050", () -> rpc(planner, "confirm", versioned(afterFirst).put("operation_id", first).put("hours", 1).put("final", true)));
+    assertRefusal("QG050", () -> rpc(planner, "confirm", versioned(afterFirst).put("operation_id", second).put("hours", 1).put("final", true)));
+    // Un temps oublié reste saisissable sur une opération terminée.
+    order = rpc(planner, "confirm", versioned(order).put("operation_id", first).put("hours", 0.5)).path("order");
+
+    ObjectNode checks = versioned(order);
+    checks.putArray("results").add(JSON.createObjectNode().put("result", "pass")
+        .put("check_id", observe("SELECT id FROM eam_work_order_checks WHERE operation_id='" + second + "'")));
+    order = rpc(planner, "record_checks", checks).path("order");
+    order = rpc(planner, "confirm", versioned(order).put("operation_id", second).put("hours", 3).put("final", true)).path("order");
+    assertCloseRefused(order, "3");
+
+    // Sans temps supplémentaire : zéro heure seulement si l'opération se termine, avec sa raison.
+    JsonNode beforeThird = order;
+    assertRefusal("QG050", () -> rpc(planner, "confirm", versioned(beforeThird).put("operation_id", third).put("hours", 0)));
+    assertRefusal("QG050", () -> rpc(planner, "confirm", versioned(beforeThird).put("operation_id", third).put("hours", 0).put("final", true)));
+    order = rpc(planner, "confirm", versioned(order).put("operation_id", third).put("hours", 0).put("final", true).put("notes", "Fait avec la dépose"))
+        .path("order");
+
+    // Une finale contre-passée rouvre son opération ; la contre-passation d'un temps nul passe aussi.
+    String zero = observe("SELECT id FROM eam_confirmations WHERE operation_id='" + third + "'");
+    order = rpc(planner, "reverse_confirmation", versioned(order).put("confirmation_id", zero).put("reason", "Fuite revenue")).path("order");
+    assertCloseRefused(order, "3");
+    order = rpc(planner, "confirm", versioned(order).put("operation_id", third).put("hours", 1).put("final", true)).path("order");
+    order = rpc(planner, "close_technical", versioned(order).put("closing_notes", "Fait").put("equipment_condition", "serviceable")).path("order");
+    assertThat(order.path("status").asString()).isEqualTo("technically_closed");
+    assertThat(observe("SELECT sum(hours) FROM eam_confirmations WHERE work_order_id='" + orderId + "'")).isEqualTo("6.50");
+  }
+
+  private void assertCloseRefused(JsonNode order, String remaining) {
+    assertThatThrownBy(() -> rpc(planner, "close_technical", versioned(order).put("closing_notes", "Fait").put("equipment_condition", "serviceable")))
+        .isInstanceOfSatisfying(SQLException.class, error -> assertThat(error.getSQLState()).isEqualTo("QG050"))
+        .hasMessageContaining("opérations restantes : " + remaining);
+  }
+
   /** Date, total débité au compte de charge et nombre d'écritures de main-d'œuvre rattachées aux temps d'un ordre. */
   private String labourEntries(String orderId) {
     return observe("SELECT coalesce(max(e.entry_date)::text,'-')||':'||coalesce(sum(l.debit),0)||':'||count(DISTINCT e.id)"

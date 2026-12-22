@@ -35,6 +35,7 @@ export function NotificationsTab({ tenantId, setup, onOrder }: { tenantId: strin
   const [creating, setCreating] = useState(false);
   const [rejecting, setRejecting] = useState<MaintenanceNotification | null>(null);
   const [qualifying, setQualifying] = useState<MaintenanceNotification | null>(null);
+  const [assessing, setAssessing] = useState<MaintenanceNotification | null>(null);
   const can = (code: string) => setup.permissions[`maintenance.${code}`] === true;
 
   const createOrder = async (n: MaintenanceNotification) => {
@@ -78,7 +79,7 @@ export function NotificationsTab({ tenantId, setup, onOrder }: { tenantId: strin
             <TableCell className={WIDE_ONLY}>{personName(n.reported_by_name)}<div className="text-xs text-muted-foreground">{formatDate(n.reported_at)}</div></TableCell>
             <TableCell className="text-right"><div className="flex flex-wrap justify-end gap-1 max-md:justify-start">
               {n.status === "new" && <Button size="sm" variant="outline" disabled={busy || !can("plan")}
-                onClick={() => run("qualify_notification", { id: n.id, expected_version: n.version }, tr("maintenance:messages.notification_qualifiee"))}>{tr("maintenance:transactions.qualifier")}</Button>}
+                onClick={() => setAssessing(n)}>{tr("maintenance:transactions.qualifier")}</Button>}
               {(n.status === "new" || n.status === "qualified") && <>
                 <Button size="sm" disabled={busy || !can("plan")} onClick={() => createOrder(n)}>{tr("maintenance:transactions.creer_l_ordre")}</Button>
                 <Button size="sm" variant="ghost" disabled={busy || !can("plan")} onClick={() => setRejecting(n)}>{tr("maintenance:transactions.refuser")}</Button>
@@ -97,11 +98,46 @@ export function NotificationsTab({ tenantId, setup, onOrder }: { tenantId: strin
       onSubmit={async (data) => {
         if (await run("qualify_failure", { id: qualifying.id, expected_version: qualifying.version, ...data }, tr("maintenance:messages.defaillance_qualifiee"))) setQualifying(null);
       }} />}
+    {assessing && <QualifyDialog setup={setup} notification={assessing} busy={busy} onClose={() => setAssessing(null)}
+      onSubmit={async (data) => {
+        if (await run("qualify_notification", { id: assessing.id, expected_version: assessing.version, ...data }, tr("maintenance:messages.notification_qualifiee"))) setAssessing(null);
+      }} />}
     {creating && <NotifyDialog setup={setup} busy={busy} onClose={() => setCreating(false)}
       onSubmit={async (data) => { if (await run("notify", data, tr("maintenance:messages.anomalie_declaree"))) setCreating(false); }} />}
     {rejecting && <RejectDialog setup={setup} busy={busy} notification={rejecting} onClose={() => setRejecting(null)}
       onSubmit={async (data) => { if (await run("reject_notification", data, tr("maintenance:messages.notification_refusee"))) setRejecting(null); }} />}
   </Card>;
+}
+
+/** Qualification d'un avis : le planificateur relit la déclaration, puis confirme priorité, symptôme et cause. */
+function QualifyDialog({ setup, notification, busy, onClose, onSubmit }: {
+  setup: MaintenanceSetup; notification: MaintenanceNotification; busy: boolean; onClose: () => void;
+  onSubmit: (data: Record<string, unknown>) => void;
+}) {
+  const [priority, setPriority] = useState<MaintenancePriority>(notification.priority);
+  const [symptom, setSymptom] = useState(notification.symptom_id ?? "");
+  const [cause, setCause] = useState(notification.cause_id ?? "");
+  const refs = (kind: string, current: string) => setup.references.filter((r) => r.kind === kind && (r.active || r.id === current)).map((r) => ({ value: r.id, label: r.label }));
+  // Seules les valeurs changées partent : une référence désactivée depuis serait refusée si on la renvoyait.
+  const changed = (key: string, value: string, before: string | null) => ((value || null) === before ? {} : { [key]: value || null });
+  return <Dialog open onOpenChange={(open) => !open && onClose()}>
+    <DialogContent>
+      <DialogHeader><DialogTitle>{tr("maintenance:transactions.qualifier")} {notification.number}</DialogTitle></DialogHeader>
+      <div className="space-y-3">
+        <div className="text-sm"><p className="font-medium">{notification.equipment_code} {notification.equipment_name}</p><p>{notification.title}</p>
+          {notification.description && <p className="mt-1 whitespace-pre-line text-muted-foreground">{notification.description}</p>}</div>
+        <FieldSelect id="eam-qualify-priority" label={tr("maintenance:transactions.priorite")} value={priority}
+          onChange={(v) => setPriority(v as MaintenancePriority)} options={PRIORITIES} />
+        <FieldSelect id="eam-qualify-symptom" label={tr("maintenance:transactions.symptome")} value={symptom} onChange={setSymptom} placeholder="—" options={refs("symptom", symptom)} />
+        <FieldSelect id="eam-qualify-cause" label={tr("maintenance:transactions.cause")} value={cause} onChange={setCause} placeholder="—" options={refs("cause", cause)} />
+      </div>
+      <DialogFooter>
+        <Button variant="outline" onClick={onClose}>{tr("maintenance:transactions.annuler")}</Button>
+        <Button disabled={busy} onClick={() => onSubmit({ priority, ...changed("symptom_id", symptom, notification.symptom_id), ...changed("cause_id", cause, notification.cause_id) })}>
+          {tr("maintenance:transactions.enregistrer")}</Button>
+      </DialogFooter>
+    </DialogContent>
+  </Dialog>;
 }
 
 /** Qualification d'une défaillance (V269) : dommage, partie touchée, cause et période d'arrêt de l'équipement. */
