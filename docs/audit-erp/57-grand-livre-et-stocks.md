@@ -70,3 +70,7 @@ Données de production lues le 22/12/2026 (lecture seule, ou transaction annulé
 - Contrôles du 22/12 après le dernier écran : `tsc` sans erreur, `i18n:check` (161 fichiers pilotes), premier écran
   275,7 Ko (plafond 278,3), 148 tests unitaires Stocks / i18n / navigation, 45 tests navigateur (`gl-stocks`,
   `inventory-export`, `inventory-export-cancel`, `stocks-final-review`, `final-commerce-design`).
+- Sur site (pile isolée à V451, API Java, base neuve) : `tests/e2e/sur-site/141-grand-livre-stocks.spec.ts` après les
+  parcours 00 et 10, 4 réussis et 1 ignoré : la concordance répond par l'API, la ligne Stock est « info » à une date
+  passée et sans faux écart aujourd'hui ; l'écran affiche « Non comparable », sans appel à Supabase. La
+  contre-passation refusée d'une répartition de frais d'approche reste prouvée par `DossiersImportFraisApprocheIT`.
