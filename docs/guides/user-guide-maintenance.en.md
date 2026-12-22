@@ -127,7 +127,7 @@ Tab **Preventive**, right `maintenance.preventive`:
 - **Suspend**: the plan creates no more orders. When resumed, only one missed due date is caught up per cycle;
 - **Skip a call**: possible while the order is a draft, with a mandatory reason. The order is cancelled; a skip does not count as completed maintenance;
 - **Completion date**: the day of the **last confirmed work**, not the closing day. In "from previous completion" mode, the next due date starts from that day, or from the latest counter reading up to that day;
-- **Forecast**: creates no order and uses the same calculation as the engine. "Estimated" marks an assumption;
+- **Forecast**: covers 30, 90, 180 or 365 days, creates no order and uses the same calculation as the engine. "Estimated" marks an assumption;
 - **Readings** (`maintenance.measure`): a counter reading can create the due preventive order, once;
 - threshold **alerts**: acknowledged, converted to a notification, or dismissed.
 
@@ -138,13 +138,14 @@ Tab **Planning**:
 - capacity and calendar conflicts reported with their cause;
 - **postponement with a reason**;
 - **planned shutdowns**: group the orders that need the equipment stopped;
-- **frozen schedule** (baseline): compare actual work with the approved schedule. Approval requires `maintenance.approve_baseline`.
+- **work center load**: a box reports planned hours without an active work center or without an execution day, which the load leaves out, with the orders to complete;
+- **frozen schedule** (baseline): compare actual work with the approved schedule, with actual hours and working days. Approval requires `maintenance.approve_baseline`.
 
 ---
 
 ## 6. Follow up (Reports and Control)
 
-**Reports** (`maintenance.reports`): order backlog, preventive compliance, MTTR, MTBF, availability relative to operating time, planned and actual costs per order (parts, labour, services), Pareto of damages, causes, symptoms and object parts. An indicator without data shows « not available », never zero. Order list export (`maintenance.export`).
+**Reports** (`maintenance.reports`): order backlog, preventive compliance (with the number of skipped calls, left out of the rate), MTTR, MTBF, availability relative to operating time, planned and actual costs per order (parts, labour, services), Pareto of damages, causes, symptoms and object parts. An indicator without data shows « not available », never zero. Order list export (`maintenance.export`).
 
 **Control**: late orders, untreated notifications, planned versus actual hours of closed orders, segregation-of-duties state.
 

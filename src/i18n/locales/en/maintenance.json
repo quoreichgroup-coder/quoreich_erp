@@ -429,7 +429,6 @@
     "cycle": "Cycle",
     "plan": "Plan",
     "echeance": "Due date",
-    "echeancier_des_90_prochains_jours": "Schedule for the next 90 days",
     "aucune_alerte": "No alert.",
     "traiter": "Handle",
     "en_dessous_de": "below",
@@ -1247,5 +1246,18 @@
     "skip_help_order": "Order {{number}} will be cancelled. A skipped call does not count as completed maintenance.",
     "simulation_help": "Read-only forecast: no order is created. \"Estimated\": the date assumes average usage, or work done on the planned date.",
     "simulation_truncated": "Forecast limited to 200 due dates per cycle."
+  },
+  "load": {
+    "title": "Planned hours missing from this load",
+    "no_center": "{{n}} operation(s) without an active work center: {{hours}}",
+    "no_date": "{{n}} operation(s) without an execution day: {{hours}}",
+    "orders": "See the {{n}} order(s) to complete",
+    "actual_hours": "Actual hours",
+    "actual_days": "Work done",
+    "total": "Total",
+    "skipped": "{{n}} skipped",
+    "forecast": "Preventive forecast",
+    "forecast_period": "Period",
+    "days": "Next {{n}} days"
   }
 }

@@ -17,7 +17,7 @@ import { EMPTY_PLANNING_FILTER, filterPlanning, isPlanningFiltered, type Plannin
 import { GanttCard } from "@/components/maintenance/MaintenanceGantt";
 import { useMaintenanceRead } from "@/hooks/use-maintenance";
 import {
-  CONFLICT_LABEL, ORDER_STATUS_LABEL, PRIORITY_LABEL, conflictText, shiftDates,
+  CONFLICT_LABEL, ORDER_STATUS_LABEL, PRIORITY_LABEL, conflictText, shiftDates, uncountedLoad,
   type MaintenanceConflict, type MaintenancePlanning as Planning, type MaintenancePlanningOrder, type MaintenanceSetup, type MaintenanceShutdown, type OrderStatus,
 } from "@/lib/maintenance";
 
@@ -93,7 +93,7 @@ export function MaintenancePlanning({ tenantId, setup, view, onView, onOpenOrder
             <PlanningAgenda from={from} to={to} orders={shown.orders} shutdowns={data.shutdowns ?? []} onOpenOrder={onOpenOrder} />
             <GanttCard from={from} to={to} orders={shown.orders} shutdowns={data.shutdowns ?? []} onOpenOrder={onOpenOrder}
               onMove={canPlan ? (o, days) => o.planned_start && setEditing({ order: o, ...shiftDates(o.planned_start, o.planned_end, days) }) : undefined} />
-            <LoadCard centers={shown.work_centers} partial={isPlanningFiltered({ ...filter, center: "" })} />
+            <LoadCard centers={shown.work_centers} missing={uncountedLoad(data.orders, data.work_centers)} onOpenOrder={onOpenOrder} partial={isPlanningFiltered({ ...filter, center: "" })} />
           </TabsContent>
           <TabsContent value="orders"><OpenOrdersCard orders={shown.orders} shutdowns={data.shutdowns ?? []} canPlan={canPlan}
             onSchedule={(order) => setEditing({ order })} onOpenOrder={onOpenOrder} /></TabsContent>
@@ -175,11 +175,26 @@ function OpenOrdersCard({ orders, shutdowns, canPlan, onSchedule, onOpenOrder }:
   </Card>;
 }
 
-function LoadCard({ centers, partial }: { centers: Planning["work_centers"]; partial: boolean }) {
+function LoadCard({ centers, partial, missing, onOpenOrder }: {
+  centers: Planning["work_centers"]; partial: boolean; missing: ReturnType<typeof uncountedLoad>; onOpenOrder: (id: string) => void;
+}) {
   return <Card>
     <CardHeader><CardTitle>{tr("maintenance:planning.charge_des_postes_de_travail_heures_prevues")}</CardTitle></CardHeader>
     <CardContent className="overflow-x-auto">
       {partial && <p className="mb-2 text-xs text-muted-foreground">{tr("maintenance:ui.load_all_orders")}</p>}
+      {missing.orders.length > 0 && <div className="mb-3 rounded-md border border-warning/50 p-3 text-sm" data-testid="eam-load-missing">
+        <p className="font-medium">{tr("maintenance:load.title")}</p>
+        <ul className="list-disc pl-5">
+          {missing.noCenter.operations > 0 && <li>{tr("maintenance:load.no_center", { n: missing.noCenter.operations, hours: formatHours(missing.noCenter.hours) })}</li>}
+          {missing.noDate.operations > 0 && <li>{tr("maintenance:load.no_date", { n: missing.noDate.operations, hours: formatHours(missing.noDate.hours) })}</li>}
+        </ul>
+        <details className="mt-1">
+          <summary className="cursor-pointer rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-md:min-h-11">
+            {tr("maintenance:load.orders", { n: missing.orders.length })}</summary>
+          <div className="flex flex-wrap gap-1 pt-1">{missing.orders.map((o) => <Button key={o.id} size="sm" variant="ghost" className="font-mono text-xs"
+            onClick={() => onOpenOrder(o.id)}>{o.number}</Button>)}</div>
+        </details>
+      </div>}
       {centers.length === 0 ? <p className="text-sm text-muted-foreground">
         {tr("maintenance:planning.aucun_poste_de_travail_actif_creez_les_dans")}</p>
         : <Table aria-label={tr("maintenance:planning.charge_des_postes_de_travail")}>

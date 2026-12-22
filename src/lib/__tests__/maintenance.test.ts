@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
-  callSkippable, calledCycles, closingBlock, cyclesInput, hasLiveFinalConfirmation, hourVariances, maintenanceKpis, orderActions, overdueOrders, parsePositive, planCycleChecks, plannedBreakdown, remainingHours, returnable,
+  callSkippable, calledCycles, closingBlock, cyclesInput, hasLiveFinalConfirmation, hourVariances, maintenanceKpis, orderActions, overdueOrders, parsePositive, planCycleChecks, plannedBreakdown, remainingHours, returnable, uncountedLoad,
   reversibleConfirmations,
-  type MaintenanceConfirmation, type MaintenanceNotification, type MaintenanceOrderSummary, type MaintenancePlanCall, type MaintenanceTaskList,
+  type MaintenanceConfirmation, type MaintenanceNotification, type MaintenanceOrderSummary, type MaintenancePlanCall, type MaintenancePlanningOrder, type MaintenanceTaskList,
 } from "../maintenance";
 
 const confirmation = (over: Partial<MaintenanceConfirmation>): MaintenanceConfirmation => ({
@@ -115,5 +115,20 @@ describe("maintenance — plans préventifs (V436)", () => {
     expect(callSkippable(call({ order_status: null }))).toBe(true);
     expect(callSkippable(call({ order_status: "released" }))).toBe(false);
     expect(callSkippable(call({ status: "completed" }))).toBe(false);
+  });
+});
+
+describe("maintenance — charge incomplète (R07)", () => {
+  it("compte à part les opérations sans poste actif et celles sans jour, une seule fois chacune", () => {
+    const o = (id: string, operations: MaintenancePlanningOrder["operations"]) => ({ id, number: id, operations }) as MaintenancePlanningOrder;
+    const found = uncountedLoad([
+      o("complet", [{ work_center_id: "MEC", planned_hours: 5, scheduled_on: "2026-12-01" }]),
+      o("a", [{ work_center_id: null, planned_hours: 1.5, scheduled_on: null }, { work_center_id: "MEC", planned_hours: 2, scheduled_on: null }]),
+      o("b", [{ work_center_id: "FERME", planned_hours: 3, scheduled_on: "2026-12-01" }]),
+      o("sans opération", undefined),
+    ], [{ work_center_id: "MEC" }]);
+    expect(found.noCenter).toEqual({ operations: 2, hours: 4.5 });
+    expect(found.noDate).toEqual({ operations: 1, hours: 2 });
+    expect(found.orders.map((x) => x.id)).toEqual(["a", "b"]);
   });
 });

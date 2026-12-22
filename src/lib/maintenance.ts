@@ -385,7 +385,7 @@ export interface MaintenanceDue { plan_code: string; plan_name: string; cycle: s
 export interface MaintenancePlanningOrder {
   id: string; number: string; title: string; status: OrderStatus; priority: MaintenancePriority; equipment_id: string; equipment_code: string;
   planned_start: string | null; planned_end: string | null; planned_hours: number; version: number; requires_shutdown: boolean;
-  shutdown_id?: string | null; operations?: { work_center_id: string | null }[];
+  shutdown_id?: string | null; operations?: { work_center_id: string | null; planned_hours?: number; scheduled_on?: string | null }[];
 }
 export type ShutdownStatus = "planned" | "in_progress" | "completed" | "cancelled";
 export interface MaintenanceShutdown {
@@ -437,6 +437,23 @@ export interface MaintenancePlanning {
   work_centers: { work_center_id: string; code: string; name: string; days: { day: string; capacity: number; load: number }[] }[];
   shutdowns?: MaintenanceShutdown[]; calendars?: MaintenanceCalendar[]; baselines?: MaintenanceBaseline[];
 }
+/** Heures prévues que la charge ne peut pas compter : sans poste actif, ou sans jour d'exécution. */
+export function uncountedLoad(orders: MaintenancePlanningOrder[], centers: { work_center_id: string }[]) {
+  const active = new Set(centers.map((c) => c.work_center_id));
+  const result = { noCenter: { operations: 0, hours: 0 }, noDate: { operations: 0, hours: 0 }, orders: [] as MaintenancePlanningOrder[] };
+  for (const order of orders) {
+    let missing = false;
+    for (const op of order.operations ?? []) {
+      const kind = !op.work_center_id || !active.has(op.work_center_id) ? result.noCenter : !op.scheduled_on ? result.noDate : null;
+      if (!kind) continue;
+      kind.operations += 1;
+      kind.hours = round2(kind.hours + Number(op.planned_hours ?? 0));
+      missing = true;
+    }
+    if (missing) result.orders.push(order);
+  }
+  return result;
+}
 export type BaselineStatus = "pending" | "approved" | "rejected";
 export const BASELINE_STATUS_LABEL: Record<BaselineStatus, string> = lazyValue(() => ({ pending: tr("maintenance:labels.baseline_status.pending"), approved: tr("maintenance:labels.baseline_status.approved"), rejected: tr("maintenance:labels.baseline_status.rejected") }));
 export interface MaintenanceBaseline {
@@ -477,6 +494,8 @@ export function timeModelText(basis: AvailabilityBasis | undefined, calendarCode
 export interface MaintenanceBaselineItem {
   work_order_id: string; number: string; baseline_start: string | null; baseline_end: string | null; baseline_hours: number;
   current_start: string | null; current_end: string | null; current_status: OrderStatus; shift_days: number | null;
+  /** V437 : heures confirmées (contre-passations déduites), premier et dernier jour de travaux. */
+  actual_hours?: number; actual_start?: string | null; actual_end?: string | null;
 }
 export interface MaintenanceBaselineDetail {
   baseline: Omit<MaintenanceBaseline, "orders">; items: MaintenanceBaselineItem[]; added: { number: string; planned_start: string }[];
@@ -515,6 +534,8 @@ export interface MaintenancePeriodKpis {
   availability_pct: number | null; costs: { planned: number; actual: number; committed: number };
   /** V401 : plans dont le dernier appel a échoué ; équipements pris dans la disponibilité moyenne. */
   failed_plans?: number; availability_equipment_count?: number;
+  /** V437 : appels sautés dans la période, hors du taux de respect. */
+  preventive_skipped?: number;
 }
 
 export type CycleUnit = "day" | "week" | "month" | "counter";

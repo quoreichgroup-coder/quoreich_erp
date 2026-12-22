@@ -28,7 +28,8 @@ import { tr } from "@/i18n";
  */
 export function MaintenancePreventive({ tenantId, setup }: { tenantId: string; setup: MaintenanceSetup }) {
   const data = useMaintenanceRead<Preventive>(tenantId, "read_preventive");
-  const simulation = useMaintenanceRead<{ dues: MaintenanceDue[]; truncated?: boolean }>(tenantId, "read_simulation", { days: 90 });
+  const [days, setDays] = useState("90");
+  const simulation = useMaintenanceRead<{ dues: MaintenanceDue[]; truncated?: boolean }>(tenantId, "read_simulation", { days: Number(days) });
   const { run, busy } = useMaintenanceRun(tenantId);
   const can = (code: string) => setup.permissions[`maintenance.${code}`] === true;
   const [dialog, setDialog] = useState<null | "point" | { reading: MaintenancePoint } | { alert: MaintenanceAlert }>(null);
@@ -95,12 +96,14 @@ export function MaintenancePreventive({ tenantId, setup }: { tenantId: string; s
     </Card>
 
     <Card>
-      <CardHeader><CardTitle>{tr("maintenance:preventive.echeancier_des_90_prochains_jours")}</CardTitle></CardHeader>
+      <CardHeader className="flex flex-row flex-wrap items-end justify-between gap-2"><CardTitle>{tr("maintenance:load.forecast")}</CardTitle>
+        <div className="w-44"><FieldSelect id="eam-forecast-days" label={tr("maintenance:load.forecast_period")} value={days} onChange={setDays}
+          options={["30", "90", "180", "365"].map((n) => ({ value: n, label: tr("maintenance:load.days", { n }) }))} /></div></CardHeader>
       <CardContent className="overflow-x-auto">
         <p className="mb-2 text-xs text-muted-foreground">{tr("maintenance:plan.simulation_help")}</p>
         {simulation.data?.truncated && <p className="mb-2 text-xs text-muted-foreground">{tr("maintenance:plan.simulation_truncated")}</p>}
         {simulation.error && <p role="alert" className="text-sm text-destructive">{simulation.error.message}</p>}
-        <Table aria-label={tr("maintenance:preventive.echeancier_des_90_prochains_jours")}>
+        <Table aria-label={tr("maintenance:load.forecast")}>
           <TableHeader><TableRow><TableHead>{tr("maintenance:preventive.echeance")}</TableHead><TableHead>{tr("maintenance:preventive.plan")}</TableHead><TableHead>{tr("maintenance:preventive.cycle")}</TableHead></TableRow></TableHeader>
           <TableBody>
             {(simulation.data?.dues ?? []).map((d, i) => <TableRow key={i}>

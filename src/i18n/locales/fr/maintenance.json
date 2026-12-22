@@ -429,7 +429,6 @@
     "cycle": "Cycle",
     "plan": "Plan",
     "echeance": "Échéance",
-    "echeancier_des_90_prochains_jours": "Échéancier des 90 prochains jours",
     "aucune_alerte": "Aucune alerte.",
     "traiter": "Traiter",
     "en_dessous_de": "en dessous de",
@@ -1247,5 +1246,18 @@
     "skip_help_order": "L'ordre {{number}} sera annulé. Un appel sauté ne compte pas comme un entretien réalisé.",
     "simulation_help": "Prévision en lecture seule : aucun ordre n'est créé. « Estimée » : la date dépend d'une utilisation moyenne ou de travaux faits à la date prévue.",
     "simulation_truncated": "Prévision limitée à 200 échéances par cycle."
+  },
+  "load": {
+    "title": "Heures prévues absentes de cette charge",
+    "no_center": "{{n}} opération(s) sans poste de travail actif : {{hours}}",
+    "no_date": "{{n}} opération(s) sans jour d'exécution : {{hours}}",
+    "orders": "Voir les {{n}} ordre(s) à compléter",
+    "actual_hours": "Heures réelles",
+    "actual_days": "Travaux réalisés",
+    "total": "Total",
+    "skipped": "{{n}} sauté(s)",
+    "forecast": "Échéancier préventif",
+    "forecast_period": "Période",
+    "days": "{{n}} prochains jours"
   }
 }

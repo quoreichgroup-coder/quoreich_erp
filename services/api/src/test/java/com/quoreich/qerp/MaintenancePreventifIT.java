@@ -282,6 +282,52 @@ class MaintenancePreventifIT {
     assertRefusal("QG050", () -> rpc(planner, "save_plan", data));
   }
 
+  @Test
+  @DisplayName("PM09 : un appel sauté est compté à part ; il n'entre pas dans le taux de respect")
+  void sautsVisiblesDansLesIndicateurs() throws Exception {
+    taskList("G-KPI", 1, false, false);
+    JsonNode plan = plan("PL-KPI", 5, "G-KPI", LocalDate.now().minusDays(1), "fixed", null);
+    assertThat(launch(plan)).isEqualTo(1);
+    ObjectNode period = JSON.createObjectNode().put("from", LocalDate.now().minusDays(30).toString()).put("to", LocalDate.now().plusDays(30).toString());
+    JsonNode before = rpc(planner, "read_kpis", period);
+    assertThat(before.path("preventive_skipped").asInt(-1)).isZero();
+    rpc(planner, "skip_call", request().put("id", read(plan).path("calls").get(0).path("id").asString()).put("reason", "Machine à l'arrêt"));
+
+    JsonNode after = rpc(planner, "read_kpis", period);
+    assertThat(after.path("preventive_skipped").asInt()).isEqualTo(1);
+    assertThat(after.path("preventive_due").asInt()).isEqualTo(before.path("preventive_due").asInt());
+    ObjectNode past = JSON.createObjectNode().put("from", LocalDate.now().minusDays(400).toString()).put("to", LocalDate.now().minusDays(300).toString());
+    assertThat(rpc(planner, "read_kpis", past).path("preventive_skipped").asInt(-1)).isZero();
+  }
+
+  @Test
+  @DisplayName("R08 : le comparatif d'un planning figé montre les heures et les jours réels, contre-passations déduites")
+  void comparatifAvecLeReel() throws Exception {
+    taskList("G-REF", 1, false, false);
+    JsonNode plan = plan("PL-REF", 5, "G-REF", LocalDate.now().minusDays(1), "fixed", null);
+    assertThat(launch(plan)).isEqualTo(1);
+    JsonNode order = order(plan, 0);
+    String start = order.path("planned_start").asString();
+    String baseline = rpc(planner, "create_baseline", request().put("name", "Référence").put("period_from", start).put("period_to", start))
+        .path("baseline").path("id").asString();
+    JsonNode item = rpc(planner, "read_baseline", JSON.createObjectNode().put("id", baseline)).path("items").get(0);
+    assertThat(item.path("actual_hours").decimalValue()).isEqualByComparingTo("0");
+    assertThat(item.path("actual_start").isNull()).isTrue();
+
+    order = rpc(approver, "release_order", versioned(order)).path("order");
+    String day = LocalDate.now().minusDays(3).toString(), wrong = LocalDate.now().minusDays(9).toString();
+    order = rpc(planner, "confirm", versioned(order).put("hours", 4).put("work_date", wrong)).path("order");
+    String mistake = observe("SELECT id FROM eam_confirmations WHERE work_order_id='" + order.path("id").asString() + "'");
+    order = rpc(planner, "reverse_confirmation", versioned(order).put("confirmation_id", mistake).put("reason", "Erreur de jour")).path("order");
+    rpc(planner, "confirm", versioned(order).put("hours", 3).put("work_date", day));
+
+    item = rpc(planner, "read_baseline", JSON.createObjectNode().put("id", baseline)).path("items").get(0);
+    assertThat(item.path("baseline_hours").decimalValue()).isEqualByComparingTo("2");
+    assertThat(item.path("actual_hours").decimalValue()).isEqualByComparingTo("3");
+    assertThat(item.path("actual_start").asString()).isEqualTo(day);
+    assertThat(item.path("actual_end").asString()).isEqualTo(day);
+  }
+
   // ── Aides ───────────────────────────────────────────────────────────────────────────────────────────────────
 
   private void taskList(String code, int operations, boolean check, boolean part) throws Exception {

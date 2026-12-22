@@ -412,3 +412,30 @@ for (const width of [390, 1440]) test(`lot B à ${width}px : plan détaillé, ap
   expect(donnees).not.toHaveProperty("start_date");
   expect(donnees).not.toHaveProperty("scheduling");
 });
+
+for (const width of [390, 1440]) test(`lot C à ${width}px : charge incomplète signalée, comparatif au réel, période choisie, sauts visibles`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 844 });
+  await seedMaintenance(page);
+  await page.goto(`${T}planning`);
+  const manque = page.getByTestId("eam-load-missing");
+  await expect(manque).toContainText(/opération\(s\) sans (poste de travail actif|jour d'exécution)/);
+  await manque.locator("summary").click();
+  await expect(manque.getByRole("button").first()).toBeVisible();
+  await sansDebordement(page, "charge incomplète");
+
+  await page.getByRole("tab", { name: "Références de planning" }).click();
+  await page.getByRole("button", { name: "Comparer" }).click();
+  const lignes = page.getByTestId("eam-baseline-items").locator("tr");
+  await expect(lignes.filter({ hasText: "OT-2026-0002" })).toContainText("5,5 h");
+  await expect(lignes.last()).toContainText("6 h");
+  await page.keyboard.press("Escape");
+
+  await page.goto(`${T}preventive`);
+  await expect(page.getByText("Vidange sur 90 jours", { exact: false })).toBeVisible();
+  await page.getByLabel("Période", { exact: true }).selectOption("365");
+  await expect(page.getByText("Vidange sur 365 jours", { exact: false })).toBeVisible();
+  await sansDebordement(page, "échéancier");
+
+  await page.goto("/maintenance/reporting");
+  await expect(page.getByTestId("eam-kpis")).toContainText("33 à temps sur 40 · 4 sauté(s)");
+});
