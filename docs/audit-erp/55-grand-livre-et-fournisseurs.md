@@ -19,6 +19,7 @@ de facture), Sage 300 (A/P batches, GL integration), Sage X3 (comptes collectifs
 
 - Traduire les autres écrans Fournisseurs (`APTransactions`, `APReporting`, `APSettings`, `APPaymentPlanning`) et l'éditeur
   partagé des seuils d'approbation (`ApprovalThresholdsEditor`, commun avec Approvisionnement).
-- Tickets GL en attente de décision du propriétaire : WP04 (validité datée des comptes), WP06 (assistant relié aux journaux,
-  à l'exercice et au transfert), WP31 (mesure de la saisie manuelle).
+- Tickets GL décidés par le propriétaire le 22/12/2026 : WP04 clos (garder `is_active` + `replaced_by`, pas de validité
+  datée ; matrice `DECIDED_DEFAULT`) ; WP06 et WP31 accordés, réalisés dans la branche `feature/gl/mise-en-route`
+  (audit 56, V450).
 - Migrations GL : plage V450–V459 (V427–V429 inutilisables, les bases locales sont au-delà de V437). Aucune migration dans ce lot.
