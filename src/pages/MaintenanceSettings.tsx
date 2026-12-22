@@ -12,6 +12,7 @@ import { FieldSelect, MaintenancePage } from "@/components/maintenance/Maintenan
 import { MaintenanceAdvancedSettings } from "@/components/maintenance/MaintenanceAdvancedSettings";
 import { MaintenanceTimeSettings } from "@/components/maintenance/MaintenanceTimeSettings";
 import { MaintenanceAuditSettings } from "@/components/maintenance/MaintenanceAuditSettings";
+import { MaintenanceCrews } from "@/components/maintenance/MaintenanceCrews";
 import { maintenanceErrorMessage, useMaintenanceMutation } from "@/hooks/use-maintenance";
 import { REFERENCE_KIND_LABEL, type MaintenanceSetup, type ReferenceKind } from "@/lib/maintenance";
 
@@ -93,5 +94,6 @@ function Settings({ tenantId, setup }: { tenantId: string; setup: MaintenanceSet
     <MaintenanceAdvancedSettings tenantId={tenantId} setup={setup} />
     <MaintenanceTimeSettings key={setup.settings.version} tenantId={tenantId} setup={setup} />
     <MaintenanceAuditSettings key={`audit-${setup.settings.version}`} tenantId={tenantId} setup={setup} />
+    <MaintenanceCrews key={`crews-${setup.settings.version}`} tenantId={tenantId} setup={setup} />
   </div>;
 }

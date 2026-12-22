@@ -518,3 +518,47 @@ for (const width of LARGEURS) test(`job card à ${width}px : aperçu PDF et Exce
   await sansDebordement(page, "ordre avec job card");
   expect(inconnues).toEqual([]);
 });
+
+// Lot E6 : équipes et rotations dans les paramètres ; grille du mois au bureau, liste au téléphone (pas de grille imposée).
+for (const width of LARGEURS) test(`équipes et rotations à ${width}px : cycle lisible, calendrier adapté, aucun motif d'absence`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 });
+  const inconnues = await seedMaintenance(page);
+  await page.goto("/maintenance/settings");
+  const zone = page.getByTestId("eam-crews");
+  await expect(zone.getByRole("table", { name: "Cycles de rotation" })).toBeVisible({ timeout: 30_000 });
+  await expect(zone.getByText("14 j à 12 h, 14 j de repos (28 jours)")).toBeVisible();
+  await expect(zone.getByLabel("Retirer les jours fériés RH de la capacité des équipes")).toBeChecked();
+  const calendrier = page.getByTestId("eam-crew-calendar");
+  if (width >= 768) {
+    await expect(calendrier.getByRole("table", { name: "Calendrier de l'équipe" })).toBeVisible();
+  } else {
+    await expect(calendrier.getByRole("table")).toBeHidden();
+    await expect(calendrier.locator("ul").getByText("Awa Traoré")).toBeVisible();
+    await expect(calendrier.getByText(/absent$/).first()).toBeVisible();
+  }
+  await sansDebordement(page, "paramètres avec équipes");
+  await zone.getByRole("button", { name: "Nouvelle équipe" }).click();
+  const fenetre = page.getByRole("dialog");
+  await fenetre.getByRole("button", { name: "Ajouter un membre" }).click();
+  await expect(fenetre.getByLabel("Salarié 1")).toBeVisible();
+  await page.keyboard.press("Escape");
+  expect(inconnues).toEqual([]);
+});
+
+test("E6 : affectation un jour d'absence signalée sans motif ; Mes travaux prévient le technicien", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  const inconnues = await seedMaintenance(page);
+  await page.goto(`${T}orders&order=o2`);
+  await page.getByRole("button", { name: /^Affecter 20\./ }).first().click({ timeout: 30_000 });
+  const fenetre = page.getByRole("dialog");
+  await fenetre.getByLabel("Technicien", { exact: true }).selectOption({ label: "Issa Ouédraogo · absent" });
+  await expect(fenetre.getByTestId("eam-assign-unavailable")).toHaveText("Issa Ouédraogo : absent ce jour-là.");
+  await fenetre.getByLabel("Technicien", { exact: true }).selectOption({ label: "Mariam Kaboré" });
+  await expect(fenetre.getByTestId("eam-assign-unavailable")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+
+  await page.goto(`${T}my-work`);
+  await expect(page.getByTestId("eam-my-work-unavailable")).toHaveText(/repos le jour prévu/, { timeout: 30_000 });
+  await sansDebordement(page, "Mes travaux avec indisponibilité");
+  expect(inconnues).toEqual([]);
+});

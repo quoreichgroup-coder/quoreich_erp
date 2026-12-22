@@ -1,0 +1,299 @@
+package com.quoreich.qerp;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.SQLException;
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.util.UUID;
+import org.flywaydb.core.Flyway;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
+
+/**
+ * Maintenance après MVP, lot E6 (V443) : équipes, cycles de rotation, disponibilité des personnes (congés et fériés RH),
+ * capacité nette des postes, avertissement ou blocage à l'affectation. La Maintenance ne voit jamais le motif d'une absence.
+ */
+class MaintenanceEquipesIT {
+  private static final String DB = "qerp_it_maintenance_equipes";
+  private static final ObjectMapper JSON = new ObjectMapper();
+  private static final String MOTIF = "Motif confidentiel E6", TYPE = "Absence medicale secrete";
+  private final String tenant = uuid(), other = uuid();
+  private final String planner = uuid(), approver = uuid(), technician = uuid(), colleague = uuid();
+  private String equipment;
+  /** Premier jour du cycle : le 5 du mois prochain, pour que D-1 à D+5 restent dans le même mois (congés RH mensuels). */
+  private final LocalDate d = LocalDate.now().plusMonths(1).withDayOfMonth(5);
+
+  @BeforeAll
+  static void migrate() {
+    PostgresFixture.configureContext(DB, (key, value) -> {});
+    Flyway.configure().dataSource(PostgresFixture.urlOf(DB), PostgresFixture.ADMIN_USER, PostgresFixture.ADMIN_PASSWORD)
+        .load().migrate();
+    PostgresFixture.loadReferenceDatasetOnce(DB);
+  }
+
+  @BeforeEach
+  void setup() throws Exception {
+    company(tenant);
+    company(other);
+    profile(planner, tenant, "Préparateur maintenance", "admin");
+    profile(approver, tenant, "Approbateur maintenance", "admin");
+    profile(technician, tenant, "Awa Technicienne", "maintenance_technician");
+    profile(colleague, tenant, "Issa Collègue", "maintenance_technician");
+    equipment = equipment(planner, tenant, "Broyeur");
+  }
+
+  @Test
+  @DisplayName("E6 : cycle 2/2 à 12 h, capacité = somme des membres, congé jour et heures, férié RH, poste sans équipe inchangé")
+  void cycleEtCapacite() throws Exception {
+    String wc = workCenter("EQ1", 8, 1), oldWc = workCenter("OLD", 8, 2);
+    String rotation = rpc(planner, "save_rotation", request().put("code", "R22").put("name", "Deux jours, deux jours")
+        .set("day_hours", JSON.valueToTree(new double[] {12, 12, 0, 0}))).path("rotation").path("id").asString();
+    String awa = employee(tenant, "E6-001", "Awa", technician), issa = employee(tenant, "E6-002", "Issa", null);
+    ObjectNode crew = request().put("code", "A").put("name", "Équipe A").put("work_center_id", wc).put("rotation_id", rotation)
+        .put("cycle_start", d.toString());
+    crew.putArray("members").add(member(awa, d.minusDays(10), null)).add(member(issa, d.minusDays(10), null));
+    rpc(planner, "save_crew", crew);
+
+    leave(awa, "day", d.plusDays(1), d.plusDays(1), 1);
+    leave(issa, "hour", d, d, 4);
+    execute("INSERT INTO hr_public_holidays(tenant_id,label,holiday_date) VALUES ('" + tenant + "','Fête E6','" + d.plusDays(4) + "')");
+
+    JsonNode days = capacity(wc, d.minusDays(1), d.plusDays(5));
+    // D-1 : jour 4 du cycle (modulo positif) = repos ; D : 12 + (12 - 4) ; D+1 : Awa absente ; D+2, D+3 repos ;
+    // D+4 : férié RH retiré par défaut ; D+5 : 24.
+    assertThat(capacities(days)).containsExactly("0", "20", "12", "0", "0", "0", "24");
+
+    // Le poste sans équipe garde l'ancienne règle, férié RH compris (aucun changement sans équipe).
+    JsonNode old = capacity(oldWc, d.minusDays(1), d.plusDays(5));
+    for (int i = 0; i < 7; i++) {
+      DayOfWeek dow = d.minusDays(1).plusDays(i).getDayOfWeek();
+      String expected = dow == DayOfWeek.SATURDAY || dow == DayOfWeek.SUNDAY ? "0" : "16";
+      assertThat(trim(old.get(i).path("capacity").asString())).as("poste sans équipe, jour %d", i).isEqualTo(expected);
+    }
+
+    // Réglage : fériés RH non retirés (sites qui travaillent les jours fériés).
+    rpc(planner, "save_settings", request().put("expected_version", settingsVersion()).put("hr_holidays_off", false));
+    assertThat(capacities(capacity(wc, d.plusDays(4), d.plusDays(4)))).containsExactly("24");
+
+    // Équipe active sans membre ce jour-là : capacité nulle, jamais l'effectif du poste.
+    execute("UPDATE eam_crew_members SET valid_to='" + d.plusDays(4) + "' WHERE tenant_id='" + tenant + "'");
+    assertThat(capacities(capacity(wc, d.plusDays(5), d.plusDays(5)))).containsExactly("0");
+
+    // Calendrier mensuel : états sans motif.
+    JsonNode calendar = rpc(planner, "read_crew_calendar", scope().put("crew_id", crewId("A")).put("month", d.toString().substring(0, 7)));
+    assertThat(calendar.toString()).doesNotContain(MOTIF).doesNotContain(TYPE);
+    JsonNode awaDays = calendar.path("members").get(0).path("days");
+    assertThat(awaDays.get(d.getDayOfMonth()).path("state").asString()).isEqualTo("absent");
+    assertThat(awaDays.get(d.getDayOfMonth() + 1).path("state").asString()).isEqualTo("rest");
+    assertRefusal("42501", () -> rpc(technician, "read_crew_calendar", scope().put("crew_id", crewId("A"))
+        .put("month", d.toString().substring(0, 7))));
+  }
+
+  @Test
+  @DisplayName("E6 : une personne dans une seule équipe à une date ; salarié d'une autre société refusé ; lecture réservée")
+  void chevauchementEtIsolation() throws Exception {
+    String wc = workCenter("EQ2", 8, 1);
+    String awa = employee(tenant, "E6-101", "Awa", null), foreign = employee(other, "E6-102", "Autre", null);
+    ObjectNode a = request().put("code", "A").put("name", "Équipe A").put("work_center_id", wc);
+    a.putArray("members").add(member(awa, d, d.plusDays(9)));
+    rpc(planner, "save_crew", a);
+
+    ObjectNode b = request().put("code", "B").put("name", "Équipe B").put("work_center_id", wc);
+    b.putArray("members").add(member(awa, d.plusDays(9), null));
+    assertRefusal("QG050", () -> rpc(planner, "save_crew", b));
+    ObjectNode b2 = request().put("code", "B").put("name", "Équipe B").put("work_center_id", wc);
+    b2.putArray("members").add(member(awa, d.plusDays(10), null));
+    rpc(planner, "save_crew", b2);
+
+    ObjectNode c = request().put("code", "C").put("name", "Équipe C").put("work_center_id", wc);
+    c.putArray("members").add(member(foreign, d, null));
+    assertRefusal("QG050", () -> rpc(planner, "save_crew", c));
+    assertRefusal("QG050", () -> rpc(planner, "save_rotation", request().put("code", "VIDE").put("name", "Sans travail")
+        .set("day_hours", JSON.valueToTree(new int[] {0, 0}))));
+    assertRefusal("42501", () -> rpc(technician, "read_crews", scope()));
+    assertRefusal("42501", () -> rpc(technician, "save_crew", request().put("code", "X").put("name", "X").put("work_center_id", wc)));
+    assertThat(observe("SELECT count(*) FROM eam_crew_members WHERE tenant_id='" + tenant + "'")).isEqualTo("2");
+  }
+
+  @Test
+  @DisplayName("E6 : affectation un jour d'absence : avertissement, puis blocage si la société le choisit ; Mes travaux et choix du technicien sans motif")
+  void avertissementEtBlocage() throws Exception {
+    String wc = workCenter("EQ3", 8, 1);
+    String awa = employee(tenant, "E6-201", "Awa", technician);
+    ObjectNode crew = request().put("code", "A").put("name", "Équipe A").put("work_center_id", wc);
+    crew.putArray("members").add(member(awa, d.minusDays(30), null));
+    rpc(planner, "save_crew", crew);
+    LocalDate weekday = d.with(DayOfWeek.WEDNESDAY).isBefore(d) ? d.with(DayOfWeek.WEDNESDAY).plusWeeks(1) : d.with(DayOfWeek.WEDNESDAY);
+    if (weekday.getMonth() != d.getMonth()) weekday = weekday.minusWeeks(1);
+    leave(awa, "day", weekday, weekday, 1);
+
+    JsonNode order = releasedOrder(2);
+    String id = order.path("id").asString();
+    String op1 = order.path("operations").get(0).path("id").asString(), op2 = order.path("operations").get(1).path("id").asString();
+    execute("UPDATE eam_work_order_operations SET scheduled_on='" + weekday + "' WHERE work_order_id='" + id + "'");
+
+    JsonNode assigned = rpc(planner, "assign_operation", versioned(fresh(id)).put("operation_id", op1).put("user_id", technician));
+    assertThat(assigned.path("availability").path("state").asString()).isEqualTo("absent");
+    assertThat(assigned.path("availability").path("day").asString()).isEqualTo(weekday.toString());
+    assertThat(assigned.toString()).doesNotContain(MOTIF).doesNotContain(TYPE);
+
+    JsonNode people = rpc(planner, "read_technicians", scope().put("day", weekday.toString())).path("technicians");
+    people.forEach(p -> {
+      if (p.path("id").asString().equals(technician)) assertThat(p.path("availability").asString()).isEqualTo("absent");
+      if (p.path("id").asString().equals(colleague)) assertThat(p.path("availability").asString()).isEqualTo("unknown");
+    });
+    // Sans droit de planifier, aucune disponibilité n'est renvoyée.
+    rpc(technician, "read_technicians", scope().put("day", weekday.toString())).path("technicians")
+        .forEach(p -> assertThat(p.has("availability")).isFalse());
+
+    JsonNode mine = rpc(technician, "read_my_work", scope()).path("items");
+    assertThat(mine.get(0).path("availability").asString()).isEqualTo("absent");
+    assertThat(mine.toString()).doesNotContain(MOTIF).doesNotContain(TYPE);
+
+    rpc(planner, "save_settings", request().put("expected_version", settingsVersion()).put("block_unavailable_assignment", true));
+    assertRefusal("QG050", () -> rpc(planner, "assign_operation", versioned(fresh(id)).put("operation_id", op2).put("user_id", technician)));
+    // Un collègue sans dossier salarié reste affectable : disponibilité inconnue, ni avertissement ni blocage.
+    JsonNode other = rpc(planner, "assign_operation", versioned(fresh(id)).put("operation_id", op2).put("user_id", colleague));
+    assertThat(other.path("availability").path("state").asString()).isEqualTo("unknown");
+  }
+
+  private JsonNode capacity(String wc, LocalDate from, LocalDate to) throws Exception {
+    JsonNode load = rpc(planner, "read_planning", scope().put("from", from.toString()).put("to", to.toString())).path("work_centers");
+    for (JsonNode row : load) if (row.path("work_center_id").asString().equals(wc)) return row.path("days");
+    throw new AssertionError("Poste absent du planning");
+  }
+
+  private static java.util.List<String> capacities(JsonNode days) {
+    java.util.List<String> out = new java.util.ArrayList<>();
+    days.forEach(x -> out.add(trim(x.path("capacity").asString())));
+    return out;
+  }
+
+  private static String trim(String n) { return new java.math.BigDecimal(n).stripTrailingZeros().toPlainString(); }
+
+  private String workCenter(String code, int hours, int headcount) throws Exception {
+    return rpc(planner, "save_work_center", request().put("code", code).put("name", "Poste " + code).put("hours_per_day", hours)
+        .put("headcount", headcount).put("hourly_rate", 0)).path("work_center").path("id").asString();
+  }
+
+  private String crewId(String code) {
+    return observe("SELECT id FROM eam_crews WHERE tenant_id='" + tenant + "' AND code='" + code + "'");
+  }
+
+  private int settingsVersion() {
+    return Integer.parseInt(observe("SELECT coalesce((SELECT version FROM eam_settings WHERE tenant_id='" + tenant + "'),0)"));
+  }
+
+  private static ObjectNode member(String employee, LocalDate from, LocalDate to) {
+    ObjectNode m = JSON.createObjectNode().put("employee_id", employee).put("valid_from", from.toString());
+    if (to != null) m.put("valid_to", to.toString());
+    return m;
+  }
+
+  private static String employee(String company, String matricule, String name, String user) {
+    execute("INSERT INTO hr_movement_references(tenant_id,kind,code,label) SELECT '" + company + "','contract_type','CDI','CDI'"
+        + " WHERE NOT EXISTS (SELECT 1 FROM hr_movement_references WHERE tenant_id='" + company + "' AND kind='contract_type' AND code='CDI')");
+    String id = uuid();
+    execute("INSERT INTO employees(id,tenant_id,matricule,first_name,last_name,contract_type,status,user_id) VALUES ('" + id + "','"
+        + company + "','" + matricule + "','" + name + "','E6','CDI','active'," + (user == null ? "NULL" : "'" + user + "'") + ")");
+    return id;
+  }
+
+  private void leave(String employee, String unit, LocalDate from, LocalDate to, double quantity) {
+    String type = uuid();
+    execute("INSERT INTO hr_time_types(id,tenant_id,code,label,kind,unit) VALUES ('" + type + "','" + tenant + "','e6-" + type.substring(0, 8)
+        + "','" + TYPE + "','leave','" + unit + "')");
+    execute("INSERT INTO hr_time_requests(tenant_id,employee_id,type_id,start_date,end_date,quantity,reason,status,created_by) VALUES ('" + tenant
+        + "','" + employee + "','" + type + "','" + from + "','" + to + "'," + quantity + ",'" + MOTIF + "','approved','" + planner + "')");
+  }
+
+  private JsonNode releasedOrder(int operations) throws Exception {
+    JsonNode order = rpc(planner, "create_direct_order", request().put("equipment_id", equipment).put("title", "Révision"))
+        .path("order");
+    ObjectNode preparation = versioned(order);
+    var lines = preparation.putArray("operations");
+    for (int i = 1; i <= operations; i++) lines.add(JSON.createObjectNode().put("description", "Étape " + i).put("planned_hours", 2));
+    order = rpc(planner, "save_order", preparation).path("order");
+    return rpc(approver, "release_order", versioned(order)).path("order");
+  }
+
+  private JsonNode fresh(String id) throws Exception {
+    return rpc(planner, "read_order", scope().put("id", id)).path("order");
+  }
+
+
+
+  private String equipment(String actor, String company, String name) throws Exception {
+    try (Connection c = connection(actor); var s = c.prepareStatement("SELECT public.inventory_equipment('save',?::jsonb)::text")) {
+      s.setString(1, JSON.createObjectNode().put("expected_tenant_id", company).put("request_id", uuid())
+          .put("name", name).put("origin", "administrative").toString());
+      try (var r = s.executeQuery()) {
+        r.next();
+        String id = JSON.readTree(r.getString(1)).path("equipment").path("id").asString();
+        c.commit();
+        return id;
+      }
+    }
+  }
+
+  private ObjectNode scope() { return JSON.createObjectNode().put("expected_tenant_id", tenant); }
+  private ObjectNode request() { return scope().put("request_id", uuid()); }
+  private ObjectNode versioned(JsonNode row) {
+    return request().put("id", row.path("id").asString()).put("expected_version", row.path("version").asInt());
+  }
+
+  private JsonNode rpc(String uid, String action, ObjectNode data) throws Exception {
+    try (Connection c = connection(uid); var s = c.prepareStatement("SELECT public.maintenance(?,?::jsonb)::text")) {
+      s.setString(1, action);
+      s.setString(2, data.toString());
+      try (var r = s.executeQuery()) {
+        assertThat(r.next()).isTrue();
+        JsonNode response = JSON.readTree(r.getString(1));
+        c.commit();
+        return response;
+      }
+    }
+  }
+
+  private static Connection connection(String user) throws SQLException {
+    Connection c = DriverManager.getConnection(PostgresFixture.urlOf(DB), PostgresFixture.API_USER, PostgresFixture.API_PASSWORD);
+    c.setAutoCommit(false);
+    try (var s = c.prepareStatement("SELECT set_config('request.jwt.claims',?,true)")) {
+      s.setString(1, JSON.createObjectNode().put("sub", user).put("role", "authenticated").toString());
+      s.execute();
+      return c;
+    } catch (SQLException e) {
+      c.close();
+      throw e;
+    }
+  }
+
+  private static void assertRefusal(String state, org.assertj.core.api.ThrowableAssert.ThrowingCallable action) {
+    assertThatThrownBy(action).isInstanceOfSatisfying(SQLException.class, error -> assertThat(error.getSQLState()).isEqualTo(state));
+  }
+
+
+  private static void profile(String actor, String company, String name, String role) {
+    execute("INSERT INTO auth.users(id) VALUES ('" + actor + "'); INSERT INTO profiles(id,tenant_id,full_name) VALUES ('"
+        + actor + "','" + company + "','" + name + "')");
+    PostgresFixture.grantRoles(DB, actor, role, company);
+  }
+
+  private static void company(String id) {
+    execute("INSERT INTO tenants(id,name) VALUES ('" + id + "','Maintenance " + id.substring(0, 8) + "')");
+    PostgresFixture.completeCompanyFixture(DB, id);
+  }
+
+  private static void execute(String sql) { PostgresFixture.execute(PostgresFixture.urlOf(DB), sql); }
+  private static String observe(String sql) { return PostgresFixture.textAsAdmin(DB, sql); }
+  private static String uuid() { return UUID.randomUUID().toString(); }
+}

@@ -30,7 +30,9 @@ export type MaintenanceWriteAction =
   // V400 (audit M-01) : ajout de lignes à un ordre libéré, ordre direct sans avis.
   | "add_order_lines" | "create_direct_order"
   // V441 (après MVP, lot E2) : opération affectée à un technicien.
-  | "assign_operation";
+  | "assign_operation"
+  // V443 (après MVP, lot E6) : cycles de rotation et équipes.
+  | "save_rotation" | "save_crew";
 
 /** Valeur d'un champ date-heure local (« 2026-12-10T08:30 ») pour un instant ISO ; vide si absent. */
 export function toLocalInput(iso: string | null | undefined): string {
@@ -42,7 +44,7 @@ export function toLocalInput(iso: string | null | undefined): string {
 export type MaintenanceReadAction = "read_setup" | "read_notifications" | "read_orders" | "read_order" | "read_equipment"
   | "read_engineering" | "read_preventive" | "read_simulation" | "read_planning" | "read_costs" | "read_reliability" | "read_kpis"
   | "read_equipment_detail" | "read_measurements" | "read_baseline" | "read_trends"
-  | "read_technicians" | "read_my_work" | "read_technician_hours" | "read_job_card";
+  | "read_technicians" | "read_my_work" | "read_technician_hours" | "read_job_card" | "read_crews" | "read_crew_calendar";
 
 export interface MaintenanceLocation { id: string; code: string; name: string; parent_id: string | null; active: boolean; version: number;
   /** V341 : structure de codification (null = poste antérieur, code libre). */
@@ -70,6 +72,8 @@ export interface MaintenanceSetup {
     availability_includes_failure_free?: boolean; analytics_required_before_issue?: boolean;
     /** V441 : sur une opération affectée, seul le temps de l'affecté se saisit. */
     assignee_only_confirms?: boolean;
+    /** V443 : fériés RH retirés de la capacité des équipes (oui par défaut) ; affectation refusée un jour d'indisponibilité. */
+    hr_holidays_off?: boolean; block_unavailable_assignment?: boolean;
   };
   permissions: Record<string, boolean>;
   locations: MaintenanceLocation[]; references: MaintenanceReference[]; equipment: MaintenanceEquipment[];
@@ -96,6 +100,8 @@ export interface MaintenanceOperation {
   id: string; seq: number; description: string; planned_hours: number; actual_hours: number;
   /** V400 : opération ajoutée après la libération (hors prévu d'origine). */
   added_after_release?: boolean;
+  /** V268 : jour planifié de l'opération (vide = début prévu de l'ordre). */
+  scheduled_on?: string | null;
   // V266 : opérations venues d'une gamme (instructions, poste de travail, contrôles de fin d'intervention).
   instructions?: string | null; work_center_id?: string | null; work_center_code?: string | null; checks?: MaintenanceOrderCheck[];
   /** V441 : technicien affecté (utilisateur de la société), null = non affectée. */
