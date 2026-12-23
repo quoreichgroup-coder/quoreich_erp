@@ -136,12 +136,19 @@ en anglais » sur Ventes. L'exemple d'écran non traduit des tests de langue dev
   « DN # » → « N° livraison », « Valid Until » → « Valide jusqu'au », « GL Mapping » → « Comptabilisation », étapes
   de l'entonnoir (« Quotes Created »… → « Devis créés »…), « Inventory » → « Stocks ».
 - Laissé tel quel parce qu'un parcours le cherche : « Search quotes… » et « Exporter l'onglet quotations en CSV ».
-- Hors de ces cinq fichiers, donc encore en français seul : `SALES_ROLE_HINTS`, les titres de `salesDocPrintModel`,
-  `SalesEmptyState`, `CommercialLinesEditor`.
-- Défaut d'affichage corrigé au passage (présent depuis le § 6, vu par la CI) : sur Rapports à largeur téléphone,
-  l'infobulle du graphique débordait avec un nom de client long ; elle est bornée au cadre du graphique.
+- Éléments partagés traduits avec eux : dialogue de livraison (`sales:delivery`), messages de rôle
+  (`sales:roles`, `src/lib/sales-roles.ts`), guide « Prochaine étape » et barre de filtres / pagination des tableaux
+  (`common:processGuide`, `common:table`, utiles à tous les modules).
+- Reste en français par choix, à trancher par le propriétaire : le contenu des pièces affichées et imprimées
+  (`salesDocPrintModel`, `print-mentions.ts` : « Devis », « Total HT », mentions). La langue d'une pièce commerciale
+  n'est pas celle de l'interface de l'utilisateur.
+- Comportement conservé : secondes dans la piste d'audit (`formatDateTime(…, seconds)`), trois décimales au plus.
+- Défaut d'affichage corrigé au passage : sur Rapports à largeur téléphone, l'infobulle du graphique débordait
+  avec un nom de client long ; elle est bornée au cadre du graphique.
 
-Contrôles : `tsc`, ESLint 0 erreur, `i18n:check` (169 fichiers pilotes, 8 996 clés), budget 275,7 Ko, Vitest
-309 fichiers / 1 723 tests, parcours simulés `ventes-clients-responsive` 66 / 66.
+Contrôles : `tsc`, ESLint 0 erreur, `i18n:check` (174 fichiers pilotes, 9 032 clés), budget 275,7 Ko, Vitest
+309 fichiers / 1 723 tests, suite simulée complète 619 réussis / 18 ignorés / 0 échec, parcours sur site (pile isolée
+à V453) 00, 10 client, 25, 60, 108, 142 : 9 réussis. Le test fournisseur de 10 n'a pas tourné : il exige le second
+membre, absent de cette pile.
 
 D3 (annulation d'une livraison) reste hors du couple.

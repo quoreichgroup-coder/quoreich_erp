@@ -498,5 +498,35 @@
     "confirm_bulk_delete_orders_other": "Delete {{count}} draft sales orders?",
     "confirm_bulk_invoice_one": "Prepare {{count}} draft invoice?",
     "confirm_bulk_invoice_other": "Prepare {{count}} draft invoices?"
+  },
+  "delivery": {
+    "title": "Record the delivery",
+    "description": "Enter the quantities to deliver and their warehouse. The automatic choice uses the configured warehouse or the only one available; when several are possible, you must choose.",
+    "load_error": "The delivery preparation could not be loaded.",
+    "retry": "Retry",
+    "date": "Delivery date",
+    "date_hint": "The cost leaves stock on this date. A date in a closed period is refused.",
+    "no_lines": "This order has no line to deliver.",
+    "order_line": "Order line",
+    "line": "line",
+    "progress": "Ordered {{ordered}} · Delivered {{delivered}} · Remaining {{remaining}}",
+    "qty_label": "Quantity to deliver — {{line}}",
+    "depot_label": "Issuing warehouse — {{line}}",
+    "auto_depot": "Automatic choice",
+    "code_name": "{{code}} — {{name}}",
+    "invalid_qty": "Quantities must be between zero and the remaining quantity to deliver.",
+    "cancel": "Cancel",
+    "submit": "Deliver",
+    "bin_label": "Picking bin — {{line}}",
+    "auto_bin": "Automatic (fixed bin, then first in)"
+  },
+  "roles": {
+    "create": "Create a sales document",
+    "confirm": "Confirm / convert",
+    "deliver": "Record a delivery",
+    "invoice": "Generate an invoice",
+    "export": "Export to CSV",
+    "view": "View the Sales module",
+    "hint": "{{action}} — required role: {{roles}}"
   }
 }

@@ -2,6 +2,9 @@
 // Used by SalesTransactions, SalesReporting (and any future Sales screen)
 // to keep tooltips / aria-describedby messages consistent.
 
+import { tr } from "@/i18n";
+import { lazyValue } from "@/i18n/lazy-value";
+
 export type SalesAction =
   | "create"
   | "confirm"
@@ -19,25 +22,26 @@ export const SALES_ACTION_ROLES: Record<SalesAction, readonly string[]> = {
   view: ["sales_rep", "sales_manager", "sales_controller", "admin"],
 } as const;
 
-const ACTION_LABEL: Record<SalesAction, string> = {
-  create: "Créer un document Sales",
-  confirm: "Confirmer / convertir",
-  deliver: "Enregistrer une livraison",
-  invoice: "Générer une facture",
-  export: "Exporter en CSV",
-  view: "Consulter le module Sales",
-};
+const ACTION_LABEL = lazyValue((): Record<SalesAction, string> => ({
+  create: tr("sales:roles.create"),
+  confirm: tr("sales:roles.confirm"),
+  deliver: tr("sales:roles.deliver"),
+  invoice: tr("sales:roles.invoice"),
+  export: tr("sales:roles.export"),
+  view: tr("sales:roles.view"),
+}));
 
 export function salesRoleHint(action: SalesAction): string {
   const roles = SALES_ACTION_ROLES[action].join(", ");
-  return `${ACTION_LABEL[action]} — rôle requis : ${roles}`;
+  return tr("sales:roles.hint", { action: ACTION_LABEL[action], roles });
 }
 
-export const SALES_ROLE_HINTS: Record<SalesAction, string> = {
+/** Lu à l'affichage : le message suit la langue courante. */
+export const SALES_ROLE_HINTS = lazyValue((): Record<SalesAction, string> => ({
   create: salesRoleHint("create"),
   confirm: salesRoleHint("confirm"),
   deliver: salesRoleHint("deliver"),
   invoice: salesRoleHint("invoice"),
   export: salesRoleHint("export"),
   view: salesRoleHint("view"),
-};
+}));

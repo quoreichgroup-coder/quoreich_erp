@@ -114,11 +114,12 @@ export function formatDate(value: string | null | undefined, locale: string = cu
 
 /** Horodatage (instant) : affiché dans le fuseau de la société, sinon celui du navigateur. */
 export function formatDateTime(value: string | Date | null | undefined, locale: string = currentLocale,
-  timeZone: string | undefined = currentTimeZone): string {
+  timeZone: string | undefined = currentTimeZone, seconds = false): string {
   if (!value) return "—";
   const date = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(date.getTime())) return String(value);
-  return new Intl.DateTimeFormat(locale, { dateStyle: "short", timeStyle: "short", timeZone: validTimeZone(timeZone) }).format(date);
+  // Les secondes ordonnent les événements d'une piste d'audit survenus dans la même minute.
+  return new Intl.DateTimeFormat(locale, { dateStyle: "short", timeStyle: seconds ? "medium" : "short", timeZone: validTimeZone(timeZone) }).format(date);
 }
 
 /** Mois abrégé d'un graphique (AAAA-MM) : même règle que les dates comptables. */

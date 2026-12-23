@@ -1,4 +1,5 @@
 import { ArrowUpDown, ArrowUp, ArrowDown, Search, X, ChevronLeft, ChevronRight, Filter } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { TableHead } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -45,7 +46,9 @@ interface FilterBarProps {
   searchPlaceholder?: string;
 }
 
-export function FilterBar({ search, onSearch, filters, onFilter, onClear, filterConfigs, activeCount, searchPlaceholder = "Rechercher…" }: FilterBarProps) {
+export function FilterBar({ search, onSearch, filters, onFilter, onClear, filterConfigs, activeCount, searchPlaceholder }: FilterBarProps) {
+  const { t } = useTranslation("common");
+  const placeholder = searchPlaceholder ?? t("table.search");
   return (
     <div className="flex flex-wrap items-center gap-2 px-4 py-3 border-b border-border bg-muted/20">
       <div className="relative w-full min-w-0 sm:max-w-xs sm:flex-1">
@@ -53,8 +56,8 @@ export function FilterBar({ search, onSearch, filters, onFilter, onClear, filter
         <Input
           value={search}
           onChange={e => onSearch(e.target.value)}
-          placeholder={searchPlaceholder}
-          aria-label={searchPlaceholder}
+          placeholder={placeholder}
+          aria-label={placeholder}
           className="h-10 pl-8 bg-background sm:h-9"
         />
       </div>
@@ -65,7 +68,7 @@ export function FilterBar({ search, onSearch, filters, onFilter, onClear, filter
             <SelectValue placeholder={fc.label} />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">Tous</SelectItem>
+            <SelectItem value="all">{t("table.all")}</SelectItem>
             {fc.options.map(opt => (
               <SelectItem key={opt} value={opt}>{opt}</SelectItem>
             ))}
@@ -75,7 +78,7 @@ export function FilterBar({ search, onSearch, filters, onFilter, onClear, filter
       {activeCount > 0 && (
         <Button variant="ghost" size="sm" onClick={onClear} className="gap-1 text-muted-foreground hover:text-foreground">
           <X className="w-3 h-3" />
-          Effacer
+          {t("table.clear")}
           <Badge variant="secondary" className="text-[9px] h-4 px-1 ml-0.5">{activeCount}</Badge>
         </Button>
       )}
@@ -93,16 +96,17 @@ interface PaginationBarProps {
 }
 
 export function PaginationBar({ page, totalPages, totalItems, pageSize, onPageChange }: PaginationBarProps) {
+  const { t } = useTranslation("common");
   if (totalItems <= pageSize) return null;
   const from = page * pageSize + 1;
   const to = Math.min((page + 1) * pageSize, totalItems);
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 border-t border-border bg-muted/20">
       <span className="text-xs text-muted-foreground" aria-live="polite">
-        {from}–{to} sur {totalItems}
+        {t("table.range", { from, to, total: totalItems })}
       </span>
       <div className="flex items-center gap-1">
-        <Button type="button" variant="ghost" size="icon" className="size-11 sm:size-8" aria-label="Page précédente" disabled={page === 0} onClick={() => onPageChange(page - 1)}>
+        <Button type="button" variant="ghost" size="icon" className="size-11 sm:size-8" aria-label={t("table.previous_page")} disabled={page === 0} onClick={() => onPageChange(page - 1)}>
           <ChevronLeft className="w-3.5 h-3.5" />
         </Button>
         {Array.from({ length: Math.min(totalPages, 5) }, (_, i) => {
@@ -118,7 +122,7 @@ export function PaginationBar({ page, totalPages, totalItems, pageSize, onPageCh
               size="icon"
               type="button"
               className={cn("size-11 p-0 text-xs sm:size-8", p !== page && "hidden sm:inline-flex")}
-              aria-label={`Page ${p + 1}`}
+              aria-label={t("table.page", { page: p + 1 })}
               aria-current={p === page ? "page" : undefined}
               onClick={() => onPageChange(p)}
             >
@@ -126,7 +130,7 @@ export function PaginationBar({ page, totalPages, totalItems, pageSize, onPageCh
             </Button>
           );
         })}
-        <Button type="button" variant="ghost" size="icon" className="size-11 sm:size-8" aria-label="Page suivante" disabled={page >= totalPages - 1} onClick={() => onPageChange(page + 1)}>
+        <Button type="button" variant="ghost" size="icon" className="size-11 sm:size-8" aria-label={t("table.next_page")} disabled={page >= totalPages - 1} onClick={() => onPageChange(page + 1)}>
           <ChevronRight className="w-3.5 h-3.5" />
         </Button>
       </div>

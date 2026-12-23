@@ -795,7 +795,14 @@
   "table": {
     "scroll": "Table scrolling: {{name}}",
     "scroll_unnamed": "Scrolling data table",
-    "select": "Select"
+    "select": "Select",
+    "range": "{{from}}–{{to}} of {{total}}",
+    "previous_page": "Previous page",
+    "next_page": "Next page",
+    "page": "Page {{page}}",
+    "search": "Search…",
+    "all": "All",
+    "clear": "Clear"
   },
   "bulk": {
     "selected": "{{n}} selected",
@@ -808,5 +815,10 @@
     "subtitle": "{{n}} row(s) · printed on {{date}}",
     "xlsx": "{{label}} (Excel)",
     "excel": "Excel"
+  },
+  "processGuide": {
+    "label": "Document workflow",
+    "status": "Current status: {{status}}",
+    "next": "Next step"
   }
 }

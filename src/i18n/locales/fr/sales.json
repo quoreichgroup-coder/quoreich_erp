@@ -498,5 +498,35 @@
     "confirm_bulk_delete_orders_other": "Supprimer {{count}} commande(s) en brouillon ?",
     "confirm_bulk_invoice_one": "Préparer {{count}} facture(s) brouillon ?",
     "confirm_bulk_invoice_other": "Préparer {{count}} facture(s) brouillon ?"
+  },
+  "delivery": {
+    "title": "Enregistrer la livraison",
+    "description": "Indiquez les quantités à livrer et leur dépôt. Le choix automatique utilise le dépôt configuré ou le seul dépôt disponible ; plusieurs dépôts possibles nécessitent un choix.",
+    "load_error": "Impossible de charger la préparation de la livraison.",
+    "retry": "Réessayer",
+    "date": "Date de livraison",
+    "date_hint": "Le coût sort du stock à cette date. Une date d'une période close est refusée.",
+    "no_lines": "Cette commande ne contient aucune ligne à livrer.",
+    "order_line": "Ligne de commande",
+    "line": "ligne",
+    "progress": "Commandé {{ordered}} · Livré {{delivered}} · Reste {{remaining}}",
+    "qty_label": "Quantité à livrer — {{line}}",
+    "depot_label": "Dépôt de sortie — {{line}}",
+    "auto_depot": "Choix automatique",
+    "code_name": "{{code}} — {{name}}",
+    "invalid_qty": "Les quantités doivent être comprises entre zéro et le reste à livrer.",
+    "cancel": "Annuler",
+    "submit": "Livrer",
+    "bin_label": "Emplacement de prélèvement — {{line}}",
+    "auto_bin": "Automatique (emplacement fixe, puis premier entré)"
+  },
+  "roles": {
+    "create": "Créer un document Sales",
+    "confirm": "Confirmer / convertir",
+    "deliver": "Enregistrer une livraison",
+    "invoice": "Générer une facture",
+    "export": "Exporter en CSV",
+    "view": "Consulter le module Sales",
+    "hint": "{{action}} — rôle requis : {{roles}}"
   }
 }

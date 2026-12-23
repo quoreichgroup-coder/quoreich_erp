@@ -23,7 +23,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { apiGet, isApiEnabled } from "@/api/client";
 import { formatNumber } from "@/lib/locale-format";
 
-const fmt = (n: number) => formatNumber(Number(n || 0));
+const fmt = (n: number) => formatNumber(Number(n || 0), { maximumFractionDigits: 3 });
 
 type RiskLevel = "none" | "critical" | "watch" | "ok";
 const RISK_CLASS: Record<RiskLevel, string> = {

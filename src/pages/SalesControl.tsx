@@ -48,7 +48,7 @@ const salesStatusLabel: Record<string, string> = lazyValue(() => ({
   rejected: tr("sales:control.status_rejected"),
 }));
 
-const fmt = (n: number | string | null | undefined) => formatNumber(Number(n || 0));
+const fmt = (n: number | string | null | undefined) => formatNumber(Number(n || 0), { maximumFractionDigits: 3 });
 
 function csvDownload(filename: string, rows: (string | number | null | undefined)[][]) {
   const csv = rows.map((r) => r.map((c) => `"${String(c ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
@@ -326,7 +326,7 @@ export default function SalesControl() {
                       return (
                         <TableRow key={i} className="text-xs">
                           <TableCell className="font-mono text-muted-foreground">
-                            {formatDateTime(row.created_at)}
+                            {formatDateTime(row.created_at, undefined, undefined, true)}
                           </TableCell>
                           <TableCell>
                             <Badge variant="outline" className="text-[10px]">

@@ -1,5 +1,6 @@
 import { localIsoDate } from "@/lib/locale-format";
 import { useState, type RefObject } from "react";
+import { useTranslation } from "react-i18next";
 import { usePostDelivery, useSalesDeliveryWarehouses, useSoLines } from "@/hooks/use-sales-data";
 import { useTenantId } from "@/hooks/use-tenant";
 import { Button } from "@/components/ui/button";
@@ -18,6 +19,7 @@ export function SalesDeliveryDialog(props: Props) {
 }
 
 function DeliveryContent({ soId, onClose, returnFocusRef }: Props) {
+  const { t } = useTranslation("sales");
   const linesQuery = useSoLines(soId || undefined);
   const { data: lines = [] } = linesQuery;
   const warehouses = useSalesDeliveryWarehouses();
@@ -44,42 +46,42 @@ function DeliveryContent({ soId, onClose, returnFocusRef }: Props) {
   };
   return <Dialog open={!!soId} onOpenChange={(open) => { if (!open) onClose(); }}>
     <DialogContent returnFocusRef={returnFocusRef} className="max-w-xl">
-      <DialogHeader><DialogTitle>Enregistrer la livraison</DialogTitle><DialogDescription>
-        Indiquez les quantités à livrer et leur dépôt. Le choix automatique utilise le dépôt configuré ou le seul dépôt disponible ; plusieurs dépôts possibles nécessitent un choix.
+      <DialogHeader><DialogTitle>{t("delivery.title")}</DialogTitle><DialogDescription>
+        {t("delivery.description")}
       </DialogDescription></DialogHeader>
       {linesQuery.isError || warehouses.isError ? <Alert variant="destructive"><AlertDescription>
-        Impossible de charger la préparation de la livraison.
-        <Button variant="outline" onClick={() => { void linesQuery.refetch(); void warehouses.refetch(); }}>Réessayer</Button>
+        {t("delivery.load_error")}
+        <Button variant="outline" onClick={() => { void linesQuery.refetch(); void warehouses.refetch(); }}>{t("delivery.retry")}</Button>
       </AlertDescription></Alert> : <div className="space-y-3">
-        <div className="space-y-1"><Label htmlFor="deliver-date">Date de livraison</Label>
+        <div className="space-y-1"><Label htmlFor="deliver-date">{t("delivery.date")}</Label>
           <Input id="deliver-date" type="date" max={today} className="h-11 w-full text-base sm:h-9 sm:w-48 sm:text-sm" value={date}
             onChange={(event) => setDate(event.target.value)} />
-          <p className="text-xs text-muted-foreground">Le coût sort du stock à cette date. Une date d'une période close est refusée.</p></div>
-        {!lines.length && <p>Cette commande ne contient aucune ligne à livrer.</p>}
+          <p className="text-xs text-muted-foreground">{t("delivery.date_hint")}</p></div>
+        {!lines.length && <p>{t("delivery.no_lines")}</p>}
         {lines.map((line) => <section key={line.id} className="min-w-0 space-y-2 rounded-md border p-3">
-          <p className="break-words text-sm font-medium">{line.description || "Ligne de commande"}</p>
-          <p className="text-xs text-muted-foreground">Commandé {fmt(Number(line.quantity))} · Livré {fmt(Number(line.quantity_delivered || 0))} · Reste {fmt(Number(line.quantity) - Number(line.quantity_delivered || 0))}</p>
+          <p className="break-words text-sm font-medium">{line.description || t("delivery.order_line")}</p>
+          <p className="text-xs text-muted-foreground">{t("delivery.progress", { ordered: fmt(Number(line.quantity)), delivered: fmt(Number(line.quantity_delivered || 0)), remaining: fmt(Number(line.quantity) - Number(line.quantity_delivered || 0)) })}</p>
           <div className="grid min-w-0 gap-3 sm:grid-cols-2">
-            <div className="space-y-1"><Label htmlFor={`deliver-qty-${line.id}`}>Quantité à livrer — {line.description || "ligne"}</Label>
+            <div className="space-y-1"><Label htmlFor={`deliver-qty-${line.id}`}>{t("delivery.qty_label", { line: line.description || t("delivery.line") })}</Label>
               <Input id={`deliver-qty-${line.id}`} inputMode="decimal" className="h-11 text-base sm:h-9 sm:text-sm"
                 value={qtys[line.id] ?? String(Number(line.quantity) - Number(line.quantity_delivered || 0))}
                 onChange={(event) => setQtys((current) => ({ ...current, [line.id]: event.target.value }))} /></div>
-            <div className="min-w-0 space-y-1"><Label htmlFor={`deliver-depot-${line.id}`}>Dépôt de sortie — {line.description || "ligne"}</Label>
+            <div className="min-w-0 space-y-1"><Label htmlFor={`deliver-depot-${line.id}`}>{t("delivery.depot_label", { line: line.description || t("delivery.line") })}</Label>
               <select id={`deliver-depot-${line.id}`} className="h-11 w-full min-w-0 rounded-md border border-input bg-background px-3 text-base sm:h-9 sm:text-sm"
                 value={depots[line.id] ?? ""} onChange={(event) => { const value = event.target.value;
                   setDepots((current) => ({ ...current, [line.id]: value })); setBins((current) => ({ ...current, [line.id]: "" })); }}>
-                <option value="">Choix automatique</option>{(warehouses.data ?? []).map((warehouse) => <option key={warehouse.id} value={warehouse.id}>{warehouse.code} — {warehouse.name}</option>)}
+                <option value="">{t("delivery.auto_depot")}</option>{(warehouses.data ?? []).map((warehouse) => <option key={warehouse.id} value={warehouse.id}>{t("delivery.code_name", { code: warehouse.code, name: warehouse.name })}</option>)}
               </select></div>
           </div>
-          {line.item_id && binManaged(depots[line.id]) && <BinPicker lineId={line.id} label={line.description || "ligne"}
+          {line.item_id && binManaged(depots[line.id]) && <BinPicker lineId={line.id} label={line.description || t("delivery.line")}
             warehouseId={depots[line.id]} itemId={line.item_id} value={bins[line.id] ?? ""}
             onChange={(value) => setBins((current) => ({ ...current, [line.id]: value }))} />}
         </section>)}
       </div>}
-      {invalid && <p role="alert" className="text-sm text-destructive">Les quantités doivent être comprises entre zéro et le reste à livrer.</p>}
+      {invalid && <p role="alert" className="text-sm text-destructive">{t("delivery.invalid_qty")}</p>}
       {post.isError && <p role="alert" className="text-sm text-destructive">{post.error?.message}</p>}
-      <DialogFooter><Button variant="outline" onClick={onClose}>Annuler</Button><Button onClick={() => void submit()}
-        disabled={post.isPending || invalid || !date || date > today || linesQuery.isLoading || warehouses.isError || !payload.some((line) => line.quantity > 0)}>Livrer</Button></DialogFooter>
+      <DialogFooter><Button variant="outline" onClick={onClose}>{t("delivery.cancel")}</Button><Button onClick={() => void submit()}
+        disabled={post.isPending || invalid || !date || date > today || linesQuery.isLoading || warehouses.isError || !payload.some((line) => line.quantity > 0)}>{t("delivery.submit")}</Button></DialogFooter>
     </DialogContent>
   </Dialog>;
 }
@@ -91,12 +93,13 @@ function DeliveryContent({ soId, onClose, returnFocusRef }: Props) {
 function BinPicker({ lineId, label, warehouseId, itemId, value, onChange }: {
   lineId: string; label: string; warehouseId: string; itemId: string; value: string; onChange: (value: string) => void;
 }) {
+  const { t } = useTranslation("sales");
   const { data: stock = [] } = useBinStock(warehouseId);
   const rows = stock.filter((row) => row.item_id === itemId && Number(row.quantity) > 0);
-  return <div className="min-w-0 space-y-1"><Label htmlFor={`deliver-bin-${lineId}`}>Emplacement de prélèvement — {label}</Label>
+  return <div className="min-w-0 space-y-1"><Label htmlFor={`deliver-bin-${lineId}`}>{t("delivery.bin_label", { line: label })}</Label>
     <select id={`deliver-bin-${lineId}`} className="h-11 w-full min-w-0 rounded-md border border-input bg-background px-3 text-base sm:h-9 sm:text-sm"
       value={value} onChange={(event) => onChange(event.target.value)}>
-      <option value="">Automatique (emplacement fixe, puis premier entré)</option>
-      {rows.map((row) => <option key={row.bin_id} value={row.bin_id}>{row.bin?.code ?? row.bin_id} — {fmt(Number(row.quantity))}</option>)}
+      <option value="">{t("delivery.auto_bin")}</option>
+      {rows.map((row) => <option key={row.bin_id} value={row.bin_id}>{t("delivery.code_name", { code: row.bin?.code ?? row.bin_id, name: fmt(Number(row.quantity)) })}</option>)}
     </select></div>;
 }
