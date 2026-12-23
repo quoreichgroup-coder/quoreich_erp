@@ -83,3 +83,24 @@ test("tableau de bord : les tuiles mènent au détail de leur chiffre et la pér
   expect(lectures.length).toBeGreaterThan(0);
   expect(lectures.every((from) => from === debut)).toBe(true);
 });
+
+test("Pareto au téléphone : douze codes, dix tracés, chaque code lisible sans débordement", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  await seedMaintenance(page);
+  const damage = Array.from({ length: 12 }, (_, i) => ({ code: `DOM${String(i + 1).padStart(2, "0")}`, label: `Dommage ${i + 1}`, events: 24 - i * 2, hours: i, cumulative_pct: Math.min(100, (i + 1) * 9) }));
+  await page.route(/\/rest\/v1\/rpc\/maintenance(\?|$)/, (r) => {
+    const { _action } = r.request().postDataJSON() as { _action: string };
+    return _action === "read_reliability" ? r.fulfill({ json: { period_hours: 720, equipment: [], pareto: { cause: [], damage, symptom: [], object_part: [], unqualified: 0 } } }) : r.fallback();
+  });
+  await page.goto("/maintenance/reporting");
+  await expect(barres(page, "pareto")).toHaveCount(10, { timeout: 30_000 });
+  await expect(graphe(page, "pareto")).toContainText("Les 10 premiers sur 12");
+  // Les dix codes sont écrits sous l'axe : aucun n'est sauté faute de place.
+  const codes = graphe(page, "pareto").locator(".recharts-xAxis .recharts-cartesian-axis-tick text");
+  await expect(codes).toHaveCount(10);
+  // Libellés inclinés : deux voisins sont décalés d'au moins la hauteur d'une ligne, donc lisibles.
+  const pas = await codes.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().right).map((x, i, xs) => (i ? x - xs[i - 1] : 99)));
+  expect(Math.min(...pas)).toBeGreaterThanOrEqual(14);
+  expect(await sansDebordement(page)).toBeLessThanOrEqual(0);
+  if (process.env.R3_CAPTURE) await graphe(page, "pareto").screenshot({ path: process.env.R3_CAPTURE });
+});

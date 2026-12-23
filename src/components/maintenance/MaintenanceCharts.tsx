@@ -47,7 +47,9 @@ export function ParetoChart({ rows }: { rows: MaintenanceParetoRow[] }) {
     <ChartContainer config={configOf(series)} className="aspect-auto h-64 w-full">
       <ComposedChart data={bars} margin={{ left: 4, right: 4, top: 8 }} accessibilityLayer>
         <CartesianGrid vertical={false} />
-        <XAxis dataKey="code" tickLine={false} axisLine={false} tickMargin={6} interval={0} />
+        {/* Au-delà de cinq codes, les libellés à plat se chevauchent au téléphone : ils sont inclinés, aucun n'est sauté. */}
+        <XAxis dataKey="code" tickLine={false} axisLine={false} tickMargin={6} interval={0}
+          {...(bars.length > 5 ? { angle: -45, textAnchor: "end" as const, height: 64 } : {})} />
         <YAxis yAxisId="events" tickLine={false} axisLine={false} width={36} allowDecimals={false} />
         <YAxis yAxisId="pct" orientation="right" tickLine={false} axisLine={false} width={52} domain={[0, 100]} tickFormatter={(v) => `${v} %`} />
         <ChartTooltip content={<ChartTooltipContent labelFormatter={(code) => { const b = bars.find((x) => x.code === code); return b ? `${b.code} — ${b.label}` : String(code); }}
