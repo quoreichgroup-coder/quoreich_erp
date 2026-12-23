@@ -49,3 +49,20 @@ describe("pièces de vente imprimées", () => {
     expect(sans.columns.map((c) => c.label)).toEqual(["Désignation", "Quantité livrée"]);
   });
 });
+
+describe("pièces de vente en anglais", () => {
+  it("le devis suit la langue de l'interface : titre, en-tête, colonnes et totaux", async () => {
+    const { switchLanguage } = await import("@/i18n");
+    await switchLanguage("en");
+    try {
+      const m = salesDocPrintModel("qt", { quote_number: "DV-2026-0001", status: "sent", quote_date: "2026-12-01", valid_until: "2026-12-31",
+        customer: { name: "ACME" } }, [{ description: "Service", quantity: 2, unit_price: 1000, total: 2000, tax_amount: 360, tax_code: { rate: 18 } }], "XOF");
+      expect(m.title).toBe("Quotation DV-2026-0001");
+      expect(m.header.map(([l]) => l)).toEqual(["Customer", "Customer address", "Customer tax ID", "Quotation date", "Valid until"]);
+      expect(m.columns[0].label).toBe("Description");
+      expect(m.footer.map(([l]) => l)).toEqual(["Total excl. tax", "VAT", "Total incl. tax"]);
+      expect(m.taxSummary[0].label).toBe("VAT 18%");
+    } finally { await switchLanguage("fr"); }
+    expect(salesDocPrintModel("dn", { dn_number: "BL-1", status: "posted", customer: { name: "ACME" } }, [], "XOF").title).toBe("Bon de livraison BL-1");
+  });
+});

@@ -4,7 +4,8 @@
  * montants dans la devise de la pièce avec contre-valeur dans la devise de la société. Le bon de livraison n'est pas valorisé :
  * il constate des quantités et porte les signatures de livraison et de réception.
  */
-import { money, pct, qty, taxSummaryOf, withCode } from "@/lib/ar-invoice-print";
+import { tr } from "@/i18n";
+import { money, pct, qty, rateLine, taxSummaryOf, withCode } from "@/lib/ar-invoice-print";
 
 export type SalesDocKind = "qt" | "so" | "dn";
 
@@ -40,12 +41,12 @@ const date = (v?: string | null) => v ?? "—";
 
 export function salesDocPrintModel(kind: SalesDocKind, doc: any, lines: PrintableSalesLine[], base = "XOF"): SalesDocModel {
   const number = kind === "qt" ? doc.quote_number : kind === "so" ? doc.so_number : doc.dn_number;
-  const label = kind === "qt" ? "Devis" : kind === "so" ? "Commande client" : "Bon de livraison";
+  const title = tr("documents:print.doc_title", { label: tr("documents:print." + (kind === "qt" ? "quote" : kind === "so" ? "sales_order" : "delivery_note")), number });
   const draft = doc.status === "draft";
   const client: [string, string][] = [
-    ["Client", doc.customer?.name ?? "—"],
-    ["Adresse du client", doc.customer?.address || "—"],
-    ["IFU / NIF du client", doc.customer?.tax_id || "—"],
+    [tr("documents:print.customer"), doc.customer?.name ?? "—"],
+    [tr("documents:print.customer_address"), doc.customer?.address || "—"],
+    [tr("documents:print.customer_tax_id"), doc.customer?.tax_id || "—"],
   ];
 
   if (kind === "dn") {
@@ -53,13 +54,13 @@ export function salesDocPrintModel(kind: SalesDocKind, doc: any, lines: Printabl
     // L'emplacement n'apparaît que si une ligne en porte un (dépôt géré par emplacement, choix à la livraison).
     const binned = lines.some((l) => l.bin?.code);
     return {
-      title: `${label} ${number}`, draft, currency: base, taxSummary: [],
-      header: [...client, ["Date de livraison", date(doc.delivery_date)], ["Commande", doc.sales_order?.so_number ?? "—"]],
-      columns: [{ label: "Désignation" }, ...(binned ? [{ label: "Emplacement" }] : []), { label: "Quantité livrée", align: "right" },
-        ...(returned ? [{ label: "Dont retournée", align: "right" as const }] : [])],
+      title, draft, currency: base, taxSummary: [],
+      header: [...client, [tr("documents:print.delivery_date"), date(doc.delivery_date)], [tr("documents:print.order"), doc.sales_order?.so_number ?? "—"]],
+      columns: [{ label: tr("documents:print.designation") }, ...(binned ? [{ label: tr("documents:print.bin") }] : []), { label: tr("documents:print.qty_delivered"), align: "right" },
+        ...(returned ? [{ label: tr("documents:print.of_which_returned"), align: "right" as const }] : [])],
       rows: lines.map((l) => [l.description, ...(binned ? [l.bin?.code ?? "—"] : []), qty(Number(l.quantity)),
         ...(returned ? [qty(Number(l.quantity_returned ?? 0))] : [])]),
-      footer: [["Lignes", String(lines.length)], ["Quantité totale livrée", qty(lines.reduce((s, l) => s + Number(l.quantity), 0)), true]],
+      footer: [[tr("documents:print.lines"), String(lines.length)], [tr("documents:print.total_qty_delivered"), qty(lines.reduce((s, l) => s + Number(l.quantity), 0)), true]],
     };
   }
 
@@ -67,16 +68,16 @@ export function salesDocPrintModel(kind: SalesDocKind, doc: any, lines: Printabl
   const unit = fx ?? base;
   const rate = Number(doc.exchange_rate ?? 0);
   const header: [string, string][] = kind === "qt"
-    ? [...client, ["Date du devis", date(doc.quote_date)], ["Valable jusqu'au", date(doc.valid_until)]]
-    : [...client, ["Date de commande", date(doc.order_date)], ["Devis d'origine", doc.quotation?.quote_number ?? "—"]];
-  if (fx) header.push(["Devise et cours", `${fx} · 1 ${fx} = ${rate.toLocaleString("fr-FR", { maximumFractionDigits: 6 })} ${base}`]);
+    ? [...client, [tr("documents:print.quote_date"), date(doc.quote_date)], [tr("documents:print.valid_until"), date(doc.valid_until)]]
+    : [...client, [tr("documents:print.order_date"), date(doc.order_date)], [tr("documents:print.source_quote"), doc.quotation?.quote_number ?? "—"]];
+  if (fx) header.push([tr("documents:print.currency_rate"), rateLine(fx, rate, base)]);
 
   const discount = lines.some((l) => Number(l.discount_pct ?? 0) > 0);
   const delivered = kind === "so";
   const columns: SalesDocModel["columns"] = [
-    { label: "Désignation" }, { label: "Qté", align: "right" }, { label: `P.U. HT (${unit})`, align: "right" },
-    ...(discount ? [{ label: "Remise", align: "right" as const }] : []), { label: "TVA", align: "right" },
-    { label: `Montant HT (${unit})`, align: "right" }, ...(delivered ? [{ label: "Livré", align: "right" as const }] : []),
+    { label: tr("documents:print.designation") }, { label: tr("documents:print.qty"), align: "right" }, { label: tr("documents:print.unit_price", { unit }), align: "right" },
+    ...(discount ? [{ label: tr("documents:print.discount"), align: "right" as const }] : []), { label: tr("documents:print.vat"), align: "right" },
+    { label: tr("documents:print.net_amount", { unit }), align: "right" }, ...(delivered ? [{ label: tr("documents:print.delivered"), align: "right" as const }] : []),
   ];
   const rows = lines.map((l) => [
     l.description, qty(Number(l.quantity)),
@@ -92,10 +93,10 @@ export function salesDocPrintModel(kind: SalesDocKind, doc: any, lines: Printabl
   const fxTax = lines.reduce((s, l) => s + Number(l.fx_tax_amount ?? 0), 0);
   const r2 = (n: number) => Math.round(n * 100) / 100;
   const footer: [string, string, boolean?][] = fx
-    ? [[`Total HT (${fx})`, withCode(r2(fxNet), fx)], [`TVA (${fx})`, withCode(r2(fxTax), fx)], [`Total TTC (${fx})`, withCode(r2(fxNet + fxTax), fx), true],
-       ["Contre-valeur TTC", withCode(r2(net + tax), base)]]
-    : [["Total HT", withCode(r2(net), base)], ["TVA", withCode(r2(tax), base)], ["Total TTC", withCode(r2(net + tax), base), true]];
+    ? [[tr("documents:print.total_net_cur", { cur: fx }), withCode(r2(fxNet), fx)], [tr("documents:print.vat_cur", { cur: fx }), withCode(r2(fxTax), fx)], [tr("documents:print.total_gross_cur", { cur: fx }), withCode(r2(fxNet + fxTax), fx), true],
+       [tr("documents:print.countervalue_gross"), withCode(r2(net + tax), base)]]
+    : [[tr("documents:print.total_net"), withCode(r2(net), base)], [tr("documents:print.vat"), withCode(r2(tax), base)], [tr("documents:print.total_gross"), withCode(r2(net + tax), base), true]];
   const taxSummary = taxSummaryOf(lines.map((l) => ({ net_amount: Number(l.total), tax_amount: Number(l.tax_amount ?? 0),
     tax_rate: l.tax_code?.rate ?? null, tax_code: l.tax_code?.code ?? null })), base);
-  return { title: `${label} ${number}`, header, columns, rows, footer, taxSummary, currency: unit, draft };
+  return { title, header, columns, rows, footer, taxSummary, currency: unit, draft };
 }

@@ -8,6 +8,8 @@
  *   en XOF au cours de la facture ; le montant arrêté en lettres porte sur le TTC en devise ;
  * - brouillon : filigrane « sans valeur » à l'impression.
  */
+import { tr } from "@/i18n";
+import { formatNumber } from "@/lib/locale-format";
 
 export interface PrintableInvoice {
   invoice_number: string;
@@ -51,14 +53,17 @@ export interface InvoicePrintModel {
   notes: string | null;
 }
 
-export const qty = (n: number) => n.toLocaleString("fr-FR", { maximumFractionDigits: 3 });
-export const pct = (n: number) => `${n.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} %`;
+export const qty = (n: number) => formatNumber(n, { maximumFractionDigits: 3 });
+export const pct = (n: number) => tr("documents:print.percent", { value: formatNumber(n, { maximumFractionDigits: 2 }) });
+/** Cours d'une devise, six décimales au plus. */
+export const rateLine = (fx: string, rate: number, base: string) =>
+  tr("documents:print.rate_value", { fx, rate: formatNumber(rate, { maximumFractionDigits: 6 }), base });
 /** Franc CFA : décimales seulement si le montant enregistré en a (jamais arrondi à l'impression) ; autres devises : deux décimales. */
 /** Devises sans subdivision en usage (ISO 4217, unité mineure 0, et franc CFA) : jamais de décimales imposées. */
 const WHOLE_CURRENCIES = new Set(["XOF", "XAF", "GNF", "KMF", "JPY"]);
 export function money(n: number, currency = "XOF"): string {
   const zero = WHOLE_CURRENCIES.has(currency.toUpperCase());
-  return n.toLocaleString("fr-FR", zero ? { maximumFractionDigits: 2 } : { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return formatNumber(n, zero ? { maximumFractionDigits: 2 } : { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 export const withCode = (n: number, currency: string) => `${money(n, currency)} ${currency}`;
 
@@ -66,7 +71,7 @@ export const withCode = (n: number, currency: string) => `${money(n, currency)} 
 export function taxSummaryOf(lines: { net_amount: number; tax_amount: number; tax_rate?: number | null; tax_code?: string | null }[], base = "XOF") {
   const groups = new Map<string, { base: number; amount: number; order: number }>();
   for (const l of lines) {
-    const key = l.tax_rate != null ? `TVA ${pct(Number(l.tax_rate))}` : l.tax_code ? l.tax_code : "Sans TVA";
+    const key = l.tax_rate != null ? tr("documents:print.vat_rate", { rate: pct(Number(l.tax_rate)) }) : l.tax_code ? l.tax_code : tr("documents:print.no_vat");
     const g = groups.get(key) ?? { base: 0, amount: 0, order: l.tax_rate != null ? -Number(l.tax_rate) : 1 };
     g.base += Number(l.net_amount); g.amount += Number(l.tax_amount);
     groups.set(key, g);
@@ -83,20 +88,20 @@ export function invoicePrintModel(inv: PrintableInvoice, lines: PrintableInvoice
   const outstanding = inv.total - inv.amount_paid;
 
   const header: [string, string][] = [
-    ["Client", inv.customer?.name ?? "—"],
-    ["Date de facture", inv.invoice_date],
-    ["Adresse du client", inv.customer?.address || "—"],
-    ["Échéance", inv.due_date],
-    ["IFU / NIF du client", inv.customer?.tax_id || "—"],
-    ...(fx ? [["Devise et cours", `${fx} · 1 ${fx} = ${rate.toLocaleString("fr-FR", { maximumFractionDigits: 6 })} ${base}`] as [string, string]] : []),
+    [tr("documents:print.customer"), inv.customer?.name ?? "—"],
+    [tr("documents:print.invoice_date"), inv.invoice_date],
+    [tr("documents:print.customer_address"), inv.customer?.address || "—"],
+    [tr("documents:print.due_date"), inv.due_date],
+    [tr("documents:print.customer_tax_id"), inv.customer?.tax_id || "—"],
+    ...(fx ? [[tr("documents:print.currency_rate"), rateLine(fx, rate, base)] as [string, string]] : []),
   ];
 
   const unit = fx ?? base;
   // La colonne Remise n'apparaît que si une ligne en porte une.
   const discount = lines.some((l) => Number(l.discount_pct) > 0);
   const columns: InvoicePrintModel["columns"] = [
-    { label: "Désignation" }, { label: "Qté", align: "right" }, { label: `P.U. HT (${unit})`, align: "right" },
-    ...(discount ? [{ label: "Remise", align: "right" as const }] : []), { label: "TVA", align: "right" }, { label: `Montant HT (${unit})`, align: "right" },
+    { label: tr("documents:print.designation") }, { label: tr("documents:print.qty"), align: "right" }, { label: tr("documents:print.unit_price", { unit }), align: "right" },
+    ...(discount ? [{ label: tr("documents:print.discount"), align: "right" as const }] : []), { label: tr("documents:print.vat"), align: "right" }, { label: tr("documents:print.net_amount", { unit }), align: "right" },
   ];
   const rows = lines.map((l) => [
     l.description,
@@ -111,26 +116,26 @@ export function invoicePrintModel(inv: PrintableInvoice, lines: PrintableInvoice
 
   const footer: [string, string, boolean?][] = fx
     ? [
-        [`Total HT (${fx})`, withCode(Number(inv.fx_subtotal ?? 0), fx)],
-        [`TVA (${fx})`, withCode(Number(inv.fx_tax_amount ?? 0), fx)],
-        [`Total TTC (${fx})`, withCode(Number(inv.fx_total ?? 0), fx), true],
-        ["Contre-valeur HT", withCode(inv.subtotal, base)],
-        ["Contre-valeur TVA", withCode(inv.tax_amount, base)],
-        ["Contre-valeur TTC", withCode(inv.total, base)],
-        ...(inv.amount_paid ? [["Déjà réglé", withCode(inv.amount_paid, base)] as [string, string]] : []),
-        [`Reste à payer (${fx})`, withCode(rate ? Math.round((outstanding / rate) * 100) / 100 : 0, fx), true],
+        [tr("documents:print.total_net_cur", { cur: fx }), withCode(Number(inv.fx_subtotal ?? 0), fx)],
+        [tr("documents:print.vat_cur", { cur: fx }), withCode(Number(inv.fx_tax_amount ?? 0), fx)],
+        [tr("documents:print.total_gross_cur", { cur: fx }), withCode(Number(inv.fx_total ?? 0), fx), true],
+        [tr("documents:print.countervalue_net"), withCode(inv.subtotal, base)],
+        [tr("documents:print.countervalue_vat"), withCode(inv.tax_amount, base)],
+        [tr("documents:print.countervalue_gross"), withCode(inv.total, base)],
+        ...(inv.amount_paid ? [[tr("documents:print.already_paid"), withCode(inv.amount_paid, base)] as [string, string]] : []),
+        [tr("documents:print.outstanding_cur", { cur: fx }), withCode(rate ? Math.round((outstanding / rate) * 100) / 100 : 0, fx), true],
       ]
     : [
-        ["Total HT", withCode(inv.subtotal, base)],
-        ["TVA", withCode(inv.tax_amount, base)],
-        ["Total TTC", withCode(inv.total, base), true],
-        ...(inv.amount_paid ? [["Déjà réglé", withCode(inv.amount_paid, base)] as [string, string], ["Reste à payer", withCode(outstanding, base), true] as [string, string, boolean]] : []),
+        [tr("documents:print.total_net"), withCode(inv.subtotal, base)],
+        [tr("documents:print.vat"), withCode(inv.tax_amount, base)],
+        [tr("documents:print.total_gross"), withCode(inv.total, base), true],
+        ...(inv.amount_paid ? [[tr("documents:print.already_paid"), withCode(inv.amount_paid, base)] as [string, string], [tr("documents:print.outstanding"), withCode(outstanding, base), true] as [string, string, boolean]] : []),
       ];
 
   const terms = inv.customer?.payment_terms;
   return {
-    title: draft ? `Facture (brouillon) ${inv.invoice_number}` : `Facture ${inv.invoice_number}`,
+    title: tr("documents:print." + (draft ? "invoice_draft_title" : "invoice_title"), { number: inv.invoice_number }),
     header, columns, rows, footer, taxSummary, currency: unit, draft,
-    notes: terms ? `Conditions de paiement : ${terms} jours à compter de la date de facture.` : null,
+    notes: terms ? tr("documents:print.payment_terms", { days: terms }) : null,
   };
 }

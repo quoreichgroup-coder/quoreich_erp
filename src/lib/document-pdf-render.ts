@@ -2,11 +2,12 @@ import type { jsPDF } from "jspdf";
 import type { UserOptions } from "jspdf-autotable";
 import type { DocumentPdf } from "@/lib/document-pdf";
 import { pdfSafe } from "@/lib/pdf-export";
-import { LEGACY_LOCALE } from "@/lib/locale-format";
+import { formatDate, localIsoDate } from "@/lib/locale-format";
+import { tr } from "@/i18n";
 
 const BLUE: [number, number, number] = [0, 98, 219];
 const GRAY: [number, number, number] = [110, 110, 110];
-const missing = (value?: string | null) => value?.trim() || "à renseigner";
+const missing = (value?: string | null) => value?.trim() || tr("documents:print.missing");
 type TablePdf = jsPDF & { lastAutoTable: { finalY: number } };
 
 /** Rendering only: amounts, currencies and document content are supplied by the caller. */
@@ -19,9 +20,9 @@ export async function renderDocumentPDF(d: DocumentPdf, amountInWords: string | 
   const margin = 40;
   const usableWidth = width - 2 * margin;
   const company = d.company;
-  const companyName = pdfSafe(company?.legal_name || company?.name || "Société");
+  const companyName = pdfSafe(company?.legal_name || company?.name || tr("documents:print.company"));
   doc.setFont("helvetica", "normal"); doc.setFontSize(7);
-  const footerLines = doc.splitTextToSize(`${companyName} - ${d.title} - Édité avec QERP`, usableWidth - 65) as string[];
+  const footerLines = doc.splitTextToSize(tr("documents:print.page_footer", { company: companyName, title: d.title }), usableWidth - 65) as string[];
   const footerReserve = Math.max(55, footerLines.length * 8.05 + 30);
   const bottom = height - footerReserve;
 
@@ -30,7 +31,7 @@ export async function renderDocumentPDF(d: DocumentPdf, amountInWords: string | 
   doc.setFont("helvetica", "normal"); doc.setFontSize(7.5);
   const continuationCompany = doc.splitTextToSize(companyName, usableWidth) as string[];
   const continuationTop = Math.max(70, 32 + continuationTitle.length * 10.35 + continuationCompany.length * 8.625 + 13);
-  if (continuationTop > bottom - 80) throw new Error("L’identité du document est trop longue pour le format A4.");
+  if (continuationTop > bottom - 80) throw new Error(tr("documents:print.identity_too_long"));
   const headedPages = new Set<number>([1]);
   function continuationHeader() {
     const page = doc.getCurrentPageInfo().pageNumber;
@@ -52,8 +53,8 @@ export async function renderDocumentPDF(d: DocumentPdf, amountInWords: string | 
 
   // First-page identity and title flow together, including long legal identities.
   const taxDetails = d.issuerTaxDetails === false ? [] : [
-    `RCCM : ${missing(company?.rccm)}   ·   IFU / NIF : ${missing(company?.tax_id)}`,
-    `Régime d’imposition : ${missing(company?.tax_regime)}   ·   Service des impôts : ${missing(company?.tax_office)}`,
+    tr("documents:print.legal_ids", { rccm: missing(company?.rccm), taxId: missing(company?.tax_id), sep: "   ·   " }),
+    tr("documents:print.tax_regime", { regime: missing(company?.tax_regime), office: missing(company?.tax_office), sep: "   ·   " }),
   ];
   const identity = [company?.address, [company?.phone, company?.email].filter(Boolean).join(" · "), ...taxDetails]
     .filter(Boolean).map(value => pdfSafe(value!)).join("\n");
@@ -78,7 +79,7 @@ export async function renderDocumentPDF(d: DocumentPdf, amountInWords: string | 
     body: [
       [{ content: companyName, styles: { fontStyle: "bold", fontSize: 13, textColor: BLUE } },
         { content: d.title.toUpperCase(), styles: { fontStyle: "bold", fontSize: 15, textColor: 20 } }],
-      [identity, { content: [`Édité le ${new Date().toLocaleDateString(LEGACY_LOCALE)}`, d.subtitle].filter(Boolean).join("\n"), styles: { textColor: GRAY } }],
+      [identity, { content: [tr("documents:print.edited_on", { date: formatDate(localIsoDate()) }), d.subtitle].filter(Boolean).join("\n"), styles: { textColor: GRAY } }],
     ],
   }) + 14;
 
@@ -98,7 +99,7 @@ export async function renderDocumentPDF(d: DocumentPdf, amountInWords: string | 
   if (d.columns.length) {
     y = table({ startY: y,
       head: [d.columns.map(column => column.label)],
-      body: d.rows.length ? d.rows : [[{ content: "Aucune ligne.", colSpan: d.columns.length, styles: { halign: "center", textColor: 120 } }]],
+      body: d.rows.length ? d.rows : [[{ content: tr("documents:print.no_lines"), colSpan: d.columns.length, styles: { halign: "center", textColor: 120 } }]],
       styles: { font: "helvetica", fontSize: 8, cellPadding: 4, textColor: 30, lineColor: [225, 225, 225], lineWidth: 0.4, overflow: "linebreak" },
       headStyles: { fillColor: BLUE, textColor: 255, fontStyle: "bold" },
       alternateRowStyles: { fillColor: [246, 248, 252] }, showHead: "everyPage",
@@ -142,7 +143,7 @@ export async function renderDocumentPDF(d: DocumentPdf, amountInWords: string | 
   if (taxes.length) {
     const initialPage = doc.getCurrentPageInfo().pageNumber;
     const initialY = y;
-    taxesBottom = table({ startY: y, head: [["Taux de TVA", "Base HT", "Montant TVA"]],
+    taxesBottom = table({ startY: y, head: [[tr("documents:print.tax_rate"), tr("documents:print.tax_base"), tr("documents:print.tax_amount")]],
       body: taxes.map(tax => [tax.label, tax.base, tax.amount]),
       tableWidth: sideBySide ? usableWidth - totalsWidth - 24 : usableWidth,
       margin: { left: margin, right: sideBySide ? margin + totalsWidth + 24 : margin, top: continuationTop, bottom: footerReserve },
@@ -170,7 +171,7 @@ export async function renderDocumentPDF(d: DocumentPdf, amountInWords: string | 
   if (taxesPage === doc.getCurrentPageInfo().pageNumber) y = Math.max(y, taxesBottom);
   if (amountInWords) textBlock(amountInWords, 8.5, "italic");
   if (d.notes) textBlock(d.notes, 8);
-  if (company?.bank_details && showBankDetails) textBlock(`Règlement : ${company.bank_details}`, 8);
+  if (company?.bank_details && showBankDetails) textBlock(tr("documents:print.payment", { details: company.bank_details }), 8);
 
   const signatures = d.signatures ?? [];
   const columns = d.orientation === "landscape" ? Math.min(4, signatures.length) : signatures.length === 4 ? 2 : Math.min(3, signatures.length);
@@ -187,7 +188,7 @@ export async function renderDocumentPDF(d: DocumentPdf, amountInWords: string | 
         doc.setDrawColor(190); doc.roundedRect(x, y, boxWidth, boxHeight, 3, 3);
         doc.setFont("helvetica", "normal"); doc.setFontSize(7.5); doc.setTextColor(...GRAY);
         doc.text(label, x + 6, y + 12);
-        doc.text("Date et signature", x + 6, y + boxHeight - 7);
+        doc.text(tr("documents:print.date_signature"), x + 6, y + boxHeight - 7);
       });
       y += boxHeight + 8;
     }
@@ -200,7 +201,7 @@ export async function renderDocumentPDF(d: DocumentPdf, amountInWords: string | 
       doc.saveGraphicsState();
       doc.setGState(new (doc as unknown as { GState: new (options: { opacity: number }) => unknown }).GState({ opacity: 0.12 }) as never);
       doc.setFont("helvetica", "bold"); doc.setFontSize(54); doc.setTextColor(...GRAY);
-      const mark = "BROUILLON — SANS VALEUR";
+      const mark = tr("documents:print.draft_mark");
       const angle = 35 * Math.PI / 180;
       let size = 54;
       while (size > 20 && doc.getTextWidth(mark) * Math.cos(angle) > usableWidth) doc.setFontSize(--size);

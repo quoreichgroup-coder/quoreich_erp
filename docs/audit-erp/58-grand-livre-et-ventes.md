@@ -139,16 +139,22 @@ en anglais » sur Ventes. L'exemple d'écran non traduit des tests de langue dev
 - Éléments partagés traduits avec eux : dialogue de livraison (`sales:delivery`), messages de rôle
   (`sales:roles`, `src/lib/sales-roles.ts`), guide « Prochaine étape » et barre de filtres / pagination des tableaux
   (`common:processGuide`, `common:table`, utiles à tous les modules).
-- Reste en français par choix, à trancher par le propriétaire : le contenu des pièces affichées et imprimées
-  (`salesDocPrintModel`, `print-mentions.ts` : « Devis », « Total HT », mentions). La langue d'une pièce commerciale
-  n'est pas celle de l'interface de l'utilisateur.
+- Pièces affichées et imprimées (décision du propriétaire, 23/12/2026 : les traduire) : devis, commande, bon de
+  livraison et facture (`salesDocPrintModel`, `invoicePrintModel`, `print-mentions.ts`) et le moteur commun
+  (`document-pdf.ts`, `document-pdf-render.ts`) lisent `documents:print`. La pièce suit la langue de l'interface de
+  celui qui l'imprime ; nombres et dates suivent ses préférences de format. Le montant arrêté en lettres existe en
+  anglais (`amountClosedInWords` : « two million CFA francs »). Les pièces des autres modules gardent leurs libellés
+  propres en français, mais leur cadre commun (identité, « Édité le », filigrane, signatures) est traduit.
+  Non concerné : les PDF archivés des factures émises (V141), produits par les modèles de la base.
 - Comportement conservé : secondes dans la piste d'audit (`formatDateTime(…, seconds)`), trois décimales au plus.
 - Défaut d'affichage corrigé au passage : sur Rapports à largeur téléphone, l'infobulle du graphique débordait
   avec un nom de client long ; elle est bornée au cadre du graphique.
 
-Contrôles : `tsc`, ESLint 0 erreur, `i18n:check` (174 fichiers pilotes, 9 032 clés), budget 275,7 Ko, Vitest
-309 fichiers / 1 723 tests, suite simulée complète 619 réussis / 18 ignorés / 0 échec, parcours sur site (pile isolée
-à V453) 00, 10 client, 25, 60, 108, 142 : 9 réussis. Le test fournisseur de 10 n'a pas tourné : il exige le second
-membre, absent de cette pile.
+Contrôles : `tsc`, ESLint 0 erreur, `i18n:check` (178 fichiers pilotes, 9 098 clés), budget reconstruit 267,9 Ko,
+suite simulée complète 619 réussis / 0 échec avant la traduction des pièces puis 51 / 51 sur les parcours d'impression
+après, parcours sur site (pile isolée à V453) 00, 10 client, 25, 60, 108, 142 : 9 réussis (avant les pièces). Le test
+fournisseur de 10 n'a pas tourné : il exige le second membre, absent de cette pile. Vitest : 1 723 réussis avant les
+pièces ; après, 959 réussis sur les bibliothèques et documents, mais la suite complète n'a pas donné de résultat
+propre en local (machine saturée, délais dépassés dans des fichiers différents à chaque lancement) : la CI fait foi.
 
 D3 (annulation d'une livraison) reste hors du couple.
