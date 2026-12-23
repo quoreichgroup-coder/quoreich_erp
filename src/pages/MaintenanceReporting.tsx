@@ -8,14 +8,16 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useSearchParams } from "react-router-dom";
 import { ListTruncated, MaintenancePage, formatHours, formatMoney } from "@/components/maintenance/MaintenanceCommon";
 import { useMaintenanceOrders } from "@/hooks/use-maintenance";
-import { ORDER_STATUS_LABEL, personName, PRIORITY_LABEL } from "@/lib/maintenance";
+import { ORDER_STATUS_LABEL, personName, PRIORITY_LABEL, type MaintenanceSetup } from "@/lib/maintenance";
 
 import { tr } from "@/i18n";
 import { useTranslation } from "react-i18next";
 const MaintenanceTrends = lazy(() => import("@/components/maintenance/MaintenanceTrends"));
 const TechnicianHoursReport = lazy(() => import("@/components/maintenance/MaintenanceTechnicians").then((m) => ({ default: m.TechnicianHoursReport })));
 
-const TABS = ["costs", "reliability", "trends", "technicians", "orders"] as const;
+const MaintenanceWarranties = lazy(() => import("@/components/maintenance/MaintenanceWarranties").then((m) => ({ default: m.MaintenanceWarranties })));
+
+const TABS = ["costs", "reliability", "trends", "technicians", "warranties", "orders"] as const;
 
 export default function MaintenanceReporting() {
   // Charge le catalogue Maintenance (suspend jusqu'au chargement) et rerend la page au changement de langue.
@@ -23,7 +25,7 @@ export default function MaintenanceReporting() {
   return <MaintenancePage title={tr("maintenance:reporting.rapports_de_maintenance")}
     description={tr("maintenance:reporting.indicateurs_carnet_respect_du_preventif_mttr")}>
     {({ tenantId, setup }) => setup.permissions["maintenance.reports"] === true
-      ? <Reports tenantId={tenantId} canExport={setup.permissions["maintenance.export"] === true} />
+      ? <Reports tenantId={tenantId} setup={setup} canExport={setup.permissions["maintenance.export"] === true} />
       : <div className="space-y-4">
         <p className="text-sm text-muted-foreground">{tr("maintenance:reporting.indicateurs_couts_et_fiabilite_droit")}</p>
         <Report tenantId={tenantId} canExport={setup.permissions["maintenance.export"] === true} />
@@ -35,7 +37,7 @@ export default function MaintenanceReporting() {
  * Un rapport par onglet (R5), au lieu de six blocs empilés. La période et les indicateurs restent au-dessus : ils
  * valent pour les onglets Coûts et Fiabilité, et ne se perdent pas en changeant d'onglet.
  */
-function Reports({ tenantId, canExport }: { tenantId: string; canExport: boolean }) {
+function Reports({ tenantId, setup, canExport }: { tenantId: string; setup: MaintenanceSetup; canExport: boolean }) {
   const period = useReportPeriod();
   const [params, setParams] = useSearchParams();
   const asked = params.get("tab");
@@ -52,6 +54,7 @@ function Reports({ tenantId, canExport }: { tenantId: string; canExport: boolean
       <TabsContent value="reliability"><ReliabilityReport tenantId={tenantId} period={period} /></TabsContent>
       <TabsContent value="trends"><Suspense fallback={null}><MaintenanceTrends tenantId={tenantId} canExport={canExport} /></Suspense></TabsContent>
       <TabsContent value="technicians"><Suspense fallback={null}><TechnicianHoursReport tenantId={tenantId} canExport={canExport} /></Suspense></TabsContent>
+      <TabsContent value="warranties"><Suspense fallback={null}><MaintenanceWarranties tenantId={tenantId} setup={setup} mode="report" /></Suspense></TabsContent>
       <TabsContent value="orders"><Report tenantId={tenantId} canExport={canExport} /></TabsContent>
     </Tabs>
   </div>;

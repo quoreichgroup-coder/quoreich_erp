@@ -1,4 +1,5 @@
 import { GridNoMatch, GridStatus, useGrid } from "@/components/maintenance/common/grid";
+import { WarrantyNotice } from "@/components/maintenance/MaintenanceWarranties";
 import { MaintenanceStatus } from "@/components/maintenance/common/status";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -102,7 +103,7 @@ export function NotificationsTab({ tenantId, setup, onOrder }: { tenantId: strin
       onSubmit={async (data) => {
         if (await run("qualify_notification", { id: assessing.id, expected_version: assessing.version, ...data }, tr("maintenance:messages.notification_qualifiee"))) setAssessing(null);
       }} />}
-    {creating && <NotifyDialog setup={setup} busy={busy} onClose={() => setCreating(false)}
+    {creating && <NotifyDialog tenantId={tenantId} setup={setup} busy={busy} onClose={() => setCreating(false)}
       onSubmit={async (data) => { if (await run("notify", data, tr("maintenance:messages.anomalie_declaree"))) setCreating(false); }} />}
     {rejecting && <RejectDialog setup={setup} busy={busy} notification={rejecting} onClose={() => setRejecting(null)}
       onSubmit={async (data) => { if (await run("reject_notification", data, tr("maintenance:messages.notification_refusee"))) setRejecting(null); }} />}
@@ -185,8 +186,8 @@ function FailureDialog({ setup, notification, busy, onClose, onSubmit }: {
   </GuardedDialog>;
 }
 
-function NotifyDialog({ setup, busy, onClose, onSubmit }: {
-  setup: MaintenanceSetup; busy: boolean; onClose: () => void; onSubmit: (data: Record<string, unknown>) => void;
+function NotifyDialog({ tenantId, setup, busy, onClose, onSubmit }: {
+  tenantId: string; setup: MaintenanceSetup; busy: boolean; onClose: () => void; onSubmit: (data: Record<string, unknown>) => void;
 }) {
   const [equipment, setEquipment] = useState("");
   const [title, setTitle] = useState("");
@@ -200,6 +201,7 @@ function NotifyDialog({ setup, busy, onClose, onSubmit }: {
       <div className="space-y-3">
         <FieldSelect id="eam-notify-equipment" label={tr("maintenance:transactions.equipement_2")} value={equipment} onChange={setEquipment} placeholder={tr("maintenance:transactions.choisir")}
           options={setup.equipment.map((e) => ({ value: e.id, label: `${e.code} — ${e.name}` }))} />
+        <WarrantyNotice tenantId={tenantId} equipmentId={equipment} />
         <div className="space-y-1"><Label htmlFor="eam-notify-title">{tr("maintenance:transactions.objet_2")}</Label>
           <Input id="eam-notify-title" value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} /></div>
         <div className="space-y-1"><Label htmlFor="eam-notify-description">{tr("maintenance:transactions.description")}</Label>

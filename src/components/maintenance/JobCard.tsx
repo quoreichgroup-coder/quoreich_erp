@@ -7,15 +7,18 @@ import { DocumentPdfPreview, type PdfPreviewRequest } from "@/components/Documen
 import { companyIdentityForPrint } from "@/lib/company-identity";
 import { maintenanceRead } from "@/hooks/use-maintenance";
 import { jobCardModel, type JobCardData } from "@/lib/maintenance-job-card";
+import { warrantyNotice, type WarrantiesData } from "@/lib/maintenance-warranties";
 import type { MaintenanceOrder } from "@/lib/maintenance";
 import { downloadXlsx } from "@/lib/xlsx";
 import { tr } from "@/i18n";
 
 /** Données terrain lues au moment de l'impression : compteurs et affectations à jour. */
 async function prepare(tenantId: string, order: MaintenanceOrder) {
-  const [card, company] = await Promise.all([
-    maintenanceRead<JobCardData>(tenantId, "read_job_card", { id: order.id }), companyIdentityForPrint()]);
-  return { model: jobCardModel(order, card), company };
+  const [card, company, warranties] = await Promise.all([
+    maintenanceRead<JobCardData>(tenantId, "read_job_card", { id: order.id }), companyIdentityForPrint(),
+    // La garantie est un rappel : si sa lecture échoue, la job card s'imprime quand même, sans cette ligne.
+    maintenanceRead<WarrantiesData>(tenantId, "read_warranties", { equipment_id: order.equipment_id }).catch(() => undefined)]);
+  return { model: jobCardModel(order, card, warrantyNotice(warranties)), company };
 }
 
 export function JobCardButtons({ tenantId, order }: { tenantId: string; order: MaintenanceOrder }) {

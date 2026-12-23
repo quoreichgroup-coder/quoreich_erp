@@ -32,7 +32,9 @@ export type MaintenanceWriteAction =
   // V441 (après MVP, lot E2) : opération affectée à un technicien.
   | "assign_operation"
   // V443 (après MVP, lot E6) : cycles de rotation et équipes.
-  | "save_rotation" | "save_crew";
+  | "save_rotation" | "save_crew"
+  // V460 (après MVP, lot E3a) : garantie reçue pour un équipement.
+  | "save_warranty";
 
 /** Valeur d'un champ date-heure local (« 2026-12-10T08:30 ») pour un instant ISO ; vide si absent. */
 export function toLocalInput(iso: string | null | undefined): string {
@@ -44,7 +46,8 @@ export function toLocalInput(iso: string | null | undefined): string {
 export type MaintenanceReadAction = "read_setup" | "read_notifications" | "read_orders" | "read_order" | "read_equipment"
   | "read_engineering" | "read_preventive" | "read_simulation" | "read_planning" | "read_costs" | "read_reliability" | "read_kpis"
   | "read_equipment_detail" | "read_measurements" | "read_baseline" | "read_trends"
-  | "read_technicians" | "read_my_work" | "read_technician_hours" | "read_job_card" | "read_crews" | "read_crew_calendar";
+  | "read_technicians" | "read_my_work" | "read_technician_hours" | "read_job_card" | "read_crews" | "read_crew_calendar"
+  | "read_warranties";
 
 export interface MaintenanceLocation { id: string; code: string; name: string; parent_id: string | null; active: boolean; version: number;
   /** V341 : structure de codification (null = poste antérieur, code libre). */
@@ -74,6 +77,8 @@ export interface MaintenanceSetup {
     assignee_only_confirms?: boolean;
     /** V443 : fériés RH retirés de la capacité des équipes (oui par défaut) ; affectation refusée un jour d'indisponibilité. */
     hr_holidays_off?: boolean; block_unavailable_assignment?: boolean;
+    /** V460 : contrôle de garantie (avertir par défaut) et délai d'alerte avant l'échéance (vide = aucune alerte). */
+    warranty_check?: "off" | "warn" | "reason"; warranty_alert_days?: number | null;
   };
   permissions: Record<string, boolean>;
   locations: MaintenanceLocation[]; references: MaintenanceReference[]; equipment: MaintenanceEquipment[];
@@ -129,6 +134,8 @@ export interface MaintenanceEvent { seq: number; action: string; actor_name: str
 export interface MaintenanceOrder extends Omit<MaintenanceOrderSummary, "planned_hours" | "actual_hours" | "parts_value"> {
   description: string | null; closing_notes: string | null; equipment_condition: EquipmentCondition | null;
   cancel_reason: string | null; operations: MaintenanceOperation[]; materials: MaintenanceMaterial[];
+  /** V460 : motif saisi à la libération d'un ordre sur un équipement sous garantie. */
+  warranty_reason?: string | null;
   confirmations: MaintenanceConfirmation[]; events: MaintenanceEvent[];
   /** V269 : date de clôture financière ; null tant que l'ordre est ouvert en coûts. */
   financially_closed_at?: string | null;

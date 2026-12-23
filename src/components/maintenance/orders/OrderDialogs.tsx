@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { WarrantyNotice } from "@/components/maintenance/MaintenanceWarranties";
 import { personLabel } from "@/lib/maintenance-technicians";
 import { Button } from "@/components/ui/button";
 import { DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -250,13 +251,17 @@ export function CloseDialog({ setup, busy, onClose, onSubmit }: {
   </GuardedDialog>;
 }
 
-export function ReasonDialog({ title, busy, onClose, onSubmit }: { title: string; busy: boolean; onClose: () => void; onSubmit: (reason: string) => void }) {
+export function ReasonDialog({ title, busy, onClose, onSubmit, maxLength = 1000, help }: {
+  title: string; busy: boolean; onClose: () => void; onSubmit: (reason: string) => void; maxLength?: number; help?: string;
+}) {
   const [reason, setReason] = useState("");
   return <GuardedDialog busy={busy} onClose={onClose}>
     <DialogContent>
       <DialogHeader><DialogTitle>{title}</DialogTitle></DialogHeader>
       <div className="space-y-1"><Label htmlFor="eam-reason">{tr("maintenance:transactions.motif")}</Label>
-        <Textarea id="eam-reason" value={reason} maxLength={1000} onChange={(e) => setReason(e.target.value)} /></div>
+        <Textarea id="eam-reason" value={reason} maxLength={maxLength} aria-describedby={help ? "eam-reason-help" : undefined}
+          onChange={(e) => setReason(e.target.value)} />
+        {help && <p id="eam-reason-help" className="text-xs text-muted-foreground">{help}</p>}</div>
       <DialogError />
       <DialogFooter>
         <GuardedCancel>{tr("maintenance:transactions.retour")}</GuardedCancel>
@@ -267,8 +272,8 @@ export function ReasonDialog({ title, busy, onClose, onSubmit }: { title: string
 }
 
 /** Audit M-01 : ordre correctif ou d'inspection créé directement sur un équipement, sans avis. */
-export function DirectOrderDialog({ setup, busy, onClose, onSubmit }: {
-  setup: MaintenanceSetup; busy: boolean; onClose: () => void; onSubmit: (data: Record<string, unknown>) => void;
+export function DirectOrderDialog({ tenantId, setup, busy, onClose, onSubmit }: {
+  tenantId: string; setup: MaintenanceSetup; busy: boolean; onClose: () => void; onSubmit: (data: Record<string, unknown>) => void;
 }) {
   const [equipment, setEquipment] = useState("");
   const [title, setTitle] = useState("");
@@ -282,6 +287,7 @@ export function DirectOrderDialog({ setup, busy, onClose, onSubmit }: {
         <FieldSelect id="eam-direct-equipment" label={tr("maintenance:audit.direct_order_equipment")} value={equipment} onChange={setEquipment}
           placeholder="—"
           options={setup.equipment.map((e) => ({ value: e.id, label: `${e.code} — ${e.name}` }))} />
+        <WarrantyNotice tenantId={tenantId} equipmentId={equipment} />
         <div className="space-y-1"><Label htmlFor="eam-direct-title">{tr("maintenance:audit.direct_order_subject")}</Label>
           <Input id="eam-direct-title" value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} /></div>
         <div className="grid gap-3 sm:grid-cols-2">
