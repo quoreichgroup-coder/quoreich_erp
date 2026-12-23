@@ -318,9 +318,9 @@ test("tableau de bord et contrôle : chaque lien ouvre la liste déjà filtrée"
   await page.getByTestId("kpi-maintenance-new").getByRole("link").click();
   await expect(page.getByLabel("Statut")).toHaveValue("new,qualified");
   await page.goto("/maintenance");
-  // Aucune liste ne montre exactement ces ordres : le chiffre reste sans lien plutôt que d'en ouvrir une autre.
+  // Aucune liste ne montre exactement ces ordres : le chiffre mène aux rapports qui le détaillent, jamais à une autre liste.
   await expect(page.getByTestId("kpi-maintenance-overdue")).toContainText("9");
-  await expect(page.getByTestId("kpi-maintenance-overdue").getByRole("link")).toHaveCount(0);
+  await expect(page.getByTestId("kpi-maintenance-overdue").getByRole("link")).toHaveAttribute("href", /^\/maintenance\/reporting\?from=\d{4}-\d{2}-01&to=\d{4}-\d{2}-\d{2}$/);
   await page.goto("/maintenance/control");
   await page.getByRole("link", { name: "AVM-2026-0001", exact: true }).click();
   await expect(page.locator("#eam-notifications-search")).toHaveValue("AVM-2026-0001");

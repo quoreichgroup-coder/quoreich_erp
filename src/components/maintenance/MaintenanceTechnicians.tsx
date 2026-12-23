@@ -1,3 +1,4 @@
+import { TechnicianChart } from "@/components/maintenance/charts-lazy";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -169,6 +170,7 @@ export function TechnicianHoursReport({ tenantId, canExport }: { tenantId: strin
       {q.data && people.length === 0 && <p className="text-sm text-muted-foreground">{tr("maintenance:technicians.hours_empty")}</p>}
       {people.length > 0 && <>
         <ExportButtons label={tr("maintenance:technicians.hours_export")} rows={data} filename="heures-par-technicien" disabled={!canExport} columns={columns} />
+        <TechnicianChart rows={people} />
         <div className="overflow-x-auto">
           <Table aria-label={tr("maintenance:technicians.hours_title")} mobileColumns={[{ label: tr("maintenance:technicians.hours_person"), kind: "primary" },
             ...labels.map((label) => ({ label })), { label: tr("maintenance:technicians.hours_total") }]}>

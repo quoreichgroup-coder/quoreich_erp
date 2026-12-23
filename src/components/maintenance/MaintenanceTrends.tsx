@@ -23,8 +23,8 @@ const pct = (v: unknown) => `${formatNumber(Number(v), { maximumFractionDigits: 
 const count = (v: unknown) => formatNumber(Number(v), { maximumFractionDigits: 0 });
 
 /**
- * Tendances mensuelles (lot E1). Variante « dashboard » : quatre petits graphiques sur 6 mois et leur tableau ; variante
- * « full » (Rapports) : choix 3/6/12 mois, MTTR et MTBF, tableau des données et export. Exige le droit `maintenance.reports` (vérifié par la base).
+ * Tendances mensuelles (lot E1). Variante « dashboard » : quatre petits graphiques (6 mois au départ) et leur tableau ; variante
+ * « full » (Rapports) : MTTR et MTBF en plus (12 mois au départ), tableau des données et export. Exige le droit `maintenance.reports` (vérifié par la base).
  */
 export default function MaintenanceTrends({ tenantId, variant = "full", canExport = false }: {
   tenantId: string; variant?: "dashboard" | "full"; canExport?: boolean;
@@ -42,9 +42,9 @@ export default function MaintenanceTrends({ tenantId, variant = "full", canExpor
         <h2 id="eam-trends-title" className="text-lg font-semibold">{tr("maintenance:trends.title")}</h2>
         <p className="text-sm text-muted-foreground">{tr("maintenance:trends.subtitle")}</p>
       </div>
-      {full && <div className="w-36"><FieldSelect id="eam-trends-months" label={tr("maintenance:trends.period")} value={String(months)}
+      <div className="w-36"><FieldSelect id="eam-trends-months" label={tr("maintenance:trends.period")} value={String(months)}
         onChange={(v) => setMonths(Number(v) as TrendMonths)}
-        options={TREND_MONTHS.map((n) => ({ value: String(n), label: tr("maintenance:trends.months", { n }) }))} /></div>}
+        options={TREND_MONTHS.map((n) => ({ value: String(n), label: tr("maintenance:trends.months", { n }) }))} /></div>
     </div>
     {q.error && <p role="alert" className="text-sm text-destructive">{q.error.message}</p>}
     {q.isPending && <p className="text-sm text-muted-foreground">…</p>}

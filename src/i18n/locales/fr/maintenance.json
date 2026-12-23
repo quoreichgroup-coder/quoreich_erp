@@ -1478,5 +1478,13 @@
     "reset_columns": "Colonnes par défaut",
     "loaded_only": "Le tri et les filtres des colonnes portent sur les {{shown}} lignes chargées, sur {{total}}. Affinez la recherche pour tout voir.",
     "no_match": "Aucune ligne ne correspond aux filtres des colonnes."
+  },
+  "charts": {
+    "top_n": "Les {{shown}} premiers sur {{total}}. Le tableau ci-dessous les montre tous.",
+    "cost_click": "Cliquez sur une barre, ou sur le numéro dans le tableau, pour ouvrir l'ordre.",
+    "overload": "{{code}} : charge {{load}} pour {{capacity}} de capacité, {{days}} jour(s) en surcharge.",
+    "no_overload": "Aucun poste en surcharge sur la période affichée.",
+    "tile_report": "Ouvrir les rapports qui détaillent ce chiffre",
+    "tiles_period": "Indicateurs du mois en cours ; carnet et notifications à ce jour. La période choisie plus bas vaut pour les tendances."
   }
 }

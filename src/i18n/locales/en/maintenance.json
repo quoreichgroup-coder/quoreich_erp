@@ -1478,5 +1478,13 @@
     "reset_columns": "Default columns",
     "loaded_only": "Column sorting and filters apply to the {{shown}} loaded rows, out of {{total}}. Narrow the search to see everything.",
     "no_match": "No row matches the column filters."
+  },
+  "charts": {
+    "top_n": "Top {{shown}} of {{total}}. The table below shows them all.",
+    "cost_click": "Click a bar, or the number in the table, to open the order.",
+    "overload": "{{code}}: load {{load}} for {{capacity}} of capacity, {{days}} overloaded day(s).",
+    "no_overload": "No overloaded work center over the displayed period.",
+    "tile_report": "Open the reports that detail this figure",
+    "tiles_period": "Current-month indicators; backlog and notifications as of today. The period chosen below applies to the trends."
   }
 }

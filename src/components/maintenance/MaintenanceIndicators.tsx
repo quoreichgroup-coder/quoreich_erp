@@ -1,4 +1,6 @@
+import { CostChart, ParetoChart } from "@/components/maintenance/charts-lazy";
 import { useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ExportButtons } from "@/components/ExportButtons";
@@ -22,8 +24,11 @@ const PARETO_LABEL = lazyValue(() => ({ damage: tr("maintenance:labels.pareto.da
  */
 export function MaintenanceIndicators({ tenantId, canExport }: { tenantId: string; canExport: boolean }) {
   const today = new Date().toISOString().slice(0, 10);
-  const [from, setFrom] = useState(`${today.slice(0, 4)}-01-01`);
-  const [to, setTo] = useState(today);
+  // Une tuile du tableau de bord ouvre le rapport sur sa propre période (?from=&to=) ; sinon, l'année en cours.
+  const [params] = useSearchParams();
+  const asked = (key: string) => { const v = params.get(key); return v && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v)) ? v : null; };
+  const [from, setFrom] = useState(() => asked("from") ?? `${today.slice(0, 4)}-01-01`);
+  const [to, setTo] = useState(() => asked("to") ?? today);
   const period = { from, to };
   const kpis = useMaintenanceRead<MaintenancePeriodKpis>(tenantId, "read_kpis", period);
   const costs = useMaintenanceRead<{ orders: MaintenanceCostRow[] }>(tenantId, "read_costs", period);
@@ -74,13 +79,14 @@ export function MaintenanceIndicators({ tenantId, canExport }: { tenantId: strin
       </CardHeader>
       <CardContent className="overflow-x-auto">
         {costs.error && <p role="alert" className="text-sm text-destructive">{costs.error.message}</p>}
+        <CostChart orders={costs.data?.orders ?? []} />
         <Table aria-label={tr("maintenance:indicators.couts_par_ordre")} mobileColumns={[{ label: tr("maintenance:indicators.n"), kind: "primary" }, { label: tr("maintenance:indicators.equipement") }, { label: tr("maintenance:indicators.statut") }, { label: tr("maintenance:indicators.prevu") }, { label: tr("maintenance:indicators.reel") }, { label: tr("maintenance:indicators.ecart") }, { label: tr("maintenance:indicators.cloture_financiere") }]}>
           <TableHeader><TableRow><TableHead>{tr("maintenance:indicators.n")}</TableHead><TableHead>{tr("maintenance:indicators.equipement")}</TableHead><TableHead>{tr("maintenance:indicators.statut")}</TableHead>
             <TableHead className="md:text-right">{tr("maintenance:indicators.prevu")}</TableHead><TableHead className="md:text-right">{tr("maintenance:indicators.reel")}</TableHead>
             <TableHead className="md:text-right">{tr("maintenance:indicators.ecart")}</TableHead><TableHead>{tr("maintenance:indicators.cloture_financiere")}</TableHead></TableRow></TableHeader>
           <TableBody>
             {(costs.data?.orders ?? []).map((o) => <TableRow key={o.id}>
-              <TableCell className="font-mono text-xs">{o.number}</TableCell><TableCell>{o.equipment_code}</TableCell>
+              <TableCell className="font-mono text-xs"><Link className="underline underline-offset-4" to={`/maintenance/transactions?tab=orders&order=${o.id}`}>{o.number}</Link></TableCell><TableCell>{o.equipment_code}</TableCell>
               <TableCell>{ORDER_STATUS_LABEL[o.status]}</TableCell>
               <TableCell className="md:text-right">{formatMoney(o.planned_total)}</TableCell>
               <TableCell className="md:text-right">{formatMoney(o.actual_total)}</TableCell>
@@ -134,6 +140,7 @@ export function MaintenanceIndicators({ tenantId, canExport }: { tenantId: strin
           options={Object.entries(PARETO_LABEL).map(([value, label]) => ({ value, label }))} /></div>
       </CardHeader>
       <CardContent className="overflow-x-auto">
+        <ParetoChart rows={reliability.data.pareto[pareto]} />
         <ParetoTable rows={reliability.data.pareto[pareto]} />
         {reliability.data.pareto.unqualified > 0 && <p className="mt-2 text-xs text-muted-foreground">
           {reliability.data.pareto.unqualified} {tr("maintenance:indicators.notification_s_sans_cause_ni_dommage_ne_sont")}</p>}

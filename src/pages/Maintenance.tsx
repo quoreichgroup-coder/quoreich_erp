@@ -39,14 +39,18 @@ function Dashboard({ tenantId, today, permissions }: { tenantId: string; today: 
   const na = tr("maintenance:audit.kpi_not_available");
   const pct = (v: number | null | undefined) => (v == null ? na : `${formatNumber(Number(v), { maximumFractionDigits: 1 })} %`);
   // Un indicateur ne mène à une liste que si elle montre exactement les mêmes lignes.
-  const tiles: { key: string; label: string; value: string; to?: string }[] = reports && k ? [
+  // Les autres mènent au rapport qui détaille le chiffre, et le lien le dit (`detail`). Les plans en échec restent
+  // sans lien : aucun écran ne les liste.
+  // Le rapport s'ouvre sur la période des tuiles (le mois en cours) : le chiffre retrouvé est le même.
+  const report = `/maintenance/reporting?from=${today.slice(0, 8)}01&to=${today}`;
+  const tiles: { key: string; label: string; value: string; to?: string; detail?: string }[] = reports && k ? [
     { key: "backlog", label: tr("maintenance:audit.kpi_backlog"), value: String(k.backlog.orders), to: OPEN_ORDERS },
     { key: "backlog-hours", label: tr("maintenance:audit.kpi_backlog_hours"), value: formatHours(k.backlog.hours), to: OPEN_ORDERS },
-    { key: "overdue", label: tr("maintenance:audit.kpi_overdue"), value: String(k.backlog.overdue) },
+    { key: "overdue", label: tr("maintenance:audit.kpi_overdue"), value: String(k.backlog.overdue), to: report, detail: tr("maintenance:charts.tile_report") },
     { key: "new", label: tr("maintenance:audit.kpi_notifications"), value: String(k.open_notifications), to: "/maintenance/transactions?tab=notifications&status=new,qualified" },
-    { key: "compliance", label: tr("maintenance:audit.kpi_compliance"), value: pct(k.preventive_compliance_pct) },
-    { key: "mttr", label: tr("maintenance:audit.kpi_mttr"), value: k.mttr_hours == null ? na : formatHours(k.mttr_hours) },
-    { key: "availability", label: tr("maintenance:audit.kpi_availability"), value: pct(k.availability_pct) },
+    { key: "compliance", label: tr("maintenance:audit.kpi_compliance"), value: pct(k.preventive_compliance_pct), to: report, detail: tr("maintenance:charts.tile_report") },
+    { key: "mttr", label: tr("maintenance:audit.kpi_mttr"), value: k.mttr_hours == null ? na : formatHours(k.mttr_hours), to: report, detail: tr("maintenance:charts.tile_report") },
+    { key: "availability", label: tr("maintenance:audit.kpi_availability"), value: pct(k.availability_pct), to: report, detail: tr("maintenance:charts.tile_report") },
     { key: "failed-plans", label: tr("maintenance:audit.kpi_failed_plans"), value: String(k.failed_plans ?? 0) },
   ] : [
     { key: "new", label: tr("maintenance:messages.notifications_a_traiter"), value: String(counts.newNotifications), to: "/maintenance/transactions?tab=notifications&status=new" },
@@ -60,10 +64,11 @@ function Dashboard({ tenantId, today, permissions }: { tenantId: string; today: 
       {tiles.map((t) => <Card key={t.key} data-testid={`kpi-maintenance-${t.key}`}>
         <CardHeader className="pb-1"><CardTitle className="text-sm font-medium text-muted-foreground">{t.label}</CardTitle></CardHeader>
         <CardContent className="text-2xl font-semibold">{loading ? "…" : t.to
-          ? <Link to={t.to} aria-label={`${t.label} : ${t.value}`} className="inline-block min-w-11 rounded-sm underline decoration-1 underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-md:min-h-11">{t.value}</Link>
+          ? <Link to={t.to} aria-label={`${t.label} : ${t.value}${t.detail ? `. ${t.detail}` : ""}`} className="inline-block min-w-11 rounded-sm underline decoration-1 underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-md:min-h-11">{t.value}</Link>
           : t.value}</CardContent>
       </Card>)}
     </div>
+    {reports && <p className="text-xs text-muted-foreground" data-testid="kpi-maintenance-period">{tr("maintenance:charts.tiles_period")}</p>}
     {!reports && <p className="text-xs text-muted-foreground">{tr("maintenance:audit.kpi_reports_right")}</p>}
     {reports && <Suspense fallback={null}><MaintenanceTrends tenantId={tenantId} variant="dashboard" /></Suspense>}
     <ListTruncated lists={[orders.data, notifications.data]} />
