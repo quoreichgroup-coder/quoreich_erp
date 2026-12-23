@@ -71,6 +71,6 @@ export function MasterDataImportDialog({ tenantId, onClose }: { tenantId: string
         </div>}
       </div>;
     })}
-    {refusal && <p role="alert" className="text-sm text-destructive">{refusal}</p>}
+    {refusal && <p className="text-sm text-destructive">{refusal}</p>}
   </FormDialog>;
 }
