@@ -8,6 +8,7 @@ import { tr } from "@/i18n";
 import { useTranslation } from "react-i18next";
 import { EquipmentTab } from "@/components/maintenance/equipment/EquipmentTab";
 import { LocationsTab } from "@/components/maintenance/equipment/LocationsTab";
+import { MaintenanceCrews } from "@/components/maintenance/MaintenanceCrews";
 import { WorkCentersTab } from "@/components/maintenance/equipment/WorkCentersTab";
 
 export default function MaintenanceMasterData() {
@@ -15,7 +16,7 @@ export default function MaintenanceMasterData() {
   useTranslation("maintenance");
   const [params, setParams] = useSearchParams();
   const requested = params.get("tab");
-  const tab = ["locations", "work-centers", "calendars", "task-lists", "classes"].includes(requested ?? "") ? requested! : "equipment";
+  const tab = ["locations", "work-centers", "calendars", "task-lists", "classes", "crews"].includes(requested ?? "") ? requested! : "equipment";
   return <MaintenancePage title={tr("maintenance:master_data.donnees_de_base_de_maintenance")}
     description={tr("maintenance:master_data.les_equipements_viennent_du_registre_stocks")}>
     {({ tenantId, setup }) => <Tabs value={tab} onValueChange={(value) => setParams({ tab: value }, { replace: true })}>
@@ -26,6 +27,7 @@ export default function MaintenanceMasterData() {
         <TabsTrigger value="calendars">{tr("maintenance:master_data.calendriers")}</TabsTrigger>
         <TabsTrigger value="task-lists">{tr("maintenance:master_data.gammes")}</TabsTrigger>
         <TabsTrigger value="classes">{tr("maintenance:master_data.classes")}</TabsTrigger>
+        <TabsTrigger value="crews">{tr("maintenance:master_data.equipes")}</TabsTrigger>
       </TabsList>
       <TabsContent value="equipment"><EquipmentTab tenantId={tenantId} setup={setup} /></TabsContent>
       <TabsContent value="locations"><LocationsTab tenantId={tenantId} setup={setup} /></TabsContent>
@@ -33,6 +35,7 @@ export default function MaintenanceMasterData() {
       <TabsContent value="calendars"><CalendarsTab tenantId={tenantId} setup={setup} /></TabsContent>
       <TabsContent value="task-lists"><TaskListsTab tenantId={tenantId} setup={setup} /></TabsContent>
       <TabsContent value="classes"><ClassesTab tenantId={tenantId} setup={setup} /></TabsContent>
+      <TabsContent value="crews"><MaintenanceCrews tenantId={tenantId} setup={setup} /></TabsContent>
     </Tabs>}
   </MaintenancePage>;
 }

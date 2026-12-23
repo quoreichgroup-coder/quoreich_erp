@@ -14,6 +14,7 @@ import { parseAmount } from "@/lib/maintenance";
 import { useMaintenanceRun } from "@/hooks/use-maintenance";
 import { type MaintenanceEngineering, type MaintenanceSetup, type MaintenanceWorkCenter, type MaintenanceCalendar } from "@/lib/maintenance";
 import { tr } from "@/i18n";
+import { usePaged } from "@/components/maintenance/common/lists";
 
 /** Postes de travail (V266) : capacité journalière et taux horaire, qui valorise la main-d'œuvre des ordres. */
 export function WorkCentersTab({ tenantId, setup }: { tenantId: string; setup: MaintenanceSetup }) {
@@ -33,6 +34,7 @@ export function WorkCentersTab({ tenantId, setup }: { tenantId: string; setup: M
     { key: "state", label: tr("maintenance:master_data.etat"), filter: "values", text: (c) => c.active ? tr("maintenance:master_data.actif") : tr("maintenance:master_data.inactif"), cell: (c) => <><Badge variant="outline">{c.active ? tr("maintenance:master_data.actif") : tr("maintenance:master_data.inactif")}</Badge></> },
     { key: "actions", label: tr("maintenance:master_data.actions"), kind: "actions", pin: "end", headClassName: "md:text-right", cellClassName: "md:text-right", cell: (c) => <><Button size="sm" variant="outline" disabled={!canEdit} onClick={() => setEditing(c)}>{tr("maintenance:master_data.modifier")}</Button></> },
   ], centers);
+  const pagedGridRows = usePaged(grid.rows);
   return <Card>
     <CardHeader className="flex flex-row items-center justify-between">
       <CardTitle>{tr("maintenance:master_data.postes_de_travail")}</CardTitle>
@@ -41,14 +43,16 @@ export function WorkCentersTab({ tenantId, setup }: { tenantId: string; setup: M
     <CardContent className="overflow-x-auto">
       {data.error && <p role="alert" className="text-sm text-destructive">{data.error.message}</p>}
       <GridStatus grid={grid} />
+      {pagedGridRows.search}
       <Table aria-label={tr("maintenance:master_data.postes_de_travail")} mobileColumns={grid.mobileColumns}>
         <TableHeader><TableRow>{grid.heads()}</TableRow></TableHeader>
         <TableBody>
-          {grid.rows.map((c) => <TableRow key={c.id}>{grid.cells(c)}</TableRow>)}
+          {pagedGridRows.rows.map((c) => <TableRow key={c.id}>{grid.cells(c)}</TableRow>)}
           <GridNoMatch grid={grid} />
           {data.data && centers.length === 0 && <TableRow><TableCell colSpan={grid.span} className="text-center text-muted-foreground">{tr("maintenance:master_data.aucun_poste_de_travail")}</TableCell></TableRow>}
         </TableBody>
       </Table>
+      {pagedGridRows.bar}
     </CardContent>
     {editing && <WorkCenterDialog center={editing === "new" ? null : editing} calendars={calendars} busy={busy} onClose={() => setEditing(null)}
       onSubmit={async (d) => { if (await run("save_work_center", d, tr("maintenance:messages.poste_de_travail_enregistre"))) setEditing(null); }} />}

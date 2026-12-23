@@ -14,6 +14,7 @@ import {
 } from "@/lib/maintenance";
 
 import { tr } from "@/i18n";
+import { usePaged } from "@/components/maintenance/common/lists";
 /**
  * Classes et caractéristiques (V266) : une caractéristique a un code et un type figés ; une classe regroupe des
  * caractéristiques, certaines obligatoires, avec une valeur par défaut. Un équipement classé porte leurs valeurs.
@@ -27,6 +28,8 @@ export function ClassesTab({ tenantId, setup }: { tenantId: string; setup: Maint
   const characteristics = engineering.data?.characteristics ?? [];
   const classes = engineering.data?.classes ?? [];
   const label = (id: string) => characteristics.find((c) => c.id === id)?.label ?? "?";
+  const pagedCharacteristics = usePaged(characteristics);
+  const pagedClasses = usePaged(classes);
   return <div className="grid gap-4 lg:grid-cols-2">
     <Card>
       <CardHeader className="flex flex-row items-center justify-between gap-2">
@@ -35,11 +38,12 @@ export function ClassesTab({ tenantId, setup }: { tenantId: string; setup: Maint
       </CardHeader>
       <CardContent className="overflow-x-auto">
         {engineering.error && <p role="alert" className="text-sm text-destructive">{engineering.error.message}</p>}
+        {pagedCharacteristics.search}
         <Table aria-label={tr("maintenance:classes.caracteristiques")} mobileColumns={[{ label: tr("maintenance:classes.code_2"), kind: "primary" }, { label: tr("maintenance:classes.libelle_2") }, { label: tr("maintenance:classes.type") }, { label: tr("maintenance:classes.actions"), kind: "actions" }]}>
           <TableHeader><TableRow><TableHead>{tr("maintenance:classes.code_2")}</TableHead><TableHead>{tr("maintenance:classes.libelle_2")}</TableHead><TableHead>{tr("maintenance:classes.type")}</TableHead>
             <TableHead className="md:text-right">{tr("maintenance:classes.actions")}</TableHead></TableRow></TableHeader>
           <TableBody>
-            {characteristics.map((c) => <TableRow key={c.id}>
+            {pagedCharacteristics.rows.map((c) => <TableRow key={c.id}>
               <TableCell className="font-mono text-xs">{c.code}</TableCell>
               <TableCell>{c.label}{c.unit && <span className="text-muted-foreground"> ({c.unit})</span>}
                 {!c.active && <Badge variant="outline" className="ml-1">{tr("maintenance:classes.inactive")}</Badge>}</TableCell>
@@ -50,6 +54,7 @@ export function ClassesTab({ tenantId, setup }: { tenantId: string; setup: Maint
               {tr("maintenance:classes.aucune_caracteristique")}</TableCell></TableRow>}
           </TableBody>
         </Table>
+        {pagedCharacteristics.bar}
       </CardContent>
     </Card>
     <Card>
@@ -58,11 +63,12 @@ export function ClassesTab({ tenantId, setup }: { tenantId: string; setup: Maint
         <Button disabled={!canEdit} onClick={() => setCls("new")}>{tr("maintenance:classes.nouvelle_classe")}</Button>
       </CardHeader>
       <CardContent className="overflow-x-auto">
+        {pagedClasses.search}
         <Table aria-label={tr("maintenance:classes.classes_d_equipement")} mobileColumns={[{ label: tr("maintenance:classes.code_2"), kind: "primary" }, { label: tr("maintenance:classes.nom_2") }, { label: tr("maintenance:classes.caracteristiques") }, { label: tr("maintenance:classes.actions"), kind: "actions" }]}>
           <TableHeader><TableRow><TableHead>{tr("maintenance:classes.code_2")}</TableHead><TableHead>{tr("maintenance:classes.nom_2")}</TableHead><TableHead>{tr("maintenance:classes.caracteristiques")}</TableHead>
             <TableHead className="md:text-right">{tr("maintenance:classes.actions")}</TableHead></TableRow></TableHeader>
           <TableBody>
-            {classes.map((c) => <TableRow key={c.id}>
+            {pagedClasses.rows.map((c) => <TableRow key={c.id}>
               <TableCell className="font-mono text-xs">{c.code}</TableCell>
               <TableCell>{c.name}{!c.active && <Badge variant="outline" className="ml-1">{tr("maintenance:classes.inactive")}</Badge>}</TableCell>
               <TableCell className="text-xs">{c.characteristics.map((x) => `${label(x.characteristic_id)}${x.required ? " *" : ""}`).join(", ") || "—"}</TableCell>
@@ -72,6 +78,7 @@ export function ClassesTab({ tenantId, setup }: { tenantId: string; setup: Maint
               {tr("maintenance:classes.aucune_classe")}</TableCell></TableRow>}
           </TableBody>
         </Table>
+        {pagedClasses.bar}
       </CardContent>
     </Card>
     {char && <CharacteristicDialog item={char === "new" ? null : char} busy={busy} onClose={() => setChar(null)}

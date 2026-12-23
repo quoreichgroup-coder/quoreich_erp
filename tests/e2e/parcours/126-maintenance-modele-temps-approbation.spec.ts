@@ -74,7 +74,7 @@ test("maintenance : modèle de temps et approbation du planning figé", async ({
   await fermerFiche(page);
 
   obs.etape("indicateurs : disponibilité rapportée au modèle de la société");
-  await page.goto("/maintenance/reporting");
+  await page.goto("/maintenance/reporting?tab=reliability");
   await expect(page.getByTestId("eam-reliability-time-model")).toContainText("8 h par jour, tous les jours");
 
   obs.etape("ordre planifié, deux plannings figés en attente");

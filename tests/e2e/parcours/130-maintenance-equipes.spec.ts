@@ -23,8 +23,11 @@ test("maintenance : équipe et cycle de rotation, capacité du poste", async ({ 
   await page.goto("/");
   await verifierSocieteE2E(page);
   await page.goto("/maintenance/settings");
+  await expect(page.getByLabel("Retirer les jours fériés RH de la capacité des équipes")).toBeChecked({ timeout: 30_000 });
+  // R5 : équipes et cycles sont un onglet des Données de base ; le lien des Paramètres y mène.
+  await page.getByRole("link", { name: "Ouvrir l'onglet Équipes" }).click();
+  await expect(page).toHaveURL(/\/maintenance\/master-data\?tab=crews/);
   const zone = page.getByTestId("eam-crews");
-  await expect(zone.getByLabel("Retirer les jours fériés RH de la capacité des équipes")).toBeChecked({ timeout: 30_000 });
   await zone.getByRole("button", { name: "Nouveau cycle" }).click();
   let d = page.getByRole("dialog");
   await d.getByLabel("Code *").fill(cycle);
@@ -55,7 +58,7 @@ test("maintenance : équipe et cycle de rotation, capacité du poste", async ({ 
   await expect(charge.locator("td").nth(1)).not.toHaveText("0 h");
 
   obs.etape("équipe active sans membre sur ce poste");
-  await page.goto("/maintenance/settings");
+  await page.goto("/maintenance/master-data?tab=crews");
   await zone.getByRole("button", { name: "Nouvelle équipe" }).click();
   d = page.getByRole("dialog");
   await d.getByLabel("Code *").fill(equipe);

@@ -452,7 +452,12 @@
     "plans_de_maintenance": "Plans de maintenance",
     "nouveau_plan": "Nouveau plan",
     "lancer_la_planification": "Lancer la planification",
-    "chargement": "Chargement…"
+    "chargement": "Chargement…",
+    "tab_plans": "Plans et stratégies",
+    "tab_points": "Points de mesure",
+    "tab_alerts": "Alertes",
+    "tab_forecast": "Échéancier",
+    "sections": "Rubriques du préventif"
   },
   "services_bom": {
     "aucune_section_active_creez_des_axes_et_des": "Aucune section active : créez des axes et des valeurs dans Paramètres → Analytique.",
@@ -664,7 +669,8 @@
     "niveaux": "Niveaux : {{levels}}",
     "niveau_atteint": " — niveau {{name}}",
     "parent_deduit": "Le poste supérieur est déduit du code.",
-    "code_hors_masque": "Le code doit respecter le masque {{mask}} et finir à un niveau ({{levels}})."
+    "code_hors_masque": "Le code doit respecter le masque {{mask}} et finir à un niveau ({{levels}}).",
+    "equipes": "Équipes"
   },
   "reporting": {
     "aucun_ordre": "Aucun ordre.",
@@ -678,7 +684,12 @@
     "exporter_les_ordres": "Exporter les ordres",
     "indicateurs_couts_et_fiabilite_droit": "Indicateurs, coûts et fiabilité : droit « maintenance.reports » requis.",
     "indicateurs_carnet_respect_du_preventif_mttr": "Indicateurs (carnet, respect du préventif, MTTR, MTBF, disponibilité), coûts prévus et réels par ordre, fiabilité et Pareto des défaillances, puis la liste des ordres.",
-    "rapports_de_maintenance": "Rapports de maintenance"
+    "rapports_de_maintenance": "Rapports de maintenance",
+    "tab_costs": "Coûts",
+    "tab_reliability": "Fiabilité",
+    "tab_trends": "Tendances",
+    "tab_technicians": "Techniciens",
+    "tab_orders": "Ordres"
   },
   "settings": {
     "aucune_reference_rien_n_est_prerempli_ajoutez": "Aucune référence : rien n'est prérempli, ajoutez celles de la société.",
@@ -1050,7 +1061,9 @@
     "import_missing": "Ligne {{line}} : {{fields}} manquant",
     "list_truncated": "{{shown}} affichés sur {{total}} : affinez la recherche.",
     "operation_center_n": "Poste de travail {{n}}",
-    "operation_instructions_n": "Consignes {{n}}"
+    "operation_instructions_n": "Consignes {{n}}",
+    "search_count": "{{found}} ligne(s) trouvée(s) sur {{total}}",
+    "rows_per_page": "Lignes par page"
   },
   "audit": {
     "print_title": "Ordre de travail de maintenance",
@@ -1460,7 +1473,9 @@
     "assign_day": "Jour prévu : {{day}}",
     "assign_warning": "{{name}} : {{state}} ce jour-là.",
     "my_work_warning": "Vous êtes indiqué(e) {{state}} le jour prévu : voyez avec votre planificateur.",
-    "save_rules": "Enregistrer la disponibilité"
+    "save_rules": "Enregistrer la disponibilité",
+    "moved": "Les équipes et les cycles de rotation se gèrent dans les Données de base.",
+    "open_tab": "Ouvrir l'onglet Équipes"
   },
   "grid": {
     "filtered": "filtré",

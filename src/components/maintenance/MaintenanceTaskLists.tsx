@@ -16,6 +16,7 @@ import {
 
 import { crewOf } from "@/lib/maintenance-job-card";
 import { tr } from "@/i18n";
+import { usePaged } from "@/components/maintenance/common/lists";
 /**
  * Gammes (V266) : une gamme en préparation se modifie, se libère (la version libérée précédente devient obsolète), puis
  * ne change plus — on en crée une nouvelle version. Un ordre reçoit la version libérée : opérations, contrôles et pièces.
@@ -28,6 +29,7 @@ export function TaskListsTab({ tenantId, setup }: { tenantId: string; setup: Mai
   const lists = engineering.data?.task_lists ?? [];
   const centers = (engineering.data?.work_centers ?? []).filter((c) => c.active);
   const base = (t: MaintenanceTaskList) => ({ id: t.id, expected_version: t.version });
+  const pagedLists = usePaged(lists);
   return <Card>
     <CardHeader className="flex flex-row items-center justify-between gap-2">
       <CardTitle>{tr("maintenance:task_lists.gammes_d_entretien")}</CardTitle>
@@ -35,13 +37,14 @@ export function TaskListsTab({ tenantId, setup }: { tenantId: string; setup: Mai
     </CardHeader>
     <CardContent className="overflow-x-auto">
       {engineering.error && <p role="alert" className="text-sm text-destructive">{engineering.error.message}</p>}
+      {pagedLists.search}
       <Table aria-label={tr("maintenance:task_lists.gammes_d_entretien")} mobileColumns={[{ label: tr("maintenance:task_lists.code_2"), kind: "primary" }, { label: tr("maintenance:task_lists.nom_2") }, { label: tr("maintenance:task_lists.portee") }, { label: tr("maintenance:task_lists.operations") }, { label: tr("maintenance:task_lists.etat") }, { label: tr("maintenance:task_lists.actions"), kind: "actions" }]}>
         <TableHeader><TableRow>
           <TableHead>{tr("maintenance:task_lists.code_2")}</TableHead><TableHead>{tr("maintenance:task_lists.nom_2")}</TableHead><TableHead>{tr("maintenance:task_lists.portee")}</TableHead><TableHead>{tr("maintenance:task_lists.operations")}</TableHead>
           <TableHead>{tr("maintenance:task_lists.etat")}</TableHead><TableHead className="md:text-right">{tr("maintenance:task_lists.actions")}</TableHead>
         </TableRow></TableHeader>
         <TableBody>
-          {lists.map((t) => <TableRow key={t.id}>
+          {pagedLists.rows.map((t) => <TableRow key={t.id}>
             <TableCell className="font-mono text-xs">{t.code} v{t.revision}</TableCell>
             <TableCell>{t.name}</TableCell>
             <TableCell>{t.kind === "specific" ? `${t.equipment_code} — ${t.equipment_name}` : t.class_code ? tr("maintenance:tpl.class_code", { code: t.class_code }) : tr("maintenance:task_lists.generique")}</TableCell>
@@ -62,6 +65,7 @@ export function TaskListsTab({ tenantId, setup }: { tenantId: string; setup: Mai
             {tr("maintenance:task_lists.aucune_gamme")}</TableCell></TableRow>}
         </TableBody>
       </Table>
+      {pagedLists.bar}
     </CardContent>
     {editing && <TaskListDialog setup={setup} centers={centers} list={editing === "new" ? null : editing} busy={busy}
       onClose={() => setEditing(null)}

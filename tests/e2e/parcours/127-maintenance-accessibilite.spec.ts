@@ -16,7 +16,11 @@ const PAGES = [
   "/maintenance/transactions?tab=preventive", "/maintenance/transactions?tab=planning",
   "/maintenance/master-data?tab=equipment", "/maintenance/master-data?tab=locations", "/maintenance/master-data?tab=work-centers",
   "/maintenance/master-data?tab=calendars", "/maintenance/master-data?tab=task-lists", "/maintenance/master-data?tab=classes",
-  "/maintenance/reporting", "/maintenance/control", "/maintenance/settings",
+  "/maintenance/master-data?tab=crews",
+  "/maintenance/transactions?tab=preventive&section=points", "/maintenance/transactions?tab=preventive&section=alerts",
+  "/maintenance/transactions?tab=preventive&section=forecast",
+  "/maintenance/reporting", "/maintenance/reporting?tab=reliability", "/maintenance/reporting?tab=trends",
+  "/maintenance/reporting?tab=technicians", "/maintenance/reporting?tab=orders", "/maintenance/control", "/maintenance/settings",
 ];
 const REGLES = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 

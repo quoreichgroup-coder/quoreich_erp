@@ -1,5 +1,8 @@
 import { MaintenanceStatus } from "@/components/maintenance/common/status";
 import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { usePaged } from "@/components/maintenance/common/lists";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -25,7 +28,10 @@ import { tr } from "@/i18n";
 /**
  * Préventif et conditionnel (V267) : points de mesure et relevés, plans calendaires ou par compteur, lancement de la
  * planification (appels → ordres préventifs), alertes de seuil à qualifier, échéancier simulé.
+ * R5 : une rubrique par sous-onglet (?section=) au lieu de cinq blocs empilés ; les fenêtres restent au niveau du parent.
  */
+const SECTIONS = ["plans", "points", "alerts", "forecast"] as const;
+
 export function MaintenancePreventive({ tenantId, setup }: { tenantId: string; setup: MaintenanceSetup }) {
   const data = useMaintenanceRead<Preventive>(tenantId, "read_preventive");
   const [days, setDays] = useState("90");
@@ -35,6 +41,12 @@ export function MaintenancePreventive({ tenantId, setup }: { tenantId: string; s
   const [dialog, setDialog] = useState<null | "point" | { reading: MaintenancePoint } | { alert: MaintenanceAlert }>(null);
   const [readings, setReadings] = useState<MaintenancePoint | null>(null);
   const close = () => setDialog(null);
+  const [params, setParams] = useSearchParams();
+  const asked = params.get("section");
+  const section = (SECTIONS as readonly string[]).includes(asked ?? "") ? asked! : "plans";
+  const pagedPoints = usePaged(data.data?.points ?? []);
+  const pagedAlerts = usePaged(data.data?.alerts ?? []);
+  const pagedDues = usePaged(simulation.data?.dues ?? []);
 
   if (data.isPending) return <p className="text-sm text-muted-foreground">{tr("maintenance:preventive.chargement")}</p>;
   if (!data.data) return <p role="alert" className="text-sm text-destructive">{data.error?.message}</p>;
@@ -42,11 +54,22 @@ export function MaintenancePreventive({ tenantId, setup }: { tenantId: string; s
   const openAlerts = alerts.filter((a) => a.status === "open" || a.status === "acknowledged");
 
   return <div className="space-y-4">
+    <Tabs value={section} onValueChange={(value) => setParams((prev) => { const next = new URLSearchParams(prev); next.set("section", value); return next; }, { replace: true })}>
+    <TabsList aria-label={tr("maintenance:preventive.sections")}>
+      <TabsTrigger value="plans">{tr("maintenance:preventive.tab_plans")}</TabsTrigger>
+      <TabsTrigger value="points">{tr("maintenance:preventive.tab_points")}</TabsTrigger>
+      {/* Les alertes ne sont plus visibles d'un coup d'œil : leur nombre à traiter reste sur l'onglet. */}
+      <TabsTrigger value="alerts" data-testid="eam-preventive-alerts-tab">{tr("maintenance:preventive.tab_alerts")}{openAlerts.length > 0 ? ` (${openAlerts.length})` : ""}</TabsTrigger>
+      <TabsTrigger value="forecast">{tr("maintenance:preventive.tab_forecast")}</TabsTrigger>
+    </TabsList>
+    <TabsContent value="plans" className="space-y-4">
     <PlansCard tenantId={tenantId} setup={setup} plans={plans} points={points} strategies={data.data.strategies ?? []} />
 
     <StrategiesCard strategies={data.data.strategies ?? []} canEdit={can("preventive")} busy={busy}
       onSave={(d) => run("save_strategy", d, tr("maintenance:messages.strategie_enregistree"))} />
+    </TabsContent>
 
+    <TabsContent value="points">
     <Card>
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
         <CardTitle>{tr("maintenance:preventive.points_de_mesure_et_compteurs")}</CardTitle>
@@ -54,11 +77,12 @@ export function MaintenancePreventive({ tenantId, setup }: { tenantId: string; s
           {tr("maintenance:preventive.nouveau_point")}</Button>
       </CardHeader>
       <CardContent className="overflow-x-auto">
+        {pagedPoints.search}
         <Table aria-label={tr("maintenance:preventive.points_de_mesure_et_compteurs")} mobileColumns={[{ label: tr("maintenance:preventive.equipement"), kind: "primary" }, { label: tr("maintenance:preventive.point") }, { label: tr("maintenance:preventive.type") }, { label: tr("maintenance:preventive.seuils") }, { label: tr("maintenance:preventive.dernier_releve") }, { label: tr("maintenance:preventive.actions"), kind: "actions" }]}>
           <TableHeader><TableRow><TableHead>{tr("maintenance:preventive.equipement")}</TableHead><TableHead>{tr("maintenance:preventive.point")}</TableHead><TableHead>{tr("maintenance:preventive.type")}</TableHead>
             <TableHead>{tr("maintenance:preventive.seuils")}</TableHead><TableHead>{tr("maintenance:preventive.dernier_releve")}</TableHead><TableHead className="md:text-right">{tr("maintenance:preventive.actions")}</TableHead></TableRow></TableHeader>
           <TableBody>
-            {points.map((p) => <TableRow key={p.id}>
+            {pagedPoints.rows.map((p) => <TableRow key={p.id}>
               <TableCell>{p.equipment_code}</TableCell>
               <TableCell>{p.code} — {p.label}</TableCell>
               <TableCell>{p.kind === "counter" ? tr("maintenance:preventive.compteur") : tr("maintenance:preventive.mesure")} ({p.unit})</TableCell>
@@ -71,17 +95,21 @@ export function MaintenancePreventive({ tenantId, setup }: { tenantId: string; s
             {points.length === 0 && <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground">{tr("maintenance:preventive.aucun_point_de_mesure")}</TableCell></TableRow>}
           </TableBody>
         </Table>
+        {pagedPoints.bar}
       </CardContent>
     </Card>
+    </TabsContent>
 
+    <TabsContent value="alerts">
     <Card>
       <CardHeader><CardTitle>{tr("maintenance:preventive.alertes_de_seuil_2")}{openAlerts.length} {tr("maintenance:preventive.a_traiter")}</CardTitle></CardHeader>
       <CardContent className="overflow-x-auto">
+        {pagedAlerts.search}
         <Table aria-label={tr("maintenance:preventive.alertes_de_seuil")} mobileColumns={[{ label: tr("maintenance:preventive.releve"), kind: "primary" }, { label: tr("maintenance:preventive.equipement") }, { label: tr("maintenance:preventive.point") }, { label: tr("maintenance:preventive.valeur") }, { label: tr("maintenance:preventive.statut") }, { label: tr("maintenance:preventive.actions"), kind: "actions" }]}>
           <TableHeader><TableRow><TableHead>{tr("maintenance:preventive.releve")}</TableHead><TableHead>{tr("maintenance:preventive.equipement")}</TableHead><TableHead>{tr("maintenance:preventive.point")}</TableHead>
             <TableHead>{tr("maintenance:preventive.valeur")}</TableHead><TableHead>{tr("maintenance:preventive.statut")}</TableHead><TableHead className="md:text-right">{tr("maintenance:preventive.actions")}</TableHead></TableRow></TableHeader>
           <TableBody>
-            {alerts.map((a) => <TableRow key={a.id}>
+            {pagedAlerts.rows.map((a) => <TableRow key={a.id}>
               <TableCell>{formatMoment(a.reading_at)}</TableCell><TableCell>{a.equipment_code}</TableCell>
               <TableCell>{a.point_code} — {a.point_label}</TableCell>
               <TableCell>{formatNumber(Number(a.value))} {a.unit} ({a.direction === "above" ? tr("maintenance:preventive.au_dessus_de") : tr("maintenance:preventive.en_dessous_de")} {formatNumber(Number(a.limit_value))})</TableCell>
@@ -92,9 +120,12 @@ export function MaintenancePreventive({ tenantId, setup }: { tenantId: string; s
             {alerts.length === 0 && <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground">{tr("maintenance:preventive.aucune_alerte")}</TableCell></TableRow>}
           </TableBody>
         </Table>
+        {pagedAlerts.bar}
       </CardContent>
     </Card>
+    </TabsContent>
 
+    <TabsContent value="forecast">
     <Card>
       <CardHeader className="flex flex-row flex-wrap items-end justify-between gap-2"><CardTitle>{tr("maintenance:load.forecast")}</CardTitle>
         <div className="w-44"><FieldSelect id="eam-forecast-days" label={tr("maintenance:load.forecast_period")} value={days} onChange={setDays}
@@ -103,10 +134,11 @@ export function MaintenancePreventive({ tenantId, setup }: { tenantId: string; s
         <p className="mb-2 text-xs text-muted-foreground">{tr("maintenance:plan.simulation_help")}</p>
         {simulation.data?.truncated && <p className="mb-2 text-xs text-muted-foreground">{tr("maintenance:plan.simulation_truncated")}</p>}
         {simulation.error && <p role="alert" className="text-sm text-destructive">{simulation.error.message}</p>}
+        {pagedDues.search}
         <Table aria-label={tr("maintenance:load.forecast")} mobileColumns={[{ label: tr("maintenance:preventive.echeance"), kind: "primary" }, { label: tr("maintenance:preventive.plan") }, { label: tr("maintenance:preventive.cycle") }]}>
           <TableHeader><TableRow><TableHead>{tr("maintenance:preventive.echeance")}</TableHead><TableHead>{tr("maintenance:preventive.plan")}</TableHead><TableHead>{tr("maintenance:preventive.cycle")}</TableHead></TableRow></TableHeader>
           <TableBody>
-            {(simulation.data?.dues ?? []).map((d, i) => <TableRow key={i}>
+            {pagedDues.rows.map((d, i) => <TableRow key={i}>
               <TableCell>{d.waiting_completion ? tr("maintenance:plan.waiting")
                 : d.due_date ? formatDate(d.due_date) : tr("maintenance:tpl.at_counter", { value: formatNumber(Number(d.due_counter)) })}
                 {d.due_date && d.due_counter != null &&
@@ -118,8 +150,11 @@ export function MaintenancePreventive({ tenantId, setup }: { tenantId: string; s
               {tr("maintenance:preventive.aucune_echeance_prevue_sur_la_periode")}</TableCell></TableRow>}
           </TableBody>
         </Table>
+        {pagedDues.bar}
       </CardContent>
     </Card>
+    </TabsContent>
+    </Tabs>
 
     {dialog === "point" && <PointDialog setup={setup} busy={busy} onClose={close}
       onSubmit={async (d) => { if (await run("save_measuring_point", d, tr("maintenance:messages.point_de_mesure_cree"))) close(); }} />}

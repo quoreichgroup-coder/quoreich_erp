@@ -23,6 +23,7 @@ import {
 } from "@/lib/maintenance";
 
 import { tr } from "@/i18n";
+import { usePaged } from "@/components/maintenance/common/lists";
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 const addDays = (s: string, n: number) => { const d = new Date(`${s}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return iso(d); };
 
@@ -142,9 +143,11 @@ function OpenOrdersCard({ orders, shutdowns, canPlan, onSchedule, onOpenOrder }:
   orders: MaintenancePlanningOrder[]; shutdowns: MaintenanceShutdown[]; canPlan: boolean;
   onSchedule: (order: MaintenancePlanningOrder) => void; onOpenOrder: (id: string) => void;
 }) {
+  const pagedOrders = usePaged(orders);
   return <Card>
     <CardHeader><CardTitle>{tr("maintenance:planning.ordres_ouverts")}</CardTitle></CardHeader>
     <CardContent className="overflow-x-auto">
+      {pagedOrders.search}
       <Table aria-label={tr("maintenance:planning.ordres_ouverts")} mobileColumns={[
         { label: tr("maintenance:planning.n"), kind: "primary" }, { label: tr("maintenance:planning.equipement") }, { label: tr("maintenance:planning.statut") },
         { label: tr("maintenance:planning.priorite") }, { label: tr("maintenance:planning.charge") }, { label: tr("maintenance:ui.dates"), wide: true },
@@ -154,7 +157,7 @@ function OpenOrdersCard({ orders, shutdowns, canPlan, onSchedule, onOpenOrder }:
           <TableHead className="md:text-right">{tr("maintenance:planning.charge")}</TableHead><TableHead>{tr("maintenance:ui.dates")}</TableHead>
           <TableHead>{tr("maintenance:planning.arret")}</TableHead><TableHead className="md:text-right">{tr("maintenance:planning.actions")}</TableHead></TableRow></TableHeader>
         <TableBody>
-          {orders.map((o) => <TableRow key={o.id}>
+          {pagedOrders.rows.map((o) => <TableRow key={o.id}>
             <TableCell><span className="whitespace-nowrap font-mono text-xs">{o.number}</span><div>{o.title}</div></TableCell>
             <TableCell>{o.equipment_code}</TableCell><TableCell>{ORDER_STATUS_LABEL[o.status]}</TableCell>
             <TableCell>{PRIORITY_LABEL[o.priority]}</TableCell>
@@ -172,6 +175,7 @@ function OpenOrdersCard({ orders, shutdowns, canPlan, onSchedule, onOpenOrder }:
             {tr("maintenance:planning.aucun_ordre_ouvert_sur_la_fenetre")}</TableCell></TableRow>}
         </TableBody>
       </Table>
+      {pagedOrders.bar}
     </CardContent>
   </Card>;
 }

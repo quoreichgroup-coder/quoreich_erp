@@ -11,6 +11,7 @@ import {
 } from "@/lib/maintenance";
 
 import { tr } from "@/i18n";
+import { usePaged } from "@/components/maintenance/common/lists";
 type Run = (action: "save_shutdown" | "group_shutdown", data: Record<string, unknown>, done: string) => Promise<unknown>;
 
 /**
@@ -24,17 +25,19 @@ export function ShutdownsCard({ setup, shutdowns, orders, canPlan, busy, run }: 
   const [editing, setEditing] = useState<MaintenanceShutdown | "new" | null>(null);
   const [grouping, setGrouping] = useState<MaintenanceShutdown | null>(null);
   const open = (s: MaintenanceShutdown) => s.status === "planned" || s.status === "in_progress";
+  const pagedShutdowns = usePaged(shutdowns);
   return <Card>
     <CardHeader className="flex flex-row items-center justify-between gap-2">
       <CardTitle>{tr("maintenance:shutdowns.arrets_planifies")}</CardTitle>
       <Button disabled={!canPlan} onClick={() => setEditing("new")}>{tr("maintenance:shutdowns.nouvel_arret")}</Button>
     </CardHeader>
     <CardContent className="overflow-x-auto">
+      {pagedShutdowns.search}
       <Table aria-label={tr("maintenance:shutdowns.arrets_planifies")} mobileColumns={[{ label: tr("maintenance:shutdowns.code_2"), kind: "primary" }, { label: tr("maintenance:shutdowns.nom_2") }, { label: tr("maintenance:shutdowns.du") }, { label: tr("maintenance:shutdowns.au") }, { label: tr("maintenance:shutdowns.statut") }, { label: tr("maintenance:shutdowns.ordres") }, { label: tr("maintenance:shutdowns.actions"), kind: "actions" }]}>
         <TableHeader><TableRow><TableHead>{tr("maintenance:shutdowns.code_2")}</TableHead><TableHead>{tr("maintenance:shutdowns.nom_2")}</TableHead><TableHead>{tr("maintenance:shutdowns.du")}</TableHead><TableHead>{tr("maintenance:shutdowns.au")}</TableHead>
           <TableHead>{tr("maintenance:shutdowns.statut")}</TableHead><TableHead className="md:text-right">{tr("maintenance:shutdowns.ordres")}</TableHead><TableHead className="md:text-right">{tr("maintenance:shutdowns.actions")}</TableHead></TableRow></TableHeader>
         <TableBody>
-          {shutdowns.map((s) => <TableRow key={s.id}>
+          {pagedShutdowns.rows.map((s) => <TableRow key={s.id}>
             <TableCell className="font-mono text-xs">{s.code}</TableCell><TableCell>{s.name}</TableCell>
             <TableCell>{formatDate(s.start_date)}</TableCell><TableCell>{formatDate(s.end_date)}</TableCell>
             <TableCell><MaintenanceStatus status={s.status} label={SHUTDOWN_STATUS_LABEL[s.status]} /></TableCell>
@@ -47,6 +50,7 @@ export function ShutdownsCard({ setup, shutdowns, orders, canPlan, busy, run }: 
           {shutdowns.length === 0 && <TableRow><TableCell colSpan={7} className="text-center text-muted-foreground">{tr("maintenance:shutdowns.aucun_arret_planifie")}</TableCell></TableRow>}
         </TableBody>
       </Table>
+      {pagedShutdowns.bar}
     </CardContent>
     {editing && <ShutdownDialog setup={setup} item={editing === "new" ? null : editing} busy={busy} onClose={() => setEditing(null)}
       onSubmit={async (d) => { if (await run("save_shutdown", d, tr("maintenance:messages.arret_enregistre"))) setEditing(null); }} />}

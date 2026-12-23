@@ -19,6 +19,7 @@ import {
 import { DialogError, GuardedCancel, GuardedDialog } from "@/components/maintenance/common/unsaved";
 import { availabilityLabel, isUnavailable } from "@/lib/maintenance-crews";
 import { tr } from "@/i18n";
+import { usePaged } from "@/components/maintenance/common/lists";
 
 /** Membres qui exécutent la maintenance : affectation et saisie pour un collègue. */
 export function useTechnicians(tenantId: string, enabled = true, day?: string | null) {
@@ -154,6 +155,7 @@ export function TechnicianHoursReport({ tenantId, canExport }: { tenantId: strin
   const data = people.map((r) => Object.fromEntries([["technicien", name(r)], ...labels.map((l, i) => [`m${i}`, Number(r.hours[i])]), ["total", Number(r.total)]]));
   const columns = [{ key: "technicien", header: tr("maintenance:technicians.hours_person") },
     ...labels.map((l, i) => ({ key: `m${i}`, header: l })), { key: "total", header: tr("maintenance:technicians.hours_total") }];
+  const pagedPeople = usePaged(people);
   return <Card data-testid="eam-technician-hours">
     <CardHeader className="flex flex-row flex-wrap items-end justify-between gap-3 space-y-0">
       <div>
@@ -172,6 +174,7 @@ export function TechnicianHoursReport({ tenantId, canExport }: { tenantId: strin
         <ExportButtons label={tr("maintenance:technicians.hours_export")} rows={data} filename="heures-par-technicien" disabled={!canExport} columns={columns} />
         <TechnicianChart rows={people} />
         <div className="overflow-x-auto">
+          {pagedPeople.search}
           <Table aria-label={tr("maintenance:technicians.hours_title")} mobileColumns={[{ label: tr("maintenance:technicians.hours_person"), kind: "primary" },
             ...labels.map((label) => ({ label })), { label: tr("maintenance:technicians.hours_total") }]}>
             <TableHeader><TableRow>
@@ -180,7 +183,7 @@ export function TechnicianHoursReport({ tenantId, canExport }: { tenantId: strin
               <TableHead className="md:text-right">{tr("maintenance:technicians.hours_total")}</TableHead>
             </TableRow></TableHeader>
             <TableBody>
-              {people.map((r) => <TableRow key={`${r.technician_id ?? ""}|${r.name}`}>
+              {pagedPeople.rows.map((r) => <TableRow key={`${r.technician_id ?? ""}|${r.name}`}>
                 <TableCell>{name(r)}</TableCell>
                 {r.hours.map((h, i) => <TableCell key={i} className="md:text-right">{formatHours(h)}</TableCell>)}
                 <TableCell className="md:text-right font-medium">{formatHours(r.total)}</TableCell>
@@ -192,6 +195,7 @@ export function TechnicianHoursReport({ tenantId, canExport }: { tenantId: strin
               </TableRow>
             </TableBody>
           </Table>
+          {pagedPeople.bar}
         </div>
         {points.some((p) => p.partial) && <p className="text-xs text-muted-foreground">{tr("maintenance:trends.partial")}</p>}
         {people.some((r) => !r.attributed) && <p className="text-xs text-muted-foreground">{tr("maintenance:technicians.unattributed_note")}</p>}

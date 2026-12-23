@@ -12,13 +12,14 @@ import { MaintenanceAdvancedSettings } from "@/components/maintenance/Maintenanc
 import { MaintenanceTimeSettings } from "@/components/maintenance/MaintenanceTimeSettings";
 import { MaintenanceAuditSettings } from "@/components/maintenance/MaintenanceAuditSettings";
 import { UnsavedZone, useUnsavedZone } from "@/components/maintenance/common/unsaved";
-import { MaintenanceCrews } from "@/components/maintenance/MaintenanceCrews";
+import { CrewAvailabilityRules } from "@/components/maintenance/MaintenanceCrews";
 import { maintenanceErrorMessage, useMaintenanceMutation } from "@/hooks/use-maintenance";
 import { REFERENCE_KIND_LABEL, type MaintenanceSetup, type ReferenceKind } from "@/lib/maintenance";
 
 import { clearDialogError, notifyDone, notifyRefused } from "@/lib/maintenance-feedback";
 import { tr } from "@/i18n";
 import { useTranslation } from "react-i18next";
+import { usePaged } from "@/components/maintenance/common/lists";
 export default function MaintenanceSettings() {
   // Charge le catalogue Maintenance (suspend jusqu'au chargement) et rerend la page au changement de langue.
   useTranslation("maintenance");
@@ -84,6 +85,7 @@ function Settings({ tenantId, setup }: { tenantId: string; setup: MaintenanceSet
       return false;
     }
   };
+  const pagedSetupReferences = usePaged(setup.references);
   return <div className="grid gap-4 lg:grid-cols-2">
     {/* Une zone par carte : enregistrer l'une ne remonte pas les autres tant qu'elles portent une saisie. */}
     <UnsavedZone version={version}><ReleaseCard setup={setup} canEdit={canEdit} busy={mutation.isPending} run={run} /></UnsavedZone>
@@ -91,11 +93,12 @@ function Settings({ tenantId, setup }: { tenantId: string; setup: MaintenanceSet
       <CardHeader><CardTitle>{tr("maintenance:settings.referentiels")}</CardTitle></CardHeader>
       <CardContent className="space-y-3">
         <UnsavedZone className="" version="references"><ReferenceForm canEdit={canEdit} busy={mutation.isPending} run={run} /></UnsavedZone>
+        {pagedSetupReferences.search}
         <Table aria-label={tr("maintenance:settings.referentiels")} mobileColumns={[{ label: tr("maintenance:settings.type"), kind: "primary" }, { label: tr("maintenance:settings.code") }, { label: tr("maintenance:settings.libelle") }, { label: tr("maintenance:settings.etat") }]}>
           <TableHeader><TableRow><TableHead>{tr("maintenance:settings.type")}</TableHead><TableHead>{tr("maintenance:settings.code")}</TableHead><TableHead>{tr("maintenance:settings.libelle")}</TableHead>
             <TableHead className="md:text-right">{tr("maintenance:settings.etat")}</TableHead></TableRow></TableHeader>
           <TableBody>
-            {setup.references.map((r) => <TableRow key={r.id}>
+            {pagedSetupReferences.rows.map((r) => <TableRow key={r.id}>
               <TableCell>{REFERENCE_KIND_LABEL[r.kind]}</TableCell><TableCell className="font-mono text-xs">{r.code}</TableCell>
               <TableCell>{r.label}</TableCell>
               <TableCell className="md:text-right"><Button size="sm" variant="ghost" disabled={!canEdit || mutation.isPending}
@@ -107,11 +110,12 @@ function Settings({ tenantId, setup }: { tenantId: string; setup: MaintenanceSet
               {tr("maintenance:settings.aucune_reference_rien_n_est_prerempli_ajoutez")}</TableCell></TableRow>}
           </TableBody>
         </Table>
+        {pagedSetupReferences.bar}
       </CardContent>
     </Card>
     <UnsavedZone version={version}><MaintenanceAdvancedSettings tenantId={tenantId} setup={setup} /></UnsavedZone>
     <UnsavedZone version={version}><MaintenanceTimeSettings tenantId={tenantId} setup={setup} /></UnsavedZone>
     <UnsavedZone version={version}><MaintenanceAuditSettings tenantId={tenantId} setup={setup} /></UnsavedZone>
-    <MaintenanceCrews tenantId={tenantId} setup={setup} />
+    <UnsavedZone version={version}><CrewAvailabilityRules tenantId={tenantId} setup={setup} /></UnsavedZone>
   </div>;
 }

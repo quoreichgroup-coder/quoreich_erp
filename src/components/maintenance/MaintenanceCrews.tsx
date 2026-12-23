@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -13,11 +14,14 @@ import {
   availabilityLabel, availabilityLetter, describeCycle, formatCycle, overlappingMembers, parseCycle,
   type Crew, type CrewCalendar, type CrewsData, type RotationPattern,
 } from "@/lib/maintenance-crews";
-import { UnsavedZone, useUnsavedZone } from "@/components/maintenance/common/unsaved";
+import { useUnsavedZone } from "@/components/maintenance/common/unsaved";
 import { tr } from "@/i18n";
+import { usePaged } from "@/components/maintenance/common/lists";
 
 /**
- * Lot E6 (V443) : équipes des postes de travail, cycles de rotation et règles de disponibilité. Les personnes et leurs
+ * Lot E6 (V443) : équipes des postes de travail et cycles de rotation, onglet « Équipes » des Données de base (R5).
+ * Les deux règles de disponibilité sont un paramètre de la société : elles restent dans Paramètres (CrewAvailabilityRules).
+ * Les personnes et leurs
  * congés restent à la RH ; la Maintenance ne voit que l'état d'un jour (travail, repos, férié, absent), jamais le motif.
  */
 export function MaintenanceCrews({ tenantId, setup }: { tenantId: string; setup: MaintenanceSetup }) {
@@ -30,12 +34,13 @@ export function MaintenanceCrews({ tenantId, setup }: { tenantId: string; setup:
   const [crew, setCrew] = useState<Crew | "new" | null>(null);
   const rotations = data.data?.rotations ?? [];
   const crews = data.data?.crews ?? [];
-  return <section aria-labelledby="eam-crews-title" className="space-y-4 lg:col-span-2" data-testid="eam-crews">
+  const pagedRotations = usePaged(rotations);
+  const pagedCrews = usePaged(crews);
+  return <section aria-labelledby="eam-crews-title" className="space-y-4" data-testid="eam-crews">
     <div>
       <h2 id="eam-crews-title" className="text-lg font-semibold">{tr("maintenance:crews.title")}</h2>
       <p className="text-sm text-muted-foreground">{tr("maintenance:crews.subtitle")}</p>
     </div>
-    <UnsavedZone className="" version={setup.settings.version}><AvailabilityRules tenantId={tenantId} setup={setup} /></UnsavedZone>
     {!canRead && <p className="text-sm text-muted-foreground">{tr("maintenance:crews.no_right")}</p>}
     {data.error && <p role="alert" className="text-sm text-destructive">{data.error.message}</p>}
     {canRead && <div className="grid gap-4 lg:grid-cols-2">
@@ -45,11 +50,12 @@ export function MaintenanceCrews({ tenantId, setup }: { tenantId: string; setup:
           <Button disabled={!canEdit} onClick={() => setRotation("new")}>{tr("maintenance:crews.new_rotation")}</Button>
         </CardHeader>
         <CardContent className="overflow-x-auto">
+          {pagedRotations.search}
           <Table aria-label={tr("maintenance:crews.rotations")} mobileColumns={[{ label: tr("maintenance:crews.code"), kind: "primary" }, { label: tr("maintenance:crews.name") }, { label: tr("maintenance:crews.cycle") }, { label: tr("maintenance:crews.actions"), kind: "actions" }]}>
             <TableHeader><TableRow><TableHead>{tr("maintenance:crews.code")}</TableHead><TableHead>{tr("maintenance:crews.name")}</TableHead>
               <TableHead>{tr("maintenance:crews.cycle")}</TableHead><TableHead className="md:text-right">{tr("maintenance:crews.actions")}</TableHead></TableRow></TableHeader>
             <TableBody>
-              {rotations.map((r) => <TableRow key={r.id}>
+              {pagedRotations.rows.map((r) => <TableRow key={r.id}>
                 <TableCell className="font-mono text-xs">{r.code}</TableCell>
                 <TableCell>{r.name}{!r.active && <Badge variant="outline" className="ml-2">{tr("maintenance:crews.inactive")}</Badge>}</TableCell>
                 <TableCell className="text-sm">{describeCycle(r.day_hours)}</TableCell>
@@ -60,6 +66,7 @@ export function MaintenanceCrews({ tenantId, setup }: { tenantId: string; setup:
                 {tr("maintenance:crews.no_rotation")}</TableCell></TableRow>}
             </TableBody>
           </Table>
+          {pagedRotations.bar}
         </CardContent>
       </Card>
       <Card>
@@ -68,11 +75,12 @@ export function MaintenanceCrews({ tenantId, setup }: { tenantId: string; setup:
           <Button disabled={!canEdit} onClick={() => setCrew("new")}>{tr("maintenance:crews.new_crew")}</Button>
         </CardHeader>
         <CardContent className="overflow-x-auto">
+          {pagedCrews.search}
           <Table aria-label={tr("maintenance:crews.crews")} mobileColumns={[{ label: tr("maintenance:crews.code"), kind: "primary" }, { label: tr("maintenance:crews.work_center") }, { label: tr("maintenance:crews.members") }, { label: tr("maintenance:crews.actions"), kind: "actions" }]}>
             <TableHeader><TableRow><TableHead>{tr("maintenance:crews.code")}</TableHead><TableHead>{tr("maintenance:crews.work_center")}</TableHead>
               <TableHead>{tr("maintenance:crews.members")}</TableHead><TableHead className="md:text-right">{tr("maintenance:crews.actions")}</TableHead></TableRow></TableHeader>
             <TableBody>
-              {crews.map((c) => <TableRow key={c.id}>
+              {pagedCrews.rows.map((c) => <TableRow key={c.id}>
                 <TableCell><span className="font-mono text-xs">{c.code}</span> {c.name}
                   {!c.active && <Badge variant="outline" className="ml-2">{tr("maintenance:crews.inactive")}</Badge>}</TableCell>
                 <TableCell>{c.work_center_code}</TableCell>
@@ -84,6 +92,7 @@ export function MaintenanceCrews({ tenantId, setup }: { tenantId: string; setup:
                 {tr("maintenance:crews.no_crew")}</TableCell></TableRow>}
             </TableBody>
           </Table>
+          {pagedCrews.bar}
         </CardContent>
       </Card>
     </div>}
@@ -97,7 +106,7 @@ export function MaintenanceCrews({ tenantId, setup }: { tenantId: string; setup:
 }
 
 /** Deux réglages de la société : fériés RH retirés de la capacité des équipes, blocage d'une affectation un jour d'indisponibilité. */
-function AvailabilityRules({ tenantId, setup }: { tenantId: string; setup: MaintenanceSetup }) {
+export function CrewAvailabilityRules({ tenantId, setup }: { tenantId: string; setup: MaintenanceSetup }) {
   const canEdit = setup.permissions["maintenance.settings"] === true;
   const { run, busy } = useMaintenanceRun(tenantId);
   const zone = useUnsavedZone();
@@ -116,6 +125,8 @@ function AvailabilityRules({ tenantId, setup }: { tenantId: string; setup: Maint
         <Label htmlFor="eam-crews-block" className="leading-snug">{tr("maintenance:crews.block_unavailable")}</Label>
       </div>
       <p className="text-xs text-muted-foreground">{tr("maintenance:crews.privacy_note")}</p>
+      <p className="text-xs text-muted-foreground">{tr("maintenance:crews.moved")} <Link className="underline underline-offset-4 max-md:inline-flex max-md:min-h-11 max-md:items-center"
+        to="/maintenance/master-data?tab=crews">{tr("maintenance:crews.open_tab")}</Link></p>
       <Button size="sm" disabled={!canEdit || busy || !changed}
         onClick={async () => {
           if (await run("save_settings", { hr_holidays_off: holidays, block_unavailable_assignment: block, expected_version: setup.settings.version },
