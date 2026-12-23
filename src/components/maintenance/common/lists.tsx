@@ -102,7 +102,7 @@ export function usePaged<T>(rows: readonly T[]) {
   return {
     rows: found.slice(current * size, (current + 1) * size),
     search: long ? <div className="mb-2 max-w-sm space-y-1" data-testid="eam-paged-search">
-      <Label htmlFor={id}>{tr("maintenance:audit.search")}</Label>
+      <Label htmlFor={id}>{tr("maintenance:tpl.search_table")}</Label>
       <Input id={id} type="search" value={query} maxLength={100} onChange={(e) => { setQuery(e.target.value); setPage(0); }} />
       {needle && <p className="text-xs text-muted-foreground" aria-live="polite">{tr("maintenance:tpl.search_count", { found: found.length, total: rows.length })}</p>}
     </div> : null,

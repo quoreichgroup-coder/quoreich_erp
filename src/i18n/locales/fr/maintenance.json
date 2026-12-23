@@ -1063,7 +1063,8 @@
     "operation_center_n": "Poste de travail {{n}}",
     "operation_instructions_n": "Consignes {{n}}",
     "search_count": "{{found}} ligne(s) trouvée(s) sur {{total}}",
-    "rows_per_page": "Lignes par page"
+    "rows_per_page": "Lignes par page",
+    "search_table": "Rechercher dans le tableau"
   },
   "audit": {
     "print_title": "Ordre de travail de maintenance",

@@ -43,6 +43,9 @@ for (const largeur of [390, 1440]) {
     await rubriques.getByRole("tab", { name: "Échéancier" }).click();
     await expect(page.getByLabel("Période", { exact: true })).toBeVisible();
     expect(await debordement(page)).toBeLessThanOrEqual(0);
+    // Ouverte par son adresse, la dernière rubrique est amenée à l'écran dans sa barre.
+    await page.goto("/maintenance/transactions?tab=preventive&section=forecast");
+    await expect(rubriques.getByRole("tab", { name: "Échéancier" })).toBeInViewport({ ratio: 0.9, timeout: 30_000 });
     // Une adresse inconnue retombe sur la première rubrique.
     await page.goto("/maintenance/transactions?tab=preventive&section=nimporte");
     await expect(page.getByRole("button", { name: "Nouveau plan" })).toBeVisible({ timeout: 30_000 });
@@ -57,6 +60,8 @@ for (const largeur of [390, 1440]) {
     const zone = page.getByTestId("eam-crews");
     await expect(zone.getByRole("table", { name: "Cycles de rotation" })).toBeVisible({ timeout: 30_000 });
     await expect(zone.getByLabel("Retirer les jours fériés RH de la capacité des équipes")).toHaveCount(0);
+    // Au téléphone la barre d'onglets défile : l'onglet ouvert par l'adresse est amené à l'écran.
+    await expect(page.getByRole("tab", { name: "Équipes" })).toBeInViewport({ ratio: 0.9 });
     expect(await debordement(page)).toBeLessThanOrEqual(0);
     await page.goto("/maintenance/settings");
     await expect(page.getByLabel("Retirer les jours fériés RH de la capacité des équipes")).toBeVisible({ timeout: 30_000 });

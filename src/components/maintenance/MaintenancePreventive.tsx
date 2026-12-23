@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { FieldSelect, formatDate, formatMoment } from "@/components/maintenance/MaintenanceCommon";
+import { FieldSelect, formatDate, formatMoment, useTabsInView } from "@/components/maintenance/MaintenanceCommon";
 import { FormDialog, TextField } from "@/components/maintenance/MaintenanceForms";
 import { parseAmount, personName } from "@/lib/maintenance";
 import { useMaintenanceRun } from "@/hooks/use-maintenance";
@@ -44,6 +44,7 @@ export function MaintenancePreventive({ tenantId, setup }: { tenantId: string; s
   const [params, setParams] = useSearchParams();
   const asked = params.get("section");
   const section = (SECTIONS as readonly string[]).includes(asked ?? "") ? asked! : "plans";
+  useTabsInView(`${section}|${Boolean(data.data)}`);
   const pagedPoints = usePaged(data.data?.points ?? []);
   const pagedAlerts = usePaged(data.data?.alerts ?? []);
   const pagedDues = usePaged(simulation.data?.dues ?? []);

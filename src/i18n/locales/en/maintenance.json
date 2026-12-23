@@ -1063,7 +1063,8 @@
     "operation_center_n": "Work centre {{n}}",
     "operation_instructions_n": "Instructions {{n}}",
     "search_count": "{{found}} row(s) found out of {{total}}",
-    "rows_per_page": "Rows per page"
+    "rows_per_page": "Rows per page",
+    "search_table": "Search in the table"
   },
   "audit": {
     "print_title": "Maintenance work order",
