@@ -1,0 +1,77 @@
+import type { Page } from "@playwright/test";
+import { test, expect } from "./fixtures/test";
+import { seedMaintenance } from "./fixtures/maintenance";
+
+// Graphes de suivi (revue UX R3) : Pareto, coûts par ordre, charge contre capacité, heures par technicien ;
+// tuiles du tableau de bord toutes cliquables ; période des tendances au choix. Vérifiés au téléphone et au bureau.
+const graphe = (page: Page, id: string) => page.getByTestId(`eam-chart-${id}`);
+const barres = (page: Page, id: string) => graphe(page, id).locator(".recharts-bar-rectangle path");
+const sansDebordement = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+
+for (const largeur of [390, 1440]) {
+  test(`rapports à ${largeur}px : Pareto, coûts et heures par technicien sont tracés`, async ({ page }) => {
+    await page.setViewportSize({ width: largeur, height: 900 });
+    await seedMaintenance(page);
+    await page.goto("/maintenance/reporting");
+
+    // Coûts : 12 ordres chiffrés, 10 tracés, prévu et réel pour chacun ; l'écran dit qu'il en reste.
+    await expect(barres(page, "costs")).toHaveCount(20, { timeout: 30_000 });
+    await expect(graphe(page, "costs")).toContainText("Les 10 premiers sur 12");
+    // Pareto : 4 dommages de la base, dans son ordre, et la ligne du cumul.
+    await expect(barres(page, "pareto")).toHaveCount(4);
+    await expect(graphe(page, "pareto").locator(".recharts-line-curve")).toHaveCount(1);
+    await expect(graphe(page, "pareto").locator(".recharts-xAxis .recharts-cartesian-axis-tick").first()).toContainText("FUI");
+    // Heures : les quatre lignes du tableau ont un total positif.
+    await expect(barres(page, "technicians")).toHaveCount(4);
+    await expect(graphe(page, "technicians")).toContainText("non rattaché");
+    // Les tableaux restent : le graphe s'ajoute, il ne remplace rien.
+    await expect(page.getByRole("table", { name: "Pareto des défaillances" })).toBeVisible();
+    await expect(page.getByRole("table", { name: "Coûts par ordre" })).toBeVisible();
+    expect(await sansDebordement(page)).toBeLessThanOrEqual(0);
+  });
+
+  test(`planification à ${largeur}px : charge contre capacité, surcharge écrite`, async ({ page }) => {
+    await page.setViewportSize({ width: largeur, height: 900 });
+    await seedMaintenance(page);
+    await page.goto("/maintenance/transactions?tab=planning");
+    // Trois postes, capacité et charge pour chacun.
+    await expect(barres(page, "load")).toHaveCount(6, { timeout: 30_000 });
+    await expect(page.getByTestId("eam-chart-load-over")).toContainText(/MEC : charge .* jour\(s\) en surcharge/);
+    await expect(page.getByRole("table", { name: "Charge des postes de travail" })).toBeVisible();
+    expect(await sansDebordement(page)).toBeLessThanOrEqual(0);
+  });
+}
+
+test("coûts : une barre ouvre l'ordre chiffré", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await seedMaintenance(page);
+  await page.goto("/maintenance/reporting");
+  await expect(barres(page, "costs")).toHaveCount(20, { timeout: 30_000 });
+  await barres(page, "costs").first().click();
+  await expect(page).toHaveURL(/tab=orders&order=o11/);
+});
+
+test("tableau de bord : chaque tuile mène quelque part et la période des tendances se choisit", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await seedMaintenance(page);
+  await page.goto("/maintenance");
+  const tuiles = page.locator("[data-testid^='kpi-maintenance-']:not([data-testid='kpi-maintenance-period'])");
+  await expect(tuiles).toHaveCount(8, { timeout: 30_000 });
+  await expect(tuiles.getByRole("link")).toHaveCount(8);
+  await expect(page.getByTestId("kpi-maintenance-period")).toContainText("mois en cours");
+  // Un chiffre sans liste exacte mène au rapport qui le détaille, et le lien le dit.
+  const retard = page.getByTestId("kpi-maintenance-overdue").getByRole("link");
+  await expect(retard).toHaveAccessibleName(/Ouvrir les rapports/);
+
+  const demandes: number[] = [];
+  page.on("request", (r) => { if (/rpc\/maintenance/.test(r.url())) { const b = r.postDataJSON(); if (b._action === "read_trends") demandes.push(b._data.months); } });
+  await page.getByLabel("Période").selectOption("12");
+  await expect.poll(() => demandes).toContain(12);
+  await expect(page.getByTestId("eam-trends-dashboard").locator(".recharts-surface")).toHaveCount(4);
+
+  await retard.click();
+  await expect(page).toHaveURL(/\/maintenance\/reporting$/);
+  await page.goBack();
+  await page.getByTestId("kpi-maintenance-failed-plans").getByRole("link").click();
+  await expect(page).toHaveURL(/tab=preventive/);
+});

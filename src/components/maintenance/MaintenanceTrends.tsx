@@ -42,7 +42,7 @@ export default function MaintenanceTrends({ tenantId, variant = "full", canExpor
         <h2 id="eam-trends-title" className="text-lg font-semibold">{tr("maintenance:trends.title")}</h2>
         <p className="text-sm text-muted-foreground">{tr("maintenance:trends.subtitle")}</p>
       </div>
-      {full && <div className="w-36"><FieldSelect id="eam-trends-months" label={tr("maintenance:trends.period")} value={String(months)}
+      {<div className="w-36"><FieldSelect id="eam-trends-months" label={tr("maintenance:trends.period")} value={String(months)}
         onChange={(v) => setMonths(Number(v) as TrendMonths)}
         options={TREND_MONTHS.map((n) => ({ value: String(n), label: tr("maintenance:trends.months", { n }) }))} /></div>}
     </div>

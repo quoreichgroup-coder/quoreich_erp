@@ -1,3 +1,4 @@
+import { CostChart, ParetoChart } from "@/components/maintenance/charts-lazy";
 import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -74,6 +75,7 @@ export function MaintenanceIndicators({ tenantId, canExport }: { tenantId: strin
       </CardHeader>
       <CardContent className="overflow-x-auto">
         {costs.error && <p role="alert" className="text-sm text-destructive">{costs.error.message}</p>}
+        <CostChart orders={costs.data?.orders ?? []} />
         <Table aria-label={tr("maintenance:indicators.couts_par_ordre")} mobileColumns={[{ label: tr("maintenance:indicators.n"), kind: "primary" }, { label: tr("maintenance:indicators.equipement") }, { label: tr("maintenance:indicators.statut") }, { label: tr("maintenance:indicators.prevu") }, { label: tr("maintenance:indicators.reel") }, { label: tr("maintenance:indicators.ecart") }, { label: tr("maintenance:indicators.cloture_financiere") }]}>
           <TableHeader><TableRow><TableHead>{tr("maintenance:indicators.n")}</TableHead><TableHead>{tr("maintenance:indicators.equipement")}</TableHead><TableHead>{tr("maintenance:indicators.statut")}</TableHead>
             <TableHead className="md:text-right">{tr("maintenance:indicators.prevu")}</TableHead><TableHead className="md:text-right">{tr("maintenance:indicators.reel")}</TableHead>
@@ -134,6 +136,7 @@ export function MaintenanceIndicators({ tenantId, canExport }: { tenantId: strin
           options={Object.entries(PARETO_LABEL).map(([value, label]) => ({ value, label }))} /></div>
       </CardHeader>
       <CardContent className="overflow-x-auto">
+        <ParetoChart rows={reliability.data.pareto[pareto]} />
         <ParetoTable rows={reliability.data.pareto[pareto]} />
         {reliability.data.pareto.unqualified > 0 && <p className="mt-2 text-xs text-muted-foreground">
           {reliability.data.pareto.unqualified} {tr("maintenance:indicators.notification_s_sans_cause_ni_dommage_ne_sont")}</p>}
