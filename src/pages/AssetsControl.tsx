@@ -19,6 +19,9 @@ import {
 import { actionTooltip, canDo, maskAmount } from "@/lib/fixed-assets-roles";
 import { exportToCSV } from "@/lib/csv-export";
 import { exportToPDF } from "@/lib/pdf-export";
+import { Link } from "react-router-dom";
+import { useGlReconciliation } from "@/hooks/use-gl-controls";
+import { useAssetDepreciationGaps } from "@/hooks/use-asset-accounting";
 
 export default function AssetsControl() {
   const perms = useMyFixedAssetRoles();
@@ -26,6 +29,13 @@ export default function AssetsControl() {
   const disposalQuery = useAssetDisposals();
   const kpiQuery = useAssetKpis();
   const auditQuery = useFixedAssetRoleAudit();
+  const todayIso = new Date().toISOString().slice(0, 10);
+  // Mois précédent : celui dont la dotation doit être passée avant la clôture.
+  const lastMonth = (() => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; })();
+  const reconQuery = useGlReconciliation(todayIso);
+  const gapsQuery = useAssetDepreciationGaps(lastMonth);
+  const recon = (reconQuery.data ?? []).filter((r) => r.area === "FA_GROSS" || r.area === "FA_DEPR");
+  const gaps = gapsQuery.data ?? [];
   const { data: assets = [] } = assetQuery;
   const { data: disposals = [] } = disposalQuery;
   const { data: kpis } = kpiQuery;
@@ -70,7 +80,7 @@ export default function AssetsControl() {
       { check: "VNC ≥ 0 pour les actifs", status: !canViewAmounts ? "Warning" : negNbv.length === 0 ? "Pass" : "Fail", details: !canViewAmounts ? "Montants protégés : contrôle indisponible" : negNbv.length === 0 ? `${assets.length} actifs vérifiés` : `${negNbv.length} actif(s) avec VNC négative` },
       { check: "Cumul ≤ (Coût − Résiduelle)", status: !canViewAmounts ? "Warning" : overDep.length === 0 ? "Pass" : "Fail", details: !canViewAmounts ? "Montants protégés : contrôle indisponible" : overDep.length === 0 ? "Aucun sur-amortissement" : `${overDep.length} sur-amortissement(s)` },
       { check: "Cessions avec écriture liée", status: pendingDisposals.length === 0 ? "Pass" : "Warning", details: pendingDisposals.length === 0 ? "Toutes les cessions ont une écriture" : `${pendingDisposals.length} sans écriture liée` },
-      { check: "KPIs registre cohérents", status: canViewAmounts && kpis && kpis.gross_value != null && kpis.accumulated != null && kpis.net_book_value != null && Math.abs((kpis.gross_value - kpis.accumulated) - kpis.net_book_value) < 1 ? "Pass" : "Warning", details: !canViewAmounts ? "Montants protégés : contrôle indisponible" : kpis?.gross_value != null && kpis.accumulated != null && kpis.net_book_value != null ? `Brut − Cumul = VNC (${maskAmount(perms, kpis.net_book_value)})` : "KPIs indisponibles" },
+      { check: "Indicateurs du registre lisibles", status: canViewAmounts && kpis && kpis.gross_value != null && kpis.accumulated != null && kpis.net_book_value != null && Math.abs((kpis.gross_value - kpis.accumulated) - kpis.net_book_value) < 1 ? "Pass" : "Warning", details: !canViewAmounts ? "Montants protégés : contrôle indisponible" : kpis?.gross_value != null && kpis.accumulated != null && kpis.net_book_value != null ? `Brut − Cumul = VNC (${maskAmount(perms, kpis.net_book_value)})` : "KPIs indisponibles" },
     ];
   }, [assets, disposals, kpis, perms]);
 
@@ -192,6 +202,32 @@ export default function AssetsControl() {
           </CardContent>
         </Card>
       </div>
+
+      <Card className="border-border mt-4" data-testid="asset-gl-reconciliation">
+        <CardHeader className="p-4 pb-2"><CardTitle className="text-sm">Concordance avec le grand livre</CardTitle></CardHeader>
+        <CardContent className="p-4 pt-0 space-y-2 text-xs">
+          <p className="text-muted-foreground">Le registre est comparé, compte par compte, aux comptes d'immobilisations (2x) et d'amortissements (28x) des catégories. Le détail et les autres livres sont dans <Link className="text-primary underline underline-offset-2" to="/journal/control">Grand livre → Contrôle</Link>.</p>
+          {reconQuery.isError ? <p className="text-destructive">Concordance indisponible : {(reconQuery.error as Error).message}</p> : reconQuery.isPending ? <Skeleton className="h-20" />
+            : recon.length === 0 ? <p className="text-muted-foreground">Aucune catégorie avec comptes, ou contrôle désactivé dans les paramètres du grand livre.</p>
+            : recon.map((r) => (
+              <div key={r.area} data-testid={`asset-recon-${r.area}`} className={`rounded-lg border p-3 ${r.status === "pass" ? "bg-success/5 border-success/20" : "bg-warning/5 border-warning/20"}`}>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-medium text-foreground">{r.label}</span>
+                  <Badge variant={r.status === "pass" ? "default" : "secondary"} className="text-[10px]">{r.status === "pass" ? "Concordant" : r.status === "pending" ? "À expliquer" : "Écart"}</Badge>
+                </div>
+                <div className="mt-1 grid grid-cols-1 gap-1 font-mono sm:grid-cols-3">
+                  <span>Registre : {maskAmount(perms, r.subledger)}</span><span>Grand livre : {maskAmount(perms, r.ledger)}</span><span>Écart : {maskAmount(perms, r.difference)}</span>
+                </div>
+                {r.detail && <p className="mt-1 text-muted-foreground">{r.detail}</p>}
+              </div>))}
+          <div data-testid="asset-depreciation-gaps" className={`rounded-lg border p-3 ${gaps.length === 0 ? "bg-success/5 border-success/20" : "bg-warning/5 border-warning/20"}`}>
+            <div className="font-medium text-foreground">Dotations de {lastMonth}</div>
+            {gapsQuery.isError ? <p className="text-destructive">Contrôle indisponible : {(gapsQuery.error as Error).message}</p> : gapsQuery.isPending ? <Skeleton className="mt-1 h-6" />
+              : gaps.length === 0 ? <p className="text-muted-foreground">Toutes les immobilisations amortissables ont leur dotation du mois.</p>
+              : <p className="text-muted-foreground">{gaps.length} immobilisation(s) sans dotation : {gaps.slice(0, 8).map((g) => g.asset_code).join(", ")}{gaps.length > 8 ? "…" : ""}. <Link className="text-primary underline underline-offset-2" to="/assets/transactions">Calculer les amortissements</Link>.</p>}
+          </div>
+        </CardContent>
+      </Card>
 
       <Card className="border-border mt-4">
         <CardHeader className="p-4 pb-2">

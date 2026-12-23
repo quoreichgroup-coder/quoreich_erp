@@ -9,6 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { AssetReadError } from "@/components/AssetReadError";
 import { useMyAccess } from "@/hooks/use-my-access";
 import { useTenantId } from "@/hooks/use-tenant";
+import { useTreasuryAccounts } from "@/hooks/use-treasury-accounts";
 import {
   useAssetAccounts, useAssetCategoriesV75, useAssetSettings, useDisposeAsset, useSaveAssetCategory, useSaveAssetSettings, type AssetCategory, type AssetSettings,
 } from "@/hooks/use-asset-accounting";
@@ -23,7 +24,10 @@ export function AssetDisposalForm({ asset, onDone }: { asset: { id: string; asse
   const { data: access } = useMyAccess();
   const can = (access?.permissions ?? []).includes("assets.dispose");
   const dispose = useDisposeAsset();
-  const [f, setF] = useState({ date: today(), type: "sale" as "sale" | "scrap", price: "", proceeds: "receivable" as "receivable" | "bank", notes: "" });
+  const { data: treasury = [] } = useTreasuryAccounts();
+  const accounts = treasury.filter((a) => a.is_active);
+  const [f, setF] = useState({ date: today(), type: "sale" as "sale" | "scrap", price: "", proceeds: "receivable" as "receivable" | "bank", notes: "", bankAccount: "" });
+  const cashed = f.type === "sale" && f.proceeds === "bank";
   if (!can || asset.status === "disposed") return null;
   const price = f.type === "scrap" ? 0 : Number(f.price.replace(",", "."));
   return (
@@ -38,13 +42,17 @@ export function AssetDisposalForm({ asset, onDone }: { asset: { id: string; asse
           <div className="space-y-1"><Label className="text-xs" htmlFor="dsp-price">Prix de cession</Label><Input id="dsp-price" inputMode="decimal" className="h-8 text-xs text-right" value={f.price} onChange={(e) => setF({ ...f, price: e.target.value })} /></div>
           <div className="space-y-1"><Label className="text-xs" htmlFor="dsp-proceeds">Prix</Label>
             <select id="dsp-proceeds" className="w-full h-8 rounded-md border border-input bg-background px-2 text-xs" value={f.proceeds} onChange={(e) => setF({ ...f, proceeds: e.target.value as "receivable" | "bank" })}>
-              <option value="receivable">À encaisser (créance 485)</option><option value="bank">Encaissé en banque</option></select></div>
+              <option value="receivable">À encaisser (créance sur cession)</option><option value="bank">Encaissé (compte de trésorerie)</option></select></div>
+          {cashed && <div className="col-span-1 sm:col-span-2 space-y-1"><Label className="text-xs" htmlFor="dsp-bank">Compte de trésorerie qui reçoit le prix</Label>
+            <select id="dsp-bank" className="w-full h-8 rounded-md border border-input bg-background px-2 text-xs" value={f.bankAccount} onChange={(e) => setF({ ...f, bankAccount: e.target.value })}>
+              <option value="">— choisir —</option>{accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select>
+            {accounts.length === 0 && <p className="text-[11px] text-muted-foreground">Aucun compte de trésorerie actif : créez-le dans Trésorerie → Données de base, ou laissez le prix à encaisser.</p>}</div>}
         </>}
         <div className="col-span-1 sm:col-span-2 space-y-1"><Label className="text-xs" htmlFor="dsp-notes">Observations</Label><Input id="dsp-notes" className="h-8 text-xs" value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} /></div>
       </div>
-      <p className="text-[11px] text-muted-foreground">Comptabilise la dotation du mois jusqu'à la date, la sortie (amortissements, valeur nette en 81, coût) et le prix en 82. Les mois précédents doivent être amortis.</p>
-      <Button size="sm" className="h-8 text-xs" disabled={dispose.isPending || !f.date || (f.type === "sale" && !(price > 0))}
-        onClick={() => dispose.mutate({ asset: asset.id, date: f.date, type: f.type, price, proceeds: f.proceeds, notes: f.notes }, { onSuccess: onDone })}>
+      <p className="text-[11px] text-muted-foreground">Comptabilise la dotation du mois jusqu'à la date, la sortie (amortissements, valeur nette en 81, coût) et le prix en 82 par la créance sur cession. Un prix encaissé crée en plus le mouvement de trésorerie sur le compte choisi. Les mois précédents doivent être amortis.</p>
+      <Button size="sm" className="h-8 text-xs" disabled={dispose.isPending || !f.date || (f.type === "sale" && !(price > 0)) || (cashed && !f.bankAccount)}
+        onClick={() => dispose.mutate({ asset: asset.id, date: f.date, type: f.type, price, proceeds: f.proceeds, notes: f.notes, bankAccount: f.bankAccount }, { onSuccess: onDone })}>
         {f.type === "sale" ? "Comptabiliser la cession" : "Comptabiliser la mise au rebut"}</Button>
     </section>
   );
@@ -143,6 +151,15 @@ function AssetSettingsBody() {
               <Input id={`as-${k}`} type="number" step="0.25" min="1" className="h-8 text-xs" value={v[k]} disabled={!canEdit} onChange={(e) => setF({ ...v, [k]: Number(e.target.value) })} /></div>))}
         </div>
         <p className="text-muted-foreground">Ces règles servent aux prochaines dotations et aux prévisions. Les dotations déjà enregistrées sont conservées. La durée, la méthode, la mise en service et la valeur résiduelle se définissent sur la fiche à sa création ; la catégorie fournit les valeurs par défaut.</p>
+        <div className="space-y-1 border-t border-border pt-3"><Label className="text-xs" htmlFor="as-close-control">Clôture d'un mois sans dotation</Label>
+          <select id="as-close-control" className="w-full sm:w-80 h-8 rounded-md border border-input bg-background px-2 text-xs" disabled={!canEdit}
+            value={v.depreciation_close_control} onChange={(e) => setF({ ...v, depreciation_close_control: e.target.value as AssetSettings["depreciation_close_control"] })}>
+            <option value="off">Aucun contrôle</option><option value="info">Information dans le cockpit de clôture</option>
+            <option value="warning">Avertissement dans le cockpit de clôture</option><option value="block">Bloquer la clôture de la période Immobilisations</option></select>
+          <p className="text-muted-foreground">Une immobilisation en service, amortissable et non soldée doit avoir sa dotation du mois avant la clôture.</p></div>
+        <label className="flex items-center gap-2"><Switch aria-label="Comptes d'immobilisations réservés au module" checked={v.reserve_gl_accounts} disabled={!canEdit} onCheckedChange={(x) => setF({ ...v, reserve_gl_accounts: x })} />
+          Réserver les comptes d'immobilisations et d'amortissements des catégories au module (écriture manuelle refusée)</label>
+        <p className="text-muted-foreground">Activé, le grand livre et le registre ne peuvent plus diverger par une écriture manuelle. Les reprises de soldes et les écritures des modules restent admises.</p>
         {canEdit && <Button size="sm" className="h-8 text-xs" disabled={!f || save.isPending} onClick={() => save.mutate(v, { onSuccess: () => setF(null) })}>Enregistrer</Button>}
       </CardContent>
     </Card>

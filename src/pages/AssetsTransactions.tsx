@@ -21,7 +21,6 @@ import { Download, BookOpen, Lock, Play } from "lucide-react";
 import { useTableFeatures } from "@/hooks/use-table-features";
 import { usePersistentState } from "@/hooks/use-persistent-state";
 import { SortableHead, PaginationBar } from "@/components/DataTableControls";
-import { GLPostingKPIsLive, GLBatchHistoryLive } from "@/hooks/use-gl-batches";
 import { useAssets } from "@/hooks/use-asset-data";
 import { useTenantId } from "@/hooks/use-tenant";
 import { useTenantCurrency } from "@/hooks/use-tenant-currency";
@@ -35,6 +34,7 @@ import { actionTooltip, canDo, maskAmount } from "@/lib/fixed-assets-roles";
 import { statusLabel } from "@/lib/gl-labels";
 import { useAssetDepreciationEntries, useReverseLastDepreciation } from "@/hooks/use-asset-accounting";
 import { useAssetMovements } from "@/hooks/use-asset-locations";
+import { AssetDisposalsTable, AssetEntriesTable, AssetRunsTable, DepreciationRunConfirm, EntryLink } from "@/components/AssetLedgerTabs";
 
 
 const assetTypeLabel: Record<string, string> = { Acquisition: "Acquisition", Depreciation: "Dotation", Disposal: "Cession", Movement: "Mouvement" };
@@ -65,7 +65,10 @@ function AssetsTransactionsContent() {
   const perms = useMyFixedAssetRoles();
   const currency = useTenantCurrency();
   const [searchParams, setSearchParams] = useSearchParams();
-  const tab = searchParams.get("tab") === "posting" ? "posting" : "documents";
+  const asked = searchParams.get("tab") ?? "";
+  const tab = ["runs", "disposals", "posting"].includes(asked) ? asked : "documents";
+  const runTrigger = useRef<HTMLButtonElement | null>(null);
+  const [confirmRun, setConfirmRun] = useState(false);
   const assetQuery = useAssets();
   const entryQuery = useAssetDepreciationEntries();
   const disposalQuery = useAssetDisposals();
@@ -92,23 +95,23 @@ function AssetsTransactionsContent() {
 
   const rows = useMemo(() => {
     const acq = assets.map((a) => ({
-      id: a.id, ref: [a.asset_code, a.source_posting?.piece_number].filter(Boolean).join(" · "), date: a.acquisition_date, type: "Acquisition", details: "",
+      id: a.id, entryId: a.source_posting?.journal_entry_id ?? null, ref: [a.asset_code, a.source_posting?.piece_number].filter(Boolean).join(" · "), date: a.acquisition_date, type: "Acquisition", details: "",
       asset: a.name, amount: Number(a.acquisition_cost),
       status: a.source_ap_invoice_line_id ? (a.source_posting?.status || "unavailable") : "registered",
     }));
     const dep = depEntries.map((d) => ({
-      id: d.id, ref: d.entry?.piece_number ?? d.id.slice(0, 8).toUpperCase(), date: d.period_date, type: "Depreciation", details: "",
+      id: d.id, entryId: d.journal_entry_id ?? null, ref: d.entry?.piece_number ?? d.id.slice(0, 8).toUpperCase(), date: d.period_date, type: "Depreciation", details: "",
       asset: d.asset?.name || "—", amount: Number(d.amount),
       status: d.entry?.status || (d.journal_entry_id ? "unavailable" : "unlinked"),
     }));
     const assetsById = new Map(assets.map(asset => [asset.id, asset.name]));
     const dis = disposals.map((d) => ({
-      id: d.id, ref: d.entry?.piece_number ?? d.id.slice(0, 8).toUpperCase(), date: d.disposal_date, type: "Disposal", details: "",
+      id: d.id, entryId: d.journal_entry_id ?? null, ref: d.entry?.piece_number ?? d.id.slice(0, 8).toUpperCase(), date: d.disposal_date, type: "Disposal", details: "",
       asset: assetsById.get(d.asset_id) ?? d.asset_id, amount: Number(d.sale_price ?? 0),
       status: d.entry?.status || (d.journal_entry_id ? "unavailable" : "unlinked"),
     }));
     const moves = movements.map((m) => ({
-      id: m.id, ref: m.asset_code, date: m.movement_date, type: "Movement",
+      id: m.id, entryId: null as string | null, ref: m.asset_code, date: m.movement_date, type: "Movement",
       asset: m.asset_name, amount: null as number | null, status: "registered",
       details: [
         m.from_location !== m.to_location && `Localisation : ${m.from_location || "—"} → ${m.to_location || "—"}`,
@@ -163,6 +166,8 @@ function AssetsTransactionsContent() {
       <Tabs value={tab} onValueChange={(v) => setSearchParams((sp) => { sp.set("tab", v); return sp; }, { replace: true })}>
         <TabsList className="h-auto flex-wrap justify-start mb-4">
           <TabsTrigger value="documents">Mouvements d'immobilisations</TabsTrigger>
+          <TabsTrigger value="runs">Calculs d'amortissements</TabsTrigger>
+          <TabsTrigger value="disposals">Cessions</TabsTrigger>
           <TabsTrigger value="posting">Comptabilisation</TabsTrigger>
         </TabsList>
         <TabsContent value="documents">
@@ -176,9 +181,9 @@ function AssetsTransactionsContent() {
             </Button>
           )}
           <Button
-            size="sm" className="gap-1.5"
+            ref={runTrigger} size="sm" className="gap-1.5"
             disabled={!canDo(perms, "run_depreciation") || runDep.isPending || !period}
-            onClick={() => runDep.mutate(`${period}-01`)}
+            onClick={() => setConfirmRun(true)}
             title={depTooltip}
           >
             {canDo(perms, "run_depreciation") ? <Play className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
@@ -247,7 +252,7 @@ function AssetsTransactionsContent() {
                   </TableCell></TableRow>
                 ) : table.pagedData.map((t) => (
                   <TableRow key={t.id + t.type} className="text-xs">
-                    <TableCell className="font-mono text-primary md:whitespace-nowrap">{t.ref}</TableCell>
+                    <TableCell className="font-mono text-primary md:whitespace-nowrap"><EntryLink entryId={t.entryId}>{t.ref}</EntryLink></TableCell>
                     <TableCell className="font-mono text-muted-foreground md:whitespace-nowrap">{t.date}</TableCell>
                     <TableCell><Badge variant="outline" className="text-[10px]">{assetTypeLabel[t.type] ?? t.type}</Badge></TableCell>
                     <TableCell className="font-medium max-w-[200px] truncate" title={t.asset}>{t.asset}</TableCell>
@@ -266,17 +271,21 @@ function AssetsTransactionsContent() {
       </CardContent></Card>
 
         </TabsContent>
+        <TabsContent value="runs"><AssetRunsTable /></TabsContent>
+        <TabsContent value="disposals"><AssetDisposalsTable /></TabsContent>
         <TabsContent value="posting">
       <div className="space-y-4">
         <div className="flex items-center gap-2">
           <BookOpen className="w-4 h-4 text-primary" />
-          <h2 className="text-sm font-semibold text-foreground">Comptabilisation GL — Immobilisations</h2>
+          <h2 className="text-sm font-semibold text-foreground">Écritures des immobilisations au grand livre</h2>
         </div>
-        <GLPostingKPIsLive module="Assets" />
-        <GLBatchHistoryLive module="Assets" />
+        <p className="text-xs text-muted-foreground">Acquisitions reprises d'une facture fournisseur, calculs d'amortissements, cessions et mises au rebut. Chaque pièce ouvre son écriture dans le grand livre.</p>
+        <AssetEntriesTable />
       </div>
         </TabsContent>
       </Tabs>
+      <DepreciationRunConfirm period={period} open={confirmRun} pending={runDep.isPending} returnFocusRef={runTrigger}
+        onClose={() => setConfirmRun(false)} onConfirm={() => runDep.mutate(`${period}-01`, { onSettled: () => setConfirmRun(false) })} />
       <Dialog open={reverseOpen} onOpenChange={open => { if (!reverseDep.isPending) setReverseOpen(open); }}>
         <DialogContent returnFocusRef={reverseTrigger}>
           <DialogHeader>

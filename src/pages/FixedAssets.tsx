@@ -27,6 +27,7 @@ import {
 import { useAssets, useAssetCategories } from "@/hooks/use-asset-data";
 import { useRunMonthlyDepreciation, useMyFixedAssetRoles, useAssetKpis } from "@/hooks/use-fixed-assets-data";
 import { AssetDepreciationPanel } from "@/components/AssetDepreciationPanel";
+import { DepreciationRunConfirm } from "@/components/AssetLedgerTabs";
 import { AssetLocationEditor } from "@/components/AssetLocationField";
 import { useTenantId } from "@/hooks/use-tenant";
 import { useTenantCurrency } from "@/hooks/use-tenant-currency";
@@ -58,6 +59,10 @@ function HeaderActions({ onExport }: { onExport?: () => void }) {
   const navigate = useNavigate();
   const perms = useMyFixedAssetRoles();
   const runDep = useRunMonthlyDepreciation();
+  const runTrigger = useRef<HTMLButtonElement | null>(null);
+  const [confirmRun, setConfirmRun] = useState(false);
+  const now = new Date();
+  const currentPeriod = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
   const canCreate = canDo(perms, "create_asset");
   const canRun = canDo(perms, "run_depreciation");
   const canExport = canDo(perms, "export") && canDo(perms, "view_sensitive");
@@ -72,21 +77,18 @@ function HeaderActions({ onExport }: { onExport?: () => void }) {
           <Plus className="w-3.5 h-3.5" />Sans facture source
         </Button>
         <Button
-          size="sm" variant="outline" className="gap-1.5"
+          ref={runTrigger} size="sm" variant="outline" className="gap-1.5"
           disabled={!canRun || runDep.isPending}
           aria-label={runTip} title={runTip}
-          onClick={() => {
-            if (!canRun) return;
-            const d = new Date();
-            const period = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`;
-            runDep.mutate(period);
-          }}
+          onClick={() => { if (canRun) setConfirmRun(true); }}
         >
           <RefreshCw className="w-3.5 h-3.5" />{runDep.isPending ? "En cours…" : "Lancer dotation"}
         </Button>
         {onExport && <Button size="sm" variant="outline" className="gap-1.5" disabled={!canExport} aria-label={exportTip} title={exportTip} onClick={onExport}>
           <Download className="w-3.5 h-3.5" />Exporter
         </Button>}
+        <DepreciationRunConfirm period={currentPeriod} open={confirmRun} pending={runDep.isPending} returnFocusRef={runTrigger}
+          onClose={() => setConfirmRun(false)} onConfirm={() => runDep.mutate(`${currentPeriod}-01`, { onSettled: () => setConfirmRun(false) })} />
       </div>} />
   );
 }

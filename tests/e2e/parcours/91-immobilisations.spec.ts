@@ -5,6 +5,8 @@ import { identifiants, RUN, surveiller } from "./outils";
  * Immobilisations (V75, lot F1) : catégorie aux comptes 2x / 28x / 68x, fiche, amortissements du mois
  * comptabilisés, cession au mois suivant (dotation du mois, sortie, prix). Un mois unique par passage
  * (année lointaine) : un mois ne s'amortit qu'une fois, et la société de test n'a pas d'exercice défini.
+ * Grand livre et immobilisations (V454, V455) : aperçu avant le calcul, historique des calculs, cession avec son
+ * résultat et le lien vers l'écriture, annulation motivée de la cession, concordance du registre avec le grand livre.
  */
 test.skip(!identifiants(), "identifiants du compte de test absents");
 
@@ -76,7 +78,17 @@ test("immobilisations : catégorie, fiche, amortissement du mois, cession compta
   await page.goto("/assets/transactions");
   await page.locator('input[type="month"]').fill(periode);
   await page.getByRole("button", { name: "Calculer les amortissements" }).click();
+  // Aperçu avant comptabilisation : la fiche du passage figure parmi les immobilisations à doter.
+  const apercu = page.getByRole("dialog");
+  await expect(apercu.getByTestId("depreciation-preview")).toContainText(code);
+  await apercu.getByRole("button", { name: "Comptabiliser les dotations" }).click();
   await expect(page.locator("[data-sonner-toast]").filter({ hasText: new RegExp(`Amortissements ${periode} comptabilisés`) }).first()).toBeVisible();
+
+  obs.etape("historique des calculs et écriture");
+  await page.getByRole("tab", { name: "Calculs d'amortissements" }).click();
+  const calcul = page.getByTestId("asset-run-row").filter({ hasText: periode });
+  await expect(calcul).toContainText("Comptabilisé");
+  await expect(calcul.getByRole("link", { name: "Voir l'écriture" })).toHaveAttribute("href", /\/journal\/transactions\?entry=/);
 
   obs.etape("cession au mois suivant");
   await page.goto("/assets/master-data");
@@ -84,8 +96,31 @@ test("immobilisations : catégorie, fiche, amortissement du mois, cession compta
   await page.getByTestId("asset-row").filter({ hasText: code }).click();
   await page.getByLabel("Date de sortie").fill(`${suivant}-10`);
   await page.getByLabel("Prix de cession").fill("1000000");
+  // Prix encaissé sur un compte de trésorerie quand la société en a un (mouvement de trésorerie, V455).
+  await page.locator("#dsp-proceeds").selectOption("bank");
+  await page.waitForLoadState("networkidle");
+  const comptes = page.locator("#dsp-bank option");
+  if ((await comptes.count()) > 1) await page.locator("#dsp-bank").selectOption({ index: 1 });
+  else await page.locator("#dsp-proceeds").selectOption("receivable");
   await page.getByRole("button", { name: "Comptabiliser la cession" }).click();
   await expect(page.locator("[data-sonner-toast]").filter({ hasText: "Sortie comptabilisée : moins-value" }).first()).toBeVisible();
+
+  obs.etape("cession : résultat, écriture, annulation");
+  await page.goto("/assets/transactions?tab=disposals");
+  const cession = page.getByTestId("asset-disposal-row").filter({ hasText: code });
+  await expect(cession).toContainText("1 000 000");
+  await expect(cession.getByRole("link")).toHaveAttribute("href", /\/journal\/transactions\?entry=/);
+  await cession.getByRole("button", { name: "Annuler la cession" }).click();
+  const annulation = page.getByRole("dialog");
+  await annulation.getByLabel("Motif (obligatoire)").fill(`Erreur de fiche ${RUN}`);
+  await annulation.getByRole("button", { name: "Annuler la cession" }).click();
+  await expect(page.locator("[data-sonner-toast]").filter({ hasText: "Cession annulée" }).first()).toBeVisible();
+  await expect(page.getByTestId("asset-disposal-row").filter({ hasText: code })).toHaveCount(0);
+
+  obs.etape("concordance du registre avec le grand livre");
+  await page.goto("/assets/control");
+  await expect(page.getByTestId("asset-recon-FA_GROSS")).toContainText("Registre");
+  await expect(page.getByTestId("asset-recon-FA_DEPR")).toContainText("Grand livre");
 
   await obs.joindre(testInfo);
   expect(obs.inattendus(), JSON.stringify(obs.inattendus(), null, 1)).toEqual([]);

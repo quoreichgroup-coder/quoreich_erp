@@ -144,11 +144,13 @@ function AssetsMasterDataContent() {
   const canExport = canDo(perms, "export") && isReady && table.processedData.length > 0;
   const handleExport = (f: ExportFormat = "csv") => {
     if (!canExport) return;
+    // Montants exportés en nombres, au centime ; masqués sans le droit de lecture des montants.
+    const exportAmount = (v: number | string | null | undefined) => !canDo(perms, "view_sensitive") ? "•••••" : v == null || v === "" ? "" : Number(v);
     exportTable(f,
       table.processedData.map((a) => ({
         Code: a.asset_code, Nom: a.name, Catégorie: a.categoryName, Localisation: a.location || "",
         Méthode: a.depreciation_method, Acquisition: a.acquisition_date,
-        Coût: maskAmount(perms, a.acquisitionCost), VNC: maskAmount(perms, a.netBookValue), Cumul: maskAmount(perms, a.accumulatedDepreciation), Statut: a.status,
+        Coût: exportAmount(a.acquisitionCost), VNC: exportAmount(a.netBookValue), Cumul: exportAmount(a.accumulatedDepreciation), Statut: a.status,
       })),
       [
         { key: "Code", header: "Code" }, { key: "Nom", header: "Nom" },

@@ -31,9 +31,9 @@ import tools.jackson.databind.JsonNode;
 @Tag(name = "Immobilisations", description = "Catégories, fiches, amortissements, cessions et paramètres")
 public class AssetsController {
 
-  static final Set<String> ACTIONS = Set.of("create_asset", "import_asset_opening_balances", "run_depreciation", "reverse_last_depreciation", "dispose_asset", "dispose_asset_from_ar_line", "assign_fixed_asset_role", "create_asset_from_ap_line", "cancel_asset_acquisition", "set_asset_location", "record_asset_movement");
+  static final Set<String> ACTIONS = Set.of("create_asset", "import_asset_opening_balances", "run_depreciation", "reverse_last_depreciation", "dispose_asset", "dispose_asset_from_ar_line", "cancel_asset_disposal", "assign_fixed_asset_role", "create_asset_from_ap_line", "cancel_asset_acquisition", "set_asset_location", "record_asset_movement");
   static final Set<String> CATEGORY = Set.of("name", "depreciation_method", "useful_life_years", "gl_asset_account_id", "gl_depreciation_account_id", "gl_expense_account_id");
-  static final Set<String> SETTINGS = Set.of("declining_coef_short", "declining_coef_mid", "declining_coef_long", "first_month_prorata", "updated_at");
+  static final Set<String> SETTINGS = Set.of("declining_coef_short", "declining_coef_mid", "declining_coef_long", "first_month_prorata", "depreciation_close_control", "reserve_gl_accounts", "updated_at");
 
   private final Sql sql;
 
@@ -147,6 +147,25 @@ public class AssetsController {
     return sql.list("SELECT * FROM public.asset_depreciation_entries_read_view d"
         + " WHERE (?::uuid IS NULL OR d.asset_id = ?::uuid) AND (?::date IS NULL OR d.period_date >= ?::date) AND (?::date IS NULL OR d.period_date <= ?::date)"
         + " ORDER BY d.period_date " + (a == null ? "DESC" : "ASC"), a, a, from, from, to, to);
+  }
+
+  @GetMapping("/depreciation-gaps")
+  @Operation(operationId = "listAssetDepreciationGaps", summary = "Immobilisations amortissables sans dotation pour le mois (AAAA-MM), avec le niveau du contrôle de la société")
+  public JsonNode depreciationGaps(@RequestParam String period) {
+    return sql.list("SELECT * FROM public.asset_depreciation_gaps(?)", period);
+  }
+
+  @GetMapping("/register-accounts")
+  @Operation(operationId = "listAssetRegisterAccounts", summary = "Registre à une date, par compte général : valeur brute (2x) et amortissements cumulés (28x)")
+  public JsonNode registerAccounts(@RequestParam(required = false) String asOf) {
+    return sql.list("SELECT * FROM public.asset_register_accounts(COALESCE(?::date, CURRENT_DATE)) ORDER BY kind DESC, code", asOf);
+  }
+
+  @GetMapping("/disposal-cancellations")
+  @Operation(operationId = "listAssetDisposalCancellations", summary = "Cessions annulées, avec leur motif et leurs écritures")
+  public JsonNode disposalCancellations() {
+    return sql.list("SELECT c.*, a.asset_code, a.name AS asset_name FROM public.asset_disposal_cancellations c"
+        + " JOIN public.asset_read_view a ON a.id = c.asset_id ORDER BY c.cancelled_at DESC");
   }
 
   @GetMapping("/settings")

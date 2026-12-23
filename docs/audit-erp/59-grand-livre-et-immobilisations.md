@@ -111,3 +111,31 @@ touche des fichiers Achats (ligne à poser d'abord dans `COORDINATION-ACHATS-GL.
 - Le Scope Freeze du grand livre n'est pas prononcé.
 - Réutilisation : la concordance étend `gl_subledger_reconciliation_ledgers`, l'étape de clôture reprend le mécanisme
   des Ventes (V452), les écrans reprennent `JournalEntryPreview` et le lien `?entry=`.
+
+## 5. Réalisé (23/12/2026)
+
+Le propriétaire a accepté D1 à D6 le 23/12/2026. Branche `feature/gl/immobilisations`, migrations V454 et V455
+(jumelles Supabase `20270109100000` et `20270110100000`). Rien n'est déployé en production.
+
+| Décision / constat | Réalisation |
+|---|---|
+| D1, constats 1, 2, 22 | `asset_register_accounts(date)` reconstruit le registre à une date par compte général. `gl_subledger_reconciliation` gagne les lignes « Immobilisations (valeur brute) » et « Amortissements cumulés », comparées compte par compte ; écart non expliqué = « à expliquer », avec les causes permanentes nommées (fiche saisie sans facture, reprise). Désactivables (`RECON_FA_GROSS`, `RECON_FA_DEPR`). Affichées aussi dans Immobilisations → Contrôle |
+| D4, constat 8 | Réglage « Clôture d'un mois sans dotation » (aucun, information, avertissement, blocage ; avertissement par défaut). Étape « Dotations aux amortissements calculées » du cockpit de clôture ; en mode blocage, la clôture de la période Immobilisations est refusée tant qu'une fiche amortissable n'a pas sa dotation |
+| Constat 7 | La contre-passation du dernier calcul exige la période Immobilisations ouverte |
+| Constat 12 | `journal_entry_document` reconnaît le reclassement d'une acquisition et les écritures d'une cession annulée |
+| D2, constats 3, 4 | Le prix de cession passe toujours par la créance sur cession ; un prix encaissé crée le mouvement de trésorerie sur le compte choisi (créance → banque). `dispose_asset` reçoit le compte de trésorerie en septième paramètre, facultatif |
+| D5, constats 5, 6 | `cancel_asset_disposal(cession, motif)` : droit de céder, motif, écriture contre-passée, encaissement repris, dotation du mois de sortie retirée, fiche remise en service, journal `asset_disposal_cancellations`. Refusée pour une cession issue d'une facture client et quand un calcul existe depuis le mois de la cession |
+| Constat 9 | Les trois comptes d'une catégorie sont figés dès qu'une de ses fiches a une écriture |
+| D6, constat 10 | Réglage « comptes réservés au module » (désactivé par défaut) : activé, une écriture manuelle sur un compte 2x ou 28x d'une catégorie est refusée |
+| Constats 18, 19 | Onglet « Comptabilisation » limité aux écritures du module, une ligne par écriture ; chaque pièce ouvre son écriture (`/journal/transactions?entry=`) |
+| Constats 20, 21 | Onglets « Calculs d'amortissements » (période, fiches, total, état, motif) et « Cessions » (prix, valeur nette, plus ou moins-value, annulation motivée) |
+| Constat 23 | Rapports : mouvements de la période par catégorie (ouverture, entrées, sorties, clôture), lien vers les notes 3A et 3C |
+| Constat 24 | Aperçu des immobilisations à doter avant de comptabiliser, depuis le tableau de bord et les transactions |
+| Constats 25, 26, 30 | Écrans du grand livre, de la trésorerie et de la clôture rafraîchis après une opération ; export des données de base en nombres ; libellé du contrôle `UNBALANCED` corrigé |
+
+Reportés : D3 (section analytique sur la fiche, avec le module), constat 13 (avoir fournisseur sur une facture
+immobilisée, coordination Achats), constats 14, 15 et 16, constat 27 (alertes), constat 28 (traduction des six écrans).
+
+Tests : `GrandLivreImmobilisationsIT` (nouveau), `ImmobilisationsIT`, `AssetsAcquisitionIT`, `SchemaMigrationIT`,
+`CompanySetupIT`, `IsolationSocietesIT` ; `AssetLedgerTabs.test.tsx` (nouveau) ; parcours 91 complété (aperçu,
+historique, cession encaissée, annulation, concordance).

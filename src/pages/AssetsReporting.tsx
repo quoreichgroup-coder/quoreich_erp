@@ -20,6 +20,8 @@ import { AssetReadError } from "@/components/AssetReadError";
 import { AssetAmountsProtected } from "@/components/AssetAmountsProtected";
 import { actionTooltip, canDo, maskAmount } from "@/lib/fixed-assets-roles";
 import { exportToCSV } from "@/lib/csv-export";
+import { Link } from "react-router-dom";
+import { useAssetDisposals } from "@/hooks/use-asset-read";
 import { exportToPDF } from "@/lib/pdf-export";
 import { usePersistentState } from "@/hooks/use-persistent-state";
 
@@ -61,6 +63,25 @@ export default function AssetsReporting() {
     });
     return [...map.entries()].map(([name, value], i) => ({ name, value, color: COLORS[i % COLORS.length] }));
   }, [currentAssets]);
+
+  // Tableau des mouvements de la période par catégorie : ouverture, entrées, sorties, clôture (valeurs brutes du registre).
+  const { data: disposals = [] } = useAssetDisposals();
+  const movements = useMemo(() => {
+    if (!validPeriod) return [];
+    const exitDate = new Map(disposals.map((d) => [d.asset_id, d.disposal_date]));
+    const map = new Map<string, { opening: number; entries: number; exits: number }>();
+    assets.forEach((a) => {
+      const cost = Number(a.acquisition_cost ?? 0);
+      const k = a.category?.name || "Sans catégorie";
+      const cur = map.get(k) || { opening: 0, entries: 0, exits: 0 };
+      const leftOn = exitDate.get(a.id);
+      if (a.acquisition_date < from && !(leftOn && leftOn < from)) cur.opening += cost;
+      if (a.acquisition_date >= from && a.acquisition_date <= to) cur.entries += cost;
+      if (leftOn && leftOn >= from && leftOn <= to && a.acquisition_date <= to) cur.exits += cost;
+      map.set(k, cur);
+    });
+    return [...map.entries()].map(([category, v]) => ({ category, ...v, closing: v.opening + v.entries - v.exits })).sort((a, b) => a.category.localeCompare(b.category));
+  }, [assets, disposals, from, to, validPeriod]);
 
   const locationBreakdown = useMemo(() => {
     const map = new Map<string, { cost: number; nbv: number; count: number }>();
@@ -201,6 +222,25 @@ export default function AssetsReporting() {
                 </div>
               </>
             )}
+          </CardContent>
+        </Card>
+
+        <Card className="border-border col-span-1 lg:col-span-2" data-testid="asset-movements-by-category">
+          <CardHeader className="p-4 pb-2"><CardTitle className="text-sm">Mouvements de la période par catégorie (valeurs brutes)</CardTitle></CardHeader>
+          <CardContent className="p-4 pt-0 space-y-2">
+            {movements.length === 0 ? <div className="text-xs text-muted-foreground py-8 text-center">Aucune immobilisation sur la période.</div> : (
+              <Table aria-label="Mouvements par catégorie">
+                <TableHeader><TableRow className="bg-muted/30">
+                  <TableHead className="text-[11px] font-semibold">Catégorie</TableHead><TableHead className="text-[11px] font-semibold text-right">Ouverture</TableHead>
+                  <TableHead className="text-[11px] font-semibold text-right">Entrées</TableHead><TableHead className="text-[11px] font-semibold text-right">Sorties</TableHead>
+                  <TableHead className="text-[11px] font-semibold text-right">Clôture</TableHead></TableRow></TableHeader>
+                <TableBody>{movements.map((m) => (
+                  <TableRow key={m.category} className="text-xs"><TableCell className="font-medium">{m.category}</TableCell>
+                    <TableCell className="text-right font-mono">{maskAmount(perms, m.opening)}</TableCell><TableCell className="text-right font-mono">{maskAmount(perms, m.entries)}</TableCell>
+                    <TableCell className="text-right font-mono">{maskAmount(perms, m.exits)}</TableCell><TableCell className="text-right font-mono font-medium">{maskAmount(perms, m.closing)}</TableCell></TableRow>))}
+                </TableBody>
+              </Table>)}
+            <p className="text-xs text-muted-foreground">Tableau tiré du registre. Les notes annexes 3A (immobilisations) et 3C (amortissements), calculées sur le grand livre, sont dans <Link className="text-primary underline underline-offset-2" to="/journal/reporting?tab=annex">Grand livre → Rapports → Notes annexes</Link>.</p>
           </CardContent>
         </Card>
 
