@@ -304,7 +304,7 @@ for (const width of LARGEURS) test(`fiche équipement à ${width}px : pleine pag
   await page.goBack();
   await page.reload();
   await expect(titre).toBeVisible();
-  await page.getByRole("link", { name: "OT-2026-0003" }).click();
+  await page.getByRole("table", { name: "Ordres de travail" }).getByRole("link", { name: "OT-2026-0003" }).click();
   await expect(page.getByRole("heading", { name: /^OT-2026-0003/ })).toBeVisible();
 });
 

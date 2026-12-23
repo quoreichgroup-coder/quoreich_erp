@@ -13,6 +13,7 @@ import { FormDialog } from "@/components/maintenance/MaintenanceForms";
 import { useMaintenanceCalendars, useMaintenanceRead, useMaintenanceRun } from "@/hooks/use-maintenance";
 import { BomDialog } from "@/components/maintenance/MaintenanceServicesBom";
 import { MaintenanceWarranties } from "@/components/maintenance/MaintenanceWarranties";
+import { MaintenanceClaims } from "@/components/maintenance/MaintenanceClaims";
 import { Attachments } from "@/components/Attachments";
 import {
   NOTIFICATION_STATUS_LABEL, ORDER_STATUS_LABEL, TECHNICAL_STATUS_LABEL, eventLabel, hoursPerDay, lifecycleActions, toLocalInput,
@@ -110,6 +111,7 @@ export function EquipmentSheet({ tenantId, setup, id, onClose }: {
               rows={(d!.bom ?? []).map((b) => ({ key: b.item_id, cells: [`${b.item_code} — ${b.item_name}`, `${formatQuantity(b.quantity)}${b.unit ? ` ${b.unit}` : ""}`, b.note || "—"] }))} />
           </Section>
           <MaintenanceWarranties tenantId={tenantId} setup={setup} equipmentId={id} />
+          <MaintenanceClaims tenantId={tenantId} setup={setup} equipmentId={id} />
           <Section id="eam-sheet-installations" title={tr("maintenance:equipment_sheet.installations")}>
             <LinesTable label={tr("maintenance:equipment_sheet.installations")} empty={tr("maintenance:equipment_sheet.aucune_installation")}
               columns={[{ label: tr("maintenance:equipment_sheet.ou"), primary: true }, { label: tr("maintenance:equipment_sheet.installe") }, { label: tr("maintenance:equipment_sheet.demonte") }, { label: tr("maintenance:equipment_sheet.motif"), wide: true }]}

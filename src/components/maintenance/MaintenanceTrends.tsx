@@ -152,6 +152,7 @@ function TrendTable({ rows, canExport, exportable }: { rows: Row[]; canExport: b
     mois: r.label, carnet: r.backlog, crees: r.created, clos: r.closed, appels_echus: r.due,
     respect_preventif_pct: r.compliance ?? "", pannes: r.failures, disponibilite_pct: r.availability ?? "",
     mttr_h: r.mttr ?? "", mtbf_h: r.mtbf ?? "", main_oeuvre: r.labour, pieces: r.parts, prestations: r.services, total: r.total,
+    recupere_garantie: r.recovered,
   }));
   const cols = [
     { key: "mois", header: tr("maintenance:trends.month") }, { key: "carnet", header: tr("maintenance:trends.backlog_open") },
@@ -160,7 +161,7 @@ function TrendTable({ rows, canExport, exportable }: { rows: Row[]; canExport: b
     { key: "pannes", header: tr("maintenance:trends.failures") }, { key: "disponibilite_pct", header: `${tr("maintenance:trends.availability")} (%)` },
     { key: "mttr_h", header: "MTTR (h)" }, { key: "mtbf_h", header: "MTBF (h)" }, { key: "main_oeuvre", header: tr("maintenance:trends.labour") },
     { key: "pieces", header: tr("maintenance:trends.parts") }, { key: "prestations", header: tr("maintenance:trends.services") },
-    { key: "total", header: tr("maintenance:trends.total") },
+    { key: "total", header: tr("maintenance:trends.total") }, { key: "recupere_garantie", header: tr("maintenance:claims.recovered") },
   ] as const;
   const show = (v: unknown, f: (x: number) => string) => (v === "" || v == null ? na : f(Number(v)));
   return <details className="rounded-md border p-3">
@@ -179,6 +180,7 @@ function TrendTable({ rows, canExport, exportable }: { rows: Row[]; canExport: b
             <TableCell className="md:text-right">{show(d.mttr_h, formatHours)}</TableCell><TableCell className="md:text-right">{show(d.mtbf_h, formatHours)}</TableCell>
             <TableCell className="md:text-right">{formatMoney(d.main_oeuvre)}</TableCell><TableCell className="md:text-right">{formatMoney(d.pieces)}</TableCell>
             <TableCell className="md:text-right">{formatMoney(d.prestations)}</TableCell><TableCell className="md:text-right">{formatMoney(d.total)}</TableCell>
+            <TableCell className="md:text-right">{formatMoney(d.recupere_garantie)}</TableCell>
           </TableRow>)}</TableBody>
         </Table>
       </div>

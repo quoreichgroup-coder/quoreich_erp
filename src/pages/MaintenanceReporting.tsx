@@ -15,6 +15,7 @@ import { useTranslation } from "react-i18next";
 const MaintenanceTrends = lazy(() => import("@/components/maintenance/MaintenanceTrends"));
 const TechnicianHoursReport = lazy(() => import("@/components/maintenance/MaintenanceTechnicians").then((m) => ({ default: m.TechnicianHoursReport })));
 
+const UnclaimedReport = lazy(() => import("@/components/maintenance/MaintenanceClaims").then((m) => ({ default: m.UnclaimedReport })));
 const MaintenanceWarranties = lazy(() => import("@/components/maintenance/MaintenanceWarranties").then((m) => ({ default: m.MaintenanceWarranties })));
 
 const TABS = ["costs", "reliability", "trends", "technicians", "warranties", "orders"] as const;
@@ -54,7 +55,8 @@ function Reports({ tenantId, setup, canExport }: { tenantId: string; setup: Main
       <TabsContent value="reliability"><ReliabilityReport tenantId={tenantId} period={period} /></TabsContent>
       <TabsContent value="trends"><Suspense fallback={null}><MaintenanceTrends tenantId={tenantId} canExport={canExport} /></Suspense></TabsContent>
       <TabsContent value="technicians"><Suspense fallback={null}><TechnicianHoursReport tenantId={tenantId} canExport={canExport} /></Suspense></TabsContent>
-      <TabsContent value="warranties"><Suspense fallback={null}><MaintenanceWarranties tenantId={tenantId} setup={setup} mode="report" /></Suspense></TabsContent>
+      <TabsContent value="warranties"><Suspense fallback={null}><div className="space-y-4"><MaintenanceWarranties tenantId={tenantId} setup={setup} mode="report" />
+        <UnclaimedReport tenantId={tenantId} setup={setup} /></div></Suspense></TabsContent>
       <TabsContent value="orders"><Report tenantId={tenantId} canExport={canExport} /></TabsContent>
     </Tabs>
   </div>;

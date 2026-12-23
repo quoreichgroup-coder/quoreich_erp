@@ -34,7 +34,10 @@ export type MaintenanceWriteAction =
   // V443 (après MVP, lot E6) : cycles de rotation et équipes.
   | "save_rotation" | "save_crew"
   // V460 (après MVP, lot E3a) : garantie reçue pour un équipement.
-  | "save_warranty";
+  | "save_warranty"
+  // V461 (après MVP, lot E3b) : réclamation de garantie auprès du fournisseur.
+  | "save_warranty_claim" | "send_warranty_claim" | "decide_warranty_claim" | "settle_warranty_claim" | "cancel_warranty_claim"
+  | "record_claim_return";
 
 /** Valeur d'un champ date-heure local (« 2026-12-10T08:30 ») pour un instant ISO ; vide si absent. */
 export function toLocalInput(iso: string | null | undefined): string {
@@ -47,7 +50,7 @@ export type MaintenanceReadAction = "read_setup" | "read_notifications" | "read_
   | "read_engineering" | "read_preventive" | "read_simulation" | "read_planning" | "read_costs" | "read_reliability" | "read_kpis"
   | "read_equipment_detail" | "read_measurements" | "read_baseline" | "read_trends"
   | "read_technicians" | "read_my_work" | "read_technician_hours" | "read_job_card" | "read_crews" | "read_crew_calendar"
-  | "read_warranties";
+  | "read_warranties" | "read_warranty_claims" | "read_claim_proposal";
 
 export interface MaintenanceLocation { id: string; code: string; name: string; parent_id: string | null; active: boolean; version: number;
   /** V341 : structure de codification (null = poste antérieur, code libre). */
@@ -79,6 +82,8 @@ export interface MaintenanceSetup {
     hr_holidays_off?: boolean; block_unavailable_assignment?: boolean;
     /** V460 : contrôle de garantie (avertir par défaut) et délai d'alerte avant l'échéance (vide = aucune alerte). */
     warranty_check?: "off" | "warn" | "reason"; warranty_alert_days?: number | null;
+    /** V461 : délai de réclamation en jours (vide = aucun délai suivi) et deuxième personne pour la décision du fournisseur. */
+    warranty_claim_days?: number | null; warranty_claim_second_person?: boolean;
   };
   permissions: Record<string, boolean>;
   locations: MaintenanceLocation[]; references: MaintenanceReference[]; equipment: MaintenanceEquipment[];
@@ -542,6 +547,8 @@ export interface MaintenanceCosts {
 export interface MaintenanceCostRow extends MaintenanceCosts {
   id: string; number: string; title: string; order_type: string; status: OrderStatus; equipment_code: string; equipment_name: string;
   analytic_code: string | null; financially_closed_at: string | null;
+  /** V461 : accordé par le fournisseur (réclamations acceptées ou soldées) et récupéré (soldées). Jamais déduits du coût réel. */
+  warranty_granted?: number; warranty_recovered?: number;
 }
 export interface MaintenanceParetoRow { code: string; label: string; events: number; hours: number; cumulative_pct: number }
 export interface MaintenanceReliability {

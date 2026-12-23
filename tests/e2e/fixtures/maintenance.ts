@@ -10,7 +10,7 @@ const ts = (n: number) => new Date(Date.now() + n * 864e5).toISOString();
 const NAMES = ["Pompe centrifuge P-101 circuit exhaure","Convoyeur à bande principal","Broyeur à boulets n° 2","Compresseur d'air Atlas","Groupe électrogène 800 kVA","Chargeuse sur pneus 950","Ventilateur extraction","Crible vibrant"];
 const equipment: Row[] = Array.from({ length: 60 }, (_, i) => ({ id: `e${i}`, code: `EQ-${String(i + 1).padStart(4, "0")}`, name: NAMES[i % 8], model: "M" + i, asset_code: null, location: null, condition: "serviceable", functional_location_id: `l${i % 9}`, parent_equipment_id: i > 50 ? "e0" : null, criticality: ["low", "medium", "high"][i % 3], technical_status: i % 11 === 0 ? "out_of_service" : "in_service", object_version: 1 }));
 const locations = ["SITE","SITE-BRO","SITE-BRO-L1","SITE-BRO-L1-P1","SITE-CON","SITE-CON-L1","SITE-ENE","SITE-ENE-GE","SITE-MIN"].map((c, i, a) => ({ id: `l${i}`, code: c, name: ["Site minier","Broyage","Ligne 1","Poste 1","Concassage","Ligne 1","Énergie","Groupes","Mine"][i], parent_id: c.includes("-") ? `l${a.indexOf(c.slice(0, c.lastIndexOf("-")))}` : null, active: true, version: 1, structure_id: null }));
-const perms = Object.fromEntries(["notify","plan","preventive","release","execute","close","master_data","engineering","reports","financial_close","settings","approve_baseline","view"].map((p) => [`maintenance.${p}`, true]));
+const perms = Object.fromEntries(["notify","plan","preventive","release","execute","close","master_data","engineering","reports","financial_close","settings","approve_baseline","view","warranty_claim","export"].map((p) => [`maintenance.${p}`, true]));
 const setup = { tenant_id: "t-1", today: day(0), settings: { release_second_person: false, version: 1, checks_required_for_final: true, default_call_horizon_days: 30, preventive_tolerance_days: 3, post_labour_cost: false, labour_posting_timing: "confirmation", availability_basis: "continuous", availability_hours_per_day: 24, baseline_approval: true, baseline_second_person: true, auto_scheduling: false, request_retention_days: 365, over_issue_tolerance_pct: 0, assignee_only_confirms: false, hr_holidays_off: true, block_unavailable_assignment: false }, permissions: perms, locations, references: [{ id: "r1", kind: "postponement_reason", code: "PCE", label: "Attente pièce", active: true, version: 1 }, { id: "r2", kind: "symptom", code: "VIB", label: "Vibration", active: true, version: 1 }], equipment, items: [{ id: "i1", code: "ROUL-6310", name: "Roulement 6310", unit: "U" }], warehouses: [{ id: "w1", name: "Magasin central" }] };
 const ST = ["draft","released","in_progress","technically_closed","released","in_progress"], PR = ["low","medium","high","urgent"];
 const TI = ["Remplacement roulement côté accouplement","Vidange et filtres 500 h","Contrôle alignement laser","Fuite presse-étoupe","Révision générale annuelle"];
@@ -35,6 +35,22 @@ const planComplet: Row = { id: "p0", code: "PL-0", name: "Vidange 500 h", kind: 
  calls: [["called", "draft"], ["called", "released"], ["completed", "technically_closed"], ["skipped", "cancelled"], ["completed", "technically_closed"]].map(([status, order_status], i) => ({
   id: `k${i}`, due_date: day(10 - 30 * i), due_counter: null, status, order_status, order_number: `OTM-2026-010${i}`, work_order_id: `o${i}`, cycle_ids: ["cy1"], completed_counter: null,
   completed_on: status === "completed" ? day(8 - 30 * i) : null, skip_reason: status === "skipped" ? "Usine à l'arrêt" : null })) };
+const claimLine = (id: string, kind: string, description: string, claimed: number, over: Row = {}): Row => ({ id, position: 1, kind, item_id: kind === "parts" ? "i1" : null,
+ item_code: null, description, quantity: kind === "parts" ? 2 : 6, source_amount: claimed, claimed_amount: claimed, granted_amount: null, return_required: false, return_due: null,
+ returned_on: null, return_ref: null, ...over });
+const claimRow = (n: number, order: number, status: string, over: Row = {}): Row => ({ id: `c${n}`, version: n, number: `RG-2026-000${n}`, status, work_order_id: `o${order}`,
+ order_number: orders[order].number, order_title: orders[order].title, order_status: "released", equipment_id: `e${order}`, equipment_code: equipment[order].code,
+ equipment_name: equipment[order].name, warranty_id: `w${order}`, warranty_kind: "supplier", warranty_ends_on: day(200), warranty_contract_ref: "CT-2026-014",
+ guarantor_name: "Atlas Garant", coverage: "both", failure_date: day(-20), claim_deadline: day(10), supplier_ref: null, note: null, created_by: "u-autre", created_by_name: "Issa Ouédraogo",
+ created_at: ts(-19), sent_on: null, sent_by: null, decided_on: null, decision_reason: null, settlement_mode: null, settlement_ref: null, settled_on: null, cancel_reason: null,
+ claimed_total: 350000, granted_total: null, returns_pending: 0,
+ lines: [claimLine(`l${n}a`, "parts", "FLT-220 Filtre hydraulique", 200000), claimLine(`l${n}b`, "labour", "Main-d'œuvre", 150000)], ...over });
+const claimRows: Row[] = [claimRow(1, 1, "draft"), claimRow(2, 2, "sent", { sent_on: day(-15), sent_by: "u-autre", supplier_ref: "SAV-4471" }),
+ claimRow(3, 4, "partial", { sent_on: day(-15), decided_on: day(-5), decision_reason: "Main-d'œuvre plafonnée", granted_total: 260000, returns_pending: 1,
+  lines: [claimLine("l3a", "parts", "FLT-220 Filtre hydraulique", 200000, { granted_amount: 200000, return_required: true, return_due: day(5) }),
+   claimLine("l3b", "labour", "Main-d'œuvre", 150000, { granted_amount: 60000 })] }),
+ claimRow(4, 3, "settled", { sent_on: day(-40), decided_on: day(-30), settled_on: day(-12), settlement_mode: "credit_note", settlement_ref: "AV-F-0092", granted_total: 350000,
+  lines: [claimLine("l4a", "parts", "FLT-220 Filtre hydraulique", 200000, { granted_amount: 200000 }), claimLine("l4b", "labour", "Main-d'œuvre", 150000, { granted_amount: 150000 })] })];
 const REPONSES: Record<string, (d: Row) => Row> = { read_setup: () => setup, read_notifications: () => ({ notifications, total: 22, limit: 500 }), read_orders: () => ({ orders, total: 48, limit: 500 }), read_order: (d) => ({ order: fullOrder(d.id) }), read_planning: planning,
  read_engineering: () => ({ work_centers: [{ id: "MEC", code: "MEC", name: "Mécanique", hours_per_day: 8, headcount: 2, hourly_rate: 5000, active: true, version: 1, calendar_id: "cal1" }], task_lists: [{ id: "g1", code: "G-VID", revision: 1, name: "Vidange moteur", kind: "generic", status: "released", equipment_id: null, class_id: null, class_code: null, planned_hours: 2, version: 1, operations: [], materials: [{ item_id: "i1", quantity: 1 }] }], classes: [], characteristics: [] }),
  read_preventive: () => ({ plans: [planComplet, ...[1,2].map((i) => ({ id: `p${i}`, code: `PL-${i}`, name: "Vidange 500 h", kind: "time", status: "active", scheduling: "fixed", equipment_code: "EQ-0001", equipment_name: NAMES[0], point_code: null, point_unit: null, current_counter: null, version: 1, cycles: [{ id: "c", label: "Mensuel", interval_value: 1, unit: "month" }], calls: [{ id: "k", due_date: day(6), due_counter: null, status: "planned", order_number: null }] }))], points: [], alerts: [], strategies: [] }), read_simulation: (d) => ({ dues: [{ plan_id: "p1", plan_code: "PL-1", plan_name: `Vidange sur ${d.days} jours`, cycle: "Mensuel", due_date: day(20), estimated: false }], truncated: false }),
@@ -82,6 +98,23 @@ const REPONSES: Record<string, (d: Row) => Row> = { read_setup: () => setup, rea
   return { today: day(0), check: "warn", alert_days: 30, asset_warranty_expiry: d.equipment_id === "e5" ? day(90) : null, warranties: rows,
    ...(d.options ? { equipment: equipment.map((e) => ({ id: e.id, code: e.code, name: e.name })), suppliers: [{ id: "s1", name: "Atlas Garant" }],
     counters: [{ id: "p1", equipment_id: "e1", code: "H-102", label: "Heures moteur", unit: "h" }, { id: "p40", equipment_id: "e40", code: "H-140", label: "Heures de marche", unit: "h" }] } : {}) }; },
+ // Lot E3b : réclamations de garantie. Brouillon sur o1, envoyée sur o2, acceptée en partie (pièce à retourner) sur o4, soldée sur o3.
+ read_warranty_claims: (d) => { const claims = claimRows.filter((c) => (!d.order_id || c.work_order_id === d.order_id) && (!d.equipment_id || c.equipment_id === d.equipment_id));
+  return { today: day(0), claim_days: 30, second_person: false, can_claim: true, claims,
+   unclaimed: d.order_id || d.equipment_id ? [] : [{ order_id: "o7", order_number: orders[7].number, order_title: orders[7].title, order_status: "released", equipment_id: "e7",
+    equipment_code: equipment[7].code, equipment_name: equipment[7].name, failure_date: day(-8), warranty_id: "w7", warranty_kind: "manufacturer", guarantor_name: "Constructeur Sahel",
+    coverage: "parts", warranty_ends_on: day(200), claim_deadline: day(22), days_left: 22 }] }; },
+ read_claim_proposal: (d) => { const o = orders.find((x) => x.id === d.order_id) ?? orders[7]; return { order_id: o.id, order_number: o.number, order_title: o.title, order_status: "released",
+  failure_date: day(-8), claim_deadline: day(22), today: day(0), claimable: true, warranties: [{ id: "w7", kind: "manufacturer", guarantor_name: "Constructeur Sahel", coverage: "parts",
+   starts_on: day(-300), ends_on: day(200), contract_ref: null, claim_id: null,
+   lines: [{ kind: "parts", item_id: "i1", description: "ROUL-6204 Roulement", quantity: 2, source_amount: 90000, claimed_amount: 90000 }] }] }; },
+ save_warranty_claim: (d) => ({ claim: d.id ? { ...claimRows[0], version: 2 } : { ...claimRows[0], id: "c-new", number: "RG-2026-0009", work_order_id: d.order_id } }),
+ send_warranty_claim: (d) => ({ claim: { ...claimRows[0], status: "sent", sent_on: d.sent_on, supplier_ref: d.supplier_ref, version: 2 } }),
+ decide_warranty_claim: () => ({ claim: { ...claimRows[1], status: "partial", decided_on: day(0), granted_total: 260000, version: 3 } }),
+ settle_warranty_claim: (d) => ({ claim: { ...claimRows[2], status: "settled", settlement_mode: d.mode, settlement_ref: d.reference, settled_on: d.settled_on, version: 5 } }),
+ cancel_warranty_claim: (d) => ({ claim: { ...claimRows[0], status: "cancelled", cancel_reason: d.reason, version: 2 } }),
+ record_claim_return: (d) => ({ claim: { ...claimRows[2], returns_pending: 0, version: 5,
+  lines: (claimRows[2].lines as Row[]).map((l) => (l.id === d.line_id ? { ...l, returned_on: d.returned_on, return_ref: d.return_ref } : l)) } }),
  save_warranty: (d) => ({ warranty: { id: "w-new", version: 1, ...d, state: "active" } }),
  read_crews: () => ({ rotations: [{ id: "rot1", code: "R1414", name: "Quatorze-quatorze", day_hours: [...Array(14).fill(12), ...Array(14).fill(0)], active: true, version: 1 }],
   crews: [{ id: "crA", code: "EQ-A", name: "Équipe A", work_center_id: "MEC", work_center_code: "MEC", work_center_name: "Mécanique", rotation_id: "rot1", cycle_start: day(-3), active: true, version: 1,

@@ -12,7 +12,9 @@ export interface MaintenanceTrendPoint {
   preventive_compliance_pct: number | null; preventive_due: number; preventive_on_time: number; preventive_skipped: number;
   preventive_hours: number; corrective_hours: number; failures: number;
   mttr_hours: number | null; mtbf_hours: number | null; availability_pct: number | null; availability_equipment_count: number;
-  costs: { labour: number; parts: number; services: number; total: number; labour_hours_without_rate: number };
+  costs: { labour: number; parts: number; services: number; total: number; labour_hours_without_rate: number;
+    /** V461 : montants accordés des réclamations de garantie soldées dans le mois ; montrés à part, jamais déduits du total. */
+    warranty_recovered?: number };
 }
 export interface MaintenanceTrends { months: TrendMonths; today: string; points: MaintenanceTrendPoint[] }
 
@@ -26,7 +28,7 @@ export function trendSeries(points: MaintenanceTrendPoint[]) {
     compliance: num(p.preventive_compliance_pct), due: Number(p.preventive_due),
     availability: num(p.availability_pct), mttr: num(p.mttr_hours), mtbf: num(p.mtbf_hours), failures: Number(p.failures),
     labour: Number(p.costs.labour), parts: Number(p.costs.parts), services: Number(p.costs.services), total: Number(p.costs.total),
-    unratedHours: Number(p.costs.labour_hours_without_rate),
+    unratedHours: Number(p.costs.labour_hours_without_rate), recovered: Number(p.costs.warranty_recovered ?? 0),
   }));
 }
 export type TrendRow = ReturnType<typeof trendSeries>[number];
