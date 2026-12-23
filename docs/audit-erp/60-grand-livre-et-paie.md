@@ -165,6 +165,27 @@ avant la fin du mois du cycle est refusée (elle précéderait l'écriture). Le 
 contrepassait le 29 mars un cycle de mars ; il contrepasse maintenant le 31. D5 reste à confirmer avec le
 comptable : le réglage « jour de paie » rétablit l'ancien comportement.
 
+Revue de sécurité et de cohérence des deux tranches (23 décembre 2026), corrigée dans V456 et V457 avant
+tout déploiement :
+
+- **Totaux de paie réservés.** La concordance et le montant « net non encore réglé » ne sont rendus qu'avec
+  le droit `hr.view_payroll` ou `accounting.controls`. Sans ce droit, un membre ne lit aucune ligne de
+  concordance de paie, et le constat de clôture reste lisible sans montant (dans une société à un salarié,
+  un total est un salaire). Preuve : `GrandLivrePaieIT.concordanceEtCloture`, compte « Lecteur ».
+- **Passage différé au grand livre (V162).** Le net à payer compte à part les écritures en attente de
+  passage (état « pending », comme les immobilisations) et ne recompte pas l'écriture de regroupement.
+- **Cycles comptabilisés sans écriture liée** (antérieurs à V151) : signalés dans le détail de la
+  concordance ; leurs sociétés gardent le « jour de paie » comme date d'écriture.
+- **Garde du compte d'une dette de paie** : il ne s'applique qu'aux utilisateurs. Le remplacement de compte
+  et la migration du plan comptable passent (ils redirigent le rôle avant de marquer l'ancien compte
+  remplacé). Preuve : `dateEcritureEtComptesProteges`, `MigrationPlanComptableIT`, `PlanComptableSyscohadaIT`.
+- **« Aucun cycle de paie »** ne vaut que si la société tenait déjà sa paie ici à cette période : un mois
+  antérieur à la première paie saisie ne bloque pas une clôture.
+- **Écran** : la carte « Paie et grand livre » reste verrouillée tant que la lecture n'a pas réussi ; la date
+  proposée pour contrepasser un cycle ne précède plus son écriture.
+- **API** : `HrApiIT` couvre la préparation et le lot de variables (un corps sans ligne est un refus), les
+  paramètres (un gestionnaire de dossier ne les change pas), la concordance et l'annulation d'un paiement.
+
 Limite de D2 : un salaire dont le virement a été rapproché puis renvoyé par la banque ne s'annule pas ici
 (décision D2). La rentrée d'argent se comptabilise dans Trésorerie ; le salarié reste « payé » dans la paie.
 À trancher si le cas se présente.

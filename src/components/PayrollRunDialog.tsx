@@ -118,7 +118,11 @@ export function PayrollRunDialog({
   const canReverse = (access?.permissions ?? []).includes("hr.reverse_payroll");
   const today = new Date().toISOString().slice(0, 10);
   const [reverseReason, setReverseReason] = useState("");
-  const [reverseDate, setReverseDate] = useState(today);
+  // V457 : l'écriture d'un cycle peut être datée du dernier jour de sa période. Une contre-passation ne la
+  // précède pas : la date proposée est la plus tardive d'aujourd'hui et de la fin de la période du cycle.
+  const periodEnd = /^\d{4}-(0[1-9]|1[0-2])$/.test(run?.period ?? "")
+    ? new Date(Date.UTC(Number(run!.period.slice(0, 4)), Number(run!.period.slice(5, 7)), 0)).toISOString().slice(0, 10) : today;
+  const [reverseDate, setReverseDate] = useState(periodEnd > today ? periodEnd : today);
   const [regularizationReason, setRegularizationReason] = useState("");
   const [regularizationPayDate, setRegularizationPayDate] = useState(today);
 

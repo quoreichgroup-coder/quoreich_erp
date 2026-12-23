@@ -132,7 +132,7 @@ class GrandLivrePaieIT {
 
     assertThat(asUser("SELECT issues::text FROM payroll_close_issues('1999-01') WHERE code = 'NO_RUN'"))
         .as("un mois antérieur à toute paie saisie ici ne manque de rien").isEqualTo("0");
-    cycle("2043-01");
+    cycle("2042-11");
     assertThat(asUser("SELECT status || '|' || issues || '|' || blocking FROM gl_close_checklist('2043-08') WHERE code = 'PAYROLL'"))
         .as("la société tient sa paie ici, salarié actif, aucun cycle ce mois : avertissement par défaut, non bloquant").isEqualTo("warning|1|false");
     String run = cycle("2043-08");

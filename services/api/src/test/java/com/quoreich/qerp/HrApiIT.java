@@ -509,32 +509,40 @@ class HrApiIT {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.close_control").value("warning"))
         .andExpect(jsonPath("$.payment_cancel_second_person").value(true));
+    // Un gestionnaire de dossier lit les paramètres, il ne les change pas.
     mockMvc.perform(put("/api/v1/hr/payroll/ledger/settings").with(jwt().jwt(b -> b.subject(PostgresFixture.ALPHA_USER)))
+            .contentType(APPLICATION_JSON).content("{\"close_control\":\"off\"}"))
+        .andExpect(status().isForbidden());
+    mockMvc.perform(put("/api/v1/hr/payroll/ledger/settings").with(jwt().jwt(b -> b.subject(ALPHA_HR_ADMIN)))
             .contentType(APPLICATION_JSON).content("{\"close_control\":\"info\",\"reserve_gl_accounts\":true}"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.close_control").value("info"))
         .andExpect(jsonPath("$.reserve_gl_accounts").value(true));
     // Une valeur absente garde le réglage en place.
-    mockMvc.perform(put("/api/v1/hr/payroll/ledger/settings").with(jwt().jwt(b -> b.subject(PostgresFixture.ALPHA_USER)))
+    mockMvc.perform(put("/api/v1/hr/payroll/ledger/settings").with(jwt().jwt(b -> b.subject(ALPHA_HR_ADMIN)))
             .contentType(APPLICATION_JSON).content("{\"payment_cancel_second_person\":false}"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.close_control").value("info"))
         .andExpect(jsonPath("$.reserve_gl_accounts").value(true))
         .andExpect(jsonPath("$.payment_cancel_second_person").value(false));
     PostgresFixture.execute(PostgresFixture.urlOf(DATABASE), "DELETE FROM payroll_ledger_settings WHERE tenant_id = '" + PostgresFixture.ALPHA_TENANT + "'");
-    mockMvc.perform(get("/api/v1/hr/payroll/ledger/reconciliation?asOf=2030-12-31").with(jwt().jwt(b -> b.subject(PostgresFixture.ALPHA_USER))))
+    mockMvc.perform(get("/api/v1/hr/payroll/ledger/reconciliation?asOf=2030-12-31").with(jwt().jwt(b -> b.subject(ALPHA_HR_ADMIN))))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$[?(@.area == 'PAY_NET')]").isNotEmpty());
-    mockMvc.perform(get("/api/v1/hr/payroll/ledger/close-issues?period=2030-12").with(jwt().jwt(b -> b.subject(PostgresFixture.ALPHA_USER))))
+    mockMvc.perform(get("/api/v1/hr/payroll/ledger/close-issues?period=2030-12").with(jwt().jwt(b -> b.subject(ALPHA_HR_ADMIN))))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$[?(@.code == 'UNPOSTED_RUN')]").isNotEmpty());
-    mockMvc.perform(get("/api/v1/hr/payroll/ledger/close-issues?period=decembre").with(jwt().jwt(b -> b.subject(PostgresFixture.ALPHA_USER))))
+    mockMvc.perform(get("/api/v1/hr/payroll/ledger/close-issues?period=decembre").with(jwt().jwt(b -> b.subject(ALPHA_HR_ADMIN))))
         .andExpect(status().isUnprocessableEntity());
-    // Annulation d'un paiement : motif obligatoire, puis paiement inconnu de la société.
-    mockMvc.perform(post("/api/v1/hr/payments/lines/" + java.util.UUID.randomUUID() + "/cancel").with(jwt().jwt(b -> b.subject(PostgresFixture.ALPHA_USER)))
+    // Annulation d'un paiement : droit d'approuver les paiements, motif obligatoire, paiement de la société.
+    String inconnu = "/api/v1/hr/payments/lines/" + java.util.UUID.randomUUID() + "/cancel";
+    mockMvc.perform(post(inconnu).with(jwt().jwt(b -> b.subject(PostgresFixture.ALPHA_USER)))
+            .contentType(APPLICATION_JSON).content("{\"reason\":\"Virement renvoyé par la banque\"}"))
+        .andExpect(status().isForbidden());
+    mockMvc.perform(post(inconnu).with(jwt().jwt(b -> b.subject(ALPHA_APPROVER)))
             .contentType(APPLICATION_JSON).content("{\"reason\":\"\"}"))
         .andExpect(status().isUnprocessableEntity());
-    mockMvc.perform(post("/api/v1/hr/payments/lines/" + java.util.UUID.randomUUID() + "/cancel").with(jwt().jwt(b -> b.subject(PostgresFixture.ALPHA_USER)))
+    mockMvc.perform(post(inconnu).with(jwt().jwt(b -> b.subject(ALPHA_APPROVER)))
             .contentType(APPLICATION_JSON).content("{\"reason\":\"Virement renvoyé par la banque\"}"))
         .andExpect(status().isForbidden());
   }
