@@ -74,7 +74,9 @@ test("maintenance préventive : compteur, plan, alerte, planification, indicateu
   await expect(page.locator("tr").filter({ hasText: poste })).toContainText("5");
 
   obs.etape("compteur, plan préventif et ordre déclenché par un relevé");
-  await page.goto("/maintenance/transactions?tab=preventive");
+  // R5 : une rubrique du préventif par sous-onglet.
+  const rubrique = (nom: string | RegExp) => page.getByRole("tab", { name: nom }).click();
+  await page.goto("/maintenance/transactions?tab=preventive&section=points");
   await page.getByRole("button", { name: "Nouveau point" }).click();
   d = page.getByRole("dialog");
   await choisir(d.getByLabel("Équipement"), equipement);
@@ -87,6 +89,7 @@ test("maintenance préventive : compteur, plan, alerte, planification, indicateu
   await expect(d).toBeHidden();
   await releve(page, compteur, "100");
 
+  await rubrique("Plans et stratégies");
   await page.getByRole("button", { name: "Nouveau plan" }).click();
   d = page.getByRole("dialog");
   await choisir(d.getByLabel("Équipement"), equipement);
@@ -100,8 +103,10 @@ test("maintenance préventive : compteur, plan, alerte, planification, indicateu
   // Ligne du tableau des plans (l’échéancier répète le code du plan).
   const lignePlan = page.locator("tr").filter({ hasText: plan }).filter({ hasText: "Actif" });
   await expect(lignePlan).toContainText("250 unités du compteur");
+  await rubrique("Points de mesure");
   await releve(page, compteur, "260");
   await expect(toast(page, /1 ordre\(s\) préventif\(s\) créé\(s\)/)).toBeVisible();
+  await rubrique("Plans et stratégies");
   await expect(lignePlan).toContainText(/Appelé · OTM-/);
   // Détail du plan (V436) : historique, échéance suivante calculée par le moteur, modification qui garde l'historique.
   await page.getByRole("button", { name: `Ouvrir le plan ${plan}` }).click();
@@ -117,6 +122,7 @@ test("maintenance préventive : compteur, plan, alerte, planification, indicateu
   await expect(detail).toBeHidden();
 
   obs.etape("seuil franchi : alerte convertie en notification");
+  await rubrique("Points de mesure");
   await page.getByRole("button", { name: "Nouveau point" }).click();
   d = page.getByRole("dialog");
   await choisir(d.getByLabel("Équipement"), equipement);
@@ -128,6 +134,9 @@ test("maintenance préventive : compteur, plan, alerte, planification, indicateu
   await expect(d).toBeHidden();
   await releve(page, sonde, "95");
   await expect(toast(page, "Seuil franchi")).toBeVisible();
+  // Le nombre d'alertes à traiter reste lisible sur l'onglet.
+  await expect(page.getByTestId("eam-preventive-alerts-tab")).toContainText(/Alertes \(\d+\)/);
+  await rubrique(/^Alertes/);
   const alerte = page.locator("tr").filter({ hasText: sonde }).filter({ hasText: "Ouverte" });
   await alerte.getByRole("button", { name: "Traiter" }).click();
   d = page.getByRole("dialog");
@@ -197,11 +206,13 @@ test("maintenance préventive : compteur, plan, alerte, planification, indicateu
   await expect(page.getByTestId("eam-planning-conflicts")).toBeVisible();
 
   obs.etape("indicateurs, coûts et fiabilité");
-  await page.goto("/maintenance/reporting");
+  // R5 : un rapport par onglet, la période et les indicateurs au-dessus.
+  await page.goto("/maintenance/reporting?tab=reliability");
   await expect(page.getByTestId("eam-kpis")).toContainText("Carnet d'ordres");
   await expect(page.locator("tr").filter({ hasText: equipement })).toBeVisible();
   await expect(page.getByText("Pareto des défaillances", { exact: true })).toBeVisible();
   await expect(page.locator("tr").filter({ hasText: dommage })).toBeVisible();
+  await page.getByRole("tab", { name: "Tendances" }).click();
   // Lot E1 : tendances calculées par la base (12 mois), carnet dessiné, tableau des données ouvert.
   const tendances = page.getByTestId("eam-trends-full");
   await expect(tendances.getByTestId("eam-trend-backlog").locator(".recharts-surface")).toBeVisible({ timeout: 30_000 });

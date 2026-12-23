@@ -14,6 +14,7 @@ import {
 } from "@/lib/maintenance";
 
 import { tr } from "@/i18n";
+import { usePaged } from "@/components/maintenance/common/lists";
 /**
  * Calendriers industriels (V268) : jours ouvrés de la semaine et exceptions datées (heures du jour, 0 = chômé). Un poste
  * de travail rattaché à un calendrier voit sa capacité journalière calculée par la base à partir de ces règles.
@@ -23,6 +24,7 @@ export function CalendarsTab({ tenantId, setup }: { tenantId: string; setup: Mai
   const { run, busy } = useMaintenanceRun(tenantId);
   const [editing, setEditing] = useState<MaintenanceCalendar | "new" | null>(null);
   const canEdit = setup.permissions["maintenance.engineering"] === true;
+  const pagedCalendars = usePaged(calendars);
   return <Card>
     <CardHeader className="flex flex-row items-center justify-between gap-2">
       <CardTitle>{tr("maintenance:calendars.calendriers")}</CardTitle>
@@ -30,11 +32,12 @@ export function CalendarsTab({ tenantId, setup }: { tenantId: string; setup: Mai
     </CardHeader>
     <CardContent className="overflow-x-auto">
       {error && <p role="alert" className="text-sm text-destructive">{error.message}</p>}
+      {pagedCalendars.search}
       <Table aria-label={tr("maintenance:calendars.calendriers")} mobileColumns={[{ label: tr("maintenance:calendars.code_2"), kind: "primary" }, { label: tr("maintenance:calendars.nom_2") }, { label: tr("maintenance:calendars.jours_ouvres_2") }, { label: tr("maintenance:calendars.exceptions") }, { label: tr("maintenance:calendars.etat") }, { label: tr("maintenance:calendars.actions"), kind: "actions" }]}>
         <TableHeader><TableRow><TableHead>{tr("maintenance:calendars.code_2")}</TableHead><TableHead>{tr("maintenance:calendars.nom_2")}</TableHead><TableHead>{tr("maintenance:calendars.jours_ouvres_2")}</TableHead>
           <TableHead>{tr("maintenance:calendars.exceptions")}</TableHead><TableHead>{tr("maintenance:calendars.etat")}</TableHead><TableHead className="md:text-right">{tr("maintenance:calendars.actions")}</TableHead></TableRow></TableHeader>
         <TableBody>
-          {calendars.map((c) => <TableRow key={c.id}>
+          {pagedCalendars.rows.map((c) => <TableRow key={c.id}>
             <TableCell className="font-mono text-xs">{c.code}</TableCell><TableCell>{c.name}</TableCell>
             <TableCell>{workingDaysText(c.working_days)}</TableCell>
             <TableCell className="text-xs">{c.exceptions.map((x) => `${formatDate(x.day)} : ${x.hours} h${x.label ? ` (${x.label})` : ""}`).join(" ; ") || "—"}</TableCell>
@@ -45,6 +48,7 @@ export function CalendarsTab({ tenantId, setup }: { tenantId: string; setup: Mai
             {tr("maintenance:calendars.aucun_calendrier_sans_calendrier_un_poste")}</TableCell></TableRow>}
         </TableBody>
       </Table>
+      {pagedCalendars.bar}
     </CardContent>
     {editing && <CalendarDialog item={editing === "new" ? null : editing} busy={busy} onClose={() => setEditing(null)}
       onSubmit={async (d) => { if (await run("save_calendar", d, tr("maintenance:messages.calendrier_enregistre"))) setEditing(null); }} />}

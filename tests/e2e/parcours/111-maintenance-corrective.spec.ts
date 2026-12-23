@@ -218,7 +218,7 @@ test("maintenance corrective : anomalie, ordre, pièces, temps, clôture techniq
   await expect(d).toContainText(`Fuite ${RUN}`);
   await expect(d).toContainText("Clôturé techniquement");
   await page.keyboard.press("Escape");
-  await page.goto("/maintenance/reporting");
+  await page.goto("/maintenance/reporting?tab=orders");
   await expect(page.locator("tr").filter({ hasText: /OTM-/ }).first()).toBeVisible();
   await page.goto("/inventory/transactions");
   await expect(page.getByTestId("stock-movement-row").filter({ hasText: piece }).first()).toBeVisible();

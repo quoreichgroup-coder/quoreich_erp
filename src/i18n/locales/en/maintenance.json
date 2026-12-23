@@ -452,7 +452,12 @@
     "plans_de_maintenance": "Maintenance plans",
     "nouveau_plan": "New plan",
     "lancer_la_planification": "Run scheduling",
-    "chargement": "Loading…"
+    "chargement": "Loading…",
+    "tab_plans": "Plans and strategies",
+    "tab_points": "Measuring points",
+    "tab_alerts": "Alerts",
+    "tab_forecast": "Forecast",
+    "sections": "Preventive sections"
   },
   "services_bom": {
     "aucune_section_active_creez_des_axes_et_des": "No active section: create axes and values in Settings → Analytics.",
@@ -664,7 +669,8 @@
     "niveaux": "Levels: {{levels}}",
     "niveau_atteint": " — level {{name}}",
     "parent_deduit": "The superior location is derived from the code.",
-    "code_hors_masque": "The code must follow the mask {{mask}} and end at a level ({{levels}})."
+    "code_hors_masque": "The code must follow the mask {{mask}} and end at a level ({{levels}}).",
+    "equipes": "Crews"
   },
   "reporting": {
     "aucun_ordre": "No order.",
@@ -678,7 +684,12 @@
     "exporter_les_ordres": "Export orders",
     "indicateurs_couts_et_fiabilite_droit": "Indicators, costs and reliability: « maintenance.reports » right required.",
     "indicateurs_carnet_respect_du_preventif_mttr": "Indicators (backlog, preventive compliance, MTTR, MTBF, availability), planned and actual costs per order, reliability and failure Pareto, then the order list.",
-    "rapports_de_maintenance": "Maintenance reports"
+    "rapports_de_maintenance": "Maintenance reports",
+    "tab_costs": "Costs",
+    "tab_reliability": "Reliability",
+    "tab_trends": "Trends",
+    "tab_technicians": "Technicians",
+    "tab_orders": "Orders"
   },
   "settings": {
     "aucune_reference_rien_n_est_prerempli_ajoutez": "No reference: nothing is pre-filled, add the company's own.",
@@ -1050,7 +1061,10 @@
     "import_missing": "Row {{line}}: {{fields}} missing",
     "list_truncated": "{{shown}} shown out of {{total}}: refine the search.",
     "operation_center_n": "Work centre {{n}}",
-    "operation_instructions_n": "Instructions {{n}}"
+    "operation_instructions_n": "Instructions {{n}}",
+    "search_count": "{{found}} row(s) found out of {{total}}",
+    "rows_per_page": "Rows per page",
+    "search_table": "Search in the table"
   },
   "audit": {
     "print_title": "Maintenance work order",
@@ -1460,7 +1474,9 @@
     "assign_day": "Planned day: {{day}}",
     "assign_warning": "{{name}}: {{state}} that day.",
     "my_work_warning": "You are shown as {{state}} on the planned day: check with your planner.",
-    "save_rules": "Save availability"
+    "save_rules": "Save availability",
+    "moved": "Crews and rotation cycles are managed in Master data.",
+    "open_tab": "Open the Crews tab"
   },
   "grid": {
     "filtered": "filtered",

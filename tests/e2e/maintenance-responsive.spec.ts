@@ -6,7 +6,10 @@ const LARGEURS = [320, 390, 768, 1440];
 const T = "/maintenance/transactions?tab=", D = "/maintenance/master-data?tab=";
 const PAGES = ["/maintenance", `${T}notifications`, `${T}orders`, `${T}orders&order=o2`, `${T}preventive`, `${T}planning`, `${T}my-work`,
   `${T}planning&view=orders`, `${T}planning&view=shutdowns`, `${T}planning&view=baselines`,
-  `${D}equipment`, `${D}equipment&equipment=e0`, `${D}locations`, `${D}work-centers`, `${D}calendars`, `${D}task-lists`, `${D}classes`, "/maintenance/reporting", "/maintenance/control", "/maintenance/settings"];
+  `${D}equipment`, `${D}equipment&equipment=e0`, `${D}locations`, `${D}work-centers`, `${D}calendars`, `${D}task-lists`, `${D}classes`, `${D}crews`,
+  `${T}preventive&section=points`, `${T}preventive&section=alerts`, `${T}preventive&section=forecast`,
+  "/maintenance/reporting", "/maintenance/reporting?tab=reliability", "/maintenance/reporting?tab=trends", "/maintenance/reporting?tab=technicians",
+  "/maintenance/reporting?tab=orders", "/maintenance/control", "/maintenance/settings"];
 
 const cadre = async (l: Locator) => {
   const b = await l.boundingBox();
@@ -58,7 +61,7 @@ for (const width of [...LARGEURS, 1024]) test(`aucun débordement à ${width}px`
 for (const width of LARGEURS) test(`tendances à ${width}px : graphiques dessinés sans débordement`, async ({ page }) => {
   await page.setViewportSize({ width, height: 900 });
   const inconnues = await seedMaintenance(page);
-  for (const [chemin, variante, nombre] of [["/maintenance", "dashboard", 4], ["/maintenance/reporting", "full", 6]] as const) {
+  for (const [chemin, variante, nombre] of [["/maintenance", "dashboard", 4], ["/maintenance/reporting?tab=trends", "full", 6]] as const) {
     await page.goto(chemin);
     const zone = page.getByTestId(`eam-trends-${variante}`);
     await expect(zone.locator(".recharts-surface")).toHaveCount(nombre, { timeout: 30_000 });
@@ -454,7 +457,7 @@ for (const width of [390, 1440]) test(`lot C à ${width}px : charge incomplète 
   await expect(lignes.last()).toContainText("6 h");
   await page.keyboard.press("Escape");
 
-  await page.goto(`${T}preventive`);
+  await page.goto(`${T}preventive&section=forecast`);
   await expect(page.getByText("Vidange sur 90 jours", { exact: false })).toBeVisible();
   await page.getByLabel("Période", { exact: true }).selectOption("365");
   await expect(page.getByText("Vidange sur 365 jours", { exact: false })).toBeVisible();
@@ -493,7 +496,7 @@ for (const width of LARGEURS) test(`techniciens à ${width}px : Mes travaux, aff
   await expect(page.getByLabel("Technicien", { exact: true })).toHaveValue(/.+/);
   await page.keyboard.press("Escape");
 
-  await page.goto("/maintenance/reporting");
+  await page.goto("/maintenance/reporting?tab=technicians");
   const heures = page.getByTestId("eam-technician-hours");
   await expect(heures.getByRole("table", { name: "Heures par technicien" })).toBeVisible({ timeout: 30_000 });
   await expect(heures.getByText("Équipe de nuit (non rattaché)")).toBeVisible();
@@ -525,11 +528,14 @@ for (const width of LARGEURS) test(`job card à ${width}px : aperçu PDF et Exce
 for (const width of LARGEURS) test(`équipes et rotations à ${width}px : cycle lisible, calendrier adapté, aucun motif d'absence`, async ({ page }) => {
   await page.setViewportSize({ width, height: 900 });
   const inconnues = await seedMaintenance(page);
+  // R5 : la règle de disponibilité reste un paramètre ; équipes et cycles sont un onglet des Données de base.
   await page.goto("/maintenance/settings");
+  await expect(page.getByLabel("Retirer les jours fériés RH de la capacité des équipes")).toBeChecked({ timeout: 30_000 });
+  await page.getByRole("link", { name: "Ouvrir l'onglet Équipes" }).click();
+  await expect(page).toHaveURL(/master-data\?tab=crews/);
   const zone = page.getByTestId("eam-crews");
   await expect(zone.getByRole("table", { name: "Cycles de rotation" })).toBeVisible({ timeout: 30_000 });
   await expect(zone.getByText("14 j à 12 h, 14 j de repos (28 jours)")).toBeVisible();
-  await expect(zone.getByLabel("Retirer les jours fériés RH de la capacité des équipes")).toBeChecked();
   const calendrier = page.getByTestId("eam-crew-calendar");
   if (width >= 768) {
     await expect(calendrier.getByRole("table", { name: "Calendrier de l'équipe" })).toBeVisible();

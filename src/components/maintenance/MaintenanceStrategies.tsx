@@ -11,6 +11,7 @@ import { CYCLE_UNIT_LABEL, parseAmount, type CycleUnit, type MaintenanceStrategy
 import { formatNumber } from "@/lib/locale-format";
 
 import { tr } from "@/i18n";
+import { usePaged } from "@/components/maintenance/common/lists";
 /**
  * Stratégies de maintenance (V267) : une unité (jour, semaine, mois ou compteur) et des packages (A tous les 3 mois,
  * B tous les 12…). Un plan qui cite la stratégie reçoit ses packages comme cycles ; code et unité ne changent plus.
@@ -19,17 +20,19 @@ export function StrategiesCard({ strategies, canEdit, busy, onSave }: {
   strategies: MaintenanceStrategy[]; canEdit: boolean; busy: boolean; onSave: (d: Record<string, unknown>) => Promise<unknown>;
 }) {
   const [editing, setEditing] = useState<MaintenanceStrategy | "new" | null>(null);
+  const pagedStrategies = usePaged(strategies);
   return <Card>
     <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
       <CardTitle>{tr("maintenance:strategies.strategies")}</CardTitle>
       <Button variant="outline" disabled={!canEdit} onClick={() => setEditing("new")}>{tr("maintenance:strategies.nouvelle_strategie")}</Button>
     </CardHeader>
     <CardContent className="overflow-x-auto">
+      {pagedStrategies.search}
       <Table aria-label={tr("maintenance:strategies.strategies")} mobileColumns={[{ label: tr("maintenance:strategies.code_2"), kind: "primary" }, { label: tr("maintenance:strategies.nom_2") }, { label: tr("maintenance:strategies.packages") }, { label: tr("maintenance:strategies.etat") }, { label: tr("maintenance:strategies.actions"), kind: "actions" }]}>
         <TableHeader><TableRow><TableHead>{tr("maintenance:strategies.code_2")}</TableHead><TableHead>{tr("maintenance:strategies.nom_2")}</TableHead><TableHead>{tr("maintenance:strategies.packages")}</TableHead>
           <TableHead>{tr("maintenance:strategies.etat")}</TableHead><TableHead className="md:text-right">{tr("maintenance:strategies.actions")}</TableHead></TableRow></TableHeader>
         <TableBody>
-          {strategies.map((s) => <TableRow key={s.id}>
+          {pagedStrategies.rows.map((s) => <TableRow key={s.id}>
             <TableCell className="font-mono text-xs">{s.code}</TableCell><TableCell>{s.name}</TableCell>
             <TableCell className="text-xs">{s.packages.map((p) => `${p.code} ${p.label} : ${formatNumber(Number(p.interval_value))} ${CYCLE_UNIT_LABEL[s.unit]}`).join(" ; ") || "—"}</TableCell>
             <TableCell><Badge variant="outline">{s.active ? tr("maintenance:strategies.active") : tr("maintenance:strategies.inactive")}</Badge></TableCell>
@@ -39,6 +42,7 @@ export function StrategiesCard({ strategies, canEdit, busy, onSave }: {
             {tr("maintenance:strategies.aucune_strategie_un_plan_peut_aussi_porter_un")}</TableCell></TableRow>}
         </TableBody>
       </Table>
+      {pagedStrategies.bar}
     </CardContent>
     {editing && <StrategyDialog item={editing === "new" ? null : editing} busy={busy} onClose={() => setEditing(null)}
       onSubmit={async (d) => { if (await onSave(d)) setEditing(null); }} />}

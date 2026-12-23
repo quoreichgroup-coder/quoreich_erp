@@ -93,7 +93,7 @@ test("maintenance : fiche équipement, cycle de vie et relevés", async ({ page 
 
   obs.etape("relevés : historique et annulation du dernier");
   // Un équipement déclassé n'accepte plus de point : on mesure le groupe électrogène du parcours 113 s'il existe.
-  await page.goto("/maintenance/transactions?tab=preventive");
+  await page.goto("/maintenance/transactions?tab=preventive&section=points");
   await page.getByRole("button", { name: "Nouveau point" }).click();
   d = page.getByRole("dialog");
   const options = d.getByLabel("Équipement").locator("option");

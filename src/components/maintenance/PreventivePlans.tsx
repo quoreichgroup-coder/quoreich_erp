@@ -20,6 +20,7 @@ import {
 import { formatNumber } from "@/lib/locale-format";
 import { tr } from "@/i18n";
 import { lazyValue } from "@/i18n/lazy-value";
+import { usePaged } from "@/components/maintenance/common/lists";
 
 const PLAN_STATUS_LABEL: Record<string, string> = lazyValue(() => ({ active: tr("maintenance:labels.plan_status.active"), inactive: tr("maintenance:labels.plan_status.inactive"), draft: tr("maintenance:labels.plan_status.draft") }));
 const CALL_STATUS_LABEL: Record<string, string> = lazyValue(() => ({ called: tr("maintenance:labels.call_status.called"), completed: tr("maintenance:labels.call_status.completed"), skipped: tr("maintenance:labels.call_status.skipped") }));
@@ -89,6 +90,7 @@ export function PlansCard({ tenantId, setup, plans, points, strategies }: {
     if (failures.length > 0) toast.warning(`${tr("maintenance:audit.failures_title")} : ${failures.map((f) => `${f.plan_code} (${f.error})`).join(" ; ")}`);
   };
 
+  const pagedGridRows = usePaged(grid.rows);
   return <Card>
     <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
       <CardTitle>{tr("maintenance:preventive.plans_de_maintenance")}</CardTitle>
@@ -101,15 +103,17 @@ export function PlansCard({ tenantId, setup, plans, points, strategies }: {
       {plans.length > 0 && <ListToolbar prefix="eam-plans" state={toolbar} shown={shown.length} total={plans.length}
         statuses={["active", "inactive"].map((value) => ({ value, label: PLAN_STATUS_LABEL[value] }))} />}
       <GridStatus grid={grid} />
+      {pagedGridRows.search}
       <Table aria-label={tr("maintenance:preventive.plans_de_maintenance")} mobileColumns={grid.mobileColumns}>
         <TableHeader><TableRow>{grid.heads()}</TableRow></TableHeader>
         <TableBody>
-          {grid.rows.map((p) => <TableRow key={p.id}>{grid.cells(p)}</TableRow>)}
+          {pagedGridRows.rows.map((p) => <TableRow key={p.id}>{grid.cells(p)}</TableRow>)}
           <GridNoMatch grid={grid} />
           {shown.length === 0 && <TableRow><TableCell colSpan={grid.span} className="text-center text-muted-foreground">
             {plans.length === 0 ? tr("maintenance:preventive.aucun_plan_creez_en_un_pour_generer_des_ordres") : tr("maintenance:plan.no_match")}</TableCell></TableRow>}
         </TableBody>
       </Table>
+      {pagedGridRows.bar}
     </CardContent>
     {selected && !form && <PlanPanel plan={selected} setup={setup} canEdit={can} busy={busy} onClose={() => open(null)} onEdit={() => setForm(selected)}
       onRetry={() => schedule(selected)} onRun={async (action, data, done) => Boolean(await run(action, data, done))} />}

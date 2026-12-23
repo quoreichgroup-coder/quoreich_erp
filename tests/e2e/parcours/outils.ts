@@ -48,6 +48,9 @@ export type Incident = { quand: string; type: "refus-serveur" | "erreur-console"
  * erreurs de console et exceptions non rattrapées. Joint le tout au rapport en fin de test.
  */
 export function surveiller(page: Page) {
+  // La société de test accumule les données des passages précédents : les tableaux paginés à l'écran (R5) montrent
+  // 100 lignes par page, pour que la ligne créée par le parcours reste sur la première page.
+  void page.addInitScript(() => { try { window.localStorage.setItem("qerp.maintenance.page-size", "100"); } catch { /* stockage indisponible */ } });
   const incidents: Incident[] = [];
   let etape = "début";
   page.on("response", async (r) => {

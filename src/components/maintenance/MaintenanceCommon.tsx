@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
+import { useLocation } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
 import { Breadcrumb } from "@/components/Breadcrumb";
 import { GuidanceBanner } from "@/components/GuidanceBanner";
@@ -10,6 +11,24 @@ import type { MaintenanceSetup } from "@/lib/maintenance";
 import { formatDate as formatLocaleDate, formatDateTime, formatNumber } from "@/lib/locale-format";
 
 import { tr } from "@/i18n";
+/**
+ * Au téléphone, une barre d'onglets défile : l'onglet ouvert (par une adresse ?tab= ou ?section=, ou par un clic) est
+ * amené à l'écran. Seule la barre défile, jamais la page. `when` change quand les onglets ou l'onglet actif changent.
+ */
+export function useTabsInView(when: string) {
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      for (const list of document.querySelectorAll<HTMLElement>('[role="tablist"]')) {
+        const active = list.querySelector<HTMLElement>('[role="tab"][data-state="active"]');
+        if (!active) continue;
+        const left = active.offsetLeft - list.offsetLeft, right = left + active.offsetWidth;
+        if (left < list.scrollLeft || right > list.scrollLeft + list.clientWidth) list.scrollLeft = Math.max(0, left - 8);
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [when]);
+}
+
 /** Cadre commun des pages Maintenance : fil d'Ariane, bandeau « en développement », société et paramétrage chargés. */
 export function MaintenancePage({ title, description, children, actions }: {
   title: string; description: string; actions?: ReactNode;
@@ -17,6 +36,8 @@ export function MaintenancePage({ title, description, children, actions }: {
 }) {
   const tenant = useTenantId();
   const setup = useMaintenanceSetup(tenant.data);
+  const { search } = useLocation();
+  useTabsInView(`${search}|${Boolean(setup.data)}`);
   return <PageShell>
     <Breadcrumb items={[{ label: tr("maintenance:messages.stocks") }, { label: tr("maintenance:messages.maintenance"), href: "/maintenance" }, { label: title }]} />
     <GuidanceBanner title={title} description={description} />
