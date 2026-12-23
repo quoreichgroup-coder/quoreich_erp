@@ -80,6 +80,8 @@ export function EquipmentTab({ tenantId, setup }: { tenantId: string; setup: Mai
   const clearSelection = sel.clear;
   useEffect(() => { clearSelection(); }, [grid.filterKey, clearSelection]);
   const table = useTableFeatures({ data: grid.rows, pageSize: PAGE_SIZE });
+  const firstPage = table.setPage;
+  useEffect(() => { firstPage(0); }, [grid.viewKey, firstPage]);
   const [printing, setPrinting] = useState(false);
   const printLabels = async () => {
     setPrinting(true);

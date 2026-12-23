@@ -58,8 +58,9 @@ export function useGrid<T>(id: string, columns: GridColumn<T>[], rows: readonly 
   latest.current = columns;
   const ordered = order.map((key) => columns.find((c) => c.key === key)!).filter(Boolean);
   const filterKey = JSON.stringify(filters);
-  const shown = useMemo(() => applyGrid(rows, latest.current, sort, filters),
-    [rows, sort?.key, sort?.direction, filterKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Pas de mémo : les textes des colonnes lisent aussi d'autres données (calendriers, emplacements) qui arrivent
+  // après les lignes. Sans tri ni filtre, la liste est rendue telle quelle.
+  const shown = sort || activeFilterCount(filters) > 0 ? applyGrid(rows, columns, sort, filters) : rows as T[];
 
   const dragging = useRef<string | null>(null);
   const grid = {
@@ -68,6 +69,8 @@ export function useGrid<T>(id: string, columns: GridColumn<T>[], rows: readonly 
     activeFilters: activeFilterCount(filters),
     /** Change à chaque modification d'un filtre de colonne : la sélection groupée s'y abonne pour se vider. */
     filterKey,
+    /** Change avec le tri ou un filtre : la pagination s'y abonne pour revenir à la première page. */
+    viewKey: `${sort?.key ?? ""}|${sort?.direction ?? ""}|${filterKey}`,
     setSort: (next: GridSort) => save({ sort: next }),
     setFilter: (key: string, filter: GridFilter) => setFilters((old) => {
       const next = { ...old };
@@ -110,7 +113,11 @@ function GridHead<T>({ column, grid }: { column: GridColumn<T>; grid: GridCore<T
   const pick = (next: "asc" | "desc") => grid.setSort(direction === next ? null : { key: column.key, direction: next });
   return <TableHead scope="col" aria-sort={direction === "asc" ? "ascending" : direction === "desc" ? "descending" : undefined}
     className={cn("md:cursor-grab", column.headClassName)} draggable
-    onDragStart={(e) => { grid.dragging.current = column.key; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", column.key); }}
+    onDragStart={(e) => {
+      // Les événements du menu (rendu ailleurs dans la page) remontent ici par React : seul l'en-tête se déplace.
+      if (!e.currentTarget.contains(e.target as Node)) return;
+      grid.dragging.current = column.key; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", column.key);
+    }}
     onDragEnd={() => { grid.dragging.current = null; }}
     onDragOver={(e) => { if (grid.dragging.current && grid.dragging.current !== column.key) e.preventDefault(); }}
     onDrop={(e) => { e.preventDefault(); if (grid.dragging.current) grid.moveTo(grid.dragging.current, column.key); grid.dragging.current = null; }}>

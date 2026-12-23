@@ -83,6 +83,8 @@ export function OrdersTab({ tenantId, setup, selected, onSelect }: {
       text: (o) => formatMoney(o.parts_value), sort: (o) => o.parts_value, cell: (o) => formatMoney(o.parts_value) },
   ], rows);
   const table = useTableFeatures({ data: grid.rows, pageSize: PAGE_SIZE });
+  const firstPage = table.setPage;
+  useEffect(() => { firstPage(0); }, [grid.viewKey, firstPage]);
   // Une ligne masquée par un filtre de colonne ne doit pas rester dans une action groupée.
   const clearSelection = sel.clear;
   useEffect(() => { clearSelection(); }, [grid.filterKey, clearSelection]);

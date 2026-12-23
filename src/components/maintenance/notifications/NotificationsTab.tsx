@@ -1,6 +1,6 @@
 import { GridNoMatch, GridStatus, useGrid } from "@/components/maintenance/common/grid";
 import { MaintenanceStatus } from "@/components/maintenance/common/status";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -52,6 +52,8 @@ export function NotificationsTab({ tenantId, setup, onOrder }: { tenantId: strin
             </div></> },
   ], rows);
   const table = useTableFeatures({ data: grid.rows, pageSize: PAGE_SIZE });
+  const firstPage = table.setPage;
+  useEffect(() => { firstPage(0); }, [grid.viewKey, firstPage]);
   const { run, busy: running } = useRun(tenantId);
   const { run: runWithReply, busy: creatingOrder } = useMaintenanceRun(tenantId);
   const busy = running || creatingOrder;

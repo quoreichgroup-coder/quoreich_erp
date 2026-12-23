@@ -116,3 +116,54 @@ test("téléphone à 390px : en-têtes utilisables, fiche réordonnée, pas de d
   expect(apres.indexOf("Statut")).toBeLessThan(apres.indexOf("Équipement"));
   expect(await sansDebordement(page)).toBe(0);
 });
+
+// Les quatre autres listes : chaque colonne triable est triée, un filtre de texte et un filtre par valeurs sont posés,
+// puis la page est rechargée avec un tri gardé. Aucune erreur de page, la liste ne se vide pas à tort.
+const AUTRES = [
+  { liste: "equipment", chemin: "/maintenance/master-data?tab=equipment", tris: ["code", "name", "location", "criticality", "status"], texte: "code", valeurs: "status" },
+  { liste: "work-centers", chemin: "/maintenance/master-data?tab=work-centers", tris: ["code", "name", "hours", "headcount", "rate", "calendar", "state"], texte: "code", valeurs: "state" },
+  { liste: "notifications", chemin: "/maintenance/transactions?tab=notifications", tris: ["number", "equipment", "title", "priority", "status", "reported"], texte: "number", valeurs: "priority" },
+  { liste: "plans", chemin: "/maintenance/transactions?tab=preventive", tris: ["code", "name", "equipment", "cycle", "status"], texte: "code", valeurs: "status" },
+] as const;
+for (const { liste, chemin, tris, texte, valeurs } of AUTRES) test(`${liste} : tri de chaque colonne, filtres, tri gardé au rechargement`, async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await seedMaintenance(page);
+  const erreurs: string[] = [];
+  page.on("pageerror", (e) => erreurs.push(e.message));
+  await page.goto(chemin);
+  await expect(tete(page, liste, tris[0])).toBeVisible({ timeout: 30_000 });
+  const table = page.locator("main table").filter({ has: tete(page, liste, tris[0]) });
+  const lignes = table.locator("tbody tr");
+  const depart = await lignes.count();
+  expect(depart).toBeGreaterThan(0);
+  for (const colonne of tris) {
+    await tete(page, liste, colonne).click();
+    await menu(page, liste, colonne).getByRole("button", { name: "Décroissant" }).click();
+    await page.keyboard.press("Escape");
+    await expect(table.locator("thead th[aria-sort=descending]")).toHaveCount(1);
+    await expect(lignes).toHaveCount(depart);
+  }
+  // Filtre par valeurs : la première valeur proposée garde au moins une ligne, et pas plus qu'au départ.
+  await tete(page, liste, valeurs).click();
+  const cases = menu(page, liste, valeurs).getByRole("checkbox");
+  expect(await cases.count()).toBeGreaterThan(1);
+  await cases.nth(1).check();
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId(`grid-status-${liste}`)).toContainText("(1)");
+  const filtrees = await lignes.count();
+  expect(filtrees).toBeGreaterThan(0);
+  expect(filtrees).toBeLessThanOrEqual(depart);
+  // Filtre de texte sans résultat : le message dédié, puis retour à la liste entière.
+  await tete(page, liste, texte).click();
+  await menu(page, liste, texte).getByLabel("Filtrer : contient").fill("zzz-introuvable");
+  await page.keyboard.press("Escape");
+  await expect(table).toContainText("Aucune ligne ne correspond aux filtres des colonnes.");
+  await page.getByTestId(`grid-status-${liste}`).getByRole("button", { name: /Effacer les filtres de colonne \(2\)/ }).click();
+  await expect(lignes).toHaveCount(depart);
+
+  await page.reload();
+  await expect(tete(page, liste, tris[0])).toBeVisible({ timeout: 30_000 });
+  await expect(table.locator("thead th[aria-sort=descending]")).toHaveCount(1);
+  await expect(lignes).toHaveCount(depart);
+  expect(erreurs).toEqual([]);
+});
