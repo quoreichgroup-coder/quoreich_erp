@@ -13,6 +13,7 @@ import { canDo, maskAmount } from "@/lib/hr-roles";
 import { buildJournalPreview, type PayrollComputation } from "@/lib/payroll-engine";
 
 import { tr } from "@/i18n";
+import { PayrollLedgerReconciliation } from "@/components/PayrollLedgerPanels";
 import { useTranslation } from "react-i18next";
 export default function HrControl() {
   // Charge le catalogue RH (suspend jusqu'au chargement) et rerend la page au changement de langue.
@@ -88,6 +89,9 @@ export default function HrControl() {
             </CardContent>
           </Card>
         )}
+
+        {/* V456 : les comptes de paie face aux pièces de paie, tels que le grand livre les voit. */}
+        <PayrollLedgerReconciliation />
 
         <Card>
           <CardHeader className="py-2 flex flex-row items-center justify-between flex-wrap">

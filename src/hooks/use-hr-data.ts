@@ -14,6 +14,7 @@ import { apiGet, apiPost, apiPut, isApiEnabled } from "@/api/client";
 import type { PayrollComponentHistoryRow } from "@/lib/payroll-component-history";
 
 import { tr } from "@/i18n";
+import { refreshLedger } from "@/lib/ledger-refresh";
 export type Employee = {
   id: string;
   tenant_id: string;
@@ -1091,6 +1092,13 @@ function invalidatePayroll(qc: ReturnType<typeof useQueryClient>) {
   qc.invalidateQueries({ queryKey: ["hr-payroll-runs"] });
   qc.invalidateQueries({ queryKey: ["hr-payroll-lines"] });
 }
+// Comptabiliser, contrepasser ou régulariser change le grand livre et les états de paie qui en découlent.
+const PAYROLL_LEDGER_KEYS = ["hr-payroll-payable-balances", "hr-payroll-register", "hr-payroll-declaration", "payroll-posting-preview",
+  "hr-payroll-ledger", "hr-payment-batches"] as const;
+function invalidatePayrollLedger(qc: ReturnType<typeof useQueryClient>) {
+  invalidatePayroll(qc);
+  void refreshLedger(qc, PAYROLL_LEDGER_KEYS);
+}
 
 export function useCreatePayrollRun() {
   const qc = useQueryClient();
@@ -1177,8 +1185,7 @@ export function usePostPayrollRun() {
       return data as string; // journal_entry_id
     },
     onSuccess: () => {
-      invalidatePayroll(qc);
-      qc.invalidateQueries({ queryKey: ["journal-entries"] });
+      invalidatePayrollLedger(qc);
       toast.success(tr("hr:use_hr_data.cycle_comptabilise_ecriture_syscohada_ge"));
     },
     onError: (e: Error) => toast.error(e.message),
@@ -1200,8 +1207,7 @@ export function useReversePayrollRun() {
       return data as string;
     },
     onSuccess: () => {
-      invalidatePayroll(qc);
-      qc.invalidateQueries({ queryKey: ["journal-entries"] });
+      invalidatePayrollLedger(qc);
       toast.success(tr("hr:use_hr_data.cycle_contrepasse_l_ecriture_de_paie"));
     },
     onError: (e: Error) => toast.error(e.message),

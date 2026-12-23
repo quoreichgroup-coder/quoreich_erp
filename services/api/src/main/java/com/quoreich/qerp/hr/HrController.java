@@ -4,6 +4,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import tools.jackson.databind.JsonNode;
 import java.sql.SQLException;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -379,6 +380,24 @@ public class HrController {
     return query.payrollRunPrechecks(id);
   }
 
+  @GetMapping("/payroll/runs/{id}/preparation")
+  @Operation(operationId = "getHrPayrollPreparation", summary = "Lire la préparation des variables d'un cycle (salariés, rubriques, valeurs déjà saisies)")
+  public Object preparation(@PathVariable UUID id) {
+    return query.payrollPreparation(id);
+  }
+
+  @PostMapping("/payroll/runs/{id}/variables/preview")
+  @Operation(operationId = "previewHrPayrollVariables", summary = "Contrôler un lot de variables de paie sans rien enregistrer")
+  public Object previewVariables(@PathVariable UUID id, @RequestBody Map<String, Object> input) {
+    return query.preparePayrollVariables(id, input.get("rows"), false);
+  }
+
+  @PostMapping("/payroll/runs/{id}/variables/batch")
+  @Operation(operationId = "saveHrPayrollVariables", summary = "Enregistrer un lot de variables de paie contrôlé")
+  public Object saveVariables(@PathVariable UUID id, @RequestBody Map<String, Object> input) {
+    return query.preparePayrollVariables(id, input.get("rows"), true);
+  }
+
   @PostMapping("/payroll/runs/{id}/post")
   @Operation(operationId = "postHrPayrollRun", summary = "Comptabiliser un cycle approuvé")
   public Map<String, UUID> post(@PathVariable UUID id) {
@@ -601,6 +620,34 @@ public class HrController {
     return Map.of("variable_id",query.proposePayrollSalaryAdvanceRecovery(advanceId,runId,input));
   }
 
+  @GetMapping("/payroll/ledger/settings")
+  @Operation(operationId = "getHrPayrollLedgerSettings", summary = "Lire les paramètres comptables de la paie (clôture, date de l'écriture, annulation, comptes réservés)")
+  public Object payrollLedgerSettings() { return query.payrollLedgerSettings(); }
+
+  @PutMapping("/payroll/ledger/settings")
+  @Operation(operationId = "setHrPayrollLedgerSettings", summary = "Régler les paramètres comptables de la paie ; une valeur absente garde le réglage en place")
+  public Object setPayrollLedgerSettings(@RequestBody Map<String, Object> input) {
+    return query.setPayrollLedgerSettings(input);
+  }
+
+  @PostMapping("/payments/lines/{id}/cancel")
+  @Operation(operationId = "cancelHrPayrollPayment", summary = "Annuler un salaire payé : écriture et mouvement de banque inversés, salaire de nouveau payable")
+  public Map<String, UUID> cancelPayrollPayment(@PathVariable UUID id, @RequestBody Map<String, Object> input) {
+    return Map.of("cancel_entry_id", query.cancelPayrollPayment(id, text(input.get("reason")), text(input.get("date"))));
+  }
+
+  @GetMapping("/payroll/ledger/reconciliation")
+  @Operation(operationId = "getHrPayrollLedgerReconciliation", summary = "Concordance paie / grand livre à une date (totaux, sans montant par salarié)")
+  public List<Map<String, Object>> payrollLedgerReconciliation(@RequestParam(required = false) LocalDate asOf) {
+    return query.payrollLedgerReconciliation(asOf);
+  }
+
+  @GetMapping("/payroll/ledger/close-issues")
+  @Operation(operationId = "listHrPayrollCloseIssues", summary = "Ce qui manque à la paie d'une période avant sa clôture")
+  public List<Map<String, Object>> payrollCloseIssues(@RequestParam String period) {
+    return query.payrollCloseIssues(period);
+  }
+
   @GetMapping("/payroll/settings/salary-advance")
   @Operation(operationId = "getHrSalaryAdvanceSettings", summary = "Lire la configuration de récupération des avances")
   public Object salaryAdvanceSettings() { return query.payrollSalaryAdvanceSettings(); }
@@ -746,12 +793,13 @@ public class HrController {
         serverMessage = firstServerLine(sql.getMessage());
       }
     }
-    HttpStatus status = switch (state == null ? "" : state) {
-      case "42501" -> HttpStatus.FORBIDDEN;
-      case "QG028", "22023" -> HttpStatus.UNPROCESSABLE_ENTITY;
-      case "23505", "23514" -> HttpStatus.CONFLICT;
-      default -> HttpStatus.CONFLICT;
-    };
+    // Every QGxxx state is a business refusal raised on purpose by the schema (QG001 missing posting account,
+    // QG003 closed period, QG023 treasury, QG040 entry owned by a document…): the user needs its reason, as in
+    // the other modules. Before, only QG028 was passed on and an accounting refusal became a generic message.
+    String code = state == null ? "" : state;
+    HttpStatus status = code.equals("42501") ? HttpStatus.FORBIDDEN
+        : code.startsWith("QG") || code.equals("22023") ? HttpStatus.UNPROCESSABLE_ENTITY
+        : HttpStatus.CONFLICT;
     LOG.warn("Opération RH/Paie refusée par la base (SQLSTATE {})", state);
     // A business refusal (QG028 / 22023) carries the schema's own French reason, e.g. « Contrat « X » absent du
     // référentiel… »: return it like the other modules do, so the user knows what to correct. The log stays

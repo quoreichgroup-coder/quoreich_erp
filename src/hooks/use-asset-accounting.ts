@@ -13,7 +13,7 @@ import { apiGet, apiPatch, apiPost, apiPut, isApiEnabled } from "@/api/client";
 const db = supabase as any;
 const KEYS = ["assets", "asset-kpis", "assets-register", "depreciation-entries", "depreciation-runs", "asset-disposals", "asset-categories", "asset-settings", "journal-entries", "asset-depreciation-plan", "asset-reporting",
   // V454, V455 : la cession et les dotations touchent le grand livre, la trésorerie et les contrôles de clôture.
-  "gl-transactions", "gl-batches", "gl-reconciliation", "gl-close-checklist", "bank-transactions", "treasury-accounts", "bank-accounts",
+  "gl-transactions", "gl-batches", "gl-reconciliation", "gl-close", "bank-transactions", "treasury-accounts", "bank-accounts",
   "asset-depreciation-gaps", "asset-register-accounts", "asset-disposal-cancellations"];
 const invalidate = (qc: ReturnType<typeof useQueryClient>) => { for (const k of KEYS) qc.invalidateQueries({ queryKey: [k] }); };
 const rpc = async (name: string, args: Record<string, unknown>) => {

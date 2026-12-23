@@ -223,7 +223,7 @@ class PaieMvpIntegrityIT {
     assertThatThrownBy(() -> owner("UPDATE payroll_lines SET employee_snapshot='{}' WHERE run_id='" + run + "'")).hasMessageContaining("fig");
     assertThatThrownBy(() -> owner("UPDATE payroll_runs SET employer_snapshot='{}' WHERE id='" + run + "'")).hasMessageContaining("fig");
     assertThatThrownBy(this::generate).hasMessageContaining("modifiable");
-    user(ADMIN, "SELECT reverse_payroll_run('" + run + "','Correction de test','2038-03-29')::text");
+    user(ADMIN, "SELECT reverse_payroll_run('" + run + "','Correction de test','2038-03-31')::text");
     assertThat(status()).isEqualTo("reversed");
     assertThat(user(ADMIN, "SELECT row_to_json(s)::text FROM payroll_run_identity_snapshots('" + run + "') s WHERE employee_id='" + employee + "'")).isEqualTo(before);
   }

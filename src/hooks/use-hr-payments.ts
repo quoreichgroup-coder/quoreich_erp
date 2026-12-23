@@ -8,6 +8,7 @@ import { useTenantId } from "@/hooks/use-tenant";
 import { useMyAccess } from "@/hooks/use-my-access";
 
 import { tr } from "@/i18n";
+import { refreshLedger } from "@/lib/ledger-refresh";
 /** V154 — format de fichier de virement décrit par la société (gabarit fourni par sa banque). */
 export type BankFileColumn = { header: string; field?: string; value?: string };
 export type BankFileProfile = {
@@ -82,9 +83,9 @@ function usePaymentMutation<A, R>(run: (args: A) => Promise<R>, success: string 
   return useMutation({
     mutationFn: run,
     onSuccess: (result) => {
-      for (const key of ["hr-payment-batches", "hr-bank-file-profiles", "hr-salary-advances", "hr-salary-advance-settings", "journal-entries", "treasury-movements", "bank-accounts"]) {
-        qc.invalidateQueries({ queryKey: [key] });
-      }
+      // Un paiement touche le grand livre, la trésorerie et le solde dû par salarié.
+      void refreshLedger(qc, ["hr-payment-batches", "hr-bank-file-profiles", "hr-salary-advances", "hr-salary-advance-settings",
+        "hr-payroll-payable-balances", "hr-payroll-runs", "hr-payroll-ledger"], true);
       toast.success(typeof success === "function" ? success(result) : success);
     },
     onError: (e: Error) => toast.error(e.message),
@@ -128,11 +129,8 @@ function useSalaryAdvanceMutation<A>(run: (args: A) => Promise<unknown>, success
   return useMutation({
     mutationFn: run,
     onSuccess: async () => {
-      await Promise.all([qc.invalidateQueries({ queryKey: ["hr-salary-advances"] }),
-        qc.invalidateQueries({ queryKey: ["hr-salary-advance-settings"] }),
-        qc.invalidateQueries({ queryKey: ["hr-payroll-runs"] }),
-        qc.invalidateQueries({ queryKey: ["hr-payroll-variables"] }),
-        qc.invalidateQueries({ queryKey: ["journal-entries"] }), qc.invalidateQueries({ queryKey: ["treasury-movements"] })]);
+      await refreshLedger(qc, ["hr-salary-advances", "hr-salary-advance-settings", "hr-payroll-runs", "hr-payroll-variables",
+        "hr-payroll-ledger"], true);
       toast.success(success);
     },
     onError: (e: Error) => toast.error(e.message),

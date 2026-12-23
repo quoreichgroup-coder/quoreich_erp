@@ -25,6 +25,8 @@ import { hrErrorMessage } from "@/lib/hr-error-message";
 import { dateFr } from "@/lib/document-pdf";
 import { batchPaymentMethod, canRecordSettlement, paymentMethodLabel } from "@/lib/payroll-payment";
 
+import { useCancelPayrollPayment } from "@/hooks/use-payroll-ledger";
+import { toast } from "sonner";
 import { tr } from "@/i18n";
 import { formatNumber } from "@/lib/locale-format";
 import { useTranslation } from "react-i18next";
@@ -66,7 +68,7 @@ export default function HrPayments() {
   );
 }
 
-const ADVANCE_STATUS:Record<string,string>={get pending() { return tr("hr:hr_payments.en_attente"); },get approved() { return tr("hr:hr_payments.approuvee"); },get rejected() { return tr("hr:hr_payments.rejetee"); },get cancelled() { return tr("hr:hr_payments.annulee"); },get paid() { return tr("hr:hr_payments.payee"); },get reversed() { return tr("hr:hr_payments.paiement_annule"); }};
+const ADVANCE_STATUS:Record<string,string>={get pending() { return tr("hr:hr_payments.en_attente"); },get approved() { return tr("hr:hr_payments.approuvee"); },get rejected() { return tr("hr:hr_payments.rejetee"); },get cancelled() { return tr("hr:hr_payments.annulee"); },get paid() { return tr("hr:hr_payments.payee"); },get reversed() { return tr("hr:hr_payments.salaire_paiement_annule"); }};
 
 function SalaryAdvancesTab({canRequest,canApprove,canReverse,canPay,canRecover}:{canRequest:boolean;canApprove:boolean;canReverse:boolean;canPay:boolean;canRecover:boolean}) {
   const {data:employees=[]}=useEmployees(); const {data:runs=[]}=usePayrollRuns(); const {data:accounts=[]}=useTreasuryAccounts();
@@ -162,6 +164,9 @@ function BatchCard({ batch: b, canPrepare, canApprove }: { batch: PaymentBatch; 
   const cancel = useCancelPaymentBatch();
   const file = usePaymentFile();
   const results = useRecordPaymentResults();
+  // V457 : annulation d'un salaire payé (motif obligatoire, autre personne que celle qui a saisi le paiement).
+  const cancelPayment = useCancelPayrollPayment();
+  const [cancelling, setCancelling] = useState<{ id: string; reason: string } | null>(null);
   const [reason, setReason] = useState("");
   const [resultDate, setResultDate] = useState(new Date().toISOString().slice(0, 10));
   const [decisions, setDecisions] = useState<Record<string, { status: "paid" | "rejected" | ""; reason: string }>>({});
@@ -189,7 +194,18 @@ function BatchCard({ batch: b, canPrepare, canApprove }: { batch: PaymentBatch; 
       <TableBody>{b.lines.map((l) => <TableRow key={l.id} className="border-b border-border/60">
         <TableCell className="p-1">{l.line_number}</TableCell><TableCell className="p-1">{l.matricule} · {l.beneficiary_name}</TableCell><TableCell className="p-1 font-mono">{l.bank_account}</TableCell>
         <TableCell className="p-1 text-right">{money(l.amount, b.currency)}</TableCell>
-        <TableCell className="p-1"><Badge variant={STATUS[l.status][1]}>{STATUS[l.status][0]}</Badge>{l.rejection_reason ? <div className="text-muted-foreground">{l.rejection_reason}</div> : null}</TableCell>
+        <TableCell className="p-1"><Badge variant={STATUS[l.status][1]}>{STATUS[l.status][0]}</Badge>{l.rejection_reason ? <div className="text-muted-foreground">{l.rejection_reason}</div> : null}
+          {canApprove && l.status === "paid" && (cancelling?.id === l.id ? <span className="mt-1 flex flex-wrap gap-1">
+            <Input aria-label={tr("hr:hr_payments.motif_annulation_paiement", { line_number: l.line_number })} placeholder={tr("hr:hr_payments.motif_d_annulation")} className="h-7 w-44 text-xs max-w-full"
+              value={cancelling.reason} onChange={(e) => setCancelling({ id: l.id, reason: e.target.value })} />
+            <Button size="sm" variant="destructive" className="h-7 text-xs" disabled={cancelling.reason.trim().length < 3 || cancelPayment.isPending}
+              onClick={() => cancelPayment.mutate({ lineId: l.id, reason: cancelling.reason.trim(), date: new Date().toISOString().slice(0, 10) }, {
+                onSuccess: () => { setCancelling(null); toast.success(tr("hr:hr_payments.paiement_annule")); },
+                onError: (error: Error) => toast.error(error.message),
+              })}>{tr("hr:hr_payments.confirmer_annulation_paiement")}</Button>
+            <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => setCancelling(null)}>{tr("hr:hr_payments.renoncer")}</Button>
+          </span> : <Button size="sm" variant="ghost" className="mt-1 h-7 text-xs" data-testid={`cancel-payment-${l.line_number}`}
+            onClick={() => setCancelling({ id: l.id, reason: "" })}>{tr("hr:hr_payments.salaire_annuler_le_paiement")}</Button>)}</TableCell>
         {settle && <TableCell className="p-1">{l.status === "pending" && <span className="flex gap-1">
           <select aria-label={tr("hr:hr_payments.retour_ligne_line_number", { line_number: l.line_number })} className="h-7 rounded-md border border-input bg-background px-1 text-xs" value={decisions[l.id]?.status ?? ""}
             onChange={(e) => setDecisions((d) => ({ ...d, [l.id]: { status: e.target.value as "paid" | "rejected" | "", reason: d[l.id]?.reason ?? "" } }))}>

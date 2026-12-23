@@ -188,6 +188,7 @@ export default function PayrollRuns() {
                   <SelectItem value="draft">{tr("hr:payroll_runs.brouillon")}</SelectItem>
                   <SelectItem value="approved">{tr("hr:payroll_runs.approuve")}</SelectItem>
                   <SelectItem value="posted">{tr("hr:payroll_runs.comptabilise")}</SelectItem>
+                  <SelectItem value="reversed">{tr("hr:payroll_runs.contrepasse")}</SelectItem>
                 </SelectContent>
               </Select>
               {(q || status !== "all" || periodFilter) && (

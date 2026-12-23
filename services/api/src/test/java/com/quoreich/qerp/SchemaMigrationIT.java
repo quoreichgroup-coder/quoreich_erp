@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "455";
+  private static final String DERNIERE_MIGRATION = "457";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -387,6 +387,8 @@ class SchemaMigrationIT {
           "asset_acquisition_events", "asset_movement_events",
           // V455 — journal des cessions annulées.
           "asset_disposal_cancellations",
+          // V456 — paramètres comptables de la paie.
+          "payroll_ledger_settings",
           // V113 — conformité et risques.
           "risk_settings", "risk_categories", "risk_actions", "risk_control_links", "compliance_settings", "compliance_issues");
 
@@ -910,6 +912,12 @@ class SchemaMigrationIT {
           // comptes protégés.
           "asset_register_accounts", "asset_depreciation_gaps", "asset_depreciation_close_control", "guard_asset_period_close",
           "cancel_asset_disposal", "guard_asset_category_accounts", "guard_reserved_asset_account",
+          // V456 — grand livre et paie : niveau du contrôle de clôture, concordance, cycles à comptabiliser, gardes.
+          "stamp_payroll_ledger_settings", "payroll_close_control", "guard_payroll_payment_line_run",
+          "payroll_ledger_reconciliation", "payroll_close_issues", "guard_payroll_period_close",
+          // V457 — salaire payé annulable, paramètres lus par l'écran, comptes de paie protégés.
+          "payroll_ledger_settings_view", "cancel_payroll_payment", "guard_reserved_payroll_account",
+          "guard_payroll_liability_mapping",
           // V450 — mesure de base de la saisie (WP31).
           "gl_automation_baseline",
           // V452 — grand livre et ventes : livré non facturé, livres auxiliaires sous leur propre nom.
@@ -1288,7 +1296,9 @@ class SchemaMigrationIT {
           "asset_disposals/Lecture montants habilitée", "asset_acquisition_events/asset_acquisition_amounts_read",
           "asset_movement_events/asset_movement_events_read", "asset_movement_events/asset_movement_events_manage",
           // V455 — journal des cessions annulées.
-          "asset_disposal_cancellations/Lecture société");
+          "asset_disposal_cancellations/Lecture société",
+          // V456 — paramètres comptables de la paie.
+          "payroll_ledger_settings/Lecture société", "payroll_ledger_settings/Écriture paramètres de paie");
 
   /** V19 — contrôle analytique à la comptabilisation et gardes des imputations. */
   private static final Set<String> DECLENCHEURS_AJOUTES =
@@ -1571,7 +1581,12 @@ class SchemaMigrationIT {
           "ar_invoices/trg_aa_delivery_invoice_date",
           // V454, V455 — clôture des immobilisations sans dotation, comptes de catégorie figés, comptes réservés au module.
           "period_locks/trg_asset_depreciation_before_close", "asset_categories/trg_asset_category_accounts",
-          "journal_lines/trg_reserved_asset_account");
+          "journal_lines/trg_reserved_asset_account",
+          // V456 — paie : paramètres horodatés, paiement d'un cycle encore comptabilisé, clôture de la période Paie.
+          "payroll_ledger_settings/trg_stamp_payroll_ledger_settings", "payroll_payment_lines/trg_payroll_payment_line_run",
+          "period_locks/trg_payroll_before_close",
+          // V457 — comptes de paie réservés au module, compte d'une dette de paie figé tant qu'il porte un solde.
+          "journal_lines/trg_reserved_payroll_account", "tenant_posting_accounts/trg_payroll_liability_mapping");
 
   /** V38 — synthèse des lots du grand livre. */
   private static final Set<String> VUES_AJOUTEES = Set.of(

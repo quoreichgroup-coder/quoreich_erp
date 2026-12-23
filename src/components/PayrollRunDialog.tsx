@@ -1,5 +1,5 @@
 import { Table, TableHeader, TableBody, TableHead, TableRow, TableCell } from "@/components/ui/table";
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -59,6 +59,7 @@ import { dateFr } from "@/lib/document-pdf";
 
 import { tr } from "@/i18n";
 import { formatNumber } from "@/lib/locale-format";
+import { Link } from "react-router-dom";
 const STATUS_META: Record<string, { label: string; cls: string }> = {
   draft:    { get label() { return tr("hr:payroll_run_dialog.brouillon"); },                cls: "bg-muted text-muted-foreground border-muted" },
   approved: { get label() { return tr("hr:payroll_run_dialog.approuve_a_comptabiliser"); }, cls: "bg-primary/15 text-primary border-primary/20" },
@@ -132,7 +133,8 @@ export function PayrollRunDialog({
 
   const status = run?.status ?? "draft";
   const meta = STATUS_META[status] ?? STATUS_META.draft;
-  const currentStep = status === "posted" ? 3 : status === "approved" ? 2 : 1;
+  // Un cycle contrepassé a franchi toutes les étapes avant son annulation.
+  const currentStep = status === "posted" || status === "reversed" ? 3 : status === "approved" ? 2 : 1;
 
   // ── Audit (server-side filters + pagination, RLS-enforced) ───
   const [auditEvent, setAuditEvent] = useState<"all" | "created" | "lines_generated" | "prechecked" | "approved" | "posted" | "status_changed" | "deleted">("all");
@@ -241,11 +243,14 @@ export function PayrollRunDialog({
               <Info label={tr("hr:payroll_run_dialog.periode")} value={run.period} mono />
               <Info label={tr("hr:payroll_run_dialog.date_de_paie")} value={dateFr(run.pay_date ?? "")} mono />
               <Info label={tr("hr:payroll_run_dialog.effectif")} value={String(run.employee_count)} />
-              <Info label={tr("hr:payroll_run_dialog.pays_regles")} value={run.payroll_country_code ? `${run.payroll_country_code} · photographie enregistrée` : "Non configuré"} />
+              <Info label={tr("hr:payroll_run_dialog.pays_regles")} value={run.payroll_country_code ? tr("hr:payroll_run_dialog.photographie_enregistree", { country: run.payroll_country_code }) : tr("hr:payroll_run_dialog.non_configure")} />
               <Info label={tr("hr:payroll_run_dialog.brut")} value={`${maskAmount(perms, +run.gross_total)} ${run.payroll_currency_code ?? "—"}`} />
               <Info label={tr("hr:payroll_run_dialog.net")} value={`${maskAmount(perms, +run.net_total)} ${run.payroll_currency_code ?? "—"}`} />
               <Info label={tr("hr:payroll_run_dialog.statut")} value={meta.label} />
-              <Info label={tr("hr:payroll_run_dialog.nature")} value={isRegularization ? "Régularisation (différence avec la paie déjà comptabilisée)" : "Paie du mois"} />
+              <Info label={tr("hr:payroll_run_dialog.nature")} value={isRegularization ? tr("hr:payroll_run_dialog.nature_regularisation") : tr("hr:payroll_run_dialog.nature_paie_du_mois")} />
+              {/* Du cycle à son écriture : la pièce comptable s'ouvre dans le grand livre. */}
+              {run.journal_entry_id && <Info label={tr("hr:payroll_run_dialog.ecriture_de_paie")} value={<EntryLink entryId={run.journal_entry_id} />} />}
+              {run.reversal_entry_id && <Info label={tr("hr:payroll_run_dialog.ecriture_de_contrepassation")} value={<EntryLink entryId={run.reversal_entry_id} />} />}
               {run.reversed_at && <Info label={tr("hr:payroll_run_dialog.contrepasse_le")} value={`${run.reversed_at.slice(0, 16).replace("T", " ")} · ${run.reversal_reason ?? ""}`} />}
               {run.approved_by && <Info label={tr("hr:payroll_run_dialog.approuve_le")} value={run.approved_at?.slice(0, 16).replace("T", " ") ?? "—"} />}
               {run.executed_by && <Info label={tr("hr:payroll_run_dialog.comptabilise_le")} value={run.executed_at?.slice(0, 16).replace("T", " ") ?? "—"} />}
@@ -671,7 +676,15 @@ export function PayrollRunDialog({
   );
 }
 
-function Info({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
+function EntryLink({ entryId }: { entryId: string }) {
+  return (
+    <Link className="text-primary underline underline-offset-2" to={`/journal/transactions?entry=${entryId}`} data-testid="payroll-entry-link">
+      {tr("hr:payroll_run_dialog.voir_l_ecriture")}
+    </Link>
+  );
+}
+
+function Info({ label, value, mono }: { label: string; value: ReactNode; mono?: boolean }) {
   return (
     <div className="border border-border rounded-md px-2 py-1.5">
       <div className="text-[10px] uppercase tracking-wider text-muted-foreground">{label}</div>

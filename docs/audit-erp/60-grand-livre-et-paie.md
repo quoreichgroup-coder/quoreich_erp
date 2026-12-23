@@ -134,3 +134,48 @@ Hors plan : provisions pour congés et treizième mois, prêts, formats déclara
 - Réutilisation : la concordance étend `gl_subledger_reconciliation`, l'étape de clôture reprend le mécanisme des
   Ventes (V452) et des Immobilisations (V454), l'annulation de paiement reprend celle de la cession encaissée
   (V455), les écrans reprennent `JournalEntryPreview`, le lien `?entry=` et les onglets de `AssetLedgerTabs`.
+
+## 5. Réalisation (23 décembre 2026)
+
+Le propriétaire a accepté D1 à D8. Première tranche réalisée, **V456** (non déployée) :
+
+| Sujet | Ce qui change | Preuve |
+|---|---|---|
+| D1, constat 1 | `reverse_payroll_run` refuse un cycle dont un salaire est payé (« salaire payé ») ou dont un lot est en brouillon, approuvé ou émis (« lot de paiement en cours »). Le déclencheur `trg_payroll_payment_line_run` refuse de marquer « payé » un salaire dont le cycle n'est plus comptabilisé. | `GrandLivrePaieIT.cycleEnPaiementNonContrepassable` |
+| Constats 9, 10 | La contre-passation d'un cycle est rattachée au cycle (`journal_entry_document` : `payroll_runs.reversal_entry_id`, `payroll_salary_advances.reversal_entry_id`) et ne se contrepasse plus depuis le grand livre. Sa date ne précède pas l'écriture du cycle, et la période Paie doit être ouverte à cette date. | `GrandLivrePaieIT.contrepassationProtegee` |
+| D3, constat 3 | `payroll_ledger_reconciliation(date)` : quatre lignes ajoutées à `gl_subledger_reconciliation` (`PAY_NET`, `PAY_ADVANCES`, `PAY_SOCIAL`, `PAY_TAX`), chacune désactivable (`RECON_PAY_*`). Le côté paie vient des pièces (cycles, contre-passations, salaires payés, avances), jamais des lignes d'écriture. Le net à payer est comparé aux écritures de paie du compte ; les lignes hors paie du même compte (notes de frais, écritures manuelles) sont citées à part. Avances, organismes et impôt sont « pour information » tant que D6 n'est pas livrée. | `GrandLivrePaieIT.concordanceEtCloture` |
+| D4, constat 4 | Étape 9 « Paie du mois comptabilisée » du cockpit de clôture ; niveau par société dans `payroll_ledger_settings.close_control` (aucun, information, avertissement par défaut, blocage ; droit `hr.payroll_settings`). En blocage, la période Paie ne se clôture pas (`trg_payroll_before_close`). Le net non encore réglé est signalé, jamais bloquant. | même test |
+| Constat 15 | Trois routes de l'API pour l'onglet « Variables » sur site : `GET …/payroll/runs/{id}/preparation`, `POST …/variables/preview`, `POST …/variables/batch`. | contrat OpenAPI |
+| Constat 16 | L'API RH restitue le motif de tout refus métier `QGxxx` (compte de comptabilisation manquant, période close, trésorerie), plus seulement `QG028`. | lecture du code |
+| Constats 17, 21, 22 | Lien du cycle vers son écriture et sa contre-passation ; statut « Contrepassé » dans la liste, le filtre et la frise ; rafraîchissement commun du grand livre et de la trésorerie après comptabilisation, contre-passation, paiement et avance (`src/lib/ledger-refresh.ts`). | `PayrollLedgerPanels.test.tsx` |
+| Écrans | Paramètres RH → Paie : « Paie et grand livre ». RH → Contrôle : « Concordance paie / grand livre ». | même test |
+
+Deuxième tranche, **V457** (non déployée) :
+
+| Sujet | Ce qui change | Preuve |
+|---|---|---|
+| D2, constat 2 | `cancel_payroll_payment(ligne, motif, date)` : droit `hr.payroll_payment_approve`, autre personne que celle qui a saisi le paiement (réglable), date non antérieure au paiement, période Trésorerie ouverte, refus si le mouvement de banque d'origine est rapproché d'un relevé. Une écriture BQ inverse pour ce salarié seulement (débit banque, crédit net à payer du salarié), un mouvement de trésorerie inverse, la ligne passe à « annulé » et le salaire redevient payable dans un nouveau lot. L'écriture d'annulation ne se contrepasse pas depuis le grand livre. | `GrandLivrePaieIT.salairePayeAnnulable` |
+| D5, constat 5 | `payroll_ledger_settings.entry_date_mode` : dernier jour de la période travaillée (défaut) ou jour de paie. Une régularisation reste datée de son jour de paie. La période Paie doit être ouverte à la date de l'écriture. Les sociétés qui ont déjà des cycles comptabilisés sont réglées sur « jour de paie » par la migration : rien ne change pour elles sans décision. | `GrandLivrePaieIT.contrepassationProtegee`, `dateEcritureEtComptesProteges` |
+| D7 a | Réglage « comptes de paie réservés au module » (désactivé par défaut) : écriture manuelle refusée sur le net à payer, les organismes sociaux, l'impôt et les avances (`trg_reserved_payroll_account`). | `dateEcritureEtComptesProteges` |
+| D7 b | Le compte du net à payer, des organismes sociaux et de l'impôt ne change plus tant qu'il porte un solde et que la société a des cycles comptabilisés (`trg_payroll_liability_mapping`) ; un compte remplacé suit son remplaçant. | même test |
+| Écrans | Paramètres RH → Paie : date de l'écriture, seconde personne, comptes réservés. RH → Paiements : « Annuler le paiement » sur un salaire payé. API : `POST /api/v1/hr/payments/lines/{id}/cancel`, `GET/PUT /api/v1/hr/payroll/ledger/settings`. | `PayrollLedgerPanels.test.tsx`, contrat OpenAPI |
+
+Conséquence de D5 pour la recette RH déjà acceptée : avec le réglage par défaut, une contre-passation datée
+avant la fin du mois du cycle est refusée (elle précéderait l'écriture). Le test `PaieMvpIntegrityIT`
+contrepassait le 29 mars un cycle de mars ; il contrepasse maintenant le 31. D5 reste à confirmer avec le
+comptable : le réglage « jour de paie » rétablit l'ancien comportement.
+
+Limite de D2 : un salaire dont le virement a été rapproché puis renvoyé par la banque ne s'annule pas ici
+(décision D2). La rentrée d'argent se comptabilise dans Trésorerie ; le salarié reste « payé » dans la paie.
+À trancher si le cas se présente.
+
+Limites connues de cette tranche :
+
+- La concordance du net à payer suppose que le net comptabilisé d'un cycle égale la somme des nets de ses lignes.
+  Les cycles de régularisation et les soldes de tout compte sont à vérifier sur des données réelles avant de
+  s'y fier ; un écart y est un avertissement, jamais un blocage.
+- Un cycle antérieur à la ventilation par salarié (V183) reste comparable en total, pas par salarié.
+
+Reste à faire, dans l'ordre : D6 (règlement des déclarations), D7 c (salarié sur les lignes de notes de frais),
+D8 (section analytique au précontrôle), constats 11 à 14 (V458) ; onglet « Comptabilisation » des transactions RH, écran des paiements, constats 19, 20, 23, 24, 25 ;
+parcours 95 complété sur site ; tutoriel du propriétaire.

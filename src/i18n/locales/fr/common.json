@@ -790,7 +790,11 @@
       "RECON_TRE": "Concordance trésorerie",
       "RECON_STK": "Concordance stock",
       "RECON_FA_GROSS": "Concordance immobilisations (valeur brute)",
-      "RECON_FA_DEPR": "Concordance amortissements"
+      "RECON_FA_DEPR": "Concordance amortissements",
+      "RECON_PAY_NET": "Concordance net à payer (paie)",
+      "RECON_PAY_ADVANCES": "Concordance avances sur salaire",
+      "RECON_PAY_SOCIAL": "Concordance organismes sociaux",
+      "RECON_PAY_TAX": "Concordance impôt sur salaires"
     }
   },
   "hide_help": "Masquer l'aide",
