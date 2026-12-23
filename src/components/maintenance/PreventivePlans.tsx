@@ -1,3 +1,4 @@
+import { GridNoMatch, GridStatus, useGrid } from "@/components/maintenance/common/grid";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
@@ -57,6 +58,23 @@ export function PlansCard({ tenantId, setup, plans, points, strategies }: {
     if (id) next.set("plan", id); else next.delete("plan");
     return next;
   });
+  const grid = useGrid<MaintenancePlan>("plans", [
+    { key: "code", label: tr("maintenance:preventive.code"), kind: "primary", text: (p) => p.code, cell: (p) => <><button type="button" className={`${link} font-mono text-xs`} onClick={() => open(p.id)}
+              aria-label={tr("maintenance:plan.open", { code: p.code })}>{p.code}</button></> },
+    { key: "name", label: tr("maintenance:preventive.plan"), wide: true, text: (p) => p.name, cell: (p) => <>{p.name}{p.kind === "counter" && p.point_code &&
+              <div className="text-xs text-muted-foreground">{tr("maintenance:preventive.compteur")} {p.point_code} : {p.current_counter !== null
+                ? counter(p.current_counter, p.point_unit) : tr("maintenance:preventive.aucun_releve_2")}</div>}</> },
+    { key: "equipment", label: tr("maintenance:preventive.equipement"), text: (p) => p.equipment_code, cell: (p) => <>{p.equipment_code}</> },
+    { key: "cycle", label: tr("maintenance:preventive.cycle"), text: (p) => p.cycles.map(every).join(" + "), cell: (p) => <>{p.cycles.map(every).join(" + ")}{p.scheduling === "from_completion" ? tr("maintenance:preventive.depuis_realisation") : ""}
+              <div className="text-xs text-muted-foreground">{tr("maintenance:plan.next")} : {nextDue(p)}</div></> },
+    { key: "status", label: tr("maintenance:preventive.statut"), wide: true, filter: "values", text: (p) => PLAN_STATUS_LABEL[p.status] ?? p.status, cell: (p) => <>{PLAN_STATUS_LABEL[p.status] ?? p.status}
+              {p.last_call_error && <div className="text-xs text-destructive" data-testid="eam-plan-error">
+                {tr("maintenance:audit.plan_error")} : {p.last_call_error}</div>}</> },
+    { key: "calls", label: tr("maintenance:preventive.derniers_appels"), wide: true, cellClassName: "text-xs", cell: (p) => <>{p.calls.slice(0, 3).map((c) => <div key={c.id}>
+              {due(c, p.point_unit)} · {CALL_STATUS_LABEL[c.status] ?? c.status}{c.order_number ? ` · ${c.order_number}` : ""}</div>)}
+              {p.calls.length > 3 && <button type="button" className={link} onClick={() => open(p.id)}>{tr("maintenance:plan.all_calls", { n: p.calls.length })}</button>}
+              {p.calls.length === 0 && <span className="text-muted-foreground">{tr("maintenance:preventive.aucun")}</span>}</> },
+  ], shown);
   const selected = plans.find((p) => p.id === params.get("plan"));
 
   const schedule = async (plan?: MaintenancePlan) => {
@@ -82,31 +100,13 @@ export function PlansCard({ tenantId, setup, plans, points, strategies }: {
     <CardContent className="overflow-x-auto">
       {plans.length > 0 && <ListToolbar prefix="eam-plans" state={toolbar} shown={shown.length} total={plans.length}
         statuses={["active", "inactive"].map((value) => ({ value, label: PLAN_STATUS_LABEL[value] }))} />}
-      <Table aria-label={tr("maintenance:preventive.plans_de_maintenance")} mobileColumns={[
-        { label: tr("maintenance:preventive.code"), kind: "primary" }, { label: tr("maintenance:preventive.plan"), wide: true },
-        { label: tr("maintenance:preventive.equipement") }, { label: tr("maintenance:preventive.cycle") },
-        { label: tr("maintenance:preventive.statut"), wide: true }, { label: tr("maintenance:preventive.derniers_appels"), wide: true }]}>
-        <TableHeader><TableRow><TableHead>{tr("maintenance:preventive.code")}</TableHead><TableHead>{tr("maintenance:preventive.plan")}</TableHead><TableHead>{tr("maintenance:preventive.equipement")}</TableHead>
-          <TableHead>{tr("maintenance:preventive.cycle")}</TableHead><TableHead>{tr("maintenance:preventive.statut")}</TableHead><TableHead>{tr("maintenance:preventive.derniers_appels")}</TableHead></TableRow></TableHeader>
+      <GridStatus grid={grid} />
+      <Table aria-label={tr("maintenance:preventive.plans_de_maintenance")} mobileColumns={grid.mobileColumns}>
+        <TableHeader><TableRow>{grid.heads()}</TableRow></TableHeader>
         <TableBody>
-          {shown.map((p) => <TableRow key={p.id}>
-            <TableCell><button type="button" className={`${link} font-mono text-xs`} onClick={() => open(p.id)}
-              aria-label={tr("maintenance:plan.open", { code: p.code })}>{p.code}</button></TableCell>
-            <TableCell>{p.name}{p.kind === "counter" && p.point_code &&
-              <div className="text-xs text-muted-foreground">{tr("maintenance:preventive.compteur")} {p.point_code} : {p.current_counter !== null
-                ? counter(p.current_counter, p.point_unit) : tr("maintenance:preventive.aucun_releve_2")}</div>}</TableCell>
-            <TableCell>{p.equipment_code}</TableCell>
-            <TableCell>{p.cycles.map(every).join(" + ")}{p.scheduling === "from_completion" ? tr("maintenance:preventive.depuis_realisation") : ""}
-              <div className="text-xs text-muted-foreground">{tr("maintenance:plan.next")} : {nextDue(p)}</div></TableCell>
-            <TableCell>{PLAN_STATUS_LABEL[p.status] ?? p.status}
-              {p.last_call_error && <div className="text-xs text-destructive" data-testid="eam-plan-error">
-                {tr("maintenance:audit.plan_error")} : {p.last_call_error}</div>}</TableCell>
-            <TableCell className="text-xs">{p.calls.slice(0, 3).map((c) => <div key={c.id}>
-              {due(c, p.point_unit)} · {CALL_STATUS_LABEL[c.status] ?? c.status}{c.order_number ? ` · ${c.order_number}` : ""}</div>)}
-              {p.calls.length > 3 && <button type="button" className={link} onClick={() => open(p.id)}>{tr("maintenance:plan.all_calls", { n: p.calls.length })}</button>}
-              {p.calls.length === 0 && <span className="text-muted-foreground">{tr("maintenance:preventive.aucun")}</span>}</TableCell>
-          </TableRow>)}
-          {shown.length === 0 && <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground">
+          {grid.rows.map((p) => <TableRow key={p.id}>{grid.cells(p)}</TableRow>)}
+          <GridNoMatch grid={grid} />
+          {shown.length === 0 && <TableRow><TableCell colSpan={grid.span} className="text-center text-muted-foreground">
             {plans.length === 0 ? tr("maintenance:preventive.aucun_plan_creez_en_un_pour_generer_des_ordres") : tr("maintenance:plan.no_match")}</TableCell></TableRow>}
         </TableBody>
       </Table>

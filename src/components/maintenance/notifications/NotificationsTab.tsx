@@ -1,5 +1,6 @@
+import { GridNoMatch, GridStatus, useGrid } from "@/components/maintenance/common/grid";
 import { MaintenanceStatus } from "@/components/maintenance/common/status";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -29,7 +30,30 @@ export function NotificationsTab({ tenantId, setup, onOrder }: { tenantId: strin
   const [filter, filterState] = useListFilter();
   const list = useMaintenanceNotificationList(tenantId, filter);
   const rows = list.data?.rows ?? [];
-  const table = useTableFeatures({ data: rows, pageSize: PAGE_SIZE });
+  const grid = useGrid<MaintenanceNotification>("notifications", [
+    { key: "number", label: tr("maintenance:transactions.n"), text: (n) => n.number, cellClassName: "font-mono text-xs", cell: (n) => <>{n.number}</> },
+    { key: "equipment", label: tr("maintenance:transactions.equipement"), text: (n) => `${n.equipment_code} — ${n.equipment_name}`, headClassName: WIDE_ONLY, cellClassName: WIDE_ONLY, cell: (n) => <>{n.equipment_code} — {n.equipment_name}</> },
+    { key: "title", label: tr("maintenance:transactions.objet"), kind: "primary", text: (n) => n.title, cell: (n) => <>{n.title}
+              <div className="hidden text-xs text-muted-foreground md:max-xl:block">{n.equipment_code} · {PRIORITY_LABEL[n.priority]} · {formatDate(n.reported_at)}</div>{n.rejection_reason && <div className="text-xs text-muted-foreground">{tr("maintenance:transactions.refus")} {n.rejection_reason}</div>}</> },
+    { key: "priority", label: tr("maintenance:transactions.priorite"), filter: "values", text: (n) => PRIORITY_LABEL[n.priority], headClassName: WIDE_ONLY, cellClassName: WIDE_ONLY, cell: (n) => <>{PRIORITY_LABEL[n.priority]}</> },
+    { key: "status", label: tr("maintenance:transactions.statut"), text: (n) => NOTIFICATION_STATUS_LABEL[n.status], external: { value: filterState.status, set: filterState.setStatus, options: [{ value: "new,qualified", label: tr("maintenance:ui.todo_notifications") }, ...Object.entries(NOTIFICATION_STATUS_LABEL).map(([value, label]) => ({ value, label }))] }, cell: (n) => <><MaintenanceStatus status={n.status} label={NOTIFICATION_STATUS_LABEL[n.status]} />
+              {n.breakdown && <div className="text-xs text-destructive">{tr("maintenance:transactions.panne")}{n.breakdown_end ? "" : tr("maintenance:transactions.en_cours")}</div>}
+              {n.work_order_number && <div className="text-xs text-muted-foreground">{n.work_order_number}</div>}</> },
+    { key: "reported", label: tr("maintenance:transactions.declaree_par"), wide: true, text: (n) => personName(n.reported_by_name), sort: (n) => n.reported_at, headClassName: WIDE_ONLY, cellClassName: WIDE_ONLY, cell: (n) => <>{personName(n.reported_by_name)}<div className="text-xs text-muted-foreground">{formatDate(n.reported_at)}</div></> },
+    { key: "actions", label: tr("maintenance:transactions.actions"), kind: "actions", pin: "end", headClassName: "text-right", cellClassName: "text-right", cell: (n) => <><div className="flex flex-wrap justify-end gap-1 max-md:justify-start">
+              {n.status === "new" && <Button size="sm" variant="outline" disabled={busy || !can("plan")}
+                onClick={() => setAssessing(n)}>{tr("maintenance:transactions.qualifier")}</Button>}
+              {(n.status === "new" || n.status === "qualified") && <>
+                <Button size="sm" disabled={busy || !can("plan")} onClick={() => createOrder(n)}>{tr("maintenance:transactions.creer_l_ordre")}</Button>
+                <Button size="sm" variant="ghost" disabled={busy || !can("plan")} onClick={() => setRejecting(n)}>{tr("maintenance:transactions.refuser")}</Button>
+              </>}
+              {n.status !== "rejected" && <Button size="sm" variant="ghost" disabled={busy || (!can("execute") && !can("plan"))}
+                onClick={() => setQualifying(n)}>{tr("maintenance:transactions.defaillance_2")}</Button>}
+            </div></> },
+  ], rows);
+  const table = useTableFeatures({ data: grid.rows, pageSize: PAGE_SIZE });
+  const firstPage = table.setPage;
+  useEffect(() => { firstPage(0); }, [grid.viewKey, firstPage]);
   const { run, busy: running } = useRun(tenantId);
   const { run: runWithReply, busy: creatingOrder } = useMaintenanceRun(tenantId);
   const busy = running || creatingOrder;
@@ -58,38 +82,13 @@ export function NotificationsTab({ tenantId, setup, onOrder }: { tenantId: strin
       <ListToolbar prefix="eam-notifications" state={filterState} shown={rows.length} total={list.data?.total ?? 0}
         statuses={[{ value: "new,qualified", label: tr("maintenance:ui.todo_notifications") },
           ...Object.entries(NOTIFICATION_STATUS_LABEL).map(([value, label]) => ({ value, label }))]} />
-      <Table aria-label={tr("maintenance:transactions.notifications_de_maintenance")} className="md:max-xl:[&_:is(td,th)]:px-2" mobileColumns={[
-        { label: tr("maintenance:transactions.n") }, { label: tr("maintenance:transactions.equipement") },
-        { label: tr("maintenance:transactions.objet"), kind: "primary" }, { label: tr("maintenance:transactions.priorite") },
-        { label: tr("maintenance:transactions.statut") }, { label: tr("maintenance:transactions.declaree_par"), wide: true },
-        { label: tr("maintenance:transactions.actions"), kind: "actions" }]}>
-        <TableHeader><TableRow>
-          <TableHead>{tr("maintenance:transactions.n")}</TableHead><TableHead className={WIDE_ONLY}>{tr("maintenance:transactions.equipement")}</TableHead><TableHead>{tr("maintenance:transactions.objet")}</TableHead><TableHead className={WIDE_ONLY}>{tr("maintenance:transactions.priorite")}</TableHead>
-          <TableHead>{tr("maintenance:transactions.statut")}</TableHead><TableHead className={WIDE_ONLY}>{tr("maintenance:transactions.declaree_par")}</TableHead><TableHead className="text-right">{tr("maintenance:transactions.actions")}</TableHead>
-        </TableRow></TableHeader>
+      <GridStatus grid={grid} total={list.data?.total} />
+      <Table aria-label={tr("maintenance:transactions.notifications_de_maintenance")} className="md:max-xl:[&_:is(td,th)]:px-2" mobileColumns={grid.mobileColumns}>
+        <TableHeader><TableRow>{grid.heads()}</TableRow></TableHeader>
         <TableBody>
-          {table.pagedData.map((n) => <TableRow key={n.id}>
-            <TableCell className="font-mono text-xs">{n.number}</TableCell>
-            <TableCell className={WIDE_ONLY}>{n.equipment_code} — {n.equipment_name}</TableCell>
-            <TableCell>{n.title}
-              <div className="hidden text-xs text-muted-foreground md:max-xl:block">{n.equipment_code} · {PRIORITY_LABEL[n.priority]} · {formatDate(n.reported_at)}</div>{n.rejection_reason && <div className="text-xs text-muted-foreground">{tr("maintenance:transactions.refus")} {n.rejection_reason}</div>}</TableCell>
-            <TableCell className={WIDE_ONLY}>{PRIORITY_LABEL[n.priority]}</TableCell>
-            <TableCell><MaintenanceStatus status={n.status} label={NOTIFICATION_STATUS_LABEL[n.status]} />
-              {n.breakdown && <div className="text-xs text-destructive">{tr("maintenance:transactions.panne")}{n.breakdown_end ? "" : tr("maintenance:transactions.en_cours")}</div>}
-              {n.work_order_number && <div className="text-xs text-muted-foreground">{n.work_order_number}</div>}</TableCell>
-            <TableCell className={WIDE_ONLY}>{personName(n.reported_by_name)}<div className="text-xs text-muted-foreground">{formatDate(n.reported_at)}</div></TableCell>
-            <TableCell className="text-right"><div className="flex flex-wrap justify-end gap-1 max-md:justify-start">
-              {n.status === "new" && <Button size="sm" variant="outline" disabled={busy || !can("plan")}
-                onClick={() => setAssessing(n)}>{tr("maintenance:transactions.qualifier")}</Button>}
-              {(n.status === "new" || n.status === "qualified") && <>
-                <Button size="sm" disabled={busy || !can("plan")} onClick={() => createOrder(n)}>{tr("maintenance:transactions.creer_l_ordre")}</Button>
-                <Button size="sm" variant="ghost" disabled={busy || !can("plan")} onClick={() => setRejecting(n)}>{tr("maintenance:transactions.refuser")}</Button>
-              </>}
-              {n.status !== "rejected" && <Button size="sm" variant="ghost" disabled={busy || (!can("execute") && !can("plan"))}
-                onClick={() => setQualifying(n)}>{tr("maintenance:transactions.defaillance_2")}</Button>}
-            </div></TableCell>
-          </TableRow>)}
-          {list.data?.rows.length === 0 && <TableRow><TableCell colSpan={7} className="text-center text-muted-foreground">{tr("maintenance:transactions.aucune_notification")}</TableCell></TableRow>}
+          {table.pagedData.map((n) => <TableRow key={n.id}>{grid.cells(n)}</TableRow>)}
+          <GridNoMatch grid={grid} />
+          {list.data?.rows.length === 0 && <TableRow><TableCell colSpan={grid.span} className="text-center text-muted-foreground">{tr("maintenance:transactions.aucune_notification")}</TableCell></TableRow>}
         </TableBody>
       </Table>
       <PaginationBar page={table.page} totalPages={table.totalPages} totalItems={table.totalItems} pageSize={PAGE_SIZE}

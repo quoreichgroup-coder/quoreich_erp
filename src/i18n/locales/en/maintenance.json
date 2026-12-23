@@ -1461,5 +1461,22 @@
     "assign_warning": "{{name}}: {{state}} that day.",
     "my_work_warning": "You are shown as {{state}} on the planned day: check with your planner.",
     "save_rules": "Save availability"
+  },
+  "grid": {
+    "filtered": "filtered",
+    "sort_asc": "Ascending",
+    "sort_desc": "Descending",
+    "filter": "Filter",
+    "filter_contains": "Filter: contains",
+    "all": "Show all",
+    "move_left": "Left",
+    "move_right": "Right",
+    "move_up": "Up",
+    "move_down": "Down",
+    "drag_hint": "You can also drag a header to move its column.",
+    "clear_filters": "Clear column filters ({{n}})",
+    "reset_columns": "Default columns",
+    "loaded_only": "Column sorting and filters apply to the {{shown}} loaded rows, out of {{total}}. Narrow the search to see everything.",
+    "no_match": "No row matches the column filters."
   }
 }

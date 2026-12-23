@@ -1,3 +1,4 @@
+import { GridNoMatch, GridStatus, useGrid } from "@/components/maintenance/common/grid";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -62,7 +63,25 @@ export function EquipmentTab({ tenantId, setup }: { tenantId: string; setup: Mai
     const places = new Map(setup.locations.map((l) => [l.id, `${l.code} ${l.name}`]));
     return setup.equipment.filter((e) => matchesSearch(search, e.code, e.name, places.get(e.functional_location_id ?? "")));
   }, [setup.equipment, setup.locations, search]);
-  const table = useTableFeatures({ data: found, pageSize: PAGE_SIZE });
+  const grid = useGrid<MaintenanceEquipment>("equipment", [
+    { key: "select", label: "", kind: "selection", pin: "start", render: (e) => <SelectCell sel={sel} id={e.id} label={tr("maintenance:tpl.select_equipment", { code: e.code })} /> },
+    { key: "code", label: tr("maintenance:master_data.code"), text: (e) => e.code, cellClassName: "font-mono text-xs", cell: (e) => <>{e.code}</> },
+    { key: "name", label: tr("maintenance:master_data.designation"), kind: "primary", text: (e) => e.name, cell: (e) => <>{e.name}{e.asset_code && <div className="text-xs text-muted-foreground">{tr("maintenance:master_data.immobilisation")} {e.asset_code}</div>}</> },
+    { key: "location", label: tr("maintenance:master_data.emplacement_fonctionnel"), text: (e) => e.functional_location_id ? locationName(e.functional_location_id) : "", cell: (e) => <>{locationName(e.functional_location_id)}</> },
+    { key: "criticality", label: tr("maintenance:master_data.criticite"), filter: "values", text: (e) => e.criticality ? CRITICALITY_LABEL[e.criticality] : "", cell: (e) => <>{e.criticality ? CRITICALITY_LABEL[e.criticality] : "—"}</> },
+    { key: "status", label: tr("maintenance:master_data.statut_technique"), filter: "values", text: (e) => e.technical_status ? STATUS_LABEL[e.technical_status] : tr("maintenance:master_data.non_decrit"), cell: (e) => <>{e.technical_status ? <MaintenanceStatus status={e.technical_status} label={STATUS_LABEL[e.technical_status]} /> : tr("maintenance:master_data.non_decrit")}</> },
+    { key: "actions", label: tr("maintenance:master_data.actions"), kind: "actions", pin: "end", headClassName: "text-right", cellClassName: "text-right", cell: (e) => <><div className="flex flex-wrap justify-end gap-1 max-md:justify-start">
+              <Button size="sm" variant="outline" disabled={!canEdit} onClick={() => setEditing(e)}>{tr("maintenance:master_data.decrire")}</Button>
+              <Button id={`eam-sheet-open-${e.id}`} size="sm" variant="outline" disabled={e.object_version === 0} onClick={() => openSheet(e.id)}>{tr("maintenance:master_data.fiche")}</Button>
+              <Button size="sm" variant="ghost" onClick={() => setHistory(e.id)}>{tr("maintenance:master_data.historique")}</Button>
+            </div></> },
+  ], found);
+  // Une ligne masquée par un filtre de colonne ne doit pas rester dans une action groupée.
+  const clearSelection = sel.clear;
+  useEffect(() => { clearSelection(); }, [grid.filterKey, clearSelection]);
+  const table = useTableFeatures({ data: grid.rows, pageSize: PAGE_SIZE });
+  const firstPage = table.setPage;
+  useEffect(() => { firstPage(0); }, [grid.viewKey, firstPage]);
   const [printing, setPrinting] = useState(false);
   const printLabels = async () => {
     setPrinting(true);
@@ -93,32 +112,15 @@ export function EquipmentTab({ tenantId, setup }: { tenantId: string; setup: Mai
       <div className="mb-3 max-w-md space-y-1"><Label htmlFor="eam-equipment-search">{tr("maintenance:ui.search_equipment")}</Label>
         <Input id="eam-equipment-search" type="search" value={search} maxLength={100} placeholder={tr("maintenance:ui.search_equipment_hint")}
           onChange={(e) => { setSearch(e.target.value); table.setPage(0); }} /></div>
-      <Table aria-label={tr("maintenance:master_data.equipements")} mobileColumns={[
-        { label: "", kind: "selection" }, { label: tr("maintenance:master_data.code") }, { label: tr("maintenance:master_data.designation"), kind: "primary" },
-        { label: tr("maintenance:master_data.emplacement_fonctionnel") }, { label: tr("maintenance:master_data.criticite") },
-        { label: tr("maintenance:master_data.statut_technique") }, { label: tr("maintenance:master_data.actions"), kind: "actions" }]}>
-        <TableHeader><TableRow>
-          <SelectAllHead sel={sel} pageIds={table.pagedData.map(equipmentId)} label={tr("maintenance:master_data.selectionner_tous_les_equipements")} />
-          <TableHead>{tr("maintenance:master_data.code")}</TableHead><TableHead>{tr("maintenance:master_data.designation")}</TableHead><TableHead>{tr("maintenance:master_data.emplacement_fonctionnel")}</TableHead>
-          <TableHead>{tr("maintenance:master_data.criticite")}</TableHead><TableHead>{tr("maintenance:master_data.statut_technique")}</TableHead><TableHead className="text-right">{tr("maintenance:master_data.actions")}</TableHead>
-        </TableRow></TableHeader>
+      <GridStatus grid={grid} />
+      <Table aria-label={tr("maintenance:master_data.equipements")} mobileColumns={grid.mobileColumns}>
+        <TableHeader><TableRow>{grid.heads({ select: <SelectAllHead sel={sel} pageIds={table.pagedData.map(equipmentId)} label={tr("maintenance:master_data.selectionner_tous_les_equipements")} /> })}</TableRow></TableHeader>
         <TableBody>
-          {table.pagedData.map((e) => <TableRow key={e.id}>
-            <SelectCell sel={sel} id={e.id} label={tr("maintenance:tpl.select_equipment", { code: e.code })} />
-            <TableCell className="font-mono text-xs">{e.code}</TableCell>
-            <TableCell>{e.name}{e.asset_code && <div className="text-xs text-muted-foreground">{tr("maintenance:master_data.immobilisation")} {e.asset_code}</div>}</TableCell>
-            <TableCell>{locationName(e.functional_location_id)}</TableCell>
-            <TableCell>{e.criticality ? CRITICALITY_LABEL[e.criticality] : "—"}</TableCell>
-            <TableCell>{e.technical_status ? <MaintenanceStatus status={e.technical_status} label={STATUS_LABEL[e.technical_status]} /> : tr("maintenance:master_data.non_decrit")}</TableCell>
-            <TableCell className="text-right"><div className="flex flex-wrap justify-end gap-1 max-md:justify-start">
-              <Button size="sm" variant="outline" disabled={!canEdit} onClick={() => setEditing(e)}>{tr("maintenance:master_data.decrire")}</Button>
-              <Button id={`eam-sheet-open-${e.id}`} size="sm" variant="outline" disabled={e.object_version === 0} onClick={() => openSheet(e.id)}>{tr("maintenance:master_data.fiche")}</Button>
-              <Button size="sm" variant="ghost" onClick={() => setHistory(e.id)}>{tr("maintenance:master_data.historique")}</Button>
-            </div></TableCell>
-          </TableRow>)}
-          {setup.equipment.length === 0 && <TableRow><TableCell colSpan={7} className="text-center text-muted-foreground">
+          {table.pagedData.map((e) => <TableRow key={e.id}>{grid.cells(e)}</TableRow>)}
+          <GridNoMatch grid={grid} />
+          {setup.equipment.length === 0 && <TableRow><TableCell colSpan={grid.span} className="text-center text-muted-foreground">
             {tr("maintenance:master_data.aucun_equipement_enregistrez_les_dans_stocks")}</TableCell></TableRow>}
-          {setup.equipment.length > 0 && found.length === 0 && <TableRow><TableCell colSpan={7} className="text-center text-muted-foreground">
+          {setup.equipment.length > 0 && found.length === 0 && <TableRow><TableCell colSpan={grid.span} className="text-center text-muted-foreground">
             {tr("maintenance:ui.no_match")}</TableCell></TableRow>}
         </TableBody>
       </Table>
