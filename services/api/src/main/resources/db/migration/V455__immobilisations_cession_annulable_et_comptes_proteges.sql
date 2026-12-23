@@ -202,13 +202,21 @@ BEGIN
     _reversal := qerp_module_internal.reverse_journal_entry(_d.journal_entry_id, _d.disposal_date, 'Annulation de cession : ' || btrim(_reason));
   END IF;
   IF _d.treasury_transaction_id IS NOT NULL THEN
-    SELECT * INTO _t FROM public.bank_transactions WHERE id = _d.treasury_transaction_id AND tenant_id = _tenant;
-    _receivable := public.require_posting_account(_tenant, 'DISPOSAL_RECEIVABLE');
-    _label := 'Annulation de l''encaissement de la cession ' || _a.asset_code;
-    PERFORM public.assert_fiscal_period_open(_tenant, _d.disposal_date, 'TREASURY');
-    _cash_entry := public.post_two_line_entry(_tenant, _d.disposal_date, 'treasury', _label, _receivable,
-                                              public.treasury_gl_account(_tenant, _t.bank_account_id, NULL), _t.amount);
-    PERFORM public.record_treasury_line(_tenant, _t.bank_account_id, _d.disposal_date, -_t.amount, 'manual', _label, _a.asset_code, _cash_entry, NULL, _receivable);
+    SELECT * INTO _t FROM public.bank_transactions WHERE id = _d.treasury_transaction_id AND tenant_id = _tenant FOR UPDATE;
+    -- L'encaissement a pu être annulé depuis la Trésorerie (V421) : il n'est alors pas repris une seconde fois.
+    IF NOT EXISTS (SELECT 1 FROM public.bank_transactions r WHERE r.reversal_of = _t.id) THEN
+      IF _t.is_reconciled OR EXISTS (SELECT 1 FROM public.bank_statement_lines l WHERE l.matched_transaction_id = _t.id) THEN
+        RAISE EXCEPTION 'L''encaissement de cette cession est rapproché d''une ligne de relevé : la banque l''a exécuté. Détachez la ligne dans Trésorerie → Contrôle avant d''annuler la cession'
+          USING ERRCODE = 'QG025';
+      END IF;
+      _label := 'Annulation de l''encaissement de la cession ' || _a.asset_code;
+      PERFORM public.assert_fiscal_period_open(_tenant, _d.disposal_date, 'TREASURY');
+      -- Même forme que l'annulation d'un mouvement en Trésorerie : écriture contre-passée, mouvement opposé lié à l'original.
+      _cash_entry := qerp_module_internal.reverse_journal_entry(_t.journal_entry_id, _d.disposal_date, 'Annulation de cession : ' || btrim(_reason));
+      _receivable := public.record_treasury_line(_tenant, _t.bank_account_id, _d.disposal_date, -_t.amount, _t.source, _label, _t.reference,
+                                                 _cash_entry, NULL, _t.counterpart_account_id);
+      UPDATE public.bank_transactions SET reversal_of = _t.id, reversal_reason = btrim(_reason) WHERE id = _receivable;
+    END IF;
   END IF;
 
   INSERT INTO public.asset_disposal_cancellations (tenant_id, asset_id, disposal_date, disposal_type, sale_price, net_book_value_at_disposal,
@@ -240,6 +248,12 @@ AS $function$
 BEGIN
   IF (NEW.gl_asset_account_id, NEW.gl_depreciation_account_id, NEW.gl_expense_account_id)
        IS NOT DISTINCT FROM (OLD.gl_asset_account_id, OLD.gl_depreciation_account_id, OLD.gl_expense_account_id) THEN
+    RETURN NEW;
+  END IF;
+  -- Un compte remplacé (replace_gl_account, migration de plan) se suit : l'ancien est inactif et désigne le nouveau.
+  IF (SELECT bool_and(o = n OR EXISTS (SELECT 1 FROM public.gl_accounts g WHERE g.id = o AND NOT g.is_active AND g.replaced_by = n))
+        FROM (VALUES (OLD.gl_asset_account_id, NEW.gl_asset_account_id), (OLD.gl_depreciation_account_id, NEW.gl_depreciation_account_id),
+                     (OLD.gl_expense_account_id, NEW.gl_expense_account_id)) v(o, n)) THEN
     RETURN NEW;
   END IF;
   IF EXISTS (SELECT 1 FROM public.assets a WHERE a.category_id = OLD.id AND (a.source_ap_invoice_line_id IS NOT NULL

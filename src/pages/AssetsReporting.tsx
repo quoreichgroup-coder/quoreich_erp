@@ -12,7 +12,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Download, FileText, Lock } from "lucide-react";
 import { BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, PieChart, Pie, Cell } from "recharts";
 import { useAssets } from "@/hooks/use-asset-data";
-import { useMyFixedAssetRoles } from "@/hooks/use-fixed-assets-data";
+import { useAssetDisposals, useMyFixedAssetRoles } from "@/hooks/use-fixed-assets-data";
 import { useAssetReporting } from "@/hooks/use-asset-accounting";
 import type { AssetReportRow } from "@/hooks/use-asset-read";
 import { useTenantCurrency } from "@/hooks/use-tenant-currency";
@@ -20,8 +20,6 @@ import { AssetReadError } from "@/components/AssetReadError";
 import { AssetAmountsProtected } from "@/components/AssetAmountsProtected";
 import { actionTooltip, canDo, maskAmount } from "@/lib/fixed-assets-roles";
 import { exportToCSV } from "@/lib/csv-export";
-import { Link } from "react-router-dom";
-import { useAssetDisposals } from "@/hooks/use-asset-read";
 import { exportToPDF } from "@/lib/pdf-export";
 import { usePersistentState } from "@/hooks/use-persistent-state";
 
@@ -240,7 +238,7 @@ export default function AssetsReporting() {
                     <TableCell className="text-right font-mono">{maskAmount(perms, m.exits)}</TableCell><TableCell className="text-right font-mono font-medium">{maskAmount(perms, m.closing)}</TableCell></TableRow>))}
                 </TableBody>
               </Table>)}
-            <p className="text-xs text-muted-foreground">Tableau tiré du registre. Les notes annexes 3A (immobilisations) et 3C (amortissements), calculées sur le grand livre, sont dans <Link className="text-primary underline underline-offset-2" to="/journal/reporting?tab=annex">Grand livre → Rapports → Notes annexes</Link>.</p>
+            <p className="text-xs text-muted-foreground">Tableau tiré du registre. Les notes annexes 3A (immobilisations) et 3C (amortissements), calculées sur le grand livre, sont dans <a className="text-primary underline underline-offset-2" href="/journal/reporting?tab=annex">Grand livre → Rapports → Notes annexes</a>.</p>
           </CardContent>
         </Card>
 

@@ -124,14 +124,16 @@ Le propriétaire a accepté D1 à D6 le 23/12/2026. Branche `feature/gl/immobili
 | Constat 7 | La contre-passation du dernier calcul exige la période Immobilisations ouverte |
 | Constat 12 | `journal_entry_document` reconnaît le reclassement d'une acquisition et les écritures d'une cession annulée |
 | D2, constats 3, 4 | Le prix de cession passe toujours par la créance sur cession ; un prix encaissé crée le mouvement de trésorerie sur le compte choisi (créance → banque). `dispose_asset` reçoit le compte de trésorerie en septième paramètre, facultatif |
-| D5, constats 5, 6 | `cancel_asset_disposal(cession, motif)` : droit de céder, motif, écriture contre-passée, encaissement repris, dotation du mois de sortie retirée, fiche remise en service, journal `asset_disposal_cancellations`. Refusée pour une cession issue d'une facture client et quand un calcul existe depuis le mois de la cession |
-| Constat 9 | Les trois comptes d'une catégorie sont figés dès qu'une de ses fiches a une écriture |
+| D5, constats 5, 6 | `cancel_asset_disposal(cession, motif)` : droit de céder, motif, écriture contre-passée, encaissement repris, dotation du mois de sortie retirée, fiche remise en service, journal `asset_disposal_cancellations`. Refusée pour une cession issue d'une facture client, quand un calcul existe depuis le mois de la cession, et quand l'encaissement est rapproché d'un relevé. Un encaissement déjà annulé en Trésorerie n'est pas repris deux fois |
+| Constat 9 | Les trois comptes d'une catégorie sont figés dès qu'une de ses fiches a une écriture ; un compte remplacé (ancien inactif désignant le nouveau) se suit |
 | D6, constat 10 | Réglage « comptes réservés au module » (désactivé par défaut) : activé, une écriture manuelle sur un compte 2x ou 28x d'une catégorie est refusée |
 | Constats 18, 19 | Onglet « Comptabilisation » limité aux écritures du module, une ligne par écriture ; chaque pièce ouvre son écriture (`/journal/transactions?entry=`) |
 | Constats 20, 21 | Onglets « Calculs d'amortissements » (période, fiches, total, état, motif) et « Cessions » (prix, valeur nette, plus ou moins-value, annulation motivée) |
 | Constat 23 | Rapports : mouvements de la période par catégorie (ouverture, entrées, sorties, clôture), lien vers les notes 3A et 3C |
 | Constat 24 | Aperçu des immobilisations à doter avant de comptabiliser, depuis le tableau de bord et les transactions |
 | Constats 25, 26, 30 | Écrans du grand livre, de la trésorerie et de la clôture rafraîchis après une opération ; export des données de base en nombres ; libellé du contrôle `UNBALANCED` corrigé |
+
+Non faits : parcours 143 distinct (le parcours 91, rejoué sur site, couvre le scénario), tutoriel du propriétaire.
 
 Reportés : D3 (section analytique sur la fiche, avec le module), constat 13 (avoir fournisseur sur une facture
 immobilisée, coordination Achats), constats 14, 15 et 16, constat 27 (alertes), constat 28 (traduction des six écrans).

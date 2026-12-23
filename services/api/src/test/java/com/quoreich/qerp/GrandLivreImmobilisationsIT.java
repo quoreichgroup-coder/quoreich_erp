@@ -117,6 +117,12 @@ class GrandLivreImmobilisationsIT {
     assertThat(texte("SELECT count(*)::text FROM asset_disposals WHERE asset_id = '" + a + "'")).isEqualTo("0");
     assertThat(texte("SELECT reason FROM asset_disposal_cancellations WHERE asset_id = '" + a + "'")).isEqualTo("Vente annulée par l'acheteur");
     assertThat(texte("SELECT sum(amount)::bigint::text FROM bank_transactions WHERE bank_account_id = '" + banque + "'")).isEqualTo("0");
+    // L'annulation a la forme d'une annulation de trésorerie : le mouvement opposé désigne l'original, qui ne
+    // s'annule donc pas une seconde fois depuis la Trésorerie.
+    assertThat(texte("SELECT count(*)::text FROM bank_transactions WHERE bank_account_id = '" + banque + "' AND reversal_of IS NOT NULL")).isEqualTo("1");
+    String encaissement = texte("SELECT id::text FROM bank_transactions WHERE bank_account_id = '" + banque + "' AND reversal_of IS NULL AND amount > 0");
+    assertThatThrownBy(() -> asUser(ADMIN, "SELECT reverse_treasury_movement('" + encaissement + "', NULL, 'Doublon')::text"))
+        .hasMessageContaining("déjà annulé");
     assertThat(fa("FA_GROSS", "DATE '2040-03-31'")).isEqualTo("1200000.00/1200000.00 pass");
     assertThat(fa("FA_DEPR", "DATE '2040-03-31'")).isEqualTo("40000.00/40000.00 pass");
     assertThat(asUser(ADMIN, "SELECT status FROM gl_subledger_reconciliation(DATE '2040-03-31') WHERE area = 'TRE'")).isEqualTo("pass");
