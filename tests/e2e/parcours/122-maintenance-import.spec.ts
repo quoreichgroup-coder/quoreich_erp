@@ -53,8 +53,16 @@ test("maintenance : import des emplacements et des équipements, tout ou rien", 
   obs.refusAttendu(/Import refusé/);
   await dialog.getByRole("button", { name: "Importer" }).click();
   await expect(toast(page, `équipement INCONNU-${suffixe} inconnu`)).toBeVisible();
-  await expect(dialog.getByRole("alert")).toContainText("rien n'a été enregistré");
+  // Un seul message d'alerte dans la fenêtre : le refus de la base, avec la ligne en cause ; la consigne suit, sans alerte.
+  await expect(dialog.getByRole("alert")).toHaveCount(1);
+  await expect(dialog.getByTestId("eam-dialog-error")).toContainText(`INCONNU-${suffixe}`);
+  await expect(dialog.getByText(/rien n'a été enregistré/)).toBeVisible();
   await dialog.getByRole("button", { name: "Annuler" }).click();
+  // Des fichiers sont choisis : la fenêtre demande confirmation avant de perdre la saisie.
+  const sortie = page.getByRole("alertdialog");
+  await expect(sortie).toContainText("Votre saisie n'est pas enregistrée");
+  await sortie.getByRole("button", { name: "Confirmer" }).click();
+  await expect(dialog).toBeHidden();
   await page.getByRole("tab", { name: "Emplacements fonctionnels" }).click();
   // Le changement d'onglet passe par l'URL et peut s'appliquer en différé : attendre qu'il soit visible, sinon
   // « Importer » ouvrirait le dialogue de l'onglet Équipements, démonté (et refermé) quand l'onglet change.
