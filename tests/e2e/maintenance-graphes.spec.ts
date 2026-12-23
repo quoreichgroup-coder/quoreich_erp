@@ -51,13 +51,17 @@ test("coûts : une barre ouvre l'ordre chiffré", async ({ page }) => {
   await expect(page).toHaveURL(/tab=orders&order=o11/);
 });
 
-test("tableau de bord : chaque tuile mène quelque part et la période des tendances se choisit", async ({ page }) => {
+test("tableau de bord : les tuiles mènent au détail de leur chiffre et la période des tendances se choisit", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await seedMaintenance(page);
+  const lectures: (string | undefined)[] = [];
+  page.on("request", (r) => { if (/rpc\/maintenance/.test(r.url())) { const b = r.postDataJSON(); if (b._action === "read_kpis") lectures.push(b._data.from); } });
   await page.goto("/maintenance");
   const tuiles = page.locator("[data-testid^='kpi-maintenance-']:not([data-testid='kpi-maintenance-period'])");
   await expect(tuiles).toHaveCount(8, { timeout: 30_000 });
-  await expect(tuiles.getByRole("link")).toHaveCount(8);
+  // Les plans en échec restent sans lien : aucun écran ne les liste.
+  await expect(tuiles.getByRole("link")).toHaveCount(7);
+  await expect(page.getByTestId("kpi-maintenance-failed-plans").getByRole("link")).toHaveCount(0);
   await expect(page.getByTestId("kpi-maintenance-period")).toContainText("mois en cours");
   // Un chiffre sans liste exacte mène au rapport qui le détaille, et le lien le dit.
   const retard = page.getByTestId("kpi-maintenance-overdue").getByRole("link");
@@ -69,9 +73,13 @@ test("tableau de bord : chaque tuile mène quelque part et la période des tenda
   await expect.poll(() => demandes).toContain(12);
   await expect(page.getByTestId("eam-trends-dashboard").locator(".recharts-surface")).toHaveCount(4);
 
-  await retard.click();
-  await expect(page).toHaveURL(/\/maintenance\/reporting$/);
-  await page.goBack();
-  await page.getByTestId("kpi-maintenance-failed-plans").getByRole("link").click();
-  await expect(page).toHaveURL(/tab=preventive/);
+  // Le rapport s'ouvre sur la période des tuiles : le mois en cours, pas l'année.
+  await page.getByTestId("kpi-maintenance-mttr").getByRole("link").click();
+  await expect(page).toHaveURL(/\/maintenance\/reporting\?from=\d{4}-\d{2}-01&to=/);
+  const debut = new URL(page.url()).searchParams.get("from");
+  await expect(page.locator("#eam-kpi-from")).toHaveValue(debut ?? "");
+  await expect(page.getByTestId("eam-kpis")).toBeVisible();
+  // Tableau de bord et rapport lisent la même période : aucune lecture des indicateurs sur l'année.
+  expect(lectures.length).toBeGreaterThan(0);
+  expect(lectures.every((from) => from === debut)).toBe(true);
 });

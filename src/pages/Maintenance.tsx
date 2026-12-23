@@ -39,8 +39,10 @@ function Dashboard({ tenantId, today, permissions }: { tenantId: string; today: 
   const na = tr("maintenance:audit.kpi_not_available");
   const pct = (v: number | null | undefined) => (v == null ? na : `${formatNumber(Number(v), { maximumFractionDigits: 1 })} %`);
   // Un indicateur ne mène à une liste que si elle montre exactement les mêmes lignes.
-  // Les autres mènent au rapport ou à l'écran qui détaille le chiffre, et le lien le dit (`detail`).
-  const report = "/maintenance/reporting";
+  // Les autres mènent au rapport qui détaille le chiffre, et le lien le dit (`detail`). Les plans en échec restent
+  // sans lien : aucun écran ne les liste.
+  // Le rapport s'ouvre sur la période des tuiles (le mois en cours) : le chiffre retrouvé est le même.
+  const report = `/maintenance/reporting?from=${today.slice(0, 8)}01&to=${today}`;
   const tiles: { key: string; label: string; value: string; to?: string; detail?: string }[] = reports && k ? [
     { key: "backlog", label: tr("maintenance:audit.kpi_backlog"), value: String(k.backlog.orders), to: OPEN_ORDERS },
     { key: "backlog-hours", label: tr("maintenance:audit.kpi_backlog_hours"), value: formatHours(k.backlog.hours), to: OPEN_ORDERS },
@@ -49,7 +51,7 @@ function Dashboard({ tenantId, today, permissions }: { tenantId: string; today: 
     { key: "compliance", label: tr("maintenance:audit.kpi_compliance"), value: pct(k.preventive_compliance_pct), to: report, detail: tr("maintenance:charts.tile_report") },
     { key: "mttr", label: tr("maintenance:audit.kpi_mttr"), value: k.mttr_hours == null ? na : formatHours(k.mttr_hours), to: report, detail: tr("maintenance:charts.tile_report") },
     { key: "availability", label: tr("maintenance:audit.kpi_availability"), value: pct(k.availability_pct), to: report, detail: tr("maintenance:charts.tile_report") },
-    { key: "failed-plans", label: tr("maintenance:audit.kpi_failed_plans"), value: String(k.failed_plans ?? 0), to: "/maintenance/transactions?tab=preventive", detail: tr("maintenance:charts.tile_plans") },
+    { key: "failed-plans", label: tr("maintenance:audit.kpi_failed_plans"), value: String(k.failed_plans ?? 0) },
   ] : [
     { key: "new", label: tr("maintenance:messages.notifications_a_traiter"), value: String(counts.newNotifications), to: "/maintenance/transactions?tab=notifications&status=new" },
     { key: "open", label: tr("maintenance:messages.ordres_a_executer"), value: String(counts.open), to: "/maintenance/transactions?tab=orders&status=draft,released" },
