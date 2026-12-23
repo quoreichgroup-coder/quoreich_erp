@@ -53,7 +53,7 @@ test("maintenance : calendrier industriel et capacité d'un poste", async ({ pag
   await page.getByLabel("Du", { exact: true }).fill(iso(lundi));
   await page.getByLabel("Fenêtre", { exact: true }).selectOption("1");
   const charge = page.getByRole("tabpanel", { name: "Planification" }).locator("tr").filter({ hasText: poste });
-  await expect(charge.locator("td").nth(1)).toHaveText("40 h");
+  await expect(charge.locator("td").nth(1)).toHaveText("40 h", { useInnerText: true });
 
   await obs.joindre(testInfo);
   expect(obs.inattendus(), JSON.stringify(obs.inattendus(), null, 2)).toEqual([]);

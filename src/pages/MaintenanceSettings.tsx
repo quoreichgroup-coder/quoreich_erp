@@ -57,7 +57,7 @@ function ReferenceForm({ canEdit, busy, run }: Omit<CardProps, "setup">) {
   const [kind, setKind] = useState<ReferenceKind>("symptom");
   const [code, setCode] = useState("");
   const [label, setLabel] = useState("");
-  return <div className="grid gap-2 sm:grid-cols-[10rem_7rem_1fr_auto] sm:items-end">
+  return <div className="grid gap-2 sm:grid-cols-[10rem_7rem_1fr_auto] sm:items-end lg:max-2xl:grid-cols-2">
           <FieldSelect id="eam-ref-kind" label={tr("maintenance:settings.type")} value={kind} onChange={(v) => setKind(v as ReferenceKind)} disabled={!canEdit}
             options={Object.entries(REFERENCE_KIND_LABEL).map(([value, text]) => ({ value, label: text }))} />
           <div className="space-y-1"><Label htmlFor="eam-ref-code">{tr("maintenance:settings.code")}</Label>
@@ -91,14 +91,14 @@ function Settings({ tenantId, setup }: { tenantId: string; setup: MaintenanceSet
       <CardHeader><CardTitle>{tr("maintenance:settings.referentiels")}</CardTitle></CardHeader>
       <CardContent className="space-y-3">
         <UnsavedZone className="" version="references"><ReferenceForm canEdit={canEdit} busy={mutation.isPending} run={run} /></UnsavedZone>
-        <Table aria-label={tr("maintenance:settings.referentiels")}>
+        <Table aria-label={tr("maintenance:settings.referentiels")} mobileColumns={[{ label: tr("maintenance:settings.type"), kind: "primary" }, { label: tr("maintenance:settings.code") }, { label: tr("maintenance:settings.libelle") }, { label: tr("maintenance:settings.etat") }]}>
           <TableHeader><TableRow><TableHead>{tr("maintenance:settings.type")}</TableHead><TableHead>{tr("maintenance:settings.code")}</TableHead><TableHead>{tr("maintenance:settings.libelle")}</TableHead>
-            <TableHead className="text-right">{tr("maintenance:settings.etat")}</TableHead></TableRow></TableHeader>
+            <TableHead className="md:text-right">{tr("maintenance:settings.etat")}</TableHead></TableRow></TableHeader>
           <TableBody>
             {setup.references.map((r) => <TableRow key={r.id}>
               <TableCell>{REFERENCE_KIND_LABEL[r.kind]}</TableCell><TableCell className="font-mono text-xs">{r.code}</TableCell>
               <TableCell>{r.label}</TableCell>
-              <TableCell className="text-right"><Button size="sm" variant="ghost" disabled={!canEdit || mutation.isPending}
+              <TableCell className="md:text-right"><Button size="sm" variant="ghost" disabled={!canEdit || mutation.isPending}
                 onClick={() => run("save_reference", { id: r.id, expected_version: r.version, label: r.label, active: !r.active },
                   r.active ? tr("maintenance:messages.reference_desactivee") : tr("maintenance:messages.reference_reactivee"))}>
                 <Badge variant="outline">{r.active ? tr("maintenance:settings.active") : tr("maintenance:settings.inactive")}</Badge></Button></TableCell>

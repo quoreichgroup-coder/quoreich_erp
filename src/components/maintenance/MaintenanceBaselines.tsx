@@ -36,16 +36,16 @@ export function BaselinesCard({ tenantId, baselines, from, to, canPlan, busy, ru
       <Button variant="outline" disabled={!canPlan} onClick={() => setCreating(true)}>{tr("maintenance:baselines.figer_le_planning")}</Button>
     </CardHeader>
     <CardContent className="overflow-x-auto">
-      <Table aria-label={tr("maintenance:baselines.references_de_planning")}>
-        <TableHeader><TableRow><TableHead>{tr("maintenance:baselines.nom_2")}</TableHead><TableHead>{tr("maintenance:baselines.periode")}</TableHead><TableHead className="text-right">{tr("maintenance:baselines.ordres")}</TableHead>
-          <TableHead>{tr("maintenance:baselines.figee_par")}</TableHead><TableHead>{tr("maintenance:baselines.etat")}</TableHead><TableHead className="text-right">{tr("maintenance:baselines.actions")}</TableHead></TableRow></TableHeader>
+      <Table aria-label={tr("maintenance:baselines.references_de_planning")} mobileColumns={[{ label: tr("maintenance:baselines.nom_2"), kind: "primary" }, { label: tr("maintenance:baselines.periode") }, { label: tr("maintenance:baselines.ordres") }, { label: tr("maintenance:baselines.figee_par") }, { label: tr("maintenance:baselines.etat") }, { label: tr("maintenance:baselines.actions"), kind: "actions" }]}>
+        <TableHeader><TableRow><TableHead>{tr("maintenance:baselines.nom_2")}</TableHead><TableHead>{tr("maintenance:baselines.periode")}</TableHead><TableHead className="md:text-right">{tr("maintenance:baselines.ordres")}</TableHead>
+          <TableHead>{tr("maintenance:baselines.figee_par")}</TableHead><TableHead>{tr("maintenance:baselines.etat")}</TableHead><TableHead className="md:text-right">{tr("maintenance:baselines.actions")}</TableHead></TableRow></TableHeader>
         <TableBody>
           {baselines.map((b) => <TableRow key={b.id}>
             <TableCell>{b.name}</TableCell><TableCell>{formatDate(b.period_from)} → {formatDate(b.period_to)}</TableCell>
-            <TableCell className="text-right">{b.orders}</TableCell>
+            <TableCell className="md:text-right">{b.orders}</TableCell>
             <TableCell>{personName(b.created_by_name)}, {formatDate(b.created_at)}</TableCell>
             <TableCell><DecisionState b={b} /></TableCell>
-            <TableCell className="text-right"><div className="flex flex-wrap justify-end gap-2">
+            <TableCell className="md:text-right"><div className="flex flex-wrap justify-end gap-2">
               <DecisionButtons b={b} decision={baselineDecision(b, user?.id, permissions, secondPerson)} busy={busy}
                 onApprove={() => run("decide_baseline", { id: b.id, approve: true }, tr("maintenance:messages.planning_fige_approuve"))}
                 onReject={() => setRejecting(b)} />
@@ -119,25 +119,25 @@ function CompareDialog({ tenantId, baseline, onClose }: { tenantId: string; base
       {detail.isPending ? <p className="text-sm text-muted-foreground">{tr("maintenance:baselines.chargement")}</p>
         : detail.error || !detail.data ? <p role="alert" className="text-sm text-destructive">{detail.error?.message}</p>
         : <div className="space-y-4">
-          <div className="overflow-x-auto"><Table aria-label={tr("maintenance:baselines.ecarts_a_la_reference")} data-testid="eam-baseline-items">
+          <div className="overflow-x-auto"><Table aria-label={tr("maintenance:baselines.ecarts_a_la_reference")} data-testid="eam-baseline-items" mobileColumns={[{ label: tr("maintenance:baselines.ordre"), kind: "primary" }, { label: tr("maintenance:baselines.prevu_reference") }, { label: tr("maintenance:baselines.prevu_actuel") }, { label: tr("maintenance:baselines.ecart") }, { label: tr("maintenance:baselines.statut") }, { label: tr("maintenance:baselines.charge_figee") }, { label: tr("maintenance:load.actual_hours") }, { label: tr("maintenance:load.actual_days") }]}>
             <TableHeader><TableRow><TableHead>{tr("maintenance:baselines.ordre")}</TableHead><TableHead>{tr("maintenance:baselines.prevu_reference")}</TableHead><TableHead>{tr("maintenance:baselines.prevu_actuel")}</TableHead>
-              <TableHead>{tr("maintenance:baselines.ecart")}</TableHead><TableHead>{tr("maintenance:baselines.statut")}</TableHead><TableHead className="text-right">{tr("maintenance:baselines.charge_figee")}</TableHead>
-              <TableHead className="text-right">{tr("maintenance:load.actual_hours")}</TableHead><TableHead>{tr("maintenance:load.actual_days")}</TableHead></TableRow></TableHeader>
+              <TableHead>{tr("maintenance:baselines.ecart")}</TableHead><TableHead>{tr("maintenance:baselines.statut")}</TableHead><TableHead className="md:text-right">{tr("maintenance:baselines.charge_figee")}</TableHead>
+              <TableHead className="md:text-right">{tr("maintenance:load.actual_hours")}</TableHead><TableHead>{tr("maintenance:load.actual_days")}</TableHead></TableRow></TableHeader>
             <TableBody>
               {detail.data.items.map((i) => <TableRow key={i.work_order_id}>
                 <TableCell className="font-mono text-xs">{i.number}</TableCell>
                 <TableCell>{formatDate(i.baseline_start)}</TableCell><TableCell>{formatDate(i.current_start)}</TableCell>
                 <TableCell className={i.shift_days ? "font-semibold" : ""}>{baselineShift(i)}</TableCell>
                 <TableCell>{ORDER_STATUS_LABEL[i.current_status] ?? i.current_status}</TableCell>
-                <TableCell className="text-right">{formatHours(i.baseline_hours)}</TableCell>
-                <TableCell className="text-right">{formatHours(i.actual_hours ?? 0)}</TableCell>
+                <TableCell className="md:text-right">{formatHours(i.baseline_hours)}</TableCell>
+                <TableCell className="md:text-right">{formatHours(i.actual_hours ?? 0)}</TableCell>
                 <TableCell>{!i.actual_start ? "—" : i.actual_end === i.actual_start ? formatDate(i.actual_start)
                   : `${formatDate(i.actual_start)} → ${formatDate(i.actual_end ?? null)}`}</TableCell>
               </TableRow>)}
               {detail.data.items.length > 0 && <TableRow className="font-semibold">
                 <TableCell colSpan={5}>{tr("maintenance:load.total")}</TableCell>
-                <TableCell className="text-right">{formatHours(detail.data.items.reduce((s, i) => s + Number(i.baseline_hours), 0))}</TableCell>
-                <TableCell className="text-right">{formatHours(detail.data.items.reduce((s, i) => s + Number(i.actual_hours ?? 0), 0))}</TableCell><TableCell />
+                <TableCell className="md:text-right">{formatHours(detail.data.items.reduce((s, i) => s + Number(i.baseline_hours), 0))}</TableCell>
+                <TableCell className="md:text-right">{formatHours(detail.data.items.reduce((s, i) => s + Number(i.actual_hours ?? 0), 0))}</TableCell><TableCell />
               </TableRow>}
             </TableBody>
           </Table></div>

@@ -30,16 +30,16 @@ export function CalendarsTab({ tenantId, setup }: { tenantId: string; setup: Mai
     </CardHeader>
     <CardContent className="overflow-x-auto">
       {error && <p role="alert" className="text-sm text-destructive">{error.message}</p>}
-      <Table aria-label={tr("maintenance:calendars.calendriers")}>
+      <Table aria-label={tr("maintenance:calendars.calendriers")} mobileColumns={[{ label: tr("maintenance:calendars.code_2"), kind: "primary" }, { label: tr("maintenance:calendars.nom_2") }, { label: tr("maintenance:calendars.jours_ouvres_2") }, { label: tr("maintenance:calendars.exceptions") }, { label: tr("maintenance:calendars.etat") }, { label: tr("maintenance:calendars.actions"), kind: "actions" }]}>
         <TableHeader><TableRow><TableHead>{tr("maintenance:calendars.code_2")}</TableHead><TableHead>{tr("maintenance:calendars.nom_2")}</TableHead><TableHead>{tr("maintenance:calendars.jours_ouvres_2")}</TableHead>
-          <TableHead>{tr("maintenance:calendars.exceptions")}</TableHead><TableHead>{tr("maintenance:calendars.etat")}</TableHead><TableHead className="text-right">{tr("maintenance:calendars.actions")}</TableHead></TableRow></TableHeader>
+          <TableHead>{tr("maintenance:calendars.exceptions")}</TableHead><TableHead>{tr("maintenance:calendars.etat")}</TableHead><TableHead className="md:text-right">{tr("maintenance:calendars.actions")}</TableHead></TableRow></TableHeader>
         <TableBody>
           {calendars.map((c) => <TableRow key={c.id}>
             <TableCell className="font-mono text-xs">{c.code}</TableCell><TableCell>{c.name}</TableCell>
             <TableCell>{workingDaysText(c.working_days)}</TableCell>
             <TableCell className="text-xs">{c.exceptions.map((x) => `${formatDate(x.day)} : ${x.hours} h${x.label ? ` (${x.label})` : ""}`).join(" ; ") || "—"}</TableCell>
             <TableCell><Badge variant="outline">{c.active ? tr("maintenance:calendars.actif") : tr("maintenance:calendars.inactif")}</Badge></TableCell>
-            <TableCell className="text-right"><Button size="sm" variant="outline" disabled={!canEdit} onClick={() => setEditing(c)}>{tr("maintenance:calendars.modifier")}</Button></TableCell>
+            <TableCell className="md:text-right"><Button size="sm" variant="outline" disabled={!canEdit} onClick={() => setEditing(c)}>{tr("maintenance:calendars.modifier")}</Button></TableCell>
           </TableRow>)}
           {!isPending && calendars.length === 0 && <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground">
             {tr("maintenance:calendars.aucun_calendrier_sans_calendrier_un_poste")}</TableCell></TableRow>}

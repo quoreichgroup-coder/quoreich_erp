@@ -168,17 +168,17 @@ function TrendTable({ rows, canExport, exportable }: { rows: Row[]; canExport: b
     <div className="mt-3 space-y-3">
       {exportable && <ExportButtons label={tr("maintenance:trends.export")} rows={data} filename="tendances-maintenance" disabled={!canExport} columns={[...cols]} />}
       <div className="overflow-x-auto">
-        <Table aria-label={tr("maintenance:trends.title")}>
+        <Table aria-label={tr("maintenance:trends.title")} mobileColumns={cols.map((c) => ({ label: c.header, kind: c.key === "mois" ? "primary" as const : undefined }))}>
           <TableHeader><TableRow>{cols.map((c) => <TableHead key={c.key} className={c.key === "mois" ? "" : "text-right"}>{c.header}</TableHead>)}</TableRow></TableHeader>
           <TableBody>{data.map((d) => <TableRow key={d.mois}>
             <TableCell>{d.mois}</TableCell>
-            <TableCell className="text-right">{count(d.carnet)}</TableCell><TableCell className="text-right">{count(d.crees)}</TableCell>
-            <TableCell className="text-right">{count(d.clos)}</TableCell><TableCell className="text-right">{count(d.appels_echus)}</TableCell>
-            <TableCell className="text-right">{show(d.respect_preventif_pct, pct)}</TableCell><TableCell className="text-right">{count(d.pannes)}</TableCell>
-            <TableCell className="text-right">{show(d.disponibilite_pct, pct)}</TableCell>
-            <TableCell className="text-right">{show(d.mttr_h, formatHours)}</TableCell><TableCell className="text-right">{show(d.mtbf_h, formatHours)}</TableCell>
-            <TableCell className="text-right">{formatMoney(d.main_oeuvre)}</TableCell><TableCell className="text-right">{formatMoney(d.pieces)}</TableCell>
-            <TableCell className="text-right">{formatMoney(d.prestations)}</TableCell><TableCell className="text-right">{formatMoney(d.total)}</TableCell>
+            <TableCell className="md:text-right">{count(d.carnet)}</TableCell><TableCell className="md:text-right">{count(d.crees)}</TableCell>
+            <TableCell className="md:text-right">{count(d.clos)}</TableCell><TableCell className="md:text-right">{count(d.appels_echus)}</TableCell>
+            <TableCell className="md:text-right">{show(d.respect_preventif_pct, pct)}</TableCell><TableCell className="md:text-right">{count(d.pannes)}</TableCell>
+            <TableCell className="md:text-right">{show(d.disponibilite_pct, pct)}</TableCell>
+            <TableCell className="md:text-right">{show(d.mttr_h, formatHours)}</TableCell><TableCell className="md:text-right">{show(d.mtbf_h, formatHours)}</TableCell>
+            <TableCell className="md:text-right">{formatMoney(d.main_oeuvre)}</TableCell><TableCell className="md:text-right">{formatMoney(d.pieces)}</TableCell>
+            <TableCell className="md:text-right">{formatMoney(d.prestations)}</TableCell><TableCell className="md:text-right">{formatMoney(d.total)}</TableCell>
           </TableRow>)}</TableBody>
         </Table>
       </div>

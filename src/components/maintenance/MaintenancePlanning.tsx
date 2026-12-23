@@ -150,8 +150,8 @@ function OpenOrdersCard({ orders, shutdowns, canPlan, onSchedule, onOpenOrder }:
         { label: tr("maintenance:planning.arret"), wide: true }, { label: tr("maintenance:planning.actions"), kind: "actions" }]}>
         <TableHeader><TableRow><TableHead>{tr("maintenance:planning.n")}</TableHead><TableHead>{tr("maintenance:planning.equipement")}</TableHead>
           <TableHead>{tr("maintenance:planning.statut")}</TableHead><TableHead>{tr("maintenance:planning.priorite")}</TableHead>
-          <TableHead className="text-right">{tr("maintenance:planning.charge")}</TableHead><TableHead>{tr("maintenance:ui.dates")}</TableHead>
-          <TableHead>{tr("maintenance:planning.arret")}</TableHead><TableHead className="text-right">{tr("maintenance:planning.actions")}</TableHead></TableRow></TableHeader>
+          <TableHead className="md:text-right">{tr("maintenance:planning.charge")}</TableHead><TableHead>{tr("maintenance:ui.dates")}</TableHead>
+          <TableHead>{tr("maintenance:planning.arret")}</TableHead><TableHead className="md:text-right">{tr("maintenance:planning.actions")}</TableHead></TableRow></TableHeader>
         <TableBody>
           {orders.map((o) => <TableRow key={o.id}>
             <TableCell><span className="whitespace-nowrap font-mono text-xs">{o.number}</span><div>{o.title}</div></TableCell>
@@ -162,7 +162,7 @@ function OpenOrdersCard({ orders, shutdowns, canPlan, onSchedule, onOpenOrder }:
               : <span className="text-muted-foreground">{tr("maintenance:planning.a_planifier")}</span>}</TableCell>
             <TableCell>{shutdowns.find((x) => x.id === o.shutdown_id)?.code
               ?? (o.requires_shutdown ? <span className="text-destructive">{tr("maintenance:planning.a_rattacher")}</span> : "—")}</TableCell>
-            <TableCell className="text-right"><div className="flex flex-wrap justify-end gap-1 max-md:justify-start">
+            <TableCell className="md:text-right"><div className="flex flex-wrap justify-end gap-1 max-md:justify-start">
               <Button size="sm" variant="outline" disabled={!canPlan} onClick={() => onSchedule(o)}>{tr("maintenance:planning.planifier")}</Button>
               <Button size="sm" variant="ghost" onClick={() => onOpenOrder(o.id)}>{tr("maintenance:planning.ouvrir")}</Button>
             </div></TableCell>
@@ -197,9 +197,9 @@ function LoadCard({ centers, partial, missing, onOpenOrder }: {
       </div>}
       {centers.length === 0 ? <p className="text-sm text-muted-foreground">
         {tr("maintenance:planning.aucun_poste_de_travail_actif_creez_les_dans")}</p>
-        : <Table aria-label={tr("maintenance:planning.charge_des_postes_de_travail")}>
-          <TableHeader><TableRow><TableHead>{tr("maintenance:planning.poste")}</TableHead><TableHead className="text-right">{tr("maintenance:planning.capacite")}</TableHead>
-            <TableHead className="text-right">{tr("maintenance:planning.charge")}</TableHead><TableHead className="text-right">{tr("maintenance:planning.jours_surcharges")}</TableHead></TableRow></TableHeader>
+        : <Table aria-label={tr("maintenance:planning.charge_des_postes_de_travail")} mobileColumns={[{ label: tr("maintenance:planning.poste"), kind: "primary" }, { label: tr("maintenance:planning.capacite") }, { label: tr("maintenance:planning.charge") }, { label: tr("maintenance:planning.jours_surcharges") }]}>
+          <TableHeader><TableRow><TableHead>{tr("maintenance:planning.poste")}</TableHead><TableHead className="md:text-right">{tr("maintenance:planning.capacite")}</TableHead>
+            <TableHead className="md:text-right">{tr("maintenance:planning.charge")}</TableHead><TableHead className="md:text-right">{tr("maintenance:planning.jours_surcharges")}</TableHead></TableRow></TableHeader>
           <TableBody>
             {centers.map((c) => {
               const capacity = c.days.reduce((s, d) => s + Number(d.capacity), 0);
@@ -207,9 +207,9 @@ function LoadCard({ centers, partial, missing, onOpenOrder }: {
               const over = c.days.filter((d) => Number(d.load) > Number(d.capacity)).length;
               return <TableRow key={c.work_center_id}>
                 <TableCell>{c.code} — {c.name}</TableCell>
-                <TableCell className="text-right">{formatHours(capacity)}</TableCell>
-                <TableCell className="text-right">{formatHours(load)}</TableCell>
-                <TableCell className={`text-right ${over > 0 ? "font-semibold text-destructive" : ""}`}>{over}</TableCell>
+                <TableCell className="md:text-right">{formatHours(capacity)}</TableCell>
+                <TableCell className="md:text-right">{formatHours(load)}</TableCell>
+                <TableCell className={`md:text-right ${over > 0 ? "font-semibold text-destructive" : ""}`}>{over}</TableCell>
               </TableRow>;
             })}
           </TableBody>

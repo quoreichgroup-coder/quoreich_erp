@@ -54,9 +54,9 @@ export function MaintenancePreventive({ tenantId, setup }: { tenantId: string; s
           {tr("maintenance:preventive.nouveau_point")}</Button>
       </CardHeader>
       <CardContent className="overflow-x-auto">
-        <Table aria-label={tr("maintenance:preventive.points_de_mesure_et_compteurs")}>
+        <Table aria-label={tr("maintenance:preventive.points_de_mesure_et_compteurs")} mobileColumns={[{ label: tr("maintenance:preventive.equipement"), kind: "primary" }, { label: tr("maintenance:preventive.point") }, { label: tr("maintenance:preventive.type") }, { label: tr("maintenance:preventive.seuils") }, { label: tr("maintenance:preventive.dernier_releve") }, { label: tr("maintenance:preventive.actions"), kind: "actions" }]}>
           <TableHeader><TableRow><TableHead>{tr("maintenance:preventive.equipement")}</TableHead><TableHead>{tr("maintenance:preventive.point")}</TableHead><TableHead>{tr("maintenance:preventive.type")}</TableHead>
-            <TableHead>{tr("maintenance:preventive.seuils")}</TableHead><TableHead>{tr("maintenance:preventive.dernier_releve")}</TableHead><TableHead className="text-right">{tr("maintenance:preventive.actions")}</TableHead></TableRow></TableHeader>
+            <TableHead>{tr("maintenance:preventive.seuils")}</TableHead><TableHead>{tr("maintenance:preventive.dernier_releve")}</TableHead><TableHead className="md:text-right">{tr("maintenance:preventive.actions")}</TableHead></TableRow></TableHeader>
           <TableBody>
             {points.map((p) => <TableRow key={p.id}>
               <TableCell>{p.equipment_code}</TableCell>
@@ -64,7 +64,7 @@ export function MaintenancePreventive({ tenantId, setup }: { tenantId: string; s
               <TableCell>{p.kind === "counter" ? tr("maintenance:preventive.compteur") : tr("maintenance:preventive.mesure")} ({p.unit})</TableCell>
               <TableCell>{limits(p)}</TableCell>
               <TableCell>{p.last ? `${formatNumber(Number(p.kind === "counter" ? p.last.total_value ?? p.last.value : p.last.value))} ${p.unit} · ${formatMoment(p.last.reading_at)}` : "—"}</TableCell>
-              <TableCell className="space-x-1 whitespace-nowrap text-right"><Button size="sm" variant="outline" disabled={!can("measure") || !p.active}
+              <TableCell className="space-x-1 whitespace-nowrap md:text-right"><Button size="sm" variant="outline" disabled={!can("measure") || !p.active}
                 onClick={() => setDialog({ reading: p })}>{tr("maintenance:preventive.saisir_un_releve")}</Button>
                 <Button size="sm" variant="ghost" onClick={() => setReadings(p)}>{tr("maintenance:preventive.releves")}</Button></TableCell>
             </TableRow>)}
@@ -77,16 +77,16 @@ export function MaintenancePreventive({ tenantId, setup }: { tenantId: string; s
     <Card>
       <CardHeader><CardTitle>{tr("maintenance:preventive.alertes_de_seuil_2")}{openAlerts.length} {tr("maintenance:preventive.a_traiter")}</CardTitle></CardHeader>
       <CardContent className="overflow-x-auto">
-        <Table aria-label={tr("maintenance:preventive.alertes_de_seuil")}>
+        <Table aria-label={tr("maintenance:preventive.alertes_de_seuil")} mobileColumns={[{ label: tr("maintenance:preventive.releve"), kind: "primary" }, { label: tr("maintenance:preventive.equipement") }, { label: tr("maintenance:preventive.point") }, { label: tr("maintenance:preventive.valeur") }, { label: tr("maintenance:preventive.statut") }, { label: tr("maintenance:preventive.actions"), kind: "actions" }]}>
           <TableHeader><TableRow><TableHead>{tr("maintenance:preventive.releve")}</TableHead><TableHead>{tr("maintenance:preventive.equipement")}</TableHead><TableHead>{tr("maintenance:preventive.point")}</TableHead>
-            <TableHead>{tr("maintenance:preventive.valeur")}</TableHead><TableHead>{tr("maintenance:preventive.statut")}</TableHead><TableHead className="text-right">{tr("maintenance:preventive.actions")}</TableHead></TableRow></TableHeader>
+            <TableHead>{tr("maintenance:preventive.valeur")}</TableHead><TableHead>{tr("maintenance:preventive.statut")}</TableHead><TableHead className="md:text-right">{tr("maintenance:preventive.actions")}</TableHead></TableRow></TableHeader>
           <TableBody>
             {alerts.map((a) => <TableRow key={a.id}>
               <TableCell>{formatMoment(a.reading_at)}</TableCell><TableCell>{a.equipment_code}</TableCell>
               <TableCell>{a.point_code} — {a.point_label}</TableCell>
               <TableCell>{formatNumber(Number(a.value))} {a.unit} ({a.direction === "above" ? tr("maintenance:preventive.au_dessus_de") : tr("maintenance:preventive.en_dessous_de")} {formatNumber(Number(a.limit_value))})</TableCell>
               <TableCell><MaintenanceStatus status={a.status} label={ALERT_STATUS_LABEL[a.status]} /></TableCell>
-              <TableCell className="text-right">{(a.status === "open" || a.status === "acknowledged") &&
+              <TableCell className="md:text-right">{(a.status === "open" || a.status === "acknowledged") &&
                 <Button size="sm" variant="outline" disabled={!can("notify") && !can("plan")} onClick={() => setDialog({ alert: a })}>{tr("maintenance:preventive.traiter")}</Button>}</TableCell>
             </TableRow>)}
             {alerts.length === 0 && <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground">{tr("maintenance:preventive.aucune_alerte")}</TableCell></TableRow>}
@@ -103,7 +103,7 @@ export function MaintenancePreventive({ tenantId, setup }: { tenantId: string; s
         <p className="mb-2 text-xs text-muted-foreground">{tr("maintenance:plan.simulation_help")}</p>
         {simulation.data?.truncated && <p className="mb-2 text-xs text-muted-foreground">{tr("maintenance:plan.simulation_truncated")}</p>}
         {simulation.error && <p role="alert" className="text-sm text-destructive">{simulation.error.message}</p>}
-        <Table aria-label={tr("maintenance:load.forecast")}>
+        <Table aria-label={tr("maintenance:load.forecast")} mobileColumns={[{ label: tr("maintenance:preventive.echeance"), kind: "primary" }, { label: tr("maintenance:preventive.plan") }, { label: tr("maintenance:preventive.cycle") }]}>
           <TableHeader><TableRow><TableHead>{tr("maintenance:preventive.echeance")}</TableHead><TableHead>{tr("maintenance:preventive.plan")}</TableHead><TableHead>{tr("maintenance:preventive.cycle")}</TableHead></TableRow></TableHeader>
           <TableBody>
             {(simulation.data?.dues ?? []).map((d, i) => <TableRow key={i}>
@@ -227,15 +227,15 @@ function ReadingsDialog({ tenantId, point, canCancel, onClose }: {
     <DialogHeader><DialogTitle>{tr("maintenance:preventive.releves")} {point.code} — {point.label}</DialogTitle></DialogHeader>
     {list.error && <p role="alert" className="text-sm text-destructive">{list.error.message}</p>}
     <div className="max-h-[50vh] overflow-y-auto">
-      <Table aria-label={tr("maintenance:preventive.releves_du_point_de_mesure")}>
+      <Table aria-label={tr("maintenance:preventive.releves_du_point_de_mesure")} mobileColumns={[{ label: tr("maintenance:preventive.date"), kind: "primary" }, { label: tr("maintenance:preventive.valeur") }, { label: tr("maintenance:preventive.saisi_par") }, { label: tr("maintenance:preventive.etat") }]}>
         <TableHeader><TableRow><TableHead>{tr("maintenance:preventive.date")}</TableHead><TableHead>{tr("maintenance:preventive.valeur")}</TableHead><TableHead>{tr("maintenance:preventive.saisi_par")}</TableHead>
-          <TableHead className="text-right">{tr("maintenance:preventive.etat")}</TableHead></TableRow></TableHeader>
+          <TableHead className="md:text-right">{tr("maintenance:preventive.etat")}</TableHead></TableRow></TableHeader>
         <TableBody>
           {rows.map((m) => <TableRow key={m.id} className={m.cancelled_at ? "text-muted-foreground line-through" : ""}>
             <TableCell>{formatMoment(m.reading_at)}</TableCell>
             <TableCell>{formatNumber(Number(m.value))} {point.unit}{m.counter_replaced && <div className="text-xs">{tr("maintenance:preventive.compteur_remplace")}</div>}</TableCell>
             <TableCell>{personName(m.created_by_name)}</TableCell>
-            <TableCell className="text-right">{m.cancelled_at ? <span title={m.cancel_reason ?? ""}>{tr("maintenance:preventive.annule")}</span>
+            <TableCell className="md:text-right">{m.cancelled_at ? <span title={m.cancel_reason ?? ""}>{tr("maintenance:preventive.annule")}</span>
               : m.id === lastValid && canCancel ? <Button size="sm" variant="ghost" onClick={() => { setCancelling(m); setReason(""); }}>{tr("maintenance:preventive.annuler")}</Button>
               : tr("maintenance:preventive.valide")}</TableCell>
           </TableRow>)}

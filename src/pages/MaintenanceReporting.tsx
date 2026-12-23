@@ -49,17 +49,17 @@ function Report({ tenantId, canExport }: { tenantId: string; canExport: boolean 
     <CardContent className="overflow-x-auto">
       {orders.error && <p role="alert" className="text-sm text-destructive">{orders.error.message}</p>}
       <ListTruncated lists={[orders.data]} />
-      <Table aria-label={tr("maintenance:reporting.ordres_de_travail")}>
+      <Table aria-label={tr("maintenance:reporting.ordres_de_travail")} mobileColumns={[{ label: tr("maintenance:reporting.n"), kind: "primary" }, { label: tr("maintenance:reporting.equipement") }, { label: tr("maintenance:reporting.statut") }, { label: tr("maintenance:reporting.prevu") }, { label: tr("maintenance:reporting.reel") }, { label: tr("maintenance:reporting.pieces_xof") }]}>
         <TableHeader><TableRow><TableHead>{tr("maintenance:reporting.n")}</TableHead><TableHead>{tr("maintenance:reporting.equipement")}</TableHead><TableHead>{tr("maintenance:reporting.statut")}</TableHead>
-          <TableHead className="text-right">{tr("maintenance:reporting.prevu")}</TableHead><TableHead className="text-right">{tr("maintenance:reporting.reel")}</TableHead>
-          <TableHead className="text-right">{tr("maintenance:reporting.pieces_xof")}</TableHead></TableRow></TableHeader>
+          <TableHead className="md:text-right">{tr("maintenance:reporting.prevu")}</TableHead><TableHead className="md:text-right">{tr("maintenance:reporting.reel")}</TableHead>
+          <TableHead className="md:text-right">{tr("maintenance:reporting.pieces_xof")}</TableHead></TableRow></TableHeader>
         <TableBody>
           {(orders.data?.rows ?? []).map((o) => <TableRow key={o.id}>
             <TableCell className="font-mono text-xs">{o.number}</TableCell><TableCell>{o.equipment_code}</TableCell>
             <TableCell>{ORDER_STATUS_LABEL[o.status]}</TableCell>
-            <TableCell className="text-right">{formatHours(o.planned_hours)}</TableCell>
-            <TableCell className="text-right">{formatHours(o.actual_hours)}</TableCell>
-            <TableCell className="text-right">{formatMoney(o.parts_value)}</TableCell>
+            <TableCell className="md:text-right">{formatHours(o.planned_hours)}</TableCell>
+            <TableCell className="md:text-right">{formatHours(o.actual_hours)}</TableCell>
+            <TableCell className="md:text-right">{formatMoney(o.parts_value)}</TableCell>
           </TableRow>)}
           {orders.data?.rows.length === 0 && <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground">{tr("maintenance:reporting.aucun_ordre")}</TableCell></TableRow>}
         </TableBody>

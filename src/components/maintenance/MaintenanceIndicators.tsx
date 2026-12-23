@@ -74,17 +74,17 @@ export function MaintenanceIndicators({ tenantId, canExport }: { tenantId: strin
       </CardHeader>
       <CardContent className="overflow-x-auto">
         {costs.error && <p role="alert" className="text-sm text-destructive">{costs.error.message}</p>}
-        <Table aria-label={tr("maintenance:indicators.couts_par_ordre")}>
+        <Table aria-label={tr("maintenance:indicators.couts_par_ordre")} mobileColumns={[{ label: tr("maintenance:indicators.n"), kind: "primary" }, { label: tr("maintenance:indicators.equipement") }, { label: tr("maintenance:indicators.statut") }, { label: tr("maintenance:indicators.prevu") }, { label: tr("maintenance:indicators.reel") }, { label: tr("maintenance:indicators.ecart") }, { label: tr("maintenance:indicators.cloture_financiere") }]}>
           <TableHeader><TableRow><TableHead>{tr("maintenance:indicators.n")}</TableHead><TableHead>{tr("maintenance:indicators.equipement")}</TableHead><TableHead>{tr("maintenance:indicators.statut")}</TableHead>
-            <TableHead className="text-right">{tr("maintenance:indicators.prevu")}</TableHead><TableHead className="text-right">{tr("maintenance:indicators.reel")}</TableHead>
-            <TableHead className="text-right">{tr("maintenance:indicators.ecart")}</TableHead><TableHead>{tr("maintenance:indicators.cloture_financiere")}</TableHead></TableRow></TableHeader>
+            <TableHead className="md:text-right">{tr("maintenance:indicators.prevu")}</TableHead><TableHead className="md:text-right">{tr("maintenance:indicators.reel")}</TableHead>
+            <TableHead className="md:text-right">{tr("maintenance:indicators.ecart")}</TableHead><TableHead>{tr("maintenance:indicators.cloture_financiere")}</TableHead></TableRow></TableHeader>
           <TableBody>
             {(costs.data?.orders ?? []).map((o) => <TableRow key={o.id}>
               <TableCell className="font-mono text-xs">{o.number}</TableCell><TableCell>{o.equipment_code}</TableCell>
               <TableCell>{ORDER_STATUS_LABEL[o.status]}</TableCell>
-              <TableCell className="text-right">{formatMoney(o.planned_total)}</TableCell>
-              <TableCell className="text-right">{formatMoney(o.actual_total)}</TableCell>
-              <TableCell className={`text-right ${Number(o.variance) > 0 ? "text-destructive" : ""}`}>{formatMoney(o.variance)}</TableCell>
+              <TableCell className="md:text-right">{formatMoney(o.planned_total)}</TableCell>
+              <TableCell className="md:text-right">{formatMoney(o.actual_total)}</TableCell>
+              <TableCell className={`md:text-right ${Number(o.variance) > 0 ? "text-destructive" : ""}`}>{formatMoney(o.variance)}</TableCell>
               <TableCell>{o.financially_closed_at ? formatDate(o.financially_closed_at) : "—"}</TableCell>
             </TableRow>)}
             {costs.data?.orders.length === 0 && <TableRow><TableCell colSpan={7} className="text-center text-muted-foreground">
@@ -101,23 +101,23 @@ export function MaintenanceIndicators({ tenantId, canExport }: { tenantId: strin
         {reliability.data?.time_model && <p className="mb-2 text-xs text-muted-foreground" data-testid="eam-reliability-time-model">
           {tr("maintenance:indicators.disponibilite_et_mtbf_rapportes_au_temps_d")} {timeModelText(reliability.data.time_model.basis,
             reliability.data.time_model.calendar_code, reliability.data.time_model.hours_per_day)} {tr("maintenance:indicators.propre_modele_de_l_equipement")}</p>}
-        <Table aria-label={tr("maintenance:indicators.fiabilite_par_equipement")}>
-          <TableHeader><TableRow><TableHead>{tr("maintenance:indicators.equipement")}</TableHead><TableHead className="text-right">{tr("maintenance:indicators.pannes")}</TableHead>
-            <TableHead className="text-right">{tr("maintenance:indicators.ouverture")}</TableHead>
-            <TableHead className="text-right">{tr("maintenance:indicators.arret")}</TableHead><TableHead className="text-right">MTTR</TableHead>
-            <TableHead className="text-right">MTBF</TableHead><TableHead className="text-right">{tr("maintenance:indicators.disponibilite")}</TableHead>
-            <TableHead className="text-right">{tr("maintenance:indicators.risque")}</TableHead></TableRow></TableHeader>
+        <Table aria-label={tr("maintenance:indicators.fiabilite_par_equipement")} mobileColumns={[{ label: tr("maintenance:indicators.equipement"), kind: "primary" }, { label: tr("maintenance:indicators.pannes") }, { label: tr("maintenance:indicators.ouverture") }, { label: tr("maintenance:indicators.arret") }, { label: "MTTR" }, { label: "MTBF" }, { label: tr("maintenance:indicators.disponibilite") }, { label: tr("maintenance:indicators.risque") }]}>
+          <TableHeader><TableRow><TableHead>{tr("maintenance:indicators.equipement")}</TableHead><TableHead className="md:text-right">{tr("maintenance:indicators.pannes")}</TableHead>
+            <TableHead className="md:text-right">{tr("maintenance:indicators.ouverture")}</TableHead>
+            <TableHead className="md:text-right">{tr("maintenance:indicators.arret")}</TableHead><TableHead className="md:text-right">MTTR</TableHead>
+            <TableHead className="md:text-right">MTBF</TableHead><TableHead className="md:text-right">{tr("maintenance:indicators.disponibilite")}</TableHead>
+            <TableHead className="md:text-right">{tr("maintenance:indicators.risque")}</TableHead></TableRow></TableHeader>
           <TableBody>
             {(reliability.data?.equipment ?? []).map((e) => <TableRow key={e.equipment_id}>
               <TableCell>{e.equipment_code} — {e.equipment_name}</TableCell>
-              <TableCell className="text-right">{e.failures}</TableCell>
-              <TableCell className="text-right">{orNa(e.operating_hours ?? null, formatHours)}
+              <TableCell className="md:text-right">{e.failures}</TableCell>
+              <TableCell className="md:text-right">{orNa(e.operating_hours ?? null, formatHours)}
                 {e.time_model === "equipment" && <span className="ml-1 text-xs text-muted-foreground">{tr("maintenance:indicators.propre")}</span>}</TableCell>
-              <TableCell className="text-right">{formatHours(e.downtime_hours)}</TableCell>
-              <TableCell className="text-right">{orNa(e.mttr_hours, formatHours)}</TableCell>
-              <TableCell className="text-right">{orNa(e.mtbf_hours, formatHours)}</TableCell>
-              <TableCell className="text-right">{orNa(e.availability_pct, pct)}</TableCell>
-              <TableCell className="text-right">{e.risk_score ?? "—"}</TableCell>
+              <TableCell className="md:text-right">{formatHours(e.downtime_hours)}</TableCell>
+              <TableCell className="md:text-right">{orNa(e.mttr_hours, formatHours)}</TableCell>
+              <TableCell className="md:text-right">{orNa(e.mtbf_hours, formatHours)}</TableCell>
+              <TableCell className="md:text-right">{orNa(e.availability_pct, pct)}</TableCell>
+              <TableCell className="md:text-right">{e.risk_score ?? "—"}</TableCell>
             </TableRow>)}
             {reliability.data?.equipment.length === 0 && <TableRow><TableCell colSpan={8} className="text-center text-muted-foreground">
               {tr("maintenance:indicators.aucun_equipement_decrit_en_maintenance")}</TableCell></TableRow>}
@@ -151,14 +151,14 @@ function Kpi({ label, value, hint }: { label: string; value: string; hint?: stri
 }
 
 function ParetoTable({ rows }: { rows: MaintenanceParetoRow[] }) {
-  return <Table aria-label={tr("maintenance:indicators.pareto_des_defaillances")}>
-    <TableHeader><TableRow><TableHead>{tr("maintenance:indicators.code")}</TableHead><TableHead>{tr("maintenance:indicators.libelle")}</TableHead><TableHead className="text-right">{tr("maintenance:indicators.evenements")}</TableHead>
-      <TableHead className="text-right">{tr("maintenance:indicators.heures_d_arret")}</TableHead><TableHead className="text-right">{tr("maintenance:indicators.cumul")}</TableHead></TableRow></TableHeader>
+  return <Table aria-label={tr("maintenance:indicators.pareto_des_defaillances")} mobileColumns={[{ label: tr("maintenance:indicators.code"), kind: "primary" }, { label: tr("maintenance:indicators.libelle") }, { label: tr("maintenance:indicators.evenements") }, { label: tr("maintenance:indicators.heures_d_arret") }, { label: tr("maintenance:indicators.cumul") }]}>
+    <TableHeader><TableRow><TableHead>{tr("maintenance:indicators.code")}</TableHead><TableHead>{tr("maintenance:indicators.libelle")}</TableHead><TableHead className="md:text-right">{tr("maintenance:indicators.evenements")}</TableHead>
+      <TableHead className="md:text-right">{tr("maintenance:indicators.heures_d_arret")}</TableHead><TableHead className="md:text-right">{tr("maintenance:indicators.cumul")}</TableHead></TableRow></TableHeader>
     <TableBody>
       {rows.map((r) => <TableRow key={r.code}>
         <TableCell className="font-mono text-xs">{r.code}</TableCell><TableCell>{r.label}</TableCell>
-        <TableCell className="text-right">{r.events}</TableCell><TableCell className="text-right">{formatHours(r.hours)}</TableCell>
-        <TableCell className="text-right">{pct(Number(r.cumulative_pct))}</TableCell>
+        <TableCell className="md:text-right">{r.events}</TableCell><TableCell className="md:text-right">{formatHours(r.hours)}</TableCell>
+        <TableCell className="md:text-right">{pct(Number(r.cumulative_pct))}</TableCell>
       </TableRow>)}
       {rows.length === 0 && <TableRow><TableCell colSpan={5} className="text-center text-muted-foreground">{tr("maintenance:indicators.aucune_defaillance_qualifiee")}</TableCell></TableRow>}
     </TableBody>

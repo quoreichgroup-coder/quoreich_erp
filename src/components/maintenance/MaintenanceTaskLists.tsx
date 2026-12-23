@@ -35,10 +35,10 @@ export function TaskListsTab({ tenantId, setup }: { tenantId: string; setup: Mai
     </CardHeader>
     <CardContent className="overflow-x-auto">
       {engineering.error && <p role="alert" className="text-sm text-destructive">{engineering.error.message}</p>}
-      <Table aria-label={tr("maintenance:task_lists.gammes_d_entretien")}>
+      <Table aria-label={tr("maintenance:task_lists.gammes_d_entretien")} mobileColumns={[{ label: tr("maintenance:task_lists.code_2"), kind: "primary" }, { label: tr("maintenance:task_lists.nom_2") }, { label: tr("maintenance:task_lists.portee") }, { label: tr("maintenance:task_lists.operations") }, { label: tr("maintenance:task_lists.etat") }, { label: tr("maintenance:task_lists.actions"), kind: "actions" }]}>
         <TableHeader><TableRow>
           <TableHead>{tr("maintenance:task_lists.code_2")}</TableHead><TableHead>{tr("maintenance:task_lists.nom_2")}</TableHead><TableHead>{tr("maintenance:task_lists.portee")}</TableHead><TableHead>{tr("maintenance:task_lists.operations")}</TableHead>
-          <TableHead>{tr("maintenance:task_lists.etat")}</TableHead><TableHead className="text-right">{tr("maintenance:task_lists.actions")}</TableHead>
+          <TableHead>{tr("maintenance:task_lists.etat")}</TableHead><TableHead className="md:text-right">{tr("maintenance:task_lists.actions")}</TableHead>
         </TableRow></TableHeader>
         <TableBody>
           {lists.map((t) => <TableRow key={t.id}>
@@ -47,7 +47,7 @@ export function TaskListsTab({ tenantId, setup }: { tenantId: string; setup: Mai
             <TableCell>{t.kind === "specific" ? `${t.equipment_code} — ${t.equipment_name}` : t.class_code ? tr("maintenance:tpl.class_code", { code: t.class_code }) : tr("maintenance:task_lists.generique")}</TableCell>
             <TableCell>{t.operations.length} · {formatHours(t.planned_hours)} · {t.operations.reduce((n, o) => n + o.checks.length, 0)} {tr("maintenance:task_lists.controle_s")}</TableCell>
             <TableCell><MaintenanceStatus status={t.status} label={TASK_LIST_STATUS_LABEL[t.status]} /></TableCell>
-            <TableCell className="space-x-1 whitespace-nowrap text-right">
+            <TableCell className="space-x-1 whitespace-nowrap md:text-right">
               {t.status === "draft" && <>
                 <Button size="sm" variant="outline" disabled={!canEdit} onClick={() => setEditing(t)}>{tr("maintenance:task_lists.modifier")}</Button>
                 <Button size="sm" disabled={!canEdit || busy || t.operations.length === 0}
