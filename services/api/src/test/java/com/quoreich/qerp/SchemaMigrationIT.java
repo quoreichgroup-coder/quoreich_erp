@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "453";
+  private static final String DERNIERE_MIGRATION = "455";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -385,6 +385,8 @@ class SchemaMigrationIT {
           "expense_rates", "expense_advances", "expense_advance_movements",
           // V207, V224 — acquisitions et historique des mouvements d'immobilisations.
           "asset_acquisition_events", "asset_movement_events",
+          // V455 — journal des cessions annulées.
+          "asset_disposal_cancellations",
           // V113 — conformité et risques.
           "risk_settings", "risk_categories", "risk_actions", "risk_control_links", "compliance_settings", "compliance_issues");
 
@@ -904,6 +906,10 @@ class SchemaMigrationIT {
           "gl_recurring_record_run", "gl_recurring_reverse_run", "run_gl_recurring_entries",
           "company_journal_exists", "gl_known_source", "check_company_journal_code", "guard_tenant_journal", "guard_gl_journal_source_rule",
           "financial_statement_accounts",
+          // V454, V455 — grand livre et immobilisations : registre par compte, mois sans dotation, cession annulable,
+          // comptes protégés.
+          "asset_register_accounts", "asset_depreciation_gaps", "asset_depreciation_close_control", "guard_asset_period_close",
+          "cancel_asset_disposal", "guard_asset_category_accounts", "guard_reserved_asset_account",
           // V450 — mesure de base de la saisie (WP31).
           "gl_automation_baseline",
           // V452 — grand livre et ventes : livré non facturé, livres auxiliaires sous leur propre nom.
@@ -1280,7 +1286,9 @@ class SchemaMigrationIT {
           "assets/Lecture montants habilitée", "assets/Création habilitée", "assets/Modification habilitée", "assets/Suppression habilitée",
           "depreciation_entries/Lecture montants habilitée", "depreciation_runs/Lecture montants habilitée",
           "asset_disposals/Lecture montants habilitée", "asset_acquisition_events/asset_acquisition_amounts_read",
-          "asset_movement_events/asset_movement_events_read", "asset_movement_events/asset_movement_events_manage");
+          "asset_movement_events/asset_movement_events_read", "asset_movement_events/asset_movement_events_manage",
+          // V455 — journal des cessions annulées.
+          "asset_disposal_cancellations/Lecture société");
 
   /** V19 — contrôle analytique à la comptabilisation et gardes des imputations. */
   private static final Set<String> DECLENCHEURS_AJOUTES =
@@ -1560,7 +1568,10 @@ class SchemaMigrationIT {
           "eam_order_requisitions/trg_eam_requisition_line_section", "eam_work_orders/trg_eam_default_order_section", "eam_notifications/trg_zz_realtime_notify",
           "eam_work_orders/trg_zz_realtime_notify", "eam_alerts/trg_zz_realtime_notify",
           // V452 — facture de livraison redatée à l'émission quand sa période est close.
-          "ar_invoices/trg_aa_delivery_invoice_date");
+          "ar_invoices/trg_aa_delivery_invoice_date",
+          // V454, V455 — clôture des immobilisations sans dotation, comptes de catégorie figés, comptes réservés au module.
+          "period_locks/trg_asset_depreciation_before_close", "asset_categories/trg_asset_category_accounts",
+          "journal_lines/trg_reserved_asset_account");
 
   /** V38 — synthèse des lots du grand livre. */
   private static final Set<String> VUES_AJOUTEES = Set.of(

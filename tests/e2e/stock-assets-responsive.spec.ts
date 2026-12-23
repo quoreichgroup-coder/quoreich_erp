@@ -129,7 +129,7 @@ test("les filtres d’immobilisations et leur CSV conservent le type choisi", as
   await page.setViewportSize({ width: 1024, height: 900 });
   await expect(page.getByRole("combobox", { name: "Type de mouvement", exact: true })).toContainText("Cession");
   const pending = page.waitForEvent("download");
-  await page.getByText("Export CSV", { exact: true }).click();
+  await page.getByText("Exporter (CSV)", { exact: true }).click();
   const csv = await readFile((await (await pending).path())!, "utf8");
   expect(csv).toContain("DIS00001"); expect(csv).not.toContain("FA-MOBILE");
 });
@@ -141,7 +141,7 @@ test("le lecteur ne récupère aucun montant masqué dans les cartes ou leurs at
   const row = table(page).locator("tbody tr").filter({ hasText: "FA-MOBILE-001" });
   await expect(row).toContainText("•••••");
   expect(await row.evaluate(e => e.outerHTML)).not.toContain("987654");
-  await expect(page.getByText("Export CSV", { exact: true })).toBeDisabled();
+  await expect(page.getByText("Exporter (CSV)", { exact: true })).toBeDisabled();
   await expect(page.getByRole("button", { name: "Calculer les amortissements", exact: true })).toBeDisabled();
   await expect(page.getByRole("button", { name: "Contre-passer le dernier calcul", exact: true })).toHaveCount(0);
   await page.goto("/inventory/transactions");

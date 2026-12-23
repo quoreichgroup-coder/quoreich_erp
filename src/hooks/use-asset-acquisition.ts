@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { apiGet, apiPost, isApiEnabled } from "@/api/client";
 import { useTenantId } from "@/hooks/use-tenant";
+import { tr } from "@/i18n";
 import { supabase } from "@/integrations/supabase/client";
 
 type AcquisitionSource = {
@@ -55,7 +56,7 @@ function useAcquisitionAction<Arguments extends Record<string, unknown>>(action:
   return useMutation({
     retry: false,
     mutationFn: async (args: Arguments): Promise<AcquisitionAsset> => {
-      if (!tenantId) throw new Error("Aucune société sélectionnée.");
+      if (!tenantId) throw new Error(tr("assets:hooks.no_company"));
       if (isApiEnabled()) return apiPost<AcquisitionAsset>(`/api/v1/assets/actions/${action}`, args);
       const { data, error } = await db.rpc(action, args).retry(false);
       if (error) throw new Error(error.message);

@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { apiGet, isApiEnabled } from "@/api/client";
 import { useTenantId } from "@/hooks/use-tenant";
+import { tr } from "@/i18n";
 
 export type Asset = {
   id: string; tenant_id: string; asset_code: string; name: string; category_id: string | null;
@@ -31,11 +32,11 @@ async function assetRows<T>(config: AssetRead, tenantId: string, signal: AbortSi
     const { data, error, count } = await query.range(rows.length, rows.length + 499).abortSignal(signal).retry(false);
     if (error) throw error;
     if (!data?.length) {
-      if (typeof count === "number" && rows.length < count) throw new Error("Lecture des immobilisations incomplète. Réessayez.");
+      if (typeof count === "number" && rows.length < count) throw new Error(tr("assets:hooks.read_incomplete"));
       break;
     }
     const page = JSON.stringify(data);
-    if (page === previousPage) throw new Error("La pagination des immobilisations n’a pas avancé. Réessayez.");
+    if (page === previousPage) throw new Error(tr("assets:hooks.pagination_stuck"));
     previousPage = page;
     rows.push(...data);
     if (typeof count === "number" && rows.length >= count) break;
@@ -66,7 +67,7 @@ export function useAssetRegister() {
   return useAssetRows<{ asset_id: string; asset_code: string; name: string; category_name: string | null; acquisition_date: string; acquisition_cost: number | null; accumulated_depreciation: number | null; net_book_value: number | null; salvage_value: number | null; depreciation_method: string; useful_life_months: number; status: string; location: string | null; assigned_to: string | null }>({ key: "assets-register", table: "fixed_assets_register_view", endpoint: "/api/v1/assets/register", order: "acquisition_date", ascending: false });
 }
 export function useAssetDisposals() {
-  return useAssetRows<{ id: string; asset_id: string; disposal_date: string; disposal_type: string; sale_price: number | null; net_book_value_at_disposal: number | null; gain_loss: number | null; notes: string | null; journal_entry_id: string | null; entry: { piece_number: string; status: string } | null }>({ key: "asset-disposals", table: "asset_disposals_read_view", endpoint: "/api/v1/assets/disposals", order: "disposal_date", ascending: false });
+  return useAssetRows<{ id: string; asset_id: string; disposal_date: string; disposal_type: string; sale_price: number | null; net_book_value_at_disposal: number | null; gain_loss: number | null; notes: string | null; journal_entry_id: string | null; source_ar_invoice_line_id?: string | null; treasury_transaction_id?: string | null; entry: { piece_number: string; status: string } | null }>({ key: "asset-disposals", table: "asset_disposals_read_view", endpoint: "/api/v1/assets/disposals", order: "disposal_date", ascending: false });
 }
 export function useAssetDepreciationEntries(assetId?: string) {
   return useAssetRows<AssetDepreciationEntry>({ key: "depreciation-entries", table: "asset_depreciation_entries_read_view", endpoint: `/api/v1/assets/depreciation-entries${assetId ? `?assetId=${encodeURIComponent(assetId)}` : ""}`, assetId, order: "period_date" });

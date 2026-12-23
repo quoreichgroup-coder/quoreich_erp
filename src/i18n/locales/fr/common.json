@@ -774,7 +774,7 @@
     },
     "to_approve": "À approuver",
     "checks": {
-      "UNBALANCED": "EMPTY_POSTED",
+      "UNBALANCED": "Écriture déséquilibrée",
       "EMPTY_POSTED": "Écriture sans ligne",
       "LARGE_ENTRY": "Montant au-delà du seuil",
       "DUPLICATE": "Doublon probable",
@@ -788,7 +788,9 @@
       "RECON_ADVANCES": "Concordance acomptes clients",
       "RECON_AP": "Concordance fournisseurs",
       "RECON_TRE": "Concordance trésorerie",
-      "RECON_STK": "Concordance stock"
+      "RECON_STK": "Concordance stock",
+      "RECON_FA_GROSS": "Concordance immobilisations (valeur brute)",
+      "RECON_FA_DEPR": "Concordance amortissements"
     }
   },
   "hide_help": "Masquer l'aide",

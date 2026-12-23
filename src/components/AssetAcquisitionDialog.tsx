@@ -1,6 +1,8 @@
 import { useId, useState } from "react";
 import { FilePlus2 } from "lucide-react";
 import { toast } from "sonner";
+import { useTranslation } from "react-i18next";
+import { tr } from "@/i18n";
 import { useAssetCategoriesV75 } from "@/hooks/use-asset-accounting";
 import { useAssetAcquisitionSources, useCancelAssetAcquisition, useCreateAssetFromInvoice } from "@/hooks/use-asset-acquisition";
 import { formatDate, formatNumber } from "@/lib/locale-format";
@@ -13,6 +15,7 @@ import { Textarea } from "@/components/ui/textarea";
 const selectClass = "h-10 w-full rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 export function AssetAcquisitionDialog({ disabled = false, primary = false }: { disabled?: boolean; primary?: boolean } = {}) {
+  const { t } = useTranslation("assets");
   const id = useId();
   const [open, setOpen] = useState(false);
   const [choice, setChoice] = useState({ tenantId: undefined as string | undefined, lineId: "", categoryId: "", date: "", split: "" as "" | "unit" | "line" });
@@ -45,27 +48,27 @@ export function AssetAcquisitionDialog({ disabled = false, primary = false }: { 
     }}>
       <DialogTrigger asChild>
         <Button type="button" variant={primary ? "default" : "outline"} disabled={disabled}>
-          <FilePlus2 aria-hidden="true" className="mr-2 size-4" /> Depuis une facture fournisseur
+          <FilePlus2 aria-hidden="true" className="mr-2 size-4" /> {t("acquisition.from_invoice")}
         </Button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Créer depuis une facture fournisseur</DialogTitle>
-          <DialogDescription>La fiche reprend la ligne déjà comptabilisée. Le code est attribué à la création.</DialogDescription>
+          <DialogTitle>{t("acquisition.title")}</DialogTitle>
+          <DialogDescription>{t("acquisition.description")}</DialogDescription>
         </DialogHeader>
         {failed ? (
           <div className="space-y-2" role="alert">
-            {sources.isError && <p className="text-sm text-destructive">{sources.error?.message ?? "Les lignes de facture sont indisponibles."}</p>}
-            {categories.isError && <p className="text-sm text-destructive">{categories.error?.message ?? "Les catégories sont indisponibles."}</p>}
+            {sources.isError && <p className="text-sm text-destructive">{sources.error?.message ?? t("acquisition.lines_unavailable")}</p>}
+            {categories.isError && <p className="text-sm text-destructive">{categories.error?.message ?? t("acquisition.categories_unavailable")}</p>}
             <Button type="button" variant="outline" onClick={() => {
               if (sources.isError) void sources.refetch();
               if (categories.isError) void categories.refetch();
-            }}>Réessayer</Button>
+            }}>{tr("common:actions.retry")}</Button>
           </div>
         ) : loading ? (
-          <p role="status" className="text-sm text-muted-foreground">Chargement des lignes et catégories…</p>
+          <p role="status" className="text-sm text-muted-foreground">{t("acquisition.loading")}</p>
         ) : !sources.data?.length ? (
-          <p className="text-sm text-muted-foreground">Aucune ligne de facture comptabilisée sur un compte d’immobilisation n’est disponible.</p>
+          <p className="text-sm text-muted-foreground">{t("acquisition.no_line")}</p>
         ) : (
           <form className="grid gap-4" onSubmit={event => {
             event.preventDefault();
@@ -74,23 +77,23 @@ export function AssetAcquisitionDialog({ disabled = false, primary = false }: { 
               onSuccess: ({ asset_code, assets }) => {
                 const count = assets?.length ?? 1;
                 toast.success(count > 1
-                  ? `${count} immobilisations créées (${asset_code} à ${assets![count - 1].asset_code})`
-                  : `Immobilisation ${asset_code} créée`);
+                  ? tr("assets:acquisition.created_several", { total: count, first: asset_code, last: assets![count - 1].asset_code })
+                  : tr("assets:acquisition.created_single", { code: asset_code }));
                 setOpen(false);
               },
             });
           }}>
             <div className="grid gap-2">
-              <Label htmlFor={`${id}-source`}>Ligne de facture</Label>
+              <Label htmlFor={`${id}-source`}>{t("acquisition.invoice_line")}</Label>
               <select id={`${id}-source`} className={selectClass} value={line?.line_id ?? ""} required disabled={create.isPending}
                 onChange={event => {
                   setChoice({ tenantId: sources.tenantId, lineId: event.target.value, categoryId: "", date: "", split: "" });
                   create.reset();
                 }}>
-                <option value="">Sélectionner une ligne</option>
+                <option value="">{t("acquisition.select_line")}</option>
                 {sources.data.map(row => (
                   <option key={row.line_id} value={row.line_id}>
-                    {row.invoice_number} · {row.supplier_name} · Ligne {row.line_no} · {row.description}
+                    {t("acquisition.line_option", { invoice: row.invoice_number, supplier: row.supplier_name, line: row.line_no, description: row.description })}
                   </option>
                 ))}
               </select>
@@ -98,50 +101,49 @@ export function AssetAcquisitionDialog({ disabled = false, primary = false }: { 
             {line && (
               <>
                 <dl className="grid grid-cols-2 gap-3 rounded-md border p-3 text-sm">
-                  <div><dt className="text-muted-foreground">Coût d’acquisition</dt><dd className="font-medium">{formatNumber(Number(line.acquisition_cost), { maximumFractionDigits: 2 })} {line.currency}</dd></div>
-                  <div><dt className="text-muted-foreground">Date d’acquisition</dt><dd>{formatDate(line.invoice_date)}</dd></div>
-                  <div><dt className="text-muted-foreground">Compte</dt><dd>{line.account_code}</dd></div>
-                  <div><dt className="text-muted-foreground">Quantité de la ligne</dt><dd>{formatNumber(Number(line.quantity), { maximumFractionDigits: 4 })}</dd></div>
+                  <div><dt className="text-muted-foreground">{t("acquisition.cost")}</dt><dd className="font-medium">{formatNumber(Number(line.acquisition_cost), { maximumFractionDigits: 2 })} {line.currency}</dd></div>
+                  <div><dt className="text-muted-foreground">{t("acquisition.date")}</dt><dd>{formatDate(line.invoice_date)}</dd></div>
+                  <div><dt className="text-muted-foreground">{t("acquisition.account")}</dt><dd>{line.account_code}</dd></div>
+                  <div><dt className="text-muted-foreground">{t("acquisition.line_quantity")}</dt><dd>{formatNumber(Number(line.quantity), { maximumFractionDigits: 4 })}</dd></div>
                 </dl>
                 {reclassed > 0 && (
                   <p className="text-sm text-muted-foreground">
-                    Réception avec factures non parvenues : {formatNumber(reclassed, { maximumFractionDigits: 2 })} {line.currency} passés
-                    en achats à la réception seront reclassés sur le compte {line.account_code} (écriture OD à la date de la facture).
+                    {t("acquisition.reclassification", { amount: formatNumber(reclassed, { maximumFractionDigits: 2 }), currency: line.currency, account: line.account_code })}
                   </p>
                 )}
                 {splittable && (
                   <fieldset className="grid gap-2">
-                    <legend className="mb-1 text-sm font-medium">Fiches à créer</legend>
+                    <legend className="mb-1 text-sm font-medium">{t("acquisition.records_to_create")}</legend>
                     <label className="flex items-start gap-2 text-sm">
                       <input type="radio" name={`${id}-split`} className="mt-1" checked={perUnit} disabled={create.isPending}
                         onChange={() => { setChoice(current => ({ ...current, split: "unit" })); create.reset(); }} />
-                      <span>Une immobilisation par unité ({formatNumber(quantity)} fiches de{" "}
-                        {formatNumber(Math.round(Number(line.acquisition_cost) / quantity * 100) / 100, { maximumFractionDigits: 2 })} {line.currency} environ)</span>
+                      <span>{t("acquisition.per_unit", { quantity: formatNumber(quantity),
+                        amount: formatNumber(Math.round(Number(line.acquisition_cost) / quantity * 100) / 100, { maximumFractionDigits: 2 }), currency: line.currency })}</span>
                     </label>
                     <label className="flex items-start gap-2 text-sm">
                       <input type="radio" name={`${id}-split`} className="mt-1" checked={!perUnit} disabled={create.isPending}
                         onChange={() => { setChoice(current => ({ ...current, split: "line" })); create.reset(); }} />
-                      <span>Une seule immobilisation pour la ligne</span>
+                      <span>{t("acquisition.single")}</span>
                     </label>
                   </fieldset>
                 )}
                 {matchingCategories.length === 0 ? (
-                  <p className="text-sm text-destructive" role="alert">Configurez une catégorie sur le compte {line.account_code} pour utiliser cette ligne.</p>
+                  <p className="text-sm text-destructive" role="alert">{t("acquisition.configure_category", { account: line.account_code })}</p>
                 ) : (
                   <div className="grid gap-2">
-                    <Label htmlFor={`${id}-category`}>Catégorie</Label>
+                    <Label htmlFor={`${id}-category`}>{t("acquisition.category")}</Label>
                     <select id={`${id}-category`} className={selectClass} required value={categoryId} disabled={create.isPending}
                       onChange={event => { setChoice(current => ({ ...current, categoryId: event.target.value })); create.reset(); }}>
-                      <option value="">Sélectionner une catégorie</option>
+                      <option value="">{t("acquisition.select_category")}</option>
                       {matchingCategories.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}
                     </select>
                     {category && <p className="text-sm text-muted-foreground">
-                      {category.depreciation_method === "declining_balance" ? "Dégressif" : "Linéaire"} · {category.useful_life_years} an(s)
+                      {category.depreciation_method === "declining_balance" ? t("acquisition.declining") : t("acquisition.straight_line")} · {t("acquisition.years", { years: category.useful_life_years })}
                     </p>}
                   </div>
                 )}
                 <div className="grid gap-2">
-                  <Label htmlFor={`${id}-date`}>Date de mise en service</Label>
+                  <Label htmlFor={`${id}-date`}>{t("acquisition.in_service_date")}</Label>
                   <Input id={`${id}-date`} type="date" min={line.invoice_date} value={date} required disabled={create.isPending}
                     onChange={event => { setChoice(current => ({ ...current, date: event.target.value })); create.reset(); }} />
                 </div>
@@ -149,9 +151,9 @@ export function AssetAcquisitionDialog({ disabled = false, primary = false }: { 
             )}
             {create.error && <p className="text-sm text-destructive" role="alert">{create.error.message}</p>}
             <DialogFooter>
-              <DialogClose asChild><Button type="button" variant="outline" disabled={create.isPending}>Fermer</Button></DialogClose>
+              <DialogClose asChild><Button type="button" variant="outline" disabled={create.isPending}>{t("acquisition.close")}</Button></DialogClose>
               <Button type="submit" disabled={!line || !category || date < line.invoice_date || create.isPending}>
-                {create.isPending ? "Création…" : perUnit ? `Créer ${formatNumber(quantity)} immobilisations` : "Créer l’immobilisation"}
+                {create.isPending ? t("acquisition.creating") : perUnit ? t("acquisition.create_several", { quantity: formatNumber(quantity) }) : t("acquisition.create_single")}
               </Button>
             </DialogFooter>
           </form>
@@ -166,6 +168,7 @@ export function AssetAcquisitionCancellation({ asset, onDone, disabled = false }
   onDone?: () => void;
   disabled?: boolean;
 }) {
+  const { t } = useTranslation("assets");
   const id = useId();
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
@@ -179,33 +182,33 @@ export function AssetAcquisitionCancellation({ asset, onDone, disabled = false }
       setOpen(next);
     }}>
       <DialogTrigger asChild>
-        <Button type="button" variant="outline" disabled={disabled}>Annuler la création depuis la facture</Button>
+        <Button type="button" variant="outline" disabled={disabled}>{t("acquisition.cancel_creation")}</Button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Annuler la création de l’immobilisation</DialogTitle>
-          <DialogDescription>Si les fiches sont encore inutilisées, cette opération retire du registre toutes les immobilisations créées depuis la même ligne de facture, contre-passe un éventuel reclassement et rend la ligne disponible.</DialogDescription>
+          <DialogTitle>{t("acquisition.cancel_title")}</DialogTitle>
+          <DialogDescription>{t("acquisition.cancel_description")}</DialogDescription>
         </DialogHeader>
         <form className="grid gap-4" onSubmit={event => {
           event.preventDefault();
           if (!reason.trim() || cancel.isPending) return;
           cancel.mutate({ _asset: asset.id, _reason: reason.trim() }, {
             onSuccess: () => {
-              toast.success("Création annulée");
+              toast.success(tr("assets:acquisition.creation_cancelled"));
               setOpen(false);
               onDone?.();
             },
           });
         }}>
           <div className="grid gap-2">
-            <Label htmlFor={id}>Motif</Label>
+            <Label htmlFor={id}>{t("acquisition.reason")}</Label>
             <Textarea id={id} value={reason} onChange={event => { setReason(event.target.value); cancel.reset(); }} required disabled={cancel.isPending} />
           </div>
           {cancel.error && <p className="text-sm text-destructive" role="alert">{cancel.error.message}</p>}
           <DialogFooter>
-            <DialogClose asChild><Button type="button" variant="outline" disabled={cancel.isPending}>Fermer</Button></DialogClose>
+            <DialogClose asChild><Button type="button" variant="outline" disabled={cancel.isPending}>{t("acquisition.close")}</Button></DialogClose>
             <Button type="submit" variant="destructive" disabled={!reason.trim() || cancel.isPending}>
-              {cancel.isPending ? "Annulation…" : "Confirmer l’annulation"}
+              {cancel.isPending ? t("acquisition.cancelling") : t("acquisition.confirm_cancel")}
             </Button>
           </DialogFooter>
         </form>

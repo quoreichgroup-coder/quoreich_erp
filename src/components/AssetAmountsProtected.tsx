@@ -1,12 +1,14 @@
 import { LockKeyhole } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
 export function AssetAmountsProtected() {
+  const { t } = useTranslation("assets");
   return (
     <Alert role="status">
       <LockKeyhole className="size-4" />
-      <AlertTitle>Montants protégés</AlertTitle>
-      <AlertDescription>Les montants, graphiques et taux financiers nécessitent le droit de consultation des montants.</AlertDescription>
+      <AlertTitle>{t("shared.amounts_protected_title")}</AlertTitle>
+      <AlertDescription>{t("shared.amounts_protected_description")}</AlertDescription>
     </Alert>
   );
 }
