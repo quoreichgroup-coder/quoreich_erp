@@ -97,6 +97,12 @@ export function formatMoney(amount: number, currency: string, locale: string = c
 const DATE_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 /** Date comptable AAAA-MM-JJ : affichée au même jour partout (calcul en UTC, jamais d'instant local). */
+/** Date du jour au format AAAA-MM-JJ dans le fuseau du poste (toISOString donnerait le jour UTC). */
+export function localIsoDate(date: Date = new Date()): string {
+  const two = (value: number) => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`;
+}
+
 export function formatDate(value: string | null | undefined, locale: string = currentLocale,
   options: Intl.DateTimeFormatOptions = { day: "2-digit", month: "2-digit", year: "numeric" }): string {
   if (!value) return "—";
@@ -108,11 +114,12 @@ export function formatDate(value: string | null | undefined, locale: string = cu
 
 /** Horodatage (instant) : affiché dans le fuseau de la société, sinon celui du navigateur. */
 export function formatDateTime(value: string | Date | null | undefined, locale: string = currentLocale,
-  timeZone: string | undefined = currentTimeZone): string {
+  timeZone: string | undefined = currentTimeZone, seconds = false): string {
   if (!value) return "—";
   const date = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(date.getTime())) return String(value);
-  return new Intl.DateTimeFormat(locale, { dateStyle: "short", timeStyle: "short", timeZone: validTimeZone(timeZone) }).format(date);
+  // Les secondes ordonnent les événements d'une piste d'audit survenus dans la même minute.
+  return new Intl.DateTimeFormat(locale, { dateStyle: "short", timeStyle: seconds ? "medium" : "short", timeZone: validTimeZone(timeZone) }).format(date);
 }
 
 /** Mois abrégé d'un graphique (AAAA-MM) : même règle que les dates comptables. */

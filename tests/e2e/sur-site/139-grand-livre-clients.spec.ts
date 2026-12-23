@@ -32,11 +32,12 @@ test("API : écriture de facture protégée, encours émis, piste d'audit, seuil
   expect(corps.error).toContain("une facture client");
   expect(corps.error).toContain("Annulez la pièce dans son module");
 
-  const factures = await (await page.request.get(`${API}/api/v1/ar/invoices`, { headers })).json() as Array<{ customer_id: string; status: string; total: number; amount_paid: number }>;
+  const factures = await (await page.request.get(`${API}/api/v1/ar/invoices`, { headers })).json() as Array<{ customerId: string; status: string; total: number; amountPaid: number }>;
   const encours = await (await page.request.get(`${API}/api/v1/ar/credit-exposure`, { headers })).json() as Array<{ customer_id: string; outstanding: number }>;
   for (const ligne of encours.filter((e) => Number(e.outstanding) > 0)) {
-    const emis = factures.filter((f) => f.customer_id === ligne.customer_id && !["draft", "paid", "cancelled"].includes(f.status))
-      .reduce((s, f) => s + Number(f.total) - Number(f.amount_paid), 0);
+    // La liste typée des factures est en camelCase (ArInvoiceView) ; l'encours est une vue, en snake_case.
+    const emis = factures.filter((f) => f.customerId === ligne.customer_id && !["draft", "paid", "cancelled"].includes(f.status))
+      .reduce((s, f) => s + Number(f.total) - Number(f.amountPaid), 0);
     expect(Number(ligne.outstanding), "encours au plus égal aux factures émises ouvertes").toBeLessThanOrEqual(emis + 0.01);
   }
 

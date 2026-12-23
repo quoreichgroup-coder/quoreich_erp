@@ -92,6 +92,26 @@ class EmplacementsReceptionLivraisonIT {
     assertThat(observe("SELECT b.code FROM dn_lines l JOIN warehouse_bins b ON b.id = l.bin_id WHERE l.dn_id = '" + dn + "'")).isEqualTo("A02");
     assertThat(observe("SELECT warehouse_id::text FROM stock_movements WHERE reference_id = '" + dn + "'"))
         .as("l'emplacement fixe le dépôt de sortie").isEqualTo(depot);
+
+    // V452 : le retour client revient dans le dépôt et l'emplacement de la sortie, choisi ou automatique.
+    execute("DELETE FROM ar_invoices WHERE dn_id = '" + dn + "'");
+    String ligne = observe("SELECT id::text FROM dn_lines WHERE dn_id = '" + dn + "'");
+    String retour = asUser("SELECT create_customer_return('" + dn + "', 'Erreur de référence', CURRENT_DATE, jsonb_build_array(jsonb_build_object("
+        + "'dn_line_id', '" + ligne + "', 'quantity', 1)), false)::text");
+    assertThat(bin(a02, article)).as("retour dans l'emplacement de prélèvement").isEqualTo("4");
+    assertThat(observe("SELECT warehouse_id::text FROM stock_movements WHERE reference_id = '" + retour + "'")).isEqualTo(depot);
+
+    String auto = asUser("SELECT post_delivery('" + commandeClient + "', jsonb_build_array(jsonb_build_object('so_line_id','" + ligneClient
+        + "','quantity',1)))::text");
+    String avant = observe("SELECT trim_scale(sum(quantity)) FROM item_bin_stock WHERE item_id = '" + article + "'");
+    execute("DELETE FROM ar_invoices WHERE dn_id = '" + auto + "'");
+    String ligneAuto = observe("SELECT id::text FROM dn_lines WHERE dn_id = '" + auto + "'");
+    String retourAuto = asUser("SELECT create_customer_return('" + auto + "', 'Colis refusé', CURRENT_DATE, jsonb_build_array(jsonb_build_object("
+        + "'dn_line_id', '" + ligneAuto + "', 'quantity', 1)), false)::text");
+    assertThat(observe("SELECT warehouse_id::text FROM stock_movements WHERE reference_id = '" + retourAuto + "'"))
+        .as("sortie sans emplacement choisi : le retour revient dans le même dépôt").isEqualTo(depot);
+    assertThat(observe("SELECT trim_scale(sum(quantity) - " + avant + ") FROM item_bin_stock WHERE item_id = '" + article + "'"))
+        .as("l'unité retournée est rangée dans un emplacement du dépôt").isEqualTo("1");
   }
 
   @Test

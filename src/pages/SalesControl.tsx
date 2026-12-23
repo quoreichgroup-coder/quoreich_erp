@@ -14,7 +14,13 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Activity, Clock, History, Download, Loader2 } from "lucide-react";
+import { Activity, Clock, History, Download, Loader2, PackageCheck } from "lucide-react";
+import { SalesDeliveredNotInvoiced } from "@/components/SalesDeliveredNotInvoiced";
+import { tr } from "@/i18n";
+import { lazyValue } from "@/i18n/lazy-value";
+import { useTranslation } from "react-i18next";
+import { formatDate, formatDateTime, formatMoney, formatNumber } from "@/lib/locale-format";
+import { useBaseCurrency } from "@/hooks/use-exchange-rates";
 import {
   useSalesPipeline,
   useSalesSLA,
@@ -22,9 +28,27 @@ import {
   useSalesSettings,
 } from "@/hooks/use-sales-data";
 
-const salesStatusLabel: Record<string, string> = {"draft":"Brouillon","sent":"Envoyé","accepted":"Accepté","expired":"Expiré","converted":"Converti","confirmed":"Confirmée","in_production":"En préparation","partially_delivered":"Partiellement livrée","delivered":"Livrée","completed":"Terminée","cancelled":"Annulé","pending":"En attente","pending_approval":"En approbation","approved":"Approuvé","validated":"Validée","posted":"Comptabilisée","rejected":"Rejeté"};
+const salesStatusLabel: Record<string, string> = lazyValue(() => ({
+  draft: tr("sales:control.status_draft"),
+  sent: tr("sales:control.status_sent"),
+  accepted: tr("sales:control.status_accepted"),
+  expired: tr("sales:control.status_expired"),
+  converted: tr("sales:control.status_converted"),
+  confirmed: tr("sales:control.status_confirmed"),
+  in_production: tr("sales:control.status_in_production"),
+  partially_delivered: tr("sales:control.status_partially_delivered"),
+  delivered: tr("sales:control.status_delivered"),
+  completed: tr("sales:control.status_completed"),
+  cancelled: tr("sales:control.status_cancelled"),
+  pending: tr("sales:control.status_pending"),
+  pending_approval: tr("sales:control.status_pending_approval"),
+  approved: tr("sales:control.status_approved"),
+  validated: tr("sales:control.status_validated"),
+  posted: tr("sales:control.status_posted"),
+  rejected: tr("sales:control.status_rejected"),
+}));
 
-const fmt = (n: number | string | null | undefined) => Number(n || 0).toLocaleString("fr-FR");
+const fmt = (n: number | string | null | undefined) => formatNumber(Number(n || 0), { maximumFractionDigits: 3 });
 
 function csvDownload(filename: string, rows: (string | number | null | undefined)[][]) {
   const csv = rows.map((r) => r.map((c) => `"${String(c ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
@@ -38,6 +62,8 @@ function csvDownload(filename: string, rows: (string | number | null | undefined
 }
 
 export default function SalesControl() {
+  const { t } = useTranslation("sales");
+  const base = useBaseCurrency();
   const { data: pipeline = [], isLoading: lp } = useSalesPipeline();
   const { data: sla = [], isLoading: ls } = useSalesSLA();
   const { data: audit = [], isLoading: la } = useSalesAudit();
@@ -56,14 +82,21 @@ export default function SalesControl() {
     return "text-destructive";
   };
 
+  const stageLabel = {
+    quote: t("control.stage_quote"),
+    sales_order: t("control.stage_sales_order"),
+    delivered: t("control.stage_delivered"),
+    invoiced: t("control.stage_invoiced"),
+  };
+
   const exportSLA = () => {
     const header = [
-      "SO #",
-      "Date commande",
-      "Quote→SO (h)",
-      "SO→DN (j)",
-      "DN→Facture (j)",
-      "Statut",
+      t("control.col_order_number"),
+      t("control.col_order_date"),
+      t("control.col_quote_to_order"),
+      t("control.col_order_to_delivery"),
+      t("control.col_delivery_to_invoice"),
+      t("control.col_status"),
     ];
     const rows: (string | number | null | undefined)[][] = [
       header,
@@ -77,7 +110,9 @@ export default function SalesControl() {
       ]),
       [],
       [
-        `Seuils — Quote: ${SLA_Q_HOURS}h · Quote→SO: ${SLA_Q2SO_HOURS}h · SO→DN: ${SLA_SO2DN_DAYS}j · DN→Facture: ${SLA_DN2INV_DAYS}j`,
+        t("control.csv_thresholds", {
+          quote: SLA_Q_HOURS, quote_to_order: SLA_Q2SO_HOURS, order_to_delivery: SLA_SO2DN_DAYS, delivery_to_invoice: SLA_DN2INV_DAYS,
+        }),
       ],
     ];
     csvDownload(`sales_sla_${new Date().toISOString().slice(0, 10)}.csv`, rows);
@@ -85,27 +120,31 @@ export default function SalesControl() {
 
   return (
     <PageShell>
-      <Breadcrumb items={[{ label: "Finance" }, { label: "Ventes", href: "/sales" }, { label: "Contrôle" }]} />
+      <Breadcrumb items={[{ label: t("control.bc_finance") }, { label: t("control.bc_sales"), href: "/sales" }, { label: t("control.bc_control") }]} />
       <GuidanceBanner
-        title="Contrôle des ventes"
-        description="Pipeline temps réel, SLA cycle Quote → SO → DN → Facture, et journal d'audit des changements de rôles."
+        title={t("control.title")}
+        description={t("control.guidance")}
       />
 
-      <PageHeader title="Contrôle des ventes" />
+      <PageHeader title={t("control.title")} />
 
       <Tabs defaultValue="pipeline">
         <TabsList className="mb-3">
           <TabsTrigger value="pipeline" className="gap-1.5">
             <Activity className="w-3.5 h-3.5" />
-            Pipeline
+            {t("control.tab_pipeline")}
           </TabsTrigger>
           <TabsTrigger value="sla" className="gap-1.5">
             <Clock className="w-3.5 h-3.5" />
-            SLA Cycle
+            {t("control.tab_sla")}
+          </TabsTrigger>
+          <TabsTrigger value="uninvoiced" className="gap-1.5">
+            <PackageCheck className="w-3.5 h-3.5" />
+            {t("uninvoiced.tab")}
           </TabsTrigger>
           <TabsTrigger value="audit" className="gap-1.5">
             <History className="w-3.5 h-3.5" />
-            Audit
+            {t("control.tab_audit")}
           </TabsTrigger>
         </TabsList>
 
@@ -117,7 +156,7 @@ export default function SalesControl() {
                 <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />
               </div>
             ) : (
-              ["quote", "sales_order", "delivered", "invoiced"].map((stage) => {
+              (["quote", "sales_order", "delivered", "invoiced"] as const).map((stage) => {
                 const row = pipeline.find(
                   (p) => (p as { stage: string }).stage === stage
                 ) as { docs?: number; amount?: number } | undefined;
@@ -125,11 +164,11 @@ export default function SalesControl() {
                   <Card key={stage} className="border-border">
                     <CardContent className="p-3.5">
                       <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
-                        {stage.replace("_", " ")}
+                        {stageLabel[stage]}
                       </div>
                       <div className="text-2xl font-semibold tabular-nums mt-1">{fmt(row?.docs)}</div>
                       <div className="text-[11px] text-muted-foreground mt-0.5">
-                        {fmt(row?.amount)} XOF
+                        {formatMoney(Number(row?.amount || 0), base)}
                       </div>
                     </CardContent>
                   </Card>
@@ -144,15 +183,16 @@ export default function SalesControl() {
           <Card className="border-border">
             <CardHeader className="p-4 pb-2 flex flex-row items-start justify-between">
               <div>
-                <CardTitle className="text-sm">Cycle time Quote → SO → DN → Facture</CardTitle>
+                <CardTitle className="text-sm">{t("control.sla_title")}</CardTitle>
                 <p className="text-[11px] text-muted-foreground">
-                  Seuils : Quote→SO {SLA_Q2SO_HOURS}h · SO→DN {SLA_SO2DN_DAYS}j · DN→Facture{" "}
-                  {SLA_DN2INV_DAYS}j
+                  {t("control.sla_thresholds", {
+                    quote_to_order: SLA_Q2SO_HOURS, order_to_delivery: SLA_SO2DN_DAYS, delivery_to_invoice: SLA_DN2INV_DAYS,
+                  })}
                 </p>
               </div>
               <div className="flex items-center gap-2 flex-wrap">
                 <Button asChild size="sm" variant="ghost" className="h-7 text-[11px]">
-                  <a href="/sales/settings">Configurer SLA…</a>
+                  <a href="/sales/settings">{t("control.configure_sla")}</a>
                 </Button>
                 <Button
                   size="sm"
@@ -161,7 +201,7 @@ export default function SalesControl() {
                   disabled={!sla || sla.length === 0}
                 >
                   <Download className="w-3 h-3 mr-1" />
-                  Exporter (CSV)
+                  {t("control.export_csv")}
                 </Button>
               </div>
             </CardHeader>
@@ -172,18 +212,18 @@ export default function SalesControl() {
                 </div>
               ) : sla.length === 0 ? (
                 <div className="py-12 text-center text-xs text-muted-foreground">
-                  Aucune donnée SLA
+                  {t("control.sla_empty")}
                 </div>
               ) : (
-                <Table aria-label="Délais du cycle des ventes">
+                <Table aria-label={t("control.sla_table_label")}>
                   <TableHeader>
                     <TableRow className="bg-muted/30 text-[11px]">
-                      <TableHead>SO #</TableHead>
-                      <TableHead>Date commande</TableHead>
-                      <TableHead className="text-right">Devis → commande (h)</TableHead>
-                      <TableHead className="text-right">SO→DN (j)</TableHead>
-                      <TableHead className="text-right">DN→Facture (j)</TableHead>
-                      <TableHead>Statut</TableHead>
+                      <TableHead>{t("control.col_order_number")}</TableHead>
+                      <TableHead>{t("control.col_order_date")}</TableHead>
+                      <TableHead className="text-right">{t("control.col_quote_to_order")}</TableHead>
+                      <TableHead className="text-right">{t("control.col_order_to_delivery")}</TableHead>
+                      <TableHead className="text-right">{t("control.col_delivery_to_invoice")}</TableHead>
+                      <TableHead>{t("control.col_status")}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -202,7 +242,7 @@ export default function SalesControl() {
                           <TableCell className="font-mono text-primary">
                             {row.so_number}
                           </TableCell>
-                          <TableCell>{row.order_date}</TableCell>
+                          <TableCell>{row.order_date ? formatDate(row.order_date) : ""}</TableCell>
                           <TableCell
                             className={`text-right font-mono ${slaColor(
                               row.quote_to_so_hours,
@@ -211,7 +251,7 @@ export default function SalesControl() {
                           >
                             {row.quote_to_so_hours == null
                               ? "—"
-                              : Number(row.quote_to_so_hours).toFixed(1)}
+                              : formatNumber(Number(row.quote_to_so_hours), { minimumFractionDigits: 1, maximumFractionDigits: 1 })}
                           </TableCell>
                           <TableCell
                             className={`text-right font-mono ${slaColor(
@@ -245,10 +285,12 @@ export default function SalesControl() {
         </TabsContent>
 
         {/* AUDIT */}
+        <TabsContent value="uninvoiced"><SalesDeliveredNotInvoiced /></TabsContent>
+
         <TabsContent value="audit">
           <Card className="border-border">
             <CardHeader className="p-4 pb-2">
-              <CardTitle className="text-sm">Piste d'audit des ventes</CardTitle>
+              <CardTitle className="text-sm">{t("control.audit_title")}</CardTitle>
             </CardHeader>
             <CardContent className="p-0">
               {la ? (
@@ -257,18 +299,18 @@ export default function SalesControl() {
                 </div>
               ) : audit.length === 0 ? (
                 <div className="py-12 text-center text-xs text-muted-foreground">
-                  Aucune action enregistrée
+                  {t("control.audit_empty")}
                 </div>
               ) : (
-                <Table aria-label="Piste d’audit des ventes">
+                <Table aria-label={t("control.audit_table_label")}>
                   <TableHeader>
                     <TableRow className="bg-muted/30 text-[11px]">
-                      <TableHead>Date</TableHead>
-                      <TableHead>Événement</TableHead>
-                      <TableHead>Action</TableHead>
-                      <TableHead>Détail</TableHead>
-                      <TableHead>Cible</TableHead>
-                      <TableHead>Commentaire</TableHead>
+                      <TableHead>{t("control.col_date")}</TableHead>
+                      <TableHead>{t("control.col_event")}</TableHead>
+                      <TableHead>{t("control.col_action")}</TableHead>
+                      <TableHead>{t("control.col_detail")}</TableHead>
+                      <TableHead>{t("control.col_target")}</TableHead>
+                      <TableHead>{t("control.col_comment")}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -284,7 +326,7 @@ export default function SalesControl() {
                       return (
                         <TableRow key={i} className="text-xs">
                           <TableCell className="font-mono text-muted-foreground">
-                            {new Date(row.created_at).toLocaleString("fr-FR")}
+                            {formatDateTime(row.created_at, undefined, undefined, true)}
                           </TableCell>
                           <TableCell>
                             <Badge variant="outline" className="text-[10px]">

@@ -29945,6 +29945,59 @@
         }
       }
     },
+    "/api/v1/sales/delivered-not-invoiced" : {
+      "get" : {
+        "tags" : [ "Ventes" ],
+        "summary" : "Livraisons validées sans facture émise à une date (V452)",
+        "operationId" : "listDeliveredNotInvoiced",
+        "parameters" : [ {
+          "name" : "asOf",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JsonNode"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/sales/customers/{id}/exposure" : {
       "get" : {
         "tags" : [ "Ventes" ],

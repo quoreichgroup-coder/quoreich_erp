@@ -15,6 +15,8 @@
  * imprimée « à renseigner » pour qu'elle se voie.
  */
 import { toast } from "sonner";
+import { i18n, tr } from "@/i18n";
+import { formatDate, localIsoDate, separators } from "@/lib/locale-format";
 import { pdfSafe } from "@/lib/pdf-export";
 import { buildXlsxSheet, downloadXlsx, type XlsxCell } from "@/lib/xlsx";
 import { renderDocumentPDF } from "@/lib/document-pdf-render";
@@ -145,15 +147,64 @@ export function arreteEnLettres(montant: number, devise?: string | null): string
   return phrase;
 }
 
-const nombre = (s: string) => Number(s.replace(/[^\d,-]/g, "").replace(",", "."));
+/** Relit un montant imprimé selon les séparateurs de la locale d'affichage (« 1 250,5 XOF », "1,250.5 XOF"). */
+const nombre = (s: string) => {
+  const decimal = separators().decimal;
+  const kept = [...s].filter((ch) => /\d|-/.test(ch) || ch === decimal).join("");
+  return Number(decimal === "." ? kept : kept.replace(decimal, "."));
+};
+
+/* ── Amount in words, English ── */
+const ONES = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve",
+  "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"];
+const TENS = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"];
+const below1000 = (n: number): string => {
+  const h = Math.floor(n / 100), r = n % 100;
+  const tail = r < 20 ? (r ? ONES[r] : "") : TENS[Math.floor(r / 10)] + (r % 10 ? `-${ONES[r % 10]}` : "");
+  return [h ? `${ONES[h]} hundred` : "", tail].filter(Boolean).join(" and ") || "zero";
+};
+/** 1 250 300 → "one million two hundred and fifty thousand three hundred". */
+export function amountInEnglishWords(amount: number): string {
+  let n = Math.round(Math.abs(amount));
+  if (n === 0) return "zero";
+  const parts: string[] = [];
+  for (const [v, name] of [[1e9, "billion"], [1e6, "million"], [1e3, "thousand"]] as [number, string][]) {
+    const q = Math.floor(n / v);
+    if (q > 0) { parts.push(`${below1000(q)} ${name}`); n %= v; }
+  }
+  if (n > 0) parts.push(below1000(n));
+  return parts.join(" ");
+}
+const NAMES_EN: Record<string, [string, string]> = {
+  XOF: ["CFA franc", "CFA francs"], XAF: ["CFA franc", "CFA francs"], EUR: ["euro", "euros"], USD: ["US dollar", "US dollars"],
+  GBP: ["pound sterling", "pounds sterling"], GNF: ["Guinean franc", "Guinean francs"], GHS: ["cedi", "cedis"],
+  NGN: ["naira", "naira"], MAD: ["dirham", "dirhams"], CDF: ["Congolese franc", "Congolese francs"],
+};
+function amountClosedInEnglish(amount: number, currency?: string | null): string {
+  const code = (currency || "XOF").toUpperCase();
+  const whole = SANS_CENTIMES.has(code);
+  const cents = whole ? 0 : Math.round(Math.abs(amount) * 100) % 100;
+  const units = whole ? Math.round(Math.abs(amount)) : Math.floor(Math.round(Math.abs(amount) * 100) / 100);
+  const [one, many] = NAMES_EN[code] ?? [code, code];
+  let phrase = `${amountInEnglishWords(units)} ${units === 1 ? one : many}`;
+  if (cents) {
+    const [cs, cp] = code === "GBP" ? ["penny", "pence"] : ["cent", "cents"];
+    phrase += ` and ${amountInEnglishWords(cents)} ${cents === 1 ? cs : cp}`;
+  }
+  return phrase;
+}
+/** Montant arrêté en lettres dans la langue de l'interface (français par défaut). */
+export function amountClosedInWords(amount: number, currency?: string | null): string {
+  return (i18n.language || "fr").startsWith("en") ? amountClosedInEnglish(amount, currency) : arreteEnLettres(amount, currency);
+}
 
 async function buildDocumentPDF(raw: DocumentPdf) {
   const d = safeDocument(raw);
-  const total = [...d.footer].reverse().find(([label, , strong]) => strong && /TTC|net \u00e0 payer/i.test(label));
+  const total = [...d.footer].reverse().find(([label, , strong]) => strong && /TTC|net \u00e0 payer|incl\. tax|net payable/i.test(label));
   const words = d.amountInWords ?? !!total;
   const amountLine = total ?? [...d.footer].reverse().find(([, , strong]) => strong);
   const phrase = words && amountLine && Number.isFinite(nombre(amountLine[1])) && nombre(amountLine[1]) !== 0
-    ? `Arr\u00eat\u00e9 le pr\u00e9sent document \u00e0 la somme de ${arreteEnLettres(nombre(amountLine[1]), d.currency)}.` : null;
+    ? tr("documents:print.closed_at", { amount: amountClosedInWords(nombre(amountLine[1]), d.currency) }) : null;
   return renderDocumentPDF(d, phrase, words && d.bankDetails !== false);
 }
 
@@ -170,19 +221,18 @@ export async function printDocumentPDF(raw: DocumentPdf): Promise<boolean> {
     doc.save(raw.fileName.endsWith(".pdf") ? raw.fileName : `${raw.fileName}.pdf`);
     return true;
   } catch (error) {
-    toast.error("Impossible de g\u00e9n\u00e9rer le PDF", { description: error instanceof Error ? error.message : "Erreur inattendue - r\u00e9essayez." });
+    toast.error(tr("documents:print.pdf_error"), { description: error instanceof Error ? error.message : tr("documents:print.pdf_error_unexpected") });
     return false;
   }
 }
 
 /** Date ISO (AAAA-MM-JJ) imprimée au format français (JJ/MM/AAAA) ; tout autre texte inchangé. */
 export function dateFr(v: string): string {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v.trim());
-  return m ? `${m[3]}/${m[2]}/${m[1]}` : v;
+  return /^\d{4}-\d{2}-\d{2}$/.test(v.trim()) ? formatDate(v.trim()) : v;
 }
 
 /** Pièce dont tous les textes sont imprimables par la police du PDF. */
-const ou = (v: string | null | undefined) => (v && v.trim() ? v.trim() : "à renseigner");
+const ou = (v: string | null | undefined) => (v && v.trim() ? v.trim() : tr("documents:print.missing"));
 
 function safeDocument(d: DocumentPdf): DocumentPdf {
   return {
@@ -207,13 +257,13 @@ export function documentXlsxBytes(d: DocumentPdf): Uint8Array {
     return align === "right" && v.trim() !== "" && Number.isFinite(x) ? { v: x } : { v };
   };
   const grid: XlsxCell[][] = [];
-  grid.push(pad([{ v: c?.legal_name || c?.name || "Société", style: 3 }]));
+  grid.push(pad([{ v: c?.legal_name || c?.name || tr("documents:print.company"), style: 3 }]));
   for (const line of [c?.address, [c?.phone, c?.email].filter(Boolean).join(" · "),
-    d.issuerTaxDetails === false ? null : `RCCM : ${ou(c?.rccm)} · IFU / NIF : ${ou(c?.tax_id)}`]) if (line) grid.push(pad([{ v: line }]));
+    d.issuerTaxDetails === false ? null : tr("documents:print.legal_ids", { rccm: ou(c?.rccm), taxId: ou(c?.tax_id), sep: " · " })]) if (line) grid.push(pad([{ v: line }]));
   grid.push(pad([]));
-  grid.push(pad([{ v: d.draft ? `${d.title.toUpperCase()} — BROUILLON, SANS VALEUR` : d.title.toUpperCase(), style: 5 }]));
+  grid.push(pad([{ v: d.draft ? tr("documents:print.draft_title", { title: d.title.toUpperCase() }) : d.title.toUpperCase(), style: 5 }]));
   if (d.subtitle) grid.push(pad([{ v: d.subtitle }]));
-  grid.push(pad([{ v: `Édité le ${new Date().toLocaleDateString("fr-FR")}` }]));
+  grid.push(pad([{ v: tr("documents:print.edited_on", { date: formatDate(localIsoDate()) }) }]));
   grid.push(pad([]));
   for (const [label, value] of d.header) grid.push(pad([{ v: label, style: 3 }, { v: value || "—" }]));
   grid.push(pad([]));
@@ -227,7 +277,7 @@ export function documentXlsxBytes(d: DocumentPdf): Uint8Array {
   }
   if (d.taxSummary?.length) {
     grid.push(pad([]));
-    grid.push(pad([{ v: "Taux de TVA", style: 1 }, { v: "Base HT", style: 1 }, { v: "Montant TVA", style: 1 }]));
+    grid.push(pad([{ v: tr("documents:print.tax_rate"), style: 1 }, { v: tr("documents:print.tax_base"), style: 1 }, { v: tr("documents:print.tax_amount"), style: 1 }]));
     for (const t of d.taxSummary) grid.push(pad([{ v: t.label }, num(t.base, "right"), num(t.amount, "right")]));
   }
   if (d.notes) { grid.push(pad([])); grid.push(pad([{ v: d.notes }])); }

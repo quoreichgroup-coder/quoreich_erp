@@ -21,8 +21,17 @@ import { CatalogueReadState } from "@/components/inventory-catalog/CatalogueCont
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { apiGet, isApiEnabled } from "@/api/client";
+import { formatNumber } from "@/lib/locale-format";
 
-const fmt = (n: number) => Number(n || 0).toLocaleString("fr-FR");
+const fmt = (n: number) => formatNumber(Number(n || 0), { maximumFractionDigits: 3 });
+
+type RiskLevel = "none" | "critical" | "watch" | "ok";
+const RISK_CLASS: Record<RiskLevel, string> = {
+  none: "bg-muted text-muted-foreground",
+  critical: "bg-destructive/15 text-destructive border-destructive/20",
+  watch: "bg-warning/15 text-warning border-warning/20",
+  ok: "bg-success/15 text-success border-success/20",
+};
 
 function useCustomerOutstanding() {
   return useQuery({
@@ -47,7 +56,8 @@ function useCustomerOutstanding() {
 export default function SalesMasterData() {
   const { data: customers = [], isLoading: lc } = useCustomers();
   const { data: outstanding } = useCustomerOutstanding();
-  const { t } = useTranslation("common", { keyPrefix: "inventoryCatalogue" });
+  const { t } = useTranslation("sales");
+  const { t: tc } = useTranslation("common", { keyPrefix: "inventoryCatalogue" });
   const catalogue = useSellableCatalogue();
   const { data: items = [] } = catalogue;
   const { data: terms = [], isLoading: lt } = useARPaymentTerms();
@@ -56,37 +66,37 @@ export default function SalesMasterData() {
     <PageShell>
       <Breadcrumb
         items={[
-          { label: "Finance" },
-          { label: "Ventes", href: "/sales" },
-          { label: "Données de base" },
+          { label: t("master.breadcrumb_finance") },
+          { label: t("master.breadcrumb_sales"), href: "/sales" },
+          { label: t("master.breadcrumb_master") },
         ]}
       />
       <GuidanceBanner
-        title="Données de base des ventes"
-        description="Clients, catalogue vendable et conditions de paiement — données live."
+        title={t("master.title")}
+        description={t("master.description")}
       />
 
-      <PageHeader title="Données de base des ventes" />
+      <PageHeader title={t("master.title")} />
 
       <Tabs defaultValue="customers">
         <TabsList className="mb-4">
           <TabsTrigger value="customers" className="gap-1.5">
             <Users className="w-3.5 h-3.5" />
-            Clients ({customers.length})
+            {t("master.tab_customers", { count: customers.length })}
           </TabsTrigger>
           <TabsTrigger value="catalog" className="gap-1.5">
             <Package className="w-3.5 h-3.5" />
-            Catalogue ({items.length})
+            {t("master.tab_catalog", { count: items.length })}
           </TabsTrigger>
           <TabsTrigger value="terms" className="gap-1.5">
             <DollarSign className="w-3.5 h-3.5" />
-            Conditions de paiement ({terms.length})
+            {t("master.tab_terms", { count: terms.length })}
           </TabsTrigger>
         </TabsList>
 
         {/* CUSTOMERS — credit limit live */}
         <TabsContent value="customers">
-          <div className="flex justify-end mb-2"><Link to="/customers" className="inline-flex min-h-11 items-center text-xs text-primary hover:underline sm:min-h-0" data-testid="manage-customers">Gérer les fiches clients (créer, modifier, désactiver) →</Link></div>
+          <div className="flex justify-end mb-2"><Link to="/customers" className="inline-flex min-h-11 items-center text-xs text-primary hover:underline sm:min-h-0" data-testid="manage-customers">{t("master.manage_customers")}</Link></div>
           <Card className="border-border">
             <CardContent className="p-0">
               {lc ? (
@@ -95,29 +105,29 @@ export default function SalesMasterData() {
                 </div>
               ) : customers.length === 0 ? (
                 <div className="py-12 text-center text-xs text-muted-foreground">
-                  Aucun client enregistré
+                  {t("master.no_customers")}
                 </div>
               ) : (
-                <Table aria-label="Clients">
+                <Table aria-label={t("master.customers_table")}>
                   <TableHeader>
                     <TableRow className="bg-muted/30">
                       <TableHead className="text-[11px] font-medium text-muted-foreground">
-                        Client
+                        {t("master.col_customer")}
                       </TableHead>
                       <TableHead className="text-[11px] font-medium text-muted-foreground">
-                        Email
+                        {t("master.col_email")}
                       </TableHead>
                       <TableHead className="text-[11px] font-medium text-muted-foreground text-right">
-                        Limite crédit
+                        {t("master.col_credit_limit")}
                       </TableHead>
                       <TableHead className="text-[11px] font-medium text-muted-foreground text-right">
-                        Encours
+                        {t("master.col_outstanding")}
                       </TableHead>
                       <TableHead className="text-[11px] font-medium text-muted-foreground text-right">
-                        % utilisé
+                        {t("master.col_used_pct")}
                       </TableHead>
                       <TableHead className="text-[11px] font-medium text-muted-foreground">
-                        Statut
+                        {t("master.col_status")}
                       </TableHead>
                     </TableRow>
                   </TableHeader>
@@ -126,23 +136,11 @@ export default function SalesMasterData() {
                       const limit = Number(c.credit_limit || 0);
                       const used = outstanding?.get(c.id) ?? 0;
                       const pct = limit > 0 ? Math.round((used / limit) * 100) : 0;
-                      const risk =
-                        limit === 0
-                          ? { label: "—", cls: "bg-muted text-muted-foreground" }
-                          : pct >= 90
-                          ? {
-                              label: "Critique",
-                              cls: "bg-destructive/15 text-destructive border-destructive/20",
-                            }
-                          : pct >= 70
-                          ? {
-                              label: "Surveiller",
-                              cls: "bg-warning/15 text-warning border-warning/20",
-                            }
-                          : {
-                              label: "OK",
-                              cls: "bg-success/15 text-success border-success/20",
-                            };
+                      const level: RiskLevel = limit === 0 ? "none" : pct >= 90 ? "critical" : pct >= 70 ? "watch" : "ok";
+                      const risk = {
+                        label: level === "none" ? "—" : level === "critical" ? t("master.risk_critical") : level === "watch" ? t("master.risk_watch") : t("master.risk_ok"),
+                        cls: RISK_CLASS[level],
+                      };
                       return (
                         <TableRow key={c.id} className="text-xs">
                           <TableCell className="font-medium">{c.name}</TableCell>
@@ -154,7 +152,7 @@ export default function SalesMasterData() {
                           </TableCell>
                           <TableCell className="text-right font-mono">{fmt(used)}</TableCell>
                           <TableCell className="text-right font-mono">
-                            {limit > 0 ? `${pct}%` : "—"}
+                            {limit > 0 ? t("master.percent", { value: pct }) : "—"}
                           </TableCell>
                           <TableCell>
                             <Badge variant="outline" className={`text-[10px] ${risk.cls}`}>
@@ -173,33 +171,33 @@ export default function SalesMasterData() {
 
         {/* CATALOG — sellable items live */}
         <TabsContent value="catalog">
-          <div className="flex justify-end mb-2"><Link to="/inventory/master-data" className="inline-flex min-h-11 items-center text-xs text-primary hover:underline sm:min-h-0" data-testid="manage-catalog">Gérer les articles et prix dans Stocks → Données de base →</Link></div>
+          <div className="flex justify-end mb-2"><Link to="/inventory/master-data" className="inline-flex min-h-11 items-center text-xs text-primary hover:underline sm:min-h-0" data-testid="manage-catalog">{t("master.manage_catalog")}</Link></div>
           <Card className="border-border">
             <CardContent className="p-0">
               {!catalogue.isSuccess ? (
                 <CatalogueReadState pending={catalogue.isPending} error={catalogue.error} onRetry={() => void catalogue.refetch()} />
               ) : items.length === 0 ? (
                 <div className="py-12 text-center text-xs text-muted-foreground">
-                  Aucun article actif — créez-les dans Inventory
+                  {t("master.no_items")}
                 </div>
               ) : (
-                <Table aria-label="Catalogue vendable" mobileColumns={["code", "name", "category", "salePrice", "unit"].map((label, index) => ({ label: t(label), ...(index === 0 ? { kind: "primary" as const } : {}) }))}>
+                <Table aria-label={t("master.catalog_table")} mobileColumns={["code", "name", "category", "salePrice", "unit"].map((label, index) => ({ label: tc(label), ...(index === 0 ? { kind: "primary" as const } : {}) }))}>
                   <TableHeader>
                     <TableRow className="bg-muted/30">
                       <TableHead className="text-[11px] font-medium text-muted-foreground">
-                        Code
+                        {t("master.col_code")}
                       </TableHead>
                       <TableHead className="text-[11px] font-medium text-muted-foreground">
-                        Article
+                        {t("master.col_item")}
                       </TableHead>
                       <TableHead className="text-[11px] font-medium text-muted-foreground">
-                        Catégorie
+                        {t("master.col_category")}
                       </TableHead>
                       <TableHead className="text-[11px] font-medium text-muted-foreground text-right">
-                        Prix vente
+                        {t("master.col_sale_price")}
                       </TableHead>
                       <TableHead className="text-[11px] font-medium text-muted-foreground">
-                        Unité
+                        {t("master.col_unit")}
                       </TableHead>
                     </TableRow>
                   </TableHeader>
@@ -216,7 +214,7 @@ export default function SalesMasterData() {
                         <TableCell className="text-right font-mono">
                           {it.sales_price_currency && it.selling_price != null
                             ? `${it.selling_price_exact ?? it.selling_price} ${it.sales_price_currency}`
-                            : Number(it.selling_price) ? `${it.selling_price_exact ?? it.selling_price} · ${t("unconfirmed")}` : t("unconfirmed")}
+                            : Number(it.selling_price) ? `${it.selling_price_exact ?? it.selling_price} · ${tc("unconfirmed")}` : tc("unconfirmed")}
                         </TableCell>
                         <TableCell className="text-muted-foreground">
                           {it.unit || "—"}
@@ -232,7 +230,7 @@ export default function SalesMasterData() {
 
         {/* PAYMENT TERMS — live AR terms */}
         <TabsContent value="terms">
-          <div className="flex justify-end mb-2"><Link to="/receivables/settings" className="inline-flex min-h-11 items-center text-xs text-primary hover:underline sm:min-h-0" data-testid="manage-terms">Gérer les conditions de paiement dans Comptes clients → Paramètres →</Link></div>
+          <div className="flex justify-end mb-2"><Link to="/receivables/settings" className="inline-flex min-h-11 items-center text-xs text-primary hover:underline sm:min-h-0" data-testid="manage-terms">{t("master.manage_terms")}</Link></div>
           <Card className="border-border">
             <CardContent className="p-0">
               {lt ? (
@@ -241,48 +239,48 @@ export default function SalesMasterData() {
                 </div>
               ) : terms.length === 0 ? (
                 <div className="py-12 text-center text-xs text-muted-foreground">
-                  Aucune condition de paiement configurée
+                  {t("master.no_terms")}
                 </div>
               ) : (
-                <Table aria-label="Conditions de paiement">
+                <Table aria-label={t("master.terms_table")}>
                   <TableHeader>
                     <TableRow className="bg-muted/30">
                       <TableHead className="text-[11px] font-medium text-muted-foreground">
-                        Code
+                        {t("master.col_code")}
                       </TableHead>
                       <TableHead className="text-[11px] font-medium text-muted-foreground">
-                        Libellé
+                        {t("master.col_label")}
                       </TableHead>
                       <TableHead className="text-[11px] font-medium text-muted-foreground text-right">
-                        Jours
+                        {t("master.col_days")}
                       </TableHead>
                       <TableHead className="text-[11px] font-medium text-muted-foreground text-right">
-                        Escompte %
+                        {t("master.col_discount_pct")}
                       </TableHead>
                       <TableHead className="text-[11px] font-medium text-muted-foreground">
-                        Actif
+                        {t("master.col_active")}
                       </TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {terms.map((t) => (
-                      <TableRow key={t.id} className="text-xs">
-                        <TableCell className="font-mono text-primary">{t.code}</TableCell>
-                        <TableCell className="font-medium">{t.label}</TableCell>
-                        <TableCell className="text-right font-mono">{t.days}</TableCell>
+                    {terms.map((term) => (
+                      <TableRow key={term.id} className="text-xs">
+                        <TableCell className="font-mono text-primary">{term.code}</TableCell>
+                        <TableCell className="font-medium">{term.label}</TableCell>
+                        <TableCell className="text-right font-mono">{term.days}</TableCell>
                         <TableCell className="text-right font-mono">
-                          {t.discount_percent ?? 0}%
+                          {t("master.percent", { value: term.discount_percent ?? 0 })}
                         </TableCell>
                         <TableCell>
                           <Badge
                             variant="outline"
                             className={`text-[10px] ${
-                              t.is_active
+                              term.is_active
                                 ? "bg-success/15 text-success border-success/20"
                                 : "bg-muted text-muted-foreground"
                             }`}
                           >
-                            {t.is_active ? "Actif" : "Inactif"}
+                            {term.is_active ? t("master.active") : t("master.inactive")}
                           </Badge>
                         </TableCell>
                       </TableRow>

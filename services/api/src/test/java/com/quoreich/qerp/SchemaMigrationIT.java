@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "451";
+  private static final String DERNIERE_MIGRATION = "453";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -906,6 +906,8 @@ class SchemaMigrationIT {
           "financial_statement_accounts",
           // V450 — mesure de base de la saisie (WP31).
           "gl_automation_baseline",
+          // V452 — grand livre et ventes : livré non facturé, livres auxiliaires sous leur propre nom.
+          "sales_delivered_not_invoiced", "gl_subledger_reconciliation_ledgers", "redate_delivery_invoice_at_emission", "ar_first_open_date",
           // V368 — déclaration de TVA.
           "vat_account_sides", "vat_return_documents", "vat_ledger_movements", "vat_return_compute", "vat_require_reader",
           "vat_require_writer", "vat_return_preview", "set_vat_settings", "vat_post_settlement", "freeze_vat_return",
@@ -1556,7 +1558,9 @@ class SchemaMigrationIT {
           "eam_plan_cycles/trg_eam_plan_cycle_warehouse", "eam_maintenance_plans/trg_eam_plan_warehouse",
           // V402 — section de l'ordre sur la demande d'achat ; avis, ordres et alertes en temps réel.
           "eam_order_requisitions/trg_eam_requisition_line_section", "eam_work_orders/trg_eam_default_order_section", "eam_notifications/trg_zz_realtime_notify",
-          "eam_work_orders/trg_zz_realtime_notify", "eam_alerts/trg_zz_realtime_notify");
+          "eam_work_orders/trg_zz_realtime_notify", "eam_alerts/trg_zz_realtime_notify",
+          // V452 — facture de livraison redatée à l'émission quand sa période est close.
+          "ar_invoices/trg_aa_delivery_invoice_date");
 
   /** V38 — synthèse des lots du grand livre. */
   private static final Set<String> VUES_AJOUTEES = Set.of(

@@ -158,7 +158,7 @@ function Concordance() {
                   <td className="px-3 py-2">{r.label}</td>
                   <td className="text-right tabular-nums">{fmt(r.subledger)}</td><td className="text-right tabular-nums">{fmt(r.ledger)}</td>
                   <td className={cn("text-right tabular-nums", r.difference !== 0 && r.status === "warning" && "text-destructive font-medium")}>{fmt(r.difference)}</td>
-                  <td className="pl-3">{r.status === "pass" ? <StatusBadge status="success" label={tr("gl:control.concordant")} /> : r.status === "pending" ? <StatusBadge status="info" label={statusLabel("pending")} /> : r.status === "info" ? <StatusBadge status="Draft" label={tr("gl:control.non_comparable")} /> : <StatusBadge status="warning" label={tr("gl:control.ecart_a_justifier")} />}</td>
+                  <td className="pl-3">{r.status === "pass" ? <StatusBadge status="success" label={tr("gl:control.concordant")} /> : r.status === "pending" ? <StatusBadge status="info" label={statusLabel("pending")} /> : r.status === "info" ? <StatusBadge status="Draft" label={r.area === "SALES" ? tr("gl:control.a_rattacher") : tr("gl:control.non_comparable")} /> : <StatusBadge status="warning" label={tr("gl:control.ecart_a_justifier")} />}</td>
                   <td className="text-muted-foreground max-w-[24rem]">{r.detail}</td>
                 </tr>
               ))}

@@ -5,20 +5,23 @@
  * retard s'ils sont paramétrés, validité d'un devis).
  */
 
+import { tr } from "@/i18n";
+import { formatNumber } from "@/lib/locale-format";
+
 /** Assemble les mentions non vides, une par ligne ; null si rien à imprimer. */
 export function joinMentions(...parts: (string | null | undefined | false)[]): string | null {
   const kept = parts.map((p) => (typeof p === "string" ? p.trim() : "")).filter(Boolean);
   return kept.length ? kept.join("\n") : null;
 }
 
-const fr = (n: number) => n.toLocaleString("fr-FR", { maximumFractionDigits: 2 });
+const fr = (n: number) => formatNumber(n, { maximumFractionDigits: 2 });
 
 /** Mentions d'une facture : délai du client, intérêts de retard de la société (si > 0), texte de la société. */
 export function invoiceMentions(o: { paymentTerms?: number | null; lateInterestPct?: number | null; graceDays?: number | null; terms?: string | null }) {
   return joinMentions(
-    o.paymentTerms ? `Conditions de paiement : ${o.paymentTerms} jours à compter de la date de facture.` : null,
+    o.paymentTerms ? tr("documents:print.payment_terms", { days: o.paymentTerms }) : null,
     o.lateInterestPct && o.lateInterestPct > 0
-      ? `Intérêts de retard : ${fr(o.lateInterestPct)} % ${o.graceDays ? `au-delà de ${o.graceDays} jours après l'échéance` : "à compter de l'échéance"}.`
+      ? (o.graceDays ? tr("documents:print.late_interest_after", { pct: fr(o.lateInterestPct), days: o.graceDays }) : tr("documents:print.late_interest", { pct: fr(o.lateInterestPct) }))
       : null,
     o.terms,
   );

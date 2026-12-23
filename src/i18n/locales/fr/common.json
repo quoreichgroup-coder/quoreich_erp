@@ -795,7 +795,14 @@
   "table": {
     "scroll": "Défilement du tableau : {{name}}",
     "scroll_unnamed": "Tableau de données défilant",
-    "select": "Sélectionner"
+    "select": "Sélectionner",
+    "range": "{{from}}–{{to}} sur {{total}}",
+    "previous_page": "Page précédente",
+    "next_page": "Page suivante",
+    "page": "Page {{page}}",
+    "search": "Rechercher…",
+    "all": "Tous",
+    "clear": "Effacer"
   },
   "bulk": {
     "selected": "{{n}} sélectionnée(s)",
@@ -808,5 +815,10 @@
     "subtitle": "{{n}} ligne(s) · édité le {{date}}",
     "xlsx": "{{label}} (Excel)",
     "excel": "Excel"
+  },
+  "processGuide": {
+    "label": "Parcours de la pièce",
+    "status": "Statut actuel : {{status}}",
+    "next": "Prochaine étape"
   }
 }
