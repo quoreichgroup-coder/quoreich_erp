@@ -22,6 +22,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /** Contrat RH/Paie on-premise; PostgreSQL reste l'autorité pour tenant, RLS et mutations. */
@@ -634,6 +635,35 @@ public class HrController {
   @Operation(operationId = "cancelHrPayrollPayment", summary = "Annuler un salaire payé : écriture et mouvement de banque inversés, salaire de nouveau payable")
   public Map<String, UUID> cancelPayrollPayment(@PathVariable UUID id, @RequestBody Map<String, Object> input) {
     return Map.of("cancel_entry_id", query.cancelPayrollPayment(id, text(input.get("reason")), text(input.get("date"))));
+  }
+
+  @GetMapping("/payroll/declarations/{period}/dues")
+  @Operation(operationId = "listHrPayrollDeclarationDues", summary = "Ce qui reste dû aux organismes sociaux et à l'État pour une période")
+  public List<Map<String, Object>> payrollDeclarationDues(@PathVariable String period) {
+    return query.payrollDeclarationDues(period);
+  }
+
+  @GetMapping("/payroll/declarations/{period}/payments")
+  @Operation(operationId = "listHrPayrollDeclarationPayments", summary = "Règlements de déclarations d'une période")
+  public List<Map<String, Object>> payrollDeclarationPayments(@PathVariable String period) {
+    return query.payrollDeclarationPayments(period);
+  }
+
+  @PostMapping("/payroll/declarations/payments")
+  @ResponseStatus(HttpStatus.CREATED)
+  @Operation(operationId = "recordHrPayrollDeclarationPayment", summary = "Régler une déclaration : écriture de banque qui solde la dette de la période")
+  public Map<String, UUID> recordPayrollDeclarationPayment(@RequestBody Map<String, Object> input) {
+    Object amount = input.get("amount");
+    return Map.of("id", query.recordPayrollDeclarationPayment(text(input.get("period")), text(input.get("kind")),
+        amount == null ? null : new java.math.BigDecimal(amount.toString()),
+        input.get("bank_account_id") == null ? null : UUID.fromString(input.get("bank_account_id").toString()),
+        text(input.get("payment_date")), text(input.get("reference"))));
+  }
+
+  @PostMapping("/payroll/declarations/payments/{id}/cancel")
+  @Operation(operationId = "cancelHrPayrollDeclarationPayment", summary = "Annuler le règlement d'une déclaration : écriture et mouvement de banque inversés")
+  public Map<String, UUID> cancelPayrollDeclarationPayment(@PathVariable UUID id, @RequestBody Map<String, Object> input) {
+    return Map.of("cancel_entry_id", query.cancelPayrollDeclarationPayment(id, text(input.get("reason")), text(input.get("date"))));
   }
 
   @GetMapping("/payroll/ledger/reconciliation")

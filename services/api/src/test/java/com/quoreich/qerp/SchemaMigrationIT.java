@@ -390,7 +390,7 @@ class SchemaMigrationIT {
           // V455 — journal des cessions annulées.
           "asset_disposal_cancellations",
           // V456 — paramètres comptables de la paie.
-          "payroll_ledger_settings",
+          "payroll_ledger_settings", "payroll_declaration_payments",
           // V113 — conformité et risques.
           "risk_settings", "risk_categories", "risk_actions", "risk_control_links", "compliance_settings", "compliance_issues");
 
@@ -920,6 +920,7 @@ class SchemaMigrationIT {
           // V457 — salaire payé annulable, paramètres lus par l'écran, comptes de paie protégés.
           "payroll_ledger_settings_view", "cancel_payroll_payment", "guard_reserved_payroll_account",
           "guard_payroll_liability_mapping", "payroll_liability_balance",
+          "payroll_declaration_dues", "record_payroll_declaration_payment", "cancel_payroll_declaration_payment", "stamp_expense_entry_employee",
           // V450 — mesure de base de la saisie (WP31).
           "gl_automation_baseline",
           // V452 — grand livre et ventes : livré non facturé, livres auxiliaires sous leur propre nom.
@@ -1302,7 +1303,7 @@ class SchemaMigrationIT {
           // V455 — journal des cessions annulées.
           "asset_disposal_cancellations/Lecture société",
           // V456 — paramètres comptables de la paie.
-          "payroll_ledger_settings/Lecture société", "payroll_ledger_settings/Écriture paramètres de paie");
+          "payroll_ledger_settings/Lecture société", "payroll_ledger_settings/Écriture paramètres de paie", "payroll_declaration_payments/Lecture paie");
 
   /** V19 — contrôle analytique à la comptabilisation et gardes des imputations. */
   private static final Set<String> DECLENCHEURS_AJOUTES =
@@ -1590,7 +1591,9 @@ class SchemaMigrationIT {
           "payroll_ledger_settings/trg_stamp_payroll_ledger_settings", "payroll_payment_lines/trg_payroll_payment_line_run",
           "period_locks/trg_payroll_before_close",
           // V457 — comptes de paie réservés au module, compte d'une dette de paie figé tant qu'il porte un solde.
-          "journal_lines/trg_reserved_payroll_account", "tenant_posting_accounts/trg_payroll_liability_mapping");
+          "journal_lines/trg_reserved_payroll_account", "tenant_posting_accounts/trg_payroll_liability_mapping",
+          "expense_reports/trg_expense_report_entry_employee", "expense_advances/trg_expense_advance_entry_employee",
+          "expense_advance_movements/trg_expense_advance_movement_entry_employee");
 
   /** V38 — synthèse des lots du grand livre. */
   private static final Set<String> VUES_AJOUTEES = Set.of(

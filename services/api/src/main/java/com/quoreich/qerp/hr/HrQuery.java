@@ -496,6 +496,31 @@ public class HrQuery {
     return jdbc.queryForObject("SELECT public.cancel_payroll_payment(?, ?, COALESCE(?::date, CURRENT_DATE))", UUID.class, lineId, reason, date);
   }
 
+  /** V458 — ce qui reste dû aux organismes sociaux et à l'État pour une période (cycles comptabilisés). */
+  @Transactional(readOnly = true)
+  public List<Map<String, Object>> payrollDeclarationDues(String period) {
+    return jdbc.query("SELECT kind, account_code, due, paid, remaining FROM public.payroll_declaration_dues(?)", ROW, period);
+  }
+
+  @Transactional(readOnly = true)
+  public List<Map<String, Object>> payrollDeclarationPayments(String period) {
+    return jdbc.query("SELECT p.id, p.payment_number, p.period, p.kind, p.amount, p.payment_date, p.bank_account_id, b.name AS bank_account_name,"
+        + " p.reference, p.status, p.journal_entry_id, p.cancelled_at, p.cancel_reason, p.cancel_entry_id, p.created_by"
+        + " FROM public.payroll_declaration_payments p LEFT JOIN public.bank_accounts b ON b.id = p.bank_account_id"
+        + " WHERE p.period = ? ORDER BY p.payment_date, p.payment_number", ROW, period);
+  }
+
+  @Transactional
+  public UUID recordPayrollDeclarationPayment(String period, String kind, java.math.BigDecimal amount, UUID bankAccountId, String date, String reference) {
+    return jdbc.queryForObject("SELECT public.record_payroll_declaration_payment(?, ?, ?, ?, COALESCE(?::date, CURRENT_DATE), ?)",
+        UUID.class, period, kind, amount, bankAccountId, date, reference);
+  }
+
+  @Transactional
+  public UUID cancelPayrollDeclarationPayment(UUID paymentId, String reason, String date) {
+    return jdbc.queryForObject("SELECT public.cancel_payroll_declaration_payment(?, ?, COALESCE(?::date, CURRENT_DATE))", UUID.class, paymentId, reason, date);
+  }
+
   @Transactional(readOnly = true)
   public List<Map<String, Object>> payrollLedgerReconciliation(java.time.LocalDate asOf) {
     return jdbc.query("SELECT area, label, subledger, ledger, difference, status, detail"

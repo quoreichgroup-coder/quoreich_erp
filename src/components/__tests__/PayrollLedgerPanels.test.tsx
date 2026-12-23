@@ -8,6 +8,11 @@ const state = vi.hoisted(() => ({
   control: "warning" as string,
   save: vi.fn(),
   rows: [] as Array<Record<string, unknown>>,
+  dues: [] as Array<Record<string, unknown>>,
+  payments: [] as Array<Record<string, unknown>>,
+  record: vi.fn(),
+  cancel: vi.fn(),
+  settingsData: true,
 }));
 
 vi.mock("@/hooks/use-my-access", () => ({ useMyAccess: () => ({ data: { permissions: state.permissions, roles: [] } }) }));
@@ -15,18 +20,72 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/hooks/use-payroll-ledger", () => ({
   PAYROLL_CLOSE_CONTROLS: ["off", "info", "warning", "block"],
   DEFAULT_PAYROLL_LEDGER_SETTINGS: { close_control: "warning", entry_date_mode: "period_end", payment_cancel_second_person: true, reserve_gl_accounts: false },
-  usePayrollLedgerSettings: () => ({ data: { close_control: state.control, entry_date_mode: "period_end", payment_cancel_second_person: true, reserve_gl_accounts: false }, isPending: false, isError: false }),
+  usePayrollLedgerSettings: () => state.settingsData
+    ? { data: { close_control: state.control, entry_date_mode: "period_end", payment_cancel_second_person: true, reserve_gl_accounts: false }, isPending: false, isError: false }
+    : { data: undefined, isPending: false, isError: true },
+  usePayrollDeclarationDues: () => ({ data: state.dues, isPending: false, isError: false }),
+  usePayrollDeclarationPayments: () => ({ data: state.payments, isPending: false, isError: false }),
+  useRecordPayrollDeclarationPayment: () => ({ mutate: state.record, isPending: false }),
+  useCancelPayrollDeclarationPayment: () => ({ mutate: state.cancel, isPending: false }),
   useSavePayrollLedgerSettings: () => ({ mutate: state.save, isPending: false }),
   usePayrollLedgerReconciliation: () => ({ data: state.rows, isPending: false, isError: false }),
 }));
 
-import { PayrollLedgerReconciliation, PayrollLedgerSettingsCard } from "@/components/PayrollLedgerPanels";
+vi.mock("@/components/TreasuryAccountSelect", () => ({
+  TreasuryAccountSelect: ({ id, value, onChange }: { id: string; value: string; onChange: (v: string) => void }) => (
+    <select id={id} aria-label="Compte de trésorerie" value={value} onChange={(e) => onChange(e.target.value)}>
+      <option value="">—</option><option value="banque-1">Banque 1</option>
+    </select>),
+}));
+
+import { MemoryRouter } from "react-router-dom";
+import { PayrollDeclarationSettlement, PayrollLedgerReconciliation, PayrollLedgerSettingsCard } from "@/components/PayrollLedgerPanels";
 import { refreshLedger, LEDGER_QUERY_KEYS, TREASURY_QUERY_KEYS } from "@/lib/ledger-refresh";
 
 const wrap = (node: React.ReactNode) => render(<QueryClientProvider client={new QueryClient()}>{node}</QueryClientProvider>);
 
 describe("Paie et grand livre", () => {
-  beforeEach(() => { state.permissions = ["hr.payroll_settings"]; state.control = "warning"; state.save.mockReset(); state.rows = []; });
+  beforeEach(() => {
+    state.permissions = ["hr.payroll_settings"]; state.control = "warning"; state.save.mockReset(); state.rows = [];
+    state.dues = []; state.payments = []; state.record.mockReset(); state.cancel.mockReset(); state.settingsData = true;
+  });
+
+  it("verrouille la carte tant que les paramètres ne sont pas lus : pas d'enregistrement de valeurs par défaut", () => {
+    state.settingsData = false;
+    wrap(<PayrollLedgerSettingsCard />);
+    const select = screen.getByLabelText("Contrôle de la paie à la clôture") as HTMLSelectElement;
+    expect(select.disabled).toBe(true);
+    fireEvent.change(select, { target: { value: "off" } });
+    expect(state.save).not.toHaveBeenCalled();
+  });
+
+  it("règle une déclaration dans la limite du reste dû, et annule un règlement avec un motif", () => {
+    state.dues = [{ kind: "social", account_code: "431", due: 10000, paid: 4000, remaining: 6000 }, { kind: "tax", account_code: "447", due: 0, paid: 0, remaining: 0 }];
+    state.payments = [{ id: "p1", payment_number: "RGD-2045-03-001", period: "2045-03", kind: "social", amount: 4000, payment_date: "2045-04-10",
+      bank_account_id: "banque-1", bank_account_name: "Banque 1", reference: null, status: "paid", journal_entry_id: "e1", cancelled_at: null, cancel_reason: null, cancel_entry_id: null }];
+    const { unmount } = wrap(<MemoryRouter><PayrollDeclarationSettlement period="2045-03" canPay /></MemoryRouter>);
+    const pay = screen.getByTestId("declaration-pay") as HTMLButtonElement;
+    expect(pay.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText("Compte de trésorerie"), { target: { value: "banque-1" } });
+    fireEvent.change(screen.getByLabelText("Montant"), { target: { value: "7000" } });
+    expect(pay.disabled).toBe(true);
+    expect(screen.getByText(/dépasse ce qui reste dû/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Montant"), { target: { value: "6000" } });
+    expect(pay.disabled).toBe(false);
+    fireEvent.click(pay);
+    expect(state.record).toHaveBeenCalledWith(expect.objectContaining({ period: "2045-03", kind: "social", amount: 6000, bankAccountId: "banque-1" }), expect.anything());
+    expect(screen.getByRole("link", { name: "RGD-2045-03-001" }).getAttribute("href")).toBe("/journal/transactions?entry=e1");
+    fireEvent.click(screen.getByText("Annuler le règlement"));
+    const confirm = screen.getByText("Confirmer l'annulation") as HTMLButtonElement;
+    expect(confirm.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText(/Motif d'annulation du règlement/), { target: { value: "Mauvais compte" } });
+    fireEvent.click(confirm);
+    expect(state.cancel).toHaveBeenCalledWith(expect.objectContaining({ paymentId: "p1", reason: "Mauvais compte" }), expect.anything());
+    unmount();
+    wrap(<MemoryRouter><PayrollDeclarationSettlement period="2045-03" canPay={false} /></MemoryRouter>);
+    expect(screen.queryByTestId("declaration-pay")).toBeNull();
+    expect(screen.queryByText("Annuler le règlement")).toBeNull();
+  });
 
   it("règle le contrôle de clôture avec le droit, et le fige sans le droit", () => {
     const { unmount } = wrap(<PayrollLedgerSettingsCard />);

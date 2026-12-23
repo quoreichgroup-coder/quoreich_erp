@@ -534,6 +534,25 @@ class HrApiIT {
         .andExpect(jsonPath("$[?(@.code == 'UNPOSTED_RUN')]").isNotEmpty());
     mockMvc.perform(get("/api/v1/hr/payroll/ledger/close-issues?period=decembre").with(jwt().jwt(b -> b.subject(ALPHA_HR_ADMIN))))
         .andExpect(status().isUnprocessableEntity());
+    // V458 — règlement des déclarations : reste dû lisible, montant plafonné par la dette constatée, droit requis.
+    mockMvc.perform(get("/api/v1/hr/payroll/declarations/2030-12/dues").with(jwt().jwt(b -> b.subject(ALPHA_HR_ADMIN))))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[?(@.kind == 'social' && @.remaining == 0)]").isNotEmpty())
+        .andExpect(jsonPath("$[?(@.kind == 'tax')]").isNotEmpty());
+    mockMvc.perform(get("/api/v1/hr/payroll/declarations/2030-12/payments").with(jwt().jwt(b -> b.subject(ALPHA_HR_ADMIN))))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$").isArray());
+    String reglement = "{\"period\":\"2030-12\",\"kind\":\"social\",\"amount\":1000,\"bank_account_id\":\"" + java.util.UUID.randomUUID()
+        + "\",\"payment_date\":\"2031-01-10\"}";
+    mockMvc.perform(post("/api/v1/hr/payroll/declarations/payments").with(jwt().jwt(b -> b.subject(PostgresFixture.ALPHA_USER)))
+            .contentType(APPLICATION_JSON).content(reglement))
+        .andExpect(status().isForbidden());
+    mockMvc.perform(post("/api/v1/hr/payroll/declarations/payments").with(jwt().jwt(b -> b.subject(ALPHA_APPROVER)))
+            .contentType(APPLICATION_JSON).content(reglement))
+        .andExpect(status().isUnprocessableEntity());
+    mockMvc.perform(post("/api/v1/hr/payroll/declarations/payments/" + java.util.UUID.randomUUID() + "/cancel").with(jwt().jwt(b -> b.subject(ALPHA_APPROVER)))
+            .contentType(APPLICATION_JSON).content("{\"reason\":\"Mauvais compte\"}"))
+        .andExpect(status().isForbidden());
     // Annulation d'un paiement : droit d'approuver les paiements, motif obligatoire, paiement de la société.
     String inconnu = "/api/v1/hr/payments/lines/" + java.util.UUID.randomUUID() + "/cancel";
     mockMvc.perform(post(inconnu).with(jwt().jwt(b -> b.subject(PostgresFixture.ALPHA_USER)))

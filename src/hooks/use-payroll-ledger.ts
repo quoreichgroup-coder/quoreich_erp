@@ -95,3 +95,81 @@ export function usePayrollLedgerReconciliation(asOf: string) {
     },
   });
 }
+
+/* Règlement des déclarations de paie (V458) : organismes sociaux et impôt sur salaires. */
+export type PayrollDeclarationKind = "social" | "tax";
+export interface PayrollDeclarationDue { kind: PayrollDeclarationKind; account_code: string | null; due: number; paid: number; remaining: number }
+export interface PayrollDeclarationPayment {
+  id: string; payment_number: string; period: string; kind: PayrollDeclarationKind; amount: number; payment_date: string;
+  bank_account_id: string; bank_account_name: string | null; reference: string | null; status: "paid" | "cancelled";
+  journal_entry_id: string; cancelled_at: string | null; cancel_reason: string | null; cancel_entry_id: string | null;
+}
+const validPeriod = (period: string) => /^\d{4}-(0[1-9]|1[0-2])$/.test(period);
+
+/** Ce qui reste dû pour une période : constaté par les cycles comptabilisés, moins les règlements. */
+export function usePayrollDeclarationDues(period: string) {
+  const { data: tenantId } = useTenantId();
+  return useQuery({
+    queryKey: ["hr-payroll-ledger", "declaration-dues", tenantId, period, isApiEnabled() ? "api" : "supabase"],
+    enabled: Boolean(tenantId) && validPeriod(period),
+    retry: false,
+    queryFn: async (): Promise<PayrollDeclarationDue[]> => {
+      if (isApiEnabled()) return apiGet<PayrollDeclarationDue[]>(`/api/v1/hr/payroll/declarations/${encodeURIComponent(period)}/dues`);
+      const { data, error } = await db.rpc("payroll_declaration_dues", { _period: period });
+      if (error) throw error;
+      return (data ?? []) as PayrollDeclarationDue[];
+    },
+  });
+}
+
+export function usePayrollDeclarationPayments(period: string) {
+  const { data: tenantId } = useTenantId();
+  return useQuery({
+    queryKey: ["hr-payroll-ledger", "declaration-payments", tenantId, period, isApiEnabled() ? "api" : "supabase"],
+    enabled: Boolean(tenantId) && validPeriod(period),
+    retry: false,
+    queryFn: async (): Promise<PayrollDeclarationPayment[]> => {
+      if (isApiEnabled()) return apiGet<PayrollDeclarationPayment[]>(`/api/v1/hr/payroll/declarations/${encodeURIComponent(period)}/payments`);
+      const { data, error } = await db.from("payroll_declaration_payments")
+        .select("id, payment_number, period, kind, amount, payment_date, bank_account_id, reference, status, journal_entry_id, cancelled_at, cancel_reason, cancel_entry_id, bank_accounts(name)")
+        .eq("period", period).order("payment_date").order("payment_number");
+      if (error) throw error;
+      return ((data ?? []) as any[]).map(({ bank_accounts, ...row }) => ({ ...row, bank_account_name: bank_accounts?.name ?? null })) as PayrollDeclarationPayment[];
+    },
+  });
+}
+
+const DECLARATION_KEYS = ["hr-payroll-ledger", "hr-payroll-declaration"];
+
+export function useRecordPayrollDeclarationPayment() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (args: { period: string; kind: PayrollDeclarationKind; amount: number; bankAccountId: string; paymentDate: string; reference: string }) => {
+      if (isApiEnabled()) {
+        return (await apiPost<{ id: string }>("/api/v1/hr/payroll/declarations/payments", { period: args.period, kind: args.kind, amount: args.amount,
+          bank_account_id: args.bankAccountId, payment_date: args.paymentDate, reference: args.reference || null })).id;
+      }
+      const { data, error } = await db.rpc("record_payroll_declaration_payment", { _period: args.period, _kind: args.kind, _amount: args.amount,
+        _bank_account_id: args.bankAccountId, _payment_date: args.paymentDate, _reference: args.reference || null });
+      if (error) throw error;
+      return data as string;
+    },
+    onSuccess: () => { void refreshLedger(qc, DECLARATION_KEYS, true); },
+  });
+}
+
+export function useCancelPayrollDeclarationPayment() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (args: { paymentId: string; reason: string; date: string }) => {
+      if (isApiEnabled()) {
+        return (await apiPost<{ cancel_entry_id: string }>(`/api/v1/hr/payroll/declarations/payments/${encodeURIComponent(args.paymentId)}/cancel`,
+          { reason: args.reason, date: args.date })).cancel_entry_id;
+      }
+      const { data, error } = await db.rpc("cancel_payroll_declaration_payment", { _payment_id: args.paymentId, _reason: args.reason, _date: args.date });
+      if (error) throw error;
+      return data as string;
+    },
+    onSuccess: () => { void refreshLedger(qc, DECLARATION_KEYS, true); },
+  });
+}

@@ -186,6 +186,27 @@ tout déploiement :
 - **API** : `HrApiIT` couvre la préparation et le lot de variables (un corps sans ligne est un refus), les
   paramètres (un gestionnaire de dossier ne les change pas), la concordance et l'annulation d'un paiement.
 
+Troisième tranche, **V458** (non déployée) :
+
+| Sujet | Ce qui change | Preuve |
+|---|---|---|
+| D6, constat 6 | Table `payroll_declaration_payments` (lecture seule, droit `hr.view_payroll`). `payroll_declaration_dues(période)` : constaté par les écritures des cycles comptabilisés, réglé, reste dû, pour les cotisations sociales et l'impôt. `record_payroll_declaration_payment(période, nature, montant, compte de trésorerie, date, référence)` : droit `hr.payroll_payment_approve`, montant plafonné par le reste dû, période Trésorerie ouverte, numéro `RGD-AAAA-MM-###`, écriture BQ (débit dette, crédit banque) et mouvement de trésorerie. `cancel_payroll_declaration_payment` : autre personne (réglable), motif, refus si le mouvement est rapproché. Les deux écritures ne se contrepassent pas depuis le grand livre. La déclaration ne lit plus que les cycles comptabilisés. La concordance déduit les règlements. | `GrandLivrePaieIT.reglementDesDeclarationsEtSectionObligatoire`, `HrApiIT` |
+| D7 c, constat 8 | Les lignes des notes de frais, de leur paiement et des avances de frais portent le salarié sur les comptes du personnel (déclencheurs sur `expense_reports`, `expense_advances`, `expense_advance_movements` ; historique repris). Le solde par salarié d'un compte commun avec la paie devient exact. | `NotesDeFraisIT.cycleComplet` |
+| D8, constat 13 | Le précontrôle d'un cycle signale les salariés sans section quand un axe est obligatoire sur le compte des rémunérations ou des charges patronales ; l'approbation est refusée tant que le constat demeure. | même test que D6 |
+| Écran | RH → Rapports → Déclarations : « Règlement de la déclaration » (constaté, réglé, reste dû, formulaire, règlements de la période avec lien vers l'écriture et annulation). API : `/api/v1/hr/payroll/declarations/{période}/dues`, `/payments`, `POST /payroll/declarations/payments`, `…/{id}/cancel`. | `PayrollLedgerPanels.test.tsx` |
+
+Deux fonctions partagées reçoivent une modification étroite, par remplacement contrôlé de leur corps installé :
+
+- `protect_posted_lines` (garde des lignes figées, V185) : le code de la base peut renseigner le salarié d'une
+  ligne qui n'en porte pas. Montants, comptes, libellés et salarié déjà posé restent intangibles ; rien ne change
+  pour un utilisateur.
+- `precheck_payroll_run` et `payroll_declaration` (RH) : un constat ajouté, et la sélection des cycles réduite aux
+  cycles comptabilisés.
+
+Limites de cette tranche : une cotisation portée sur un compte qui lui est propre (compte de la rubrique) ne
+figure pas dans le reste dû, calculé sur le compte du rôle ; le règlement n'est pas ventilé par organisme ; D8 ne
+regarde pas les comptes propres aux rubriques. Constats 11, 12 et 14 non traités (mineurs ou à confirmer).
+
 Limite de D2 : un salaire dont le virement a été rapproché puis renvoyé par la banque ne s'annule pas ici
 (décision D2). La rentrée d'argent se comptabilise dans Trésorerie ; le salarié reste « payé » dans la paie.
 À trancher si le cas se présente.
@@ -197,6 +218,5 @@ Limites connues de cette tranche :
   s'y fier ; un écart y est un avertissement, jamais un blocage.
 - Un cycle antérieur à la ventilation par salarié (V183) reste comparable en total, pas par salarié.
 
-Reste à faire, dans l'ordre : D6 (règlement des déclarations), D7 c (salarié sur les lignes de notes de frais),
-D8 (section analytique au précontrôle), constats 11 à 14 (V458) ; onglet « Comptabilisation » des transactions RH, écran des paiements, constats 19, 20, 23, 24, 25 ;
+Reste à faire : constats 11, 12 et 14 (à décider) ; onglet « Comptabilisation » des transactions RH, écran des paiements, constats 19, 20, 23, 24, 25 ;
 parcours 95 complété sur site ; tutoriel du propriétaire.

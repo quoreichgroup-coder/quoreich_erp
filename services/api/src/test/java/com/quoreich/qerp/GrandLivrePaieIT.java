@@ -267,6 +267,67 @@ class GrandLivrePaieIT {
         + " DELETE FROM payroll_ledger_settings WHERE tenant_id = '" + A + "'");
   }
 
+  @Test
+  void reglementDesDeclarationsEtSectionObligatoire() throws SQLException {
+    String banque = banque();
+    salarie(100000);
+    owner("DELETE FROM payroll_ledger_settings WHERE tenant_id = '" + A + "'");
+    String run = cycle("2045-03");
+    asUser("SELECT generate_payroll_lines('" + run + "')::text");
+
+    // D8 : un axe obligatoire sur les comptes 66, un salarié sans section : le précontrôle le dit et l'approbation est refusée.
+    String axe = UUID.randomUUID().toString();
+    String section = UUID.randomUUID().toString();
+    owner("INSERT INTO analytic_axes (id, tenant_id, code, name) VALUES ('" + axe + "', '" + A + "', 'PAIE" + axe.substring(0, 4).toUpperCase() + "', 'Service paie');"
+        + "INSERT INTO analytic_values (id, tenant_id, axis_id, code, name, is_active) VALUES ('" + section + "', '" + A + "', '" + axe + "', 'ADM', 'Administration', true);"
+        + "INSERT INTO analytic_rules (tenant_id, axis_id, account_prefix, requirement) VALUES ('" + A + "', '" + axe + "', '66', 'required')");
+    assertThat(asUser(APPROVER, "SELECT precheck_payroll_run('" + run + "')::text")).contains("sans section sur un axe analytique obligatoire");
+    assertThatThrownBy(() -> asUser(APPROVER, "SELECT approve_payroll_run('" + run + "')")).isNotNull();
+    owner("INSERT INTO employee_analytics (tenant_id, employee_id, axis_id, value_id)"
+        + " SELECT '" + A + "', pl.employee_id, '" + axe + "', '" + section + "' FROM payroll_lines pl WHERE pl.run_id = '" + run + "'");
+    asUser("SELECT generate_payroll_lines('" + run + "')::text");
+    assertThat(asUser(APPROVER, "SELECT precheck_payroll_run('" + run + "')::text")).doesNotContain("sans section");
+    asUser(APPROVER, "SELECT approve_payroll_run('" + run + "')");
+
+    // D6 : rien n'est dû tant que le cycle n'est pas comptabilisé.
+    assertThat(asUser("SELECT due::bigint::text FROM payroll_declaration_dues('2045-03') WHERE kind = 'social'")).isEqualTo("0");
+    assertThatThrownBy(() -> asUser(APPROVER, "SELECT record_payroll_declaration_payment('2045-03', 'social', 1000, '" + banque + "', '2045-04-10', NULL)::text"))
+        .hasMessageContaining("dépasse ce qui reste dû");
+    asUser("SELECT post_payroll_run('" + run + "')::text");
+    assertThat(asUser("SELECT due::bigint || '|' || remaining::bigint FROM payroll_declaration_dues('2045-03') WHERE kind = 'social'"))
+        .as("cotisation salariale de 10 %").isEqualTo("10000|10000");
+    String avant = asUser("SELECT subledger::bigint::text FROM payroll_ledger_reconciliation('2045-12-31') WHERE area = 'PAY_SOCIAL'");
+    String ecart = asUser("SELECT difference::bigint::text FROM payroll_ledger_reconciliation('2045-12-31') WHERE area = 'PAY_SOCIAL'");
+
+    assertThatThrownBy(() -> asUser(APPROVER, "SELECT record_payroll_declaration_payment('2045-03', 'social', 10001, '" + banque + "', '2045-04-10', NULL)::text"))
+        .hasMessageContaining("dépasse ce qui reste dû");
+    String reglement = asUser(APPROVER, "SELECT record_payroll_declaration_payment('2045-03', 'social', 4000, '" + banque + "', '2045-04-10', 'Bordereau 2045-03')::text");
+    assertThat(asUser("SELECT paid::bigint || '|' || remaining::bigint FROM payroll_declaration_dues('2045-03') WHERE kind = 'social'")).isEqualTo("4000|6000");
+    assertThat(texte("SELECT t.amount::bigint::text FROM bank_transactions t JOIN payroll_declaration_payments p ON p.bank_transaction_id = t.id WHERE p.id = '" + reglement + "'"))
+        .as("sortie de banque").isEqualTo("-4000");
+    assertThat(asUser("SELECT (subledger - " + avant + ")::bigint || '|' || (difference - " + ecart + ")::bigint FROM payroll_ledger_reconciliation('2045-12-31') WHERE area = 'PAY_SOCIAL'"))
+        .as("la dette baisse du règlement, des deux côtés").isEqualTo("-4000|0");
+
+    // L'écriture appartient au règlement : pas de contre-passation depuis le grand livre.
+    String ecriture = texte("SELECT journal_entry_id FROM payroll_declaration_payments WHERE id = '" + reglement + "'");
+    assertThatThrownBy(() -> asUser("SELECT reverse_journal_entry('" + ecriture + "', '2045-04-11', 'Erreur')::text")).isNotNull();
+    // Annulation : une autre personne, un motif ; la dette revient.
+    assertThatThrownBy(() -> asUser(APPROVER, "SELECT cancel_payroll_declaration_payment('" + reglement + "', 'Mauvais compte', '2045-04-12')::text"))
+        .hasMessageContaining("Séparation des tâches");
+    assertThatThrownBy(() -> asUser("SELECT cancel_payroll_declaration_payment('" + reglement + "', ' ', '2045-04-12')::text")).hasMessageContaining("Motif");
+    asUser("SELECT cancel_payroll_declaration_payment('" + reglement + "', 'Mauvais compte de banque', '2045-04-12')::text");
+    assertThat(asUser("SELECT paid::bigint || '|' || remaining::bigint FROM payroll_declaration_dues('2045-03') WHERE kind = 'social'")).isEqualTo("0|10000");
+    assertThat(asUser("SELECT (subledger - " + avant + ")::bigint || '|' || (difference - " + ecart + ")::bigint FROM payroll_ledger_reconciliation('2045-12-31') WHERE area = 'PAY_SOCIAL'"))
+        .isEqualTo("0|0");
+    assertThat(asUser("SELECT (subledger - " + avant + ")::bigint::text FROM payroll_ledger_reconciliation('2045-04-11') WHERE area = 'PAY_SOCIAL'"))
+        .as("entre le règlement et son annulation, il comptait comme réglé").isEqualTo("-4000");
+    assertThatThrownBy(() -> asUser(LECTEUR, "SELECT count(*)::text FROM payroll_declaration_dues('2045-03')")).isNotNull();
+    assertThat(asUser(LECTEUR, "SELECT count(*)::text FROM payroll_declaration_payments")).isEqualTo("0");
+
+    owner("DELETE FROM employee_analytics WHERE axis_id = '" + axe + "'; DELETE FROM analytic_rules WHERE axis_id = '" + axe + "';"
+        + " UPDATE analytic_axes SET is_active = false WHERE id = '" + axe + "'");
+  }
+
   // ─── Outils ───
 
   /** Un seul compte de trésorerie par compte comptable : la banque de paie est créée une fois, puis réutilisée. */
