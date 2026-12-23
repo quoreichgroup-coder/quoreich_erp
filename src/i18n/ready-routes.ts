@@ -19,6 +19,8 @@ export const I18N_READY_PAGES = [
   "/journal/control", "/journal/settings",
   // Trésorerie : chaque écran, tous onglets compris.
   "/treasury", "/treasury/transactions", "/treasury/master-data", "/treasury/reporting", "/treasury/control", "/treasury/settings",
+  // Immobilisations : chaque écran, tous onglets compris.
+  "/assets", "/assets/transactions", "/assets/master-data", "/assets/reporting", "/assets/control", "/assets/settings",
   "/production", "/production/transactions", "/production/transactions?tab=reviews",
   "/production/transactions?tab=routing-reviews",
   "/production/transactions?tab=version-reviews",

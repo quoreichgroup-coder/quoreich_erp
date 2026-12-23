@@ -132,11 +132,12 @@ Le propriétaire a accepté D1 à D6 le 23/12/2026. Branche `feature/gl/immobili
 | Constat 23 | Rapports : mouvements de la période par catégorie (ouverture, entrées, sorties, clôture), lien vers les notes 3A et 3C |
 | Constat 24 | Aperçu des immobilisations à doter avant de comptabiliser, depuis le tableau de bord et les transactions |
 | Constats 25, 26, 30 | Écrans du grand livre, de la trésorerie et de la clôture rafraîchis après une opération ; export des données de base en nombres ; libellé du contrôle `UNBALANCED` corrigé |
+| Constat 28 | Les six écrans, leurs composants, leurs messages et le panneau des rôles sont traduits (espace de noms `assets`, 683 clés, français et anglais) ; dates, nombres et montants suivent la langue et le fuseau de la société ; les libellés anglais de l'interface française sont francisés (« Registre », « VNC », « Filtres », « Exporter (CSV) »…) ; les six routes sont déclarées prêtes. Restent affichés tels quels : les codes bruts de quelques pastilles (méthode, statut, type d'alerte) et les libellés de concordance fournis par la base. |
 
 Non faits : parcours 143 distinct (le parcours 91, rejoué sur site, couvre le scénario), tutoriel du propriétaire.
 
 Reportés : D3 (section analytique sur la fiche, avec le module), constat 13 (avoir fournisseur sur une facture
-immobilisée, coordination Achats), constats 14, 15 et 16, constat 27 (alertes), constat 28 (traduction des six écrans).
+immobilisée, coordination Achats), constats 14, 15 et 16, constat 27 (alertes).
 
 Tests : `GrandLivreImmobilisationsIT` (nouveau), `ImmobilisationsIT`, `AssetsAcquisitionIT`, `SchemaMigrationIT`,
 `CompanySetupIT`, `IsolationSocietesIT` ; `AssetLedgerTabs.test.tsx` (nouveau) ; parcours 91 complété (aperçu,

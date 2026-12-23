@@ -22,19 +22,23 @@ import { actionTooltip, canDo, maskAmount } from "@/lib/fixed-assets-roles";
 import { exportToCSV } from "@/lib/csv-export";
 import { exportToPDF } from "@/lib/pdf-export";
 import { usePersistentState } from "@/hooks/use-persistent-state";
+import { useTranslation } from "react-i18next";
+import { formatNumber } from "@/lib/locale-format";
 
 const COLORS = ["hsl(var(--chart-1))", "hsl(var(--chart-2))", "hsl(var(--chart-3))", "hsl(var(--chart-4))", "hsl(var(--chart-5))"];
+const MASKED = "•••••";
 const reportFields = [
-  { key: "month", header: "Mois" },
-  { key: "linear", header: "Linéaire" },
-  { key: "declining", header: "Dégressif" },
-  { key: "total", header: "Dotations" },
-  { key: "gross_value", header: "Brut à la clôture" },
-  { key: "accumulated", header: "Cumul à la clôture" },
-  { key: "net_book_value", header: "VNC à la clôture" },
+  { key: "month", label: "reporting.col_month" },
+  { key: "linear", label: "reporting.col_linear" },
+  { key: "declining", label: "reporting.col_declining" },
+  { key: "total", label: "reporting.col_total" },
+  { key: "gross_value", label: "reporting.col_gross" },
+  { key: "accumulated", label: "reporting.col_accumulated" },
+  { key: "net_book_value", label: "reporting.col_nbv" },
 ] as const;
 
 export default function AssetsReporting() {
+  const { t } = useTranslation("assets");
   const perms = useMyFixedAssetRoles();
   const canViewAmounts = canDo(perms, "view_sensitive");
   const currency = useTenantCurrency();
@@ -50,17 +54,17 @@ export default function AssetsReporting() {
   const reportQuery = useAssetReporting(from, to, validPeriod && canViewAmounts);
   const { data: monthly = [] } = reportQuery;
   const canExport = canViewAmounts && validPeriod && !reportQuery.isError && !reportQuery.isLoading && monthly.length > 0 && canDo(perms, "export");
-  const reportColumns = reportFields.map(({ key, header }) => ({ key, header: key === "month" ? header : `${header} (${currency})` }));
+  const reportColumns = reportFields.map(({ key, label }) => ({ key, header: key === "month" ? t(label) : t("reporting.col_with_currency", { header: t(label), currency }) }));
   const currentAssets = useMemo(() => assets.filter(asset => asset.status !== "disposed"), [assets]);
 
   const categoryBreakdown = useMemo(() => {
     const map = new Map<string, number>();
     currentAssets.forEach((a) => {
-      const k = a.category?.name || "Sans catégorie";
+      const k = a.category?.name || t("reporting.uncategorized");
       map.set(k, (map.get(k) || 0) + Number(a.acquisition_cost));
     });
     return [...map.entries()].map(([name, value], i) => ({ name, value, color: COLORS[i % COLORS.length] }));
-  }, [currentAssets]);
+  }, [currentAssets, t]);
 
   // Tableau des mouvements de la période par catégorie : ouverture, entrées, sorties, clôture (valeurs brutes du registre).
   const { data: disposals = [] } = useAssetDisposals();
@@ -70,7 +74,7 @@ export default function AssetsReporting() {
     const map = new Map<string, { opening: number; entries: number; exits: number }>();
     assets.forEach((a) => {
       const cost = Number(a.acquisition_cost ?? 0);
-      const k = a.category?.name || "Sans catégorie";
+      const k = a.category?.name || t("reporting.uncategorized");
       const cur = map.get(k) || { opening: 0, entries: 0, exits: 0 };
       const leftOn = exitDate.get(a.id);
       if (a.acquisition_date < from && !(leftOn && leftOn < from)) cur.opening += cost;
@@ -79,12 +83,12 @@ export default function AssetsReporting() {
       map.set(k, cur);
     });
     return [...map.entries()].map(([category, v]) => ({ category, ...v, closing: v.opening + v.entries - v.exits })).sort((a, b) => a.category.localeCompare(b.category));
-  }, [assets, disposals, from, to, validPeriod]);
+  }, [assets, disposals, from, to, validPeriod, t]);
 
   const locationBreakdown = useMemo(() => {
     const map = new Map<string, { cost: number; nbv: number; count: number }>();
     currentAssets.forEach((a) => {
-      const k = a.location || "Non assigné";
+      const k = a.location || t("reporting.unassigned");
       const cur = map.get(k) || { cost: 0, nbv: 0, count: 0 };
       cur.cost += Number(a.acquisition_cost);
       cur.nbv += Number(a.net_book_value);
@@ -92,7 +96,7 @@ export default function AssetsReporting() {
       map.set(k, cur);
     });
     return [...map.entries()].map(([dept, v]) => ({ dept, ...v }));
-  }, [currentAssets]);
+  }, [currentAssets, t]);
 
   const handleExport = () => {
     if (!canExport) return;
@@ -103,58 +107,58 @@ export default function AssetsReporting() {
     if (!canExport) return;
     exportToPDF<AssetReportRow>({
       filename: `assets-depreciation-${from}_${to}.pdf`,
-      title: "Rapports des immobilisations — dotations et clôtures mensuelles",
-      subtitle: `Période : ${from} → ${to}`,
+      title: t("reporting.pdf_title"),
+      subtitle: t("reporting.pdf_subtitle", { from, to }),
       columns: reportColumns.map(column => ({ ...column, format: row => {
         const value = row[column.key];
         if (column.key === "month") return row.month;
-        return value === null ? "—" : Number(value).toLocaleString("fr-FR", { maximumFractionDigits: 2 });
+        return value === null ? "—" : formatNumber(Number(value), { maximumFractionDigits: 2 });
       } })),
       rows: monthly,
     });
   };
 
-  const csvTooltip = actionTooltip(perms, "export", "Exporter les dotations en CSV");
-  const pdfTooltip = actionTooltip(perms, "export", "Exporter les dotations en PDF");
+  const csvTooltip = actionTooltip(perms, "export", t("reporting.csv_tooltip"));
+  const pdfTooltip = actionTooltip(perms, "export", t("reporting.pdf_tooltip"));
 
   return (
     <PageShell>
-      <Breadcrumb items={[{ label: "Finance" }, { label: "Immobilisations", href: "/assets" }, { label: "Rapports" }]} />
-      <GuidanceBanner title="Rapports des immobilisations" description="Dotations SYSCOHADA, VNC, amortissements cumulés par catégorie et localisation." />
+      <Breadcrumb items={[{ label: t("reporting.bc_finance") }, { label: t("reporting.bc_assets"), href: "/assets" }, { label: t("reporting.bc_reports") }]} />
+      <GuidanceBanner title={t("reporting.banner_title")} description={t("reporting.banner_description")} />
 
-      <PageHeader title="Rapports" actions={<div className="flex flex-wrap items-center gap-2">
-          <Input aria-label="Période du" type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="h-8 w-[140px] text-xs" />
-          <Input aria-label="Période au" type="date" value={to} onChange={(e) => setTo(e.target.value)} className="h-8 w-[140px] text-xs" />
+      <PageHeader title={t("reporting.title")} actions={<div className="flex flex-wrap items-center gap-2">
+          <Input aria-label={t("reporting.period_from")} type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="h-8 w-[140px] text-xs" />
+          <Input aria-label={t("reporting.period_to")} type="date" value={to} onChange={(e) => setTo(e.target.value)} className="h-8 w-[140px] text-xs" />
           <Button size="sm" variant="outline" className="gap-1.5"
             disabled={!canExport}
             onClick={handleExport}
             aria-label={csvTooltip} title={csvTooltip}>
             {canDo(perms, "export") ? <Download className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
-            Export CSV
+            {t("reporting.export_csv")}
           </Button>
           <Button size="sm" variant="outline" className="gap-1.5"
             disabled={!canExport}
             onClick={handleExportPDF}
             aria-label={pdfTooltip} title={pdfTooltip}>
             {canDo(perms, "export") ? <FileText className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
-            Export PDF
+            {t("reporting.export_pdf")}
           </Button>
         </div>} />
 
-      {!canViewAmounts ? <AssetAmountsProtected /> : !validPeriod ? <p role="alert" className="mb-4 text-sm text-destructive">Sélectionnez une période valide.</p> : reportQuery.isError ? (
-        <AssetReadError title="Historique des immobilisations indisponible" query={reportQuery} />
+      {!canViewAmounts ? <AssetAmountsProtected /> : !validPeriod ? <p role="alert" className="mb-4 text-sm text-destructive">{t("reporting.invalid_period")}</p> : reportQuery.isError ? (
+        <AssetReadError title={t("reporting.history_unavailable")} query={reportQuery} />
       ) : reportQuery.isLoading ? (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-4">
           <Skeleton className="h-[320px]" /><Skeleton className="h-[320px]" />
         </div>
       ) : monthly.length === 0 ? (
         <Card className="border-border mb-4"><CardContent className="p-8 text-center text-sm text-muted-foreground">
-          Aucune dotation enregistrée pour la période {from} → {to}.
+          {t("reporting.no_depreciation", { from, to })}
         </CardContent></Card>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-4">
           <Card className="border-border">
-            <CardHeader className="p-4 pb-2"><CardTitle className="text-sm">Dotations mensuelles ({currency})</CardTitle></CardHeader>
+            <CardHeader className="p-4 pb-2"><CardTitle className="text-sm">{t("reporting.monthly_title", { currency })}</CardTitle></CardHeader>
             <CardContent className="p-4 pt-0">
               <ResponsiveContainer width="100%" height={280}>
                 <BarChart data={monthly}>
@@ -163,15 +167,15 @@ export default function AssetsReporting() {
                   <YAxis tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
                   <Tooltip contentStyle={{ fontSize: 11, background: "hsl(var(--popover))", border: "1px solid hsl(var(--border))", borderRadius: 6 }} />
                   <Legend wrapperStyle={{ fontSize: 11 }} />
-                  <Bar dataKey="linear" name="Linéaire" fill="hsl(var(--chart-1))" radius={[3, 3, 0, 0]} />
-                  <Bar dataKey="declining" name="Dégressif" fill="hsl(var(--chart-2))" radius={[3, 3, 0, 0]} />
+                  <Bar dataKey="linear" name={t("reporting.col_linear")} fill="hsl(var(--chart-1))" radius={[3, 3, 0, 0]} />
+                  <Bar dataKey="declining" name={t("reporting.col_declining")} fill="hsl(var(--chart-2))" radius={[3, 3, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </CardContent>
           </Card>
 
           <Card className="border-border">
-            <CardHeader className="p-4 pb-2"><CardTitle className="text-sm">VNC et amortissements cumulés en fin de mois ({currency})</CardTitle></CardHeader>
+            <CardHeader className="p-4 pb-2"><CardTitle className="text-sm">{t("reporting.nbv_title", { currency })}</CardTitle></CardHeader>
             <CardContent className="p-4 pt-0">
               <ResponsiveContainer width="100%" height={280}>
                 <LineChart data={monthly}>
@@ -180,26 +184,26 @@ export default function AssetsReporting() {
                   <YAxis tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
                   <Tooltip contentStyle={{ fontSize: 11, background: "hsl(var(--popover))", border: "1px solid hsl(var(--border))", borderRadius: 6 }} />
                   <Legend wrapperStyle={{ fontSize: 11 }} />
-                  <Line type="monotone" dataKey="net_book_value" name="VNC" stroke="hsl(var(--chart-1))" strokeWidth={2} dot={{ r: 3 }} />
-                  <Line type="monotone" dataKey="accumulated" name="Cumul" stroke="hsl(var(--chart-2))" strokeWidth={2} dot={{ r: 3 }} />
+                  <Line type="monotone" dataKey="net_book_value" name={t("reporting.series_nbv")} stroke="hsl(var(--chart-1))" strokeWidth={2} dot={{ r: 3 }} />
+                  <Line type="monotone" dataKey="accumulated" name={t("reporting.series_accumulated")} stroke="hsl(var(--chart-2))" strokeWidth={2} dot={{ r: 3 }} />
                 </LineChart>
               </ResponsiveContainer>
               {monthly.some(month => month.net_book_value === null || month.accumulated === null) && (
-                <p className="mt-2 text-xs text-muted-foreground">Historique indisponible pour les mois où un cumul de reprise est inconnu.</p>
+                <p className="mt-2 text-xs text-muted-foreground">{t("reporting.history_gap")}</p>
               )}
             </CardContent>
           </Card>
         </div>
       )}
 
-      {assetQuery.isError ? <AssetReadError title="Répartition du registre indisponible" query={assetQuery} /> : assetQuery.isLoading ? (
+      {assetQuery.isError ? <AssetReadError title={t("reporting.register_unavailable")} query={assetQuery} /> : assetQuery.isLoading ? (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4"><Skeleton className="h-72" /><Skeleton className="h-72 lg:col-span-2" /></div>
       ) : <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         <Card className="border-border">
-          <CardHeader className="p-4 pb-2"><CardTitle className="text-sm">Registre actuel par catégorie</CardTitle></CardHeader>
+          <CardHeader className="p-4 pb-2"><CardTitle className="text-sm">{t("reporting.by_category")}</CardTitle></CardHeader>
           <CardContent className="p-4 pt-0">
             {categoryBreakdown.length === 0 ? (
-              <div className="text-xs text-muted-foreground py-8 text-center">Aucun actif.</div>
+              <div className="text-xs text-muted-foreground py-8 text-center">{t("reporting.no_assets")}</div>
             ) : (
               <>
                 {canViewAmounts ? <ResponsiveContainer width="100%" height={200}>
@@ -224,38 +228,38 @@ export default function AssetsReporting() {
         </Card>
 
         <Card className="border-border col-span-1 lg:col-span-2" data-testid="asset-movements-by-category">
-          <CardHeader className="p-4 pb-2"><CardTitle className="text-sm">Mouvements de la période par catégorie (valeurs brutes)</CardTitle></CardHeader>
+          <CardHeader className="p-4 pb-2"><CardTitle className="text-sm">{t("reporting.movements_title")}</CardTitle></CardHeader>
           <CardContent className="p-4 pt-0 space-y-2">
-            {movements.length === 0 ? <div className="text-xs text-muted-foreground py-8 text-center">Aucune immobilisation sur la période.</div> : (
-              <Table aria-label="Mouvements par catégorie">
+            {movements.length === 0 ? <div className="text-xs text-muted-foreground py-8 text-center">{t("reporting.no_movements")}</div> : (
+              <Table aria-label={t("reporting.movements_table")}>
                 <TableHeader><TableRow className="bg-muted/30">
-                  <TableHead className="text-[11px] font-semibold">Catégorie</TableHead><TableHead className="text-[11px] font-semibold text-right">Ouverture</TableHead>
-                  <TableHead className="text-[11px] font-semibold text-right">Entrées</TableHead><TableHead className="text-[11px] font-semibold text-right">Sorties</TableHead>
-                  <TableHead className="text-[11px] font-semibold text-right">Clôture</TableHead></TableRow></TableHeader>
+                  <TableHead className="text-[11px] font-semibold">{t("reporting.category")}</TableHead><TableHead className="text-[11px] font-semibold text-right">{t("reporting.opening")}</TableHead>
+                  <TableHead className="text-[11px] font-semibold text-right">{t("reporting.entries")}</TableHead><TableHead className="text-[11px] font-semibold text-right">{t("reporting.exits")}</TableHead>
+                  <TableHead className="text-[11px] font-semibold text-right">{t("reporting.closing")}</TableHead></TableRow></TableHeader>
                 <TableBody>{movements.map((m) => (
                   <TableRow key={m.category} className="text-xs"><TableCell className="font-medium">{m.category}</TableCell>
                     <TableCell className="text-right font-mono">{maskAmount(perms, m.opening)}</TableCell><TableCell className="text-right font-mono">{maskAmount(perms, m.entries)}</TableCell>
                     <TableCell className="text-right font-mono">{maskAmount(perms, m.exits)}</TableCell><TableCell className="text-right font-mono font-medium">{maskAmount(perms, m.closing)}</TableCell></TableRow>))}
                 </TableBody>
               </Table>)}
-            <p className="text-xs text-muted-foreground">Tableau tiré du registre. Les notes annexes 3A (immobilisations) et 3C (amortissements), calculées sur le grand livre, sont dans <a className="text-primary underline underline-offset-2" href="/journal/reporting?tab=annex">Grand livre → Rapports → Notes annexes</a>.</p>
+            <p className="text-xs text-muted-foreground">{t("reporting.annex_intro")}{" "}<a className="text-primary underline underline-offset-2" href="/journal/reporting?tab=annex">{t("reporting.annex_link")}</a>.</p>
           </CardContent>
         </Card>
 
         <Card className="border-border col-span-1 lg:col-span-2">
-          <CardHeader className="p-4 pb-2"><CardTitle className="text-sm">Registre actuel par localisation</CardTitle></CardHeader>
+          <CardHeader className="p-4 pb-2"><CardTitle className="text-sm">{t("reporting.by_location")}</CardTitle></CardHeader>
           <CardContent className="p-4 pt-0">
             {locationBreakdown.length === 0 ? (
-              <div className="text-xs text-muted-foreground py-8 text-center">Aucune donnée.</div>
+              <div className="text-xs text-muted-foreground py-8 text-center">{t("reporting.no_data")}</div>
             ) : (
-              <Table aria-label="Synthèse par localisation">
+              <Table aria-label={t("reporting.location_table")}>
                 <TableHeader>
                   <TableRow className="bg-muted/30">
-                    <TableHead className="text-[11px] font-semibold">Localisation</TableHead>
-                    <TableHead className="text-[11px] font-semibold text-right">Actifs</TableHead>
-                    <TableHead className="text-[11px] font-semibold text-right">Coût</TableHead>
-                    <TableHead className="text-[11px] font-semibold text-right">VNC</TableHead>
-                    <TableHead className="text-[11px] font-semibold">% Amorti</TableHead>
+                    <TableHead className="text-[11px] font-semibold">{t("reporting.location")}</TableHead>
+                    <TableHead className="text-[11px] font-semibold text-right">{t("reporting.assets")}</TableHead>
+                    <TableHead className="text-[11px] font-semibold text-right">{t("reporting.cost")}</TableHead>
+                    <TableHead className="text-[11px] font-semibold text-right">{t("reporting.nbv")}</TableHead>
+                    <TableHead className="text-[11px] font-semibold">{t("reporting.depreciated_pct")}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -269,7 +273,7 @@ export default function AssetsReporting() {
                         {canViewAmounts ? <div className="flex items-center gap-2">
                           <Progress value={d.cost > 0 ? ((d.cost - d.nbv) / d.cost) * 100 : 0} className="h-1.5 w-16" />
                           <span className="text-[10px]">{d.cost > 0 ? Math.round(((d.cost - d.nbv) / d.cost) * 100) : 0}%</span>
-                        </div> : <span>•••••</span>}
+                        </div> : <span>{MASKED}</span>}
                       </TableCell>
                     </TableRow>
                   ))}

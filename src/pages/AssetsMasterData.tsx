@@ -38,6 +38,8 @@ import { useMyFixedAssetRoles } from "@/hooks/use-fixed-assets-data";
 import { actionTooltip, canDo, maskAmount } from "@/lib/fixed-assets-roles";
 import { restoreFocus } from "@/lib/focus-return";
 import { toast } from "sonner";
+import { useTranslation } from "react-i18next";
+import { formatNumber } from "@/lib/locale-format";
 
 const emptyAssetForm = () => ({
   asset_code: "", name: "", category_id: "", acquisition_date: new Date().toISOString().slice(0, 10),
@@ -49,27 +51,28 @@ type AssetListRow = Asset & { categoryName: string; locationName: string; acquis
 
 /** Fiche d'immobilisation imprimable : identification, valeurs, amortissements comptabilisés mois par mois. */
 function AssetSheetPrint({ asset, currency }: { asset: AssetListRow; currency: string }) {
+  const { t } = useTranslation("assets");
   const entriesQuery = useAssetDepreciationEntries(asset.id);
   const { data: entries = [] } = entriesQuery;
-  const f = (n: number) => Number(n).toLocaleString("fr-FR", { maximumFractionDigits: 2 });
+  const f = (n: number) => formatNumber(Number(n));
   const base = Number(asset.acquisitionCost) - Number(asset.salvageValue ?? 0);
-  if (entriesQuery.isError) return <AssetReadError title="Dotations de la fiche indisponibles" query={entriesQuery} />;
+  if (entriesQuery.isError) return <AssetReadError title={t("master.sheet_entries_unavailable")} query={entriesQuery} />;
   return (
     <DocumentPrintButtons testId="asset-sheet-print" disabled={entriesQuery.isLoading} build={() => ({
-      title: "Fiche d'immobilisation", fileName: `fiche-immobilisation-${asset.asset_code}`, amountInWords: false,
+      title: t("master.sheet_title"), fileName: `${t("master.sheet_file")}-${asset.asset_code}`, amountInWords: false,
       subtitle: `${asset.asset_code} — ${asset.name} (${currency})`,
-      header: [["Code", asset.asset_code], ["Désignation", asset.name], ["Catégorie", asset.categoryName ?? "—"], ["Localisation", asset.location || "—"],
-        ["Date d'acquisition", asset.acquisition_date ?? "—"], ["Mise en service", asset.in_service_date ?? asset.acquisition_date ?? "—"],
-        ["Méthode", asset.depreciation_method === "declining_balance" ? "Dégressif" : "Linéaire"], ["Durée d'usage", `${asset.useful_life_months} mois`],
-        ["Reprise (cumul à l'ouverture)", asset.opening_accumulated ? `${f(asset.opening_accumulated)} au ${asset.opening_date ?? "—"}` : "—"], ["Statut", String(asset.status)]],
-      columns: [{ label: "Mois" }, { label: "Nature" }, { label: "Dotation", align: "right" }, { label: "Cumul", align: "right" }, { label: "VNC", align: "right" }, { label: "Pièce" }],
-      rows: entries.map((e) => [String(e.period_date).slice(0, 7), e.kind === "disposal" ? "Dotation de sortie" : "Dotation mensuelle",
+      header: [[t("master.code"), asset.asset_code], [t("master.designation"), asset.name], [t("master.category"), asset.categoryName ?? "—"], [t("master.location"), asset.location || "—"],
+        [t("master.acquisition_date"), asset.acquisition_date ?? "—"], [t("master.in_service"), asset.in_service_date ?? asset.acquisition_date ?? "—"],
+        [t("master.method"), asset.depreciation_method === "declining_balance" ? t("master.method_declining_balance") : t("master.method_straight_line")], [t("master.useful_life"), t("master.months", { months: asset.useful_life_months })],
+        [t("master.opening_takeover"), asset.opening_accumulated ? t("master.amount_as_of", { amount: f(asset.opening_accumulated), date: asset.opening_date ?? "—" }) : "—"], [t("master.status"), String(asset.status)]],
+      columns: [{ label: t("master.col_month") }, { label: t("master.col_nature") }, { label: t("master.col_charge"), align: "right" }, { label: t("master.col_accumulated"), align: "right" }, { label: t("master.nbv"), align: "right" }, { label: t("master.col_entry") }],
+      rows: entries.map((e) => [String(e.period_date).slice(0, 7), e.kind === "disposal" ? t("master.disposal_charge") : t("master.monthly_charge"),
         f(e.amount), f(e.accumulated), f(e.net_book_value), e.entry?.piece_number ?? ""]),
-      footer: [["Coût d'acquisition", f(asset.acquisitionCost)], ["Valeur résiduelle", f(asset.salvageValue ?? 0)], ["Base amortissable", f(base)],
-        ["Amortissements cumulés", f(asset.accumulatedDepreciation)], ["Valeur nette comptable", f(asset.netBookValue), true],
-        ["Reste à amortir", f(Math.max(0, base - Number(asset.accumulatedDepreciation)))]],
-      notes: "Dotations enregistrées dans le registre des immobilisations.",
-      signatures: ["Responsable des immobilisations", "Comptable"],
+      footer: [[t("master.acquisition_cost"), f(asset.acquisitionCost)], [t("master.salvage_value"), f(asset.salvageValue ?? 0)], [t("master.depreciable_base"), f(base)],
+        [t("master.accumulated_depreciation"), f(asset.accumulatedDepreciation)], [t("master.net_book_value"), f(asset.netBookValue), true],
+        [t("master.remaining"), f(Math.max(0, base - Number(asset.accumulatedDepreciation)))]],
+      notes: t("master.sheet_notes"),
+      signatures: [t("master.signature_manager"), t("master.signature_accountant")],
     })} />
   );
 }
@@ -80,6 +83,8 @@ export default function AssetsMasterData() {
 }
 
 function AssetsMasterDataContent() {
+  const { t } = useTranslation("assets");
+  const unknownLocation = t("master.location_unknown");
   const perms = useMyFixedAssetRoles();
   const currency = useTenantCurrency();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -113,12 +118,12 @@ function AssetsMasterDataContent() {
   };
 
   const enriched = useMemo(() => assets.map((a): AssetListRow => ({
-    ...a, categoryName: a.category?.name || "—", locationName: a.location?.trim() || "Non renseignée",
+    ...a, categoryName: a.category?.name || "—", locationName: a.location?.trim() || unknownLocation,
     acquisitionCost: Number(a.acquisition_cost),
     netBookValue: Number(a.net_book_value),
     accumulatedDepreciation: Number(a.accumulated_depreciation),
     salvageValue: Number(a.salvage_value ?? 0),
-  })), [assets]);
+  })), [assets, unknownLocation]);
 
   const selected = isReady ? enriched.find(asset => asset.id === selectedId) : undefined;
   const showDetail = (id: string, trigger: HTMLButtonElement | null) => {
@@ -134,10 +139,10 @@ function AssetsMasterDataContent() {
     data: enriched, pageSize: 15,
     searchableKeys: ["name", "asset_code", "categoryName", "location"],
     filterConfigs: [
-      { key: "categoryName", label: "Catégorie", options: allCategories },
-      { key: "status", label: "Statut", options: allStatuses },
-      { key: "locationName", label: "Localisation", options: allLocations },
-      { key: "depreciation_method", label: "Méthode", options: ["straight_line", "declining_balance"] },
+      { key: "categoryName", label: t("master.category"), options: allCategories },
+      { key: "status", label: t("master.status"), options: allStatuses },
+      { key: "locationName", label: t("master.location"), options: allLocations },
+      { key: "depreciation_method", label: t("master.method"), options: ["straight_line", "declining_balance"] },
     ],
   });
 
@@ -153,13 +158,13 @@ function AssetsMasterDataContent() {
         Coût: exportAmount(a.acquisitionCost), VNC: exportAmount(a.netBookValue), Cumul: exportAmount(a.accumulatedDepreciation), Statut: a.status,
       })),
       [
-        { key: "Code", header: "Code" }, { key: "Nom", header: "Nom" },
-        { key: "Catégorie", header: "Catégorie" }, { key: "Localisation", header: "Localisation" },
-        { key: "Méthode", header: "Méthode" }, { key: "Acquisition", header: "Date d'acquisition" },
-        { key: "Coût", header: `Coût (${currency})` }, { key: "VNC", header: `VNC (${currency})` },
-        { key: "Cumul", header: `Amort. cumulé (${currency})` }, { key: "Statut", header: "Statut" },
+        { key: "Code", header: t("master.code") }, { key: "Nom", header: t("master.name") },
+        { key: "Catégorie", header: t("master.category") }, { key: "Localisation", header: t("master.location") },
+        { key: "Méthode", header: t("master.method") }, { key: "Acquisition", header: t("master.acquisition_date") },
+        { key: "Coût", header: t("master.col_cost_currency", { currency }) }, { key: "VNC", header: t("master.col_nbv_currency", { currency }) },
+        { key: "Cumul", header: t("master.col_accumulated_currency", { currency }) }, { key: "Statut", header: t("master.status") },
       ],
-      `assets-register-${new Date().toISOString().slice(0, 10)}`,
+      `${t("master.export_file")}-${new Date().toISOString().slice(0, 10)}`,
     );
   };
 
@@ -168,11 +173,11 @@ function AssetsMasterDataContent() {
     const name = form.name.trim();
     const cost = Number(form.acquisition_cost);
     if (!name || !Number.isFinite(cost) || cost <= 0) {
-      toast.error("Renseignez un nom et un coût d’acquisition positif.");
+      toast.error(t("master.error_name_cost"));
       return;
     }
     if (Number(form.opening_accumulated) > 0 && !form.opening_date) {
-      toast.error("Renseignez la date d’arrêté des amortissements déjà pratiqués.");
+      toast.error(t("master.error_opening_date"));
       return;
     }
     createAsset.mutate({
@@ -191,37 +196,37 @@ function AssetsMasterDataContent() {
     });
   };
 
-  const exportTooltip = actionTooltip(perms, "export", "Exporter le registre");
-  const createTooltip = actionTooltip(perms, "create_asset", "Créer une fiche immobilisation");
+  const exportTooltip = actionTooltip(perms, "export", t("master.tip_export"));
+  const createTooltip = actionTooltip(perms, "create_asset", t("master.tip_create"));
 
   return (
     <PageShell>
-      <Breadcrumb items={[{ label: "Finance" }, { label: "Immobilisations", href: "/assets" }, { label: "Données de base" }]} />
-      <GuidanceBanner title="Registre des Immobilisations" description="Fiches actifs SYSCOHADA — catégorie, méthode, durée d'usage, VNC live." />
+      <Breadcrumb items={[{ label: t("master.crumb_finance") }, { label: t("master.crumb_assets"), href: "/assets" }, { label: t("master.crumb_master_data") }]} />
+      <GuidanceBanner title={t("master.banner_title")} description={t("master.banner_description")} />
 
-      <PageHeader title="Registre" actions={<div className="flex flex-wrap gap-2">
+      <PageHeader title={t("master.title")} actions={<div className="flex flex-wrap gap-2">
           <AssetAcquisitionDialog primary disabled={!canCreate || !canDo(perms, "view_sensitive")} />
-          <Button size="sm" variant="outline" disabled={!canCreate || categoryQuery.isLoading || categoryQuery.isError} onClick={() => setImportOpen(true)}>Importer une reprise CSV</Button>
+          <Button size="sm" variant="outline" disabled={!canCreate || categoryQuery.isLoading || categoryQuery.isError} onClick={() => setImportOpen(true)}>{t("master.import_csv")}</Button>
           <Dialog open={canCreate && dialogOpen} onOpenChange={changeDialogOpen}>
             <DialogTrigger asChild>
               <Button ref={createTrigger} size="sm" variant="outline" className="gap-1.5"
                 disabled={!canCreate}
                 aria-label={createTooltip} title={createTooltip}>
                 {canCreate ? <Plus className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
-                Nouvelle immobilisation
+                {t("master.new_asset")}
               </Button>
             </DialogTrigger>
             <DialogContent className="max-w-lg" returnFocusRef={createTrigger}>
               <DialogHeader>
-                <DialogTitle>Créer une immobilisation</DialogTitle>
-                <DialogDescription>Inscrivez un bien sans facture source ou reprenez une fiche d’un registre existant.</DialogDescription>
+                <DialogTitle>{t("master.dialog_title")}</DialogTitle>
+                <DialogDescription>{t("master.dialog_description")}</DialogDescription>
               </DialogHeader>
               <form className="space-y-4" onSubmit={event => { event.preventDefault(); handleCreate(); }}>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm [&>div]:min-w-0">
-                <div><Label className="text-xs" htmlFor="as-code">Code</Label><Input id="as-code" value={form.asset_code} placeholder="Attribution automatique" onChange={(e) => setForm({ ...form, asset_code: e.target.value })} /></div>
-                <div><Label className="text-xs" htmlFor="as-name">Nom *</Label><Input id="as-name" value={form.name} required onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
+                <div><Label className="text-xs" htmlFor="as-code">{t("master.code")}</Label><Input id="as-code" value={form.asset_code} placeholder={t("master.auto_code")} onChange={(e) => setForm({ ...form, asset_code: e.target.value })} /></div>
+                <div><Label className="text-xs" htmlFor="as-name">{t("master.name_required")}</Label><Input id="as-name" value={form.name} required onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
                 <div className="col-span-1 sm:col-span-2">
-                  <Label className="text-xs" htmlFor="as-category">Catégorie</Label>
+                  <Label className="text-xs" htmlFor="as-category">{t("master.category")}</Label>
                   <Select value={form.category_id} disabled={categoryQuery.isLoading || categoryQuery.isError} onValueChange={(id) => {
                     const category = categories.find(item => item.id === id);
                     setForm(current => ({ ...current, category_id: category?.id ?? "",
@@ -229,36 +234,36 @@ function AssetsMasterDataContent() {
                       depreciation_method: category?.depreciation_method === "declining_balance" ? "declining_balance" : "straight_line",
                     }));
                   }}>
-                    <SelectTrigger id="as-category"><SelectValue placeholder="Choisir…" /></SelectTrigger>
+                    <SelectTrigger id="as-category"><SelectValue placeholder={t("master.choose")} /></SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="none">Sans catégorie</SelectItem>
+                      <SelectItem value="none">{t("master.no_category")}</SelectItem>
                       {categories.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
                     </SelectContent>
                   </Select>
-                  {categoryQuery.isError && <AssetReadError title="Catégories indisponibles" query={categoryQuery} />}
+                  {categoryQuery.isError && <AssetReadError title={t("master.categories_unavailable")} query={categoryQuery} />}
                 </div>
-                <div><Label className="text-xs" htmlFor="as-date">Date d'acquisition</Label><Input id="as-date" type="date" required value={form.acquisition_date} onChange={(e) => setForm({ ...form, acquisition_date: e.target.value })} /></div>
-                <div><Label className="text-xs" htmlFor="as-cost">Coût ({currency}) *</Label><Input id="as-cost" type="number" min="0.01" step="0.01" required value={form.acquisition_cost} onChange={(e) => setForm({ ...form, acquisition_cost: e.target.value })} /></div>
-                <div><Label className="text-xs" htmlFor="as-salvage">Valeur résiduelle</Label><Input id="as-salvage" type="number" min="0" step="0.01" value={form.salvage_value} onChange={(e) => setForm({ ...form, salvage_value: e.target.value })} /></div>
-                <div><Label className="text-xs" htmlFor="as-life">Durée (mois)</Label><Input id="as-life" type="number" min="1" value={form.useful_life_months} onChange={(e) => setForm({ ...form, useful_life_months: e.target.value })} /></div>
+                <div><Label className="text-xs" htmlFor="as-date">{t("master.acquisition_date")}</Label><Input id="as-date" type="date" required value={form.acquisition_date} onChange={(e) => setForm({ ...form, acquisition_date: e.target.value })} /></div>
+                <div><Label className="text-xs" htmlFor="as-cost">{t("master.cost_required", { currency })}</Label><Input id="as-cost" type="number" min="0.01" step="0.01" required value={form.acquisition_cost} onChange={(e) => setForm({ ...form, acquisition_cost: e.target.value })} /></div>
+                <div><Label className="text-xs" htmlFor="as-salvage">{t("master.salvage_value")}</Label><Input id="as-salvage" type="number" min="0" step="0.01" value={form.salvage_value} onChange={(e) => setForm({ ...form, salvage_value: e.target.value })} /></div>
+                <div><Label className="text-xs" htmlFor="as-life">{t("master.life_months")}</Label><Input id="as-life" type="number" min="1" value={form.useful_life_months} onChange={(e) => setForm({ ...form, useful_life_months: e.target.value })} /></div>
                 <div className="col-span-1 sm:col-span-2">
-                  <Label className="text-xs" htmlFor="as-method">Méthode</Label>
+                  <Label className="text-xs" htmlFor="as-method">{t("master.method")}</Label>
                   <Select value={form.depreciation_method} onValueChange={(v) => setForm({ ...form, depreciation_method: v })}>
                     <SelectTrigger id="as-method"><SelectValue /></SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="straight_line">Linéaire</SelectItem>
-                      <SelectItem value="declining_balance">Dégressif</SelectItem>
+                      <SelectItem value="straight_line">{t("master.method_straight_line")}</SelectItem>
+                      <SelectItem value="declining_balance">{t("master.method_declining_balance")}</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
-                <div><Label className="text-xs" htmlFor="as-in-service">Mise en service</Label><Input id="as-in-service" type="date" value={form.in_service_date ?? ""} onChange={(e) => setForm({ ...form, in_service_date: e.target.value })} /></div>
-                <div><Label className="text-xs" htmlFor="as-opening">Amortissements déjà pratiqués</Label><Input id="as-opening" type="number" min="0" step="0.01" value={form.opening_accumulated} placeholder="0" onChange={(e) => setForm({ ...form, opening_accumulated: e.target.value })} /></div>
-                <div className="col-span-1 sm:col-span-2"><Label className="text-xs" htmlFor="as-opening-date">…arrêtés au (reprise d'un registre existant)</Label><Input id="as-opening-date" type="date" required={Number(form.opening_accumulated) > 0} value={form.opening_date ?? ""} onChange={(e) => setForm({ ...form, opening_date: e.target.value })} /></div>
+                <div><Label className="text-xs" htmlFor="as-in-service">{t("master.in_service")}</Label><Input id="as-in-service" type="date" value={form.in_service_date ?? ""} onChange={(e) => setForm({ ...form, in_service_date: e.target.value })} /></div>
+                <div><Label className="text-xs" htmlFor="as-opening">{t("master.opening_accumulated")}</Label><Input id="as-opening" type="number" min="0" step="0.01" value={form.opening_accumulated} placeholder="0" onChange={(e) => setForm({ ...form, opening_accumulated: e.target.value })} /></div>
+                <div className="col-span-1 sm:col-span-2"><Label className="text-xs" htmlFor="as-opening-date">{t("master.opening_date")}</Label><Input id="as-opening-date" type="date" required={Number(form.opening_accumulated) > 0} value={form.opening_date ?? ""} onChange={(e) => setForm({ ...form, opening_date: e.target.value })} /></div>
                 <div className="col-span-1 sm:col-span-2 min-w-0"><AssetLocationField id="as-location" value={form.location} onChange={location => setForm({ ...form, location })} /></div>
               </div>
               <DialogFooter>
-                <Button type="button" variant="outline" disabled={createAsset.isPending} onClick={() => changeDialogOpen(false)}>Annuler</Button>
-                <Button type="submit" disabled={createAsset.isPending || Boolean(form.category_id && categoryQuery.isError)}>Enregistrer</Button>
+                <Button type="button" variant="outline" disabled={createAsset.isPending} onClick={() => changeDialogOpen(false)}>{t("common:actions.cancel")}</Button>
+                <Button type="submit" disabled={createAsset.isPending || Boolean(form.category_id && categoryQuery.isError)}>{t("common:actions.save")}</Button>
               </DialogFooter>
               </form>
             </DialogContent>
@@ -268,32 +273,32 @@ function AssetsMasterDataContent() {
             onPick={(f) => void handleExport(f)}
             aria-label={exportTooltip} title={exportTooltip}>
             {canDo(perms, "export") ? <Download className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
-            Export CSV
+            {t("master.export_csv")}
           </ExportMenu>
         </div>} />
       <AssetOpeningImportDialog open={importOpen} onOpenChange={setImportOpen} categories={categories} existingCodes={assets.map(asset => asset.asset_code)} canCreate={canCreate} />
 
-      {assetQuery.isError ? <AssetReadError title="Registre des immobilisations indisponible" query={assetQuery} /> : assetQuery.isLoading ? (
+      {assetQuery.isError ? <AssetReadError title={t("master.register_unavailable")} query={assetQuery} /> : assetQuery.isLoading ? (
         <div className="space-y-2">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-10 w-full" />)}</div>
       ) : (
         <Card className="border-border"><CardContent className="p-0">
-          <FilterBar search={table.search} onSearch={table.setSearch} filters={table.filters} onFilter={table.setFilter} onClear={table.clearFilters} filterConfigs={table.filterConfigs} activeCount={table.activeFilterCount} searchPlaceholder="Rechercher un actif…" />
-          <Table aria-label="Registre des immobilisations">
+          <FilterBar search={table.search} onSearch={table.setSearch} filters={table.filters} onFilter={table.setFilter} onClear={table.clearFilters} filterConfigs={table.filterConfigs} activeCount={table.activeFilterCount} searchPlaceholder={t("master.search")} />
+          <Table aria-label={t("master.table_label")}>
             <TableHeader>
               <TableRow className="bg-muted/30">
-                <SortableHead label="Code" sortKey="asset_code" sort={table.sort} onSort={table.toggleSort} />
-                <SortableHead label="Nom" sortKey="name" sort={table.sort} onSort={table.toggleSort} />
-                <SortableHead label="Catégorie" sortKey="categoryName" sort={table.sort} onSort={table.toggleSort} />
-                <SortableHead label="Localisation" sortKey="location" sort={table.sort} onSort={table.toggleSort} />
-                <SortableHead label="Méthode" sortKey="depreciation_method" sort={table.sort} onSort={table.toggleSort} />
-                <SortableHead label="Coût" sortKey="acquisitionCost" sort={table.sort} onSort={table.toggleSort} className="text-right" />
-                <SortableHead label="VNC" sortKey="netBookValue" sort={table.sort} onSort={table.toggleSort} className="text-right" />
-                <SortableHead label="Statut" sortKey="status" sort={table.sort} onSort={table.toggleSort} />
+                <SortableHead label={t("master.code")} sortKey="asset_code" sort={table.sort} onSort={table.toggleSort} />
+                <SortableHead label={t("master.name")} sortKey="name" sort={table.sort} onSort={table.toggleSort} />
+                <SortableHead label={t("master.category")} sortKey="categoryName" sort={table.sort} onSort={table.toggleSort} />
+                <SortableHead label={t("master.location")} sortKey="location" sort={table.sort} onSort={table.toggleSort} />
+                <SortableHead label={t("master.method")} sortKey="depreciation_method" sort={table.sort} onSort={table.toggleSort} />
+                <SortableHead label={t("master.cost")} sortKey="acquisitionCost" sort={table.sort} onSort={table.toggleSort} className="text-right" />
+                <SortableHead label={t("master.nbv")} sortKey="netBookValue" sort={table.sort} onSort={table.toggleSort} className="text-right" />
+                <SortableHead label={t("master.status")} sortKey="status" sort={table.sort} onSort={table.toggleSort} />
               </TableRow>
             </TableHeader>
             <TableBody>
               {table.pagedData.length === 0 ? (
-                <TableRow><TableCell colSpan={8} className="text-center py-8 text-muted-foreground text-sm">Aucun actif trouvé.</TableCell></TableRow>
+                <TableRow><TableCell colSpan={8} className="text-center py-8 text-muted-foreground text-sm">{t("master.empty")}</TableCell></TableRow>
               ) : table.pagedData.map((a) => (
                 <TableRow key={a.id} data-testid="asset-row" className="text-xs cursor-pointer hover:bg-muted/20" onClick={event => showDetail(a.id, event.currentTarget.querySelector("button"))}>
                   <TableCell className="font-mono text-primary"><Button type="button" variant="link" className="h-auto min-h-11 max-w-full justify-start whitespace-normal p-0 text-left md:min-h-0 md:whitespace-nowrap" onClick={(event) => { event.stopPropagation(); showDetail(a.id, event.currentTarget); }}>{a.asset_code}</Button></TableCell>
@@ -322,16 +327,16 @@ function AssetsMasterDataContent() {
             <>
               <SheetHeader>
                 <SheetTitle className="pr-6 break-words text-sm">{selected.asset_code} — {selected.name}</SheetTitle>
-                <SheetDescription>Identification et valeurs comptables du bien.</SheetDescription>
+                <SheetDescription>{t("master.sheet_description")}</SheetDescription>
               </SheetHeader>
               <div className="mt-4 space-y-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs [&>div]:min-w-0 [&>div]:break-words">
                   {[
-                    ["Catégorie", selected.categoryName],
-                    ["Méthode", String(selected.depreciation_method).replace("_", " ")],
-                    ["Durée d'usage", `${selected.useful_life_months} mois`],
-                    ["Date acquisition", selected.acquisition_date],
-                    ["Statut", String(selected.status).replace("_", " ")],
+                    [t("master.category"), selected.categoryName],
+                    [t("master.method"), String(selected.depreciation_method).replace("_", " ")],
+                    [t("master.useful_life"), t("master.months", { months: selected.useful_life_months })],
+                    [t("master.acquisition_date_short"), selected.acquisition_date],
+                    [t("master.status"), String(selected.status).replace("_", " ")],
                   ].map(([l, v]) => (
                     <div key={l as string}><div className="text-muted-foreground">{l}</div><div className="font-medium capitalize">{v}</div></div>
                   ))}
@@ -340,8 +345,8 @@ function AssetsMasterDataContent() {
                 <AssetLocationEditor asset={selected} canEdit={canDo(perms, "edit_asset")} />
                 <AssetDepreciationPanel key={selected.id} asset={selected} currency={currency} canViewAmounts={canDo(perms, "view_sensitive")} />
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs [&>div]:min-w-0 [&>div]:break-words">
-                  <div><div className="text-muted-foreground">Coût d'acquisition</div><div className="font-mono font-bold">{maskAmount(perms, selected.acquisitionCost)} {currency}</div></div>
-                  <div><div className="text-muted-foreground">Valeur nette comptable</div><div className="font-mono font-bold text-primary">{maskAmount(perms, selected.netBookValue)} {currency}</div></div>
+                  <div><div className="text-muted-foreground">{t("master.acquisition_cost")}</div><div className="font-mono font-bold">{maskAmount(perms, selected.acquisitionCost)} {currency}</div></div>
+                  <div><div className="text-muted-foreground">{t("master.net_book_value")}</div><div className="font-mono font-bold text-primary">{maskAmount(perms, selected.netBookValue)} {currency}</div></div>
                 </div>
                 {canDo(perms, "view_sensitive") && selected.acquisitionCost - selected.salvageValue > 0 && (
                   <Progress value={(selected.accumulatedDepreciation / (selected.acquisitionCost - selected.salvageValue)) * 100} className="h-2" />
@@ -352,7 +357,7 @@ function AssetsMasterDataContent() {
                 <Attachments docType="asset" docId={selected.id} compact />
               </div>
               <SheetFooter className="mt-4 text-xs text-muted-foreground">
-                {!canDo(perms, "edit_asset") && <span className="flex items-center gap-1"><Lock className="w-3 h-3" /> Édition verrouillée</span>}
+                {!canDo(perms, "edit_asset") && <span className="flex items-center gap-1"><Lock className="w-3 h-3" /> {t("master.edit_locked")}</span>}
               </SheetFooter>
             </>
           )}

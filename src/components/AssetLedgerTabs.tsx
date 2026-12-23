@@ -1,5 +1,8 @@
 import { useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import { useTranslation } from "react-i18next";
+import { tr } from "@/i18n";
+import { lazyValue } from "@/i18n/lazy-value";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -22,35 +25,41 @@ import { statusLabel } from "@/lib/gl-labels";
 
 /** Numéro de pièce cliquable : ouvre l'écriture dans Grand livre → Transactions. */
 export function EntryLink({ entryId, children }: { entryId?: string | null; children: React.ReactNode }) {
+  const { t } = useTranslation("assets");
   if (!entryId) return <>{children}</>;
-  return <Link className="text-primary underline underline-offset-2" to={`/journal/transactions?entry=${entryId}`} title="Ouvrir l'écriture dans le grand livre">{children}</Link>;
+  return <Link className="text-primary underline underline-offset-2" to={`/journal/transactions?entry=${entryId}`} title={t("ledger.open_entry")}>{children}</Link>;
 }
 
-const RUN_STATUS: Record<string, string> = { posted: "Comptabilisé", reversed: "Contre-passé" };
-const DISPOSAL_TYPE: Record<string, string> = { sale: "Cession", scrap: "Mise au rebut" };
+const RUN_STATUS: Record<string, string> = lazyValue(() => ({ posted: tr("assets:ledger.run_posted"), reversed: tr("assets:ledger.run_reversed") }));
+const DISPOSAL_TYPE: Record<string, string> = lazyValue(() => ({ sale: tr("assets:ledger.type_sale"), scrap: tr("assets:ledger.type_scrap") }));
+const ENTRY_TYPE: Record<LedgerRow["type"], string> = lazyValue(() => ({
+  acquisition: tr("assets:ledger.type_acquisition"), depreciation: tr("assets:ledger.type_depreciation"),
+  sale: tr("assets:ledger.type_sale"), scrap: tr("assets:ledger.type_scrap"),
+}));
 
 /** Historique des calculs d'amortissements : période, fiches, total, écriture, motif de contre-passation. */
 export function AssetRunsTable() {
+  const { t } = useTranslation("assets");
   const perms = useMyFixedAssetRoles();
   const runs = useDepreciationRuns();
-  if (runs.isError) return <AssetReadError title="Calculs d'amortissements indisponibles" query={runs as never} />;
+  if (runs.isError) return <AssetReadError title={t("ledger.runs_unavailable")} query={runs as never} />;
   if (runs.isPending) return <Skeleton className="h-40" />;
   const rows = (runs.data ?? []) as (NonNullable<typeof runs.data>[number] & { journal_entry_id?: string | null })[];
   return (
     <Card className="border-border"><CardContent className="p-0">
-      <Table aria-label="Calculs d'amortissements" data-testid="asset-runs" mobileColumns={[
-        { label: "Mois", kind: "primary" }, { label: "Immobilisations" }, { label: "Total" }, { label: "État" }, { label: "Écriture" }, { label: "Motif", wide: true }]}>
-        <TableHeader><TableRow className="bg-muted/30"><TableHead>Mois</TableHead><TableHead className="text-right">Immobilisations</TableHead>
-          <TableHead className="text-right">Total des dotations</TableHead><TableHead>État</TableHead><TableHead>Écriture</TableHead><TableHead>Motif de contre-passation</TableHead></TableRow></TableHeader>
+      <Table aria-label={t("ledger.runs_table")} data-testid="asset-runs" mobileColumns={[
+        { label: t("ledger.col_month"), kind: "primary" }, { label: t("ledger.col_assets") }, { label: t("ledger.col_total") }, { label: t("ledger.col_state") }, { label: t("ledger.col_entry") }, { label: t("ledger.col_reason"), wide: true }]}>
+        <TableHeader><TableRow className="bg-muted/30"><TableHead>{t("ledger.col_month")}</TableHead><TableHead className="text-right">{t("ledger.col_assets")}</TableHead>
+          <TableHead className="text-right">{t("ledger.col_depreciation_total")}</TableHead><TableHead>{t("ledger.col_state")}</TableHead><TableHead>{t("ledger.col_entry")}</TableHead><TableHead>{t("ledger.col_reversal_reason")}</TableHead></TableRow></TableHeader>
         <TableBody>
-          {rows.length === 0 && <TableRow><TableCell colSpan={6} className="py-8 text-center text-sm text-muted-foreground">Aucun calcul d'amortissements enregistré.</TableCell></TableRow>}
+          {rows.length === 0 && <TableRow><TableCell colSpan={6} className="py-8 text-center text-sm text-muted-foreground">{t("ledger.no_runs")}</TableCell></TableRow>}
           {rows.map((r) => (
             <TableRow key={r.id} className="text-xs" data-testid="asset-run-row">
               <TableCell className="font-mono">{r.period}</TableCell>
               <TableCell className="text-right font-mono">{r.assets_count}</TableCell>
               <TableCell className="text-right font-mono">{maskAmount(perms, r.total == null ? null : Number(r.total))}</TableCell>
               <TableCell><StatusBadge status={r.status === "posted" ? "success" : "warning"} label={RUN_STATUS[r.status] ?? statusLabel(r.status)} /></TableCell>
-              <TableCell>{r.journal_entry_id ? <EntryLink entryId={r.journal_entry_id}>Voir l'écriture</EntryLink> : "—"}</TableCell>
+              <TableCell>{r.journal_entry_id ? <EntryLink entryId={r.journal_entry_id}>{t("ledger.view_entry")}</EntryLink> : "—"}</TableCell>
               <TableCell className="max-w-[320px] whitespace-normal text-muted-foreground">{r.reversal_reason || "—"}</TableCell>
             </TableRow>))}
         </TableBody>
@@ -61,6 +70,7 @@ export function AssetRunsTable() {
 
 /** Cessions et mises au rebut : prix, valeur nette, plus ou moins-value, écriture, annulation motivée. */
 export function AssetDisposalsTable() {
+  const { t } = useTranslation("assets");
   const perms = useMyFixedAssetRoles();
   const disposals = useAssetDisposals();
   const assets = useAssets();
@@ -69,21 +79,21 @@ export function AssetDisposalsTable() {
   const [target, setTarget] = useState<{ id: string; label: string } | null>(null);
   const [reason, setReason] = useState("");
   const names = useMemo(() => new Map((assets.data ?? []).map((a) => [a.id, `${a.asset_code} · ${a.name}`])), [assets.data]);
-  if (disposals.isError) return <AssetReadError title="Cessions indisponibles" query={disposals} />;
+  if (disposals.isError) return <AssetReadError title={t("ledger.disposals_unavailable")} query={disposals} />;
   if (disposals.isLoading) return <Skeleton className="h-40" />;
   const rows = (disposals.data ?? []) as (NonNullable<typeof disposals.data>[number] & { source_sale?: unknown })[];
   const total = rows.reduce((s, d) => s + Number(d.gain_loss ?? 0), 0);
   return (
     <>
       <Card className="border-border"><CardContent className="p-0">
-        <Table aria-label="Cessions et mises au rebut" data-testid="asset-disposals" mobileColumns={[
-          { label: "Immobilisation", kind: "primary" }, { label: "Date" }, { label: "Type" }, { label: "Prix" }, { label: "Valeur nette" },
-          { label: "Résultat" }, { label: "Écriture" }, { label: "Actions", kind: "actions" }]}>
-          <TableHeader><TableRow className="bg-muted/30"><TableHead>Immobilisation</TableHead><TableHead>Date</TableHead><TableHead>Type</TableHead>
-            <TableHead className="text-right">Prix de cession</TableHead><TableHead className="text-right">Valeur nette à la sortie</TableHead>
-            <TableHead className="text-right">Plus ou moins-value</TableHead><TableHead>Écriture</TableHead><TableHead>Actions</TableHead></TableRow></TableHeader>
+        <Table aria-label={t("ledger.disposals_table")} data-testid="asset-disposals" mobileColumns={[
+          { label: t("ledger.col_asset"), kind: "primary" }, { label: t("ledger.col_date") }, { label: t("ledger.col_type") }, { label: t("ledger.col_price") }, { label: t("ledger.col_net_value") },
+          { label: t("ledger.col_result") }, { label: t("ledger.col_entry") }, { label: t("ledger.col_actions"), kind: "actions" }]}>
+          <TableHeader><TableRow className="bg-muted/30"><TableHead>{t("ledger.col_asset")}</TableHead><TableHead>{t("ledger.col_date")}</TableHead><TableHead>{t("ledger.col_type")}</TableHead>
+            <TableHead className="text-right">{t("ledger.col_sale_price")}</TableHead><TableHead className="text-right">{t("ledger.col_net_value_at_disposal")}</TableHead>
+            <TableHead className="text-right">{t("ledger.col_gain_loss")}</TableHead><TableHead>{t("ledger.col_entry")}</TableHead><TableHead>{t("ledger.col_actions")}</TableHead></TableRow></TableHeader>
           <TableBody>
-            {rows.length === 0 && <TableRow><TableCell colSpan={8} className="py-8 text-center text-sm text-muted-foreground">Aucune cession ni mise au rebut.</TableCell></TableRow>}
+            {rows.length === 0 && <TableRow><TableCell colSpan={8} className="py-8 text-center text-sm text-muted-foreground">{t("ledger.no_disposals")}</TableCell></TableRow>}
             {rows.map((d) => {
               const label = names.get(d.asset_id) ?? d.asset_id;
               const result = d.gain_loss == null ? null : Number(d.gain_loss);
@@ -97,26 +107,26 @@ export function AssetDisposalsTable() {
                   <TableCell className={`text-right font-mono ${result != null && result < 0 ? "text-destructive" : ""}`}>{maskAmount(perms, result)}</TableCell>
                   <TableCell><EntryLink entryId={d.journal_entry_id}>{d.entry?.piece_number ?? "—"}</EntryLink></TableCell>
                   <TableCell>{canDo(perms, "dispose") && (d.source_sale
-                    ? <span className="text-muted-foreground" title="Cession issue d'une facture client : elle suit la facture">Facture client</span>
-                    : <Button size="sm" variant="ghost" className="h-8 text-xs" onClick={(e) => { trigger.current = e.currentTarget; setReason(""); setTarget({ id: d.id, label }); }}>Annuler la cession</Button>)}</TableCell>
+                    ? <span className="text-muted-foreground" title={t("ledger.from_customer_invoice_hint")}>{t("ledger.customer_invoice")}</span>
+                    : <Button size="sm" variant="ghost" className="h-8 text-xs" onClick={(e) => { trigger.current = e.currentTarget; setReason(""); setTarget({ id: d.id, label }); }}>{t("ledger.cancel_disposal")}</Button>)}</TableCell>
                 </TableRow>);
             })}
           </TableBody>
         </Table>
         {rows.length > 0 && <p className="border-t border-border p-3 text-xs text-muted-foreground" data-testid="asset-disposals-total">
-          Résultat cumulé des sorties : <span className="font-mono text-foreground">{maskAmount(perms, total)}</span></p>}
+          {t("ledger.cumulative_result")}{" "}<span className="font-mono text-foreground">{maskAmount(perms, total)}</span></p>}
       </CardContent></Card>
       <Dialog open={!!target} onOpenChange={(open) => { if (!open && !cancel.isPending) setTarget(null); }}>
         <DialogContent returnFocusRef={trigger}>
-          <DialogHeader><DialogTitle>Annuler la cession</DialogTitle>
-            <DialogDescription>{target?.label} : l'écriture de sortie est contre-passée, l'encaissement repris et la fiche remise en service. Refusé si des amortissements ont été calculés depuis le mois de la cession.</DialogDescription></DialogHeader>
-          <div className="grid gap-2"><Label htmlFor="fa-cancel-disposal-reason">Motif (obligatoire)</Label>
+          <DialogHeader><DialogTitle>{t("ledger.cancel_disposal")}</DialogTitle>
+            <DialogDescription>{t("ledger.cancel_disposal_description", { label: target?.label ?? "" })}</DialogDescription></DialogHeader>
+          <div className="grid gap-2"><Label htmlFor="fa-cancel-disposal-reason">{t("ledger.reason_required")}</Label>
             <Input id="fa-cancel-disposal-reason" className="h-11 text-base" value={reason} disabled={cancel.isPending} onChange={(e) => setReason(e.target.value)} /></div>
           <DialogFooter>
-            <Button type="button" variant="outline" disabled={cancel.isPending} onClick={() => setTarget(null)}>Fermer</Button>
+            <Button type="button" variant="outline" disabled={cancel.isPending} onClick={() => setTarget(null)}>{t("ledger.close")}</Button>
             <Button type="button" variant="destructive" disabled={!reason.trim() || cancel.isPending}
               onClick={() => target && cancel.mutate({ disposal: target.id, reason: reason.trim() }, { onSuccess: () => setTarget(null) })}>
-              {cancel.isPending ? "Annulation…" : "Annuler la cession"}</Button>
+              {cancel.isPending ? t("ledger.cancelling") : t("ledger.cancel_disposal")}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -124,51 +134,52 @@ export function AssetDisposalsTable() {
   );
 }
 
-type LedgerRow = { entryId: string; piece: string; date: string; type: string; assets: number; amount: number | null; status: string };
+type LedgerRow = { entryId: string; piece: string; date: string; type: "acquisition" | "depreciation" | "sale" | "scrap"; assets: number; amount: number | null; status: string };
 
 /** Écritures du module : une ligne par écriture (un calcul regroupe ses dotations), avec le lien vers le grand livre. */
 export function AssetEntriesTable() {
+  const { t } = useTranslation("assets");
   const perms = useMyFixedAssetRoles();
   const assets = useAssets();
   const entries = useAssetDepreciationEntries();
   const disposals = useAssetDisposals();
   const rows = useMemo(() => {
     const byEntry = new Map<string, LedgerRow>();
-    const add = (entryId: string | null | undefined, piece: string | undefined, date: string, type: string, amount: number | null, status: string | undefined) => {
+    const add = (entryId: string | null | undefined, piece: string | undefined, date: string, type: LedgerRow["type"], amount: number | null, status: string | undefined) => {
       if (!entryId) return;
       const row = byEntry.get(entryId);
       if (row) { row.assets += 1; row.amount = row.amount == null || amount == null ? null : row.amount + amount; if (date > row.date) row.date = date; }
       else byEntry.set(entryId, { entryId, piece: piece ?? "—", date, type, assets: 1, amount, status: status ?? "unavailable" });
     };
-    for (const a of assets.data ?? []) add(a.source_posting?.journal_entry_id, a.source_posting?.piece_number, a.acquisition_date, "Acquisition", a.acquisition_cost == null ? null : Number(a.acquisition_cost), a.source_posting?.status);
+    for (const a of assets.data ?? []) add(a.source_posting?.journal_entry_id, a.source_posting?.piece_number, a.acquisition_date, "acquisition", a.acquisition_cost == null ? null : Number(a.acquisition_cost), a.source_posting?.status);
     for (const d of (entries.data ?? []) as (AssetDepreciationEntry & { entry?: { piece_number: string; status: string } | null })[])
-      if (d.kind !== "disposal") add(d.journal_entry_id, d.entry?.piece_number, d.period_date, "Dotations", d.amount == null ? null : Number(d.amount), d.entry?.status);
-    for (const d of disposals.data ?? []) add(d.journal_entry_id, d.entry?.piece_number, d.disposal_date, d.disposal_type === "scrap" ? "Mise au rebut" : "Cession", d.sale_price == null ? null : Number(d.sale_price), d.entry?.status);
+      if (d.kind !== "disposal") add(d.journal_entry_id, d.entry?.piece_number, d.period_date, "depreciation", d.amount == null ? null : Number(d.amount), d.entry?.status);
+    for (const d of disposals.data ?? []) add(d.journal_entry_id, d.entry?.piece_number, d.disposal_date, d.disposal_type === "scrap" ? "scrap" : "sale", d.sale_price == null ? null : Number(d.sale_price), d.entry?.status);
     return [...byEntry.values()].sort((a, b) => b.date.localeCompare(a.date) || b.piece.localeCompare(a.piece));
   }, [assets.data, entries.data, disposals.data]);
   const failed = [assets, entries, disposals].find((q) => q.isError);
-  if (failed) return <AssetReadError title="Écritures des immobilisations indisponibles" query={failed} />;
+  if (failed) return <AssetReadError title={t("ledger.entries_unavailable")} query={failed} />;
   if ([assets, entries, disposals].some((q) => q.isLoading)) return <Skeleton className="h-40" />;
   return (
     <Card className="border-border"><CardContent className="p-0">
-      <Table aria-label="Écritures des immobilisations" data-testid="asset-entries" mobileColumns={[
-        { label: "Pièce", kind: "primary" }, { label: "Date" }, { label: "Nature" }, { label: "Immobilisations" }, { label: "Montant" }, { label: "État" }]}>
-        <TableHeader><TableRow className="bg-muted/30"><TableHead>Pièce</TableHead><TableHead>Date</TableHead><TableHead>Nature</TableHead>
-          <TableHead className="text-right">Immobilisations</TableHead><TableHead className="text-right">Montant</TableHead><TableHead>État</TableHead></TableRow></TableHeader>
+      <Table aria-label={t("ledger.entries_table")} data-testid="asset-entries" mobileColumns={[
+        { label: t("ledger.col_document"), kind: "primary" }, { label: t("ledger.col_date") }, { label: t("ledger.col_nature") }, { label: t("ledger.col_assets") }, { label: t("ledger.col_amount") }, { label: t("ledger.col_state") }]}>
+        <TableHeader><TableRow className="bg-muted/30"><TableHead>{t("ledger.col_document")}</TableHead><TableHead>{t("ledger.col_date")}</TableHead><TableHead>{t("ledger.col_nature")}</TableHead>
+          <TableHead className="text-right">{t("ledger.col_assets")}</TableHead><TableHead className="text-right">{t("ledger.col_amount")}</TableHead><TableHead>{t("ledger.col_state")}</TableHead></TableRow></TableHeader>
         <TableBody>
-          {rows.length === 0 && <TableRow><TableCell colSpan={6} className="py-8 text-center text-sm text-muted-foreground">Aucune écriture d'immobilisation : les acquisitions saisies au registre sans facture n'en créent pas.</TableCell></TableRow>}
+          {rows.length === 0 && <TableRow><TableCell colSpan={6} className="py-8 text-center text-sm text-muted-foreground">{t("ledger.no_entries")}</TableCell></TableRow>}
           {rows.slice(0, 200).map((r) => (
             <TableRow key={r.entryId} className="text-xs" data-testid="asset-entry-row">
               <TableCell className="font-mono"><EntryLink entryId={r.entryId}>{r.piece}</EntryLink></TableCell>
               <TableCell className="font-mono text-muted-foreground">{r.date}</TableCell>
-              <TableCell>{r.type}</TableCell>
+              <TableCell>{ENTRY_TYPE[r.type]}</TableCell>
               <TableCell className="text-right font-mono">{r.assets}</TableCell>
               <TableCell className="text-right font-mono">{maskAmount(perms, r.amount)}</TableCell>
               <TableCell><StatusBadge status={r.status === "posted" ? "success" : "warning"} label={statusLabel(r.status)} /></TableCell>
             </TableRow>))}
         </TableBody>
       </Table>
-      {rows.length > 200 && <p className="border-t border-border p-3 text-xs text-muted-foreground">Les 200 écritures les plus récentes sont affichées ({rows.length} au total) : le grand livre les liste toutes.</p>}
+      {rows.length > 200 && <p className="border-t border-border p-3 text-xs text-muted-foreground">{t("ledger.entries_truncated", { total: rows.length })}</p>}
     </CardContent></Card>
   );
 }
@@ -183,28 +194,29 @@ export function DepreciationRunConfirm(props: RunConfirmProps) {
   return props.open ? <DepreciationRunConfirmBody {...props} /> : null;
 }
 function DepreciationRunConfirmBody({ period, open, pending, onClose, onConfirm, returnFocusRef }: RunConfirmProps) {
+  const { t } = useTranslation("assets");
   const month = period.slice(0, 7);
   const gaps = useAssetDepreciationGaps(month);
   const list = gaps.data ?? [];
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o && !pending) onClose(); }}>
       <DialogContent returnFocusRef={returnFocusRef as never}>
-        <DialogHeader><DialogTitle>Calculer les amortissements de {month}</DialogTitle>
-          <DialogDescription>Une écriture de dotations est comptabilisée pour le mois. Elle se contre-passe par « Contre-passer le dernier calcul ».</DialogDescription></DialogHeader>
+        <DialogHeader><DialogTitle>{t("ledger.run_title", { month })}</DialogTitle>
+          <DialogDescription>{t("ledger.run_description")}</DialogDescription></DialogHeader>
         <div className="space-y-2 text-xs" data-testid="depreciation-preview">
-          {gaps.isPending ? <Skeleton className="h-16" /> : gaps.isError ? <p className="text-destructive">Aperçu indisponible : {(gaps.error as Error).message}</p> : list.length === 0
-            ? <p>Aucune immobilisation en attente de dotation pour ce mois : le calcul ne comptabilisera rien.</p>
+          {gaps.isPending ? <Skeleton className="h-16" /> : gaps.isError ? <p className="text-destructive">{t("ledger.preview_unavailable", { message: (gaps.error as Error).message })}</p> : list.length === 0
+            ? <p>{t("ledger.preview_empty")}</p>
             : <>
-              <p><span className="font-semibold">{list.length}</span> immobilisation(s) recevront leur dotation de {month} :</p>
+              <p><span className="font-semibold">{list.length}</span>{" "}{t("ledger.preview_intro", { month })}</p>
               <ul className="max-h-48 overflow-y-auto rounded-md border border-border p-2">
                 {list.slice(0, 50).map((g) => <li key={g.asset_id} className="flex justify-between gap-2"><span className="font-mono">{g.asset_code}</span><span className="truncate text-muted-foreground">{g.name}{g.category ? ` · ${g.category}` : ""}</span></li>)}
               </ul>
-              {list.length > 50 && <p className="text-muted-foreground">… et {list.length - 50} autre(s).</p>}
+              {list.length > 50 && <p className="text-muted-foreground">{t("ledger.preview_more", { total: list.length - 50 })}</p>}
             </>}
         </div>
         <DialogFooter>
-          <Button type="button" variant="outline" disabled={pending} onClick={onClose}>Annuler</Button>
-          <Button type="button" disabled={pending || gaps.isPending} onClick={onConfirm}>{pending ? "Calcul en cours…" : "Comptabiliser les dotations"}</Button>
+          <Button type="button" variant="outline" disabled={pending} onClick={onClose}>{tr("common:actions.cancel")}</Button>
+          <Button type="button" disabled={pending || gaps.isPending} onClick={onConfirm}>{pending ? t("ledger.run_pending") : t("ledger.post_depreciation")}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

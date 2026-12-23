@@ -2,6 +2,8 @@ import { useAssetRows } from "@/hooks/use-asset-read";
 export { useAssetDepreciationPlan, useAssetReporting, useAssetDepreciationEntries } from "@/hooks/use-asset-read";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { tr } from "@/i18n";
+import { formatNumber } from "@/lib/locale-format";
 import { supabase } from "@/integrations/supabase/client";
 import { useTenantId, fetchTenantId } from "@/hooks/use-tenant";
 import { useTenantCurrency } from "@/hooks/use-tenant-currency";
@@ -28,9 +30,10 @@ export function useRunDepreciation() {
     mutationFn: async (period: string) => rpc("run_depreciation", { _period: period.slice(0, 7) }),
     onSuccess: (d: any, period) => {
       invalidate(qc);
-      const total = d?.total == null ? "" : `, ${Number(d.total).toLocaleString("fr-FR")} ${currency}`;
-      toast.success(d?.immobilisations ? `Amortissements ${period.slice(0, 7)} comptabilisés : ${d.immobilisations} immobilisation(s)${total}`
-        : `Aucun amortissement à calculer pour ${period.slice(0, 7)}`);
+      const values = { period: period.slice(0, 7), assets: d?.immobilisations };
+      toast.success(!d?.immobilisations ? tr("assets:hooks.depreciation_none", values)
+        : d.total == null ? tr("assets:hooks.depreciation_posted", values)
+          : tr("assets:hooks.depreciation_posted_total", { ...values, total: formatNumber(Number(d.total), { maximumFractionDigits: 3 }), currency }));
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -40,7 +43,7 @@ export function useReverseLastDepreciation() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (reason: string) => rpc("reverse_last_depreciation", { _reason: reason }),
-    onSuccess: (period: any) => { invalidate(qc); toast.success(`Calcul ${period} contre-passé`); },
+    onSuccess: (period: any) => { invalidate(qc); toast.success(tr("assets:hooks.run_reversed", { period })); },
     onError: (e: Error) => toast.error(e.message),
   });
 }
@@ -54,10 +57,11 @@ export function useDisposeAsset() {
         _bank_account: v.proceeds === "bank" && v.bankAccount ? v.bankAccount : null }),
     onSuccess: (d: any) => {
       invalidate(qc);
-      if (d?.plus_ou_moins_value == null) toast.success("Sortie comptabilisée");
+      if (d?.plus_ou_moins_value == null) toast.success(tr("assets:hooks.disposal_posted"));
       else {
         const r = Number(d.plus_ou_moins_value);
-        toast.success(`Sortie comptabilisée : ${r >= 0 ? "plus-value" : "moins-value"} de ${Math.abs(r).toLocaleString("fr-FR")} ${currency}`);
+        const values = { amount: formatNumber(Math.abs(r), { maximumFractionDigits: 3 }), currency };
+        toast.success(r >= 0 ? tr("assets:hooks.disposal_posted_gain", values) : tr("assets:hooks.disposal_posted_loss", values));
       }
     },
     onError: (e: Error) => toast.error(e.message),
@@ -69,7 +73,7 @@ export function useCancelAssetDisposal() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (v: { disposal: string; reason: string }) => rpc("cancel_asset_disposal", { _disposal: v.disposal, _reason: v.reason }),
-    onSuccess: (d: any) => { invalidate(qc); toast.success(`Cession annulée${d?.immobilisation ? ` : ${d.immobilisation} remise en service` : ""}`); },
+    onSuccess: (d: any) => { invalidate(qc); toast.success(d?.immobilisation ? tr("assets:hooks.disposal_cancelled_asset", { asset: d.immobilisation }) : tr("assets:hooks.disposal_cancelled")); },
     onError: (e: Error) => toast.error(e.message),
   });
 }
@@ -136,9 +140,9 @@ export function useSaveAssetCategory() {
       const q = id ? db.from("asset_categories").update(row).eq("id", id) : db.from("asset_categories").insert({ ...row, tenant_id: tenantId });
       const { data, error } = await q.select("id");
       if (error) throw error;
-      if (!data?.length) throw new Error("Refusé : droit « Modifier les catégories et paramètres des immobilisations » requis.");
+      if (!data?.length) throw new Error(tr("assets:hooks.settings_right_required"));
     },
-    onSuccess: (_d, v) => { invalidate(qc); toast.success(v.id ? "Catégorie modifiée" : "Catégorie créée"); },
+    onSuccess: (_d, v) => { invalidate(qc); toast.success(v.id ? tr("assets:hooks.category_updated") : tr("assets:hooks.category_created")); },
     onError: (e: Error) => toast.error(e.message),
   });
 }
@@ -176,9 +180,9 @@ export function useSaveAssetSettings() {
       const tenantId = await fetchTenantId();
       const { data, error } = await db.from("asset_settings").upsert({ tenant_id: tenantId, ...fields, updated_at: new Date().toISOString() }, { onConflict: "tenant_id" }).select("tenant_id");
       if (error) throw error;
-      if (!data?.length) throw new Error("Refusé : droit « Modifier les catégories et paramètres des immobilisations » requis.");
+      if (!data?.length) throw new Error(tr("assets:hooks.settings_right_required"));
     },
-    onSuccess: () => { invalidate(qc); toast.success("Paramètres des immobilisations enregistrés"); },
+    onSuccess: () => { invalidate(qc); toast.success(tr("assets:hooks.settings_saved")); },
     onError: (e: Error) => toast.error(e.message),
   });
 }
