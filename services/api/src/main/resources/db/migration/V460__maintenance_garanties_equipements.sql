@@ -154,6 +154,8 @@ BEGIN
   _note:=CASE WHEN _data ? 'note' THEN qerp_module_internal.eam_text(_data,'note',1000) ELSE _row.note END;
   _active:=qerp_module_internal.eam_bool(_data,'active',coalesce(_row.active,true));
   -- Deux garanties actives du même type ne se chevauchent pas sur un équipement : le contrôle doit désigner un seul garant par type.
+  -- Verrou par équipement, tenu jusqu'à la fin de la transaction : deux saisies simultanées ne passent pas toutes les deux le contrôle.
+  PERFORM pg_advisory_xact_lock(hashtextextended('eam_warranty:'||_equipment::text,0));
   IF _active AND EXISTS (SELECT 1 FROM public.eam_warranties w WHERE w.tenant_id=_tenant AND w.equipment_id=_equipment AND w.kind=_kind
        AND w.active AND w.id IS DISTINCT FROM _id AND w.starts_on<=_to AND w.ends_on>=_from) THEN
     RAISE EXCEPTION 'Une garantie active du même type couvre déjà cet équipement sur cette période' USING ERRCODE='QG050';
