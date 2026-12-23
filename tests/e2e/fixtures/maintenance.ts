@@ -71,6 +71,18 @@ const REPONSES: Record<string, (d: Row) => Row> = { read_setup: () => setup, rea
    { code: "V-101", label: "Vibration palier côté accouplement", kind: "measurement", unit: "mm/s", last_value: null, last_reading_at: null }],
   assignees: { op1: "Issa Ouédraogo", op2: "Awa Traoré" } }),
  // Lot E6 : cycles, équipes et calendrier mensuel (états sans motif).
+ // Lot E3a : garanties des équipements. 18 lignes pour la pagination ; e0 sous garantie à échéance, e1 au compteur, e2 expirée.
+ read_warranties: (d) => { const rows = Array.from({ length: 18 }, (_, i) => { const e = equipment[i]; const state = i === 2 ? "expired_date" : i === 3 ? "upcoming" : "active";
+   return { id: `w${i}`, version: 1, equipment_id: e.id, equipment_code: e.code, equipment_name: e.name, kind: i % 3 === 1 ? "manufacturer" : "supplier",
+    supplier_id: i % 3 === 1 ? null : "s1", guarantor: i % 3 === 1 ? "Constructeur Delta" : null, guarantor_name: i % 3 === 1 ? "Constructeur Delta" : "Atlas Garant",
+    starts_on: day(i === 3 ? 10 : -300), ends_on: day(i === 2 ? -5 : i === 0 ? 20 : 200 + i), coverage: "both", contract_ref: i === 0 ? "CT-2026-014" : null, note: null, active: true,
+    point_id: i === 1 ? "p1" : null, counter_limit: i === 1 ? 4000 : null, point_code: i === 1 ? "H-102" : null, point_label: i === 1 ? "Heures moteur" : null, unit: i === 1 ? "h" : null,
+    reading: i === 1 ? 3200.5 : null, reading_at: i === 1 ? ts(-4) : null, state, days_left: state === "active" ? (i === 0 ? 20 : 200 + i) : null, expiring: i === 0 }; })
+   .filter((w) => !d.equipment_id || w.equipment_id === d.equipment_id);
+  return { today: day(0), check: "warn", alert_days: 30, asset_warranty_expiry: d.equipment_id === "e5" ? day(90) : null, warranties: rows,
+   ...(d.options ? { equipment: equipment.map((e) => ({ id: e.id, code: e.code, name: e.name })), suppliers: [{ id: "s1", name: "Atlas Garant" }],
+    counters: [{ id: "p1", equipment_id: "e1", code: "H-102", label: "Heures moteur", unit: "h" }, { id: "p40", equipment_id: "e40", code: "H-140", label: "Heures de marche", unit: "h" }] } : {}) }; },
+ save_warranty: (d) => ({ warranty: { id: "w-new", version: 1, ...d, state: "active" } }),
  read_crews: () => ({ rotations: [{ id: "rot1", code: "R1414", name: "Quatorze-quatorze", day_hours: [...Array(14).fill(12), ...Array(14).fill(0)], active: true, version: 1 }],
   crews: [{ id: "crA", code: "EQ-A", name: "Équipe A", work_center_id: "MEC", work_center_code: "MEC", work_center_name: "Mécanique", rotation_id: "rot1", cycle_start: day(-3), active: true, version: 1,
    members: [{ employee_id: "e1", valid_from: day(-30), valid_to: null, name: "Awa Traoré", matricule: "M-001" }, { employee_id: "e2", valid_from: day(-30), valid_to: null, name: "Issa Ouédraogo", matricule: "M-002" }] }],

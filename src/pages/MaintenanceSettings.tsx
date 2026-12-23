@@ -13,6 +13,7 @@ import { MaintenanceTimeSettings } from "@/components/maintenance/MaintenanceTim
 import { MaintenanceAuditSettings } from "@/components/maintenance/MaintenanceAuditSettings";
 import { UnsavedZone, useUnsavedZone } from "@/components/maintenance/common/unsaved";
 import { CrewAvailabilityRules } from "@/components/maintenance/MaintenanceCrews";
+import { WarrantySettingsCard } from "@/components/maintenance/MaintenanceWarranties";
 import { maintenanceErrorMessage, useMaintenanceMutation } from "@/hooks/use-maintenance";
 import { REFERENCE_KIND_LABEL, type MaintenanceSetup, type ReferenceKind } from "@/lib/maintenance";
 
@@ -117,5 +118,6 @@ function Settings({ tenantId, setup }: { tenantId: string; setup: MaintenanceSet
     <UnsavedZone version={version}><MaintenanceTimeSettings tenantId={tenantId} setup={setup} /></UnsavedZone>
     <UnsavedZone version={version}><MaintenanceAuditSettings tenantId={tenantId} setup={setup} /></UnsavedZone>
     <UnsavedZone version={version}><CrewAvailabilityRules tenantId={tenantId} setup={setup} /></UnsavedZone>
+    <UnsavedZone version={version}><WarrantySettingsCard tenantId={tenantId} setup={setup} /></UnsavedZone>
   </div>;
 }
