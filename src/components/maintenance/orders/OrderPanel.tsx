@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState } from "react";
+import { WarrantyNotice } from "@/components/maintenance/MaintenanceWarranties";
+import { useEquipmentWarranties } from "@/hooks/use-maintenance-warranties";
+import { needsReleaseReason } from "@/lib/maintenance-warranties";
 import { ChevronDown } from "lucide-react";
 import { Link } from "react-router-dom";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -36,6 +39,8 @@ export function OrderPanel({ tenantId, setup, id, onClose }: { tenantId: string;
   const order = useMaintenanceOrder(tenantId, id);
   const { run, busy } = useRun(tenantId);
   const [dialog, setDialog] = useState<OrderCommand | null>(null);
+  // V460 : motif de libération d'un ordre sur un équipement sous garantie, quand la société l'exige.
+  const [releasing, setReleasing] = useState(false);
   // Lot E2 : opération à affecter (droit de planifier), et liste des techniciens pour lire les noms.
   const [assigning, setAssigning] = useState<{ id: string; seq: number; current: string | null; day: string | null } | null>(null);
   const perms = setup.permissions;
@@ -47,6 +52,7 @@ export function OrderPanel({ tenantId, setup, id, onClose }: { tenantId: string;
   // Commande choisie dans le menu : lancée une fois le menu fermé, pour que la fenêtre rende ensuite le focus au menu.
   const more = useRef<HTMLButtonElement>(null);
   const picked = useRef<OrderCommand | null>(null);
+  const warranty = useEquipmentWarranties(tenantId, order.data?.equipment_id);
   if (order.isPending) return <Card><CardContent className="pt-6 text-sm text-muted-foreground">{tr("maintenance:transactions.chargement")}</CardContent></Card>;
   if (!order.data) return <Card><CardContent role="alert" className="pt-6 text-sm text-destructive">{order.error?.message}</CardContent></Card>;
   const o = order.data;
@@ -71,7 +77,10 @@ export function OrderPanel({ tenantId, setup, id, onClose }: { tenantId: string;
     if (await appConfirm(question)) await run(action, base, done);
   };
   const start = (c: OrderCommand) => {
-    if (c === "release") void run("release_order", base, tr("maintenance:messages.ordre_libere"));
+    if (c === "release") {
+      if (needsReleaseReason(warranty.data)) setReleasing(true);
+      else void run("release_order", base, tr("maintenance:messages.ordre_libere"));
+    }
     else if (c === "purchase") void confirmed(tr("maintenance:unsaved.confirm_purchase", { number: o.number }),
       "request_purchase", tr("maintenance:messages.demande_d_achat_creee"));
     else if (c === "financial_close") void confirmed(tr("maintenance:unsaved.confirm_financial_close", { number: o.number }),
@@ -125,6 +134,8 @@ export function OrderPanel({ tenantId, setup, id, onClose }: { tenantId: string;
       {o.status === "technically_closed" && <p className="text-sm">{tr("maintenance:transactions.cloture")} {o.closing_notes} ·
         {o.equipment_condition ? ` ${CONDITION_LABEL[o.equipment_condition]}` : ""}</p>}
       {o.status === "cancelled" && <p className="text-sm">{tr("maintenance:transactions.annule")} {o.cancel_reason}</p>}
+      {["draft", "released", "in_progress"].includes(o.status) && <WarrantyNotice tenantId={tenantId} equipmentId={o.equipment_id} />}
+      {o.warranty_reason && <p className="text-sm" data-testid="eam-warranty-reason">{tr("maintenance:warranties.release_reason_shown")} {o.warranty_reason}</p>}
       <OrderLines o={o} people={people.data?.technicians}
         onAssign={perms["maintenance.plan"] === true && ["draft", "released", "in_progress"].includes(o.status)
           ? (op) => setAssigning({ id: op.id, seq: op.seq, current: op.assigned_to ?? null,
@@ -161,6 +172,9 @@ export function OrderPanel({ tenantId, setup, id, onClose }: { tenantId: string;
       onSubmit={(d) => submit("record_checks", d, tr("maintenance:messages.controles_enregistres"))} />}
     {dialog === "close" && <CloseDialog setup={setup} busy={busy} onClose={close}
       onSubmit={(data) => submit("close_technical", data, tr("maintenance:messages.ordre_cloture_techniquement"))} />}
+    {releasing && <ReasonDialog title={tr("maintenance:warranties.release_title", { number: o.number })} busy={busy} maxLength={500}
+      help={tr("maintenance:warranties.release_help")} onClose={() => setReleasing(false)}
+      onSubmit={async (reason) => { if (await run("release_order", { ...base, warranty_reason: reason }, tr("maintenance:messages.ordre_libere"))) setReleasing(false); }} />}
     {dialog === "cancel" && <ReasonDialog title={tr("maintenance:tpl.cancel_order", { number: o.number })} busy={busy} onClose={close}
       onSubmit={(reason) => submit("cancel_order", { reason }, tr("maintenance:messages.ordre_annule"))} />}
   </Card>;

@@ -128,7 +128,7 @@ export function OrdersTab({ tenantId, setup, selected, onSelect }: {
       </CardContent>
     </Card>
     {selected && <OrderPanel tenantId={tenantId} setup={setup} id={selected} onClose={() => onSelect(null)} />}
-    {direct && <DirectOrderDialog setup={setup} busy={creating} onClose={() => setDirect(false)} onSubmit={async (data) => {
+    {direct && <DirectOrderDialog tenantId={tenantId} setup={setup} busy={creating} onClose={() => setDirect(false)} onSubmit={async (data) => {
       const reply = await runWithReply("create_direct_order", data, tr("maintenance:audit.direct_order_done")) as { order?: { id?: string } } | null;
       if (reply) { setDirect(false); onSelect(reply.order?.id ?? null); }
     }} />}

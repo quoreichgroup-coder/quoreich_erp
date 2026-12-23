@@ -65,7 +65,8 @@ export function perPerson(planned: number, crew: number | null | undefined): str
   return crew && crew > 0 ? hours(Math.round((Number(planned) / crew) * 100) / 100) : "";
 }
 
-export function jobCardModel(o: MaintenanceOrder, card: JobCardData | null): JobCardModel {
+/** `warranty` (V460) : texte du bandeau de garantie, ou rien quand aucune garantie ne court. */
+export function jobCardModel(o: MaintenanceOrder, card: JobCardData | null, warranty: string | null = null): JobCardModel {
   const type = o.order_type ? t(`type_${o.order_type}`) : "";
   const analytic = o.extra?.analytic_code ? `${o.extra.analytic_code}${o.extra.analytic_name ? ` ${o.extra.analytic_name}` : ""}` : "";
   const location = card?.location ? `${card.location.code} (${card.location.path})` : "";
@@ -83,6 +84,7 @@ export function jobCardModel(o: MaintenanceOrder, card: JobCardData | null): Job
       [t("imputation"), analytic], [t("location"), location], [t("equipment"), `${o.equipment_code} ${o.equipment_name}`],
       [t("plan"), plan], [t("task_list"), taskList], [t("planned_start"), day(o.planned_start)],
       [t("planned_end"), day(o.extra?.planned_end)], [t("condition"), condition],
+      ...(warranty ? [[t("warranty"), warranty] as [string, string]] : []),
     ],
     counters: (card?.counters ?? []).map((c) => [c.code, c.label, c.unit ?? "", stamp(c.last_reading_at),
       c.last_value == null ? "" : Number(c.last_value).toLocaleString("fr-FR", { maximumFractionDigits: 4 })]),
