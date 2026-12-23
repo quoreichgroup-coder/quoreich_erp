@@ -39,7 +39,7 @@ import { actionTooltip, canDo, maskAmount } from "@/lib/fixed-assets-roles";
 import { restoreFocus } from "@/lib/focus-return";
 import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
-import { formatNumber } from "@/lib/locale-format";
+import { formatDate, formatNumber, getFormatLocale } from "@/lib/locale-format";
 
 const emptyAssetForm = () => ({
   asset_code: "", name: "", category_id: "", acquisition_date: new Date().toISOString().slice(0, 10),
@@ -47,7 +47,12 @@ const emptyAssetForm = () => ({
   in_service_date: "", opening_accumulated: "", opening_date: "",
 });
 
-type AssetListRow = Asset & { categoryName: string; locationName: string; acquisitionCost: number; netBookValue: number; accumulatedDepreciation: number; salvageValue: number };
+type AssetListRow = Asset & { categoryName: string; locationName: string; acquisitionCost: number; netBookValue: number; accumulatedDepreciation: number; salvageValue: number;
+  methodLabel: string; statusLabel: string };
+// Libellés des codes de la base : un code inconnu reste affiché tel quel plutôt que masqué.
+const STATUS_KEYS: Record<string, string> = { active: "dashboard.status_active", fully_depreciated: "dashboard.status_fully_depreciated",
+  disposed: "dashboard.status_disposed", under_maintenance: "dashboard.status_under_maintenance" };
+const METHOD_KEYS: Record<string, string> = { straight_line: "master.method_straight_line", declining_balance: "master.method_declining_balance" };
 
 /** Fiche d'immobilisation imprimable : identification, valeurs, amortissements comptabilisés mois par mois. */
 function AssetSheetPrint({ asset, currency }: { asset: AssetListRow; currency: string }) {
@@ -62,9 +67,9 @@ function AssetSheetPrint({ asset, currency }: { asset: AssetListRow; currency: s
       title: t("master.sheet_title"), fileName: `${t("master.sheet_file")}-${asset.asset_code}`, amountInWords: false,
       subtitle: `${asset.asset_code} — ${asset.name} (${currency})`,
       header: [[t("master.code"), asset.asset_code], [t("master.designation"), asset.name], [t("master.category"), asset.categoryName ?? "—"], [t("master.location"), asset.location || "—"],
-        [t("master.acquisition_date"), asset.acquisition_date ?? "—"], [t("master.in_service"), asset.in_service_date ?? asset.acquisition_date ?? "—"],
-        [t("master.method"), asset.depreciation_method === "declining_balance" ? t("master.method_declining_balance") : t("master.method_straight_line")], [t("master.useful_life"), t("master.months", { months: asset.useful_life_months })],
-        [t("master.opening_takeover"), asset.opening_accumulated ? t("master.amount_as_of", { amount: f(asset.opening_accumulated), date: asset.opening_date ?? "—" }) : "—"], [t("master.status"), String(asset.status)]],
+        [t("master.acquisition_date"), formatDate(asset.acquisition_date)], [t("master.in_service"), formatDate(asset.in_service_date ?? asset.acquisition_date)],
+        [t("master.method"), asset.methodLabel], [t("master.useful_life"), t("master.months", { months: asset.useful_life_months })],
+        [t("master.opening_takeover"), asset.opening_accumulated ? t("master.amount_as_of", { amount: f(asset.opening_accumulated), date: formatDate(asset.opening_date) }) : "—"], [t("master.status"), asset.statusLabel]],
       columns: [{ label: t("master.col_month") }, { label: t("master.col_nature") }, { label: t("master.col_charge"), align: "right" }, { label: t("master.col_accumulated"), align: "right" }, { label: t("master.nbv"), align: "right" }, { label: t("master.col_entry") }],
       rows: entries.map((e) => [String(e.period_date).slice(0, 7), e.kind === "disposal" ? t("master.disposal_charge") : t("master.monthly_charge"),
         f(e.amount), f(e.accumulated), f(e.net_book_value), e.entry?.piece_number ?? ""]),
@@ -123,7 +128,9 @@ function AssetsMasterDataContent() {
     netBookValue: Number(a.net_book_value),
     accumulatedDepreciation: Number(a.accumulated_depreciation),
     salvageValue: Number(a.salvage_value ?? 0),
-  })), [assets, unknownLocation]);
+    methodLabel: METHOD_KEYS[a.depreciation_method] ? t(METHOD_KEYS[a.depreciation_method]) : String(a.depreciation_method ?? "—"),
+    statusLabel: STATUS_KEYS[a.status] ? t(STATUS_KEYS[a.status]) : String(a.status ?? "—"),
+  })), [assets, unknownLocation, t]);
 
   const selected = isReady ? enriched.find(asset => asset.id === selectedId) : undefined;
   const showDetail = (id: string, trigger: HTMLButtonElement | null) => {
@@ -132,17 +139,18 @@ function AssetsMasterDataContent() {
   };
 
   const allCategories = useMemo(() => [...new Set(enriched.map((a) => a.categoryName))], [enriched]);
-  const allStatuses = useMemo(() => [...new Set(enriched.map((a) => a.status))], [enriched]);
-  const allLocations = useMemo(() => [...new Set(enriched.map(a => a.locationName))].sort((a, b) => a.localeCompare(b, "fr")), [enriched]);
+  const allStatuses = useMemo(() => [...new Set(enriched.map((a) => a.statusLabel))], [enriched]);
+  const allMethods = useMemo(() => [...new Set(enriched.map((a) => a.methodLabel))], [enriched]);
+  const allLocations = useMemo(() => [...new Set(enriched.map(a => a.locationName))].sort((a, b) => a.localeCompare(b, getFormatLocale())), [enriched]);
 
   const table = useTableFeatures({
     data: enriched, pageSize: 15,
     searchableKeys: ["name", "asset_code", "categoryName", "location"],
     filterConfigs: [
       { key: "categoryName", label: t("master.category"), options: allCategories },
-      { key: "status", label: t("master.status"), options: allStatuses },
+      { key: "statusLabel", label: t("master.status"), options: allStatuses },
       { key: "locationName", label: t("master.location"), options: allLocations },
-      { key: "depreciation_method", label: t("master.method"), options: ["straight_line", "declining_balance"] },
+      { key: "methodLabel", label: t("master.method"), options: allMethods },
     ],
   });
 
@@ -154,8 +162,8 @@ function AssetsMasterDataContent() {
     exportTable(f,
       table.processedData.map((a) => ({
         Code: a.asset_code, Nom: a.name, Catégorie: a.categoryName, Localisation: a.location || "",
-        Méthode: a.depreciation_method, Acquisition: a.acquisition_date,
-        Coût: exportAmount(a.acquisitionCost), VNC: exportAmount(a.netBookValue), Cumul: exportAmount(a.accumulatedDepreciation), Statut: a.status,
+        Méthode: a.methodLabel, Acquisition: a.acquisition_date,
+        Coût: exportAmount(a.acquisitionCost), VNC: exportAmount(a.netBookValue), Cumul: exportAmount(a.accumulatedDepreciation), Statut: a.statusLabel,
       })),
       [
         { key: "Code", header: t("master.code") }, { key: "Nom", header: t("master.name") },
@@ -305,11 +313,11 @@ function AssetsMasterDataContent() {
                   <TableCell className="font-medium max-w-[180px] truncate">{a.name}</TableCell>
                   <TableCell className="text-muted-foreground">{a.categoryName}</TableCell>
                   <TableCell className="text-muted-foreground">{a.location || "—"}</TableCell>
-                  <TableCell><Badge variant="outline" className="text-[10px] capitalize">{String(a.depreciation_method).replace("_", " ")}</Badge></TableCell>
+                  <TableCell><Badge variant="outline" className="text-[10px]">{a.methodLabel}</Badge></TableCell>
                   <TableCell className="text-right font-mono">{maskAmount(perms, a.acquisitionCost)}</TableCell>
                   <TableCell className="text-right font-mono font-medium">{maskAmount(perms, a.netBookValue)}</TableCell>
                   <TableCell>
-                    <Badge variant={a.status === "active" ? "default" : a.status === "fully_depreciated" ? "outline" : "destructive"} className="text-[10px] capitalize">{String(a.status).replace("_", " ")}</Badge>
+                    <Badge variant={a.status === "active" ? "default" : a.status === "fully_depreciated" ? "outline" : "destructive"} className="text-[10px]">{a.statusLabel}</Badge>
                   </TableCell>
                 </TableRow>
               ))}
@@ -333,12 +341,12 @@ function AssetsMasterDataContent() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs [&>div]:min-w-0 [&>div]:break-words">
                   {[
                     [t("master.category"), selected.categoryName],
-                    [t("master.method"), String(selected.depreciation_method).replace("_", " ")],
+                    [t("master.method"), selected.methodLabel],
                     [t("master.useful_life"), t("master.months", { months: selected.useful_life_months })],
-                    [t("master.acquisition_date_short"), selected.acquisition_date],
-                    [t("master.status"), String(selected.status).replace("_", " ")],
+                    [t("master.acquisition_date_short"), formatDate(selected.acquisition_date)],
+                    [t("master.status"), selected.statusLabel],
                   ].map(([l, v]) => (
-                    <div key={l as string}><div className="text-muted-foreground">{l}</div><div className="font-medium capitalize">{v}</div></div>
+                    <div key={l as string}><div className="text-muted-foreground">{l}</div><div className="font-medium">{v}</div></div>
                   ))}
                 </div>
                 <Separator />

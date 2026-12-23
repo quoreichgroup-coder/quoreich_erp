@@ -7,6 +7,7 @@ import { AssetReadError } from "@/components/AssetReadError";
 import { useAssetLocations, useSetAssetLocation } from "@/hooks/use-asset-locations";
 import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
+import { getFormatLocale } from "@/lib/locale-format";
 
 const NEW_LOCATION = "__new_location__";
 
@@ -17,7 +18,7 @@ export function AssetLocationField({ id, value, onChange, disabled = false }: {
   const { t } = useTranslation("assets");
   const query = useAssetLocations();
   const [custom, setCustom] = useState(false);
-  const options = [...new Set([...(query.data?.locations ?? []), ...(value && !custom ? [value] : [])])].sort((a, b) => a.localeCompare(b, "fr"));
+  const options = [...new Set([...(query.data?.locations ?? []), ...(value && !custom ? [value] : [])])].sort((a, b) => a.localeCompare(b, getFormatLocale()));
   return <div className="min-w-0 space-y-2">
     <Label htmlFor={id} className="text-xs">{t("location.label")}</Label>
     <select id={id} className="h-10 w-full min-w-0 max-w-full rounded-md border border-input bg-background px-2 text-sm" value={custom ? NEW_LOCATION : value}

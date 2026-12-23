@@ -39,7 +39,7 @@ import { canDo, actionTooltip, maskAmount } from "@/lib/fixed-assets-roles";
 import { useTranslation } from "react-i18next";
 import { tr } from "@/i18n";
 import { lazyValue } from "@/i18n/lazy-value";
-import { formatDate, formatNumber } from "@/lib/locale-format";
+import { formatDate, formatNumber, getFormatLocale } from "@/lib/locale-format";
 
 const METHOD_LABELS: Record<string, string> = lazyValue(() => ({
   straight_line: tr("assets:dashboard.method_straight_line"),
@@ -50,6 +50,16 @@ const STATUS_LABELS: Record<string, string> = lazyValue(() => ({
   fully_depreciated: tr("assets:dashboard.status_fully_depreciated"),
   disposed: tr("assets:dashboard.status_disposed"),
   under_maintenance: tr("assets:dashboard.status_under_maintenance"),
+}));
+const ALERT_TYPE_LABELS: Record<string, string> = lazyValue(() => ({
+  maintenance: tr("assets:control.type_maintenance"),
+  warranty: tr("assets:control.type_warranty"),
+  end_of_life: tr("assets:control.type_end_of_life"),
+}));
+const SEVERITY_LABELS: Record<string, string> = lazyValue(() => ({
+  critical: tr("assets:control.severity_critical"),
+  warning: tr("assets:control.severity_warning"),
+  info: tr("assets:control.severity_info"),
 }));
 // Dates ISO (AAAA-MM-JJ) affichées selon la locale (JJ/MM/AAAA en français), sans décalage de fuseau.
 const dateFr = (iso: string | null | undefined) => formatDate(iso);
@@ -146,7 +156,7 @@ function FixedAssetsContent() {
   const detailTrigger = useRef<HTMLButtonElement | null>(null);
   const assetsReady = !assetQuery.isLoading && !assetQuery.isError;
   const selectedAsset = assetsReady ? assets.find(asset => asset.id === selectedAssetId) : undefined;
-  const locations = useMemo(() => [...new Set(assets.map(asset => asset.location?.trim() || unknownLocation))].sort((a, b) => a.localeCompare(b, "fr")), [assets, unknownLocation]);
+  const locations = useMemo(() => [...new Set(assets.map(asset => asset.location?.trim() || unknownLocation))].sort((a, b) => a.localeCompare(b, getFormatLocale())), [assets, unknownLocation]);
 
   const openDetail = (id: string, trigger: HTMLButtonElement | null) => {
     detailTrigger.current = trigger;
@@ -494,13 +504,13 @@ function FixedAssetsContent() {
                   <Icon className={`w-4 h-4 mt-0.5 shrink-0 ${iconColor}`} />
                   <div className="flex-1">
                     <div className="flex items-center gap-2 mb-0.5">
-                      <Badge variant="outline" className="text-[10px] capitalize">{alert.type.replace(/_/g, " ")}</Badge>
+                      <Badge variant="outline" className="text-[10px]">{ALERT_TYPE_LABELS[alert.type] ?? alert.type}</Badge>
                       <span className="font-mono text-primary">{alert.assetCode}</span>
                     </div>
                     <div className="text-foreground">{alert.message}</div>
-                    <div className="text-muted-foreground mt-1">{t("dashboard.due", { date: alert.dueDate })}</div>
+                    <div className="text-muted-foreground mt-1">{t("dashboard.due", { date: formatDate(alert.dueDate) })}</div>
                   </div>
-                  <Badge variant={alert.severity === "critical" ? "destructive" : alert.severity === "warning" ? "secondary" : "outline"} className="text-[10px]">{alert.severity}</Badge>
+                  <Badge variant={alert.severity === "critical" ? "destructive" : alert.severity === "warning" ? "secondary" : "outline"} className="text-[10px]">{SEVERITY_LABELS[alert.severity] ?? alert.severity}</Badge>
                 </div>
               );
             })}
@@ -538,7 +548,7 @@ function FixedAssetsContent() {
                   </TableHeader>
                   <TableBody>
                     {categoryBreakdown.map(d => {
-                      const count = assets.filter(a => a.status !== "disposed" && (a.category?.name || "Uncategorized") === d.name).length;
+                      const count = assets.filter(a => a.status !== "disposed" && (a.category?.name || uncategorized) === d.name).length;
                       return (
                         <TableRow key={d.name} className="text-xs">
                           <TableCell className="font-medium">{d.name}</TableCell>

@@ -14,6 +14,7 @@ import {
   useAssetAccounts, useAssetCategoriesV75, useAssetSettings, useDisposeAsset, useSaveAssetCategory, useSaveAssetSettings, type AssetCategory, type AssetSettings,
 } from "@/hooks/use-asset-accounting";
 import { useTranslation } from "react-i18next";
+import { parseDecimalInput } from "@/lib/locale-format";
 
 /*
  * Immobilisations (V75) : catégories (comptes 2x / 28x / 68x), paramètres de l'amortissement dégressif
@@ -31,7 +32,8 @@ export function AssetDisposalForm({ asset, onDone }: { asset: { id: string; asse
   const [f, setF] = useState({ date: today(), type: "sale" as "sale" | "scrap", price: "", proceeds: "receivable" as "receivable" | "bank", notes: "", bankAccount: "" });
   const cashed = f.type === "sale" && f.proceeds === "bank";
   if (!can || asset.status === "disposed") return null;
-  const price = f.type === "scrap" ? 0 : Number(f.price.replace(",", "."));
+  // Saisie lue selon la langue : « 100,000 » vaut cent mille en anglais et cent en français.
+  const price = f.type === "scrap" ? 0 : parseDecimalInput(f.price);
   return (
     <section aria-label={t("accounting.disposal_section")} className="border border-border rounded-md p-3 space-y-2 text-xs">
       <p className="font-medium">{t("accounting.disposal_title", { code: asset.asset_code })}</p>
