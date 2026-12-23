@@ -20,7 +20,8 @@ COMMENT ON COLUMN public.payroll_ledger_settings.entry_date_mode IS 'Date de l''
 -- Une société qui a déjà comptabilisé des cycles au jour de paie continue ainsi : rien ne change pour elle
 -- sans décision de son comptable.
 INSERT INTO public.payroll_ledger_settings (tenant_id, entry_date_mode)
-SELECT DISTINCT r.tenant_id, 'pay_date' FROM public.payroll_runs r WHERE r.journal_entry_id IS NOT NULL
+SELECT DISTINCT r.tenant_id, 'pay_date' FROM public.payroll_runs r
+ WHERE r.journal_entry_id IS NOT NULL OR r.status IN ('posted', 'reversed')
 ON CONFLICT (tenant_id) DO UPDATE SET entry_date_mode = 'pay_date';
 
 -- Paramètres d'une société : réservé au code de la base.
@@ -233,29 +234,45 @@ CREATE TRIGGER trg_reserved_payroll_account BEFORE INSERT OR UPDATE OF account_i
 
 -- (b) Le compte d'un rôle de dette de paie ne change pas tant que l'ancien compte porte un solde : la dette
 -- resterait sur un compte que la paie ne solde plus. Un compte remplacé (replaced_by) suit son remplaçant.
+-- Solde d'un compte de dette de paie, pour le garde ci-dessous : société de l'appelant seulement, et NULL
+-- tant que la société n'a aucun cycle comptabilisé (le compte n'a jamais servi à la paie).
+CREATE FUNCTION public.payroll_liability_balance(_account uuid) RETURNS numeric
+ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path TO 'public'
+AS $function$
+/* company_module_guard : lecture limitée à la société de l'appelant, sans effet si elle n'a aucune paie comptabilisée */
+DECLARE _tenant uuid := public.get_user_tenant_id(auth.uid()); _balance numeric;
+BEGIN
+  IF _tenant IS NULL OR NOT EXISTS (SELECT 1 FROM public.payroll_runs r WHERE r.tenant_id = _tenant
+                                       AND (r.journal_entry_id IS NOT NULL OR r.status IN ('posted', 'reversed'))) THEN
+    RETURN NULL;
+  END IF;
+  -- Une écriture en attente de passage au grand livre (V162) est déjà une dette portée par ce compte.
+  SELECT COALESCE(SUM(jl.credit - jl.debit), 0) INTO _balance
+    FROM public.journal_lines jl JOIN public.journal_entries je ON je.id = jl.entry_id
+   WHERE je.tenant_id = _tenant AND je.status IN ('posted', 'reversed', 'pending') AND jl.account_id = _account;
+  RETURN _balance;
+END $function$;
+REVOKE ALL ON FUNCTION public.payroll_liability_balance(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.payroll_liability_balance(uuid) TO authenticated;
+
+-- Pas SECURITY DEFINER, comme le garde de V105 : il regarde le rôle courant. Le remplacement de compte et la
+-- migration du plan (fonctions de la base) redirigent le rôle AVANT de marquer l'ancien compte remplacé :
+-- ils passent, et le solde se reclasse par leurs propres écritures.
 CREATE FUNCTION public.guard_payroll_liability_mapping() RETURNS trigger
- LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public'
+ LANGUAGE plpgsql SET search_path TO 'public'
 AS $function$
 DECLARE _balance numeric; _code text;
 BEGIN
-  IF OLD.role_code NOT IN ('PAYROLL_NET_PAYABLE', 'PAYROLL_SOCIAL', 'PAYROLL_TAX') THEN
+  IF current_user NOT IN ('authenticated', 'anon', 'qerp_api')
+     OR OLD.role_code NOT IN ('PAYROLL_NET_PAYABLE', 'PAYROLL_SOCIAL', 'PAYROLL_TAX')
+     OR (TG_OP = 'UPDATE' AND NEW.gl_account_id IS NOT DISTINCT FROM OLD.gl_account_id) THEN
     IF TG_OP = 'DELETE' THEN RETURN OLD; END IF; RETURN NEW;
   END IF;
-  IF TG_OP = 'UPDATE' AND (NEW.gl_account_id IS NOT DISTINCT FROM OLD.gl_account_id
-      OR EXISTS (SELECT 1 FROM public.gl_accounts g WHERE g.id = OLD.gl_account_id AND NOT g.is_active AND g.replaced_by = NEW.gl_account_id)) THEN
-    RETURN NEW;
-  END IF;
-  -- Sans cycle de paie, le compte n'a jamais servi à la paie : rien à protéger.
-  IF NOT EXISTS (SELECT 1 FROM public.payroll_runs r WHERE r.tenant_id = OLD.tenant_id AND r.journal_entry_id IS NOT NULL) THEN
-    IF TG_OP = 'DELETE' THEN RETURN OLD; END IF; RETURN NEW;
-  END IF;
-  SELECT COALESCE(SUM(jl.credit - jl.debit), 0) INTO _balance
-    FROM public.journal_lines jl JOIN public.journal_entries je ON je.id = jl.entry_id
-   WHERE je.tenant_id = OLD.tenant_id AND je.status IN ('posted', 'reversed') AND jl.account_id = OLD.gl_account_id;
-  IF _balance <> 0 THEN
+  _balance := public.payroll_liability_balance(OLD.gl_account_id);
+  IF COALESCE(_balance, 0) <> 0 THEN
     SELECT g.code INTO _code FROM public.gl_accounts g WHERE g.id = OLD.gl_account_id;
     RAISE EXCEPTION 'Le compte % porte encore un solde de paie de % : il ne peut pas être remplacé tant que cette dette n''est pas soldée', _code, round(_balance, 2)
-      USING ERRCODE = 'QG026';
+      USING ERRCODE = 'QG026', HINT = 'Soldez la dette, ou reclassez le solde par le remplacement de compte du plan comptable.';
   END IF;
   IF TG_OP = 'DELETE' THEN RETURN OLD; END IF;
   RETURN NEW;
@@ -275,9 +292,13 @@ AS $function$
 DECLARE
   _tenant uuid := public.get_user_tenant_id(auth.uid());
   _tol numeric; _off text[];
-  _acc uuid[]; _doc numeric; _led numeric; _other numeric; _n bigint;
+  _acc uuid[]; _doc numeric; _led numeric; _other numeric; _n bigint; _pend numeric; _nolink bigint;
 BEGIN
   IF _tenant IS NULL OR NOT public.company_module_active('HR') THEN RETURN; END IF;
+  -- Totaux de paie réservés à qui voit la paie ou contrôle le grand livre : dans une société à un salarié,
+  -- un total est un salaire.
+  IF NOT (COALESCE(public.has_permission(auth.uid(), 'hr.view_payroll'), false)
+       OR COALESCE(public.has_permission(auth.uid(), 'accounting.controls'), false)) THEN RETURN; END IF;
   SELECT s.subledger_tolerance, s.disabled_checks INTO _tol, _off FROM public.gl_control_setting() s;
   _tol := COALESCE(_tol, 0); _off := COALESCE(_off, '{}');
   _as_of := COALESCE(_as_of, current_date);
@@ -300,20 +321,30 @@ BEGIN
          AND (l.status = 'paid' OR (l.cancel_entry_id IS NOT NULL AND l.cancelled_at > _as_of))
     ) x;
     -- Grand livre : lignes du compte portées par les écritures de paie et leurs contre-passations.
-    SELECT COALESCE(SUM(jl.credit - jl.debit) FILTER (WHERE p.is_payroll), 0),
-           COALESCE(SUM(jl.credit - jl.debit) FILTER (WHERE NOT p.is_payroll), 0),
-           count(*) FILTER (WHERE NOT p.is_payroll)
-      INTO _led, _other, _n
+    -- Passage différé au grand livre (V162) : une écriture « pending » n'y est pas encore, une écriture
+    -- « consolidated » y est par son écriture de regroupement, qui n'est donc pas recomptée ici.
+    SELECT COALESCE(SUM(jl.credit - jl.debit) FILTER (WHERE p.is_payroll AND je.status <> 'pending'), 0),
+           COALESCE(SUM(jl.credit - jl.debit) FILTER (WHERE NOT p.is_payroll AND je.status <> 'pending'), 0),
+           count(*) FILTER (WHERE NOT p.is_payroll AND je.status <> 'pending'),
+           COALESCE(SUM(jl.credit - jl.debit) FILTER (WHERE p.is_payroll AND je.status = 'pending'), 0)
+      INTO _led, _other, _n, _pend
       FROM public.journal_lines jl JOIN public.journal_entries je ON je.id = jl.entry_id
       CROSS JOIN LATERAL (SELECT je.source IN ('payroll', 'payroll_payment')
                               OR EXISTS (SELECT 1 FROM public.payroll_runs r WHERE r.reversal_entry_id = je.id) AS is_payroll) p
-     WHERE je.tenant_id = _tenant AND je.status IN ('posted', 'reversed') AND je.entry_date <= _as_of
+     WHERE je.tenant_id = _tenant AND je.status IN ('posted', 'reversed', 'consolidated', 'pending') AND je.entry_date <= _as_of
+       AND NOT EXISTS (SELECT 1 FROM public.gl_transfer_links k WHERE k.consolidated_entry_id = je.id)
        AND jl.account_id = ANY (_acc);
+    SELECT count(*) INTO _nolink FROM public.payroll_runs r
+     WHERE r.tenant_id = _tenant AND r.status IN ('posted', 'reversed') AND r.journal_entry_id IS NULL;
     RETURN QUERY SELECT 'PAY_NET'::text, 'Paie : net à payer aux salariés / compte de rémunérations dues'::text,
       round(_doc, 2), round(_led, 2), round(_doc - _led, 2),
-      CASE WHEN abs(round(_doc - _led, 2)) <= _tol THEN 'pass' ELSE 'warning' END,
+      CASE WHEN abs(round(_doc - _led, 2)) <= _tol THEN 'pass'
+           WHEN _pend <> 0 AND abs(round(_doc - _led - _pend, 2)) <= _tol THEN 'pending' ELSE 'warning' END,
       CASE WHEN abs(round(_doc - _led, 2)) <= _tol THEN 'Cycles, paiements et grand livre concordent.'
+           WHEN _pend <> 0 AND abs(round(_doc - _led - _pend, 2)) <= _tol THEN 'Cycles et paiements concordent avec leurs écritures.'
            ELSE 'Écart entre les cycles et paiements de paie et leurs écritures. Causes possibles : cycle comptabilisé avant la ventilation par salarié, écriture de paie modifiée, paiement marqué sans écriture.' END
+        || CASE WHEN _pend <> 0 THEN format(' Dont %s en attente de passage au grand livre.', round(_pend, 2)) ELSE '' END
+        || CASE WHEN _nolink > 0 THEN format(' %s cycle(s) comptabilisé(s) sans écriture liée ne sont pas comptés.', _nolink) ELSE '' END
         || CASE WHEN _other <> 0 OR _n > 0 THEN format(' Le compte porte aussi %s ligne(s) hors paie pour %s (notes de frais, écritures manuelles) : solde total du compte %s.', _n, round(_other, 2), round(_led + _other, 2)) ELSE '' END;
   END IF;
 

@@ -22,7 +22,8 @@ export function PayrollLedgerSettingsCard() {
   const settings = usePayrollLedgerSettings();
   const save = useSavePayrollLedgerSettings();
   const value = settings.data ?? DEFAULT_PAYROLL_LEDGER_SETTINGS;
-  const locked = !canEdit || settings.isPending || save.isPending;
+  // Lecture en échec : la carte ne montre que des valeurs par défaut, on ne les enregistre pas par-dessus le réglage en place.
+  const locked = !canEdit || !settings.data || save.isPending;
   const change = (patch: Partial<PayrollLedgerSettings>) => save.mutate(patch, {
     onSuccess: () => toast.success(t("payroll_ledger.settings_saved")),
     onError: (error: Error) => toast.error(error.message),

@@ -469,6 +469,74 @@ class HrApiIT {
     mockMvc.perform(get("/api/v1/hr/employees/" + EMPLOYEE_ID + "/payroll-components")
             .with(jwt().jwt(b -> b.subject(PostgresFixture.BETA_USER))))
         .andExpect(status().isForbidden());
+
+    // Onglet Variables sur site : préparation, contrôle sans écriture, puis enregistrement du lot.
+    var lotRun = mockMvc.perform(post("/api/v1/hr/payroll/runs")
+            .with(jwt().jwt(b -> b.subject(PostgresFixture.ALPHA_USER)))
+            .contentType(APPLICATION_JSON).content("{\"period\":\"2029-09\",\"pay_date\":\"2029-09-28\"}"))
+        .andExpect(status().isCreated()).andReturn();
+    String lotRunId = read(lotRun.getResponse().getContentAsString(), "$.id");
+    mockMvc.perform(get("/api/v1/hr/payroll/runs/" + lotRunId + "/preparation").with(jwt().jwt(b -> b.subject(ALPHA_HR_ADMIN))))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.run_id").value(lotRunId))
+        .andExpect(jsonPath("$.employees").isArray())
+        .andExpect(jsonPath("$.components").isArray());
+    String lot = "{\"rows\":[{\"employee_id\":\"" + EMPLOYEE_ID + "\",\"component_id\":\"" + componentId
+        + "\",\"amount\":1500,\"source_key\":\"prime-lot-1\",\"reason\":\"Prime saisie par lot\"}]}";
+    mockMvc.perform(post("/api/v1/hr/payroll/runs/" + lotRunId + "/variables/preview")
+            .with(jwt().jwt(b -> b.subject(ALPHA_HR_ADMIN))).contentType(APPLICATION_JSON).content(lot))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.valid").value(1))
+        .andExpect(jsonPath("$.created").value(0));
+    assertEquals(0L, PostgresFixture.countAsAdmin(DATABASE, "SELECT count(*) FROM payroll_run_variables WHERE run_id = '" + lotRunId + "'"),
+        "le contrôle n'écrit rien");
+    mockMvc.perform(post("/api/v1/hr/payroll/runs/" + lotRunId + "/variables/batch")
+            .with(jwt().jwt(b -> b.subject(ALPHA_HR_ADMIN))).contentType(APPLICATION_JSON).content(lot))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.created").value(1));
+    assertEquals(1L, PostgresFixture.countAsAdmin(DATABASE, "SELECT count(*) FROM payroll_run_variables WHERE run_id = '" + lotRunId + "'"));
+    // Un corps sans lignes est un refus, jamais un succès vide.
+    mockMvc.perform(post("/api/v1/hr/payroll/runs/" + lotRunId + "/variables/batch")
+            .with(jwt().jwt(b -> b.subject(ALPHA_HR_ADMIN))).contentType(APPLICATION_JSON).content("{}"))
+        .andExpect(status().isUnprocessableEntity());
+  }
+
+  @Test
+  @DisplayName("la paie expose ses paramètres comptables, sa concordance et l'annulation d'un paiement")
+  void parametresEtConcordancePaieGrandLivre() throws Exception {
+    PostgresFixture.execute(PostgresFixture.urlOf(DATABASE), "DELETE FROM payroll_ledger_settings WHERE tenant_id = '" + PostgresFixture.ALPHA_TENANT + "'");
+    mockMvc.perform(get("/api/v1/hr/payroll/ledger/settings").with(jwt().jwt(b -> b.subject(PostgresFixture.ALPHA_USER))))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.close_control").value("warning"))
+        .andExpect(jsonPath("$.payment_cancel_second_person").value(true));
+    mockMvc.perform(put("/api/v1/hr/payroll/ledger/settings").with(jwt().jwt(b -> b.subject(PostgresFixture.ALPHA_USER)))
+            .contentType(APPLICATION_JSON).content("{\"close_control\":\"info\",\"reserve_gl_accounts\":true}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.close_control").value("info"))
+        .andExpect(jsonPath("$.reserve_gl_accounts").value(true));
+    // Une valeur absente garde le réglage en place.
+    mockMvc.perform(put("/api/v1/hr/payroll/ledger/settings").with(jwt().jwt(b -> b.subject(PostgresFixture.ALPHA_USER)))
+            .contentType(APPLICATION_JSON).content("{\"payment_cancel_second_person\":false}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.close_control").value("info"))
+        .andExpect(jsonPath("$.reserve_gl_accounts").value(true))
+        .andExpect(jsonPath("$.payment_cancel_second_person").value(false));
+    PostgresFixture.execute(PostgresFixture.urlOf(DATABASE), "DELETE FROM payroll_ledger_settings WHERE tenant_id = '" + PostgresFixture.ALPHA_TENANT + "'");
+    mockMvc.perform(get("/api/v1/hr/payroll/ledger/reconciliation?asOf=2030-12-31").with(jwt().jwt(b -> b.subject(PostgresFixture.ALPHA_USER))))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[?(@.area == 'PAY_NET')]").isNotEmpty());
+    mockMvc.perform(get("/api/v1/hr/payroll/ledger/close-issues?period=2030-12").with(jwt().jwt(b -> b.subject(PostgresFixture.ALPHA_USER))))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[?(@.code == 'UNPOSTED_RUN')]").isNotEmpty());
+    mockMvc.perform(get("/api/v1/hr/payroll/ledger/close-issues?period=decembre").with(jwt().jwt(b -> b.subject(PostgresFixture.ALPHA_USER))))
+        .andExpect(status().isUnprocessableEntity());
+    // Annulation d'un paiement : motif obligatoire, puis paiement inconnu de la société.
+    mockMvc.perform(post("/api/v1/hr/payments/lines/" + java.util.UUID.randomUUID() + "/cancel").with(jwt().jwt(b -> b.subject(PostgresFixture.ALPHA_USER)))
+            .contentType(APPLICATION_JSON).content("{\"reason\":\"\"}"))
+        .andExpect(status().isUnprocessableEntity());
+    mockMvc.perform(post("/api/v1/hr/payments/lines/" + java.util.UUID.randomUUID() + "/cancel").with(jwt().jwt(b -> b.subject(PostgresFixture.ALPHA_USER)))
+            .contentType(APPLICATION_JSON).content("{\"reason\":\"Virement renvoyé par la banque\"}"))
+        .andExpect(status().isForbidden());
   }
 
   @Test

@@ -917,7 +917,7 @@ class SchemaMigrationIT {
           "payroll_ledger_reconciliation", "payroll_close_issues", "guard_payroll_period_close",
           // V457 — salaire payé annulable, paramètres lus par l'écran, comptes de paie protégés.
           "payroll_ledger_settings_view", "cancel_payroll_payment", "guard_reserved_payroll_account",
-          "guard_payroll_liability_mapping",
+          "guard_payroll_liability_mapping", "payroll_liability_balance",
           // V450 — mesure de base de la saisie (WP31).
           "gl_automation_baseline",
           // V452 — grand livre et ventes : livré non facturé, livres auxiliaires sous leur propre nom.

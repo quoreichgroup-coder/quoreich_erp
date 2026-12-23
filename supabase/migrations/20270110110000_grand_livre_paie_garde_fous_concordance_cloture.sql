@@ -210,9 +210,13 @@ AS $function$
 DECLARE
   _tenant uuid := public.get_user_tenant_id(auth.uid());
   _tol numeric; _off text[];
-  _acc uuid[]; _doc numeric; _led numeric; _other numeric; _n bigint;
+  _acc uuid[]; _doc numeric; _led numeric; _other numeric; _n bigint; _pend numeric; _nolink bigint;
 BEGIN
   IF _tenant IS NULL OR NOT public.company_module_active('HR') THEN RETURN; END IF;
+  -- Totaux de paie réservés à qui voit la paie ou contrôle le grand livre : dans une société à un salarié,
+  -- un total est un salaire.
+  IF NOT (COALESCE(public.has_permission(auth.uid(), 'hr.view_payroll'), false)
+       OR COALESCE(public.has_permission(auth.uid(), 'accounting.controls'), false)) THEN RETURN; END IF;
   SELECT s.subledger_tolerance, s.disabled_checks INTO _tol, _off FROM public.gl_control_setting() s;
   _tol := COALESCE(_tol, 0); _off := COALESCE(_off, '{}');
   _as_of := COALESCE(_as_of, current_date);
@@ -233,20 +237,30 @@ BEGIN
        WHERE l.tenant_id = _tenant AND l.status = 'paid' AND l.result_date <= _as_of
     ) x;
     -- Grand livre : lignes du compte portées par les écritures de paie et leurs contre-passations.
-    SELECT COALESCE(SUM(jl.credit - jl.debit) FILTER (WHERE p.is_payroll), 0),
-           COALESCE(SUM(jl.credit - jl.debit) FILTER (WHERE NOT p.is_payroll), 0),
-           count(*) FILTER (WHERE NOT p.is_payroll)
-      INTO _led, _other, _n
+    -- Passage différé au grand livre (V162) : une écriture « pending » n'y est pas encore, une écriture
+    -- « consolidated » y est par son écriture de regroupement, qui n'est donc pas recomptée ici.
+    SELECT COALESCE(SUM(jl.credit - jl.debit) FILTER (WHERE p.is_payroll AND je.status <> 'pending'), 0),
+           COALESCE(SUM(jl.credit - jl.debit) FILTER (WHERE NOT p.is_payroll AND je.status <> 'pending'), 0),
+           count(*) FILTER (WHERE NOT p.is_payroll AND je.status <> 'pending'),
+           COALESCE(SUM(jl.credit - jl.debit) FILTER (WHERE p.is_payroll AND je.status = 'pending'), 0)
+      INTO _led, _other, _n, _pend
       FROM public.journal_lines jl JOIN public.journal_entries je ON je.id = jl.entry_id
       CROSS JOIN LATERAL (SELECT je.source IN ('payroll', 'payroll_payment')
                               OR EXISTS (SELECT 1 FROM public.payroll_runs r WHERE r.reversal_entry_id = je.id) AS is_payroll) p
-     WHERE je.tenant_id = _tenant AND je.status IN ('posted', 'reversed') AND je.entry_date <= _as_of
+     WHERE je.tenant_id = _tenant AND je.status IN ('posted', 'reversed', 'consolidated', 'pending') AND je.entry_date <= _as_of
+       AND NOT EXISTS (SELECT 1 FROM public.gl_transfer_links k WHERE k.consolidated_entry_id = je.id)
        AND jl.account_id = ANY (_acc);
+    SELECT count(*) INTO _nolink FROM public.payroll_runs r
+     WHERE r.tenant_id = _tenant AND r.status IN ('posted', 'reversed') AND r.journal_entry_id IS NULL;
     RETURN QUERY SELECT 'PAY_NET'::text, 'Paie : net à payer aux salariés / compte de rémunérations dues'::text,
       round(_doc, 2), round(_led, 2), round(_doc - _led, 2),
-      CASE WHEN abs(round(_doc - _led, 2)) <= _tol THEN 'pass' ELSE 'warning' END,
+      CASE WHEN abs(round(_doc - _led, 2)) <= _tol THEN 'pass'
+           WHEN _pend <> 0 AND abs(round(_doc - _led - _pend, 2)) <= _tol THEN 'pending' ELSE 'warning' END,
       CASE WHEN abs(round(_doc - _led, 2)) <= _tol THEN 'Cycles, paiements et grand livre concordent.'
+           WHEN _pend <> 0 AND abs(round(_doc - _led - _pend, 2)) <= _tol THEN 'Cycles et paiements concordent avec leurs écritures.'
            ELSE 'Écart entre les cycles et paiements de paie et leurs écritures. Causes possibles : cycle comptabilisé avant la ventilation par salarié, écriture de paie modifiée, paiement marqué sans écriture.' END
+        || CASE WHEN _pend <> 0 THEN format(' Dont %s en attente de passage au grand livre.', round(_pend, 2)) ELSE '' END
+        || CASE WHEN _nolink > 0 THEN format(' %s cycle(s) comptabilisé(s) sans écriture liée ne sont pas comptés.', _nolink) ELSE '' END
         || CASE WHEN _other <> 0 OR _n > 0 THEN format(' Le compte porte aussi %s ligne(s) hors paie pour %s (notes de frais, écritures manuelles) : solde total du compte %s.', _n, round(_other, 2), round(_led + _other, 2)) ELSE '' END;
   END IF;
 
@@ -384,6 +398,9 @@ BEGIN
    WHERE e.tenant_id = _tenant AND e.status = 'active' AND e.hire_date <= _to;
   SELECT count(*) INTO _m FROM public.payroll_runs r
    WHERE r.tenant_id = _tenant AND r.period = _period AND r.status IN ('draft', 'approved', 'posted');
+  -- Seulement si la société tenait déjà sa paie ici à cette période : un mois antérieur à la première paie
+  -- saisie ne manque de rien (les salariés sont comptés tels qu'ils sont aujourd'hui).
+  IF NOT EXISTS (SELECT 1 FROM public.payroll_runs r WHERE r.tenant_id = _tenant AND r.period <= _period) THEN _n := 0; END IF;
   RETURN QUERY SELECT 'NO_RUN'::text, CASE WHEN _n > 0 AND _m = 0 THEN 1::bigint ELSE 0::bigint END,
     CASE WHEN _n > 0 AND _m = 0 THEN format('aucun cycle de paie pour %s alors que %s salarié(s) sont actifs', _period, _n) END;
   -- Net comptabilisé de la période non encore payé : à connaître, jamais bloquant (les salaires se paient souvent le mois suivant).
@@ -402,13 +419,20 @@ CREATE FUNCTION public.payroll_close_issues(_period text)
  LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path TO 'public'
 AS $function$
 /* company_module_guard : lecture filtrée par company_module_active('HR') ci-dessous ; module inactif = aucune ligne */
-DECLARE _tenant uuid := public.get_user_tenant_id(auth.uid());
+DECLARE
+  _tenant uuid := public.get_user_tenant_id(auth.uid());
+  -- Le montant restant à payer n'est montré qu'à qui voit la paie ou contrôle le grand livre.
+  _sees boolean := COALESCE(public.has_permission(auth.uid(), 'hr.view_payroll'), false)
+                OR COALESCE(public.has_permission(auth.uid(), 'accounting.controls'), false);
 BEGIN
   IF _tenant IS NULL OR NOT public.company_module_active('HR') THEN RETURN; END IF;
   IF _period IS NULL OR _period !~ '^[0-9]{4}-(0[1-9]|1[0-2])$' THEN
     RAISE EXCEPTION 'Période invalide : % (format AAAA-MM)', _period USING ERRCODE = '22023';
   END IF;
-  RETURN QUERY SELECT i.code, i.issues, i.detail, qerp_module_internal.payroll_close_control_of(_tenant)
+  RETURN QUERY SELECT i.code, i.issues,
+                      CASE WHEN i.code = 'UNPAID_NET' AND i.issues > 0 AND NOT _sees
+                           THEN format('net à payer non encore réglé sur %s cycle(s)', i.issues) ELSE i.detail END,
+                      qerp_module_internal.payroll_close_control_of(_tenant)
                  FROM qerp_module_internal.payroll_close_issues(_tenant, _period) i;
 END $function$;
 REVOKE ALL ON FUNCTION public.payroll_close_issues(text) FROM PUBLIC, anon;

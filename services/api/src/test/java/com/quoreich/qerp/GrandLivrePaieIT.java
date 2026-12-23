@@ -28,6 +28,7 @@ class GrandLivrePaieIT {
   private static final String A = PostgresFixture.ALPHA_TENANT;
   private static final String ADMIN = PostgresFixture.ALPHA_USER;
   private static final String APPROVER = "aaaaaaaa-0000-0000-0000-000000000003";
+  private static final String LECTEUR = "aaaaaaaa-0000-0000-0000-000000000009";
 
   @DynamicPropertySource
   static void proprietes(DynamicPropertyRegistry registry) {
@@ -42,6 +43,9 @@ class GrandLivrePaieIT {
     owner("INSERT INTO auth.users (id) VALUES ('" + APPROVER + "') ON CONFLICT (id) DO NOTHING;"
         + "INSERT INTO profiles (id, tenant_id, full_name) VALUES ('" + APPROVER + "', '" + A + "', 'Approbateur paie') ON CONFLICT (id) DO NOTHING");
     PostgresFixture.grantRoles(DATABASE, APPROVER, "hr_approver", A);
+    owner("INSERT INTO auth.users (id) VALUES ('" + LECTEUR + "') ON CONFLICT (id) DO NOTHING;"
+        + "INSERT INTO profiles (id, tenant_id, full_name) VALUES ('" + LECTEUR + "', '" + A + "', 'Lecteur') ON CONFLICT (id) DO NOTHING");
+    PostgresFixture.grantRoles(DATABASE, LECTEUR, "viewer", A);
     owner("INSERT INTO hr_movement_references (tenant_id, kind, code, label) VALUES"
         + " ('" + A + "', 'contract_type', 'cdi', 'CDI'), ('" + A + "', 'payroll_category', 'non-cadre', 'Non-cadre')"
         + " ON CONFLICT (tenant_id, kind, code) DO NOTHING;"
@@ -126,8 +130,11 @@ class GrandLivrePaieIT {
     owner("DELETE FROM payroll_ledger_settings WHERE tenant_id = '" + A + "'");
     String avant = asUser("SELECT subledger::bigint::text FROM gl_subledger_reconciliation('2043-12-31') WHERE area = 'PAY_NET'");
 
+    assertThat(asUser("SELECT issues::text FROM payroll_close_issues('1999-01') WHERE code = 'NO_RUN'"))
+        .as("un mois antérieur à toute paie saisie ici ne manque de rien").isEqualTo("0");
+    cycle("2043-01");
     assertThat(asUser("SELECT status || '|' || issues || '|' || blocking FROM gl_close_checklist('2043-08') WHERE code = 'PAYROLL'"))
-        .as("salarié actif, aucun cycle : avertissement par défaut, non bloquant").isEqualTo("warning|1|false");
+        .as("la société tient sa paie ici, salarié actif, aucun cycle ce mois : avertissement par défaut, non bloquant").isEqualTo("warning|1|false");
     String run = cycle("2043-08");
     asUser("SELECT generate_payroll_lines('" + run + "')::text");
     assertThat(asUser("SELECT status || '|' || issues FROM gl_close_checklist('2043-08') WHERE code = 'PAYROLL'"))
@@ -142,6 +149,12 @@ class GrandLivrePaieIT {
         .as("comptabilisé, net non réglé : simple information").isEqualTo("info|1|false");
     assertThat(asUser("SELECT status || '|' || (subledger - " + avant + ")::bigint || '|' || difference::bigint FROM gl_subledger_reconciliation('2043-12-31') WHERE area = 'PAY_NET'"))
         .as("le net du cycle (120 000 moins 10 %) entre dans les deux côtés").isEqualTo("pass|108000|0");
+    // Un membre sans droit de paie ni de contrôle du grand livre ne lit aucun total de paie.
+    assertThat(asUser(LECTEUR, "SELECT count(*)::text FROM payroll_ledger_reconciliation('2043-12-31')")).isEqualTo("0");
+    assertThat(asUser(LECTEUR, "SELECT count(*)::text FROM gl_subledger_reconciliation('2043-12-31') WHERE area LIKE 'PAY_%'")).isEqualTo("0");
+    assertThat(asUser(LECTEUR, "SELECT detail FROM payroll_close_issues('2043-08') WHERE code = 'UNPAID_NET'"))
+        .as("le constat reste lisible, sans le montant").contains("1 cycle(s)").doesNotContain("108000");
+    assertThat(asUser("SELECT detail FROM payroll_close_issues('2043-08') WHERE code = 'UNPAID_NET'")).contains("108000");
 
     String batch = asUser("SELECT create_payroll_payment_batch('" + run + "', '" + banque + "', '" + format + "', '2043-08-31', NULL)::text");
     asUser(APPROVER, "SELECT approve_payroll_payment_batch('" + batch + "')::text");
@@ -229,8 +242,16 @@ class GrandLivrePaieIT {
 
     // D7 (b) : le compte du net à payer porte une dette, il ne change pas.
     String autre = texte("SELECT id FROM gl_accounts WHERE tenant_id = '" + A + "' AND code = '431'");
-    assertThatThrownBy(() -> owner("UPDATE tenant_posting_accounts SET gl_account_id = '" + autre + "' WHERE tenant_id = '" + A + "' AND role_code = 'PAYROLL_NET_PAYABLE'"))
+    assertThatThrownBy(() -> asUser("UPDATE tenant_posting_accounts SET gl_account_id = '" + autre + "' WHERE tenant_id = '" + A + "' AND role_code = 'PAYROLL_NET_PAYABLE' RETURNING role_code"))
         .hasMessageContaining("porte encore un solde de paie");
+    // Le remplacement de compte du plan comptable, lui, passe : il redirige le rôle et garde l'ancien compte en historique.
+    String social = texte("SELECT gl_account_id FROM tenant_posting_accounts WHERE tenant_id = '" + A + "' AND role_code = 'PAYROLL_SOCIAL'");
+    assertThat(asUser("SELECT payroll_liability_balance('" + social + "')::bigint::text")).as("cotisations dues sur le compte").isNotEqualTo("0");
+    asUser("SELECT replace_gl_account('" + social + "', '4318', 'Organismes sociaux (remplaçant)', 'liability')::text");
+    assertThat(texte("SELECT g.code FROM tenant_posting_accounts t JOIN gl_accounts g ON g.id = t.gl_account_id WHERE t.tenant_id = '" + A + "' AND t.role_code = 'PAYROLL_SOCIAL'"))
+        .isEqualTo("4318");
+    owner("UPDATE tenant_posting_accounts SET gl_account_id = '" + social + "' WHERE tenant_id = '" + A + "' AND role_code = 'PAYROLL_SOCIAL';"
+        + " UPDATE gl_accounts SET is_active = true, replaced_by = NULL WHERE id = '" + social + "'");
 
     // D7 (a) : réglage désactivé, une écriture manuelle sur le 422 passe ; activé, elle est refusée.
     String compte422 = texte("SELECT id FROM gl_accounts WHERE tenant_id = '" + A + "' AND code = '422'");
