@@ -1,0 +1,136 @@
+# 60. Grand livre + Paie (23/12/2026)
+
+Septième couple auxiliaire de la règle « GL + un module auxiliaire », après Trésorerie (audit 53), Clients (54),
+Fournisseurs (55), Stocks (57), Ventes (58) et Immobilisations (59). Choix du propriétaire le 23/12/2026 :
+« GL + Paie ».
+
+Périmètre : le lien entre la paie et le grand livre (écriture du cycle, paiement des salaires, avances, annulation,
+période, concordance, navigation cycle ↔ écriture). Le module RH / Paie a ses audits et son gel de périmètre
+(`docs/roadmap-paie-rh.md`, `docs/impove/MVP_PAI_ET_RH/`) ; ils ne sont pas refaits ici. Le MVP RH / Paie est accepté
+par le propriétaire depuis le 19/12/2026 : aucun constat ci-dessous ne remet en cause le calcul de la paie.
+
+Références : SAP HCM / FI (PC00_M99_CIPE : transfert de la paie en comptabilité avec simulation, pièce par cycle ;
+comptes de salaires à payer non mouvementables à la main ; PC00_M99_CIPC : contrôle d'exhaustivité du transfert ;
+F110 / préprogramme DME pour le paiement ; annulation d'un transfert seulement tant que le paiement n'est pas parti ;
+comptes de tiers 3e partie pour les organismes), Sage 300 Payroll (GL Integration, Payroll Register, Check
+Reconciliation), Sage X3 (écriture de paie par période, rapprochement journal de paie / balance), SYSCOHADA (comptes
+42 personnel, 43 organismes sociaux, 447 impôts retenus à la source, 66 charges de personnel ; rattachement des
+charges à l'exercice ; notes 18 et 27).
+
+## 1. Constats
+
+« Lu » = établi par lecture du SQL ou du code le 23/12/2026. « Vérifié » = relu une seconde fois par la session
+principale. Un constat « Lu » reste à prouver par un test d'intégration avant correction. La production n'a pas été
+lue pour cet audit.
+
+### Ce qui est conforme et à garder
+
+- Une écriture par cycle, journal PA, datée du jour de paie, par compte de rubrique sinon par rôle, avec la section
+  analytique du salarié sur les charges ; un compte manquant refuse l'opération (QG001), sans repli silencieux
+  (`V214`, `V98`).
+- Aperçu serveur partagé avec la comptabilisation (`preview_payroll_posting`, `PaiePostingPreviewIT`).
+- Net à payer par salarié sur la ligne d'écriture (`journal_lines.employee_id`) et solde dû par salarié
+  (`payroll_employee_payable_balances`).
+- Paiement des salaires par lot, approuvé par une autre personne, écriture BQ et mouvement de trésorerie liés.
+- Contre-passation avec droit, motif et date ; régularisation par cycle séparé.
+- Le grand livre reconnaît les pièces de paie (`journal_entry_document`, V454).
+- Écrans traduits (espace `hr`, 1 828 clés), toutes les routes déclarées prêtes, chaque hook a sa branche API.
+
+### Écarts
+
+| N° | Sujet | Constat | État |
+|---|---|---|---|
+| 1 | Annulation d'un cycle payé | `reverse_payroll_run` (V151:287-317) ne regarde ni les lots ni les lignes de paiement. Un cycle dont les salaires sont payés, ou dont un lot est envoyé à la banque, peut être contrepassé ; le lot reste payable. Le 422 passe débiteur par salarié et un nouveau cycle de la même période est admis : les salariés peuvent être payés deux fois | Vérifié, bloquant |
+| 2 | Paiement de salaire sans annulation | Un paiement enregistré ne s'annule nulle part : la paie n'annule que les lots brouillon ou approuvés (V154:303), la trésorerie refuse cette source (V421:82), le grand livre refuse une écriture liée à une pièce (V425). Une erreur de salarié, de date ou de compte est définitive | Lu, important |
+| 3 | Concordance | `gl_subledger_reconciliation` n'a aucune zone de paie : ni net à payer (422), ni avances au personnel (4211), ni organismes (431), ni impôt (447). Les contrôles du grand livre ignorent la paie. Les briques existent (soldes par salarié, avances, déclaration, `posting_role_accounts`) | Lu, important (lot 5 de la feuille de route RH, ouvert) |
+| 4 | Clôture sans contrôle de paie | Aucune étape de paie dans `gl_close_checklist`, aucun garde sur `period_locks`. Un mois ou un exercice se clôt avec un cycle brouillon ou approuvé non comptabilisé, une régularisation en attente ou un net impayé | Lu, important |
+| 5 | Rattachement à la période | L'écriture est datée du jour de paie (V214:129) et le verrou PAYROLL teste le jour de paie, pas la période travaillée (V330:144). La paie de novembre payée le 5 décembre est une charge de décembre ; clôturer la paie de novembre n'empêche pas un cycle « 2026-11 » daté de décembre. Aucune écriture de charge à payer | Vérifié, décision comptable |
+| 6 | Organismes et impôt | Rien ne règle ni ne suit 431 et 447 : ces comptes ne font que croître, sauf écriture manuelle sans lien avec une pièce. La déclaration lit aussi les cycles approuvés non comptabilisés (V185:203) : ses totaux peuvent différer du grand livre | Lu, important (formats déclaratifs reportés ; le lien comptable ne l'est pas) |
+| 7 | Comptes de paie non protégés | 422, 431, 447 acceptent les écritures manuelles ; leur affectation (rôles) peut changer alors que des soldes sont ouverts, et le solde par salarié ne lit que les comptes actuels du rôle (V185:20). Seul le rôle des avances est figé (V219:71) | Lu, décision |
+| 8 | Comptes partagés avec les notes de frais | Par défaut 422 sert au net à payer et aux notes de frais à payer, 4211 aux avances sur frais et aux avances sur salaire. Les lignes de notes de frais n'ont pas de salarié : dans « Soldes dus par salarié » elles tombent sous « Écritures antérieures non ventilées » | Lu, décision |
+| 9 | Écriture de contre-passation non protégée | `journal_entry_document` liste l'écriture du cycle, pas `reversal_entry_id` (cycle et avance). Depuis le grand livre, on peut contrepasser la contre-passation : la charge revient alors que le cycle reste « contrepassé » | Lu, à prouver |
+| 10 | Dates de contre-passation | À la contre-passation, la période de paie testée est celle du jour de paie d'origine : mois clos = cycle impossible à contrepasser, même daté d'aujourd'hui. La date de contre-passation peut précéder le jour de paie. Paiements et avances ne testent que la période de trésorerie | Lu |
+| 11 | Avances sur salaire | Ni le versement ni la récupération ne portent le salarié sur la ligne d'écriture : 4211 ne s'analyse pas par salarié depuis le grand livre. L'annulation d'une avance ne vérifie pas le rapprochement bancaire | Lu, mineur |
+| 12 | Net négatif | Un net négatif débite 422 par salarié mais aucun lot ne le reprend et rien ne le solde | Lu, mineur |
+| 13 | Axe analytique obligatoire | `enforce_analytics` ne contrôle pas la source `payroll` : un salarié sans section passe des charges 66x sans section même si l'axe est obligatoire | Lu, décision (même constat que 59-10) |
+| 14 | Devise de paie | Aucune comparaison entre la devise de paie et la devise de tenue : une règle de paie dans une autre devise entrerait ses montants tels quels dans le grand livre | Lu, à confirmer |
+| 15 | Variables de paie sur site | L'onglet « Variables » d'un cycle appelle trois routes API absentes (`/preparation`, `/variables/preview`, `/variables/batch`) : ni dans `HrController`, ni dans le contrat OpenAPI. Le nuage n'est pas touché. Aucun parcours n'ouvre cet onglet | Vérifié, bloquant sur site |
+| 16 | Refus comptables masqués sur site | `HrController` ne restitue le message de la base que pour QG028 : un compte manquant (QG001) ou une période close (QG003) devient « Opération RH/Paie impossible dans l'état actuel » | Lu |
+| 17 | Du cycle à son écriture | `journal_entry_id` et `reversal_entry_id` sont chargés mais aucun écran ne montre le numéro de pièce ni n'ouvre l'écriture. Après comptabilisation, l'onglet « Aperçu écriture » montre toujours un aperçu | Lu |
+| 18 | Onglet « Comptabilisation » | Les transactions RH n'ont pas d'onglet listant les écritures du module (paie, paiements, avances, contre-passations) | Lu |
+| 19 | Paiement à l'écran | Le lot ne montre ni l'écriture ni le mouvement de trésorerie ; l'avance payée affiche l'identifiant brut de l'écriture et des dates brutes | Lu |
+| 20 | Contrôle RH | `/hr/control` reconstruit une écriture à cinq lignes dans le navigateur à partir des totaux, avec un modèle différent de celui du serveur, brouillons compris. L'indicateur « écart DR/CR » ne dit rien du grand livre. Le récapitulatif PDF du cycle a le même défaut | Lu, important |
+| 21 | Statut « contrepassé » | Affiché « Brouillon » dans les transactions RH, absent du filtre des cycles, non compté au contrôle, mal placé dans la frise du cycle | Vérifié |
+| 22 | Écrans non rafraîchis | Comptabiliser ou contrepasser ne rafraîchit que `journal-entries`. Les paiements invalident `treasury-movements`, clé qu'aucune lecture ne définit. Manquent : transactions et lots du grand livre, concordance, mouvements et comptes de trésorerie, soldes dus, registre, déclarations | Lu |
+| 23 | Rapports | Pas de livre de paie (une ligne par salarié, une colonne par rubrique), pas de charges par compte ni par section, pas de lien d'une ligne vers le cycle ou l'écriture | Lu |
+| 24 | Précontrôle | Les anomalies du précontrôle n'apparaissent que dans un message fugitif ; la route qui les liste n'est pas appelée | Lu, mineur |
+| 25 | Textes | Dans des pages déclarées traduites : confirmations en français codé en dur, codes bruts (statut, type de compte, rôles), noms de fonctions SQL affichés, « Reporting paie », `window.prompt` pour les motifs, montants figés en format français (`maskAmount`) | Lu, mineur |
+| 26 | Doublon d'écran | « Saisie de paie » est une copie appauvrie de « Cycles de paie », avec un second dialogue de création | Lu, mineur |
+| 27 | Tests | Aucun test ni parcours ne couvre la concordance, la clôture avec un cycle ouvert, l'annulation d'un cycle payé ou l'ouverture de l'écriture d'un cycle. Le parcours 95 ne vérifie que le message de succès | Lu |
+
+Hors couple, signalés : provisions pour congés et treizième mois, prêts (rien ne passe au grand livre ; « prêts
+complexes » est reporté par le gel RH), lettrage de 422 (remplacé par le solde par salarié).
+
+## 2. Décisions demandées au propriétaire
+
+- **D1. Annulation d'un cycle payé (constat 1).** Proposition (SAP : un transfert ne s'annule plus une fois le
+  paiement parti) : refuser la contre-passation d'un cycle dont une ligne est payée ou dont un lot est approuvé ou
+  envoyé ; il faut d'abord annuler le lot ou le paiement, sinon passer par une régularisation. Variante : autoriser
+  et laisser le trop-payé au débit du 422 par salarié.
+- **D2. Annulation d'un paiement de salaire (constat 2).** Proposition : fonction d'annulation d'une ligne payée,
+  avec motif et droit `hr.payroll_payment_approve`, par une autre personne que celle qui a enregistré le paiement,
+  période de trésorerie ouverte, refusée si le mouvement est rapproché avec un relevé ; l'écriture et le mouvement
+  sont contrepassés ensemble, la ligne redevient payable.
+- **D3. Concordance (constat 3).** Proposition : quatre lignes dans la concordance du grand livre et la même vue dans
+  RH → Contrôle : net à payer (soldes par salarié contre 422), avances au personnel (avances ouvertes contre 4211),
+  organismes sociaux et impôt (cumul des cycles comptabilisés moins les règlements contre 431 et 447). Les deux
+  dernières restent en « information » tant que D6 n'est pas réalisé.
+- **D4. Paie à la clôture (constat 4).** Proposition : étape « Paie » dans le cockpit de clôture (cycle non
+  comptabilisé, mois sans cycle alors que des salariés sont actifs, net impayé), en « info », « avertissement » ou
+  « bloquant » selon un réglage société, comme les Ventes et les Immobilisations. Par défaut : avertissement.
+- **D5. Rattachement de la charge (constat 5).** Trois voies : (a) garder le jour de paie (situation actuelle) ;
+  (b) dater l'écriture du dernier jour de la période travaillée et faire porter le verrou de paie sur cette période ;
+  (c) réglage société entre les deux. Proposition : (c), valeur par défaut (b), à confirmer par l'expert-comptable :
+  le SYSCOHADA rattache la charge à l'exercice du travail.
+- **D6. Règlement des organismes et de l'impôt (constat 6).** Proposition : « Règlement d'une déclaration » depuis
+  l'écran des déclarations (organisme ou impôt, période, compte de trésorerie), qui solde 431 ou 447 par une
+  écriture BQ liée à la déclaration ; la déclaration ne lit plus que les cycles comptabilisés. Variante : reporter
+  au module RH et, dans ce couple, n'afficher que l'écart en concordance.
+- **D7. Comptes de paie (constats 7 et 8).** Proposition : (a) réglage société « comptes de paie réservés au
+  module », désactivé par défaut, comme pour les immobilisations ; (b) affectation de 422, 431, 447 figée tant qu'un
+  solde est ouvert ; (c) pour les notes de frais, conserver les comptes communs par défaut mais porter le salarié
+  sur leurs lignes, pour que le solde par salarié soit exact. Variante pour (c) : comptes distincts par défaut.
+- **D8. Axe analytique obligatoire (constat 13).** Proposition : le précontrôle du cycle signale le salarié sans
+  section lorsque l'axe est obligatoire sur un compte de charge de paie, et bloque l'approbation.
+
+## 3. Plan proposé (aucun code avant accord)
+
+1. Tests d'abord : un test d'intégration qui reproduit les constats 1, 9, 10 et 14, et un qui pose la concordance
+   attendue (constat 3). Ils décident de ce qui est corrigé.
+2. Migration V456 (plage GL V450–V459), jumelle Supabase, lectures et garde-fous du grand livre : concordance (D3),
+   étape de clôture (D4), `journal_entry_document` complété (9), contrôle de devise (14).
+3. Migration V457 pour ce qui modifie le comportement de la paie, selon les décisions : D1, D2, D5, D7, D8,
+   constats 10, 11 et 12. D6 dans une migration V458 séparée s'il est retenu.
+4. API Java : routes de préparation des variables (15), restitution des refus comptables (16), nouvelles lectures
+   et annulation de paiement ; contrat OpenAPI régénéré.
+5. Écrans : pièce et lien vers l'écriture sur le cycle, le lot et l'avance (17, 19) ; onglet « Comptabilisation »
+   des transactions RH (18) ; contrôle RH refait sur les données du serveur avec la concordance (20) ; statut
+   « contrepassé » partout (21) ; rafraîchissement du grand livre et de la trésorerie (22) ; livre de paie et
+   charges par compte et par section (23) ; liste des anomalies du précontrôle (24) ; textes (25).
+6. Parcours : le parcours 95 complété (écriture ouverte depuis le cycle, paiement, concordance, annulation refusée
+   d'un cycle payé) et l'onglet « Variables » ouvert sur site.
+7. Documentation : cet audit mis à jour, tutoriel du propriétaire.
+
+Hors plan : provisions pour congés et treizième mois, prêts, formats déclaratifs légaux, constat 26 (fusion des deux
+écrans de cycles), à décider avec le module RH.
+
+## 4. Garde-fous
+
+- Le MVP RH / Paie est accepté : le calcul de la paie, les règles par pays et les bulletins ne sont pas modifiés.
+- Coordination : la paie relève de la session RH / Paie. Une ligne est posée dans `COORDINATION-MIGRATIONS.md`
+  avant toute modification de fichiers RH.
+- Aucun déploiement en production sans accord nommé ; V451 à V455 n'y sont pas encore.
+- Le Scope Freeze du grand livre n'est pas prononcé.
+- Réutilisation : la concordance étend `gl_subledger_reconciliation`, l'étape de clôture reprend le mécanisme des
+  Ventes (V452) et des Immobilisations (V454), l'annulation de paiement reprend celle de la cession encaissée
+  (V455), les écrans reprennent `JournalEntryPreview`, le lien `?entry=` et les onglets de `AssetLedgerTabs`.
