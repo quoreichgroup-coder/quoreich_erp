@@ -13,6 +13,7 @@ vi.mock("@/hooks/use-asset-data", () => ({ useAssets: () => ({ data: [{ id: "one
 vi.mock("@/hooks/use-tenant-currency", () => ({ useTenantCurrency: () => "EUR" }));
 vi.mock("@/hooks/use-fixed-assets-data", () => ({
   useMyFixedAssetRoles: () => ({ canExport: true, canViewSensitive: mocks.canViewAmounts }),
+  useAssetDisposals: () => ({ data: [] }),
 }));
 vi.mock("@/hooks/use-asset-accounting", () => ({
   useAssetReporting: (...args: unknown[]) => {

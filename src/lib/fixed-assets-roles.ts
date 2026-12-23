@@ -1,5 +1,9 @@
 // Centralised RBAC mapping for Fixed Assets actions — mirrors treasury-roles.ts.
 
+import { tr } from "@/i18n";
+import { lazyValue } from "@/i18n/lazy-value";
+import { formatNumber } from "@/lib/locale-format";
+
 export type FixedAssetRole = "asset_clerk" | "asset_accountant" | "asset_controller" | "asset_admin";
 
 export type FixedAssetAction =
@@ -23,16 +27,16 @@ export const REQUIRED_ROLES: Record<FixedAssetAction, FixedAssetRole[]> = {
   view_sensitive:     ["asset_clerk", "asset_accountant", "asset_controller", "asset_admin"],
 };
 
-export const ACTION_LABELS: Record<FixedAssetAction, string> = {
-  create_asset:      "Créer une immobilisation",
-  edit_asset:        "Modifier une immobilisation",
-  put_in_service:    "Mise en service",
-  run_depreciation:  "Lancer les dotations",
-  dispose:           "Comptabiliser une cession",
-  manage_categories: "Gérer les catégories",
-  export:            "Exporter (CSV/PDF)",
-  view_sensitive:    "Voir les montants sensibles",
-};
+export const ACTION_LABELS = lazyValue((): Record<FixedAssetAction, string> => ({
+  create_asset:      tr("assets:roles.action_create_asset"),
+  edit_asset:        tr("assets:roles.action_edit_asset"),
+  put_in_service:    tr("assets:roles.action_put_in_service"),
+  run_depreciation:  tr("assets:roles.action_run_depreciation"),
+  dispose:           tr("assets:roles.action_dispose"),
+  manage_categories: tr("assets:roles.action_manage_categories"),
+  export:            tr("assets:roles.action_export"),
+  view_sensitive:    tr("assets:roles.action_view_sensitive"),
+}));
 
 export const ALL_FA_ACTIONS: FixedAssetAction[] = [
   "create_asset", "edit_asset", "put_in_service", "run_depreciation",
@@ -42,12 +46,12 @@ export const ALL_FA_ROLES: FixedAssetRole[] = [
   "asset_clerk", "asset_accountant", "asset_controller", "asset_admin",
 ];
 
-export const ROLE_LABELS: Record<FixedAssetRole, string> = {
-  asset_clerk:      "Saisie Immobilisations",
-  asset_accountant: "Comptable Immobilisations",
-  asset_controller: "Contrôleur Immobilisations",
-  asset_admin:      "Administrateur Immobilisations",
-};
+export const ROLE_LABELS = lazyValue((): Record<FixedAssetRole, string> => ({
+  asset_clerk:      tr("assets:roles.role_asset_clerk"),
+  asset_accountant: tr("assets:roles.role_asset_accountant"),
+  asset_controller: tr("assets:roles.role_asset_controller"),
+  asset_admin:      tr("assets:roles.role_asset_admin"),
+}));
 
 export type FixedAssetPerms = {
   canCreate: boolean;
@@ -96,9 +100,9 @@ export function missingRoleHint(action: FixedAssetAction): string {
   const rights: Record<FixedAssetAction, string> = {
     create_asset: "assets.manage", edit_asset: "assets.manage", put_in_service: "assets.manage",
     run_depreciation: "assets.depreciate", dispose: "assets.dispose", manage_categories: "assets.settings",
-    export: "assets.depreciate ou assets.dispose", view_sensitive: "assets.view_sensitive",
+    export: tr("assets:roles.either_right", { first: "assets.depreciate", second: "assets.dispose" }), view_sensitive: "assets.view_sensitive",
   };
-  return `Action verrouillée — droit requis : ${rights[action]}. Contactez l'administrateur de la société pour adapter vos accès.`;
+  return tr("assets:roles.locked", { rights: rights[action] });
 }
 
 export function actionTooltip(
@@ -112,14 +116,14 @@ export function actionTooltip(
 export function maskAmount(perms: FixedAssetPerms | undefined, value: number | string | null | undefined): string {
   if (canDo(perms, "view_sensitive")) {
     if (value == null) return "—";
-    return typeof value === "number" ? Math.round(value).toLocaleString("fr-FR") : String(value);
+    return typeof value === "number" ? formatNumber(Math.round(value)) : String(value);
   }
   return "•••••";
 }
 
-export const FIXED_ASSET_ROLE_LABELS: { value: FixedAssetRole; label: string }[] = [
-  { value: "asset_clerk",      label: "Saisie Immobilisations — créer / modifier fiches" },
-  { value: "asset_accountant", label: "Comptable Immobilisations — mise en service, dotations, cession" },
-  { value: "asset_controller", label: "Contrôleur Immobilisations — supervision, exports" },
-  { value: "asset_admin",      label: "Administrateur Immobilisations — droits complets" },
-];
+export const FIXED_ASSET_ROLE_LABELS = lazyValue((): { value: FixedAssetRole; label: string }[] => [
+  { value: "asset_clerk",      label: tr("assets:roles.option_asset_clerk") },
+  { value: "asset_accountant", label: tr("assets:roles.option_asset_accountant") },
+  { value: "asset_controller", label: tr("assets:roles.option_asset_controller") },
+  { value: "asset_admin",      label: tr("assets:roles.option_asset_admin") },
+]);

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { useEquipmentWarranties, WarrantyNotice } from "@/components/maintenance/MaintenanceWarranties";
+import { WarrantyNotice } from "@/components/maintenance/MaintenanceWarranties";
+import { useEquipmentWarranties } from "@/hooks/use-maintenance-warranties";
 import { needsReleaseReason } from "@/lib/maintenance-warranties";
 import { ChevronDown } from "lucide-react";
 import { Link } from "react-router-dom";

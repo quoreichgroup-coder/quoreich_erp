@@ -53,7 +53,7 @@ describe("Immobilisations : actions et chiffres réels", () => {
   it("ne monte aucun graphique financier dans les onglets sans droit aux montants", async () => {
     mocks.canViewAmounts = false;
     page();
-    for (const name of ["Amortissements", "Analytics"]) {
+    for (const name of ["Amortissements", "Analyses"]) {
       await userEvent.click(screen.getByRole("tab", { name }));
       expect(screen.queryAllByTestId("financial-chart")).toHaveLength(0);
       expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();

@@ -14,6 +14,7 @@ import { Section } from "@/components/maintenance/common/lines";
 import { usePaged } from "@/components/maintenance/common/lists";
 import { useUnsavedZone } from "@/components/maintenance/common/unsaved";
 import { useMaintenanceRead, useMaintenanceRun } from "@/hooks/use-maintenance";
+import { useEquipmentWarranties } from "@/hooks/use-maintenance-warranties";
 import type { MaintenanceSetup } from "@/lib/maintenance";
 import {
   WARRANTY_CHECKS, WARRANTY_COVERAGES, WARRANTY_FILTERS, WARRANTY_KINDS, checkLabel, counterText, coverageLabel, filterLabel,
@@ -23,11 +24,6 @@ import {
 import { tr } from "@/i18n";
 
 const link = "underline underline-offset-4 max-md:inline-flex max-md:min-h-11 max-md:items-center";
-
-/** Lecture des garanties d'un équipement, pour le bandeau et la demande de motif à la libération. */
-export function useEquipmentWarranties(tenantId: string, equipmentId: string | null | undefined) {
-  return useMaintenanceRead<WarrantiesData>(tenantId, "read_warranties", { equipment_id: equipmentId ?? "" }, Boolean(equipmentId));
-}
 
 /**
  * Bandeau « sous garantie » : à la déclaration d'une anomalie, à la création d'un ordre et sur l'ordre ouvert.

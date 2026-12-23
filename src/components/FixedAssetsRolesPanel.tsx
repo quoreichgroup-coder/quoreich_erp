@@ -20,17 +20,22 @@ import {
 } from "@/lib/fixed-assets-roles";
 import { exportToCSV } from "@/lib/csv-export";
 import { exportToPDF } from "@/lib/pdf-export";
+import { useTranslation } from "react-i18next";
+import { tr } from "@/i18n";
+import { formatDateTime } from "@/lib/locale-format";
 
 const PAGE_SIZE = 15;
 
 export function FixedAssetsRolesPanel() {
+  useTranslation("assets");
+  const p = (key: string, options?: Record<string, unknown>) => tr(`assets:roles_panel.${key}`, options);
   const { data: users = [] } = useTenantProfiles();
   const { data: rolesByUser } = useTenantFixedAssetRoles();
   const { data: audit = [] } = useFixedAssetRoleAudit();
   const assign = useAssignFixedAssetRole();
   const perms = useMyFixedAssetRoles();
   const canExport = canDo(perms, "export");
-  const exportTip = actionTooltip(perms, "export", "Exporter l'audit CSV");
+  const exportTip = actionTooltip(perms, "export", p("export_tip"));
 
   const [pending, setPending] = useState<{
     target_user: string; role: FixedAssetRole; action: "assign" | "revoke";
@@ -76,14 +81,14 @@ export function FixedAssetsRolesPanel() {
     if (!canExport) return;
     exportToPDF({
       filename: `fixed-asset-role-audit-${new Date().toISOString().slice(0, 10)}.pdf`,
-      title: "Audit — Rôles Immobilisations",
-      subtitle: `${filteredAudit.length} ligne(s)`,
+      title: p("audit_title"),
+      subtitle: p("audit_rows", { count: filteredAudit.length }),
       columns: [
-        { key: "date", header: "Date", format: (r: any) => new Date(r.created_at).toLocaleString("fr-FR") },
-        { key: "action", header: "Action", format: (r: any) => r.action },
-        { key: "role", header: "Rôle", format: (r: any) => r.role ?? "" },
-        { key: "user", header: "Utilisateur cible", format: (r: any) => users.find((u) => u.id === r.target_user_id)?.full_name || r.target_user_id || "" },
-        { key: "comment", header: "Commentaire", format: (r: any) => r.details?.comment ?? "" },
+        { key: "date", header: p("col_date"), format: (r: any) => formatDateTime(r.created_at, undefined, undefined, true) },
+        { key: "action", header: p("col_action"), format: (r: any) => r.action },
+        { key: "role", header: p("col_role"), format: (r: any) => r.role ?? "" },
+        { key: "user", header: p("col_target"), format: (r: any) => users.find((u) => u.id === r.target_user_id)?.full_name || r.target_user_id || "" },
+        { key: "comment", header: p("col_comment"), format: (r: any) => r.details?.comment ?? "" },
       ],
       rows: filteredAudit as any[],
     });
@@ -98,33 +103,33 @@ export function FixedAssetsRolesPanel() {
         <div className="px-4 py-3 border-b border-border flex flex-wrap items-center justify-between">
           <div className="flex items-center gap-2">
             <Landmark className="w-4 h-4 text-primary" />
-            <h3 className="text-sm font-medium text-foreground">Attribution des rôles</h3>
+            <h3 className="text-sm font-medium text-foreground">{p("assignment")}</h3>
           </div>
           <Button variant="outline" size="sm" className="h-7 text-[11px] gap-1" onClick={() => setShowAudit(true)}>
-            <History className="w-3 h-3" /> Audit ({audit.length})
+            <History className="w-3 h-3" /> {p("audit_button", { count: audit.length })}
           </Button>
         </div>
 
 
 
-      <Table aria-label="Attribution des rôles" className="w-full text-xs">
+      <Table aria-label={p("assignment")} className="w-full text-xs">
         <thead>
           <tr className="border-b border-border bg-muted/50">
-            <th className="text-left px-4 py-2 font-medium text-muted-foreground uppercase tracking-wider">Utilisateur</th>
-            <th className="text-left px-4 py-2 font-medium text-muted-foreground uppercase tracking-wider">Rôles</th>
-            <th className="text-left px-4 py-2 font-medium text-muted-foreground uppercase tracking-wider">Ajouter</th>
+            <th className="text-left px-4 py-2 font-medium text-muted-foreground uppercase tracking-wider">{p("col_user")}</th>
+            <th className="text-left px-4 py-2 font-medium text-muted-foreground uppercase tracking-wider">{p("col_roles")}</th>
+            <th className="text-left px-4 py-2 font-medium text-muted-foreground uppercase tracking-wider">{p("col_add")}</th>
           </tr>
         </thead>
         <tbody>
           {users.length === 0 && (
-            <tr><td colSpan={3} className="px-4 py-6 text-center text-muted-foreground">Aucun utilisateur dans l'organisation</td></tr>
+            <tr><td colSpan={3} className="px-4 py-6 text-center text-muted-foreground">{p("no_users")}</td></tr>
           )}
           {users.map((u) => {
             const userRoles = rolesByUser?.get(u.id) ?? [];
             const available = FIXED_ASSET_ROLE_LABELS.filter((r) => !userRoles.includes(r.value));
             return (
               <tr key={u.id} className="border-b border-border/50 hover:bg-muted/20">
-                <td className="px-4 py-2.5 font-medium text-foreground">{u.full_name || "Sans nom"}</td>
+                <td className="px-4 py-2.5 font-medium text-foreground">{u.full_name || p("unnamed")}</td>
                 <td className="px-4 py-2.5">
                   <div className="flex flex-wrap gap-1">
                     {userRoles.length === 0 && <span className="text-muted-foreground italic">—</span>}
@@ -133,7 +138,7 @@ export function FixedAssetsRolesPanel() {
                       return (
                         <Badge key={r} variant="secondary" className="text-[10px] gap-1">
                           {def?.label.split(" — ")[0] ?? r}
-                          <Button aria-label={`Révoquer ${def?.label ?? r} pour ${u.full_name || "cet utilisateur"}`} variant="ghost" type="button"
+                          <Button aria-label={p("revoke_aria", { role: def?.label ?? r, user: u.full_name || p("this_user") })} variant="ghost" type="button"
                             onClick={() => setPending({
                               target_user: u.id, role: r as FixedAssetRole, action: "revoke",
                               userName: u.full_name || "", roleLabel: def?.label ?? r,
@@ -147,7 +152,7 @@ export function FixedAssetsRolesPanel() {
                 </td>
                 <td className="px-4 py-2.5">
                   {available.length > 0 && (
-                    <select aria-label="Ajouter un rôle"
+                    <select aria-label={p("add_role")}
                       className="h-7 text-xs rounded border border-input bg-background px-2"
                       defaultValue=""
                       onChange={(e) => {
@@ -161,7 +166,7 @@ export function FixedAssetsRolesPanel() {
                         }
                       }}
                     >
-                      <option value="">+ Attribuer…</option>
+                      <option value="">{p("assign_option")}</option>
                       {available.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
                     </select>
                   )}
@@ -175,58 +180,58 @@ export function FixedAssetsRolesPanel() {
       <Dialog open={!!pending} onOpenChange={(o) => { if (!o) { setPending(null); setComment(""); } }}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{pending?.action === "assign" ? "Attribuer le rôle" : "Révoquer le rôle"}</DialogTitle>
+            <DialogTitle>{pending?.action === "assign" ? p("assign_title") : p("revoke_title")}</DialogTitle>
           </DialogHeader>
           <div className="space-y-3 text-xs">
-            <p><strong>{pending?.roleLabel}</strong> → <strong>{pending?.userName || "utilisateur"}</strong></p>
+            <p><strong>{pending?.roleLabel}</strong> → <strong>{pending?.userName || p("user_fallback")}</strong></p>
             <label>
-              <span className="text-xs">Commentaire {pending?.action === "revoke" && <span className="text-destructive">*</span>}</span>
-              <Input value={comment} onChange={(e) => setComment(e.target.value)} placeholder="Motif / contexte (audit)" className="h-8 text-xs" />
+              <span className="text-xs">{p("comment")} {pending?.action === "revoke" && <span className="text-destructive">*</span>}</span>
+              <Input value={comment} onChange={(e) => setComment(e.target.value)} placeholder={p("comment_placeholder")} className="h-8 text-xs" />
             </label>
           </div>
           <DialogFooter>
-            <Button variant="outline" size="sm" onClick={() => { setPending(null); setComment(""); }}>Annuler</Button>
-            <Button size="sm" onClick={submit} disabled={assign.isPending || (pending?.action === "revoke" && !comment.trim())}>Confirmer</Button>
+            <Button variant="outline" size="sm" onClick={() => { setPending(null); setComment(""); }}>{tr("common:actions.cancel")}</Button>
+            <Button size="sm" onClick={submit} disabled={assign.isPending || (pending?.action === "revoke" && !comment.trim())}>{p("confirm")}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
       <Dialog open={showAudit} onOpenChange={(o) => { setShowAudit(o); if (!o) setPage(0); }}>
         <DialogContent className="max-w-3xl">
-          <DialogHeader><DialogTitle>Audit — Rôles Immobilisations</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>{p("audit_title")}</DialogTitle></DialogHeader>
           <div className="flex flex-wrap items-end gap-2 pb-2 border-b border-border">
             <label className="block space-y-1">
-              <span className="text-[10px] uppercase text-muted-foreground">Utilisateur</span>
+              <span className="text-[10px] uppercase text-muted-foreground">{p("filter_user")}</span>
               <Select value={fUser} onValueChange={(v) => { setFUser(v); setPage(0); }}>
                 <SelectTrigger className="h-8 text-xs w-[180px]"><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">Tous</SelectItem>
+                  <SelectItem value="all">{p("filter_all_users")}</SelectItem>
                   {users.map((u) => <SelectItem key={u.id} value={u.id}>{u.full_name || u.id.slice(0, 8)}</SelectItem>)}
                 </SelectContent>
               </Select>
             </label>
             <label className="block space-y-1">
-              <span className="text-[10px] uppercase text-muted-foreground">Action</span>
+              <span className="text-[10px] uppercase text-muted-foreground">{p("filter_action")}</span>
               <Select value={fAction} onValueChange={(v) => { setFAction(v); setPage(0); }}>
                 <SelectTrigger className="h-8 text-xs w-[140px]"><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">Toutes</SelectItem>
-                  <SelectItem value="assign">Attribution</SelectItem>
-                  <SelectItem value="revoke">Révocation</SelectItem>
+                  <SelectItem value="all">{p("filter_all_actions")}</SelectItem>
+                  <SelectItem value="assign">{p("action_assign")}</SelectItem>
+                  <SelectItem value="revoke">{p("action_revoke")}</SelectItem>
                 </SelectContent>
               </Select>
             </label>
             <label className="block space-y-1">
-              <span className="text-[10px] uppercase text-muted-foreground">Du</span>
+              <span className="text-[10px] uppercase text-muted-foreground">{p("from")}</span>
               <Input type="date" value={fFrom} onChange={(e) => { setFFrom(e.target.value); setPage(0); }} className="h-8 text-xs w-[140px]" />
             </label>
             <label className="block space-y-1">
-              <span className="text-[10px] uppercase text-muted-foreground">Au</span>
+              <span className="text-[10px] uppercase text-muted-foreground">{p("to")}</span>
               <Input type="date" value={fTo} onChange={(e) => { setFTo(e.target.value); setPage(0); }} className="h-8 text-xs w-[140px]" />
             </label>
             {activeCount > 0 && (
               <Button variant="ghost" size="sm" className="h-8 text-xs gap-1" onClick={resetFilters}>
-                <X className="w-3 h-3" /> Effacer ({activeCount})
+                <X className="w-3 h-3" /> {p("clear", { count: activeCount })}
               </Button>
             )}
             <Button
@@ -243,15 +248,15 @@ export function FixedAssetsRolesPanel() {
                     comment: r.details?.comment ?? "",
                   })),
                   [
-                    { key: "date", header: "Date" }, { key: "action", header: "Action" },
-                    { key: "role", header: "Rôle" }, { key: "target_user", header: "Utilisateur cible" },
-                    { key: "comment", header: "Commentaire" },
+                    { key: "date", header: p("col_date") }, { key: "action", header: p("col_action") },
+                    { key: "role", header: p("col_role") }, { key: "target_user", header: p("col_target") },
+                    { key: "comment", header: p("col_comment") },
                   ],
                   `fixed-asset-role-audit-${new Date().toISOString().slice(0, 10)}`,
                 );
               }}
             >
-              {canExport ? <Download className="w-3 h-3" /> : <Lock className="w-3 h-3" />} Exporter (CSV)
+              {canExport ? <Download className="w-3 h-3" /> : <Lock className="w-3 h-3" />} {p("export_csv")}
             </Button>
             <Button
               variant="outline" size="sm" className="h-8 text-xs gap-1"
@@ -259,35 +264,35 @@ export function FixedAssetsRolesPanel() {
               aria-label={exportTip} title={exportTip}
               onClick={exportAuditPDF}
             >
-              {canExport ? <FileText className="w-3 h-3" /> : <Lock className="w-3 h-3" />} Export PDF
+              {canExport ? <FileText className="w-3 h-3" /> : <Lock className="w-3 h-3" />} {p("export_pdf")}
             </Button>
           </div>
           <div className="max-h-[55vh] overflow-auto">
-            <Table aria-label="Audit — Rôles Immobilisations" className="w-full text-xs">
+            <Table aria-label={p("audit_title")} className="w-full text-xs">
               <thead>
                 <tr className="border-b border-border bg-muted/50">
-                  <th className="text-left px-3 py-2">Date</th>
-                  <th className="text-left px-3 py-2">Action</th>
-                  <th className="text-left px-3 py-2">Rôle</th>
-                  <th className="text-left px-3 py-2">Utilisateur cible</th>
-                  <th className="text-left px-3 py-2">Commentaire</th>
+                  <th className="text-left px-3 py-2">{p("col_date")}</th>
+                  <th className="text-left px-3 py-2">{p("col_action")}</th>
+                  <th className="text-left px-3 py-2">{p("col_role")}</th>
+                  <th className="text-left px-3 py-2">{p("col_target")}</th>
+                  <th className="text-left px-3 py-2">{p("col_comment")}</th>
                 </tr>
               </thead>
               <tbody>
                 {pageRows.length === 0 && (
                   <tr><td colSpan={5} className="px-3 py-6 text-center text-muted-foreground">
                     {filteredAudit.length === 0 && audit.length > 0
-                      ? "Aucune action ne correspond aux filtres"
-                      : "Aucune action enregistrée"}
+                      ? p("no_match")
+                      : p("no_action")}
                   </td></tr>
                 )}
                 {pageRows.map((row) => {
                   const u = users.find((x) => x.id === row.target_user_id);
                   return (
                     <tr key={row.id} className="border-b border-border/50">
-                      <td className="px-3 py-1.5 text-muted-foreground tabular-nums">{new Date(row.created_at).toLocaleString("fr-FR")}</td>
+                      <td className="px-3 py-1.5 text-muted-foreground tabular-nums">{formatDateTime(row.created_at, undefined, undefined, true)}</td>
                       <td className="px-3 py-1.5">
-                        <Badge variant={row.action === "assign" ? "default" : "destructive"} className="text-[10px]">{row.action}</Badge>
+                        <Badge variant={row.action === "assign" ? "default" : "destructive"} className="text-[10px]">{row.action === "assign" ? p("action_assign") : row.action === "revoke" ? p("action_revoke") : row.action}</Badge>
                       </td>
                       <td className="px-3 py-1.5 font-mono">{row.role ?? "—"}</td>
                       <td className="px-3 py-1.5">{u?.full_name || (row.target_user_id ?? "").slice(0, 8)}</td>
@@ -301,14 +306,14 @@ export function FixedAssetsRolesPanel() {
           {filteredAudit.length > PAGE_SIZE && (
             <div className="flex flex-wrap items-center justify-between pt-2 border-t border-border text-xs">
               <span className="text-muted-foreground">
-                {safePage * PAGE_SIZE + 1}–{Math.min((safePage + 1) * PAGE_SIZE, filteredAudit.length)} sur {filteredAudit.length}
+                {p("range", { from: safePage * PAGE_SIZE + 1, to: Math.min((safePage + 1) * PAGE_SIZE, filteredAudit.length), total: filteredAudit.length })}
               </span>
               <div className="flex flex-wrap items-center gap-1">
-                <Button aria-label="Page précédente" variant="ghost" size="icon" className="h-7 w-7" disabled={safePage === 0} onClick={() => setPage(safePage - 1)}>
+                <Button aria-label={p("previous")} variant="ghost" size="icon" className="h-7 w-7" disabled={safePage === 0} onClick={() => setPage(safePage - 1)}>
                   <ChevronLeft className="w-3.5 h-3.5" />
                 </Button>
                 <span className="px-2 tabular-nums">{safePage + 1} / {totalPages}</span>
-                <Button aria-label="Page suivante" variant="ghost" size="icon" className="h-7 w-7" disabled={safePage >= totalPages - 1} onClick={() => setPage(safePage + 1)}>
+                <Button aria-label={p("next")} variant="ghost" size="icon" className="h-7 w-7" disabled={safePage >= totalPages - 1} onClick={() => setPage(safePage + 1)}>
                   <ChevronRight className="w-3.5 h-3.5" />
                 </Button>
               </div>

@@ -3,6 +3,7 @@ export { useAssets, useAssetCategories, useAssetRegister, useAssetKpis, useAsset
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useMyAccess } from "@/hooks/use-my-access";
 import { toast } from "sonner";
+import { tr } from "@/i18n";
 import { fixedAssetPermsFromPermissions, type FixedAssetRole } from "@/lib/fixed-assets-roles";
 import { useTenantRoleMembers } from "@/hooks/use-role-members";
 import { moduleRpc } from "@/api/rpc";
@@ -46,7 +47,7 @@ export function useAssignFixedAssetRole() {
       // Droits de l'utilisateur (my_access, V27) et matrice de /settings : le rôle y est recopié.
       qc.invalidateQueries({ queryKey: ["my-access"] });
       qc.invalidateQueries({ queryKey: ["authorizations"] });
-      toast.success(vars.action === "assign" ? "Rôle attribué" : "Rôle révoqué");
+      toast.success(vars.action === "assign" ? tr("assets:hooks.role_assigned") : tr("assets:hooks.role_revoked"));
     },
     onError: (e: Error) => toast.error(e.message),
   });

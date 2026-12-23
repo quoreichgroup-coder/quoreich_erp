@@ -27,7 +27,7 @@ export interface GlControlSettings {
 }
 
 /** Contrôles désactivables (anomalies, intégrité, concordances) ; libellés : checkLabel. */
-export const DISABLEABLE_CHECKS = ["LARGE_ENTRY", "DUPLICATE", "SOD", "BACKDATED", "INACTIVE_ACCOUNT", "UNBALANCED", "PIECE_SEQUENCE", "AUDIT_TRAIL", "CHART", "RECON_AR", "RECON_ADVANCES", "RECON_AP", "RECON_TRE", "RECON_STK"] as const;
+export const DISABLEABLE_CHECKS = ["LARGE_ENTRY", "DUPLICATE", "SOD", "BACKDATED", "INACTIVE_ACCOUNT", "UNBALANCED", "PIECE_SEQUENCE", "AUDIT_TRAIL", "CHART", "RECON_AR", "RECON_ADVANCES", "RECON_AP", "RECON_TRE", "RECON_STK", "RECON_FA_GROSS", "RECON_FA_DEPR"] as const;
 
 export function useGlFindings(from: string, to: string) {
   const { data: tenantId } = useTenantId();

@@ -788,7 +788,9 @@
       "RECON_ADVANCES": "Customer advance reconciliation",
       "RECON_AP": "Supplier reconciliation",
       "RECON_TRE": "Treasury reconciliation",
-      "RECON_STK": "Stock reconciliation"
+      "RECON_STK": "Stock reconciliation",
+      "RECON_FA_GROSS": "Fixed asset reconciliation (gross value)",
+      "RECON_FA_DEPR": "Accumulated depreciation reconciliation"
     }
   },
   "hide_help": "Hide help",
