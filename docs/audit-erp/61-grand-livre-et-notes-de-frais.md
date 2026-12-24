@@ -140,6 +140,14 @@ grand livre ; V470 et V471 utilisées. Rien n'est déployé au nuage.
 - API sur site : `/api/v1/expenses/cancellations`, `/ledger-reconciliation`, `/close-issues`, et les trois annulations
   dans la liste des actions autorisées (`ExpensesProjectsGrcApiIT`).
 
+### Parcours de bout en bout
+
+Parcours `99-notes-de-frais` étendu et rejoué sur site le 24 décembre 2026 (pile locale à V471, société d'essai
+neuve, avec les parcours 80 et 95 qu'il exige) : 8 réussis, aucun incident. Il comptabilise à la date proposée,
+annule la comptabilisation avec motif, corrige et reprend le circuit, rembourse, constate le refus d'annulation par
+celui qui a payé, puis lit sur l'écran Contrôle un écart de 0 sur les deux concordances et l'annulation au journal.
+Le parcours n'a pas été joué au nuage : V470 et V471 n'y sont pas déployées.
+
 ### Faits constatés pendant la réalisation
 
 - Dans le référentiel SYSCOHADA livré, 422 et 4211 servent aussi à la paie. Par défaut, la réservation des comptes
