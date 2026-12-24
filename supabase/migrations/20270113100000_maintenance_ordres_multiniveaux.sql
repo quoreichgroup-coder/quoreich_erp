@@ -27,6 +27,15 @@ LANGUAGE sql STABLE SET search_path=pg_catalog,public AS $$
   SELECT t.id FROM t
 $$;
 
+-- Une seule modification d'arborescence à la fois par société. Sans ce verrou, deux rattachements simultanés pouvaient
+-- chacun passer la garde (A sous B pendant que D passe sous A, avec B sous C et C sous D) et fermer une boucle, ou
+-- s'interbloquer en verrouillant les deux mêmes ordres dans l'ordre inverse. Le verrou est pris avant tout verrou de ligne
+-- par les actions, et repris par la garde pour toute autre écriture ; il tombe avec la transaction.
+CREATE FUNCTION qerp_module_internal.eam_order_tree_lock(_tenant uuid) RETURNS void
+LANGUAGE sql SET search_path=pg_catalog,public AS $$
+  SELECT pg_advisory_xact_lock(hashtextextended('eam_order_tree:'||_tenant::text,0))
+$$;
+
 -- Nombre de niveaux portés par un ordre : 1 sans sous-ordre.
 CREATE FUNCTION qerp_module_internal.eam_order_height(_tenant uuid,_id uuid) RETURNS integer
 LANGUAGE sql STABLE SET search_path=pg_catalog,public AS $$
@@ -56,6 +65,8 @@ LANGUAGE plpgsql SET search_path=pg_catalog,public AS $$
 DECLARE _p public.eam_work_orders%ROWTYPE; _max integer; _cur uuid; _n integer:=0; _height integer;
 BEGIN
   IF NEW.parent_id IS NULL OR (TG_OP='UPDATE' AND NEW.parent_id IS NOT DISTINCT FROM OLD.parent_id) THEN RETURN NEW; END IF;
+  -- Les lectures qui suivent voient ainsi tout rattachement déjà validé par une autre session.
+  PERFORM qerp_module_internal.eam_order_tree_lock(NEW.tenant_id);
   SELECT * INTO _p FROM public.eam_work_orders w WHERE w.tenant_id=NEW.tenant_id AND w.id=NEW.parent_id;
   IF NOT FOUND THEN RAISE EXCEPTION 'Ordre supérieur introuvable dans la société active' USING ERRCODE='42501'; END IF;
   _max:=(qerp_module_internal.eam_settings_of(NEW.tenant_id)->>'order_max_depth')::integer;
@@ -132,6 +143,7 @@ BEGIN
   PERFORM qerp_module_internal.eam_require('maintenance.plan');
   PERFORM qerp_module_internal.eam_only(_data,ARRAY['parent_id','equipment_id','title','description','priority','planned_start',
     'planned_end','order_type']);
+  PERFORM qerp_module_internal.eam_order_tree_lock(_tenant);
   SELECT * INTO _p FROM public.eam_work_orders w
    WHERE w.tenant_id=_tenant AND w.id=qerp_module_internal.eam_uuid(_data,'parent_id',true) FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'Ordre supérieur introuvable dans la société active' USING ERRCODE='42501'; END IF;
@@ -180,6 +192,7 @@ BEGIN
   PERFORM qerp_module_internal.eam_require('maintenance.plan');
   PERFORM qerp_module_internal.eam_only(_data,ARRAY['id','expected_version','parent_id','reason']);
   _pid:=qerp_module_internal.eam_uuid(_data,'parent_id');
+  PERFORM qerp_module_internal.eam_order_tree_lock(_tenant);
   IF _pid IS NOT NULL THEN
     SELECT * INTO _p FROM public.eam_work_orders w WHERE w.tenant_id=_tenant AND w.id=_pid FOR UPDATE;
     IF NOT FOUND THEN RAISE EXCEPTION 'Ordre supérieur introuvable dans la société active' USING ERRCODE='42501'; END IF;

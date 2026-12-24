@@ -226,6 +226,69 @@ class MaintenanceOrdresMultiniveauxIT {
 
   private static int amount(JsonNode row, String field) { return new java.math.BigDecimal(row.path(field).asString()).intValue(); }
 
+  @Test
+  @DisplayName("E4 : écritures simultanées, ni boucle ni ordre supérieur clôturé avec un sous-ordre ouvert, sans interblocage")
+  void concurrence() throws Exception {
+    for (int round = 0; round < 4; round++) {
+      // Deux ordres rattachés l'un sous l'autre au même instant : un seul rattachement passe.
+      JsonNode a = direct("Croisé A" + round), b = direct("Croisé B" + round);
+      assertThat(together(attach(a, b), attach(b, a))).as("rattachements croisés").containsExactlyInAnyOrder("ok", "QG050");
+      assertThat(observe("SELECT count(*) FROM eam_work_orders WHERE id IN ('" + a.path("id").asString() + "','"
+          + b.path("id").asString() + "') AND parent_id IS NOT NULL")).isEqualTo("1");
+    }
+
+    // Anneau de quatre ordres : B sous C et D sous A existent ; « A sous B » et « C sous D », chacun valable seul, fermeraient
+    // la boucle ensemble. Les deux écritures ne touchent aucun ordre commun : seul le verrou de l'arborescence les départage.
+    rpc(planner, "save_settings", request().put("order_max_depth", 5).put("expected_version", settingsVersion()));
+    for (int round = 0; round < 4; round++) {
+      JsonNode a = direct("Anneau A" + round), b = direct("Anneau B" + round), c = direct("Anneau C" + round), d = direct("Anneau D" + round);
+      rpc(planner, "set_order_parent", versioned(b).put("parent_id", c.path("id").asString()).put("reason", "Préparation"));
+      rpc(planner, "set_order_parent", versioned(d).put("parent_id", a.path("id").asString()).put("reason", "Préparation"));
+      assertThat(together(attach(a, b), attach(c, d))).as("anneau").containsExactlyInAnyOrder("ok", "QG050");
+      assertThat(observe("WITH RECURSIVE up(id,parent_id,n) AS (SELECT id,parent_id,0 FROM eam_work_orders WHERE id='"
+          + a.path("id").asString() + "' UNION ALL SELECT w.id,w.parent_id,up.n+1 FROM eam_work_orders w JOIN up ON w.id=up.parent_id"
+          + " WHERE up.n<8) SELECT (max(n)<8)::text FROM up")).as("chaîne finie, sans boucle").isEqualTo("true");
+    }
+
+    // Clôture technique de l'ordre supérieur pendant la création d'un sous-ordre : l'une des deux est refusée.
+    for (int round = 0; round < 4; round++) {
+      JsonNode finished = done(released(direct("Clôture " + round)));
+      String id = finished.path("id").asString();
+      assertThat(together(() -> rpc(planner, "close_technical", closing(finished)), () -> sub(finished, "Tardif")))
+          .as("clôture et sous-ordre").containsExactlyInAnyOrder("ok", "QG050");
+      assertThat(observe("SELECT count(*) FROM eam_work_orders p WHERE p.id='" + id + "' AND p.status='technically_closed'"
+          + " AND EXISTS (SELECT 1 FROM eam_work_orders c WHERE c.parent_id=p.id AND c.status IN ('draft','released','in_progress'))"))
+          .isEqualTo("0");
+    }
+  }
+
+  private interface Write { void run() throws Exception; }
+
+  private Write attach(JsonNode order, JsonNode parent) {
+    return () -> rpc(planner, "set_order_parent", versioned(order).put("parent_id", parent.path("id").asString()).put("reason", "Simultané"));
+  }
+
+  /** Lance les deux écritures au même signal ; rend « ok » ou le code de refus de chacune. Un interblocage (40P01) ferait échouer. */
+  private static java.util.List<String> together(Write first, Write second) throws Exception {
+    java.util.concurrent.CountDownLatch start = new java.util.concurrent.CountDownLatch(1);
+    java.util.function.Function<Write, java.util.concurrent.CompletableFuture<String>> launch = write ->
+        java.util.concurrent.CompletableFuture.supplyAsync(() -> {
+          try {
+            start.await();
+            write.run();
+            return "ok";
+          } catch (SQLException refused) {
+            return refused.getSQLState();
+          } catch (Exception other) {
+            return other.toString();
+          }
+        });
+    var one = launch.apply(first);
+    var two = launch.apply(second);
+    start.countDown();
+    return java.util.List.of(one.get(60, java.util.concurrent.TimeUnit.SECONDS), two.get(60, java.util.concurrent.TimeUnit.SECONDS));
+  }
+
   private JsonNode direct(String title) throws Exception {
     return rpc(planner, "create_direct_order", request().put("equipment_id", equipment).put("title", title)).path("order");
   }
