@@ -118,7 +118,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Paramètres des projets (axe analytique) */
+        /** Paramètres des projets (axe analytique, dates, statuts ouverts, contrôle de clôture) */
         get: operations["getProjectSettings"];
         /** Enregistrer les paramètres des projets (droit projects.settings) */
         put: operations["saveProjectSettings"];

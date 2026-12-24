@@ -687,7 +687,7 @@
     "/api/v1/projects/settings" : {
       "get" : {
         "tags" : [ "Projets" ],
-        "summary" : "Paramètres des projets (axe analytique)",
+        "summary" : "Paramètres des projets (axe analytique, dates, statuts ouverts, contrôle de clôture)",
         "operationId" : "getProjectSettings",
         "responses" : {
           "200" : {

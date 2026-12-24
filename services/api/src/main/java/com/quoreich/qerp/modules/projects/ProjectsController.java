@@ -28,7 +28,8 @@ import tools.jackson.databind.JsonNode;
 @Tag(name = "Projets", description = "Projets, budget par compte, réalisé, engagé et grand livre du projet")
 public class ProjectsController {
 
-  static final Set<String> ACTIONS = Set.of("project_set_status", "project_financials", "project_ledger", "assign_project_role");
+  static final Set<String> ACTIONS = Set.of("project_set_status", "project_financials", "project_ledger", "assign_project_role",
+      "project_open_documents", "project_section_budgets");
   static final Set<String> PROJECT = Set.of("project_code", "name", "status", "description", "customer_id", "project_manager", "department", "start_date",
       "end_date", "completion_pct");
   static final Set<String> BUDGET = Set.of("project_id", "gl_account_id", "amount", "description");
@@ -99,9 +100,9 @@ public class ProjectsController {
   }
 
   @GetMapping("/settings")
-  @Operation(operationId = "getProjectSettings", summary = "Paramètres des projets (axe analytique)")
+  @Operation(operationId = "getProjectSettings", summary = "Paramètres des projets (axe analytique, dates, statuts ouverts, contrôle de clôture)")
   public JsonNode settings() {
-    return sql.one("SELECT project_axis_id, include_requisitions_in_commitments FROM public.project_settings WHERE tenant_id = public.get_user_tenant_id(auth.uid())");
+    return sql.one("SELECT project_axis_id, include_requisitions_in_commitments, enforce_planned_dates, open_statuses, close_control FROM public.project_settings WHERE tenant_id = public.get_user_tenant_id(auth.uid())");
   }
 
   @PutMapping("/settings")
@@ -109,7 +110,7 @@ public class ProjectsController {
   public JsonNode saveSettings(@RequestBody Map<String, Object> body) {
     Map<String, Object> b = new LinkedHashMap<>(body);
     b.put("updated_at", java.time.OffsetDateTime.now().toString());
-    return sql.upsertWith("project_settings", b, Set.of("project_axis_id", "include_requisitions_in_commitments", "updated_at"), List.of("tenant_id"),
+    return sql.upsertWith("project_settings", b, Set.of("project_axis_id", "include_requisitions_in_commitments", "enforce_planned_dates", "open_statuses", "close_control", "updated_at"), List.of("tenant_id"),
         Map.of("updated_by", "auth.uid()"));
   }
 
