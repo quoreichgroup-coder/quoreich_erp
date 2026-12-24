@@ -234,7 +234,7 @@ Limites connues de cette tranche :
 
 Vérifications du 24/12/2026, sur la branche `feature/gl/paie` (V456 à V458) :
 
-- Intégration : 26 classes vertes, dont `GrandLivrePaieIT` (6), `HrApiIT` (22), `PaieMvpIntegrityIT` (17),
+- Intégration : 25 classes vertes, dont `GrandLivrePaieIT` (6), `HrApiIT` (22), `PaieMvpIntegrityIT` (17),
   `NotesDeFraisIT` (3), `SchemaMigrationIT` (7), `IsolationSocietesIT` (4), `CompanySetupIT` (18), `GlTransferIT` (19),
   les trois classes de lettrage, la clôture mensuelle et la migration de plan comptable.
 - Web : typage et lint sans erreur, tests des composants, pages et hooks verts, contrat de l'API à jour, premier
