@@ -75,16 +75,25 @@ UPDATE public.analytic_values v SET valid_from = NULL, valid_to = NULL
  WHERE p.analytic_value_id = v.id AND (v.valid_from IS NOT NULL OR v.valid_to IS NOT NULL);
 
 -- ─── D6 : axe des projets figé dès qu'un projet existe ───
-CREATE FUNCTION public.guard_project_settings() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+-- Pas SECURITY DEFINER : la suppression de la ligne n'est refusée qu'aux utilisateurs (la suppression d'une
+-- société par son propriétaire emporte ses réglages). Recréer la ligne avec un autre axe est refusé à tous.
+CREATE FUNCTION public.guard_project_settings() RETURNS trigger LANGUAGE plpgsql SET search_path = public AS $$
 BEGIN
-  IF NEW.project_axis_id IS DISTINCT FROM OLD.project_axis_id
-     AND EXISTS (SELECT 1 FROM public.projects p WHERE p.tenant_id = NEW.tenant_id) THEN
+  IF TG_OP = 'DELETE' THEN
+    IF current_user IN ('authenticated', 'anon', 'qerp_api')
+       AND EXISTS (SELECT 1 FROM public.projects p WHERE p.tenant_id = OLD.tenant_id) THEN
+      RAISE EXCEPTION 'Les réglages des projets ne se suppriment pas tant qu''un projet existe' USING ERRCODE = 'QG028';
+    END IF;
+    RETURN OLD;
+  END IF;
+  IF (TG_OP = 'INSERT' OR NEW.project_axis_id IS DISTINCT FROM OLD.project_axis_id)
+     AND EXISTS (SELECT 1 FROM public.projects p JOIN public.analytic_values v ON v.id = p.analytic_value_id
+                  WHERE p.tenant_id = NEW.tenant_id AND v.axis_id <> NEW.project_axis_id) THEN
     RAISE EXCEPTION 'L''axe analytique des projets ne change plus dès qu''un projet existe' USING ERRCODE = 'QG028';
   END IF;
   RETURN NEW;
 END $$;
-REVOKE ALL ON FUNCTION public.guard_project_settings() FROM PUBLIC, anon, authenticated;
-CREATE TRIGGER trg_guard_project_settings BEFORE UPDATE ON public.project_settings
+CREATE TRIGGER trg_guard_project_settings BEFORE INSERT OR UPDATE OR DELETE ON public.project_settings
   FOR EACH ROW EXECUTE FUNCTION public.guard_project_settings();
 
 -- ─── D2 : seule la fiche du projet modifie sa section ───
@@ -172,6 +181,9 @@ CREATE FUNCTION public.guard_project_section_use() RETURNS trigger LANGUAGE plpg
 DECLARE _why text;
 BEGIN
   IF current_user NOT IN ('authenticated', 'anon', 'qerp_api') THEN RETURN NEW; END IF;
+  -- Section recopiée par un autre déclencheur (commande vers facture, ligne vers ligne) : la pièce d'origine a
+  -- déjà été acceptée, sa suite passe.
+  IF pg_trigger_depth() > 1 THEN RETURN NEW; END IF;
   _why := public.project_section_refusal(NEW.value_id);
   IF _why IS NOT NULL THEN RAISE EXCEPTION '%', _why USING ERRCODE = 'QG028'; END IF;
   RETURN NEW;

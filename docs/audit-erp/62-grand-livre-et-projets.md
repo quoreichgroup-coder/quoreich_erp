@@ -131,7 +131,8 @@ Décisions D1 à D9 acceptées par le propriétaire le 24/12/2026. Branche `feat
   avec un reste non facturé), factures fournisseurs non approuvées, factures clients en brouillon, notes de frais
   non comptabilisées, écritures en brouillon ou en attente. Réglage `close_control` : `off`, `warn` (défaut),
   `block` (clôture et annulation refusées tant qu'il reste une pièce).
-- **Axe (D6).** `trg_guard_project_settings` refuse de changer l'axe dès qu'un projet existe.
+- **Axe (D6).** `trg_guard_project_settings` refuse de changer l'axe dès qu'un projet existe, y compris en
+  supprimant puis recréant la ligne de réglages.
 - **Budgets (D8).** `project_section_budgets(projet)` lit les budgets approuvés du module Budget portant la
   section. Aucun nouveau contrôle.
 - Sans le module Projets, les trois fonctions de garde ne refusent rien : une société qui ne l'a pas activé garde
@@ -150,8 +151,8 @@ Changements visibles en français : « Écriture manuelle » devient « Saisie m
 
 ### Tests
 
-- `GrandLivreProjetsIT` : 5 tests (engagé et porté à l'actif, section protégée et axe figé, dates, statuts,
-  clôture). `ProjetsIT`, `SchemaMigrationIT`, `CompanySetupIT`, `IsolationSocietesIT`, `OpenApiContractIT`,
+- `GrandLivreProjetsIT` : 6 tests (engagé et porté à l'actif, section protégée et axe figé, dates, statuts,
+  clôture, cas limites : réception comptabilisée, réglages non supprimables, section fermée après clôture). `ProjetsIT`, `SchemaMigrationIT`, `CompanySetupIT`, `IsolationSocietesIT`, `OpenApiContractIT`,
   `ExpensesProjectsGrcApiIT`, `NotesDeFraisIT` verts.
 - Web : 326 fichiers, 1 843 tests ; lint 0 erreur ; typage ; catalogues cohérents.
 - Parcours sur site sur une société neuve à V473 : 80, 95, 99 (8 réussis), puis 100 étendu, joué deux fois
@@ -160,13 +161,25 @@ Changements visibles en français : « Écriture manuelle » devient « Saisie m
 
 ### Limites connues
 
-- La facture approuvée du test d'intégration est créée par le propriétaire de la base : elle réduit bien
-  l'engagé, mais ne reprend pas la section de la commande. Le passage au réalisé d'une facture réelle est donc
-  prouvé par les tests existants des Achats, pas par celui-ci.
+- Le test d'intégration crée sa facture approuvée par le propriétaire de la base : l'engagé baisse bien de
+  30 000, mais aucune écriture n'est passée. Le passage au réalisé d'une facture réelle n'est donc pas prouvé
+  par ce test ; il l'est par les tests des Achats.
+- **Reliquat jamais libéré (décision à prendre).** Une commande reçue et facturée pour moins que son total garde
+  son reliquat engagé sans limite de temps, comme dans le module Budget. Au niveau « Bloquer », ce reliquat
+  empêche la clôture du projet, alors qu'une commande reçue ne s'annule pas. Il manque un geste « solder la
+  commande » côté Achats (lot 2). En attendant, le niveau « Avertir » reste le défaut.
+- **Niveau « Avertir ».** Clôturer désactive la section. Une pièce encore en cours ne pourra donc plus être
+  comptabilisée sur le projet (refus « n'est pas utilisable », vérifié par le test). Le dialogue liste ces
+  pièces : il faut les solder avant, ou rouvrir le projet.
+- **Réception comptabilisée.** Quand la société comptabilise à la réception, la valeur reçue non facturée quitte
+  l'engagé (elle est déjà au réalisé). Vérifié par le test avec une ligne du registre des réceptions, pas par une
+  réception réelle.
+- D9 est partiel : la colonne `department` reste dans l'API (la fiche projet la saisit) ; `client`, `budget` et
+  `total_costs`, écrites par aucun écran, restent en base.
+- `project_committed` relit les commandes du projet à chaque chargement de la liste. Le temps n'est pas mesuré
+  sur une société à gros volume.
 - L'engagé d'un projet passe par le compte d'achats du fournisseur, comme dans le module Budget : une société
   sans rôle « Achats » paramétré lit un engagé de 0.
-- La colonne `department` reste dans l'API : la fiche projet la saisit. Les colonnes `client`, `budget` et
-  `total_costs` ne sont écrites par aucun écran ; elles restent en base.
 - Non vérifié : le chemin nuage (V472 et V473 n'y sont pas déployées), le rendu des écrans en anglais, la
   largeur de la page Transactions à 320 px, la suite Java complète (laissée à la CI).
 - Tant que V473 n'est pas au nuage, la page Transactions des projets y appellerait une fonction absente. Le
@@ -184,7 +197,8 @@ Changements visibles en français : « Écriture manuelle » devient « Saisie m
    livre. Les deux dates filtrent la période.
 5. **Suspendre.** « Suspendre » avec un motif : plus aucune nouvelle pièce ne s'impute au projet, sauf réglage.
    Les pièces déjà approuvées se comptabilisent.
-6. **Clôturer.** « Clôturer » ouvre la liste des pièces en cours. Saisir le motif, confirmer. Au niveau
-   « Bloquer », solder ou annuler d'abord les pièces listées.
+6. **Clôturer.** « Clôturer » ouvre la liste des pièces en cours. Les solder ou les annuler d'abord : après la
+   clôture, elles ne se comptabilisent plus sur le projet. Saisir le motif, confirmer. Au niveau « Bloquer », la
+   confirmation reste grisée tant que la liste n'est pas vide.
 7. **Modifier une section.** Paramètres → Analytique refuse de toucher la section d'un projet : la modifier
    depuis Projets → Données de base.

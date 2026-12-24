@@ -13,7 +13,13 @@
 -- ─── Engagé d'un projet : la règle du module Budget, sur toute la durée et tous les comptes ───
 CREATE FUNCTION qerp_module_internal.project_committed(_tenant uuid, _value uuid, _with_requisitions boolean)
 RETURNS numeric LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
-  SELECT public.budget_committed(_tenant, '', '-infinity'::date, 'infinity'::date, NULL, _value)
+  -- Réception comptabilisée (procurement_settings.grni_on_receipt) : la valeur reçue non facturée est déjà au
+  -- réalisé par l'écriture de réception ; elle quitte donc l'engagé, pour que la commande ne compte pas deux fois.
+  SELECT greatest(public.budget_committed(_tenant, '', '-infinity'::date, 'infinity'::date, NULL, _value)
+         - COALESCE((SELECT sum(greatest(public.grni_open(pl.id), 0))
+                       FROM public.purchase_orders po JOIN public.po_lines pl ON pl.po_id = po.id
+                      WHERE po.tenant_id = _tenant AND po.status IN ('approved', 'ordered', 'partially_received', 'received')
+                        AND public.line_effective_analytics('PO', pl.id) && public.analytic_value_scope(_value)), 0), 0)
        + CASE WHEN _with_requisitions THEN COALESCE((
            SELECT sum(greatest(public.document_amount_in_scope('PR', r.id, _value)
                     - public.requisition_sourced_amount(r.id, _value, ARRAY['approved', 'ordered', 'partially_received', 'received']), 0))

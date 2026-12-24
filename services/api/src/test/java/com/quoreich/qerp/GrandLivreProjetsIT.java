@@ -153,6 +153,30 @@ class GrandLivreProjetsIT {
   }
 
   @Test
+  @DisplayName("réception comptabilisée : la valeur reçue quitte l'engagé ; réglages ni supprimés ni recréés sur un autre axe ; projet clôturé : section fermée")
+  void casLimites() throws SQLException {
+    String p = projet("P472Z", "active", null);
+    String v = section(p);
+    String po = commande(v);
+    String ligne = UUID.randomUUID().toString();
+    owner("INSERT INTO po_lines (id, po_id, description, quantity, unit_cost) VALUES ('" + ligne + "', '" + po + "', 'Travaux', 1, 80000)");
+    assertThat(chiffres(p)).isEqualTo("0 80000 0");
+    // Réception de 20 000 comptabilisée (grni_on_receipt) : son écriture porte déjà la section au réalisé.
+    owner("INSERT INTO grni_ledger (tenant_id, po_line_id, source, source_id, amount) VALUES ('" + A + "', '" + ligne + "', 'receipt', gen_random_uuid(), 20000)");
+    assertThat(chiffres(p)).as("la valeur reçue non facturée ne compte pas deux fois").isEqualTo("0 60000 0");
+
+    try { asUser(CHEF, "DELETE FROM project_settings RETURNING tenant_id::text"); } catch (Exception attendu) { /* refus QG028 */ }
+    assertThat(texte("SELECT count(*)::text FROM project_settings WHERE tenant_id = '" + A + "'")).as("un utilisateur ne supprime pas les réglages").isEqualTo("1");
+    assertThatThrownBy(() -> owner("DELETE FROM project_settings WHERE tenant_id = '" + A + "';"
+        + "INSERT INTO project_settings (tenant_id, project_axis_id) VALUES ('" + A + "', '" + AUTRE_AXE + "')"))
+        .hasStackTraceContaining("ne change plus");
+    owner("INSERT INTO project_settings (tenant_id, project_axis_id) VALUES ('" + A + "', '" + AXE + "') ON CONFLICT DO NOTHING");
+
+    asUser(CHEF, "SELECT project_set_status('" + p + "', 'closed', 'Fin')::text");
+    assertThatThrownBy(() -> ecriture(v, "601", "521", 1000)).as("après clôture, plus aucune écriture sur la section").hasStackTraceContaining("n'est pas utilisable");
+  }
+
+  @Test
   @DisplayName("dates prévues indicatives par défaut, bloquantes sur réglage")
   void datesPrevues() throws SQLException {
     String p = projet("P472C", "active", "CURRENT_DATE - 10");
