@@ -263,6 +263,13 @@ migration s'arrête. Aucune signature, aucun droit, aucune table ne change : un 
 de pièce sans droit de lecture sur le grand livre. Tant que V459 n'est pas déployée, l'écran affiche « À vérifier »
 et n'affirme ni présence ni absence. La plage GL V450–V459 est épuisée.
 
+Vérifications du 24 décembre (V459) : GrandLivrePaieIT, HrApiIT, PayrollSalaryAdvanceIT, SchemaMigrationIT,
+IsolationSocietesIT, CompanySetupIT, PayrollConfidentialityIT, PaieMvpIntegrityIT, OpenApiContractIT verts
+(96 tests) ; typage, lint, catalogues et jumeaux verts ; tests web RH et paie verts (59 fichiers, 290 tests).
+Parcours sur site, société neuve : 80, 95 (complété : pièce du règlement dans le lot, livre de paie, contrôle RH
+sur la pièce `PA-…`), 108, 109, 110, 111 RH, 129, 130 RH verts ; 131 s'ignore de lui-même. Le parcours
+130 Maintenance, lancé par mégarde, attend une société sans salarié : sans rapport avec la paie.
+
 Limites connues :
 
 - Charges par section analytique : non livré (le livre de paie donne le détail par compte, pas par section).
