@@ -90,6 +90,23 @@ class ExpensesProjectsGrcApiIT {
     mvc.perform(multipart("/api/v1/expenses/reports/" + note + "/lines/" + ligne + "/receipt").file(exe).with(as(ADMIN))).andExpect(status().is(422));
     mvc.perform(get("/api/v1/expenses/reports").with(as(ADMIN))).andExpect(status().isOk())
         .andExpect(jsonPath("$[?(@.id == '" + note + "')].lines[0].receipt_path").value(path));
+
+    // V470, V471 — liaison avec le grand livre : réglages, concordance, contrôle avant la clôture, journal des annulations.
+    mvc.perform(MockMvcRequestBuilders.put("/api/v1/expenses/settings").with(as(ADMIN)).contentType(MediaType.APPLICATION_JSON)
+        .content("{\"close_control\":\"block\",\"stale_advance_days\":30,\"cancel_second_person\":false}")).andExpect(status().isOk());
+    mvc.perform(get("/api/v1/expenses/settings").with(as(ADMIN))).andExpect(status().isOk())
+        .andExpect(jsonPath("$.close_control").value("block")).andExpect(jsonPath("$.stale_advance_days").value(30))
+        .andExpect(jsonPath("$.cancel_second_person").value(false)).andExpect(jsonPath("$.auto_lettering").value(true));
+    mvc.perform(get("/api/v1/expenses/ledger-reconciliation").with(as(ADMIN))).andExpect(status().isOk())
+        .andExpect(jsonPath("$.length()").value(2)).andExpect(jsonPath("$[0].area").value("EXP_PAYABLE")).andExpect(jsonPath("$[0].status").value("pass"));
+    mvc.perform(get("/api/v1/expenses/ledger-reconciliation").with(as(PostgresFixture.BETA_USER))).andExpect(status().isOk());
+    mvc.perform(get("/api/v1/expenses/close-issues").param("period", java.time.YearMonth.now().toString()).with(as(ADMIN))).andExpect(status().isOk())
+        .andExpect(jsonPath("$.length()").value(3)).andExpect(jsonPath("$[0].control").value("block"));
+    mvc.perform(get("/api/v1/expenses/close-issues").param("period", "2026").with(as(ADMIN))).andExpect(status().is(422));
+    mvc.perform(get("/api/v1/expenses/cancellations").with(as(ADMIN))).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+    envoyer("/api/v1/expenses/actions/expense_report_default_posting_date", "{\"_id\":\"" + note + "\"}", 200);
+    mvc.perform(MockMvcRequestBuilders.post("/api/v1/expenses/actions/expense_payment_cancel").with(as(ADMIN)).contentType(MediaType.APPLICATION_JSON)
+        .content("{\"_id\":\"" + note + "\",\"_reason\":\"Essai\"}")).andExpect(status().is(422)).andExpect(jsonPath("$.code").value("QG027"));
   }
 
   @Test

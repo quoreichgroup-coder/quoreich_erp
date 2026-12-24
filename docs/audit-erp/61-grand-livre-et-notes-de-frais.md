@@ -98,3 +98,78 @@ nouvelle plage doit être attribuée dans `COORDINATION-MIGRATIONS.md` avant d'�
 - Les comptes partagés avec la paie gardent le comportement décidé à l'audit 60 (D7).
 - Aucune écriture existante n'est modifiée : toute correction passe par une contre-passation.
 - Le périmètre gelé n'est pas prononcé.
+
+## 5. Réalisation (24 décembre 2026)
+
+Décisions D1 à D8 acceptées par le propriétaire le 24 décembre 2026. Plage de migrations V470 à V479 réservée au
+grand livre ; V470 et V471 utilisées. Rien n'est déployé au nuage.
+
+### V470 : annulations, lettrage, comptes (D1, D4, D6)
+
+| Décision | Ce qui existe maintenant | Preuve |
+|---|---|---|
+| D1 | `expense_payment_cancel(note, motif, date)` : contre-passe le remboursement et son mouvement de trésorerie, rend les avances imputées, la note redevient « comptabilisée ». | `NotesDeFraisIT.annulationsEtLettrage`, `avancesAnnuleesEtComptes` |
+| D1 | `expense_report_reopen(note, motif, date)` : note comptabilisée → écriture contre-passée, note « rejetée » avec le motif, modifiable et soumise de nouveau avec son numéro ; note approuvée → « rejetée » sans écriture. | `annulationsEtLettrage` |
+| D1 | `expense_advance_cancel(avance, motif, date)` : avance ni imputée ni restituée seulement ; une avance annulée ne s'impute plus et ne se restitue plus. | `avancesAnnuleesEtComptes` |
+| D1 | Droit propre `expenses.cancel` (administrateur, comptable ; catalogue 205 codes), motif obligatoire, période ouverte, date d'annulation jamais avant la pièce. | mêmes tests, `AuthorizationsApiIT` |
+| D1 | Mouvement rapproché d'un relevé : annulation refusée (QG023). | `annulationsEtLettrage` |
+| D1 | Autre personne que celle qui a payé : réglage `cancel_second_person`, actif par défaut. | `annulationsEtLettrage`, `avancesAnnuleesEtComptes` |
+| D1 | Journal `expense_cancellations` en lecture seule (auteur de la note, ou droits `view_all`, `pay`, `cancel`). Les écritures d'annulation entrent au registre des pièces protégées (QG040). | `annulationsEtLettrage` |
+| D4 | La dette d'une note soldée est lettrée avec son remboursement et ses imputations d'avance (`gl_letterings`, source `expense_auto`) ; délettrée à l'annulation ; une comptabilisation annulée est lettrée avec sa contre-passation. Réglage `auto_lettering`. | `annulationsEtLettrage`, `avancesAnnuleesEtComptes` |
+| D6 | Le compte du rôle « notes de frais à rembourser » ou « avances de frais » ne se remplace pas tant qu'il porte un solde de notes de frais (QG026, suit `lock_control_accounts`). | `avancesAnnuleesEtComptes` |
+| D6 | Réglage `reserve_gl_accounts` : écriture manuelle refusée (QG019) sur un compte propre aux notes de frais. Un compte partagé avec la paie suit le réglage de la paie. | `avancesAnnuleesEtComptes` |
+
+### V471 : concordance, dates, clôture (D2, D3, D5)
+
+| Décision | Ce qui existe maintenant | Preuve |
+|---|---|---|
+| D2 | `expense_ledger_reconciliation(date)` ajoute deux lignes à la concordance du grand livre : `EXP_PAYABLE` (notes comptabilisées non remboursées) et `EXP_ADVANCES` (avances non apurées). Désactivables (`RECON_EXP_PAYABLE`, `RECON_EXP_ADVANCES`). Sur un compte partagé avec la paie, seules les lignes des notes de frais sont lues. | écart 0 après chaque opération et chaque annulation dans les quatre tests |
+| D3 | Comptabilisation refusée avant la dernière dépense (tolérance en jours, vide = contrôle désactivé) ; remboursement refusé avant la comptabilisation ; `expense_report_default_posting_date` propose la dernière dépense, ou le premier jour ouvert qui suit. | `datesEtCloture` |
+| D5 | `expense_close_issues(période)` et étape 10 de la liste de clôture : notes approuvées non comptabilisées (comptent selon le niveau), notes non remboursées et avances anciennes (signalées). Niveau `off`, `info`, `warning`, `block` ; en blocage la clôture du grand livre est refusée. | `datesEtCloture` (clôture réellement tentée) |
+
+### Écrans (D7)
+
+- Transactions : « Annuler le remboursement », « Annuler la comptabilisation », « Renvoyer à l'auteur », « Annuler
+  l'avance », chacun selon le droit `expenses.cancel`, avec motif et date. La date de comptabilisation est proposée
+  par la base. Une avance annulée affiche sa date et son motif.
+- Contrôle : concordance avec le grand livre à une date, contrôle avant la clôture d'une période, journal des
+  annulations exportable.
+- Paramètres : onglet « Grand livre » (cinq réglages et le niveau du contrôle).
+- Grand livre → Paramètres → Contrôles : les deux concordances figurent dans la liste des contrôles désactivables.
+- Les six pages lisent leurs textes dans le catalogue `expenses` (français et anglais).
+- API sur site : `/api/v1/expenses/cancellations`, `/ledger-reconciliation`, `/close-issues`, et les trois annulations
+  dans la liste des actions autorisées (`ExpensesProjectsGrcApiIT`).
+
+### Faits constatés pendant la réalisation
+
+- Dans le référentiel SYSCOHADA livré, 422 et 4211 servent aussi à la paie. Par défaut, la réservation des comptes
+  suit donc le réglage de la paie (audit 60, D7). Le réglage des notes de frais n'agit que sur un compte propre.
+- La société d'essai des tests n'avait aucune caisse : un remboursement en espèces n'y laissait aucun mouvement de
+  trésorerie. Le test crée maintenant une caisse et vérifie le mouvement inverse.
+
+### Limites connues
+
+- Passage au grand livre « à la demande » : une pièce encore en attente s'annule sans contre-passation (elle est
+  simplement annulée), testé par `annulationsEnAttenteDePassage`. Le lettrage automatique ne se fait pas pour une
+  note dont les écritures étaient en attente au moment du remboursement : le comptable lettre à la main.
+- D8 reste hors périmètre : remboursement partiel ou par lot, virement différé.
+
+## 6. Tutoriel du propriétaire
+
+À jouer dans une société d'essai, avec deux personnes : A (administrateur) et B (approbateur des notes de frais).
+
+1. **Régler la liaison.** Notes de frais → Paramètres → Grand livre. Laissez « Annulation par une autre personne »
+   coché, choisissez le niveau du contrôle à la clôture, et une tolérance de date de 0 jour.
+2. **Faire une note.** A saisit une note, la soumet. B l'approuve.
+3. **Comptabiliser.** A ouvre la note. La date proposée est celle de la dernière dépense. « Comptabiliser ».
+4. **Corriger une comptabilisation.** A ouvre la note, « Annuler la comptabilisation », saisit un motif. La note
+   revient « rejetée ». A la corrige, la soumet, B l'approuve, A la comptabilise de nouveau.
+5. **Rembourser, puis tenter d'annuler.** A rembourse en espèces. A clique « Annuler le remboursement » : refus,
+   car A a payé. Une autre personne qui détient le droit « expenses.cancel » peut l'annuler.
+6. **Contrôler.** Notes de frais → Contrôle. Les deux lignes de concordance affichent « Concorde » et un écart de 0.
+   Le journal des annulations montre la pièce annulée, la contre-passation et le motif.
+7. **Avant la clôture.** Même écran, carte « Contrôle avant la clôture » : choisissez le mois. Une note approuvée
+   non comptabilisée y figure. En niveau « blocage », la clôture du grand livre est refusée tant qu'elle reste.
+8. **Ce qui est refusé, et pourquoi.** Annuler un remboursement rapproché d'un relevé ; annuler une avance déjà
+   imputée ; comptabiliser avant la dernière dépense ; rembourser avant la comptabilisation ; remplacer le compte
+   de la dette tant qu'une note reste due ; contre-passer depuis le grand livre une écriture du module.

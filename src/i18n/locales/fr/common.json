@@ -794,7 +794,9 @@
       "RECON_PAY_NET": "Concordance net à payer (paie)",
       "RECON_PAY_ADVANCES": "Concordance avances sur salaire",
       "RECON_PAY_SOCIAL": "Concordance organismes sociaux",
-      "RECON_PAY_TAX": "Concordance impôt sur salaires"
+      "RECON_PAY_TAX": "Concordance impôt sur salaires",
+      "RECON_EXP_PAYABLE": "Concordance notes de frais à rembourser",
+      "RECON_EXP_ADVANCES": "Concordance avances de frais"
     }
   },
   "hide_help": "Masquer l'aide",
