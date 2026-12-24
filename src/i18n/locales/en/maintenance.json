@@ -799,7 +799,8 @@
       "outside_window": "Operation outside the order's dates",
       "equipment_overlap": "Simultaneous orders on equipment",
       "shutdown_missing": "Required shutdown not attached",
-      "material_shortage": "Missing parts"
+      "material_shortage": "Missing parts",
+      "outside_parent": "Sub-order outside the superior order's dates"
     },
     "technical_status": {
       "planned": "Planned",
@@ -860,7 +861,9 @@
       "save_bom": "Bill of materials changed",
       "time_model": "Operating time changed",
       "import": "Imported",
-      "assign_operation": "Operation assigned"
+      "assign_operation": "Operation assigned",
+      "sub_order": "Sub-order added",
+      "set_parent": "Attachment changed"
     }
   },
   "lib": {
@@ -880,7 +883,8 @@
     "conflict_material_shortage": "Order {{order}}: {{shortage}} {{item}} missing",
     "not_available": "Not available",
     "yes": "yes",
-    "no": "no"
+    "no": "no",
+    "conflict_outside_parent": "Order {{order}}: its dates fall outside those of superior order {{other}}"
   },
   "messages": {
     "parametres_enregistres": "Settings saved",
@@ -1733,5 +1737,56 @@
     "settings_days_invalid": "Between 1 and 3650 whole days, or empty.",
     "settings_second": "The supplier decision is recorded by another person than the author of the claim",
     "settings_save": "Save the claim deadline"
+  },
+  "tree": {
+    "title": "Sub-orders",
+    "parent": "Superior order",
+    "parent_none": "None",
+    "open_parent": "Open superior order {{number}}",
+    "sub_orders": "Sub-orders",
+    "none": "No sub-order.",
+    "col_order": "Order",
+    "col_status": "Status",
+    "col_dates": "Planned dates",
+    "col_cost": "Actual cost",
+    "open_child": "Open sub-order {{number}}",
+    "more_levels": "{{n}} sub-order(s) below",
+    "tree_cost": "Cost of the whole job",
+    "tree_cost_detail": "{{n}} orders, each counted once: planned {{planned}}, actual {{actual}}",
+    "open_left": "{{n}} sub-order(s) still open: the technical completion of this order waits for theirs.",
+    "create": "Create a sub-order",
+    "create_title": "Sub-order of {{number}}",
+    "create_done": "Sub-order created",
+    "create_help": "The equipment and dates of the superior order are copied. Change them if the work differs.",
+    "field_title": "Sub-order subject",
+    "field_equipment": "Equipment",
+    "field_start": "Planned start",
+    "field_end": "Planned end",
+    "field_description": "Description",
+    "dates_invalid": "The planned end is before the planned start.",
+    "attach": "Attach to a superior order",
+    "attach_title": "Attach {{number}} to a superior order",
+    "attach_parent": "Superior order",
+    "attach_done": "Order attached",
+    "attach_none": "No open order can receive this order.",
+    "detach": "Detach",
+    "detach_title": "Detach {{number}} from {{parent}}",
+    "detach_done": "Order detached",
+    "reason": "Reason",
+    "reason_help": "The reason is kept in the order history.",
+    "depth_reached": "Number of allowed levels reached ({{n}}).",
+    "disabled": "Sub-orders are disabled in the settings.",
+    "preventive": "A preventive order cannot be a sub-order.",
+    "list_parent": "Superior order",
+    "list_children": "{{n}} sub-order(s)",
+    "tree_view": "Tree view",
+    "tree_view_help": "Sub-orders are listed under their superior order.",
+    "gantt_child": "Sub-order of {{number}}",
+    "settings_title": "Multi-level orders",
+    "settings_depth": "Allowed order levels",
+    "settings_help": "From 1 to 5. With 1, sub-orders are disabled. With 3, a sub-order can carry its own sub-orders.",
+    "settings_invalid": "A whole number from 1 to 5.",
+    "settings_save": "Save the levels",
+    "export_parent": "Superior order"
   }
 }

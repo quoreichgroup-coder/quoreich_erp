@@ -1,3 +1,4 @@
+import { OrderDepthSettingsCard } from "@/components/maintenance/orders/OrderTree";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
@@ -121,5 +122,6 @@ function Settings({ tenantId, setup }: { tenantId: string; setup: MaintenanceSet
     <UnsavedZone version={version}><CrewAvailabilityRules tenantId={tenantId} setup={setup} /></UnsavedZone>
     <UnsavedZone version={version}><WarrantySettingsCard tenantId={tenantId} setup={setup} /></UnsavedZone>
     <UnsavedZone version={version}><ClaimSettingsCard tenantId={tenantId} setup={setup} /></UnsavedZone>
+    <UnsavedZone version={version}><OrderDepthSettingsCard tenantId={tenantId} setup={setup} /></UnsavedZone>
   </div>;
 }
