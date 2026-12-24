@@ -262,6 +262,51 @@ class MaintenanceOrdresMultiniveauxIT {
     }
   }
 
+  @Test
+  @DisplayName("V463 : la nomenclature d'un équipement s'enregistre sur la version lue, jamais par-dessus la saisie d'un autre")
+  void nomenclatureVersionnee() throws Exception {
+    String filter = uuid(), seal = uuid();
+    execute("INSERT INTO items(id,tenant_id,code,name) VALUES ('" + filter + "','" + tenant + "','FILTRE','Filtre');"
+        + "INSERT INTO items(id,tenant_id,code,name) VALUES ('" + seal + "','" + tenant + "','JOINT','Joint')");
+    JsonNode sheet = rpc(planner, "read_equipment_detail", scope().put("id", equipment));
+    assertThat(sheet.path("bom_version").asInt()).isZero();
+
+    // Sans version, l'écriture est refusée : un ancien écran ne peut plus écraser en silence.
+    assertRefusal("22023", () -> rpc(planner, "save_bom", bom(filter, 2)));
+    JsonNode first = rpc(planner, "save_bom", bom(filter, 2).put("expected_version", 0));
+    assertThat(first.path("bom_version").asInt()).isEqualTo(1);
+    assertThat(first.path("bom").size()).isEqualTo(1);
+
+    // Une seconde personne partie de la version 0 est refusée, et la nomenclature de la première reste.
+    assertRefusal("40001", () -> rpc(approver, "save_bom", bom(seal, 5).put("expected_version", 0)));
+    JsonNode kept = rpc(planner, "read_equipment_detail", scope().put("id", equipment));
+    assertThat(kept.path("bom_version").asInt()).isEqualTo(1);
+    assertThat(kept.path("bom").get(0).path("item_code").asString()).isEqualTo("FILTRE");
+    // La lecture par code rend la même version.
+    assertThat(rpc(planner, "read_equipment_detail", scope().put("code", kept.path("equipment").path("code").asString()))
+        .path("bom_version").asInt()).isEqualTo(1);
+
+    // Rechargée, elle enregistre ; un refus (article cité deux fois) ne consomme pas de version.
+    ObjectNode twice = bom(seal, 5).put("expected_version", 1);
+    ((tools.jackson.databind.node.ArrayNode) twice.path("lines")).add(JSON.createObjectNode().put("item_id", seal).put("quantity", 1));
+    assertRefusal("QG050", () -> rpc(approver, "save_bom", twice));
+    assertThat(rpc(approver, "save_bom", bom(seal, 5).put("expected_version", 1)).path("bom_version").asInt()).isEqualTo(2);
+
+    // Deux enregistrements au même instant depuis la même version : un seul passe.
+    assertThat(together(() -> rpc(planner, "save_bom", bom(filter, 1).put("expected_version", 2)),
+        () -> rpc(approver, "save_bom", bom(seal, 9).put("expected_version", 2)))).containsExactlyInAnyOrder("ok", "40001");
+    assertThat(rpc(planner, "read_equipment_detail", scope().put("id", equipment)).path("bom_version").asInt()).isEqualTo(3);
+    // L'autre société ne lit ni n'écrit cette nomenclature.
+    assertRefusal("42501", () -> rpc(stranger, "save_bom", JSON.createObjectNode().put("expected_tenant_id", other)
+        .put("request_id", uuid()).put("equipment_id", equipment).put("expected_version", 3).set("lines", JSON.createArrayNode())));
+  }
+
+  private ObjectNode bom(String item, int quantity) {
+    ObjectNode data = request().put("equipment_id", equipment);
+    data.putArray("lines").add(JSON.createObjectNode().put("item_id", item).put("quantity", quantity));
+    return data;
+  }
+
   private interface Write { void run() throws Exception; }
 
   private Write attach(JsonNode order, JsonNode parent) {
