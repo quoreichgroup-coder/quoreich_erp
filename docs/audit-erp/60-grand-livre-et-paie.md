@@ -232,5 +232,41 @@ Limites connues de cette tranche :
   s'y fier ; un écart y est un avertissement, jamais un blocage.
 - Un cycle antérieur à la ventilation par salarié (V183) reste comparable en total, pas par salarié.
 
-Reste à faire : constats 11, 12 et 14 (à décider) ; onglet « Comptabilisation » des transactions RH, écran des paiements, constats 19, 20, 23, 24, 25 ;
-parcours 95 complété sur site ; tutoriel du propriétaire.
+Vérifications du 24/12/2026, sur la branche `feature/gl/paie` (V456 à V458) :
+
+- Intégration : 26 classes vertes, dont `GrandLivrePaieIT` (6), `HrApiIT` (22), `PaieMvpIntegrityIT` (17),
+  `NotesDeFraisIT` (3), `SchemaMigrationIT` (7), `IsolationSocietesIT` (4), `CompanySetupIT` (18), `GlTransferIT` (19),
+  les trois classes de lettrage, la clôture mensuelle et la migration de plan comptable.
+- Web : typage et lint sans erreur, tests des composants, pages et hooks verts, contrat de l'API à jour, premier
+  écran sous le plafond.
+- Parcours sur site (pile à part, société neuve) : 80 Trésorerie, 95 RH et paie (complété : déclaration lue sur les
+  cycles comptabilisés puis réglée à l'écran, écriture 431 / 521), 108, 109, 110, 111 RH, 129, 130 RH, 131 : verts.
+  Le parcours 50 Comptabilité échoue sur deux tests faute de factures fournisseurs et clients dans la société
+  neuve (il dépend des parcours 30 et 40, non rejoués ici) ; ses tests du plan comptable passent.
+
+Restent ouverts, hors D1 à D8 : constats 11, 12 et 14 ; constats d'écran 19, 20 (important : `/hr/control`
+reconstruit une écriture dans le navigateur), 23, 24 et 25 ; onglet « Comptabilisation » des transactions RH.
+
+## 6. Tutoriel du propriétaire
+
+À jouer dans une société d'essai, avec deux personnes : A (administrateur) et B (approbateur RH).
+
+1. **Régler la paie au grand livre.** RH → Paramètres → Paie, carte « Paie et grand livre » : contrôle à la clôture
+   (désactivé, information, avertissement, blocage), date de l'écriture d'un cycle (fin de période ou date de
+   paie), annulation d'un paiement par une autre personne, comptes de paie réservés au module.
+2. **Comptabiliser un cycle.** A prépare le cycle, B l'approuve, A le comptabilise. Si un axe analytique est
+   obligatoire sur les charges de paie et qu'un salarié n'a pas de section, le précontrôle le dit et l'approbation
+   est refusée : renseigner la section dans la fiche du salarié.
+3. **Payer les salaires.** RH → Paiements : préparer le lot, B l'approuve, A enregistre les règlements. Un salaire
+   payé par erreur s'annule sur sa ligne (« Annuler le paiement », motif, par l'autre personne) : la banque et le
+   grand livre sont corrigés ensemble.
+4. **Régler les organismes.** RH → Rapports → Déclarations, saisir la période : le tableau « Règlement de la
+   déclaration » montre le constaté, le réglé et le reste dû. Choisir la nature, le montant, le compte de
+   trésorerie, la date ; « Régler ». Le numéro `RGD-…` ouvre l'écriture. L'annulation demande un motif et une autre
+   personne.
+5. **Contrôler.** RH → Contrôle : la concordance compare, compte par compte, la paie et le grand livre à une date.
+   Un écart est à expliquer avant la clôture ; la liste de clôture mensuelle le signale selon le réglage du point 1.
+6. **Ce qui est refusé, et pourquoi.** Contre-passer un cycle dont un salaire est payé, dont un lot est en cours
+   ou dont la déclaration est réglée ; contre-passer avant la date de l'écriture ; changer le compte du net à
+   payer, des organismes ou de l'impôt tant qu'il porte un solde de paie (le remplacement de compte du plan
+   comptable reste possible) ; contre-passer depuis le grand livre l'écriture d'un paiement ou d'un règlement.
