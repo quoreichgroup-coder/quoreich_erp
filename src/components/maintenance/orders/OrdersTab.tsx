@@ -1,5 +1,6 @@
 import { MaintenanceStatus } from "@/components/maintenance/common/status";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { ChevronDown, ChevronRight } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -12,14 +13,14 @@ import { PaginationBar } from "@/components/DataTableControls";
 import { useTableFeatures } from "@/hooks/use-table-features";
 import { GridNoMatch, GridStatus, useGrid } from "../common/grid";
 import { exportTable, type ExportFormat } from "@/lib/table-export";
-import { maintenanceAction, useMaintenanceOrderList, useMaintenanceRun } from "@/hooks/use-maintenance";
+import { maintenanceAction, useMaintenanceOrder, useMaintenanceOrderList, useMaintenanceRun } from "@/hooks/use-maintenance";
 import {
-  ORDER_STATUS_LABEL, PRIORITY_LABEL, bulkOrderTargets, type MaintenanceOrderSummary, type MaintenanceSetup, type MaintenanceWriteAction,
+  ORDER_STATUS_LABEL, PRIORITY_LABEL, bulkOrderTargets, operationIsFinal, type MaintenanceOrderSummary, type MaintenanceSetup, type MaintenanceWriteAction,
 } from "@/lib/maintenance";
 import { appConfirm } from "@/lib/app-dialogs";
 import { keepDialogError } from "@/lib/maintenance-feedback";
 import { tr } from "@/i18n";
-import { PAGE_SIZE, ListToolbar, useListFilter } from "@/components/maintenance/common/lists";
+import { ListToolbar, PageSizeFooter, useListFilter, usePageSize } from "@/components/maintenance/common/lists";
 import { ReasonDialog, DirectOrderDialog } from "@/components/maintenance/orders/OrderDialogs";
 import { OrderPanel } from "@/components/maintenance/orders/OrderPanel";
 import { treeOrder } from "@/lib/maintenance-order-tree";
@@ -64,8 +65,8 @@ export function OrdersTab({ tenantId, setup, selected, onSelect }: {
     bulk.mutateAsync({ ids, done, invalidate: ["maintenance"],
       run: async (id) => { await maintenanceAction(tenantId, action, { id, expected_version: versionOf(id), ...extra }); } })
       .then((result) => { if (result.echecs.length === 0) sel.clear(); return result; });
-  const exportRows = (format: ExportFormat) => exportTable(format,
-    sel.chosen.map((o) => ({ ...o, status: ORDER_STATUS_LABEL[o.status], priority: PRIORITY_LABEL[o.priority] })),
+  const exportRows = (format: ExportFormat, source: MaintenanceOrderSummary[] = sel.chosen) => exportTable(format,
+    source.map((o) => ({ ...o, status: ORDER_STATUS_LABEL[o.status], priority: PRIORITY_LABEL[o.priority] })),
     ORDER_EXPORT_COLUMNS, "ordres-de-travail", tr("maintenance:messages.ordres_de_travail"));
   // À la fermeture (bouton ou Retour), le focus revient sur l'ordre quitté : le clavier reprend où il en était.
   const lastOpened = useRef<string | null>(null);
@@ -77,17 +78,29 @@ export function OrdersTab({ tenantId, setup, selected, onSelect }: {
   const figures = selected ? "text-right md:hidden" : "md:text-right md:max-xl:hidden";
   const statuses = [{ value: "draft,released,in_progress", label: tr("maintenance:ui.open_group_orders") }, { value: "draft,released", label: tr("maintenance:ui.todo_orders") },
     ...Object.entries(ORDER_STATUS_LABEL).map(([value, label]) => ({ value, label }))];
+  // Lignes dépliées : les opérations de l'ordre s'affichent sous sa ligne, lues à la demande.
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
+  const toggle = (id: string) => setExpanded((old) => { const next = new Set(old); if (!next.delete(id)) next.add(id); return next; });
+  // Situations : raccourcis du filtre de statut porté par la base, pas un second filtre.
+  const situations = [{ value: "", label: tr("maintenance:orders_list.tab_all") }, { value: "draft,released,in_progress", label: tr("maintenance:orders_list.tab_open") },
+    { value: "technically_closed", label: tr("maintenance:orders_list.tab_done") }];
   const grid = useGrid<MaintenanceOrderSummary>("orders", [
     { key: "select", label: "", kind: "selection", pin: "start",
       render: (o) => <SelectCell sel={sel} id={o.id} label={tr("maintenance:tpl.select_order", { number: o.number })} /> },
     { key: "number", label: tr("maintenance:transactions.n"), kind: "primary", text: (o) => `${o.number} ${o.title ?? ""}`, sort: (o) => o.number,
       cellClassName: "font-mono text-xs",
-      cell: (o) => <Link id={linkId(o.id)} to={{ search: `?tab=orders&order=${o.id}` }} onClick={(e) => e.stopPropagation()}
+      cell: (o) => <span className="flex items-start gap-1">
+        <Button type="button" variant="ghost" size="icon" className="size-11 shrink-0 md:size-6" aria-expanded={expanded.has(o.id)}
+          data-testid={`eam-order-expand-${o.number}`}
+          aria-label={tr(expanded.has(o.id) ? "maintenance:orders_list.collapse" : "maintenance:orders_list.expand", { number: o.number })}
+          onClick={(e) => { e.stopPropagation(); toggle(o.id); }}>
+          {expanded.has(o.id) ? <ChevronDown className="h-4 w-4" aria-hidden /> : <ChevronRight className="h-4 w-4" aria-hidden />}</Button>
+        <Link id={linkId(o.id)} to={{ search: `?tab=orders&order=${o.id}` }} onClick={(e) => e.stopPropagation()}
         aria-current={o.id === selected ? "true" : undefined}
         style={depth.get(o.id) ? { paddingInlineStart: `${depth.get(o.id)! * 1.25}rem` } : undefined}
         className="block rounded-sm underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-md:min-h-11">
         {o.number}{" "}<span className="block font-sans text-muted-foreground">{o.title}</span>
-        {(o.children ?? 0) > 0 && <span className="block font-sans text-muted-foreground" data-testid="eam-order-children-count">{tr("maintenance:tree.list_children", { n: o.children })}</span>}</Link> },
+        {(o.children ?? 0) > 0 && <span className="block font-sans text-muted-foreground" data-testid="eam-order-children-count">{tr("maintenance:tree.list_children", { n: o.children })}</span>}</Link></span> },
     ...(hasTree ? [{ key: "parent", label: tr("maintenance:tree.list_parent"), text: (o: MaintenanceOrderSummary) => o.parent_number ?? "",
       headClassName: selected ? "md:hidden" : "md:max-lg:hidden", cellClassName: `font-mono text-xs ${selected ? "md:hidden" : "md:max-lg:hidden"}`,
       cell: (o: MaintenanceOrderSummary) => o.parent_number ?? "—" }] : []),
@@ -100,7 +113,8 @@ export function OrdersTab({ tenantId, setup, selected, onSelect }: {
     { key: "parts", label: tr("maintenance:transactions.pieces"), headClassName: figures, cellClassName: figures,
       text: (o) => formatMoney(o.parts_value), sort: (o) => o.parts_value, cell: (o) => formatMoney(o.parts_value) },
   ], rows);
-  const table = useTableFeatures({ data: grid.rows, pageSize: PAGE_SIZE });
+  const [pageSize, setPageSize] = usePageSize();
+  const table = useTableFeatures({ data: grid.rows, pageSize });
   const firstPage = table.setPage;
   useEffect(() => { firstPage(0); }, [grid.viewKey, firstPage]);
   // Une ligne masquée par un filtre de colonne ne doit pas rester dans une action groupée.
@@ -109,14 +123,24 @@ export function OrdersTab({ tenantId, setup, selected, onSelect }: {
   return <div className={selected ? "grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]" : undefined}>
     {/* Sous 1280 px, l'ordre ouvert remplace la liste : « Fermer » ou Retour y ramène, filtres et page conservés. */}
     <Card className={selected ? "max-xl:hidden" : undefined}>
-      <CardHeader className="flex flex-row items-center justify-between gap-2">
+      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
         <CardTitle>{tr("maintenance:transactions.ordres_de_travail")}</CardTitle>
-        <Button size="sm" variant="outline" data-testid="eam-direct-order"
-          disabled={setup.permissions["maintenance.plan"] !== true || setup.equipment.length === 0}
-          onClick={() => setDirect(true)}>{tr("maintenance:audit.direct_order")}</Button>
+        <div className="flex flex-wrap items-center gap-2 max-md:w-full">
+          {/* Sans ligne cochée, l'export porte sur toute la sélection filtrée et triée, pas sur la page affichée. */}
+          <span data-testid="eam-orders-export"><ExportMenu size="sm" variant="outline" disabled={grid.rows.length === 0}
+            onPick={(format) => exportRows(format, sel.chosen.length > 0 ? sel.chosen : grid.rows)}>
+            {sel.chosen.length > 0 ? tr("maintenance:orders_list.export_checked", { n: sel.chosen.length }) : tr("maintenance:orders_list.export_all", { n: grid.rows.length })}</ExportMenu></span>
+          <Button size="sm" variant="outline" data-testid="eam-direct-order"
+            disabled={setup.permissions["maintenance.plan"] !== true || setup.equipment.length === 0}
+            onClick={() => setDirect(true)}>{tr("maintenance:audit.direct_order")}</Button>
+        </div>
       </CardHeader>
       <CardContent className="overflow-x-auto p-0 pb-4">
         <LoadError query={list} className="px-6" />
+        <div role="group" aria-label={tr("maintenance:orders_list.situation")} className="mb-3 flex flex-wrap gap-1 px-6" data-testid="eam-orders-situations">
+          {situations.map((s) => <Button key={s.value} type="button" size="sm" variant={filterState.status === s.value ? "default" : "outline"}
+            aria-pressed={filterState.status === s.value} className="max-md:min-h-11" onClick={() => filterState.setStatus(s.value)}>{s.label}</Button>)}
+        </div>
         <div className="px-6"><ListToolbar prefix="eam-orders" state={filterState} shown={rows.length} total={list.data?.total ?? 0}
           statuses={statuses} /></div>
         <BulkBar count={sel.chosen.length} onClear={sel.clear} testId="eam-orders-bulk">
@@ -138,15 +162,20 @@ export function OrdersTab({ tenantId, setup, selected, onSelect }: {
             {grid.heads({ select: <SelectAllHead sel={sel} pageIds={table.pagedData.map(orderId)} label={tr("maintenance:transactions.selectionner_tous_les_ordres")} /> })}
           </TableRow></TableHeader>
           <TableBody>
-            {table.pagedData.map((o) => <TableRow key={o.id} data-state={o.id === selected ? "selected" : undefined}
-              className="cursor-pointer" onClick={() => onSelect(o.id)}>{grid.cells(o)}</TableRow>)}
+            {table.pagedData.map((o) => <Fragment key={o.id}>
+              <TableRow data-state={o.id === selected ? "selected" : undefined}
+                className="cursor-pointer" onClick={() => onSelect(o.id)}>{grid.cells(o)}</TableRow>
+              {expanded.has(o.id) && <TableRow data-testid={`eam-order-operations-${o.number}`}>
+                <TableCell colSpan={grid.span} className="bg-muted/30"><OrderOperations tenantId={tenantId} id={o.id} /></TableCell></TableRow>}
+            </Fragment>)}
             <GridNoMatch grid={grid} />
             {list.data?.rows.length === 0 && <TableRow><TableCell colSpan={grid.span} className="text-center text-muted-foreground">
               {tr("maintenance:transactions.aucun_ordre_creez_en_un_depuis_une_notification")}</TableCell></TableRow>}
           </TableBody>
         </Table>
-        <PaginationBar page={table.page} totalPages={table.totalPages} totalItems={table.totalItems} pageSize={PAGE_SIZE}
+        <PaginationBar page={table.page} totalPages={table.totalPages} totalItems={table.totalItems} pageSize={pageSize}
           onPageChange={table.setPage} />
+        <PageSizeFooter id="eam-orders" total={table.totalItems} size={pageSize} onChange={(next) => { setPageSize(next); table.setPage(0); }} />
       </CardContent>
     </Card>
     {selected && <OrderPanel tenantId={tenantId} setup={setup} id={selected} onClose={() => onSelect(null)} />}
@@ -160,4 +189,33 @@ export function OrdersTab({ tenantId, setup, selected, onSelect }: {
         else keepDialogError([...new Set(result.echecs)].join(" · "));
       })} />}
   </div>;
+}
+
+/** Opérations d'un ordre déplié dans la liste : poste, heures prévues et réelles, effectif, état. Lecture seule. */
+function OrderOperations({ tenantId, id }: { tenantId: string; id: string }) {
+  const order = useMaintenanceOrder(tenantId, id);
+  if (order.isPending) return <p className="text-sm text-muted-foreground">{tr("maintenance:transactions.chargement")}</p>;
+  if (!order.data) return <LoadError query={order} />;
+  const o = order.data;
+  if (o.operations.length === 0) return <p className="text-sm text-muted-foreground">{tr("maintenance:orders_list.no_operations")}</p>;
+  const state = (op: (typeof o.operations)[number]) => operationIsFinal(op.id, o.confirmations) ? tr("maintenance:orders_list.op_done")
+    : Number(op.actual_hours) > 0 ? tr("maintenance:orders_list.op_started") : tr("maintenance:orders_list.op_todo");
+  return <table className="w-full text-sm" aria-label={tr("maintenance:orders_list.operations_of", { number: o.number })}>
+    <thead className="text-xs text-muted-foreground max-md:sr-only"><tr>
+      <th scope="col" className="py-1 text-left font-medium">{tr("maintenance:ui.operation")}</th>
+      <th scope="col" className="py-1 text-left font-medium">{tr("maintenance:orders_list.col_center")}</th>
+      <th scope="col" className="py-1 text-right font-medium">{tr("maintenance:ui.planned")}</th>
+      <th scope="col" className="py-1 text-right font-medium">{tr("maintenance:ui.actual")}</th>
+      <th scope="col" className="py-1 text-right font-medium">{tr("maintenance:orders_list.col_crew")}</th>
+      <th scope="col" className="py-1 text-left font-medium md:pl-4">{tr("maintenance:orders_list.col_state")}</th>
+    </tr></thead>
+    <tbody>{o.operations.map((op) => <tr key={op.id} className="border-t border-border/60 max-md:flex max-md:flex-wrap max-md:gap-x-3 max-md:py-1">
+      <td className="py-1 max-md:w-full max-md:font-medium">{op.seq}. {op.description}</td>
+      <td className="py-1">{op.work_center_code ?? "—"}</td>
+      <td className="py-1 md:text-right">{formatHours(op.planned_hours)}</td>
+      <td className="py-1 md:text-right">{formatHours(op.actual_hours)}</td>
+      <td className="py-1 md:text-right">{op.crew_size ?? "—"}</td>
+      <td className="py-1 md:pl-4">{state(op)}</td>
+    </tr>)}</tbody>
+  </table>;
 }

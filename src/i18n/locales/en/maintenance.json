@@ -1808,5 +1808,24 @@
     "settings_invalid": "A whole number from 1 to 5.",
     "settings_save": "Save the levels",
     "export_parent": "Superior order"
+  },
+  "orders_list": {
+    "tab_all": "All",
+    "tab_open": "In progress",
+    "tab_done": "Completed",
+    "situation": "Order situation",
+    "count": "{{n}} row(s) in the selection",
+    "export_all": "Export the selection ({{n}})",
+    "export_checked": "Export checked rows ({{n}})",
+    "expand": "Show the operations of {{number}}",
+    "collapse": "Hide the operations of {{number}}",
+    "operations_of": "Operations of {{number}}",
+    "no_operations": "No operation.",
+    "col_center": "Work centre",
+    "col_crew": "Crew",
+    "col_state": "State",
+    "op_todo": "To do",
+    "op_started": "Started",
+    "op_done": "Done"
   }
 }

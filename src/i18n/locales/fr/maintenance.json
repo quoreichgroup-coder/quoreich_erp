@@ -1808,5 +1808,24 @@
     "settings_invalid": "Un nombre entier de 1 à 5.",
     "settings_save": "Enregistrer les niveaux",
     "export_parent": "Ordre supérieur"
+  },
+  "orders_list": {
+    "tab_all": "Tous",
+    "tab_open": "En cours",
+    "tab_done": "Terminés",
+    "situation": "Situation des ordres",
+    "count": "{{n}} ligne(s) dans la sélection",
+    "export_all": "Exporter la sélection ({{n}})",
+    "export_checked": "Exporter les lignes cochées ({{n}})",
+    "expand": "Afficher les opérations de {{number}}",
+    "collapse": "Masquer les opérations de {{number}}",
+    "operations_of": "Opérations de {{number}}",
+    "no_operations": "Aucune opération.",
+    "col_center": "Poste",
+    "col_crew": "Effectif",
+    "col_state": "État",
+    "op_todo": "À faire",
+    "op_started": "Commencée",
+    "op_done": "Terminée"
   }
 }
