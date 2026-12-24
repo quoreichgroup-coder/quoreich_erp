@@ -1,5 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { tr } from "@/i18n";
+import { lazyValue } from "@/i18n/lazy-value";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchTenantId, useTenantId } from "@/hooks/use-tenant";
 import type { ExpenseStatus } from "@/lib/expenses";
@@ -34,7 +36,12 @@ export interface ExpenseCategory {
   id: string; code: string; name: string; gl_account_id: string; default_tax_code_id: string | null;
   receipt_required_above: number | null; max_amount_per_line: number | null; is_active: boolean;
 }
-export interface ExpenseSettingsRow { receipt_required_above: number | null; max_report_amount: number | null; late_submission_days: number | null }
+export interface ExpenseSettingsRow {
+  receipt_required_above: number | null; max_report_amount: number | null; late_submission_days: number | null;
+  /** V470, V471 — liaison avec le grand livre. Vide = contrôle désactivé pour les deux nombres. */
+  cancel_second_person: boolean; auto_lettering: boolean; reserve_gl_accounts: boolean;
+  posting_date_tolerance_days: number | null; close_control: "off" | "info" | "warning" | "block"; stale_advance_days: number | null;
+}
 
 const num = (v: unknown) => (v == null ? null : Number(v));
 
@@ -87,7 +94,10 @@ export function useExpenseSettings() {
     queryFn: async (): Promise<ExpenseSettingsRow> => {
       const { data, error } = isApiEnabled() ? { data: await apiGet<any>("/api/v1/expenses/settings"), error: null } : await db.from("expense_settings").select("*").eq("tenant_id", tenantId).maybeSingle();
       if (error) throw error;
-      return { receipt_required_above: num(data?.receipt_required_above), max_report_amount: num(data?.max_report_amount), late_submission_days: data?.late_submission_days ?? null };
+      return { receipt_required_above: num(data?.receipt_required_above), max_report_amount: num(data?.max_report_amount), late_submission_days: data?.late_submission_days ?? null,
+        // Société sans ligne de paramètres : les valeurs par défaut de la base.
+        cancel_second_person: data?.cancel_second_person ?? true, auto_lettering: data?.auto_lettering ?? true, reserve_gl_accounts: data?.reserve_gl_accounts ?? false,
+        posting_date_tolerance_days: data ? data.posting_date_tolerance_days ?? null : 0, close_control: data?.close_control ?? "warning", stale_advance_days: data?.stale_advance_days ?? null };
     },
   });
 }
@@ -107,10 +117,10 @@ export function useEmployeesForExpenses() {
 
 function useInvalidate() {
   const qc = useQueryClient();
-  return () => { for (const k of ["expense-reports", "journal-entries", "gl-transactions", "treasury-movements", "bank-accounts"]) qc.invalidateQueries({ queryKey: [k] }); };
+  return () => { for (const k of ["expense-reports", "expense-advances", "expense-cancellations", "expense-ledger-reconciliation", "expense-close-issues", "journal-entries", "gl-transactions", "treasury-movements", "bank-accounts"]) qc.invalidateQueries({ queryKey: [k] }); };
 }
 
-const refused = (e: { message: string }) => new Error(/row-level security/i.test(e.message) ? "Droit insuffisant pour cette note de frais." : e.message);
+const refused = (e: { message: string }) => new Error(/row-level security/i.test(e.message) ? tr("expenses:hooks.forbidden") : e.message);
 
 export interface ExpenseDraft {
   id?: string; employee_id: string; purpose: string; period_start: string | null; period_end: string | null; notes: string | null;
@@ -131,7 +141,7 @@ export function useSaveExpenseDraft() {
       if (id) {
         const { data, error } = await db.from("expense_reports").update(header).eq("id", id).select("id");
         if (error) throw refused(error);
-        if (!data?.length) throw new Error("Note introuvable ou non modifiable.");
+        if (!data?.length) throw new Error(tr("expenses:hooks.not_editable"));
         const del = await db.from("expense_lines").delete().eq("report_id", id);
         if (del.error) throw refused(del.error);
       } else {
@@ -146,7 +156,7 @@ export function useSaveExpenseDraft() {
       }
       return id as string;
     },
-    onSuccess: () => { invalidate(); toast.success("Note de frais enregistrée"); },
+    onSuccess: () => { invalidate(); toast.success(tr("expenses:hooks.saved")); },
     onError: (e: Error) => toast.error(e.message),
   });
 }
@@ -158,14 +168,15 @@ export function useDeleteExpenseDraft() {
       if (isApiEnabled()) { await apiDelete(`/api/v1/expenses/reports/${id}`); return; }
       const { data, error } = await db.from("expense_reports").delete().eq("id", id).select("id");
       if (error) throw refused(error);
-      if (!data?.length) throw new Error("Seul un brouillon se supprime.");
+      if (!data?.length) throw new Error(tr("expenses:hooks.only_draft_deleted"));
     },
-    onSuccess: () => { invalidate(); toast.success("Brouillon supprimé"); },
+    onSuccess: () => { invalidate(); toast.success(tr("expenses:hooks.draft_deleted")); },
     onError: (e: Error) => toast.error(e.message),
   });
 }
 
-function rpcMutation<V>(name: string, args: (v: V) => Record<string, unknown>, done: string) {
+/** `doneKey` : clé du message de succès, traduite à l'affichage (jamais au chargement du module). */
+function rpcMutation<V>(name: string, args: (v: V) => Record<string, unknown>, doneKey: string) {
   return function useIt() {
     const invalidate = useInvalidate();
     return useMutation({
@@ -175,18 +186,23 @@ function rpcMutation<V>(name: string, args: (v: V) => Record<string, unknown>, d
         if (error) throw error;
         return data;
       },
-      onSuccess: () => { invalidate(); toast.success(done); },
+      onSuccess: () => { invalidate(); toast.success(tr(doneKey)); },
       onError: (e: Error) => toast.error(e.message),
     });
   };
 }
-export const useSubmitExpense = rpcMutation<string>("expense_report_submit", (id) => ({ _id: id }), "Note soumise à l'approbation");
+export const useSubmitExpense = rpcMutation<string>("expense_report_submit", (id) => ({ _id: id }), "expenses:hooks.submitted");
 export const useDecideExpense = rpcMutation<{ approval: string; approve: boolean; comment?: string }>("expense_report_decide",
-  (v) => ({ _approval: v.approval, _approve: v.approve, _comment: v.comment ?? null }), "Décision enregistrée");
-export const usePostExpense = rpcMutation<{ id: string; date: string }>("expense_report_post", (v) => ({ _id: v.id, _date: v.date }), "Note comptabilisée");
+  (v) => ({ _approval: v.approval, _approve: v.approve, _comment: v.comment ?? null }), "expenses:hooks.decision_saved");
+export const usePostExpense = rpcMutation<{ id: string; date: string }>("expense_report_post", (v) => ({ _id: v.id, _date: v.date }), "expenses:hooks.posted");
 export const usePayExpense = rpcMutation<{ id: string; date: string; method: string; bankAccountId: string | null; reference: string | null; applyAdvances?: boolean }>("expense_report_pay",
-  (v) => ({ _id: v.id, _date: v.date, _payment_method: v.method, _bank_account_id: v.bankAccountId, _reference: v.reference, _apply_advances: v.applyAdvances ?? true }), "Note remboursée");
-export const useCancelExpense = rpcMutation<{ id: string; reason: string }>("expense_report_cancel", (v) => ({ _id: v.id, _reason: v.reason }), "Note annulée");
+  (v) => ({ _id: v.id, _date: v.date, _payment_method: v.method, _bank_account_id: v.bankAccountId, _reference: v.reference, _apply_advances: v.applyAdvances ?? true }), "expenses:hooks.paid");
+// V470 — annulations avec motif (droit « expenses.cancel ») : la base contre-passe, rien n'est modifié.
+type CancelArgs = { id: string; reason: string; date: string };
+export const useCancelExpensePayment = rpcMutation<CancelArgs>("expense_payment_cancel", (v) => ({ _id: v.id, _reason: v.reason, _date: v.date }), "expenses:hooks.payment_cancelled");
+export const useReopenExpense = rpcMutation<CancelArgs>("expense_report_reopen", (v) => ({ _id: v.id, _reason: v.reason, _date: v.date }), "expenses:hooks.reopened");
+export const useCancelExpenseAdvance = rpcMutation<CancelArgs>("expense_advance_cancel", (v) => ({ _advance: v.id, _reason: v.reason, _date: v.date }), "expenses:hooks.advance_cancelled");
+export const useCancelExpense = rpcMutation<{ id: string; reason: string }>("expense_report_cancel", (v) => ({ _id: v.id, _reason: v.reason }), "expenses:hooks.cancelled");
 
 export function useSaveExpenseCategory() {
   const qc = useQueryClient();
@@ -204,10 +220,10 @@ export function useSaveExpenseCategory() {
       const { data, error } = c.id
         ? await db.from("expense_categories").update(row).eq("id", c.id).select("id")
         : await db.from("expense_categories").insert({ tenant_id, ...row }).select("id");
-      if (error) throw new Error(/duplicate key|unique/i.test(error.message) ? "Ce code de catégorie existe déjà." : error.message);
-      if (!data?.length) throw new Error("Droit « expenses.settings » requis.");
+      if (error) throw new Error(/duplicate key|unique/i.test(error.message) ? tr("expenses:hooks.category_code_exists") : error.message);
+      if (!data?.length) throw new Error(tr("expenses:hooks.settings_right_required"));
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["expense-categories"] }); toast.success("Catégorie enregistrée"); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["expense-categories"] }); toast.success(tr("expenses:hooks.category_saved")); },
     onError: (e: Error) => toast.error(e.message),
   });
 }
@@ -215,14 +231,14 @@ export function useSaveExpenseCategory() {
 export function useSaveExpenseSettings() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (s: ExpenseSettingsRow) => {
+    mutationFn: async (s: Partial<ExpenseSettingsRow>) => {
       if (isApiEnabled()) { await apiPut("/api/v1/expenses/settings", s); return; }
       const tenant_id = await fetchTenantId();
       const { data, error } = await db.from("expense_settings").upsert({ tenant_id, ...s, updated_at: new Date().toISOString() }, { onConflict: "tenant_id" }).select("tenant_id");
       if (error) throw error;
-      if (!data?.length) throw new Error("Droit « expenses.settings » requis.");
+      if (!data?.length) throw new Error(tr("expenses:hooks.settings_right_required"));
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["expense-settings"] }); toast.success("Paramètres enregistrés"); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["expense-settings"] }); toast.success(tr("expenses:hooks.settings_saved")); },
     onError: (e: Error) => toast.error(e.message),
   });
 }
@@ -230,7 +246,10 @@ export function useSaveExpenseSettings() {
 // ─── V112 : barèmes, avances, justificatifs ───
 export interface ExpenseRate { id: string; kind: "mileage" | "per_diem"; code: string; name: string; unit: "km" | "day" | "night" | "meal"; rate: number;
   category_id: string; valid_from: string | null; valid_to: string | null; is_active: boolean }
-export const RATE_UNIT: Record<ExpenseRate["unit"], string> = { km: "km", day: "jour", night: "nuit", meal: "repas" };
+/** Unités des barèmes, traduites à la lecture (langue courante). */
+export const RATE_UNIT: Record<ExpenseRate["unit"], string> = lazyValue<Record<ExpenseRate["unit"], string>>(() => ({
+  km: tr("expenses:hooks.unit_km"), day: tr("expenses:hooks.unit_day"), night: tr("expenses:hooks.unit_night"), meal: tr("expenses:hooks.unit_meal"),
+}));
 
 export function useExpenseRates() {
   const { data: tenantId } = useTenantId();
@@ -257,16 +276,16 @@ export function useSaveExpenseRate() {
       const tenant_id = await fetchTenantId();
       const row = { kind: r.kind, code: r.code, name: r.name, unit: r.unit, rate: r.rate, category_id: r.category_id, valid_from: r.valid_from || null, valid_to: r.valid_to || null, is_active: r.is_active ?? true };
       const { data, error } = r.id ? await db.from("expense_rates").update(row).eq("id", r.id).select("id") : await db.from("expense_rates").insert({ tenant_id, ...row }).select("id");
-      if (error) throw new Error(/duplicate key|unique/i.test(error.message) ? "Ce code de barème existe déjà." : error.message);
-      if (!data?.length) throw new Error("Droit « expenses.settings » requis.");
+      if (error) throw new Error(/duplicate key|unique/i.test(error.message) ? tr("expenses:hooks.rate_code_exists") : error.message);
+      if (!data?.length) throw new Error(tr("expenses:hooks.settings_right_required"));
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["expense-rates"] }); toast.success("Barème enregistré"); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["expense-rates"] }); toast.success(tr("expenses:hooks.rate_saved")); },
     onError: (e: Error) => toast.error(e.message),
   });
 }
 
 export interface ExpenseAdvance { id: string; advance_number: string; employee_id: string; advance_date: string; amount: number; amount_applied: number; amount_refunded: number;
-  purpose: string | null; payment_method: string; employee?: { first_name: string; last_name: string } | null }
+  purpose: string | null; payment_method: string; cancelled_at: string | null; cancel_reason: string | null; employee?: { first_name: string; last_name: string } | null }
 
 export function useExpenseAdvances() {
   const { data: tenantId } = useTenantId();
@@ -283,7 +302,7 @@ export function useExpenseAdvances() {
 
 function useInvalidateAdvances() {
   const qc = useQueryClient();
-  return () => { for (const k of ["expense-advances", "expense-reports", "treasury-movements", "gl-transactions"]) qc.invalidateQueries({ queryKey: [k] }); };
+  return () => { for (const k of ["expense-advances", "expense-reports", "expense-cancellations", "expense-ledger-reconciliation", "expense-close-issues", "treasury-movements", "gl-transactions"]) qc.invalidateQueries({ queryKey: [k] }); };
 }
 
 export function usePayAdvance() {
@@ -296,7 +315,7 @@ export function usePayAdvance() {
         _bank_account_id: v.bankAccountId, _reference: v.reference });
       if (error) throw error;
     },
-    onSuccess: () => { invalidate(); toast.success("Avance versée"); },
+    onSuccess: () => { invalidate(); toast.success(tr("expenses:hooks.advance_paid")); },
     onError: (e: Error) => toast.error(e.message),
   });
 }
@@ -310,7 +329,7 @@ export function useRefundAdvance() {
       const { error } = await db.rpc("expense_advance_refund", { _advance: v.advance, _date: v.date, _amount: v.amount, _payment_method: v.method, _bank_account_id: v.bankAccountId, _reference: null });
       if (error) throw error;
     },
-    onSuccess: () => { invalidate(); toast.success("Restitution enregistrée"); },
+    onSuccess: () => { invalidate(); toast.success(tr("expenses:hooks.refund_saved")); },
     onError: (e: Error) => toast.error(e.message),
   });
 }
@@ -328,9 +347,9 @@ export function useAttachReceipt() {
       if (up.error) throw new Error(up.error.message);
       const { data, error } = await db.from("expense_lines").update({ receipt_path: path }).eq("id", v.lineId).select("id");
       if (error) throw error;
-      if (!data?.length) throw new Error("Ligne non modifiable : la note n'est plus en brouillon.");
+      if (!data?.length) throw new Error(tr("expenses:hooks.line_locked"));
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["expense-reports"] }); toast.success("Justificatif joint"); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["expense-reports"] }); toast.success(tr("expenses:hooks.receipt_attached")); },
     onError: (e: Error) => toast.error(e.message),
   });
 }
@@ -340,4 +359,74 @@ export async function openReceipt(path: string) {
   const { data, error } = await db.storage.from("expense-receipts").createSignedUrl(path, 120);
   if (error) { toast.error(error.message); return; }
   window.open(data.signedUrl, "_blank", "noopener");
+}
+
+// ─── V470, V471 : liaison avec le grand livre ───
+
+/** Date de comptabilisation proposée par la base : dernière dépense, ou premier jour ouvert qui suit. */
+export async function fetchDefaultPostingDate(id: string): Promise<string | null> {
+  try {
+    if (isApiEnabled()) return (await apiPost<string | null>("/api/v1/expenses/actions/expense_report_default_posting_date", { _id: id })) ?? null;
+    const { data, error } = await db.rpc("expense_report_default_posting_date", { _id: id });
+    return error ? null : (data as string | null);
+  } catch { return null; }
+}
+
+export interface ExpenseCancellation {
+  id: string; kind: "payment" | "advance_application" | "posting" | "approval" | "advance"; report_id: string | null; advance_id: string | null;
+  amount: number; original_date: string | null; cancel_date: string; reason: string; created_at: string;
+  report?: { report_number: string } | null; advance?: { advance_number: string } | null;
+  original_entry?: { piece_number: string } | null; reversal_entry?: { piece_number: string } | null;
+}
+
+export function useExpenseCancellations() {
+  const { data: tenantId } = useTenantId();
+  return useQuery({
+    queryKey: ["expense-cancellations", tenantId],
+    enabled: Boolean(tenantId),
+    queryFn: async (): Promise<ExpenseCancellation[]> => {
+      const { data, error } = isApiEnabled() ? { data: await apiGet<any[]>("/api/v1/expenses/cancellations"), error: null }
+        : await db.from("expense_cancellations").select("*, report:expense_reports(report_number), advance:expense_advances(advance_number),"
+          + " original_entry:journal_entries!expense_cancellations_original_entry_id_fkey(piece_number), reversal_entry:journal_entries!expense_cancellations_reversal_entry_id_fkey(piece_number)")
+          .eq("tenant_id", tenantId).order("created_at", { ascending: false }).limit(500);
+      if (error) throw error;
+      return (data ?? []).map((c: any) => ({ ...c, amount: Number(c.amount) }));
+    },
+  });
+}
+
+export interface LedgerReconciliationRow { area: string; label: string; subledger: number; ledger: number; difference: number; status: "pass" | "pending" | "warning"; detail: string }
+
+/** Concordance des notes et des avances avec le grand livre à une date (aucune ligne sans droit de lecture). */
+export function useExpenseLedgerReconciliation(asOf: string) {
+  const { data: tenantId } = useTenantId();
+  return useQuery({
+    queryKey: ["expense-ledger-reconciliation", tenantId, asOf],
+    enabled: Boolean(tenantId) && /^\d{4}-\d{2}-\d{2}$/.test(asOf),
+    retry: false,
+    queryFn: async (): Promise<LedgerReconciliationRow[]> => {
+      const { data, error } = isApiEnabled() ? { data: await apiGet<any[]>(`/api/v1/expenses/ledger-reconciliation?asOf=${asOf}`), error: null }
+        : await db.rpc("expense_ledger_reconciliation", { _as_of: asOf });
+      if (error) throw error;
+      return (data ?? []).map((r: any) => ({ ...r, subledger: Number(r.subledger), ledger: Number(r.ledger), difference: Number(r.difference) }));
+    },
+  });
+}
+
+export interface ExpenseCloseIssue { code: "UNPOSTED_NOTE" | "UNPAID_NOTE" | "STALE_ADVANCE"; issues: number; amount: number | null; detail: string | null; control: "off" | "info" | "warning" | "block" }
+
+/** Contrôle avant la clôture d'une période AAAA-MM. */
+export function useExpenseCloseIssues(period: string) {
+  const { data: tenantId } = useTenantId();
+  return useQuery({
+    queryKey: ["expense-close-issues", tenantId, period],
+    enabled: Boolean(tenantId) && /^\d{4}-(0[1-9]|1[0-2])$/.test(period),
+    retry: false,
+    queryFn: async (): Promise<ExpenseCloseIssue[]> => {
+      const { data, error } = isApiEnabled() ? { data: await apiGet<any[]>(`/api/v1/expenses/close-issues?period=${period}`), error: null }
+        : await db.rpc("expense_close_issues", { _period: period });
+      if (error) throw error;
+      return (data ?? []).map((r: any) => ({ ...r, issues: Number(r.issues), amount: r.amount == null ? null : Number(r.amount) }));
+    },
+  });
 }

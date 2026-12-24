@@ -794,7 +794,9 @@
       "RECON_PAY_NET": "Net pay reconciliation (payroll)",
       "RECON_PAY_ADVANCES": "Salary advances reconciliation",
       "RECON_PAY_SOCIAL": "Social bodies reconciliation",
-      "RECON_PAY_TAX": "Payroll tax reconciliation"
+      "RECON_PAY_TAX": "Payroll tax reconciliation",
+      "RECON_EXP_PAYABLE": "Expense reports payable reconciliation",
+      "RECON_EXP_ADVANCES": "Expense advances reconciliation"
     }
   },
   "hide_help": "Hide help",
