@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { FormDialog, TextField } from "@/components/maintenance/MaintenanceForms";
-import { FieldSelect, formatDate } from "@/components/maintenance/MaintenanceCommon";
+import { FieldSelect, formatDate, LoadError } from "@/components/maintenance/MaintenanceCommon";
 import { useMaintenanceRead, useMaintenanceRun } from "@/hooks/use-maintenance";
 import type { MaintenanceEngineering, MaintenanceSetup } from "@/lib/maintenance";
 import {
@@ -42,7 +42,7 @@ export function MaintenanceCrews({ tenantId, setup }: { tenantId: string; setup:
       <p className="text-sm text-muted-foreground">{tr("maintenance:crews.subtitle")}</p>
     </div>
     {!canRead && <p className="text-sm text-muted-foreground">{tr("maintenance:crews.no_right")}</p>}
-    {data.error && <p role="alert" className="text-sm text-destructive">{data.error.message}</p>}
+    <LoadError query={data} />
     {canRead && <div className="grid gap-4 lg:grid-cols-2">
       <Card>
         <CardHeader className="flex flex-row items-center justify-between gap-2">
@@ -234,7 +234,7 @@ function CrewCalendarCard({ tenantId, crews }: { tenantId: string; crews: Crew[]
       <p className="text-xs text-muted-foreground">{tr("maintenance:crews.legend")}</p>
     </CardHeader>
     <CardContent>
-      {q.error && <p role="alert" className="text-sm text-destructive">{q.error.message}</p>}
+      <LoadError query={q} />
       {q.data && members.length === 0 && <p className="text-sm text-muted-foreground">{tr("maintenance:crews.calendar_empty")}</p>}
       {members.length > 0 && <>
         <div className="hidden overflow-x-auto md:block">

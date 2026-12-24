@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useAuth } from "@/contexts/AuthContext";
-import { formatHours, formatMoney } from "@/components/maintenance/MaintenanceCommon";
+import { formatHours, formatMoney, LoadError } from "@/components/maintenance/MaintenanceCommon";
 import { BulkBar, BulkButton, SelectAllHead, SelectCell, useBulkRun, useSelection } from "@/components/BulkSelection";
 import { ExportMenu } from "@/components/ExportMenu";
 import { PaginationBar } from "@/components/DataTableControls";
@@ -116,7 +116,7 @@ export function OrdersTab({ tenantId, setup, selected, onSelect }: {
           onClick={() => setDirect(true)}>{tr("maintenance:audit.direct_order")}</Button>
       </CardHeader>
       <CardContent className="overflow-x-auto p-0 pb-4">
-        {list.error && <p role="alert" className="px-6 text-sm text-destructive">{list.error.message}</p>}
+        <LoadError query={list} className="px-6" />
         <div className="px-6"><ListToolbar prefix="eam-orders" state={filterState} shown={rows.length} total={list.data?.total ?? 0}
           statuses={statuses} /></div>
         <BulkBar count={sel.chosen.length} onClear={sel.clear} testId="eam-orders-bulk">

@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { FieldSelect, formatDate, formatMoment, useTabsInView } from "@/components/maintenance/MaintenanceCommon";
+import { FieldSelect, formatDate, formatMoment, useTabsInView, LoadError } from "@/components/maintenance/MaintenanceCommon";
 import { FormDialog, TextField } from "@/components/maintenance/MaintenanceForms";
 import { parseAmount, personName } from "@/lib/maintenance";
 import { useMaintenanceRun } from "@/hooks/use-maintenance";
@@ -134,7 +134,7 @@ export function MaintenancePreventive({ tenantId, setup }: { tenantId: string; s
       <CardContent className="overflow-x-auto">
         <p className="mb-2 text-xs text-muted-foreground">{tr("maintenance:plan.simulation_help")}</p>
         {simulation.data?.truncated && <p className="mb-2 text-xs text-muted-foreground">{tr("maintenance:plan.simulation_truncated")}</p>}
-        {simulation.error && <p role="alert" className="text-sm text-destructive">{simulation.error.message}</p>}
+        <LoadError query={simulation} />
         {pagedDues.search}
         <Table aria-label={tr("maintenance:load.forecast")} mobileColumns={[{ label: tr("maintenance:preventive.echeance"), kind: "primary" }, { label: tr("maintenance:preventive.plan") }, { label: tr("maintenance:preventive.cycle") }]}>
           <TableHeader><TableRow><TableHead>{tr("maintenance:preventive.echeance")}</TableHead><TableHead>{tr("maintenance:preventive.plan")}</TableHead><TableHead>{tr("maintenance:preventive.cycle")}</TableHead></TableRow></TableHeader>
@@ -261,7 +261,7 @@ function ReadingsDialog({ tenantId, point, canCancel, onClose }: {
   const lastValid = rows.find((m) => !m.cancelled_at)?.id;
   return <Dialog open onOpenChange={(open) => !open && onClose()}><DialogContent className="max-w-2xl">
     <DialogHeader><DialogTitle>{tr("maintenance:preventive.releves")} {point.code} — {point.label}</DialogTitle></DialogHeader>
-    {list.error && <p role="alert" className="text-sm text-destructive">{list.error.message}</p>}
+    <LoadError query={list} />
     <div className="max-h-[50vh] overflow-y-auto">
       <Table aria-label={tr("maintenance:preventive.releves_du_point_de_mesure")} mobileColumns={[{ label: tr("maintenance:preventive.date"), kind: "primary" }, { label: tr("maintenance:preventive.valeur") }, { label: tr("maintenance:preventive.saisi_par") }, { label: tr("maintenance:preventive.etat") }]}>
         <TableHeader><TableRow><TableHead>{tr("maintenance:preventive.date")}</TableHead><TableHead>{tr("maintenance:preventive.valeur")}</TableHead><TableHead>{tr("maintenance:preventive.saisi_par")}</TableHead>

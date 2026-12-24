@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { FieldSelect } from "@/components/maintenance/MaintenanceCommon";
+import { FieldSelect, LoadError } from "@/components/maintenance/MaintenanceCommon";
 import { FormDialog, TextField } from "@/components/maintenance/MaintenanceForms";
 import { useMaintenanceRead, useMaintenanceRun } from "@/hooks/use-maintenance";
 import {
@@ -37,7 +37,7 @@ export function ClassesTab({ tenantId, setup }: { tenantId: string; setup: Maint
         <Button disabled={!canEdit} onClick={() => setChar("new")}>{tr("maintenance:classes.nouvelle_caracteristique")}</Button>
       </CardHeader>
       <CardContent className="overflow-x-auto">
-        {engineering.error && <p role="alert" className="text-sm text-destructive">{engineering.error.message}</p>}
+        <LoadError query={engineering} />
         {pagedCharacteristics.search}
         <Table aria-label={tr("maintenance:classes.caracteristiques")} mobileColumns={[{ label: tr("maintenance:classes.code_2"), kind: "primary" }, { label: tr("maintenance:classes.libelle_2") }, { label: tr("maintenance:classes.type") }, { label: tr("maintenance:classes.actions"), kind: "actions" }]}>
           <TableHeader><TableRow><TableHead>{tr("maintenance:classes.code_2")}</TableHead><TableHead>{tr("maintenance:classes.libelle_2")}</TableHead><TableHead>{tr("maintenance:classes.type")}</TableHead>
