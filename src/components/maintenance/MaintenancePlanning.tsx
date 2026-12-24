@@ -16,7 +16,7 @@ import { PlanningAgenda } from "@/components/maintenance/planning/PlanningAgenda
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EMPTY_PLANNING_FILTER, filterPlanning, isPlanningFiltered, type PlanningFilter } from "@/lib/maintenance-views";
 import { GanttCard } from "@/components/maintenance/MaintenanceGantt";
-import { extendWindow, type GanttScale } from "@/lib/maintenance-gantt";
+import { SCALE_WEEKS, extendWindow, type GanttScale } from "@/lib/maintenance-gantt";
 import { useMaintenanceRead } from "@/hooks/use-maintenance";
 import {
   CONFLICT_LABEL, ORDER_STATUS_LABEL, PRIORITY_LABEL, conflictText, shiftDates, uncountedLoad,
@@ -62,10 +62,10 @@ export function MaintenancePlanning({ tenantId, setup, view, onView, onOpenOrder
   return <div className="space-y-4">
     <Card>
       <CardContent className="space-y-3 pt-6">
-        <div className="grid grid-cols-2 items-end gap-3 max-md:[&>:nth-child(n+3)]:col-span-2 lg:grid-cols-4">
+        <div className="grid grid-cols-2 items-end gap-3 max-md:[&>:nth-child(n+3)]:col-span-2 lg:grid-cols-4 2xl:grid-cols-7">
           <TextField id="eam-planning-from" label={tr("maintenance:planning.du")} type="date" value={from} onChange={(v) => { if (v) { setFrom(v); setExtra(0); } }} />
           <FieldSelect id="eam-planning-weeks" label={tr("maintenance:planning.fenetre")} value={weeks} onChange={(v) => { setWeeks(v); setExtra(0); }}
-            options={["1", "2", "4", "8", "13"].map((w) => ({ value: w, label: tr("maintenance:tpl.weeks_n", { n: w }) }))} />
+            options={["1", "2", "4", "8", "13", "26"].map((w) => ({ value: w, label: tr("maintenance:tpl.weeks_n", { n: w }) }))} />
           {/* Au téléphone, les filtres sont repliés : l'agenda reste sur le premier écran. */}
           <Button variant="outline" className="md:hidden" aria-expanded={filtersOpen} aria-controls="eam-planning-filters" onClick={() => setFiltersOpen(!filtersOpen)}>
             {tr("maintenance:ui.filters")}{isPlanningFiltered(filter) && ` (${Object.values(filter).filter(Boolean).length})`}</Button>
@@ -101,7 +101,7 @@ export function MaintenancePlanning({ tenantId, setup, view, onView, onOpenOrder
           <TabsContent value="planning" className="space-y-4">
             <PlanningAgenda from={from} to={to} orders={shown.orders} shutdowns={data.shutdowns ?? []} onOpenOrder={onOpenOrder} />
             <GanttCard from={from} to={to} orders={shown.orders} shutdowns={data.shutdowns ?? []} centers={shown.work_centers} onOpenOrder={onOpenOrder}
-              scale={scale} onScale={setScale} onExtend={extendWindow(from, days, "after", scale) ? extend : undefined}
+              scale={scale} onScale={(next) => { setScale(next); setWeeks(SCALE_WEEKS[next]); setExtra(0); }} onExtend={extendWindow(from, days, "after", scale) ? extend : undefined}
               onMove={canPlan ? (o, days) => o.planned_start && setEditing({ order: o, ...shiftDates(o.planned_start, o.planned_end, days) }) : undefined} />
             <LoadCard centers={shown.work_centers} missing={uncountedLoad(data.orders, data.work_centers)} onOpenOrder={onOpenOrder} partial={isPlanningFiltered({ ...filter, center: "" })} />
           </TabsContent>
@@ -210,7 +210,7 @@ function LoadCard({ centers, partial, missing, onOpenOrder }: {
       </div>}
       {centers.length === 0 ? <p className="text-sm text-muted-foreground">
         {tr("maintenance:planning.aucun_poste_de_travail_actif_creez_les_dans")}</p>
-        : <><LoadChart centers={centers} /><Table aria-label={tr("maintenance:planning.charge_des_postes_de_travail")} mobileColumns={[{ label: tr("maintenance:planning.poste"), kind: "primary" }, { label: tr("maintenance:planning.capacite") }, { label: tr("maintenance:planning.charge") }, { label: tr("maintenance:planning.jours_surcharges") }]}>
+        : <><div className="md:hidden"><LoadChart centers={centers} /></div><Table aria-label={tr("maintenance:planning.charge_des_postes_de_travail")} mobileColumns={[{ label: tr("maintenance:planning.poste"), kind: "primary" }, { label: tr("maintenance:planning.capacite") }, { label: tr("maintenance:planning.charge") }, { label: tr("maintenance:planning.jours_surcharges") }]}>
           <TableHeader><TableRow><TableHead>{tr("maintenance:planning.poste")}</TableHead><TableHead className="md:text-right">{tr("maintenance:planning.capacite")}</TableHead>
             <TableHead className="md:text-right">{tr("maintenance:planning.charge")}</TableHead><TableHead className="md:text-right">{tr("maintenance:planning.jours_surcharges")}</TableHead></TableRow></TableHeader>
           <TableBody>

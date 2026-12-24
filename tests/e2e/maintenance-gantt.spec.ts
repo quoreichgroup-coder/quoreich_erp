@@ -1,10 +1,10 @@
 import { test, expect } from "./fixtures/test";
 import { seedMaintenance } from "./fixtures/maintenance";
 
-// Gantt en lecture : échelle, loupe, périodes ajoutées, opérations dépliées, indicateur, légende, charge sur le même axe.
+// Gantt en lecture : tableau des ordres, frise à deux niveaux, situations, périodes ajoutées, opérations, ressources.
 const PLANNING = "/maintenance/transactions?tab=planning";
 
-test("gantt : échelle, loupe et périodes ajoutées sans remplacer la fenêtre", async ({ page }) => {
+test("gantt : l'échelle choisit la fenêtre, la loupe élargit, les périodes s'ajoutent", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await seedMaintenance(page);
   const fenetres: { from: string; to: string }[] = [];
@@ -13,15 +13,23 @@ test("gantt : échelle, loupe et périodes ajoutées sans remplacer la fenêtre"
   await page.goto(PLANNING);
   const gantt = page.getByTestId("eam-gantt");
   await expect(gantt).toBeVisible({ timeout: 30_000 });
+  const jours = (f: { from: string; to: string }) => Math.round((Date.parse(f.to) - Date.parse(f.from)) / 864e5) + 1;
+  const echelle = page.getByTestId("eam-gantt-scale");
+  await expect(echelle.getByRole("button", { name: "Semaine" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByTestId("eam-gantt-ticks")).toContainText(/S\d+ · \d{2}\/\d{2}/);
+
+  // Jour : deux semaines, un repère par jour avec l'initiale du jour.
+  await echelle.getByRole("button", { name: "Jour" }).click();
+  await expect.poll(() => jours(fenetres.at(-1)!)).toBe(14);
+  await expect(page.getByTestId("eam-gantt-ticks").locator("span")).toHaveCount(14);
+  await expect(page.locator("#eam-planning-weeks")).toHaveValue("2");
+
   const largeur = async () => (await gantt.boundingBox())!.width;
   const avant = await largeur();
   await page.getByRole("button", { name: "Agrandir" }).click();
   expect(await largeur()).toBeGreaterThan(avant);
   await page.getByRole("button", { name: "Réduire" }).click();
   await expect(page.getByRole("button", { name: "Réduire" })).toBeDisabled();
-
-  await page.locator("#eam-gantt-scale").selectOption("month");
-  await expect(page.locator("#eam-gantt-scale")).toHaveValue("month");
 
   // « Période suivante » garde le début ; « Période précédente » garde la fin.
   const depart = fenetres.at(-1)!;
@@ -30,17 +38,26 @@ test("gantt : échelle, loupe et périodes ajoutées sans remplacer la fenêtre"
   const milieu = fenetres.at(-1)!;
   await page.getByRole("button", { name: "Période précédente" }).click();
   await expect.poll(() => fenetres.at(-1)!.from < milieu.from && fenetres.at(-1)!.to === milieu.to).toBe(true);
+
+  // Trimestre : six mois, la fenêtre la plus longue que la base accepte.
+  await echelle.getByRole("button", { name: "Trimestre" }).click();
+  await expect.poll(() => jours(fenetres.at(-1)!)).toBe(182);
 });
 
-test("gantt : opérations dépliées, indicateur, légende, charge et séparateur", async ({ page }) => {
+test("gantt : tableau des ordres, situations, opérations, indicateur, légende et ressources", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await seedMaintenance(page);
   await page.goto(PLANNING);
   const gantt = page.getByTestId("eam-gantt");
   await expect(gantt).toBeVisible({ timeout: 30_000 });
 
-  const deplier = gantt.getByRole("button", { name: /Afficher les opérations de/ }).first();
-  await deplier.click();
+  // Le tableau porte le numéro, l'objet, l'équipement et le statut ; la barre n'a plus de texte coupé.
+  for (const titre of ["N°", "Objet", "Équipement", "Statut"]) await expect(gantt.getByText(titre, { exact: true }).first()).toBeVisible();
+  const ligne = gantt.getByTestId("eam-gantt-row").first();
+  await expect(ligne).toHaveAttribute("data-situation", /^(late|in_progress|released|draft)$/);
+  await expect(ligne.getByRole("button", { name: /^OT[A-Z]*-/ }).first()).toBeVisible();
+
+  await gantt.getByRole("button", { name: /Afficher les opérations de/ }).first().click();
   await expect(gantt.getByTestId("eam-gantt-operation").first()).toContainText("Intervenir");
 
   await expect(gantt.getByTestId("eam-gantt-indicator-value")).toHaveCount(0);
@@ -50,15 +67,20 @@ test("gantt : opérations dépliées, indicateur, légende, charge et séparateu
   const legende = page.getByRole("button", { name: "Légende" });
   await expect(legende).toHaveAttribute("aria-expanded", "false");
   await legende.click();
+  await expect(page.locator("#eam-gantt-legend")).toContainText("En retard");
   await expect(page.locator("#eam-gantt-legend")).toContainText("Poste en surcharge");
 
-  // La charge des postes est dans le même cadre que les barres : même axe, même défilement horizontal.
-  await expect(page.getByTestId("eam-gantt-frame").getByTestId("eam-gantt-load")).toBeVisible();
+  // Ressources : dans le même cadre que la frise, en « prévu / capacité » par période.
+  const ressources = page.getByTestId("eam-gantt-frame").getByTestId("eam-gantt-load");
+  await expect(ressources).toContainText("heures prévues / capacité");
+  const tous = page.getByTestId("eam-gantt-load-all");
+  if (await tous.count()) await tous.click();
+  await expect(ressources.getByTestId("eam-gantt-load-cell").first()).toHaveText(/^(—|[\d,]+)\/[\d,]+$/);
 
-  // Le séparateur se déplace au clavier.
+  // Le séparateur du tableau se déplace au clavier.
   const separateur = page.getByTestId("eam-gantt-separator");
   const valeur = Number(await separateur.getAttribute("aria-valuenow"));
   await separateur.focus();
-  await page.keyboard.press("ArrowRight");
-  await expect(separateur).toHaveAttribute("aria-valuenow", String(valeur + 1));
+  await page.keyboard.press("ArrowLeft");
+  await expect(separateur).toHaveAttribute("aria-valuenow", String(valeur - 1));
 });

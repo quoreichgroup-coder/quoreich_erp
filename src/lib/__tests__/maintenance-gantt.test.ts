@@ -35,3 +35,34 @@ describe("durée", () => {
     expect(durationDays(null, null)).toBeNull();
   });
 });
+
+import { ganttGroups, ganttSituation, isoWeek, loadLevel, segmentLoads, weekendOffsets } from "@/lib/maintenance-gantt";
+
+describe("Gantt : frise, situations et charge par période", () => {
+  it("numérote les semaines selon ISO 8601", () => {
+    expect(isoWeek("2026-12-24")).toBe(52);
+    expect(isoWeek("2027-01-03")).toBe(53);
+    expect(isoWeek("2027-01-04")).toBe(1);
+  });
+  it("groupe l'échelle par mois, ou par année au mois et au trimestre", () => {
+    expect(ganttGroups("2026-12-30", 5, "day")).toEqual([{ offset: 0, span: 2, day: "2026-12-30" }, { offset: 2, span: 3, day: "2027-01-01" }]);
+    expect(ganttGroups("2026-12-30", 5, "month").map((g) => g.span)).toEqual([2, 3]);
+    expect(ganttGroups("2026-11-30", 5, "month")).toHaveLength(1);
+  });
+  it("repère les samedis et dimanches", () => {
+    expect(weekendOffsets("2026-12-24", 7)).toEqual([2, 3]);
+  });
+  it("regroupe la charge par période de l'échelle", () => {
+    const days = [{ day: "2026-12-24", capacity: 8, load: 4 }, { day: "2026-12-25", capacity: 8, load: 10 }, { day: "2026-12-31", capacity: 8, load: 1 }];
+    expect(segmentLoads(days, "2026-12-24", 14, [{ offset: 0 }, { offset: 7 }])).toEqual([
+      { offset: 0, span: 7, load: 14, capacity: 16 }, { offset: 7, span: 7, load: 1, capacity: 8 }]);
+  });
+  it("classe un ordre : en retard d'abord, sinon selon son statut", () => {
+    expect(ganttSituation({ status: "released", planned_start: "2026-12-01", planned_end: "2026-12-02" }, "2026-12-24")).toBe("late");
+    expect(ganttSituation({ status: "in_progress", planned_start: "2026-12-24", planned_end: null }, "2026-12-24")).toBe("in_progress");
+    expect(ganttSituation({ status: "draft", planned_start: "2026-12-26", planned_end: null }, "2026-12-24")).toBe("draft");
+  });
+  it("gradue la charge d'un poste", () => {
+    expect([loadLevel(0, 8), loadLevel(4, 8), loadLevel(7, 8), loadLevel(9, 8)]).toEqual(["none", "ok", "full", "over"]);
+  });
+});
