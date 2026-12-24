@@ -165,8 +165,9 @@ Le parcours n'a pas été joué au nuage : V470 et V471 n'y sont pas déployées
   des notes de frais non plus. Le test couvre le réglage par défaut (liste bloquante).
 - Passage « à la demande » : une pièce annulée sans contre-passation fausse la concordance demandée pour une date
   passée, située entre la pièce et son annulation. Sans effet à la date du jour.
-- Non vérifié : le parcours `100-projets`, qui comptabilise une note de frais, n'a pas été rejoué après ces
-  changements ; le chemin nuage (lectures par Supabase) n'a jamais tourné, V470 et V471 n'y étant pas déployées ;
+- Parcours `100-projets` (note de frais imputée à un projet, barème, devise, avance) rejoué sur site le
+  24 décembre 2026 sur une société neuve, après 80, 95 et 99 : réussi, sans retouche.
+- Non vérifié : le chemin nuage (lectures par Supabase) n'a jamais tourné, V470 et V471 n'y étant pas déployées ;
   la suite Java complète, le build et les parcours simulés attendent la CI d'une demande de fusion.
 - D8 reste hors périmètre : remboursement partiel ou par lot, virement différé.
 
