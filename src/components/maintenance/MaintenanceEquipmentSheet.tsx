@@ -127,7 +127,7 @@ export function EquipmentSheet({ tenantId, setup, id, onClose }: {
           </Section>
         </div>}
       {bom && d && <BomDialog setup={setup} lines={d.bom ?? []} busy={busy} onClose={() => setBom(false)}
-        onSubmit={async (data) => { if (await run("save_bom", { equipment_id: d.equipment.id, ...data }, tr("maintenance:messages.nomenclature_enregistree"))) setBom(false); }} />}
+        onSubmit={async (data) => { if (await run("save_bom", { equipment_id: d.equipment.id, expected_version: d.bom_version ?? 0, ...data }, tr("maintenance:messages.nomenclature_enregistree"))) setBom(false); }} />}
       {step && d?.object && <StepDialog step={step} setup={setup} equipmentId={d.equipment.id}
         version={d.object.version} busy={busy} onClose={() => setStep(null)}
         onSubmit={async (data) => { if (await run(step, data, tr("maintenance:tpl.step_saved", { step: STEP_TITLE[step] }))) setStep(null); }} />}

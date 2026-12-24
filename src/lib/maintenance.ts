@@ -674,6 +674,8 @@ export interface MaintenanceEquipmentDetail {
     is_mobile: boolean; operating_calendar_id?: string | null; operating_hours_per_day?: number | null } | null;
   characteristics: { characteristic_id: string; code: string; label: string; unit: string | null; data_type: CharacteristicType; value: unknown }[];
   bom?: MaintenanceBomLine[];
+  /** V463 : version de la nomenclature, renvoyée à l'enregistrement (0 = jamais enregistrée). */
+  bom_version?: number;
   installations: MaintenanceInstallation[];
   children: { id: string; code: string; name: string }[];
   orders: MaintenanceOrderSummary[];
