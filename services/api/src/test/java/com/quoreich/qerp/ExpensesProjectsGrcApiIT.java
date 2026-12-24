@@ -118,6 +118,17 @@ class ExpensesProjectsGrcApiIT {
     JsonNode p = envoyer("/api/v1/projects", "{\"project_code\":\"P-API\",\"name\":\"Chantier API\",\"status\":\"active\"}", 201);
     assertThat(p.get("analytic_value_id").isNull()).as("section créée par la base").isFalse();
     envoyer("/api/v1/projects/actions/project_financials", "{\"_from\":null,\"_to\":null}", 200);
+    JsonNode chiffres = envoyer("/api/v1/projects/actions/project_financials", "{\"_from\":null,\"_to\":null}", 200);
+    assertThat(chiffres.get(0).has("capitalized")).as("V472 : total porté à l'actif").isTrue();
+    String projet = p.get("id").asString();
+    assertThat(envoyer("/api/v1/projects/actions/project_ledger", "{\"_project\":\"" + projet + "\",\"_from\":\"2026-01-01\",\"_to\":null}", 200).isArray()).isTrue();
+    assertThat(envoyer("/api/v1/projects/actions/project_open_documents", "{\"_project\":\"" + projet + "\"}", 200).size()).isZero();
+    assertThat(envoyer("/api/v1/projects/actions/project_section_budgets", "{\"_project\":\"" + projet + "\"}", 200).isArray()).isTrue();
+    mvc.perform(MockMvcRequestBuilders.put("/api/v1/projects/settings").with(as(ADMIN)).contentType(MediaType.APPLICATION_JSON)
+        .content("{\"project_axis_id\":\"" + axe + "\",\"enforce_planned_dates\":true,\"open_statuses\":[\"active\",\"on_hold\"],\"close_control\":\"block\"}"))
+        .andExpect(status().isOk());
+    assertThat(PostgresFixture.textAsAdmin(DATABASE, "SELECT enforce_planned_dates::text || ' ' || array_to_string(open_statuses, ',') || ' ' || close_control"
+        + " FROM project_settings WHERE tenant_id = '" + A + "'")).isEqualTo("true active,on_hold block");
     envoyer("/api/v1/projects/actions/drop", "{}", 404);
 
     String r = envoyer("/api/v1/risks", "{\"risk_code\":\"R-API\",\"title\":\"Panne\",\"category\":\"Opérationnel\",\"likelihood\":2,\"impact\":2}", 201).get("id").asString();
