@@ -100,3 +100,91 @@ stock imputées à un projet, sections sur les devis et commandes clients. Ce so
 - Les fonctions gardées par module gardent leur enveloppe (`company_module_guard`).
 - Jumeaux Supabase identiques ; `install_tenant_isolation_triggers()` si une clé étrangère s'ajoute.
 - Aucun déploiement sans accord nommé.
+
+## 5. Réalisation (24 décembre 2026)
+
+Décisions D1 à D9 acceptées par le propriétaire le 24/12/2026. Branche `feature/gl/projets`.
+
+### V472 : engagé net et porté à l'actif (D1, D7, lecture de D5 et D9)
+
+- `project_committed(projet)` applique la règle du module Budget en appelant `budget_committed` sur toute la
+  durée et tous les comptes : commandes approuvées à reçues, nettes des factures approuvées. Aucune fonction
+  Achats ni Budget n'est modifiée. Les demandes approuvées non commandées s'ajoutent si le réglage existant le
+  demande. Un projet clôturé ou annulé rend 0.
+- `project_financials` rend une colonne de plus, `capitalized` : débit − crédit des comptes d'actif imputés au
+  projet. Ce total reste hors du réalisé, du consommé et du disponible.
+- `project_ledger(projet, du, au)` accepte une période et ignore l'écriture de résultat de l'exercice.
+
+### V473 : section, dates, statuts, clôture, axe (D2 à D6, D8)
+
+- **Section (D2).** `trg_guard_project_section` refuse aux utilisateurs toute modification ou suppression de la
+  section d'un projet (QG028, avec le code du projet). Le projet reste le seul à la modifier. Supprimer un projet
+  prévu supprime sa section ; cité par une pièce, la suppression est refusée avec un message clair.
+- **Dates (D3).** Réglage `enforce_planned_dates`, faux par défaut : la section n'a plus de bornes. Vrai : elle
+  reprend début et fin du projet. Changer le réglage met à jour toutes les sections de la société. Reprise : les
+  sections existantes perdent leurs bornes.
+- **Statuts (D4).** Réglage `open_statuses`, « actif » par défaut et toujours présent ; « prévu » et « suspendu »
+  au choix. Le contrôle porte sur la saisie d'une section par un utilisateur (demandes, commandes, factures
+  fournisseurs et clients, écritures manuelles, lignes de notes de frais), section du projet ou sous-section. Le
+  code des modules n'est pas concerné : une pièce déjà approuvée se comptabilise.
+- **Clôture (D5).** `project_open_documents(projet)` liste demandes, commandes (brouillon, en approbation, ou
+  avec un reste non facturé), factures fournisseurs non approuvées, factures clients en brouillon, notes de frais
+  non comptabilisées, écritures en brouillon ou en attente. Réglage `close_control` : `off`, `warn` (défaut),
+  `block` (clôture et annulation refusées tant qu'il reste une pièce).
+- **Axe (D6).** `trg_guard_project_settings` refuse de changer l'axe dès qu'un projet existe.
+- **Budgets (D8).** `project_section_budgets(projet)` lit les budgets approuvés du module Budget portant la
+  section. Aucun nouveau contrôle.
+- Sans le module Projets, les trois fonctions de garde ne refusent rien : une société qui ne l'a pas activé garde
+  son analytique inchangée.
+
+### Écrans (D8, D9)
+
+Transactions : carte « Porté à l'actif », filtre de période, numéro de pièce cliquable vers l'écriture, colonne
+« Autre compte », origines lues au catalogue commun, encart des budgets par section, dialogue de clôture avec les
+pièces en cours et le motif. Paramètres : dates bloquantes, statuts ouverts, contrôle de clôture, axe figé.
+Rapports : colonne « Porté à l'actif ». Les six pages, le hook et la logique sont traduits (espace de noms
+`projects`, 205 clés par langue).
+
+Changements visibles en français : « Écriture manuelle » devient « Saisie manuelle » et « Réception » devient
+« Réception (FNP) » (libellés du catalogue commun) ; les dates des tableaux passent au format JJ/MM/AAAA.
+
+### Tests
+
+- `GrandLivreProjetsIT` : 5 tests (engagé et porté à l'actif, section protégée et axe figé, dates, statuts,
+  clôture). `ProjetsIT`, `SchemaMigrationIT`, `CompanySetupIT`, `IsolationSocietesIT`, `OpenApiContractIT`,
+  `ExpensesProjectsGrcApiIT`, `NotesDeFraisIT` verts.
+- Web : 326 fichiers, 1 843 tests ; lint 0 erreur ; typage ; catalogues cohérents.
+- Parcours sur site sur une société neuve à V473 : 80, 95, 99 (8 réussis), puis 100 étendu, joué deux fois
+  (3 réussis chaque fois). Le parcours 100 vérifie le lien vers l'écriture, la période, l'axe figé et la clôture
+  par le dialogue.
+
+### Limites connues
+
+- La facture approuvée du test d'intégration est créée par le propriétaire de la base : elle réduit bien
+  l'engagé, mais ne reprend pas la section de la commande. Le passage au réalisé d'une facture réelle est donc
+  prouvé par les tests existants des Achats, pas par celui-ci.
+- L'engagé d'un projet passe par le compte d'achats du fournisseur, comme dans le module Budget : une société
+  sans rôle « Achats » paramétré lit un engagé de 0.
+- La colonne `department` reste dans l'API : la fiche projet la saisit. Les colonnes `client`, `budget` et
+  `total_costs` ne sont écrites par aucun écran ; elles restent en base.
+- Non vérifié : le chemin nuage (V472 et V473 n'y sont pas déployées), le rendu des écrans en anglais, la
+  largeur de la page Transactions à 320 px, la suite Java complète (laissée à la CI).
+- Tant que V473 n'est pas au nuage, la page Transactions des projets y appellerait une fonction absente. Le
+  front ne doit pas y être livré avant la migration.
+
+## 6. Tutoriel du propriétaire
+
+1. **Régler.** Projets → Paramètres → Général. L'axe est grisé dès qu'un projet existe. Choisir : dates prévues
+   bloquantes ou non, statuts qui acceptent de nouvelles pièces, niveau du contrôle de clôture. Enregistrer.
+2. **Lire l'engagé.** Projets → Transactions, choisir un projet. « Engagé » = commandes approuvées non encore
+   facturées, même reçues. « Réalisé » = charges comptabilisées. Leur somme ne dépasse jamais les commandes.
+3. **Lire les coûts à l'actif.** La carte « Porté à l'actif » apparaît quand une immobilisation en cours ou un
+   stock porte la section du projet. Elle ne réduit pas le disponible.
+4. **Aller à l'écriture.** Dans « Écritures du projet », cliquer un numéro de pièce ouvre l'écriture au grand
+   livre. Les deux dates filtrent la période.
+5. **Suspendre.** « Suspendre » avec un motif : plus aucune nouvelle pièce ne s'impute au projet, sauf réglage.
+   Les pièces déjà approuvées se comptabilisent.
+6. **Clôturer.** « Clôturer » ouvre la liste des pièces en cours. Saisir le motif, confirmer. Au niveau
+   « Bloquer », solder ou annuler d'abord les pièces listées.
+7. **Modifier une section.** Paramètres → Analytique refuse de toucher la section d'un projet : la modifier
+   depuis Projets → Données de base.
