@@ -1826,6 +1826,12 @@
     "col_state": "State",
     "op_todo": "To do",
     "op_started": "Started",
-    "op_done": "Done"
+    "op_done": "Done",
+    "tab_late": "Late",
+    "col_planned_cost": "Planned cost",
+    "planned_period": "Planned period",
+    "planned_from": "Planned from",
+    "planned_to": "Planned until",
+    "planned_clear": "Clear the period"
   }
 }

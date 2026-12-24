@@ -15,11 +15,12 @@ import { GridNoMatch, GridStatus, useGrid } from "../common/grid";
 import { exportTable, type ExportFormat } from "@/lib/table-export";
 import { maintenanceAction, useMaintenanceOrder, useMaintenanceOrderList, useMaintenanceRun } from "@/hooks/use-maintenance";
 import {
-  ORDER_STATUS_LABEL, PRIORITY_LABEL, bulkOrderTargets, operationIsFinal, type MaintenanceOrderSummary, type MaintenanceSetup, type MaintenanceWriteAction,
+  ORDER_STATUS_LABEL, PRIORITY_LABEL, bulkOrderTargets, operationIsFinal, type MaintenanceOrderListOperation, type MaintenanceOrderSummary, type MaintenanceSetup, type MaintenanceWriteAction,
 } from "@/lib/maintenance";
 import { appConfirm } from "@/lib/app-dialogs";
 import { keepDialogError } from "@/lib/maintenance-feedback";
 import { tr } from "@/i18n";
+import { filterActive } from "@/lib/maintenance-grid";
 import { ListToolbar, PageSizeFooter, useListFilter, usePageSize } from "@/components/maintenance/common/lists";
 import { ReasonDialog, DirectOrderDialog } from "@/components/maintenance/orders/OrderDialogs";
 import { OrderPanel } from "@/components/maintenance/orders/OrderPanel";
@@ -43,7 +44,10 @@ export function OrdersTab({ tenantId, setup, selected, onSelect }: {
 }) {
   const { user } = useAuth();
   const [filter, filterState] = useListFilter();
-  const list = useMaintenanceOrderList(tenantId, filter);
+  // V464 : retard et période sur les dates prévues, filtrés par la base comme le statut et la recherche.
+  const [late, setLate] = useState(false);
+  const [planned, setPlanned] = useState({ from: "", to: "" });
+  const list = useMaintenanceOrderList(tenantId, { ...filter, late, plannedFrom: planned.from || undefined, plannedTo: planned.to || undefined });
   // Vue arborescente : les sous-ordres suivent leur ordre supérieur quand il est dans la liste, avec un retrait.
   const [asTree, setAsTree] = useState(false);
   const received = list.data?.rows;
@@ -81,20 +85,26 @@ export function OrdersTab({ tenantId, setup, selected, onSelect }: {
   // Lignes dépliées : les opérations de l'ordre s'affichent sous sa ligne, lues à la demande.
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   const toggle = (id: string) => setExpanded((old) => { const next = new Set(old); if (!next.delete(id)) next.add(id); return next; });
+  // Les colonnes sont décrites avant la grille : elles lisent l'état du filtre des opérations par cette référence, à jour au rendu des lignes.
+  const operationsFilteredRef = useRef(false);
+  const isOpenRef = (id: string) => operationsFilteredRef.current || expanded.has(id);
   // Situations : raccourcis du filtre de statut porté par la base, pas un second filtre.
-  const situations = [{ value: "", label: tr("maintenance:orders_list.tab_all") }, { value: "draft,released,in_progress", label: tr("maintenance:orders_list.tab_open") },
-    { value: "technically_closed", label: tr("maintenance:orders_list.tab_done") }];
+  const situations = [{ value: "", late: false, label: tr("maintenance:orders_list.tab_all") },
+    { value: "draft,released,in_progress", late: false, label: tr("maintenance:orders_list.tab_open") },
+    { value: "technically_closed", late: false, label: tr("maintenance:orders_list.tab_done") },
+    { value: "", late: true, label: tr("maintenance:orders_list.tab_late") }];
+  const operationsText = (o: MaintenanceOrderSummary) => (o.operations ?? []).map((op) => `${op.description} ${op.work_center_code ?? ""}`).join(" · ");
   const grid = useGrid<MaintenanceOrderSummary>("orders", [
     { key: "select", label: "", kind: "selection", pin: "start",
       render: (o) => <SelectCell sel={sel} id={o.id} label={tr("maintenance:tpl.select_order", { number: o.number })} /> },
     { key: "number", label: tr("maintenance:transactions.n"), kind: "primary", text: (o) => `${o.number} ${o.title ?? ""}`, sort: (o) => o.number,
       cellClassName: "font-mono text-xs",
       cell: (o) => <span className="flex items-start gap-1">
-        <Button type="button" variant="ghost" size="icon" className="size-11 shrink-0 md:size-6" aria-expanded={expanded.has(o.id)}
+        <Button type="button" variant="ghost" size="icon" className="size-11 shrink-0 md:size-6" aria-expanded={isOpenRef(o.id)}
           data-testid={`eam-order-expand-${o.number}`}
-          aria-label={tr(expanded.has(o.id) ? "maintenance:orders_list.collapse" : "maintenance:orders_list.expand", { number: o.number })}
+          aria-label={tr(isOpenRef(o.id) ? "maintenance:orders_list.collapse" : "maintenance:orders_list.expand", { number: o.number })}
           onClick={(e) => { e.stopPropagation(); toggle(o.id); }}>
-          {expanded.has(o.id) ? <ChevronDown className="h-4 w-4" aria-hidden /> : <ChevronRight className="h-4 w-4" aria-hidden />}</Button>
+          {isOpenRef(o.id) ? <ChevronDown className="h-4 w-4" aria-hidden /> : <ChevronRight className="h-4 w-4" aria-hidden />}</Button>
         <Link id={linkId(o.id)} to={{ search: `?tab=orders&order=${o.id}` }} onClick={(e) => e.stopPropagation()}
         aria-current={o.id === selected ? "true" : undefined}
         style={depth.get(o.id) ? { paddingInlineStart: `${depth.get(o.id)! * 1.25}rem` } : undefined}
@@ -108,11 +118,21 @@ export function OrdersTab({ tenantId, setup, selected, onSelect }: {
     { key: "status", label: tr("maintenance:transactions.statut"), text: (o) => ORDER_STATUS_LABEL[o.status],
       external: { value: filterState.status, set: filterState.setStatus, options: statuses },
       cell: (o) => <MaintenanceStatus status={o.status} label={ORDER_STATUS_LABEL[o.status]} /> },
+    { key: "operations", label: tr("maintenance:transactions.operations"), headClassName: selected ? "md:hidden" : "md:max-xl:hidden",
+      cellClassName: selected ? "md:hidden" : "md:max-xl:hidden", text: operationsText, sort: (o) => o.operations?.length ?? 0,
+      cell: (o) => o.operations ? o.operations.length : "—" },
+    { key: "planned_cost", label: tr("maintenance:orders_list.col_planned_cost"), headClassName: figures, cellClassName: figures,
+      text: (o) => o.planned_cost == null ? "" : formatMoney(o.planned_cost), sort: (o) => o.planned_cost ?? null,
+      cell: (o) => o.planned_cost == null ? "—" : formatMoney(o.planned_cost) },
     { key: "hours", label: tr("maintenance:transactions.heures"), headClassName: figures, cellClassName: figures,
       text: (o) => formatHours(o.actual_hours), sort: (o) => o.actual_hours, cell: (o) => formatHours(o.actual_hours) },
     { key: "parts", label: tr("maintenance:transactions.pieces"), headClassName: figures, cellClassName: figures,
       text: (o) => formatMoney(o.parts_value), sort: (o) => o.parts_value, cell: (o) => formatMoney(o.parts_value) },
   ], rows);
+  // Un filtre posé sur la colonne des opérations déplie les ordres retenus : l'opération cherchée se voit sans clic.
+  const operationsFiltered = filterActive(grid.filters.operations);
+  operationsFilteredRef.current = operationsFiltered;
+  const isOpen = isOpenRef;
   const [pageSize, setPageSize] = usePageSize();
   const table = useTableFeatures({ data: grid.rows, pageSize });
   const firstPage = table.setPage;
@@ -138,9 +158,21 @@ export function OrdersTab({ tenantId, setup, selected, onSelect }: {
       <CardContent className="overflow-x-auto p-0 pb-4">
         <LoadError query={list} className="px-6" />
         <div role="group" aria-label={tr("maintenance:orders_list.situation")} className="mb-3 flex flex-wrap gap-1 px-6" data-testid="eam-orders-situations">
-          {situations.map((s) => <Button key={s.value} type="button" size="sm" variant={filterState.status === s.value ? "default" : "outline"}
-            aria-pressed={filterState.status === s.value} className="max-md:min-h-11" onClick={() => filterState.setStatus(s.value)}>{s.label}</Button>)}
+          {situations.map((s) => { const on = filterState.status === s.value && late === s.late;
+            return <Button key={s.label} type="button" size="sm" variant={on ? "default" : "outline"}
+              aria-pressed={on} className="max-md:min-h-11" onClick={() => { setLate(s.late); filterState.setStatus(s.value); }}>{s.label}</Button>; })}
         </div>
+        <fieldset className="mb-3 flex flex-wrap items-end gap-3 px-6" data-testid="eam-orders-planned">
+          <legend className="sr-only">{tr("maintenance:orders_list.planned_period")}</legend>
+          {(["from", "to"] as const).map((k) => <div key={k} className="space-y-1 max-md:w-full">
+            <label htmlFor={`eam-orders-planned-${k}`} className="text-sm">{tr(`maintenance:orders_list.planned_${k}`)}</label>
+            <input id={`eam-orders-planned-${k}`} type="date" value={planned[k]} max={k === "from" ? planned.to || undefined : undefined}
+              min={k === "to" ? planned.from || undefined : undefined}
+              className="block h-11 w-full rounded-md border border-input bg-background px-2 text-sm md:h-9 md:w-auto"
+              onChange={(e) => setPlanned((old) => ({ ...old, [k]: e.target.value }))} /></div>)}
+          {(planned.from || planned.to) && <Button type="button" size="sm" variant="ghost" className="max-md:min-h-11"
+            onClick={() => setPlanned({ from: "", to: "" })}>{tr("maintenance:orders_list.planned_clear")}</Button>}
+        </fieldset>
         <div className="px-6"><ListToolbar prefix="eam-orders" state={filterState} shown={rows.length} total={list.data?.total ?? 0}
           statuses={statuses} /></div>
         <BulkBar count={sel.chosen.length} onClear={sel.clear} testId="eam-orders-bulk">
@@ -165,8 +197,10 @@ export function OrdersTab({ tenantId, setup, selected, onSelect }: {
             {table.pagedData.map((o) => <Fragment key={o.id}>
               <TableRow data-state={o.id === selected ? "selected" : undefined}
                 className="cursor-pointer" onClick={() => onSelect(o.id)}>{grid.cells(o)}</TableRow>
-              {expanded.has(o.id) && <TableRow data-testid={`eam-order-operations-${o.number}`}>
-                <TableCell colSpan={grid.span} className="bg-muted/30"><OrderOperations tenantId={tenantId} id={o.id} /></TableCell></TableRow>}
+              {isOpen(o.id) && <TableRow data-testid={`eam-order-operations-${o.number}`}>
+                <TableCell colSpan={grid.span} className="bg-muted/30">{o.operations
+                  ? <OperationsTable number={o.number} operations={o.operations} />
+                  : <OrderOperations tenantId={tenantId} id={o.id} />}</TableCell></TableRow>}
             </Fragment>)}
             <GridNoMatch grid={grid} />
             {list.data?.rows.length === 0 && <TableRow><TableCell colSpan={grid.span} className="text-center text-muted-foreground">
@@ -197,10 +231,16 @@ function OrderOperations({ tenantId, id }: { tenantId: string; id: string }) {
   if (order.isPending) return <p className="text-sm text-muted-foreground">{tr("maintenance:transactions.chargement")}</p>;
   if (!order.data) return <LoadError query={order} />;
   const o = order.data;
-  if (o.operations.length === 0) return <p className="text-sm text-muted-foreground">{tr("maintenance:orders_list.no_operations")}</p>;
-  const state = (op: (typeof o.operations)[number]) => operationIsFinal(op.id, o.confirmations) ? tr("maintenance:orders_list.op_done")
+  return <OperationsTable number={o.number} operations={o.operations.map((op) => ({ id: op.id, seq: op.seq, description: op.description,
+    planned_hours: op.planned_hours, actual_hours: op.actual_hours, crew_size: op.crew_size ?? null, work_center_code: op.work_center_code ?? null,
+    done: operationIsFinal(op.id, o.confirmations) }))} />;
+}
+
+function OperationsTable({ number, operations }: { number: string; operations: MaintenanceOrderListOperation[] }) {
+  if (operations.length === 0) return <p className="text-sm text-muted-foreground">{tr("maintenance:orders_list.no_operations")}</p>;
+  const state = (op: MaintenanceOrderListOperation) => op.done ? tr("maintenance:orders_list.op_done")
     : Number(op.actual_hours) > 0 ? tr("maintenance:orders_list.op_started") : tr("maintenance:orders_list.op_todo");
-  return <table className="w-full text-sm" aria-label={tr("maintenance:orders_list.operations_of", { number: o.number })}>
+  return <table className="w-full text-sm" aria-label={tr("maintenance:orders_list.operations_of", { number })}>
     <thead className="text-xs text-muted-foreground max-md:sr-only"><tr>
       <th scope="col" className="py-1 text-left font-medium">{tr("maintenance:ui.operation")}</th>
       <th scope="col" className="py-1 text-left font-medium">{tr("maintenance:orders_list.col_center")}</th>
@@ -209,7 +249,7 @@ function OrderOperations({ tenantId, id }: { tenantId: string; id: string }) {
       <th scope="col" className="py-1 text-right font-medium">{tr("maintenance:orders_list.col_crew")}</th>
       <th scope="col" className="py-1 text-left font-medium md:pl-4">{tr("maintenance:orders_list.col_state")}</th>
     </tr></thead>
-    <tbody>{o.operations.map((op) => <tr key={op.id} className="border-t border-border/60 max-md:flex max-md:flex-wrap max-md:gap-x-3 max-md:py-1">
+    <tbody>{operations.map((op) => <tr key={op.id} className="border-t border-border/60 max-md:flex max-md:flex-wrap max-md:gap-x-3 max-md:py-1">
       <td className="py-1 max-md:w-full max-md:font-medium">{op.seq}. {op.description}</td>
       <td className="py-1">{op.work_center_code ?? "—"}</td>
       <td className="py-1 md:text-right">{formatHours(op.planned_hours)}</td>

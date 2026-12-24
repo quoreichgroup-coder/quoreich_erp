@@ -220,6 +220,46 @@ class MaintenanceOrdresMultiniveauxIT {
     }
   }
 
+  @Test
+  @DisplayName("V464 : liste des ordres, retard, période prévue, coût prévu et opérations")
+  void listeDesOrdres() throws Exception {
+    JsonNode late = direct("En retard"), planned = released(direct("Planifié")), bare = direct("Sans date");
+    execute("UPDATE eam_work_orders SET planned_start=current_date-5,planned_end=current_date-3 WHERE id='" + late.path("id").asString() + "'");
+    execute("UPDATE eam_work_orders SET planned_start=current_date+2,planned_end=current_date+4 WHERE id='" + planned.path("id").asString() + "'");
+
+    JsonNode onlyLate = rpc(planner, "read_orders", scope().put("late", true));
+    assertThat(onlyLate.path("total").asInt()).isEqualTo(1);
+    assertThat(onlyLate.path("orders").get(0).path("id").asString()).isEqualTo(late.path("id").asString());
+    assertThat(reload(late).path("late").asBoolean()).isTrue();
+    assertThat(reload(planned).path("late").asBoolean()).isFalse();
+    assertThat(reload(bare).path("late").asBoolean()).isFalse();
+
+    // Période sur les dates prévues : recoupement, et un ordre sans date prévue n'y entre pas.
+    JsonNode window = rpc(planner, "read_orders", scope().put("planned_from", today.plusDays(4).toString()).put("planned_to", today.plusDays(30).toString()));
+    assertThat(window.path("total").asInt()).isEqualTo(1);
+    assertThat(window.path("orders").get(0).path("id").asString()).isEqualTo(planned.path("id").asString());
+    assertThat(rpc(planner, "read_orders", scope().put("planned_from", today.plusDays(5).toString())).path("total").asInt()).isZero();
+    assertThat(rpc(planner, "read_orders", scope().put("planned_to", today.minusDays(4).toString())).path("total").asInt()).isEqualTo(1);
+
+    // Coût prévu : vide tant que rien n'est prévu, renseigné dès qu'une opération l'est.
+    assertThat(reload(bare).path("planned_cost").isNull()).isTrue();
+    assertThat(reload(planned).path("planned_cost").isNull()).isFalse();
+
+    JsonNode operations = reload(planned).path("operations");
+    assertThat(operations).hasSize(1);
+    assertThat(operations.get(0).path("description").asString()).isEqualTo("Étape 1");
+    assertThat(operations.get(0).path("done").asBoolean()).isFalse();
+    assertThat(reload(bare).path("operations")).isEmpty();
+    done(reload(planned));
+    JsonNode after = reload(planned).path("operations").get(0);
+    assertThat(after.path("done").asBoolean()).isTrue();
+    assertThat(new java.math.BigDecimal(after.path("actual_hours").asString()).intValue()).isEqualTo(1);
+
+    assertRefusal("22023", () -> rpc(planner, "read_orders", scope().put("late", "oui")));
+    // Isolation : l'autre société ne voit aucun de ces ordres.
+    assertThat(rpc(stranger, "read_orders", JSON.createObjectNode().put("expected_tenant_id", other).put("late", true)).path("total").asInt()).isZero();
+  }
+
   private int settingsVersion() {
     return Integer.parseInt(observe("SELECT coalesce((SELECT version FROM eam_settings WHERE tenant_id='" + tenant + "'),0)"));
   }

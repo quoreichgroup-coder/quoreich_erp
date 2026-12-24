@@ -74,7 +74,7 @@ export function useMaintenanceOrders(tenantId: string | undefined) {
 }
 
 /** V403 (M-12) : filtres de liste ; la base borne la réponse (500 par défaut) et donne le total filtré. */
-export interface MaintenanceListFilter { status?: string; search?: string }
+export interface MaintenanceListFilter { status?: string; search?: string; late?: boolean; plannedFrom?: string; plannedTo?: string }
 export interface MaintenanceList<T> { rows: T[]; total: number; limit: number }
 
 function listData(filter: MaintenanceListFilter): Record<string, unknown> {
@@ -82,12 +82,16 @@ function listData(filter: MaintenanceListFilter): Record<string, unknown> {
   // « draft,released » : plusieurs statuts à la fois, la base accepte une liste (V403).
   if (filter.status) data.status = filter.status.includes(",") ? filter.status.split(",") : filter.status;
   if (filter.search?.trim()) data.search = filter.search.trim();
+  // V464, liste des ordres seulement : retard et période sur les dates prévues.
+  if (filter.late) data.late = true;
+  if (filter.plannedFrom) data.planned_from = filter.plannedFrom;
+  if (filter.plannedTo) data.planned_to = filter.plannedTo;
   return data;
 }
 
 export function useMaintenanceOrderList(tenantId: string | undefined, filter: MaintenanceListFilter) {
   return useQuery({
-    queryKey: [...key(tenantId ?? ""), "orders", "list", filter.status ?? "", filter.search?.trim() ?? ""],
+    queryKey: [...key(tenantId ?? ""), "orders", "list", filter.status ?? "", filter.search?.trim() ?? "", filter.late === true, filter.plannedFrom ?? "", filter.plannedTo ?? ""],
     queryFn: async (): Promise<MaintenanceList<MaintenanceOrderSummary>> => {
       const r = await call<{ orders: MaintenanceOrderSummary[]; total?: number; limit?: number }>(tenantId!, "read_orders", listData(filter));
       return { rows: r.orders, total: r.total ?? r.orders.length, limit: r.limit ?? r.orders.length };

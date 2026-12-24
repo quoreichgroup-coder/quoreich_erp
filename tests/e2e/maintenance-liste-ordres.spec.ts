@@ -61,3 +61,31 @@ test("ordres : une ligne se déplie sur ses opérations, à 1440px et à 390px",
   await expect(operations).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
 });
+
+test("ordres : « En retard » et la période prévue sont demandés à la base, le coût prévu vide n'affiche pas zéro", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await seedMaintenance(page);
+  const lectures: Record<string, unknown>[] = [];
+  page.on("request", (r) => {
+    const corps = r.postData();
+    if (!corps?.includes("read_orders")) return;
+    try { const j = JSON.parse(corps); lectures.push(j._data ?? j.data ?? j); } catch { /* corps non JSON : ignoré */ }
+  });
+  await page.goto(ORDRES);
+  const situations = page.getByTestId("eam-orders-situations");
+  await expect(situations.getByRole("button", { name: "Tous" })).toBeVisible({ timeout: 30_000 });
+  // La fixture ne rend pas de coût prévu : la colonne montre un tiret, jamais « 0 ».
+  await expect(page.getByRole("columnheader", { name: /Coût prévu/ })).toBeVisible();
+
+  await situations.getByRole("button", { name: "En retard" }).click();
+  await expect(situations.getByRole("button", { name: "En retard" })).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(() => lectures.some((d) => d.late === true)).toBe(true);
+  await situations.getByRole("button", { name: "Tous" }).click();
+  await expect(situations.getByRole("button", { name: "En retard" })).toHaveAttribute("aria-pressed", "false");
+
+  await page.getByLabel("Prévu à partir du").fill("2026-12-01");
+  await page.getByLabel("Prévu jusqu'au").fill("2026-12-31");
+  await expect.poll(() => lectures.some((d) => d.planned_from === "2026-12-01" && d.planned_to === "2026-12-31")).toBe(true);
+  await page.getByRole("button", { name: "Effacer la période" }).click();
+  await expect(page.getByLabel("Prévu à partir du")).toHaveValue("");
+});

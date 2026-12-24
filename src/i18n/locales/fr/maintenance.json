@@ -1826,6 +1826,12 @@
     "col_state": "État",
     "op_todo": "À faire",
     "op_started": "Commencée",
-    "op_done": "Terminée"
+    "op_done": "Terminée",
+    "tab_late": "En retard",
+    "col_planned_cost": "Coût prévu",
+    "planned_period": "Période prévue",
+    "planned_from": "Prévu à partir du",
+    "planned_to": "Prévu jusqu'au",
+    "planned_clear": "Effacer la période"
   }
 }
