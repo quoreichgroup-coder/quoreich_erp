@@ -430,7 +430,8 @@ export interface MaintenanceDue { plan_code: string; plan_name: string; cycle: s
 export interface MaintenancePlanningOrder {
   id: string; number: string; title: string; status: OrderStatus; priority: MaintenancePriority; equipment_id: string; equipment_code: string;
   planned_start: string | null; planned_end: string | null; planned_hours: number; version: number; requires_shutdown: boolean;
-  shutdown_id?: string | null; operations?: { work_center_id: string | null; planned_hours?: number; scheduled_on?: string | null }[];
+  shutdown_id?: string | null; operations?: { id?: string; seq?: number; description?: string; work_center_id: string | null; work_center_code?: string | null;
+    planned_hours?: number; scheduled_on?: string | null }[];
   /** V462 : ordre supérieur, pour montrer les sous-ordres sous lui. */
   parent_id?: string | null; parent_number?: string | null;
 }
