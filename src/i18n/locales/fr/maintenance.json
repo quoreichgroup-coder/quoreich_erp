@@ -1833,5 +1833,9 @@
     "planned_from": "Prévu à partir du",
     "planned_to": "Prévu jusqu'au",
     "planned_clear": "Effacer la période"
+  },
+  "order_sections": {
+    "label": "Parties de l'ordre",
+    "attachments": "Pièces jointes"
   }
 }

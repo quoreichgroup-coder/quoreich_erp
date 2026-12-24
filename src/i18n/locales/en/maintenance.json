@@ -1833,5 +1833,9 @@
     "planned_from": "Planned from",
     "planned_to": "Planned until",
     "planned_clear": "Clear the period"
+  },
+  "order_sections": {
+    "label": "Parts of the order",
+    "attachments": "Attachments"
   }
 }

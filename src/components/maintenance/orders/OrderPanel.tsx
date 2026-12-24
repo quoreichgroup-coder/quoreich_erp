@@ -16,6 +16,7 @@ import { ApplyTaskListDialog, ChecksDialog } from "@/components/maintenance/Main
 import { useAuth } from "@/contexts/AuthContext";
 import { formatDate, formatHours, formatMoment, formatMoney, formatQuantity } from "@/components/maintenance/MaintenanceCommon";
 import { Attachments } from "@/components/Attachments";
+import { useAttachments } from "@/hooks/use-attachments";
 import { DocumentPrintButtons } from "@/components/DocumentDetail";
 import { workOrderDocument } from "@/lib/maintenance-audit";
 import { useMaintenanceOrder } from "@/hooks/use-maintenance";
@@ -55,6 +56,8 @@ export function OrderPanel({ tenantId, setup, id, onClose }: { tenantId: string;
   const more = useRef<HTMLButtonElement>(null);
   const picked = useRef<OrderCommand | null>(null);
   const warranty = useEquipmentWarranties(tenantId, order.data?.equipment_id);
+  // Même lecture que le bloc des pièces jointes (même clé de cache) : elle donne le compte de l'onglet.
+  const attachments = useAttachments("eam_work_order", id);
   if (order.isPending) return <Card><CardContent className="pt-6 text-sm text-muted-foreground">{tr("maintenance:transactions.chargement")}</CardContent></Card>;
   if (!order.data) return <Card><CardContent role="alert" className="pt-6 text-sm text-destructive">{order.error?.message}</CardContent></Card>;
   const o = order.data;
@@ -110,7 +113,9 @@ export function OrderPanel({ tenantId, setup, id, onClose }: { tenantId: string;
       </div>
     </CardHeader>
     <CardContent className="space-y-5 max-md:pb-36">
-      {/* Au téléphone, la barre reste fixée en bas : l'action principale et le menu, qui reprend les deux secondaires. */}
+      <OrderSections o={o} attachments={attachments.data?.length} />
+            {/* Au téléphone, la barre reste fixée en bas : l'action principale et le menu, qui reprend les deux secondaires.
+          Au bureau elle reste en tête de fiche : la page défile en entier, une barre collante en bas n'y tiendrait pas. */}
       {(bar.primary || inMenu.length > 0) && <div role="group" aria-label={tr("maintenance:ui.order_actions")} data-testid="eam-order-actions"
         className="flex flex-wrap gap-2 max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:!mb-0 max-md:z-20 max-md:border-t max-md:bg-card max-md:p-3">
         {bar.primary && button(bar.primary, true)}
@@ -145,10 +150,10 @@ export function OrderPanel({ tenantId, setup, id, onClose }: { tenantId: string;
       <OrderTree tenantId={tenantId} setup={setup} order={o} />
       <MaintenanceClaims tenantId={tenantId} setup={setup} orderId={o.id}
         orderClaimable={["released", "in_progress", "technically_closed"].includes(o.status)} />
-      <Attachments docType="eam_work_order" docId={o.id} />
-      <Section title={tr("maintenance:transactions.historique")}>
+      <div id="eam-order-sec-attachments" className="scroll-mt-24"><Attachments docType="eam_work_order" docId={o.id} /></div>
+      <div id="eam-order-sec-history" className="scroll-mt-24"><Section title={tr("maintenance:transactions.historique")}>
         <ul className="space-y-0.5 text-sm">{o.events.map((e) => <li key={e.seq}>{formatMoment(e.occurred_at)} · {personName(e.actor_name)} · {eventLabel(e.action)}</li>)}</ul>
-      </Section>
+      </Section></div>
     </CardContent>
 
     {dialog === "add" && <AddLinesDialog tenantId={tenantId} setup={setup} busy={busy} onClose={close}
@@ -185,6 +190,20 @@ export function OrderPanel({ tenantId, setup, id, onClose }: { tenantId: string;
   </Card>;
 }
 
+/** Onglets comptés de la fiche : ils mènent à chaque partie sans rien masquer, la fiche reste lisible d'un seul tenant. */
+function OrderSections({ o, attachments }: { o: MaintenanceOrder; attachments: number | undefined }) {
+  const tabs: [string, string, number | undefined][] = [
+    ["operations", tr("maintenance:transactions.operations"), o.operations.length], ["parts", tr("maintenance:transactions.pieces"), o.materials.length],
+    ["times", tr("maintenance:transactions.temps_saisis"), o.confirmations.length], ["attachments", tr("maintenance:order_sections.attachments"), attachments],
+    ["history", tr("maintenance:transactions.historique"), o.events.length]];
+  return <nav aria-label={tr("maintenance:order_sections.label")} data-testid="eam-order-sections"
+    className="-mx-6 flex gap-1 overflow-x-auto border-b px-6 pb-2">
+    {tabs.map(([key, label, n]) => <Button key={key} type="button" size="sm" variant="ghost" className="shrink-0 max-md:min-h-11"
+      onClick={() => { const el = document.getElementById(`eam-order-sec-${key}`); el?.scrollIntoView({ block: "start" }); el?.querySelector<HTMLElement>("h3,h4,[tabindex]")?.focus?.(); }}>
+      {label}{n === undefined ? "" : ` (${n})`}</Button>)}
+  </nav>;
+}
+
 /** Lignes de l'ordre : prévu, réel et reste côte à côte, total en dernière ligne. */
 function OrderLines({ o, people, onAssign }: {
   o: MaintenanceOrder; people?: MaintenanceTechnician[]; onAssign?: (op: MaintenanceOrder["operations"][number]) => void;
@@ -197,7 +216,7 @@ function OrderLines({ o, people, onAssign }: {
   const shortages = (o.extra?.availability ?? []).filter((a) => Number(a.shortage) > 0);
   const col = { planned: { label: tr("maintenance:ui.planned"), numeric: true }, actual: { label: tr("maintenance:ui.actual"), numeric: true } };
   return <>
-    <Section title={tr("maintenance:transactions.operations")}>
+    <div id="eam-order-sec-operations" className="scroll-mt-24"><Section title={tr("maintenance:transactions.operations")}>
       <LinesTable label={tr("maintenance:transactions.operations")} testId="eam-order-operations" empty={tr("maintenance:transactions.aucune_operation_preparez_l_ordre")}
         columns={[{ label: tr("maintenance:ui.operation"), primary: true }, col.planned, col.actual, { label: tr("maintenance:ui.remaining"), numeric: true }]}
         rows={o.operations.map((op) => ({ key: op.id, cells: [<>
@@ -220,14 +239,14 @@ function OrderLines({ o, people, onAssign }: {
       {o.operations.length > 0 && <p className="mt-1 text-xs text-muted-foreground" data-testid="eam-order-hours">
         {tr("maintenance:ui.hours_breakdown", { initial: formatHours(hours.initial), added: formatHours(hours.added), revised: formatHours(hours.revised),
           variance: `${hours.variance > 0 ? "+" : ""}${formatHours(hours.variance)}` })}</p>}
-    </Section>
-    <Section title={tr("maintenance:transactions.pieces")}>
+    </Section></div>
+    <div id="eam-order-sec-parts" className="scroll-mt-24"><Section title={tr("maintenance:transactions.pieces")}>
       <LinesTable label={tr("maintenance:transactions.pieces")} testId="eam-order-parts" empty={tr("maintenance:transactions.aucune_piece_prevue")}
         columns={[{ label: tr("maintenance:ui.part"), primary: true }, col.planned, { label: tr("maintenance:ui.issued"), numeric: true }, { label: tr("maintenance:ui.returned"), numeric: true },
           { label: tr("maintenance:ui.to_issue"), numeric: true }, { label: tr("maintenance:ui.available"), numeric: true }]}
         rows={o.materials.map((m) => ({ key: m.id, cells: [<>{m.item_code} {m.item_name}<div className="text-xs font-normal text-muted-foreground">{m.warehouse_name}</div></>,
           formatQuantity(m.planned_quantity), formatQuantity(m.issued_quantity), formatQuantity(m.returned_quantity), formatQuantity(left(m.planned_quantity, returnable(m))), formatQuantity(m.available)] }))} />
-    </Section>
+    </Section></div>
     <Section title={tr("maintenance:transactions.prestations_externes")}>
       <LinesTable label={tr("maintenance:transactions.prestations_externes")} testId="eam-order-services" empty={tr("maintenance:transactions.aucune_prestation")}
         columns={[{ label: tr("maintenance:ui.service"), primary: true }, { label: tr("maintenance:ui.supplier") }, { label: tr("maintenance:ui.quantity"), numeric: true },
@@ -251,12 +270,12 @@ function OrderLines({ o, people, onAssign }: {
       {o.financially_closed_at && <p className="mt-1 text-sm">{tr("maintenance:transactions.cloture_financiere_le")} {formatDate(o.financially_closed_at)}
         {o.extra?.labour_entry_piece ? tr("maintenance:tpl.entry_piece", { piece: o.extra.labour_entry_piece }) : ""}</p>}
     </Section>}
-    <Section title={tr("maintenance:transactions.temps_saisis")}>
+    <div id="eam-order-sec-times" className="scroll-mt-24"><Section title={tr("maintenance:transactions.temps_saisis")}>
       <LinesTable label={tr("maintenance:transactions.temps_saisis")} testId="eam-order-times" empty={tr("maintenance:transactions.aucun_temps_saisi")}
         columns={[{ label: tr("maintenance:ui.date"), whole: true, wide: true }, { label: tr("maintenance:ui.technician"), primary: true }, { label: tr("maintenance:ui.note"), wide: true }, { label: tr("maintenance:ui.hours"), numeric: true }]}
         rows={o.confirmations.map((c) => ({ key: c.id, cells: [formatDate(c.work_date), c.technician_name,
           [c.is_final && tr("maintenance:ui.final"), c.reversal_of && tr("maintenance:ui.reversal"), c.notes].filter(Boolean).join(" · ") || "—", formatHours(c.hours)] }))}
         total={[null, tr("maintenance:ui.total"), null, formatHours(sum(o.confirmations.map((c) => c.hours)))]} />
-    </Section>
+    </Section></div>
   </>;
 }
