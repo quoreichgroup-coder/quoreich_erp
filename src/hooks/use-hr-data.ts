@@ -14,6 +14,7 @@ import { apiGet, apiPost, apiPut, isApiEnabled } from "@/api/client";
 import type { PayrollComponentHistoryRow } from "@/lib/payroll-component-history";
 
 import { tr } from "@/i18n";
+import { refreshLedger } from "@/lib/ledger-refresh";
 export type Employee = {
   id: string;
   tenant_id: string;
@@ -287,6 +288,10 @@ export type PayrollRun = {
   reversed_at?: string | null;
   reversal_reason?: string | null;
   reversal_entry_id?: string | null;
+  /** V459 — numéro de pièce de l'écriture de paie, son état au grand livre, pièce de la contrepassation. */
+  entry_piece?: string | null;
+  entry_status?: string | null;
+  reversal_piece?: string | null;
 };
 
 export type HrRoleAuditRow = {
@@ -996,24 +1001,6 @@ export function useDecidePayrollRunVariable() {
   });
 }
 
-export function usePayrollPostingAccounts() {
-  const { data: tenantId } = useTenantId();
-  const source = isApiEnabled() ? "api" : "supabase";
-  return useQuery({
-    queryKey: ["hr-payroll-posting-accounts", tenantId, source],
-    enabled: !!tenantId,
-    queryFn: async () => {
-      if (isApiEnabled()) return apiGet<Record<string, string>>("/api/v1/hr/payroll/posting-accounts");
-      const { data, error } = await (supabase as any).from("tenant_posting_accounts")
-        .select("role_code, account:gl_accounts!inner(code)")
-        .eq("tenant_id", tenantId)
-        .in("role_code", ["PAYROLL_SALARIES", "PAYROLL_EMPLOYER_CHARGES", "PAYROLL_NET_PAYABLE", "PAYROLL_SOCIAL", "PAYROLL_TAX"]);
-      if (error) throw error;
-      return Object.fromEntries((data ?? []).map((row: { role_code: string; account: { code: string } }) => [row.role_code, row.account.code]));
-    },
-  });
-}
-
 export function usePayrollRuns() {
   const { data: tenantId } = useTenantId();
   const { user } = useAuth();
@@ -1091,6 +1078,13 @@ function invalidatePayroll(qc: ReturnType<typeof useQueryClient>) {
   qc.invalidateQueries({ queryKey: ["hr-payroll-runs"] });
   qc.invalidateQueries({ queryKey: ["hr-payroll-lines"] });
 }
+// Comptabiliser, contrepasser ou régulariser change le grand livre et les états de paie qui en découlent.
+const PAYROLL_LEDGER_KEYS = ["hr-payroll-payable-balances", "hr-payroll-register", "hr-payroll-declaration", "payroll-posting-preview",
+  "hr-payroll-ledger", "hr-payment-batches"] as const;
+function invalidatePayrollLedger(qc: ReturnType<typeof useQueryClient>) {
+  invalidatePayroll(qc);
+  void refreshLedger(qc, PAYROLL_LEDGER_KEYS);
+}
 
 export function useCreatePayrollRun() {
   const qc = useQueryClient();
@@ -1150,6 +1144,33 @@ export function useApprovePayrollRun() {
 
 export type PayrollPrecheck = { id: string; run_id: string; passed: boolean; findings: string[]; checked_by: string; checked_at: string };
 
+/** Précontrôles enregistrés d'un cycle, le plus récent d'abord : les anomalies restent lisibles après le message. */
+export function usePayrollPrechecks(runId: string | null) {
+  const { data: tenantId } = useTenantId();
+  const { data: access } = useMyAccess();
+  const canView = (access?.permissions ?? []).includes("hr.view_sensitive");
+  const source = isApiEnabled() ? "api" : "supabase";
+  return useQuery({
+    queryKey: ["payroll-prechecks", runId, tenantId, source],
+    // Lecture réservée au droit sensible (politique V210 et route Java) : pas de requête refusée d'avance.
+    enabled: !!tenantId && !!runId && canView,
+    retry: false,
+    queryFn: async (): Promise<PayrollPrecheck[]> => {
+      const rows = isApiEnabled()
+        ? await apiGet<any[]>(`/api/v1/hr/payroll/runs/${encodeURIComponent(runId!)}/prechecks`)
+        : await (async () => {
+          const { data, error } = await (supabase as any).from("payroll_run_prechecks")
+            .select("id, run_id, passed, findings, checked_by, checked_at").eq("run_id", runId)
+            .order("checked_at", { ascending: false }).order("id", { ascending: false });
+          if (error) throw error;
+          return data ?? [];
+        })();
+      // L'API rend les anomalies en texte JSON, la base en tableau.
+      return rows.map((r) => ({ ...r, findings: typeof r.findings === "string" ? JSON.parse(r.findings) : r.findings ?? [] }));
+    },
+  });
+}
+
 export function usePrecheckPayrollRun() {
   const qc = useQueryClient();
   return useMutation({
@@ -1177,8 +1198,7 @@ export function usePostPayrollRun() {
       return data as string; // journal_entry_id
     },
     onSuccess: () => {
-      invalidatePayroll(qc);
-      qc.invalidateQueries({ queryKey: ["journal-entries"] });
+      invalidatePayrollLedger(qc);
       toast.success(tr("hr:use_hr_data.cycle_comptabilise_ecriture_syscohada_ge"));
     },
     onError: (e: Error) => toast.error(e.message),
@@ -1200,8 +1220,7 @@ export function useReversePayrollRun() {
       return data as string;
     },
     onSuccess: () => {
-      invalidatePayroll(qc);
-      qc.invalidateQueries({ queryKey: ["journal-entries"] });
+      invalidatePayrollLedger(qc);
       toast.success(tr("hr:use_hr_data.cycle_contrepasse_l_ecriture_de_paie"));
     },
     onError: (e: Error) => toast.error(e.message),

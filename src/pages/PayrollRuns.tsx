@@ -96,7 +96,7 @@ export default function PayrollRuns() {
   const exportRows = filtered.map((r) => ({
     period: r.period,
     pay_date: r.pay_date,
-    currency: r.payroll_currency_code ?? "Devise non enregistrée",
+    currency: r.payroll_currency_code ?? tr("hr:payroll_runs.devise_non_enregistree"),
     status: STATUS_LABEL[r.status] ?? r.status,
     employees: r.employee_count,
     gross: canDo(perms, "view_sensitive") ? Number(r.gross_total) : tr("hr:payroll_runs.masque"),
@@ -154,11 +154,11 @@ export default function PayrollRuns() {
       <div className="grid grid-cols-1 md:grid-cols-4 gap-3 mb-4">
         <Kpi label={tr("hr:payroll_runs.employes_actifs")} value={kpis.isError ? "—" : String(kpis.activeEmployees)} icon={Users} />
         <Kpi label={tr("hr:payroll_runs.cycles_enregistres")} value={kpis.isError ? "—" : String(kpis.runsCount)} icon={CalendarClock} />
-        <Kpi label={tr("hr:payroll_runs.brut_exercice")} value={kpis.isError ? "Indisponible" : kpis.ytdGross == null ? "Non comparable" : maskAmount(perms, kpis.ytdGross)} suffix={kpis.currency} icon={TrendingUp} />
+        <Kpi label={tr("hr:payroll_runs.brut_exercice")} value={kpis.isError ? tr("hr:payroll_runs.indisponible") : kpis.ytdGross == null ? tr("hr:payroll_runs.non_comparable") : maskAmount(perms, kpis.ytdGross)} suffix={kpis.currency} icon={TrendingUp} />
         <Kpi
           label={tr("hr:payroll_runs.dernier_cycle")}
           value={kpis.isError ? "—" : kpis.lastRun ? kpis.lastRun.period : "—"}
-          sub={kpis.isError ? tr("hr:payroll_runs.donnees_indisponibles") : kpis.lastRun ? tr("hr:payroll_runs.net_perms_v", { perms: maskAmount(perms, Number(kpis.lastRun.net_total)), v: kpis.lastRun.payroll_currency_code ?? "Devise non enregistrée" }) : ""}
+          sub={kpis.isError ? tr("hr:payroll_runs.donnees_indisponibles") : kpis.lastRun ? tr("hr:payroll_runs.net_perms_v", { perms: maskAmount(perms, Number(kpis.lastRun.net_total)), v: kpis.lastRun.payroll_currency_code ?? tr("hr:payroll_runs.devise_non_enregistree") }) : ""}
           icon={Wallet}
         />
       </div>
@@ -188,6 +188,7 @@ export default function PayrollRuns() {
                   <SelectItem value="draft">{tr("hr:payroll_runs.brouillon")}</SelectItem>
                   <SelectItem value="approved">{tr("hr:payroll_runs.approuve")}</SelectItem>
                   <SelectItem value="posted">{tr("hr:payroll_runs.comptabilise")}</SelectItem>
+                  <SelectItem value="reversed">{tr("hr:payroll_runs.contrepasse")}</SelectItem>
                 </SelectContent>
               </Select>
               {(q || status !== "all" || periodFilter) && (

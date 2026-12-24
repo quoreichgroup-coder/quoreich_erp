@@ -22,6 +22,8 @@ const STATUS_META: Record<string, { label: string; cls: string }> = {
   draft:     { get label() { return tr("hr:hr_transactions.brouillon"); },   cls: "bg-muted text-muted-foreground" },
   approved:  { get label() { return tr("hr:hr_transactions.approuve"); },    cls: "bg-primary/10 text-primary" },
   posted:    { get label() { return tr("hr:hr_transactions.comptabilise"); },cls: "bg-success/10 text-success" },
+  // Un cycle contrepassé n'est pas un brouillon : son écriture a été annulée par une écriture inverse.
+  reversed:  { get label() { return tr("hr:payroll_runs.contrepasse"); },    cls: "bg-destructive/10 text-destructive" },
 };
 
 export default function HrTransactions() {

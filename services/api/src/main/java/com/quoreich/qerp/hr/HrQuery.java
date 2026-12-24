@@ -351,12 +351,17 @@ public class HrQuery {
   @Transactional(readOnly = true)
   public List<Map<String, Object>> payrollRuns() {
     requirePermission("view_payroll");
-    return jdbc.query("SELECT id, tenant_id, period, pay_date, status, gross_total, net_total, deductions_total,"
-        + " taxes_total, employer_charges_total, employee_count, created_by, approved_by, executed_by,"
-        + " approved_at, executed_at, notes, payroll_country_code, payroll_currency_code,"
-        + " payroll_rules_snapshot::text AS payroll_rules_snapshot, created_at, updated_at,"
-        + " run_kind, regularizes_run_id, journal_entry_id, reversed_at, reversed_by, reversal_reason, reversal_entry_id"
-        + " FROM jsonb_populate_recordset(NULL::public.payroll_runs, public.list_payroll_runs()) ORDER BY pay_date DESC, id", ROW);
+    // V459 : la liste porte le numéro de pièce de l'écriture de paie, son état et la pièce de contrepassation.
+    return jdbc.query("WITH j AS (SELECT public.list_payroll_runs() AS v)"
+        + " SELECT r.id, r.tenant_id, r.period, r.pay_date, r.status, r.gross_total, r.net_total, r.deductions_total,"
+        + " r.taxes_total, r.employer_charges_total, r.employee_count, r.created_by, r.approved_by, r.executed_by,"
+        + " r.approved_at, r.executed_at, r.notes, r.payroll_country_code, r.payroll_currency_code,"
+        + " r.payroll_rules_snapshot::text AS payroll_rules_snapshot, r.created_at, r.updated_at,"
+        + " r.run_kind, r.regularizes_run_id, r.journal_entry_id, r.reversed_at, r.reversed_by, r.reversal_reason, r.reversal_entry_id,"
+        + " x.entry_piece, x.entry_status, x.reversal_piece"
+        + " FROM j CROSS JOIN LATERAL jsonb_populate_recordset(NULL::public.payroll_runs, j.v) r"
+        + " JOIN LATERAL jsonb_to_recordset(j.v) AS x(id uuid, entry_piece text, entry_status text, reversal_piece text) ON x.id = r.id"
+        + " ORDER BY r.pay_date DESC, r.id", ROW);
   }
 
   /** V151 — contrepassation d'un cycle comptabilisé ; renvoie l'écriture de contrepassation. */
@@ -461,6 +466,87 @@ public class HrQuery {
     requirePermission("view_payroll");
     return jdbc.query("SELECT id, tenant_id, run_id, passed, findings::text AS findings, checked_by, checked_at"
         + " FROM public.payroll_run_prechecks WHERE run_id = ? ORDER BY checked_at DESC, id DESC", ROW, runId);
+  }
+
+  /** V456 — paie et grand livre : contrôle de clôture, concordance, cycles à comptabiliser. */
+  @Transactional(readOnly = true)
+  public Map<String, Object> payrollLedgerSettings() {
+    List<Map<String, Object>> rows = jdbc.query("SELECT close_control, entry_date_mode, payment_cancel_second_person, reserve_gl_accounts"
+        + " FROM public.payroll_ledger_settings_view()", ROW);
+    return rows.isEmpty() ? Map.of() : rows.get(0);
+  }
+
+  /**
+   * La politique de la table exige le droit hr.payroll_settings (la base refuse sinon). Une valeur absente
+   * garde le réglage en place, ou la valeur par défaut de la colonne pour une première écriture.
+   */
+  @Transactional
+  public Map<String, Object> setPayrollLedgerSettings(Map<String, Object> input) {
+    String close = input.get("close_control") == null ? null : input.get("close_control").toString();
+    String mode = input.get("entry_date_mode") == null ? null : input.get("entry_date_mode").toString();
+    Boolean second = input.get("payment_cancel_second_person") instanceof Boolean b ? b : null;
+    Boolean reserve = input.get("reserve_gl_accounts") instanceof Boolean b ? b : null;
+    jdbc.update("INSERT INTO public.payroll_ledger_settings AS s (tenant_id, close_control, entry_date_mode, payment_cancel_second_person, reserve_gl_accounts)"
+        + " SELECT public.get_user_tenant_id(auth.uid()), COALESCE(?, v.close_control), COALESCE(?, v.entry_date_mode),"
+        + " COALESCE(?, v.payment_cancel_second_person), COALESCE(?, v.reserve_gl_accounts) FROM public.payroll_ledger_settings_view() v"
+        + " ON CONFLICT (tenant_id) DO UPDATE SET close_control = EXCLUDED.close_control, entry_date_mode = EXCLUDED.entry_date_mode,"
+        + " payment_cancel_second_person = EXCLUDED.payment_cancel_second_person, reserve_gl_accounts = EXCLUDED.reserve_gl_accounts",
+        close, mode, second, reserve);
+    return payrollLedgerSettings();
+  }
+
+  /** V457 — annulation d'un salaire payé. */
+  @Transactional
+  public UUID cancelPayrollPayment(UUID lineId, String reason, String date) {
+    return jdbc.queryForObject("SELECT public.cancel_payroll_payment(?, ?, COALESCE(?::date, CURRENT_DATE))", UUID.class, lineId, reason, date);
+  }
+
+  /** V458 — ce qui reste dû aux organismes sociaux et à l'État pour une période (cycles comptabilisés). */
+  @Transactional(readOnly = true)
+  public List<Map<String, Object>> payrollDeclarationDues(String period) {
+    return jdbc.query("SELECT kind, account_code, due, paid, remaining FROM public.payroll_declaration_dues(?)", ROW, period);
+  }
+
+  @Transactional(readOnly = true)
+  public List<Map<String, Object>> payrollDeclarationPayments(String period) {
+    return jdbc.query("SELECT p.id, p.payment_number, p.period, p.kind, p.amount, p.payment_date, p.bank_account_id, b.name AS bank_account_name,"
+        + " p.reference, p.status, p.journal_entry_id, p.cancelled_at, p.cancel_reason, p.cancel_entry_id, p.created_by"
+        + " FROM public.payroll_declaration_payments p LEFT JOIN public.bank_accounts b ON b.id = p.bank_account_id"
+        + " WHERE p.period = ? ORDER BY p.payment_date, p.payment_number", ROW, period);
+  }
+
+  @Transactional
+  public UUID recordPayrollDeclarationPayment(String period, String kind, java.math.BigDecimal amount, UUID bankAccountId, String date, String reference) {
+    return jdbc.queryForObject("SELECT public.record_payroll_declaration_payment(?, ?, ?, ?, COALESCE(?::date, CURRENT_DATE), ?)",
+        UUID.class, period, kind, amount, bankAccountId, date, reference);
+  }
+
+  @Transactional
+  public UUID cancelPayrollDeclarationPayment(UUID paymentId, String reason, String date) {
+    return jdbc.queryForObject("SELECT public.cancel_payroll_declaration_payment(?, ?, COALESCE(?::date, CURRENT_DATE))", UUID.class, paymentId, reason, date);
+  }
+
+  @Transactional(readOnly = true)
+  public List<Map<String, Object>> payrollLedgerReconciliation(java.time.LocalDate asOf) {
+    return jdbc.query("SELECT area, label, subledger, ledger, difference, status, detail"
+        + " FROM public.payroll_ledger_reconciliation(COALESCE(?::date, CURRENT_DATE))", ROW, asOf);
+  }
+
+  @Transactional(readOnly = true)
+  public List<Map<String, Object>> payrollCloseIssues(String period) {
+    return jdbc.query("SELECT code, issues, detail, control FROM public.payroll_close_issues(?)", ROW, period);
+  }
+
+  /** V213 — préparation des variables d'un cycle. */
+  @Transactional(readOnly = true)
+  public Object payrollPreparation(UUID runId) {
+    return jsonResult("SELECT public.payroll_preparation(?)::text", runId);
+  }
+
+  /** V213 — contrôle (confirm = false, rien n'est écrit) ou enregistrement d'un lot de variables. */
+  @Transactional
+  public Object preparePayrollVariables(UUID runId, Object rows, boolean confirm) {
+    return jsonResult("SELECT public.prepare_payroll_variables(?, ?::jsonb, ?)::text", runId, json(rows), confirm);
   }
 
   @Transactional

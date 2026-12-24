@@ -5,6 +5,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ExportButtons } from "@/components/ExportButtons";
 import { usePayrollDeclaration } from "@/hooks/use-hr-data";
+import { useMyAccess } from "@/hooks/use-my-access";
+import { PayrollDeclarationSettlement } from "@/components/PayrollLedgerPanels";
 
 import { tr } from "@/i18n";
 import { formatNumber } from "@/lib/locale-format";
@@ -16,11 +18,13 @@ const previousMonth = () => {
   return `${year}-${String(month).padStart(2, "0")}`;
 };
 
-/** V184 : déclaration sociale (par organisme paramétré) et fiscale d'une période, à partir des cycles approuvés ou
- * comptabilisés. Aucun taux ni format légal n'est fourni par l'application : tout vient des règles confirmées. */
+/** V184 : déclaration sociale (par organisme paramétré) et fiscale d'une période, à partir des cycles comptabilisés
+ * (V458 : seul un cycle comptabilisé constate une dette, que le règlement de la déclaration solde). Aucun taux ni format légal n'est fourni par l'application : tout vient des règles confirmées. */
 export function PayrollDeclarations({ canExport }: { canExport: boolean }) {
   const [period, setPeriod] = useState(previousMonth);
   const q = usePayrollDeclaration(period || null);
+  const { data: access } = useMyAccess();
+  const canPay = (access?.permissions ?? []).includes("hr.payroll_payment_approve");
   const d = q.data;
   const cur = d?.currency ?? "";
   const social = (d?.social ?? []).map((s) => ({ organisme: s.organism ?? tr("hr:payroll_declarations.organisme_non_renseigne"), code: s.code, cotisation: s.label,
@@ -96,6 +100,7 @@ export function PayrollDeclarations({ canExport }: { canExport: boolean }) {
         </Table></div>
       </section>
       <p className="text-[11px] text-muted-foreground">{tr("hr:payroll_declarations.organismes_codes_et_taux_viennent_des")}</p>
+      {period && <PayrollDeclarationSettlement period={period} canPay={canPay} />}
     </CardContent>
   </Card>;
 }

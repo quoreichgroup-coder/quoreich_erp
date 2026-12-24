@@ -2,7 +2,6 @@ import { describe, it, expect } from "vitest";
 import {
   computePayrollLine,
   aggregatePayroll,
-  buildJournalPreview,
   canMutatePayrollRun,
   canDeletePayrollRun,
   computeProgressiveIncomeTax,
@@ -92,43 +91,6 @@ describe("generate_payroll_lines aggregation (TS mirror)", () => {
   it("handles empty employee list", () => {
     const agg = aggregatePayroll([]);
     expect(agg).toEqual({ gross: 0, deductions: 0, taxes: 0, net: 0, employerCharges: 0 });
-  });
-});
-
-describe("Journal entry preview (post_payroll_run mirror)", () => {
-  it("is balanced when all SYSCOHADA accounts are mapped", () => {
-    const lines = [computePayrollLine(500_000, fixtureRules), computePayrollLine(300_000, fixtureRules)];
-    const je = buildJournalPreview(lines, { accounts: {
-      PAYROLL_SALARIES: "661", PAYROLL_EMPLOYER_CHARGES: "664", PAYROLL_NET_PAYABLE: "422",
-      PAYROLL_SOCIAL: "431", PAYROLL_TAX: "447",
-    } });
-    expect(je.balanced).toBe(true);
-    expect(je.totalDebit).toBeCloseTo(je.totalCredit, 2);
-  });
-
-  it("refuses a balanced preview when country posting roles are missing", () => {
-    const lines = [computePayrollLine(400_000, fixtureRules)];
-    const je = buildJournalPreview(lines, { accounts: { PAYROLL_SALARIES: "661", PAYROLL_EMPLOYER_CHARGES: "664", PAYROLL_NET_PAYABLE: "422" } });
-    expect(je.balanced).toBe(false);
-    expect(je.missingRoles).toEqual(["PAYROLL_SOCIAL", "PAYROLL_TAX"]);
-    expect(je.lines.find((l) => l.role === "PAYROLL_SOCIAL")?.account).toBe("—");
-  });
-
-  it("uses the tenant's posting account mapping in the journal preview", () => {
-    const lines = [computePayrollLine(1_000_000, fixtureRules)];
-    const je = buildJournalPreview(lines, { accounts: {
-      PAYROLL_SALARIES: "6611", PAYROLL_EMPLOYER_CHARGES: "6642", PAYROLL_NET_PAYABLE: "4221",
-      PAYROLL_SOCIAL: "4312", PAYROLL_TAX: "4471",
-    } });
-    expect(je.lines.map((l) => l.account)).toEqual(["6611", "6642", "4221", "4312", "4471"]);
-    expect(je.balanced).toBe(true);
-  });
-
-  it("produces zero debit / credit on empty payroll", () => {
-    const je = buildJournalPreview([]);
-    expect(je.totalDebit).toBe(0);
-    expect(je.totalCredit).toBe(0);
-    expect(je.balanced).toBe(true);
   });
 });
 

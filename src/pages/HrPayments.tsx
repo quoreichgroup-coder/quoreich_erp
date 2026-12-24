@@ -25,14 +25,17 @@ import { hrErrorMessage } from "@/lib/hr-error-message";
 import { dateFr } from "@/lib/document-pdf";
 import { batchPaymentMethod, canRecordSettlement, paymentMethodLabel } from "@/lib/payroll-payment";
 
+import { useCancelPayrollPayment } from "@/hooks/use-payroll-ledger";
+import { toast } from "sonner";
 import { tr } from "@/i18n";
-import { formatNumber } from "@/lib/locale-format";
+import { formatDate, formatNumber } from "@/lib/locale-format";
 import { useTranslation } from "react-i18next";
 const STATUS: Record<string, [string, "default" | "outline" | "secondary" | "destructive"]> = lazyValue(() => ({
   draft: [tr("hr:hr_payments.en_preparation"), "outline"], approved: [tr("hr:hr_payments.approuve"), "secondary"], sent: [tr("hr:hr_payments.emis_a_la_banque"), "default"], closed: [tr("hr:hr_payments.cloture"), "default"],
   cancelled: [tr("hr:hr_payments.annule"), "destructive"], pending: [tr("hr:hr_payments.en_attente_du_retour"), "outline"], paid: [tr("hr:hr_payments.paye"), "default"], rejected: [tr("hr:hr_payments.rejete"), "destructive"],
 }));
 const money = (v: number, c: string) => `${formatNumber(Number(v))} ${c}`;
+const accountTypeLabel = (type: string) => type === "cash" ? tr("hr:hr_payments.type_caisse") : type === "mobile_money" ? tr("hr:hr_payments.type_mobile_money") : type === "bank" ? tr("hr:hr_payments.type_banque") : type;
 
 export default function HrPayments() {
   // Charge le catalogue RH (suspend jusqu'au chargement) et rerend la page au changement de langue.
@@ -66,7 +69,7 @@ export default function HrPayments() {
   );
 }
 
-const ADVANCE_STATUS:Record<string,string>={get pending() { return tr("hr:hr_payments.en_attente"); },get approved() { return tr("hr:hr_payments.approuvee"); },get rejected() { return tr("hr:hr_payments.rejetee"); },get cancelled() { return tr("hr:hr_payments.annulee"); },get paid() { return tr("hr:hr_payments.payee"); },get reversed() { return tr("hr:hr_payments.paiement_annule"); }};
+const ADVANCE_STATUS:Record<string,string>={get pending() { return tr("hr:hr_payments.en_attente"); },get approved() { return tr("hr:hr_payments.approuvee"); },get rejected() { return tr("hr:hr_payments.rejetee"); },get cancelled() { return tr("hr:hr_payments.annulee"); },get paid() { return tr("hr:hr_payments.payee"); },get reversed() { return tr("hr:hr_payments.salaire_paiement_annule"); }};
 
 function SalaryAdvancesTab({canRequest,canApprove,canReverse,canPay,canRecover}:{canRequest:boolean;canApprove:boolean;canReverse:boolean;canPay:boolean;canRecover:boolean}) {
   const {data:employees=[]}=useEmployees(); const {data:runs=[]}=usePayrollRuns(); const {data:accounts=[]}=useTreasuryAccounts();
@@ -76,6 +79,16 @@ function SalaryAdvancesTab({canRequest,canApprove,canReverse,canPay,canRecover}:
   const [form,setForm]=useState({employee_id:"",amount:"",purpose:""}); const [treasury,setTreasury]=useState("");
   const [date,setDate]=useState(new Date().toISOString().slice(0,10)); const [runId,setRunId]=useState("");
   const [recoveryAmounts,setRecoveryAmounts]=useState<Record<string,string>>({});
+  // Motif saisi dans la page (rejet, annulation de la demande, annulation du paiement) : plus de boîte du navigateur.
+  const [asking,setAsking]=useState<{id:string;kind:"reject"|"cancel"|"reverse";reason:string}|null>(null);
+  const askLabel={reject:tr("hr:hr_payments.motif_du_rejet"),cancel:tr("hr:hr_payments.motif_de_l_annulation"),reverse:tr("hr:hr_payments.motif_de_l_annulation_du_paiement")};
+  const confirmAsk=(a:{id:string})=>{
+    if(!asking||asking.id!==a.id) return; const reason=asking.reason.trim(); if(reason.length<3) return;
+    const done={onSuccess:()=>setAsking(null)};
+    if(asking.kind==="reject") decide.mutate({id:a.id,approve:false,reason},done);
+    else if(asking.kind==="cancel") cancel.mutate({id:a.id,reason},done);
+    else reverse.mutate({id:a.id,reason,reversal_date:date},done);
+  };
   const eligibleEmployees=employees.filter((e)=>e.status==="active");
   const treasuryAccounts=(accounts as {id:string;name:string;account_type:string;is_active:boolean}[]).filter((a)=>a.is_active&&["bank","cash","mobile_money"].includes(a.account_type));
   const drafts=runs.filter((r)=>r.status==="draft");
@@ -88,7 +101,7 @@ function SalaryAdvancesTab({canRequest,canApprove,canReverse,canPay,canRecover}:
         onClick={()=>request.mutate({employee_id:form.employee_id,amount:Number(form.amount),purpose:form.purpose},{onSuccess:()=>setForm({employee_id:"",amount:"",purpose:""})})}>{tr("hr:hr_payments.creer_la_demande")}</Button></div>
     </div>}
     {canPay&&<div className="flex flex-wrap items-end gap-2 rounded-md border border-border bg-card p-3">
-      <Select label={tr("hr:hr_payments.compte_de_tresorerie")} value={treasury} onChange={setTreasury} options={treasuryAccounts.map((a)=>[a.id,`${a.name} · ${a.account_type}`])}/>
+      <Select label={tr("hr:hr_payments.compte_de_tresorerie")} value={treasury} onChange={setTreasury} options={treasuryAccounts.map((a)=>[a.id,`${a.name} · ${accountTypeLabel(a.account_type)}`])}/>
       <Field label={tr("hr:hr_payments.date_de_paiement")} type="date" value={date} onChange={setDate}/>
       <p className="text-xs text-muted-foreground">{tr("hr:hr_payments.le_paiement_confirme_cree_ensemble_l")}</p>
     </div>}
@@ -101,19 +114,24 @@ function SalaryAdvancesTab({canRequest,canApprove,canReverse,canPay,canRecover}:
           <Badge variant={a.status==="rejected"||a.status==="cancelled"||a.status==="reversed"?"destructive":a.status==="paid"?"default":"secondary"}>{ADVANCE_STATUS[a.status]??a.status}</Badge></div>
         <div className="flex flex-wrap items-end gap-2">
           {a.status==="pending"&&canApprove&&<><Button size="sm" onClick={()=>decide.mutate({id:a.id,approve:true})}>{tr("hr:hr_payments.approuver")}</Button>
-            <Button size="sm" variant="outline" onClick={()=>{const reason=window.prompt(tr("hr:hr_payments.motif_du_rejet"));if(reason?.trim())decide.mutate({id:a.id,approve:false,reason})}}>{tr("hr:hr_payments.rejeter")}</Button></>}
-          {canRequest&&["pending","approved","rejected"].includes(a.status)&&<Button size="sm" variant="outline" onClick={()=>{const reason=window.prompt(tr("hr:hr_payments.motif_de_l_annulation"));if(reason?.trim())cancel.mutate({id:a.id,reason})}}>{tr("hr:hr_payments.annuler")}</Button>}
+            <Button size="sm" variant="outline" onClick={()=>setAsking({id:a.id,kind:"reject",reason:""})}>{tr("hr:hr_payments.rejeter")}</Button></>}
+          {canRequest&&["pending","approved","rejected"].includes(a.status)&&<Button size="sm" variant="outline" onClick={()=>setAsking({id:a.id,kind:"cancel",reason:""})}>{tr("hr:hr_payments.annuler")}</Button>}
           {a.status==="approved"&&canPay&&<Button size="sm" disabled={!treasury||!date||pay.isPending} onClick={()=>{const account=treasuryAccounts.find((x)=>x.id===treasury);if(account)pay.mutate({id:a.id,payment_date:date,payment_method:account.account_type==="bank"?"bank_transfer":account.account_type,treasury_account_id:treasury})}}>{tr("hr:hr_payments.payer")}</Button>}
           {a.status==="paid"&&canRecover&&a.remaining_amount>0&&<>
             <Select label={tr("hr:hr_payments.cycle_brouillon")} value={runId} onChange={setRunId} options={drafts.map((r)=>[r.id,r.period])}/>
             <Field label={tr("hr:hr_payments.retenue_proposee")} type="number" value={String(recoveryAmounts[a.id]??a.remaining_amount)} onChange={(v)=>setRecoveryAmounts({...recoveryAmounts,[a.id]:v})}/>
             <Button size="sm" variant="outline" disabled={!runId||amount<=0||amount>a.remaining_amount||recover.isPending}
-              onClick={()=>recover.mutate({advance_id:a.id,run_id:runId,amount,reason:`Recuperation ${a.request_number}`})}>{tr("hr:hr_payments.proposer_la_retenue")}</Button>
+              onClick={()=>recover.mutate({advance_id:a.id,run_id:runId,amount,reason:tr("hr:hr_payments.recuperation_de", {number:a.request_number})})}>{tr("hr:hr_payments.proposer_la_retenue")}</Button>
           </>}
           {a.status==="paid"&&canReverse&&a.recovered_amount===0&&a.remaining_amount===a.amount&&<Button size="sm" variant="outline" disabled={reverse.isPending}
-            onClick={()=>{const reason=window.prompt(tr("hr:hr_payments.motif_de_l_annulation_du_paiement"));if(reason?.trim())reverse.mutate({id:a.id,reason:reason.trim(),reversal_date:date})}}>{tr("hr:hr_payments.annuler_le_paiement")}</Button>}
-          {a.status==="reversed"&&<p className="w-full text-[11px] text-muted-foreground">{tr("hr:hr_payments.paiement_annule_le")}{" "}{a.reversed_at}{" "}{tr("hr:hr_payments.motif_2")}{" "}{a.reversal_reason}</p>}
-          {a.status==="paid"&&a.journal_entry_id&&<p className="w-full text-[11px] text-muted-foreground">{tr("hr:hr_payments.paye_le")}{" "}{a.paid_at}{" "}{tr("hr:hr_payments.ecriture")}{" "}{a.journal_entry_id}</p>}
+            onClick={()=>setAsking({id:a.id,kind:"reverse",reason:""})}>{tr("hr:hr_payments.annuler_le_paiement")}</Button>}
+          {asking?.id===a.id&&<span className="flex w-full flex-wrap items-center gap-1">
+            <Input aria-label={askLabel[asking.kind]} placeholder={askLabel[asking.kind]} className="h-8 w-72 max-w-full text-xs" value={asking.reason} onChange={(e)=>setAsking({...asking,reason:e.target.value})}/>
+            <Button size="sm" variant={asking.kind==="reject"?"default":"destructive"} disabled={asking.reason.trim().length<3||decide.isPending||cancel.isPending||reverse.isPending} onClick={()=>confirmAsk(a)}>{tr("hr:hr_payments.confirmer")}</Button>
+            <Button size="sm" variant="ghost" onClick={()=>setAsking(null)}>{tr("hr:hr_payments.renoncer")}</Button>
+          </span>}
+          {a.status==="reversed"&&<p className="w-full text-[11px] text-muted-foreground">{tr("hr:hr_payments.avance_paiement_annule", {date:formatDate(a.reversed_at), reason:a.reversal_reason??"—"})}{a.reversal_piece?` · ${tr("hr:hr_payments.piece_n", {piece:a.reversal_piece})}`:""}</p>}
+          {a.status==="paid"&&a.journal_entry_id&&<p className="w-full text-[11px] text-muted-foreground">{tr("hr:hr_payments.avance_payee_le", {date:formatDate(a.paid_at)})}{" · "}{a.entry_piece?tr("hr:hr_payments.piece_n", {piece:a.entry_piece}):tr("hr:hr_payments.ecriture_enregistree")}</p>}
         </div>
       </article>;
     })}
@@ -139,10 +157,10 @@ function BatchesTab({ canPrepare, canApprove }: { canPrepare: boolean; canApprov
   return <section className="space-y-3">
     {canPrepare && <div className="grid gap-3 rounded-md border border-border bg-card p-3 sm:grid-cols-3 lg:grid-cols-6">
       <Select label={tr("hr:hr_payments.cycle_comptabilise")} value={form.run_id} onChange={(v) => setForm({ ...form, run_id: v })}
-        options={posted.map((r) => [r.id, tr("hr:hr_payments.periodv_net_v2", { period: r.period, v: r.run_kind === "regularization" ? " (régularisation)" : "", v2: money(r.net_total, r.payroll_currency_code ?? "") })])} />
+        options={posted.map((r) => [r.id, tr("hr:hr_payments.periodv_net_v2", { period: r.period, v: r.run_kind === "regularization" ? ` (${tr("hr:hr_payments.regularisation")})` : "", v2: money(r.net_total, r.payroll_currency_code ?? "") })])} />
       <Select label={tr("hr:hr_payments.compte_de_tresorerie_payeur")} value={form.bank_account_id} onChange={(v) => setForm({ ...form, bank_account_id: v })}
-        options={payers.map((a) => [a.id, `${a.name} (${a.currency}) · ${a.account_type === "cash" ? "caisse" : a.account_type === "mobile_money" ? "mobile money" : "banque"}`])} />
-      {isBank && <Select label={tr("hr:hr_payments.format_de_fichier")} value={form.profile_id} onChange={(v) => setForm({ ...form, profile_id: v })} empty="Aucun : paiement par chèques"
+        options={payers.map((a) => [a.id, `${a.name} (${a.currency}) · ${accountTypeLabel(a.account_type)}`])} />
+      {isBank && <Select label={tr("hr:hr_payments.format_de_fichier")} value={form.profile_id} onChange={(v) => setForm({ ...form, profile_id: v })} empty={tr("hr:hr_payments.aucun_format_cheques")}
         options={profiles.filter((p) => p.active).map((p) => [p.id!, `${p.label}${p.bank_name ? ` · ${p.bank_name}` : ""}`])} />}
       <Field label={tr("hr:hr_payments.date_de_paiement")} type="date" value={form.payment_date} onChange={(v) => setForm({ ...form, payment_date: v })} />
       <Field label={tr("hr:hr_payments.reference_facultative")} value={form.reference} onChange={(v) => setForm({ ...form, reference: v })} />
@@ -162,6 +180,9 @@ function BatchCard({ batch: b, canPrepare, canApprove }: { batch: PaymentBatch; 
   const cancel = useCancelPaymentBatch();
   const file = usePaymentFile();
   const results = useRecordPaymentResults();
+  // V457 : annulation d'un salaire payé (motif obligatoire, autre personne que celle qui a saisi le paiement).
+  const cancelPayment = useCancelPayrollPayment();
+  const [cancelling, setCancelling] = useState<{ id: string; reason: string } | null>(null);
   const [reason, setReason] = useState("");
   const [resultDate, setResultDate] = useState(new Date().toISOString().slice(0, 10));
   const [decisions, setDecisions] = useState<Record<string, { status: "paid" | "rejected" | ""; reason: string }>>({});
@@ -189,7 +210,19 @@ function BatchCard({ batch: b, canPrepare, canApprove }: { batch: PaymentBatch; 
       <TableBody>{b.lines.map((l) => <TableRow key={l.id} className="border-b border-border/60">
         <TableCell className="p-1">{l.line_number}</TableCell><TableCell className="p-1">{l.matricule} · {l.beneficiary_name}</TableCell><TableCell className="p-1 font-mono">{l.bank_account}</TableCell>
         <TableCell className="p-1 text-right">{money(l.amount, b.currency)}</TableCell>
-        <TableCell className="p-1"><Badge variant={STATUS[l.status][1]}>{STATUS[l.status][0]}</Badge>{l.rejection_reason ? <div className="text-muted-foreground">{l.rejection_reason}</div> : null}</TableCell>
+        <TableCell className="p-1"><Badge variant={STATUS[l.status][1]}>{STATUS[l.status][0]}</Badge>{l.rejection_reason ? <div className="text-muted-foreground">{l.rejection_reason}</div> : null}
+          {l.status === "paid" && l.entry_piece ? <div className="text-muted-foreground" data-testid={`payment-piece-${l.line_number}`}>{tr("hr:hr_payments.piece_n", { piece: l.entry_piece })}{l.result_date ? ` · ${formatDate(l.result_date)}` : ""}{l.treasury_recorded ? ` · ${tr("hr:hr_payments.mouvement_de_tresorerie_enregistre")}` : ""}</div> : null}
+          {canApprove && l.status === "paid" && (cancelling?.id === l.id ? <span className="mt-1 flex flex-wrap gap-1">
+            <Input aria-label={tr("hr:hr_payments.motif_annulation_paiement", { line_number: l.line_number })} placeholder={tr("hr:hr_payments.motif_d_annulation")} className="h-7 w-44 text-xs max-w-full"
+              value={cancelling.reason} onChange={(e) => setCancelling({ id: l.id, reason: e.target.value })} />
+            <Button size="sm" variant="destructive" className="h-7 text-xs" disabled={cancelling.reason.trim().length < 3 || cancelPayment.isPending}
+              onClick={() => cancelPayment.mutate({ lineId: l.id, reason: cancelling.reason.trim(), date: new Date().toISOString().slice(0, 10) }, {
+                onSuccess: () => { setCancelling(null); toast.success(tr("hr:hr_payments.paiement_annule")); },
+                onError: (error: Error) => toast.error(error.message),
+              })}>{tr("hr:hr_payments.confirmer_annulation_paiement")}</Button>
+            <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => setCancelling(null)}>{tr("hr:hr_payments.renoncer")}</Button>
+          </span> : <Button size="sm" variant="ghost" className="mt-1 h-7 text-xs" data-testid={`cancel-payment-${l.line_number}`}
+            onClick={() => setCancelling({ id: l.id, reason: "" })}>{tr("hr:hr_payments.salaire_annuler_le_paiement")}</Button>)}</TableCell>
         {settle && <TableCell className="p-1">{l.status === "pending" && <span className="flex gap-1">
           <select aria-label={tr("hr:hr_payments.retour_ligne_line_number", { line_number: l.line_number })} className="h-7 rounded-md border border-input bg-background px-1 text-xs" value={decisions[l.id]?.status ?? ""}
             onChange={(e) => setDecisions((d) => ({ ...d, [l.id]: { status: e.target.value as "paid" | "rejected" | "", reason: d[l.id]?.reason ?? "" } }))}>

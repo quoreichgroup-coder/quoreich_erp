@@ -1,5 +1,5 @@
 import { PageHeader } from "@/components/PageHeader";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { PageShell } from "@/components/PageShell";
 import { Breadcrumb } from "@/components/Breadcrumb";
@@ -7,47 +7,38 @@ import { GuidanceBanner } from "@/components/GuidanceBanner";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { CheckCircle2, AlertTriangle, Lock as LockIcon, ShieldCheck, ArrowRight } from "lucide-react";
-import { usePayrollRuns, useMyHrRoles, usePayrollPostingAccounts } from "@/hooks/use-hr-data";
-import { canDo, maskAmount } from "@/lib/hr-roles";
-import { buildJournalPreview, type PayrollComputation } from "@/lib/payroll-engine";
+import { CheckCircle2, AlertTriangle, Lock as LockIcon, ShieldCheck, ArrowRight, Undo2 } from "lucide-react";
+import { usePayrollRuns, useMyHrRoles } from "@/hooks/use-hr-data";
+import { runLedgerState } from "@/lib/payroll-run-ledger";
+import { canDo } from "@/lib/hr-roles";
 
 import { tr } from "@/i18n";
+import { PayrollCloseIssues, PayrollLedgerReconciliation } from "@/components/PayrollLedgerPanels";
 import { useTranslation } from "react-i18next";
+
+const STATUS_LABEL: Record<string, string> = {
+  get draft() { return tr("hr:hr_control.statut_brouillon"); },
+  get approved() { return tr("hr:hr_control.statut_approuve"); },
+  get posted() { return tr("hr:hr_control.statut_comptabilise"); },
+  get reversed() { return tr("hr:hr_control.statut_contrepasse"); },
+};
+
 export default function HrControl() {
   // Charge le catalogue RH (suspend jusqu'au chargement) et rerend la page au changement de langue.
   useTranslation("hr");
   const perms = useMyHrRoles();
   const canAudit = canDo(perms, "audit_payroll");
-  const runsQuery = usePayrollRuns();
-  const accountsQuery = usePayrollPostingAccounts();
-  const { data: runs = [], isLoading, isError: runsError, error: runsErrorInfo, refetch: refetchRuns } = runsQuery;
-  const { data: postingAccounts = {}, isLoading: accountsLoading, isError: accountsError, error: accountsErrorInfo, refetch: refetchAccounts } = accountsQuery;
+  const { data: runs = [], isLoading, isError: runsError, error: runsErrorInfo, refetch: refetchRuns } = usePayrollRuns();
 
-  const posted = runs.filter((r) => r.status === "posted");
-  const approved = runs.filter((r) => r.status === "approved");
-  const draft = runs.filter((r) => r.status === "draft");
-
-  // Les cycles antérieurs à V80 n'ont pas la photographie détaillée nécessaire :
-  // ils restent à contrôler, aucun taux historique n'est reconstitué.
-  const balanceChecks = useMemo(
-    () =>
-      accountsLoading || accountsError ? [] : runs.map((r) => {
-        if (!r.payroll_rules_snapshot) return { run: r, available: false, balanced: false, dr: 0, cr: 0 };
-        const single: PayrollComputation = {
-          gross: Number(r.gross_total || 0),
-          deductions: Number(r.deductions_total || 0),
-          taxes: Number(r.taxes_total || 0),
-          net: Number(r.net_total || 0),
-          employerCharges: Number(r.employer_charges_total || 0),
-        };
-        const je = buildJournalPreview([single], { accounts: postingAccounts });
-        return { run: r, available: true, balanced: je.balanced, dr: je.totalDebit, cr: je.totalCredit };
-      }),
-    [runs, postingAccounts, accountsLoading, accountsError],
-  );
-  const unbalanced = balanceChecks.filter((b) => b.available && !b.balanced);
-  const unverifiable = balanceChecks.filter((b) => !b.available);
+  const count = (status: string) => runs.filter((r) => r.status === status).length;
+  const states = useMemo(() => runs.map((run) => ({ run, state: runLedgerState(run) })), [runs]);
+  const missing = states.filter((s) => s.state === "missing");
+  // Les cycles antérieurs à V80 n'ont pas la photographie des barèmes : ils restent à contrôler à la main.
+  const unverifiable = runs.filter((r) => !r.payroll_rules_snapshot);
+  const periods = useMemo(() => [...new Set(runs.map((r) => r.period))].sort().reverse(), [runs]);
+  const [chosenPeriod, setChosenPeriod] = useState("");
+  const period = chosenPeriod || periods[0] || "";
+  const kpi = (n: number) => (runsError ? "—" : String(n));
 
   return (
     <PageShell>
@@ -55,28 +46,28 @@ export default function HrControl() {
         <Breadcrumb items={[{ label: tr("hr:hr_control.rh_paie"), href: "/hr" }, { label: tr("hr:hr_control.controle") }]} />
         <GuidanceBanner
           title={tr("hr:hr_control.controle_cloture_paie")}
-          description={tr("hr:hr_control.verification_de_l_equilibre_dr_cr")}
+          description={tr("hr:hr_control.verification_des_pieces_de_paie")}
         />
       <PageHeader title={tr("hr:hr_control.rh_paie_controle")} />
 
-        {(runsError || accountsError) && <div role="alert" className="flex items-center justify-between gap-3 rounded-md border border-destructive/30 bg-destructive/5 p-3 text-xs flex-wrap">
-          <span className="text-destructive">{tr("hr:hr_control.le_controle_ne_peut_pas_confirmer")}{runsErrorInfo instanceof Error ? ` : ${runsErrorInfo.message}` : accountsErrorInfo instanceof Error ? ` : ${accountsErrorInfo.message}` : "."}</span>
-          <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => { void refetchRuns(); void refetchAccounts(); }}>{tr("hr:hr_control.reessayer")}</Button>
+        {runsError && <div role="alert" className="flex items-center justify-between gap-3 rounded-md border border-destructive/30 bg-destructive/5 p-3 text-xs flex-wrap">
+          <span className="text-destructive">{tr("hr:hr_control.le_controle_ne_peut_pas_confirmer")}{runsErrorInfo instanceof Error ? ` : ${runsErrorInfo.message}` : "."}</span>
+          <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => { void refetchRuns(); }}>{tr("hr:hr_control.reessayer")}</Button>
         </div>}
 
         <div className="grid grid-cols-2 lg:grid-cols-5 gap-2">
-          <Kpi icon={CheckCircle2} label={tr("hr:hr_control.comptabilises")} value={runsError ? "—" : String(posted.length)} cls="text-success" />
-          <Kpi icon={ShieldCheck} label={tr("hr:hr_control.approuves")} value={runsError ? "—" : String(approved.length)} cls="text-primary" />
-          <Kpi icon={LockIcon} label={tr("hr:hr_control.brouillons")} value={runsError ? "—" : String(draft.length)} cls="text-muted-foreground" />
-          <Kpi icon={AlertTriangle} label={tr("hr:hr_control.ecart_dr_cr")} value={runsError || accountsLoading || accountsError ? "—" : String(unbalanced.length)} cls={unbalanced.length ? "text-warning" : "text-muted-foreground"} />
-          <Kpi icon={LockIcon} label={tr("hr:hr_control.historiques_a_verifier")} value={runsError || accountsLoading || accountsError ? "—" : String(unverifiable.length)} cls={unverifiable.length ? "text-warning" : "text-muted-foreground"} />
+          <Kpi icon={CheckCircle2} label={tr("hr:hr_control.comptabilises")} value={kpi(count("posted"))} cls="text-success" />
+          <Kpi icon={ShieldCheck} label={tr("hr:hr_control.approuves")} value={kpi(count("approved"))} cls="text-primary" />
+          <Kpi icon={LockIcon} label={tr("hr:hr_control.brouillons")} value={kpi(count("draft"))} cls="text-muted-foreground" />
+          <Kpi icon={Undo2} label={tr("hr:hr_control.contrepasses")} value={kpi(count("reversed"))} cls="text-muted-foreground" />
+          <Kpi icon={AlertTriangle} label={tr("hr:hr_control.sans_piece")} value={kpi(missing.length)} cls={missing.length ? "text-warning" : "text-muted-foreground"} />
         </div>
 
-        {unbalanced.length > 0 && (
+        {missing.length > 0 && (
           <Card className="border-warning/40 bg-warning/10">
-            <CardContent className="py-2 text-xs flex items-center gap-2">
+            <CardContent className="py-2 text-xs flex items-center gap-2" role="alert">
               <AlertTriangle className="w-3.5 h-3.5 text-warning" />
-              {unbalanced.length}{" "}{tr("hr:hr_control.cycle_s_avec_un_desequilibre_estime")}
+              {tr("hr:hr_control.cycles_sans_piece", { count: missing.length, periods: missing.map((m) => m.run.period).join(", ") })}
             </CardContent>
           </Card>
         )}
@@ -89,33 +80,48 @@ export default function HrControl() {
           </Card>
         )}
 
-        <Card>
+        {/* V456 : ce qui manque à la paie d'une période avant sa clôture, tel que la clôture du grand livre le lit. */}
+        {period && <PayrollCloseIssues period={period} periods={periods} onPeriodChange={setChosenPeriod} />}
+
+        {/* V456 : les comptes de paie face aux pièces de paie, tels que le grand livre les voit. */}
+        <PayrollLedgerReconciliation />
+
+        <Card data-testid="payroll-run-ledger">
           <CardHeader className="py-2 flex flex-row items-center justify-between flex-wrap">
-            <CardTitle className="text-xs">{tr("hr:hr_control.controle_d_equilibre_tous_les_cycles")}</CardTitle>
+            <CardTitle className="text-xs">{tr("hr:hr_control.cycles_et_pieces")}</CardTitle>
             <Button asChild size="sm" variant="ghost" className="h-6 text-[11px]">
               <Link to="/settings?tab=roles">{tr("hr:hr_control.roles_et_autorisations")}{" "}<ArrowRight className="w-3 h-3 ml-1" /></Link>
             </Button>
           </CardHeader>
           <CardContent className="space-y-1">
-            {isLoading || accountsLoading ? (
+            {isLoading ? (
               <p className="text-xs text-muted-foreground py-4 text-center">{tr("hr:hr_control.chargement")}</p>
-            ) : runsError || accountsError ? (
+            ) : runsError ? (
               <p className="text-xs text-destructive py-4 text-center">{tr("hr:hr_control.controle_indisponible_tant_que_les_donne")}</p>
-            ) : balanceChecks.length === 0 ? (
+            ) : states.length === 0 ? (
               <p className="text-xs text-muted-foreground py-4 text-center">{tr("hr:hr_control.aucun_cycle")}</p>
-            ) : balanceChecks.map(({ run, available, balanced, dr, cr }) => (
-              <div key={run.id} className="flex flex-wrap items-center gap-2 px-2 py-1.5 border rounded text-xs">
+            ) : states.map(({ run, state }) => (
+              <div key={run.id} className="flex flex-wrap items-center gap-2 px-2 py-1.5 border rounded text-xs" data-testid={`run-ledger-${run.period}`}>
                 <span className="font-mono">{run.period}</span>
-                <Badge variant="outline" className="text-[10px]">{run.status}</Badge>
-                {available && <><span className="ml-auto text-muted-foreground">DR {maskAmount(perms, dr)}</span>
-                <span className="text-muted-foreground">CR {maskAmount(perms, cr)}</span></>}
-                {!available ? (
-                  <Badge variant="outline" className="text-[10px]">{tr("hr:hr_control.a_verifier")}</Badge>
-                ) : balanced ? (
-                  <Badge className="bg-success/10 text-success text-[10px]"><CheckCircle2 className="w-3 h-3 mr-1" />OK</Badge>
-                ) : (
-                  <Badge className="bg-warning/10 text-warning text-[10px]"><AlertTriangle className="w-3 h-3 mr-1" />{tr("hr:hr_control.ecart")}</Badge>
-                )}
+                {run.run_kind === "regularization" && <Badge variant="outline" className="text-[10px]">{tr("hr:hr_control.regularisation")}</Badge>}
+                <Badge variant="outline" className="text-[10px]">{STATUS_LABEL[run.status] ?? run.status}</Badge>
+                {run.entry_piece && <span className="ml-auto font-mono">{run.entry_piece}</span>}
+                {state === "reversed" && run.reversal_piece && <span className="text-muted-foreground">{tr("hr:hr_control.contrepasse_par", { piece: run.reversal_piece })}</span>}
+                <span className={run.entry_piece ? "" : "ml-auto"}>
+                  {state === "in_ledger" ? (
+                    <Badge className="bg-success/10 text-success text-[10px]"><CheckCircle2 className="w-3 h-3 mr-1" />{tr("hr:hr_control.au_grand_livre")}</Badge>
+                  ) : state === "pending" ? (
+                    <Badge variant="outline" className="text-[10px]">{tr("hr:hr_control.en_attente_de_passage")}</Badge>
+                  ) : state === "missing" ? (
+                    <Badge className="bg-warning/10 text-warning text-[10px]"><AlertTriangle className="w-3 h-3 mr-1" />{tr("hr:hr_control.piece_absente")}</Badge>
+                  ) : state === "reversed" ? (
+                    <Badge variant="outline" className="text-[10px]"><Undo2 className="w-3 h-3 mr-1" />{tr("hr:hr_control.statut_contrepasse")}</Badge>
+                  ) : state === "not_posted" ? (
+                    <Badge variant="outline" className="text-[10px]">{tr("hr:hr_control.pas_encore_au_grand_livre")}</Badge>
+                  ) : (
+                    <Badge variant="outline" className="text-[10px]">{tr("hr:hr_control.a_verifier")}</Badge>
+                  )}
+                </span>
               </div>
             ))}
             {!canAudit && (

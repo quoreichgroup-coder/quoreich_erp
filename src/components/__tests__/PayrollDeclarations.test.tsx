@@ -10,6 +10,8 @@ vi.mock("@/hooks/use-hr-data", () => ({
     social_lines: [], tax_lines: [{ employee_id: "e1", matricule: "MAT-1", employee_name: "Awa Diallo", gross: 100000, tax: 9000 }],
   } }),
 }));
+vi.mock("@/hooks/use-my-access", () => ({ useMyAccess: () => ({ data: { permissions: [], roles: [] } }) }));
+vi.mock("@/components/PayrollLedgerPanels", () => ({ PayrollDeclarationSettlement: ({ period }: { period: string }) => <div data-testid="settlement">{period}</div> }));
 vi.mock("@/components/ExportButtons", () => ({ ExportButtons: ({ label }: { label: string }) => <button>{label}</button> }));
 
 describe("V184 : déclarations sociales et fiscales", () => {

@@ -790,7 +790,11 @@
       "RECON_TRE": "Treasury reconciliation",
       "RECON_STK": "Stock reconciliation",
       "RECON_FA_GROSS": "Fixed asset reconciliation (gross value)",
-      "RECON_FA_DEPR": "Accumulated depreciation reconciliation"
+      "RECON_FA_DEPR": "Accumulated depreciation reconciliation",
+      "RECON_PAY_NET": "Net pay reconciliation (payroll)",
+      "RECON_PAY_ADVANCES": "Salary advances reconciliation",
+      "RECON_PAY_SOCIAL": "Social bodies reconciliation",
+      "RECON_PAY_TAX": "Payroll tax reconciliation"
     }
   },
   "hide_help": "Hide help",

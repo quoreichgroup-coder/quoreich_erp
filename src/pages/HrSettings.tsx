@@ -6,6 +6,7 @@ import { ModulePostingSettings } from "@/components/AccountSets";
 import { Link } from "react-router-dom";
 import { ArrowRight, BadgeCheck, Coins, Settings2, ShieldCheck, UsersRound } from "lucide-react";
 import { PayrollSettingsCard } from "@/components/PayrollSettingsCard";
+import { PayrollLedgerSettingsCard } from "@/components/PayrollLedgerPanels";
 import { PayrollRuleVersionsPanel } from "@/components/PayrollRuleVersionsPanel";
 import { HrMovementSettingsCard } from "@/components/HrMovementSettingsCard";
 import { HrPayrollComponentsCard } from "@/components/HrPayrollComponentsCard";
@@ -58,7 +59,7 @@ export default function HrSettings() {
       </TabsList>
         <TabsContent value={activeTab}>
       <div  className="mt-4 space-y-4">
-        {activeTab === "payroll" && <><PayrollRuleVersionsPanel /><PayrollSettingsCard /></>}
+        {activeTab === "payroll" && <><PayrollRuleVersionsPanel /><PayrollSettingsCard /><PayrollLedgerSettingsCard /></>}
         {activeTab === "components" && <><HrPayrollComponentsCard /><PayrollTemplatesPanel /></>}
         {activeTab === "salary-advances" && <PayrollSalaryAdvanceSettingsCard />}
         {activeTab === "exit" && <HrExitSettingsCard />}

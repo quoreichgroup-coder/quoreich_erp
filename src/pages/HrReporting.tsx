@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { ExportButtons } from "@/components/ExportButtons";
 import { PayrollDeclarations } from "@/components/PayrollDeclarations";
+import { PayrollBook } from "@/components/PayrollBook";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableHeader, TableBody, TableHead, TableRow, TableCell } from "@/components/ui/table";
@@ -114,7 +115,7 @@ export default function HrReporting() {
   const chartComparable = currencies.length <= 1 && monthly.every((row) => !!row.currency);
   const monthlyExportRows = monthly.map((row) => ({
     period: row.period,
-    currency: row.currency ?? "Non enregistrée",
+    currency: row.currency ?? tr("hr:hr_reporting.devise_non_enregistree"),
     runs: row.runs,
     gross: canViewAmounts ? row.gross : tr("hr:hr_reporting.masque"),
     deductions: canViewAmounts ? row.deductions : tr("hr:hr_reporting.masque"),
@@ -134,7 +135,7 @@ export default function HrReporting() {
   ] as const;
   const departmentExportRows = byDept.map((row) => ({
     department: row.dept,
-    currency: row.currency ?? "Non enregistrée",
+    currency: row.currency ?? tr("hr:hr_reporting.devise_non_enregistree"),
     employees: row.count,
     gross: row.gross,
   }));
@@ -153,7 +154,7 @@ export default function HrReporting() {
       subtitle: tr("hr:hr_reporting.length_periode_s_length2_cycle_s", { length: monthly.length, length2: filteredRuns.length }),
       columns: [
         { key: "period", header: tr("hr:hr_reporting.periode"), format: (r) => r.period },
-        { key: "currency", header: tr("hr:hr_reporting.devise"), format: (r) => r.currency ?? "Devise non enregistrée" },
+        { key: "currency", header: tr("hr:hr_reporting.devise"), format: (r) => r.currency ?? tr("hr:hr_reporting.devise_non_enregistree") },
         { key: "runs", header: tr("hr:hr_reporting.cycles"), format: (r) => String(r.runs) },
         { key: "gross", header: tr("hr:hr_reporting.brut"), format: (r) => maskAmount(perms, r.gross) },
         { key: "deductions", header: tr("hr:hr_reporting.retenues_salariales"), format: (r) => maskAmount(perms, r.deductions) },
@@ -364,6 +365,8 @@ export default function HrReporting() {
             )}
           </CardContent>
         </Card>
+        {/* Livre de paie : le détail par salarié et par rubrique des cycles comptabilisés de la période. */}
+        {canViewAmounts && <PayrollBook runs={filteredRuns} canExport={canExport} />}
         {canViewAmounts && <PayrollDeclarations canExport={canExport} />}
       </div>
     </PageShell>

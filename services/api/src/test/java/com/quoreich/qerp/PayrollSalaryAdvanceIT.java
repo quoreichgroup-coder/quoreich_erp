@@ -91,6 +91,9 @@ class PayrollSalaryAdvanceIT {
     user("SELECT public.payroll_salary_advance_pay('"+id+"',CURRENT_DATE,'cash','"+CASH+"',NULL)::text");
     assertThat(ownerText("SELECT je.journal_code||'|'||sum(l.debit)::numeric(18,0)::text||'|'||sum(l.credit)::numeric(18,0)::text FROM payroll_salary_advances a JOIN journal_entries je ON je.id=a.journal_entry_id JOIN journal_lines l ON l.entry_id=je.id WHERE a.id='"+id+"' GROUP BY je.journal_code")).isEqualTo("BQ|100000|100000");
     assertThat(ownerText("SELECT source||'|'||amount::numeric(18,0)::text FROM bank_transactions WHERE journal_entry_id=(SELECT journal_entry_id FROM payroll_salary_advances WHERE id='"+id+"')")).isEqualTo("advance|-100000");
+    // V459 : la liste rend la pièce du versement.
+    assertThat(user("SELECT x->>'entry_piece' FROM jsonb_array_elements(public.payroll_salary_advance_list()) x WHERE x->>'id'='"+id+"'"))
+        .isEqualTo(ownerText("SELECT je.piece_number FROM payroll_salary_advances a JOIN journal_entries je ON je.id=a.journal_entry_id WHERE a.id='"+id+"'"));
     String run=user("SELECT public.create_payroll_run(to_char(CURRENT_DATE,'YYYY-MM'),CURRENT_DATE)::text");
     String variable=user("SELECT public.propose_payroll_salary_advance_recovery('"+id+"','"+run+"',40000,'Premiere retenue')::text");
     assertThat(user("SELECT public.propose_payroll_salary_advance_recovery('"+id+"','"+run+"',40000,'Rejeu')::text")).isEqualTo(variable);

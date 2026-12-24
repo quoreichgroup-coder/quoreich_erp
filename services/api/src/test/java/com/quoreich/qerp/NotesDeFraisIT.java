@@ -106,6 +106,11 @@ class NotesDeFraisIT {
     assertThat(ecriture("journal_entry_id", n)).isEqualTo("OD 422:0/59000 4452:9000/0 6251:50000/0");
     asUser(COMPTABLE, "SELECT expense_report_pay('" + n + "', CURRENT_DATE, 'cash', NULL, 'Caisse')::text");
     assertThat(ecriture("payment_journal_entry_id", n)).isEqualTo("BQ 422:59000/0 571:0/59000");
+    // V458 (D7 c) : les lignes du compte du personnel portent le salarié de la note, pour un solde par salarié exact.
+    assertThat(texte("SELECT count(*)::text FROM journal_lines jl JOIN expense_reports r ON jl.entry_id IN (r.journal_entry_id, r.payment_journal_entry_id)"
+        + " JOIN gl_accounts g ON g.id = jl.account_id WHERE r.id = '" + n + "' AND g.code = '422' AND jl.employee_id = r.employee_id")).isEqualTo("2");
+    assertThat(texte("SELECT count(*)::text FROM journal_lines jl JOIN expense_reports r ON jl.entry_id IN (r.journal_entry_id, r.payment_journal_entry_id)"
+        + " JOIN gl_accounts g ON g.id = jl.account_id WHERE r.id = '" + n + "' AND g.code <> '422' AND jl.employee_id IS NOT NULL")).isEqualTo("0");
     assertThat(texte("SELECT status FROM expense_reports WHERE id = '" + n + "'")).isEqualTo("paid");
   }
 
