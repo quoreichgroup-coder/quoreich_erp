@@ -4,12 +4,15 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { MaintenancePlanning } from "@/components/maintenance/MaintenancePlanning";
 import { MaintenancePreventive } from "@/components/maintenance/MaintenancePreventive";
 import { MaintenancePage } from "@/components/maintenance/MaintenanceCommon";
+import { canReadClaims } from "@/lib/maintenance-claims";
 import { tr } from "@/i18n";
 import { useTranslation } from "react-i18next";
 import { NotificationsTab } from "@/components/maintenance/notifications/NotificationsTab";
 import { OrdersTab } from "@/components/maintenance/orders/OrdersTab";
 
 // Lot E2 : « Mes travaux » chargé à part, seulement quand l'onglet est ouvert.
+// Lot E3b : réclamations de garantie, chargées à part.
+const MaintenanceClaims = lazy(() => import("@/components/maintenance/MaintenanceClaims").then((m) => ({ default: m.MaintenanceClaims })));
 const MyWork = lazy(() => import("@/components/maintenance/MaintenanceTechnicians").then((m) => ({ default: m.MyWork })));
 
 export default function MaintenanceTransactions() {
@@ -17,7 +20,7 @@ export default function MaintenanceTransactions() {
   useTranslation("maintenance");
   const [params, setParams] = useSearchParams();
   const requested = params.get("tab");
-  const tab = requested === "orders" || requested === "preventive" || requested === "planning" || requested === "my-work" ? requested : "notifications";
+  const tab = requested === "orders" || requested === "preventive" || requested === "planning" || requested === "my-work" || requested === "claims" ? requested : "notifications";
   return <MaintenancePage title={tr("maintenance:transactions.transactions_de_maintenance")}
     description={tr("maintenance:transactions.declarez_une_anomalie_sur_un_equipement")}>
     {({ tenantId, setup }) => <Tabs value={tab} onValueChange={(value) => setParams({ tab: value }, { replace: true })}>
@@ -27,6 +30,7 @@ export default function MaintenanceTransactions() {
         <TabsTrigger value="preventive">{tr("maintenance:transactions.preventif")}</TabsTrigger>
         <TabsTrigger value="planning">{tr("maintenance:transactions.planification")}</TabsTrigger>
         {setup.permissions["maintenance.execute"] === true && <TabsTrigger value="my-work">{tr("maintenance:technicians.tab")}</TabsTrigger>}
+        {canReadClaims(setup) && <TabsTrigger value="claims">{tr("maintenance:claims.tab")}</TabsTrigger>}
       </TabsList>
       <TabsContent value="notifications"><NotificationsTab tenantId={tenantId} setup={setup}
         onOrder={(id) => setParams({ tab: "orders", order: id })} /></TabsContent>
@@ -34,6 +38,7 @@ export default function MaintenanceTransactions() {
         onSelect={(id) => setParams(id ? { tab: "orders", order: id } : { tab: "orders" })} /></TabsContent>
       <TabsContent value="my-work"><Suspense fallback={null}><MyWork tenantId={tenantId}
         onOpenOrder={(id) => setParams({ tab: "orders", order: id })} /></Suspense></TabsContent>
+      <TabsContent value="claims"><Suspense fallback={null}><MaintenanceClaims tenantId={tenantId} setup={setup} /></Suspense></TabsContent>
       <TabsContent value="preventive"><MaintenancePreventive tenantId={tenantId} setup={setup} /></TabsContent>
       <TabsContent value="planning"><MaintenancePlanning tenantId={tenantId} setup={setup} view={params.get("view")}
         onView={(view) => setParams({ tab: "planning", ...(view ? { view } : {}) }, { replace: true })}

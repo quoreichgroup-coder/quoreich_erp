@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { WarrantyNotice } from "@/components/maintenance/MaintenanceWarranties";
+import { MaintenanceClaims } from "@/components/maintenance/MaintenanceClaims";
 import { useEquipmentWarranties } from "@/hooks/use-maintenance-warranties";
 import { needsReleaseReason } from "@/lib/maintenance-warranties";
 import { ChevronDown } from "lucide-react";
@@ -140,6 +141,8 @@ export function OrderPanel({ tenantId, setup, id, onClose }: { tenantId: string;
         onAssign={perms["maintenance.plan"] === true && ["draft", "released", "in_progress"].includes(o.status)
           ? (op) => setAssigning({ id: op.id, seq: op.seq, current: op.assigned_to ?? null,
             day: op.scheduled_on ?? o.planned_start?.slice(0, 10) ?? null }) : undefined} />
+      <MaintenanceClaims tenantId={tenantId} setup={setup} orderId={o.id}
+        orderClaimable={["released", "in_progress", "technically_closed"].includes(o.status)} />
       <Attachments docType="eam_work_order" docId={o.id} />
       <Section title={tr("maintenance:transactions.historique")}>
         <ul className="space-y-0.5 text-sm">{o.events.map((e) => <li key={e.seq}>{formatMoment(e.occurred_at)} · {personName(e.actor_name)} · {eventLabel(e.action)}</li>)}</ul>

@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "460";
+  private static final String DERNIERE_MIGRATION = "461";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -218,6 +218,8 @@ class SchemaMigrationIT {
           "eam_crews", "eam_crew_members", "eam_rotation_patterns",
           // V460 — Maintenance E3a : garanties fournisseur des équipements.
           "eam_warranties",
+          "eam_warranty_claims",
+          "eam_warranty_claim_lines",
           // V210-V220: payroll MVP objects reviewed against the additive migrations.
           "hr_payroll_templates", "hr_payroll_template_revisions", "payroll_salary_advance_settings", "payroll_salary_advances", "payroll_salary_advance_recoveries", "payroll_salary_advance_limits", "hr_contract_settings", "hr_employee_contracts", "hr_exit_settings", "hr_exit_settlements",
 
@@ -967,6 +969,8 @@ class SchemaMigrationIT {
           "eam_crews/Lecture société", "eam_crew_members/Lecture société", "eam_rotation_patterns/Lecture société",
           // V460 — Maintenance E3a.
           "eam_warranties/Lecture société",
+          "eam_warranty_claims/Lecture société",
+          "eam_warranty_claim_lines/Lecture société",
           // V210-V220: payroll MVP objects reviewed against the additive migrations.
           "payroll_runs/payroll_sensitive_read", "payroll_lines/payroll_sensitive_read", "payroll_run_variables/payroll_sensitive_read", "payroll_component_lines/payroll_sensitive_read", "hr_payroll_components/payroll_sensitive_read", "hr_employee_payroll_components/payroll_sensitive_read", "hr_payroll_component_history/payroll_sensitive_read", "hr_payroll_settings/payroll_sensitive_read", "payroll_rule_versions/payroll_sensitive_read", "payroll_contributions/payroll_sensitive_read", "payroll_run_audit/payroll_sensitive_read", "payroll_run_prechecks/payroll_sensitive_read", "hr_payroll_templates/hr_payroll_templates_read", "hr_payroll_template_revisions/hr_payroll_template_revisions_read", "payroll_salary_advance_settings/payroll_salary_advance_settings_read", "payroll_salary_advances/payroll_salary_advances_read", "payroll_salary_advance_recoveries/payroll_salary_advance_recoveries_read", "payroll_salary_advance_limits/payroll_salary_advance_limits_read", "hr_employee_contracts/hr_contracts_read", "hr_contract_settings/hr_contract_settings_read", "hr_exit_settings/hr_exit_settings_read", "hr_exit_settlements/hr_exit_settlements_read",
 

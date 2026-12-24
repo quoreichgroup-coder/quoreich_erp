@@ -73,6 +73,8 @@ export function CostsReport({ tenantId, period, canExport }: { tenantId: string;
     main_oeuvre_prevue: Number(o.planned.labour), pieces_prevues: Number(o.planned.parts), services_prevus: Number(o.planned.services),
     total_prevu: Number(o.planned_total), main_oeuvre_reelle: Number(o.actual.labour), pieces_reelles: Number(o.actual.parts),
     services_reels: Number(o.actual.services), total_reel: Number(o.actual_total), ecart: Number(o.variance),
+    accorde_garantie: Number(o.warranty_granted ?? 0), recupere_garantie: Number(o.warranty_recovered ?? 0),
+    cout_net: Number(o.actual_total) - Number(o.warranty_recovered ?? 0),
     section: o.analytic_code ?? "", cloture_financiere: o.financially_closed_at ? formatDate(o.financially_closed_at) : "",
   }));
   return <Card>
@@ -84,7 +86,8 @@ export function CostsReport({ tenantId, period, canExport }: { tenantId: string;
           { key: "pieces_prevues", header: tr("maintenance:messages.pieces_prevues") }, { key: "services_prevus", header: tr("maintenance:messages.services_prevus") },
           { key: "total_prevu", header: tr("maintenance:messages.total_prevu") }, { key: "main_oeuvre_reelle", header: tr("maintenance:messages.main_d_uvre_reelle") },
           { key: "pieces_reelles", header: tr("maintenance:messages.pieces_reelles") }, { key: "services_reels", header: tr("maintenance:messages.services_reels") },
-          { key: "total_reel", header: tr("maintenance:messages.total_reel") }, { key: "ecart", header: tr("maintenance:messages.ecart") }, { key: "section", header: tr("maintenance:messages.section_analytique") },
+          { key: "total_reel", header: tr("maintenance:messages.total_reel") }, { key: "ecart", header: tr("maintenance:messages.ecart") }, { key: "accorde_garantie", header: tr("maintenance:claims.granted_warranty") },
+          { key: "recupere_garantie", header: tr("maintenance:claims.recovered") }, { key: "cout_net", header: tr("maintenance:claims.net_cost") }, { key: "section", header: tr("maintenance:messages.section_analytique") },
           { key: "cloture_financiere", header: tr("maintenance:messages.cloture_financiere") },
         ]} />
       </CardHeader>
@@ -92,10 +95,11 @@ export function CostsReport({ tenantId, period, canExport }: { tenantId: string;
         {costs.error && <p role="alert" className="text-sm text-destructive">{costs.error.message}</p>}
         <CostChart orders={costs.data?.orders ?? []} />
         {paged.search}
-        <Table aria-label={tr("maintenance:indicators.couts_par_ordre")} mobileColumns={[{ label: tr("maintenance:indicators.n"), kind: "primary" }, { label: tr("maintenance:indicators.equipement") }, { label: tr("maintenance:indicators.statut") }, { label: tr("maintenance:indicators.prevu") }, { label: tr("maintenance:indicators.reel") }, { label: tr("maintenance:indicators.ecart") }, { label: tr("maintenance:indicators.cloture_financiere") }]}>
+        <Table aria-label={tr("maintenance:indicators.couts_par_ordre")} mobileColumns={[{ label: tr("maintenance:indicators.n"), kind: "primary" }, { label: tr("maintenance:indicators.equipement") }, { label: tr("maintenance:indicators.statut") }, { label: tr("maintenance:indicators.prevu") }, { label: tr("maintenance:indicators.reel") }, { label: tr("maintenance:indicators.ecart") }, { label: tr("maintenance:claims.recovered") }, { label: tr("maintenance:claims.net_cost") }, { label: tr("maintenance:indicators.cloture_financiere") }]}>
           <TableHeader><TableRow><TableHead>{tr("maintenance:indicators.n")}</TableHead><TableHead>{tr("maintenance:indicators.equipement")}</TableHead><TableHead>{tr("maintenance:indicators.statut")}</TableHead>
             <TableHead className="md:text-right">{tr("maintenance:indicators.prevu")}</TableHead><TableHead className="md:text-right">{tr("maintenance:indicators.reel")}</TableHead>
-            <TableHead className="md:text-right">{tr("maintenance:indicators.ecart")}</TableHead><TableHead>{tr("maintenance:indicators.cloture_financiere")}</TableHead></TableRow></TableHeader>
+            <TableHead className="md:text-right">{tr("maintenance:indicators.ecart")}</TableHead>
+            <TableHead className="md:text-right">{tr("maintenance:claims.recovered")}</TableHead><TableHead className="md:text-right">{tr("maintenance:claims.net_cost")}</TableHead><TableHead>{tr("maintenance:indicators.cloture_financiere")}</TableHead></TableRow></TableHeader>
           <TableBody>
             {paged.rows.map((o) => <TableRow key={o.id}>
               <TableCell className="font-mono text-xs"><Link className="underline underline-offset-4" to={`/maintenance/transactions?tab=orders&order=${o.id}`}>{o.number}</Link></TableCell><TableCell>{o.equipment_code}</TableCell>
@@ -103,9 +107,11 @@ export function CostsReport({ tenantId, period, canExport }: { tenantId: string;
               <TableCell className="md:text-right">{formatMoney(o.planned_total)}</TableCell>
               <TableCell className="md:text-right">{formatMoney(o.actual_total)}</TableCell>
               <TableCell className={`md:text-right ${Number(o.variance) > 0 ? "text-destructive" : ""}`}>{formatMoney(o.variance)}</TableCell>
+              <TableCell className="md:text-right">{Number(o.warranty_recovered ?? 0) > 0 ? formatMoney(Number(o.warranty_recovered)) : "—"}</TableCell>
+              <TableCell className="md:text-right">{formatMoney(Number(o.actual_total) - Number(o.warranty_recovered ?? 0))}</TableCell>
               <TableCell>{o.financially_closed_at ? formatDate(o.financially_closed_at) : "—"}</TableCell>
             </TableRow>)}
-            {costs.data?.orders.length === 0 && <TableRow><TableCell colSpan={7} className="text-center text-muted-foreground">
+            {costs.data?.orders.length === 0 && <TableRow><TableCell colSpan={9} className="text-center text-muted-foreground">
               {tr("maintenance:indicators.aucun_ordre_sur_la_periode")}</TableCell></TableRow>}
           </TableBody>
         </Table>
