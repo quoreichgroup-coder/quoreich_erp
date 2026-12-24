@@ -37,7 +37,9 @@ export type MaintenanceWriteAction =
   | "save_warranty"
   // V461 (après MVP, lot E3b) : réclamation de garantie auprès du fournisseur.
   | "save_warranty_claim" | "send_warranty_claim" | "decide_warranty_claim" | "settle_warranty_claim" | "cancel_warranty_claim"
-  | "record_claim_return";
+  | "record_claim_return"
+  // V462 (après MVP, lot E4) : sous-ordre créé depuis son ordre supérieur, rattachement et détachement d'un ordre.
+  | "create_sub_order" | "set_order_parent";
 
 /** Valeur d'un champ date-heure local (« 2026-12-10T08:30 ») pour un instant ISO ; vide si absent. */
 export function toLocalInput(iso: string | null | undefined): string {
@@ -50,7 +52,7 @@ export type MaintenanceReadAction = "read_setup" | "read_notifications" | "read_
   | "read_engineering" | "read_preventive" | "read_simulation" | "read_planning" | "read_costs" | "read_reliability" | "read_kpis"
   | "read_equipment_detail" | "read_measurements" | "read_baseline" | "read_trends"
   | "read_technicians" | "read_my_work" | "read_technician_hours" | "read_job_card" | "read_crews" | "read_crew_calendar"
-  | "read_warranties" | "read_warranty_claims" | "read_claim_proposal";
+  | "read_warranties" | "read_warranty_claims" | "read_claim_proposal" | "read_order_tree";
 
 export interface MaintenanceLocation { id: string; code: string; name: string; parent_id: string | null; active: boolean; version: number;
   /** V341 : structure de codification (null = poste antérieur, code libre). */
@@ -84,6 +86,8 @@ export interface MaintenanceSetup {
     warranty_check?: "off" | "warn" | "reason"; warranty_alert_days?: number | null;
     /** V461 : délai de réclamation en jours (vide = aucun délai suivi) et deuxième personne pour la décision du fournisseur. */
     warranty_claim_days?: number | null; warranty_claim_second_person?: boolean;
+    /** V462 : niveaux d'ordres admis (ordre supérieur et sous-ordres) ; 1 = sous-ordres désactivés. */
+    order_max_depth?: number;
   };
   permissions: Record<string, boolean>;
   locations: MaintenanceLocation[]; references: MaintenanceReference[]; equipment: MaintenanceEquipment[];
@@ -105,6 +109,8 @@ export interface MaintenanceOrderSummary {
   created_by: string; created_by_name: string; created_at: string; closed_at: string | null; version: number;
   planned_hours: number; actual_hours: number; parts_value: number;
   order_type?: "corrective" | "preventive" | "inspection";
+  /** V462 : ordre supérieur (null = aucun), son numéro, et nombre de sous-ordres directs. */
+  parent_id?: string | null; parent_number?: string | null; children?: number;
 }
 export interface MaintenanceOperation {
   id: string; seq: number; description: string; planned_hours: number; actual_hours: number;
@@ -417,6 +423,8 @@ export interface MaintenancePlanningOrder {
   id: string; number: string; title: string; status: OrderStatus; priority: MaintenancePriority; equipment_id: string; equipment_code: string;
   planned_start: string | null; planned_end: string | null; planned_hours: number; version: number; requires_shutdown: boolean;
   shutdown_id?: string | null; operations?: { work_center_id: string | null; planned_hours?: number; scheduled_on?: string | null }[];
+  /** V462 : ordre supérieur, pour montrer les sous-ordres sous lui. */
+  parent_id?: string | null; parent_number?: string | null;
 }
 export type ShutdownStatus = "planned" | "in_progress" | "completed" | "cancelled";
 export interface MaintenanceShutdown {
@@ -459,7 +467,7 @@ export function shiftDates(start: string, end: string | null, days: number): { s
 /** Déplacement horizontal en pixels → jours entiers de la fenêtre (arrondi au plus proche). */
 export const dragDays = (dx: number, width: number, total: number) => (width > 0 ? Math.round((dx / width) * total) : 0) || 0;
 export interface MaintenanceConflict {
-  kind: "overload" | "outside_window" | "equipment_overlap" | "shutdown_missing" | "material_shortage";
+  kind: "overload" | "outside_window" | "equipment_overlap" | "shutdown_missing" | "material_shortage" | "outside_parent";
   work_center_code?: string; day?: string; capacity?: number; load?: number; order_number?: string; other_number?: string;
   equipment_code?: string; item_code?: string; shortage?: number;
 }
@@ -549,6 +557,8 @@ export interface MaintenanceCostRow extends MaintenanceCosts {
   analytic_code: string | null; financially_closed_at: string | null;
   /** V461 : accordé par le fournisseur (réclamations acceptées ou soldées) et récupéré (soldées). Jamais déduits du coût réel. */
   warranty_granted?: number; warranty_recovered?: number;
+  /** V462 : numéro de l'ordre supérieur, pour l'export. Les montants restent ceux de l'ordre seul. */
+  parent_number?: string | null;
 }
 export interface MaintenanceParetoRow { code: string; label: string; events: number; hours: number; cumulative_pct: number }
 export interface MaintenanceReliability {
@@ -602,12 +612,14 @@ const EVENT_LABEL: Record<string, string> = lazyValue(() => ({
   import: tr("maintenance:labels.event.import"),
   install: tr("maintenance:labels.event.install"),
   dismantle: tr("maintenance:labels.event.dismantle"),
+  sub_order: tr("maintenance:labels.event.sub_order"),
+  set_parent: tr("maintenance:labels.event.set_parent"),
 }));
 export const eventLabel = (action: string) => EVENT_LABEL[action] ?? action;
 /** Nom d'une personne : un profil sans nom est renvoyé par la base sous forme d'identifiant, illisible à l'écran. */
 export const personName = (name: string | null | undefined) =>
   name && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(name) ? tr("maintenance:labels.unnamed_user") : name ?? "";
-export const CONFLICT_LABEL: Record<MaintenanceConflict["kind"], string> = lazyValue(() => ({ overload: tr("maintenance:labels.conflict.overload"), outside_window: tr("maintenance:labels.conflict.outside_window"), equipment_overlap: tr("maintenance:labels.conflict.equipment_overlap"), shutdown_missing: tr("maintenance:labels.conflict.shutdown_missing"), material_shortage: tr("maintenance:labels.conflict.material_shortage") }));
+export const CONFLICT_LABEL: Record<MaintenanceConflict["kind"], string> = lazyValue(() => ({ overload: tr("maintenance:labels.conflict.overload"), outside_window: tr("maintenance:labels.conflict.outside_window"), equipment_overlap: tr("maintenance:labels.conflict.equipment_overlap"), shutdown_missing: tr("maintenance:labels.conflict.shutdown_missing"), material_shortage: tr("maintenance:labels.conflict.material_shortage"), outside_parent: tr("maintenance:labels.conflict.outside_parent") }));
 
 /** Texte d'un conflit de planification, sans valeur inventée : les champs absents ne sont pas affichés. */
 const conflictDay = (c: MaintenanceConflict) => (c.day ? formatDate(c.day) : "");
@@ -618,6 +630,7 @@ export function conflictText(c: MaintenanceConflict): string {
     case "equipment_overlap": return tr("maintenance:lib.conflict_equipment_overlap", { equipment: c.equipment_code, order: c.order_number, other: c.other_number });
     case "shutdown_missing": return tr("maintenance:lib.conflict_shutdown_missing", { order: c.order_number });
     case "material_shortage": return tr("maintenance:lib.conflict_material_shortage", { order: c.order_number, shortage: c.shortage, item: c.item_code });
+    case "outside_parent": return tr("maintenance:lib.conflict_outside_parent", { order: c.order_number, other: c.other_number });
   }
 }
 

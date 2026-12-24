@@ -16,7 +16,7 @@ export function PlanningAgenda({ from, to, orders, shutdowns, onOpenOrder }: {
     {rows.map((o) => <li key={o.id}>
       <Button variant="outline" className="flex h-auto w-full flex-col items-start gap-1 whitespace-normal px-3 py-2 text-left font-normal"
         onClick={() => onOpenOrder(o.id)}>
-        <span className="font-mono text-xs text-muted-foreground">{o.number}</span>
+        <span className="font-mono text-xs text-muted-foreground">{o.number}{o.parent_number ? ` · ${tr("maintenance:tree.gantt_child", { number: o.parent_number })}` : ""}</span>
         <span className="font-medium">{o.title}</span>
         <span className="text-xs text-muted-foreground">{o.equipment_code} · {PRIORITY_LABEL[o.priority]} · {ORDER_STATUS_LABEL[o.status]}
           {o.planned_start ? ` · ${formatDate(o.planned_start)} → ${formatDate(o.planned_end ?? o.planned_start)}` : ""}</span>
