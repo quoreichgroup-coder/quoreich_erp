@@ -160,6 +160,14 @@ Le parcours n'a pas été joué au nuage : V470 et V471 n'y sont pas déployées
 - Passage au grand livre « à la demande » : une pièce encore en attente s'annule sans contre-passation (elle est
   simplement annulée), testé par `annulationsEnAttenteDePassage`. Le lettrage automatique ne se fait pas pour une
   note dont les écritures étaient en attente au moment du remboursement : le comptable lettre à la main.
+- Niveau « blocage » : le refus passe par la porte de clôture du grand livre. Si la société a désactivé le
+  caractère bloquant de sa liste de clôture (Grand livre → Paramètres → Contrôles), aucune étape ne bloque, celle
+  des notes de frais non plus. Le test couvre le réglage par défaut (liste bloquante).
+- Passage « à la demande » : une pièce annulée sans contre-passation fausse la concordance demandée pour une date
+  passée, située entre la pièce et son annulation. Sans effet à la date du jour.
+- Non vérifié : le parcours `100-projets`, qui comptabilise une note de frais, n'a pas été rejoué après ces
+  changements ; le chemin nuage (lectures par Supabase) n'a jamais tourné, V470 et V471 n'y étant pas déployées ;
+  la suite Java complète, le build et les parcours simulés attendent la CI d'une demande de fusion.
 - D8 reste hors périmètre : remboursement partiel ou par lot, virement différé.
 
 ## 6. Tutoriel du propriétaire
