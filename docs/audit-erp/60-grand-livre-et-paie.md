@@ -203,6 +203,20 @@ Deux fonctions partagées reçoivent une modification étroite, par remplacement
 - `precheck_payroll_run` et `payroll_declaration` (RH) : un constat ajouté, et la sélection des cycles réduite aux
   cycles comptabilisés.
 
+Revue de V458 (corrigée avant tout déploiement) :
+
+- **Compte remplacé.** Le dû et la concordance ne lisaient que le compte actuel du rôle : après un remplacement de
+  compte ou une migration de plan, une période non réglée affichait 0 et son règlement était refusé.
+  `gl_accounts_with_predecessors(comptes)` ajoute les comptes remplacés (chaîne `replaced_by`) ; preuve dans
+  `GrandLivrePaieIT.dateEcritureEtComptesProteges` (431 → 4318 et 422 → 4228, dû et concordance inchangés).
+- **Cycle à déclaration réglée.** `reverse_payroll_run` refuse tant que le réglé de la période dépasse la dette des
+  autres cycles comptabilisés (même famille que le salaire payé, D1).
+- **Précontrôle.** Le constat D8 utilise sa propre variable, sans toucher au compteur du précontrôle.
+- **Écran.** La date de contre-passation proposée suit le cycle ouvert (la fenêtre reste montée d'un cycle à l'autre).
+
+Choix assumé : le reste dû et les règlements se lisent avec `hr.view_payroll` ; ils ne montrent que des totaux par
+nature, jamais un montant par salarié, donc sans le droit des données sensibles qu'exige la déclaration détaillée.
+
 Limites de cette tranche : une cotisation portée sur un compte qui lui est propre (compte de la rubrique) ne
 figure pas dans le reste dû, calculé sur le compte du rôle ; le règlement n'est pas ventilé par organisme ; D8 ne
 regarde pas les comptes propres aux rubriques. Constats 11, 12 et 14 non traités (mineurs ou à confirmer).

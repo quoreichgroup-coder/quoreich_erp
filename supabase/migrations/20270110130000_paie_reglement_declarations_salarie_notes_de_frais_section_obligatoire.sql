@@ -47,15 +47,61 @@ REVOKE ALL ON public.payroll_declaration_payments FROM PUBLIC, anon, authenticat
 GRANT SELECT ON public.payroll_declaration_payments TO authenticated;
 
 -- Dette constatée pour une période : ce que les écritures des cycles comptabilisés ont porté au compte du rôle.
-CREATE FUNCTION qerp_module_internal.payroll_declaration_due(_tenant uuid, _period text, _kind text) RETURNS numeric
+-- Un compte remplacé (replace_gl_account, migration de plan) garde ses lignes passées : les lectures de la paie
+-- prennent le compte du rôle ET ses prédécesseurs, sinon une période non réglée afficherait un dû de 0 après
+-- un changement de compte. Les prédécesseurs sont de la même société (clé étrangère composée de replaced_by).
+CREATE FUNCTION public.gl_accounts_with_predecessors(_accounts uuid[]) RETURNS uuid[]
+ LANGUAGE sql STABLE SET search_path TO 'public'
+AS $function$
+  WITH RECURSIVE chain(id) AS (
+    SELECT a FROM unnest(_accounts) a WHERE a IS NOT NULL
+    UNION
+    SELECT g.id FROM public.gl_accounts g JOIN chain c ON g.replaced_by = c.id
+  )
+  SELECT COALESCE(array_agg(id), '{}') FROM chain
+$function$;
+REVOKE ALL ON FUNCTION public.gl_accounts_with_predecessors(uuid[]) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.gl_accounts_with_predecessors(uuid[]) TO authenticated, qerp_api;
+
+-- (ou à un compte qu'il a remplacé). _except_run : dette des AUTRES cycles, pour le garde de contre-passation.
+CREATE FUNCTION qerp_module_internal.payroll_declaration_due(_tenant uuid, _period text, _kind text, _except_run uuid DEFAULT NULL) RETURNS numeric
  LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public'
 AS $function$
   SELECT COALESCE(SUM(jl.credit - jl.debit), 0)
     FROM public.payroll_runs r JOIN public.journal_lines jl ON jl.entry_id = r.journal_entry_id
    WHERE r.tenant_id = _tenant AND r.period = _period AND r.status = 'posted'
-     AND jl.account_id = public.posting_account(_tenant, CASE _kind WHEN 'social' THEN 'PAYROLL_SOCIAL' ELSE 'PAYROLL_TAX' END)
+     AND (_except_run IS NULL OR r.id <> _except_run)
+     AND jl.account_id = ANY(public.gl_accounts_with_predecessors(ARRAY[
+           public.posting_account(_tenant, CASE _kind WHEN 'social' THEN 'PAYROLL_SOCIAL' ELSE 'PAYROLL_TAX' END)]))
 $function$;
-REVOKE ALL ON FUNCTION qerp_module_internal.payroll_declaration_due(uuid, text, text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION qerp_module_internal.payroll_declaration_due(uuid, text, text, uuid) FROM PUBLIC;
+
+-- Contre-passer un cycle dont la déclaration est réglée laisserait la dette en débit et un reste dû négatif
+-- (même famille que le salaire payé, V456) : refus tant que le réglé dépasse la dette des autres cycles.
+DO $migration$
+DECLARE
+  _def text := pg_get_functiondef('qerp_module_internal.reverse_payroll_run(uuid, text, date)'::regprocedure);
+  _anchor constant text := '  _entry := COALESCE(_run.journal_entry_id,';
+  _block constant text := $block$  DECLARE _k text; _paid numeric;
+  BEGIN
+    FOREACH _k IN ARRAY ARRAY['social', 'tax'] LOOP
+      SELECT COALESCE(sum(p.amount), 0) INTO _paid FROM public.payroll_declaration_payments p
+       WHERE p.tenant_id = _tenant AND p.period = _run.period AND p.kind = _k AND p.status = 'paid';
+      IF _paid > qerp_module_internal.payroll_declaration_due(_tenant, _run.period, _k, _run_id) THEN
+        RAISE EXCEPTION 'Contre-passation refusée : la déclaration de % (%) est réglée (%). Annulez d''abord le règlement de la déclaration.',
+          _run.period, CASE _k WHEN 'social' THEN 'cotisations sociales' ELSE 'impôt sur salaires' END, _paid
+          USING ERRCODE = 'QG028';
+      END IF;
+    END LOOP;
+  END;
+
+$block$;
+BEGIN
+  IF (length(_def) - length(replace(_def, _anchor, ''))) / length(_anchor) <> 1 THEN
+    RAISE EXCEPTION 'Contre-passation de la paie : point d''insertion introuvable ou multiple';
+  END IF;
+  EXECUTE replace(_def, _anchor, _block || _anchor);
+END $migration$;
 
 CREATE FUNCTION public.payroll_declaration_dues(_period text)
  RETURNS TABLE(kind text, account_code text, due numeric, paid numeric, remaining numeric)
@@ -276,7 +322,7 @@ BEGIN
   -- 4.1 Net à payer : cycles comptabilisés, moins cycles contrepassés, moins salaires payés (un paiement
   -- annulé compte comme payé jusqu'à la veille de son annulation).
   IF NOT ('RECON_PAY_NET' = ANY (_off)) THEN
-    SELECT COALESCE(array_agg(a), '{}') INTO _acc FROM public.posting_role_accounts('PAYROLL_NET_PAYABLE') a;
+    SELECT public.gl_accounts_with_predecessors(COALESCE(array_agg(a), '{}')) INTO _acc FROM public.posting_role_accounts('PAYROLL_NET_PAYABLE') a;
     SELECT COALESCE(SUM(x.amount), 0) INTO _doc FROM (
       SELECT (SELECT COALESCE(SUM(pl.net), 0) FROM public.payroll_lines pl WHERE pl.run_id = r.id) AS amount
         FROM public.payroll_runs r JOIN public.journal_entries je ON je.id = r.journal_entry_id
@@ -320,7 +366,7 @@ BEGIN
 
   -- 4.2 Avances sur salaire : information (le compte peut être partagé avec les avances de frais).
   IF NOT ('RECON_PAY_ADVANCES' = ANY (_off)) THEN
-    SELECT COALESCE(array_agg(a), '{}') INTO _acc FROM public.posting_role_accounts('PAYROLL_ADVANCE_RECEIVABLE') a;
+    SELECT public.gl_accounts_with_predecessors(COALESCE(array_agg(a), '{}')) INTO _acc FROM public.posting_role_accounts('PAYROLL_ADVANCE_RECEIVABLE') a;
     -- Reste à récupérer : avance versée, moins les retenues approuvées des cycles comptabilisés à cette date.
     SELECT COALESCE(SUM(a.amount - COALESCE((
              SELECT SUM(v.amount) FROM public.payroll_salary_advance_recoveries rc
@@ -344,7 +390,7 @@ BEGIN
   -- 4.3 Organismes sociaux et 4.4 impôt sur salaires : constaté par les cycles, moins les règlements de
   -- déclarations (V458). Reste une information : une cotisation peut avoir son propre compte.
   IF NOT ('RECON_PAY_SOCIAL' = ANY (_off)) THEN
-    SELECT COALESCE(array_agg(a), '{}') INTO _acc FROM public.posting_role_accounts('PAYROLL_SOCIAL') a;
+    SELECT public.gl_accounts_with_predecessors(COALESCE(array_agg(a), '{}')) INTO _acc FROM public.posting_role_accounts('PAYROLL_SOCIAL') a;
     SELECT COALESCE(SUM(c.amount), 0) INTO _doc
       FROM public.payroll_component_lines c JOIN public.payroll_runs r ON r.id = c.run_id
       JOIN public.journal_entries je ON je.id = r.journal_entry_id
@@ -365,7 +411,7 @@ BEGIN
       'Cotisations des cycles comptabilisés, moins les règlements de déclarations, face au solde du compte. Un écart vient d''une cotisation portée sur un compte qui lui est propre, ou d''une écriture passée hors de la paie.'::text;
   END IF;
   IF NOT ('RECON_PAY_TAX' = ANY (_off)) THEN
-    SELECT COALESCE(array_agg(a), '{}') INTO _acc FROM public.posting_role_accounts('PAYROLL_TAX') a;
+    SELECT public.gl_accounts_with_predecessors(COALESCE(array_agg(a), '{}')) INTO _acc FROM public.posting_role_accounts('PAYROLL_TAX') a;
     SELECT COALESCE(SUM(pl.taxes), 0) INTO _doc
       FROM public.payroll_lines pl JOIN public.payroll_runs r ON r.id = pl.run_id
       JOIN public.journal_entries je ON je.id = r.journal_entry_id
@@ -453,7 +499,9 @@ DECLARE
   _def text := pg_get_functiondef('qerp_module_internal.precheck_payroll_run(uuid)'::regprocedure);
   _anchor constant text := '  IF _run.payroll_rules_snapshot IS NULL OR _run.payroll_country_code IS NULL OR _run.payroll_currency_code IS NULL THEN';
   _block constant text := $block$  -- V458 (D8) : axe analytique obligatoire sur un compte de charges de paie, salarié sans section.
-  SELECT count(DISTINCT pl.employee_id) INTO _count
+  DECLARE _missing integer;
+  BEGIN
+  SELECT count(DISTINCT pl.employee_id) INTO _missing
     FROM public.payroll_lines pl
     JOIN public.analytic_axes a ON a.tenant_id = _tenant AND a.is_active
    WHERE pl.tenant_id = _tenant AND pl.run_id = _run_id
@@ -464,10 +512,11 @@ DECLARE
                              WHEN g.analytic_policy IS NULL THEN (SELECT ru.requirement FROM public.analytic_rules ru
                                                                    WHERE ru.axis_id = a.id AND g.code LIKE ru.account_prefix || '%'
                                                                    ORDER BY length(ru.account_prefix) DESC LIMIT 1) END = 'required');
-  IF _count > 0 THEN
+  IF _missing > 0 THEN
     _findings := _findings || jsonb_build_array(format(
-      '%s salarié(s) sans section sur un axe analytique obligatoire pour les charges de paie : renseignez la section dans la fiche du salarié.', _count));
+      '%s salarié(s) sans section sur un axe analytique obligatoire pour les charges de paie : renseignez la section dans la fiche du salarié.', _missing));
   END IF;
+  END;
 $block$;
 BEGIN
   IF (length(_def) - length(replace(_def, _anchor, ''))) / length(_anchor) <> 1 THEN

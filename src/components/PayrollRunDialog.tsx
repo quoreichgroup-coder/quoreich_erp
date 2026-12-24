@@ -1,5 +1,5 @@
 import { Table, TableHeader, TableBody, TableHead, TableRow, TableCell } from "@/components/ui/table";
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -123,6 +123,9 @@ export function PayrollRunDialog({
   const periodEnd = /^\d{4}-(0[1-9]|1[0-2])$/.test(run?.period ?? "")
     ? new Date(Date.UTC(Number(run!.period.slice(0, 4)), Number(run!.period.slice(5, 7)), 0)).toISOString().slice(0, 10) : today;
   const [reverseDate, setReverseDate] = useState(periodEnd > today ? periodEnd : today);
+  // La fenêtre reste montée d'un cycle à l'autre : la date proposée suit le cycle ouvert.
+  const runId = run?.id;
+  useEffect(() => { setReverseDate(periodEnd > today ? periodEnd : today); setReverseReason(""); }, [runId, periodEnd, today]);
   const [regularizationReason, setRegularizationReason] = useState("");
   const [regularizationPayDate, setRegularizationPayDate] = useState(today);
 

@@ -185,8 +185,8 @@ export function PayrollDeclarationSettlement({ period, canPay }: { period: strin
           <div className="space-y-1"><Label htmlFor="declaration-amount" className="text-xs">{t("payroll_ledger.declaration_amount")}</Label>
             <Input id="declaration-amount" inputMode="decimal" className="h-8 w-32 text-xs" value={amount} placeholder={remaining > 0 ? String(remaining) : ""}
               onChange={(e) => setAmount(e.target.value)} /></div>
-          <div className="space-y-1"><Label htmlFor="declaration-treasury" className="text-xs">{t("payroll_ledger.declaration_bank")}</Label>
-            <TreasuryAccountSelect id="declaration-treasury" method="bank_transfer" value={bank} onChange={setBank} /></div>
+          {/* Le sélecteur porte son propre libellé « Compte de trésorerie ». */}
+          <TreasuryAccountSelect id="declaration-treasury" method="bank_transfer" value={bank} onChange={setBank} />
           <div className="space-y-1"><Label htmlFor="declaration-date" className="text-xs">{t("payroll_ledger.declaration_date")}</Label>
             <Input id="declaration-date" type="date" className="h-8 w-36 text-xs" value={date} onChange={(e) => setDate(e.target.value)} /></div>
           <div className="space-y-1"><Label htmlFor="declaration-reference" className="text-xs">{t("payroll_ledger.declaration_reference")}</Label>

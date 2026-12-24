@@ -247,7 +247,21 @@ class GrandLivrePaieIT {
     // Le remplacement de compte du plan comptable, lui, passe : il redirige le rôle et garde l'ancien compte en historique.
     String social = texte("SELECT gl_account_id FROM tenant_posting_accounts WHERE tenant_id = '" + A + "' AND role_code = 'PAYROLL_SOCIAL'");
     assertThat(asUser("SELECT payroll_liability_balance('" + social + "')::bigint::text")).as("cotisations dues sur le compte").isNotEqualTo("0");
+    // V458 : le dû et la concordance suivent le compte remplacé (les lignes passées restent sur l'ancien compte).
+    String duAvant = asUser("SELECT due::bigint::text FROM payroll_declaration_dues('2044-06') WHERE kind = 'social'");
+    String concordanceAvant = asUser("SELECT string_agg(area || ':' || ledger::bigint || ':' || difference::bigint, ',' ORDER BY area)"
+        + " FROM payroll_ledger_reconciliation('2046-12-31') WHERE area IN ('PAY_SOCIAL', 'PAY_NET')");
+    assertThat(duAvant).isNotEqualTo("0");
+    String net = texte("SELECT gl_account_id FROM tenant_posting_accounts WHERE tenant_id = '" + A + "' AND role_code = 'PAYROLL_NET_PAYABLE'");
+    asUser("SELECT replace_gl_account('" + net + "', '4228', 'Personnel, rémunérations dues (remplaçant)', 'liability')::text");
     asUser("SELECT replace_gl_account('" + social + "', '4318', 'Organismes sociaux (remplaçant)', 'liability')::text");
+    assertThat(asUser("SELECT due::bigint::text FROM payroll_declaration_dues('2044-06') WHERE kind = 'social'"))
+        .as("dû inchangé après remplacement du compte").isEqualTo(duAvant);
+    assertThat(asUser("SELECT string_agg(area || ':' || ledger::bigint || ':' || difference::bigint, ',' ORDER BY area)"
+        + " FROM payroll_ledger_reconciliation('2046-12-31') WHERE area IN ('PAY_SOCIAL', 'PAY_NET')"))
+        .as("concordance inchangée après remplacement des comptes").isEqualTo(concordanceAvant);
+    owner("UPDATE tenant_posting_accounts SET gl_account_id = '" + net + "' WHERE tenant_id = '" + A + "' AND role_code = 'PAYROLL_NET_PAYABLE';"
+        + " UPDATE gl_accounts SET is_active = true, replaced_by = NULL WHERE id = '" + net + "'");
     assertThat(texte("SELECT g.code FROM tenant_posting_accounts t JOIN gl_accounts g ON g.id = t.gl_account_id WHERE t.tenant_id = '" + A + "' AND t.role_code = 'PAYROLL_SOCIAL'"))
         .isEqualTo("4318");
     owner("UPDATE tenant_posting_accounts SET gl_account_id = '" + social + "' WHERE tenant_id = '" + A + "' AND role_code = 'PAYROLL_SOCIAL';"
@@ -308,6 +322,9 @@ class GrandLivrePaieIT {
     assertThat(asUser("SELECT (subledger - " + avant + ")::bigint || '|' || (difference - " + ecart + ")::bigint FROM payroll_ledger_reconciliation('2045-12-31') WHERE area = 'PAY_SOCIAL'"))
         .as("la dette baisse du règlement, des deux côtés").isEqualTo("-4000|0");
 
+    // Un cycle dont la déclaration est réglée ne se contrepasse pas : la dette passerait en débit.
+    assertThatThrownBy(() -> asUser("SELECT reverse_payroll_run('" + run + "', 'Erreur de cycle', '2045-04-30')::text"))
+        .hasMessageContaining("est réglée");
     // L'écriture appartient au règlement : pas de contre-passation depuis le grand livre.
     String ecriture = texte("SELECT journal_entry_id FROM payroll_declaration_payments WHERE id = '" + reglement + "'");
     assertThatThrownBy(() -> asUser("SELECT reverse_journal_entry('" + ecriture + "', '2045-04-11', 'Erreur')::text")).isNotNull();

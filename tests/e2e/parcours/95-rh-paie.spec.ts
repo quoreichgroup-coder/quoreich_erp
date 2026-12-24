@@ -373,8 +373,26 @@ test("RH et paie : règles confirmées, référentiels, salarié, cycle approuv�
   // V184 : déclarations de la période, construites à partir des cotisations paramétrées.
   await page.goto("/hr/reporting");
   await page.getByLabel("Période", { exact: true }).fill(periode);
-  await expect(page.getByRole("status").filter({ hasText: "cycle(s) approuvé(s)" })).toContainText(periode);
+  await expect(page.getByRole("status").filter({ hasText: "cycle(s) comptabilisé(s)" })).toContainText(periode);
   await expect(page.getByRole("table", { name: "Impôt sur salaires par salarié" })).toContainText(nom);
+
+  // V458 : règlement de la déclaration. La dette vient du cycle comptabilisé ; un règlement la réduit d'autant.
+  obs.etape("règlement de la déclaration de paie");
+  const reglementDeclaration = page.getByTestId("payroll-declaration-settlement");
+  const lireReste = async (nature: "social" | "tax") => Number((await reglementDeclaration.getByTestId(`declaration-due-${nature}`)
+    .locator("td").last().innerText()).replace(/[^0-9,.-]/g, "").replace(",", "."));
+  await expect(reglementDeclaration.getByTestId("declaration-due-social")).toBeVisible();
+  const nature = (await lireReste("social")) > 0 ? "social" : "tax";
+  const resteAvant = await lireReste(nature);
+  expect(resteAvant, "le cycle comptabilisé constate une dette de cotisations ou d'impôt").toBeGreaterThan(0);
+  await reglementDeclaration.getByLabel("Nature").selectOption(nature);
+  await reglementDeclaration.getByLabel("Montant").fill("1");
+  await reglementDeclaration.getByLabel("Date", { exact: true }).fill(`${periode}-28`);
+  await reglementDeclaration.getByLabel("Référence").fill(`E2E ${periode}`);
+  await reglementDeclaration.getByTestId("declaration-pay").click();
+  await expect(page.locator("[data-sonner-toast]").filter({ hasText: "Règlement enregistré" }).first()).toBeVisible();
+  await expect(reglementDeclaration.getByRole("table", { name: "Règlements de la période" })).toContainText(`RGD-${periode}-`);
+  await expect.poll(() => lireReste(nature), { message: "le reste dû baisse du règlement" }).toBe(resteAvant - 1);
 
   await obs.joindre(testInfo);
   expect(obs.inattendus(), JSON.stringify(obs.inattendus(), null, 1)).toEqual([]);
