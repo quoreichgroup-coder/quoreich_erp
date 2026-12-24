@@ -476,6 +476,11 @@ class HrApiIT {
             .contentType(APPLICATION_JSON).content("{\"period\":\"2029-09\",\"pay_date\":\"2029-09-28\"}"))
         .andExpect(status().isCreated()).andReturn();
     String lotRunId = read(lotRun.getResponse().getContentAsString(), "$.id");
+    // V459 : la liste des cycles expose la pièce comptable (vide tant que le cycle n'est pas comptabilisé).
+    mockMvc.perform(get("/api/v1/hr/payroll/runs").with(jwt().jwt(b -> b.subject(ALPHA_HR_ADMIN))))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[?(@.id == '" + lotRunId + "')].entry_piece").exists())
+        .andExpect(jsonPath("$[?(@.id == '" + lotRunId + "')].entry_status").exists());
     mockMvc.perform(get("/api/v1/hr/payroll/runs/" + lotRunId + "/preparation").with(jwt().jwt(b -> b.subject(ALPHA_HR_ADMIN))))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.run_id").value(lotRunId))

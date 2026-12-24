@@ -779,7 +779,14 @@
     "declaration_cancel_reason": "Motif d'annulation du règlement {{number}}",
     "declaration_confirm_cancel": "Confirmer l'annulation",
     "declaration_keep": "Renoncer",
-    "declaration_cancelled_toast": "Règlement annulé : la dette est de nouveau due"
+    "declaration_cancelled_toast": "Règlement annulé : la dette est de nouveau due",
+    "close_issues_title": "Avant la clôture de la période",
+    "close_issues_period": "Période",
+    "close_issues_none": "Rien ne manque à la paie de {{period}}.",
+    "close_issues_control": "Niveau du contrôle à la clôture du grand livre : {{level}}.",
+    "close_issue_UNPOSTED_RUN": "Cycle non comptabilisé",
+    "close_issue_NO_RUN": "Aucun cycle",
+    "close_issue_UNPAID_NET": "Net restant à payer"
   },
   "payroll_run_dialog": {
     "ecriture_de_paie": "Écriture de paie",
@@ -924,7 +931,16 @@
     "date_paie_v_devise_v2_statut": "Date paie {{v}} · Devise {{v2}} · Statut {{label}} · {{length}} ligne(s)",
     "annuler": "Annuler",
     "confirmer": "Confirmer",
-    "excel": "Excel"
+    "excel": "Excel",
+    "confirmer_approbation_titre": "Approuver ce cycle ?",
+    "confirmer_approbation_texte": "L'approbation marque le cycle comme prêt à comptabiliser. Vous ne pourrez plus régénérer les lignes.",
+    "confirmer_comptabilisation_titre": "Comptabiliser ce cycle ?",
+    "confirmer_contrepassation_titre": "Contrepasser ce cycle ?",
+    "confirmer_contrepassation_texte": "Une écriture inverse sera comptabilisée à la date choisie. Le cycle passera à « Contrepassé ».",
+    "devise_non_enregistree": "Devise non enregistrée",
+    "precontrole_reussi": "Précontrôle réussi",
+    "precontrole_bloquant_n": "Précontrôle bloquant : {{count}} anomalie(s) à corriger",
+    "piece_comptable": "Pièce comptable"
   },
   "payroll_salary_advance_settings_card": {
     "recuperation_des_avances_sur_salaire": "Récupération des avances sur salaire",
@@ -1295,11 +1311,6 @@
   "payroll_engine": {
     "baremes_de_paie_invalides": "Barèmes de paie invalides",
     "tranches_d_impot_invalides": "Tranches d'impôt invalides",
-    "salaires_bruts": "Salaires bruts",
-    "charges_patronales": "Charges patronales",
-    "personnel_remunerations_dues": "Personnel — rémunérations dues",
-    "organismes_sociaux": "Organismes sociaux",
-    "etat_impot_sur_salaires": "État — impôt sur salaires",
     "un_cycle_comptabilise_ne_peut_etre": "Un cycle comptabilisé ne peut être modifié",
     "un_cycle_comptabilise_ne_peut_etre_2": "Un cycle comptabilisé ne peut être supprimé"
   },
@@ -1350,14 +1361,17 @@
     "impot": "Impôt",
     "net": "Net",
     "charges_patronales": "Charges patronales",
-    "ecriture_syscohada_apercu": "Écriture SYSCOHADA (aperçu)",
-    "comptes_de_paie_non_parametres_v": "Comptes de paie non paramétrés : {{v}}",
     "attention_ecriture_desequilibree_debit_p": "Attention : écriture déséquilibrée — Débit {{perms}} / Crédit {{perms2}}",
     "compte": "Compte",
     "libelle": "Libellé",
     "debit": "Débit",
     "credit": "Crédit",
-    "totaux": "Totaux"
+    "totaux": "Totaux",
+    "contrepasse": "Contrepassé",
+    "ecriture_piece": "Écriture comptable {{piece}}",
+    "ecriture_comptable": "Écriture comptable",
+    "ecriture_apercu": "Écriture à comptabiliser (aperçu du serveur)",
+    "ecriture_indisponible": "Écriture non disponible : ouvrez l'onglet « Écriture » du cycle pour la consulter."
   },
   "payroll_rule_draft": {
     "code_pays_deux_lettres_ex_bf": "Code pays : deux lettres (ex. BF)",
@@ -1452,25 +1466,33 @@
     "rh_paie": "RH / Paie",
     "controle": "Contrôle",
     "controle_cloture_paie": "Contrôle & clôture paie",
-    "verification_de_l_equilibre_dr_cr": "Vérification de l'équilibre DR=CR des écritures, verrou des périodes, audit des cycles comptabilisés.",
     "rh_paie_controle": "RH / Paie — Contrôle",
     "le_controle_ne_peut_pas_confirmer": "Le contrôle ne peut pas confirmer l’état des cycles ou des comptes de paie",
     "reessayer": "Réessayer",
     "comptabilises": "Comptabilisés",
     "approuves": "Approuvés",
     "brouillons": "Brouillons",
-    "ecart_dr_cr": "Écart DR/CR",
-    "historiques_a_verifier": "Historiques à vérifier",
-    "cycle_s_avec_un_desequilibre_estime": "cycle(s) avec un déséquilibre estimé. Inspectez le détail.",
     "cycle_s_anterieur_s_ne_possede": "cycle(s) antérieur(s) ne possède(nt) pas de photographie des barèmes : leur équilibre ne peut pas être reconstitué de façon fiable.",
-    "controle_d_equilibre_tous_les_cycles": "Contrôle d'équilibre — tous les cycles chargés",
     "roles_et_autorisations": "Rôles et autorisations",
     "chargement": "Chargement…",
     "controle_indisponible_tant_que_les_donne": "Contrôle indisponible tant que les données des cycles et comptes ne sont pas chargées.",
     "aucun_cycle": "Aucun cycle.",
     "a_verifier": "À vérifier",
-    "ecart": "Écart",
-    "vue_limitee_le_role_hr_auditor": "Vue limitée : le rôle hr_auditor donne accès au détail complet de l'audit."
+    "vue_limitee_le_role_hr_auditor": "Vue limitée : le rôle hr_auditor donne accès au détail complet de l'audit.",
+    "verification_des_pieces_de_paie": "Chaque cycle face à sa pièce au grand livre, ce qui manque avant la clôture, et la concordance des comptes de paie.",
+    "statut_brouillon": "Brouillon",
+    "statut_approuve": "Approuvé",
+    "statut_comptabilise": "Comptabilisé",
+    "statut_contrepasse": "Contrepassé",
+    "contrepasses": "Contrepassés",
+    "sans_piece": "Sans pièce au grand livre",
+    "cycles_sans_piece": "{{count}} cycle(s) comptabilisé(s) sans pièce comptabilisée au grand livre : {{periods}}. Ouvrez le cycle et vérifiez son écriture.",
+    "cycles_et_pieces": "Cycles et pièces comptables",
+    "regularisation": "Régularisation",
+    "contrepasse_par": "contrepassé par {{piece}}",
+    "au_grand_livre": "Au grand livre",
+    "piece_absente": "Pièce absente ou non comptabilisée",
+    "pas_encore_au_grand_livre": "Pas encore comptabilisé"
   },
   "hr_dashboard": {
     "non_assigne": "Non assigné",
@@ -1552,10 +1574,6 @@
     "proposer_la_retenue": "Proposer la retenue",
     "motif_de_l_annulation_du_paiement": "Motif de l'annulation du paiement (contre-passation de l'écriture)",
     "annuler_le_paiement": "Annuler le paiement",
-    "paiement_annule_le": "Paiement annulé le",
-    "motif_2": "· motif :",
-    "paye_le": "Paye le",
-    "ecriture": "· ecriture",
     "aucune_avance_sur_salaire": "Aucune avance sur salaire.",
     "cycle_comptabilise": "Cycle comptabilisé",
     "periodv_net_v2": "{{period}}{{v}} · net {{v2}}",
@@ -1643,7 +1661,19 @@
     "confirmer_annulation_paiement": "Confirmer l'annulation",
     "renoncer": "Renoncer",
     "motif_annulation_paiement": "Motif d'annulation du paiement, ligne {{line_number}}",
-    "salaire_paiement_annule": "Paiement annulé : le salaire est de nouveau à payer"
+    "salaire_paiement_annule": "Paiement annulé : le salaire est de nouveau à payer",
+    "confirmer": "Confirmer",
+    "avance_paiement_annule": "Paiement annulé le {{date}} · motif : {{reason}}",
+    "avance_payee_le": "Payée le {{date}}",
+    "piece_n": "pièce {{piece}}",
+    "ecriture_enregistree": "écriture enregistrée",
+    "recuperation_de": "Récupération {{number}}",
+    "regularisation": "régularisation",
+    "aucun_format_cheques": "Aucun : paiement par chèques",
+    "type_caisse": "caisse",
+    "type_mobile_money": "mobile money",
+    "type_banque": "banque",
+    "mouvement_de_tresorerie_enregistre": "mouvement de trésorerie enregistré"
   },
   "hr_reporting": {
     "cycles_non_comptabilises_one": "{{count}} cycle de cette période n'est pas encore comptabilisé : le registre ne compte que les cycles comptabilisés.",
@@ -1680,7 +1710,7 @@
     "brut_comptabilise_par_departement": "Brut comptabilisé par département",
     "rh_paie": "RH / Paie",
     "rapports": "Rapports",
-    "reporting_paie": "Reporting paie",
+    "reporting_paie": "Rapports de paie",
     "cycles_comptabilises_et_lignes_reelles_p": "Cycles comptabilisés et lignes réelles par période et devise; l’affectation analytique est figée lors du calcul.",
     "rh_paie_rapports": "RH / Paie — Rapports",
     "de": "De",
@@ -1716,7 +1746,8 @@
     "kpi_cout_employeur": "Coût employeur de la période",
     "kpi_dont_charges": "dont charges patronales {{v}}",
     "cout_employeur": "Coût employeur",
-    "variation_net": "Variation du net"
+    "variation_net": "Variation du net",
+    "devise_non_enregistree": "Devise non enregistrée"
   },
   "hr_self_service": {
     "rh_et_paie": "RH et paie",
@@ -1967,7 +1998,10 @@
     "periode_aaaa_mm": "Période (AAAA-MM)",
     "annuler": "Annuler",
     "creation": "Création…",
-    "creer": "Créer"
+    "creer": "Créer",
+    "indisponible": "Indisponible",
+    "non_comparable": "Non comparable",
+    "devise_non_enregistree": "Devise non enregistrée"
   },
   "use_hr_data": {
     "ventilation_analytique_enregistree": "Ventilation analytique enregistrée.",
@@ -1999,5 +2033,24 @@
   },
   "use_payroll_preparation": {
     "aucune_societe_active": "Aucune société active."
+  },
+  "payroll_book": {
+    "title": "Livre de paie",
+    "run": "Cycle comptabilisé",
+    "regularization": "régularisation",
+    "no_run": "Aucun cycle comptabilisé sur la période choisie.",
+    "empty": "Ce cycle n'a pas de ligne de rubrique détaillée.",
+    "matricule": "Matricule",
+    "employee": "Salarié",
+    "total": "Total",
+    "kind_earning": "gain",
+    "kind_deduction": "retenue",
+    "kind_employer_charge": "charge patronale",
+    "accounts_title": "Écriture du cycle par compte",
+    "accounts_title_piece": "Écriture du cycle par compte · pièce {{piece}}",
+    "account": "Compte",
+    "account_label": "Libellé",
+    "debit": "Débit",
+    "credit": "Crédit"
   }
 }

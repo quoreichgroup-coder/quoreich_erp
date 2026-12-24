@@ -244,8 +244,33 @@ Vérifications du 24/12/2026, sur la branche `feature/gl/paie` (V456 à V458) :
   Le parcours 50 Comptabilité échoue sur deux tests faute de factures fournisseurs et clients dans la société
   neuve (il dépend des parcours 30 et 40, non rejoués ici) ; ses tests du plan comptable passent.
 
-Restent ouverts, hors D1 à D8 : constats 11, 12 et 14 ; constats d'écran 19, 20 (important : `/hr/control`
-reconstruit une écriture dans le navigateur), 23, 24 et 25 ; onglet « Comptabilisation » des transactions RH.
+### Constats d'écran traités (24 décembre 2026, V459)
+
+À la demande du propriétaire (« Constats d'écran d'abord »), avant l'ouverture de la PR.
+
+| Constat | Ce qui change |
+|---|---|
+| 20 Contrôle RH | `/hr/control` ne reconstruit plus d'écriture. Chaque cycle est montré face à sa pièce réelle (numéro, état « Au grand livre », « Pièce absente ou non comptabilisée », « Contrepassé par… »). L'indicateur « Écart DR/CR » disparaît ; il est remplacé par « Sans pièce au grand livre » et par le nombre de cycles contrepassés. Une carte « Avant la clôture de la période » lit `payroll_close_issues` (V456), le même contrôle que la clôture du grand livre. Le récapitulatif PDF imprime les lignes produites par le serveur (`preview_payroll_posting`) ; sans elles il écrit « Écriture non disponible ». `buildJournalPreview` est supprimé du code. |
+| 19 Paiement | Chaque ligne payée d'un lot montre la pièce du règlement, sa date et « mouvement de trésorerie enregistré ». L'avance payée montre sa pièce et des dates lisibles, l'avance annulée la pièce d'annulation. |
+| 23 Rapports | Rapports RH → « Livre de paie » : un cycle comptabilisé de la période, une ligne par salarié, une colonne par rubrique (gains, retenues, charges patronales), totaux, export Excel et CSV ; dessous, l'écriture du cycle par compte avec son numéro de pièce. |
+| 24 Précontrôle | Le dernier précontrôle enregistré reste affiché dans la fenêtre du cycle (réussi ou bloquant, date, liste des anomalies) tant que le cycle est en brouillon ou approuvé. |
+| 25 Textes | Confirmations du cycle, « Devise non enregistrée », « Indisponible », « Non comparable », types de compte de trésorerie et statut du cycle passent par les catalogues français et anglais. « Reporting paie » devient « Rapports de paie ». Les motifs (rejet, annulation d'une avance, annulation d'un paiement d'avance) se saisissent dans la page : plus de boîte du navigateur. |
+
+**V459** (jumeau `20270110140000`) : `list_payroll_runs` rend `entry_piece`, `entry_status`, `reversal_piece` ;
+`list_payroll_payment_batches` rend par ligne `entry_piece` et `treasury_recorded` ; `payroll_salary_advance_list`
+rend `entry_piece` et `reversal_piece`. Remplacement contrôlé : un seul point d'ancrage par fonction, sinon la
+migration s'arrête. Aucune signature, aucun droit, aucune table ne change : un utilisateur de la paie voit le numéro
+de pièce sans droit de lecture sur le grand livre. Tant que V459 n'est pas déployée, l'écran affiche « À vérifier »
+et n'affirme ni présence ni absence. La plage GL V450–V459 est épuisée.
+
+Limites connues :
+
+- Charges par section analytique : non livré (le livre de paie donne le détail par compte, pas par section).
+- `maskAmount` garde le format français : il sert aussi aux exports, laissés tels quels.
+- Le lien d'une ligne vers l'écran de l'écriture n'est pas posé : le numéro de pièce est affiché, à rechercher dans
+  Comptabilité → Transactions.
+
+Restent ouverts, hors D1 à D8 : constats 11, 12 et 14 ; onglet « Comptabilisation » des transactions RH.
 
 ## 6. Tutoriel du propriétaire
 
@@ -270,3 +295,16 @@ reconstruit une écriture dans le navigateur), 23, 24 et 25 ; onglet « Comptabi
    ou dont la déclaration est réglée ; contre-passer avant la date de l'écriture ; changer le compte du net à
    payer, des organismes ou de l'impôt tant qu'il porte un solde de paie (le remplacement de compte du plan
    comptable reste possible) ; contre-passer depuis le grand livre l'écriture d'un paiement ou d'un règlement.
+
+### Complément : écrans de contrôle (V459)
+
+1. RH → Contrôle. Chaque cycle comptabilisé montre son numéro de pièce (`PA-…`) et « Au grand livre ».
+   Un cycle comptabilisé sans pièce apparaît en alerte, avec sa période.
+2. Même écran, carte « Avant la clôture de la période » : choisissez une période. La carte liste les cycles non
+   comptabilisés, l'absence de cycle et le net restant à payer, ou « Rien ne manque ».
+3. RH → Paie → ouvrez un cycle en brouillon et cliquez « Approuver » avec une anomalie (salarié sans section
+   obligatoire, par exemple). Le message disparaît, la liste des anomalies reste dans la fenêtre.
+4. RH → Paiements → un lot clôturé : chaque ligne payée montre « pièce … » et « mouvement de trésorerie enregistré ».
+5. RH → Rapports : réglez « De » et « À » sur le mois du cycle. « Livre de paie » montre une ligne par salarié et
+   une colonne par rubrique ; exportez-le en Excel. Dessous, l'écriture du cycle par compte.
+6. RH → Paiements → Avances : « Rejeter » ou « Annuler » ouvre un champ de motif dans la page, avec « Confirmer ».

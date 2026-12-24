@@ -351,12 +351,17 @@ public class HrQuery {
   @Transactional(readOnly = true)
   public List<Map<String, Object>> payrollRuns() {
     requirePermission("view_payroll");
-    return jdbc.query("SELECT id, tenant_id, period, pay_date, status, gross_total, net_total, deductions_total,"
-        + " taxes_total, employer_charges_total, employee_count, created_by, approved_by, executed_by,"
-        + " approved_at, executed_at, notes, payroll_country_code, payroll_currency_code,"
-        + " payroll_rules_snapshot::text AS payroll_rules_snapshot, created_at, updated_at,"
-        + " run_kind, regularizes_run_id, journal_entry_id, reversed_at, reversed_by, reversal_reason, reversal_entry_id"
-        + " FROM jsonb_populate_recordset(NULL::public.payroll_runs, public.list_payroll_runs()) ORDER BY pay_date DESC, id", ROW);
+    // V459 : la liste porte le numéro de pièce de l'écriture de paie, son état et la pièce de contrepassation.
+    return jdbc.query("WITH j AS (SELECT public.list_payroll_runs() AS v)"
+        + " SELECT r.id, r.tenant_id, r.period, r.pay_date, r.status, r.gross_total, r.net_total, r.deductions_total,"
+        + " r.taxes_total, r.employer_charges_total, r.employee_count, r.created_by, r.approved_by, r.executed_by,"
+        + " r.approved_at, r.executed_at, r.notes, r.payroll_country_code, r.payroll_currency_code,"
+        + " r.payroll_rules_snapshot::text AS payroll_rules_snapshot, r.created_at, r.updated_at,"
+        + " r.run_kind, r.regularizes_run_id, r.journal_entry_id, r.reversed_at, r.reversed_by, r.reversal_reason, r.reversal_entry_id,"
+        + " x.entry_piece, x.entry_status, x.reversal_piece"
+        + " FROM j CROSS JOIN LATERAL jsonb_populate_recordset(NULL::public.payroll_runs, j.v) r"
+        + " JOIN LATERAL jsonb_to_recordset(j.v) AS x(id uuid, entry_piece text, entry_status text, reversal_piece text) ON x.id = r.id"
+        + " ORDER BY r.pay_date DESC, r.id", ROW);
   }
 
   /** V151 — contrepassation d'un cycle comptabilisé ; renvoie l'écriture de contrepassation. */

@@ -82,44 +82,7 @@ export function aggregatePayroll(lines: PayrollComputation[]) {
   return { gross, deductions, taxes, net, employerCharges };
 }
 
-export type JournalPreviewLine = {
-  account: string;
-  role: PayrollPostingRole;
-  label: string;
-  debit: number;
-  credit: number;
-};
-
-export type PayrollPostingRole = "PAYROLL_SALARIES" | "PAYROLL_EMPLOYER_CHARGES" | "PAYROLL_NET_PAYABLE" | "PAYROLL_SOCIAL" | "PAYROLL_TAX";
-export type PayrollPostingAccounts = Partial<Record<PayrollPostingRole, string>>;
-
-/** Build the journal preview from the tenant's account mappings. */
-export function buildJournalPreview(
-  lines: PayrollComputation[],
-  opts?: { accounts?: PayrollPostingAccounts },
-): { lines: JournalPreviewLine[]; totalDebit: number; totalCredit: number; balanced: boolean; missingRoles: PayrollPostingRole[] } {
-  const { gross, deductions, taxes, net, employerCharges } = aggregatePayroll(lines);
-  const accounts = opts?.accounts ?? {};
-  const out: JournalPreviewLine[] = [];
-  const missingRoles: PayrollPostingRole[] = [];
-  const add = (role: PayrollPostingRole, label: string, debit: number, credit: number) => {
-    if (debit === 0 && credit === 0) return;
-    const account = accounts[role];
-    if (!account) missingRoles.push(role);
-    out.push({ role, account: account ?? "—", label, debit: round2(debit), credit: round2(credit) });
-  };
-
-  add("PAYROLL_SALARIES", tr("hr:payroll_engine.salaires_bruts"), gross, 0);
-  if (employerCharges > 0) add("PAYROLL_EMPLOYER_CHARGES", tr("hr:payroll_engine.charges_patronales"), employerCharges, 0);
-  add("PAYROLL_NET_PAYABLE", tr("hr:payroll_engine.personnel_remunerations_dues"), 0, net);
-  const cnpsTotal = round2(deductions + employerCharges);
-  if (cnpsTotal > 0) add("PAYROLL_SOCIAL", tr("hr:payroll_engine.organismes_sociaux"), 0, cnpsTotal);
-  if (taxes > 0) add("PAYROLL_TAX", tr("hr:payroll_engine.etat_impot_sur_salaires"), 0, taxes);
-
-  const totalDebit = round2(out.reduce((s, l) => s + l.debit, 0));
-  const totalCredit = round2(out.reduce((s, l) => s + l.credit, 0));
-  return { lines: out, totalDebit, totalCredit, balanced: missingRoles.length === 0 && Math.abs(totalDebit - totalCredit) < 0.01, missingRoles };
-}
+// L'écriture de paie n'est jamais reconstruite ici : le serveur la produit (preview_payroll_posting, post_payroll_run).
 
 /** Mirror of guard_payroll_run_lock(): posted runs are immutable. */
 export function canMutatePayrollRun(currentStatus: string, nextStatus?: string): { ok: boolean; reason?: string } {

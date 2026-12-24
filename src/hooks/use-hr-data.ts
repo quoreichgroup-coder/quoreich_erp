@@ -288,6 +288,10 @@ export type PayrollRun = {
   reversed_at?: string | null;
   reversal_reason?: string | null;
   reversal_entry_id?: string | null;
+  /** V459 — numéro de pièce de l'écriture de paie, son état au grand livre, pièce de la contrepassation. */
+  entry_piece?: string | null;
+  entry_status?: string | null;
+  reversal_piece?: string | null;
 };
 
 export type HrRoleAuditRow = {
@@ -997,24 +1001,6 @@ export function useDecidePayrollRunVariable() {
   });
 }
 
-export function usePayrollPostingAccounts() {
-  const { data: tenantId } = useTenantId();
-  const source = isApiEnabled() ? "api" : "supabase";
-  return useQuery({
-    queryKey: ["hr-payroll-posting-accounts", tenantId, source],
-    enabled: !!tenantId,
-    queryFn: async () => {
-      if (isApiEnabled()) return apiGet<Record<string, string>>("/api/v1/hr/payroll/posting-accounts");
-      const { data, error } = await (supabase as any).from("tenant_posting_accounts")
-        .select("role_code, account:gl_accounts!inner(code)")
-        .eq("tenant_id", tenantId)
-        .in("role_code", ["PAYROLL_SALARIES", "PAYROLL_EMPLOYER_CHARGES", "PAYROLL_NET_PAYABLE", "PAYROLL_SOCIAL", "PAYROLL_TAX"]);
-      if (error) throw error;
-      return Object.fromEntries((data ?? []).map((row: { role_code: string; account: { code: string } }) => [row.role_code, row.account.code]));
-    },
-  });
-}
-
 export function usePayrollRuns() {
   const { data: tenantId } = useTenantId();
   const { user } = useAuth();
@@ -1157,6 +1143,30 @@ export function useApprovePayrollRun() {
 }
 
 export type PayrollPrecheck = { id: string; run_id: string; passed: boolean; findings: string[]; checked_by: string; checked_at: string };
+
+/** Précontrôles enregistrés d'un cycle, le plus récent d'abord : les anomalies restent lisibles après le message. */
+export function usePayrollPrechecks(runId: string | null) {
+  const { data: tenantId } = useTenantId();
+  const source = isApiEnabled() ? "api" : "supabase";
+  return useQuery({
+    queryKey: ["payroll-prechecks", runId, tenantId, source],
+    enabled: !!tenantId && !!runId,
+    retry: false,
+    queryFn: async (): Promise<PayrollPrecheck[]> => {
+      const rows = isApiEnabled()
+        ? await apiGet<any[]>(`/api/v1/hr/payroll/runs/${encodeURIComponent(runId!)}/prechecks`)
+        : await (async () => {
+          const { data, error } = await (supabase as any).from("payroll_run_prechecks")
+            .select("id, run_id, passed, findings, checked_by, checked_at").eq("run_id", runId)
+            .order("checked_at", { ascending: false }).order("id", { ascending: false });
+          if (error) throw error;
+          return data ?? [];
+        })();
+      // L'API rend les anomalies en texte JSON, la base en tableau.
+      return rows.map((r) => ({ ...r, findings: typeof r.findings === "string" ? JSON.parse(r.findings) : r.findings ?? [] }));
+    },
+  });
+}
 
 export function usePrecheckPayrollRun() {
   const qc = useQueryClient();

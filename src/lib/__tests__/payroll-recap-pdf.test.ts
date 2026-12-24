@@ -43,6 +43,15 @@ const line = {
   employee: { first_name: "Awa", last_name: "Ouédraogo", matricule: "M-001" },
 } as unknown as PayrollLine;
 
+const posting = {
+  lines: [
+    { account_id: "a1", account: "661", label: "Salaires", debit: 1200000.5, credit: 0, employee_id: null, analytics: [] },
+    { account_id: "a2", account: "6612", label: "Prime de panier", debit: 50000, credit: 0, employee_id: null, analytics: [] },
+    { account_id: "a3", account: "422", label: "Net à payer", debit: 0, credit: 1250000.5, employee_id: null, analytics: [] },
+  ],
+  total_debit: 1250000.5, total_credit: 1250000.5, balanced: true,
+};
+
 /** Caractères que la police standard sait imprimer : Latin-1 et les ajouts Windows-1252. */
 const WIN_ANSI = /^[\u0020-\u007e\u00a0-\u00ff\u20ac\u201a\u0192\u201e\u2026\u2020\u2021\u02c6\u2030\u0160\u2039\u0152\u017d\u2018\u2019\u201c\u201d\u2022\u2013\u2014\u02dc\u2122\u0161\u203a\u0153\u017e\u0178\n]*$/;
 
@@ -58,27 +67,37 @@ beforeEach(() => { mocks.text.mockReset(); mocks.autoTable.mockReset(); mocks.sa
 
 describe("récapitulatif de paie PDF", () => {
   it("n'écrit que des caractères imprimables par la police standard, écriture déséquilibrée comprise", () => {
-    // Comptes manquants : l'aperçu d'écriture est déséquilibré, ce qui imprime l'avertissement.
-    exportPayrollRunRecapPDF(run, [line], perms, {});
+    exportPayrollRunRecapPDF(run, [line], perms, { ...posting, total_credit: 1, balanced: false });
     const unsafe = printedStrings().filter((s) => !WIN_ANSI.test(s));
     expect(unsafe).toEqual([]);
+    expect(printedStrings().join("\n")).toMatch(/déséquilibrée/);
   });
 
-  it("signale des comptes non paramétrés sans parler d'écriture déséquilibrée", () => {
-    exportPayrollRunRecapPDF(run, [line], perms, {});
+  it("imprime les lignes que le serveur produit, sans rien recalculer", () => {
+    exportPayrollRunRecapPDF({ ...run, status: "posted", entry_piece: "PA-2026-000007" }, [line], perms, posting);
     const printed = printedStrings().join("\n");
+    expect(printed).toContain("PA-2026-000007");
+    // Compte propre à une rubrique : un modèle à cinq lignes reconstruit dans le navigateur ne le connaît pas.
+    expect(printed).toContain("6612");
+    expect(printed).toContain("Prime de panier");
     expect(printed).not.toMatch(/déséquilibrée/);
-    expect(printed).toMatch(/Comptes de paie non paramétrés : PAYROLL_SALARIES/);
+  });
+
+  it("dit que l'écriture n'est pas disponible plutôt que d'en fabriquer une", () => {
+    exportPayrollRunRecapPDF(run, [line], perms, null);
+    const printed = printedStrings().join("\n");
+    expect(printed).toMatch(/Écriture non disponible/);
+    expect(mocks.autoTable.mock.calls.map(([, o]) => o).some((o) => o.head?.[0]?.[0] === "Compte")).toBe(false);
   });
 
   it("réserve aux montants des colonnes qui ne les coupent pas", () => {
-    exportPayrollRunRecapPDF(run, [line], perms, {});
+    exportPayrollRunRecapPDF(run, [line], perms, posting);
     const linesTable = mocks.autoTable.mock.calls.map(([, o]) => o).find((o) => o.head?.[0]?.[0] === "Employé");
     for (const i of [1, 2, 3, 4, 5]) expect(linesTable.columnStyles[i]).toEqual({ halign: "right", cellWidth: 72 });
   });
 
   it("garde les centimes d'une paie en devise à centimes", () => {
-    exportPayrollRunRecapPDF(run, [line], perms, {});
+    exportPayrollRunRecapPDF(run, [line], perms, posting);
     const printed = printedStrings().join("\n");
     expect(printed).toContain("1 250 000,5");
     expect(printed).toContain("1 000 000,25");

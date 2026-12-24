@@ -96,6 +96,25 @@ export function usePayrollLedgerReconciliation(asOf: string) {
   });
 }
 
+export interface PayrollCloseIssue { code: "UNPOSTED_RUN" | "NO_RUN" | "UNPAID_NET" | string; issues: number; detail: string | null; control: PayrollCloseControl }
+
+/** Ce qui manque à la paie d'une période avant sa clôture (V456), tel que la clôture du grand livre le lit. */
+export function usePayrollCloseIssues(period: string) {
+  const { data: tenantId } = useTenantId();
+  return useQuery({
+    queryKey: ["hr-payroll-ledger", "close-issues", tenantId, period, isApiEnabled() ? "api" : "supabase"],
+    enabled: Boolean(tenantId) && /^\d{4}-(0[1-9]|1[0-2])$/.test(period),
+    retry: false,
+    queryFn: async (): Promise<PayrollCloseIssue[]> => {
+      const { data, error } = isApiEnabled()
+        ? { data: await apiGet<any[]>(`/api/v1/hr/payroll/ledger/close-issues?period=${encodeURIComponent(period)}`), error: null }
+        : await db.rpc("payroll_close_issues", { _period: period });
+      if (error) throw error;
+      return (data ?? []).map((r: any) => ({ ...r, issues: Number(r.issues) }));
+    },
+  });
+}
+
 /* Règlement des déclarations de paie (V458) : organismes sociaux et impôt sur salaires. */
 export type PayrollDeclarationKind = "social" | "tax";
 export interface PayrollDeclarationDue { kind: PayrollDeclarationKind; account_code: string | null; due: number; paid: number; remaining: number }

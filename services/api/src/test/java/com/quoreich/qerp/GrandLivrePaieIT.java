@@ -192,6 +192,14 @@ class GrandLivrePaieIT {
     String paiement = asUser("SELECT record_payroll_payment_results('" + batch + "', '[{\"matricule\":\"" + texte("SELECT matricule FROM employees WHERE id = '" + un + "'")
         + "\",\"status\":\"paid\"}]'::jsonb, '2044-03-02')->>'journal_entry_id'");
     String ligne = texte("SELECT id FROM payroll_payment_lines WHERE batch_id = '" + batch + "'");
+    // V459 : les listes de la paie rendent le numéro de pièce, sans droit sur le grand livre.
+    assertThat(asUser("SELECT (x->>'entry_piece') || '|' || (x->>'entry_status') FROM jsonb_array_elements(public.list_payroll_runs()) x WHERE x->>'id' = '" + run + "'"))
+        .as("le cycle porte la pièce de son écriture et son état")
+        .isEqualTo(texte("SELECT e.piece_number || '|posted' FROM payroll_runs r JOIN journal_entries e ON e.id = r.journal_entry_id WHERE r.id = '" + run + "'"));
+    assertThat(asUser("SELECT (l->>'entry_piece') || '|' || (l->>'treasury_recorded') FROM jsonb_array_elements(public.list_payroll_payment_batches('" + run + "')) b,"
+        + " jsonb_array_elements(b->'lines') l"))
+        .as("la ligne payée porte la pièce du règlement et dit que le mouvement de trésorerie existe")
+        .isEqualTo(texte("SELECT piece_number FROM journal_entries WHERE id = '" + paiement + "'") + "|true");
     String du = "SELECT subledger::bigint || '|' || difference::bigint FROM gl_subledger_reconciliation('2044-12-31') WHERE area = 'PAY_NET'";
     String avant = asUser(du);
 

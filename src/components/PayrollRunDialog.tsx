@@ -31,9 +31,9 @@ import {
   useGeneratePayrollLines,
   useApprovePayrollRun,
   usePrecheckPayrollRun,
+  usePayrollPrechecks,
   usePostPayrollRun,
   usePayrollRunAudit,
-  usePayrollPostingAccounts,
   useHrMovementReferences,
   useReversePayrollRun,
   useCreatePayrollRegularization,
@@ -58,7 +58,7 @@ import { useTransferHrTimeToPayroll } from "@/hooks/use-hr-time";
 import { dateFr } from "@/lib/document-pdf";
 
 import { tr } from "@/i18n";
-import { formatNumber } from "@/lib/locale-format";
+import { formatDateTime, formatNumber } from "@/lib/locale-format";
 import { Link } from "react-router-dom";
 const STATUS_META: Record<string, { label: string; cls: string }> = {
   draft:    { get label() { return tr("hr:payroll_run_dialog.brouillon"); },                cls: "bg-muted text-muted-foreground border-muted" },
@@ -99,7 +99,6 @@ export function PayrollRunDialog({
   const payrollRuns = usePayrollRuns();
   const run = selectedRun ? payrollRuns.data?.find((item) => item.id === selectedRun.id) ?? selectedRun : null;
   const { data: lines = [], isLoading: linesLoading, isError: linesError, error: linesErrorInfo, refetch: refetchLines } = usePayrollLines(run?.id ?? null);
-  const postingAccounts = usePayrollPostingAccounts();
   // Le poste est stocké en code (V102) ; le bulletin imprime son libellé, y compris pour un poste désactivé depuis.
   const hrReferences = useHrMovementReferences(true);
   const jobTitleLabel = (code: string | null | undefined) =>
@@ -129,6 +128,9 @@ export function PayrollRunDialog({
   const [regularizationReason, setRegularizationReason] = useState("");
   const [regularizationPayDate, setRegularizationPayDate] = useState(today);
 
+  // Dernier précontrôle enregistré : ses anomalies restent affichées, le message fugitif ne suffit pas.
+  const prechecks = usePayrollPrechecks(open ? run?.id ?? null : null);
+  const lastPrecheck = prechecks.data?.[0] ?? null;
   const postingPreview = usePayrollPosting(open ? run?.id ?? null : null, run?.updated_at);
   const je = {
     lines: postingPreview.data?.lines ?? [],
@@ -252,6 +254,7 @@ export function PayrollRunDialog({
               <Info label={tr("hr:payroll_run_dialog.effectif")} value={String(run.employee_count)} />
               <Info label={tr("hr:payroll_run_dialog.pays_regles")} value={run.payroll_country_code ? tr("hr:payroll_run_dialog.photographie_enregistree", { country: run.payroll_country_code }) : tr("hr:payroll_run_dialog.non_configure")} />
               <Info label={tr("hr:payroll_run_dialog.brut")} value={`${maskAmount(perms, +run.gross_total)} ${run.payroll_currency_code ?? "—"}`} />
+              {run.entry_piece && <Info label={tr("hr:payroll_run_dialog.piece_comptable")} value={run.reversal_piece ? `${run.entry_piece} / ${run.reversal_piece}` : run.entry_piece} />}
               <Info label={tr("hr:payroll_run_dialog.net")} value={`${maskAmount(perms, +run.net_total)} ${run.payroll_currency_code ?? "—"}`} />
               <Info label={tr("hr:payroll_run_dialog.statut")} value={meta.label} />
               <Info label={tr("hr:payroll_run_dialog.nature")} value={isRegularization ? tr("hr:payroll_run_dialog.nature_regularisation") : tr("hr:payroll_run_dialog.nature_paie_du_mois")} />
@@ -298,8 +301,8 @@ export function PayrollRunDialog({
                 label={tr("hr:payroll_run_dialog.approuver")}
                 icon={FileCheck2}
                 title={canApprove ? tr("hr:payroll_run_dialog.verrouille_les_lignes_et_autorise_la") : isPreparer ? tr("hr:payroll_run_dialog.vous_avez_prepare_ce_cycle_une") : actionTooltip(perms, "approve_payroll_run", tr("hr:payroll_run_dialog.aucune_ligne_a_approuver"))}
-                confirmTitle="Approuver ce cycle ?"
-                confirmDesc="L'approbation marque le cycle comme prêt à comptabiliser. Vous ne pourrez plus régénérer les lignes."
+                confirmTitle={tr("hr:payroll_run_dialog.confirmer_approbation_titre")}
+                confirmDesc={tr("hr:payroll_run_dialog.confirmer_approbation_texte")}
                 onConfirm={() => runWithToast(
                   tr("hr:payroll_run_dialog.approbation_du_cycle"),
                   async () => {
@@ -325,7 +328,7 @@ export function PayrollRunDialog({
                   : !je.balanced ? tr("hr:payroll_run_dialog.ecriture_desequilibree_d_perms_c_perms2", { perms: maskAmount(perms, je.totalDebit), perms2: maskAmount(perms, je.totalCredit) })
                   : tr("hr:payroll_run_dialog.genere_l_ecriture_de_paie_sur")
                 }
-                confirmTitle="Comptabiliser ce cycle ?"
+                confirmTitle={tr("hr:payroll_run_dialog.confirmer_comptabilisation_titre")}
                 confirmDesc={tr("hr:payroll_run_dialog.une_ecriture_equilibree_de_perms_v", { perms: maskAmount(perms, je.totalDebit), v: run.payroll_currency_code ?? "—" })}
                 onConfirm={() => runWithToast(
                   tr("hr:payroll_run_dialog.comptabilisation_en_cours"),
@@ -360,12 +363,29 @@ export function PayrollRunDialog({
                     label={tr("hr:payroll_run_dialog.contrepasser")}
                     icon={XCircle}
                     title={tr("hr:payroll_run_dialog.annule_l_ecriture_de_paie_de")}
-                    confirmTitle="Contrepasser ce cycle ?"
-                    confirmDesc="Une écriture inverse sera comptabilisée à la date choisie. Le cycle passera à « Contrepassé »."
+                    confirmTitle={tr("hr:payroll_run_dialog.confirmer_contrepassation_titre")}
+                    confirmDesc={tr("hr:payroll_run_dialog.confirmer_contrepassation_texte")}
                     onConfirm={() => runWithToast(tr("hr:payroll_run_dialog.contrepassation"), () => reverse.mutateAsync({ runId: run.id, reason: reverseReason.trim(), reverseDate }))}
                   />
                 </div>}
               </div>
+            )}
+
+            {lastPrecheck && (status === "draft" || status === "approved") && (
+              <Alert variant={lastPrecheck.passed ? "default" : "destructive"} className="mt-2" data-testid="payroll-precheck">
+                {lastPrecheck.passed ? <CheckCircle2 className="w-4 h-4" /> : <XCircle className="w-4 h-4" />}
+                <AlertTitle className="text-xs">
+                  {lastPrecheck.passed ? tr("hr:payroll_run_dialog.precontrole_reussi") : tr("hr:payroll_run_dialog.precontrole_bloquant_n", { count: lastPrecheck.findings.length })}
+                  {" · "}{formatDateTime(lastPrecheck.checked_at)}
+                </AlertTitle>
+                {lastPrecheck.findings.length > 0 && (
+                  <AlertDescription className="text-xs">
+                    <ul className="list-disc space-y-0.5 pl-4">
+                      {lastPrecheck.findings.map((finding, i) => <li key={i}>{finding}</li>)}
+                    </ul>
+                  </AlertDescription>
+                )}
+              </Alert>
             )}
 
             {status === "approved" && !linesError && postingPreview.isSuccess && (!je.balanced || !hasAmounts) && (
@@ -411,7 +431,7 @@ export function PayrollRunDialog({
                 disabled={!canExport || lines.length === 0 || linesError}
                 title={canExport ? tr("hr:payroll_run_dialog.recapitulatif_pdf_kpi_lignes_ecriture") : exportTip}
                 onClick={() => {
-                  try { exportPayrollRunRecapPDF(run, lines, perms, postingAccounts.data ?? {}); }
+                  try { exportPayrollRunRecapPDF(run, lines, perms, postingPreview.data ?? null); }
                   catch (e) { toast.error((e as Error).message); }
                 }}
               >
@@ -627,7 +647,7 @@ export function PayrollRunDialog({
         ]}
         rows={lines.map((l) => ({
           employee: l.employee ? `${l.employee.first_name} ${l.employee.last_name} · ${l.employee.matricule}` : tr("hr:payroll_run_dialog.salarie_historique_introuvable"),
-          currency: run.payroll_currency_code ?? "Devise non enregistrée",
+          currency: run.payroll_currency_code ?? tr("hr:payroll_run_dialog.devise_non_enregistree"),
           gross: maskAmount(perms, +l.gross),
           deductions: maskAmount(perms, +l.deductions),
           taxes: maskAmount(perms, +l.taxes),
@@ -639,7 +659,7 @@ export function PayrollRunDialog({
             const view = canDo(perms, "view_sensitive");
             const rows = lines.map((l: PayrollLine) => ({
                 employee: l.employee ? `${l.employee.first_name} ${l.employee.last_name} · ${l.employee.matricule}` : tr("hr:payroll_run_dialog.salarie_historique_introuvable"),
-                currency: run.payroll_currency_code ?? "Devise non enregistrée",
+                currency: run.payroll_currency_code ?? tr("hr:payroll_run_dialog.devise_non_enregistree"),
                 gross: view ? l.gross : tr("hr:payroll_run_dialog.masque"),
                 deductions: view ? l.deductions : tr("hr:payroll_run_dialog.masque"),
                 taxes: view ? l.taxes : tr("hr:payroll_run_dialog.masque"),
@@ -667,7 +687,7 @@ export function PayrollRunDialog({
               subtitle: tr("hr:payroll_run_dialog.date_paie_v_devise_v2_statut", { v: dateFr(run.pay_date ?? ""), v2: run.payroll_currency_code ?? "inconnue", label: meta.label, length: lines.length }),
               columns: [
                 { key: "employee", header: tr("hr:payroll_run_dialog.employe"), format: (r) => r.employee ? `${r.employee.first_name} ${r.employee.last_name} · ${r.employee.matricule}` : "Salarié historique introuvable" },
-                { key: "currency", header: tr("hr:payroll_run_dialog.devise"), format: () => run.payroll_currency_code ?? "Devise non enregistrée" },
+                { key: "currency", header: tr("hr:payroll_run_dialog.devise"), format: () => run.payroll_currency_code ?? tr("hr:payroll_run_dialog.devise_non_enregistree") },
                 { key: "gross", header: tr("hr:payroll_run_dialog.brut"), format: (r) => maskAmount(perms, +r.gross) },
                 { key: "deductions", header: tr("hr:payroll_run_dialog.cotisations_salariales"), format: (r) => maskAmount(perms, +r.deductions) },
                 { key: "taxes", header: tr("hr:payroll_run_dialog.impot_sur_salaire"), format: (r) => maskAmount(perms, +r.taxes) },

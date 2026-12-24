@@ -13,6 +13,7 @@ const state = vi.hoisted(() => ({
   record: vi.fn(),
   cancel: vi.fn(),
   settingsData: true,
+  issues: [] as Array<Record<string, unknown>>,
 }));
 
 vi.mock("@/hooks/use-my-access", () => ({ useMyAccess: () => ({ data: { permissions: state.permissions, roles: [] } }) }));
@@ -29,6 +30,7 @@ vi.mock("@/hooks/use-payroll-ledger", () => ({
   useCancelPayrollDeclarationPayment: () => ({ mutate: state.cancel, isPending: false }),
   useSavePayrollLedgerSettings: () => ({ mutate: state.save, isPending: false }),
   usePayrollLedgerReconciliation: () => ({ data: state.rows, isPending: false, isError: false }),
+  usePayrollCloseIssues: () => ({ data: state.issues, isPending: false, isError: false }),
 }));
 
 vi.mock("@/components/TreasuryAccountSelect", () => ({
@@ -39,7 +41,7 @@ vi.mock("@/components/TreasuryAccountSelect", () => ({
 }));
 
 import { MemoryRouter } from "react-router-dom";
-import { PayrollDeclarationSettlement, PayrollLedgerReconciliation, PayrollLedgerSettingsCard } from "@/components/PayrollLedgerPanels";
+import { PayrollCloseIssues, PayrollDeclarationSettlement, PayrollLedgerReconciliation, PayrollLedgerSettingsCard } from "@/components/PayrollLedgerPanels";
 import { refreshLedger, LEDGER_QUERY_KEYS, TREASURY_QUERY_KEYS } from "@/lib/ledger-refresh";
 
 const wrap = (node: React.ReactNode) => render(<QueryClientProvider client={new QueryClient()}>{node}</QueryClientProvider>);
@@ -47,7 +49,27 @@ const wrap = (node: React.ReactNode) => render(<QueryClientProvider client={new 
 describe("Paie et grand livre", () => {
   beforeEach(() => {
     state.permissions = ["hr.payroll_settings"]; state.control = "warning"; state.save.mockReset(); state.rows = [];
-    state.dues = []; state.payments = []; state.record.mockReset(); state.cancel.mockReset(); state.settingsData = true;
+    state.dues = []; state.payments = []; state.record.mockReset(); state.cancel.mockReset(); state.settingsData = true; state.issues = [];
+  });
+
+  it("liste ce qui manque avant la clôture, tel que la base le dit, et rien quand tout est en ordre", () => {
+    state.issues = [
+      { code: "UNPOSTED_RUN", issues: 1, detail: "1 cycle(s) de paie de 2045-03 non comptabilisé(s)", control: "block" },
+      { code: "NO_RUN", issues: 0, detail: null, control: "block" },
+      { code: "UNPAID_NET", issues: 2, detail: "150000 de net à payer non encore réglé sur 2 cycle(s)", control: "block" },
+    ];
+    const change = vi.fn();
+    const { unmount } = wrap(<PayrollCloseIssues period="2045-03" periods={["2045-03", "2045-02"]} onPeriodChange={change} />);
+    expect(screen.getByTestId("payroll-close-issue-UNPOSTED_RUN").textContent).toContain("non comptabilisé(s)");
+    expect(screen.getByTestId("payroll-close-issue-UNPAID_NET").textContent).toContain("Net restant à payer");
+    expect(screen.queryByTestId("payroll-close-issue-NO_RUN")).toBeNull();
+    expect(screen.getByText(/Blocage de la clôture/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Période"), { target: { value: "2045-02" } });
+    expect(change).toHaveBeenCalledWith("2045-02");
+    unmount();
+    state.issues = [{ code: "UNPOSTED_RUN", issues: 0, detail: null, control: "warning" }];
+    wrap(<PayrollCloseIssues period="2045-02" periods={["2045-02"]} onPeriodChange={change} />);
+    expect(screen.getByText("Rien ne manque à la paie de 2045-02.")).toBeTruthy();
   });
 
   it("verrouille la carte tant que les paramètres ne sont pas lus : pas d'enregistrement de valeurs par défaut", () => {

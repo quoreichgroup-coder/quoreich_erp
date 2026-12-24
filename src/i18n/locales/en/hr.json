@@ -779,7 +779,14 @@
     "declaration_cancel_reason": "Reason for cancelling payment {{number}}",
     "declaration_confirm_cancel": "Confirm the cancellation",
     "declaration_keep": "Keep the payment",
-    "declaration_cancelled_toast": "Payment cancelled: the liability is due again"
+    "declaration_cancelled_toast": "Payment cancelled: the liability is due again",
+    "close_issues_title": "Before closing the period",
+    "close_issues_period": "Period",
+    "close_issues_none": "Nothing is missing for the {{period}} payroll.",
+    "close_issues_control": "Control level at ledger closing: {{level}}.",
+    "close_issue_UNPOSTED_RUN": "Run not posted",
+    "close_issue_NO_RUN": "No run",
+    "close_issue_UNPAID_NET": "Net pay outstanding"
   },
   "payroll_run_dialog": {
     "ecriture_de_paie": "Payroll entry",
@@ -924,7 +931,16 @@
     "date_paie_v_devise_v2_statut": "Pay date {{v}} · Currency {{v2}} · Status {{label}} · {{length}} line(s)",
     "annuler": "Cancel",
     "confirmer": "Confirm",
-    "excel": "Excel"
+    "excel": "Excel",
+    "confirmer_approbation_titre": "Approve this run?",
+    "confirmer_approbation_texte": "Approval marks the run as ready to post. You will no longer be able to regenerate the lines.",
+    "confirmer_comptabilisation_titre": "Post this run?",
+    "confirmer_contrepassation_titre": "Reverse this run?",
+    "confirmer_contrepassation_texte": "A reversing entry will be posted on the chosen date. The run will become \"Reversed\".",
+    "devise_non_enregistree": "Currency not recorded",
+    "precontrole_reussi": "Pre-check passed",
+    "precontrole_bloquant_n": "Blocking pre-check: {{count}} issue(s) to fix",
+    "piece_comptable": "Ledger entry"
   },
   "payroll_salary_advance_settings_card": {
     "recuperation_des_avances_sur_salaire": "Salary advance recovery",
@@ -1295,11 +1311,6 @@
   "payroll_engine": {
     "baremes_de_paie_invalides": "Invalid payroll scales",
     "tranches_d_impot_invalides": "Invalid tax bands",
-    "salaires_bruts": "Gross salaries",
-    "charges_patronales": "Employer charges",
-    "personnel_remunerations_dues": "Staff — salaries due",
-    "organismes_sociaux": "Social security bodies",
-    "etat_impot_sur_salaires": "State — income tax",
     "un_cycle_comptabilise_ne_peut_etre": "A posted run cannot be changed",
     "un_cycle_comptabilise_ne_peut_etre_2": "A posted run cannot be deleted"
   },
@@ -1350,14 +1361,17 @@
     "impot": "Tax",
     "net": "Net",
     "charges_patronales": "Employer charges",
-    "ecriture_syscohada_apercu": "SYSCOHADA entry (preview)",
-    "comptes_de_paie_non_parametres_v": "Payroll accounts not configured: {{v}}",
     "attention_ecriture_desequilibree_debit_p": "Warning: unbalanced entry — Debit {{perms}} / Credit {{perms2}}",
     "compte": "Account",
     "libelle": "Label",
     "debit": "Debit",
     "credit": "Credit",
-    "totaux": "Totals"
+    "totaux": "Totals",
+    "contrepasse": "Reversed",
+    "ecriture_piece": "Ledger entry {{piece}}",
+    "ecriture_comptable": "Ledger entry",
+    "ecriture_apercu": "Entry to post (server preview)",
+    "ecriture_indisponible": "Entry not available: open the run's \"Entry\" tab to view it."
   },
   "payroll_rule_draft": {
     "code_pays_deux_lettres_ex_bf": "Country code: two letters (e.g. BF)",
@@ -1452,25 +1466,33 @@
     "rh_paie": "HR / Payroll",
     "controle": "Control",
     "controle_cloture_paie": "Payroll control & closing",
-    "verification_de_l_equilibre_dr_cr": "Checks DR=CR balance of entries, period locks and the audit of posted runs.",
     "rh_paie_controle": "HR / Payroll — Control",
     "le_controle_ne_peut_pas_confirmer": "The control cannot confirm the state of the runs or payroll accounts",
     "reessayer": "Retry",
     "comptabilises": "Posted",
     "approuves": "Approved",
     "brouillons": "Drafts",
-    "ecart_dr_cr": "DR/CR difference",
-    "historiques_a_verifier": "History to check",
-    "cycle_s_avec_un_desequilibre_estime": "run(s) with an estimated imbalance. Inspect the detail.",
     "cycle_s_anterieur_s_ne_possede": "earlier run(s) have no snapshot of the scales: their balance cannot be rebuilt reliably.",
-    "controle_d_equilibre_tous_les_cycles": "Balance check — all loaded runs",
     "roles_et_autorisations": "Roles and permissions",
     "chargement": "Loading…",
     "controle_indisponible_tant_que_les_donne": "Control unavailable until the run and account data are loaded.",
     "aucun_cycle": "No run.",
     "a_verifier": "To check",
-    "ecart": "Difference",
-    "vue_limitee_le_role_hr_auditor": "Limited view: the hr_auditor role gives access to the full audit detail."
+    "vue_limitee_le_role_hr_auditor": "Limited view: the hr_auditor role gives access to the full audit detail.",
+    "verification_des_pieces_de_paie": "Each run against its ledger entry, what is missing before closing, and the reconciliation of payroll accounts.",
+    "statut_brouillon": "Draft",
+    "statut_approuve": "Approved",
+    "statut_comptabilise": "Posted",
+    "statut_contrepasse": "Reversed",
+    "contrepasses": "Reversed",
+    "sans_piece": "Missing from the ledger",
+    "cycles_sans_piece": "{{count}} posted run(s) with no posted ledger entry: {{periods}}. Open the run and check its entry.",
+    "cycles_et_pieces": "Runs and ledger entries",
+    "regularisation": "Adjustment",
+    "contrepasse_par": "reversed by {{piece}}",
+    "au_grand_livre": "In the ledger",
+    "piece_absente": "Entry missing or not posted",
+    "pas_encore_au_grand_livre": "Not posted yet"
   },
   "hr_dashboard": {
     "non_assigne": "Unassigned",
@@ -1552,10 +1574,6 @@
     "proposer_la_retenue": "Propose the deduction",
     "motif_de_l_annulation_du_paiement": "Reason for cancelling the payment (reversal of the entry)",
     "annuler_le_paiement": "Cancel the payment",
-    "paiement_annule_le": "Payment cancelled on",
-    "motif_2": "· reason:",
-    "paye_le": "Paid on",
-    "ecriture": "· entry",
     "aucune_avance_sur_salaire": "No salary advance.",
     "cycle_comptabilise": "Posted run",
     "periodv_net_v2": "{{period}}{{v}} · net {{v2}}",
@@ -1643,7 +1661,19 @@
     "confirmer_annulation_paiement": "Confirm the cancellation",
     "renoncer": "Keep the payment",
     "motif_annulation_paiement": "Reason for cancelling the payment, line {{line_number}}",
-    "salaire_paiement_annule": "Payment cancelled: the salary is due again"
+    "salaire_paiement_annule": "Payment cancelled: the salary is due again",
+    "confirmer": "Confirm",
+    "avance_paiement_annule": "Payment cancelled on {{date}} · reason: {{reason}}",
+    "avance_payee_le": "Paid on {{date}}",
+    "piece_n": "entry {{piece}}",
+    "ecriture_enregistree": "entry recorded",
+    "recuperation_de": "Recovery {{number}}",
+    "regularisation": "adjustment",
+    "aucun_format_cheques": "None: payment by cheque",
+    "type_caisse": "cash",
+    "type_mobile_money": "mobile money",
+    "type_banque": "bank",
+    "mouvement_de_tresorerie_enregistre": "treasury movement recorded"
   },
   "hr_reporting": {
     "cycles_non_comptabilises_one": "{{count}} cycle in this period is not posted yet: the register counts posted cycles only.",
@@ -1680,7 +1710,7 @@
     "brut_comptabilise_par_departement": "Posted gross by department",
     "rh_paie": "HR / Payroll",
     "rapports": "Reports",
-    "reporting_paie": "Payroll reporting",
+    "reporting_paie": "Payroll reports",
     "cycles_comptabilises_et_lignes_reelles_p": "Posted runs and actual lines by period and currency; the analytic allocation is frozen at calculation.",
     "rh_paie_rapports": "HR / Payroll — Reports",
     "de": "From",
@@ -1716,7 +1746,8 @@
     "kpi_cout_employeur": "Employer cost for the period",
     "kpi_dont_charges": "of which employer contributions {{v}}",
     "cout_employeur": "Employer cost",
-    "variation_net": "Net change"
+    "variation_net": "Net change",
+    "devise_non_enregistree": "Currency not recorded"
   },
   "hr_self_service": {
     "rh_et_paie": "HR and payroll",
@@ -1967,7 +1998,10 @@
     "periode_aaaa_mm": "Period (YYYY-MM)",
     "annuler": "Cancel",
     "creation": "Creating…",
-    "creer": "Create"
+    "creer": "Create",
+    "indisponible": "Unavailable",
+    "non_comparable": "Not comparable",
+    "devise_non_enregistree": "Currency not recorded"
   },
   "use_hr_data": {
     "ventilation_analytique_enregistree": "Analytic allocation saved.",
@@ -1999,5 +2033,24 @@
   },
   "use_payroll_preparation": {
     "aucune_societe_active": "No active company."
+  },
+  "payroll_book": {
+    "title": "Payroll book",
+    "run": "Posted run",
+    "regularization": "adjustment",
+    "no_run": "No posted run in the selected period.",
+    "empty": "This run has no detailed component line.",
+    "matricule": "Employee no.",
+    "employee": "Employee",
+    "total": "Total",
+    "kind_earning": "earning",
+    "kind_deduction": "deduction",
+    "kind_employer_charge": "employer charge",
+    "accounts_title": "Run entry by account",
+    "accounts_title_piece": "Run entry by account · entry {{piece}}",
+    "account": "Account",
+    "account_label": "Label",
+    "debit": "Debit",
+    "credit": "Credit"
   }
 }

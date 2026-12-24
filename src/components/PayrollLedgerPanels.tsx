@@ -11,7 +11,7 @@ import { StatusBadge } from "@/components/StatusBadge";
 import { useMyAccess } from "@/hooks/use-my-access";
 import { formatNumber } from "@/lib/locale-format";
 import {
-  DEFAULT_PAYROLL_LEDGER_SETTINGS, PAYROLL_CLOSE_CONTROLS, usePayrollLedgerReconciliation, usePayrollLedgerSettings,
+  DEFAULT_PAYROLL_LEDGER_SETTINGS, PAYROLL_CLOSE_CONTROLS, usePayrollCloseIssues, usePayrollLedgerReconciliation, usePayrollLedgerSettings,
   useSavePayrollLedgerSettings, type PayrollCloseControl, type PayrollLedgerSettings,
   useCancelPayrollDeclarationPayment, usePayrollDeclarationDues, usePayrollDeclarationPayments, useRecordPayrollDeclarationPayment,
   type PayrollDeclarationKind,
@@ -78,6 +78,42 @@ export function PayrollLedgerSettingsCard() {
 }
 
 /** RH → Contrôle : les comptes de paie face aux cycles, paiements et avances, à une date. */
+/** Contrôle RH : ce qui manque à la paie d'une période avant sa clôture, tel que la clôture du grand livre le lit. */
+export function PayrollCloseIssues({ period, periods, onPeriodChange }: { period: string; periods: string[]; onPeriodChange: (period: string) => void }) {
+  const { t } = useTranslation("hr");
+  const issues = usePayrollCloseIssues(period);
+  const open = (issues.data ?? []).filter((issue) => issue.issues > 0);
+  const control = issues.data?.[0]?.control;
+
+  return (
+    <Card data-testid="payroll-close-issues">
+      <CardHeader className="py-2 flex flex-row items-center justify-between flex-wrap gap-2">
+        <CardTitle className="text-xs">{t("payroll_ledger.close_issues_title")}</CardTitle>
+        <div className="flex items-center gap-2">
+          <Label htmlFor="payroll-close-period" className="text-xs">{t("payroll_ledger.close_issues_period")}</Label>
+          <select id="payroll-close-period" className={selectClass} value={period} onChange={(e) => onPeriodChange(e.target.value)}>
+            {periods.map((p) => <option key={p} value={p}>{p}</option>)}
+          </select>
+        </div>
+      </CardHeader>
+      <CardContent className="space-y-1 text-xs">
+        {issues.isPending ? <p className="py-2 text-center text-muted-foreground">{t("payroll_ledger.loading")}</p>
+          : issues.isError ? <p className="py-2 text-center text-destructive">{t("payroll_ledger.unavailable")}</p>
+          : open.length === 0 ? <p className="py-2 text-muted-foreground">{t("payroll_ledger.close_issues_none", { period })}</p>
+          : open.map((issue) => (
+            <div key={issue.code} data-testid={`payroll-close-issue-${issue.code}`} className="flex flex-wrap items-center gap-2 rounded border px-2 py-1.5">
+              {/* Le net restant à payer se connaît, il ne bloque jamais la clôture. */}
+              <StatusBadge status={issue.code === "UNPAID_NET" ? "info" : "warning"}
+                label={t(`payroll_ledger.close_issue_${issue.code}`, { defaultValue: issue.code })} />
+              <span className="text-muted-foreground">{issue.detail}</span>
+            </div>
+          ))}
+        {control && <p className="pt-1 text-[11px] text-muted-foreground">{t("payroll_ledger.close_issues_control", { level: t(`payroll_ledger.level_${control}`) })}</p>}
+      </CardContent>
+    </Card>
+  );
+}
+
 export function PayrollLedgerReconciliation() {
   const { t } = useTranslation("hr");
   const [asOf, setAsOf] = useState(today());

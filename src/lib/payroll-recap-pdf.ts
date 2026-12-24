@@ -4,16 +4,18 @@ import type { PayrollLine, PayrollRun } from "@/hooks/use-hr-data";
 import { canDo, maskAmount, type HrPerms } from "@/lib/hr-roles";
 import { pdfSafe } from "@/lib/pdf-export";
 import { dateFr } from "@/lib/document-pdf";
-import { buildJournalPreview, type PayrollComputation, type PayrollPostingAccounts } from "@/lib/payroll-engine";
+import type { PayrollPostingPreview } from "@/hooks/use-payroll-posting";
 
 import { tr } from "@/i18n";
 const STATUS_LABEL: Record<string, string> = {
   get draft() { return tr("hr:payroll_recap_pdf.brouillon"); }, get approved() { return tr("hr:payroll_recap_pdf.approuve"); }, get posted() { return tr("hr:payroll_recap_pdf.comptabilise"); },
+  get reversed() { return tr("hr:payroll_recap_pdf.contrepasse"); },
 };
 
 /**
  * Builds a recap PDF for a payroll run: KPI summary, draft→approved→posted
- * timeline, lines detail and the SYSCOHADA JE preview (with imbalance warning).
+ * timeline, lines detail and the entry as the server builds it (same generator as posting).
+ * Nothing is rebuilt here: without the server's lines the entry section says so.
  * Strictly enforces has_hr_perm: requires `export`; masks amounts unless
  * the user has `view_sensitive`.
  */
@@ -24,7 +26,7 @@ export function exportPayrollRunRecapPDF(
   run: PayrollRun,
   lines: PayrollLine[],
   perms: HrPerms,
-  accounts?: PayrollPostingAccounts,
+  posting?: PayrollPostingPreview | null,
 ) {
   if (!canDo(perms, "export")) {
     throw new Error(tr("hr:payroll_recap_pdf.export_verrouille_role_hr_approver_payro"));
@@ -48,8 +50,9 @@ export function exportPayrollRunRecapPDF(
   doc.setFontSize(10);
   // Police standard : ni puces ni flèches Unicode (voir pdfSafe), l'étape atteinte est écrite en clair.
   const steps: ("draft" | "approved" | "posted")[] = ["draft", "approved", "posted"];
-  const current = run.status === "posted" ? 3 : run.status === "approved" ? 2 : 1;
-  const timeline = tr("hr:payroll_recap_pdf.v_etape_atteinte_v2", { v: steps.map((s) => STATUS_LABEL[s]).join(" > "), v2: STATUS_LABEL[steps[current - 1]] });
+  const current = run.status === "posted" || run.status === "reversed" ? 3 : run.status === "approved" ? 2 : 1;
+  // Un cycle contrepassé a franchi les trois étapes : l'état écrit est « Contrepassé », pas « Brouillon ».
+  const timeline = tr("hr:payroll_recap_pdf.v_etape_atteinte_v2", { v: steps.map((s) => STATUS_LABEL[s]).join(" > "), v2: run.status === "reversed" ? STATUS_LABEL.reversed : STATUS_LABEL[steps[current - 1]] });
   doc.text(safe(timeline), margin, y);
   y += 18;
 
@@ -104,44 +107,43 @@ export function exportPayrollRunRecapPDF(
   // @ts-expect-error autoTable mutates doc with lastAutoTable
   y = (doc.lastAutoTable?.finalY ?? y) + 18;
 
-  // JE preview
-  const comps: PayrollComputation[] = lines.map((l) => ({
-    gross: +l.gross, deductions: +l.deductions, taxes: +l.taxes, net: +l.net,
-    employerCharges: +l.employer_charges,
-  }));
-  const je = buildJournalPreview(comps, { accounts });
-
+  // Écriture : les lignes que le serveur produit (le même générateur que la comptabilisation), jamais un recalcul.
   doc.setFontSize(11);
-  doc.text(safe(tr("hr:payroll_recap_pdf.ecriture_syscohada_apercu")), margin, y);
+  const posted = run.status === "posted" || run.status === "reversed";
+  doc.text(safe(posted && run.entry_piece
+    ? tr("hr:payroll_recap_pdf.ecriture_piece", { piece: run.entry_piece })
+    : posted ? tr("hr:payroll_recap_pdf.ecriture_comptable") : tr("hr:payroll_recap_pdf.ecriture_apercu")), margin, y);
   y += 8;
-  if (!je.balanced) {
-    doc.setTextColor(180, 30, 30);
+  if (!posting) {
     doc.setFontSize(9);
-    // `balanced` est faux aussi quand un rôle n'a pas de compte : ce cas n'est pas un déséquilibre.
-    const warning = je.missingRoles.length
-      ? tr("hr:payroll_recap_pdf.comptes_de_paie_non_parametres_v", { v: je.missingRoles.join(", ") })
-      : tr("hr:payroll_recap_pdf.attention_ecriture_desequilibree_debit_p", { perms: maskAmount(perms, je.totalDebit), perms2: maskAmount(perms, je.totalCredit) });
-    doc.text(safe(warning), margin, y);
-    doc.setTextColor(0);
-    y += 12;
-  }
-  autoTable(doc, {
-    startY: y,
-    head: [[tr("hr:payroll_recap_pdf.compte"), tr("hr:payroll_recap_pdf.libelle"), tr("hr:payroll_recap_pdf.debit"), tr("hr:payroll_recap_pdf.credit")]],
-    body: safeRows([
-      ...je.lines.map((l) => [
-        l.account, l.label,
-        l.debit ? maskAmount(perms, l.debit) : "",
-        l.credit ? maskAmount(perms, l.credit) : "",
+    doc.text(safe(tr("hr:payroll_recap_pdf.ecriture_indisponible")), margin, y + 6);
+  } else {
+    const totalDebit = Number(posting.total_debit), totalCredit = Number(posting.total_credit);
+    if (!posting.balanced) {
+      doc.setTextColor(180, 30, 30);
+      doc.setFontSize(9);
+      doc.text(safe(tr("hr:payroll_recap_pdf.attention_ecriture_desequilibree_debit_p", { perms: maskAmount(perms, totalDebit), perms2: maskAmount(perms, totalCredit) })), margin, y);
+      doc.setTextColor(0);
+      y += 12;
+    }
+    autoTable(doc, {
+      startY: y,
+      head: [[tr("hr:payroll_recap_pdf.compte"), tr("hr:payroll_recap_pdf.libelle"), tr("hr:payroll_recap_pdf.debit"), tr("hr:payroll_recap_pdf.credit")]],
+      body: safeRows([
+        ...posting.lines.map((l) => [
+          l.account, l.label,
+          Number(l.debit) ? maskAmount(perms, Number(l.debit)) : "",
+          Number(l.credit) ? maskAmount(perms, Number(l.credit)) : "",
+        ]),
+        ["", tr("hr:payroll_recap_pdf.totaux"), maskAmount(perms, totalDebit), maskAmount(perms, totalCredit)],
       ]),
-      ["", tr("hr:payroll_recap_pdf.totaux"), maskAmount(perms, je.totalDebit), maskAmount(perms, je.totalCredit)],
-    ]),
-    styles: { fontSize: 8, cellPadding: 3 },
-    headStyles: { fillColor: [30, 41, 59], textColor: 255 },
-    margin: { left: margin, right: margin },
-    showHead: "everyPage",
-    rowPageBreak: "avoid",
-  });
+      styles: { fontSize: 8, cellPadding: 3 },
+      headStyles: { fillColor: [30, 41, 59], textColor: 255 },
+      margin: { left: margin, right: margin },
+      showHead: "everyPage",
+      rowPageBreak: "avoid",
+    });
+  }
 
   const pageCount = doc.getNumberOfPages();
   for (let page = 1; page <= pageCount; page++) {

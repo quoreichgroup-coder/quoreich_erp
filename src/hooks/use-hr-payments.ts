@@ -26,6 +26,8 @@ export const FILE_FIELDS: [string, string][] = lazyValue(() => [
 export type PaymentLine = {
   id: string; line_number: number; employee_id: string; matricule: string; beneficiary_name: string; amount: number;
   status: "pending" | "paid" | "rejected" | "cancelled"; bank_account: string; rejection_reason: string | null; result_date: string | null;
+  /** V459 — pièce comptable du règlement et présence du mouvement de trésorerie. */
+  entry_piece?: string | null; treasury_recorded?: boolean;
 };
 export type PaymentBatch = {
   id: string; batch_number: string; run_id: string; period: string; bank_account_id: string; bank_account_name: string;
@@ -42,6 +44,8 @@ export type PayrollSalaryAdvance = {
   requested_by: string; requested_at: string; decided_by: string|null; decision_reason: string|null;
   paid_at: string|null; payment_method: string|null; treasury_account_id: string|null; journal_entry_id: string|null;
   reversed_at?: string|null; reversal_reason?: string|null; reversal_entry_id?: string|null;
+  /** V459 — pièces comptables du versement et de son annulation. */
+  entry_piece?: string|null; reversal_piece?: string|null;
 };
 export type PayrollSalaryAdvanceSettings = { deduction_component_id: string; component_code: string; component_label: string;
   component_account_code: string|null; receivable_account_id: string; max_pct_of_base?: number|null };

@@ -337,6 +337,9 @@ test("RH et paie : règles confirmées, référentiels, salarié, cycle approuv�
   await lot.getByRole("button", { name: "Enregistrer les retours" }).click();
   await expect(lot).toContainText("Clôturé");
   await expect(lot).toContainText("Payé");
+  // V459 : la ligne payée porte la pièce comptable du règlement et dit que la trésorerie a bougé.
+  await expect(lot.getByTestId("payment-piece-1")).toContainText(/pièce [A-Z]{2}-\d{4}-\d+/);
+  await expect(lot.getByTestId("payment-piece-1")).toContainText("mouvement de trésorerie enregistré");
   await expect(lot, "le salarié payé en espèces n'est pas dans le virement").not.toContainText(`${nom} Issa`);
 
   obs.etape("lot en espèces : caisse, sans fichier, soldé après approbation");
@@ -393,6 +396,19 @@ test("RH et paie : règles confirmées, référentiels, salarié, cycle approuv�
   await expect(page.locator("[data-sonner-toast]").filter({ hasText: "Règlement enregistré" }).first()).toBeVisible();
   await expect(reglementDeclaration.getByRole("table", { name: "Règlements de la période" })).toContainText(`RGD-${periode}-`);
   await expect.poll(() => lireReste(nature), { message: "le reste dû baisse du règlement" }).toBe(resteAvant - 1);
+
+  // Audit 60, constats d'écran 20 et 23 : le livre de paie, puis le contrôle RH lu sur les pièces réelles.
+  obs.etape("livre de paie et contrôle RH sur les pièces du grand livre");
+  await page.getByLabel("De", { exact: true }).fill(periode);
+  await page.getByLabel("À", { exact: true }).fill(periode);
+  const livre = page.getByTestId("payroll-book");
+  await expect(livre.getByRole("table", { name: "Livre de paie" })).toContainText(nom);
+  await expect(livre.getByTestId("payroll-book-accounts")).toContainText(/pièce PA-/);
+  await page.goto("/hr/control");
+  const ligneCycle = page.getByTestId(`run-ledger-${periode}`).first();
+  await expect(ligneCycle).toContainText(/PA-\d{4}-\d+/);
+  await expect(ligneCycle).toContainText("Au grand livre");
+  await expect(page.getByTestId("payroll-close-issues")).toBeVisible();
 
   await obs.joindre(testInfo);
   expect(obs.inattendus(), JSON.stringify(obs.inattendus(), null, 1)).toEqual([]);
