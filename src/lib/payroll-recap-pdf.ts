@@ -70,6 +70,7 @@ export function exportPayrollRunRecapPDF(
       [tr("hr:payroll_recap_pdf.net_total"), `${maskAmount(perms, +run.net_total)} ${run.payroll_currency_code ?? "—"}`],
       [tr("hr:payroll_recap_pdf.approuve_le"), run.approved_at?.slice(0, 16).replace("T", " ") ?? "—"],
       [tr("hr:payroll_recap_pdf.comptabilise_le"), run.executed_at?.slice(0, 16).replace("T", " ") ?? "—"],
+      ...(run.entry_piece ? [[tr("hr:payroll_recap_pdf.piece_comptable"), run.entry_piece]] : []),
     ]),
     styles: { fontSize: 9, cellPadding: 4 },
     headStyles: { fillColor: [30, 41, 59], textColor: 255 },
@@ -110,10 +111,14 @@ export function exportPayrollRunRecapPDF(
   // Écriture : les lignes que le serveur produit (le même générateur que la comptabilisation), jamais un recalcul.
   doc.setFontSize(11);
   const posted = run.status === "posted" || run.status === "reversed";
-  doc.text(safe(posted && run.entry_piece
-    ? tr("hr:payroll_recap_pdf.ecriture_piece", { piece: run.entry_piece })
-    : posted ? tr("hr:payroll_recap_pdf.ecriture_comptable") : tr("hr:payroll_recap_pdf.ecriture_apercu")), margin, y);
+  doc.text(safe(posted ? tr("hr:payroll_recap_pdf.ecriture_comptable") : tr("hr:payroll_recap_pdf.ecriture_apercu")), margin, y);
   y += 8;
+  if (posted) {
+    // Les lignes sont régénérées avec le paramétrage du jour : la pièce enregistrée au grand livre fait foi.
+    doc.setFontSize(8);
+    doc.text(safe(run.entry_piece ? tr("hr:payroll_recap_pdf.ecriture_note_piece", { piece: run.entry_piece }) : tr("hr:payroll_recap_pdf.ecriture_note")), margin, y + 4);
+    y += 12;
+  }
   if (!posting) {
     doc.setFontSize(9);
     doc.text(safe(tr("hr:payroll_recap_pdf.ecriture_indisponible")), margin, y + 6);

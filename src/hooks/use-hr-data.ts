@@ -1147,10 +1147,13 @@ export type PayrollPrecheck = { id: string; run_id: string; passed: boolean; fin
 /** Précontrôles enregistrés d'un cycle, le plus récent d'abord : les anomalies restent lisibles après le message. */
 export function usePayrollPrechecks(runId: string | null) {
   const { data: tenantId } = useTenantId();
+  const { data: access } = useMyAccess();
+  const canView = (access?.permissions ?? []).includes("hr.view_sensitive");
   const source = isApiEnabled() ? "api" : "supabase";
   return useQuery({
     queryKey: ["payroll-prechecks", runId, tenantId, source],
-    enabled: !!tenantId && !!runId,
+    // Lecture réservée au droit sensible (politique V210 et route Java) : pas de requête refusée d'avance.
+    enabled: !!tenantId && !!runId && canView,
     retry: false,
     queryFn: async (): Promise<PayrollPrecheck[]> => {
       const rows = isApiEnabled()

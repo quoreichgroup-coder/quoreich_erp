@@ -270,6 +270,20 @@ Parcours sur site, société neuve : 80, 95 (complété : pièce du règlement d
 sur la pièce `PA-…`), 108, 109, 110, 111 RH, 129, 130 RH verts ; 131 s'ignore de lui-même. Le parcours
 130 Maintenance, lancé par mégarde, attend une société sans salarié : sans rapport avec la paie.
 
+Revue avant publication (corrigée) :
+
+- Une pièce consolidée compte « Au grand livre » ; une pièce en attente de passage (passage différé) s'affiche
+  « En attente de passage au grand livre » et ne déclenche pas l'alerte.
+- L'écriture par compte du livre de paie et du récapitulatif PDF est régénérée par le serveur avec le paramétrage
+  du jour. Elle ne porte donc plus le numéro de pièce en titre : une note dit que la pièce enregistrée fait foi.
+- Un précontrôle antérieur à la dernière modification d'un brouillon est signalé comme tel. Sa lecture est
+  réservée au droit sensible, comme la route.
+- Suite web complète verte (321 fichiers, 1 797 tests) ; test simulé des écrans RH modifiés vert à 320 et 1 440 px ;
+  premier écran 267,9 Ko sous le plafond. Le parcours 95 n'a pas été rejoué après ces trois retouches de texte.
+
+Constats traités en partie : 23 (pas de charges par section), 25 (restent les codes de rôle cités dans des
+textes, comme `hr_auditor`, et `maskAmount`).
+
 Limites connues :
 
 - Charges par section analytique : non livré (le livre de paie donne le détail par compte, pas par section).

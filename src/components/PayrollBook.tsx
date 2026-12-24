@@ -89,7 +89,9 @@ export function PayrollBook({ runs, canExport }: { runs: PayrollRun[]; canExport
 
         {run && accounts.length > 0 && (
           <div data-testid="payroll-book-accounts">
-            <h4 className="pb-1 font-medium">{run.entry_piece ? t("payroll_book.accounts_title_piece", { piece: run.entry_piece }) : t("payroll_book.accounts_title")}</h4>
+            <h4 className="pb-1 font-medium">{t("payroll_book.accounts_title")}</h4>
+            {/* Lignes régénérées par le serveur avec le paramétrage du jour : la pièce enregistrée fait foi. */}
+            <p className="pb-1 text-muted-foreground">{run.entry_piece ? t("payroll_book.accounts_note_piece", { piece: run.entry_piece }) : t("payroll_book.accounts_note")}</p>
             <div className="overflow-x-auto">
               <table className="w-full text-xs" aria-label={t("payroll_book.accounts_title")}>
                 <thead><tr className="border-b border-border bg-muted/30 text-muted-foreground">

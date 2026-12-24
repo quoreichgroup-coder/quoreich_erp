@@ -131,6 +131,9 @@ export function PayrollRunDialog({
   // Dernier précontrôle enregistré : ses anomalies restent affichées, le message fugitif ne suffit pas.
   const prechecks = usePayrollPrechecks(open ? run?.id ?? null : null);
   const lastPrecheck = prechecks.data?.[0] ?? null;
+  // Brouillon modifié depuis : le résultat affiché ne vaut plus, l'approbation refera le précontrôle.
+  const precheckOutdated = !!lastPrecheck && run?.status === "draft" && !!run.updated_at
+    && new Date(run.updated_at).getTime() > new Date(lastPrecheck.checked_at).getTime() + 1000;
   const postingPreview = usePayrollPosting(open ? run?.id ?? null : null, run?.updated_at);
   const je = {
     lines: postingPreview.data?.lines ?? [],
@@ -378,6 +381,7 @@ export function PayrollRunDialog({
                   {lastPrecheck.passed ? tr("hr:payroll_run_dialog.precontrole_reussi") : tr("hr:payroll_run_dialog.precontrole_bloquant_n", { count: lastPrecheck.findings.length })}
                   {" · "}{formatDateTime(lastPrecheck.checked_at)}
                 </AlertTitle>
+                {precheckOutdated && <AlertDescription className="text-xs">{tr("hr:payroll_run_dialog.precontrole_perime")}</AlertDescription>}
                 {lastPrecheck.findings.length > 0 && (
                   <AlertDescription className="text-xs">
                     <ul className="list-disc space-y-0.5 pl-4">

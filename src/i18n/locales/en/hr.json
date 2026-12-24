@@ -940,7 +940,8 @@
     "devise_non_enregistree": "Currency not recorded",
     "precontrole_reussi": "Pre-check passed",
     "precontrole_bloquant_n": "Blocking pre-check: {{count}} issue(s) to fix",
-    "piece_comptable": "Ledger entry"
+    "piece_comptable": "Ledger entry",
+    "precontrole_perime": "The run has changed since this pre-check: it will be run again on approval."
   },
   "payroll_salary_advance_settings_card": {
     "recuperation_des_avances_sur_salaire": "Salary advance recovery",
@@ -1368,10 +1369,12 @@
     "credit": "Credit",
     "totaux": "Totals",
     "contrepasse": "Reversed",
-    "ecriture_piece": "Ledger entry {{piece}}",
     "ecriture_comptable": "Ledger entry",
     "ecriture_apercu": "Entry to post (server preview)",
-    "ecriture_indisponible": "Entry not available: open the run's \"Entry\" tab to view it."
+    "ecriture_indisponible": "Entry not available: open the run's \"Entry\" tab to view it.",
+    "piece_comptable": "Ledger entry",
+    "ecriture_note_piece": "Lines produced with today's settings. Ledger entry {{piece}} prevails.",
+    "ecriture_note": "Lines produced with today's settings. The ledger entry prevails."
   },
   "payroll_rule_draft": {
     "code_pays_deux_lettres_ex_bf": "Country code: two letters (e.g. BF)",
@@ -1492,7 +1495,8 @@
     "contrepasse_par": "reversed by {{piece}}",
     "au_grand_livre": "In the ledger",
     "piece_absente": "Entry missing or not posted",
-    "pas_encore_au_grand_livre": "Not posted yet"
+    "pas_encore_au_grand_livre": "Not posted yet",
+    "en_attente_de_passage": "Awaiting transfer to the ledger"
   },
   "hr_dashboard": {
     "non_assigne": "Unassigned",
@@ -2047,10 +2051,11 @@
     "kind_deduction": "deduction",
     "kind_employer_charge": "employer charge",
     "accounts_title": "Run entry by account",
-    "accounts_title_piece": "Run entry by account · entry {{piece}}",
     "account": "Account",
     "account_label": "Label",
     "debit": "Debit",
-    "credit": "Credit"
+    "credit": "Credit",
+    "accounts_note_piece": "Lines produced by the server with today's settings. Entry {{piece}} recorded in the ledger prevails.",
+    "accounts_note": "Lines produced by the server with today's settings."
   }
 }

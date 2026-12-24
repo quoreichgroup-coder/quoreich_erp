@@ -14,6 +14,12 @@ describe("runLedgerState", () => {
     expect(runLedgerState({ status: "posted", entry_piece: "PA-2041-000001", entry_status: "reversed" })).toBe("missing");
   });
 
+  it("reconnaît une pièce consolidée, et une pièce en attente de passage au grand livre", () => {
+    expect(runLedgerState({ status: "posted", entry_piece: "PA-2041-000001", entry_status: "consolidated" })).toBe("in_ledger");
+    expect(runLedgerState({ status: "posted", entry_piece: "PA-2041-000001", entry_status: "pending" })).toBe("pending");
+    expect(runLedgerState({ status: "posted", entry_piece: "PA-2041-000001", entry_status: "cancelled" })).toBe("missing");
+  });
+
   it("n'affirme rien quand la base ne rend pas encore la pièce", () => {
     expect(runLedgerState({ status: "posted" })).toBe("unknown");
   });

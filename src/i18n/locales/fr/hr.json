@@ -940,7 +940,8 @@
     "devise_non_enregistree": "Devise non enregistrée",
     "precontrole_reussi": "Précontrôle réussi",
     "precontrole_bloquant_n": "Précontrôle bloquant : {{count}} anomalie(s) à corriger",
-    "piece_comptable": "Pièce comptable"
+    "piece_comptable": "Pièce comptable",
+    "precontrole_perime": "Le cycle a changé depuis ce précontrôle : il sera refait à l'approbation."
   },
   "payroll_salary_advance_settings_card": {
     "recuperation_des_avances_sur_salaire": "Récupération des avances sur salaire",
@@ -1368,10 +1369,12 @@
     "credit": "Crédit",
     "totaux": "Totaux",
     "contrepasse": "Contrepassé",
-    "ecriture_piece": "Écriture comptable {{piece}}",
     "ecriture_comptable": "Écriture comptable",
     "ecriture_apercu": "Écriture à comptabiliser (aperçu du serveur)",
-    "ecriture_indisponible": "Écriture non disponible : ouvrez l'onglet « Écriture » du cycle pour la consulter."
+    "ecriture_indisponible": "Écriture non disponible : ouvrez l'onglet « Écriture » du cycle pour la consulter.",
+    "piece_comptable": "Pièce comptable",
+    "ecriture_note_piece": "Lignes produites avec le paramétrage du jour. La pièce {{piece}} du grand livre fait foi.",
+    "ecriture_note": "Lignes produites avec le paramétrage du jour. La pièce du grand livre fait foi."
   },
   "payroll_rule_draft": {
     "code_pays_deux_lettres_ex_bf": "Code pays : deux lettres (ex. BF)",
@@ -1492,7 +1495,8 @@
     "contrepasse_par": "contrepassé par {{piece}}",
     "au_grand_livre": "Au grand livre",
     "piece_absente": "Pièce absente ou non comptabilisée",
-    "pas_encore_au_grand_livre": "Pas encore comptabilisé"
+    "pas_encore_au_grand_livre": "Pas encore comptabilisé",
+    "en_attente_de_passage": "En attente de passage au grand livre"
   },
   "hr_dashboard": {
     "non_assigne": "Non assigné",
@@ -2047,10 +2051,11 @@
     "kind_deduction": "retenue",
     "kind_employer_charge": "charge patronale",
     "accounts_title": "Écriture du cycle par compte",
-    "accounts_title_piece": "Écriture du cycle par compte · pièce {{piece}}",
     "account": "Compte",
     "account_label": "Libellé",
     "debit": "Débit",
-    "credit": "Crédit"
+    "credit": "Crédit",
+    "accounts_note_piece": "Lignes produites par le serveur avec le paramétrage du jour. La pièce {{piece}} enregistrée au grand livre fait foi.",
+    "accounts_note": "Lignes produites par le serveur avec le paramétrage du jour."
   }
 }

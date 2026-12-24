@@ -110,6 +110,8 @@ export default function HrControl() {
                 <span className={run.entry_piece ? "" : "ml-auto"}>
                   {state === "in_ledger" ? (
                     <Badge className="bg-success/10 text-success text-[10px]"><CheckCircle2 className="w-3 h-3 mr-1" />{tr("hr:hr_control.au_grand_livre")}</Badge>
+                  ) : state === "pending" ? (
+                    <Badge variant="outline" className="text-[10px]">{tr("hr:hr_control.en_attente_de_passage")}</Badge>
                   ) : state === "missing" ? (
                     <Badge className="bg-warning/10 text-warning text-[10px]"><AlertTriangle className="w-3 h-3 mr-1" />{tr("hr:hr_control.piece_absente")}</Badge>
                   ) : state === "reversed" ? (
