@@ -69,7 +69,7 @@ export function CostsReport({ tenantId, period, canExport }: { tenantId: string;
   const costs = useMaintenanceRead<{ orders: MaintenanceCostRow[] }>(tenantId, "read_costs", { from: period.from, to: period.to });
   const paged = usePaged(costs.data?.orders ?? []);
   const costRows = (costs.data?.orders ?? []).map((o) => ({
-    numero: o.number, objet: o.title, equipement: o.equipment_code, statut: ORDER_STATUS_LABEL[o.status],
+    numero: o.number, ordre_superieur: o.parent_number ?? "", objet: o.title, equipement: o.equipment_code, statut: ORDER_STATUS_LABEL[o.status],
     main_oeuvre_prevue: Number(o.planned.labour), pieces_prevues: Number(o.planned.parts), services_prevus: Number(o.planned.services),
     total_prevu: Number(o.planned_total), main_oeuvre_reelle: Number(o.actual.labour), pieces_reelles: Number(o.actual.parts),
     services_reels: Number(o.actual.services), total_reel: Number(o.actual_total), ecart: Number(o.variance),
@@ -81,7 +81,7 @@ export function CostsReport({ tenantId, period, canExport }: { tenantId: string;
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
         <CardTitle>{tr("maintenance:indicators.couts_par_ordre")}</CardTitle>
         <ExportButtons label={tr("maintenance:indicators.exporter_les_couts")} rows={costRows} filename="couts-maintenance" disabled={!canExport} columns={[
-          { key: "numero", header: "N°" }, { key: "objet", header: tr("maintenance:messages.objet") }, { key: "equipement", header: tr("maintenance:messages.equipement") },
+          { key: "numero", header: "N°" }, { key: "ordre_superieur", header: tr("maintenance:tree.export_parent") }, { key: "objet", header: tr("maintenance:messages.objet") }, { key: "equipement", header: tr("maintenance:messages.equipement") },
           { key: "statut", header: tr("maintenance:messages.statut") }, { key: "main_oeuvre_prevue", header: tr("maintenance:messages.main_d_uvre_prevue") },
           { key: "pieces_prevues", header: tr("maintenance:messages.pieces_prevues") }, { key: "services_prevus", header: tr("maintenance:messages.services_prevus") },
           { key: "total_prevu", header: tr("maintenance:messages.total_prevu") }, { key: "main_oeuvre_reelle", header: tr("maintenance:messages.main_d_uvre_reelle") },

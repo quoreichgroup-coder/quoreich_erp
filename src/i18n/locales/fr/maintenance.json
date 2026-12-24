@@ -799,7 +799,8 @@
       "outside_window": "Opération hors des dates de l'ordre",
       "equipment_overlap": "Ordres simultanés sur un équipement",
       "shutdown_missing": "Arrêt requis non rattaché",
-      "material_shortage": "Pièces manquantes"
+      "material_shortage": "Pièces manquantes",
+      "outside_parent": "Sous-ordre hors des dates de l'ordre supérieur"
     },
     "technical_status": {
       "planned": "Prévu",
@@ -860,7 +861,9 @@
       "save_bom": "Nomenclature modifiée",
       "time_model": "Temps d'ouverture modifié",
       "import": "Importation",
-      "assign_operation": "Opération affectée"
+      "assign_operation": "Opération affectée",
+      "sub_order": "Sous-ordre ajouté",
+      "set_parent": "Rattachement modifié"
     }
   },
   "lib": {
@@ -880,7 +883,8 @@
     "conflict_material_shortage": "Ordre {{order}} : il manque {{shortage}} {{item}}",
     "not_available": "Non disponible",
     "yes": "oui",
-    "no": "non"
+    "no": "non",
+    "conflict_outside_parent": "Ordre {{order}} : ses dates sortent de celles de l'ordre supérieur {{other}}"
   },
   "messages": {
     "parametres_enregistres": "Paramètres enregistrés",
@@ -1733,5 +1737,56 @@
     "settings_days_invalid": "Entre 1 et 3650 jours entiers, ou vide.",
     "settings_second": "La décision du fournisseur est enregistrée par une autre personne que l'auteur de la réclamation",
     "settings_save": "Enregistrer le délai de réclamation"
+  },
+  "tree": {
+    "title": "Sous-ordres",
+    "parent": "Ordre supérieur",
+    "parent_none": "Aucun",
+    "open_parent": "Ouvrir l'ordre supérieur {{number}}",
+    "sub_orders": "Sous-ordres",
+    "none": "Aucun sous-ordre.",
+    "col_order": "Ordre",
+    "col_status": "Statut",
+    "col_dates": "Dates prévues",
+    "col_cost": "Coût réel",
+    "open_child": "Ouvrir le sous-ordre {{number}}",
+    "more_levels": "{{n}} sous-ordre(s) en dessous",
+    "tree_cost": "Coût de l'intervention complète",
+    "tree_cost_detail": "{{n}} ordres, chacun compté une fois : prévu {{planned}}, réel {{actual}}",
+    "open_left": "{{n}} sous-ordre(s) encore ouvert(s) : la clôture technique de cet ordre attend leur clôture.",
+    "create": "Créer un sous-ordre",
+    "create_title": "Sous-ordre de {{number}}",
+    "create_done": "Sous-ordre créé",
+    "create_help": "L'équipement et les dates de l'ordre supérieur sont repris. Modifiez-les si le travail diffère.",
+    "field_title": "Objet du sous-ordre",
+    "field_equipment": "Équipement",
+    "field_start": "Début prévu",
+    "field_end": "Fin prévue",
+    "field_description": "Description",
+    "dates_invalid": "La fin prévue précède le début prévu.",
+    "attach": "Rattacher à un ordre supérieur",
+    "attach_title": "Rattacher {{number}} à un ordre supérieur",
+    "attach_parent": "Ordre supérieur",
+    "attach_done": "Ordre rattaché",
+    "attach_none": "Aucun ordre ouvert ne peut recevoir cet ordre.",
+    "detach": "Détacher",
+    "detach_title": "Détacher {{number}} de {{parent}}",
+    "detach_done": "Ordre détaché",
+    "reason": "Motif",
+    "reason_help": "Le motif est gardé dans l'historique de l'ordre.",
+    "depth_reached": "Nombre de niveaux admis atteint ({{n}}).",
+    "disabled": "Les sous-ordres sont désactivés dans les paramètres.",
+    "preventive": "Un ordre préventif ne peut pas être un sous-ordre.",
+    "list_parent": "Ordre supérieur",
+    "list_children": "{{n}} sous-ordre(s)",
+    "tree_view": "Vue arborescente",
+    "tree_view_help": "Les sous-ordres sont rangés sous leur ordre supérieur.",
+    "gantt_child": "Sous-ordre de {{number}}",
+    "settings_title": "Ordres multiniveaux",
+    "settings_depth": "Niveaux d'ordres admis",
+    "settings_help": "De 1 à 5. Avec 1, les sous-ordres sont désactivés. Avec 3, un sous-ordre peut porter ses propres sous-ordres.",
+    "settings_invalid": "Un nombre entier de 1 à 5.",
+    "settings_save": "Enregistrer les niveaux",
+    "export_parent": "Ordre supérieur"
   }
 }

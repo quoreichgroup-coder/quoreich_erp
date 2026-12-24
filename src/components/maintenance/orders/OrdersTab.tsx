@@ -1,5 +1,5 @@
 import { MaintenanceStatus } from "@/components/maintenance/common/status";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -22,6 +22,9 @@ import { tr } from "@/i18n";
 import { PAGE_SIZE, ListToolbar, useListFilter } from "@/components/maintenance/common/lists";
 import { ReasonDialog, DirectOrderDialog } from "@/components/maintenance/orders/OrderDialogs";
 import { OrderPanel } from "@/components/maintenance/orders/OrderPanel";
+import { treeOrder } from "@/lib/maintenance-order-tree";
+import { Switch } from "@/components/ui/switch";
+import { Label } from "@/components/ui/label";
 
 // ─── Ordres de travail ───
 
@@ -29,6 +32,7 @@ const linkId = (id: string) => `eam-order-link-${id}`;
 const orderId = (o: MaintenanceOrderSummary) => o.id;
 const ORDER_EXPORT_COLUMNS: { key: keyof MaintenanceOrderSummary; header: string }[] = [
   { key: "number", header: "N°" }, { key: "title", header: tr("maintenance:messages.objet") }, { key: "equipment_code", header: tr("maintenance:messages.equipement") },
+  { key: "parent_number", header: tr("maintenance:tree.export_parent") },
   { key: "status", header: tr("maintenance:messages.statut") }, { key: "priority", header: tr("maintenance:messages.priorite") }, { key: "planned_start", header: tr("maintenance:messages.debut_prevu") },
   { key: "planned_hours", header: tr("maintenance:messages.heures_prevues") }, { key: "actual_hours", header: tr("maintenance:messages.heures_reelles") }, { key: "parts_value", header: tr("maintenance:messages.pieces_xof") },
 ];
@@ -39,7 +43,16 @@ export function OrdersTab({ tenantId, setup, selected, onSelect }: {
   const { user } = useAuth();
   const [filter, filterState] = useListFilter();
   const list = useMaintenanceOrderList(tenantId, filter);
-  const rows = list.data?.rows ?? [];
+  // Vue arborescente : les sous-ordres suivent leur ordre supérieur quand il est dans la liste, avec un retrait.
+  const [asTree, setAsTree] = useState(false);
+  const received = list.data?.rows;
+  const { rows, depth } = useMemo(() => {
+    const flat = received ?? [];
+    if (!asTree) return { rows: flat, depth: new Map<string, number>() };
+    const ordered = treeOrder(flat);
+    return { rows: ordered.map((x) => x.row), depth: new Map(ordered.map((x) => [x.row.id, x.depth])) };
+  }, [received, asTree]);
+  const hasTree = (received ?? []).some((o) => o.parent_id || (o.children ?? 0) > 0);
   const sel = useSelection(rows, orderId);
   const { run: runWithReply, busy: creating } = useMaintenanceRun(tenantId);
   const [direct, setDirect] = useState(false);
@@ -71,8 +84,13 @@ export function OrdersTab({ tenantId, setup, selected, onSelect }: {
       cellClassName: "font-mono text-xs",
       cell: (o) => <Link id={linkId(o.id)} to={{ search: `?tab=orders&order=${o.id}` }} onClick={(e) => e.stopPropagation()}
         aria-current={o.id === selected ? "true" : undefined}
+        style={depth.get(o.id) ? { paddingInlineStart: `${depth.get(o.id)! * 1.25}rem` } : undefined}
         className="block rounded-sm underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-md:min-h-11">
-        {o.number}{" "}<span className="block font-sans text-muted-foreground">{o.title}</span></Link> },
+        {o.number}{" "}<span className="block font-sans text-muted-foreground">{o.title}</span>
+        {(o.children ?? 0) > 0 && <span className="block font-sans text-muted-foreground" data-testid="eam-order-children-count">{tr("maintenance:tree.list_children", { n: o.children })}</span>}</Link> },
+    ...(hasTree ? [{ key: "parent", label: tr("maintenance:tree.list_parent"), text: (o: MaintenanceOrderSummary) => o.parent_number ?? "",
+      headClassName: selected ? "md:hidden" : "md:max-lg:hidden", cellClassName: `font-mono text-xs ${selected ? "md:hidden" : "md:max-lg:hidden"}`,
+      cell: (o: MaintenanceOrderSummary) => o.parent_number ?? "—" }] : []),
     { key: "equipment", label: tr("maintenance:transactions.equipement"), text: (o) => o.equipment_code, cell: (o) => o.equipment_code },
     { key: "status", label: tr("maintenance:transactions.statut"), text: (o) => ORDER_STATUS_LABEL[o.status],
       external: { value: filterState.status, set: filterState.setStatus, options: statuses },
@@ -110,6 +128,10 @@ export function OrdersTab({ tenantId, setup, selected, onSelect }: {
           <BulkButton count={targets.cancel.length} label={tr("maintenance:transactions.annuler")} danger disabled={bulk.isPending} onClick={() => setCancelling(true)} />
           <ExportMenu size="sm" variant="outline" className="h-7 text-xs" onPick={exportRows}>{tr("maintenance:transactions.exporter")}</ExportMenu>
         </BulkBar>
+        {hasTree && <div className="flex min-h-11 items-center gap-2 px-6" data-testid="eam-orders-tree-toggle">
+          <Switch id="eam-orders-tree" checked={asTree} onCheckedChange={setAsTree} aria-describedby="eam-orders-tree-help" />
+          <Label htmlFor="eam-orders-tree">{tr("maintenance:tree.tree_view")}</Label>
+          <span id="eam-orders-tree-help" className="text-xs text-muted-foreground max-md:hidden">{tr("maintenance:tree.tree_view_help")}</span></div>}
         <GridStatus grid={grid} total={list.data?.total} className="px-6" />
         <Table aria-label={tr("maintenance:transactions.ordres_de_travail")} mobileColumns={grid.mobileColumns}>
           <TableHeader><TableRow>

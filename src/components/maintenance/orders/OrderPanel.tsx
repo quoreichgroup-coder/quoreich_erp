@@ -31,6 +31,7 @@ import { useRun } from "@/components/maintenance/common/lists";
 import { AssignDialog, useTechnicians } from "@/components/maintenance/MaintenanceTechnicians";
 import { technicianName, type MaintenanceTechnician } from "@/lib/maintenance-technicians";
 import { JobCardButtons } from "@/components/maintenance/JobCard";
+import { OrderTree } from "@/components/maintenance/orders/OrderTree";
 import {
   PrepareDialog, PartsDialog, ConfirmDialog, ReverseDialog, CloseDialog, ReasonDialog, AddLinesDialog,
 } from "@/components/maintenance/orders/OrderDialogs";
@@ -141,6 +142,7 @@ export function OrderPanel({ tenantId, setup, id, onClose }: { tenantId: string;
         onAssign={perms["maintenance.plan"] === true && ["draft", "released", "in_progress"].includes(o.status)
           ? (op) => setAssigning({ id: op.id, seq: op.seq, current: op.assigned_to ?? null,
             day: op.scheduled_on ?? o.planned_start?.slice(0, 10) ?? null }) : undefined} />
+      <OrderTree tenantId={tenantId} setup={setup} order={o} />
       <MaintenanceClaims tenantId={tenantId} setup={setup} orderId={o.id}
         orderClaimable={["released", "in_progress", "technically_closed"].includes(o.status)} />
       <Attachments docType="eam_work_order" docId={o.id} />

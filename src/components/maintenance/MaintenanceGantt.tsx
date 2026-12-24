@@ -9,6 +9,7 @@ import {
 } from "@/lib/maintenance";
 
 import { tr } from "@/i18n";
+import { treeOrder } from "@/lib/maintenance-order-tree";
 const BAR_CLASS: Record<MaintenancePriority, string> = {
   urgent: "bg-destructive text-destructive-foreground",
   high: "bg-warning text-warning-foreground",
@@ -34,10 +35,12 @@ export function GanttCard({ from, to, orders, shutdowns, onOpenOrder, onMove }: 
 }) {
   const canMove = Boolean(onMove);
   const total = windowDays(from, to);
-  const rows = orders
-    .map((o) => ({ o, bar: ganttBar(o.planned_start, o.planned_end, from, to) }))
-    .filter((r): r is { o: MaintenancePlanningOrder; bar: NonNullable<typeof r.bar> } => r.bar !== null)
+  const dated = orders
+    .map((o) => ({ id: o.id, parent_id: o.parent_id, o, bar: ganttBar(o.planned_start, o.planned_end, from, to) }))
+    .filter((r): r is typeof r & { bar: NonNullable<typeof r.bar> } => r.bar !== null)
     .sort((a, b) => a.bar.offset - b.bar.offset || a.o.number.localeCompare(b.o.number));
+  // V462 : un sous-ordre daté suit son ordre supérieur quand celui-ci est aussi dans la fenêtre.
+  const rows = treeOrder(dated).map(({ row, depth }) => ({ o: row.o, bar: row.bar, depth }));
   const undated = orders.filter((o) => !o.planned_start).length;
   const bands = shutdowns.filter((s) => s.status !== "cancelled")
     .map((s) => ({ s, bar: ganttBar(s.start_date, s.end_date, from, to) }))
@@ -64,8 +67,10 @@ export function GanttCard({ from, to, orders, shutdowns, onOpenOrder, onMove }: 
                   style={{ left: pct(d, total) }}>{formatDate(addDays(from, d))}</span>)}
               </div>
             </div>
-            {rows.map(({ o, bar }) => <div key={o.id} className="flex items-center border-b border-border/50" data-testid="eam-gantt-row">
-              <div className="w-40 shrink-0 truncate py-1 pr-2 text-xs" title={`${o.number} ${o.title}`}>
+            {rows.map(({ o, bar, depth }) => <div key={o.id} className="flex items-center border-b border-border/50" data-testid="eam-gantt-row"
+              data-depth={depth}>
+              <div className="w-40 shrink-0 truncate py-1 pr-2 text-xs" style={depth ? { paddingInlineStart: `${depth * 0.75}rem` } : undefined}
+                title={`${o.number} ${o.title}${o.parent_number ? ` — ${tr("maintenance:tree.gantt_child", { number: o.parent_number })}` : ""}`}>
                 <span className="font-mono">{o.number}</span> <span className="text-muted-foreground">{o.equipment_code}</span>
               </div>
               <div className="relative h-7 flex-1">
