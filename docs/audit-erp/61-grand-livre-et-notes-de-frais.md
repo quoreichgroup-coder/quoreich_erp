@@ -43,16 +43,16 @@ avaient créé deux notes payées (NDF-2026-0001, NDF-2026-0002) et une avance i
 
 | N° | Sujet | Constat | Preuve | Poids |
 |---|---|---|---|---|
-| 1 | Aucune annulation | Une note comptabilisée, un remboursement, une avance versée ou une imputation d'avance ne peuvent être annulés par aucun chemin. Le grand livre répond « Annulez la pièce dans son module », la Trésorerie aussi, et le module répond « contre-passer l'écriture ». L'utilisateur tourne en rond ; une erreur de montant, de salarié ou de banque reste dans les comptes | Vérifié (QG040, QG023, QG027) | Important |
+| 1 | Aucune annulation | Une note comptabilisée, un remboursement, une avance versée ou une imputation d'avance ne peuvent être annulés par aucun chemin. Le grand livre répond « Annulez la pièce dans son module », la Trésorerie aussi, et le module répond « contre-passer l'écriture ». L'utilisateur tourne en rond ; une erreur de montant, de salarié ou de banque reste dans les comptes. Une note approuvée mais pas encore comptabilisée n'a pas non plus de retour : l'approbation ne se décide que sur une note soumise, l'annulation refuse une note approuvée, la modification n'est ouverte qu'au brouillon et au rejet | Vérifié (QG040, QG023, QG027) ; lu pour la note approuvée | Important |
 | 2 | Aucune concordance | `gl_subledger_reconciliation` n'a aucune ligne pour les notes de frais. La dette envers les salariés (notes comptabilisées non remboursées) et les avances de frais ouvertes ne sont comparées à aucun compte. La ligne « Paie : net à payer » signale seulement « 5 ligne(s) hors paie » sur 422 | Vérifié | Important |
 | 3 | Dates non contrôlées | Une note dont la dépense est du 20/12 se comptabilise au 15/11, et se rembourse au 01/11, avant sa propre comptabilisation. Seule la période fiscale est vérifiée. La charge et la TVA peuvent tomber dans le mauvais mois | Vérifié | Important |
-| 4 | Date par défaut | La comptabilisation prend la date du jour, pas la date de la note ni celle des dépenses. Une note de décembre comptabilisée en janvier charge janvier, sauf saisie manuelle de la date | Lu | Moyen |
+| 4 | Date par défaut | La fonction et l'écran proposent la date du jour (champ modifiable), pas la date des dépenses. Une note de décembre comptabilisée en janvier charge janvier si personne ne change la date | Lu (fonction et écran) | Moyen |
 | 5 | Pas de lettrage | Les rôles `EXPENSE_PAYABLE` et `EXPENSE_ADVANCE` sont à postes ouverts, mais aucune ligne n'est lettrée : note et remboursement, avance et imputation restent non rapprochés sur le compte | Vérifié (codes vides) | Moyen |
-| 6 | Clôture | Aucun contrôle ne signale, à la clôture d'une période, les notes approuvées non comptabilisées dont les dépenses sont dans la période, ni les avances anciennes non apurées. La paie a ce contrôle depuis V456 | Vérifié (aucune fonction) | Moyen |
-| 7 | Comptes non protégés | 422 et 4211 acceptent la saisie manuelle. Le compte du rôle `EXPENSE_PAYABLE` ou `EXPENSE_ADVANCE` peut être remplacé alors que des notes ou des avances sont ouvertes : les deux rôles sont absents de `posting_role_set_kinds`, donc du verrou QG026 | Vérifié pour le mode de saisie et l'absence des rôles ; lu pour le verrou | Moyen |
+| 6 | Clôture | Aucun contrôle ne signale, à la clôture d'une période, les notes approuvées non comptabilisées dont les dépenses sont dans la période, ni les avances anciennes non apurées. La paie a ce contrôle depuis V456 ; la clôture du grand livre appelle le contrôle de la paie par son nom, sans point d'accroche commun aux autres modules | Lu | Moyen |
+| 7 | Comptes non protégés | Le verrou QG026 (V105) compte les postes ouverts des clients, fournisseurs et articles : il ne connaît pas les notes ni les avances de frais, donc le compte du rôle `EXPENSE_PAYABLE` ou `EXPENSE_ADVANCE` peut être remplacé alors que des pièces sont ouvertes. Côté saisie manuelle, 422 n'est protégé que parce qu'il est aussi le compte de la paie et seulement si le réglage de la paie est actif (V457) ; 4211, compte du seul rôle des avances de frais, ne l'est jamais | Lu ; vérifié pour le mode de saisie « manuel » des deux comptes | Moyen |
 | 8 | Numéro d'écriture | L'écriture de la note porte `JE-NDF-<horodatage>-<8 caractères>` : un numéro technique, sans le numéro de la note. Le numéro de pièce `OD-…` reste correct | Lu | Mineur |
 | 9 | Remboursement partiel | Une note se rembourse en une fois. Pas de paiement partiel, pas de lot de remboursement de plusieurs notes | Lu | Mineur, à décider |
-| 10 | Passage différé | Avec le passage au grand livre « à la demande » (V162), la note affiche « comptabilisée » alors que son écriture est en attente, et le remboursement sort quand même de la trésorerie. C'est le comportement commun à tous les modules | Vérifié | À confirmer |
+| 10 | Passage différé | Avec le passage au grand livre « à la demande » (V162), la note affiche « comptabilisée » alors que son écriture est en attente, et le remboursement est accepté | Vérifié pour les statuts ; effet sur le solde de trésorerie non vérifié | À confirmer |
 
 ### Écrans
 
@@ -60,16 +60,16 @@ avaient créé deux notes payées (NDF-2026-0001, NDF-2026-0002) et une avance i
 |---|---|---|
 | 11 | Les six pages des notes de frais n'utilisent pas les catalogues de traduction : tout le texte est en dur, en français, avec le format `fr-FR` | Moyen |
 | 12 | Aucun bouton d'annulation après la comptabilisation (conséquence du constat 1) | Important |
-| 13 | Contrôle des notes de frais : journal des décisions seulement. Ni concordance avec le grand livre, ni contrôle avant clôture | Moyen |
+| 13 | Contrôle des notes de frais : retards d'approbation, notes en attente de comptabilisation ou de remboursement, journal des décisions. Il manque la concordance avec le grand livre et le contrôle avant clôture | Moyen |
 | 14 | La fiche de la note montre le numéro de pièce de l'écriture et du remboursement. Les pièces d'imputation d'avance n'y figurent pas | Mineur |
 
 ## 2. Décisions demandées au propriétaire
 
 | N° | Décision | Proposition |
 |---|---|---|
-| D1 | Annulation | Trois fonctions, chacune avec motif, droit propre et période ouverte : annuler le remboursement (contre-passe l'écriture et le mouvement de trésorerie, rend les avances imputées, la note revient à « comptabilisée ») ; annuler la comptabilisation (contre-passe l'écriture, la note revient à « approuvée », modifiable après rejet) ; annuler une avance non imputée. Refus si le mouvement de trésorerie est rapproché d'un relevé. Par une autre personne que celle qui a payé, réglage par société |
-| D2 | Concordance | Deux lignes dans la concordance du grand livre : notes comptabilisées non remboursées face au compte de dette ; avances de frais ouvertes face au compte d'avances. Quand le compte est partagé avec la paie, la ligne isole les lignes d'origine « notes de frais » |
-| D3 | Dates | Date de comptabilisation par défaut = date de la dernière dépense de la note. Refus d'une date antérieure à la dernière dépense, et d'un remboursement antérieur à la comptabilisation. Tolérance paramétrable par société, comme pour la paie (V457) |
+| D1 | Annulation | Trois fonctions, chacune avec motif, droit propre et période ouverte : annuler le remboursement (contre-passe l'écriture et le mouvement de trésorerie, rend les avances imputées, la note revient à « comptabilisée ») ; annuler la comptabilisation (contre-passe l'écriture, la note revient à « rejetée » avec le motif : elle est alors modifiable et se soumet de nouveau à l'approbation) ; renvoyer de la même façon une note approuvée non comptabilisée ; annuler une avance non imputée. Refus si le mouvement de trésorerie est rapproché d'un relevé. Par une autre personne que celle qui a payé, réglage par société |
+| D2 | Concordance | Deux lignes dans la concordance du grand livre : notes comptabilisées non remboursées face au compte de dette ; avances de frais ouvertes face au compte d'avances. Quand le compte est partagé avec la paie, la ligne isole les lignes d'origine « notes de frais » (cas à tester : l'essai n'a porté que sur des notes soldées) |
+| D3 | Dates | Date de comptabilisation par défaut = date de la dernière dépense de la note. Refus d'une date antérieure à la dernière dépense, et d'un remboursement antérieur à la comptabilisation. Si la date des dépenses tombe dans une période fermée : premier jour de la première période ouverte, comme pour la paie (V457). Tolérance paramétrable par société |
 | D4 | Lettrage | Lettrer la dette de la note avec son remboursement et ses imputations d'avance quand elles se soldent ; délettrer à l'annulation |
 | D5 | Clôture | Contrôle à la clôture, niveau paramétrable (aucun, avertissement, blocage) : notes approuvées non comptabilisées de la période, avances non apurées depuis N jours |
 | D6 | Comptes | Ajouter les deux rôles au verrou des comptes à postes ouverts. Réserver les comptes à la saisie automatique seulement s'ils ne sont pas partagés avec la paie ; sinon suivre le réglage de la paie |
@@ -78,7 +78,8 @@ avaient créé deux notes payées (NDF-2026-0001, NDF-2026-0002) et une avance i
 
 ## 3. Plan proposé (aucun code avant accord)
 
-1. Migration 1 : D1 (annulations), D4 (lettrage et délettrage), D6 (verrou). Tests d'intégration sur les trois
+1. Migration 1 : D1 (annulations), D4 (lettrage et délettrage), D6 (verrou). Chaque nouvelle colonne d'écriture
+   d'annulation entre au registre des pièces protégées (QG040). Tests d'intégration sur les trois
    annulations, le rapprochement bancaire bloquant, la seconde personne, le retour des avances.
 2. Migration 2 : D2 (concordance), D3 (dates et tolérance), D5 (clôture). Tests sur un compte partagé avec la paie
    et sur un compte séparé.
@@ -87,7 +88,8 @@ avaient créé deux notes payées (NDF-2026-0001, NDF-2026-0002) et une avance i
 5. Tutoriel du propriétaire dans ce document.
 
 Numéros de migration : la plage GL V450 à V459 est épuisée et V460 à V469 appartient à la Maintenance. Une
-nouvelle plage doit être attribuée dans `COORDINATION-MIGRATIONS.md` avant d'écrire la première migration.
+nouvelle plage doit être attribuée dans `COORDINATION-MIGRATIONS.md` avant d'écrire la première migration
+(proposition : V470 à V479, première plage libre au-dessus de celle de la Maintenance).
 
 ## 4. Garde-fous
 
