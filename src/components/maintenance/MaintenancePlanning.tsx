@@ -24,6 +24,7 @@ import {
 } from "@/lib/maintenance";
 
 import { tr } from "@/i18n";
+import { isOverloaded, loadBars } from "@/lib/maintenance-charts";
 import { usePaged } from "@/components/maintenance/common/lists";
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 const addDays = (s: string, n: number) => { const d = new Date(`${s}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return iso(d); };
@@ -210,7 +211,8 @@ function LoadCard({ centers, partial, missing, onOpenOrder }: {
       </div>}
       {centers.length === 0 ? <p className="text-sm text-muted-foreground">
         {tr("maintenance:planning.aucun_poste_de_travail_actif_creez_les_dans")}</p>
-        : <><div className="md:hidden"><LoadChart centers={centers} /></div><Table aria-label={tr("maintenance:planning.charge_des_postes_de_travail")} mobileColumns={[{ label: tr("maintenance:planning.poste"), kind: "primary" }, { label: tr("maintenance:planning.capacite") }, { label: tr("maintenance:planning.charge") }, { label: tr("maintenance:planning.jours_surcharges") }]}>
+        : <><div className="md:hidden"><LoadChart centers={centers} /></div>{loadBars(centers).filter(isOverloaded).length > 0 && <ul className="hidden text-xs font-medium text-destructive md:block" data-testid="eam-load-over">
+          {loadBars(centers).filter(isOverloaded).map((b) => <li key={b.id}>{tr("maintenance:charts.overload", { code: b.code, load: formatHours(b.load), capacity: formatHours(b.capacity), days: b.overDays })}</li>)}</ul>}<Table aria-label={tr("maintenance:planning.charge_des_postes_de_travail")} mobileColumns={[{ label: tr("maintenance:planning.poste"), kind: "primary" }, { label: tr("maintenance:planning.capacite") }, { label: tr("maintenance:planning.charge") }, { label: tr("maintenance:planning.jours_surcharges") }]}>
           <TableHeader><TableRow><TableHead>{tr("maintenance:planning.poste")}</TableHead><TableHead className="md:text-right">{tr("maintenance:planning.capacite")}</TableHead>
             <TableHead className="md:text-right">{tr("maintenance:planning.charge")}</TableHead><TableHead className="md:text-right">{tr("maintenance:planning.jours_surcharges")}</TableHead></TableRow></TableHeader>
           <TableBody>

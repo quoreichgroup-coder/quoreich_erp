@@ -47,6 +47,8 @@ for (const largeur of [390, 1440]) {
       await expect(ressources.getByTestId("eam-gantt-load-row").first()).toContainText("MEC");
       await expect(ressources.getByTestId("eam-gantt-load-cell").first()).toHaveText(/^(—|\d+(,\d+)?)\/\d+/);
       await expect(page.getByTestId("eam-chart-load")).toBeHidden();
+      // La surcharge reste écrite en clair, pas seulement colorée.
+      await expect(page.getByTestId("eam-load-over")).toContainText(/MEC : charge .* jour\(s\) en surcharge/);
     } else {
       // Trois postes, capacité et charge pour chacun.
       await expect(barres(page, "load")).toHaveCount(6, { timeout: 30_000 });
