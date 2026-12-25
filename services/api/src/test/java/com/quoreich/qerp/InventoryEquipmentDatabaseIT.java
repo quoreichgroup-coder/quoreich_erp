@@ -27,7 +27,7 @@ class InventoryEquipmentDatabaseIT {
 
   @BeforeAll
   static void migrate() {
-    PostgresFixture.configureContext(DB, (key, value) -> {});
+    PostgresFixture.configureEmptyContext(DB, (key, value) -> {});
     Flyway.configure().dataSource(PostgresFixture.urlOf(DB), PostgresFixture.ADMIN_USER, PostgresFixture.ADMIN_PASSWORD)
         .target(System.getProperty("qerp.equipment.target", "171")).load().migrate();
     PostgresFixture.loadReferenceDatasetOnce(DB);
