@@ -560,7 +560,8 @@
     "motif_du_delettrage": "Reason for unmatching",
     "proposition_de_meme_montant": "Same-amount proposal",
     "done_lettrage_s_passe_s_sur_length": "{{done}} matching(s) done out of {{length}} proposal(s)",
-    "selectionner_v0": "Select {{v0}}"
+    "selectionner_v0": "Select {{v0}}",
+    "propositions_liste": "Matching proposals"
   },
   "opening_import": {
     "reprise_des_soldes_d_ouverture": "Opening balances takeover",
@@ -1465,7 +1466,9 @@
       "Payroll": "Payroll",
       "GL": "Miscellaneous",
       "total": "Total"
-    }
+    },
+    "select": "Select batch {{batch}}",
+    "select_all": "Select pending batches"
   },
   "posting_panel": {
     "not_used": "— Not used —",
@@ -1803,5 +1806,39 @@
     "total": "Total",
     "manual_share": "Manual share",
     "not_available": "not calculated"
+  },
+  "entries": {
+    "accounts": "Accounts",
+    "show_accounts": "Show accounts",
+    "hide_accounts": "Hide accounts",
+    "accounts_of": "{{action}} of {{number}}",
+    "view": "Batch view",
+    "view_entries": "Entries",
+    "view_lines": "Debits and credits",
+    "total_one": "Total, {{count}} entry ({{currency}})",
+    "total_other": "Total, {{count}} entries ({{currency}})",
+    "lines_of": "Lines of batch {{lot}}",
+    "lines_total_one": "Total, {{count}} line ({{currency}})",
+    "lines_total_other": "Total, {{count}} lines ({{currency}})",
+    "transfer_selection": "Transfer to general ledger ({{count}})",
+    "transfer_lot": "Transfer batch ({{count}})",
+    "transfer_batches": "Transfer batches ({{count}})",
+    "transfer_description_one": "{{count}} entry selected. Check the debited and credited accounts, then confirm.",
+    "transfer_description_other": "{{count}} entries selected. Check the debited and credited accounts, then confirm.",
+    "all_or_nothing": "The transfer goes through entirely or not at all. Each entry then gets its final document number.",
+    "older_pending_one": "{{count}} older entry of the same journal stays pending (since {{date}}). It will get a higher document number, without gaps.",
+    "older_pending_other": "{{count}} older entries of the same journal stay pending (since {{date}}). They will get higher document numbers, without gaps.",
+    "transferred_one": "{{count}} entry transferred to the general ledger: {{batches}}",
+    "transferred_other": "{{count}} entries transferred to the general ledger: {{batches}}",
+    "post_drafts": "Post drafts",
+    "post_draft": "Post",
+    "confirm_post_one": "Post {{count}} manual entry, {{total}} {{currency}}? A posted entry can no longer be edited, only reversed.",
+    "confirm_post_other": "Post {{count}} manual entries, {{total}} {{currency}}? A posted entry can no longer be edited, only reversed.",
+    "posted_one": "{{count}} entry posted",
+    "posted_other": "{{count}} entries posted",
+    "submitted_one": "{{count}} entry submitted for approval",
+    "submitted_other": "{{count}} entries submitted for approval",
+    "refused_one": "{{count}} entry refused, it stays a draft",
+    "refused_other": "{{count}} entries refused, they stay drafts"
   }
 }

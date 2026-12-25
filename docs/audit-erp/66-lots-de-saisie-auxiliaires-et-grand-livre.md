@@ -231,6 +231,35 @@ le détail ou un total par compte. Le statut du lot, « Ready to Post » et « P
   « Comptabiliser le lot » porte toujours sur tout le lot, quels que soient les filtres. Les colonnes masquées, les largeurs et les
   dispositions enregistrées sont encore dans les lots locaux de la Maintenance : elles suivront sa fusion.
 
+### 6.4 L2 réalisé le 25/12/2026 : principes de lots dans le grand livre et au transfert (V494)
+
+Demande du propriétaire : « le GL, tu n'as pas appliqué les principes de [lots]. Même quand on transfère dans le GL ».
+
+**Transfert**
+- On transfère un lot ouvert, plusieurs lots cochés, ou des écritures choisies. Le transfert d'un module entier à une date reste en place.
+- Parcours inchangé : simuler, lire les comptes débités et crédités, confirmer. Si les écritures ont changé entre-temps, la base refuse et redemande une simulation.
+- Le transfert passe en entier ou pas du tout. Le moteur V165 fait l'écriture : regroupements, périodes et numéros de pièce ne changent pas.
+- Le lot de saisie Clients a son bouton « Transférer au grand livre (n) » quand ses factures attendent.
+- D3, choix pris par défaut : une écriture peut passer avant une plus ancienne du même journal. L'écran donne le nombre et la date des écritures
+  laissées en attente. Les numéros restent sans trou mais suivent l'ordre du transfert. **À confirmer par l'expert-comptable.**
+- Une sélection qui mêle plusieurs modules est numérotée module par module, puis par date.
+
+**Écritures manuelles**
+- Constat : sans circuit d'approbation, un brouillon enregistré ne pouvait plus être comptabilisé depuis aucun écran.
+- « Comptabiliser » existe maintenant sur une écriture et sur une sélection. Au-dessus du seuil d'approbation, l'écriture est soumise, jamais comptabilisée directement.
+- Une écriture passe entière ou pas du tout. Une écriture refusée reste en brouillon, cochée, avec son motif. Les autres passent.
+
+**Tableaux**
+- Au standard (tri, filtres, ordre des colonnes, 15 lignes par page, totaux sur toutes les lignes filtrées) : écritures, contenu d'un lot,
+  liste des lots (commune à tous les modules), journal, file d'approbation, lettrage, abonnements, import d'écritures.
+- Un lot se lit de deux façons : par écriture, ou par débits et crédits avec un total par compte.
+- Pas encore repris : plan comptable, contrôles, rapports, livres, paramètres.
+
+**Suite proposée, non construite : lots de saisie pour les écritures manuelles**
+- Aujourd'hui, les écritures manuelles vont dans le lot automatique du journal et du mois.
+- Sage 300 (guide du grand livre, chapitre « Entering and Posting General Ledger Transactions ») groupe les écritures dans un lot nommé avant de les comptabiliser.
+- Proposition : reprendre le modèle des factures clients (V492) pour ces écritures, sans statut imposé. Décision du propriétaire attendue.
+
 ## 7. Décisions du propriétaire
 
 | N° | Question | Recommandation |

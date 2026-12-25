@@ -1,0 +1,29 @@
+import type { EntryLine } from "@/lib/entry-lines";
+
+/** Écriture du grand livre telle que les listes l'affichent. Logique pure. */
+export interface GlEntry {
+  id: string;
+  entry_number: string;
+  piece_number?: string | null;
+  journal_code?: string | null;
+  entry_date: string;
+  description: string | null;
+  source: string;
+  status: string;
+  approval_status?: string | null;
+  batch?: { batch_number: string } | null;
+  lines: EntryLine[];
+  /** Lot de saisie de la facture client d'origine (V492). */
+  ar_invoices?: { entry_batch: { id: string; batch_number: string } | null }[] | null;
+}
+
+export const entryAmount = (e: Pick<GlEntry, "lines">, side: "debit" | "credit") => (e.lines ?? []).reduce((s, l) => s + Number(l[side]), 0);
+export const entryLabel = (e: Pick<GlEntry, "piece_number" | "entry_number">) => e.piece_number ?? e.entry_number;
+
+/** Annulée, ou regroupée et donc déjà présente par son regroupement : la compter fausserait le total du lot. */
+export const countedOnce = <T extends { status: string }>(entries: readonly T[]): T[] =>
+  entries.filter((e) => e.status !== "cancelled" && e.status !== "consolidated");
+
+/** Brouillon manuel que « Comptabiliser » accepte : ni soumis à approbation, ni issu d'un livre auxiliaire. */
+export const isPostableDraft = (e: Pick<GlEntry, "source" | "status" | "approval_status">) =>
+  e.source === "manual" && e.status === "draft" && e.approval_status !== "submitted";

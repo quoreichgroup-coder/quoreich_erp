@@ -7,7 +7,9 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
-import { GridNoMatch, useGrid, type Grid, type GridColumn } from "@/components/maintenance/common/grid";
+import { GridNoMatch, useGrid } from "@/components/maintenance/common/grid";
+import { GlTransferSelection } from "@/components/GlTransferSelection";
+import { AccountTotals, amount, ClearGrid, day, DENSE, RIGHT, TotalBar } from "@/components/ledger-grid";
 import { AccountingAccess } from "@/components/AccountingAccess";
 import { EntryLines, entryStateLabel, pieceLabel, type EntryView } from "@/components/EntryLines";
 import { StatusBadge } from "@/components/StatusBadge";
@@ -41,19 +43,6 @@ const stateLabel = (batch: ARInvoiceBatch) => ({ empty: tr("receivables:batches.
 function BatchState({ batch }: { batch: ARInvoiceBatch }) {
   return <StatusBadge status={stateType[batchState(batch)]} label={stateLabel(batch)} />;
 }
-
-/** Efface filtres, tri et ordre des colonnes ; absent tant que la liste est dans son état normal. */
-function ClearGrid<T>({ grid }: { grid: Grid<T> }) {
-  if (grid.activeFilters === 0 && grid.sorts.length === 0) return null;
-  return <Button type="button" size="sm" variant="ghost" className="text-xs" onClick={grid.resetAll}>{tr("receivables:batches.clear_filters")}</Button>;
-}
-/** Toutes les colonnes tiennent à l'écran d'un ordinateur, intitulés entiers. */
-const DENSE = "md:text-xs md:[&_td]:px-2 md:[&_td]:py-2 md:[&_th]:px-2 md:[&_th]:text-xs md:[&_th_button]:max-w-none md:[&_th_button]:text-xs md:[&_td_button]:text-xs";
-const RIGHT = { headClassName: "text-right", cellClassName: "text-right tabular-nums whitespace-nowrap" };
-const amount = <T,>(key: string, label: string, of: (row: T) => number): GridColumn<T> =>
-  ({ key, label, ...RIGHT, text: (row) => fmt(of(row)), sort: (row) => Number(of(row)), cell: (row) => fmt(of(row)) });
-const day = <T,>(key: string, label: string, of: (row: T) => string | null): GridColumn<T> =>
-  ({ key, label, cellClassName: "tabular-nums md:whitespace-nowrap", text: (row) => dateFr(of(row) ?? ""), sort: (row) => of(row), cell: (row) => (of(row) ? dateFr(of(row)!) : "—") });
 
 function GlBatches({ batch }: { batch: ARInvoiceBatch }) {
   if (!batch.gl_batches?.length) return <>—</>;
@@ -202,29 +191,9 @@ function BatchEntries({ batch, rows, currency }: { batch: ARInvoiceBatch; rows: 
         <p className="font-medium">{tr("receivables:batches.no_entry", { count: refused.length })}</p>
         <ul className="list-disc space-y-1 pl-5">{refused.map((e) => <li key={e.invoice_id}>{byId.get(e.invoice_id)!.invoice_number}, {byId.get(e.invoice_id)!.customer?.name} : {e.message}</li>)}</ul>
       </div>}
-      {accounts.length > 0 && <section aria-label={tr("receivables:batches.by_account")} className="card-elevated overflow-x-auto p-3">
-        <h3 className="mb-2 text-sm font-semibold">{tr("receivables:batches.by_account")}</h3>
-        <Table aria-label={tr("receivables:batches.by_account")} className="text-xs" data-testid="ar-batch-accounts">
-          <thead className="border-b border-border text-muted-foreground"><tr>
-            <th scope="col" className="p-2 text-left font-medium">{tr("documents:entry.account")}</th><th scope="col" className="p-2 text-right font-medium">{tr("receivables:batches.lines")}</th>
-            <th scope="col" className="p-2 text-right font-medium">{tr("documents:entry.debit")}</th><th scope="col" className="p-2 text-right font-medium">{tr("documents:entry.credit")}</th></tr></thead>
-          <tbody>{accounts.map((a) => <tr key={a.code} className="border-b border-border"><td className="p-2"><span className="font-mono font-medium">{a.code}</span> {a.name}</td>
-            <td className="p-2 text-right tabular-nums">{fmt(a.lines)}</td><td className="whitespace-nowrap p-2 text-right tabular-nums">{a.debit ? fmt(a.debit) : ""}</td><td className="whitespace-nowrap p-2 text-right tabular-nums">{a.credit ? fmt(a.credit) : ""}</td></tr>)}</tbody>
-          <tfoot className="font-semibold"><tr><td className="p-2">{tr("documents:entry.total")} ({nature(all)})</td><td className="p-2 text-right tabular-nums">{fmt(lines.length)}</td>
-            <td className="whitespace-nowrap p-2 text-right tabular-nums">{fmt(all.debit)}</td><td className="whitespace-nowrap p-2 text-right tabular-nums">{fmt(all.credit)}</td></tr></tfoot>
-        </Table>
-      </section>}
+      <AccountTotals accounts={accounts} total={all} note={nature(all)} testId="ar-batch-accounts" />
     </div>
   );
-}
-
-/** Pied de liste : hors du tableau, car les colonnes se déplacent. */
-function TotalBar({ testId, label, values, note }: { testId: string; label: string; values: [string, string][]; note?: string }) {
-  return <dl data-testid={testId} className="flex flex-wrap items-baseline justify-end gap-x-6 gap-y-1 border-t border-border bg-muted/30 px-4 py-3 text-sm">
-    <span className="mr-auto font-semibold">{label}</span>
-    {values.map(([k, v]) => <div key={k} className="flex items-baseline gap-2"><dt className="text-xs text-muted-foreground">{k}</dt><dd className="font-semibold tabular-nums">{v}</dd></div>)}
-    {note && <span className="text-xs text-muted-foreground">{note}</span>}
-  </dl>;
 }
 
 function NewBatchDialog({ open, onClose, onCreated, returnFocusRef }: { open: boolean; onClose: () => void; onCreated: (id: string) => void; returnFocusRef: React.RefObject<HTMLButtonElement | null> }) {
@@ -277,6 +246,10 @@ function BatchDetail({ batch, batches, invoices, canWrite, onOpenBatch, onNewInv
 
   const access = useMyAccess();
   const seesAccounts = access.isSuccess && canAccessPage("/journal", access.data);
+  const canTransfer = !!access.data?.permissions.includes("accounting.transfer");
+  // Écritures du lot qui attendent leur passage au grand livre : aucune tant que le module comptabilise directement.
+  const { data: booked = [] } = useARBatchEntries(batch.id, rows.filter((i) => i.status !== "draft").map((i) => i.id), seesAccounts && canTransfer);
+  const waiting = booked.filter((e) => e.status === "pending" && e.entry_id).map((e) => ({ id: e.entry_id!, entry_number: byId.get(e.invoice_id)?.invoice_number ?? "", description: byId.get(e.invoice_id)?.customer?.name ?? null }));
   const [view, setView] = useState<"invoices" | "entries">("invoices");
   const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(new Set());
   const unfold = (id: string) => setUnfolded((old) => { const next = new Set(old); if (!next.delete(id)) next.add(id); return next; });
@@ -322,6 +295,7 @@ function BatchDetail({ batch, batches, invoices, canWrite, onOpenBatch, onNewInv
             <Button size="sm" variant="outline" className="gap-1.5 text-xs" disabled={post.isPending} onClick={() => void run(drafts.map((i) => i.id), true)}><CheckCircle className="h-3.5 w-3.5" /> {tr("receivables:batches.check")}</Button>
             <Button size="sm" className="gap-1.5 text-xs" disabled={post.isPending} onClick={() => void run(drafts.map((i) => i.id), false)}><Send className="h-3.5 w-3.5" /> {tr("receivables:batches.post_all", { count: drafts.length })}</Button>
           </>}
+          {waiting.length > 0 && <GlTransferSelection entries={waiting} testId="ar-batch-transfer" label={tr("receivables:batches.transfer", { count: waiting.length })} />}
           {rows.length > 0 && <DocumentPrintButtons testId="ar-batch-print" build={() => ({
             title: tr("receivables:batches.print_title", { number: batch.batch_number }), fileName: batch.batch_number, currency, amountInWords: false, orientation: "landscape", draft: drafts.length > 0,
             header: [[tr("receivables:batches.col_description"), batchLabel(batch)], [tr("receivables:batches.col_invoices"), String(rows.length)],

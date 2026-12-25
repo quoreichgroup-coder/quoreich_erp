@@ -119,3 +119,115 @@ test("l'émission groupée suit la date des factures, pas l'ordre de la liste", 
   await page.getByRole("alertdialog").getByRole("button").last().click();
   await expect.poll(() => emis).toEqual(["a", "b", "c"]);
 });
+
+// Lot L2 (V494) : transférer un lot ou des écritures choisies, lire un lot par comptes, comptabiliser des brouillons.
+const drafts = [{ ...entry("000007", "manual", "draft", 300), approval_status: null }, { ...entry("000008", "manual", "draft", 450), approval_status: null }];
+
+async function seedTransfer(page: Page, older = 0) {
+  await seed(page);
+  await page.route("**/rest/v1/journal_entries?*", (r) => rows(r, [...entries, ...drafts]));
+  const calls: { name: string; body: any }[] = [];
+  await page.route("**/rest/v1/rpc/gl_transfer_selection_snapshot", (r) => {
+    calls.push({ name: "simuler", body: r.request().postDataJSON() });
+    const leg = (code: string, name: string, debit: number, credit: number) => ({ period: "2026-12", journal_code: "OD", group_key: "000005", grouped: false, entry_count: 1,
+      account_code: code, account_name: name, debit, credit, cost_center: null, department: null, project: null, analytics: [] });
+    return r.fulfill({ json: { to: "2026-12-31", entry_count: 1, modules: ["INVENTORY"], token: "jeton-1", older: { count: older, oldest: older ? "2026-12-02" : null },
+      rows: [leg("521000", "Banques locales", 0, 700), leg("601000", "Achats de marchandises", 700, 0)] } });
+  });
+  await page.route("**/rest/v1/rpc/transfer_gl_selection", (r) => {
+    calls.push({ name: "transférer", body: r.request().postDataJSON() });
+    return r.fulfill({ json: { posted: 1, grouped: 0, consolidated_entries: 0, batches: [{ batch: "LOT-OD-2026-12" }] } });
+  });
+  return calls;
+}
+const cut = (page: Page) => page.locator("[data-qerp-table]").evaluateAll((all) => all.map((t) => t.scrollWidth - t.parentElement!.clientWidth).filter((n) => n > 1));
+
+for (const width of [1440, 768, 390, 320]) {
+  test(`transférer un lot : comptes, écritures plus anciennes, confirmation à ${width}px`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: 900 });
+    const calls = await seedTransfer(page, 2);
+    await page.goto("/journal/transactions?lot=LOT-OD-2026-12");
+    if (width === 1440) expect(await cut(page)).toEqual([]);
+    await info.attach(`lot-ouvert-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
+    await page.getByTestId("gl-transfer-lot").click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByTestId("gl-transfer-older")).toContainText("2 écritures plus anciennes");
+    await expect(dialog).toContainText("en entier ou pas du tout");
+    // Le débit se lit avant le crédit, quel que soit l'ordre rendu par la base.
+    await expect(dialog.getByRole("row").nth(1)).toContainText("601000");
+    await expect(dialog.getByRole("row").nth(1)).toContainText("Écriture 000005");
+    await contained(page);
+    await info.attach(`transfert-lot-${width}`, { body: await page.screenshot(), contentType: "image/png" });
+    await dialog.getByRole("button", { name: /Confirmer/ }).click();
+    await expect(dialog).toHaveCount(0);
+    expect(calls).toEqual([{ name: "simuler", body: { _entries: ["000005"], _batches: null } }, { name: "transférer", body: { _token: "jeton-1", _entries: ["000005"], _batches: null } }]);
+  });
+
+  test(`lire un lot par comptes débités et crédités à ${width}px`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: 900 });
+    await seedTransfer(page);
+    await page.goto("/journal/transactions?lot=LOT-OD-2026-12");
+    await page.getByRole("button", { name: "Voir les comptes de ATT-OD-000005" }).click();
+    await expect(page.getByTestId("gl-entry-row-detail")).toContainText("601000");
+    // Regroupement 1 500, manuelles 40 + 300 + 450, en attente 700 ; les deux origines regroupées ne s'ajoutent pas.
+    await expect(page.getByTestId("gl-entries-total")).toContainText(/2.990/);
+    await page.getByRole("button", { name: "Débits et crédits" }).click();
+    await expect(page.getByTestId("gl-lot-line")).toHaveCount(10);
+    await expect(page.getByTestId("gl-lot-lines-total")).toContainText(/2.990/);
+    await expect(page.getByTestId("gl-lot-accounts").getByRole("row").filter({ hasText: "601000" })).toContainText(/2.990/);
+    if (width === 1440) expect(await cut(page)).toEqual([]);
+    await contained(page);
+    await info.attach(`lot-comptes-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
+  });
+}
+
+test("la sélection ne transfère que les écritures en attente, un filtre la vide", async ({ page }) => {
+  const calls = await seedTransfer(page);
+  await page.goto("/journal/transactions?lot=LOT-OD-2026-12");
+  await page.getByRole("checkbox", { name: "Sélectionner toutes les écritures" }).check();
+  const bar = page.getByTestId("bulk-bar-gl");
+  await bar.getByRole("button", { name: "Transférer au grand livre (1)" }).click();
+  await expect(page.getByRole("dialog").getByTestId("gl-transfer-older")).toHaveCount(0);
+  await page.getByRole("dialog").getByRole("button", { name: "Annuler" }).click();
+  expect(calls.map((c) => c.name)).toEqual(["simuler"]);
+  await page.getByLabel("Rechercher une écriture").fill("000005");
+  await expect(bar).toHaveCount(0);
+  await expect(page.getByTestId("gl-transfer-lot")).toContainText("(1)");
+});
+
+test("les lots cochés se transfèrent ensemble, sans le droit rien n'est proposé", async ({ page }) => {
+  const calls = await seedTransfer(page);
+  await page.goto("/journal/transactions?tab=lots");
+  await page.getByRole("checkbox", { name: "Sélectionner les lots en attente" }).check();
+  await page.getByTestId("bulk-bar-gl-batches").getByRole("button", { name: "Transférer les lots (2)" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: /Confirmer/ }).click();
+  await expect.poll(() => calls.at(-1)).toEqual({ name: "transférer", body: { _token: "jeton-1", _entries: null, _batches: ["OD", "VT"] } });
+  await page.route("**/rest/v1/rpc/my_access", (r) => r.fulfill({ json: { roles: ["viewer"], permissions: ["accounting.controls"] } }));
+  await page.goto("/journal/transactions?tab=lots");
+  await expect(page.getByTestId("gl-batch-row")).toHaveCount(2);
+  await expect(page.getByRole("checkbox")).toHaveCount(0);
+});
+
+test("comptabiliser des brouillons manuels : la refusée reste cochée avec son motif", async ({ page }) => {
+  await seedTransfer(page);
+  const sent: any[] = [];
+  await page.route("**/rest/v1/rpc/post_manual_journal_entries", (r) => {
+    sent.push(r.request().postDataJSON()._entries);
+    return r.fulfill({ json: [{ entry_id: "000007", entry_number: "JE-000007", outcome: "posted", code: null, message: null },
+      { entry_id: "000008", entry_number: "JE-000008", outcome: "refused", code: "QG003", message: "La période 2026-12 est close" }] });
+  });
+  await page.goto("/journal");
+  await page.getByRole("button", { name: "Brouillon", exact: true }).click();
+  const list = page.getByTestId("gl-journal-row");
+  await expect(list).toHaveCount(2);
+  await page.getByRole("checkbox", { name: "Sélectionner toutes les écritures" }).check();
+  await page.getByRole("button", { name: "Comptabiliser les brouillons (2)" }).click();
+  await expect(page.getByRole("alertdialog")).toContainText("2 écritures manuelles, 750");
+  await page.getByRole("alertdialog").getByRole("button").last().click();
+  await expect(list.filter({ hasText: "La période 2026-12 est close" })).toHaveCount(1);
+  await expect(list.filter({ hasText: "000008" }).getByRole("checkbox")).toBeChecked();
+  await expect(list.filter({ hasText: "000007" }).getByRole("checkbox")).not.toBeChecked();
+  expect(sent).toEqual([["000007", "000008"]]);
+  await page.getByRole("button", { name: /OD-2026-000008/ }).first().click();
+  await expect(page.getByTestId("je-post")).toBeVisible();
+});

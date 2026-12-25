@@ -1,9 +1,12 @@
-import { useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { BookOpen, FileText, Lock, type LucideIcon } from "lucide-react";
 import { tr } from "@/i18n";
-import { Table } from "@/components/ui/table";
+import { Table, TableCell } from "@/components/ui/table";
+import { BulkBar, SelectAllHead, SelectCell, useSelection } from "@/components/BulkSelection";
+import { amount, ClearGrid, LedgerTable, RIGHT, TotalBar, useLedgerPage } from "@/components/ledger-grid";
+import { useGrid } from "@/components/maintenance/common/grid";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { StatusBadge } from "@/components/StatusBadge";
@@ -16,6 +19,8 @@ import { formatNumber } from "@/lib/locale-format";
  */
 export interface GLBatch {
   id: string;
+  /** Identifiant technique du lot : `id` est son numéro. */
+  uuid?: string;
   period: string;
   module: string;
   /** Libellé du journal, défini par la société. */
@@ -33,14 +38,34 @@ export interface GLBatch {
 const sumDebit = (batches: GLBatch[]) => batches.reduce((s, b) => s + b.totalDebit, 0);
 const sumEntries = (batches: GLBatch[]) => batches.reduce((s, b) => s + b.entries, 0);
 
-export function GLBatchHistory({ batches }: { batches: GLBatch[] }) {
-  useTranslation("gl");
+const batchId = (b: GLBatch) => b.id;
+
+/** `bulk` : action sur les lots cochés. Seuls les lots qui ont des écritures en attente se cochent ; sans action, pas de cases. */
+export function GLBatchHistory({ batches, bulk }: { batches: GLBatch[]; bulk?: (chosen: GLBatch[], clear: () => void) => ReactNode }) {
+  useTranslation(["gl", "maintenance"]);
   const [filter, setFilter] = useState<"all" | "open" | "closed">("all");
   const filtered = filter === "all" ? batches : batches.filter((b) => b.closed === (filter === "closed"));
-  const headers: [string, boolean?][] = [
-    [tr("gl:batches.number")], [tr("gl:batches.period")], [tr("gl:batches.journal")], [tr("gl:batches.pieces")],
-    [tr("gl:batches.entries"), true], [tr("gl:batches.pending"), true], [tr("gl:batches.total_debit"), true], [tr("gl:batches.total_credit"), true], [tr("gl:batches.period_state")],
-  ];
+  const sel = useSelection<GLBatch>(filtered, batchId);
+  const state = (b: GLBatch) => (b.closed ? tr("gl:batches.closed") : tr("gl:batches.open"));
+  const grid = useGrid<GLBatch>("gl-batches", [
+    ...(bulk ? [{ key: "select", label: "", kind: "selection" as const, pin: "start" as const, render: (b: GLBatch) => b.pending > 0
+      ? <SelectCell sel={sel} id={b.id} label={tr("gl:batches.select", { batch: b.id })} /> : <TableCell className="max-md:hidden" /> }] : []),
+    { key: "number", label: tr("gl:batches.number"), kind: "primary", cellClassName: "whitespace-nowrap font-mono", text: batchId,
+      cell: (b) => <Link className="inline-flex min-h-11 items-center text-primary underline-offset-2 hover:underline md:min-h-0" aria-label={tr("gl:batches.open_batch", { batch: b.id })} to={`/journal/transactions?lot=${encodeURIComponent(b.id)}`}>{b.id}</Link> },
+    { key: "period", label: tr("gl:batches.period"), filter: "values", cellClassName: "whitespace-nowrap tabular-nums", text: (b) => b.period, cell: (b) => b.period },
+    { key: "journal", label: tr("gl:batches.journal"), filter: "values", text: (b) => `${b.journal} · ${b.journalLabel}`, cell: (b) => <><span className="font-mono">{b.journal}</span> · {b.journalLabel}</> },
+    { key: "pieces", label: tr("gl:batches.pieces"), wide: true, cellClassName: "font-mono", text: (b) => b.pieces, cell: (b) => b.pieces ?? "—" },
+    amount("entries", tr("gl:batches.entries"), (b) => b.entries),
+    { key: "pending", label: tr("gl:batches.pending"), ...RIGHT, text: (b) => String(b.pending), sort: (b) => b.pending,
+      cell: (b) => <span data-testid="batch-pending" className={b.pending ? "font-medium text-warning" : "text-muted-foreground"}>{b.pending ? formatNumber(b.pending) : "—"}</span> },
+    amount("debit", tr("gl:batches.total_debit"), (b) => b.totalDebit),
+    amount("credit", tr("gl:batches.total_credit"), (b) => b.totalCredit),
+    { key: "state", label: tr("gl:batches.period_state"), filter: "values", text: state, cell: (b) => <StatusBadge status={b.closed ? "success" : "info"} label={state(b)} /> },
+  ], filtered);
+  const page = useLedgerPage(grid, filter);
+  // Un lot masqué par un filtre ne reste pas dans une action groupée.
+  const { clear } = sel, view = `${grid.filterKey}|${filter}`;
+  useEffect(() => { clear(); }, [view, clear]);
 
   return (
     <Card className="border-border">
@@ -51,6 +76,7 @@ export function GLBatchHistory({ batches }: { batches: GLBatch[] }) {
             {tr("gl:batches.title")}
           </CardTitle>
           <div className="flex max-w-full flex-wrap items-center gap-2">
+            <ClearGrid grid={grid} />
             <select
               aria-label={tr("gl:batches.filter")}
               className="h-11 max-w-full rounded border border-input bg-background px-3 text-base sm:h-7 sm:px-2 sm:text-xs"
@@ -61,40 +87,16 @@ export function GLBatchHistory({ batches }: { batches: GLBatch[] }) {
               <option value="open">{tr("gl:batches.open")}</option>
               <option value="closed">{tr("gl:batches.closed")}</option>
             </select>
-            <Badge variant="outline" className="text-xs">{tr("gl:batches.count", { count: filtered.length })}</Badge>
+            <Badge variant="outline" className="text-xs">{tr("gl:batches.count", { count: grid.rows.length })}</Badge>
           </div>
         </div>
       </CardHeader>
       <CardContent className="p-0">
-        <Table aria-label={tr("gl:batches.title")} className="w-full text-xs">
-          <thead>
-            <tr className="border-b border-border bg-muted/30">
-              {headers.map(([label, right]) => (
-                <th key={label} className={`px-3 py-2 font-medium text-muted-foreground ${right ? "text-right" : "text-left"}`}>{label}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {filtered.map((b) => (
-              <tr key={b.id} className="border-b border-border hover:bg-muted/20">
-                <td className="whitespace-nowrap px-3 py-2 font-mono"><Link className="inline-flex min-h-11 items-center text-primary underline-offset-2 hover:underline md:min-h-0" aria-label={tr("gl:batches.open_batch", { batch: b.id })} to={`/journal/transactions?lot=${encodeURIComponent(b.id)}`}>{b.id}</Link></td>
-                <td className="whitespace-nowrap px-3 py-2 tabular-nums">{b.period}</td>
-                <td className="px-3 py-2"><span className="font-mono">{b.journal}</span> · {b.journalLabel}</td>
-                <td className="px-3 py-2 font-mono">{b.pieces ?? "—"}</td>
-                <td className="px-3 py-2 text-right tabular-nums">{formatNumber(b.entries)}</td>
-                <td data-testid="batch-pending" className={`px-3 py-2 text-right tabular-nums ${b.pending ? "font-medium text-warning" : "text-muted-foreground"}`}>{b.pending ? formatNumber(b.pending) : "—"}</td>
-                <td className="whitespace-nowrap px-3 py-2 text-right font-mono tabular-nums">{formatNumber(b.totalDebit)}</td>
-                <td className="whitespace-nowrap px-3 py-2 text-right font-mono tabular-nums">{formatNumber(b.totalCredit)}</td>
-                <td className="px-3 py-2">
-                  <StatusBadge status={b.closed ? "success" : "info"} label={b.closed ? tr("gl:batches.closed") : tr("gl:batches.open")} />
-                </td>
-              </tr>
-            ))}
-            {filtered.length === 0 && (
-              <tr><td colSpan={headers.length} className="py-6 text-center text-muted-foreground">{tr("gl:batches.empty")}</td></tr>
-            )}
-          </tbody>
-        </Table>
+        {bulk && <BulkBar count={sel.chosen.length} onClear={clear} testId="bulk-bar-gl-batches">{bulk(sel.chosen, clear)}</BulkBar>}
+        <LedgerTable grid={grid} page={page} label={tr("gl:batches.title")} empty={tr("gl:batches.empty")} rowKey={batchId} rowTestId="gl-batch-row"
+          heads={bulk && { select: <SelectAllHead sel={sel} pageIds={page.rows.filter((b) => b.pending > 0).map(batchId)} label={tr("gl:batches.select_all")} /> }} />
+        {grid.rows.length > 0 && <TotalBar testId="gl-batches-total" label={tr("gl:batches.count", { count: grid.rows.length })}
+          values={[[tr("gl:batches.total_debit"), formatNumber(sumDebit(grid.rows))], [tr("gl:batches.total_credit"), formatNumber(grid.rows.reduce((t, b) => t + b.totalCredit, 0))]]} />}
       </CardContent>
     </Card>
   );

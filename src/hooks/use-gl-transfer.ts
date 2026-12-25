@@ -20,6 +20,11 @@ export interface TransferRow {
 export interface TransferPreview {
   module_code: TransferModule; to: string; token: string; entry_count: number; rows: TransferRow[];
 }
+/** V494 : simulation d'une sélection ; `older` = écritures plus anciennes du même journal laissées en attente. */
+export interface SelectionPreview extends Omit<TransferPreview, "module_code"> {
+  modules: TransferModule[]; older: { count: number; oldest: string | null };
+}
+export interface TransferChoice { entries?: string[]; batches?: string[] }
 export interface TransferResult { posted: number; grouped: number; consolidated_entries: number; batches: { journal: string; period: string; batch: string }[] }
 export interface TransferOrigin {
   id: string; entry_number: string; piece_number: string | null; entry_date: string; description: string | null;
@@ -74,6 +79,24 @@ export function useGlTransferWorkflow(module: TransferModule) {
     },
   });
   return { settings, save, simulate, transfer };
+}
+
+/** Transfert d'écritures ou de lots choisis (V494) : la base contrôle le droit, chaque module et le jeton de simulation. */
+export function useGlSelectionTransfer() {
+  const client = useQueryClient();
+  const path = "/api/v1/gl/transfers/selection";
+  const simulate = useMutation({
+    retry: false,
+    mutationFn: ({ entries, batches }: TransferChoice) => isApiEnabled() ? apiPost<SelectionPreview>(`${path}/preview`, { entries, batches })
+      : rpc<SelectionPreview>("gl_transfer_selection_snapshot", { _entries: entries ?? null, _batches: batches ?? null }),
+  });
+  const transfer = useMutation({
+    retry: false,
+    mutationFn: ({ entries, batches, token }: TransferChoice & { token: string }) => isApiEnabled() ? apiPost<TransferResult>(`${path}/post`, { entries, batches, token })
+      : rpc<TransferResult>("transfer_gl_selection", { _token: token, _entries: entries ?? null, _batches: batches ?? null }),
+    onSuccess: async () => { await client.invalidateQueries({ refetchType: "active" }); },
+  });
+  return { simulate, transfer };
 }
 
 export const TRANSFER_MODULES: TransferModule[] = ["AR", "AP", "PURCHASING", "INVENTORY", "TREASURY", "EXPENSES", "PAYROLL", "ASSETS", "MAINTENANCE", "PRODUCTION"];
