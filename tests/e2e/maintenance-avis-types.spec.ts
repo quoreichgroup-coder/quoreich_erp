@@ -142,6 +142,10 @@ for (const largeur of [390, 1440]) {
     await page.getByTestId("eam-notification-open-AVM-2026-0001").click({ timeout: 30_000 });
     const fiche = page.getByTestId("eam-notification-sheet");
     await expect(fiche.getByRole("heading", { name: /AVM-2026-0001/ })).toBeVisible();
+    // La fiche est un panneau à côté de la liste, comme celle d'un ordre : pas une fenêtre par-dessus.
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    const liste = page.getByRole("table", { name: "Notifications de maintenance" });
+    if (largeur >= 1280) await expect(liste).toBeVisible(); else await expect(liste).toBeHidden();
     await expect(fiche).toContainText("BRY — Broyage");
     await expect(fiche).toContainText("Demande de travaux");
     const historique = fiche.getByTestId("eam-notification-history");
@@ -165,6 +169,11 @@ for (const largeur of [390, 1440]) {
     expect(donnees).toMatchObject({ id: "n0", expected_version: 1, title: "Fuite au palier" });
     expect(donnees).not.toHaveProperty("priority");
     await expect(toast(page, "Avis modifié")).toBeVisible();
+    // « Fermer » rend la liste et remet le focus sur le numéro cliqué.
+    await fiche.getByRole("button", { name: "Fermer", exact: true }).click();
+    await expect(fiche).toHaveCount(0);
+    await expect(liste).toBeVisible();
+    await expect(page.getByTestId("eam-notification-open-AVM-2026-0001")).toBeFocused();
     expect(inconnues).toEqual([]);
   });
 }

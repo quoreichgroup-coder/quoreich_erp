@@ -11,7 +11,8 @@ const NAMES = ["Pompe centrifuge P-101 circuit exhaure","Convoyeur à bande prin
 const equipment: Row[] = Array.from({ length: 60 }, (_, i) => ({ id: `e${i}`, code: `EQ-${String(i + 1).padStart(4, "0")}`, name: NAMES[i % 8], model: "M" + i, asset_code: null, location: null, condition: "serviceable", functional_location_id: `l${i % 9}`, parent_equipment_id: i > 50 ? "e0" : null, criticality: ["low", "medium", "high"][i % 3], technical_status: i % 11 === 0 ? "out_of_service" : "in_service", object_version: 1 }));
 const locations = ["SITE","SITE-BRO","SITE-BRO-L1","SITE-BRO-L1-P1","SITE-CON","SITE-CON-L1","SITE-ENE","SITE-ENE-GE","SITE-MIN"].map((c, i, a) => ({ id: `l${i}`, code: c, name: ["Site minier","Broyage","Ligne 1","Poste 1","Concassage","Ligne 1","Énergie","Groupes","Mine"][i], parent_id: c.includes("-") ? `l${a.indexOf(c.slice(0, c.lastIndexOf("-")))}` : null, active: true, version: 1, structure_id: null }));
 const perms = Object.fromEntries(["notify","plan","preventive","release","execute","close","master_data","engineering","reports","financial_close","settings","approve_baseline","view","warranty_claim","export"].map((p) => [`maintenance.${p}`, true]));
-const setup = { tenant_id: "t-1", today: day(0), settings: { release_second_person: false, version: 1, checks_required_for_final: true, default_call_horizon_days: 30, preventive_tolerance_days: 3, post_labour_cost: false, labour_posting_timing: "confirmation", availability_basis: "continuous", availability_hours_per_day: 24, baseline_approval: true, baseline_second_person: true, auto_scheduling: false, request_retention_days: 365, over_issue_tolerance_pct: 0, assignee_only_confirms: false, hr_holidays_off: true, block_unavailable_assignment: false }, permissions: perms, locations, references: [{ id: "r1", kind: "postponement_reason", code: "PCE", label: "Attente pièce", active: true, version: 1 }, { id: "r2", kind: "symptom", code: "VIB", label: "Vibration", active: true, version: 1 }], equipment, items: [{ id: "i1", code: "ROUL-6310", name: "Roulement 6310", unit: "U" }], warehouses: [{ id: "w1", name: "Magasin central" }] };
+const setup = { tenant_id: "t-1", today: day(0), settings: { release_second_person: false, version: 1, checks_required_for_final: true, default_call_horizon_days: 30, preventive_tolerance_days: 3, post_labour_cost: false, labour_posting_timing: "confirmation", availability_basis: "continuous", availability_hours_per_day: 24, baseline_approval: true, baseline_second_person: true, auto_scheduling: false, request_retention_days: 365, over_issue_tolerance_pct: 0, assignee_only_confirms: false, hr_holidays_off: true, block_unavailable_assignment: false }, permissions: perms, locations, references: [{ id: "r1", kind: "postponement_reason", code: "PCE", label: "Attente pièce", active: true, version: 1 }, { id: "r2", kind: "symptom", code: "VIB", label: "Vibration", active: true, version: 1 },
+  { id: "r3", kind: "cause", code: "USU", label: "Usure", active: true, version: 1 }, { id: "r4", kind: "damage", code: "FUI", label: "Fuite", active: true, version: 1 }], equipment, items: [{ id: "i1", code: "ROUL-6310", name: "Roulement 6310", unit: "U" }], warehouses: [{ id: "w1", name: "Magasin central" }] };
 const ST = ["draft","released","in_progress","technically_closed","released","in_progress"], PR = ["low","medium","high","urgent"];
 const TI = ["Remplacement roulement côté accouplement","Vidange et filtres 500 h","Contrôle alignement laser","Fuite presse-étoupe","Révision générale annuelle"];
 const orders: Row[] = Array.from({ length: 48 }, (_, i) => ({ id: `o${i}`, number: `OT-2026-${String(i + 1).padStart(4, "0")}`, title: TI[i % 5], status: ST[i % 6], priority: PR[i % 4], equipment_id: `e${i % 60}`, equipment_code: equipment[i].code, equipment_name: equipment[i].name, notification_number: `AVM-2026-${String(i + 1).padStart(4, "0")}`, planned_start: i % 7 === 6 ? null : day(i % 9 - 3 + Math.floor(i / 3)), planned_end: i % 7 === 6 ? null : day(i % 9 - 3 + Math.floor(i / 3) + (i % 5)), created_by: E2E_USER_ID, created_by_name: "Awa Traoré", created_at: ts(-10), closed_at: null, version: 1, planned_hours: 4 + i % 12, actual_hours: i % 9, parts_value: 12500 * (i % 7), order_type: i % 2 ? "preventive" : "corrective" }));
@@ -92,6 +93,9 @@ const REPONSES: Record<string, (d: Row) => Row> = { read_setup: () => setup, rea
   .map((t, i) => (d.day ? { ...t, availability: ["work", "absent", "unknown"][i] } : t)) }),
  read_my_work: () => ({ items: [0, 0, 1, null].map((d, i) => ({ order_id: `o${i + 1}`, order_number: orders[i + 1].number, order_version: 1, order_status: i % 2 ? "in_progress" : "released",
   order_type: "corrective", priority: PR[i], title: TI[i], requires_shutdown: i === 1, equipment_code: equipment[i].code, equipment_name: equipment[i].name, operation_id: `op${i + 1}`, seq: 10 * (i + 1),
+  // V468 : la deuxième carte est démarrée depuis deux heures, sur une panne ouverte, dernière opération de son ordre.
+  started_at: i === 1 ? new Date(Date.now() - 2 * 3_600_000).toISOString() : null, notification_number: `AVM-2026-000${i + 1}`, breakdown_open: i === 1,
+  pending_checks: i === 3 ? 1 : 0, parts_to_issue: i === 0 ? 1 : 0, open_operations: i === 1 ? 1 : 3, equipment_id: `e${i}`, work_center_code: "MEC",
   description: ["Consigner et isoler l'équipement","Déposer le palier et extraire le roulement","Remonter, aligner et graisser","Essai à vide et déconsignation"][i],
   instructions: i === 0 ? "Cadenas personnel obligatoire.\nVérifier l'absence de tension." : null, planned_hours: 2 + i, scheduled_on: d === null ? null : day(d), my_hours: i === 0 ? 1.5 : 0, actual_hours: i === 0 ? 1.5 : 0,
   availability: i === 2 ? "rest" : "work" })) }),
@@ -151,7 +155,10 @@ const REPONSES: Record<string, (d: Row) => Row> = { read_setup: () => setup, rea
  // V467 : contrôles avant libération. o18 = deux avertissements, o6 = un blocage, les autres ordres = aucun constat.
  read_release_checks: (d) => ({ checks: [{ check: "assignee", mode: "block", version: 1 }, { check: "dates", mode: "warn", version: 2 }],
   findings: d.id === "o18" ? [{ check: "dates", mode: "warn", message: "Début et fin prévus à saisir" }, { check: "parts", mode: "warn", message: "Pièces non disponibles (JOINT)" }]
-   : d.id === "o6" ? [{ check: "dates", mode: "warn", message: "Début et fin prévus à saisir" }, { check: "assignee", mode: "block", message: "Personne non affectée (opération 10)" }] : [] }),
+   : d.id === "o6" ? [{ check: "dates", mode: "warn", message: "Début et fin prévus à saisir" }, { check: "assignee", mode: "block", message: "Personne non affectée (opération 10)" }] : [],
+  // V468 : o14 est prêt à clore, sur une panne ; un avertissement et un blocage de clôture.
+  close_findings: d.id === "o14" ? [{ check: "close_parts", mode: "warn", message: "Pièces prévues non sorties (GRAISSE-EP2)" }, { check: "close_failure", mode: "block", message: "Panne : dommage et cause à renseigner" }] : [] }),
+ start_operation: (d) => ({ order: fullOrder(String(d.id)) }), confirm: (d) => ({ order: fullOrder(String(d.id)) }), close_technical: (d) => ({ order: fullOrder(String(d.id)) }),
  save_release_check: (d) => ({ checks: [{ check: d.check, mode: d.mode || "warn", version: 3 }], findings: [] }),
  release_order: (d) => ({ order: { ...fullOrder(String(d.id)), status: "released" } }), save_order: (d) => ({ order: fullOrder(String(d.id)) }),
  read_notification_types: noticeTypes, save_notification_type: noticeTypes, save_priority_delay: noticeTypes,
@@ -184,6 +191,12 @@ export async function seedMaintenance(page: Page, droitsRetires: string[] = []) 
     if (_action === "release_order") liberes.add(String(_data?.id));
     if (_action === "read_order" && liberes.has(String(_data?.id))) {
       return r.fulfill({ json: { order: { ...(reponse!(_data) as { order: Row }).order, status: "released" } } });
+    }
+    // V468 : o14 a une confirmation finale sur l'ordre entier et vient d'un avis de panne ouverte.
+    if (_action === "read_order" && _data?.id === "o14") {
+      const o = (reponse!(_data) as { order: Row }).order;
+      return r.fulfill({ json: { order: { ...o, status: "in_progress", notification_number: "AVM-2026-0001",
+        confirmations: [{ id: "c-fin", operation_id: null, work_date: "2026-12-20", hours: 1, is_final: true, technician_name: "Issa Ouédraogo", technician_id: "u-issa", notes: null, reversal_of: null, created_at: "2026-12-20T10:00:00Z" }] } } });
     }
     return r.fulfill({ json: reponse ? reponse(_data ?? {}) : {} });
   });

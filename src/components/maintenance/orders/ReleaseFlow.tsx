@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useMaintenanceRead, useMaintenanceRun } from "@/hooks/use-maintenance";
 import type { MaintenanceOrder, MaintenanceSetup } from "@/lib/maintenance";
-import { RELEASE_CHECKS, orderSteps, releaseVerdict, type ReleaseChecksData, type ReleaseFinding } from "@/lib/maintenance-release";
+import { CLOSE_CHECKS, RELEASE_CHECKS, orderSteps, releaseVerdict, type ReleaseChecksData, type ReleaseFinding } from "@/lib/maintenance-release";
 import { LoadError } from "@/components/maintenance/MaintenanceCommon";
 import { tr } from "@/i18n";
 import { cn } from "@/lib/utils";
@@ -74,7 +74,9 @@ export function ReleaseChecksSettings({ tenantId, setup }: { tenantId: string; s
     </CardHeader>
     <CardContent className="space-y-3">
       <LoadError query={data} />
-      {RELEASE_CHECKS.map((code) => {
+      {[{ title: tr("maintenance:work.release_title"), codes: RELEASE_CHECKS }, { title: tr("maintenance:work.close_title"), codes: CLOSE_CHECKS }].map((g) => <div key={g.title} className="space-y-2">
+      <h3 className="text-sm font-semibold">{g.title}</h3>
+      {g.codes.map((code) => {
         const current = checks.find((c) => c.check === code);
         const label = tr(`maintenance:release.check_${code}`);
         return <div key={code} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border p-2">
@@ -93,6 +95,7 @@ export function ReleaseChecksSettings({ tenantId, setup }: { tenantId: string; s
           </Select>
         </div>;
       })}
+      </div>)}
     </CardContent>
   </Card>;
 }

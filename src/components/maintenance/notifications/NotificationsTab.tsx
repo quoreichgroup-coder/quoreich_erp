@@ -34,7 +34,6 @@ import { PAGE_SIZE, PRIORITIES, ListToolbar, useListFilter, useRun } from "@/com
 // ─── Notifications ───
 
 /** Entre 768 et 1279 px, ces colonnes passent sous l'objet : le statut et les actions restent à l'écran. */
-const WIDE_ONLY = "md:max-xl:hidden";
 const notificationId = (n: MaintenanceNotification) => n.id;
 
 export function NotificationsTab({ tenantId, setup, onOrder }: { tenantId: string; setup: MaintenanceSetup; onOrder: (id: string) => void }) {
@@ -45,6 +44,9 @@ export function NotificationsTab({ tenantId, setup, onOrder }: { tenantId: strin
   const types = typesQuery.data?.types ?? [];
   const { user } = useAuth();
   const sel = useSelection(rows, notificationId);
+  // Fiche ouverte à côté de la liste (comme un ordre) : la liste ne garde alors que numéro, objet et statut.
+  const [opened, setOpened] = useState<string | null>(null);
+  const WIDE_ONLY = opened ? "md:hidden" : "md:max-xl:hidden";
   // Les actions d'un avis sont les mêmes dans la liste et dans sa fiche.
   const rowActions = (n: MaintenanceNotification) => <>
     {n.status === "new" && <Button size="sm" variant="outline" disabled={busy || !can("plan")}
@@ -77,7 +79,8 @@ export function NotificationsTab({ tenantId, setup, onOrder }: { tenantId: strin
               {n.breakdown && <div className="text-xs text-destructive">{tr("maintenance:transactions.panne")}{n.breakdown_end ? "" : tr("maintenance:transactions.en_cours")}</div>}
               {n.work_order_number && <div className="text-xs text-muted-foreground">{n.work_order_number}</div>}</> },
     { key: "reported", label: tr("maintenance:transactions.declaree_par"), wide: true, text: (n) => personName(n.reported_by_name), sort: (n) => n.reported_at, headClassName: WIDE_ONLY, cellClassName: WIDE_ONLY, cell: (n) => <>{personName(n.reported_by_name)}<div className="text-xs text-muted-foreground">{formatDate(n.reported_at)}</div></> },
-    { key: "actions", label: tr("maintenance:transactions.actions"), kind: "actions", pin: "end", headClassName: "text-right", cellClassName: "text-right", cell: (n) => <div className="flex flex-wrap justify-end gap-1 max-md:justify-start">{rowActions(n)}</div> },
+    // Fiche ouverte : les actions sont dans la fiche, la colonne laisse la place.
+    ...(opened ? [] : [{ key: "actions", label: tr("maintenance:transactions.actions"), kind: "actions" as const, pin: "end" as const, headClassName: "text-right", cellClassName: "text-right", cell: (n: MaintenanceNotification) => <div className="flex flex-wrap justify-end gap-1 max-md:justify-start">{rowActions(n)}</div> }]),
   ], rows);
   const table = useTableFeatures({ data: grid.rows, pageSize: PAGE_SIZE });
   const firstPage = table.setPage;
@@ -91,7 +94,6 @@ export function NotificationsTab({ tenantId, setup, onOrder }: { tenantId: strin
   const [assessing, setAssessing] = useState<MaintenanceNotification | null>(null);
   const [closing, setClosing] = useState<MaintenanceNotification | null>(null);
   const [editing, setEditing] = useState<MaintenanceNotification | null>(null);
-  const [opened, setOpened] = useState<string | null>(null);
   // La fiche n'a pas de déclencheur Radix : à sa fermeture, le focus revient sur le numéro cliqué.
   const opener = useRef<HTMLButtonElement | null>(null);
   const closeSheet = () => { setOpened(null); requestAnimationFrame(() => opener.current?.focus()); };
@@ -124,7 +126,8 @@ export function NotificationsTab({ tenantId, setup, onOrder }: { tenantId: strin
     if (reply) onOrder(reply.order?.id ?? "");
   };
 
-  return <Card>
+  return <div className={opened ? "grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]" : undefined}>
+  <Card className={opened ? "max-xl:hidden" : undefined}>
     <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
       <CardTitle>{tr("maintenance:transactions.notifications_de_maintenance")}</CardTitle>
       <div className="flex flex-wrap items-center gap-2 max-md:w-full">
@@ -179,7 +182,6 @@ export function NotificationsTab({ tenantId, setup, onOrder }: { tenantId: strin
       onSubmit={async (reason) => {
         if (await run("close_notification", { id: closing.id, expected_version: closing.version, closing_note: reason }, tr("maintenance:notice_types.closed_done"))) setClosing(null);
       }} />}
-    {opened && <NotificationSheet tenantId={tenantId} id={opened} onClose={closeSheet} actions={rowActions} />}
     {editing && <EditNotificationDialog setup={setup} types={types} notification={editing} busy={busy} onClose={() => setEditing(null)}
       onSubmit={async (data) => {
         if (await run("update_notification", { id: editing.id, expected_version: editing.version, ...data }, tr("maintenance:notice_types.edited"))) setEditing(null);
@@ -196,7 +198,9 @@ export function NotificationsTab({ tenantId, setup, onOrder }: { tenantId: strin
       onSubmit={async (data) => { if (await run("notify", data, tr("maintenance:messages.anomalie_declaree"))) setCreating(false); }} />}
     {rejecting && <RejectDialog setup={setup} busy={busy} notification={rejecting} onClose={() => setRejecting(null)}
       onSubmit={async (data) => { if (await run("reject_notification", data, tr("maintenance:messages.notification_refusee"))) setRejecting(null); }} />}
-  </Card>;
+  </Card>
+  {opened && <NotificationSheet tenantId={tenantId} id={opened} onClose={closeSheet} actions={rowActions} />}
+  </div>;
 }
 
 /** Qualification d'un avis : le planificateur relit la déclaration, puis confirme priorité, symptôme et cause. */

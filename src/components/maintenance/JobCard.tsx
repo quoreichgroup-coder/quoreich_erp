@@ -21,6 +21,18 @@ async function prepare(tenantId: string, order: MaintenanceOrder) {
   return { model: jobCardModel(order, card, warrantyNotice(warranties)), company };
 }
 
+/** V468 : aperçu de la job card sans les boutons, ouvert depuis la carte « Mes travaux ». */
+export function JobCardPreview({ tenantId, order, onClose }: { tenantId: string; order: MaintenanceOrder; onClose: () => void }) {
+  const id = useId();
+  const [request] = useState<PdfPreviewRequest>(() => ({ id, title: `${tr("maintenance:job_card.title")} ${order.number}`,
+    fileName: `${tr("maintenance:job_card.file")}-${order.number}.pdf`,
+    load: async () => {
+      const [{ model, company }, { jobCardBlob }] = await Promise.all([prepare(tenantId, order), import("@/lib/maintenance-job-card-pdf")]);
+      return jobCardBlob(model, company);
+    } }));
+  return <DocumentPdfPreview request={request} onClose={onClose} />;
+}
+
 export function JobCardButtons({ tenantId, order, openSignal = 0 }: {
   tenantId: string; order: MaintenanceOrder;
   /** V467 : « Libérer et imprimer ». Chaque nouvelle valeur ouvre l'aperçu, une fois l'ordre relu après sa libération. */
