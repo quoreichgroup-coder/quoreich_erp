@@ -188,7 +188,9 @@ class GrandLivreBudgetIT {
     owner("UPDATE budget_settings SET control_expense_reports = true WHERE tenant_id = '" + A + "'");
     assertThatThrownBy(() -> owner("UPDATE expense_reports SET status = 'submitted' WHERE id = '" + note + "'"))
         .hasStackTraceContaining("note de frais 900").hasStackTraceContaining("500 disponibles");
-    owner("UPDATE budget_settings SET control_mode = 'warn' WHERE tenant_id = '" + A + "'; UPDATE expense_reports SET status = 'submitted' WHERE id = '" + note + "'");
+    asUser(ADMIN, "SELECT budget_override_document('NDF', '" + note + "', 'Mission urgente')::text");
+    owner("UPDATE expense_reports SET status = 'submitted' WHERE id = '" + note + "'");
+    assertThat(texte("SELECT budget_override_amount::int::text FROM expense_reports WHERE id = '" + note + "'")).isEqualTo("900");
     assertThat(texte("SELECT budget_warning FROM expense_reports WHERE id = '" + note + "'")).contains("Dépassement du budget 6181");
   }
 
@@ -212,7 +214,13 @@ class GrandLivreBudgetIT {
     assertThatThrownBy(() -> soumettre(po2)).hasStackTraceContaining("du 2052-07-01 au 2053-06-30");
 
     String ligne = texte("SELECT id::text FROM budget_lines WHERE budget_id = '" + b + "' AND period = '2052'");
+    // Demande de révision déposée avant la clôture : elle ne se valide plus après.
+    owner("UPDATE budget_settings SET revision_second_person = true WHERE tenant_id = '" + A + "'");
+    assertThat(asUser(ADMIN, "SELECT budget_revise_line('" + ligne + "', 110000, 'Avant clôture')::text")).isEqualTo("pending");
+    String demande = texte("SELECT id::text FROM budget_revisions WHERE budget_line_id = '" + ligne + "' AND status = 'pending'");
     owner("UPDATE fiscal_years SET status = 'closed' WHERE tenant_id = '" + A + "' AND code = '2052-2053'");
+    assertThatThrownBy(() -> asUser(ADMIN, "SELECT budget_revision_decide('" + demande + "', true, NULL)::text")).hasMessageContaining("est clos");
+    owner("DELETE FROM budget_revisions WHERE id = '" + demande + "'; UPDATE budget_settings SET revision_second_person = false WHERE tenant_id = '" + A + "'");
     assertThatThrownBy(() -> asUser(ADMIN, "SELECT budget_revise_line('" + ligne + "', 120000, 'Trop tard')::text")).hasMessageContaining("est clos");
     owner("UPDATE fiscal_years SET status = 'open' WHERE tenant_id = '" + A + "' AND code = '2052-2053'");
     asUser(ADMIN, "SELECT budget_revise_line('" + ligne + "', 120000, 'Extension')::text");

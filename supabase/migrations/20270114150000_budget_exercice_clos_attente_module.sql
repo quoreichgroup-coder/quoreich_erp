@@ -61,3 +61,11 @@ SELECT qerp_module_internal.patch_function('qerp_module_internal.budget_revise_l
   $a$IF _b.status <> 'approved' THEN RAISE EXCEPTION$a$,
   $b$PERFORM qerp_module_internal.budget_assert_year_open(_b.tenant_id, _b.fiscal_year);
   IF _b.status <> 'approved' THEN RAISE EXCEPTION$b$);
+-- Une demande de révision déposée avant la clôture ne se valide plus après ; la refuser reste possible.
+SELECT qerp_module_internal.patch_function('qerp_module_internal.budget_revision_decide(uuid, boolean, text)'::regprocedure,
+  $a$IF _r.created_by = auth.uid() THEN$a$,
+  $b$IF _approve THEN
+    PERFORM qerp_module_internal.budget_assert_year_open(b.tenant_id, b.fiscal_year)
+       FROM public.budget_lines l JOIN public.budgets b ON b.id = l.budget_id WHERE l.id = _r.budget_line_id;
+  END IF;
+  IF _r.created_by = auth.uid() THEN$b$);
