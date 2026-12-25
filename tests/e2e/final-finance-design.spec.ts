@@ -13,6 +13,8 @@ test("finance : les onglets Radix et le détail du grand livre sont utilisables 
   await page.goto("/journal/transactions");
   const tabs = page.getByRole("tablist", { name: "Origines des écritures" });
   await tabs.getByRole("tab").first().focus();
+  // Livres auxiliaires → Lots → Écritures manuelles.
+  await page.keyboard.press("ArrowRight");
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("Enter");
   await expect(tabs.getByRole("tab", { name: /Écritures manuelles/ })).toHaveAttribute("aria-selected", "true");
