@@ -14,7 +14,7 @@ export type ReferenceKind = "symptom" | "cause" | "rejection_reason" | "postpone
 
 export type MaintenanceWriteAction =
   | "save_settings" | "save_location" | "save_object" | "save_reference" | "notify" | "qualify_notification"
-  | "reject_notification" | "create_order" | "save_order" | "release_order" | "issue_parts" | "return_parts"
+  | "reject_notification" | "create_order" | "save_order" | "release_order" | "issue_parts" | "return_parts" | "cancel_issue"
   | "confirm" | "reverse_confirmation" | "close_technical" | "cancel_order"
   // V231–V269 : postes de travail, préventif, planification, approvisionnement, coûts.
   | "save_work_center" | "save_measuring_point" | "record_measurement" | "handle_alert" | "save_plan" | "run_scheduling"
@@ -59,7 +59,7 @@ export type MaintenanceReadAction = "read_setup" | "read_notifications" | "read_
   | "read_warranties" | "read_warranty_claims" | "read_claim_proposal" | "read_order_tree"
   | "read_notification_types" | "read_notification" | "read_release_checks"
   // V480 (lot E) : prévision des appels d'un plan, enregistré ou non.
-  | "read_plan_forecast" | "read_layouts" | "read_pick_list";
+  | "read_plan_forecast" | "read_layouts" | "read_pick_list" | "read_part_moves";
 
 export interface MaintenanceLocation { id: string; code: string; name: string; parent_id: string | null; active: boolean; version: number;
   /** V341 : structure de codification (null = poste antérieur, code libre). */
@@ -203,6 +203,8 @@ export interface MaintenanceOrder extends Omit<MaintenanceOrderSummary, "planned
   /** V460 : motif saisi à la libération d'un ordre sur un équipement sous garantie. */
   warranty_reason?: string | null;
   confirmations: MaintenanceConfirmation[]; events: MaintenanceEvent[];
+  /** Sorties et retours de pièces ; leur détail lisible vient de read_part_moves (V483). */
+  issues?: { id: string; kind: "issue" | "return" }[];
   /** V269 : date de clôture financière ; null tant que l'ordre est ouvert en coûts. */
   financially_closed_at?: string | null;
   /** V233–V269 : planification, demandes d'achat, disponibilité des pièces et coûts. Absent avant V268. */
@@ -651,6 +653,7 @@ const EVENT_LABEL: Record<string, string> = lazyValue(() => ({
   assign_operation: tr("maintenance:labels.event.assign_operation"),
   issue_parts: tr("maintenance:labels.event.issue_parts"),
   return_parts: tr("maintenance:labels.event.return_parts"),
+  cancel_issue: tr("maintenance:labels.event.cancel_issue"),
   close_technical: tr("maintenance:labels.event.close_technical"),
   cancel: tr("maintenance:labels.event.cancel"),
   record_checks: tr("maintenance:labels.event.record_checks"),

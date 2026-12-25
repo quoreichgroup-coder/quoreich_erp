@@ -188,7 +188,7 @@ export function useMaintenanceMutation(tenantId: string | undefined) {
       if (error instanceof MaintenanceError && error.code === "40001") void client.invalidateQueries({ queryKey: key(tenantId ?? "") });
     },
     onSuccess: async (_reply, { action }) => {
-      if (action === "issue_parts" || action === "return_parts") {
+      if (action === "issue_parts" || action === "return_parts" || action === "cancel_issue") {
         void client.invalidateQueries({ queryKey: ["stock-movements"] });
         void client.invalidateQueries({ queryKey: ["items"] });
       }

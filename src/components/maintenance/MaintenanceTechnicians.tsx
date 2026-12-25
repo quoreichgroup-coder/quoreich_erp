@@ -206,7 +206,7 @@ function MyWorkTool({ tenantId, item, kind, onClose }: { tenantId: string; item:
   const o = order.data;
   const base = { id: o.id, expected_version: o.version };
   if (kind === "card") return <JobCardPreview tenantId={tenantId} order={o} onClose={onClose} />;
-  if (kind === "parts") return <PartsDialog order={o} mode="issue" busy={busy} onClose={onClose} onSubmit={async (data) => {
+  if (kind === "parts") return <PartsDialog order={o} busy={busy} onClose={onClose} onSubmit={async (data) => {
     if (await run("issue_parts", { ...base, ...data }, tr("maintenance:messages.pieces_sorties_du_stock"))) onClose();
   }} />;
   return <ChecksDialog order={o} busy={busy} onClose={onClose} onSubmit={async (data) => {

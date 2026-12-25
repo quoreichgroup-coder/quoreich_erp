@@ -139,6 +139,21 @@ test("maintenance corrective : anomalie, ordre, pièces, temps, clôture techniq
     await actionOrdre(page, "Libérer");
     await expect(page.locator("[data-sonner-toast]").filter({ hasText: "Ordre libéré" })).toBeVisible();
 
+    // V483 : une sortie saisie par erreur s'annule avec son motif ; le stock et l'état de l'ordre reviennent comme avant.
+    obs.etape("sortie annulée");
+    await actionOrdre(page, "Sortir des pièces");
+    d = page.getByRole("dialog");
+    await d.getByLabel(new RegExp(`${piece}.*disponible 10`)).fill("3");
+    await d.getByRole("button", { name: "Sortir" }).click();
+    await expect(d).toBeHidden();
+    await page.getByTestId("eam-order-part-moves").getByRole("button", { name: /Annuler la sortie/ }).click();
+    d = page.getByRole("dialog");
+    await d.getByLabel("Motif").fill("Mauvaise quantité");
+    await d.getByRole("button", { name: "Confirmer" }).click();
+    await expect(d).toBeHidden();
+    await expect(page.getByTestId("eam-order-part-moves")).toContainText("Mauvaise quantité");
+    await expect(page.getByTestId("eam-order-parts").locator("tbody tr").getByRole("cell")).toContainText([piece, "Prévu3", "Sorti0", "Retourné0", "Reste à sortir3", "Disponible10"]);
+
     obs.etape("pièces sorties puis une retournée");
     await actionOrdre(page, "Sortir des pièces");
     d = page.getByRole("dialog");
@@ -148,7 +163,7 @@ test("maintenance corrective : anomalie, ordre, pièces, temps, clôture techniq
     await expect(page.getByTestId("eam-order-parts").locator("tbody tr").getByRole("cell")).toContainText([piece, "Prévu3", "Sorti2", "Retourné0", "Reste à sortir1", "Disponible8"]);
     await actionOrdre(page, "Retourner des pièces");
     d = page.getByRole("dialog");
-    await d.getByLabel(new RegExp(`${piece}.*retournable 2`)).fill("1");
+    await d.getByRole("group", { name: new RegExp(piece) }).getByLabel(/Quantité retournée \(2 au plus\)/).fill("1");
     await d.getByRole("button", { name: "Retourner" }).click();
     await expect(d).toBeHidden();
     await expect(page.getByTestId("eam-order-parts").locator("tbody tr").getByRole("cell")).toContainText([piece, "Prévu3", "Sorti2", "Retourné1", "Reste à sortir2", "Disponible9"]);

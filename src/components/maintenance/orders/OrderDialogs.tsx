@@ -181,20 +181,20 @@ export function PrepareDialog({ tenantId, setup, order, busy, onClose, onSubmit 
   </GuardedDialog>;
 }
 
-export function PartsDialog({ order, mode, busy, onClose, onSubmit }: {
-  order: MaintenanceOrder; mode: "issue" | "return"; busy: boolean; onClose: () => void; onSubmit: (data: Record<string, unknown>) => void;
+/** Sortie du stock. Le retour a sa propre fenêtre (PartMoves) : lots, numéros de série et emplacement y comptent. */
+export function PartsDialog({ order, busy, onClose, onSubmit }: {
+  order: MaintenanceOrder; busy: boolean; onClose: () => void; onSubmit: (data: Record<string, unknown>) => void;
 }) {
   const [quantities, setQuantities] = useState<Record<string, string>>({});
   const lines = Object.entries(quantities).filter(([, q]) => q.trim() !== "").map(([material_id, q]) => ({ material_id, quantity: parsePositive(q) }));
   const valid = lines.length > 0 && lines.every((l) => l.quantity !== null);
-  const rows = mode === "issue" ? order.materials : order.materials.filter((m) => returnable(m) > 0);
   return <GuardedDialog busy={busy} onClose={onClose}>
     <DialogContent>
-      <DialogHeader><DialogTitle>{mode === "issue" ? tr("maintenance:transactions.sortir_des_pieces_du_stock") : tr("maintenance:transactions.retourner_des_pieces_au_stock")}</DialogTitle></DialogHeader>
+      <DialogHeader><DialogTitle>{tr("maintenance:transactions.sortir_des_pieces_du_stock")}</DialogTitle></DialogHeader>
       <div className="space-y-2">
-        {rows.map((m) => <div key={m.id} className="grid grid-cols-[1fr_6rem] items-end gap-2">
+        {order.materials.map((m) => <div key={m.id} className="grid grid-cols-[1fr_6rem] items-end gap-2">
           <Label htmlFor={`eam-parts-${m.id}`}>{m.item_code} {m.item_name} ({m.warehouse_name}{tr("maintenance:transactions.texte")}
-            {mode === "issue" ? tr("maintenance:tpl.available_n", { n: m.available }) : tr("maintenance:tpl.returnable_n", { n: returnable(m) })}</Label>
+            {tr("maintenance:tpl.available_n", { n: m.available })}</Label>
           <Input id={`eam-parts-${m.id}`} inputMode="decimal" value={quantities[m.id] ?? ""}
             onChange={(e) => setQuantities({ ...quantities, [m.id]: e.target.value })} />
         </div>)}
@@ -202,7 +202,7 @@ export function PartsDialog({ order, mode, busy, onClose, onSubmit }: {
       <DialogError />
       <DialogFooter>
         <GuardedCancel>{tr("maintenance:transactions.annuler")}</GuardedCancel>
-        <Button disabled={busy || !valid} onClick={() => onSubmit({ lines })}>{mode === "issue" ? tr("maintenance:transactions.sortir") : tr("maintenance:transactions.retourner")}</Button>
+        <Button disabled={busy || !valid} onClick={() => onSubmit({ lines })}>{tr("maintenance:transactions.sortir")}</Button>
       </DialogFooter>
     </DialogContent>
   </GuardedDialog>;

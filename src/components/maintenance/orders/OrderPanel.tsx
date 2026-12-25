@@ -36,6 +36,7 @@ import { AssignDialog, useTechnicians } from "@/components/maintenance/Maintenan
 import { technicianName, type MaintenanceTechnician } from "@/lib/maintenance-technicians";
 import { JobCardButtons } from "@/components/maintenance/JobCard";
 import { PickListDialog } from "@/components/maintenance/orders/PickList";
+import { PartMovesSection, ReturnDialog } from "@/components/maintenance/orders/PartMoves";
 import { OrderTree } from "@/components/maintenance/orders/OrderTree";
 import {
   OrderHeaderDialog, PrepareDialog, PartsDialog, ConfirmDialog, ReverseDialog, CloseDialog, ReasonDialog, AddLinesDialog,
@@ -193,6 +194,8 @@ export function OrderPanel({ tenantId, setup, id, onClose, startWith = null, onS
         onAssign={perms["maintenance.plan"] === true && ["draft", "released", "in_progress"].includes(o.status)
           ? (op) => setAssigning({ id: op.id, seq: op.seq, current: op.assigned_to ?? null,
             day: op.scheduled_on ?? o.planned_start?.slice(0, 10) ?? null }) : undefined} />
+      <PartMovesSection tenantId={tenantId} order={o} canExecute={perms["maintenance.execute"] === true} busy={busy}
+        onCancelIssue={async (issueId, reason) => Boolean(await run("cancel_issue", { ...base, issue_id: issueId, reason }, tr("maintenance:part_moves.cancel_done")))} />
       <OrderTree tenantId={tenantId} setup={setup} order={o} />
       <MaintenanceClaims tenantId={tenantId} setup={setup} orderId={o.id}
         orderClaimable={["released", "in_progress", "technically_closed"].includes(o.status)} />
@@ -213,9 +216,10 @@ export function OrderPanel({ tenantId, setup, id, onClose, startWith = null, onS
     {dialog === "header" && <OrderHeaderDialog order={o} busy={busy} onClose={close}
       onSubmit={(data) => submit("save_order", data, tr("maintenance:order_header.saved"))} />}
     {picking && <PickListDialog tenantId={tenantId} ids={[o.id]} canIssue={setup.permissions["maintenance.execute"] === true} onClose={() => setPicking(false)} />}
-    {(dialog === "issue" || dialog === "return") && <PartsDialog order={o} mode={dialog} busy={busy} onClose={close}
-      onSubmit={(data) => submit(dialog === "issue" ? "issue_parts" : "return_parts", data,
-        dialog === "issue" ? tr("maintenance:messages.pieces_sorties_du_stock") : tr("maintenance:messages.pieces_retournees_au_stock"))} />}
+    {dialog === "issue" && <PartsDialog order={o} busy={busy} onClose={close}
+      onSubmit={(data) => submit("issue_parts", data, tr("maintenance:messages.pieces_sorties_du_stock"))} />}
+    {dialog === "return" && <ReturnDialog tenantId={tenantId} order={o} busy={busy} onClose={close}
+      onSubmit={(data) => submit("return_parts", data, tr("maintenance:messages.pieces_retournees_au_stock"))} />}
     {assigning && <AssignDialog tenantId={tenantId} seq={assigning.seq} day={assigning.day} current={assigning.current} me={user?.id} busy={busy} onClose={() => setAssigning(null)}
       onSubmit={async (userId) => {
         if (await run("assign_operation", { ...base, operation_id: assigning.id, user_id: userId }, tr("maintenance:technicians.assigned_done"))) setAssigning(null);
