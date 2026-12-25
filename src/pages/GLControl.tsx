@@ -15,6 +15,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { AlertTriangle, Calculator, CheckCircle, Clock, Eye, Loader2, Lock, Plus, Scale, Settings2, ShieldCheck, Trash2 } from "lucide-react";
 import { GlCloseCockpit } from "@/components/GlCloseCockpit";
+import { MaintenanceGlConcordance } from "@/components/MaintenanceGlConcordance";
 import { cn } from "@/lib/utils";
 import { useGLPeriods } from "@/hooks/use-gl-data";
 import { useGlAccountOptions } from "@/hooks/use-accounting-setup";
@@ -398,7 +399,7 @@ export default function GLControl() {
         ))}
       </TabsList>
       <TabsContent value="anomalies">{activeTab === "anomalies" && <Anomalies canReview={canReview} />}</TabsContent>
-      <TabsContent value="reconciliation">{activeTab === "reconciliation" && <Concordance />}</TabsContent>
+      <TabsContent value="reconciliation">{activeTab === "reconciliation" && <div className="space-y-4"><Concordance /><MaintenanceGlConcordance /></div>}</TabsContent>
       <TabsContent value="integrity">{activeTab === "integrity" && <Integrite />}</TabsContent>
       <TabsContent value="audit">{activeTab === "audit" && <PisteAudit />}</TabsContent>
       <TabsContent value="close">{activeTab === "close" && <GlCloseCockpit />}</TabsContent>

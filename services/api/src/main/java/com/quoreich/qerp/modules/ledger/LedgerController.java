@@ -188,6 +188,12 @@ public class LedgerController {
         + " FROM public.journal_entries e ORDER BY e.entry_date DESC, e.piece_number DESC");
   }
 
+  @GetMapping("/journal-entries/{id}/maintenance-orders")
+  @Operation(operationId = "listJournalEntryMaintenanceOrders", summary = "Ordres de maintenance liés à une écriture (V478)")
+  public JsonNode maintenanceOrders(@PathVariable UUID id) {
+    return sql.call("journal_entry_maintenance_orders", args("_entry", id));
+  }
+
   @GetMapping("/journal-entries/{id}/origins")
   @Operation(operationId = "getGlTransferOrigins", summary = "Explorer les écritures d'origine d'un regroupement dans la société courante")
   public JsonNode transferOrigins(@PathVariable UUID id) {
@@ -662,6 +668,12 @@ public class LedgerController {
   @Operation(operationId = "listTreasuryReconciliationGaps", summary = "Écritures et mouvements qui expliquent un écart de trésorerie à une date (V421)")
   public JsonNode treasuryGaps(@RequestParam String asOf) {
     return sql.call("treasury_reconciliation_gaps", args("_as_of", asOf));
+  }
+
+  @GetMapping("/controls/maintenance-reconciliation")
+  @Operation(operationId = "listMaintenanceGlReconciliation", summary = "Concordance entre le coût réel des ordres de maintenance et le grand livre sur une période (V478)")
+  public JsonNode maintenanceReconciliation(@RequestParam String from, @RequestParam String to) {
+    return sql.call("maintenance_gl_reconciliation", args("_from", from, "_to", to));
   }
 
   @GetMapping("/controls/settings")

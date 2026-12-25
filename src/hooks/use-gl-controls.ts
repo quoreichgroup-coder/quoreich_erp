@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchTenantId, useTenantId } from "@/hooks/use-tenant";
 import { apiGet, apiPost, apiPut, isApiEnabled } from "@/api/client";
+import { toRow, type MaintenanceGlRow } from "@/lib/maintenance-gl";
 
 /*
  * Contrôles du grand livre (V106) : fonctions SECURITY INVOKER de la base (la RLS limite à la société),
@@ -73,6 +74,40 @@ export function useGlReconciliation(asOf: string) {
         : await db.rpc("gl_subledger_reconciliation", { _as_of: asOf });
       if (error) throw error;
       return (data ?? []).map((r: any) => ({ ...r, subledger: Number(r.subledger), ledger: Number(r.ledger), difference: Number(r.difference) }));
+    },
+  });
+}
+
+/** Concordance des ordres de maintenance avec le grand livre sur une période (V478). Refusée sans accès à la Maintenance. */
+export function useMaintenanceGlReconciliation(from: string, to: string, enabled: boolean) {
+  const { data: tenantId } = useTenantId();
+  return useQuery({
+    queryKey: ["maintenance-gl-reconciliation", tenantId, from, to],
+    enabled: Boolean(enabled && tenantId && from && to && from <= to),
+    retry: false,
+    queryFn: async (): Promise<MaintenanceGlRow[]> => {
+      const { data, error } = isApiEnabled()
+        ? { data: await apiGet<any[]>(`/api/v1/gl/controls/maintenance-reconciliation?from=${from}&to=${to}`), error: null }
+        : await db.rpc("maintenance_gl_reconciliation", { _from: from, _to: to });
+      if (error) throw error;
+      return (data ?? []).map(toRow);
+    },
+  });
+}
+
+/** Ordres de maintenance liés à une écriture (V478). Vide sans accès à la Maintenance : les coûts restent masqués. */
+export function useEntryMaintenanceOrders(entryId: string | null | undefined) {
+  const { data: tenantId } = useTenantId();
+  return useQuery({
+    queryKey: ["journal-entry-maintenance-orders", tenantId, entryId],
+    enabled: Boolean(tenantId && entryId),
+    retry: false,
+    queryFn: async (): Promise<{ order_id: string; order_number: string; order_title: string | null; nature: "parts" | "labour" }[]> => {
+      const { data, error } = isApiEnabled()
+        ? { data: await apiGet<any[]>(`/api/v1/gl/journal-entries/${entryId}/maintenance-orders`), error: null }
+        : await db.rpc("journal_entry_maintenance_orders", { _entry: entryId });
+      if (error) throw error;
+      return data ?? [];
     },
   });
 }

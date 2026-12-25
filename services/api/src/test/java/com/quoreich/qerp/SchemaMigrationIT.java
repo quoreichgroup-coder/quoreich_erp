@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "477";
+  private static final String DERNIERE_MIGRATION = "478";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -941,6 +941,8 @@ class SchemaMigrationIT {
           // V474 à V476 — budget : exercice, dérogation, notes de frais, états.
           "budget_year_bounds", "budget_year_of", "guard_budget_override", "check_budget_on_expense_report",
           "budget_open_commitments", "budget_gl_reconciliation", "budget_line_entries",
+          // V478 : concordance Maintenance / grand livre et ordres liés à une écriture (lecture).
+          "maintenance_gl_reconciliation", "journal_entry_maintenance_orders",
           // V450 — mesure de base de la saisie (WP31).
           "gl_automation_baseline",
           // V452 — grand livre et ventes : livré non facturé, livres auxiliaires sous leur propre nom.
