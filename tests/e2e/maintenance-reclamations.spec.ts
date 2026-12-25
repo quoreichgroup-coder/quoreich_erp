@@ -137,7 +137,7 @@ for (const largeur of [390, 1440]) {
     await expect(couts).toContainText("Coût net");
     expect(await debordement(page), "coûts sans débordement").toBeLessThanOrEqual(0);
 
-    await page.goto("/maintenance/settings");
+    await page.goto("/maintenance/settings?tab=warranties");
     const reglages = page.getByTestId("eam-claim-settings");
     const enregistrer = reglages.getByRole("button", { name: "Enregistrer le délai de réclamation" });
     await expect(enregistrer).toBeDisabled({ timeout: 30_000 });

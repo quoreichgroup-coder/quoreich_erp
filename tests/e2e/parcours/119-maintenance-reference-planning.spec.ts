@@ -36,10 +36,10 @@ test("maintenance : référence de planning et écarts", async ({ page }, testIn
   await d.getByRole("button", { name: "Enregistrer" }).click();
   await expect(d).toBeHidden();
   await page.goto("/maintenance/settings");
-  await page.getByLabel("Type").selectOption("postponement_reason");
+  await page.getByLabel("Type", { exact: true }).selectOption("postponement_reason");
   await page.getByLabel("Code", { exact: true }).fill(`RR${RUN}`.slice(0, 30));
   await page.getByLabel("Libellé", { exact: true }).fill(motif);
-  await page.getByRole("button", { name: "Ajouter" }).click();
+  await page.getByRole("button", { name: "Ajouter", exact: true }).click();
   await expect(toast(page, "Référence ajoutée")).toHaveCount(1);
 
   const creerOrdre = async (titre: string) => {

@@ -21,6 +21,7 @@ const PAGES = [
   "/maintenance/transactions?tab=preventive&section=forecast",
   "/maintenance/reporting", "/maintenance/reporting?tab=reliability", "/maintenance/reporting?tab=trends",
   "/maintenance/reporting?tab=technicians", "/maintenance/reporting?tab=orders", "/maintenance/control", "/maintenance/settings",
+  ...["orders", "execution", "planning", "warranties"].map((x) => `/maintenance/settings?tab=${x}`),
 ];
 const REGLES = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 

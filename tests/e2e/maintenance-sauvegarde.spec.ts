@@ -50,10 +50,13 @@ test("formulaire de page gardé : lien interne et rechargement", async ({ page }
 
   await code.fill("USURE");
   await expect(code).toHaveValue("USURE");
+  // La saisie reste protégée quand un autre onglet des paramètres est affiché.
+  await page.getByRole("tab", { name: "Ordres de travail" }).click();
+  await expect(code).toBeHidden();
   await quitter.click();
   await expect(question(page)).toContainText("Quitter cette page");
   await question(page).getByRole("button", { name: "Annuler" }).click();
-  await expect(page).toHaveURL(/\/maintenance\/settings$/);
+  await expect(page).toHaveURL(/\/maintenance\/settings\?tab=orders$/);
   await expect(code).toHaveValue("USURE");
 
   // Recharger ou fermer l'onglet : l'avertissement du navigateur est armé tant que la saisie est là.

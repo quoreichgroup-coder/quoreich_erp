@@ -1,12 +1,13 @@
 import { OrderDepthSettingsCard } from "@/components/maintenance/orders/OrderTree";
 import { useState, type ReactNode } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { FieldSelect, MaintenancePage } from "@/components/maintenance/MaintenanceCommon";
 import { MaintenanceAdvancedSettings } from "@/components/maintenance/MaintenanceAdvancedSettings";
@@ -91,7 +92,8 @@ function Settings({ tenantId, setup }: { tenantId: string; setup: MaintenanceSet
     }
   };
   const pagedSetupReferences = usePaged(setup.references);
-  // Cinq rubriques, dans l'ordre où une société règle la maintenance : d'abord ses données de base, puis le cycle de l'ordre.
+  const [params, setParams] = useSearchParams();
+  // Cinq onglets, dans l'ordre où une société règle la maintenance : d'abord ses données de base, puis le cycle de l'ordre.
   const sections: { id: string; title: string; help: string; cards: ReactNode }[] = [
     { id: "base", title: tr("maintenance:settings_nav.base"), help: tr("maintenance:settings_nav.base_help"), cards: <>
     <Card>
@@ -139,21 +141,15 @@ function Settings({ tenantId, setup }: { tenantId: string; setup: MaintenanceSet
     <UnsavedZone version={version}><ClaimSettingsCard tenantId={tenantId} setup={setup} /></UnsavedZone>
     </> },
   ];
-  return <div className="space-y-6">
-    <nav aria-label={tr("maintenance:settings_nav.summary")} data-testid="eam-settings-summary" className="rounded-md border border-border bg-card p-3">
-      <p className="mb-2 text-sm font-medium">{tr("maintenance:settings_nav.summary_help")}</p>
-      <ol className="flex flex-wrap gap-2 text-sm">
-        {sections.map((x, i) => <li key={x.id}>
-          <a href={`#eam-settings-${x.id}`} className="inline-flex min-h-9 items-center rounded-full border border-border px-3 underline-offset-4 hover:underline max-md:min-h-11">
-            {i + 1}. {x.title}</a></li>)}
-      </ol>
-    </nav>
-    {sections.map((x, i) => <section key={x.id} id={`eam-settings-${x.id}`} aria-labelledby={`eam-settings-${x.id}-title`} className="scroll-mt-4 space-y-3">
-      <div>
-        <h2 id={`eam-settings-${x.id}-title`} className="text-lg font-semibold">{i + 1}. {x.title}</h2>
-        <p className="text-sm text-muted-foreground">{x.help}</p>
-      </div>
+  const tab = sections.some((x) => x.id === params.get("tab")) ? params.get("tab")! : "base";
+  return <Tabs value={tab} onValueChange={(value) => setParams({ tab: value }, { replace: true })}>
+    <TabsList aria-label={tr("maintenance:settings_nav.summary")}>
+      {sections.map((x) => <TabsTrigger key={x.id} value={x.id}>{x.title}</TabsTrigger>)}
+    </TabsList>
+    {/* Les onglets restent montés : une saisie commencée dans l'un n'est pas perdue en passant à l'autre. */}
+    {sections.map((x) => <TabsContent key={x.id} value={x.id} forceMount className="space-y-3 data-[state=inactive]:hidden">
+      <p className="text-sm text-muted-foreground">{x.help}</p>
       <div className="grid gap-4 lg:grid-cols-2">{x.cards}</div>
-    </section>)}
-  </div>;
+    </TabsContent>)}
+  </Tabs>;
 }

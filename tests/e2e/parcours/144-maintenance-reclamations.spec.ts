@@ -16,7 +16,7 @@ const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart
 
 /** Séparation des tâches à la libération ; rend l'état trouvé. */
 async function separationDesTaches(page: Page, active: boolean) {
-  await page.goto("/maintenance/settings");
+  await page.goto("/maintenance/settings?tab=orders");
   const sod = page.getByRole("switch", { name: /ne peut pas le libérer/ });
   await expect(sod).toBeVisible({ timeout: 30_000 });
   const avant = (await sod.getAttribute("aria-checked")) === "true";

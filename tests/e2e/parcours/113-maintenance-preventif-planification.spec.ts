@@ -118,7 +118,7 @@ test("maintenance préventive : compteur, plan, alerte, planification, indicateu
   await d.getByRole("button", { name: "Enregistrer" }).click();
   await expect(detail.getByRole("heading", { name: new RegExp(`Vidange 250 heures ${RUN}`) })).toBeVisible();
   await expect(detail.getByTestId("eam-plan-history").getByRole("link", { name: /^OTM-/ })).toHaveCount(1);
-  await page.keyboard.press("Escape");
+  await detail.getByRole("button", { name: "Fermer", exact: true }).click();
   await expect(detail).toBeHidden();
 
   obs.etape("seuil franchi : alerte convertie en notification");
@@ -148,16 +148,16 @@ test("maintenance préventive : compteur, plan, alerte, planification, indicateu
   obs.etape("motif de report puis report de l'ordre préventif");
   const motif = `Pièce attendue ${RUN}`;
   await page.goto("/maintenance/settings");
-  await page.getByLabel("Type").selectOption("postponement_reason");
+  await page.getByLabel("Type", { exact: true }).selectOption("postponement_reason");
   await page.getByLabel("Code", { exact: true }).fill(`RP${RUN}`.slice(0, 30));
   await page.getByLabel("Libellé", { exact: true }).fill(motif);
-  await page.getByRole("button", { name: "Ajouter" }).click();
+  await page.getByRole("button", { name: "Ajouter", exact: true }).click();
   await expect(toast(page, "Référence ajoutée")).toHaveCount(1);
   const ajouterReference = async (kind: string, code: string, libelle: string) => {
-    await page.getByLabel("Type").selectOption(kind);
+    await page.getByLabel("Type", { exact: true }).selectOption(kind);
     await page.getByLabel("Code", { exact: true }).fill(code.slice(0, 30));
     await page.getByLabel("Libellé", { exact: true }).fill(libelle);
-    await page.getByRole("button", { name: "Ajouter" }).click();
+    await page.getByRole("button", { name: "Ajouter", exact: true }).click();
     await expect(page.locator("tr").filter({ hasText: libelle })).toBeVisible();
   };
   const dommage = `Usure ${RUN}`, partie = `Roulement ${RUN}`;

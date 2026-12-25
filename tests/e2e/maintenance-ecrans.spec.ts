@@ -63,7 +63,7 @@ for (const largeur of [390, 1440]) {
     // Au téléphone la barre d'onglets défile : l'onglet ouvert par l'adresse est amené à l'écran.
     await expect(page.getByRole("tab", { name: "Équipes" })).toBeInViewport({ ratio: 0.9 });
     expect(await debordement(page)).toBeLessThanOrEqual(0);
-    await page.goto("/maintenance/settings");
+    await page.goto("/maintenance/settings?tab=planning");
     await expect(page.getByLabel("Retirer les jours fériés RH de la capacité des équipes")).toBeVisible({ timeout: 30_000 });
     await expect(page.getByTestId("eam-crews")).toHaveCount(0);
     expect(await debordement(page)).toBeLessThanOrEqual(0);

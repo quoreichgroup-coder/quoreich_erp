@@ -12,7 +12,7 @@ test.skip(!identifiants(), "identifiants du compte de test absents");
 const toast = (page: Page, text: string | RegExp) => page.locator("[data-sonner-toast]").filter({ hasText: text });
 
 async function separationDesTaches(page: Page, active: boolean) {
-  await page.goto("/maintenance/settings");
+  await page.goto("/maintenance/settings?tab=orders");
   const sod = page.getByRole("switch", { name: /ne peut pas le libérer/ });
   await expect(sod).toBeVisible();
   if ((await sod.getAttribute("aria-checked")) === String(active)) return;

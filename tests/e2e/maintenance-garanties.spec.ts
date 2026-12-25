@@ -82,7 +82,7 @@ for (const largeur of [390, 1440]) {
     await expect(rapport.getByRole("button", { name: "Nouvelle garantie" })).toHaveCount(0);
     expect(await debordement(page), "rapport sans débordement").toBeLessThanOrEqual(0);
 
-    await page.goto("/maintenance/settings");
+    await page.goto("/maintenance/settings?tab=warranties");
     const reglages = page.getByTestId("eam-warranty-settings");
     await expect(reglages.getByLabel("Contrôle de garantie")).toHaveValue("warn", { timeout: 30_000 });
     await expect(reglages.getByRole("button", { name: "Enregistrer le contrôle de garantie" })).toBeDisabled();

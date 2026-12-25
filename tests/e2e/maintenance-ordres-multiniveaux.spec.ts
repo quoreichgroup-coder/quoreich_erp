@@ -110,7 +110,7 @@ test("planification au téléphone : pas de Gantt, le sous-ordre cite son ordre 
 test("paramètres : niveaux d'ordres admis", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 900 });
   await seedMaintenance(page);
-  await page.goto("/maintenance/settings");
+  await page.goto("/maintenance/settings?tab=orders");
   const carte = page.getByTestId("eam-order-depth-settings");
   await expect(carte).toBeVisible({ timeout: 30_000 });
   const champ = carte.getByLabel("Niveaux d'ordres admis");

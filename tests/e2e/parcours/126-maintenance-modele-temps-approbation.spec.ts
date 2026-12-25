@@ -15,7 +15,7 @@ const toast = (page: Page, text: string | RegExp) => page.locator("[data-sonner-
 const jour = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
 
 async function parametres(page: Page, choix: { calendrier: boolean; approbation: boolean; deuxieme?: boolean }) {
-  await page.goto("/maintenance/settings");
+  await page.goto("/maintenance/settings?tab=planning");
   await page.getByLabel("Temps d'ouverture des équipements").selectOption(choix.calendrier ? "calendar" : "continuous");
   if (choix.calendrier) {
     await page.getByLabel("Calendrier d'ouverture").selectOption("");

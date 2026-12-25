@@ -1,10 +1,9 @@
 import { GridNoMatch, GridStatus, useGrid } from "@/components/maintenance/common/grid";
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatDate } from "@/components/maintenance/MaintenanceCommon";
 import { FormDialog, TextField } from "@/components/maintenance/MaintenanceForms";
@@ -20,6 +19,7 @@ import {
 import { formatNumber } from "@/lib/locale-format";
 import { tr } from "@/i18n";
 import { lazyValue } from "@/i18n/lazy-value";
+import { cn } from "@/lib/utils";
 import { usePaged } from "@/components/maintenance/common/lists";
 
 const PLAN_STATUS_LABEL: Record<string, string> = lazyValue(() => ({ active: tr("maintenance:labels.plan_status.active"), inactive: tr("maintenance:labels.plan_status.inactive"), draft: tr("maintenance:labels.plan_status.draft") }));
@@ -59,24 +59,31 @@ export function PlansCard({ tenantId, setup, plans, points, strategies }: {
     if (id) next.set("plan", id); else next.delete("plan");
     return next;
   });
+  // Fiche ouverte à côté de la liste (comme un ordre ou un avis) : la liste ne garde alors que code, plan et statut.
+  const opener = useRef<HTMLElement | null>(null);
+  const show = (id: string) => { opener.current = document.activeElement as HTMLElement | null; open(id); };
+  const selected = plans.find((p) => p.id === params.get("plan"));
+  // Le focus revient sur le plan cliqué une fois la liste réaffichée (au téléphone, elle est masquée par la fiche).
+  const isOpen = Boolean(selected);
+  useEffect(() => { if (!isOpen && opener.current) { opener.current.focus(); opener.current = null; } }, [isOpen]);
+  const listOnly = selected ? "md:hidden" : undefined;
   const grid = useGrid<MaintenancePlan>("plans", [
-    { key: "code", label: tr("maintenance:preventive.code"), kind: "primary", text: (p) => p.code, cell: (p) => <><button type="button" className={`${link} font-mono text-xs`} onClick={() => open(p.id)}
+    { key: "code", label: tr("maintenance:preventive.code"), kind: "primary", text: (p) => p.code, cell: (p) => <><button type="button" className={`${link} font-mono text-xs`} onClick={() => show(p.id)}
               aria-label={tr("maintenance:plan.open", { code: p.code })}>{p.code}</button></> },
     { key: "name", label: tr("maintenance:preventive.plan"), wide: true, text: (p) => p.name, cell: (p) => <>{p.name}{p.kind === "counter" && p.point_code &&
               <div className="text-xs text-muted-foreground">{tr("maintenance:preventive.compteur")} {p.point_code} : {p.current_counter !== null
                 ? counter(p.current_counter, p.point_unit) : tr("maintenance:preventive.aucun_releve_2")}</div>}</> },
-    { key: "equipment", label: tr("maintenance:preventive.equipement"), text: (p) => p.equipment_code, cell: (p) => <>{p.equipment_code}</> },
-    { key: "cycle", label: tr("maintenance:preventive.cycle"), text: (p) => p.cycles.map(every).join(" + "), cell: (p) => <>{p.cycles.map(every).join(" + ")}{p.scheduling === "from_completion" ? tr("maintenance:preventive.depuis_realisation") : ""}
+    { key: "equipment", label: tr("maintenance:preventive.equipement"), headClassName: listOnly, cellClassName: listOnly, text: (p) => p.equipment_code, cell: (p) => <>{p.equipment_code}</> },
+    { key: "cycle", label: tr("maintenance:preventive.cycle"), headClassName: listOnly, cellClassName: listOnly, text: (p) => p.cycles.map(every).join(" + "), cell: (p) => <>{p.cycles.map(every).join(" + ")}{p.scheduling === "from_completion" ? tr("maintenance:preventive.depuis_realisation") : ""}
               <div className="text-xs text-muted-foreground">{tr("maintenance:plan.next")} : {nextDue(p)}</div></> },
     { key: "status", label: tr("maintenance:preventive.statut"), wide: true, filter: "values", text: (p) => PLAN_STATUS_LABEL[p.status] ?? p.status, cell: (p) => <>{PLAN_STATUS_LABEL[p.status] ?? p.status}
               {p.last_call_error && <div className="text-xs text-destructive" data-testid="eam-plan-error">
                 {tr("maintenance:audit.plan_error")} : {p.last_call_error}</div>}</> },
-    { key: "calls", label: tr("maintenance:preventive.derniers_appels"), wide: true, cellClassName: "text-xs", cell: (p) => <>{p.calls.slice(0, 3).map((c) => <div key={c.id}>
+    { key: "calls", label: tr("maintenance:preventive.derniers_appels"), wide: true, headClassName: listOnly, cellClassName: cn("text-xs", listOnly), cell: (p) => <>{p.calls.slice(0, 3).map((c) => <div key={c.id}>
               {due(c, p.point_unit)} · {CALL_STATUS_LABEL[c.status] ?? c.status}{c.order_number ? ` · ${c.order_number}` : ""}</div>)}
-              {p.calls.length > 3 && <button type="button" className={link} onClick={() => open(p.id)}>{tr("maintenance:plan.all_calls", { n: p.calls.length })}</button>}
+              {p.calls.length > 3 && <button type="button" className={link} onClick={() => show(p.id)}>{tr("maintenance:plan.all_calls", { n: p.calls.length })}</button>}
               {p.calls.length === 0 && <span className="text-muted-foreground">{tr("maintenance:preventive.aucun")}</span>}</> },
   ], shown);
-  const selected = plans.find((p) => p.id === params.get("plan"));
 
   const schedule = async (plan?: MaintenancePlan) => {
     const reply = await run("run_scheduling", plan ? { plan_id: plan.id } : {});
@@ -91,7 +98,8 @@ export function PlansCard({ tenantId, setup, plans, points, strategies }: {
   };
 
   const pagedGridRows = usePaged(grid.rows);
-  return <Card>
+  return <div className={selected ? "grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]" : undefined}>
+  <Card className={selected ? "max-xl:hidden" : undefined}>
     <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
       <CardTitle>{tr("maintenance:preventive.plans_de_maintenance")}</CardTitle>
       <div className="flex flex-wrap gap-2">
@@ -107,7 +115,7 @@ export function PlansCard({ tenantId, setup, plans, points, strategies }: {
       <Table aria-label={tr("maintenance:preventive.plans_de_maintenance")} mobileColumns={grid.mobileColumns}>
         <TableHeader><TableRow>{grid.heads()}</TableRow></TableHeader>
         <TableBody>
-          {pagedGridRows.rows.map((p) => <TableRow key={p.id}>{grid.cells(p)}</TableRow>)}
+          {pagedGridRows.rows.map((p) => <TableRow key={p.id} data-state={p.id === selected?.id ? "selected" : undefined}>{grid.cells(p)}</TableRow>)}
           <GridNoMatch grid={grid} />
           {shown.length === 0 && <TableRow><TableCell colSpan={grid.span} className="text-center text-muted-foreground">
             {plans.length === 0 ? tr("maintenance:preventive.aucun_plan_creez_en_un_pour_generer_des_ordres") : tr("maintenance:plan.no_match")}</TableCell></TableRow>}
@@ -115,12 +123,13 @@ export function PlansCard({ tenantId, setup, plans, points, strategies }: {
       </Table>
       {pagedGridRows.bar}
     </CardContent>
-    {selected && !form && <PlanPanel plan={selected} setup={setup} canEdit={can} busy={busy} onClose={() => open(null)} onEdit={() => setForm(selected)}
+  </Card>
+    {selected && <PlanPanel key={selected.id} plan={selected} setup={setup} canEdit={can} busy={busy} onClose={() => open(null)} onEdit={() => setForm(selected)}
       onRetry={() => schedule(selected)} onRun={async (action, data, done) => Boolean(await run(action, data, done))} />}
     {form && <PlanDialog tenantId={tenantId} setup={setup} plan={form === "new" ? null : form} points={points} strategies={strategies} busy={busy}
       onClose={() => setForm(null)}
       onSubmit={async (d) => { if (await run("save_plan", d, tr("maintenance:messages.plan_enregistre"))) setForm(null); }} />}
-  </Card>;
+  </div>;
 }
 
 const HISTORY_PAGE = 15;
@@ -132,6 +141,9 @@ function PlanPanel({ plan, setup, canEdit, busy, onClose, onEdit, onRetry, onRun
   const [skipping, setSkipping] = useState<MaintenancePlanCall | null>(null);
   const [reason, setReason] = useState("");
   const [shown, setShown] = useState(HISTORY_PAGE);
+  // Le plan ouvert prend le focus : au téléphone il remplace la liste, au lecteur d'écran il est annoncé.
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { heading.current?.focus(); }, []);
   const active = plan.status === "active";
   const byCounter = plan.kind === "counter";
   const unit = plan.point_unit;
@@ -155,9 +167,12 @@ function PlanPanel({ plan, setup, canEdit, busy, onClose, onEdit, onRetry, onRun
   if (plan.strategy_code) facts.push([tr("maintenance:preventive.strategie"), plan.strategy_code]);
   facts.push([tr("maintenance:plan.warehouse"), warehouse ?? "—"], [tr("maintenance:preventive.priorite_des_ordres"), PRIORITY_LABEL[plan.priority ?? "medium"]]);
 
-  return <Dialog open onOpenChange={(open) => !open && onClose()}><DialogContent className="max-h-[90vh] max-w-4xl overflow-y-auto" data-testid="eam-plan-panel">
-    <DialogHeader><DialogTitle>{plan.code} — {plan.name}</DialogTitle></DialogHeader>
-    <div className="min-w-0 space-y-5">
+  return <Card data-testid="eam-plan-panel" className="min-w-0">
+    <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-2 space-y-0">
+      <CardTitle ref={heading} tabIndex={-1} className="scroll-mt-4 break-words leading-tight outline-none max-md:text-xl">{plan.code} — {plan.name}</CardTitle>
+      <Button variant="ghost" size="sm" className="max-md:min-h-11" onClick={onClose}>{tr("maintenance:notice_types.sheet_close")}</Button>
+    </CardHeader>
+    <CardContent className="min-w-0 space-y-5">
       <div className="flex flex-wrap gap-2">
         <Button disabled={!canEdit || busy} onClick={onEdit}>{tr("maintenance:plan.edit")}</Button>
         <Button variant="outline" disabled={!canEdit || busy} onClick={() => onRun("save_plan",
@@ -198,7 +213,7 @@ function PlanPanel({ plan, setup, canEdit, busy, onClose, onEdit, onRetry, onRun
         {plan.calls.length > shown && <Button size="sm" variant="ghost" onClick={() => setShown((n) => n + HISTORY_PAGE)}>
           {tr("maintenance:plan.more", { n: plan.calls.length - shown })}</Button>}
       </Section>
-    </div>
+    </CardContent>
     {skipping && <FormDialog title={tr("maintenance:plan.skip_named", { due: due(skipping, unit) })} busy={busy} canSubmit={reason.trim() !== ""}
       submitLabel={tr("maintenance:plan.skip_confirm")} onClose={() => setSkipping(null)}
       onSubmit={async () => { if (await onRun("skip_call", { id: skipping.id, reason: reason.trim() }, tr("maintenance:plan.skipped"))) setSkipping(null); }}>
@@ -206,5 +221,5 @@ function PlanPanel({ plan, setup, canEdit, busy, onClose, onEdit, onRetry, onRun
         ? tr("maintenance:plan.skip_help_order", { number: skipping.order_number }) : tr("maintenance:plan.skip_help")}</p>
       <TextField id="eam-skip-reason" label={tr("maintenance:preventive.motif")} value={reason} onChange={setReason} required />
     </FormDialog>}
-  </DialogContent></Dialog>;
+  </Card>;
 }

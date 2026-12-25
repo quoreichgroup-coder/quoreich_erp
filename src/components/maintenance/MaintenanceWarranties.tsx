@@ -74,7 +74,7 @@ export function MaintenanceWarranties({ tenantId, setup, mode = "master", equipm
   const body = <>
     <LoadError query={data} />
     {mode === "report" && data.data && data.data.alert_days == null && <p className="mb-2 text-sm text-muted-foreground">
-      {tr("maintenance:warranties.no_alert_days")} <Link className={link} to="/maintenance/settings">{tr("maintenance:warranties.open_settings")}</Link></p>}
+      {tr("maintenance:warranties.no_alert_days")} <Link className={link} to="/maintenance/settings?tab=warranties">{tr("maintenance:warranties.open_settings")}</Link></p>}
     {equipmentId && data.data?.asset_warranty_expiry && all.length === 0 && <p className="mb-2 text-sm text-muted-foreground" data-testid="eam-warranty-asset">
       {tr("maintenance:warranties.asset_info", { date: formatDate(data.data.asset_warranty_expiry) })}</p>}
     {!equipmentId && <div className="mb-2 max-w-xs">

@@ -22,7 +22,7 @@ test("maintenance : équipe et cycle de rotation, capacité du poste", async ({ 
   obs.etape("cycle 14 jours à 12 h puis 14 jours de repos");
   await page.goto("/");
   await verifierSocieteE2E(page);
-  await page.goto("/maintenance/settings");
+  await page.goto("/maintenance/settings?tab=planning");
   await expect(page.getByLabel("Retirer les jours fériés RH de la capacité des équipes")).toBeChecked({ timeout: 30_000 });
   // R5 : équipes et cycles sont un onglet des Données de base ; le lien des Paramètres y mène.
   await page.getByRole("link", { name: "Ouvrir l'onglet Équipes" }).click();

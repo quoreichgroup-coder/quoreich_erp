@@ -22,6 +22,7 @@ const PAGES = [
   "/maintenance/transactions?tab=preventive&section=forecast",
   "/maintenance/reporting", "/maintenance/reporting?tab=reliability", "/maintenance/reporting?tab=trends",
   "/maintenance/reporting?tab=technicians", "/maintenance/reporting?tab=orders", "/maintenance/control", "/maintenance/settings",
+  ...["orders", "execution", "planning", "warranties"].map((x) => `/maintenance/settings?tab=${x}`),
 ];
 
 /** Largeur de la page et, si elle déborde, les éléments les plus profonds qui dépassent l'écran (pour corriger). */
@@ -81,7 +82,7 @@ async function contenuDansLEcran(page: Page, nom: string | RegExp) {
 }
 
 async function separationDesTaches(page: Page, active: boolean) {
-  await page.goto("/maintenance/settings");
+  await page.goto("/maintenance/settings?tab=orders");
   const sod = page.getByRole("switch", { name: /ne peut pas le libérer/ });
   await expect(sod).toBeVisible();
   if ((await sod.getAttribute("aria-checked")) === String(active)) return;

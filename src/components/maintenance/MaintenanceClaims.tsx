@@ -168,7 +168,7 @@ export function UnclaimedOrders({ rows, claimDays, canClaim, canExport, onClaim 
       <div>
         <CardTitle>{t("unclaimed_title")}</CardTitle>
         <p className="mt-1 text-sm text-muted-foreground">{claimDays == null ? t("unclaimed_no_days") : t("unclaimed_days", { days: claimDays })}{" "}
-          {claimDays == null && <Link className={link} to="/maintenance/settings">{tr("maintenance:warranties.open_settings")}</Link>}</p>
+          {claimDays == null && <Link className={link} to="/maintenance/settings?tab=warranties">{tr("maintenance:warranties.open_settings")}</Link>}</p>
       </div>
       <ExportButtons label={t("unclaimed_export")} rows={unclaimedExportRows(rows)} columns={unclaimedExportColumns()}
         filename="ordres-sous-garantie-sans-reclamation" disabled={!canExport} />

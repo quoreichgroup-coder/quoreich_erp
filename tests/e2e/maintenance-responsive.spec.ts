@@ -9,7 +9,8 @@ const PAGES = ["/maintenance", `${T}notifications`, `${T}orders`, `${T}orders&or
   `${D}equipment`, `${D}equipment&equipment=e0`, `${D}locations`, `${D}work-centers`, `${D}calendars`, `${D}task-lists`, `${D}classes`, `${D}crews`,
   `${T}preventive&section=points`, `${T}preventive&section=alerts`, `${T}preventive&section=forecast`,
   "/maintenance/reporting", "/maintenance/reporting?tab=reliability", "/maintenance/reporting?tab=trends", "/maintenance/reporting?tab=technicians",
-  "/maintenance/reporting?tab=orders", "/maintenance/control", "/maintenance/settings"];
+  "/maintenance/reporting?tab=orders", "/maintenance/control", "/maintenance/settings",
+  ...["orders", "execution", "planning", "warranties"].map((x) => `/maintenance/settings?tab=${x}`)];
 
 const cadre = async (l: Locator) => {
   const b = await l.boundingBox();
@@ -396,6 +397,10 @@ for (const width of [390, 1440]) test(`lot B à ${width}px : plan détaillé, ap
   await expect(page).toHaveURL(/plan=p0/);
   const panneau = page.getByTestId("eam-plan-panel");
   await expect(panneau.getByText("30 jours avant l'échéance (réglage de la société)")).toBeVisible();
+  // Fiche en panneau à côté de la liste, comme un ordre ou un avis : pas une fenêtre par-dessus.
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  const liste = page.getByRole("table", { name: "Plans de maintenance" });
+  if (width >= 1280) await expect(liste).toBeVisible(); else await expect(liste).toBeHidden();
   const historique = panneau.getByTestId("eam-plan-history");
   for (let i = 0; i < 5; i++) await expect(historique.getByRole("link", { name: `OTM-2026-010${i}` })).toBeVisible();
   await expect(historique.getByText("Usine à l'arrêt")).toBeVisible();
@@ -438,6 +443,11 @@ for (const width of [390, 1440]) test(`lot B à ${width}px : plan détaillé, ap
     { interval_value: 6, unit: "month", task_list_code: "G-VID" }]);
   expect(donnees).not.toHaveProperty("start_date");
   expect(donnees).not.toHaveProperty("scheduling");
+  // « Fermer » rend la liste et remet le focus sur le plan cliqué.
+  await panneau.getByRole("button", { name: "Fermer", exact: true }).click();
+  await expect(panneau).toHaveCount(0);
+  await expect(liste).toBeVisible();
+  await expect(page.getByRole("button", { name: "Ouvrir le plan PL-0" })).toBeFocused();
 });
 
 for (const width of [390, 1440]) test(`lot C à ${width}px : charge incomplète signalée, comparatif au réel, période choisie, sauts visibles`, async ({ page }) => {
@@ -529,7 +539,7 @@ for (const width of LARGEURS) test(`équipes et rotations à ${width}px : cycle 
   await page.setViewportSize({ width, height: 900 });
   const inconnues = await seedMaintenance(page);
   // R5 : la règle de disponibilité reste un paramètre ; équipes et cycles sont un onglet des Données de base.
-  await page.goto("/maintenance/settings");
+  await page.goto("/maintenance/settings?tab=planning");
   await expect(page.getByLabel("Retirer les jours fériés RH de la capacité des équipes")).toBeChecked({ timeout: 30_000 });
   await page.getByRole("link", { name: "Ouvrir l'onglet Équipes" }).click();
   await expect(page).toHaveURL(/master-data\?tab=crews/);
