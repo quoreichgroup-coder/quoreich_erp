@@ -245,6 +245,10 @@ class AccountingSetupApiIT {
             .content("{\"glAccountId\":\"" + accountId("601") + "\"}"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.roles[?(@.roleCode == 'MAINTENANCE_PARTS')].accountCode").value("601"));
+    // Sans le rôle administrateur : refus, et le compte reste en place.
+    mockMvc.perform(delete(path + "MAINTENANCE_PARTS").with(as(ALPHA_LECTEUR))).andExpect(status().isForbidden());
+    mockMvc.perform(get("/api/v1/accounting/setup").with(admin()))
+        .andExpect(jsonPath("$.roles[?(@.roleCode == 'MAINTENANCE_PARTS')].accountCode").value("601"));
     mockMvc.perform(delete(path + "MAINTENANCE_PARTS").with(admin()))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.complete").value(true))

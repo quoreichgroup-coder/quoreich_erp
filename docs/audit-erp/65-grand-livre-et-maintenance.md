@@ -328,9 +328,10 @@ Sur l'écran, seul l'**administrateur de la société** change ces comptes, comm
 | Vérification | Résultat |
 |---|---|
 | `GrandLivreMaintenanceIT` (rôles, nature, miroir dans les deux sens, journal, retrait) | 2 tests, verts |
-| `AccountingSetupApiIT` (nature refusée avec message, retrait, rôle obligatoire refusé) | 7 tests, verts |
+| `AccountingSetupApiIT` (nature refusée avec message, retrait, rôle obligatoire refusé, retrait refusé sans le rôle administrateur) | 7 tests, verts |
 | `MaintenanceEamCompletIT`, `MaintenanceAuditProfondIT`, **non modifiés** | 27 tests, verts |
 | Migration depuis une base vide par Flyway, au démarrage de l'API | V479 appliquée |
+| Reprise répétée sur une base en V478 avec des réglages existants : comptes corrects, compte de mauvaise nature, pièces seules, compte inactif | Appliquée ; 8 rôles repris, aucun réglage modifié |
 | Parcours simulé `maintenance-comptabilisation.spec.ts`, 1440 et 390 px | 2 tests, verts |
 | **Parcours connecté** `150-gl-maintenance.spec.ts` (D12) : 2 pièces à 2 500 et 1,5 h à 5 000 donnent DR 6058 / CR 311 pour 5 000 et DR 6248 / CR 7248 pour 7 500, aucun écart de concordance pour l'ordre | Vert, sur site seulement |
 
