@@ -101,8 +101,8 @@ test("maintenance : avis de panne, ordre, remise en service et clôture de l'avi
     await d.getByLabel("Durée réelle (heures) *").fill("1");
     await d.getByRole("switch", { name: /Travaux terminés/ }).click();
     await d.getByRole("button", { name: "Enregistrer" }).click();
-    await expect(d).toBeHidden();
-    await actionOrdre(page, "Clôture technique");
+    // V468 : dernière opération terminée, la clôture technique s'ouvre seule.
+    await expect(page.locator("#eam-close-notes")).toBeVisible();
     d = page.getByRole("dialog");
     // L'avis signale une panne ouverte : la clôture demande la remise en service, proposée à maintenant.
     await expect(d.getByLabel("Remise en service de l’équipement")).not.toHaveValue("", { timeout: 15_000 });

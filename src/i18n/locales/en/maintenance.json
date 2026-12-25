@@ -2019,5 +2019,19 @@
     "release_title": "Before release",
     "close_blocked": "Closure blocked",
     "damage": "Damage"
+  },
+  "settings_nav": {
+    "summary": "Settings sections",
+    "summary_help": "Set up maintenance in this order. Each section is saved on its own.",
+    "base": "Base data",
+    "base_help": "What notifications and orders use: symptoms, causes, damages, reasons, notification types and delays by priority.",
+    "orders": "Work orders",
+    "orders_help": "Who releases an order, what is checked before release and closure, and sub-orders.",
+    "execution": "Execution, preventive and posting",
+    "execution_help": "Time entry, end-of-job checks, preventive maintenance, part issues and posting to accounting.",
+    "planning": "Planning and crews",
+    "planning_help": "Equipment availability, frozen schedule and people availability.",
+    "warranties": "Warranties",
+    "warranties_help": "Equipment warranties and supplier claims."
   }
 }

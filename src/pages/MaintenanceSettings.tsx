@@ -1,5 +1,5 @@
 import { OrderDepthSettingsCard } from "@/components/maintenance/orders/OrderTree";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -91,9 +91,9 @@ function Settings({ tenantId, setup }: { tenantId: string; setup: MaintenanceSet
     }
   };
   const pagedSetupReferences = usePaged(setup.references);
-  return <div className="grid gap-4 lg:grid-cols-2">
-    {/* Une zone par carte : enregistrer l'une ne remonte pas les autres tant qu'elles portent une saisie. */}
-    <UnsavedZone version={version}><ReleaseCard setup={setup} canEdit={canEdit} busy={mutation.isPending} run={run} /></UnsavedZone>
+  // Cinq rubriques, dans l'ordre où une société règle la maintenance : d'abord ses données de base, puis le cycle de l'ordre.
+  const sections: { id: string; title: string; help: string; cards: ReactNode }[] = [
+    { id: "base", title: tr("maintenance:settings_nav.base"), help: tr("maintenance:settings_nav.base_help"), cards: <>
     <Card>
       <CardHeader><CardTitle>{tr("maintenance:settings.referentiels")}</CardTitle></CardHeader>
       <CardContent className="space-y-3">
@@ -119,13 +119,41 @@ function Settings({ tenantId, setup }: { tenantId: string; setup: MaintenanceSet
       </CardContent>
     </Card>
     <NotificationTypesSettings tenantId={tenantId} setup={setup} />
-    <ReleaseChecksSettings tenantId={tenantId} setup={setup} />
+    </> },
+    { id: "orders", title: tr("maintenance:settings_nav.orders"), help: tr("maintenance:settings_nav.orders_help"), cards: <>
+    {/* Une zone par carte : enregistrer l'une ne remonte pas les autres tant qu'elles portent une saisie. */}
+    <UnsavedZone version={version}><ReleaseCard setup={setup} canEdit={canEdit} busy={mutation.isPending} run={run} /></UnsavedZone>
+    <UnsavedZone version={version}><OrderDepthSettingsCard tenantId={tenantId} setup={setup} /></UnsavedZone>
+    <div className="lg:col-span-2"><ReleaseChecksSettings tenantId={tenantId} setup={setup} /></div>
+    </> },
+    { id: "execution", title: tr("maintenance:settings_nav.execution"), help: tr("maintenance:settings_nav.execution_help"), cards: <>
     <UnsavedZone version={version}><MaintenanceAdvancedSettings tenantId={tenantId} setup={setup} /></UnsavedZone>
-    <UnsavedZone version={version}><MaintenanceTimeSettings tenantId={tenantId} setup={setup} /></UnsavedZone>
     <UnsavedZone version={version}><MaintenanceAuditSettings tenantId={tenantId} setup={setup} /></UnsavedZone>
+    </> },
+    { id: "planning", title: tr("maintenance:settings_nav.planning"), help: tr("maintenance:settings_nav.planning_help"), cards: <>
+    <UnsavedZone version={version}><MaintenanceTimeSettings tenantId={tenantId} setup={setup} /></UnsavedZone>
     <UnsavedZone version={version}><CrewAvailabilityRules tenantId={tenantId} setup={setup} /></UnsavedZone>
+    </> },
+    { id: "warranties", title: tr("maintenance:settings_nav.warranties"), help: tr("maintenance:settings_nav.warranties_help"), cards: <>
     <UnsavedZone version={version}><WarrantySettingsCard tenantId={tenantId} setup={setup} /></UnsavedZone>
     <UnsavedZone version={version}><ClaimSettingsCard tenantId={tenantId} setup={setup} /></UnsavedZone>
-    <UnsavedZone version={version}><OrderDepthSettingsCard tenantId={tenantId} setup={setup} /></UnsavedZone>
+    </> },
+  ];
+  return <div className="space-y-6">
+    <nav aria-label={tr("maintenance:settings_nav.summary")} data-testid="eam-settings-summary" className="rounded-md border border-border bg-card p-3">
+      <p className="mb-2 text-sm font-medium">{tr("maintenance:settings_nav.summary_help")}</p>
+      <ol className="flex flex-wrap gap-2 text-sm">
+        {sections.map((x, i) => <li key={x.id}>
+          <a href={`#eam-settings-${x.id}`} className="inline-flex min-h-9 items-center rounded-full border border-border px-3 underline-offset-4 hover:underline max-md:min-h-11">
+            {i + 1}. {x.title}</a></li>)}
+      </ol>
+    </nav>
+    {sections.map((x, i) => <section key={x.id} id={`eam-settings-${x.id}`} aria-labelledby={`eam-settings-${x.id}-title`} className="scroll-mt-4 space-y-3">
+      <div>
+        <h2 id={`eam-settings-${x.id}-title`} className="text-lg font-semibold">{i + 1}. {x.title}</h2>
+        <p className="text-sm text-muted-foreground">{x.help}</p>
+      </div>
+      <div className="grid gap-4 lg:grid-cols-2">{x.cards}</div>
+    </section>)}
   </div>;
 }

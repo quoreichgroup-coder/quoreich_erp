@@ -2019,5 +2019,19 @@
     "release_title": "Avant la libération",
     "close_blocked": "Clôture bloquée",
     "damage": "Dommage"
+  },
+  "settings_nav": {
+    "summary": "Rubriques des paramètres",
+    "summary_help": "Réglez la maintenance dans cet ordre. Chaque rubrique s’enregistre à part.",
+    "base": "Données de base",
+    "base_help": "Ce que les avis et les ordres utilisent : symptômes, causes, dommages, motifs, types d’avis et délais par priorité.",
+    "orders": "Ordres de travail",
+    "orders_help": "Qui libère un ordre, ce qui est vérifié avant de le libérer et de le clore, et les sous-ordres.",
+    "execution": "Exécution, préventif et comptabilisation",
+    "execution_help": "Saisie du temps, contrôles de fin d’intervention, préventif, sorties de pièces et passage en comptabilité.",
+    "planning": "Planification et équipes",
+    "planning_help": "Disponibilité des équipements, planning figé et disponibilité des personnes.",
+    "warranties": "Garanties",
+    "warranties_help": "Garanties des équipements et réclamations aux fournisseurs."
   }
 }
