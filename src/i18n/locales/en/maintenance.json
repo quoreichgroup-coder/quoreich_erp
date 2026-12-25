@@ -232,6 +232,8 @@
     "libelle_2": "Label"
   },
   "common": {
+    "load_failed": "Loading failed.",
+    "retry": "Retry",
     "chargement": "Loading…",
     "en_developpement": "In development"
   },
@@ -1500,7 +1502,25 @@
     "clear_filters": "Clear column filters ({{n}})",
     "reset_columns": "Default columns",
     "loaded_only": "Column sorting and filters apply to the {{shown}} loaded rows, out of {{total}}. Narrow the search to see everything.",
-    "no_match": "No row matches the column filters."
+    "no_match": "No row matches the column filters.",
+    "filter_not_contains": "Filter: does not contain",
+    "filter_equals": "Filter: equals",
+    "filter_starts": "Filter: starts with",
+    "filter_gt": "Filter: greater than",
+    "filter_lt": "Filter: less than",
+    "condition": "Condition",
+    "condition2": "Second condition",
+    "filter_label": "{{op}}",
+    "filter_label2": "Second condition value",
+    "join": "Link between the two conditions",
+    "join_and": "And",
+    "join_or": "Or",
+    "sort_rank": "sort rank",
+    "sort_then": "Another column is already sorted. Add this one after it:",
+    "sort_then_asc": "Then smallest first",
+    "sort_then_desc": "Then largest first",
+    "sorted_by": "Sort: {{columns}}",
+    "reset_all": "Reset all"
   },
   "charts": {
     "top_n": "Top {{shown}} of {{total}}. The table below shows them all.",
@@ -1788,5 +1808,34 @@
     "settings_invalid": "A whole number from 1 to 5.",
     "settings_save": "Save the levels",
     "export_parent": "Superior order"
+  },
+  "orders_list": {
+    "tab_all": "All",
+    "tab_open": "In progress",
+    "tab_done": "Completed",
+    "situation": "Order situation",
+    "count": "{{n}} row(s) in the selection",
+    "export_all": "Export the selection ({{n}})",
+    "export_checked": "Export checked rows ({{n}})",
+    "expand": "Show the operations of {{number}}",
+    "collapse": "Hide the operations of {{number}}",
+    "operations_of": "Operations of {{number}}",
+    "no_operations": "No operation.",
+    "col_center": "Work centre",
+    "col_crew": "Crew",
+    "col_state": "State",
+    "op_todo": "To do",
+    "op_started": "Started",
+    "op_done": "Done",
+    "tab_late": "Late",
+    "col_planned_cost": "Planned cost",
+    "planned_period": "Planned period",
+    "planned_from": "Planned from",
+    "planned_to": "Planned until",
+    "planned_clear": "Clear the period"
+  },
+  "order_sections": {
+    "label": "Parts of the order",
+    "attachments": "Attachments"
   }
 }

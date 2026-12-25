@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
-import { FieldSelect, formatDate } from "@/components/maintenance/MaintenanceCommon";
+import { FieldSelect, formatDate, LoadError } from "@/components/maintenance/MaintenanceCommon";
 import { PaginationBar } from "@/components/DataTableControls";
 import { useTableFeatures } from "@/hooks/use-table-features";
 import { useMaintenanceNotificationList, useMaintenanceRun } from "@/hooks/use-maintenance";
@@ -79,7 +79,7 @@ export function NotificationsTab({ tenantId, setup, onOrder }: { tenantId: strin
     <CardContent className="overflow-x-auto">
       {setup.equipment.length === 0 && <p className="mb-3 text-sm text-muted-foreground">
         {tr("maintenance:transactions.aucun_equipement_enregistrez_d_abord_les")}</p>}
-      {list.error && <p role="alert" className="text-sm text-destructive">{list.error.message}</p>}
+      <LoadError query={list} />
       <ListToolbar prefix="eam-notifications" state={filterState} shown={rows.length} total={list.data?.total ?? 0}
         statuses={[{ value: "new,qualified", label: tr("maintenance:ui.todo_notifications") },
           ...Object.entries(NOTIFICATION_STATUS_LABEL).map(([value, label]) => ({ value, label }))]} />

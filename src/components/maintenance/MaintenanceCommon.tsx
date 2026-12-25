@@ -1,6 +1,8 @@
 import { useEffect, type ReactNode } from "react";
 import { useLocation } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { Breadcrumb } from "@/components/Breadcrumb";
 import { GuidanceBanner } from "@/components/GuidanceBanner";
 import { PageHeader } from "@/components/PageHeader";
@@ -53,6 +55,22 @@ export function MaintenancePage({ title, description, children, actions }: {
         </>
         : setup.error ? <p role="alert" className="text-sm text-destructive">{setup.error.message}</p> : null}
   </PageShell>;
+}
+
+/**
+ * Échec du chargement d'une liste ou d'un bloc : le message de la base et « Réessayer ». Les lignes déjà chargées
+ * restent à l'écran : seule cette ligne signale que la dernière lecture a échoué.
+ */
+export function LoadError({ query, className }: {
+  query: { error: Error | null; refetch?: () => unknown; isFetching?: boolean }; className?: string;
+}) {
+  if (!query.error) return null;
+  return <div role="alert" className={cn("flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-destructive", className)}>
+    <span className="font-medium">{tr("maintenance:common.load_failed")}</span>
+    <span>{query.error.message}</span>
+    {query.refetch && <Button type="button" size="sm" variant="outline" className="h-7 text-xs text-foreground" disabled={query.isFetching}
+      onClick={() => { void query.refetch!(); }}>{tr("maintenance:common.retry")}</Button>}
+  </div>;
 }
 
 export function FieldSelect({ id, label, value, onChange, options, placeholder, disabled }: {

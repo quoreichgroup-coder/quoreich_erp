@@ -232,6 +232,8 @@
     "libelle_2": "Libellé"
   },
   "common": {
+    "load_failed": "Échec du chargement.",
+    "retry": "Réessayer",
     "chargement": "Chargement…",
     "en_developpement": "En développement"
   },
@@ -1500,7 +1502,25 @@
     "clear_filters": "Effacer les filtres de colonne ({{n}})",
     "reset_columns": "Colonnes par défaut",
     "loaded_only": "Le tri et les filtres des colonnes portent sur les {{shown}} lignes chargées, sur {{total}}. Affinez la recherche pour tout voir.",
-    "no_match": "Aucune ligne ne correspond aux filtres des colonnes."
+    "no_match": "Aucune ligne ne correspond aux filtres des colonnes.",
+    "filter_not_contains": "Filtrer : ne contient pas",
+    "filter_equals": "Filtrer : est égal à",
+    "filter_starts": "Filtrer : commence par",
+    "filter_gt": "Filtrer : plus grand que",
+    "filter_lt": "Filtrer : plus petit que",
+    "condition": "Condition",
+    "condition2": "Seconde condition",
+    "filter_label": "{{op}}",
+    "filter_label2": "Valeur de la seconde condition",
+    "join": "Lien entre les deux conditions",
+    "join_and": "Et",
+    "join_or": "Ou",
+    "sort_rank": "rang de tri",
+    "sort_then": "Une autre colonne est déjà triée. Ajouter celle-ci à la suite :",
+    "sort_then_asc": "Puis du plus petit",
+    "sort_then_desc": "Puis du plus grand",
+    "sorted_by": "Tri : {{columns}}",
+    "reset_all": "Tout réinitialiser"
   },
   "charts": {
     "top_n": "Les {{shown}} premiers sur {{total}}. Le tableau ci-dessous les montre tous.",
@@ -1788,5 +1808,34 @@
     "settings_invalid": "Un nombre entier de 1 à 5.",
     "settings_save": "Enregistrer les niveaux",
     "export_parent": "Ordre supérieur"
+  },
+  "orders_list": {
+    "tab_all": "Tous",
+    "tab_open": "En cours",
+    "tab_done": "Terminés",
+    "situation": "Situation des ordres",
+    "count": "{{n}} ligne(s) dans la sélection",
+    "export_all": "Exporter la sélection ({{n}})",
+    "export_checked": "Exporter les lignes cochées ({{n}})",
+    "expand": "Afficher les opérations de {{number}}",
+    "collapse": "Masquer les opérations de {{number}}",
+    "operations_of": "Opérations de {{number}}",
+    "no_operations": "Aucune opération.",
+    "col_center": "Poste",
+    "col_crew": "Effectif",
+    "col_state": "État",
+    "op_todo": "À faire",
+    "op_started": "Commencée",
+    "op_done": "Terminée",
+    "tab_late": "En retard",
+    "col_planned_cost": "Coût prévu",
+    "planned_period": "Période prévue",
+    "planned_from": "Prévu à partir du",
+    "planned_to": "Prévu jusqu'au",
+    "planned_clear": "Effacer la période"
+  },
+  "order_sections": {
+    "label": "Parties de l'ordre",
+    "attachments": "Pièces jointes"
   }
 }

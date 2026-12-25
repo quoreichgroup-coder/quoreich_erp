@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { FieldSelect, formatHours } from "@/components/maintenance/MaintenanceCommon";
+import { FieldSelect, formatHours, LoadError } from "@/components/maintenance/MaintenanceCommon";
 import { FormDialog, TextField } from "@/components/maintenance/MaintenanceForms";
 import { useMaintenanceRead, useMaintenanceRun } from "@/hooks/use-maintenance";
 import {
@@ -36,7 +36,7 @@ export function TaskListsTab({ tenantId, setup }: { tenantId: string; setup: Mai
       <Button disabled={!canEdit} onClick={() => setEditing("new")}>{tr("maintenance:task_lists.nouvelle_gamme")}</Button>
     </CardHeader>
     <CardContent className="overflow-x-auto">
-      {engineering.error && <p role="alert" className="text-sm text-destructive">{engineering.error.message}</p>}
+      <LoadError query={engineering} />
       {pagedLists.search}
       <Table aria-label={tr("maintenance:task_lists.gammes_d_entretien")} mobileColumns={[{ label: tr("maintenance:task_lists.code_2"), kind: "primary" }, { label: tr("maintenance:task_lists.nom_2") }, { label: tr("maintenance:task_lists.portee") }, { label: tr("maintenance:task_lists.operations") }, { label: tr("maintenance:task_lists.etat") }, { label: tr("maintenance:task_lists.actions"), kind: "actions" }]}>
         <TableHeader><TableRow>
