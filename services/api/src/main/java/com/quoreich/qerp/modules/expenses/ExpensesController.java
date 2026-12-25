@@ -46,10 +46,14 @@ import tools.jackson.databind.JsonNode;
 public class ExpensesController {
 
   static final Set<String> ACTIONS = Set.of("expense_report_submit", "expense_report_decide", "expense_report_post", "expense_report_pay",
-      "expense_report_cancel", "expense_advance_pay", "expense_advance_refund", "assign_expense_role");
+      "expense_report_cancel", "expense_advance_pay", "expense_advance_refund", "assign_expense_role",
+      // V470, V471 — annulations avec motif, date de comptabilisation proposée.
+      "expense_payment_cancel", "expense_report_reopen", "expense_advance_cancel", "expense_report_default_posting_date");
   static final Set<String> CATEGORY = Set.of("code", "name", "gl_account_id", "default_tax_code_id", "receipt_required_above", "max_amount_per_line", "is_active");
   static final Set<String> RATE = Set.of("kind", "code", "name", "unit", "rate", "category_id", "valid_from", "valid_to", "is_active");
-  static final Set<String> SETTINGS = Set.of("receipt_required_above", "max_report_amount", "late_submission_days", "updated_at");
+  static final Set<String> SETTINGS = Set.of("receipt_required_above", "max_report_amount", "late_submission_days", "updated_at",
+      // V470, V471 — liaison avec le grand livre.
+      "cancel_second_person", "auto_lettering", "reserve_gl_accounts", "posting_date_tolerance_days", "close_control", "stale_advance_days");
   static final Set<String> ALLOWED_TYPES = Set.of("image/jpeg", "image/png", "image/webp", "image/heic", "application/pdf");
 
   private final Sql sql;
@@ -163,6 +167,28 @@ public class ExpensesController {
   public JsonNode advances() {
     return sql.list("SELECT a.*, (SELECT to_jsonb(x) FROM (SELECT first_name, last_name FROM public.employees WHERE id = a.employee_id) x) AS employee"
         + " FROM public.expense_advances a ORDER BY a.advance_date DESC");
+  }
+
+  @GetMapping("/cancellations")
+  @Operation(operationId = "listExpenseCancellations", summary = "Annulations des notes de frais (remboursements, comptabilisations, avances) avec les pièces")
+  public JsonNode cancellations() {
+    return sql.list("SELECT c.*, (SELECT to_jsonb(x) FROM (SELECT report_number FROM public.expense_reports WHERE id = c.report_id) x) AS report,"
+        + " (SELECT to_jsonb(x) FROM (SELECT advance_number FROM public.expense_advances WHERE id = c.advance_id) x) AS advance,"
+        + " (SELECT to_jsonb(x) FROM (SELECT piece_number FROM public.journal_entries WHERE id = c.original_entry_id) x) AS original_entry,"
+        + " (SELECT to_jsonb(x) FROM (SELECT piece_number FROM public.journal_entries WHERE id = c.reversal_entry_id) x) AS reversal_entry"
+        + " FROM public.expense_cancellations c ORDER BY c.created_at DESC LIMIT 500");
+  }
+
+  @GetMapping("/ledger-reconciliation")
+  @Operation(operationId = "getExpenseLedgerReconciliation", summary = "Concordance des notes de frais et des avances avec le grand livre à une date")
+  public JsonNode ledgerReconciliation(@RequestParam(required = false) java.time.LocalDate asOf) {
+    return sql.list("SELECT * FROM public.expense_ledger_reconciliation(COALESCE(?::date, CURRENT_DATE)) x", asOf == null ? null : asOf.toString());
+  }
+
+  @GetMapping("/close-issues")
+  @Operation(operationId = "listExpenseCloseIssues", summary = "Contrôle des notes de frais avant la clôture d'une période (AAAA-MM)")
+  public JsonNode closeIssues(@RequestParam String period) {
+    return sql.list("SELECT * FROM public.expense_close_issues(?) x", period);
   }
 
   @GetMapping("/role-audit")

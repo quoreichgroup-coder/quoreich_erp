@@ -279,7 +279,7 @@ Revue avant publication (corrigée) :
 - Un précontrôle antérieur à la dernière modification d'un brouillon est signalé comme tel. Sa lecture est
   réservée au droit sensible, comme la route.
 - Suite web complète verte (321 fichiers, 1 797 tests) ; test simulé des écrans RH modifiés vert à 320 et 1 440 px ;
-  premier écran 267,9 Ko sous le plafond. Le parcours 95 n'a pas été rejoué après ces trois retouches de texte.
+  premier écran 267,9 Ko sous le plafond. Le parcours 95 a été rejoué après ces retouches, sur la tête de la PR #129 (avec 80, 108 et 109) : vert.
 
 Constats traités en partie : 23 (pas de charges par section), 25 (restent les codes de rôle cités dans des
 textes, comme `hr_auditor`, et `maskAmount`).

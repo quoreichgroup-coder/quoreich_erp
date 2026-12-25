@@ -687,7 +687,7 @@
     "/api/v1/projects/settings" : {
       "get" : {
         "tags" : [ "Projets" ],
-        "summary" : "Paramètres des projets (axe analytique)",
+        "summary" : "Paramètres des projets (axe analytique, dates, statuts ouverts, contrôle de clôture)",
         "operationId" : "getProjectSettings",
         "responses" : {
           "200" : {
@@ -38686,11 +38686,163 @@
         }
       }
     },
+    "/api/v1/expenses/ledger-reconciliation" : {
+      "get" : {
+        "tags" : [ "Notes de frais" ],
+        "summary" : "Concordance des notes de frais et des avances avec le grand livre à une date",
+        "operationId" : "getExpenseLedgerReconciliation",
+        "parameters" : [ {
+          "name" : "asOf",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JsonNode"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/expenses/employees" : {
       "get" : {
         "tags" : [ "Notes de frais" ],
         "summary" : "Salariés (pour la saisie des notes)",
         "operationId" : "listExpenseEmployees",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JsonNode"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/expenses/close-issues" : {
+      "get" : {
+        "tags" : [ "Notes de frais" ],
+        "summary" : "Contrôle des notes de frais avant la clôture d'une période (AAAA-MM)",
+        "operationId" : "listExpenseCloseIssues",
+        "parameters" : [ {
+          "name" : "period",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JsonNode"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/expenses/cancellations" : {
+      "get" : {
+        "tags" : [ "Notes de frais" ],
+        "summary" : "Annulations des notes de frais (remboursements, comptabilisations, avances) avec les pièces",
+        "operationId" : "listExpenseCancellations",
         "responses" : {
           "200" : {
             "description" : "OK",

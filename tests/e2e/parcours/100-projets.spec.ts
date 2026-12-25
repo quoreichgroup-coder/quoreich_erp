@@ -25,6 +25,9 @@ async function assurerAxeProjets(page: Page) {
   await page.goto("/projects/settings");
   const axe = page.getByLabel("Axe analytique des projets *");
   await expect(axe.locator("option", { hasText: `${AXE} — E2E Projets` })).toHaveCount(1);
+  await page.waitForLoadState("networkidle");
+  // V473 : l'axe est figé dès qu'un projet existe ; il est alors déjà le bon.
+  if (await axe.isDisabled()) return;
   if ((await axe.inputValue()) === "" || !(await axe.locator("option:checked").innerText()).startsWith(AXE)) {
     await axe.selectOption({ label: `${AXE} — E2E Projets` });
     await page.getByRole("button", { name: "Enregistrer" }).click();
@@ -149,6 +152,34 @@ test("projet : section, budget, note de frais imputée (barème, devise, avance)
   await page.getByLabel("Projet", { exact: true }).selectOption({ label: `${code} — Chantier ${RUN}` });
   await expect(page.getByTestId("project-ledger-row").filter({ hasText: "Note de frais" }).first()).toBeVisible();
   await expect(page.getByTestId("project-figures")).toContainText("47 797,85");
+
+  obs.etape("grand livre du projet : lien vers l'écriture, période");
+  const piece = page.getByTestId("project-ledger-row").first().getByRole("link").first();
+  await expect(piece).toHaveAttribute("href", /\/journal\/transactions\?entry=/);
+  await page.locator("#pj-ledger-from").fill("2099-01-01");
+  await expect(page.getByTestId("project-ledger-row")).toHaveCount(0);
+  await page.locator("#pj-ledger-from").fill("");
+  await expect(page.getByTestId("project-ledger-row").first()).toBeVisible();
+
+  obs.etape("réglages : axe figé, contrôle de clôture");
+  await page.goto("/projects/settings");
+  await expect(page.getByTestId("project-axis-locked")).toBeVisible();
+  await expect(page.getByLabel("Axe analytique des projets *")).toBeDisabled();
+  await expect(page.locator("#project-close-control")).toHaveValue("warn");
+
+  obs.etape("clôture du projet : pièces en cours listées, motif exigé");
+  await page.goto("/projects/transactions");
+  await page.getByLabel("Projet", { exact: true }).selectOption({ label: `${code} — Chantier ${RUN}` });
+  await page.getByTestId("project-status-actions").getByRole("button", { name: "Clôturer" }).click();
+  const cl = page.getByTestId("project-close-dialog");
+  await expect(cl).toBeVisible();
+  await expect(cl.getByTestId("project-open-document"), "la note est remboursée : plus rien en cours").toHaveCount(0);
+  await expect(cl.getByTestId("project-close-confirm")).toBeDisabled();
+  await cl.locator("#pj-close-reason").fill(`Fin ${RUN}`);
+  await cl.getByTestId("project-close-confirm").click();
+  await expect(page.locator("[data-sonner-toast]").filter({ hasText: "Statut du projet modifié" })).toBeVisible();
+  await page.goto("/projects/master-data");
+  await expect(page.getByTestId("project-row").filter({ hasText: code })).toContainText("Clôturé");
 
   await obs.joindre(testInfo);
   expect(obs.inattendus(), JSON.stringify(obs.inattendus(), null, 1)).toEqual([]);
