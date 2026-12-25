@@ -129,7 +129,7 @@ export function useGrid<T>(id: string, columns: GridColumn<T>[], rows: readonly 
       : <GridHead key={c.key} column={c} grid={grid} />),
     cells: (row: T) => ordered.map((c) => c.render
       ? cloneElement(c.render(row), { key: c.key })
-      : <TableCell key={c.key} className={cn(c.cellClassName, widths[c.key] && WIDTH_CLASS)} style={widthStyle(widths[c.key])}>{c.cell?.(row)}</TableCell>),
+      : <TableCell key={c.key} className={cn(c.cellClassName, widths[c.key] && WIDTH_CLASS)} style={widthStyle(widths[c.key])}>{c.cell ? c.cell(row) : c.text?.(row)}</TableCell>),
   };
 }
 

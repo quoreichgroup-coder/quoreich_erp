@@ -43,7 +43,9 @@ export type MaintenanceWriteAction =
   // V466 (gestion des travaux, lot WM-1) : types d'avis, délais par priorité, clôture d'un avis sans ordre.
   | "save_notification_type" | "save_priority_delay" | "close_notification" | "update_notification" | "save_release_check" | "start_operation"
   // V481 (lot C) : dispositions nommées des listes.
-  | "save_layout" | "delete_layout" | "choose_layout";
+  | "save_layout" | "delete_layout" | "choose_layout"
+  // V486 (lot G) : urgence en un geste, travail mineur sans ordre.
+  | "emergency_order" | "record_minor_work";
 
 /** Valeur d'un champ date-heure local (« 2026-12-10T08:30 ») pour un instant ISO ; vide si absent. */
 export function toLocalInput(iso: string | null | undefined): string {
@@ -60,7 +62,7 @@ export type MaintenanceReadAction = "read_setup" | "read_notifications" | "read_
   | "read_notification_types" | "read_notification" | "read_release_checks"
   // V480 (lot E) : prévision des appels d'un plan, enregistré ou non.
   | "read_plan_forecast" | "read_layouts" | "read_pick_list" | "read_part_moves"
-  | "read_location" | "read_structure" | "read_assembly";
+  | "read_location" | "read_structure" | "read_assembly" | "read_work_kpis";
 
 export interface MaintenanceLocation { id: string; code: string; name: string; parent_id: string | null; active: boolean; version: number;
   /** V341 : structure de codification (null = poste antérieur, code libre). */
@@ -115,6 +117,8 @@ export interface MaintenanceNotification {
   desired_start?: string | null; desired_end?: string | null; closed_at?: string | null; closing_note?: string | null;
   /** V469 : champs attendus par le type et encore vides ; « block » retient la qualification et l'ordre, sauf urgence. */
   missing_fields?: NoticeField[]; required_mode?: "warn" | "block" | null;
+  /** V486 : heures d'un travail mineur consigné sans ordre. */
+  activity_hours?: number | null;
 }
 export type NoticeField = "description" | "symptom" | "desired_dates" | "damage" | "object_part";
 export const NOTICE_FIELDS: readonly NoticeField[] = ["description", "symptom", "desired_dates", "damage", "object_part"];
@@ -201,6 +205,8 @@ export interface MaintenanceOrderListOperation {
 export interface MaintenanceOrder extends Omit<MaintenanceOrderSummary, "planned_hours" | "actual_hours" | "parts_value" | "operations"> {
   description: string | null; closing_notes: string | null; equipment_condition: EquipmentCondition | null;
   cancel_reason: string | null; operations: MaintenanceOperation[]; materials: MaintenanceMaterial[];
+  /** V486 : ordre lancé en urgence, en un geste. */
+  emergency?: boolean;
   /** V460 : motif saisi à la libération d'un ordre sur un équipement sous garantie. */
   warranty_reason?: string | null;
   confirmations: MaintenanceConfirmation[]; events: MaintenanceEvent[];
@@ -641,6 +647,14 @@ export interface MaintenancePeriodKpis {
   preventive_skipped?: number;
 }
 
+/** V486 : conduite du travail. Un ratio sans donnée est null, jamais 0. */
+export interface WorkCenterBacklog { id: string; code: string; name: string; hours: number; weekly_capacity: number; weeks: number | null }
+export interface WorkKpis {
+  backlog_hours: number; weekly_capacity: number; backlog_weeks: number | null; backlog_without_center: number; operations_without_hours: number;
+  work_centers: WorkCenterBacklog[]; schedule_compliance_pct: number | null; scheduled_operations: number; scheduled_done: number; postponed_orders: number;
+  planned_work_pct: number | null; planned_hours: number; total_hours: number; emergency_hours: number; minor_hours: number; minor_works: number;
+}
+
 export type CycleUnit = "day" | "week" | "month" | "counter";
 export const CYCLE_UNIT_LABEL: Record<CycleUnit, string> = lazyValue(() => ({ day: tr("maintenance:labels.cycle_unit.day"), week: tr("maintenance:labels.cycle_unit.week"), month: tr("maintenance:labels.cycle_unit.month"), counter: tr("maintenance:labels.cycle_unit.counter") }));
 export const ALERT_STATUS_LABEL: Record<MaintenanceAlert["status"], string> = lazyValue(() => ({ open: tr("maintenance:labels.alert_status.open"), acknowledged: tr("maintenance:labels.alert_status.acknowledged"), converted: tr("maintenance:labels.alert_status.converted"), dismissed: tr("maintenance:labels.alert_status.dismissed") }));
@@ -674,6 +688,7 @@ const EVENT_LABEL: Record<string, string> = lazyValue(() => ({
   install: tr("maintenance:labels.event.install"),
   dismantle: tr("maintenance:labels.event.dismantle"),
   sub_order: tr("maintenance:labels.event.sub_order"),
+  emergency: tr("maintenance:labels.event.emergency"),
   set_parent: tr("maintenance:labels.event.set_parent"),
   qualify: tr("maintenance:labels.event.qualify"), reject: tr("maintenance:labels.event.reject"), convert: tr("maintenance:labels.event.convert"),
   close: tr("maintenance:labels.event.close"), qualify_failure: tr("maintenance:labels.event.qualify_failure"),

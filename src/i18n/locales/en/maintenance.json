@@ -693,7 +693,8 @@
     "tab_trends": "Trends",
     "tab_technicians": "Technicians",
     "tab_orders": "Orders",
-    "tab_warranties": "Warranties"
+    "tab_warranties": "Warranties",
+    "tab_work": "Work management"
   },
   "settings": {
     "aucune_reference_rien_n_est_prerempli_ajoutez": "No reference: nothing is pre-filled, add the company's own.",
@@ -874,7 +875,8 @@
       "close": "Closing",
       "qualify_failure": "Failure qualified",
       "save_release_check": "Release check changed",
-      "start_operation": "Operation started"
+      "start_operation": "Operation started",
+      "emergency": "Launched as an emergency"
     }
   },
   "lib": {
@@ -2233,5 +2235,41 @@
     "install_none": "No free equipment. Dismantle it from its sheet first, or describe a new one.",
     "parent_missing": "Superior location {{code}} is missing: create it first.",
     "code_help": "The code is suggested from the parent location. You can change it."
+  },
+  "quick_work": {
+    "minor_button": "Work already done",
+    "minor_title": "Record work already done",
+    "minor_help": "For a small job without parts that is already finished. No order is created. If parts or costs matter, report a problem instead.",
+    "minor_done": "What was done",
+    "minor_day": "Work date",
+    "minor_hours": "Hours spent",
+    "minor_save": "Save",
+    "minor_saved": "Work recorded",
+    "emergency": "Emergency",
+    "launch": "Emergency: create and release the order now",
+    "launch_help": "The notification, the order and its release go together, with urgent priority. Company checks still apply.",
+    "launch_hours": "Planned duration (h)",
+    "launch_button": "Report and launch the order",
+    "emergency_done": "Order created and released",
+    "emergency_held": "Order {{number}} created as a draft: release still to do",
+    "weeks": "{{n}} wk",
+    "backlog": "Work backlog",
+    "backlog_hint": "{{hours}} left for {{capacity}} per week",
+    "backlog_help": "As of today: hours left on open orders, over the average capacity of the next four weeks.",
+    "schedule": "Schedule compliance",
+    "schedule_hint": "{{done}} of {{due}} operations finished in their week · {{moved}} orders postponed",
+    "schedule_help": "Completed weeks of the period, emergencies excluded.",
+    "planned": "Planned work",
+    "planned_hint": "{{planned}} of {{total}} · emergencies {{emergency}} · minor work {{minor}}",
+    "planned_help": "Hours spent on an operation planned, with its duration, before release.",
+    "gap_hours": "Operations without a planned duration, missing from the backlog: {{n}}.",
+    "gap_center": "Work without a work center, not split below: {{hours}}.",
+    "by_center": "Backlog by work center",
+    "col_center": "Work center",
+    "col_name": "Name",
+    "col_hours": "Hours left",
+    "col_capacity": "Capacity per week",
+    "col_weeks": "Weeks of work",
+    "no_center": "No work center. Create one in Master data."
   }
 }

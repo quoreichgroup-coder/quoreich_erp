@@ -13,13 +13,14 @@ import { ORDER_STATUS_LABEL, personName, PRIORITY_LABEL, type MaintenanceSetup, 
 
 import { tr } from "@/i18n";
 import { useTranslation } from "react-i18next";
+const WorkIndicators = lazy(() => import("@/components/maintenance/MaintenanceWorkIndicators").then((m) => ({ default: m.WorkIndicators })));
 const MaintenanceTrends = lazy(() => import("@/components/maintenance/MaintenanceTrends"));
 const TechnicianHoursReport = lazy(() => import("@/components/maintenance/MaintenanceTechnicians").then((m) => ({ default: m.TechnicianHoursReport })));
 
 const UnclaimedReport = lazy(() => import("@/components/maintenance/MaintenanceClaims").then((m) => ({ default: m.UnclaimedReport })));
 const MaintenanceWarranties = lazy(() => import("@/components/maintenance/MaintenanceWarranties").then((m) => ({ default: m.MaintenanceWarranties })));
 
-const TABS = ["costs", "reliability", "trends", "technicians", "warranties", "orders"] as const;
+const TABS = ["costs", "work", "reliability", "trends", "technicians", "warranties", "orders"] as const;
 
 export default function MaintenanceReporting() {
   // Charge le catalogue Maintenance (suspend jusqu'au chargement) et rerend la page au changement de langue.
@@ -53,6 +54,7 @@ function Reports({ tenantId, setup, canExport }: { tenantId: string; setup: Main
         {TABS.map((t) => <TabsTrigger key={t} value={t}>{tr(`maintenance:reporting.tab_${t}`)}</TabsTrigger>)}
       </TabsList>
       <TabsContent value="costs"><CostsReport tenantId={tenantId} period={period} canExport={canExport} /></TabsContent>
+      <TabsContent value="work"><Suspense fallback={null}><WorkIndicators tenantId={tenantId} period={period} canExport={canExport} /></Suspense></TabsContent>
       <TabsContent value="reliability"><ReliabilityReport tenantId={tenantId} period={period} /></TabsContent>
       <TabsContent value="trends"><Suspense fallback={null}><MaintenanceTrends tenantId={tenantId} canExport={canExport} /></Suspense></TabsContent>
       <TabsContent value="technicians"><Suspense fallback={null}><TechnicianHoursReport tenantId={tenantId} canExport={canExport} /></Suspense></TabsContent>

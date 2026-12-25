@@ -17,6 +17,7 @@ import { appConfirm } from "@/lib/app-dialogs";
 import { toLocalInput } from "@/lib/maintenance";
 import { EMPTY_SPAN, spanHours, spanPayload, type WorkSpan } from "@/lib/maintenance-release";
 import { WorkSpanFields } from "@/components/maintenance/orders/WorkSpan";
+import { MinorWorkButton } from "@/components/maintenance/notifications/MinorWork";
 import { PartsDialog } from "@/components/maintenance/orders/OrderDialogs";
 import { ChecksDialog } from "@/components/maintenance/MaintenanceTaskLists";
 import { JobCardPreview } from "@/components/maintenance/JobCard";
@@ -129,10 +130,10 @@ export function MyWork({ tenantId, onOpenOrder }: { tenantId: string; onOpenOrde
   ], shown);
   const paged = usePaged(view === "rows" ? grid.rows : shown);
   return <section aria-labelledby="eam-my-work-title" className="space-y-3" data-testid="eam-my-work">
-    <div>
+    <div className="flex flex-wrap items-start justify-between gap-2"><div>
       <h2 id="eam-my-work-title" className="text-lg font-semibold">{tr("maintenance:technicians.title")}</h2>
       <p className="text-sm text-muted-foreground">{tr("maintenance:technicians.subtitle")}</p>
-    </div>
+    </div>{setup.data && <MinorWorkButton tenantId={tenantId} setup={setup.data} />}</div>
     <LoadError query={q} />
     {q.isPending && <p className="text-sm text-muted-foreground">{tr("maintenance:transactions.chargement")}</p>}
     {q.data && items.length === 0 && <p className="rounded-md border border-dashed p-4 text-sm text-muted-foreground">{tr("maintenance:technicians.empty")}</p>}

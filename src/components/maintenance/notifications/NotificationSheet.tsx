@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { FieldSelect, formatMoment, LoadError } from "@/components/maintenance/MaintenanceCommon";
+import { FieldSelect, formatHours, formatMoment, LoadError } from "@/components/maintenance/MaintenanceCommon";
 import { PRIORITIES } from "@/components/maintenance/common/lists";
 import { MaintenanceStatus } from "@/components/maintenance/common/status";
 import { DialogError, GuardedCancel, GuardedDialog } from "@/components/maintenance/common/unsaved";
@@ -51,6 +51,7 @@ export function NotificationSheet({ tenantId, id, onClose, actions }: {
     [t("field_cause"), n.cause_label ?? "—"],
     [t("field_damage"), n.damage_label ?? "—"],
     [t("field_part"), n.object_part_label ?? "—"],
+    ...(n.activity_hours ? [[tr("maintenance:quick_work.minor_hours"), formatHours(n.activity_hours)] as [string, ReactNode]] : []),
     [t("field_order"), n.work_order_id
       ? <Link key="o" className="underline underline-offset-4" to={{ search: `?tab=orders&order=${n.work_order_id}` }} onClick={onClose}>{n.work_order_number}</Link>
       : t("no_order")],

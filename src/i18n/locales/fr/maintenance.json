@@ -693,7 +693,8 @@
     "tab_trends": "Tendances",
     "tab_technicians": "Techniciens",
     "tab_orders": "Ordres",
-    "tab_warranties": "Garanties"
+    "tab_warranties": "Garanties",
+    "tab_work": "Conduite du travail"
   },
   "settings": {
     "aucune_reference_rien_n_est_prerempli_ajoutez": "Aucune référence : rien n'est prérempli, ajoutez celles de la société.",
@@ -874,7 +875,8 @@
       "close": "Clôture",
       "qualify_failure": "Défaillance qualifiée",
       "save_release_check": "Contrôle avant libération modifié",
-      "start_operation": "Opération démarrée"
+      "start_operation": "Opération démarrée",
+      "emergency": "Lancé en urgence"
     }
   },
   "lib": {
@@ -2233,5 +2235,41 @@
     "install_none": "Aucun équipement libre. Démontez d’abord l’équipement depuis sa fiche, ou décrivez-en un nouveau.",
     "parent_missing": "Emplacement supérieur {{code}} absent : créez-le d’abord.",
     "code_help": "Le code est proposé d’après l’emplacement parent. Vous pouvez le modifier."
+  },
+  "quick_work": {
+    "minor_button": "Travail déjà fait",
+    "minor_title": "Consigner un travail déjà fait",
+    "minor_help": "Pour une petite intervention sans pièce, déjà terminée. Aucun ordre n’est créé. S’il faut des pièces ou suivre un coût, déclarez une anomalie.",
+    "minor_done": "Ce qui a été fait",
+    "minor_day": "Date du travail",
+    "minor_hours": "Heures passées",
+    "minor_save": "Enregistrer",
+    "minor_saved": "Travail consigné",
+    "emergency": "Urgence",
+    "launch": "Urgence : créer et libérer l’ordre tout de suite",
+    "launch_help": "L’avis, l’ordre et sa libération partent ensemble, en priorité urgente. Les contrôles de la société restent appliqués.",
+    "launch_hours": "Durée prévue (h)",
+    "launch_button": "Déclarer et lancer l’ordre",
+    "emergency_done": "Ordre créé et libéré",
+    "emergency_held": "Ordre {{number}} créé en brouillon : libération à faire",
+    "weeks": "{{n}} sem.",
+    "backlog": "Carnet de travail",
+    "backlog_hint": "{{hours}} restantes pour {{capacity}} par semaine",
+    "backlog_help": "Situation du jour : heures restantes des ordres ouverts, sur la capacité moyenne des quatre semaines à venir.",
+    "schedule": "Respect du planning",
+    "schedule_hint": "{{done}} opérations sur {{due}} finies dans leur semaine · {{moved}} ordres reportés",
+    "schedule_help": "Semaines terminées de la période, hors urgences.",
+    "planned": "Travail planifié",
+    "planned_hint": "{{planned}} sur {{total}} · urgences {{emergency}} · travaux mineurs {{minor}}",
+    "planned_help": "Heures passées sur une opération prévue, avec sa durée, avant la libération.",
+    "gap_hours": "Opérations sans durée prévue, absentes du carnet : {{n}}.",
+    "gap_center": "Travail sans poste, non réparti ci-dessous : {{hours}}.",
+    "by_center": "Carnet par poste de travail",
+    "col_center": "Poste",
+    "col_name": "Nom",
+    "col_hours": "Heures restantes",
+    "col_capacity": "Capacité par semaine",
+    "col_weeks": "Semaines de travail",
+    "no_center": "Aucun poste de travail. Créez-en un dans Données de base."
   }
 }

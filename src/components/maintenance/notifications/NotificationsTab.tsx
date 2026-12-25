@@ -2,6 +2,10 @@ import { GridNoMatch, GridStatus, useGrid } from "@/components/maintenance/commo
 import { WarrantyNotice } from "@/components/maintenance/MaintenanceWarranties";
 import { MaintenanceStatus } from "@/components/maintenance/common/status";
 import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
+import { MinorWorkButton } from "@/components/maintenance/notifications/MinorWork";
+import { useTechnicians } from "@/components/maintenance/MaintenanceTechnicians";
+import { TextField } from "@/components/maintenance/MaintenanceForms";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -16,7 +20,7 @@ import { useTableFeatures } from "@/hooks/use-table-features";
 import { maintenanceAction, useMaintenanceNotificationList, useMaintenanceRun } from "@/hooks/use-maintenance";
 import {
   NOTIFICATION_STATUS_LABEL, PRIORITY_LABEL, toLocalInput, type MaintenanceNotification, type MaintenancePriority, type MaintenanceSetup,
-  personName, defaultNotificationType, desiredWindow, type MaintenanceNotificationType, type MaintenancePriorityDelay, type MaintenanceWriteAction,
+  parseAmount, personName, defaultNotificationType, desiredWindow, type MaintenanceNotificationType, type MaintenancePriorityDelay, type MaintenanceWriteAction,
 } from "@/lib/maintenance";
 import { useNotificationTypes } from "@/components/maintenance/notifications/NotificationTypes";
 import { EditNotificationDialog, NotificationSheet } from "@/components/maintenance/notifications/NotificationSheet";
@@ -129,6 +133,16 @@ export function NotificationsTab({ tenantId, setup, onOrder }: { tenantId: strin
     if (reply) onOrder(reply.order?.id ?? "");
   };
 
+  // V486 : avis, ordre et libération en un geste. Une libération refusée n'est jamais contournée : l'ordre s'ouvre en brouillon, avec le motif.
+  const launchEmergency = async (data: Record<string, unknown>) => {
+    const reply = await runWithReply("emergency_order", data) as { order?: { id?: string; number?: string }; released?: boolean; release_refusal?: string | null } | null;
+    if (!reply) return;
+    setCreating(false);
+    if (reply.released) toast.success(tr("maintenance:quick_work.emergency_done"), { description: reply.order?.number });
+    else toast.warning(tr("maintenance:quick_work.emergency_held", { number: reply.order?.number ?? "" }), { description: reply.release_refusal ?? undefined, duration: 12_000 });
+    onOrder(reply.order?.id ?? "");
+  };
+
   return <div className={opened ? "grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]" : undefined}>
   <Card className={opened ? "max-xl:hidden" : undefined}>
     <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
@@ -138,6 +152,7 @@ export function NotificationsTab({ tenantId, setup, onOrder }: { tenantId: strin
         {canExport && <span data-testid="eam-notifications-export"><ExportMenu size="sm" variant="outline" disabled={grid.rows.length === 0}
           onPick={(format) => exportRows(format, sel.chosen.length > 0 ? sel.chosen : grid.rows)}>
           {sel.chosen.length > 0 ? tr("maintenance:notice_types.export_checked", { n: sel.chosen.length }) : tr("maintenance:notice_types.export_all", { n: grid.rows.length })}</ExportMenu></span>}
+        <MinorWorkButton tenantId={tenantId} setup={setup} />
         <Button disabled={!can("notify") || setup.equipment.length === 0} onClick={() => setCreating(true)}>{tr("maintenance:transactions.declarer_une_anomalie")}</Button>
       </div>
     </CardHeader>
@@ -197,7 +212,8 @@ export function NotificationsTab({ tenantId, setup, onOrder }: { tenantId: strin
           : await runBulk(targets.close, "close_notification", { closing_note: reason }, tr("maintenance:notice_types.bulk_closed"));
         if (result.echecs.length === 0) setBulkReason(null);
       }} />}
-    {creating && <NotifyDialog tenantId={tenantId} setup={setup} busy={busy} types={types} delays={typesQuery.data?.delays ?? []} onClose={() => setCreating(false)}
+    {creating && <NotifyDialog tenantId={tenantId} setup={setup} busy={busy || creatingOrder} types={types} delays={typesQuery.data?.delays ?? []} onClose={() => setCreating(false)}
+      onEmergency={launchEmergency}
       onSubmit={async (data) => { if (await run("notify", data, tr("maintenance:messages.anomalie_declaree"))) setCreating(false); }} />}
     {rejecting && <RejectDialog setup={setup} busy={busy} notification={rejecting} onClose={() => setRejecting(null)}
       onSubmit={async (data) => { if (await run("reject_notification", data, tr("maintenance:messages.notification_refusee"))) setRejecting(null); }} />}
@@ -282,9 +298,9 @@ function FailureDialog({ setup, notification, busy, onClose, onSubmit }: {
   </GuardedDialog>;
 }
 
-function NotifyDialog({ tenantId, setup, busy, types, delays, onClose, onSubmit }: {
+function NotifyDialog({ tenantId, setup, busy, types, delays, onClose, onSubmit, onEmergency }: {
   tenantId: string; setup: MaintenanceSetup; busy: boolean; types: MaintenanceNotificationType[]; delays: MaintenancePriorityDelay[];
-  onClose: () => void; onSubmit: (data: Record<string, unknown>) => void;
+  onClose: () => void; onSubmit: (data: Record<string, unknown>) => void; onEmergency: (data: Record<string, unknown>) => void;
 }) {
   // Le type vient en premier : il dit ce que l'on déclare, et ce que l'écran demande ensuite.
   const active = types.filter((t) => t.active);
@@ -299,7 +315,17 @@ function NotifyDialog({ tenantId, setup, busy, types, delays, onClose, onSubmit 
   const [equipment, setEquipment] = useState("");
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
-  const [priority, setPriority] = useState<MaintenancePriority>("medium");
+  const [chosenPriority, setPriority] = useState<MaintenancePriority>("medium");
+  // Urgence : réservée à qui peut créer l'ordre ; un compte rendu d'activité ne lance pas d'ordre.
+  const mayLaunch = setup.permissions["maintenance.plan"] === true && type?.category !== "activity";
+  const [wantsLaunch, setWantsLaunch] = useState(false);
+  const launch = mayLaunch && wantsLaunch;
+  const priority: MaintenancePriority = launch ? "urgent" : chosenPriority;
+  const [technician, setTechnician] = useState("");
+  const [hours, setHours] = useState("");
+  const people = useTechnicians(tenantId, launch);
+  const planned = parseAmount(hours);
+  const hoursOk = !launch || hours.trim() === "" || (planned !== null && planned >= 0);
   const [symptom, setSymptom] = useState("");
   const symptoms = setup.references.filter((r) => r.kind === "symptom" && r.active);
   const desired = observed ? desiredWindow(observed, priority, delays) : null;
@@ -320,7 +346,17 @@ function NotifyDialog({ tenantId, setup, busy, types, delays, onClose, onSubmit 
           <Input id="eam-notify-title" value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} /></div>
         <div className="space-y-1"><Label htmlFor="eam-notify-description">{tr("maintenance:transactions.description")}</Label>
           <Textarea id="eam-notify-description" value={description} maxLength={4000} onChange={(e) => setDescription(e.target.value)} /></div>
-        <FieldSelect id="eam-notify-priority" label={tr("maintenance:transactions.priorite")} value={priority}
+        {mayLaunch && <div className="space-y-3 rounded-md border border-border p-3" data-testid="eam-notify-emergency">
+          <div className="flex items-center gap-2"><Switch id="eam-notify-launch" checked={launch} onCheckedChange={setWantsLaunch} />
+            <Label htmlFor="eam-notify-launch">{tr("maintenance:quick_work.launch")}</Label></div>
+          {launch && <><p className="text-xs text-muted-foreground">{tr("maintenance:quick_work.launch_help")}</p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <FieldSelect id="eam-notify-technician" label={tr("maintenance:technicians.assignee")} value={technician} onChange={setTechnician}
+                placeholder={tr("maintenance:technicians.nobody")} options={(people.data?.technicians ?? []).map((p) => ({ value: p.id, label: personName(p.name) }))} />
+              <TextField id="eam-notify-hours" label={tr("maintenance:quick_work.launch_hours")} value={hours} onChange={setHours} />
+            </div><LoadError query={people} /></>}
+        </div>}
+        <FieldSelect id="eam-notify-priority" label={tr("maintenance:transactions.priorite")} value={priority} disabled={launch}
           onChange={(v) => setPriority(v as MaintenancePriority)} options={PRIORITIES} />
         <div className="space-y-1"><Label htmlFor="eam-notify-observed">{tr("maintenance:notice_types.field_observed")}</Label>
           <Input id="eam-notify-observed" type="datetime-local" value={observed} onChange={(e) => setObserved(e.target.value)} /></div>
@@ -336,12 +372,13 @@ function NotifyDialog({ tenantId, setup, busy, types, delays, onClose, onSubmit 
       <DialogError />
       <DialogFooter>
         <GuardedCancel>{tr("maintenance:transactions.annuler")}</GuardedCancel>
-        <Button disabled={busy || !equipment || !title.trim() || !datesOk} onClick={() => onSubmit({
-          equipment_id: equipment, title, description: description || null, priority, symptom_id: symptom || null,
+        <Button disabled={busy || !equipment || !title.trim() || !datesOk || !hoursOk} onClick={() => (launch ? onEmergency : onSubmit)({
+          equipment_id: equipment, title, description: description || null,
+          ...(launch ? { assigned_to: technician || null, planned_hours: planned } : { priority }), symptom_id: symptom || null,
           observed_at: new Date(observed).toISOString(),
           ...(type ? { type_id: type.id } : {}),
           ...(breakdown ? { breakdown: true, breakdown_start: new Date(breakdownStart || observed).toISOString() } : {}),
-        })}>{tr("maintenance:transactions.declarer")}</Button>
+        })}>{tr(launch ? "maintenance:quick_work.launch_button" : "maintenance:transactions.declarer")}</Button>
       </DialogFooter>
     </DialogContent>
   </GuardedDialog>;

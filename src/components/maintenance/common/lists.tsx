@@ -8,6 +8,7 @@ import { maintenanceErrorMessage, useMaintenanceMutation, type MaintenanceListFi
 import { PRIORITY_LABEL, type MaintenanceWriteAction } from "@/lib/maintenance";
 import { clearDialogError, notifyDone, notifyRefused } from "@/lib/maintenance-feedback";
 import { tr } from "@/i18n";
+import { lazyValue } from "@/i18n/lazy-value";
 
 export type Run = (action: MaintenanceWriteAction, data: Record<string, unknown>, done?: string) => Promise<boolean>;
 
@@ -27,7 +28,7 @@ export function useRun(tenantId: string): { run: Run; busy: boolean } {
 }
 
 
-export const PRIORITIES = Object.entries(PRIORITY_LABEL).map(([value, label]) => ({ value, label }));
+export const PRIORITIES = lazyValue(() => Object.entries(PRIORITY_LABEL).map(([value, label]) => ({ value, label })));
 
 // ─── Listes bornées (audit M-12) : recherche et statut côté base, 15 lignes par page à l'écran ───
 

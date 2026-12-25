@@ -212,6 +212,12 @@ const REPONSES: Record<string, (d: Row) => Row> = { read_setup: () => setup, rea
  qualify_notification: (d) => ({ notification: { ...(notifications.find((x) => x.id === d.id) ?? notifications[0]), status: "qualified" } }),
  reject_notification: (d) => ({ notification: { ...(notifications.find((x) => x.id === d.id) ?? notifications[0]), status: "rejected" } }),
  create_order: () => ({ order: { id: "o0" } }), cancel_order: (d) => ({ order: fullOrder(d.id) }),
+ // V486 : urgence en un geste, travail mineur, conduite du travail.
+ emergency_order: (d) => ({ order: { ...fullOrder("o1"), emergency: true }, released: d.title !== "Bruit", release_refusal: d.title === "Bruit" ? "Séparation des tâches : l'auteur de l'ordre ne peut pas le libérer" : null }),
+ record_minor_work: (d) => ({ notification: { ...notifications[2], status: "closed", activity_hours: d.hours } }),
+ read_work_kpis: () => ({ backlog_hours: 312, weekly_capacity: 120, backlog_weeks: 2.6, backlog_without_center: 18, operations_without_hours: 4,
+  work_centers: [{ id: "wc1", code: "MEC", name: "Atelier mécanique", hours: 200, weekly_capacity: 40, weeks: 5 }, { id: "wc2", code: "ELE", name: "Atelier électrique", hours: 94, weekly_capacity: 80, weeks: 1.2 }, { id: "wc3", code: "SOU", name: "Soudure", hours: 0, weekly_capacity: 0, weeks: null }],
+  schedule_compliance_pct: null, scheduled_operations: 0, scheduled_done: 0, postponed_orders: 3, planned_work_pct: 72.5, planned_hours: 145, total_hours: 200, emergency_hours: 40, minor_hours: 15, minor_works: 12 }),
  read_kpis: () => ({ backlog: { orders: 40, hours: 312, overdue: 9 }, open_notifications: 11, open_alerts: 2, preventive_compliance_pct: 82.5, preventive_due: 40, preventive_on_time: 33, preventive_skipped: 4, preventive_share_pct: 55, failures: 5, mttr_hours: 6.4, mtbf_hours: 310, availability_pct: 97.9, costs: { planned: 4200000, actual: 3900000, committed: 100000 }, failed_plans: 1, availability_equipment_count: 12 }),
  // V485 : arborescence dépliée, une pièce étant elle-même un ensemble.
  read_structure: (d) => structure(d.equipment_id), read_assembly: () => ({ version: 1, lines: [{ item_id: "i2", item_code: "BILLE-08", item_name: "Bille 8 mm", unit: "U", quantity: 8, note: null }] }),

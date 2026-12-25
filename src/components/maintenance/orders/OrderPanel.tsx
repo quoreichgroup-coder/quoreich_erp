@@ -146,6 +146,7 @@ export function OrderPanel({ tenantId, setup, id, onClose, startWith = null, onS
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
           <MaintenanceStatus status={o.status} label={ORDER_STATUS_LABEL[o.status]} />
+          {o.emergency && <span className="font-medium text-destructive" data-testid="eam-order-emergency">{tr("maintenance:quick_work.emergency")}</span>}
           <Link className="underline underline-offset-4 max-md:inline-flex max-md:min-h-11 max-md:items-center" to={`/maintenance/master-data?tab=equipment&equipment=${o.equipment_id}`}>{o.equipment_code} {o.equipment_name}</Link>
           <span>{tr("maintenance:ui.priority")} {PRIORITY_LABEL[o.priority].toLowerCase()}{o.notification_number ? tr("maintenance:tpl.from_notification", { number: o.notification_number }) : ""}</span>
         </p>
