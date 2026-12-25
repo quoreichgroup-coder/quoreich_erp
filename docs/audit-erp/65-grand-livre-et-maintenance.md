@@ -227,12 +227,14 @@ Pour les Projets et le Budget, QERP a déjà la forme voulue : depuis le module,
 | D12 | Faut-il un parcours ordre → pièces → temps → journal ? | Oui. | Tests ; il attend le lot des comptes |
 | D13 | Le règlement de l'ordre et la maintenance immobilisable ? | Audit séparé. | Sans objet |
 
-**Réponse du propriétaire (25/12/2026) : D8 à D13 acceptées.** D11 reste à trancher (refuser ou accepter). Réalisation : D8 et D10 d'abord, côté grand livre.
+**Réponse du propriétaire (25/12/2026) : D8 à D13 acceptées.** Réalisation : D8 et D10 d'abord, côté grand livre.
+
+**D11 tranchée par le propriétaire (25/12/2026) : accepter.** Un temps daté dans une période close reste saisissable tant que la main-d'œuvre n'est pas comptabilisée : il ne touche pas le grand livre et permet de corriger un oubli. C'est le comportement actuel : aucun changement de code, aucun fichier de la Maintenance touché. Quand la comptabilisation est active, l'écriture reste soumise au calendrier fiscal du grand livre. La concordance (section 11) montre ces temps avec leur motif.
 
 Ordre possible, à décider par vous :
 
 - D8 et D10 ne touchent que le grand livre. Ils peuvent avancer sans attendre la PR #141.
-- D9 et D11 touchent des fichiers de la Maintenance, dont la session a deux PR ouvertes (#137, #141). Ils attendent, ou passent par cette session.
+- D9 touche des fichiers de la Maintenance (D11 n'en touche plus : décision « accepter »), dont la session a deux PR ouvertes (#137, #141). Ils attendent, ou passent par cette session.
 - D12 attend le lot des comptes (V478), donc la PR #141.
 
 ### 10.8 Sources de la tranche 2
@@ -299,4 +301,4 @@ Le motif lit le réglage **actuel** de la société, pas son historique : après
 - **Le lien cliquable vers l'ordre** : la page des ordres n'accepte pas d'adresse qui ouvre un ordre. Il faut modifier un écran de la Maintenance ; il part avec D9.
 - Cas non testés : contre-passation datée du jour après clôture de période (même mécanisme que la clôture financière, testée) ; écriture d'origine regroupée par le passage au grand livre (statut « consolidée »).
 - Le test n'a pas été vu rouge avant la migration : sans elle, les fonctions n'existent pas.
-- D9, D11, D12 et D13 restent à faire.
+- D9, D12 et D13 restent à faire. D11 est close sans code (décision « accepter »).
