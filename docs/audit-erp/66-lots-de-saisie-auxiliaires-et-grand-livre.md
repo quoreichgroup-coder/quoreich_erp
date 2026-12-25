@@ -170,6 +170,38 @@ attente, totaux. Un clic ouvre le lot, avec son journal et sa période ; le num�
 Constaté, **non corrigé** : hors d'un lot ouvert, l'impression du livre-journal reprend toutes les lignes affichées,
 donc une écriture regroupée et ses origines, et les écritures en attente. Son total peut dépasser celui des livres.
 
+### 6.2 L1 réalisé le 25/12/2026 : lots de saisie des factures clients (V492)
+
+Clients → Transactions → « Lots ». L'utilisateur crée un lot, y saisit plusieurs factures en brouillon, vérifie, puis
+comptabilise tout le lot, une sélection ou une seule facture. Sans lot choisi, la facture va au lot automatique de son mois.
+Une facture refusée reste en brouillon avec son motif, les autres passent. Le lot n'a pas de statut : son état est calculé.
+Les numéros légaux suivent l'ordre des dates. Le lot cite ses lots du grand livre et l'écriture cite son lot de saisie.
+
+**Règle de calcul, contrôlée par `LotsDeSaisieClientsIT`.**
+
+| Moment | Dette du client | TVA de la déclaration | Balance et états du grand livre |
+|---|---|---|---|
+| Brouillon dans un lot | rien | rien | rien |
+| Comptabilisée, en attente de transfert | oui | oui | pas encore |
+| Transférée | inchangée | inchangée | oui, même écriture |
+
+- Émission directe, sélection et lot entier passent par la même émission et donnent la même écriture (411 / 701 / 4431).
+- Le transfert change l'état et le numéro de pièce de l'écriture. Il ne recalcule ni ne recrée aucun montant.
+- La déclaration de TVA part des pièces émises. Elle affiche l'écart avec le grand livre et refuse le gel sans justification
+  tant que des pièces attendent. La clôture du mois est bloquée par une écriture en attente (`GL_TRANSFER`).
+- Corrigé : le nombre de pièces en attente de la déclaration comptait une facture une fois par ligne.
+- Corrigé : hors d'un lot ouvert, l'impression du livre-journal comptait les écritures en attente, et deux fois les écritures
+  regroupées (le regroupement et ses origines).
+
+**Mesure du 25/12/2026 (base de démonstration).** Quatre factures comptabilisées sur cinq : 6 029 800 TTC. Dette des clients
+8 554 800 → 14 584 600, TVA collectée 1 855 800 → 2 775 600 (+ 919 800). Essai annulé du transfert, avant ce lot : écart de TVA
+552 600 → 0 et écart Clients 2 722 600 → 0. 200 factures comptabilisées en 2,3 s ; l'écran envoie des tranches de 25.
+
+**Limites.** Un brouillon se corrige par le code de TVA ou se supprime et se ressaisit : l'édition complète n'existe pas encore.
+Encaissements et fournisseurs n'ont pas de lot de saisie. Le transfert se fait par module et par date, pas par lot (D3).
+La clôture ne signale pas les factures restées en brouillon (D4). Le texte de l'AUDCIF et celui du code des impôts du Burkina
+n'ont pas pu être lus pendant ce travail : l'exigibilité de la TVA à l'émission reste à valider par l'expert-comptable.
+
 ## 7. Décisions du propriétaire
 
 | N° | Question | Recommandation |
