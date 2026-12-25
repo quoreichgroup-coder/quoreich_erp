@@ -180,7 +180,7 @@ export function OrderPanel({ tenantId, setup, id, onClose }: { tenantId: string;
       onSubmit={(d) => submit("apply_task_list", d, tr("maintenance:messages.gamme_appliquee"))} />}
     {dialog === "checks" && <ChecksDialog order={o} busy={busy} onClose={close}
       onSubmit={(d) => submit("record_checks", d, tr("maintenance:messages.controles_enregistres"))} />}
-    {dialog === "close" && <CloseDialog setup={setup} busy={busy} onClose={close}
+    {dialog === "close" && <CloseDialog tenantId={tenantId} order={o} setup={setup} busy={busy} onClose={close}
       onSubmit={(data) => submit("close_technical", data, tr("maintenance:messages.ordre_cloture_techniquement"))} />}
     {releasing && <ReasonDialog title={tr("maintenance:warranties.release_title", { number: o.number })} busy={busy} maxLength={500}
       help={tr("maintenance:warranties.release_help")} onClose={() => setReleasing(false)}

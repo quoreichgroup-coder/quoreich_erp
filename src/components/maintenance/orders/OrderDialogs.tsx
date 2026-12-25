@@ -11,7 +11,7 @@ import { FieldSelect, formatDate, formatHours } from "@/components/maintenance/M
 import { confirmOperationChoice } from "@/lib/maintenance-audit";
 import {
   CONDITION_LABEL, operationIsFinal, parsePositive, returnable, reversibleConfirmations, type EquipmentCondition, type MaintenanceEngineering, type MaintenanceOrder,
-  type MaintenancePriority, type MaintenanceSetup,
+  type MaintenancePriority, type MaintenanceSetup, type MaintenanceNotification, toLocalInput,
 } from "@/lib/maintenance";
 import { useMaintenanceRead } from "@/hooks/use-maintenance";
 import { DialogError, GuardedCancel, GuardedDialog } from "@/components/maintenance/common/unsaved";
@@ -220,9 +220,18 @@ export function ReverseDialog({ order, busy, onClose, onSubmit }: {
   </GuardedDialog>;
 }
 
-export function CloseDialog({ setup, busy, onClose, onSubmit }: {
-  setup: MaintenanceSetup; busy: boolean; onClose: () => void; onSubmit: (data: Record<string, unknown>) => void;
+export function CloseDialog({ tenantId, order, setup, busy, onClose, onSubmit }: {
+  tenantId: string; order: { notification_number?: string | null }; setup: MaintenanceSetup; busy: boolean; onClose: () => void;
+  onSubmit: (data: Record<string, unknown>) => void;
 }) {
+  // V466 : si l'avis de l'ordre signale une panne encore ouverte, la remise en service se donne ici et l'avis se clôt avec l'ordre.
+  const lookup = useMaintenanceRead<{ notifications: MaintenanceNotification[] }>(tenantId, "read_notifications",
+    { search: order.notification_number ?? "" }, Boolean(order.notification_number));
+  const notice = lookup.data?.notifications.find((n) => n.number === order.notification_number);
+  const openBreakdown = notice?.breakdown === true && !notice.breakdown_end;
+  const [backInService, setBackInService] = useState(() => toLocalInput(new Date().toISOString()));
+  const backOk = !openBreakdown || backInService === "" || (new Date(backInService).getTime() <= Date.now() + 5 * 60_000
+    && (!notice?.breakdown_start || new Date(backInService).getTime() >= new Date(notice.breakdown_start).getTime()));
   const [notes, setNotes] = useState("");
   const [condition, setCondition] = useState<EquipmentCondition | "">("");
   const [cause, setCause] = useState("");
@@ -238,13 +247,18 @@ export function CloseDialog({ setup, busy, onClose, onSubmit }: {
           options={Object.entries(CONDITION_LABEL).map(([value, label]) => ({ value, label }))} />
         {causes.length > 0 && <FieldSelect id="eam-close-cause" label={tr("maintenance:transactions.cause")} value={cause} onChange={setCause} placeholder="—"
           options={causes.map((c) => ({ value: c.id, label: c.label }))} />}
+        {openBreakdown && <div className="space-y-1"><Label htmlFor="eam-close-back-in-service">{tr("maintenance:notice_types.breakdown_end")}</Label>
+          <Input id="eam-close-back-in-service" type="datetime-local" value={backInService} aria-describedby="eam-close-back-hint"
+            onChange={(e) => setBackInService(e.target.value)} />
+          <p id="eam-close-back-hint" className="text-xs text-muted-foreground">{tr("maintenance:notice_types.breakdown_end_hint", { number: notice?.number ?? "" })}</p></div>}
         <p className="text-xs text-muted-foreground">{tr("maintenance:transactions.la_cloture_technique_ne_modifie_ni_la_garde_de")}</p>
       </div>
       <DialogError />
       <DialogFooter>
         <GuardedCancel>{tr("maintenance:transactions.annuler")}</GuardedCancel>
-        <Button disabled={busy || !notes.trim() || !condition} onClick={() => onSubmit({
+        <Button disabled={busy || !notes.trim() || !condition || !backOk} onClick={() => onSubmit({
           closing_notes: notes, equipment_condition: condition, ...(cause ? { cause_id: cause } : {}),
+          ...(openBreakdown && backInService ? { breakdown_end: new Date(backInService).toISOString() } : {}),
         })}>{tr("maintenance:transactions.cloturer")}</Button>
       </DialogFooter>
     </DialogContent>

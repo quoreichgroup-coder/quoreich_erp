@@ -7,7 +7,7 @@ import { formatDate } from "@/lib/locale-format";
  */
 
 export type MaintenancePriority = "low" | "medium" | "high" | "urgent";
-export type NotificationStatus = "new" | "qualified" | "rejected" | "converted";
+export type NotificationStatus = "new" | "qualified" | "rejected" | "converted" | "closed";
 export type OrderStatus = "draft" | "released" | "in_progress" | "technically_closed" | "cancelled";
 export type EquipmentCondition = "serviceable" | "degraded" | "unserviceable";
 export type ReferenceKind = "symptom" | "cause" | "rejection_reason" | "postponement_reason" | "damage" | "object_part";
@@ -39,7 +39,9 @@ export type MaintenanceWriteAction =
   | "save_warranty_claim" | "send_warranty_claim" | "decide_warranty_claim" | "settle_warranty_claim" | "cancel_warranty_claim"
   | "record_claim_return"
   // V462 (après MVP, lot E4) : sous-ordre créé depuis son ordre supérieur, rattachement et détachement d'un ordre.
-  | "create_sub_order" | "set_order_parent";
+  | "create_sub_order" | "set_order_parent"
+  // V466 (gestion des travaux, lot WM-1) : types d'avis, délais par priorité, clôture d'un avis sans ordre.
+  | "save_notification_type" | "save_priority_delay" | "close_notification";
 
 /** Valeur d'un champ date-heure local (« 2026-12-10T08:30 ») pour un instant ISO ; vide si absent. */
 export function toLocalInput(iso: string | null | undefined): string {
@@ -52,7 +54,8 @@ export type MaintenanceReadAction = "read_setup" | "read_notifications" | "read_
   | "read_engineering" | "read_preventive" | "read_simulation" | "read_planning" | "read_costs" | "read_reliability" | "read_kpis"
   | "read_equipment_detail" | "read_measurements" | "read_baseline" | "read_trends"
   | "read_technicians" | "read_my_work" | "read_technician_hours" | "read_job_card" | "read_crews" | "read_crew_calendar"
-  | "read_warranties" | "read_warranty_claims" | "read_claim_proposal" | "read_order_tree";
+  | "read_warranties" | "read_warranty_claims" | "read_claim_proposal" | "read_order_tree"
+  | "read_notification_types";
 
 export interface MaintenanceLocation { id: string; code: string; name: string; parent_id: string | null; active: boolean; version: number;
   /** V341 : structure de codification (null = poste antérieur, code libre). */
@@ -102,6 +105,37 @@ export interface MaintenanceNotification {
   /** V269 : qualification de la défaillance (alimente MTTR, disponibilité et Pareto). */
   damage_id?: string | null; object_part_id?: string | null; breakdown?: boolean;
   breakdown_start?: string | null; breakdown_end?: string | null;
+  /** V466 : type de l'avis, dates souhaitées calculées par les délais de la priorité, clôture. */
+  type_id?: string | null; type_code?: string | null; type_name?: string | null; type_category?: NotificationCategory | null;
+  desired_start?: string | null; desired_end?: string | null; closed_at?: string | null; closing_note?: string | null;
+}
+export type NotificationCategory = "request" | "malfunction" | "activity";
+export type MaintenanceOrderType = "corrective" | "preventive" | "inspection";
+/** V466 : type d'avis d'une société. Il propose le type d'ordre, l'équipement « à l'arrêt », et dit si l'avis se clôt avec l'ordre. */
+export interface MaintenanceNotificationType {
+  id: string; code: string; name: string; category: NotificationCategory; default_order_type: MaintenanceOrderType | null;
+  breakdown_default: boolean; closes_with_order: boolean; is_default: boolean; active: boolean; sort_order: number;
+  version: number; used?: boolean;
+}
+/** V466 : délais d'une priorité, en jours après le constat. Aucune ligne = aucune date souhaitée calculée. */
+export interface MaintenancePriorityDelay { priority: MaintenancePriority; start_days: number | null; end_days: number | null; version: number }
+export interface NotificationTypesData { types: MaintenanceNotificationType[]; delays: MaintenancePriorityDelay[] }
+/** Type proposé à la déclaration : le type par défaut, sinon le premier type actif. */
+export function defaultNotificationType(types: MaintenanceNotificationType[]): MaintenanceNotificationType | undefined {
+  const active = types.filter((t) => t.active);
+  return active.find((t) => t.is_default) ?? active[0];
+}
+/** Dates souhaitées d'un avis constaté ce jour-là, selon les délais de sa priorité ; null quand rien n'est paramétré. */
+export function desiredWindow(observed: string, priority: MaintenancePriority, delays: MaintenancePriorityDelay[]): { start: string | null; end: string | null } | null {
+  const delay = delays.find((d) => d.priority === priority);
+  if (!delay || !/^\d{4}-\d{2}-\d{2}/.test(observed)) return null;
+  const shift = (days: number | null) => {
+    if (days == null) return null;
+    const d = new Date(`${observed.slice(0, 10)}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() + days);
+    return d.toISOString().slice(0, 10);
+  };
+  return { start: shift(delay.start_days), end: shift(delay.end_days) };
 }
 export interface MaintenanceOrderSummary {
   id: string; number: string; title: string; status: OrderStatus; priority: MaintenancePriority; equipment_id: string;
@@ -178,7 +212,7 @@ export interface MaintenanceOrderService {
 export interface MaintenanceBomLine { item_id: string; item_code: string; item_name: string; unit: string | null; quantity: number; note: string | null }
 
 export const PRIORITY_LABEL: Record<MaintenancePriority, string> = lazyValue(() => ({ low: tr("maintenance:labels.priority.low"), medium: tr("maintenance:labels.priority.medium"), high: tr("maintenance:labels.priority.high"), urgent: tr("maintenance:labels.priority.urgent") }));
-export const NOTIFICATION_STATUS_LABEL: Record<NotificationStatus, string> = lazyValue(() => ({ new: tr("maintenance:labels.notification_status.new"), qualified: tr("maintenance:labels.notification_status.qualified"), rejected: tr("maintenance:labels.notification_status.rejected"), converted: tr("maintenance:labels.notification_status.converted") }));
+export const NOTIFICATION_STATUS_LABEL: Record<NotificationStatus, string> = lazyValue(() => ({ new: tr("maintenance:labels.notification_status.new"), qualified: tr("maintenance:labels.notification_status.qualified"), rejected: tr("maintenance:labels.notification_status.rejected"), converted: tr("maintenance:labels.notification_status.converted"), closed: tr("maintenance:labels.notification_status.closed") }));
 export const ORDER_STATUS_LABEL: Record<OrderStatus, string> = lazyValue(() => ({ draft: tr("maintenance:labels.order_status.draft"), released: tr("maintenance:labels.order_status.released"), in_progress: tr("maintenance:labels.order_status.in_progress"), technically_closed: tr("maintenance:labels.order_status.technically_closed"), cancelled: tr("maintenance:labels.order_status.cancelled") }));
 export const CONDITION_LABEL: Record<EquipmentCondition, string> = lazyValue(() => ({ serviceable: tr("maintenance:labels.condition.serviceable"), degraded: tr("maintenance:labels.condition.degraded"), unserviceable: tr("maintenance:labels.condition.unserviceable") }));
 export const REFERENCE_KIND_LABEL: Record<ReferenceKind, string> = lazyValue(() => ({ symptom: tr("maintenance:labels.reference_kind.symptom"), cause: tr("maintenance:labels.reference_kind.cause"), rejection_reason: tr("maintenance:labels.reference_kind.rejection_reason"), postponement_reason: tr("maintenance:labels.reference_kind.postponement_reason"), damage: tr("maintenance:labels.reference_kind.damage"), object_part: tr("maintenance:labels.reference_kind.object_part") }));

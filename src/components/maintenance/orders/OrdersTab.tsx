@@ -69,6 +69,8 @@ export function OrdersTab({ tenantId, setup, selected, onSelect }: {
     bulk.mutateAsync({ ids, done, invalidate: ["maintenance"],
       run: async (id) => { await maintenanceAction(tenantId, action, { id, expected_version: versionOf(id), ...extra }); } })
       .then((result) => { if (result.echecs.length === 0) sel.clear(); return result; });
+  // Audit S2 : l'export suit le droit maintenance.export, comme les garanties et les réclamations.
+  const canExport = setup.permissions["maintenance.export"] === true;
   const exportRows = (format: ExportFormat, source: MaintenanceOrderSummary[] = sel.chosen) => exportTable(format,
     source.map((o) => ({ ...o, status: ORDER_STATUS_LABEL[o.status], priority: PRIORITY_LABEL[o.priority] })),
     ORDER_EXPORT_COLUMNS, "ordres-de-travail", tr("maintenance:messages.ordres_de_travail"));
@@ -147,9 +149,9 @@ export function OrdersTab({ tenantId, setup, selected, onSelect }: {
         <CardTitle>{tr("maintenance:transactions.ordres_de_travail")}</CardTitle>
         <div className="flex flex-wrap items-center gap-2 max-md:w-full">
           {/* Sans ligne cochée, l'export porte sur toute la sélection filtrée et triée, pas sur la page affichée. */}
-          <span data-testid="eam-orders-export"><ExportMenu size="sm" variant="outline" disabled={grid.rows.length === 0}
+          {canExport && <span data-testid="eam-orders-export"><ExportMenu size="sm" variant="outline" disabled={grid.rows.length === 0}
             onPick={(format) => exportRows(format, sel.chosen.length > 0 ? sel.chosen : grid.rows)}>
-            {sel.chosen.length > 0 ? tr("maintenance:orders_list.export_checked", { n: sel.chosen.length }) : tr("maintenance:orders_list.export_all", { n: grid.rows.length })}</ExportMenu></span>
+            {sel.chosen.length > 0 ? tr("maintenance:orders_list.export_checked", { n: sel.chosen.length }) : tr("maintenance:orders_list.export_all", { n: grid.rows.length })}</ExportMenu></span>}
           <Button size="sm" variant="outline" data-testid="eam-direct-order"
             disabled={setup.permissions["maintenance.plan"] !== true || setup.equipment.length === 0}
             onClick={() => setDirect(true)}>{tr("maintenance:audit.direct_order")}</Button>
@@ -182,7 +184,7 @@ export function OrdersTab({ tenantId, setup, selected, onSelect }: {
                 await runBulk(targets.release, "release_order", {}, tr("maintenance:messages.ordre_s_libere_s"));
             }} />
           <BulkButton count={targets.cancel.length} label={tr("maintenance:transactions.annuler")} danger disabled={bulk.isPending} onClick={() => setCancelling(true)} />
-          <ExportMenu size="sm" variant="outline" className="h-7 text-xs" onPick={exportRows}>{tr("maintenance:transactions.exporter")}</ExportMenu>
+          {canExport && <ExportMenu size="sm" variant="outline" className="h-7 text-xs" onPick={exportRows}>{tr("maintenance:transactions.exporter")}</ExportMenu>}
         </BulkBar>
         {hasTree && <div className="flex min-h-11 items-center gap-2 px-6" data-testid="eam-orders-tree-toggle">
           <Switch id="eam-orders-tree" checked={asTree} onCheckedChange={setAsTree} aria-describedby="eam-orders-tree-help" />
