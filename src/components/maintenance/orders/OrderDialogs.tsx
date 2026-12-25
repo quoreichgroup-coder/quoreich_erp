@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { WarrantyNotice } from "@/components/maintenance/MaintenanceWarranties";
-import { personLabel } from "@/lib/maintenance-technicians";
 import { Button } from "@/components/ui/button";
 import { DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -18,6 +17,8 @@ import { DialogError, GuardedCancel, GuardedDialog } from "@/components/maintena
 import { tr } from "@/i18n";
 import { crewOf } from "@/lib/maintenance-job-card";
 import { PRIORITIES } from "@/components/maintenance/common/lists";
+import { useTechnicians } from "@/components/maintenance/MaintenanceTechnicians";
+import { personLabel } from "@/lib/maintenance-technicians";
 
 /** Poste de travail et consignes d'une opération : saisis à la préparation, lus par l'exécutant sur l'ordre. */
 function OperationDetails({ tenantId, id, n, center, instructions, onCenter, onInstructions }: {
@@ -40,10 +41,15 @@ export function PrepareDialog({ tenantId, setup, order, busy, onClose, onSubmit 
   const [title, setTitle] = useState(order.title);
   const [priority, setPriority] = useState<MaintenancePriority>(order.priority);
   const [plannedStart, setPlannedStart] = useState(order.planned_start ?? "");
+  const [plannedEnd, setPlannedEnd] = useState(order.extra?.planned_end ?? "");
+  // WM-2 : jour et personne de chaque opération. La liste des personnes ne se lit qu'avec le droit de planifier.
+  const people = useTechnicians(tenantId, setup.permissions["maintenance.plan"] === true);
+  const endBeforeStart = Boolean(plannedStart && plannedEnd && plannedEnd < plannedStart);
   // L'identifiant et les champs venus d'une gamme repartent tels quels : sans id, la base recrée l'opération et perd ses
   // contrôles, ses instructions et son poste de travail.
   const [operations, setOperations] = useState<{ id?: string; description: string; hours: string; crew: string; instructions?: string | null;
-    work_center_id?: string | null; checks: number }[]>(order.operations.map((op) => ({ id: op.id, description: op.description,
+    work_center_id?: string | null; checks: number; day: string; person: string }[]>(order.operations.map((op) => ({ id: op.id, description: op.description,
+    day: op.scheduled_on ?? "", person: op.assigned_to ?? "",
     hours: String(op.planned_hours), crew: op.crew_size ? String(op.crew_size) : "", instructions: op.instructions ?? null,
     work_center_id: op.work_center_id ?? null, checks: op.checks?.length ?? 0 })));
   const [materials, setMaterials] = useState(order.materials.map((m) => ({ item: m.item_id, warehouse: m.warehouse_id, quantity: String(m.planned_quantity) })));
@@ -60,6 +66,9 @@ export function PrepareDialog({ tenantId, setup, order, busy, onClose, onSubmit 
           <FieldSelect id="eam-order-priority" label={tr("maintenance:transactions.priorite")} value={priority} onChange={(v) => setPriority(v as MaintenancePriority)} options={PRIORITIES} />
           <div className="space-y-1"><Label htmlFor="eam-order-start">{tr("maintenance:transactions.debut_prevu")}</Label>
             <Input id="eam-order-start" type="date" value={plannedStart} onChange={(e) => setPlannedStart(e.target.value)} /></div>
+          <div className="space-y-1"><Label htmlFor="eam-order-end">{tr("maintenance:release.planned_end")}</Label>
+            <Input id="eam-order-end" type="date" value={plannedEnd} min={plannedStart || undefined} aria-invalid={endBeforeStart}
+              onChange={(e) => setPlannedEnd(e.target.value)} /></div>
         </div>
         <h3 className="text-sm font-semibold">{tr("maintenance:transactions.operations")}</h3>
         {operations.map((op, i) => <div key={i} className="space-y-2 border-b pb-3"><div className="grid gap-2 sm:grid-cols-[1fr_7rem_6rem_auto]">
@@ -75,8 +84,17 @@ export function PrepareDialog({ tenantId, setup, order, busy, onClose, onSubmit 
           <OperationDetails tenantId={tenantId} id={`eam-op-${i}`} n={i + 1} center={op.work_center_id ?? ""} instructions={op.instructions ?? ""}
             onCenter={(v) => setOperations(operations.map((x, j) => (j === i ? { ...x, work_center_id: v || null } : x)))}
             onInstructions={(v) => setOperations(operations.map((x, j) => (j === i ? { ...x, instructions: v } : x)))} />
+          <div className="grid gap-2 sm:grid-cols-2">
+            <div className="space-y-1"><Label htmlFor={`eam-op-${i}-day`}>{tr("maintenance:release.day_n", { n: i + 1 })}</Label>
+              <Input id={`eam-op-${i}-day`} type="date" value={op.day} min={plannedStart || undefined} max={plannedEnd || undefined}
+                onChange={(e) => setOperations(operations.map((x, j) => (j === i ? { ...x, day: e.target.value } : x)))} /></div>
+            <FieldSelect id={`eam-op-${i}-person`} label={tr("maintenance:release.person_n", { n: i + 1 })} value={op.person}
+              placeholder={tr("maintenance:release.nobody")}
+              onChange={(v) => setOperations(operations.map((x, j) => (j === i ? { ...x, person: v } : x)))}
+              options={(people.data?.technicians ?? []).map((t) => ({ value: t.id, label: personLabel(t.name) }))} />
+          </div>
         </div>)}
-        <Button variant="outline" size="sm" onClick={() => setOperations([...operations, { description: "", hours: "", crew: "", checks: 0 }])}>{tr("maintenance:transactions.ajouter_une_operation")}</Button>
+        <Button variant="outline" size="sm" onClick={() => setOperations([...operations, { description: "", hours: "", crew: "", checks: 0, day: "", person: "" }])}>{tr("maintenance:transactions.ajouter_une_operation")}</Button>
         {operations.some((op) => op.checks > 0) && <p className="text-xs text-muted-foreground">
           {tr("maintenance:transactions.retirer_une_operation_supprime_aussi_ses")}</p>}
         <h3 className="text-sm font-semibold">{tr("maintenance:transactions.pieces_prevues")}</h3>
@@ -97,11 +115,13 @@ export function PrepareDialog({ tenantId, setup, order, busy, onClose, onSubmit 
       <DialogError />
       <DialogFooter>
         <GuardedCancel>{tr("maintenance:transactions.annuler")}</GuardedCancel>
-        <Button disabled={busy || !title.trim() || !opsValid || !matsValid} onClick={() => onSubmit({
-          title, priority, planned_start: plannedStart || null,
+        <Button disabled={busy || !title.trim() || !opsValid || !matsValid || endBeforeStart} onClick={() => onSubmit({
+          title, priority, planned_start: plannedStart || null, planned_end: plannedEnd || null,
           operations: operations.map((op) => ({ ...(op.id ? { id: op.id } : {}), description: op.description,
             planned_hours: parsePositive(op.hours) ?? 0, crew_size: crewOf(op.crew) ?? null, instructions: op.instructions?.trim() || null,
-            work_center_id: op.work_center_id ?? null })),
+            work_center_id: op.work_center_id ?? null, scheduled_on: op.day || null,
+            // Sans la liste des personnes, l'affectation en place n'est pas touchée.
+            ...(people.data ? { assigned_to: op.person || null } : {}) })),
           materials: materials.map((m) => ({ item_id: m.item, warehouse_id: m.warehouse, planned_quantity: parsePositive(m.quantity) })),
         })}>{tr("maintenance:transactions.enregistrer")}</Button>
       </DialogFooter>

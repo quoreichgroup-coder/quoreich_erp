@@ -11,6 +11,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { FieldSelect, MaintenancePage } from "@/components/maintenance/MaintenanceCommon";
 import { MaintenanceAdvancedSettings } from "@/components/maintenance/MaintenanceAdvancedSettings";
 import { NotificationTypesSettings } from "@/components/maintenance/notifications/NotificationTypes";
+import { ReleaseChecksSettings } from "@/components/maintenance/orders/ReleaseFlow";
 import { MaintenanceTimeSettings } from "@/components/maintenance/MaintenanceTimeSettings";
 import { MaintenanceAuditSettings } from "@/components/maintenance/MaintenanceAuditSettings";
 import { UnsavedZone, useUnsavedZone } from "@/components/maintenance/common/unsaved";
@@ -118,6 +119,7 @@ function Settings({ tenantId, setup }: { tenantId: string; setup: MaintenanceSet
       </CardContent>
     </Card>
     <NotificationTypesSettings tenantId={tenantId} setup={setup} />
+    <ReleaseChecksSettings tenantId={tenantId} setup={setup} />
     <UnsavedZone version={version}><MaintenanceAdvancedSettings tenantId={tenantId} setup={setup} /></UnsavedZone>
     <UnsavedZone version={version}><MaintenanceTimeSettings tenantId={tenantId} setup={setup} /></UnsavedZone>
     <UnsavedZone version={version}><MaintenanceAuditSettings tenantId={tenantId} setup={setup} /></UnsavedZone>

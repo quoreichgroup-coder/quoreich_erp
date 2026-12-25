@@ -871,7 +871,8 @@
       "reject": "Refus",
       "convert": "Ordre créé",
       "close": "Clôture",
-      "qualify_failure": "Défaillance qualifiée"
+      "qualify_failure": "Défaillance qualifiée",
+      "save_release_check": "Contrôle avant libération modifié"
     }
   },
   "lib": {
@@ -1958,5 +1959,37 @@
     "export_desired_end": "Fin souhaitée",
     "notice_edit": "Modifier",
     "field_stoppage": "Arrêt de l’équipement"
+  },
+  "release": {
+    "step_created": "Créé",
+    "step_prepared": "Préparé",
+    "step_released": "Libéré",
+    "step_started": "En cours",
+    "step_closed": "Clôturé",
+    "step_settled": "Soldé",
+    "step_cancelled": "Annulé",
+    "steps": "Avancement de l’ordre",
+    "step_done": "fait",
+    "step_current": "étape en cours",
+    "step_todo": "à venir",
+    "planned_end": "Fin prévue",
+    "day_n": "Jour prévu de l’opération {{n}}",
+    "person_n": "Personne de l’opération {{n}}",
+    "nobody": "Personne non affectée",
+    "release_print": "Libérer et imprimer",
+    "blocked_title": "Libération bloquée",
+    "warn_question": "Libérer l’ordre {{number}} malgré ces points ?",
+    "settings_title": "Contrôles avant libération",
+    "settings_help": "Chaque contrôle se règle seul. « Avertir » demande une confirmation et garde la trace. « Bloquer » refuse la libération.",
+    "mode_off": "Ne pas contrôler",
+    "mode_warn": "Avertir",
+    "mode_block": "Bloquer",
+    "mode_of": "Rigueur du contrôle : {{check}}",
+    "saved": "Contrôle enregistré",
+    "check_dates": "Début et fin prévus saisis",
+    "check_work_center": "Poste de travail sur chaque opération",
+    "check_scheduled_day": "Jour prévu sur chaque opération, dans les dates de l’ordre",
+    "check_assignee": "Personne affectée à chaque opération",
+    "check_parts": "Pièces prévues disponibles au dépôt"
   }
 }

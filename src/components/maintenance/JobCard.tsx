@@ -1,5 +1,5 @@
 /** Lot E5 : boutons « Job card » (aperçu PDF paysage) et « Job card (Excel) » sur l'ordre ouvert. */
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { ClipboardList, Download } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -21,7 +21,11 @@ async function prepare(tenantId: string, order: MaintenanceOrder) {
   return { model: jobCardModel(order, card, warrantyNotice(warranties)), company };
 }
 
-export function JobCardButtons({ tenantId, order }: { tenantId: string; order: MaintenanceOrder }) {
+export function JobCardButtons({ tenantId, order, openSignal = 0 }: {
+  tenantId: string; order: MaintenanceOrder;
+  /** V467 : « Libérer et imprimer ». Chaque nouvelle valeur ouvre l'aperçu, une fois l'ordre relu après sa libération. */
+  openSignal?: number;
+}) {
   const [request, setRequest] = useState<PdfPreviewRequest | null>(null);
   const initiator = useRef<HTMLButtonElement>(null);
   const id = useId();
@@ -33,6 +37,14 @@ export function JobCardButtons({ tenantId, order }: { tenantId: string; order: M
         return jobCardBlob(model, company);
       } });
   }
+  const opened = useRef(0);
+  useEffect(() => {
+    if (openSignal === opened.current || order.status === "draft") return;
+    opened.current = openSignal;
+    preview();
+    // L'aperçu suit le signal et le statut ; « preview » lit l'ordre courant au moment de l'appel.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openSignal, order.status]);
   async function excel() {
     try {
       const [{ model, company }, { jobCardXlsxBytes }] = await Promise.all([prepare(tenantId, order), import("@/lib/maintenance-job-card-pdf")]);

@@ -148,6 +148,12 @@ const REPONSES: Record<string, (d: Row) => Row> = { read_setup: () => setup, rea
   const days = (k: number) => Array.from({ length: n }, (_, i) => { const iso = `${d.month}-${String(i + 1).padStart(2, "0")}`; const r = (i + k) % 28;
    return { day: iso, state: i === 9 && k === 0 ? "absent" : i === 14 ? "holiday" : r < 14 ? "work" : "rest", hours: r < 14 ? 12 : 0 }; });
   return { crew_id: d.crew_id, month: d.month, from: `${d.month}-01`, to: `${d.month}-${n}`, members: [{ employee_id: "e1", name: "Awa Traoré", days: days(0) }, { employee_id: "e2", name: "Issa Ouédraogo", days: days(14) }] }; },
+ // V467 : contrôles avant libération. o0 = deux avertissements, o6 = un blocage, les autres ordres = aucun constat.
+ read_release_checks: (d) => ({ checks: [{ check: "assignee", mode: "block", version: 1 }, { check: "dates", mode: "warn", version: 2 }],
+  findings: d.id === "o0" ? [{ check: "dates", mode: "warn", message: "Début et fin prévus à saisir" }, { check: "parts", mode: "warn", message: "Pièces non disponibles (JOINT)" }]
+   : d.id === "o6" ? [{ check: "dates", mode: "warn", message: "Début et fin prévus à saisir" }, { check: "assignee", mode: "block", message: "Personne non affectée (opération 10)" }] : [] }),
+ save_release_check: (d) => ({ checks: [{ check: d.check, mode: d.mode || "warn", version: 3 }], findings: [] }),
+ release_order: (d) => ({ order: { ...fullOrder(String(d.id)), status: "released" } }), save_order: (d) => ({ order: fullOrder(String(d.id)) }),
  read_notification_types: noticeTypes, save_notification_type: noticeTypes, save_priority_delay: noticeTypes,
  notify: () => ({ notification: notifications[0] }), close_notification: () => ({ notification: { ...notifications[0], status: "closed" } }),
  // Fiche d'un avis, modification et traitements groupés (V466).
@@ -164,6 +170,8 @@ const REPONSES: Record<string, (d: Row) => Row> = { read_setup: () => setup, rea
 /** Simule la fonction `maintenance` ; renvoie les actions demandées que ce jeu ne connaît pas. */
 export async function seedMaintenance(page: Page, droitsRetires: string[] = []) {
   const inconnues: string[] = [];
+  // Ordres libérés pendant le scénario : leur relecture les montre libérés, comme la base.
+  const liberes = new Set<string>();
   await page.route(/\/rest\/v1\/rpc\/my_access/, (r) => r.fulfill({ json: { roles: ["admin"], permissions: [...ALL_PERMISSIONS, ...Object.keys(perms)] } }));
   await page.route(/\/rest\/v1\/rpc\/maintenance(\?|$)/, (r) => {
     const { _action, _data } = r.request().postDataJSON() as { _action: string; _data: Row };
@@ -172,6 +180,10 @@ export async function seedMaintenance(page: Page, droitsRetires: string[] = []) 
     // Droits retirés pour un scénario : la lecture de configuration les rend à faux, comme la base.
     if (_action === "read_setup" && droitsRetires.length > 0) {
       return r.fulfill({ json: { ...setup, permissions: { ...perms, ...Object.fromEntries(droitsRetires.map((d) => [d, false])) } } });
+    }
+    if (_action === "release_order") liberes.add(String(_data?.id));
+    if (_action === "read_order" && liberes.has(String(_data?.id))) {
+      return r.fulfill({ json: { order: { ...(reponse!(_data) as { order: Row }).order, status: "released" } } });
     }
     return r.fulfill({ json: reponse ? reponse(_data ?? {}) : {} });
   });
