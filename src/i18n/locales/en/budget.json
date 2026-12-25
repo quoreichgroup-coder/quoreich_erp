@@ -285,7 +285,7 @@
     "level_year": "Annual (budget of the fiscal year)",
     "level_month": "Monthly (lines of the month)",
     "precommit": "Pre-commit purchase requisitions",
-    "precommit_hint": "A submitted or approved requisition, not yet converted into a purchase order, reserves the budget.",
+    "precommit_hint": "A submitted or approved requisition reserves the budget until its purchase order is submitted. A purchase order awaiting approval is pre-committed too.",
     "control_pr": "Control purchase requisitions on submission",
     "control_pr_hint": "Like a purchase order: refusal or warning depending on the mode.",
     "analytic": "Control budgets by analytic section",
