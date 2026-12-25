@@ -39738,7 +39738,7 @@
     "/api/v1/budget/alert-documents" : {
       "get" : {
         "tags" : [ "Budget" ],
-        "summary" : "Demandes et commandes de l'exercice passées en dépassement",
+        "summary" : "Demandes, commandes, factures et notes de frais de l'exercice passées en dépassement",
         "operationId" : "listBudgetAlertDocuments",
         "parameters" : [ {
           "name" : "year",

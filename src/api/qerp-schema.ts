@@ -9921,7 +9921,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Demandes et commandes de l'exercice passées en dépassement */
+        /** Demandes, commandes, factures et notes de frais de l'exercice passées en dépassement */
         get: operations["listBudgetAlertDocuments"];
         put?: never;
         post?: never;

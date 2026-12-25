@@ -108,7 +108,7 @@ class BudgetPreEngagementAnalytiqueIT {
         + "', '2041-03-05', 20000, 'draft', '" + ADMIN + "');"
         + "UPDATE purchase_requisitions SET po_id = '" + po + "', status = 'converted' WHERE id = '" + pr1 + "'");
     assertThat(texte("SELECT value_id::text FROM purchase_order_analytics WHERE document_id = '" + po + "'")).isEqualTo(ATELIER);
-    assertThat(situation(DIR)).as("convertie, commande en brouillon : rien n'est réservé").isEqualTo("30000 0 0 0 30000");
+    assertThat(situation(DIR)).as("convertie, commande en brouillon : la demande reste réservée (V477)").isEqualTo("30000 20000 0 0 10000");
     owner("UPDATE purchase_orders SET status = 'pending_approval' WHERE id = '" + po + "'; UPDATE purchase_orders SET status = 'approved' WHERE id = '" + po + "'");
     assertThat(situation(DIR)).isEqualTo("30000 0 20000 0 10000");
     assertThatThrownBy(() -> asUser(ADMIN, "DELETE FROM purchase_order_analytics WHERE document_id = '" + po + "' RETURNING value_id::text"))

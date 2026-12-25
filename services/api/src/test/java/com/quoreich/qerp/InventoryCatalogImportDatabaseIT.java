@@ -24,7 +24,7 @@ class InventoryCatalogImportDatabaseIT {
 
   @BeforeAll
   static void migrate() {
-    PostgresFixture.configureContext(DB, (key, value) -> {});
+    PostgresFixture.configureEmptyContext(DB, (key, value) -> {});
     Flyway.configure().dataSource(PostgresFixture.urlOf(DB), PostgresFixture.ADMIN_USER, PostgresFixture.ADMIN_PASSWORD)
         .target("168").load().migrate();
     PostgresFixture.loadReferenceDatasetOnce(DB);

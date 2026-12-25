@@ -6,6 +6,9 @@
  * Nature (V79) : « expense » = budget de charges (plafond à ne pas dépasser) ; « revenue » = objectif de produits
  * (à atteindre). Le sens favorable s'inverse.
  */
+import { i18n, tr } from "@/i18n";
+import { lazyValue } from "@/i18n/lazy-value";
+
 export type BudgetNature = "expense" | "revenue";
 export type BudgetRowLike = {
   line_id: string; account_code: string; account_name?: string; period: string;
@@ -17,16 +20,21 @@ export type ForecastMethod = "prudent" | "run_rate" | "commitments";
 export type AnnualSpread = "even" | "prior_year";
 export type MonthlyActual = { line_id: string; month: number; actual: number };
 
-export const MONTH_LABELS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
-export const FORECAST_METHOD_LABELS: Record<ForecastMethod, string> = {
-  prudent: "Prudente : le plus défavorable des engagements connus et du rythme du réalisé",
-  run_rate: "Rythme du réalisé : réalisé moyen par mois × 12",
-  commitments: "Engagements connus : réalisé + engagé + pré-engagé",
-};
-export const ANNUAL_SPREAD_LABELS: Record<AnnualSpread, string> = {
-  even: "Par douzièmes",
-  prior_year: "Au profil du réalisé de l'exercice précédent (douzièmes à défaut)",
-};
+// Libellés traduits à la lecture (langue courante) : `lazyValue` garde les appels inchangés.
+/** Mois abrégés dans la langue de l'interface (janv., févr.… / Jan, Feb…). */
+export const MONTH_LABELS: string[] = lazyValue<string[]>(() => {
+  const format = new Intl.DateTimeFormat(i18n.language || "fr", { month: "short", timeZone: "UTC" });
+  return Array.from({ length: 12 }, (_, month) => format.format(new Date(Date.UTC(2000, month, 1))));
+});
+export const FORECAST_METHOD_LABELS: Record<ForecastMethod, string> = lazyValue<Record<ForecastMethod, string>>(() => ({
+  prudent: tr("budget:lib.method_prudent"),
+  run_rate: tr("budget:lib.method_run_rate"),
+  commitments: tr("budget:lib.method_commitments"),
+}));
+export const ANNUAL_SPREAD_LABELS: Record<AnnualSpread, string> = lazyValue<Record<AnnualSpread, string>>(() => ({
+  even: tr("budget:lib.spread_even"),
+  prior_year: tr("budget:lib.spread_prior_year"),
+}));
 
 /** Nature dite par la base (sens normal du compte, V79) ; une ligne sans nature est traitée en charges. */
 export const natureOf = (r: BudgetRowLike): BudgetNature => r.nature ?? "expense";
@@ -40,25 +48,56 @@ export function consumptionPct(r: BudgetRowLike): number | null {
   return Math.round((consumed(r) / r.planned) * 1000) / 10;
 }
 
-const periodCovers = (outer: string, inner: string) => outer === inner || (outer.length === 4 && inner.startsWith(outer + "-"));
-const strictlyBroader = (m: BudgetRowLike, l: BudgetRowLike) =>
-  m.account_code.length < l.account_code.length || (m.analytic_value_id == null && l.analytic_value_id != null) || (m.period.length === 4 && l.period.length > 4);
+/** Hiérarchie des sections analytiques : identifiant de la section → identifiant de sa section mère (absent ou null = racine). */
+export type SectionParents = ReadonlyMap<string, string | null | undefined>;
 
-/** M couvre L : compte parent (ou égal), même section ou budget général, même période ou année englobante, et plus large sur un axe. */
-export function covers(m: BudgetRowLike, l: BudgetRowLike): boolean {
-  if (m.line_id === l.line_id || !l.account_code.startsWith(m.account_code)) return false;
-  if (m.analytic_value_id != null && m.analytic_value_id !== l.analytic_value_id) return false;
-  return periodCovers(m.period, l.period) && strictlyBroader(m, l);
+/** Carte section → section mère, à partir des axes du paramétrage analytique. */
+export function sectionParents(axes: readonly { values: readonly { id: string; parentId?: string | null }[] }[] | undefined): SectionParents {
+  return new Map((axes ?? []).flatMap((a) => a.values.map((v) => [v.id, v.parentId ?? null] as [string, string | null])));
 }
 
-/** Lignes couvertes par aucune autre : les totaux s'en tiennent à elles (« 60 » et « 601 » ne s'additionnent pas). */
-export function rootLines<T extends BudgetRowLike>(rows: T[]): T[] {
-  return rows.filter((l) => !rows.some((m) => covers(m, l)));
+/** `ancestor` est une section mère (à un niveau quelconque) de `section` ; une boucle dans les données ne bloque pas. */
+export function isSectionAncestor(parents: SectionParents | undefined, ancestor: string, section: string): boolean {
+  if (!parents) return false;
+  const seen = new Set<string>([section]);
+  for (let p = parents.get(section); p; p = parents.get(p)) {
+    if (p === ancestor) return true;
+    if (seen.has(p)) return false;
+    seen.add(p);
+  }
+  return false;
+}
+
+const periodCovers = (outer: string, inner: string) => outer === inner || (outer.length === 4 && inner.startsWith(outer + "-"));
+/** La section de M englobe strictement celle de L : budget général face à une section, ou section mère face à sa fille. */
+const sectionBroader = (m: BudgetRowLike, l: BudgetRowLike, parents?: SectionParents) => l.analytic_value_id != null
+  && (m.analytic_value_id == null || (m.analytic_value_id !== l.analytic_value_id && isSectionAncestor(parents, m.analytic_value_id, l.analytic_value_id)));
+const strictlyBroader = (m: BudgetRowLike, l: BudgetRowLike, parents?: SectionParents) =>
+  m.account_code.length < l.account_code.length || sectionBroader(m, l, parents) || (m.period.length === 4 && l.period.length > 4);
+
+/**
+ * M couvre L : compte parent (ou égal), même section, section mère ou budget général, même période ou année
+ * englobante, et plus large sur un axe. Sans la hiérarchie des sections (`parents`), une section mère et sa fille
+ * sont tenues pour indépendantes.
+ */
+export function covers(m: BudgetRowLike, l: BudgetRowLike, parents?: SectionParents): boolean {
+  if (m.line_id === l.line_id || !l.account_code.startsWith(m.account_code)) return false;
+  if (m.analytic_value_id != null && m.analytic_value_id !== l.analytic_value_id
+    && !(l.analytic_value_id != null && isSectionAncestor(parents, m.analytic_value_id, l.analytic_value_id))) return false;
+  return periodCovers(m.period, l.period) && strictlyBroader(m, l, parents);
+}
+
+/**
+ * Lignes couvertes par aucune autre : les totaux s'en tiennent à elles (« 60 » et « 601 » ne s'additionnent pas ;
+ * avec `parents`, une section mère et sa fille non plus, la mère incluant déjà la fille).
+ */
+export function rootLines<T extends BudgetRowLike>(rows: T[], parents?: SectionParents): T[] {
+  return rows.filter((l) => !rows.some((m) => covers(m, l, parents)));
 }
 
 /** Totaux sans double compte ; une nature à la fois (charges et produits ne s'additionnent pas). */
-export function totals(rows: BudgetRowLike[], nature: BudgetNature = "expense") {
-  return rootLines(rows.filter((r) => natureOf(r) === nature)).reduce((s, r) => ({ planned: s.planned + r.planned, precommitted: s.precommitted + r.precommitted,
+export function totals(rows: BudgetRowLike[], nature: BudgetNature = "expense", parents?: SectionParents) {
+  return rootLines(rows.filter((r) => natureOf(r) === nature), parents).reduce((s, r) => ({ planned: s.planned + r.planned, precommitted: s.precommitted + r.precommitted,
     committed: s.committed + r.committed, actual: s.actual + r.actual, available: s.available + r.available }),
   { planned: 0, precommitted: 0, committed: 0, actual: 0, available: 0 });
 }
@@ -106,10 +145,10 @@ export function landingOf(known: number, runRate: number | null, method: Forecas
 }
 
 /** Atterrissage de fin d'exercice par compte × section, sur les lignes racines. */
-export function forecastRows(rows: BudgetRowLike[], year: string, today: Date, thresholdPct = 90, method: ForecastMethod = "prudent"): ForecastRow[] {
+export function forecastRows(rows: BudgetRowLike[], year: string, today: Date, thresholdPct = 90, method: ForecastMethod = "prudent", parents?: SectionParents): ForecastRow[] {
   const m = elapsedMonths(year, today);
   const groups = new Map<string, BudgetRowLike[]>();
-  for (const r of rootLines(rows)) {
+  for (const r of rootLines(rows, parents)) {
     const key = `${r.account_code}|${r.analytic_value_id ?? ""}`;
     groups.set(key, [...(groups.get(key) ?? []), r]);
   }
@@ -146,10 +185,10 @@ export type MonthPoint = { month: string; planned: number; actual: number | null
  * également sur les mois restants.
  */
 export function monthlySeries(rows: BudgetRowLike[], monthly: MonthlyActual[], year: string, today: Date,
-  opts: { nature?: BudgetNature; spread?: AnnualSpread; prior?: MonthlyActual[]; method?: ForecastMethod } = {}): MonthPoint[] {
+  opts: { nature?: BudgetNature; spread?: AnnualSpread; prior?: MonthlyActual[]; method?: ForecastMethod; parents?: SectionParents } = {}): MonthPoint[] {
   const nature = opts.nature ?? "expense";
   const ofNature = rows.filter((r) => natureOf(r) === nature);
-  const roots = rootLines(ofNature);
+  const roots = rootLines(ofNature, opts.parents);
   const ids = new Set(roots.map((r) => r.line_id));
   const priorByLine = new Map<string, number[]>();
   for (const p of opts.prior ?? []) {
@@ -165,7 +204,7 @@ export function monthlySeries(rows: BudgetRowLike[], monthly: MonthlyActual[], y
   const actual = Array(12).fill(0) as number[];
   for (const a of monthly) if (ids.has(a.line_id) && a.month >= 1 && a.month <= 12) actual[a.month - 1] += a.actual;
   const m = elapsedMonths(year, today);
-  const landing = forecastRows(ofNature, year, today, 90, opts.method ?? "prudent").reduce((s, f) => s + f.landing, 0);
+  const landing = forecastRows(ofNature, year, today, 90, opts.method ?? "prudent", opts.parents).reduce((s, f) => s + f.landing, 0);
   const actualToDate = actual.slice(0, m).reduce((s, x) => s + x, 0);
   const perMonth = m < 12 ? Math.max(0, landing - actualToDate) / (12 - m) : 0;
   let cp = 0, ca = 0, cf = 0;
@@ -178,7 +217,11 @@ export function monthlySeries(rows: BudgetRowLike[], monthly: MonthlyActual[], y
   });
 }
 
-/** Regroupement par section analytique (rapport) : lignes racines d'une nature, une ligne par section. */
+/**
+ * Regroupement par section analytique (rapport) : lignes racines d'une nature, une ligne par section. La hiérarchie
+ * des sections n'est pas appliquée ici, à dessein : une section mère et sa fille gardent chacune leur ligne (le
+ * rapport n'a pas de total), la mère incluant la fille.
+ */
 export function bySection(rows: BudgetRowLike[], nature: BudgetNature) {
   const m = new Map<string, { section: string; planned: number; precommitted: number; committed: number; actual: number; available: number }>();
   for (const r of rootLines(rows.filter((x) => natureOf(x) === nature && x.analytic_value_id != null))) {

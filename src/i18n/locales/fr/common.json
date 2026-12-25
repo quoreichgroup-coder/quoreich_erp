@@ -828,5 +828,12 @@
     "label": "Parcours de la pièce",
     "status": "Statut actuel : {{status}}",
     "next": "Prochaine étape"
+  },
+  "budget_override": {
+    "done": "Dépassement de budget autorisé : la pièce peut être soumise",
+    "warning": "Budget dépassé",
+    "warning_authorized": "Budget dépassé (autorisé)",
+    "action": "Autoriser le dépassement",
+    "prompt": "Motif de l'autorisation de dépassement de budget"
   }
 }

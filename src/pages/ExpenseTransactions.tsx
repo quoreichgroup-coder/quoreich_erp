@@ -1,4 +1,5 @@
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { BudgetOverrideAction } from "@/components/BudgetOverrideAction";
 import { appConfirm, appPrompt } from "@/lib/app-dialogs";
 import { Table } from "@/components/ui/table";
 import { PageHeader } from "@/components/PageHeader";
@@ -273,6 +274,7 @@ function ExpenseView({ report, onClose, onEdit }: { report: ExpenseReport; onClo
           {canEdit && <Button size="sm" disabled={submit.isPending} onClick={() => submit.mutate(report.id, { onSuccess: onClose })}>{tr("expenses:transactions.submit")}</Button>}
           {report.status === "draft" && (mine || perms.manage) && <Button size="sm" variant="ghost" className="text-destructive" disabled={remove.isPending}
             onClick={async () => { if ((await appConfirm(tr("expenses:transactions.confirm_delete_draft")))) remove.mutate(report.id, { onSuccess: onClose }); }}>{tr("expenses:transactions.delete")}</Button>}
+          <BudgetOverrideAction docType="NDF" doc={report} editable={["draft", "rejected"].includes(report.status)} />
           {["submitted", "rejected"].includes(report.status) && (mine || perms.manage) && <Button size="sm" variant="ghost" disabled={cancel.isPending}
             onClick={async () => { const r = (await appPrompt(tr("expenses:transactions.cancel_reason_prompt"))); if (r && r.trim()) cancel.mutate({ id: report.id, reason: r.trim() }, { onSuccess: onClose }); }}>{tr("expenses:transactions.cancel_report")}</Button>}
           {report.status === "submitted" && pending && <span className="text-xs text-muted-foreground" data-testid="expense-level">{pending.level_label}{mine ? tr("expenses:transactions.you_are_author") : ""}</span>}
