@@ -9,12 +9,12 @@ import { appPrompt } from "@/lib/app-dialogs";
 import { Table } from "@/components/ui/table";
 import { PageHeader } from "@/components/PageHeader";
 import { useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { BulkBar, BulkButton, SelectAllHead, SelectCell, check, useBulkRun, useSelection, type Selection } from "@/components/BulkSelection";
 import { ExportMenu } from "@/components/ExportMenu";
 import { exportTable, type ExportFormat } from "@/lib/table-export";
 import { useQuery } from "@tanstack/react-query";
-import { BookOpen, ClipboardCheck, Download, FileText, Link2, Loader2, RefreshCcw, Repeat, RotateCcw, Search, Upload } from "lucide-react";
+import { BookOpen, ClipboardCheck, Download, FileText, Layers, Link2, Loader2, RefreshCcw, Repeat, RotateCcw, Search, Upload } from "lucide-react";
 import { PageShell } from "@/components/PageShell";
 import { Breadcrumb } from "@/components/Breadcrumb";
 import { GuidanceBanner } from "@/components/GuidanceBanner";
@@ -37,6 +37,7 @@ import { useGlDocumentSettings } from "@/hooks/use-gl-books";
 import { printSignatures } from "@/lib/gl-books";
 import { dateFr } from "@/lib/document-pdf";
 import { useTenantCurrency } from "@/hooks/use-tenant-currency";
+import { GLBatchHistoryLive } from "@/hooks/use-gl-batches";
 import { bookedEntries, lotSummary } from "@/lib/gl-lots";
 import { GlTransferOrigins } from "@/components/GlTransferOrigins";
 
@@ -59,6 +60,7 @@ type Entry = {
 
 const tabs = lazyValue(() => ([
   { id: "auto", label: tr("gl:transactions.livres_auxiliaires"), icon: RefreshCcw },
+  { id: "lots", label: tr("gl:transactions.lots"), icon: Layers },
   { id: "manual", label: tr("gl:transactions.ecritures_manuelles"), icon: FileText },
   { id: "approval", label: tr("gl:transactions.a_approuver"), icon: ClipboardCheck },
   { id: "reversal", label: tr("gl:transactions.contre_passations"), icon: RotateCcw },
@@ -67,7 +69,7 @@ const tabs = lazyValue(() => ([
   { id: "import", label: tr("gl:transactions.import_d_ecritures"), icon: Upload },
 ] as const));
 /** Onglets à contenu propre : ils n'utilisent pas la liste commune des écritures. */
-const TOOL_TABS: readonly string[] = ["approval", "lettering", "recurring", "import"];
+const TOOL_TABS: readonly string[] = ["lots", "approval", "lettering", "recurring", "import"];
 
 const fmt = (n: number) => formatNumber(n, { maximumFractionDigits: 2 });
 const sum = (e: Entry, k: "debit" | "credit") => e.lines.reduce((s, l) => s + Number(l[k]), 0);
@@ -194,6 +196,7 @@ export default function GLTransactions() {
   // soit leur origine (un lot OD mêle auxiliaires, écritures manuelles et contre-passations).
   const askedLot = params.get("lot");
   const closeLot = () => setParams((p) => { const n = new URLSearchParams(p); n.delete("lot"); return n; }, { replace: true });
+  const lotEntry = askedLot ? entries.find((e) => e.batch?.batch_number === askedLot) : undefined;
   // Lien direct vers une pièce (forage des états, V367) : /journal/transactions?entry=<id>.
   const askedEntry = params.get("entry");
   useEffect(() => {
@@ -247,6 +250,7 @@ export default function GLTransactions() {
               </TabsTrigger>
             ))}
           </TabsList>
+          <TabsContent value="lots" className="mt-3">{activeTab === "lots" && <GLBatchHistoryLive module="GL" />}</TabsContent>
           <TabsContent value="approval" className="mt-3">{activeTab === "approval" && <GlApprovalQueue />}</TabsContent>
           <TabsContent value="lettering" className="mt-3">{activeTab === "lettering" && <GlLettering />}</TabsContent>
           <TabsContent value="recurring" className="mt-3">{activeTab === "recurring" && <GlRecurring />}</TabsContent>
@@ -254,9 +258,11 @@ export default function GLTransactions() {
           {!TOOL_TABS.includes(activeTab) && <TabsContent value={activeTab} className="space-y-3">
           {lot && !isLoading && !error && <div role="status" data-testid="gl-lot-banner" className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md border border-border bg-muted/30 px-3 py-2 text-sm">
             <span className="font-mono font-medium text-foreground">{askedLot}</span>
+            {lotEntry && <span>{tr("gl:transactions.lot_identity", { journal: journalLabel(lotEntry.journal_code ?? "", journals), period: lotEntry.entry_date.slice(0, 7) })}</span>}
             <span>{tr("gl:transactions.lot_booked", { count: lot.booked, amount: fmt(lot.debit), currency })}</span>
             {lot.pending > 0 && <span className="text-warning">{tr("gl:transactions.lot_pending", { count: lot.pending, amount: fmt(lot.pendingDebit), currency })}</span>}
-            <Button type="button" variant="outline" size="sm" className="ml-auto" onClick={closeLot}>{tr("gl:transactions.lot_close")}</Button>
+            <Button type="button" variant="outline" size="sm" className="ml-auto" onClick={() => setActiveTab("lots")}>{tr("gl:transactions.lot_back")}</Button>
+            <Button type="button" variant="outline" size="sm" onClick={closeLot}>{tr("gl:transactions.lot_close")}</Button>
           </div>}
           <div className="flex flex-wrap items-center gap-2 mt-3">
             <div className="relative">
@@ -321,7 +327,8 @@ export default function GLTransactions() {
                     <td className="p-2 text-right tabular-nums">{fmt(sum(e, "debit"))}</td>
                     <td className="p-2 text-right tabular-nums">{fmt(sum(e, "credit"))}</td>
                     <td className="p-2"><StatusBadge status={e.status === "posted" ? "success" : e.status === "reversed" ? "warning" : "info"} label={statusLabel(e.status)} /></td>
-                    <td className="p-2 font-mono text-muted-foreground">{e.batch?.batch_number ?? "—"}</td>
+                    <td className="p-2 font-mono">{e.batch ? <Link className="inline-flex min-h-11 items-center whitespace-nowrap text-primary underline-offset-2 hover:underline md:min-h-0" aria-label={tr("gl:batches.open_batch", { batch: e.batch.batch_number })}
+                      to={`/journal/transactions?lot=${encodeURIComponent(e.batch.batch_number)}`} onClick={(event) => event.stopPropagation()}>{e.batch.batch_number}</Link> : "—"}</td>
                   </tr>
                 ))}
               </tbody>

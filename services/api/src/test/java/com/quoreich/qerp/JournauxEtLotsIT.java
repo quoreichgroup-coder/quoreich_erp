@@ -62,7 +62,7 @@ class JournauxEtLotsIT {
 
     assertThat(texte("SELECT string_agg(e.description || '=' || e.journal_code, ' ; ' ORDER BY e.description COLLATE \"C\") FROM journal_entries e"
             + " WHERE e.description IN ('Facture FAC-V38-1, Client Alpha 1', 'Facture FAC-V38-2, Client Alpha 1', 'Encaissement facture FAC-V38-1, Client Alpha 1 (réf. ENC-V38)', 'Facture fournisseur FF-V38')"))
-        .isEqualTo("Encaissement facture FAC-V38-1, Client Alpha 1 (réf. ENC-V38)=BQ ; Facture fournisseur FF-V38=AC ; Facture FAC-V38-1, Client Alpha 1=VT ; Facture FAC-V38-2, Client Alpha 1=VT");
+        .isEqualTo("Encaissement facture FAC-V38-1, Client Alpha 1 (réf. ENC-V38)=BQ ; Facture FAC-V38-1, Client Alpha 1=VT ; Facture FAC-V38-2, Client Alpha 1=VT ; Facture fournisseur FF-V38=AC");
     assertThat(texte("SELECT string_agg(piece_number, ',' ORDER BY piece_number) FROM journal_entries"
             + " WHERE description IN ('Facture FAC-V38-1, Client Alpha 1', 'Facture FAC-V38-2, Client Alpha 1')"))
         .as("numéros consécutifs dans le journal des ventes")

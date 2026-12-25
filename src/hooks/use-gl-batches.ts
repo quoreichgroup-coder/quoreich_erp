@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { GLBatchHistory, GLPostingKPIs, type GLBatch } from "@/components/GLPostingConfig";
 import { apiGet, isApiEnabled } from "@/api/client";
+import { tr } from "@/i18n";
 import { AccountingAccess } from "@/components/AccountingAccess";
 
 // Lots réels du grand livre (V38) : un lot par société, journal et mois, alimenté à l'insertion de
@@ -86,7 +87,10 @@ export function GLBatchHistoryLive({ module }: { module: string }) {
   return React.createElement(AccountingAccess, { children: React.createElement(BatchHistoryContent, { module }) });
 }
 function BatchHistoryContent({ module }: { module: string }) {
-  const { data: batches = [] } = useGLBatches(module);
+  const { data: batches = [], isLoading, error } = useGLBatches(module);
+  if (isLoading) return React.createElement("p", { role: "status", className: "p-4 text-sm text-muted-foreground" }, tr("gl:batches.loading"));
+  // Une lecture refusée ne doit pas s'afficher « Aucun lot ».
+  if (error) return React.createElement("p", { role: "alert", className: "p-4 text-sm text-destructive" }, (error as Error).message);
   const transfer = MODULE_TRANSFER[module];
   return React.createElement("div", { className: "space-y-4" }, React.createElement(GLBatchHistory, { batches }),
     transfer && React.createElement(Suspense, { fallback: null }, React.createElement(TransferAction, { module: transfer })));

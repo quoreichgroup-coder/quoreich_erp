@@ -163,6 +163,10 @@ client (réf. …) », « Règlement facture …, fournisseur (réf. …) », «
 nouvelles écritures changent ; une écriture comptabilisée reste intangible. Le libellé de la facture fournisseur, déjà en
 français, n'est pas modifié (module Achats).
 
+**Lots visibles dans le grand livre (retour du propriétaire, 25/12/2026).** La liste des lots n'existait que dans les
+modules auxiliaires. Transactions du grand livre a maintenant un onglet « Lots » : numéro, période, journal, pièces, en
+attente, totaux. Un clic ouvre le lot, avec son journal et sa période ; le numéro de lot de chaque écriture est un lien.
+
 Constaté, **non corrigé** : hors d'un lot ouvert, l'impression du livre-journal reprend toutes les lignes affichées,
 donc une écriture regroupée et ses origines, et les écritures en attente. Son total peut dépasser celui des livres.
 

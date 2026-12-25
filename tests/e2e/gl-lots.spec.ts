@@ -71,6 +71,33 @@ for (const width of [1440, 390, 320]) {
   });
 }
 
+for (const width of [1440, 390, 320]) {
+  test(`grand livre : liste des lots, période, contenu et retour à ${width}px`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: 900 });
+    await seed(page);
+    await page.goto("/journal/transactions");
+    await page.getByRole("tab", { name: "Lots" }).click();
+    const lot = page.getByRole("table", { name: "Lots comptables" }).getByRole("row").filter({ hasText: "LOT-OD-2026-12" });
+    await expect(lot).toContainText("2026-12");
+    await contained(page);
+    await info.attach(`lots-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
+    await page.getByRole("link", { name: "Ouvrir le lot LOT-OD-2026-12" }).click();
+    await expect(page.getByTestId("gl-lot-banner")).toContainText("période 2026-12");
+    await expect(page.getByTestId("gl-entry-row")).toHaveCount(5);
+    await contained(page);
+    await page.getByRole("button", { name: "Retour aux lots" }).click();
+    await expect(page.getByRole("link", { name: "Ouvrir le lot LOT-VT-2026-12" })).toBeVisible();
+  });
+}
+
+test("le numéro de lot d'une écriture ouvre le lot", async ({ page }) => {
+  await seed(page);
+  await page.goto("/journal/transactions");
+  await page.getByRole("link", { name: "Ouvrir le lot LOT-VT-2026-12" }).click();
+  await expect(page.getByTestId("gl-entry-row")).toHaveCount(1);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
 test("l'émission groupée suit la date des factures, pas l'ordre de la liste", async ({ page }) => {
   await seed(page);
   const facture = (id: string, invoice_date: string, created_at: string) => ({ id, tenant_id: "t-1", invoice_number: `BROUILLON-${id}`, customer_id: "c1",
