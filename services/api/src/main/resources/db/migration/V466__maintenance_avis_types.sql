@@ -5,6 +5,7 @@
 --   2. Délais par priorité, par société, sans aucune valeur pré-remplie : ils calculent les dates souhaitées de l'avis.
 --   3. L'avis se clôt : avec la clôture technique de son ordre, ou à la main sans ordre (motif obligatoire).
 --   4. La panne se déclare dès l'avis (équipement à l'arrêt, début de l'arrêt) ; sa fin peut être donnée à la clôture de l'ordre.
+--   6. Fiche de l'avis (lecture avec historique) et modification d'un avis avant son ordre.
 --   5. S1 de l'audit : les coûts d'un ordre ne sont plus renvoyés à qui n'a pas le droit maintenance.reports.
 --
 -- Le répartiteur public.maintenance n'est pas redéfini : les corps restent dans qerp_module_internal.
@@ -471,11 +472,78 @@ LANGUAGE sql STABLE SET search_path=pg_catalog,public AS $$
   WHERE w.tenant_id=_tenant AND w.id=_id
 $$;
 
+-- ───────────────────────────────────────────────────────────────────────────────
+-- 6. Fiche de l'avis et modification avant l'ordre.
+-- ───────────────────────────────────────────────────────────────────────────────
+-- Un avis se corrige tant qu'aucun ordre n'en est né : par le préparateur, ou par son auteur tant qu'il est « nouveau ».
+-- Il ne se supprime pas : il se refuse ou se clôt, avec un motif, et son historique reste.
+CREATE FUNCTION qerp_module_internal.eam_update_notification(_tenant uuid,_data jsonb) RETURNS jsonb
+LANGUAGE plpgsql SET search_path=pg_catalog,public AS $$
+DECLARE _n public.eam_notifications%ROWTYPE; _type public.eam_notification_types%ROWTYPE; _priority text; _observed timestamptz;
+  _delay public.eam_priority_delays%ROWTYPE; _title text;
+BEGIN
+  PERFORM qerp_module_internal.eam_only(_data,ARRAY['id','expected_version','title','description','priority','observed_at','symptom_id','type_id']);
+  SELECT * INTO _n FROM public.eam_notifications n WHERE n.tenant_id=_tenant AND n.id=qerp_module_internal.eam_uuid(_data,'id',true) FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Avis introuvable dans la société active' USING ERRCODE='42501'; END IF;
+  IF public.has_permission(auth.uid(),'maintenance.plan') IS NOT TRUE THEN
+    PERFORM qerp_module_internal.eam_require('maintenance.notify');
+    IF _n.reported_by IS DISTINCT FROM auth.uid() OR _n.status<>'new' THEN
+      RAISE EXCEPTION 'Avis % : seul son auteur le corrige, tant qu''il est nouveau',_n.number USING ERRCODE='42501';
+    END IF;
+  END IF;
+  PERFORM qerp_module_internal.eam_version(_data,_n.version);
+  IF _n.status NOT IN ('new','qualified') THEN
+    RAISE EXCEPTION 'Avis % : il ne se modifie plus une fois traité',_n.number USING ERRCODE='QG050';
+  END IF;
+  _title:=coalesce(qerp_module_internal.eam_text(_data,'title',200),_n.title);
+  _priority:=qerp_module_internal.eam_choice(_data,'priority',ARRAY['low','medium','high','urgent'],_n.priority);
+  _observed:=CASE WHEN _data->>'observed_at' IS NULL THEN _n.observed_at ELSE qerp_module_internal.eam_moment(_data,'observed_at') END;
+  IF _data->>'type_id' IS NOT NULL AND qerp_module_internal.eam_uuid(_data,'type_id') IS DISTINCT FROM _n.type_id THEN
+    _type:=qerp_module_internal.eam_notification_type(_tenant,qerp_module_internal.eam_uuid(_data,'type_id'));
+    IF _n.breakdown AND _type.category<>'malfunction' THEN
+      RAISE EXCEPTION 'Avis % : une panne est déclarée, le type doit rester un type de panne',_n.number USING ERRCODE='QG050';
+    END IF;
+  END IF;
+  SELECT * INTO _delay FROM public.eam_priority_delays d WHERE d.tenant_id=_tenant AND d.priority=_priority;
+  UPDATE public.eam_notifications SET title=_title,
+    description=CASE WHEN _data ? 'description' THEN qerp_module_internal.eam_text(_data,'description',4000) ELSE description END,
+    priority=_priority,observed_at=_observed,
+    symptom_id=CASE WHEN _data ? 'symptom_id' THEN qerp_module_internal.eam_reference(_tenant,qerp_module_internal.eam_uuid(_data,'symptom_id'),'symptom') ELSE symptom_id END,
+    type_id=coalesce(_type.id,type_id),
+    desired_start=_observed::date+_delay.start_days,desired_end=_observed::date+_delay.end_days,
+    version=version+1,updated_at=now() WHERE tenant_id=_tenant AND id=_n.id;
+  PERFORM qerp_module_internal.eam_log(_tenant,'notification',_n.id,'update',_data-'expected_version'-'id');
+  RETURN jsonb_build_object('notification',qerp_module_internal.eam_notification_json(_tenant,_n.id));
+END $$;
+
+-- Fiche d'un avis : ses données, les libellés de ses références et son historique.
+CREATE FUNCTION qerp_module_internal.eam_read_notification(_tenant uuid,_data jsonb) RETURNS jsonb
+LANGUAGE plpgsql STABLE SET search_path=pg_catalog,public AS $$
+DECLARE _id uuid; _r jsonb;
+BEGIN
+  PERFORM qerp_module_internal.eam_only(_data,ARRAY['id']);
+  _id:=qerp_module_internal.eam_uuid(_data,'id',true);
+  SELECT qerp_module_internal.eam_notification_json(_tenant,n.id)||jsonb_build_object(
+      'symptom_label',(SELECT r.label FROM public.eam_references r WHERE r.tenant_id=n.tenant_id AND r.id=n.symptom_id),
+      'cause_label',(SELECT r.label FROM public.eam_references r WHERE r.tenant_id=n.tenant_id AND r.id=n.cause_id),
+      'damage_label',(SELECT r.label FROM public.eam_references r WHERE r.tenant_id=n.tenant_id AND r.id=n.damage_id),
+      'object_part_label',(SELECT r.label FROM public.eam_references r WHERE r.tenant_id=n.tenant_id AND r.id=n.object_part_id),
+      'location_code',(SELECT l.code FROM public.eam_functional_locations l WHERE l.tenant_id=n.tenant_id AND l.id=n.functional_location_id),
+      'location_name',(SELECT l.name FROM public.eam_functional_locations l WHERE l.tenant_id=n.tenant_id AND l.id=n.functional_location_id),
+      'events',coalesce((SELECT jsonb_agg(to_jsonb(v)-'tenant_id'-'actor_id' ORDER BY v.seq)
+        FROM public.eam_events v WHERE v.tenant_id=n.tenant_id AND v.object_type='notification' AND v.object_id=n.id),'[]'))
+    INTO _r FROM public.eam_notifications n WHERE n.tenant_id=_tenant AND n.id=_id;
+  IF _r IS NULL THEN RAISE EXCEPTION 'Avis introuvable dans la société active' USING ERRCODE='42501'; END IF;
+  RETURN jsonb_build_object('notification',_r);
+END $$;
+
 INSERT INTO qerp_module_internal.eam_handlers(action,handler,is_read) VALUES
   ('read_notification_types','eam_read_notification_types',true),
   ('save_notification_type','eam_save_notification_type',false),
   ('save_priority_delay','eam_save_priority_delay',false),
-  ('close_notification','eam_close_notification',false);
+  ('close_notification','eam_close_notification',false),
+  ('update_notification','eam_update_notification',false),
+  ('read_notification','eam_read_notification',true);
 
 SELECT public.install_tenant_isolation_triggers();
 

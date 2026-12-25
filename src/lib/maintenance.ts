@@ -41,7 +41,7 @@ export type MaintenanceWriteAction =
   // V462 (après MVP, lot E4) : sous-ordre créé depuis son ordre supérieur, rattachement et détachement d'un ordre.
   | "create_sub_order" | "set_order_parent"
   // V466 (gestion des travaux, lot WM-1) : types d'avis, délais par priorité, clôture d'un avis sans ordre.
-  | "save_notification_type" | "save_priority_delay" | "close_notification";
+  | "save_notification_type" | "save_priority_delay" | "close_notification" | "update_notification";
 
 /** Valeur d'un champ date-heure local (« 2026-12-10T08:30 ») pour un instant ISO ; vide si absent. */
 export function toLocalInput(iso: string | null | undefined): string {
@@ -55,7 +55,7 @@ export type MaintenanceReadAction = "read_setup" | "read_notifications" | "read_
   | "read_equipment_detail" | "read_measurements" | "read_baseline" | "read_trends"
   | "read_technicians" | "read_my_work" | "read_technician_hours" | "read_job_card" | "read_crews" | "read_crew_calendar"
   | "read_warranties" | "read_warranty_claims" | "read_claim_proposal" | "read_order_tree"
-  | "read_notification_types";
+  | "read_notification_types" | "read_notification";
 
 export interface MaintenanceLocation { id: string; code: string; name: string; parent_id: string | null; active: boolean; version: number;
   /** V341 : structure de codification (null = poste antérieur, code libre). */
@@ -100,7 +100,7 @@ export interface MaintenanceSetup {
 export interface MaintenanceNotification {
   id: string; number: string; equipment_id: string; equipment_code: string; equipment_name: string; title: string;
   description: string | null; priority: MaintenancePriority; status: NotificationStatus; rejection_reason: string | null;
-  reported_by_name: string; reported_at: string; observed_at: string; symptom_id: string | null; cause_id: string | null;
+  reported_by?: string | null; reported_by_name: string; reported_at: string; observed_at: string; symptom_id: string | null; cause_id: string | null;
   work_order_id: string | null; work_order_number: string | null; version: number;
   /** V269 : qualification de la défaillance (alimente MTTR, disponibilité et Pareto). */
   damage_id?: string | null; object_part_id?: string | null; breakdown?: boolean;
@@ -108,6 +108,11 @@ export interface MaintenanceNotification {
   /** V466 : type de l'avis, dates souhaitées calculées par les délais de la priorité, clôture. */
   type_id?: string | null; type_code?: string | null; type_name?: string | null; type_category?: NotificationCategory | null;
   desired_start?: string | null; desired_end?: string | null; closed_at?: string | null; closing_note?: string | null;
+}
+/** V466 : fiche d'un avis, avec les libellés de ses références et son historique. */
+export interface MaintenanceNotificationDetail extends MaintenanceNotification {
+  symptom_label?: string | null; cause_label?: string | null; damage_label?: string | null; object_part_label?: string | null;
+  location_code?: string | null; location_name?: string | null; events: MaintenanceEvent[];
 }
 export type NotificationCategory = "request" | "malfunction" | "activity";
 export type MaintenanceOrderType = "corrective" | "preventive" | "inspection";
@@ -656,6 +661,8 @@ const EVENT_LABEL: Record<string, string> = lazyValue(() => ({
   dismantle: tr("maintenance:labels.event.dismantle"),
   sub_order: tr("maintenance:labels.event.sub_order"),
   set_parent: tr("maintenance:labels.event.set_parent"),
+  qualify: tr("maintenance:labels.event.qualify"), reject: tr("maintenance:labels.event.reject"), convert: tr("maintenance:labels.event.convert"),
+  close: tr("maintenance:labels.event.close"), qualify_failure: tr("maintenance:labels.event.qualify_failure"),
 }));
 export const eventLabel = (action: string) => EVENT_LABEL[action] ?? action;
 /** Nom d'une personne : un profil sans nom est renvoyé par la base sous forme d'identifiant, illisible à l'écran. */

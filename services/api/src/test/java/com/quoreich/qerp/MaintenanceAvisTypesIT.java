@@ -171,6 +171,51 @@ class MaintenanceAvisTypesIT {
     }
   }
 
+  @Test
+  @DisplayName("WM-1 : fiche de l'avis avec historique ; modification avant l'ordre par le préparateur ou par l'auteur tant que l'avis est nouveau")
+  void ficheEtModification() throws Exception {
+    rpc(planner, "save_priority_delay", request().put("priority", "high").put("start_days", 1).put("end_days", 4));
+    // L'auteur corrige son avis tant qu'il est nouveau ; un autre déclarant ne le peut pas.
+    JsonNode mine = rpc(technician, "notify", request().put("equipment_id", equipment).put("title", "Bruit anormal")).path("notification");
+    assertThat(mine.path("desired_start").isNull()).isTrue();
+    JsonNode fixed = rpc(technician, "update_notification", versioned(mine).put("title", "Bruit anormal au palier").put("priority", "high"))
+        .path("notification");
+    assertThat(fixed.path("title").asString()).isEqualTo("Bruit anormal au palier");
+    // La priorité changée recalcule les dates souhaitées avec les délais de la société.
+    assertThat(LocalDate.parse(fixed.path("desired_end").asString()).toEpochDay()
+        - LocalDate.parse(fixed.path("desired_start").asString()).toEpochDay()).isEqualTo(3);
+    assertRefusal("40001", () -> rpc(technician, "update_notification", versioned(mine).put("title", "Version périmée")));
+    assertRefusal("22023", () -> rpc(technician, "update_notification", versioned(fixed).put("status", "closed")));
+    JsonNode theirs = notify(request().put("title", "Avis du préparateur"));
+    assertRefusal("42501", () -> rpc(technician, "update_notification", versioned(theirs).put("title", "Pas le mien")));
+
+    // Qualifié : l'auteur ne le corrige plus, le préparateur oui.
+    JsonNode qualified = rpc(planner, "qualify_notification", versioned(fixed)).path("notification");
+    assertRefusal("42501", () -> rpc(technician, "update_notification", versioned(qualified).put("title", "Trop tard")));
+    JsonNode replanned = rpc(planner, "update_notification", versioned(qualified).put("description", "Palier côté moteur")).path("notification");
+    assertThat(replanned.path("description").asString()).isEqualTo("Palier côté moteur");
+
+    // Une panne déclarée reste sur un type de panne.
+    JsonNode setup = rpc(planner, "read_notification_types", scope());
+    JsonNode breakdown = notify(request().put("title", "Arrêt").put("type_id", type(setup, "PAN").path("id").asString()).put("breakdown", true));
+    assertRefusal("QG050", () -> rpc(planner, "update_notification", versioned(breakdown).put("type_id", type(setup, "DEM").path("id").asString())));
+
+    // Fiche : données, libellés et historique dans l'ordre des événements ; hors société, introuvable.
+    JsonNode sheet = rpc(technician, "read_notification", JSON.createObjectNode().put("id", replanned.path("id").asString())).path("notification");
+    assertThat(sheet.path("number").asString()).isEqualTo(mine.path("number").asString());
+    assertThat(sheet.path("type_code").asString()).isEqualTo("DEM");
+    java.util.List<String> actions = new java.util.ArrayList<>();
+    sheet.path("events").forEach(e -> actions.add(e.path("action").asString()));
+    assertThat(actions).containsExactly("create", "update", "qualify", "update");
+    assertThat(sheet.path("events").get(0).has("actor_id")).isFalse();
+    assertRefusal("42501", () -> rpc(stranger, "read_notification", JSON.createObjectNode().put("expected_tenant_id", other)
+        .put("id", replanned.path("id").asString())));
+
+    // Traité : plus de modification, même par le préparateur.
+    JsonNode closed = rpc(planner, "close_notification", versioned(replanned).put("closing_note", "Réglé sur place")).path("notification");
+    assertRefusal("QG050", () -> rpc(planner, "update_notification", versioned(closed).put("title", "Après clôture")));
+  }
+
   /** Ordre créé depuis l'avis, préparé, libéré par une autre personne, confirmé : prêt pour la clôture technique. */
   private JsonNode closable(JsonNode notification) throws Exception {
     JsonNode order = rpc(planner, "create_order", request().put("notification_id", notification.path("id").asString())

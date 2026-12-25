@@ -1,7 +1,7 @@
 import { GridNoMatch, GridStatus, useGrid } from "@/components/maintenance/common/grid";
 import { WarrantyNotice } from "@/components/maintenance/MaintenanceWarranties";
 import { MaintenanceStatus } from "@/components/maintenance/common/status";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -13,12 +13,19 @@ import { Textarea } from "@/components/ui/textarea";
 import { FieldSelect, formatDate, LoadError } from "@/components/maintenance/MaintenanceCommon";
 import { PaginationBar } from "@/components/DataTableControls";
 import { useTableFeatures } from "@/hooks/use-table-features";
-import { useMaintenanceNotificationList, useMaintenanceRun } from "@/hooks/use-maintenance";
+import { maintenanceAction, useMaintenanceNotificationList, useMaintenanceRun } from "@/hooks/use-maintenance";
 import {
   NOTIFICATION_STATUS_LABEL, PRIORITY_LABEL, toLocalInput, type MaintenanceNotification, type MaintenancePriority, type MaintenanceSetup,
-  personName, defaultNotificationType, desiredWindow, type MaintenanceNotificationType, type MaintenancePriorityDelay,
+  personName, defaultNotificationType, desiredWindow, type MaintenanceNotificationType, type MaintenancePriorityDelay, type MaintenanceWriteAction,
 } from "@/lib/maintenance";
 import { useNotificationTypes } from "@/components/maintenance/notifications/NotificationTypes";
+import { EditNotificationDialog, NotificationSheet } from "@/components/maintenance/notifications/NotificationSheet";
+import { BulkBar, BulkButton, SelectAllHead, SelectCell, useBulkRun, useSelection } from "@/components/BulkSelection";
+import { ExportMenu } from "@/components/ExportMenu";
+import { useAuth } from "@/contexts/AuthContext";
+import { appConfirm } from "@/lib/app-dialogs";
+import { bulkNotificationTargets, notificationExportColumns } from "@/lib/maintenance-notifications";
+import { exportTable, type ExportFormat } from "@/lib/table-export";
 import { ReasonDialog } from "@/components/maintenance/orders/OrderDialogs";
 import { DialogError, GuardedCancel, GuardedDialog } from "@/components/maintenance/common/unsaved";
 import { tr } from "@/i18n";
@@ -28,6 +35,7 @@ import { PAGE_SIZE, PRIORITIES, ListToolbar, useListFilter, useRun } from "@/com
 
 /** Entre 768 et 1279 px, ces colonnes passent sous l'objet : le statut et les actions restent à l'écran. */
 const WIDE_ONLY = "md:max-xl:hidden";
+const notificationId = (n: MaintenanceNotification) => n.id;
 
 export function NotificationsTab({ tenantId, setup, onOrder }: { tenantId: string; setup: MaintenanceSetup; onOrder: (id: string) => void }) {
   const [filter, filterState] = useListFilter();
@@ -35,8 +43,28 @@ export function NotificationsTab({ tenantId, setup, onOrder }: { tenantId: strin
   const rows = list.data?.rows ?? [];
   const typesQuery = useNotificationTypes(tenantId);
   const types = typesQuery.data?.types ?? [];
+  const { user } = useAuth();
+  const sel = useSelection(rows, notificationId);
+  // Les actions d'un avis sont les mêmes dans la liste et dans sa fiche.
+  const rowActions = (n: MaintenanceNotification) => <>
+    {n.status === "new" && <Button size="sm" variant="outline" disabled={busy || !can("plan")}
+      onClick={() => setAssessing(n)}>{tr("maintenance:transactions.qualifier")}</Button>}
+    {(n.status === "new" || n.status === "qualified") && <>
+      <Button size="sm" disabled={busy || !can("plan")} onClick={() => createOrder(n)}>{tr("maintenance:transactions.creer_l_ordre")}</Button>
+      <Button size="sm" variant="outline" disabled={busy || !canEdit(n)} onClick={() => setEditing(n)}>{tr("maintenance:notice_types.notice_edit")}</Button>
+      <Button size="sm" variant="ghost" disabled={busy || !can("plan")} onClick={() => setRejecting(n)}>{tr("maintenance:transactions.refuser")}</Button>
+      <Button size="sm" variant="ghost" disabled={busy || !can("plan")} onClick={() => setClosing(n)}>{tr("maintenance:notice_types.close")}</Button>
+    </>}
+    {n.status !== "rejected" && <Button size="sm" variant="ghost" disabled={busy || (!can("execute") && !can("plan"))}
+      onClick={() => setQualifying(n)}>{tr("maintenance:transactions.defaillance_2")}</Button>}
+  </>;
   const grid = useGrid<MaintenanceNotification>("notifications", [
-    { key: "number", label: tr("maintenance:transactions.n"), text: (n) => n.number, cellClassName: "font-mono text-xs", cell: (n) => <>{n.number}</> },
+    { key: "select", label: "", kind: "selection", pin: "start",
+      render: (n) => <SelectCell sel={sel} id={n.id} label={tr("maintenance:notice_types.select", { number: n.number })} /> },
+    { key: "number", label: tr("maintenance:transactions.n"), text: (n) => n.number, cellClassName: "font-mono text-xs",
+      cell: (n) => <button type="button" data-testid={`eam-notification-open-${n.number}`} title={tr("maintenance:notice_types.open", { number: n.number })}
+        className="rounded-sm text-left underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-md:min-h-11"
+        onClick={(e) => { opener.current = e.currentTarget; setOpened(n.id); }}>{n.number}</button> },
     { key: "type", label: tr("maintenance:notice_types.column_type"), filter: "values", text: (n) => n.type_name ?? "—", headClassName: WIDE_ONLY, cellClassName: WIDE_ONLY, cell: (n) => <>{n.type_name ?? "—"}</> },
     { key: "equipment", label: tr("maintenance:transactions.equipement"), text: (n) => `${n.equipment_code} — ${n.equipment_name}`, headClassName: WIDE_ONLY, cellClassName: WIDE_ONLY, cell: (n) => <>{n.equipment_code} — {n.equipment_name}</> },
     { key: "title", label: tr("maintenance:transactions.objet"), kind: "primary", text: (n) => n.title, cell: (n) => <>{n.title}
@@ -49,17 +77,7 @@ export function NotificationsTab({ tenantId, setup, onOrder }: { tenantId: strin
               {n.breakdown && <div className="text-xs text-destructive">{tr("maintenance:transactions.panne")}{n.breakdown_end ? "" : tr("maintenance:transactions.en_cours")}</div>}
               {n.work_order_number && <div className="text-xs text-muted-foreground">{n.work_order_number}</div>}</> },
     { key: "reported", label: tr("maintenance:transactions.declaree_par"), wide: true, text: (n) => personName(n.reported_by_name), sort: (n) => n.reported_at, headClassName: WIDE_ONLY, cellClassName: WIDE_ONLY, cell: (n) => <>{personName(n.reported_by_name)}<div className="text-xs text-muted-foreground">{formatDate(n.reported_at)}</div></> },
-    { key: "actions", label: tr("maintenance:transactions.actions"), kind: "actions", pin: "end", headClassName: "text-right", cellClassName: "text-right", cell: (n) => <><div className="flex flex-wrap justify-end gap-1 max-md:justify-start">
-              {n.status === "new" && <Button size="sm" variant="outline" disabled={busy || !can("plan")}
-                onClick={() => setAssessing(n)}>{tr("maintenance:transactions.qualifier")}</Button>}
-              {(n.status === "new" || n.status === "qualified") && <>
-                <Button size="sm" disabled={busy || !can("plan")} onClick={() => createOrder(n)}>{tr("maintenance:transactions.creer_l_ordre")}</Button>
-                <Button size="sm" variant="ghost" disabled={busy || !can("plan")} onClick={() => setRejecting(n)}>{tr("maintenance:transactions.refuser")}</Button>
-                <Button size="sm" variant="ghost" disabled={busy || !can("plan")} onClick={() => setClosing(n)}>{tr("maintenance:notice_types.close")}</Button>
-              </>}
-              {n.status !== "rejected" && <Button size="sm" variant="ghost" disabled={busy || (!can("execute") && !can("plan"))}
-                onClick={() => setQualifying(n)}>{tr("maintenance:transactions.defaillance_2")}</Button>}
-            </div></> },
+    { key: "actions", label: tr("maintenance:transactions.actions"), kind: "actions", pin: "end", headClassName: "text-right", cellClassName: "text-right", cell: (n) => <div className="flex flex-wrap justify-end gap-1 max-md:justify-start">{rowActions(n)}</div> },
   ], rows);
   const table = useTableFeatures({ data: grid.rows, pageSize: PAGE_SIZE });
   const firstPage = table.setPage;
@@ -72,7 +90,32 @@ export function NotificationsTab({ tenantId, setup, onOrder }: { tenantId: strin
   const [qualifying, setQualifying] = useState<MaintenanceNotification | null>(null);
   const [assessing, setAssessing] = useState<MaintenanceNotification | null>(null);
   const [closing, setClosing] = useState<MaintenanceNotification | null>(null);
+  const [editing, setEditing] = useState<MaintenanceNotification | null>(null);
+  const [opened, setOpened] = useState<string | null>(null);
+  // La fiche n'a pas de déclencheur Radix : à sa fermeture, le focus revient sur le numéro cliqué.
+  const opener = useRef<HTMLButtonElement | null>(null);
+  const closeSheet = () => { setOpened(null); requestAnimationFrame(() => opener.current?.focus()); };
   const can = (code: string) => setup.permissions[`maintenance.${code}`] === true;
+  // Le préparateur corrige tout avis ouvert ; son auteur, seulement tant qu'il est nouveau (règle de la base).
+  const canEdit = (n: MaintenanceNotification) => can("plan") || (can("notify") && n.status === "new" && Boolean(user?.id) && n.reported_by === user?.id);
+  const canExport = can("export");
+  const bulk = useBulkRun();
+  const [bulkReason, setBulkReason] = useState<"reject" | "close" | null>(null);
+  const targets = bulkNotificationTargets(sel.chosen, can("plan"));
+  const versionOf = (id: string) => rows.find((n) => n.id === id)?.version;
+  const runBulk = (ids: string[], action: MaintenanceWriteAction, extra: Record<string, unknown>, done: string, idKey = "id") =>
+    bulk.mutateAsync({ ids, done, invalidate: ["maintenance"],
+      run: async (id) => { await maintenanceAction(tenantId, action, { [idKey]: id, expected_version: versionOf(id), ...extra }); } })
+      .then((result) => { if (result.echecs.length === 0) sel.clear(); return result; });
+  const exportRows = (format: ExportFormat, source: MaintenanceNotification[] = sel.chosen) => exportTable(format,
+    source.map((n) => ({ ...n, status: NOTIFICATION_STATUS_LABEL[n.status], priority: PRIORITY_LABEL[n.priority],
+      reported_by_name: personName(n.reported_by_name), reported_at: formatDate(n.reported_at),
+      desired_start: n.desired_start ? formatDate(n.desired_start) : "", desired_end: n.desired_end ? formatDate(n.desired_end) : "" })) as Record<string, unknown>[],
+    notificationExportColumns(), tr("maintenance:notice_types.export_file"), tr("maintenance:notice_types.export_title"));
+  // Une ligne masquée par un filtre de colonne ne doit pas rester dans une action groupée.
+  const clearSelection = sel.clear;
+  const filterKey = grid.filterKey;
+  useEffect(() => { clearSelection(); }, [filterKey, clearSelection]);
 
   const createOrder = async (n: MaintenanceNotification) => {
     const reply = await runWithReply("create_order", { notification_id: n.id, expected_version: n.version }, tr("maintenance:messages.ordre_de_travail_cree")) as
@@ -82,9 +125,15 @@ export function NotificationsTab({ tenantId, setup, onOrder }: { tenantId: strin
   };
 
   return <Card>
-    <CardHeader className="flex flex-row items-center justify-between gap-2">
+    <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
       <CardTitle>{tr("maintenance:transactions.notifications_de_maintenance")}</CardTitle>
-      <Button disabled={!can("notify") || setup.equipment.length === 0} onClick={() => setCreating(true)}>{tr("maintenance:transactions.declarer_une_anomalie")}</Button>
+      <div className="flex flex-wrap items-center gap-2 max-md:w-full">
+        {/* Sans ligne cochée, l'export porte sur toute la sélection filtrée et triée, pas sur la page affichée. */}
+        {canExport && <span data-testid="eam-notifications-export"><ExportMenu size="sm" variant="outline" disabled={grid.rows.length === 0}
+          onPick={(format) => exportRows(format, sel.chosen.length > 0 ? sel.chosen : grid.rows)}>
+          {sel.chosen.length > 0 ? tr("maintenance:notice_types.export_checked", { n: sel.chosen.length }) : tr("maintenance:notice_types.export_all", { n: grid.rows.length })}</ExportMenu></span>}
+        <Button disabled={!can("notify") || setup.equipment.length === 0} onClick={() => setCreating(true)}>{tr("maintenance:transactions.declarer_une_anomalie")}</Button>
+      </div>
     </CardHeader>
     <CardContent className="overflow-x-auto">
       {setup.equipment.length === 0 && <p className="mb-3 text-sm text-muted-foreground">
@@ -93,9 +142,21 @@ export function NotificationsTab({ tenantId, setup, onOrder }: { tenantId: strin
       <ListToolbar prefix="eam-notifications" state={filterState} shown={rows.length} total={list.data?.total ?? 0}
         statuses={[{ value: "new,qualified", label: tr("maintenance:ui.todo_notifications") },
           ...Object.entries(NOTIFICATION_STATUS_LABEL).map(([value, label]) => ({ value, label }))]} />
+      <BulkBar count={sel.chosen.length} onClear={sel.clear} testId="eam-notifications-bulk">
+        <BulkButton count={targets.qualify.length} label={tr("maintenance:notice_types.bulk_qualify")} disabled={bulk.isPending}
+          onClick={() => { void runBulk(targets.qualify, "qualify_notification", {}, tr("maintenance:notice_types.bulk_qualified")); }} />
+        <BulkButton count={targets.order.length} label={tr("maintenance:notice_types.bulk_order")} disabled={bulk.isPending}
+          onClick={async () => {
+            if (await appConfirm(tr("maintenance:notice_types.confirm_bulk_order", { n: targets.order.length })))
+              await runBulk(targets.order, "create_order", {}, tr("maintenance:notice_types.bulk_ordered"), "notification_id");
+          }} />
+        <BulkButton count={targets.reject.length} label={tr("maintenance:notice_types.bulk_reject")} danger disabled={bulk.isPending} onClick={() => setBulkReason("reject")} />
+        <BulkButton count={targets.close.length} label={tr("maintenance:notice_types.bulk_close")} disabled={bulk.isPending} onClick={() => setBulkReason("close")} />
+        {canExport && <ExportMenu size="sm" variant="outline" className="h-7 text-xs" onPick={exportRows}>{tr("maintenance:transactions.exporter")}</ExportMenu>}
+      </BulkBar>
       <GridStatus grid={grid} total={list.data?.total} />
       <Table aria-label={tr("maintenance:transactions.notifications_de_maintenance")} className="md:max-xl:[&_:is(td,th)]:px-2" mobileColumns={grid.mobileColumns}>
-        <TableHeader><TableRow>{grid.heads()}</TableRow></TableHeader>
+        <TableHeader><TableRow>{grid.heads({ select: <SelectAllHead sel={sel} pageIds={table.pagedData.map(notificationId)} label={tr("maintenance:notice_types.select_all")} /> })}</TableRow></TableHeader>
         <TableBody>
           {table.pagedData.map((n) => <TableRow key={n.id}>{grid.cells(n)}</TableRow>)}
           <GridNoMatch grid={grid} />
@@ -117,6 +178,19 @@ export function NotificationsTab({ tenantId, setup, onOrder }: { tenantId: strin
       help={tr("maintenance:notice_types.close_help")} onClose={() => setClosing(null)}
       onSubmit={async (reason) => {
         if (await run("close_notification", { id: closing.id, expected_version: closing.version, closing_note: reason }, tr("maintenance:notice_types.closed_done"))) setClosing(null);
+      }} />}
+    {opened && <NotificationSheet tenantId={tenantId} id={opened} onClose={closeSheet} actions={rowActions} />}
+    {editing && <EditNotificationDialog setup={setup} types={types} notification={editing} busy={busy} onClose={() => setEditing(null)}
+      onSubmit={async (data) => {
+        if (await run("update_notification", { id: editing.id, expected_version: editing.version, ...data }, tr("maintenance:notice_types.edited"))) setEditing(null);
+      }} />}
+    {bulkReason && <ReasonDialog busy={bulk.isPending} onClose={() => setBulkReason(null)}
+      title={tr(bulkReason === "reject" ? "maintenance:notice_types.bulk_reject_title" : "maintenance:notice_types.bulk_close_title", { n: targets[bulkReason].length })}
+      onSubmit={async (reason) => {
+        const result = bulkReason === "reject"
+          ? await runBulk(targets.reject, "reject_notification", { reason }, tr("maintenance:notice_types.bulk_rejected"))
+          : await runBulk(targets.close, "close_notification", { closing_note: reason }, tr("maintenance:notice_types.bulk_closed"));
+        if (result.echecs.length === 0) setBulkReason(null);
       }} />}
     {creating && <NotifyDialog tenantId={tenantId} setup={setup} busy={busy} types={types} delays={typesQuery.data?.delays ?? []} onClose={() => setCreating(false)}
       onSubmit={async (data) => { if (await run("notify", data, tr("maintenance:messages.anomalie_declaree"))) setCreating(false); }} />}

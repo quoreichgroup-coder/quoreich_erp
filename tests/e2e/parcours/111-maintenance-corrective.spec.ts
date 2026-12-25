@@ -117,7 +117,7 @@ test("maintenance corrective : anomalie, ordre, pièces, temps, clôture techniq
   await expect(page.locator("[data-sonner-toast]").filter({ hasText: "Pièce jointe ajoutée" }).first()).toBeVisible();
   await expect(pjOrdre.getByTestId("attachment-row").filter({ hasText: `fuite-${RUN}.pdf` })).toBeVisible();
 
-  await actionOrdre(page, "Préparer");
+  await actionOrdre(page, "Modifier");
   d = page.getByRole("dialog");
   await d.getByRole("button", { name: "Ajouter une opération" }).click();
   await d.getByLabel("Opération 1").fill("Remplacer le joint");

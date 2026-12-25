@@ -9,6 +9,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { LinesTable, Section } from "@/components/maintenance/common/lines";
 import { MaintenanceStatus } from "@/components/maintenance/common/status";
 import { orderCommandBar, type OrderCommand } from "@/lib/maintenance-order-commands";
+import { orderActions } from "@/lib/maintenance";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { OrderAnalyticsDialog, ServicesDialog } from "@/components/maintenance/MaintenanceServicesBom";
@@ -37,7 +38,11 @@ import {
   PrepareDialog, PartsDialog, ConfirmDialog, ReverseDialog, CloseDialog, ReasonDialog, AddLinesDialog,
 } from "@/components/maintenance/orders/OrderDialogs";
 
-export function OrderPanel({ tenantId, setup, id, onClose }: { tenantId: string; setup: MaintenanceSetup; id: string; onClose: () => void }) {
+export function OrderPanel({ tenantId, setup, id, onClose, startWith = null, onStarted }: {
+  tenantId: string; setup: MaintenanceSetup; id: string; onClose: () => void;
+  /** Commande demandée depuis la ligne de la liste (« Modifier ») : la fenêtre s'ouvre dès que l'ordre est lu. */
+  startWith?: "edit" | null; onStarted?: () => void;
+}) {
   const { user } = useAuth();
   const order = useMaintenanceOrder(tenantId, id);
   const { run, busy } = useRun(tenantId);
@@ -52,6 +57,14 @@ export function OrderPanel({ tenantId, setup, id, onClose }: { tenantId: string;
   const title = useRef<HTMLHeadingElement>(null);
   const shown = order.data?.id;
   useEffect(() => { if (shown) title.current?.focus(); }, [shown]);
+  const loaded = order.data;
+  const myId = user?.id;
+  useEffect(() => {
+    if (!startWith || !loaded || loaded.id !== id) return;
+    // La base reste juge : la commande ne s'ouvre que si la fiche la propose pour cet ordre.
+    if (orderActions(loaded, myId, setup.permissions, setup.settings.release_second_person)[startWith]) setDialog(startWith);
+    onStarted?.();
+  }, [startWith, loaded, id, myId, setup.permissions, setup.settings.release_second_person, onStarted]);
   // Commande choisie dans le menu : lancée une fois le menu fermé, pour que la fenêtre rende ensuite le focus au menu.
   const more = useRef<HTMLButtonElement>(null);
   const picked = useRef<OrderCommand | null>(null);

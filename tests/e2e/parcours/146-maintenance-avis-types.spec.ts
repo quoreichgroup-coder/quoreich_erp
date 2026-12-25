@@ -81,7 +81,7 @@ test("maintenance : avis de panne, ordre, remise en service et clôture de l'avi
   await avis.getByRole("button", { name: "Créer l'ordre" }).click();
   await expect(page.getByRole("tab", { name: "Ordres de travail" })).toHaveAttribute("data-state", "active");
   await page.locator("tr").filter({ hasText: panne }).click();
-  await actionOrdre(page, "Préparer");
+  await actionOrdre(page, "Modifier");
   d = page.getByRole("dialog");
   await d.getByRole("button", { name: "Ajouter une opération" }).click();
   await d.getByLabel("Opération 1").fill("Débloquer le moteur");
@@ -133,7 +133,27 @@ test("maintenance : avis de panne, ordre, remise en service et clôture de l'avi
   await expect(d).toBeHidden();
   await page.locator("#eam-notifications-search").fill(demande);
   const ligne = page.locator("tr").filter({ hasText: demande });
-  await ligne.getByRole("button", { name: "Clore", exact: true }).click();
+
+  obs.etape("fiche de l'avis : historique, impression, modification avant traitement");
+  await ligne.locator('[data-testid^="eam-notification-open-"]').click();
+  const fiche = page.getByTestId("eam-notification-sheet");
+  await expect(fiche.getByTestId("eam-notification-history")).toContainText("Création", { timeout: 30_000 });
+  await fiche.getByTestId("eam-notification-print").getByRole("button", { name: "Exporter" }).click();
+    const [pdf] = await Promise.all([page.waitForEvent("download"), page.getByTestId("btn-document-pdf-download").click()]);
+  const octets = await (await import("node:fs/promises")).readFile(await pdf.path());
+  expect(octets.subarray(0, 4).toString()).toBe("%PDF");
+  await fiche.getByTestId("eam-notification-sheet-actions").getByRole("button", { name: "Modifier", exact: true }).click();
+  const edition = page.getByRole("dialog", { name: /Modifier l’avis/ });
+  await edition.getByLabel("Description").fill(`Précision ${RUN}`);
+  await edition.getByRole("button", { name: "Enregistrer", exact: true }).click();
+  await expect(edition).toBeHidden();
+  await expect(fiche).toContainText(`Précision ${RUN}`);
+  await expect(fiche.getByTestId("eam-notification-history")).toContainText("Modification");
+  await fiche.getByRole("button", { name: "Fermer", exact: true }).last().click();
+  await expect(fiche).toBeHidden();
+
+  // Les messages de réussite recouvrent le bas de la liste : le bouton s'actionne au clavier.
+  await ligne.getByRole("button", { name: "Clore", exact: true }).press("Enter");
   d = page.getByRole("dialog");
   await d.getByLabel("Motif *").fill(`Fait sur place ${RUN}`);
   await d.getByRole("button", { name: "Confirmer" }).click();

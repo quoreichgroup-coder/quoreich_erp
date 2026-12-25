@@ -120,7 +120,7 @@ test("maintenance : garantie d'un équipement, bandeau et motif à la libératio
     await page.goto("/maintenance/transactions?tab=orders");
     await page.locator("tr").filter({ hasText: objet }).click();
     await expect(page.getByTestId("eam-warranty-notice")).toContainText(garant);
-    await actionOrdre(page, "Préparer");
+    await actionOrdre(page, "Modifier");
     d = page.getByRole("dialog");
     await d.getByRole("button", { name: "Ajouter une opération" }).click();
     await d.getByLabel("Opération 1").fill("Diagnostiquer la fuite");

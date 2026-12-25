@@ -15,7 +15,7 @@ import { GridNoMatch, GridStatus, useGrid } from "../common/grid";
 import { exportTable, type ExportFormat } from "@/lib/table-export";
 import { maintenanceAction, useMaintenanceOrder, useMaintenanceOrderList, useMaintenanceRun } from "@/hooks/use-maintenance";
 import {
-  ORDER_STATUS_LABEL, PRIORITY_LABEL, bulkOrderTargets, operationIsFinal, type MaintenanceOrderListOperation, type MaintenanceOrderSummary, type MaintenanceSetup, type MaintenanceWriteAction,
+  ORDER_STATUS_LABEL, PRIORITY_LABEL, bulkOrderTargets, operationIsFinal, orderActions, type MaintenanceOrderListOperation, type MaintenanceOrderSummary, type MaintenanceSetup, type MaintenanceWriteAction,
 } from "@/lib/maintenance";
 import { appConfirm } from "@/lib/app-dialogs";
 import { keepDialogError } from "@/lib/maintenance-feedback";
@@ -63,6 +63,10 @@ export function OrdersTab({ tenantId, setup, selected, onSelect }: {
   const [direct, setDirect] = useState(false);
   const bulk = useBulkRun();
   const [cancelling, setCancelling] = useState(false);
+  // Actions de ligne : créer, ouvrir, modifier et annuler se lisent sans ouvrir l'ordre. Mêmes règles que la fiche.
+  const [cancelOne, setCancelOne] = useState<MaintenanceOrderSummary | null>(null);
+  const [startWith, setStartWith] = useState<"edit" | null>(null);
+  const rowCan = (o: MaintenanceOrderSummary) => orderActions({ ...o, confirmations: [], operations: [] }, user?.id, setup.permissions, setup.settings.release_second_person);
   const targets = bulkOrderTargets(sel.chosen, user?.id, setup.permissions, setup.settings.release_second_person);
   const versionOf = (id: string) => rows.find((o) => o.id === id)?.version;
   const runBulk = (ids: string[], action: MaintenanceWriteAction, extra: Record<string, unknown>, done: string) =>
@@ -130,6 +134,18 @@ export function OrdersTab({ tenantId, setup, selected, onSelect }: {
       text: (o) => formatHours(o.actual_hours), sort: (o) => o.actual_hours, cell: (o) => formatHours(o.actual_hours) },
     { key: "parts", label: tr("maintenance:transactions.pieces"), headClassName: figures, cellClassName: figures,
       text: (o) => formatMoney(o.parts_value), sort: (o) => o.parts_value, cell: (o) => formatMoney(o.parts_value) },
+    // L'ordre ouvert porte déjà toutes ses commandes : la colonne ne s'affiche que sur la liste seule.
+    ...(selected ? [] : [{ key: "actions", label: tr("maintenance:orders_list.col_actions"), kind: "actions" as const, pin: "end" as const,
+      // Sur tablette la liste n'a pas la place : la ligne ouvre l'ordre, qui porte ses commandes.
+      headClassName: "text-right md:max-xl:hidden", cellClassName: "text-right md:max-xl:hidden",
+      cell: (o: MaintenanceOrderSummary) => { const a = rowCan(o); return <div className="flex flex-wrap justify-end gap-1 max-md:justify-start" data-testid={`eam-order-row-actions-${o.number}`}>
+        <Button type="button" size="sm" variant="outline" aria-label={tr("maintenance:orders_list.row_open_label", { number: o.number })}
+          onClick={(e) => { e.stopPropagation(); onSelect(o.id); }}>{tr("maintenance:orders_list.row_open")}</Button>
+        {a.edit && <Button type="button" size="sm" variant="outline" aria-label={tr("maintenance:orders_list.row_edit_label", { number: o.number })}
+          onClick={(e) => { e.stopPropagation(); setStartWith("edit"); onSelect(o.id); }}>{tr("maintenance:orders_list.row_edit")}</Button>}
+        {a.cancel && <Button type="button" size="sm" variant="ghost" aria-label={tr("maintenance:orders_list.row_cancel_label", { number: o.number })}
+          onClick={(e) => { e.stopPropagation(); setCancelOne(o); }}>{tr("maintenance:orders_list.row_cancel")}</Button>}
+      </div>; } }]),
   ], rows);
   // Un filtre posé sur la colonne des opérations déplie les ordres retenus : l'opération cherchée se voit sans clic.
   const operationsFiltered = filterActive(grid.filters.operations);
@@ -214,7 +230,13 @@ export function OrdersTab({ tenantId, setup, selected, onSelect }: {
         <PageSizeFooter id="eam-orders" total={table.totalItems} size={pageSize} onChange={(next) => { setPageSize(next); table.setPage(0); }} />
       </CardContent>
     </Card>
-    {selected && <OrderPanel tenantId={tenantId} setup={setup} id={selected} onClose={() => onSelect(null)} />}
+    {selected && <OrderPanel tenantId={tenantId} setup={setup} id={selected} onClose={() => onSelect(null)}
+      startWith={startWith} onStarted={() => setStartWith(null)} />}
+    {cancelOne && <ReasonDialog title={tr("maintenance:orders_list.row_cancel_title", { number: cancelOne.number })} busy={bulk.isPending} onClose={() => setCancelOne(null)}
+      onSubmit={(reason) => runBulk([cancelOne.id], "cancel_order", { reason }, tr("maintenance:messages.ordre_s_annule_s")).then((result) => {
+        if (result.echecs.length === 0) setCancelOne(null);
+        else keepDialogError([...new Set(result.echecs)].join(" · "));
+      })} />}
     {direct && <DirectOrderDialog tenantId={tenantId} setup={setup} busy={creating} onClose={() => setDirect(false)} onSubmit={async (data) => {
       const reply = await runWithReply("create_direct_order", data, tr("maintenance:audit.direct_order_done")) as { order?: { id?: string } } | null;
       if (reply) { setDirect(false); onSelect(reply.order?.id ?? null); }

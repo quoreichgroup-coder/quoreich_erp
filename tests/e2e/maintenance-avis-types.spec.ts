@@ -122,3 +122,115 @@ test("ordres : sans le droit d'export, aucun bouton d'export", async ({ page }) 
   await page.locator("main tbody > tr").first().getByRole("checkbox").check();
   await expect(page.getByRole("button", { name: "Exporter", exact: true })).toHaveCount(0);
 });
+
+/** Toutes les données envoyées pour une action pendant un geste groupé. */
+const envois = (page: Page, action: string) => {
+  const recus: Record<string, unknown>[] = [];
+  page.on("request", (r) => {
+    if (!/\/rpc\/maintenance(\?|$)/.test(r.url())) return;
+    const corps = r.postDataJSON() as { _action?: string; _data: Record<string, unknown> };
+    if (corps?._action === action) recus.push(corps._data);
+  });
+  return recus;
+};
+
+for (const largeur of [390, 1440]) {
+  test(`fiche de l'avis à ${largeur}px : détails, historique, impression et modification`, async ({ page }) => {
+    await page.setViewportSize({ width: largeur, height: 900 });
+    const inconnues = await seedMaintenance(page);
+    await page.goto(AVIS);
+    await page.getByTestId("eam-notification-open-AVM-2026-0001").click({ timeout: 30_000 });
+    const fiche = page.getByTestId("eam-notification-sheet");
+    await expect(fiche.getByRole("heading", { name: /AVM-2026-0001/ })).toBeVisible();
+    await expect(fiche).toContainText("BRY — Broyage");
+    await expect(fiche).toContainText("Demande de travaux");
+    const historique = fiche.getByTestId("eam-notification-history");
+    await expect(historique).toContainText("Création");
+    await expect(historique).toContainText("Qualification");
+    await expect(fiche).toContainText("Un avis ne se supprime pas");
+    expect(await debordement(page)).toBeLessThanOrEqual(0);
+
+    // Impression : le fichier porte le numéro de l'avis et c'est un vrai PDF.
+    await fiche.getByTestId("eam-notification-print").getByRole("button", { name: "Exporter" }).click();
+    const [pdf] = await Promise.all([page.waitForEvent("download"), page.getByTestId("btn-document-pdf-download").click()]);
+    expect(pdf.suggestedFilename()).toMatch(/^avis-AVM-2026-0001.*\.pdf$/);
+
+    // Modification : seules les valeurs changées partent, avec la version lue.
+    await fiche.getByTestId("eam-notification-sheet-actions").getByRole("button", { name: "Modifier", exact: true }).click();
+    const d = page.getByRole("dialog", { name: "Modifier l’avis AVM-2026-0001" });
+    const enregistrer = d.getByRole("button", { name: "Enregistrer", exact: true });
+    await expect(enregistrer).toBeDisabled();
+    await d.getByLabel("Objet").fill("Fuite au palier");
+    const [donnees] = await Promise.all([envoi(page, "update_notification"), enregistrer.click()]);
+    expect(donnees).toMatchObject({ id: "n0", expected_version: 1, title: "Fuite au palier" });
+    expect(donnees).not.toHaveProperty("priority");
+    await expect(toast(page, "Avis modifié")).toBeVisible();
+    expect(inconnues).toEqual([]);
+  });
+}
+
+test("avis : sélection, actions groupées selon le statut et export", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const inconnues = await seedMaintenance(page);
+  await page.goto(AVIS);
+  const tableau = page.getByRole("table", { name: "Notifications de maintenance" });
+  const ligne = (numero: string) => tableau.locator("tbody tr").filter({ hasText: numero });
+  await expect(ligne("AVM-2026-0001")).toBeVisible({ timeout: 30_000 });
+  // Nouveau avec panne en cours, qualifié, converti : le premier se qualifie, les deux premiers se traitent, le converti n'offre rien.
+  // La panne encore ouverte retient le premier : seul le deuxième se clôt.
+  for (const numero of ["AVM-2026-0001", "AVM-2026-0002", "AVM-2026-0003"]) await ligne(numero).getByRole("checkbox").check();
+  const barre = page.getByTestId("eam-notifications-bulk");
+  await expect(barre.getByRole("button", { name: "Qualifier (1)" })).toBeVisible();
+  await expect(barre.getByRole("button", { name: "Créer les ordres (2)" })).toBeVisible();
+  await expect(barre.getByRole("button", { name: "Refuser (2)" })).toBeVisible();
+
+  const clos = envois(page, "close_notification");
+  await barre.getByRole("button", { name: "Clore (1)" }).click();
+  const d = page.getByRole("dialog");
+  await expect(d.getByRole("heading", { name: "Clore 1 avis sans ordre" })).toBeVisible();
+  await d.getByLabel("Motif *").fill("Réglés pendant la ronde");
+  await d.getByRole("button", { name: "Confirmer" }).click();
+  await expect(toast(page, "1 avis clos")).toBeVisible();
+  expect(clos.map((x) => x.id)).toEqual(["n1"]);
+  expect(clos.every((x) => x.closing_note === "Réglés pendant la ronde")).toBe(true);
+
+  // Export : sans ligne cochée, toute la liste filtrée ; le fichier est un CSV au séparateur « ; ».
+  const [csv] = await Promise.all([page.waitForEvent("download"), page.getByTestId("eam-notifications-export").getByRole("button").first().click()]);
+  expect(csv.suggestedFilename()).toMatch(/^avis-de-maintenance.*\.csv$/);
+  const contenu = await (await import("node:fs/promises")).readFile(await csv.path(), "utf8");
+  expect(contenu.split(/\r?\n/)[0]).toContain("Numéro;Type;");
+  expect(contenu).toContain("AVM-2026-0001;Demande de travaux;");
+  expect(inconnues).toEqual([]);
+});
+
+test("avis : sans le droit d'export, aucun bouton d'export", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await seedMaintenance(page, ["maintenance.export"]);
+  await page.goto(AVIS);
+  await expect(page.getByTestId("eam-notification-open-AVM-2026-0001")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId("eam-notifications-export")).toHaveCount(0);
+});
+
+test("ordres : créer, ouvrir, modifier et annuler se lisent sur la ligne", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const inconnues = await seedMaintenance(page);
+  await page.goto("/maintenance/transactions?tab=orders");
+  await expect(page.getByTestId("eam-direct-order")).toHaveText("Nouvel ordre", { timeout: 30_000 });
+  // Clos techniquement : il s'ouvre, il ne se modifie plus et ne s'annule plus.
+  const clos = page.getByTestId("eam-order-row-actions-OT-2026-0004");
+  await expect(clos.getByRole("button", { name: "Ouvrir l’ordre OT-2026-0004" })).toBeVisible();
+  await expect(clos.getByRole("button")).toHaveCount(1);
+
+  // Libéré : annulation avec motif, depuis la ligne.
+  await page.getByTestId("eam-order-row-actions-OT-2026-0002").getByRole("button", { name: "Annuler l’ordre OT-2026-0002" }).click();
+  const motif = page.getByRole("dialog");
+  await expect(motif.getByRole("heading", { name: "Annuler l’ordre OT-2026-0002" })).toBeVisible();
+  await motif.getByLabel("Motif *").fill("Doublon");
+  const [annulation] = await Promise.all([envoi(page, "cancel_order"), motif.getByRole("button", { name: "Confirmer" }).click()]);
+  expect(annulation).toMatchObject({ id: "o1", reason: "Doublon" });
+
+  // Brouillon : « Modifier » ouvre l'ordre et sa fenêtre de modification.
+  await page.getByTestId("eam-order-row-actions-OT-2026-0001").getByRole("button", { name: "Modifier l’ordre OT-2026-0001" }).click();
+  await expect(page.getByRole("dialog").getByRole("heading", { name: /Modifier l.ordre OT-2026-0001/ })).toBeVisible();
+  expect(inconnues).toEqual([]);
+});
