@@ -167,3 +167,76 @@ for (const { liste, chemin, tris, texte, valeurs } of AUTRES) test(`${liste} : t
   await expect(lignes).toHaveCount(depart);
   expect(erreurs).toEqual([]);
 });
+
+test("ordres : conditions d'un filtre, tri sur deux colonnes avec rang, tout réinitialiser", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await seedMaintenance(page);
+  await page.goto(ORDRES);
+  await expect(tete(page, "orders", "equipment")).toBeVisible({ timeout: 30_000 });
+  const lignes = page.locator("main tbody tr");
+
+  // « Est égal à » ne retient que la valeur exacte ; la seconde condition, liée par « Ou », en ajoute une.
+  await tete(page, "orders", "number").click();
+  const numero = menu(page, "orders", "number");
+  await numero.getByLabel("Condition", { exact: true }).selectOption("equals");
+  await numero.getByLabel("Filtrer : est égal à").fill("OT-2026-0001");
+  await expect(lignes).toHaveCount(1);
+  await numero.getByLabel("Ou", { exact: true }).check();
+  await numero.getByLabel("Seconde condition", { exact: true }).selectOption("equals");
+  await numero.getByLabel("Valeur de la seconde condition").fill("OT-2026-0002");
+  await expect(lignes).toHaveCount(2);
+  await page.keyboard.press("Escape");
+
+  // Second niveau de tri : le rang s'affiche sur les deux en-têtes.
+  await tete(page, "orders", "status").click();
+  await menu(page, "orders", "status").getByRole("button", { name: "Croissant", exact: true }).click();
+  await page.keyboard.press("Escape");
+  await tete(page, "orders", "number").click();
+  await numero.getByRole("button", { name: "Puis du plus grand" }).click();
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("grid-rank-orders-status")).toContainText("1");
+  await expect(page.getByTestId("grid-rank-orders-number")).toContainText("2");
+  await expect(page.getByTestId("grid-sorts-orders")).toContainText(/Tri : Statut, /);
+
+  await page.getByTestId("grid-status-orders").getByRole("button", { name: "Tout réinitialiser" }).click();
+  await expect(page.getByTestId("grid-status-orders")).toHaveCount(0);
+  await expect(lignes).toHaveCount(15);
+  await expect(page.locator("main thead th[aria-sort]")).toHaveCount(0);
+});
+
+test("ordres : un échec de lecture garde les lignes et propose de réessayer", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await seedMaintenance(page);
+  let echec = false;
+  await page.route(/\/rest\/v1\/rpc\/maintenance(\?|$)/, (r) => {
+    const { _action } = r.request().postDataJSON() as { _action: string };
+    if (_action !== "read_orders" || !echec) return r.fallback();
+    return r.fulfill({ status: 500, json: { code: "XX000", message: "panne simulée" } });
+  });
+  await page.goto(ORDRES);
+  await expect(cellule(page, 0, 1)).toContainText("OT-2026-0001");
+  echec = true;
+  await page.locator("#eam-orders-search").fill("OT");
+  const alerte = page.getByRole("alert").filter({ hasText: "Échec du chargement." });
+  await expect(alerte).toBeVisible({ timeout: 15_000 });
+  echec = false;
+  await alerte.getByRole("button", { name: "Réessayer" }).click();
+  await expect(alerte).toHaveCount(0);
+  await expect(cellule(page, 0, 1)).toContainText("OT-");
+});
+
+test("téléphone à 390px : le menu à deux conditions tient dans l'écran", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  await seedMaintenance(page);
+  await page.goto(ORDRES);
+  await expect(tete(page, "orders", "number")).toBeVisible({ timeout: 30_000 });
+  await tete(page, "orders", "number").click();
+  const numero = menu(page, "orders", "number");
+  await numero.getByLabel("Filtrer : contient").fill("OT");
+  await numero.getByLabel("Valeur de la seconde condition").fill("2026");
+  const cadre = await numero.boundingBox();
+  expect(cadre!.x).toBeGreaterThanOrEqual(0);
+  expect(cadre!.x + cadre!.width).toBeLessThanOrEqual(390);
+  expect(await sansDebordement(page)).toBe(0);
+  await page.screenshot({ path: "test-results/socle-390.png" });
+});

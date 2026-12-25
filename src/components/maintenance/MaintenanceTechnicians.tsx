@@ -9,7 +9,7 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ExportButtons } from "@/components/ExportButtons";
-import { FieldSelect, formatDate, formatHours } from "@/components/maintenance/MaintenanceCommon";
+import { FieldSelect, formatDate, formatHours, LoadError } from "@/components/maintenance/MaintenanceCommon";
 import { useRun } from "@/components/maintenance/common/lists";
 import { useMaintenanceRead } from "@/hooks/use-maintenance";
 import { getFormatLocale } from "@/lib/locale-format";
@@ -48,7 +48,7 @@ export function AssignDialog({ tenantId, seq, day, current, me, busy, onClose, o
       {day && <p className="text-xs text-muted-foreground">{tr("maintenance:crews.assign_day", { day: formatDate(day) })}</p>}
       {chosen && isUnavailable(chosen.availability) && <p role="alert" className="rounded-md border border-destructive/40 p-2 text-sm" data-testid="eam-assign-unavailable">
         {tr("maintenance:crews.assign_warning", { name: personLabel(chosen.name), state: availabilityLabel(chosen.availability) })}</p>}
-      {people.error && <p role="alert" className="text-sm text-destructive">{people.error.message}</p>}
+      <LoadError query={people} />
       <DialogError />
       <DialogFooter>
         <GuardedCancel>{tr("maintenance:transactions.annuler")}</GuardedCancel>
@@ -72,7 +72,7 @@ export function MyWork({ tenantId, onOpenOrder }: { tenantId: string; onOpenOrde
       <h2 id="eam-my-work-title" className="text-lg font-semibold">{tr("maintenance:technicians.title")}</h2>
       <p className="text-sm text-muted-foreground">{tr("maintenance:technicians.subtitle")}</p>
     </div>
-    {q.error && <p role="alert" className="text-sm text-destructive">{q.error.message}</p>}
+    <LoadError query={q} />
     {q.isPending && <p className="text-sm text-muted-foreground">{tr("maintenance:transactions.chargement")}</p>}
     {q.data && items.length === 0 && <p className="rounded-md border border-dashed p-4 text-sm text-muted-foreground">{tr("maintenance:technicians.empty")}</p>}
     {groupByDay(items).map((g) => <div key={g.day ?? "none"} className="space-y-2">
@@ -167,7 +167,7 @@ export function TechnicianHoursReport({ tenantId, canExport }: { tenantId: strin
         options={TREND_MONTHS.map((n) => ({ value: String(n), label: tr("maintenance:trends.months", { n }) }))} /></div>
     </CardHeader>
     <CardContent className="space-y-3">
-      {q.error && <p role="alert" className="text-sm text-destructive">{q.error.message}</p>}
+      <LoadError query={q} />
       {q.isPending && <p className="text-sm text-muted-foreground">…</p>}
       {q.data && people.length === 0 && <p className="text-sm text-muted-foreground">{tr("maintenance:technicians.hours_empty")}</p>}
       {people.length > 0 && <>

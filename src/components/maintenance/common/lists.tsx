@@ -83,6 +83,29 @@ function storedPageSize(): number {
   } catch { return PAGE_SIZE; }
 }
 
+/** Lignes par page : choix gardé dans ce navigateur, commun à toutes les listes de la Maintenance. */
+export function usePageSize(): [number, (next: number) => void] {
+  const [size, setSize] = useState(storedPageSize);
+  return [size, (next) => {
+    setSize(next);
+    try { window.localStorage.setItem(PAGE_SIZE_KEY, String(next)); } catch { /* préférence non gardée : sans effet sur l'écran */ }
+  }];
+}
+
+/** Pied de liste : nombre de lignes de la sélection et choix du nombre de lignes par page. */
+export function PageSizeFooter({ id, total, size, onChange }: { id: string; total: number; size: number; onChange: (next: number) => void }) {
+  return <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 text-xs text-muted-foreground" data-testid={`${id}-footer`}>
+    <span aria-live="polite" data-testid={`${id}-count`}>{tr("maintenance:orders_list.count", { n: total })}</span>
+    <span className="flex items-center gap-2">
+      <label htmlFor={`${id}-size`}>{tr("maintenance:tpl.rows_per_page")}</label>
+      <select id={`${id}-size`} value={size} className="h-11 rounded-md border border-input bg-background px-2 text-sm text-foreground sm:h-8"
+        onChange={(e) => onChange(Number(e.target.value))}>
+        {PAGE_SIZES.map((n) => <option key={n} value={n}>{n}</option>)}
+      </select>
+    </span>
+  </div>;
+}
+
 /**
  * Pagination à l'écran d'un tableau déjà chargé : 15 lignes par page par défaut. Quand tout tient en 15 lignes, ni barre
  * ni recherche. Au-delà : une recherche au-dessus du tableau (une ligne de la page 3 se retrouve sans feuilleter) et le

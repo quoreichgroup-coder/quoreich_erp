@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useMaintenanceCalendars } from "@/hooks/use-maintenance";
-import { FieldSelect, formatHours, formatMoney } from "@/components/maintenance/MaintenanceCommon";
+import { FieldSelect, formatHours, formatMoney, LoadError } from "@/components/maintenance/MaintenanceCommon";
 import { useMaintenanceRead } from "@/hooks/use-maintenance";
 import { FormDialog, TextField } from "@/components/maintenance/MaintenanceForms";
 import { parseAmount } from "@/lib/maintenance";
@@ -41,7 +41,7 @@ export function WorkCentersTab({ tenantId, setup }: { tenantId: string; setup: M
       <Button disabled={!canEdit} onClick={() => setEditing("new")}>{tr("maintenance:master_data.nouveau_poste")}</Button>
     </CardHeader>
     <CardContent className="overflow-x-auto">
-      {data.error && <p role="alert" className="text-sm text-destructive">{data.error.message}</p>}
+      <LoadError query={data} />
       <GridStatus grid={grid} />
       {pagedGridRows.search}
       <Table aria-label={tr("maintenance:master_data.postes_de_travail")} mobileColumns={grid.mobileColumns}>

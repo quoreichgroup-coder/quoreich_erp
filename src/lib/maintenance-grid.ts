@@ -1,9 +1,17 @@
 // Listes de la Maintenance : ordre des colonnes choisi par l'utilisateur, tri et filtre par colonne.
 // Logique pure : le composant d'en-tête (common/grid.tsx) ne fait que l'afficher.
 
-export type GridSort = { key: string; direction: "asc" | "desc" } | null;
-/** Filtre d'une colonne : texte contenu, ou valeurs retenues parmi celles de la liste. */
-export type GridFilter = { text?: string; values?: string[] };
+export type GridSortLevel = { key: string; direction: "asc" | "desc" };
+export type GridSort = GridSortLevel | null;
+/** Condition d'un filtre de colonne. « gt » et « lt » ne sont proposées que pour les nombres et les dates. */
+export type GridOp = "contains" | "not_contains" | "equals" | "starts" | "gt" | "lt";
+export const TEXT_OPS: readonly GridOp[] = ["contains", "not_contains", "equals", "starts"];
+export const ORDER_OPS: readonly GridOp[] = ["equals", "gt", "lt", "contains", "not_contains", "starts"];
+/**
+ * Filtre d'une colonne : une ou deux conditions (texte + op, puis text2 + op2 liées par « join »), ou des valeurs
+ * retenues parmi celles de la liste. Sans « op », la condition vaut « contient ».
+ */
+export type GridFilter = { text?: string; op?: GridOp; text2?: string; op2?: GridOp; join?: "and" | "or"; values?: string[] };
 export type GridFilters = Record<string, GridFilter>;
 
 export interface GridColumnLogic<T> {
@@ -72,32 +80,93 @@ export function distinctValues<T>(rows: readonly T[], column: GridColumnLogic<T>
   return [...new Set(rows.map((r) => textOf(column, r)).filter(Boolean))].sort(collator.compare);
 }
 
-export const filterActive = (filter: GridFilter | undefined) => Boolean(filter?.text?.trim()) || (filter?.values?.length ?? 0) > 0;
+export const filterActive = (filter: GridFilter | undefined) =>
+  Boolean(filter?.text?.trim()) || Boolean(filter?.text2?.trim()) || (filter?.values?.length ?? 0) > 0;
+
+/** Nature d'une colonne, lue sur sa valeur de tri : elle décide des conditions proposées (plus grand, plus petit). */
+export function columnKind<T>(rows: readonly T[], column: GridColumnLogic<T>): "text" | "number" | "date" {
+  if (!column.sort) return "text";
+  for (const row of rows) {
+    const v = column.sort(row);
+    if (v === null || v === undefined || v === "") continue;
+    return typeof v === "number" ? "number" : /^\d{4}-\d{2}-\d{2}/.test(v) ? "date" : "text";
+  }
+  return "text";
+}
+
+/** Nombre saisi à la française ou à l'anglaise : « 1 250,5 », « 1250.5 ». Illisible : null. */
+export function parseNumber(input: string): number | null {
+  const cleaned = input.replace(/[\s\u00a0\u202f]/g, "").replace(",", ".");
+  if (cleaned === "" || !/^-?\d*\.?\d+$/.test(cleaned)) return null;
+  return Number(cleaned);
+}
+
+/** Une condition sur une ligne. Une saisie illisible pour un nombre ou une date ne retient aucune ligne. */
+function matches<T>(column: GridColumnLogic<T>, row: T, op: GridOp, input: string): boolean {
+  const text = textOf(column, row);
+  if (op === "contains") return fold(text).includes(fold(input));
+  if (op === "not_contains") return !fold(text).includes(fold(input));
+  if (op === "starts") return fold(text).startsWith(fold(input));
+  const raw = column.sort ? column.sort(row) : text;
+  if (typeof raw === "number") {
+    const wanted = parseNumber(input);
+    if (wanted === null) return false;
+    return op === "equals" ? raw === wanted : op === "gt" ? raw > wanted : raw < wanted;
+  }
+  if (typeof raw === "string" && /^\d{4}-\d{2}-\d{2}/.test(raw) && /^\d{4}-\d{2}-\d{2}$/.test(input)) {
+    // Date : la comparaison porte sur le jour, l'heure de la valeur est ignorée.
+    const day = raw.slice(0, 10);
+    return op === "equals" ? day === input : op === "gt" ? day > input : day < input;
+  }
+  // Égalité : sur le texte lu, ou sur la valeur de tri quand la cellule affiche davantage (numéro suivi de l'objet).
+  if (op === "equals") return fold(text) === fold(input) || (typeof raw === "string" && fold(raw.trim()) === fold(input));
+  if (raw === null || raw === undefined || raw === "") return false;
+  const cmp = collator.compare(String(text), input);
+  return op === "gt" ? cmp > 0 : cmp < 0;
+}
 export const activeFilterCount = (filters: GridFilters) => Object.values(filters).filter(filterActive).length;
 
-/** Lignes filtrées puis triées. Les cellules vides vont toujours à la fin, dans les deux sens de tri. */
-export function applyGrid<T>(rows: readonly T[], columns: readonly GridColumnLogic<T>[], sort: GridSort, filters: GridFilters): T[] {
+/** Bascule d'un niveau de tri : même sens = retiré ; sinon ajouté à la suite (`add`) ou seul tri restant. */
+export function toggleSort(sorts: readonly GridSortLevel[], key: string, direction: "asc" | "desc", add: boolean): GridSortLevel[] {
+  const at = sorts.findIndex((s) => s.key === key);
+  if (at >= 0 && sorts[at].direction === direction) return sorts.filter((s) => s.key !== key);
+  if (at >= 0) return sorts.map((s) => (s.key === key ? { key, direction } : s));
+  return add ? [...sorts, { key, direction }] : [{ key, direction }];
+}
+
+/** Lignes filtrées puis triées, sur un ou plusieurs niveaux. Les cellules vides vont toujours à la fin, dans les deux sens de tri. */
+export function applyGrid<T>(rows: readonly T[], columns: readonly GridColumnLogic<T>[], sort: GridSort | readonly GridSortLevel[], filters: GridFilters): T[] {
   const byKey = new Map(columns.map((c) => [c.key, c]));
   let out = [...rows];
   for (const [key, filter] of Object.entries(filters)) {
     const column = byKey.get(key);
     if (!column?.text || !filterActive(filter)) continue;
-    const needle = fold(filter.text?.trim() ?? "");
+    const first = filter.text?.trim() ?? "", second = filter.text2?.trim() ?? "";
     const values = filter.values?.length ? new Set(filter.values) : null;
     out = out.filter((row) => {
-      const text = textOf(column, row);
-      return (!needle || fold(text).includes(needle)) && (!values || values.has(text));
+      if (values && !values.has(textOf(column, row))) return false;
+      if (!first && !second) return true;
+      const a = first ? matches(column, row, filter.op ?? "contains", first) : null;
+      const b = second ? matches(column, row, filter.op2 ?? "contains", second) : null;
+      if (a === null) return b!;
+      if (b === null) return a;
+      return filter.join === "or" ? a || b : a && b;
     });
   }
-  const column = sort ? byKey.get(sort.key) : undefined;
-  if (sort && column && (column.sort || column.text)) {
-    const value = (row: T) => { const v = column.sort ? column.sort(row) : textOf(column, row); return v === "" || v === undefined ? null : v; };
-    const sign = sort.direction === "asc" ? 1 : -1;
-    // Tri stable : à valeur égale, l'ordre d'arrivée (celui de la base) est conservé.
-    out = out.map((row, index) => ({ row, index, v: value(row) })).sort((a, b) => {
-      if (a.v === null || b.v === null) return a.v === b.v ? a.index - b.index : a.v === null ? 1 : -1;
-      const cmp = typeof a.v === "number" && typeof b.v === "number" ? a.v - b.v : collator.compare(String(a.v), String(b.v));
-      return cmp === 0 ? a.index - b.index : cmp * sign;
+  const levels = (Array.isArray(sort) ? sort : sort ? [sort] : [] as GridSortLevel[])
+    .map((level) => ({ level, column: byKey.get(level.key) }))
+    .filter((x): x is { level: GridSortLevel; column: GridColumnLogic<T> } => Boolean(x.column && (x.column.sort || x.column.text)));
+  if (levels.length > 0) {
+    const value = (column: GridColumnLogic<T>, row: T) => { const v = column.sort ? column.sort(row) : textOf(column, row); return v === "" || v === undefined ? null : v; };
+    // Tri stable : à valeur égale sur tous les niveaux, l'ordre d'arrivée (celui de la base) est conservé.
+    out = out.map((row, index) => ({ row, index, v: levels.map((x) => value(x.column, row)) })).sort((a, b) => {
+      for (let i = 0; i < levels.length; i++) {
+        const x = a.v[i], y = b.v[i];
+        if (x === null || y === null) { if (x === y) continue; return x === null ? 1 : -1; }
+        const cmp = typeof x === "number" && typeof y === "number" ? x - y : collator.compare(String(x), String(y));
+        if (cmp !== 0) return levels[i].level.direction === "asc" ? cmp : -cmp;
+      }
+      return a.index - b.index;
     }).map((x) => x.row);
   }
   return out;
@@ -107,18 +176,27 @@ export function applyGrid<T>(rows: readonly T[], columns: readonly GridColumnLog
 
 const storageKey = (userId: string | undefined, listId: string) => `qerp.grid.v1.${userId ?? "anonyme"}.${listId}`;
 
-export function readGridPrefs(userId: string | undefined, listId: string): { order?: unknown; sort?: GridSort } {
+const level = (raw: unknown): GridSortLevel | null => {
+  const s = raw as { key?: unknown; direction?: unknown } | null;
+  return s && typeof s.key === "string" && (s.direction === "asc" || s.direction === "desc") ? { key: s.key, direction: s.direction } : null;
+};
+
+/** `sorts` : niveaux de tri dans l'ordre. Une préférence d'avant le tri multiple (`sort` seul) est relue comme un niveau. */
+export function readGridPrefs(userId: string | undefined, listId: string): { order?: unknown; sort?: GridSort; sorts?: GridSortLevel[] } {
   try {
     const raw = JSON.parse(window.localStorage.getItem(storageKey(userId, listId)) ?? "{}");
-    const sort = raw?.sort && typeof raw.sort.key === "string" && (raw.sort.direction === "asc" || raw.sort.direction === "desc")
-      ? { key: raw.sort.key as string, direction: raw.sort.direction as "asc" | "desc" } : null;
-    return { order: raw?.order, sort };
+    const sort = level(raw?.sort);
+    const listed = Array.isArray(raw?.sorts) ? (raw.sorts as unknown[]).map(level).filter((s): s is GridSortLevel => s !== null) : [];
+    const sorts = (listed.length ? listed : sort ? [sort] : []).filter((s, i, all) => all.findIndex((o) => o.key === s.key) === i);
+    return { order: raw?.order, sort: sorts[0] ?? null, sorts };
   } catch { return {}; }
 }
 
-export function writeGridPrefs(userId: string | undefined, listId: string, prefs: { order: string[] | null; sort: GridSort }) {
+export function writeGridPrefs(userId: string | undefined, listId: string, prefs: { order: string[] | null; sort: GridSort; sorts?: GridSortLevel[] }) {
   try {
-    if (!prefs.order && !prefs.sort) window.localStorage.removeItem(storageKey(userId, listId));
-    else window.localStorage.setItem(storageKey(userId, listId), JSON.stringify(prefs));
+    const sorts = prefs.sorts ?? (prefs.sort ? [prefs.sort] : []);
+    if (!prefs.order && sorts.length === 0) window.localStorage.removeItem(storageKey(userId, listId));
+    // `sort` reste écrit : un onglet resté sur l'ancienne version relit au moins le premier niveau.
+    else window.localStorage.setItem(storageKey(userId, listId), JSON.stringify({ order: prefs.order, sort: sorts[0] ?? null, sorts }));
   } catch { /* stockage indisponible (navigation privée, quota) : l'ordre vaut pour la séance */ }
 }

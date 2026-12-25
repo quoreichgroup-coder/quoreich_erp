@@ -4,7 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
 import { ExportButtons } from "@/components/ExportButtons";
-import { FieldSelect, formatHours, formatMoney } from "@/components/maintenance/MaintenanceCommon";
+import { FieldSelect, formatHours, formatMoney, LoadError } from "@/components/maintenance/MaintenanceCommon";
 import { useMaintenanceRead } from "@/hooks/use-maintenance";
 import { getFormatLocale, formatNumber } from "@/lib/locale-format";
 import {
@@ -46,7 +46,7 @@ export default function MaintenanceTrends({ tenantId, variant = "full", canExpor
         onChange={(v) => setMonths(Number(v) as TrendMonths)}
         options={TREND_MONTHS.map((n) => ({ value: String(n), label: tr("maintenance:trends.months", { n }) }))} /></div>
     </div>
-    {q.error && <p role="alert" className="text-sm text-destructive">{q.error.message}</p>}
+    <LoadError query={q} />
     {q.isPending && <p className="text-sm text-muted-foreground">…</p>}
     {q.data && <>
       <div className="grid gap-3 md:grid-cols-2">

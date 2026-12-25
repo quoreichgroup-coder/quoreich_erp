@@ -9,7 +9,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { ExportButtons } from "@/components/ExportButtons";
 import { FormDialog, TextField } from "@/components/maintenance/MaintenanceForms";
-import { FieldSelect, formatDate } from "@/components/maintenance/MaintenanceCommon";
+import { FieldSelect, formatDate, LoadError } from "@/components/maintenance/MaintenanceCommon";
 import { Section } from "@/components/maintenance/common/lines";
 import { usePaged } from "@/components/maintenance/common/lists";
 import { useUnsavedZone } from "@/components/maintenance/common/unsaved";
@@ -72,7 +72,7 @@ export function MaintenanceWarranties({ tenantId, setup, mode = "master", equipm
     tr("maintenance:warranties.state"), ...(canEdit ? [tr("maintenance:warranties.actions")] : [])];
   const title = mode === "report" ? tr("maintenance:warranties.report_title") : tr("maintenance:warranties.title");
   const body = <>
-    {data.error && <p role="alert" className="text-sm text-destructive">{data.error.message}</p>}
+    <LoadError query={data} />
     {mode === "report" && data.data && data.data.alert_days == null && <p className="mb-2 text-sm text-muted-foreground">
       {tr("maintenance:warranties.no_alert_days")} <Link className={link} to="/maintenance/settings">{tr("maintenance:warranties.open_settings")}</Link></p>}
     {equipmentId && data.data?.asset_warranty_expiry && all.length === 0 && <p className="mb-2 text-sm text-muted-foreground" data-testid="eam-warranty-asset">

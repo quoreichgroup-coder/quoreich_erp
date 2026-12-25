@@ -4,7 +4,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ExportButtons } from "@/components/ExportButtons";
-import { FieldSelect, formatDate, formatHours, formatMoney } from "@/components/maintenance/MaintenanceCommon";
+import { FieldSelect, formatDate, formatHours, formatMoney, LoadError } from "@/components/maintenance/MaintenanceCommon";
 import { TextField } from "@/components/maintenance/MaintenanceForms";
 import { orNa, timeModelText } from "@/lib/maintenance";
 import { useMaintenanceRead } from "@/hooks/use-maintenance";
@@ -49,7 +49,7 @@ export function PeriodKpis({ tenantId, period }: { tenantId: string; period: Rep
         <div className="w-44"><TextField id="eam-kpi-to" label={tr("maintenance:indicators.au")} type="date" value={to} onChange={(v) => v && setTo(v)} /></div>
       </CardContent>
     </Card>
-    {kpis.error && <p role="alert" className="text-sm text-destructive">{kpis.error.message}</p>}
+    <LoadError query={kpis} />
     {k && <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="eam-kpis">
       <Kpi label={tr("maintenance:indicators.carnet_d_ordres")} value={`${k.backlog.orders} · ${formatHours(k.backlog.hours)}`} hint={tr("maintenance:tpl.overdue_n", { n: k.backlog.overdue })} />
       <Kpi label={tr("maintenance:indicators.respect_du_preventif")} value={orNa(k.preventive_compliance_pct, pct)} hint={`${tr("maintenance:tpl.on_time_of", { done: k.preventive_on_time, due: k.preventive_due })} · ${tr("maintenance:load.skipped", { n: k.preventive_skipped ?? 0 })}`} />
@@ -92,7 +92,7 @@ export function CostsReport({ tenantId, period, canExport }: { tenantId: string;
         ]} />
       </CardHeader>
       <CardContent className="overflow-x-auto">
-        {costs.error && <p role="alert" className="text-sm text-destructive">{costs.error.message}</p>}
+        <LoadError query={costs} />
         <CostChart orders={costs.data?.orders ?? []} />
         {paged.search}
         <Table aria-label={tr("maintenance:indicators.couts_par_ordre")} mobileColumns={[{ label: tr("maintenance:indicators.n"), kind: "primary" }, { label: tr("maintenance:indicators.equipement") }, { label: tr("maintenance:indicators.statut") }, { label: tr("maintenance:indicators.prevu") }, { label: tr("maintenance:indicators.reel") }, { label: tr("maintenance:indicators.ecart") }, { label: tr("maintenance:claims.recovered") }, { label: tr("maintenance:claims.net_cost") }, { label: tr("maintenance:indicators.cloture_financiere") }]}>
@@ -129,7 +129,7 @@ export function ReliabilityReport({ tenantId, period }: { tenantId: string; peri
     <Card>
       <CardHeader><CardTitle>{tr("maintenance:indicators.fiabilite_par_equipement")}</CardTitle></CardHeader>
       <CardContent className="overflow-x-auto">
-        {reliability.error && <p role="alert" className="text-sm text-destructive">{reliability.error.message}</p>}
+        <LoadError query={reliability} />
         {reliability.data?.time_model && <p className="mb-2 text-xs text-muted-foreground" data-testid="eam-reliability-time-model">
           {tr("maintenance:indicators.disponibilite_et_mtbf_rapportes_au_temps_d")} {timeModelText(reliability.data.time_model.basis,
             reliability.data.time_model.calendar_code, reliability.data.time_model.hours_per_day)} {tr("maintenance:indicators.propre_modele_de_l_equipement")}</p>}

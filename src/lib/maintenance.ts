@@ -108,6 +108,8 @@ export interface MaintenanceOrderSummary {
   equipment_code: string; equipment_name: string; notification_number: string | null; planned_start: string | null;
   created_by: string; created_by_name: string; created_at: string; closed_at: string | null; version: number;
   planned_hours: number; actual_hours: number; parts_value: number;
+  /** V464 : retard, coût prévu (null quand rien n'est prévu) et opérations, rendus avec la liste. */
+  late?: boolean; planned_cost?: number | null; operations?: MaintenanceOrderListOperation[];
   order_type?: "corrective" | "preventive" | "inspection";
   /** V462 : ordre supérieur (null = aucun), son numéro, et nombre de sous-ordres directs. */
   parent_id?: string | null; parent_number?: string | null; children?: number;
@@ -142,7 +144,13 @@ export interface MaintenanceConfirmation {
   technician_id?: string | null;
 }
 export interface MaintenanceEvent { seq: number; action: string; actor_name: string; occurred_at: string; data: Record<string, unknown> }
-export interface MaintenanceOrder extends Omit<MaintenanceOrderSummary, "planned_hours" | "actual_hours" | "parts_value"> {
+/** Opération d'un ordre telle que la liste la rend (V464). */
+export interface MaintenanceOrderListOperation {
+  id: string; seq: number; description: string; planned_hours: number; actual_hours: number;
+  crew_size: number | null; work_center_code: string | null; done: boolean;
+}
+
+export interface MaintenanceOrder extends Omit<MaintenanceOrderSummary, "planned_hours" | "actual_hours" | "parts_value" | "operations"> {
   description: string | null; closing_notes: string | null; equipment_condition: EquipmentCondition | null;
   cancel_reason: string | null; operations: MaintenanceOperation[]; materials: MaintenanceMaterial[];
   /** V460 : motif saisi à la libération d'un ordre sur un équipement sous garantie. */

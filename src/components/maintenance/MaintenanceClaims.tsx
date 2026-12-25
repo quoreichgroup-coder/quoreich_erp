@@ -10,7 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { DocumentPrintButtons } from "@/components/DocumentDetail";
 import { ExportButtons } from "@/components/ExportButtons";
 import { FormDialog, TextField } from "@/components/maintenance/MaintenanceForms";
-import { FieldSelect, formatDate } from "@/components/maintenance/MaintenanceCommon";
+import { FieldSelect, formatDate, LoadError } from "@/components/maintenance/MaintenanceCommon";
 import { Section } from "@/components/maintenance/common/lines";
 import { usePaged } from "@/components/maintenance/common/lists";
 import { useUnsavedZone } from "@/components/maintenance/common/unsaved";
@@ -80,7 +80,7 @@ export function MaintenanceClaims({ tenantId, setup, orderId, orderClaimable = f
   const columns = [t("number"), ...(orderId ? [] : [t("order")]), ...(compact ? [] : [t("equipment")]), ...(equipmentId ? [] : [t("guarantor")]), t("status"),
     t("claimed"), t("granted")];
   const list = <>
-    {data.error && <p role="alert" className="text-sm text-destructive">{data.error.message}</p>}
+    <LoadError query={data} />
     {!compact && <div className="mb-2 max-w-xs">
       <FieldSelect id="eam-claim-filter" label={t("filter")} value={chosen} onChange={(v) => { setChosen(v as ClaimFilter); }}
         options={CLAIM_FILTERS.map((f) => ({ value: f, label: claimFilterLabel(f) }))} /></div>}
@@ -286,7 +286,7 @@ function NewClaimDialog({ tenantId, orderId, warrantyId, busy, onClose, onSubmit
   const p = proposal.data;
   return <FormDialog title={p ? t("new_title", { number: p.order_number }) : t("new")} busy={busy} onClose={onClose} submitLabel={t("create")}
     canSubmit={Boolean(p?.claimable && chosen)} onSubmit={() => chosen && onSubmit({ order_id: orderId, warranty_id: chosen.id, note: note.trim() || null })}>
-    {proposal.error && <p role="alert" className="text-sm text-destructive">{proposal.error.message}</p>}
+    <LoadError query={proposal} />
     {p && <>
       <p className="text-sm">{t("new_failure", { date: formatDate(p.failure_date) })}
         {p.claim_deadline ? ` ${deadlineText(p.claim_deadline, daysBetween(p.today, p.claim_deadline))}` : ""}</p>
@@ -454,7 +454,7 @@ export function UnclaimedReport({ tenantId, setup }: { tenantId: string; setup: 
   const data = useMaintenanceRead<ClaimsData>(tenantId, "read_warranty_claims", {}, allowed);
   if (!allowed) return null;
   return <>
-    {data.error && <p role="alert" className="text-sm text-destructive">{data.error.message}</p>}
+    <LoadError query={data} />
     <UnclaimedOrders rows={data.data?.unclaimed ?? []} claimDays={data.data?.claim_days ?? null} canClaim={false}
       canExport={setup.permissions["maintenance.export"] === true} />
   </>;
