@@ -35,6 +35,7 @@ import { useRun } from "@/components/maintenance/common/lists";
 import { AssignDialog, useTechnicians } from "@/components/maintenance/MaintenanceTechnicians";
 import { technicianName, type MaintenanceTechnician } from "@/lib/maintenance-technicians";
 import { JobCardButtons } from "@/components/maintenance/JobCard";
+import { PickListDialog } from "@/components/maintenance/orders/PickList";
 import { OrderTree } from "@/components/maintenance/orders/OrderTree";
 import {
   OrderHeaderDialog, PrepareDialog, PartsDialog, ConfirmDialog, ReverseDialog, CloseDialog, ReasonDialog, AddLinesDialog,
@@ -49,6 +50,7 @@ export function OrderPanel({ tenantId, setup, id, onClose, startWith = null, onS
   const order = useMaintenanceOrder(tenantId, id);
   const { run, busy } = useRun(tenantId);
   const [dialog, setDialog] = useState<OrderCommand | null>(null);
+  const [picking, setPicking] = useState(false);
   // V460 : motif de libération d'un ordre sur un équipement sous garantie, quand la société l'exige.
   const [releasing, setReleasing] = useState(false);
   // V467 : constats des contrôles de la société, montrés avant de libérer ; « Libérer et imprimer » ouvre la job card.
@@ -149,6 +151,8 @@ export function OrderPanel({ tenantId, setup, id, onClose, startWith = null, onS
         <div className="flex flex-wrap items-center gap-1">
           <DocumentPrintButtons testId="eam-order-print" build={() => workOrderDocument(o)} />
           <JobCardButtons tenantId={tenantId} order={o} openSignal={printSignal} />
+          {(o.status === "released" || o.status === "in_progress") && o.materials.some((m) => Number(m.planned_quantity) > returnable(m)) && <Button type="button" size="sm" variant="outline"
+            className="text-xs max-md:min-h-11" onClick={() => setPicking(true)} data-testid="eam-order-pick">{tr("maintenance:pick.button")}</Button>}
           <Button variant="ghost" size="sm" onClick={onClose}>{tr("maintenance:transactions.fermer")}</Button>
         </div>
       </div>
@@ -208,6 +212,7 @@ export function OrderPanel({ tenantId, setup, id, onClose, startWith = null, onS
       onSubmit={(data) => submit("save_order", data, tr("maintenance:messages.ordre_prepare"))} />}
     {dialog === "header" && <OrderHeaderDialog order={o} busy={busy} onClose={close}
       onSubmit={(data) => submit("save_order", data, tr("maintenance:order_header.saved"))} />}
+    {picking && <PickListDialog tenantId={tenantId} ids={[o.id]} canIssue={setup.permissions["maintenance.execute"] === true} onClose={() => setPicking(false)} />}
     {(dialog === "issue" || dialog === "return") && <PartsDialog order={o} mode={dialog} busy={busy} onClose={close}
       onSubmit={(data) => submit(dialog === "issue" ? "issue_parts" : "return_parts", data,
         dialog === "issue" ? tr("maintenance:messages.pieces_sorties_du_stock") : tr("maintenance:messages.pieces_retournees_au_stock"))} />}

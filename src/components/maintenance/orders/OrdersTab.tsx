@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useAuth } from "@/contexts/AuthContext";
 import { formatHours, formatMoney, LoadError } from "@/components/maintenance/MaintenanceCommon";
+import { PickListDialog } from "@/components/maintenance/orders/PickList";
 import { BulkBar, BulkButton, SelectAllHead, SelectCell, useBulkRun, useSelection } from "@/components/BulkSelection";
 import { ExportMenu } from "@/components/ExportMenu";
 import { PaginationBar } from "@/components/DataTableControls";
@@ -63,6 +64,8 @@ export function OrdersTab({ tenantId, setup, selected, onSelect }: {
   const [direct, setDirect] = useState(false);
   const bulk = useBulkRun();
   const [cancelling, setCancelling] = useState(false);
+  const [picking, setPicking] = useState<string[] | null>(null);
+  const pickable = sel.chosen.filter((o) => o.status === "released" || o.status === "in_progress").map((o) => o.id);
   // Actions de ligne : créer, ouvrir, modifier et annuler se lisent sans ouvrir l'ordre. Mêmes règles que la fiche.
   const [cancelOne, setCancelOne] = useState<MaintenanceOrderSummary | null>(null);
   const [startWith, setStartWith] = useState<"edit" | "header" | null>(null);
@@ -199,6 +202,7 @@ export function OrdersTab({ tenantId, setup, selected, onSelect }: {
               if (await appConfirm(tr("maintenance:unsaved.confirm_bulk_release", { n: targets.release.length })))
                 await runBulk(targets.release, "release_order", {}, tr("maintenance:messages.ordre_s_libere_s"));
             }} />
+          <BulkButton count={pickable.length} label={tr("maintenance:pick.button")} disabled={bulk.isPending || pickable.length > 50} onClick={() => setPicking(pickable)} />
           <BulkButton count={targets.cancel.length} label={tr("maintenance:transactions.annuler")} danger disabled={bulk.isPending} onClick={() => setCancelling(true)} />
           {canExport && <ExportMenu size="sm" variant="outline" className="h-7 text-xs" onPick={exportRows}>{tr("maintenance:transactions.exporter")}</ExportMenu>}
         </BulkBar>
@@ -232,6 +236,7 @@ export function OrdersTab({ tenantId, setup, selected, onSelect }: {
     </Card>
     {selected && <OrderPanel tenantId={tenantId} setup={setup} id={selected} onClose={() => onSelect(null)}
       startWith={startWith} onStarted={() => setStartWith(null)} />}
+    {picking && <PickListDialog tenantId={tenantId} ids={picking} canIssue={setup.permissions["maintenance.execute"] === true} onClose={() => setPicking(null)} />}
     {cancelOne && <ReasonDialog title={tr("maintenance:orders_list.row_cancel_title", { number: cancelOne.number })} busy={bulk.isPending} onClose={() => setCancelOne(null)}
       onSubmit={(reason) => runBulk([cancelOne.id], "cancel_order", { reason }, tr("maintenance:messages.ordre_s_annule_s")).then((result) => {
         if (result.echecs.length === 0) setCancelOne(null);

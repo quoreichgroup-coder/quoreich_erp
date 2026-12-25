@@ -59,7 +59,7 @@ export type MaintenanceReadAction = "read_setup" | "read_notifications" | "read_
   | "read_warranties" | "read_warranty_claims" | "read_claim_proposal" | "read_order_tree"
   | "read_notification_types" | "read_notification" | "read_release_checks"
   // V480 (lot E) : prévision des appels d'un plan, enregistré ou non.
-  | "read_plan_forecast" | "read_layouts";
+  | "read_plan_forecast" | "read_layouts" | "read_pick_list";
 
 export interface MaintenanceLocation { id: string; code: string; name: string; parent_id: string | null; active: boolean; version: number;
   /** V341 : structure de codification (null = poste antérieur, code libre). */
