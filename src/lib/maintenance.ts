@@ -430,9 +430,12 @@ export interface MaintenanceDue { plan_code: string; plan_name: string; cycle: s
 export interface MaintenancePlanningOrder {
   id: string; number: string; title: string; status: OrderStatus; priority: MaintenancePriority; equipment_id: string; equipment_code: string;
   planned_start: string | null; planned_end: string | null; planned_hours: number; version: number; requires_shutdown: boolean;
-  shutdown_id?: string | null; operations?: { work_center_id: string | null; planned_hours?: number; scheduled_on?: string | null }[];
+  shutdown_id?: string | null; operations?: { id?: string; seq?: number; description?: string; work_center_id: string | null; work_center_code?: string | null;
+    planned_hours?: number; scheduled_on?: string | null }[];
   /** V462 : ordre supérieur, pour montrer les sous-ordres sous lui. */
   parent_id?: string | null; parent_number?: string | null;
+  /** V465 : réalisé d'après les confirmations de temps (premier et dernier jour travaillés, heures nettes). */
+  actual_start?: string | null; actual_end?: string | null; actual_hours?: number;
 }
 export type ShutdownStatus = "planned" | "in_progress" | "completed" | "cancelled";
 export interface MaintenanceShutdown {
@@ -481,6 +484,8 @@ export interface MaintenanceConflict {
 }
 export interface MaintenancePlanning {
   from: string; to: string; orders: MaintenancePlanningOrder[]; conflicts: MaintenanceConflict[];
+  /** V465, avec with_done : ordres techniquement clôturés de la fenêtre, hors charge et hors conflits. */
+  done_orders?: MaintenancePlanningOrder[];
   work_centers: { work_center_id: string; code: string; name: string; days: { day: string; capacity: number; load: number }[] }[];
   shutdowns?: MaintenanceShutdown[]; calendars?: MaintenanceCalendar[]; baselines?: MaintenanceBaseline[];
 }

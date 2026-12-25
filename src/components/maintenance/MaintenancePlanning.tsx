@@ -16,6 +16,7 @@ import { PlanningAgenda } from "@/components/maintenance/planning/PlanningAgenda
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EMPTY_PLANNING_FILTER, filterPlanning, isPlanningFiltered, type PlanningFilter } from "@/lib/maintenance-views";
 import { GanttCard } from "@/components/maintenance/MaintenanceGantt";
+import { SCALE_WEEKS, extendWindow, type GanttScale } from "@/lib/maintenance-gantt";
 import { useMaintenanceRead } from "@/hooks/use-maintenance";
 import {
   CONFLICT_LABEL, ORDER_STATUS_LABEL, PRIORITY_LABEL, conflictText, shiftDates, uncountedLoad,
@@ -23,6 +24,7 @@ import {
 } from "@/lib/maintenance";
 
 import { tr } from "@/i18n";
+import { isOverloaded, loadBars } from "@/lib/maintenance-charts";
 import { usePaged } from "@/components/maintenance/common/lists";
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 const addDays = (s: string, n: number) => { const d = new Date(`${s}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return iso(d); };
@@ -42,8 +44,14 @@ export function MaintenancePlanning({ tenantId, setup, view, onView, onOpenOrder
   const [weeks, setWeeks] = useState("4");
   const [filter, setFilter] = useState<PlanningFilter>(EMPTY_PLANNING_FILTER);
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const to = addDays(from, Number(weeks) * 7 - 1);
-  const planning = useMaintenanceRead<Planning>(tenantId, "read_planning", { from, to });
+  // Périodes ajoutées par le Gantt (« Période précédente / suivante ») : elles allongent la fenêtre choisie sans la remplacer.
+  const [extra, setExtra] = useState(0);
+  const [scale, setScale] = useState<GanttScale>("week");
+  const days = Number(weeks) * 7 + extra;
+  const to = addDays(from, days - 1);
+  const extend = (side: "before" | "after") => { const next = extendWindow(from, days, side, scale); if (!next) return;
+    setFrom(next.from); setExtra(next.days - Number(weeks) * 7); };
+  const planning = useMaintenanceRead<Planning>(tenantId, "read_planning", { from, to, with_done: true });
   const { run, busy } = useMaintenanceRun(tenantId);
   const [editing, setEditing] = useState<{ order: MaintenancePlanningOrder; start?: string; end?: string | null } | null>(null);
   const canPlan = setup.permissions["maintenance.plan"] === true;
@@ -55,10 +63,10 @@ export function MaintenancePlanning({ tenantId, setup, view, onView, onOpenOrder
   return <div className="space-y-4">
     <Card>
       <CardContent className="space-y-3 pt-6">
-        <div className="grid grid-cols-2 items-end gap-3 max-md:[&>:nth-child(n+3)]:col-span-2 lg:grid-cols-4">
-          <TextField id="eam-planning-from" label={tr("maintenance:planning.du")} type="date" value={from} onChange={(v) => v && setFrom(v)} />
-          <FieldSelect id="eam-planning-weeks" label={tr("maintenance:planning.fenetre")} value={weeks} onChange={setWeeks}
-            options={["1", "2", "4", "8", "13"].map((w) => ({ value: w, label: tr("maintenance:tpl.weeks_n", { n: w }) }))} />
+        <div className="grid grid-cols-2 items-end gap-3 max-md:[&>:nth-child(n+3)]:col-span-2 lg:grid-cols-4 2xl:grid-cols-7">
+          <TextField id="eam-planning-from" label={tr("maintenance:planning.du")} type="date" value={from} onChange={(v) => { if (v) { setFrom(v); setExtra(0); } }} />
+          <FieldSelect id="eam-planning-weeks" label={tr("maintenance:planning.fenetre")} value={weeks} onChange={(v) => { setWeeks(v); setExtra(0); }}
+            options={["1", "2", "4", "8", "13", "26"].map((w) => ({ value: w, label: tr("maintenance:tpl.weeks_n", { n: w }) }))} />
           {/* Au téléphone, les filtres sont repliés : l'agenda reste sur le premier écran. */}
           <Button variant="outline" className="md:hidden" aria-expanded={filtersOpen} aria-controls="eam-planning-filters" onClick={() => setFiltersOpen(!filtersOpen)}>
             {tr("maintenance:ui.filters")}{isPlanningFiltered(filter) && ` (${Object.values(filter).filter(Boolean).length})`}</Button>
@@ -93,7 +101,8 @@ export function MaintenancePlanning({ tenantId, setup, view, onView, onOpenOrder
           </TabsList>
           <TabsContent value="planning" className="space-y-4">
             <PlanningAgenda from={from} to={to} orders={shown.orders} shutdowns={data.shutdowns ?? []} onOpenOrder={onOpenOrder} />
-            <GanttCard from={from} to={to} orders={shown.orders} shutdowns={data.shutdowns ?? []} onOpenOrder={onOpenOrder}
+            <GanttCard from={from} to={to} orders={shown.orders} done={filterPlanning({ ...data, orders: data.done_orders ?? [] }, filter, setup).orders} shutdowns={data.shutdowns ?? []} centers={shown.work_centers} onOpenOrder={onOpenOrder}
+              scale={scale} onScale={(next) => { setScale(next); setWeeks(SCALE_WEEKS[next]); setExtra(0); }} onExtend={extendWindow(from, days, "after", scale) ? extend : undefined}
               onMove={canPlan ? (o, days) => o.planned_start && setEditing({ order: o, ...shiftDates(o.planned_start, o.planned_end, days) }) : undefined} />
             <LoadCard centers={shown.work_centers} missing={uncountedLoad(data.orders, data.work_centers)} onOpenOrder={onOpenOrder} partial={isPlanningFiltered({ ...filter, center: "" })} />
           </TabsContent>
@@ -202,7 +211,8 @@ function LoadCard({ centers, partial, missing, onOpenOrder }: {
       </div>}
       {centers.length === 0 ? <p className="text-sm text-muted-foreground">
         {tr("maintenance:planning.aucun_poste_de_travail_actif_creez_les_dans")}</p>
-        : <><LoadChart centers={centers} /><Table aria-label={tr("maintenance:planning.charge_des_postes_de_travail")} mobileColumns={[{ label: tr("maintenance:planning.poste"), kind: "primary" }, { label: tr("maintenance:planning.capacite") }, { label: tr("maintenance:planning.charge") }, { label: tr("maintenance:planning.jours_surcharges") }]}>
+        : <><div className="md:hidden"><LoadChart centers={centers} /></div>{loadBars(centers).filter(isOverloaded).length > 0 && <ul className="hidden text-xs font-medium text-destructive md:block" data-testid="eam-load-over">
+          {loadBars(centers).filter(isOverloaded).map((b) => <li key={b.id}>{tr("maintenance:charts.overload", { code: b.code, load: formatHours(b.load), capacity: formatHours(b.capacity), days: b.overDays })}</li>)}</ul>}<Table aria-label={tr("maintenance:planning.charge_des_postes_de_travail")} mobileColumns={[{ label: tr("maintenance:planning.poste"), kind: "primary" }, { label: tr("maintenance:planning.capacite") }, { label: tr("maintenance:planning.charge") }, { label: tr("maintenance:planning.jours_surcharges") }]}>
           <TableHeader><TableRow><TableHead>{tr("maintenance:planning.poste")}</TableHead><TableHead className="md:text-right">{tr("maintenance:planning.capacite")}</TableHead>
             <TableHead className="md:text-right">{tr("maintenance:planning.charge")}</TableHead><TableHead className="md:text-right">{tr("maintenance:planning.jours_surcharges")}</TableHead></TableRow></TableHeader>
           <TableBody>
