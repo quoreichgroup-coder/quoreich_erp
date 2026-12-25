@@ -138,7 +138,7 @@ Aucun parcours de bout en bout ne lit aujourd'hui l'écriture de maintenance dan
 
 ## 10. Tranche 2 : coûts de l'ordre, liens et parcours
 
-Audit du 25 décembre 2026, en lecture seule, sur la base locale en V477. **Aucune écriture n'a été jouée et aucun écran n'a été ouvert** : les constats viennent de la lecture des fonctions, des déclencheurs, du code des écrans et des tests.
+Audit du 25 décembre 2026, en lecture seule, sur la base locale en V477. **Aucun écran n'a été ouvert ; les cas d'écart ont été rejoués en transaction annulée (10.4)** : les constats viennent de la lecture des fonctions, des déclencheurs, du code des écrans et des tests.
 
 ### 10.1 D'où viennent les coûts de l'ordre
 
@@ -168,7 +168,7 @@ Les coûts affichés sur un ordre sont calculés par `eam_order_costs` à partir
 | N° | Gravité | Constat | Preuve |
 |---|---|---|---|
 | E9 | Moyenne | **Aucun rapprochement entre les coûts des ordres et le grand livre.** Aucune fonction de lecture du grand livre ne cite les ordres. | `observé` |
-| E10 | Moyenne | **L'écart est normal dans plusieurs cas**, et rien ne le dit. Voir 10.4. | `déduit` |
+| E10 | Moyenne | **L'écart est normal dans plusieurs cas**, et rien ne le dit. Voir 10.4. | `observé` (essai) |
 | E11 | Moyenne | Le rapprochement par section ne descend pas à l'ordre : la section vient de l'équipement, et plusieurs ordres la partagent. | `observé` |
 | E12 | Moyenne | **Les liens ordre ↔ écritures sont partiels.** La fiche de l'ordre montre un seul numéro de pièce, en texte, pour la main-d'œuvre de la clôture. Elle ne montre pas les écritures passées temps par temps, ni celles des pièces. Depuis le journal, aucun lien ne mène à l'ordre. | `observé` (code de `OrderPanel`, de `eam_order_extra` et de la page des écritures) |
 | E13 | Faible | Le calendrier fiscal n'a pas de module Maintenance. Un temps saisi dans une période close est refusé seulement si la main-d'œuvre est comptabilisée. | `observé` pour le calendrier, `déduit` pour l'effet |
@@ -176,22 +176,35 @@ Les coûts affichés sur un ordre sont calculés par `eam_order_costs` à partir
 
 ### 10.4 Cas où le coût de l'ordre et le grand livre diffèrent
 
-Cette liste est le cahier des charges d'un futur état de concordance. Aucun cas n'a été rejoué (`déduit`).
+Les cas ont été **rejoués le 25 décembre 2026** sur la base locale en V477, dans une transaction annulée. Rien n'est resté en base (vérifié : aucun ordre, article, écriture ni réglage après l'essai).
 
-| Cas | Coût de l'ordre | Grand livre de la section |
-|---|---|---|
-| Main-d'œuvre non comptabilisée (réglage par défaut) | Compte les heures | Rien |
-| Temps sans taux figé | Valorisé au taux actuel du poste | Rien tant qu'il n'a pas de taux |
-| Inventaire intermittent | Compte les pièces sorties | Rien |
-| Article non stocké acheté pour l'ordre | **À vérifier** : le calcul ne compte que les lignes de prestation, et un article non stocké n'a pas de sortie | La facture fournisseur porte la charge et la section |
-| Prestation facturée mais facture non approuvée | Reste en engagement | Rien |
-| Section changée sur l'ordre après des temps | Coût inchangé | Les temps déjà passés restent sur l'ancienne section |
+Scénario : un ordre sur un équipement, avec une section analytique ; un poste de charge à 5 000 par heure ; une pièce au coût moyen de 100.
 
-Le quatrième cas peut être un vrai défaut : un coût réel absent de l'ordre. Il demande un essai avant d'être affirmé.
+| Cas | Coût de l'ordre | Grand livre de la section | Verdict |
+|---|---|---|---|
+| Pièces, inventaire permanent : 2 sorties | 200 | 200 au débit de 6031, avec la section | **Concordant** (`observé`) |
+| Temps de 2 h avec taux, main-d'œuvre non comptabilisée (réglage par défaut) | 10 000 | Rien | Écart normal de 10 000 (`observé`) |
+| Temps de 1 h sur une opération sans poste, donc sans taux | 0, et l'ordre signale un coût incomplet | Rien | Concordant, mais le temps n'est valorisé nulle part (`observé`) |
+| Inventaire intermittent : 1 sortie de plus | 300 | 200 | Écart normal de 100 (`observé`) |
+| Main-d'œuvre comptabilisée : 1 h | + 5 000 | Débit 6242 de 5 000 avec la section ; crédit 7812 sans section | **Concordant** (`observé`) |
+| Comptabilisation activée après des temps déjà saisis | Les anciens temps comptent | Ils restent sans écriture jusqu'à la clôture financière | Écart temporaire (`observé`) |
+| Article non stocké prévu sur un ordre | Sans objet | Sans objet | **Le cas n'existe pas** : l'ordre refuse l'article (« seule une pièce stockée et active peut être prévue »). Un achat non stocké passe par une ligne de prestation, qui est comptée. (`observé`) |
+| Passage différé de la Maintenance | Inchangé | L'écriture du temps est « en attente » ; sa contre-passation l'est aussi | Cohérent (`observé`) |
+
+Non rejoués, lus dans le code seulement (`déduit`) :
+
+- une prestation facturée dont la facture n'est pas approuvée reste en engagement ;
+- une section changée sur l'ordre ne ré-impute pas les temps déjà comptabilisés (règle écrite dans le gel de la Maintenance).
+
+**Ce que l'essai apprend.**
+
+- Quand les deux réglages sont actifs (inventaire permanent, main-d'œuvre comptabilisée), l'ordre et le grand livre concordent.
+- Les écarts viennent de **réglages**, pas d'erreurs. Un état de concordance doit donc les nommer, pas les signaler comme des anomalies.
+- Le défaut soupçonné sur l'article non stocké est écarté.
+- Le crédit de la main-d'œuvre (7812) ne porte pas la section : c'est voulu, la charge seule est imputée.
 
 ### 10.5 Non vérifié
 
-- Le passage différé appliqué à `maintenance_labour` : la contre-passation d'un temps dont l'écriture est « en attente » n'a pas été jouée.
 - La chaîne complète ordre → demande → commande → facture → section de la charge (C9).
 - Les écrans : aucun n'a été ouvert. Responsive, impressions et traductions ne sont pas audités.
 
