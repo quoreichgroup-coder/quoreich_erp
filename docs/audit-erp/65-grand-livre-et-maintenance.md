@@ -95,6 +95,8 @@ Les deux options peuvent se combiner : les rôles, plus un refus à la saisie po
 | D6 | Les colonnes de `eam_settings` sont-elles supprimées ? | Non dans ce lot : gardées et alimentées depuis les rôles. |
 | D7 | Quand et par qui ? | Par la session GL (V478), après la fusion de V466. Le fichier de coordination informe la session Maintenance ; la décision est la vôtre. |
 
+**Réponse du propriétaire (25/12/2026) : D1 à D6 acceptées, avec les options proposées.** D7 (quand et par qui) n'est pas décidée : aucun code n'est écrit tant qu'elle ne l'est pas.
+
 ## 7. Hors de cette tranche
 
 Points du couple GL + Maintenance non couverts ici :
