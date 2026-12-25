@@ -133,3 +133,65 @@ Aucun parcours de bout en bout ne lit aujourd'hui l'écriture de maintenance dan
 - Écrans : `src/components/maintenance/MaintenanceAdvancedSettings.tsx`, `src/components/PostingAccountsPanel.tsx`.
 - Gel : `docs/impove/MVP_MAINTENANCE/QERP_MAINTENANCE_SCOPE_FREEZE.md`.
 - Étude des standards : [audit 64](64-comptabilisation-production-maintenance-analytique.md).
+
+## 10. Tranche 2 : coûts de l'ordre, liens et parcours
+
+Audit du 25 décembre 2026, en lecture seule, sur la base locale en V477. Aucune écriture n'a été jouée : les constats viennent de la lecture des fonctions, des déclencheurs, des écrans et des tests.
+
+### 10.1 D'où viennent les coûts de l'ordre
+
+Les coûts affichés sur un ordre sont calculés par `eam_order_costs` à partir des tables de la Maintenance, **pas** à partir du grand livre (`observé`).
+
+| Coût réel | Source dans la Maintenance | Écriture au grand livre |
+|---|---|---|
+| Main-d'œuvre | Heures confirmées × taux | Seulement si la comptabilisation de la main-d'œuvre est activée |
+| Pièces | Valeur sortie moins valeur rendue, au coût moyen | Seulement en inventaire permanent |
+| Prestations | Lignes de factures fournisseurs approuvées, liées à la commande de l'ordre | Oui, par la facture fournisseur |
+
+### 10.2 Conformes
+
+| N° | Point | Preuve |
+|---|---|---|
+| C8 | La section de l'ordre est portée sur chaque ligne de demande d'achat créée pour l'ordre (déclencheur `trg_eam_requisition_line_section`) | `observé`, vérifié par `MaintenanceAuditProfondIT` |
+| C9 | De la demande à la commande puis à la facture, la section suit le mécanisme commun des Achats (V78) | `déduit` : non rejoué pour un ordre |
+| C10 | La clôture financière refuse un ordre qui a des engagements d'achat ouverts | `observé` |
+| C11 | Chaque sortie de pièces garde son mouvement de stock, et le mouvement garde son écriture (`stock_movements.journal_entry_id`) | `observé` |
+| C12 | Chaque temps garde son écriture (`eam_confirmations.labour_entry_id`) | `observé` |
+| C13 | L'origine « Maintenance » est au référentiel des origines du journal : la liste des écritures peut la nommer | `observé` |
+| C14 | Les réclamations de garantie ne passent aucune écriture propre ; elles se soldent par un avoir des Achats | `observé` |
+
+### 10.3 Écarts
+
+| N° | Gravité | Constat | Preuve |
+|---|---|---|---|
+| E9 | Moyenne | **Aucun rapprochement entre les coûts des ordres et le grand livre.** Aucune fonction de lecture du grand livre ne cite les ordres. Les deux totaux peuvent différer sans que rien ne le montre. | `observé` |
+| E10 | Moyenne | **L'écart est normal dans deux configurations**, et personne ne le dit : main-d'œuvre non comptabilisée (réglage par défaut), ou inventaire intermittent. Le coût de l'ordre est alors plus élevé que le coût de sa section au grand livre. | `déduit` |
+| E11 | Moyenne | Le rapprochement par section ne peut pas descendre à l'ordre : la section vient de l'équipement, et plusieurs ordres la partagent. L'écriture ne porte pas le numéro de l'ordre, sauf dans son libellé. | `observé` |
+| E12 | Moyenne | Depuis une écriture du journal, aucun lien ne mène à l'ordre. Depuis l'ordre, aucun lien ne mène à ses écritures : l'écran des coûts n'utilise pas les liens C11 et C12. | `observé` |
+| E13 | Faible | La Maintenance n'a pas de calendrier propre. Un temps saisi dans une période close est refusé seulement si la main-d'œuvre est comptabilisée ; sinon il est accepté, quel que soit le mois. | `déduit` |
+| E14 | Faible | Aucun parcours de bout en bout ne lit une écriture de maintenance dans le journal. Vingt et un parcours Maintenance existent ; celui des réclamations précise qu'il n'y a « aucune écriture comptable ». | `observé` |
+
+### 10.4 Non vérifié
+
+- Le passage différé appliqué à `maintenance_labour` : le mécanisme est commun (l'écriture reste « en attente »), mais la contre-passation d'un temps dont l'écriture attend n'a pas été jouée.
+- La chaîne complète ordre → demande → commande → facture → section de la charge (C9).
+- Les écrans : responsive, impressions, traductions.
+
+### 10.5 Lecture
+
+Le grand livre reçoit des écritures justes de la Maintenance. Ce qui manque est le **retour** : rien ne relie un ordre à ses écritures, et rien ne compare le coût des ordres au coût comptable.
+
+C'est le rôle que joue le règlement de l'ordre dans SAP (audit 64) : après règlement, le solde de l'ordre est nul, donc l'ordre et la comptabilité concordent par construction. QERP n'a pas ce mécanisme ; il lui faut donc un contrôle de concordance.
+
+### 10.6 Décisions à prendre
+
+| N° | Décision | Option proposée |
+|---|---|---|
+| D8 | Faut-il un contrôle de concordance entre coûts des ordres et grand livre ? | Oui : un état par période et par nature (main-d'œuvre, pièces, prestations), qui montre l'écart et l'explique quand un réglage le rend normal. |
+| D9 | L'écriture doit-elle porter la référence de l'ordre ? | Oui, par les liens existants (C11, C12) : aucun changement des écritures. |
+| D10 | Faut-il des liens à l'écran dans les deux sens ? | Oui : de l'ordre vers ses écritures, et de l'écriture vers l'ordre. |
+| D11 | Un temps saisi dans une période close est-il refusé même sans comptabilisation ? | À décider par vous : le refuser protège les coûts d'un mois arrêté ; l'accepter laisse corriger un oubli. |
+| D12 | Faut-il un parcours de bout en bout ordre → pièces → temps → journal ? | Oui, dans le lot des comptes (V478). |
+| D13 | Le règlement de l'ordre et la maintenance immobilisable ? | Audit séparé, après ce lot. |
+
+D8, D9, D10 et D12 n'ont besoin d'aucun changement dans les fonctions de la Maintenance : ils lisent. Ils peuvent donc se faire sans attendre la PR #141.
