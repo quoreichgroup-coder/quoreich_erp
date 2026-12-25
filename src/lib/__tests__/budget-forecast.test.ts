@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { budgetAlerts, bySection, compareAmounts, consumptionPct, covers, elapsedMonths, forecastRows, landingOf, monthlySeries, rootLines, spreadAnnual, totals, type BudgetRowLike } from "@/lib/budget-forecast";
+import { budgetAlerts, bySection, compareAmounts, consumptionPct, covers, elapsedMonths, forecastRows, isSectionAncestor, landingOf, monthlySeries, rootLines, sectionParents, spreadAnnual, totals, type BudgetRowLike } from "@/lib/budget-forecast";
 
 const row = (p: Partial<BudgetRowLike> & { line_id: string; account_code: string }): BudgetRowLike => ({
   period: "2041", analytic_value_id: null, planned: 0, precommitted: 0, committed: 0, actual: 0, available: 0, ...p,
@@ -62,6 +62,33 @@ describe("budget-forecast", () => {
     // atterrissage = max(60 000 connus, 30 000 / 2 × 12 = 180 000) : 150 000 répartis sur 10 mois.
     expect(s[11].cumulForecast).toBe(180000);
     expect(s[11].cumulPlanned).toBe(120000);
+  });
+
+  it("sections mère et fille : la mère inclut la fille, les totaux ne les additionnent pas (D12)", () => {
+    const parents = sectionParents([{ values: [{ id: "USINE" }, { id: "ATELIER", parentId: "USINE" }, { id: "LIGNE1", parentId: "ATELIER" }, { id: "SIEGE" }] }]);
+    const mere = row({ line_id: "m", account_code: "60", analytic_value_id: "USINE", planned: 50000, committed: 5000, actual: 20000, available: 25000 });
+    const fille = row({ line_id: "f", account_code: "60", analytic_value_id: "ATELIER", planned: 20000, actual: 8000, available: 12000 });
+    const petiteFille = row({ line_id: "pf", account_code: "604", analytic_value_id: "LIGNE1", planned: 5000, actual: 1000, available: 4000 });
+    const siege = row({ line_id: "sg", account_code: "60", analytic_value_id: "SIEGE", planned: 10000, actual: 2000, available: 8000 });
+    expect(isSectionAncestor(parents, "USINE", "LIGNE1")).toBe(true);
+    expect(isSectionAncestor(parents, "ATELIER", "USINE")).toBe(false);
+    expect(isSectionAncestor(parents, "USINE", "SIEGE")).toBe(false);
+    expect(covers(mere, fille, parents)).toBe(true);
+    expect(covers(fille, mere, parents)).toBe(false);
+    expect(covers(mere, petiteFille, parents)).toBe(true);    // compte préfixe et section ancêtre
+    expect(covers(mere, siege, parents)).toBe(false);         // sections sœurs : indépendantes
+    expect(covers(petiteFille, fille, parents)).toBe(false);  // un sous-compte ne couvre pas son compte
+    expect(rootLines([mere, fille, petiteFille, siege], parents).map((r) => r.line_id)).toEqual(["m", "sg"]);
+    expect(totals([mere, fille, petiteFille, siege], "expense", parents)).toEqual({ planned: 60000, precommitted: 0, committed: 5000, actual: 22000, available: 33000 });
+    // Sans la hiérarchie (appels existants), le comportement d'avant est conservé.
+    expect(covers(mere, fille)).toBe(false);
+    expect(rootLines([mere, fille, siege]).map((r) => r.line_id)).toEqual(["m", "f", "sg"]);
+    // Le budget général du compte couvre toujours toutes les sections.
+    expect(rootLines([general, mere, fille], parents).map((r) => r.line_id)).toEqual(["g"]);
+    const f = forecastRows([mere, fille, siege], "2041", new Date(2040, 5, 1), 90, "prudent", parents);
+    expect(f.map((x) => x.key).sort()).toEqual(["60|SIEGE", "60|USINE"]);
+    // Une boucle dans les données ne bloque pas le calcul.
+    expect(isSectionAncestor(new Map([["A", "B"], ["B", "A"]]), "X", "A")).toBe(false);
   });
 
   const ventes = row({ line_id: "v", account_code: "701", nature: "revenue", planned: 120000, actual: 20000, available: 100000 });

@@ -46,7 +46,7 @@ test("cours de change, facture fournisseur et facture client en USD, encaissemen
   await d.getByLabel("Devise").selectOption("USD");
   await expect(d.getByLabel(/Cours \(1 USD/)).toBeVisible();
   const numero = `${RUN}-USD`;
-  await champ(d, "N° Facture").fill(numero);
+  await champ(d, "N° facture").fill(numero);
   await champ(d, "Date").fill(jour);
   await champ(d, "Échéance").fill(jour);
   await d.getByLabel("Libellé ligne 1").fill("Pièces importées");

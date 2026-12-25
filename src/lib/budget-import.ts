@@ -4,12 +4,14 @@
  * à la française (espaces, virgule), périodes « 2041 », « 2041-03 », « 03/2041 », « mars 2041 » ou date Excel.
  * La base refait toutes les vérifications et refuse le fichier entier en listant les anomalies.
  */
+import { tr } from "@/i18n";
+
 export const BUDGET_COLUMN_MAP = {
   account: ["compte", "n° compte", "no compte", "numéro de compte", "code compte", "account", "gl account", "compte général"],
-  name: ["intitulé", "libellé", "intitule du compte", "intitulé du compte", "account name", "description"],
+  name: ["intitulé", "libellé", "intitule du compte", "intitulé du compte", "account name", "name", "description"],
   section: ["section", "section analytique", "centre", "centre de coût", "centre de cout", "centre financier", "axe/section", "cost center"],
   period: ["période", "periode", "mois", "period", "month"],
-  amount: ["montant", "budget", "prévision", "prevision", "amount", "montant prévu", "montant budgété"],
+  amount: ["montant", "budget", "prévision", "prevision", "amount", "forecast", "montant prévu", "montant budgété"],
   comment: ["commentaire", "commentaires", "remarque", "note", "comment"],
 } as const;
 type Key = keyof typeof BUDGET_COLUMN_MAP;
@@ -74,7 +76,7 @@ export type BudgetImportRow = { line: number; account: string; section: string; 
 export function budgetImportRows(records: Record<string, string>[], headers: string[], year: string, withPeriod: boolean) {
   const m = detectBudgetColumns(headers);
   const get = (r: Record<string, string>, k: Key) => (m[k] ? String(r[m[k]!] ?? "").trim() : "");
-  const missing = (["account", "amount"] as const).filter((k) => !m[k]).map((k) => (k === "account" ? "Compte" : "Montant"));
+  const missing = (["account", "amount"] as const).filter((k) => !m[k]).map((k) => (k === "account" ? tr("budget:lib.column_account") : tr("budget:lib.column_amount")));
   const rows: BudgetImportRow[] = [];
   records.forEach((r, i) => {
     const account = get(r, "account"), rawAmount = get(r, "amount");

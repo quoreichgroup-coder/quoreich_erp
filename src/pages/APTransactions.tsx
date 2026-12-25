@@ -1,4 +1,5 @@
 import { useDocumentPriceContext } from "@/hooks/use-document-item-price";
+import { BudgetOverrideAction } from "@/components/BudgetOverrideAction";
 import { appConfirm } from "@/lib/app-dialogs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, type MobileTableColumn } from "@/components/ui/table";
 import { PageHeader } from "@/components/PageHeader";
@@ -598,6 +599,7 @@ function APInvoiceActions({ inv, approvals, onEdit, guidance = false }: { inv: A
             onClick={async () => { if ((await appConfirm(tr("payables:transactions.delete_q")))) remove.mutate(inv.id); }}>{tr("payables:transactions.delete")}</Button>}
         </>
       )}
+      {guidance && <BudgetOverrideAction docType="AP" doc={inv} editable={s === "draft" || s === "rejected"} />}
       {s === "submitted" && pending && (
         <>
           <span className="text-[10px] text-muted-foreground" data-testid="ap-approval-level">

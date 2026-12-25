@@ -828,5 +828,12 @@
     "label": "Document workflow",
     "status": "Current status: {{status}}",
     "next": "Next step"
+  },
+  "budget_override": {
+    "done": "Budget overrun authorised: the document can be submitted",
+    "warning": "Over budget",
+    "warning_authorized": "Over budget (authorised)",
+    "action": "Authorise the overrun",
+    "prompt": "Reason for authorising the budget overrun"
   }
 }

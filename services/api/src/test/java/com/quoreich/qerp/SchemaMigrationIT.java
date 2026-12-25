@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "473";
+  private static final String DERNIERE_MIGRATION = "477";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -934,6 +934,9 @@ class SchemaMigrationIT {
           "project_committed", "project_settings_sync_sections", "guard_project_settings", "project_section_owner",
           "guard_project_section", "project_drop_section", "project_open_statuses", "project_section_refusal",
           "guard_project_section_use", "project_open_documents", "project_section_budgets",
+          // V474 à V476 — budget : exercice, dérogation, notes de frais, états.
+          "budget_year_bounds", "budget_year_of", "guard_budget_override", "check_budget_on_expense_report",
+          "budget_open_commitments", "budget_gl_reconciliation", "budget_line_entries",
           // V450 — mesure de base de la saisie (WP31).
           "gl_automation_baseline",
           // V452 — grand livre et ventes : livré non facturé, livres auxiliaires sous leur propre nom.
@@ -1620,7 +1623,11 @@ class SchemaMigrationIT {
           "purchase_requisition_analytics/trg_guard_project_section_use", "requisition_line_analytics/trg_guard_project_section_use",
           "purchase_order_analytics/trg_guard_project_section_use", "po_line_analytics/trg_guard_project_section_use",
           "ap_invoice_analytics/trg_guard_project_section_use", "ap_invoice_line_analytics/trg_guard_project_section_use",
-          "ar_invoice_analytics/trg_guard_project_section_use", "journal_line_analytics/trg_guard_project_section_use");
+          "ar_invoice_analytics/trg_guard_project_section_use", "journal_line_analytics/trg_guard_project_section_use",
+          // V476 — dérogation budgétaire écrite par la fonction seulement ; note de frais contrôlée.
+          "purchase_orders/trg_guard_budget_override", "purchase_requisitions/trg_guard_budget_override",
+          "ap_invoices/trg_guard_budget_override", "expense_reports/trg_guard_budget_override",
+          "expense_reports/trg_check_budget_on_expense_report");
 
   /** V38 — synthèse des lots du grand livre. */
   private static final Set<String> VUES_AJOUTEES = Set.of(
@@ -1657,7 +1664,7 @@ class SchemaMigrationIT {
 
   @DynamicPropertySource
   static void proprietes(DynamicPropertyRegistry registry) {
-    PostgresFixture.configureContext(DATABASE, registry);
+    PostgresFixture.configureEmptyContext(DATABASE, registry);
   }
 
   @Autowired private Flyway flyway;

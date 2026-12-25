@@ -59,6 +59,8 @@ public final class PostgresFixture {
   private static final String BOOTSTRAP_URL;
   private static final String RUN_ID = java.util.UUID.randomUUID().toString().substring(0, 8);
   private static final Set<String> LOADED_DATABASES = new HashSet<>();
+  private static final String TEMPLATE = "qerp_it_modele";
+  private static boolean templateReady;
 
   static {
     if (EXTERNAL_TEST_FIXTURE) {
@@ -92,7 +94,20 @@ public final class PostgresFixture {
    * la source applicative ne prenne sa première connexion.
    */
   public static void configureContext(String databaseName, DynamicPropertyRegistry registry) {
+    createDatabaseFromTemplate(databaseName);
+    registerContext(databaseName, registry);
+  }
+
+  /**
+   * Comme {@link #configureContext}, mais sur une base <em>vide</em> : pour les classes qui prouvent la
+   * reconstruction du schéma depuis le vide ou une montée de version partielle (cible Flyway).
+   */
+  public static void configureEmptyContext(String databaseName, DynamicPropertyRegistry registry) {
     createDatabase(databaseName);
+    registerContext(databaseName, registry);
+  }
+
+  private static void registerContext(String databaseName, DynamicPropertyRegistry registry) {
 
     // L'application : rôle non privilégié, c'est lui qui subit la RLS.
     registry.add("spring.datasource.url", () -> urlOf(databaseName));
@@ -231,6 +246,30 @@ public final class PostgresFixture {
     } catch (SQLException e) {
       throw new IllegalStateException("Échec SQL : " + e.getMessage(), e);
     }
+  }
+
+  /**
+   * Base copiée d'un modèle déjà migré.
+   *
+   * <p>Rejouer toutes les migrations dans chaque base coûtait une vingtaine de secondes par classe d'IT :
+   * avec près de 200 classes, la suite dépassait le délai de la CI sans qu'aucun test n'échoue. Le modèle
+   * est migré une fois par lancement, avec les réglages Flyway de l'application ; chaque classe en reçoit
+   * une copie, où le Flyway de Spring Boot ne trouve plus rien à appliquer et se borne à valider.
+   * {@code SchemaMigrationIT} garde une base vide : c'est elle qui prouve la reconstruction complète.
+   */
+  private static synchronized void createDatabaseFromTemplate(String databaseName) {
+    if (!templateReady) {
+      execute(BOOTSTRAP_URL, "CREATE DATABASE " + fixtureName(TEMPLATE));
+      org.flywaydb.core.Flyway.configure()
+          .dataSource(urlOf(TEMPLATE), ADMIN_USER, ADMIN_PASSWORD)
+          .locations("classpath:db/migration")
+          .outOfOrder(true)
+          .load()
+          .migrate();
+      templateReady = true;
+    }
+    // CREATE DATABASE … TEMPLATE refuse un modèle où une session est encore ouverte : Flyway a fermé les siennes.
+    execute(BOOTSTRAP_URL, "CREATE DATABASE " + fixtureName(databaseName) + " TEMPLATE " + fixtureName(TEMPLATE));
   }
 
   private static void createDatabase(String databaseName) {
