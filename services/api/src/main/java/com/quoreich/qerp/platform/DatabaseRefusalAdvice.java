@@ -82,7 +82,7 @@ public class DatabaseRefusalAdvice {
   }
 
   /** Message du serveur sans le préfixe de gravité ni les lignes de contexte (Where, Detail…). */
-  static String serverMessage(String raw) {
+  public static String serverMessage(String raw) {
     if (raw == null || raw.isBlank()) return null;
     String first = raw.lines().findFirst().orElse("").trim();
     int colon = first.indexOf(": ");

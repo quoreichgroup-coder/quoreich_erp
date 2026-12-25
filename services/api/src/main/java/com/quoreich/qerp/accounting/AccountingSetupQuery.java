@@ -39,7 +39,8 @@ public class AccountingSetupQuery {
             rs.getString("account_code"),
             rs.getString("account_name"),
             account != null && rs.getBoolean("is_active"),
-            rs.getString("suggested"));
+            rs.getString("suggested"),
+            rs.getBoolean("optional"));
       };
 
   private final JdbcTemplate jdbc;
@@ -73,7 +74,7 @@ public class AccountingSetupQuery {
         jdbc.query(
             "SELECT r.code, r.label, r.module, r.description, p.gl_account_id,"
                 + " g.code AS account_code, g.name AS account_name, g.is_active,"
-                + " d.account_code AS suggested"
+                + " d.account_code AS suggested, r.optional"
                 + " FROM posting_roles r"
                 + " LEFT JOIN tenant_posting_accounts p ON p.role_code = r.code"
                 + " LEFT JOIN gl_accounts g ON g.id = p.gl_account_id"
@@ -141,6 +142,24 @@ public class AccountingSetupQuery {
             + " EXCLUDED.gl_account_id, updated_by = EXCLUDED.updated_by, updated_at = now()",
         role,
         glAccountId);
+    return setup();
+  }
+
+  /** Retire le compte d'un rôle facultatif (V479). Un rôle obligatoire se change, il ne se vide pas. */
+  @Transactional
+  public AccountingSetupView clear(String role) {
+    List<Boolean> optional =
+        jdbc.query("SELECT optional FROM posting_roles WHERE code = ?", (rs, i) -> rs.getBoolean(1), role);
+    if (optional.isEmpty()) {
+      throw new AccountingRefusal(HttpStatus.NOT_FOUND, "Rôle comptable inconnu : " + role);
+    }
+    requireAdmin();
+    if (!optional.getFirst()) {
+      throw new AccountingRefusal(
+          HttpStatus.valueOf(422), "Rôle obligatoire : choisissez un autre compte au lieu de le vider");
+    }
+    jdbc.update(
+        "DELETE FROM tenant_posting_accounts WHERE tenant_id = get_user_tenant_id(auth.uid()) AND role_code = ?", role);
     return setup();
   }
 

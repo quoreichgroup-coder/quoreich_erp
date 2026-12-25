@@ -133,13 +133,13 @@ test("paramètres : les contrôles de clôture se règlent à part de ceux de la
 });
 
 for (const largeur of [390, 1440]) {
-  test(`paramètres à ${largeur}px : cinq rubriques numérotées, dans l'ordre de mise en route`, async ({ page }) => {
+  test(`paramètres à ${largeur}px : six rubriques numérotées, dans l'ordre de mise en route`, async ({ page }) => {
     await page.setViewportSize({ width: largeur, height: 900 });
     const inconnues = await seedMaintenance(page);
     await page.goto("/maintenance/settings");
     const sommaire = page.getByTestId("eam-settings-summary");
-    await expect(sommaire.getByRole("link")).toHaveText(["1. Données de base", "2. Ordres de travail", "3. Exécution, préventif et comptabilisation",
-      "4. Planification et équipes", "5. Garanties"], { timeout: 30_000 });
+    await expect(sommaire.getByRole("link")).toHaveText(["1. Données de base", "2. Ordres de travail", "3. Exécution et préventif",
+      "4. Comptabilisation", "5. Planification et équipes", "6. Garanties"], { timeout: 30_000 });
     // Chaque carte est sous sa rubrique : les référentiels et les types d'avis d'abord, la libération avec les ordres.
     const base = page.getByRole("region", { name: "1. Données de base" });
     await expect(base.getByText("Référentiels", { exact: true })).toBeVisible();
@@ -147,8 +147,8 @@ for (const largeur of [390, 1440]) {
     const ordres = page.getByRole("region", { name: "2. Ordres de travail" });
     await expect(ordres.getByText("Libération des ordres", { exact: true })).toBeVisible();
     await expect(ordres.getByTestId("eam-release-checks")).toBeVisible();
-    await sommaire.getByRole("link", { name: "5. Garanties" }).click();
-    await expect(page.getByRole("heading", { name: "5. Garanties" })).toBeInViewport();
+    await sommaire.getByRole("link", { name: "6. Garanties" }).click();
+    await expect(page.getByRole("heading", { name: "6. Garanties" })).toBeInViewport();
     expect(await debordement(page), "page sans débordement").toBeLessThanOrEqual(0);
     expect(inconnues).toEqual([]);
   });

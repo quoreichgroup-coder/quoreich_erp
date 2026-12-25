@@ -17,7 +17,7 @@ export type PostingAccount = ApiSchemas["PostingAccountView"];
 export type AccountingFramework = ApiSchemas["AccountingFrameworkView"];
 export type GlAccountOption = ApiSchemas["GlAccountOption"];
 
-export interface RawPostingRole { code: string; label: string; module: string; description: string }
+export interface RawPostingRole { code: string; label: string; module: string; description: string; optional?: boolean }
 export interface RawFramework { code: string; name: string; scope: string; version: string; is_validated: boolean }
 export interface RawMapping { role_code: string; gl_account_id: string }
 export interface RawGlAccount { id: string; code: string; name: string; account_type: string; is_active: boolean }
@@ -61,6 +61,7 @@ export function buildAccountingSetup(input: {
       // Un compte inactif vaut un compte absent, comme côté base (posting_account()).
       ready: Boolean(accountId && account?.is_active),
       suggestedAccountCode: defaultByRole.get(r.code),
+      optional: Boolean(r.optional),
     };
   });
 
@@ -68,14 +69,17 @@ export function buildAccountingSetup(input: {
     framework: input.framework ? toFramework(input.framework) : undefined,
     canEdit: input.canEdit,
     // Aucun rôle lu n'est pas « tout est prêt » : une liste vide ne prouve rien.
-    complete: roles.length > 0 && roles.every((r) => r.ready),
+    complete: roles.length > 0 && roles.every(isSatisfied),
     roles,
   };
 }
 
+/** Un rôle facultatif sans compte ne manque pas (V479) ; avec un compte inactif, si. */
+export const isSatisfied = (r: PostingAccount) => r.ready || (r.optional && !r.glAccountId);
+
 /** Rôles non utilisables, dans l'ordre d'affichage. */
 export function missingRoles(setup: AccountingSetup): PostingAccount[] {
-  return setup.roles.filter((r) => !r.ready);
+  return setup.roles.filter((r) => !isSatisfied(r));
 }
 
 /** Libellé d'un module ; un module inconnu du catalogue garde son code. */

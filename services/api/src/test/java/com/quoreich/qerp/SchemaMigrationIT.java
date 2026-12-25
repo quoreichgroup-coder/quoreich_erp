@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "478";
+  private static final String DERNIERE_MIGRATION = "479";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -1604,6 +1604,9 @@ class SchemaMigrationIT {
           "inventory_equipment/trg_equipment_disposed_asset", "journal_entries/trg_asset_sale_journal",
           // V351 — un compte de maintenance remplacé dans le plan est reporté dans le paramétrage de la maintenance.
           "gl_accounts/trg_eam_follow_replaced_account",
+          // V479 : comptes de la Maintenance par rôles.
+          "tenant_posting_accounts/trg_maintenance_role_nature", "tenant_posting_accounts/trg_maintenance_role_to_settings",
+          "eam_settings/trg_maintenance_settings_to_roles",
           // V390 — échéance recalculée depuis la date de base tant que la facture n'est pas approuvée.
           "ap_invoices/trg_ap_invoice_terms_date", "ap_invoice_lines/trg_ap_invoice_lines_terms_date",
           "ap_invoices/trg_ap_invoice_lettering", "ap_invoices/trg_ap_invoice_paid_on", "goods_receipts/trg_ap_invoice_terms_date_on_receipt",

@@ -2,6 +2,7 @@ package com.quoreich.qerp;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -92,7 +93,7 @@ class AccountingSetupApiIT {
         .andExpect(jsonPath("$.framework").doesNotExist())
         .andExpect(jsonPath("$.canEdit").value(true))
         .andExpect(jsonPath("$.complete").value(false))
-        .andExpect(jsonPath("$.roles.length()").value(39)) // V368 VAT_PAYABLE, VAT_CREDIT ; V382 production WIP ; includes salary advance receivable (V219/V222)
+        .andExpect(jsonPath("$.roles.length()").value(42)) // V479 : 3 rôles facultatifs de la Maintenance ; V368 VAT_PAYABLE, VAT_CREDIT ; V382 production WIP ; includes salary advance receivable (V219/V222)
         .andExpect(jsonPath("$.roles[?(@.ready == true)]").isEmpty());
     mockMvc
         .perform(get("/api/v1/accounting/frameworks").with(admin()))
@@ -229,6 +230,32 @@ class AccountingSetupApiIT {
         .andExpect(jsonPath("$.framework").doesNotExist())
         .andExpect(jsonPath("$.roles[?(@.ready == true)]").isEmpty());
     mockMvc.perform(get("/api/v1/accounting/setup")).andExpect(status().isUnauthorized());
+  }
+
+  @Test
+  @Order(7)
+  @DisplayName("V479 : rôle facultatif de la Maintenance posé, contrôlé par nature avec le message de la base, puis retiré")
+  void roleFacultatifDeLaMaintenance() throws Exception {
+    String path = "/api/v1/accounting/posting-accounts/";
+    mockMvc.perform(put(path + "MAINTENANCE_PARTS").with(admin()).contentType(MediaType.APPLICATION_JSON)
+            .content("{\"glAccountId\":\"" + accountId("521") + "\"}"))
+        .andExpect(status().isUnprocessableContent())
+        .andExpect(jsonPath("$.error").value(org.hamcrest.Matchers.containsString("attend un compte de charges")));
+    mockMvc.perform(put(path + "MAINTENANCE_PARTS").with(admin()).contentType(MediaType.APPLICATION_JSON)
+            .content("{\"glAccountId\":\"" + accountId("601") + "\"}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.roles[?(@.roleCode == 'MAINTENANCE_PARTS')].accountCode").value("601"));
+    // Sans le rôle administrateur : refus, et le compte reste en place.
+    mockMvc.perform(delete(path + "MAINTENANCE_PARTS").with(as(ALPHA_LECTEUR))).andExpect(status().isForbidden());
+    mockMvc.perform(get("/api/v1/accounting/setup").with(admin()))
+        .andExpect(jsonPath("$.roles[?(@.roleCode == 'MAINTENANCE_PARTS')].accountCode").value("601"));
+    mockMvc.perform(delete(path + "MAINTENANCE_PARTS").with(admin()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.complete").value(true))
+        .andExpect(jsonPath("$.roles[?(@.roleCode == 'MAINTENANCE_PARTS')].ready").value(false));
+    // Un rôle obligatoire ne se vide pas ; un rôle inconnu est une erreur d'adresse.
+    mockMvc.perform(delete(path + "SALES_REVENUE").with(admin())).andExpect(status().isUnprocessableContent());
+    mockMvc.perform(delete(path + "INCONNU").with(admin())).andExpect(status().isNotFound());
   }
 
   private static String idAsAdmin(String sql) throws Exception {

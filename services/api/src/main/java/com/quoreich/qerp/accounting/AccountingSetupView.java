@@ -16,7 +16,7 @@ public record AccountingSetupView(
     @Schema(
             requiredMode = Schema.RequiredMode.REQUIRED,
             description =
-                "Vrai si chaque rôle a un compte actif : aucune comptabilisation ne sera refusée"
+                "Vrai si chaque rôle obligatoire a un compte actif : aucune comptabilisation ne sera refusée"
                     + " pour paramétrage")
         boolean complete,
     @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<PostingAccountView> roles) {
@@ -24,7 +24,7 @@ public record AccountingSetupView(
   static AccountingSetupView of(
       AccountingFrameworkView framework, boolean canEdit, List<PostingAccountView> roles) {
     // Aucun rôle lu n'est pas « tout est prêt » : allMatch sur une liste vide vaut vrai.
-    boolean complete = !roles.isEmpty() && roles.stream().allMatch(PostingAccountView::ready);
+    boolean complete = !roles.isEmpty() && roles.stream().allMatch(PostingAccountView::satisfied);
     return new AccountingSetupView(framework, canEdit, complete, List.copyOf(roles));
   }
 }

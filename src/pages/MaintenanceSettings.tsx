@@ -17,6 +17,8 @@ import { MaintenanceAuditSettings } from "@/components/maintenance/MaintenanceAu
 import { UnsavedZone, useUnsavedZone } from "@/components/maintenance/common/unsaved";
 import { CrewAvailabilityRules } from "@/components/maintenance/MaintenanceCrews";
 import { WarrantySettingsCard } from "@/components/maintenance/MaintenanceWarranties";
+import { ModulePostingSettings } from "@/components/AccountSets";
+import { GlTransferPanel } from "@/components/GlTransferPanel";
 import { ClaimSettingsCard } from "@/components/maintenance/MaintenanceClaims";
 import { maintenanceErrorMessage, useMaintenanceMutation } from "@/hooks/use-maintenance";
 import { REFERENCE_KIND_LABEL, type MaintenanceSetup, type ReferenceKind } from "@/lib/maintenance";
@@ -91,7 +93,7 @@ function Settings({ tenantId, setup }: { tenantId: string; setup: MaintenanceSet
     }
   };
   const pagedSetupReferences = usePaged(setup.references);
-  // Cinq rubriques, dans l'ordre où une société règle la maintenance : d'abord ses données de base, puis le cycle de l'ordre.
+  // Six rubriques, dans l'ordre où une société règle la maintenance : d'abord ses données de base, puis le cycle de l'ordre.
   const sections: { id: string; title: string; help: string; cards: ReactNode }[] = [
     { id: "base", title: tr("maintenance:settings_nav.base"), help: tr("maintenance:settings_nav.base_help"), cards: <>
     <Card>
@@ -130,6 +132,9 @@ function Settings({ tenantId, setup }: { tenantId: string; setup: MaintenanceSet
     <UnsavedZone version={version}><MaintenanceAdvancedSettings tenantId={tenantId} setup={setup} /></UnsavedZone>
     <UnsavedZone version={version}><MaintenanceAuditSettings tenantId={tenantId} setup={setup} /></UnsavedZone>
     </> },
+    { id: "posting", title: tr("maintenance:settings_nav.posting"), help: tr("maintenance:settings_nav.posting_help"), cards:
+      <div className="flex min-w-0 flex-col gap-4 lg:col-span-2" data-testid="eam-settings-posting-section">
+        <ModulePostingSettings modules={["MNT"]} /><GlTransferPanel module="MAINTENANCE" /></div> },
     { id: "planning", title: tr("maintenance:settings_nav.planning"), help: tr("maintenance:settings_nav.planning_help"), cards: <>
     <UnsavedZone version={version}><MaintenanceTimeSettings tenantId={tenantId} setup={setup} /></UnsavedZone>
     <UnsavedZone version={version}><CrewAvailabilityRules tenantId={tenantId} setup={setup} /></UnsavedZone>
