@@ -3,12 +3,15 @@ import { WarrantyNotice } from "@/components/maintenance/MaintenanceWarranties";
 import { MaintenanceClaims } from "@/components/maintenance/MaintenanceClaims";
 import { useEquipmentWarranties } from "@/hooks/use-maintenance-warranties";
 import { needsReleaseReason } from "@/lib/maintenance-warranties";
+import { OrderStepsBar, ReleaseFindingsDialog } from "@/components/maintenance/orders/ReleaseFlow";
+import type { ReleaseChecksData, ReleaseFinding } from "@/lib/maintenance-release";
 import { ChevronDown } from "lucide-react";
 import { Link } from "react-router-dom";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { LinesTable, Section } from "@/components/maintenance/common/lines";
 import { MaintenanceStatus } from "@/components/maintenance/common/status";
 import { orderCommandBar, type OrderCommand } from "@/lib/maintenance-order-commands";
+import { orderActions } from "@/lib/maintenance";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { OrderAnalyticsDialog, ServicesDialog } from "@/components/maintenance/MaintenanceServicesBom";
@@ -19,7 +22,7 @@ import { Attachments } from "@/components/Attachments";
 import { useAttachments } from "@/hooks/use-attachments";
 import { DocumentPrintButtons } from "@/components/DocumentDetail";
 import { workOrderDocument } from "@/lib/maintenance-audit";
-import { useMaintenanceOrder } from "@/hooks/use-maintenance";
+import { maintenanceRead, useMaintenanceOrder } from "@/hooks/use-maintenance";
 import {
   CONDITION_LABEL, ORDER_STATUS_LABEL, PRIORITY_LABEL, closingBlock, eventLabel, operationIsFinal, pendingChecks, plannedBreakdown, remainingHours, returnable,
   type MaintenanceOrder, type MaintenanceSetup, type MaintenanceWriteAction,
@@ -37,13 +40,29 @@ import {
   PrepareDialog, PartsDialog, ConfirmDialog, ReverseDialog, CloseDialog, ReasonDialog, AddLinesDialog,
 } from "@/components/maintenance/orders/OrderDialogs";
 
-export function OrderPanel({ tenantId, setup, id, onClose }: { tenantId: string; setup: MaintenanceSetup; id: string; onClose: () => void }) {
+export function OrderPanel({ tenantId, setup, id, onClose, startWith = null, onStarted }: {
+  tenantId: string; setup: MaintenanceSetup; id: string; onClose: () => void;
+  /** Commande demandée depuis la ligne de la liste (« Modifier ») : la fenêtre s'ouvre dès que l'ordre est lu. */
+  startWith?: "edit" | null; onStarted?: () => void;
+}) {
   const { user } = useAuth();
   const order = useMaintenanceOrder(tenantId, id);
   const { run, busy } = useRun(tenantId);
   const [dialog, setDialog] = useState<OrderCommand | null>(null);
   // V460 : motif de libération d'un ordre sur un équipement sous garantie, quand la société l'exige.
   const [releasing, setReleasing] = useState(false);
+  // V467 : constats des contrôles de la société, montrés avant de libérer ; « Libérer et imprimer » ouvre la job card.
+  const [findings, setFindings] = useState<ReleaseFinding[] | null>(null);
+  const [printSignal, setPrintSignal] = useState(0);
+  const printAfter = useRef(false);
+  // V468 : après une confirmation finale, la clôture technique s'ouvre dès que l'ordre relu la propose.
+  const [proposeClose, setProposeClose] = useState(false);
+  const closable = Boolean(order.data) && orderCommandBar(order.data!, user?.id, setup.permissions, setup.settings.release_second_person).primary === "close";
+  useEffect(() => {
+    if (!proposeClose || order.isFetching) return;
+    setProposeClose(false);
+    if (closable) setDialog("close");
+  }, [proposeClose, closable, order.isFetching]);
   // Lot E2 : opération à affecter (droit de planifier), et liste des techniciens pour lire les noms.
   const [assigning, setAssigning] = useState<{ id: string; seq: number; current: string | null; day: string | null } | null>(null);
   const perms = setup.permissions;
@@ -52,6 +71,14 @@ export function OrderPanel({ tenantId, setup, id, onClose }: { tenantId: string;
   const title = useRef<HTMLHeadingElement>(null);
   const shown = order.data?.id;
   useEffect(() => { if (shown) title.current?.focus(); }, [shown]);
+  const loaded = order.data;
+  const myId = user?.id;
+  useEffect(() => {
+    if (!startWith || !loaded || loaded.id !== id) return;
+    // La base reste juge : la commande ne s'ouvre que si la fiche la propose pour cet ordre.
+    if (orderActions(loaded, myId, setup.permissions, setup.settings.release_second_person)[startWith]) setDialog(startWith);
+    onStarted?.();
+  }, [startWith, loaded, id, myId, setup.permissions, setup.settings.release_second_person, onStarted]);
   // Commande choisie dans le menu : lancée une fois le menu fermé, pour que la fenêtre rende ensuite le focus au menu.
   const more = useRef<HTMLButtonElement>(null);
   const picked = useRef<OrderCommand | null>(null);
@@ -81,10 +108,24 @@ export function OrderPanel({ tenantId, setup, id, onClose }: { tenantId: string;
   const confirmed = async (question: string, action: MaintenanceWriteAction, done: string) => {
     if (await appConfirm(question)) await run(action, base, done);
   };
+  const release = async (extra: Record<string, unknown> = {}) => {
+    const done = await run("release_order", { ...base, ...extra }, tr("maintenance:messages.ordre_libere"));
+    if (done && printAfter.current) setPrintSignal((n) => n + 1);
+    printAfter.current = false;
+    return done;
+  };
+  const releaseOrAskReason = (print: boolean) => {
+    printAfter.current = print;
+    setFindings(null);
+    if (needsReleaseReason(warranty.data)) setReleasing(true);
+    else void release();
+  };
   const start = (c: OrderCommand) => {
     if (c === "release") {
-      if (needsReleaseReason(warranty.data)) setReleasing(true);
-      else void run("release_order", base, tr("maintenance:messages.ordre_libere"));
+      // Sans constat, la libération part comme avant, sans fenêtre de plus. Lecture en échec : la base reste juge.
+      void maintenanceRead<ReleaseChecksData>(tenantId, "read_release_checks", { id: o.id })
+        .then((r) => r.findings, () => [] as ReleaseFinding[])
+        .then((found) => { if (found.length > 0) setFindings(found); else releaseOrAskReason(false); });
     }
     else if (c === "purchase") void confirmed(tr("maintenance:unsaved.confirm_purchase", { number: o.number }),
       "request_purchase", tr("maintenance:messages.demande_d_achat_creee"));
@@ -107,12 +148,13 @@ export function OrderPanel({ tenantId, setup, id, onClose }: { tenantId: string;
         </p>
         <div className="flex flex-wrap items-center gap-1">
           <DocumentPrintButtons testId="eam-order-print" build={() => workOrderDocument(o)} />
-          <JobCardButtons tenantId={tenantId} order={o} />
+          <JobCardButtons tenantId={tenantId} order={o} openSignal={printSignal} />
           <Button variant="ghost" size="sm" onClick={onClose}>{tr("maintenance:transactions.fermer")}</Button>
         </div>
       </div>
     </CardHeader>
     <CardContent className="space-y-5 max-md:pb-36">
+      <OrderStepsBar order={o} />
       <OrderSections o={o} attachments={attachments.data?.length} />
             {/* Au téléphone, la barre reste fixée en bas : l'action principale et le menu, qui reprend les deux secondaires.
           Au bureau elle reste en tête de fiche : la page défile en entier, une barre collante en bas n'y tiendrait pas. */}
@@ -173,18 +215,24 @@ export function OrderPanel({ tenantId, setup, id, onClose }: { tenantId: string;
       }} />}
     {dialog === "confirm" && <ConfirmDialog order={o} busy={busy} onClose={close} me={user?.id} people={people.data?.technicians}
       assigneeOnly={setup.settings.assignee_only_confirms === true}
-      onSubmit={(data) => submit("confirm", data, tr("maintenance:messages.temps_enregistre"))} />}
+      onSubmit={async (data) => {
+        if (!await run("confirm", { ...base, ...data }, tr("maintenance:messages.temps_enregistre"))) return;
+        close();
+        if (data.final === true) setProposeClose(true);
+      }} />}
     {dialog === "reverse" && <ReverseDialog order={o} busy={busy} onClose={close}
       onSubmit={(data) => submit("reverse_confirmation", data, tr("maintenance:messages.temps_contre_passe"))} />}
     {dialog === "apply" && <ApplyTaskListDialog tenantId={tenantId} setup={setup} order={o} busy={busy} onClose={close}
       onSubmit={(d) => submit("apply_task_list", d, tr("maintenance:messages.gamme_appliquee"))} />}
     {dialog === "checks" && <ChecksDialog order={o} busy={busy} onClose={close}
       onSubmit={(d) => submit("record_checks", d, tr("maintenance:messages.controles_enregistres"))} />}
-    {dialog === "close" && <CloseDialog setup={setup} busy={busy} onClose={close}
+    {dialog === "close" && <CloseDialog tenantId={tenantId} order={o} setup={setup} busy={busy} onClose={close}
       onSubmit={(data) => submit("close_technical", data, tr("maintenance:messages.ordre_cloture_techniquement"))} />}
     {releasing && <ReasonDialog title={tr("maintenance:warranties.release_title", { number: o.number })} busy={busy} maxLength={500}
       help={tr("maintenance:warranties.release_help")} onClose={() => setReleasing(false)}
-      onSubmit={async (reason) => { if (await run("release_order", { ...base, warranty_reason: reason }, tr("maintenance:messages.ordre_libere"))) setReleasing(false); }} />}
+      onSubmit={async (reason) => { if (await release({ warranty_reason: reason })) setReleasing(false); }} />}
+    {findings && <ReleaseFindingsDialog number={o.number} findings={findings} busy={busy} onClose={() => setFindings(null)}
+      onRelease={releaseOrAskReason} />}
     {dialog === "cancel" && <ReasonDialog title={tr("maintenance:tpl.cancel_order", { number: o.number })} busy={busy} onClose={close}
       onSubmit={(reason) => submit("cancel_order", { reason }, tr("maintenance:messages.ordre_annule"))} />}
   </Card>;

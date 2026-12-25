@@ -77,7 +77,7 @@ test("maintenance : réclamation de garantie, du brouillon au solde", async ({ p
   await page.locator("tr").filter({ hasText: objet }).click();
   // Un ordre en préparation ne se réclame pas encore.
   await expect(page.getByTestId("eam-claim-new")).toHaveCount(0);
-  await actionOrdre(page, "Préparer");
+  await actionOrdre(page, "Modifier");
   d = page.getByRole("dialog");
   await d.getByRole("button", { name: "Ajouter une opération" }).click();
   await d.getByLabel("Opération 1").fill("Remplacer le palier");

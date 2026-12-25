@@ -5,7 +5,7 @@ const TONE: Record<string, "neutral" | "info" | "warning" | "success" | "error">
   // ordres
   draft: "neutral", released: "info", in_progress: "warning", technically_closed: "success", cancelled: "neutral",
   // avis
-  new: "warning", qualified: "info", rejected: "neutral", converted: "success",
+  new: "warning", qualified: "info", rejected: "neutral", converted: "success", closed: "neutral",
   // équipements
   planned: "info", in_service: "success", out_of_service: "error", decommissioned: "neutral",
   // alertes, arrêts, références de planning, gammes

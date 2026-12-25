@@ -117,7 +117,7 @@ test("maintenance corrective : anomalie, ordre, pièces, temps, clôture techniq
   await expect(page.locator("[data-sonner-toast]").filter({ hasText: "Pièce jointe ajoutée" }).first()).toBeVisible();
   await expect(pjOrdre.getByTestId("attachment-row").filter({ hasText: `fuite-${RUN}.pdf` })).toBeVisible();
 
-  await actionOrdre(page, "Préparer");
+  await actionOrdre(page, "Modifier");
   d = page.getByRole("dialog");
   await d.getByRole("button", { name: "Ajouter une opération" }).click();
   await d.getByLabel("Opération 1").fill("Remplacer le joint");
@@ -173,8 +173,8 @@ test("maintenance corrective : anomalie, ordre, pièces, temps, clôture techniq
     await d.getByLabel("Durée réelle (heures) *").fill("1,5");
     await d.getByRole("switch", { name: /Travaux terminés/ }).click();
     await d.getByRole("button", { name: "Enregistrer" }).click();
-    await expect(d).toBeHidden();
-    await actionOrdre(page, "Clôture technique");
+    // V468 : dernière opération terminée, la clôture technique s'ouvre seule.
+    await expect(page.locator("#eam-close-notes")).toBeVisible();
     d = page.getByRole("dialog");
     await d.getByLabel("Compte rendu *").fill(`Joint remplacé, essai concluant ${RUN}`);
     await d.getByLabel("État de l'équipement *").selectOption("serviceable");

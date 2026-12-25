@@ -353,9 +353,9 @@ for (const width of [390, 1440]) test(`lot A à ${width}px : préparer avec post
   await seedMaintenance(page);
   await page.goto(`${T}orders&order=o0`);
   const barre = page.getByTestId("eam-order-actions");
-  await barre.getByRole("button", { name: "Plus d'actions" }).or(barre.getByRole("button", { name: "Préparer" })).last().waitFor();
-  if (await barre.getByRole("button", { name: "Préparer" }).isVisible()) await barre.getByRole("button", { name: "Préparer" }).click();
-  else { await barre.getByRole("button", { name: "Plus d'actions" }).click(); await page.getByRole("menuitem", { name: "Préparer" }).click(); }
+  await barre.getByRole("button", { name: "Plus d'actions" }).or(barre.getByRole("button", { name: "Modifier", exact: true })).last().waitFor();
+  if (await barre.getByRole("button", { name: "Modifier", exact: true }).isVisible()) await barre.getByRole("button", { name: "Modifier", exact: true }).click();
+  else { await barre.getByRole("button", { name: "Plus d'actions" }).click(); await page.getByRole("menuitem", { name: "Modifier", exact: true }).click(); }
   let d = page.getByRole("dialog");
   await d.getByLabel("Poste de travail 1").selectOption({ label: "MEC — Mécanique" });
   await d.getByLabel("Consignes 1").fill("Consigner la pompe");
