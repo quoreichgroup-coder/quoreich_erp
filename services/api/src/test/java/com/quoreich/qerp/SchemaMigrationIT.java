@@ -1664,7 +1664,7 @@ class SchemaMigrationIT {
 
   @DynamicPropertySource
   static void proprietes(DynamicPropertyRegistry registry) {
-    PostgresFixture.configureContext(DATABASE, registry);
+    PostgresFixture.configureEmptyContext(DATABASE, registry);
   }
 
   @Autowired private Flyway flyway;

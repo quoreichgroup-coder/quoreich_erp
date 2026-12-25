@@ -15,7 +15,7 @@ import org.springframework.test.context.DynamicPropertySource;
 class InventoryCatalogMigrationIT {
   private static final String DB = "qerp_it_catalog_migration";
   @DynamicPropertySource
-  static void properties(DynamicPropertyRegistry registry) { PostgresFixture.configureContext(DB,registry); }
+  static void properties(DynamicPropertyRegistry registry) { PostgresFixture.configureEmptyContext(DB,registry); }
 
   @Test
   void existingAmountsHaveNoInventedCurrencyAndSymbolsRemainCaseSensitive() throws SQLException {
