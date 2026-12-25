@@ -14,7 +14,7 @@ class SalesDocumentReadDatabaseIT {
 
   @BeforeAll
   static void migrate() throws IOException, SQLException {
-    PostgresFixture.configureContext(DB, (key, value) -> {});
+    PostgresFixture.configureEmptyContext(DB, (key, value) -> {});
     var migrations = Flyway.configure().dataSource(PostgresFixture.urlOf(DB), PostgresFixture.ADMIN_USER, PostgresFixture.ADMIN_PASSWORD);
     migrations.target("171").load().migrate();
     PostgresFixture.execute(PostgresFixture.urlOf(DB), script("sales-document-fixture.sql"));

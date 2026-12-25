@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useTenantId, fetchTenantId } from "@/hooks/use-tenant";
 import type { BudgetImportRow } from "@/lib/budget-import";
 import { apiDelete, apiGet, apiPatch, apiPost, apiPut, isApiEnabled } from "@/api/client";
+import { tr } from "@/i18n";
 
 /*
  * Prévisions saisies (V78) : versions par exercice (brouillon → publiée, figée), une ligne par compte × section,
@@ -45,7 +46,7 @@ export function useBudgetForecastLines(forecastId: string | null) {
   });
 }
 
-const refused = "Refusé : droit « Saisir et publier les prévisions budgétaires » requis.";
+const refused = () => tr("budget:hooks.forecast_right");
 
 /** Lignes d'une version avec code de compte et de section (rapports de comparaison). */
 export async function fetchForecastAmounts(forecastId: string) {
@@ -62,14 +63,14 @@ export function useCreateBudgetForecast() {
       if (isApiEnabled()) return (await apiPost<{ id: string }>("/api/v1/budget/forecasts", { year: v.year, name: v.name, lines: v.lines })).id;
       const tenantId = await fetchTenantId();
       const { data, error } = await db.from("budget_forecasts").insert({ tenant_id: tenantId, fiscal_year: v.year, name: v.name.trim() }).select("id").single();
-      if (error) throw new Error(/budget_forecasts_tenant_id_fiscal_year_name_key/.test(error.message) ? "Une version de ce nom existe déjà pour l'exercice" : /row-level security/.test(error.message) ? refused : error.message);
+      if (error) throw new Error(/budget_forecasts_tenant_id_fiscal_year_name_key/.test(error.message) ? tr("budget:hooks.version_exists") : /row-level security/.test(error.message) ? refused() : error.message);
       if (v.lines.length) {
         const ins = await db.from("budget_forecast_lines").insert(v.lines.map((l) => ({ tenant_id: tenantId, forecast_id: data.id, ...l, amount: Math.max(0, Math.round(l.amount * 100) / 100) })));
         if (ins.error) { await db.from("budget_forecasts").delete().eq("id", data.id); throw ins.error; }
       }
       return data.id as string;
     },
-    onSuccess: () => { invalidate(qc); toast.success("Version de prévision créée"); },
+    onSuccess: () => { invalidate(qc); toast.success(tr("budget:hooks.version_created")); },
     onError: (e: Error) => toast.error(e.message),
   });
 }
@@ -87,8 +88,8 @@ export function useSaveBudgetForecastLine() {
       const fields = { gl_account_id: v.gl_account_id, analytic_value_id: v.analytic_value_id, amount: v.amount, comment: v.comment ?? null };
       const q = v.id ? db.from("budget_forecast_lines").update(fields).eq("id", v.id) : db.from("budget_forecast_lines").insert({ tenant_id: tenantId, forecast_id: v.forecast_id, ...fields });
       const { data, error } = await q.select("id");
-      if (error) throw new Error(/budget_forecast_lines_unique/.test(error.message) ? "Ce compte et cette section figurent déjà dans la version" : error.message);
-      if (!data?.length) throw new Error(refused);
+      if (error) throw new Error(/budget_forecast_lines_unique/.test(error.message) ? tr("budget:hooks.version_line_exists") : error.message);
+      if (!data?.length) throw new Error(refused());
     },
     onSuccess: () => invalidate(qc),
     onError: (e: Error) => toast.error(e.message),
@@ -102,7 +103,7 @@ export function useDeleteBudgetForecastLine() {
       if (isApiEnabled()) { await apiDelete(`/api/v1/budget/forecast-lines/${id}`); return; }
       const { data, error } = await db.from("budget_forecast_lines").delete().eq("id", id).select("id");
       if (error) throw error;
-      if (!data?.length) throw new Error(refused);
+      if (!data?.length) throw new Error(refused());
     },
     onSuccess: () => invalidate(qc),
     onError: (e: Error) => toast.error(e.message),
@@ -118,7 +119,7 @@ export function useImportBudgetForecast() {
       if (error) throw error;
       return Number(data);
     },
-    onSuccess: (n) => { invalidate(qc); toast.success(`Prévision importée : ${n} ligne(s)`); },
+    onSuccess: (n) => { invalidate(qc); toast.success(tr("budget:hooks.forecast_imported", { n })); },
     onError: (e: Error) => toast.error(e.message),
   });
 }
@@ -131,7 +132,7 @@ export function usePublishBudgetForecast() {
       const { error } = await db.rpc("budget_forecast_publish", { _forecast: id });
       if (error) throw error;
     },
-    onSuccess: () => { invalidate(qc); toast.success("Prévision publiée : version figée"); },
+    onSuccess: () => { invalidate(qc); toast.success(tr("budget:hooks.forecast_published")); },
     onError: (e: Error) => toast.error(e.message),
   });
 }
@@ -143,9 +144,9 @@ export function useDeleteBudgetForecast() {
       if (isApiEnabled()) { await apiDelete(`/api/v1/budget/forecasts/${id}`); return; }
       const { data, error } = await db.from("budget_forecasts").delete().eq("id", id).select("id");
       if (error) throw error;
-      if (!data?.length) throw new Error(refused);
+      if (!data?.length) throw new Error(refused());
     },
-    onSuccess: () => { invalidate(qc); toast.success("Version supprimée"); },
+    onSuccess: () => { invalidate(qc); toast.success(tr("budget:hooks.version_deleted")); },
     onError: (e: Error) => toast.error(e.message),
   });
 }

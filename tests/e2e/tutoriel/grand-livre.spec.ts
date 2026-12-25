@@ -360,7 +360,7 @@ test("6. TVA : facture client, facture fournisseur approuvée, déclaration de m
   await c.getByRole("button", { name: "Nouvelle facture fournisseur" }).click();
   d = c.getByRole("dialog");
   await d.locator("select").first().selectOption({ label: FOURNISSEUR });
-  await champ(d, "N° Facture").fill(FACTURE_FOURNISSEUR);
+  await champ(d, "N° facture").fill(FACTURE_FOURNISSEUR);
   await champ(d, "Date").fill("2025-04-10");
   await champ(d, "Échéance").fill("2025-05-10");
   await ligneTva(d, "Fournitures de bureau", "400000");

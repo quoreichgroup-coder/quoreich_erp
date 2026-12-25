@@ -45,7 +45,7 @@ test("fournisseur → facture à lignes → soumission, tout par l'API sur site"
   await page.getByRole("button", { name: "Nouvelle facture fournisseur" }).click();
   const d = page.getByRole("dialog");
   await d.locator("select").first().selectOption({ label: fournisseur });
-  await champ(d, "N° Facture").fill(numero);
+  await champ(d, "N° facture").fill(numero);
   await d.getByLabel("Libellé ligne 1").fill("Fournitures");
   await d.getByLabel("Quantité ligne 1").fill("3");
   await d.getByLabel("Prix unitaire ligne 1").fill("12000");

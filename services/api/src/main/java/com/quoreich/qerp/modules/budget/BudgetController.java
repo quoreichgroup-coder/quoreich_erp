@@ -37,9 +37,10 @@ public class BudgetController {
 
   static final Set<String> ACTIONS = Set.of("budget_submit", "budget_approve", "budget_reject", "budget_close", "budget_revise_line",
       "budget_revision_decide", "import_budget_lines", "budget_override_document", "import_budget_forecast_lines", "budget_forecast_publish",
-      "assign_budget_role", "budget_status", "budget_prior_year_monthly", "budget_monthly_actual");
+      "assign_budget_role", "budget_status", "budget_prior_year_monthly", "budget_monthly_actual", "budget_open_commitments",
+      "budget_gl_reconciliation", "budget_line_entries");
   static final Set<String> SETTINGS = Set.of("control_mode", "control_level", "precommit_requisitions", "control_requisitions", "analytic_control",
-      "alert_threshold_pct", "revision_second_person", "revision_threshold_pct", "forecast_method", "annual_spread", "budgetable_types", "updated_at");
+      "alert_threshold_pct", "revision_second_person", "revision_threshold_pct", "forecast_method", "annual_spread", "budgetable_types", "control_expense_reports", "updated_at");
   static final Set<String> BUDGET = Set.of("name", "fiscal_year", "scenario");
   static final Set<String> LINE = Set.of("budget_id", "gl_account_id", "period", "planned_amount", "analytic_value_id");
   static final Set<String> SCENARIO = Set.of("code", "name", "description", "is_active", "sort_order");
@@ -129,13 +130,18 @@ public class BudgetController {
   }
 
   @GetMapping("/alert-documents")
-  @Operation(operationId = "listBudgetAlertDocuments", summary = "Demandes et commandes de l'exercice passées en dépassement")
+  @Operation(operationId = "listBudgetAlertDocuments", summary = "Demandes, commandes, factures et notes de frais de l'exercice passées en dépassement")
   public JsonNode alertDocuments(@RequestParam String year) {
     tools.jackson.databind.node.ObjectNode out = new tools.jackson.databind.ObjectMapper().createObjectNode();
+    String bornes = " BETWEEN (SELECT year_from FROM public.budget_year_bounds(public.get_user_tenant_id(auth.uid()), ?)) AND (SELECT year_to FROM public.budget_year_bounds(public.get_user_tenant_id(auth.uid()), ?))";
     out.set("pr", sql.list("SELECT id, pr_number, request_date, estimated_total, status, budget_warning, budget_override_reason, budget_override_at"
-        + " FROM public.purchase_requisitions WHERE budget_warning IS NOT NULL AND request_date BETWEEN (? || '-01-01')::date AND (? || '-12-31')::date", year, year));
+        + " FROM public.purchase_requisitions WHERE budget_warning IS NOT NULL AND request_date" + bornes, year, year));
     out.set("po", sql.list("SELECT id, po_number, order_date, total, status, budget_warning, budget_override_reason, budget_override_at"
-        + " FROM public.purchase_orders WHERE budget_warning IS NOT NULL AND order_date BETWEEN (? || '-01-01')::date AND (? || '-12-31')::date", year, year));
+        + " FROM public.purchase_orders WHERE budget_warning IS NOT NULL AND order_date" + bornes, year, year));
+    out.set("ap", sql.list("SELECT id, invoice_number, invoice_date, subtotal, approval_status AS status, budget_warning, budget_override_reason, budget_override_at"
+        + " FROM public.ap_invoices WHERE budget_warning IS NOT NULL AND invoice_date" + bornes, year, year));
+    out.set("ndf", sql.list("SELECT id, report_number, COALESCE(period_end, submission_date) AS report_date, subtotal, status, budget_warning, budget_override_reason, budget_override_at"
+        + " FROM public.expense_reports WHERE budget_warning IS NOT NULL AND COALESCE(period_end, submission_date)" + bornes, year, year));
     return out;
   }
 
@@ -152,7 +158,7 @@ public class BudgetController {
   @Operation(operationId = "getBudgetSettings", summary = "Paramètres du contrôle budgétaire (null = valeurs par défaut)")
   public JsonNode settings() {
     return sql.one("SELECT control_mode, control_level, precommit_requisitions, control_requisitions, analytic_control, alert_threshold_pct, revision_second_person,"
-        + " revision_threshold_pct, forecast_method, annual_spread, budgetable_types FROM public.budget_settings WHERE tenant_id = public.get_user_tenant_id(auth.uid())");
+        + " revision_threshold_pct, forecast_method, annual_spread, budgetable_types, control_expense_reports FROM public.budget_settings WHERE tenant_id = public.get_user_tenant_id(auth.uid())");
   }
 
   @PutMapping("/settings")

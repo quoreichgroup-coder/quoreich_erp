@@ -15,7 +15,7 @@ class DocumentItemPricesIT {
   private static String id() { return UUID.randomUUID().toString(); }
   private static final String historicInvoice = id();
   @BeforeAll static void migrate() {
-    PostgresFixture.configureContext(DATABASE, (key,value) -> {});
+    PostgresFixture.configureEmptyContext(DATABASE, (key,value) -> {});
     Flyway.configure().dataSource(PostgresFixture.urlOf(DATABASE), PostgresFixture.ADMIN_USER, PostgresFixture.ADMIN_PASSWORD)
         .target("168").load().migrate();
     PostgresFixture.loadReferenceDatasetOnce(DATABASE);

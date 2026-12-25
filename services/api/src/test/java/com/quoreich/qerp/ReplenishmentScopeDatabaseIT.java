@@ -26,7 +26,7 @@ class ReplenishmentScopeDatabaseIT {
 
   @BeforeAll
   static void migrate() {
-    PostgresFixture.configureContext(DB, (key, value) -> {});
+    PostgresFixture.configureEmptyContext(DB, (key, value) -> {});
     flyway("169");
     PostgresFixture.loadReferenceDatasetOnce(DB);
     if (!BASELINE) {

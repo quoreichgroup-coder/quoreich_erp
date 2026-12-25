@@ -47,7 +47,7 @@ class CompanySetupUpgradeIT {
   }
 
   private static void migrateTo160(String database) {
-    PostgresFixture.configureContext(database,(name,value)->{});
+    PostgresFixture.configureEmptyContext(database,(name,value)->{});
     flyway(database).target("160").load().migrate();
   }
 
