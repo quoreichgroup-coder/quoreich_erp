@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { FieldSelect, formatHours, LoadError } from "@/components/maintenance/MaintenanceCommon";
-import { FormDialog, TextField } from "@/components/maintenance/MaintenanceForms";
+import { CodeField, FormDialog, TextField } from "@/components/maintenance/MaintenanceForms";
 import { useMaintenanceRead, useMaintenanceRun } from "@/hooks/use-maintenance";
 import {
   TASK_LIST_STATUS_LABEL, applicableTaskLists, parseAmount,
@@ -79,7 +79,6 @@ function TaskListDialog({ setup, centers, list, busy, onClose, onSubmit }: {
   setup: MaintenanceSetup; centers: { id: string; code: string; name: string }[]; list: MaintenanceTaskList | null; busy: boolean;
   onClose: () => void; onSubmit: (data: Record<string, unknown>) => void;
 }) {
-  const [code, setCode] = useState(list?.code ?? "");
   const [name, setName] = useState(list?.name ?? "");
   const [kind, setKind] = useState<"generic" | "specific">(list?.kind ?? "generic");
   const [equipment, setEquipment] = useState(list?.equipment_id ?? "");
@@ -92,14 +91,14 @@ function TaskListDialog({ setup, centers, list, busy, onClose, onSubmit }: {
   const setOp = (i: number, patch: Partial<OpRow>) => setOps(ops.map((o, j) => (j === i ? { ...o, ...patch } : o)));
   const setCheck = (i: number, c: number, patch: Partial<CheckRow>) =>
     setOp(i, { checks: ops[i].checks.map((k, j) => (j === c ? { ...k, ...patch } : k)) });
-  const valid = code.trim() && name.trim() && (kind === "generic" || equipment)
+  const valid = name.trim() && (kind === "generic" || equipment)
     && ops.every((o) => o.description.trim() && (o.hours.trim() === "" || (parseAmount(o.hours) ?? -1) >= 0) && crewOf(o.crew) !== undefined
       && o.checks.every((k) => k.label.trim()))
     && mats.every((m) => m.item && (parseAmount(m.quantity) ?? 0) > 0);
   const num = (v: string) => (v.trim() === "" ? null : parseAmount(v));
   return <FormDialog title={list ? tr("maintenance:tpl.task_list_version", { code: list.code, revision: list.revision }) : tr("maintenance:task_lists.nouvelle_gamme")} busy={busy} canSubmit={Boolean(valid)}
     onClose={onClose} onSubmit={() => onSubmit({
-      ...(list ? { id: list.id, expected_version: list.version } : { code, kind, equipment_id: kind === "specific" ? equipment : null }),
+      ...(list ? { id: list.id, expected_version: list.version } : { kind, equipment_id: kind === "specific" ? equipment : null }),
       name,
       operations: ops.map((o) => ({ description: o.description, planned_hours: num(o.hours) ?? 0, crew_size: crewOf(o.crew) ?? null, work_center_id: o.center || null,
         instructions: o.instructions.trim() || null,
@@ -107,7 +106,7 @@ function TaskListDialog({ setup, centers, list, busy, onClose, onSubmit }: {
           ? { unit: k.unit.trim() || null, min_value: num(k.min), max_value: num(k.max) } : {}) })) })),
       materials: mats.map((m) => ({ item_id: m.item, quantity: parseAmount(m.quantity) })),
     })}>
-    <TextField id="eam-tl-code" label={tr("maintenance:task_lists.code")} value={code} onChange={setCode} disabled={Boolean(list)} />
+    <CodeField id="eam-tl-code" code={list?.code} />
     <TextField id="eam-tl-name" label={tr("maintenance:task_lists.nom")} value={name} onChange={setName} />
     <FieldSelect id="eam-tl-kind" label={tr("maintenance:task_lists.portee")} value={kind} onChange={(v) => setKind(v as "generic" | "specific")} disabled={Boolean(list)}
       options={[{ value: "generic", label: tr("maintenance:messages.generique_tout_equipement") }, { value: "specific", label: tr("maintenance:messages.propre_a_un_equipement") }]} />

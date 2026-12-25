@@ -12,7 +12,7 @@ import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { FieldSelect, formatDate, formatMoment, useTabsInView, LoadError } from "@/components/maintenance/MaintenanceCommon";
-import { FormDialog, TextField } from "@/components/maintenance/MaintenanceForms";
+import { CodeField, FormDialog, TextField } from "@/components/maintenance/MaintenanceForms";
 import { parseAmount, personName } from "@/lib/maintenance";
 import { useMaintenanceRun } from "@/hooks/use-maintenance";
 import { useMaintenanceRead } from "@/hooks/use-maintenance";
@@ -196,7 +196,6 @@ function PointDialog({ setup, busy, onClose, onSubmit }: {
   setup: MaintenanceSetup; busy: boolean; onClose: () => void; onSubmit: (data: Record<string, unknown>) => void;
 }) {
   const [equipment, setEquipment] = useState(setup.equipment[0]?.id ?? "");
-  const [code, setCode] = useState("");
   const [label, setLabel] = useState("");
   const [kind, setKind] = useState<"measurement" | "counter">("measurement");
   const [unit, setUnit] = useState("");
@@ -204,14 +203,14 @@ function PointDialog({ setup, busy, onClose, onSubmit }: {
   const [upper, setUpper] = useState("");
   const [estimate, setEstimate] = useState("");
   return <FormDialog title={tr("maintenance:preventive.nouveau_point_de_mesure")} busy={busy} onClose={onClose}
-    canSubmit={Boolean(equipment && code.trim() && label.trim() && unit.trim())}
+    canSubmit={Boolean(equipment && label.trim() && unit.trim())}
     onSubmit={() => onSubmit({
-      equipment_id: equipment, code, label, kind, unit,
+      equipment_id: equipment, label, kind, unit,
       ...(kind === "measurement" ? { lower_limit: parseAmount(lower), upper_limit: parseAmount(upper) } : { annual_estimate: parseAmount(estimate) }),
     })}>
     <FieldSelect id="eam-point-equipment" label={tr("maintenance:preventive.equipement")} value={equipment} onChange={setEquipment}
       options={setup.equipment.map((e) => ({ value: e.id, label: `${e.code} — ${e.name}` }))} />
-    <TextField id="eam-point-code" label={tr("maintenance:preventive.code")} value={code} onChange={setCode} required />
+    <CodeField id="eam-point-code" />
     <TextField id="eam-point-label" label={tr("maintenance:preventive.libelle")} value={label} onChange={setLabel} required />
     <FieldSelect id="eam-point-kind" label={tr("maintenance:preventive.type")} value={kind} onChange={(v) => setKind(v as "measurement" | "counter")}
       options={[{ value: "measurement", label: tr("maintenance:messages.mesure_temperature_pression") }, { value: "counter", label: tr("maintenance:messages.compteur_heures_kilometres") }]} />

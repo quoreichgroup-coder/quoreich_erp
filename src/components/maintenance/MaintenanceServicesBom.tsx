@@ -40,14 +40,15 @@ export function ServicesDialog({ services, busy, onClose, onSubmit }: {
 }
 
 /** Nomenclature d'un équipement (V266) : pièces de rechange et quantités montées ; la liste enregistrée remplace l'ancienne. */
-export function BomDialog({ setup, lines, busy, onClose, onSubmit }: {
-  setup: MaintenanceSetup; lines: MaintenanceBomLine[]; busy: boolean; onClose: () => void; onSubmit: (d: Record<string, unknown>) => void;
+export function BomDialog({ setup, title, help, lines, busy, onClose, onSubmit }: {
+  setup: MaintenanceSetup; title?: string; help?: string; lines: MaintenanceBomLine[]; busy: boolean; onClose: () => void; onSubmit: (d: Record<string, unknown>) => void;
 }) {
   const [rows, setRows] = useState(lines.map((l) => ({ item: l.item_id, quantity: String(l.quantity), note: l.note ?? "" })));
   const set = (i: number, patch: Partial<(typeof rows)[number]>) => setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   const valid = rows.every((r) => r.item && (parseAmount(r.quantity) ?? 0) > 0) && new Set(rows.map((r) => r.item)).size === rows.length;
-  return <FormDialog title={tr("maintenance:services_bom.nomenclature")} busy={busy} canSubmit={valid} onClose={onClose}
+  return <FormDialog title={title ?? tr("maintenance:services_bom.nomenclature")} busy={busy} canSubmit={valid} onClose={onClose}
     onSubmit={() => onSubmit({ lines: rows.map((r) => ({ item_id: r.item, quantity: parseAmount(r.quantity), note: r.note.trim() || null })) })}>
+    {help && <p className="text-xs text-muted-foreground">{help}</p>}
     {rows.map((r, i) => <div key={i} className="grid gap-2 sm:grid-cols-[1fr_6rem_auto] sm:items-end">
       <FieldSelect id={`eam-bom-item-${i}`} label={tr("maintenance:tpl.part_n_req", { n: i + 1 })} value={r.item} onChange={(v) => set(i, { item: v })} placeholder={tr("maintenance:services_bom.choisir")}
         options={setup.items.map((it) => ({ value: it.id, label: `${it.code} — ${it.name}` }))} />

@@ -30,7 +30,7 @@ test("maintenance : équipe et cycle de rotation, capacité du poste", async ({ 
   const zone = page.getByTestId("eam-crews");
   await zone.getByRole("button", { name: "Nouveau cycle" }).click();
   let d = page.getByRole("dialog");
-  await d.getByLabel("Code *").fill(cycle);
+  await d.getByLabel("Code (automatique si vide)").fill(cycle);
   await d.getByLabel("Nom *").fill(`Quatorze-quatorze ${suffixe}`);
   await d.getByLabel("Jours du cycle (heures par jour) *").fill("14x12, 14x0");
   await expect(d.getByText("14 j à 12 h, 14 j de repos (28 jours)")).toBeVisible();
@@ -44,7 +44,7 @@ test("maintenance : équipe et cycle de rotation, capacité du poste", async ({ 
   await page.goto("/maintenance/master-data?tab=work-centers");
   await page.getByRole("button", { name: "Nouveau poste" }).click();
   d = page.getByRole("dialog");
-  await d.getByLabel("Code *").fill(poste);
+  await d.getByLabel("Code (automatique si vide)").fill(poste);
   await d.getByLabel("Nom *").fill(`Équipes ${suffixe}`);
   await d.getByRole("button", { name: "Enregistrer" }).click();
   await expect(d).toBeHidden();
@@ -61,7 +61,7 @@ test("maintenance : équipe et cycle de rotation, capacité du poste", async ({ 
   await page.goto("/maintenance/master-data?tab=crews");
   await zone.getByRole("button", { name: "Nouvelle équipe" }).click();
   d = page.getByRole("dialog");
-  await d.getByLabel("Code *").fill(equipe);
+  await d.getByLabel("Code (automatique si vide)").fill(equipe);
   await d.getByLabel("Nom *").fill(`Équipe ${suffixe}`);
   await d.getByLabel("Poste de travail").selectOption({ label: `${poste} · Équipes ${suffixe}` });
   await d.getByLabel("Cycle de rotation").selectOption({ label: `${cycle} · Quatorze-quatorze ${suffixe}` });

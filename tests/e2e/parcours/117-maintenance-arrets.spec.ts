@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { identifiants, RUN, surveiller, verifierSocieteE2E } from "./outils";
-import { chercherEquipement, vuePlanning } from "./maintenance-outils";
+import { chercherEquipement, codeAttribue, vuePlanning } from "./maintenance-outils";
 
 /*
  * Maintenance V268 (module « en développement ») : un ordre qui exige l'arrêt de l'équipement crée un conflit tant qu'il
@@ -15,7 +15,6 @@ const jour = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); 
 test("maintenance : arrêt planifié et regroupement des ordres", async ({ page }, testInfo) => {
   const obs = surveiller(page);
   const equipement = `Broyeur ${RUN}`, objet = `Remplacer les marteaux ${RUN}`;
-  const arret = `AR${RUN.replace(/[^A-Za-z0-9]/g, "").slice(-8)}`;
 
   obs.etape("équipement, anomalie et ordre");
   await page.goto("/");
@@ -72,13 +71,13 @@ test("maintenance : arrêt planifié et regroupement des ordres", async ({ page 
   await vuePlanning(page, "Arrêts planifiés");
   await panneau.getByRole("button", { name: "Nouvel arrêt" }).click();
   d = page.getByRole("dialog");
-  await d.getByLabel("Code *").fill(arret);
   await d.getByLabel("Nom *").fill(`Arrêt annuel ${RUN}`);
   await d.getByLabel("Début *").fill(jour(5));
   await d.getByLabel("Fin *").fill(jour(10));
   await d.getByRole("button", { name: "Enregistrer" }).click();
   await expect(d).toBeHidden();
   await expect(toast(page, "Arrêt enregistré")).toBeVisible();
+  const arret = await codeAttribue(page, `Arrêt annuel ${RUN}`, /ARP-\d{4}-\d+/);
   const ligneArret = panneau.locator("tr").filter({ hasText: arret });
   await expect(ligneArret).toContainText("Planifié");
   await ligneArret.getByRole("button", { name: "Regrouper des ordres" }).click();

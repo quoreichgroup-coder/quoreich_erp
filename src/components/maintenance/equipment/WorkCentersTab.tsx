@@ -9,7 +9,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useMaintenanceCalendars } from "@/hooks/use-maintenance";
 import { FieldSelect, formatHours, formatMoney, LoadError } from "@/components/maintenance/MaintenanceCommon";
 import { useMaintenanceRead } from "@/hooks/use-maintenance";
-import { FormDialog, TextField } from "@/components/maintenance/MaintenanceForms";
+import { CodeField, FormDialog, TextField } from "@/components/maintenance/MaintenanceForms";
 import { parseAmount } from "@/lib/maintenance";
 import { useMaintenanceRun } from "@/hooks/use-maintenance";
 import { type MaintenanceEngineering, type MaintenanceSetup, type MaintenanceWorkCenter, type MaintenanceCalendar } from "@/lib/maintenance";
@@ -70,12 +70,12 @@ function WorkCenterDialog({ center, calendars, busy, onClose, onSubmit }: {
   const [active, setActive] = useState(center?.active ?? true);
   const [calendar, setCalendar] = useState(center?.calendar_id ?? "");
   return <FormDialog title={center ? tr("maintenance:tpl.center_code", { code: center.code }) : tr("maintenance:master_data.nouveau_poste_de_travail")} busy={busy} onClose={onClose}
-    canSubmit={Boolean(code.trim() && name.trim() && parseAmount(hours) && parseAmount(headcount))}
+    canSubmit={Boolean(name.trim() && parseAmount(hours) && parseAmount(headcount))}
     onSubmit={() => onSubmit({
-      ...(center ? { id: center.id, expected_version: center.version } : { code }),
+      ...(center ? { id: center.id, expected_version: center.version } : code.trim() ? { code } : {}),
       name, hours_per_day: parseAmount(hours), headcount: parseAmount(headcount), hourly_rate: parseAmount(rate), active, calendar_id: calendar || null,
     })}>
-    <TextField id="eam-center-code" label={tr("maintenance:master_data.code")} value={code} onChange={setCode} required disabled={Boolean(center)} />
+    <CodeField id="eam-center-code" code={center?.code} value={code} onChange={setCode} />
     <TextField id="eam-center-name" label={tr("maintenance:master_data.nom")} value={name} onChange={setName} required />
     <TextField id="eam-center-hours" label={tr("maintenance:master_data.heures_par_jour")} value={hours} onChange={setHours} required />
     <TextField id="eam-center-headcount" label={tr("maintenance:master_data.effectif")} value={headcount} onChange={setHeadcount} required />

@@ -2186,5 +2186,52 @@
     "bin_usual": "Emplacement habituel",
     "reason_optional": "Motif (facultatif)",
     "date_by": "Date, par"
+  },
+  "codes": {
+    "code": "Code",
+    "optional": "Code (automatique si vide)",
+    "placeholder": "Automatique",
+    "automatic": "Le code est attribué à l’enregistrement, selon Paramètres, Numérotation des pièces."
+  },
+  "structure": {
+    "title": "Structure et pièces",
+    "object": "Objet",
+    "state": "État",
+    "total": "{{quantity}} en tout",
+    "on_hand": "En stock",
+    "expand_all": "Tout déplier",
+    "collapse_all": "Tout replier",
+    "show_parts": "Afficher les pièces",
+    "truncated": "{{shown}} lignes affichées sur {{total}}. Ouvrez un niveau inférieur pour voir le reste.",
+    "kind_location": "Emplacement",
+    "kind_equipment": "Équipement",
+    "kind_item": "Pièce",
+    "kind_assembly": "Ensemble",
+    "criticality": "Criticité : {{level}}",
+    "make_assembly": "Définir les composants",
+    "edit_assembly": "Modifier les composants",
+    "assembly_title": "Composants de {{code}} — {{name}}",
+    "assembly_help": "Ces composants apparaissent partout où cet article est monté. Quantités pour un seul ensemble."
+  },
+  "location_sheet": {
+    "title": "Emplacement",
+    "back": "Retour aux emplacements",
+    "path": "Chemin de l’emplacement",
+    "install": "Installer un équipement",
+    "add_child": "Ajouter un emplacement dessous",
+    "edit_bom": "Modifier les pièces",
+    "locations": "Emplacements dessous",
+    "equipment": "Équipements",
+    "open_orders": "Ordres ouverts",
+    "open_notifications": "Avis ouverts",
+    "plans": "Plans de maintenance",
+    "bom_title": "Pièces de l’emplacement {{code}}",
+    "bom_help": "Pièces propres à l’emplacement (éclairage, tuyauterie, protections). Celles d’un équipement se saisissent sur sa fiche.",
+    "installed": "Équipement installé",
+    "install_title": "Installer un équipement sur {{code}}",
+    "install_help": "Seuls les équipements décrits et non installés sont proposés.",
+    "install_none": "Aucun équipement libre. Démontez d’abord l’équipement depuis sa fiche, ou décrivez-en un nouveau.",
+    "parent_missing": "Emplacement supérieur {{code}} absent : créez-le d’abord.",
+    "code_help": "Le code est proposé d’après l’emplacement parent. Vous pouvez le modifier."
   }
 }

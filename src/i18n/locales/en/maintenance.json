@@ -2186,5 +2186,52 @@
     "bin_usual": "Usual bin",
     "reason_optional": "Reason (optional)",
     "date_by": "Date, by"
+  },
+  "codes": {
+    "code": "Code",
+    "optional": "Code (automatic if empty)",
+    "placeholder": "Automatic",
+    "automatic": "The code is assigned when you save, from Settings, Document numbering."
+  },
+  "structure": {
+    "title": "Structure and parts",
+    "object": "Object",
+    "state": "Status",
+    "total": "{{quantity}} in all",
+    "on_hand": "On hand",
+    "expand_all": "Expand all",
+    "collapse_all": "Collapse all",
+    "show_parts": "Show parts",
+    "truncated": "{{shown}} of {{total}} rows shown. Open a lower level to see the rest.",
+    "kind_location": "Location",
+    "kind_equipment": "Equipment",
+    "kind_item": "Part",
+    "kind_assembly": "Assembly",
+    "criticality": "Criticality: {{level}}",
+    "make_assembly": "Define components",
+    "edit_assembly": "Edit components",
+    "assembly_title": "Components of {{code}} — {{name}}",
+    "assembly_help": "These components appear wherever this item is fitted. Quantities for one assembly."
+  },
+  "location_sheet": {
+    "title": "Location",
+    "back": "Back to locations",
+    "path": "Location path",
+    "install": "Install equipment",
+    "add_child": "Add a location below",
+    "edit_bom": "Edit parts",
+    "locations": "Locations below",
+    "equipment": "Equipment",
+    "open_orders": "Open orders",
+    "open_notifications": "Open notifications",
+    "plans": "Maintenance plans",
+    "bom_title": "Parts of location {{code}}",
+    "bom_help": "Parts that belong to the location itself (lighting, piping, guards). Equipment parts are entered on the equipment sheet.",
+    "installed": "Equipment installed",
+    "install_title": "Install equipment at {{code}}",
+    "install_help": "Only described equipment that is not installed is listed.",
+    "install_none": "No free equipment. Dismantle it from its sheet first, or describe a new one.",
+    "parent_missing": "Superior location {{code}} is missing: create it first.",
+    "code_help": "The code is suggested from the parent location. You can change it."
   }
 }

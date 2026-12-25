@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { FieldSelect } from "@/components/maintenance/MaintenanceCommon";
-import { FormDialog, TextField } from "@/components/maintenance/MaintenanceForms";
+import { CodeField, FormDialog, TextField } from "@/components/maintenance/MaintenanceForms";
 import { PlanForecastSection } from "@/components/maintenance/PlanForecast";
 import { useMaintenanceRead } from "@/hooks/use-maintenance";
 import {
@@ -26,7 +26,6 @@ export function PlanDialog({ tenantId, setup, plan, points, strategies, busy, on
 }) {
   const engineering = useMaintenanceRead<MaintenanceEngineering>(tenantId, "read_engineering");
   const [equipment, setEquipment] = useState(plan?.equipment_id ?? setup.equipment[0]?.id ?? "");
-  const [code, setCode] = useState(plan?.code ?? "");
   const [name, setName] = useState(plan?.name ?? "");
   const [kind, setKind] = useState<"time" | "counter">(plan?.kind ?? "time");
   const [point, setPoint] = useState("");
@@ -73,14 +72,14 @@ export function PlanDialog({ tenantId, setup, plan, points, strategies, busy, on
       cycles: cyclesInput(cycles, kind).map(({ task_list_code: _list, ...c }) => c) } : null;
   const submit = (schedule: boolean) => onSubmit({
     ...(plan ? { id: plan.id, expected_version: plan.version }
-      : { code, equipment_id: equipment, kind, ...(byCounter ? { point_id: point } : {}), ...(chosen ? { strategy_id: chosen.id } : {}),
+      : { equipment_id: equipment, kind, ...(byCounter ? { point_id: point } : {}), ...(chosen ? { strategy_id: chosen.id } : {}),
         status: schedule ? "active" : "inactive" }),
     name, priority, warehouse_id: warehouse || null, cycles: cyclesInput(cycles, kind), ...timing,
   }, schedule);
 
   return <FormDialog title={plan ? tr("maintenance:plan.edit_title", { code: plan.code }) : tr("maintenance:preventive.nouveau_plan_de_maintenance")}
     busy={busy} onClose={onClose}
-    canSubmit={Boolean(equipment && code.trim() && name.trim() && ready && (!byCounter || plan || point) && (!checks.parts || warehouse))}
+    canSubmit={Boolean(equipment && name.trim() && ready && (!byCounter || plan || point) && (!checks.parts || warehouse))}
     onSubmit={() => submit(!plan)} submitLabel={plan ? undefined : tr("maintenance:plan.save_and_schedule")}
     secondary={plan ? undefined : { label: tr("maintenance:plan.save_only"), onClick: () => submit(false) }}
     aside={<PlanForecastSection tenantId={tenantId} prefix="eam-plan" data={forecast}
@@ -90,7 +89,7 @@ export function PlanDialog({ tenantId, setup, plan, points, strategies, busy, on
       <FieldSelect id="eam-plan-equipment" label={tr("maintenance:preventive.equipement")} value={equipment}
         onChange={(v) => { setEquipment(v); setPoint(""); setCycles((all) => all.map((c) => ({ ...c, task_list_code: "" }))); }}
         options={setup.equipment.map((e) => ({ value: e.id, label: `${e.code} — ${e.name}` }))} />
-      <TextField id="eam-plan-code" label={tr("maintenance:preventive.code")} value={code} onChange={setCode} required />
+      <CodeField id="eam-plan-code" />
     </>}
     <TextField id="eam-plan-name" label={tr("maintenance:preventive.nom")} value={name} onChange={setName} required />
     {!plan && <>

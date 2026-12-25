@@ -1,6 +1,6 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
 import { identifiants, RUN, surveiller, verifierSocieteE2E } from "./outils";
-import { chercherEquipement } from "./maintenance-outils";
+import { chercherEquipement, codeAttribue } from "./maintenance-outils";
 
 /*
  * Maintenance V231–V269 (module « en développement ») : poste de travail, point de compteur et plan préventif,
@@ -38,8 +38,7 @@ async function releve(page: Page, point: string, valeur: string) {
 
 test("maintenance préventive : compteur, plan, alerte, planification, indicateurs", async ({ page }, testInfo) => {
   const obs = surveiller(page);
-  const equipement = `Groupe électrogène ${RUN}`, poste = `EL${RUN}`.slice(0, 20), compteur = `H${RUN}`.slice(0, 20),
-    sonde = `T${RUN}`.slice(0, 20), plan = `PL${RUN}`.slice(0, 20);
+  const equipement = `Groupe électrogène ${RUN}`, libelle = `Heures moteur ${RUN}`, chaleur = `Température ${RUN}`;
 
   obs.etape("module actif et équipement décrit");
   await page.goto("/");
@@ -66,12 +65,11 @@ test("maintenance préventive : compteur, plan, alerte, planification, indicateu
   await page.goto("/maintenance/master-data?tab=work-centers");
   await page.getByRole("button", { name: "Nouveau poste" }).click();
   d = page.getByRole("dialog");
-  await d.getByLabel("Code *").fill(poste);
   await d.getByLabel("Nom *").fill(`Électricité ${RUN}`);
   await d.getByLabel("Taux horaire (XOF)").fill("5000");
   await d.getByRole("button", { name: "Enregistrer" }).click();
   await expect(d).toBeHidden();
-  await expect(page.locator("tr").filter({ hasText: poste })).toContainText("5");
+  await expect(page.locator("tr").filter({ hasText: `Électricité ${RUN}` })).toContainText("5");
 
   obs.etape("compteur, plan préventif et ordre déclenché par un relevé");
   // R5 : une rubrique du préventif par sous-onglet.
@@ -80,20 +78,19 @@ test("maintenance préventive : compteur, plan, alerte, planification, indicateu
   await page.getByRole("button", { name: "Nouveau point" }).click();
   d = page.getByRole("dialog");
   await choisir(d.getByLabel("Équipement"), equipement);
-  await d.getByLabel("Code *").fill(compteur);
-  await d.getByLabel("Libellé *").fill("Heures moteur");
+  await d.getByLabel("Libellé *").fill(libelle);
   await d.getByLabel("Type").selectOption("counter");
   await d.getByLabel("Unité *").fill("h");
   await d.getByLabel("Utilisation annuelle estimée").fill("2000");
   await d.getByRole("button", { name: "Enregistrer" }).click();
   await expect(d).toBeHidden();
+  const compteur = await codeAttribue(page, libelle, /PTM-\d+/);
   await releve(page, compteur, "100");
 
   await rubrique("Plans et stratégies");
   await page.getByRole("button", { name: "Nouveau plan" }).click();
   d = page.getByRole("dialog");
   await choisir(d.getByLabel("Équipement"), equipement);
-  await d.getByLabel("Code *").fill(plan);
   await d.getByLabel("Nom *").fill(`Vidange 250 h ${RUN}`);
   await d.getByLabel("Déclenchement").selectOption("counter");
   await choisir(d.getByLabel("Compteur", { exact: true }), compteur);
@@ -103,6 +100,7 @@ test("maintenance préventive : compteur, plan, alerte, planification, indicateu
   await expect(d.getByTestId("eam-plan-forecast-now")).toHaveText("Aucun ordre à créer tout de suite.");
   await d.getByRole("button", { name: "Enregistrer et programmer" }).click();
   await expect(d).toBeHidden();
+  const plan = await codeAttribue(page, `Vidange 250 h ${RUN}`, /PM-\d+/);
   // Ligne du tableau des plans (l’échéancier répète le code du plan).
   const lignePlan = page.locator("tr").filter({ hasText: plan }).filter({ hasText: "Actif" });
   await expect(lignePlan).toContainText("250 unités du compteur");
@@ -129,12 +127,12 @@ test("maintenance préventive : compteur, plan, alerte, planification, indicateu
   await page.getByRole("button", { name: "Nouveau point" }).click();
   d = page.getByRole("dialog");
   await choisir(d.getByLabel("Équipement"), equipement);
-  await d.getByLabel("Code *").fill(sonde);
-  await d.getByLabel("Libellé *").fill("Température");
+  await d.getByLabel("Libellé *").fill(chaleur);
   await d.getByLabel("Unité *").fill("°C");
   await d.getByLabel("Seuil haut").fill("80");
   await d.getByRole("button", { name: "Enregistrer" }).click();
   await expect(d).toBeHidden();
+  const sonde = await codeAttribue(page, chaleur, /PTM-\d+/);
   await releve(page, sonde, "95");
   await expect(toast(page, "Seuil franchi")).toBeVisible();
   // Le nombre d'alertes à traiter reste lisible sur l'onglet.

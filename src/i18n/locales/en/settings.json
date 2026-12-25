@@ -107,7 +107,19 @@
       "bin_transfer": "Transfer between bins",
       "batch": "Batch",
       "serial": "Serial number",
-      "stock_type_change": "Stock type change"
+      "stock_type_change": "Stock type change",
+      "eam_warranty_claim": "Warranty claim",
+      "eam_plan": "Maintenance plan",
+      "eam_task_list": "Maintenance task list",
+      "eam_measuring_point": "Measuring point",
+      "eam_shutdown": "Planned shutdown",
+      "eam_strategy": "Maintenance strategy",
+      "eam_class": "Equipment class",
+      "eam_characteristic": "Characteristic",
+      "eam_work_center": "Work centre",
+      "eam_calendar": "Maintenance calendar",
+      "eam_crew": "Maintenance crew",
+      "eam_rotation": "Crew rotation"
     }
   },
   "structures": {

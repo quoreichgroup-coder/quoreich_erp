@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { identifiants, RUN, surveiller, verifierSocieteE2E } from "./outils";
-import { chercherEquipement, actionOrdre } from "./maintenance-outils";
+import { chercherEquipement, codeAttribue, actionOrdre } from "./maintenance-outils";
 
 /*
  * Maintenance V267 / V269 (module « en développement ») : stratégie préventive à deux packages, plan qui la cite (cycles
@@ -38,7 +38,6 @@ async function assurerSection(page: Page) {
 test("maintenance : stratégie préventive et section analytique d'un ordre", async ({ page }, testInfo) => {
   const obs = surveiller(page);
   const suffixe = RUN.replace(/[^A-Za-z0-9]/g, "").slice(-8);
-  const strategie = `ST${suffixe}`, plan = `PS${suffixe}`;
   const equipement = `Chaudière vapeur ${RUN}`, objet = `Ramonage chaudière ${RUN}`;
 
   obs.etape("équipement décrit");
@@ -64,24 +63,21 @@ test("maintenance : stratégie préventive et section analytique d'un ordre", as
   await page.goto("/maintenance/transactions?tab=preventive");
   await page.getByRole("button", { name: "Nouvelle stratégie" }).click();
   d = page.getByRole("dialog");
-  await d.getByLabel("Code *").fill(strategie);
   await d.getByLabel("Nom *").fill(`Chaudières ${suffixe}`);
-  await d.getByLabel("Package 1 *").fill("A");
   await d.locator("#eam-pkg-label-0").fill("Inspection");
   await d.locator("#eam-pkg-interval-0").fill("3");
   await d.getByRole("button", { name: "Ajouter un package" }).click();
-  await d.getByLabel("Package 2 *").fill("B");
   await d.locator("#eam-pkg-label-1").fill("Révision");
   await d.locator("#eam-pkg-interval-1").fill("12");
   await d.getByRole("button", { name: "Enregistrer" }).click();
   await expect(d).toBeHidden();
   await expect(toast(page, "Stratégie enregistrée")).toBeVisible();
-  await expect(page.locator("tr").filter({ hasText: strategie })).toContainText("A Inspection : 3 mois ; B Révision : 12 mois");
+  const strategie = await codeAttribue(page, `Chaudières ${suffixe}`, /STR-\d+/);
+  await expect(page.locator("tr").filter({ hasText: strategie })).toContainText("P1 Inspection : 3 mois ; P2 Révision : 12 mois");
 
   await page.getByRole("button", { name: "Nouveau plan" }).click();
   d = page.getByRole("dialog");
   await d.getByLabel("Équipement").selectOption({ label: await d.getByLabel("Équipement").locator("option", { hasText: equipement }).innerText() });
-  await d.getByLabel("Code").fill(plan);
   await d.getByLabel("Nom").fill(`Entretien chaudière ${suffixe}`);
   await d.getByLabel("Stratégie").selectOption({ label: `${strategie} — Chaudières ${suffixe}` });
   await expect(d).toContainText("Inspection tous les 3 mois ; Révision tous les 12 mois");
@@ -92,6 +88,7 @@ test("maintenance : stratégie préventive et section analytique d'un ordre", as
   await expect(prevision.locator("tbody tr").last()).toContainText("Inspection + Révision");
   await d.getByRole("button", { name: "Enregistrer sans programmer" }).click();
   await expect(d).toBeHidden();
+  const plan = await codeAttribue(page, `Entretien chaudière ${suffixe}`, /PM-\d+/);
   const lignePlan = page.locator("tr").filter({ hasText: plan });
   await expect(lignePlan).toContainText("3 mois + 12 mois");
   await expect(lignePlan).toContainText("Inactif");

@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 
 /** La liste des équipements est paginée par code : les sociétés de test en accumulent, on cherche donc celui du parcours. */
 export const chercherEquipement = (page: Page, texte: string) => page.getByLabel("Rechercher un équipement").fill(texte);
@@ -21,3 +21,10 @@ export async function actionOrdre(page: Page, nom: string) {
 }
 
 export const fermerFiche = (page: Page) => page.getByRole("button", { name: "Retour aux équipements" }).click();
+
+/** Code attribué par la numérotation (V484), lu dans la ligne du tableau qui porte un texte propre à l'exécution. */
+export async function codeAttribue(page: Page, texte: string, forme: RegExp): Promise<string> {
+  const ligne = page.locator("tr").filter({ hasText: texte }).first();
+  await expect(ligne).toContainText(forme);
+  return (await ligne.innerText()).match(forme)![0];
+}

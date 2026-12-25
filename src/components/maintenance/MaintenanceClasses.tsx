@@ -6,7 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { FieldSelect, LoadError } from "@/components/maintenance/MaintenanceCommon";
-import { FormDialog, TextField } from "@/components/maintenance/MaintenanceForms";
+import { CodeField, FormDialog, TextField } from "@/components/maintenance/MaintenanceForms";
 import { useMaintenanceRead, useMaintenanceRun } from "@/hooks/use-maintenance";
 import {
   CHARACTERISTIC_TYPE_LABEL, characteristicInput, characteristicText,
@@ -104,13 +104,13 @@ function CharacteristicDialog({ item, busy, onClose, onSubmit }: {
   const [choices, setChoices] = useState((item?.choices ?? []).join("; "));
   const [active, setActive] = useState(item?.active ?? true);
   const list = choices.split(";").map((x) => x.trim()).filter(Boolean);
-  const valid = code.trim() && label.trim() && (type !== "choice" || list.length > 0);
+  const valid = label.trim() && (type !== "choice" || list.length > 0);
   return <FormDialog title={item ? tr("maintenance:tpl.characteristic_code", { code: item.code }) : tr("maintenance:classes.nouvelle_caracteristique")} busy={busy} canSubmit={Boolean(valid)}
     onClose={onClose} onSubmit={() => onSubmit({
-      ...(item ? { id: item.id, expected_version: item.version } : { code, data_type: type }),
+      ...(item ? { id: item.id, expected_version: item.version } : { ...(code.trim() ? { code } : {}), data_type: type }),
       label, unit: unit.trim() || null, active, ...(type === "choice" ? { choices: list } : {}),
     })}>
-    <TextField id="eam-char-code" label={tr("maintenance:classes.code")} value={code} onChange={setCode} disabled={Boolean(item)} />
+    <CodeField id="eam-char-code" code={item?.code} value={code} onChange={setCode} />
     <TextField id="eam-char-label" label={tr("maintenance:classes.libelle")} value={label} onChange={setLabel} />
     <FieldSelect id="eam-char-type" label={tr("maintenance:classes.type")} value={type} onChange={(v) => setType(v as CharacteristicType)} disabled={Boolean(item)}
       options={Object.entries(CHARACTERISTIC_TYPE_LABEL).map(([value, l]) => ({ value, label: l }))} />
@@ -132,12 +132,12 @@ function ClassDialog({ item, characteristics, busy, onClose, onSubmit }: {
     def: characteristicText(c.default_value) })) ?? []);
   const free = characteristics.filter((c) => !rows.some((r) => r.id === c.id));
   return <FormDialog title={item ? tr("maintenance:tpl.class_code", { code: item.code }) : tr("maintenance:classes.nouvelle_classe")} busy={busy}
-    canSubmit={Boolean(code.trim() && name.trim() && rows.every((r) => r.id))} onClose={onClose}
+    canSubmit={Boolean(name.trim() && rows.every((r) => r.id))} onClose={onClose}
     onSubmit={() => onSubmit({
-      ...(item ? { id: item.id, expected_version: item.version } : { code }), name, active,
+      ...(item ? { id: item.id, expected_version: item.version } : code.trim() ? { code } : {}), name, active,
       characteristics: rows.map((r) => ({ characteristic_id: r.id, required: r.required, default_value: characteristicInput(r.def) })),
     })}>
-    <TextField id="eam-class-code" label={tr("maintenance:classes.code")} value={code} onChange={setCode} disabled={Boolean(item)} />
+    <CodeField id="eam-class-code" code={item?.code} value={code} onChange={setCode} />
     <TextField id="eam-class-name" label={tr("maintenance:classes.nom")} value={name} onChange={setName} />
     <div className="flex items-center gap-2"><Switch id="eam-class-active" checked={active} onCheckedChange={setActive} />
       <Label htmlFor="eam-class-active">{tr("maintenance:classes.active")}</Label></div>

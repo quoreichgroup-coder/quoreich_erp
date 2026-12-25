@@ -14,7 +14,7 @@ export type ReferenceKind = "symptom" | "cause" | "rejection_reason" | "postpone
 
 export type MaintenanceWriteAction =
   | "save_settings" | "save_location" | "save_object" | "save_reference" | "notify" | "qualify_notification"
-  | "reject_notification" | "create_order" | "save_order" | "release_order" | "issue_parts" | "return_parts" | "cancel_issue"
+  | "reject_notification" | "create_order" | "save_order" | "release_order" | "issue_parts" | "return_parts" | "cancel_issue" | "save_object_bom"
   | "confirm" | "reverse_confirmation" | "close_technical" | "cancel_order"
   // V231–V269 : postes de travail, préventif, planification, approvisionnement, coûts.
   | "save_work_center" | "save_measuring_point" | "record_measurement" | "handle_alert" | "save_plan" | "run_scheduling"
@@ -59,7 +59,8 @@ export type MaintenanceReadAction = "read_setup" | "read_notifications" | "read_
   | "read_warranties" | "read_warranty_claims" | "read_claim_proposal" | "read_order_tree"
   | "read_notification_types" | "read_notification" | "read_release_checks"
   // V480 (lot E) : prévision des appels d'un plan, enregistré ou non.
-  | "read_plan_forecast" | "read_layouts" | "read_pick_list" | "read_part_moves";
+  | "read_plan_forecast" | "read_layouts" | "read_pick_list" | "read_part_moves"
+  | "read_location" | "read_structure" | "read_assembly";
 
 export interface MaintenanceLocation { id: string; code: string; name: string; parent_id: string | null; active: boolean; version: number;
   /** V341 : structure de codification (null = poste antérieur, code libre). */

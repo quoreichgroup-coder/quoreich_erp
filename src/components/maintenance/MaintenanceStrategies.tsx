@@ -6,7 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { FieldSelect } from "@/components/maintenance/MaintenanceCommon";
-import { FormDialog, TextField } from "@/components/maintenance/MaintenanceForms";
+import { CodeField, FormDialog, TextField } from "@/components/maintenance/MaintenanceForms";
 import { CYCLE_UNIT_LABEL, parseAmount, type CycleUnit, type MaintenanceStrategy } from "@/lib/maintenance";
 import { formatNumber } from "@/lib/locale-format";
 
@@ -52,20 +52,21 @@ export function StrategiesCard({ strategies, canEdit, busy, onSave }: {
 function StrategyDialog({ item, busy, onClose, onSubmit }: {
   item: MaintenanceStrategy | null; busy: boolean; onClose: () => void; onSubmit: (d: Record<string, unknown>) => void;
 }) {
-  const [code, setCode] = useState(item?.code ?? "");
   const [name, setName] = useState(item?.name ?? "");
   const [unit, setUnit] = useState<CycleUnit>(item?.unit ?? "month");
   const [active, setActive] = useState(item?.active ?? true);
   const [rows, setRows] = useState(item?.packages.map((p) => ({ code: p.code, label: p.label, interval: String(p.interval_value) }))
-    ?? [{ code: "", label: "", interval: "" }]);
+    ?? [{ code: "P1", label: "", interval: "" }]);
+  // Le repère d'un package se déduit : le premier « P » suivi d'un numéro libre.
+  const nextCode = () => { let n = rows.length + 1; while (rows.some((r) => r.code.toUpperCase() === `P${n}`)) n += 1; return `P${n}`; };
   const set = (i: number, patch: Partial<(typeof rows)[number]>) => setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
-  const valid = code.trim() && name.trim() && rows.length > 0 && rows.every((r) => r.code.trim() && r.label.trim() && (parseAmount(r.interval) ?? 0) > 0);
+  const valid = name.trim() && rows.length > 0 && rows.every((r) => r.label.trim() && (parseAmount(r.interval) ?? 0) > 0);
   return <FormDialog title={item ? tr("maintenance:tpl.strategy_code", { code: item.code }) : tr("maintenance:strategies.nouvelle_strategie")} busy={busy} canSubmit={Boolean(valid)} onClose={onClose}
     onSubmit={() => onSubmit({
-      ...(item ? { id: item.id, expected_version: item.version } : { code, unit }), name, active,
-      packages: rows.map((r) => ({ code: r.code.trim(), label: r.label.trim(), interval_value: parseAmount(r.interval) })),
+      ...(item ? { id: item.id, expected_version: item.version } : { unit }), name, active,
+      packages: rows.map((r) => ({ code: r.code, label: r.label.trim(), interval_value: parseAmount(r.interval) })),
     })}>
-    <TextField id="eam-strategy-code" label={tr("maintenance:strategies.code")} value={code} onChange={setCode} disabled={Boolean(item)} />
+    <CodeField id="eam-strategy-code" code={item?.code} />
     <TextField id="eam-strategy-name" label={tr("maintenance:strategies.nom")} value={name} onChange={setName} />
     <FieldSelect id="eam-strategy-unit" label={tr("maintenance:strategies.unite")} value={unit} onChange={(v) => setUnit(v as CycleUnit)} disabled={Boolean(item)}
       options={(["day", "week", "month", "counter"] as const).map((u) => ({ value: u, label: CYCLE_UNIT_LABEL[u] }))} />
@@ -73,11 +74,11 @@ function StrategyDialog({ item, busy, onClose, onSubmit }: {
       <Label htmlFor="eam-strategy-active">{tr("maintenance:strategies.active")}</Label></div>
     <h3 className="text-sm font-semibold">{tr("maintenance:strategies.packages")}</h3>
     {rows.map((r, i) => <div key={i} className="grid gap-2 sm:grid-cols-[6rem_1fr_7rem_auto] sm:items-end">
-      <TextField id={`eam-pkg-code-${i}`} label={tr("maintenance:tpl.package_n", { n: i + 1 })} value={r.code} onChange={(v) => set(i, { code: v })} />
+      <div className="space-y-1 self-start"><span className="text-sm font-medium">{tr("maintenance:tpl.package_n", { n: i + 1 })}</span><p className="flex h-10 items-center font-mono text-sm">{r.code}</p></div>
       <TextField id={`eam-pkg-label-${i}`} label={tr("maintenance:strategies.libelle")} value={r.label} onChange={(v) => set(i, { label: v })} />
       <TextField id={`eam-pkg-interval-${i}`} label={tr("maintenance:strategies.intervalle")} value={r.interval} onChange={(v) => set(i, { interval: v })} />
       <Button size="sm" variant="ghost" disabled={rows.length === 1} onClick={() => setRows(rows.filter((_, j) => j !== i))}>{tr("maintenance:strategies.retirer")}</Button>
     </div>)}
-    <Button size="sm" variant="outline" onClick={() => setRows([...rows, { code: "", label: "", interval: "" }])}>{tr("maintenance:strategies.ajouter_un_package")}</Button>
+    <Button size="sm" variant="outline" onClick={() => setRows([...rows, { code: nextCode(), label: "", interval: "" }])}>{tr("maintenance:strategies.ajouter_un_package")}</Button>
   </FormDialog>;
 }

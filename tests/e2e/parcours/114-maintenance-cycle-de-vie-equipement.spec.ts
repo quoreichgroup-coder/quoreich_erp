@@ -27,7 +27,7 @@ async function etape(page: Page, bouton: string, remplir: (d: Locator) => Promis
 
 test("maintenance : fiche équipement, cycle de vie et relevés", async ({ page }, testInfo) => {
   const obs = surveiller(page);
-  const equipement = `Pompe doseuse ${RUN}`, emplacement = `ST${RUN}`.slice(0, 30), point = `C${RUN}`.slice(0, 20);
+  const equipement = `Pompe doseuse ${RUN}`, emplacement = `ST${RUN}`.slice(0, 30), point = `Compteur d'heures ${RUN}`;
 
   obs.etape("emplacement fonctionnel et équipement prévu");
   await page.goto("/");
@@ -73,6 +73,23 @@ test("maintenance : fiche équipement, cycle de vie et relevés", async ({ page 
     await dialog.getByLabel("Motif").fill("Mise en place initiale");
   });
   await expect(fiche).toContainText(`Installation : ${emplacement}`);
+  // V485 : la fiche de l'emplacement montre l'équipement ; ses pièces et les composants d'un ensemble s'y dépliaient.
+  const adresse = page.url();
+  await page.goto("/maintenance/master-data?tab=locations");
+  await page.getByLabel("Rechercher un emplacement").fill(emplacement);
+  await expect(page.locator("tr").filter({ hasText: emplacement })).toContainText("1");
+  await page.getByRole("link", { name: emplacement, exact: true }).click();
+  const lieu = page.getByTestId("eam-location-sheet"), arbre = lieu.getByTestId("eam-structure");
+  await expect(arbre).toContainText(equipement);
+  await lieu.getByRole("button", { name: "Modifier les pièces" }).click();
+  d = page.getByRole("dialog");
+  await d.getByRole("button", { name: "Ajouter une pièce" }).click();
+  await d.getByLabel("Pièce 1 *").selectOption({ index: 1 });
+  await d.getByLabel("Quantité").fill("2");
+  await d.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(d).toBeHidden();
+  await expect(arbre.locator('tr[data-kind="item"]').first()).toContainText("2");
+  await page.goto(adresse);
   // Installé : pas de déclassement possible avant le démontage.
   await expect(fiche.getByRole("button", { name: "Déclasser" })).toHaveCount(0);
 
@@ -100,8 +117,7 @@ test("maintenance : fiche équipement, cycle de vie et relevés", async ({ page 
   const libelles = (await options.allInnerTexts()).filter((t) => t.trim() && !t.includes("Pompe doseuse") && !t.startsWith("—"));
   expect(libelles.length).toBeGreaterThan(0);
   await d.getByLabel("Équipement").selectOption({ label: libelles.find((t) => t.includes("Groupe électrogène")) ?? libelles[0] });
-  await d.getByLabel("Code *").fill(point);
-  await d.getByLabel("Libellé *").fill("Compteur d'heures");
+  await d.getByLabel("Libellé *").fill(point);
   await d.getByLabel("Type").selectOption("counter");
   await d.getByLabel("Unité *").fill("h");
   await d.getByRole("button", { name: "Enregistrer" }).click();

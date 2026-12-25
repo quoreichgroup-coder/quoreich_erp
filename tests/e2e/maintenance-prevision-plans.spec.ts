@@ -31,15 +31,14 @@ for (const width of [390, 1440]) test(`lot E à ${width}px : la prévision suit 
   const largeur = await d.evaluate((e) => e.scrollWidth - e.clientWidth);
   expect(largeur, "fenêtre : débordement horizontal").toBeLessThanOrEqual(1);
   if (width >= 1024) {
-    const [champ, liste] = [await d.getByLabel("Code *").boundingBox(), await prevision.boundingBox()];
+    const [champ, liste] = [await d.getByLabel("Nom *").boundingBox(), await prevision.boundingBox()];
     expect(liste!.x, "prévision à côté du formulaire").toBeGreaterThan(champ!.x + champ!.width);
   }
 
-  await d.getByLabel("Code *").fill("PL-NEUF");
   await d.getByLabel("Nom *").fill("Graissage");
   const envoi = ecriture(page, "save_plan");
   await d.getByRole("button", { name: "Enregistrer sans programmer" }).click();
-  expect(await envoi).toMatchObject({ code: "PL-NEUF", status: "inactive" });
+  expect(await envoi).toMatchObject({ name: "Graissage", status: "inactive" });
   await expect(d).toBeHidden();
 });
 
@@ -48,7 +47,6 @@ test("lot E : enregistrer et programmer appelle le seul plan créé", async ({ p
   await page.goto(PLANS);
   await page.getByRole("button", { name: "Nouveau plan" }).click();
   const d = page.getByRole("dialog");
-  await d.getByLabel("Code *").fill("PL-NEUF");
   await d.getByLabel("Nom *").fill("Graissage");
   await d.getByLabel("Intervalle *").fill("1");
   const [plan, lancement] = [ecriture(page, "save_plan"), ecriture(page, "run_scheduling")];

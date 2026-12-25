@@ -24,7 +24,7 @@ test("maintenance : calendrier industriel et capacité d'un poste", async ({ pag
   await page.goto("/maintenance/master-data?tab=calendars");
   await page.getByRole("button", { name: "Nouveau calendrier" }).click();
   let d = page.getByRole("dialog");
-  await d.getByLabel("Code *").fill(calendrier);
+  await d.getByLabel("Code (automatique si vide)").fill(calendrier);
   await d.getByLabel("Nom *").fill(`Atelier 6 jours ${suffixe}`);
   await d.getByLabel("Samedi").check();
   await d.getByRole("button", { name: "Ajouter une exception" }).click();
@@ -41,7 +41,7 @@ test("maintenance : calendrier industriel et capacité d'un poste", async ({ pag
   await page.goto("/maintenance/master-data?tab=work-centers");
   await page.getByRole("button", { name: "Nouveau poste" }).click();
   d = page.getByRole("dialog");
-  await d.getByLabel("Code *").fill(poste);
+  await d.getByLabel("Code (automatique si vide)").fill(poste);
   await d.getByLabel("Nom *").fill(`Atelier ${suffixe}`);
   await d.getByLabel("Calendrier").selectOption({ label: `${calendrier} — Atelier 6 jours ${suffixe}` });
   await d.getByRole("button", { name: "Enregistrer" }).click();

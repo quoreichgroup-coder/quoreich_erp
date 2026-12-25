@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { FormDialog, TextField } from "@/components/maintenance/MaintenanceForms";
+import { CodeField, FormDialog, TextField } from "@/components/maintenance/MaintenanceForms";
 import { formatDate } from "@/components/maintenance/MaintenanceCommon";
 import { useMaintenanceCalendars, useMaintenanceRun } from "@/hooks/use-maintenance";
 import {
@@ -66,12 +66,12 @@ function CalendarDialog({ item, busy, onClose, onSubmit }: {
   const set = (i: number, patch: Partial<(typeof rows)[number]>) => setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   const rowsOk = rows.every((r) => r.day && parseAmount(r.hours) !== null);
   return <FormDialog title={item ? tr("maintenance:tpl.calendar_code", { code: item.code }) : tr("maintenance:calendars.nouveau_calendrier")} busy={busy} onClose={onClose}
-    canSubmit={Boolean(code.trim() && name.trim() && days.length > 0 && rowsOk)}
+    canSubmit={Boolean(name.trim() && days.length > 0 && rowsOk)}
     onSubmit={() => onSubmit({
-      ...(item ? { id: item.id, expected_version: item.version } : { code }), name, active, working_days: days,
+      ...(item ? { id: item.id, expected_version: item.version } : code.trim() ? { code } : {}), name, active, working_days: days,
       exceptions: rows.map((r) => ({ day: r.day, hours: parseAmount(r.hours), label: r.label.trim() || null })),
     })}>
-    <TextField id="eam-cal-code" label={tr("maintenance:calendars.code")} value={code} onChange={setCode} disabled={Boolean(item)} />
+    <CodeField id="eam-cal-code" code={item?.code} value={code} onChange={setCode} />
     <TextField id="eam-cal-name" label={tr("maintenance:calendars.nom")} value={name} onChange={setName} />
     <fieldset className="space-y-2"><legend className="text-sm font-medium">{tr("maintenance:calendars.jours_ouvres")}</legend>
       <div className="flex flex-wrap gap-3">

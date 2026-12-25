@@ -7,14 +7,24 @@ import { Label } from "@/components/ui/label";
 import { DialogError, GuardedCancel, GuardedDialog } from "@/components/maintenance/common/unsaved";
 import { tr } from "@/i18n";
 import { cn } from "@/lib/utils";
-export function TextField({ id, label, value, onChange, type = "text", required, disabled, min, step }: {
+export function TextField({ id, label, value, onChange, type = "text", required, disabled, min, step, placeholder }: {
   id: string; label: string; value: string; onChange: (value: string) => void; type?: string; required?: boolean;
-  disabled?: boolean; min?: string; step?: string;
+  disabled?: boolean; min?: string; step?: string; placeholder?: string;
 }) {
   return <div className="space-y-1">
     <Label htmlFor={id}>{label}{required ? " *" : ""}</Label>
-    <Input id={id} type={type} value={value} disabled={disabled} min={min} step={step} onChange={(e) => onChange(e.target.value)} />
+    <Input id={id} type={type} value={value} disabled={disabled} min={min} step={step} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />
   </div>;
+}
+
+/**
+ * Code d'une donnée de base (V484) : la base l'attribue selon « Paramètres → Numérotation des pièces ». Sans `onChange`,
+ * il ne se saisit pas ; avec, il reste facultatif pour les données que la société nomme parfois elle-même.
+ */
+export function CodeField({ id, code, value = "", onChange }: { id: string; code?: string; value?: string; onChange?: (value: string) => void }) {
+  if (code) return <TextField id={id} label={tr("maintenance:codes.code")} value={code} onChange={() => undefined} disabled />;
+  if (onChange) return <TextField id={id} label={tr("maintenance:codes.optional")} value={value} onChange={onChange} placeholder={tr("maintenance:codes.placeholder")} />;
+  return <p id={id} className="text-xs text-muted-foreground">{tr("maintenance:codes.automatic")}</p>;
 }
 
 export function FormDialog({ title, busy, canSubmit, onClose, onSubmit, children, submitLabel = tr("maintenance:messages.enregistrer"), secondary, aside }: {

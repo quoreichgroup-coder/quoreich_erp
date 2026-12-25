@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { FormDialog, TextField } from "@/components/maintenance/MaintenanceForms";
+import { CodeField, FormDialog, TextField } from "@/components/maintenance/MaintenanceForms";
 import { FieldSelect, formatDate, LoadError } from "@/components/maintenance/MaintenanceCommon";
 import { useMaintenanceRead, useMaintenanceRun } from "@/hooks/use-maintenance";
 import type { MaintenanceEngineering, MaintenanceSetup } from "@/lib/maintenance";
@@ -145,9 +145,9 @@ function RotationDialog({ item, busy, onClose, onSubmit }: {
   const [active, setActive] = useState(item?.active ?? true);
   const hours = parseCycle(cycle);
   return <FormDialog title={item ? tr("maintenance:crews.rotation_title", { code: item.code }) : tr("maintenance:crews.new_rotation")} busy={busy}
-    onClose={onClose} canSubmit={Boolean(code.trim() && name.trim() && hours)}
-    onSubmit={() => onSubmit({ ...(item ? { id: item.id, expected_version: item.version } : { code }), name, day_hours: hours, active })}>
-    <TextField id="eam-rot-code" label={tr("maintenance:crews.code")} value={code} onChange={setCode} disabled={Boolean(item)} required />
+    onClose={onClose} canSubmit={Boolean(name.trim() && hours)}
+    onSubmit={() => onSubmit({ ...(item ? { id: item.id, expected_version: item.version } : code.trim() ? { code } : {}), name, day_hours: hours, active })}>
+    <CodeField id="eam-rot-code" code={item?.code} value={code} onChange={setCode} />
     <TextField id="eam-rot-name" label={tr("maintenance:crews.name")} value={name} onChange={setName} required />
     <TextField id="eam-rot-cycle" label={tr("maintenance:crews.cycle_input")} value={cycle} onChange={setCycle} required />
     <p className="text-xs text-muted-foreground" id="eam-rot-cycle-help">
@@ -180,13 +180,13 @@ function CrewDialog({ item, data, workCenters, busy, onClose, onSubmit }: {
   item?.members.forEach((m) => { if (!known.has(m.employee_id)) known.set(m.employee_id, m.name); });
   const employeeOptions = [...known].map(([value, label]) => ({ value, label }));
   return <FormDialog title={item ? tr("maintenance:crews.crew_title", { code: item.code }) : tr("maintenance:crews.new_crew")} busy={busy}
-    onClose={onClose} canSubmit={Boolean(code.trim() && name.trim() && wc && (!rotation || start) && rowsOk)}
+    onClose={onClose} canSubmit={Boolean(name.trim() && wc && (!rotation || start) && rowsOk)}
     onSubmit={() => onSubmit({
-      ...(item ? { id: item.id, expected_version: item.version } : { code }), name, work_center_id: wc,
+      ...(item ? { id: item.id, expected_version: item.version } : code.trim() ? { code } : {}), name, work_center_id: wc,
       rotation_id: rotation || null, cycle_start: rotation ? start : null, active, members,
     })}>
     <div className="grid gap-3 sm:grid-cols-2">
-      <TextField id="eam-crew-code" label={tr("maintenance:crews.code")} value={code} onChange={setCode} disabled={Boolean(item)} required />
+      <CodeField id="eam-crew-code" code={item?.code} value={code} onChange={setCode} />
       <TextField id="eam-crew-name" label={tr("maintenance:crews.name")} value={name} onChange={setName} required />
       <FieldSelect id="eam-crew-wc" label={tr("maintenance:crews.work_center")} value={wc} onChange={setWc} placeholder="—"
         options={workCenters.filter((w) => w.active || w.id === wc).map((w) => ({ value: w.id, label: `${w.code} · ${w.name}` }))} />

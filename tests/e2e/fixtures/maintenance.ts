@@ -16,6 +16,23 @@ const setup = { tenant_id: "t-1", today: day(0), settings: { release_second_pers
 const ST = ["draft","released","in_progress","technically_closed","released","in_progress"], PR = ["low","medium","high","urgent"];
 const TI = ["Remplacement roulement côté accouplement","Vidange et filtres 500 h","Contrôle alignement laser","Fuite presse-étoupe","Révision générale annuelle"];
 const orders: Row[] = Array.from({ length: 48 }, (_, i) => ({ id: `o${i}`, number: `OT-2026-${String(i + 1).padStart(4, "0")}`, title: TI[i % 5], status: ST[i % 6], priority: PR[i % 4], equipment_id: `e${i % 60}`, equipment_code: equipment[i].code, equipment_name: equipment[i].name, notification_number: `AVM-2026-${String(i + 1).padStart(4, "0")}`, planned_start: i % 7 === 6 ? null : day(i % 9 - 3 + Math.floor(i / 3)), planned_end: i % 7 === 6 ? null : day(i % 9 - 3 + Math.floor(i / 3) + (i % 5)), created_by: E2E_USER_ID, created_by_name: "Awa Traoré", created_at: ts(-10), closed_at: null, version: 1, planned_hours: 4 + i % 12, actual_hours: i % 9, parts_value: 12500 * (i % 7), order_type: i % 2 ? "preventive" : "corrective" }));
+/** V485 : un emplacement (ou rien), un équipement, son sous-équipement, une pièce et ses composants. */
+const structure = (equipmentId: string | null, place?: Row) => {
+  const noeuds: Row[] = [];
+  const ajoute = (parent: string | null, kind: string, id: string, code: string, name: string, x: Row = {}) => {
+    const key = parent ? `${parent}/${id}` : id;
+    noeuds.push({ key, parent_key: parent, depth: key.split("/").length - 1, kind, id, code, name, status: null, criticality: null, quantity: null, total: null, unit: null, on_hand: null, note: null, assembly: false, ...x });
+    return key;
+  };
+  const lieu = place ? ajoute(null, "location", place.id, place.code, place.name, { status: "active" }) : null;
+  if (lieu) ajoute(lieu, "item", "i3", "LAMPE", "Lampe d'éclairage", { quantity: 4, total: 4, unit: "U", on_hand: 9 });
+  const e = equipment.find((x) => x.id === equipmentId) ?? equipment[0];
+  const machine = ajoute(lieu, "equipment", e.id, e.code, e.name, { status: "in_service", criticality: "high" });
+  const moteur = ajoute(machine, "equipment", "e51", equipment[51].code, "Moteur d'entraînement", { status: "in_service", criticality: "medium" });
+  const roulement = ajoute(moteur, "item", "i1", "ROUL-6310", "Roulement 6310", { quantity: 2, total: 2, unit: "U", on_hand: 1, assembly: true });
+  ajoute(roulement, "item", "i2", "BILLE-08", "Bille 8 mm", { quantity: 8, total: 16, unit: "U", on_hand: 200 });
+  return { total: noeuds.length, nodes: noeuds };
+};
 /** V466 : les trois types de départ d'une société, et un délai paramétré pour la seule priorité urgente. */
 const NOTICE_TYPES = [
   { id: "ty-dem", code: "DEM", name: "Demande de travaux", category: "request", default_order_type: "corrective", breakdown_default: false, closes_with_order: true, is_default: true, active: true, sort_order: 10, version: 1, used: true },
@@ -196,6 +213,13 @@ const REPONSES: Record<string, (d: Row) => Row> = { read_setup: () => setup, rea
  reject_notification: (d) => ({ notification: { ...(notifications.find((x) => x.id === d.id) ?? notifications[0]), status: "rejected" } }),
  create_order: () => ({ order: { id: "o0" } }), cancel_order: (d) => ({ order: fullOrder(d.id) }),
  read_kpis: () => ({ backlog: { orders: 40, hours: 312, overdue: 9 }, open_notifications: 11, open_alerts: 2, preventive_compliance_pct: 82.5, preventive_due: 40, preventive_on_time: 33, preventive_skipped: 4, preventive_share_pct: 55, failures: 5, mttr_hours: 6.4, mtbf_hours: 310, availability_pct: 97.9, costs: { planned: 4200000, actual: 3900000, committed: 100000 }, failed_plans: 1, availability_equipment_count: 12 }),
+ // V485 : arborescence dépliée, une pièce étant elle-même un ensemble.
+ read_structure: (d) => structure(d.equipment_id), read_assembly: () => ({ version: 1, lines: [{ item_id: "i2", item_code: "BILLE-08", item_name: "Bille 8 mm", unit: "U", quantity: 8, note: null }] }),
+ save_object_bom: () => ({ version: 2, lines: [] }), save_location: () => ({ location: { id: "l2" } }), install: () => ({}),
+ read_location: (d) => { const l = locations.find((x) => x.id === d.id) ?? locations[0]; return { location: { ...l, version: 1, active: true }, path: l.id === "l0" ? [] : [{ id: "l0", code: "SITE", name: "Site minier" }],
+   structure: structure(null, l), bom: { version: 1, lines: [{ item_id: "i1", item_code: "ROUL-6310", item_name: "Roulement 6310", unit: "U", quantity: 2, note: "Réserve" }] },
+   counts: { locations: 1, equipment: 2, open_orders: 3, open_notifications: 1 }, orders: orders.slice(0, 3), notifications: notifications.slice(0, 2),
+   plans: [{ id: "p1", code: "PM-00001", name: "Graissage mensuel", status: "active", equipment_code: "EQ-0001" }], events: [{ seq: 1, action: "save_bom", actor_name: "Awa Traoré", occurred_at: ts(-2) }] }; },
  read_equipment_detail: (d) => ({ bom_version: 0, equipment: equipment.find((e) => e.id === d.id) ?? equipment[0], object: { technical_status: "in_service", version: 1, commissioned_on: day(-400), decommissioned_on: null, decommission_reason: null, availability_calendar_id: null, availability_hours_per_day: null, criticality: "high" }, installations: d.id === "e4" ? [] : [{ id: "x", location_code: "SITE-BRO-L1", location_name: "Ligne 1", parent_code: null, parent_name: null, installed_at: ts(-300), installed_by_name: "Awa Traoré", removed_at: null, removed_by_name: null, removal_reason: null, install_reason: null }], children: equipment.slice(51, 54), orders: orders.slice(0, 8), notifications: notifications.slice(0, 6), bom: [{ item_id: "i1", item_code: "ROUL-6310", item_name: "Roulement 6310", unit: "U", quantity: 2, note: null }], events: [{ seq: 1, action: "commission", actor_name: "Awa Traoré", occurred_at: ts(-300) }], characteristics: [] }) };
 
 /** Simule la fonction `maintenance` ; renvoie les actions demandées que ce jeu ne connaît pas. */

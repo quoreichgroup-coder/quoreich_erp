@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { identifiants, RUN, surveiller, verifierSocieteE2E } from "./outils";
-import { chercherEquipement, actionOrdre } from "./maintenance-outils";
+import { chercherEquipement, codeAttribue, actionOrdre } from "./maintenance-outils";
 
 /*
  * Maintenance (module « en développement ») à la largeur d'un téléphone (390 px) : aucune page ni aucun onglet ne
@@ -93,7 +93,7 @@ async function separationDesTaches(page: Page, active: boolean) {
 
 test("maintenance : déclarer, saisir les contrôles et joindre une preuve au téléphone", async ({ page }, testInfo) => {
   const obs = surveiller(page);
-  const equipement = `Pompe terrain ${RUN}`, gamme = `GT${RUN}`.slice(0, 30), objet = `Vibration pompe ${RUN}`;
+  const equipement = `Pompe terrain ${RUN}`, objet = `Vibration pompe ${RUN}`;
 
   obs.etape("préparation au bureau : équipement et gamme avec un contrôle, libérée");
   await page.goto("/");
@@ -116,7 +116,6 @@ test("maintenance : déclarer, saisir les contrôles et joindre une preuve au t�
   await page.goto("/maintenance/master-data?tab=task-lists");
   await page.getByRole("button", { name: "Nouvelle gamme" }).click();
   d = page.getByRole("dialog");
-  await d.getByLabel("Code *").fill(gamme);
   await d.getByLabel("Nom *").fill(`Ronde pompe ${RUN}`);
   await d.getByLabel("Opération 1 *").fill("Contrôler les vibrations");
   await d.getByLabel("Heures").fill("1");
@@ -124,6 +123,7 @@ test("maintenance : déclarer, saisir les contrôles et joindre une preuve au t�
   await d.getByLabel("Contrôle 1 *").fill("Fixations serrées");
   await d.getByRole("button", { name: "Enregistrer" }).click();
   await expect(d).toBeHidden();
+  const gamme = await codeAttribue(page, `Ronde pompe ${RUN}`, /GAM-\d+/);
   const v1 = page.locator("tr").filter({ hasText: `${gamme} v1` });
   await v1.getByRole("button", { name: "Libérer" }).click();
   await expect(v1).toContainText("Libérée");

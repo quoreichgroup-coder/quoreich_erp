@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { FieldSelect, formatDate } from "@/components/maintenance/MaintenanceCommon";
-import { FormDialog, TextField } from "@/components/maintenance/MaintenanceForms";
+import { CodeField, FormDialog, TextField } from "@/components/maintenance/MaintenanceForms";
 import {
   SHUTDOWN_STATUS_LABEL, groupableOrders,
   type MaintenancePlanningOrder, type MaintenanceSetup, type MaintenanceShutdown, type ShutdownStatus,
@@ -68,7 +68,6 @@ export function ShutdownsCard({ setup, shutdowns, orders, canPlan, busy, run }: 
 function ShutdownDialog({ setup, item, busy, onClose, onSubmit }: {
   setup: MaintenanceSetup; item: MaintenanceShutdown | null; busy: boolean; onClose: () => void; onSubmit: (d: Record<string, unknown>) => void;
 }) {
-  const [code, setCode] = useState(item?.code ?? "");
   const [name, setName] = useState(item?.name ?? "");
   const [location, setLocation] = useState(item?.functional_location_id ?? "");
   const [start, setStart] = useState(item?.start_date ?? "");
@@ -76,12 +75,12 @@ function ShutdownDialog({ setup, item, busy, onClose, onSubmit }: {
   const [status, setStatus] = useState<ShutdownStatus>(item?.status ?? "planned");
   const [notes, setNotes] = useState(item?.notes ?? "");
   return <FormDialog title={item ? tr("maintenance:tpl.shutdown_code", { code: item.code }) : tr("maintenance:shutdowns.nouvel_arret")} busy={busy}
-    canSubmit={Boolean(code.trim() && name.trim() && start && end && end >= start)} onClose={onClose}
+    canSubmit={Boolean(name.trim() && start && end && end >= start)} onClose={onClose}
     onSubmit={() => onSubmit({
-      ...(item ? { id: item.id, expected_version: item.version, status } : { code }),
+      ...(item ? { id: item.id, expected_version: item.version, status } : {}),
       name, functional_location_id: location || null, start_date: start, end_date: end, notes: notes.trim() || null,
     })}>
-    <TextField id="eam-shutdown-code" label={tr("maintenance:shutdowns.code")} value={code} onChange={setCode} disabled={Boolean(item)} />
+    <CodeField id="eam-shutdown-code" code={item?.code} />
     <TextField id="eam-shutdown-name" label={tr("maintenance:shutdowns.nom")} value={name} onChange={setName} />
     <FieldSelect id="eam-shutdown-location" label={tr("maintenance:shutdowns.emplacement_fonctionnel")} value={location} onChange={setLocation} placeholder="—"
       options={setup.locations.map((l) => ({ value: l.id, label: `${l.code} — ${l.name}` }))} />

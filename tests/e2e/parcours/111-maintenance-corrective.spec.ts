@@ -154,12 +154,21 @@ test("maintenance corrective : anomalie, ordre, pièces, temps, clôture techniq
     await expect(page.getByTestId("eam-order-part-moves")).toContainText("Mauvaise quantité");
     await expect(page.getByTestId("eam-order-parts").locator("tbody tr").getByRole("cell")).toContainText([piece, "Prévu3", "Sorti0", "Retourné0", "Reste à sortir3", "Disponible10"]);
 
-    obs.etape("pièces sorties puis une retournée");
-    await actionOrdre(page, "Sortir des pièces");
-    d = page.getByRole("dialog");
-    await d.getByLabel(new RegExp(`${piece}.*disponible 10`)).fill("2");
-    await d.getByRole("button", { name: "Sortir" }).click();
-    await expect(d).toBeHidden();
+    // V482 : la liste de prélèvement dit quoi prendre et où ; elle s'imprime, puis la même fenêtre sort les pièces.
+    obs.etape("liste de prélèvement imprimée, pièces sorties, puis une retournée");
+    const adresseOrdre = page.url();
+    await page.goto("/maintenance/transactions?tab=orders");
+    await page.locator("tr").filter({ hasText: `Fuite ${RUN}` }).getByRole("checkbox").check();
+    await page.getByTestId("eam-orders-bulk").getByRole("button", { name: "Liste de prélèvement (1)" }).click();
+    const liste = page.getByTestId("eam-pick-list");
+    await expect(liste).toContainText(piece);
+    const [pdf] = await Promise.all([page.waitForEvent("download"), liste.getByRole("button", { name: "Exporter" }).click().then(() => page.getByTestId("btn-document-pdf-download").click())]);
+    await pdf.saveAs(testInfo.outputPath("liste-de-prelevement.pdf"));
+    await testInfo.attach("liste-de-prelevement.pdf", { path: testInfo.outputPath("liste-de-prelevement.pdf"), contentType: "application/pdf" });
+    await liste.getByLabel(/^Quantité sortie/).fill("2");
+    await liste.getByRole("button", { name: "Sortir du stock (1)" }).click();
+    await expect(liste).toBeHidden();
+    await page.goto(adresseOrdre);
     await expect(page.getByTestId("eam-order-parts").locator("tbody tr").getByRole("cell")).toContainText([piece, "Prévu3", "Sorti2", "Retourné0", "Reste à sortir1", "Disponible8"]);
     await actionOrdre(page, "Retourner des pièces");
     d = page.getByRole("dialog");
