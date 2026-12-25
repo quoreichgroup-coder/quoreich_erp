@@ -266,4 +266,44 @@ class GrandLivreBudgetIT {
       throw new IllegalStateException(e);
     }
   }
+  @Test
+  @Order(4)
+  @DisplayName("réservation à la soumission (V477) : l'approbation ne recontrôle pas, la commande reprend sa demande")
+  void reservationALaSoumission() throws SQLException {
+    preparer();
+    budget("2060", "601=5000");
+    String pr1 = UUID.randomUUID().toString(), l1 = UUID.randomUUID().toString(), pr2 = UUID.randomUUID().toString();
+    owner("INSERT INTO purchase_requisitions (id, tenant_id, requested_by, request_date, description, estimated_total, status) VALUES ('" + pr1 + "', '" + A + "', '" + ADMIN + "', '2060-03-02', 'Ciment', 0, 'draft');"
+        + "INSERT INTO requisition_lines (id, requisition_id, description, quantity, estimated_unit_cost) VALUES ('" + l1 + "', '" + pr1 + "', 'Ciment', 4, 500);"
+        + "UPDATE purchase_requisitions SET status = 'pending_approval' WHERE id = '" + pr1 + "'");
+    assertThat(situation("2060")).isEqualTo("601:5000/2000/0/0/3000");
+
+    // Une seconde demande dépasse : refusée, puis passée par dérogation. Le disponible devient négatif.
+    owner("INSERT INTO purchase_requisitions (id, tenant_id, requested_by, request_date, description, estimated_total, status) VALUES ('" + pr2 + "', '" + A + "', '" + ADMIN + "', '2060-03-03', 'Fers', 0, 'draft');"
+        + "INSERT INTO requisition_lines (requisition_id, description, quantity, estimated_unit_cost) VALUES ('" + pr2 + "', 'Fers', 7, 500)");
+    assertThatThrownBy(() -> owner("UPDATE purchase_requisitions SET status = 'pending_approval' WHERE id = '" + pr2 + "'"))
+        .hasStackTraceContaining("demande 3500 pour 3000 disponibles");
+    asUser(ADMIN, "SELECT budget_override_document('PR', '" + pr2 + "', 'Hausse de l''acier')::text");
+    owner("UPDATE purchase_requisitions SET status = 'pending_approval' WHERE id = '" + pr2 + "'");
+    assertThat(situation("2060")).isEqualTo("601:5000/5500/0/0/-500");
+
+    // La première demande, déjà réservée, s'approuve : aucune hausse de consommation.
+    owner("UPDATE purchase_requisitions SET status = 'approved' WHERE id = '" + pr1 + "'");
+
+    // Convertie, elle reste réservée tant que la commande est un brouillon.
+    String po = commande("2060-03-05", 2000);
+    owner("INSERT INTO po_lines (po_id, description, quantity, unit_cost, requisition_line_id) VALUES ('" + po + "', 'Ciment', 4, 500, '" + l1 + "');"
+        + "UPDATE purchase_requisitions SET status = 'converted', po_id = '" + po + "' WHERE id = '" + pr1 + "'");
+    assertThat(situation("2060")).as("pas de trou entre la conversion et la soumission").isEqualTo("601:5000/5500/0/0/-500");
+
+    // La commande reprend la réservation de sa demande : elle passe malgré le disponible négatif.
+    soumettre(po);
+    assertThat(situation("2060")).as("commande soumise : pré-engagée").isEqualTo("601:5000/5500/0/0/-500");
+    owner("UPDATE purchase_orders SET status = 'approved' WHERE id = '" + po + "'");
+    assertThat(situation("2060")).isEqualTo("601:5000/3500/2000/0/-500");
+
+    // Une hausse reste contrôlée : nouvelle commande, ou commande plus chère que sa demande.
+    String autre = commande("2060-03-06", 1);
+    assertThatThrownBy(() -> soumettre(autre)).hasStackTraceContaining("Budget dépassé");
+  }
 }

@@ -105,7 +105,8 @@ class ControleBudgetaireIT {
     owner("INSERT INTO ap_invoices (tenant_id, invoice_number, supplier_id, po_id, invoice_date, due_date, subtotal, tax_amount, status, approval_status, created_by)"
         + " VALUES ('" + A + "', 'FF-V73-1', '" + FOURNISSEUR + "', '" + po1 + "', '2039-03-20', '2039-04-20', 30000, 0, 'draft', 'draft', '" + ADMIN + "');"
         + "UPDATE ap_invoices SET approval_status = 'approved', status = 'open' WHERE invoice_number = 'FF-V73-1'");
-    assertThat(disponible()).as("facturé : l'engagé baisse, le réalisé monte d'autant").isEqualTo("120000.00 50000.00 40000.00 30000.00");
+    assertThat(disponible()).as("facturé : l'engagé baisse, le réalisé monte d'autant ; la commande soumise par dérogation (50 000) est pré-engagée (V477)")
+        .isEqualTo("120000.00 50000.00 40000.00 -20000.00");
 
     owner("UPDATE budget_settings SET control_mode = 'warn' WHERE tenant_id = '" + A + "'");
     String po3 = commande(90000);

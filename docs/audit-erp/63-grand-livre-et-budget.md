@@ -144,3 +144,27 @@ Branche `feature/gl/budget`, base `main` `a5ed3a7c` (V473). Audit d'origine du m
 7. **Suivre les dérogations.** Budget → Contrôle : toutes les pièces passées en dépassement, avec leur motif.
 
 Ordre de déploiement : V474 à V476 avant le front. Les écrans Budget appellent `budget_open_commitments`, `budget_gl_reconciliation`, `budget_line_entries` et lisent `control_expense_reports`.
+
+## 10. Réservation à la soumission (V477, 25 décembre 2026)
+
+**Constat.** Rejeu du scénario de recette : une demande de 2 000 000, acceptée à sa soumission, n'était plus approuvable après une dérogation accordée à une autre demande. L'approbation recontrôlait la pièce contre un disponible que la dérogation avait consommé. Même défaut entre la soumission et l'approbation d'une commande, et un trou de réservation entre la conversion d'une demande et la soumission de sa commande.
+
+**Décision du propriétaire : « SAP ».** Le contrôle de disponibilité ne porte que sur une hausse de consommation. Une pièce réserve le budget quand elle est soumise ; ses étapes suivantes ne recontrôlent rien tant que son montant ne monte pas.
+
+**Règles depuis V477.**
+
+| Moment | Effet sur le budget | Contrôle |
+|---|---|---|
+| Demande soumise | pré-engagée | oui |
+| Demande approuvée | inchangé | non |
+| Demande convertie, commande en brouillon | la demande reste pré-engagée | non |
+| Commande soumise | la commande est pré-engagée, la demande libérée | seulement la part au-delà de la demande |
+| Commande approuvée | passe du pré-engagé à l'engagé | non |
+
+Le pré-engagé couvre donc les demandes soumises ou approuvées et les commandes en attente d'approbation. L'engagé reste : commandes approuvées, non encore facturées.
+
+**Fonctions touchées.** `budget_precommitted`, `qerp_module_internal.po_requisition_release`, `check_budget_on_pr`, `check_budget_on_po`. Aucune table ni colonne modifiée. Les factures sans commande et les notes de frais n'étaient déjà contrôlées qu'à la soumission.
+
+**Vérification.** `GrandLivreBudgetIT.reservationALaSoumission` : approbation après dérogation d'une autre pièce, conversion sans trou, commande reprenant sa demande malgré un disponible négatif, refus maintenu pour une commande nouvelle. Rejeu en base du scénario de recette dans les deux ordres.
+
+**Source de la règle SAP.** Contrôle de disponibilité de la gestion budgétaire SAP, d'après la connaissance de l'auteur ; la documentation SAP n'a pas été relue pour cette décision.
