@@ -8,6 +8,7 @@ import type { BudgetRole, BudgetPerms } from "@/lib/budget-roles";
 import { REQUIRED_ROLES, ALL_BUDGET_ROLES } from "@/lib/budget-roles";
 import { useTenantRoleMembers } from "@/hooks/use-role-members";
 import { apiGet, apiPost, isApiEnabled } from "@/api/client";
+import { tr } from "@/i18n";
 
 
 // =====================================================================
@@ -87,7 +88,7 @@ export function useAssignBudgetRole() {
       toast.error(e.message);
     },
     onSuccess: (_d, vars) => {
-      toast.success(vars.action === "assign" ? "Rôle Budget attribué" : "Rôle Budget révoqué");
+      toast.success(vars.action === "assign" ? tr("budget:hooks.role_assigned") : tr("budget:hooks.role_revoked"));
     },
     onSettled: () => {
       qc.invalidateQueries({ queryKey: ["tenant-budget-roles"] });

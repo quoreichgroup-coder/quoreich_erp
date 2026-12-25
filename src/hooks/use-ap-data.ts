@@ -64,6 +64,10 @@ export interface APInvoice {
   approval_status: string;
   created_by: string;
   created_at: string;
+  /** V476 : dépassement de budget signalé à la soumission (facture sans commande) et dérogation accordée. */
+  budget_warning?: string | null;
+  budget_override_reason?: string | null;
+  budget_override_at?: string | null;
   supplier?: { id: string; name: string; payment_terms: number | null };
 }
 

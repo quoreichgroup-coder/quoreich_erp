@@ -29,6 +29,8 @@ export interface ExpenseReport {
   submitted_at: string | null; approved_at: string | null; posted_at: string | null; paid_at: string | null; rejection_reason: string | null;
   cancel_reason: string | null; notes: string | null; journal_entry_id: string | null; payment_journal_entry_id: string | null; advance_applied: number;
   employee?: { first_name: string; last_name: string; matricule: string } | null;
+  /** V476 : dépassement de budget signalé à la soumission et dérogation accordée. */
+  budget_warning?: string | null; budget_override_reason?: string | null; budget_override_at?: string | null;
   lines: ExpenseLine[]; approvals: ExpenseApproval[];
   entry?: { piece_number: string } | null; payment_entry?: { piece_number: string } | null;
 }

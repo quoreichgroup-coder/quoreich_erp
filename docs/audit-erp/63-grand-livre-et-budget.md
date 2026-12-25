@@ -97,3 +97,48 @@ Branche `feature/gl/budget`, base `main` `a5ed3a7c` (V473). Audit d'origine du m
   différé. Elle fixe la gravité pratique de E1, E7 et E9.
 - Effet de l'annulation d'une facture fournisseur approuvée sur l'engagé : aucun chemin trouvé.
 - Les parcours 90 à 94 n'ont été lus que par extraits.
+
+## 8. Réalisation (25/12/2026, décisions D1 à D13 acceptées le 24/12)
+
+| Décision | Livré | Où |
+|---|---|---|
+| D1 | La réception comptabilisée (GRNI) sort de l'engagé : elle est déjà au réalisé. Projets relit la même règle, sans correction propre. | V474 `budget_committed`, `project_committed` |
+| D2 | La commande qui reprend une demande approuvée ne compte pas deux fois : la part reprise est libérée au contrôle. | V474 `po_requisition_release`, `check_budget_on_po` |
+| D3 | Toutes les lignes qui couvrent le compte sont contrôlées, de la plus précise à la plus large. | V474 `budget_availability` |
+| D4 | Contrôle au mois : sans ligne mensuelle, la ligne annuelle sert de repli, mesurée sur l'exercice. | V474 `budget_availability` |
+| D5 | La situation lit le budget de contrôle, sinon le dernier budget clôturé. Approbation et révision refusées sur un exercice clos (QG024). | V474 `budget_reference` ; V475 `budget_assert_year_open` |
+| D6 | Le budget « AAAA » suit l'exercice fiscal de code « AAAA » ou « AAAA-… » ; année civile si l'exercice n'existe pas. | V474 `budget_year_bounds`, `budget_year_of`, `guard_budget_line` |
+| D7 | État « Engagements à reporter » d'un exercice. Aucune écriture. | V476 `budget_open_commitments` ; Rapports |
+| D8 | Les écritures « en attente » de transfert comptent au réalisé budgétaire. | V475 `budget_actual` |
+| D9 | Concordance par compte (grand livre, ligne de budget ou hors budget, en attente) et écritures d'une ligne, sous les droits de l'appelant. | V476 `budget_gl_reconciliation`, `budget_line_entries` ; Rapports, Transactions |
+| D10 | Note de frais contrôlée à la soumission, sur réglage `control_expense_reports` (désactivé par défaut). Paie et amortissements restent constatés. | V476 `check_budget_on_expense_report` ; Paramètres |
+| D11 | Facture sans commande : montants cumulés par ligne de budget, avertissement enregistré, dérogation possible. Une dérogation vaut pour le montant dérogé ; elle ne s'écrit que par `budget_override_document`. | V476 `check_budget_on_ap_invoice`, `guard_budget_override` |
+| D12 | Totaux sans double compte d'une section mère et de sa fille. Six pages Budget en français et en anglais (espace `budget`, 505 clés). | `src/lib/budget-forecast.ts`, pages `Budget*` |
+| D13 | Sans le module Budget actif, aucun contrôle ne bloque. | V475 `tenant_module_active` |
+
+### Vérifications faites
+
+- Java : `GrandLivreBudgetIT` (3 tests, chaque écart E1 à E6 reproduit puis corrigé, D5 à D13 couverts) et 15 classes de non-régression (Budget ×4, Projets ×2, Achats ×3, notes de frais, API, schéma, modules, isolation, contrat) : 71 tests verts.
+- Les trois migrations s'appliquent par Flyway sur une base vide (pile sur site reconstruite) ; 342 paires de jumeaux.
+- Web : typage 0 erreur, lint 0 erreur, `i18n:check` cohérent, 124 tests des fichiers Budget, Fournisseurs et Notes de frais verts, dont `BudgetPages.test.tsx` (11).
+- Parcours sur site 90, 92, 93, 94 verts contre l'API Java en V476. Le 94 ouvre les deux nouveaux rapports et contrôle les huit écrans Budget à 390 px (aucun défilement horizontal).
+
+### Non vérifié ou limité
+
+- Suite web complète sur le poste : 1 592 verts, 10 échecs dans 7 fichiers hors Budget (délais dépassés, mémoire du poste saturée). Deux de ces fichiers échouent à l'identique sans ce travail. La CI tranche.
+- Le dialogue « écritures d'une ligne » et la dérogation sur facture ou note de frais sont testés en composant et en base, pas dans un parcours.
+- Anglais non relu par un tiers ; aucun parcours joué en anglais.
+- Nuage : rien n'est déployé. Les chemins Supabase des nouveaux écrans ne sont pas exécutés.
+- Exercice décalé : la base suit les bornes fiscales ; les graphiques mensuels gardent l'ordre janvier à décembre.
+- Une demande de révision déposée avant la clôture de l'exercice peut encore être validée après (`budget_revision_decide` n'est pas gardée).
+- Le report automatique des engagements sur N+1 attend le geste « solder une commande » des Achats (§3.3).
+
+## 9. Tutoriel du propriétaire
+
+1. **Régler le contrôle.** Budget → Paramètres → Contrôle : mode (désactivé, avertir, bloquer), niveau (exercice ou mois), et la case « Contrôler les notes de frais à la soumission ». Le budget suit l'exercice du calendrier fiscal.
+2. **Lire la situation.** Budget → Transactions → « Engagé et disponible ». Disponible = budget − pré-engagé (demandes) − engagé (commandes non reçues) − réalisé (écritures). Une réception comptabilisée passe de l'engagé au réalisé. Après la clôture du budget, la situation reste lisible, avec la mention « Budget clôturé ».
+3. **Remonter au grand livre.** Cliquer le montant « Réalisé » d'une ligne : la liste des écritures s'ouvre, chaque pièce mène au journal. La mention « en attente » signale une écriture pas encore transférée.
+4. **Contrôler la concordance.** Budget → Rapports → « Concordance grand livre » : charges et produits de l'exercice, couverts ou « Hors budget ». Une charge hors budget est une dépense que personne n'a budgétée.
+5. **Traiter un dépassement.** En mode bloquant, la pièce est refusée avec la ligne de budget et le disponible. Trois issues : réduire la pièce, réviser le budget, ou « Autoriser le dépassement » (droit `budget.override`, motif obligatoire) sur la demande, la commande, la facture sans commande ou la note de frais. Si le montant augmente ensuite, la dérogation est à redemander.
+6. **Clôturer l'exercice.** Avant la clôture, Budget → Rapports → « Engagements à reporter » : les commandes encore engagées pèseront sur l'exercice suivant à leur facturation. Après la clôture de l'exercice, son budget ne s'approuve plus et ne se révise plus.
+7. **Suivre les dérogations.** Budget → Contrôle : toutes les pièces passées en dépassement, avec leur motif.

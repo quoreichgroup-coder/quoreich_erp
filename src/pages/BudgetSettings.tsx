@@ -1,6 +1,10 @@
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { PageHeader } from "@/components/PageHeader";
 import { useState } from "react";
+import { Trans, useTranslation } from "react-i18next";
+import { tr } from "@/i18n";
+import { lazyValue } from "@/i18n/lazy-value";
+import { formatDate } from "@/lib/locale-format";
 import { Link, useSearchParams } from "react-router-dom";
 import { PageShell } from "@/components/PageShell";
 import { Breadcrumb } from "@/components/Breadcrumb";
@@ -19,16 +23,18 @@ import { useFiscalCalendar } from "@/hooks/use-fiscal-calendar";
 import { FISCAL_YEAR_STATUS_LABELS } from "@/lib/fiscal-calendar";
 import { ANNUAL_SPREAD_LABELS, FORECAST_METHOD_LABELS, type AnnualSpread, type ForecastMethod } from "@/lib/budget-forecast";
 
-const ACCOUNT_TYPES: [string, string][] = [["expense", "Charges"], ["revenue", "Produits"], ["asset", "Actif (immobilisations…)"], ["liability", "Passif"], ["equity", "Capitaux propres"]];
+// Libellés traduits à la lecture (langue courante).
+const ACCOUNT_TYPES: [string, string][] = lazyValue<[string, string][]>(() => [["expense", tr("budget:shared.expenses")], ["revenue", tr("budget:shared.revenues")],
+  ["asset", tr("budget:settings.type_asset")], ["liability", tr("budget:settings.type_liability")], ["equity", tr("budget:settings.type_equity")]]);
 import { useBudgetControlSettings, useSaveBudgetControlSettings, DEFAULT_BUDGET_SETTINGS, type BudgetControlSettings } from "@/hooks/use-budget-control";
 
-const tabs = [
-  { id: "general", label: "Contrôle budgétaire", icon: Settings },
-  { id: "alerts", label: "Alertes", icon: AlertTriangle },
-  { id: "approval", label: "Approbation et révisions", icon: Users },
-  { id: "periods", label: "Exercices", icon: Calendar },
-  { id: "roles", label: "Rôles et droits", icon: ShieldCheck },
-];
+const tabs = lazyValue(() => [
+  { id: "general", label: tr("budget:control.title"), icon: Settings },
+  { id: "alerts", label: tr("budget:control.alerts_sheet"), icon: AlertTriangle },
+  { id: "approval", label: tr("budget:settings.tab_approval"), icon: Users },
+  { id: "periods", label: tr("budget:settings.tab_periods"), icon: Calendar },
+  { id: "roles", label: tr("budget:settings.tab_roles"), icon: ShieldCheck },
+]);
 
 /*
  * Paramètres du budget (V78) : chaque onglet lit et écrit la base — plus de tableaux de démonstration.
@@ -36,19 +42,20 @@ const tabs = [
  * calendrier fiscal central (Paramètres → Calendrier fiscal). Écriture : droit budget.settings.
  */
 export default function BudgetSettings() {
+  useTranslation("budget");
   const [params, setParams] = useSearchParams();
   const activeTab = tabs.some((t) => t.id === params.get("tab")) ? params.get("tab")! : "general";
   const setActiveTab = (id: string) => setParams({ tab: id });
 
   return (
     <PageShell>
-      <Breadcrumb items={[{ label: "Comptabilité et finance" }, { label: "Budget et prévisions", href: "/budget" }, { label: "Paramètres" }]} />
-      <GuidanceBanner title="Paramètres du budget" description="Contrôle budgétaire, seuil d'alerte, approbation des révisions, exercices et droits du module. Chaque réglage est propre à la société et désactivable." />
+      <Breadcrumb items={[{ label: tr("budget:shared.finance") }, { label: tr("budget:shared.module"), href: "/budget" }, { label: tr("budget:shared.settings") }]} />
+      <GuidanceBanner title={tr("budget:settings.title")} description={tr("budget:settings.guidance_desc")} />
 
-      <PageHeader title={<span className="inline-flex flex-wrap items-center gap-2">Paramètres du budget</span>} />
+      <PageHeader title={<span className="inline-flex flex-wrap items-center gap-2">{tr("budget:settings.title")}</span>} />
 
       <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as typeof activeTab)}>
-        <TabsList aria-label="Paramètres du budget" className="mb-3">
+        <TabsList aria-label={tr("budget:settings.title")} className="mb-3">
         {tabs.map(t => (
           <TabsTrigger key={t.id} value={t.id} className="gap-1.5">
             <t.icon className="w-3.5 h-3.5" />{t.label}
@@ -63,7 +70,7 @@ export default function BudgetSettings() {
       {activeTab === "periods" && <BudgetFiscalYearsCard />}
       {activeTab === "roles" && (
         <div className="max-w-6xl space-y-3">
-          <p className="text-xs text-muted-foreground max-w-3xl">Les actions du module sont ouvertes par les droits du catalogue (budget.manage, budget.approve, budget.override, budget.forecast, budget.export, budget.settings) : attribuez-les à n'importe quel rôle, y compris sur mesure, depuis <Link className="text-primary underline" to="/settings?tab=roles">Paramètres → Rôles et autorisations</Link>. Ci-dessous, les rôles système du module et leurs titulaires.</p>
+          <p className="text-xs text-muted-foreground max-w-3xl"><Trans i18nKey="budget:settings.roles_intro" components={{ a: <Link className="text-primary underline" to="/settings?tab=roles" /> }} /></p>
           <BudgetRolesPanel />
         </div>
       )}
@@ -83,72 +90,75 @@ function useBudgetSettingsForm() {
   return { canEdit, save, f, setF, v, set: (patch: Partial<BudgetControlSettings>) => setF({ ...v, ...patch }) };
 }
 
-const readOnly = <p className="text-[11px] text-muted-foreground">Lecture seule : le droit « Modifier les paramètres du contrôle budgétaire » (budget.settings) est requis.</p>;
+const readOnlyNote = () => <p className="text-[11px] text-muted-foreground">{tr("budget:settings.read_only_code")}</p>;
 
 function BudgetAlertSettingsCard() {
+  useTranslation("budget");
   const { canEdit, save, f, setF, v, set } = useBudgetSettingsForm();
   const threshold = Number(v.alert_threshold_pct);
   const ok = threshold > 0 && threshold <= 100;
   return (
     <Card className="border-border max-w-2xl" data-testid="budget-alert-settings">
-      <CardHeader className="p-4 pb-2"><CardTitle className="text-sm">Alertes</CardTitle></CardHeader>
+      <CardHeader className="p-4 pb-2"><CardTitle className="text-sm">{tr("budget:control.alerts_sheet")}</CardTitle></CardHeader>
       <CardContent className="p-4 pt-0 space-y-3 text-xs">
-        <p className="text-muted-foreground">Une ligne est <strong>en dépassement</strong> quand son disponible devient négatif (toujours signalé), et <strong>au seuil</strong> quand pré-engagé + engagé + réalisé atteignent ce pourcentage du budget. Le même seuil classe l'atterrissage prévu « proche du budget » dans les prévisions. Écran : Budget → Contrôle.</p>
+        <p className="text-muted-foreground"><Trans i18nKey="budget:settings.alerts_intro" components={{ b: <strong /> }} /></p>
         <div className="flex items-end gap-3">
-          <div className="space-y-1.5"><Label className="text-xs" htmlFor="bc-threshold">Seuil d'alerte (%)</Label>
+          <div className="space-y-1.5"><Label className="text-xs" htmlFor="bc-threshold">{tr("budget:settings.alert_threshold")}</Label>
             <Input id="bc-threshold" type="number" min={1} max={100} className="h-8 w-24 text-xs max-w-full" value={String(v.alert_threshold_pct)} disabled={!canEdit}
               onChange={(e) => set({ alert_threshold_pct: e.target.value === "" ? 0 : Number(e.target.value) })} /></div>
-          {!ok && <p className="text-destructive">Entre 1 et 100 %.</p>}
+          {!ok && <p className="text-destructive">{tr("budget:settings.between_1_100")}</p>}
         </div>
-        {canEdit ? <Button size="sm" className="h-8 text-xs" disabled={!f || !ok || save.isPending} onClick={() => save.mutate(v, { onSuccess: () => setF(null) })}>Enregistrer</Button> : readOnly}
+        {canEdit ? <Button size="sm" className="h-8 text-xs" disabled={!f || !ok || save.isPending} onClick={() => save.mutate(v, { onSuccess: () => setF(null) })}>{tr("budget:shared.save")}</Button> : readOnlyNote()}
       </CardContent>
     </Card>
   );
 }
 
 function BudgetApprovalSettingsCard() {
+  useTranslation("budget");
   const { canEdit, save, f, setF, v, set } = useBudgetSettingsForm();
   const t = Number(v.revision_threshold_pct);
   return (
     <Card className="border-border max-w-2xl" data-testid="budget-approval-settings">
-      <CardHeader className="p-4 pb-2"><CardTitle className="text-sm">Approbation et révisions</CardTitle></CardHeader>
+      <CardHeader className="p-4 pb-2"><CardTitle className="text-sm">{tr("budget:settings.tab_approval")}</CardTitle></CardHeader>
       <CardContent className="p-4 pt-0 space-y-3 text-xs">
         <ul className="list-disc pl-4 space-y-1 text-muted-foreground">
-          <li>Un budget est préparé et soumis avec le droit « Préparer les budgets », puis approuvé avec « Approuver et réviser les budgets » par <strong>une autre personne</strong> que celle qui l'a préparé ou soumis (toujours).</li>
-          <li>Un seul budget approuvé sert au contrôle par exercice ; ses lignes sont figées et ne changent que par révision motivée, conservée avec l'ancien et le nouveau montant.</li>
-          <li>Un dépassement en mode blocage ne passe qu'avec le droit « Autoriser un dépassement de budget », motif obligatoire.</li>
+          <li><Trans i18nKey="budget:settings.approval_rule_1" components={{ b: <strong /> }} /></li>
+          <li>{tr("budget:settings.approval_rule_2")}</li>
+          <li>{tr("budget:settings.approval_rule_3")}</li>
         </ul>
         <div className="flex items-start justify-between gap-3 border-t border-border/60 pt-2">
-          <div><Label className="text-xs" htmlFor="bc-revision-2p">Révisions validées par une autre personne</Label>
-            <p className="text-[11px] text-muted-foreground">Activé : au-delà du seuil, une révision devient une demande (préparateur ou approbateur) qu'un autre approbateur valide ou refuse. Désactivé : l'approbateur révise directement.</p></div>
+          <div><Label className="text-xs" htmlFor="bc-revision-2p">{tr("budget:settings.revision_2p")}</Label>
+            <p className="text-[11px] text-muted-foreground">{tr("budget:settings.revision_2p_hint")}</p></div>
           <Switch id="bc-revision-2p" checked={v.revision_second_person} disabled={!canEdit} onCheckedChange={(c) => set({ revision_second_person: c })} />
         </div>
         <div className="flex items-start justify-between gap-3">
-          <div><Label className="text-xs" htmlFor="bc-revision-threshold">Seuil de la demande (% d'écart)</Label>
-            <p className="text-[11px] text-muted-foreground">Écart entre le nouveau et l'ancien montant de la ligne ; 0 = toute révision est une demande.</p></div>
+          <div><Label className="text-xs" htmlFor="bc-revision-threshold">{tr("budget:settings.revision_threshold")}</Label>
+            <p className="text-[11px] text-muted-foreground">{tr("budget:settings.revision_threshold_hint")}</p></div>
           <Input id="bc-revision-threshold" type="number" min={0} className="h-8 w-24 text-xs max-w-full" value={String(v.revision_threshold_pct)} disabled={!canEdit || !v.revision_second_person}
             onChange={(e) => set({ revision_threshold_pct: e.target.value === "" ? 0 : Number(e.target.value) })} />
         </div>
-        {canEdit ? <Button size="sm" className="h-8 text-xs" disabled={!f || !(t >= 0) || save.isPending} onClick={() => save.mutate(v, { onSuccess: () => setF(null) })}>Enregistrer</Button> : readOnly}
+        {canEdit ? <Button size="sm" className="h-8 text-xs" disabled={!f || !(t >= 0) || save.isPending} onClick={() => save.mutate(v, { onSuccess: () => setF(null) })}>{tr("budget:shared.save")}</Button> : readOnlyNote()}
       </CardContent>
     </Card>
   );
 }
 
 function BudgetFiscalYearsCard() {
+  useTranslation("budget");
   const { data, isPending, error } = useFiscalCalendar();
   const years = data?.years ?? [];
   return (
     <Card className="border-border max-w-2xl" data-testid="budget-fiscal-years">
-      <CardHeader className="p-4 pb-2"><CardTitle className="text-sm">Exercices</CardTitle></CardHeader>
+      <CardHeader className="p-4 pb-2"><CardTitle className="text-sm">{tr("budget:settings.tab_periods")}</CardTitle></CardHeader>
       <CardContent className="p-4 pt-0 space-y-2 text-xs">
-        <p className="text-muted-foreground">Un budget porte sur un exercice (année civile « AAAA ») ; ses lignes sont annuelles ou mensuelles. Les exercices, leurs périodes et leur clôture se gèrent dans le calendrier fiscal central : <Link className="text-primary underline" to="/settings?tab=fiscal">Paramètres → Calendrier fiscal</Link>.</p>
+        <p className="text-muted-foreground"><Trans i18nKey="budget:settings.fiscal_intro" components={{ a: <Link className="text-primary underline" to="/settings?tab=fiscal" /> }} /></p>
         {error && <p className="text-destructive" role="alert">{(error as Error).message}</p>}
-        {isPending ? <p className="text-muted-foreground">Chargement…</p> : years.length === 0
-          ? <p className="text-muted-foreground">Aucun exercice défini : les budgets se contrôlent par année civile.</p>
+        {isPending ? <p className="text-muted-foreground">{tr("budget:shared.loading")}</p> : years.length === 0
+          ? <p className="text-muted-foreground">{tr("budget:settings.no_fiscal_year")}</p>
           : years.map((y) => (
             <div key={y.id} className="flex items-center justify-between p-3 border border-border rounded" data-testid="budget-fiscal-year">
-              <div><div className="font-medium">{y.code}</div><div className="text-muted-foreground">{new Date(y.start_date).toLocaleDateString("fr-FR")} → {new Date(y.end_date).toLocaleDateString("fr-FR")}</div></div>
+              <div><div className="font-medium">{y.code}</div><div className="text-muted-foreground">{formatDate(y.start_date)} → {formatDate(y.end_date)}</div></div>
               <Badge variant={y.status === "open" ? "default" : "outline"} className="text-[10px]">{FISCAL_YEAR_STATUS_LABELS[y.status]}</Badge>
             </div>))}
       </CardContent>
@@ -158,6 +168,7 @@ function BudgetFiscalYearsCard() {
 
 /* Contrôle budgétaire (V73, V77) : mode, niveau, pré-engagement des demandes d'achat, contrôle par section, seuil d'alerte. */
 function BudgetControlSettingsCard() {
+  useTranslation("budget");
   const { data: access } = useMyAccess();
   const canEdit = (access?.permissions ?? []).includes("budget.settings");
   const { data } = useBudgetControlSettings();
@@ -165,7 +176,7 @@ function BudgetControlSettingsCard() {
   const [f, setF] = useState<BudgetControlSettings | null>(null);
   const v = f ?? data ?? DEFAULT_BUDGET_SETTINGS;
   const set = (patch: Partial<BudgetControlSettings>) => setF({ ...v, ...patch });
-  const toggle = (id: string, label: string, hint: string, key: "precommit_requisitions" | "control_requisitions" | "analytic_control", disabled = false) => (
+  const toggle = (id: string, label: string, hint: string, key: "precommit_requisitions" | "control_requisitions" | "analytic_control" | "control_expense_reports", disabled = false) => (
     <div className="flex items-start justify-between gap-3 border-t border-border/60 pt-2">
       <div><Label className="text-xs" htmlFor={id}>{label}</Label><p className="text-[11px] text-muted-foreground">{hint}</p></div>
       <Switch id={id} checked={v[key]} disabled={!canEdit || disabled} onCheckedChange={(c) => set({ [key]: c } as Partial<BudgetControlSettings>)} />
@@ -173,37 +184,43 @@ function BudgetControlSettingsCard() {
   );
   return (
     <Card className="border-border max-w-2xl" data-testid="budget-control-settings">
-      <CardHeader className="p-4 pb-2"><CardTitle className="text-sm">Contrôle budgétaire</CardTitle></CardHeader>
+      <CardHeader className="p-4 pb-2"><CardTitle className="text-sm">{tr("budget:control.title")}</CardTitle></CardHeader>
       <CardContent className="p-4 pt-0 space-y-3 text-xs">
-        <p className="text-muted-foreground">Contrôle à la soumission des demandes d'achat, à la soumission et à l'approbation des commandes, et à la soumission des factures fournisseurs sans commande, contre le budget de contrôle approuvé de l'exercice : disponible = budget − pré-engagé (demandes) − engagé (commandes) − réalisé.</p>
+        <p className="text-muted-foreground">{tr("budget:settings.control_intro")}</p>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div className="space-y-1.5"><Label className="text-xs" htmlFor="bc-mode">Mode</Label>
+          <div className="space-y-1.5"><Label className="text-xs" htmlFor="bc-mode">{tr("budget:settings.mode")}</Label>
             <select id="bc-mode" className="w-full h-8 rounded-md border border-input bg-background px-2 text-xs" value={v.control_mode} disabled={!canEdit} onChange={(e) => set({ control_mode: e.target.value as BudgetControlSettings["control_mode"] })}>
-              <option value="off">Désactivé</option><option value="warn">Avertir (la pièce passe, le dépassement est signalé)</option><option value="block">Bloquer (dépassement autorisé par un habilité)</option>
+              <option value="off">{tr("budget:settings.mode_off")}</option><option value="warn">{tr("budget:settings.mode_warn")}</option><option value="block">{tr("budget:settings.mode_block")}</option>
             </select></div>
-          <div className="space-y-1.5"><Label className="text-xs" htmlFor="bc-level">Niveau</Label>
+          <div className="space-y-1.5"><Label className="text-xs" htmlFor="bc-level">{tr("budget:settings.level")}</Label>
             <select id="bc-level" className="w-full h-8 rounded-md border border-input bg-background px-2 text-xs" value={v.control_level} disabled={!canEdit} onChange={(e) => set({ control_level: e.target.value as BudgetControlSettings["control_level"] })}>
-              <option value="year">Annuel (budget de l'exercice)</option><option value="month">Mensuel (lignes du mois)</option>
+              <option value="year">{tr("budget:settings.level_year")}</option><option value="month">{tr("budget:settings.level_month")}</option>
             </select></div>
         </div>
-        {toggle("bc-precommit", "Pré-engager les demandes d'achat", "Une demande soumise ou approuvée, non encore convertie en commande, réserve le budget.", "precommit_requisitions")}
-        {toggle("bc-control-pr", "Contrôler les demandes d'achat à la soumission", "Comme une commande : refus ou avertissement selon le mode.", "control_requisitions", !v.precommit_requisitions)}
-        {toggle("bc-analytic", "Contrôler les budgets par section analytique", "Une ligne de budget sur une section contrôle les pièces de cette section et de ses sous-sections.", "analytic_control")}
+        {toggle("bc-precommit", tr("budget:settings.precommit"), tr("budget:settings.precommit_hint"), "precommit_requisitions")}
+        {toggle("bc-control-pr", tr("budget:settings.control_pr"), tr("budget:settings.control_pr_hint"), "control_requisitions", !v.precommit_requisitions)}
+        {toggle("bc-analytic", tr("budget:settings.analytic"), tr("budget:settings.analytic_hint"), "analytic_control")}
+        <div className="flex items-start gap-2 border-t border-border/60 pt-2">
+          <input id="budget-control-expense-reports" type="checkbox" className="mt-0.5" checked={v.control_expense_reports} disabled={!canEdit}
+            onChange={(e) => set({ control_expense_reports: e.target.checked })} />
+          <div><Label className="text-xs" htmlFor="budget-control-expense-reports">{tr("budget:settings.control_expenses")}</Label>
+            <p className="text-[11px] text-muted-foreground">{tr("budget:settings.control_expenses_hint")}</p></div>
+        </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 border-t border-border/60 pt-2">
-          <div className="space-y-1.5"><Label className="text-xs" htmlFor="bc-method">Méthode d'atterrissage (prévisions)</Label>
+          <div className="space-y-1.5"><Label className="text-xs" htmlFor="bc-method">{tr("budget:settings.method")}</Label>
             <select id="bc-method" className="w-full h-8 rounded-md border border-input bg-background px-2 text-xs" value={v.forecast_method} disabled={!canEdit}
               onChange={(e) => set({ forecast_method: e.target.value as ForecastMethod })}>
               {(Object.keys(FORECAST_METHOD_LABELS) as ForecastMethod[]).map((k) => <option key={k} value={k}>{FORECAST_METHOD_LABELS[k]}</option>)}
             </select></div>
-          <div className="space-y-1.5"><Label className="text-xs" htmlFor="bc-spread">Répartition mensuelle des lignes annuelles</Label>
+          <div className="space-y-1.5"><Label className="text-xs" htmlFor="bc-spread">{tr("budget:settings.spread")}</Label>
             <select id="bc-spread" className="w-full h-8 rounded-md border border-input bg-background px-2 text-xs" value={v.annual_spread} disabled={!canEdit}
               onChange={(e) => set({ annual_spread: e.target.value as AnnualSpread })}>
               {(Object.keys(ANNUAL_SPREAD_LABELS) as AnnualSpread[]).map((k) => <option key={k} value={k}>{ANNUAL_SPREAD_LABELS[k]}</option>)}
             </select></div>
         </div>
         <fieldset className="border-t border-border/60 pt-2 space-y-1.5">
-          <legend className="text-xs font-medium">Types de comptes budgétables</legend>
-          <p className="text-[11px] text-muted-foreground">Comptes proposés et admis par la base dans les budgets, les imports et les prévisions (ex. immobilisations pour un budget d'investissement).</p>
+          <legend className="text-xs font-medium">{tr("budget:settings.budgetable_types")}</legend>
+          <p className="text-[11px] text-muted-foreground">{tr("budget:settings.budgetable_hint")}</p>
           <div className="flex flex-wrap gap-3">
             {ACCOUNT_TYPES.map(([t, l]) => (
               <label key={t} className="inline-flex items-center gap-1.5 text-xs min-h-11">
@@ -211,10 +228,10 @@ function BudgetControlSettingsCard() {
                   onChange={(e) => set({ budgetable_types: e.target.checked ? [...v.budgetable_types, t] : v.budgetable_types.filter((x) => x !== t) })} />{l}
               </label>))}
           </div>
-          {v.budgetable_types.length === 0 && <p className="text-[11px] text-destructive">Au moins un type.</p>}
+          {v.budgetable_types.length === 0 && <p className="text-[11px] text-destructive">{tr("budget:settings.one_type")}</p>}
         </fieldset>
-        {canEdit ? <Button size="sm" className="h-8 text-xs" disabled={!f || v.budgetable_types.length === 0 || save.isPending} onClick={() => save.mutate(v, { onSuccess: () => setF(null) })}>Enregistrer</Button>
-          : <p className="text-[11px] text-muted-foreground">Lecture seule : le droit « Modifier les paramètres du contrôle budgétaire » est requis.</p>}
+        {canEdit ? <Button size="sm" className="h-8 text-xs" disabled={!f || v.budgetable_types.length === 0 || save.isPending} onClick={() => save.mutate(v, { onSuccess: () => setF(null) })}>{tr("budget:shared.save")}</Button>
+          : <p className="text-[11px] text-muted-foreground">{tr("budget:settings.read_only")}</p>}
       </CardContent>
     </Card>
   );
