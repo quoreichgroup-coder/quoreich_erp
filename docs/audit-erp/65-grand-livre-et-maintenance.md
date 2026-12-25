@@ -227,6 +227,8 @@ Pour les Projets et le Budget, QERP a déjà la forme voulue : depuis le module,
 | D12 | Faut-il un parcours ordre → pièces → temps → journal ? | Oui. | Tests ; il attend le lot des comptes |
 | D13 | Le règlement de l'ordre et la maintenance immobilisable ? | Audit séparé. | Sans objet |
 
+**Réponse du propriétaire (25/12/2026) : D8 à D13 acceptées.** D11 reste à trancher (refuser ou accepter). Réalisation : D8 et D10 d'abord, côté grand livre.
+
 Ordre possible, à décider par vous :
 
 - D8 et D10 ne touchent que le grand livre. Ils peuvent avancer sans attendre la PR #141.
