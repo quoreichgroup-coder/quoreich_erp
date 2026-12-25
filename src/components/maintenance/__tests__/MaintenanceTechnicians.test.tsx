@@ -8,6 +8,7 @@ const read = vi.hoisted(() => ({ result: {} as Record<string, unknown>, calls: [
 vi.mock("@/hooks/use-maintenance", () => ({
   useMaintenanceRead: (_t: string, action: string, data: unknown) => { read.calls.push([action, data]); return read.result; },
   useMaintenanceMutation: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useMaintenanceSetup: () => ({ data: undefined }), useMaintenanceOrder: () => ({ data: undefined }),
   maintenanceErrorMessage: (e: unknown) => String(e),
 }));
 beforeEach(() => { read.calls = []; });

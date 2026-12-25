@@ -9,9 +9,16 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ExportButtons } from "@/components/ExportButtons";
-import { FieldSelect, formatDate, formatHours, LoadError } from "@/components/maintenance/MaintenanceCommon";
+import { FieldSelect, formatDate, formatHours, formatMoment, LoadError } from "@/components/maintenance/MaintenanceCommon";
 import { useRun } from "@/components/maintenance/common/lists";
-import { useMaintenanceRead } from "@/hooks/use-maintenance";
+import { useMaintenanceOrder, useMaintenanceRead, useMaintenanceSetup } from "@/hooks/use-maintenance";
+import { appConfirm } from "@/lib/app-dialogs";
+import { toLocalInput } from "@/lib/maintenance";
+import { EMPTY_SPAN, spanHours, spanPayload, type WorkSpan } from "@/lib/maintenance-release";
+import { WorkSpanFields } from "@/components/maintenance/orders/WorkSpan";
+import { PartsDialog } from "@/components/maintenance/orders/OrderDialogs";
+import { ChecksDialog } from "@/components/maintenance/MaintenanceTaskLists";
+import { JobCardPreview } from "@/components/maintenance/JobCard";
 import { getFormatLocale } from "@/lib/locale-format";
 import { TREND_MONTHS, monthLabel, type TrendMonths } from "@/lib/maintenance-trends";
 import {
@@ -65,8 +72,14 @@ export function AssignDialog({ tenantId, seq, day, current, me, busy, onClose, o
 export function MyWork({ tenantId, onOpenOrder }: { tenantId: string; onOpenOrder: (id: string) => void }) {
   const q = useMaintenanceRead<{ items: MyWorkItem[] }>(tenantId, "read_my_work");
   const { run, busy } = useRun(tenantId);
-  const [entry, setEntry] = useState<MyWorkItem | null>(null);
+  const [entry, setEntry] = useState<{ item: MyWorkItem; finish: boolean } | null>(null);
+  // V468 : outil ouvert depuis la carte (pièces, contrôles, job card) ; l'ordre n'est lu qu'à ce moment.
+  const [tool, setTool] = useState<{ item: MyWorkItem; kind: "parts" | "checks" | "card" } | null>(null);
+  const setup = useMaintenanceSetup(tenantId);
+  const canClose = setup.data?.permissions["maintenance.close"] === true;
   const items = q.data?.items ?? [];
+  const start = (item: MyWorkItem) => void run("start_operation", { id: item.order_id, expected_version: item.order_version,
+    operation_id: item.operation_id }, tr("maintenance:work.started"));
   return <section aria-labelledby="eam-my-work-title" className="space-y-3" data-testid="eam-my-work">
     <div>
       <h2 id="eam-my-work-title" className="text-lg font-semibold">{tr("maintenance:technicians.title")}</h2>
@@ -86,6 +99,11 @@ export function MyWork({ tenantId, onOpenOrder }: { tenantId: string; onOpenOrde
           <CardContent className="space-y-3 text-sm">
             {item.instructions && <p className="whitespace-pre-line text-muted-foreground">{item.instructions}</p>}
             {item.requires_shutdown && <p className="font-medium">{tr("maintenance:technicians.shutdown")}</p>}
+            {(item.notification_number || item.breakdown_open || item.started_at) && <p className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground" data-testid="eam-my-work-facts">
+              {item.notification_number && <span>{tr("maintenance:work.notice", { number: item.notification_number })}</span>}
+              {item.breakdown_open && <span className="font-semibold text-foreground">{tr("maintenance:work.breakdown")}</span>}
+              {item.started_at && <span>{tr("maintenance:work.started_since", { moment: formatMoment(item.started_at) })}</span>}
+            </p>}
             {isUnavailable(item.availability) && <p className="font-medium" data-testid="eam-my-work-unavailable">
               {tr("maintenance:crews.my_work_warning", { state: availabilityLabel(item.availability) })}</p>}
             <dl className="grid grid-cols-3 gap-2">
@@ -94,33 +112,72 @@ export function MyWork({ tenantId, onOpenOrder }: { tenantId: string; onOpenOrde
               <div><dt className="text-xs text-muted-foreground">{tr("maintenance:technicians.remaining")}</dt><dd>{formatHours(remainingPlanned(item))}</dd></div>
             </dl>
             <div className="flex flex-wrap gap-2">
-              <Button className="min-h-11" onClick={() => setEntry(item)}>{tr("maintenance:technicians.enter_time")}</Button>
+              {/* Une seule action mise en avant : démarrer, puis terminer. */}
+              {item.started_at
+                ? <Button className="min-h-11" disabled={busy} onClick={() => setEntry({ item, finish: true })}>{tr("maintenance:work.finish")}</Button>
+                : <Button className="min-h-11" disabled={busy} onClick={() => start(item)}>{tr("maintenance:work.start")}</Button>}
+              <Button className="min-h-11" variant="outline" onClick={() => setEntry({ item, finish: false })}>{tr("maintenance:technicians.enter_time")}</Button>
               <Button className="min-h-11" variant="outline" onClick={() => onOpenOrder(item.order_id)}>{tr("maintenance:technicians.open_order")}</Button>
+            </div>
+            <div role="group" aria-label={tr("maintenance:work.tools", { number: item.order_number, seq: item.seq })} className="flex flex-wrap gap-2" data-testid="eam-my-work-tools">
+              {Number(item.parts_to_issue) > 0 && <Button className="min-h-11" size="sm" variant="ghost" onClick={() => setTool({ item, kind: "parts" })}>
+                {tr("maintenance:work.issue_parts", { count: Number(item.parts_to_issue) })}</Button>}
+              {Number(item.pending_checks) > 0 && <Button className="min-h-11" size="sm" variant="ghost" onClick={() => setTool({ item, kind: "checks" })}>
+                {tr("maintenance:work.enter_checks", { count: Number(item.pending_checks) })}</Button>}
+              <Button className="min-h-11" size="sm" variant="ghost" onClick={() => setTool({ item, kind: "card" })}>{tr("maintenance:work.job_card")}</Button>
             </div>
           </CardContent>
         </Card>
       </li>)}</ul>
     </div>)}
-    {entry && <MyTimeDialog item={entry} busy={busy} onClose={() => setEntry(null)} onSubmit={async (data) => {
-      if (await run("confirm", { id: entry.order_id, expected_version: entry.order_version, operation_id: entry.operation_id, ...data },
-        tr("maintenance:messages.temps_enregistre"))) setEntry(null);
+    {entry && <MyTimeDialog item={entry.item} finish={entry.finish} busy={busy} onClose={() => setEntry(null)} onSubmit={async (data) => {
+      const { item } = entry;
+      if (!await run("confirm", { id: item.order_id, expected_version: item.order_version, operation_id: item.operation_id, ...data },
+        tr("maintenance:messages.temps_enregistre"))) return;
+      setEntry(null);
+      // Dernière opération terminée : la clôture technique est proposée à qui en a le droit.
+      if (data.final === true && Number(item.open_operations) === 1 && canClose
+        && await appConfirm(tr("maintenance:work.close_now", { number: item.order_number }))) onOpenOrder(item.order_id);
     }} />}
+    {tool && <MyWorkTool tenantId={tenantId} item={tool.item} kind={tool.kind} onClose={() => setTool(null)} />}
   </section>;
 }
 
-function MyTimeDialog({ item, busy, onClose, onSubmit }: {
-  item: MyWorkItem; busy: boolean; onClose: () => void; onSubmit: (data: Record<string, unknown>) => void;
+/** Outil d'une carte : l'ordre est lu, puis la fenêtre habituelle de l'ordre s'ouvre (pièces, contrôles) ou l'aperçu de la job card. */
+function MyWorkTool({ tenantId, item, kind, onClose }: { tenantId: string; item: MyWorkItem; kind: "parts" | "checks" | "card"; onClose: () => void }) {
+  const order = useMaintenanceOrder(tenantId, item.order_id);
+  const { run, busy } = useRun(tenantId);
+  if (!order.data) return order.error ? <LoadError query={order} /> : null;
+  const o = order.data;
+  const base = { id: o.id, expected_version: o.version };
+  if (kind === "card") return <JobCardPreview tenantId={tenantId} order={o} onClose={onClose} />;
+  if (kind === "parts") return <PartsDialog order={o} mode="issue" busy={busy} onClose={onClose} onSubmit={async (data) => {
+    if (await run("issue_parts", { ...base, ...data }, tr("maintenance:messages.pieces_sorties_du_stock"))) onClose();
+  }} />;
+  return <ChecksDialog order={o} busy={busy} onClose={onClose} onSubmit={async (data) => {
+    if (await run("record_checks", { ...base, ...data }, tr("maintenance:messages.controles_enregistres"))) onClose();
+  }} />;
+}
+
+function MyTimeDialog({ item, finish = false, busy, onClose, onSubmit }: {
+  item: MyWorkItem; finish?: boolean; busy: boolean; onClose: () => void; onSubmit: (data: Record<string, unknown>) => void;
 }) {
   const [hours, setHours] = useState("");
   const [workDate, setWorkDate] = useState("");
   const [notes, setNotes] = useState("");
-  const [final, setFinal] = useState(false);
-  const parsed = hours.trim() === "" && final ? 0 : Number(hours.replace(",", "."));
-  const valid = Number.isFinite(parsed) && parsed >= 0 && parsed <= 24 && (parsed > 0 || (final && notes.trim() !== ""));
+  const [final, setFinal] = useState(finish);
+  // « Terminer » : le début vient du démarrage, la fin de l'instant présent ; la durée s'en déduit.
+  const [span, setSpan] = useState<WorkSpan>(() => finish && item.started_at
+    ? { start: toLocalInput(item.started_at), end: toLocalInput(new Date().toISOString()), remaining: "" } : EMPTY_SPAN);
+  const fromSpan = hours.trim() === "" ? spanHours(span.start, span.end) : null;
+  const extra = spanPayload(span, final);
+  const parsed = fromSpan !== null ? fromSpan : hours.trim() === "" && final ? 0 : Number(hours.replace(",", "."));
+  const valid = extra !== null && Number.isFinite(parsed) && parsed >= 0 && parsed <= 24 && (parsed > 0 || (final && notes.trim() !== ""));
   return <GuardedDialog busy={busy} onClose={onClose}>
     <DialogContent>
-      <DialogHeader><DialogTitle>{tr("maintenance:technicians.time_title", { number: item.order_number, seq: item.seq })}</DialogTitle></DialogHeader>
-      <div className="space-y-3">
+      <DialogHeader><DialogTitle>{tr(finish ? "maintenance:work.finish_title" : "maintenance:technicians.time_title", { number: item.order_number, seq: item.seq })}</DialogTitle></DialogHeader>
+      <div className="max-h-[70vh] space-y-3 overflow-y-auto">
+        <WorkSpanFields id="eam-my-span" span={span} onChange={setSpan} final={final} />
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1"><Label htmlFor="eam-my-hours">{tr("maintenance:transactions.duree_reelle_heures")}</Label>
             <Input id="eam-my-hours" inputMode="decimal" className="text-base" value={hours} onChange={(e) => setHours(e.target.value)} /></div>
@@ -136,7 +193,8 @@ function MyTimeDialog({ item, busy, onClose, onSubmit }: {
       <DialogError />
       <DialogFooter>
         <GuardedCancel>{tr("maintenance:transactions.annuler")}</GuardedCancel>
-        <Button disabled={busy || !valid} onClick={() => onSubmit({ hours: parsed, work_date: workDate || null, notes: notes || null, final })}>
+        <Button disabled={busy || !valid} onClick={() => onSubmit({ ...(fromSpan !== null ? {} : { hours: parsed }), work_date: workDate || null,
+          notes: notes || null, final, ...extra })}>
           {tr("maintenance:transactions.enregistrer")}</Button>
       </DialogFooter>
     </DialogContent>

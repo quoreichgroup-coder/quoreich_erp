@@ -1,9 +1,10 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Attachments } from "@/components/Attachments";
 import { DocumentPrintButtons } from "@/components/DocumentDetail";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -23,6 +24,8 @@ const t = (key: string, values?: Record<string, unknown>) => tr(`maintenance:not
 
 /**
  * Fiche d'un avis : ce qui a été déclaré, où il en est, son historique et ses pièces jointes.
+ * Elle s'ouvre en panneau à côté de la liste, comme la fiche d'un ordre : la liste reste à vue sur grand écran,
+ * et la fiche la remplace au téléphone et sur tablette.
  * Les actions sont celles de la liste, fournies par elle : la fiche n'a pas de règle à elle.
  */
 export function NotificationSheet({ tenantId, id, onClose, actions }: {
@@ -30,6 +33,10 @@ export function NotificationSheet({ tenantId, id, onClose, actions }: {
 }) {
   const query = useMaintenanceRead<{ notification: MaintenanceNotificationDetail }>(tenantId, "read_notification", { id });
   const n = query.data?.notification;
+  // L'avis ouvert prend le focus : au téléphone il remplace la liste, au clavier et au lecteur d'écran il est annoncé.
+  const heading = useRef<HTMLHeadingElement>(null);
+  const shown = n?.id;
+  useEffect(() => { if (shown) heading.current?.focus(); }, [shown]);
   const rows: [string, ReactNode][] = n ? [
     [t("column_type"), n.type_name ?? "—"],
     [t("field_equipment"), <Link key="e" className="underline underline-offset-4" to={`/maintenance/master-data?tab=equipment&equipment=${n.equipment_id}`}>{n.equipment_code} — {n.equipment_name}</Link>],
@@ -47,17 +54,22 @@ export function NotificationSheet({ tenantId, id, onClose, actions }: {
       ? <Link key="o" className="underline underline-offset-4" to={{ search: `?tab=orders&order=${n.work_order_id}` }} onClick={onClose}>{n.work_order_number}</Link>
       : t("no_order")],
   ] : [];
-  return <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
-    <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto" data-testid="eam-notification-sheet">
-      <DialogHeader>
-        <DialogTitle className="break-words">{n ? `${n.number} — ${n.title}` : t("details")}</DialogTitle>
-      </DialogHeader>
-      <LoadError query={query} />
-      {n && <div className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <MaintenanceStatus status={n.status} label={NOTIFICATION_STATUS_LABEL[n.status]} />
-          <DocumentPrintButtons testId="eam-notification-print" build={() => notificationDocument(n)} />
+  return <Card data-testid="eam-notification-sheet">
+    <CardHeader className="space-y-2">
+      <CardTitle ref={heading} tabIndex={-1} className="scroll-mt-4 break-words leading-tight outline-none max-md:text-xl">
+        {n ? `${n.number} — ${n.title}` : t("details")}</CardTitle>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        {n ? <MaintenanceStatus status={n.status} label={NOTIFICATION_STATUS_LABEL[n.status]} /> : <span />}
+        <div className="flex flex-wrap items-center gap-1">
+          {n && <DocumentPrintButtons testId="eam-notification-print" build={() => notificationDocument(n)} />}
+          <Button variant="ghost" size="sm" className="max-md:min-h-11" onClick={onClose}>{t("sheet_close")}</Button>
         </div>
+      </div>
+    </CardHeader>
+    <CardContent>
+      <LoadError query={query} />
+      {query.isPending && <p className="text-sm text-muted-foreground">{tr("maintenance:transactions.chargement")}</p>}
+      {n && <div className="space-y-4">
         <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
           {rows.map(([label, value]) => <div key={label} className="flex flex-wrap justify-between gap-2 border-b border-border pb-1">
             <dt className="text-muted-foreground">{label}</dt><dd className="text-right">{value}</dd></div>)}
@@ -73,9 +85,8 @@ export function NotificationSheet({ tenantId, id, onClose, actions }: {
           <ul className="space-y-0.5 text-sm">{n.events.map((e) => <li key={e.seq}>
             {formatMoment(e.occurred_at)} · {personName(e.actor_name)} · {eventLabel(e.action)}</li>)}</ul></section>
       </div>}
-      <DialogFooter><Button variant="outline" onClick={onClose}>{t("sheet_close")}</Button></DialogFooter>
-    </DialogContent>
-  </Dialog>;
+    </CardContent>
+  </Card>;
 }
 
 /** Correction d'un avis avant son ordre : seules les valeurs changées partent. */

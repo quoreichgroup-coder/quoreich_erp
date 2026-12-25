@@ -18,6 +18,9 @@ export interface MyWorkItem {
   planned_hours: number; scheduled_on: string | null; my_hours: number; actual_hours: number;
   /** V443 : état de l'appelant au jour prévu (absent, repos, férié…), sans motif. */
   availability?: string;
+  /** V468 : heure de démarrage, avis d'origine, panne ouverte, contrôles et pièces en attente, opérations restantes de l'ordre. */
+  started_at?: string | null; equipment_id?: string | null; work_center_code?: string | null; notification_number?: string | null;
+  breakdown_open?: boolean; pending_checks?: number; parts_to_issue?: number; open_operations?: number;
 }
 
 export interface TechnicianHoursRow { technician_id: string | null; name: string; attributed: boolean; hours: number[]; total: number }
