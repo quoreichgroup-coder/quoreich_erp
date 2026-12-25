@@ -1093,6 +1093,7 @@
     "lot_pending_other": "{{count}} en attente de transfert, {{amount}} {{currency}}",
     "lots": "Lots",
     "lot_identity": "{{journal}}, période {{period}}",
+    "lot_saisie": "Lot de saisie",
     "lot_back": "Retour aux lots",
     "lot_close": "Voir toutes les écritures",
     "lot": "Lot",

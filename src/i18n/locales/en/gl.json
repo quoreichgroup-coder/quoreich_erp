@@ -1093,6 +1093,7 @@
     "lot_pending_other": "{{count}} awaiting transfer, {{amount}} {{currency}}",
     "lots": "Batches",
     "lot_identity": "{{journal}}, period {{period}}",
+    "lot_saisie": "Entry batch",
     "lot_back": "Back to batches",
     "lot_close": "Show all entries",
     "lot": "Batch",

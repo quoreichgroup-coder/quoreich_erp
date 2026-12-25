@@ -56,6 +56,8 @@ type Line = { debit: number; credit: number; description: string | null; account
 type Entry = {
   id: string; entry_number: string; piece_number: string | null; journal_code: string | null; entry_date: string;
   description: string | null; source: string; status: string; batch: { batch_number: string } | null; lines: Line[];
+  /** Lot de saisie de la facture client d'origine (V492). */
+  ar_invoices?: { entry_batch: { id: string; batch_number: string } | null }[] | null;
 };
 
 const tabs = lazyValue(() => ([
@@ -86,7 +88,7 @@ function useGLEntries() {
       for (let from = 0; ; from += 1000) {
         const { data, error } = await (supabase as any).from("journal_entries")
           .select("id, entry_number, piece_number, journal_code, entry_date, description, source, status,"
-            + " batch:journal_batches(batch_number), lines:journal_lines(debit, credit, description, account:gl_accounts(code, name))")
+            + " batch:journal_batches(batch_number), ar_invoices(entry_batch:ar_invoice_batches(id, batch_number)), lines:journal_lines(debit, credit, description, account:gl_accounts(code, name))")
           .eq("tenant_id", tenantId)
           .order("entry_date", { ascending: false }).order("piece_number", { ascending: false })
           .range(from, from + 999);
@@ -100,6 +102,7 @@ function useGLEntries() {
 }
 
 const entryId = (e: Entry) => e.id;
+const entryBatch = (e: Entry) => e.ar_invoices?.[0]?.entry_batch ?? null;
 
 /* ──────── ACTIONS GROUPÉES (écritures) ──────── */
 // Impression des pièces choisies en un seul brouillard ; contre-passation des seules écritures manuelles
@@ -161,6 +164,7 @@ function EntryDialog({ entry, onClose }: { entry: Entry | null; onClose: () => v
             [tr("gl:transactions.journal"), journalLabel(entry.journal_code, journals)],
             [tr("gl:transactions.date"), entry.entry_date], [tr("gl:transactions.origine"), sourceLabel(entry.source)],
             [tr("gl:transactions.statut"), statusLabel(entry.status)], [tr("gl:transactions.lot"), entry.batch?.batch_number ?? "—"],
+            ...(entryBatch(entry) ? [[tr("gl:transactions.lot_saisie"), entryBatch(entry)!.batch_number] as [string, string]] : []),
             [tr("gl:transactions.libelle"), entry.description ?? "—"],
           ]}
           columns={[{ label: tr("gl:transactions.compte") }, { label: tr("gl:transactions.intitule") }, { label: tr("gl:transactions.libelle") }, { label: tr("gl:transactions.debit"), align: "right" }, { label: tr("gl:transactions.credit"), align: "right" }]}
@@ -169,6 +173,7 @@ function EntryDialog({ entry, onClose }: { entry: Entry | null; onClose: () => v
           footer={[[tr("gl:transactions.total_debit"), fmt(sum(entry, "debit"))], [tr("gl:transactions.total_credit"), fmt(sum(entry, "credit"))],
             [tr("gl:transactions.ecart"), fmt(sum(entry, "debit") - sum(entry, "credit")), true]]}
         />
+        {entryBatch(entry) && <Link className="text-sm text-primary underline-offset-2 hover:underline" to={`/receivables/transactions?tab=batches&batch=${entryBatch(entry)!.id}`}>{tr("gl:transactions.lot_saisie")} {entryBatch(entry)!.batch_number}</Link>}
         <GlTransferOrigins entryId={entry.id} />
       </DialogContent>
     </Dialog>
@@ -218,8 +223,8 @@ export default function GLTransactions() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   [entries, activeTab, askedLot, journal, period, search]);
   const lot = useMemo(() => askedLot ? lotSummary(entries.filter((e) => e.batch?.batch_number === askedLot)) : null, [entries, askedLot]);
-  // Un lot ouvert montre une écriture regroupée ET ses origines : l'édition ne garde que les écritures des livres.
-  const printable = useMemo(() => askedLot ? bookedEntries(rows) : rows, [rows, askedLot]);
+  // La liste montre une écriture regroupée ET ses origines, et celles en attente : l'édition ne garde que les écritures des livres, comptées une fois.
+  const printable = useMemo(() => bookedEntries(rows), [rows]);
   const sel = useSelection<Entry>(rows, entryId);
   const counts = useMemo(() => Object.fromEntries(tabs.map((t) => [t.id, entries.filter((e) =>
     t.id === "manual" ? e.source === "manual" : t.id === "reversal" ? e.source === "reversal" : !["manual", "reversal"].includes(e.source)).length])), [entries]);

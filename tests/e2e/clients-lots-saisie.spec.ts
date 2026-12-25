@@ -1,0 +1,103 @@
+import { test, expect, type Page } from "./fixtures/test";
+
+// Lots de saisie des factures clients (V492), base simulée : créer un lot, y mettre une facture, vérifier, comptabiliser.
+const customer = { id: "c1", tenant_id: "t-1", name: "Quincaillerie Moderne de Ouagadougou", payment_terms: 30, credit_limit: 0 };
+const inv = (n: number, date: string, status = "draft", batch = "b1") => ({ id: `i${n}`, tenant_id: "t-1", invoice_number: status === "draft" ? `BROUILLON-000${n}` : `INV-2026-000${n}`,
+  customer_id: "c1", invoice_date: date, due_date: "2027-01-31", subtotal: 100000 * n, tax_amount: 18000 * n, total: 118000 * n, amount_paid: 0, status, created_by: "u", created_at: "2026-12-20T10:00:00Z", customer, entry_batch_id: batch });
+const lot = (id: string, number: string, extra: object) => ({ id, tenant_id: "t-1", batch_number: number, description: null, auto_period: null, created_at: "2026-12-20T10:00:00Z",
+  invoice_count: 0, draft_count: 0, posted_count: 0, total: 0, draft_total: 0, first_date: null, last_date: null, gl_batches: null, ...extra });
+
+async function seed(page: Page, permissions = ["ar.invoice", "accounting.view"]) {
+  const calls: { name: string; body: any }[] = [];
+  const invoices = [inv(2, "2026-12-20"), inv(1, "2026-12-05"), inv(3, "2026-11-10"), inv(4, "2026-12-02", "sent")];
+  const lots = [lot("b1", "LS-FC-000002", { description: "Factures de décembre, chantier Kaya", invoice_count: 4, draft_count: 3, posted_count: 1, total: 1180000, gl_batches: ["LOT-VT-2026-12"] }),
+    lot("b2", "LS-FC-000001", { auto_period: "2026-12" })];
+  const get = (data: unknown[]) => (r: any) => r.request().method() === "GET"
+    ? r.fulfill({ json: data, headers: { "content-range": `0-${Math.max(0, data.length - 1)}/${data.length}`, "access-control-expose-headers": "content-range" } }) : r.fallback();
+  await page.route("**/rest/v1/ar_invoices?*", (r) => get(invoices)(r));
+  await page.route("**/rest/v1/customers?*", (r) => get([customer])(r));
+  await page.route("**/rest/v1/ar_invoice_batch_summary?*", (r) => get(lots)(r));
+  await page.route("**/rest/v1/rpc/my_access", (r) => r.fulfill({ json: { roles: [], permissions } }));
+  for (const name of ["create_ar_invoice_batch", "post_ar_invoice_batch", "move_ar_invoices_to_batch"]) {
+    await page.route(`**/rest/v1/rpc/${name}`, (r) => {
+      const body = r.request().postDataJSON(); calls.push({ name, body });
+      if (name === "create_ar_invoice_batch") { lots.unshift(lot("b3", "LS-FC-000003", { description: body._description })); return r.fulfill({ json: lots[0] }); }
+      if (name === "move_ar_invoices_to_batch") return r.fulfill({ json: body._invoices.length });
+      return r.fulfill({ json: body._invoices.map((id: string) => {
+        const i = invoices.find((x) => x.id === id)!;
+        if (id === "i3") return { invoice_id: id, draft_number: i.invoice_number, invoice_number: null, posted: false, code: "QG003", message: "La période 2026-11 est close pour les comptes clients" };
+        if (!body._simulate) { i.status = "sent"; i.invoice_number = `INV-2026-001${id[1]}`; }
+        return { invoice_id: id, draft_number: "", invoice_number: null, posted: !body._simulate, code: null, message: null };
+      }) });
+    });
+  }
+  return calls;
+}
+
+for (const width of [1440, 390, 320]) {
+  test(`un lot : vérifier, comptabiliser, garder la refusée avec son motif à ${width}px`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: 900 });
+    const calls = await seed(page);
+    await page.goto("/receivables/transactions?tab=batches");
+    await expect(page.getByTestId("ar-batch-row")).toHaveCount(2);
+    await expect(page.getByText(/Factures de décembre 2026 \(lot automatique\)/)).toBeVisible();
+    await page.getByRole("button", { name: "LS-FC-000002" }).click();
+    await expect(page).toHaveURL(/batch=b1/);
+    const rows = page.getByTestId("ar-batch-invoice");
+    await expect(rows).toHaveCount(4);
+    await expect(rows.first()).toContainText("BROUILLON-0003"); // ordre des dates, celui des numéros légaux
+    await expect(page.getByTestId("ar-batch-total")).toContainText(/1.180.000/);
+    await page.getByRole("button", { name: "Vérifier le lot" }).click();
+    await expect(rows.first()).toContainText("La période 2026-11 est close");
+    await expect(rows.filter({ hasText: "Comptabilisée" })).toHaveCount(1);
+    await page.getByRole("button", { name: "Comptabiliser le lot (3)" }).click();
+    await page.getByRole("alertdialog").getByRole("button").last().click();
+    await expect(rows.filter({ hasText: "Comptabilisée" })).toHaveCount(3);
+    await expect(rows.first()).toContainText("La période 2026-11 est close");
+    expect(calls.map((c) => [c.name, c.body._invoices, c.body._simulate])).toEqual([
+      ["post_ar_invoice_batch", ["i3", "i1", "i2"], true], ["post_ar_invoice_batch", ["i3", "i1", "i2"], false]]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+    await info.attach(`lot-saisie-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
+  });
+}
+
+test("comptabiliser une seule facture, puis en déplacer une", async ({ page }) => {
+  const calls = await seed(page);
+  await page.goto("/receivables/transactions?tab=batches&batch=b1");
+  await page.getByRole("checkbox", { name: "Sélectionner BROUILLON-0001" }).check();
+  await page.getByRole("button", { name: "Comptabiliser la sélection (1)" }).click();
+  await page.getByRole("alertdialog").getByRole("button").last().click();
+  await expect(page.getByTestId("ar-batch-invoice").filter({ hasText: "Comptabilisée" })).toHaveCount(2);
+  await page.getByRole("checkbox", { name: "Sélectionner BROUILLON-0002" }).check();
+  await page.getByLabel("Déplacer vers…").selectOption("auto");
+  await expect.poll(() => calls.at(-1)).toEqual({ name: "move_ar_invoices_to_batch", body: { _invoices: ["i2"], _batch: null } });
+  expect(calls[0].body._invoices).toEqual(["i1"]);
+});
+
+test("créer un lot puis y saisir une facture en brouillon", async ({ page }) => {
+  await seed(page);
+  let sent: any;
+  await page.route("**/rest/v1/ar_invoices?*", (r) => { if (r.request().method() !== "POST") return r.fallback(); sent = r.request().postDataJSON(); return r.fulfill({ json: { id: "i9", ...sent } }); });
+  await page.route("**/rest/v1/ar_invoice_lines*", (r) => r.fulfill({ json: [] }));
+  await page.goto("/receivables/transactions?tab=batches");
+  await page.getByRole("button", { name: "Nouveau lot" }).click();
+  await page.getByLabel("Description").fill("Ventes comptoir de la semaine 52");
+  await page.getByRole("button", { name: "Créer le lot" }).click();
+  await expect(page.getByRole("heading", { name: /LS-FC-000003 · Ventes comptoir/ })).toBeVisible();
+  await page.getByRole("button", { name: "Nouvelle facture dans ce lot" }).click();
+  await expect(page.getByLabel("Lot", { exact: true })).toHaveValue("b3");
+  await page.getByLabel("Client *").selectOption("c1");
+  await page.getByLabel("Libellé ligne 1").fill("Ciment 50 kg");
+  await page.getByLabel("Quantité ligne 1").fill("10");
+  await page.getByLabel("Prix unitaire ligne 1").fill("6500");
+  await page.getByRole("button", { name: "Enregistrer en brouillon" }).click();
+  await expect.poll(() => sent?.entry_batch_id).toBe("b3");
+  expect(sent.status).toBe("draft");
+});
+
+test("un lecteur consulte les lots sans pouvoir les modifier", async ({ page }) => {
+  await seed(page, ["ar.receipt"]);
+  await page.goto("/receivables/transactions?tab=batches&batch=b1");
+  await expect(page.getByTestId("ar-batch-invoice")).toHaveCount(4);
+  await expect(page.getByRole("button", { name: /Comptabiliser|Vérifier|Nouvelle facture/ })).toHaveCount(0);
+});

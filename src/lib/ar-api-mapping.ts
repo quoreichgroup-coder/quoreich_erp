@@ -28,6 +28,8 @@ export interface MappedARInvoice {
   currency?: string | null;
   exchange_rate?: number | null;
   fx_total?: number | null;
+  /** Lot de saisie (V492). */
+  entry_batch_id?: string | null;
 }
 
 /**
@@ -55,6 +57,7 @@ export function toARInvoice(view: ArInvoiceView, customers: ReadonlyMap<string, 
     currency: view.currency ?? null,
     exchange_rate: view.exchangeRate ?? null,
     fx_total: view.fxTotal ?? null,
+    entry_batch_id: view.entryBatchId ?? null,
     customer: customer
       ? { id: customer.id, name: customer.name, credit_limit: 0, payment_terms: 0 }
       : undefined,

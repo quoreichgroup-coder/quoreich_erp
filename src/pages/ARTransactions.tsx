@@ -43,6 +43,10 @@ import {
 } from "@/hooks/use-ar-data";
 import { useARGeneralSettings } from "@/hooks/use-ar-data";
 import { useMyAccess } from "@/hooks/use-my-access";
+import { ARInvoiceBatches, batchLabel } from "@/components/ARInvoiceBatches";
+import { useARInvoiceBatches } from "@/hooks/use-ar-batches";
+import { tr } from "@/i18n";
+import { useTranslation } from "react-i18next";
 import { CreditNoteDialog, CreditNotesList } from "@/components/ARCreditNotes";
 import { CustomerStatementDialog } from "@/components/CustomerStatement";
 import { AdvanceDialog, CustomerCreditsList, InvoiceCredits } from "@/components/ARCustomerCredits";
@@ -150,9 +154,11 @@ const addDays = (iso: string, days: number) => {
 };
 
 /* ──────── CREATE INVOICE DIALOG ──────── */
-function CreateInvoiceDialog({ open, onClose, returnFocusRef }: { open: boolean; onClose: () => void; returnFocusRef?: React.RefObject<HTMLButtonElement | null> }) {
+function CreateInvoiceDialog({ open, onClose, returnFocusRef, batchId }: { open: boolean; onClose: () => void; batchId?: string; returnFocusRef?: React.RefObject<HTMLButtonElement | null> }) {
   const { data: customers = [] } = useCustomers();
   const createInvoice = useCreateARInvoice();
+  const { data: batches = [] } = useARInvoiceBatches();
+  const [entryBatch, setEntryBatch] = useState(batchId ?? "");
   const baseCurrency = useBaseCurrency();
   const { data: rates = [] } = useExchangeRates();
   const currencies = currencyChoices(baseCurrency, rates);
@@ -189,7 +195,7 @@ function CreateInvoiceDialog({ open, onClose, returnFocusRef }: { open: boolean;
   const salesAccount = accountingSetup.data?.roles.find((r) => r.roleCode === "SALES_REVENUE")?.accountCode;
   const required = useMemo(() => requiredAxisIds(analyticsSetup.data, salesAccount), [analyticsSetup.data, salesAccount]);
 
-  const handleCreate = async () => {
+  const handleCreate = async (draft: boolean) => {
     if (!form.customer_id) { toast.error("Choisissez un client"); return; }
     if (!allValid || !documentPricesReady(lines, priceContext)) { toast.error("Chaque ligne doit avoir un libellé, une quantité positive, un prix et une remise entre 0 et 100 %"); return; }
     if (totalText === "0.00") { toast.error("Le total de la facture doit être positif"); return; }
@@ -206,6 +212,7 @@ function CreateInvoiceDialog({ open, onClose, returnFocusRef }: { open: boolean;
       await createInvoice.mutateAsync({
         ...header, subtotal: decimalWireValue(subtotalText), tax_amount: decimalWireValue(taxText), total: decimalWireValue(totalText), analytics,
         currency: foreign ? form.currency : null, exchange_rate: foreign ? rateN : null,
+        entry_batch_id: entryBatch || null, draft,
         lines: toSalesLines(lines).map((l) => ({ ...l, tax_code_id: l.tax_code_id ?? undefined })),
       });
       onClose();
@@ -249,6 +256,13 @@ function CreateInvoiceDialog({ open, onClose, returnFocusRef }: { open: boolean;
               <Label htmlFor="ar-invoice-field-3" className="text-xs">Échéance</Label>
               <Input id="ar-invoice-field-3" type="date" className="h-11 sm:h-8 text-base sm:text-xs" value={form.due_date} onChange={e => setForm(f => ({ ...f, due_date: e.target.value }))} />
             </div>
+            <div className="max-w-full min-w-0 space-y-1.5">
+              <Label htmlFor="ar-invoice-batch" className="text-xs">{tr("receivables:batches.field")}</Label>
+              <select id="ar-invoice-batch" className="max-w-full min-w-0 w-full h-11 sm:h-8 px-2 rounded-md border border-input bg-background text-base sm:text-xs" value={entryBatch} onChange={(e) => setEntryBatch(e.target.value)}>
+                <option value="">{tr("receivables:batches.field_auto")}</option>
+                {batches.filter((b) => !b.auto_period).map((b) => <option key={b.id} value={b.id}>{b.batch_number} · {batchLabel(b)}</option>)}
+              </select>
+            </div>
           </div>
           <div className="max-w-full min-w-0 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4" data-testid="ar-invoice-currency">
             <div className="max-w-full min-w-0 space-y-1.5">
@@ -285,7 +299,8 @@ function CreateInvoiceDialog({ open, onClose, returnFocusRef }: { open: boolean;
         </div>
         <DialogFooter>
           <Button variant="outline" size="sm" className="text-xs" onClick={onClose}>Annuler</Button>
-          <Button size="sm" className="text-xs" onClick={handleCreate} disabled={createInvoice.isPending}>
+          <Button variant={batchId ? "default" : "outline"} size="sm" className="text-xs" onClick={() => void handleCreate(true)} disabled={createInvoice.isPending}>{tr("receivables:batches.save_draft")}</Button>
+          <Button variant={batchId ? "outline" : "default"} size="sm" className="text-xs" onClick={() => void handleCreate(false)} disabled={createInvoice.isPending}>
             {createInvoice.isPending ? <Loader2 className="w-3 h-3 animate-spin" /> : "Créer"}
           </Button>
         </DialogFooter>
@@ -532,6 +547,7 @@ function ReceiptsTab({ onOpenInvoice }: { onOpenInvoice: (invoiceId: string, tri
 export default function ARTransactions() {
   const invoiceTrigger = useRef<HTMLButtonElement | null>(null);
   const createTrigger = useRef<HTMLButtonElement | null>(null);
+  useTranslation("receivables");
   const settlementTrigger = useRef<HTMLButtonElement | null>(null);
   const advanceTrigger = useRef<HTMLButtonElement | null>(null);
   const openInvoice = (inv: ARInvoice, trigger: HTMLButtonElement | null = null) => { invoiceTrigger.current = trigger; setSelectedInv(inv); };
@@ -544,9 +560,10 @@ export default function ARTransactions() {
   const [settlementOpen, setSettlementOpen] = useState(false);
   const [paymentInv, setPaymentInv] = useState<ARInvoice | null>(null);
   const [showCreateInvoice, setShowCreateInvoice] = useState(false);
+  const [newInvoiceBatch, setNewInvoiceBatch] = useState<string>();
   const [statementOpen, setStatementOpen] = useState(false);
   const [searchParams, setSearchParams] = useSearchParams();
-  const TABS = ["invoices", "receipts", "credit-notes", "credits", "posting"];
+  const TABS = ["invoices", "batches", "receipts", "credit-notes", "credits", "posting"];
   const tab = TABS.includes(searchParams.get("tab") ?? "") ? searchParams.get("tab")! : "invoices";
   const requestedInvoiceId = searchParams.get("invoice");
   // Aucune lecture par identifiant : seuls les résultats déjà autorisés peuvent ouvrir une pièce.
@@ -626,7 +643,7 @@ export default function ARTransactions() {
       <Breadcrumb items={[{ label: "Ventes et clients", href: "/" }, { label: "Comptes clients", href: "/receivables" }, { label: "Transactions" }]} />
 
       <PageHeader title="Comptes clients — Transactions" description="Factures, encaissements, avoirs, acomptes et crédits clients, comptabilisation" actions={<>
-          {isWriter && <Button size="sm" className="text-xs gap-1.5" ref={createTrigger} onClick={() => setShowCreateInvoice(true)}><Plus className="w-3.5 h-3.5" /> Nouvelle facture client</Button>}
+          {isWriter && <Button size="sm" className="text-xs gap-1.5" ref={createTrigger} onClick={() => { setNewInvoiceBatch(undefined); setShowCreateInvoice(true); }}><Plus className="w-3.5 h-3.5" /> Nouvelle facture client</Button>}
           {canReceive && <Button variant="outline" size="sm" className="text-xs gap-1.5" onClick={event => { settlementTrigger.current = event.currentTarget; setPaymentInv(null); setSettlementOpen(true); }}><CreditCard className="w-3.5 h-3.5" /> Encaissement client</Button>}
           {canReceive && <Button ref={advanceTrigger} variant="outline" size="sm" className="text-xs gap-1.5" onClick={() => setAdvanceOpen(true)}><Receipt className="w-3.5 h-3.5" /> Acompte client</Button>}
           <Button variant="outline" size="sm" className="text-xs gap-1.5" onClick={() => setStatementOpen(true)}><BookOpen className="w-3.5 h-3.5" /> Relevé de compte</Button>
@@ -634,9 +651,10 @@ export default function ARTransactions() {
 
       {/* Une pièce par onglet, comme Approvisionnement (standard de présentation des modules). */}
       {requestedInvoiceId && !isLoading && !linkedInvoice && <p role="status" className="mb-4 rounded-md border border-border p-3 text-sm text-muted-foreground">Pièce associée indisponible dans la société active.</p>}
-      <Tabs value={tab} onValueChange={(v) => setSearchParams((sp) => { sp.set("tab", v); return sp; }, { replace: true })}>
+      <Tabs value={tab} onValueChange={(v) => setSearchParams((sp) => { sp.set("tab", v); sp.delete("batch"); return sp; }, { replace: true })}>
         <TabsList className="h-auto flex-wrap justify-start">
           <TabsTrigger value="invoices">Factures ({invoices.length})</TabsTrigger>
+          <TabsTrigger value="batches">{tr("receivables:batches.tab")}</TabsTrigger>
           <TabsTrigger value="receipts">Encaissements</TabsTrigger>
           <TabsTrigger value="credit-notes">Avoirs</TabsTrigger>
           {<TabsTrigger value="credits">Acomptes et crédits</TabsTrigger>}
@@ -749,6 +767,13 @@ export default function ARTransactions() {
 
         </TabsContent>
 
+        <TabsContent value="batches">
+          {isLoading ? <p role="status" className="p-4 text-sm text-muted-foreground">{tr("receivables:batches.loading")}</p> : <ARInvoiceBatches invoices={invoices} canWrite={isWriter} openBatchId={searchParams.get("batch")}
+            onOpenBatch={(id) => setSearchParams((sp) => { if (id) sp.set("batch", id); else sp.delete("batch"); return sp; }, { replace: true })}
+            onNewInvoice={(b) => { setNewInvoiceBatch(b.auto_period ? undefined : b.id); setShowCreateInvoice(true); }}
+            onOpenInvoice={openInvoice} />}
+        </TabsContent>
+
         <TabsContent value="receipts">
           <ReceiptsTab onOpenInvoice={(id, trigger) => { const inv = invoices.find((i) => i.id === id); if (inv) openInvoice(inv, trigger); }} />
         </TabsContent>
@@ -776,7 +801,7 @@ export default function ARTransactions() {
       </Tabs>
 
       {/* Dialogs */}
-      <CreateInvoiceDialog returnFocusRef={createTrigger} open={showCreateInvoice} onClose={() => setShowCreateInvoice(false)} />
+      <CreateInvoiceDialog key={newInvoiceBatch ?? "auto"} batchId={newInvoiceBatch} returnFocusRef={createTrigger} open={showCreateInvoice} onClose={() => setShowCreateInvoice(false)} />
       <CustomerStatementDialog open={statementOpen} onClose={() => setStatementOpen(false)} />
       <AdvanceDialog open={advanceOpen} onClose={() => setAdvanceOpen(false)} returnFocusRef={advanceTrigger} />
 

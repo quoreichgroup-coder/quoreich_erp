@@ -24,7 +24,7 @@ public class ArInvoiceQuery {
 
   private static final String COLUMNS =
       "id, invoice_number, customer_id, invoice_date, due_date, subtotal, tax_amount, total,"
-          + " amount_paid, status, journal_entry_id, currency, exchange_rate, fx_total, created_at";
+          + " amount_paid, status, journal_entry_id, currency, exchange_rate, fx_total, created_at, entry_batch_id";
 
   private static final RowMapper<ArInvoiceView> MAPPER =
       (rs, i) -> {
@@ -46,7 +46,8 @@ public class ArInvoiceQuery {
             rs.getString("currency"),
             rs.getBigDecimal("exchange_rate"),
             rs.getBigDecimal("fx_total"),
-            rs.getObject("created_at", OffsetDateTime.class));
+            rs.getObject("created_at", OffsetDateTime.class),
+            rs.getObject("entry_batch_id", UUID.class));
       };
 
   /**
@@ -91,7 +92,7 @@ public class ArInvoiceQuery {
   }
 
   /**
-   * Crée une facture émise : insertion en 'draft', puis passage à 'sent' dans la même transaction.
+   * Crée une facture, émise sauf demande de brouillon : insertion en 'draft', puis passage à 'sent' dans la même transaction.
    *
    * <p>Les deux temps sont nécessaires. À l'INSERT, {@code trg_on_ar_invoice_posted} s'exécute
    * avant {@code trg_validate_ar_invoice} (ordre alphabétique des triggers BEFORE) : le total n'est
@@ -104,9 +105,9 @@ public class ArInvoiceQuery {
     UUID id =
         jdbc.queryForObject(
             "INSERT INTO ar_invoices (tenant_id, invoice_number, customer_id, invoice_date,"
-                + " due_date, subtotal, tax_amount, status, created_by, currency, exchange_rate, fx_subtotal, fx_tax_amount)"
+                + " due_date, subtotal, tax_amount, status, created_by, currency, exchange_rate, fx_subtotal, fx_tax_amount, entry_batch_id)"
                 + " VALUES (get_user_tenant_id(auth.uid()), ?, ?, COALESCE(?, CURRENT_DATE), ?, ?,"
-                + " COALESCE(?, 0), 'draft', auth.uid(), ?, ?, ?, ?) RETURNING id",
+                + " COALESCE(?, 0), 'draft', auth.uid(), ?, ?, ?, ?, ?) RETURNING id",
             UUID.class,
             in.invoiceNumber() == null || in.invoiceNumber().isBlank()
                 ? "BROUILLON-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase()
@@ -121,7 +122,8 @@ public class ArInvoiceQuery {
             in.currency() == null || in.currency().isBlank() ? null : in.currency().strip().toUpperCase(),
             in.exchangeRate(),
             in.linesOrEmpty().isEmpty() ? in.subtotal() : null,
-            in.linesOrEmpty().isEmpty() ? in.taxAmount() : null);
+            in.linesOrEmpty().isEmpty() ? in.taxAmount() : null,
+            in.entryBatchId());
     // Sections choisies : posées sur la facture encore en brouillon, lues par
     // on_ar_invoice_posted au passage à 'sent'. Une section d'un autre axe, ou d'une autre
     // société (invisible sous la RLS), est refusée ici avec un message clair ; une section
@@ -163,7 +165,10 @@ public class ArInvoiceQuery {
           a.axisId(),
           a.valueId());
     }
-    jdbc.update("UPDATE ar_invoices SET status = 'sent' WHERE id = ?", id);
+    // Lot de saisie (V492) : le brouillon attend d'être comptabilisé, seul ou avec son lot.
+    if (!Boolean.TRUE.equals(in.draft())) {
+      jdbc.update("UPDATE ar_invoices SET status = 'sent' WHERE id = ?", id);
+    }
     return findById(id).orElseThrow();
   }
 
