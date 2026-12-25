@@ -1,4 +1,5 @@
 import { lazy, Suspense } from "react";
+import { TrendsWait } from "@/components/maintenance/reliability/TrendsWait";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -70,7 +71,7 @@ function Dashboard({ tenantId, today, permissions }: { tenantId: string; today: 
     </div>
     {reports && <p className="text-xs text-muted-foreground" data-testid="kpi-maintenance-period">{tr("maintenance:charts.tiles_period")}</p>}
     {!reports && <p className="text-xs text-muted-foreground">{tr("maintenance:audit.kpi_reports_right")}</p>}
-    {reports && <Suspense fallback={null}><MaintenanceTrends tenantId={tenantId} variant="dashboard" /></Suspense>}
+    {reports && <Suspense fallback={<TrendsWait cards={4} title />}><MaintenanceTrends tenantId={tenantId} topic="dashboard" /></Suspense>}
     <ListTruncated lists={[orders.data, notifications.data]} />
     <Card>
       <CardHeader><CardTitle>{tr("maintenance:dashboard.ordres_en_retard")}</CardTitle></CardHeader>

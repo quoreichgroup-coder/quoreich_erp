@@ -51,6 +51,7 @@ export function NotificationSheet({ tenantId, id, onClose, actions }: {
     [t("field_cause"), n.cause_label ?? "—"],
     [t("field_damage"), n.damage_label ?? "—"],
     [t("field_part"), n.object_part_label ?? "—"],
+    ...(n.detection_label ? [[tr("maintenance:reliability.detection"), n.detection_label] as [string, ReactNode]] : []),
     ...(n.activity_hours ? [[tr("maintenance:quick_work.minor_hours"), formatHours(n.activity_hours)] as [string, ReactNode]] : []),
     [t("field_order"), n.work_order_id
       ? <Link key="o" className="underline underline-offset-4" to={{ search: `?tab=orders&order=${n.work_order_id}` }} onClick={onClose}>{n.work_order_number}</Link>
@@ -106,7 +107,7 @@ export function EditNotificationDialog({ setup, types, notification, busy, onClo
     type_id: notification.type_id ?? "", equipment_id: notification.equipment_id, title: notification.title,
     description: notification.description ?? "", priority: notification.priority as string, observed_at: toLocalInput(notification.observed_at),
     desired_start: day(notification.desired_start), desired_end: day(notification.desired_end), symptom_id: notification.symptom_id ?? "",
-    damage_id: notification.damage_id ?? "", object_part_id: notification.object_part_id ?? "", cause_id: notification.cause_id ?? "",
+    damage_id: notification.damage_id ?? "", object_part_id: notification.object_part_id ?? "", cause_id: notification.cause_id ?? "", detection_id: notification.detection_id ?? "",
     breakdown_start: toLocalInput(notification.breakdown_start), breakdown_end: toLocalInput(notification.breakdown_end),
   };
   type Field = keyof typeof initial;
@@ -148,7 +149,7 @@ export function EditNotificationDialog({ setup, types, notification, busy, onClo
     <Label htmlFor={`eam-edit-notice-${key}`}>{text}</Label>
     <Input id={`eam-edit-notice-${key}`} type={kind} value={form[key]} disabled={locked} min={min || undefined}
       max={kind === "datetime-local" ? now : undefined} onChange={(e) => set(key)(e.target.value)} /></div>;
-  const symptoms = refs("symptom", form.symptom_id), damages = refs("damage", form.damage_id), parts = refs("object_part", form.object_part_id), causes = refs("cause", form.cause_id);
+  const symptoms = refs("symptom", form.symptom_id), damages = refs("damage", form.damage_id), parts = refs("object_part", form.object_part_id), causes = refs("cause", form.cause_id), detections = refs("detection", form.detection_id);
   return <GuardedDialog busy={busy} onClose={onClose}>
     <DialogContent className="max-w-2xl">
       <DialogHeader><DialogTitle>{t("edit_title", { number: notification.number })}</DialogTitle></DialogHeader>
@@ -175,6 +176,7 @@ export function EditNotificationDialog({ setup, types, notification, busy, onClo
           {canFailure && damages.length > 0 && <FieldSelect id="eam-edit-notice-damage" label={label(t("field_damage"), "damage")} value={form.damage_id} onChange={set("damage_id")} placeholder="—" options={damages} />}
           {canFailure && parts.length > 0 && <FieldSelect id="eam-edit-notice-part" label={label(t("field_part"), "object_part")} value={form.object_part_id} onChange={set("object_part_id")} placeholder="—" options={parts} />}
           {canFailure && causes.length > 0 && <FieldSelect id="eam-edit-notice-cause" label={t("field_cause")} value={form.cause_id} onChange={set("cause_id")} placeholder="—" options={causes} />}
+          {canFailure && detections.length > 0 && <FieldSelect id="eam-edit-notice-detection" label={tr("maintenance:reliability.detection")} value={form.detection_id} onChange={set("detection_id")} placeholder="—" options={detections} />}
         </div>
         {can("settings") && [symptoms, damages, parts, causes].some((x) => x.length === 0) && <p className="text-xs text-muted-foreground">
           {t("references_hint")} <Link className="underline underline-offset-4" to="/maintenance/settings?tab=base">{t("references_link")}</Link></p>}

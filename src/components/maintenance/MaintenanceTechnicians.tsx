@@ -1,4 +1,4 @@
-import { TechnicianChart } from "@/components/maintenance/charts-lazy";
+import { TechnicianChart } from "@/components/maintenance/MaintenanceCharts";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";

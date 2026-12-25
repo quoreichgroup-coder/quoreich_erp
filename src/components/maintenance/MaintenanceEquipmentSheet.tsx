@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowLeft } from "lucide-react";
 import { Link } from "react-router-dom";
 import { LinesTable, Section } from "@/components/maintenance/common/lines";
+import { CriticalitySection } from "@/components/maintenance/reliability/CriticalitySection";
 import { StructureTree } from "@/components/maintenance/equipment/StructureTree";
 import type { Structure } from "@/lib/maintenance-structure";
 import { MaintenanceStatus } from "@/components/maintenance/common/status";
@@ -57,7 +58,7 @@ export function EquipmentSheet({ tenantId, setup, id, onClose }: {
   const shown = d?.equipment.id;
   useEffect(() => { if (shown) title.current?.focus(); }, [shown]);
   const sections = d?.object ? [
-    ["eam-sheet-status", tr("maintenance:ui.identity")], ["eam-sheet-orders", tr("maintenance:equipment_sheet.ordres_de_travail")],
+    ["eam-sheet-status", tr("maintenance:ui.identity")], ["eam-sheet-criticality", tr("maintenance:reliability.section")], ["eam-sheet-orders", tr("maintenance:equipment_sheet.ordres_de_travail")],
     ["eam-sheet-notifications", tr("maintenance:equipment_sheet.notifications")], ["eam-sheet-bom", tr("maintenance:equipment_sheet.nomenclature")], ["eam-sheet-structure", tr("maintenance:structure.title")],
     ["eam-sheet-warranties", tr("maintenance:warranties.title")],
     ["eam-sheet-installations", tr("maintenance:equipment_sheet.installations")], ["eam-sheet-log", tr("maintenance:equipment_sheet.journal")],
@@ -95,6 +96,7 @@ export function EquipmentSheet({ tenantId, setup, id, onClose }: {
             {d!.children.length > 0 && <div><h4 className="font-medium">{tr("maintenance:equipment_sheet.sous_equipements_installes")}</h4>
               <ul>{d!.children.map((x) => <li key={x.id}><Link className={link} to={{ search: `?tab=equipment&equipment=${x.id}` }}>{x.code}</Link> — {x.name}</li>)}</ul></div>}
           </div></Section>
+          <CriticalitySection tenantId={tenantId} detail={d!} canEdit={canEdit} />
           <Section id="eam-sheet-orders" title={tr("maintenance:equipment_sheet.ordres_de_travail")}>
             <LinesTable label={tr("maintenance:equipment_sheet.ordres_de_travail")} empty={tr("maintenance:equipment_sheet.aucun")}
               columns={[{ label: tr("maintenance:ui.number"), whole: true, wide: true }, { label: tr("maintenance:ui.title"), primary: true }, { label: tr("maintenance:ui.status") }, { label: tr("maintenance:ui.actual"), numeric: true }]}

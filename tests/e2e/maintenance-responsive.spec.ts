@@ -6,11 +6,11 @@ const LARGEURS = [320, 390, 768, 1440];
 const T = "/maintenance/transactions?tab=", D = "/maintenance/master-data?tab=";
 const PAGES = ["/maintenance", `${T}notifications`, `${T}orders`, `${T}orders&order=o2`, `${T}preventive`, `${T}planning`, `${T}my-work`,
   `${T}planning&view=orders`, `${T}planning&view=shutdowns`, `${T}planning&view=baselines`,
-  `${D}equipment`, `${D}equipment&equipment=e0`, `${D}locations`, `${D}work-centers`, `${D}calendars`, `${D}task-lists`, `${D}classes`, `${D}crews`,
+  `${D}equipment`, `${D}equipment&equipment=e0`, `${D}locations`, `${D}work-centers`, `${D}calendars`, `${D}task-lists`, `${D}classes`, `${D}crews`, `${D}critical-parts`,
   `${T}preventive&section=points`, `${T}preventive&section=alerts`, `${T}preventive&section=forecast`,
-  "/maintenance/reporting", "/maintenance/reporting?tab=reliability", "/maintenance/reporting?tab=trends", "/maintenance/reporting?tab=technicians",
+  "/maintenance/reporting", "/maintenance/reporting?tab=reliability", "/maintenance/reporting?tab=work", "/maintenance/reporting?tab=technicians",
   "/maintenance/reporting?tab=orders", "/maintenance/control", "/maintenance/settings",
-  ...["orders", "execution", "planning", "warranties"].map((x) => `/maintenance/settings?tab=${x}`)];
+  ...["orders", "execution", "planning", "reliability", "warranties"].map((x) => `/maintenance/settings?tab=${x}`)];
 
 const cadre = async (l: Locator) => {
   const b = await l.boundingBox();
@@ -58,11 +58,11 @@ for (const width of [...LARGEURS, 1024]) test(`aucun débordement à ${width}px`
   expect(inconnues).toEqual([]);
 });
 
-// Lot E1 : graphiques de tendance dessinés, dans l'écran, empilés au téléphone (tableau de bord : 4 ; Rapports : 6).
+// Lot E1 : graphiques de tendance dessinés, dans l'écran, empilés au téléphone (tableau de bord : 4 ; dans chaque rapport, ceux de son sujet).
 for (const width of LARGEURS) test(`tendances à ${width}px : graphiques dessinés sans débordement`, async ({ page }) => {
   await page.setViewportSize({ width, height: 900 });
   const inconnues = await seedMaintenance(page);
-  for (const [chemin, variante, nombre] of [["/maintenance", "dashboard", 4], ["/maintenance/reporting?tab=trends", "full", 6]] as const) {
+  for (const [chemin, variante, nombre] of [["/maintenance", "dashboard", 4], ["/maintenance/reporting?tab=trends", "work", 2], ["/maintenance/reporting?tab=reliability", "reliability", 4], ["/maintenance/reporting", "costs", 1]] as const) {
     await page.goto(chemin);
     const zone = page.getByTestId(`eam-trends-${variante}`);
     await expect(zone.locator(".recharts-surface")).toHaveCount(nombre, { timeout: 30_000 });

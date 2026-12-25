@@ -1,20 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { costBars, isOverloaded, loadBars, paretoBars, technicianBars } from "@/lib/maintenance-charts";
-import type { MaintenanceCostRow, MaintenanceParetoRow } from "@/lib/maintenance";
+import { costBars, isOverloaded, loadBars, technicianBars } from "@/lib/maintenance-charts";
+import type { MaintenanceCostRow } from "@/lib/maintenance";
 
-const pareto = (n: number): MaintenanceParetoRow[] => Array.from({ length: n }, (_, i) => ({ code: `C${i}`, label: `Cause ${i}`, events: n - i, hours: i, cumulative_pct: (i + 1) * 5 }));
 const cost = (number: string, planned: number, actual: number) => ({ id: number, number, title: "x", planned_total: planned, actual_total: actual } as unknown as MaintenanceCostRow);
 
 describe("graphes de suivi", () => {
-  it("Pareto : garde l'ordre et le cumul de la base, borne à dix et rend le total", () => {
-    const { bars, total } = paretoBars(pareto(13));
-    expect(total).toBe(13);
-    expect(bars).toHaveLength(10);
-    expect(bars.map((b) => b.code).slice(0, 3)).toEqual(["C0", "C1", "C2"]);
-    expect(bars[1]).toMatchObject({ events: 12, cumulative: 10 });
-    expect(paretoBars([])).toEqual({ total: 0, bars: [] });
-  });
-
   it("coûts : les plus gros réels d'abord, puis le prévu ; un ordre sans coût n'est pas tracé", () => {
     const { bars, total } = costBars([cost("A", 10, 0), cost("B", 5, 80), cost("C", 0, 0), cost("D", 30, 0), cost("E", 1, 80)]);
     expect(total).toBe(4);

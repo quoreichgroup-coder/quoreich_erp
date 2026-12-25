@@ -1,4 +1,5 @@
 import { lazy, Suspense } from "react";
+import { TrendsWait } from "@/components/maintenance/reliability/TrendsWait";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { ExportButtons } from "@/components/ExportButtons";
@@ -15,12 +16,13 @@ import { tr } from "@/i18n";
 import { useTranslation } from "react-i18next";
 const WorkIndicators = lazy(() => import("@/components/maintenance/MaintenanceWorkIndicators").then((m) => ({ default: m.WorkIndicators })));
 const MaintenanceTrends = lazy(() => import("@/components/maintenance/MaintenanceTrends"));
+const EquipmentCostsReport = lazy(() => import("@/components/maintenance/reliability/EquipmentCosts").then((m) => ({ default: m.EquipmentCostsReport })));
 const TechnicianHoursReport = lazy(() => import("@/components/maintenance/MaintenanceTechnicians").then((m) => ({ default: m.TechnicianHoursReport })));
 
 const UnclaimedReport = lazy(() => import("@/components/maintenance/MaintenanceClaims").then((m) => ({ default: m.UnclaimedReport })));
 const MaintenanceWarranties = lazy(() => import("@/components/maintenance/MaintenanceWarranties").then((m) => ({ default: m.MaintenanceWarranties })));
 
-const TABS = ["costs", "work", "reliability", "trends", "technicians", "warranties", "orders"] as const;
+const TABS = ["costs", "work", "reliability", "technicians", "warranties", "orders"] as const;
 
 export default function MaintenanceReporting() {
   // Charge le catalogue Maintenance (suspend jusqu'au chargement) et rerend la page au changement de langue.
@@ -43,7 +45,8 @@ export default function MaintenanceReporting() {
 function Reports({ tenantId, setup, canExport }: { tenantId: string; setup: MaintenanceSetup; canExport: boolean }) {
   const period = useReportPeriod();
   const [params, setParams] = useSearchParams();
-  const asked = params.get("tab");
+  // « Tendances » n'est plus un onglet : chaque évolution est dans le rapport de son sujet. Un ancien lien mène au premier.
+  const asked = params.get("tab") === "trends" ? "work" : params.get("tab");
   const tab = (TABS as readonly string[]).includes(asked ?? "") ? asked! : "costs";
   // Les autres paramètres (?from=&to= d'une tuile du tableau de bord) sont conservés.
   const change = (value: string) => setParams((prev) => { const next = new URLSearchParams(prev); next.set("tab", value); return next; }, { replace: true });
@@ -53,10 +56,13 @@ function Reports({ tenantId, setup, canExport }: { tenantId: string; setup: Main
       <TabsList>
         {TABS.map((t) => <TabsTrigger key={t} value={t}>{tr(`maintenance:reporting.tab_${t}`)}</TabsTrigger>)}
       </TabsList>
-      <TabsContent value="costs"><CostsReport tenantId={tenantId} period={period} canExport={canExport} /></TabsContent>
-      <TabsContent value="work"><Suspense fallback={null}><WorkIndicators tenantId={tenantId} period={period} canExport={canExport} /></Suspense></TabsContent>
-      <TabsContent value="reliability"><ReliabilityReport tenantId={tenantId} period={period} /></TabsContent>
-      <TabsContent value="trends"><Suspense fallback={null}><MaintenanceTrends tenantId={tenantId} canExport={canExport} /></Suspense></TabsContent>
+      <TabsContent value="costs" className="space-y-4"><Suspense fallback={<TrendsWait cards={1} title />}><MaintenanceTrends tenantId={tenantId} topic="costs" canExport={canExport} /></Suspense>
+        <CostsReport tenantId={tenantId} period={period} canExport={canExport} />
+        <Suspense fallback={null}><EquipmentCostsReport tenantId={tenantId} period={period} canExport={canExport} /></Suspense></TabsContent>
+      <TabsContent value="work"><Suspense fallback={null}><WorkIndicators tenantId={tenantId} period={period} canExport={canExport}
+        trends={<MaintenanceTrends tenantId={tenantId} topic="work" canExport={canExport} />} /></Suspense></TabsContent>
+      <TabsContent value="reliability" className="space-y-4"><Suspense fallback={<TrendsWait cards={4} title />}><MaintenanceTrends tenantId={tenantId} topic="reliability" canExport={canExport} /></Suspense>
+        <ReliabilityReport tenantId={tenantId} period={period} canExport={canExport} /></TabsContent>
       <TabsContent value="technicians"><Suspense fallback={null}><TechnicianHoursReport tenantId={tenantId} canExport={canExport} /></Suspense></TabsContent>
       <TabsContent value="warranties"><Suspense fallback={null}><div className="space-y-4"><MaintenanceWarranties tenantId={tenantId} setup={setup} mode="report" />
         <UnclaimedReport tenantId={tenantId} setup={setup} /></div></Suspense></TabsContent>

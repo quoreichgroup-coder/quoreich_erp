@@ -1,4 +1,6 @@
-import { CostChart, ParetoChart } from "@/components/maintenance/charts-lazy";
+import { CostChart, ParetoChart, type ParetoMeasure } from "@/components/maintenance/MaintenanceCharts";
+import { CostBridge, DowntimeCard, RiskMatrix } from "@/components/maintenance/reliability/ReliabilityCharts";
+import { paretoShares } from "@/lib/charts";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -18,7 +20,7 @@ import { formatNumber } from "@/lib/locale-format";
 import { tr } from "@/i18n";
 import { lazyValue } from "@/i18n/lazy-value";
 const pct = (n: number) => `${formatNumber(n, { maximumFractionDigits: 1 })} %`;
-const PARETO_LABEL = lazyValue(() => ({ damage: tr("maintenance:labels.pareto.damage"), cause: tr("maintenance:labels.pareto.cause"), symptom: tr("maintenance:labels.pareto.symptom"), object_part: tr("maintenance:labels.pareto.object_part") } as const));
+const PARETO_LABEL = lazyValue(() => ({ damage: tr("maintenance:labels.pareto.damage"), cause: tr("maintenance:labels.pareto.cause"), symptom: tr("maintenance:labels.pareto.symptom"), object_part: tr("maintenance:labels.pareto.object_part"), detection: tr("maintenance:labels.pareto.detection") } as const));
 
 export type ReportPeriod = { from: string; to: string; setFrom: (v: string) => void; setTo: (v: string) => void };
 
@@ -105,7 +107,7 @@ export function CostsReport({ tenantId, period, canExport }: { tenantId: string;
       </CardHeader>
       <CardContent className="overflow-x-auto">
         <LoadError query={costs} />
-        <CostChart orders={costs.data?.orders ?? []} />
+        <div className="mb-4 grid gap-6 xl:grid-cols-2"><CostBridge orders={costs.data?.orders ?? []} /><CostChart orders={costs.data?.orders ?? []} /></div>
         <GridStatus grid={grid} />
         {paged.search}
         <Table aria-label={tr("maintenance:indicators.couts_par_ordre")} mobileColumns={grid.mobileColumns}>
@@ -123,9 +125,11 @@ export function CostsReport({ tenantId, period, canExport }: { tenantId: string;
 }
 
 /** Fiabilité par équipement et Pareto des défaillances sur la période. */
-export function ReliabilityReport({ tenantId, period }: { tenantId: string; period: ReportPeriod }) {
+export function ReliabilityReport({ tenantId, period, canExport }: { tenantId: string; period: ReportPeriod; canExport: boolean }) {
   const reliability = useMaintenanceRead<MaintenanceReliability>(tenantId, "read_reliability", { from: period.from, to: period.to });
   const [pareto, setPareto] = useState<keyof typeof PARETO_LABEL>("damage");
+  const [measure, setMeasure] = useState<ParetoMeasure>("events");
+  const paretoRows = reliability.data?.pareto[pareto] ?? [];
   const grid = useGrid<MaintenanceReliability["equipment"][number]>("reliability", [
     { key: "equipment", label: tr("maintenance:indicators.equipement"), kind: "primary", text: (e) => `${e.equipment_code} — ${e.equipment_name}`, cell: (e) => <>{e.equipment_code} — {e.equipment_name}</> },
     { key: "failures", label: tr("maintenance:indicators.pannes"), text: (e) => String(e.failures), sort: (e) => Number(e.failures), headClassName: "md:text-right", cellClassName: "md:text-right", cell: (e) => <>{e.failures}</> },
@@ -139,8 +143,14 @@ export function ReliabilityReport({ tenantId, period }: { tenantId: string; peri
   ], reliability.data?.equipment ?? []);
   const paged = usePaged(grid.rows);
   return <div className="space-y-4">
+    {reliability.data && <div className="grid gap-4 xl:grid-cols-2">
+      <DowntimeCard tenantId={tenantId} rows={reliability.data.equipment} /><RiskMatrix rows={reliability.data.equipment} /></div>}
     <Card>
-      <CardHeader><CardTitle>{tr("maintenance:indicators.fiabilite_par_equipement")}</CardTitle></CardHeader>
+      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2"><CardTitle>{tr("maintenance:indicators.fiabilite_par_equipement")}</CardTitle>
+        <ExportButtons label={tr("maintenance:reliability.export")} filename="fiabilite-equipements" disabled={!canExport}
+          rows={grid.rows.map((e): Record<string, string | number> => ({ code: e.equipment_code, equipement: e.equipment_name, pannes: Number(e.failures), arret_h: Number(e.downtime_hours), mttr_h: e.mttr_hours ?? "", mtbf_h: e.mtbf_hours ?? "", disponibilite_pct: e.availability_pct ?? "", risque: e.risk_score ?? "" }))}
+          columns={[{ key: "code", header: tr("maintenance:indicators.code") }, { key: "equipement", header: tr("maintenance:indicators.equipement") }, { key: "pannes", header: tr("maintenance:indicators.pannes") }, { key: "arret_h", header: `${tr("maintenance:indicators.arret")} (h)` },
+            { key: "mttr_h", header: "MTTR (h)" }, { key: "mtbf_h", header: "MTBF (h)" }, { key: "disponibilite_pct", header: `${tr("maintenance:indicators.disponibilite")} (%)` }, { key: "risque", header: tr("maintenance:indicators.risque") }]} /></CardHeader>
       <CardContent className="overflow-x-auto">
         <LoadError query={reliability} />
         {reliability.data?.time_model && <p className="mb-2 text-xs text-muted-foreground" data-testid="eam-reliability-time-model">
@@ -164,13 +174,15 @@ export function ReliabilityReport({ tenantId, period }: { tenantId: string; peri
     {reliability.data && <Card>
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
         <CardTitle>{tr("maintenance:indicators.pareto_des_defaillances")}</CardTitle>
+        <div className="flex flex-wrap gap-3"><div className="w-48"><FieldSelect id="eam-pareto-measure" label={tr("maintenance:charts.measure")} value={measure}
+          onChange={(v) => setMeasure(v as ParetoMeasure)} options={(["events", "hours"] as const).map((value) => ({ value, label: tr(`maintenance:charts.measure_${value}`) }))} /></div>
         <div className="w-48"><FieldSelect id="eam-pareto-kind" label={tr("maintenance:indicators.classer_par")} value={pareto}
           onChange={(v) => setPareto(v as keyof typeof PARETO_LABEL)}
-          options={Object.entries(PARETO_LABEL).map(([value, label]) => ({ value, label }))} /></div>
+          options={Object.entries(PARETO_LABEL).map(([value, label]) => ({ value, label }))} /></div></div>
       </CardHeader>
       <CardContent className="overflow-x-auto">
-        <ParetoChart rows={reliability.data.pareto[pareto]} />
-        <ParetoTable rows={reliability.data.pareto[pareto]} />
+        <ParetoChart rows={paretoRows} measure={measure} />
+        <ParetoTable rows={paretoRows} measure={measure} />
         {reliability.data.pareto.unqualified > 0 && <p className="mt-2 text-xs text-muted-foreground">
           {reliability.data.pareto.unqualified} {tr("maintenance:indicators.notification_s_sans_cause_ni_dommage_ne_sont")}</p>}
       </CardContent>
@@ -186,8 +198,10 @@ function Kpi({ label, value, hint }: { label: string; value: string; hint?: stri
   </CardContent></Card>;
 }
 
-function ParetoTable({ rows }: { rows: MaintenanceParetoRow[] }) {
-  const paged = usePaged(rows);
+/** Même classement et même cumul que le graphe. Une ligne à zéro pour la mesure choisie vient en dernier, sans cumul. */
+function ParetoTable({ rows, measure }: { rows: MaintenanceParetoRow[]; measure: ParetoMeasure }) {
+  const ranked = paretoShares(rows, (r) => Number(r[measure]));
+  const paged = usePaged([...ranked.map((r) => ({ ...r.row, cumul: r.cumulative as number | null })), ...rows.filter((r) => !(Number(r[measure]) > 0)).map((r) => ({ ...r, cumul: null }))]);
   return <>{paged.search}<Table aria-label={tr("maintenance:indicators.pareto_des_defaillances")} mobileColumns={[{ label: tr("maintenance:indicators.code"), kind: "primary" }, { label: tr("maintenance:indicators.libelle") }, { label: tr("maintenance:indicators.evenements") }, { label: tr("maintenance:indicators.heures_d_arret") }, { label: tr("maintenance:indicators.cumul") }]}>
     <TableHeader><TableRow><TableHead>{tr("maintenance:indicators.code")}</TableHead><TableHead>{tr("maintenance:indicators.libelle")}</TableHead><TableHead className="md:text-right">{tr("maintenance:indicators.evenements")}</TableHead>
       <TableHead className="md:text-right">{tr("maintenance:indicators.heures_d_arret")}</TableHead><TableHead className="md:text-right">{tr("maintenance:indicators.cumul")}</TableHead></TableRow></TableHeader>
@@ -195,7 +209,7 @@ function ParetoTable({ rows }: { rows: MaintenanceParetoRow[] }) {
       {paged.rows.map((r) => <TableRow key={r.code}>
         <TableCell className="font-mono text-xs">{r.code}</TableCell><TableCell>{r.label}</TableCell>
         <TableCell className="md:text-right">{r.events}</TableCell><TableCell className="md:text-right">{formatHours(r.hours)}</TableCell>
-        <TableCell className="md:text-right">{pct(Number(r.cumulative_pct))}</TableCell>
+        <TableCell className="md:text-right">{r.cumul == null ? "—" : pct(r.cumul)}</TableCell>
       </TableRow>)}
       {rows.length === 0 && <TableRow><TableCell colSpan={5} className="text-center text-muted-foreground">{tr("maintenance:indicators.aucune_defaillance_qualifiee")}</TableCell></TableRow>}
     </TableBody>

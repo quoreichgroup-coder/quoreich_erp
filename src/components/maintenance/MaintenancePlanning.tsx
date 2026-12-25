@@ -1,4 +1,4 @@
-import { LoadChart } from "@/components/maintenance/charts-lazy";
+import { LoadChart } from "@/components/maintenance/MaintenanceCharts";
 import { Link } from "react-router-dom";
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";

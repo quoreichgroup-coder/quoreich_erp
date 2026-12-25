@@ -56,6 +56,7 @@ export function notificationDocument(n: MaintenanceNotificationDetail): Omit<Doc
     [t("field_stoppage"), breakdownText(n) || "—"],
     [t("field_symptom"), n.symptom_label ?? "—"],
     [t("field_cause"), n.cause_label ?? "—"],
+    ...(n.detection_label ? [[tr("maintenance:reliability.detection"), n.detection_label] as [string, string]] : []),
     ...(n.activity_hours ? [[tr("maintenance:quick_work.minor_hours"), `${formatNumber(Number(n.activity_hours), { maximumFractionDigits: 2 })} h`] as [string, string]] : []),
     [t("field_order"), n.work_order_number ?? t("no_order")],
   ];

@@ -214,9 +214,9 @@ test("maintenance préventive : compteur, plan, alerte, planification, indicateu
   await expect(page.locator("tr").filter({ hasText: equipement })).toBeVisible();
   await expect(page.getByText("Pareto des défaillances", { exact: true })).toBeVisible();
   await expect(page.locator("tr").filter({ hasText: dommage })).toBeVisible();
-  await page.getByRole("tab", { name: "Tendances" }).click();
+  await page.getByRole("tab", { name: "Conduite du travail" }).click();
   // Lot E1 : tendances calculées par la base (12 mois), carnet dessiné, tableau des données ouvert.
-  const tendances = page.getByTestId("eam-trends-full");
+  const tendances = page.getByTestId("eam-trends-work");
   await expect(tendances.getByTestId("eam-trend-backlog").locator(".recharts-surface")).toBeVisible({ timeout: 30_000 });
   await tendances.getByText("Voir les données").click();
   await expect(tendances.getByRole("table", { name: "Tendances" }).locator("tbody tr")).toHaveCount(12);

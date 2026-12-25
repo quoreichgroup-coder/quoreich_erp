@@ -10,7 +10,10 @@ export type MaintenancePriority = "low" | "medium" | "high" | "urgent";
 export type NotificationStatus = "new" | "qualified" | "rejected" | "converted" | "closed";
 export type OrderStatus = "draft" | "released" | "in_progress" | "technically_closed" | "cancelled";
 export type EquipmentCondition = "serviceable" | "degraded" | "unserviceable";
-export type ReferenceKind = "symptom" | "cause" | "rejection_reason" | "postponement_reason" | "damage" | "object_part";
+export type Criticality = "low" | "medium" | "high";
+export type Consequence = "safety" | "environment" | "production" | "cost";
+export type CriticalityAssessment = { [K in Consequence]: Criticality | null } & { criticality: Criticality; note: string | null; assessed_by_name: string | null; assessed_at: string };
+export type ReferenceKind = "symptom" | "cause" | "rejection_reason" | "postponement_reason" | "damage" | "object_part" | "detection";
 
 export type MaintenanceWriteAction =
   | "save_settings" | "save_location" | "save_object" | "save_reference" | "notify" | "qualify_notification"
@@ -45,7 +48,9 @@ export type MaintenanceWriteAction =
   // V481 (lot C) : dispositions nommées des listes.
   | "save_layout" | "delete_layout" | "choose_layout"
   // V486 (lot G) : urgence en un geste, travail mineur sans ordre.
-  | "emergency_order" | "record_minor_work";
+  | "emergency_order" | "record_minor_work"
+  // V487 (lot H) : criticité par conséquences, pièces critiques, valeur de remplacement, objectifs.
+  | "save_reliability_settings" | "assess_criticality" | "set_replacement_value" | "mark_critical_part";
 
 /** Valeur d'un champ date-heure local (« 2026-12-10T08:30 ») pour un instant ISO ; vide si absent. */
 export function toLocalInput(iso: string | null | undefined): string {
@@ -62,7 +67,8 @@ export type MaintenanceReadAction = "read_setup" | "read_notifications" | "read_
   | "read_notification_types" | "read_notification" | "read_release_checks"
   // V480 (lot E) : prévision des appels d'un plan, enregistré ou non.
   | "read_plan_forecast" | "read_layouts" | "read_pick_list" | "read_part_moves"
-  | "read_location" | "read_structure" | "read_assembly" | "read_work_kpis";
+  | "read_location" | "read_structure" | "read_assembly" | "read_work_kpis"
+  | "read_reliability_settings" | "read_critical_parts" | "read_equipment_costs" | "read_schedule_weeks";
 
 export interface MaintenanceLocation { id: string; code: string; name: string; parent_id: string | null; active: boolean; version: number;
   /** V341 : structure de codification (null = poste antérieur, code libre). */
@@ -111,6 +117,8 @@ export interface MaintenanceNotification {
   work_order_id: string | null; work_order_number: string | null; version: number;
   /** V269 : qualification de la défaillance (alimente MTTR, disponibilité et Pareto). */
   damage_id?: string | null; object_part_id?: string | null; breakdown?: boolean;
+  /** V487 : comment la panne a été découverte. */
+  detection_id?: string | null;
   breakdown_start?: string | null; breakdown_end?: string | null;
   /** V466 : type de l'avis, dates souhaitées calculées par les délais de la priorité, clôture. */
   type_id?: string | null; type_code?: string | null; type_name?: string | null; type_category?: NotificationCategory | null;
@@ -124,7 +132,7 @@ export type NoticeField = "description" | "symptom" | "desired_dates" | "damage"
 export const NOTICE_FIELDS: readonly NoticeField[] = ["description", "symptom", "desired_dates", "damage", "object_part"];
 /** V466 : fiche d'un avis, avec les libellés de ses références et son historique. */
 export interface MaintenanceNotificationDetail extends MaintenanceNotification {
-  symptom_label?: string | null; cause_label?: string | null; damage_label?: string | null; object_part_label?: string | null;
+  symptom_label?: string | null; cause_label?: string | null; damage_label?: string | null; object_part_label?: string | null; detection_label?: string | null;
   location_code?: string | null; location_name?: string | null; events: MaintenanceEvent[];
 }
 export type NotificationCategory = "request" | "malfunction" | "activity";
@@ -237,7 +245,7 @@ export const PRIORITY_LABEL: Record<MaintenancePriority, string> = lazyValue(() 
 export const NOTIFICATION_STATUS_LABEL: Record<NotificationStatus, string> = lazyValue(() => ({ new: tr("maintenance:labels.notification_status.new"), qualified: tr("maintenance:labels.notification_status.qualified"), rejected: tr("maintenance:labels.notification_status.rejected"), converted: tr("maintenance:labels.notification_status.converted"), closed: tr("maintenance:labels.notification_status.closed") }));
 export const ORDER_STATUS_LABEL: Record<OrderStatus, string> = lazyValue(() => ({ draft: tr("maintenance:labels.order_status.draft"), released: tr("maintenance:labels.order_status.released"), in_progress: tr("maintenance:labels.order_status.in_progress"), technically_closed: tr("maintenance:labels.order_status.technically_closed"), cancelled: tr("maintenance:labels.order_status.cancelled") }));
 export const CONDITION_LABEL: Record<EquipmentCondition, string> = lazyValue(() => ({ serviceable: tr("maintenance:labels.condition.serviceable"), degraded: tr("maintenance:labels.condition.degraded"), unserviceable: tr("maintenance:labels.condition.unserviceable") }));
-export const REFERENCE_KIND_LABEL: Record<ReferenceKind, string> = lazyValue(() => ({ symptom: tr("maintenance:labels.reference_kind.symptom"), cause: tr("maintenance:labels.reference_kind.cause"), rejection_reason: tr("maintenance:labels.reference_kind.rejection_reason"), postponement_reason: tr("maintenance:labels.reference_kind.postponement_reason"), damage: tr("maintenance:labels.reference_kind.damage"), object_part: tr("maintenance:labels.reference_kind.object_part") }));
+export const REFERENCE_KIND_LABEL: Record<ReferenceKind, string> = lazyValue(() => ({ symptom: tr("maintenance:labels.reference_kind.symptom"), cause: tr("maintenance:labels.reference_kind.cause"), rejection_reason: tr("maintenance:labels.reference_kind.rejection_reason"), postponement_reason: tr("maintenance:labels.reference_kind.postponement_reason"), damage: tr("maintenance:labels.reference_kind.damage"), object_part: tr("maintenance:labels.reference_kind.object_part"), detection: tr("maintenance:labels.reference_kind.detection") }));
 export const CRITICALITY_LABEL = lazyValue(() => ({ low: tr("maintenance:labels.criticality.low"), medium: tr("maintenance:labels.criticality.medium"), high: tr("maintenance:labels.criticality.high") } as const));
 
 /** Ce que l'écran propose pour un ordre ; la base refuse de toute façon ce qui n'est pas permis. */
@@ -633,7 +641,7 @@ export interface MaintenanceReliability {
   equipment: { equipment_id: string; equipment_code: string; equipment_name: string; criticality: string | null; failures: number;
     operating_hours?: number | null; operating_downtime_hours?: number | null; time_model?: "company" | "equipment";
     downtime_hours: number; mttr_hours: number | null; mtbf_hours: number | null; availability_pct: number | null; risk_score: number | null }[];
-  pareto: { cause: MaintenanceParetoRow[]; damage: MaintenanceParetoRow[]; symptom: MaintenanceParetoRow[]; object_part: MaintenanceParetoRow[];
+  pareto: { cause: MaintenanceParetoRow[]; damage: MaintenanceParetoRow[]; symptom: MaintenanceParetoRow[]; object_part: MaintenanceParetoRow[]; detection?: MaintenanceParetoRow[];
     unqualified: number };
 }
 export interface MaintenancePeriodKpis {
@@ -660,6 +668,8 @@ export const CYCLE_UNIT_LABEL: Record<CycleUnit, string> = lazyValue(() => ({ da
 export const ALERT_STATUS_LABEL: Record<MaintenanceAlert["status"], string> = lazyValue(() => ({ open: tr("maintenance:labels.alert_status.open"), acknowledged: tr("maintenance:labels.alert_status.acknowledged"), converted: tr("maintenance:labels.alert_status.converted"), dismissed: tr("maintenance:labels.alert_status.dismissed") }));
 /** Journal des ordres et des équipements : libellé de l'action ; un code inconnu s'affiche tel quel plutôt que rien. */
 const EVENT_LABEL: Record<string, string> = lazyValue(() => ({
+  assess_criticality: tr("maintenance:labels.event.assess_criticality"), clear_criticality: tr("maintenance:labels.event.clear_criticality"),
+  replacement_value: tr("maintenance:labels.event.replacement_value"),
   create: tr("maintenance:labels.event.create"),
   update: tr("maintenance:labels.event.update"),
   release: tr("maintenance:labels.event.release"),
@@ -749,7 +759,11 @@ export interface MaintenanceEquipmentDetail {
   equipment: MaintenanceEquipment & { commissioned_on: string | null; decommissioned_on: string | null; manufacturer_serial: string | null };
   object: { version: number; technical_status: string; commissioned_on: string | null; decommissioned_on: string | null;
     decommission_reason: string | null; class_id: string | null; analytic_value_id?: string | null; class_code: string | null; class_name: string | null;
-    is_mobile: boolean; operating_calendar_id?: string | null; operating_hours_per_day?: number | null } | null;
+    is_mobile: boolean; operating_calendar_id?: string | null; operating_hours_per_day?: number | null;
+    /** V487 : absente sans droit sur les rapports ou les données de base. */
+    criticality?: Criticality; replacement_value?: number | null; replacement_value_on?: string | null } | null;
+  /** V487 : évaluation en cours ; null = criticité choisie à la main. */
+  assessment?: CriticalityAssessment | null;
   characteristics: { characteristic_id: string; code: string; label: string; unit: string | null; data_type: CharacteristicType; value: unknown }[];
   bom?: MaintenanceBomLine[];
   /** V463 : version de la nomenclature, renvoyée à l'enregistrement (0 = jamais enregistrée). */

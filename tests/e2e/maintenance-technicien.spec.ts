@@ -133,13 +133,13 @@ test("paramètres : les contrôles de clôture se règlent à part de ceux de la
 });
 
 for (const largeur of [390, 1440]) {
-  test(`paramètres à ${largeur}px : cinq onglets, adresse gardée, saisie conservée en changeant d'onglet`, async ({ page }) => {
+  test(`paramètres à ${largeur}px : six onglets, adresse gardée, saisie conservée en changeant d'onglet`, async ({ page }) => {
     await page.setViewportSize({ width: largeur, height: 900 });
     const inconnues = await seedMaintenance(page);
     await page.goto("/maintenance/settings");
     const onglets = page.getByRole("tablist", { name: "Rubriques des paramètres" });
     await expect(onglets.getByRole("tab")).toHaveText(["Données de base", "Ordres de travail", "Exécution, préventif et comptabilisation",
-      "Planification et équipes", "Garanties"], { timeout: 30_000 });
+      "Planification et équipes", "Fiabilité et objectifs", "Garanties"], { timeout: 30_000 });
     // Un seul onglet à la fois : la libération n'est pas sous les données de base.
     await expect(page.getByTestId("eam-notice-types")).toBeVisible();
     await expect(page.getByTestId("eam-release-checks")).toBeHidden();

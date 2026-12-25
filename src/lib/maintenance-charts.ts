@@ -1,25 +1,17 @@
 // Graphes de suivi de la Maintenance (revue UX R3) : séries tirées des lectures existantes, sans nouveau calcul en base.
 // Chaque fonction borne le nombre de barres et rend le total, pour que l'écran dise « 10 sur N ».
-import type { MaintenanceCostRow, MaintenanceParetoRow, MaintenancePlanning } from "@/lib/maintenance";
+import { CHART_MAX, topN } from "@/lib/charts";
+import type { MaintenanceCostRow, MaintenancePlanning } from "@/lib/maintenance";
 import type { TechnicianHours } from "@/lib/maintenance-technicians";
 
-export const CHART_MAX = 10;
 const round2 = (v: number) => Math.round(v * 100) / 100;
-
-/** Pareto : l'ordre et le cumul sont ceux de la base (classement par nombre d'événements). */
-export function paretoBars(rows: MaintenanceParetoRow[], max = CHART_MAX) {
-  return {
-    total: rows.length,
-    bars: rows.slice(0, max).map((r) => ({ code: r.code, label: r.label, events: Number(r.events), hours: Number(r.hours), cumulative: Number(r.cumulative_pct) })),
-  };
-}
 
 /** Coûts par ordre : les plus gros coûts réels d'abord ; à réel égal, le plus gros prévu. Un ordre sans aucun coût n'est pas tracé. */
 export function costBars(orders: MaintenanceCostRow[], max = CHART_MAX) {
   const priced = orders.map((o) => ({ id: o.id, number: o.number, title: o.title, planned: Number(o.planned_total), actual: Number(o.actual_total) }))
     .filter((o) => o.planned !== 0 || o.actual !== 0)
     .sort((a, b) => b.actual - a.actual || b.planned - a.planned || a.number.localeCompare(b.number));
-  return { total: priced.length, bars: priced.slice(0, max) };
+  return topN(priced, max);
 }
 
 /** Charge et capacité par poste sur la fenêtre affichée ; `overDays` compte les jours où la charge dépasse la capacité. */
@@ -41,5 +33,5 @@ export const isOverloaded = (b: LoadBar) => b.overDays > 0 || b.load > b.capacit
 export function technicianBars(rows: TechnicianHours["technicians"], max = CHART_MAX) {
   const worked = rows.map((r) => ({ key: `${r.technician_id ?? ""}|${r.name}`, name: r.name, attributed: r.attributed, total: Number(r.total) }))
     .filter((r) => r.total > 0).sort((a, b) => b.total - a.total || a.name.localeCompare(b.name));
-  return { total: worked.length, bars: worked.slice(0, max) };
+  return topN(worked, max);
 }

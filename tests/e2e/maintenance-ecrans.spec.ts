@@ -6,11 +6,11 @@ import { seedMaintenance } from "./fixtures/maintenance";
 const debordement = (page: import("@playwright/test").Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
 for (const largeur of [390, 1440]) {
-  test(`rapports à ${largeur}px : sept onglets, la période d'une tuile survit au changement d'onglet`, async ({ page }) => {
+  test(`rapports à ${largeur}px : six onglets, la période d'une tuile survit au changement d'onglet`, async ({ page }) => {
     await page.setViewportSize({ width: largeur, height: 900 });
     const inconnues = await seedMaintenance(page);
     await page.goto("/maintenance/reporting?from=2026-03-01&to=2026-03-31");
-    await expect(page.getByRole("tab")).toHaveText(["Coûts", "Conduite du travail", "Fiabilité", "Tendances", "Techniciens", "Garanties", "Ordres"], { timeout: 30_000 });
+    await expect(page.getByRole("tab")).toHaveText(["Coûts", "Conduite du travail", "Fiabilité", "Techniciens", "Garanties", "Ordres"], { timeout: 30_000 });
     await expect(page.getByRole("tab", { name: "Coûts" })).toHaveAttribute("aria-selected", "true");
     await expect(page.getByRole("table", { name: "Coûts par ordre" })).toBeVisible();
     // Un seul rapport à l'écran : les autres ne sont plus empilés dessous.

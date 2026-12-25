@@ -172,7 +172,8 @@ function ObjectDialog({ setup, equipment, busy, onClose, onSubmit, engineering, 
           options={parents.map((e) => ({ value: e.id, label: `${e.code} — ${e.name}` }))} />
         <ObjectClassFields engineering={engineering} classId={classId} onClassChange={setClassId} values={values} onValuesChange={setValues} />
         <FieldSelect id="eam-object-criticality" label={tr("maintenance:master_data.criticite")} value={criticality} onChange={setCriticality}
-          options={Object.entries(CRITICALITY_LABEL).map(([value, label]) => ({ value, label }))} />
+          disabled={Boolean(detail?.assessment)} options={Object.entries(CRITICALITY_LABEL).map(([value, label]) => ({ value, label }))} />
+        {detail?.assessment && <p className="text-xs text-muted-foreground">{tr("maintenance:reliability.assessed_locked")}</p>}
         <FieldSelect id="eam-object-status" label={tr("maintenance:master_data.statut_technique")} value={status} onChange={setStatus}
           disabled={status === "planned" || status === "decommissioned"}
           options={Object.entries(STATUS_LABEL).filter(([value]) => equipment.object_version === 0

@@ -263,6 +263,7 @@ function FailureDialog({ setup, notification, busy, onClose, onSubmit }: {
   const [damage, setDamage] = useState(notification.damage_id ?? "");
   const [part, setPart] = useState(notification.object_part_id ?? "");
   const [cause, setCause] = useState(notification.cause_id ?? "");
+  const [detection, setDetection] = useState(notification.detection_id ?? "");
   const [breakdown, setBreakdown] = useState(notification.breakdown ?? false);
   const [start, setStart] = useState(toLocalInput(notification.breakdown_start ?? notification.observed_at));
   const [end, setEnd] = useState(toLocalInput(notification.breakdown_end));
@@ -274,6 +275,8 @@ function FailureDialog({ setup, notification, busy, onClose, onSubmit }: {
         <FieldSelect id="eam-failure-damage" label={tr("maintenance:transactions.dommage")} value={damage} onChange={setDamage} placeholder="—" options={refs("damage")} />
         <FieldSelect id="eam-failure-part" label={tr("maintenance:transactions.partie_de_l_equipement")} value={part} onChange={setPart} placeholder="—" options={refs("object_part")} />
         <FieldSelect id="eam-failure-cause" label={tr("maintenance:transactions.cause")} value={cause} onChange={setCause} placeholder="—" options={refs("cause")} />
+        {/* Montré seulement si la société tient ce référentiel. */}
+        {refs("detection").length > 0 && <FieldSelect id="eam-failure-detection" label={tr("maintenance:reliability.detection")} value={detection} onChange={setDetection} placeholder="—" options={refs("detection")} />}
         {refs("damage").length + refs("object_part").length === 0 && <p className="text-xs text-muted-foreground">
           {tr("maintenance:transactions.dommages_et_parties_d_equipement_se_definissent")}</p>}
         <div className="flex items-center gap-2"><Switch id="eam-failure-breakdown" checked={breakdown} onCheckedChange={setBreakdown} />
@@ -289,7 +292,7 @@ function FailureDialog({ setup, notification, busy, onClose, onSubmit }: {
       <DialogFooter>
         <GuardedCancel>{tr("maintenance:transactions.annuler")}</GuardedCancel>
         <Button disabled={busy || !valid} onClick={() => onSubmit({
-          damage_id: damage || null, object_part_id: part || null, cause_id: cause || null, breakdown,
+          damage_id: damage || null, object_part_id: part || null, cause_id: cause || null, detection_id: detection || null, breakdown,
           breakdown_start: breakdown && start ? new Date(start).toISOString() : null,
           breakdown_end: breakdown && end ? new Date(end).toISOString() : null,
         })}>{tr("maintenance:transactions.enregistrer")}</Button>

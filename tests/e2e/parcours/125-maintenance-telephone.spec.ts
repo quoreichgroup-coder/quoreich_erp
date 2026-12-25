@@ -20,7 +20,7 @@ const PAGES = [
   "/maintenance/master-data?tab=crews",
   "/maintenance/transactions?tab=preventive&section=points", "/maintenance/transactions?tab=preventive&section=alerts",
   "/maintenance/transactions?tab=preventive&section=forecast",
-  "/maintenance/reporting", "/maintenance/reporting?tab=reliability", "/maintenance/reporting?tab=trends",
+  "/maintenance/reporting", "/maintenance/reporting?tab=reliability", "/maintenance/reporting?tab=work",
   "/maintenance/reporting?tab=technicians", "/maintenance/reporting?tab=orders", "/maintenance/control", "/maintenance/settings",
   ...["orders", "execution", "planning", "warranties"].map((x) => `/maintenance/settings?tab=${x}`),
 ];
