@@ -91,7 +91,7 @@ test("maintenance : gamme, contrôles de fin d'intervention et versions", async 
   await expect(controles).toContainText("Absence de fuite : à saisir");
 
   obs.etape("préparation de l'ordre : les contrôles restent");
-  await actionOrdre(page, "Préparer");
+  await actionOrdre(page, "Modifier");
   d = page.getByRole("dialog");
   await d.getByLabel("Heures prévues 1").fill("1,5");
   await d.getByRole("button", { name: "Enregistrer" }).click();
