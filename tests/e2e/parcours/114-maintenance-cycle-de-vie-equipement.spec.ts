@@ -106,6 +106,7 @@ test("maintenance : fiche équipement, cycle de vie et relevés", async ({ page 
   await expect(fiche).toContainText("Déclassé le");
   await expect(fiche.getByRole("button", { name: "Installer" })).toHaveCount(0);
   await fermerFiche(page);
+  await chercherEquipement(page, equipement);
   await expect(ligne).toContainText("Déclassé");
 
   obs.etape("relevés : historique et annulation du dernier");

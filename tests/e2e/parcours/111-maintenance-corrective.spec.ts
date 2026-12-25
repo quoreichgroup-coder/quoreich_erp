@@ -162,8 +162,8 @@ test("maintenance corrective : anomalie, ordre, pièces, temps, clôture techniq
     await page.getByTestId("eam-orders-bulk").getByRole("button", { name: "Liste de prélèvement (1)" }).click();
     const liste = page.getByTestId("eam-pick-list");
     await expect(liste).toContainText(piece);
-    const [pdf] = await Promise.all([page.waitForEvent("download"), liste.getByRole("button", { name: "Exporter" }).click().then(() => page.getByTestId("btn-document-pdf-download").click())]);
-    await pdf.saveAs(testInfo.outputPath("liste-de-prelevement.pdf"));
+    const [papier] = await Promise.all([page.waitForEvent("download"), liste.getByRole("button", { name: "Exporter" }).click().then(() => page.getByTestId("btn-document-pdf-download").click())]);
+    await papier.saveAs(testInfo.outputPath("liste-de-prelevement.pdf"));
     await testInfo.attach("liste-de-prelevement.pdf", { path: testInfo.outputPath("liste-de-prelevement.pdf"), contentType: "application/pdf" });
     await liste.getByLabel(/^Quantité sortie/).fill("2");
     await liste.getByRole("button", { name: "Sortir du stock (1)" }).click();

@@ -174,8 +174,9 @@ function GridHead<T>({ column, grid }: { column: GridColumn<T>; grid: GridCore<T
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button type="button" variant="ghost" size="compact" data-testid={`grid-head-${grid.id}-${column.key}`}
-          className="-mx-2 h-8 max-w-full gap-1 px-2 font-medium text-muted-foreground data-[state=open]:bg-muted">
-          <span className="truncate">{column.label}</span>
+          className={cn("-mx-2 h-8 max-w-full gap-1 px-2 font-medium text-muted-foreground data-[state=open]:bg-muted", !width && "h-auto min-h-8")}>
+          {/* Coupé seulement si la personne a elle-même réduit la colonne ; sinon le libellé passe à la ligne. */}
+          <span className={width ? "truncate" : "whitespace-normal text-left leading-tight"}>{column.label}</span>
           {filtered && <><Filter className="h-3 w-3 shrink-0 text-primary" aria-hidden /><span className="sr-only">{tr("maintenance:grid.filtered")}</span></>}
           <Icon className={cn("h-3 w-3 shrink-0", direction ? "text-primary" : "text-muted-foreground/50")} aria-hidden />
           {direction && grid.sorts.length > 1 && <span className="text-[10px] font-semibold text-primary" data-testid={`grid-rank-${grid.id}-${column.key}`}>
