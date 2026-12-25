@@ -165,6 +165,7 @@ test("maintenance préventive : compteur, plan, alerte, planification, indicateu
   await ajouterReference("object_part", `OP${RUN}`, partie);
 
   obs.etape("paramètres du préventif");
+  await page.getByRole("tab", { name: "Exécution, préventif et comptabilisation" }).click();
   await page.getByLabel("Tolérance du préventif (jours)").fill("2");
   await page.getByLabel("Horizon d'appel par défaut (jours)").fill("21");
   await page.getByRole("button", { name: "Enregistrer le préventif et la comptabilisation" }).click();
