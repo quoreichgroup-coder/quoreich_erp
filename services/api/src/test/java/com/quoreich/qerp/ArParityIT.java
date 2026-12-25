@@ -224,7 +224,7 @@ class ArParityIT {
             "SELECT 'ecritures-encaissement', count(DISTINCT je.id), a.code, sum(l.debit),"
                 + " sum(l.credit), min(je.status) FROM journal_entries je JOIN journal_lines l ON"
                 + " l.entry_id = je.id JOIN gl_accounts a ON a.id = l.account_id WHERE je.source ="
-                + " 'ar_receipt' AND je.description LIKE 'AR Receipt: ' || ? || '%' GROUP BY"
+                + " 'ar_receipt' AND je.description LIKE '%(réf. ' || ? || '%' GROUP BY"
                 + " a.code ORDER BY a.code",
             receiptPrefix));
     return f;
@@ -275,8 +275,8 @@ class ArParityIT {
       assertThat(
               rows(
                   "SELECT count(DISTINCT je.id), sum(l.debit) FROM journal_entries je JOIN journal_lines l ON"
-                      + " l.entry_id = je.id WHERE je.source = 'ar_receipt' AND je.description = ?",
-                  "AR Receipt: " + ref))
+                      + " l.entry_id = je.id WHERE je.source = 'ar_receipt' AND je.description LIKE ?",
+                  "%(réf. " + ref + ")"))
           .containsExactly("1 | 100.00");
     }
   }

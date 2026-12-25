@@ -69,7 +69,7 @@ class NumerotationFacturesIT {
     assertThat(emettre(PostgresFixture.ALPHA_USER, CLIENT_A, "2030-03-02", "INV-AUTRE")).isEqualTo("INV-2030-0002");
     assertThat(rows("SELECT je.description FROM ar_invoices i JOIN journal_entries je ON je.id = i.journal_entry_id"
             + " WHERE i.invoice_number = 'INV-2030-0002'"))
-        .containsExactly("AR Invoice: INV-2030-0002");
+        .containsExactly("Facture INV-2030-0002, Client Alpha 1");
   }
 
   @Test

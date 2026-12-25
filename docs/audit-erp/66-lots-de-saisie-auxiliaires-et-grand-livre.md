@@ -158,6 +158,11 @@ sociétés, garde d'activation du module, déclaration dans `SchemaMigrationIT`,
 
 Ventes n'a pas de transfert propre : ses factures sont celles de Clients. Projets n'a pas d'écriture propre.
 
+**V491, libellés clairs (accord du propriétaire, 25/12/2026).** « Facture INV-…, client », « Encaissement facture INV-…,
+client (réf. …) », « Règlement facture …, fournisseur (réf. …) », « Contre-passation de VT-… (…) — motif ». Seules les
+nouvelles écritures changent ; une écriture comptabilisée reste intangible. Le libellé de la facture fournisseur, déjà en
+français, n'est pas modifié (module Achats).
+
 Constaté, **non corrigé** : hors d'un lot ouvert, l'impression du livre-journal reprend toutes les lignes affichées,
 donc une écriture regroupée et ses origines, et les écritures en attente. Son total peut dépasser celui des livres.
 

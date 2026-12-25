@@ -32,7 +32,7 @@ class CorrectionDoublonsIT {
 
   private static final String DATABASE = "qerp_it_correction";
   private static final Path SCRIPTS = Path.of("../../scripts/data/doublons-declencheurs");
-  private static final String RECU = "AR Receipt: DOUBLON-1";
+  private static final String RECU = "%(réf. DOUBLON-1)";
 
   @DynamicPropertySource
   static void proprietes(DynamicPropertyRegistry registry) {
@@ -49,7 +49,7 @@ class CorrectionDoublonsIT {
     PostgresFixture.grantRoles(DATABASE, PostgresFixture.ALPHA_USER, "accountant", a);
     recreerLeDefautPourUnPaiement();
 
-    assertThat(rows("SELECT count(*) FROM journal_entries WHERE description = ?", RECU))
+    assertThat(rows("SELECT count(*) FROM journal_entries WHERE description LIKE ?", RECU))
         .as("le défaut recréé produit trois écritures")
         .containsExactly("3");
 
@@ -70,7 +70,7 @@ class CorrectionDoublonsIT {
 
     // 2. Correction : une écriture reste, les deux autres sont contre-passées.
     executerScripts();
-    assertThat(rows("SELECT status, count(*) FROM journal_entries WHERE description = ?"
+    assertThat(rows("SELECT status, count(*) FROM journal_entries WHERE description LIKE ?"
                 + " GROUP BY status ORDER BY status", RECU))
         .containsExactly("posted | 1", "reversed | 2");
     assertThat(soldeBanque()).as("solde net Banque = un seul encaissement").isEqualTo("100.00");

@@ -60,11 +60,11 @@ class JournauxEtLotsIT {
         + " CURRENT_DATE + 30, 200, 0, 'draft', 'pending', '" + ADMIN + "');"
         + "UPDATE ap_invoices SET approval_status = 'approved', status = 'open' WHERE invoice_number = 'FF-V38'");
 
-    assertThat(texte("SELECT string_agg(e.description || '=' || e.journal_code, ' ; ' ORDER BY e.description) FROM journal_entries e"
-            + " WHERE e.description IN ('AR Invoice: FAC-V38-1', 'AR Invoice: FAC-V38-2', 'AR Receipt: ENC-V38', 'Facture fournisseur FF-V38')"))
-        .isEqualTo("AR Invoice: FAC-V38-1=VT ; AR Invoice: FAC-V38-2=VT ; AR Receipt: ENC-V38=BQ ; Facture fournisseur FF-V38=AC");
+    assertThat(texte("SELECT string_agg(e.description || '=' || e.journal_code, ' ; ' ORDER BY e.description COLLATE \"C\") FROM journal_entries e"
+            + " WHERE e.description IN ('Facture FAC-V38-1, Client Alpha 1', 'Facture FAC-V38-2, Client Alpha 1', 'Encaissement facture FAC-V38-1, Client Alpha 1 (réf. ENC-V38)', 'Facture fournisseur FF-V38')"))
+        .isEqualTo("Encaissement facture FAC-V38-1, Client Alpha 1 (réf. ENC-V38)=BQ ; Facture fournisseur FF-V38=AC ; Facture FAC-V38-1, Client Alpha 1=VT ; Facture FAC-V38-2, Client Alpha 1=VT");
     assertThat(texte("SELECT string_agg(piece_number, ',' ORDER BY piece_number) FROM journal_entries"
-            + " WHERE description IN ('AR Invoice: FAC-V38-1', 'AR Invoice: FAC-V38-2')"))
+            + " WHERE description IN ('Facture FAC-V38-1, Client Alpha 1', 'Facture FAC-V38-2, Client Alpha 1')"))
         .as("numéros consécutifs dans le journal des ventes")
         .isEqualTo(String.format("VT-%s-%06d,VT-%s-%06d", annee, avantVt + 1, annee, avantVt + 2));
     assertThat(texte("SELECT b.batch_number FROM journal_entries e JOIN journal_batches b ON b.id = e.batch_id"
@@ -90,7 +90,7 @@ class JournauxEtLotsIT {
         .hasMessageContaining("intangible");
     assertThatThrownBy(() -> owner("DELETE FROM journal_entries WHERE id = " + ecriture))
         .hasMessageContaining("ne se supprime pas");
-    assertThat(compte("SELECT count(*) FROM journal_entries WHERE id = " + ecriture + " AND description = 'AR Invoice: FAC-V38-X'"))
+    assertThat(compte("SELECT count(*) FROM journal_entries WHERE id = " + ecriture + " AND description = 'Facture FAC-V38-X, Client Alpha 1'"))
         .isEqualTo(1);
   }
 
