@@ -455,6 +455,7 @@
   "glTransfer": {
     "title": "Passage au grand livre",
     "description": "Choisissez quand transférer les écritures. Vérifiez la simulation avant de confirmer.",
+    "actionDescription": "Les écritures de ce module attendent leur transfert. Simulez, vérifiez, puis confirmez.",
     "denied": "Le droit de passage au grand livre est requis pour accéder à ces réglages.",
     "retry": "Réessayer",
     "saved": "Réglages enregistrés.",

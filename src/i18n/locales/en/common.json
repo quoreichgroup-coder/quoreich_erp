@@ -455,6 +455,7 @@
   "glTransfer": {
     "title": "Post to general ledger",
     "description": "Choose when to transfer entries. Review the simulation before confirming.",
+    "actionDescription": "Entries of this module await transfer. Simulate, check, then confirm.",
     "denied": "The general ledger transfer permission is required to access these settings.",
     "retry": "Retry",
     "saved": "Settings saved.",

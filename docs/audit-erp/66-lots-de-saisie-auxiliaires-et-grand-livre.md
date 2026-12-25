@@ -146,6 +146,21 @@ sociétés, garde d'activation du module, déclaration dans `SchemaMigrationIT`,
 - Livraison → lot → émission → encaissement → avoir → transfert → clôture, dans le navigateur, sur ordinateur et téléphone.
 - Les tests actuels Clients, Ventes et Grand livre passent sans être modifiés.
 
+### 6.1 L0 réalisé le 25/12/2026 (demande du propriétaire : « Corrections L0 d'abord »)
+
+| # | Correction |
+|---|---|
+| E2 | La sélection est émise par date de facture, puis par ordre de saisie (`src/lib/ar-emission-order.ts`). L'API transmet la date de saisie (`createdAt`) pour départager deux brouillons de même date. |
+| E4 | Le numéro d'un lot est un lien : `/journal/transactions?lot=<numéro>`. Toutes les écritures du lot s'affichent, quelle que soit leur origine, avec un résumé. Une écriture regroupée et ses origines ne comptent qu'une fois. |
+| E5 | V490 : `journal_batch_summary` donne `pending_count` et `pending_debit`. Colonne « En attente ». Les totaux comptabilisés gardent leur sens. |
+| E6 | Transactions → Comptabilisation porte le transfert (simuler, confirmer) : Clients, Fournisseurs, Approvisionnement, Trésorerie, Stocks, Immobilisations, Notes de frais, Paie. Il n'apparaît qu'avec le droit `accounting.transfer` et en mode « à la demande ». Les réglages restent dans Paramètres ; ils y manquaient pour Clients, Trésorerie, Notes de frais, Immobilisations et Paie. |
+| E7 | La liste des modules lit les clés du catalogue. |
+
+Ventes n'a pas de transfert propre : ses factures sont celles de Clients. Projets n'a pas d'écriture propre.
+
+Constaté, **non corrigé** : hors d'un lot ouvert, l'impression du livre-journal reprend toutes les lignes affichées,
+donc une écriture regroupée et ses origines, et les écritures en attente. Son total peut dépasser celui des livres.
+
 ## 7. Décisions du propriétaire
 
 | N° | Question | Recommandation |

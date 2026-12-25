@@ -11659,6 +11659,11 @@ export interface components {
             currency?: string;
             exchangeRate?: number;
             fxTotal?: number;
+            /**
+             * Format: date-time
+             * @description Ordre de saisie : départage deux brouillons de même date à l'émission groupée
+             */
+            createdAt: string;
         };
         ArPaymentView: {
             /** Format: uuid */

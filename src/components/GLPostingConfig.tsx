@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router-dom";
 import { BookOpen, FileText, Lock, type LucideIcon } from "lucide-react";
 import { tr } from "@/i18n";
 import { Table } from "@/components/ui/table";
@@ -21,6 +22,8 @@ export interface GLBatch {
   journalLabel: string;
   pieces: string | null;
   entries: number;
+  /** Écritures du module non encore transférées au grand livre (hors totaux). */
+  pending: number;
   totalDebit: number;
   totalCredit: number;
   journal: string;
@@ -36,7 +39,7 @@ export function GLBatchHistory({ batches }: { batches: GLBatch[] }) {
   const filtered = filter === "all" ? batches : batches.filter((b) => b.closed === (filter === "closed"));
   const headers: [string, boolean?][] = [
     [tr("gl:batches.number")], [tr("gl:batches.period")], [tr("gl:batches.journal")], [tr("gl:batches.pieces")],
-    [tr("gl:batches.entries"), true], [tr("gl:batches.total_debit"), true], [tr("gl:batches.total_credit"), true], [tr("gl:batches.period_state")],
+    [tr("gl:batches.entries"), true], [tr("gl:batches.pending"), true], [tr("gl:batches.total_debit"), true], [tr("gl:batches.total_credit"), true], [tr("gl:batches.period_state")],
   ];
 
   return (
@@ -74,11 +77,12 @@ export function GLBatchHistory({ batches }: { batches: GLBatch[] }) {
           <tbody>
             {filtered.map((b) => (
               <tr key={b.id} className="border-b border-border hover:bg-muted/20">
-                <td className="whitespace-nowrap px-3 py-2 font-mono text-primary">{b.id}</td>
+                <td className="whitespace-nowrap px-3 py-2 font-mono"><Link className="inline-flex min-h-11 items-center text-primary underline-offset-2 hover:underline md:min-h-0" aria-label={tr("gl:batches.open_batch", { batch: b.id })} to={`/journal/transactions?lot=${encodeURIComponent(b.id)}`}>{b.id}</Link></td>
                 <td className="whitespace-nowrap px-3 py-2 tabular-nums">{b.period}</td>
                 <td className="px-3 py-2"><span className="font-mono">{b.journal}</span> · {b.journalLabel}</td>
                 <td className="px-3 py-2 font-mono">{b.pieces ?? "—"}</td>
                 <td className="px-3 py-2 text-right tabular-nums">{formatNumber(b.entries)}</td>
+                <td data-testid="batch-pending" className={`px-3 py-2 text-right tabular-nums ${b.pending ? "font-medium text-warning" : "text-muted-foreground"}`}>{b.pending ? formatNumber(b.pending) : "—"}</td>
                 <td className="whitespace-nowrap px-3 py-2 text-right font-mono tabular-nums">{formatNumber(b.totalDebit)}</td>
                 <td className="whitespace-nowrap px-3 py-2 text-right font-mono tabular-nums">{formatNumber(b.totalCredit)}</td>
                 <td className="px-3 py-2">

@@ -44868,9 +44868,14 @@
           },
           "fxTotal" : {
             "type" : "number"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "Ordre de saisie : départage deux brouillons de même date à l'émission groupée"
           }
         },
-        "required" : [ "amountPaid", "balance", "customerId", "dueDate", "id", "invoiceDate", "invoiceNumber", "status", "subtotal", "taxAmount", "total" ]
+        "required" : [ "amountPaid", "balance", "createdAt", "customerId", "dueDate", "id", "invoiceDate", "invoiceNumber", "status", "subtotal", "taxAmount", "total" ]
       },
       "ArPaymentView" : {
         "type" : "object",

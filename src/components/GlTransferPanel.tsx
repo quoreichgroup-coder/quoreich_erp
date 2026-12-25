@@ -13,14 +13,14 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
-import { tr } from "@/i18n";
 import { formatNumber } from "@/lib/locale-format";
 const message = (error: unknown) => error && typeof error === "object" && "message" in error && typeof error.message === "string" ? error.message : String(error);
 
 export function GlTransferModulePanel() {
   const { t } = useTranslation(["modules", "common"]);
   const [module, setModule] = useState<TransferModule>("AP");
-  const modules: [TransferModule, string][] = [["AP", "AP"], ["AR", "AR"], ["PURCHASING", tr("gl:transfer.procurement")], ["INVENTORY", tr("gl:transfer.inventory")], ["TREASURY", tr("gl:transfer.treasury")], ["EXPENSES", tr("gl:transfer.expenses")], ["PAYROLL", "HR"], ["ASSETS", tr("gl:transfer.fixedassets")], ["MAINTENANCE", tr("gl:transfer.maintenance")], ["PRODUCTION", "Production"]];
+  // Clés du catalogue des modules (modules:catalog.<clé>.label), jamais des libellés déjà traduits.
+  const modules: [TransferModule, string][] = [["AP", "AP"], ["AR", "AR"], ["PURCHASING", "Procurement"], ["INVENTORY", "Inventory"], ["TREASURY", "Treasury"], ["EXPENSES", "Expenses"], ["PAYROLL", "HR"], ["ASSETS", "FixedAssets"], ["MAINTENANCE", "Maintenance"], ["PRODUCTION", "Production"]];
   return <div className="flex min-w-0 flex-col gap-3">
     <Select value={module} onValueChange={(value) => setModule(value as TransferModule)}>
       <SelectTrigger aria-label={t("common:glTransfer.module")} className="sm:max-w-sm"><SelectValue /></SelectTrigger>
@@ -38,7 +38,18 @@ export function GlTransferPanel({ module }: { module: TransferModule }) {
   return <TransferContent key={`${tenantId}:${module}`} module={module} />;
 }
 
-function TransferContent({ module }: { module: TransferModule }) {
+/**
+ * Transfert seul, sans les réglages : onglet « Comptabilisation » des Transactions d'un module. Rien ne s'affiche
+ * sans le droit de transfert, ni quand les écritures passent au grand livre dès la validation.
+ */
+export function GlTransferAction({ module }: { module: TransferModule }) {
+  const { data: tenantId } = useTenantId();
+  const { data: access } = useMyAccess();
+  if (!access?.permissions.includes("accounting.transfer")) return null;
+  return <TransferContent key={`${tenantId}:${module}`} module={module} actionOnly />;
+}
+
+function TransferContent({ module, actionOnly = false }: { module: TransferModule; actionOnly?: boolean }) {
   const { t, i18n } = useTranslation("common");
   const workflow = useGlTransferWorkflow(module);
   const { data: access } = useMyAccess();
@@ -58,11 +69,12 @@ function TransferContent({ module }: { module: TransferModule }) {
     try { await action(); } catch (err) { setError(message(err)); } finally { inFlight.current = false; }
   };
   if (!access?.permissions.includes("accounting.transfer")) return <p className="text-sm text-muted-foreground">{t("glTransfer.denied")}</p>;
+  if (actionOnly && !workflow.settings.error && workflow.settings.data?.timing !== "on_request") return null;
   return <Card data-testid={`gl-transfer-${module}`}>
-    <CardHeader><CardTitle>{t("glTransfer.title")}</CardTitle><CardDescription>{t("glTransfer.description")}</CardDescription></CardHeader>
+    <CardHeader><CardTitle>{t("glTransfer.title")}</CardTitle><CardDescription>{t(actionOnly ? "glTransfer.actionDescription" : "glTransfer.description")}</CardDescription></CardHeader>
     <CardContent className="flex min-w-0 flex-col gap-4">
       {workflow.settings.error ? <Alert variant="destructive"><AlertDescription>{message(workflow.settings.error)} <Button variant="outline" onClick={() => void workflow.settings.refetch()}>{t("glTransfer.retry")}</Button></AlertDescription></Alert>
-        : workflow.settings.data ? <SettingsForm key={JSON.stringify(workflow.settings.data)} values={workflow.settings.data} disabled={busy}
+        : workflow.settings.data ? !actionOnly && <SettingsForm key={JSON.stringify(workflow.settings.data)} values={workflow.settings.data} disabled={busy}
           onSave={(values) => void run(async () => { await workflow.save.mutateAsync(values); setPreview(null); setResult(t("glTransfer.saved")); })} />
           : <p role="status">{t("glTransfer.loading")}</p>}
       {workflow.settings.data && <div className="flex flex-wrap items-end gap-3">

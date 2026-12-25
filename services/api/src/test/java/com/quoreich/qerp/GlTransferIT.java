@@ -54,6 +54,18 @@ class GlTransferIT {
         + "r:=create_gl_batch('TREASURY','2040-01-31'); IF (r->>'posted')::int<>0 THEN RAISE EXCEPTION 'duplicate'; END IF;");
   }
 
+  /** V490 (audit 66, E5) : un lot montre ses écritures en attente, sans les compter comme comptabilisées. */
+  @Test void batchSummaryShowsPendingEntriesApart() {
+    String lot = "(SELECT entry_count||'/'||total_debit::int||'/'||pending_count||'/'||pending_debit::int||'/'||(first_piece IS NULL) FROM journal_batch_summary WHERE tenant_id='" + A
+        + "' AND batch_number='LOT-BQ-2041-01')";
+    scenario(DEFER + "e:=pg_temp.make_entry('2041-01-05'); e2:=pg_temp.make_entry('2041-01-06',NULL,250);"
+        + "IF " + lot + " IS DISTINCT FROM '0/0/2/350/true' THEN RAISE EXCEPTION 'avant transfert : %'," + lot + "; END IF;"
+        + "PERFORM reverse_journal_entry(e2,'2041-01-07','Annulation');"
+        + "IF " + lot + " IS DISTINCT FROM '0/0/1/100/true' THEN RAISE EXCEPTION 'après annulation : %'," + lot + "; END IF;"
+        + "PERFORM create_gl_batch('TREASURY','2041-01-31');"
+        + "IF " + lot + " IS DISTINCT FROM '1/100/0/0/false' THEN RAISE EXCEPTION 'après transfert : %'," + lot + "; END IF;");
+  }
+
   @Test void pendingCannotBePromotedByDirectUpdateWithUnsetSessionFlag() {
     scenario(DEFER + "e:=pg_temp.make_entry('2040-02-01'); SET LOCAL ROLE authenticated;"
         + "BEGIN UPDATE journal_entries SET status='posted' WHERE id=e; RAISE EXCEPTION 'pending directly promoted'; EXCEPTION WHEN SQLSTATE 'QG040' THEN NULL; END;");

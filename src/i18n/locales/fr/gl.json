@@ -1087,6 +1087,11 @@
     "debit": "Débit",
     "credit": "Crédit",
     "statut": "Statut",
+    "lot_booked_one": "{{count}} écriture comptabilisée, {{amount}} {{currency}}",
+    "lot_booked_other": "{{count}} écritures comptabilisées, {{amount}} {{currency}}",
+    "lot_pending_one": "{{count}} en attente de transfert, {{amount}} {{currency}}",
+    "lot_pending_other": "{{count}} en attente de transfert, {{amount}} {{currency}}",
+    "lot_close": "Voir toutes les écritures",
     "lot": "Lot",
     "aucune_ecriture_pour_ces_criteres": "Aucune écriture pour ces critères.",
     "livres_auxiliaires": "Livres auxiliaires",
@@ -1199,14 +1204,6 @@
     "grand_livre": "Grand livre",
     "exporter": "Exporter",
     "ecritures_page_sur": "{{n}} écriture(s) · page {{page}} sur {{pages}}"
-  },
-  "transfer": {
-    "procurement": "Approvisionnement",
-    "inventory": "Stocks",
-    "treasury": "Trésorerie",
-    "expenses": "Notes de frais",
-    "fixedassets": "Immobilisations",
-    "maintenance": "Maintenance"
   },
   "vat": {
     "declaration_de_tva": "Déclaration de TVA",
@@ -1443,6 +1440,8 @@
     "journal": "Journal",
     "pieces": "Pièces",
     "entries": "Écritures",
+    "pending": "En attente",
+    "open_batch": "Ouvrir le lot {{batch}}",
     "total_debit": "Total débit",
     "total_credit": "Total crédit",
     "period_state": "Clôture",

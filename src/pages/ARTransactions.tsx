@@ -34,6 +34,7 @@ import { JournalEntryPreview } from "@/components/JournalEntryPreview";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { GLPostingKPIsLive, GLBatchHistoryLive } from "@/hooks/use-gl-batches";
+import { emissionOrder } from "@/lib/ar-emission-order";
 import { toast } from "sonner";
 import {
   useARInvoices, useARInvoiceLines, useCreateARInvoice, useCustomers, useARInvoicePayments,
@@ -665,7 +666,7 @@ export default function ARTransactions() {
       {/* Actions groupées sur la sélection */}
       {selectedIds.size > 0 && (() => {
         const choix = invoices.filter((i) => selectedIds.has(i.id));
-        const brouillons = choix.filter((i) => i.status === "draft").map((i) => i.id);
+        const brouillons = emissionOrder(choix.filter((i) => i.status === "draft"));
         return (
           <div className="flex flex-wrap items-center gap-2 mb-2 px-3 py-2 rounded-md border border-border bg-muted/30 text-xs" data-testid="ar-bulk-bar">
             <span className="font-medium">{choix.length} facture(s) sélectionnée(s)</span>

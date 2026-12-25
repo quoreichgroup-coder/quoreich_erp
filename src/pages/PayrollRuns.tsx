@@ -1,3 +1,4 @@
+import { GlTransferAction } from "@/components/GlTransferPanel";
 import { Table, TableHeader, TableBody, TableHead, TableRow, TableCell } from "@/components/ui/table";
 import { PageHeader } from "@/components/PageHeader";
 import { useMemo, useState } from "react";
@@ -271,6 +272,7 @@ export default function PayrollRuns() {
         </Card>
       </div>
 
+      <div className="mt-4"><GlTransferAction module="PAYROLL" /></div>
       <PayrollRunDialog run={openRun} open={!!openRun} onOpenChange={(v) => !v && setOpenRun(null)} />
     </PageShell>
   );

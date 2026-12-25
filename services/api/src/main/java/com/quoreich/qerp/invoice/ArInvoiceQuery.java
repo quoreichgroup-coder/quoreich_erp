@@ -2,6 +2,7 @@ package com.quoreich.qerp.invoice;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -23,7 +24,7 @@ public class ArInvoiceQuery {
 
   private static final String COLUMNS =
       "id, invoice_number, customer_id, invoice_date, due_date, subtotal, tax_amount, total,"
-          + " amount_paid, status, journal_entry_id, currency, exchange_rate, fx_total";
+          + " amount_paid, status, journal_entry_id, currency, exchange_rate, fx_total, created_at";
 
   private static final RowMapper<ArInvoiceView> MAPPER =
       (rs, i) -> {
@@ -44,7 +45,8 @@ public class ArInvoiceQuery {
             rs.getObject("journal_entry_id", UUID.class),
             rs.getString("currency"),
             rs.getBigDecimal("exchange_rate"),
-            rs.getBigDecimal("fx_total"));
+            rs.getBigDecimal("fx_total"),
+            rs.getObject("created_at", OffsetDateTime.class));
       };
 
   /**

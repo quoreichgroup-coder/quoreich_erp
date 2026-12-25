@@ -31,7 +31,7 @@ export interface MappedARInvoice {
 }
 
 /**
- * `tenant_id`, `created_by` et `created_at` ne sont pas exposés par l'API (la société est
+ * `tenant_id` et `created_by` ne sont pas exposés par l'API (la société est
  * implicite, jamais un paramètre) : ils restent vides plutôt qu'inventés. Les écrans AR ne les
  * lisent pas ; `credit_limit` et `payment_terms` du client ne sont pas dans `CustomerView`.
  */
@@ -50,7 +50,7 @@ export function toARInvoice(view: ArInvoiceView, customers: ReadonlyMap<string, 
     amount_paid: view.amountPaid,
     status: view.status,
     created_by: "",
-    created_at: "",
+    created_at: view.createdAt,
     journal_entry_id: view.journalEntryId ?? null,
     currency: view.currency ?? null,
     exchange_rate: view.exchangeRate ?? null,

@@ -37,6 +37,7 @@ import { useGlDocumentSettings } from "@/hooks/use-gl-books";
 import { printSignatures } from "@/lib/gl-books";
 import { dateFr } from "@/lib/document-pdf";
 import { useTenantCurrency } from "@/hooks/use-tenant-currency";
+import { bookedEntries, lotSummary } from "@/lib/gl-lots";
 import { GlTransferOrigins } from "@/components/GlTransferOrigins";
 
 import { tr } from "@/i18n";
@@ -181,7 +182,7 @@ export default function GLTransactions() {
   const [params, setParams] = useSearchParams();
   const asked = params.get("tab");
   const activeTab: (typeof tabs)[number]["id"] = tabs.some((t) => t.id === asked) ? (asked as (typeof tabs)[number]["id"]) : "auto";
-  const setActiveTab = (id: string) => setParams((p) => { const n = new URLSearchParams(p); n.set("tab", id); return n; }, { replace: true });
+  const setActiveTab = (id: string) => setParams((p) => { const n = new URLSearchParams(p); n.set("tab", id); n.delete("lot"); return n; }, { replace: true });
   const [search, setSearch] = useState("");
   const [journal, setJournal] = useState("");
   const [period, setPeriod] = useState("");
@@ -189,6 +190,10 @@ export default function GLTransactions() {
   const { data: entries = [], isLoading, error } = useGLEntries();
   const { data: withApproval = [] } = useJournalEntries();
   const toApprove = useMemo(() => approvalQueue(withApproval, "submitted").length, [withApproval]);
+  // Lot ouvert depuis une liste de lots : /journal/transactions?lot=LOT-VT-2026-12. Toutes ses écritures, quelle que
+  // soit leur origine (un lot OD mêle auxiliaires, écritures manuelles et contre-passations).
+  const askedLot = params.get("lot");
+  const closeLot = () => setParams((p) => { const n = new URLSearchParams(p); n.delete("lot"); return n; }, { replace: true });
   // Lien direct vers une pièce (forage des états, V367) : /journal/transactions?entry=<id>.
   const askedEntry = params.get("entry");
   useEffect(() => {
@@ -201,14 +206,17 @@ export default function GLTransactions() {
     if (askedEntry) setParams((p) => { const n = new URLSearchParams(p); n.delete("entry"); return n; }, { replace: true });
   };
 
-  const inTab = (e: Entry) => activeTab === "manual" ? e.source === "manual"
+  const inTab = (e: Entry) => askedLot ? e.batch?.batch_number === askedLot : activeTab === "manual" ? e.source === "manual"
     : activeTab === "reversal" ? e.source === "reversal" : !["manual", "reversal"].includes(e.source);
   const rows = useMemo(() => entries.filter((e) => inTab(e)
     && (!journal || e.journal_code === journal)
     && (!period || e.entry_date.startsWith(period))
     && (!search || `${e.piece_number ?? ""} ${e.entry_number} ${e.description ?? ""} ${sourceLabel(e.source)}`.toLowerCase().includes(search.toLowerCase()))),
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  [entries, activeTab, journal, period, search]);
+  [entries, activeTab, askedLot, journal, period, search]);
+  const lot = useMemo(() => askedLot ? lotSummary(entries.filter((e) => e.batch?.batch_number === askedLot)) : null, [entries, askedLot]);
+  // Un lot ouvert montre une écriture regroupée ET ses origines : l'édition ne garde que les écritures des livres.
+  const printable = useMemo(() => askedLot ? bookedEntries(rows) : rows, [rows, askedLot]);
   const sel = useSelection<Entry>(rows, entryId);
   const counts = useMemo(() => Object.fromEntries(tabs.map((t) => [t.id, entries.filter((e) =>
     t.id === "manual" ? e.source === "manual" : t.id === "reversal" ? e.source === "reversal" : !["manual", "reversal"].includes(e.source)).length])), [entries]);
@@ -244,6 +252,12 @@ export default function GLTransactions() {
           <TabsContent value="recurring" className="mt-3">{activeTab === "recurring" && <GlRecurring />}</TabsContent>
           <TabsContent value="import" className="mt-3">{activeTab === "import" && <GlEntryImport />}</TabsContent>
           {!TOOL_TABS.includes(activeTab) && <TabsContent value={activeTab} className="space-y-3">
+          {lot && !isLoading && !error && <div role="status" data-testid="gl-lot-banner" className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md border border-border bg-muted/30 px-3 py-2 text-sm">
+            <span className="font-mono font-medium text-foreground">{askedLot}</span>
+            <span>{tr("gl:transactions.lot_booked", { count: lot.booked, amount: fmt(lot.debit), currency })}</span>
+            {lot.pending > 0 && <span className="text-warning">{tr("gl:transactions.lot_pending", { count: lot.pending, amount: fmt(lot.pendingDebit), currency })}</span>}
+            <Button type="button" variant="outline" size="sm" className="ml-auto" onClick={closeLot}>{tr("gl:transactions.lot_close")}</Button>
+          </div>}
           <div className="flex flex-wrap items-center gap-2 mt-3">
             <div className="relative">
               <Search className="w-3.5 h-3.5 absolute left-2 top-2 text-muted-foreground" />
@@ -254,8 +268,8 @@ export default function GLTransactions() {
               {journals.map((j) => <option key={j.code} value={j.code}>{j.code} — {j.label}</option>)}
             </select>
             <Input aria-label={tr("gl:transactions.periode")} type="month" className="h-8 text-xs w-40" value={period} onChange={(e) => setPeriod(e.target.value)} />
-            <DocumentPrintButtons testId="gl-journal-print" disabled={rows.length === 0} build={() => {
-              const docs = [...rows].sort((a, b) => a.entry_date.localeCompare(b.entry_date) || (a.piece_number ?? "").localeCompare(b.piece_number ?? ""));
+            <DocumentPrintButtons testId="gl-journal-print" disabled={printable.length === 0} build={() => {
+              const docs = [...printable].sort((a, b) => a.entry_date.localeCompare(b.entry_date) || (a.piece_number ?? "").localeCompare(b.piece_number ?? ""));
               const debit = docs.reduce((t, e) => t + sum(e, "debit"), 0);
               const credit = docs.reduce((t, e) => t + sum(e, "credit"), 0);
               const titre = journal ? tr("gl:transactions.journal_v0", { v0: journalLabel(journal, journals) }) : tr("gl:transactions.livre_journal");
