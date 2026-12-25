@@ -36,8 +36,8 @@ test("préparation : fin prévue, jour et personne de l'opération partent avec 
   await d.locator("#eam-order-end").fill("2027-01-31");
   await expect(enregistrer).toBeDisabled();
   await d.locator("#eam-order-end").fill("2027-02-03");
-  await d.getByLabel("Jour prévu de l’opération 1").fill("2027-02-02");
-  await d.getByLabel("Personne de l’opération 1").selectOption({ label: "Issa Ouédraogo" });
+  await d.getByLabel("Jour prévu (op. 1)").fill("2027-02-02");
+  await d.getByLabel("Personne (op. 1)").selectOption({ label: "Issa Ouédraogo" });
   const [donnees] = await Promise.all([envoi(page, "save_order"), enregistrer.click()]);
   expect(donnees).toMatchObject({ planned_start: "2027-02-01", planned_end: "2027-02-03" });
   expect((donnees.operations as Record<string, unknown>[])[0]).toMatchObject({ scheduled_on: "2027-02-02", assigned_to: "u-issa" });
