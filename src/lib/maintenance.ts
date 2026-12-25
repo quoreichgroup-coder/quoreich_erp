@@ -41,7 +41,9 @@ export type MaintenanceWriteAction =
   // V462 (après MVP, lot E4) : sous-ordre créé depuis son ordre supérieur, rattachement et détachement d'un ordre.
   | "create_sub_order" | "set_order_parent"
   // V466 (gestion des travaux, lot WM-1) : types d'avis, délais par priorité, clôture d'un avis sans ordre.
-  | "save_notification_type" | "save_priority_delay" | "close_notification" | "update_notification" | "save_release_check" | "start_operation";
+  | "save_notification_type" | "save_priority_delay" | "close_notification" | "update_notification" | "save_release_check" | "start_operation"
+  // V481 (lot C) : dispositions nommées des listes.
+  | "save_layout" | "delete_layout" | "choose_layout";
 
 /** Valeur d'un champ date-heure local (« 2026-12-10T08:30 ») pour un instant ISO ; vide si absent. */
 export function toLocalInput(iso: string | null | undefined): string {
@@ -57,7 +59,7 @@ export type MaintenanceReadAction = "read_setup" | "read_notifications" | "read_
   | "read_warranties" | "read_warranty_claims" | "read_claim_proposal" | "read_order_tree"
   | "read_notification_types" | "read_notification" | "read_release_checks"
   // V480 (lot E) : prévision des appels d'un plan, enregistré ou non.
-  | "read_plan_forecast";
+  | "read_plan_forecast" | "read_layouts";
 
 export interface MaintenanceLocation { id: string; code: string; name: string; parent_id: string | null; active: boolean; version: number;
   /** V341 : structure de codification (null = poste antérieur, code libre). */

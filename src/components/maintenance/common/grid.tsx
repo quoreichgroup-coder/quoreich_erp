@@ -1,17 +1,19 @@
-import { cloneElement, useCallback, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from "react";
+import { cloneElement, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactElement, type ReactNode } from "react";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ChevronsUpDown, Filter } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { TableCell, TableHead, TableRow, type MobileTableColumn } from "@/components/ui/table";
+import { GridLayoutMenu } from "@/components/maintenance/common/grid-layouts";
 import { useOptionalAuth } from "@/contexts/AuthContext";
 import { tr } from "@/i18n";
 import {
-  activeFilterCount, applyGrid, canMove, columnKind, distinctValues, filterActive, mergeOrder, moveKey, moveKeyTo, ORDER_OPS, readGridPrefs, TEXT_OPS,
+  activeFilterCount, applyGrid, canMove, columnKind, distinctValues, filterActive, GRID_WIDTH, mergeOrder, moveKey, moveKeyTo, ORDER_OPS, readGridPrefs, TEXT_OPS,
   toggleSort, writeGridPrefs,
   type GridColumnLogic, type GridFilter, type GridFilters, type GridOp, type GridSort, type GridSortLevel,
 } from "@/lib/maintenance-grid";
+import { clampWidth, type LayoutDefinition } from "@/lib/maintenance-layouts";
 import { cn } from "@/lib/utils";
 
 /**
@@ -47,23 +49,37 @@ export function useGrid<T>(id: string, columns: GridColumn<T>[], rows: readonly 
   const defaults = columns.map((c) => c.key).join("|");
 
   const order = useMemo(() => mergeOrder(columns, prefs.order), [defaults, prefs.order]); // eslint-disable-line react-hooks/exhaustive-deps
-  const customized = order.join("|") !== defaults;
+  // La colonne principale et les colonnes fixes ne se masquent pas : la ligne resterait sans identité ni action.
+  const hiddenKey = (prefs.hidden ?? []).filter((k) => columns.some((c) => c.key === k && !c.pin && c.kind !== "primary")).join("|");
+  const hidden = useMemo(() => (hiddenKey ? hiddenKey.split("|") : []), [hiddenKey]);
+  const widths = prefs.widths ?? NO_WIDTH;
+  const customized = order.join("|") !== defaults || hidden.length > 0 || Object.keys(widths).length > 0;
   // Niveaux de tri, dans l'ordre : un niveau dont la colonne a disparu ou n'est plus triable est ignoré.
   const sortsKey = JSON.stringify(prefs.sorts ?? (prefs.sort ? [prefs.sort] : []));
   const sorts: GridSortLevel[] = useMemo(() => (sortable ? JSON.parse(sortsKey) as GridSortLevel[] : [])
     .filter((s) => columns.some((c) => c.key === s.key && (c.text || c.sort))), [sortable, sortsKey, defaults]); // eslint-disable-line react-hooks/exhaustive-deps
   const sort: GridSort = sorts[0] ?? null;
 
-  const save = useCallback((next: { order?: string[] | null; sorts?: GridSortLevel[] }) => setPrefs((old) => {
+  const save = useCallback((next: { order?: string[] | null; sorts?: GridSortLevel[]; hidden?: string[]; widths?: Record<string, number>; layout?: string }) => setPrefs((old) => {
     const kept = next.sorts ?? old.sorts ?? (old.sort ? [old.sort] : []);
-    const merged = { order: next.order === undefined ? old.order : next.order ?? undefined, sort: kept[0] ?? null, sorts: kept };
-    writeGridPrefs(userId, id, { order: Array.isArray(merged.order) ? merged.order as string[] : null, sort: merged.sort, sorts: kept });
+    const merged = { order: next.order === undefined ? old.order : next.order ?? undefined, sort: kept[0] ?? null, sorts: kept,
+      hidden: next.hidden ?? old.hidden, widths: next.widths ?? old.widths, layout: next.layout ?? old.layout };
+    writeGridPrefs(userId, id, { ...merged, order: Array.isArray(merged.order) ? merged.order as string[] : null });
     return merged;
   }), [userId, id]);
 
   const latest = useRef(columns);
   latest.current = columns;
-  const ordered = order.map((key) => columns.find((c) => c.key === key)!).filter(Boolean);
+  const allColumns = order.map((key) => columns.find((c) => c.key === key)!).filter(Boolean);
+  const ordered = allColumns.filter((c) => !hidden.includes(c.key));
+  // Ce qu'une disposition enregistre. L'ordre par défaut reste « vide » : il suivra les colonnes ajoutées plus tard.
+  const orderKey = order.join("|");
+  const definition: LayoutDefinition = useMemo(() => ({ order: orderKey === defaults ? null : orderKey.split("|"), hidden, widths, sorts, filters }),
+    [orderKey, defaults, hidden, widths, sorts, filters]);
+  const applyLayout = useCallback((next: LayoutDefinition, layout: string) => {
+    setFilters(next.filters);
+    save({ order: next.order, sorts: next.sorts, hidden: next.hidden, widths: next.widths, layout });
+  }, [save]);
   // Seuls les filtres qui écartent des lignes comptent : choisir une condition sans valeur ne vide pas la sélection.
   const filterKey = JSON.stringify(Object.fromEntries(Object.entries(filters).filter(([, f]) => filterActive(f))));
   // Pas de mémo : les textes des colonnes lisent aussi d'autres données (calendriers, emplacements) qui arrivent
@@ -72,7 +88,7 @@ export function useGrid<T>(id: string, columns: GridColumn<T>[], rows: readonly 
 
   const dragging = useRef<string | null>(null);
   const grid = {
-    id, columns: ordered, rows: shown, allRows: rows, sort, sorts, filters, sortable, customized,
+    id, columns: ordered, allColumns, hidden, widths, definition, layout: prefs.layout, applyLayout, rows: shown, allRows: rows, sort, sorts, filters, sortable, customized,
     span: ordered.length,
     activeFilters: activeFilterCount(filters),
     /** Change à chaque modification d'un filtre de colonne : la sélection groupée s'y abonne pour se vider. */
@@ -88,12 +104,18 @@ export function useGrid<T>(id: string, columns: GridColumn<T>[], rows: readonly 
       return next;
     }),
     clearFilters: () => setFilters({}),
+    setHidden: (key: string, on: boolean) => save({ hidden: on ? [...hidden.filter((k) => k !== key), key] : hidden.filter((k) => k !== key) }),
+    /** `null` : largeur automatique. */
+    setWidth: (key: string, width: number | null) => {
+      const { [key]: _old, ...rest } = widths;
+      save({ widths: width === null ? rest : { ...rest, [key]: clampWidth(width) } });
+    },
     move: (key: string, delta: -1 | 1) => save({ order: moveKey(latest.current, order, key, delta) }),
     moveTo: (key: string, target: string) => save({ order: moveKeyTo(latest.current, order, key, target) }),
     canMove: (key: string, delta: -1 | 1) => canMove(latest.current, order, key, delta),
-    reset: () => save({ order: null }),
+    reset: () => save({ order: null, hidden: [], widths: {} }),
     /** Filtres de colonne, tri et ordre des colonnes d'un coup. La recherche et le statut de la liste ne sont pas touchés. */
-    resetAll: () => { setFilters({}); save({ order: null, sorts: [] }); },
+    resetAll: () => { setFilters({}); save({ order: null, sorts: [], hidden: [], widths: {} }); },
     dragging,
     mobileColumns: ordered.map((c): MobileTableColumn => ({ label: c.label, kind: c.kind, wide: c.wide, sortable: hasMenu(c) || undefined })),
   };
@@ -105,9 +127,14 @@ export function useGrid<T>(id: string, columns: GridColumn<T>[], rows: readonly 
       : <GridHead key={c.key} column={c} grid={grid} />),
     cells: (row: T) => ordered.map((c) => c.render
       ? cloneElement(c.render(row), { key: c.key })
-      : <TableCell key={c.key} className={c.cellClassName}>{c.cell?.(row)}</TableCell>),
+      : <TableCell key={c.key} className={cn(c.cellClassName, widths[c.key] && WIDTH_CLASS)} style={widthStyle(widths[c.key])}>{c.cell?.(row)}</TableCell>),
   };
 }
+
+const NO_WIDTH: Record<string, number> = {};
+/** Largeur choisie : tableau seulement. Au téléphone, chaque ligne est une fiche de pleine largeur. */
+const WIDTH_CLASS = "md:w-[var(--gw)] md:min-w-[var(--gw)] md:max-w-[var(--gw)] md:whitespace-normal md:[overflow-wrap:anywhere]";
+const widthStyle = (width: number | undefined) => (width ? { "--gw": `${width}px` } as CSSProperties : undefined);
 
 export type Grid<T> = ReturnType<typeof useGrid<T>>;
 type GridCore<T> = Omit<Grid<T>, "heads" | "cells">;
@@ -116,6 +143,8 @@ const hasMenu = <T,>(column: GridColumn<T>) => !column.pin;
 
 function GridHead<T>({ column, grid }: { column: GridColumn<T>; grid: GridCore<T> }) {
   const [open, setOpen] = useState(false);
+  const head = useRef<HTMLTableCellElement>(null);
+  const resizing = useRef<{ x: number; width: number } | null>(null);
   if (!hasMenu(column)) return <TableHead scope="col" className={column.headClassName}>{column.label}</TableHead>;
   const rank = grid.sorts.findIndex((s) => s.key === column.key);
   const direction = rank >= 0 ? grid.sorts[rank].direction : null;
@@ -126,10 +155,14 @@ function GridHead<T>({ column, grid }: { column: GridColumn<T>; grid: GridCore<T
   const filtered = column.external ? column.external.value !== "" : filterActive(filter);
   const Icon = direction === "asc" ? ArrowUp : direction === "desc" ? ArrowDown : ChevronsUpDown;
   const pick = (next: "asc" | "desc", add = false) => grid.setSort(column.key, next, add);
+  const width = grid.widths[column.key];
+  /** Première retouche : on part de la largeur affichée. */
+  const widen = (delta: number) => grid.setWidth(column.key, (width ?? head.current?.getBoundingClientRect().width ?? 160) + delta);
   return <TableHead scope="col" aria-sort={direction === "asc" ? "ascending" : direction === "desc" ? "descending" : undefined}
-    className={cn("md:cursor-grab", column.headClassName)} draggable
+    ref={head} style={widthStyle(width)} className={cn("md:relative md:cursor-grab", column.headClassName, width && WIDTH_CLASS)} draggable
     onDragStart={(e) => {
       // Les événements du menu (rendu ailleurs dans la page) remontent ici par React : seul l'en-tête se déplace.
+      if (resizing.current) { e.preventDefault(); return; }
       if (!e.currentTarget.contains(e.target as Node)) return;
       grid.dragging.current = column.key; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", column.key);
     }}
@@ -147,7 +180,7 @@ function GridHead<T>({ column, grid }: { column: GridColumn<T>; grid: GridCore<T
             <span className="sr-only">{tr("maintenance:grid.sort_rank")} </span>{rank + 1}</span>}
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-72 max-w-[calc(100vw-2rem)] space-y-3 p-3 text-sm font-normal text-foreground" data-testid={`grid-menu-${grid.id}-${column.key}`}>
+      <PopoverContent align="start" className="max-h-[var(--radix-popover-content-available-height)] w-72 max-w-[calc(100vw-2rem)] space-y-3 overflow-y-auto p-3 text-sm font-normal text-foreground" data-testid={`grid-menu-${grid.id}-${column.key}`}>
         {canSort && <div className="grid grid-cols-2 gap-2">
           <Button type="button" size="sm" variant={direction === "asc" ? "default" : "outline"} aria-pressed={direction === "asc"} onClick={() => pick("asc")}>
             <ArrowUp className="h-3 w-3" aria-hidden />{tr("maintenance:grid.sort_asc")}</Button>
@@ -181,9 +214,23 @@ function GridHead<T>({ column, grid }: { column: GridColumn<T>; grid: GridCore<T
             <span className="max-md:hidden">{tr("maintenance:grid.move_right")}</span><span className="md:hidden">{tr("maintenance:grid.move_down")}</span>
             <ArrowRight className="h-3 w-3 max-md:hidden" aria-hidden /><ArrowDown className="h-3 w-3 md:hidden" aria-hidden /></Button>
         </div>
+        <div className="flex flex-wrap items-center gap-2 max-md:hidden" role="group" aria-label={tr("maintenance:grid.width")}>
+          <span className="mr-auto">{tr("maintenance:grid.width")}</span>
+          <Button type="button" size="sm" variant="outline" aria-label={tr("maintenance:grid.narrower")} onClick={() => widen(-GRID_WIDTH.step)}>−</Button>
+          <Button type="button" size="sm" variant="outline" aria-label={tr("maintenance:grid.wider")} onClick={() => widen(GRID_WIDTH.step)}>+</Button>
+          {width && <Button type="button" size="sm" variant="ghost" onClick={() => grid.setWidth(column.key, null)}>{tr("maintenance:grid.width_auto")}</Button>}
+        </div>
+        {column.kind !== "primary" && <Button type="button" size="sm" variant="outline" className="w-full" onClick={() => { setOpen(false); grid.setHidden(column.key, true); }}>
+          {tr("maintenance:grid.hide")}</Button>}
         <p className="text-xs text-muted-foreground max-md:hidden">{tr("maintenance:grid.drag_hint")}</p>
       </PopoverContent>
     </Popover>
+    {/* Bord droit : largeur à la souris. Au clavier, les boutons du menu font la même chose. */}
+    <span aria-hidden="true" data-testid={`grid-resize-${grid.id}-${column.key}`} className="absolute inset-y-0 right-0 w-1.5 cursor-col-resize touch-none hover:bg-primary/40 max-md:hidden"
+      onMouseDown={(e) => e.preventDefault()}
+      onPointerDown={(e) => { e.stopPropagation(); resizing.current = { x: e.clientX, width: head.current!.getBoundingClientRect().width }; e.currentTarget.setPointerCapture(e.pointerId); }}
+      onPointerMove={(e) => { if (resizing.current) grid.setWidth(column.key, resizing.current.width + e.clientX - resizing.current.x); }}
+      onPointerUp={() => { resizing.current = null; }} onPointerCancel={() => { resizing.current = null; }} />
   </TableHead>;
 }
 
@@ -258,8 +305,9 @@ export function GridStatus<T>({ grid, total, className }: { grid: Grid<T>; total
   const partial = total !== undefined && total > grid.allRows.length && (grid.activeFilters > 0 || grid.sort !== null);
   // « Tout réinitialiser » n'apparaît que s'il remplace au moins deux gestes : filtres, tri, ordre des colonnes.
   const kinds = Number(grid.activeFilters > 0) + Number(grid.sorts.length > 0) + Number(grid.customized);
-  if (!partial && grid.activeFilters === 0 && !grid.customized && grid.sorts.length < 2) return null;
-  return <div className={cn("mb-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground", className)} data-testid={`grid-status-${grid.id}`}>
+  const quiet = !partial && grid.activeFilters === 0 && !grid.customized && grid.sorts.length < 2;
+  return <div className={cn("mb-2 flex flex-wrap items-center gap-2", className)}><GridLayoutMenu grid={grid} />
+  {!quiet && <div className="flex min-w-0 flex-wrap items-center gap-2 text-xs text-muted-foreground" data-testid={`grid-status-${grid.id}`}>
     {grid.activeFilters > 0 && <Button type="button" size="sm" variant="outline" className="h-7 text-xs" onClick={grid.clearFilters}>
       {tr("maintenance:grid.clear_filters", { n: grid.activeFilters })}</Button>}
     {grid.customized && <Button type="button" size="sm" variant="ghost" className="h-7 text-xs" onClick={grid.reset}>{tr("maintenance:grid.reset_columns")}</Button>}
@@ -267,7 +315,7 @@ export function GridStatus<T>({ grid, total, className }: { grid: Grid<T>; total
       columns: grid.sorts.map((s) => grid.columns.find((c) => c.key === s.key)?.label ?? s.key).join(", ") })}</span>}
     {(kinds > 1 || grid.sorts.length > 1) && <Button type="button" size="sm" variant="ghost" className="h-7 text-xs" onClick={grid.resetAll}>{tr("maintenance:grid.reset_all")}</Button>}
     {partial && <span role="status">{tr("maintenance:grid.loaded_only", { shown: grid.allRows.length, total })}</span>}
-  </div>;
+  </div>}</div>;
 }
 
 /** Ligne « aucun résultat » quand ce sont les filtres de colonne qui vident une liste non vide. */

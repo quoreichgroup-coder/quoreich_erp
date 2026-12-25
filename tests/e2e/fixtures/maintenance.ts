@@ -78,6 +78,9 @@ const claimRows: Row[] = [claimRow(1, 1, "draft"), claimRow(2, 2, "sent", { sent
   lines: [claimLine("l4a", "parts", "FLT-220 Filtre hydraulique", 200000, { granted_amount: 200000 }), claimLine("l4b", "labour", "Main-d'œuvre", 150000, { granted_amount: 150000 })] })];
 const REPONSES: Record<string, (d: Row) => Row> = { read_setup: () => setup, read_notifications: () => ({ notifications, total: 22, limit: 500 }), read_orders: () => ({ orders, total: 48, limit: 500 }), read_order: (d) => ({ order: fullOrder(d.id) }), read_planning: planning,
  read_engineering: () => ({ work_centers: [{ id: "MEC", code: "MEC", name: "Mécanique", hours_per_day: 8, headcount: 2, hourly_rate: 5000, active: true, version: 1, calendar_id: "cal1" }], task_lists: [{ id: "g1", code: "G-VID", revision: 1, name: "Vidange moteur", kind: "generic", status: "released", equipment_id: null, class_id: null, class_code: null, planned_hours: 2, version: 1, operations: [], materials: [{ item_id: "i1", quantity: 1 }] }], classes: [], characteristics: [] }),
+ // V481 : aucune disposition enregistrée ; maintenance-dispositions.spec.ts tient les siennes.
+ read_layouts: () => ({ can_publish: true, chosen: false, opening_id: null, layouts: [] }),
+ choose_layout: (d) => ({ opening_id: d.layout_id ?? null }),
  save_plan: (d) => ({ plan: { ...planComplet, id: d.id ?? "p-neuf", status: d.status ?? "active" } }),
  // Lot E : douze appels à l'intervalle du premier cycle ; le premier est déjà dans la fenêtre d'appel.
  read_plan_forecast: (d) => { const n = Number((d.cycles as { interval_value: number }[] | undefined)?.[0]?.interval_value ?? 1);
