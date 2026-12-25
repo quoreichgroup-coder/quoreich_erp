@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "465";
+  private static final String DERNIERE_MIGRATION = "473";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -393,6 +393,8 @@ class SchemaMigrationIT {
           "asset_disposal_cancellations",
           // V456 — paramètres comptables de la paie.
           "payroll_ledger_settings", "payroll_declaration_payments",
+          // V470 — journal des annulations des notes de frais.
+          "expense_cancellations",
           // V113 — conformité et risques.
           "risk_settings", "risk_categories", "risk_actions", "risk_control_links", "compliance_settings", "compliance_issues");
 
@@ -923,6 +925,15 @@ class SchemaMigrationIT {
           "payroll_ledger_settings_view", "cancel_payroll_payment", "guard_reserved_payroll_account",
           "guard_payroll_liability_mapping", "payroll_liability_balance",
           "gl_accounts_with_predecessors", "payroll_declaration_dues", "record_payroll_declaration_payment", "cancel_payroll_declaration_payment", "stamp_expense_entry_employee",
+          // V470 — notes de frais : annulations, lettrage de la dette, comptes verrouillés et réservés.
+          "expense_payment_cancel", "expense_report_reopen", "expense_advance_cancel", "on_expense_report_lettering",
+          "expense_account_balance", "guard_expense_account_mapping", "guard_reserved_expense_account",
+          // V471 — notes de frais : concordance, date proposée, contrôle avant la clôture.
+          "expense_ledger_reconciliation", "expense_report_default_posting_date", "expense_close_issues", "expense_close_control",
+          // V472, V473 — projets : engagé net, section protégée, statuts, clôture contrôlée.
+          "project_committed", "project_settings_sync_sections", "guard_project_settings", "project_section_owner",
+          "guard_project_section", "project_drop_section", "project_open_statuses", "project_section_refusal",
+          "guard_project_section_use", "project_open_documents", "project_section_budgets",
           // V450 — mesure de base de la saisie (WP31).
           "gl_automation_baseline",
           // V452 — grand livre et ventes : livré non facturé, livres auxiliaires sous leur propre nom.
@@ -1307,7 +1318,9 @@ class SchemaMigrationIT {
           // V455 — journal des cessions annulées.
           "asset_disposal_cancellations/Lecture société",
           // V456 — paramètres comptables de la paie.
-          "payroll_ledger_settings/Lecture société", "payroll_ledger_settings/Écriture paramètres de paie", "payroll_declaration_payments/Lecture paie");
+          "payroll_ledger_settings/Lecture société", "payroll_ledger_settings/Écriture paramètres de paie", "payroll_declaration_payments/Lecture paie",
+          // V470 — journal des annulations des notes de frais.
+          "expense_cancellations/Lecture habilitée");
 
   /** V19 — contrôle analytique à la comptabilisation et gardes des imputations. */
   private static final Set<String> DECLENCHEURS_AJOUTES =
@@ -1597,7 +1610,17 @@ class SchemaMigrationIT {
           // V457 — comptes de paie réservés au module, compte d'une dette de paie figé tant qu'il porte un solde.
           "journal_lines/trg_reserved_payroll_account", "tenant_posting_accounts/trg_payroll_liability_mapping",
           "expense_reports/trg_expense_report_entry_employee", "expense_advances/trg_expense_advance_entry_employee",
-          "expense_advance_movements/trg_expense_advance_movement_entry_employee");
+          "expense_advance_movements/trg_expense_advance_movement_entry_employee",
+          // V470 — lettrage d'une note soldée, comptes de notes de frais verrouillés et réservés.
+          "expense_reports/trg_zz_expense_report_lettering", "tenant_posting_accounts/trg_expense_account_mapping",
+          "journal_lines/trg_reserved_expense_account",
+          // V473 — section d'un projet protégée, statuts ouverts aux pièces, axe figé.
+          "project_settings/trg_project_settings_sync_sections", "project_settings/trg_guard_project_settings",
+          "analytic_values/trg_guard_project_section", "projects/trg_project_drop_section",
+          "purchase_requisition_analytics/trg_guard_project_section_use", "requisition_line_analytics/trg_guard_project_section_use",
+          "purchase_order_analytics/trg_guard_project_section_use", "po_line_analytics/trg_guard_project_section_use",
+          "ap_invoice_analytics/trg_guard_project_section_use", "ap_invoice_line_analytics/trg_guard_project_section_use",
+          "ar_invoice_analytics/trg_guard_project_section_use", "journal_line_analytics/trg_guard_project_section_use");
 
   /** V38 — synthèse des lots du grand livre. */
   private static final Set<String> VUES_AJOUTEES = Set.of(

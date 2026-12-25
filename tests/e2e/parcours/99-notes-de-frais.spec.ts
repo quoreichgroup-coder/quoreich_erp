@@ -7,6 +7,8 @@ import { pageApprobateur } from "./actions";
  * Notes de frais (V109) : catégorie créée avec son compte de charge, note saisie TTC avec justificatif,
  * soumise (numéro NDF-), refusée à son auteur, approuvée par le second membre (« Approbateur notes de
  * frais »), comptabilisée puis remboursée par le comptable ; l'écriture est visible sur la note.
+ * V470, V471 : la comptabilisation s'annule avec motif (la note revient « rejetée », repart dans le circuit),
+ * celui qui a remboursé n'annule pas son remboursement, la concordance avec le grand livre est exacte.
  */
 test.skip(!identifiants() || !identifiants("approbateur"), "identifiants des comptes de test absents");
 
@@ -81,14 +83,40 @@ test("notes de frais : catégorie, saisie TTC, soumission, approbation par un ti
 
   obs.etape("approbation par le second membre");
   await assurerApprobateurNotes(browser, baseURL, page);
-  const { ctx, page: pa } = await pageApprobateur(browser, baseURL);
-  await pa.goto("/expenses/transactions?tab=approvals");
-  const aApprouver = pa.getByTestId("expense-row").filter({ hasText: numero });
-  await expect(aApprouver).toBeVisible({ timeout: 30_000 });
-  await aApprouver.click();
-  await pa.getByRole("dialog").getByRole("button", { name: "Approuver" }).click();
-  await expect(pa.locator("[data-sonner-toast]").filter({ hasText: "Décision enregistrée" })).toBeVisible();
-  await ctx.close();
+  const approuver = async () => {
+    const { ctx, page: pa } = await pageApprobateur(browser, baseURL);
+    await pa.goto("/expenses/transactions?tab=approvals");
+    const aApprouver = pa.getByTestId("expense-row").filter({ hasText: numero });
+    await expect(aApprouver).toBeVisible({ timeout: 30_000 });
+    await aApprouver.click();
+    await pa.getByRole("dialog").getByRole("button", { name: "Approuver" }).click();
+    await expect(pa.locator("[data-sonner-toast]").filter({ hasText: "Décision enregistrée" })).toBeVisible();
+    await ctx.close();
+  };
+  await approuver();
+
+  obs.etape("comptabilisation à la date proposée, puis annulée avec motif : la note revient à son auteur");
+  await page.goto("/expenses/transactions?tab=posting");
+  const premiere = page.getByTestId("expense-row").filter({ hasText: numero });
+  await premiere.click();
+  await expect(page.getByTestId("expense-post-date-hint")).toBeVisible();
+  await page.getByRole("dialog").getByRole("button", { name: "Comptabiliser" }).click();
+  await expect(page.locator("[data-sonner-toast]").filter({ hasText: "Note comptabilisée" })).toBeVisible();
+  await expect(premiere).toContainText("Comptabilisée");
+  await premiere.click();
+  await page.getByRole("dialog").getByRole("button", { name: "Annuler la comptabilisation" }).click();
+  const motif = page.getByTestId("expense-cancel-dialog");
+  await expect(motif.getByRole("button", { name: "Confirmer l'annulation" })).toBeDisabled();
+  await motif.getByLabel("Motif de l'annulation (obligatoire)").fill(`Catégorie à revoir ${n}`);
+  await motif.getByRole("button", { name: "Confirmer l'annulation" }).click();
+  await expect(page.locator("[data-sonner-toast]").filter({ hasText: "Note renvoyée à son auteur" })).toBeVisible();
+  await page.goto("/expenses/transactions");
+  const rejetee = page.getByTestId("expense-row").filter({ hasText: numero });
+  await expect(rejetee).toContainText("Rejetée");
+  await rejetee.click();
+  await page.getByRole("dialog").getByRole("button", { name: "Soumettre", exact: true }).click();
+  await expect(page.locator("[data-sonner-toast]").filter({ hasText: "Note soumise" })).toBeVisible();
+  await approuver();
 
   obs.etape("comptabilisation puis remboursement en espèces");
   await page.goto("/expenses/transactions?tab=posting");
@@ -103,6 +131,30 @@ test("notes de frais : catégorie, saisie TTC, soumission, approbation par un ti
   await v.getByLabel("Mode").selectOption("cash");
   await v.getByRole("button", { name: "Rembourser" }).click();
   await expect(page.locator("[data-sonner-toast]").filter({ hasText: "Note remboursée" })).toBeVisible();
+
+  obs.etape("celui qui a remboursé n'annule pas son remboursement");
+  await expect(aComptabiliser).toHaveCount(0); // l'onglet ne garde que les notes à comptabiliser ou à rembourser
+  await page.goto("/expenses/transactions");
+  const payee = page.getByTestId("expense-row").filter({ hasText: numero });
+  await expect(payee).toContainText("Remboursée");
+  await payee.click();
+  await page.getByRole("dialog").getByRole("button", { name: "Annuler le remboursement" }).click();
+  const refus = page.getByTestId("expense-cancel-dialog");
+  await refus.getByLabel("Motif de l'annulation (obligatoire)").fill("Essai de contrôle");
+  obs.refusAttendu(/Séparation des tâches/);
+  await refus.getByRole("button", { name: "Confirmer l'annulation" }).click();
+  await expect(page.locator("[data-sonner-toast]").filter({ hasText: "Séparation des tâches" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+
+  obs.etape("contrôle : concordance exacte avec le grand livre, annulation au journal");
+  await page.goto("/expenses/control");
+  for (const zone of ["EXP_PAYABLE", "EXP_ADVANCES"]) {
+    await expect(page.getByTestId(`expense-recon-${zone}`)).toContainText("Concorde", { timeout: 30_000 });
+    await expect(page.getByTestId(`expense-recon-diff-${zone}`)).toHaveText("0");
+  }
+  await expect(page.getByTestId("expense-close-control")).toBeVisible();
+  await expect(page.getByTestId("expense-cancellation-row").filter({ hasText: numero }).first()).toContainText(`Catégorie à revoir ${n}`);
   await page.goto("/expenses/transactions");
   const finale = page.getByTestId("expense-row").filter({ hasText: numero });
   await expect(finale).toContainText("Remboursée");
