@@ -1464,6 +1464,9 @@
     }
   },
   "posting_panel": {
+    "not_used": "— Not used —",
+    "optional": "Optional",
+    "clear_refused": "Account not removed: the administrator role is required.",
     "loading": "Loading posting setup…",
     "unreadable": "The posting setup could not be read: {{message}}",
     "unknown_error": "unknown error",
@@ -1492,6 +1495,7 @@
     "applied": "Framework applied: {{accounts}} account(s) created, {{roles}} role(s) set up",
     "saved": "Posting account saved",
     "modules": {
+      "MNT": "Maintenance",
       "AR": "Receivables",
       "FA": "Fixed assets",
       "EXP": "Expenses",
@@ -1657,6 +1661,18 @@
       "PRODUCTION_WIP_VARIATION": {
         "label": "Change in work in progress",
         "description": "Offsets the period-end work in progress"
+      },
+      "MAINTENANCE_LABOUR": {
+        "label": "Maintenance labour",
+        "description": "Debited with the cost of time recorded on orders, when its posting is switched on"
+      },
+      "MAINTENANCE_ABSORPTION": {
+        "label": "Maintenance labour offset",
+        "description": "Credited with the cost of time: capitalised production or expense transfer"
+      },
+      "MAINTENANCE_PARTS": {
+        "label": "Parts used by maintenance",
+        "description": "Debited when a part is issued for an order; without an account, the stock variation is used"
       }
     }
   },

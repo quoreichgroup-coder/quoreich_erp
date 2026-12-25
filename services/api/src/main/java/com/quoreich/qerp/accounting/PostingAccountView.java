@@ -8,7 +8,8 @@ import java.util.UUID;
  *
  * <p>{@code glAccountId} nul : rôle non paramétré, la comptabilisation qui en dépend est refusée
  * (QG001). {@code ready} : paramétré ET compte actif — un compte inactif vaut un compte absent.
- * {@code suggestedAccountCode} : le compte que le référentiel de la société propose.
+ * {@code suggestedAccountCode} : le compte que le référentiel de la société propose. {@code optional} :
+ * sans compte, aucune comptabilisation obligatoire n'est refusée (V479).
  */
 public record PostingAccountView(
     @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String roleCode,
@@ -19,4 +20,11 @@ public record PostingAccountView(
     @Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED) String accountCode,
     @Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED) String accountName,
     @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean ready,
-    @Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED) String suggestedAccountCode) {}
+    @Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED) String suggestedAccountCode,
+    @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean optional) {
+
+  /** Un rôle facultatif sans compte ne manque pas ; avec un compte inactif, si. */
+  boolean satisfied() {
+    return ready || (optional && glAccountId == null);
+  }
+}

@@ -47,6 +47,14 @@ describe("paramétrage comptable — reconstitution de la vue de l'API", () => {
     expect(setup.complete).toBe(false);
   });
 
+  it("un rôle facultatif sans compte ne manque pas ; avec un compte inactif, il manque", () => {
+    const optional = [{ code: "MAINTENANCE_PARTS", label: "Pièces", module: "MNT", description: "", optional: true }];
+    const input = { framework: null, canEdit: true, roles: optional, accounts, defaults: [] };
+    expect(missingRoles(buildAccountingSetup({ ...input, mappings: [] }))).toEqual([]);
+    expect(buildAccountingSetup({ ...input, mappings: [] }).complete).toBe(true);
+    expect(buildAccountingSetup({ ...input, mappings: [{ role_code: "MAINTENANCE_PARTS", gl_account_id: "acc-701" }] }).complete).toBe(false);
+  });
+
   it("une correspondance vers un compte invisible (autre société) n'est pas prête", () => {
     const setup = buildAccountingSetup({
       framework: null, canEdit: true, roles: [roles[1]],

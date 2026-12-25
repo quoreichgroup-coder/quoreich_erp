@@ -1464,6 +1464,9 @@
     }
   },
   "posting_panel": {
+    "not_used": "— Non utilisé —",
+    "optional": "Facultatif",
+    "clear_refused": "Compte non retiré : le rôle administrateur est requis.",
     "loading": "Chargement du paramétrage comptable…",
     "unreadable": "Paramétrage comptable illisible : {{message}}",
     "unknown_error": "erreur inconnue",
@@ -1492,6 +1495,7 @@
     "applied": "Référentiel appliqué : {{accounts}} compte(s) créé(s), {{roles}} rôle(s) paramétré(s)",
     "saved": "Compte de comptabilisation enregistré",
     "modules": {
+      "MNT": "Maintenance",
       "AR": "Clients",
       "FA": "Immobilisations",
       "EXP": "Notes de frais",
@@ -1657,6 +1661,18 @@
       "PRODUCTION_WIP_VARIATION": {
         "label": "Variation des en-cours de production",
         "description": "Contrepartie de l'en-cours de fin de période"
+      },
+      "MAINTENANCE_LABOUR": {
+        "label": "Main-d'œuvre de maintenance",
+        "description": "Débité du coût des temps saisis sur les ordres, si leur comptabilisation est activée"
+      },
+      "MAINTENANCE_ABSORPTION": {
+        "label": "Contrepartie de la main-d'œuvre de maintenance",
+        "description": "Crédité du coût des temps : production immobilisée ou transfert de charges"
+      },
+      "MAINTENANCE_PARTS": {
+        "label": "Pièces consommées par la maintenance",
+        "description": "Débité à la sortie d'une pièce pour un ordre ; sans compte, la variation de stock est utilisée"
       }
     }
   },

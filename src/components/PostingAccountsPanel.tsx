@@ -9,10 +9,10 @@ import {
   useAccountingFrameworks,
   useAccountingSetup,
   useApplyAccountingFramework,
-  useAssignPostingAccount,
+  useAssignPostingAccount, useClearPostingAccount,
   useGlAccountOptions,
 } from "@/hooks/use-accounting-setup";
-import { missingRoles, moduleLabel, roleDescription, roleLabel } from "@/lib/accounting-setup";
+import { isSatisfied, missingRoles, moduleLabel, roleDescription, roleLabel } from "@/lib/accounting-setup";
 
 /**
  * Paramétrage comptable de la société : le compte que porte chaque rôle comptable.
@@ -29,6 +29,7 @@ export function PostingAccountsPanel({ modules }: { modules?: string[] }) {
   const accounts = useGlAccountOptions();
   const apply = useApplyAccountingFramework();
   const assign = useAssignPostingAccount();
+  const clear = useClearPostingAccount();
   const [framework, setFramework] = useState("SYSCOHADA_REVISE");
 
   if (setup.isLoading) {
@@ -140,11 +141,14 @@ export function PostingAccountsPanel({ modules }: { modules?: string[] }) {
                   <select
                     id={`account-${r.roleCode}`}
                     value={r.glAccountId ?? ""}
-                    disabled={!data.canEdit || assign.isPending}
-                    onChange={(e) => e.target.value && assign.mutate({ role: r.roleCode, glAccountId: e.target.value })}
+                    disabled={!data.canEdit || assign.isPending || clear.isPending}
+                    onChange={(e) => {
+                      if (e.target.value) assign.mutate({ role: r.roleCode, glAccountId: e.target.value });
+                      else if (r.optional && r.glAccountId) clear.mutate(r.roleCode);
+                    }}
                     className="h-8 w-full min-w-48 rounded-md border border-input bg-background px-2 text-xs disabled:opacity-70"
                   >
-                    <option value="">{tr("gl:posting_panel.not_set")}</option>
+                    <option value="">{tr(r.optional ? "gl:posting_panel.not_used" : "gl:posting_panel.not_set")}</option>
                     {/* Le compte actuel reste affiché même s'il est devenu inactif, pour que l'écart se voie. */}
                     {r.glAccountId && !activeAccounts.some((a) => a.id === r.glAccountId) && (
                       <option value={r.glAccountId}>{r.accountCode} {r.accountName} {tr("gl:posting_panel.inactive")}</option>
@@ -156,7 +160,9 @@ export function PostingAccountsPanel({ modules }: { modules?: string[] }) {
                 </td>
                 <td className="py-2 pr-3 text-muted-foreground">{r.suggestedAccountCode ?? "—"}</td>
                 <td className="py-2">
-                  <StatusBadge status={r.ready ? "success" : "error"} label={r.ready ? tr("gl:posting_panel.ready") : tr("gl:posting_panel.to_set")} />
+                  {r.ready ? <StatusBadge status="success" label={tr("gl:posting_panel.ready")} />
+                    : isSatisfied(r) ? <StatusBadge status="info" label={tr("gl:posting_panel.optional")} />
+                    : <StatusBadge status="error" label={tr("gl:posting_panel.to_set")} />}
                 </td>
               </tr>
             ))}
