@@ -148,9 +148,9 @@ const REPONSES: Record<string, (d: Row) => Row> = { read_setup: () => setup, rea
   const days = (k: number) => Array.from({ length: n }, (_, i) => { const iso = `${d.month}-${String(i + 1).padStart(2, "0")}`; const r = (i + k) % 28;
    return { day: iso, state: i === 9 && k === 0 ? "absent" : i === 14 ? "holiday" : r < 14 ? "work" : "rest", hours: r < 14 ? 12 : 0 }; });
   return { crew_id: d.crew_id, month: d.month, from: `${d.month}-01`, to: `${d.month}-${n}`, members: [{ employee_id: "e1", name: "Awa Traoré", days: days(0) }, { employee_id: "e2", name: "Issa Ouédraogo", days: days(14) }] }; },
- // V467 : contrôles avant libération. o0 = deux avertissements, o6 = un blocage, les autres ordres = aucun constat.
+ // V467 : contrôles avant libération. o18 = deux avertissements, o6 = un blocage, les autres ordres = aucun constat.
  read_release_checks: (d) => ({ checks: [{ check: "assignee", mode: "block", version: 1 }, { check: "dates", mode: "warn", version: 2 }],
-  findings: d.id === "o0" ? [{ check: "dates", mode: "warn", message: "Début et fin prévus à saisir" }, { check: "parts", mode: "warn", message: "Pièces non disponibles (JOINT)" }]
+  findings: d.id === "o18" ? [{ check: "dates", mode: "warn", message: "Début et fin prévus à saisir" }, { check: "parts", mode: "warn", message: "Pièces non disponibles (JOINT)" }]
    : d.id === "o6" ? [{ check: "dates", mode: "warn", message: "Début et fin prévus à saisir" }, { check: "assignee", mode: "block", message: "Personne non affectée (opération 10)" }] : [] }),
  save_release_check: (d) => ({ checks: [{ check: d.check, mode: d.mode || "warn", version: 3 }], findings: [] }),
  release_order: (d) => ({ order: { ...fullOrder(String(d.id)), status: "released" } }), save_order: (d) => ({ order: fullOrder(String(d.id)) }),
