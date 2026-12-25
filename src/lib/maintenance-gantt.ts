@@ -89,10 +89,12 @@ export function segmentLoads(days: { day: string; capacity: number; load: number
   });
 }
 
-export type GanttSituation = "late" | "in_progress" | "released" | "draft";
+export type GanttSituation = "late" | "in_progress" | "released" | "draft" | "done" | "done_late";
 /** Situation d'un ordre sur la frise. En retard : ordre ouvert dont la fin prévue (à défaut le début) est passée. */
-export function ganttSituation(o: { status: string; planned_start: string | null; planned_end: string | null }, today: string): GanttSituation {
+export function ganttSituation(o: { status: string; planned_start: string | null; planned_end: string | null; actual_end?: string | null }, today: string): GanttSituation {
   const end = o.planned_end ?? o.planned_start;
+  // Terminé : en retard si le dernier jour travaillé dépasse la fin prévue.
+  if (o.status === "technically_closed") return end && o.actual_end && o.actual_end > end ? "done_late" : "done";
   if (end && end < today) return "late";
   return o.status === "in_progress" ? "in_progress" : o.status === "released" ? "released" : "draft";
 }

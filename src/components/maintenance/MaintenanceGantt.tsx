@@ -18,8 +18,9 @@ import { treeOrder } from "@/lib/maintenance-order-tree";
 /** Couleur de la barre selon la situation de l'ordre : le retard prime sur le statut. */
 const SITUATION_CLASS: Record<GanttSituation, string> = {
   late: "bg-destructive", in_progress: "bg-success", released: "bg-primary", draft: "bg-muted-foreground/60",
+  done: "bg-success/40 ring-1 ring-inset ring-success", done_late: "bg-destructive/40 ring-1 ring-inset ring-destructive",
 };
-const SITUATIONS: GanttSituation[] = ["draft", "released", "in_progress", "late"];
+const SITUATIONS: GanttSituation[] = ["draft", "released", "in_progress", "late", "done", "done_late"];
 const LOAD_CLASS = { none: "", ok: "bg-success/25", full: "bg-warning/40", over: "bg-destructive/30 font-semibold" } as const;
 
 const pct = (days: number, total: number) => `${(days / total) * 100}%`;
@@ -35,8 +36,10 @@ const short = (n: number) => String(Math.round(n * 10) / 10).replace(".", ",");
  * centre, ressources en bas. Le défilement vertical est commun au tableau et à la frise, l'horizontal à la frise et
  * aux ressources. Les dates viennent de read_planning ; le navigateur ne calcule que des positions. Bureau seulement.
  */
-export function GanttCard({ from, to, orders, shutdowns, centers = [], scale, onScale, onExtend, onOpenOrder, onMove }: {
+export function GanttCard({ from, to, orders, done = [], shutdowns, centers = [], scale, onScale, onExtend, onOpenOrder, onMove }: {
   from: string; to: string; orders: MaintenancePlanningOrder[]; shutdowns: MaintenanceShutdown[];
+  /** V465 : ordres terminés de la fenêtre, montrés seulement avec le réalisé. */
+  done?: MaintenancePlanningOrder[];
   /** Charge par poste et par jour, sur la même fenêtre : bloc Ressources, sur le même axe que la frise. */
   centers?: { work_center_id: string; code: string; name: string; days: { day: string; capacity: number; load: number }[] }[];
   scale: GanttScale; onScale: (next: GanttScale) => void;
@@ -51,6 +54,8 @@ export function GanttCard({ from, to, orders, shutdowns, centers = [], scale, on
   const [zoom, setZoom] = useState(DEFAULT_ZOOM[scale]);
   const [indicator, setIndicator] = useState<Indicator>("none");
   const [legend, setLegend] = useState(false);
+  // Prévu et réel : deux lignes par ordre, et les ordres terminés de la fenêtre.
+  const [actual, setActual] = useState(true);
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   const toggle = (id: string) => setOpen((old) => { const next = new Set(old); if (!next.delete(id)) next.add(id); return next; });
   // Largeur du tableau des ordres : le séparateur se déplace à la souris ou aux flèches.
@@ -62,10 +67,11 @@ export function GanttCard({ from, to, orders, shutdowns, centers = [], scale, on
   const resize = useRef<{ x: number; rem: number } | null>(null);
   const clampTable = (rem: number) => Math.min(48, Math.max(12, rem));
   const wide = tableRem >= 22, wider = tableRem >= 28;
-  const columns = `8.5rem minmax(0,1fr)${wide ? " 6.5rem" : ""}${wider ? " 6.5rem" : ""}`;
+  const columns = `8.5rem minmax(0,1fr)${wide ? " 6.5rem" : ""}${wider ? " 7.5rem" : ""}${actual ? " 2.75rem" : ""}`;
   const todayIso = new Date().toISOString().slice(0, 10);
-  const dated = orders
-    .map((o) => ({ id: o.id, parent_id: o.parent_id, o, bar: ganttBar(o.planned_start, o.planned_end, from, to) }))
+  // Un ordre terminé sans date prévue se place sur ses jours travaillés.
+  const dated = [...orders, ...(actual ? done : [])]
+    .map((o) => ({ id: o.id, parent_id: o.parent_id, o, bar: ganttBar(o.planned_start ?? o.actual_start ?? null, o.planned_start ? o.planned_end : o.actual_end ?? null, from, to) }))
     .filter((r): r is typeof r & { bar: NonNullable<typeof r.bar> } => r.bar !== null)
     .sort((a, b) => a.bar.offset - b.bar.offset || a.o.number.localeCompare(b.o.number));
   // V462 : un sous-ordre daté suit son ordre supérieur quand celui-ci est aussi dans la fenêtre.
@@ -117,12 +123,15 @@ export function GanttCard({ from, to, orders, shutdowns, centers = [], scale, on
           <select id="eam-gantt-indicator" className="h-8 rounded-md border border-input bg-background px-2 text-sm text-foreground" value={indicator}
             onChange={(e) => setIndicator(e.target.value as Indicator)}>
             {INDICATORS.map((k) => <option key={k} value={k}>{tr(`maintenance:gantt.indicator_${k}`)}</option>)}</select></label>
-        <Button type="button" size="sm" variant="outline" className="ml-auto" aria-expanded={legend} aria-controls="eam-gantt-legend" onClick={() => setLegend(!legend)}>
+        <Button type="button" size="sm" variant={actual ? "default" : "outline"} className="ml-auto" aria-pressed={actual} data-testid="eam-gantt-actual-toggle"
+          onClick={() => setActual(!actual)}>{tr("maintenance:gantt.plan_and_actual")}</Button>
+        <Button type="button" size="sm" variant="outline" aria-expanded={legend} aria-controls="eam-gantt-legend" onClick={() => setLegend(!legend)}>
           {tr("maintenance:gantt.legende")}</Button>
       </div>
       {legend && <ul id="eam-gantt-legend" className="flex flex-wrap gap-x-4 gap-y-1 rounded-md border p-3 text-xs" aria-label={tr("maintenance:gantt.legende")}>
         {SITUATIONS.map((k) => <li key={k} className="flex items-center gap-1">
           <span className={`inline-block h-3 w-5 rounded-sm ${SITUATION_CLASS[k]}`} aria-hidden />{tr(`maintenance:gantt.situation_${k}`)}</li>)}
+        <li className="flex items-center gap-1"><span className="inline-block h-2 w-5 rounded-sm bg-foreground/70" aria-hidden />{tr("maintenance:gantt.legend_actual")}</li>
         <li className="flex items-center gap-1"><span className="inline-block h-3 w-3 rounded-sm bg-brand-accent/30" aria-hidden />{tr("maintenance:gantt.arret")}</li>
         <li className="flex items-center gap-1"><span className="inline-block h-3 w-3 rounded-sm bg-muted" aria-hidden />{tr("maintenance:gantt.legend_weekend")}</li>
         <li className="flex items-center gap-1"><span className="inline-block h-3 border-l-2 border-brand-accent" aria-hidden />{tr("maintenance:gantt.legend_today")}</li>
@@ -139,7 +148,7 @@ export function GanttCard({ from, to, orders, shutdowns, centers = [], scale, on
               <div className="sticky left-0 z-10 flex shrink-0 items-stretch border-r border-border bg-muted" style={table}>
                 <div className="grid flex-1 items-center gap-2 px-2" style={{ gridTemplateColumns: columns }}>
                   <span className="pl-6">{tr("maintenance:gantt.col_number")}</span><span>{tr("maintenance:gantt.col_title")}</span>
-                  {wide && <span>{tr("maintenance:gantt.col_equipment")}</span>}{wider && <span>{tr("maintenance:gantt.col_status")}</span>}
+                  {wide && <span>{tr("maintenance:gantt.col_equipment")}</span>}{wider && <span>{tr("maintenance:gantt.col_status")}</span>}{actual && <span />}
                 </div>
                 <span role="separator" aria-orientation="vertical" tabIndex={0} aria-label={tr("maintenance:gantt.resize_labels")}
                   aria-valuenow={tableRem} aria-valuemin={12} aria-valuemax={48} data-testid="eam-gantt-separator"
@@ -167,7 +176,7 @@ export function GanttCard({ from, to, orders, shutdowns, centers = [], scale, on
               <div className="flex items-stretch border-b border-border/60 hover:bg-muted/30" data-testid="eam-gantt-row" data-depth={depth} data-situation={situation}>
                 <div className="sticky left-0 z-10 shrink-0 border-r border-border bg-card" style={table}
                   title={`${o.number} ${o.title}${o.parent_number ? ` — ${tr("maintenance:tree.gantt_child", { number: o.parent_number })}` : ""}`}>
-                  <div className="grid h-9 items-center gap-2 px-2 text-xs" style={{ gridTemplateColumns: columns }}>
+                  <div className={`grid ${actual ? "h-11" : "h-9"} items-center gap-2 px-2 text-xs`} style={{ gridTemplateColumns: columns }}>
                     <span className="flex items-center gap-1" style={depth ? { paddingInlineStart: `${depth * 0.75}rem` } : undefined}>
                       {operations.length > 0 ? <Button type="button" variant="ghost" size="icon" className="size-5 shrink-0" aria-expanded={isOpen}
                         data-testid={`eam-gantt-expand-${o.number}`}
@@ -180,17 +189,23 @@ export function GanttCard({ from, to, orders, shutdowns, centers = [], scale, on
                     <span className="truncate">{o.title}</span>
                     {wide && <span className="truncate text-muted-foreground">{o.equipment_code}</span>}
                     {wider && <span className="flex items-center gap-1 truncate"><span className={`inline-block h-2 w-2 shrink-0 rounded-full ${SITUATION_CLASS[situation]}`} aria-hidden />
-                      {situation === "late" ? tr("maintenance:gantt.situation_late") : ORDER_STATUS_LABEL[o.status]}</span>}
+                      {situation === "late" || situation === "done_late" ? tr(`maintenance:gantt.situation_${situation}`) : ORDER_STATUS_LABEL[o.status]}</span>}
+                    {actual && <span className="flex flex-col text-[10px] leading-4 text-muted-foreground" aria-hidden><span>{tr("maintenance:gantt.plan")}</span><span>{tr("maintenance:gantt.actual")}</span></span>}
                   </div>
                 </div>
-                <div className="relative h-9 flex-1">
+                <div className={`relative ${actual ? "h-11" : "h-9"} flex-1`}>
                   {backdrop}
-                  <GanttBarButton order={o} bar={bar} total={total} canMove={canMove} className={SITUATION_CLASS[situation]} onOpen={() => onOpenOrder(o.id)}
-                    onMove={(days) => onMove?.(o, days)} />
-                  {figure(o) && <span className="pointer-events-none absolute top-2 z-[2] whitespace-nowrap pl-1.5 text-xs leading-5"
+                  {o.planned_start && <GanttBarButton order={o} bar={bar} total={total} canMove={canMove && o.status !== "technically_closed"} compact={actual}
+                    className={SITUATION_CLASS[situation]} onOpen={() => onOpenOrder(o.id)} onMove={(days) => onMove?.(o, days)} />}
+                  {actual && (() => { const real = ganttBar(o.actual_start ?? null, o.actual_end ?? null, from, to);
+                    return real && <span data-testid="eam-gantt-actual" className="absolute top-6 z-[2] block h-3 min-w-1.5 rounded-sm bg-foreground/70"
+                      style={{ left: pct(real.offset, total), width: pct(real.span, total) }}
+                      title={tr("maintenance:gantt.actual_title", { number: o.number, from: formatDate(o.actual_start), to: formatDate(o.actual_end ?? o.actual_start), hours: formatHours(o.actual_hours ?? 0) })} />; })()}
+                  {figure(o) && <span className={`pointer-events-none absolute ${actual ? "top-0.5" : "top-2"} z-[2] whitespace-nowrap pl-1.5 text-xs leading-5`}
                     data-testid="eam-gantt-indicator-value" style={{ left: pct(bar.offset + bar.span, total) }}>{figure(o)}</span>}
                 </div>
-                <div className={`${totalCell} flex items-center justify-end`}>{hours(o.planned_hours)}</div>
+                <div className={`${totalCell} flex flex-col items-end justify-center leading-4`}><span>{hours(o.planned_hours)}</span>
+                  {actual && <span className="text-muted-foreground" data-testid="eam-gantt-actual-hours">{hours(o.actual_hours ?? 0)}</span>}</div>
               </div>
               {isOpen && operations.map((op, i) => { const day = op.scheduled_on ?? null;
                 const b = ganttBar(day ?? o.planned_start, day ?? o.planned_start, from, to);
@@ -200,7 +215,7 @@ export function GanttCard({ from, to, orders, shutdowns, centers = [], scale, on
                       <span className="pl-8 tabular-nums">{op.seq ?? ""}</span>
                       <span className="truncate">{op.description ?? tr("maintenance:ui.operation")}</span>
                       {wide && <span className="truncate">{op.work_center_code ?? "—"}</span>}
-                      {wider && <span className="truncate">{day ? formatDate(day) : tr("maintenance:gantt.operation_undated")}</span>}
+                      {wider && <span className="truncate">{day ? formatDate(day) : tr("maintenance:gantt.operation_undated")}</span>}{actual && <span />}
                     </div>
                   </div>
                   <div className="relative h-7 flex-1">
@@ -253,8 +268,8 @@ export function GanttCard({ from, to, orders, shutdowns, centers = [], scale, on
   </Card>;
 }
 
-function GanttBarButton({ order: o, bar, total, canMove, className, onOpen, onMove }: {
-  order: MaintenancePlanningOrder; bar: GanttBar; total: number; canMove: boolean; className: string; onOpen: () => void; onMove: (days: number) => void;
+function GanttBarButton({ order: o, bar, total, canMove, className, compact = false, onOpen, onMove }: {
+  order: MaintenancePlanningOrder; bar: GanttBar; total: number; canMove: boolean; className: string; compact?: boolean; onOpen: () => void; onMove: (days: number) => void;
 }) {
   const drag = useRef<{ x: number; width: number } | null>(null);
   const moved = useRef(false);
@@ -282,7 +297,7 @@ function GanttBarButton({ order: o, bar, total, canMove, className, onOpen, onMo
       e.preventDefault(); onMove(e.key === "ArrowRight" ? 1 : -1);
     }}
     aria-keyshortcuts={canMove ? "ArrowLeft ArrowRight" : undefined}
-    className={`absolute top-2 z-[2] block h-5 min-w-1.5 rounded-sm hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring ${canMove ? "cursor-grab touch-none select-none active:cursor-grabbing" : ""} ${className}`}
+    className={`absolute ${compact ? "top-1 h-4" : "top-2 h-5"} z-[2] block min-w-1.5 rounded-sm hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring ${canMove ? "cursor-grab touch-none select-none active:cursor-grabbing" : ""} ${className}`}
     style={{ left: pct(bar.offset, total), width: pct(bar.span, total), transform: dx ? `translateX(${dx}px)` : undefined }}
     aria-label={`${o.number} ${o.title}, ${ORDER_STATUS_LABEL[o.status]}, ${PRIORITY_LABEL[o.priority]}, ${dates}`}
     title={`${o.number} ${o.title} — ${ORDER_STATUS_LABEL[o.status]} — ${PRIORITY_LABEL[o.priority]} — ${dates}`} />;

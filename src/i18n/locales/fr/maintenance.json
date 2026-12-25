@@ -325,7 +325,14 @@
     "resources_unit": "heures prévues / capacité",
     "resources_all": "Tous les postes ({{n}})",
     "resources_loaded_only": "Postes chargés seulement",
-    "resources_none": "Aucun poste de travail chargé sur la fenêtre."
+    "resources_none": "Aucun poste de travail chargé sur la fenêtre.",
+    "plan": "Prévu",
+    "actual": "Réel",
+    "plan_and_actual": "Prévu et réel",
+    "legend_actual": "Réalisé (jours travaillés)",
+    "situation_done": "Terminé",
+    "situation_done_late": "Terminé en retard",
+    "actual_title": "{{number}} — réalisé du {{from}} au {{to}}, {{hours}}"
   },
   "identify": {
     "ouvrir_la_fiche": "Ouvrir la fiche",

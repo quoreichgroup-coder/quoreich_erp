@@ -260,6 +260,51 @@ class MaintenanceOrdresMultiniveauxIT {
     assertThat(rpc(stranger, "read_orders", JSON.createObjectNode().put("expected_tenant_id", other).put("late", true)).path("total").asInt()).isZero();
   }
 
+  @Test
+  @DisplayName("V465 : planification, réalisé à côté du prévu et ordres terminés à la demande")
+  void planificationReel() throws Exception {
+    JsonNode order = released(direct("Prévu et réalisé"));
+    String id = order.path("id").asString();
+    execute("UPDATE eam_work_orders SET planned_start=current_date,planned_end=current_date+1 WHERE id='" + id + "'");
+    ObjectNode window = scope().put("from", today.minusDays(2).toString()).put("to", today.plusDays(5).toString());
+
+    JsonNode before = planned(rpc(planner, "read_planning", window), "orders", id);
+    assertThat(before.path("actual_start").isNull()).isTrue();
+    assertThat(amount(before, "actual_hours")).isZero();
+    assertThat(rpc(planner, "read_planning", window).path("done_orders")).isEmpty();
+
+    // Une confirmation de temps donne le réalisé : jour travaillé et heures.
+    JsonNode confirmed = done(reload(order));
+    JsonNode during = planned(rpc(planner, "read_planning", window), "orders", id);
+    assertThat(during.path("actual_start").asString()).isEqualTo(today.toString());
+    assertThat(during.path("actual_end").asString()).isEqualTo(today.toString());
+    assertThat(amount(during, "actual_hours")).isEqualTo(1);
+
+    // Clôturé : il quitte les ordres ouverts (charge, conflits) et ne revient que sur demande.
+    rpc(planner, "close_technical", closing(reload(confirmed)));
+    JsonNode closed = rpc(planner, "read_planning", window);
+    assertThat(planned(closed, "orders", id)).isNull();
+    assertThat(closed.path("done_orders")).isEmpty();
+    JsonNode withDone = rpc(planner, "read_planning", window.deepCopy().put("with_done", true));
+    JsonNode finished = planned(withDone, "done_orders", id);
+    assertThat(finished.path("status").asString()).isEqualTo("technically_closed");
+    assertThat(finished.path("actual_start").asString()).isEqualTo(today.toString());
+    assertThat(amount(finished, "planned_hours")).isEqualTo(2);
+
+    // Hors fenêtre par le prévu comme par le réalisé : absent.
+    assertThat(rpc(planner, "read_planning", scope().put("from", today.plusDays(10).toString()).put("to", today.plusDays(20).toString())
+        .put("with_done", true)).path("done_orders")).isEmpty();
+    assertRefusal("22023", () -> rpc(planner, "read_planning", window.deepCopy().put("with_done", "oui")));
+    // Isolation : l'autre société ne voit pas cet ordre terminé.
+    assertThat(rpc(stranger, "read_planning", JSON.createObjectNode().put("expected_tenant_id", other).put("from", today.minusDays(2).toString())
+        .put("to", today.plusDays(5).toString()).put("with_done", true)).path("done_orders")).isEmpty();
+  }
+
+  private static JsonNode planned(JsonNode planning, String list, String id) {
+    for (JsonNode row : planning.path(list)) if (id.equals(row.path("id").asString())) return row;
+    return null;
+  }
+
   private int settingsVersion() {
     return Integer.parseInt(observe("SELECT coalesce((SELECT version FROM eam_settings WHERE tenant_id='" + tenant + "'),0)"));
   }

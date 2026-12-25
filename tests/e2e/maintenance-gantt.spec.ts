@@ -84,3 +84,29 @@ test("gantt : tableau des ordres, situations, opérations, indicateur, légende 
   await page.keyboard.press("ArrowLeft");
   await expect(separateur).toHaveAttribute("aria-valuenow", String(valeur - 1));
 });
+
+test("gantt : prévu et réel, ordres terminés de la fenêtre", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await seedMaintenance(page);
+  const demandes: Record<string, unknown>[] = [];
+  page.on("request", (r) => { const j = r.postDataJSON?.() as { _action?: string; _data?: Record<string, unknown> } | null;
+    if (j?._action === "read_planning" && j._data) demandes.push(j._data); });
+  await page.goto(PLANNING);
+  const gantt = page.getByTestId("eam-gantt");
+  await expect(gantt).toBeVisible({ timeout: 30_000 });
+  expect(demandes.at(-1)).toMatchObject({ with_done: true });
+
+  const bascule = page.getByTestId("eam-gantt-actual-toggle");
+  await expect(bascule).toHaveAttribute("aria-pressed", "true");
+  // L'ordre terminé de la fenêtre : situation « terminé en retard », barre du réalisé, heures prévues puis réelles.
+  const fini = gantt.getByTestId("eam-gantt-row").filter({ hasText: "OT-2026-0900" });
+  await expect(fini).toHaveAttribute("data-situation", "done_late");
+  await expect(fini.getByTestId("eam-gantt-actual")).toHaveAttribute("title", /réalisé du .* au .*, 6/);
+  await expect(fini.getByTestId("eam-gantt-actual-hours")).toContainText("6");
+  await expect(gantt.getByTestId("eam-gantt-actual").first()).toBeVisible();
+
+  // Sans le réel : une ligne par ordre, les ordres terminés disparaissent.
+  await bascule.click();
+  await expect(gantt.getByTestId("eam-gantt-actual")).toHaveCount(0);
+  await expect(gantt.getByText("OT-2026-0900")).toHaveCount(0);
+});

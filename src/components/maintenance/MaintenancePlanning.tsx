@@ -50,7 +50,7 @@ export function MaintenancePlanning({ tenantId, setup, view, onView, onOpenOrder
   const to = addDays(from, days - 1);
   const extend = (side: "before" | "after") => { const next = extendWindow(from, days, side, scale); if (!next) return;
     setFrom(next.from); setExtra(next.days - Number(weeks) * 7); };
-  const planning = useMaintenanceRead<Planning>(tenantId, "read_planning", { from, to });
+  const planning = useMaintenanceRead<Planning>(tenantId, "read_planning", { from, to, with_done: true });
   const { run, busy } = useMaintenanceRun(tenantId);
   const [editing, setEditing] = useState<{ order: MaintenancePlanningOrder; start?: string; end?: string | null } | null>(null);
   const canPlan = setup.permissions["maintenance.plan"] === true;
@@ -100,7 +100,7 @@ export function MaintenancePlanning({ tenantId, setup, view, onView, onOpenOrder
           </TabsList>
           <TabsContent value="planning" className="space-y-4">
             <PlanningAgenda from={from} to={to} orders={shown.orders} shutdowns={data.shutdowns ?? []} onOpenOrder={onOpenOrder} />
-            <GanttCard from={from} to={to} orders={shown.orders} shutdowns={data.shutdowns ?? []} centers={shown.work_centers} onOpenOrder={onOpenOrder}
+            <GanttCard from={from} to={to} orders={shown.orders} done={filterPlanning({ ...data, orders: data.done_orders ?? [] }, filter, setup).orders} shutdowns={data.shutdowns ?? []} centers={shown.work_centers} onOpenOrder={onOpenOrder}
               scale={scale} onScale={(next) => { setScale(next); setWeeks(SCALE_WEEKS[next]); setExtra(0); }} onExtend={extendWindow(from, days, "after", scale) ? extend : undefined}
               onMove={canPlan ? (o, days) => o.planned_start && setEditing({ order: o, ...shiftDates(o.planned_start, o.planned_end, days) }) : undefined} />
             <LoadCard centers={shown.work_centers} missing={uncountedLoad(data.orders, data.work_centers)} onOpenOrder={onOpenOrder} partial={isPlanningFiltered({ ...filter, center: "" })} />

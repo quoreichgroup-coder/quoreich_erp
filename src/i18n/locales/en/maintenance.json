@@ -325,7 +325,14 @@
     "resources_unit": "planned hours / capacity",
     "resources_all": "All work centres ({{n}})",
     "resources_loaded_only": "Loaded work centres only",
-    "resources_none": "No work centre is loaded in this window."
+    "resources_none": "No work centre is loaded in this window.",
+    "plan": "Plan",
+    "actual": "Actual",
+    "plan_and_actual": "Plan and actual",
+    "legend_actual": "Actual (days worked)",
+    "situation_done": "Completed",
+    "situation_done_late": "Completed late",
+    "actual_title": "{{number}} — actual from {{from}} to {{to}}, {{hours}}"
   },
   "identify": {
     "ouvrir_la_fiche": "Open the sheet",
