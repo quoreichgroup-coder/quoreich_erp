@@ -47,6 +47,8 @@ function ClearGrid<T>({ grid }: { grid: Grid<T> }) {
   if (grid.activeFilters === 0 && grid.sorts.length === 0) return null;
   return <Button type="button" size="sm" variant="ghost" className="text-xs" onClick={grid.resetAll}>{tr("receivables:batches.clear_filters")}</Button>;
 }
+/** Toutes les colonnes tiennent à l'écran d'un ordinateur, intitulés entiers. */
+const DENSE = "md:text-xs md:[&_td]:px-2 md:[&_td]:py-2 md:[&_th]:px-2 md:[&_th]:text-xs md:[&_th_button]:max-w-none md:[&_th_button]:text-xs md:[&_td_button]:text-xs";
 const RIGHT = { headClassName: "text-right", cellClassName: "text-right tabular-nums whitespace-nowrap" };
 const amount = <T,>(key: string, label: string, of: (row: T) => number): GridColumn<T> =>
   ({ key, label, ...RIGHT, text: (row) => fmt(of(row)), sort: (row) => Number(of(row)), cell: (row) => fmt(of(row)) });
@@ -97,7 +99,7 @@ export function ARInvoiceBatches(props: Props) {
         {props.canWrite && <Button ref={newTrigger} size="sm" className="gap-1.5 text-xs" onClick={() => setCreating(true)}><Plus className="h-3.5 w-3.5" /> {tr("receivables:batches.new")}</Button>}
       </div>
       <div className="card-elevated overflow-x-auto">
-        <Table mobileColumns={grid.mobileColumns} aria-label={tr("receivables:batches.list")}>
+        <Table className={DENSE} mobileColumns={grid.mobileColumns} aria-label={tr("receivables:batches.list")}>
           <TableHeader><TableRow>{grid.heads()}</TableRow></TableHeader>
           <TableBody>
             {batches.length === 0 && <TableRow><TableCell colSpan={grid.span} className="py-8 text-center text-muted-foreground">{tr("receivables:batches.none")}</TableCell></TableRow>}
@@ -148,15 +150,15 @@ function BatchEntries({ batch, rows, currency }: { batch: ARInvoiceBatch; rows: 
   const grid = useGrid<EntryRow>("ar-batch-entries", [
     { key: "invoice", label: tr("receivables:batches.col_invoice"), kind: "primary", cellClassName: "md:whitespace-nowrap", text: (l) => l.invoice.invoice_number, cell: (l) => l.invoice.invoice_number },
     day("date", tr("documents:entry.date"), (l) => l.entry.entry_date),
-    { key: "journal", label: tr("documents:entry.journal"), filter: "values", text: (l) => l.entry.journal_code, cell: (l) => l.entry.journal_code },
-    { key: "piece", label: tr("documents:entry.piece"), text: (l) => pieceLabel(viewOf(l.entry)), cell: (l) => pieceLabel(viewOf(l.entry)) },
     { key: "account", label: tr("documents:entry.account"), filter: "values", cellClassName: "font-mono", text: (l) => l.account?.code, cell: (l) => l.account?.code },
     { key: "name", label: tr("documents:entry.name"), wide: true, text: (l) => l.account?.name, cell: (l) => l.account?.name },
     { key: "label", label: tr("documents:entry.label"), text: (l) => entryLineLabel(l.description), cell: (l) => entryLineLabel(l.description) },
-    { key: "customer", label: tr("receivables:batches.col_customer"), filter: "values", text: (l) => l.invoice.customer?.name, cell: (l) => l.invoice.customer?.name ?? "—" },
-    ...(sections ? [{ key: "sections", label: tr("documents:entry.sections"), text: (l: EntryRow) => l.sections, cell: (l: EntryRow) => l.sections }] : []),
     { key: "debit", label: tr("documents:entry.debit"), ...RIGHT, sort: (l) => Number(l.debit), text: (l) => fmt(l.debit), cell: (l) => (Number(l.debit) ? fmt(l.debit) : "") },
     { key: "credit", label: tr("documents:entry.credit"), ...RIGHT, sort: (l) => Number(l.credit), text: (l) => fmt(l.credit), cell: (l) => (Number(l.credit) ? fmt(l.credit) : "") },
+    { key: "customer", label: tr("receivables:batches.col_customer"), filter: "values", text: (l) => l.invoice.customer?.name, cell: (l) => l.invoice.customer?.name ?? "—" },
+    ...(sections ? [{ key: "sections", label: tr("documents:entry.sections"), text: (l: EntryRow) => l.sections, cell: (l: EntryRow) => l.sections }] : []),
+    { key: "journal", label: tr("documents:entry.journal"), filter: "values", text: (l) => l.entry.journal_code, cell: (l) => l.entry.journal_code },
+    { key: "piece", label: tr("documents:entry.piece"), text: (l) => pieceLabel(viewOf(l.entry)), cell: (l) => pieceLabel(viewOf(l.entry)) },
     { key: "state", label: tr("documents:entry.status"), filter: "values", text: (l) => entryStateLabel(l.entry),
       cell: (l) => <StatusBadge status={l.entry.preview ? "info" : l.entry.status === "posted" ? "success" : "warning"} label={entryStateLabel(l.entry)} /> },
   ], lines);
@@ -184,7 +186,7 @@ function BatchEntries({ batch, rows, currency }: { batch: ARInvoiceBatch; rows: 
             footer: [[tr("documents:entry.debit"), fmt(all.debit)], [tr("documents:entry.credit"), fmt(all.credit)], [tr("documents:entry.total"), nature(all), true]],
           })} />
         </div>
-        <Table mobileColumns={grid.mobileColumns} aria-label={tr("receivables:batches.entries_of", { number: batch.batch_number })}>
+        <Table className={DENSE} mobileColumns={grid.mobileColumns} aria-label={tr("receivables:batches.entries_of", { number: batch.batch_number })}>
           <TableHeader><TableRow>{grid.heads()}</TableRow></TableHeader>
           <TableBody>
             {lines.length === 0 && <TableRow><TableCell colSpan={grid.span} className="py-8 text-center text-muted-foreground">{tr("receivables:batches.entries_none")}</TableCell></TableRow>}
@@ -339,7 +341,7 @@ function BatchDetail({ batch, batches, invoices, canWrite, onOpenBatch, onNewInv
           <Button key={id} size="sm" variant={view === id ? "default" : "outline"} aria-pressed={view === id} className="gap-1.5 text-xs" onClick={() => setView(id)}><Icon className="h-3.5 w-3.5" /> {tr(label)}</Button>)}
       </div>}
       {view === "entries" && seesAccounts && rows.length > 0 ? <BatchEntries batch={batch} rows={rows} currency={currency} /> :
-      <div className="card-elevated overflow-x-auto">
+      <div className="card-elevated @container overflow-x-auto">
         <div className="flex justify-end empty:hidden"><ClearGrid grid={grid} /></div>
         {canWrite && <BulkBar count={chosen.length} onClear={sel.clear} testId="ar-batch-bulk">
           <Button size="sm" className="h-7 text-xs" disabled={post.isPending} onClick={() => void run(chosen, false)}>{tr("receivables:batches.post_selection", { count: chosen.length })}</Button>
@@ -350,7 +352,7 @@ function BatchDetail({ batch, batches, invoices, canWrite, onOpenBatch, onNewInv
             {batches.filter((b) => b.id !== batch.id && !b.auto_period).map((b) => <option key={b.id} value={b.id}>{b.batch_number} · {b.description}</option>)}
           </select>
         </BulkBar>}
-        <Table mobileColumns={grid.mobileColumns} aria-label={tr("receivables:batches.invoices_of", { number: batch.batch_number })}>
+        <Table className={DENSE} mobileColumns={grid.mobileColumns} aria-label={tr("receivables:batches.invoices_of", { number: batch.batch_number })}>
           <TableHeader><TableRow>{grid.heads({ select: <SelectAllHead sel={sel} pageIds={grid.rows.filter((i) => i.status === "draft").map((i) => i.id)} label={tr("receivables:batches.select_all")} /> })}</TableRow></TableHeader>
           <TableBody>
             {rows.length === 0 && <TableRow><TableCell colSpan={grid.span} className="py-8 text-center text-muted-foreground">{tr("receivables:batches.empty")}</TableCell></TableRow>}
@@ -358,8 +360,9 @@ function BatchDetail({ batch, batches, invoices, canWrite, onOpenBatch, onNewInv
             {grid.rows.map((i) => (
               <Fragment key={i.id}>
                 <TableRow data-testid="ar-batch-invoice">{grid.cells(i)}</TableRow>
-                {unfolded.has(i.id) && <TableRow data-testid="ar-batch-accounts-of" className="bg-muted/20 hover:bg-muted/20"><TableCell colSpan={grid.span} className="md:px-12">
-                  <InvoiceEntryPreview batchId={batch.id} invoiceId={i.id} /></TableCell></TableRow>}
+                {unfolded.has(i.id) && <TableRow data-testid="ar-batch-accounts-of" className="bg-muted/20 hover:bg-muted/20"><TableCell colSpan={grid.span} className="md:!px-0">
+                  {/* Le détail garde la largeur visible même si la liste défile. */}
+                  <div className="md:sticky md:left-0 md:w-[100cqw] md:px-6"><InvoiceEntryPreview batchId={batch.id} invoiceId={i.id} /></div></TableCell></TableRow>}
               </Fragment>))}
           </TableBody>
         </Table>

@@ -7,6 +7,9 @@ const inv = (n: number, date: string, status = "draft", batch = "b1") => ({ id: 
 const lot = (id: string, number: string, extra: object) => ({ id, tenant_id: "t-1", batch_number: number, description: null, auto_period: null, created_at: "2026-12-20T10:00:00Z",
   invoice_count: 0, draft_count: 0, posted_count: 0, total: 0, draft_total: 0, first_date: null, last_date: null, gl_batches: null, ...extra });
 
+/** Sur un ordinateur, aucune colonne ne sort du cadre. */
+const cut = (page: Page) => page.locator("[data-qerp-table]").evaluateAll((all) => all.map((t) => t.scrollWidth - t.parentElement!.clientWidth).filter((n) => n > 1));
+
 async function seed(page: Page, permissions = ["ar.invoice", "accounting.view"]) {
   const calls: { name: string; body: any }[] = [];
   const invoices = [inv(2, "2026-12-20"), inv(1, "2026-12-05"), inv(3, "2026-11-10"), inv(4, "2026-12-02", "sent")];
@@ -134,6 +137,7 @@ for (const width of [1440, 390, 320]) {
     await page.getByRole("button", { name: "Voir les comptes de BROUILLON-0003" }).click();
     await expect(page.getByTestId("ar-batch-accounts-of").first()).toContainText("La période 2026-11 est close");
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+    if (width === 1440) expect(await cut(page)).toEqual([]);
     await info.attach(`comptes-facture-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
 
     await page.getByRole("button", { name: "Écritures du lot" }).click();
@@ -143,6 +147,7 @@ for (const width of [1440, 390, 320]) {
     await expect(page.getByTestId("ar-batch-accounts").locator("tbody tr")).toHaveCount(3);
     await expect(page.getByTestId("ar-batch-accounts").locator("tbody tr").filter({ hasText: "4431" })).toContainText(/126.000/);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+    if (width === 1440) expect(await cut(page)).toEqual([]);
     await info.attach(`ecritures-lot-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
   });
 }
