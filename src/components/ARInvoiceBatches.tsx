@@ -174,16 +174,17 @@ function BatchEntries({ batch, rows, currency }: { batch: ARInvoiceBatch; rows: 
         <div className="flex flex-wrap items-center gap-2 border-b border-border p-3">
           <p className="min-w-0 flex-1 basis-60 text-xs text-muted-foreground">{lines.some((l) => l.entry.preview) && tr("documents:entry.preview_note")}</p>
           <ClearGrid grid={grid} />
-          <DocumentPrintButtons testId="ar-batch-entries-print" disabled={lines.length === 0} build={() => ({
+          <DocumentPrintButtons testId="ar-batch-entries-print" disabled={grid.rows.length === 0} build={() => ({
             title: tr("receivables:batches.entries_print", { number: batch.batch_number }), fileName: `${batch.batch_number}-ecritures`, currency, amountInWords: false, orientation: "landscape",
-            draft: lines.some((l) => l.entry.preview),
-            header: [[tr("receivables:batches.col_description"), batchLabel(batch)], [tr("receivables:batches.col_invoices"), String(rows.length)],
+            // Le document reprend les lignes affichées : filtres et tri compris.
+            draft: grid.rows.some((l) => l.entry.preview),
+            header: [[tr("receivables:batches.col_description"), batchLabel(batch)], [tr("receivables:batches.col_invoices"), String(new Set(grid.rows.map((l) => l.invoice.id)).size)],
               [tr("receivables:batches.col_dates"), datesOf(batch) || "—"], [tr("receivables:batches.col_gl"), batch.gl_batches?.join(", ") || "—"]],
             columns: [{ label: tr("receivables:batches.col_invoice") }, { label: tr("documents:entry.date") }, { label: tr("documents:entry.journal") }, { label: tr("documents:entry.account") },
               { label: tr("documents:entry.name") }, { label: tr("receivables:batches.col_customer") }, { label: tr("documents:entry.debit"), align: "right" }, { label: tr("documents:entry.credit"), align: "right" }, { label: tr("documents:entry.status") }],
-            rows: lines.map((l) => [l.invoice.invoice_number, dateFr(l.entry.entry_date ?? ""), l.entry.journal_code ?? "", l.account?.code ?? "", l.account?.name ?? "", l.invoice.customer?.name ?? "",
+            rows: grid.rows.map((l) => [l.invoice.invoice_number, dateFr(l.entry.entry_date ?? ""), l.entry.journal_code ?? "", l.account?.code ?? "", l.account?.name ?? "", l.invoice.customer?.name ?? "",
               Number(l.debit) ? fmt(l.debit) : "", Number(l.credit) ? fmt(l.credit) : "", entryStateLabel(l.entry)]),
-            footer: [[tr("documents:entry.debit"), fmt(all.debit)], [tr("documents:entry.credit"), fmt(all.credit)], [tr("documents:entry.total"), nature(all), true]],
+            footer: [[tr("documents:entry.debit"), fmt(shown.debit)], [tr("documents:entry.credit"), fmt(shown.credit), true], ...(grid.activeFilters > 0 ? [] : [[tr("documents:entry.total"), nature(all), true] as [string, string, boolean]])],
           })} />
         </div>
         <Table className={DENSE} mobileColumns={grid.mobileColumns} aria-label={tr("receivables:batches.entries_of", { number: batch.batch_number })}>

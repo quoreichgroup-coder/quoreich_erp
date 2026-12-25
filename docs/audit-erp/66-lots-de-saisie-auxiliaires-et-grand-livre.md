@@ -206,7 +206,8 @@ n'ont pas pu être lus pendant ce travail : l'exigibilité de la TVA à l'émiss
 
 Demande du propriétaire : lire, pour chaque facture d'un lot, les comptes débités et crédités, avec des colonnes structurées.
 
-**Ce que montre Sage 300** (guides 2023, Comptes clients p. 125, 175, 339, 587 à 602 et 698 ; Grand livre p. 223 à 234).
+**Ce que montre Sage 300** (guides utilisateur 2023, [Comptes clients](https://docs.sage.com/docs/en/customer/300erp/2023/open/Sage300_AccountsReceivable_UserGuide.pdf)
+et [Grand livre](https://docs.sage.com/docs/en/customer/300erp/2023/open/Sage300_GeneralLedger_UserGuide.pdf)).
 Une facture débite le compte collectif du client et crédite les comptes de produits. Le bouton « Account/Tax » ouvre les comptes
 d'une ligne. La saisie d'écriture montre compte, intitulé, référence, libellé, débit et crédit. L'état « G/L Transactions » donne
 le détail ou un total par compte. Le statut du lot, « Ready to Post » et « Printed » ne sont pas repris (G-11).
@@ -216,14 +217,16 @@ le détail ou un total par compte. Le statut du lot, « Ready to Post » et « P
 | Où | Contenu |
 |---|---|
 | Lot → « Voir les comptes » sur une facture | Journal, n° de pièce, date, période, statut, lot du grand livre ; puis compte, intitulé, libellé, section, débit, crédit, total et équilibre |
-| Lot → « Écritures du lot » | Une ligne par compte de chaque facture, puis un total par compte ; impression et Excel |
+| Lot → « Écritures du lot » | Une ligne par compte de chaque facture, puis un total par compte ; impression et Excel reprennent les lignes affichées (filtres et tri compris) |
 | Panneau d'une facture client ou fournisseur | Même présentation, un seul composant (`EntryLines`) |
 
 - Un brouillon montre une **prévision** : `ar_invoice_batch_entries` exécute la vraie émission, lit l'écriture, puis annule tout.
   Aucun second calcul des comptes n'existe. `LotsDeSaisieClientsIT` vérifie que la prévision égale l'écriture comptabilisée et que
   rien n'est gardé (numéro, écriture, piste d'audit).
 - Une facture qui ne peut pas être comptabilisée montre le motif, sans compte.
-- Les comptes ne s'affichent qu'avec un accès comptable. Prévoir un brouillon demande le droit `ar.invoice`.
+- L'écran ne montre les comptes qu'avec un accès comptable. C'est une règle d'écran : en base, la lecture des écritures reste
+  ouverte aux membres de la société, comme avant. Prévoir un brouillon demande le droit `ar.invoice`, vérifié en base.
+- Mesure : 203 brouillons prévus en 1,5 s, une tranche de 25 en 0,15 s (base de démonstration, essai annulé).
 - Les tableaux emploient le socle de la Maintenance (`useGrid`) tel qu'il est dans `main` : tri, filtres et déplacement par l'en-tête.
   « Comptabiliser le lot » porte toujours sur tout le lot, quels que soient les filtres. Les colonnes masquées, les largeurs et les
   dispositions enregistrées sont encore dans les lots locaux de la Maintenance : elles suivront sa fusion.

@@ -115,7 +115,7 @@ test("un lecteur consulte les lots sans pouvoir les modifier", async ({ page }) 
   await expect(page.getByRole("button", { name: /Comptabiliser|Vérifier|Nouvelle facture/ })).toHaveCount(0);
 });
 
-for (const width of [1440, 390, 320]) {
+for (const width of [1440, 1366, 768, 390, 320]) {
   test(`voir les comptes débités et crédités, facture par facture puis pour tout le lot à ${width}px`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 900 });
     await seed(page, ["ar.invoice", "accounting.chart"]);
@@ -173,6 +173,10 @@ test("filtrer par compte et trier : les totaux suivent, la comptabilisation gard
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("ar-batch-entry-line")).toHaveCount(3);
   await expect(page.getByTestId("ar-batch-entries-total")).toContainText(/126.000/);
+  await page.getByTestId("grid-head-ar-batch-entries-credit").click();
+  await page.getByTestId("grid-menu-ar-batch-entries-credit").getByRole("button", { name: "Décroissant" }).first().click();
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("ar-batch-entry-line").first()).toContainText(/72.000/);
 });
 
 test("le panneau d'un brouillon montre les comptes prévus ; sans accès comptable, aucun compte", async ({ page }) => {
