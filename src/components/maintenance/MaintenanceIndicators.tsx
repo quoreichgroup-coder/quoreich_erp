@@ -8,6 +8,7 @@ import { FieldSelect, formatDate, formatHours, formatMoney, LoadError } from "@/
 import { TextField } from "@/components/maintenance/MaintenanceForms";
 import { orNa, timeModelText } from "@/lib/maintenance";
 import { useMaintenanceRead } from "@/hooks/use-maintenance";
+import { GridNoMatch, GridStatus, useGrid } from "@/components/maintenance/common/grid";
 import { usePaged } from "@/components/maintenance/common/lists";
 import {
   ORDER_STATUS_LABEL, type MaintenanceCostRow, type MaintenancePeriodKpis, type MaintenanceParetoRow, type MaintenanceReliability,
@@ -67,8 +68,19 @@ export function PeriodKpis({ tenantId, period }: { tenantId: string; period: Rep
 /** Coûts par ordre sur la période : graphique prévu contre réel, puis le tableau paginé. L'export porte sur toute la période. */
 export function CostsReport({ tenantId, period, canExport }: { tenantId: string; period: ReportPeriod; canExport: boolean }) {
   const costs = useMaintenanceRead<{ orders: MaintenanceCostRow[] }>(tenantId, "read_costs", { from: period.from, to: period.to });
-  const paged = usePaged(costs.data?.orders ?? []);
-  const costRows = (costs.data?.orders ?? []).map((o) => ({
+  const grid = useGrid<MaintenanceCostRow>("order-costs", [
+    { key: "number", label: tr("maintenance:indicators.n"), kind: "primary", text: (o) => o.number, cellClassName: "font-mono text-xs", cell: (o) => <><Link className="underline underline-offset-4" to={`/maintenance/transactions?tab=orders&order=${o.id}`}>{o.number}</Link></> },
+    { key: "equipment", label: tr("maintenance:indicators.equipement"), text: (o) => o.equipment_code, cell: (o) => <>{o.equipment_code}</> },
+    { key: "status", label: tr("maintenance:indicators.statut"), filter: "values", text: (o) => ORDER_STATUS_LABEL[o.status], cell: (o) => <>{ORDER_STATUS_LABEL[o.status]}</> },
+    { key: "planned", label: tr("maintenance:indicators.prevu"), text: (o) => formatMoney(o.planned_total), sort: (o) => Number(o.planned_total), headClassName: "md:text-right", cellClassName: "md:text-right", cell: (o) => <>{formatMoney(o.planned_total)}</> },
+    { key: "actual", label: tr("maintenance:indicators.reel"), text: (o) => formatMoney(o.actual_total), sort: (o) => Number(o.actual_total), headClassName: "md:text-right", cellClassName: "md:text-right", cell: (o) => <>{formatMoney(o.actual_total)}</> },
+    { key: "variance", label: tr("maintenance:indicators.ecart"), text: (o) => formatMoney(o.variance), sort: (o) => Number(o.variance), headClassName: "md:text-right", cellClassName: "md:text-right", cell: (o) => <><span className={Number(o.variance) > 0 ? "text-destructive" : undefined}>{formatMoney(o.variance)}</span></> },
+    { key: "recovered", label: tr("maintenance:claims.recovered"), text: (o) => Number(o.warranty_recovered ?? 0) > 0 ? formatMoney(Number(o.warranty_recovered)) : "", sort: (o) => Number(o.warranty_recovered ?? 0), headClassName: "md:text-right", cellClassName: "md:text-right", cell: (o) => <>{Number(o.warranty_recovered ?? 0) > 0 ? formatMoney(Number(o.warranty_recovered)) : "—"}</> },
+    { key: "net", label: tr("maintenance:claims.net_cost"), text: (o) => formatMoney(Number(o.actual_total) - Number(o.warranty_recovered ?? 0)), sort: (o) => Number(o.actual_total) - Number(o.warranty_recovered ?? 0), headClassName: "md:text-right", cellClassName: "md:text-right", cell: (o) => <>{formatMoney(Number(o.actual_total) - Number(o.warranty_recovered ?? 0))}</> },
+    { key: "closed", label: tr("maintenance:indicators.cloture_financiere"), text: (o) => o.financially_closed_at ? formatDate(o.financially_closed_at) : "", sort: (o) => o.financially_closed_at, cell: (o) => <>{o.financially_closed_at ? formatDate(o.financially_closed_at) : "—"}</> },
+  ], costs.data?.orders ?? []);
+  const paged = usePaged(grid.rows);
+  const costRows = grid.rows.map((o) => ({
     numero: o.number, ordre_superieur: o.parent_number ?? "", objet: o.title, equipement: o.equipment_code, statut: ORDER_STATUS_LABEL[o.status],
     main_oeuvre_prevue: Number(o.planned.labour), pieces_prevues: Number(o.planned.parts), services_prevus: Number(o.planned.services),
     total_prevu: Number(o.planned_total), main_oeuvre_reelle: Number(o.actual.labour), pieces_reelles: Number(o.actual.parts),
@@ -94,24 +106,14 @@ export function CostsReport({ tenantId, period, canExport }: { tenantId: string;
       <CardContent className="overflow-x-auto">
         <LoadError query={costs} />
         <CostChart orders={costs.data?.orders ?? []} />
+        <GridStatus grid={grid} />
         {paged.search}
-        <Table aria-label={tr("maintenance:indicators.couts_par_ordre")} mobileColumns={[{ label: tr("maintenance:indicators.n"), kind: "primary" }, { label: tr("maintenance:indicators.equipement") }, { label: tr("maintenance:indicators.statut") }, { label: tr("maintenance:indicators.prevu") }, { label: tr("maintenance:indicators.reel") }, { label: tr("maintenance:indicators.ecart") }, { label: tr("maintenance:claims.recovered") }, { label: tr("maintenance:claims.net_cost") }, { label: tr("maintenance:indicators.cloture_financiere") }]}>
-          <TableHeader><TableRow><TableHead>{tr("maintenance:indicators.n")}</TableHead><TableHead>{tr("maintenance:indicators.equipement")}</TableHead><TableHead>{tr("maintenance:indicators.statut")}</TableHead>
-            <TableHead className="md:text-right">{tr("maintenance:indicators.prevu")}</TableHead><TableHead className="md:text-right">{tr("maintenance:indicators.reel")}</TableHead>
-            <TableHead className="md:text-right">{tr("maintenance:indicators.ecart")}</TableHead>
-            <TableHead className="md:text-right">{tr("maintenance:claims.recovered")}</TableHead><TableHead className="md:text-right">{tr("maintenance:claims.net_cost")}</TableHead><TableHead>{tr("maintenance:indicators.cloture_financiere")}</TableHead></TableRow></TableHeader>
+        <Table aria-label={tr("maintenance:indicators.couts_par_ordre")} mobileColumns={grid.mobileColumns}>
+          <TableHeader><TableRow>{grid.heads()}</TableRow></TableHeader>
           <TableBody>
-            {paged.rows.map((o) => <TableRow key={o.id}>
-              <TableCell className="font-mono text-xs"><Link className="underline underline-offset-4" to={`/maintenance/transactions?tab=orders&order=${o.id}`}>{o.number}</Link></TableCell><TableCell>{o.equipment_code}</TableCell>
-              <TableCell>{ORDER_STATUS_LABEL[o.status]}</TableCell>
-              <TableCell className="md:text-right">{formatMoney(o.planned_total)}</TableCell>
-              <TableCell className="md:text-right">{formatMoney(o.actual_total)}</TableCell>
-              <TableCell className={`md:text-right ${Number(o.variance) > 0 ? "text-destructive" : ""}`}>{formatMoney(o.variance)}</TableCell>
-              <TableCell className="md:text-right">{Number(o.warranty_recovered ?? 0) > 0 ? formatMoney(Number(o.warranty_recovered)) : "—"}</TableCell>
-              <TableCell className="md:text-right">{formatMoney(Number(o.actual_total) - Number(o.warranty_recovered ?? 0))}</TableCell>
-              <TableCell>{o.financially_closed_at ? formatDate(o.financially_closed_at) : "—"}</TableCell>
-            </TableRow>)}
-            {costs.data?.orders.length === 0 && <TableRow><TableCell colSpan={9} className="text-center text-muted-foreground">
+            {paged.rows.map((o) => <TableRow key={o.id}>{grid.cells(o)}</TableRow>)}
+            <GridNoMatch grid={grid} />
+            {costs.data?.orders.length === 0 && <TableRow><TableCell colSpan={grid.span} className="text-center text-muted-foreground">
               {tr("maintenance:indicators.aucun_ordre_sur_la_periode")}</TableCell></TableRow>}
           </TableBody>
         </Table>
@@ -124,7 +126,18 @@ export function CostsReport({ tenantId, period, canExport }: { tenantId: string;
 export function ReliabilityReport({ tenantId, period }: { tenantId: string; period: ReportPeriod }) {
   const reliability = useMaintenanceRead<MaintenanceReliability>(tenantId, "read_reliability", { from: period.from, to: period.to });
   const [pareto, setPareto] = useState<keyof typeof PARETO_LABEL>("damage");
-  const paged = usePaged(reliability.data?.equipment ?? []);
+  const grid = useGrid<MaintenanceReliability["equipment"][number]>("reliability", [
+    { key: "equipment", label: tr("maintenance:indicators.equipement"), kind: "primary", text: (e) => `${e.equipment_code} — ${e.equipment_name}`, cell: (e) => <>{e.equipment_code} — {e.equipment_name}</> },
+    { key: "failures", label: tr("maintenance:indicators.pannes"), text: (e) => String(e.failures), sort: (e) => Number(e.failures), headClassName: "md:text-right", cellClassName: "md:text-right", cell: (e) => <>{e.failures}</> },
+    { key: "operating", label: tr("maintenance:indicators.ouverture"), text: (e) => orNa(e.operating_hours ?? null, formatHours), sort: (e) => e.operating_hours, headClassName: "md:text-right", cellClassName: "md:text-right", cell: (e) => <>{orNa(e.operating_hours ?? null, formatHours)}
+        {e.time_model === "equipment" && <span className="ml-1 text-xs text-muted-foreground">{tr("maintenance:indicators.propre")}</span>}</> },
+    { key: "downtime", label: tr("maintenance:indicators.arret"), text: (e) => formatHours(e.downtime_hours), sort: (e) => Number(e.downtime_hours), headClassName: "md:text-right", cellClassName: "md:text-right", cell: (e) => <>{formatHours(e.downtime_hours)}</> },
+    { key: "mttr", label: "MTTR", text: (e) => orNa(e.mttr_hours, formatHours), sort: (e) => e.mttr_hours, headClassName: "md:text-right", cellClassName: "md:text-right", cell: (e) => <>{orNa(e.mttr_hours, formatHours)}</> },
+    { key: "mtbf", label: "MTBF", text: (e) => orNa(e.mtbf_hours, formatHours), sort: (e) => e.mtbf_hours, headClassName: "md:text-right", cellClassName: "md:text-right", cell: (e) => <>{orNa(e.mtbf_hours, formatHours)}</> },
+    { key: "availability", label: tr("maintenance:indicators.disponibilite"), text: (e) => orNa(e.availability_pct, pct), sort: (e) => e.availability_pct, headClassName: "md:text-right", cellClassName: "md:text-right", cell: (e) => <>{orNa(e.availability_pct, pct)}</> },
+    { key: "risk", label: tr("maintenance:indicators.risque"), text: (e) => String(e.risk_score ?? ""), sort: (e) => e.risk_score, headClassName: "md:text-right", cellClassName: "md:text-right", cell: (e) => <>{e.risk_score ?? "—"}</> },
+  ], reliability.data?.equipment ?? []);
+  const paged = usePaged(grid.rows);
   return <div className="space-y-4">
     <Card>
       <CardHeader><CardTitle>{tr("maintenance:indicators.fiabilite_par_equipement")}</CardTitle></CardHeader>
@@ -133,26 +146,14 @@ export function ReliabilityReport({ tenantId, period }: { tenantId: string; peri
         {reliability.data?.time_model && <p className="mb-2 text-xs text-muted-foreground" data-testid="eam-reliability-time-model">
           {tr("maintenance:indicators.disponibilite_et_mtbf_rapportes_au_temps_d")} {timeModelText(reliability.data.time_model.basis,
             reliability.data.time_model.calendar_code, reliability.data.time_model.hours_per_day)} {tr("maintenance:indicators.propre_modele_de_l_equipement")}</p>}
+        <GridStatus grid={grid} />
         {paged.search}
-        <Table aria-label={tr("maintenance:indicators.fiabilite_par_equipement")} mobileColumns={[{ label: tr("maintenance:indicators.equipement"), kind: "primary" }, { label: tr("maintenance:indicators.pannes") }, { label: tr("maintenance:indicators.ouverture") }, { label: tr("maintenance:indicators.arret") }, { label: "MTTR" }, { label: "MTBF" }, { label: tr("maintenance:indicators.disponibilite") }, { label: tr("maintenance:indicators.risque") }]}>
-          <TableHeader><TableRow><TableHead>{tr("maintenance:indicators.equipement")}</TableHead><TableHead className="md:text-right">{tr("maintenance:indicators.pannes")}</TableHead>
-            <TableHead className="md:text-right">{tr("maintenance:indicators.ouverture")}</TableHead>
-            <TableHead className="md:text-right">{tr("maintenance:indicators.arret")}</TableHead><TableHead className="md:text-right">MTTR</TableHead>
-            <TableHead className="md:text-right">MTBF</TableHead><TableHead className="md:text-right">{tr("maintenance:indicators.disponibilite")}</TableHead>
-            <TableHead className="md:text-right">{tr("maintenance:indicators.risque")}</TableHead></TableRow></TableHeader>
+        <Table aria-label={tr("maintenance:indicators.fiabilite_par_equipement")} mobileColumns={grid.mobileColumns}>
+          <TableHeader><TableRow>{grid.heads()}</TableRow></TableHeader>
           <TableBody>
-            {paged.rows.map((e) => <TableRow key={e.equipment_id}>
-              <TableCell>{e.equipment_code} — {e.equipment_name}</TableCell>
-              <TableCell className="md:text-right">{e.failures}</TableCell>
-              <TableCell className="md:text-right">{orNa(e.operating_hours ?? null, formatHours)}
-                {e.time_model === "equipment" && <span className="ml-1 text-xs text-muted-foreground">{tr("maintenance:indicators.propre")}</span>}</TableCell>
-              <TableCell className="md:text-right">{formatHours(e.downtime_hours)}</TableCell>
-              <TableCell className="md:text-right">{orNa(e.mttr_hours, formatHours)}</TableCell>
-              <TableCell className="md:text-right">{orNa(e.mtbf_hours, formatHours)}</TableCell>
-              <TableCell className="md:text-right">{orNa(e.availability_pct, pct)}</TableCell>
-              <TableCell className="md:text-right">{e.risk_score ?? "—"}</TableCell>
-            </TableRow>)}
-            {reliability.data?.equipment.length === 0 && <TableRow><TableCell colSpan={8} className="text-center text-muted-foreground">
+            {paged.rows.map((e) => <TableRow key={e.equipment_id}>{grid.cells(e)}</TableRow>)}
+            <GridNoMatch grid={grid} />
+            {reliability.data?.equipment.length === 0 && <TableRow><TableCell colSpan={grid.span} className="text-center text-muted-foreground">
               {tr("maintenance:indicators.aucun_equipement_decrit_en_maintenance")}</TableCell></TableRow>}
           </TableBody>
         </Table>

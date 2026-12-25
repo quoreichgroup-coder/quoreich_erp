@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { FieldSelect, LoadError } from "@/components/maintenance/MaintenanceCommon";
 import { FormDialog, TextField } from "@/components/maintenance/MaintenanceForms";
 import { useMaintenanceRead, useMaintenanceRun } from "@/hooks/use-maintenance";
@@ -14,6 +14,7 @@ import {
 } from "@/lib/maintenance";
 
 import { tr } from "@/i18n";
+import { GridNoMatch, GridStatus, useGrid } from "@/components/maintenance/common/grid";
 import { usePaged } from "@/components/maintenance/common/lists";
 /**
  * Classes et caractéristiques (V266) : une caractéristique a un code et un type figés ; une classe regroupe des
@@ -28,8 +29,21 @@ export function ClassesTab({ tenantId, setup }: { tenantId: string; setup: Maint
   const characteristics = engineering.data?.characteristics ?? [];
   const classes = engineering.data?.classes ?? [];
   const label = (id: string) => characteristics.find((c) => c.id === id)?.label ?? "?";
-  const pagedCharacteristics = usePaged(characteristics);
-  const pagedClasses = usePaged(classes);
+  const gridCharacteristics = useGrid<MaintenanceCharacteristic>("characteristics", [
+    { key: "code", label: tr("maintenance:classes.code_2"), kind: "primary", text: (c) => c.code, cellClassName: "font-mono text-xs", cell: (c) => <>{c.code}</> },
+    { key: "label", label: tr("maintenance:classes.libelle_2"), text: (c) => c.label, cell: (c) => <>{c.label}{c.unit && <span className="text-muted-foreground"> ({c.unit})</span>}
+        {!c.active && <Badge variant="outline" className="ml-1">{tr("maintenance:classes.inactive")}</Badge>}</> },
+    { key: "type", label: tr("maintenance:classes.type"), filter: "values", text: (c) => CHARACTERISTIC_TYPE_LABEL[c.data_type], cell: (c) => <>{CHARACTERISTIC_TYPE_LABEL[c.data_type]}{c.choices && <div className="text-xs text-muted-foreground">{c.choices.join(", ")}</div>}</> },
+    { key: "actions", label: tr("maintenance:classes.actions"), kind: "actions", pin: "end", headClassName: "md:text-right", cellClassName: "md:text-right", cell: (c) => <><Button size="sm" variant="outline" disabled={!canEdit} onClick={() => setChar(c)}>{tr("maintenance:classes.modifier")}</Button></> },
+  ], characteristics);
+  const pagedCharacteristics = usePaged(gridCharacteristics.rows);
+  const gridClasses = useGrid<MaintenanceClass>("equipment-classes", [
+    { key: "code", label: tr("maintenance:classes.code_2"), kind: "primary", text: (c) => c.code, cellClassName: "font-mono text-xs", cell: (c) => <>{c.code}</> },
+    { key: "name", label: tr("maintenance:classes.nom_2"), text: (c) => c.name, cell: (c) => <>{c.name}{!c.active && <Badge variant="outline" className="ml-1">{tr("maintenance:classes.inactive")}</Badge>}</> },
+    { key: "characteristics", label: tr("maintenance:classes.caracteristiques"), text: (c) => c.characteristics.map((x) => label(x.characteristic_id)).join(", "), cellClassName: "text-xs", cell: (c) => <>{c.characteristics.map((x) => `${label(x.characteristic_id)}${x.required ? " *" : ""}`).join(", ") || "—"}</> },
+    { key: "actions", label: tr("maintenance:classes.actions"), kind: "actions", pin: "end", headClassName: "md:text-right", cellClassName: "md:text-right", cell: (c) => <><Button size="sm" variant="outline" disabled={!canEdit} onClick={() => setCls(c)}>{tr("maintenance:classes.modifier")}</Button></> },
+  ], classes);
+  const pagedClasses = usePaged(gridClasses.rows);
   return <div className="grid gap-4 lg:grid-cols-2">
     <Card>
       <CardHeader className="flex flex-row items-center justify-between gap-2">
@@ -38,19 +52,14 @@ export function ClassesTab({ tenantId, setup }: { tenantId: string; setup: Maint
       </CardHeader>
       <CardContent className="overflow-x-auto">
         <LoadError query={engineering} />
+        <GridStatus grid={gridCharacteristics} />
         {pagedCharacteristics.search}
-        <Table aria-label={tr("maintenance:classes.caracteristiques")} mobileColumns={[{ label: tr("maintenance:classes.code_2"), kind: "primary" }, { label: tr("maintenance:classes.libelle_2") }, { label: tr("maintenance:classes.type") }, { label: tr("maintenance:classes.actions"), kind: "actions" }]}>
-          <TableHeader><TableRow><TableHead>{tr("maintenance:classes.code_2")}</TableHead><TableHead>{tr("maintenance:classes.libelle_2")}</TableHead><TableHead>{tr("maintenance:classes.type")}</TableHead>
-            <TableHead className="md:text-right">{tr("maintenance:classes.actions")}</TableHead></TableRow></TableHeader>
+        <Table aria-label={tr("maintenance:classes.caracteristiques")} mobileColumns={gridCharacteristics.mobileColumns}>
+          <TableHeader><TableRow>{gridCharacteristics.heads()}</TableRow></TableHeader>
           <TableBody>
-            {pagedCharacteristics.rows.map((c) => <TableRow key={c.id}>
-              <TableCell className="font-mono text-xs">{c.code}</TableCell>
-              <TableCell>{c.label}{c.unit && <span className="text-muted-foreground"> ({c.unit})</span>}
-                {!c.active && <Badge variant="outline" className="ml-1">{tr("maintenance:classes.inactive")}</Badge>}</TableCell>
-              <TableCell>{CHARACTERISTIC_TYPE_LABEL[c.data_type]}{c.choices && <div className="text-xs text-muted-foreground">{c.choices.join(", ")}</div>}</TableCell>
-              <TableCell className="md:text-right"><Button size="sm" variant="outline" disabled={!canEdit} onClick={() => setChar(c)}>{tr("maintenance:classes.modifier")}</Button></TableCell>
-            </TableRow>)}
-            {!engineering.isPending && characteristics.length === 0 && <TableRow><TableCell colSpan={4} className="text-center text-muted-foreground">
+            {pagedCharacteristics.rows.map((c) => <TableRow key={c.id}>{gridCharacteristics.cells(c)}</TableRow>)}
+            <GridNoMatch grid={gridCharacteristics} />
+            {!engineering.isPending && characteristics.length === 0 && <TableRow><TableCell colSpan={gridCharacteristics.span} className="text-center text-muted-foreground">
               {tr("maintenance:classes.aucune_caracteristique")}</TableCell></TableRow>}
           </TableBody>
         </Table>
@@ -63,18 +72,14 @@ export function ClassesTab({ tenantId, setup }: { tenantId: string; setup: Maint
         <Button disabled={!canEdit} onClick={() => setCls("new")}>{tr("maintenance:classes.nouvelle_classe")}</Button>
       </CardHeader>
       <CardContent className="overflow-x-auto">
+        <GridStatus grid={gridClasses} />
         {pagedClasses.search}
-        <Table aria-label={tr("maintenance:classes.classes_d_equipement")} mobileColumns={[{ label: tr("maintenance:classes.code_2"), kind: "primary" }, { label: tr("maintenance:classes.nom_2") }, { label: tr("maintenance:classes.caracteristiques") }, { label: tr("maintenance:classes.actions"), kind: "actions" }]}>
-          <TableHeader><TableRow><TableHead>{tr("maintenance:classes.code_2")}</TableHead><TableHead>{tr("maintenance:classes.nom_2")}</TableHead><TableHead>{tr("maintenance:classes.caracteristiques")}</TableHead>
-            <TableHead className="md:text-right">{tr("maintenance:classes.actions")}</TableHead></TableRow></TableHeader>
+        <Table aria-label={tr("maintenance:classes.classes_d_equipement")} mobileColumns={gridClasses.mobileColumns}>
+          <TableHeader><TableRow>{gridClasses.heads()}</TableRow></TableHeader>
           <TableBody>
-            {pagedClasses.rows.map((c) => <TableRow key={c.id}>
-              <TableCell className="font-mono text-xs">{c.code}</TableCell>
-              <TableCell>{c.name}{!c.active && <Badge variant="outline" className="ml-1">{tr("maintenance:classes.inactive")}</Badge>}</TableCell>
-              <TableCell className="text-xs">{c.characteristics.map((x) => `${label(x.characteristic_id)}${x.required ? " *" : ""}`).join(", ") || "—"}</TableCell>
-              <TableCell className="md:text-right"><Button size="sm" variant="outline" disabled={!canEdit} onClick={() => setCls(c)}>{tr("maintenance:classes.modifier")}</Button></TableCell>
-            </TableRow>)}
-            {!engineering.isPending && classes.length === 0 && <TableRow><TableCell colSpan={4} className="text-center text-muted-foreground">
+            {pagedClasses.rows.map((c) => <TableRow key={c.id}>{gridClasses.cells(c)}</TableRow>)}
+            <GridNoMatch grid={gridClasses} />
+            {!engineering.isPending && classes.length === 0 && <TableRow><TableCell colSpan={gridClasses.span} className="text-center text-muted-foreground">
               {tr("maintenance:classes.aucune_classe")}</TableCell></TableRow>}
           </TableBody>
         </Table>

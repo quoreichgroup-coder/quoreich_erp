@@ -23,6 +23,7 @@ import {
 } from "@/lib/maintenance";
 
 import { tr } from "@/i18n";
+import { GridNoMatch, GridStatus, useGrid } from "@/components/maintenance/common/grid";
 import { usePaged } from "@/components/maintenance/common/lists";
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 const addDays = (s: string, n: number) => { const d = new Date(`${s}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return iso(d); };
@@ -143,35 +144,33 @@ function OpenOrdersCard({ orders, shutdowns, canPlan, onSchedule, onOpenOrder }:
   orders: MaintenancePlanningOrder[]; shutdowns: MaintenanceShutdown[]; canPlan: boolean;
   onSchedule: (order: MaintenancePlanningOrder) => void; onOpenOrder: (id: string) => void;
 }) {
-  const pagedOrders = usePaged(orders);
+  const grid = useGrid<MaintenancePlanningOrder>("planning-orders", [
+    { key: "number", label: tr("maintenance:planning.n"), kind: "primary", text: (o) => `${o.number} ${o.title}`, sort: (o) => o.number, cell: (o) => <><span className="whitespace-nowrap font-mono text-xs">{o.number}</span><div>{o.title}</div></> },
+    { key: "equipment", label: tr("maintenance:planning.equipement"), text: (o) => o.equipment_code, cell: (o) => <>{o.equipment_code}</> },
+    { key: "status", label: tr("maintenance:planning.statut"), filter: "values", text: (o) => ORDER_STATUS_LABEL[o.status], cell: (o) => <>{ORDER_STATUS_LABEL[o.status]}</> },
+    { key: "priority", label: tr("maintenance:planning.priorite"), filter: "values", text: (o) => PRIORITY_LABEL[o.priority], cell: (o) => <>{PRIORITY_LABEL[o.priority]}</> },
+    { key: "hours", label: tr("maintenance:planning.charge"), text: (o) => formatHours(o.planned_hours), sort: (o) => Number(o.planned_hours), headClassName: "md:text-right", cellClassName: "whitespace-nowrap md:text-right", cell: (o) => <>{formatHours(o.planned_hours)}</> },
+    { key: "dates", label: tr("maintenance:ui.dates"), wide: true, text: (o) => o.planned_start ? formatDate(o.planned_start) : tr("maintenance:planning.a_planifier"), sort: (o) => o.planned_start, cell: (o) => <>{o.planned_start ? <>{formatDate(o.planned_start)} → {formatDate(o.planned_end ?? o.planned_start)}</>
+        : <span className="text-muted-foreground">{tr("maintenance:planning.a_planifier")}</span>}</> },
+    { key: "shutdown", label: tr("maintenance:planning.arret"), wide: true, filter: "values", text: (o) => shutdowns.find((x) => x.id === o.shutdown_id)?.code ?? (o.requires_shutdown ? tr("maintenance:planning.a_rattacher") : ""), cell: (o) => <>{shutdowns.find((x) => x.id === o.shutdown_id)?.code
+        ?? (o.requires_shutdown ? <span className="text-destructive">{tr("maintenance:planning.a_rattacher")}</span> : "—")}</> },
+    { key: "actions", label: tr("maintenance:planning.actions"), kind: "actions", pin: "end", headClassName: "md:text-right", cellClassName: "md:text-right", cell: (o) => <><div className="flex flex-wrap justify-end gap-1 max-md:justify-start">
+        <Button size="sm" variant="outline" disabled={!canPlan} onClick={() => onSchedule(o)}>{tr("maintenance:planning.planifier")}</Button>
+        <Button size="sm" variant="ghost" onClick={() => onOpenOrder(o.id)}>{tr("maintenance:planning.ouvrir")}</Button>
+        </div></> },
+  ], orders);
+  const pagedOrders = usePaged(grid.rows);
   return <Card>
     <CardHeader><CardTitle>{tr("maintenance:planning.ordres_ouverts")}</CardTitle></CardHeader>
     <CardContent className="overflow-x-auto">
+      <GridStatus grid={grid} />
       {pagedOrders.search}
-      <Table aria-label={tr("maintenance:planning.ordres_ouverts")} mobileColumns={[
-        { label: tr("maintenance:planning.n"), kind: "primary" }, { label: tr("maintenance:planning.equipement") }, { label: tr("maintenance:planning.statut") },
-        { label: tr("maintenance:planning.priorite") }, { label: tr("maintenance:planning.charge") }, { label: tr("maintenance:ui.dates"), wide: true },
-        { label: tr("maintenance:planning.arret"), wide: true }, { label: tr("maintenance:planning.actions"), kind: "actions" }]}>
-        <TableHeader><TableRow><TableHead>{tr("maintenance:planning.n")}</TableHead><TableHead>{tr("maintenance:planning.equipement")}</TableHead>
-          <TableHead>{tr("maintenance:planning.statut")}</TableHead><TableHead>{tr("maintenance:planning.priorite")}</TableHead>
-          <TableHead className="md:text-right">{tr("maintenance:planning.charge")}</TableHead><TableHead>{tr("maintenance:ui.dates")}</TableHead>
-          <TableHead>{tr("maintenance:planning.arret")}</TableHead><TableHead className="md:text-right">{tr("maintenance:planning.actions")}</TableHead></TableRow></TableHeader>
+      <Table aria-label={tr("maintenance:planning.ordres_ouverts")} mobileColumns={grid.mobileColumns}>
+        <TableHeader><TableRow>{grid.heads()}</TableRow></TableHeader>
         <TableBody>
-          {pagedOrders.rows.map((o) => <TableRow key={o.id}>
-            <TableCell><span className="whitespace-nowrap font-mono text-xs">{o.number}</span><div>{o.title}</div></TableCell>
-            <TableCell>{o.equipment_code}</TableCell><TableCell>{ORDER_STATUS_LABEL[o.status]}</TableCell>
-            <TableCell>{PRIORITY_LABEL[o.priority]}</TableCell>
-            <TableCell className="whitespace-nowrap md:text-right">{formatHours(o.planned_hours)}</TableCell>
-            <TableCell>{o.planned_start ? <>{formatDate(o.planned_start)} → {formatDate(o.planned_end ?? o.planned_start)}</>
-              : <span className="text-muted-foreground">{tr("maintenance:planning.a_planifier")}</span>}</TableCell>
-            <TableCell>{shutdowns.find((x) => x.id === o.shutdown_id)?.code
-              ?? (o.requires_shutdown ? <span className="text-destructive">{tr("maintenance:planning.a_rattacher")}</span> : "—")}</TableCell>
-            <TableCell className="md:text-right"><div className="flex flex-wrap justify-end gap-1 max-md:justify-start">
-              <Button size="sm" variant="outline" disabled={!canPlan} onClick={() => onSchedule(o)}>{tr("maintenance:planning.planifier")}</Button>
-              <Button size="sm" variant="ghost" onClick={() => onOpenOrder(o.id)}>{tr("maintenance:planning.ouvrir")}</Button>
-            </div></TableCell>
-          </TableRow>)}
-          {orders.length === 0 && <TableRow><TableCell colSpan={8} className="text-center text-muted-foreground">
+          {pagedOrders.rows.map((o) => <TableRow key={o.id}>{grid.cells(o)}</TableRow>)}
+          <GridNoMatch grid={grid} />
+          {orders.length === 0 && <TableRow><TableCell colSpan={grid.span} className="text-center text-muted-foreground">
             {tr("maintenance:planning.aucun_ordre_ouvert_sur_la_fenetre")}</TableCell></TableRow>}
         </TableBody>
       </Table>

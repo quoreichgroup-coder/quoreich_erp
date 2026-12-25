@@ -12,6 +12,7 @@ import { ExportButtons } from "@/components/ExportButtons";
 import { FormDialog, TextField } from "@/components/maintenance/MaintenanceForms";
 import { FieldSelect, formatDate, LoadError } from "@/components/maintenance/MaintenanceCommon";
 import { Section } from "@/components/maintenance/common/lines";
+import { GridNoMatch, GridStatus, useGrid, type GridColumn } from "@/components/maintenance/common/grid";
 import { usePaged } from "@/components/maintenance/common/lists";
 import { useUnsavedZone } from "@/components/maintenance/common/unsaved";
 import { ReasonDialog } from "@/components/maintenance/orders/OrderDialogs";
@@ -63,7 +64,23 @@ export function MaintenanceClaims({ tenantId, setup, orderId, orderClaimable = f
   const compact = Boolean(orderId || equipmentId);
   const all = data.data?.claims ?? [];
   const shown = compact ? all : filterClaims(all, chosen);
-  const paged = usePaged(shown);
+  // Fiche d'un équipement ou d'un ordre : colonne étroite et quelques lignes, donc en-têtes simples. Le garant figure déjà
+  // dans la section des garanties de l'équipement, juste au-dessus.
+  const own = (c: GridColumn<WarrantyClaim>): GridColumn<WarrantyClaim> => compact ? { ...c, plain: true, text: undefined, sort: undefined } : c;
+  const grid = useGrid<WarrantyClaim>(orderId ? "claims-order" : equipmentId ? "claims-sheet" : "claims", ([
+    { key: "number", label: t("number"), kind: "primary", text: (c) => c.number, cell: (c) => <Button variant="link" className="h-auto p-0 font-mono text-xs max-md:min-h-11"
+      aria-expanded={c.id === selected} onClick={() => setSelected(c.id === selected ? null : c.id)}>{c.number}</Button> },
+    ...(orderId ? [] : [{ key: "order", label: t("order"), text: (c) => c.order_number, cell: (c) => <Link className={link} to={`/maintenance/transactions?tab=orders&order=${c.work_order_id}`}>
+      <span className="font-mono text-xs">{c.order_number}</span></Link> }] satisfies GridColumn<WarrantyClaim>[]),
+    ...(compact ? [] : [{ key: "equipment", label: t("equipment"), text: (c) => `${c.equipment_code} ${c.equipment_name}`,
+      cell: (c) => <><span className="font-mono text-xs">{c.equipment_code}</span> {c.equipment_name}</> }] satisfies GridColumn<WarrantyClaim>[]),
+    ...(equipmentId ? [] : [{ key: "guarantor", label: t("guarantor"), text: (c) => c.guarantor_name,
+      cell: (c) => <>{c.guarantor_name}<div className="text-xs text-muted-foreground">{kindLabel(c.warranty_kind)} · {coverageLabel(c.coverage)}</div></> }] satisfies GridColumn<WarrantyClaim>[]),
+    { key: "status", label: t("status"), filter: "values", text: (c) => claimStatusLabel(c.status), cell: (c) => <StatusBadge c={c} /> },
+    { key: "claimed", label: t("claimed"), headClassName: "md:text-right", cellClassName: "md:text-right", text: (c) => money(c.claimed_total), sort: (c) => c.claimed_total, cell: (c) => <>{money(c.claimed_total)}</> },
+    { key: "granted", label: t("granted"), headClassName: "md:text-right", cellClassName: "md:text-right", text: (c) => money(c.granted_total), sort: (c) => c.granted_total, cell: (c) => <>{money(c.granted_total)}</> },
+  ] satisfies GridColumn<WarrantyClaim>[]).map(own), shown);
+  const paged = usePaged(grid.rows);
   const canClaim = data.data?.can_claim === true;
   const current = all.find((c) => c.id === selected) ?? null;
   if (!allowed) return null;
@@ -76,31 +93,20 @@ export function MaintenanceClaims({ tenantId, setup, orderId, orderClaimable = f
   };
   const versioned = (c: WarrantyClaim) => ({ id: c.id, expected_version: c.version });
 
-  // Fiche de l'équipement : colonne étroite, et le garant figure déjà dans la section des garanties juste au-dessus.
-  const columns = [t("number"), ...(orderId ? [] : [t("order")]), ...(compact ? [] : [t("equipment")]), ...(equipmentId ? [] : [t("guarantor")]), t("status"),
-    t("claimed"), t("granted")];
   const list = <>
     <LoadError query={data} />
     {!compact && <div className="mb-2 max-w-xs">
       <FieldSelect id="eam-claim-filter" label={t("filter")} value={chosen} onChange={(v) => { setChosen(v as ClaimFilter); }}
         options={CLAIM_FILTERS.map((f) => ({ value: f, label: claimFilterLabel(f) }))} /></div>}
+    {!compact && <GridStatus grid={grid} />}
     {paged.search}
     <div className="overflow-x-auto">
-      <Table aria-label={t("title")} className={compact ? "md:[&_:is(td,th)]:px-2 md:[&_td]:py-2 md:[&_th]:h-9" : undefined} mobileColumns={columns.map((label, i) => ({ label, kind: i === 0 ? "primary" as const : undefined }))}>
-        <TableHeader><TableRow>{columns.map((c, i) => <TableHead key={c} className={i >= columns.length - 2 ? "md:text-right" : undefined}>{c}</TableHead>)}</TableRow></TableHeader>
+      <Table aria-label={t("title")} className={compact ? "md:[&_:is(td,th)]:px-2 md:[&_td]:py-2 md:[&_th]:h-9" : undefined} mobileColumns={grid.mobileColumns}>
+        <TableHeader><TableRow>{grid.heads()}</TableRow></TableHeader>
         <TableBody>
-          {paged.rows.map((c) => <TableRow key={c.id} data-state={c.id === selected ? "selected" : undefined}>
-            <TableCell><Button variant="link" className="h-auto p-0 font-mono text-xs max-md:min-h-11" aria-expanded={c.id === selected}
-              onClick={() => setSelected(c.id === selected ? null : c.id)}>{c.number}</Button></TableCell>
-            {!orderId && <TableCell><Link className={link} to={`/maintenance/transactions?tab=orders&order=${c.work_order_id}`}>
-              <span className="font-mono text-xs">{c.order_number}</span></Link></TableCell>}
-            {!compact && <TableCell><span className="font-mono text-xs">{c.equipment_code}</span> {c.equipment_name}</TableCell>}
-            {!equipmentId && <TableCell>{c.guarantor_name}<div className="text-xs text-muted-foreground">{kindLabel(c.warranty_kind)} · {coverageLabel(c.coverage)}</div></TableCell>}
-            <TableCell><StatusBadge c={c} /></TableCell>
-            <TableCell className="md:text-right">{money(c.claimed_total)}</TableCell>
-            <TableCell className="md:text-right">{money(c.granted_total)}</TableCell>
-          </TableRow>)}
-          {data.data && shown.length === 0 && <TableRow><TableCell colSpan={columns.length} className="text-center text-muted-foreground">
+          {paged.rows.map((c) => <TableRow key={c.id} data-state={c.id === selected ? "selected" : undefined}>{grid.cells(c)}</TableRow>)}
+          <GridNoMatch grid={grid} />
+          {data.data && shown.length === 0 && <TableRow><TableCell colSpan={grid.span} className="text-center text-muted-foreground">
             {all.length === 0 ? t("none") : t("none_filtered")}</TableCell></TableRow>}
         </TableBody>
       </Table>
@@ -149,7 +155,7 @@ export function MaintenanceClaims({ tenantId, setup, orderId, orderClaimable = f
           <CardTitle>{t("title")}</CardTitle>
           <p className="mt-1 text-sm text-muted-foreground">{t("subtitle")}</p>
         </div>
-        <ExportButtons label={t("export")} rows={claimExportRows(shown)} columns={claimExportColumns()} filename="reclamations-garantie" disabled={!canExport} />
+        <ExportButtons label={t("export")} rows={claimExportRows(grid.rows)} columns={claimExportColumns()} filename="reclamations-garantie" disabled={!canExport} />
       </CardHeader>
       <CardContent>{list}</CardContent>
     </Card>
@@ -161,8 +167,19 @@ export function MaintenanceClaims({ tenantId, setup, orderId, orderClaimable = f
 export function UnclaimedOrders({ rows, claimDays, canClaim, canExport, onClaim }: {
   rows: UnclaimedOrder[]; claimDays: number | null; canClaim: boolean; canExport: boolean; onClaim?: (u: UnclaimedOrder) => void;
 }) {
-  const paged = usePaged(rows);
-  const columns = [t("order"), t("equipment"), t("failure_date"), t("guarantor"), t("deadline"), ...(canClaim && onClaim ? [t("actions")] : [])];
+  const grid = useGrid<UnclaimedOrder>("unclaimed-orders", [
+    { key: "order", label: t("order"), kind: "primary", text: (u) => `${u.order_number} ${u.order_title}`, cell: (u) => <><Link className={link} to={`/maintenance/transactions?tab=orders&order=${u.order_id}`}>
+      <span className="font-mono text-xs">{u.order_number}</span></Link><div className="text-xs text-muted-foreground">{u.order_title}</div></> },
+    { key: "equipment", label: t("equipment"), text: (u) => `${u.equipment_code} ${u.equipment_name}`, cell: (u) => <><span className="font-mono text-xs">{u.equipment_code}</span> {u.equipment_name}</> },
+    { key: "failure", label: t("failure_date"), cellClassName: "whitespace-nowrap", text: (u) => formatDate(u.failure_date), sort: (u) => u.failure_date, cell: (u) => <>{formatDate(u.failure_date)}</> },
+    { key: "guarantor", label: t("guarantor"), text: (u) => u.guarantor_name ?? "",
+      cell: (u) => <>{u.guarantor_name ?? "—"}<div className="text-xs text-muted-foreground">{kindLabel(u.warranty_kind)} · {coverageLabel(u.coverage)}</div></> },
+    { key: "deadline", label: t("deadline"), text: (u) => deadlineText(u.claim_deadline, u.days_left) ?? "", sort: (u) => u.claim_deadline,
+      cell: (u) => <span className={u.days_left != null && u.days_left < 0 ? "text-destructive" : undefined}>{deadlineText(u.claim_deadline, u.days_left) ?? "—"}</span> },
+    ...(canClaim && onClaim ? [{ key: "actions", label: t("actions"), kind: "actions", pin: "end", headClassName: "md:text-right", cellClassName: "md:text-right",
+      cell: (u) => <Button size="sm" variant="outline" onClick={() => onClaim(u)}>{t("claim")}<span className="sr-only"> {u.order_number}</span></Button> }] satisfies GridColumn<UnclaimedOrder>[] : []),
+  ], rows);
+  const paged = usePaged(grid.rows);
   return <Card data-testid="eam-claims-unclaimed">
     <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
       <div>
@@ -170,26 +187,19 @@ export function UnclaimedOrders({ rows, claimDays, canClaim, canExport, onClaim 
         <p className="mt-1 text-sm text-muted-foreground">{claimDays == null ? t("unclaimed_no_days") : t("unclaimed_days", { days: claimDays })}{" "}
           {claimDays == null && <Link className={link} to="/maintenance/settings?tab=warranties">{tr("maintenance:warranties.open_settings")}</Link>}</p>
       </div>
-      <ExportButtons label={t("unclaimed_export")} rows={unclaimedExportRows(rows)} columns={unclaimedExportColumns()}
+      <ExportButtons label={t("unclaimed_export")} rows={unclaimedExportRows(grid.rows)} columns={unclaimedExportColumns()}
         filename="ordres-sous-garantie-sans-reclamation" disabled={!canExport} />
     </CardHeader>
     <CardContent>
+      <GridStatus grid={grid} />
       {paged.search}
       <div className="overflow-x-auto">
-        <Table aria-label={t("unclaimed_title")} mobileColumns={columns.map((label, i) => ({ label, kind: i === 0 ? "primary" as const : undefined }))}>
-          <TableHeader><TableRow>{columns.map((c, i) => <TableHead key={c} className={canClaim && onClaim && i === columns.length - 1 ? "md:text-right" : undefined}>{c}</TableHead>)}</TableRow></TableHeader>
+        <Table aria-label={t("unclaimed_title")} mobileColumns={grid.mobileColumns}>
+          <TableHeader><TableRow>{grid.heads()}</TableRow></TableHeader>
           <TableBody>
-            {paged.rows.map((u) => <TableRow key={`${u.order_id}-${u.warranty_id}`}>
-              <TableCell><Link className={link} to={`/maintenance/transactions?tab=orders&order=${u.order_id}`}><span className="font-mono text-xs">{u.order_number}</span></Link>
-                <div className="text-xs text-muted-foreground">{u.order_title}</div></TableCell>
-              <TableCell><span className="font-mono text-xs">{u.equipment_code}</span> {u.equipment_name}</TableCell>
-              <TableCell className="whitespace-nowrap">{formatDate(u.failure_date)}</TableCell>
-              <TableCell>{u.guarantor_name ?? "—"}<div className="text-xs text-muted-foreground">{kindLabel(u.warranty_kind)} · {coverageLabel(u.coverage)}</div></TableCell>
-              <TableCell className={u.days_left != null && u.days_left < 0 ? "text-destructive" : undefined}>{deadlineText(u.claim_deadline, u.days_left) ?? "—"}</TableCell>
-              {canClaim && onClaim && <TableCell className="md:text-right"><Button size="sm" variant="outline" onClick={() => onClaim(u)}>
-                {t("claim")}<span className="sr-only"> {u.order_number}</span></Button></TableCell>}
-            </TableRow>)}
-            {rows.length === 0 && <TableRow><TableCell colSpan={columns.length} className="text-center text-muted-foreground">{t("unclaimed_none")}</TableCell></TableRow>}
+            {paged.rows.map((u) => <TableRow key={`${u.order_id}-${u.warranty_id}`}>{grid.cells(u)}</TableRow>)}
+            <GridNoMatch grid={grid} />
+            {rows.length === 0 && <TableRow><TableCell colSpan={grid.span} className="text-center text-muted-foreground">{t("unclaimed_none")}</TableCell></TableRow>}
           </TableBody>
         </Table>
       </div>

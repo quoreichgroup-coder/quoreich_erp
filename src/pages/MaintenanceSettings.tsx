@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { FieldSelect, MaintenancePage } from "@/components/maintenance/MaintenanceCommon";
 import { MaintenanceAdvancedSettings } from "@/components/maintenance/MaintenanceAdvancedSettings";
 import { NotificationTypesSettings } from "@/components/maintenance/notifications/NotificationTypes";
@@ -20,11 +20,12 @@ import { CrewAvailabilityRules } from "@/components/maintenance/MaintenanceCrews
 import { WarrantySettingsCard } from "@/components/maintenance/MaintenanceWarranties";
 import { ClaimSettingsCard } from "@/components/maintenance/MaintenanceClaims";
 import { maintenanceErrorMessage, useMaintenanceMutation } from "@/hooks/use-maintenance";
-import { REFERENCE_KIND_LABEL, type MaintenanceSetup, type ReferenceKind } from "@/lib/maintenance";
+import { REFERENCE_KIND_LABEL, type MaintenanceSetup, type ReferenceKind, type MaintenanceReference } from "@/lib/maintenance";
 
 import { clearDialogError, notifyDone, notifyRefused } from "@/lib/maintenance-feedback";
 import { tr } from "@/i18n";
 import { useTranslation } from "react-i18next";
+import { GridNoMatch, GridStatus, useGrid } from "@/components/maintenance/common/grid";
 import { usePaged } from "@/components/maintenance/common/lists";
 export default function MaintenanceSettings() {
   // Charge le catalogue Maintenance (suspend jusqu'au chargement) et rerend la page au changement de langue.
@@ -91,7 +92,16 @@ function Settings({ tenantId, setup }: { tenantId: string; setup: MaintenanceSet
       return false;
     }
   };
-  const pagedSetupReferences = usePaged(setup.references);
+  const gridReferences = useGrid<MaintenanceReference>("references", [
+    { key: "kind", label: tr("maintenance:settings.type"), kind: "primary", filter: "values", text: (r) => REFERENCE_KIND_LABEL[r.kind], cell: (r) => <>{REFERENCE_KIND_LABEL[r.kind]}</> },
+    { key: "code", label: tr("maintenance:settings.code"), text: (r) => r.code, cellClassName: "font-mono text-xs", cell: (r) => <>{r.code}</> },
+    { key: "label", label: tr("maintenance:settings.libelle"), text: (r) => r.label, cell: (r) => <>{r.label}</> },
+    { key: "state", label: tr("maintenance:settings.etat"), filter: "values", text: (r) => r.active ? tr("maintenance:settings.active") : tr("maintenance:settings.inactive"), headClassName: "md:text-right", cellClassName: "md:text-right", cell: (r) => <><Button size="sm" variant="ghost" disabled={!canEdit || mutation.isPending}
+        onClick={() => run("save_reference", { id: r.id, expected_version: r.version, label: r.label, active: !r.active },
+        r.active ? tr("maintenance:messages.reference_desactivee") : tr("maintenance:messages.reference_reactivee"))}>
+        <Badge variant="outline">{r.active ? tr("maintenance:settings.active") : tr("maintenance:settings.inactive")}</Badge></Button></> },
+  ], setup.references);
+  const pagedSetupReferences = usePaged(gridReferences.rows);
   const [params, setParams] = useSearchParams();
   // Cinq onglets, dans l'ordre où une société règle la maintenance : d'abord ses données de base, puis le cycle de l'ordre.
   const sections: { id: string; title: string; help: string; cards: ReactNode }[] = [
@@ -100,20 +110,14 @@ function Settings({ tenantId, setup }: { tenantId: string; setup: MaintenanceSet
       <CardHeader><CardTitle>{tr("maintenance:settings.referentiels")}</CardTitle></CardHeader>
       <CardContent className="space-y-3">
         <UnsavedZone className="" version="references"><ReferenceForm canEdit={canEdit} busy={mutation.isPending} run={run} /></UnsavedZone>
+        <GridStatus grid={gridReferences} />
         {pagedSetupReferences.search}
-        <Table aria-label={tr("maintenance:settings.referentiels")} mobileColumns={[{ label: tr("maintenance:settings.type"), kind: "primary" }, { label: tr("maintenance:settings.code") }, { label: tr("maintenance:settings.libelle") }, { label: tr("maintenance:settings.etat") }]}>
-          <TableHeader><TableRow><TableHead>{tr("maintenance:settings.type")}</TableHead><TableHead>{tr("maintenance:settings.code")}</TableHead><TableHead>{tr("maintenance:settings.libelle")}</TableHead>
-            <TableHead className="md:text-right">{tr("maintenance:settings.etat")}</TableHead></TableRow></TableHeader>
+        <Table aria-label={tr("maintenance:settings.referentiels")} mobileColumns={gridReferences.mobileColumns}>
+          <TableHeader><TableRow>{gridReferences.heads()}</TableRow></TableHeader>
           <TableBody>
-            {pagedSetupReferences.rows.map((r) => <TableRow key={r.id}>
-              <TableCell>{REFERENCE_KIND_LABEL[r.kind]}</TableCell><TableCell className="font-mono text-xs">{r.code}</TableCell>
-              <TableCell>{r.label}</TableCell>
-              <TableCell className="md:text-right"><Button size="sm" variant="ghost" disabled={!canEdit || mutation.isPending}
-                onClick={() => run("save_reference", { id: r.id, expected_version: r.version, label: r.label, active: !r.active },
-                  r.active ? tr("maintenance:messages.reference_desactivee") : tr("maintenance:messages.reference_reactivee"))}>
-                <Badge variant="outline">{r.active ? tr("maintenance:settings.active") : tr("maintenance:settings.inactive")}</Badge></Button></TableCell>
-            </TableRow>)}
-            {setup.references.length === 0 && <TableRow><TableCell colSpan={4} className="text-center text-muted-foreground">
+            {pagedSetupReferences.rows.map((r) => <TableRow key={r.id}>{gridReferences.cells(r)}</TableRow>)}
+            <GridNoMatch grid={gridReferences} />
+            {setup.references.length === 0 && <TableRow><TableCell colSpan={gridReferences.span} className="text-center text-muted-foreground">
               {tr("maintenance:settings.aucune_reference_rien_n_est_prerempli_ajoutez")}</TableCell></TableRow>}
           </TableBody>
         </Table>

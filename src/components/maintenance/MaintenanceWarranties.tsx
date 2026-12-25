@@ -5,12 +5,13 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { ExportButtons } from "@/components/ExportButtons";
 import { FormDialog, TextField } from "@/components/maintenance/MaintenanceForms";
 import { FieldSelect, formatDate, LoadError } from "@/components/maintenance/MaintenanceCommon";
 import { Section } from "@/components/maintenance/common/lines";
+import { GridNoMatch, GridStatus, useGrid, type GridColumn } from "@/components/maintenance/common/grid";
 import { usePaged } from "@/components/maintenance/common/lists";
 import { useUnsavedZone } from "@/components/maintenance/common/unsaved";
 import { useMaintenanceRead, useMaintenanceRun } from "@/hooks/use-maintenance";
@@ -65,11 +66,32 @@ export function MaintenanceWarranties({ tenantId, setup, mode = "master", equipm
   // Le rapport s'ouvre sur les garanties arrivant à terme quand la société a fixé un délai d'alerte, sinon sur celles en cours.
   const filter = chosen ?? (mode === "report" ? (data.data?.alert_days ? "expiring" : "active") : "all");
   const shown = filterWarranties(all, filter);
-  const paged = usePaged(shown);
   // Sur la fiche d'un équipement, quatre colonnes au plus : type et garant ensemble, compteur sous la période (la fiche est étroite à 768 px).
-  const columns = [...(equipmentId ? [tr("maintenance:warranties.guarantor")] : [tr("maintenance:warranties.equipment"), tr("maintenance:warranties.kind"),
-    tr("maintenance:warranties.guarantor")]), tr("maintenance:warranties.period"), ...(equipmentId ? [] : [tr("maintenance:warranties.counter")]),
-    tr("maintenance:warranties.state"), ...(canEdit ? [tr("maintenance:warranties.actions")] : [])];
+  // Ses en-têtes restent simples : ni tri ni filtre pour quelques lignes.
+  const own = (c: GridColumn<Warranty>): GridColumn<Warranty> => equipmentId ? { ...c, plain: true, text: undefined, sort: undefined } : c;
+  const grid = useGrid<Warranty>(equipmentId ? "warranties-sheet" : mode === "report" ? "warranties-report" : "warranties", ([
+    ...(equipmentId ? [] : [
+      { key: "equipment", label: tr("maintenance:warranties.equipment"), kind: "primary", text: (w) => `${w.equipment_code} ${w.equipment_name}`,
+        cell: (w) => <><Link className={link} to={`/maintenance/master-data?tab=equipment&equipment=${w.equipment_id}`}>
+          <span className="font-mono text-xs">{w.equipment_code}</span></Link> {w.equipment_name}</> },
+      { key: "kind", label: tr("maintenance:warranties.kind"), filter: "values", text: (w) => kindLabel(w.kind),
+        cell: (w) => <>{kindLabel(w.kind)}<div className="text-xs text-muted-foreground">{coverageLabel(w.coverage)}</div></> },
+    ] satisfies GridColumn<Warranty>[]),
+    { key: "guarantor", label: tr("maintenance:warranties.guarantor"), kind: equipmentId ? "primary" : undefined, text: (w) => `${w.guarantor_name ?? ""} ${w.contract_ref ?? ""}`.trim(),
+      cell: (w) => <>{w.guarantor_name ?? "—"}
+        {equipmentId && <div className="text-xs text-muted-foreground">{kindLabel(w.kind)} · {coverageLabel(w.coverage)}</div>}
+        {w.contract_ref && <div className="text-xs text-muted-foreground">{w.contract_ref}</div>}</> },
+    // Triée par la date de fin : c'est l'échéance que l'on suit.
+    { key: "period", label: tr("maintenance:warranties.period"), text: (w) => `${formatDate(w.starts_on)} → ${formatDate(w.ends_on)}`, sort: (w) => w.ends_on,
+      cell: (w) => <><span className="whitespace-nowrap">{formatDate(w.starts_on)} →</span> <span className="whitespace-nowrap">{formatDate(w.ends_on)}</span>
+        {equipmentId && w.counter_limit != null && <div className="text-xs text-muted-foreground">{counterText(w)}</div>}</> },
+    ...(equipmentId ? [] : [{ key: "counter", label: tr("maintenance:warranties.counter"), text: (w) => counterText(w), cell: (w) => <>{counterText(w)}</> }] satisfies GridColumn<Warranty>[]),
+    { key: "state", label: tr("maintenance:warranties.state"), filter: "values", text: (w) => stateLabel(w.state), cell: (w) => <StateBadge w={w} /> },
+    ...(canEdit ? [{ key: "actions", label: tr("maintenance:warranties.actions"), kind: "actions", pin: "end", headClassName: "md:text-right", cellClassName: "md:text-right",
+      cell: (w) => <Button size="sm" variant="outline" onClick={() => setEdited(w)}>
+        {tr("maintenance:warranties.edit")}<span className="sr-only"> {w.equipment_code} {kindLabel(w.kind)}</span></Button> }] satisfies GridColumn<Warranty>[] : []),
+  ] satisfies GridColumn<Warranty>[]).map(own), shown);
+  const paged = usePaged(grid.rows);
   const title = mode === "report" ? tr("maintenance:warranties.report_title") : tr("maintenance:warranties.title");
   const body = <>
     <LoadError query={data} />
@@ -80,26 +102,15 @@ export function MaintenanceWarranties({ tenantId, setup, mode = "master", equipm
     {!equipmentId && <div className="mb-2 max-w-xs">
       <FieldSelect id={`eam-warranty-filter-${mode}`} label={tr("maintenance:warranties.filter")} value={filter}
         onChange={(v) => setChosen(v as WarrantyFilter)} options={WARRANTY_FILTERS.map((f) => ({ value: f, label: filterLabel(f) }))} /></div>}
+    {!equipmentId && <GridStatus grid={grid} />}
     {paged.search}
     <div className="overflow-x-auto">
-      <Table aria-label={title} className={equipmentId ? "md:[&_:is(td,th)]:px-2 md:[&_td]:py-2 md:[&_th]:h-9" : undefined} mobileColumns={columns.map((label, i) => ({ label, kind: i === 0 ? "primary" as const : undefined }))}>
-        <TableHeader><TableRow>{columns.map((c, i) => <TableHead key={c} className={canEdit && i === columns.length - 1 ? "md:text-right" : undefined}>{c}</TableHead>)}</TableRow></TableHeader>
+      <Table aria-label={title} className={equipmentId ? "md:[&_:is(td,th)]:px-2 md:[&_td]:py-2 md:[&_th]:h-9" : undefined} mobileColumns={grid.mobileColumns}>
+        <TableHeader><TableRow>{grid.heads()}</TableRow></TableHeader>
         <TableBody>
-          {paged.rows.map((w) => <TableRow key={w.id}>
-            {!equipmentId && <TableCell><Link className={link} to={`/maintenance/master-data?tab=equipment&equipment=${w.equipment_id}`}>
-              <span className="font-mono text-xs">{w.equipment_code}</span></Link> {w.equipment_name}</TableCell>}
-            {!equipmentId && <TableCell>{kindLabel(w.kind)}<div className="text-xs text-muted-foreground">{coverageLabel(w.coverage)}</div></TableCell>}
-            <TableCell>{w.guarantor_name ?? "—"}
-              {equipmentId && <div className="text-xs text-muted-foreground">{kindLabel(w.kind)} · {coverageLabel(w.coverage)}</div>}
-              {w.contract_ref && <div className="text-xs text-muted-foreground">{w.contract_ref}</div>}</TableCell>
-            <TableCell><span className="whitespace-nowrap">{formatDate(w.starts_on)} →</span> <span className="whitespace-nowrap">{formatDate(w.ends_on)}</span>
-              {equipmentId && w.counter_limit != null && <div className="text-xs text-muted-foreground">{counterText(w)}</div>}</TableCell>
-            {!equipmentId && <TableCell>{counterText(w)}</TableCell>}
-            <TableCell><StateBadge w={w} /></TableCell>
-            {canEdit && <TableCell className="md:text-right"><Button size="sm" variant="outline" onClick={() => setEdited(w)}>
-              {tr("maintenance:warranties.edit")}<span className="sr-only"> {w.equipment_code} {kindLabel(w.kind)}</span></Button></TableCell>}
-          </TableRow>)}
-          {data.data && shown.length === 0 && <TableRow><TableCell colSpan={columns.length} className="text-center text-muted-foreground">
+          {paged.rows.map((w) => <TableRow key={w.id}>{grid.cells(w)}</TableRow>)}
+          <GridNoMatch grid={grid} />
+          {data.data && shown.length === 0 && <TableRow><TableCell colSpan={grid.span} className="text-center text-muted-foreground">
             {all.length === 0 ? tr("maintenance:warranties.none") : tr("maintenance:warranties.none_filtered")}</TableCell></TableRow>}
         </TableBody>
       </Table>
@@ -120,7 +131,7 @@ export function MaintenanceWarranties({ tenantId, setup, mode = "master", equipm
         <p className="mt-1 text-sm text-muted-foreground">{mode === "report" ? tr("maintenance:warranties.report_subtitle") : tr("maintenance:warranties.subtitle")}</p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <ExportButtons label={tr("maintenance:warranties.export")} rows={warrantyExportRows(shown)} columns={warrantyExportColumns()}
+        <ExportButtons label={tr("maintenance:warranties.export")} rows={warrantyExportRows(grid.rows)} columns={warrantyExportColumns()}
           filename="garanties-equipements" disabled={!canExport} />
         {add}
       </div>

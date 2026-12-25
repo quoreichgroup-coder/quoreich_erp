@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { FieldSelect, formatHours, LoadError } from "@/components/maintenance/MaintenanceCommon";
 import { FormDialog, TextField } from "@/components/maintenance/MaintenanceForms";
 import { useMaintenanceRead, useMaintenanceRun } from "@/hooks/use-maintenance";
@@ -16,6 +16,7 @@ import {
 
 import { crewOf } from "@/lib/maintenance-job-card";
 import { tr } from "@/i18n";
+import { GridNoMatch, GridStatus, useGrid } from "@/components/maintenance/common/grid";
 import { usePaged } from "@/components/maintenance/common/lists";
 /**
  * Gammes (V266) : une gamme en préparation se modifie, se libère (la version libérée précédente devient obsolète), puis
@@ -29,7 +30,22 @@ export function TaskListsTab({ tenantId, setup }: { tenantId: string; setup: Mai
   const lists = engineering.data?.task_lists ?? [];
   const centers = (engineering.data?.work_centers ?? []).filter((c) => c.active);
   const base = (t: MaintenanceTaskList) => ({ id: t.id, expected_version: t.version });
-  const pagedLists = usePaged(lists);
+  const grid = useGrid<MaintenanceTaskList>("task-lists", [
+    { key: "code", label: tr("maintenance:task_lists.code_2"), kind: "primary", text: (t) => `${t.code} v${t.revision}`, cellClassName: "font-mono text-xs", cell: (t) => <>{t.code} v{t.revision}</> },
+    { key: "name", label: tr("maintenance:task_lists.nom_2"), text: (t) => t.name, cell: (t) => <>{t.name}</> },
+    { key: "scope", label: tr("maintenance:task_lists.portee"), text: (t) => t.kind === "specific" ? `${t.equipment_code} — ${t.equipment_name}` : t.class_code ? tr("maintenance:tpl.class_code", { code: t.class_code }) : tr("maintenance:task_lists.generique"), cell: (t) => <>{t.kind === "specific" ? `${t.equipment_code} — ${t.equipment_name}` : t.class_code ? tr("maintenance:tpl.class_code", { code: t.class_code }) : tr("maintenance:task_lists.generique")}</> },
+    { key: "operations", label: tr("maintenance:task_lists.operations"), text: (t) => formatHours(t.planned_hours), sort: (t) => Number(t.planned_hours), cell: (t) => <>{t.operations.length} · {formatHours(t.planned_hours)} · {t.operations.reduce((n, o) => n + o.checks.length, 0)} {tr("maintenance:task_lists.controle_s")}</> },
+    { key: "status", label: tr("maintenance:task_lists.etat"), filter: "values", text: (t) => TASK_LIST_STATUS_LABEL[t.status], cell: (t) => <><MaintenanceStatus status={t.status} label={TASK_LIST_STATUS_LABEL[t.status]} /></> },
+    { key: "actions", label: tr("maintenance:task_lists.actions"), kind: "actions", pin: "end", headClassName: "md:text-right", cellClassName: "space-x-1 whitespace-nowrap md:text-right", cell: (t) => <>{t.status === "draft" && <>
+        <Button size="sm" variant="outline" disabled={!canEdit} onClick={() => setEditing(t)}>{tr("maintenance:task_lists.modifier")}</Button>
+        <Button size="sm" disabled={!canEdit || busy || t.operations.length === 0}
+        onClick={() => run("release_task_list", base(t), tr("maintenance:messages.gamme_liberee"))}>{tr("maintenance:task_lists.liberer")}</Button>
+        </>}
+        {t.status === "released" && !lists.some((x) => x.code === t.code && x.status === "draft") &&
+        <Button size="sm" variant="outline" disabled={!canEdit || busy}
+        onClick={() => run("new_task_list_revision", base(t), tr("maintenance:messages.nouvelle_version_creee"))}>{tr("maintenance:task_lists.nouvelle_version")}</Button>}</> },
+  ], lists);
+  const pagedLists = usePaged(grid.rows);
   return <Card>
     <CardHeader className="flex flex-row items-center justify-between gap-2">
       <CardTitle>{tr("maintenance:task_lists.gammes_d_entretien")}</CardTitle>
@@ -37,31 +53,14 @@ export function TaskListsTab({ tenantId, setup }: { tenantId: string; setup: Mai
     </CardHeader>
     <CardContent className="overflow-x-auto">
       <LoadError query={engineering} />
+      <GridStatus grid={grid} />
       {pagedLists.search}
-      <Table aria-label={tr("maintenance:task_lists.gammes_d_entretien")} mobileColumns={[{ label: tr("maintenance:task_lists.code_2"), kind: "primary" }, { label: tr("maintenance:task_lists.nom_2") }, { label: tr("maintenance:task_lists.portee") }, { label: tr("maintenance:task_lists.operations") }, { label: tr("maintenance:task_lists.etat") }, { label: tr("maintenance:task_lists.actions"), kind: "actions" }]}>
-        <TableHeader><TableRow>
-          <TableHead>{tr("maintenance:task_lists.code_2")}</TableHead><TableHead>{tr("maintenance:task_lists.nom_2")}</TableHead><TableHead>{tr("maintenance:task_lists.portee")}</TableHead><TableHead>{tr("maintenance:task_lists.operations")}</TableHead>
-          <TableHead>{tr("maintenance:task_lists.etat")}</TableHead><TableHead className="md:text-right">{tr("maintenance:task_lists.actions")}</TableHead>
-        </TableRow></TableHeader>
+      <Table aria-label={tr("maintenance:task_lists.gammes_d_entretien")} mobileColumns={grid.mobileColumns}>
+        <TableHeader><TableRow>{grid.heads()}</TableRow></TableHeader>
         <TableBody>
-          {pagedLists.rows.map((t) => <TableRow key={t.id}>
-            <TableCell className="font-mono text-xs">{t.code} v{t.revision}</TableCell>
-            <TableCell>{t.name}</TableCell>
-            <TableCell>{t.kind === "specific" ? `${t.equipment_code} — ${t.equipment_name}` : t.class_code ? tr("maintenance:tpl.class_code", { code: t.class_code }) : tr("maintenance:task_lists.generique")}</TableCell>
-            <TableCell>{t.operations.length} · {formatHours(t.planned_hours)} · {t.operations.reduce((n, o) => n + o.checks.length, 0)} {tr("maintenance:task_lists.controle_s")}</TableCell>
-            <TableCell><MaintenanceStatus status={t.status} label={TASK_LIST_STATUS_LABEL[t.status]} /></TableCell>
-            <TableCell className="space-x-1 whitespace-nowrap md:text-right">
-              {t.status === "draft" && <>
-                <Button size="sm" variant="outline" disabled={!canEdit} onClick={() => setEditing(t)}>{tr("maintenance:task_lists.modifier")}</Button>
-                <Button size="sm" disabled={!canEdit || busy || t.operations.length === 0}
-                  onClick={() => run("release_task_list", base(t), tr("maintenance:messages.gamme_liberee"))}>{tr("maintenance:task_lists.liberer")}</Button>
-              </>}
-              {t.status === "released" && !lists.some((x) => x.code === t.code && x.status === "draft") &&
-                <Button size="sm" variant="outline" disabled={!canEdit || busy}
-                  onClick={() => run("new_task_list_revision", base(t), tr("maintenance:messages.nouvelle_version_creee"))}>{tr("maintenance:task_lists.nouvelle_version")}</Button>}
-            </TableCell>
-          </TableRow>)}
-          {!engineering.isPending && lists.length === 0 && <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground">
+          {pagedLists.rows.map((t) => <TableRow key={t.id}>{grid.cells(t)}</TableRow>)}
+          <GridNoMatch grid={grid} />
+          {!engineering.isPending && lists.length === 0 && <TableRow><TableCell colSpan={grid.span} className="text-center text-muted-foreground">
             {tr("maintenance:task_lists.aucune_gamme")}</TableCell></TableRow>}
         </TableBody>
       </Table>

@@ -24,6 +24,8 @@ export interface GridColumn<T> extends GridColumnLogic<T> {
   label: string;
   kind?: MobileTableColumn["kind"];
   wide?: boolean;
+  /** En-tête simple, sans menu : section étroite de quelques lignes (fiche d’un équipement, d’un ordre). */
+  plain?: boolean;
   headClassName?: string;
   cellClassName?: string;
   cell?: (row: T) => ReactNode;
@@ -139,7 +141,7 @@ const widthStyle = (width: number | undefined) => (width ? { "--gw": `${width}px
 export type Grid<T> = ReturnType<typeof useGrid<T>>;
 type GridCore<T> = Omit<Grid<T>, "heads" | "cells">;
 
-const hasMenu = <T,>(column: GridColumn<T>) => !column.pin;
+const hasMenu = <T,>(column: GridColumn<T>) => !column.pin && !column.plain;
 
 function GridHead<T>({ column, grid }: { column: GridColumn<T>; grid: GridCore<T> }) {
   const [open, setOpen] = useState(false);
