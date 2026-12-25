@@ -86,12 +86,12 @@ export function GanttCard({ from, to, orders, done = [], shutdowns, centers = []
   const weekends = total <= 62 ? weekendOffsets(from, total) : [];
   const today = ganttBar(todayIso, null, from, to);
   const tickLabel = (day: string) => { const d = utcDay(day);
-    return scale === "day" ? `${d.toLocaleDateString(locale(), { weekday: "narrow", timeZone: "UTC" })} ${day.slice(8)}`
+    return scale === "day" ? `${new Intl.DateTimeFormat(locale(), { weekday: "narrow", timeZone: "UTC" }).format(d)} ${day.slice(8)}`
       : scale === "week" ? tr("maintenance:gantt.week_n", { n: isoWeek(day), day: `${day.slice(8)}/${day.slice(5, 7)}` })
-      : scale === "month" ? d.toLocaleDateString(locale(), { month: "short", timeZone: "UTC" })
+      : scale === "month" ? new Intl.DateTimeFormat(locale(), { month: "short", timeZone: "UTC" }).format(d)
       : tr("maintenance:gantt.quarter_n", { n: Math.floor(d.getUTCMonth() / 3) + 1 }); };
   const groupLabel = (day: string) => scale === "month" || scale === "quarter" ? day.slice(0, 4)
-    : utcDay(day).toLocaleDateString(locale(), { month: "long", year: "numeric", timeZone: "UTC" });
+    : new Intl.DateTimeFormat(locale(), { month: "long", year: "numeric", timeZone: "UTC" }).format(utcDay(day));
   const table = { width: `${tableRem}rem` };
   const figure = (o: MaintenancePlanningOrder) => indicator === "hours" ? (Number(o.planned_hours) > 0 ? formatHours(o.planned_hours) : null)
     : indicator === "duration" ? tr("maintenance:gantt.days_n", { n: durationDays(o.planned_start, o.planned_end) ?? 0 }) : null;
