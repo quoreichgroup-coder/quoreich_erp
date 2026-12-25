@@ -159,7 +159,7 @@ class ParametrageComptableIT {
   void referentielInconnuEtLectureSeule() throws Exception {
     assertThatThrownBy(() -> asUser(ALPHA_ADMIN, "SELECT apply_accounting_framework('INCONNU')::text"))
         .hasMessageContaining("Référentiel comptable inconnu");
-    assertThat(asUser(ALPHA_ADMIN, "SELECT count(*)::text FROM posting_roles")).isEqualTo("39"); // includes PAYROLL_ADVANCE_RECEIVABLE (V219), VAT_PAYABLE / VAT_CREDIT (V368), PRODUCTION_WIP / _VARIATION (V382)
+    assertThat(asUser(ALPHA_ADMIN, "SELECT count(*)::text FROM posting_roles WHERE NOT optional")).isEqualTo("39"); // includes PAYROLL_ADVANCE_RECEIVABLE (V219), VAT_PAYABLE / VAT_CREDIT (V368), PRODUCTION_WIP / _VARIATION (V382)
     assertThatThrownBy(
             () -> asUser(ALPHA_ADMIN, "DELETE FROM accounting_frameworks RETURNING code"))
         .hasMessageContaining("permission denied");

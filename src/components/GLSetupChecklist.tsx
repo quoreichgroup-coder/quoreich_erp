@@ -7,6 +7,7 @@ import { useFiscalCalendar } from "@/hooks/use-fiscal-calendar";
 import { useCompanyJournals } from "@/hooks/use-company-journals";
 import { useGlTransferOverview } from "@/hooks/use-gl-transfer";
 import { StatusBadge } from "@/components/StatusBadge";
+import { isSatisfied } from "@/lib/accounting-setup";
 import { glSetupChecklist, setupComplete, type SetupItem } from "@/lib/gl-setup-checklist";
 import { cn } from "@/lib/utils";
 
@@ -23,7 +24,7 @@ export function useGlSetupChecklist(withTransfer = true) {
   const error = setup.error ?? calendar.error ?? journals.error;
   const items = loading || error ? [] : glSetupChecklist({
     framework: setup.data?.framework ?? null,
-    roles: (setup.data?.roles ?? []).map((r) => ({ ready: Boolean(r.ready), module: r.module ?? "" })),
+    roles: (setup.data?.roles ?? []).map((r) => ({ ready: isSatisfied(r), module: r.module ?? "" })),
     years: calendar.data?.years ?? [],
     journals: journals.data?.journals ?? [],
     transfer: transfer.can ? transfer.settings : null,

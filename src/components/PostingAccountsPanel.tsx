@@ -9,10 +9,11 @@ import {
   useAccountingFrameworks,
   useAccountingSetup,
   useApplyAccountingFramework,
-  useAssignPostingAccount,
+  useAssignPostingAccount, useClearPostingAccount,
   useGlAccountOptions,
 } from "@/hooks/use-accounting-setup";
-import { missingRoles, moduleLabel, roleDescription, roleLabel } from "@/lib/accounting-setup";
+import { cn } from "@/lib/utils";
+import { isSatisfied, missingRoles, moduleLabel, roleDescription, roleLabel } from "@/lib/accounting-setup";
 
 /**
  * Paramétrage comptable de la société : le compte que porte chaque rôle comptable.
@@ -29,6 +30,7 @@ export function PostingAccountsPanel({ modules }: { modules?: string[] }) {
   const accounts = useGlAccountOptions();
   const apply = useApplyAccountingFramework();
   const assign = useAssignPostingAccount();
+  const clear = useClearPostingAccount();
   const [framework, setFramework] = useState("SYSCOHADA_REVISE");
 
   if (setup.isLoading) {
@@ -117,8 +119,9 @@ export function PostingAccountsPanel({ modules }: { modules?: string[] }) {
       )}
 
       <div className="overflow-x-auto">
-        <Table aria-label={tr("gl:posting_panel.title")} className="w-full text-xs">
-          <thead>
+        <Table aria-label={tr("gl:posting_panel.title")} className="block w-full text-xs sm:table">
+          {/* Au téléphone, chaque rôle s'empile : la liste des comptes garde toute la largeur. */}
+          <thead className="hidden sm:table-header-group">
             <tr className="border-b border-border text-left text-muted-foreground">
               <th className="py-2 pr-3 font-medium">{tr("gl:batches.module")}</th>
               <th className="py-2 pr-3 font-medium">{tr("gl:posting_panel.role")}</th>
@@ -127,24 +130,27 @@ export function PostingAccountsPanel({ modules }: { modules?: string[] }) {
               <th className="py-2 font-medium">{tr("gl:posting_panel.state")}</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody className="block sm:table-row-group">
             {roles.map((r) => (
-              <tr key={r.roleCode} className="border-b border-border last:border-0 align-top" data-testid={`posting-role-${r.roleCode}`}>
-                <td className="py-2 pr-3 text-muted-foreground">{moduleLabel(r.module)}</td>
-                <td className="py-2 pr-3">
+              <tr key={r.roleCode} className="block border-b border-border py-2 last:border-0 align-top sm:table-row sm:py-0" data-testid={`posting-role-${r.roleCode}`}>
+                <td className="block text-muted-foreground sm:table-cell sm:py-2 sm:pr-3">{moduleLabel(r.module)}</td>
+                <td className="block sm:table-cell sm:py-2 sm:pr-3">
                   <p className="font-medium text-foreground">{roleLabel(r)}</p>
                   <p className="text-muted-foreground">{roleDescription(r)}</p>
                 </td>
-                <td className="py-2 pr-3">
+                <td className="block py-2 sm:table-cell sm:pr-3">
                   <label className="block sr-only" htmlFor={`account-${r.roleCode}`}>{tr("gl:posting_panel.account_for", { role: roleLabel(r) })}</label>
                   <select
                     id={`account-${r.roleCode}`}
                     value={r.glAccountId ?? ""}
-                    disabled={!data.canEdit || assign.isPending}
-                    onChange={(e) => e.target.value && assign.mutate({ role: r.roleCode, glAccountId: e.target.value })}
+                    disabled={!data.canEdit || assign.isPending || clear.isPending}
+                    onChange={(e) => {
+                      if (e.target.value) assign.mutate({ role: r.roleCode, glAccountId: e.target.value });
+                      else if (r.optional && r.glAccountId) clear.mutate(r.roleCode);
+                    }}
                     className="h-8 w-full min-w-48 rounded-md border border-input bg-background px-2 text-xs disabled:opacity-70"
                   >
-                    <option value="">{tr("gl:posting_panel.not_set")}</option>
+                    <option value="">{tr(r.optional ? "gl:posting_panel.not_used" : "gl:posting_panel.not_set")}</option>
                     {/* Le compte actuel reste affiché même s'il est devenu inactif, pour que l'écart se voie. */}
                     {r.glAccountId && !activeAccounts.some((a) => a.id === r.glAccountId) && (
                       <option value={r.glAccountId}>{r.accountCode} {r.accountName} {tr("gl:posting_panel.inactive")}</option>
@@ -154,9 +160,12 @@ export function PostingAccountsPanel({ modules }: { modules?: string[] }) {
                     ))}
                   </select>
                 </td>
-                <td className="py-2 pr-3 text-muted-foreground">{r.suggestedAccountCode ?? "—"}</td>
-                <td className="py-2">
-                  <StatusBadge status={r.ready ? "success" : "error"} label={r.ready ? tr("gl:posting_panel.ready") : tr("gl:posting_panel.to_set")} />
+                <td className={cn("text-muted-foreground sm:table-cell sm:py-2 sm:pr-3", r.suggestedAccountCode ? "block" : "hidden")}>
+                  <span className="sm:hidden">{tr("gl:posting_panel.suggested")} </span>{r.suggestedAccountCode ?? "—"}</td>
+                <td className="block pt-1 sm:table-cell sm:py-2">
+                  {r.ready ? <StatusBadge status="success" label={tr("gl:posting_panel.ready")} />
+                    : isSatisfied(r) ? <StatusBadge status="info" label={tr("gl:posting_panel.optional")} />
+                    : <StatusBadge status="error" label={tr("gl:posting_panel.to_set")} />}
                 </td>
               </tr>
             ))}

@@ -3,7 +3,7 @@ import { toast } from "sonner";
 import { tr } from "@/i18n";
 import { supabase } from "@/integrations/supabase/client";
 import { useTenantId, fetchTenantId } from "@/hooks/use-tenant";
-import { apiGet, apiPost, apiPut, isApiEnabled } from "@/api/client";
+import { apiDelete, apiGet, apiPost, apiPut, isApiEnabled } from "@/api/client";
 import {
   buildAccountingSetup,
   toFramework,
@@ -41,7 +41,7 @@ async function fetchSetupFromSupabase(): Promise<AccountingSetup> {
     check<{ accounting_frameworks: RawFramework }[]>(
       db.from("tenant_accounting_settings").select("accounting_frameworks(code, name, scope, version, is_validated)"),
     ),
-    check<RawPostingRole[]>(db.from("posting_roles").select("code, label, module, description")),
+    check<RawPostingRole[]>(db.from("posting_roles").select("code, label, module, description, optional")),
     check<RawMapping[]>(db.from("tenant_posting_accounts").select("role_code, gl_account_id")),
     check<RawGlAccount[]>(db.from("gl_accounts").select("id, code, name, account_type, is_active")),
     check<boolean>(db.rpc("is_tenant_admin")),
@@ -101,6 +101,8 @@ function useInvalidateSetup() {
   return () => {
     qc.invalidateQueries({ queryKey: ["accounting-setup"] });
     qc.invalidateQueries({ queryKey: ["accounting-gl-accounts"] });
+    // Les comptes de la Maintenance sont des rôles (V479) : ses réglages et leur version suivent.
+    qc.invalidateQueries({ queryKey: ["maintenance"] });
   };
 }
 
@@ -125,6 +127,28 @@ export function useApplyAccountingFramework() {
           ? tr("gl:posting_panel.already_applied")
           : tr("gl:posting_panel.applied", { accounts: r.accountsCreated, roles: r.rolesAssigned }),
       );
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+}
+
+/** Retire le compte d'un rôle facultatif : la comptabilisation reprend son comportement par défaut. */
+export function useClearPostingAccount() {
+  const invalidate = useInvalidateSetup();
+  return useMutation({
+    mutationFn: async (role: string) => {
+      if (isApiEnabled()) return apiDelete(`/api/v1/accounting/posting-accounts/${encodeURIComponent(role)}`);
+      const tenant_id = await fetchTenantId();
+      const rows = await check<{ role_code: string }[]>(
+        db.from("tenant_posting_accounts").delete().eq("tenant_id", tenant_id).eq("role_code", role).select("role_code"),
+      );
+      // La RLS filtre sans erreur : aucune ligne retirée = refus.
+      if (!rows?.length) throw new Error(tr("gl:posting_panel.clear_refused"));
+      return rows;
+    },
+    onSuccess: () => {
+      invalidate();
+      toast.success(tr("gl:posting_panel.saved"));
     },
     onError: (e: Error) => toast.error(e.message),
   });

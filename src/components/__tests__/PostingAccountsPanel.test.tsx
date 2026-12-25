@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   setup: null as unknown,
   apply: vi.fn(),
   assign: vi.fn(),
+  clear: vi.fn(),
 }));
 
 vi.mock("@/hooks/use-accounting-setup", () => ({
@@ -20,6 +21,7 @@ vi.mock("@/hooks/use-accounting-setup", () => ({
   }),
   useApplyAccountingFramework: () => ({ mutate: mocks.apply, isPending: false }),
   useAssignPostingAccount: () => ({ mutate: mocks.assign, isPending: false }),
+  useClearPostingAccount: () => ({ mutate: mocks.clear, isPending: false }),
 }));
 
 import { PostingAccountsPanel } from "../PostingAccountsPanel";
@@ -29,12 +31,13 @@ function loaded(data: AccountingSetup) {
 }
 
 const role = (code: string, module: string, label: string, extra: Partial<AccountingSetup["roles"][number]> = {}) => ({
-  roleCode: code, label, module, description: `${label} — description`, ready: false, ...extra,
+  roleCode: code, label, module, description: `${label} — description`, ready: false, optional: false, ...extra,
 });
 
 beforeEach(() => {
   mocks.apply.mockReset();
   mocks.assign.mockReset();
+  mocks.clear.mockReset();
 });
 afterEach(cleanup);
 
@@ -65,6 +68,27 @@ describe("PostingAccountsPanel", () => {
     expect(within(select).queryByText(/701 Ventes de marchandises/)).toBeNull();
     fireEvent.change(select, { target: { value: "acc-411" } });
     expect(mocks.assign).toHaveBeenCalledWith({ role: "SALES_REVENUE", glAccountId: "acc-411" });
+  });
+
+  it("rôle facultatif (V479) : sans compte il ne manque pas ; seul un rôle facultatif se vide", () => {
+    mocks.setup = loaded({
+      canEdit: true, complete: true,
+      framework: { code: "SYSCOHADA_REVISE", name: "SYSCOHADA révisé", scope: "OHADA", version: "2017", validated: false },
+      roles: [
+        role("X_LABOUR", "MNT", "Main-d'œuvre", { optional: true }),
+        role("X_PARTS", "MNT", "Pièces", { optional: true, glAccountId: "acc-706", accountCode: "706", ready: true }),
+        role("SALES_REVENUE", "AR", "Ventes", { glAccountId: "acc-706", accountCode: "706", ready: true }),
+      ],
+    });
+    render(<PostingAccountsPanel />);
+
+    expect(screen.getByTestId("posting-accounts-complete")).toBeInTheDocument();
+    expect(screen.getByTestId("posting-role-X_LABOUR")).toHaveTextContent("Facultatif");
+    fireEvent.change(screen.getByLabelText("Compte pour Pièces"), { target: { value: "" } });
+    expect(mocks.clear).toHaveBeenCalledExactlyOnceWith("X_PARTS");
+    fireEvent.change(screen.getByLabelText("Compte pour Ventes"), { target: { value: "" } });
+    expect(mocks.clear).toHaveBeenCalledOnce();
+    expect(mocks.assign).not.toHaveBeenCalled();
   });
 
   it("compte actuel devenu inactif : reste visible, marqué inactif, et le rôle n'est pas prêt", () => {
