@@ -1,0 +1,236 @@
+# D-SGF-012 — Option C approuvée
+
+QUOREICH GROUP SARL — 09 décembre 2026. Observations : Aucune.
+
+Federated Dynamic Registry & Controlled Discovery.
+
+## Conditions originales
+
+- SGF-12-C001 : Établir un registre dynamique des modules QERP.
+- SGF-12-C002 : Intégrer QDMR au Governance Engine.
+- SGF-12-C003 : Préserver l'autorité du MASTER Program.
+- SGF-12-C004 : Externaliser les définitions des modules.
+- SGF-12-C005 : Interdire les listes métier figées dans le moteur.
+- SGF-12-C006 : Permettre l'extension déclarative du registre.
+- SGF-12-C007 : Préserver l'indépendance technologique.
+- SGF-12-C008 : Maintenir une source canonique pour chaque identité.
+- SGF-12-C009 : Permettre la consultation locale du registre.
+- SGF-12-C010 : Préserver les décisions SGF antérieures.
+- SGF-12-C011 : Définir une taxonomie commune des ressources.
+- SGF-12-C012 : Distinguer plateforme et domaine métier.
+- SGF-12-C013 : Distinguer module et sous-module.
+- SGF-12-C014 : Distinguer fonctionnalité et capacité.
+- SGF-12-C015 : Distinguer service partagé et composant.
+- SGF-12-C016 : Distinguer application et module métier.
+- SGF-12-C017 : Identifier les extensions sectorielles.
+- SGF-12-C018 : Identifier les localisations nationales.
+- SGF-12-C019 : Identifier les intégrations externes.
+- SGF-12-C020 : Soumettre les classifications ambiguës à validation.
+- SGF-12-C021 : Attribuer une identité permanente à chaque module enregistré.
+- SGF-12-C022 : Préserver les identifiants historiques existants.
+- SGF-12-C023 : Distinguer identifiant et nom commercial.
+- SGF-12-C024 : Distinguer identifiant et chemin technique.
+- SGF-12-C025 : Gérer les alias historiques.
+- SGF-12-C026 : Détecter les collisions d'identifiants.
+- SGF-12-C027 : Interdire la réutilisation ambiguë d'identifiants retirés.
+- SGF-12-C028 : Préserver les références après renommage.
+- SGF-12-C029 : Enregistrer les changements d'identité approuvés.
+- SGF-12-C030 : Interdire les fusions automatiques d'identités.
+- SGF-12-C031 : Appliquer le métamodèle SGF-06.
+- SGF-12-C032 : Définir les champs obligatoires des modules.
+- SGF-12-C033 : Vérifier les manifests par schéma versionné.
+- SGF-12-C034 : Identifier le programme de rattachement.
+- SGF-12-C035 : Référencer les epics MASTER applicables.
+- SGF-12-C036 : Référencer les propriétaires approuvés.
+- SGF-12-C037 : Référencer les dépôts et composants associés.
+- SGF-12-C038 : Référencer les politiques applicables.
+- SGF-12-C039 : Distinguer données déclarées et statuts calculés.
+- SGF-12-C040 : Interdire l'invention de métadonnées manquantes.
+- SGF-12-C041 : Maintenir un registre canonique des dépôts.
+- SGF-12-C042 : Supporter les monorepos.
+- SGF-12-C043 : Supporter les architectures multirepos.
+- SGF-12-C044 : Supporter les sous-modules Git autorisés.
+- SGF-12-C045 : Supporter plusieurs modules dans un dépôt.
+- SGF-12-C046 : Supporter plusieurs dépôts pour un module.
+- SGF-12-C047 : Identifier les composants partagés.
+- SGF-12-C048 : Préserver les références aux branches et révisions.
+- SGF-12-C049 : Identifier les périmètres techniques autorisés.
+- SGF-12-C050 : Interdire les hypothèses de topologie non vérifiées.
+- SGF-12-C051 : Établir un moteur de découverte extensible.
+- SGF-12-C052 : Vérifier le périmètre autorisé avant découverte.
+- SGF-12-C053 : Découvrir les manifests disponibles.
+- SGF-12-C054 : Découvrir les ressources documentaires autorisées.
+- SGF-12-C055 : Découvrir les composants frontend autorisés.
+- SGF-12-C056 : Découvrir les composants backend autorisés.
+- SGF-12-C057 : Découvrir les métadonnées SQL autorisées.
+- SGF-12-C058 : Découvrir les contrats API disponibles.
+- SGF-12-C059 : Supporter des adaptateurs de découverte indépendants.
+- SGF-12-C060 : Interdire les analyses hors périmètre autorisé.
+- SGF-12-C061 : Associer chaque découverte à une source.
+- SGF-12-C062 : Identifier la version de la source.
+- SGF-12-C063 : Enregistrer la date d'observation.
+- SGF-12-C064 : Conserver les empreintes pertinentes.
+- SGF-12-C065 : Distinguer preuve documentaire et preuve applicative.
+- SGF-12-C066 : Distinguer preuve directe et inférence.
+- SGF-12-C067 : Corroborer les découvertes lorsque possible.
+- SGF-12-C068 : Identifier les preuves obsolètes.
+- SGF-12-C069 : Maintenir les niveaux de confiance documentés.
+- SGF-12-C070 : Interdire la certification automatique sans preuve suffisante.
+- SGF-12-C071 : Détecter les modules non enregistrés.
+- SGF-12-C072 : Détecter les composants non rattachés.
+- SGF-12-C073 : Détecter les manifests sans ressource correspondante.
+- SGF-12-C074 : Détecter les références orphelines.
+- SGF-12-C075 : Détecter les identités concurrentes.
+- SGF-12-C076 : Créer des entrées de découverte non normatives.
+- SGF-12-C077 : Permettre le rapprochement avec les alias existants.
+- SGF-12-C078 : Permettre le rejet documenté des faux positifs.
+- SGF-12-C079 : Orienter les nouveaux modules vers SGF-13.
+- SGF-12-C080 : Interdire l'activation automatique des ressources inconnues.
+- SGF-12-C081 : Identifier les propriétaires métier.
+- SGF-12-C082 : Identifier les propriétaires techniques.
+- SGF-12-C083 : Référencer les autorités de gouvernance.
+- SGF-12-C084 : Préserver la propriété des données par domaine.
+- SGF-12-C085 : Identifier les mainteneurs des composants partagés.
+- SGF-12-C086 : Détecter les conflits de propriété.
+- SGF-12-C087 : Identifier les ressources sans responsable confirmé.
+- SGF-12-C088 : Soumettre les transferts de responsabilité à validation.
+- SGF-12-C089 : Préserver les historiques de propriété.
+- SGF-12-C090 : Interdire les attributions de responsabilité inventées.
+- SGF-12-C091 : Appliquer les règles de dépendance SGF-08.
+- SGF-12-C092 : Identifier les dépendances obligatoires.
+- SGF-12-C093 : Identifier les dépendances optionnelles.
+- SGF-12-C094 : Identifier les dépendances techniques.
+- SGF-12-C095 : Identifier les dépendances fonctionnelles.
+- SGF-12-C096 : Identifier les dépendances de données.
+- SGF-12-C097 : Identifier les dépendances réglementaires.
+- SGF-12-C098 : Identifier les contraintes de compatibilité.
+- SGF-12-C099 : Détecter les cycles non arbitrés.
+- SGF-12-C100 : Distinguer dépendances observées et approuvées.
+- SGF-12-C101 : Appliquer le principe Reuse First.
+- SGF-12-C102 : Référencer les capacités existantes.
+- SGF-12-C103 : Identifier les producteurs de capacités.
+- SGF-12-C104 : Identifier les consommateurs de capacités.
+- SGF-12-C105 : Identifier les composants réutilisables.
+- SGF-12-C106 : Détecter les capacités potentiellement dupliquées.
+- SGF-12-C107 : Préserver les implémentations de référence approuvées.
+- SGF-12-C108 : Distinguer réutilisation prévue et réutilisation effective.
+- SGF-12-C109 : Préparer l'intégration du registre SGF-14.
+- SGF-12-C110 : Interdire la duplication injustifiée des capacités communes.
+- SGF-12-C111 : Appliquer les cycles de vie SGF-05.
+- SGF-12-C112 : Distinguer découverte et enregistrement.
+- SGF-12-C113 : Distinguer enregistrement et approbation stratégique.
+- SGF-12-C114 : Distinguer approbation et implémentation.
+- SGF-12-C115 : Distinguer implémentation et vérification.
+- SGF-12-C116 : Distinguer maturité et disponibilité commerciale.
+- SGF-12-C117 : Maintenir les statuts multidimensionnels.
+- SGF-12-C118 : Préserver les preuves de maturité.
+- SGF-12-C119 : Identifier les modules dépréciés ou retirés.
+- SGF-12-C120 : Interdire les déclarations de maturité sans preuve.
+- SGF-12-C121 : Permettre le versionnement indépendant des modules.
+- SGF-12-C122 : Distinguer version documentaire et applicative.
+- SGF-12-C123 : Distinguer version de contrat et de module.
+- SGF-12-C124 : Référencer les baselines applicables.
+- SGF-12-C125 : Maintenir les contraintes de compatibilité.
+- SGF-12-C126 : Détecter les versions incompatibles.
+- SGF-12-C127 : Préserver les historiques de versions.
+- SGF-12-C128 : Supporter les migrations de schéma du registre.
+- SGF-12-C129 : Préparer l'alignement avec SGF-15.
+- SGF-12-C130 : Interdire les mises à niveau implicites des baselines.
+- SGF-12-C131 : Appliquer les politiques SGF-04.
+- SGF-12-C132 : Préserver les autorisations MASTER.
+- SGF-12-C133 : Référencer les Gates canoniques.
+- SGF-12-C134 : Distinguer autorisations globales et locales.
+- SGF-12-C135 : Vérifier les périmètres d'autorisation.
+- SGF-12-C136 : Interdire l'ouverture des Gates par découverte.
+- SGF-12-C137 : Interdire l'autorisation par simple enregistrement.
+- SGF-12-C138 : Soumettre les changements normatifs à approbation.
+- SGF-12-C139 : Préserver les suspensions et révocations.
+- SGF-12-C140 : Appliquer le refus par défaut en cas d'autorisation indéterminée.
+- SGF-12-C141 : Appliquer le protocole de réconciliation SGF-11.
+- SGF-12-C142 : Préserver les identités des modules Core ERP.
+- SGF-12-C143 : Réconcilier Production avec son programme original.
+- SGF-12-C144 : Réconcilier EAM avec son package original.
+- SGF-12-C145 : Réconcilier Downtime avec ses sources disponibles.
+- SGF-12-C146 : Réconcilier RH & Paie avec les travaux existants.
+- SGF-12-C147 : Réconcilier les capacités transversales.
+- SGF-12-C148 : Préserver les références historiques MASTER.
+- SGF-12-C149 : Enregistrer les lacunes documentaires.
+- SGF-12-C150 : Interdire les refontes induites par le seul enregistrement.
+- SGF-12-C151 : Distinguer QDMR du registre applicatif.
+- SGF-12-C152 : Préserver la gestion applicative des modules.
+- SGF-12-C153 : Préserver les mécanismes de licences existants.
+- SGF-12-C154 : Distinguer disponibilité produit et activation client.
+- SGF-12-C155 : Préserver l'activation par société autorisée.
+- SGF-12-C156 : Préserver l'isolation multisociété.
+- SGF-12-C157 : Définir les échanges de métadonnées nécessaires.
+- SGF-12-C158 : Interdire les écritures directes non autorisées dans les registres applicatifs.
+- SGF-12-C159 : Préserver les principes AI-Ready et AI-Optional.
+- SGF-12-C160 : Interdire l'activation commerciale ou applicative induite par QDMR.
+- SGF-12-C161 : Appliquer les directives SGF-07.
+- SGF-12-C162 : Permettre aux agents de consulter le registre autorisé.
+- SGF-12-C163 : Résoudre les identités avant préparation des tâches.
+- SGF-12-C164 : Charger les politiques applicables au module.
+- SGF-12-C165 : Charger les dépendances pertinentes.
+- SGF-12-C166 : Identifier les contradictions avant intervention.
+- SGF-12-C167 : Signaler les modules inconnus.
+- SGF-12-C168 : Préserver les restrictions des agents.
+- SGF-12-C169 : Interdire les approbations autonomes des agents.
+- SGF-12-C170 : Éviter les modifications des instructions globales à chaque nouveau module.
+- SGF-12-C171 : Appliquer les contrôles SGF-10.
+- SGF-12-C172 : Contrôler les droits de lecture du registre.
+- SGF-12-C173 : Contrôler les droits de modification.
+- SGF-12-C174 : Protéger les sources de découverte sensibles.
+- SGF-12-C175 : Interdire le stockage de secrets dans les manifests.
+- SGF-12-C176 : Traiter les manifests externes comme données non fiables.
+- SGF-12-C177 : Interdire l'exécution de commandes issues de métadonnées non approuvées.
+- SGF-12-C178 : Vérifier l'intégrité des mises à jour.
+- SGF-12-C179 : Journaliser les modifications normatives.
+- SGF-12-C180 : Prévoir la restauration contrôlée du registre.
+- SGF-12-C181 : Générer les index de manière reproductible.
+- SGF-12-C182 : Permettre la découverte incrémentale.
+- SGF-12-C183 : Prévenir les doublons lors des réanalyses.
+- SGF-12-C184 : Détecter les modifications concurrentes.
+- SGF-12-C185 : Prévoir des mécanismes de cache non normatifs.
+- SGF-12-C186 : Invalider les index devenus obsolètes.
+- SGF-12-C187 : Permettre les simulations sans modification du registre.
+- SGF-12-C188 : Générer les graphes de dépendances.
+- SGF-12-C189 : Mesurer les performances sur des catalogues représentatifs.
+- SGF-12-C190 : Éviter les limites arbitraires codées en dur sur le nombre de modules.
+- SGF-12-C191 : Tester l'enregistrement d'un module existant.
+- SGF-12-C192 : Tester la découverte d'un module inconnu.
+- SGF-12-C193 : Tester les collisions d'identifiants.
+- SGF-12-C194 : Tester les relations plusieurs-à-plusieurs avec les dépôts.
+- SGF-12-C195 : Tester les dépendances non déclarées.
+- SGF-12-C196 : Tester les cycles de dépendances.
+- SGF-12-C197 : Tester les changements de versions et renommages.
+- SGF-12-C198 : Tester les tentatives de contournement des Gates.
+- SGF-12-C199 : Soumettre le registre à une vérification indépendante.
+- SGF-12-C200 : Interdire toute déclaration de conformité ou d'exhaustivité sans preuves suffisantes.
+
+## Réserves originales
+
+- SGF-12-RT001 : L'inventaire exhaustif des modules QERP reste à établir.
+- SGF-12-RT002 : Les identifiants historiques des modules restent à récupérer.
+- SGF-12-RT003 : Les frontières exactes entre modules et sous-modules restent à vérifier.
+- SGF-12-RT004 : La taxonomie définitive doit être alignée sur SGF-06.
+- SGF-12-RT005 : La topologie réelle des dépôts reste à vérifier.
+- SGF-12-RT006 : Les chemins techniques des composants restent à inventorier.
+- SGF-12-RT007 : Les propriétaires métier doivent être confirmés.
+- SGF-12-RT008 : Les propriétaires techniques doivent être confirmés.
+- SGF-12-RT009 : Les mécanismes actuels d'enregistrement applicatif restent à inspecter.
+- SGF-12-RT010 : Les mécanismes existants de licences et d'activation restent à réconcilier.
+- SGF-12-RT011 : Les contrats entre QDMR et le registre applicatif restent à définir.
+- SGF-12-RT012 : Les schémas définitifs des manifests restent à consolider.
+- SGF-12-RT013 : Les adaptateurs de découverte restent à concevoir et qualifier.
+- SGF-12-RT014 : Les règles de résolution des identités restent à tester.
+- SGF-12-RT015 : Les niveaux de preuve E0–E5 restent à harmoniser avec SGF-09.
+- SGF-12-RT016 : Les graphes réels de dépendances restent à établir.
+- SGF-12-RT017 : Les mécanismes de concurrence et d'intégrité restent à qualifier.
+- SGF-12-RT018 : Les contrôles de sécurité du Discovery Engine restent à tester.
+- SGF-12-RT019 : Le protocole d'enregistrement des nouveaux modules dépend de SGF-13.
+- SGF-12-RT020 : Le registre des capacités dépend de SGF-14.
+- SGF-12-RT021 : Les règles définitives de versionnement dépendent de SGF-15.
+- SGF-12-RT022 : Les performances sur des catalogues de grande taille ne sont pas mesurées.
+- SGF-12-RT023 : Les commandes proposées ne sont pas implémentées.
+- SGF-12-RT024 : La migration du framework source vers QDMR reste à réaliser après autorisation.
+- SGF-12-RT025 : La validation de D-SGF-012 n'autorise ni audit EXEC-000, ni implémentation EXEC-001, ni ouverture des Gates.

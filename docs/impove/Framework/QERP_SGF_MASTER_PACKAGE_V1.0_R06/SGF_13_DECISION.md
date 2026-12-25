@@ -1,0 +1,281 @@
+# QUOREICH GROUP SARL — D-SGF-013
+
+Intelligence Beyond Boundaries
+
+Option C — Governed, Adaptive & Reuse-First Module Onboarding. Approuvée le 9 décembre 2026. Observations : Aucune. Gate A et Gate B inchangées.
+
+## Conditions
+
+- SGF-13-C001 : Établir le protocole QMOP.
+- SGF-13-C002 : Intégrer QMOP au Governance Engine.
+- SGF-13-C003 : Préserver l'autorité MASTER.
+- SGF-13-C004 : Réutiliser les cycles de vie SGF-05.
+- SGF-13-C005 : Réutiliser les manifests SGF-06.
+- SGF-13-C006 : Réutiliser les registres SGF-12.
+- SGF-13-C007 : Supporter les modules actuels et futurs.
+- SGF-13-C008 : Externaliser les profils d'onboarding.
+- SGF-13-C009 : Adapter le protocole à la complexité du chantier.
+- SGF-13-C010 : Distinguer QMOP de QERP-IM.
+- SGF-13-C011 : Enregistrer chaque initiative.
+- SGF-13-C012 : Identifier son origine.
+- SGF-13-C013 : Identifier son objectif métier.
+- SGF-13-C014 : Distinguer création et amélioration.
+- SGF-13-C015 : Distinguer module et sous-module.
+- SGF-13-C016 : Identifier les extensions sectorielles.
+- SGF-13-C017 : Identifier les localisations nationales.
+- SGF-13-C018 : Identifier les intégrations externes.
+- SGF-13-C019 : Identifier les extensions IA.
+- SGF-13-C020 : Soumettre les classifications ambiguës à arbitrage.
+- SGF-13-C021 : Vérifier l'alignement avec MASTER.
+- SGF-13-C022 : Vérifier la contribution à la vision QERP.
+- SGF-13-C023 : Identifier les marchés concernés.
+- SGF-13-C024 : Identifier les utilisateurs cibles.
+- SGF-13-C025 : Évaluer la valeur métier attendue.
+- SGF-13-C026 : Identifier les offres potentiellement concernées.
+- SGF-13-C027 : Évaluer les impacts sur le Core ERP.
+- SGF-13-C028 : Réconcilier les priorités globales.
+- SGF-13-C029 : Documenter les hypothèses stratégiques.
+- SGF-13-C030 : Interdire les engagements commerciaux non approuvés.
+- SGF-13-C031 : Identifier les acteurs métier.
+- SGF-13-C032 : Identifier les processus principaux.
+- SGF-13-C033 : Identifier les objets métier.
+- SGF-13-C034 : Identifier les transactions.
+- SGF-13-C035 : Identifier les règles métier.
+- SGF-13-C036 : Identifier les workflows.
+- SGF-13-C037 : Identifier les exceptions.
+- SGF-13-C038 : Identifier les documents nécessaires.
+- SGF-13-C039 : Identifier les besoins de reporting.
+- SGF-13-C040 : Interdire l'invention des besoins non confirmés.
+- SGF-13-C041 : Utiliser les références ERP approuvées.
+- SGF-13-C042 : Sélectionner les références pertinentes au domaine.
+- SGF-13-C043 : Documenter les sources consultées.
+- SGF-13-C044 : Identifier les fonctionnalités de référence.
+- SGF-13-C045 : Comparer les processus métier.
+- SGF-13-C046 : Identifier les bonnes pratiques transférables.
+- SGF-13-C047 : Identifier les limites des solutions étudiées.
+- SGF-13-C048 : Adapter les pratiques au contexte QERP.
+- SGF-13-C049 : Distinguer benchmark et exigence approuvée.
+- SGF-13-C050 : Respecter les droits de propriété intellectuelle.
+- SGF-13-C051 : Inventorier les ressources documentaires disponibles.
+- SGF-13-C052 : Consulter les registres QDMR.
+- SGF-13-C053 : Identifier les capacités déjà documentées.
+- SGF-13-C054 : Identifier les programmes historiques.
+- SGF-13-C055 : Identifier les composants potentiellement réutilisables.
+- SGF-13-C056 : Distinguer présence documentée et présence vérifiée.
+- SGF-13-C057 : Identifier les écarts fonctionnels.
+- SGF-13-C058 : Identifier les lacunes documentaires.
+- SGF-13-C059 : Préserver les fonctionnalités conformes.
+- SGF-13-C060 : Interdire les audits de dépôts non autorisés.
+- SGF-13-C061 : Rechercher une capacité existante avant création.
+- SGF-13-C062 : Évaluer la réutilisation directe.
+- SGF-13-C063 : Évaluer la configuration.
+- SGF-13-C064 : Évaluer l'extension compatible.
+- SGF-13-C065 : Évaluer l'amélioration de l'existant.
+- SGF-13-C066 : Évaluer les intégrations nécessaires.
+- SGF-13-C067 : Justifier les nouvelles créations.
+- SGF-13-C068 : Justifier les remplacements.
+- SGF-13-C069 : Enregistrer les décisions de réutilisation.
+- SGF-13-C070 : Interdire la duplication injustifiée des capacités.
+- SGF-13-C071 : Évaluer les impacts fonctionnels.
+- SGF-13-C072 : Évaluer les impacts architecturaux.
+- SGF-13-C073 : Évaluer les impacts sur les données.
+- SGF-13-C074 : Évaluer les impacts transactionnels.
+- SGF-13-C075 : Évaluer les impacts financiers.
+- SGF-13-C076 : Évaluer les impacts réglementaires.
+- SGF-13-C077 : Évaluer les impacts sur la sécurité.
+- SGF-13-C078 : Évaluer les impacts opérationnels.
+- SGF-13-C079 : Évaluer les impacts intermodules.
+- SGF-13-C080 : Documenter les risques et mesures de maîtrise.
+- SGF-13-C081 : Définir les sujets nécessitant arbitrage.
+- SGF-13-C082 : Réutiliser les décisions existantes applicables.
+- SGF-13-C083 : Identifier les décisions nouvelles.
+- SGF-13-C084 : Présenter les options pertinentes.
+- SGF-13-C085 : Documenter leurs avantages et limites.
+- SGF-13-C086 : Formuler les conditions proposées.
+- SGF-13-C087 : Identifier les réserves.
+- SGF-13-C088 : Enregistrer les observations humaines.
+- SGF-13-C089 : Préserver les preuves d'approbation.
+- SGF-13-C090 : Interdire les arbitrages autonomes des agents.
+- SGF-13-C091 : Structurer les exigences métier.
+- SGF-13-C092 : Attribuer des identifiants stables.
+- SGF-13-C093 : Référencer les décisions sources.
+- SGF-13-C094 : Formaliser les règles métier.
+- SGF-13-C095 : Formaliser les invariants.
+- SGF-13-C096 : Définir les critères d'acceptation.
+- SGF-13-C097 : Identifier les questions ouvertes.
+- SGF-13-C098 : Identifier les exigences héritées.
+- SGF-13-C099 : Réconcilier les exigences redondantes.
+- SGF-13-C100 : Bloquer les opérations dépendant de règles critiques non résolues.
+- SGF-13-C101 : Définir les objectifs du MVP.
+- SGF-13-C102 : Définir le périmètre inclus.
+- SGF-13-C103 : Définir le périmètre exclu.
+- SGF-13-C104 : Identifier les fondations indispensables.
+- SGF-13-C105 : Identifier les fonctionnalités essentielles.
+- SGF-13-C106 : Identifier les fonctionnalités différées.
+- SGF-13-C107 : Justifier les reports.
+- SGF-13-C108 : Réconcilier les dépendances du MVP.
+- SGF-13-C109 : Définir les critères de qualification.
+- SGF-13-C110 : Interdire le report injustifié des exigences critiques.
+- SGF-13-C111 : Appliquer les règles QDMR.
+- SGF-13-C112 : Rechercher les identités historiques.
+- SGF-13-C113 : Prévenir les collisions.
+- SGF-13-C114 : Définir l'identité candidate.
+- SGF-13-C115 : Identifier le domaine de rattachement.
+- SGF-13-C116 : Identifier les propriétaires compétents.
+- SGF-13-C117 : Référencer les programmes associés.
+- SGF-13-C118 : Générer un manifest conforme.
+- SGF-13-C119 : Soumettre l'enregistrement à validation.
+- SGF-13-C120 : Interdire l'activation induite par l'enregistrement.
+- SGF-13-C121 : Appliquer les politiques MASTER et SGF-04.
+- SGF-13-C122 : Définir l'objectif d'EXEC-000.
+- SGF-13-C123 : Identifier les dépôts concernés.
+- SGF-13-C124 : Définir les périmètres de lecture.
+- SGF-13-C125 : Identifier les opérations demandées.
+- SGF-13-C126 : Documenter les restrictions.
+- SGF-13-C127 : Préparer les preuves nécessaires.
+- SGF-13-C128 : Identifier les réserves bloquantes.
+- SGF-13-C129 : Soumettre le dossier à l'autorité habilitée.
+- SGF-13-C130 : Interdire l'ouverture automatique de Gate A.
+- SGF-13-C131 : Vérifier Gate A avant EXEC-000.
+- SGF-13-C132 : Respecter le périmètre autorisé.
+- SGF-13-C133 : Identifier les révisions analysées.
+- SGF-13-C134 : Vérifier les composants existants.
+- SGF-13-C135 : Vérifier les contrats disponibles.
+- SGF-13-C136 : Vérifier les dépendances réelles.
+- SGF-13-C137 : Identifier les écarts entre code et documentation.
+- SGF-13-C138 : Préserver les preuves d'audit.
+- SGF-13-C139 : Produire un rapport vérifiable.
+- SGF-13-C140 : Interdire les modifications non couvertes par l'autorisation.
+- SGF-13-C141 : Hériter de l'architecture QERP approuvée.
+- SGF-13-C142 : Préserver le Protected Core.
+- SGF-13-C143 : Définir les frontières du module.
+- SGF-13-C144 : Définir les responsabilités techniques.
+- SGF-13-C145 : Réutiliser les composants communs.
+- SGF-13-C146 : Définir les extensions nécessaires.
+- SGF-13-C147 : Définir les contrats intermodules.
+- SGF-13-C148 : Identifier les contraintes de compatibilité.
+- SGF-13-C149 : Documenter les décisions architecturales.
+- SGF-13-C150 : Soumettre les divergences architecturales à arbitrage.
+- SGF-13-C151 : Identifier les propriétaires des données.
+- SGF-13-C152 : Définir les objets métier canoniques.
+- SGF-13-C153 : Préserver les référentiels existants.
+- SGF-13-C154 : Définir les contraintes d'intégrité.
+- SGF-13-C155 : Préserver l'isolation multisociété.
+- SGF-13-C156 : Définir les règles transactionnelles.
+- SGF-13-C157 : Définir les exigences d'idempotence.
+- SGF-13-C158 : Identifier les migrations nécessaires.
+- SGF-13-C159 : Prévoir les mécanismes de réconciliation.
+- SGF-13-C160 : Interdire les écritures directes non autorisées entre domaines.
+- SGF-13-C161 : Réutiliser les mécanismes IAM approuvés.
+- SGF-13-C162 : Définir les permissions métier.
+- SGF-13-C163 : Appliquer le moindre privilège.
+- SGF-13-C164 : Préserver la séparation des fonctions.
+- SGF-13-C165 : Identifier les données sensibles.
+- SGF-13-C166 : Définir les exigences de confidentialité.
+- SGF-13-C167 : Définir les exigences d'audit.
+- SGF-13-C168 : Identifier les obligations réglementaires applicables.
+- SGF-13-C169 : Prévoir les tests de sécurité.
+- SGF-13-C170 : Bloquer la qualification en présence de risques critiques non maîtrisés.
+- SGF-13-C171 : Réutiliser le Design System QERP.
+- SGF-13-C172 : Préserver les standards de navigation.
+- SGF-13-C173 : Identifier les parcours utilisateurs.
+- SGF-13-C174 : Définir les écrans nécessaires.
+- SGF-13-C175 : Réutiliser les composants UI existants.
+- SGF-13-C176 : Préserver les mécanismes Configurable UX.
+- SGF-13-C177 : Identifier les besoins mobiles.
+- SGF-13-C178 : Préserver l'architecture mobile approuvée.
+- SGF-13-C179 : Appliquer les standards I18N.
+- SGF-13-C180 : Vérifier l'accessibilité et la cohérence des interfaces.
+- SGF-13-C181 : Appliquer les principes AI-Ready.
+- SGF-13-C182 : Préserver le caractère AI-Optional.
+- SGF-13-C183 : Identifier les cas d'usage pertinents.
+- SGF-13-C184 : Privilégier les méthodes déterministes lorsque suffisantes.
+- SGF-13-C185 : Réutiliser les capacités AI Core approuvées.
+- SGF-13-C186 : Identifier les données nécessaires.
+- SGF-13-C187 : Préserver les restrictions d'accès aux données.
+- SGF-13-C188 : Définir les mécanismes de supervision humaine.
+- SGF-13-C189 : Prévoir les modes de fonctionnement sans IA.
+- SGF-13-C190 : Interdire l'introduction d'une IA non justifiée ou non autorisée.
+- SGF-13-C191 : Consolider les décisions approuvées.
+- SGF-13-C192 : Consolider les exigences applicables.
+- SGF-13-C193 : Consolider les règles métier.
+- SGF-13-C194 : Consolider les contrats.
+- SGF-13-C195 : Consolider les dépendances.
+- SGF-13-C196 : Consolider le périmètre MVP.
+- SGF-13-C197 : Consolider les preuves d'audit.
+- SGF-13-C198 : Préserver les réserves non résolues.
+- SGF-13-C199 : Générer une baseline documentaire identifiable.
+- SGF-13-C200 : Interdire la duplication normative des documents sources.
+- SGF-13-C201 : Vérifier les prérequis de Gate B.
+- SGF-13-C202 : Identifier la baseline soumise.
+- SGF-13-C203 : Définir le périmètre d'exécution demandé.
+- SGF-13-C204 : Définir les exclusions.
+- SGF-13-C205 : Identifier les dépendances bloquantes.
+- SGF-13-C206 : Soumettre le dossier à validation humaine.
+- SGF-13-C207 : Vérifier l'autorisation avant EXEC-001.
+- SGF-13-C208 : Limiter les tâches au périmètre accordé.
+- SGF-13-C209 : Soumettre les changements de périmètre à contrôle.
+- SGF-13-C210 : Interdire l'implémentation sans autorisation applicable.
+- SGF-13-C211 : Définir la stratégie de tests.
+- SGF-13-C212 : Réutiliser les tests existants pertinents.
+- SGF-13-C213 : Tester les règles métier.
+- SGF-13-C214 : Tester les contrats intermodules.
+- SGF-13-C215 : Tester l'intégrité transactionnelle.
+- SGF-13-C216 : Tester l'isolation multisociété.
+- SGF-13-C217 : Tester les régressions.
+- SGF-13-C218 : Tester les performances applicables.
+- SGF-13-C219 : Appliquer les contrôles QMRC.
+- SGF-13-C220 : Interdire la qualification sans preuves suffisantes.
+- SGF-13-C221 : Préparer la documentation opérationnelle.
+- SGF-13-C222 : Préparer les procédures de support.
+- SGF-13-C223 : Identifier les besoins de formation.
+- SGF-13-C224 : Prévoir la supervision.
+- SGF-13-C225 : Prévoir les sauvegardes applicables.
+- SGF-13-C226 : Prévoir les mécanismes de rollback.
+- SGF-13-C227 : Distinguer acceptation et autorisation de release.
+- SGF-13-C228 : Distinguer déploiement et disponibilité commerciale.
+- SGF-13-C229 : Prévoir le suivi des incidents et améliorations.
+- SGF-13-C230 : Intégrer le module au cycle de vie continu.
+- SGF-13-C231 : Permettre la génération contrôlée des dossiers d'onboarding.
+- SGF-13-C232 : Permettre la reprise d'un chantier interrompu.
+- SGF-13-C233 : Préserver les décisions entre sessions et agents.
+- SGF-13-C234 : Générer les rapports d'avancement sur preuves.
+- SGF-13-C235 : Détecter les étapes incomplètes.
+- SGF-13-C236 : Détecter les prérequis non satisfaits.
+- SGF-13-C237 : Tester les différents profils d'onboarding.
+- SGF-13-C238 : Tester les tentatives de contournement des Gates.
+- SGF-13-C239 : Soumettre le protocole à une vérification indépendante.
+- SGF-13-C240 : Interdire toute déclaration d'onboarding achevé sans satisfaction des critères applicables.
+
+## Réserves
+
+- SGF-13-RT001 : Les étapes QMOP doivent être réconciliées avec les phases MASTER originales.
+- SGF-13-RT002 : Les correspondances avec les cycles de vie SGF-05 doivent être formalisées.
+- SGF-13-RT003 : Les profils définitifs doivent être harmonisés avec SGF-06.
+- SGF-13-RT004 : Les règles d'applicabilité conditionnelle des étapes restent à définir.
+- SGF-13-RT005 : Les autorités responsables de chaque validation doivent être confirmées.
+- SGF-13-RT006 : Les critères de complexité et de risque restent à calibrer.
+- SGF-13-RT007 : Les templates de découverte métier restent à qualifier.
+- SGF-13-RT008 : Les méthodes de benchmark doivent être adaptées à chaque domaine.
+- SGF-13-RT009 : Les sources ERP externes devront être vérifiées lors des benchmarks effectifs.
+- SGF-13-RT010 : L'inventaire réel des capacités QERP reste incomplet.
+- SGF-13-RT011 : Le registre de capacités dépend de SGF-14.
+- SGF-13-RT012 : Les mécanismes de recherche des capacités restent à implémenter.
+- SGF-13-RT013 : Les matrices d'impact intermodules restent à qualifier.
+- SGF-13-RT014 : Les identités historiques des modules doivent être réconciliées.
+- SGF-13-RT015 : Les programmes Production et EAM doivent servir de cas de validation documentaire.
+- SGF-13-RT016 : Les sources Downtime originales restent à récupérer.
+- SGF-13-RT017 : Le profil d'amélioration RH & Paie doit être validé sur les sources existantes.
+- SGF-13-RT018 : Les dossiers Gate A doivent être alignés sur les exigences MASTER originales.
+- SGF-13-RT019 : Les dossiers Gate B doivent être alignés sur les exigences MASTER originales.
+- SGF-13-RT020 : Les critères de clôture d'EXEC-000 doivent être confirmés.
+- SGF-13-RT021 : Les formats des baselines techniques doivent être consolidés.
+- SGF-13-RT022 : Les mécanismes de génération documentaire restent à implémenter.
+- SGF-13-RT023 : Les commandes CLI proposées restent à développer et tester.
+- SGF-13-RT024 : La continuité entre Claude Code et Codex reste à qualifier techniquement.
+- SGF-13-RT025 : Les contrôles de concurrence entre chantiers restent à tester.
+- SGF-13-RT026 : Les correspondances avec QMRC restent à vérifier intégralement.
+- SGF-13-RT027 : Les procédures accélérées et d'urgence doivent préserver les autorisations MASTER.
+- SGF-13-RT028 : Les règles d'évolution du protocole dépendent de SGF-15.
+- SGF-13-RT029 : Le protocole doit être testé sur des modules existants et des modules fictifs.
+- SGF-13-RT030 : La validation de D-SGF-013 n'autorise ni EXEC-000, ni EXEC-001, ni ouverture des Gates.

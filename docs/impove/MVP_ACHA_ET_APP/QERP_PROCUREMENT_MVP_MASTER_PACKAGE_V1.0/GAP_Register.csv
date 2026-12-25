@@ -1,0 +1,24 @@
+﻿id,intitule,priorite,statut,origine,arbitrage,source,actualisation_R05
+GAP-001,Baseline documentaire dépassée,P0,Baseline Git identifiée,,historique,R06; audit initial si origine renseignée,
+GAP-002,PR #23 non fusionnée,P0,Ouverte; CI 4/4,L1,historique,R06; audit initial si origine renseignée,
+GAP-003,PR #26 non fusionnée,P0,Ouverte; CI 4/4,L2,historique,R06; audit initial si origine renseignée,
+GAP-004,Trésorerie codée en dur,P0,Ouvert; source Treasury à réutiliser,A2,historique,R06; audit initial si origine renseignée,
+GAP-005,Mode de paiement fixe,P0,Ouvert,A2,historique,R06; audit initial si origine renseignée,
+GAP-006,Balance âgée incorrecte,P0,Test HTTP 200 insuffisant,A1,historique,R06; audit initial si origine renseignée,
+GAP-007,Reprise des dettes,P0,Recette sans nouvelle charge requise,A3,historique,R06; audit initial si origine renseignée,
+GAP-008,Délégation des approbations,P0,Ouvert,A4,historique,R06; audit initial si origine renseignée,Délégation centralisée
+GAP-009,Droits de consultation,P0,Ouvert; AUD-01 historique,A5,historique,R06; audit initial si origine renseignée,
+GAP-010,Documentation obsolète,P1,Ouvert,,historique,R06; audit initial si origine renseignée,
+GAP-011,Déploiement des migrations,P0,5 jumelles; application non certifiée,L3,historique,R06; audit initial si origine renseignée,Migrations budgétaires à qualifier
+GAP-012,Résultats CI définitifs,P0,8/8 jobs verts; stabilité restante,"L1,L2",historique,R06; audit initial si origine renseignée,Tests PR/PO/Budget et concurrence
+GAP-013,Pagination incomplète,P1,Risque; limite projet non vérifiée,A11,historique,R06; audit initial si origine renseignée,
+GAP-014,Catégorie TEC unique par dossier,P2,V205 à réconcilier,,historique,R06; audit initial si origine renseignée,
+GAP-015,Piste d’audit AP,P1,Ouvert,A6,historique,R06; audit initial si origine renseignée,
+GAP-016,Paramètres sans effet,P1,Couverture à compléter,A8,historique,R06; audit initial si origine renseignée,Paramètres de contrôle
+GAP-017,Contrats intermodules,P1,Contrats détaillés à récupérer,,historique,R06; audit initial si origine renseignée,Contrats Budget/GL/EAM/Production/Fixed Assets
+GAP-018,Parité Cloud / On-premise,P0,CI SQL verte; recette réelle restante,L3,historique,R06; audit initial si origine renseignée,Parité budgétaire
+GAP-019,Performance fournisseurs,P1,Tests livraison; paiement à vérifier,A7,historique,R06; audit initial si origine renseignée,
+GAP-020,Analyse et prévisions,P1,Tests unitaires; écrans à vérifier,A9,historique,R06; audit initial si origine renseignée,
+GAP-021,Référence facture,P0,Ouvert,A10,historique,R06; audit initial si origine renseignée,
+GAP-022,Ordonnancement RFQ,P2,Diagnostic révisé; recette restante,A12,historique,R06; audit initial si origine renseignée,
+GAP-023,Gouvernance du double contrôle bancaire,P0 proposé,"Validé, non implémenté",,C validée,R06; audit initial si origine renseignée,"Double contrôle bancaire obligatoire en exploitation réelle, exceptions strictement isolées pour les tests"

@@ -1,0 +1,18 @@
+﻿decision_id,workstream,option,status,conditions_reported,reservations_reported,date,observations,source
+D-SGF-001,"Source Framework Audit, Reuse & Adaptation Strategy",C,APPROVED,120,8,2026-12-09,Aucune,conversation
+D-SGF-002,MASTER Program Reconciliation,C,APPROVED,120,10,2026-12-09,Aucune,conversation
+D-SGF-003,Documentation Architecture & Source of Truth,C,APPROVED,120,10,2026-12-09,Aucune,conversation
+D-SGF-004,"Governance, Approvals & Gate Management",C,APPROVED,150,15,2026-12-09,Aucune,conversation
+D-SGF-005,Module & Feature Lifecycle,C,APPROVED,150,15,2026-12-09,Aucune,conversation
+D-SGF-006,"Manifests, Contracts & Metadata",C,APPROVED,180,20,2026-12-09,Aucune,conversation
+D-SGF-007,"AI Agents, Claude Code & Codex",C,APPROVED,200,20,2026-12-09,Aucune,conversation
+D-SGF-008,Shared Services & Cross-Module Dependencies,C,APPROVED,200,20,2026-12-09,Aucune,conversation
+D-SGF-009,Governance Engine Architecture,C,APPROVED,240,25,2026-12-09,Aucune,conversation
+D-SGF-010,"Automated Controls, Security & CI/CD",C,APPROVED,260,30,2026-12-09,Aucune,conversation
+D-SGF-011,Existing QERP Programs Reconciliation,C,APPROVED,200,25,2026-12-09,Aucune,conversation
+D-SGF-012,Dynamic Module Registry & Discovery,C,APPROVED,200,25,2026-12-09,Aucune,conversation
+D-SGF-013,New Module Onboarding Protocol,C,APPROVED,240,30,2026-12-09,Aucune,conversation
+D-SGF-014,Enterprise Capability Registry & Reuse,C,APPROVED,240,30,2026-12-09,Aucune,conversation
+D-SGF-015,"Extensibility, Versioning & Evolution Governance",C,APPROVED,260,35,2026-12-09,Aucune,conversation
+D-SGF-015-A01,QERP Branching & Merge Governance,C,APPROVED,40,5,2026-12-09,Aucune,conversation
+D-SGF-016,Baseline Approval & Consolidated Framework Package,C,APPROVED,200,30,2026-12-09,Aucune,conversation

@@ -1,0 +1,22 @@
+﻿id,priorite,vague,lot,gaps,decisions,dependances,recette,statut
+BL-PRC-01,P0,0,Baseline et gouvernance,GAP-001 GAP-002 GAP-003 GAP-010 GAP-011 GAP-012,D-PRC-001 D-PRC-014 D-PRC-017,,"SHA, PR, migrations et autorisations reconciliés",VALIDE_SOUS_RESERVE_RECONCILIATION_NON_AUTORISE
+BL-PRC-02,P0,1,"RBAC, RLS, consultation et cache",GAP-009 GAP-018,D-PRC-011 D-PRC-014,BL-PRC-01,Accès intersociété et lecture non autorisée refusés,VALIDE_SOUS_RESERVE_RECONCILIATION_NON_AUTORISE
+BL-PRC-03,P0,1,Délégation et SoD,GAP-008,D-PRC-011,BL-PRC-02,Délégation expirée et auto-approbation refusées,VALIDE_SOUS_RESERVE_RECONCILIATION_NON_AUTORISE
+BL-PRC-04,P0,1,Référentiel fournisseur et banque,GAP-023,D-PRC-003 D-PRC-004 D-PRC-011,BL-PRC-02,Vérification indépendante obligatoire en exploitation,VALIDE_SOUS_RESERVE_RECONCILIATION_NON_AUTORISE
+BL-PRC-05,P0,2,Demandes et budget,GAP-016,D-PRC-005,BL-PRC-02 BL-PRC-03,"Aucun double engagement, paramètres effectifs",VALIDE_SOUS_RESERVE_RECONCILIATION_NON_AUTORISE
+BL-PRC-06,P0,2,Commandes et documents,,D-PRC-007 D-PRC-013,BL-PRC-04 BL-PRC-05,"Commande approuvée protégée, édition fidèle",VALIDE_SOUS_RESERVE_RECONCILIATION_NON_AUTORISE
+BL-PRC-07,P0,2,Réceptions et retours,,D-PRC-008 D-PRC-012,BL-PRC-06,"Quantités et stock réconciliés, service sans stock fictif",VALIDE_SOUS_RESERVE_RECONCILIATION_NON_AUTORISE
+BL-PRC-08,P0,3,"Factures, matching, avoirs et GRNI",GAP-021,D-PRC-009,BL-PRC-07,"Référence facture contrôlée, aucune double dette",VALIDE_SOUS_RESERVE_RECONCILIATION_NON_AUTORISE
+BL-PRC-09,P0,3,Balance âgée et réconciliation AP GL,GAP-006,D-PRC-009 D-PRC-015,BL-PRC-08,"Solde à date exact, aucun écart inexpliqué",VALIDE_SOUS_RESERVE_RECONCILIATION_NON_AUTORISE
+BL-PRC-10,P0,3,Treasury et modes de règlement,GAP-004 GAP-005,D-PRC-009 D-PRC-012 D-PRC-015,BL-PRC-04 BL-PRC-08,"Disponibilité réelle, mode configuré, paiement unique",VALIDE_SOUS_RESERVE_RECONCILIATION_NON_AUTORISE
+BL-PRC-11,P0,3,Reprise des dettes et imports,GAP-007,D-PRC-016,BL-PRC-09 BL-PRC-10,"Aucune nouvelle charge injustifiée, lot rejouable sans doublon",VALIDE_SOUS_RESERVE_RECONCILIATION_NON_AUTORISE
+BL-PRC-12,P0,2,Import international et frais d'approche,GAP-014,D-PRC-010,BL-PRC-06 BL-PRC-07,"Allocation réelle réconciliée, multitarif si critique",VALIDE_SOUS_RESERVE_RECONCILIATION_NON_AUTORISE
+BL-PRC-13,P0,4,"Complétude, performance et sécurité technique",GAP-013,D-PRC-014 D-PRC-016,BL-PRC-02,"Pagination stable, charge et isolation qualifiées",VALIDE_SOUS_RESERVE_RECONCILIATION_NON_AUTORISE
+BL-PRC-14,P1,4,Audit AP et supervision,GAP-015,D-PRC-011 D-PRC-015,BL-PRC-08,Lots AP retrouvés par références métier,VALIDE_SOUS_RESERVE_RECONCILIATION_NON_AUTORISE
+BL-PRC-15,P1,4,"Spend, livraison et prévisions",GAP-019 GAP-020,D-PRC-015,BL-PRC-09 BL-PRC-10 BL-PRC-13,"Dates effectives, semaines avec année, KPI réconciliés",VALIDE_SOUS_RESERVE_RECONCILIATION_NON_AUTORISE
+BL-PRC-16,P1,2,RFQ et sélection,GAP-022,D-PRC-006,BL-PRC-04 BL-PRC-05,Comparaison et attribution cohérentes; tri stable,VALIDE_SOUS_RESERVE_RECONCILIATION_NON_AUTORISE
+BL-PRC-17,P1,4,Contrats industriels et CAPEX,GAP-017,D-PRC-012,BL-PRC-07 BL-PRC-08,"Origines traçables, aucune clôture automatique EAM/Downtime",VALIDE_SOUS_RESERVE_RECONCILIATION_NON_AUTORISE
+BL-PRC-18,P0,4,UX essentielle et impressions,,D-PRC-013,BL-PRC-02 BL-PRC-06 BL-PRC-07 BL-PRC-08,"Parcours essentiels utilisables, exports protégés",VALIDE_SOUS_RESERVE_RECONCILIATION_NON_AUTORISE
+BL-PRC-19,P0,5,"Recette, restauration et pilote",GAP-012 GAP-018,D-PRC-017,BL-PRC-09 BL-PRC-10 BL-PRC-11 BL-PRC-12 BL-PRC-13 BL-PRC-18,"P0 qualifiés, UAT et restauration prouvées, autorisations explicites",VALIDE_SOUS_RESERVE_RECONCILIATION_NON_AUTORISE
+BL-PRC-20,P2,6,Scorecards et optimisation avancée,,D-PRC-015 D-PRC-016,BL-PRC-15,"Pondérations validées, besoin de capacité démontré",VALIDE_SOUS_RESERVE_RECONCILIATION_NON_AUTORISE
+BL-PRC-21,Post-MVP,7,"Portails externes, IA et architecture distribuée",,D-PRC-010 D-PRC-014 D-PRC-015 D-PRC-016,BL-PRC-19,Nouvel arbitrage et justification préalable,VALIDE_SOUS_RESERVE_RECONCILIATION_NON_AUTORISE

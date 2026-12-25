@@ -1,0 +1,20 @@
+﻿id,title,option,status,conditions,reserves,observations,source_status
+D-PRC-001,Benchmark,C,VALIDEE,40,8,Aucune,ORIGINAL_MANQUANT
+D-PRC-002,Strategic Vision,C,VALIDEE,40,8,Aucune,ORIGINAL_MANQUANT
+D-PRC-003,Supplier Master Data,C,VALIDEE,38,8,Aucune,ORIGINAL_MANQUANT
+D-PRC-004,Supplier Qualification,C,VALIDEE,40,8,Aucune,ORIGINAL_MANQUANT
+D-PRC-005,Integrated Requisition & Commitment Control,C,VALIDEE,42,10,Aucune,TRANSCRIPTION_CONDITIONS_RESERVES
+D-PRC-006,"RFQ, Tendering & Supplier Selection",C,VALIDEE,38,8,Aucune,ORIGINAL_MANQUANT
+D-PRC-007,Contracts & Purchase Orders,C,VALIDEE,40,9,Aucune,ORIGINAL_MANQUANT
+D-PRC-008,Integrated Industrial Receiving & Acceptance,C,VALIDEE,43,10,Aucune,ORIGINAL_MANQUANT
+D-PRC-009,Integrated Financial Matching & AP Control,C,VALIDEE,49,12,Aucune,TRANSCRIPTION_CONDITIONS_RESERVES
+D-PRC-010,Integrated Industrial Import & Landed Cost,C,VALIDEE,48,12,Aucune,TRANSCRIPTION_CONDITIONS_RESERVES
+D-PRC-011,Integrated Governance & Transactional SoD,C,VALIDEE,48,12,Aucune,TRANSCRIPTION_CONVERSATION
+D-PRC-012,Integrated Industrial ERP Contracts,C,VALIDEE,50,12,Aucune,TRANSCRIPTION_CONVERSATION
+D-PRC-013,Unified Industrial UX & Responsive Enhancement,C,VALIDEE,44,10,Aucune,TRANSCRIPTION_CONVERSATION
+D-PRC-014,Secure Dual-Deployment Architecture,C,VALIDEE,52,14,Aucune,TRANSCRIPTION_CONVERSATION
+D-PRC-015,Integrated Procurement Intelligence & Financial Reconciliation,C,VALIDEE,53,13,Aucune,TRANSCRIPTION_CONDITIONS_RESERVES
+D-PRC-016,Controlled Migration & Progressive Industrial Scalability,C,VALIDEE,46,13,Aucune,TRANSCRIPTION_CONDITIONS_RESERVES
+D-PRC-017,Integrated Risk-Based QA & Operational Readiness,C,VALIDEE,42,12,Aucune,TRANSCRIPTION_CONDITIONS_RESERVES
+D-PRC-018,Risk-Based Incremental Industrial MVP,C,VALIDEE,32,10,Aucune,TRANSCRIPTION_CONDITIONS_RESERVES
+D-PRC-019,Controlled Strategic Closure with Documentary Reservations,C,VALIDEE,20,8,Aucune,ORIGINAL_DISPONIBLE

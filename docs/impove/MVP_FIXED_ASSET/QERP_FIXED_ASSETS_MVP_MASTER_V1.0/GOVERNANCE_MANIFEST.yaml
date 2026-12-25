@@ -1,0 +1,26 @@
+package: QERP_FIXED_ASSETS_MVP_MASTER
+version: '1.0'
+strategic_closure: COMPLETE
+documentary_status: PARTIAL
+decisions: 30
+conditions_announced: 5940
+reservations_announced: 1240
+original_conditions_exported: 0
+original_reservations_exported: 0
+features_expected: 100
+work_packages_expected: 60
+waves: 8
+branch: module/immobilisations
+protected_baseline: V209
+historical_commit: 3a4fe9b11057a048361f55950802e2ad49055026
+current_commit_verified: false
+authorization:
+  gate_a: PENDING
+  gate_b: NOT_ASSESSED
+  exec_000: NOT_AUTHORIZED
+  exec_001: NOT_AUTHORIZED
+  code: NOT_AUTHORIZED
+  merge: NOT_AUTHORIZED
+  deployment: NOT_AUTHORIZED
+missing_sources_policy: FAIL_CLOSED
+

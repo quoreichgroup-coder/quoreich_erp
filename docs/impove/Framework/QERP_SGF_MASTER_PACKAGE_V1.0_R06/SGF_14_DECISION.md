@@ -1,0 +1,281 @@
+# QUOREICH GROUP SARL — D-SGF-014
+
+Intelligence Beyond Boundaries
+
+Option C — Federated Enterprise Capability Registry & Governed Reuse. Approuvée le 9 décembre 2026. Observations : Aucune. Gate A et Gate B inchangées.
+
+## Conditions
+
+- SGF-14-C001 : Établir le registre QERC.
+- SGF-14-C002 : Intégrer QERC au Governance Engine.
+- SGF-14-C003 : Préserver l'autorité MASTER.
+- SGF-14-C004 : Réutiliser les registres SGF-12.
+- SGF-14-C005 : Réutiliser le métamodèle SGF-06.
+- SGF-14-C006 : Appliquer les règles SGF-08.
+- SGF-14-C007 : Intégrer QERC au protocole QMOP.
+- SGF-14-C008 : Préserver l'indépendance technologique.
+- SGF-14-C009 : Externaliser les définitions des capacités.
+- SGF-14-C010 : Interdire les registres normatifs concurrents.
+- SGF-14-C011 : Définir une taxonomie commune.
+- SGF-14-C012 : Distinguer capacité métier et technique.
+- SGF-14-C013 : Distinguer capacité et module.
+- SGF-14-C014 : Distinguer capacité et fonctionnalité.
+- SGF-14-C015 : Distinguer capacité et service.
+- SGF-14-C016 : Identifier les capacités transversales.
+- SGF-14-C017 : Identifier les capacités spécialisées.
+- SGF-14-C018 : Identifier les capacités réglementaires.
+- SGF-14-C019 : Permettre l'extension de la taxonomie.
+- SGF-14-C020 : Soumettre les classifications ambiguës à arbitrage.
+- SGF-14-C021 : Attribuer une identité permanente aux capacités.
+- SGF-14-C022 : Préserver les identifiants historiques.
+- SGF-14-C023 : Définir les métadonnées obligatoires.
+- SGF-14-C024 : Identifier le domaine de rattachement.
+- SGF-14-C025 : Décrire la finalité fonctionnelle.
+- SGF-14-C026 : Gérer les alias historiques.
+- SGF-14-C027 : Détecter les collisions.
+- SGF-14-C028 : Distinguer identité et version.
+- SGF-14-C029 : Préserver les références après renommage.
+- SGF-14-C030 : Interdire l'invention de métadonnées.
+- SGF-14-C031 : Identifier le propriétaire métier.
+- SGF-14-C032 : Identifier le propriétaire technique.
+- SGF-14-C033 : Identifier le propriétaire des données.
+- SGF-14-C034 : Identifier le responsable des contrats.
+- SGF-14-C035 : Identifier les mainteneurs.
+- SGF-14-C036 : Référencer les autorités compétentes.
+- SGF-14-C037 : Détecter les conflits de responsabilité.
+- SGF-14-C038 : Contrôler les transferts de propriété.
+- SGF-14-C039 : Préserver l'historique des responsabilités.
+- SGF-14-C040 : Interdire les attributions non confirmées.
+- SGF-14-C041 : Identifier les producteurs.
+- SGF-14-C042 : Référencer les modules producteurs.
+- SGF-14-C043 : Référencer les composants producteurs.
+- SGF-14-C044 : Identifier les implémentations de référence.
+- SGF-14-C045 : Distinguer producteurs internes et externes.
+- SGF-14-C046 : Identifier les producteurs historiques.
+- SGF-14-C047 : Documenter les implémentations alternatives.
+- SGF-14-C048 : Définir les responsabilités de maintenance.
+- SGF-14-C049 : Contrôler les changements de producteur.
+- SGF-14-C050 : Interdire les désignations de référence sans validation.
+- SGF-14-C051 : Identifier les consommateurs.
+- SGF-14-C052 : Référencer les modules consommateurs.
+- SGF-14-C053 : Identifier les fonctionnalités consommatrices.
+- SGF-14-C054 : Documenter les usages.
+- SGF-14-C055 : Identifier les contraintes de versions.
+- SGF-14-C056 : Identifier les dépendances obligatoires.
+- SGF-14-C057 : Identifier les dépendances optionnelles.
+- SGF-14-C058 : Distinguer consommation prévue et effective.
+- SGF-14-C059 : Préserver l'historique des consommateurs.
+- SGF-14-C060 : Interdire les consommations non autorisées.
+- SGF-14-C061 : Identifier les capacités du Protected Core.
+- SGF-14-C062 : Référencer les protections MASTER.
+- SGF-14-C063 : Préserver les frontières du Core.
+- SGF-14-C064 : Contrôler les extensions du Core.
+- SGF-14-C065 : Identifier les consommateurs critiques.
+- SGF-14-C066 : Préserver la stabilité des contrats fondamentaux.
+- SGF-14-C067 : Évaluer les impacts systémiques.
+- SGF-14-C068 : Exiger les arbitrages applicables.
+- SGF-14-C069 : Prévenir les couplages injustifiés.
+- SGF-14-C070 : Interdire les modifications non autorisées du Core.
+- SGF-14-C071 : Rechercher les capacités avant création.
+- SGF-14-C072 : Évaluer la réutilisation directe.
+- SGF-14-C073 : Évaluer la configuration.
+- SGF-14-C074 : Évaluer les extensions.
+- SGF-14-C075 : Évaluer les améliorations.
+- SGF-14-C076 : Évaluer la composition.
+- SGF-14-C077 : Évaluer les intégrations.
+- SGF-14-C078 : Justifier les créations.
+- SGF-14-C079 : Justifier les remplacements.
+- SGF-14-C080 : Enregistrer les décisions de réutilisation.
+- SGF-14-C081 : Évaluer la couverture fonctionnelle.
+- SGF-14-C082 : Évaluer la compatibilité architecturale.
+- SGF-14-C083 : Évaluer la sécurité.
+- SGF-14-C084 : Évaluer la conformité.
+- SGF-14-C085 : Évaluer la maturité.
+- SGF-14-C086 : Évaluer la compatibilité contractuelle.
+- SGF-14-C087 : Évaluer les coûts d'adaptation.
+- SGF-14-C088 : Évaluer la maintenabilité.
+- SGF-14-C089 : Documenter les incompatibilités bloquantes.
+- SGF-14-C090 : Interdire l'approbation automatique fondée uniquement sur un score.
+- SGF-14-C091 : Détecter les capacités potentiellement similaires.
+- SGF-14-C092 : Comparer leurs responsabilités métier.
+- SGF-14-C093 : Comparer leurs règles métier.
+- SGF-14-C094 : Comparer leurs contrats.
+- SGF-14-C095 : Comparer leurs données.
+- SGF-14-C096 : Identifier les implémentations complémentaires.
+- SGF-14-C097 : Identifier les spécialisations légitimes.
+- SGF-14-C098 : Identifier les duplications injustifiées.
+- SGF-14-C099 : Soumettre les convergences à arbitrage.
+- SGF-14-C100 : Interdire les suppressions automatiques fondées sur une similarité.
+- SGF-14-C101 : Référencer les contrats fonctionnels.
+- SGF-14-C102 : Référencer les contrats API.
+- SGF-14-C103 : Référencer les contrats événementiels.
+- SGF-14-C104 : Référencer les contrats de données.
+- SGF-14-C105 : Référencer les contrats de sécurité.
+- SGF-14-C106 : Référencer les contrats transactionnels.
+- SGF-14-C107 : Référencer les invariants de calcul.
+- SGF-14-C108 : Référencer les contrats de configuration.
+- SGF-14-C109 : Identifier les obligations opérationnelles.
+- SGF-14-C110 : Préserver les contrats approuvés.
+- SGF-14-C111 : Identifier les objets métier canoniques.
+- SGF-14-C112 : Identifier leur domaine propriétaire.
+- SGF-14-C113 : Préserver les identités métier.
+- SGF-14-C114 : Préserver les référentiels existants.
+- SGF-14-C115 : Définir les règles de consommation des données.
+- SGF-14-C116 : Encadrer les projections et caches.
+- SGF-14-C117 : Prévoir les mécanismes de réconciliation.
+- SGF-14-C118 : Préserver l'intégrité transactionnelle.
+- SGF-14-C119 : Préserver l'isolation multisociété.
+- SGF-14-C120 : Interdire les sources de vérité concurrentes non arbitrées.
+- SGF-14-C121 : Identifier les capacités comptables existantes.
+- SGF-14-C122 : Référencer les mécanismes de comptabilisation.
+- SGF-14-C123 : Référencer les axes analytiques.
+- SGF-14-C124 : Référencer les contrôles budgétaires.
+- SGF-14-C125 : Référencer les règles monétaires.
+- SGF-14-C126 : Référencer les règles fiscales applicables.
+- SGF-14-C127 : Préserver les périodes comptables.
+- SGF-14-C128 : Préserver la traçabilité des transactions.
+- SGF-14-C129 : Contrôler les intégrations financières intermodules.
+- SGF-14-C130 : Interdire les moteurs comptables concurrents non justifiés.
+- SGF-14-C131 : Réconcilier les référentiels industriels.
+- SGF-14-C132 : Identifier la propriété des équipements.
+- SGF-14-C133 : Identifier la propriété des localisations.
+- SGF-14-C134 : Réconcilier les calendriers industriels.
+- SGF-14-C135 : Réconcilier les capacités de planification.
+- SGF-14-C136 : Préserver les responsabilités EAM.
+- SGF-14-C137 : Préserver les responsabilités Production.
+- SGF-14-C138 : Préserver les responsabilités Downtime.
+- SGF-14-C139 : Réconcilier les indicateurs industriels communs.
+- SGF-14-C140 : Interdire la fusion implicite des domaines industriels.
+- SGF-14-C141 : Identifier les capacités IAM.
+- SGF-14-C142 : Identifier les capacités Workflow.
+- SGF-14-C143 : Identifier les capacités documentaires.
+- SGF-14-C144 : Identifier les capacités de notification.
+- SGF-14-C145 : Identifier les capacités de numérotation.
+- SGF-14-C146 : Identifier les capacités de recherche.
+- SGF-14-C147 : Identifier les capacités d'import et export.
+- SGF-14-C148 : Identifier les capacités de reporting.
+- SGF-14-C149 : Identifier les capacités I18N.
+- SGF-14-C150 : Prévenir les duplications des services transversaux.
+- SGF-14-C151 : Référencer le Design System.
+- SGF-14-C152 : Identifier les composants UI réutilisables.
+- SGF-14-C153 : Identifier les modèles de navigation.
+- SGF-14-C154 : Identifier les capacités de configuration UX.
+- SGF-14-C155 : Identifier les composants de formulaires.
+- SGF-14-C156 : Identifier les composants de visualisation.
+- SGF-14-C157 : Identifier les capacités mobiles communes.
+- SGF-14-C158 : Préserver les standards d'accessibilité.
+- SGF-14-C159 : Préserver la cohérence des parcours.
+- SGF-14-C160 : Interdire les duplications UI injustifiées.
+- SGF-14-C161 : Identifier les capacités AI Core.
+- SGF-14-C162 : Préserver les principes AI-Ready.
+- SGF-14-C163 : Préserver les principes AI-Optional.
+- SGF-14-C164 : Identifier les producteurs de capacités IA.
+- SGF-14-C165 : Identifier les consommateurs IA.
+- SGF-14-C166 : Préserver les permissions sur les données.
+- SGF-14-C167 : Référencer les mécanismes de supervision.
+- SGF-14-C168 : Référencer les contrôles de coûts.
+- SGF-14-C169 : Prévoir les modes sans IA.
+- SGF-14-C170 : Interdire les capacités IA non autorisées.
+- SGF-14-C171 : Appliquer les politiques SGF-10.
+- SGF-14-C172 : Contrôler les accès au registre.
+- SGF-14-C173 : Contrôler les modifications normatives.
+- SGF-14-C174 : Préserver le moindre privilège.
+- SGF-14-C175 : Préserver la séparation des fonctions.
+- SGF-14-C176 : Identifier les données sensibles.
+- SGF-14-C177 : Référencer les obligations réglementaires.
+- SGF-14-C178 : Protéger les preuves sensibles.
+- SGF-14-C179 : Journaliser les changements.
+- SGF-14-C180 : Interdire le stockage de secrets dans les manifests.
+- SGF-14-C181 : Référencer les dépendances des capacités.
+- SGF-14-C182 : Identifier les dépendances transitives.
+- SGF-14-C183 : Détecter les cycles non arbitrés.
+- SGF-14-C184 : Identifier les prérequis obligatoires.
+- SGF-14-C185 : Identifier les alternatives compatibles.
+- SGF-14-C186 : Décrire les compositions de capacités.
+- SGF-14-C187 : Préserver les invariants de composition.
+- SGF-14-C188 : Identifier les risques de propagation.
+- SGF-14-C189 : Générer les graphes de dépendances.
+- SGF-14-C190 : Bloquer les compositions incompatibles.
+- SGF-14-C191 : Permettre le versionnement indépendant.
+- SGF-14-C192 : Distinguer version de capacité et de contrat.
+- SGF-14-C193 : Maintenir les contraintes de compatibilité.
+- SGF-14-C194 : Identifier les changements incompatibles.
+- SGF-14-C195 : Évaluer les impacts sur les consommateurs.
+- SGF-14-C196 : Prévoir les migrations nécessaires.
+- SGF-14-C197 : Prévoir la coexistence temporaire autorisée.
+- SGF-14-C198 : Préserver les historiques.
+- SGF-14-C199 : Préparer l'alignement SGF-15.
+- SGF-14-C200 : Interdire les mises à niveau implicites des consommateurs.
+- SGF-14-C201 : Définir les niveaux de maturité.
+- SGF-14-C202 : Distinguer existence et qualification.
+- SGF-14-C203 : Référencer les preuves fonctionnelles.
+- SGF-14-C204 : Référencer les preuves techniques.
+- SGF-14-C205 : Référencer les tests de sécurité.
+- SGF-14-C206 : Référencer les tests intermodules.
+- SGF-14-C207 : Identifier les limitations connues.
+- SGF-14-C208 : Identifier les preuves obsolètes.
+- SGF-14-C209 : Appliquer les contrôles QMRC pertinents.
+- SGF-14-C210 : Interdire les déclarations de maturité sans preuve.
+- SGF-14-C211 : Appliquer les directives SGF-07.
+- SGF-14-C212 : Permettre la recherche des capacités autorisées.
+- SGF-14-C213 : Charger les contrats pertinents.
+- SGF-14-C214 : Charger les restrictions applicables.
+- SGF-14-C215 : Proposer les réutilisations possibles.
+- SGF-14-C216 : Signaler les duplications potentielles.
+- SGF-14-C217 : Préserver les preuves de recherche.
+- SGF-14-C218 : Signaler les informations manquantes.
+- SGF-14-C219 : Préserver la continuité Claude Code et Codex.
+- SGF-14-C220 : Interdire les approbations autonomes des agents.
+- SGF-14-C221 : Appliquer les cycles de vie SGF-05.
+- SGF-14-C222 : Identifier les capacités actives.
+- SGF-14-C223 : Identifier les capacités expérimentales.
+- SGF-14-C224 : Identifier les capacités dépréciées.
+- SGF-14-C225 : Identifier les capacités retirées.
+- SGF-14-C226 : Identifier les consommateurs affectés.
+- SGF-14-C227 : Préparer les plans de migration.
+- SGF-14-C228 : Préserver les données historiques.
+- SGF-14-C229 : Soumettre les retraits à autorisation.
+- SGF-14-C230 : Interdire les retraits incompatibles non maîtrisés.
+- SGF-14-C231 : Générer le catalogue de manière reproductible.
+- SGF-14-C232 : Générer les matrices producteurs-consommateurs.
+- SGF-14-C233 : Générer les rapports de réutilisation.
+- SGF-14-C234 : Détecter les références orphelines.
+- SGF-14-C235 : Tester la recherche de capacités.
+- SGF-14-C236 : Tester les incompatibilités de contrats.
+- SGF-14-C237 : Tester la détection des duplications.
+- SGF-14-C238 : Tester les tentatives de contournement des Gates.
+- SGF-14-C239 : Soumettre QERC à une vérification indépendante.
+- SGF-14-C240 : Interdire toute déclaration de conformité sans preuves suffisantes.
+
+## Réserves
+
+- SGF-14-RT001 : L'inventaire exhaustif des capacités QERP reste à établir.
+- SGF-14-RT002 : Les identifiants historiques doivent être récupérés.
+- SGF-14-RT003 : La taxonomie doit être réconciliée avec SGF-06.
+- SGF-14-RT004 : Les frontières exactes du Protected Core doivent être confirmées.
+- SGF-14-RT005 : Les propriétaires métier doivent être confirmés.
+- SGF-14-RT006 : Les propriétaires techniques doivent être confirmés.
+- SGF-14-RT007 : Les propriétaires des données doivent être confirmés.
+- SGF-14-RT008 : Les implémentations de référence restent à identifier.
+- SGF-14-RT009 : Les consommateurs effectifs restent à inventorier.
+- SGF-14-RT010 : Les contrats applicatifs réels restent à vérifier.
+- SGF-14-RT011 : Les capacités financières doivent être réconciliées avec MASTER.
+- SGF-14-RT012 : Les référentiels industriels doivent être réconciliés avec EAM.
+- SGF-14-RT013 : Les capacités Production doivent être réconciliées avec leur programme original.
+- SGF-14-RT014 : Les capacités Downtime doivent être réconciliées avec leurs sources originales.
+- SGF-14-RT015 : Les capacités RH & Paie doivent être vérifiées sur les sources disponibles.
+- SGF-14-RT016 : Les capacités AI Core doivent être réconciliées avec les ADR applicables.
+- SGF-14-RT017 : Les pondérations d'évaluation de réutilisation restent à calibrer.
+- SGF-14-RT018 : Les seuils de recommandation restent à qualifier.
+- SGF-14-RT019 : Les niveaux de maturité doivent être harmonisés avec QMRC.
+- SGF-14-RT020 : Les mécanismes de détection des duplications restent à tester.
+- SGF-14-RT021 : Les mécanismes de recherche sémantique restent à qualifier.
+- SGF-14-RT022 : Les règles de composition des capacités restent à formaliser.
+- SGF-14-RT023 : Les règles de compatibilité définitives dépendent de SGF-15.
+- SGF-14-RT024 : Les procédures de dépréciation doivent être harmonisées avec SGF-15.
+- SGF-14-RT025 : Les schémas définitifs doivent être consolidés.
+- SGF-14-RT026 : Les commandes CLI proposées restent à implémenter.
+- SGF-14-RT027 : Les performances du catalogue restent à mesurer.
+- SGF-14-RT028 : Les contrôles de sécurité et de concurrence restent à qualifier.
+- SGF-14-RT029 : QERC doit être testé sur des modules existants et futurs simulés.
+- SGF-14-RT030 : La validation de D-SGF-014 n'autorise ni EXEC-000, ni EXEC-001, ni ouverture des Gates.

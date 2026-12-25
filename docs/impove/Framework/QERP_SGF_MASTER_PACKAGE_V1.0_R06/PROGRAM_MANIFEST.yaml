@@ -1,0 +1,32 @@
+apiVersion: qerp.sgf/v1
+kind: StrategicProgram
+metadata:
+  id: QERP-SGF
+  version: '1.0'
+  organization: QUOREICH GROUP SARL
+  date: '2026-12-09'
+  revision: R06
+spec:
+  masterProgramRef: QERP-MASTER-PROGRAM
+  workstreams: 16
+  decisionsIncludingAddendum: 17
+  conditionsReported: 3120
+  reservationsReported: 353
+  authorization:
+    gateA: PENDING
+    gateB: NOT_ASSESSED
+    exec000: NOT_AUTHORIZED
+    exec001: NOT_AUTHORIZED
+    merge: NOT_AUTHORIZED
+    productionDeployment: NOT_AUTHORIZED
+    commercialGA: NOT_AUTHORIZED
+status:
+  strategicClosure: COMPLETE
+  documentaryBaseline: PARTIAL_CANDIDATE
+  conditionsTranscribed: 1380
+  reservationsTranscribed: 180
+  conditionsMissing: 1740
+  reservationsMissing: 173
+  reconciliation: PENDING
+  implementation: NOT_AUTHORIZED
+  r06SourceRecovery: BLOCKED_ORIGINAL_TEXT_UNAVAILABLE

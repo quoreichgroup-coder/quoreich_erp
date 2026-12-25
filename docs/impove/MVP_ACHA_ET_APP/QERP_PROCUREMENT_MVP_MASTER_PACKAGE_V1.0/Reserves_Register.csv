@@ -1,0 +1,198 @@
+﻿id,decision,texte,source_status
+RES-PRC-001-01,D-PRC-001,,EMPLACEMENT_PROVISOIRE_SOURCE_MANQUANTE
+RES-PRC-001-02,D-PRC-001,,EMPLACEMENT_PROVISOIRE_SOURCE_MANQUANTE
+RES-PRC-001-03,D-PRC-001,,EMPLACEMENT_PROVISOIRE_SOURCE_MANQUANTE
+RES-PRC-001-04,D-PRC-001,,EMPLACEMENT_PROVISOIRE_SOURCE_MANQUANTE
+RES-PRC-001-05,D-PRC-001,,EMPLACEMENT_PROVISOIRE_SOURCE_MANQUANTE
+RES-PRC-001-06,D-PRC-001,,EMPLACEMENT_PROVISOIRE_SOURCE_MANQUANTE
+RES-PRC-001-07,D-PRC-001,,EMPLACEMENT_PROVISOIRE_SOURCE_MANQUANTE
+RES-PRC-001-08,D-PRC-001,,EMPLACEMENT_PROVISOIRE_SOURCE_MANQUANTE
+RES-PRC-002-01,D-PRC-002,,EMPLACEMENT_PROVISOIRE_SOURCE_MANQUANTE
+RES-PRC-002-02,D-PRC-002,,EMPLACEMENT_PROVISOIRE_SOURCE_MANQUANTE
+RES-PRC-002-03,D-PRC-002,,EMPLACEMENT_PROVISOIRE_SOURCE_MANQUANTE
+RES-PRC-002-04,D-PRC-002,,EMPLACEMENT_PROVISOIRE_SOURCE_MANQUANTE
+RES-PRC-002-05,D-PRC-002,,EMPLACEMENT_PROVISOIRE_SOURCE_MANQUANTE
+RES-PRC-002-06,D-PRC-002,,EMPLACEMENT_PROVISOIRE_SOURCE_MANQUANTE
+RES-PRC-002-07,D-PRC-002,,EMPLACEMENT_PROVISOIRE_SOURCE_MANQUANTE
+RES-PRC-002-08,D-PRC-002,,EMPLACEMENT_PROVISOIRE_SOURCE_MANQUANTE
+RES-PRC-003-01,D-PRC-003,,EMPLACEMENT_PROVISOIRE_SOURCE_MANQUANTE
+RES-PRC-003-02,D-PRC-003,,EMPLACEMENT_PROVISOIRE_SOURCE_MANQUANTE
+RES-PRC-003-03,D-PRC-003,,EMPLACEMENT_PROVISOIRE_SOURCE_MANQUANTE
+RES-PRC-003-04,D-PRC-003,,EMPLACEMENT_PROVISOIRE_SOURCE_MANQUANTE
+RES-PRC-003-05,D-PRC-003,,EMPLACEMENT_PROVISOIRE_SOURCE_MANQUANTE
+RES-PRC-003-06,D-PRC-003,,EMPLACEMENT_PROVISOIRE_SOURCE_MANQUANTE
+RES-PRC-003-07,D-PRC-003,,EMPLACEMENT_PROVISOIRE_SOURCE_MANQUANTE
+RES-PRC-003-08,D-PRC-003,,EMPLACEMENT_PROVISOIRE_SOURCE_MANQUANTE
+RES-PRC-004-01,D-PRC-004,,EMPLACEMENT_PROVISOIRE_SOURCE_MANQUANTE
+RES-PRC-004-02,D-PRC-004,,EMPLACEMENT_PROVISOIRE_SOURCE_MANQUANTE
+RES-PRC-004-03,D-PRC-004,,EMPLACEMENT_PROVISOIRE_SOURCE_MANQUANTE
+RES-PRC-004-04,D-PRC-004,,EMPLACEMENT_PROVISOIRE_SOURCE_MANQUANTE
+RES-PRC-004-05,D-PRC-004,,EMPLACEMENT_PROVISOIRE_SOURCE_MANQUANTE
+RES-PRC-004-06,D-PRC-004,,EMPLACEMENT_PROVISOIRE_SOURCE_MANQUANTE
+RES-PRC-004-07,D-PRC-004,,EMPLACEMENT_PROVISOIRE_SOURCE_MANQUANTE
+RES-PRC-004-08,D-PRC-004,,EMPLACEMENT_PROVISOIRE_SOURCE_MANQUANTE
+RES-PRC-005-01,D-PRC-005,"Redéfinitions ultérieures des fonctions V35, V39 et V73–V79 à réconcilier.",ORIGINAL_TRANSCRIT
+RES-PRC-005-02,D-PRC-005,Paramétrage budgétaire effectif des sociétés pilotes non vérifié.,ORIGINAL_TRANSCRIT
+RES-PRC-005-03,D-PRC-005,Contrôle concurrent des enveloppes budgétaires non testé.,ORIGINAL_TRANSCRIT
+RES-PRC-005-04,D-PRC-005,"Cohérence des bases HT/TTC, devises et taxes à qualifier.",ORIGINAL_TRANSCRIT
+RES-PRC-005-05,D-PRC-005,Contrats de conversion partielle et de commandes multiples à vérifier.,ORIGINAL_TRANSCRIT
+RES-PRC-005-06,D-PRC-005,Imputations budgétaires CAPEX/OPEX et articulation Fixed Assets à confirmer.,ORIGINAL_TRANSCRIT
+RES-PRC-005-07,D-PRC-005,"Contrats des besoins sources EAM, Production, Inventory et Projects à qualifier.",ORIGINAL_TRANSCRIT
+RES-PRC-005-08,D-PRC-005,Gouvernance effective des dérogations et protection de leurs champs à vérifier.,ORIGINAL_TRANSCRIT
+RES-PRC-005-09,D-PRC-005,Traitement des écarts de facturation et coûts accessoires au-delà des engagements à confirmer.,ORIGINAL_TRANSCRIT
+RES-PRC-005-10,D-PRC-005,"Tests transactionnels, migrations jumelles et parité Cloud/On-premise non réexécutés pendant cette étape.",ORIGINAL_TRANSCRIT
+RES-PRC-006-01,D-PRC-006,,EMPLACEMENT_PROVISOIRE_SOURCE_MANQUANTE
+RES-PRC-006-02,D-PRC-006,,EMPLACEMENT_PROVISOIRE_SOURCE_MANQUANTE
+RES-PRC-006-03,D-PRC-006,,EMPLACEMENT_PROVISOIRE_SOURCE_MANQUANTE
+RES-PRC-006-04,D-PRC-006,,EMPLACEMENT_PROVISOIRE_SOURCE_MANQUANTE
+RES-PRC-006-05,D-PRC-006,,EMPLACEMENT_PROVISOIRE_SOURCE_MANQUANTE
+RES-PRC-006-06,D-PRC-006,,EMPLACEMENT_PROVISOIRE_SOURCE_MANQUANTE
+RES-PRC-006-07,D-PRC-006,,EMPLACEMENT_PROVISOIRE_SOURCE_MANQUANTE
+RES-PRC-006-08,D-PRC-006,,EMPLACEMENT_PROVISOIRE_SOURCE_MANQUANTE
+RES-PRC-007-01,D-PRC-007,,EMPLACEMENT_PROVISOIRE_SOURCE_MANQUANTE
+RES-PRC-007-02,D-PRC-007,,EMPLACEMENT_PROVISOIRE_SOURCE_MANQUANTE
+RES-PRC-007-03,D-PRC-007,,EMPLACEMENT_PROVISOIRE_SOURCE_MANQUANTE
+RES-PRC-007-04,D-PRC-007,,EMPLACEMENT_PROVISOIRE_SOURCE_MANQUANTE
+RES-PRC-007-05,D-PRC-007,,EMPLACEMENT_PROVISOIRE_SOURCE_MANQUANTE
+RES-PRC-007-06,D-PRC-007,,EMPLACEMENT_PROVISOIRE_SOURCE_MANQUANTE
+RES-PRC-007-07,D-PRC-007,,EMPLACEMENT_PROVISOIRE_SOURCE_MANQUANTE
+RES-PRC-007-08,D-PRC-007,,EMPLACEMENT_PROVISOIRE_SOURCE_MANQUANTE
+RES-PRC-007-09,D-PRC-007,,EMPLACEMENT_PROVISOIRE_SOURCE_MANQUANTE
+RES-PRC-008-01,D-PRC-008,,EMPLACEMENT_PROVISOIRE_SOURCE_MANQUANTE
+RES-PRC-008-02,D-PRC-008,,EMPLACEMENT_PROVISOIRE_SOURCE_MANQUANTE
+RES-PRC-008-03,D-PRC-008,,EMPLACEMENT_PROVISOIRE_SOURCE_MANQUANTE
+RES-PRC-008-04,D-PRC-008,,EMPLACEMENT_PROVISOIRE_SOURCE_MANQUANTE
+RES-PRC-008-05,D-PRC-008,,EMPLACEMENT_PROVISOIRE_SOURCE_MANQUANTE
+RES-PRC-008-06,D-PRC-008,,EMPLACEMENT_PROVISOIRE_SOURCE_MANQUANTE
+RES-PRC-008-07,D-PRC-008,,EMPLACEMENT_PROVISOIRE_SOURCE_MANQUANTE
+RES-PRC-008-08,D-PRC-008,,EMPLACEMENT_PROVISOIRE_SOURCE_MANQUANTE
+RES-PRC-008-09,D-PRC-008,,EMPLACEMENT_PROVISOIRE_SOURCE_MANQUANTE
+RES-PRC-008-10,D-PRC-008,,EMPLACEMENT_PROVISOIRE_SOURCE_MANQUANTE
+RES-PRC-009-01,D-PRC-009,Réconciliation des redéfinitions SQL ultérieures du moteur de rapprochement et de comptabilisation.,TRANSCRIPTION_CONVERSATION_ORIGINALE
+RES-PRC-009-02,D-PRC-009,Couverture effective du rapprochement autonome à deux voies à confirmer.,TRANSCRIPTION_CONVERSATION_ORIGINALE
+RES-PRC-009-03,D-PRC-009,Articulation du rapprochement à quatre voies avec les décisions qualité à concevoir.,TRANSCRIPTION_CONVERSATION_ORIGINALE
+RES-PRC-009-04,D-PRC-009,"Contrôles cumulés des quantités, tolérances et facturations concurrentes à tester.",TRANSCRIPTION_CONVERSATION_ORIGINALE
+RES-PRC-009-05,D-PRC-009,Portée effective des décisions enregistrées par `record_match_decision` à qualifier.,TRANSCRIPTION_CONVERSATION_ORIGINALE
+RES-PRC-009-06,D-PRC-009,Politique des références fournisseurs atypiques et doublons documentaires à formaliser.,TRANSCRIPTION_CONVERSATION_ORIGINALE
+RES-PRC-009-07,D-PRC-009,"Traitement fiscal des avances, avoirs, retenues et annulations à valider.",TRANSCRIPTION_CONVERSATION_ORIGINALE
+RES-PRC-009-08,D-PRC-009,Conformité des paramètres fiscaux et comptables des sociétés pilotes non certifiée.,TRANSCRIPTION_CONVERSATION_ORIGINALE
+RES-PRC-009-09,D-PRC-009,Contrat de données autoritatives Treasury et disponibilité financière à confirmer.,TRANSCRIPTION_CONVERSATION_ORIGINALE
+RES-PRC-009-10,D-PRC-009,"Réconciliation AP, GL, GRNI, avances et avoirs non exécutée.",TRANSCRIPTION_CONVERSATION_ORIGINALE
+RES-PRC-009-11,D-PRC-009,Politique des factures multidevises et écarts de change à qualifier.,TRANSCRIPTION_CONVERSATION_ORIGINALE
+RES-PRC-009-12,D-PRC-009,"Tests transactionnels, antifraude et parité Cloud/On-premise non réexécutés.",TRANSCRIPTION_CONVERSATION_ORIGINALE
+RES-PRC-010-01,D-PRC-010,Réconciliation des versions SQL effectives et des redéfinitions ultérieures des fonctions internationales.,TRANSCRIPTION_ORIGINALE
+RES-PRC-010-02,D-PRC-010,Déploiement effectif des migrations internationales dans les environnements Cloud à vérifier.,TRANSCRIPTION_ORIGINALE
+RES-PRC-010-03,D-PRC-010,"Conformité réglementaire des tarifs douaniers, taxes, exonérations et bases de liquidation non certifiée.",TRANSCRIPTION_ORIGINALE
+RES-PRC-010-04,D-PRC-010,Couverture de la nomenclature douanière et des codes SH par article à inventorier.,TRANSCRIPTION_ORIGINALE
+RES-PRC-010-05,D-PRC-010,Calcul détaillé des droits pour les dossiers multitarifs à qualifier.,TRANSCRIPTION_ORIGINALE
+RES-PRC-010-06,D-PRC-010,"Traitement des frais tardifs, stocks consommés et réceptions partielles à tester.",TRANSCRIPTION_ORIGINALE
+RES-PRC-010-07,D-PRC-010,Correspondances comptables SYSCOHADA et règles de capitalisation à valider.,TRANSCRIPTION_ORIGINALE
+RES-PRC-010-08,D-PRC-010,Exécution effective et fraîcheur des synchronisations BCEAO non vérifiées.,TRANSCRIPTION_ORIGINALE
+RES-PRC-010-09,D-PRC-010,"Traitement des avances, règlements partiels et réévaluations multidevises à qualifier.",TRANSCRIPTION_ORIGINALE
+RES-PRC-010-10,D-PRC-010,Seuils et obligations de domiciliation bancaire des importations à confirmer auprès des sources réglementaires applicables.,TRANSCRIPTION_ORIGINALE
+RES-PRC-010-11,D-PRC-010,Réconciliation des acquisitions CAPEX internationales avec le package Fixed Assets à effectuer.,TRANSCRIPTION_ORIGINALE
+RES-PRC-010-12,D-PRC-010,"Tests de bout en bout, concurrence transactionnelle et parité Cloud/On-premise non réexécutés.",TRANSCRIPTION_ORIGINALE
+RES-PRC-011-01,D-PRC-011,Catalogue effectif des permissions après application de toutes les migrations à réconcilier.,TRANSCRIPTION_CONVERSATION
+RES-PRC-011-02,D-PRC-011,Inventaire exhaustif des fonctions de délégation transversales non réalisé.,TRANSCRIPTION_CONVERSATION
+RES-PRC-011-03,D-PRC-011,Texte original complet de la décision AUD-01 à récupérer.,TRANSCRIPTION_CONVERSATION
+RES-PRC-011-04,D-PRC-011,"Politiques RLS, privilèges SQL et fonctions SECURITY DEFINER effectifs à auditer exhaustivement.",TRANSCRIPTION_CONVERSATION
+RES-PRC-011-05,D-PRC-011,Matrice réelle des rôles et permissions attribués aux utilisateurs pilotes non disponible.,TRANSCRIPTION_CONVERSATION
+RES-PRC-011-06,D-PRC-011,Seuils financiers et autorités d'approbation à confirmer avec les responsables métier.,TRANSCRIPTION_CONVERSATION
+RES-PRC-011-07,D-PRC-011,Périmètres organisationnels nécessaires au pilote à confirmer.,TRANSCRIPTION_CONVERSATION
+RES-PRC-011-08,D-PRC-011,Politique de révocation des sessions et caches d'habilitations à qualifier.,TRANSCRIPTION_CONVERSATION
+RES-PRC-011-09,D-PRC-011,Couverture effective des incompatibilités SoD dans les fonctions SQL ultérieures à vérifier.,TRANSCRIPTION_CONVERSATION
+RES-PRC-011-10,D-PRC-011,Politique de conservation et de consultation des événements de sécurité à valider.,TRANSCRIPTION_CONVERSATION
+RES-PRC-011-11,D-PRC-011,"Tests négatifs, concurrence, isolation et parité Cloud/On-premise non réexécutés.",TRANSCRIPTION_CONVERSATION
+RES-PRC-011-12,D-PRC-011,"Réconciliation normative avec les packages MASTER, SGF et QBMG complets restant à effectuer.",TRANSCRIPTION_CONVERSATION
+RES-PRC-012-01,D-PRC-012,Inventaire exhaustif des contrats d'intégration et fonctions SQL effectives à compléter.,TRANSCRIPTION_CONVERSATION
+RES-PRC-012-02,D-PRC-012,"Packages originaux EAM, Production et Downtime à récupérer et réconcilier.",TRANSCRIPTION_CONVERSATION
+RES-PRC-012-03,D-PRC-012,Package Fixed Assets et acquis V209 à confronter à la baseline Procurement.,TRANSCRIPTION_CONVERSATION
+RES-PRC-012-04,D-PRC-012,Branches spécialisées et dépendances de fusion des modules industriels à identifier.,TRANSCRIPTION_CONVERSATION
+RES-PRC-012-05,D-PRC-012,Contrats effectifs de capitalisation automatique des acquisitions non démontrés.,TRANSCRIPTION_CONVERSATION
+RES-PRC-012-06,D-PRC-012,Couverture des structures WBS et imputations Projects à qualifier.,TRANSCRIPTION_CONVERSATION
+RES-PRC-012-07,D-PRC-012,Inventaire des mécanismes existants d'idempotence et de récupération à compléter.,TRANSCRIPTION_CONVERSATION
+RES-PRC-012-08,D-PRC-012,Limites transactionnelles des échanges Cloud et On-premise à vérifier.,TRANSCRIPTION_CONVERSATION
+RES-PRC-012-09,D-PRC-012,Réconciliation quantitative et financière sur des données représentatives non exécutée.,TRANSCRIPTION_CONVERSATION
+RES-PRC-012-10,D-PRC-012,"Besoins de latence, volumétrie et fréquence des échanges industriels non mesurés.",TRANSCRIPTION_CONVERSATION
+RES-PRC-012-11,D-PRC-012,Responsabilités opérationnelles des équipes intermodules à confirmer.,TRANSCRIPTION_CONVERSATION
+RES-PRC-012-12,D-PRC-012,"Réconciliation normative avec MASTER, SGF et QBMG complets restant à effectuer.",TRANSCRIPTION_CONVERSATION
+RES-PRC-013-01,D-PRC-013,Documentation normative complète du Design System QERP à récupérer.,TRANSCRIPTION_CONVERSATION
+RES-PRC-013-02,D-PRC-013,Inventaire exhaustif des composants et variantes UI partagés à compléter.,TRANSCRIPTION_CONVERSATION
+RES-PRC-013-03,D-PRC-013,Rendus réels des interfaces à vérifier dans un navigateur à la baseline retenue.,TRANSCRIPTION_CONVERSATION
+RES-PRC-013-04,D-PRC-013,"Couverture responsive effective des tableaux, dialogues et formulaires à qualifier.",TRANSCRIPTION_CONVERSATION
+RES-PRC-013-05,D-PRC-013,Conformité WCAG 2.2 AA non certifiée.,TRANSCRIPTION_CONVERSATION
+RES-PRC-013-06,D-PRC-013,"Tests clavier, lecteurs d'écran, contraste et zoom non exécutés.",TRANSCRIPTION_CONVERSATION
+RES-PRC-013-07,D-PRC-013,Besoins ergonomiques des utilisateurs industriels et équipements du pilote à confirmer.,TRANSCRIPTION_CONVERSATION
+RES-PRC-013-08,D-PRC-013,"Éditions PDF, pagination et confidentialité des exports à qualifier.",TRANSCRIPTION_CONVERSATION
+RES-PRC-013-09,D-PRC-013,Tests de régression visuelle et parité Cloud/On-premise non exécutés.,TRANSCRIPTION_CONVERSATION
+RES-PRC-013-10,D-PRC-013,Réconciliation des spécifications UI/UX transversales MASTER et SGF restant à effectuer.,TRANSCRIPTION_CONVERSATION
+RES-PRC-014-01,D-PRC-014,Inventaire exhaustif de l'architecture technique et des services transversaux non achevé.,TRANSCRIPTION_CONVERSATION
+RES-PRC-014-02,D-PRC-014,Versions effectivement déployées des composants Cloud et On-premise non vérifiées.,TRANSCRIPTION_CONVERSATION
+RES-PRC-014-03,D-PRC-014,Configuration effective des rôles PostgreSQL et privilèges runtime/migration à auditer.,TRANSCRIPTION_CONVERSATION
+RES-PRC-014-04,D-PRC-014,Politiques RLS et fonctions SECURITY DEFINER effectives à réconcilier intégralement.,TRANSCRIPTION_CONVERSATION
+RES-PRC-014-05,D-PRC-014,"Configuration des émetteurs JWT, expiration et révocation des sessions à qualifier.",TRANSCRIPTION_CONVERSATION
+RES-PRC-014-06,D-PRC-014,Inventaire des endpoints API et couverture effective des autorisations non achevés.,TRANSCRIPTION_CONVERSATION
+RES-PRC-014-07,D-PRC-014,Analyse des vulnérabilités des dépendances directes et transitives non exécutée.,TRANSCRIPTION_CONVERSATION
+RES-PRC-014-08,D-PRC-014,Scan des secrets et qualification des procédures de rotation non exécutés.,TRANSCRIPTION_CONVERSATION
+RES-PRC-014-09,D-PRC-014,Équivalence exhaustive des migrations Flyway et Supabase à vérifier.,TRANSCRIPTION_CONVERSATION
+RES-PRC-014-10,D-PRC-014,"Tests de concurrence, atomicité et récupération transactionnelle non exécutés.",TRANSCRIPTION_CONVERSATION
+RES-PRC-014-11,D-PRC-014,"Procédures de sauvegarde, restauration et reprise après incident non qualifiées.",TRANSCRIPTION_CONVERSATION
+RES-PRC-014-12,D-PRC-014,Pentest et qualification OWASP des interfaces et API non exécutés.,TRANSCRIPTION_CONVERSATION
+RES-PRC-014-13,D-PRC-014,"Couverture effective de l'observabilité, des journaux et de leur conservation à confirmer.",TRANSCRIPTION_CONVERSATION
+RES-PRC-014-14,D-PRC-014,"Réconciliation normative complète avec MASTER, SGF et QBMG restant à effectuer.",TRANSCRIPTION_CONVERSATION
+RES-PRC-015-01,D-PRC-015,Définition SQL effective et historique des redéfinitions de `ap_aging_view` à réconcilier.,TRANSCRIPTION_ORIGINALE
+RES-PRC-015-02,D-PRC-015,"Réconciliation réelle AP, GL, avances et avoirs à une date d'arrêté non exécutée.",TRANSCRIPTION_ORIGINALE
+RES-PRC-015-03,D-PRC-015,"Traitement des paiements partiels, annulations et dates effectives à qualifier.",TRANSCRIPTION_ORIGINALE
+RES-PRC-015-04,D-PRC-015,Bases de conversion monétaire des rapports existants à confirmer.,TRANSCRIPTION_ORIGINALE
+RES-PRC-015-05,D-PRC-015,Définitions métier et seuils des KPI fournisseurs à formaliser avec les responsables concernés.,TRANSCRIPTION_ORIGINALE
+RES-PRC-015-06,D-PRC-015,Historisation des dates promises et calcul des livraisons complètes à qualifier.,TRANSCRIPTION_ORIGINALE
+RES-PRC-015-07,D-PRC-015,"Complétude des requêtes, pagination et agrégations sur volumes représentatifs non testées.",TRANSCRIPTION_ORIGINALE
+RES-PRC-015-08,D-PRC-015,Disponibilités Treasury et prévisions financières réelles non réconciliées.,TRANSCRIPTION_ORIGINALE
+RES-PRC-015-09,D-PRC-015,Références structurées des événements d'audit AP à inventorier intégralement.,TRANSCRIPTION_ORIGINALE
+RES-PRC-015-10,D-PRC-015,"Disponibilité des données EAM, Production, Downtime et Fixed Assets à confirmer.",TRANSCRIPTION_ORIGINALE
+RES-PRC-015-11,D-PRC-015,Contrôles de sécurité et confidentialité des rapports et exports non exécutés.,TRANSCRIPTION_ORIGINALE
+RES-PRC-015-12,D-PRC-015,Tests de parité analytique Cloud et On-premise non exécutés.,TRANSCRIPTION_ORIGINALE
+RES-PRC-015-13,D-PRC-015,"Réconciliation normative des définitions analytiques avec MASTER, SGF et les packages spécialisés à effectuer.",TRANSCRIPTION_ORIGINALE
+RES-PRC-016-01,D-PRC-016,Inventaire exhaustif des mécanismes centraux d'importation et de leurs capacités Procurement à compléter.,TRANSCRIPTION_CONVERSATION_ORIGINALE
+RES-PRC-016-02,D-PRC-016,"Fichiers sources, volumes et qualité des données des sociétés pilotes non disponibles.",TRANSCRIPTION_CONVERSATION_ORIGINALE
+RES-PRC-016-03,D-PRC-016,Schéma comptable définitif de reprise des dettes historiques à valider avec AP et GL.,TRANSCRIPTION_CONVERSATION_ORIGINALE
+RES-PRC-016-04,D-PRC-016,"Reprise des commandes, réceptions, avances, avoirs et GRNI ouverts à qualifier.",TRANSCRIPTION_CONVERSATION_ORIGINALE
+RES-PRC-016-05,D-PRC-016,Mécanismes effectifs d'idempotence et de récupération des lots à vérifier.,TRANSCRIPTION_CONVERSATION_ORIGINALE
+RES-PRC-016-06,D-PRC-016,Inventaire exhaustif des index PostgreSQL effectifs et statistiques de production non réalisé.,TRANSCRIPTION_CONVERSATION_ORIGINALE
+RES-PRC-016-07,D-PRC-016,Plans d'exécution et mesures de latence sur données représentatives non exécutés.,TRANSCRIPTION_CONVERSATION_ORIGINALE
+RES-PRC-016-08,D-PRC-016,Profils de charge et budgets de performance proposés à confirmer avec les responsables du pilote.,TRANSCRIPTION_CONVERSATION_ORIGINALE
+RES-PRC-016-09,D-PRC-016,"Tests de charge, endurance, concurrence et saturation non exécutés.",TRANSCRIPTION_CONVERSATION_ORIGINALE
+RES-PRC-016-10,D-PRC-016,Capacité effective des infrastructures Cloud et On-premise non mesurée.,TRANSCRIPTION_CONVERSATION_ORIGINALE
+RES-PRC-016-11,D-PRC-016,"Objectifs RPO, RTO et procédures de restauration à définir et qualifier.",TRANSCRIPTION_CONVERSATION_ORIGINALE
+RES-PRC-016-12,D-PRC-016,Réconciliation des dépendances de migrations avec les branches spécialisées et les schémas déployés à effectuer.,TRANSCRIPTION_CONVERSATION_ORIGINALE
+RES-PRC-016-13,D-PRC-016,"Réconciliation normative complète avec MASTER, SGF et QBMG restant à effectuer.",TRANSCRIPTION_CONVERSATION_ORIGINALE
+RES-PRC-017-01,D-PRC-017,"Inventaire exhaustif et couverture détaillée des suites SQL, Java, TypeScript et E2E à compléter.",TRANSCRIPTION_CONVERSATION_ORIGINALE
+RES-PRC-017-02,D-PRC-017,"Rapports détaillés, artefacts et éventuels tests ignorés des exécutions CI historiques à récupérer.",TRANSCRIPTION_CONVERSATION_ORIGINALE
+RES-PRC-017-03,D-PRC-017,Couverture des exigences stratégiques nouvellement validées non démontrée par les CI historiques.,TRANSCRIPTION_CONVERSATION_ORIGINALE
+RES-PRC-017-04,D-PRC-017,Recette métier complète Purchase-to-Pay non exécutée.,TRANSCRIPTION_CONVERSATION_ORIGINALE
+RES-PRC-017-05,D-PRC-017,Réconciliation financière sur des données représentatives non certifiée.,TRANSCRIPTION_CONVERSATION_ORIGINALE
+RES-PRC-017-06,D-PRC-017,"Tests négatifs de sécurité, concurrence, charge et endurance non réexécutés.",TRANSCRIPTION_CONVERSATION_ORIGINALE
+RES-PRC-017-07,D-PRC-017,Protections effectives des branches et environnements GitHub à vérifier.,TRANSCRIPTION_CONVERSATION_ORIGINALE
+RES-PRC-017-08,D-PRC-017,Versions et migrations réellement déployées dans les environnements pilotes à confirmer.,TRANSCRIPTION_CONVERSATION_ORIGINALE
+RES-PRC-017-09,D-PRC-017,"Sauvegardes, restauration et objectifs de continuité non qualifiés.",TRANSCRIPTION_CONVERSATION_ORIGINALE
+RES-PRC-017-10,D-PRC-017,"Supports de formation, runbooks et responsabilités de support à compléter.",TRANSCRIPTION_CONVERSATION_ORIGINALE
+RES-PRC-017-11,D-PRC-017,"Disponibilité des utilisateurs, données et infrastructures du pilote à confirmer.",TRANSCRIPTION_CONVERSATION_ORIGINALE
+RES-PRC-017-12,D-PRC-017,"Réconciliation normative complète avec MASTER, SGF, QBMG et les autorisations applicables restant à effectuer.",TRANSCRIPTION_CONVERSATION_ORIGINALE
+RES-PRC-018-01,D-PRC-018,Les 279 conditions originales manquantes doivent être récupérées.,TRANSCRIPTION_CONVERSATION_ORIGINALE
+RES-PRC-018-02,D-PRC-018,Les 59 réserves originales manquantes doivent être récupérées.,TRANSCRIPTION_CONVERSATION_ORIGINALE
+RES-PRC-018-03,D-PRC-018,La déduplication sémantique exhaustive et la traçabilité condition par condition du backlog restent à certifier.,TRANSCRIPTION_CONVERSATION_ORIGINALE
+RES-PRC-018-04,D-PRC-018,"Les textes décisionnels complets et packages normatifs MASTER, SGF et QBMG restent à réconcilier.",TRANSCRIPTION_CONVERSATION_ORIGINALE
+RES-PRC-018-05,D-PRC-018,"Les statuts effectifs des PR, branches spécialisées et dépendances de fusion doivent être actualisés avant implémentation.",TRANSCRIPTION_CONVERSATION_ORIGINALE
+RES-PRC-018-06,D-PRC-018,"Les contrats détaillés EAM, Production, Downtime et Fixed Assets restent à réconcilier avec les packages spécialisés.",TRANSCRIPTION_CONVERSATION_ORIGINALE
+RES-PRC-018-07,D-PRC-018,"Les estimations de charge, ressources et calendriers ne sont pas techniquement certifiées.",TRANSCRIPTION_CONVERSATION_ORIGINALE
+RES-PRC-018-08,D-PRC-018,Les capacités et priorités conditionnelles doivent être confrontées au périmètre réel du pilote.,TRANSCRIPTION_CONVERSATION_ORIGINALE
+RES-PRC-018-09,D-PRC-018,Les critères de recette restent à relier aux preuves d'exécution effectives.,TRANSCRIPTION_CONVERSATION_ORIGINALE
+RES-PRC-018-10,D-PRC-018,Les autorisations Gate A et Gate B applicables aux futures activités restent à obtenir selon les règles normatives.,TRANSCRIPTION_CONVERSATION_ORIGINALE
+RES-PRC-019-01,D-PRC-019,Les 279 conditions originales manquantes restent à récupérer.,ORIGINAL_DISPONIBLE
+RES-PRC-019-02,D-PRC-019,Les 59 réserves stratégiques originales manquantes restent à récupérer.,ORIGINAL_DISPONIBLE
+RES-PRC-019-03,D-PRC-019,"L'intégralité des textes décisionnels et documents normatifs MASTER, SGF et QBMG reste à réconcilier.",ORIGINAL_DISPONIBLE
+RES-PRC-019-04,D-PRC-019,La traçabilité exhaustive des conditions vers le backlog et la déduplication sémantique complète restent à certifier.,ORIGINAL_DISPONIBLE
+RES-PRC-019-05,D-PRC-019,"Les contrats et baselines spécialisés Fixed Assets, EAM, Production et Downtime restent à réconcilier.",ORIGINAL_DISPONIBLE
+RES-PRC-019-06,D-PRC-019,"La qualification technique, financière, sécuritaire et opérationnelle du MVP reste à réaliser sous les autorisations applicables.",ORIGINAL_DISPONIBLE
+RES-PRC-019-07,D-PRC-019,Les autorisations Gate A et Gate B ne sont pas accordées par la clôture stratégique.,ORIGINAL_DISPONIBLE
+RES-PRC-019-08,D-PRC-019,Le Master Package ne pourra être déclaré documentairement complet qu'après résolution démontrée des sources manquantes.,ORIGINAL_DISPONIBLE
