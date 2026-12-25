@@ -7,6 +7,7 @@ import type {
   MaintenancePlanning,
 } from "@/lib/maintenance";
 import { RequestIds, requestKey } from "@/lib/maintenance-audit";
+import type { PlanForecast } from "@/lib/maintenance-plan-forecast";
 
 import { clearDialogError, notifyDone, notifyRefused } from "@/lib/maintenance-feedback";
 import { tr } from "@/i18n";
@@ -142,6 +143,19 @@ export function useMaintenanceRead<T>(tenantId: string | undefined, action: Main
     queryKey: [...key(tenantId ?? ""), action, JSON.stringify(data)],
     queryFn: () => call<T>(tenantId!, action, data),
     enabled: Boolean(tenantId) && enabled,
+    retry: false,
+  });
+}
+
+/** Prévision d'un plan en cours de saisie : l'ancienne reste affichée pendant le nouveau calcul. */
+export function usePlanForecast(tenantId: string, data: Record<string, unknown> | null) {
+  return useQuery({
+    queryKey: [...key(tenantId), "read_plan_forecast", JSON.stringify(data)],
+    queryFn: async () => {
+      try { return await call<PlanForecast>(tenantId, "read_plan_forecast", data!); } catch (error) { throw new Error(maintenanceErrorMessage(error)); }
+    },
+    enabled: Boolean(tenantId) && data !== null,
+    placeholderData: keepPreviousData,
     retry: false,
   });
 }

@@ -98,7 +98,10 @@ test("maintenance préventive : compteur, plan, alerte, planification, indicateu
   await d.getByLabel("Déclenchement").selectOption("counter");
   await choisir(d.getByLabel("Compteur", { exact: true }), compteur);
   await d.getByLabel("Intervalle (unités du compteur) *").fill("250");
-  await d.getByRole("button", { name: "Enregistrer" }).click();
+  // Lot E : la prévision se lit avant d'enregistrer (relevé à 100, 2 000 h par an, appel à 250).
+  await expect(d.getByTestId("eam-plan-forecast")).toContainText("250 h");
+  await expect(d.getByTestId("eam-plan-forecast-now")).toHaveText("Aucun ordre à créer tout de suite.");
+  await d.getByRole("button", { name: "Enregistrer et programmer" }).click();
   await expect(d).toBeHidden();
   // Ligne du tableau des plans (l’échéancier répète le code du plan).
   const lignePlan = page.locator("tr").filter({ hasText: plan }).filter({ hasText: "Actif" });

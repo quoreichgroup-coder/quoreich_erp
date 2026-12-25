@@ -86,9 +86,22 @@ test("maintenance : stratégie préventive et section analytique d'un ordre", as
   await d.getByLabel("Stratégie").selectOption({ label: `${strategie} — Chaudières ${suffixe}` });
   await expect(d).toContainText("Inspection tous les 3 mois ; Révision tous les 12 mois");
   await expect(d.getByLabel("Intervalle")).toHaveCount(0);
-  await d.getByRole("button", { name: "Enregistrer" }).click();
+  // Lot E : inspection seule trois fois, puis inspection et révision ensemble : un seul ordre ce jour-là.
+  const prevision = d.getByTestId("eam-plan-forecast");
+  await expect(prevision.locator("tbody tr")).toHaveCount(4);
+  await expect(prevision.locator("tbody tr").last()).toContainText("Inspection + Révision");
+  await d.getByRole("button", { name: "Enregistrer sans programmer" }).click();
   await expect(d).toBeHidden();
-  await expect(page.locator("tr").filter({ hasText: plan }).filter({ hasText: "Actif" })).toContainText("3 mois + 12 mois");
+  const lignePlan = page.locator("tr").filter({ hasText: plan });
+  await expect(lignePlan).toContainText("3 mois + 12 mois");
+  await expect(lignePlan).toContainText("Inactif");
+  await page.getByRole("button", { name: `Ouvrir le plan ${plan}` }).click();
+  const fiche = page.getByTestId("eam-plan-panel");
+  await expect(fiche.getByTestId("eam-plan-forecast").locator("tbody tr")).toHaveCount(4);
+  await fiche.getByRole("button", { name: "Programmer le plan" }).click();
+  await expect(fiche.getByRole("button", { name: "Suspendre" })).toBeVisible();
+  await fiche.getByRole("button", { name: "Fermer", exact: true }).click();
+  await expect(lignePlan).toContainText("Actif");
 
   obs.etape("section analytique d'un ordre");
   await assurerSection(page);
