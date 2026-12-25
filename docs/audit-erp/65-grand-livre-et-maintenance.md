@@ -250,7 +250,7 @@ Branche `feature/gl/maintenance-concordance`. Aucun fichier ni aucune fonction d
 
 | Élément | Contenu |
 |---|---|
-| `maintenance_gl_reconciliation(du, au)` | Une ligne par ordre et par nature (pièces, main-d'œuvre) : coût de l'ordre, montant au grand livre, montant en attente de passage, heures sans taux, motif de l'écart |
+| `maintenance_gl_reconciliation(du, au)` | Une ligne par ordre et par nature (pièces, main-d'œuvre) : coût de l'ordre, montant au grand livre dans la période, montant en attente de passage, montant des écritures liées datées hors période, heures sans taux, motif de l'écart |
 | `journal_entry_maintenance_orders(écriture)` | Les ordres liés à une écriture, par les liens existants |
 | API | `GET /api/v1/gl/controls/maintenance-reconciliation?from=&to=` ; `GET /api/v1/gl/journal-entries/{id}/maintenance-orders` |
 | Écran | Grand livre → Contrôle → Concordance : bloc « Maintenance : coût des ordres et grand livre », totaux par nature puis ordres à expliquer |
@@ -260,8 +260,10 @@ Branche `feature/gl/maintenance-concordance`. Aucun fichier ni aucune fonction d
 
 - **Rapprochement par les liens de pièce**, pas par la section : `stock_movements.journal_entry_id` et `eam_confirmations.labour_entry_id`. Il descend donc à l'ordre, même sans section (constat E11).
 - **Côté Maintenance, les lignes datées** (sorties, retours, temps), pas le coût figé de l'ordre : la période a un sens.
+- **La période s'applique aux deux côtés.** Une écriture liée mais datée hors période (clôture financière de l'ordre, contre-passation après clôture de période) n'est pas comptée au grand livre de la période : elle est montrée dans sa propre colonne et l'écart porte le motif `entry_other_period`. Défaut trouvé à la relecture : la première version comptait l'écriture quelle que soit sa date et affichait une concordance fausse.
+- **Taux d'un temps** : le taux figé à la saisie ; sinon, comme sur l'ordre et à la clôture financière, le taux du poste de l'opération, ou le taux unique des opérations pour un temps saisi sur l'ordre entier. Second défaut trouvé à la relecture : la première version ignorait ce repli et aurait signalé un faux écart de montant.
 - **Une écriture regroupée** (clôture financière) est répartie entre ses temps au prorata ; une contre-passation compte en négatif.
-- **Lecture sous les droits de l'appelant.** Les coûts de la Maintenance restent masqués aux membres sans accès au module (décision D-D, V404) : la concordance leur est refusée, et la vue d'une écriture ne leur montre aucun ordre.
+- **Lecture sous les droits de l'appelant.** Les coûts de la Maintenance restent masqués aux membres sans accès au module (décision D-D, V404) : la concordance leur est refusée, et la vue d'une écriture ne leur montre aucun ordre. **Conséquence à valider par le propriétaire : un comptable sans droit de Maintenance ne voit pas ce contrôle.** L'écran applique la même règle (module Maintenance actif, administrateur ou droit `maintenance.*`) : sinon le bloc est absent et aucune requête ne part.
 - **Pas d'ajout à `gl_subledger_reconciliation`** : cet état compare un solde à une date avec un compte collectif. La Maintenance n'a pas de compte collectif ; sa concordance porte sur des flux d'une période.
 - **Prestations non comparées** : leur charge est la facture fournisseur elle-même. Le traitement des avoirs n'a pas été vérifié.
 
@@ -274,6 +276,7 @@ Branche `feature/gl/maintenance-concordance`. Aucun fichier ni aucune fonction d
 | `periodic_inventory` | Expliqué | Inventaire intermittent |
 | `no_rate` | Expliqué | Heures sans taux, valorisées nulle part |
 | `pending_transfer` | Expliqué | Écritures en attente de passage |
+| `entry_other_period` | Expliqué | Écritures liées datées hors de la période |
 | `no_entry` | À examiner | Sortie sans écriture en inventaire permanent |
 | `amount_differs` | À examiner | Montant de l'écriture différent du coût de l'ordre |
 
@@ -283,15 +286,17 @@ Le motif lit le réglage **actuel** de la société, pas son historique : après
 
 | Vérification | Résultat |
 |---|---|
-| `GrandLivreMaintenanceIT` (pièces et retour, main-d'œuvre non comptabilisée puis comptabilisée, inventaire intermittent, passage différé, hors période, lien depuis l'écriture, refus sans accès Maintenance, autre société) | 1 test, vert |
+| `GrandLivreMaintenanceIT` (pièces et retour, main-d'œuvre non comptabilisée puis comptabilisée, inventaire intermittent, passage différé, clôture financière datée d'un autre mois avec un temps sans taux figé, hors période, lien depuis l'écriture, refus sans accès Maintenance, autre société) | 1 test, vert |
+| Parcours simulé `tests/e2e/gl-maintenance-concordance.spec.ts` (navigateur réel, données simulées : totaux, lignes à expliquer, période inversée, 1440 et 390 px sans défilement horizontal, bloc absent sans le module Maintenance) | 3 tests, verts |
 | `SchemaMigrationIT`, `CompanySetupIT`, `IsolationSocietesIT`, `OpenApiContractIT`, `LedgerApiIT`, `MaintenanceAuditProfondIT` | 61 tests, verts |
 | Jumelles Flyway / Supabase | 344 paires |
 | Client : `tsc`, traductions (fr, en), lint, tests unitaires de la logique | Verts |
 
 ### 11.5 Non fait
 
-- **L'écran n'a pas été ouvert dans un navigateur** et aucun parcours de bout en bout ne le couvre.
+- **Aucun parcours connecté** (écran → API → base) : l'écran est prouvé avec des données simulées, le calcul par le test d'intégration. Le parcours connecté demande une seconde pile locale ; il part avec D12.
+- **Le client ne doit pas aller au nuage avant V478** : sans la fonction, le bloc affiche une erreur.
 - **Le lien cliquable vers l'ordre** : la page des ordres n'accepte pas d'adresse qui ouvre un ordre. Il faut modifier un écran de la Maintenance ; il part avec D9.
-- Cas non testés : contre-passation datée du jour après clôture de période ; écriture d'origine regroupée par le passage au grand livre (statut « consolidée ») ; temps sans taux sur une opération qui a un poste.
+- Cas non testés : contre-passation datée du jour après clôture de période (même mécanisme que la clôture financière, testée) ; écriture d'origine regroupée par le passage au grand livre (statut « consolidée »).
 - Le test n'a pas été vu rouge avant la migration : sans elle, les fonctions n'existent pas.
 - D9, D11, D12 et D13 restent à faire.

@@ -782,6 +782,8 @@
     "examiner_2": "Examiner",
     "concordance_des_livres": "Concordance des livres",
     "maint_title": "Maintenance : coût des ordres et grand livre",
+    "maint_other_period": "Écritures hors période",
+    "maint_reason_entry_other_period": "Les écritures liées sont datées hors de la période : clôture financière de l'ordre ou contre-passation passée à une autre date.",
     "maint_hint": "Le coût réel des ordres est comparé aux écritures liées à chaque sortie de pièces et à chaque temps. Un écart dû à un réglage de la société est expliqué, pas signalé comme une anomalie. Les prestations ne sont pas comparées ici : leur charge est la facture du fournisseur.",
     "maint_from": "Du",
     "maint_to": "Au",

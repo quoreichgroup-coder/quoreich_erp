@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { gapOf, rowState, rowsToExplain, toRow, totals, type MaintenanceGlRow } from "@/lib/maintenance-gl";
 
 const row = (p: Partial<MaintenanceGlRow>): MaintenanceGlRow => ({
-  order_id: "o", order_number: "OTM-1", nature: "parts", order_amount: 0, gl_amount: 0, pending_amount: 0, unvalued_hours: 0, reason: null, ...p,
+  order_id: "o", order_number: "OTM-1", nature: "parts", order_amount: 0, gl_amount: 0, pending_amount: 0, other_period_amount: 0, unvalued_hours: 0, reason: null, ...p,
 });
 
 describe("concordance maintenance / grand livre", () => {
@@ -15,6 +15,7 @@ describe("concordance maintenance / grand livre", () => {
     expect(rowState(row({ reason: null }))).toBe("ok");
     expect(rowState(row({ reason: "labour_not_posted" }))).toBe("expected");
     expect(rowState(row({ reason: "periodic_inventory" }))).toBe("expected");
+    expect(rowState(row({ reason: "entry_other_period" }))).toBe("expected");
     expect(rowState(row({ reason: "no_entry" }))).toBe("anomaly");
     expect(rowState(row({ reason: "amount_differs" }))).toBe("anomaly");
   });
@@ -26,8 +27,8 @@ describe("concordance maintenance / grand livre", () => {
       toRow({ order_id: "b", order_number: "OTM-2", nature: "parts", order_amount: "50", gl_amount: "50", pending_amount: "0", unvalued_hours: "0", reason: null }),
     ];
     expect(totals(rows)).toEqual([
-      { nature: "parts", order_amount: 350, gl_amount: 250, pending_amount: 0, unvalued_hours: 0, gap: 100 },
-      { nature: "labour", order_amount: 15000, gl_amount: 5000, pending_amount: 0, unvalued_hours: 1, gap: 10000 },
+      { nature: "parts", order_amount: 350, gl_amount: 250, pending_amount: 0, other_period_amount: 0, unvalued_hours: 0, gap: 100 },
+      { nature: "labour", order_amount: 15000, gl_amount: 5000, pending_amount: 0, other_period_amount: 0, unvalued_hours: 1, gap: 10000 },
     ]);
   });
 

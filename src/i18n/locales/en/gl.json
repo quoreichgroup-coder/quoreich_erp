@@ -782,6 +782,8 @@
     "examiner_2": "Review",
     "concordance_des_livres": "Ledger reconciliation",
     "maint_title": "Maintenance: order costs and general ledger",
+    "maint_other_period": "Entries outside the period",
+    "maint_reason_entry_other_period": "The linked entries are dated outside the period: financial close of the order, or a reversal posted on another date.",
     "maint_hint": "The actual cost of work orders is compared with the entries linked to each parts issue and each time record. A gap caused by a company setting is explained, not flagged as an anomaly. Services are not compared here: their expense is the supplier invoice.",
     "maint_from": "From",
     "maint_to": "To",

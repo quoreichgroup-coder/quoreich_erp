@@ -4,19 +4,20 @@
  */
 export type MaintenanceNature = "parts" | "labour";
 export type MaintenanceGapReason =
-  | "labour_not_posted" | "labour_awaiting_close" | "periodic_inventory" | "no_entry" | "no_rate" | "pending_transfer" | "amount_differs";
+  | "labour_not_posted" | "labour_awaiting_close" | "periodic_inventory" | "no_entry" | "no_rate" | "pending_transfer" | "entry_other_period" | "amount_differs";
 
 export interface MaintenanceGlRow {
   order_id: string; order_number: string; nature: MaintenanceNature;
-  order_amount: number; gl_amount: number; pending_amount: number; unvalued_hours: number;
+  order_amount: number; gl_amount: number; pending_amount: number; other_period_amount: number; unvalued_hours: number;
   reason: MaintenanceGapReason | null;
 }
 export interface MaintenanceGlTotal {
-  nature: MaintenanceNature; order_amount: number; gl_amount: number; pending_amount: number; gap: number; unvalued_hours: number;
+  nature: MaintenanceNature; order_amount: number; gl_amount: number; pending_amount: number; other_period_amount: number; gap: number;
+  unvalued_hours: number;
 }
 
 /** Les écarts qui viennent d'un réglage de la société : attendus, à expliquer et non à corriger. */
-const EXPECTED: ReadonlySet<MaintenanceGapReason> = new Set(["labour_not_posted", "labour_awaiting_close", "periodic_inventory", "pending_transfer", "no_rate"]);
+const EXPECTED: ReadonlySet<MaintenanceGapReason> = new Set(["labour_not_posted", "labour_awaiting_close", "periodic_inventory", "pending_transfer", "entry_other_period", "no_rate"]);
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 export const gapOf = (r: Pick<MaintenanceGlRow, "order_amount" | "gl_amount" | "pending_amount">) =>
@@ -24,7 +25,7 @@ export const gapOf = (r: Pick<MaintenanceGlRow, "order_amount" | "gl_amount" | "
 
 export function toRow(r: any): MaintenanceGlRow {
   return { ...r, order_amount: Number(r.order_amount), gl_amount: Number(r.gl_amount), pending_amount: Number(r.pending_amount),
-    unvalued_hours: Number(r.unvalued_hours) };
+    other_period_amount: Number(r.other_period_amount ?? 0), unvalued_hours: Number(r.unvalued_hours) };
 }
 
 /** « ok » : concordant ; « expected » : écart dû à un réglage ; « anomaly » : écart à examiner. */
@@ -36,9 +37,9 @@ export function rowState(r: MaintenanceGlRow): "ok" | "expected" | "anomaly" {
 export function totals(rows: MaintenanceGlRow[]): MaintenanceGlTotal[] {
   return (["parts", "labour"] as const).map((nature) => {
     const of = rows.filter((r) => r.nature === nature);
-    const sum = (k: "order_amount" | "gl_amount" | "pending_amount" | "unvalued_hours") => round2(of.reduce((s, r) => s + r[k], 0));
+    const sum = (k: "order_amount" | "gl_amount" | "pending_amount" | "other_period_amount" | "unvalued_hours") => round2(of.reduce((s, r) => s + r[k], 0));
     const t = { nature, order_amount: sum("order_amount"), gl_amount: sum("gl_amount"), pending_amount: sum("pending_amount"),
-      unvalued_hours: sum("unvalued_hours") };
+      other_period_amount: sum("other_period_amount"), unvalued_hours: sum("unvalued_hours") };
     return { ...t, gap: gapOf(t) };
   });
 }

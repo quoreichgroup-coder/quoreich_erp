@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { StatusBadge } from "@/components/StatusBadge";
 import { useMaintenanceGlReconciliation, useEntryMaintenanceOrders } from "@/hooks/use-gl-controls";
 import { useMyAccess } from "@/hooks/use-my-access";
+import { useActiveModules } from "@/hooks/use-active-modules";
 import { gapOf, rowState, rowsToExplain, totals } from "@/lib/maintenance-gl";
 import { formatNumber } from "@/lib/locale-format";
 import { cn } from "@/lib/utils";
@@ -14,10 +15,15 @@ const fmt = (n: number) => formatNumber(n, { maximumFractionDigits: 2 });
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 const monthStart = () => { const d = new Date(); return iso(new Date(Date.UTC(d.getFullYear(), d.getMonth(), 1))); };
 
-/** L'accès aux coûts de la maintenance suit le module (décision D-D) : administrateur ou titulaire d'un droit maintenance. */
+/**
+ * Même règle que la base : module Maintenance actif dans la société, et administrateur ou titulaire d'un droit
+ * maintenance (décision D-D). Sans cela le bloc et le lien ne s'affichent pas, et aucune requête ne part.
+ */
 function useCanSeeMaintenance() {
   const { data } = useMyAccess();
-  return Boolean(data && (data.roles.includes("admin") || data.permissions.some((p) => p.startsWith("maintenance."))));
+  const { data: modules } = useActiveModules();
+  return Boolean(data && modules?.includes("Maintenance")
+    && (data.roles.includes("admin") || data.permissions.some((p) => p.startsWith("maintenance."))));
 }
 
 /**
@@ -55,7 +61,8 @@ export function MaintenanceGlConcordance() {
                 <thead><tr className="border-b border-border bg-muted/30 text-muted-foreground">
                   <th className="px-3 py-2 text-left">{tr("gl:control.maint_nature")}</th>
                   <th className="text-right">{tr("gl:control.maint_orders")}</th><th className="text-right">{tr("gl:control.grand_livre")}</th>
-                  <th className="text-right">{tr("gl:control.maint_pending")}</th><th className="text-right pr-3">{tr("gl:control.ecart")}</th>
+                  <th className="text-right">{tr("gl:control.maint_pending")}</th><th className="text-right">{tr("gl:control.maint_other_period")}</th>
+                  <th className="text-right pr-3">{tr("gl:control.ecart")}</th>
                 </tr></thead>
                 <tbody>
                   {totals(rows).map((t) => (
@@ -63,7 +70,7 @@ export function MaintenanceGlConcordance() {
                       <td className="px-3 py-2">{tr(`gl:control.maint_nature_${t.nature}`)}
                         {t.unvalued_hours !== 0 && <span className="ml-2 text-muted-foreground">{tr("gl:control.maint_unvalued", { hours: fmt(t.unvalued_hours) })}</span>}</td>
                       <td className="text-right tabular-nums">{fmt(t.order_amount)}</td><td className="text-right tabular-nums">{fmt(t.gl_amount)}</td>
-                      <td className="text-right tabular-nums">{fmt(t.pending_amount)}</td>
+                      <td className="text-right tabular-nums">{fmt(t.pending_amount)}</td><td className="text-right tabular-nums">{fmt(t.other_period_amount)}</td>
                       <td className={cn("text-right tabular-nums pr-3", t.gap !== 0 && "font-medium")}>{fmt(t.gap)}</td>
                     </tr>
                   ))}
@@ -101,7 +108,8 @@ export function MaintenanceGlConcordance() {
 
 /** Ordres de maintenance liés à une écriture (audit 65 D10). Rien n'est montré sans accès à la Maintenance. */
 export function EntryMaintenanceOrders({ entryId }: { entryId: string | null | undefined }) {
-  const q = useEntryMaintenanceOrders(entryId);
+  const allowed = useCanSeeMaintenance();
+  const q = useEntryMaintenanceOrders(allowed ? entryId : null);
   if (!q.data?.length) return null;
   return (
     <p className="text-xs text-muted-foreground" data-testid="entry-maintenance-orders">

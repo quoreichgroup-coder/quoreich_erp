@@ -99,8 +99,25 @@ class GrandLivreMaintenanceIT {
     order = rpc(planner, "confirm", versioned(order).put("hours", 1).put("work_date", today)).path("order");
     assertThat(row(orderId, "labour", from, today)).isEqualTo("20000.00|5000.00|5000.00|labour_awaiting_close");
 
+    // Clôture financière : les temps restés sans écriture (dont un temps sans taux figé, valorisé au taux du poste)
+    // passent en une écriture regroupée datée d'un autre mois que les travaux. La période s'applique aux deux côtés.
+    execute("DELETE FROM gl_transfer_settings WHERE tenant_id='" + tenant + "'");
+    JsonNode second = releasedOrder("Révision", 0, center);
+    String secondId = second.path("id").asString();
+    String lastMonth = LocalDate.now().minusDays(35).toString();
+    settings = rpc(planner, "read_setup", scope()).path("settings");
+    rpc(planner, "save_settings", request().put("labour_posting_timing", "financial_close").put("expected_version", settings.path("version").asInt()));
+    second = rpc(planner, "confirm", versioned(second).put("hours", 2).put("work_date", lastMonth).put("final", true)).path("order");
+    execute("UPDATE eam_confirmations SET hourly_rate=NULL WHERE work_order_id='" + secondId + "'");
+    second = rpc(planner, "close_technical", versioned(second).put("closing_notes", "Fait").put("equipment_condition", "serviceable")).path("order");
+    rpc(planner, "financial_close", versioned(second));
+    assertThat(row(secondId, "labour", from, lastMonth)).isEqualTo("10000.00|0.00|0.00|entry_other_period");
+    assertThat(readAs(planner, "SELECT other_period_amount::numeric(14,2) FROM maintenance_gl_reconciliation('" + from + "'::date,'"
+        + lastMonth + "'::date) WHERE order_id='" + secondId + "'")).isEqualTo("10000.00");
+    assertThat(row(secondId, "labour", from, today)).isEqualTo("10000.00|10000.00|0.00|-");
+
     // Hors période : rien.
-    assertThat(readAs(planner, "SELECT count(*) FROM maintenance_gl_reconciliation('" + from + "'::date,'" + from + "'::date)")).isEqualTo("0");
+    assertThat(readAs(planner, "SELECT count(*) FROM maintenance_gl_reconciliation('" + from + "'::date-10,'" + from + "'::date-10)")).isEqualTo("0");
 
     // D10 : depuis l'écriture de main-d'œuvre ou de pièces, l'ordre est retrouvé.
     String entry = observe("SELECT labour_entry_id FROM eam_confirmations WHERE work_order_id='" + orderId
