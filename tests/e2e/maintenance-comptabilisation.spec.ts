@@ -58,6 +58,10 @@ for (const width of [1440, 390]) {
     await expect(page.getByText("Choisissez d'abord les deux comptes de main-d'œuvre")).toBeVisible();
     await expect(page.getByRole("button", { name: "Enregistrer le préventif et la comptabilisation" })).toBeDisabled();
 
+    // La liste reste lisible au téléphone : elle ne se réduit pas à la largeur d'une flèche.
+    const boite = await section.getByLabel("Compte pour Main-d'œuvre de maintenance").boundingBox();
+    expect(boite!.width).toBeGreaterThan(200);
+
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBeLessThanOrEqual(1);
   });
